@@ -156,6 +156,17 @@ class ConfigureTests(unittest.TestCase):
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 self.configure((), 'g1', coop_room_mode=mode)
 
+    def test_coop_single_team_start_is_omitted_by_default(self):
+        self.recipe['diagnostic_two_lobby']['fixed_room']['allow_coop_single_team_start'] = True
+        self.prepare_legacy_scopes()
+        room, _ = self.configure(MAPS[:1], 'g1')
+        self.assertNotIn('allow_coop_single_team_start', room)
+
+    def test_coop_single_team_start_is_emitted_when_opted_in(self):
+        self.prepare_legacy_scopes()
+        room, _ = self.configure(MAPS[:1], 'g1', allow_coop_single_team_start=True)
+        self.assertIs(room['allow_coop_single_team_start'], True)
+
     def read_choice_floor(self, choice):
         return read_floor(self.read_packet(choice['packets']['floor']))
 
@@ -451,6 +462,28 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         config = json.loads((self.root / 'cli' / 'config.json').read_bytes())
         self.assertEqual(config['diagnostic_two_lobby']['fixed_room']['diagnostic_coop_room_mode'], 19)
+
+    def test_cli_allows_coop_single_team_start_only_when_opted_in(self):
+        self.write_f2_cache('SnowyFields04')
+        self.recipe['diagnostic_two_lobby']['fixed_room']['allow_coop_single_team_start'] = True
+        (self.bundle / 'config.template.json').write_text(json.dumps(self.recipe), encoding='utf-8')
+        command = [sys.executable, str(TOOLS / 'kr_pack_config.py'), '--bundle', str(self.bundle),
+                   '--cache', str(self.cache), '--scope', 'f2-optin', '--map', 'SnowyFields04']
+
+        default_dest = self.root / 'cli-default'
+        result = subprocess.run([*command, '--out', str(default_dest)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        default_config = json.loads((default_dest / 'config.json').read_bytes())
+        self.assertNotIn('allow_coop_single_team_start',
+                         default_config['diagnostic_two_lobby']['fixed_room'])
+
+        opt_in_dest = self.root / 'cli-opt-in'
+        result = subprocess.run([*command, '--allow-coop-single-team-start', '--out', str(opt_in_dest)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        opt_in_config = json.loads((opt_in_dest / 'config.json').read_bytes())
+        self.assertIs(opt_in_config['diagnostic_two_lobby']['fixed_room']
+                      ['allow_coop_single_team_start'], True)
 
     def test_f2_config_and_wire_bytes_match_pre_f3_baseline(self):
         # Hashes from configure at ba8d186, for selectable and standalone profiles.

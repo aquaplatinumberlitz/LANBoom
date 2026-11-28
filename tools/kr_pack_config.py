@@ -273,7 +273,8 @@ def _f3_inputs(cache, maps):
 
 
 def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False,
-              coop_room_mode: int | None = None):
+              coop_room_mode: int | None = None,
+              allow_coop_single_team_start: bool = False):
     """Gắn fixture map; F2 dùng preset từ template, còn F3 chỉ dùng địa hình tĩnh."""
     if (coop_room_mode is not None
             and (type(coop_room_mode) is not int
@@ -285,6 +286,10 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         room.pop('diagnostic_coop_room_mode', None)
     else:
         room['diagnostic_coop_room_mode'] = coop_room_mode
+    if allow_coop_single_team_start:
+        room['allow_coop_single_team_start'] = True
+    else:
+        room.pop('allow_coop_single_team_start', None)
     packets = room['packets']
     f2 = scope == 'f2-optin'
     f3 = scope == 'f3-optin'
@@ -492,6 +497,8 @@ def main():
     parser.add_argument('--allow-class-c', action='store_true')
     parser.add_argument('--coop-room-mode', type=int,
                         help='Bật mode phòng co-op chẩn đoán đã được kr-wire cho phép')
+    parser.add_argument('--allow-coop-single-team-start', action='store_true',
+                        help='Cho phép bắt đầu phòng co-op chẩn đoán với một đội')
     args = parser.parse_args()
     try:
         source = args.config if args.config is not None else args.bundle / 'config.template.json'
@@ -500,7 +507,8 @@ def main():
         out.mkdir()
         configure(config, args.bundle.resolve(), args.cache.absolute(), out, args.map, args.scope,
                   unlock_all=args.unlock_all, allow_class_c=args.allow_class_c,
-                  coop_room_mode=args.coop_room_mode)
+                  coop_room_mode=args.coop_room_mode,
+                  allow_coop_single_team_start=args.allow_coop_single_team_start)
         (out / 'config.json').write_bytes(
             (json.dumps(config, ensure_ascii=False, separators=(',', ':')) + '\n').encode())
     except (OSError, ValueError, KeyError, TypeError, IndexError, struct.error) as exc:
