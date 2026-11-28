@@ -40,9 +40,12 @@ WAVE_M_PROTOCOLS = {
     "F3": ("#811", "docs/protocol/f3-pve-monaction-wire-re.md"),
     "F4": ("#809", "docs/protocol/f4-shop-ingame-wire-re.md"),
     "roomtype": ("#838", "docs/protocol/f2-f3-roomtype-wire-source-re.md"),
+    "room_mode": ("#851", "docs/protocol/f2-f3-room-mode-setter-and-team-ui-re.md"),
     "projection": ("#845", "docs/protocol/f4-cosmetics-visual-projection-re.md"),
     "create_room": ("#847", "docs/protocol/f2-f3-create-room-mode-wire-re.md"),
     "pve_start": ("#848", "docs/protocol/f3-pve-start121-and-spawn-re.md"),
+    "win_rules": ("#852", "docs/protocol/f2-bula-kart-baseball-win-rules-re.md"),
+    "f4_entry": ("#857", "docs/protocol/f4-shop-mypage-entry-gates-re.md"),
 }
 
 # Wire opcodes for the nondefault entries listed in #811, not Hex-Rays cases.
@@ -66,8 +69,8 @@ STAGE_HANDLERS = {
 
 FRAME_ANCHORS = {
     ("C2S", 81): ("create_room", "create_room_team_selector", "0xdb35e0 -> 0x840350"),
-    ("S2C", 86): ("roomtype", "create_room_reply", "0x815740 -> 0xdb29a0"),
-    ("S2C", 87): ("roomtype", "join_room_reply", "0x8169c0 -> 0xdb2b70"),
+    ("S2C", 86): ("room_mode", "create_room_reply", "0x815740 -> 0xdb29a0"),
+    ("S2C", 87): ("room_mode", "join_room_reply", "0x8169c0 -> 0xdb2b70"),
     ("S2C", 97): ("roomtype", "prepare_stage_dispatch", "0xdc51f0"),
     ("S2C", 106): ("projection", "room_slot_cosmetics_projection",
                    "0xd5f5a0 -> 0xd62750 -> 0xae4000 / 0xae3360 / 0xae3950"),
@@ -95,15 +98,40 @@ FRAME_ANCHORS = {
     ("S2C", 316): ("F4", "item_removal_or_consumption", "0xd77ef0"),
     ("S2C", 317): ("F4", "item_period_response", "0xd84410"),
     ("C2S", 566): ("F4", "item_context_byte", "0x11afa52..0x11afa79"),
+    # #852 common stage handlers (candidate provenance only).
+    ("S2C", 110): ("win_rules", "baseball_stage_handler", "0xe5e2c0"),
+    ("C2S", 132): ("win_rules", "baseball_monaction_handler", "0xf53320 / 0xf50dd0"),
+    ("S2C", 153): ("win_rules", "kart_stage_handler", "0xe5e6d0"),
+    ("S2C", 155): ("win_rules", "kart_item_handler", "0xe67640"),
+    ("S2C", 156): ("win_rules", "kart_item_handler", "0xe67770"),
+    ("S2C", 165): ("win_rules", "bula_stage_handler", "0xe63260"),
+    ("S2C", 170): ("win_rules", "bula_component_handler", "0xe85b60"),
+    ("S2C", 196): ("win_rules", "capong_stage_handler", "0xe73760"),
+    ("S2C", 197): ("win_rules", "kart_stage_callback_handler", "0xe751f0"),
+    ("S2C", 198): ("win_rules", "capong_stage_callback_handler", "0xe74410"),
+    # #857 Shop/MyPage entry and item-operation routes.
+    ("S2C", 23): ("f4_entry", "profile_gate_records", "0xd6903b -> 0xd6f100 -> 0x13e4100"),
+    ("C2S", 573): ("f4_entry", "shop_local_index_request", "0x1037bf6"),
+    ("S2C", 297): ("f4_entry", "shop_gate_result", "0xda20b3 -> 0xda5590 -> 0xd76890 -> 0x1037ef0"),
+    ("C2S", 38): ("f4_entry", "shop_catalog_request", "0x1037d00"),
+    ("C2S", 109): ("f4_entry", "shop_ready_request", "0xd73af0(1)"),
+    ("C2S", 519): ("f4_entry", "mypage_item_selector", "0x108f390 -> 0x11cf540"),
+    ("C2S", 535): ("f4_entry", "shop_purchase_request", "0x10723f0"),
+    ("S2C", 229): ("f4_entry", "shop_purchase_result", "0x1072c96 -> 0x1073160 -> 0x11a5450"),
+    ("S2C", 235): ("f4_entry", "mypage_inventory_projection", "0xd6d810 -> 0x11ce0e0"),
+    ("C2S", 201): ("f4_entry", "mypage_named_request", "0xd73e52"),
+    ("C2S", 702): ("f4_entry", "mypage_normal_request", "0xd7406b"),
+    ("C2S", 548): ("f4_entry", "mypage_empty_request", "0xd740fd"),
+    ("C2S", 69): ("f4_entry", "mypage_item_request", "0xd7418a"),
 }
 
 FRAME_PROTOCOLS = {
     ("C2S", 81): ("create_room",),
-    ("S2C", 86): ("create_room",),
-    ("S2C", 87): ("create_room",),
+    ("S2C", 86): ("create_room", "room_mode"),
+    ("S2C", 87): ("create_room", "room_mode"),
     ("S2C", 97): ("roomtype",),
     ("S2C", 106): ("projection", "create_room"),
-    ("S2C", 110): ("create_room", "projection", "roomtype", "F3"),
+    ("S2C", 110): ("create_room", "projection", "roomtype", "F3", "win_rules"),
     ("S2C", 117): ("roomtype", "create_room"),
     ("S2C", 121): ("pve_start", "projection"),
     **{("S2C", opcode): ("pve_start", "F3") for opcode in range(196, 200)},
@@ -112,6 +140,29 @@ FRAME_PROTOCOLS = {
     ("S2C", 291): ("projection",),
     ("S2C", 306): ("pve_start",),
     ("S2C", 428): ("projection",),
+    ("C2S", 132): ("F3", "win_rules"),
+    ("S2C", 153): ("pve_start", "win_rules"),
+    ("S2C", 155): ("pve_start", "win_rules"),
+    ("S2C", 156): ("pve_start", "win_rules"),
+    ("S2C", 165): ("pve_start", "win_rules"),
+    ("S2C", 170): ("pve_start", "win_rules"),
+    ("S2C", 196): ("pve_start", "F3", "win_rules"),
+    ("S2C", 197): ("pve_start", "F3", "win_rules"),
+    ("S2C", 198): ("pve_start", "F3", "win_rules"),
+    ("S2C", 185): ("F2", "win_rules"),
+    ("S2C", 23): ("f4_entry",),
+    ("C2S", 573): ("f4_entry",),
+    ("S2C", 297): ("f4_entry",),
+    ("C2S", 38): ("f4_entry",),
+    ("C2S", 109): ("f4_entry",),
+    ("C2S", 519): ("f4_entry",),
+    ("C2S", 535): ("f4_entry",),
+    ("S2C", 229): ("f4_entry",),
+    ("S2C", 235): ("f4_entry",),
+    ("C2S", 201): ("f4_entry",),
+    ("C2S", 702): ("f4_entry",),
+    ("C2S", 548): ("f4_entry",),
+    ("C2S", 69): ("f4_entry",),
 }
 
 
@@ -327,12 +378,57 @@ def _decode_create81(payload):
 def _decode_room_reply(payload, opcode):
     reader = FrameReader(payload)
     result = reader.u8()
-    summary = {"result": result}
-    if not result:
-        reader.read(6 if opcode == 86 else 4)
-        summary["team_selector"] = reader.u8()
-        reader.read(3 if opcode == 86 else 1)
-    return _finish(reader, summary, allow_tail=bool(result))
+    if opcode == 86:
+        # The normal room-create reply is exactly 11 bytes.  Keep the
+        # historical result=0 interpretation (same carrier width) while
+        # exposing the mode setter offsets pinned by #851.
+        session = reader.u16()
+        opaque = reader.u32()
+        policy = reader.u8()
+        room_mode = reader.u8()
+        slot = reader.u8()
+        tail = reader.u8()
+        if tail not in (0, 1):
+            raise FrameDecodeError("out_of_range", "86 tail flag must be 0 or 1")
+        return _finish(reader, {"result": result, "session": session,
+                                "opaque": opaque, "policy": policy,
+                                "room_mode": room_mode, "slot": slot,
+                                "tail_bool": bool(tail)})
+    # S→C 87 is a seven-byte join reply: result/session, one opaque carrier
+    # byte, mode at +4, policy at +5, and a boolean tail at +6.
+    session = reader.u16()
+    reader.u8()  # opaque carrier at +3; intentionally not emitted.
+    room_mode = reader.u8()
+    policy = reader.u8()
+    tail = reader.u8()
+    if tail not in (0, 1):
+        raise FrameDecodeError("out_of_range", "87 tail flag must be 0 or 1")
+    return _finish(reader, {"result": result, "session": session,
+                            "room_mode": room_mode, "policy": policy,
+                            "tail_bool": bool(tail)})
+
+
+def _decode_u8_exact(payload, field_name, *, boolean=False):
+    reader = FrameReader(payload)
+    value = reader.u8()
+    if boolean and value not in (0, 1):
+        raise FrameDecodeError("out_of_range", f"{field_name} must be 0 or 1")
+    return _finish(reader, {field_name: value})
+
+
+def _decode_519_prefix(payload):
+    reader = FrameReader(payload)
+    index, slot, token = reader.u8(), reader.u8(), reader.u32()
+    # The string is counted and skipped.  Never decode or echo player text.
+    string_length = reader.u16()
+    if string_length > 4096:
+        raise FrameDecodeError("out_of_range", "519 string exceeds bounded length")
+    reader.read(string_length)
+    if reader.remaining > 2:
+        raise FrameDecodeError("out_of_range", "519 suffix exceeds two-byte bound")
+    summary = {"index": index, "slot": slot, "token": token,
+               "string_length": string_length}
+    return _finish(reader, summary, allow_tail=True)
 
 
 def _room_slot(slot):
@@ -740,6 +836,14 @@ def classify_frame(direction, opcode, payload_hex):
             annotation["summary"] = _decode_create81(payload)
         elif (direction, opcode) in (("S2C", 86), ("S2C", 87)):
             annotation["summary"] = _decode_room_reply(payload, opcode)
+        elif (direction, opcode) == ("S2C", 297):
+            annotation["summary"] = _decode_u8_exact(payload, "ok", boolean=True)
+        elif (direction, opcode) == ("C2S", 573):
+            annotation["summary"] = _decode_u8_exact(payload, "local_index")
+        elif (direction, opcode) == ("C2S", 109):
+            annotation["summary"] = _decode_u8_exact(payload, "value")
+        elif (direction, opcode) == ("C2S", 519):
+            annotation["summary"] = _decode_519_prefix(payload)
         elif (direction, opcode) == ("S2C", 106):
             annotation["summary"] = _decode_106(payload)
         elif (direction, opcode) == ("S2C", 110):
@@ -790,8 +894,13 @@ def classify_frame(direction, opcode, payload_hex):
         elif (direction, opcode) == ("C2S", 566):
             reader = FrameReader(payload)
             annotation["summary"] = _finish(reader, {"action_byte": reader.u8()})
-        else:
+        elif direction == "S2C" and opcode in STAGE_HANDLERS:
             annotation["summary"] = _decode_stage(payload, opcode)
+        else:
+            # Static anchor only; no bounded reader is pinned for this route.
+            # Keep the body opaque rather than guessing fields or leaking it.
+            annotation["summary"] = {"body_length": len(payload),
+                                      "decode_status": "opaque_static_layout"}
         annotation["decode_status"] = annotation["summary"].pop("decode_status", "ok")
     except FrameDecodeError as exc:
         annotation["decode_status"] = exc.tag
