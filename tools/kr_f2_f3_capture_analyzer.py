@@ -32,9 +32,11 @@ CASE_OFFSET = 20
 # Diagnostic limits, not claims about the original server's wire limits.
 MAX_CANDIDATE_BODY = 65_536
 MAX_FRAME_SAMPLES = 8  # Per direction/opcode in the combined report.
+MAX_DIAGNOSTIC_STRING = 4096
 ROOM_SLOT_LIMIT = 26  # Measured room-manager bound (CP020).
 KR_UINT_MASK = {1: 0x5a, 2: 0xa569, 4: 0x96ca5395, 8: 0x71b18589}
 WAVE_M_IDB_SHA256 = "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1"
+PVE_OBSERVED_IDB_SHA256 = "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27"
 WAVE_M_PROTOCOLS = {
     "F2": ("#810", "docs/protocol/f2-bula-tail-and-mode-wire-re.md"),
     "F3": ("#811", "docs/protocol/f3-pve-monaction-wire-re.md"),
@@ -49,7 +51,15 @@ WAVE_M_PROTOCOLS = {
     "f6_f7_events": ("#858", "docs/protocol/f6-f7-events-custommap-wire-flow-re.md"),
     "f5_plaza_messenger": ("#866", "docs/protocol/f5-plaza-and-messenger-wire-re.md"),
     "f4_handshake": ("#867", "docs/protocol/f4-packet23-and-shop-handshake-re.md"),
+    # Wave AA/AB evidence anchors.  These remain candidate/static only; the
+    # checked-in records explicitly leave runtime emission/authority open.
+    "wave_aa_result": ("#875", "docs/protocol/f2-result175-and-score-banner-re.md"),
+    "wave_aa_mypage": ("#880", "docs/protocol/f4-mypage-equip-519-and-pet-428-re.md"),
+    "wave_aa_pve": ("#881", "docs/protocol/f3-pve-monaction-204-authority-re.md"),
+    "wave_ab_round": ("#884", "docs/protocol/f2-special-mode-inround-wire-re.md"),
+    "wave_ab_shop": ("#885", "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md"),
 }
+WAVE_AA_AB_KEYS = ("wave_aa_result", "wave_aa_mypage", "wave_aa_pve", "wave_ab_round", "wave_ab_shop")
 
 CUSTOMMAP_SUBTYPES = tuple(range(19, 31)) + tuple(range(32, 39))
 
@@ -90,9 +100,12 @@ FRAME_ANCHORS = {
     ("S2C", 306): ("pve_start", "box_object_spawn_sub12", "0xe684e0 -> 0x115cbf0 (sub12)"),
     ("S2C", 428): ("projection", "pet_projection", "0xd5f663 -> 0xd60b50"),
     ("S2C", 185): ("F2", "RebirthToGhost", "0xe67470"),
+    ("S2C", 175): ("wave_aa_result", "result_screen_and_score_banner", "0xe5f610"),
+    ("S2C", 180): ("wave_aa_result", "return_reset_and_mode_control", "0xe72490 / 0xe64950"),
     ("S2C", 204): ("F3", "monaction_delegation", "0x115cb10 -> 0x115d2e0"),
     ("C2S", 132): ("F3", "monaction_step", "0xf53320 / 0xf50dd0"),
     ("C2S", 180): ("F3", "monaction_step", "0x629940 / 0x6292a0 / 0x627de0"),
+    ("S2C", 132): ("wave_aa_pve", "pve_event_script", "0xe610c0"),
     ("S2C", 20): ("F4", "profile_wallet_setter", "0xd6e890"),
     ("S2C", 219): ("F4", "inventory_group_snapshot", "0xd76860 -> 0x11cea10"),
     ("S2C", 224): ("F4", "inventory_group_replacement", "0xd6d370 -> 0x11ce4c0"),
@@ -122,12 +135,28 @@ FRAME_ANCHORS = {
     ("C2S", 109): ("f4_entry", "shop_ready_request", "0xd73af0(1)"),
     ("C2S", 519): ("f4_entry", "mypage_item_selector", "0x108f390 -> 0x11cf540"),
     ("C2S", 535): ("f4_entry", "shop_purchase_request", "0x10723f0"),
+    ("C2S", 524): ("wave_ab_shop", "gift_request", "0x103d65b / 0x11a5450"),
+    ("S2C", 135): ("wave_ab_shop", "lucci_wallet_update", "0xd690cb -> 0xd6ced0"),
     ("S2C", 229): ("f4_entry", "shop_purchase_result", "0x1072c96 -> 0x1073160 -> 0x11a5450"),
     ("S2C", 235): ("f4_entry", "mypage_inventory_projection", "0xd6d810 -> 0x11ce0e0"),
     ("C2S", 201): ("f4_entry", "mypage_named_request", "0xd73e52"),
     ("C2S", 702): ("f4_entry", "mypage_normal_request", "0xd7406b"),
     ("C2S", 548): ("f4_entry", "mypage_empty_request", "0xd740fd"),
     ("C2S", 69): ("f4_entry", "mypage_item_request", "0xd7418a"),
+    # #884 in-round component packets (direction is part of the anchor).
+    ("S2C", 212): ("wave_ab_round", "zombie_component_sync", "0xfb1d00"),
+    ("C2S", 182): ("wave_ab_round", "zombie_component_command", "0xfb2b70 / 0xfb14f0"),
+    ("S2C", 182): ("wave_ab_round", "hamster_rabbit_component_sync", "0x6619d0 / 0xf5fc50"),
+    ("S2C", 351): ("wave_ab_round", "coloring_component_sync", "0x638340 -> 0x639280"),
+    ("S2C", 357): ("wave_ab_round", "gumiho_component_sync", "0x65ce70"),
+    ("S2C", 659): ("wave_ab_round", "superfighter_component_sync", "0xfce1c0"),
+    ("S2C", 353): ("wave_ab_round", "capong_component_sync", "0x6a3c40 -> 0x6a42d0"),
+    ("S2C", 186): ("wave_ab_round", "shared_component_event", "0xdf3960"),
+    ("C2S", 159): ("wave_ab_round", "hamster_rabbit_tick", "0x661f70 / 0xf601f0"),
+    ("C2S", 236): ("wave_ab_round", "gumiho_component_command", "0x65d540 / 0x65c690"),
+    ("C2S", 229): ("wave_ab_round", "coloring_component_command", "0x639350 / 0x6383f0"),
+    ("C2S", 231): ("wave_ab_round", "capong_component_command", "0x6a46a0 / 0x6a4760"),
+    ("C2S", 256): ("wave_ab_round", "superfighter_component_command", "0xfce820 / 0xfce950"),
     # #858 F6/F7 event and CustomMap dispatch anchors. PCRoomBenefit is
     # intentionally outside this event anchor set.
     ("S2C", 553): ("f6_f7_events", "f6_event_553_header", "0xe69d80"),
@@ -144,21 +173,25 @@ FRAME_ANCHORS = {
 }
 
 FRAME_PROTOCOLS = {
+    ("S2C", 175): ("wave_aa_result", "wave_ab_round"),
+    ("S2C", 180): ("wave_aa_result", "F3", "wave_ab_round", "wave_aa_pve"),
     ("C2S", 81): ("create_room",),
     ("S2C", 86): ("create_room", "room_mode"),
     ("S2C", 87): ("create_room", "room_mode"),
     ("S2C", 97): ("roomtype",),
     ("S2C", 106): ("projection", "create_room"),
-    ("S2C", 110): ("create_room", "projection", "roomtype", "F3", "win_rules"),
+    ("S2C", 110): ("create_room", "projection", "roomtype", "F3", "win_rules", "wave_ab_round"),
     ("S2C", 117): ("roomtype", "create_room"),
     ("S2C", 121): ("pve_start", "projection"),
     **{("S2C", opcode): ("pve_start", "F3") for opcode in range(196, 200)},
-    ("S2C", 203): ("pve_start",),
-    ("S2C", 205): ("pve_start",),
+    ("S2C", 203): ("pve_start", "wave_aa_pve"),
+    ("S2C", 204): ("F3", "wave_aa_pve"),
+    ("S2C", 205): ("pve_start", "wave_aa_pve"),
     ("S2C", 291): ("projection",),
-    ("S2C", 306): ("pve_start",),
-    ("S2C", 428): ("projection",),
-    ("C2S", 132): ("F3", "win_rules"),
+    ("S2C", 306): ("pve_start", "wave_aa_pve"),
+    ("S2C", 132): ("wave_aa_pve",),
+    ("C2S", 132): ("F3", "win_rules", "wave_aa_pve"),
+    ("C2S", 180): ("F3", "wave_aa_pve"),
     ("S2C", 153): ("pve_start", "win_rules"),
     ("S2C", 155): ("pve_start", "win_rules"),
     ("S2C", 156): ("pve_start", "win_rules"),
@@ -167,13 +200,29 @@ FRAME_PROTOCOLS = {
     ("S2C", 196): ("pve_start", "F3", "win_rules"),
     ("S2C", 197): ("pve_start", "F3", "win_rules"),
     ("S2C", 198): ("pve_start", "F3", "win_rules"),
-    ("S2C", 185): ("F2", "win_rules"),
+    ("S2C", 185): ("F2", "win_rules", "wave_ab_round"),
+    ("S2C", 212): ("wave_ab_round",),
+    ("C2S", 182): ("wave_ab_round",),
+    ("S2C", 182): ("wave_ab_round",),
+    ("S2C", 351): ("wave_ab_round",),
+    ("S2C", 357): ("wave_ab_round",),
+    ("S2C", 659): ("wave_ab_round",),
+    ("S2C", 353): ("wave_ab_round",),
+    ("S2C", 186): ("wave_ab_round",),
+    ("C2S", 159): ("wave_ab_round",),
+    ("C2S", 236): ("wave_ab_round",),
+    ("C2S", 229): ("wave_ab_round",),
+    ("C2S", 231): ("wave_ab_round",),
+    ("C2S", 256): ("wave_ab_round",),
+    ("C2S", 524): ("wave_ab_shop",),
+    ("S2C", 135): ("wave_ab_shop",),
     ("C2S", 573): ("f4_entry",),
     ("S2C", 297): ("f4_entry",),
     ("C2S", 38): ("f4_entry",),
     ("C2S", 109): ("f4_entry",),
-    ("C2S", 519): ("f4_entry",),
-    ("S2C", 235): ("f4_entry",),
+    ("C2S", 519): ("f4_entry", "wave_aa_mypage"),
+    ("S2C", 235): ("f4_entry", "wave_aa_mypage"),
+    ("S2C", 428): ("projection", "wave_aa_mypage"),
     ("C2S", 201): ("f4_entry",),
     ("C2S", 702): ("f4_entry",),
     ("C2S", 548): ("f4_entry",),
@@ -189,8 +238,8 @@ FRAME_PROTOCOLS = {
     ("C2S", 259): ("f5_plaza_messenger",),
     ("S2C", 553): ("f6_f7_events", "f5_plaza_messenger"),
     ("S2C", 23): ("f4_entry", "f4_handshake"),
-    ("C2S", 535): ("f4_entry", "f4_handshake"),
-    ("S2C", 229): ("f4_entry", "f4_handshake"),
+    ("C2S", 535): ("f4_entry", "f4_handshake", "wave_ab_shop"),
+    ("S2C", 229): ("f4_entry", "f4_handshake", "wave_ab_shop"),
 }
 
 
@@ -336,11 +385,16 @@ class FrameReader:
     def u64(self):
         return self.take(8)
 
-    def blob(self):
-        return self.read(self.u32())
+    def blob(self, *, limit=None):
+        size = self.u32()
+        if limit is not None and size > limit:
+            raise FrameDecodeError("out_of_range", "blob exceeds bounded length")
+        return self.read(size)
 
-    def string_length(self, width=2):
+    def string_length(self, width=2, *, limit=None):
         size = self.take(width)
+        if limit is not None and size > limit:
+            raise FrameDecodeError("out_of_range", "string exceeds bounded length")
         self.read(size)
         return size
 
@@ -444,9 +498,67 @@ def _decode_u8_exact(payload, field_name, *, boolean=False):
     return _finish(reader, {field_name: value})
 
 
-def _decode_result_prefix(payload):
+def _bounded_string(reader):
+    return reader.string_length(limit=MAX_DIAGNOSTIC_STRING)
+
+
+def _shop_result_success(payload, result, has_item, has_list):
     reader = FrameReader(payload)
-    return _finish(reader, {"result": reader.u8()}, allow_tail=True)
+    if has_item:
+        reader.read(5)  # bool and item key, consumed once despite the preview.
+    reader.read(16)  # Eight u16 words, without a length prefix.
+    summary = {"result": result, "period_word_count": 8, "has_item_prefix": has_item}
+    if has_list:
+        count = reader.u32()
+        if count > 256:
+            raise FrameDecodeError("out_of_range", "229 entry count exceeds 256")
+        reader.read(count * 12)
+        summary["entry_count"] = count
+    return _finish(reader, summary)
+
+
+def _decode_shop_result(payload):
+    reader = FrameReader(payload)
+    result = reader.u8()
+    summary = {"result": result}
+    if result in (0, 2, 37, 47, 48):
+        # Item and list guards depend on client state absent from the capture.
+        # Their complete layouts have distinct lengths (16 or 21, optionally
+        # followed by 4 + 12*n), so selection does not require guessing fields.
+        size = reader.remaining
+        layouts = [(item, vector) for item in (False, True)
+                   for vector in (False, True) if result != 47 or not vector]
+        errors = []
+        for item, vector in layouts:
+            if not vector and size != 16 + 5 * item:
+                continue
+            if vector and size < 20 + 5 * item:
+                continue
+            try:
+                return _shop_result_success(payload[1:], result, item, vector)
+            except FrameDecodeError as exc:
+                errors.append(exc)
+        for tag in ("truncated", "out_of_range"):
+            for exc in errors:
+                if exc.tag == tag:
+                    raise exc
+        if size < 21:
+            raise FrameDecodeError("truncated", "229 period block or guarded prefix is incomplete")
+        raise FrameDecodeError("error", "229 result has no complete documented layout")
+    if result == 4:
+        if not reader.remaining:
+            # The client can skip the confirmation reader entirely.
+            return {**summary, "decode_status": "opaque_static_layout"}
+        reader.read(4)
+        # Pass and both TPA strings are enabled in the pinned IDB.
+        summary["string_lengths"] = [_bounded_string(reader) for _ in range(5)]
+    elif result in (6, 9, 15, 24):
+        summary["value"] = reader.u32()
+    elif result == 60:
+        summary["multi_buy_ok"] = bool(reader.u8())
+    elif result > 71 or result in (33, 44, 62):
+        raise FrameDecodeError("out_of_range", "229 result has no documented branch")
+    return _finish(reader, summary)
 
 
 def _decode_packet23(payload):
@@ -508,8 +620,12 @@ def _decode_packet535(payload):
     stage_context, record_count = reader.u32(), reader.u32()
     if record_count > 256:
         raise FrameDecodeError("out_of_range", "535 record count exceeds 256")
-    return _finish(reader, {"stage_context": stage_context, "record_count": record_count},
-                   allow_tail=True)
+    lengths = []
+    for _ in range(record_count):
+        reader.read(8 * 4 + 2)
+        lengths.append([_bounded_string(reader), _bounded_string(reader)])
+    return _finish(reader, {"stage_context": stage_context, "record_count": record_count,
+                            "record_string_lengths": lengths})
 
 
 def _decode_553(payload):
@@ -528,15 +644,41 @@ def _decode_519_prefix(payload):
     reader = FrameReader(payload)
     index, slot, token = reader.u8(), reader.u8(), reader.u32()
     # The string is counted and skipped.  Never decode or echo player text.
-    string_length = reader.u16()
-    if string_length > 4096:
-        raise FrameDecodeError("out_of_range", "519 string exceeds bounded length")
-    reader.read(string_length)
+    string_length = reader.string_length(limit=MAX_DIAGNOSTIC_STRING)
+    if reader.remaining == 1:
+        raise FrameDecodeError("truncated", "519 guarded suffix requires two bytes")
     if reader.remaining > 2:
         raise FrameDecodeError("out_of_range", "519 suffix exceeds two-byte bound")
     summary = {"index": index, "slot": slot, "token": token,
                "string_length": string_length}
     return _finish(reader, summary, allow_tail=True)
+
+
+def _decode_235(payload):
+    reader = FrameReader(payload)
+    groups = _bounded_count(reader, "235 group count", 64)
+    records = []
+    extended_count = 0
+    for _ in range(groups):
+        count = reader.u8()
+        records.append(count)
+        for _ in range(count):
+            if reader.u8():
+                reader.read(4)
+                _bounded_string(reader)
+                _bounded_string(reader)
+                extended_count += 1
+            reader.read(21)  # u32,u8,u32,u32,u32,u8,u8,u16.
+            _bounded_string(reader)
+            _bounded_string(reader)
+    summary = {"group_count": groups, "record_counts": records,
+               "extended_record_count": extended_count}
+    if reader.remaining > 1:
+        # The guarded blocks have no pinned reader layout here.
+        return _finish(reader, {**summary, "decode_status": "opaque_static_layout"},
+                       allow_tail=True)
+    summary["tail"] = reader.u8()
+    return _finish(reader, summary)
 
 
 def _room_slot(slot):
@@ -669,10 +811,14 @@ def _decode_121(payload):
     return _finish(reader, summary, allow_tail=True)
 
 
+def _i16(reader):
+    value = reader.u16()
+    return value - 65536 if value >= 32768 else value
+
+
 def _spawn_header(reader):
     summary = {"stage": reader.u8(), "object_id": reader.u16(), "owner_slot": reader.u8()}
-    selector = reader.u16()
-    summary["class_selector"] = selector - 65536 if selector >= 32768 else selector
+    summary["class_selector"] = _i16(reader)
     summary["object_data_bytes"] = len(reader.read(28))
     return summary
 
@@ -691,12 +837,16 @@ def _decode_205(payload):
 
 def _decode_306(payload):
     reader = FrameReader(payload)
-    summary = {"subopcode": reader.u8()}
-    if summary["subopcode"] != 12:
+    sub = reader.u8()
+    summary = {"subopcode": sub, "a": reader.u16(), "b": reader.u16()}
+    if sub == 9:
+        summary["fields"] = [reader.u8() for _ in range(5)]
+        summary["value"] = reader.u32()
+    elif sub == 12:
+        summary.update({"row": _i16(reader), "column": _i16(reader)})
+        summary.update(_spawn_header(reader))
+    else:
         summary["decode_status"] = "opaque_static_layout"
-        return _finish(reader, summary, allow_tail=True)
-    reader.read(8)  # Two u16 and the i16 row/column before the shared spawn body.
-    summary.update(_spawn_header(reader))
     return _finish(reader, summary)
 
 
@@ -704,7 +854,7 @@ def _decode_428(payload):
     reader = FrameReader(payload)
     summary = {"room_slot": _room_slot(reader.u16()), "present": bool(reader.u8())}
     if summary["present"]:
-        summary["pet_blob_bytes"] = len(reader.blob())
+        summary["pet_blob_bytes"] = len(reader.blob(limit=MAX_CANDIDATE_BODY - 7))
     return _finish(reader, summary)
 
 
@@ -760,12 +910,33 @@ def _decode_199(payload):
     return _finish(reader, summary)
 
 
-def _protocol_references(direction, opcode):
-    keys = FRAME_PROTOCOLS.get((direction, opcode))
-    if not keys:
-        return []
-    return [{"issue": WAVE_M_PROTOCOLS[key][0], "protocol": WAVE_M_PROTOCOLS[key][1]}
-            for key in keys]
+def _protocol_reference(key):
+    issue, path = WAVE_M_PROTOCOLS[key]
+    reference = {"issue": issue, "protocol": path}
+    if key in WAVE_AA_AB_KEYS:
+        reference["evidence"] = "docs/evidence/content/" + Path(path).stem + ".json"
+    if key == "wave_aa_pve":
+        # #881 used an alternate IDB; do not attribute it solely to the pin.
+        reference.update({
+            "idb_sha256_expected": WAVE_M_IDB_SHA256,
+            "idb_sha256_observed": PVE_OBSERVED_IDB_SHA256,
+            "idb_identity_status": "mismatch_expected_pin",
+        })
+    return reference
+
+
+def _frame_provenance(feature, locator, direction, opcode):
+    provenance = {
+        **_protocol_reference(feature),
+        "build": "KR00967", "source": "kr_static", "status": "candidate_unmeasured",
+        "locator": locator,
+        "idb_sha256": PVE_OBSERVED_IDB_SHA256 if feature == "wave_aa_pve" else WAVE_M_IDB_SHA256,
+    }
+    if keys := FRAME_PROTOCOLS.get((direction, opcode)):
+        provenance["references"] = [_protocol_reference(key) for key in keys]
+    if (direction, opcode) == ("C2S", 666):
+        provenance["custommap_subtypes"] = list(CUSTOMMAP_SUBTYPES)
+    return provenance
 
 
 def _decode_groups(payload, *, replacement):
@@ -861,17 +1032,38 @@ def _decode_132(payload):
     owner, object_id, kind = reader.u32(), reader.u16(), reader.u16()
     if object_id == 0:
         raise FrameDecodeError("out_of_range", "object_id must be nonzero")
-    # Static writers use several lists (including 21/22 and the older
-    # StageClear values); keep a bounded candidate range instead of treating
-    # an unlisted kind as a malformed frame.
-    if kind > 64:
-        raise FrameDecodeError("out_of_range", f"MonAction kind {kind} exceeds bound")
     summary = {"owner_or_session": owner, "object_id": object_id, "kind": kind}
-    if kind == 0:
-        summary["target_id"] = reader.u32()
+    if kind in (0, 21):
+        summary["target_length"] = _bounded_string(reader)
+    elif kind in (1, 15, 17, 32):
+        summary["value"] = reader.u8()
+    elif kind in (9, 10, 11, 27):
+        summary["u16_fields"] = [reader.u16(), reader.u16()]
+    elif kind == 12:
+        selector, value = reader.u8(), reader.u8()
+        if selector > 3:
+            raise FrameDecodeError("out_of_range", "132 kind 12 selector must be 0 through 3")
+        summary.update({"selector": selector, "value": value})
+    elif kind in (13, 22):
+        summary["value"] = reader.u16()
+    elif kind in (14, 16, 18, 19):
+        pass
+    elif kind == 35:
+        summary["value"] = reader.u32()
+        if summary["value"] == 0xffffffff:
+            raise FrameDecodeError("out_of_range", "132 kind 35 rejects the sentinel value")
+    elif kind == 37:
+        summary["blob_bytes"] = len(reader.blob(limit=MAX_CANDIDATE_BODY - 12))
     else:
-        summary["parameter_bytes"] = reader.remaining
-    return _finish(reader, summary, allow_tail=True)
+        raise FrameDecodeError("out_of_range", "132 MonAction kind is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_132_event(payload):
+    reader = FrameReader(payload)
+    # #881 identifies the subtype but not the per-subtype field sequences.
+    return _finish(reader, {"subtype": reader.u8(), "decode_status": "opaque_static_layout"},
+                   allow_tail=True)
 
 
 def _decode_180(payload):
@@ -883,18 +1075,296 @@ def _decode_180(payload):
     if kind not in known_kinds:
         raise FrameDecodeError("out_of_range", f"unknown MonAction kind {kind}")
     summary = {"object_id": object_id, "kind": kind}
-    if kind in {3, 4, 5}:
+    if kind == 0:
+        summary["value"] = reader.u8()
+    elif kind in {3, 4, 5}:
         summary["u16_fields"] = [reader.u16(), reader.u16()]
     elif kind == 6:
         selector = reader.u8()
         if selector not in {14, 15, 16}:
             raise FrameDecodeError("out_of_range", "kind 6 selector must be 14, 15 or 16")
         summary.update({"selector": selector, "value": reader.u8()})
-    elif kind == 9:
-        summary["target_id"] = reader.u32()
-    elif kind == 10:
-        summary["parameter_bytes"] = reader.remaining
-    return _finish(reader, summary, allow_tail=True)
+    elif kind in {9, 10}:
+        summary["target_length"] = _bounded_string(reader)
+        if kind == 10:
+            summary["u32_fields"] = [reader.u32(), reader.u32()]
+    return _finish(reader, summary)
+
+
+def _bounded_count(reader, label, limit):
+    count = reader.u8()
+    if count > limit:
+        raise FrameDecodeError("out_of_range", f"{label} exceeds bounded limit")
+    return count
+
+
+def _decode_182_command(payload):
+    reader = FrameReader(payload)
+    kind = reader.u8()
+    summary = {"kind": kind}
+    if kind == 0:
+        summary["fields"] = [reader.u8(), reader.u8()]
+    elif kind in (2, 3):
+        summary.update({"slot": _room_slot(reader.u8()),
+                        "table_fields": [reader.u8(), reader.u8()]})
+    elif kind == 4:
+        slot = _room_slot(reader.u8())
+        count = _bounded_count(reader, "182 list count", 64)
+        reader.read(count * 8)
+        summary.update({"slot": slot, "entry_count": count, "entry_bytes": count * 8})
+    elif kind == 5:
+        summary["slot"] = _room_slot(reader.u8())
+    else:
+        raise FrameDecodeError("out_of_range", "182 kind is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_component_212(payload, *, gumiho=False):
+    reader = FrameReader(payload)
+    subtype = reader.u8()
+    summary = {"subtype": subtype}
+    if subtype in (0, 1, 7):
+        summary["slot"] = _room_slot(reader.u8())
+        if gumiho and subtype == 1:
+            flag = reader.u8()
+            summary["flag"] = bool(flag)
+            if flag:
+                summary["secondary_slot"] = _room_slot(reader.u8())
+    elif subtype == 2:
+        summary["slots"] = [_room_slot(reader.u8()), _room_slot(reader.u8())]
+    elif subtype == 3:
+        summary["slot"], flag = _room_slot(reader.u8()), reader.u8()
+        summary["flag"] = bool(flag)
+    elif subtype in (4, 5):
+        summary["value"], summary["field_a"], summary["field_b"] = reader.u32(), reader.u8(), reader.u8()
+    elif subtype == 6:
+        summary["slot"] = _room_slot(reader.u8())
+        if not reader.remaining:
+            # The entity lookup can skip the count and its list.
+            return {**summary, "decode_status": "opaque_static_layout"}
+        count = reader.u8()
+        reader.read(count * 6)
+        summary["entry_count"] = count
+    elif subtype == 8:
+        summary["slot"], summary["value"] = _room_slot(reader.u8()), reader.u32()
+        # The bonus structure exists, but its layout is not pinned.
+        if not reader.remaining:
+            raise FrameDecodeError("truncated", "component bonus structure is absent")
+        summary["bonus_bytes"] = reader.remaining
+        return {**summary, "decode_status": "opaque_static_layout"}
+    elif gumiho and subtype == 9:
+        summary["slot"] = _room_slot(reader.u8())
+    else:
+        raise FrameDecodeError("out_of_range", "component subtype is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_351(payload):
+    reader = FrameReader(payload)
+    subtype = reader.u16()
+    summary = {"subtype": subtype}
+    if subtype == 1:
+        summary["token"] = reader.u16()
+    elif subtype == 2:
+        summary.update({"key": reader.u16(), "x": reader.u16(), "y": reader.u16(),
+                        "color_a": reader.u8(), "color_b": reader.u8(),
+                        "value_a": reader.u32(), "value_b": reader.u32()})
+    elif subtype == 3:
+        summary.update({"a": reader.u32(), "b": reader.u32()})
+        count = reader.u32()
+        if count > 256:
+            raise FrameDecodeError("out_of_range", "351 tile count exceeds 256")
+        reader.read(count * 8)
+        summary["tile_count"] = count
+    elif subtype == 4:
+        summary["count_a"], summary["count_b"] = reader.u32(), reader.u32()
+    elif subtype == 5:
+        count = reader.u16()
+        if count > 256:
+            raise FrameDecodeError("out_of_range", "351 tile count exceeds 256")
+        reader.read(count * 8)
+        summary["tile_count"] = count
+    elif subtype == 6:
+        summary["slot"], summary["value"] = _room_slot(reader.u8()), reader.u32()
+    elif subtype == 7:
+        summary.update({"slot": _room_slot(reader.u8()), "stamp": reader.u32(), "duration": reader.u32()})
+    else:
+        raise FrameDecodeError("out_of_range", "351 subtype is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_353(payload):
+    reader = FrameReader(payload)
+    subtype = reader.u16()
+    summary = {"subtype": subtype}
+    if subtype == 0:
+        count = reader.u16()
+        if count > 256:
+            raise FrameDecodeError("out_of_range", "353 list count exceeds 256")
+        reader.read(count * 2)
+        summary["entry_count"] = count
+    elif subtype == 1:
+        summary["score_0"], summary["score_1"] = reader.u32(), reader.u32()
+    elif subtype == 2:
+        summary["value"] = reader.u32()
+    elif subtype == 4:
+        summary.update({"coord_a": reader.u16(), "coord_b": reader.u16(),
+                        "value_a": reader.u32(), "value_b": reader.u32()})
+    elif subtype == 5:
+        summary.update({"object_index": reader.u32(), "value": reader.u32()})
+    elif subtype == 6:
+        summary.update({"value_a": reader.u32(), "value_b": reader.u32(), "flag": bool(reader.u8())})
+    elif subtype == 7:
+        summary.update({"object_index": reader.u32(), "coord_a": reader.u32(),
+                        "coord_b": reader.u32(), "flag": bool(reader.u8())})
+    elif subtype == 8:
+        summary.update({"x": reader.u32(), "y": reader.u32()})
+    elif subtype == 9:
+        summary["value"] = reader.u32()
+    else:
+        raise FrameDecodeError("out_of_range", "353 subtype is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_659(payload):
+    reader = FrameReader(payload)
+    command = reader.u32()
+    summary = {"command": command}
+    if command in (2, 21100, 21200):
+        summary["entity"] = reader.u32()
+    elif command == 21400:
+        summary["token"] = reader.u32()
+        reader.read(10)
+        summary["entry_count"] = 5
+    elif command == 21500:
+        # The up-to-ten entries are local. This branch reads no wire list.
+        summary["token"] = reader.u32()
+    else:
+        raise FrameDecodeError("out_of_range", "659 command is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_186(payload):
+    reader = FrameReader(payload)
+    return _finish(reader, {"field_a": reader.u8(), "field_b": reader.u8(), "value": reader.u32()})
+
+
+def _decode_229_component(payload):
+    reader = FrameReader(payload)
+    kind = reader.u16()
+    summary = {"kind": kind}
+    if kind == 1:
+        summary.update({"token": reader.u16(), "x": reader.u16(), "y": reader.u16()})
+    elif kind == 2:
+        summary["values"] = [reader.u32() for _ in range(4)]
+    else:
+        raise FrameDecodeError("out_of_range", "229 component kind is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_231(payload):
+    reader = FrameReader(payload)
+    kind = reader.u16()
+    summary = {"kind": kind}
+    if kind == 2:
+        summary.update({"value": reader.u32(), "x": reader.u16(), "y": reader.u16()})
+    elif kind == 3:
+        summary.update({"value_a": reader.u32(), "value_b": reader.u32(),
+                        "x": reader.u16(), "y": reader.u16(), "flag": bool(reader.u8())})
+    else:
+        raise FrameDecodeError("out_of_range", "231 kind is not documented")
+    return _finish(reader, summary)
+
+
+def _decode_256(payload):
+    reader = FrameReader(payload)
+    kind, token, list_value = reader.u8(), reader.u8(), reader.u32()
+    if kind not in (1, 2):
+        raise FrameDecodeError("out_of_range", "256 kind must be 1 or 2")
+    if reader.remaining % 8:
+        raise FrameDecodeError("truncated", "256 pair list is incomplete")
+    count = reader.remaining // 8
+    if count > 64:
+        raise FrameDecodeError("out_of_range", "256 pair list exceeds bound")
+    reader.read(reader.remaining)
+    return _finish(reader, {"kind": kind, "token_low_byte": token,
+                            "list_value": list_value, "pair_count": count})
+
+
+def _decode_159(payload):
+    reader = FrameReader(payload)
+    return _finish(reader, {"slot": _room_slot(reader.u8())})
+
+
+def _decode_182_sync(payload):
+    reader = FrameReader(payload)
+    summary = {"slot": _room_slot(reader.u16()), "a": reader.u16(), "b": reader.u16(),
+               "key": reader.u16(), "value": reader.u16(), "layout": "hamster"}
+    if reader.remaining:
+        summary.update({"layout": "rabbit", "flag": reader.u8()})
+    return _finish(reader, summary)
+
+
+def _decode_524(payload):
+    matches, errors = [], []
+    for has_guard_byte in (False, True):
+        try:
+            reader = FrameReader(payload)
+            item_key = reader.u32()
+            recipient_length = _bounded_string(reader)
+            if has_guard_byte:
+                reader.read(1)
+            # Pass, both TPA fields and both final optional bytes are enabled
+            # in the pinned IDB, including when the strings are empty.
+            lengths = [recipient_length] + [_bounded_string(reader) for _ in range(4)]
+            retry = reader.u8()
+            if retry not in (0, 1):
+                raise FrameDecodeError("out_of_range", "524 send kind must be 0 or 1")
+            item_field = reader.u8()
+            if retry and item_field:
+                raise FrameDecodeError("out_of_range", "524 retry item field must be zero")
+            reader.read(1)
+            matches.append(_finish(reader, {"item_key": item_key, "string_lengths": lengths,
+                                            "retry": bool(retry), "has_guard_byte": has_guard_byte}))
+        except FrameDecodeError as exc:
+            errors.append(exc)
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        return {"body_length": len(payload), "decode_status": "opaque_static_layout"}
+    # A shifted length from an alternate guard layout can appear oversized.
+    # Prefer the default parse's diagnostic if neither layout fits.
+    raise errors[0]
+
+
+def _decode_135(payload):
+    reader = FrameReader(payload)
+    index, remain = reader.u8(), reader.u32()
+    return _finish(reader, {"local_index": index, "remain_lucci": remain})
+
+
+def _decode_175(payload):
+    reader = FrameReader(payload)
+    # The result handler's first carrier is a bounded encoded blob.  Its
+    # participant rows and score consumers are client structures, so expose
+    # only the outer length.
+    blob = reader.blob(limit=MAX_CANDIDATE_BODY - 4)
+    if not blob:
+        raise FrameDecodeError("truncated", "175 result blob is empty")
+    return _finish(reader, {"result_blob_bytes": len(blob)})
+
+
+def _decode_180_reply(payload):
+    reader = FrameReader(payload)
+    control = reader.u8()
+    policy, has_mode = reader.u8(), reader.u8()
+    summary = {"control": control, "policy": policy, "has_mode": bool(has_mode)}
+    if has_mode:
+        summary["mode"] = reader.u32()
+    if reader.remaining:
+        summary["decode_status"] = "opaque_static_layout"
+        return _finish(reader, summary, allow_tail=True)
+    return _finish(reader, summary)
 
 
 def _decode_stage(payload, opcode):
@@ -925,21 +1395,12 @@ def classify_frame(direction, opcode, payload_hex):
     if anchor is None and not is_stage:
         return None
     feature, role, locator = anchor or ("F3", "stage_jump_table", STAGE_HANDLERS[opcode])
-    issue, protocol_path = WAVE_M_PROTOCOLS[feature]
     annotation = {
         "direction": direction, "wire_opcode": opcode, "feature": feature,
         "classification": role, "source": "kr_static",
         "status": "candidate_unmeasured", "static_status": "candidate_unmeasured",
-        "static_provenance": {"issue": issue, "source": "kr_static",
-                               "status": "candidate_unmeasured",
-                               "protocol": protocol_path, "idb_sha256": WAVE_M_IDB_SHA256,
-                               "locator": locator},
+        "static_provenance": _frame_provenance(feature, locator, direction, opcode),
     }
-    references = _protocol_references(direction, opcode)
-    if references:
-        annotation["static_provenance"]["references"] = references
-    if (direction, opcode) == ("C2S", 666):
-        annotation["static_provenance"]["custommap_subtypes"] = list(CUSTOMMAP_SUBTYPES)
     try:
         payload = _frame_payload(payload_hex)
         if (direction, opcode) == ("C2S", 81):
@@ -951,7 +1412,11 @@ def classify_frame(direction, opcode, payload_hex):
         elif (direction, opcode) == ("S2C", 23):
             annotation["summary"] = _decode_packet23(payload)
         elif (direction, opcode) == ("S2C", 229):
-            annotation["summary"] = _decode_result_prefix(payload)
+            annotation["summary"] = _decode_shop_result(payload)
+        elif (direction, opcode) == ("C2S", 524):
+            annotation["summary"] = _decode_524(payload)
+        elif (direction, opcode) == ("S2C", 135):
+            annotation["summary"] = _decode_135(payload)
         elif (direction, opcode) == ("C2S", 535):
             annotation["summary"] = _decode_packet535(payload)
         elif (direction, opcode) == ("S2C", 553):
@@ -964,6 +1429,8 @@ def classify_frame(direction, opcode, payload_hex):
             annotation["summary"] = _decode_u8_exact(payload, "value")
         elif (direction, opcode) == ("C2S", 519):
             annotation["summary"] = _decode_519_prefix(payload)
+        elif (direction, opcode) == ("S2C", 235):
+            annotation["summary"] = _decode_235(payload)
         elif (direction, opcode) == ("S2C", 106):
             annotation["summary"] = _decode_106(payload)
         elif (direction, opcode) == ("S2C", 110):
@@ -994,13 +1461,43 @@ def classify_frame(direction, opcode, payload_hex):
             annotation["summary"] = _decode_199(payload)
         elif (direction, opcode) == ("S2C", 185):
             reader = FrameReader(payload)
-            annotation["summary"] = _finish(reader, {"selector": reader.u8()})
+            annotation["summary"] = _finish(reader, {"selector": _room_slot(reader.u8())})
+        elif (direction, opcode) == ("S2C", 175):
+            annotation["summary"] = _decode_175(payload)
+        elif (direction, opcode) == ("S2C", 180):
+            annotation["summary"] = _decode_180_reply(payload)
         elif (direction, opcode) == ("S2C", 204):
             annotation["summary"] = _decode_204(payload)
         elif (direction, opcode) == ("C2S", 132):
             annotation["summary"] = _decode_132(payload)
+        elif (direction, opcode) == ("S2C", 132):
+            annotation["summary"] = _decode_132_event(payload)
         elif (direction, opcode) == ("C2S", 180):
             annotation["summary"] = _decode_180(payload)
+        elif (direction, opcode) in (("C2S", 182), ("C2S", 236)):
+            annotation["summary"] = _decode_182_command(payload)
+        elif (direction, opcode) == ("S2C", 182):
+            annotation["summary"] = _decode_182_sync(payload)
+        elif (direction, opcode) == ("C2S", 159):
+            annotation["summary"] = _decode_159(payload)
+        elif (direction, opcode) == ("S2C", 212):
+            annotation["summary"] = _decode_component_212(payload)
+        elif (direction, opcode) == ("S2C", 357):
+            annotation["summary"] = _decode_component_212(payload, gumiho=True)
+        elif (direction, opcode) == ("S2C", 351):
+            annotation["summary"] = _decode_351(payload)
+        elif (direction, opcode) == ("S2C", 353):
+            annotation["summary"] = _decode_353(payload)
+        elif (direction, opcode) == ("S2C", 659):
+            annotation["summary"] = _decode_659(payload)
+        elif (direction, opcode) == ("S2C", 186):
+            annotation["summary"] = _decode_186(payload)
+        elif (direction, opcode) == ("C2S", 229):
+            annotation["summary"] = _decode_229_component(payload)
+        elif (direction, opcode) == ("C2S", 231):
+            annotation["summary"] = _decode_231(payload)
+        elif (direction, opcode) == ("C2S", 256):
+            annotation["summary"] = _decode_256(payload)
         elif opcode == 20:
             annotation["summary"] = _decode_fixed20(payload)
         elif opcode in (219, 224):
@@ -1094,21 +1591,12 @@ def annotate_opcode(direction, opcode, evidence):
         candidate = ("F3", "stage_jump_table", STAGE_HANDLERS[opcode])
     if candidate is not None:
         feature, classification, locator = candidate
-        issue, protocol = WAVE_M_PROTOCOLS[feature]
         result["frame_candidate"] = {
             "feature": feature, "classification": classification,
             "source": "kr_static", "status": "candidate_unmeasured",
             "static_status": "candidate_unmeasured",
-            "static_provenance": {"issue": issue, "protocol": protocol,
-                                   "source": "kr_static",
-                                   "status": "candidate_unmeasured",
-                                   "locator": locator, "idb_sha256": WAVE_M_IDB_SHA256},
+            "static_provenance": _frame_provenance(feature, locator, direction, opcode),
         }
-        references = _protocol_references(direction, opcode)
-        if references:
-            result["frame_candidate"]["static_provenance"]["references"] = references
-        if (direction, opcode) == ("C2S", 666):
-            result["frame_candidate"]["static_provenance"]["custommap_subtypes"] = list(CUSTOMMAP_SUBTYPES)
     if direction == "S2C":
         result["f3_jump_table_check"] = {
             "dispatcher_va": DISPATCHER,

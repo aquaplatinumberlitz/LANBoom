@@ -28,6 +28,10 @@ def fields(*items):
     return b"".join(encoded(value, width) for value, width in items)
 
 
+def wire_string(data=b""):
+    return encoded(len(data), 2) + data
+
+
 def encoded_blob(data):
     # KR blob outer: encoded u32 byte length followed by the encoded byte
     # stream. Test data is structural and contains no player text.
@@ -108,7 +112,7 @@ class CaptureAnalyzerTests(unittest.TestCase):
         row_225 = fields((1, 1)) + b"".join(fields((100 + n, 4), (0, 2)) for n in range(8))
         records = [
             event(204, "S2C", "server", payload_hex=fields((7, 2), (3, 1)).hex()),
-            event(132, payload_hex=fields((16, 4), (7, 2), (0, 2), (8, 4)).hex()),
+            event(132, payload_hex=(fields((16, 4), (7, 2), (0, 2)) + wire_string(b"AB")).hex()),
             event(180, payload_hex=fields((7, 2), (4, 2), (11, 2), (12, 2)).hex()),
             event(219, "S2C", "server", payload_hex=fields((1, 1), (2, 1), (1, 4)).hex() + item.hex()),
             event(225, "S2C", "server", payload_hex=row_225.hex()),
@@ -281,13 +285,16 @@ class CaptureAnalyzerTests(unittest.TestCase):
         self.assertEqual(analyzer.classify_frame("S2C", 23, "000000")
                          ["decode_status"], "truncated")
 
-        result = analyzer.classify_frame("S2C", 229, (encoded(47, 1) + b"\x00\x01").hex())
-        self.assertEqual(result["summary"], {"result": 47, "trailing_bytes": 2})
+        result = analyzer.classify_frame("S2C", 229, (encoded(47, 1) + encoded(0, 2) * 8).hex())
+        self.assertEqual(result["summary"], {
+            "result": 47, "period_word_count": 8, "has_item_prefix": False,
+        })
         purchase = analyzer.classify_frame(
-            "C2S", 535, fields((0x12345678, 4), (2, 4)).hex())
+            "C2S", 535, (fields((0x12345678, 4), (2, 4))
+                         + (bytes(34) + wire_string() * 2) * 2).hex())
         self.assertEqual(purchase["decode_status"], "ok")
         self.assertEqual(purchase["summary"], {
-            "stage_context": 0x12345678, "record_count": 2,
+            "stage_context": 0x12345678, "record_count": 2, "record_string_lengths": [[0, 0], [0, 0]],
         })
         self.assertEqual(analyzer.classify_frame("C2S", 535, encoded(1, 4).hex())
                          ["decode_status"], "truncated")
@@ -326,6 +333,364 @@ class CaptureAnalyzerTests(unittest.TestCase):
         for opcode in (553, 418, 419):
             self.assertEqual(analyzer.classify_frame("S2C", opcode, "")
                              ["decode_status"], "truncated")
+
+    def assert_frame(self, direction, opcode, body, summary, status="ok"):
+        frame = analyzer.classify_frame(direction, opcode, body.hex())
+        self.assertEqual(frame["decode_status"], status, frame)
+        self.assertEqual(frame["summary"], summary)
+
+    def assert_bad_frame(self, direction, opcode, body, status):
+        frame = analyzer.classify_frame(direction, opcode, body.hex())
+        self.assertEqual(frame["decode_status"], status, frame)
+        self.assertIn("error", frame)
+        self.assertNotIn("summary", frame)
+
+    def test_wave_aa_ab_provenance_is_direction_specific_and_unmeasured(self):
+        groups = {
+            "#875": (("S2C", 175), ("S2C", 180)),
+            "#880": (("C2S", 519), ("S2C", 235), ("S2C", 428)),
+            "#881": (("C2S", 132), ("C2S", 180), ("S2C", 132), ("S2C", 203),
+                     ("S2C", 204), ("S2C", 205), ("S2C", 306)),
+            "#884": (("S2C", 110), ("S2C", 182), ("S2C", 185), ("S2C", 186),
+                     ("S2C", 212), ("S2C", 351), ("S2C", 353), ("S2C", 357),
+                     ("S2C", 659), ("C2S", 159), ("C2S", 182), ("C2S", 229),
+                     ("C2S", 231), ("C2S", 236), ("C2S", 256)),
+            "#885": (("C2S", 524), ("C2S", 535), ("S2C", 229), ("S2C", 135)),
+        }
+        report = self.report(capture(*(event(op, direction, payload_hex="")
+                                       for keys in groups.values() for direction, op in keys)))
+        rows = {(row["direction"], row["opcode"]): row for row in report["opcodes"]}
+        for issue, keys in groups.items():
+            for key in keys:
+                with self.subTest(issue=issue, key=key):
+                    row = rows[key]
+                    provenance = row["frame_candidate"]["static_provenance"]
+                    frame = row["frame_annotations"][0]
+                    self.assertEqual(frame["static_provenance"], provenance)
+                    self.assertEqual(frame["status"], "candidate_unmeasured")
+                    self.assertEqual(row["authority_status"], "unknown")
+                    ref = next(ref for ref in [provenance, *provenance.get("references", [])]
+                               if ref["issue"] == issue)
+                    self.assertTrue((analyzer.ROOT / ref["evidence"]).is_file())
+                    self.assertTrue((analyzer.ROOT / ref["protocol"]).is_file())
+                    self.assertIn("0x", provenance["locator"])
+                    if issue == "#881":
+                        self.assertEqual(ref["idb_identity_status"], "mismatch_expected_pin")
+                        self.assertNotEqual(ref["idb_sha256_observed"], ref["idb_sha256_expected"])
+        for direction, opcode in (("C2S", 204), ("C2S", 175), ("C2S", 428),
+                                  ("S2C", 231), ("S2C", 256)):
+            self.assertIsNone(analyzer.classify_frame(direction, opcode, ""))
+        analyzer.render_report(report)
+
+    def test_wave_aa_result_blob_and_return_control(self):
+        blob = encoded_blob(b"opaque result")
+        control = fields((0, 1), (1, 1), (0, 1))
+        mode = fields((0, 1), (1, 1), (1, 1), (19, 4))
+        self.assert_frame("S2C", 175, blob, {"result_blob_bytes": 13})
+        self.assert_frame("S2C", 180, control, {"control": 0, "policy": 1, "has_mode": False})
+        self.assert_frame("S2C", 180, mode, {"control": 0, "policy": 1, "has_mode": True, "mode": 19})
+        self.assert_frame("S2C", 180, control + b"x",
+                          {"control": 0, "policy": 1, "has_mode": False, "trailing_bytes": 1},
+                          "opaque_static_layout")
+        for opcode, body in ((175, blob), (180, mode)):
+            for cut in range(len(body)):
+                with self.subTest(opcode=opcode, cut=cut):
+                    self.assert_bad_frame("S2C", opcode, body[:cut], "truncated")
+        self.assert_bad_frame("S2C", 175, blob + b"x", "error")
+        self.assert_bad_frame("S2C", 175, encoded(0, 4), "truncated")
+        self.assert_bad_frame("S2C", 175, encoded(0xffffffff, 4), "out_of_range")
+
+    def test_wave_aa_mypage_records_guards_and_pet(self):
+        equip = fields((7, 1), (2, 1), (0, 4)) + wire_string(b"sample-name")
+        self.assert_frame("C2S", 519, equip + fields((3, 1), (4, 1)), {
+            "index": 7, "slot": 2, "token": 0, "string_length": 11, "trailing_bytes": 2,
+        })
+        base = bytes(21) + wire_string(b"sample-one") + wire_string()
+        record = encoded(1, 1) + bytes(4) + wire_string(b"sample-two") + wire_string() + base
+        projection = fields((2, 1), (1, 1)) + record + encoded(0, 1) + encoded(1, 1)
+        self.assert_frame("S2C", 235, projection, {
+            "group_count": 2, "record_counts": [1, 0], "extended_record_count": 1, "tail": 1,
+        })
+        plain = fields((1, 1), (1, 1), (0, 1)) + base
+        self.assert_frame("S2C", 235, plain + b"xy" + encoded(0, 1), {
+            "group_count": 1, "record_counts": [1], "extended_record_count": 0, "trailing_bytes": 3,
+        }, "opaque_static_layout")
+        pet = fields((3, 2), (2, 1)) + encoded_blob(b"sample-pet")
+        self.assert_frame("S2C", 428, pet, {"room_slot": 3, "present": True, "pet_blob_bytes": 10})
+        for direction, opcode, body, status in (
+            ("C2S", 519, equip[:-1], "truncated"),
+            ("C2S", 519, equip + b"x", "truncated"),
+            ("C2S", 519, equip + b"xyz", "out_of_range"),
+            ("C2S", 519, equip[:6] + encoded(4097, 2), "out_of_range"),
+            ("S2C", 235, projection[:-1], "truncated"),
+            ("S2C", 235, projection[:10], "truncated"),
+            ("S2C", 235, encoded(65, 1), "out_of_range"),
+            ("S2C", 428, pet[:-1], "truncated"),
+            ("S2C", 428, fields((26, 2), (0, 1)), "out_of_range"),
+            ("S2C", 428, pet[:3] + encoded(0xffffffff, 4), "out_of_range"),
+        ):
+            with self.subTest(opcode=opcode, status=status):
+                self.assert_bad_frame(direction, opcode, body, status)
+
+    def test_wave_aa_pve_known_monaction_tails(self):
+        prefix = fields((17, 4), (7, 2))
+        tails = {
+            0: (wire_string(b"target"), {"target_length": 6}),
+            1: (encoded(7, 1), {"value": 7}),
+            9: (fields((12, 2), (13, 2)), {"u16_fields": [12, 13]}),
+            10: (fields((12, 2), (14, 2)), {"u16_fields": [12, 14]}),
+            11: (fields((12, 2), (15, 2)), {"u16_fields": [12, 15]}),
+            12: (fields((2, 1), (3, 1)), {"selector": 2, "value": 3}),
+            14: (b"", {}),
+            27: (fields((1, 2), (2, 2)), {"u16_fields": [1, 2]}),
+            32: (encoded(3, 1), {"value": 3}),
+            35: (encoded(11, 4), {"value": 11}),
+            37: (encoded_blob(b"opaque"), {"blob_bytes": 6}),
+        }
+        for kind, (tail, summary) in tails.items():
+            with self.subTest(kind=kind):
+                body = prefix + encoded(kind, 2) + tail
+                self.assert_frame("C2S", 132, body, {
+                    "owner_or_session": 17, "object_id": 7, "kind": kind, **summary,
+                })
+                self.assert_bad_frame("C2S", 132, body[:-1], "truncated")
+                self.assert_bad_frame("C2S", 132, body + b"x", "error")
+        self.assert_bad_frame("C2S", 132, prefix + fields((12, 2), (4, 1), (1, 1)), "out_of_range")
+        self.assert_bad_frame("C2S", 132, prefix + fields((35, 2), (0xffffffff, 4)), "out_of_range")
+        self.assert_frame("S2C", 132, encoded(3, 1) + b"xyz",
+                          {"subtype": 3, "trailing_bytes": 3}, "opaque_static_layout")
+        for kind, tail, summary in (
+            (0, encoded(5, 1), {"value": 5}),
+            (6, fields((16, 1), (3, 1)), {"selector": 16, "value": 3}),
+            (8, b"", {}),
+            (9, wire_string(b"id"), {"target_length": 2}),
+            (10, wire_string(b"id") + fields((1, 4), (2, 4)), {"target_length": 2, "u32_fields": [1, 2]}),
+        ):
+            with self.subTest(kind=kind):
+                body = fields((7, 2), (kind, 2)) + tail
+                self.assert_frame("C2S", 180, body, {"object_id": 7, "kind": kind, **summary})
+                self.assert_bad_frame("C2S", 180, body[:-1], "truncated")
+                self.assert_bad_frame("C2S", 180, body + b"x", "error")
+
+    def test_wave_aa_pve_object_routes_keep_spawn_and_remove_separate(self):
+        spawn = fields((1, 1), (512, 2), (4, 1), (65534, 2)) + bytes(28)
+        delegation = fields((512, 2), (4, 1))
+        remove = fields((512, 2), (9, 4), (10, 4))
+        box = fields((12, 1), (2, 2), (3, 2), (65535, 2), (4, 2)) + spawn
+        tile = fields((9, 1), (2, 2), (3, 2)) + encoded(5, 1) * 5 + encoded(11, 4)
+        spawn_summary = {"stage": 1, "object_id": 512, "owner_slot": 4,
+                         "class_selector": -2, "object_data_bytes": 28}
+        for opcode, body, summary in (
+            (203, spawn, spawn_summary),
+            (204, delegation, {"object_id": 512, "owner_slot": 4}),
+            (205, remove, {"object_id": 512}),
+            (306, box, {"subopcode": 12, "a": 2, "b": 3, "row": -1, "column": 4, **spawn_summary}),
+            (306, tile, {"subopcode": 9, "a": 2, "b": 3, "fields": [5] * 5, "value": 11}),
+        ):
+            with self.subTest(opcode=opcode, size=len(body)):
+                self.assert_frame("S2C", opcode, body, summary)
+                self.assert_bad_frame("S2C", opcode, body[:-1], "truncated")
+                self.assert_bad_frame("S2C", opcode, body + b"x", "error")
+        self.assert_bad_frame("S2C", 204, fields((0, 2), (0, 1)), "out_of_range")
+
+    def test_wave_ab_zombie_and_gumiho_component_layouts(self):
+        for opcode in (212, 357):
+            for sub, tail, expected in (
+                (0, fields((3, 1)), {"slot": 3}),
+                (2, fields((2, 1), (3, 1)), {"slots": [2, 3]}),
+                (3, fields((3, 1), (7, 1)), {"slot": 3, "flag": True}),
+                (4, fields((9, 4), (2, 1), (3, 1)), {"value": 9, "field_a": 2, "field_b": 3}),
+                (5, fields((9, 4), (2, 1), (3, 1)), {"value": 9, "field_a": 2, "field_b": 3}),
+                (6, fields((3, 1), (1, 1), (4, 1), (5, 1), (8, 4)), {"slot": 3, "entry_count": 1}),
+                (7, fields((3, 1)), {"slot": 3}),
+            ):
+                with self.subTest(opcode=opcode, sub=sub):
+                    body = encoded(sub, 1) + tail
+                    self.assert_frame("S2C", opcode, body, {"subtype": sub, **expected})
+                    self.assert_bad_frame("S2C", opcode, body[:-1], "truncated")
+                    self.assert_bad_frame("S2C", opcode, body + b"x", "error")
+            bonus = fields((8, 1), (1, 1), (42, 4))
+            self.assert_frame("S2C", opcode, bonus + b"opaque", {
+                "subtype": 8, "slot": 1, "value": 42, "bonus_bytes": 6,
+            }, "opaque_static_layout")
+            self.assert_bad_frame("S2C", opcode, bonus, "truncated")
+        self.assert_frame("S2C", 212, fields((1, 1), (4, 1)), {"subtype": 1, "slot": 4})
+        self.assert_frame("S2C", 357, fields((1, 1), (4, 1), (1, 1), (5, 1)), {
+            "subtype": 1, "slot": 4, "flag": True, "secondary_slot": 5,
+        })
+        self.assert_bad_frame("S2C", 357, fields((1, 1), (4, 1), (1, 1)), "truncated")
+        self.assert_frame("S2C", 357, fields((9, 1), (4, 1)), {"subtype": 9, "slot": 4})
+        self.assert_bad_frame("S2C", 212, fields((9, 1), (4, 1)), "out_of_range")
+        self.assert_bad_frame("S2C", 212, fields((0, 1), (26, 1)), "out_of_range")
+        for opcode in (182, 236):
+            for kind, tail, expected in (
+                (0, fields((2, 1), (3, 1)), {"fields": [2, 3]}),
+                (2, fields((2, 1), (3, 1), (4, 1)), {"slot": 2, "table_fields": [3, 4]}),
+                (3, fields((2, 1), (3, 1), (4, 1)), {"slot": 2, "table_fields": [3, 4]}),
+                (4, fields((2, 1), (1, 1)) + bytes(8), {"slot": 2, "entry_count": 1, "entry_bytes": 8}),
+                (5, fields((2, 1)), {"slot": 2}),
+            ):
+                with self.subTest(opcode=opcode, kind=kind):
+                    body = encoded(kind, 1) + tail
+                    self.assert_frame("C2S", opcode, body, {"kind": kind, **expected})
+                    self.assert_bad_frame("C2S", opcode, body[:-1], "truncated")
+            self.assert_bad_frame("C2S", opcode, encoded(1, 1), "out_of_range")
+            self.assert_bad_frame("C2S", opcode, fields((4, 1), (2, 1), (65, 1)), "out_of_range")
+
+    def test_wave_ab_coloring_and_capong_layouts(self):
+        for opcode, subtype, tail, expected in (
+            (351, 1, fields((4, 2)), {"token": 4}),
+            (351, 2, fields((1, 2), (2, 2), (3, 2), (4, 1), (5, 1), (6, 4), (7, 4)),
+             {"key": 1, "x": 2, "y": 3, "color_a": 4, "color_b": 5, "value_a": 6, "value_b": 7}),
+            (351, 3, fields((3, 4), (4, 4), (1, 4)) + bytes(8), {"a": 3, "b": 4, "tile_count": 1}),
+            (351, 4, fields((5, 4), (6, 4)), {"count_a": 5, "count_b": 6}),
+            (351, 5, encoded(1, 2) + bytes(8), {"tile_count": 1}),
+            (351, 6, fields((1, 1), (2, 4)), {"slot": 1, "value": 2}),
+            (351, 7, fields((1, 1), (2, 4), (3, 4)), {"slot": 1, "stamp": 2, "duration": 3}),
+            (353, 0, fields((2, 2), (4, 2), (5, 2)), {"entry_count": 2}),
+            (353, 1, fields((4, 4), (5, 4)), {"score_0": 4, "score_1": 5}),
+            (353, 2, fields((2, 4)), {"value": 2}),
+            (353, 4, fields((1, 2), (2, 2), (3, 4), (4, 4)),
+             {"coord_a": 1, "coord_b": 2, "value_a": 3, "value_b": 4}),
+            (353, 5, fields((1, 4), (2, 4)), {"object_index": 1, "value": 2}),
+            (353, 6, fields((1, 4), (2, 4), (0, 1)), {"value_a": 1, "value_b": 2, "flag": False}),
+            (353, 7, fields((1, 4), (2, 4), (3, 4), (1, 1)),
+             {"object_index": 1, "coord_a": 2, "coord_b": 3, "flag": True}),
+            (353, 8, fields((1, 4), (2, 4)), {"x": 1, "y": 2}),
+            (353, 9, fields((1, 4)), {"value": 1}),
+        ):
+            with self.subTest(opcode=opcode, subtype=subtype):
+                body = encoded(subtype, 2) + tail
+                self.assert_frame("S2C", opcode, body, {"subtype": subtype, **expected})
+                self.assert_bad_frame("S2C", opcode, body[:-1], "truncated")
+                self.assert_bad_frame("S2C", opcode, body + b"x", "error")
+        for opcode, body in ((351, fields((3, 2), (0, 4), (0, 4), (257, 4))),
+                             (351, fields((5, 2), (257, 2))), (353, fields((0, 2), (257, 2))),
+                             (351, encoded(0, 2)), (353, encoded(3, 2))):
+            self.assert_bad_frame("S2C", opcode, body, "out_of_range")
+
+        for opcode, kind, tail, expected in (
+            (229, 1, fields((9, 2), (1, 2), (2, 2)), {"token": 9, "x": 1, "y": 2}),
+            (229, 2, fields((1, 4), (2, 4), (3, 4), (4, 4)), {"values": [1, 2, 3, 4]}),
+            (231, 2, fields((9, 4), (1, 2), (2, 2)), {"value": 9, "x": 1, "y": 2}),
+            (231, 3, fields((9, 4), (8, 4), (1, 2), (2, 2), (0, 1)),
+             {"value_a": 9, "value_b": 8, "x": 1, "y": 2, "flag": False}),
+        ):
+            with self.subTest(opcode=opcode, kind=kind):
+                body = encoded(kind, 2) + tail
+                self.assert_frame("C2S", opcode, body, {"kind": kind, **expected})
+                self.assert_bad_frame("C2S", opcode, body[:-1], "truncated")
+                self.assert_bad_frame("C2S", opcode, body + b"x", "error")
+                self.assert_bad_frame("C2S", opcode, encoded(0, 2), "out_of_range")
+
+    def test_wave_ab_hamster_rabbit_superfighter_and_shared_frames(self):
+        hamster = fields((2, 2), (3, 2), (4, 2), (5, 2), (6, 2))
+        shared = fields((2, 1), (3, 1), (12, 4))
+        action = fields((2, 1), (7, 1), (8, 4)) + bytes(16)
+        roster = {"slot": 2, "a": 3, "b": 4, "key": 5, "value": 6}
+        cases = [
+            ("S2C", 182, hamster, {**roster, "layout": "hamster"}),
+            ("S2C", 182, hamster + encoded(1, 1), {**roster, "layout": "rabbit", "flag": 1}),
+            ("S2C", 185, encoded(2, 1), {"selector": 2}),
+            ("S2C", 186, shared, {"field_a": 2, "field_b": 3, "value": 12}),
+            ("C2S", 159, encoded(2, 1), {"slot": 2}),
+            ("C2S", 256, action, {"kind": 2, "token_low_byte": 7, "list_value": 8, "pair_count": 2}),
+            ("S2C", 659, fields((21400, 4), (9, 4)) + bytes(10),
+             {"command": 21400, "token": 9, "entry_count": 5}),
+            ("S2C", 659, fields((21500, 4), (9, 4)), {"command": 21500, "token": 9}),
+        ]
+        cases += [("S2C", 659, fields((command, 4), (2, 4)), {"command": command, "entity": 2})
+                  for command in (2, 21100, 21200)]
+        for direction, opcode, body, expected in cases:
+            with self.subTest(direction=direction, opcode=opcode, expected=expected):
+                self.assert_frame(direction, opcode, body, expected)
+                self.assert_bad_frame(direction, opcode, b"", "truncated")
+                if opcode != 182 or len(body) == 10:
+                    self.assert_bad_frame(direction, opcode, body[:-1], "truncated")
+                if opcode not in (182, 256):
+                    self.assert_bad_frame(direction, opcode, body + b"x", "error")
+        self.assert_bad_frame("S2C", 182, hamster + bytes(2), "error")
+        self.assert_bad_frame("S2C", 185, encoded(26, 1), "out_of_range")
+        self.assert_bad_frame("C2S", 159, encoded(26, 1), "out_of_range")
+        self.assert_bad_frame("C2S", 256, fields((0, 1), (7, 1), (8, 4)), "out_of_range")
+        self.assert_bad_frame("C2S", 256, action[:6] + bytes(65 * 8), "out_of_range")
+        self.assert_bad_frame("S2C", 659, encoded(3, 4), "out_of_range")
+
+    def test_wave_ab_shop_purchases_and_guarded_gifts(self):
+        recipient, message = b"recipient-text", b"message-text"
+        private_fields = wire_string(message) + wire_string(b"sample-pass") + wire_string() * 2
+        gift_prefix = encoded(3, 4) + wire_string(recipient)
+        direct = gift_prefix + private_fields + fields((0, 1), (5, 1), (6, 1))
+        retry = gift_prefix + encoded(9, 1) + private_fields + fields((1, 1), (0, 1), (6, 1))
+        lengths = [len(recipient), len(message), 11, 0, 0]
+        purchase_prefix = fields((99, 4), (1, 4))
+        purchase = purchase_prefix + bytes(34) + wire_string(message) + wire_string()
+        for body, has_guard in ((direct, False), (retry, True)):
+            with self.subTest(has_guard=has_guard):
+                self.assert_frame("C2S", 524, body, {
+                    "item_key": 3, "string_lengths": lengths, "retry": has_guard,
+                    "has_guard_byte": has_guard,
+                })
+        self.assert_frame("C2S", 535, purchase, {
+            "stage_context": 99, "record_count": 1, "record_string_lengths": [[len(message), 0]],
+        })
+        self.assert_frame("C2S", 535, fields((99, 4), (0, 4)), {
+            "stage_context": 99, "record_count": 0, "record_string_lengths": [],
+        })
+        self.assert_frame("S2C", 135, bytes.fromhex("5a96ca53f1"), {"local_index": 0, "remain_lucci": 100})
+        for direction, opcode, body, status in (
+            ("C2S", 524, direct[:-1], "truncated"),
+            ("C2S", 524, direct + b"x", "error"),
+            ("C2S", 524, direct[:-3] + fields((2, 1), (0, 1), (0, 1)), "out_of_range"),
+            ("C2S", 524, direct[:4] + encoded(4097, 2), "out_of_range"),
+            ("C2S", 535, purchase_prefix, "truncated"),
+            ("C2S", 535, purchase[:-1], "truncated"),
+            ("C2S", 535, purchase[:42] + encoded(4097, 2), "out_of_range"),
+            ("C2S", 535, fields((0, 4), (257, 4)), "out_of_range"),
+            ("S2C", 135, fields((0, 1)), "truncated"),
+            ("S2C", 135, fields((0, 1), (100, 4), (0, 1)), "error"),
+        ):
+            with self.subTest(opcode=opcode, status=status):
+                self.assert_bad_frame(direction, opcode, body, status)
+        report = self.report(capture(event(524, payload_hex=direct.hex()),
+                                     event(524, payload_hex=retry.hex()),
+                                     event(535, payload_hex=purchase.hex())))
+        rendered = analyzer.render_report(report)
+        for private in (recipient.decode(), message.decode(), "sample-pass", direct.hex(), purchase.hex()):
+            self.assertNotIn(private, rendered)
+
+    def test_wave_ab_shop_result_branches(self):
+        period = encoded(10, 2) * 8
+        item = fields((1, 1), (17, 4))
+        vector = encoded(1, 4) + fields((8, 4), (9, 8))
+        for code, tail, has_item, extra in (
+            (0, period, False, {}), (2, item + period, True, {}),
+            (37, period + vector, False, {"entry_count": 1}), (47, item + period, True, {}),
+            (48, item + period + vector, True, {"entry_count": 1}),
+        ):
+            with self.subTest(code=code):
+                self.assert_frame("S2C", 229, encoded(code, 1) + tail, {
+                    "result": code, "period_word_count": 8, "has_item_prefix": has_item, **extra,
+                })
+                # The shortened optional-item form can also look like the
+                # list-only header with an oversized count. Both reject it.
+                status = "out_of_range" if code == 2 else "truncated"
+                self.assert_bad_frame("S2C", 229, encoded(code, 1) + tail[:-1], status)
+        confirmation = fields((4, 1), (22, 4)) + wire_string(b"confirm") + wire_string() * 4
+        self.assert_frame("S2C", 229, confirmation, {"result": 4, "string_lengths": [7, 0, 0, 0, 0]})
+        self.assert_frame("S2C", 229, encoded(4, 1), {"result": 4}, "opaque_static_layout")
+        self.assert_bad_frame("S2C", 229, confirmation[:-1], "truncated")
+        self.assert_bad_frame("S2C", 229, encoded(47, 1) + b"xy", "truncated")
+        self.assert_bad_frame("S2C", 229, encoded(47, 1) + period + vector, "error")
+        self.assert_bad_frame("S2C", 229, encoded(48, 1) + period + encoded(257, 4), "out_of_range")
+        for code in (6, 9, 15, 24):
+            self.assert_frame("S2C", 229, fields((code, 1), (18, 4)), {"result": code, "value": 18})
+            self.assert_bad_frame("S2C", 229, encoded(code, 1), "truncated")
+        self.assert_frame("S2C", 229, fields((60, 1), (1, 1)), {"result": 60, "multi_buy_ok": True})
+        self.assert_bad_frame("S2C", 229, encoded(60, 1), "truncated")
+        self.assert_frame("S2C", 229, encoded(70, 1), {"result": 70})
+        self.assert_bad_frame("S2C", 229, encoded(70, 1) + b"x", "error")
+        self.assert_bad_frame("S2C", 229, encoded(72, 1), "out_of_range")
 
     def test_wave_m_truncated_frames_are_annotated_without_crashing(self):
         records = [
