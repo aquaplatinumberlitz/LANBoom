@@ -252,6 +252,35 @@ class CatalogExportTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "khóa trùng"):
                 f4.load_json(path)
 
+    def test_cosmetics_targets_validate_standard_profile_read_only(self):
+        before = f4.encode(self.preset)
+        report = f4.check_cosmetics_targets(f4.STANDARD)
+        self.assertEqual(report["source"], "standard")
+        self.assertEqual(report["categories"], f4.CATEGORIES)
+        self.assertEqual(report["targets"]["avatar"], "decoration")
+        self.assertEqual(report["targets"]["collection"], "collection")
+        self.assertEqual(report["projection_surfaces"], {
+            106: {"kind": "accessory", "targets": ("character", "decoration")},
+            428: {"kind": "pet", "targets": ("collection",)},
+        })
+        self.assertEqual(f4.encode(self.preset), before)
+
+    def test_cosmetics_targets_validate_generated_catalog(self):
+        report = f4.validate_cosmetics_targets(self.build())
+        self.assertEqual(report["source"], "shop_catalog")
+        self.assertEqual(report["categories"], f4.CATEGORIES)
+
+    def test_cosmetics_targets_reject_unknown_category_entries(self):
+        profile = deepcopy(self.preset)
+        profile["category_defaults"]["mystery"] = deepcopy(profile["category_defaults"]["character"])
+        with self.assertRaisesRegex(ValueError, "category_defaults: nhóm lạ"):
+            f4.validate_cosmetics_targets(profile)
+
+        catalog = self.build()
+        catalog["shop_catalog"]["items"][0]["category"] = "mystery"
+        with self.assertRaisesRegex(ValueError, "nhóm không hợp lệ"):
+            f4.validate_cosmetics_targets(catalog)
+
 
 if __name__ == "__main__":
     unittest.main()
