@@ -803,7 +803,13 @@ async fn loopback_f3_pve_status_tracks_shared_registry_room_lifecycle() {
     use kr_wire::kr00967::f3_pve::F3JumpTableProvenance;
 
     let (_dir, worker, opened, token) = f3_pve_status_fixture().await;
-    let registry = Arc::new(F3PveRegistry::new(F3PvePolicy { enabled: true }, 2));
+    let registry = Arc::new(F3PveRegistry::new(
+        F3PvePolicy {
+            enabled: true,
+            allow_large_f3_grids: false,
+        },
+        2,
+    ));
     let opened = opened.with_f3_pve_registry(Arc::clone(&registry));
     let addr = opened.listener.local_addr().unwrap();
     let (stop, stopped) = watch::channel(false);

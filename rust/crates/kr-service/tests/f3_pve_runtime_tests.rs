@@ -18,7 +18,10 @@ use std::{sync::Barrier, thread};
 
 fn enabled() -> F3PveRuntime {
     F3PveRuntime::new(
-        F3PvePolicy { enabled: true },
+        F3PvePolicy {
+            enabled: true,
+            allow_large_f3_grids: false,
+        },
         PveModeFamily::MonsterS1,
         DispatchEvidence::present(F3JumpTableProvenance::C_GAME_STAGE),
     )
@@ -58,7 +61,10 @@ fn disabled_default_policy_fails_closed_on_every_entry_point() {
 #[test]
 fn opt_in_without_wine_dispatch_evidence_fails_closed() {
     let mut runtime = F3PveRuntime::new(
-        F3PvePolicy { enabled: true },
+        F3PvePolicy {
+            enabled: true,
+            allow_large_f3_grids: false,
+        },
         PveModeFamily::MonsterS1,
         DispatchEvidence::missing(),
     );
@@ -153,7 +159,10 @@ fn capacities_are_bounded() {
     assert_eq!(Limits::new(1, 1, 129), Err(RuntimeError::CapacityExceeded));
     let limits = Limits::new(1, 1, 2).unwrap();
     let mut runtime = F3PveRuntime::with_limits(
-        F3PvePolicy { enabled: true },
+        F3PvePolicy {
+            enabled: true,
+            allow_large_f3_grids: false,
+        },
         PveModeFamily::MonsterS1,
         DispatchEvidence::present(F3JumpTableProvenance::C_GAME_STAGE),
         limits,
@@ -175,7 +184,10 @@ fn capacities_are_bounded() {
 }
 
 const FAMILY: PveModeFamily = PveModeFamily::MonsterS1;
-const ENABLED_POLICY: F3PvePolicy = F3PvePolicy { enabled: true };
+const ENABLED_POLICY: F3PvePolicy = F3PvePolicy {
+    enabled: true,
+    allow_large_f3_grids: false,
+};
 // Synthetic assertion for exercising session behavior; no live Wine evidence.
 const FIXTURE_EVIDENCE: DispatchEvidence =
     DispatchEvidence::present(F3JumpTableProvenance::C_GAME_STAGE);
