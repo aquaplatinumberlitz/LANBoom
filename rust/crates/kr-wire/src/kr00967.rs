@@ -11,6 +11,7 @@ pub mod cosmetics;
 pub mod custom_map;
 mod f2_modes;
 pub mod f3_pve;
+pub mod f4_shop_mypage;
 mod f5_social;
 pub mod f6_events;
 pub mod inventory;
