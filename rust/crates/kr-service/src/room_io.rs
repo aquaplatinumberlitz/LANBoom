@@ -71,6 +71,9 @@ pub struct Config {
     /// Optional diagnostic co-op room mode projected into 86/87/121 replies.
     #[serde(default)]
     pub(crate) diagnostic_coop_room_mode: Option<u8>,
+    /// Opt-in player-round start with all players on Team 0.
+    #[serde(default)]
+    pub allow_coop_single_team_start: bool,
 }
 impl Config {
     fn load_room_modes(&self) -> io::Result<Option<F2Modes>> {
@@ -456,6 +459,8 @@ pub struct Runtime {
     match_items: Option<crate::account_serving::MatchItems>,
     public_key: Option<crate::room_registry::RoomKey>,
     managed_round: Option<Arc<ManagedRound>>,
+    #[cfg(not(test))]
+    allow_coop_single_team_start: bool,
     relay: Option<crate::room_relay::Owner>,
     authenticated: Option<crate::authenticated_room_relay::Owner>,
     scope: Arc<()>,
@@ -794,6 +799,7 @@ pub fn load(
         Some(catalog) => catalog.choices[0].terrain.clone(),
         None => terrain,
     };
+    model.set_allow_coop_single_team_start(cfg.allow_coop_single_team_start);
     Ok(Arc::new(Mutex::new(Runtime {
         maps,
         f2_modes,
@@ -803,6 +809,8 @@ pub fn load(
         match_items: None,
         public_key: None,
         managed_round: None,
+        #[cfg(not(test))]
+        allow_coop_single_team_start: cfg.allow_coop_single_team_start,
         relay: None,
         authenticated: None,
         scope: Arc::new(()),
@@ -852,6 +860,13 @@ pub(crate) fn fork(
         model.set_admission_capacity(capacity)?;
     }
     model.set_round_epochs(epochs)?;
+    if model.allow_coop_single_team_start
+        && !managed_round
+            .as_ref()
+            .is_some_and(|round| round.rules.roster == rules::RoundRoster::Players)
+    {
+        return Err(err("allow_coop_single_team_start requires player_round"));
+    }
     let mut rules = source.rules;
     rules.slot_allocation = rules::SlotAllocation::FirstVacant;
     if let Some(profile) = &managed_round {
@@ -873,6 +888,8 @@ pub(crate) fn fork(
         match_items: None,
         public_key: Some(key),
         managed_round,
+        #[cfg(not(test))]
+        allow_coop_single_team_start: model.allow_coop_single_team_start,
         relay: None,
         authenticated: None,
         scope: Arc::new(()),
@@ -1057,6 +1074,17 @@ pub(crate) fn listing_row(shared: &Shared) -> io::Result<wire::ListingRow> {
     Ok(row)
 }
 impl Runtime {
+    fn allow_coop_single_team_start(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.allow_coop_single_team_start
+        }
+        #[cfg(test)]
+        {
+            self.model.allow_coop_single_team_start
+        }
+    }
+
     fn diagnostic_coop_room_mode(&self) -> Option<u8> {
         self.f2_modes
             .as_ref()
@@ -2050,6 +2078,9 @@ impl Session {
             return Ok(());
         };
         if !r.model.valid_round_roster() {
+            return Ok(());
+        }
+        if r.model.coop_single_team_round_active() {
             return Ok(());
         }
         let now = Instant::now();
@@ -3243,6 +3274,7 @@ impl Session {
                 };
                 if r.rules.teams == TeamPolicy::BalancedManner
                     && r.selector == wire::RoomTeamSelector::Manner
+                    && !(r.allow_coop_single_team_start() || next.allow_coop_single_team_start)
                     && !next.balanced_teams()
                 {
                     return Ok(Observation {
@@ -4868,6 +4900,36 @@ fn synthetic_players(packets: &HashMap<String, Reply>) -> HashMap<PlayerId, Repl
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coop_single_team_start_requires_a_player_round_profile() {
+        let prototype = registry_foundation_tests::empty(0x63);
+        prototype
+            .lock()
+            .unwrap()
+            .model
+            .set_allow_coop_single_team_start(true);
+        let key = crate::room_registry::RoomKey {
+            session: 1,
+            id: crate::room_registry::RoomId(1),
+            generation: 1,
+        };
+        let error = fork(
+            &prototype,
+            key,
+            Arc::new(crate::round_epochs::RoundEpochs::default()),
+            None,
+            false,
+            None,
+        )
+        .err()
+        .expect("single-team opt-in must fail closed without player_round");
+        assert_eq!(
+            error.to_string(),
+            "allow_coop_single_team_start requires player_round"
+        );
+    }
+
     #[test]
     fn outcome_queue_failure_is_atomic_and_old_refresh_cannot_open_new_round() {
         use crate::life::Report;
@@ -4942,6 +5004,8 @@ mod tests {
             match_items: None,
             public_key: None,
             managed_round: None,
+            #[cfg(not(test))]
+            allow_coop_single_team_start: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5080,6 +5144,8 @@ mod tests {
             match_items: None,
             public_key: None,
             managed_round: None,
+            #[cfg(not(test))]
+            allow_coop_single_team_start: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5351,6 +5417,8 @@ mod four_abort_tests {
             match_items: None,
             public_key: None,
             managed_round: None,
+            #[cfg(not(test))]
+            allow_coop_single_team_start: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5659,6 +5727,8 @@ mod ninth_probe_tests {
             match_items: None,
             public_key: None,
             managed_round: None,
+            #[cfg(not(test))]
+            allow_coop_single_team_start: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5847,6 +5917,8 @@ pub(crate) mod registry_foundation_tests {
             match_items: None,
             public_key: None,
             managed_round: None,
+            #[cfg(not(test))]
+            allow_coop_single_team_start: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
