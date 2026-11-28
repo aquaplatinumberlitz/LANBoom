@@ -44,6 +44,7 @@ async fn login_with_busy_retry(
         match result {
             Err(
                 account_worker::Error::Busy
+                | account_worker::Error::RateLimited
                 | account_worker::Error::Backend(crate::accounts::Error::Busy),
             ) if attempt < 199 => tokio::time::sleep(Duration::from_millis(25)).await,
             result => return result,
