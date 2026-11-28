@@ -376,6 +376,9 @@ async fn stream(
     };
     let mut pending = Some(first);
     let mut map_requests = 0;
+    let mut f4_lobby_585_count = 0;
+    let mut f4_shop_573_count = 0;
+    let mut f4_ui_request_count = 0;
     let mut room = room::State::default();
     let mut clock = tokio::time::interval(Duration::from_millis(100));
     let mut last = (None, None);
@@ -441,6 +444,54 @@ async fn stream(
             if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
                 native_failure(e, "room_request", last.0, last.1))? {
                 continue;
+            }
+            if resources.emit_f4_profile_23 && lane.in_lobby() {
+                if opcode == 585 {
+                    if !kr_wire::kr00967::zero585_setup(input.body()).unwrap_or(false) {
+                        return Err(io::Error::other("native F4 lobby 585 shape"));
+                    }
+                    if f4_lobby_585_count >= 8 {
+                        return Err(io::Error::other("native F4 lobby 585 budget"));
+                    }
+                    f4_lobby_585_count += 1;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f4_lobby_585_ignored",
+                        "count": f4_lobby_585_count,
+                    }));
+                    continue;
+                }
+                if opcode == 573 {
+                    if input.payload_len() != 1 {
+                        return Err(io::Error::other("native F4 shop 573 shape"));
+                    }
+                    if f4_shop_573_count >= 8 {
+                        return Err(io::Error::other("native F4 shop 573 budget"));
+                    }
+                    f4_shop_573_count += 1;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f4_shop_573_received",
+                        "bytes": input.payload_len(),
+                    }));
+                    let ack = kr_wire::write_uint(1, kr_wire::Width::U8)
+                        .map_err(|e| io::Error::other(format!("f4 shop 297 encode: {e}")))?;
+                    driver.lobby_reply(&mut lane, &mut send, 297, &ack).await?;
+                    continue;
+                }
+                if matches!(opcode, 38 | 109 | 201 | 702 | 548 | 69) {
+                    if input.payload_len() > 512 {
+                        return Err(io::Error::other("native F4 UI request size"));
+                    }
+                    if f4_ui_request_count >= 32 {
+                        return Err(io::Error::other("native F4 UI request budget"));
+                    }
+                    f4_ui_request_count += 1;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f4_ui_request_observed",
+                        "opcode": opcode,
+                        "bytes": input.payload_len(),
+                    }));
+                    continue;
+                }
             }
             if opcode == 528 {
                 map_requests += 1;
