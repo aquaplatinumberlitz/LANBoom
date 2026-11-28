@@ -15,6 +15,8 @@ fn default_is_disabled_and_unknown_configuration_is_rejected() {
         r#"{"enable":true}"#,
         r#"{"enabled":null}"#,
         r#"{"enabled":false,"enabled":true}"#,
+        r#"{"allow_large_f3_grids":null}"#,
+        r#"{"allow_large_f3_grids":false,"allow_large_f3_grids":true}"#,
     ] {
         assert!(
             serde_json::from_str::<F3PvePolicy>(invalid).is_err(),
@@ -23,9 +25,43 @@ fn default_is_disabled_and_unknown_configuration_is_rejected() {
     }
 }
 
+const PINNED_LARGE_GRIDS: [(u8, u8); 3] = [(15, 51), (24, 24), (100, 10)];
+
+#[test]
+fn legacy_json_keeps_large_grids_disabled() {
+    for (json, enabled) in [("{}", false), (r#"{"enabled":true}"#, true)] {
+        let policy: F3PvePolicy = serde_json::from_str(json).unwrap();
+        assert_eq!(policy.enabled, enabled);
+        assert!(!policy.allow_large_f3_grids);
+        assert_eq!(policy.allows_pve_grid_dimensions(15, 13), enabled);
+        for (width, height) in PINNED_LARGE_GRIDS {
+            assert!(!policy.allows_pve_grid_dimensions(width, height));
+        }
+    }
+}
+
+#[test]
+fn large_grid_opt_in_requires_enabled_policy_and_exact_dimensions() {
+    let policy: F3PvePolicy =
+        serde_json::from_str(r#"{"enabled":true,"allow_large_f3_grids":true}"#).unwrap();
+    let disabled: F3PvePolicy =
+        serde_json::from_str(r#"{"enabled":false,"allow_large_f3_grids":true}"#).unwrap();
+
+    for (width, height) in [(15, 13)].into_iter().chain(PINNED_LARGE_GRIDS) {
+        assert!(policy.allows_pve_grid_dimensions(width, height));
+        assert!(!disabled.allows_pve_grid_dimensions(width, height));
+    }
+    for (width, height) in [(19, 17), (15, 50), (24, 25), (10, 100), (0, 0)] {
+        assert!(!policy.allows_pve_grid_dimensions(width, height));
+    }
+}
+
 #[test]
 fn every_catalog_family_fails_closed_without_wine_dispatch_evidence() {
-    let policy = F3PvePolicy { enabled: true };
+    let policy = F3PvePolicy {
+        enabled: true,
+        ..F3PvePolicy::default()
+    };
     let families = [
         PveModeFamily::MonsterS1,
         PveModeFamily::MonsterS2,

@@ -1,5 +1,6 @@
 //! Opt-in F3 policy for KR00967. Wire candidates remain capture-pending.
 
+use crate::terrain::{STANDARD_SIZE, is_pinned_f3_large_grid};
 use kr_wire::kr00967::f3_pve::{F3MonActionProvenance, F3WireStatus};
 use serde::de::{MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Deserializer};
@@ -68,6 +69,8 @@ fn measured_authority(family: PveModeFamily, evidence: &[WineDispatchEvidence]) 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct F3PvePolicy {
     pub enabled: bool,
+    /// Allows pinned F3 dimensions beyond the standard grid. Defaults to false.
+    pub allow_large_f3_grids: bool,
 }
 
 impl<'de> Deserialize<'de> for F3PvePolicy {
@@ -76,6 +79,8 @@ impl<'de> Deserialize<'de> for F3PvePolicy {
         #[serde(default, deny_unknown_fields)]
         struct Fields {
             enabled: bool,
+            #[serde(default)]
+            allow_large_f3_grids: bool,
         }
 
         struct PolicyObject;
@@ -88,8 +93,14 @@ impl<'de> Deserialize<'de> for F3PvePolicy {
             }
 
             fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
-                let Fields { enabled } = Fields::deserialize(MapAccessDeserializer::new(map))?;
-                Ok(F3PvePolicy { enabled })
+                let Fields {
+                    enabled,
+                    allow_large_f3_grids,
+                } = Fields::deserialize(MapAccessDeserializer::new(map))?;
+                Ok(F3PvePolicy {
+                    enabled,
+                    allow_large_f3_grids,
+                })
             }
         }
 
@@ -104,6 +115,13 @@ pub enum DispatchRejection {
 }
 
 impl F3PvePolicy {
+    /// Checks dimensions only. Map admission and dispatch have separate gates.
+    pub fn allows_pve_grid_dimensions(&self, width: u8, height: u8) -> bool {
+        self.enabled
+            && ((width, height) == STANDARD_SIZE
+                || (self.allow_large_f3_grids && is_pinned_f3_large_grid(width, height)))
+    }
+
     pub fn authority(&self, family: PveModeFamily) -> PveAuthority {
         family.authority()
     }
@@ -224,7 +242,10 @@ mod tests {
     fn dispatch_requires_opt_in_and_matching_wine_evidence() {
         let monster = PveModeFamily::MonsterS1;
         let mission = PveModeFamily::Mission;
-        let policy = F3PvePolicy { enabled: true };
+        let policy = F3PvePolicy {
+            enabled: true,
+            ..F3PvePolicy::default()
+        };
         let mut evidence = [WineDispatchEvidence {
             family: monster,
             authority: PveAuthority::HostCandidate,
