@@ -1,0 +1,1009 @@
+//! KR 00967 mode 2 Shop and MyPage payloads, after frame decryption.
+//! Layouts come from the static client records #857, #867, #876, #880 and #885
+//! in docs/protocol, with the packet 20 suffix order from #845's evidence.
+//! Strings hold native bytes without applying a character set or name policy.
+//! These codecs do not establish server admission, ACK pairing or persistence.
+
+use super::{decode_bytes, encode_bytes, inventory::Inventory566, put, uint};
+use crate::{FRAME_OVERHEAD, MAX_FRAME_LEN, Width};
+use std::{io, num::NonZeroU8};
+
+const MAX_BODY: usize = MAX_FRAME_LEN - FRAME_OVERHEAD;
+
+fn invalid_data(message: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message)
+}
+
+fn invalid_input(message: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    fn new(body: &'a [u8]) -> io::Result<Self> {
+        if body.len() > MAX_BODY {
+            return Err(invalid_data("Shop/MyPage body too large"));
+        }
+        Ok(Self(body))
+    }
+
+    fn take(&mut self, len: usize) -> io::Result<&'a [u8]> {
+        let (field, rest) = self
+            .0
+            .split_at_checked(len)
+            .ok_or(io::ErrorKind::UnexpectedEof)?;
+        self.0 = rest;
+        Ok(field)
+    }
+
+    fn u8(&mut self) -> io::Result<u8> {
+        Ok(uint(self.take(1)?, Width::U8)? as u8)
+    }
+
+    fn u16(&mut self) -> io::Result<u16> {
+        Ok(uint(self.take(2)?, Width::U16)? as u16)
+    }
+
+    fn u32(&mut self) -> io::Result<u32> {
+        Ok(uint(self.take(4)?, Width::U32)? as u32)
+    }
+
+    fn u64(&mut self) -> io::Result<u64> {
+        uint(self.take(8)?, Width::U64)
+    }
+
+    fn bool(&mut self) -> io::Result<bool> {
+        Ok(self.u8()? != 0)
+    }
+
+    fn literal_one(&mut self) -> io::Result<()> {
+        if self.u8()? != 1 {
+            return Err(invalid_data("expected literal u8 1"));
+        }
+        Ok(())
+    }
+
+    fn string(&mut self) -> io::Result<Vec<u8>> {
+        let len = usize::from(self.u16()?);
+        decode_bytes(self.take(len)?)
+    }
+
+    fn count32(&mut self) -> io::Result<usize> {
+        usize::try_from(self.u32()?).map_err(|_| invalid_data("u32 length exceeds usize"))
+    }
+
+    fn blob(&mut self) -> io::Result<Vec<u8>> {
+        let len = self.count32()?;
+        decode_bytes(self.take(len)?)
+    }
+
+    fn array<T: Default, const N: usize>(
+        &mut self,
+        mut read: impl FnMut(&mut Self) -> io::Result<T>,
+    ) -> io::Result<[T; N]> {
+        let mut values = std::array::from_fn(|_| T::default());
+        for value in &mut values {
+            *value = read(self)?;
+        }
+        Ok(values)
+    }
+
+    fn list<T>(
+        &mut self,
+        count: usize,
+        min_entry_len: usize,
+        mut read: impl FnMut(&mut Self) -> io::Result<T>,
+    ) -> io::Result<Vec<T>> {
+        if count > self.0.len() / min_entry_len {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        (0..count).map(|_| read(self)).collect()
+    }
+
+    fn list8<T>(
+        &mut self,
+        min_entry_len: usize,
+        read: impl FnMut(&mut Self) -> io::Result<T>,
+    ) -> io::Result<Vec<T>> {
+        let count = usize::from(self.u8()?);
+        self.list(count, min_entry_len, read)
+    }
+
+    fn list32<T>(
+        &mut self,
+        min_entry_len: usize,
+        read: impl FnMut(&mut Self) -> io::Result<T>,
+    ) -> io::Result<Vec<T>> {
+        let count = self.count32()?;
+        self.list(count, min_entry_len, read)
+    }
+
+    fn when<T>(
+        &mut self,
+        present: bool,
+        read: impl FnOnce(&mut Self) -> io::Result<T>,
+    ) -> io::Result<Option<T>> {
+        present.then(|| read(self)).transpose()
+    }
+
+    fn finish(self) -> io::Result<()> {
+        if !self.0.is_empty() {
+            return Err(invalid_data("trailing Shop/MyPage bytes"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Writer(Vec<u8>);
+
+impl Writer {
+    fn field(&mut self, value: u64, width: Width) -> io::Result<()> {
+        let bytes = put(value, width)?;
+        self.check_capacity(bytes.len())?;
+        self.0.extend(bytes);
+        Ok(())
+    }
+
+    fn check_capacity(&self, len: usize) -> io::Result<()> {
+        if len > MAX_BODY - self.0.len() {
+            return Err(invalid_input("Shop/MyPage body too large"));
+        }
+        Ok(())
+    }
+
+    fn u8(&mut self, value: u8) -> io::Result<()> {
+        self.field(value.into(), Width::U8)
+    }
+
+    fn u16(&mut self, value: u16) -> io::Result<()> {
+        self.field(value.into(), Width::U16)
+    }
+
+    fn u32(&mut self, value: u32) -> io::Result<()> {
+        self.field(value.into(), Width::U32)
+    }
+
+    fn u64(&mut self, value: u64) -> io::Result<()> {
+        self.field(value, Width::U64)
+    }
+
+    fn string(&mut self, bytes: &[u8]) -> io::Result<()> {
+        let len = u16::try_from(bytes.len()).map_err(|_| invalid_input("string too long"))?;
+        self.u16(len)?;
+        self.chunked_bytes(bytes)
+    }
+
+    fn count32(&mut self, count: usize) -> io::Result<()> {
+        let count = u32::try_from(count).map_err(|_| invalid_input("count exceeds u32"))?;
+        self.u32(count)
+    }
+
+    fn count8(&mut self, count: usize) -> io::Result<()> {
+        let count = u8::try_from(count).map_err(|_| invalid_input("count exceeds u8"))?;
+        self.u8(count)
+    }
+
+    fn blob(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.count32(bytes.len())?;
+        self.chunked_bytes(bytes)
+    }
+
+    fn chunked_bytes(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.check_capacity(bytes.len())?;
+        self.0.extend(encode_bytes(bytes)?);
+        Ok(())
+    }
+}
+
+/// C→S 573 Shop entry request. The same opcode in the other direction differs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopOpen573 {
+    pub local_index: u8,
+}
+
+impl ShopOpen573 {
+    pub const OPCODE: u32 = 573;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        input.finish()?;
+        Ok(Self { local_index })
+    }
+}
+
+/// S→C 297 Shop handshake reply. Any nonzero byte decodes as true.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopHandshake297 {
+    pub ok: bool,
+}
+
+impl ShopHandshake297 {
+    pub const OPCODE: u32 = 297;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let ok = input.bool()?;
+        input.finish()?;
+        Ok(Self { ok })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        put(self.ok.into(), Width::U8)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopCatalogEntry38 {
+    pub name: Vec<u8>,
+    pub value: u32,
+}
+
+/// C→S 38 catalog request after the successful handshake.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopCatalog38 {
+    pub mode: u8,
+    pub entries: Vec<ShopCatalogEntry38>,
+    pub local_index: u8,
+}
+
+impl ShopCatalog38 {
+    pub const OPCODE: u32 = 38;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let mode = input.u8()?;
+        let entries = input.list8(2 + 4, |input| {
+            Ok(ShopCatalogEntry38 {
+                name: input.string()?,
+                value: input.u32()?,
+            })
+        })?;
+        let local_index = input.u8()?;
+        input.finish()?;
+        Ok(Self {
+            mode,
+            entries,
+            local_index,
+        })
+    }
+}
+
+/// Validates the C→S 109 body from the successful Shop handshake path.
+pub fn validate_shop109(body: &[u8]) -> io::Result<()> {
+    let mut input = Reader::new(body)?;
+    input.literal_one()?;
+    input.finish()
+}
+
+/// Validates the C→S 702 body from the MyPage pending-index path.
+pub fn validate_mypage702(body: &[u8]) -> io::Result<()> {
+    let mut input = Reader::new(body)?;
+    input.literal_one()?;
+    input.finish()
+}
+
+/// Validates the empty C→S 548 MyPage request.
+pub fn validate_mypage548(body: &[u8]) -> io::Result<()> {
+    Reader::new(body)?.finish()
+}
+
+/// C→S 201 MyPage request for the first local user's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPageProfile201 {
+    pub name: Vec<u8>,
+}
+
+impl MyPageProfile201 {
+    pub const OPCODE: u32 = 201;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let name = input.string()?;
+        input.literal_one()?;
+        input.finish()?;
+        Ok(Self { name })
+    }
+}
+
+/// C→S 69 MyPage request, distinct from the S→C 69 profile reader.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPageSelect69 {
+    pub name: Vec<u8>,
+    pub local_index: u8,
+}
+
+impl MyPageSelect69 {
+    pub const OPCODE: u32 = 69;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let name = input.string()?;
+        input.literal_one()?;
+        let local_index = input.u8()?;
+        input.finish()?;
+        Ok(Self { name, local_index })
+    }
+}
+
+/// Client guard outcomes for S→C 20. These flags are not wire fields.
+/// Default describes a branch with all guarded reads absent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stage20Layout {
+    pub sub_d95c30: bool,
+    pub sub_ca4ce0: bool,
+    pub sub_8c8270: bool,
+    pub sub_844760: bool,
+    pub sub_9c8df0: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stage20ExtraProfile {
+    pub tag: u8,
+    pub words: [u32; 4],
+    pub name: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage20Block844760 {
+    Absent,
+    Present { flag: NonZeroU8, words: [u16; 8] },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stage20Group {
+    pub key: u32,
+    pub values: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stage20ExtraGroups {
+    /// This word precedes the common string and blobs; the groups follow them.
+    pub word: u32,
+    pub groups: Vec<Stage20Group>,
+}
+
+/// S→C 20 profile and wallet fields (0xD6E890). The guarded layouts also
+/// draw on `profile_20` in f4-cosmetics-visual-projection-re.json (#845).
+/// The client may switch to CShopStageNew when its local intent is 14.
+/// There is no intent byte in this payload.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stage20 {
+    pub local_index: u8,
+    pub value_a: u8,
+    pub value_b: u32,
+    pub remain_lucci: u32,
+    pub value_d: u32,
+    pub value_e: u32,
+    pub extra_profile: Option<Stage20ExtraProfile>,
+    pub sub_ca4ce0: Option<(bool, u32)>,
+    pub sub_8c8270: Option<u8>,
+    pub block_844760: Option<Stage20Block844760>,
+    pub words: [u32; 2],
+    pub byte: u8,
+    pub word: u32,
+    pub name: Vec<u8>,
+    pub blob: Vec<u8>,
+    pub blobs: Vec<Vec<u8>>,
+    pub extra_groups: Option<Stage20ExtraGroups>,
+}
+
+impl Stage20 {
+    pub const OPCODE: u32 = 20;
+    pub const SHOP_INTENT: u32 = 14;
+
+    pub fn decode(body: &[u8], layout: Stage20Layout) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        let value_a = input.u8()?;
+        let value_b = input.u32()?;
+        let remain_lucci = input.u32()?;
+        let value_d = input.u32()?;
+        let value_e = input.u32()?;
+        let extra_profile = input.when(layout.sub_d95c30, |input| {
+            Ok(Stage20ExtraProfile {
+                tag: input.u8()?,
+                words: input.array(Reader::u32)?,
+                name: input.string()?,
+            })
+        })?;
+        let sub_ca4ce0 =
+            input.when(layout.sub_ca4ce0, |input| Ok((input.bool()?, input.u32()?)))?;
+        let sub_8c8270 = input.when(layout.sub_8c8270, Reader::u8)?;
+        let block_844760 = input.when(layout.sub_844760, |input| {
+            Ok(match NonZeroU8::new(input.u8()?) {
+                None => Stage20Block844760::Absent,
+                Some(flag) => Stage20Block844760::Present {
+                    flag,
+                    words: input.array(Reader::u16)?,
+                },
+            })
+        })?;
+        let words = input.array(Reader::u32)?;
+        let byte = input.u8()?;
+        let word = input.u32()?;
+        let extra_word = input.when(layout.sub_9c8df0, Reader::u32)?;
+        let name = input.string()?;
+        let blob = input.blob()?;
+        let blobs = input.list32(4, Reader::blob)?;
+        let extra_groups = extra_word
+            .map(|word| {
+                Ok::<_, io::Error>(Stage20ExtraGroups {
+                    word,
+                    groups: input.list32(8, |input| {
+                        Ok(Stage20Group {
+                            key: input.u32()?,
+                            values: input.list32(4, Reader::u32)?,
+                        })
+                    })?,
+                })
+            })
+            .transpose()?;
+        input.finish()?;
+        Ok(Self {
+            local_index,
+            value_a,
+            value_b,
+            remain_lucci,
+            value_d,
+            value_e,
+            extra_profile,
+            sub_ca4ce0,
+            sub_8c8270,
+            block_844760,
+            words,
+            byte,
+            word,
+            name,
+            blob,
+            blobs,
+            extra_groups,
+        })
+    }
+
+    /// Optional fields must match the receiving client's guards.
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.local_index)?;
+        out.u8(self.value_a)?;
+        for value in [self.value_b, self.remain_lucci, self.value_d, self.value_e] {
+            out.u32(value)?;
+        }
+        if let Some(extra) = &self.extra_profile {
+            out.u8(extra.tag)?;
+            for word in extra.words {
+                out.u32(word)?;
+            }
+            out.string(&extra.name)?;
+        }
+        if let Some((flag, word)) = self.sub_ca4ce0 {
+            out.u8(flag.into())?;
+            out.u32(word)?;
+        }
+        if let Some(byte) = self.sub_8c8270 {
+            out.u8(byte)?;
+        }
+        match self.block_844760 {
+            None => {}
+            Some(Stage20Block844760::Absent) => out.u8(0)?,
+            Some(Stage20Block844760::Present { flag, words }) => {
+                out.u8(flag.get())?;
+                for word in words {
+                    out.u16(word)?;
+                }
+            }
+        }
+        for word in self.words {
+            out.u32(word)?;
+        }
+        out.u8(self.byte)?;
+        out.u32(self.word)?;
+        if let Some(extra) = &self.extra_groups {
+            out.u32(extra.word)?;
+        }
+        out.string(&self.name)?;
+        out.blob(&self.blob)?;
+        out.count32(self.blobs.len())?;
+        for blob in &self.blobs {
+            out.blob(blob)?;
+        }
+        if let Some(extra) = &self.extra_groups {
+            out.count32(extra.groups.len())?;
+            for group in &extra.groups {
+                out.u32(group.key)?;
+                out.count32(group.values.len())?;
+                for &value in &group.values {
+                    out.u32(value)?;
+                }
+            }
+        }
+        Ok(out.0)
+    }
+}
+
+/// One selected catalog record as written by 0x10723F0. Ambiguous fields
+/// are named by their catalog offsets; no price or currency policy is applied.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopBuyRecord535 {
+    pub key: u32,
+    pub value_d4: u32,
+    pub metadata: u32,
+    pub quantity: u32,
+    pub days: u32,
+    pub base_price: u32,
+    pub reference_price: u32,
+    pub value_50: u32,
+    pub currency: u8,
+    pub value_128: u8,
+    pub name: Vec<u8>,
+    pub extra: Vec<u8>,
+}
+
+impl ShopBuyRecord535 {
+    const MIN_LEN: usize = 8 * 4 + 2 + 2 * 2;
+
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        Ok(Self {
+            key: input.u32()?,
+            value_d4: input.u32()?,
+            metadata: input.u32()?,
+            quantity: input.u32()?,
+            days: input.u32()?,
+            base_price: input.u32()?,
+            reference_price: input.u32()?,
+            value_50: input.u32()?,
+            currency: input.u8()?,
+            value_128: input.u8()?,
+            name: input.string()?,
+            extra: input.string()?,
+        })
+    }
+
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        for word in [
+            self.key,
+            self.value_d4,
+            self.metadata,
+            self.quantity,
+            self.days,
+            self.base_price,
+            self.reference_price,
+            self.value_50,
+        ] {
+            out.u32(word)?;
+        }
+        out.u8(self.currency)?;
+        out.u8(self.value_128)?;
+        out.string(&self.name)?;
+        out.string(&self.extra)
+    }
+}
+
+/// C→S 535 purchase request for the selected records.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopBuy535 {
+    pub stage_context: u32,
+    pub records: Vec<ShopBuyRecord535>,
+}
+
+impl ShopBuy535 {
+    pub const OPCODE: u32 = 535;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let stage_context = input.u32()?;
+        let records = input.list32(ShopBuyRecord535::MIN_LEN, ShopBuyRecord535::read)?;
+        input.finish()?;
+        Ok(Self {
+            stage_context,
+            records,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.stage_context)?;
+        out.count32(self.records.len())?;
+        for record in &self.records {
+            record.write(&mut out)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// Layout of result 4 when the client reaches and confirms the gift retry dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopGiftRetryLayout {
+    pub sub_5705c0: bool,
+    pub sub_1041a00: bool,
+}
+
+/// External client state for the S→C 229 Shop reader (#885).
+/// Default describes a branch with all guarded reads absent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShopBuy229Layout {
+    /// 0x9C8DF0 enables the bool and item key on results 0/2/37/47/48.
+    pub item_preview: bool,
+    /// Combined 0x4961E0, 0x1220830 and catalog condition 0x11E8F70.
+    /// Result 47 never reads the counted entries, even with these guards set.
+    pub entries: bool,
+    /// None when the dialog path does not read the retry fields.
+    pub gift_retry: Option<ShopGiftRetryLayout>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShopBuy229Fields {
+    None,
+    Item {
+        preview: Option<(bool, u32)>,
+        words: [u16; 8],
+        entries: Option<Vec<(u32, u64)>>,
+    },
+    GiftRetry {
+        key: u32,
+        recipient: Vec<u8>,
+        message: Vec<u8>,
+        password: Option<Vec<u8>>,
+        tpa: Option<[Vec<u8>; 2]>,
+    },
+    Word(u32),
+    MultipleBuy(bool),
+}
+
+#[derive(Clone, Copy)]
+enum BuyResultLayout {
+    Empty,
+    Item,
+    Gift,
+    Word,
+    Multiple,
+}
+
+fn buy_result_layout(result: u8) -> Option<BuyResultLayout> {
+    use BuyResultLayout::*;
+    let layout = match result {
+        0 | 2 | 37 | 47 | 48 => Item,
+        4 => Gift,
+        6 | 9 | 15 | 24 => Word,
+        60 => Multiple,
+        1
+        | 3
+        | 5
+        | 7
+        | 8
+        | 10..=14
+        | 16..=23
+        | 25..=32
+        | 34..=36
+        | 38..=43
+        | 45
+        | 46
+        | 49..=59
+        | 61
+        | 63..=71 => Empty,
+        _ => return None,
+    };
+    Some(layout)
+}
+
+/// S→C 229 Shop result. A result code only identifies a client reader branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopBuy229 {
+    pub result: u8,
+    pub fields: ShopBuy229Fields,
+}
+
+impl ShopBuy229 {
+    pub const OPCODE: u32 = 229;
+
+    pub fn decode(body: &[u8], layout: ShopBuy229Layout) -> io::Result<Self> {
+        use ShopBuy229Fields::*;
+        let mut input = Reader::new(body)?;
+        let result = input.u8()?;
+        let branch =
+            buy_result_layout(result).ok_or_else(|| invalid_data("unknown Shop result code"))?;
+        let fields = match branch {
+            BuyResultLayout::Empty => None,
+            BuyResultLayout::Item => Item {
+                preview: input.when(layout.item_preview, |input| {
+                    Ok((input.bool()?, input.u32()?))
+                })?,
+                words: input.array(Reader::u16)?,
+                entries: input.when(layout.entries && result != 47, |input| {
+                    input.list32(12, |input| Ok((input.u32()?, input.u64()?)))
+                })?,
+            },
+            BuyResultLayout::Gift => {
+                if let Some(gift) = layout.gift_retry {
+                    GiftRetry {
+                        key: input.u32()?,
+                        recipient: input.string()?,
+                        message: input.string()?,
+                        password: input.when(gift.sub_5705c0, Reader::string)?,
+                        tpa: input.when(gift.sub_1041a00, |input| input.array(Reader::string))?,
+                    }
+                } else {
+                    None
+                }
+            }
+            BuyResultLayout::Word => Word(input.u32()?),
+            BuyResultLayout::Multiple => MultipleBuy(input.bool()?),
+        };
+        input.finish()?;
+        Ok(Self { result, fields })
+    }
+
+    /// Checks the result and field shape against the receiving client's guards.
+    pub fn encode(&self, layout: ShopBuy229Layout) -> io::Result<Vec<u8>> {
+        use ShopBuy229Fields::*;
+        let mut out = Writer::default();
+        let branch = buy_result_layout(self.result)
+            .ok_or_else(|| invalid_input("unknown Shop result code"))?;
+        out.u8(self.result)?;
+        match (branch, &self.fields) {
+            (BuyResultLayout::Empty, None) => {}
+            (BuyResultLayout::Gift, None) if layout.gift_retry.is_none() => {}
+            (
+                BuyResultLayout::Item,
+                Item {
+                    preview,
+                    words,
+                    entries,
+                },
+            ) if preview.is_some() == layout.item_preview
+                && entries.is_some() == (layout.entries && self.result != 47) =>
+            {
+                if let Some((flag, key)) = preview {
+                    out.u8((*flag).into())?;
+                    out.u32(*key)?;
+                }
+                for &word in words {
+                    out.u16(word)?;
+                }
+                if let Some(entries) = entries {
+                    out.count32(entries.len())?;
+                    for &(key, value) in entries {
+                        out.u32(key)?;
+                        out.u64(value)?;
+                    }
+                }
+            }
+            (
+                BuyResultLayout::Gift,
+                GiftRetry {
+                    key,
+                    recipient,
+                    message,
+                    password,
+                    tpa,
+                },
+            ) if layout.gift_retry
+                == Some(ShopGiftRetryLayout {
+                    sub_5705c0: password.is_some(),
+                    sub_1041a00: tpa.is_some(),
+                }) =>
+            {
+                out.u32(*key)?;
+                out.string(recipient)?;
+                out.string(message)?;
+                if let Some(password) = password {
+                    out.string(password)?;
+                }
+                if let Some(tpa) = tpa {
+                    for value in tpa {
+                        out.string(value)?;
+                    }
+                }
+            }
+            (BuyResultLayout::Word, Word(word)) => out.u32(*word)?,
+            (BuyResultLayout::Multiple, MultipleBuy(ok)) => out.u8((*ok).into())?,
+            _ => return Err(invalid_input("Shop result fields do not match the branch")),
+        }
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MyPageEquip519Extra {
+    pub catalog_value: u8,
+    pub derived_value: u8,
+}
+
+/// C→S 519 equip/clear writer. Token 0 is used by the cleanup path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPageEquip519 {
+    pub index: u8,
+    pub slot: u8,
+    pub token: u32,
+    pub name: Vec<u8>,
+    pub extra: Option<MyPageEquip519Extra>,
+}
+
+impl MyPageEquip519 {
+    pub const OPCODE: u32 = 519;
+
+    /// `has_extra` is the writer's 0x8750F0 guard outcome.
+    pub fn decode(body: &[u8], has_extra: bool) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let index = input.u8()?;
+        let slot = input.u8()?;
+        let token = input.u32()?;
+        let name = input.string()?;
+        let extra = input.when(has_extra, |input| {
+            Ok(MyPageEquip519Extra {
+                catalog_value: input.u8()?,
+                derived_value: input.u8()?,
+            })
+        })?;
+        input.finish()?;
+        Ok(Self {
+            index,
+            slot,
+            token,
+            name,
+            extra,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.index)?;
+        out.u8(self.slot)?;
+        out.u32(self.token)?;
+        out.string(&self.name)?;
+        if let Some(extra) = self.extra {
+            out.u8(extra.catalog_value)?;
+            out.u8(extra.derived_value)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// Whether either uncharacterized guarded block occurs in a 235 payload.
+/// The caller must know both blocks are absent before applying this codec.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MyPage235Layout {
+    pub sub_11dc4a0: bool,
+    pub sub_11dc4e0: bool,
+}
+
+impl MyPage235Layout {
+    fn check(self) -> io::Result<()> {
+        if self.sub_11dc4a0 || self.sub_11dc4e0 {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "guarded MyPage 235 block layout is unknown",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPage235Extended {
+    pub flag: NonZeroU8,
+    pub value: u32,
+    pub strings: [Vec<u8>; 2],
+}
+
+/// MyPage inventory record. Neutral names retain the static reader order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPage235Record {
+    pub extended: Option<MyPage235Extended>,
+    pub a: u32,
+    pub b: u8,
+    pub words: [u32; 3],
+    pub c: u8,
+    pub d: u8,
+    pub e: u16,
+    pub strings: [Vec<u8>; 2],
+}
+
+impl MyPage235Record {
+    const MIN_LEN: usize = 1 + 4 + 1 + 3 * 4 + 2 + 2 + 2 * 2;
+
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        let extended = match NonZeroU8::new(input.u8()?) {
+            None => None,
+            Some(flag) => Some(MyPage235Extended {
+                flag,
+                value: input.u32()?,
+                strings: input.array(Reader::string)?,
+            }),
+        };
+        Ok(Self {
+            extended,
+            a: input.u32()?,
+            b: input.u8()?,
+            words: input.array(Reader::u32)?,
+            c: input.u8()?,
+            d: input.u8()?,
+            e: input.u16()?,
+            strings: input.array(Reader::string)?,
+        })
+    }
+
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        if let Some(extended) = &self.extended {
+            out.u8(extended.flag.get())?;
+            out.u32(extended.value)?;
+            for value in &extended.strings {
+                out.string(value)?;
+            }
+        } else {
+            out.u8(0)?;
+        }
+        out.u32(self.a)?;
+        out.u8(self.b)?;
+        for word in self.words {
+            out.u32(word)?;
+        }
+        out.u8(self.c)?;
+        out.u8(self.d)?;
+        out.u16(self.e)?;
+        for value in &self.strings {
+            out.string(value)?;
+        }
+        Ok(())
+    }
+}
+
+/// S→C 235 MyPage inventory data and reopen/refresh tail, with the two
+/// uncharacterized guarded blocks absent. No 519 ACK pairing is established.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPageInventory235 {
+    pub groups: Vec<Vec<MyPage235Record>>,
+    pub tail: u8,
+}
+
+impl MyPageInventory235 {
+    pub const OPCODE: u32 = 235;
+
+    pub fn decode(body: &[u8], layout: MyPage235Layout) -> io::Result<Self> {
+        layout.check()?;
+        let mut input = Reader::new(body)?;
+        let groups = input.list8(1, |input| {
+            input.list8(MyPage235Record::MIN_LEN, MyPage235Record::read)
+        })?;
+        let tail = input.u8()?;
+        input.finish()?;
+        Ok(Self { groups, tail })
+    }
+
+    pub fn encode(&self, layout: MyPage235Layout) -> io::Result<Vec<u8>> {
+        layout.check()?;
+        let mut out = Writer::default();
+        out.count8(self.groups.len())?;
+        for group in &self.groups {
+            out.count8(group.len())?;
+            for record in group {
+                record.write(&mut out)?;
+            }
+        }
+        out.u8(self.tail)?;
+        Ok(out.0)
+    }
+}
+
+/// C→S 566 notification from the type-35 catalog branch. Type 35 is not
+/// serialized, and the single index byte is not an equip/unequip command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MyPageType35Notification566 {
+    pub index: u8,
+}
+
+impl MyPageType35Notification566 {
+    pub const OPCODE: u32 = Inventory566::OPCODE;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        Ok(Self {
+            index: Inventory566::decode(body)?.a,
+        })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        Inventory566 { a: self.index }.encode()
+    }
+}
