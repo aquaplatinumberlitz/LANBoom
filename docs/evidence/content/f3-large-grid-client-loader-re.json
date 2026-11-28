@@ -1,0 +1,63 @@
+{
+  "schema": "boom.f3.large_grid_client_loader_re.v1",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "image_base": "0x400000",
+  "scope": "IDA headless RE of FxMap large-grid loader, cell allocation/stride, coordinate widths, viewport bounds, and requested PvE opcode consumers",
+  "source_documents": [
+    "docs/protocol/f3-pve-large-grid-re.md",
+    "rust/crates/kr-service/src/terrain.rs",
+    "docs/protocol/f3-pve-start121-and-spawn-re.md",
+    "docs/protocol/items-stats.md",
+    "docs/protocol/bombs.md"
+  ],
+  "loader": {
+    "entry_va": "0xEA1EE0",
+    "map_vtables": {"CPlayMap": "0x176BFF0", "CGamePlayMap": "0x1769720"},
+    "dimension_fields": {"width": "this+11", "height": "this+14"},
+    "cell_index": "column + row*width",
+    "cell_pointer_stride": 4,
+    "cell_object_stride": 584,
+    "payload_units": "2*width*height for version <=1000, otherwise 3*width*height",
+    "dynamic_helpers": ["0x118FC30", "0x1525420", "0x1528E60"],
+    "tile_pixel_call": "virtual initializer receives (40*column, 40*row+39)",
+    "bounds_and_layers": ["0xED1150", "0xED1110", "0xED1490", "0xEA4D90", "0xEA4E40", "0xEA5080", "0xEA7C90"],
+    "status": "confirmed",
+    "hardcoded_standard_or_big_battle_check": "not observed in loader pass"
+  },
+  "viewport": {
+    "render_bounds_fields": "CGamePlayMap this[1924..1927], loops [row_min,row_max) and [col_min,col_max)",
+    "camera_scroll_fields": ["this[83]", "this[84]"],
+    "pixel_pitch": 40,
+    "status": "confirmed_static",
+    "live_multi_screen_acceptance": "unknown"
+  },
+  "opcodes": {
+    "s2c_582": {"dispatcher": "0xDC51F0", "reader": "0xDC5378", "record_reader": "0x11ED590", "fields": ["u16 count", "u32 index", "u8 row", "u8 column", "u32 kind"], "status": "confirmed"},
+    "c2s_118": {"writer": "0xE2DF80", "state_entry": "0xE2C0E0", "cell_model": "cell + width*row", "row_column": "byte primitives in writer", "status": "confirmed_static_route", "server_admission": "unknown"},
+    "s2c_159": {"reader": "0xE5E8F0", "layout_anchor": "kr-wire spawn159_with_flags", "fields": ["row:u8", "column:u8", "power:u8", "id:u16"], "body_length": 39, "status": "confirmed"},
+    "s2c_158": {"reader": "0xE5F450", "lookup": ["0xE14360", "0xE1449C"], "effect": "0xE9E660", "status": "confirmed_static_route", "map_bounds": "not present in reader"},
+    "s2c_165": {"dispatcher": "0xE5D570", "handler": "0xE63260", "fields": ["ok:u8", "context:u8", "slot:u8", "row:u8", "column:u8", "index:u32", "kind:u16", "flag:u8"], "status": "confirmed"},
+    "s2c_203": {"dispatcher": "0x115CB10", "reader": "0x115CBF0", "fields": ["stage:u8", "object_id:u16", "owner_slot:u8", "class_selector:i16", "raw[28]"], "object_path": "0x115CCB0", "status": "confirmed", "monster_or_boss_identity": "unknown"}
+  },
+  "dimensions_reference": {"f3_census_maps": 699, "large_grid_maps": 116, "large_grid_families": 65, "standard": "15x13", "big_battle": "19x17", "source": "f3-pve-large-grid-re.json", "requested_examples_not_in_current_census": ["57x19", "33x33", "49x29"]},
+  "findings": [
+    {"id": "dynamic-width-height", "source": "kr_static", "status": "confirmed", "summary": "All loader loops and allocations use width/height fields and width-aware row-major indexing."},
+    {"id": "dynamic-viewport", "source": "kr_static", "status": "confirmed", "summary": "Render clipping uses four runtime bounds and camera offsets; no 15x13 or 19x17 guard observed."},
+    {"id": "byte-cell-coordinates", "source": "kr_static", "status": "confirmed", "summary": "582, 159, and 165 expose row/column as u8; 203 is a generic object packet with raw[28]."},
+    {"id": "server-and-live-gap", "source": "kr_static", "status": "unknown", "summary": "Static client behavior does not establish server acceptance, multi-screen Wine behavior, spawn authority, or every auxiliary coordinate codec."}
+  ],
+  "verification": {
+    "idb_copy_sha256": "pass",
+    "headless_ida_input": "/tmp/ida-p285/kr-full.exe.i64",
+    "wine_probe": "not_run",
+    "runtime_acceptance": "unknown"
+  },
+  "limitations": [
+    "The IDA database was copied read-only to scratch; no source IDB was modified.",
+    "The static pass does not prove server-side validation or live acceptance for all 65 large-grid families.",
+    "No private infrastructure or nonlocal endpoint is part of this evidence."
+  ]
+}
