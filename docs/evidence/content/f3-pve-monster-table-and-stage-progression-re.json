@@ -1,0 +1,75 @@
+{
+  "schema": "boom.f3.pve.monster_table_stage_progression_re.v1",
+  "task": "Wave AB p309 B3",
+  "source": "kr_static",
+  "status": "confirmed_on_observed_artifacts",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "input_exe_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+  "idb_sha256_expected": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "idb_sha256_observed_before_open": "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27",
+  "source_documents": [
+    "docs/protocol/f3-pve-start121-and-spawn-re.md",
+    "docs/protocol/f3-pve-boss-hp-damage-transition-re.md",
+    "docs/protocol/f3-large-grid-client-loader-re.md",
+    "docs/content/client-data-tables.md",
+    "docs/protocol/load-phase.md#f1e-map-scripts"
+  ],
+  "reference_limits": ["boomkr-re/docs/kr-data.md: KR pack census", "boom-re/docs/map.md: VN XML tail is historical comparison only"],
+  "static_anchors": {
+    "map_script_registry": {"va": ["0xEA1EE0", "0xEBA2D0", "0x1013C00", "0xF17BD0", "0x73C4D0", "0x73C790"], "status": "confirmed", "scope": "StageClear script init; 0x73C4D0 resets registry 0x19DA51C"},
+    "definition_parser": {
+      "va": "0x742360",
+      "caller_xref": "0x73F981",
+      "update_parser": "0x7410E0",
+      "field_offsets_hex": {"type": "0x00", "class": "0x3C", "fromStart": "0x40", "boss": "0xC8", "life.max": "0xD8", "life.anger": "0xDC", "life.gageBar": "0xE0", "defaultSpeed": "0x138", "listenClass": "0x13C"},
+      "type_lookup_va": ["0x73FAF0", "0x1377F90"],
+      "field_xrefs": {"life.max": "0x742683", "defaultSpeed": ["0x743553", "0x7435AF"], "listenClass": ["0x743601", "0x743680"]},
+      "status": "confirmed",
+      "limit": "Offsets are into parsed definition output, not the wire or final actor; absent-field defaults and speed units remain open."
+    },
+    "type_enum": {"va": "0x4355D0", "selected": {"basicmon": 4, "bossgolem": 24, "minigolem": 26, "aibasicmon": 29, "zzolman": 33, "aizzolman": 30, "mon2ndfiremon": 40, "mon2ndsandking": 43}, "status": "confirmed"},
+    "trigger_enum": {"va": "0x740880", "selected": {"selfDie": 4, "bossAnger": 9, "selfDamaged": 15, "lastMonLeft": 19, "classAllDie": 26}, "status": "confirmed"},
+    "monaction_template": {"va": ["0x7443E0", "0x7450C0"], "source": "CP405", "status": "confirmed"},
+    "boss_hp_ui": {"va": ["0x100EA40", "0x100E680"], "virtual_offsets_bytes": [196, 200, 204], "source": "#870", "status": "confirmed"}
+  },
+  "s2c": {
+    "121": {"va": ["0xDC51F0", "0xDC7F30", "0x1244D20"], "role": "map and roomtype context, optional StageClear event_stage", "status": "confirmed", "limit": "No roster or tail demonstrated to hold monster definitions."},
+    "153": {"va": ["0xE5E6D0", "0xE825D0", "0xE88790", "0xE13490"], "observed_prefix": ["blob", "u32", "u32", "u32", "u32", "u8"], "role": "initial state and clock; last two u32 stores multiplied by 1000", "status": "confirmed", "limit": "Prefix only; no wave start or definition lookup identified there."},
+    "198": {"va": ["0xE74410", "0xE13490"], "fields": ["u32", "u32", "u32", "u8"], "script_hooks_bytes": [204, 172], "status": "confirmed", "limit": "Active family, clear condition and wave index not identified."},
+    "203": {"va": ["0x115CBF0", "0x115CCB0", "0x115E090", "0x73C650"], "fields": ["u8 stage", "u16 object_id", "u8 owner_slot", "i16 class_selector", "raw[28]"], "lookup": "CGONpcBasicMon reads dword raw+20, matches definition+0x3C, copies row and calls vtable+260; raw+0/+2 are optional i16 position overrides when both differ from -1.", "status": "confirmed"},
+    "180": {"va": ["0xE72490"], "stage_choices": [20, 11, 23], "status": "confirmed", "limit": "Context path; result blob is handled separately by wire 175. No wave-to-180 condition proven."}
+  },
+  "pack": {
+    "name": "FxMap",
+    "idx_sha256": "30fd16b63d13a4a474daeeae611cbd2329077fdc6d3c5846cd8d2ed02d490b9b",
+    "idd_sha256": "9ce6da28ec24901ee489bdffd024eaf93314e1194fe735bb97e1d2bdd2dd7222",
+    "samples": [
+      {"entry": "Map/MonGolem01", "payload_sha256": "be72c056c40869523fe8d630474ce84c2da410bf32a24d7320907aeed211d8c8", "xml_offset": 3130, "locator": "minigolem class 1; listenClass 101; classAllDie → list 100; defaultSpeed 0; life.max 1"},
+      {"entry": "Map/MonS2Fire03", "payload_sha256": "e55236e5d89e3939b5d958408d9b3ae387f99925e44b95f82e913e6933e730ba", "xml_offset": 6236, "locator": "class 1000 listens to class 102; list 100 creates class 20000; boss type Mon2ndFireMon, max 450, anger 150"},
+      {"entry": "Map/MonS2Sand01Boss", "payload_sha256": "82311519ae58fb205d85600c5bc1ff2256e989dd0e51856aa5c79bba8d82de8c", "xml_offset": 6717, "locator": "class 1000 listens to class 102; list 100 creates class 20000; boss type Mon2ndSandKing, max 450, anger 150; Mon2ndSFlower listens to class 20000"},
+      {"entry": "Map/Zzolman01", "payload_sha256": "61bb1bd0f07fb84bb4fc364533590836e5169ee3d3035108b14ae9c91d8890f6", "xml_offset": 2264, "defeat_zzolman_num": 80},
+      {"entry": "Map/PopcadeA01", "payload_sha256": "fe2305fa79515bb2bcef14a70753ad8eb6ffffd31e49468f0353be22c5aa1a6f", "xml_offset": 3020, "defeat_zzolman_num": 99},
+      {"entry": "Map/PopcadeB01", "payload_sha256": "2a34de1c59164552a8619dda598ebdf037395bf132e2e9c3b9286e90c71ce614", "xml_offset": 3028, "defeat_zzolman_num": 99},
+      {"entry": "Map/PopcadeC01", "payload_sha256": "96d87cd234f76a9b3f1f044d6b76da53012613157fbc9555dfa120b63232412d", "xml_offset": 3044, "defeat_zzolman_num": 99}
+    ],
+    "zzolman_and_popcade_01": {"warning_zzolman_num": 99, "custom_trigger_codes": [0, 1, 2, 3, 10, 11], "locator": "mapscript/ZzolmanScript/MapConfig and CustomTriggerTable", "status": "confirmed_pack_values"}
+  },
+  "reproduction": {
+    "ida": "Hash source and copy before open. On the fresh scratch IDB use IDA 9.4 idat -a -A -S<probe.py>. With IDAPython Hex-Rays decompile the listed primary VAs and inspect xrefs to 0x742360, 0x740880 and 0x73C650. Use ida_nalt.retrieve_input_file_sha256() for the image digest.",
+    "pack": "Use tools/content_census.py Pack(client_root, 'FxMap').read(entry), hash the decoded payload, locate <mapscript>, decode CP949 and scan that subtree with tools/kr_table_decode.py scan(). Examine InitInfo, TriggerTable, ActionList, ZzolmanScript and CustomTriggerTable. Both readers run without writes."
+  },
+  "unknown": [
+    "Client consumer of Zzolman MapConfig thresholds and runtime stage/wave policy for each family.",
+    "Speed units and defaults, hit/damage authority, owner and relay selection, and live life/anger changes.",
+    "Whether and when S2C 121/153/198/203/180 are emitted for each wave or map advance, and original server clear, result and reward rules."
+  ],
+  "verification": {
+    "headless_ida": "pass on fresh scratch copy with -a; earlier MCP plugin failure and idat error 1228 did not produce analysis",
+    "idb_digest_match": false,
+    "input_exe_digest_match": true,
+    "fxmap_pack_digest_match": true,
+    "wine_and_capture": "not_run",
+    "next_probe": "Use two local clients and one sample per family; match frames to definition key, actor ID, script list, HP getters, wave clear and next stage."
+  }
+}
