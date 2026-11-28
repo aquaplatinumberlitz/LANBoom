@@ -305,7 +305,7 @@ def opt_in_pack_maps(manifest, args, scope, needs_pack):
 
 def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=None, friends=False, s1=False,
             economy_profile=None, emit_lucci_135=False, project_own291_level=False,
-            emit_f4_profile_23: bool = False,
+            emit_f4_profile_23: bool = False, allow_coop_single_team_start: bool = False,
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
             f7_custom_map_policy=None):
@@ -318,7 +318,17 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
     if os.name != 'nt' and max(len(os.fsencode(p)) for p in [launch_socket, state / 'accounts.admin.sock']) > 100:
         raise ValueError('Đường dẫn socket cục bộ quá dài')
     config = json.loads((root / 'config.template.json').read_text(encoding='utf-8'))
-    admission = config['diagnostic_two_lobby']['account_admission']
+    two = config['diagnostic_two_lobby']
+    room = two.get('fixed_room')
+    if allow_coop_single_team_start:
+        managed = two.get('managed_rooms')
+        if (not isinstance(room, dict) or not isinstance(managed, dict)
+                or not isinstance(managed.get('player_round'), dict)):
+            raise ValueError('allow_coop_single_team_start yêu cầu fixed_room và managed_rooms.player_round')
+        room['allow_coop_single_team_start'] = True
+    elif isinstance(room, dict):
+        room.pop('allow_coop_single_team_start', None)
+    admission = two['account_admission']
     admission.update(database=str(state / 'accounts.sqlite'), launch_socket=str(launch_socket))
     for section, key in [('public_launcher', 'launcher.pk8'), ('prelogin_tls', 'prelogin.pk8')]:
         if admission.get(section) is not None:
@@ -415,7 +425,7 @@ def friends_pack(player, expected_sha256, pins):
         files[name] = member(player, pin['path'])
     return files
 
-def main(emit_f4_profile_23: bool = False):
+def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool = False):
     # The verified package stays immutable even when owned by the runner.
     sys.dont_write_bytecode = True
     parser = argparse.ArgumentParser(description=__doc__)
@@ -436,6 +446,8 @@ def main(emit_f4_profile_23: bool = False):
     parser.add_argument('--emit-lucci-135', action='store_true', help='Bật phát S->C 135 sau own291 và 175')
     parser.add_argument('--project-own291-level', action='store_true', help='Chiếu level hồ sơ vào S->C 291 (own291)')
     parser.add_argument('--emit-f4-profile-23', action='store_true', help='Bật phát hồ sơ F4 23')
+    parser.add_argument('--allow-coop-single-team-start', action='store_true',
+                        help='Cho phép bắt đầu ván co-op khi chỉ có một đội')
     parser.add_argument('--web-shop-bind', help='Địa chỉ IPv4:port mở F4-d HTTP web shop nội bộ')
     parser.add_argument('--unlock-all', action='store_true', help='Bật chế độ F4 O1 unlock_all_catalog không ghi DB')
     parser.add_argument('--f4-extended-policy', type=Path, help='File JSON policy F4 extended tuỳ chọn')
@@ -445,6 +457,7 @@ def main(emit_f4_profile_23: bool = False):
     parser.add_argument('--f7-custom-map-policy', type=Path, help='File JSON policy F7 custom map tuỳ chọn')
     args = parser.parse_args()
     emit_f4_profile_23 = args.emit_f4_profile_23 or emit_f4_profile_23
+    allow_coop_single_team_start = args.allow_coop_single_team_start or allow_coop_single_team_start
     root = Path(__file__).resolve().parent
     try:
         manifest = verify(root, args.manifest_sha256)
@@ -462,6 +475,8 @@ def main(emit_f4_profile_23: bool = False):
         opt_in_maps = opt_in_pack_maps(manifest, args, scope, needs_pack)
         opt_in_export = ({'maps': opt_in_maps, _OPT_IN_ADAPTERS[scope]: True}
                          if needs_pack and opt_in_maps is not None else {})
+        if allow_coop_single_team_start and args.command not in ('run', 'prepare-friends', 'prepare-s1'):
+            raise ValueError('--allow-coop-single-team-start chỉ dùng với run, prepare-friends hoặc prepare-s1')
         if args.command == 'verify':
             print('Gói khớp manifest bàn giao.')
             return
@@ -512,6 +527,7 @@ def main(emit_f4_profile_23: bool = False):
                                       emit_lucci_135=args.emit_lucci_135,
                                       project_own291_level=args.project_own291_level,
                                       emit_f4_profile_23=emit_f4_profile_23,
+                                      allow_coop_single_team_start=allow_coop_single_team_start,
                                       web_shop_bind=args.web_shop_bind,
                                       unlock_all=args.unlock_all,
                                       f4_extended_policy=args.f4_extended_policy,
@@ -573,6 +589,7 @@ def main(emit_f4_profile_23: bool = False):
                                          emit_lucci_135=args.emit_lucci_135,
                                          project_own291_level=args.project_own291_level,
                                          emit_f4_profile_23=emit_f4_profile_23,
+                                         allow_coop_single_team_start=allow_coop_single_team_start,
                                          web_shop_bind=args.web_shop_bind,
                                          unlock_all=args.unlock_all,
                                          f4_extended_policy=args.f4_extended_policy,
@@ -597,6 +614,7 @@ def main(emit_f4_profile_23: bool = False):
                                      emit_lucci_135=args.emit_lucci_135,
                                      project_own291_level=args.project_own291_level,
                                      emit_f4_profile_23=emit_f4_profile_23,
+                                     allow_coop_single_team_start=allow_coop_single_team_start,
                                      web_shop_bind=args.web_shop_bind,
                                      unlock_all=args.unlock_all,
                                      f4_extended_policy=args.f4_extended_policy,
