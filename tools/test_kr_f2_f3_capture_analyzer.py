@@ -269,6 +269,64 @@ class CaptureAnalyzerTests(unittest.TestCase):
         bad = analyzer.classify_frame("S2C", 297, fields((2, 1)).hex())
         self.assertEqual(bad["decode_status"], "out_of_range")
 
+    def test_wave_z_packet23_shop_headers_and_privacy_safe_summaries(self):
+        # #867 documents this literal six-byte zero-record envelope.  The
+        # summary contains lengths and counts only, never record/blob bytes.
+        zero = analyzer.classify_frame("S2C", 23, "000000000000")
+        self.assertEqual(zero["decode_status"], "ok")
+        self.assertEqual(zero["summary"], {
+            "flag": 0, "record_count": 0, "common_blob_len": 0,
+            "body_length": 6, "layout": "zero_record_exact",
+        })
+        self.assertEqual(analyzer.classify_frame("S2C", 23, "000000")
+                         ["decode_status"], "truncated")
+
+        result = analyzer.classify_frame("S2C", 229, (encoded(47, 1) + b"\x00\x01").hex())
+        self.assertEqual(result["summary"], {"result": 47, "trailing_bytes": 2})
+        purchase = analyzer.classify_frame(
+            "C2S", 535, fields((0x12345678, 4), (2, 4)).hex())
+        self.assertEqual(purchase["decode_status"], "ok")
+        self.assertEqual(purchase["summary"], {
+            "stage_context": 0x12345678, "record_count": 2,
+        })
+        self.assertEqual(analyzer.classify_frame("C2S", 535, encoded(1, 4).hex())
+                         ["decode_status"], "truncated")
+        self.assertNotIn("payload", analyzer.render_report({"summary": zero["summary"]}))
+
+    def test_wave_z_protocol_anchors_cover_858_866_and_867(self):
+        expected = {
+            ("S2C", 553): "#858", ("S2C", 418): "#858", ("S2C", 419): "#858",
+            ("C2S", 174): "#858", ("C2S", 666): "#858",
+            ("S2C", 496): "#866", ("S2C", 644): "#866",
+            ("S2C", 730): "#866", ("S2C", 763): "#866", ("C2S", 259): "#866",
+            ("S2C", 23): "#867", ("S2C", 229): "#867", ("C2S", 535): "#867",
+        }
+        for key, issue in expected.items():
+            with self.subTest(key=key):
+                direction, opcode = key
+                self.assertTrue(analyzer.frame_anchor(direction, opcode))
+                annotation = analyzer.classify_frame(direction, opcode, "")
+                references = annotation["static_provenance"].get("references", [])
+                self.assertIn(issue, {row["issue"] for row in references} |
+                              {annotation["static_provenance"]["issue"]})
+        self.assertFalse(analyzer.frame_anchor("C2S", 175))
+        self.assertEqual(analyzer.CUSTOMMAP_SUBTYPES,
+                         tuple(range(19, 31)) + tuple(range(32, 39)))
+
+    def test_wave_z_f6_headers_fail_closed_and_redact_tail(self):
+        header553 = analyzer.classify_frame(
+            "S2C", 553, fields((3, 1), (9, 2), (1, 1)).hex())
+        self.assertEqual(header553["decode_status"], "ok")
+        self.assertEqual(header553["summary"], {"prefix": 3, "sub_op": 9, "tail_byte": 1})
+        header418 = analyzer.classify_frame(
+            "S2C", 418, fields((1, 1), (2, 2), (0x1234, 4)).hex() + "deadbeef")
+        self.assertEqual(header418["decode_status"], "ok")
+        self.assertEqual(header418["summary"]["header_value"], 0x1234)
+        self.assertEqual(header418["summary"]["trailing_bytes"], 4)
+        for opcode in (553, 418, 419):
+            self.assertEqual(analyzer.classify_frame("S2C", opcode, "")
+                             ["decode_status"], "truncated")
+
     def test_wave_m_truncated_frames_are_annotated_without_crashing(self):
         records = [
             event(204, "S2C", "server", payload_hex="00"),
