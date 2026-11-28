@@ -39,6 +39,8 @@ _CLASS_C_KEYS = frozenset((*range(4000, 4019), *range(4020, 4025),
                            *range(4027, 4031), *range(5000, 5005)))
 _CLASS_C_POWER_TEN = frozenset({4006, 4018, 4029, 4030})
 _SCOPES = ('g1', 'f1', 'f1-a', 'f1-full', 'f2-optin', 'f3-optin')
+# Fail-closed diagnostic room modes supported by kr-wire.
+COOP_DIAGNOSTIC_ROOM_MODES = (14, 16, 17, 19, 22, 32, 33, 39)
 # Các preset runtime do operator điều khiển trong room_modes/runtime.rs.
 # Họ map trong catalog không xác định preset của phòng.
 _F2_RUNTIME_MODES = frozenset(('revive', 'timebomb', 'leader_capture',
@@ -270,10 +272,19 @@ def _f3_inputs(cache, maps):
     return choices, chars
 
 
-def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False):
+def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False,
+              coop_room_mode: int | None = None):
     """Gắn fixture map; F2 dùng preset từ template, còn F3 chỉ dùng địa hình tĩnh."""
+    if (coop_room_mode is not None
+            and (type(coop_room_mode) is not int
+                 or coop_room_mode not in COOP_DIAGNOSTIC_ROOM_MODES)):
+        raise ValueError('Mode phòng co-op chẩn đoán chưa hỗ trợ')
     two = config['diagnostic_two_lobby']
     room = two['fixed_room']
+    if coop_room_mode is None:
+        room.pop('diagnostic_coop_room_mode', None)
+    else:
+        room['diagnostic_coop_room_mode'] = coop_room_mode
     packets = room['packets']
     f2 = scope == 'f2-optin'
     f3 = scope == 'f3-optin'
@@ -479,6 +490,8 @@ def main():
     parser.add_argument('--scope', choices=_SCOPES, default='g1')
     parser.add_argument('--unlock-all', action='store_true')
     parser.add_argument('--allow-class-c', action='store_true')
+    parser.add_argument('--coop-room-mode', type=int,
+                        help='Bật mode phòng co-op chẩn đoán đã được kr-wire cho phép')
     args = parser.parse_args()
     try:
         source = args.config if args.config is not None else args.bundle / 'config.template.json'
@@ -486,7 +499,8 @@ def main():
         out = args.out.absolute()
         out.mkdir()
         configure(config, args.bundle.resolve(), args.cache.absolute(), out, args.map, args.scope,
-                  unlock_all=args.unlock_all, allow_class_c=args.allow_class_c)
+                  unlock_all=args.unlock_all, allow_class_c=args.allow_class_c,
+                  coop_room_mode=args.coop_room_mode)
         (out / 'config.json').write_bytes(
             (json.dumps(config, ensure_ascii=False, separators=(',', ':')) + '\n').encode())
     except (OSError, ValueError, KeyError, TypeError, IndexError, struct.error) as exc:
