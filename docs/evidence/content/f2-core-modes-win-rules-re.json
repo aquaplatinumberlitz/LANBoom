@@ -1,0 +1,61 @@
+{
+  "schema": "kre.p290.f2-core-modes-win-rules-re.v1",
+  "phase": "B2",
+  "build": "KR00967",
+  "status": "static_complete_runtime_pending",
+  "source": "kr_static",
+  "authority": "shipped-artifact",
+  "source_artifacts": {
+    "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "image_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x400000",
+    "ida": "9.4 headless",
+    "idb_copy": "kr-full.exe.i64"
+  },
+  "inputs": [
+    "docs/protocol/f2-bula-kart-baseball-win-rules-re.md (#852)",
+    "docs/protocol/f2-f3-room-mode-setter-and-team-ui-re.md (#851)",
+    "docs/content/f2-mode-catalog.md"
+  ],
+  "ida_static": {
+    "dispatcher": {"on_packet": "0xE5D3A0", "byte_table": "0xE5DE9C", "jump_table": "0xE5DDC4", "index": "opcode-20"},
+    "handlers": {
+      "110": "0xE5E2C0: u8 slot + u32 state",
+      "132": "0xE5E640: component/event reader",
+      "153": "0xE5E6D0: start/result blob",
+      "165": "0xE63260: IEatObject/CGOBomber guard",
+      "185": "0xE67470: u8 slot; entity +84 RebirthToGhost",
+      "196": "0xE73760: component packet",
+      "197": "0xE751F0: two u32 via +68, *1000",
+      "198": "0xE74410: component packet"
+    },
+    "components": {
+      "Zombie": {"vtable":"0x17781A0", "methods":["0xFB14F0","0xFB1790","0xFB1020"], "reports":["C->S 182","S->C 62"], "timer":"90000"},
+      "Coloring": {"vtable":"0x16F852C", "packet":"186/351 -> 0x638340", "tile":"0x639500/0x6396E0", "hud":"0x6398C0/0x639A30", "report":"C->S 229"},
+      "Hamster": {"vtable":"0x16FBE20", "packet":"182 -> 0x6619D0", "threshold_banner":"D1D790(42,0)", "timer":"90000"},
+      "Rabbit": {"vtable":"0x1775380", "packet":"182 -> 0xF5FC50", "threshold_banner":"D1D790(42,0)", "reports":["C->S 182","S->C 62"]},
+      "Wriggle": {"vtable":"0x1777880", "tick":"0x67BC90", "reports":["C->S 262 kind 11/3","S->C 93"], "timer":"150000"},
+      "Popcade": {"ui_mode":"19 at 0xC6C080", "assets":"0x171B23C..0x171B2C8", "component_handler":"not found"},
+      "Gumiho": {"vtable":"0x16FB9DC", "packet":"357 -> 0x65CE70", "reports":["C->S 236","C->S 110"], "result":"0x65EFC0 ResultTeamGumiho/ResultTeamHuman"},
+      "SuperFighter": {"vtable":"0x177B56C", "packet":"659 -> 0xFCE1C0", "round":"0xFCDCB0/0xFCDDD0", "hud":"0xFCDAA0", "result":"0xFCE080"}
+    }
+  },
+  "status_by_family": {
+    "Zombie":"static handlers/state/185 confirmed; infection, cure, authority and win unknown",
+    "Coloring":"tile/count/HUD readers confirmed; score authority and win unknown",
+    "Hamster":"point packet/threshold UI confirmed; catch/escape authority unknown",
+    "Rabbit":"point packet/threshold/UI confirmed; catch/escape authority unknown",
+    "Wriggle":"counter/report/timer paths confirmed; escape/transform authority unknown",
+    "Popcade":"mode selector/assets/maps confirmed; wave/score/clear handler unknown",
+    "Gumiho":"357 state dispatch/result banner confirmed; tail/transform authority unknown",
+    "SuperFighter":"659 round/HP-like consumers confirmed; HP/KO authority unknown"
+  },
+  "limits": [
+    "IDA static does not prove execution, server acceptance, win formula, tie, reset, or banner wire semantics.",
+    "No wine-f2f3-r5+ capture was available; do not promote unknown fields to RoomRules."
+  ],
+  "next_measurements": [
+    "Wine two-client full round plus non-trigger control for all eight families.",
+    "Correlate raw payloads at E5D3A0 with RTTI state, C->S reports, S->C banner, result and next-round reset."
+  ]
+}
