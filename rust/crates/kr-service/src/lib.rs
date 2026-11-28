@@ -21,6 +21,7 @@ pub mod f3_pve_policy;
 pub mod f3_pve_runtime;
 pub mod f4_extended_policy;
 pub mod f4_security_kits;
+pub mod f4_shop_mypage_state;
 pub mod f6_policy;
 pub mod f6_runtime;
 mod four_results;
