@@ -81,6 +81,20 @@ pub struct F6EventPolicy {
     enabled_extended_systems: HashMap<&'static str, F6ExtendedSystem>,
 }
 
+/// Audit of explicit opt-ins and the bounds of their stored configuration.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct F6PolicyAuditSummary {
+    pub total_core_systems: usize,
+    pub total_extended_systems: usize,
+    pub enabled_core_count: usize,
+    pub enabled_extended_count: usize,
+    pub enabled_core_names: Vec<&'static str>,
+    pub enabled_extended_names: Vec<&'static str>,
+    pub pc_room_benefit_excluded: bool,
+    /// Whether all stored opt-ins respect the allowlists and configuration bounds.
+    pub config_sane: bool,
+}
+
 /// The configured schedule and limits for an opted-in system.
 #[derive(Debug)]
 pub struct F6EnabledSystem {
@@ -370,6 +384,53 @@ impl F6EventPolicy {
                 .get(name)
                 .map(|system| (name, system))
         })
+    }
+
+    /// Audit the loaded policy in catalog order, including inactive opt-ins.
+    pub fn audit_summary(&self) -> F6PolicyAuditSummary {
+        let enabled_core_names: Vec<_> = self.enabled_systems().map(|(name, _)| name).collect();
+        let enabled_extended_names: Vec<_> = self
+            .enabled_extended_systems()
+            .map(|(name, _)| name)
+            .collect();
+        let pc_room_benefit_excluded = !SYSTEM_NAMES
+            .iter()
+            .chain(&EXTENDED_SYSTEM_NAMES)
+            .chain(self.enabled_systems.keys())
+            .chain(self.enabled_extended_systems.keys())
+            .any(|name| name.eq_ignore_ascii_case(EXCLUDED_SYSTEM));
+
+        let rate_caps_sane = |caps: RateCaps| {
+            (1..=MAX_PER_ACCOUNT_PER_HOUR).contains(&caps.per_account_per_hour)
+                && (1..=MAX_GLOBAL_PER_MINUTE).contains(&caps.global_per_minute)
+        };
+        let config_sane = pc_room_benefit_excluded
+            && enabled_core_names.len() == self.enabled_systems.len()
+            && enabled_extended_names.len() == self.enabled_extended_systems.len()
+            && self.enabled_systems.values().all(|system| {
+                system.start_utc < system.end_utc && rate_caps_sane(system.rate_caps)
+            })
+            && self.enabled_extended_systems.values().all(|system| {
+                0 <= system.start_utc
+                    && system.start_utc < system.end_utc
+                    && rate_caps_sane(system.rate_caps)
+                    && (1..=MAX_EXTENDED_GRANTS_PER_DAY).contains(&system.max_grants_per_day)
+                    && (system.max_grants_per_day..=MAX_EXTENDED_GRANTS_PER_SEASON)
+                        .contains(&system.max_grants_per_season)
+                    && valid_season_key(&system.season_key)
+                    && !system.season_key.eq_ignore_ascii_case(EXCLUDED_SYSTEM)
+            });
+
+        F6PolicyAuditSummary {
+            total_core_systems: SYSTEM_NAMES.len(),
+            total_extended_systems: EXTENDED_SYSTEM_NAMES.len(),
+            enabled_core_count: enabled_core_names.len(),
+            enabled_extended_count: enabled_extended_names.len(),
+            enabled_core_names,
+            enabled_extended_names,
+            pc_room_benefit_excluded,
+            config_sane,
+        }
     }
 
     /// Return the configured systems in stable catalog order, including only
@@ -763,6 +824,20 @@ mod tests {
         let error = F6EventPolicy::from_json_str(json).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         assert!(error.to_string().contains(message), "{error}");
+    }
+
+    #[test]
+    fn audit_detects_an_out_of_bounds_stored_rate_cap() {
+        let mut policy = F6EventPolicy::from_json_str(&opted_in_profile().to_string()).unwrap();
+        assert!(policy.audit_summary().config_sane);
+
+        let system = policy.enabled_systems.get_mut("CAPass").unwrap();
+        system.rate_caps.per_account_per_hour = MAX_PER_ACCOUNT_PER_HOUR + 1;
+
+        let summary = policy.audit_summary();
+        assert!(!summary.config_sane);
+        assert!(summary.pc_room_benefit_excluded);
+        assert_eq!(summary.enabled_core_names, ["CAPass"]);
     }
 
     #[test]
