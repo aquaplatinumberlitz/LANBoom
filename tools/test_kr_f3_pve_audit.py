@@ -197,6 +197,54 @@ class PveAuditTests(unittest.TestCase):
         self.assertIn("RewardItem", groups["bonus"]["script_symbols"]["exact"]["script_tags"])
         self.assertIn("TutorialScript", groups["tutorial"]["script_symbols"]["exact"]["script_tags"])
 
+    def test_check_large_grids_matches_current_artifacts_without_writing(self):
+        before = audit.CATALOG.read_bytes(), audit.MARKDOWN.read_bytes()
+        result = audit.check_large_grids()
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["evidence_families"], 65)
+        self.assertEqual(result["evidence_dimensions"], 35)
+        self.assertFalse(result["catalog_dimensions_recorded"])
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            audit.main(["--check-large-grids"])
+        self.assertEqual(before, (audit.CATALOG.read_bytes(), audit.MARKDOWN.read_bytes()))
+
+    def test_check_large_grids_rejects_missing_dimension(self):
+        source = audit.TERRAIN.read_text(encoding="utf-8").replace("    (100, 10),\n", "", 1)
+        with TemporaryDirectory() as tmp:
+            terrain = Path(tmp) / "terrain.rs"
+            terrain.write_text(source, encoding="utf-8")
+            with self.assertRaises(ValueError) as error:
+                audit.check_large_grids(terrain_path=terrain)
+            self.assertIn('"status": "mismatch"', str(error.exception))
+            self.assertIn('"reason": "constant_count_or_duplicate"', str(error.exception))
+
+    def test_check_large_grids_rejects_extra_dimension_with_structured_cli_error(self):
+        source = audit.TERRAIN.read_text(encoding="utf-8").replace(
+            "F3_LARGE_GRID_SIZES: [(u8, u8); 35]", "F3_LARGE_GRID_SIZES: [(u8, u8); 36]", 1
+        ).replace("    (100, 10),\n", "    (100, 10),\n    (101, 10),\n", 1)
+        with TemporaryDirectory() as tmp:
+            terrain = Path(tmp) / "terrain.rs"
+            terrain.write_text(source, encoding="utf-8")
+            with patch.object(audit, "TERRAIN", terrain), redirect_stdout(io.StringIO()), \
+                    redirect_stderr(io.StringIO()) as stderr:
+                with self.assertRaises(SystemExit) as error:
+                    audit.main(["--check-large-grids"])
+            self.assertEqual(error.exception.code, 1)
+            diagnostic = stderr.getvalue()
+            self.assertIn('"reason": "rust_vs_evidence"', diagnostic)
+            self.assertIn('"extra": [[101, 10]]', diagnostic)
+            self.assertNotIn("home/admin", diagnostic)
+
+    def test_check_large_grids_rejects_recorded_catalog_dimension_mismatch(self):
+        with TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "catalog.json"
+            catalog.write_text(json.dumps({"dimensions": [{"grid": "15x51"}, {"grid": "20x12"}]}),
+                                encoding="utf-8")
+            with self.assertRaises(ValueError) as error:
+                audit.check_large_grids(catalog_path=catalog)
+            self.assertIn('"reason": "catalog_vs_evidence"', str(error.exception))
+            self.assertIn('"missing":', str(error.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
