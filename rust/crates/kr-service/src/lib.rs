@@ -20,6 +20,7 @@ pub mod f3_monaction_relay;
 pub mod f3_pve_policy;
 pub mod f3_pve_runtime;
 pub mod f4_extended_policy;
+pub mod f4_mypage_equip_state;
 pub mod f4_security_kits;
 pub mod f4_shop_catalog_gate;
 pub mod f4_shop_mypage_state;
