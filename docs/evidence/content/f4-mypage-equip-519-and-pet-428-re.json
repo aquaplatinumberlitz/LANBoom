@@ -1,0 +1,83 @@
+{
+  "schema": "kre.f4_mypage_equip_519_pet_428_re.v1",
+  "task": "Wave AA / p304 / Phase B B1",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe.i64",
+    "sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "measurement": "IDA Pro 9.4 headless idat -A -S, Hex-Rays x86; VA locators and vtable edges were decompiled on the exact-hash scratch copy.",
+    "reproduce": "Copy the pinned IDB to /tmp/ida-p304/kr-full.exe.i64, hash before open, decompile the listed VA functions, then close IDA and remove the scratch directory.",
+    "canonical": "docs/protocol/f4-mypage-equip-519-and-pet-428-re.md"
+  },
+  "prior": [
+    "docs/protocol/f4-shop-mypage-entry-gates-re.md",
+    "docs/protocol/f4-packet23-and-shop-handshake-re.md",
+    "docs/protocol/f4-cosmetics-visual-projection-re.md"
+  ],
+  "confirmed": {
+    "mypage_routes": {
+      "writer": "0xD73C50 (sites 0xD73E52/0xD7406B/0xD740FD/0xD7418A)",
+      "201": "encoded name[0], u8 1; profile-ready branch",
+      "702": "u8 1 after pending-index scan at stages 11/12/14",
+      "548": "empty packet after selected index",
+      "69": "encoded name[index], u8 1, u8 index; stores index via 0x1242560",
+      "reply_69": "0xD68C90 case 69 -> 0xD2F670: u16,u8 group count, groups of up to 11 blob records"
+    },
+    "inventory_dispatch": {
+      "219": "0xD76860 -> 0x11CEA10; u8 groups, group u8 index/u32 count, record u32/u16/u32/string/raw8/u32/u8",
+      "224": "0xD6D370 -> 0x11CE4C0; same record, resets 20*index+123852 and 61320*index+36",
+      "225": "0xD6D410 -> 0x11CE6A0; groups of 8 token/string pairs, reset cell then catalog lookup; 0x11CE080 may emit 519 cleanup",
+      "313": "0xD779C0; u8,u32,u32, optional u32/u16/u8 on catalog hit",
+      "314": "0xD77BD0; u8,3*u32",
+      "315": "0xD77D60; 2*u8,3*u32,u64; catalog path calls 0x11AECE0 context 27",
+      "316": "0xD77EF0; u8,2*u32, optional u64; decrement/remove path",
+      "317": "0xD84410; 2*u8,2*u32, optional 8*u16/u32",
+      "235": "0xD6D810 -> 0x11CE0E0; u8 groups, u8 recordCount, optional extended u32+2 strings, then u32/u8/u32/u32/u32/u8/u8/u16+2 strings, guarded blocks, u8 tail",
+      "291": "0xD73BB0 -> 0xD2FEB0 -> 0xAE6330; active local profile blob, no accessory/pet vector"
+    },
+    "equip_519": {
+      "send": "0x108F390 -> 0x11CF540; u8 index,u8 slot,u32 token,encoded name",
+      "guard_bytes": "0x8750F0 adds catalogValue and derivedValue",
+      "clear": "0x11CF9C0 loops 8 references and sends token 0 when 0x11CFB40 mismatch",
+      "post_send": "UI virtual +0xA8 called with 3",
+      "ack": "No static 519->235 ACK edge or server acceptance proof"
+    },
+    "room_106": {
+      "dispatch": "0xDC51F0 -> 0xD5F5A0 -> vtable +0x2B4 -> 0xD62750",
+      "set_player": "0xAE3360: u8 slot,u32 id,3*u8,u32,raw4 packed,blob profile,3*u8,2 strings,blob; character bits 16..28, team bits 5..9",
+      "accessory": "0xAE3950 at packet +0x5C: u16, A*(u8,u16), B*(3*u32), key/aux, bomb vector, C*(3*u32), optional guarded fields",
+      "projection": "0xD61E70 clears/applies 9 A slots and B slots 0..8; avatar via 0xD62950->0x1211200; bomb at slotRecord+0x2D8; key/aux at +0x2B8/+0x2C4",
+      "pet": "guard 0x646A70 reads present+blob via 0x1405920 and stores with 0x1245590/0x12455E0; refresh 0xD62460->0xD62670"
+    },
+    "pet_428": {
+      "dispatch": "0xD5F5A0 case 428 -> 0xD60B50 under 0x646A70",
+      "wire": "u16 roomSlot,u8 present,[pet blob when present != 0]",
+      "refresh": "virtual +0x2C8: room 0xDE1F60->0xD62FA0; game 0xD60CB0 is empty",
+      "store": "roomManager+0x378, stride 8, bounds checked"
+    },
+    "notification_566": {
+      "site": "0x11AECE0 type-35 catalog branch",
+      "flags": "+0x38 bit 1 -> 0x13E4790(index,1); 0x200 -> 0x13E2380(index,0); 0x400 -> 0x13E2440(index,0)",
+      "wire": "C->S 566 carries u8 index only; no direct static edge to 106/291/428"
+    }
+  },
+  "unknown": [
+    "Server acceptance, ACK/persistence semantics, token/slot enum and exact item subtype meanings.",
+    "Runtime order and peer propagation among 235, 291, 106, 428 and 566; whether 428 changes an in-game pet image.",
+    "Live behavior for catalog miss, sparse slots, equip/clear, relogin and remote observer."
+  ],
+  "runtime": {
+    "source": "kr_runtime",
+    "status": "pending",
+    "probe": "wine-f4-b1",
+    "minimum": "Two isolated clients, bidirectional capture, baseline plus one equip/clear and one pet set/replace/clear, room and game screenshots, catalog-miss control."
+  },
+  "reproduction_meta": {
+    "raw_retained": false,
+    "cleanup": "test ! -e /tmp/ida-p304",
+    "source_rehashed_unchanged": true
+  }
+}
