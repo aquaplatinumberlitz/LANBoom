@@ -28,6 +28,31 @@ def fields(*items):
     return b"".join(encoded(value, width) for value, width in items)
 
 
+def encoded_blob(data):
+    # KR blob outer: encoded u32 byte length followed by the encoded byte
+    # stream. Test data is structural and contains no player text.
+    out = bytearray(encoded(len(data), 4))
+    for at in range(0, len(data), 4):
+        chunk = data[at:at + 4]
+        width = 4 if len(chunk) == 4 else (2 if len(chunk) >= 2 else 1)
+        out.extend(encoded(int.from_bytes(chunk[:width], "little"), width))
+    return bytes(out)
+
+
+def start_blob():
+    inner = bytearray([0x18, 0, 0, 0, 0, 0])
+    inner.extend(b"\0" * 16)
+    inner.extend((7).to_bytes(4, "little"))
+    inner.extend((213).to_bytes(2, "little"))
+    inner.extend((3).to_bytes(4, "little"))
+    inner.extend(b"Map")
+    inner.extend((4).to_bytes(4, "little"))
+    inner.extend(bytes((0, 0, 1, 0, 0, 0, 0)))
+    inner.extend(b"\0" * 26)
+    inner[1:5] = (len(inner) - 5).to_bytes(4, "little")
+    return encoded_blob(bytes(inner))
+
+
 class CaptureAnalyzerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -105,6 +130,68 @@ class CaptureAnalyzerTests(unittest.TestCase):
         self.assertEqual(rows["S2C", 317]["frame_annotations"][0]["summary"]["ok"], 1)
         self.assertEqual(rows["C2S", 566]["frame_annotations"][0]["summary"]["action_byte"], 6)
         self.assertEqual(rows["C2S", 566]["frame_candidate"]["static_provenance"]["issue"], "#809")
+
+    def test_r5_frame_anchors_and_bounded_decoders(self):
+        create81 = fields((3, 2)) + b"abc" + fields((0, 2), (0, 4), (1, 4)) + b"\0" * 44
+        body106 = (
+            fields((2, 1), (7, 4)) + b"\0" * 7 + fields((0x63, 4))
+            + encoded_blob(b"p") + b"\0" * 3 + fields((0, 2)) + fields((0, 2))
+            + encoded_blob(b"") + fields((0, 1)) + b"\0" * 17
+            + fields((0, 2), (0, 1), (0, 1), (255, 1), (0, 1), (0, 4), (0, 1))
+            + b"\0" * 15 + fields((0, 2))
+        )
+        body121 = fields((0, 1)) + start_blob() + fields((0, 1), (0, 1))
+        records = [
+            event(81, payload_hex=create81.hex()),
+            event(86, "S2C", "server", payload_hex=(fields((0, 1), (1, 2), (0, 4),
+                                                              (0, 1), (0, 1), (0, 1),
+                                                              (0, 1))).hex()),
+            event(87, "S2C", "server", payload_hex=fields((0, 1), (1, 1), (1, 2),
+                                                            (0, 1), (0, 1), (0, 1)).hex()),
+            event(97, "S2C", "server", payload_hex=fields((0, 1)).hex()),
+            event(106, "S2C", "server", payload_hex=body106.hex()),
+            event(110, "S2C", "server", payload_hex=fields((2, 1), (0x65, 4), (1, 1)).hex()),
+            event(117, "S2C", "server", payload_hex=fields((0, 2), (213, 2), (4, 4)).hex()),
+            event(121, "S2C", "server", payload_hex=body121.hex()),
+            event(196, "S2C", "server", payload_hex=fields((0, 1), (1, 4), (213, 2)).hex()),
+            event(197, "S2C", "server", payload_hex=fields((1, 4), (0, 1), (2, 4),
+                                                             (3, 4), (1, 1)).hex()),
+            event(198, "S2C", "server", payload_hex=fields((1, 4), (2, 4), (3, 4),
+                                                             (0, 1)).hex()),
+            event(199, "S2C", "server", payload_hex=fields((1, 4), (0, 1), (1, 1),
+                                                             (2, 2), (3, 4), (4, 1),
+                                                             (5, 1)).hex()),
+            event(203, "S2C", "server", payload_hex=(fields((1, 1), (7, 2), (2, 1),
+                                                              (3, 2)) + b"\0" * 28).hex()),
+            event(205, "S2C", "server", payload_hex=fields((7, 2), (0, 4), (0, 4)).hex()),
+            event(291, "S2C", "server", payload_hex=fields((0, 1)).hex()),
+            event(306, "S2C", "server", payload_hex=(fields((12, 1), (1, 2), (2, 2),
+                                                              (3, 2), (4, 2), (1, 1),
+                                                              (7, 2), (2, 1), (3, 2))
+                                                     + b"\0" * 28).hex()),
+            event(428, "S2C", "server", payload_hex=fields((2, 2), (0, 1)).hex()),
+        ]
+        rows = {(r["direction"], r["opcode"]): r for r in self.report(capture(*records))["opcodes"]}
+        self.assertEqual(rows["C2S", 81]["frame_annotations"][0]["summary"]["team_selector"], 1)
+        self.assertEqual(rows["S2C", 106]["frame_annotations"][0]["summary"]["room_slot"], 2)
+        self.assertEqual(rows["S2C", 110]["frame_annotations"][0]["summary"]["team"], 3)
+        self.assertEqual(rows["S2C", 117]["frame_annotations"][0]["summary"]["local_map_code"], 213)
+        self.assertEqual(rows["S2C", 121]["frame_annotations"][0]["summary"]["row_count"], 1)
+        self.assertEqual(rows["S2C", 203]["frame_annotations"][0]["summary"]["object_data_bytes"], 28)
+        self.assertEqual(rows["S2C", 428]["frame_annotations"][0]["summary"]["present"], False)
+        for opcode in (81, 86, 87, 97, 106, 110, 117, 121, 196, 197, 198, 199, 203, 205, 291, 306, 428):
+            direction = "C2S" if opcode == 81 else "S2C"
+            self.assertTrue(rows[direction, opcode]["frame_candidate"]["static_provenance"].get("references"))
+
+    def test_r5_truncated_frames_fail_closed(self):
+        keys = [("C2S", 81), ("S2C", 86), ("S2C", 87), ("S2C", 97), ("S2C", 106),
+                ("S2C", 110), ("S2C", 117), ("S2C", 121), ("S2C", 203),
+                ("S2C", 205), ("S2C", 291), ("S2C", 306), ("S2C", 428)]
+        for direction, opcode in keys:
+            with self.subTest(direction=direction, opcode=opcode):
+                annotation = analyzer.classify_frame(direction, opcode, "")
+                self.assertEqual(annotation["decode_status"], "truncated")
+                self.assertIn("error", annotation)
 
     def test_wave_m_truncated_frames_are_annotated_without_crashing(self):
         records = [
