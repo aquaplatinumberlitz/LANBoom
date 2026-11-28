@@ -27,6 +27,7 @@ pub mod f4_mypage_equip_state;
 pub mod f4_security_kits;
 pub mod f4_shop_catalog_gate;
 pub mod f4_shop_mypage_state;
+pub mod f5_choco_bridge;
 pub mod f5_choco_router;
 pub mod f6_event_dispatcher;
 pub mod f6_policy;
