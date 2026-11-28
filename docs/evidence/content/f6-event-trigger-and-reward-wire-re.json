@@ -1,0 +1,91 @@
+{
+  "schema": "kre.f6_event_trigger_and_reward_wire_re.v1",
+  "task": "Wave AC p316 Phase B B4",
+  "baseline": "1c2810e",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe.i64",
+    "scratch_copy": "/tmp/ida-p316/kr-full.exe.i64",
+    "requested_idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "observed_idb_sha256_before_open": "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27",
+    "input_sha256_from_idb_metadata": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "pin_status": "mismatch; findings apply to observed IDB only",
+    "tool": "IDA Pro 9.4 headless idat with IDAPython and Hex-Rays",
+    "runtime": "not run",
+    "reproduce": "Hash the source and scratch copy before opening. Run idat -A -S with an IDAPython script on the scratch copy. Disassemble the switch jumps and call sites below, follow handler reads and helper writes, and resolve vtable entries with ida_bytes.get_dword. Read UI keys at their data VAs with idc.get_strlit_contents. Compare against the requested pin before promoting the result."
+  },
+  "references": [
+    {"file": "docs/protocol/f6-f7-events-custommap-wire-flow-re.md", "pr": 858, "comparison": "The 553 read order and 418 prefix agree. The observed IDB separates 418 and 419 and shows a counted coordinate tail for 174."},
+    {"file": "rust/crates/kr-wire/src/kr00967/f6_events.rs", "comparison": "The bounded candidate layouts remain usable as references for the 553 body and 418 prefix."},
+    {"file": "docs/protocol/f4-inventory-cosmetics.md", "comparison": "The 418 and 419 dispatch targets agree."}
+  ],
+  "exclusions": ["PCRoomBenefit is excluded by policy."],
+  "dispatch": {
+    "321": {"dispatcher": "0xE5D3A0", "switch": "0xE5D449", "case": "0xE5D9AE", "call": "0xE5D9B5", "handler": "0xE6AA90"},
+    "553": {"dispatcher": "0xE5D3A0", "switch": "0xE5D473", "case": "0xE5D99C", "call": "0xE5D9A3", "handler": "0xE69D80"},
+    "418": {"dispatcher": "0xD68C90", "switch": "0xD68CF1", "case": "0xD6AF22", "call": "0xD6AF29", "handler": "0xD847C0"},
+    "419": {"dispatcher": "0xD68C90", "switch": "0xD68CF1", "case": "0xD6AF34", "call": "0xD6AF3B", "handler": "0xD852C0"}
+  },
+  "reader": {
+    "vtable": "0x17B0BF4",
+    "slots": {"+0x3C": "u8 via 0x14EAFB0", "+0x40": "u16 via 0x14EB040", "+0x44": "u32 via 0x14EB0D0", "+0x50": "string via 0x14EBA70"},
+    "string": "Slot +0x50 calls +0x70 (0x14EBA90): u16 byte count followed by that many bytes, bounds checked. Decode helpers are 0x14A5AD0 in packet modes 1 and 2, and 0x14A5990 otherwise."
+  },
+  "s2c_321": {
+    "prefix": ["u8 auxiliary_a @0", "u8 auxiliary_b @1", "u16 event_id @2"],
+    "auxiliary_reader": {"call": "0xE6AAB8", "helper": "0x136DB20", "local_offsets": ["+0x00", "+0x04"]},
+    "guard": {"va": "0xE6AADA", "auxiliary_a": [0, 24], "event_id": [0, 334], "limit": "No separate bound on auxiliary_b appears in the handler."},
+    "entity_collection_offset": "+0x6C68",
+    "entity_accept": {"call": "0xE6ABC8", "vtable_offset": "+0x7C", "required_return": "nonzero"},
+    "entity_remaining_reads": "unknown"
+  },
+  "c2s_174": {
+    "constructor": "0x1164C10",
+    "constructor_call": "0xE6AC00",
+    "prefix_writer_calls": ["0xE6AC13", "0xE6AC23", "0xE6AC33", "0xE6AC43"],
+    "body": ["u8 auxiliary_a @0", "u8 auxiliary_b @1", "u16 event_id @2", "u16 x @4", "u16 y @6", "u16 pair_count @8", "pair_count × (u16 y_cell, u16 x_cell) @10"],
+    "tail": {"helper": "0xE101F0", "map_pointer_offset": "+0x1DF06C", "cursor_offset": "+0x44", "backpatch_call": "0xE10770", "backpatch_vtable_offset": "+0x38", "backpatch_target": "0x14EBD10", "body_bytes": "10 + 4 * pair_count"},
+    "send_call": "0xE6AC9E",
+    "debug_literal": {"key": "Request EventNpc RewardBox place", "data_va": "0x176B1B8", "call": "0xE6ACA8"}
+  },
+  "s2c_553": {
+    "body": ["u8 kind @0", "u16 value @1", "u8 phase @3"],
+    "body_bytes": 4,
+    "phase": {"1": "start", "other": "end"},
+    "kind": {
+      "1": {"start": ["LuckyEventStartMsg_Lucci", "0x176B11C"], "end": ["LuckyEventEndMsg_Lucci", "0x176B188"]},
+      "2": {"start": ["LuckyEventStartMsg_Exp", "0x176B138"], "end": ["LuckyEventEndMsg_Exp", "0x176B1A0"]}
+    },
+    "value_consumer": "0x50ACB0",
+    "start_ui": {"call": "0xE69FEC", "builder": "0xBBDA00", "assets": {"Etc/TreasureEventRainbowClover": "0x176B150", "Item/ItemRainbowClover": "0x176B170"}, "local_constants": {"+0x00": 26, "+0x04": 500, "+0x38": 16, "+0x3C": 71}},
+    "end_ui": {"call": "0xE6A141", "helper": "0xD45010"},
+    "ack_limit": "No direct C2S send or item, Lucci or EXP write in the handler."
+  },
+  "lobby_common": {
+    "body_prefix": ["u8 group @0", "u16 status @1", "u32 catalog key @3"],
+    "conditional_tail": ["u32 extra @7", "u16 string byte count @11", "encoded string bytes @13"],
+    "catalog_gate": "0x11E0E40(key) must resolve before status handling.",
+    "inventory_group": "0x11CFC80 uses inventory_manager+0x24+group*0xEF88 for group 0 or 1.",
+    "inventory_record": {"lookup": "0x11CFF80", "value_offset": "+0x60", "flag_offset": "+0x84", "zero_handler": "0x117E990", "zero_handler_slots": "group+0x2C+0x1260*j+0xC4*k for j=3..12 and k=0..23"},
+    "ack_limit": "No direct C2S send or Lucci setter in the two handlers."
+  },
+  "s2c_418": {
+    "tail_status": "All except 0, 2, 3, after catalog guard.",
+    "tail_calls": ["0xD84ADA", "0xD84B0D"],
+    "status_keys": {"0": ["PowerUpKitFail", "0x17661E4"], "2": ["PowerUpKitInvenFull", "0x17661F4"], "3": ["PowerUpKitUnlimitedFull", "0x1766208"]},
+    "item_record_calls": ["0xD84B86", "0xD84B96", "0xD84BA1", "0xD84BB6"],
+    "ui": {"stage_guard": "0xD97490", "helper": "0xADB3E0", "extra_catalog_lookup": "0xD84BCB", "dialog": "Etc/Dlg_Notice_Ret", "keys": {"PurchaseItemBagByLevelUpTreasure": "0x1766220", "ItemBag": "0x16F4504"}}
+  },
+  "s2c_419": {
+    "tail_status": "1 only, after catalog and stage guards.",
+    "tail_calls": ["0xD856BC", "0xD856E8"],
+    "status_keys": {"0": ["InstanceRewardFail", "0x1766244"], "2": ["InstanceRewardInvenFail", "0x1766258"], "3": ["InstanceRewardUnlimitedFull", "0x1766270"], "4": ["InstanceRewardFull", "0x176628C"]},
+    "item_record_calls": ["0xD8575F", "0xD85772", "0xD85785"],
+    "ui": {"stage_guard": "0xD973A0", "item_helper": "0xA0F520", "error_helper": "0xC1B8F0", "dialog": "Etc/Dlg_Notice", "status_3_4_catalog_text_offset": "+0x5C"}
+  },
+  "unknown": ["Exact-pin confirmation", "Live envelope and mode", "Valid entity/event combinations and entity-specific reads", "Rendered text and item/Lucci deltas", "Reply linkage to 174, server acceptance, reward authority and persistence"],
+  "next_measurement": "Recheck the pinned IDB, then use isolated Wine to capture 321 entity accept/reject and boundaries, and correlate 553 phase and 418/419 status with the UI, inventory and Lucci."
+}
