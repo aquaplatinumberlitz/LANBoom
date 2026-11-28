@@ -150,6 +150,11 @@ pub struct Config {
     /// after lobby `own291` and settled post-match `175` replies.
     #[serde(default)]
     pub emit_lucci_135: bool,
+    /// Opt-in F4 B1 projection: emit the minimal zero-record `S->C 23` profile
+    /// after lobby entry. Requires database-backed account profiles.
+    #[serde(default)]
+    #[cfg(not(test))]
+    pub emit_f4_profile_23: bool,
     /// Opt-in F4-a projection: write DB `profile.level` (`Lv.%3d` at
     /// `UserSimpleInfo` offset `+11..+13`) into outgoing `S->C 291` (`own291`).
     #[serde(default)]
@@ -387,9 +392,20 @@ impl Config {
                 "economy rewards require persisted matches",
             ));
         }
+        let emit_f4_profile_23 = {
+            #[cfg(not(test))]
+            {
+                self.emit_f4_profile_23
+            }
+            #[cfg(test)]
+            {
+                false
+            }
+        };
         if (settings.rewards_enabled()
             || !settings.catalog().items.is_empty()
             || self.emit_lucci_135
+            || emit_f4_profile_23
             || self.project_own291_level
             || self.unlock_all_catalog)
             && self.profile_mode != ProfileMode::DatabaseZero
@@ -411,7 +427,7 @@ impl Config {
             )
             .map_err(|_| io::Error::other("invalid extended economy operation policies"))
     }
-    pub(crate) fn validate(&self) -> io::Result<()> {
+    pub fn validate(&self) -> io::Result<()> {
         self.load_settings().map(|_| ())
     }
 
@@ -610,6 +626,8 @@ pub(crate) struct Active {
     pub client: Client,
     pub(crate) service: Option<AccountService>,
     pub(crate) emit_lucci_135: bool,
+    #[cfg(not(test))]
+    pub(crate) emit_f4_profile_23: bool,
     pub(crate) project_own291_level: bool,
     pub(crate) unlock_all_catalog: bool,
     pub(crate) web_shop: Option<crate::web_shop::WebShopAuth>,
@@ -625,6 +643,8 @@ impl Active {
             client,
             service: None,
             emit_lucci_135: false,
+            #[cfg(not(test))]
+            emit_f4_profile_23: false,
             project_own291_level: false,
             unlock_all_catalog: false,
             web_shop: None,
@@ -637,6 +657,16 @@ impl Active {
     }
     pub(crate) fn account_service(&self) -> Option<&AccountService> {
         self.service.as_ref()
+    }
+    pub(crate) fn emit_f4_profile_23(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.emit_f4_profile_23
+        }
+        #[cfg(test)]
+        {
+            false
+        }
     }
     pub(crate) fn f4_security_kits(&self) -> &Arc<F4SecurityKitsRuntime> {
         &self.projections.f4_security_kits
@@ -900,6 +930,8 @@ impl Owner {
                 client: worker.client(),
                 service: Some(worker.service()),
                 emit_lucci_135: config.emit_lucci_135,
+                #[cfg(not(test))]
+                emit_f4_profile_23: config.emit_f4_profile_23,
                 project_own291_level: config.project_own291_level,
                 unlock_all_catalog: config.unlock_all_catalog,
                 web_shop: web_shop.as_ref().map(crate::web_shop::Opened::auth),

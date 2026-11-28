@@ -1045,6 +1045,7 @@ fn resources(client: Client) -> Arc<Resources> {
         authenticated: None,
         account_service: None,
         emit_lucci_135: false,
+        emit_f4_profile_23: false,
         project_own291_level: false,
         config: Config {
             friends_guest_only: false,
@@ -2383,6 +2384,7 @@ fn native_tls_emit_lucci_135_sends_opt_in_settled_balance_and_skips_when_disable
                 res.events = events_tx;
                 res.account_service = Some(worker.service());
                 res.emit_lucci_135 = emit;
+                res.emit_f4_profile_23 = emit;
             }
             let (cert, key) = kr_tunnel::launch_tls::generate_identity().unwrap();
             let server = quinn::Endpoint::server(
@@ -2439,6 +2441,9 @@ fn native_tls_emit_lucci_135_sends_opt_in_settled_balance_and_skips_when_disable
                     kr_wire::kr00967::decode_lucci135(&p135.payload).unwrap(),
                     (0, 250)
                 );
+                let p23 = receive(&mut replies, &mut rx).await;
+                assert_eq!(p23.opcode, 23);
+                assert_eq!(p23.payload, [0x5a, 0x5a, 0x96, 0xca, 0x53, 0x95]);
             } else {
                 assert!(
                     tokio::time::timeout(
@@ -2453,14 +2458,20 @@ fn native_tls_emit_lucci_135_sends_opt_in_settled_balance_and_skips_when_disable
             let _ = halt.send(true);
             let _ = task.await;
             let mut saw_135_event = false;
+            let mut saw_23_event = false;
             while let Ok(ev) = events_rx.try_recv() {
                 if ev["event"] == "native_tls_economy_lucci_135_sent" {
                     assert_eq!(ev["stage"], "lobby_enter");
                     assert_eq!(ev["lucci"], 250);
                     saw_135_event = true;
                 }
+                if ev["event"] == "native_tls_f4_profile_23_written" {
+                    assert_eq!(ev["stage"], "lobby_enter");
+                    saw_23_event = true;
+                }
             }
             assert_eq!(saw_135_event, emit);
+            assert_eq!(saw_23_event, emit);
             worker.shutdown().await.unwrap();
         });
     }

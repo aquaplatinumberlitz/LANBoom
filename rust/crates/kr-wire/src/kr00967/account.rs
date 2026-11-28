@@ -254,6 +254,34 @@ pub fn decode_lucci135(payload: &[u8]) -> io::Result<(u8, u32)> {
     Ok((local_idx, remain_lucci))
 }
 
+/// Static-confirmed KR 00967 zero-record `S->C 23` profile payload.
+#[allow(dead_code)]
+pub const F4_PROFILE23_EMPTY_LEN: usize = 6;
+
+/// Encode the minimal zero-record profile accepted by the KR parser.
+#[allow(dead_code)]
+pub fn profile23_empty() -> io::Result<Vec<u8>> {
+    let mut out = put(0, Width::U8)?;
+    out.extend(put(0, Width::U8)?);
+    out.extend(put(0, Width::U32)?);
+    Ok(out)
+}
+
+/// Decode the strict six-byte zero-record profile payload.
+#[allow(dead_code)]
+pub fn decode_profile23_empty(body: &[u8]) -> io::Result<(u8, u8, u32)> {
+    if body.len() != F4_PROFILE23_EMPTY_LEN {
+        return Err(io::Error::other("unsupported profile23 payload length"));
+    }
+    let flag = uint(&body[..1], Width::U8)? as u8;
+    let record_count = uint(&body[1..2], Width::U8)? as u8;
+    let common_blob_len = uint(&body[2..6], Width::U32)? as u32;
+    if record_count != 0 || common_blob_len != 0 {
+        return Err(io::Error::other("non-empty profile23 payload"));
+    }
+    Ok((flag, record_count, common_blob_len))
+}
+
 #[cfg(test)]
 mod identity_string_tests {
     use super::*;
@@ -293,6 +321,22 @@ mod identity_string_tests {
         let mut bad_slot = lucci135(1, 50).unwrap();
         bad_slot[0] = put(2, Width::U8).unwrap()[0];
         assert!(decode_lucci135(&bad_slot).is_err());
+    }
+
+    #[test]
+    fn profile23_empty_round_trip_and_rejects_invalid_payloads() {
+        let body = profile23_empty().unwrap();
+        assert_eq!(body, vec![0x5a, 0x5a, 0x96, 0xca, 0x53, 0x95]);
+        assert_eq!(body.len(), F4_PROFILE23_EMPTY_LEN);
+        assert_eq!(decode_profile23_empty(&body).unwrap(), (0, 0, 0));
+        assert!(decode_profile23_empty(&body[..5]).is_err());
+        assert!(decode_profile23_empty(&[0; 7]).is_err());
+        let mut non_zero_count = body.clone();
+        non_zero_count[1] = 1;
+        assert!(decode_profile23_empty(&non_zero_count).is_err());
+        let mut non_zero_blob = body;
+        non_zero_blob[5] = 1;
+        assert!(decode_profile23_empty(&non_zero_blob).is_err());
     }
 
     #[test]
