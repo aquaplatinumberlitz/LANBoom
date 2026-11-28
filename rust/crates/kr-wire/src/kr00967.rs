@@ -11,6 +11,7 @@ pub mod cosmetics;
 pub mod custom_map;
 pub mod f2_inround;
 mod f2_modes;
+pub mod f2_result175;
 pub mod f3_monaction;
 pub mod f3_pve;
 pub mod f4_mypage_pet;
