@@ -1,0 +1,180 @@
+{
+  "schema": "kre.p277.f2-bula-kart-baseball-win-rules-re.v1",
+  "phase": "B2",
+  "build": "KR00967",
+  "status": "static_complete_runtime_pending",
+  "source": "kr_static",
+  "authority": "shipped-artifact",
+  "source_artifacts": {
+    "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "image_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x400000",
+    "idb_copy": "kr-full.exe.i64"
+  },
+  "inputs": [
+    "docs/protocol/f2-bula-tail-and-mode-wire-re.md #810",
+    "docs/protocol/f2-baseball-kart-tiles-re.md #836",
+    "docs/protocol/f2-wine-probe-r3-r4.md #830"
+  ],
+  "ida_static": {
+    "dispatcher": {
+      "on_packet_va": "0xE5D3A0",
+      "byte_table": "0xE5DE9C",
+      "jump_table": "0xE5DDC4",
+      "index": "opcode-20",
+      "direct_branches": {
+        "306": "0xE684E0",
+        "547": "0xE69090",
+        "312+": "base 312",
+        "548+": "base 548"
+      }
+    },
+    "handlers": [
+      {
+        "opcode": 110,
+        "index": 90,
+        "va": "0xE5E2C0",
+        "layout": "u8 slot (+60); u32 (+88)",
+        "consumer": "0x1240A20"
+      },
+      {
+        "opcode": 132,
+        "index": 112,
+        "va": "0xE5E640",
+        "layout": "component/event; fields unknown"
+      },
+      {
+        "opcode": 153,
+        "index": 133,
+        "va": "0xE5E6D0",
+        "layout": "blob/start state; see #811/#830"
+      },
+      {
+        "opcode": 155,
+        "index": 135,
+        "va": "0xE67640",
+        "layout": "u8 slot, u8 kind",
+        "rtti": [
+          "IEatObject",
+          "IAbilityObject"
+        ],
+        "call": "vtable +36"
+      },
+      {
+        "opcode": 156,
+        "index": 136,
+        "va": "0xE67770",
+        "layout": "u8 slot, u8 kind",
+        "rtti": [
+          "IEatObject",
+          "IAbilityObject"
+        ],
+        "call": "vtable +52"
+      },
+      {
+        "opcode": 165,
+        "index": 145,
+        "va": "0xE63260",
+        "layout": "pickup/object fields; guards",
+        "rtti": [
+          "IEatObject",
+          "CGOBomber"
+        ]
+      },
+      {
+        "opcode": 170,
+        "index": 150,
+        "va": "0xE85B60",
+        "layout": "component callback; fields unknown"
+      },
+      {
+        "opcode": 185,
+        "index": 165,
+        "va": "0xE67470",
+        "layout": "u8 slot",
+        "consumer": "entity vtable +84"
+      },
+      {
+        "opcode": 196,
+        "index": 176,
+        "va": "0xE73760",
+        "layout": "component packet; fields unknown"
+      },
+      {
+        "opcode": 197,
+        "index": 177,
+        "va": "0xE751F0",
+        "layout": "u32,u32 via +68; both *1000",
+        "consumer": "entity vtable +516"
+      },
+      {
+        "opcode": 198,
+        "index": 178,
+        "va": "0xE74410",
+        "layout": "component packet; fields unknown"
+      }
+    ],
+    "rtti": {
+      "Bula": [
+        "CBulaComponent",
+        "CGOBula",
+        "CBulaContext",
+        "CGOBulaDisplay"
+      ],
+      "Kart": [
+        "CKartComponent",
+        "CGOTileLap"
+      ],
+      "CAPong": [
+        "CPongComponent"
+      ],
+      "Baseball": [
+        "aGameBaseballIm",
+        "aGameBaseballti",
+        "aBaseballmission"
+      ]
+    },
+    "components": {
+      "bula": {
+        "component_init": "0xEFC020",
+        "display_init": "0xF03920",
+        "loader": "0xEA1EE0",
+        "soul_reader": "0x115C770"
+      },
+      "kart": {
+        "constructor": "0xF09BC0",
+        "state_init": "0xF0A310",
+        "vtable": "0xF0AA50",
+        "lap_factory": "0xEB48E0"
+      },
+      "capong": {
+        "constructor": "0x6A3670",
+        "vtable": "0x6A5380",
+        "tick": "0x6A3980",
+        "event_184": "0x6A4260",
+        "event_208": "0x6A41A0"
+      }
+    },
+    "mode_status": {
+      "Baseball": "map/script static; home-run/base/bat/score/win wire unknown",
+      "Kart": "lap/tire/gas static; checkpoint/lap/finish/HUD/win wire unknown",
+      "Bula": "tail schema confirmed #810; capture/score/win unknown",
+      "CAPong": "constructor/tick/events static; r4 stopped before host-room-setup"
+    },
+    "limits": [
+      "Client readers and component init are observed static only.",
+      "Server acceptance and all four win rules are unknown pending wine-f2f3-r5+.",
+      "#830 has no full-round capture for these four families."
+    ]
+  },
+  "reproduction": [
+    "copy IDB to /tmp/ida-p277/kr-full.exe.i64",
+    "headless IDA 9.4 query at dispatcher and component VAs",
+    "remove /tmp/ida-p277 before exit"
+  ],
+  "next_measurements": [
+    "Wine two-client full round per family with raw capture and cursor/error at 0xE5D3A0.",
+    "Bind score/checkpoint/ball-goal/bat-base/finish/result transitions to packet and RTTI.",
+    "Retry CAPong01 room setup before attributing timeout to mode logic."
+  ]
+}
