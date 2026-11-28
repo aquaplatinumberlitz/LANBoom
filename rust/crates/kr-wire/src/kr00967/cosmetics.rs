@@ -11,6 +11,7 @@ use super::inventory::{
     Inventory219, Inventory224, Inventory225, Inventory313, Inventory314, Inventory315,
     Inventory316, Inventory317, Inventory566,
 };
+use crate::CodecError;
 use std::{collections::BTreeSet, fmt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -391,6 +392,237 @@ pub fn f4_shop_anchor_for_opcode(opcode: u32) -> Option<&'static F4ShopAnchor> {
     F4_SHOP_ANCHORS
         .iter()
         .find(|anchor| anchor.opcode == Some(opcode))
+}
+
+const F4_VISUAL_PROJECTION_RE: &str =
+    "docs/evidence/content/f4-cosmetics-visual-projection-re.json";
+
+/// Status of the #845 client projections. The IDA sites are pinned, and their
+/// live behavior is unmeasured pending capture with two KR 00967 Wine clients.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VisualProjectionAnchorStatus {
+    StaticCandidatePendingCapture,
+}
+
+/// Count and column vector offsets within the accessory subobject.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccessoryVectorAnchor<const COLUMNS: usize> {
+    pub count_offset: u16,
+    pub column_offsets: [u16; COLUMNS],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccessorySlotFieldAnchor {
+    pub subobject_offset: u16,
+    pub slot_record_offset: u16,
+}
+
+/// Guard and lookup VAs for the base player and accessory readers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlotAccessory106Guards {
+    /// Allows the base player reader to read the pet presence byte and blob.
+    pub pet_va: u32,
+    /// Selects a counted bomb vector instead of a single triple.
+    pub bomb_count_va: u32,
+    /// Lookup failure replaces a key other than 0xFF with 0xFF.
+    pub key_lookup_va: u32,
+    /// Gates two u32 fields.
+    pub optional_pair_va: u32,
+    /// Gates a bool, u32, u16, and string.
+    pub optional_tail_va: u32,
+}
+
+/// Static layout of the client accessory subobject and its room destinations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlotAccessory106Anchor {
+    pub opcode: u16,
+    /// `CSetPlayerPacket::read`.
+    pub set_player_reader_va: u32,
+    /// `CSlotAccessoryPacket::read`.
+    pub slot_accessory_reader_va: u32,
+    pub accessory_subobject_offset: u16,
+    pub slot_stride: u16,
+    pub vector_a: AccessoryVectorAnchor<2>,
+    /// The projection has nine slots (indices 0 through 8); this is not a
+    /// validated cap on the count byte read from the packet.
+    pub vector_a_projected_slots: u8,
+    pub vector_b: AccessoryVectorAnchor<3>,
+    pub vector_c: AccessoryVectorAnchor<3>,
+    pub vector_c_asset_pattern: &'static str,
+    pub bomb_vector_offset: u16,
+    pub bomb_triple_stride: u16,
+    /// Asset directories for dwords 0 and 1; dword 2 remains unidentified.
+    pub bomb_assets: [&'static str; 2],
+    pub key: AccessorySlotFieldAnchor,
+    pub aux: AccessorySlotFieldAnchor,
+    pub guards: SlotAccessory106Guards,
+    pub status: VisualProjectionAnchorStatus,
+    pub evidence: &'static str,
+}
+
+/// #845 (`kr_static`): IDA VAs for KR 00967 at image base 0x400000. The
+/// evidence record pins the IDB hash. These offsets do not map equipped SKUs.
+pub static SLOT_ACCESSORY_106_ANCHORS: &[SlotAccessory106Anchor] = &[SlotAccessory106Anchor {
+    opcode: 106,
+    set_player_reader_va: 0xAE3360,
+    slot_accessory_reader_va: 0xAE3950,
+    accessory_subobject_offset: 0x5C,
+    slot_stride: 0x318,
+    vector_a: AccessoryVectorAnchor {
+        count_offset: 0x08,
+        column_offsets: [0x0C, 0x18],
+    },
+    vector_a_projected_slots: 9,
+    vector_b: AccessoryVectorAnchor {
+        count_offset: 0x24,
+        column_offsets: [0x28, 0x34, 0x40],
+    },
+    vector_c: AccessoryVectorAnchor {
+        count_offset: 0x58,
+        column_offsets: [0x5C, 0x68, 0x74],
+    },
+    vector_c_asset_pattern: "AvatarDeco/%s",
+    bomb_vector_offset: 0x8C,
+    bomb_triple_stride: 12,
+    bomb_assets: ["BombDeco", "BombExplosion"],
+    key: AccessorySlotFieldAnchor {
+        subobject_offset: 0x80,
+        slot_record_offset: 0x2B8,
+    },
+    aux: AccessorySlotFieldAnchor {
+        subobject_offset: 0x84,
+        slot_record_offset: 0x2C4,
+    },
+    guards: SlotAccessory106Guards {
+        pet_va: 0x646A70,
+        bomb_count_va: 0x721CB0,
+        key_lookup_va: 0x801790,
+        optional_pair_va: 0x844650,
+        optional_tail_va: 0x826E60,
+    },
+    status: VisualProjectionAnchorStatus::StaticCandidatePendingCapture,
+    evidence: F4_VISUAL_PROJECTION_RE,
+}];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PetVisualSite {
+    PetInfoReader {
+        reader_va: u32,
+        /// Size of the in-memory record; the blob is variable length.
+        record_size: u16,
+    },
+    Room106Refresh {
+        /// Room refresh, viewer dispatch, pet construction, render setup.
+        refresh_path: [u32; 4],
+        table_lookup_va: u32,
+        asset_table: &'static str,
+    },
+    /// A guarded outer u16 count and blob of count × (u32 roomSlot, petInfo).
+    Start121List {
+        reader_va: u32,
+        guard_va: u32,
+        count_width_bytes: u8,
+        room_slot_width_bytes: u8,
+        actor_builder_va: u32,
+    },
+    /// Reads the three-byte header and a petInfo blob only when present is
+    /// nonzero. The game callback is empty; live visual replacement is unknown.
+    Update428 {
+        reader_va: u32,
+        guard_va: u32,
+        game_callback_va: u32,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PetVisualAnchor {
+    /// None for the shared petInfo reader.
+    pub opcode: Option<u16>,
+    pub site: PetVisualSite,
+    pub status: VisualProjectionAnchorStatus,
+    pub evidence: &'static str,
+}
+
+impl PetVisualAnchor {
+    const fn static_candidate(opcode: Option<u16>, site: PetVisualSite) -> Self {
+        Self {
+            opcode,
+            site,
+            status: VisualProjectionAnchorStatus::StaticCandidatePendingCapture,
+            evidence: F4_VISUAL_PROJECTION_RE,
+        }
+    }
+}
+
+/// #845 (`kr_static`): pet state and render sites in the same KR 00967 IDB.
+pub static PET_VISUAL_ANCHORS: &[PetVisualAnchor] = &[
+    PetVisualAnchor::static_candidate(
+        None,
+        PetVisualSite::PetInfoReader {
+            reader_va: 0x1405920,
+            record_size: 120,
+        },
+    ),
+    PetVisualAnchor::static_candidate(
+        Some(106),
+        PetVisualSite::Room106Refresh {
+            refresh_path: [0xD62460, 0xD62670, 0xCCAF20, 0xB932E0],
+            table_lookup_va: 0x1407460,
+            asset_table: "Pet/PetTable",
+        },
+    ),
+    PetVisualAnchor::static_candidate(
+        Some(121),
+        PetVisualSite::Start121List {
+            reader_va: 0xDC7F30,
+            guard_va: 0x646A70,
+            count_width_bytes: 2,
+            room_slot_width_bytes: 4,
+            actor_builder_va: 0xE19060,
+        },
+    ),
+    PetVisualAnchor::static_candidate(
+        Some(Pet428HeaderCandidate::OPCODE),
+        PetVisualSite::Update428 {
+            reader_va: 0xD60B50,
+            guard_va: 0x646A70,
+            game_callback_va: 0xD60CB0,
+        },
+    ),
+];
+
+/// Bounded #845 candidate for the decoded LE header of S→C 428.
+/// This excludes framing, the opcode, and the conditional petInfo blob.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pet428HeaderCandidate {
+    pub room_slot: u16,
+    /// Zero clears the stored pet; any nonzero byte selects the blob branch.
+    pub present: u8,
+}
+
+impl Pet428HeaderCandidate {
+    pub const OPCODE: u16 = 428;
+    pub const HEADER_LEN: usize = 3;
+    pub const STATUS: VisualProjectionAnchorStatus =
+        VisualProjectionAnchorStatus::StaticCandidatePendingCapture;
+    pub const EVIDENCE: &'static str = F4_VISUAL_PROJECTION_RE;
+
+    pub const fn encode_header(self) -> [u8; Self::HEADER_LEN] {
+        let [lo, hi] = self.room_slot.to_le_bytes();
+        [lo, hi, self.present]
+    }
+
+    /// Expects exactly the header bytes, even for the nonzero presence branch.
+    pub fn decode_header(header: &[u8]) -> Result<Self, CodecError> {
+        match *header {
+            [lo, hi, present] => Ok(Self {
+                room_slot: u16::from_le_bytes([lo, hi]),
+                present,
+            }),
+            _ if header.len() < Self::HEADER_LEN => Err(CodecError::TruncatedEof),
+            _ => Err(CodecError::InvalidLength),
+        }
+    }
 }
 
 pub const UNMEASURED_WIRE_GAP: &str = "unmeasured_wire_projection";
