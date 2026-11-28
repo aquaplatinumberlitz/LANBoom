@@ -5,11 +5,40 @@ use super::{
     runtime::{Action, Applied, Error, Life, Outcome, Player, Runtime},
 };
 use crate::{Reply, room::Member, room_packets::packet};
-use kr_wire::kr00967::{RebirthToGhost, RoomTeamSelector};
+use kr_wire::kr00967::{
+    BulaGroupRecordTail, F2_MODE_ANCHORS, F2_MODE_FAMILIES, F2ModeAnchor, F2ModeFamily,
+    RebirthToGhost, RoomTeamSelector,
+};
 use serde::{Deserialize, Serialize};
 use std::io;
 
 pub use super::runtime::Setup;
+
+/// Returns one of the KR00967 static F2 locators by its exact diagnostic name.
+///
+/// The returned metadata is observational only: an anchor does not bind a
+/// room-family ID, a packet authority, or a native start route.
+#[allow(dead_code, reason = "Diagnostic helper has no serving caller yet")]
+pub(crate) fn lookup_f2_mode_anchor(name: &str) -> Option<&'static F2ModeAnchor> {
+    F2_MODE_ANCHORS.iter().find(|anchor| anchor.name == name)
+}
+
+/// Returns the static F2 family row by its exact family name.
+///
+/// Family rows intentionally remain pending until a live multi-client capture
+/// measures both the mode and round-objective wire fields.
+#[allow(dead_code, reason = "Diagnostic helper has no serving caller yet")]
+pub(crate) fn lookup_f2_mode_family(name: &str) -> Option<&'static F2ModeFamily> {
+    F2_MODE_FAMILIES.iter().find(|family| family.family == name)
+}
+
+/// Checks the framing and allocation bounds of a complete Bula
+/// `group_record_tail` and returns its raw data for offline inspection.
+/// This does not interpret coordinates, record fields, or script bytes.
+#[allow(dead_code, reason = "Diagnostic helper has no serving caller yet")]
+pub(crate) fn inspect_bula_group_record_tail(bytes: &[u8]) -> io::Result<BulaGroupRecordTail> {
+    BulaGroupRecordTail::decode(bytes)
+}
 
 impl Config {
     pub(super) fn check_extended_activation(&self) -> io::Result<()> {
