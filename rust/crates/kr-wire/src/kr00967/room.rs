@@ -3,6 +3,84 @@ use super::{decode_bytes, encode_bytes, put, uint};
 use crate::{Width, read_uint};
 use std::io;
 
+/// Packed S→C 106/110 slot fields from KR 00967 `sub_1240A20`/`sub_124B7B0`
+/// (PR #838, PR #847). `raw` retains all bits, including opaque fields.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PackedSlotState {
+    pub active: bool,
+    pub ready_group: u8,
+    pub team: u8,
+    pub aux_flag: bool,
+    pub raw: u32,
+}
+
+/// Decode the state word after transport decoding.
+pub const fn decode_packed_slot_state(raw: u32) -> PackedSlotState {
+    PackedSlotState {
+        active: (raw & 1) != 0,
+        ready_group: ((raw >> 2) & 0x7) as u8,
+        team: ((raw >> 5) & 0x1f) as u8,
+        aux_flag: (raw & (1 << 10)) != 0,
+        raw,
+    }
+}
+
+/// Replace the five team bits as in KR 00967 `sub_DCACC0` (PR #838, PR #847),
+/// preserving every other bit of the full 32-bit carrier.
+pub const fn with_packed_slot_team(raw: u32, team: u8) -> u32 {
+    (raw & !0x03e0) | (((team as u32) & 0x1f) << 5)
+}
+
+/// Static client thresholds as `(min_players, min_teams)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoomModeMinThresholds {
+    pub helper_va: u32,
+    pub by_mode: &'static [(u32, (u8, u8))],
+    pub default: (u8, u8),
+}
+
+/// KR 00967 `sub_138A940` room-mode (`a4`) branches and initial default (PR #847).
+/// Separate `game_type` branches (`a3`) can also affect the client gate.
+/// `kr_static` provenance: `docs/evidence/content/f2-f3-create-room-mode-wire-re.json`.
+pub const ROOM_MODE_MIN_THRESHOLDS: RoomModeMinThresholds = RoomModeMinThresholds {
+    helper_va: 0x138A940,
+    by_mode: &[
+        (14, (1, 1)),
+        (16, (1, 1)),
+        (17, (1, 1)),
+        (18, (2, 2)), // SuperFighter
+        (19, (1, 1)), // Popcade
+        (20, (2, 2)),
+        (21, (2, 2)), // SuperFighter
+        (22, (1, 1)),
+        (25, (2, 2)), // SuperFighter
+        (32, (1, 1)),
+        (33, (1, 1)),
+        (39, (1, 1)),
+    ],
+    default: (2, 2),
+};
+
+/// Static C→S Create Room sender and Free/Manner selector DWORD values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CreateRoom81Anchors {
+    pub sender_va: u32,
+    pub selectors: [(u32, RoomTeamSelector); 2],
+}
+
+/// KR 00967 `sub_DB35E0` (PR #847). The selector is the second DWORD after
+/// the title and password branch; its relation to game type is unproven.
+pub const CREATE_ROOM_81_ANCHORS: CreateRoom81Anchors = CreateRoom81Anchors {
+    sender_va: 0xDB35E0,
+    selectors: [(0, RoomTeamSelector::Free), (1, RoomTeamSelector::Manner)],
+};
+
+/// KR 00967 `sub_DCAD80` return codes (PR #831, PR #847). `sub_DE0310` sends
+/// C→S 104 only for 0 or 1. The other codes are 2: filter/policy, 3: not ready,
+/// 4: too few players, 5: capacity, 6: too few teams, 7: balance/roster,
+/// and 12: secondary policy.
+pub const START_GATE_RETURN_CODES: [u8; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 12];
+
 fn supported_player_body(body: &[u8]) -> bool {
     // Preserve the original measured fixed-size carriers, including opaque
     // fields. Other name sizes must use the explicit zero-account schema.
