@@ -1,0 +1,103 @@
+{
+  "schema": "kre.f4_cosmetics_visual_projection_re.v1",
+  "wave": "R/p257",
+  "baseline": "e92d7dd",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {"kind": "kr_static", "status": "confirmed", "artifact": "kr-full.exe.i64", "sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1"},
+  "scope": "Các cạnh đọc, lưu và dựng đối tượng có thể kiểm bằng IDA tĩnh. Các nhãn đề xuất và giới hạn ở cuối bản ghi.",
+  "references": {
+    "same_idb": "docs/evidence/content/f4-shop-ingame-wire-re.json (#809)",
+    "projection_and_inventory": ["docs/content/f4-cosmetics-projection-spec.md", "docs/protocol/f4-inventory-cosmetics.md"],
+    "narrow_kr_controls": ["docs/protocol/room-membership.md#room-player", "docs/protocol/load-phase.md#start-reply", "docs/protocol/lobby-profile.md#own-profile-291", "docs/protocol/udp-peer.md#kr-peer-entry"],
+    "historical_reference": "boomkr-re@88e11ed: không có binding mới; boom-re@9ac2075 docs/lobby.md:695: tên lớp và mẫu vector VN để định hướng."
+  },
+  "readers": {
+    "outer_vtable": "0x17B0BF4",
+    "outer_slots": {"+0x38": "0x14EB1F0 bool(pkt)", "+0x3C": "0x14EAFB0 u8(pkt)", "+0x40": "0x14EB040 u16(pkt)", "+0x44": "0x14EB0D0 u32(pkt)", "+0x48": "0x14EB160 u64(pkt)", "+0x4C": "0x14EB9E0 str(pkt,dst)", "+0x50": "0x14EBA70 str(pkt,dst)", "+0x58": "0x14EB200 raw(pkt,dst,len)", "+0x5C": "0x14EB410 blob(pkt,dst)", "+0x80": "0x14EBBD0 8*u16(pkt,dst)"},
+    "inner_functions": {"u8": "0x14E98E0", "u16le": "0x14E9910", "u32le": "0x14E9950", "str32": "0x14E9C10", "systemtime16": "0x14E9DA0"},
+    "representation": "LE sau giải mã; string outer mode 2 có prefix u16, blob outer có prefix u32 và block mã hóa (0x14EB430); str32 inner có prefix u32. raw(n) dùng độ dài từ caller."
+  },
+  "room_106": {
+    "dispatch": ["0xDC51F0", "0xDC55CC", "0xD5F5A0", "0xD5F645", "vt 0x1767A80+0x2B4", "0xD62750", "0xAE4000"],
+    "base": {"reader": "0xAE3360(this,pkt)", "layout": "u8 slot,u32 id,3*u8,u32,raw4 packed,blob profile,3*u8,str,str,blob", "packed_at": 12, "character_bits": [16, 28], "team_bits": [5, 9], "defaults": "body[5]==0 -> lưu dword body[8..12] thành -1; chuẩn hóa byte thứ hai sau blob profile về 0 nếu >1."},
+    "after_second_blob": [["0x646A70", "u8 present; khác 0: blob pet qua 0x1405920/0x1245590; 0: 0x12455E0"], ["0x905730", "u8 -> packet+0x50"], ["0x7036F0", "2*u32 -> profile+0x1C0/+0x1C4"], ["0x7A0130", "u32 -> profile+0x1D4"], ["0xAE4EA0", "2*u32 -> packet+0x54/+0x58"]],
+    "profile": "0xD2D310(profile,id,blob), record 488 byte; cùng thứ tự inner với 0xAE6330, bố trí khác. Str thứ hai và blob thứ hai luôn đọc; consumer riêng có guard 0x12206B0/0x1220830.",
+    "subject": "0x123FF70 ghi ID tại slotRecord+0x0C, so danh sách identity local qua 0x13B1540. 0xDC5890 có nhánh local tra ô 7 qua 0x11CF450 rồi 0xDD3260/0xD46610; tên ô 7 unknown."
+  },
+  "accessory": {
+    "reader": "0xAE3950(this,pkt,roomSlot); subobject tại +0x5C của packet 106",
+    "ordered_layout": [
+      {"read": "u16 bỏ qua; u8 A; A*(u8,u16)", "count": "+0x08", "vectors": ["+0x0C", "+0x18"]},
+      {"read": "u8 B; B*(3*u32)", "count": "+0x24", "vectors": ["+0x28", "+0x34", "+0x40"]},
+      {"read": "u8 key,u8 aux", "dest": ["+0x80", "+0x84"], "default": "key 255 giữ nguyên; lookup 0x801790 trượt -> 255."},
+      {"read": "Nếu 0x721CB0: u32 count rồi count*(3*u32); ngược lại đúng 3*u32.", "vector": "+0x8C", "stride": 12, "default": "Xóa vector trước đọc; count 0 là rỗng."},
+      {"read": "u8 C; C*(3*u32)", "count": "+0x58", "vectors": ["+0x5C", "+0x68", "+0x74"]},
+      {"read": "0x844650: 2*u32; 0x826E60: bool,u32,u16,str", "dest": ["+0x98", "+0x9C", "+0xA4", "+0xA8", "+0xAC", "+0xB0"], "default": "+0xA0 đặt 0 nội bộ; +0x88 lấy từ đối số roomSlot."}
+    ],
+    "room_projection": {
+      "slot_record": "*(roomManager+0xA8)+0x318*roomSlot",
+      "A": "0xD61E70 -> 0x1241990: slotRecord+0x9C+12*i; 9 ô, mặc định 0.",
+      "B": "0xD61E70 -> 0x1241A40/0xCCA140/0xB69940: +0x174+12*i, +0x108+12*i; mặc định -1, biến thể >=-2 và <8, i<=8, value>=0; i=8 tách nhánh.",
+      "C_avatar": ["0xD628E0", "0xD62950", "0x1211200", "0xB34ED0", "0xB35200", "0xB34230 (AvatarDeco/%s)"],
+      "bomb": "0x1242070 -> slotRecord+0x2D8. 0xD61E70 dùng dword[0]>0 cho 0xB36A90 (BombDeco), dword[1]>0 cho 0xB36EE0 (BombExplosion).",
+      "key_aux": "0x1241F50/0x1241FF0 -> slotRecord+0x2B8/+0x2C4",
+      "optional_pair": "0x1242160 -> slotRecord+0x2E4/+0x2E8",
+      "id_deco": "0xDC5890 RPG -> 0xD2DAA0(profile+0xCC) -> 0x1276D80 (IDDeco/); 0xD30BF0 truyền own291+0x70 tới cùng hàm."
+    }
+  },
+  "room_110_and_game_110": {
+    "room": "0xDC52D6 -> 0xDC6700: i8 slot,raw4,u8; 0x1240980,0x1240A20,0xCC9E30/0xCC9E70; đổi packed character/team gọi 0xD62B00.",
+    "game": "0xE5D498 -> 0xE5E2C0: u8 slot,raw4; 0x1240A20. Không đọc byte thứ sáu."
+  },
+  "own291": {
+    "path": ["0xD68ED8", "0xD73BB0", "0xD2FEB0", "virtual +8", "0xD30BF0", "0xAE6330"],
+    "outer": "Số local user từ 0x13B07C0. Mỗi slot u8 active; nếu khác 0: blob, u32 EXP, u8; 0x6CF9C0 thêm 3*u8. 0x7A0180 chỉ thêm setter.",
+    "record": "store+0x6404+0x220*i; reset qua virtual +4. Hai field sau blob tới +0x208/+0x214.",
+    "inner": "str32,u8,u8,u32,u8,u32,u16,4*u32,u8,u32,str32,5*u16,6*u32,u8; 0x7036F0: 5*u32 -> +0xEC; 0x7A0130: 4*u32 -> +0x100; 0x48D8D0: str32; cuối u8 không guard.",
+    "scope": "Hồ sơ local và lookup ID deco; không reader vector accessory hay blob pet."
+  },
+  "profile_20": {
+    "path": "0xD68DAC -> 0xD6E890",
+    "wire": "u8 localIndex,u8,4*u32; 0xD95C30: u8,4*u32,str; 0xCA4CE0: bool,u32; 0x8C8270: u8; 0x844760: u8 present và nếu khác 0 thì 8*u16; tiếp 2*u32,u8,u32; 0x9C8DF0: u32; str,blob,u32 count,count*blob; 0x9C8DF0: u32 groups, mỗi nhóm u32 key,u32 count,count*u32.",
+    "consumers": ["0x13E2380", "0x13E2440", "0x13E4950", "0x13E4BC0", "0x13E4A30"],
+    "limit": "Không nối được tới bảng accessory/renderer pet. Nhánh 20 trong dispatcher game 0xE5D8E3 trả thẳng."
+  },
+  "inventory": {
+    "219": "0xD693B7 -> 0xD76860 -> 0x11CEA10; u8 groups, mỗi nhóm u8 index,u32 count,count*record.",
+    "224": "0xD68FA9 -> 0xD6D370 -> 0x11CE4C0; cùng reader, reset manager+123852+20*index và +36+61320*index.",
+    "record": "0x11CE930(this,record,pkt): u32,u16,u32,str,raw8,u32,u8; raw8 giải mã hai cụm LE dword.",
+    "225": "0xD68FBB -> 0xD6D410 -> 0x11CE6A0; u8 groups, mỗi nhóm 8*(u32 token,str). Cell = manager+0x1DF3C+0x180*group+0x30*i; reset +0/+0x0C về 0, +0x18 thành rỗng. Token 0 hoặc lookup miss giữ rỗng. 0x11CE080 -> 0x11CF5E0/0x11CF9C0; có nhánh C->S 519.",
+    "313": "0xD6AB2D -> 0xD779C0: u8,u32,u32; nếu catalog hit đọc u32,u16,u8. Giá trị dword đầu sau lookup: 0 -> 100000, nhân 24; insert 0x117E750.",
+    "314": "0xD6AB3F -> 0xD77BD0: u8,3*u32; tra record, dword cuối có xử lý 0 và 100000.",
+    "315": "0xD6AB51 -> 0xD77D60: 2*u8,3*u32,u64; lookup -> 0x11AECE0 context 27. Site C->S 566 tại 0x11AFA5D theo #809, không suy UI/action.",
+    "316": "0xD6AB63 -> 0xD77EF0: u8,2*u32; u64 nếu guard 0x1220830 và lookup/predicate 0x11E8F70. Có nhánh trừ ở record+0x60 và gỡ khi <=0.",
+    "317": "0xD6AF10 -> 0xD84410: 2*u8,2*u32; khi byte đầu khác 0 thêm 8*u16,u32. 0x11CB960 và PeriodChange_Success/fail."
+  },
+  "start121": {
+    "path": "0xDC5366 -> 0xDC7F30 -> stage 13 tại 0xDC937B; không có case 121 riêng trong 0xE5D3A0.",
+    "outer_roster": "u8 profileList; 0 bỏ qua. Nếu khác 0: reset và duyệt *(stage+0x61E8), theo chỉ số slot. Mỗi u8 discriminator !=0: raw4 packed -> 0x1240A20/0x1240A90; ==0: u32 id,blob profile,raw4,u8 aux,accessory -> 0xD2D310/0x123FF70/0x12418F0/0xAE3950/0xD61E70/0xD62950.",
+    "inner_prefix": "SYSTEMTIME(16),u32,u16,str32,u32,u8 roomType,u8,u8 rowCount,3*u8,i8 itemCount.",
+    "inner_items": "itemCount*u32; >0, 0x11E0E40 trúng và byte catalog+0x14==12. Selector +0x44==8: 0x1241F50(+0x50); khác 8: 0x1241A40(+0x38,+0x44,+0x50). Slot là byte đầu của bộ ba trước itemCount.",
+    "inner_row": "u8 slot,u8 visibility,u8 spawn,u16 position/character key trong baseline,u8 team,u8,[u8 feature138 nếu 0x7037F0],i8 partner,4*u32,u8 optionalFlag. Flag !=0 -> 0x1375760. Dword thứ hai âm bỏ setter 0xD2D690.",
+    "outer_pet": "0x646A70: u8,u16 count,blob; reset 0x1245520, set 0x12456A0; mỗi inner entry u32 roomSlot,petInfo -> 0x1245590."
+  },
+  "pet": {
+    "read": "0x1405920(petInfo,blob): str32,u8,2*u32,str32,u8,4*u32,2*SYSTEMTIME(16),u32; 0xB647F0 thêm u32.",
+    "offsets": ["+0x18/+0x1C/+0x20", "+0x3C/+0x40/+0x44/+0x48/+0x4C", "+0x54/+0x64", "+0x74", "+0x50 nếu guard; mặc định -1"],
+    "store": "0x1245590/0x12455E0; roomManager+0x378, entry stride 8, kiểm bounds.",
+    "room_render": "0xD62460 -> 0xD62670 -> 0xCCAF20 -> 0xB932E0; pet object tại viewer+0x10DC. Pet key +0x18, biến thể +0x3C (<4), 0x1405D00 kiểm +0x74<=0; 0xCCAED0 khi không có hồ sơ.",
+    "game_render": "0xE59F30 -> 0xE5A290 -> 0xE0F6C0 -> 0xE0F770 -> 0xE19060; getter per-slot virtual +0x20 -> petInfo+0x18/+0x1C/+0x20/+0x3C -> 0x80CD80 -> 0xE169C0 -> 0x1316140 -> 0xB932E0. Render record 60 byte ở petObject+0x98, lookup 0x1407460.",
+    "428": "0xD5F5A0 -> 0xD5F663 -> 0xD60B50, guard 0x646A70: u16 roomSlot,u8 present,[blob petInfo khi present !=0]. 0 xóa. virtual +0x2C8: phòng 0xDE1F60 -> 0xD62FA0; game 0xD60CB0 rỗng. Chưa nối thay pet đang render.",
+    "unbound_replace": "0xE16A00 -> 0x1316320 -> 0x1316140, so key và biến thể trước khi thay đối tượng; chưa gắn opcode."
+  },
+  "game_other": {
+    "game_dispatch": "0xE5D3A0, jump sites 0xE5D409/0xE5D449/0xE5D473, fallback 0xE5DDAC -> 0xD5F5A0.",
+    "153": "0xE5D4CE -> 0xE5E6D0 -> 0xE825D0; blob, header clock/peer, 26 slot u8, slot bật có 3*(u32 IP,u16 port). Không gọi reader accessory/pet; slot tắt có thể đổi roster.",
+    "actor_accessory": "0xE18D20 -> 0xB4FD90/0xB69940 (9 ô); 0xE18DE0 -> 0xB4FEB0/0xB50030 (actor+0x24D0/+0x24D4, 4017/3002 ép 15, 255 có thể đổi 0); 0xE18E80 -> actor+0x498 (vector bom).",
+    "stage_paths": "106 qua vt game+0x2B4 -> 0xD5F7A0 chỉ đọc 0xAE3360; 180 -> vt+0x2D8/0xE64950 có roster cho return; 531 -> 0xDC5525/0xDE28A0 là đường chuyển stage khác."
+  },
+  "unknown": ["Token/enum của từng cột và từng index; tên nhóm A/B và ánh xạ CharDeco cụ thể; dword thứ ba của bộ ba bom.", "Route trang bị và asset có thể chọn cho balloon, halo, wing; ID/grade và avatar ở từng bề mặt trận.", "Ý nghĩa chi tiết của các field pet, chính sách local/remote theo mode, thao tác kích hoạt 519/566 và opcode thay vật đang render giữa ván.", "Không có kết luận về server gốc hoặc ứng xử live."],
+  "runtime": {"source": "kr_runtime", "status": "pending", "wine_checklist": ["Hai client cô lập; baseline, đổi một asset, ảnh ở phòng/trận A/B; pin phiên bản, hash, PCAP và DB.", "Đối chiếu 106/110/121/153/291 và 20 với cursor, guard, subject và asset; thử các list rỗng, key 0/255 và slot thưa.", "Đo pet set/thay/xóa 428, pet list 121 và render theo slot. Kiểm riêng 428 trong trận chỉ cập nhật store hay có ảnh đổi.", "Đo 219/224/225/313–317 và hướng 519/566; đối chứng catalog miss, vào muộn, tháo, relogin và đảo vai."]},
+  "reproduction": {"method": "IDA 9.4 headless và Hex-Rays trên bản sao tại /tmp/ida-p257/kr-full.exe.i64; kiểm SHA-256 trước chạy, decompile theo VA và đối chiếu jump table, displacement và xref ở các call site.", "cleanup": "test ! -e /tmp/ida-p257", "raw_retained": false, "source_rehashed_unchanged": true}
+}
