@@ -167,6 +167,8 @@ pub struct Room {
     allocation: SlotAllocation,
     fixed_teams: Vec<u8>,
     pub(crate) allow_coop_single_team_start: bool,
+    pub(crate) emit_f3_monhost_132: bool,
+    f3_monhost_frames: usize,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
@@ -191,6 +193,8 @@ impl Default for Room {
             allocation: SlotAllocation::LegacyIdentity,
             fixed_teams: vec![0, 1],
             allow_coop_single_team_start: false,
+            emit_f3_monhost_132: false,
+            f3_monhost_frames: 0,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
@@ -231,6 +235,39 @@ impl Room {
     }
     pub fn set_allow_coop_single_team_start(&mut self, allow: bool) {
         self.allow_coop_single_team_start = allow;
+    }
+    pub fn set_emit_f3_monhost_132(&mut self, allow: bool) {
+        self.emit_f3_monhost_132 = allow;
+    }
+    pub fn emit_f3_monhost_132(&self) -> bool {
+        self.emit_f3_monhost_132
+    }
+    pub fn validate_emit_f3_monhost_132(&self) -> io::Result<()> {
+        if self.emit_f3_monhost_132 && !self.allow_coop_single_team_start {
+            return Err(io::Error::other(
+                "emit_f3_monhost_132 requires allow_coop_single_team_start",
+            ));
+        }
+        if self.emit_f3_monhost_132 && !self.player_round() {
+            return Err(io::Error::other(
+                "emit_f3_monhost_132 requires player_round",
+            ));
+        }
+        Ok(())
+    }
+    pub fn observe_f3_monhost_frame(&mut self, key: Membership) -> io::Result<usize> {
+        const FRAME_BUDGET: usize = 256;
+        if !self.emit_f3_monhost_132 {
+            return Err(io::Error::other("F3 MonHost 132 is disabled"));
+        }
+        if !self.current(key) || !matches!(self.phase, Phase::Armed { .. }) {
+            return Err(io::Error::other("F3 MonHost frame outside armed round"));
+        }
+        if self.f3_monhost_frames >= FRAME_BUDGET {
+            return Err(io::Error::other("F3 MonHost frame budget exhausted"));
+        }
+        self.f3_monhost_frames += 1;
+        Ok(self.f3_monhost_frames)
     }
     pub fn set_player_round(&mut self) {
         self.round_roster = crate::rules::RoundRoster::Players;
@@ -681,6 +718,7 @@ impl Room {
         self.round = round;
         self.last_blast = None;
         self.script_events = 0;
+        self.f3_monhost_frames = 0;
         self.participants = if self.player_round() {
             self.members
                 .values()
