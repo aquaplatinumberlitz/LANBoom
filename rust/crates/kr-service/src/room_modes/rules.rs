@@ -2,7 +2,7 @@
 //! an authority/handler; it does not establish timing, results or KR wire IDs.
 use super::{Mode, ModeKind};
 use kr_wire::kr00967::GameTypeId;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, de::value::StrDeserializer};
 use std::{collections::BTreeMap, io};
 
 const DESCRIPTORS: &str = include_str!("rules.json");
@@ -322,6 +322,99 @@ impl RuleTable {
         let rules = self.descriptor(group)?;
         (rules.wave == Wave::F2 || (rules.wave == Wave::F2Candidate && group.evaluates_family()))
             .then_some(rules.win)
+    }
+}
+
+/// Coverage of the embedded KR00967 rules and F2 map catalog.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct F2RulesParitySummary {
+    /// Number of shipped descriptors, excluding the in-memory evaluation presets.
+    pub rule_group_count: usize,
+    pub catalog_family_count: usize,
+    pub terrain_ready_family_count: usize,
+    /// Family names in lexical order. Terrain readiness does not grant native admission.
+    pub terrain_ready_families: Vec<String>,
+    pub fail_closed_family_count: usize,
+    /// Families outside the terrain export allowlist, in lexical order.
+    pub fail_closed_families: Vec<String>,
+    /// Diagnostics keyed by exact catalog name for deterministic lookup.
+    pub fail_closed_diagnostics: BTreeMap<String, F2FailClosedDiagnostic>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct F2FailClosedDiagnostic {
+    /// The candidate group named in the catalog.
+    pub rule_group: String,
+    pub has_shipped_rule_descriptor: bool,
+    /// Blocker at the rule table's native start gate, independent of room policy.
+    pub rule_start_blocker: Option<&'static str>,
+    pub reason: &'static str,
+}
+
+impl F2RulesParitySummary {
+    /// Look up an unexported family by its exact, case-sensitive catalog name.
+    pub fn fail_closed_diagnostic(&self, family: &str) -> Option<&F2FailClosedDiagnostic> {
+        self.fail_closed_diagnostics.get(family)
+    }
+}
+
+impl crate::Config {
+    /// Inspect embedded F2 coverage without loading operator settings or enabling a mode.
+    pub fn f2_rules_parity_summary() -> io::Result<F2RulesParitySummary> {
+        let catalog = super::Catalog::load()?;
+        let rules = RuleTable::load(&catalog.modes)?;
+        let catalog_family_count = catalog.families.len();
+        let mut terrain_ready_families = Vec::new();
+        let mut fail_closed_diagnostics = BTreeMap::new();
+
+        for family in catalog.families {
+            if super::EXPORTED_F2_FAMILIES.contains(&family.family.as_str()) {
+                terrain_ready_families.push(family.family);
+            } else {
+                let diagnostic = rules
+                    .unexported_family_diagnostic(&family.family, family.grouping.ruleset_group);
+                fail_closed_diagnostics.insert(family.family, diagnostic);
+            }
+        }
+        terrain_ready_families.sort_unstable();
+        Ok(F2RulesParitySummary {
+            rule_group_count: rules.0.len(),
+            catalog_family_count,
+            terrain_ready_family_count: terrain_ready_families.len(),
+            terrain_ready_families,
+            fail_closed_family_count: fail_closed_diagnostics.len(),
+            fail_closed_families: fail_closed_diagnostics.keys().cloned().collect(),
+            fail_closed_diagnostics,
+        })
+    }
+}
+
+impl RuleTable {
+    fn unexported_family_diagnostic(
+        &self,
+        family: &str,
+        rule_group: String,
+    ) -> F2FailClosedDiagnostic {
+        let group =
+            ModeKind::deserialize(StrDeserializer::<serde::de::value::Error>::new(&rule_group))
+                .ok();
+        // The KR00967 tile and Bula tail investigations establish static
+        // structure; the runtime interactions below still lack measurements.
+        let reason = match family {
+            "Baseball" => "Dynamic lap tiles and the wave/bomb script are unmeasured at runtime.",
+            "Kart" => "Lap and start rules, gas effects and tire collisions are unmeasured.",
+            "Bula" => {
+                "Soul records decode statically; their runtime behavior and objective are unmeasured."
+            }
+            _ => "Family is outside the F2 terrain export allowlist.",
+        };
+        F2FailClosedDiagnostic {
+            rule_group,
+            has_shipped_rule_descriptor: group.is_some_and(|kind| self.0.contains_key(&kind)),
+            rule_start_blocker: group
+                .map_or(Some("mode_outside_f2"), |kind| self.check_start(kind).err()),
+            reason,
+        }
     }
 }
 
