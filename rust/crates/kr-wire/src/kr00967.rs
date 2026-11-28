@@ -13,6 +13,7 @@ mod f2_modes;
 
 pub mod f2_inround;
 pub mod f3_pve;
+pub mod f4_mypage_pet;
 pub mod f4_shop_mypage;
 mod f5_social;
 pub mod f6_events;
