@@ -46,7 +46,12 @@ WAVE_M_PROTOCOLS = {
     "pve_start": ("#848", "docs/protocol/f3-pve-start121-and-spawn-re.md"),
     "win_rules": ("#852", "docs/protocol/f2-bula-kart-baseball-win-rules-re.md"),
     "f4_entry": ("#857", "docs/protocol/f4-shop-mypage-entry-gates-re.md"),
+    "f6_f7_events": ("#858", "docs/protocol/f6-f7-events-custommap-wire-flow-re.md"),
+    "f5_plaza_messenger": ("#866", "docs/protocol/f5-plaza-and-messenger-wire-re.md"),
+    "f4_handshake": ("#867", "docs/protocol/f4-packet23-and-shop-handshake-re.md"),
 }
+
+CUSTOMMAP_SUBTYPES = tuple(range(19, 31)) + tuple(range(32, 39))
 
 # Wire opcodes for the nondefault entries listed in #811, not Hex-Rays cases.
 # 182 is absent; 204 uses the object sync fallback instead of this table.
@@ -123,6 +128,19 @@ FRAME_ANCHORS = {
     ("C2S", 702): ("f4_entry", "mypage_normal_request", "0xd7406b"),
     ("C2S", 548): ("f4_entry", "mypage_empty_request", "0xd740fd"),
     ("C2S", 69): ("f4_entry", "mypage_item_request", "0xd7418a"),
+    # #858 F6/F7 event and CustomMap dispatch anchors. PCRoomBenefit is
+    # intentionally outside this event anchor set.
+    ("S2C", 553): ("f6_f7_events", "f6_event_553_header", "0xe69d80"),
+    ("S2C", 418): ("f6_f7_events", "f6_lobby_418_header", "0xd852c0"),
+    ("S2C", 419): ("f6_f7_events", "f6_lobby_419_header", "0xd852c0"),
+    ("C2S", 174): ("f6_f7_events", "f6_event_claim", "0x1164c10"),
+    ("C2S", 666): ("f6_f7_events", "custommap_type_666", "0x5a3bf0"),
+    # #866 CLobbySquareStage packet range and CHOCO messenger routes.
+    **{("S2C", opcode): ("f5_plaza_messenger", "lobby_square_stage_packet",
+                          "0x82a530") for opcode in range(496, 645) if opcode != 553},
+    ("S2C", 730): ("f5_plaza_messenger", "chocoman_outer_packet", "0x98a4e0"),
+    ("S2C", 763): ("f5_plaza_messenger", "chocoman_messenger_packet", "0x98a4e0"),
+    ("C2S", 259): ("f5_plaza_messenger", "chocoman_team_chat", "0x4d6670"),
 }
 
 FRAME_PROTOCOLS = {
@@ -150,19 +168,29 @@ FRAME_PROTOCOLS = {
     ("S2C", 197): ("pve_start", "F3", "win_rules"),
     ("S2C", 198): ("pve_start", "F3", "win_rules"),
     ("S2C", 185): ("F2", "win_rules"),
-    ("S2C", 23): ("f4_entry",),
     ("C2S", 573): ("f4_entry",),
     ("S2C", 297): ("f4_entry",),
     ("C2S", 38): ("f4_entry",),
     ("C2S", 109): ("f4_entry",),
     ("C2S", 519): ("f4_entry",),
-    ("C2S", 535): ("f4_entry",),
-    ("S2C", 229): ("f4_entry",),
     ("S2C", 235): ("f4_entry",),
     ("C2S", 201): ("f4_entry",),
     ("C2S", 702): ("f4_entry",),
     ("C2S", 548): ("f4_entry",),
     ("C2S", 69): ("f4_entry",),
+    ("S2C", 418): ("f6_f7_events",),
+    ("S2C", 419): ("f6_f7_events",),
+    ("C2S", 174): ("f6_f7_events",),
+    ("C2S", 666): ("f6_f7_events",),
+    **{("S2C", opcode): ("f5_plaza_messenger",) for opcode in range(496, 645)
+       if opcode != 553},
+    ("S2C", 730): ("f5_plaza_messenger",),
+    ("S2C", 763): ("f5_plaza_messenger",),
+    ("C2S", 259): ("f5_plaza_messenger",),
+    ("S2C", 553): ("f6_f7_events", "f5_plaza_messenger"),
+    ("S2C", 23): ("f4_entry", "f4_handshake"),
+    ("C2S", 535): ("f4_entry", "f4_handshake"),
+    ("S2C", 229): ("f4_entry", "f4_handshake"),
 }
 
 
@@ -414,6 +442,86 @@ def _decode_u8_exact(payload, field_name, *, boolean=False):
     if boolean and value not in (0, 1):
         raise FrameDecodeError("out_of_range", f"{field_name} must be 0 or 1")
     return _finish(reader, {field_name: value})
+
+
+def _decode_result_prefix(payload):
+    reader = FrameReader(payload)
+    return _finish(reader, {"result": reader.u8()}, allow_tail=True)
+
+
+def _decode_packet23(payload):
+    """Summarize the packet-23 record envelope without reading player data.
+
+    The protocol note records the six-byte zero-record minimum as literal
+    bytes.  Captures from the normal KR primitive encoder use the existing
+    masked integer reader, so both representations are accepted only when
+    their bounds are structurally unambiguous.
+    """
+    if payload == b"\0" * 6:
+        return {"flag": 0, "record_count": 0, "common_blob_len": 0,
+                "body_length": 6, "layout": "zero_record_exact"}
+
+    raw_flag = payload[0] if payload else None
+    raw_count = payload[1] if len(payload) >= 2 else None
+    raw_blob = int.from_bytes(payload[2:6], "little") if len(payload) >= 6 else None
+    # Prefer the documented little-endian envelope when its count and blob
+    # length fit the bounded record prefix.
+    if raw_count is not None and raw_blob is not None and raw_count <= 64:
+        minimum = 2 + raw_count * 62 + 4 + raw_blob + (6 if raw_count else 0)
+        if raw_count == 0 and len(payload) == 6 and raw_blob == 0:
+            return {"flag": raw_flag, "record_count": 0, "common_blob_len": 0,
+                    "body_length": 6, "layout": "zero_record_exact"}
+        if raw_count and raw_blob <= MAX_CANDIDATE_BODY and len(payload) >= minimum:
+            return {"flag": raw_flag, "record_count": raw_count,
+                    "common_blob_len": raw_blob, "record_prefix_bytes": raw_count * 62,
+                    "body_length": len(payload), "layout": "multi_record_length_summary",
+                    "trailing_bytes": len(payload) - minimum}
+
+    reader = FrameReader(payload)
+    flag, count, common_blob_len = reader.u8(), reader.u8(), reader.u32()
+    if count > 64:
+        raise FrameDecodeError("out_of_range", "23 record count exceeds 64")
+    if common_blob_len > MAX_CANDIDATE_BODY:
+        raise FrameDecodeError("out_of_range", "23 common blob exceeds bounded length")
+    if count == 0:
+        # The encoded zero-record form has no record suffix.  Keep the exact
+        # envelope requirement so malformed/truncated captures fail closed.
+        if common_blob_len or reader.remaining:
+            raise FrameDecodeError("error", "23 zero-record envelope is not exact")
+        return {"flag": flag, "record_count": 0, "common_blob_len": 0,
+                "body_length": len(payload), "layout": "zero_record_exact"}
+    minimum = count * 62 + common_blob_len + 6
+    if reader.remaining < minimum:
+        raise FrameDecodeError("truncated", "23 record envelope is truncated")
+    reader.read(count * 62)
+    reader.read(common_blob_len)
+    reader.read(6)
+    return _finish(reader, {"flag": flag, "record_count": count,
+                            "common_blob_len": common_blob_len,
+                            "record_prefix_bytes": count * 62,
+                            "body_length": len(payload),
+                            "layout": "multi_record_length_summary"}, allow_tail=True)
+
+
+def _decode_packet535(payload):
+    reader = FrameReader(payload)
+    stage_context, record_count = reader.u32(), reader.u32()
+    if record_count > 256:
+        raise FrameDecodeError("out_of_range", "535 record count exceeds 256")
+    return _finish(reader, {"stage_context": stage_context, "record_count": record_count},
+                   allow_tail=True)
+
+
+def _decode_553(payload):
+    reader = FrameReader(payload)
+    return _finish(reader, {"prefix": reader.u8(), "sub_op": reader.u16(),
+                            "tail_byte": reader.u8()})
+
+
+def _decode_418_419(payload):
+    reader = FrameReader(payload)
+    return _finish(reader, {"prefix": reader.u8(), "sub_op": reader.u16(),
+                            "header_value": reader.u32()}, allow_tail=True)
 
 
 def _decode_519_prefix(payload):
@@ -830,6 +938,8 @@ def classify_frame(direction, opcode, payload_hex):
     references = _protocol_references(direction, opcode)
     if references:
         annotation["static_provenance"]["references"] = references
+    if (direction, opcode) == ("C2S", 666):
+        annotation["static_provenance"]["custommap_subtypes"] = list(CUSTOMMAP_SUBTYPES)
     try:
         payload = _frame_payload(payload_hex)
         if (direction, opcode) == ("C2S", 81):
@@ -838,6 +948,16 @@ def classify_frame(direction, opcode, payload_hex):
             annotation["summary"] = _decode_room_reply(payload, opcode)
         elif (direction, opcode) == ("S2C", 297):
             annotation["summary"] = _decode_u8_exact(payload, "ok", boolean=True)
+        elif (direction, opcode) == ("S2C", 23):
+            annotation["summary"] = _decode_packet23(payload)
+        elif (direction, opcode) == ("S2C", 229):
+            annotation["summary"] = _decode_result_prefix(payload)
+        elif (direction, opcode) == ("C2S", 535):
+            annotation["summary"] = _decode_packet535(payload)
+        elif (direction, opcode) == ("S2C", 553):
+            annotation["summary"] = _decode_553(payload)
+        elif (direction, opcode) in (("S2C", 418), ("S2C", 419)):
+            annotation["summary"] = _decode_418_419(payload)
         elif (direction, opcode) == ("C2S", 573):
             annotation["summary"] = _decode_u8_exact(payload, "local_index")
         elif (direction, opcode) == ("C2S", 109):
@@ -987,6 +1107,8 @@ def annotate_opcode(direction, opcode, evidence):
         references = _protocol_references(direction, opcode)
         if references:
             result["frame_candidate"]["static_provenance"]["references"] = references
+        if (direction, opcode) == ("C2S", 666):
+            result["frame_candidate"]["static_provenance"]["custommap_subtypes"] = list(CUSTOMMAP_SUBTYPES)
     if direction == "S2C":
         result["f3_jump_table_check"] = {
             "dispatcher_va": DISPATCHER,
