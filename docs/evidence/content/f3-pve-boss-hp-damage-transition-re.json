@@ -1,0 +1,45 @@
+{
+  "schema": "boom.f3.pve.boss_hp_damage_transition_re.v1",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "scope": "Phase B B3: monster/boss action writers, HP gauge consumer, S->C PvE transition handlers, and stage-clear/MonSeason2 callbacks",
+  "source_documents": [
+    "docs/protocol/f3-pve-monaction-wire-re.md",
+    "docs/protocol/f3-pve-start121-and-spawn-re.md",
+    "docs/protocol/f2-f5-f3-ida-anchors.md"
+  ],
+  "static_anchors": {
+    "c2s_action_prefix": {"va": "0xF50DD0", "prefix": ["u32 session", "u16 object_id", "u16 kind"]},
+    "c2s_monster_actions": [
+      {"wire": 132, "kind": 27, "va": "0xF55560", "tail": ["u16", "u16"], "guard": "CGONpcBasicMon, object+184 state, vtable+304", "status": "confirmed", "semantic": "unknown"},
+      {"wire": 132, "kind": 32, "va": "0xF53640", "tail": ["u8"], "status": "confirmed", "semantic": "unknown"},
+      {"wire": 132, "kind": 35, "va": "0xF539E0", "tail": ["u32"], "status": "confirmed", "semantic": "unknown"},
+      {"wire": 132, "kind": 37, "va": "0xF572E0", "tail": ["blob via 0x136AF80"], "status": "confirmed", "semantic": "unknown"}
+    ],
+    "monster_attack_req_reader": {"vas": ["0x6C1BC0", "0xF3B740"], "checks": ["host flag sub_11656A0", "attackSeq == object+316"], "executes": "states 34..37", "status": "confirmed", "authority": "unknown"},
+    "spawn_203": {"va": "0x115CBF0", "fields": ["u8 stage", "u16 object_id", "u8 owner_slot", "i16 class_selector", "raw[28]"], "status": "confirmed", "hp_field": "unknown"},
+    "owner_204": {"va": "0x115D2E0", "fields": ["u16 object_id", "u8 slot"], "status": "confirmed"},
+    "remove_205": {"va": "0x115D130", "fields": ["u16 object_id", "u32", "u32"], "death_semantic": "unknown"},
+    "boss_hp_ui": {"ctor": "0x100E4A0", "tick": "0x100EA40", "draw": "0x100E680", "object_getters": {"current": "vtable+196", "max": "vtable+200", "phase_candidate": "vtable+204"}, "status": "confirmed_client_reader"},
+    "s2c_transition": [
+      {"wire": 175, "va": "0xE5F610 -> 0xE78AF0", "role": "result/stage blob", "status": "confirmed", "authority": "unknown"},
+      {"wire": 180, "va": "0xE72490", "role": "exit/next-stage selection", "status": "confirmed", "authority": "unknown"},
+      {"wire": 196, "va": "0xE73760", "role": "variant/phase/map state", "status": "confirmed", "authority": "unknown"},
+      {"wire": 197, "va": "0xE751F0", "role": "timers multiplied by 1000", "status": "confirmed", "authority": "unknown"},
+      {"wire": 198, "va": "0xE74410", "role": "clock/script hooks", "status": "confirmed", "authority": "unknown"},
+      {"wire": 199, "va": "0xE72EC0", "role": "row/record stage state", "status": "confirmed", "authority": "unknown"}
+    ],
+    "components": {"stage_clear": "0xF1AD20", "mon_season2": "0x10087B0", "stage_clear_packet": "0xF1D4C0", "mon_season2_packet": "0x100A360", "status": "confirmed_client_paths"}
+  },
+  "findings": [
+    "No explicit damage scalar or boss HP field was proven in the C->S 132 kind-27 writer.",
+    "Boss HP gauge is rendered from synchronized object getters; this does not establish server authority.",
+    "No boss-specific invulnerability/shield frame or loot/reward payload was proven in the inspected handlers.",
+    "Wave-clear, boss spawn, final victory/defeat order and server validation remain unknown pending wine-f2f3-r5+."
+  ],
+  "classification": {"kr_static": "confirmed", "candidate": "consumer-derived action/phase labels", "unknown": "server authority and live wire semantics"},
+  "verification": {"idb_copy_sha256": "pass", "headless_ida_target": "/tmp/ida-p291/kr-full.exe.i64", "wine_r5": "not_run", "raw_capture": "not_run", "next_probe": "two clients; correlate 132 kind 27, 203/204/205 and getters +196/+200/+204 around hit, phase, death, clear and result"}
+}
