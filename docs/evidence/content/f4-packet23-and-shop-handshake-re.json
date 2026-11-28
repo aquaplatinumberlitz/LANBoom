@@ -1,0 +1,64 @@
+{
+  "schema": "kre.f4_packet23_and_shop_handshake_re.v1",
+  "task": "Wave X / p284 / Phase B / B1",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe.i64",
+    "sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "measurement": "IDA Pro 9.4 headless idat -A -S trên bản sao /tmp/ida-p284/kr-full.exe.i64; địa chỉ là VA tại image base 0x400000; nguồn và bản sao cùng SHA-256.",
+    "reproduce": "Sao chép IDB đã kiểm hash tới /tmp/ida-p284/kr-full.exe.i64, chạy script IDAPython headless để decompile/disassemble các locator, đọc vtable virtual +0x3C/+0x4C/+0x5C/+0x50/+0x80, ghi trace ngoài repo; đóng IDA và xóa scratch. Không sửa IDB nguồn, không chạy client.",
+    "canonical": "docs/protocol/f4-packet23-and-shop-handshake-re.md"
+  },
+  "prior": {
+    "protocol": "docs/protocol/f4-shop-mypage-entry-gates-re.md (p282)",
+    "evidence": "docs/evidence/content/f4-shop-mypage-entry-gates-re.json (#857)",
+    "reference": "boomkr-re@88e11ed và boom-re@9ac2075 chỉ dùng đối chiếu; không dùng opcode/giá trị VN làm contract KR.",
+    "runtime": {
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "record": "docs/evidence/content/f4-ui-probe-wine.json",
+      "limit": "Probe #668 chỉ có tooltip và gói nền 715/15; chưa có frame 23 hoặc click trace."
+    }
+  },
+  "confirmed": {
+    "packet23": {
+      "entry": "0xD6903B → virtual +0xEC → 0xD6F100 → 0x13E4100",
+      "leading": "u8 flag, u8 record_count",
+      "record": "u16,u8,u32,u8,u32,u8,u32,u8,u8,u32,u32,u8,u32,u8,u16,u8,fixed20(virtual +0x4C),u8,u8,u32,blob(virtual +0x5C),u8,u8,u32",
+      "common_tail": "u32 common_blob_len + common_blob (virtual +0x5C); then 0x703B30 branch: if 0 read record_count×u32; flag==0 reads two lists/record (u16 count + count×u8), flag!=0 reads one list/record (u32 count + count×u8,u32); 0x703870 branch, if true, reads one fixed20/record via +0x4C and parses locally.",
+      "zero_record_minimum": {
+        "bytes_hex": "00 00 00 00 00 00",
+        "layout": "flag=0,count=0,common_blob_len=0",
+        "reason": "+0x5C common blob is unconditional; no per-record tail is read when count=0."
+      },
+      "minimal_record": "flag,count=1, 62-byte fixed prefix, u32 blob_len + blob, u8,u8,u32; post-loop tails follow flag and 0x703B30/0x703870 guards.",
+      "flag_set": "0x13E46E2–0x13E46ED: push 1; this+0xF8; 0x55FD30, only after all readers and cleanup.",
+      "classification": "kr_static/confirmed; server acceptance and runtime fixture unknown",
+      "record_fixed_before_blob_bytes": 62,
+      "record_fixed_bytes_excluding_blob": 68
+    },
+    "shop_handshake": {
+      "c2s_573": "0x1037BF6: u8 localIndex",
+      "s2c_297": "0x1037EF0: u8 ok; 0 => error/busy clear, nonzero => catalog then 38 and 109",
+      "c2s_38": "0x1037D00: u8 mode,u8 count,count×(encoded str name,u32 value),u8 localIndex",
+      "c2s_109": "0xD73AF0: u8 1"
+    },
+    "mypage_and_items": {
+      "c2s_519": "0x108F390/0x11CF540: u8 index,u8 slot,u32 token,encoded str; guarded trailing u8,u8. 0x11CF9C0 uses token 0 for clear/reference cleanup.",
+      "s2c_235": "0xD69095 → 0xD6D810→0x11CE0E0: u8 groups; group u8 count; record optional u8 + (u32,2×encoded str), then u32,u8,u32,u32,u32,u8,u8,u16,2×encoded str; trailing u8 tail in 0xD6D810.",
+      "c2s_535": "0x10723F0: u32 stageContext,u32 recordCount; record=8×u32,2×u8,2×encoded str",
+      "s2c_229": "0x1072C96→0x1073160→0x11A5450: leading u8 result; result 0/2/37/47/48 have guarded u8,u32 plus +0x80 blob; result 9 and 6 read u32; result 4 reads u32,2 encoded str and guard-dependent strings; errors are UI branches.",
+      "s2c_235_reader": "0xD6D810 calls 0x11CE0E0 then reads u8 tail; stage 11/12 tail!=0 and 0x850D20()==0 routes to 0xD73C50(1,slot,0)."
+    }
+  },
+  "unknown": [
+    "Server acceptance and exact runtime order for packet 23, including whether a zero-record fixture is emitted by KR server.",
+    "Runtime edge 573→297→38/109→20 and CShopStageNew construction.",
+    "Equip/unequip UI binding and server acceptance for 519/566; purchase semantics and subtype mapping for 229/535/524.",
+    "MyPage ACK and peer-visible persistence; native browser route."
+  ],
+  "next_measurement": "wine-f4-b1: isolated clients, capture 23 with profile flag transition, then Shop 573/297/38/109/20; one valid and one insufficient-Lucci purchase, one equip/clear slot, and type-35 control. Keep raw only in local/ and clean copies after each run."
+}
