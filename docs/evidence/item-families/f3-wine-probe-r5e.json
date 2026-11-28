@@ -1,0 +1,42 @@
+{
+  "schema": "kre.f3-wine-probe-r5e.v1",
+  "task": "p345 / Fast-Path live Wine evidence closeout",
+  "protocol": "docs/protocol/f3-wine-probe-r5e.md",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "KR 00967 local Rust-service observations for r5e-coop-pve and f4-b1-profile23-v1; gameplay authority and original-server semantics remain unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "wine": "wine-10.0-20260425 (CachyOS)",
+    "binary_manifest": {"path": "local/cache/kr-bin/f2f3-f4-probe-r5/bins.json", "sha256": "e2966384d278357ef44393551ef08bb9ba005f2dd9c27ff53cea47cb839ebe5e", "git_head": "67f0a5825b62e8297917188cbdd0c5d8abd28026", "files": {"kr-service": "0d2f9d6a4a5ed809776360ba7f7fe27d6a151441ffd86348ba5934b6088dc6b6", "kr-prelogin": "c0ea401bb39d06b3dba8fcbb7ebc917cf730c233c141d15c73d0855b0ea7d632", "kr-admin": "168431c97d2ae28184b7b096d2e372f654dac1c0d3fe685e1a80cb85573381e5", "kr-launch-identity": "4476359be85c265ffbb8803681fde3a1c5795a2273bac12c55b72178bb085f57"}},
+    "raw_roots": ["local/runs/f2f3-wine-probe/r5e-coop-pve", "local/runs/w7-f4a-wine/f4-b1-profile23-v1"],
+    "review": "waived theo review-waiver.json; tự kiểm artifact, analyzer, service events và cleanup."
+  },
+  "r5e_coop_pve": {
+    "batch_summary_sha256": "4c0b2c9e7687a047a90e7c2174d00508793918ba2e93091166b1b1928128de26",
+    "config": {"path": "local/runs/f2f3-wine-probe/r5e-coop-pve/catalog/config.json", "sha256": "1d2bbdfb196863f5159ad852cd1c7aaa14f976e9d44021324971eb79e79469bd", "allow_coop_single_team_start": true},
+    "arena_sequence": [104, 121, 99, 153],
+    "successful_maps": [
+      {"map": "PopcadeB01", "tcp_frames": 166, "normalized_events": 174, "capture_analyzed_sha256": "720e2e60f966bfbcb7fe96d10cfc14f223fae1bb3d365677532eb86305b8b436", "rust_events_sha256": "f32194e092bcdeba90dbac594c2ae99e4e64e8f5e52104a06be8c0cda278acbf", "cleanup_sha256": "372f0a3a34c38227839b2a0e351646e8333736068c36d34812e418b021bc09b1", "cleanup": {"scratch_removed": true, "namespace_ended": true, "deleted_bytes": 4627369761}},
+      {"map": "MonSnowBear07", "tcp_frames": 164, "normalized_events": 172, "capture_analyzed_sha256": "cdd5937c6072d10b0fb70806b95aaf99aab3d16d1f7a709d9507635a3b545c04", "rust_events_sha256": "a6df6c6b15ad724849cb282f6e88dbf4a6e98c9ef5fa89c54c07bbcbc16c6309", "cleanup_sha256": "c956d0a4c1dde57dba42c5e5216a7eae03c3d95ed34ca87462d1ec30c8975442", "cleanup": {"scratch_removed": true, "namespace_ended": true, "deleted_bytes": 4627369746}},
+      {"map": "Zzolman01", "tcp_frames": 166, "normalized_events": 174, "capture_analyzed_sha256": "89eab7c6ed16e76e92231685ec54d3392e3eafae9deb3c28abc047055cb02e0d", "rust_events_sha256": "2cc33fe1b4f3748bcf3fd7226a305d5c0e6a874071771aa09d9e54f76e3feb99", "cleanup_sha256": "fbd868e7b0fd29f17e5a1ef9fe372832e9ddf74042dc19907cbe8c5f29fcb194", "cleanup": {"scratch_removed": true, "namespace_ended": true, "deleted_bytes": 4627369756}}
+    ],
+    "pre_room_failures": [
+      {"map": "MonGolem01", "error": "import screenshot timeout", "namespace_sha256": "e4640ebe7e4272a90e7bdcca9d9cce4e8f710052ccf503d137c4a18019597d92", "rust_events_sha256": "8c21fb8af240724c33ddf6399299eeea29b0e72ddb9a94a10ea903d098300acb", "cleanup_sha256": "d8ba048be60d1947c7cea8b731e2316e124b149ff714a145e203680eab9e0c3a", "cleanup": {"scratch_removed": true, "namespace_ended": true, "deleted_bytes": 4627369755}},
+      {"map": "MonPen01", "error": "account_owner_stale; account_worker_queue_expired", "namespace_sha256": "b616c14004445a96e413567bfee1bf6a1be19f4d4beac4a7e1a6d65825b99621", "rust_events_sha256": "681de5700b5b2e0936d7dc3194c98109db059b3ac0f34be6ce4b4c7daa79b3bc", "cleanup_sha256": "48a3d566697c16aa05a50df615a77150429448326d90945ba51bb5d1037517b2", "cleanup": {"scratch_removed": true, "namespace_ended": true, "deleted_bytes": 4627369742}}
+    ],
+    "not_emitted": [203, 204, 205, 306, 132, 180],
+    "limits": ["The three capture-analyzed authority question sets remain unknown.", "The service did not dispatch MonHost 132 or MonAction 204 in this run; no PvE spawn, action, clear, reward, or original-server authority is established."]
+  },
+  "f4_b1_profile23_v1": {
+    "service_config_sha256": "78ba84337ddab01e01fcd3b5345b40458b0c67a437be39f2c43111f4939eeb29",
+    "emit_f4_profile_23": true,
+    "service_events_sha256": "8919045198bf86c42e0dee86e777a2658840c02ffe0f40ef6ec156b37dc97cc2",
+    "tcp_decoded_sha256": "6c25c6575d60a06a8934698749749b774cdd2f24938ad70621d7942fbb450cfd",
+    "cleanup": {"path": "local/runs/w7-f4a-wine/f4-b1-profile23-v1/cleanup.json", "sha256": "9e5bb6a2382174bfba8bfc74bf8590726423065f11a963c880054c32db9f3689", "scratch_removed": true, "namespace_ended": true, "deleted_bytes": 4632993165},
+    "wire_observation": {"both_roles": true, "s2c_23": {"frame_bytes": 6, "body_hex": "5a5a96ca5395", "stage": "lobby_enter", "profile23_empty": true}, "s2c_135": {"body_hex": "5a96ca5395", "local_index": 0, "lucci": 0, "valid_frames": 2}, "c2s_585": {"body_hex": "96ca5395", "u32_value": 0, "frames": 2}, "termination": {"guard": "native_stage_guard", "opcode": 585, "before_room_setup": true}},
+    "analyzer": {"script": "tools/kr_f4_b1_probe_analyzer.py", "sha256": "12375fac35393c79cbf60cfeb6cc4234de9c5ce35a2173fa4d601d32fb84a2a5", "schema": "kre.f4_b1_probe_analyzer.v1", "build": "KR 00967", "capture_sha256": "6c25c6575d60a06a8934698749749b774cdd2f24938ad70621d7942fbb450cfd", "event_count": 44, "packet23": {"observed": 2, "frames": [{"body_length": 6, "encoding": "encoded", "layout": "profile23_empty", "flag": 0, "record_count": 0, "common_blob_len": 0, "status": "valid"}], "profile23_empty": true, "profile23_populated": false, "profile_plus_f8_unlocked": false}, "balance135": {"observed": 2, "frames": [{"body_length": 5, "encoding": "encoded", "layout": "u8_local_index_u32_remain_lucci", "local_index": 0, "remain_lucci": 0, "status": "valid"}], "valid": true}, "evidence_hashes": {"#857": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1", "#867": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1", "#876": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1", "#880": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1", "#885": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1"}, "fallback": {"observed": [528, 715, 715, 715, 528, 715], "opcodes": [528, 715, 15], "tooltip_only_keepalive": false}, "mypage": {"active": true, "complete": false, "mypage_opened": false, "observed": {"C2S": [], "S2C": [291, 291]}, "sequence": [291, 291], "missing": [201, 702, 548, 69, 519, 566, 235, 106, 428]}, "shop": {"active": false, "complete": false, "intent_14": false, "shop_opened": false, "observed": {"C2S": [], "S2C": []}, "sequence": [], "missing": [573, 38, 109, 535, 524, 297, 20, 229]}, "warnings": ["Shop/MyPage packets observed without a valid populated S2C 23 unlock"]},
+    "limits": ["S2C 23/135 and C2S 585 are client/service-local observations; no shop acceptance or room setup was reached.", "A populated profile, MyPage, Shop, and server KR authority remain unconfirmed."]
+  },
+  "reproduction": {"r5e_summary": "sha256sum local/runs/f2f3-wine-probe/r5e-coop-pve/batch-summary.json; inspect each capture-analyzed.json and cleanup.json", "f4_b1_summary": "python3 tools/kr_f4_b1_probe_analyzer.py --tcp-jsonl local/runs/w7-f4a-wine/f4-b1-profile23-v1/tcp-decoded.jsonl --json"}
+}
