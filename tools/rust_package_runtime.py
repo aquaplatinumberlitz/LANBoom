@@ -203,11 +203,13 @@ def _validated_policy_path(value, label):
 
 def configure_economy(config, *, friends=False, s1=False, economy_profile=None,
                       emit_lucci_135=False, project_own291_level=False,
+                      emit_f4_profile_23: bool = False,
                       web_shop_bind=None, unlock_all=False,
                       f4_extended_policy=None, f3_pve_policy=None, f6_events_policy=None,
                       f5_social_policy=None, f7_custom_map_policy=None):
     """Apply opt-in F4 economy, S->C 135/291, unlock_all, and embedded web shop settings."""
     if (economy_profile is None and not emit_lucci_135 and not project_own291_level
+            and not emit_f4_profile_23
             and web_shop_bind is None and not unlock_all and f4_extended_policy is None
             and f3_pve_policy is None and f6_events_policy is None
             and f5_social_policy is None and f7_custom_map_policy is None):
@@ -241,6 +243,10 @@ def configure_economy(config, *, friends=False, s1=False, economy_profile=None,
         if admission.get('profile_mode') != 'database_zero':
             raise ValueError('project_own291_level yêu cầu profile_mode database_zero')
         admission['project_own291_level'] = True
+    if emit_f4_profile_23:
+        if admission.get('profile_mode') != 'database_zero':
+            raise ValueError('emit_f4_profile_23 yêu cầu profile_mode database_zero')
+        admission['emit_f4_profile_23'] = True
     if web_shop_bind is not None:
         if admission.get('profile_mode') != 'database_zero':
             raise ValueError('web_shop yêu cầu profile_mode database_zero')
@@ -299,6 +305,7 @@ def opt_in_pack_maps(manifest, args, scope, needs_pack):
 
 def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=None, friends=False, s1=False,
             economy_profile=None, emit_lucci_135=False, project_own291_level=False,
+            emit_f4_profile_23: bool = False,
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
             f7_custom_map_policy=None):
@@ -355,6 +362,7 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
         config['authenticated_relay'].update(bind=relay_addr, advertise=relay_addr)
     configure_economy(config, friends=friends, s1=s1, economy_profile=economy_profile,
                       emit_lucci_135=emit_lucci_135, project_own291_level=project_own291_level,
+                      emit_f4_profile_23=emit_f4_profile_23,
                       web_shop_bind=web_shop_bind, unlock_all=unlock_all,
                       f4_extended_policy=f4_extended_policy, f3_pve_policy=f3_pve_policy,
                       f6_events_policy=f6_events_policy, f5_social_policy=f5_social_policy,
@@ -407,7 +415,7 @@ def friends_pack(player, expected_sha256, pins):
         files[name] = member(player, pin['path'])
     return files
 
-def main():
+def main(emit_f4_profile_23: bool = False):
     # The verified package stays immutable even when owned by the runner.
     sys.dont_write_bytecode = True
     parser = argparse.ArgumentParser(description=__doc__)
@@ -427,6 +435,7 @@ def main():
     parser.add_argument('--economy-profile', type=Path, help='File JSON profile kinh tế F4 tuỳ chọn')
     parser.add_argument('--emit-lucci-135', action='store_true', help='Bật phát S->C 135 sau own291 và 175')
     parser.add_argument('--project-own291-level', action='store_true', help='Chiếu level hồ sơ vào S->C 291 (own291)')
+    parser.add_argument('--emit-f4-profile-23', action='store_true', help='Bật phát hồ sơ F4 23')
     parser.add_argument('--web-shop-bind', help='Địa chỉ IPv4:port mở F4-d HTTP web shop nội bộ')
     parser.add_argument('--unlock-all', action='store_true', help='Bật chế độ F4 O1 unlock_all_catalog không ghi DB')
     parser.add_argument('--f4-extended-policy', type=Path, help='File JSON policy F4 extended tuỳ chọn')
@@ -435,6 +444,7 @@ def main():
     parser.add_argument('--f5-social-policy', type=Path, help='File JSON policy F5 social tuỳ chọn')
     parser.add_argument('--f7-custom-map-policy', type=Path, help='File JSON policy F7 custom map tuỳ chọn')
     args = parser.parse_args()
+    emit_f4_profile_23 = args.emit_f4_profile_23 or emit_f4_profile_23
     root = Path(__file__).resolve().parent
     try:
         manifest = verify(root, args.manifest_sha256)
@@ -462,6 +472,7 @@ def main():
         if (args.snapshot is not None) != (args.command == 'restore-db'):
             raise ValueError('Chỉ restore-db dùng và yêu cầu --snapshot')
         if (args.economy_profile is not None or args.emit_lucci_135 or args.project_own291_level
+                or emit_f4_profile_23
                 or args.web_shop_bind is not None or args.unlock_all
                 or args.f4_extended_policy is not None or args.f3_pve_policy is not None
                 or args.f6_events_policy is not None or args.f5_social_policy is not None
@@ -500,6 +511,7 @@ def main():
                                       economy_profile=args.economy_profile,
                                       emit_lucci_135=args.emit_lucci_135,
                                       project_own291_level=args.project_own291_level,
+                                      emit_f4_profile_23=emit_f4_profile_23,
                                       web_shop_bind=args.web_shop_bind,
                                       unlock_all=args.unlock_all,
                                       f4_extended_policy=args.f4_extended_policy,
@@ -560,6 +572,7 @@ def main():
                                          economy_profile=args.economy_profile,
                                          emit_lucci_135=args.emit_lucci_135,
                                          project_own291_level=args.project_own291_level,
+                                         emit_f4_profile_23=emit_f4_profile_23,
                                          web_shop_bind=args.web_shop_bind,
                                          unlock_all=args.unlock_all,
                                          f4_extended_policy=args.f4_extended_policy,
@@ -583,6 +596,7 @@ def main():
                                      economy_profile=args.economy_profile,
                                      emit_lucci_135=args.emit_lucci_135,
                                      project_own291_level=args.project_own291_level,
+                                     emit_f4_profile_23=emit_f4_profile_23,
                                      web_shop_bind=args.web_shop_bind,
                                      unlock_all=args.unlock_all,
                                      f4_extended_policy=args.f4_extended_policy,
