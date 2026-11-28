@@ -1,0 +1,74 @@
+{
+  "schema": "boom.f3.pve.monaction_204_authority_re.v1",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "idb_sha256_expected": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "idb_sha256_observed": "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27",
+  "idb_identity_status": "mismatch_expected_pin",
+  "scope": "Phase B B3: PvE dispatch 203/204/205/306, MonAction owner delegation, 132/180 writers and minimal relay design",
+  "source_documents": [
+    "docs/protocol/f3-pve-start121-and-spawn-re.md",
+    "docs/protocol/f3-pve-boss-hp-damage-transition-re.md",
+    "docs/protocol/f2-f3-room-mode-setter-and-team-ui-re.md",
+    "docs/protocol/f3-pve-monaction-wire-re.md"
+  ],
+  "ida": {
+    "dispatcher_va": "0xE5D3A0",
+    "jump_table_va": "0xE5DE9C",
+    "index_formula": "opcode-20, range 0..254",
+    "opcode_306_va": "0xE684E0",
+    "reader_vtable_offsets": {"u8": "+0x3c", "u16_or_i16": "+0x40", "u32": "+0x44", "blob": "+0x58"},
+    "copy_sha256": "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27",
+    "identity_pin": "mismatch_expected_pin"
+  },
+  "dispatch": [
+    {"wire": 203, "va": "0x115CBF0", "fields": ["u8 stage", "u16 object_id", "u8 owner_or_slot", "i16 class_selector", "raw[28]"], "status": "confirmed"},
+    {"wire": 204, "va": "0x115D2E0", "fields": ["u16 object_id", "u8 slot"], "status": "confirmed", "effect": "local slot match sets local flag and sequence+300; unmatched sets remote flag"},
+    {"wire": 205, "va": "0x115D130", "fields": ["u16 object_id", "u32 arg0", "u32 arg1"], "status": "confirmed", "semantic": "unknown"},
+    {"wire": 306, "va": "0xE684E0", "fields": ["u8 sub", "u16 a", "u16 b", "sub9:5*u8+u32", "sub12:i16 row+i16 col"], "status": "confirmed", "sub12_effect": "destroy box then invoke 203 reader"}
+  ],
+  "authority": {
+    "owner_gate_va": "0xB91F60",
+    "condition": "object vtable+24 != 0 and sub_11656A0(this-184)==0",
+    "delegation_loop": "i=0..sub_13B07C0(sub_55C7E0())-1; compare sub_1240B00(i) to slot",
+    "local_effect": ["sub_11656C0(0)", "sub_1165780(0)", "sub_11652B0(sub_1165290()+300)"],
+    "remote_effect": "sub_11656C0(1)",
+    "stageclear_owner_init": "0x73C790 -> 0x115D440 -> 0x115DD30 with owner=-1",
+    "server_owner_algorithm": "unknown",
+    "player_id_in_these_readers": "not_read; player IDs are in Start121 roster"
+  },
+  "writers": {
+    "c2s_132": {"vas": ["0xF53320", "0xF50DD0"], "prefix": ["u32 session_or_owner", "u16 object_id", "u16 kind"], "known_tails": {"kind_0": "object/target id", "kind_1": "u8", "kind_9_10_11": "2*u16", "kind_12": "u8 selector+u8 value", "kind_27": "2*u16", "kind_32": "u8", "kind_35": "u32", "kind_37": "blob"}, "hp_or_damage": "not proven"},
+    "c2s_180": {"vas": ["0x629940", "0x6292A0", "0x627DE0"], "prefix": ["u16 object_id", "u16 kind"], "kinds": {"0": "u8", "3": "2*u16", "4": "2*u16", "5": "2*u16", "6": "u8 selector 14/15/16 + u8", "8": "no tail", "9": "target id", "10": "target id + 2*u32"}},
+    "c2s_204": {"direct_callsite": "not found in scanned MonAction writers", "status": "unknown", "capture_required": true}
+  },
+  "s2c_handlers": {
+    "132": {"va": "0xE610C0", "first_field": "u8 sub", "reads": ["u16", "u8", "u32", "blob"], "hp_getter": "not touched", "semantic": "event/script state unknown"},
+    "180": {"dispatch_case": 160, "va": "0xE72490 or vtable+0x2d8 -> 0xE64950", "role": "exit/next-stage path", "body_semantic": "unknown"}
+  },
+  "relay_design": {
+    "after_sequence": "S->C 121 -> C->S 99 -> S->C 153",
+    "state": ["stage:u8", "object_id:u16 registry", "class_selector:i16", "owner_slot:u8", "raw[28]"],
+    "rules": ["relay 203 to all peers", "server selects and relays 204 slot", "validate and relay 132/180 from current owner", "relay 205 with opaque u32 tails", "emit 180/196-199 only from server transition state"],
+    "status": "design",
+    "runtime_dependency": "wine-f2f3 PvE arena capture",
+    "implementation_target": "kr-service/room_io.rs"
+  },
+  "unknowns": [
+    "C->S 204 writer and emission condition",
+    "server owner-slot algorithm and host identity mapping",
+    "boss/template/HP meaning in 203 raw[28]",
+    "205 tail semantics",
+    "132/180 gameplay kind mapping",
+    "wave clear, damage validation, reward and win/loss ordering"
+  ],
+  "verification": {
+    "headless_target": "/tmp/ida-p302/kr-full.exe.i64",
+    "wine_f2f3": "not_run",
+    "raw_capture": "not_run",
+    "next_probe": "two clients; correlate 203/204/205, 132/180, object IDs, slot and stage timestamps"
+  }
+}
