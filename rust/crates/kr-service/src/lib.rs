@@ -30,6 +30,7 @@ pub mod f4_shop_mypage_state;
 pub mod f5_choco_router;
 pub mod f6_policy;
 pub mod f6_runtime;
+pub mod f7_custom_map_sync;
 mod four_results;
 pub mod ingame_tls;
 mod item_scope;
