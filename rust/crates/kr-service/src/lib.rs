@@ -15,6 +15,7 @@ pub mod custom_map_store;
 mod diagnostic59;
 #[cfg(test)]
 mod f2_runtime_integration_tests;
+pub mod f3_monaction_relay;
 pub mod f3_pve_policy;
 pub mod f3_pve_runtime;
 pub mod f4_extended_policy;
