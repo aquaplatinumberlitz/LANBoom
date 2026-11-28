@@ -6,6 +6,13 @@ use crate::{
     f6_policy::{F6EventPolicy, F6QuotaTracker, QuotaRejection},
     sha256_hex,
 };
+use kr_wire::{
+    CodecError,
+    kr00967::f6_events::{
+        F6_EVENT_ANCHORS, F6EventAnchor, F6StageKind, Lobby418PrefixCandidate,
+        Stage553EventCandidate, f6_event_anchor,
+    },
+};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -14,6 +21,56 @@ const ACTOR: &str = "f6-event-runtime";
 const KEY_PREFIX: &str = "f6:v1:";
 const MAX_CLAIM_KEY_BYTES: usize = 128;
 const WIRE_STATUS: &str = "policy_runtime_only_pending_client_capture";
+
+/// Read-only KR 00967 static provenance from p233, exposed by kr-wire in #837.
+/// Each anchor reports whether it has a static candidate codec or remains
+/// unmeasured; both statuses are pending client capture.
+///
+/// Invariant: anchor lookup and candidate decoding carry no event system or
+/// claim authority. `PCRoomBenefit` remains excluded by `F6EventPolicy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6EventAnchorSummary {
+    stage: F6StageKind,
+}
+
+/// Inspect the static anchors for one stage without enabling packet dispatch.
+pub const fn f6_event_anchor_summary(stage: F6StageKind) -> F6EventAnchorSummary {
+    F6EventAnchorSummary { stage }
+}
+
+impl F6EventAnchorSummary {
+    pub const fn stage(self) -> F6StageKind {
+        self.stage
+    }
+
+    pub const fn dispatcher_va(self) -> u32 {
+        self.stage.dispatcher_va()
+    }
+
+    pub fn anchors(self) -> impl Iterator<Item = &'static F6EventAnchor> {
+        F6_EVENT_ANCHORS
+            .iter()
+            .filter(move |anchor| anchor.stage == self.stage)
+    }
+
+    pub fn lookup(self, opcode: u16) -> Option<&'static F6EventAnchor> {
+        f6_event_anchor(self.stage, opcode)
+    }
+}
+
+/// Validate and decode exactly the four candidate body bytes for GameStage 553.
+/// Field meanings and live behavior remain pending client capture.
+pub fn decode_stage553_event_candidate(body: &[u8]) -> Result<Stage553EventCandidate, CodecError> {
+    Stage553EventCandidate::decode(body)
+}
+
+/// Validate and decode exactly the seven candidate prefix bytes for LobbyStage
+/// 418. Branch fields are outside this helper and remain pending client capture.
+pub fn decode_lobby418_prefix_candidate(
+    prefix: &[u8],
+) -> Result<Lobby418PrefixCandidate, CodecError> {
+    Lobby418PrefixCandidate::decode_prefix(prefix)
+}
 
 /// Aggregate quota counters for the current runtime and UTC windows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

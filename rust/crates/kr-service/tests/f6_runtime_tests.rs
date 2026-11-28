@@ -1,7 +1,18 @@
 use kr_service::{
     accounts::{Admin, ECONOMY_AMOUNT_MAX, Error, ItemGrant, Player, Store},
     f6_policy::{F6EventPolicy, QuotaRejection},
-    f6_runtime::{ClaimError, ClaimOutcome, F6Claim, F6EventRuntime, F6Reward},
+    f6_runtime::{
+        ClaimError, ClaimOutcome, F6Claim, F6EventRuntime, F6Reward,
+        decode_lobby418_prefix_candidate, decode_stage553_event_candidate, f6_event_anchor_summary,
+    },
+};
+use kr_wire::{
+    CodecError,
+    kr00967::f6_events::{
+        F6EventWireStatus::{StaticCandidatePendingCapture, UnmeasuredPendingCapture},
+        F6StageKind::{GameStage, LobbyStage},
+        Lobby418PrefixCandidate, Stage553EventCandidate,
+    },
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -142,6 +153,91 @@ fn claim<'a>(key: &'a str, system: &'a str, player: &Player, reward: F6Reward<'a
 }
 
 #[test]
+fn anchor_summary_scopes_pending_capture_metadata_by_stage() {
+    let game = f6_event_anchor_summary(GameStage);
+    let lobby = f6_event_anchor_summary(LobbyStage);
+
+    assert_eq!(game.stage(), GameStage);
+    assert_eq!(game.dispatcher_va(), 0xE5D3A0);
+    let stage553 = game.lookup(553).unwrap();
+    assert_eq!(stage553.handler_va, 0xE69D80);
+    assert_eq!(stage553.jump_table_va, Some(0xE5DF9C));
+    assert_eq!(stage553.status, StaticCandidatePendingCapture);
+    assert_eq!(game.lookup(321).unwrap().status, UnmeasuredPendingCapture);
+    assert!(game.lookup(418).is_none());
+
+    assert_eq!(lobby.stage(), LobbyStage);
+    assert_eq!(lobby.dispatcher_va(), 0xD68C90);
+    let lobby418 = lobby.lookup(418).unwrap();
+    assert_eq!(lobby418.handler_va, 0xD852C0);
+    assert_eq!(lobby418.jump_table_va, None);
+    assert_eq!(lobby418.status, StaticCandidatePendingCapture);
+    let lobby419 = lobby.lookup(419).unwrap();
+    assert_eq!(lobby419.handler_va, lobby418.handler_va);
+    assert_eq!(lobby419.status, UnmeasuredPendingCapture);
+    assert!(lobby.lookup(553).is_none());
+
+    for (summary, candidate) in [(game, stage553), (lobby, lobby418)] {
+        assert!(
+            summary
+                .anchors()
+                .all(|anchor| anchor.stage == summary.stage())
+        );
+        assert!(summary.anchors().any(|anchor| anchor == candidate));
+        assert!(summary.lookup(u16::MAX).is_none());
+    }
+}
+
+#[test]
+fn stage553_candidate_round_trips_and_requires_an_exact_body() {
+    let candidate = Stage553EventCandidate {
+        flag_a: 0x81,
+        value: 0x2345,
+        flag_b: 0xFE,
+    };
+    let body = candidate.encode().unwrap();
+    // The KR integer codec applies a width-specific XOR mask before writing big endian.
+    assert_eq!(body, [0xDB, 0x86, 0x2C, 0xA4]);
+    assert_eq!(decode_stage553_event_candidate(&body), Ok(candidate));
+    for len in 0..body.len() {
+        assert_eq!(
+            decode_stage553_event_candidate(&body[..len]),
+            Err(CodecError::TruncatedEof)
+        );
+    }
+    let mut overlong = body;
+    overlong.push(0);
+    assert_eq!(
+        decode_stage553_event_candidate(&overlong),
+        Err(CodecError::InvalidLength)
+    );
+}
+
+#[test]
+fn lobby418_candidate_round_trips_and_requires_only_the_prefix() {
+    let candidate = Lobby418PrefixCandidate {
+        kind: 0x82,
+        param: 0x3456,
+        value: 0x789A_BCDE,
+    };
+    let prefix = candidate.encode_prefix().unwrap();
+    assert_eq!(prefix, [0xD8, 0x91, 0x3F, 0xEE, 0x50, 0xEF, 0x4B]);
+    assert_eq!(decode_lobby418_prefix_candidate(&prefix), Ok(candidate));
+    for len in 0..prefix.len() {
+        assert_eq!(
+            decode_lobby418_prefix_candidate(&prefix[..len]),
+            Err(CodecError::TruncatedEof)
+        );
+    }
+    let mut with_branch_byte = prefix;
+    with_branch_byte.push(0);
+    assert_eq!(
+        decode_lobby418_prefix_candidate(&with_branch_byte),
+        Err(CodecError::InvalidLength)
+    );
+}
+
+#[test]
 fn default_policy_rejects_all_44_systems_without_writes() {
     let f = Fixture::new();
     let before = f.version();
@@ -258,8 +354,19 @@ fn status_snapshot_tracks_extended_reset_and_replay_without_double_charge() {
 fn pc_room_is_excluded_even_with_other_systems_opted_in() {
     let f = Fixture::new();
     let mut runtime = f.runtime();
+    let mut disabled = F6EventRuntime::new(&f.store, F6EventPolicy::disabled_default()).unwrap();
     let before = f.version();
     for system in ["PCRoomBenefit", "pcroombenefit", "PCROOMBENEFIT"] {
+        assert!(
+            !F6EventPolicy::system_names()
+                .iter()
+                .chain(F6EventPolicy::extended_system_names())
+                .any(|name| name.eq_ignore_ascii_case(system))
+        );
+        assert_eq!(
+            disabled.claim(claim("pc-room", system, &f.player, ITEM), START),
+            Err(ClaimError::Policy(QuotaRejection::ExcludedSystem))
+        );
         assert_eq!(
             runtime.claim(claim("pc-room", system, &f.player, ITEM), START),
             Err(ClaimError::Policy(QuotaRejection::ExcludedSystem))
