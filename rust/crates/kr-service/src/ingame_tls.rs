@@ -176,6 +176,7 @@ pub(super) struct Resources {
     authenticated: Option<Arc<crate::authenticated_peer::Hub>>,
     pub(super) account_service: Option<crate::account_worker::AccountService>,
     pub(super) emit_lucci_135: bool,
+    pub(super) emit_f4_profile_23: bool,
     pub(super) project_own291_level: bool,
 }
 
@@ -470,6 +471,8 @@ async fn stream(
                 enter_lobby_with_projection(driver, &mut lane, &mut send, &catalog.packets, &resources)
                     .await?;
                 emit_lucci_135(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
+                emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
+                    .await?;
                 room.admitted(&catalog, driver, &resources)?;
                 let _ = resources
                     .events
@@ -693,7 +696,7 @@ pub(crate) async fn serve(
                 let Ok(total_permit)=total.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(unauth)=unauthenticated.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(peer_permit)=Admission::admit(&admission,peer,config.max_per_ip,config.admissions_per_ip_per_minute,Instant::now())else{incoming.refuse();continue;};
-                let resources=Arc::new(Resources {owner:Arc::new(AsyncMutex::new(None)),client:client.clone(),templates:templates.clone(),hello:hello.clone(),wcp:wcp.clone(),ports:profile.config.ports.clone(),config:config.clone(),bytes:Mutex::new(prelogin::TrafficBudget::new(prelogin::BYTE_LIMIT,64*1024)),events:events.clone(),hub:profile.bound.as_ref().and_then(|bound|bound.managed.clone()),lobby:AsyncMutex::new(None),lobby_chat:lobby_chat.clone(),patched_chat:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.patched_949x_names),persist_character:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.persist_character),authenticated:profile.bound.as_ref().and_then(|bound|bound.authenticated.clone()),account_service:profile.accounts.as_ref().and_then(|a|a.account_service().cloned()),emit_lucci_135:profile.accounts.as_ref().is_some_and(|a|a.emit_lucci_135),project_own291_level:profile.accounts.as_ref().is_some_and(|a|a.project_own291_level)});
+                let resources=Arc::new(Resources {owner:Arc::new(AsyncMutex::new(None)),client:client.clone(),templates:templates.clone(),hello:hello.clone(),wcp:wcp.clone(),ports:profile.config.ports.clone(),config:config.clone(),bytes:Mutex::new(prelogin::TrafficBudget::new(prelogin::BYTE_LIMIT,64*1024)),events:events.clone(),hub:profile.bound.as_ref().and_then(|bound|bound.managed.clone()),lobby:AsyncMutex::new(None),lobby_chat:lobby_chat.clone(),patched_chat:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.patched_949x_names),persist_character:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.persist_character),authenticated:profile.bound.as_ref().and_then(|bound|bound.authenticated.clone()),account_service:profile.accounts.as_ref().and_then(|a|a.account_service().cloned()),emit_lucci_135:profile.accounts.as_ref().is_some_and(|a|a.emit_lucci_135),emit_f4_profile_23:profile.accounts.as_ref().is_some_and(|a|a.emit_f4_profile_23()),project_own291_level:profile.accounts.as_ref().is_some_and(|a|a.project_own291_level)});
                 let stop=stop.clone();let events=events.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
                     let result=tokio::time::timeout(Duration::from_secs(3),incoming).await;
@@ -798,6 +801,27 @@ pub(super) async fn emit_lucci_135(
             "lucci": lucci,
         }));
     }
+    Ok(())
+}
+
+pub(super) async fn emit_f4_profile_23(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    stage: &'static str,
+) -> io::Result<()> {
+    if !resources.emit_f4_profile_23 {
+        return Ok(());
+    }
+    let mut body = kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?;
+    body.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
+    body.extend(kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?);
+    driver.lobby_reply(lane, send, 23, &body).await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_f4_profile_23_written",
+        "stage": stage,
+    }));
     Ok(())
 }
 
