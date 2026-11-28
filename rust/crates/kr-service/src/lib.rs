@@ -13,6 +13,7 @@ mod characters;
 pub mod choco_chat;
 pub mod custom_map_store;
 mod diagnostic59;
+pub mod f2_inround_bridge;
 pub mod f2_mode_evaluators;
 pub mod f2_result175_settlement;
 #[cfg(test)]
