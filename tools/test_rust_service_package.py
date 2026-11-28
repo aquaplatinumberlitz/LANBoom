@@ -501,6 +501,44 @@ class PackageTests(unittest.TestCase):
                     sha = hashlib.sha256(json.dumps(outputs, sort_keys=True).encode()).hexdigest()
                     self.assertEqual(sha, baseline)
 
+    def test_prepare_coop_single_team_start_is_opt_in(self):
+        key = 'allow_coop_single_team_start'
+        two = self.config['diagnostic_two_lobby']
+        two['managed_rooms'] = dict(player_choices=True, player_round={'characters': [0]})
+        two['fixed_room'][key] = True
+        self.package()
+
+        default_cfg, _, _ = prepare(self.out, self.root / 'coop-default')
+        default_room = json.loads(default_cfg.read_bytes())['diagnostic_two_lobby']['fixed_room']
+        self.assertNotIn(key, default_room)
+
+        enabled_cfg, _, _ = prepare(self.out, self.root / 'coop-enabled', allow_coop_single_team_start=True)
+        enabled_room = json.loads(enabled_cfg.read_bytes())['diagnostic_two_lobby']['fixed_room']
+        self.assertIs(enabled_room[key], True)
+
+    def test_prepare_coop_single_team_start_requires_player_round(self):
+        self.package()
+        with self.assertRaisesRegex(ValueError, r'managed_rooms\.player_round'):
+            prepare(self.out, self.root / 'coop-invalid', allow_coop_single_team_start=True)
+
+    def test_runtime_cli_coop_single_team_start_is_opt_in(self):
+        self.config['diagnostic_two_lobby']['managed_rooms'] = dict(
+            player_choices=True, player_round={'characters': [0]},
+        )
+        self.package()
+        for options in ((), ('--allow-coop-single-team-start',)):
+            with self.subTest(options=options):
+                state = self.root / f'coop-cli-{bool(options)}'
+                state.mkdir(mode=0o700)
+                (state / 'accounts.sqlite').touch()
+                self.invoke_pack_runtime(None, 'run', state, *options)
+                config = next(state.glob('runs/*/config.json'))
+                room = json.loads(config.read_bytes())['diagnostic_two_lobby']['fixed_room']
+                if options:
+                    self.assertIs(room['allow_coop_single_team_start'], True)
+                else:
+                    self.assertNotIn('allow_coop_single_team_start', room)
+
     def test_f4_economy_and_web_shop_flags_are_opt_in_and_validated(self):
         self.package()
         default_cfg, _, _ = prepare(self.out, self.root / 'default-state')
