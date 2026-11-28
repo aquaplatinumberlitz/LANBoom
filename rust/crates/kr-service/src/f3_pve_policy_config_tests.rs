@@ -52,7 +52,10 @@ fn omitted_profile_defaults_to_disabled() {
     config.validate().unwrap();
     assert_eq!(
         config.f3_pve_policy().unwrap(),
-        F3PvePolicy { enabled: false }
+        F3PvePolicy {
+            enabled: false,
+            allow_large_f3_grids: false,
+        }
     );
 }
 
@@ -65,7 +68,10 @@ fn checked_in_profile_defaults_to_disabled() {
     config.validate().unwrap();
     assert_eq!(
         config.f3_pve_policy().unwrap(),
-        F3PvePolicy { enabled: false }
+        F3PvePolicy {
+            enabled: false,
+            allow_large_f3_grids: false,
+        }
     );
 }
 
