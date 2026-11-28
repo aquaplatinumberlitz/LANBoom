@@ -1,3 +1,4 @@
+use kr_service::account_serving::F4ExtendedPolicyBundle;
 use kr_service::accounts::{ECONOMY_AMOUNT_MAX, RewardAmount};
 use kr_service::f4_extended_policy::*;
 use serde::de::DeserializeOwned;
@@ -1211,4 +1212,178 @@ fn upgrade_enforces_recipe_family_resources_and_single_outcome() {
         changed.upgrade(second, resources, &receipts),
         Err(PolicyError::InvalidConfig(_))
     ));
+}
+
+fn audit_subsystems(summary: &F4ExtendedPolicyAuditSummary) -> [F4SubsystemAuditSummary; 9] {
+    [
+        summary.powerup_kits,
+        summary.booster_tickets,
+        summary.titles,
+        summary.level_rewards,
+        summary.lucci_vault,
+        summary.record_erasers,
+        summary.gift_coupons,
+        summary.second_password,
+        summary.upgrades,
+    ]
+}
+
+#[test]
+fn audit_default_reports_nine_disabled_valid_subsystems() {
+    let bundle = F4ExtendedPolicyBundle::default();
+    let summary = bundle.audit_summary();
+    assert_eq!((summary.enabled_count, summary.disabled_count), (0, 9));
+    assert_eq!(
+        audit_subsystems(&summary),
+        [F4SubsystemAuditSummary {
+            enabled: false,
+            configured_entries: 0,
+            validation: F4AuditValidation::Valid,
+        }; 9]
+    );
+    assert_eq!(bundle, F4ExtendedPolicyBundle::default());
+}
+
+#[test]
+fn audit_partial_enablement_counts_flags_even_with_disabled_rules_present() {
+    let bundle: F4ExtendedPolicyBundle = parse(json!({
+        "titles": {
+            "unlock_table": [{"title": "badge", "condition": "win"}]
+        },
+        "lucci_vault": {
+            "enabled": true, "base_lucci_cap": 100, "expansion_step": 25,
+            "max_expansions": 2, "max_lucci_cap": 150
+        },
+        "second_password": {"enabled": true}
+    }));
+    let summary = bundle.audit_summary();
+    assert_eq!((summary.enabled_count, summary.disabled_count), (2, 7));
+    assert!(summary.lucci_vault.enabled);
+    assert!(summary.second_password.enabled);
+    assert!(!summary.titles.enabled);
+    assert_eq!(summary.titles.configured_entries, 1);
+    assert_eq!(summary.titles.validation, F4AuditValidation::Valid);
+    assert_eq!(
+        bundle.titles.equip("badge", &BTreeSet::new()),
+        Err(PolicyError::Disabled)
+    );
+}
+
+fn enabled_audit_bundle() -> F4ExtendedPolicyBundle {
+    parse(json!({
+        "powerup_kits": {
+            "enabled": true,
+            "kits": [{"sku": "kit", "bonus": {"bombs": 1, "blast": 0, "speed": 0}}]
+        },
+        "booster_tickets": {
+            "enabled": true,
+            "allowed_rooms": [{"room_group": "local", "mode": "normal", "maps": ["map-a", "map-b"]}]
+        },
+        "titles": {
+            "enabled": true, "equip_slot": "badge",
+            "unlock_table": [{"title": "champion", "condition": "internal-milestone"}]
+        },
+        "level_rewards": {
+            "enabled": true,
+            "character_milestones": [{"character": 0, "level": 2, "chest": {"sku": "chest", "quantity": 1}}],
+            "level_up_lucci_table": [{"character": 0, "level": 2, "lucci": 10}]
+        },
+        "lucci_vault": {
+            "enabled": true, "base_lucci_cap": 100, "expansion_step": 25,
+            "max_expansions": 2, "max_lucci_cap": 150
+        },
+        "record_erasers": {
+            "enabled": true, "allowed_scopes": ["ladder"],
+            "erasers": [{"sku": "pass", "reset_to": {"ladder": 1000}}]
+        },
+        "gift_coupons": {
+            "enabled": true, "giftable_skus": ["gift"],
+            "gift_limits": {"max_quantity": 2, "max_per_window": 3, "window_seconds": 3600},
+            "coupon_offers": [{"offer": "local-offer", "valid_for_seconds": 30, "grant": {"sku": "prize", "quantity": 1}}]
+        },
+        "second_password": {"enabled": true},
+        "upgrades": {
+            "enabled": true,
+            "recipes": [{"family": "pet", "sku": "pet", "from_level": 1, "to_level": 2, "max_level": 2,
+                "materials": [{"sku": "stone", "quantity": 3}], "lucci_cost": 15, "success_bps": 5000,
+                "on_failure": "destroy", "charge_on_failure": false}]
+        }
+    }))
+}
+
+#[test]
+fn audit_fully_enabled_json_contains_only_aggregate_data() {
+    let summary = enabled_audit_bundle().audit_summary();
+    let active =
+        |entries| json!({"enabled": true, "configured_entries": entries, "validation": "valid"});
+    assert_eq!(
+        serde_json::to_value(&summary).unwrap(),
+        json!({
+            "enabled_count": 9, "disabled_count": 0,
+            "powerup_kits": active(1), "booster_tickets": active(1), "titles": active(1),
+            "level_rewards": active(2), "lucci_vault": active(0), "record_erasers": active(2),
+            "gift_coupons": active(2), "second_password": active(0), "upgrades": active(1)
+        })
+    );
+}
+
+#[test]
+fn audit_reports_invalid_policies_independently_without_overriding_flags() {
+    let mut bundle = enabled_audit_bundle();
+    bundle.powerup_kits.max_equipped_slots = MAX_EQUIPPED_KITS + 1;
+    bundle.booster_tickets.exp_percent = MAX_REWARD_PERCENT + 1;
+    bundle.titles.equip_slot = None;
+    bundle.level_rewards.level_up_lucci_table.as_mut().unwrap()[0].lucci = ECONOMY_AMOUNT_MAX + 1;
+    bundle.lucci_vault.base_lucci_cap = Some(i64::MAX);
+    bundle.record_erasers.require_audit = false;
+    bundle.gift_coupons.coupon_offers[0].valid_for_seconds = 0;
+    bundle.second_password.enabled = false;
+    bundle.second_password.cooldown_seconds = u64::MAX;
+    bundle.upgrades.recipes[0].success_bps = BASIS_POINTS + 1;
+
+    let summary = bundle.audit_summary();
+    assert_eq!((summary.enabled_count, summary.disabled_count), (8, 1));
+    assert!(!summary.second_password.enabled);
+    assert_eq!(
+        audit_subsystems(&summary).map(|row| row.validation),
+        [F4AuditValidation::Invalid; 9]
+    );
+}
+
+#[test]
+fn audit_validation_caps_nested_rows_and_label_bytes_per_subsystem() {
+    let mut bundle = F4ExtendedPolicyBundle::default();
+    bundle.booster_tickets.allowed_rooms = vec![BoosterRoom {
+        room_group: "local".into(),
+        mode: "normal".into(),
+        maps: (0..4_095).map(|index| format!("map-{index}")).collect(),
+    }];
+    bundle.titles.equip_slot = Some("a".repeat(256 * 1_024));
+    let at_limit = bundle.audit_summary();
+    assert_eq!(
+        at_limit.booster_tickets.validation,
+        F4AuditValidation::Valid
+    );
+    assert_eq!(at_limit.titles.validation, F4AuditValidation::Valid);
+
+    bundle.booster_tickets.allowed_rooms[0]
+        .maps
+        .push("one-more".into());
+    bundle.titles.equip_slot.as_mut().unwrap().push('a');
+    let over_limit = bundle.audit_summary();
+    assert_eq!(over_limit.booster_tickets.configured_entries, 1);
+    assert_eq!(
+        over_limit.booster_tickets.validation,
+        F4AuditValidation::LimitExceeded
+    );
+    assert_eq!(
+        over_limit.titles.validation,
+        F4AuditValidation::LimitExceeded
+    );
+    assert_eq!(
+        over_limit.second_password.validation,
+        F4AuditValidation::Valid
+    );
+    assert_eq!(bundle.booster_tickets.validate(), Ok(()));
+    assert_eq!(bundle.titles.validate(), Ok(()));
 }

@@ -1613,6 +1613,216 @@ impl UpgradePolicy {
     }
 }
 
+/// Read-only snapshot of the nine extended F4 policies. Counts describe the
+/// configured flags, independently of validation or runtime authorization.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct F4ExtendedPolicyAuditSummary {
+    pub enabled_count: usize,
+    pub disabled_count: usize,
+    pub powerup_kits: F4SubsystemAuditSummary,
+    pub booster_tickets: F4SubsystemAuditSummary,
+    pub titles: F4SubsystemAuditSummary,
+    pub level_rewards: F4SubsystemAuditSummary,
+    pub lucci_vault: F4SubsystemAuditSummary,
+    pub record_erasers: F4SubsystemAuditSummary,
+    pub gift_coupons: F4SubsystemAuditSummary,
+    pub second_password: F4SubsystemAuditSummary,
+    pub upgrades: F4SubsystemAuditSummary,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct F4SubsystemAuditSummary {
+    pub enabled: bool,
+    /// Total across this subsystem's top-level lists, including when disabled.
+    /// Scalar settings and nested lists are excluded.
+    pub configured_entries: usize,
+    pub validation: F4AuditValidation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum F4AuditValidation {
+    Valid,
+    Invalid,
+    /// Too many rows or label bytes to run the subsystem's validator.
+    LimitExceeded,
+}
+
+impl F4SubsystemAuditSummary {
+    fn new(
+        enabled: bool,
+        configured_entries: usize,
+        within_budget: bool,
+        validate: impl FnOnce() -> Result<()>,
+    ) -> Self {
+        let validation = if !within_budget {
+            F4AuditValidation::LimitExceeded
+        } else if validate().is_ok() {
+            F4AuditValidation::Valid
+        } else {
+            F4AuditValidation::Invalid
+        };
+        Self {
+            enabled,
+            configured_entries,
+            validation,
+        }
+    }
+}
+
+struct AuditBudget {
+    rows: usize,
+    label_bytes: usize,
+}
+
+impl AuditBudget {
+    fn new() -> Self {
+        Self {
+            rows: 4_096,
+            label_bytes: 256 * 1_024,
+        }
+    }
+
+    fn rows<T>(&mut self, rows: &[T], mut check: impl FnMut(&mut Self, &T) -> bool) -> bool {
+        let Some(remaining) = self.rows.checked_sub(rows.len()) else {
+            return false;
+        };
+        self.rows = remaining;
+        rows.iter().all(|row| check(self, row))
+    }
+
+    fn label(&mut self, value: &str) -> bool {
+        let Some(remaining) = self.label_bytes.checked_sub(value.len()) else {
+            return false;
+        };
+        self.label_bytes = remaining;
+        true
+    }
+}
+
+impl crate::account_serving::F4ExtendedPolicyBundle {
+    /// Validate each subsystem independently, with a budget of 4,096 list
+    /// entries (including nested rows) and 256 KiB of label data per subsystem.
+    /// The snapshot contains no configuration values beyond flags and counts.
+    pub fn audit_summary(&self) -> F4ExtendedPolicyAuditSummary {
+        let Self {
+            powerup_kits: kits,
+            booster_tickets: boosters,
+            titles,
+            level_rewards: levels,
+            lucci_vault: vault,
+            record_erasers: erasers,
+            gift_coupons: gifts,
+            second_password: password,
+            upgrades,
+        } = self;
+        let title_rows = titles.unlock_table.as_deref().unwrap_or_default();
+        let chest_rows = levels.character_milestones.as_deref().unwrap_or_default();
+        let lucci_rows = levels.level_up_lucci_table.as_deref().unwrap_or_default();
+
+        let powerup_kits = F4SubsystemAuditSummary::new(
+            kits.enabled,
+            kits.kits.len(),
+            AuditBudget::new().rows(&kits.kits, |budget, row| budget.label(&row.sku)),
+            || kits.validate(),
+        );
+        let booster_tickets = F4SubsystemAuditSummary::new(
+            boosters.enabled,
+            boosters.allowed_rooms.len(),
+            AuditBudget::new().rows(&boosters.allowed_rooms, |budget, row| {
+                budget.label(&row.room_group)
+                    && budget.label(&row.mode)
+                    && budget.rows(&row.maps, |budget, map| budget.label(map))
+            }),
+            || boosters.validate(),
+        );
+        let mut budget = AuditBudget::new();
+        let title_summary = F4SubsystemAuditSummary::new(
+            titles.enabled,
+            title_rows.len(),
+            titles
+                .equip_slot
+                .as_deref()
+                .is_none_or(|slot| budget.label(slot))
+                && budget.rows(title_rows, |budget, row| {
+                    budget.label(&row.title) && budget.label(&row.condition)
+                }),
+            || titles.validate(),
+        );
+        let mut budget = AuditBudget::new();
+        let level_rewards = F4SubsystemAuditSummary::new(
+            levels.enabled,
+            chest_rows.len().saturating_add(lucci_rows.len()),
+            budget.rows(chest_rows, |budget, row| budget.label(&row.chest.sku))
+                && budget.rows(lucci_rows, |_, _| true),
+            || levels.validate(),
+        );
+        let lucci_vault = F4SubsystemAuditSummary::new(vault.enabled, 0, true, || vault.validate());
+        let mut budget = AuditBudget::new();
+        let record_erasers = F4SubsystemAuditSummary::new(
+            erasers.enabled,
+            erasers
+                .allowed_scopes
+                .len()
+                .saturating_add(erasers.erasers.len()),
+            budget.rows(&erasers.allowed_scopes, |_, _| true)
+                && budget.rows(&erasers.erasers, |budget, row| budget.label(&row.sku)),
+            || erasers.validate(),
+        );
+        let mut budget = AuditBudget::new();
+        let gift_coupons = F4SubsystemAuditSummary::new(
+            gifts.enabled,
+            gifts
+                .giftable_skus
+                .len()
+                .saturating_add(gifts.coupon_offers.len()),
+            budget.rows(&gifts.giftable_skus, |budget, sku| budget.label(sku))
+                && budget.rows(&gifts.coupon_offers, |budget, row| {
+                    budget.label(&row.offer) && budget.label(&row.grant.sku)
+                }),
+            || gifts.validate(),
+        );
+        let second_password =
+            F4SubsystemAuditSummary::new(password.enabled, 0, true, || password.validate());
+        let upgrade_summary = F4SubsystemAuditSummary::new(
+            upgrades.enabled,
+            upgrades.recipes.len(),
+            AuditBudget::new().rows(&upgrades.recipes, |budget, row| {
+                budget.label(&row.sku)
+                    && budget.rows(&row.materials, |budget, material| {
+                        budget.label(&material.sku)
+                    })
+            }),
+            || upgrades.validate(),
+        );
+        let enabled_flags = [
+            powerup_kits.enabled,
+            booster_tickets.enabled,
+            title_summary.enabled,
+            level_rewards.enabled,
+            lucci_vault.enabled,
+            record_erasers.enabled,
+            gift_coupons.enabled,
+            second_password.enabled,
+            upgrade_summary.enabled,
+        ];
+        let enabled_count = enabled_flags.iter().filter(|&&value| value).count();
+        F4ExtendedPolicyAuditSummary {
+            enabled_count,
+            disabled_count: enabled_flags.len() - enabled_count,
+            powerup_kits,
+            booster_tickets,
+            titles: title_summary,
+            level_rewards,
+            lucci_vault,
+            record_erasers,
+            gift_coupons,
+            second_password,
+            upgrades: upgrade_summary,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
