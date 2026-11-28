@@ -13,6 +13,8 @@ CENSUS = ROOT / "docs/content/census.json"
 CLASSIFICATION = ROOT / "docs/content/classification.json"
 CATALOG = ROOT / "docs/evidence/content/f3-pve-catalog.json"
 MARKDOWN = ROOT / "docs/content/f3-pve-catalog.md"
+LARGE_GRID_EVIDENCE = ROOT / "docs/evidence/content/f3-pve-large-grid-re.json"
+TERRAIN = ROOT / "rust/crates/kr-service/src/terrain.rs"
 GROUPS = {
     "monster": ("Monster (hai mùa)", ("몬스터모드 (monster)", "Monster mùa 2"), "Monster"),
     "quest_mission": ("Quest / Mission", ("Nhiệm vụ chơi với máy",), "Nhiệm vụ"),
@@ -298,11 +300,121 @@ def load_catalog(census_path=CENSUS, classification_path=CLASSIFICATION):
     }
 
 
+_GRID_PAIR = re.compile(r"\(\s*(\d+)\s*,\s*(\d+)\s*\)")
+_GRID_NAME = re.compile(r"^(\d+)x(\d+)$")
+
+
+def _grid_pair(value):
+    """Return a normalized grid pair from a ``15x13``-style value."""
+    if isinstance(value, str):
+        match = _GRID_NAME.fullmatch(value.strip())
+        if match:
+            return int(match.group(1)), int(match.group(2))
+    if (isinstance(value, (tuple, list)) and len(value) == 2
+            and all(isinstance(item, int) and not isinstance(item, bool) for item in value)):
+        return tuple(value)
+    return None
+
+
+def _catalog_grid_dimensions(value, in_grid_context=False):
+    """Collect dimensions if a catalog variant records them, without guessing from map data."""
+    found = set()
+    if isinstance(value, str):
+        pair = _grid_pair(value) if in_grid_context else None
+        return {pair} if pair is not None else set()
+    if isinstance(value, dict):
+        grid = _grid_pair(value.get("grid"))
+        context = in_grid_context or any(key in value for key in ("grid", "grids", "dimensions", "large"))
+        if grid is not None:
+            found.add(grid)
+        elif context and isinstance(value.get("width"), int) and isinstance(value.get("height"), int):
+            pair = _grid_pair((value["width"], value["height"]))
+            if pair:
+                found.add(pair)
+        if context:
+            found.update(pair for key in value for pair in [_grid_pair(key)] if pair is not None)
+        for child in value.values():
+            found.update(_catalog_grid_dimensions(child, context))
+    elif isinstance(value, list):
+        pair = _grid_pair(value) if in_grid_context else None
+        if pair is not None:
+            found.add(pair)
+        for child in value:
+            found.update(_catalog_grid_dimensions(child, in_grid_context))
+    return found
+
+
+def _read_large_grid_sizes(terrain_path):
+    source = terrain_path.read_text(encoding="utf-8")
+    match = re.search(
+        r"F3_LARGE_GRID_SIZES\s*:\s*\[\s*\(u8,\s*u8\);\s*(\d+)\s*\]\s*=\s*\[(.*?)\];",
+        source,
+        re.DOTALL,
+    )
+    if match is None:
+        raise ValueError("F3_LARGE_GRID_SIZES không tìm thấy trong terrain.rs")
+    declared = int(match.group(1))
+    sizes = tuple(_GRID_PAIR.findall(match.group(2)))
+    parsed = {(int(width), int(height)) for width, height in sizes}
+    if len(sizes) != declared or len(parsed) != len(sizes):
+        raise ValueError(json.dumps({
+            "check": "large_grids", "status": "mismatch", "source": "terrain",
+            "reason": "constant_count_or_duplicate", "declared": declared,
+            "parsed": len(sizes), "distinct": len(parsed),
+        }, ensure_ascii=False, sort_keys=True))
+    return parsed
+
+
+def check_large_grids(terrain_path=None, evidence_path=None, catalog_path=None):
+    """Verify Rust F3 dimensions against the static RE and optional catalog dimensions."""
+    terrain_path = TERRAIN if terrain_path is None else terrain_path
+    evidence_path = LARGE_GRID_EVIDENCE if evidence_path is None else evidence_path
+    catalog_path = CATALOG if catalog_path is None else catalog_path
+    terrain_sizes = _read_large_grid_sizes(Path(terrain_path))
+    evidence = json.loads(Path(evidence_path).read_text(encoding="utf-8"))
+    evidence_dimensions = {
+        pair for row in evidence.get("dimensions", [])
+        if (pair := _grid_pair(row.get("grid"))) is not None and pair != (15, 13)
+    }
+    expected = {
+        "check": "large_grids", "source": "kr_static",
+        "evidence_families": len(evidence.get("large_grid_families", [])),
+        "evidence_dimensions": len(evidence_dimensions),
+    }
+    if expected["evidence_families"] != 65 or expected["evidence_dimensions"] != 35:
+        expected.update(status="mismatch", reason="evidence_shape", expected_families=65,
+                        expected_dimensions=35)
+        raise ValueError(json.dumps(expected, ensure_ascii=False, sort_keys=True))
+
+    missing = sorted(evidence_dimensions - terrain_sizes)
+    extra = sorted(terrain_sizes - evidence_dimensions)
+    if missing or extra:
+        expected.update(status="mismatch", reason="rust_vs_evidence", missing=missing, extra=extra)
+        raise ValueError(json.dumps(expected, ensure_ascii=False, sort_keys=True))
+
+    catalog = json.loads(Path(catalog_path).read_text(encoding="utf-8"))
+    catalog_dimensions = _catalog_grid_dimensions(catalog)
+    catalog_dimensions.discard((15, 13))
+    expected["catalog_dimensions"] = len(catalog_dimensions)
+    if catalog_dimensions and catalog_dimensions != evidence_dimensions:
+        expected.update(status="mismatch", reason="catalog_vs_evidence",
+                        missing=sorted(evidence_dimensions - catalog_dimensions),
+                        extra=sorted(catalog_dimensions - evidence_dimensions))
+        raise ValueError(json.dumps(expected, ensure_ascii=False, sort_keys=True))
+    expected.update(status="pass", catalog_dimensions_recorded=bool(catalog_dimensions))
+    return expected
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="so sánh đầu ra với bản đã lưu")
+    parser.add_argument("--check-large-grids", action="store_true",
+                        help="đối chiếu kích thước grid F3 lớn với Rust và bằng chứng RE")
     args = parser.parse_args(argv)
     try:
+        if args.check_large_grids:
+            print(json.dumps(check_large_grids(), ensure_ascii=False, sort_keys=True))
+            return
         catalog = load_catalog()
         outputs = [(CATALOG, render_json(catalog)), (MARKDOWN, render_markdown(catalog))]
         for path, body in outputs:
@@ -320,6 +432,12 @@ def main(argv=None):
         summary = catalog["summary"]
         print(f"F3-0 OK: {summary['map_count']} map / {summary['family_count']} họ; {catalog['catalog_sha256']}")
     except (OSError, TypeError, ValueError, KeyError) as exc:
+        if args.check_large_grids:
+            if isinstance(exc, ValueError) and str(exc).startswith("{"):
+                parser.exit(1, str(exc) + "\n")
+            parser.exit(1, json.dumps({
+                "check": "large_grids", "status": "mismatch", "reason": "unreadable_source",
+            }, ensure_ascii=False, sort_keys=True) + "\n")
         parser.exit(1, f"Không thể kiểm kê F3-0: {exc}\n")
 
 
