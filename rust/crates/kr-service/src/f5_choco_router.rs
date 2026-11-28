@@ -1,0 +1,454 @@
+//! Quy tắc nội bộ (design) cho CHOCO, Messenger và Plaza, không dùng socket
+//! hoặc kho tài khoản. Caller chịu trách nhiệm xác thực actor, phân giải đích
+//! và áp dụng chính sách chặn, mute và rate limit trước khi gọi router.
+//!
+//! KR 00967: #849, #866 và #889 xác nhận dispatcher, layout tĩnh và một số
+//! system ID. Chúng chưa xác nhận framing, hướng của từng subtype, ACK/lỗi
+//! hoặc nghĩa của các opcode Plaza. Các lệnh và kết quả dưới đây là kiểu
+//! nội bộ; không có ánh xạ số hay codec suy ra từ các candidate đó.
+
+use crate::{
+    accounts::{CHAT_MAX_BYTES, FRIEND_CAP, FRIEND_REQUEST_CAP, GUILD_MEMBER_CAP},
+    choco_chat::{CHAT_PLAYER_CAP, F5PlazaZone, F5SocialPolicy},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+// Cùng trần với F5SocialPolicy; giới hạn cấu hình có thể thấp hơn.
+const MAX_NOTE_INBOX: u16 = 100;
+
+/// Lệnh đã được phân giải sang identity nội bộ. Chuỗi là văn bản trong
+/// service, không phải chuỗi ANSI của CHOCO hay UTF-16LE của Messenger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F5ChocoCommand<'a> {
+    Whisper { target: i64, text: &'a str },
+    FriendAdd { target: i64 },
+    FriendList,
+    FriendAccept { requester: i64 },
+    FriendRemove { target: i64 },
+    GuildChat { text: &'a str },
+    GuildList,
+    NoteSend { target: i64, text: &'a str },
+    NoteList,
+    NoteRead { id: u64 },
+    NoteDelete { id: u64 },
+    PlazaEnter { zone: F5PlazaZone },
+    PlazaLeave,
+    PlazaList { zone: F5PlazaZone },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F5ChocoNote {
+    pub id: u64,
+    pub sender: i64,
+    pub text: String,
+    pub unread: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum F5ChocoReply {
+    Applied,
+    Chat {
+        sender: i64,
+        recipients: Vec<i64>,
+        text: String,
+    },
+    Friends {
+        accepted: Vec<i64>,
+        incoming: Vec<i64>,
+        outgoing: Vec<i64>,
+    },
+    GuildRoster {
+        guild_id: i64,
+        members: Vec<i64>,
+    },
+    NoteSent {
+        id: u64,
+    },
+    Notes(Vec<F5ChocoNote>),
+    Note(F5ChocoNote),
+    PlazaRoster {
+        zone: F5PlazaZone,
+        occupants: Vec<i64>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F5ChocoRouterError {
+    InvalidPolicy,
+    InvalidPlayer,
+    UnknownPlayer,
+    AlreadyKnown,
+    PlayerCapacity,
+    ActorOffline,
+    Disabled,
+    TargetUnavailable,
+    InvalidText,
+    FriendConflict,
+    FriendCapacity,
+    RequestCapacity,
+    NoFriendRequest,
+    NotFriends,
+    InvalidGuild,
+    NoGuild,
+    GuildCapacity,
+    InboxFull,
+    NoteIdExhausted,
+    UnknownNote,
+    AlreadyInPlaza,
+    NotInPlaza,
+    PlazaFull,
+}
+
+use F5ChocoRouterError as Error;
+type Result<T> = std::result::Result<T, F5ChocoRouterError>;
+
+#[derive(Default)]
+struct Player {
+    online: bool,
+    guild: Option<i64>,
+    plaza: Option<F5PlazaZone>,
+    friends: BTreeSet<i64>,
+    outgoing: BTreeSet<i64>,
+    inbox: BTreeMap<u64, F5ChocoNote>,
+}
+
+/// Trạng thái trong bộ nhớ, do một owner quản lý. Tài khoản đã biết giữ
+/// quan hệ và inbox khi offline; Plaza chỉ giữ người chơi đang online.
+/// Roster luôn sắp xếp theo player ID và inbox theo note ID.
+#[derive(Default)]
+pub struct F5ChocoRouter {
+    policy: F5SocialPolicy,
+    players: BTreeMap<i64, Player>,
+    last_note_id: u64,
+}
+
+impl F5ChocoRouter {
+    /// Dùng các mục whisper, guild_chat, note_inbox_cap và max_occupants
+    /// trong policy. Bạn bè dùng trần Schema 9; chỗ ngồi nằm ngoài router.
+    pub fn new(policy: F5SocialPolicy) -> Result<Self> {
+        if policy
+            .note_inbox_cap
+            .is_some_and(|cap| cap.get() > MAX_NOTE_INBOX)
+            || policy
+                .plaza_zones
+                .values()
+                .any(|limits| usize::from(limits.max_occupants.get()) > CHAT_PLAYER_CAP)
+        {
+            return Err(Error::InvalidPolicy);
+        }
+        Ok(Self {
+            policy,
+            ..Self::default()
+        })
+    }
+
+    /// Chỉ owner được thêm identity. Tài khoản mới bắt đầu offline.
+    pub fn register_player(&mut self, id: i64) -> Result<()> {
+        if id <= 0 {
+            return Err(Error::InvalidPlayer);
+        }
+        if self.players.contains_key(&id) {
+            return Err(Error::AlreadyKnown);
+        }
+        if self.players.len() >= CHAT_PLAYER_CAP {
+            return Err(Error::PlayerCapacity);
+        }
+        self.players.insert(id, Player::default());
+        Ok(())
+    }
+
+    /// Owner gọi khi kết nối đã xác thực hoặc khi mất kết nối.
+    pub fn set_online(&mut self, id: i64, online: bool) -> Result<()> {
+        let player = self.player_mut(id)?;
+        player.online = online;
+        if !online {
+            player.plaza = None;
+        }
+        Ok(())
+    }
+
+    /// Chỉ owner được đặt membership từ roster có thẩm quyền.
+    pub fn set_guild(&mut self, id: i64, guild: Option<i64>) -> Result<()> {
+        let player = self.players.get(&id).ok_or(Error::UnknownPlayer)?;
+        if let Some(guild_id) = guild {
+            if guild_id <= 0 {
+                return Err(Error::InvalidGuild);
+            }
+            if player.guild != guild
+                && self.guild_members(guild_id).count() >= GUILD_MEMBER_CAP as usize
+            {
+                return Err(Error::GuildCapacity);
+            }
+        }
+        self.player_mut(id)?.guild = guild;
+        Ok(())
+    }
+
+    /// Actor phải do caller lấy từ kết nối đã xác thực. Reply là quyết định
+    /// cho lần gọi hiện tại và không cấp quyền gửi cho lần gọi tiếp theo.
+    pub fn route(&mut self, actor: i64, command: F5ChocoCommand<'_>) -> Result<F5ChocoReply> {
+        use F5ChocoCommand::*;
+        use F5ChocoReply as Reply;
+
+        let player = self.players.get(&actor).ok_or(Error::UnknownPlayer)?;
+        if !player.online {
+            return Err(Error::ActorOffline);
+        }
+        match command {
+            Whisper { target, text } => {
+                if !self.policy.whisper {
+                    return Err(Error::Disabled);
+                }
+                if !self.target(actor, target)?.online {
+                    return Err(Error::TargetUnavailable);
+                }
+                chat_reply(actor, vec![target], text)
+            }
+            FriendAdd { target } => {
+                self.friend_add(actor, target)?;
+                Ok(Reply::Applied)
+            }
+            FriendAccept { requester } => {
+                self.friend_accept(actor, requester)?;
+                Ok(Reply::Applied)
+            }
+            FriendRemove { target } => {
+                self.target(actor, target)?;
+                if !self.player_mut(actor)?.friends.remove(&target) {
+                    return Err(Error::NotFriends);
+                }
+                self.player_mut(target)?.friends.remove(&actor);
+                Ok(Reply::Applied)
+            }
+            FriendList => Ok(Reply::Friends {
+                accepted: player.friends.iter().copied().collect(),
+                incoming: self.incoming(actor).collect(),
+                outgoing: player.outgoing.iter().copied().collect(),
+            }),
+            GuildChat { text } => {
+                if !self.policy.guild_chat {
+                    return Err(Error::Disabled);
+                }
+                let guild_id = player.guild.ok_or(Error::NoGuild)?;
+                let recipients = self
+                    .guild_members(guild_id)
+                    .filter_map(|(id, member)| (id != actor && member.online).then_some(id))
+                    .collect();
+                chat_reply(actor, recipients, text)
+            }
+            GuildList => {
+                let guild_id = player.guild.ok_or(Error::NoGuild)?;
+                Ok(Reply::GuildRoster {
+                    guild_id,
+                    members: self.guild_members(guild_id).map(|(id, _)| id).collect(),
+                })
+            }
+            NoteSend { target, text } => self.note_send(actor, target, text),
+            NoteList => {
+                self.note_cap()?;
+                Ok(Reply::Notes(player.inbox.values().cloned().collect()))
+            }
+            NoteRead { id } => {
+                self.note_cap()?;
+                let note = self
+                    .player_mut(actor)?
+                    .inbox
+                    .get_mut(&id)
+                    .ok_or(Error::UnknownNote)?;
+                note.unread = false;
+                Ok(Reply::Note(note.clone()))
+            }
+            NoteDelete { id } => {
+                self.note_cap()?;
+                self.player_mut(actor)?
+                    .inbox
+                    .remove(&id)
+                    .ok_or(Error::UnknownNote)?;
+                Ok(Reply::Applied)
+            }
+            PlazaEnter { zone } => {
+                let cap = self.plaza_cap(zone)?;
+                if player.plaza.is_some() {
+                    return Err(Error::AlreadyInPlaza);
+                }
+                if self.plaza_occupants(zone).count() >= cap {
+                    return Err(Error::PlazaFull);
+                }
+                self.player_mut(actor)?.plaza = Some(zone);
+                Ok(Reply::Applied)
+            }
+            PlazaLeave => {
+                if self.player_mut(actor)?.plaza.take().is_none() {
+                    return Err(Error::NotInPlaza);
+                }
+                Ok(Reply::Applied)
+            }
+            PlazaList { zone } => {
+                self.plaza_cap(zone)?;
+                Ok(Reply::PlazaRoster {
+                    zone,
+                    occupants: self.plaza_occupants(zone).collect(),
+                })
+            }
+        }
+    }
+
+    fn player_mut(&mut self, id: i64) -> Result<&mut Player> {
+        self.players.get_mut(&id).ok_or(Error::UnknownPlayer)
+    }
+
+    fn target(&self, actor: i64, target: i64) -> Result<&Player> {
+        if actor == target {
+            return Err(Error::TargetUnavailable);
+        }
+        self.players.get(&target).ok_or(Error::TargetUnavailable)
+    }
+
+    fn incoming(&self, recipient: i64) -> impl Iterator<Item = i64> + '_ {
+        self.players
+            .iter()
+            .filter_map(move |(&id, player)| player.outgoing.contains(&recipient).then_some(id))
+    }
+
+    fn friend_add(&mut self, actor: i64, target: i64) -> Result<()> {
+        let peer = self.target(actor, target)?;
+        let sender = &self.players[&actor];
+        if sender.friends.contains(&target)
+            || sender.outgoing.contains(&target)
+            || peer.outgoing.contains(&actor)
+        {
+            return Err(Error::FriendConflict);
+        }
+        check_friend_capacity(sender, peer)?;
+        if sender.outgoing.len() >= FRIEND_REQUEST_CAP as usize
+            || self.incoming(target).count() >= FRIEND_REQUEST_CAP as usize
+        {
+            return Err(Error::RequestCapacity);
+        }
+        self.player_mut(actor)?.outgoing.insert(target);
+        Ok(())
+    }
+
+    fn friend_accept(&mut self, actor: i64, requester: i64) -> Result<()> {
+        let peer = self.target(actor, requester)?;
+        if !peer.outgoing.contains(&actor) {
+            return Err(Error::NoFriendRequest);
+        }
+        check_friend_capacity(&self.players[&actor], peer)?;
+        let peer = self.player_mut(requester)?;
+        peer.outgoing.remove(&actor);
+        peer.friends.insert(actor);
+        self.player_mut(actor)?.friends.insert(requester);
+        Ok(())
+    }
+
+    fn guild_members(&self, guild_id: i64) -> impl Iterator<Item = (i64, &Player)> + '_ {
+        self.players.iter().filter_map(move |(&id, player)| {
+            (player.guild == Some(guild_id)).then_some((id, player))
+        })
+    }
+
+    fn note_cap(&self) -> Result<usize> {
+        self.policy
+            .note_inbox_cap
+            .map(|cap| usize::from(cap.get()))
+            .ok_or(Error::Disabled)
+    }
+
+    fn note_send(&mut self, actor: i64, target: i64, text: &str) -> Result<F5ChocoReply> {
+        let cap = self.note_cap()?;
+        let recipient = self.target(actor, target)?;
+        validate_text(text)?;
+        if recipient.inbox.len() >= cap {
+            return Err(Error::InboxFull);
+        }
+        let id = self
+            .last_note_id
+            .checked_add(1)
+            .ok_or(Error::NoteIdExhausted)?;
+        self.player_mut(target)?.inbox.insert(
+            id,
+            F5ChocoNote {
+                id,
+                sender: actor,
+                text: text.to_owned(),
+                unread: true,
+            },
+        );
+        self.last_note_id = id;
+        Ok(F5ChocoReply::NoteSent { id })
+    }
+
+    fn plaza_cap(&self, zone: F5PlazaZone) -> Result<usize> {
+        self.policy
+            .plaza_zones
+            .get(&zone)
+            .map(|limits| usize::from(limits.max_occupants.get()))
+            .ok_or(Error::Disabled)
+    }
+
+    fn plaza_occupants(&self, zone: F5PlazaZone) -> impl Iterator<Item = i64> + '_ {
+        self.players
+            .iter()
+            .filter_map(move |(&id, player)| (player.plaza == Some(zone)).then_some(id))
+    }
+}
+
+fn check_friend_capacity(a: &Player, b: &Player) -> Result<()> {
+    if a.friends.len().max(b.friends.len()) >= FRIEND_CAP as usize {
+        return Err(Error::FriendCapacity);
+    }
+    Ok(())
+}
+
+fn validate_text(text: &str) -> Result<()> {
+    if text.len() > CHAT_MAX_BYTES || text.trim().is_empty() || text.chars().any(char::is_control) {
+        return Err(Error::InvalidText);
+    }
+    Ok(())
+}
+
+fn chat_reply(sender: i64, recipients: Vec<i64>, text: &str) -> Result<F5ChocoReply> {
+    validate_text(text)?;
+    Ok(F5ChocoReply::Chat {
+        sender,
+        recipients,
+        text: text.to_owned(),
+    })
+}
+
+/// VA tĩnh của handler S→C tại CLobbySquareStage::OnPacket (0x82A530,
+/// #866). Chỉ trả các case đã đo trong 496..644. Tra cứu này không cấp
+/// quyền nhận/gửi opcode hoặc gán nghĩa cho payload của Plaza.
+pub fn plaza_dispatch_anchor(opcode: u16) -> Option<u32> {
+    Some(match opcode {
+        496 => 0x82DA60,
+        498 => 0x82F6B0,
+        499 => 0x830430,
+        500 => 0x830520,
+        501 => 0x830640,
+        502 => 0x8307C0,
+        503 => 0x8308B0,
+        504 => 0x831380,
+        505 => 0x8313D0,
+        506 => 0x831760,
+        507 => 0x831890,
+        508 => 0x831B80,
+        509 => 0x831F10,
+        510 => 0x8321E0,
+        511 => 0x8323A0,
+        512 => 0x832510,
+        513 => 0x832680,
+        514 => 0x8326F0,
+        515 => 0x832810,
+        516 => 0x832B30,
+        517 => 0x832C20,
+        518 => 0x833590,
+        521 => 0x831CB0,
+        522 => 0x831B90,
+        525 => 0x82DE80,
+        643 => 0x83C840,
+        644 => 0x82F6F0,
+        _ => return None,
+    })
+}
