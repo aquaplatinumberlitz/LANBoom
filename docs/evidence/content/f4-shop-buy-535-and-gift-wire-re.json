@@ -1,0 +1,45 @@
+{
+  "schema": "kre-f4-shop-buy-535-gift-229-lucci135-v1",
+  "task": "wave-ab-p306-b1",
+  "build": "KR 00967",
+  "source": "kr_static",
+  "status": "confirmed",
+  "image_base": "0x400000",
+  "image_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "ida": {
+    "engine": "IDA Pro 9.4 idat headless",
+    "scratch_idb": "/tmp/ida-p306/kr-full.exe.i64",
+    "copy_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "analysis_scripts": ["trace.py", "dis2.py", "h135.py", "finaltrace.py", "finish.py"],
+    "read_only": true
+  },
+  "primitives": {
+    "u8": "0x14EBC50 or 0x14EBEE0; virtual +0x34; one encoded byte",
+    "u16": "reader virtual +0x40; XOR 0xA569, big-endian",
+    "u32": "0x14EBD90; virtual +0x3C; XOR 0x96CA5395, big-endian",
+    "u64": "reader virtual +0x48; eight-byte big-endian reader",
+    "string": "0x14EC5E0 -> 0x14EC600; u16 byte length then encoded chunks",
+    "raw_mode": "primitive helpers select unmasked byte order when packet mode is not 1 or 2"
+  },
+  "findings": [
+    {"id":"c2s535","va":["0x107105E","0x10723F0"],"status":"confirmed","summary":"After guard 0x1043D20(0xCA7200()) != 0: u32 stage+0xDD60, u32 recordCount, then each record 8*u32, 2*u8, 2*encoded-string. Getters in order: 1199CE0, 1199F40, 1199FE0, 1199E00(quantity), 1199F20(period), 1199E80, 1199EA0, 1199DC0, 1199F80(currency), 119A0C0, 1199D60, 119A060."},
+    {"id":"c2s535-side","va":["0x10723F0","0x11A4180"],"status":"confirmed","summary":"Auxiliary 726 precedes 535 for a nonempty side list; payload u32 context, u32 count, count*(u32,str). Client clears selected records and manager selection after the 535 writer."},
+    {"id":"c2s524-direct","va":["0x103C960","0x103D65B"],"status":"confirmed","summary":"Direct gift writer: u32 itemKey, encoded recipient string, optional u8 under 0x1220830, encoded message string, optional pass string, optional two TPA strings, u8 0, optional u8 item-derived field, optional u8 0x1245DD0 field. Empty guarded strings remain serialized when their guards are true."},
+    {"id":"c2s524-retry","va":["0x11A5450","0x1073160"],"status":"confirmed","summary":"Result 229/4 confirmation resend reads u32, two or three encoded strings, optional two TPA strings, then u8 1, optional u8 0, optional u8 0x1245DD0 and emits 524. A 525 path is guarded by 0x54BC80, which is false in this IDB."},
+    {"id":"s2c229","va":["0x1072C96","0x1073160","0x11A5450"],"status":"confirmed","summary":"Reader starts with u8 result. Results 0/2/37/47/48 optionally read bool,u32 itemKey then always read eight u16 values through +0x80; 4 reads u32 plus strings and may resend 524; 6/9/15/24 read u32; 60 reads bool. Other listed error results show UI without additional payload in the consumer."},
+    {"id":"s2c229-ui","va":["0x11A5450","0x103C960"],"status":"confirmed","summary":"Static dialog keys include ErrorBuying, ErrorBuying2, ProcessOther, NotRegisteredUser, RejectLucciPresent, SoldOut, SellCountItemLimit, ErrorBuyingLimitCount, ErrorUnderRebuyDay, GiftUnderAge, CantPresentExceed, GiftLimitOver, CannotPresentFor, CannotPresentForLevel, PresentDependenceFail, and NewShop_MultipleBuySuccess/Fail. Client-side pre-send keys include LowCashBalance, LowLucci, LowGCoupon, CantPresentItemByCAPoint and CantPresentPCRoom."},
+    {"id":"s2c135","va":["0xD690CB","0xD6CED0","0x13E4950"],"status":"confirmed","summary":"Payload is exactly u8 localIndex then u32 remainLucci. Setter clamps to 0..sub_13E5150(index); no item or inventory delta is read."},
+    {"id":"inventory-separate","va":["0xD76860","0xD6D370","0xD6D410"],"status":"confirmed","summary":"Inventory refresh is separate: 219 loads groups, 224 replaces groups, 225 reads token/string slot pairs; 313..317 are separate item readers."}
+  ],
+  "runtime": {
+    "status": "unknown",
+    "required_run": "wine-f4-b1",
+    "unknowns": ["server acceptance", "request/reply pairing", "subtype business meaning", "post-purchase 135 and inventory ordering", "wallet and inventory persistence", "quantity/period server validation"],
+    "control": "No Wine, live server, client or capture was run in p306."
+  },
+  "docs_sync": {
+    "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md": "new",
+    "docs/PLAN.md": "unchanged",
+    "docs/FULL_GAME_TRACKER.md": "unchanged"
+  }
+}
