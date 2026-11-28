@@ -9,8 +9,8 @@ import tempfile
 import unittest
 
 from tools.kr_f6_policy_validate import (
-    CATALOG, EXTENDED_SPEC, ROOT, RUST_POLICY, main, validate_extended_spec,
-    validate_policy,
+    CATALOG, EXCLUDED, EXTENDED_SPEC, F6_EVENTS, ROOT, RUST_POLICY, WIRE_FLOW_RE, main,
+    parse_f6_wire_anchors, validate_extended_spec, validate_policy, validate_wire_anchors,
 )
 
 
@@ -26,6 +26,8 @@ class PolicyTests(unittest.TestCase):
         cls.baseline = json.loads(PROFILE.read_text(encoding="utf-8"))
         cls.extended = json.loads(EXTENDED_SPEC.read_text(encoding="utf-8"))
         cls.rust_source = RUST_POLICY.read_text(encoding="utf-8")
+        cls.wire_source = F6_EVENTS.read_text(encoding="utf-8")
+        cls.wire_evidence = json.loads(WIRE_FLOW_RE.read_text(encoding="utf-8"))
 
     def setUp(self):
         self.profile = deepcopy(self.baseline)
@@ -196,6 +198,65 @@ class PolicyTests(unittest.TestCase):
             validate_extended_spec(spec, self.rust_source,
                                    {row["system"] for row in self.catalog["systems"]
                                     if row["scope"] == "in_scope"})
+
+    def test_wire_anchors_match_current_rust_and_evidence(self):
+        anchors = validate_wire_anchors(self.wire_source, self.wire_evidence, self.catalog)
+        self.assertEqual(set(anchors), {553, 418, 419, 174})
+        self.assertEqual(anchors[553]["handler_va"], 0xE69D80)
+        self.assertEqual(anchors[418]["handler_va"], anchors[419]["handler_va"])
+        self.assertEqual(anchors[174]["c2s_opcode"], 174)
+        with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(main(["--check-wire-anchors"]), 0)
+        self.assertEqual(stdout.getvalue(), "F6: wire anchors hợp lệ (553, 418, 419, 174)\n")
+        self.assertEqual(stderr.getvalue(), "")
+
+    def test_wire_anchor_parser_rejects_static_drift(self):
+        for old, new, message in (
+            ("handler_va: 0xE69D80", "handler_va: 0xE69D81", "handler 553"),
+            ("pub const OPCODE: u16 = 553;", "pub const OPCODE: u16 = 552;", "opcode 553"),
+            ("C->S 174.", "C->S 175.", "174"),
+            ("Reads a u8, u16, u32 prefix;", "Reads a u8, u32, u32 prefix;", "418"),
+        ):
+            with self.subTest(message=message):
+                source = self.wire_source.replace(old, new, 1)
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_wire_anchors(source, self.wire_evidence, self.catalog)
+
+    def test_wire_anchor_check_rejects_evidence_drift(self):
+        evidence = deepcopy(self.wire_evidence)
+        evidence["f6"]["stage_553"]["reader"] = ["u8", "u32", "u8"]
+        with self.assertRaisesRegex(ValueError, "layout 553"):
+            validate_wire_anchors(self.wire_source, evidence, self.catalog)
+
+        evidence = deepcopy(self.wire_evidence)
+        evidence["f6"]["lobby_418_419"]["opcodes"] = [418]
+        with self.assertRaisesRegex(ValueError, "418/419"):
+            validate_wire_anchors(self.wire_source, evidence, self.catalog)
+
+        evidence = deepcopy(self.wire_evidence)
+        evidence["f6"]["event_321"]["c2s_opcode"] = 175
+        with self.assertRaisesRegex(ValueError, "174"):
+            validate_wire_anchors(self.wire_source, evidence, self.catalog)
+
+        evidence = deepcopy(self.wire_evidence)
+        evidence["f6"]["cgame_dispatch"]["jump_tables"][0] = "0xE69D80"
+        with self.assertRaisesRegex(ValueError, "jump tables"):
+            validate_wire_anchors(self.wire_source, evidence, self.catalog)
+
+    def test_wire_anchor_check_keeps_pc_room_benefit_excluded(self):
+        evidence = deepcopy(self.wire_evidence)
+        evidence["f6"][EXCLUDED] = {"opcode": 999}
+        with self.assertRaisesRegex(ValueError, "PCRoomBenefit"):
+            validate_wire_anchors(self.wire_source, evidence, self.catalog)
+
+        catalog = deepcopy(self.catalog)
+        next(row for row in catalog["systems"] if row["system"] == EXCLUDED)["scope"] = "in_scope"
+        with self.assertRaisesRegex(ValueError, "PCRoomBenefit.*excluded_policy"):
+            validate_wire_anchors(self.wire_source, self.wire_evidence, catalog)
+
+        source = self.wire_source + "\n// PCRoomBenefit\n"
+        with self.assertRaisesRegex(ValueError, "PCRoomBenefit"):
+            validate_wire_anchors(source, self.wire_evidence, self.catalog)
 
 
 if __name__ == "__main__":
