@@ -1,0 +1,29 @@
+{
+  "schema": "kre.p264.f2-f3-create-room-mode-wire-re.v1",
+  "status": "complete_static_bounded_runtime",
+  "source": ["kr_static", "kr_runtime", "design"],
+  "build": "KR00967",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "image_base": "0x400000",
+  "anchors": {
+    "mode_getter": {"va": "0x1243C00", "rva": "0xE43C00", "field": "+0x23C"},
+    "mode_setter": {"va": "0x1243BE0", "rva": "0xE43BE0", "field": "+0x23C"},
+    "global_source": {"va": "0x544520", "rva": "0x144520"},
+    "selector_caller": {"va": "0xDE1F20", "a3": "game_type", "a4": "sub_1243C00(sub_544520())"},
+    "threshold": {"va": "0x138A940", "helper": "0x1389AD0", "default": [2, 2]},
+    "create81": {"va": "0xDB35E0", "writer": "0x840350", "payload_len": 107, "selector_offset": "8+n (second DWORD after title/password)", "selector_values": {"0": "Free", "1": "Manner"}},
+    "dispatch": {"lower_va": "0xD5F5A0", "106_case": "0xD5F5BE -> vtable +0x2B4 -> D62750", "va": "0xDC51F0", "110": "0xDC52D6 -> 0xDC6700", "117": "0xDC52C4 -> 0xDC70D0", "121": "0xDC5366 -> 0xDC7F30", "531": "0xDC5529 -> 0xDE28A0"},
+    "s2c106": {"va": "0xD62750", "payload_len": 204, "offsets": {"0": "slot:u8", "1..4": "identity:u32", "12..15": "packed_state:u32", "16..203": "opaque"}, "slot_writer": "0xD62950"},
+    "s2c110": {"va": "0xDC6700", "payload_len": 6, "offsets": {"0": "slot:u8", "1..4": "packed_state:u32", "5": "tail:u8"}},
+    "s2c117": {"va": "0xDC70D0", "payload_len": 8, "offsets": {"0..1": "result:u16", "2..3": "local_code:u16", "4..7": "dynamic_index:u32"}},
+    "start_gate": {"va": "0xDCAD80", "returns": {"0/1": "allowed", "2": "filter/policy", "3": "not_ready", "4": "few_players", "5": "capacity", "6": "few_teams", "7": "balance/roster", "12": "secondary_policy"}},
+    "start_sender": {"va": "0xDE0310", "opcode": 104}
+  },
+  "packed_state": {"active_bit": 0, "ready_group_bits": "2..4", "team_bits": "5..9", "team": "(word >> 5) & 0x1f", "team_writer": "(word & 0xfc1f) | ((team & 0x1f) << 5)", "position_mask": "0x1fff"},
+  "game_type_cases": {"243/175": [2, 1], "159": [4, 1], "158": [4, 4], "107/96/116/118/121/127/124/129/131/132/134/136/155/178": [1, 1], "room_mode_14/16/17/19/22/32/33/39": [1, 1], "room_mode_18/20/21/25": [2, 2]},
+  "mode_value_interpretation": {"normal_default": "not established as a single wire enum", "monster_pve": "map-family/game-type mapping unresolved", "popcade": "UI candidate 19", "superfighter": "UI candidates 18/21/25"},
+  "r5_wire_fix": ["preserve team bits in 106 and 110", "nonzero accepted team (control=3; correlation only)", "ready_group=1 and valid identity/slot", "valid 117 result/code/index", "verify 104 then 121 and 153"],
+  "runtime": {"stalled_maps": ["MonSnowBear07", "MonGolem01", "MonPen01", "PopcadeB01", "PopcadeC01", "Zzolman01"], "stalled_team_words": [0, 0], "control_team_words": [3, 3], "stalled_observed": [117, 110], "control_observed": [117, 110, 104, 121, 153]},
+  "limits": ["DCAD80 return not captured", "gray-button causality (team zero versus mode predicate) unresolved", "map-family wire ID unresolved", "AI/PvE and 204/132/180 unknown", "bounded Wine evidence"],
+  "reproduction": ["sha256sum /tmp/ida-p264/kr-full.exe.i64", "IDA 9.4 headless query", "remove /tmp/ida-p264 on exit"]
+}
