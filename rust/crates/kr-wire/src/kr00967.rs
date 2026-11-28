@@ -13,6 +13,7 @@ mod f2_modes;
 pub mod f3_pve;
 mod f5_social;
 pub mod f6_events;
+pub mod f6_triggers;
 pub mod inventory;
 mod player;
 mod room;
