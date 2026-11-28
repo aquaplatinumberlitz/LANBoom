@@ -1,0 +1,244 @@
+{
+  "schema": "boom.f7.custommap_room_load_sync_re.v1",
+  "build": "KR00967",
+  "source": "kr_static",
+  "status": "confirmed",
+  "source_artifact": {
+    "kind": "IDA database copy",
+    "image_base": "0x400000",
+    "observed_sha256": "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27",
+    "brief_expected_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "analysis": "IDA 9.4 headless IDAPython and Hex-Rays; no runtime execution",
+    "copy": "/tmp/ida-p303/kr-full.exe.i64"
+  },
+  "limitations": [
+    "Observed IDB hash differs from the hash named in the brief; build identity requires reconciliation.",
+    "Client readers and writers establish field order only, not outer framing, server authority, acceptance, or live route.",
+    "No Wine capture was available; room-load and guest-sync behavior remain unknown.",
+    "PCRoomBenefit is excluded by policy."
+  ],
+  "dispatcher": {
+    "va": "0x5A3BF0",
+    "packet_type": 666,
+    "handled_subtypes": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+    ],
+    "default_gap": [
+      31
+    ],
+    "handlers": {
+      "19": "0x5A5590",
+      "20": "0x5A5710",
+      "21": "0x5A5E50",
+      "22": "0x5A6130",
+      "23": "0x5A5860",
+      "24": "0x5A5900",
+      "25": "0x5A5A10",
+      "26": "0x5A5C20",
+      "27": "0x5A5B30",
+      "28": "0x5A5D60",
+      "29": "0x5A5F40",
+      "30": "0x5A5FF0",
+      "32": "0x5A6280",
+      "33": "0x5A6FE0",
+      "34": "0x5A7090",
+      "35": "0x5A6F30",
+      "36": "0x5A7130",
+      "37": "0x5A6970",
+      "38": "0x5A6E30"
+    },
+    "status": "confirmed"
+  },
+  "packet_layouts": [
+    {
+      "class": "P_REQ_CHECK_HASH_VALUE",
+      "writer": "0x4D68F0",
+      "reader": "0x4D6980",
+      "writer_fields": [
+        "u32 +1",
+        "u32 +2",
+        "field +3",
+        "two global u32"
+      ],
+      "reader_fields": [
+        "u64",
+        "field helper",
+        "two u32"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "class": "P_REQ_PUBLISH",
+      "writer": "0x4D6B80",
+      "reader": "0x4D6C10",
+      "writer_fields": [
+        "u32 +4",
+        "u32 +8",
+        "field +12",
+        "u8 +36",
+        "u32 +37",
+        "collection"
+      ],
+      "reader_fields": [
+        "u64",
+        "field",
+        "u8",
+        "u32",
+        "collection"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "class": "P_REQ_LOAD",
+      "writer": "0x4D6E60",
+      "reader": "0x4D6EC0",
+      "fields": [
+        "field +4",
+        "u8 +28",
+        "u32 +29"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "class": "P_REQ_LOAD_SEARCH",
+      "writer": "0x4D6FC0",
+      "reader": "0x4D7080",
+      "fields": [
+        "field +4",
+        "u8 +28",
+        "u32 +29",
+        "collection",
+        "u32 +33",
+        "u32 +37",
+        "field +41"
+      ],
+      "status": "confirmed"
+    },
+    {
+      "class": "P_REQ_GOOD",
+      "writer": "0x4D7350",
+      "reader": "0x4D73E0",
+      "fields": [
+        "u8 +4",
+        "field +5",
+        "u8 +29",
+        "u32 +30",
+        "collection"
+      ],
+      "status": "confirmed"
+    }
+  ],
+  "ui_and_upload": {
+    "upload_constructor": "0x9BFC80",
+    "ui_handler": "0x5B11D0",
+    "cleanup": "0x9BFDB0",
+    "ui_actions": {
+      "10/14": "check upload then CustomMap_Fail on failure",
+      "11": "confirm then helper 0x5A47C0",
+      "12": "open upload"
+    },
+    "metadata_reader": "0x508370",
+    "metadata_writer": "0x5091F0",
+    "lobby_constructor": "0xA1B1E0",
+    "custommap_button_resource_id": 6005,
+    "hashcheck_string_va": "0x17369AC",
+    "status": "confirmed"
+  },
+  "errors": {
+    "subtype_32": {
+      "3": "CustomMap_ErrAlreadyRemoved",
+      "7-10": "CustomMap_ErrUploadFailed",
+      "11-13": "CustomMap_ErrRemoveFailed",
+      "14": "CCFesta_NotInHappy",
+      "15": "CCFesta_VoteFailGradeLow",
+      "16": "CCFesta_InvalidVoteMyPCSlot",
+      "17": "CCFesta_NotExistTicket"
+    }
+  },
+  "command_builders": [
+    {
+      "builder_va": "0x1164D10",
+      "subcommand": 7,
+      "caller": "0x5A47C0",
+      "status": "confirmed"
+    },
+    {
+      "builder_va": "0x1164D10",
+      "subcommand": 15,
+      "caller": "0x5A6780",
+      "status": "confirmed"
+    },
+    {
+      "builder_va": "0x1164D10",
+      "subcommand": 16,
+      "caller": "0x5A6C30",
+      "status": "confirmed"
+    }
+  ],
+  "room_and_stage": {
+    "room_metadata_reader_va": "0xD72FD0",
+    "source_opcode": 273,
+    "cprepare_stage_route": "unknown",
+    "cgame_stage_handler_121": "unknown",
+    "s_to_c_153": "unknown",
+    "map_buffer_injection": "unknown",
+    "status": "unknown"
+  },
+  "limits": {
+    "hash_algorithm": "unknown",
+    "hash_length": "unknown",
+    "tile_blob_encoding": "unknown",
+    "wire_payload_limit": "unknown",
+    "editor_grid": "13x15 observed; UI-only"
+  },
+  "next_measurement": {
+    "run": "wine-f7-custommap-room-load-sync",
+    "required": [
+      "host upload new map",
+      "hash hit/miss",
+      "guest fetch/check",
+      "room select",
+      "prepare to game",
+      "capture Type 666",
+      "capture S->C 121 and 153",
+      "capture map-data buffer and reject/error"
+    ]
+  },
+  "handler_observations": {
+    "19": "preamble + two slot groups",
+    "20": "preamble + status byte + three groups",
+    "21": "success byte + UI",
+    "22": "flag + four metadata groups",
+    "23": "preamble/UI",
+    "24": "29-byte header + blob around 335 bytes",
+    "25": "flags, slot, metadata",
+    "26": "map state/save branch",
+    "27/28": "two metadata values + three bytes",
+    "29": "metadata block",
+    "30": "repeated 9-byte records: u8 + two u32",
+    "32": "status/error UI",
+    "33/34": "metadata + search/result helpers",
+    "35": "u8 + seven u32",
+    "36": "wrapper",
+    "37": "Festa grade/vote gate",
+    "38": "notification"
+  }
+}
