@@ -11,11 +11,14 @@ use crate::{
     },
     room_registry::RoomId,
 };
-use kr_wire::kr00967::text949x;
+use kr_wire::kr00967::{
+    F5AnchorSite, F5SocialAnchor, F5SocialGroup, F5WireContract, f5_social_anchors_for_group,
+    text949x,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     borrow::{Borrow, Cow},
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     fs, io,
     num::{NonZeroU16, NonZeroU32},
     path::{Component, Path},
@@ -83,6 +86,67 @@ pub enum ChocoChatError {
 use ChocoChatError as Error;
 type Result<T> = std::result::Result<T, Error>;
 
+/// Static #828 provenance for the social anchors that are relevant to the
+/// local CHOCO, Note, and Plaza helpers. These counts describe the KR 00967
+/// image/catalog only; they do not establish a live server route.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F5ChocoAnchorSummary {
+    /// The whole CHOCO group, including the separate chat connect site.
+    pub choco_chat_anchors: usize,
+    /// Only RTTI entries in the `CHOCOPacket` namespace.
+    pub choco_packet_anchors: usize,
+    pub note_anchors: usize,
+    pub plaza_anchors: usize,
+    pub unmeasured_wire_anchors: usize,
+}
+
+fn f5_choco_anchors() -> impl Iterator<Item = &'static F5SocialAnchor> {
+    [
+        F5SocialGroup::ChocoChat,
+        F5SocialGroup::Note,
+        F5SocialGroup::Plaza,
+    ]
+    .into_iter()
+    .flat_map(f5_social_anchors_for_group)
+}
+
+/// Read-only lookup by exact name in the KR 00967 static registry from #828.
+/// A match does not establish framing or live server acceptance.
+pub fn f5_choco_anchor_provenance(name: &str) -> Option<&'static F5SocialAnchor> {
+    f5_choco_anchors().find(|anchor| anchor.name == Some(name))
+}
+
+/// Summarize the static #828 CHOCOPacket/Note/Plaza inventory.
+pub fn f5_choco_anchor_summary() -> F5ChocoAnchorSummary {
+    let mut summary = F5ChocoAnchorSummary {
+        choco_chat_anchors: 0,
+        choco_packet_anchors: 0,
+        note_anchors: 0,
+        plaza_anchors: 0,
+        unmeasured_wire_anchors: 0,
+    };
+    for anchor in f5_choco_anchors() {
+        match anchor.group {
+            F5SocialGroup::ChocoChat => summary.choco_chat_anchors += 1,
+            F5SocialGroup::Note => summary.note_anchors += 1,
+            F5SocialGroup::Plaza => summary.plaza_anchors += 1,
+            _ => continue,
+        }
+        if matches!(
+            anchor.site,
+            F5AnchorSite::PacketRtti {
+                namespace: "CHOCOPacket"
+            }
+        ) {
+            summary.choco_packet_anchors += 1;
+        }
+        if anchor.wire_contract == F5WireContract::UnmeasuredWireContract {
+            summary.unmeasured_wire_anchors += 1;
+        }
+    }
+    summary
+}
+
 /// Opt-in local policy. `Default` disables all extended paths; the legacy
 /// `route` API remains available under its existing Schema 9 policy.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -102,6 +166,8 @@ const F5_MAX_INBOX_CAP: u16 = 100;
 const F5_MAX_SEATS: u16 = 256;
 pub const F5_ABUSE_EVENT_CAP: usize = 256;
 const MAX_F5_POLICY_BYTES: u64 = 4096;
+const F5_NOTE_PAGE_MAX: usize = 64;
+const F5_NOTE_SEARCH_MAX_BYTES: usize = 64;
 
 impl F5SocialPolicy {
     /// Load a bounded, strictly typed policy from a trusted local JSON file.
@@ -257,6 +323,19 @@ pub struct F5NoteInbox {
     pub unread: usize,
 }
 
+/// A local note row supplied by the storage owner. Expiry is a local policy
+/// timestamp; `None` means no expiry. This is not a KR wire payload.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F5NoteRecord {
+    pub note_id: u64,
+    pub recipient_id: i64,
+    pub sender_id: i64,
+    pub created_unix: i64,
+    pub expires_unix: Option<i64>,
+    pub unread: bool,
+    pub body: String,
+}
+
 impl F5NoteInbox {
     /// Create an empty inbox. A missing cap keeps this local runtime disabled.
     pub fn new<P: Borrow<F5SocialPolicy>>(policy: P, recipient_id: i64) -> F5Result<Self> {
@@ -351,6 +430,109 @@ impl F5NoteInbox {
     pub fn delete_all(&mut self) {
         self.messages = 0;
         self.unread = 0;
+    }
+
+    /// Remove notes expiring at or before `now_unix` and update both counts.
+    /// The storage owner must supply the authenticated account ID and its
+    /// complete set of rows from the same transaction as this inbox summary.
+    pub fn prune_expired(
+        &mut self,
+        policy: &F5SocialPolicy,
+        account_id: i64,
+        notes: &mut Vec<F5NoteRecord>,
+        now_unix: i64,
+    ) -> F5Result<usize> {
+        self.validate_note_rows(policy, account_id, notes)?;
+        let mut pruned_unread = 0;
+        notes.retain(|note| {
+            let keep = note.expires_unix.is_none_or(|expires| expires > now_unix);
+            pruned_unread += usize::from(!keep && note.unread);
+            keep
+        });
+        let pruned = self.messages - notes.len();
+        self.messages = notes.len();
+        self.unread -= pruned_unread;
+        Ok(pruned)
+    }
+
+    /// Return a page for the authenticated account, ordered by creation time
+    /// then note ID, oldest first. `offset` is zero based and `limit` is capped
+    /// at 64. The caller may prune expired rows in the same transaction before
+    /// listing them.
+    pub fn list_notes_page<'a>(
+        &self,
+        policy: &F5SocialPolicy,
+        account_id: i64,
+        notes: &'a [F5NoteRecord],
+        offset: usize,
+        limit: usize,
+    ) -> F5Result<Vec<&'a F5NoteRecord>> {
+        self.search_notes_page(policy, account_id, notes, "", offset, limit)
+    }
+
+    /// Page through case-sensitive body matches. An empty query lists all
+    /// notes; other queries are limited to 64 UTF-8 bytes. Offset and limit
+    /// apply after filtering, in the same order as [`Self::list_notes_page`].
+    pub fn search_notes_page<'a>(
+        &self,
+        policy: &F5SocialPolicy,
+        account_id: i64,
+        notes: &'a [F5NoteRecord],
+        query: &str,
+        offset: usize,
+        limit: usize,
+    ) -> F5Result<Vec<&'a F5NoteRecord>> {
+        self.validate_note_rows(policy, account_id, notes)?;
+        if query.len() > F5_NOTE_SEARCH_MAX_BYTES {
+            return Err(Error::InvalidLength.into());
+        }
+        if limit == 0 || offset >= notes.len() {
+            return Ok(Vec::new());
+        }
+        let mut matching: Vec<_> = notes
+            .iter()
+            .filter(|note| note.body.contains(query))
+            .collect();
+        matching.sort_unstable_by_key(|note| (note.created_unix, note.note_id));
+        Ok(matching
+            .into_iter()
+            .skip(offset)
+            .take(limit.min(F5_NOTE_PAGE_MAX))
+            .collect())
+    }
+
+    fn validate_note_rows(
+        &self,
+        policy: &F5SocialPolicy,
+        account_id: i64,
+        notes: &[F5NoteRecord],
+    ) -> F5Result<()> {
+        let cap = policy.note_inbox_cap.ok_or(F5Error::Disabled)?.get();
+        if cap > F5_MAX_INBOX_CAP {
+            return Err(F5Error::InvalidPolicy);
+        }
+        if account_id <= 0 || account_id != self.recipient_id {
+            return Err(Error::TargetUnavailable.into());
+        }
+        if notes.len() > usize::from(cap) || notes.len() != self.messages {
+            return Err(F5Error::InvalidTransition);
+        }
+        let mut ids = BTreeSet::new();
+        let mut unread = 0;
+        for note in notes {
+            if note.recipient_id != account_id {
+                return Err(Error::TargetUnavailable.into());
+            }
+            if !ids.insert(note.note_id) {
+                return Err(F5Error::InvalidTransition);
+            }
+            validate_chat_length(note.body.len())?;
+            unread += usize::from(note.unread);
+        }
+        if unread != self.unread {
+            return Err(F5Error::InvalidTransition);
+        }
+        Ok(())
     }
 }
 
