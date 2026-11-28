@@ -1,0 +1,801 @@
+{
+  "schema": "kre.f2-wine-probe-r5.v1",
+  "task": "Wave AB — p311",
+  "protocol": "docs/protocol/f2-wine-probe-r5.md",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r5 observations for KR client 00967 on local Rust service; startup and wire observations only. Gameplay rules, server authority, and completed-round semantics remain unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "wine": "wine-10.0-20260425 (CachyOS)",
+    "client_copy_sha256_both_roles": "5fcb696d0c36c3b5e161c6a63bf03588f62aedf602eeea7b61941b07e9d40b09",
+    "binary_manifest": {
+      "path": "local/cache/kr-bin/f2f3-probe-r4/bins.json",
+      "sha256": "dbe85b7b08d981a5d08bbd61c64c7fcc093f8bfbc0652f22a554c1eeed69a321",
+      "git_head": "eb1696a84f93e6f40fd779718130599e831dfece",
+      "kr_service_sha256": "59e3e18bee847631146316656f3fa6723072edf1e703952cbfb58031f735e0f3"
+    },
+    "raw_root": "local/runs/f2f3-wine-probe",
+    "analyzer": {
+      "script": "tools/kr_f2_f3_capture_analyzer.py",
+      "sha256": "682af0808166391c185250f3dae011d7f07d3b5512bec45c8de9bac41d7bd7d4"
+    },
+    "sources_per_run": [
+      "batch-summary.json",
+      "controller.jsonl",
+      "cleanup.json",
+      "capture-norm.jsonl",
+      "capture-analyzed.json",
+      "service/rust-events.jsonl"
+    ]
+  },
+  "batches": {
+    "r5c-capong": {
+      "batch_summary_sha256": "ceec1be0c9d870d93a486e3dfe6ca2886f37208afda5a7f62f75646a012288fc",
+      "runs": [
+        {
+          "run": "r5c-capong/Coloring01",
+          "map": "Coloring01",
+          "map_code": 213,
+          "status": "ok",
+          "window_sec": 8,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368386,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "2816a8c008e7cdbb9578499e68a7e16362a1d83fb449a92402162e3f6e303577",
+          "controller_sha256": "7840eeb694da43828a0b280be6fcc49ddc398337163c30ea5705554fdf8eee8a",
+          "rust_events_sha256": "0ccf3a84b01aa841f6f609ec4b5c73d1d2208b88f627ddd190f87bbb8d6ab43e",
+          "capture_norm_sha256": "8d013811ae40035cb141b1e0ad5f350b0305537438c7b24a568cd8ee729d0a8f",
+          "normalized_events": 139,
+          "tcp_frames": 135,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 3,
+            "C2S_15": 23,
+            "C2S_190": 4,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 9,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_170": 1,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "e99cdd6b521c5960d8675c8a3d9651f3f9f4635cb1174d55c84577fff6a0448b",
+          "analyzer_event_count": 139,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 2,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 2,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        },
+        {
+          "run": "r5c-capong/CAPong01",
+          "map": "CAPong01",
+          "map_code": 192,
+          "status": "ok",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368461,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "ef464d96bfc229f84c4413aa0c4b57a60b71ac6cab7d389a01636f249ae9e5c8",
+          "controller_sha256": "3cf5ce2da5ea1ac086dc59d2c3b327d72ad9aa53d9456b6b2fa732ba9ad8a223",
+          "rust_events_sha256": "527968c0d6d195eca69393658a24d02f5f839509f5f00ac0d4d0390da4491d18",
+          "capture_norm_sha256": "20fe353771d9327d92c6911963d424935173b9f9485b2019dd2f748359e20a14",
+          "normalized_events": 143,
+          "tcp_frames": 135,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 2,
+            "C2S_15": 31,
+            "C2S_190": 4,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_59": 1,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 6,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "088738a5c494f0273076b688c4626278114b50ffb27591dca8269731e79d46b2",
+          "analyzer_event_count": 143,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "r5d-f2modes": {
+      "batch_summary_sha256": "3677d764b73725f2605ba2eb89c219e8ef88d4dae0a21cf2f68215af8709d7eb",
+      "runs": [
+        {
+          "run": "r5d-f2modes/Zombie04",
+          "map": "Zombie04",
+          "map_code": 1143,
+          "status": "ok",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368151,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "4948a39eb2b58dd5918063809d0bdd41d165c7d1880479e130e009720e97eb23",
+          "controller_sha256": "bc3e11d18d1a8de38efb71c0fd4f0abce61b74e292b793f00f5a02487f53b696",
+          "rust_events_sha256": "d8ff17af1cc677301df6676589b74f6ee2226bc51e0acee3a2b69ab42fbd1e01",
+          "capture_norm_sha256": "32fa2539386725b2c052af6b2cbf15f2cf48dcead48060ee233b34b4e2d992b2",
+          "normalized_events": 136,
+          "tcp_frames": 128,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 2,
+            "C2S_15": 25,
+            "C2S_190": 4,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 6,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "4d18103469b0dfc6799abcc4292bdc2f92552fe19789c2cc378b942efba81362",
+          "analyzer_event_count": 136,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        },
+        {
+          "run": "r5d-f2modes/RescueET01",
+          "map": "RescueET01",
+          "map_code": 926,
+          "status": "ok",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368072,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "56ea429c7b0773ab32cf51e7ee964182f5625838c1b6c7eb268af4eb30262042",
+          "controller_sha256": "31150ae52af4e331d94a59aae92acba328011bcb02c7a0950a492aa238242450",
+          "rust_events_sha256": "5f94afdb82a5dd216cca0f114cd9551eb4a63bf7345f3c0d258076d0a4974bce",
+          "capture_norm_sha256": "90f9355d940a135fd27ec7a9959fa78247a70c7a561214b859a28e34d9abf7c0",
+          "normalized_events": 136,
+          "tcp_frames": 128,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 2,
+            "C2S_15": 25,
+            "C2S_190": 3,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 6,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_170": 1,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "540734b0100d1988eda17f4f77c8c2c835b633b8bc5fa32542b95603ede854ac",
+          "analyzer_event_count": 136,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        },
+        {
+          "run": "r5d-f2modes/CAhero01",
+          "map": "CAhero01",
+          "map_code": 94,
+          "status": "ok",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368230,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "74330a08b858cb5d841a6c7acb63d2eee89668ff9e2faea10914499597aa9a22",
+          "controller_sha256": "6e763187771e9f5fb96f8a770e75279be837bbce148b1a0d4d1e05497b4bdb27",
+          "rust_events_sha256": "c8e076140d210d3a87562ab934214eef27aca50cdbd071960e48c3943a2d0654",
+          "capture_norm_sha256": "700283557143a774443153215723a4724f634f678ec4401c042a93103c083c02",
+          "normalized_events": 137,
+          "tcp_frames": 129,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 3,
+            "C2S_15": 25,
+            "C2S_190": 3,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 6,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_170": 1,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "d7d387c735eebeb5ec3f5c84e19692cbf2c522cd02501258505e150ab47f1e7c",
+          "analyzer_event_count": 137,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        },
+        {
+          "run": "r5d-f2modes/Clover01",
+          "map": "Clover01",
+          "map_code": 204,
+          "status": "ok",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368229,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "8337c5b2c919e5ae0a96f16a2e84d77a5654c03cc6d3fb9c2fc7c0407c39a05b",
+          "controller_sha256": "f9fdf696c750d1afc7d5e3c3b96d38030a4d0f736c62b5ef8045c6bf369b5677",
+          "rust_events_sha256": "8eca15f1afd84df87506afb084e3b60deb00753afed911bfc6a85b5809cc32d0",
+          "capture_norm_sha256": "5553009cf352716e2ee2320a9ba6854973b0261b58b6911d4b3404a3ef8838a5",
+          "normalized_events": 138,
+          "tcp_frames": 131,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 3,
+            "C2S_15": 25,
+            "C2S_190": 4,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 6,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_170": 1,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "6231d65434b1a671e77056bcf2249d072936077e1c1bc45f5191411549a70c0d",
+          "analyzer_event_count": 138,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 3,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        },
+        {
+          "run": "r5d-f2modes/SnowyFields01",
+          "map": "SnowyFields01",
+          "map_code": 1045,
+          "status": "ok",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627368153,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "559f0ec63b892e6842191cd4e0be4e026d9e6549a6e5574755cbfddf48698b92",
+          "controller_sha256": "ed42b9f5a1d05832b4be9abb85ae828eb96e563c81c4da812bb01c750f27656d",
+          "rust_events_sha256": "da62838cb106f33f1cc9d6e4fe1c46c8b566ee1ce1137fee32fce0d619f25ef7",
+          "capture_norm_sha256": "83c34b699c0e81c7bb53862e138b91da064f9a651c51f8ecd18dad884c7038ea",
+          "normalized_events": 135,
+          "tcp_frames": 127,
+          "opcode_counts": {
+            "C2S_104": 1,
+            "C2S_127": 2,
+            "C2S_15": 25,
+            "C2S_190": 3,
+            "C2S_266": 2,
+            "C2S_528": 2,
+            "C2S_544": 6,
+            "C2S_549": 4,
+            "C2S_567": 2,
+            "C2S_585": 2,
+            "C2S_6": 2,
+            "C2S_67": 2,
+            "C2S_715": 6,
+            "C2S_741": 4,
+            "C2S_742": 2,
+            "C2S_744": 6,
+            "C2S_745": 6,
+            "C2S_81": 1,
+            "C2S_82": 1,
+            "C2S_87": 2,
+            "C2S_95": 1,
+            "C2S_96": 2,
+            "C2S_97": 1,
+            "C2S_99": 2,
+            "S2C_106": 4,
+            "S2C_110": 12,
+            "S2C_117": 5,
+            "S2C_121": 2,
+            "S2C_14": 2,
+            "S2C_153": 2,
+            "S2C_17": 2,
+            "S2C_196": 2,
+            "S2C_197": 2,
+            "S2C_238": 4,
+            "S2C_241": 2,
+            "S2C_291": 2,
+            "S2C_582": 2,
+            "S2C_86": 1,
+            "S2C_87": 1,
+            "S2C_91": 3
+          },
+          "capture_analyzed_sha256": "b2b739749852ea6600db3a714eb38cf375d54a7fee56be468c5f165d37079548",
+          "analyzer_event_count": 135,
+          "withheld_counts": [
+            {
+              "role": "A",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            },
+            {
+              "role": "B",
+              "opcode": 15,
+              "count": 4,
+              "body_lengths": [
+                31
+              ]
+            }
+          ]
+        },
+        {
+          "run": "r5d-f2modes/SnowyFields07",
+          "map": "SnowyFields07",
+          "map_code": 1051,
+          "status": "failed",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627367394,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "df3b12465569f6ce29716c010e2d6c1d94e502286ab110ae3fd0c4ee573fc044",
+          "controller_sha256": "a4c6412a733f138a712c85398f8046cd5814ecf9c0c227925fef4b8ab255d885",
+          "rust_events_sha256": "4510cab85e1523499a596712a980c17fd7668d96edad044fd9f2c31de504c7d9",
+          "normalized_events": null,
+          "tcp_frames": null,
+          "error": "controller exited non-zero before capture"
+        }
+      ]
+    },
+    "r5b-type107": {
+      "batch_summary_sha256": "b30a88c31329dd6050251e4fd40d392d12df7ea505c5a665d9c11838c8452576",
+      "runs": [
+        {
+          "run": "r5b-type107/PopcadeB01",
+          "map": "PopcadeB01",
+          "map_code": 910,
+          "status": "failed",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627367355,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "abc3aae42ae25ed9a746fab200cf34e40519eb3ceca7ec4ecbb252d2e266700a",
+          "controller_sha256": "9a71506e85622b320f46360c49aaa0b7a9112e238d849e40ce4a65ea0dd4c89f",
+          "rust_events_sha256": "dd77f5620caedb1a2eb8540881df544e5f3c3001fb079cb9cfc8a2d5bc087493",
+          "normalized_events": null,
+          "tcp_frames": null,
+          "error": "controller exited non-zero before capture",
+          "observed_phase": "r1-ready",
+          "map_menu_cleared": true,
+          "team_a_ready": true,
+          "client_start_button_observed": true,
+          "c2s_104_emitted": 1,
+          "s2c_238_count": 4,
+          "s2c_238_observation": "row_plus_41_equals_107",
+          "coop_one_team": 1,
+          "server_gate": "allow_coop_single_team_start pending",
+          "normalized_capture_available": false
+        },
+        {
+          "run": "r5b-type107/MonSnowBear07",
+          "map": "MonSnowBear07",
+          "map_code": 666,
+          "status": "failed",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627367461,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "d8094fc264f45566c6f4801f749dd13c7f366c558b55a55e129f1fd7641f5bb8",
+          "controller_sha256": "0baa967487f45b239b36d20c9325f31b4d5884e0ec0c848a74c8bdffbfac4d14",
+          "rust_events_sha256": "f5d48b3808e9aefc4266dd513012c6ed561c49ea4cb95ef6717b4e88f932f6b9",
+          "normalized_events": null,
+          "tcp_frames": null,
+          "error": "controller exited non-zero before capture",
+          "observed_phase": "r1-ready",
+          "map_menu_cleared": true,
+          "team_a_ready": true,
+          "client_start_button_observed": true,
+          "c2s_104_emitted": 1,
+          "s2c_238_count": 4,
+          "s2c_238_observation": "row_plus_41_equals_107",
+          "coop_one_team": 1,
+          "server_gate": "allow_coop_single_team_start pending",
+          "normalized_capture_available": false
+        },
+        {
+          "run": "r5b-type107/MonGolem01",
+          "map": "MonGolem01",
+          "map_code": 501,
+          "status": "failed",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627367355,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "abc3aae42ae25ed9a746fab200cf34e40519eb3ceca7ec4ecbb252d2e266700a",
+          "controller_sha256": "d1b7f25e1f6e7b26612a6be6d1de45b8b464ee906dafa6a46c2670304307605f",
+          "rust_events_sha256": "5ad10b9c855ab32ebf0ec295edc05e6d7129bdd294b4f792a7a9d9489fd28816",
+          "normalized_events": null,
+          "tcp_frames": null,
+          "error": "controller exited non-zero before capture",
+          "observed_phase": "r1-ready",
+          "map_menu_cleared": true,
+          "team_a_ready": true,
+          "client_start_button_observed": true,
+          "c2s_104_emitted": 1,
+          "s2c_238_count": 4,
+          "s2c_238_observation": "row_plus_41_equals_107",
+          "coop_one_team": 1,
+          "server_gate": "allow_coop_single_team_start pending",
+          "normalized_capture_available": false
+        },
+        {
+          "run": "r5b-type107/MonPen01",
+          "map": "MonPen01",
+          "map_code": 536,
+          "status": "failed",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627367422,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "828dca6baee645dfc0fc98590f0992b7d5c59e5360726ef6a6b9fca5dc2a1847",
+          "controller_sha256": "e7cf2bc1657aaafd3b0587b74010cd6e786f7cb50880f645b45ddd7b63906ac4",
+          "rust_events_sha256": "d8c4afdd04f757129ea4ed6ddd27f977ca6d4c05e9862ac463e77ec1de8a364f",
+          "normalized_events": null,
+          "tcp_frames": null,
+          "error": "controller exited non-zero before capture",
+          "observed_phase": "r1-ready",
+          "map_menu_cleared": true,
+          "team_a_ready": true,
+          "client_start_button_observed": true,
+          "c2s_104_emitted": 1,
+          "s2c_238_count": 4,
+          "s2c_238_observation": "row_plus_41_equals_107",
+          "coop_one_team": 1,
+          "server_gate": "allow_coop_single_team_start pending",
+          "normalized_capture_available": false
+        },
+        {
+          "run": "r5b-type107/Zzolman01",
+          "map": "Zzolman01",
+          "map_code": 1146,
+          "status": "failed",
+          "window_sec": 14,
+          "cleanup": {
+            "namespace_ended": true,
+            "scratch_removed": true,
+            "deleted_bytes": 4627367349,
+            "namespace_exit": 0
+          },
+          "cleanup_sha256": "5479dc59b3493595ed88fecf97e8843498b1a65da1c5aa239bc4a4972a71ab39",
+          "controller_sha256": "45d22faafdaab4409f151d9e21ac6d4ca4b873d2b4d780df6293534aa30f86af",
+          "rust_events_sha256": "8b0d513af0c5ba80d7f35ed8e464d79a8e07f05800c3f944a2131d5d6adbb38e",
+          "normalized_events": null,
+          "tcp_frames": null,
+          "error": "controller exited non-zero before capture",
+          "observed_phase": "r1-ready",
+          "map_menu_cleared": true,
+          "team_a_ready": true,
+          "client_start_button_observed": true,
+          "c2s_104_emitted": 1,
+          "s2c_238_count": 4,
+          "s2c_238_observation": "row_plus_41_equals_107",
+          "coop_one_team": 1,
+          "server_gate": "allow_coop_single_team_start pending",
+          "normalized_capture_available": false
+        }
+      ]
+    }
+  },
+  "aggregate": {
+    "started_ok": 7,
+    "pre_start_or_gate_stop": 6,
+    "capture_runs": 7,
+    "capture_tcp_frames": 913,
+    "capture_normalized_events": 964,
+    "cleanup_all_scratch_removed": true,
+    "cleanup_all_namespace_ended": true
+  },
+  "limits": [
+    "The seven started-ok results cover controller start, client load, peer distribution, and journal opening in the measured window; they do not establish gameplay completion or authority.",
+    "capture-analyzed.json labels sender/authority questions unknown and does not prove handler execution.",
+    "r5c CAPong01 is a successful started-ok run; map_choices >= 2 made that map selectable and removed the prior single-choice setup blocker.",
+    "SnowyFields07 stopped after r1-ready and before r1-start; no normalized capture was produced.",
+    "r5b-type107 observed client Start and C2S 104 after S2C 238 row_plus_41_equals_107 with COOP_ONE_TEAM=1, then stopped at the Rust single-team gate pending allow_coop_single_team_start; this is service behavior in this run, not original-server authority."
+  ]
+}
