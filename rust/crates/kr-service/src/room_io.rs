@@ -68,19 +68,26 @@ pub struct Config {
     /// Opt-in ninth diagnostic lobby actor for the full-room negative consumer.
     #[serde(default)]
     pub ninth_admission_probe: bool,
+    /// Optional diagnostic co-op room mode projected into 86/87/121 replies.
+    #[serde(default)]
+    pub(crate) diagnostic_coop_room_mode: Option<u8>,
 }
 impl Config {
     fn load_room_modes(&self) -> io::Result<Option<F2Modes>> {
-        Ok(self
+        let policy = self
             .f2_modes
             .as_ref()
             .map(room_modes::Policy::load)
             .transpose()?
-            .flatten()
-            .map(|policy| F2Modes {
-                policy: Arc::new(policy),
-                installed: None,
-            }))
+            .flatten();
+        if policy.is_none() && self.diagnostic_coop_room_mode.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(F2Modes {
+            policy: policy.map(Arc::new),
+            installed: None,
+            diagnostic_coop_room_mode: self.diagnostic_coop_room_mode,
+        }))
     }
 }
 #[derive(Deserialize)]
@@ -470,8 +477,9 @@ pub struct Runtime {
 }
 
 struct F2Modes {
-    policy: Arc<room_modes::Policy>,
+    policy: Option<Arc<room_modes::Policy>>,
     installed: Option<room_modes::adapter::RoomMode>,
+    diagnostic_coop_room_mode: Option<u8>,
 }
 /// Single-loss CP205 diagnostic lifecycle; preserved through final cleanup.
 /// A second loss during recovery fails closed, rather than claiming recovery.
@@ -538,6 +546,15 @@ pub fn load(
     actors: &HashMap<PlayerId, ActorProfile>,
     managed_template: bool,
 ) -> io::Result<Shared> {
+    if cfg
+        .diagnostic_coop_room_mode
+        .is_some_and(|mode| !wire::is_coop_diagnostic_room_mode(mode))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "unsupported diagnostic coop room mode",
+        ));
+    }
     let f2_modes = cfg.load_room_modes()?;
     if cfg.title.is_empty()
         || cfg.title.len() > 32
@@ -848,6 +865,7 @@ pub(crate) fn fork(
         f2_modes: source.f2_modes.as_ref().map(|f2| F2Modes {
             policy: f2.policy.clone(),
             installed: None,
+            diagnostic_coop_room_mode: f2.diagnostic_coop_room_mode,
         }),
         selected_map: 0,
         map_revision: 0,
@@ -902,7 +920,8 @@ pub(crate) fn preflight_create_mode(
     source
         .f2_modes
         .as_ref()
-        .map(|f2| f2.policy.room_mode(team))
+        .and_then(|f2| f2.policy.as_ref())
+        .map(|policy| policy.room_mode(team))
         .transpose()
         .map(Option::flatten)
 }
@@ -1038,6 +1057,12 @@ pub(crate) fn listing_row(shared: &Shared) -> io::Result<wire::ListingRow> {
     Ok(row)
 }
 impl Runtime {
+    fn diagnostic_coop_room_mode(&self) -> Option<u8> {
+        self.f2_modes
+            .as_ref()
+            .and_then(|f2| f2.diagnostic_coop_room_mode)
+    }
+
     fn has_f2_runtime(&self) -> bool {
         self.f2_modes
             .as_ref()
@@ -1152,11 +1177,11 @@ impl Runtime {
         self.body_opt(key).expect("validated room template")
     }
     fn check_create_mode(&self, team: wire::RoomTeamSelector) -> io::Result<()> {
-        if self
-            .f2_modes
-            .as_ref()
-            .is_some_and(|f2| f2.policy.has_create_override(team))
-        {
+        if self.f2_modes.as_ref().is_some_and(|f2| {
+            f2.policy
+                .as_ref()
+                .is_some_and(|policy| policy.has_create_override(team))
+        }) {
             // A candidate map can refine the rejection, never admit an F2 room.
             self.check_start_dispatch(team).map_err(err)?;
         }
@@ -1166,7 +1191,10 @@ impl Runtime {
         let Some(f2) = &self.f2_modes else {
             return Ok(());
         };
-        if f2.installed.is_none() && !f2.policy.checks_native_start() {
+        let Some(policy) = f2.policy.as_ref() else {
+            return Ok(());
+        };
+        if f2.installed.is_none() && !policy.checks_native_start() {
             return Ok(());
         }
         let map = self
@@ -1178,7 +1206,7 @@ impl Runtime {
             .ok_or("map_selection_context_unmeasured")?;
         let selected =
             wire::map117_selection(selected).map_err(|_| "map_selection_context_unmeasured")?;
-        f2.policy.check_start(team, &map, selected)
+        policy.check_start(team, &map, selected)
     }
     fn reply(&self, key: Template, body: Option<Vec<u8>>) -> Reply {
         packet(
@@ -2916,6 +2944,16 @@ impl Session {
                 } else {
                     reply
                 };
+                let reply = if let Some(mode) = r.diagnostic_coop_room_mode() {
+                    let payload = if opcode == 81 {
+                        wire::create86_room_mode(&reply.payload, mode)?
+                    } else {
+                        wire::join87_room_mode(&reply.payload, mode)?
+                    };
+                    Reply { payload, ..reply }
+                } else {
+                    reply
+                };
                 effects.push((
                     self.identity,
                     Runtime::member_batch(
@@ -3326,6 +3364,14 @@ impl Session {
                         relay.install(reservation);
                     }
                 }
+                let start_payload = if let Some(mode) = r.diagnostic_coop_room_mode() {
+                    let source = player_start
+                        .as_deref()
+                        .unwrap_or_else(|| r.body(Template::Start121));
+                    Some(wire::start121_room_mode(source, mode)?)
+                } else {
+                    player_start
+                };
                 for peer in Runtime::transport_representatives(next.members.values()) {
                     effects.push((
                         peer.key.identity,
@@ -3337,7 +3383,7 @@ impl Session {
                                 ("floor582".into(), r.reply(Template::Floor582, None)),
                                 (
                                     "start121".into(),
-                                    r.reply(Template::Start121, player_start.clone()),
+                                    r.reply(Template::Start121, start_payload.clone()),
                                 ),
                             ],
                         ),

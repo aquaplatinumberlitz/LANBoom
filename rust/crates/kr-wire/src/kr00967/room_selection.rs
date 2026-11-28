@@ -1,8 +1,15 @@
 //! CP226/227 room selection carriers. These bytes identify a requested public
 //! tuple; only the service can authorize its account, room, membership and epoch.
-use super::{encode_bytes, put, uint};
+use super::{decode_bytes, encode_bytes, put, uint};
 use crate::Width;
 use std::io;
+
+/// Room modes that take the one-team `(1, 1)` diagnostic threshold branch.
+pub const COOP_DIAGNOSTIC_ROOM_MODES: &[u8] = &[14, 16, 17, 19, 22, 32, 33, 39];
+
+pub fn is_coop_diagnostic_room_mode(mode: u8) -> bool {
+    COOP_DIAGNOSTIC_ROOM_MODES.contains(&mode)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JoinSelection {
@@ -38,6 +45,15 @@ pub fn create86_session(template: &[u8], session: u16) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
+pub fn create86_room_mode(template: &[u8], mode: u8) -> io::Result<Vec<u8>> {
+    if template.len() != 11 || uint(&template[..1], Width::U8)? != 0 {
+        return Err(io::Error::other("unsupported successful create86"));
+    }
+    let mut out = template.to_vec();
+    out[8..9].copy_from_slice(&put(u64::from(mode), Width::U8)?);
+    Ok(out)
+}
+
 /// CP227 successful87 binds session and slot, with the existing opaque tail.
 /// Client derives the selected room ID/title from its list row, not this body.
 pub fn join87_session(template: &[u8], slot: u8, session: u16) -> io::Result<Vec<u8>> {
@@ -46,6 +62,41 @@ pub fn join87_session(template: &[u8], slot: u8, session: u16) -> io::Result<Vec
     }
     let mut out = super::room::join87(template, slot)?;
     out[2..4].copy_from_slice(&put(u64::from(session), Width::U16)?);
+    Ok(out)
+}
+
+pub fn join87_room_mode(template: &[u8], mode: u8) -> io::Result<Vec<u8>> {
+    if template.len() != 7 || uint(&template[..1], Width::U8)? != 0 {
+        return Err(io::Error::other("unsupported successful join87"));
+    }
+    let mut out = template.to_vec();
+    out[4..5].copy_from_slice(&put(u64::from(mode), Width::U8)?);
+    Ok(out)
+}
+
+pub fn start121_room_mode(body: &[u8], mode: u8) -> io::Result<Vec<u8>> {
+    let map = super::start121_map_context(body)?;
+    let size = uint(&body[1..5], Width::U32)? as usize;
+    let stream_end = 5usize
+        .checked_add(size)
+        .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
+    if stream_end > body.len() {
+        return Err(io::Error::other("unsupported Start map/profile layout"));
+    }
+    let mut stream = decode_bytes(&body[5..stream_end])?;
+    let roomtype = 36usize
+        .checked_add(map.name.len())
+        .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
+    if roomtype >= stream.len() {
+        return Err(io::Error::other("unsupported Start map/profile layout"));
+    }
+    stream[roomtype] = mode;
+    let mut out = body[..5].to_vec();
+    out.extend(encode_bytes(&stream)?);
+    out.extend_from_slice(&body[stream_end..]);
+    if super::start121_map_context(&out)?.roomtype != mode {
+        return Err(io::Error::other("Start room mode projection mismatch"));
+    }
     Ok(out)
 }
 
@@ -125,6 +176,81 @@ mod tests {
         assert_eq!(uint(&projected[1..3], Width::U16).unwrap(), 2);
         assert_eq!(&projected[3..], &baseline[3..]);
         assert_eq!(create86_session(&baseline, 1).unwrap(), baseline);
+    }
+
+    #[test]
+    fn coop_room_mode_carriers_preserve_shape_and_patch_only_the_mode_byte() {
+        let create = [0x5a, 1, 2, 3, 4, 5, 6, 7, 0x52, 9, 10];
+        let join = [0x5a, 1, 2, 3, 0x52, 5, 6];
+        assert_eq!(create86_room_mode(&create, 8).unwrap(), create);
+        assert_eq!(join87_room_mode(&join, 8).unwrap(), join);
+        let projected_create = create86_room_mode(&create, 19).unwrap();
+        assert_eq!(&projected_create[..8], &create[..8]);
+        assert_eq!(&projected_create[9..], &create[9..]);
+        assert_eq!(uint(&projected_create[8..9], Width::U8).unwrap(), 19);
+        let projected_join = join87_room_mode(&join, 14).unwrap();
+        assert_eq!(&projected_join[..4], &join[..4]);
+        assert_eq!(&projected_join[5..], &join[5..]);
+        assert_eq!(uint(&projected_join[4..5], Width::U8).unwrap(), 14);
+    }
+
+    fn start_body(name: &[u8], roomtype: u8) -> Vec<u8> {
+        let rows = 43 + name.len();
+        let size = rows + 2 * 26;
+        let mut stream = vec![0; size];
+        stream[0] = 24;
+        stream[1..5].copy_from_slice(&((size - 5) as u32).to_le_bytes());
+        stream[26..28].copy_from_slice(&7u16.to_le_bytes());
+        stream[28..32].copy_from_slice(&(name.len() as u32).to_le_bytes());
+        stream[32..32 + name.len()].copy_from_slice(name);
+        let name_end = 32 + name.len();
+        stream[name_end..name_end + 4].copy_from_slice(&11u32.to_le_bytes());
+        stream[name_end + 4] = roomtype;
+        stream[rows - 5] = 2;
+        for slot in 0..2u8 {
+            let row = rows + usize::from(slot) * 26;
+            stream[row] = slot;
+            stream[row + 2] = slot;
+            stream[row + 3..row + 5].copy_from_slice(&u16::from(slot).to_le_bytes());
+        }
+        let mut body = put(0, Width::U8).unwrap();
+        body.extend(put(size as u64, Width::U32).unwrap());
+        body.extend(encode_bytes(&stream).unwrap());
+        body.extend([0; 18]);
+        body
+    }
+
+    #[test]
+    fn coop_start_room_mode_preserves_envelope_roster_and_prefix() {
+        let body = start_body(b"Factory07", 0);
+        assert_eq!(start121_room_mode(&body, 0).unwrap(), body);
+        let projected = start121_room_mode(&body, 19).unwrap();
+        let size = uint(&body[1..5], Width::U32).unwrap() as usize;
+        let before = decode_bytes(&body[5..5 + size]).unwrap();
+        let after = decode_bytes(&projected[5..5 + size]).unwrap();
+        assert_eq!(&before[..45], &after[..45]);
+        assert_eq!(&before[46..], &after[46..]);
+        assert_eq!(&projected[..5], &body[..5]);
+        assert_eq!(&projected[projected.len() - 18..], &body[body.len() - 18..]);
+        assert_eq!(
+            crate::kr00967::start121_map_context(&projected)
+                .unwrap()
+                .roomtype,
+            19
+        );
+    }
+
+    #[test]
+    fn coop_room_mode_carriers_reject_truncated_invalid_and_nonzero_results() {
+        assert!(create86_room_mode(&[0; 10], 19).is_err());
+        assert!(create86_room_mode(&[1; 11], 19).is_err());
+        assert!(join87_room_mode(&[0; 6], 19).is_err());
+        assert!(join87_room_mode(&[1; 7], 19).is_err());
+        let body = start_body(b"Factory07", 0);
+        assert!(start121_room_mode(&body[..body.len() - 1], 19).is_err());
+        let mut invalid = body;
+        invalid[0] = 1;
+        assert!(start121_room_mode(&invalid, 19).is_err());
     }
     #[test]
     fn guarded_deletion_matches_the_independently_native_accepted_input() {
