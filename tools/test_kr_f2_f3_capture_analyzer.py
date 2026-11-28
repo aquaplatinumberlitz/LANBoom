@@ -193,6 +193,82 @@ class CaptureAnalyzerTests(unittest.TestCase):
                 self.assertEqual(annotation["decode_status"], "truncated")
                 self.assertIn("error", annotation)
 
+    def test_wave_x_room_mode_86_87_offsets_are_bounded(self):
+        body86 = fields((1, 1), (0x1234, 2), (0xabcdef01, 4),
+                        (1, 1), (19, 1), (2, 1), (1, 1))
+        body87 = fields((1, 1), (0x1234, 2), (0xaa, 1),
+                        (19, 1), (1, 1), (1, 1))
+        rows = {(row["direction"], row["opcode"]): row for row in self.report(capture(
+            event(86, "S2C", "server", payload_hex=body86.hex()),
+            event(87, "S2C", "server", payload_hex=body87.hex()),
+        ))["opcodes"]}
+        self.assertEqual(rows["S2C", 86]["frame_annotations"][0]["summary"], {
+            "opaque": 0xabcdef01, "policy": 1, "result": 1,
+            "room_mode": 19, "session": 0x1234, "slot": 2, "tail_bool": True,
+        })
+        self.assertEqual(rows["S2C", 87]["frame_annotations"][0]["summary"], {
+            "policy": 1, "result": 1, "room_mode": 19,
+            "session": 0x1234, "tail_bool": True,
+        })
+        self.assertEqual(rows["S2C", 86]["frame_candidate"]["static_provenance"]["issue"], "#851")
+        self.assertEqual(rows["S2C", 87]["frame_candidate"]["static_provenance"]["issue"], "#851")
+
+    def test_wave_x_win_rule_and_f4_b1_anchors(self):
+        records = [
+            event(110, "S2C", "server"), event(132, payload_hex=""),
+            event(153, "S2C", "server"), event(155, "S2C", "server"),
+            event(156, "S2C", "server"), event(165, "S2C", "server"),
+            event(170, "S2C", "server"),
+            event(196, "S2C", "server"), event(197, "S2C", "server"),
+            event(198, "S2C", "server"),
+            event(23, "S2C", "server"), event(573), event(297, "S2C", "server"),
+            event(38), event(109), event(519), event(535),
+            event(229, "S2C", "server"), event(235, "S2C", "server"),
+            event(201), event(702), event(548), event(69),
+        ]
+        rows = {(row["direction"], row["opcode"]): row
+                for row in self.report(capture(*records))["opcodes"]}
+        for key in (("S2C", 110), ("C2S", 132), ("S2C", 153), ("S2C", 155),
+                    ("S2C", 156), ("S2C", 165), ("S2C", 170),
+                    ("S2C", 196), ("S2C", 197), ("S2C", 198)):
+            with self.subTest(key=key):
+                candidate = rows[key]["frame_candidate"]
+                self.assertEqual(candidate["static_provenance"]["issue"], "#852")
+        for key in (("S2C", 23), ("C2S", 573), ("S2C", 297), ("C2S", 38),
+                    ("C2S", 109), ("C2S", 519), ("C2S", 535), ("S2C", 229),
+                    ("S2C", 235), ("C2S", 201), ("C2S", 702), ("C2S", 548),
+                    ("C2S", 69)):
+            with self.subTest(key=key):
+                self.assertEqual(rows[key]["frame_candidate"]["static_provenance"]["issue"], "#857")
+
+    def test_wave_x_f4_b1_decoders_and_string_redaction(self):
+        body519 = fields((7, 1), (2, 1), (0x12345678, 4), (6, 2)) + b"SECRET"
+        records = [
+            event(297, "S2C", "server", payload_hex=fields((1, 1)).hex()),
+            event(573, payload_hex=fields((7, 1)).hex()),
+            event(109, payload_hex=fields((1, 1)).hex()),
+            event(519, payload_hex=body519.hex()),
+        ]
+        report = self.report(capture(*records))
+        rows = {(row["direction"], row["opcode"]): row for row in report["opcodes"]}
+        self.assertEqual(rows["S2C", 297]["frame_annotations"][0]["summary"], {"ok": 1})
+        self.assertEqual(rows["C2S", 573]["frame_annotations"][0]["summary"], {"local_index": 7})
+        self.assertEqual(rows["C2S", 109]["frame_annotations"][0]["summary"], {"value": 1})
+        self.assertEqual(rows["C2S", 519]["frame_annotations"][0]["summary"], {
+            "index": 7, "slot": 2, "token": 0x12345678, "string_length": 6,
+        })
+        self.assertNotIn("SECRET", analyzer.render_report(report))
+
+    def test_wave_x_new_decoders_fail_closed_on_truncation(self):
+        for direction, opcode in (("S2C", 86), ("S2C", 87), ("S2C", 297),
+                                  ("C2S", 573), ("C2S", 109), ("C2S", 519)):
+            with self.subTest(direction=direction, opcode=opcode):
+                annotation = analyzer.classify_frame(direction, opcode, "")
+                self.assertEqual(annotation["decode_status"], "truncated")
+                self.assertIn("error", annotation)
+        bad = analyzer.classify_frame("S2C", 297, fields((2, 1)).hex())
+        self.assertEqual(bad["decode_status"], "out_of_range")
+
     def test_wave_m_truncated_frames_are_annotated_without_crashing(self):
         records = [
             event(204, "S2C", "server", payload_hex="00"),
