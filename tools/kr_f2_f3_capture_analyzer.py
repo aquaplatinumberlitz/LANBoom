@@ -4,6 +4,11 @@ Report sender patterns, static anchors and bounded candidate frame summaries.
 In normalized events, payload_hex is the TCP body after framing and opcode
 removal, with KR typed fields still encoded. Raw bytes, strings and notes are
 not printed by the frame annotation.
+
+For S2C 730 and C2S 763, an optional choco_subtype is the selector supplied
+by the capture normalizer; the body starts at the selected reader's fields.
+An optional messenger_system_id labels a separately identified CNM function
+body. It is not inferred from a CHOCO selector, TCP opcode or CNM marker.
 """
 
 import argparse
@@ -33,10 +38,11 @@ CASE_OFFSET = 20
 MAX_CANDIDATE_BODY = 65_536
 MAX_FRAME_SAMPLES = 8  # Per direction/opcode in the combined report.
 MAX_DIAGNOSTIC_STRING = 4096
+MAX_EVENT_CELL_SAMPLES = 8
 ROOM_SLOT_LIMIT = 26  # Measured room-manager bound (CP020).
 KR_UINT_MASK = {1: 0x5a, 2: 0xa569, 4: 0x96ca5395, 8: 0x71b18589}
 WAVE_M_IDB_SHA256 = "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1"
-PVE_OBSERVED_IDB_SHA256 = "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27"
+ALTERNATE_IDB_SHA256 = "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27"
 WAVE_M_PROTOCOLS = {
     "F2": ("#810", "docs/protocol/f2-bula-tail-and-mode-wire-re.md"),
     "F3": ("#811", "docs/protocol/f3-pve-monaction-wire-re.md"),
@@ -58,10 +64,46 @@ WAVE_M_PROTOCOLS = {
     "wave_aa_pve": ("#881", "docs/protocol/f3-pve-monaction-204-authority-re.md"),
     "wave_ab_round": ("#884", "docs/protocol/f2-special-mode-inround-wire-re.md"),
     "wave_ab_shop": ("#885", "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md"),
+    "f5_choco_commands": ("#889", "docs/protocol/f5-choco-chat-friend-guild-commands-re.md"),
+    "f6_event_triggers": ("#896", "docs/protocol/f6-event-trigger-and-reward-wire-re.md"),
 }
-WAVE_AA_AB_KEYS = ("wave_aa_result", "wave_aa_mypage", "wave_aa_pve", "wave_ab_round", "wave_ab_shop")
+EVIDENCE_REFERENCE_KEYS = (
+    "wave_aa_result", "wave_aa_mypage", "wave_aa_pve", "wave_ab_round", "wave_ab_shop",
+    "f5_choco_commands", "f6_event_triggers",
+)
 
 CUSTOMMAP_SUBTYPES = tuple(range(19, 31)) + tuple(range(32, 39))
+CHOCO_SELECTOR_FRAMES = {("S2C", 730), ("C2S", 763)}
+
+# Reader gates overlap. The selector alone need not identify the class.
+CHOCO_LAYOUTS = {
+    "chat": ("P_CHOCO_CHATMSG", (0, 3, 4), "0x4d5f20", "0x4d5ef0"),
+    "guild_chat": ("P_CHOCO_GUILDCHATMSG", (1, 4, 5), "0x4d6090", "0x4d6040"),
+    "shout": ("P_CHOCO_SHOUTMSG", (2, 5, 6), "0x4d62d0", "0x4d61e0"),
+    "whisper": ("P_CHOCO_WHISPERMSG", (3, 6, 7), "0x4d6500", "0x4d64b0"),
+    "team_chat": ("P_CHOCO_TEAMCHATMSG", (), "0x4d66a0", "0x4d6670"),
+    "event": ("P_RES_CHOCO_EVENT", (0,), "0x4d67a0", "0x4d6750"),
+}
+MESSENGER_COMMANDS = {
+    0x4001: ("friend_list", "0xa52120 / 0xa521d0"),
+    0x4002: ("friend_info", "0xa3b1d0"),
+    0x4003: ("friend_add_request", "0xa529a0 / 0xa46970"),
+    0x4004: ("friend_accept", "0xa52d60"),
+    0x4005: ("friend_block", "0xa53050"),
+    0x4008: ("friend_remove_or_category_delete", "0xa540f0"),
+    0x6001: ("note_box", "0xa55ac0"),
+    0x6002: ("note_send", "0xa56040 / 0xa560b0 / 0xa56210"),
+    0x6003: ("note_process_read_or_delete", "0xa56960 / 0xa56af0"),
+    0x6004: ("note_info", "0xa56c90 / 0xa3f7d0"),
+    0x6005: ("note_box2", "0xa3b1d0"),
+    0x6006: ("note_accuse", "0xa3b1d0"),
+    0x7003: ("guild_list", "0xa57fd0 / 0xa42180 / 0xa41df0"),
+}
+F6_LOBBY_STATUS_KEYS = {
+    418: {0: "PowerUpKitFail", 2: "PowerUpKitInvenFull", 3: "PowerUpKitUnlimitedFull"},
+    419: {0: "InstanceRewardFail", 2: "InstanceRewardInvenFail",
+          3: "InstanceRewardUnlimitedFull", 4: "InstanceRewardFull"},
+}
 
 # Wire opcodes for the nondefault entries listed in #811, not Hex-Rays cases.
 # 182 is absent; 204 uses the object sync fallback instead of this table.
@@ -157,19 +199,21 @@ FRAME_ANCHORS = {
     ("C2S", 229): ("wave_ab_round", "coloring_component_command", "0x639350 / 0x6383f0"),
     ("C2S", 231): ("wave_ab_round", "capong_component_command", "0x6a46a0 / 0x6a4760"),
     ("C2S", 256): ("wave_ab_round", "superfighter_component_command", "0xfce820 / 0xfce950"),
-    # #858 F6/F7 event and CustomMap dispatch anchors. PCRoomBenefit is
-    # intentionally outside this event anchor set.
-    ("S2C", 553): ("f6_f7_events", "f6_event_553_header", "0xe69d80"),
-    ("S2C", 418): ("f6_f7_events", "f6_lobby_418_header", "0xd852c0"),
-    ("S2C", 419): ("f6_f7_events", "f6_lobby_419_header", "0xd852c0"),
-    ("C2S", 174): ("f6_f7_events", "f6_event_claim", "0x1164c10"),
+    # #896 allowlist of F6 routes; there is no PCRoomBenefit route or fallback.
+    ("S2C", 553): ("f6_event_triggers", "f6_event_553_header", "0xe5d9a3 -> 0xe69d80"),
+    ("S2C", 418): ("f6_event_triggers", "f6_lobby_418_header", "0xd6af29 -> 0xd847c0"),
+    ("S2C", 419): ("f6_event_triggers", "f6_lobby_419_header", "0xd6af3b -> 0xd852c0"),
+    ("S2C", 321): ("f6_event_triggers", "f6_event_trigger", "0xe5d9b5 -> 0xe6aa90"),
+    ("C2S", 174): ("f6_event_triggers", "f6_event_claim", "0xe6ac00 -> 0x1164c10 / 0xe101f0"),
     ("C2S", 666): ("f6_f7_events", "custommap_type_666", "0x5a3bf0"),
     # #866 CLobbySquareStage packet range and CHOCO messenger routes.
     **{("S2C", opcode): ("f5_plaza_messenger", "lobby_square_stage_packet",
                           "0x82a530") for opcode in range(496, 645) if opcode != 553},
-    ("S2C", 730): ("f5_plaza_messenger", "chocoman_outer_packet", "0x98a4e0"),
+    ("S2C", 730): ("f5_choco_commands", "chocoman_outer_packet", "0x98a4e0"),
     ("S2C", 763): ("f5_plaza_messenger", "chocoman_messenger_packet", "0x98a4e0"),
-    ("C2S", 259): ("f5_plaza_messenger", "chocoman_team_chat", "0x4d6670"),
+    ("C2S", 763): ("f5_choco_commands", "chocoman_send_packet", "0x98a4e0 / 0x98a9d0"),
+    ("C2S", 259): ("f5_choco_commands", "chocoman_team_chat", "0x4d6670"),
+    ("C2S", 614): ("f5_choco_commands", "guild_notice", "0x10d00f0 / 0x10d3790 / 0x10d38a0"),
 }
 
 FRAME_PROTOCOLS = {
@@ -227,16 +271,18 @@ FRAME_PROTOCOLS = {
     ("C2S", 702): ("f4_entry",),
     ("C2S", 548): ("f4_entry",),
     ("C2S", 69): ("f4_entry",),
-    ("S2C", 418): ("f6_f7_events",),
-    ("S2C", 419): ("f6_f7_events",),
-    ("C2S", 174): ("f6_f7_events",),
+    ("S2C", 418): ("f6_f7_events", "f6_event_triggers"),
+    ("S2C", 419): ("f6_f7_events", "f6_event_triggers"),
+    ("S2C", 321): ("f6_f7_events", "f6_event_triggers"),
+    ("C2S", 174): ("f6_f7_events", "f6_event_triggers"),
     ("C2S", 666): ("f6_f7_events",),
     **{("S2C", opcode): ("f5_plaza_messenger",) for opcode in range(496, 645)
        if opcode != 553},
-    ("S2C", 730): ("f5_plaza_messenger",),
+    ("S2C", 730): ("f5_plaza_messenger", "f5_choco_commands"),
     ("S2C", 763): ("f5_plaza_messenger",),
-    ("C2S", 259): ("f5_plaza_messenger",),
-    ("S2C", 553): ("f6_f7_events", "f5_plaza_messenger"),
+    ("C2S", 763): ("f5_plaza_messenger", "f5_choco_commands"),
+    ("C2S", 259): ("f5_plaza_messenger", "f5_choco_commands"),
+    ("S2C", 553): ("f6_f7_events", "f5_plaza_messenger", "f6_event_triggers"),
     ("S2C", 23): ("f4_entry", "f4_handshake"),
     ("C2S", 535): ("f4_entry", "f4_handshake", "wave_ab_shop"),
     ("S2C", 229): ("f4_entry", "f4_handshake", "wave_ab_shop"),
@@ -252,11 +298,7 @@ HEX = re.compile(r"[0-9a-fA-F]*")
 PRIVATE_TEXT = re.compile(
     r"/home/|/Users/|ocid" r"1\.|\bBEGIN[ \t]+[^\r\n]*PRIVATE[ \t]+KEY\b", re.IGNORECASE
 )
-LOCAL_IPV4 = re.compile(
-    r"(?<![0-9.])(?:10\.[0-9]{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168|198\.1[89]"
-    r"|127\.[0-9]{1,3}|169\.254|100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))"
-    r"(?:\.[0-9]{1,3}){2}(?![0-9]|\.[0-9])"
-)
+IPV4_LITERAL = re.compile(r"(?<![0-9.])[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![0-9]|\.[0-9])")
 IPV6_LITERAL = re.compile(
     r"(?<![\w:])[a-f0-9:]*:[a-f0-9:]*(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3})?(?![\w:])",
     re.IGNORECASE,
@@ -270,8 +312,10 @@ class Event:
     sender_role: str
     ts_ms: int
     map_name: str | None
-    # Retained only for candidate opcodes and never emitted in a report.
+    # Retained only for candidate frames or explicit CNM IDs and never emitted.
     payload_hex: str = field(default="", repr=False, compare=False)
+    choco_subtype: int | None = None
+    messenger_system_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -314,8 +358,15 @@ def parse_event(record, label):
     for field in ("map_name", "note"):
         if field in record and not isinstance(record[field], str):
             raise ValueError(f"{label}: {field} must be a string")
+    for field in ("choco_subtype", "messenger_system_id"):
+        if field in record and type(record[field]) is not int:
+            raise ValueError(f"{label}: {field} must be an integer")
+    subtype, system_id = record.get("choco_subtype"), record.get("messenger_system_id")
+    if subtype is not None and ((direction, opcode) not in CHOCO_SELECTOR_FRAMES or system_id is not None):
+        raise ValueError(f"{label}: choco_subtype requires a CHOCO selector frame")
     return Event(direction, opcode, role, timestamp, record.get("map_name"),
-                 payload if frame_anchor(direction, opcode) else "")
+                 payload if frame_anchor(direction, opcode) or system_id is not None else "",
+                 subtype, system_id)
 
 
 def parse_capture(raw, label="capture"):
@@ -630,14 +681,125 @@ def _decode_packet535(payload):
 
 def _decode_553(payload):
     reader = FrameReader(payload)
-    return _finish(reader, {"prefix": reader.u8(), "sub_op": reader.u16(),
-                            "tail_byte": reader.u8()})
+    kind, value, phase_byte = reader.u8(), reader.u16(), reader.u8()
+    summary = {"prefix": kind, "sub_op": value, "tail_byte": phase_byte}
+    if kind in (1, 2):
+        kind_name = "Lucci" if kind == 1 else "Exp"
+        phase = "start" if phase_byte == 1 else "end"
+        summary.update(event_kind=kind_name, phase=phase,
+                       ui_key=f"LuckyEvent{phase.title()}Msg_{kind_name}")
+    return _finish(reader, summary)
 
 
-def _decode_418_419(payload):
+def _decode_418_419(payload, opcode):
     reader = FrameReader(payload)
-    return _finish(reader, {"prefix": reader.u8(), "sub_op": reader.u16(),
-                            "header_value": reader.u32()}, allow_tail=True)
+    group, status, key = reader.u8(), reader.u16(), reader.u32()
+    summary = {"prefix": group, "sub_op": status, "header_value": key}
+    status_keys = F6_LOBBY_STATUS_KEYS[opcode]
+    if status in status_keys:
+        summary["ui_key"] = status_keys[status]
+    has_tail_reader = status not in status_keys if opcode == 418 else status == 1
+    if has_tail_reader:
+        # Catalog lookup (and, for 419, stage state) may skip the reader.
+        if not reader.remaining:
+            return {**summary, "decode_status": "opaque_static_layout"}
+        summary["extra"] = reader.u32()
+        summary["string_length"] = _bounded_string(reader)
+        return _finish(reader, summary)
+    # Keep the earlier header diagnostic for unconsumed bytes on these branches.
+    return _finish(reader, summary, allow_tail=True)
+
+
+def _read_event_trigger_prefix(reader):
+    auxiliary_a, auxiliary_b, event_id = reader.u8(), reader.u8(), reader.u16()
+    if auxiliary_a > 24 or event_id > 334:
+        raise FrameDecodeError("out_of_range", "event trigger exceeds auxiliary_a or event_id guard")
+    return {"auxiliary_a": auxiliary_a, "auxiliary_b": auxiliary_b, "event_id": event_id}
+
+
+def _decode_321(payload):
+    reader = FrameReader(payload)
+    summary = _read_event_trigger_prefix(reader)
+    # Any further reads and the send decision depend on the stage entity.
+    return _finish(reader, {**summary, "decode_status": "opaque_static_layout"}, allow_tail=True)
+
+
+def _decode_174(payload):
+    reader = FrameReader(payload)
+    # The documented writer copies the guarded values from the 321 handler.
+    summary = _read_event_trigger_prefix(reader)
+    x, y, count = reader.u16(), reader.u16(), reader.u16()
+    if count > (MAX_CANDIDATE_BODY - 10) // 4:
+        raise FrameDecodeError("out_of_range", "event cell count exceeds bounded body size")
+    cells = FrameReader(reader.read(4 * count))
+    samples = [{"y_cell": cells.u16(), "x_cell": cells.u16()}
+               for _ in range(min(count, MAX_EVENT_CELL_SAMPLES))]
+    return _finish(reader, {**summary, "x": x, "y": y, "pair_count": count, "cell_samples": samples})
+
+
+def _decode_choco_layout(payload, layout, direction):
+    reader = FrameReader(payload)
+    name, _, receive, send = CHOCO_LAYOUTS[layout]
+    summary = {"packet_class": name, "layout_locator": receive if direction == "S2C" else send}
+    if layout == "event":
+        flags = [reader.u8(), reader.u8()]
+        if any(flag > 1 for flag in flags):
+            raise FrameDecodeError("out_of_range", "CHOCO event flags must be 0 or 1")
+        summary["flags"] = flags
+    elif layout == "shout":
+        reader.read(4)
+        count = reader.u8()
+        if not 1 <= count <= 3:
+            raise FrameDecodeError("out_of_range", "CHOCO shout count must be 1 through 3")
+        summary["entry_count"] = count
+        summary["string_lengths"] = [_bounded_string(reader) for _ in range(count)]
+    else:
+        summary["string_lengths"] = [_bounded_string(reader) for _ in range(2 if layout == "whisper" else 1)]
+        if layout == "guild_chat":
+            reader.read(4)  # Unnamed scalar; it may identify the guild.
+    return _finish(reader, summary)
+
+
+def _decode_choco(payload, direction, subtype):
+    if subtype is None:
+        return {"body_length": len(payload), "decode_status": "opaque_static_layout"}
+    if type(subtype) is not int or not 0 <= subtype <= 7:
+        raise FrameDecodeError("out_of_range", "CHOCO subtype must be 0 through 7")
+    if direction == "S2C" and subtype == 0:
+        # The 730 dispatcher routes selector 0 to the event handler (0x98a620).
+        return {"choco_subtype": subtype, **_decode_choco_layout(payload, "event", direction)}
+    matches, errors = [], []
+    for layout, (_, gates, _, _) in CHOCO_LAYOUTS.items():
+        if subtype not in gates or layout == "event":
+            continue
+        try:
+            matches.append(_decode_choco_layout(payload, layout, direction))
+        except FrameDecodeError as exc:
+            errors.append(exc)
+    if len(matches) == 1:
+        return {"choco_subtype": subtype, **matches[0]}
+    if matches:
+        return {"choco_subtype": subtype, "body_length": len(payload),
+                "candidate_classes": [match["packet_class"] for match in matches],
+                "decode_status": "opaque_static_layout"}
+    # A second reader for an overlapping gate can fail before the first one.
+    if errors and all(exc.tag == errors[0].tag for exc in errors):
+        raise errors[0]
+    if errors:
+        raise FrameDecodeError("error", "no complete CHOCO layout matches the subtype")
+    raise FrameDecodeError("out_of_range", "no CHOCO layout for this direction and subtype")
+
+
+def _decode_guild_notice(payload):
+    reader = FrameReader(payload)
+    command = reader.u8()
+    if command not in (1, 2, 3, 4):
+        raise FrameDecodeError("out_of_range", "guild notice command must be 1 through 4")
+    reader.read(4 if command == 2 else 8)
+    summary = {"subcommand": command}
+    if command in (2, 4):
+        summary["string_lengths"] = [_bounded_string(reader), _bounded_string(reader)]
+    return _finish(reader, summary)
 
 
 def _decode_519_prefix(payload):
@@ -913,29 +1075,34 @@ def _decode_199(payload):
 def _protocol_reference(key):
     issue, path = WAVE_M_PROTOCOLS[key]
     reference = {"issue": issue, "protocol": path}
-    if key in WAVE_AA_AB_KEYS:
+    if key in EVIDENCE_REFERENCE_KEYS:
         reference["evidence"] = "docs/evidence/content/" + Path(path).stem + ".json"
-    if key == "wave_aa_pve":
-        # #881 used an alternate IDB; do not attribute it solely to the pin.
+    if key in ("wave_aa_pve", "f6_event_triggers"):
+        # #881 and #896 apply to the alternate IDB, which did not match the pin.
         reference.update({
             "idb_sha256_expected": WAVE_M_IDB_SHA256,
-            "idb_sha256_observed": PVE_OBSERVED_IDB_SHA256,
+            "idb_sha256_observed": ALTERNATE_IDB_SHA256,
             "idb_identity_status": "mismatch_expected_pin",
         })
     return reference
 
 
-def _frame_provenance(feature, locator, direction, opcode):
+def _frame_provenance(feature, locator, direction=None, opcode=None):
+    reference = _protocol_reference(feature)
     provenance = {
-        **_protocol_reference(feature),
+        **reference,
         "build": "KR00967", "source": "kr_static", "status": "candidate_unmeasured",
         "locator": locator,
-        "idb_sha256": PVE_OBSERVED_IDB_SHA256 if feature == "wave_aa_pve" else WAVE_M_IDB_SHA256,
+        "idb_sha256": reference.get("idb_sha256_observed", WAVE_M_IDB_SHA256),
     }
     if keys := FRAME_PROTOCOLS.get((direction, opcode)):
         provenance["references"] = [_protocol_reference(key) for key in keys]
     if (direction, opcode) == ("C2S", 666):
         provenance["custommap_subtypes"] = list(CUSTOMMAP_SUBTYPES)
+    if feature == "f6_event_triggers":
+        provenance["excluded_by_policy"] = ["PCRoomBenefit"]
+        if opcode in (321, 174):
+            provenance["trigger_route"] = "S2C 321 -> C2S 174 if an entity accepts"
     return provenance
 
 
@@ -1383,7 +1550,31 @@ def _decode_stage(payload, opcode):
     return summary
 
 
-def classify_frame(direction, opcode, payload_hex):
+def classify_messenger_command(system_id, payload_hex):
+    """Identify a normalized CNM command without guessing its containing frame."""
+    command = MESSENGER_COMMANDS.get(system_id) if type(system_id) is int else None
+    feature = "f5_choco_commands"
+    annotation = {
+        "feature": feature, "classification": "messenger_system_command",
+        "source": "kr_static", "status": "candidate_unmeasured",
+        "static_status": "candidate_unmeasured",
+        "static_provenance": _frame_provenance(feature, command[1] if command else "0xa3b1d0"),
+    }
+    try:
+        if command is None:
+            raise FrameDecodeError("out_of_range", "Messenger system ID is not documented")
+        size = len(_frame_payload(payload_hex))
+        # These system IDs and client object layouts do not pin the wire
+        # variant or command envelope. Keep the normalized body opaque.
+        annotation.update(decode_status="opaque_static_layout",
+                          summary={"messenger_system_id": system_id, "command": command[0],
+                                   "body_length": size})
+    except FrameDecodeError as exc:
+        annotation.update(decode_status=exc.tag, error=str(exc))
+    return annotation
+
+
+def classify_frame(direction, opcode, payload_hex, *, choco_subtype=None):
     """Return a bounded candidate annotation for a normalized TCP body.
 
     The result intentionally distinguishes static provenance from runtime
@@ -1422,7 +1613,17 @@ def classify_frame(direction, opcode, payload_hex):
         elif (direction, opcode) == ("S2C", 553):
             annotation["summary"] = _decode_553(payload)
         elif (direction, opcode) in (("S2C", 418), ("S2C", 419)):
-            annotation["summary"] = _decode_418_419(payload)
+            annotation["summary"] = _decode_418_419(payload, opcode)
+        elif (direction, opcode) == ("S2C", 321):
+            annotation["summary"] = _decode_321(payload)
+        elif (direction, opcode) == ("C2S", 174):
+            annotation["summary"] = _decode_174(payload)
+        elif (direction, opcode) in CHOCO_SELECTOR_FRAMES:
+            annotation["summary"] = _decode_choco(payload, direction, choco_subtype)
+        elif (direction, opcode) == ("C2S", 259):
+            annotation["summary"] = _decode_choco_layout(payload, "team_chat", direction)
+        elif (direction, opcode) == ("C2S", 614):
+            annotation["summary"] = _decode_guild_notice(payload)
         elif (direction, opcode) == ("C2S", 573):
             annotation["summary"] = _decode_u8_exact(payload, "local_index")
         elif (direction, opcode) == ("C2S", 109):
@@ -1660,21 +1861,29 @@ def analyze_captures(host_a, host_b=None, *, evidence):
     for direction, opcode in sorted(set().union(*groups.values())):
         observations, roles = {}, {}
         frame_annotations = []
+        known_frame = frame_anchor(direction, opcode)
         for name, group in groups.items():
             observations[name], roles[name] = summarize_maps(group.get((direction, opcode), {}))
         for name, group in groups.items():
             for events in group.get((direction, opcode), {}).values():
-                for event in events[:MAX_FRAME_SAMPLES]:
-                    if frame_anchor(direction, opcode):
-                        annotation = classify_frame(direction, opcode, event.payload_hex)
-                        if annotation is not None:
-                            frame_annotations.append({
-                                **annotation, "capture": name, "map_name": event.map_name,
-                                "sender_role": event.sender_role, "ts_ms": event.ts_ms,
-                            })
-                if len(frame_annotations) >= MAX_FRAME_SAMPLES:
+                for event in events:
+                    if event.messenger_system_id is not None:
+                        annotation = classify_messenger_command(event.messenger_system_id, event.payload_hex)
+                        annotation["direction"] = direction
+                    elif known_frame:
+                        annotation = classify_frame(direction, opcode, event.payload_hex,
+                                                    choco_subtype=event.choco_subtype)
+                    else:
+                        continue
+                    frame_annotations.append({
+                        **annotation, "capture": name, "map_name": event.map_name,
+                        "sender_role": event.sender_role, "ts_ms": event.ts_ms,
+                    })
+                    if len(frame_annotations) == MAX_FRAME_SAMPLES:
+                        break
+                if len(frame_annotations) == MAX_FRAME_SAMPLES:
                     break
-            if len(frame_annotations) >= MAX_FRAME_SAMPLES:
+            if len(frame_annotations) == MAX_FRAME_SAMPLES:
                 break
         row = {
             "direction": direction,
@@ -1718,15 +1927,14 @@ def validate_output(value):
         for item in value:
             validate_output(item)
     elif isinstance(value, str):
-        if PRIVATE_TEXT.search(value) or LOCAL_IPV4.search(value):
+        if PRIVATE_TEXT.search(value) or IPV4_LITERAL.search(value):
             raise ValueError("report contains private data")
         for match in IPV6_LITERAL.finditer(value):
             try:
-                address = ipaddress.IPv6Address(match[0])
+                ipaddress.IPv6Address(match[0])
             except ValueError:
                 continue
-            if address.is_private:
-                raise ValueError("report contains private data")
+            raise ValueError("report contains private data")
 
 
 def render_report(report):

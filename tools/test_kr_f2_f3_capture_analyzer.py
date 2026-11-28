@@ -345,6 +345,261 @@ class CaptureAnalyzerTests(unittest.TestCase):
         self.assertIn("error", frame)
         self.assertNotIn("summary", frame)
 
+    def test_wave_ae_f6_553_selects_ui_keys_only_for_known_kinds(self):
+        for kind, name in ((1, "Lucci"), (2, "Exp")):
+            for phase in (0, 1, 255):
+                with self.subTest(kind=kind, phase=phase):
+                    start = phase == 1
+                    self.assert_frame("S2C", 553, fields((kind, 1), (500, 2), (phase, 1)), {
+                        "prefix": kind, "sub_op": 500, "tail_byte": phase, "event_kind": name,
+                        "phase": "start" if start else "end",
+                        "ui_key": f"LuckyEvent{'Start' if start else 'End'}Msg_{name}",
+                    })
+        for kind in (0, 3, 255):
+            self.assert_frame("S2C", 553, fields((kind, 1), (500, 2), (1, 1)),
+                              {"prefix": kind, "sub_op": 500, "tail_byte": 1})
+        body = fields((1, 1), (500, 2), (1, 1))
+        for cut in range(len(body)):
+            self.assert_bad_frame("S2C", 553, body[:cut], "truncated")
+        self.assert_bad_frame("S2C", 553, body + b"x", "error")
+
+    def test_wave_ae_f6_lobby_status_selects_the_correct_guarded_tail(self):
+        errors = {
+            418: {0: "PowerUpKitFail", 2: "PowerUpKitInvenFull", 3: "PowerUpKitUnlimitedFull"},
+            419: {0: "InstanceRewardFail", 2: "InstanceRewardInvenFail",
+                  3: "InstanceRewardUnlimitedFull", 4: "InstanceRewardFull"},
+        }
+        extra = encoded(27, 4)
+        tail = extra + wire_string(b"sample-text")
+        for opcode, keys in errors.items():
+            for status in (0, 1, 2, 3, 4, 5, 65535):
+                with self.subTest(opcode=opcode, status=status):
+                    prefix = fields((1, 1), (status, 2), (17, 4))
+                    summary = {"prefix": 1, "sub_op": status, "header_value": 17}
+                    if status in keys:
+                        summary["ui_key"] = keys[status]
+                    if (opcode == 418 and status not in keys) or status == 1:
+                        self.assert_frame("S2C", opcode, prefix, summary, "opaque_static_layout")
+                        self.assert_frame("S2C", opcode, prefix + tail, {
+                            **summary, "extra": 27, "string_length": 11,
+                        })
+                        for cut in range(1, len(tail)):
+                            self.assert_bad_frame("S2C", opcode, prefix + tail[:cut], "truncated")
+                        self.assert_bad_frame("S2C", opcode, prefix + tail + b"x", "error")
+                        oversized = extra + encoded(analyzer.MAX_DIAGNOSTIC_STRING + 1, 2)
+                        self.assert_bad_frame("S2C", opcode, prefix + oversized, "out_of_range")
+                    else:
+                        self.assert_frame("S2C", opcode, prefix, summary)
+                        self.assert_frame("S2C", opcode, prefix + tail,
+                                          {**summary, "trailing_bytes": len(tail)})
+                    self.assert_bad_frame("S2C", opcode, prefix[:-1], "truncated")
+
+    def test_wave_ae_f6_trigger_and_request_check_guards_and_count(self):
+        trigger = fields((24, 1), (255, 1), (334, 2))
+        prefix = {"auxiliary_a": 24, "auxiliary_b": 255, "event_id": 334}
+        self.assert_frame("S2C", 321, trigger, prefix, "opaque_static_layout")
+        self.assert_frame("S2C", 321, trigger + b"entity payload", {
+            **prefix, "trailing_bytes": 14,
+        }, "opaque_static_layout")
+        claim = trigger + fields((400, 2), (120, 2), (2, 2), (3, 2), (10, 2), (4, 2), (11, 2))
+        self.assert_frame("C2S", 174, claim, {
+            **prefix, "x": 400, "y": 120, "pair_count": 2,
+            "cell_samples": [{"y_cell": 3, "x_cell": 10}, {"y_cell": 4, "x_cell": 11}],
+        })
+        zero = fields((0, 1), (0, 1), (0, 2), (0, 2), (65535, 2), (0, 2))
+        self.assert_frame("C2S", 174, zero, {
+            "auxiliary_a": 0, "auxiliary_b": 0, "event_id": 0, "x": 0, "y": 65535,
+            "pair_count": 0, "cell_samples": [],
+        })
+        for direction, opcode, body in (("S2C", 321, trigger), ("C2S", 174, claim)):
+            for cut in range(len(body)):
+                with self.subTest(opcode=opcode, cut=cut):
+                    self.assert_bad_frame(direction, opcode, body[:cut], "truncated")
+            for bad in (fields((25, 1), (0, 1), (334, 2)), fields((24, 1), (0, 1), (335, 2))):
+                self.assert_bad_frame(direction, opcode, bad + body[4:], "out_of_range")
+        self.assert_bad_frame("C2S", 174, claim + b"x", "error")
+        self.assert_bad_frame("C2S", 174, claim[:8] + encoded(65535, 2), "out_of_range")
+        count = analyzer.MAX_EVENT_CELL_SAMPLES + 1
+        long_claim = claim[:8] + encoded(count, 2) + fields((3, 2), (10, 2)) * count
+        summary = analyzer.classify_frame("C2S", 174, long_claim.hex())["summary"]
+        self.assertEqual(summary["pair_count"], count)
+        self.assertEqual(len(summary["cell_samples"]), analyzer.MAX_EVENT_CELL_SAMPLES)
+
+    def test_wave_ae_f6_provenance_separates_observed_pin_and_excludes_pc_room(self):
+        records = [event(opcode, direction, payload_hex="")
+                   for direction, opcode in (("S2C", 321), ("C2S", 174), ("S2C", 553),
+                                             ("S2C", 418), ("S2C", 419), ("S2C", 548))]
+        report = self.report(capture(*records))
+        for row in report["opcodes"]:
+            provenance = row["frame_candidate"]["static_provenance"]
+            if row["opcode"] == 548:  # Existing plaza range is not a #896 event fallback.
+                self.assertEqual(provenance["issue"], "#866")
+                continue
+            with self.subTest(opcode=row["opcode"]):
+                frame = row["frame_annotations"][0]
+                self.assertEqual(frame["static_provenance"], provenance)
+                self.assertEqual(frame["status"], "candidate_unmeasured")
+                self.assertEqual(row["authority_status"], "unknown")
+                self.assertEqual(provenance["issue"], "#896")
+                self.assertEqual(provenance["idb_identity_status"], "mismatch_expected_pin")
+                self.assertEqual(provenance["excluded_by_policy"], ["PCRoomBenefit"])
+                evidence = json.loads((analyzer.ROOT / provenance["evidence"]).read_bytes())
+                self.assertEqual(provenance["idb_sha256"], evidence["source"]["observed_idb_sha256_before_open"])
+                self.assertEqual(provenance["idb_sha256_expected"], evidence["source"]["requested_idb_sha256"])
+                self.assertTrue((analyzer.ROOT / provenance["protocol"]).is_file())
+                if row["opcode"] != 174:
+                    self.assertIn(evidence["dispatch"][str(row["opcode"])]["handler"].lower(),
+                                  provenance["locator"])
+                if row["opcode"] in (321, 174):
+                    self.assertEqual(provenance["trigger_route"], "S2C 321 -> C2S 174 if an entity accepts")
+                flipped = "C2S" if row["direction"] == "S2C" else "S2C"
+                self.assertIsNone(analyzer.classify_frame(flipped, row["opcode"], ""))
+        analyzer.render_report(report)
+
+    def test_wave_ae_choco_selector_frames_decode_only_legal_complete_layouts(self):
+        whisper = wire_string(b"recipient") + wire_string(b"message")
+        guild = wire_string(b"guild") + encoded(12345, 4)
+        shout = fields((2, 1), (3, 1), (4, 1), (5, 1), (2, 1)) + wire_string(b"a") + wire_string(b"bc")
+        for direction, opcode, subtype, body, name, details in (
+            ("S2C", 730, 6, whisper, "P_CHOCO_WHISPERMSG", {"string_lengths": [9, 7]}),
+            ("S2C", 730, 3, whisper, "P_CHOCO_WHISPERMSG", {"string_lengths": [9, 7]}),
+            ("C2S", 763, 7, whisper, "P_CHOCO_WHISPERMSG", {"string_lengths": [9, 7]}),
+            ("S2C", 730, 4, guild, "P_CHOCO_GUILDCHATMSG", {"string_lengths": [5]}),
+            ("C2S", 763, 1, guild, "P_CHOCO_GUILDCHATMSG", {"string_lengths": [5]}),
+            ("S2C", 730, 5, shout, "P_CHOCO_SHOUTMSG", {"string_lengths": [1, 2], "entry_count": 2}),
+            ("S2C", 730, 0, fields((1, 1), (0, 1)), "P_RES_CHOCO_EVENT", {"flags": [1, 0]}),
+            ("S2C", 730, 3, wire_string(b"chat"), "P_CHOCO_CHATMSG", {"string_lengths": [4]}),
+        ):
+            with self.subTest(opcode=opcode, subtype=subtype, name=name):
+                frame = analyzer.classify_frame(direction, opcode, body.hex(), choco_subtype=subtype)
+                self.assertEqual(frame["decode_status"], "ok", frame)
+                self.assertEqual(frame["status"], "candidate_unmeasured")
+                self.assertEqual(frame["static_provenance"]["issue"], "#889")
+                self.assertTrue((analyzer.ROOT / frame["static_provenance"]["evidence"]).is_file())
+                summary = dict(frame["summary"])
+                self.assertRegex(summary.pop("layout_locator"), r"^0x[0-9a-f]+$")
+                self.assertEqual(summary, {"packet_class": name, "choco_subtype": subtype, **details})
+        self.assert_frame("C2S", 259, wire_string(b"team"), {
+            "packet_class": "P_CHOCO_TEAMCHATMSG", "layout_locator": "0x4d6670", "string_lengths": [4],
+        })
+        self.assert_frame("C2S", 763, whisper, {"body_length": len(whisper)}, "opaque_static_layout")
+        self.assert_frame("S2C", 763, whisper, {"body_length": len(whisper)}, "opaque_static_layout")
+        self.assertIsNone(analyzer.classify_frame("C2S", 730, whisper.hex()))
+
+    def test_wave_ae_choco_keeps_ambiguous_layouts_opaque_and_rejects_bad_bounds(self):
+        ambiguous = wire_string(b"ab") + encoded(1, 1) + wire_string(b"x")
+        frame = analyzer.classify_frame("S2C", 730, ambiguous.hex(), choco_subtype=5)
+        self.assertEqual(frame["decode_status"], "opaque_static_layout")
+        self.assertEqual(frame["summary"], {
+            "choco_subtype": 5, "body_length": len(ambiguous),
+            "candidate_classes": ["P_CHOCO_GUILDCHATMSG", "P_CHOCO_SHOUTMSG"],
+        })
+        whisper = wire_string(b"name") + wire_string(b"text")
+        cases = [(7, whisper[:cut], "truncated") for cut in range(len(whisper))]
+        cases += [(7, whisper + b"x", "error"),
+                  (7, encoded(analyzer.MAX_DIAGNOSTIC_STRING + 1, 2), "out_of_range"),
+                  (8, whisper, "out_of_range"), (True, whisper, "out_of_range"),
+                  (0, wire_string(), "out_of_range"),  # 730 selector 0 is the event.
+                  (1, wire_string(b"guild"), "truncated"),
+                  (2, bytes(4) + encoded(0, 1), "out_of_range"),
+                  (2, bytes(4) + encoded(4, 1), "out_of_range")]
+        for subtype, body, status in cases:
+            with self.subTest(subtype=subtype, size=len(body), status=status):
+                frame = analyzer.classify_frame("S2C", 730, body.hex(), choco_subtype=subtype)
+                self.assertEqual(frame["decode_status"], status, frame)
+                self.assertNotIn("summary", frame)
+
+    def test_wave_ae_guild_notice_checks_subcommands_and_skips_identifiers(self):
+        scalar = encoded(54321, 4)
+        strings = wire_string(b"label") + wire_string(b"notice")
+        for command, suffix in ((1, scalar * 2), (2, scalar + strings),
+                                (3, scalar * 2), (4, scalar * 2 + strings)):
+            with self.subTest(command=command):
+                body = encoded(command, 1) + suffix
+                expected = {"subcommand": command}
+                if command in (2, 4):
+                    expected["string_lengths"] = [5, 6]
+                self.assert_frame("C2S", 614, body, expected)
+                self.assert_bad_frame("C2S", 614, body[:-1], "truncated")
+                self.assert_bad_frame("C2S", 614, body + b"x", "error")
+        self.assert_bad_frame("C2S", 614, encoded(5, 1), "out_of_range")
+        self.assert_bad_frame("C2S", 614, encoded(2, 1) + scalar + encoded(4097, 2), "out_of_range")
+
+    def test_wave_ae_messenger_system_ids_are_separate_from_choco_and_wire_opcodes(self):
+        evidence_path = analyzer.ROOT / "docs/evidence/content/f5-choco-chat-friend-guild-commands-re.json"
+        evidence = json.loads(evidence_path.read_bytes())
+        commands = {row["decimal"]: f"friend_{name}" for name, row in evidence["friend"].items()
+                    if isinstance(row, dict)}
+        commands.update({int(value, 16): f"note_{name}" for name, value in evidence["note"].items()
+                         if isinstance(value, str) and value.startswith("0x") and len(value) == 6})
+        commands[evidence["guild"]["list"]["decimal"]] = "guild_list"
+        self.assertEqual(len(commands), 13)
+        for system_id, command in commands.items():
+            with self.subTest(system_id=system_id):
+                frame = analyzer.classify_messenger_command(system_id, "f00d")
+                self.assertEqual(frame["summary"], {
+                    "messenger_system_id": system_id, "command": command, "body_length": 2,
+                })
+                self.assertEqual(frame["decode_status"], "opaque_static_layout")
+                self.assertEqual(frame["static_provenance"]["issue"], "#889")
+                self.assertEqual(frame["static_provenance"]["idb_sha256"], evidence["source_artifact"]["sha256"])
+                self.assertNotIn("wire_opcode", frame)
+                self.assertIsNone(analyzer.classify_frame("C2S", system_id, "f00d"))
+        for system_id, body, status in (
+            (0x4006, "00", "out_of_range"), (0x6007, "", "out_of_range"),
+            (True, "", "out_of_range"), (0x6002, "g0", "error"),
+            (0x6002, "00" * (analyzer.MAX_CANDIDATE_BODY + 1), "out_of_range"),
+        ):
+            frame = analyzer.classify_messenger_command(system_id, body)
+            self.assertEqual(frame["decode_status"], status)
+            self.assertNotIn("summary", frame)
+
+    def test_wave_ae_normalized_report_keeps_social_and_event_payload_private(self):
+        markers = ("/" + "home/" + "admin/sample", ".".join(("203", "0", "113", "17")),
+                   "2001" + ":db8::17")
+        private = " ".join(markers)
+        choco = wire_string(private.encode()) + wire_string(b"hidden message")
+        messenger = private.encode("utf-16le")
+        result = fields((1, 1), (1, 2), (42, 4), (17, 4)) + wire_string(private.encode())
+        records = (
+            event(730, "S2C", "server", payload_hex=choco.hex(), choco_subtype=6),
+            event(1234, messenger_system_id=0x6003, payload_hex=messenger.hex(), note=private),
+            event(419, "S2C", "server", payload_hex=result.hex()),
+        )
+        report = self.report(capture(*records))
+        rows = {row["opcode"]: row for row in report["opcodes"]}
+        self.assertEqual(rows[730]["frame_annotations"][0]["summary"]["string_lengths"], [len(private), 14])
+        self.assertEqual(rows[419]["frame_annotations"][0]["summary"]["string_length"], len(private))
+        self.assertNotIn("frame_candidate", rows[1234])
+        self.assertEqual(rows[1234]["frame_annotations"][0]["summary"]["command"], "note_process_read_or_delete")
+        rendered = analyzer.render_report(report)
+        for marker in (*markers, "hidden message", choco.hex(), messenger.hex(), result.hex()):
+            self.assertNotIn(marker, rendered)
+        for marker in markers:
+            with self.assertRaisesRegex(ValueError, "^report contains private data$"):
+                analyzer.render_report(self.report(capture(event(1, map_name=marker))))
+        for record, error in (
+            (event(730, "S2C", choco_subtype=True), "choco_subtype must be an integer"),
+            (event(730, choco_subtype=6), "choco_subtype requires a CHOCO selector frame"),
+            (event(730, "S2C", choco_subtype=6, messenger_system_id=0x6003), "choco_subtype requires"),
+            (event(1234, messenger_system_id="0x6003"), "messenger_system_id must be an integer"),
+        ):
+            with self.assertRaisesRegex(ValueError, error):
+                capture(record)
+
+    def test_wave_ae_messenger_samples_share_the_per_opcode_report_limit(self):
+        limit = analyzer.MAX_FRAME_SAMPLES
+        bare = event(1234, map_name="First")
+        cnm = event(1234, map_name="First", messenger_system_id=0x4001, payload_hex="00")
+        more = event(1234, map_name="Second", messenger_system_id=0x6001, payload_hex="00")
+        report = self.report(capture(*([bare] * limit), cnm, *([more] * limit)),
+                             capture(*([more] * limit)))
+        frames = report["opcodes"][0]["frame_annotations"]
+        self.assertEqual(len(frames), limit)
+        self.assertEqual([frame["summary"]["command"] for frame in frames],
+                         ["friend_list"] + ["note_box"] * (limit - 1))
+        self.assertTrue(all(frame["capture"] == "host_a" for frame in frames))
+
     def test_wave_aa_ab_provenance_is_direction_specific_and_unmeasured(self):
         groups = {
             "#875": (("S2C", 175), ("S2C", 180)),
