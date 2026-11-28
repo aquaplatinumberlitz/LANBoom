@@ -1,0 +1,108 @@
+{
+  "schema": "kre.f2_f3_room_mode_setter_and_team_ui_re.v1",
+  "task": {"id": "P272", "issue": 847, "wave": "U"},
+  "build": "KR 00967",
+  "source": {"kind":"kr_static","status":"confirmed","artifact":"kr-full.exe.i64","sha256":"6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1","idb_input_sha256":"cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b","image_base":"0x400000","engine":"IDA Pro 9.4 idat / IDAPython","scratch":"/tmp/ida-p272","source_opened_in_ida":false},
+  "source_first": [
+    {"source":"KR P264/P256/P252, CP017/028/059","reuse":"CFxContext getter/setter, lobby and stage routes, 238 cache/blob representation; rechecked writer fields, team screen and Start branches."},
+    {"source":"boomkr-re","commit":"88e11ed","reuse":"Không tìm thấy locator tương ứng trong tài liệu/cache đã tra; không dùng làm authority cho wire."},
+    {"source":"boom-re","commit":"9ac2075","locator":"docs/oc_a-room.md; docs/lobby.md","reuse":"Đối chiếu parser thay thông tin phòng và lỗi SmallTeamNo; không chuyển opcode, offset hoặc enum VN sang KR."}
+  ],
+  "method": ["Kiểm SHA-256 bản sao trước khi nạp bằng idat -A -S, dùng idautils.XrefsTo(0x1243BE0).", "Đối chiếu dispatcher switch, dữ liệu vtable, kiểu reader và thứ tự call. Quét segment thực thi đã nhận dạng bằng displacement DWORD 0x23C và cờ toán hạng bị ghi; kiểm riêng global 0x19D89AC.", "Đối chiếu 117 với row 238 do DFEB10 giải; kiểm 406D4/406E0 trong assembly vì Hex-Rays bỏ this ở một số call."],
+  "context": {"global":"0x19D89AC","get_context":"0x544520","setter":"0x1243BE0","store":"0x1243BED","getter":"0x1243C00","mode_offset":"0x23C","mode_type":"u32","range_guard":null,"policy":{"offset":"0x9C","setter":"0x123F9C0","getter":"0x123FA10"},"zero_init":{"constructor":"0x123E450","singleton_init":"0x124ACF0","global_write":"0x124AD1D","store":"0x123ED80"},"same_displacement_other_objects":["0x667D7D","0xB70B8F","0xD65CD3","0xD89A88","0xD89E36","0xECEAEA","0x13B12A0","0x15073A0","0x150792C","0x1507E32"]},
+  "direct_setter_xrefs": {
+    "count": 31,
+    "data_xrefs_to_setter": 0,
+    "entries": [
+      {"call":"0x6E81C1","function":"0x6E7B00","upstream":"0x6E54D0 case 121 at 0x6E5615","value":"u8 từ blob Start"},
+      {"call":"0x6F1960","function":"0x6F1700","upstream":"0x6E54D0 case 97 at 0x6E56FC → 0x6F16E0","value":"u8 thứ hai sau hai chuỗi"},
+      {"call":"0x6F9BD0","function":"0x6F9550","upstream":"0x6E54D0 case 531 at 0x6E577A","value":"u8 trong restore"},
+      {"call":"0x774E06","function":"0x774D00","upstream":"CHiddenCatchLobbyStrategy slot +0x2C at 0x170D4E0","value":"u8 thứ hai sau session/u32"},
+      {"call":"0x8179C9","function":"0x817820","upstream":"S→C 87, 0x8169C0 → 0x816A57","value":"payload +4"},
+      {"call":"0x817C04","function":"0x817A10","upstream":"S→C 88, 0x810BC0","value":"payload +7"},
+      {"call":"0x827B1A","function":"0x827930","upstream":"CLobbySquareStage +0xB0 at 0x17167F0","value":0},
+      {"call":"0x83AAF1","function":"0x83AA00","upstream":"0x832C20 at 0x832D14","value":0},
+      {"call":"0x83AE0E","function":null,"entry_candidate":"0x83AC70","value":"u8 sau result/session/u32/policy, 0x83AD0F → [ebp-44h]","opcode":null},
+      {"call":"0x909F12","function":"0x909E50","upstream":"CWinningLobbyStrategy slot +0x2C at 0x172BCF0","value":0},
+      {"call":"0x9903AE","function":"0x990220","upstream":"CCustomMapStage +0xCC at 0x17316EC → 0x98FB50 case 86 at 0x98FB76","value":"payload +8"},
+      {"call":"0xDA0145","function":"0xD9FBF0","upstream":"CLobbyStage / CLobbyStageWithSquareUI slot +0xB0 at 0x1766ADC/0x1710A58","value":0},
+      {"call":"0xDAEBB5","function":"0xDAEB30","upstream":"CExchangeLobbyStrategy slot +0x2C at 0x176733C","value":0},
+      {"call":"0xDAFA72","function":"0xDAF9B0","upstream":"CLadderLobbyStrategy slot +0x2C at 0x17673C8","value":0},
+      {"call":"0xDB0E92","function":"0xDB0DD0","upstream":"CMissionLobbyStrategy slot +0x2C at 0x1767590","value":0},
+      {"call":"0xDB2A9A","function":"0xDB29A0","upstream":"S→C 86, CNormalLobbyStrategy slot +0x2C at 0x17675FC","value":"payload +8"},
+      {"call":"0xDB30C3","function":"0xDB2FE0","upstream":["0x774A1E","0x774C5B","0xDB35A6"],"value":"đối số mode của form tạo phòng"},
+      {"call":"0xDB41A2","function":"0xDB40E0","upstream":"CSpecialTournamentLobbyStrategy slot +0x2C at 0x17677D8","value":0},
+      {"call":"0xDB4CBA","function":"0xDB4BC0","upstream":"CStageClearLobbyStrategy slot +0x2C at 0x1767854","value":"u8 thứ hai sau session/u32"},
+      {"call":"0xDC864B","function":"0xDC7F30","upstream":"S→C 121, 0xDC5366","value":"u8 mode trong blob thành công"},
+      {"call":"0xDD704F","function":"0xDD6DE0","upstream":"S→C 97, 0xDC54A7 → 0xDD6B60","value":"u8 thứ hai sau hai chuỗi"},
+      {"call":"0xDE2F29","function":"0xDE28A0","upstream":"S→C 531, 0xDC5525","value":"u8 trong restore"},
+      {"call":"0xDFE4B6","function":"0xDFE480","value":"mode đã lưu tại object tạm +8"},
+      {"call":"0xDFE548","function":"0xDFE4F0","upstream":"0xE017D0 at 0xE01804","value":"đối số mode tạm"},
+      {"call":"0xE64BC7","function":"0xE64950","upstream":"S→C 180 at 0xE5D610, CGameStage +0x2D8 at 0x176A748; CHiddenCatchGameStage wrapper 0x71DC70 at 0x1707EFC","value":"u32 +3 trên nhánh return thường nếu +2 khác 0"},
+      {"call":"0xE65336","function":"0xE652F0","upstream":"CGameStage 0xE5D3A0 case 181 at 0xE5D649","value":"u32 sau guard feature"},
+      {"call":"0xE73DC0","function":"0xE73C40","upstream":"CGameStage 0xE5D3A0 case 600 at 0xE5D753","value":"u32 thứ hai sau u8 trong blob"},
+      {"call":"0xEEF085","function":"0xEEF020","upstream":"CGameStage +0x30C at 0x176A77C → 0xE7FED0 at 0xE7FEFC","value":"đối số đầu của 0xEEF020"},
+      {"call":"0x112998D","function":null,"value":0,"context":"Đường khởi tạo UI ITE_SQUARE_*."},
+      {"call":"0x1135618","function":"0x1135480","upstream":"S→C 86, dispatcher case at 0x112C526","value":"payload +8"},
+      {"call":"0x1136135","function":"0x1135F80","upstream":"S→C 87, dispatcher case at 0x112C54A","value":"payload +4"}
+    ],
+    "temporary_scope": {
+      "construct_wrapper_xrefs":["0x6F424D","0x6F465C","0x836B9C","0x836DD2","0xDA867C","0xDA88B2","0xDB1DBC","0xDDB20B","0xDDB690","0xDEE787","0xDF1497","0xDF185A"],
+      "restore_xrefs":["0x6F4540","0x6F458B","0x6F473C","0x6F4778","0x836D0E","0x836E4A","0xDA87EE","0xDA892A","0xDB1E9F","0xDDB574","0xDDB5BF","0xDDB7A7","0xDDB7E3","0xDEE877","0xDF1587","0xDF18DF"],
+      "restore_tail_jumps":["0x15CC945","0x15CC984","0x15E5333","0x15E535F","0x1658CB0","0x1658CDC","0x1659A9D","0x165C5CC","0x165C60B","0x165DD9F","0x165E544","0x165E5AF","0x165F6E4"]
+    }
+  },
+  "packet_fields": [
+    {"direction":"s2c","opcode":86,"body_bytes":11,"mode":{"offset":8,"type":"u8"},"policy":{"offset":7,"type":"u8"}},
+    {"direction":"s2c","opcode":87,"body_bytes":7,"mode":{"offset":4,"type":"u8"},"policy":{"offset":5,"type":"u8"},"guard":"result=0 và lookup row thành công"},
+    {"direction":"s2c","opcode":88,"mode":{"offset":7,"type":"u8"},"policy":{"offset":8,"type":"u8"}},
+    {"direction":"s2c","opcode":97,"mode":{"offset":"5 + len(title) + len(password)","type":"u8"},"policy":{"offset":"4 + len(title) + len(password)","type":"u8"},"strings":"2 × typed u16 byte length + bytes","stage_without_mode_write":"0xDD6C10"},
+    {"direction":"c2s","opcode":81,"mode":{"offset":"4 + len(title) + len(password)","type":"u32"},"policy":{"offset":"8 + len(title) + len(password)","type":"u32"},"mode_writer_object_offset":48,"writer":"0x840350"},
+    {"direction":"s2c","opcode":106,"mode":null,"team":{"offset":12,"type":"u32","bits":[5,9]},"route":["0xDC51F0","0xD5F5A0","0xD62750","0xAE4000","0xDC5890","0xD628C0"]},
+    {"direction":"s2c","opcode":110,"mode":null,"team":{"offset":1,"type":"u32","bits":[5,9]},"route":["0xDC6700","0xDD7C50"]},
+    {"direction":"s2c","opcode":117,"mode":null,"result":{"offset":0,"type":"u16"},"local_map_code":{"offset":2,"type":"u16"},"dynamic_index":{"offset":4,"type":"u32"}},
+    {"direction":"s2c","opcode":121,"mode":{"offset":"36 + len(map_name) trong blob raw CP020 đã giải kiểu, tính cả header blob","type":"u8"}},
+    {"direction":"s2c","opcode":180,"mode":{"offset":3,"type":"u32"},"policy":{"offset":1,"type":"u8"},"guard":"Đường return thường, payload +2 khác 0."},
+    {"direction":"s2c","opcode":238,"parser":"0xDFEB10","row_plus_0x28":{"offset":"13 + len(string1) + len(string2) từ đầu row đã giải blob","type":"u8"},"row_plus_0x29":{"offset":"14 + len(string1) + len(string2) từ đầu row đã giải blob","type":"u8"}}
+  ],
+  "team_ui": {
+    "map_update":["0xDC70D0","0xDFF9F0","0xE000A0","0xDC7470","0xDE72D0","0xDC7350","0xDD7C50"],
+    "choice_count":{"stage_offset":"0x406D4","writer":"0xDC7350","mode_one_team":[16,32,19],"map_helper":"0xE02410","type_107_direct_count":1,"record_subtype_6_guard":"0xE02C50 && 0xE03650","static_count":{"lookup":"0xE01930 → 0xEDC8E0","reader":"0xEDC91A","dynamic_row_id_offset":"0x68","dynamic_row_tail_id_offset":9,"static_record_count_offset":"0x28","pack_loader":"0xEDC130","pack_header_count_offset":4,"pack_count_store":"0xEDC2AD"},"stage_override_value":2},
+    "game_type":{"stage_offset":"0x406E0","getter":"0xE02A60","dynamic_row_offset":"0x29"},
+    "controls":{"refresh":"0xDD7C50","four_button_base":"0x3C960","stride":"0x2C8","enabled_writer":"0x14FD6C0","show_and_enable":"0x14FD74C","selection_state_writer":"0x1506F72","four_button_default_wire":[0,3,5,6],"one_button_default_wire":0,"one_button_type_174_wire":6,"hidden_mode":17},
+    "click":{"command_base":3300,"route":["0xDE3F10","0xDD9C50","0xDD9DA0","0xDDEE30"],"ready_group_blocks":1,"opcode":97,"direction":"c2s","payload":"u8 ((local_player & 15) << 4) | (team & 15)","s2c_alternate_team_update":{"opcode":113,"function":"0xDC6C90"}}
+  },
+  "start_gate": {
+    "route":["0xDE0310","0xDCAD80","0xDE1F20","0x138A940"],"team_bucket_address":"0x657960","slots_scanned":16,"team_zero_counts":true,"default_min_players":2,"default_min_teams":2,
+    "game_type_priority":{"range_89_through_99":[1,1],"243_175_137":[2,1],"159":[4,1],"158":[4,4],"107_96_116_118_121_127_124_129_131_132_134_136_155_178":[1,1]},
+    "room_mode_fallback":{"one_team":[14,16,17,19,22,32,33,39],"two_teams":[18,20,21,25]},
+    "returns":{"4":"thiếu player","6":"thiếu team","5":"vượt giới hạn map","7":"cân bằng/roster","2":"filter map","3":"Ready","12":"policy phụ"},"allowed_start_returns":[0,1]
+  },
+  "prior_runtime": {
+    "source":"kr_runtime","status":"confirmed","scope":"Giải các TCP segment đã lưu; không chạy Wine mới hoặc đọc trực tiếp return Start.",
+    "method":"Ghép wire-segments theo TCP sequence cho mỗi hướng; bỏ greeting S→C 15 byte; C→S bắt đầu sequence codec 40, S→C 43, bước 3; server/probe_codec.py xác minh CRC-8. Giải blob 238 với server/room_title.py và phân tích thứ tự field DFEB10.",
+    "common":{"host86_mode":0,"guest87_mode":0,"policy":1,"selected_row_plus_40":0,"selected_row_plus_41":1},
+    "runs":[
+      {"run":"r3/Coloring01","segments_a":"45ed22680ddda7731b7986004ba1d6ca6af4a7ed606f936f5131e88257020ba4","segments_b":"9e33859ebdc8185372a6c46934d03e03f8a0001a989a6b98521adaddd272075b","map_code":213,"index":0,"last_state":[2,100],"c2s_guest_97":true,"start":[104,121,99,153]},
+      {"run":"r3/MonSnowBear07","segments_a":"1fa91652effc861510ee5adf6650ade1cf89c7b72ace68f3b1846c6489a938a7","segments_b":"bc86aea562a4d263aa10715ed680a57271d21ca7f66dd5f1fb6d745a7fdebc27","map_code":666,"index":4,"last_state":[2,4],"start":[]},
+      {"run":"r4/Zzolman01","segments_a":"ffe4e36ab3b81547f0a5da1531c6fb138cf8c2b92f8608a21b25256604b3fe02","map_code":1146,"index":3,"last_state":[2,4],"start":[]},
+      {"run":"r4/PopcadeB01","segments_a":"ae41f76a844a0bd146c9cd8db47c3cb9daafea865374f5fdf60ca0332d898e52","map_code":910,"index":4,"last_state":[2,4],"start":[]},
+      {"run":"r4/PopcadeC01","segments_a":"3b9cb40103bd7506b106988b5674a71123cdecc00ce2bd24078b444a0554f62f","map_code":915,"index":5,"last_state":[2,4],"start":[]},
+      {"run":"r4/MonGolem01","segments_a":"4c08b0536cd4c11906c162f0b2802e9df52679ae43da38ab2f0d7992ca9a907c","map_code":501,"index":6,"last_state":[2,4],"start":[]},
+      {"run":"r4/MonPen01","segments_a":"08bf9a8eb68a491444ea04f2a491babe0b11c846bb8e56f6a78ede3da6d02ab2","map_code":536,"index":7,"last_state":[2,4],"start":[]}
+    ],
+    "fxmap_static_evidence":{"source":"kr_static","status":"confirmed","pack_sha256":{"FxMap.idx":"30fd16b63d13a4a474daeeae611cbd2329077fdc6d3c5846cd8d2ed02d490b9b","FxMap.idd":"9ce6da28ec24901ee489bdffd024eaf93314e1194fe735bb97e1d2bdd2dd7222"},"method":"Dùng Pack trong tools/kr_pack_export.py, lọc Map/ theo thứ tự index; so thứ tự với local map code đã nhận; đọc ba DWORD LE đầu của entry.","columns":["ordinal","version","team_count","players_per_team"],"rows":{"Coloring01":[213,1001,2,2],"MonSnowBear07":[666,1001,1,4],"Zzolman01":[1146,1000,1,4],"PopcadeB01":[910,1001,1,2],"PopcadeC01":[915,1001,1,4],"MonGolem01":[501,1001,1,4],"MonPen01":[536,1000,1,4]}},
+    "guest_ui":{"file":"r1-selected-B.png","pixel_samples":{"y":386,"x":[621,693,765,837],"coloring_rgb":[[210,0,0],[79,168,2],[172,172,172],[172,172,172]],"stalled_rgb":[[210,0,0],[172,172,172],[172,172,172],[172,172,172]]},"sha256":{
+      "r3/Coloring01":"917c89396fcfb14c047804dba55c3f08895c6e1dc78cfc2b5df7714567aaf67e",
+      "r3/MonSnowBear07":"3fa4aaa54d60f603ed0d7332a495b0e3747eaa1de4808a5d8b79362c8e688f9c",
+      "r4/Zzolman01":"9a8bcee12f518d0b1ca90d19825a847ec072b27a7967d52dc71e6eb402840e2d",
+      "r4/PopcadeB01":"a5483aeb11f893cdd0992ca9c8ba5305308c2e7e552effeae0d9efffc440234f",
+      "r4/PopcadeC01":"091bcab529b2c00accaf83c89020934a56d4d7f4331be40bc55df808ac765fed",
+      "r4/MonGolem01":"33adf0ad390d0c87c45e4ae3b06f867056c92362d7a193bbc6b48e061605b8fc",
+      "r4/MonPen01":"19fe1adf74cf44ae740ad1b1e8064337bb5b61e8c8e9dc1b4c339f22a2034a6c"
+    }},
+    "independent_stock_cache":{"source":"kr_static","artifact":"fxdynmapinfo.ssd","sha256":"ee8096aa8a3703aa2ddd18c2131e8beedd7ab8bc18e1de72850c49318c732c72","row_plus_41":{"Coloring01":149,"MonSnowBear07":146,"MonGolem01":108,"MonPen01":252},"exact_names_not_present":["PopcadeB01","PopcadeC01","Zzolman01"]}
+  },
+  "r5":{"source":"emu_choice","status":"candidate","two_team_control":{"mode":0,"teams":[0,3],"guest_ready_group":1},"popcade_one_team":{"mode":19,"dynamic_type":1,"teams":[0,0]},"mon_zzolman_diagnostic":{"mode":14,"dynamic_type":1,"teams":[0,0]},"mon_zzolman_type_control":{"mode":0,"dynamic_type":107,"teams":[0,0]},"observation":["0xDCAD80 return","CFxContext+0x23C","CPrepareStage+0x406D4/+0x406E0","packed slot state","C→S 104 → S→C 121 → C→S 99 → S→C 153"]},
+  "limits":["Scan xrefs và displacement không chứng minh đích indirect chưa giải hoặc ghi thông qua con trỏ đã cộng offset.","Chưa gán enum chính thức cho mỗi họ map, không có snapshot RAM cờ UI hoặc return 6 trong runtime cũ.","Chưa chạy r5; chưa xác nhận filter/roster PvE hoặc contract server gốc."]
+}
