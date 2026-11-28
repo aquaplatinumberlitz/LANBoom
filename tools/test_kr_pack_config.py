@@ -138,6 +138,24 @@ class ConfigureTests(unittest.TestCase):
         two = config['diagnostic_two_lobby']
         return two['fixed_room'], two['managed_rooms']
 
+    def test_coop_room_mode_is_omitted_by_default(self):
+        self.recipe['diagnostic_two_lobby']['fixed_room']['diagnostic_coop_room_mode'] = 19
+        self.prepare_legacy_scopes()
+        room, _ = self.configure(MAPS[:1], 'g1')
+        self.assertNotIn('diagnostic_coop_room_mode', room)
+
+    def test_coop_room_mode_injects_supported_modes(self):
+        self.prepare_legacy_scopes()
+        for mode in (19, 14):
+            with self.subTest(mode=mode):
+                room, _ = self.configure(MAPS[:1], 'g1', coop_room_mode=mode)
+                self.assertEqual(room['diagnostic_coop_room_mode'], mode)
+
+    def test_coop_room_mode_rejects_unsupported_modes_and_bools(self):
+        for mode in (0, 1, 99, True, False):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                self.configure((), 'g1', coop_room_mode=mode)
+
     def read_choice_floor(self, choice):
         return read_floor(self.read_packet(choice['packets']['floor']))
 
@@ -422,6 +440,17 @@ class ConfigureTests(unittest.TestCase):
         self.assertIn('UnknownMap', result.stderr)
         self.assertNotIn('Traceback', result.stderr)
         self.assertFalse((failed / 'config.json').exists())
+
+    def test_cli_accepts_coop_room_mode(self):
+        self.write_f2_cache('SnowyFields04')
+        (self.bundle / 'config.template.json').write_text(json.dumps(self.recipe), encoding='utf-8')
+        command = [sys.executable, str(TOOLS / 'kr_pack_config.py'), '--bundle', str(self.bundle),
+                   '--cache', str(self.cache), '--scope', 'f2-optin', '--map', 'SnowyFields04',
+                   '--coop-room-mode', '19', '--out', str(self.root / 'cli')]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = json.loads((self.root / 'cli' / 'config.json').read_bytes())
+        self.assertEqual(config['diagnostic_two_lobby']['fixed_room']['diagnostic_coop_room_mode'], 19)
 
     def test_f2_config_and_wire_bytes_match_pre_f3_baseline(self):
         # Hashes from configure at ba8d186, for selectable and standalone profiles.
