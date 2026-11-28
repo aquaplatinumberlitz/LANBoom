@@ -166,6 +166,7 @@ pub struct Room {
     pub(crate) round_roster: crate::rules::RoundRoster,
     allocation: SlotAllocation,
     fixed_teams: Vec<u8>,
+    pub(crate) allow_coop_single_team_start: bool,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
@@ -189,6 +190,7 @@ impl Default for Room {
             round_roster: crate::rules::RoundRoster::Full,
             allocation: SlotAllocation::LegacyIdentity,
             fixed_teams: vec![0, 1],
+            allow_coop_single_team_start: false,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
@@ -226,6 +228,12 @@ impl Room {
     }
     pub(crate) fn capacity(&self) -> usize {
         self.capacity
+    }
+    pub fn set_allow_coop_single_team_start(&mut self, allow: bool) {
+        self.allow_coop_single_team_start = allow;
+    }
+    pub fn set_player_round(&mut self) {
+        self.round_roster = crate::rules::RoundRoster::Players;
     }
     pub(crate) fn set_admission_capacity(&mut self, capacity: usize) -> io::Result<()> {
         if !(2..=self.capacity).contains(&capacity)
@@ -273,7 +281,11 @@ impl Room {
                                 .map(|member| member.team)
                                 .collect::<BTreeSet<_>>()
                                 .len()
-                                >= 2
+                                >= if self.allow_coop_single_team_start {
+                                    1
+                                } else {
+                                    2
+                                }
                     }
                 }
                 crate::rules::RoundRoster::Contiguous(count) => {
@@ -334,6 +346,16 @@ impl Room {
             .filter(|m| m.team == if self.player_round() { 3 } else { 1 })
             .count();
         zero > 0 && zero == one && zero + one == self.round_size()
+    }
+    pub(crate) fn coop_single_team_round_active(&self) -> bool {
+        self.allow_coop_single_team_start
+            && self.player_round()
+            && self.members.len() >= 2
+            && self.members.values().all(|member| member.team == 0)
+            && self
+                .members
+                .values()
+                .all(|member| member.life.death.is_none())
     }
 
     pub fn current(&self, key: Membership) -> bool {
@@ -1535,6 +1557,42 @@ mod player_round_tests {
         assert!(room.ack(keys[0], first).is_err());
         assert!(!room.ack(keys[0], second).unwrap());
         assert!(room.ack(keys[2], second).unwrap());
+    }
+}
+
+#[cfg(test)]
+mod coop_single_team_start_tests {
+    use super::*;
+    use crate::rules::SlotAllocation;
+
+    fn player_room(allow: bool) -> (Room, Membership, Membership) {
+        let mut room = Room::with_allocation(2, SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.set_allow_coop_single_team_start(allow);
+        let host = room.enter(101, 11, true).unwrap();
+        let guest = room.enter(202, 22, false).unwrap();
+        room.setup(host).unwrap();
+        room.setup(guest).unwrap();
+        room.ready(guest).unwrap();
+        (room, host, guest)
+    }
+
+    #[test]
+    fn default_rejects_single_team_player_start() {
+        let (mut room, host, _) = player_room(false);
+        assert!(!room.valid_round_roster());
+        assert!(room.begin(host).is_err());
+    }
+
+    #[test]
+    fn opt_in_arms_two_team_zero_players_without_an_initial_result() {
+        let (mut room, host, guest) = player_room(true);
+        assert!(room.valid_round_roster());
+        let round = room.begin(host).unwrap();
+        assert!(!room.ack(host, round).unwrap());
+        assert!(room.ack(guest, round).unwrap());
+        assert_eq!(room.phase, Phase::Armed { round });
+        assert!(room.coop_single_team_round_active());
     }
 }
 
