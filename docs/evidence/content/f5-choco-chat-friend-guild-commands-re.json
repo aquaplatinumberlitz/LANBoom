@@ -1,0 +1,385 @@
+{
+  "schema": "boom.f5.choco_chat_friend_guild_commands_re.v1",
+  "build": "KR00967",
+  "source": "kr_static",
+  "status": "candidate",
+  "source_artifact": {
+    "kind": "IDA database copy",
+    "sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "image_base": "0x400000",
+    "analysis": "IDA 9.4 headless IDAPython/Hex-Rays; no runtime execution"
+  },
+  "provenance": {
+    "input_path": "boomkr-re/out/kr-full.exe.i64 (environment hash differed); matching-hash research copy used for temporary analysis",
+    "temporary_copy": "/tmp/ida-p307/kr-full.exe.i64",
+    "cleanup": "performed before handoff"
+  },
+  "outer": {
+    "in_type": 730,
+    "dispatcher_va": "0x98A4E0",
+    "accepted_subtypes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "send_type_763": [
+      "chat",
+      "guild_chat",
+      "shout",
+      "whisper"
+    ],
+    "send_type_259": [
+      "team_chat"
+    ],
+    "framing": "see P268; CHOCO association, header slot, checksum mode and sequence unknown"
+  },
+  "choco": [
+    {
+      "name": "P_CHOCO_CHATMSG",
+      "vtable": "0x16EE2E4",
+      "ctor": "0x4D5E80",
+      "writer": "0x4D5EF0",
+      "reader": "0x4D5F20",
+      "size_bytes": 28,
+      "subtype_gates": [
+        0,
+        3,
+        4
+      ],
+      "fields": [
+        {
+          "offset": 4,
+          "type": "ANSI/byte string",
+          "encoding": "ANSI/byte"
+        }
+      ],
+      "status": "confirmed"
+    },
+    {
+      "name": "P_CHOCO_GUILDCHATMSG",
+      "vtable": "0x16EE2F0",
+      "ctor": "0x4D5FD0",
+      "writer": "0x4D6040",
+      "reader": "0x4D6090",
+      "size_bytes": 32,
+      "subtype_gates": [
+        1,
+        4,
+        5
+      ],
+      "fields": [
+        {
+          "offset": 4,
+          "type": "ANSI/byte string",
+          "encoding": "ANSI/byte"
+        },
+        {
+          "offset": 28,
+          "type": "u32",
+          "encoding": "little-endian"
+        }
+      ],
+      "status": "confirmed"
+    },
+    {
+      "name": "P_CHOCO_SHOUTMSG",
+      "vtable": "0x16EE2FC",
+      "ctor": "0x4D6160",
+      "writer": "0x4D61E0",
+      "reader": "0x4D62D0",
+      "size_bytes": 32,
+      "subtype_gates": [
+        2,
+        5,
+        6
+      ],
+      "fields": [
+        {
+          "offset": 4,
+          "type": "u8[4]"
+        },
+        {
+          "offset": 8,
+          "type": "vector of entries",
+          "count": "u8, 1..3"
+        }
+      ],
+      "status": "confirmed"
+    },
+    {
+      "name": "P_CHOCO_WHISPERMSG",
+      "vtable": "0x16EE308",
+      "ctor": "0x4D6430",
+      "writer": "0x4D64B0",
+      "reader": "0x4D6500",
+      "size_bytes": 52,
+      "subtype_gates": [
+        3,
+        6,
+        7
+      ],
+      "fields": [
+        {
+          "offset": 4,
+          "type": "ANSI/byte string",
+          "encoding": "ANSI/byte"
+        },
+        {
+          "offset": 28,
+          "type": "ANSI/byte string",
+          "encoding": "ANSI/byte"
+        }
+      ],
+      "direction_candidate": {
+        "ui_send_handler": "0x98A9D0, subtype 7",
+        "receive_handler": "0x98A8E0, subtype 6"
+      },
+      "status": "confirmed_layout_candidate_direction"
+    },
+    {
+      "name": "P_CHOCO_TEAMCHATMSG",
+      "vtable": "0x16EE314",
+      "ctor": "0x4D6600",
+      "writer": "0x4D6670",
+      "reader": "0x4D66A0",
+      "size_bytes": 28,
+      "fields": [
+        {
+          "offset": 4,
+          "type": "ANSI/byte string",
+          "encoding": "ANSI/byte"
+        }
+      ],
+      "status": "confirmed"
+    },
+    {
+      "name": "P_RES_CHOCO_EVENT",
+      "vtable": "0x16EE320",
+      "ctor": "0x4D6720",
+      "writer": "0x4D6750",
+      "reader": "0x4D67A0",
+      "size_bytes": 8,
+      "fields": [
+        {
+          "offset": 4,
+          "type": "u8",
+          "range": "0..1"
+        },
+        {
+          "offset": 5,
+          "type": "u8",
+          "range": "0..1"
+        }
+      ],
+      "status": "confirmed"
+    }
+  ],
+  "friend": {
+    "list": {
+      "system_id": "0x4001",
+      "decimal": 16385,
+      "reader": "0xA52120",
+      "iterator": "0xA521D0",
+      "collections": [
+        "object +13",
+        "object +16"
+      ]
+    },
+    "info": {
+      "system_id": "0x4002",
+      "decimal": 16386
+    },
+    "add_request": {
+      "system_id": "0x4003",
+      "decimal": 16387,
+      "ctor": "0xA529A0",
+      "data_reader": "0xA46970",
+      "data_fields": [
+        "u32",
+        "string[64]",
+        "u32[5]",
+        "string[64]",
+        "string[64]",
+        "u32",
+        "string[256]",
+        "u8"
+      ]
+    },
+    "accept": {
+      "system_id": "0x4004",
+      "decimal": 16388,
+      "ctor": "0xA52D60",
+      "scalar_fields": 3
+    },
+    "remove_or_category_delete": {
+      "system_id": "0x4008",
+      "decimal": 16392,
+      "ctor": "0xA540F0",
+      "scalar_fields": 8
+    },
+    "status": "IDs/layout confirmed; operation semantics, ACK/error unknown; remove may be block 0x4005 or delete-from-category 0x4008",
+    "block": {
+      "system_id": "0x4005",
+      "decimal": 16389,
+      "ctor": "0xA53050",
+      "scalar_fields": 7
+    }
+  },
+  "guild": {
+    "chat": {
+      "type": 763,
+      "class": "P_CHOCO_GUILDCHATMSG",
+      "subtypes": [
+        1,
+        4,
+        5
+      ],
+      "fields": [
+        "ANSI/byte string",
+        "u32"
+      ]
+    },
+    "list": {
+      "system_id": "0x7003",
+      "decimal": 28675,
+      "ctor": "0xA57FD0",
+      "reader": "0xA42180",
+      "entry_reader": "0xA41DF0",
+      "entry_fields": [
+        "u64 +16",
+        "string[64] +24",
+        "string[32] +88",
+        "u32 +120",
+        "string[256] +124",
+        "u32 +380",
+        "+384",
+        "u8 +388",
+        "+392"
+      ]
+    },
+    "member": {
+      "reader": "0xA42C10/0xA42CC0",
+      "writer": "0xA42D80/0xA42E60",
+      "fields": [
+        "u64 +16",
+        "string[64] +24",
+        "+88",
+        "object +152",
+        "u8 +164",
+        "+168",
+        "u32 +172",
+        "+176"
+      ]
+    },
+    "notice": {
+      "packet_type": 614,
+      "subcommands": {
+        "1": [
+          "u8",
+          "u32",
+          "u32"
+        ],
+        "2": [
+          "u8",
+          "u32",
+          "string",
+          "string"
+        ],
+        "3": [
+          "u8",
+          "u32",
+          "u32"
+        ],
+        "4": [
+          "u8",
+          "u32",
+          "u32",
+          "string",
+          "string"
+        ]
+      },
+      "writers": [
+        "0x10D00F0",
+        "0x10D3790",
+        "0x10D38A0"
+      ]
+    },
+    "status": "static layout confirmed; route/permission/ACK unknown"
+  },
+  "note": {
+    "box": "0x6001",
+    "send": "0x6002",
+    "process_read_or_delete": "0x6003",
+    "info": "0x6004",
+    "box2": "0x6005",
+    "accuse": "0x6006",
+    "send_ctor": "0xA56040",
+    "send_overloads": [
+      "0xA560B0",
+      "0xA56210"
+    ],
+    "send_blob_offsets": [
+      "+100:1024",
+      "+1252:2048",
+      "+3300:256",
+      "+3556:256"
+    ],
+    "info_reader": "0xA3F7D0",
+    "info_writer": "0xA3F580",
+    "info_fields": [
+      "u32[5]",
+      "u8",
+      "u16",
+      "u8[5]",
+      "blob/string[1024,64,64,2048,256,256]",
+      "object"
+    ],
+    "info_ex_reader": "0xA403A0",
+    "info_ex_fields": [
+      "u32[3]",
+      "u16",
+      "u8[6]",
+      "string[2048,256,256]",
+      "object",
+      "collection"
+    ],
+    "process_response_reader": "0xA56AF0",
+    "process_response_fields": [
+      "u8",
+      "u32"
+    ],
+    "status": "IDs/layout confirmed; read vs delete and ACK/error unknown",
+    "process_ctor": "0xA56960",
+    "process_scalar_fields": 2,
+    "info_ctor": "0xA56C90"
+  },
+  "messenger_envelope": {
+    "encoder": "0xA3B080",
+    "decoder": "0xA3B1D0",
+    "header": "u32 serializable type/marker plus u32 length placeholder",
+    "strings": "UTF-16LE via 0xA3A440/0xA3B800",
+    "status": "confirmed"
+  },
+  "unknowns": [
+    "outer CHOCO header length slot/endian",
+    "CHOCO checksum/sequence mode",
+    "live wire opcode mapping",
+    "server acceptance and all ACK/error values",
+    "friend accept/remove semantics",
+    "note read/delete distinction"
+  ],
+  "verification": {
+    "commands": [
+      "IDA_NEXUS_IDALIB_ONLY=1 /mnt/m2sata/ida-pro-9.4-linux/idat -A -S... /tmp/ida-p307/kr-full.exe.i64",
+      "python3 tools/check_docs.py",
+      "python3 -c 'import json; json.load(open(...))'"
+    ],
+    "runtime": "not run",
+    "cleanup": "temporary IDA directory removed after analysis"
+  }
+}
