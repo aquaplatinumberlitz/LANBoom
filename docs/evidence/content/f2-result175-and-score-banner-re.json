@@ -1,0 +1,82 @@
+{
+  "schema": "kre.p299.f2_result175_score_banner_re.v1",
+  "phase": "B2",
+  "build": "KR00967",
+  "source": "kr_static",
+  "status": "static_complete_runtime_pending",
+  "authority": "shipped-artifact",
+  "source_artifacts": {
+    "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "image_base": "0x400000",
+    "idb_copy": "kr-full.exe.i64",
+    "analysis": "IDA 9.4 headless on scratch copy; source IDB unchanged"
+  },
+  "inputs": [
+    "docs/protocol/f2-bula-kart-baseball-win-rules-re.md (#852)",
+    "docs/protocol/f2-bula-tail-and-mode-wire-re.md (#810)",
+    "docs/protocol/f2-f3-room-mode-setter-and-team-ui-re.md (#272)",
+    "docs/protocol/f3-pve-start121-and-spawn-re.md",
+    "docs/protocol/life-results.md#f4a-w8-exp-and-175-fields"
+  ],
+  "ida_static": {
+    "dispatcher": {"va": "0xE5D3A0", "jump_table": "0xE5D409", "sc175_case": "0xE5D67F-0xE5D686", "sc180_case": "0xE5D610-0xE5D640"},
+    "sc175": {
+      "handler_va": "0xE5F610",
+      "reader_chain": ["reader.vtable+92", "0xE3EB20", "result_context", "0xE15170", "0xE78AF0", "vtable+788"],
+      "participant_row_offsets": [36, 40, 52, 56, 72, 84, 88, 96, 97, 98, 112, 116, 132, 140, 160],
+      "progression_fields": ["Raw +43", "Raw +45", "Raw +47", "Raw +49", "UserSimpleInfo +0x58 via +47"],
+      "category_branches": {
+        "0": "callback list vtable+40",
+        "1": "callback list vtable+40",
+        "2": "callback list only when sub_703830 gate passes",
+        "3": "callback list vtable+40",
+        "4": "first callback branch when sub_7036F0/E44F20 gate passes; two-team score route later",
+        "5": "callback list vtable+40",
+        "6": "first callback branch when sub_7A0130/E46EC0 gate passes; two-team score route later",
+        "other": "sub_E3EB40 cleanup"
+      },
+      "outcome": {"initial": "result_context +156", "special": "sub_13E3C20(4), game type +143 14/17, result count +148", "storage": "sub_E15170(outcome, bonus)"},
+      "bonus": {"default": 0, "candidate_55": "game type +143 == 16, outcome not 3/4, sub_60F8D0 false", "override": "result_context +20 / 30 when nonzero"},
+      "score_routes": {
+        "category_4": ["sub_E46E90", "sub_E46140", "sub_E45F60"],
+        "category_6": ["sub_E47740", "sub_E48020", "sub_E47E40"],
+        "category_1": "no team-score switch action",
+        "default": ["sub_E12FC0", "sub_E404F0", "sub_E41290 fallback"]
+      }
+    },
+    "sc180": {
+      "special_handler_va": "0xE72490",
+      "normal_handler_va": "0xE64950",
+      "dispatch_gate": "sub_1220550",
+      "special_path": ["sub_E84FF0", "sub_123F820(1)", "UI code 20/11", "sub_55FD30", "sub_54EAF0", "sub_D1C930", "sub_846D20 optional"],
+      "normal_packet": {"plus_1": "policy", "plus_2": "has_mode flag", "plus_3": "u32 mode only when +2 != 0", "setter": "sub_E64BC7 -> sub_1243BE0"},
+      "reset_hooks": ["mask 0xFFE3", "sub_1241250(i,-1)", "sub_1241730(i,-1)", "sub_1241850(i,-1)", "sub_1248160(i,0)", "sub_1240A20", "sub_1244180", "sub_1243030", "sub_E87C60"]
+    },
+    "mode_coverage": {
+      "Zombie": {"static": "CZombieComponent/CGOGameResultZombie and result assets", "reader_branch": "no named branch", "authority": "unknown"},
+      "Coloring": {"static": "CColoringComponent and result assets", "reader_branch": "generic category/score route", "authority": "unknown"},
+      "Popcade": {"static": "Popcade assets; UI candidate 19 from #852", "reader_branch": "no named 19 branch", "authority": "unknown"},
+      "Mon_PvE": {"static": "CStageClearComponent/CMonSeason2Component and script paths", "reader_branch": "generic result; no clear/fail decision", "authority": "unknown"},
+      "Baseball": {"static": "Baseball mission/assets from #852", "reader_branch": "no baseball-specific 175 branch", "authority": "unknown"},
+      "Kart": {"static": "CKartComponent/lap state from #852", "reader_branch": "no checkpoint/finish 175 branch", "authority": "unknown"},
+      "Bula": {"static": "CBulaComponent/CGOBula/display from #852", "reader_branch": "no capture/score 175 branch", "authority": "unknown"},
+      "CAPong": {"static": "CPongComponent/events 184/208 and score assets", "reader_branch": "no ball/goal 175 branch", "authority": "unknown"}
+    }
+  },
+  "claims": [
+    {"id": "P299-R1", "claim": "S->C 175 dispatches to E5F610 and updates participant/result/UI state through the listed static consumers", "source": "kr_static", "status": "confirmed"},
+    {"id": "P299-R2", "claim": "175 has category callback branches 0,1,2,3,5 and gated 4/6, followed by category-specific score routes", "source": "kr_static", "status": "confirmed"},
+    {"id": "P299-R3", "claim": "S->C 180 has special E72490 and normal E64950 paths; +2 gates reading +3 u32 mode", "source": "kr_static", "status": "confirmed"},
+    {"id": "P299-R4", "claim": "Mode-family winner/loss/draw, score authority, EXP/Lucci formula and Mon clear/fail remain server/runtime unknown", "source": "kr_static", "status": "unknown", "next": "wine-f2f3-r5+ raw capture"}
+  ],
+  "limits": [
+    "Static reader branches do not prove server emission, acceptance, or authoritative scoring.",
+    "No direct mode-name comparison appears in E5F610; category-to-family mapping remains unknown.",
+    "No new runtime capture was produced in this phase."
+  ],
+  "reproduction": [
+    "copy pinned IDB to /tmp/ida-p299/kr-full.exe.i64",
+    "run IDA 9.4 headless and decompile 0xE5F610, 0xE64950, 0xE72490 plus helper branches",
+    "remove /tmp/ida-p299 after analysis"
+  ]
+}
