@@ -28,11 +28,56 @@ CATALOG_ITEMS_MAX = 100_000
 I64_MAX = (1 << 63) - 1
 U32_MAX = (1 << 32) - 1
 CATEGORIES = ("character", "collection", "consumable", "decoration", "emotion")
+DEFAULT_EQUIP_SLOTS = {
+    "character": "character", "collection": None, "consumable": None,
+    "decoration": None, "emotion": None,
+}
 OUTCOMES = ("win", "loss", "draw")
 REWARD_FIELDS = ("exp", "lucci")
 POLICY_FIELDS = (*OUTCOMES, "enabled", "grant_on_disconnect_or_left", "level_thresholds")
 ITEM_DEFAULT_FIELDS = ("price_lucci", "grant", "equip_slot", "enabled")
 TOKEN = re.compile(r"[A-Za-z0-9_.-]+")
+
+# This is the read-only projection of ``CosmeticTarget`` in
+# kr-wire/src/kr00967/cosmetics.rs.  Keep it explicit here: the exporter is
+# intentionally usable without compiling the Rust workspace, and a changed
+# target/category pair must fail the check instead of being guessed.
+COSMETIC_TARGETS = {
+    "avatar": ("decoration", "CharTE/AvatarDeco", "cosmetic.avatar"),
+    "backup": ("consumable", None, "backup"),
+    "balloon": (None, None, None),
+    "bomb": ("decoration", "CharTE/BombDeco", "cosmetic.bomb"),
+    "char_decoration": ("decoration", "CharTE/CharDeco", "cosmetic.char"),
+    "character": ("character", "FxContents/Attr/BomberAttr", "character"),
+    "collection": ("collection", "fx/Pet", None),
+    "collection_panel": (None, "FxContents/ItemCollection", None),
+    "consumable": ("consumable", "FxContents/Attr/ItemAttr", None),
+    "effect": (None, None, None),
+    "emote": ("emotion", None, "emote"),
+    "emote_slot": ("decoration", "EmoTE/Slot", None),
+    "emoticon": ("emotion", "EmoTE/Character", None),
+    "emoticon_effect": (None, "fx/Emoticon", None),
+    "fanfare": ("emotion", "EmoTE/Fanfare", None),
+    "fishing": ("decoration", "CharTE/FishingDeco", None),
+    "flag": (None, None, None),
+    "grade": ("decoration", "CharTE/GradeDeco", "cosmetic.grade"),
+    "hat": (None, None, "head"),
+    "id": ("decoration", "EmoTE/IDDeco", "cosmetic.id"),
+    "ladder": ("decoration", "CharTE/LadderDeco", None),
+    "outfit": (None, None, None),
+    "quick": ("consumable", None, "quick"),
+    "ring": (None, None, None),
+    "vehicle": (None, "FxContents/Attr/ItemAttr: Ship/*", None),
+}
+
+# #845 names the two visual projection surfaces.  The accessory packet is
+# carried by S->C 106; Pet replacement is S->C 428.  ``targets`` records the
+# catalog families that must be present for deterministic coverage, while
+# leaving the still-unmeasured per-slot wire mapping unknown.
+COSMETIC_PROJECTION_SURFACES = {
+    106: {"kind": "accessory", "targets": ("character", "decoration")},
+    428: {"kind": "pet", "targets": ("collection",)},
+}
 
 OBJECT_TABLES = {
     "CharTE": "CharTEObjectTable",
@@ -127,6 +172,114 @@ def validate_catalog(catalog):
         if item["category"] not in CATEGORIES:
             raise ValueError(f"{sku}.category: nhóm không hợp lệ")
         validate_item_values(item, sku)
+
+
+def _cosmetics_catalog_categories(data):
+    """Return categories from either an export or the standard preset.
+
+    The checked-in standard file is the exporter's input preset, whereas a
+    generated file wraps the same contract in ``shop_catalog``.  Accepting
+    both forms keeps this check read-only and avoids requiring KR pack files.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("cosmetics targets: cần object JSON")
+    if "shop_catalog" in data:
+        if set(data) != {"shop_catalog"}:
+            # A generated export may carry its policy/summary; validate only
+            # the catalog when those optional sections are present.
+            allowed = {"economy_policy", "shop_catalog", "summary"}
+            extra = set(data) - allowed
+            if extra:
+                raise ValueError(f"cosmetics targets: khóa lạ {sorted(extra)}")
+        validate_catalog(data["shop_catalog"])
+        items = data["shop_catalog"]["items"]
+        categories = {item["category"] for item in items}
+        missing = set(CATEGORIES) - categories
+        if missing:
+            raise ValueError(f"shop_catalog: thiếu nhóm {sorted(missing)}")
+        if "summary" in data:
+            summary = data["summary"]
+            fields(summary, ("counts_by_category", "level_count", "unlock_all", "catalog_sha256"),
+                   "summary")
+            counts = summary["counts_by_category"]
+            if not isinstance(counts, dict) or set(counts) != set(CATEGORIES):
+                raise ValueError("summary.counts_by_category: nhóm không khớp catalog")
+            expected = {category: sum(item["category"] == category for item in items)
+                        for category in CATEGORIES}
+            if counts != expected:
+                raise ValueError("summary.counts_by_category: không khớp shop_catalog")
+        return categories, "shop_catalog"
+
+    fields(data, ("economy_policy", "extra_level_exp", "category_defaults", "consumables"),
+           "standard")
+    validate_policy(data["economy_policy"])
+    integer(data["extra_level_exp"], 1, I64_MAX, "extra_level_exp")
+    defaults = data["category_defaults"]
+    if not isinstance(defaults, dict):
+        raise ValueError("category_defaults: cần object")
+    unknown = set(defaults) - set(CATEGORIES)
+    missing = set(CATEGORIES) - set(defaults)
+    if unknown or missing:
+        raise ValueError(f"category_defaults: nhóm lạ {sorted(unknown)}, thiếu nhóm {sorted(missing)}")
+    for category in CATEGORIES:
+        fields(defaults[category], ITEM_DEFAULT_FIELDS, f"category_defaults.{category}")
+        validate_item_values(defaults[category], f"category_defaults.{category}")
+        if defaults[category]["equip_slot"] != DEFAULT_EQUIP_SLOTS[category]:
+            raise ValueError(f"category_defaults.{category}.equip_slot: không khớp ma trận F4")
+    consumables = data["consumables"]
+    if not isinstance(consumables, dict):
+        raise ValueError("consumables: cần object JSON")
+    for name, price in consumables.items():
+        if not isinstance(name, str) or not name or len(name) > 128:
+            raise ValueError("consumables.name: cần chuỗi 1..128 ký tự")
+        if price is not None:
+            integer(price, 0, ECONOMY_AMOUNT_MAX, f"consumables.{name}")
+    return set(defaults), "standard"
+
+
+def validate_cosmetics_targets(data):
+    """Validate deterministic F4 catalog/category/visual-target coverage.
+
+    ``data`` may be a decoded standard profile or a generated export.  The
+    function never mutates it and returns a small deterministic report for
+    callers that want to display what was checked.
+    """
+    categories, source = _cosmetics_catalog_categories(data)
+    target_categories = {}
+    for target, (category, source_group, slot) in COSMETIC_TARGETS.items():
+        if category is not None and category not in CATEGORIES:
+            raise ValueError(f"cosmetic target {target}: nhóm không hợp lệ {category!r}")
+        if category is not None and category not in categories:
+            raise ValueError(f"cosmetic target {target}: thiếu nhóm catalog {category}")
+        if source_group is not None and not isinstance(source_group, str):
+            raise ValueError(f"cosmetic target {target}: source_group không hợp lệ")
+        if slot is not None and (not isinstance(slot, str) or not TOKEN.fullmatch(slot)):
+            raise ValueError(f"cosmetic target {target}: slot không hợp lệ")
+        target_categories[target] = category
+
+    for opcode, surface in COSMETIC_PROJECTION_SURFACES.items():
+        if type(opcode) is not int or opcode <= 0:
+            raise ValueError(f"projection surface: opcode không hợp lệ {opcode!r}")
+        if surface["kind"] not in ("accessory", "pet"):
+            raise ValueError(f"projection surface {opcode}: loại không hợp lệ")
+        for category in surface["targets"]:
+            if category not in categories:
+                raise ValueError(f"projection surface {opcode}: thiếu nhóm catalog {category}")
+
+    return {
+        "source": source,
+        "categories": tuple(category for category in CATEGORIES if category in categories),
+        "targets": target_categories,
+        "projection_surfaces": {
+            opcode: {"kind": surface["kind"], "targets": surface["targets"]}
+            for opcode, surface in COSMETIC_PROJECTION_SURFACES.items()
+        },
+    }
+
+
+def check_cosmetics_targets(path=STANDARD):
+    """Load *path* and run :func:`validate_cosmetics_targets` read-only."""
+    return validate_cosmetics_targets(load_json(Path(path)))
 
 
 def unique_object(pairs):
@@ -302,7 +455,11 @@ def write_output(out, game, data):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--game-dir", type=Path, required=True, help="Thư mục KR 00967, chỉ đọc")
+    parser.add_argument("--game-dir", type=Path, help="Thư mục KR 00967, chỉ đọc")
+    parser.add_argument("--profile", type=Path, default=STANDARD,
+                        help="Profile/export JSON cho --check-cosmetics-targets")
+    parser.add_argument("--check-cosmetics-targets", action="store_true",
+                        help="Kiểm tra catalog, target mỹ phẩm và bề mặt 106/428, chỉ đọc")
     parser.add_argument("--overrides", type=Path, help="File JSON cấu hình ghi đè")
     parser.add_argument("--out", type=Path, help="Đường dẫn file mới; mặc định ghi stdout")
     parser.add_argument("--enable-economy", action="store_true", help="Bật thưởng trận")
@@ -310,6 +467,13 @@ def main(argv=None):
     parser.add_argument("--levels", type=int, help=f"Số cấp từ 1 đến {LEVEL_MAX}")
     args = parser.parse_args(argv)
     try:
+        if args.check_cosmetics_targets:
+            report = check_cosmetics_targets(args.profile)
+            print("cosmetics targets: OK ({}; categories={})".format(
+                report["source"], ",".join(report["categories"])))
+            return
+        if args.game_dir is None:
+            parser.error("--game-dir là bắt buộc khi không dùng --check-cosmetics-targets")
         overrides = load_json(args.overrides) if args.overrides is not None else {}
         data = encode(export(args.game_dir, overrides, enable_economy=args.enable_economy,
                              unlock_all=args.unlock_all, levels=args.levels))
