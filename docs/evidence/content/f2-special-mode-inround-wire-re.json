@@ -1,0 +1,89 @@
+{
+  "schema": "kre.p308.f2_special_mode_inround_wire_re.v1",
+  "phase": "B2",
+  "build": "KR00967",
+  "source": "kr_static",
+  "status": "static_complete_runtime_pending",
+  "authority": "shipped-artifact",
+  "source_artifacts": {
+    "image": "kr-full.exe",
+    "image_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x400000",
+    "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "idb_alternate": "Bản lưu cục bộ dsh1 có đúng hash đã pin. IDB mặc định ở boomkr-re/out có hash khác và không được mở.",
+    "unused_default_idb_sha256": "ab960c78a366845a117d1f3abfbe6e9e0e92fbf3a3ce14fb103794e02a355e27",
+    "analysis": "IDA 9.4 idat -A -S trên bản sao scratch duy nhất. IDA lưu lại scratch; hash bản lưu dsh1 được kiểm tra lại và không đổi."
+  },
+  "inputs": [
+    "docs/protocol/f2-core-modes-win-rules-re.md (#868)",
+    "docs/protocol/f2-bula-kart-baseball-win-rules-re.md (#852)",
+    "docs/protocol/f2-result175-and-score-banner-re.md (#875)",
+    "docs/protocol/f1-aux-opcodes-and-classc.md#f1-aux-codec",
+    "boomkr-re: docs/game-spec-web.md (mô tả luật Zombie, không phải nguồn wire)",
+    "boom-re: docs/features.md#f20 (chỉ mục Zombie, không phải nguồn wire)",
+    "rust/crates/kr-service/src/room_io.rs (tick và f2_armed)"
+  ],
+  "ida_static": {
+    "status": "confirmed",
+    "dispatcher": {
+      "va": "0xE5D3A0",
+      "opcode_read": "0xE5D3C8: reader vtable +0",
+      "low_tables": ["0xE5DE9C", "0xE5DDC4"],
+      "component_fallback": "0xE5DCA9: reader +20, component +64",
+      "common": {"110": "0xE5E2C0: u8 slot, 4 byte packed state", "185": "0xE67470: u8 slot, RebirthToGhost", "175": "0xE5F610", "180": "0xE72490 hoặc 0xE64950"},
+      "client_local": "0xD1D790 với ID 42, 62 và 110 chỉ là đường UI/âm thanh đã quan sát."
+    },
+    "zombie": {
+      "component_vtable": "0x17781A0",
+      "receive": {"opcode": 212, "va": "0xFB1D00", "subtype_width": "u8", "subtypes_0_to_8": ["0xFB1FB0", "0xFB1F70", "0xFB1FF0", "0xFB2140", "0xFB2220", "0xFB23A0", "0xFB2400", "0xFB21E0", "0xFB2540"]},
+      "role_updates": "212/0,1,2,3 chọn state 3,2,1,0; case 3 có cờ. Guard ở 0xFB5920.",
+      "send": {"opcode": 182, "kind_width": "u8", "writers": {"0": "0xFB2B70", "2": "0xFB14F0", "3": "0xFB38B0", "4": "0xFB2700", "5": "0xFB0360"}},
+      "roster_hook": "0xFB1790 (vtable +36) không phải packet reader."
+    },
+    "coloring": {
+      "component_vtable": "0x16F852C",
+      "receive": {"opcode": 351, "va": "0x638340 → 0x639280", "subtype_width": "u16", "subtypes_1_to_7": ["0x639350", "0x639500", "0x6396E0", "0x639800", "0x639420", "0x6398C0", "0x639A30"]},
+      "paint_and_score": {"2": "u16 key,x,y; u8 color_a,color_b; u32 value_a,value_b", "4": "u32 count_a,count_b", "5": "u16 count; count × (u16 key,x,y; u8 color_a,color_b)"},
+      "send": {"opcode": 229, "1": "0x639350: u16 kind,token,x,y", "2": "0x6383F0: u16 kind; u32 × 4"},
+      "shared_186": "0x639210 → 0xDF3960: u8,u8,u32"
+    },
+    "hamster_rabbit": {
+      "hamster": {"component_vtable": "0x16FBE20", "receive_182": "0x6619D0: u16 slot,a,b,key,value", "receive_186": "0x662560", "send_159": "0x661F70"},
+      "rabbit": {"component_vtable": "0x1775380", "receive_182": "0xF5FC50: u16 slot,a,b,key,value; u8 flag (+56)", "receive_186": "0xF60B60", "send_159": "0xF601F0"},
+      "count_consumer": "0x6624E0 hoặc 0xF60850 theo slot; count theo key, max và ngưỡng UI.",
+      "shared_layouts": "S→C 186: u8,u8,u32. C→S 159: u8 slot."
+    },
+    "gumiho": {
+      "component_vtable": "0x16FB9DC",
+      "receive": {"opcode": 357, "va": "0x65CE70", "subtype_width": "u8", "subtypes_0_to_8": ["0x65E610", "0x65E5A0", "0x65E650", "0x65E7A0", "0x65E880", "0x65EA00", "0x65EA60", "0x65E840", "0x65EBA0"], "subtype_9": "u8 slot → 0x65E280"},
+      "send": {"opcode": 236, "kind_width": "u8", "writers": {"0": "0x65D540", "2": "0x65C690", "3": "0x65E2C0", "4": "0x65D110", "5": "0x65B300"}},
+      "shared_zombie_gumiho_send_layouts": {"0": "u8,u8", "2/3": "u8 slot,table_a,table_b", "4": "u8 slot,count; count × (u8,u8,u32,u16)", "5": "u8 slot"}
+    },
+    "superfighter": {
+      "component_vtables": ["0x177B56C", "0x177E0E4"],
+      "receive": {"opcode": 659, "va": "0xFCE1C0", "command_width": "u32", "2/21100/21200": "u32 entity lookup", "21400": "u32 token; 5 × (u8,u8)", "21500": "u32 token; tối đa 10 entry cục bộ"},
+      "send": {"opcode": 256, "writers": ["0xFCE820", "0xFCE950"], "layout": "u8 kind (1/2), low_byte(token); u32 list_value; (u32,u32)* từ container"}
+    },
+    "capong": {
+      "component_vtable": "0x17006B0",
+      "destructor_thunk": "0x6A5380",
+      "receive": {"opcode": 353, "va": "0x6A3C40 → 0x6A42D0", "subtype_width": "u16", "subtypes_0_1_2_4_5_6_7_8_9": ["0x6A43C0", "0x6A4450", "0x6A46A0", "0x6A49E0", "0x6A4B10", "0x6A4760", "0x6A4860", "0x6A4B70", "0x6A4C00"]},
+      "score": "353/1: hai u32 theo thứ tự đội; chỉ áp giá trị tăng và dựng Effect/PongScoreTeam%02d.",
+      "objects": "353/5: u32 index,value; 353/7: u32 index,coord_a,coord_b và u8 flag; 353/8: u32 x,y; 353/9: u32 value.",
+      "send": {"opcode": 231, "2": "0x6A46A0: u16 kind; u32 value; u16 x,y", "3": "0x6A4760: u16 kind; u32 a,b; u16 x,y; u8 flag"},
+      "shared_186": "0x6A4970 → 0xDF3960: u8,u8,u32"
+    }
+  },
+  "claims": [
+    {"id": "P308-R1", "source": "kr_static", "status": "confirmed", "claim": "Vtable +64 nối reader 212, 351, 182/186, 357, 659 và 353 với các component đã nêu."},
+    {"id": "P308-R2", "source": "kr_static", "status": "confirmed", "claim": "Builder xác nhận layout các loại 182, 229, 236, 231, 256 và 159 trong bảng, dưới các guard client."},
+    {"id": "P308-R3", "source": "design", "status": "design", "claim": "room_io.rs giao event theo round/mode cho RoomRules; chỉ phát 175/180 từ kết quả đã chốt theo luật đã đo."},
+    {"id": "P308-R4", "source": "kr_static", "status": "unknown", "claim": "Chưa xác nhận ID bóng, công thức goal, nghĩa role/flag, điểm hay điều kiện thắng/hòa theo mode, quyền server hoặc reset thực tế.", "next": "Capture Wine hai client cục bộ, có đường đánh điểm/thắng và control, từ state trong round qua 175/180 tới ván kế."}
+  ],
+  "runtime_captures": 0,
+  "reproduction": [
+    "Kiểm tra SHA-256 rồi sao chép IDB đã pin vào /tmp/ida-p308/kr-full.exe.i64.",
+    "Chạy idat -A -S<script> /tmp/ida-p308/kr-full.exe.i64. Dùng ida_hexrays.decompile trên các VA trong ida_static; đọc bảng vtable bằng ida_bytes.get_dword(vtable + 64) và đối chiếu disassembly tại 0xE5D3C6..0xE5D3C8.",
+    "Đối chiếu các lời gọi reader với codec chung và các builder với 0x1164C10/0x1164D50; xóa toàn bộ scratch sau khi đọc."
+  ]
+}
