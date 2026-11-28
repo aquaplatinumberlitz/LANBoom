@@ -1,0 +1,74 @@
+{
+  "schema": "kre.f4_shop_mypage_entry_gates_re.v1",
+  "task": "Wave W / p282 / B1",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe.i64",
+    "sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "measurement": "IDA Pro 9.4 headless, Hex-Rays x86, trên bản sao /tmp/ida-p282/kr-full.exe.i64. Kiểm SHA-256 của nguồn và bản sao trước khi mở. Dùng pseudocode, disassembly, xrefs và ô vtable; địa chỉ là VA.",
+    "reproduce": "Sao chép IDB đã kiểm hash tới đường dẫn scratch trên. Dùng IDAPython trong idat -A -S; đọc XrefsTo, FuncItems, giá trị dword ở các ô vtable, decompile các hàm có locator. Đối chiếu nhánh và writer trực tiếp bằng disassembly. Thoát IDA, kiểm lại nguồn và xóa scratch. Không cần chạy client.",
+    "canonical": "docs/protocol/f4-shop-mypage-entry-gates-re.md"
+  },
+  "prior": {
+    "runtime": {"source": "kr_runtime", "status": "confirmed", "record": "docs/evidence/content/f4-ui-probe-wine.json", "run": "f4-ui-probe-v1 / PR #668", "limit": "Tooltip và gói nền 715/15 có trong cửa sổ đo; chưa có command/guard hoặc stage switch. CP401–403 chỉ định vị cạnh tĩnh và ghi lỗi observer."},
+    "static": ["docs/evidence/content/f4-shop-ingame-wire-re.json", "docs/evidence/content/f4-cosmetics-visual-projection-re.json", "docs/evidence/content/f4-w2-ida-deepdive.json", "docs/evidence/content/f4-w3-ida-records.json", "docs/evidence/content/f4-w4-ida-gates.json", "docs/evidence/content/f4-w5-ida-ui-and-exp.json", "docs/evidence/checkpoints/records/CP401.json"],
+    "reference": "boomkr-re@88e11ed không có binding bổ sung; boom-re@9ac2075 docs/lobby.md (Shop) là đối chiếu VN, không dùng giá trị wire làm bằng chứng KR."
+  },
+  "confirmed": {
+    "footer_commands": {
+      "lobby_vtable": "0x1766A2C",
+      "shared": "0xBE5940 chọn stage qua 0x125E150; khi 0x1220480 bật, virtual +0x114 phải trả 0. Lobby: 0xDA6B20 dùng 0xD73B70 (0x496260 và 0x8EB5F0) hoặc trạng thái từ 0x812090(this+0xAFDC).",
+      "shop": {"id": 6002, "asset": "GlobalUI/BtShop", "bind_va": "0xBEDDF5", "dispatch_va": "0xBE5A4C", "target": "+0x104 → 0xDA1C20 → 0xD735F0(-1)"},
+      "mypage": {"id": 6017, "asset": "GlobalUI/BtMyItem", "bind_va": "0xBEEDB1", "dispatch_va": "0xBE5C7E", "target": "+0x118 → 0xD73C50(-1,-1,1)"},
+      "separate_mypage_edge": "+0x2B4 → 0xDA1E80 → 0xD73C50(...,0), kiểm 0x812090; không phải cạnh footer."
+    },
+    "shared_gates": {
+      "profile_ready": {"read": "0x13E4720 → 0x529C60(profile+0xF8)", "set": "S→C 23: 0xD6903B → virtual +0xEC → 0xD6F100 → 0x13E4100; 0x13E46ED đặt 1", "limit": "Set ở cuối parser; sau hai byte đầu, byte thứ hai là số record, rồi giữ layout và đuôi theo guard. Chưa có fixture Wine cho frame này."},
+      "region": "0x1220830 → 0x4961E0/0x456AD0(26) và 0x1220030()==130; stub 0x456AD0 trả 0. 0x7A0180 dùng stub với 48; 0x1220480 chọn 72/73/74.",
+      "state": "0x1220030 và 0x1220080 cùng lấy index từ 0x13AD5B0; index sentinel trả -1. Getter dùng bảng riêng 0x13A2A10 và 0x13A2F80; mã trạng thái 3 tách sang DeferShutdown trong cả hai entry.",
+      "selection": "0x1242520/0x1242560 ghi local index ở CFxContext+0x108. 0xD73420 dùng slot sẵn có ở stage 14/19/21 hoặc chọn theo số local user, có đường cancel.",
+      "message_tokens": {"locators": ["0xD68D23", "0xD77390", "0x124D6A0", "0x124D4C0"], "s2c": 21, "tokens": {"Shop": 0, "ShopTab": 1, "ShopFreeStock": 2, "ShopStock": 3, "Prepare": 4, "MyPage": 5, "Square": 6, "LowWinRateChannel": 7}, "effect": "Bảng CFxMessage có nhánh blob/cache, không phải bảng stage."}
+    },
+    "shop_entry": {
+      "gates": "0xDA1C20 kiểm busy; 0xD735F0 kiểm cờ hồ sơ, stage 13/17, busy stage 21, tournament, shutdown, local index và 0x125E1B0 (manager+0x100) cho nhánh stage 12 hoặc stage 11 mã 72/73/74. 0x1037B90 kiểm 0x1257E00 (object 0x60FDE0+0x90).",
+      "packets": [
+        {"direction": "C→S", "opcode": 573, "va": "0x1037BF6", "payload": "u8 localIndex", "effect": "Manager đặt trạng thái 2 và giữ mode 2, slot, stage nguồn."},
+        {"direction": "S→C", "opcode": 297, "va": "0xDA20B3", "route": "Lobby +0x2B8 → 0xDA5590 → 0xD76890 → 0x1037EF0", "payload_prefix": "u8 ok", "effect": "Lỗi bật thông báo và bỏ busy; thành công khi state 2 chuẩn bị catalog và gọi 0x1037D00, sau đó gọi 0xD73AF0(1)."},
+        {"direction": "C→S", "opcode": 38, "va": "0x1037D00", "payload": "u8 mode,u8 count,count*(str name,u32 value),u8 localIndex", "send": "0x1257E40 → 0x1164D50"},
+        {"direction": "C→S", "opcode": 109, "va": "0xD73B13", "payload": "u8 1 tại caller 0x1037EF0"},
+        {"direction": "S→C", "opcode": 20, "va": "0xD6E890", "effect": "Setter ví/hồ sơ; nếu intent CFxContext+0x230 bằng 14 thì đặt stage đích 14 tại 0xD6F042. Sau đó đặt intent 14 và trạng thái manager Shop 1."}
+      ],
+      "separate_receive_switch": "0x125DD40 → 0x125E540 kiểm 0x7A0180, 0x1220480, opcode 121 và stage 11; đặt đích 12, gọi 0x125D190 và phát lại vào handler mới. Đây là receive path, chưa phải đường mở Shop.",
+      "shop_constructor": {"stage_switch": "0x125D190", "trampoline": "0x125D29A", "ctor_call": "0x125D725", "ctor": "0x106DF70", "vtable": "0x178337C", "s2c_dispatch": "0x1072B10"}
+    },
+    "mypage_entry": {
+      "context": "0xD73C50 kiểm signed index -1..1, shutdown, cờ hồ sơ. nhánh 130 xem CStage+0x1D4 và đối số cuối trước hộp xác nhận. Nhánh thường xem container CStage+0x1C8; lưu mode tại +0x170, cờ hồ sơ +0x290 chỉ bật helper phụ.",
+      "c2s": [
+        {"opcode": 201, "va": "0xD73E52", "payload": "str name[0],u8 1", "guard": "Mã 130, không chuyển sang đường thường, CStage+0x1C4==0."},
+        {"opcode": 702, "va": "0xD7406B", "payload": "u8 1", "guard": "Đường thường, stage 11/12/14 có pending index hợp lệ."},
+        {"opcode": 548, "va": "0xD740FD", "payload": "rỗng", "guard": "Đường thường sau chọn index, stage khác 14."},
+        {"opcode": 69, "va": "0xD7418A", "payload": "str name[index],u8 1,u8 index", "guard": "Đường thường sau chọn index, không thoát qua nhánh pending."}
+      ],
+      "s2c_235": "0xD69095 → 0xD6D810 → 0x11CE0E0, rồi đọc u8 đuôi. Ở stage 11/12, đuôi khác 0 và 0x850D20 bằng 0 gọi lại 0xD73C50(1,slot,0).",
+      "s2c_69": "0xD68EC6 → 0xD2F670 cập nhật kho hồ sơ; chưa ghép ACK với C→S 69.",
+      "panel": "0xDA2DD0 → 0xD3C260 → 0xD6BFF0. Sau loại hai mã lỗi ở record+0x24, record+0x1C==1 và 0x6C97C0/0x850D20 bằng 0 mở CMyPageDialog (0x1093680, vtable 0x178475C), chứa CMyPageWnd (0x13186E0, vtable 0x179B208). Opcode gốc của record này chưa nối."
+    },
+    "item_actions": {
+      "buy": "Command 6105 tại 0x107105E → 0x10723F0: C→S 535 khi 0x1043D20 khác 0, header 2*u32 rồi mỗi record 8*u32,2*u8,2*str. Giỏ phụ có 726. 0x1038870 → 0x103C960 có writer 524 có guard. 0x11A95F0 case 1 kiểm LowLucci.",
+      "result": "S→C 229 tại 0x1072C96 → 0x1073160 → 0x11A5450. Khi qua guard và không dừng sớm, refresh; ngoài mã 130, có 541(u8 index) và 512(u8 2,u8 index,...), 512 đòi 0x1183E60 khác 0.",
+      "slot_writer": "0x108F390 có C→S 519: u8 index,u8 slot,u32 token,str và byte phụ theo guard; 0x11CF9C0 có đường 519 token 0. Chưa ghép equip/clear thực với mọi loại item.",
+      "c2s_566": {"type_test": "0x11AF97B, type 35 sau nhánh 0x1199FA0/0x11E8A20; trước đó cần túi đồ theo index, entry có catalog và đối số gift bằng 0", "catalog_test": "0x11AF9B2", "mask": "Record+0x38: bit 1/0x200/0x400 điều khiển setter hồ sơ; không thuộc payload.", "builder": "0x11AFA5D", "writer": "0x11AFA74", "send": "0x11AFA7F", "payload": "Một u8 từ [ebx+8]; S→C 315 truyền byte đầu làm index/context. 27 là đối số nội bộ.", "callers": ["0xD77EBC (S→C 315)", "0x11A58F3 (reader kết quả item)"]},
+      "delta": "20 và 135 có setter Lucci; 134 → virtual +0xD0; 136 → 0x13E4790; 137 → 0x13E2380; 217 → 0x13E3EB0. Không thấy cạnh ghi profile+0xF8 trong các setter đã kiểm. 219/224/225 nạp snapshot; 313..317 xử lý item. Xem #809 và #845 cho layout."
+    }
+  },
+  "unknown": [
+    "Cổng thực sự chặn từng click trong #668 và thứ tự packet gốc nạp dữ liệu cho cờ hồ sơ, intent, trạng thái và catalog trên Wine.",
+    "Cạnh runtime từ 38 đến 20 và stage dựng CShopStageNew; ACK mở MyPage và opcode/deserializer của record trước 0xD6BFF0.",
+    "Binding mua Lucci thực giữa 535/524 và 229/wallet/item; writer và ACK từng thao tác equip/unequip; giá trị context 566 theo thao tác và server gốc xử lý thế nào.",
+    "Cạnh từ nút KR tới browser/Web Shop, nếu có. Backend nhúng là emu_choice, không là bằng chứng giao thức native."
+  ],
+  "next_measurement": "wine-f4-b1: hai client cô lập, đối chứng hover/click và observer, lần theo 23 và request/reply riêng từng nút; đo một lượt mua Lucci, một lượt thiếu tiền, một slot equip/clear và đối chứng item loại 35. Chưa chạy runtime trong p282."
+}
