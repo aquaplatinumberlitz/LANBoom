@@ -14,6 +14,7 @@ mod f2_modes;
 pub mod f2_inround;
 pub mod f3_pve;
 pub mod f4_shop_mypage;
+pub mod f5_choco_commands;
 mod f5_social;
 pub mod f6_events;
 pub mod inventory;
