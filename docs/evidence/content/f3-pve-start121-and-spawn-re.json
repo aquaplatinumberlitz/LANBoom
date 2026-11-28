@@ -1,0 +1,99 @@
+{
+  "schema": "boom.f3.pve.start121_spawn_re.v2",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "scope": "IDA RE of S->C 121 profile parsing, CGameStage PvE dispatch, synchronized NPC creation, MonAction and client-side spawn/result paths; Wine r5 not run",
+  "source_documents": [
+    "docs/protocol/f3-pve-monaction-wire-re.md",
+    "docs/protocol/f2-f3-coop-room-start-gate-re.md",
+    "docs/protocol/f2-f3-roomtype-wire-source-re.md",
+    "docs/protocol/load-phase.md"
+  ],
+  "start121": {
+    "dispatcher_va": "0xDC51F0",
+    "reader_va": "0xDC7F30",
+    "profile_validation_va": "0xDD6190",
+    "slot_state_va": "0x1240A50",
+    "slot_stride": 792,
+    "game_type": "not a dedicated 121 scalar; DE1F20 passes game_type to 138A940 before Start, while 121 stores selected roomtype/mode through 1243BE0",
+    "field_groups": [
+      {"scope": "outer_prefix", "va": "0xDC7F30", "fields": ["u8 refresh", "if refresh: each existing slot reads u8 selector", "nonzero selector: packed[4]", "zero selector: u32 player_id, blob profile, packed[4], u8, CSlotAccessoryPacket via AE3950"]},
+      {"scope": "main_blob_header", "va": "0xDC8357", "fields": ["SYSTEMTIME[16]", "u32 seed", "u16 local_map_code", "stringLE map_name", "u32 dynamic_index"]},
+      {"scope": "main_blob_before_roster", "va": "0xDC862B", "fields": ["u8 roomtype", "u8 aux", "u8 row_count", "3*i8", "i8 item_count", "item_count*u32 item_key", "if 703B30 and roomtype=16: u8 flag, u8 value when flag is set"]},
+      {"scope": "main_blob_roster_row", "va": "0xDC8981", "fields": ["u8 slot", "u8 visibility", "u8 spawn", "u16 position_or_key", "u8 team", "u8 aux", "u8 flag if 7037F0", "i8 partner", "4*u32 aux", "u8 has_aux", "if has_aux: u8 selector, u8 n, n*(i16,u8,u8,u32,u8,i16) via 1376000/13749F0"]},
+      {"scope": "outer_tail", "va": "0xDC8F9F", "fields": ["u8 has_blob", "blob if has_blob", "u8 time", "i8 event_stage if 703AF0", "u8 selector, u16 n, blob records if 646A70", "2*u8 if 7036F0", "u32 if 7039B0"]},
+      {"scope": "outer_tail_record", "va": "0xDC91F2", "fields": ["u32 key", "stringLE", "u8", "2*u32", "stringLE", "u8", "4*u32", "SYSTEMTIME[16]", "SYSTEMTIME[16]", "u32", "u32 if B647F0"]}
+    ],
+    "slot_fields": {
+      "packed_word": "1240A20/124B7B0",
+      "active": "word & 1",
+      "ready_group": "(word >> 2) & 7",
+      "team": "(word >> 5) & 0x1f",
+      "position": "next word & 0x1fff",
+      "validation": "DD6190 uses 1240370, 1241290 and empty-slot flag 1243200"
+    },
+    "ai_monster_rows": {
+      "status": "unknown",
+      "reason": "counted rows and 1405920 records are consumed, but no reader branch proves AI identity, boss flag, or server roster authority"
+    }
+  },
+  "stage_and_components": {
+    "stage_init": ["0xE572D9", "0x176A470", "0xDC9376", "0x12562F0"],
+    "mode_selector": ["0xE7F830", "0xE7FED0", "0xEEF020"],
+    "mode_components": [
+      {"selector_case": 14, "component": "CStageClearComponent", "va": "0xF1AD20", "status": "confirmed"},
+      {"selector_case": 22, "component": "CMonSeason2Component", "va": "0x10087B0", "status": "confirmed"}
+    ],
+    "script_stageclear": ["0xEBA2D0", "0x1013C00", "0xF17BD0", "0x73C4D0", "0x73C790"],
+    "script_npc_init": "73C790 casts parsed objects to CGONpcBasicMon and registers via 115D440/115DD30 with owner=-1"
+  },
+  "jump_table": {"dispatcher_va": "0xE5D3A0", "index": "opcode-20 in 0..254", "byte_table_va": "0xE5DE9C", "jump_va": "0xE5D409", "fallback_va": "0xE5DCA9"},
+  "dispatch": [
+    {"wire": 153, "va": "0xE5E6D0", "jump_target_va": "0xE5D4CE", "status": "confirmed", "effect": "post-start stage initialization via E825D0; exact PvE meaning unknown"},
+    {"wire": 175, "va": "0xE5F610", "status": "confirmed", "effect": "serialized stage/result blob into E78AF0"},
+    {"wire": 176, "va": "0xE77D20", "status": "confirmed", "effect": "script object id to vtable +196"},
+    {"wire": 177, "va": "0xE6DD60", "status": "confirmed", "fields": ["i16", "i16"], "effect": "script vtable +128; conditional C->S 128 writer"},
+    {"wire": 178, "va": "0xE77DD0", "status": "confirmed", "effect": "grouped coordinates/object creation via E9E090"},
+    {"wire": 180, "va": "0xE72490", "alternate_va": "0xE64950", "status": "confirmed", "effect": "exit or next-stage path selected by context; distinct from C->S 180"},
+    {"wire": 196, "va": "0xE73760", "status": "confirmed", "effect": "stage mode/state transition"},
+    {"wire": 197, "va": "0xE751F0", "status": "confirmed", "effect": "timed stage event; two u32 times multiplied by 1000"},
+    {"wire": 198, "va": "0xE74410", "status": "confirmed", "effect": "stage clock/result setup"},
+    {"wire": 199, "va": "0xE72EC0", "status": "confirmed", "effect": "per-player stage state forwarded to E15ED0"},
+    {"wire": 200, "va": "0xE683C0", "status": "confirmed", "effect": "object/effect creation path via E9E090"},
+    {"wire": 201, "va": "0xE678A0", "status": "confirmed", "effect": "tile-object path via EA5E60 followed by fallback; monster class unproven"},
+    {"wire": 203, "va": "0x115CBF0", "status": "confirmed", "effect": "stage,u16 object,u8 slot,i16 selector,raw[28]; synchronized NPC/object init via 115CCB0"},
+    {"wire": 204, "va": "0x115D2E0", "status": "confirmed", "effect": "u16 object_id,u8 slot owner delegation"},
+    {"wire": 205, "va": "0x115D130", "status": "confirmed", "effect": "u16 object_id,u32,u32 removal/update path"},
+    {"wire": 209, "va": "0xE68280", "status": "confirmed", "effect": "entity/object path via E9E0D0"},
+    {"wire": 210, "va": "0xE67A60", "status": "confirmed", "effect": "validated entity creation via EA5E60"},
+    {"wire": 306, "va": "0xE684E0", "status": "confirmed", "effect": "sub12 destroys box and routes CreateBoxMon through 115CBF0"},
+    {"wire": 312, "va": "0xE67D40", "status": "confirmed", "effect": "selector 121/79 object path outside opcode-20 table"},
+    {"wire": 359, "va": "0xF1D4C0", "status": "confirmed", "effect": "component object/effect path via E9E090"},
+    {"wire": 609, "va": "0xF1D4C0", "status": "confirmed", "effect": "component counter update; not proven spawn"}
+  ],
+  "anchors": {
+    "common_entity_create": "0xEA5E60",
+    "generic_object_create": ["0xE9E090", "0xE9E0D0"],
+    "synchronized_npc_dispatch": ["0x115CBF0", "0x115CCB0", "0x115E090"],
+    "monaction": {"opcode": 204, "dispatcher": "0x115CB10", "handler": "0x115D2E0", "owner_gate": "0xB91F60"},
+    "writers": {"c2s_132": ["0xF53320", "0xF50DD0"], "c2s_180": ["0x629940", "0x6292A0", "0x627DE0"]}
+  },
+  "unknowns": [
+    "server-side spawn authority and exact body lengths",
+    "AI/boss identity in 121 rows or spawn packets",
+    "wave/round trigger and exact stage advance/clear semantics",
+    "win/loss result opcode and server policy",
+    "relay recipients and gameplay meaning of 204/132/180 kinds",
+    "live Wine r5 observation"
+  ],
+  "verification": {
+    "idb_copy_sha256": "pass",
+    "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "wine_r5": "not_run",
+    "required_sequence": "C->S 104 -> S->C 121 -> S->C 153; record intervening C->S 99 and stage frames; correlate 204/132/180 with object creation and authority",
+    "method": "two clients, raw frames, CRC, slot/team/position/object/template IDs, sender/receiver and stage timestamps"
+  }
+}
