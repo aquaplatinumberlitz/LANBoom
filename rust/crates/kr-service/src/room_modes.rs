@@ -12,7 +12,7 @@ use std::{
 
 pub(crate) mod adapter;
 mod rules;
-mod runtime;
+pub(crate) mod runtime;
 use rules::{ExtendedRules, RuleTable, Wave};
 
 const CATALOG: &str = include_str!("../../../../docs/evidence/content/f2-mode-catalog.json");

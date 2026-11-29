@@ -13,12 +13,15 @@ mod characters;
 pub mod choco_chat;
 pub mod custom_map_store;
 mod diagnostic59;
+pub mod f2_inround_bridge;
 pub mod f2_mode_evaluators;
+pub mod f2_result175_settlement;
 #[cfg(test)]
 mod f2_runtime_integration_tests;
 pub mod f3_monaction_relay;
 pub mod f3_pve_policy;
 pub mod f3_pve_runtime;
+pub mod f3_stage_progression;
 pub mod f4_extended_policy;
 pub mod f4_mypage_equip_state;
 pub mod f4_security_kits;
