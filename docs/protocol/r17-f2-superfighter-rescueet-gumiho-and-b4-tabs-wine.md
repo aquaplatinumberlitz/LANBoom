@@ -27,7 +27,7 @@ Kết quả: `172` TCP frames (`184` normalized events), `namespace_exit: 0`, `s
    * Ngay sau khi nhận `S→C 121` (`room_mode=18`), client A ngắt quá trình tải màn và gửi `C→S 86` (`LeaveRoom`) trong `Phase::Loading` khiến stream 6 dừng ở `guard: room_request, opcode: 86` (hàng đợi RE `S->C 121` cho `CGOSuperFighterFantastic` ở Wave `r18`).
 2. **`r17-f2-rescueet01-g156` (`RescueET01:156`, `room_mode=0`):**
    * (`Fm_RescueET01` chưa nằm trong allowlist `map_profile.rs`, chuyển sang `RescueET01` thuộc allowlist `926`).
-   * Phòng `RescueET01` mở `인원: 4`, nút `팀선택` hiển thị `[A]` (Đỏ) + `[B]` (Vàng/Cam) trong `r1-selected-B`; khi B click `(723, 392)` (`[B]`), client phát `C→S 97` với team ID ngoài tập `{0, 3, 5, 6}` khiến `kr-wire::team97` từ chối (`guard: room_request, opcode: 97` — hàng đợi RE `0x00DD9DA0` ở Wave `r18`).
+   * Phòng `RescueET01` mở `인원: 4`, nút `팀선택` hiển thị `[A]` (Đỏ) + `[B]` (Vàng/Cam) trong `r1-selected-B`; khi B click `(723, 392)` (`[B]`), client phát `C→S 97 = 0x5b` (`team=1`, nhánh `0x01389D10` cho `game_type in {147, 156, 181}`) khiến `kr-wire::team97` (`{0, 3, 5, 6}`) từ chối (`guard: room_request, opcode: 97` — xem [RE `0x01389D10` / `0x01389D50`](f2-team97-01389d10-01389d50-rescueet-re.md)).
 3. **`r17-f2-zzolman-m19-g107` (`Zzolman01:107`, `--room-mode 19 --allow-coop-single-team-start --coop-one-team`):**
    * Phòng hiện `인원: 4`, `난이도: ★★★★★`, chỉ bật 1 đội `[A]` (`r1-selected-A`), CookieB `Ready 110` sạch (`0` ngắt), sau đó host click `시작` chưa phát `C→S 104` (`TimeoutError: r1-start`).
 
