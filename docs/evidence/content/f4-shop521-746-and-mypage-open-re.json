@@ -1,0 +1,50 @@
+{
+  "schema": "kre.f4_shop521_746_mypage_open_re.v1",
+  "task": "p358",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe",
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "pinned_idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "method": "PE đọc chỉ bằng pefile/capstone và objdump; không Wine/capture; không sửa IDB.",
+    "limits": "Indirect edges, server acceptance và runtime ordering remain unknown."
+  },
+  "shop_521": {
+    "writer": "0x119C8F0",
+    "opcode_push": "0x119C965 push 0x209",
+    "builder": "0x119C917 -> 0x119CFD0 -> 0x11C16E0 -> 0x11C0E00 (client state check)",
+    "send": "0x1257E40 at 0x119C988",
+    "body": "empty; no packet field writer after 0x1164C10",
+    "shop_dispatch": "0x1072B10: opcode 521 -> second table 0x1073054[index 0x8D]=0x04 -> 0x1072F29 -> vtable +0x14 at 0x1072F2F",
+    "response": "no dedicated Shop handler; S2C response opcode/payload unknown"
+  },
+  "shop_746": {
+    "writer": "0x119CC90",
+    "opcode_push": "0x119CCF7 push 0x2EA",
+    "send": "0x1257E40 at 0x119CD1A",
+    "body": "empty; no field writer before send",
+    "lobby_dispatch": "0xD68C90 table index 744 at 0xD6BCFC -> 0xD6B5F5",
+    "handler": "guard 0xBE0C10 at 0xD6B5F8; reader +0x44 at 0xD6B60F; call 0x122B7A0 at 0xD6B62F; refresh 0xD89CA0 at 0xD6B637",
+    "minimum_s2c_body": "u32",
+    "meaning": "unknown; common Lobby handler, not proven Shop ACK"
+  },
+  "mypage": {
+    "button": "GlobalUI/BtMyItem command 6017: 0xBEEDB1 -> 0xBE5C7E -> 0xD73C50(-1,-1,1)",
+    "requests": {"548": "empty at 0xD740FD", "69": "str name[index],u8 1,u8 index at 0xD7418A"},
+    "s2c_69": {
+      "dispatch": "0xD68EB1/0xD68EC6 -> 0xD2F670",
+      "reads": "u16 +0x40 at 0xD6F69C; u8 counts at 0xD6F6AF/0xD6F7E7/0xD6F90A; blobs +0x5C at 0xD6F743/0xD6F876/0xD6F997",
+      "minimum_zero_groups": "u16,u8(0),u8(0),u8(0)",
+      "effect": "profile storage only; no dialog call proven"
+    },
+    "dialog_chain": "0xDA2DD0 -> 0xD3C260 -> 0xD6BFF0; call sites 0xDA2E0B and 0xD3C32D",
+    "guards": "record+0x1C==1; record+0x24 not 1/2; 0x6C97C0 and 0x850D20 return 0",
+    "dialog": "ctor 0x1093680/vtable 0x178475C; window ctor 0x13186E0",
+    "ack": "no incoming edge from 69/548/201/702; opcode, record producer and open flag unknown"
+  },
+  "cleanup": {"required_check": "test ! -e /tmp/ida-p358"},
+  "docs_sync": {"protocol": "new", "evidence": "new", "PLAN": "unchanged", "PROTOCOL": "unchanged", "RESEARCH": "unchanged"}
+}
