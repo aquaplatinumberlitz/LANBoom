@@ -47,4 +47,4 @@ Kết quả: `180` TCP frames (`204` normalized events), `namespace_exit: 0`, `s
 
 * Phòng `r1-selected-A` hiện `[클로버TIP]`, B đổi sang đội Xanh (`C→S 97 = 0x5f`), `Ready 110 → Start 104 → 121`.
 * Trên đấu trường `Clover01` (`r1-arena-A`, `r1-mid-A`), CookieA & CookieB đặt bom (`118`×3, `127`×26, `158/159`×6, `170`×4, dính bóng `HELP!`).
-* Quan sát bổ sung: Host A phát **`C→S 148` (`18B`×12)** sau mốc `~20s` (withheld ở proxy chẩn đoán) và **`C→S 266` (`12B`×1)** để phân tích tĩnh tiếp ở Wave `r16`.
+* Quan sát bổ sung: Host A phát **`C→S 148` (`18B`×12)** sau mốc `~20s` (withheld ở proxy chẩn đoán) và **`C→S 266` (`12B`×1)** — xem phân tích giải mã tại [Clover01 `C->S 148` & cổng chat Sảnh](f2-clover-148-sprinkler-and-lobby-chat-identity-gate.md).

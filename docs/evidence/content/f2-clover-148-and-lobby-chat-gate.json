@@ -1,0 +1,58 @@
+{
+  "schema": "kre.f2_clover_148_and_lobby_chat_gate.v1",
+  "task": "p390",
+  "source": "kr_static_pe_and_r15_capture",
+  "status": "confirmed",
+  "scope": "Clover01 C->S 148 decode against sprinkler148, Lobby chat CSelfInfo+0x21C gate audit, and Rabbit01/SuperFighter16 Wine readiness",
+  "clover01_148": {
+    "game_type": 103,
+    "captured_packets": 12,
+    "wire_bytes_each": 18,
+    "codec": "kr_wire::kr00967::sprinkler148",
+    "script_source": "0xffffffff",
+    "count": 1,
+    "damage": "0x01000000",
+    "groups": [
+      {
+        "label": "outer_ring",
+        "count": 4,
+        "sample_hex": "6935ac6a5ba57da57d5f96ca5394a56a5958",
+        "power": 5,
+        "state": 768,
+        "cells": [[3, 2], [9, 2], [3, 12], [9, 12]]
+      },
+      {
+        "label": "inner_and_corners",
+        "count": 8,
+        "sample_hex": "6935ac6a5ba57da42b5996ca5394a56d595e",
+        "power": 3,
+        "state": 1024,
+        "cells": [[3, 4], [9, 4], [3, 10], [9, 10], [1, 1], [11, 1], [1, 13], [11, 13]]
+      }
+    ],
+    "server_effect": "S->C 159 immediate spawn + S->C 158 blast at +2200ms"
+  },
+  "lobby_chat_identity_gate": {
+    "client_notice": "Email ID registration notice printed locally when CSelfInfo+0x21C is empty",
+    "existing_wire_helper": "kr_wire::kr00967::with_identity_string",
+    "existing_config_key": "account_admission.diagnostic_identity_strings",
+    "existing_lobby_fanout": ["ingame_tls/room.rs", "ingame_tls/lobby_chat.rs"]
+  },
+  "f2_pack_readiness": [
+    {
+      "map_name": "Rabbit01",
+      "code": 463,
+      "game_type": 245,
+      "family": "Rabbit",
+      "room_mode": 0
+    },
+    {
+      "map_name": "SuperFighter16",
+      "code": 973,
+      "game_type": 109,
+      "family": "SuperFighter",
+      "room_mode": 0,
+      "two_team_override_team5": true
+    }
+  ]
+}
