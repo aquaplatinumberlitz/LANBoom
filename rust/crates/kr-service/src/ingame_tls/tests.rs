@@ -2529,4 +2529,27 @@ fn native_tls_emit_lucci_135_sends_opt_in_settled_balance_and_skips_when_disable
     }
 }
 
+#[test]
+fn shop_probe_counts_accepts_501_523_581_544_with_bounds() {
+    let mut counts = ShopProbeCounts::default();
+    assert_eq!(counts.observe(501, &[]).unwrap(), Some(1));
+    assert_eq!(counts.observe(523, &[]).unwrap(), Some(1));
+    assert!(counts.observe(501, &[1]).is_err());
+    assert!(counts.observe(523, &[1]).is_err());
+    assert_eq!(counts.observe(581, &[1, 2]).unwrap(), Some(1));
+    assert_eq!(counts.observe(544, &[3; 4096]).unwrap(), Some(2));
+    assert!(counts.observe(544, &[3; 4097]).is_err());
+    for i in 2..=16 {
+        assert_eq!(counts.observe(501, &[]).unwrap(), Some(i));
+        assert_eq!(counts.observe(523, &[]).unwrap(), Some(i));
+    }
+    assert!(counts.observe(501, &[]).is_err());
+    assert!(counts.observe(523, &[]).is_err());
+    for i in 3..=32 {
+        assert_eq!(counts.observe(581, &[]).unwrap(), Some(i));
+    }
+    assert!(counts.observe(544, &[]).is_err());
+    assert_eq!(counts.observe(999, &[]).unwrap(), None);
+}
+
 mod operations;

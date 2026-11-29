@@ -193,18 +193,24 @@ pub(super) struct Resources {
 struct ShopProbeCounts {
     shop_521_count: u8,
     shop_746_count: u8,
+    shop_501_count: u8,
+    shop_523_count: u8,
     shop_followup_count: u8,
 }
 
 impl ShopProbeCounts {
     fn observe(&mut self, opcode: u32, body: &[u8]) -> io::Result<Option<u8>> {
-        let (count, valid_body) = match opcode {
-            521 => (&mut self.shop_521_count, body.is_empty()),
-            746 => (&mut self.shop_746_count, body.is_empty()),
-            535 | 524 | 229 | 519 | 566 => (&mut self.shop_followup_count, body.len() <= 4096),
+        let (count, valid_body, limit) = match opcode {
+            521 => (&mut self.shop_521_count, body.is_empty(), 16),
+            746 => (&mut self.shop_746_count, body.is_empty(), 16),
+            501 => (&mut self.shop_501_count, body.is_empty(), 16),
+            523 => (&mut self.shop_523_count, body.is_empty(), 16),
+            535 | 524 | 229 | 519 | 566 | 581 | 544 => {
+                (&mut self.shop_followup_count, body.len() <= 4096, 32)
+            }
             _ => return Ok(None),
         };
-        if !valid_body || *count >= 16 {
+        if !valid_body || *count >= limit {
             return Err(io::Error::other("native F4 shop probe shape/budget"));
         }
         *count += 1;
@@ -674,6 +680,14 @@ async fn stream(
                         let event = match opcode {
                             521 => serde_json::json!({
                                 "event": "native_tls_f4_shop_521_observed",
+                                "count": count,
+                            }),
+                            501 => serde_json::json!({
+                                "event": "native_tls_f4_shop_501_observed",
+                                "count": count,
+                            }),
+                            523 => serde_json::json!({
+                                "event": "native_tls_f4_shop_523_observed",
                                 "count": count,
                             }),
                             746 => {

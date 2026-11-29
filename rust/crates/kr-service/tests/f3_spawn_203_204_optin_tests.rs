@@ -90,3 +90,32 @@ fn spawn_observation_is_armed_and_bounded_across_members() {
     assert!(room.ack(guest, next_round).unwrap());
     assert_eq!(room.observe_f3_spawn_frame(guest, 4096).unwrap(), Some(1));
 }
+
+#[test]
+fn r9_basicmon_203_204_real_codecs_round_trip() {
+    use kr_wire::kr00967::f3_monaction::{MonActionDelegationCandidate, SpawnMonsterCandidate};
+
+    let mut raw = [0u8; 28];
+    raw[0..2].copy_from_slice(&4_i16.to_le_bytes());
+    raw[2..4].copy_from_slice(&4_i16.to_le_bytes());
+    raw[20..24].copy_from_slice(&201_u32.to_le_bytes());
+
+    let encoded_spawn = SpawnMonsterCandidate::new(0, 1, 0, 4, raw)
+        .encode()
+        .unwrap();
+    let decoded_spawn = SpawnMonsterCandidate::decode(&encoded_spawn).unwrap();
+    assert_eq!(decoded_spawn.stage, 0);
+    assert_eq!(decoded_spawn.object_id, 1);
+    assert_eq!(decoded_spawn.owner_slot, 0);
+    assert_eq!(decoded_spawn.class_selector, 4);
+    assert_eq!(decoded_spawn.basic_mon_position_override(), Some((4, 4)));
+    assert_eq!(decoded_spawn.basic_mon_definition_key(), 201);
+
+    let encoded_del = MonActionDelegationCandidate::new(204, 1, 0)
+        .unwrap()
+        .encode()
+        .unwrap();
+    let decoded_del = MonActionDelegationCandidate::decode(&encoded_del).unwrap();
+    assert_eq!(decoded_del.object_id, 1);
+    assert_eq!(decoded_del.owner_slot, 0);
+}
