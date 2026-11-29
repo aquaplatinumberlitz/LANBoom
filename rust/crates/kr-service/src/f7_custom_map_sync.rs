@@ -450,11 +450,8 @@ mod tests {
                 other => panic!("unexpected hash result: {other:?}"),
             };
         let mut received = Vec::new();
-        loop {
-            match room.next_guest_chunk(guest, transfer, 31).expect("chunk") {
-                Some(chunk) => received.extend_from_slice(chunk),
-                None => break,
-            }
+        while let Some(chunk) = room.next_guest_chunk(guest, transfer, 31).expect("chunk") {
+            received.extend_from_slice(chunk);
         }
         room.complete_guest_sync(guest, transfer, &received)
             .expect("complete");
