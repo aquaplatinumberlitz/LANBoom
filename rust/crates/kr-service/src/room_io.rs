@@ -4106,9 +4106,26 @@ impl Session {
                         });
                     }
                 } else {
-                    r.bomb_cancellation_cells()
-                        .ok_or_else(|| err("map report122 disabled"))?
-                        .measured_report(body)?;
+                    if let Some(cells) = r.bomb_cancellation_cells() {
+                        cells.measured_report(body)?;
+                    } else if r.emit_f3_spawn_203_204() {
+                        let report = wire::bomb_report122(body)?;
+                        let (width, height) = next
+                            .terrain
+                            .as_ref()
+                            .map_or(crate::terrain::STANDARD_SIZE, |terrain| terrain.grid_size());
+                        if report.property != u32::MAX
+                            || report.reason != 4
+                            || report.auxiliary != u8::MAX
+                            || report.trailing != 0
+                            || report.row >= u16::from(height)
+                            || report.column >= u16::from(width)
+                        {
+                            return Err(err("unsupported f3 bomb report122 variant"));
+                        }
+                    } else {
+                        return Err(err("map report122 disabled"));
+                    }
                     // No claimed bomb ID, serial or epoch is available in this
                     // measured variant. Observation cannot affect any allocation.
                     if matches!(next.phase, Phase::Ending { .. }) {
@@ -5465,6 +5482,120 @@ mod tests {
             assert_eq!(batch.packets[0].1.opcode, 132);
             assert_eq!(batch.packets[0].1.payload, *expected);
         }
+        shared.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn f3_spawn_accepts_live_r11_report122_without_bomb_cancellation() {
+        let report122: Vec<u8> = "6935ac6aa565a56896ca5391a596ca5395"
+            .as_bytes()
+            .chunks(2)
+            .map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap())
+            .collect();
+        let make_room = |emit_spawn: bool| {
+            let shared = registry_foundation_tests::empty(0x64);
+            {
+                let mut runtime = shared.lock().unwrap();
+                runtime.model.set_player_round();
+                runtime.model.set_allow_coop_single_team_start(true);
+                runtime.model.set_emit_f3_spawn_203_204(emit_spawn);
+                runtime.bodies.extend([
+                    (Template::Go197, vec![0; 14]),
+                    (Template::Play196, vec![0; 7]),
+                    (Template::Peer153, vec![0; 35]),
+                ]);
+            }
+            let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+            let host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+            let guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+            {
+                let mut r = shared.lock().unwrap();
+                let a = r.model.enter(1, 11, true).unwrap();
+                let b = r.model.enter(2, 22, false).unwrap();
+                r.model.setup(a).unwrap();
+                r.model.setup(b).unwrap();
+                r.model.ready(b).unwrap();
+                r.model.begin(a).unwrap();
+            }
+            let mut loading = [0; 23];
+            loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+            host.packet(99, &loading).unwrap();
+            loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+            guest.packet(99, &loading).unwrap();
+            (shared, host, guest)
+        };
+
+        let (shared_off, host_off, _guest_off) = make_room(false);
+        let Err(err_off) = host_off.packet(122, &report122) else {
+            panic!("expected 122 to fail when spawn probe is disabled");
+        };
+        assert_eq!(err_off.to_string(), "map report122 disabled");
+        shared_off.lock().unwrap().channels.clear();
+
+        let (shared_on, host_on, _guest_on) = make_room(true);
+        assert!(host_on.packet(122, &report122).is_ok());
+        shared_on.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn coop_single_team_tick_stays_ok_after_death_and_departure() {
+        use crate::life::Report;
+        let shared = registry_foundation_tests::empty(0x65);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.rules.result = ResultPolicy::Players;
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (Template::Play196, vec![0; 7]),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        let (a, b) = {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.ready(b).unwrap();
+            r.model.begin(a).unwrap();
+            (a, b)
+        };
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+        {
+            let mut r = shared.lock().unwrap();
+            let dead_at = Instant::now() - Duration::from_secs(10);
+            for (subtype, tick, at) in [(17, 1, dead_at - Duration::from_secs(1)), (19, 2, dead_at)]
+            {
+                let report = Report {
+                    subtype,
+                    slot: 0,
+                    tick,
+                    digest: format!("{subtype}:{tick}"),
+                    forward: None,
+                };
+                assert!(
+                    r.model
+                        .members
+                        .get_mut(&a.identity)
+                        .unwrap()
+                        .life
+                        .apply(0, &report, at, None)
+                        .accepted
+                );
+            }
+            r.model.depart_player(b, dead_at).unwrap();
+            assert!(matches!(r.model.phase, Phase::Armed { .. }));
+        }
+        host.tick().unwrap();
         shared.lock().unwrap().channels.clear();
     }
 
