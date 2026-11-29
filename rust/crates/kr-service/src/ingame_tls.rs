@@ -688,7 +688,11 @@ async fn stream(
                 if resources.emit_f4_shop_20_reply && opcode == 109 {
                     f4_shop_20_count = validate_f4_shop20_request(input.body(), f4_shop_20_count)?;
                     let remain_lucci = current_account_lucci(driver, &resources).await;
-                    let payload = minimal_f4_shop20_payload(remain_lucci)?;
+                    let payload = if resources.allow_f4_shop_521_746 {
+                        catalog_ready_f4_shop20_payload(remain_lucci)?
+                    } else {
+                        minimal_f4_shop20_payload(remain_lucci)?
+                    };
                     driver
                         .lobby_reply(
                             &mut lane,
@@ -718,6 +722,12 @@ async fn stream(
                     continue;
                 }
                 if resources.allow_f4_shop_521_746 {
+                    use kr_wire::kr00967::f4_shop_mypage::{
+                        SHOP_PACKAGEMAP_S2C_OPCODE, SHOP_PRODUCT_S2C_OPCODE,
+                        SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
+                        encode_empty_shop_packagemap_65, encode_empty_shop_product_406,
+                        encode_empty_shop_stock_64, encode_empty_shop_stringtable_231,
+                    };
                     let body = input.body();
                     let count = resources
                         .shop_probe_counts
@@ -726,18 +736,39 @@ async fn stream(
                         .observe(opcode, body)?;
                     if let Some(count) = count {
                         let event = match opcode {
-                            521 => serde_json::json!({
-                                "event": "native_tls_f4_shop_521_observed",
-                                "count": count,
-                            }),
-                            501 => serde_json::json!({
-                                "event": "native_tls_f4_shop_501_observed",
-                                "count": count,
-                            }),
-                            523 => serde_json::json!({
-                                "event": "native_tls_f4_shop_523_observed",
-                                "count": count,
-                            }),
+                            521 | 501 | 523 | 581 => {
+                                let (reply_opcode, payload, event_name) = match opcode {
+                                    521 => (
+                                        SHOP_STOCK_S2C_OPCODE,
+                                        encode_empty_shop_stock_64()?,
+                                        "native_tls_f4_shop_521_replied",
+                                    ),
+                                    501 => (
+                                        SHOP_PACKAGEMAP_S2C_OPCODE,
+                                        encode_empty_shop_packagemap_65()?,
+                                        "native_tls_f4_shop_501_replied",
+                                    ),
+                                    523 => (
+                                        SHOP_STRINGTABLE_S2C_OPCODE,
+                                        encode_empty_shop_stringtable_231()?,
+                                        "native_tls_f4_shop_523_replied",
+                                    ),
+                                    581 => (
+                                        SHOP_PRODUCT_S2C_OPCODE,
+                                        encode_empty_shop_product_406()?,
+                                        "native_tls_f4_shop_581_replied",
+                                    ),
+                                    _ => unreachable!(),
+                                };
+                                driver
+                                    .lobby_reply(&mut lane, &mut send, reply_opcode, &payload)
+                                    .await?;
+                                serde_json::json!({
+                                    "event": event_name,
+                                    "bytes": payload.len(),
+                                    "count": count,
+                                })
+                            }
                             744 => serde_json::json!({
                                 "event": "native_tls_f4_shop_744_observed",
                                 "bytes": body.len(),
@@ -750,11 +781,6 @@ async fn stream(
                             }),
                             505 => serde_json::json!({
                                 "event": "native_tls_f4_shop_505_observed",
-                                "bytes": body.len(),
-                                "count": count,
-                            }),
-                            581 => serde_json::json!({
-                                "event": "native_tls_f4_shop_581_observed",
                                 "bytes": body.len(),
                                 "count": count,
                             }),
@@ -1194,6 +1220,27 @@ pub(super) async fn emit_lucci_135(
 
 /// Build the minimal S→C 20 payload with every KR 00967 guard and empty `D8CA80` list.
 pub fn minimal_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>> {
+    encode_f4_shop20_payload(remain_lucci, [0; 2], &[])
+}
+
+/// Build S→C 20 carrying KR 00967 `fxstock0..3.ini` and `packagemap.ini` stream
+/// checksums so the Shop keeps local stock items (`[+0x18]=1`) without wiped cache.
+pub fn catalog_ready_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>> {
+    use kr_wire::kr00967::f4_shop_mypage::{
+        KR00967_FXSTOCK_STREAM_CHECKSUMS, KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+    };
+    encode_f4_shop20_payload(
+        remain_lucci,
+        [0, KR00967_PACKAGEMAP_STREAM_CHECKSUM],
+        &KR00967_FXSTOCK_STREAM_CHECKSUMS,
+    )
+}
+
+fn encode_f4_shop20_payload(
+    remain_lucci: u32,
+    words: [u32; 2],
+    d8ca80_checksums: &[u32],
+) -> io::Result<Vec<u8>> {
     use kr_wire::kr00967::f4_shop_mypage::{
         Stage20, Stage20Block844760, Stage20ExtraGroups, Stage20ExtraProfile,
     };
@@ -1212,7 +1259,7 @@ pub fn minimal_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>> {
         sub_ca4ce0: Some((false, 0)),
         sub_8c8270: Some(0),
         block_844760: Some(Stage20Block844760::Absent),
-        words: [0; 2],
+        words,
         byte: 0,
         word: 0,
         name: Vec::new(),
@@ -1223,7 +1270,7 @@ pub fn minimal_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>> {
             groups: Vec::new(),
         }),
     }
-    .encode_with_d8ca80(&[])
+    .encode_with_d8ca80(d8ca80_checksums)
     .map_err(io::Error::other)
 }
 

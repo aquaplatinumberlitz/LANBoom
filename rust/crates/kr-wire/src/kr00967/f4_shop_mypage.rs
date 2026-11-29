@@ -1043,3 +1043,100 @@ impl MyPageType35Notification566 {
         Inventory566 { a: self.index }.encode()
     }
 }
+
+pub const SHOP_STOCK_S2C_OPCODE: u32 = 64;
+pub const SHOP_PACKAGEMAP_S2C_OPCODE: u32 = 65;
+pub const SHOP_STRINGTABLE_S2C_OPCODE: u32 = 231;
+pub const SHOP_PRODUCT_S2C_OPCODE: u32 = 406;
+
+/// `adler32(0, inner)` stream checksums (`CMemoryStream + 0x14`, `0x014EA760`)
+/// for KR 00967 `fxstock0..3.ini` and `packagemap.ini`.
+pub const KR00967_FXSTOCK_STREAM_CHECKSUMS: [u32; 4] =
+    [0x0432_be8b, 0xf57e_9cc9, 0xa277_f5ea, 0x15f8_57d9];
+pub const KR00967_PACKAGEMAP_STREAM_CHECKSUM: u32 = 0xfb22_5c8c;
+
+/// Encode an uncompressed `CMemoryStream` blob matching `CRecvPacket +0x5c`
+/// (`0x014EB430` -> `0x014EAB40` -> `0x014E9560`).
+pub fn encode_memory_stream_raw_blob(raw: &[u8]) -> io::Result<Vec<u8>> {
+    if raw.is_empty() {
+        return Err(invalid_input("CMemoryStream raw payload must be non-empty"));
+    }
+    let inner_len =
+        u32::try_from(1 + raw.len()).map_err(|_| invalid_input("CMemoryStream exceeds u32"))?;
+    let mut buf = Vec::with_capacity(5 + inner_len as usize);
+    buf.push(0x18);
+    buf.extend_from_slice(&inner_len.to_le_bytes());
+    buf.push(0x00);
+    buf.extend_from_slice(raw);
+    let mut out = Writer::default();
+    out.blob(&buf)?;
+    Ok(out.0)
+}
+
+/// S->C 64 empty `fxstock` chunk (1 part, part 0, `u32(0)` item count).
+pub fn encode_empty_shop_stock_64() -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u32(1)?;
+    out.u32(0)?;
+    let blob = encode_memory_stream_raw_blob(&[0u8; 4])?;
+    out.check_capacity(blob.len())?;
+    out.0.extend(blob);
+    Ok(out.0)
+}
+
+/// S->C 65 empty `packagemap.ini` (`u16(0)` count).
+pub fn encode_empty_shop_packagemap_65() -> io::Result<Vec<u8>> {
+    encode_memory_stream_raw_blob(&[0u8; 2])
+}
+
+/// S->C 231 empty `stringtable.ini` (`u16(0)` count) activating `[+0x1C] = 1`.
+pub fn encode_empty_shop_stringtable_231() -> io::Result<Vec<u8>> {
+    encode_memory_stream_raw_blob(&[0u8; 2])
+}
+
+/// S->C 406 empty `product.ini` (`u64(0)` version + `u16(0)` count).
+pub fn encode_empty_shop_product_406() -> io::Result<Vec<u8>> {
+    encode_memory_stream_raw_blob(&[0u8; 10])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decode_memory_stream(wire: &[u8]) -> (u8, u32, u8, Vec<u8>) {
+        let mut r = Reader::new(wire).unwrap();
+        let buf = r.blob().unwrap();
+        r.finish().unwrap();
+        assert!(buf.len() > 5);
+        let magic = buf[0];
+        let inner_len = u32::from_le_bytes(buf[1..5].try_into().unwrap());
+        assert_eq!(buf.len(), 5 + inner_len as usize);
+        (magic, inner_len, buf[5], buf[6..].to_vec())
+    }
+
+    #[test]
+    fn memory_stream_empty_shop_encoders_match_wire_layout() {
+        assert!(encode_memory_stream_raw_blob(&[]).is_err());
+
+        let p64 = encode_empty_shop_stock_64().unwrap();
+        let mut r64 = Reader::new(&p64).unwrap();
+        assert_eq!(r64.u32().unwrap(), 1);
+        assert_eq!(r64.u32().unwrap(), 0);
+        let stock_blob = r64.blob().unwrap();
+        r64.finish().unwrap();
+        assert_eq!(stock_blob, [0x18, 5, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(p64.len(), 8 + 4 + 10);
+
+        for (wire, expected_raw) in [
+            (encode_empty_shop_packagemap_65().unwrap(), vec![0u8; 2]),
+            (encode_empty_shop_stringtable_231().unwrap(), vec![0u8; 2]),
+            (encode_empty_shop_product_406().unwrap(), vec![0u8; 10]),
+        ] {
+            let (magic, inner_len, flag, raw) = decode_memory_stream(&wire);
+            assert_eq!(magic, 0x18);
+            assert_eq!(inner_len as usize, 1 + expected_raw.len());
+            assert_eq!(flag, 0x00);
+            assert_eq!(raw, expected_raw);
+        }
+    }
+}
