@@ -1,0 +1,77 @@
+{
+  "schema": "boom.b4.f5f6f7_live_ui_triggers_re.v1",
+  "task": "p374",
+  "build": "KR00967",
+  "source": "kr_static",
+  "status": "confirmed_static_unknown_runtime",
+  "artifact": {
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x400000",
+    "tool": "pefile and Capstone read-only disassembly",
+    "runtime": "not run"
+  },
+  "scope_limits": [
+    "No client or IDB was modified.",
+    "Static callers do not prove server acceptance, permissions, framing, or live emission.",
+    "No exact S-to-C feature flag was identified for these families."
+  ],
+  "f5": {
+    "outer_dispatcher": "0x98A4E0",
+    "outer_type": 730,
+    "accepted_subtypes": [0, 1, 2, 3, 4, 5, 6, 7],
+    "send_type_763": ["chat", "guild_chat", "shout", "whisper"],
+    "send_type_259": ["team_chat"],
+    "writers": {
+      "P_CHOCO_CHATMSG": "0x4D5EF0",
+      "P_CHOCO_GUILDCHATMSG": "0x4D6040",
+      "P_CHOCO_SHOUTMSG": "0x4D61E0",
+      "P_CHOCO_WHISPERMSG": "0x4D64B0",
+      "P_CHOCO_TEAMCHATMSG": "0x4D6670",
+      "GUILD_NOTICE_SUB1": "0x10D00F0",
+      "GUILD_NOTICE_SUB2_OR_4": "0x10D3790",
+      "GUILD_NOTICE_SUB3": "0x10D38A0"
+    },
+    "confirmed_gates": [
+      "CHOCO subtype is 0..7.",
+      "Shout vector count is 1..3.",
+      "Messenger system ids include friend add 0x4003, guild list 0x7003, note send 0x6002."
+    ],
+    "ui_status": "chat, guild, plaza, friend, whisper, and notice button-to-writer edges remain unknown",
+    "runtime_minimum": "stub chat connect success; Lobby chat text; Room team chat; guild and friend/whisper only with prepared identities"
+  },
+  "f6": {
+    "dispatch": {
+      "321": ["0xE5D3A0", "0xE6AA90"],
+      "553": ["0xE5D3A0", "0xE69D80"],
+      "418": ["0xD68C90", "0xD847C0"],
+      "419": ["0xD68C90", "0xD852C0"]
+    },
+    "confirmed_gates": {
+      "321": "auxiliary_a 0..24, event_id 0..334, entity vtable +0x7C must accept before C-to-S 174",
+      "553": "phase 1 selects start; kind 1 or 2 selects Lucci or EXP notification",
+      "418_419": "catalog lookup 0x11E0E40 and inventory/stage guards are required"
+    },
+    "c2s_writer_174": "0xE6AC00 constructor path, send call 0xE6AC9E",
+    "ui_status": "no Lobby or Room button that directly emits 321/553/418/419 was confirmed",
+    "runtime_minimum": "In-Game event entity for 321; server 553 start/end; Lobby catalog and inventory for 418/419"
+  },
+  "f7": {
+    "dispatcher": "0x5A3BF0",
+    "packet_type": 666,
+    "subtypes": [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38],
+    "default_subtype": 31,
+    "ui_strings": ["Select CustomMap", "Newmap", "Festa", "Best", "Good", "MyPC", "Search", "Slot_Btn_MakeMap", "Btn_Upload", "Btn_Edit", "Btn_Delete", "S_BtSearch"],
+    "upload_constructor": "0x9BFC80",
+    "upload_ui_handler": "0x5B11D0",
+    "upload_cleanup": "0x9BFDB0",
+    "handler_actions": {"10/14": "check/fail", "11": "confirm/helper", "12": "open upload"},
+    "command_builders": {"subcommand_7": "0x5A47C0", "subcommand_15": "0x5A6780", "subcommand_16": "0x5A6C30", "builder": "0x1164D10"},
+    "room_meta": {"opcode": 273, "reader": "0xD72FD0"},
+    "gate_status": "account/map-slot/hash/room-host permission and subtype mapping are unknown",
+    "runtime_minimum": "selector; Newmap upload; Search/Best/Good/MyPC; host room select; guest join; Prepare to Game capture"
+  },
+  "next_run": {
+    "priority": ["F5 Lobby chat text", "F5 Room team chat", "F5 guild/whisper with prepared identities", "F7 selector/upload/room", "F6 event and reward cases"],
+    "capture": "preserve bidirectional packet boundaries and stage/UI state; do not infer from generated frames"
+  }
+}
