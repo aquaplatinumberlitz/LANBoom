@@ -460,7 +460,7 @@ impl Room {
         let zero = self.members.values().filter(|m| m.team == 0).count();
         let other_team = if self.player_round() {
             match self.members.values().find(|m| m.team != 0).map(|m| m.team) {
-                Some(team @ (3 | 5)) => team,
+                Some(team @ (1 | 3 | 5)) => team,
                 _ => return false,
             }
         } else {
@@ -706,7 +706,7 @@ impl Room {
             // Catalog. The room model only enforces the KR wire range so F1
             // pack keys can flow through selection and Start121.
             || character.is_some_and(|value| value > 0x1fff)
-            || team.is_some_and(|value| !matches!(value, 0 | 3 | 5 | 6))
+            || team.is_some_and(|value| !matches!(value, 0 | 1 | 3 | 5 | 6 | 7))
             || character.is_some() == team.is_some()
         {
             return Err(io::Error::other("unsupported or stale room choice"));
@@ -1852,6 +1852,10 @@ mod team97_extended_selection_tests {
         room.setup(guest).unwrap();
         room.choose(guest, None, Some(6)).unwrap();
         assert!(!room.balanced_teams());
+        room.choose(guest, None, Some(7)).unwrap();
+        assert!(!room.balanced_teams());
+        room.choose(guest, None, Some(1)).unwrap();
+        assert!(room.balanced_teams());
         room.choose(guest, None, Some(5)).unwrap();
         assert!(room.balanced_teams());
         room.ready(guest).unwrap();
