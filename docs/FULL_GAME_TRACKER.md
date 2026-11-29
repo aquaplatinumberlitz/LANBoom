@@ -2,7 +2,7 @@
 
 > Bảng theo dõi tổng quan 2 pha hướng tới **Full-Game Parity (`F4 → F2 → F5 → F3 → F6/F7`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất:** 30/11 — **`origin/main` ở `ff38be7d`; đã merge `PR #942`–`#959`**, gồm F7 `268/666` RE (`#958`) và `COOP_DIAGNOSTIC_ROOM_MODES` `6`/`36` + `S→C 666 sub=27/28` (`#959`). Live Wine r14 (`f2f3-f4-probe-r14`) ghi ở [record r14](protocol/r14-b4-custommap666-chat-and-f2-mode6-36-wine.md).
+> **Cập nhật gần nhất:** 30/11 — **`origin/main` ở `857bf0d1`; đã merge `PR #942`–`#962`**, gồm F5 CHOCO `mode=200` + F7 tabs RE (`#961`) và nối sống `sub=26..33` + CHOCO header (`#962`). Live Wine r15 (`f2f3-f4-probe-r15`) ghi ở [record r15](protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md).
 
 ## Nguyên tắc 2 Pha (A + B)
 
@@ -30,13 +30,13 @@
 | Cụm | Nội dung trong `CA.exe` | RE tĩnh (IDA / Pack) | Wine capture & Nối wire sống (`room_io.rs`) | Còn lại để đóng |
 |---|---|---|---|---|
 | **`B1` (`F4` in-game)** | Shop, MyPage, túi đồ `219`/`224`/`225`/`313..317`, request `566` và hiển thị trang bị/pet | **Đã xong RE + `kr-wire` + `CShopStageNew::OnPacket` `0x01072b10`:** `#937`, `#943`, `#944`. | Live r10/r12 vượt sạch `521 → 746 → 501 → 523 → 505`, đóng popup thấy Shop sạch (`Lucci 80`, `"상품준비중"`) & tab `관심상품 : 0/40개`, giữ `mypage 69` / `38/548`. | RE/nối danh sách item Shop (`380`/`534`) + phản hồi MyPage `69` và mua/trang bị. |
-| **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + factory `0xEEF020` / `CheckStart` `0x013899f0` / `team97`:** `#940`, `#953`, `#956`, `#959`. | **Live r13/r14 chốt `Coloring01:149` & `Zombie04:243` chạy với `S→C 86 room_mode=0`** (`r14` proof âm `mode=36/6` bị `0x013899f0` khóa Start). | Mở thêm `Larva:147`/`BigBattle:151` (`room_mode=0`) và đo kết trận `175/180`. |
+| **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + factory `0xEEF020` / `CheckStart` `0x013899f0` / `fxdynmapinfo.ssd`:** `#940`, `#953`, `#956`, `#959`, `#961`. | **Live r13–r15 (`room_mode=0`) qua 4 mode sống:** `Coloring01:149`, `Zombie04:243`, **`Wriggle01:242` (`162` TCP, hết trận `175/202` `LOSE!!`)** & **`Clover01:103` (`180` TCP, `C→S 148`×12)**. | RE `C→S 148`/`266` và mở thêm `Larva:147`/`Rabbit:245`/`BigBattle:151` (`room_mode=0`). |
 | **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + `122`/co-op `tick()`:** `#938`, `#945`, `#946`, `#954`. | **Live r12 (`MonGolem01:108` & `MonSnowBear07:146`) sống hết `25s` giao tranh có `HELP!` + `C→S 122` (`1`) + `132` relay sống + `203/204/582`, `0` ngắt.** | Đo giao tranh sâu hơn (`C→S 180`), đánh quái/boss và kết thúc màn PvE. |
-| **`B4` (`F5`/`F6`/`F7` + `L`/`O1`/`S1`)** | `CHOCOPacket` (chat/bạn bè/bang/quảng trường), sự kiện trong client, tải CustomMap vào phòng | **Đã xong RE + envelope `mode=200` `268/666 sub=27/28` (`#958`) + UI trigger:** `#939`, `#947`, `#953`, `#956`, `#958`, `#959`. | **Live r14 nhận `C→S 268 sub=9` (`5B`) và trả `S→C 666 sub=27` (`9B`) tắt sạch `"확인중"` dưới `2s`**, đóng UI về Phòng và chạy chat **`C→S 18 → S→C 28`** (`CookieA : hello`, `135` TCP, `0` ngắt). | Thử tab `베스트` (`sub=10→28`), chụp F5 CHOCO (`730`/`763`), chat sảnh & F6 event sống. |
+| **`B4` (`F5`/`F6`/`F7` + `L`/`O1`/`S1`)** | `CHOCOPacket` (chat/bạn bè/bang/quảng trường), sự kiện trong client, tải CustomMap vào phòng | **Đã xong RE + `mode=200` CHOCO (`#961`) & CustomMap `268/666` (`#958`, `#961`):** `#939`, `#947`, `#953`, `#956`, `#958`, `#959`, `#961`, `#962`. | **Live r14/r15 (`144` TCP):** CustomMap **`sub 9→27` (`9B`), `페스타 14→33` (`4B`), `베스트 10→28` (`9B`)** tắt sạch `"확인중"` + chat Phòng `18→28` (`0` ngắt) + đo gate `이메일아이디` chat Sảnh. | Mở đăng ký email giả / F5 CHOCO (`730`/`763`), CustomMap upload/search & F6 event sống. |
 
 ---
 
 ## Theo dõi Wave đang chạy
 
-- **Đã xong (`#957`–`#959`):** `origin/main` ở `ff38be7d`. Bundle `f2f3-f4-probe-r14` (`3145d581...`) chứng minh **`S→C 666 sub=27` tắt sạch `"확인중"` trên `크리에이터 맵 리스트` + chat Phòng `18→28` hai chiều**, đồng thời **chốt hợp đồng `S→C 86 room_mode=0` cho 28 `game_type` F2 PvP qua `0x013899f0`**.
-- **Còn lại kế tiếp (r15):** F5 CHOCO (`730`/`763` object-mode) + chat sảnh + `sub=10→28`, RE Shop catalog `.pkg` & MyPage `69`, F2 thêm mode (`Larva`/`BigBattle`, `175/180`), và F3 PvE sâu hơn.
+- **Đã xong (`#960`–`#962` + Wine r15):** `origin/main` ở `857bf0d1`. Bundle `f2f3-f4-probe-r15` (`018a24b8...`) chứng minh sống **CustomMap `sub=27/33/28`**, **`Wriggle01:242` (hết trận `175/202` `LOSE!!`)**, và **`Clover01:103` (`C→S 148`×12)**.
+- **Còn lại kế tiếp (r16):** RE `C→S 148`/`266`, F2 `Larva:147`/`Rabbit:245`/`BigBattle:151` (`room_mode=0`), RE Shop catalog pack & MyPage `69`, F5 CHOCO (`730`/`763`), và F3 PvE sâu hơn.

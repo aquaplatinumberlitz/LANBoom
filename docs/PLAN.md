@@ -7,18 +7,16 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `ff38be7d`; đã merge `PR #955`–`#959`**:
-`p381`–`p383` (Wine r12/r13 + `team97`), `p384` (`268/666` object-mode RE), và **`p385` (`#959`: `COOP_DIAGNOSTIC_ROOM_MODES` `6`/`36` + `S→C 666 sub=27/28`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `857bf0d1`; đã merge `PR #957`–`#962`**:
+`p384`–`p386` (CustomMap `268/666`, `COOP_DIAGNOSTIC_ROOM_MODES`, Wine r14), `p387` (`#961`: RE CHOCO `mode=200` + F7 tabs `sub=8/11/14→26/29/33`), và **`p388` (`#962`: nối F7 tabs & CHOCO `mode=200`)**.
 
-**Bundle r13 (`f2f3-f4-probe-r13`, `dde449db`):** Xác minh **`Coloring01:149`** (`team=5`, `173` TCP) & **`Zombie04:243`** (`team=0`, `227` TCP) vào arena đánh sống `25s` với `room_mode=0`. Chi tiết: [record r13](protocol/r13-f2-coloring-zombie-and-b4-custommap-chat-wine.md).
+**Bundle r14 (`f2f3-f4-probe-r14`, `ff38be7d`):** Chứng minh `S→C 666 sub=27` tắt `"확인중"` + chốt khóa `CheckStart` (`room_mode=0` bắt buộc cho 28 `game_type` PvP/F2). Chi tiết: [record r14](protocol/r14-b4-custommap666-chat-and-f2-mode6-36-wine.md).
 
-**Bundle r14 (`f2f3-f4-probe-r14`):** Build từ `ff38be7de1bf1f9b6c54f279993b40fafd4f7fcd`; SHA-256 `kr-service`
-`3145d581e36bd69f03b88f0759c0873b63b348c751c44f90c309f853ca4914e6` (`namespace_exit: 0`, `scratch_removed: true`):
-1. **`r14-b4-custommap666-chat-2` (`Tomb12`):** `135` TCP (`141` norm); **`C→S 268` (`mode=200, sub=9`) nhận `S→C 666` (`sub=27, 9B`)
-   tắt sạch spinner `"확인중"` dưới `2.0s`**, `닫 기` về Phòng, chat `C→S 18 → S→C 28` hiện `CookieA : hello` trên cả 2 client (`0` ngắt).
-2. **`r14-f2-coloring-m36-g149-3` (`mode=36`) & `r14-f2-zombie-m6-g243` (`mode=6`):** Cả 2 qua `Ready 110` và dừng trước `Start 104`;
-   khớp `CheckStart` (`0x00DCB198 → 0x013899F0`) chặn Start khi `S→C 86 room_mode != 0` với 28 `game_type` PvP/F2 gồm `149`/`243`.
-   Chốt wire contract `S→C 86 room_mode = 0` cho F2 PvP (arena tự lấy component `36`/`6` qua `0x00E04F00`).
+**Bundle r15 (`f2f3-f4-probe-r15`):** Build từ `857bf0d1203a5c77da413e83bae8193e8a8860ef`; SHA-256 `kr-service`
+`018a24b87c5285ed34a675ef7bebf58edf946a4660428288947948bf5b56057c` (`namespace_exit: 0`, `scratch_removed: true`):
+1. **`r15-b4-custommap-tabs-2` (`Tomb12`):** `144` TCP (`150` norm); **chứng minh sống 3 tab `268→666` (`sub 9→27` `9B`, `페스타` `sub 14→33` `4B`, `베스트` `sub 10→28` `9B`)** đều tắt sạch `"확인중"` + chat Phòng `18→28` (`0` ngắt), và phát hiện gate UI chat Sảnh (`이메일아이디`).
+2. **`r15-f2-wriggle-g242` (`Wriggle01:242`, `room_mode=0`):** `162` TCP (`174` norm); vào trận sống, **`C→S 202`×2 → `S→C 175` (`302B`×2)** mở bảng kết trận `LOSE!!` + `C→S 266` (`12B`).
+3. **`r15-f2-clover-g103` (`Clover01:103`, `room_mode=0`):** `180` TCP (`204` norm); vào trận sống (`[클로버TIP]`, `HELP!`), phát **`C→S 148` (`18B`×12)** & `C→S 266` (`12B`).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -33,10 +31,10 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** F5 CHOCO `730`/`763` + Lobby chat & CustomMap `sub=10→28`, RE Shop catalog/pack `.pkg` & MyPage `69`,
-F2 thêm mode `Larva:147`/`BigBattle:151` (`room_mode=0`) + kết trận `175/180`, và F3 PvE sâu hơn. Chi tiết r14 ở
-[record r14](protocol/r14-b4-custommap666-chat-and-f2-mode6-36-wine.md) và
-[evidence r14](evidence/content/r14-wine-probe.json).
+**Việc hiện hành:** RE `C→S 148`/`266` (`Clover`/`Wriggle`), F2 thêm `Larva:147`/`Rabbit:245`/`BigBattle:151` (`room_mode=0`),
+Shop catalog pack/MyPage `69` (`이메일아이디`/item), F5 CHOCO `730`/`763` (`mode=200`), và F3 PvE sâu hơn. Chi tiết r15 ở
+[record r15](protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md) và
+[evidence r15](evidence/content/r15-wine-probe.json).
 
 <!-- dashboard-end -->
 
