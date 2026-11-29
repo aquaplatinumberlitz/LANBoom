@@ -1,0 +1,88 @@
+{
+  "schema": "kre.p384_f7_custommap_268_666_re.v1",
+  "task": "p384",
+  "source": "static_re",
+  "status": "confirmed",
+  "scope": "Static PE reverse engineering of unpacked KR 00967 client (CustomMap 268/666 object-mode envelope, subtype table, and Shop 380/534 catalog loader anchors), cross-checked against live r13b C->S 268 frame; server authority remains unverified until runtime acceptance.",
+  "artifacts": {
+    "unpacked_client_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000"
+  },
+  "object_packet_envelope": {
+    "writer_fn": "0x014EBFC0",
+    "writer_sets_mode": 200,
+    "writer_mode_hex": "0xC8",
+    "writer_mode_offset": "+0x04",
+    "writer_subtype_offset": "+0x0C",
+    "writer_virtual_slot": "+0x00 (Write)",
+    "reader_fn": "0x014EBBA0",
+    "reader_mode_check": 200,
+    "reader_virtual_slot": "+0x04 (Read)",
+    "wire_header_layout_37b": {
+      "header_1_5": "u32 LE mode (200 = 0xC8)",
+      "header_5_9": "u32 LE opcode (268 = 0x10C C->S, 666 = 0x29A S->C)",
+      "header_9_13": "u32 LE subtype",
+      "header_13_17": "u32 LE body_len"
+    },
+    "live_r13b_c2s_268_cross_check": {
+      "header_bytes_1_17_hex": "c80000000c0100000900000005000000",
+      "decoded_header": {"mode": 200, "opcode": 268, "subtype": 9, "body_len": 5},
+      "body_hex": "96ca53955a",
+      "decoded_body": {"page": 0, "sort": 0}
+    }
+  },
+  "dispatch": {
+    "main_connection_caller": "0x00D68C72",
+    "before_stage_fn": "0x00D68C90",
+    "mgr_on_packet": "0x005A3BF0",
+    "mgr_jump_table": "0x005A3D8C",
+    "jump_table_range": [19, 38],
+    "excluded_default": [31]
+  },
+  "c2s_268_subtypes": [
+    {"subtype": 1, "send_va": "0x005A4209", "event": 1, "ctor": "0x005AEFE0", "rtti": null},
+    {"subtype": 2, "send_va": "0x005A450C", "event": 2, "ctor": "0x005AD660", "rtti": null},
+    {"subtype": 3, "send_va": "0x005A40AC", "event": null, "ctor": "0x005AD660", "rtti": null},
+    {"subtype": 4, "send_va": "0x005A534D", "event": 5, "ctor": null, "rtti": null},
+    {"subtype": 5, "send_va": "0x005A45F0", "event": 4, "ctor": "0x005AB2A0", "rtti": "P_REQ_REPORT@CustomMap"},
+    {"subtype": 6, "send_va": "0x005A46C3", "event": null, "ctor": "0x005AAF60", "rtti": "P_REQ_LOAD@CustomMap"},
+    {"subtype": 7, "send_va": "0x005A4945", "event": 3, "ctor": null, "rtti": null},
+    {"subtype": 8, "send_va": "0x005A4AAF", "event": 8, "ctor": "0x005AB030", "rtti": "P_REQ_LOAD_GOOD_LIST@CustomMap"},
+    {"subtype": 9, "send_va": "0x005A4A05", "event": 7, "ctor": "0x005AB0B0", "rtti": "P_REQ_LOAD_NEW_MAP@CustomMap", "body_fields": ["u32", "u8"]},
+    {"subtype": 10, "send_va": "0x005A4B65", "event": 6, "ctor": "0x005AAFE0", "rtti": "P_REQ_LOAD_BEST@CustomMap", "body_fields": ["u32", "u8"]},
+    {"subtype": 11, "send_va": "0x005A4C1B", "event": 9, "ctor": "0x005AB0E0", "rtti": "P_REQ_LOAD_SEARCH@CustomMap"},
+    {"subtype": 13, "send_va": "0x005B18E1", "event": null, "ctor": null, "rtti": null},
+    {"subtype": 14, "send_va": "0x005A4CC9", "event": 11, "ctor": "0x005AB010", "rtti": null},
+    {"subtype": 15, "send_va": "0x005A6904", "event": null, "ctor": "0x005AADE0", "rtti": "P_REQ_FESTA_CHANGE_VOTE@CustomMap"},
+    {"subtype": 16, "send_va": "0x005A4F44", "event": null, "ctor": "0x005AAC60", "rtti": "P_FESTA_VOTE@CustomMap"}
+  ],
+  "s2c_666_subtypes": [
+    {"subtype": 19, "handler": "0x005A5590", "read_va": "0x004D6AC0", "event": 14, "rtti": "P_RES_CHECK_HASH_VALUE@CustomMap", "wire_fields": ["str", "2x (u8, u32, str)"]},
+    {"subtype": 20, "handler": "0x005A5710", "read_va": "0x004D6D90", "event": 14, "rtti": "P_RES_PUBLISH@CustomMap"},
+    {"subtype": 21, "handler": "0x005A5E50", "read_va": "0x004D8040", "event": 14, "rtti": "P_RES_LOAD_SEARCH@CustomMap"},
+    {"subtype": 22, "handler": "0x005A6130", "read_va": "0x004D8CE0", "event": 13, "rtti": "P_REQ_GOOD@CustomMap"},
+    {"subtype": 23, "handler": "0x005A5860", "read_va": "0x004D8B50", "event": 10, "rtti": "P_RES_REPORT@CustomMap"},
+    {"subtype": 24, "handler": "0x005A5900", "read_va": "0x004D7080", "event": 14, "rtti": "P_RES_LOAD@CustomMap"},
+    {"subtype": 25, "handler": "0x005A5A10", "read_va": "0x004D73E0", "event": 14, "rtti": "P_RES_REMOVE@CustomMap"},
+    {"subtype": 26, "handler": "0x005A5C20", "read_va": "0x004D7D80", "event": 14, "rtti": "P_RES_LOAD_GOOD_LIST@CustomMap", "wire_fields": ["u32", "str", "u16 count", "entries"]},
+    {"subtype": 27, "handler": "0x005A5B30", "read_va": "0x004D78E0", "event": 14, "rtti": "P_RES_LOAD_NEW_MAP@CustomMap", "reply_to_c2s_sub": 9, "wire_fields": ["u32 page (+0x44)", "u8 sort (+0x3C)", "bool has_prev (+0x38)", "bool has_next (+0x38)", "u16 count (+0x40)", "count entries via 0x004E4290"], "empty_list_bytes": 9},
+    {"subtype": 28, "handler": "0x005A5D60", "read_va": "0x004D7AD0", "event": 14, "rtti": "P_RES_LOAD_BEST@CustomMap", "reply_to_c2s_sub": 10, "wire_fields": ["u32 page (+0x44)", "u8 sort (+0x3C)", "bool has_prev (+0x38)", "bool has_next (+0x38)", "u16 count (+0x40)", "count entries via 0x004E4290"], "empty_list_bytes": 9},
+    {"subtype": 29, "handler": "0x005A5F40", "read_va": "0x004D8040", "event": 14, "rtti": "P_RES_LOAD_SEARCH@CustomMap"},
+    {"subtype": 30, "handler": "0x005A5FF0", "read_va": "0x004D9500", "event": null, "rtti": "P_RES_LOAD_MYPC@CustomMap"},
+    {"subtype": 32, "handler": "0x005A6280", "read_va": "0x004D91F0", "event": null, "rtti": "P_RES_ERROR@CustomMap"},
+    {"subtype": 33, "handler": "0x005A6FE0", "read_va": "0x004D8830", "event": 14, "rtti": "P_RES_LOAD_FESTA@CustomMap"},
+    {"subtype": 34, "handler": "0x005A7090", "read_va": "0x004D89F0", "event": null, "rtti": "P_RES_FESTA_MAP_IDX_LIST@CustomMap"},
+    {"subtype": 35, "handler": "0x005A6F30", "read_va": null, "event": 14, "rtti": null},
+    {"subtype": 36, "handler": "0x005A7130", "read_va": null, "event": null, "rtti": null},
+    {"subtype": 37, "handler": "0x005A6970", "read_va": "0x004D8270", "event": null, "rtti": "P_FESTA_VOTE@CustomMap"},
+    {"subtype": 38, "handler": "0x005A6E30", "read_va": "0x004D8530", "event": null, "rtti": "P_REQ_FESTA_CHANGE_VOTE@CustomMap"}
+  ],
+  "shop_b1_notes": {
+    "dispatcher": "0x01072B10",
+    "opcode_380_thunk": "0x0052A4F0",
+    "opcode_380_loader": "0x011E2650",
+    "opcode_534_thunk": "0x0052A4E0",
+    "opcode_534_loader": "0x011CEB70",
+    "notice_text_not_in_pe_or_loose_files": true
+  }
+}
