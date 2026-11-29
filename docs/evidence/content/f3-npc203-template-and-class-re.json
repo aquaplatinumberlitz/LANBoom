@@ -1,0 +1,61 @@
+{
+  "schema": "boom.f3.npc203_template_class_re.v1",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "image_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "method": "read-only PE mapping plus Capstone x86; no Wine/Cargo",
+  "stage_check": {
+    "reader_va": "0x115CBF0",
+    "instructions": [
+      "0x115CC0C call 0x60A400",
+      "0x115CC13 call 0xE703E0",
+      "0x115CC1A call 0xE150F0",
+      "0x115CC25 cmp packet_stage,current_state",
+      "0x115CC28 je accept"
+    ],
+    "current_state": "[stage_context + 0x1DF110]",
+    "conclusion": "dynamic CGameStage state; not constant 1 or 5"
+  },
+  "selector": {
+    "dispatch_va": "0x115DCF0",
+    "lookup_va": "0x1165A10",
+    "table_va": "0x1167504",
+    "range": "selector-1 in 0..0x58",
+    "zero": "underflow/fallback 0x11674A8 returns 0",
+    "basicmon": {
+      "selector": 4,
+      "case_va": "0x1165B4F",
+      "constructor_va": "0xF295F0",
+      "vptr": "0x17712D4",
+      "rtti_type_descriptor": "0x19B90C8",
+      "type": "CGONpcBasicMon"
+    }
+  },
+  "raw_layout": {
+    "length": 28,
+    "fields": {
+      "0": "i16 x override",
+      "2": "i16 y override",
+      "20": "u32 definition class key (raw+0x14)",
+      "4..19": "opaque/not read in BasicMon path",
+      "24..27": "opaque/not read in BasicMon path"
+    },
+    "position_guard_va": "0x115E100",
+    "definition_lookup_va": "0x73C650",
+    "definition_init_va": "0x115E132",
+    "definition_offsets": {"class": "0x3C", "life.max": "0xD8", "defaultSpeed": "0x138"}
+  },
+  "fixture": {
+    "definition_class_key": 201,
+    "entries": ["Zzolman01", "PopcadeB01"],
+    "evidence": "f3-pve-monster-table-and-stage-progression-re.json",
+    "status": "confirmed_pack_key; map-registry compatibility pending"
+  },
+  "owner_gate": {"va": "0xB91F60", "tick": "0x1017890", "requires_204": true},
+  "runtime": {"run": "r8-coop-spawn203204", "result": "selector 0 accepted without disconnect; no spawn/132/180"},
+  "unknowns": ["raw opaque bytes", "direction units", "owner election", "132/180 emission timing"],
+  "verification": {"wine": "not_run", "capture": "not_run", "idb_pin": "preserved"}
+}
