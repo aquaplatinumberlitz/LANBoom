@@ -1,0 +1,75 @@
+{
+  "schema": "kre.r21_wine_probe.v1",
+  "task": "f2f3-f4-probe-r21",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r21 observations from KR 00967 CA.exe on f2f3-f4-probe-r21; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r21",
+    "git_head": "a93d39d6e4ee371a31d8c007be8f3b098f699409",
+    "kr_service_sha256": "d0e5c81cf87608c5ada89bfef84166bf6d403bd847ab676c73327d09555ed05a"
+  },
+  "runs": [
+    {
+      "id": "f4-b1-shop-r21",
+      "map": "Tomb12",
+      "status": "pass_partial_501_skipped_521_523_replied_popup_open",
+      "flags": [
+        "F4A_ENABLE_ECONOMY=1",
+        "F4_ENABLE_SHOP_20_REPLY=1",
+        "F4_ALLOW_SHOP_521_746=1",
+        "F4_ENABLE_B4_LIVE_PROBE=1",
+        "P113_DEFAULT_MAP=Tomb12",
+        "catalog-f1c",
+        "phase_f4_ui.py"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "c2s_573_bytes": 1,
+        "s2c_20_bytes": 95,
+        "c2s_501_skipped": true,
+        "c2s_521_replied_s2c_64_bytes": 22,
+        "c2s_746_replied_bytes": 4,
+        "c2s_523_replied_s2c_231_bytes": 12,
+        "c2s_544_bytes": 10,
+        "c2s_744_bytes": 4,
+        "c2s_745_bytes": 0,
+        "c2s_505_bytes": 1,
+        "options_popup_dismissed": false,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r21-f3-monseal01-g248",
+      "map": "MonSeal01",
+      "status": "pass_live_f3_pve_family_5",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "room_mode=14",
+        "table_game_type=248",
+        "allow_coop_single_team_start=true",
+        "coop_one_team=true",
+        "emit_f3_spawn_203_204=true",
+        "pass_c2s_132=true",
+        "active_keys=true"
+      ],
+      "tcp_frames": 255,
+      "normalized_events": 267,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "s2c_121_bytes": 127,
+        "s2c_203_bytes": 34,
+        "s2c_204_bytes": 3,
+        "c2s_132_host_count": 14,
+        "s2c_132_count": 14,
+        "s2c_159_count": 8,
+        "s2c_158_count": 8,
+        "s2c_170_count": 4,
+        "s2c_582_count": 2,
+        "unknown_withheld_opcodes": 0,
+        "disconnects": 0
+      }
+    }
+  ]
+}

@@ -7,14 +7,13 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `5f7a4129`; đã merge `PR #957`–`#975`**:
-`p397` (`#971`), `p398` (`#972`), `p399` (`#973`), `p400` (`#974`), và **`p401` (`#975`: Wine r19)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `a93d39d6`; đã merge `PR #957`–`#978`**:
+`p401` (`#975`: Wine r19), `p402` (`#976`: Wine r20), `p403` (`#977`: RE catalog Shop `64/65/231/406` & `0x0119D9B0`), và **`p404` (`#978`: nối `S→C 64/65/231/406` & checksum `Stage20`)**.
 
-**Bundle r19 (`f2f3-f4-probe-r19`, `1b6b3293`):** Mở khóa `SuperFighter16:109` (`mode=18` 11B), `CAPong01`, `CAhero01` (12 họ F2) & `CustomMap 268 sub=11→29`. Chi tiết: [record r19](protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md).
-
-**Lượt Wine r20 (`f2f3-f4-probe-r19`, SHA-256 `kr-service` `79d0f9dd...`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **F2 co-op 1 đội (`--table-game-type 107 --allow-coop-single-team-start --coop-one-team`):** **`Zzolman01`** (`238` TCP / `252` norm), **`PopcadeB01`** (`220` / `232`), **`PopcadeC01`** (`223` / `235`) đều vào sân + giao tranh sạch → **14 họ F2 sống** (`15` map, hết toàn bộ họ F2 sẵn sàng terrain).
-2. **B3 F3 PvE (`room_mode=14`, `203`/`204` + `132` relay):** **`MonPen01:252`** (`265` TCP / `277` norm, `132`×6) và **`MonTurtle01:251`** (`270` TCP / `284` norm, `132`×13) sống hết `25s` → **4 họ quái PvE sống** (`MonGolem`, `MonSnowBear`, `MonPen`, `MonTurtle`).
+**Lượt Wine r21 (`f2f3-f4-probe-r21`, `a93d39d6`, SHA-256 `kr-service` `d0e5c81c...`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B1 Shop Catalog (`f4-b1-shop-r21`):** `S→C 20 (95B)` mang checksum `packagemap.ini` (`0xfb225c8c`) làm **`C→S 501` skip hoàn toàn**; **`C→S 521 → S→C 64 (22B)`**, `746→746 (4B)` và **`523 → S→C 231 (12B)`** đều vượt sạch không ngắt (còn `521` vẫn phát 1 lần và chưa bật `F4_SHOP_BROWSE_PROBE=1` để đóng popup `옵션`).
+2. **B3 F3 PvE (`r21-f3-monseal01-g248`, `MonSeal01:248`, `room_mode=14`):** `255` TCP / `267` norm, `S→C 121 (127B)`, `203 (34B)`, `204 (3B)`, `132`×14, `170`×4, `582`×2, sống qua `25s` → **5 họ quái PvE sống** (`MonGolem`, `MonSnowBear`, `MonPen`, `MonTurtle`, `MonSeal`).
+Chi tiết: [record r21](protocol/r21-b1-shop-catalog-and-f3-monseal01-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -29,9 +28,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** Mở khóa B1 Shop `380`/`534` + MyPage `69`, thử F5 CHOCO (`730`/`763`) + F6 event sống, mở rộng B3 (`MonSeal01:248`, `C→S 180` sát thương/kết thúc màn PvE) và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r20 ở
-[record r20](protocol/r20-f2-zzolman-popcade-and-f3-monpen-monturtle-wine.md) và
-[evidence r20](evidence/content/r20-wine-probe.json).
+**Việc hiện hành:** Kiểm nguyên nhân `C→S 521` còn phát ở `Stage20` + bật `F4_SHOP_BROWSE_PROBE=1` để đóng popup `옵션` thấy item Shop thật, MyPage `69`, F5 CHOCO (`730`/`763`) + F6 event sống, `C→S 180` sát thương/kết thúc màn PvE và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r21 ở
+[record r21](protocol/r21-b1-shop-catalog-and-f3-monseal01-wine.md) và
+[evidence r21](evidence/content/r21-wine-probe.json).
 
 <!-- dashboard-end -->
 
