@@ -262,6 +262,8 @@ pub fn zero585_setup(body: &[u8]) -> io::Result<bool> {
 struct StartLayout {
     stream: Vec<u8>,
     size: usize,
+    name_end: usize,
+    count_offset: usize,
     rows: usize,
     count: usize,
 }
@@ -286,21 +288,32 @@ fn start_layout(body: &[u8]) -> io::Result<StartLayout> {
     if !(1..=64).contains(&name_size) {
         return Err(error());
     }
-    let rows = 43 + name_size;
-    if rows > size
-        || !stream[32..32 + name_size]
+    let name_end = 32 + name_size;
+    let base_rows = 43 + name_size;
+    if base_rows > size
+        || !stream[32..name_end]
             .iter()
             .all(|b| b.is_ascii_alphanumeric() || *b == b'_')
     {
         return Err(error());
     }
-    let count = usize::from(stream[rows - 5]);
+    let roomtype = stream[36 + name_size];
+    let extra = if super::room_selection::is_superfighter_start121_mode(roomtype) {
+        super::room_selection::SUPERFIGHTER_START121_EXTRA_LEN
+    } else {
+        0
+    };
+    let rows = base_rows + extra;
+    let count_offset = base_rows - 5;
+    let count = usize::from(stream[count_offset]);
     if !(2..=8).contains(&count) || size != rows + count * 26 {
         return Err(error());
     }
     Ok(StartLayout {
         stream,
         size,
+        name_end,
+        count_offset,
         rows,
         count,
     })
@@ -318,7 +331,7 @@ pub struct Start121Map {
 
 pub fn start121_map_context(body: &[u8]) -> io::Result<Start121Map> {
     let parsed = start_layout(body)?;
-    let name_end = parsed.rows - 11;
+    let name_end = parsed.name_end;
     Ok(Start121Map {
         map_code: u16::from_le_bytes(parsed.stream[26..28].try_into().expect("bounded")),
         name: parsed.stream[32..name_end].to_vec(),
@@ -363,8 +376,10 @@ pub fn start121_roster(body: &[u8], teams: &[u8]) -> io::Result<Vec<u8>> {
     let StartLayout {
         stream,
         size,
+        count_offset,
         rows,
         count,
+        ..
     } = parsed;
     if teams.len() > count {
         return Err(io::Error::other("unsupported roster Start count"));
@@ -382,7 +397,7 @@ pub fn start121_roster(body: &[u8], teams: &[u8]) -> io::Result<Vec<u8>> {
     let selected_size = rows + teams.len() * 26;
     let mut out_stream = stream[..selected_size].to_vec();
     out_stream[1..5].copy_from_slice(&((selected_size - 5) as u32).to_le_bytes());
-    out_stream[rows - 5] = teams.len() as u8;
+    out_stream[count_offset] = teams.len() as u8;
     let mut out = body[..1].to_vec();
     out.extend(put(selected_size as u64, Width::U32)?);
     out.extend(encode_bytes(&out_stream)?);
@@ -421,7 +436,11 @@ pub fn start121_players(template: &[u8], players: &[StartPlayer]) -> io::Result<
     // Validate the retained source profile, not newly supplied player values.
     let base = start121_duel(template)?;
     let StartLayout {
-        stream, size, rows, ..
+        stream,
+        size,
+        count_offset,
+        rows,
+        ..
     } = start_layout(&base)?;
     const ROW_TAIL: [u8; 20] = [
         0, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -438,7 +457,7 @@ pub fn start121_players(template: &[u8], players: &[StartPlayer]) -> io::Result<
     let mut slots = std::collections::BTreeSet::new();
     let mut spawns = std::collections::BTreeSet::new();
     let mut selected = stream[..rows].to_vec();
-    selected[rows - 5] = ordered.len() as u8;
+    selected[count_offset] = ordered.len() as u8;
     for player in ordered {
         if player.slot >= 8
             || player.spawn >= 8
@@ -472,6 +491,7 @@ pub fn start121_teams(body: &[u8], teams: &[u8]) -> io::Result<Vec<u8>> {
         size,
         rows,
         count,
+        ..
     } = start_layout(body)?;
     if count != teams.len() {
         return Err(io::Error::other("eight start121 count mismatch"));
