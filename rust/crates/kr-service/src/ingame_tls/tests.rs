@@ -1047,6 +1047,8 @@ fn resources(client: Client) -> Arc<Resources> {
         emit_lucci_135: false,
         emit_f4_profile_23: false,
         emit_f4_shop_20_reply: false,
+        allow_f4_shop_521_746: false,
+        shop_probe_counts: Mutex::default(),
         project_own291_level: false,
         config: Config {
             friends_guest_only: false,
