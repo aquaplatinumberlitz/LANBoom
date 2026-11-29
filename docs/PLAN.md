@@ -7,16 +7,16 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `ba806d80`; đã merge `PR #957`–`#971`**:
-`p393` (`#967`), `p394` (`#968`), `p395` (`#969`: Wine r17), `p396` (`#970`: RE `0x01389D10`/`0x01389D50`), và **`p397` (`#971`: mở `team97` team `1` & `7`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `1b6b3293`; đã merge `PR #957`–`#974`**:
+`p397` (`#971`: team `1`/`7`), `p398` (`#972`: Wine r18), `p399` (`#973`: RE 11B `Start121` `SuperFighter` & `검색` `Return`), và **`p400` (`#974`: chèn/đọc 11B `SuperFighter` trong `kr-wire`)**.
 
-**Bundle r17 (`f2f3-f4-probe-r17`, `a3d90662`):** Chứng minh sống `Gumiho01`, mở `SuperFighter16:109` (`mode=18`) tới `104→121`, và mở tab `검색`. Chi tiết: [record r17](protocol/r17-f2-superfighter-rescueet-gumiho-and-b4-tabs-wine.md).
+**Bundle r18 (`f2f3-f4-probe-r18`, `ba806d80`):** `RescueET01:156` (`97=0x5b`), `Hamster01`, `SnowyFields01` → 9 họ F2 sống. Chi tiết: [record r18](protocol/r18-f2-rescueet-hamster-snowy-and-b4-search-wine.md).
 
-**Bundle r18 (`f2f3-f4-probe-r18`):** Build từ `ba806d80af226d8a44148b27655851b6d116d652`; SHA-256 `kr-service`
-`95f6a2fc94b80529e63e4f16ef3230054aa64ca57bc842c4aca03bd8f152cb1f` (`namespace_exit: 0`, `scratch_removed: true`):
-1. **`r18-f2-rescueet01-g156` (`RescueET01:156`):** `165` TCP (`177` norm); **`C→S 97 = 0x5b` (`team=1`) thông suốt `104→121` + `118→159/158`×3 + `170` KO** (họ PvP F2 thứ 7).
-2. **`r18-f2-hamster01` & `r18-f2-snowyfields01` (`Hamster01`, `SnowyFields01`):** `180` / `167` TCP (`192` / `180` norm); đều qua `104→121` + `118→159/158` + `170` KO + `142`, **`0` ngắt** → **nâng tổng F2 PvP sống lên 9 họ/mode**: `Coloring`, `Zombie`, `Wriggle`, `Clover`, `Rabbit`, `Gumiho`, `RescueET`, `Hamster`, `SnowyFields`.
-3. **`r18-b4-custommap-search-sub11` (`Tomb12`):** `142` TCP (`152` norm); gõ `"a"` + click `(818, 227)` hiển thị `"a"`, `3` cặp `268→666`, `0` ngắt (`1` ký tự chưa phát `268` thứ 4).
+**Bundle r19 (`f2f3-f4-probe-r19`):** Build từ `1b6b32930d9cf565fb058c627be21f2af7b9da74`; SHA-256 `kr-service`
+`79d0f9dd3f1b503c31a7df0fa9c2faac7040d13f791257099a2520ac6b138dc7` (`namespace_exit: 0`, `scratch_removed: true`):
+1. **`r19-f2-superfighter-m18-g109` (`SuperFighter16:109`, `--room-mode 18`):** `168` TCP (`180` norm); **struct 11B `Start121` (`143B`) mở khóa toàn trận `CGOSuperFighterFantastic`** (`118→159/158`×3, `170` KO, `0` ngắt).
+2. **`r19-f2-capong01` & `r19-f2-cahero01` (`CAPong01`, `CAhero01`):** Đều `171` TCP (`183` norm); qua `104→121` + `118→159/158` + `170` KO, **`0` ngắt** → **nâng tổng F2 PvP sống lên 12 họ/mode**: `Coloring`, `Zombie`, `Wriggle`, `Clover`, `Rabbit`, `Gumiho`, `RescueET`, `Hamster`, `SnowyFields`, `SuperFighter`, `CAPong`, `CAhero`.
+3. **`r19-b4-custommap-search-return` (`Tomb12`):** `145` TCP (`155` norm); nhấn `Return` phát sống **`C→S 268 sub=11 (5B) → S→C 666 sub=29 (4B)`**, `4` cặp `268→666`, `0` ngắt.
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -31,9 +31,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** RE nhánh tải `121` của `SuperFighter16` (`C→S 86`) & `CheckStart` `Zzolman01:107`, RE điều kiện kích hoạt tìm `CustomMap` `검색` (`sub 11→29`) / `좋아요` (`sub=8`), và mở rộng B1 Shop `380`/`534` + MyPage `69` / B3 F3 PvE sâu hơn. Chi tiết r18 ở
-[record r18](protocol/r18-f2-rescueet-hamster-snowy-and-b4-search-wine.md) và
-[evidence r18](evidence/content/r18-wine-probe.json).
+**Việc hiện hành:** RE điều kiện `CheckStart` còn thiếu của `Zzolman01:107` & `Baseball`/`Kart`/`Bula`, kiểm định `Popcade*` / `Larva01:147`, thử F5 CHOCO (`730`/`763`) & F6 event sống, RE Shop `380`/`534` + MyPage `69`, và B3 F3 PvE sâu hơn (`C→S 180`). Chi tiết r19 ở
+[record r19](protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md) và
+[evidence r19](evidence/content/r19-wine-probe.json).
 
 <!-- dashboard-end -->
 
