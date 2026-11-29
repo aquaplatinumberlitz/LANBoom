@@ -9,9 +9,9 @@ mod bomb_motion;
 mod chat;
 pub mod cosmetics;
 pub mod custom_map;
-mod f2_modes;
-
 pub mod f2_inround;
+mod f2_modes;
+pub mod f3_monaction;
 pub mod f3_pve;
 pub mod f4_shop_mypage;
 pub mod f5_choco_commands;
