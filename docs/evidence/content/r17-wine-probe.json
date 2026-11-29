@@ -1,0 +1,123 @@
+{
+  "schema": "kre.r17_wine_probe.v1",
+  "task": "f2f3-f4-probe-r17",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r17 observations from KR 00967 CA.exe on f2f3-f4-probe-r17; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r17",
+    "git_head": "a3d906626c0ddab4530de21f11b0239d24ebf2c7",
+    "kr_service_sha256": "383828816822cbdc940b0733f8cfde438f217a632b5bd3c622c84606f2772426",
+    "merged_main": {
+      "head": "a3d90662",
+      "prs": "#967-#968",
+      "named": [
+        "#967 p393 Decode 0x00E06860 game_type<->room_mode CheckStart gate for SuperFighter:109",
+        "#968 p394 Add room modes 18, 21, 27, 43 to COOP_DIAGNOSTIC_ROOM_MODES"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "id": "r17-f2-gumiho01",
+      "map": "Gumiho01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "room_mode=0",
+        "skip_map0_select=true",
+        "active_keys=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "tcp_frames": 172,
+      "normalized_events": 184,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "c2s_97_team_byte_hex": "59",
+        "live_arena_entered": true,
+        "c2s_266": {"count": 1, "bytes": 12, "body_hex": "96ca539596ca539596ca5395"},
+        "s2c_159_count_each": 4,
+        "s2c_158_count_each": 4,
+        "s2c_170_counts": {"A": 3, "B": 2},
+        "unknown_withheld_opcodes": 0,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r17-f2-superfighter-m18-g109",
+      "map": "SuperFighter16",
+      "status": "diagnostic_loading_abort_86",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=109",
+        "room_mode=18",
+        "team_b_x=635",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "observed_effect": {
+        "max_stats_banner_visible": true,
+        "c2s_97_received": true,
+        "ready_110_received": true,
+        "c2s_104_emitted": true,
+        "s2c_121_written_stream_A": true,
+        "stream_A_ended_guard": {"guard": "room_request", "opcode": 86}
+      }
+    },
+    {
+      "id": "r17-f2-rescueet01-g156",
+      "map": "RescueET01",
+      "status": "diagnostic_team97_rejection",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=156",
+        "room_mode=0",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "observed_effect": {
+        "room_ui": "4 players, team buttons [A] Red and [B] Orange",
+        "stream_B_ended_guard": {"guard": "room_request", "opcode": 97},
+        "fm_rescueet01_note": "Fm_RescueET01 rejected at startup by map_profile.rs allowlist (only RescueET01:926 is registered)"
+      }
+    },
+    {
+      "id": "r17-f2-zzolman-m19-g107",
+      "map": "Zzolman01",
+      "status": "diagnostic_start_gate",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=107",
+        "room_mode=19",
+        "allow_coop_single_team_start=true",
+        "coop_one_team=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "observed_effect": {
+        "room_ui": "4 players, 5-star difficulty, single-team [A] only",
+        "ready_110_received": true,
+        "start_104_emitted": false,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r17-b4-custommap-good-search",
+      "map": "Tomb12",
+      "flags": [
+        "enable_b4_live_probe=true",
+        "b4_room_probe=true",
+        "diagnostic_identity_strings=CookieA/CookieB",
+        "only_first=true"
+      ],
+      "tcp_frames": 143,
+      "normalized_events": 153,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "lobby_and_room_chat_18_28": "verified",
+        "custommap_tabs_268_666": ["sub 9->27 (9B)", "sub 14->33 (4B)", "sub 10->28 (9B)"],
+        "search_tab_opened_at": [685, 180],
+        "search_input_box_approx": [740, 227],
+        "search_submit_btn_approx": [818, 227],
+        "disconnects": 0
+      }
+    }
+  ]
+}
