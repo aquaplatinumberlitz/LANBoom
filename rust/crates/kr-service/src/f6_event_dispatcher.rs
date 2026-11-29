@@ -339,18 +339,25 @@ mod tests {
         }
         builder.create(&dir).expect("dir");
         let mut store = Store::open(&dir.join("accounts.sqlite")).expect("store");
-        let player = store
-            .create_account(
-                &Admin {
-                    actor: "test",
-                    reason: "f6",
-                },
-                "f6user",
-                "F6User",
-                b"test-only-password",
-                Some(NOW),
-            )
-            .expect("player");
+        let admin = Admin {
+            actor: "test",
+            reason: "f6",
+        };
+        let mut player = None;
+        for _ in 0..50 {
+            match store.create_account(&admin, "f6user", "F6User", b"test-only-password", Some(NOW))
+            {
+                Ok(created) => {
+                    player = Some(created);
+                    break;
+                }
+                Err(crate::accounts::Error::Busy) => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                Err(err) => panic!("player: {err:?}"),
+            }
+        }
+        let player = player.expect("player stayed Busy after retries");
         (dir, store, player.player_id)
     }
 
