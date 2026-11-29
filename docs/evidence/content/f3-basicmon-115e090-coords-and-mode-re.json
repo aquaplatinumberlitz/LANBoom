@@ -1,0 +1,70 @@
+{
+  "schema": "boom.f3.basicmon_115e090_coords_mode_re.v1",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "image_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+  "method": "read-only PE disassembly with objdump and Python PE mapping; no Wine or Cargo",
+  "stage": {
+    "reader": "0x115CBF0",
+    "state_getter": "0xE150F0",
+    "state_offset": "[stage_context+0x1DF110]",
+    "compare": "0x115CC25 cmp packet stage with dynamic state",
+    "stage_zero_active_match": "unknown"
+  },
+  "basicmon": {
+    "init": "0x115E090",
+    "raw_x": {"offset": 0, "type": "i16", "guard": "!= -1", "destination": "[ebp-0x10c]", "scale": "none; value remains unused local in this path"},
+    "raw_y": {"offset": 2, "type": "i16", "guard": "!= -1", "destination": "[ebp-0x108]", "scale": "none; value remains unused local in this path"},
+    "position_units": "not_applied_in_basicmon_path",
+    "initializer_va": "0xF29CC0",
+    "initializer_effect": "copies definition fields into object; does not consume raw x/y locals",
+    "definition_key": {"offset": 20, "type": "u32", "lookup": "0x73C650", "entry_key_offset": "0x3c"},
+    "definition_init_vtable_offset": "0x104",
+    "other_branch_40px": "0x115DFBD..0x115DFD6 multiplies by 0x28; branch is not BasicMon"
+  },
+  "registry": {
+    "lookup": "0x73C650",
+    "container": "0x19DA51C",
+    "population": "0xEA1EE0->0xEBA2D0->0x1013C00->0xF17BD0->0x73C4D0->0x73C790",
+    "copy_helper": "0x752BA0",
+    "population_owner": "component calling 0x73C4D0/0x73C790"
+  },
+  "room_mode": {
+    "factory": "0xEEF020",
+    "mode_14": "0xEEF968 CStageClearComponent",
+    "mode_19": "Popcade case in switch",
+    "mode_22": "0xEEF9C6 CMonSeason2Component",
+    "mode_0_table_game_type_107": "no selected component proven; registry/script tick unknown"
+  },
+  "selectors": {
+    "dispatch": "0x1165A10",
+    "table": "0x1167504",
+    "range": "selector-1 in 0..0x58",
+    "values": {
+      "4": "CGONpcBasicMon, case 0x1165B4F, constructor 0xF295F0, vptr 0x17712D4",
+      "24": "bossgolem",
+      "26": "minigolem, constructor 0xF389A0",
+      "33": "zzolman, constructor 0xF40D30"
+    },
+    "xml_type_vs_class": "type selects object factory; class is definition key",
+    "class_201_with_selector_4": "does not prove zzolman behavior; runtime unknown"
+  },
+  "tick": {
+    "owner_gate": "0xB91F60",
+    "action": "0x1017890",
+    "requires": ["vtable+0x18 != 0", "0x11656A0(object-0xB8)==0 local"],
+    "132_180_emission": "unknown"
+  },
+  "r10": {
+    "recommended_fixture": "room_mode=14 with MonGolem01 and selector 26",
+    "do_not_infer": ["pixel conversion", "fake C->S 132/180"],
+    "rust_change_required": "unknown pending capture"
+  },
+  "verification": {
+    "json_tool": "pending",
+    "docs_check": "pending",
+    "forbidden_path_scan": "pending"
+  }
+}
