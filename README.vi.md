@@ -28,7 +28,7 @@ LANBoom là **dự án cộng đồng miễn phí**: không thu phí, không bá
 
 <table>
   <tr>
-    <td align="center" valign="top"><strong>Launcher</strong><br><img src="assets/screenshots/launcher.jpg" width="420" alt="Launcher LANBoom ở mục Chơi với bạn bè"></td>
+    <td align="center" valign="top"><strong>Launcher</strong><br><img src="assets/screenshots/launcher-vi.jpg" width="420" alt="Launcher LANBoom ở mục Phòng riêng"></td>
     <td align="center" valign="top"><strong>Đăng nhập</strong><br><img src="assets/screenshots/vi-login.jpg" width="420" alt="Màn hình đăng nhập LANBoom bằng tiếng Việt"></td>
   </tr>
   <tr>
