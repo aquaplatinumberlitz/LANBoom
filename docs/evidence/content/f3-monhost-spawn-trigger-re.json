@@ -1,0 +1,56 @@
+{
+  "schema": "boom.f3.monhost_spawn_trigger_re.v1",
+  "source": "kr_static",
+  "status": "confirmed_static_runtime_pending",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "image_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+  "idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "method": "read-only PE section mapping plus Capstone x86 disassembly; no Wine/Cargo",
+  "runtime_observation": {
+    "source": "kr_runtime",
+    "status": "observed_by_request_no_new_capture",
+    "run": "r7-coop-monhost132",
+    "result": "PopcadeB01, MonSnowBear07, Zzolman01 reached 121->153->S->C 132 with C->S candidate {0,1,Kind1(0)}; no spawn and zero 180/203/204/205 frames"
+  },
+  "dispatcher": {
+    "on_packet_va": "0xE5D3A0",
+    "table_va": "0xE5DE9C",
+    "index": "wire_opcode - 20, range 0..254",
+    "entries": {
+      "132": {"case": 112, "dispatch_va": "0xE5D4BC", "handler_va": "0xE610C0"},
+      "153": {"case": 133, "dispatch_va": "0xE5D4CE", "handler_va": "0xE5E6D0"},
+      "306": {"direct_va": "0xE5D8FA", "handler_va": "0xE684E0"},
+      "203": {"case": 183, "table_result": "fallback", "sync_dispatcher": "0x115CB10"},
+      "204": {"case": 184, "table_result": "fallback", "sync_dispatcher": "0x115CB10"},
+      "205": {"case": 185, "table_result": "fallback", "sync_dispatcher": "0x115CB10"}
+    }
+  },
+  "reader_slots": {"+0x38": "not read by these F3 paths", "+0x3c": "u8", "+0x40": "u16/i16", "+0x44": "u32", "+0x4c/+0x50": "string", "+0x58": "raw bytes", "+0x5c": "blob", "+0x80": "not read by these F3 paths"},
+  "s2c_reads": {
+    "132": {"va": "0xE610C0", "reads": ["u8 subtype@+0x3c", "subtype--", "valid 1..30 dispatch via 0xE63108"], "zero_first_byte": "underflow to 0xE630CF"},
+    "203": {"va": "0x115CBF0", "reads": ["u8 stage@+0x3c", "u16 object_id@+0x40", "u8 owner_slot@+0x3c", "i16 class_selector@+0x40", "raw[28]@+0x58"], "registration": "0x115CCB0 -> 0x115DCF0"},
+    "204": {"va": "0x115CB10->0x115D2E0", "reads": ["u16 object_id@+0x40", "u8 slot@+0x3c"], "local_effect": ["0x11656C0(0)", "0x1165780(0)", "0x11652B0(0x1165290()+300)"], "remote_effect": "0x11656C0(1)"},
+    "205": {"va": "0x115CB10->0x115D130", "reads": ["u16 object_id@+0x40", "u32 arg0@+0x44", "u32 arg1@+0x44"], "effect": "object vtable +148; no spawn proof"},
+    "306": {"va": "0xE684E0", "reads": ["u8 sub@+0x3c", "u16 a@+0x40", "u16 b@+0x40"], "sub9": ["5*u8@+0x3c", "u32@+0x44"], "sub12": ["i16 row@+0x40", "i16 col@+0x40", "then 203 reader"]}
+  },
+  "monaction_gate": {
+    "va": "0xB91F60",
+    "condition": "object vtable[+0x18]() != 0 and 0x11656A0(object-0xb8) == 0",
+    "tick": "0x1017890",
+    "meaning": "204 local delegation plus a valid 203 object are prerequisites; 132 does not assign host"
+  },
+  "c2s_layouts": {
+    "132": {"writers": ["0xF53320", "0xF50DD0"], "prefix": ["u32 session_or_owner", "u16 object_id", "u16 kind"], "kind1_tail": "u8"},
+    "180": {"writers": ["0x629940", "0x6292A0", "0x627DE0"], "prefix": ["u16 object_id", "u16 kind"], "known": {"0": "u8", "3": "2*u16", "4": "2*u16", "5": "2*u16", "6": "u8 selector 14/15/16 + u8", "9": "target bytes", "10": "target bytes + 2*u32"}}
+  },
+  "r8_recipe": {
+    "logical_203": "stage:u8, object:u16, slot:u8, class:i16, raw[28]",
+    "logical_204": "object:u16, slot:u8",
+    "example": {"203_fields": [1, 1, 0, 0], "raw_fill": 0, "203_len": 34, "204_hex": "01 00 00"},
+    "xor_0x5a_view": {"formula": "encoded_byte = logical_byte XOR 0x5a", "203_prefix_hex": "5b 5b 5a 5a 5a 5a + 28*5a", "204_hex": "5b 5a 5a", "status": "design_representation_only"},
+    "transport": "use kr-wire outer crypt; do not send C->S 132 candidate as S->C 132"
+  },
+  "unknowns": ["server slot election", "203 raw template/boss/HP", "exact 132/180 emission timing", "live two-client relay order"],
+  "verification": {"wine": "not_run", "capture": "not_run", "idb_pin": "preserved"}
+}
