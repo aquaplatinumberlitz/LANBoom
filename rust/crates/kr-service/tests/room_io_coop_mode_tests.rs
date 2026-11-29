@@ -33,7 +33,7 @@ fn start_body(roomtype: u8) -> Vec<u8> {
 
 #[test]
 fn unsupported_diagnostic_coop_modes_are_rejected() {
-    for mode in [6, 14, 19, 36] {
+    for mode in [6, 14, 18, 19, 21, 27, 36, 43] {
         assert!(is_coop_diagnostic_room_mode(mode));
         assert!(COOP_DIAGNOSTIC_ROOM_MODES.contains(&mode));
     }
@@ -62,7 +62,7 @@ fn popcade_and_mon_diagnostic_modes_project_without_touching_session_map_or_rost
     let start = start_body(0);
     let original_stream =
         decode_bytes(&start[5..5 + read_uint(&start[1..5], Width::U32).unwrap() as usize]).unwrap();
-    for mode in [19, 14] {
+    for mode in [19, 14, 18] {
         let projected_create = create86_room_mode(&create, mode).unwrap();
         let projected_join = join87_room_mode(&join, mode).unwrap();
         assert_eq!(

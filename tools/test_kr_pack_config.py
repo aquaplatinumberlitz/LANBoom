@@ -146,7 +146,7 @@ class ConfigureTests(unittest.TestCase):
 
     def test_coop_room_mode_injects_supported_modes(self):
         self.prepare_legacy_scopes()
-        for mode in (6, 14, 19, 36):
+        for mode in (6, 14, 18, 19, 21, 27, 36, 43):
             with self.subTest(mode=mode):
                 room, _ = self.configure(MAPS[:1], 'g1', coop_room_mode=mode)
                 self.assertEqual(room['diagnostic_coop_room_mode'], mode)
