@@ -377,6 +377,7 @@ fn transfer_progress(
 mod tests {
     use super::*;
     use crate::custom_map_store::CustomMapPolicy;
+    use kr_wire::kr00967::custom_map::CUSTOM_MAP_SCHEMA;
     use std::{
         fs,
         path::PathBuf,
@@ -439,7 +440,7 @@ mod tests {
 
     #[test]
     fn hash_mismatch_transfers_and_completes() {
-        let (mut room, store, payload, pin, guest, root) = room_with_guest();
+        let (mut room, store, _payload, pin, guest, root) = room_with_guest();
         let selection = room
             .select_map(1, 666, &store, "owner", "map", &pin)
             .expect("select");
@@ -502,7 +503,7 @@ mod tests {
 
     #[test]
     fn bounds_and_untrusted_cache_fail_closed() {
-        let (mut room, store, payload, pin, guest, root) = room_with_guest();
+        let (mut room, store, _payload, pin, guest, root) = room_with_guest();
         let selection = room
             .select_map(1, 666, &store, "owner", "map", &pin)
             .expect("select");

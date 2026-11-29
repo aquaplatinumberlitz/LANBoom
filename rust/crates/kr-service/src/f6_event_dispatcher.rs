@@ -112,8 +112,7 @@ impl<'a> F6EventDispatcher<'a> {
             runtime
                 .status_snapshot(now_utc)
                 .active_systems
-                .iter()
-                .any(|name| *name == system)
+                .contains(&system)
         })
     }
 
@@ -132,17 +131,11 @@ impl<'a> F6EventDispatcher<'a> {
         };
         let snapshot = runtime.status_snapshot(now_utc);
         if !snapshot.active_systems.contains(&system) {
-            return Err(
-                if snapshot
-                    .configured_systems
-                    .iter()
-                    .any(|name| *name == system)
-                {
-                    F6DispatcherError::Policy(QuotaRejection::OutsideSchedule)
-                } else {
-                    F6DispatcherError::Disabled
-                },
-            );
+            return Err(if snapshot.configured_systems.contains(&system) {
+                F6DispatcherError::Policy(QuotaRejection::OutsideSchedule)
+            } else {
+                F6DispatcherError::Disabled
+            });
         }
         Ok(())
     }
