@@ -155,6 +155,11 @@ pub struct Config {
     #[serde(default)]
     #[cfg(not(test))]
     pub emit_f4_profile_23: bool,
+    /// Opt-in F4 B1 probe replies for Shop `20` and MyPage `69`.
+    /// Requires the database-backed profile projection above.
+    #[serde(default)]
+    #[cfg(not(test))]
+    pub emit_f4_shop_20_reply: bool,
     /// Opt-in F4-a projection: write DB `profile.level` (`Lv.%3d` at
     /// `UserSimpleInfo` offset `+11..+13`) into outgoing `S->C 291` (`own291`).
     #[serde(default)]
@@ -402,10 +407,26 @@ impl Config {
                 false
             }
         };
+        let emit_f4_shop_20_reply = {
+            #[cfg(not(test))]
+            {
+                self.emit_f4_shop_20_reply
+            }
+            #[cfg(test)]
+            {
+                false
+            }
+        };
+        if emit_f4_shop_20_reply && !emit_f4_profile_23 {
+            return Err(io::Error::other(
+                "emit_f4_shop_20_reply requires emit_f4_profile_23",
+            ));
+        }
         if (settings.rewards_enabled()
             || !settings.catalog().items.is_empty()
             || self.emit_lucci_135
             || emit_f4_profile_23
+            || emit_f4_shop_20_reply
             || self.project_own291_level
             || self.unlock_all_catalog)
             && self.profile_mode != ProfileMode::DatabaseZero
@@ -628,6 +649,8 @@ pub(crate) struct Active {
     pub(crate) emit_lucci_135: bool,
     #[cfg(not(test))]
     pub(crate) emit_f4_profile_23: bool,
+    #[cfg(not(test))]
+    pub(crate) emit_f4_shop_20_reply: bool,
     pub(crate) project_own291_level: bool,
     pub(crate) unlock_all_catalog: bool,
     pub(crate) web_shop: Option<crate::web_shop::WebShopAuth>,
@@ -645,6 +668,8 @@ impl Active {
             emit_lucci_135: false,
             #[cfg(not(test))]
             emit_f4_profile_23: false,
+            #[cfg(not(test))]
+            emit_f4_shop_20_reply: false,
             project_own291_level: false,
             unlock_all_catalog: false,
             web_shop: None,
@@ -662,6 +687,16 @@ impl Active {
         #[cfg(not(test))]
         {
             self.emit_f4_profile_23
+        }
+        #[cfg(test)]
+        {
+            false
+        }
+    }
+    pub(crate) fn emit_f4_shop_20_reply(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.emit_f4_shop_20_reply
         }
         #[cfg(test)]
         {
@@ -932,6 +967,8 @@ impl Owner {
                 emit_lucci_135: config.emit_lucci_135,
                 #[cfg(not(test))]
                 emit_f4_profile_23: config.emit_f4_profile_23,
+                #[cfg(not(test))]
+                emit_f4_shop_20_reply: config.emit_f4_shop_20_reply,
                 project_own291_level: config.project_own291_level,
                 unlock_all_catalog: config.unlock_all_catalog,
                 web_shop: web_shop.as_ref().map(crate::web_shop::Opened::auth),

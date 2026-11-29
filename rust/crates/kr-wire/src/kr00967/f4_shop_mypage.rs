@@ -395,6 +395,19 @@ impl Stage20 {
     pub const SHOP_INTENT: u32 = 14;
 
     pub fn decode(body: &[u8], layout: Stage20Layout) -> io::Result<Self> {
+        Self::decode_inner(body, layout, false).map(|(stage, _)| stage)
+    }
+
+    /// Decodes S→C 20 including the `0xD8CA80` `list32<u32>` block verified by `p354`.
+    pub fn decode_with_d8ca80(body: &[u8], layout: Stage20Layout) -> io::Result<(Self, Vec<u32>)> {
+        Self::decode_inner(body, layout, true)
+    }
+
+    fn decode_inner(
+        body: &[u8],
+        layout: Stage20Layout,
+        read_d8ca80: bool,
+    ) -> io::Result<(Self, Vec<u32>)> {
         let mut input = Reader::new(body)?;
         let local_index = input.u8()?;
         let value_a = input.u8()?;
@@ -421,6 +434,11 @@ impl Stage20 {
                 },
             })
         })?;
+        let d8ca80_words = if read_d8ca80 {
+            input.list32(4, Reader::u32)?
+        } else {
+            Vec::new()
+        };
         let words = input.array(Reader::u32)?;
         let byte = input.u8()?;
         let word = input.u32()?;
@@ -442,29 +460,41 @@ impl Stage20 {
             })
             .transpose()?;
         input.finish()?;
-        Ok(Self {
-            local_index,
-            value_a,
-            value_b,
-            remain_lucci,
-            value_d,
-            value_e,
-            extra_profile,
-            sub_ca4ce0,
-            sub_8c8270,
-            block_844760,
-            words,
-            byte,
-            word,
-            name,
-            blob,
-            blobs,
-            extra_groups,
-        })
+        Ok((
+            Self {
+                local_index,
+                value_a,
+                value_b,
+                remain_lucci,
+                value_d,
+                value_e,
+                extra_profile,
+                sub_ca4ce0,
+                sub_8c8270,
+                block_844760,
+                words,
+                byte,
+                word,
+                name,
+                blob,
+                blobs,
+                extra_groups,
+            },
+            d8ca80_words,
+        ))
     }
 
     /// Optional fields must match the receiving client's guards.
     pub fn encode(&self) -> io::Result<Vec<u8>> {
+        self.encode_inner(None)
+    }
+
+    /// Encodes S→C 20 including the `0xD8CA80` `list32<u32>` block verified by `p354`.
+    pub fn encode_with_d8ca80(&self, d8ca80_words: &[u32]) -> io::Result<Vec<u8>> {
+        self.encode_inner(Some(d8ca80_words))
+    }
+
+    fn encode_inner(&self, d8ca80_words: Option<&[u32]>) -> io::Result<Vec<u8>> {
         let mut out = Writer::default();
         out.u8(self.local_index)?;
         out.u8(self.value_a)?;
@@ -493,6 +523,12 @@ impl Stage20 {
                 for word in words {
                     out.u16(word)?;
                 }
+            }
+        }
+        if let Some(d8ca80_words) = d8ca80_words {
+            out.count32(d8ca80_words.len())?;
+            for &word in d8ca80_words {
+                out.u32(word)?;
             }
         }
         for word in self.words {
