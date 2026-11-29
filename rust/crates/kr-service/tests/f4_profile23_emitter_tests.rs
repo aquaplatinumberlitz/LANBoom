@@ -47,6 +47,7 @@ fn config(root: &std::path::Path, mode: ProfileMode, emit: bool) -> Config {
         emit_f4_profile_23: emit,
         emit_f4_shop_20_reply: false,
         allow_f4_shop_521_746: false,
+        enable_b4_live_probe: false,
         project_own291_level: false,
         unlock_all_catalog: false,
         web_shop: None,

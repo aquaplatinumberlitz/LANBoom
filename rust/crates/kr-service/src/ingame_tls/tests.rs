@@ -1049,6 +1049,8 @@ fn resources(client: Client) -> Arc<Resources> {
         emit_f4_shop_20_reply: false,
         allow_f4_shop_521_746: false,
         shop_probe_counts: Mutex::default(),
+        enable_b4_live_probe: false,
+        b4_probe_counts: Mutex::default(),
         project_own291_level: false,
         config: Config {
             friends_guest_only: false,
@@ -1068,6 +1070,53 @@ fn resources(client: Client) -> Arc<Resources> {
             session_idle_seconds: 30,
         },
     })
+}
+
+#[test]
+fn b4_limits_are_independent_and_include_the_boundary() {
+    let mut counts = B4ProbeCounts::default();
+    for (family, frames, bytes) in [
+        (B4ProbeFamily::F6, 32, 4096),
+        (B4ProbeFamily::F7, 32, 65_536),
+        (B4ProbeFamily::F5, 64, 4096),
+    ] {
+        assert!(counts.take(family, bytes + 1).is_err());
+        for expected in 1..frames {
+            assert_eq!(counts.take(family, bytes).unwrap(), expected);
+        }
+        assert!(counts.take(family, 0).is_err());
+    }
+}
+
+#[test]
+fn b4_read_widens_only_the_selected_probe_opcode() {
+    runtime().block_on(async {
+        for (opcode, bytes, accepted) in [(666, 1024, true), (553, 4097, false), (79, 513, false)] {
+            let header = [0; kr_wire::HEADER_LEN];
+            let payload = vec![0; bytes];
+            let frame = kr_wire::encode(&header, opcode, &payload, 40).unwrap();
+            let mut sequence = 40;
+            assert!(
+                native::read(&mut frame.as_slice(), &mut sequence)
+                    .await
+                    .is_err()
+            );
+            let actual =
+                native::read_with_payload_limit(&mut frame.as_slice(), &mut sequence, |opcode| {
+                    B4ProbeFamily::for_opcode(opcode).map(B4ProbeFamily::body_limit)
+                })
+                .await;
+            if accepted {
+                let packet = actual.unwrap();
+                assert_eq!(packet.opcode, opcode);
+                assert_eq!(packet.payload_len(), bytes);
+                assert_eq!(sequence, 43);
+            } else {
+                assert_eq!(actual.err().unwrap().to_string(), "native frame bound");
+                assert_eq!(sequence, 40);
+            }
+        }
+    });
 }
 
 #[test]

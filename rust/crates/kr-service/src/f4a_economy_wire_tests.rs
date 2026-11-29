@@ -59,6 +59,7 @@ fn base_config(dir: &Path) -> Config {
         f7_custom_map_policy: None,
         f5_social_policy: None,
         emit_lucci_135: false,
+        enable_b4_live_probe: false,
         project_own291_level: false,
         unlock_all_catalog: false,
         web_shop: None,

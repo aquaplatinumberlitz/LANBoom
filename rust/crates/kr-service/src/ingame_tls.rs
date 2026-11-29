@@ -6,7 +6,10 @@ use crate::{
         LocalSession,
         native::{self, Driver, Lane, Templates},
     },
-    account_worker::Client,
+    account_worker::{AccountService, Client},
+    f5_choco_bridge::F5ChocoBridge,
+    f6_event_dispatcher::F6EventDispatcher,
+    f7_custom_map_sync::CustomMapSyncRoom,
 };
 use kr_tunnel::prelogin;
 use serde::Deserialize;
@@ -174,12 +177,14 @@ pub(super) struct Resources {
     patched_chat: bool,
     persist_character: bool,
     authenticated: Option<Arc<crate::authenticated_peer::Hub>>,
-    pub(super) account_service: Option<crate::account_worker::AccountService>,
+    pub(super) account_service: Option<AccountService>,
     pub(super) emit_lucci_135: bool,
     pub(super) emit_f4_profile_23: bool,
     pub(super) emit_f4_shop_20_reply: bool,
     pub(super) allow_f4_shop_521_746: bool,
     shop_probe_counts: Mutex<ShopProbeCounts>,
+    pub(super) enable_b4_live_probe: bool,
+    b4_probe_counts: Mutex<B4ProbeCounts>,
     pub(super) project_own291_level: bool,
 }
 
@@ -205,6 +210,102 @@ impl ShopProbeCounts {
         *count += 1;
         Ok(Some(*count))
     }
+}
+
+#[derive(Clone, Copy)]
+enum B4ProbeFamily {
+    F6,
+    F7,
+    F5,
+}
+
+impl B4ProbeFamily {
+    fn for_opcode(opcode: u32) -> Option<Self> {
+        match opcode {
+            321 | 553 | 418 | 419 => Some(Self::F6),
+            _ if CustomMapSyncRoom::is_live_probe_opcode(opcode) => Some(Self::F7),
+            _ if F5ChocoBridge::is_live_probe_opcode(opcode) => Some(Self::F5),
+            _ => None,
+        }
+    }
+
+    fn observed_event(self) -> &'static str {
+        match self {
+            Self::F6 => "native_tls_b4_f6_observed",
+            Self::F7 => "native_tls_b4_f7_observed",
+            Self::F5 => "native_tls_b4_f5_observed",
+        }
+    }
+
+    fn body_limit(self) -> usize {
+        match self {
+            Self::F6 | Self::F5 => 4096,
+            Self::F7 => 65_536,
+        }
+    }
+}
+
+/// One independent counter per family, shared by the connection's streams.
+#[derive(Default)]
+struct B4ProbeCounts {
+    f6: u8,
+    f7: u8,
+    f5: u8,
+}
+
+impl B4ProbeCounts {
+    fn take(&mut self, family: B4ProbeFamily, bytes: usize) -> io::Result<u8> {
+        let (count, frame_limit) = match family {
+            B4ProbeFamily::F6 => (&mut self.f6, 32),
+            B4ProbeFamily::F7 => (&mut self.f7, 32),
+            B4ProbeFamily::F5 => (&mut self.f5, 64),
+        };
+        if *count >= frame_limit - 1 || bytes > family.body_limit() {
+            return Err(io::Error::other("native B4 live probe budget"));
+        }
+        *count += 1;
+        Ok(*count)
+    }
+}
+
+fn observe_b4_live_probe(resources: &Resources, opcode: u32, body: &[u8]) -> io::Result<bool> {
+    let Some(family) = B4ProbeFamily::for_opcode(opcode) else {
+        return Ok(false);
+    };
+    let count = resources
+        .b4_probe_counts
+        .lock()
+        .map_err(|_| io::Error::other("native B4 live probe budget"))?
+        .take(family, body.len())?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": family.observed_event(),
+        "opcode": opcode,
+        "bytes": body.len(),
+        "count": count,
+    }));
+    match family {
+        B4ProbeFamily::F6 => {
+            F6EventDispatcher::dispatch_live_probe(opcode, body)
+                .map_err(|_| io::Error::other("native B4 F6 wire candidate"))?;
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_b4_f6_dispatched",
+                "opcode": opcode,
+                "count": count,
+                "mode": "wire_only",
+            }));
+        }
+        // The static F7 anchors do not establish how to decode a request.
+        B4ProbeFamily::F7 => {
+            if !CustomMapSyncRoom::observe_live_probe(opcode, body) {
+                return Err(io::Error::other("native B4 F7 wire candidate"));
+            }
+        }
+        B4ProbeFamily::F5 => {
+            F5ChocoBridge::observe_live_probe(opcode, body)
+                .map_err(|_| io::Error::other("native B4 F5 wire candidate"))?;
+        }
+    }
+    Ok(true)
 }
 
 /// The log schema contains only service-chosen labels and numeric protocol
@@ -240,6 +341,8 @@ fn native_failure(
     let guard = match error.to_string().as_str() {
         "room slot does not belong to this transport" => "foreign_room_slot",
         "native owner byte bound" => "native_byte_budget",
+        "native B4 live probe budget" => "native_b4_probe_budget",
+        "native B4 F6 wire candidate" | "native B4 F5 wire candidate" => "native_b4_probe_shape",
         "native ancillary bound" => "native_ancillary_budget",
         "native read deadline" => "native_frame_deadline",
         "native checksum" => "native_frame_checksum",
@@ -418,7 +521,14 @@ async fn stream(
             } else {
                 // Retain this read future across ticks so fragmented native
                 // headers are never lost by cancellation and a fresh read.
-                let read = native::read(&mut recv, &mut sequence);
+                let probe = resources.enable_b4_live_probe;
+                let read = native::read_with_payload_limit(&mut recv, &mut sequence, move |opcode| {
+                    if probe {
+                        B4ProbeFamily::for_opcode(opcode).map(B4ProbeFamily::body_limit)
+                    } else {
+                        None
+                    }
+                });
                 tokio::pin!(read);
                 loop {
                     tokio::select! {
@@ -472,6 +582,21 @@ async fn stream(
             let opcode = input.opcode;
             if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
                 native_failure(e, "room_request", last.0, last.1))? {
+                continue;
+            }
+            if resources.enable_b4_live_probe
+                && matches!(
+                    B4ProbeFamily::for_opcode(opcode),
+                    Some(B4ProbeFamily::F6 | B4ProbeFamily::F7)
+                )
+                && observe_b4_live_probe(&resources, opcode, input.body())?
+            {
+                continue;
+            }
+            if resources.enable_b4_live_probe
+                && matches!(B4ProbeFamily::for_opcode(opcode), Some(B4ProbeFamily::F5))
+            {
+                let _ = observe_b4_live_probe(&resources, opcode, input.body());
                 continue;
             }
             if resources.emit_f4_profile_23 && lane.in_lobby() {
@@ -844,6 +969,7 @@ pub(crate) async fn serve(
                 let Ok(unauth)=unauthenticated.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(peer_permit)=Admission::admit(&admission,peer,config.max_per_ip,config.admissions_per_ip_per_minute,Instant::now())else{incoming.refuse();continue;};
                 let accounts = profile.accounts.as_ref();
+                let account_service = accounts.and_then(|a| a.account_service());
                 let bound = profile.bound.as_ref();
                 let account_admission = profile.config.diagnostic_two_lobby.as_ref()
                     .and_then(|two| two.account_admission.as_ref());
@@ -866,12 +992,15 @@ pub(crate) async fn serve(
                     patched_chat: account_admission.is_some_and(|a| a.patched_949x_names),
                     persist_character: account_admission.is_some_and(|a| a.persist_character),
                     authenticated: bound.and_then(|bound| bound.authenticated.clone()),
-                    account_service: accounts.and_then(|a| a.account_service().cloned()),
+                    account_service: account_service.cloned(),
                     emit_lucci_135: accounts.is_some_and(|a| a.emit_lucci_135),
                     emit_f4_profile_23: accounts.is_some_and(|a| a.emit_f4_profile_23()),
                     emit_f4_shop_20_reply: accounts.is_some_and(|a| a.emit_f4_shop_20_reply()),
                     allow_f4_shop_521_746: accounts.is_some_and(|a| a.allow_f4_shop_521_746()),
                     shop_probe_counts: Mutex::default(),
+                    enable_b4_live_probe: account_service
+                        .is_some_and(AccountService::enable_b4_live_probe),
+                    b4_probe_counts: Mutex::default(),
                     project_own291_level: accounts.is_some_and(|a| a.project_own291_level),
                 });
                 let stop=stop.clone();let events=events.clone();owners.spawn(async move{

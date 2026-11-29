@@ -405,6 +405,7 @@ pub(super) fn execute(
 pub struct AccountService {
     pub(crate) client: Client,
     settings: Arc<EconomySettings>,
+    enable_b4_live_probe: bool,
 }
 impl Worker {
     /// Service facade sharing this worker's queue and economy settings.
@@ -412,10 +413,20 @@ impl Worker {
         AccountService {
             client: self.client.clone(),
             settings: self.economy.clone(),
+            enable_b4_live_probe: false,
         }
     }
 }
 impl AccountService {
+    pub(crate) fn with_b4_live_probe(mut self, enable: bool) -> Self {
+        self.enable_b4_live_probe = enable;
+        self
+    }
+
+    pub fn enable_b4_live_probe(&self) -> bool {
+        self.enable_b4_live_probe
+    }
+
     pub fn settings(&self) -> &EconomySettings {
         &self.settings
     }

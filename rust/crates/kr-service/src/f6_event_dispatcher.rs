@@ -7,7 +7,14 @@
 
 use crate::f6_policy::{F6EventPolicy, QuotaRejection};
 use crate::f6_runtime::{ClaimError, ClaimOutcome, F6Claim, F6EventRuntime, F6EventStatusSnapshot};
-use kr_wire::{CodecError, Width, kr00967::f6_events::Lobby418PrefixCandidate, write_uint};
+use kr_wire::{
+    CodecError, Width,
+    kr00967::{
+        f6_events::Lobby418PrefixCandidate,
+        f6_triggers::{LobbyReward, LobbyRewardOpcode, LuckyEvent553, StageTrigger321},
+    },
+    write_uint,
+};
 
 const MAX_EVENT_ID: u16 = 0x14e;
 const MAX_AUXILIARY: u8 = 24;
@@ -88,6 +95,19 @@ pub struct F6EventDispatcher<'a> {
 }
 
 impl<'a> F6EventDispatcher<'a> {
+    /// Validate only the static candidate shape. A peer's frame grants no
+    /// system, trigger, or claim authority, and produces no outgoing packet.
+    pub(crate) fn dispatch_live_probe(opcode: u32, body: &[u8]) -> Result<(), F6DispatcherError> {
+        match opcode {
+            321 => StageTrigger321::decode(body).map(|_| ()),
+            553 => LuckyEvent553::decode(body).map(|_| ()),
+            418 => LobbyReward::decode(LobbyRewardOpcode::PowerUpKit, body).map(|_| ()),
+            419 => LobbyReward::decode(LobbyRewardOpcode::InstanceReward, body).map(|_| ()),
+            _ => return Err(F6DispatcherError::InvalidSystem),
+        }
+        .map_err(|_| F6DispatcherError::Wire)
+    }
+
     /// Construct an explicitly configured dispatcher. Invalid policy state is
     /// rejected before any packet can be accepted.
     pub fn new(

@@ -54,6 +54,7 @@ fn validation_config(root: &std::path::Path, profile: bool, shop20: bool) -> Con
         emit_f4_profile_23: profile,
         emit_f4_shop_20_reply: shop20,
         allow_f4_shop_521_746: false,
+        enable_b4_live_probe: false,
         project_own291_level: false,
         unlock_all_catalog: false,
         web_shop: None,

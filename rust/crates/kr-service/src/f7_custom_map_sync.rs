@@ -154,6 +154,18 @@ pub struct CustomMapSyncRoom {
 }
 
 impl CustomMapSyncRoom {
+    /// Recognize static candidate IDs for observation. The Type 666 framing
+    /// and room metadata semantics do not establish a trusted selection,
+    /// verified cache, or transfer to pass to the stateful sync methods.
+    pub(crate) fn is_live_probe_opcode(opcode: u32) -> bool {
+        let anchors = CUSTOM_MAP_TYPE_666_ANCHORS;
+        [anchors.packet_type, anchors.room_meta_opcode].contains(&opcode)
+    }
+
+    pub(crate) fn observe_live_probe(opcode: u32, body: &[u8]) -> bool {
+        Self::is_live_probe_opcode(opcode) && body.len() <= 65_536
+    }
+
     pub fn new(host_id: u64, trusted_palette: BTreeMap<u16, bool>) -> Self {
         Self {
             host_id,
