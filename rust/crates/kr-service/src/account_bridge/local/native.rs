@@ -1,7 +1,9 @@
 //! Bounded native login/channel exchange inside an already owned transport.
 //! No listener is opened here. TLS admission is a separate required layer.
 use super::{Cancel, LocalAuthority, LocalSession};
-use kr_wire::{HEADER_LEN, Width, kr00967::AccountTemplate, write_uint};
+use kr_wire::{
+    FRAME_OVERHEAD, HEADER_LEN, MAX_FRAME_LEN, Width, kr00967::AccountTemplate, write_uint,
+};
 use std::{
     collections::BTreeMap,
     io,
@@ -10,6 +12,8 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use zeroize::Zeroizing;
+
+const DEFAULT_PAYLOAD_LIMIT: usize = 512;
 
 /// No Debug or serialization: even obfuscated credential bytes are secrets.
 pub struct Input {
@@ -27,7 +31,7 @@ impl Input {
         self.opcode == 67 && self.payload.as_slice() == write_uint(0, Width::U16).expect("zero u16")
     }
     pub fn new(opcode: u32, payload: Zeroizing<Vec<u8>>) -> io::Result<Self> {
-        if payload.len() > 512 {
+        if payload.len() > DEFAULT_PAYLOAD_LIMIT {
             return Err(io::Error::other("native input bound"));
         }
         Ok(Self { opcode, payload })
@@ -37,14 +41,26 @@ impl Input {
 /// Secret-owning reader. CRC failure also erases the decrypted allocation;
 /// the general diagnostic Packet/Receiver types are not used for passwords.
 pub async fn read<S: AsyncRead + Unpin>(stream: &mut S, sequence: &mut u32) -> io::Result<Input> {
+    read_with_payload_limit(stream, sequence, |_| None).await
+}
+
+pub(crate) async fn read_with_payload_limit<S: AsyncRead + Unpin>(
+    stream: &mut S,
+    sequence: &mut u32,
+    payload_limit: impl FnOnce(u32) -> Option<usize>,
+) -> io::Result<Input> {
     // Idle lifetime belongs to the transport/DB owner. Once a frame starts,
     // its remaining bytes must still arrive within the bounded frame deadline.
     let mut frame = Zeroizing::new(vec![0; HEADER_LEN]);
     stream.read_exact(&mut frame[..1]).await?;
     tokio::time::timeout(Duration::from_secs(2), async {
         stream.read_exact(&mut frame[1..]).await?;
+        let opcode = u32::from_le_bytes(frame[5..9].try_into().expect("fixed header"));
         let size = u32::from_le_bytes(frame[13..17].try_into().expect("fixed header")) as usize;
-        if size > 512 {
+        let limit = payload_limit(opcode)
+            .unwrap_or(DEFAULT_PAYLOAD_LIMIT)
+            .min(MAX_FRAME_LEN - FRAME_OVERHEAD);
+        if size > limit {
             return Err(io::Error::other("native frame bound"));
         }
         frame.resize(HEADER_LEN + size + 1, 0);
@@ -57,9 +73,8 @@ pub async fn read<S: AsyncRead + Unpin>(stream: &mut S, sequence: &mut u32) -> i
         if kr_wire::crc8(*sequence, &payload) != frame[frame.len() - 1] {
             return Err(io::Error::other("native checksum"));
         }
-        let opcode = u32::from_le_bytes(frame[5..9].try_into().expect("fixed header"));
         *sequence = sequence.wrapping_add(3);
-        Input::new(opcode, payload)
+        Ok(Input { opcode, payload })
     })
     .await
     .map_err(|_| io::Error::other("native read deadline"))?

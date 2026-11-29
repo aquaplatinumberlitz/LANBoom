@@ -11,8 +11,13 @@ use crate::{
         F5ChatRoute, F5Message, F5NoteInbox, F5NoteRecord, F5SocialError, F5SocialPolicy,
     },
 };
+use kr_wire::kr00967::f5_choco_commands::{
+    CHOCO_PACKET_TYPE, CHOCO_SEND_TYPE, CHOCO_TEAM_SEND_TYPE, ChocoInnerFrame, ChocoSubtype,
+    GUILD_NOTICE_PACKET_TYPE, GuildChatCommand, GuildNoticeCommand, WhisperCommand,
+};
 use std::{
     collections::{BTreeMap, VecDeque},
+    io,
     sync::Arc,
 };
 
@@ -158,6 +163,32 @@ pub struct F5ChocoBridge {
 }
 
 impl F5ChocoBridge {
+    pub(crate) fn is_live_probe_opcode(opcode: u32) -> bool {
+        matches!(
+            opcode,
+            CHOCO_PACKET_TYPE | CHOCO_SEND_TYPE | CHOCO_TEAM_SEND_TYPE | GUILD_NOTICE_PACKET_TYPE
+        )
+    }
+
+    /// Check the available inner codecs without turning a candidate frame
+    /// into a local social command. Ambiguous subtypes and team sends stay
+    /// opaque until the outer route and layout are measured.
+    pub(crate) fn observe_live_probe(opcode: u32, body: &[u8]) -> io::Result<()> {
+        match opcode {
+            CHOCO_PACKET_TYPE | CHOCO_SEND_TYPE => {
+                let frame = ChocoInnerFrame::decode(body)?;
+                match frame.subtype {
+                    ChocoSubtype::GuildChat => GuildChatCommand::decode_frame(&frame).map(|_| ()),
+                    ChocoSubtype::WhisperReply => WhisperCommand::decode_frame(&frame).map(|_| ()),
+                    _ => Ok(()),
+                }
+            }
+            GUILD_NOTICE_PACKET_TYPE => GuildNoticeCommand::decode(body).map(|_| ()),
+            CHOCO_TEAM_SEND_TYPE => Ok(()),
+            _ => Err(io::Error::other("unknown CHOCO probe opcode")),
+        }
+    }
+
     /// The default policy disables all commands. Friend changes require their
     /// own opt-in; enabling chat or notes does not grant that permission.
     pub fn new(policy: F5SocialPolicy, friends_enabled: bool) -> Result<Self> {

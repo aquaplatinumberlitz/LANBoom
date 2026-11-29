@@ -164,6 +164,9 @@ pub struct Config {
     #[serde(default)]
     #[cfg(not(test))]
     pub allow_f4_shop_521_746: bool,
+    /// Opt-in bounded B4 wire observation on authenticated in-game TLS.
+    #[serde(default)]
+    pub enable_b4_live_probe: bool,
     /// Opt-in F4-a projection: write DB `profile.level` (`Lv.%3d` at
     /// `UserSimpleInfo` offset `+11..+13`) into outgoing `S->C 291` (`own291`).
     #[serde(default)]
@@ -493,6 +496,11 @@ impl Config {
         let economy = self.economy_with_extended(f4_bundle)?;
         if let Some(backup) = &self.backup {
             backup.validate()?;
+        }
+        if self.enable_b4_live_probe && self.prelogin_tls.is_none() {
+            return Err(io::Error::other(
+                "enable_b4_live_probe requires prelogin_tls",
+            ));
         }
         if let Some(tls) = &self.prelogin_tls {
             if self.profile_mode != ProfileMode::DatabaseZero || !self.patched_949x_names {
@@ -985,7 +993,11 @@ impl Owner {
                 authenticated: None,
                 bridge,
                 client: worker.client(),
-                service: Some(worker.service()),
+                service: Some(
+                    worker
+                        .service()
+                        .with_b4_live_probe(config.enable_b4_live_probe),
+                ),
                 emit_lucci_135: config.emit_lucci_135,
                 #[cfg(not(test))]
                 emit_f4_profile_23: config.emit_f4_profile_23,
