@@ -6,12 +6,12 @@ Ghi chép phân tích tĩnh và đối chiếu wire cho chùm chuẩn bị Wave 
 
 ## 1. `Clover01` (`game_type=103`) `C->S 148` (`18B`×12)
 
-Trong lần chạy `r15-f2-clover-g103`, host `CookieA` phát **12** frame `C->S 148` độ dài `18B` sau mốc `~20s` (trước đó bị proxy chẩn đoán giữ lại vì `CORE_C2S` chưa bao gồm `148`). Giải mã toàn bộ 12 payload theo XOR chuẩn KR (`u32 ^= 0x9553ca96`, `u16 ^= 0x69a5`, `u8 ^= 0x5a`) khớp chính xác với bộ giải mã `kr_wire::kr00967::sprinkler148` đã có trong `rust/crates/kr-wire/src/kr00967/battle.rs`:
+Trong lần chạy `r15-f2-clover-g103`, host `CookieA` phát **12** frame `C->S 148` độ dài `18B` sau mốc `~20s` (trước đó bị proxy chẩn đoán giữ lại vì `CORE_C2S` chưa bao gồm `148`). Giải mã toàn bộ 12 payload theo XOR big-endian chuẩn KR (`u32 ^= 0x96ca5395`, `u16 ^= 0xa569`, `u8 ^= 0x5a`) khớp chính xác với bộ giải mã `kr_wire::kr00967::sprinkler148` đã có trong `rust/crates/kr-wire/src/kr00967/battle.rs`:
 
 | Nhóm | Số gói | Sample hex (`#0` / `#4`) | `script_source` | `count` | `(y, x)` | `power` | `damage` | `state` | Các ô `(row, col)` |
 | --- | ---: | --- | --- | ---: | --- | ---: | --- | ---: | --- |
-| Vòng ngoài (`#0..#3`) | 4 | `6935ac6a5ba57da57d5f96ca5394a56a5958` | `0xffffffff` | `1` | `(5120, 5120)` / `(62465, 17410)` | `5` | `0x01000000` | `768` | `(3,2), (9,2), (3,12), (9,12)` |
-| Lõi & góc (`#4..#11`) | 8 | `6935ac6a5ba57da42b5996ca5394a56d595e` | `0xffffffff` | `1` | `(5120..62465, 5120..17410)` | `3` | `0x01000000` | `1024` | `(3,4), (9,4), (3,10), (9,10), (1,1), (11,1), (1,13), (11,13)` |
+| Vòng ngoài (`#0..#3`) | 4 | `6935ac6a5ba57da57d5f96ca5394a56a5958` | `0xffffffff` | `1` | `(20, 20)` / `(500, 580)` | `5` | `1` | `3` | `(3,2), (9,2), (3,12), (9,12)` |
+| Lõi & góc (`#4..#11`) | 8 | `6935ac6a5ba57da72d5996ca5394a56d595e` | `0xffffffff` | `1` | `(20..500, 20..580)` | `3` | `1` | `4` | `(3,4), (9,4), (3,10), (9,10), (1,1), (11,1), (1,13), (11,13)` |
 
 * Mỗi gói đều có độ dài `16 + 2 * 1 = 18B`, `row < 13`, `col < 15`, `power ∈ 1..=10`.
 * `Clover01` tái sử dụng hoàn toàn định dạng sprinkler `PangLand` (`C->S 148 -> S->C 159` phóng bóng ngay + `S->C 158` nổ sau `2200ms` ở `room_io.rs`).

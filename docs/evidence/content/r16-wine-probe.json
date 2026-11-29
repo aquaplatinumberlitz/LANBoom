@@ -1,0 +1,123 @@
+{
+  "schema": "kre.r16_wine_probe.v1",
+  "task": "f2f3-f4-probe-r16",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r16 observations from KR 00967 CA.exe on f2f3-f4-probe-r16; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r16",
+    "git_head": "82f9984221314c79d4e633210da767c88a6aed0b",
+    "kr_service_sha256": "f5c351f522c79ee17fde194ec20679dc07680476395d9552375ec7815d53e20e",
+    "merged_main": {
+      "head": "82f99842",
+      "prs": "#964-#965",
+      "named": [
+        "#964 p390 Clover01 C->S 148 decode & Lobby chat identity gate RE",
+        "#965 p391 Authorize host C->S 148 sprinkler relay under F2 special mode authority"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "id": "r16-b4-lobbychat-custommap-2",
+      "map": "Tomb12",
+      "flags": [
+        "enable_b4_live_probe=true",
+        "b4_room_probe=true",
+        "diagnostic_identity_strings=CookieA/CookieB",
+        "only_first=true"
+      ],
+      "tcp_frames": 140,
+      "normalized_events": 150,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "wire_events": [
+        {"dir": "c2s", "opcode": 18, "scope": "lobby", "bytes": 9, "body_hex": "a56ef4a83cf9cd1033", "role": "A"},
+        {"dir": "s2c", "opcode": 28, "scope": "lobby", "bytes": 20, "body_hex": "a578fda53cd6b68b36fcf9a673affeb331f7335a", "roles": ["A", "B"]},
+        {"dir": "c2s", "opcode": 268, "subtype_static": 9, "bytes": 5, "body_hex": "96ca53955a", "role": "A"},
+        {"dir": "s2c", "opcode": 666, "subtype_static": 27, "bytes": 9, "body_hex": "96ca53955a5a5aa569", "role": "A"},
+        {"dir": "c2s", "opcode": 268, "subtype_static": 14, "bytes": 0, "body_hex": "", "role": "A"},
+        {"dir": "s2c", "opcode": 666, "subtype_static": 33, "bytes": 4, "body_hex": "a569a569", "role": "A"},
+        {"dir": "c2s", "opcode": 268, "subtype_static": 10, "bytes": 5, "body_hex": "96ca53945a", "role": "A"},
+        {"dir": "s2c", "opcode": 666, "subtype_static": 28, "bytes": 9, "body_hex": "96ca53945a5a5aa569", "role": "A"},
+        {"dir": "c2s", "opcode": 18, "scope": "room", "bytes": 7, "body_hex": "a56cfaa636fd35", "role": "A"},
+        {"dir": "s2c", "opcode": 28, "scope": "room", "bytes": 18, "body_hex": "a566fda53cd6b68b36fcf3a273afc905355a", "roles": ["A", "B"]}
+      ],
+      "observed_effect": {
+        "lobby_chat_rendered_both_clients": "CookieA : lobbyhi (r1-lobby-A, r1-lobby-B)",
+        "tabs_verified": ["NewMap (sub 9->27, 9B)", "Festa (sub 14->33, 4B)", "Best (sub 10->28, 9B)"],
+        "room_chat_rendered_both_clients": "CookieA : hello",
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r16-f2-clover-148-live",
+      "map": "Clover01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=103",
+        "room_mode=0",
+        "pass_c2s_148=true",
+        "skip_map0_select=true",
+        "active_keys=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "tcp_frames": 281,
+      "normalized_events": 294,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "proxy_A_passed_c2s_148": 12,
+        "tcp_counts_selected": {"c2s_148_A": 12, "c2s_118_A": 2, "c2s_118_B": 1, "s2c_159_A": 15, "s2c_158_A": 15, "s2c_159_B": 15, "s2c_158_B": 15},
+        "sprinkler_fx_visible": "r1-mid-A corner water sprays and HELP! bubble",
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r16-f2-rabbit-g245",
+      "map": "Rabbit01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=245",
+        "room_mode=0",
+        "skip_map0_select=true",
+        "active_keys=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "tcp_frames": 170,
+      "normalized_events": 182,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "c2s_97_team_byte_hex": "59",
+        "live_arena_entered": true,
+        "c2s_266": {"count": 1, "bytes": 12, "body_hex": "96ca539596ca539596ca5395"},
+        "s2c_159_count_each": 4,
+        "s2c_158_count_each": 4,
+        "s2c_170_counts": {"A": 3, "B": 2},
+        "unknown_withheld_opcodes": 0,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r16-f2-superfighter-g109-2",
+      "map": "SuperFighter16",
+      "status": "diagnostic_start_gate",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=109",
+        "room_mode=0",
+        "team_b_x=635",
+        "skip_map0_select=true",
+        "active_keys=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "observed_effect": {
+        "blue_team_button_x_1024": 635,
+        "c2s_97_received": true,
+        "ready_110_received": true,
+        "start_104_emitted": false,
+        "error": "TimeoutError: r1-start (queued for Wave r17 PE RE on game_type=109 CheckStart gate)",
+        "disconnects": 0
+      }
+    }
+  ]
+}
