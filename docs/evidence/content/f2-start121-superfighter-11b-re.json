@@ -1,0 +1,49 @@
+{
+  "schema": "kre.f2_start121_superfighter_11b_re.v1",
+  "task": "p399",
+  "source": "static_re",
+  "status": "confirmed",
+  "scope": "Static PE disassembly of the 11-byte SuperFighter Start121 stream config struct (0x00DC8852) and CustomMap Search dialog submit path (0x005B5ED0/0x005B5F50 -> 0x005A4BD0).",
+  "artifacts": {
+    "unpacked_client_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000"
+  },
+  "start121_parser_va": "0x00DC7F30",
+  "superfighter_extra": {
+    "gate_va": "0x00DC8852..0x00DC88A8",
+    "feature_gate_va": "0x00703830",
+    "mode_classifier_va": "0x0135FCB0",
+    "jump_table_va": "0x0135FCE4",
+    "index_table_va": "0x0135FCEC",
+    "matching_room_modes": [18, 21, 25, 26, 39],
+    "default_ctor_va": "0x013EB950",
+    "reader_va": "0x006FE030",
+    "inner_reader_va": "0x006FE060",
+    "byte_len": 11,
+    "wire_layout": [
+      {"offset_struct": "0x00", "type": "u32", "default": 80000, "reader_va": "0x004CA120"},
+      {"offset_struct": "0x04", "type": "u8", "default": 0, "reader_va": "0x006FE0D0"},
+      {"offset_struct": "0x08", "type": "u8", "default": 0, "reader_va": "0x006FE0D0"},
+      {"offset_struct": "0x0c", "type": "u8", "default": 0, "reader_va": "0x006FE0D0"},
+      {"offset_struct": "0x10", "type": "u8", "default": 0, "reader_va": "0x006FE0D0"},
+      {"offset_struct": "0x14", "type": "u16", "default": 0, "reader_va": "0x006FE0F0"},
+      {"offset_struct": "0x18", "type": "u8", "default": 0, "reader_va": "0x006FE0D0"}
+    ],
+    "default_11_bytes_hex": "8038010000000000000000",
+    "abort_leave86_call_va": "0x00DC8E83",
+    "abort_check_va": "0x00DD6190",
+    "send_leave_86_va": "0x01256100"
+  },
+  "custommap_search": {
+    "search_desc_str_va": "0x016F3A4C",
+    "search_fail_str_va": "0x016F3A64",
+    "min_len_init_va": "0x005B57A0",
+    "min_len_value": 1,
+    "min_len_check_va": "0x005B61B0",
+    "cooldown_ms": 5000,
+    "submit_va": "0x005B5F50",
+    "wm_keydown_return_va": "0x005B5ED0",
+    "button_0xf_click_va": "0x005B5B28",
+    "send_c2s_268_sub11_va": "0x005A4BD0"
+  }
+}
