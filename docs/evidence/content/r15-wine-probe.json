@@ -1,0 +1,103 @@
+{
+  "schema": "kre.r15_wine_probe.v1",
+  "task": "f2f3-f4-probe-r15",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r15 observations from KR 00967 CA.exe on f2f3-f4-probe-r15; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r15",
+    "git_head": "857bf0d1203a5c77da413e83bae8193e8a8860ef",
+    "kr_service_sha256": "018a24b87c5285ed34a675ef7bebf58edf946a4660428288947948bf5b56057c",
+    "merged_main": {
+      "head": "857bf0d1",
+      "prs": "#961-#962",
+      "named": [
+        "#961 p387 F5 CHOCO mode=200 header & F7 CustomMap sub=8/11/14 -> 26/29/33 RE",
+        "#962 p388 CustomMap sub 8/11/14->26/29/33 probe replies and CHOCO mode=200 header observation"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "id": "r15-b4-custommap-tabs",
+      "map": "Tomb12",
+      "flags": ["enable_b4_live_probe=true", "b4_room_probe=true", "only_first=true"],
+      "tcp_frames": 138,
+      "normalized_events": 144,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "notes": "y=245 clicked below CustomMap tab strip; sub 9->27 and room chat 18->28 passed and captured Lobby layout (r1-lobby-A)."
+    },
+    {
+      "id": "r15-b4-custommap-tabs-2",
+      "map": "Tomb12",
+      "flags": ["enable_b4_live_probe=true", "b4_room_probe=true", "only_first=true"],
+      "tcp_frames": 144,
+      "normalized_events": 150,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "wire_events": [
+        {"dir": "c2s", "opcode": 268, "subtype_static": 9, "bytes": 5, "body_hex": "96ca53955a", "role": "A"},
+        {"dir": "s2c", "opcode": 666, "subtype_static": 27, "bytes": 9, "body_hex": "96ca53955a5a5aa569", "role": "A"},
+        {"dir": "c2s", "opcode": 268, "subtype_static": 14, "bytes": 0, "body_hex": "", "role": "A"},
+        {"dir": "s2c", "opcode": 666, "subtype_static": 33, "bytes": 4, "body_hex": "a569a569", "role": "A"},
+        {"dir": "c2s", "opcode": 268, "subtype_static": 10, "bytes": 5, "body_hex": "96ca53945a", "role": "A"},
+        {"dir": "s2c", "opcode": 666, "subtype_static": 28, "bytes": 9, "body_hex": "96ca53945a5a5aa569", "role": "A"},
+        {"dir": "c2s", "opcode": 18, "bytes": 7, "body_hex": "a56cfaa636fd35", "role": "A"},
+        {"dir": "s2c", "opcode": 28, "bytes": 18, "body_hex": "a566fda53cd6b68b36fcf3a273afc905355a", "roles": ["A", "B"]}
+      ],
+      "observed_effect": {
+        "lobby_chat_gate": "Client prints Korean email-ID requirement notice without emitting C->S 18/763",
+        "tabs_verified": ["NewMap (sub 9->27, 9B)", "Festa (sub 14->33, 4B)", "Best (sub 10->28, 9B)"],
+        "room_chat_rendered_both_clients": "CookieA : hello",
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r15-f2-wriggle-g242",
+      "map": "Wriggle01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=242",
+        "room_mode=0",
+        "skip_map0_select=true",
+        "active_keys=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "tcp_frames": 162,
+      "normalized_events": 174,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "c2s_97_team_byte_hex": "59",
+        "live_arena_entered": true,
+        "c2s_266": {"count": 1, "bytes": 12, "body_hex": "96ca539596ca539596ca5395"},
+        "match_end_c2s_202_count": 2,
+        "match_end_s2c_175": {"count": 2, "bytes": 302},
+        "scoreboard_rendered": "LOSE!! (r1-end-A)",
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r15-f2-clover-g103",
+      "map": "Clover01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=103",
+        "room_mode=0",
+        "skip_map0_select=true",
+        "active_keys=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "tcp_frames": 180,
+      "normalized_events": 204,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "room_tip": "[클로버TIP]",
+        "c2s_97_team_byte_hex": "5f",
+        "live_arena_entered": true,
+        "c2s_148_withheld": {"count": 12, "bytes": 18, "first_t153_ms": 19981.929},
+        "c2s_266": {"count": 1, "bytes": 12, "body_hex": "96ca539596ca539596ca5395"},
+        "disconnects": 0
+      }
+    }
+  ]
+}
