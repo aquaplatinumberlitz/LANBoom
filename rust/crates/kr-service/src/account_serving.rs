@@ -160,6 +160,10 @@ pub struct Config {
     #[serde(default)]
     #[cfg(not(test))]
     pub emit_f4_shop_20_reply: bool,
+    /// Opt-in r8 Shop follow-up probe. Requires both F4 lobby and Shop replies.
+    #[serde(default)]
+    #[cfg(not(test))]
+    pub allow_f4_shop_521_746: bool,
     /// Opt-in F4-a projection: write DB `profile.level` (`Lv.%3d` at
     /// `UserSimpleInfo` offset `+11..+13`) into outgoing `S->C 291` (`own291`).
     #[serde(default)]
@@ -417,6 +421,12 @@ impl Config {
                 false
             }
         };
+        #[cfg(not(test))]
+        if self.allow_f4_shop_521_746 && (!emit_f4_shop_20_reply || !emit_f4_profile_23) {
+            return Err(io::Error::other(
+                "allow_f4_shop_521_746 requires emit_f4_shop_20_reply and emit_f4_profile_23",
+            ));
+        }
         if emit_f4_shop_20_reply && !emit_f4_profile_23 {
             return Err(io::Error::other(
                 "emit_f4_shop_20_reply requires emit_f4_profile_23",
@@ -651,6 +661,8 @@ pub(crate) struct Active {
     pub(crate) emit_f4_profile_23: bool,
     #[cfg(not(test))]
     pub(crate) emit_f4_shop_20_reply: bool,
+    #[cfg(not(test))]
+    allow_f4_shop_521_746: bool,
     pub(crate) project_own291_level: bool,
     pub(crate) unlock_all_catalog: bool,
     pub(crate) web_shop: Option<crate::web_shop::WebShopAuth>,
@@ -697,6 +709,16 @@ impl Active {
         #[cfg(not(test))]
         {
             self.emit_f4_shop_20_reply
+        }
+        #[cfg(test)]
+        {
+            false
+        }
+    }
+    pub(crate) fn allow_f4_shop_521_746(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.allow_f4_shop_521_746
         }
         #[cfg(test)]
         {
@@ -969,6 +991,8 @@ impl Owner {
                 emit_f4_profile_23: config.emit_f4_profile_23,
                 #[cfg(not(test))]
                 emit_f4_shop_20_reply: config.emit_f4_shop_20_reply,
+                #[cfg(not(test))]
+                allow_f4_shop_521_746: config.allow_f4_shop_521_746,
                 project_own291_level: config.project_own291_level,
                 unlock_all_catalog: config.unlock_all_catalog,
                 web_shop: web_shop.as_ref().map(crate::web_shop::Opened::auth),

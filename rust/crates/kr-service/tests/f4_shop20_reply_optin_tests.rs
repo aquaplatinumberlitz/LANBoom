@@ -1,7 +1,10 @@
-use kr_service::account_serving::{Config, ProfileMode};
-use kr_service::ingame_tls::{
-    minimal_f4_mypage69_payload, minimal_f4_shop20_payload, validate_f4_mypage69_request,
-    validate_f4_shop20_request,
+use kr_service::{
+    account_serving::{Config, ProfileMode},
+    ingame_tls::{
+        minimal_f4_mypage69_payload, minimal_f4_shop20_payload, validate_f4_mypage69_request,
+        validate_f4_shop20_request,
+    },
+    platform::provision_private_dir,
 };
 use kr_wire::{
     Width,
@@ -21,6 +24,7 @@ fn shop20_reply_defaults_to_observe_only() {
     )
     .unwrap();
     assert!(!config.emit_f4_shop_20_reply);
+    assert!(!config.allow_f4_shop_521_746);
 }
 
 fn validation_config(root: &std::path::Path, profile: bool, shop20: bool) -> Config {
@@ -49,21 +53,31 @@ fn validation_config(root: &std::path::Path, profile: bool, shop20: bool) -> Con
         emit_lucci_135: false,
         emit_f4_profile_23: profile,
         emit_f4_shop_20_reply: shop20,
+        allow_f4_shop_521_746: false,
         project_own291_level: false,
         unlock_all_catalog: false,
         web_shop: None,
     }
 }
 
+fn validation_root(label: &str) -> PathBuf {
+    let root =
+        std::env::temp_dir().join(format!("kr-f4-{label}-validation-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    provision_private_dir(&root).unwrap();
+    let database = root.join("accounts.sqlite");
+    fs::write(&database, []).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&database, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    root
+}
+
 #[test]
 fn shop20_reply_requires_profile23_opt_in() {
-    let root = PathBuf::from(format!(
-        "/tmp/kr-f4-shop20-validation-{}",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    fs::write(root.join("accounts.sqlite"), []).unwrap();
+    let root = validation_root("shop20");
     let error = validation_config(&root, false, true)
         .validate()
         .unwrap_err();
@@ -72,6 +86,28 @@ fn shop20_reply_requires_profile23_opt_in() {
         "emit_f4_shop_20_reply requires emit_f4_profile_23"
     );
     assert!(validation_config(&root, true, false).validate().is_err());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn shop_followups_require_both_shop20_and_profile23_opt_ins() {
+    let root = validation_root("shop-followups");
+    let required = "allow_f4_shop_521_746 requires emit_f4_shop_20_reply and emit_f4_profile_23";
+    for (profile, shop20) in [(false, false), (false, true), (true, false), (true, true)] {
+        let mut config = validation_config(&root, profile, shop20);
+        config.profile_mode = ProfileMode::DatabaseZero;
+        config.allow_f4_shop_521_746 = true;
+        let result = config.validate().map_err(|error| error.to_string());
+        if profile && shop20 {
+            assert_eq!(result, Ok(()));
+        } else {
+            assert_eq!(
+                result.unwrap_err(),
+                required,
+                "profile={profile} shop20={shop20}",
+            );
+        }
+    }
     let _ = fs::remove_dir_all(root);
 }
 

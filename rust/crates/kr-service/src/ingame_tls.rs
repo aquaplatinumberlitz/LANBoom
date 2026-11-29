@@ -178,7 +178,33 @@ pub(super) struct Resources {
     pub(super) emit_lucci_135: bool,
     pub(super) emit_f4_profile_23: bool,
     pub(super) emit_f4_shop_20_reply: bool,
+    pub(super) allow_f4_shop_521_746: bool,
+    shop_probe_counts: Mutex<ShopProbeCounts>,
     pub(super) project_own291_level: bool,
+}
+
+/// One budget per QUIC connection, shared by its native streams.
+#[derive(Default)]
+struct ShopProbeCounts {
+    shop_521_count: u8,
+    shop_746_count: u8,
+    shop_followup_count: u8,
+}
+
+impl ShopProbeCounts {
+    fn observe(&mut self, opcode: u32, body: &[u8]) -> io::Result<Option<u8>> {
+        let (count, valid_body) = match opcode {
+            521 => (&mut self.shop_521_count, body.is_empty()),
+            746 => (&mut self.shop_746_count, body.is_empty()),
+            535 | 524 | 229 | 519 | 566 => (&mut self.shop_followup_count, body.len() <= 4096),
+            _ => return Ok(None),
+        };
+        if !valid_body || *count >= 16 {
+            return Err(io::Error::other("native F4 shop probe shape/budget"));
+        }
+        *count += 1;
+        Ok(Some(*count))
+    }
 }
 
 /// The log schema contains only service-chosen labels and numeric protocol
@@ -512,6 +538,41 @@ async fn stream(
                     }));
                     continue;
                 }
+                if resources.allow_f4_shop_521_746 {
+                    let body = input.body();
+                    let count = resources
+                        .shop_probe_counts
+                        .lock()
+                        .map_err(|_| io::Error::other("native F4 shop probe budget unavailable"))?
+                        .observe(opcode, body)?;
+                    if let Some(count) = count {
+                        let event = match opcode {
+                            521 => serde_json::json!({
+                                "event": "native_tls_f4_shop_521_observed",
+                                "count": count,
+                            }),
+                            746 => {
+                                // p358 identifies a u32 consumer; zero is a probe value.
+                                let payload = kr_wire::write_uint(0, kr_wire::Width::U32)
+                                    .map_err(io::Error::other)?;
+                                driver.lobby_reply(&mut lane, &mut send, 746, &payload).await?;
+                                serde_json::json!({
+                                    "event": "native_tls_f4_shop_746_replied",
+                                    "bytes": payload.len(),
+                                    "count": count,
+                                })
+                            }
+                            _ => serde_json::json!({
+                                "event": "native_tls_f4_shop_followup_observed",
+                                "opcode": opcode,
+                                "bytes": body.len(),
+                                "count": count,
+                            }),
+                        };
+                        let _ = resources.events.try_send(event);
+                        continue;
+                    }
+                }
                 if matches!(opcode, 38 | 109 | 201 | 702 | 548 | 69) {
                     if input.payload_len() > 512 {
                         return Err(io::Error::other("native F4 UI request size"));
@@ -782,7 +843,37 @@ pub(crate) async fn serve(
                 let Ok(total_permit)=total.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(unauth)=unauthenticated.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(peer_permit)=Admission::admit(&admission,peer,config.max_per_ip,config.admissions_per_ip_per_minute,Instant::now())else{incoming.refuse();continue;};
-                let resources=Arc::new(Resources {owner:Arc::new(AsyncMutex::new(None)),client:client.clone(),templates:templates.clone(),hello:hello.clone(),wcp:wcp.clone(),ports:profile.config.ports.clone(),config:config.clone(),bytes:Mutex::new(prelogin::TrafficBudget::new(prelogin::BYTE_LIMIT,64*1024)),events:events.clone(),hub:profile.bound.as_ref().and_then(|bound|bound.managed.clone()),lobby:AsyncMutex::new(None),lobby_chat:lobby_chat.clone(),patched_chat:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.patched_949x_names),persist_character:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.persist_character),authenticated:profile.bound.as_ref().and_then(|bound|bound.authenticated.clone()),account_service:profile.accounts.as_ref().and_then(|a|a.account_service().cloned()),emit_lucci_135:profile.accounts.as_ref().is_some_and(|a|a.emit_lucci_135),emit_f4_profile_23:profile.accounts.as_ref().is_some_and(|a|a.emit_f4_profile_23()),emit_f4_shop_20_reply:profile.accounts.as_ref().is_some_and(|a|a.emit_f4_shop_20_reply()),project_own291_level:profile.accounts.as_ref().is_some_and(|a|a.project_own291_level)});
+                let accounts = profile.accounts.as_ref();
+                let bound = profile.bound.as_ref();
+                let account_admission = profile.config.diagnostic_two_lobby.as_ref()
+                    .and_then(|two| two.account_admission.as_ref());
+                let resources = Arc::new(Resources {
+                    owner: Arc::new(AsyncMutex::new(None)),
+                    client: client.clone(),
+                    templates: templates.clone(),
+                    hello: hello.clone(),
+                    wcp: wcp.clone(),
+                    ports: profile.config.ports.clone(),
+                    config: config.clone(),
+                    bytes: Mutex::new(prelogin::TrafficBudget::new(
+                        prelogin::BYTE_LIMIT,
+                        64 * 1024,
+                    )),
+                    events: events.clone(),
+                    hub: bound.and_then(|bound| bound.managed.clone()),
+                    lobby: AsyncMutex::new(None),
+                    lobby_chat: lobby_chat.clone(),
+                    patched_chat: account_admission.is_some_and(|a| a.patched_949x_names),
+                    persist_character: account_admission.is_some_and(|a| a.persist_character),
+                    authenticated: bound.and_then(|bound| bound.authenticated.clone()),
+                    account_service: accounts.and_then(|a| a.account_service().cloned()),
+                    emit_lucci_135: accounts.is_some_and(|a| a.emit_lucci_135),
+                    emit_f4_profile_23: accounts.is_some_and(|a| a.emit_f4_profile_23()),
+                    emit_f4_shop_20_reply: accounts.is_some_and(|a| a.emit_f4_shop_20_reply()),
+                    allow_f4_shop_521_746: accounts.is_some_and(|a| a.allow_f4_shop_521_746()),
+                    shop_probe_counts: Mutex::default(),
+                    project_own291_level: accounts.is_some_and(|a| a.project_own291_level),
+                });
                 let stop=stop.clone();let events=events.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
                     let result=tokio::time::timeout(Duration::from_secs(3),incoming).await;
