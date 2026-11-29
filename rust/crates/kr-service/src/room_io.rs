@@ -577,30 +577,23 @@ fn f3_monhost_132() -> io::Result<Reply> {
 fn f3_spawn_203_204() -> io::Result<[Reply; 2]> {
     use wire::f3_monaction::{MonActionDelegationCandidate, SpawnMonsterCandidate};
 
-    fn probe_packet(opcode: u32, mut body: Vec<u8>) -> Reply {
-        for byte in &mut body {
-            *byte ^= 0x5a;
-        }
-        packet(opcode, body)
-    }
+    let mut raw = [0u8; 28];
+    raw[0..2].copy_from_slice(&4_i16.to_le_bytes());
+    raw[2..4].copy_from_slice(&4_i16.to_le_bytes());
+    raw[20..24].copy_from_slice(&201_u32.to_le_bytes());
 
-    let spawn = SpawnMonsterCandidate::new(1, 1, 0, 0, [0; 28]);
+    let spawn = SpawnMonsterCandidate::new(0, 1, 0, 4, raw);
     let delegation = MonActionDelegationCandidate::new(MonActionDelegationCandidate::OPCODE, 1, 0)
         .map_err(io::Error::other)?;
-
-    // The r8 probe uses flat XOR over the logical little-endian fields.
-    // The candidate codecs' encode() methods use different KR field masks.
-    let mut spawn_body = Vec::with_capacity(34);
-    spawn_body.push(spawn.stage);
-    spawn_body.extend(spawn.object_id.to_le_bytes());
-    spawn_body.push(spawn.owner_slot);
-    spawn_body.extend(spawn.class_selector.to_le_bytes());
-    spawn_body.extend(spawn.raw);
-    let [lo, hi] = delegation.object_id.to_le_bytes();
-    let delegation_body = vec![lo, hi, delegation.owner_slot];
     Ok([
-        probe_packet(SpawnMonsterCandidate::OPCODE, spawn_body),
-        probe_packet(delegation.opcode, delegation_body),
+        packet(
+            SpawnMonsterCandidate::OPCODE,
+            spawn.encode().map_err(io::Error::other)?,
+        ),
+        packet(
+            delegation.opcode,
+            delegation.encode().map_err(io::Error::other)?,
+        ),
     ])
 }
 
@@ -5252,8 +5245,17 @@ mod tests {
 
     #[test]
     fn f3_round_armed_batch_keeps_spawn_and_monhost_emissions_independent() {
-        let mut expected_spawn = [0x5a; 34];
-        expected_spawn[..2].fill(0x5b);
+        let mut raw = [0u8; 28];
+        raw[0..2].copy_from_slice(&4_i16.to_le_bytes());
+        raw[2..4].copy_from_slice(&4_i16.to_le_bytes());
+        raw[20..24].copy_from_slice(&201_u32.to_le_bytes());
+        let expected_spawn = wire::f3_monaction::SpawnMonsterCandidate::new(0, 1, 0, 4, raw)
+            .encode()
+            .unwrap();
+        let expected_delegation = wire::f3_monaction::MonActionDelegationCandidate::new(204, 1, 0)
+            .unwrap()
+            .encode()
+            .unwrap();
 
         for (spawn, monhost, expected_opcodes) in [
             (false, false, &[153][..]),
@@ -5309,7 +5311,7 @@ mod tests {
                 for (_, reply) in batch.packets {
                     let expected: &[u8] = match reply.opcode {
                         203 => &expected_spawn,
-                        204 => &[0x5b, 0x5a, 0x5a],
+                        204 => &expected_delegation,
                         _ => continue,
                     };
                     let encoded = wire::encode(reply.opcode, &reply.payload, 31).unwrap();
