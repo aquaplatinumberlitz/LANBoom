@@ -1,0 +1,70 @@
+{
+  "schema": "kre.f4_mypage_producer_stage20_check_re.v1",
+  "task": "p354",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe",
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "pinned_idb_artifact": "kr-full.exe.i64",
+    "pinned_idb_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "method": "Đọc PE bằng pefile, Capstone x86-32 và đối chiếu objdump; IDB không dùng làm bằng chứng lệnh.",
+    "scan": "Duyệt mọi section file-backed: so target của E8/E9, Jcc rel8/rel32, EB và E0–E3 ở mọi offset; so DWORD LE với VA đích, kiểm lệnh và MSVC RTTI tại hit. PE chứa vtable trong .priv.",
+    "limits": "Không chạy client/server hay capture. Scan không giải được edge gián tiếp hoặc code chưa có bytes tương ứng trong PE."
+  },
+  "stage20": {
+    "dispatch": "0xD68DB3 call 0xD6E890",
+    "reader_sequence": [
+      "+0x3C D6E8BF/D6E8CF, +0x44 D6E8DF/D6E8EF/D6E8FF/D6E90F",
+      "D6E996 (D95C30): +0x3C D6E9B1, +0x44 D6E9C4/D6E9D4/D6E9E4/D6E9F4, +0x4C D6EA0E",
+      "D6EA9D (CA4CE0): +0x38 D6EAB4, +0x44 D6EAC4; D6EAF6 (8C8270): +0x3C D6EB0D",
+      "D6EB33 (844760): +0x3C D6EB4A, nếu byte khác 0 thì +0x80 D6EB73",
+      "D6EBDA qua D8CA80/D8CB30/D8CAB0: +0x44 D8CACC/D8CB01; sau đó +0x44/+0x44/+0x3C/+0x44 D6EC07/D6EC1A/D6EC2D/D6EC43",
+      "D6EC4E (9C8DF0): nếu true, +0x44 D6EC65; D6ECC9 (54BC30) chỉ chặn setter",
+      "+0x50 D6ED23, +0x5C D6ED6D, +0x44 D6ED9B, +0x5C D6EDF6 theo count",
+      "D6EE61 (9C8DF0): nếu true, +0x44 D6EE8B/D6EEBF/D6EED2/D6EF11 theo count"
+    ],
+    "guard_value": "0x9C8E02 push 0x59; 0x9C8E04 call 0x456AD0, trả 0.",
+    "ordering": "D6EC58 je D6EC8B. Nhánh true tải [edx+0x44] ở D6EC62, gọi D6EC65, lưu D6EC67 và gọi setter 119CC90 tại D6EC85. Chuỗi bắt buộc +0x50 được tải D6ED10, gọi D6ED23.",
+    "conclusion": "Extra u32 trước E_str, khớp vị trí extra_word trong Rust. Minimum p352 thiếu word này; kết luận không xác nhận các trường khác."
+  },
+  "mypage": {
+    "direct_calls": ["0xDA2E0B → 0xD3C260", "0xD3C32D → 0xD6BFF0"],
+    "direct_jumps_to_chain_targets": [],
+    "DA2DD0_pointers": ["0x1710CBC", "0x1766D40"],
+    "D3C260_pointers": ["0x1704968", "0x1707F7C", "0x170D9FC", "0x1716A38", "0x17180B0", "0x17633F4", "0x17648B8", "0x1765104", "0x1765544", "0x1767DC4", "0x176A7C8", "0x178366C", "0x1787580", "0x178A52C", "0x178BDFC", "0x178D294"],
+    "D6BFF0_pointers": ["0x17318E0", "0x1764D34", "0x176594C", "0x17886C0", "0x1788F28", "0x1789984"],
+    "secondary_vtables": "1710CB0 (CLobbyStageWithSquareUI) và 1766D34 (CLobbyStage), RTTI offset 0xEC, slot +0x0C → DA2DD0.",
+    "record_guards": "D6C019/D6C0BB tách +0x24 bằng 1/2; D6C158 kiểm +0x1C bằng 1. D6C17F/D6C18D kiểm hai global getter. D6C1D2 gọi ctor 1093680.",
+    "producer": {"status": "unknown", "limits": "Chưa biết caller của slot +0x0C trên interface phụ, opcode và writer record +0x1C/+0x24. Kiểm 69/201/548/702 ở dispatcher D68C90."}
+  },
+  "opcode_702": {
+    "dispatch": "D6BFB8=0xD2; D6BCBC → D6B470; D6B475 lấy +0x268; D6B488 gọi gián tiếp.",
+    "checked_vtables": {
+      "CLobbyStage": "0x1766A2C + 0x268 → 0xD83F00",
+      "CLobbyStageWithSquareUI": "0x17109A8 + 0x268 → 0xD83F00",
+      "CLobbySquareStage": "0x1716740 + 0x268 → 0xD83F00",
+      "CMyPageDialog": "0x178475C + 0x268 = 0x20726570 (data)",
+      "CMyPageWnd": "0x179B208 + 0x268 = 0x74747542 (data)"
+    },
+    "D83F00_pointer_sites": ["0x1704898", "0x1707E8C", "0x170D92C", "0x1710C10", "0x17169A8", "0x1717FD4", "0x1731888", "0x176336C", "0x1764800", "0x1764CDC", "0x1765064", "0x1765490", "0x17658F4", "0x1766C94", "0x1767CE8", "0x176A6D8", "0x17835E4", "0x17874C8", "0x1788668", "0x1788ECC", "0x178992C", "0x178A4A4", "0x178BD70", "0x178D208"],
+    "D83F00_direct_calls_or_jumps": [],
+    "reader": "D83F09 → 704570; nếu khác 0, D83F23 → 9F4B20(pkt,1). 9F4B94 → 4C73D0, reader +0x44 tại 4C73EF/4C7419 đọc count và list u32. 9F4B9D → 9F4BB0 xử lý container.",
+    "ack": "unknown; chưa nối reader hoặc consumer của 702 tới nguồn record MyPage."
+  },
+  "stage_transition": {
+    "receive": "125DD40: stage +0xCC @125DE9A; reset cursor @125DEA8; call 125E540 @125DEB1.",
+    "guards": ["125E54C: 7A0180 != 0", "125E55C: 1220480 != 0 (1220030 thuộc 72/73/74)", "125E574 reader +0x40, 125E579 cmp ecx,0x79", "125E581 call 125D170, 125E586 cmp eax,0xB"],
+    "stage_11_opcode_121": "125E593/125E598 đặt đích 12 qua 12562F0. Setter ghi +0x14 tại 125636A/55FD30 và +0x2C tại 1256372. Getter 12562C0 đọc +0x14 qua 57A870 tại 12562CD/12562E1; bỏ kết quả 135E870. 125E5AD gọi switch với 12; 125E5C9/125E5F2 tua và chuyển tiếp gói.",
+    "target_12": "125DB87=4, 125DB54 → 125D6D1 → 125E330, nhánh Prepare.",
+    "target_14": "125DB89=6, 125DB5C → 125D705; 125D725 call 106DF70 nếu cấp phát thành công.",
+    "other_switch_caller": "1257210 truyền đích 1 trong init 1256F90; không thuộc Start121.",
+    "room_start_121": "DC51F0 → DC5366 → DC7F30 đọc body trận; DC936E/DC9376 đặt đích 13.",
+    "stage20": "D6F042 đặt đích chờ 14 khi intent hiện tại là 14. D6F05B ghi intent 14 và D6F067 cập nhật manager Shop. Không gọi ctor ngay.",
+    "deferred_check": "12574F3 gọi vtable 179234C+0x14 → 1256650, so current và pending tại 1256676. Khi khác, 1257505 jmp 2052D0F, vượt raw size của section. Trước điểm nhảy không cần một gói 121 mới.",
+    "unknown": "Chưa nối từ 2052D0F tới ctor với PE đọc chỉ. Cạnh 121 đã kiểm không đặt đích Shop."
+  },
+  "cleanup": {"required_check": "test ! -e /tmp/ida-p354"}
+}
