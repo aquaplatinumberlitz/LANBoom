@@ -109,7 +109,7 @@ pub fn team97(body: &[u8]) -> io::Result<u8> {
     local_team97(body, 1).map(|(_, team)| team)
 }
 /// D61890 calls678F10(local, team): high/low four bits, then typed u8.
-/// This retains the existing supported team choices, not all possible modes.
+/// Supports KR 00967 team IDs 0, 3, 5, and 6 (button mapping 0x00DD9DA0 / 0x1389C80).
 pub fn local_team97(body: &[u8], count: usize) -> io::Result<(usize, u8)> {
     if !(1..=2).contains(&count) || body.len() != 1 {
         return Err(io::Error::other("unsupported team97 envelope"));
@@ -117,7 +117,7 @@ pub fn local_team97(body: &[u8], count: usize) -> io::Result<(usize, u8)> {
     let packed = uint(body, Width::U8)? as u8;
     let local = usize::from(packed >> 4);
     let team = packed & 15;
-    if local >= count || !matches!(team, 0 | 3) {
+    if local >= count || !matches!(team, 0 | 3 | 5 | 6) {
         return Err(io::Error::other("unsupported team97/local player"));
     }
     Ok((local, team))
@@ -160,7 +160,7 @@ pub fn player106_state(
     ready: bool,
     chief: bool,
 ) -> io::Result<Vec<u8>> {
-    if !supported_player_body(template) || slot >= 26 || !matches!(team, 0 | 1 | 3) {
+    if !supported_player_body(template) || slot >= 26 || !matches!(team, 0 | 1 | 3 | 5 | 6) {
         return Err(io::Error::other("unsupported player106 slot/team"));
     }
     let mut body = template.to_vec();
@@ -821,6 +821,27 @@ mod tests {
         assert!(local_team97(&[0x48], 2).is_err()); // unsupported team2
         assert!(local_team97(&[0x49, 0], 2).is_err());
         assert!(local_character92(&[0x5b, 0xa5], 2).is_err());
+    }
+
+    #[test]
+    fn team97_and_player106_support_coloring_two_team_and_four_team_ids() {
+        // Live r11 Coloring01:149 Guest B C->S 97 byte 0x5f (unmasked 0x05 -> local=0, team=5).
+        assert_eq!(team97(&[0x5f]).unwrap(), 5);
+        for (raw, team) in [(0x5a, 0), (0x59, 3), (0x5f, 5), (0x5c, 6)] {
+            assert_eq!(team97(&[raw]).unwrap(), team);
+        }
+        for raw in [0x5b, 0x58, 0x5e] {
+            // teams 1, 2, 4 stay rejected
+            assert!(team97(&[raw]).is_err());
+        }
+        let template = [0u8; 204];
+        let body5 = player106_state(&template, 1, 5, false, false).unwrap();
+        let body6 = player106_state(&template, 2, 6, true, false).unwrap();
+        assert_eq!(uint(&body5[12..16], Width::U32).unwrap() & 0xffff, 5 << 5);
+        assert_eq!(
+            uint(&body6[12..16], Width::U32).unwrap() & 0xffff,
+            4 | (6 << 5)
+        );
     }
     #[test]
     fn create81_keeps_the_measured_team_selector_and_cp949_title_bytes() {

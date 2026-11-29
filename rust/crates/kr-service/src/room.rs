@@ -458,10 +458,18 @@ impl Room {
     }
     pub(crate) fn balanced_teams(&self) -> bool {
         let zero = self.members.values().filter(|m| m.team == 0).count();
+        let other_team = if self.player_round() {
+            match self.members.values().find(|m| m.team != 0).map(|m| m.team) {
+                Some(team @ (3 | 5)) => team,
+                _ => return false,
+            }
+        } else {
+            1
+        };
         let one = self
             .members
             .values()
-            .filter(|m| m.team == if self.player_round() { 3 } else { 1 })
+            .filter(|m| m.team == other_team)
             .count();
         zero > 0 && zero == one && zero + one == self.round_size()
     }
@@ -698,7 +706,7 @@ impl Room {
             // Catalog. The room model only enforces the KR wire range so F1
             // pack keys can flow through selection and Start121.
             || character.is_some_and(|value| value > 0x1fff)
-            || team.is_some_and(|value| !matches!(value, 0 | 3))
+            || team.is_some_and(|value| !matches!(value, 0 | 3 | 5 | 6))
             || character.is_some() == team.is_some()
         {
             return Err(io::Error::other("unsupported or stale room choice"));
@@ -1828,5 +1836,44 @@ mod map_choice_policy_tests {
         assert!(room.choose_map(host).is_err());
         room.leave(host).unwrap();
         assert!(room.choose_map(host).is_err());
+    }
+}
+
+#[cfg(test)]
+mod team97_extended_selection_tests {
+    use super::*;
+    #[test]
+    fn player_round_balanced_teams_accepts_zero_vs_five_and_rejects_six_or_mixed() {
+        let mut room = Room::with_allocation(4, SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        let host = room.enter(17, 1, true).unwrap();
+        let guest = room.enter(19, 2, false).unwrap();
+        room.setup(host).unwrap();
+        room.setup(guest).unwrap();
+        room.choose(guest, None, Some(6)).unwrap();
+        assert!(!room.balanced_teams());
+        room.choose(guest, None, Some(5)).unwrap();
+        assert!(room.balanced_teams());
+        room.ready(guest).unwrap();
+        let round = room.begin(host).unwrap();
+        assert!(matches!(room.phase, Phase::Loading { .. }));
+        assert!(!room.ack(host, round).unwrap());
+        assert!(room.ack(guest, round).unwrap());
+        assert_eq!(room.phase, Phase::Armed { round });
+
+        let mut mixed = Room::with_allocation(4, SlotAllocation::FirstVacant).unwrap();
+        mixed.round_roster = crate::rules::RoundRoster::Players;
+        let a = mixed.enter(1, 1, true).unwrap();
+        let b = mixed.enter(2, 2, false).unwrap();
+        let c = mixed.enter(3, 3, false).unwrap();
+        let d = mixed.enter(4, 4, false).unwrap();
+        for k in [a, b, c, d] {
+            mixed.setup(k).unwrap();
+        }
+        mixed.choose(a, None, Some(0)).unwrap();
+        mixed.choose(b, None, Some(0)).unwrap();
+        mixed.choose(c, None, Some(3)).unwrap();
+        mixed.choose(d, None, Some(5)).unwrap();
+        assert!(!mixed.balanced_teams());
     }
 }
