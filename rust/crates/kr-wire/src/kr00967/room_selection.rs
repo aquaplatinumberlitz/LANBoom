@@ -75,6 +75,19 @@ pub fn join87_room_mode(template: &[u8], mode: u8) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Room modes (`0x0135FCB0` in KR 00967) where `Start121` (`0x00DC8852..0x00DC88A8`)
+/// reads an 11-byte SuperFighter config struct (`0x006FE030 -> 0x006FE060`:
+/// `u32, u8, u8, u8, u8, u16, u8`) immediately before the 26-byte player rows.
+pub const SUPERFIGHTER_START121_EXTRA_LEN: usize = 11;
+
+/// Default 11-byte struct from ctor `0x013EB950` (`u32=80000 (0x13880)`, zeros).
+pub const SUPERFIGHTER_START121_DEFAULT_EXTRA: [u8; SUPERFIGHTER_START121_EXTRA_LEN] =
+    [0x80, 0x38, 0x01, 0x00, 0, 0, 0, 0, 0, 0, 0];
+
+pub fn is_superfighter_start121_mode(mode: u8) -> bool {
+    matches!(mode, 18 | 21 | 25 | 26 | 39)
+}
+
 pub fn start121_room_mode(body: &[u8], mode: u8) -> io::Result<Vec<u8>> {
     let map = super::start121_map_context(body)?;
     let size = uint(&body[1..5], Width::U32)? as usize;
@@ -88,11 +101,31 @@ pub fn start121_room_mode(body: &[u8], mode: u8) -> io::Result<Vec<u8>> {
     let roomtype = 36usize
         .checked_add(map.name.len())
         .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
-    if roomtype >= stream.len() {
+    let base_rows = 43usize
+        .checked_add(map.name.len())
+        .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
+    if base_rows > stream.len() {
         return Err(io::Error::other("unsupported Start map/profile layout"));
     }
+    let had_sf = is_superfighter_start121_mode(stream[roomtype]);
+    let want_sf = is_superfighter_start121_mode(mode);
     stream[roomtype] = mode;
-    let mut out = body[..5].to_vec();
+    if !had_sf && want_sf {
+        stream.splice(base_rows..base_rows, SUPERFIGHTER_START121_DEFAULT_EXTRA);
+    } else if had_sf && !want_sf {
+        let extra_end = base_rows
+            .checked_add(SUPERFIGHTER_START121_EXTRA_LEN)
+            .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
+        if extra_end > stream.len() {
+            return Err(io::Error::other("unsupported Start map/profile layout"));
+        }
+        stream.drain(base_rows..extra_end);
+    }
+    let inner_len = u32::try_from(stream.len() - 5)
+        .map_err(|_| io::Error::other("unsupported Start map/profile layout"))?;
+    stream[1..5].copy_from_slice(&inner_len.to_le_bytes());
+    let mut out = body[..1].to_vec();
+    out.extend(put(stream.len() as u64, Width::U32)?);
     out.extend(encode_bytes(&stream)?);
     out.extend_from_slice(&body[stream_end..]);
     if super::start121_map_context(&out)?.roomtype != mode {
@@ -239,6 +272,34 @@ mod tests {
                 .roomtype,
             19
         );
+    }
+
+    #[test]
+    fn coop_start_room_mode_inserts_and_strips_superfighter_11_byte_struct() {
+        let body = start_body(b"SuperFighter16", 0);
+        let sf = start121_room_mode(&body, 18).unwrap();
+        let orig_size = uint(&body[1..5], Width::U32).unwrap() as usize;
+        let sf_size = uint(&sf[1..5], Width::U32).unwrap() as usize;
+        assert_eq!(sf_size, orig_size + SUPERFIGHTER_START121_EXTRA_LEN);
+        let orig_stream = decode_bytes(&body[5..5 + orig_size]).unwrap();
+        let sf_stream = decode_bytes(&sf[5..5 + sf_size]).unwrap();
+        let base_rows = 43 + b"SuperFighter16".len();
+        assert_eq!(
+            &sf_stream[base_rows..base_rows + SUPERFIGHTER_START121_EXTRA_LEN],
+            &SUPERFIGHTER_START121_DEFAULT_EXTRA
+        );
+        assert_eq!(
+            &sf_stream[base_rows + SUPERFIGHTER_START121_EXTRA_LEN..],
+            &orig_stream[base_rows..]
+        );
+        let ctx = crate::kr00967::start121_map_context(&sf).unwrap();
+        assert_eq!(ctx.roomtype, 18);
+        assert_eq!(ctx.name, b"SuperFighter16");
+        assert_eq!(
+            crate::kr00967::start121_characters(&sf).unwrap(),
+            crate::kr00967::start121_characters(&body).unwrap()
+        );
+        assert_eq!(start121_room_mode(&sf, 0).unwrap(), body);
     }
 
     #[test]

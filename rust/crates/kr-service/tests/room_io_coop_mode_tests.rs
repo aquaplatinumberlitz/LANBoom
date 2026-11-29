@@ -85,12 +85,40 @@ fn popcade_and_mon_diagnostic_modes_project_without_touching_session_map_or_rost
         )
         .unwrap();
         let roomtype = 36 + b"Factory07".len();
+        let base_rows = 43 + b"Factory07".len();
         assert_eq!(projected_stream[roomtype], mode);
-        assert_eq!(&projected_stream[..roomtype], &original_stream[..roomtype]);
-        assert_eq!(
-            &projected_stream[roomtype + 1..],
-            &original_stream[roomtype + 1..]
-        );
+        if kr_wire::kr00967::is_superfighter_start121_mode(mode) {
+            let orig_inner = u32::from_le_bytes(original_stream[1..5].try_into().unwrap());
+            let proj_inner = u32::from_le_bytes(projected_stream[1..5].try_into().unwrap());
+            assert_eq!(
+                proj_inner,
+                orig_inner + kr_wire::kr00967::SUPERFIGHTER_START121_EXTRA_LEN as u32
+            );
+            assert_eq!(projected_stream[0], original_stream[0]);
+            assert_eq!(
+                &projected_stream[5..roomtype],
+                &original_stream[5..roomtype]
+            );
+            assert_eq!(
+                &projected_stream[roomtype + 1..base_rows],
+                &original_stream[roomtype + 1..base_rows]
+            );
+            assert_eq!(
+                &projected_stream
+                    [base_rows..base_rows + kr_wire::kr00967::SUPERFIGHTER_START121_EXTRA_LEN],
+                &kr_wire::kr00967::SUPERFIGHTER_START121_DEFAULT_EXTRA
+            );
+            assert_eq!(
+                &projected_stream[base_rows + kr_wire::kr00967::SUPERFIGHTER_START121_EXTRA_LEN..],
+                &original_stream[base_rows..]
+            );
+        } else {
+            assert_eq!(&projected_stream[..roomtype], &original_stream[..roomtype]);
+            assert_eq!(
+                &projected_stream[roomtype + 1..],
+                &original_stream[roomtype + 1..]
+            );
+        }
         assert_eq!(start121_map_context(&projected_start).unwrap().map_code, 7);
         assert_eq!(
             start121_map_context(&projected_start)
