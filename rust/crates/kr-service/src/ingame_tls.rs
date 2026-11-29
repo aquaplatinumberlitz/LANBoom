@@ -177,6 +177,7 @@ pub(super) struct Resources {
     pub(super) account_service: Option<crate::account_worker::AccountService>,
     pub(super) emit_lucci_135: bool,
     pub(super) emit_f4_profile_23: bool,
+    pub(super) emit_f4_shop_20_reply: bool,
     pub(super) project_own291_level: bool,
 }
 
@@ -378,6 +379,8 @@ async fn stream(
     let mut map_requests = 0;
     let mut f4_lobby_585_count = 0;
     let mut f4_shop_573_count = 0;
+    let mut f4_shop_20_count = 0;
+    let mut f4_mypage_69_count = 0;
     let mut f4_ui_request_count = 0;
     let mut room = room::State::default();
     let mut clock = tokio::time::interval(Duration::from_millis(100));
@@ -475,6 +478,38 @@ async fn stream(
                     let ack = kr_wire::write_uint(1, kr_wire::Width::U8)
                         .map_err(|e| io::Error::other(format!("f4 shop 297 encode: {e}")))?;
                     driver.lobby_reply(&mut lane, &mut send, 297, &ack).await?;
+                    continue;
+                }
+                if resources.emit_f4_shop_20_reply && opcode == 109 {
+                    f4_shop_20_count = validate_f4_shop20_request(input.body(), f4_shop_20_count)?;
+                    let remain_lucci = current_account_lucci(driver, &resources).await;
+                    let payload = minimal_f4_shop20_payload(remain_lucci)?;
+                    driver
+                        .lobby_reply(
+                            &mut lane,
+                            &mut send,
+                            kr_wire::kr00967::f4_shop_mypage::Stage20::OPCODE,
+                            &payload,
+                        )
+                        .await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f4_shop_20_emitted",
+                        "bytes": payload.len(),
+                        "count": f4_shop_20_count,
+                    }));
+                    continue;
+                }
+                if resources.emit_f4_shop_20_reply && opcode == 69 {
+                    f4_mypage_69_count =
+                        validate_f4_mypage69_request(input.body(), f4_mypage_69_count)?;
+                    let payload = minimal_f4_mypage69_payload()?;
+                    // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
+                    driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f4_mypage_69_emitted",
+                        "bytes": payload.len(),
+                        "count": f4_mypage_69_count,
+                    }));
                     continue;
                 }
                 if matches!(opcode, 38 | 109 | 201 | 702 | 548 | 69) {
@@ -747,7 +782,7 @@ pub(crate) async fn serve(
                 let Ok(total_permit)=total.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(unauth)=unauthenticated.clone().try_acquire_owned()else{incoming.refuse();continue;};
                 let Ok(peer_permit)=Admission::admit(&admission,peer,config.max_per_ip,config.admissions_per_ip_per_minute,Instant::now())else{incoming.refuse();continue;};
-                let resources=Arc::new(Resources {owner:Arc::new(AsyncMutex::new(None)),client:client.clone(),templates:templates.clone(),hello:hello.clone(),wcp:wcp.clone(),ports:profile.config.ports.clone(),config:config.clone(),bytes:Mutex::new(prelogin::TrafficBudget::new(prelogin::BYTE_LIMIT,64*1024)),events:events.clone(),hub:profile.bound.as_ref().and_then(|bound|bound.managed.clone()),lobby:AsyncMutex::new(None),lobby_chat:lobby_chat.clone(),patched_chat:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.patched_949x_names),persist_character:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.persist_character),authenticated:profile.bound.as_ref().and_then(|bound|bound.authenticated.clone()),account_service:profile.accounts.as_ref().and_then(|a|a.account_service().cloned()),emit_lucci_135:profile.accounts.as_ref().is_some_and(|a|a.emit_lucci_135),emit_f4_profile_23:profile.accounts.as_ref().is_some_and(|a|a.emit_f4_profile_23()),project_own291_level:profile.accounts.as_ref().is_some_and(|a|a.project_own291_level)});
+                let resources=Arc::new(Resources {owner:Arc::new(AsyncMutex::new(None)),client:client.clone(),templates:templates.clone(),hello:hello.clone(),wcp:wcp.clone(),ports:profile.config.ports.clone(),config:config.clone(),bytes:Mutex::new(prelogin::TrafficBudget::new(prelogin::BYTE_LIMIT,64*1024)),events:events.clone(),hub:profile.bound.as_ref().and_then(|bound|bound.managed.clone()),lobby:AsyncMutex::new(None),lobby_chat:lobby_chat.clone(),patched_chat:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.patched_949x_names),persist_character:profile.config.diagnostic_two_lobby.as_ref().and_then(|two|two.account_admission.as_ref()).is_some_and(|account|account.persist_character),authenticated:profile.bound.as_ref().and_then(|bound|bound.authenticated.clone()),account_service:profile.accounts.as_ref().and_then(|a|a.account_service().cloned()),emit_lucci_135:profile.accounts.as_ref().is_some_and(|a|a.emit_lucci_135),emit_f4_profile_23:profile.accounts.as_ref().is_some_and(|a|a.emit_f4_profile_23()),emit_f4_shop_20_reply:profile.accounts.as_ref().is_some_and(|a|a.emit_f4_shop_20_reply()),project_own291_level:profile.accounts.as_ref().is_some_and(|a|a.project_own291_level)});
                 let stop=stop.clone();let events=events.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
                     let result=tokio::time::timeout(Duration::from_secs(3),incoming).await;
@@ -853,6 +888,91 @@ pub(super) async fn emit_lucci_135(
         }));
     }
     Ok(())
+}
+
+/// Build the minimal S→C 20 payload with every KR 00967 guard and empty `D8CA80` list.
+pub fn minimal_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>> {
+    use kr_wire::kr00967::f4_shop_mypage::{
+        Stage20, Stage20Block844760, Stage20ExtraGroups, Stage20ExtraProfile,
+    };
+    Stage20 {
+        local_index: 0,
+        value_a: 0,
+        value_b: 0,
+        remain_lucci,
+        value_d: 0,
+        value_e: 0,
+        extra_profile: Some(Stage20ExtraProfile {
+            tag: 0,
+            words: [0; 4],
+            name: Vec::new(),
+        }),
+        sub_ca4ce0: Some((false, 0)),
+        sub_8c8270: Some(0),
+        block_844760: Some(Stage20Block844760::Absent),
+        words: [0; 2],
+        byte: 0,
+        word: 0,
+        name: Vec::new(),
+        blob: Vec::new(),
+        blobs: Vec::new(),
+        extra_groups: Some(Stage20ExtraGroups {
+            word: 0,
+            groups: Vec::new(),
+        }),
+    }
+    .encode_with_d8ca80(&[])
+    .map_err(io::Error::other)
+}
+
+/// Build the minimal S→C 69 response body identified by p352.
+pub fn minimal_f4_mypage69_payload() -> io::Result<Vec<u8>> {
+    let mut payload = kr_wire::write_uint(0, kr_wire::Width::U16).map_err(io::Error::other)?;
+    payload.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
+    payload.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
+    payload.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
+    Ok(payload)
+}
+
+/// Validate a bounded C→S 109 request and return its next per-connection count.
+pub fn validate_f4_shop20_request(body: &[u8], count: u8) -> io::Result<u8> {
+    if count >= 8 {
+        return Err(io::Error::other("native F4 shop 20 budget"));
+    }
+    kr_wire::kr00967::f4_shop_mypage::validate_shop109(body)
+        .map_err(|_| io::Error::other("native F4 shop 109 shape"))?;
+    count
+        .checked_add(1)
+        .ok_or_else(|| io::Error::other("native F4 shop 20 budget"))
+}
+
+/// Validate a bounded C→S 69 request and return its next per-connection count.
+pub fn validate_f4_mypage69_request(body: &[u8], count: u8) -> io::Result<u8> {
+    if count >= 8 {
+        return Err(io::Error::other("native F4 MyPage 69 budget"));
+    }
+    kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(body)
+        .map_err(|_| io::Error::other("native F4 MyPage 69 shape"))?;
+    count
+        .checked_add(1)
+        .ok_or_else(|| io::Error::other("native F4 MyPage 69 budget"))
+}
+
+async fn current_account_lucci(driver: &Driver, resources: &Resources) -> u32 {
+    let Some(service) = resources.account_service.as_ref() else {
+        return 0;
+    };
+    let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|authority| authority.player().player_id)
+    else {
+        return 0;
+    };
+    let Ok(profile) = service.profile_get(player_id).await else {
+        return 0;
+    };
+    kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0)
 }
 
 pub(super) async fn emit_f4_profile_23(
