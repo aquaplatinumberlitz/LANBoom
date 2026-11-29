@@ -1,0 +1,77 @@
+{
+  "schema": "kre.f4_shop20_mypage_reply_re.v1",
+  "task": "p352",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe.i64",
+    "sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+    "measurement": "Static VA/instruction cross-check against the KR image; no runtime capture.",
+    "observed_scratch_copy_sha256": "ab960c78a366845a117d1f3abfbe6e0e9e92fbf3a3ce14fb103794e02a355e27",
+    "observed_scratch_copy_note": "The supplied local copy did not match the pinned digest; pinned provenance is retained and the mismatch is not silently rewritten."
+  },
+  "method": {
+    "headless_idat": "unavailable: idat/idat64 not installed",
+    "rea": "REA IDA adapter was attempted; .i64 open was rejected and PE procedure output was malformed, so no REA result is treated as proof of absence.",
+    "limits": ["No Wine, server, client or capture was run.", "Indirect vtable edges and packet-to-record producer for 0xDA2DD0 remain incomplete."]
+  },
+  "mypage": {
+    "dispatcher": "0xD68C90",
+    "opcode_edges": {
+      "20": "0xD68DAC -> 0xD6E890",
+      "69": "0xD68EB1 -> 0xD2F670",
+      "201": "0xD6B64C fallback; no dedicated handler observed",
+      "548": "0xD6B64C fallback; no dedicated handler observed",
+      "702": "0xD6B470 vcall through stage vtable +0x268; no stable payload contract"
+    },
+    "chain": ["0xDA2DD0 -> 0xD3C260 -> 0xD6BFF0"],
+    "guards": {
+      "record_plus_0x24": "values 1 and 2 return before dialog",
+      "record_plus_0x1c": "must equal 1",
+      "0x6C97C0": "must return 0; reads 0x19D9910",
+      "0x850D20": "must return 0; reads 0x19DBC70"
+    },
+    "dialog": {"ctor": "0x1093680", "vtable": "0x178475C", "window_ctor": "0x13186E0", "consumer": "0xD6BFF0"},
+    "reply_opcode": {"status": "unknown", "reason": "No static incoming edge from 69/201/548/702 to DA2DD0; D2F670 does not call it."},
+    "minimum_open_layout": {"status": "unknown", "reason": "The record producer/deserializer feeding +0x1C/+0x24 is not connected to a packet handler."},
+    "s2c_69": {
+      "handler": "0xD2F670",
+      "reads": ["u16 via reader +0x40", "u8 count_a via +0x3C", "count_a blobs via +0x5C", "u8 count_b via +0x3C because 0x7036F0 is true", "count_b blobs via +0x5C", "u8 count_c via +0x3C", "count_c blobs via +0x5C"],
+      "minimum_handler_payload": "u16,u8(0),u8(0),u8(0), excluding opcode/framing",
+      "dialog_effect": "none proven"
+    }
+  },
+  "s2c_20": {
+    "dispatch": "0xD68DAC",
+    "handler": "0xD6E890",
+    "fixed_reads": ["u8 via +0x3C", "u8 via +0x3C", "u32 via +0x44", "u32 via +0x44", "u32 via +0x44", "u32 via +0x44"],
+    "fixed_effects": ["0x13E2380", "0x13E2440", "0x13E4950", "0x13E4BC0", "0x13E4A30"],
+    "guards": ["0xD95C30(0x4C) true in static stub", "0xCA4CE0(0xD8)", "0x8C8270(0xA5)", "0x844760(0xCE)", "0x9C8DF0(0x59)", "0x54BC30(0x9E)"],
+    "tail": "u8/4*u32/string, guarded u8/u32/string/blob/list blocks; symbolic minimum only because encoded string/blob lengths are not pinned here",
+    "intent": {"getter": "0x1243BC0 reads this+0x230", "if_14": "0x12562F0(14) at 0xD6F042", "reset": "0x1243BA0(14) at 0xD6F05B", "manager": "0x1037EA0 -> 0x1037E80(1) at 0xD6F067"},
+    "minimum_symbolic_payload": "2*E_u8 + 4*E_u32 + E_u8 + 4*E_u32 + E_str + E_u8 + E_u32 + E_u8 + E_u8 + 2*E_u32 + E_u8 + E_u32 + E_str + E_blob + E_count(0) + E_count_nested(0)",
+    "intent_writer": {"constructor": "0x1231C71 -> 0x123E450", "write_14": "0x123E782-0x123E790 calls 0x56E710(14) on this+0x230", "other_wrapper_caller": "0xD73865 calls 0x1243BA0(14) on negative-index/cancel path", "packet_field": "unknown; 0x1037EF0 does not write +0x230"}
+  },
+  "shop_stage": {
+    "intent_consumer": "0x12562F0 does not call the Shop ctor",
+    "switch": "0x125D190",
+    "ctor_site": "0x125D725 -> 0x106DF70",
+    "ctor_vtable": "0x178337C",
+    "dispatcher": "0x1072B10",
+    "switch_callers": ["0x1257210 passes target 1", "0x125E5AD follows opcode 121 at current stage 11 and passes 0x12562C0 result"],
+    "runtime_chain_38_109_20": "unknown without capture"
+  },
+  "classification": {
+    "confirmed": ["dispatcher selectors and VA edges", "D2F670 reader order", "D6E890 fixed prefix, guards and intent calls", "constructor writer of CFxContext+0x230", "D6BFF0 dialog guards and ctor calls"],
+    "unknown": ["server acceptance", "reply opcode that supplies the D6BFF0 record", "minimum numeric wire bytes for variable strings/blobs", "38/109 to 20 to CShopStageNew runtime ordering", "indirect vtable edges not recovered by static call scan"]
+  },
+  "docs_sync": {
+    "docs/protocol/f4-shop20-and-mypage-reply-re.md": "new",
+    "docs/PLAN.md": "unchanged",
+    "docs/RESEARCH.md": "unchanged",
+    "docs/PROTOCOL.md": "unchanged"
+  },
+  "cleanup": {"scratch": "/tmp/ida-p352", "required_check": "test ! -e /tmp/ida-p352"}
+}
