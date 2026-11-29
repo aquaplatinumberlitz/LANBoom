@@ -2240,7 +2240,8 @@ impl Session {
         }
         let (sender, inbox) = mpsc::channel(rules::recipient_queue_for(
             runtime.model.capacity(),
-            runtime.rules.allow_f1e_dynamic_scripts,
+            runtime.rules.allow_f1e_dynamic_scripts
+                || runtime.model.enable_f2_special_mode_authority(),
         ));
         let endpoint = peer
             .map(u32::from)
@@ -2284,9 +2285,10 @@ impl Session {
         })
     }
     pub(crate) fn allows_f1e_dynamic_scripts(&self) -> bool {
-        self.shared
-            .lock()
-            .is_ok_and(|runtime| runtime.rules.allow_f1e_dynamic_scripts)
+        self.shared.lock().is_ok_and(|runtime| {
+            runtime.rules.allow_f1e_dynamic_scripts
+                || runtime.model.enable_f2_special_mode_authority()
+        })
     }
     /// Ancillary lobby observations must not be accepted during room/Battle.
     pub fn in_lobby(&self) -> bool {
@@ -4562,7 +4564,8 @@ impl Session {
                 }
             }
             148 => {
-                if !r.rules.allow_f1e_dynamic_scripts {
+                if !r.rules.allow_f1e_dynamic_scripts && !r.model.enable_f2_special_mode_authority()
+                {
                     return Err(err("f1e dynamic scripts disabled"));
                 }
                 let member = r.member(self.identity, self.connection)?;
