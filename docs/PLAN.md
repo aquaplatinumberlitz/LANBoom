@@ -7,88 +7,43 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Codex cập nhật bảng trạng thái và danh sách việc khi xong một bước hoặc đổi blocker. Claude cập nhật đích và thứ tự
-theo quyết định của chủ dự án. Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md); điều phối cục bộ ở `local/runs/codex-orchestrator/STATE.md`. **29/11: `main` đã merge `PR #920`–`#927` tại `35456a33`.** Live Wine `r7` đã đo `S->C 132` trên ba map Co-op/PvE và xác nhận `S->C 20(14)` mở `CShopStageNew` trên `CA.exe`; các giới hạn còn lại ghi ở tracker và record r7.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `7f5448aa`; đã merge `PR #928`–`#935`**:
+Batch B1, r7 docs, Batch B2+B3, p359 F3 RE, p358 Shop 521/746 RE, Batch B4 F5/F6/F7, p360 và p361.
+Toàn bộ 10 nhánh `kr-service` queued đã merge.
 
-**Wine r7 (`f2f3-f4-probe-r7`):** Bundle từ `3274def81c7a5a04ee65ad47550c0312867d081b` (`kr-service` SHA-256 `d4872e80bfbda4f1ce48cb73e51b2ae61ae76a71399e382f7f62c926fb51d822`) chạy `r7-coop-monhost132` trên `PopcadeB01`/`MonSnowBear07`/`Zzolman01`: mỗi map nhận `S->C 132` hai role, không disconnect; `180/203/204/205/306` chưa phát. `f4-b1-shop20-r7` xác nhận `S->C 20(14)` 79 byte mở `CShopStageNew`, rồi guard `521`; `S->C 69` 5 byte không mở MyPage.
+**Bundle r8 (`f2f3-f4-probe-r8`):** Build từ `7f5448aa53674a6ba59465d4f6699586ae876a8d`; SHA-256 `kr-service`
+`0867b73b238c7927830cf5e0e85a996fff99a6f6c131d8ef3e8e6c4d0fcb8804`.
 
-**Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT** (dịch vụ nội bộ bền vững, Internet thật, 50 người đồng thời, tối thiểu 8 phòng và chế độ thường trên sáu map ladder với tập item G1; đóng gói phát hành qua PR `#597`, `#598` và bản vá WinBoat PR `#602`).
-**Đích giai đoạn 2 ([Full 100% F1 Trận thường đầy đủ](#f1-normal-battle)):** **ĐÃ ĐẠT** (`214/214` map `F1-a`, đủ họ item `F1-b`, nhân vật lớp A/B/C `F1-c` với `4000/5000` qua Wine `f1c-v4-chars2`, phương tiện `F1-d` 5 xe Wine + 22 `Ship/*`, và `95/95` map `F1-e` với `PangLand03`/`CaJJ_Space02` hoàn tất ván tới `86->241` và `room_count=0` ở [v2](evidence/item-families/f1-full-wine-accept-v2.json) và [v3](evidence/item-families/f1-full-wine-accept-v3.json)). **Đích kế tiếp: F4 → F2 → F5 → F3 → F6.** F7 map tự tạo đã vào [lộ trình](#full-game-roadmap), hình thức chốt sau.
-[Bước 0](content/classification.md) hoàn tất; `F1-a` đạt [214/214 map](protocol/terrain.md#f1a-ida-round5) (`PR #632`, `#636`), `F1-b` đạt Wine `Cookie07` (`CP394`, `CP396`, `Sensor`/`Shield` `PR #637`, `RemoteBomb`/`Drill` `PR #641`/`#652`), `F1-c` đạt Wine `Tomb12` `A:4000,B:5000` (`PR #642`/`#647`/`#655`/`#658`), `F1-d` đạt `CP397` (`40..44`) + `22` `Ship/*` (`PR #627`), `F1-e` xuất đủ `95/95` script (`PR #644`), `BigBattle` `19x17` (`PR #653`), `PangLand03` (`PR #652`) và `CaJJ_Space02` (`PR #655`, `f1e-space-v3`); [F4](#full-game-roadmap) đang triển khai trên nền Schema 7 + `AccountService` + `finish_match_settled` (`PR #604`, `#607`), exporter `8.316` mục (`PR #654`), cụm IDA `F4-0` (`PR #656`, `#657`) và spec `F4-b/c` (`PR #659`).
+**Wine r8 Run 1 (`r8-coop-spawn203204`):** `tools/kr_f3_coop_probe_report.py --check` đạt; cả ba map có
+`namespace_exit: 0` và `scratch_removed: true`. `PopcadeB01` (171 frame) và `Zzolman01` (170 frame) đều
+cho A/B nhận `S→C 203` (`34B`, `stage=1, object=1, slot=0, class=0, raw=0`) và `S→C 204` (`3B`,
+`object=1, slot=0`) sau `121 → 197 → 196 → 153`, không crash/disconnect. `MonSnowBear07` timeout ở
+login lease trước phòng. Placeholder `class=0, raw=0` không phát `C→S 132/180`.
+
+**Wine r8 Run 2 (`f4-b1-shop521746-r8`):** `allow_f4_shop_521_746=true`, kết thúc sạch với
+`namespace_exit: 0`, `scratch_removed: true`, `O13_WINE_RUN_DONE`. Trong `CShopStageNew`, live `CA.exe`
+đã phát `C→S 521` rỗng (count `native_tls_f4_shop_521_observed=1`) và `C→S 746 → S→C 746` 4B
+(count `native_tls_f4_shop_746_replied=1`). Cùng segment TCP 114B với `C→S 746`, client xếp hàng
+`C→S 501` (`0x1F5`, rỗng), chạm `native_stage_guard (opcode: 501)`, rồi `C→S 523` (`0x20B`, rỗng)
+và `C→S 544` (10B).
+
+**Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
+Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
 
 | Mốc | Trạng thái | Còn lại |
 |---|---|---|
 | M0–M3 nền tảng, phòng cố định, trận hai người | Đạt trong phạm vi đã ghi | Không |
-| M4 bốn và tám người | Đạt phần đội cố định và Manner | Free 1v7 là giới hạn đã biết, không retry |
-| M5 tài khoản | [M5b đạt giai đoạn 1](protocol/auth-session.md#rust-db-account-profiles): hồ sơ DB cho account mới, hai ván, native DB/hàng đợi và login KR sau phục hồi | Hồ sơ ban đầu bằng 0; persistence nhân vật/kết quả thuộc M6, mở rộng progression/inventory thuộc giai đoạn sau |
-| [N1](#rust-n1) Internet thật | **Đạt phạm vi giai đoạn 1** (CP264 + N1R-b + `PR #595` VPS ARM64 qua 4G) | N1b direct UDP qua hai NAT đổi cổng âm (không retry); kiểm O1 ngoài lab trên 2 mạng Internet độc lập do chủ dự án thử 5 phút |
-| [R1](#rust-r1) lõi phòng | Đạt refactor và hồi quy native cho profile 2/4/8 người và account | Không mở rộng tính năng |
-| M7 phòng tổng quát | M7a–e đạt phòng, lựa chọn, roster hiện hành và active EOF trong phạm vi đã đo | M5b và N1R-b đã đạt |
-| [G1](#rust-g1) sáu map và tập item đã cắt | **Đạt acceptance giai đoạn 1** theo [ma trận tám tiêu chí](evidence/rust-service/g1-acceptance-matrix.json): sáu map/roster trong phạm vi, kim/cứu, item nền/MaxPower, ma trận Shoe/Punch, drop đã cắt, từ chối nhân vật giữ phiên và client Việt hai vòng trên Rust | Giữ giới hạn từng route/native và raw cleanup; mở rộng map/item/nhân vật chuyển sang `F1` |
-| M6 lưu kết quả, thưởng 0 | [Đạt acceptance giai đoạn 1](protocol/life-results.md#rust-match-journal-serving): journal, nhân vật, native/relogin, kill/busy và CLI | Inventory, progression và economy thuộc giai đoạn sau |
-| L1 UTF-8, Claude phụ trách, Codex thực thi | **Đạt phạm vi giai đoạn 1**. [L1a chọn 949x](content/client-language.md#utf8); Rust lưu tên account UTF-8 và chuyển chat sảnh/phòng. [CP370](evidence/checkpoints/records/CP370.json) xác nhận hai bản vi/ko cùng phòng có dấu, chat có dấu hai chiều và chơi một ván tới kết quả. Hai ảnh `OneClick_Back_{vi,en}` đã ghép sạch vào gói `LANBoom` (PR #598). | Ảnh bổ sung, IME Hàn thật và nghiệm thu `en` đầy đủ để sau giai đoạn 1; start ván hai theo dõi riêng ở `#502`. |
-| M8 vận hành | **Đạt acceptance giai đoạn 1 (23/11, PR #595; #523 đã đóng).** Soak13 sạch (4,17 giờ, 528 ván, 0 delivery/DB/owner/authority error, 4 backup/restore) và `real-load26` đạt `80s` liên tục ở đỉnh `50` người / `8` phòng / `290` route (0% rơi gói, `journal complete=16`, `0` lỗi DB, `0` opcode 59) song song 2 ván native Win10 (`vi`) + Wine (`ko`) qua 4G tới VPS ARM64. | Kiểm tra ngoài lab (2 mạng Internet độc lập + SmartScreen trên máy Windows sạch) do chủ dự án thực hiện sau PR #597 / PR #598. |
-| [O1 / S1](#full-game-roadmap) & Phát hành | **O1 (`#558`), S1, `BoomServer` (PR #597, đóng `#567`) và `LANBoom` (PR #598, [CP393](evidence/checkpoints/records/CP393.json)) đã merge.** `BoomServer.exe` đóng gói sẵn `pack-data/` (không cần thư mục game), đạt Wine NAT/relay S1 E2E và smoke GUI native trên Windows 10 VM (`Online: 2 người · Phòng: 1`, backup verify schema 6, tray, dừng sạch). `LANBoom.exe` hỗ trợ thêm/xóa S1, tự quét LAN mDNS, hai relay offer O1 2P và cầu relay gameplay S1 trong companion (`relay_tests` đạt). | Follow-up: automation match/chat 2 chiều O1 2P trên Wine, ẩn khung nhập ID/PW của riêng `CA.exe` ở Phòng riêng, và kiểm ngoài lab (2 mạng Internet + SmartScreen). |
+| M4 bốn và tám người | Đạt phần đội cố định và Manner | Free 1v7 là giới hạn đã biết |
+| M5 tài khoản | M5b đạt giai đoạn 1 | Persistence/progression/inventory thuộc giai đoạn sau |
+| N1 Internet thật, R1 lõi phòng, M7 phòng tổng quát | Đạt phạm vi đã ghi | N1b direct UDP âm; không mở rộng lõi |
+| G1 sáu map và tập item đã cắt | Đạt acceptance giai đoạn 1 | Mở rộng map/item/nhân vật chuyển sang F1 |
+| M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
+| O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Thứ tự việc hiện hành (sau Giai đoạn 1):**
-
-1. **Giai đoạn 2 — Full 100% F1: ĐÃ ĐẠT ([chi tiết](#f1-normal-battle), [closeout v3](evidence/item-families/f1-full-wine-accept-v3.json)):**
-   - `F1-a`: **214/214 map** (100% pack trận thường + `Tent ray_ports` `PR #626` + `Island`/`Soul`/`ExBula` `PR #632`/`#636`); `F1-b`: `Sensor`/`Shield` (`PR #637`), `RemoteBomb`/`Drill` (`PR #641`/`#652`), `Dart`/`Group 11`/`Spring` (`PR #624`); `F1-c`: Class C `4000/5000` qua Wine `f1c-v4-chars2` (`PR #635`/`#642`/`#647`/`#655`/`#658`); `F1-d`: `5/5` xe Wine (`CP397`) + `22` `Ship/*` (`PR #627`); `F1-e`: xuất đủ `95/95` script (`PR #644`), `19x17` `BigBattle` (`PR #653`), `PangLand03` (`PR #652`) và `CaJJ_Space02` (`PR #655`, `f1e-space-v3`).
-2. **Đợt hiện hành — `F4` (Hồ sơ, túi đồ, trang trí, cửa hàng & O1 `--unlock-all`):**
-   - Đã merge: Schema 7 + `AccountService` (`PR #604`, `#607`), `tools/kr_f4_catalog_export.py` (`8.316` mục, `720` cấp, `O1 --unlock-all`, `PR #654`), spec F4-0/F4-b/c (`PR #656`, `#657`, `#659`), backend & nhúng `web_shop` (`PR #661`, `#666`), wire + Wine `S->C 135` (`PR #662`, `#664`, `#665`), deep-dive IDA Wave 2–6 (`PR #663`, `#667`, `#670`, `#673`, `#677`: `sub_11CE930`/`313..317`/`CShopStageNew`/`sub_125D190`/`S->C 20`/record 544B `sub_AE6330` `Lv.%3d`), probe Wine UI (`PR #668`), `web_shop` UI & `kr-player` (`PR #669`, `#671`, `#674`), đóng gói `web_shop_url` & `--unlock-all` (`PR #672`, `#676`), E2E khép kín `standard` (`PR #675`), O1 `unlock_all` (`PR #678`), và Wave 7 opt-in `project_own291_level` (`PR #679`) + [nghiệm thu Wine `Lv.  2`](protocol/life-results.md#f4a-own291-level-wine-accept).
-   - Đang mở (Full-Game `F4 → F2 → F5 → F3 → F6` + bản địa hóa `boom-re-l10n`):
-     - **`F4`/`B1`:** Đã merge codec `kr-wire` `573/297/38/109/20/535/524/229/519/235` (`#904`), equip/pet `428` (`#919`), opt-in `S→C 23` (`#886`) và Lobby `585/573→297/201` (`#910`). Live r7 [Shop 20 và MyPage 69](protocol/r7-f3-monhost132-and-f4-shop20-wine.md) xác nhận `S→C 20(14)` 79 byte mở `CShopStageNew`, sau đó `C→S 521/746` và guard `521`; `S→C 69` không mở `CMyPageDialog`.
-     - **`F2`/`B2`:** RE tĩnh/audit luật thắng/`175`/`180`/đồng bộ đã xong (`#852`, `#868`, `#875`, `#884`, `#893`, `#901`). `p324` evaluator đã merge (`#923`); analyzer luật thắng `p355` đã merge (`#927`), còn nối service và nghiệm thu đủ ván tới `175/180`.
-     - **`F3`/`B3`:** Đã merge `allow_coop_single_team_start` (`#892`), `f3_monaction_relay` (`#908`) và codec `kr-wire` `203/204/205/306/132/180` (`#914`). `p346`/`emit_f3_monhost_132` đã merge (`#921`); live r7 vào arena cả ba map, nhận `S->C 132` hai role và chưa phát `180/203/204/205/306`.
-     - **`F5`/`F6`/`F7`/`B4`:** RE tĩnh & audit offline xong (`#889`, `#896`, `#898`–`#900`); codec `kr-wire` F6 `321/174/553/418/419` (`#915`) và `CHOCOPacket` (`#918`) đã merge. Còn nối router/dispatcher phía `kr-service` và đo live Wine cho CHOCO, event, CustomMap.
-     - **Hạ tầng/Công cụ (`#920`–`#927`):** `p346`/`#921`, `p354`/`#922`, `p324`/`#923`, `p353`/`#924`, `p356`/`#926` và `p355`/`#927` đã merge; `main` ở `35456a33`, bundle r7 đã chạy live Wine và record kết quả ở protocol/evidence r7.
-     - **Bảng dữ liệu ngoài `Attr/` (`CP404`, `CP405`):** [giải tĩnh 12 nhóm bảng](content/client-data-tables.md) thành JSON có manifest pin SHA-256 pack (`4.959` dòng; `kr_table_decode.py --check` trong CI). IDA tĩnh: chữ thoại `Say` là khoá `csysstr.ssd` (65 khoá dùng thật đã có `vi`/`en` trong catalog l10n), 10/12 bảng có hàm đọc. `MonAction` chạy trên client được server giao quyền đối tượng (gói `204`), kết quả đi `C->S 132`/`180`. Còn `candidate`: slot được giao và cách server chuyển tiếp; cần capture Wine.
-     - **`L` (`boom-re` PR `#10`–`#12` `claude/l10n-kr-vi` @ `d41d95d`) & README:** Đã merge `33.486` dòng (`VI`: `33.484` + `2`; `EN`: `0` machine, `DefaultRoomTitle4` `<=22`B `949x`), sửa nền `CAStage.jpg` + vẽ sprite UI EN (`S_Cha00`, `BT01..04`, `PRE_Img`, `GameStageItem[0,2]`, `CAStage_Custom`, `LoginStage`) vào `l10n-pack-vi-en-95-v2`, chụp lại 4 ảnh Wine sạch (`vi-login`, `en-login`, `en-room`, `en-arena`) cập nhật [README](../README.md) (`PR #724`, `#738`). Thứ tự giữ `F4 → F2 → F5 → F3 → F6`.
-2. **Tổng kết M8 & phát hành Giai đoạn 1 (đã chốt):**
-   - [Nền gói Linux](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/474), [Launcher public & S1/O1](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/476), [Tải/giám sát/soak](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/523) (đã đóng) và [Admin/backup/rollback](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/520) đều đã hoàn tất nghiệm thu Giai đoạn 1 (Soak13, `real-load26`, `PR #597`, `PR #598`, Wine S1 E2E và Windows 10 VM GUI smoke). Riêng gói Linux mới đóng gói/test namespace & S1 Docker trên x86_64; số đo ARM riêng giữ tại evidence cũ.
-   - Các giới hạn kỹ thuật dài hạn ([Policy59](protocol/room-membership.md#rust-bounded-diagnostic59), [#403](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/403), quy định dọn `local/` ở [run-cleanup](evidence/owner-directives/run-cleanup.json), và kiểm tra ngoài lab 5 phút) giữ nguyên theo evidence.
-
-Tiêu chí nghiệm thu của M5b, N1R-b, G1, M6 và M8 theo đích giai đoạn 1: [mục riêng](#phase1-acceptance).
-
-**Blocker và việc tồn:**
-
-- Gate local/history đã đạt trên `ffc2ec1`: 580.279 bằng chứng xác minh, 0 unavailable, 6.154 mục prune theo registry,
-  lịch sử Git hợp lệ và 0 lỗi. [Receipt kiểm khả thi/parser](evidence/rust-service/m8-login-step1-verification.json) giữ head kiểm và giới hạn; correction giữ lỗi gốc/publication, không sửa record/raw đã khóa. CP342 giữ giới hạn parser/projection cũ ngoài phạm vi Giai đoạn 1.
-
-- [All-dead managed player](protocol/life-results.md#rust-managed-all-dead) đã có đường kết thúc trong scope native
-  contiguous 2/4/8 và journal Draw/thưởng 0; native sparse/departed/delayed175 qua revoke/EOF chưa đo. TCP/SQLite
-  đã có control departure, DB ticket và old-round. Giữ fixed-team legacy; không suy tie enum server gốc.
-
-- Direct UDP âm ở hai NAT đổi cổng; N1b không retry. Relay xác thực đạt hành vi N1R-b và O1/S1 trên VPS/VM/Wine qua [preset phục vụ và ngân sách cổng](OPERATIONS.md); Internet độc lập giữa hai nhà dân ngoài lab còn bước kiểm 5 phút của chủ dự án. Native59 đã có [policy quan sát design và native positive](evidence/rust-service/g1-native59-observation.json) cho schema đã đo; mã/giá trị record và budget phiên dài vẫn theo dõi ở `#403`.
-- M7a selection đã đo bốn profile; M7b lifecycle đã đo tám profile cấu hình và contiguous2/4/8. Occupancy chỉ phục hồi
-  current/capacity, 20 byte còn lại giữ opaque. Opt-in M7e đã đo roster3/6/sparse và chosen-character Battle; native
-  active EOF tới kết quả và roster kế đã đạt. M5b đã nối profile DB cho account tạo sau readiness; progression và inventory mở ở giai đoạn sau.
-- Factory07/Village10 đã có native chọn UI, basic hai ván/reset/ván tiếp và journal map. Các route terrain/item
-  đã đo có giới hạn tại contract từng map; Factory07 có route 2/4/8 và Glass control, acceptance G1 theo các route đã đo. Không suy map
-  đã mở hoàn chỉnh từ UI/basic hoặc một route. Village10/Tomb12 có 6 spawn; theo [quyết định chủ dự án](evidence/owner-directives/g1-map-roster-limits.json),
-  nghiệm thu hai map này cho 2–6 người, bốn map còn lại cho 2–8 người. Mở rộng map, item và nhân vật thực hiện theo thứ tự `F1`.
-- Một phép TCP diagnostic rộng có cache positive nhưng timeout ở idle Back/return241 và cleanup wait. Raw/failure
-  đã giữ, cause chưa xác định; test cache hẹp có negative/ownership/shutdown riêng đã đạt. Không gọi toàn bộ hồi quy
-  diagnostic rộng là pass; một lượt TCP setup cũng timeout trước peer106/117. Cause chưa rõ, theo dõi nếu cản `F1+`. [Bằng chứng và giới hạn](evidence/rust-service/g1-map-adapter.json).
-- M6 ở [#391](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/391) đạt phạm vi thu hẹp theo
-  [acceptance/evidence](evidence/rust-service/m6-journal-serving.json). Serving bật `persist_matches` và `persist_character`
-  cho luồng DB/managed player round; không tự thay hành vi config cũ. Đóng gói/backup/restore đã nghiệm thu xong ở M8; progression/economy thuộc giai đoạn sau.
-
-- `local/` không backup ngoài máy theo [quyết định 12/11](evidence/owner-directives/local-backup.json), không phải blocker.
-  Máy cài gói Linux không cần repo/`local/`. Dữ liệu nội dung được xuất từ thư mục game, còn mẫu wire đi trong manifest gói.
-- Điều phối Rust ở [#285](https://github.com/aquaplatinumberlitz/boom-kr-server/issues/285); #14 đã được thay thế,
-  #369 đã giao. #2, #3 và #9 giữ làm backlog ngoài giai đoạn 1.
-
-**Quy ước:**
-
-- Trước khi merge PR, `gh pr checks <số>` phải đạt. CI đỏ thì sửa, không merge.
-- Không thêm dòng trạng thái theo checkpoint vào đầu file này hay vào mục thứ tự cũ; ghi đè bảng trên. [DEVELOPMENT](DEVELOPMENT.md) chỉ giữ
-  mốc mới nhất, mốc cũ chuyển sang [HISTORY](HISTORY.md).
-- Lát cắt mới không thêm cờ theo sức chứa, alias theo identity hay nhánh `capacity() == N` vào lõi phòng.
-- Viết Bảng điều hành cho người chưa theo dõi đọc được: câu đầy đủ, có dấu cách giữa các từ, không dính chữ kiểu
-  `actualmatchinput`. Mỗi dòng nói trạng thái và việc còn lại; số lượt chạy, số frame, số PR và diễn biến checkpoint
-  để ở record checkpoint. Trước khi mở một mốc mới (M7, G1, M6, M8), viết lại tiêu chí nghiệm thu của mốc đó theo
-  đích giai đoạn 1 đã thu hẹp; định nghĩa cũ trong mục milestone viết cho phạm vi rộng hơn.
+**Việc hiện hành:** F4/B1 nối reply `535/229/519/235/428`, transaction/catalog và nghiệm thu 2 client; F2/B2 nối
+evaluator/settlement và đo đủ ván `175/180`; F3/B3 đo `132/180/205/306`, boss/chuyển màn và retry map timeout;
+F5/F6/F7/B4 nối router/dispatcher rồi đo CHOCO, event và CustomMap. Chi tiết r8 ở
+[protocol record](protocol/r8-f3-spawn203204-and-f4-shop521746-wine.md) và [evidence](evidence/content/r8-wine-probe.json).
 
 <!-- dashboard-end -->
 

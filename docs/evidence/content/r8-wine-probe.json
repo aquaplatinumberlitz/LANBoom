@@ -1,0 +1,37 @@
+{
+  "schema": "kre.r8_wine_probe.v1",
+  "task": "f2f3-f4-probe-r8",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine observations from KR 00967 CA.exe; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r8",
+    "git_head": "7f5448aa53674a6ba59465d4f6699586ae876a8d",
+    "kr_service_sha256": "0867b73b238c7927830cf5e0e85a996fff99a6f6c131d8ef3e8e6c4d0fcb8804",
+    "merged_main": {"head": "7f5448aa", "prs": "#928-#935", "named": ["#928 Batch B1", "#929 r7 docs", "#930 Batch B2+B3", "#931 p359 F3 RE", "#932 p358 Shop 521/746 RE", "#933 Batch B4 F5/F6/F7", "#934 p360 allow_f4_shop_521_746", "#935 p361 emit_f3_spawn_203_204"], "kr_service_queued_branches_merged": 10}
+  },
+  "run1": {
+    "id": "r8-coop-spawn203204",
+    "flags": ["emit_f3_spawn_203_204=true"],
+    "maps": [
+      {"name": "PopcadeB01", "tcp_frames": 171, "namespace_exit": 0, "scratch_removed": true},
+      {"name": "MonSnowBear07", "tcp_frames": null, "namespace_exit": 0, "scratch_removed": true, "result": "login lease timeout before room"},
+      {"name": "Zzolman01", "tcp_frames": 170, "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "arena_sequence": [121, 197, 196, 153],
+    "s2c_203": {"maps": ["PopcadeB01", "Zzolman01"], "roles": ["A", "B"], "bytes": 34, "decoded": {"stage": 1, "object": 1, "slot": 0, "class": 0, "raw": 0}},
+    "s2c_204": {"maps": ["PopcadeB01", "Zzolman01"], "roles": ["A", "B"], "bytes": 3, "decoded": {"object": 1, "slot": 0}},
+    "placeholder_c2s": {"not_observed": [132, 180], "class": 0, "raw": 0, "crash_or_disconnect": false}
+  },
+  "run2": {
+    "id": "f4-b1-shop521746-r8",
+    "flags": ["allow_f4_shop_521_746=true"],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true, "marker": "O13_WINE_RUN_DONE"},
+    "shop521": {"direction": "C->S", "opcode": 521, "body": "empty", "native_tls_f4_shop_521_observed": 1},
+    "shop746": {"c2s_body": "empty", "s2c_bytes": 4, "native_tls_f4_shop_746_replied": 1},
+    "coalesced_segment": {"tcp_bytes": 114, "c2s": [{"opcode": 746, "body": "empty"}, {"opcode": 501, "hex": "0x1F5", "body": "empty"}, {"opcode": 523, "hex": "0x20B", "body": "empty"}, {"opcode": 544, "body_bytes": 10}], "guard": "native_stage_guard (opcode: 501)"}
+  },
+  "limits": ["No original KR server authority is inferred.", "Run 1 MonSnowBear07 timed out before room.", "Run 2 does not establish transaction, catalog, MyPage dialog, or economy acceptance."]
+}
