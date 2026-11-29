@@ -1,0 +1,76 @@
+{
+  "schema": "kre.f4_shop744_745_505_init_sweep_re.v1",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "CA.exe",
+    "sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e",
+    "method": "read-only PE disassembly and pinned call-site cache; no runtime"
+  },
+  "senders": {
+    "744": {
+      "opcode_hex": "0x2E8",
+      "function_va": "0xD665F0",
+      "push_va": "0xD6689D",
+      "ctor_va": "0x1164C10",
+      "writer_va": "0x14EBD90",
+      "send_va": "0xD668C9",
+      "body": "u32",
+      "body_bytes": 4,
+      "value_source": "0x1241550",
+      "guards": ["0x496260", "object+0x220", "0x7B9670"],
+      "meaning": "unknown"
+    },
+    "745": {
+      "opcode_hex": "0x2E9",
+      "function_va": "0xD8AB90",
+      "push_va": "0xD8ABBE",
+      "ctor_va": "0x1164C10",
+      "send_va": "0xD8ABCD",
+      "body": "empty",
+      "precondition": "0xD8ABF0 -> 0x5725B0; optional 0x1247FB0",
+      "meaning": "unknown"
+    },
+    "505": {
+      "opcode_hex": "0x1F9",
+      "functions": ["0x5473E0", "0x5D15F0", "0x7B9960", "0x8EAAC0", "0xBB6A50", "0xBEC400", "0xCFD780", "0x1076A30", "0x11A40E0"],
+      "writer_va": "0x14EBC50",
+      "send_va": "0x1164D50",
+      "body": "u8",
+      "body_bytes": 1,
+      "meaning": "unknown"
+    }
+  },
+  "readers": {
+    "dispatcher_shop": "0x1072B10",
+    "shop_tables": ["0x1073054", "0x10730AC"],
+    "lobby_dispatcher": "0xD68C90",
+    "744": {"case_va": "0xD6AB75", "handler": "0xD787F0", "reader_slot": "+0x44", "minimum": "u32"},
+    "745": {"case_va": "0xD6AB87", "handler": "0xD78990", "reader_slot": "packet virtual; exact offset not retained", "minimum": "unknown"},
+    "505": {"route": "fallback 0xD6B64C", "dedicated_reader": false, "minimum": "unknown"},
+    "shop_stage_dedicated": false
+  },
+  "init_sweep": {
+    "d6e890_sequence": [
+      {"opcode": 521, "va": "0x119C8F0", "body": "empty"},
+      {"opcode": 746, "va": "0x119CC90", "body": "empty"},
+      {"opcode": 501, "va": "0x119C9B0", "body": "empty"},
+      {"opcode": 523, "va": "0x119CAA0", "body": "empty"},
+      {"opcode": 581, "va": "0x119CB90", "body": "conditional/unknown"}
+    ],
+    "shop_range_opcodes": [512, 535, 549, 637, 726, 758],
+    "ui_helpers": ["573", "574", "548", "69", "201", "702", "519", "566"],
+    "buy_or_cart": ["524", "535", "726"],
+    "shop_544": {"sender": "0x13D41E0", "callers": ["0x13D1180", "0x13D8996"], "body": "encoded-string + u8(1)"},
+    "new_cluster": [744, 745, 505],
+    "r10_minimum_allowlist": [573, 38, 109, 521, 746, 501, 523, 544, 744, 745, 505],
+    "conditional": [581]
+  },
+  "limits": [
+    "Static client writers/readers do not establish server acceptance.",
+    "745 reader width and all 505 S2C layout remain unknown.",
+    "Runtime order and native_stage_guard behavior require a separate controlled run."
+  ]
+}
