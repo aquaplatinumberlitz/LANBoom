@@ -1,0 +1,35 @@
+{
+  "schema": "kre.f2_checkstart_e06860_superfighter_room_mode_re.v1",
+  "task": "p393",
+  "source": "static_re",
+  "status": "confirmed",
+  "scope": "Static PE reverse engineering of 0x00E06860 game_type<->room_mode CheckStart gate, 0x00DD9E48 inverted SuperFighter Team97 mapping, and 18-family F2 terrain readiness audit.",
+  "artifacts": {
+    "unpacked_client_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000"
+  },
+  "checkstart_e06860_requirements": [
+    {"check_va": "0x00E068BB", "game_type": 109, "name": "SuperFighter", "feature_gate": "0x00703830", "required_room_modes": [18, 21, 25], "primary_room_mode": 18, "failure_return_at": "0x00DCB5ED (returns 2)"},
+    {"check_va": "0x00E06935", "game_type": 112, "name": "SuperFighter_alt", "feature_gate": "0x00703830", "required_room_modes": [21, 18, 25], "primary_room_mode": 21},
+    {"check_va": "0x00E06A21", "game_type": 137, "name": "IamBoss", "feature_gate": "0x00703930", "required_room_modes": [27], "primary_room_mode": 27},
+    {"check_va": "0x00E06A86", "game_type": 159, "name": "IamWriggle", "feature_gate": "0x007039C0", "required_room_modes": [43], "primary_room_mode": 43}
+  ],
+  "inverted_team97_mapping": {
+    "addr": "0x00DD9E48",
+    "game_types": [109, 112],
+    "button_0_left_blue": {"team": 5, "wire_u8": "0x5f"},
+    "button_nonzero_right_red": {"team": 0, "wire_u8": "0x5a"}
+  },
+  "additional_checkstart_caps": [
+    {"addr": "0x00DCB2C2", "game_type": 107, "family": "Zzolman", "room_mode": 19, "per_team_cap": 4},
+    {"addr": "0x00DCB437", "game_type": 156, "family": "RescueET/CatchTail", "room_mode": 0, "per_team_cap": 2}
+  ],
+  "f2_terrain_export_audit": {
+    "ready_15_families": ["CAPong01", "Clover01", "Coloring01", "Gumiho01", "Hamster01", "PopcadeA01", "PopcadeB01", "PopcadeC01", "Rabbit01", "RescueET01", "Fm_RescueET01", "SnowyFields01", "SuperFighter16", "Wriggle01", "Zombie01", "Zzolman01"],
+    "blocked_3_families": [
+      {"map": "Baseball01", "reason": "unmapped Tile70_Ground"},
+      {"map": "Kart02", "reason": "unmapped Tile12_Ground/Race13"},
+      {"map": "Bula00", "reason": "map parser trailing payload"}
+    ]
+  }
+}
