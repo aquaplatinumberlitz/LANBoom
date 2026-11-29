@@ -1,14 +1,17 @@
 use kr_service::{
     account_serving::{Config, ProfileMode},
     ingame_tls::{
-        minimal_f4_mypage69_payload, minimal_f4_shop20_payload, validate_f4_mypage69_request,
-        validate_f4_shop20_request,
+        catalog_ready_f4_shop20_payload, minimal_f4_mypage69_payload, minimal_f4_shop20_payload,
+        validate_f4_mypage69_request, validate_f4_shop20_request,
     },
     platform::provision_private_dir,
 };
 use kr_wire::{
     Width,
-    kr00967::f4_shop_mypage::{Stage20, Stage20Layout},
+    kr00967::f4_shop_mypage::{
+        KR00967_FXSTOCK_STREAM_CHECKSUMS, KR00967_PACKAGEMAP_STREAM_CHECKSUM, Stage20,
+        Stage20Layout,
+    },
     write_uint,
 };
 use std::{fs, path::PathBuf};
@@ -158,4 +161,23 @@ fn mypage69_payload_and_validation_are_bounded() {
     assert_eq!(validate_f4_shop20_request(&shop_request, 7).unwrap(), 8);
     assert!(validate_f4_shop20_request(&shop_request, 8).is_err());
     assert!(validate_f4_shop20_request(&[], 0).is_err());
+}
+
+#[test]
+fn catalog_ready_shop20_payload_carries_local_stream_checksums() {
+    let payload = catalog_ready_f4_shop20_payload(321).unwrap();
+    let (decoded, d8ca80_words) = Stage20::decode_with_d8ca80(
+        &payload,
+        Stage20Layout {
+            sub_d95c30: true,
+            sub_ca4ce0: true,
+            sub_8c8270: true,
+            sub_844760: true,
+            sub_9c8df0: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(d8ca80_words, KR00967_FXSTOCK_STREAM_CHECKSUMS);
+    assert_eq!(decoded.words, [0, KR00967_PACKAGEMAP_STREAM_CHECKSUM]);
+    assert_eq!(decoded.remain_lucci, 321);
 }
