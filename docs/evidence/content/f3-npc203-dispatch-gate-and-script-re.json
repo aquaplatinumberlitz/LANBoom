@@ -1,0 +1,31 @@
+{
+  "id": "p371-f3-npc203-dispatch-gate-and-script-re",
+  "title": "F3/B3 p371 NPC 203 dispatch gate and script RE",
+  "source": "kr_static",
+  "status": "candidate",
+  "artifact": {
+    "name": "CA.exe",
+    "build": "KR 00967",
+    "image_base": "0x400000",
+    "sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e",
+    "architecture": "x86"
+  },
+  "method": "read-only PE/REA IDA workflow; no Wine or Cargo",
+  "identity_limit": "This PE differs from the previously pinned KR static artifact. REA saw four procedures; target addresses were not recognized as functions, so new caller-level proof on this PE is unavailable.",
+  "observations": [
+    {"locator":"0xE5D3A0/0xE5DE9C/0xE5DCA9","claim":"OnPacket subtracts 0x14 and indexes the stage table; 203/204 indexes 183/184 hit the table fallback, whose sync path calls 0x115CB10; 306 bypasses via 0xE684E0.","confidence":"confirmed on reference KR artifact"},
+    {"locator":"0x115CBF0","claim":"Stage must equal E150F0(), which reads stage_context+0x1DF110; selector 0 falls through factory fallback and does not reach BasicMon init.","confidence":"confirmed on reference KR artifact"},
+    {"locator":"0x115E090/0x73C650","claim":"BasicMon selector 4 is required; raw+0/raw+2 are i16 coordinates guarded against -1; raw+0x14 is a definition key, with key 201 present for the two maps.","confidence":"confirmed on reference KR artifact"},
+    {"locator":"0xEA1EE0→0xEBA2D0→0x1013C00→0xF17BD0→0x73C4D0→0x73C790","claim":"Map-script factory and StageClear path create XML objects through 0x115D440→0x115DD30; the stage registry/script context must remain initialized after 121→153.","confidence":"confirmed on reference KR artifact"},
+    {"locator":"0x115D2E0","claim":"204 requires an existing object and a roster-matching slot; a match makes the object local.","confidence":"confirmed on reference KR artifact"},
+    {"locator":"0xB91F60","claim":"AI/action tick requires object vtable+0x18 nonzero and local-owner predicate 0x11656A0(object-0xB8)==0.","confidence":"confirmed on reference KR artifact"}
+  ],
+  "r8_diagnosis": "Received 203/204 proves no transport drop. class_selector=0 and raw=0 select no object, so 0x115E090 is skipped and no local tick can emit C->S 132/180.",
+  "r10_minimum": [
+    "After 153, send current stage, object id, slot, class_selector=4, valid coordinates, and raw+0x14=201.",
+    "Send 204 for the same object with the roster slot returned by the client-side slot lookup.",
+    "Preserve 121->153 stage/script/manager initialization; do not synthesize S->C 132/180."
+  ],
+  "unknowns": ["room_mode/script-manager pointer gate", "tile versus pixel coordinate unit", "exact timing and gameplay payload of C->S 132/180"],
+  "reproduction": "Static inspection only; target identity and limitations above must be retained in any r10 capture."
+}
