@@ -13,6 +13,7 @@ mod characters;
 pub mod choco_chat;
 pub mod custom_map_store;
 mod diagnostic59;
+pub mod f2_mode_evaluators;
 #[cfg(test)]
 mod f2_runtime_integration_tests;
 pub mod f3_monaction_relay;
