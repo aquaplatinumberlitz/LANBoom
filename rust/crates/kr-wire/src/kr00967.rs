@@ -16,6 +16,7 @@ pub mod f3_pve;
 pub mod f4_shop_mypage;
 mod f5_social;
 pub mod f6_events;
+pub mod f6_triggers;
 pub mod inventory;
 mod player;
 mod room;
