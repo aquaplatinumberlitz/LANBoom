@@ -593,3 +593,36 @@ fn timed_stage_event_checks_millisecond_overflow_for_both_fields() {
         assert_eq!(TimedStageEventCandidate::decode(&body), Err(second_error));
     }
 }
+
+fn hex_bytes(hex: &str) -> Vec<u8> {
+    assert_eq!(hex.len() % 2, 0);
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+#[test]
+fn mon_action_step_132_decodes_r10_mongolem01_live_vectors() {
+    let kind0_raw = hex_bytes("96ca62aca568a569a57af1a43cf8fbaf3ffaf3ae62a5fabf32f3951d6b");
+    let kind0 = MonActionStep132Candidate::decode(&kind0_raw).unwrap();
+    assert_eq!(kind0.session_or_owner, 12_601);
+    assert_eq!(kind0.object_id, 1);
+    match &kind0.payload {
+        MonActionStep132Payload::Kind0(bytes) => assert_eq!(bytes.len(), 19),
+        other => panic!("expected Kind0, got {other:?}"),
+    }
+    assert_eq!(kind0.encode().unwrap(), kind0_raw);
+
+    let kind1_raw = hex_bytes("96ca62aca568a56853");
+    let kind1 = MonActionStep132Candidate::decode(&kind1_raw).unwrap();
+    assert_eq!(
+        kind1,
+        MonActionStep132Candidate {
+            session_or_owner: 12_601,
+            object_id: 1,
+            payload: MonActionStep132Payload::Kind1(9),
+        }
+    );
+    assert_eq!(kind1.encode().unwrap(), kind1_raw);
+}
