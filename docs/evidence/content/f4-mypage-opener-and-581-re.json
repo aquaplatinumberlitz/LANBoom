@@ -1,0 +1,37 @@
+{
+  "schema": "kre.f4_mypage_opener_581_re.v1",
+  "task": "p368",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe",
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "method": "read-only objdump/pefile/capstone; no Wine/Cargo; IDB and PE unchanged"
+  },
+  "mypage": {
+    "dialog_chain": "0xDA2DD0 -> 0xD3C260 -> 0xD6BFF0",
+    "direct_calls": ["0xDA2E0B -> 0xD3C260", "0xD3C32D -> 0xD6BFF0"],
+    "da2dd0_direct_callers": [],
+    "d6bff0_guards": ["record+0x24 != 1", "record+0x24 != 2", "record+0x1C == 1", "0x6C97C0 == 0", "0x850D20 == 0"],
+    "s2c_opcode": "unknown",
+    "minimum_payload": "unknown",
+    "opcode_edges": "No dispatcher handler directly reaches dialog chain; S2C 69 reaches 0xD2F670 only.",
+    "flag_write_opcode": "unknown; no handler-level record+0x1C=1 edge connected to an opcode"
+  },
+  "c2s_581": {
+    "caller": "0xD6ECF6",
+    "function": "0x119CB90",
+    "opcode": 581,
+    "guard": "send iff 0x119D050(this) != [ebp+8]; equal skips send",
+    "writer": "0x14EBD90",
+    "body": "one u32 result from 0x119D050; mode 0 via 0x14A5BB0 writes big-endian",
+    "send": "0x1257E40 at 0x119CC02",
+    "s2c_dispatch": "0xD6BCFC entry 0xE1 -> default 0xD6B64C (CStage::OnPacket)",
+    "s2c_reader": "none dedicated; minimum payload unknown"
+  },
+  "limits": ["No runtime/capture/server acceptance", "MyPage record producer and 581 u32 meaning unknown"],
+  "cleanup": {"required": "test ! -e /tmp/ida-p368"},
+  "docs_sync": {"protocol": "new", "evidence": "new", "PLAN": "unchanged", "PROTOCOL": "unchanged", "RESEARCH": "unchanged"}
+}
