@@ -168,7 +168,9 @@ pub struct Room {
     fixed_teams: Vec<u8>,
     pub(crate) allow_coop_single_team_start: bool,
     pub(crate) emit_f3_monhost_132: bool,
-    f3_monhost_frames: usize,
+    pub(crate) emit_f3_spawn_203_204: bool,
+    f3_observed_frames: usize,
+    f3_spawn_payload_bytes: usize,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
@@ -194,7 +196,9 @@ impl Default for Room {
             fixed_teams: vec![0, 1],
             allow_coop_single_team_start: false,
             emit_f3_monhost_132: false,
-            f3_monhost_frames: 0,
+            emit_f3_spawn_203_204: false,
+            f3_observed_frames: 0,
+            f3_spawn_payload_bytes: 0,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
@@ -255,19 +259,71 @@ impl Room {
         }
         Ok(())
     }
-    pub fn observe_f3_monhost_frame(&mut self, key: Membership) -> io::Result<usize> {
+
+    pub fn set_emit_f3_spawn_203_204(&mut self, allow: bool) {
+        self.emit_f3_spawn_203_204 = allow;
+    }
+    pub fn emit_f3_spawn_203_204(&self) -> bool {
+        self.emit_f3_spawn_203_204
+    }
+    pub fn validate_emit_f3_spawn_203_204(&self) -> io::Result<()> {
+        if self.emit_f3_spawn_203_204 && !self.allow_coop_single_team_start {
+            return Err(io::Error::other(
+                "emit_f3_spawn_203_204 requires allow_coop_single_team_start",
+            ));
+        }
+        if self.emit_f3_spawn_203_204 && !self.player_round() {
+            return Err(io::Error::other(
+                "emit_f3_spawn_203_204 requires player_round",
+            ));
+        }
+        Ok(())
+    }
+
+    fn record_f3_frame(&mut self) -> Option<usize> {
         const FRAME_BUDGET: usize = 256;
+        if self.f3_observed_frames >= FRAME_BUDGET {
+            return None;
+        }
+        self.f3_observed_frames += 1;
+        Some(self.f3_observed_frames)
+    }
+
+    pub fn observe_f3_monhost_frame(&mut self, key: Membership) -> io::Result<usize> {
         if !self.emit_f3_monhost_132 {
             return Err(io::Error::other("F3 MonHost 132 is disabled"));
         }
         if !self.current(key) || !matches!(self.phase, Phase::Armed { .. }) {
             return Err(io::Error::other("F3 MonHost frame outside armed round"));
         }
-        if self.f3_monhost_frames >= FRAME_BUDGET {
-            return Err(io::Error::other("F3 MonHost frame budget exhausted"));
+        self.record_f3_frame()
+            .ok_or_else(|| io::Error::other("F3 MonHost frame budget exhausted"))
+    }
+
+    /// Observe opaque probe traffic from any current member without granting authority.
+    /// Stop recording at the per-round limits while keeping the session connected.
+    pub fn observe_f3_spawn_frame(
+        &mut self,
+        key: Membership,
+        payload_len: usize,
+    ) -> io::Result<Option<usize>> {
+        const BYTE_BUDGET: usize = 4096;
+        if !self.emit_f3_spawn_203_204 {
+            return Err(io::Error::other("F3 spawn probe is disabled"));
         }
-        self.f3_monhost_frames += 1;
-        Ok(self.f3_monhost_frames)
+        if !self.current(key) {
+            return Err(io::Error::other("stale F3 spawn probe membership"));
+        }
+        if !matches!(self.phase, Phase::Armed { .. })
+            || payload_len > BYTE_BUDGET - self.f3_spawn_payload_bytes
+        {
+            return Ok(None);
+        }
+        let frame = self.record_f3_frame();
+        if frame.is_some() {
+            self.f3_spawn_payload_bytes += payload_len;
+        }
+        Ok(frame)
     }
     pub fn set_player_round(&mut self) {
         self.round_roster = crate::rules::RoundRoster::Players;
@@ -677,6 +733,7 @@ impl Room {
         key: Membership,
         partner: Option<Membership>,
     ) -> io::Result<u64> {
+        self.validate_emit_f3_spawn_203_204()?;
         if partner.is_some_and(|p| p == key || p.connection != key.connection || !self.current(p)) {
             return Err(io::Error::other("stale local host roster"));
         }
@@ -718,7 +775,8 @@ impl Room {
         self.round = round;
         self.last_blast = None;
         self.script_events = 0;
-        self.f3_monhost_frames = 0;
+        self.f3_observed_frames = 0;
+        self.f3_spawn_payload_bytes = 0;
         self.participants = if self.player_round() {
             self.members
                 .values()

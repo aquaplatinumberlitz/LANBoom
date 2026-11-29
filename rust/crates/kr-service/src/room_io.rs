@@ -77,6 +77,9 @@ pub struct Config {
     /// Opt-in F3 MonHost authority emission and bounded MonAction observations.
     #[serde(default)]
     pub emit_f3_monhost_132: bool,
+    /// Opt-in r8 F3 spawn and delegation probe.
+    #[serde(default)]
+    pub(crate) emit_f3_spawn_203_204: bool,
 }
 impl Config {
     fn load_room_modes(&self) -> io::Result<Option<F2Modes>> {
@@ -466,6 +469,8 @@ pub struct Runtime {
     allow_coop_single_team_start: bool,
     #[cfg(not(test))]
     emit_f3_monhost_132: bool,
+    #[cfg(not(test))]
+    emit_f3_spawn_203_204: bool,
     relay: Option<crate::room_relay::Owner>,
     authenticated: Option<crate::authenticated_room_relay::Owner>,
     scope: Arc<()>,
@@ -548,6 +553,10 @@ fn err(s: &str) -> io::Error {
 }
 const F3_MONHOST_MAX_PAYLOAD: usize = 4096;
 
+fn is_f3_probe_opcode(opcode: u32) -> bool {
+    matches!(opcode, 132 | 180 | 203..=205 | 306)
+}
+
 fn f3_monhost_132() -> io::Result<Reply> {
     use kr_wire::kr00967::f3_pve::{MonActionStep132Candidate, MonActionStep132Payload};
 
@@ -560,6 +569,37 @@ fn f3_monhost_132() -> io::Result<Reply> {
     .map_err(io::Error::other)?;
     Ok(packet(132, body))
 }
+
+fn f3_spawn_203_204() -> io::Result<[Reply; 2]> {
+    use wire::f3_monaction::{MonActionDelegationCandidate, SpawnMonsterCandidate};
+
+    fn probe_packet(opcode: u32, mut body: Vec<u8>) -> Reply {
+        for byte in &mut body {
+            *byte ^= 0x5a;
+        }
+        packet(opcode, body)
+    }
+
+    let spawn = SpawnMonsterCandidate::new(1, 1, 0, 0, [0; 28]);
+    let delegation = MonActionDelegationCandidate::new(MonActionDelegationCandidate::OPCODE, 1, 0)
+        .map_err(io::Error::other)?;
+
+    // The r8 probe uses flat XOR over the logical little-endian fields.
+    // The candidate codecs' encode() methods use different KR field masks.
+    let mut spawn_body = Vec::with_capacity(34);
+    spawn_body.push(spawn.stage);
+    spawn_body.extend(spawn.object_id.to_le_bytes());
+    spawn_body.push(spawn.owner_slot);
+    spawn_body.extend(spawn.class_selector.to_le_bytes());
+    spawn_body.extend(spawn.raw);
+    let [lo, hi] = delegation.object_id.to_le_bytes();
+    let delegation_body = vec![lo, hi, delegation.owner_slot];
+    Ok([
+        probe_packet(SpawnMonsterCandidate::OPCODE, spawn_body),
+        probe_packet(delegation.opcode, delegation_body),
+    ])
+}
+
 fn legacy_player_alias(id: u32) -> io::Result<&'static str> {
     match id {
         1 => Ok("player_A"),
@@ -590,6 +630,11 @@ pub fn load(
     if cfg.emit_f3_monhost_132 && !cfg.allow_coop_single_team_start {
         return Err(err(
             "emit_f3_monhost_132 requires allow_coop_single_team_start",
+        ));
+    }
+    if cfg.emit_f3_spawn_203_204 && !cfg.allow_coop_single_team_start {
+        return Err(err(
+            "emit_f3_spawn_203_204 requires allow_coop_single_team_start",
         ));
     }
     let f2_modes = cfg.load_room_modes()?;
@@ -833,6 +878,7 @@ pub fn load(
     };
     model.set_allow_coop_single_team_start(cfg.allow_coop_single_team_start);
     model.set_emit_f3_monhost_132(cfg.emit_f3_monhost_132);
+    model.set_emit_f3_spawn_203_204(cfg.emit_f3_spawn_203_204);
     Ok(Arc::new(Mutex::new(Runtime {
         maps,
         f2_modes,
@@ -846,6 +892,8 @@ pub fn load(
         allow_coop_single_team_start: cfg.allow_coop_single_team_start,
         #[cfg(not(test))]
         emit_f3_monhost_132: cfg.emit_f3_monhost_132,
+        #[cfg(not(test))]
+        emit_f3_spawn_203_204: cfg.emit_f3_spawn_203_204,
         relay: None,
         authenticated: None,
         scope: Arc::new(()),
@@ -895,6 +943,14 @@ pub(crate) fn fork(
         model.set_admission_capacity(capacity)?;
     }
     model.set_round_epochs(epochs)?;
+    let mut rules = source.rules;
+    rules.slot_allocation = rules::SlotAllocation::FirstVacant;
+    if let Some(profile) = &managed_round {
+        rules = profile.rules;
+        model.round_roster = rules.roster;
+    }
+    rules.player_choices = player_choices;
+    model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
         && !managed_round
             .as_ref()
@@ -909,14 +965,6 @@ pub(crate) fn fork(
     {
         return Err(err("emit_f3_monhost_132 requires player_round"));
     }
-    let mut rules = source.rules;
-    rules.slot_allocation = rules::SlotAllocation::FirstVacant;
-    if let Some(profile) = &managed_round {
-        rules = profile.rules;
-        model.round_roster = rules.roster;
-    }
-    rules.player_choices = player_choices;
-
     Ok(Arc::new(Mutex::new(Runtime {
         maps: source.maps.clone(),
         f2_modes: source.f2_modes.as_ref().map(|f2| F2Modes {
@@ -934,6 +982,8 @@ pub(crate) fn fork(
         allow_coop_single_team_start: model.allow_coop_single_team_start,
         #[cfg(not(test))]
         emit_f3_monhost_132: model.emit_f3_monhost_132,
+        #[cfg(not(test))]
+        emit_f3_spawn_203_204: model.emit_f3_spawn_203_204(),
         relay: None,
         authenticated: None,
         scope: Arc::new(()),
@@ -1137,6 +1187,17 @@ impl Runtime {
         #[cfg(test)]
         {
             self.model.emit_f3_monhost_132
+        }
+    }
+
+    fn emit_f3_spawn_203_204(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.emit_f3_spawn_203_204
+        }
+        #[cfg(test)]
+        {
+            self.model.emit_f3_spawn_203_204()
         }
     }
 
@@ -2047,6 +2108,7 @@ impl Session {
         relay_authority: Option<crate::account_bridge::RelayAuthority>,
     ) -> io::Result<Self> {
         let mut runtime = shared.lock().map_err(|_| err("room unavailable"))?;
+        runtime.model.validate_emit_f3_spawn_203_204()?;
         if runtime.channels.contains_key(&identity) {
             return Err(err("duplicate room channel"));
         }
@@ -2284,10 +2346,7 @@ impl Session {
                 | 172
                 | 202
                 | 228
-                | 132
-                | 180
-                | 204
-        )
+        ) || is_f3_probe_opcode(opcode)
     }
     pub fn valid(&self, batch: &Batch) -> bool {
         let Ok(r) = self.shared.lock() else {
@@ -2855,7 +2914,12 @@ impl Session {
         {
             return Err(err("managed room selection does not yet serve gameplay"));
         }
-        if r.f2_fences_packet(opcode) && Self::handles(opcode) {
+        let observe_f3_spawn = r.emit_f3_spawn_203_204() && is_f3_probe_opcode(opcode);
+        if r.f2_fences_packet(opcode)
+            && Self::handles(opcode)
+            && !observe_f3_spawn
+            && !matches!(opcode, 203 | 205 | 306)
+        {
             if matches!(opcode, 81 | 82) {
                 return Err(err("F2 runtime freezes admission during a round"));
             }
@@ -3538,6 +3602,10 @@ impl Session {
                         };
                         let key = crate::room::wire_key(round)?;
                         let monhost = r.emit_f3_monhost_132().then(f3_monhost_132).transpose()?;
+                        let spawn = r
+                            .emit_f3_spawn_203_204()
+                            .then(f3_spawn_203_204)
+                            .transpose()?;
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             effects.push((
                                 peer.key.identity,
@@ -3603,6 +3671,10 @@ impl Session {
                                     }),
                                 ),
                             )];
+                            if let Some([spawn, delegation]) = &spawn {
+                                packets.push(("spawn203".into(), spawn.clone()));
+                                packets.push(("monhost204".into(), delegation.clone()));
+                            }
                             if let Some(reply) = &monhost {
                                 packets.push(("monhost132".into(), reply.clone()));
                             }
@@ -3614,33 +3686,40 @@ impl Session {
                     }
                 }
             }
-            132 | 180 | 204 => {
+            opcode if is_f3_probe_opcode(opcode) => {
                 let member = r.member(self.identity, self.connection)?;
-                if !r.emit_f3_monhost_132() {
-                    return Err(err("native_stage_guard"));
-                }
-                if next.host != Some(member.key.identity) {
-                    return Err(err("F3 MonHost frame owner mismatch"));
-                }
-                if body.is_empty() || body.len() > F3_MONHOST_MAX_PAYLOAD {
-                    return Err(err("F3 MonHost payload bound"));
-                }
-                match opcode {
-                    132 => {
-                        kr_wire::kr00967::f3_pve::MonActionStep132Candidate::decode(body)
-                            .map_err(io::Error::other)?;
+                let frame = if observe_f3_spawn {
+                    let Some(frame) = next.observe_f3_spawn_frame(member.key, body.len())? else {
+                        return Ok(Observation::default());
+                    };
+                    frame
+                } else {
+                    if !r.emit_f3_monhost_132() || !matches!(opcode, 132 | 180 | 204) {
+                        return Err(err("native_stage_guard"));
                     }
-                    180 => {
-                        kr_wire::kr00967::f3_pve::MonActionStep180Candidate::decode(body)
-                            .map_err(io::Error::other)?;
+                    if next.host != Some(member.key.identity) {
+                        return Err(err("F3 MonHost frame owner mismatch"));
                     }
-                    204 => {
-                        kr_wire::kr00967::f3_pve::MonActionDelegationCandidate::decode(body)
-                            .map_err(io::Error::other)?;
+                    if body.is_empty() || body.len() > F3_MONHOST_MAX_PAYLOAD {
+                        return Err(err("F3 MonHost payload bound"));
                     }
-                    _ => unreachable!("F3 MonHost opcode arm is bounded"),
-                }
-                let frame = next.observe_f3_monhost_frame(member.key)?;
+                    match opcode {
+                        132 => {
+                            wire::f3_pve::MonActionStep132Candidate::decode(body)
+                                .map_err(io::Error::other)?;
+                        }
+                        180 => {
+                            wire::f3_pve::MonActionStep180Candidate::decode(body)
+                                .map_err(io::Error::other)?;
+                        }
+                        204 => {
+                            wire::f3_pve::MonActionDelegationCandidate::decode(body)
+                                .map_err(io::Error::other)?;
+                        }
+                        _ => unreachable!("F3 MonHost opcode arm is bounded"),
+                    }
+                    next.observe_f3_monhost_frame(member.key)?
+                };
                 f3_monhost = Some(F3MonhostObservation {
                     opcode,
                     payload_len: body.len(),
@@ -5020,6 +5099,144 @@ mod tests {
     }
 
     #[test]
+    fn f3_spawn_config_defaults_off_and_requires_a_player_round_profile() {
+        let cfg: Config =
+            serde_json::from_value(serde_json::json!({"title": "Probe", "packets": {}})).unwrap();
+        assert!(!cfg.emit_f3_spawn_203_204);
+        let cfg: Config = serde_json::from_value(serde_json::json!({
+            "title": "Probe",
+            "packets": {},
+            "emit_f3_spawn_203_204": true,
+        }))
+        .unwrap();
+        let error = load(&cfg, &HashMap::new(), false).err().unwrap();
+        assert_eq!(
+            error.to_string(),
+            "emit_f3_spawn_203_204 requires allow_coop_single_team_start",
+        );
+
+        let prototype = registry_foundation_tests::empty(0x63);
+        {
+            let mut runtime = prototype.lock().unwrap();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.model.set_emit_f3_spawn_203_204(true);
+        }
+        let key = crate::room_registry::RoomKey {
+            session: 1,
+            id: crate::room_registry::RoomId(1),
+            generation: 1,
+        };
+        let error = fork(
+            &prototype,
+            key,
+            Arc::new(crate::round_epochs::RoundEpochs::default()),
+            None,
+            false,
+            None,
+        )
+        .err()
+        .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "emit_f3_spawn_203_204 requires player_round",
+        );
+    }
+
+    #[test]
+    fn f3_round_armed_batch_keeps_spawn_and_monhost_emissions_independent() {
+        let mut expected_spawn = [0x5a; 34];
+        expected_spawn[..2].fill(0x5b);
+
+        for (spawn, monhost, expected_opcodes) in [
+            (false, false, &[153][..]),
+            (false, true, &[153, 132]),
+            (true, false, &[153, 203, 204]),
+            (true, true, &[153, 203, 204, 132]),
+        ] {
+            let shared = registry_foundation_tests::empty(0x63);
+            {
+                let mut runtime = shared.lock().unwrap();
+                runtime.model.set_player_round();
+                runtime.model.set_allow_coop_single_team_start(true);
+                runtime.model.set_emit_f3_spawn_203_204(spawn);
+                runtime.model.set_emit_f3_monhost_132(monhost);
+                runtime.bodies.extend([
+                    (Template::Go197, vec![0; 14]),
+                    (Template::Play196, vec![0; 7]),
+                    (Template::Peer153, vec![0; 35]),
+                ]);
+            }
+            let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+            let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+            let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+            {
+                let mut r = shared.lock().unwrap();
+                let a = r.model.enter(1, 11, true).unwrap();
+                let b = r.model.enter(2, 22, false).unwrap();
+                r.model.setup(a).unwrap();
+                r.model.setup(b).unwrap();
+                r.model.ready(b).unwrap();
+                r.model.begin(a).unwrap();
+            }
+            let mut loading = [0; 23];
+            loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+            host.packet(99, &loading).unwrap();
+            assert!(host.inbox.try_recv().is_err() && guest.inbox.try_recv().is_err());
+            loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+            guest.packet(99, &loading).unwrap();
+
+            for session in [&mut host, &mut guest] {
+                for opcode in [197, 196] {
+                    let batch = session.inbox.try_recv().unwrap();
+                    assert_eq!(batch.packets[0].1.opcode, opcode);
+                }
+                let batch = session.inbox.try_recv().unwrap();
+                assert!(
+                    batch
+                        .packets
+                        .iter()
+                        .map(|(_, reply)| reply.opcode)
+                        .eq(expected_opcodes.iter().copied())
+                );
+                for (_, reply) in batch.packets {
+                    let expected: &[u8] = match reply.opcode {
+                        203 => &expected_spawn,
+                        204 => &[0x5b, 0x5a, 0x5a],
+                        _ => continue,
+                    };
+                    let encoded = wire::encode(reply.opcode, &reply.payload, 31).unwrap();
+                    let packet = decode(&encoded, 31).unwrap();
+                    assert_eq!(packet.opcode, reply.opcode);
+                    assert_eq!(packet.payload, expected);
+                }
+            }
+            if spawn {
+                for (index, opcode) in [132, 180, 203, 204, 205, 306].into_iter().enumerate() {
+                    assert!(Session::handles(opcode));
+                    let observation = guest.packet(opcode, &[0x5a]).unwrap();
+                    assert_eq!(
+                        observation.f3_monhost,
+                        Some(F3MonhostObservation {
+                            opcode,
+                            payload_len: 1,
+                            frame: index + 1,
+                        }),
+                    );
+                }
+                let excess = guest.packet(306, &[0; 4096]).unwrap();
+                assert!(excess.f3_monhost.is_none() && guest.channel_current());
+            } else {
+                assert!(guest.packet(203, &[0x5a]).is_err());
+                assert_eq!(
+                    host.packet(132, &f3_monhost_132().unwrap().payload).is_ok(),
+                    monhost
+                );
+            }
+            shared.lock().unwrap().channels.clear();
+        }
+    }
+
+    #[test]
     fn outcome_queue_failure_is_atomic_and_old_refresh_cannot_open_new_round() {
         use crate::life::Report;
         use kr_wire::write_uint;
@@ -5095,6 +5312,8 @@ mod tests {
             managed_round: None,
             #[cfg(not(test))]
             allow_coop_single_team_start: false,
+            #[cfg(not(test))]
+            emit_f3_spawn_203_204: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5235,6 +5454,8 @@ mod tests {
             managed_round: None,
             #[cfg(not(test))]
             allow_coop_single_team_start: false,
+            #[cfg(not(test))]
+            emit_f3_spawn_203_204: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5508,6 +5729,8 @@ mod four_abort_tests {
             managed_round: None,
             #[cfg(not(test))]
             allow_coop_single_team_start: false,
+            #[cfg(not(test))]
+            emit_f3_spawn_203_204: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -5818,6 +6041,8 @@ mod ninth_probe_tests {
             managed_round: None,
             #[cfg(not(test))]
             allow_coop_single_team_start: false,
+            #[cfg(not(test))]
+            emit_f3_spawn_203_204: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
@@ -6008,6 +6233,8 @@ pub(crate) mod registry_foundation_tests {
             managed_round: None,
             #[cfg(not(test))]
             allow_coop_single_team_start: false,
+            #[cfg(not(test))]
+            emit_f3_spawn_203_204: false,
             relay: None,
             authenticated: None,
             scope: Arc::new(()),
