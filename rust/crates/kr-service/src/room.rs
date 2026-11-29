@@ -466,14 +466,15 @@ impl Room {
         zero > 0 && zero == one && zero + one == self.round_size()
     }
     pub(crate) fn coop_single_team_round_active(&self) -> bool {
-        self.allow_coop_single_team_start
-            && self.player_round()
-            && self.members.len() >= 2
-            && self.members.values().all(|member| member.team == 0)
-            && self
-                .members
-                .values()
-                .all(|member| member.life.death.is_none())
+        if !(self.allow_coop_single_team_start && self.player_round()) {
+            return false;
+        }
+        // Keep single-team co-op rounds shielded from two-team PvP outcome checks
+        // even after a co-op participant dies or departs mid-round.
+        if !self.participants.is_empty() {
+            return self.participants.values().all(|p| p.member.team == 0);
+        }
+        self.members.len() >= 2 && self.members.values().all(|member| member.team == 0)
     }
 
     pub fn current(&self, key: Membership) -> bool {
@@ -1691,6 +1692,7 @@ mod player_round_tests {
 mod coop_single_team_start_tests {
     use super::*;
     use crate::rules::SlotAllocation;
+    use std::time::Instant;
 
     fn player_room(allow: bool) -> (Room, Membership, Membership) {
         let mut room = Room::with_allocation(2, SlotAllocation::FirstVacant).unwrap();
@@ -1718,6 +1720,33 @@ mod coop_single_team_start_tests {
         let round = room.begin(host).unwrap();
         assert!(!room.ack(host, round).unwrap());
         assert!(room.ack(guest, round).unwrap());
+        assert_eq!(room.phase, Phase::Armed { round });
+        assert!(room.coop_single_team_round_active());
+
+        let now = Instant::now();
+        for (subtype, tick, at) in [
+            (17, 1, now - std::time::Duration::from_secs(1)),
+            (19, 2, now),
+        ] {
+            let report = crate::life::Report {
+                subtype,
+                slot: 0,
+                tick,
+                digest: format!("coop-{subtype}:{tick}"),
+                forward: None,
+            };
+            assert!(
+                room.members
+                    .get_mut(&host.identity)
+                    .unwrap()
+                    .life
+                    .apply(0, &report, at, None)
+                    .accepted
+            );
+        }
+        assert!(room.coop_single_team_round_active());
+
+        room.depart_player(guest, now).unwrap();
         assert_eq!(room.phase, Phase::Armed { round });
         assert!(room.coop_single_team_round_active());
     }

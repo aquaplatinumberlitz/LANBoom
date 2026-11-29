@@ -626,3 +626,18 @@ fn mon_action_step_132_decodes_r10_mongolem01_live_vectors() {
     );
     assert_eq!(kind1.encode().unwrap(), kind1_raw);
 }
+
+#[test]
+fn mon_action_step_132_decodes_r11_snowbear07_live_vector() {
+    let raw = hex_bytes("96ca62aca568a5685b");
+    let decoded = MonActionStep132Candidate::decode(&raw).unwrap();
+    assert_eq!(
+        decoded,
+        MonActionStep132Candidate {
+            session_or_owner: 12_601,
+            object_id: 1,
+            payload: MonActionStep132Payload::Kind1(1),
+        }
+    );
+    assert_eq!(decoded.encode().unwrap(), raw);
+}
