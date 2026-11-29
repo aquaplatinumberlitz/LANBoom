@@ -1,0 +1,86 @@
+{
+  "schema": "kre.f4_shop_catalog_readiness_re.v1",
+  "task": "p403",
+  "source": "static_re",
+  "status": "confirmed",
+  "scope": "Static PE disassembly of CShopStageNew catalog readiness gate (0x0119D9B0), CCommonStage::OnPacket Shop handlers S->C 64/231/65/406, CRecvPacket +0x5c CMemoryStream wire framing (0x014EB430/0x014EAB40/0x014E9560), and KR 00967 local ssi1 adler32(0, inner) stream checksums.",
+  "artifacts": {
+    "unpacked_client_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000"
+  },
+  "shop_readiness": {
+    "singleton_getter_va": "0x0054BDB0",
+    "singleton_global_va": "0x019D8A54",
+    "refresh_caller_va": "0x0104DE20",
+    "readiness_gate_call_va": "0x0104DE68",
+    "readiness_gate_va": "0x0119D9B0",
+    "clear_ui_call_va": "0x010656E0",
+    "required_nonzero_flags": [
+      {"offset": "0x18", "meaning": "fxstock items loaded", "local_set_va": "0x011B371D", "s2c_set_va": "0x0119C08C"},
+      {"offset": "0x1c", "meaning": "stringtable.ini loaded", "s2c_set_va": "0x0119C24E"},
+      {"offset": "0x20", "meaning": "packagemap.ini loaded", "s2c_set_va": "0x0119C407"}
+    ],
+    "optional_product_flag": {"offset": "0x24", "meaning": "product.ini loaded", "s2c_set_va": "0x0119C569"}
+  },
+  "handlers": {
+    "s2c_64_stock": {
+      "opcode": 64,
+      "dispatcher_site_va": "0x00D68F23",
+      "handler_va": "0x0119BEB0",
+      "item_parser_va": "0x011B3780",
+      "local_loader_va": "0x011B35E0",
+      "wipe_on_mismatch_va": "0x011A2F40",
+      "cache_file": "fxstock%d.ini",
+      "trigger_c2s_opcode": 521,
+      "trigger_check_va": "0x0119C8F0"
+    },
+    "s2c_231_stringtable": {
+      "opcode": 231,
+      "dispatcher_site_va": "0x00D68F43",
+      "wrapper_va": "0x00D6D270",
+      "handler_va": "0x0119C130",
+      "cache_file": "stringtable.ini",
+      "trigger_c2s_opcode": 523,
+      "trigger_check_va": "0x0119CAA0",
+      "version_getter_va": "0x0119CFB0"
+    },
+    "s2c_65_packagemap": {
+      "opcode": 65,
+      "dispatcher_site_va": "0x00D690B9",
+      "wrapper_va": "0x00D6D980",
+      "handler_va": "0x0119C2D0",
+      "cache_file": "packagemap.ini",
+      "trigger_c2s_opcode": 501,
+      "trigger_check_va": "0x0119C9B0",
+      "version_getter_va": "0x0119D030"
+    },
+    "s2c_406_product": {
+      "opcode": 406,
+      "dispatcher_site_va": "0x00D68F55",
+      "wrapper_va": "0x00D6D2F0",
+      "handler_va": "0x0119C460",
+      "cache_file": "product.ini",
+      "trigger_c2s_opcode": 581,
+      "trigger_check_va": "0x0119CB90"
+    }
+  },
+  "memory_stream_wire": {
+    "vtable_slot_0x5c_va": "0x014EB410",
+    "inner_reader_va": "0x014EB430",
+    "blob_loader_va": "0x014EAB40",
+    "stream_init_va": "0x014E9560",
+    "checksum_getter_va": "0x014EA760",
+    "checksum_offset": "0x14",
+    "adler32_va": "0x00405E70",
+    "adler32_seed": 0,
+    "min_outer_len": 6,
+    "magic_byte": "0x18"
+  },
+  "kr00967_local_cache": [
+    {"file": "fxstock0.ini", "count": 2500, "file_header_crc": "0xdfaec020", "stream_checksum": "0x0432be8b"},
+    {"file": "fxstock1.ini", "count": 2500, "file_header_crc": "0xf3009de5", "stream_checksum": "0xf57e9cc9"},
+    {"file": "fxstock2.ini", "count": 2500, "file_header_crc": "0x1442f6f2", "stream_checksum": "0xa277f5ea"},
+    {"file": "fxstock3.ini", "count": 665, "file_header_crc": "0xd4595834", "stream_checksum": "0x15f857d9"},
+    {"file": "packagemap.ini", "count": 2508, "file_header_crc": "0x9d195d81", "stream_checksum": "0xfb225c8c"}
+  ]
+}
