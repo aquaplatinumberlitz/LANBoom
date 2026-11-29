@@ -205,6 +205,7 @@ impl F2InRoundBridge {
         }
     }
 
+    #[allow(dead_code)]
     pub(crate) fn with_runtime(mode: SpecialMode, runtime: Runtime) -> Self {
         Self {
             mode,
@@ -237,6 +238,7 @@ impl F2InRoundBridge {
     }
 
     /// Install the same round in the wrapped room-mode runtime and bridge.
+    #[allow(dead_code)]
     pub(crate) fn start_runtime_round(
         &mut self,
         id: u64,
