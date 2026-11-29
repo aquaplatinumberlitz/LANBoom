@@ -2,7 +2,11 @@
 //! Wire adapters reference CP028/034/035/229/230; no gameplay is implemented here.
 //! Generation arguments fence internal work; raw585/99 lack a measured visit/round token.
 //! Passing a current generation cannot prove an old wire ACK was rejected.
+mod f2_special;
+
 use crate::rules::SlotAllocation;
+pub use f2_special::F2SpecialResult;
+pub(crate) use f2_special::is_f2_inround_opcode;
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
@@ -171,6 +175,8 @@ pub struct Room {
     pub(crate) emit_f3_spawn_203_204: bool,
     f3_observed_frames: usize,
     f3_spawn_payload_bytes: usize,
+    enable_f2_special_mode_authority: bool,
+    f2_special: Option<f2_special::F2SpecialRound>,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
@@ -199,6 +205,8 @@ impl Default for Room {
             emit_f3_spawn_203_204: false,
             f3_observed_frames: 0,
             f3_spawn_payload_bytes: 0,
+            enable_f2_special_mode_authority: false,
+            f2_special: None,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
@@ -327,6 +335,23 @@ impl Room {
     }
     pub fn set_player_round(&mut self) {
         self.round_roster = crate::rules::RoundRoster::Players;
+    }
+    pub fn set_enable_f2_special_mode_authority(&mut self, enabled: bool) {
+        self.enable_f2_special_mode_authority = enabled;
+        if !enabled {
+            self.f2_special = None;
+        }
+    }
+    pub fn enable_f2_special_mode_authority(&self) -> bool {
+        self.enable_f2_special_mode_authority
+    }
+    pub fn validate_enable_f2_special_mode_authority(&self) -> io::Result<()> {
+        if self.enable_f2_special_mode_authority && !self.player_round() {
+            return Err(io::Error::other(
+                "enable_f2_special_mode_authority requires player_round",
+            ));
+        }
+        Ok(())
     }
     pub(crate) fn set_admission_capacity(&mut self, capacity: usize) -> io::Result<()> {
         if !(2..=self.capacity).contains(&capacity)
@@ -715,6 +740,7 @@ impl Room {
         }
         self.bombs.finish();
         self.participants.clear();
+        self.f2_special = None;
         if let Some(terrain) = &mut self.terrain {
             terrain.finish();
         }
@@ -734,6 +760,7 @@ impl Room {
         partner: Option<Membership>,
     ) -> io::Result<u64> {
         self.validate_emit_f3_spawn_203_204()?;
+        self.validate_enable_f2_special_mode_authority()?;
         if partner.is_some_and(|p| p == key || p.connection != key.connection || !self.current(p)) {
             return Err(io::Error::other("stale local host roster"));
         }
@@ -888,6 +915,9 @@ impl Room {
                 self.phase = Phase::Idle;
             }
         }
+        if self.phase == Phase::Idle {
+            self.f2_special = None;
+        }
         Ok(round)
     }
     pub(crate) fn departure_pending(&self) -> bool {
@@ -1004,6 +1034,7 @@ impl Room {
         }
         if refreshed.len() == self.members.len() {
             self.aborted = Some((round, self.members.values().map(|m| m.key).collect()));
+            self.f2_special = None;
             self.phase = Phase::Idle;
         }
         Ok(())

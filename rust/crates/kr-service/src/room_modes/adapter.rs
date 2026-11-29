@@ -119,8 +119,34 @@ pub(crate) struct RoundView {
 struct PlayerView {
     slot: u8,
     team: u8,
-    life: Life,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    life: Option<Life>,
     team_score: Option<u32>,
+}
+
+impl RoundView {
+    pub(crate) fn special_probe<'a>(
+        round: u64,
+        winner: u8,
+        members: impl Iterator<Item = &'a Member>,
+    ) -> Self {
+        let mut players: Vec<_> = members
+            .map(|member| PlayerView {
+                slot: member.slot,
+                team: member.team,
+                life: None,
+                team_score: None,
+            })
+            .collect();
+        players.sort_unstable_by_key(|player| player.slot);
+        Self {
+            round,
+            replay: false,
+            outcome: Outcome::Winner(winner),
+            players,
+            bomb: None,
+        }
+    }
 }
 
 /// Staged with its packet batch so a failed reservation cannot consume an event.
@@ -193,10 +219,11 @@ impl RoomMode {
                 Ok(PlayerView {
                     slot,
                     team,
-                    life: self
-                        .0
-                        .life(slot)
-                        .ok_or_else(|| io::Error::other("stale F2 roster"))?,
+                    life: Some(
+                        self.0
+                            .life(slot)
+                            .ok_or_else(|| io::Error::other("stale F2 roster"))?,
+                    ),
                     team_score: self.0.score(team),
                 })
             })

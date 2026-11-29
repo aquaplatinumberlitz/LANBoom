@@ -286,6 +286,19 @@ pub fn load_config(path: &Path) -> io::Result<Validated> {
         .map(|local| load_lobby(local, 1, b"KRLocal"))
         .transpose()?;
     let bound = if let Some(two) = &config.diagnostic_two_lobby {
+        if two
+            .fixed_room
+            .as_ref()
+            .is_some_and(|room| room.enable_f2_special_mode_authority)
+            && two
+                .managed_rooms
+                .as_ref()
+                .is_none_or(|rooms| rooms.player_round.is_none())
+        {
+            return Err(io::Error::other(
+                "enable_f2_special_mode_authority requires player_round",
+            ));
+        }
         let ninth_probe = two
             .fixed_room
             .as_ref()
@@ -926,14 +939,16 @@ async fn local_lobby_connection(
                 continue;
             }
             if let Some(session) = &room_session
-                && room_io::Session::handles(packet.opcode)
+                && session.handles_room_packet(packet.opcode)
             {
                 tokio::select! {_=stop.changed()=>return Ok(()),value=session.wait_journal()=>value?};
                 if let Some(account) = &mut account {
                     // Current room commands are activity. Literal opaque79 is
                     // observations79/59 must not extend account idle expiry.
                     // No lock crosses DB await; Session rechecks membership.
-                    tokio::select! { _=stop.changed()=>return Ok(()), value=account.authorize(!matches!(packet.opcode, 79 | 59))=>value? };
+                    let activity = !matches!(packet.opcode, 79 | 59)
+                        && !room::is_f2_inround_opcode(packet.opcode);
+                    tokio::select! { _=stop.changed()=>return Ok(()), value=account.authorize(activity)=>value? };
                 }
                 if packet.opcode == 99 {
                     tokio::select! { _=stop.changed()=>return Ok(()), value=session.wait_peer_ready()=>value? };
