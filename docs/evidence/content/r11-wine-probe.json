@@ -1,0 +1,98 @@
+{
+  "schema": "kre.r11_wine_probe.v1",
+  "task": "f2f3-f4-probe-r11",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine observations from KR 00967 CA.exe on f2f3-f4-probe-r11; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r11",
+    "git_head": "748268459461dee718f45fab6a8d5ca90a25dbcc",
+    "kr_service_sha256": "68a64d59164bc9d8bca67ecd16b645cab7cb42d92d3f2872ca96c11ac350dbc1",
+    "merged_main": {
+      "head": "74826845",
+      "prs": "#950-#951",
+      "named": [
+        "#950 p376 Wine r10 docs and tracker sync",
+        "#951 p377 MonActionStep132Candidate r10 decode vectors and room_io host->peer S->C 132 relay"
+      ]
+    }
+  },
+  "run1": {
+    "id": "r11-f3-mongolem-relay",
+    "map": "MonGolem01",
+    "flags": [
+      "allow_coop_single_team_start=true",
+      "emit_f3_spawn_203_204=true",
+      "diagnostic_coop_room_mode=14",
+      "table_game_type=108",
+      "pass_c2s_132=true",
+      "active_keys=true"
+    ],
+    "tcp_frames": 218,
+    "normalized_events": 227,
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "relay_132": {
+      "c2s_count": 6,
+      "s2c_count": 6,
+      "body_lens": [29, 9],
+      "samples": [
+        {"bytes": 29, "body_hex": "96ca62aca568a569a57af1a43cf8fbaf3ffaf3ae62a5fabf32f3951d6b"},
+        {"bytes": 9, "body_hex": "96ca62aca568a56853"}
+      ]
+    },
+    "combat_disconnect": {
+      "c2s_122": {"bytes": 17, "body_hex": "6935ac6aa565a56896ca5391a596ca5395", "row": 12, "column": 1, "reason": 4},
+      "host_guard": "room_request opcode=122 (map report122 disabled)",
+      "guest_guard": "room_poll poll_stage=tick (rank175_players requires teams.len() >= 2 after members.len() < 2)"
+    }
+  },
+  "run2": {
+    "id": "r11-f3-snowbear-g146",
+    "map": "MonSnowBear07",
+    "flags": [
+      "allow_coop_single_team_start=true",
+      "emit_f3_spawn_203_204=true",
+      "diagnostic_coop_room_mode=14",
+      "table_game_type=146",
+      "pass_c2s_132=true"
+    ],
+    "tcp_frames": 177,
+    "normalized_events": 187,
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "s2c_203": {
+      "bytes": 34,
+      "body_hex": "5aa5685aa56d0400040000000000000000000000000000000000c900000000000000",
+      "logical": {"stage": 0, "object_id": 1, "owner_slot": 0, "class_selector": 4, "x": 4, "y": 4, "definition_key": 201}
+    },
+    "s2c_204": {"bytes": 3, "body_hex": "a5685a", "logical": {"object_id": 1, "owner_slot": 0}},
+    "relay_132": {
+      "c2s_count": 4,
+      "s2c_count": 4,
+      "body_lens": [9],
+      "samples": [
+        {"bytes": 9, "body_hex": "96ca62aca568a5685b", "logical": {"session_or_owner": 12601, "object_id": 1, "kind": 1, "subtype": 1}}
+      ]
+    },
+    "observed_effect": {"visual_penguins": 4, "disconnects": 0}
+  },
+  "run3": {
+    "id": "r11-f2-coloring-g149",
+    "map": "Coloring01",
+    "flags": [
+      "enable_f2_special_mode_authority=true",
+      "table_game_type=149",
+      "skip_map0_select=true",
+      "active_keys=true"
+    ],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "observed_ui": ["two_team_buttons_red_blue", "creator_map_button", "original_map_button"],
+    "failure_point": "r1-ready guest click Blue team sent C->S 97 (1B) rejected by room_request opcode=97 (stream_id=8)"
+  },
+  "limits": [
+    "No original KR server authority or CustomMap/Shop/F3 combat acceptance is inferred.",
+    "C->S 122 on MonGolem01 and C->S 97 on Coloring01 game_type=149 caused stream disconnects pending r12 fixes."
+  ]
+}
