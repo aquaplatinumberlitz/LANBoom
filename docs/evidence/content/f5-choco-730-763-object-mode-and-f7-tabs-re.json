@@ -1,0 +1,89 @@
+{
+  "schema": "kre.p387_f5_choco_object_mode_and_f7_tabs_re.v1",
+  "task": "p387",
+  "source": "static_re",
+  "status": "confirmed",
+  "scope": "Static PE reverse engineering of unpacked KR 00967 client (F5 CHOCO 730/763/259 mode=200 header dispatch, F7 CustomMap sub=8/11/14 -> 26/29/33 wire codecs, and fxdynmapinfo.ssd game_type mapping for F2 r15 candidates); runtime acceptance remains pending until r15 Wine probes.",
+  "artifacts": {
+    "unpacked_client_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000",
+    "fxdynmapinfo_decompressed_bytes": 84351,
+    "fxdynmapinfo_row_count": 1090
+  },
+  "f5_choco_object_mode": {
+    "dispatcher_va": "0x0098A4E0",
+    "s2c_opcode": 730,
+    "c2s_send_opcode": 763,
+    "c2s_team_send_opcode": 259,
+    "jump_table_va": "0x0098A5B4",
+    "subtype_count": 8,
+    "object_reader_va": "0x014EBBA0",
+    "object_writer_va": "0x014EBFC0",
+    "team_writer_va": "0x014EC6E0",
+    "header_mode": 200,
+    "subtype_location": "header[9..13] (u32 LE), read via vtable[+4]",
+    "handlers": [
+      {"recv_sub": 0, "handler_va": "0x0098A620", "ctor_va": "0x004D6720", "vtable": "0x016EE320", "rtti": "P_RES_CHOCO_EVENT", "reads_mode_200": true, "send_opcode": null},
+      {"recv_sub": 1, "handler_va": "0x0098A670", "reads_mode_200": false, "send_opcode": null},
+      {"recv_sub": 2, "handler_va": "0x0098A6C0", "reads_mode_200": false, "send_opcode": null},
+      {"recv_sub": 3, "handler_va": "0x0098A710", "ctor_va": "0x004D5E80", "vtable": "0x016EE2E4", "rtti": "P_CHOCO_CHATMSG", "reads_mode_200": true, "send_opcode": 763, "send_sub": 4},
+      {"recv_sub": 4, "handler_va": "0x0098A7F0", "ctor_va": "0x004D5FD0", "vtable": "0x016EE2F0", "rtti": "P_CHOCO_GUILDCHATMSG", "reads_mode_200": true, "send_opcode": 763, "send_sub": 5},
+      {"recv_sub": 5, "handler_va": "0x0098A8E0", "ctor_va": "0x004D6160", "vtable": "0x016EE2FC", "rtti": "P_CHOCO_SHOUTMSG", "reads_mode_200": true, "send_opcode": 763, "send_sub": 6},
+      {"recv_sub": 6, "handler_va": "0x0098A9D0", "ctor_va": "0x004D6430", "vtable": "0x016EE308", "rtti": "P_CHOCO_WHISPERMSG", "reads_mode_200": true, "send_opcode": 763, "send_sub": 7},
+      {"recv_sub": 7, "handler_va": "0x0098AAE0", "ctor_va": "0x004D6600", "vtable": "0x016EE314", "rtti": "P_CHOCO_TEAMCHATMSG", "reads_mode_200": true, "send_opcode": 259, "send_sub": null}
+    ]
+  },
+  "string_wire_codec": {
+    "write_str_slot": "0x014EC5E0 (+0x24) -> 0x014EC600 (+0x44)",
+    "write_u16_slot": "0x014EBD10 (+0x38)",
+    "read_str_fn": "0x014EBA90",
+    "mask_write_bytes": "0x014A5D40",
+    "unmask_read_bytes": "0x014A5C30",
+    "wire_layout": "masked_u16_len + xor_masked_bytes"
+  },
+  "f7_custommap_tabs": [
+    {
+      "c2s_sub": 8,
+      "c2s_rtti": "P_REQ_LOAD_GOOD_LIST",
+      "c2s_vtable": "0x016F33E4",
+      "c2s_write_va": "0x004D7BD0",
+      "c2s_read_va": "0x004D7C30",
+      "c2s_fields": ["u32", "u64", "str"],
+      "s2c_sub": 26,
+      "s2c_rtti": "P_RES_LOAD_GOOD_LIST",
+      "s2c_read_va": "0x004D7D80",
+      "s2c_empty_fields": ["u32", "str", "u16(0)"]
+    },
+    {
+      "c2s_sub": 11,
+      "c2s_rtti": "P_REQ_LOAD_SEARCH",
+      "c2s_vtable": "0x016F3404",
+      "c2s_write_va": "0x004D7E90",
+      "c2s_read_va": "0x004D7EE0",
+      "c2s_fields": ["str", "str"],
+      "s2c_sub": 29,
+      "s2c_rtti": "P_RES_LOAD_SEARCH",
+      "s2c_read_va": "0x004D8040",
+      "s2c_empty_fields": ["str", "u16(0)"]
+    },
+    {
+      "c2s_sub": 14,
+      "c2s_rtti": "P_REQ_LOAD_FESTA",
+      "c2s_vtable": "0x016F3444",
+      "c2s_write_va": "0x004D86E0",
+      "c2s_read_va": "0x004D86F0",
+      "c2s_fields": [],
+      "s2c_sub": 33,
+      "s2c_rtti": "P_RES_LOAD_FESTA",
+      "s2c_read_va": "0x004D8830",
+      "s2c_empty_fields": ["u16(0)", "u16(0)"],
+      "s2c_empty_bytes": 4
+    }
+  ],
+  "f2_r15_gametypes": [
+    {"map": "Wriggle01", "game_type": 242, "component_id": 5, "component": "CWriggleComponent", "in_fxdynmapinfo": true, "requires_room_mode_zero": true},
+    {"map": "Clover01", "game_type": 103, "component_id": 8, "component": "CCloverComponent", "in_fxdynmapinfo": true, "requires_room_mode_zero": true},
+    {"map": "Larva01", "game_type": 147, "component_id": 34, "component": "CLarvaComponent", "in_fxdynmapinfo": true, "requires_room_mode_zero": true},
+    {"map": "Rabbit01", "game_type": 245, "component_id": 4, "component": "CRabbitCatchComponent", "in_fxdynmapinfo": true, "requires_room_mode_zero": true}
+  ]
+}
