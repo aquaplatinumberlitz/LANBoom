@@ -7,19 +7,22 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `4de3c421`; đã merge `PR #952`–`#954`**:
-Wine r11 docs (`#952`), RE tĩnh component factory `0xEEF020` / `fxdynmapinfo.ssd` / `team97` `0xDD9DA0` (`#953`), và sửa F3
-`C→S 122` / `coop_single_team_round_active` `tick()` (`#954`).
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `dde449db`; đã merge `PR #952`–`#956`**:
+`p378`–`p380` + `p379` (`122`/co-op `tick()`), `p381` Wine r12 (`#955`), và **`p382` (`#956`: `team97` `{0,3,5,6}` + `C→S 268` opt-in)**.
 
-**Bundle r12 (`f2f3-f4-probe-r12`):** Build từ `4de3c421ded976c7feaa0096afdbbe75c6d66afc`; SHA-256 `kr-service`
-`0f623559c9e0e27d29ded1a347070148c10123ce8fcf4c89d7d61e4141d3893b`. Hoàn tất `4` lượt Wine r12 (`namespace_exit: 0`,
+**Bundle r12 (`f2f3-f4-probe-r12`, `4de3c421`):** `4/4` Wine r12 (`scratch_removed=true`): `MonGolem01:108` (`C→S 122`+`132` sống `25s`),
+`MonSnowBear07:146` (`4` chim cánh cụt + `132` sống `25s`), `Tomb12` (`크리에이터 맵 리스트` + `C→S 268`), Shop sạch `"상품준비중"`.
+Chi tiết: [record r12](protocol/r12-f3-combat-b4-custommap268-and-b1-shop-wine.md).
+
+**Bundle r13 (`f2f3-f4-probe-r13`):** Build từ `dde449dbf4bb2e82d8ac0bfb8717f99d880b7828`; SHA-256 `kr-service`
+`c195edfe3c72bab466fe0539996367b341112d80aa7108ecfc5a14912d1d9139`. Hoàn tất Wine r13/r13b (`namespace_exit: 0`,
 `scratch_removed: true`):
-1. **`r12-f3-mongolem-combat` (`MonGolem01`, `mode=14, 108`):** `261` TCP (`273` events), `kr_f3_coop_probe_report.py --check` đạt;
-   CookieA đặt bom dính bóng nước (`HELP!`, `C→S 122`×1) và **sống hết `25s` giao tranh không ngắt** (`11` `C→S 132` → `12` `S→C 132` sang B, `203`/`204`/`582`).
-2. **`r12-b4-custommap-chat` (`Tomb12`):** Click `(795, 502)` mở **`크리에이터 맵 리스트`**, gửi `C→S 266` (`12B`) rồi `C→S 268` (`5B`, chạm `native_stage_guard opcode=268`).
-3. **`f4-b1-shop-r12` (`Wine B1`, `F4_SHOP_BROWSE_PROBE=1`):** Đóng popup lộ Shop sạch (`"상품준비중"`, `Lucci 80`), chuyển tab `관심상품 : 0/40개`, giữ trọn chuỗi `573→20→521→746→501→523→505` + `mypage 69`.
-4. **`r12-f3-snowbear-combat` (`MonSnowBear07`, `mode=14, 146`):** `258` TCP (`271` events), `kr_f3_coop_probe_report.py --check` đạt;
-   cả A & B dính bóng tuyết (`HELP!`) cùng `4` chim cánh cụt **sống hết `25s` không ngắt** (`5` `C→S 132` → `6` `S→C 132` sang B).
+1. **`r13-f2-coloring-g149` (`Coloring01`, `gt=149`):** `173` TCP (`185` events); **Guest B `C→S 97 team=5` qua cửa, CookieA (Đỏ) vs
+   CookieB (Xanh) đánh sống trên `Coloring01` suốt `25s` không ngắt**.
+2. **`r13b-f2-zombie-g243` (`Zombie04`, `gt=243`):** `227` TCP (`239` events); `gt=243` khóa đội `[A]` (`team=0`), bật single-team start
+   đưa **2 player vào trận `Zombie04` (`118/127/142/158/159/170`, `HELP!`) suốt `25s` không ngắt**.
+3. **`r13b-b4-custommap268-chat-2` (`Tomb12`):** `native_tls_b4_f7_observed {opcode: 268, bytes: 5}` **chấp nhận sạch `0` ngắt**;
+   spinner `"확인중"` kéo dài `>6.8s` chờ `S→C 666` (`sub=0x13` `0x5a5590`) trước khi lộ nút `닫 기` `(796, 645)`.
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -34,8 +37,10 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** Mở `C→S 97` `team=5/6` (`0xDD9DA0`) cho `Coloring01:149` và `C→S 268` B4 F7, rồi đo Wine r13 (`Coloring01:149`, `크리에이터 맵`/chat, `Zombie04:243`). Chi tiết ở [record r12](protocol/r12-f3-combat-b4-custommap268-and-b1-shop-wine.md),
-[evidence r12](evidence/content/r12-wine-probe.json) và [RE mode/team97](protocol/f2f3f7-mode-gametype-and-team97-re.md).
+**Việc hiện hành:** Mở `COOP_DIAGNOSTIC_ROOM_MODES` (`6`/`36`), trả `S→C 666` (`sub=0x13`) cho `C→S 268` + thu chat phòng/sảnh,
+và RE gói catalog Shop (`380`/`534` tại `0x01072b10`) + MyPage `69`. Chi tiết r13 ở
+[record r13](protocol/r13-f2-coloring-zombie-and-b4-custommap-chat-wine.md) và
+[evidence r13](evidence/content/r13-wine-probe.json).
 
 <!-- dashboard-end -->
 

@@ -1,0 +1,100 @@
+{
+  "schema": "kre.r13_wine_probe.v1",
+  "task": "f2f3-f4-probe-r13",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r13/r13b observations from KR 00967 CA.exe on f2f3-f4-probe-r13; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r13",
+    "git_head": "dde449dbf4bb2e82d8ac0bfb8717f99d880b7828",
+    "kr_service_sha256": "c195edfe3c72bab466fe0539996367b341112d80aa7108ecfc5a14912d1d9139",
+    "merged_main": {
+      "head": "dde449db",
+      "prs": "#955-#956",
+      "named": [
+        "#955 p381 Wine r12 docs and tracker sync",
+        "#956 p382 team97 IDs 5/6 for Coloring01:149 and opt-in B4 CustomMap 268"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "id": "r13-f2-coloring-g149",
+      "map": "Coloring01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=149",
+        "enable_f2_special_mode_authority=true",
+        "active_keys=true"
+      ],
+      "tcp_frames": 173,
+      "normalized_events": 185,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "key_counts": {
+        "c2s_97": {"A": 0, "B": 1},
+        "c2s_118": {"A": 1, "B": 2},
+        "c2s_127": {"A": 5, "B": 18},
+        "c2s_142": {"A": 2, "B": 2},
+        "c2s_167": {"A": 4, "B": 2},
+        "c2s_190": {"A": 2, "B": 1},
+        "s2c_121": {"A": 1, "B": 1},
+        "s2c_158": {"A": 3, "B": 3},
+        "s2c_159": {"A": 3, "B": 3},
+        "s2c_170": {"A": 2, "B": 2},
+        "s2c_582": {"A": 1, "B": 1}
+      },
+      "observed_effect": {"team97_5_accepted": true, "red_vs_blue_arena": true, "disconnects": 0}
+    },
+    {
+      "id": "r13b-f2-zombie-g243",
+      "map": "Zombie04",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "table_game_type=243",
+        "allow_coop_single_team_start=true",
+        "coop_one_team=true",
+        "enable_f2_special_mode_authority=true",
+        "active_keys=true"
+      ],
+      "tcp_frames": 227,
+      "normalized_events": 239,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "key_counts": {
+        "c2s_118": {"A": 2, "B": 2},
+        "c2s_127": {"A": 37, "B": 37},
+        "c2s_142": {"A": 3, "B": 3},
+        "c2s_167": {"A": 2, "B": 2},
+        "c2s_190": {"A": 2, "B": 2},
+        "s2c_121": {"A": 1, "B": 1},
+        "s2c_158": {"A": 4, "B": 4},
+        "s2c_159": {"A": 4, "B": 4},
+        "s2c_170": {"A": 2, "B": 4},
+        "s2c_582": {"A": 1, "B": 1}
+      },
+      "observed_effect": {"team_a_locked_by_gt243": true, "help_bubble_combat": true, "disconnects": 0}
+    },
+    {
+      "id": "r13b-b4-custommap268-chat-2",
+      "map": "Tomb12",
+      "flags": ["enable_b4_live_probe=true", "b4_room_probe=true"],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "c2s_observed": [
+        {"opcode": 266, "bytes": 12, "body_hex": "96ca539596ca539596ca5395", "status": "accepted"},
+        {"opcode": 268, "bytes": 5, "body_hex": "96ca53955a", "event": "native_tls_b4_f7_observed", "status": "accepted"}
+      ],
+      "observed_effect": {
+        "dialog_opened": "크리에이터 맵 리스트",
+        "spinner_duration_gt_s": 6.8,
+        "close_button_1024": [796, 645],
+        "disconnects": 0
+      }
+    }
+  ],
+  "static_followups": {
+    "coop_diagnostic_room_modes_allowlist": [14, 16, 17, 19, 22, 32, 33, 39],
+    "shop_onpacket_va": "0x01072b10",
+    "shop_onpacket_notable_cases": {"380": "0x011e2650", "534": "0x011ceb70"},
+    "custom_map_list_s2c_666_sub13": "0x005a5590"
+  }
+}
