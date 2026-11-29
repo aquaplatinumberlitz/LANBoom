@@ -58,8 +58,24 @@ pub fn header_matches(captured: &[u8]) -> bool {
     normalized == HEADER
 }
 
+/// Object-mode flag carried in `header[1..5]` for `268`/`666` carriers (`0xC8`).
+pub const OBJECT_PACKET_MODE: u32 = 200;
+
 pub fn encode(opcode: u32, payload: &[u8], sequence: u32) -> Result<Vec<u8>, CodecError> {
     crate::encode(&HEADER, opcode, payload, sequence)
+}
+
+/// Encode a KR 00967 object-mode packet (`header[1..5] = 200`, `header[9..13] = subtype`).
+pub fn encode_object(
+    opcode: u32,
+    subtype: u32,
+    payload: &[u8],
+    sequence: u32,
+) -> Result<Vec<u8>, CodecError> {
+    let mut header = HEADER;
+    header[1..5].copy_from_slice(&OBJECT_PACKET_MODE.to_le_bytes());
+    header[9..13].copy_from_slice(&subtype.to_le_bytes());
+    crate::encode(&header, opcode, payload, sequence)
 }
 
 /// Measured107 body; transport/membership authority belongs to the service.

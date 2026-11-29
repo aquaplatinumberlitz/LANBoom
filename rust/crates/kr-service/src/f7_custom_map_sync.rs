@@ -165,6 +165,33 @@ impl CustomMapSyncRoom {
         Self::is_live_probe_opcode(opcode) && body.len() <= 65_536
     }
 
+    /// Build the opt-in empty `S->C 666` list reply (`sub 27/28`) for `C->S 268`
+    /// `P_REQ_LOAD_NEW_MAP` (`sub 9`) / `P_REQ_LOAD_BEST` (`sub 10`) object packets.
+    pub(crate) fn empty_list_reply_for_probe(
+        opcode: u32,
+        mode: u32,
+        subtype: u32,
+        body: &[u8],
+    ) -> std::io::Result<Option<(u32, Vec<u8>)>> {
+        use kr_wire::kr00967::{
+            OBJECT_PACKET_MODE,
+            custom_map::{
+                C2S_CUSTOM_MAP_OPCODE, C2S_SUB_LOAD_BEST, C2S_SUB_LOAD_NEW_MAP, S2C_SUB_LOAD_BEST,
+                S2C_SUB_LOAD_NEW_MAP, decode_load_list_req, encode_empty_load_list_res,
+            },
+        };
+        if opcode != C2S_CUSTOM_MAP_OPCODE || mode != OBJECT_PACKET_MODE {
+            return Ok(None);
+        }
+        let reply_sub = match subtype {
+            C2S_SUB_LOAD_NEW_MAP => S2C_SUB_LOAD_NEW_MAP,
+            C2S_SUB_LOAD_BEST => S2C_SUB_LOAD_BEST,
+            _ => return Ok(None),
+        };
+        let (page, sort) = decode_load_list_req(body)?;
+        Ok(Some((reply_sub, encode_empty_load_list_res(page, sort)?)))
+    }
+
     pub fn new(host_id: u64, trusted_palette: BTreeMap<u16, bool>) -> Self {
         Self {
             host_id,

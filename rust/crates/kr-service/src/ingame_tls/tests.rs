@@ -1115,6 +1115,121 @@ fn b4_live_probe_accepts_custom_map_list_268_and_routes_f7_observation() {
 }
 
 #[test]
+fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
+    use kr_wire::kr00967::{OBJECT_PACKET_MODE, encode_object};
+    assert!(
+        CustomMapSyncRoom::empty_list_reply_for_probe(268, 0, 9, &[0x96, 0xca, 0x53, 0x95, 0x5a])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        CustomMapSyncRoom::empty_list_reply_for_probe(
+            268,
+            OBJECT_PACKET_MODE,
+            1,
+            &[0x96, 0xca, 0x53, 0x95, 0x5a]
+        )
+        .unwrap()
+        .is_none()
+    );
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let admin = Admin {
+        actor: "test",
+        reason: "b4 f7 666 reply",
+    };
+    let mut store = Store::open(&temp.db()).unwrap();
+    store.begin_instance(&admin, 100).unwrap();
+    store
+        .create_account(&admin, "AlphaOne", "Alpha01", PASSWORD, 100)
+        .unwrap();
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let hub = crate::room_service::Hub::new(
+            &crate::room_service::Config {
+                max_rooms: 4,
+                round_profile: None,
+                player_choices: true,
+                capacity: None,
+                player_round: Some(crate::room_io::PlayerRoundConfig {
+                    pack_stats: None,
+                    characters: vec![0, 1],
+                }),
+            },
+            crate::room_io::registry_foundation_tests::player_round_prototype(),
+            None,
+            None,
+        )
+        .unwrap();
+        let (cert, key) = kr_tunnel::launch_tls::generate_identity().unwrap();
+        let server = quinn::Endpoint::server(
+            prelogin::server_config(cert.clone(), key.to_vec()).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+        endpoint.set_default_client_config(prelogin::client_config(cert).unwrap());
+        let (halt, stop) = watch::channel(false);
+        let (events, mut log) = mpsc::channel(16);
+        let mut authority = resources(worker.client());
+        let cfg = Arc::get_mut(&mut authority).unwrap();
+        cfg.hub = Some(hub);
+        cfg.enable_b4_live_probe = true;
+        cfg.events = events;
+        let listener = server.clone();
+        let stop_rx = stop.clone();
+        let permit = Arc::new(Semaphore::new(1)).acquire_owned().await.unwrap();
+        let task = tokio::spawn(async move {
+            let incoming = listener.accept().await.unwrap().await.unwrap();
+            connection(incoming, authority, stop_rx, permit).await
+        });
+        let tls = prelogin::connect(&endpoint, server.local_addr().unwrap())
+            .await
+            .unwrap();
+        let mut client = NativeClient::login(tls, "AlphaOne", b"Alpha01").await;
+        room_marker(&mut log, "native_local_lobby_ready").await;
+
+        let req_body = [0x96, 0xca, 0x53, 0x95, 0x5a];
+        for (req_sub, expected_sub) in [(9u32, 27u32), (10u32, 28u32)] {
+            let frame = encode_object(268, req_sub, &req_body, client.tx).unwrap();
+            client.send.write_all(&frame).await.unwrap();
+            client.tx += 3;
+
+            let mut header = [0; kr_wire::HEADER_LEN];
+            tokio::time::timeout(Duration::from_secs(2), client.recv.read_exact(&mut header))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(&header[1..5], &OBJECT_PACKET_MODE.to_le_bytes());
+            assert_eq!(&header[5..9], &666u32.to_le_bytes());
+            assert_eq!(&header[9..13], &expected_sub.to_le_bytes());
+            let body_len = u32::from_le_bytes(header[13..17].try_into().unwrap()) as usize;
+            assert_eq!(body_len, 9);
+            let mut raw = header.to_vec();
+            raw.resize(kr_wire::FRAME_OVERHEAD + body_len, 0);
+            client.recv.read_exact(&mut raw[37..]).await.unwrap();
+            let packet = kr_wire::decode(&raw, client.rx).unwrap();
+            client.rx += 3;
+            assert_eq!(
+                packet.payload,
+                vec![0x96, 0xca, 0x53, 0x95, 0x5a, 0x5a, 0x5a, 0xa5, 0x69]
+            );
+            let obs = room_marker(&mut log, "native_tls_b4_f7_observed").await;
+            assert_eq!(obs["opcode"], 268);
+            let rep = room_marker(&mut log, "native_tls_b4_f7_replied").await;
+            assert_eq!(rep["opcode"], 666);
+            assert_eq!(rep["subtype"], expected_sub);
+            assert_eq!(rep["bytes"], 9);
+        }
+        halt.send_replace(true);
+        task.await.unwrap().unwrap();
+        worker.shutdown().await.unwrap();
+    });
+}
+
+#[test]
 fn b4_read_widens_only_the_selected_probe_opcode() {
     runtime().block_on(async {
         for (opcode, bytes, accepted) in [(666, 1024, true), (553, 4097, false), (79, 513, false)] {

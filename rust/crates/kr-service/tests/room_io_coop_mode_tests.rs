@@ -33,6 +33,10 @@ fn start_body(roomtype: u8) -> Vec<u8> {
 
 #[test]
 fn unsupported_diagnostic_coop_modes_are_rejected() {
+    for mode in [6, 14, 19, 36] {
+        assert!(is_coop_diagnostic_room_mode(mode));
+        assert!(COOP_DIAGNOSTIC_ROOM_MODES.contains(&mode));
+    }
     for mode in [0, 1, 99] {
         assert!(!is_coop_diagnostic_room_mode(mode));
         assert!(!COOP_DIAGNOSTIC_ROOM_MODES.contains(&mode));
