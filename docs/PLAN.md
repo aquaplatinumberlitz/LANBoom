@@ -7,16 +7,17 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `857bf0d1`; đã merge `PR #957`–`#962`**:
-`p384`–`p386` (CustomMap `268/666`, `COOP_DIAGNOSTIC_ROOM_MODES`, Wine r14), `p387` (`#961`: RE CHOCO `mode=200` + F7 tabs `sub=8/11/14→26/29/33`), và **`p388` (`#962`: nối F7 tabs & CHOCO `mode=200`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `82f99842`; đã merge `PR #957`–`#965`**:
+`p387` (`#961`), `p388` (`#962`), `p389` (`#963`: Wine r15), `p390` (`#964`: RE `Clover01` `148` & cổng chat Sảnh), và **`p391` (`#965`: mở host `C->S 148 → S→C 159/158` cho `enable_f2_special_mode_authority`)**.
 
-**Bundle r14 (`f2f3-f4-probe-r14`, `ff38be7d`):** Chứng minh `S→C 666 sub=27` tắt `"확인중"` + chốt khóa `CheckStart` (`room_mode=0` bắt buộc cho 28 `game_type` PvP/F2). Chi tiết: [record r14](protocol/r14-b4-custommap666-chat-and-f2-mode6-36-wine.md).
+**Bundle r15 (`f2f3-f4-probe-r15`, `857bf0d1`):** CustomMap 3 tab (`sub=27/33/28`), `Wriggle01:242` (`175/202` `LOSE!!`), `Clover01:103`. Chi tiết: [record r15](protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md).
 
-**Bundle r15 (`f2f3-f4-probe-r15`):** Build từ `857bf0d1203a5c77da413e83bae8193e8a8860ef`; SHA-256 `kr-service`
-`018a24b87c5285ed34a675ef7bebf58edf946a4660428288947948bf5b56057c` (`namespace_exit: 0`, `scratch_removed: true`):
-1. **`r15-b4-custommap-tabs-2` (`Tomb12`):** `144` TCP (`150` norm); **chứng minh sống 3 tab `268→666` (`sub 9→27` `9B`, `페스타` `sub 14→33` `4B`, `베스트` `sub 10→28` `9B`)** đều tắt sạch `"확인중"` + chat Phòng `18→28` (`0` ngắt), và phát hiện gate UI chat Sảnh (`이메일아이디`).
-2. **`r15-f2-wriggle-g242` (`Wriggle01:242`, `room_mode=0`):** `162` TCP (`174` norm); vào trận sống, **`C→S 202`×2 → `S→C 175` (`302B`×2)** mở bảng kết trận `LOSE!!` + `C→S 266` (`12B`).
-3. **`r15-f2-clover-g103` (`Clover01:103`, `room_mode=0`):** `180` TCP (`204` norm); vào trận sống (`[클로버TIP]`, `HELP!`), phát **`C→S 148` (`18B`×12)** & `C→S 266` (`12B`).
+**Bundle r16 (`f2f3-f4-probe-r16`):** Build từ `82f9984221314c79d4e633210da767c88a6aed0b`; SHA-256 `kr-service`
+`f5c351f522c79ee17fde194ec20679dc07680476395d9552375ec7815d53e20e` (`namespace_exit: 0`, `scratch_removed: true`):
+1. **`r16-b4-lobbychat-custommap-2` (`Tomb12`):** `140` TCP (`150` norm); **mở khóa & chứng minh sống chat Sảnh `C→S 18 (9B) → S→C 28 (20B)`** (`CookieA : lobbyhi` hiện trên cả A & B) nhờ `diagnostic_identity_strings`, cùng CustomMap `sub=27/33/28` & chat Phòng `18→28` (`0` ngắt).
+2. **`r16-f2-clover-148-live` (`Clover01:103`, `--pass-c2s-148`):** `281` TCP (`294` norm); `proxy-A passed_c2s_148: 12`, phát sống `C→S 148`×12 → `S→C 159`×15 + `S→C 158`×15 tới A & B (`0` ngắt).
+3. **`r16-f2-rabbit-g245` (`Rabbit01:245`, `room_mode=0`):** `170` TCP (`182` norm); **mode PvP F2 thứ 5 sống hoàn chỉnh** (`Coloring`, `Zombie`, `Wriggle`, `Clover`, `Rabbit`; `C→S 97 = 0x59`, `118→159/158`, `170`, `0` ngắt).
+4. **`r16-f2-superfighter-g109-2` (`SuperFighter16:109`, chẩn đoán):** Nút `[Xanh]` ở `x=635` gửi sạch `C→S 97` + `Ready 110`, nhưng `CA.exe` chưa phát `C→S 104` khi click `시작` (`TimeoutError: r1-start`).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -31,10 +32,10 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** RE `C→S 148`/`266` (`Clover`/`Wriggle`), F2 thêm `Larva:147`/`Rabbit:245`/`BigBattle:151` (`room_mode=0`),
-Shop catalog pack/MyPage `69` (`이메일아이디`/item), F5 CHOCO `730`/`763` (`mode=200`), và F3 PvE sâu hơn. Chi tiết r15 ở
-[record r15](protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md) và
-[evidence r15](evidence/content/r15-wine-probe.json).
+**Việc hiện hành:** RE điều kiện `CheckStart` của `SuperFighter16:109`, mở rộng F2 `Larva:147`/`Fm_BigBattle01:151` (`room_mode=0`),
+RE Shop catalog pack/MyPage `69` (`이메일아이디`/item), F5 CHOCO `730`/`763` (`mode=200`), và F3 PvE sâu hơn. Chi tiết r16 ở
+[record r16](protocol/r16-b4-lobbychat-clover148-and-f2-rabbit-superfighter-wine.md) và
+[evidence r16](evidence/content/r16-wine-probe.json).
 
 <!-- dashboard-end -->
 

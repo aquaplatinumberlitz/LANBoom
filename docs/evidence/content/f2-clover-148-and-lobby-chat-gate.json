@@ -11,22 +11,24 @@
     "codec": "kr_wire::kr00967::sprinkler148",
     "script_source": "0xffffffff",
     "count": 1,
-    "damage": "0x01000000",
+    "damage": 1,
     "groups": [
       {
         "label": "outer_ring",
         "count": 4,
         "sample_hex": "6935ac6a5ba57da57d5f96ca5394a56a5958",
         "power": 5,
-        "state": 768,
+        "state": 3,
+        "y_x_pairs": [[20, 20], [500, 580]],
         "cells": [[3, 2], [9, 2], [3, 12], [9, 12]]
       },
       {
         "label": "inner_and_corners",
         "count": 8,
-        "sample_hex": "6935ac6a5ba57da42b5996ca5394a56d595e",
+        "sample_hex": "6935ac6a5ba57da72d5996ca5394a56d595e",
         "power": 3,
-        "state": 1024,
+        "state": 4,
+        "y_x_pairs": [[20, 580], [500, 20], [20, 20], [500, 580]],
         "cells": [[3, 4], [9, 4], [3, 10], [9, 10], [1, 1], [11, 1], [1, 13], [11, 13]]
       }
     ],
