@@ -2,7 +2,7 @@
 
 > Bảng theo dõi tổng quan 2 pha hướng tới **Full-Game Parity (`F4 → F2 → F5 → F3 → F6/F7`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất:** 30/11 — **`origin/main` ở `1b6b3293`; đã merge `PR #942`–`#974`**, gồm RE struct 11B `Start121` `SuperFighter` & `검색` `Return` (`#973`) và nối `kr-wire` (`#974`). Live Wine r19 (`f2f3-f4-probe-r19`) ghi ở [record r19](protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md).
+> **Cập nhật gần nhất:** 30/11 — **`origin/main` ở `5f7a4129`; đã merge `PR #942`–`#975`**. Live Wine r20 (`f2f3-f4-probe-r19`) ghi ở [record r20](protocol/r20-f2-zzolman-popcade-and-f3-monpen-monturtle-wine.md).
 
 ## Nguyên tắc 2 Pha (A + B)
 
@@ -30,13 +30,13 @@
 | Cụm | Nội dung trong `CA.exe` | RE tĩnh (IDA / Pack) | Wine capture & Nối wire sống (`room_io.rs`) | Còn lại để đóng |
 |---|---|---|---|---|
 | **`B1` (`F4` in-game)** | Shop, MyPage, túi đồ `219`/`224`/`225`/`313..317`, request `566` và hiển thị trang bị/pet | **Đã xong RE + `kr-wire` + `CShopStageNew::OnPacket` `0x01072b10`:** `#937`, `#943`, `#944`. | Live r10/r12 vượt sạch `521 → 746 → 501 → 523 → 505`, đóng popup thấy Shop sạch (`Lucci 80`, `"상품준비중"`) & tab `관심상품 : 0/40개`, giữ `mypage 69` / `38/548`. | RE/nối danh sách item Shop (`380`/`534`) + phản hồi MyPage `69` và mua/trang bị. |
-| **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + factory `0xEEF020` / `0x00E06860` / `0x013899f0` / `0x00DD9DA0` / `0x00DC8852`:** `#940`, `#953`, `#956`, `#959`, `#961`, `#964`, `#965`, `#967`, `#968`, `#970`, `#971`, `#973`, `#974`. | **Live r13–r19 qua 12 họ sống:** `Coloring01`, `Zombie04`, `Wriggle01`, `Clover01`, `Rabbit01`, `Gumiho01`, `RescueET01:156`, `Hamster01`, `SnowyFields01`, **`SuperFighter16:109` (`mode=18`)**, **`CAPong01` (`171` TCP)** & **`CAhero01` (`171` TCP)**. | RE `CheckStart` `Zzolman01:107`, `Popcade*`, `Larva01:147` & `Baseball`/`Kart`/`Bula`. |
-| **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + `122`/co-op `tick()`:** `#938`, `#945`, `#946`, `#954`. | **Live r12 (`MonGolem01:108` & `MonSnowBear07:146`) sống hết `25s` giao tranh có `HELP!` + `C→S 122` (`1`) + `132` relay sống + `203/204/582`, `0` ngắt.** | Đo giao tranh sâu hơn (`C→S 180`), đánh quái/boss và kết thúc màn PvE. |
+| **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + factory `0xEEF020` / `0x00E06860` / `0x013899f0` / `0x00DD9DA0` / `0x00DC8852`:** `#940`, `#953`, `#956`, `#959`, `#961`, `#964`, `#965`, `#967`, `#968`, `#970`, `#971`, `#973`, `#974`. | **Live r13–r20 qua 14 họ sống (hết nhóm sẵn terrain):** `Coloring`, `Zombie`, `Wriggle`, `Clover`, `Rabbit`, `Gumiho`, `RescueET`, `Hamster`, `SnowyFields`, `SuperFighter`, `CAPong`, `CAhero`, **`Zzolman01:107` (`238` TCP)** & **`PopcadeB01`/`C01` (`220`/`223`)**. | Dỡ blocker tile/parser cho `Baseball01`, `Kart02`, `Bula00` (`3` họ cuối) + `PopcadeA01`/`Larva01`. |
+| **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + `122`/co-op `tick()`:** `#938`, `#945`, `#946`, `#954`. | **Live r12–r20 qua 4 họ quái (`25s`, `0` ngắt):** `MonGolem01:108`, `MonSnowBear07:146`, **`MonPen01:252` (`265` TCP, `132`×6)** & **`MonTurtle01:251` (`270` TCP, `132`×13)** với `203`/`204`/`122`/`170`/`582`. | Đo `MonSeal01:248`, tương tác quái (`C→S 180`), boss và kết thúc màn PvE. |
 | **`B4` (`F5`/`F6`/`F7` + `L`/`O1`/`S1`)** | `CHOCOPacket` (chat/bạn bè/bang/quảng trường), sự kiện trong client, tải CustomMap vào phòng | **Đã xong RE + `mode=200` CHOCO (`#961`), `CustomMap` `268/666` (`#958`, `#961`, `#964`) & Search `Return` (`#973`):** `#939`, `#947`, `#953`, `#956`, `#958`, `#959`, `#961`, `#962`, `#964`, `#973`. | **Live r14–r19:** Chat Sảnh **`18→28`**, chat Phòng `18→28`, và **đủ 4 cặp CustomMap `268→666` (`sub 9→27`, `14→33`, `10→28`, `11→29`)**. | F5 CHOCO (`730`/`763`), tải map CustomMap (`sub` tiếp theo) và F6 event sống. |
 
 ---
 
 ## Theo dõi Wave đang chạy
 
-- **Đã xong (`#973`–`#974` + Wine r19):** `origin/main` ở `1b6b3293`. Bundle `f2f3-f4-probe-r19` (`79d0f9dd...`) mở khóa **`SuperFighter16:109` (`mode=18`)**, chứng minh sống `CAPong01`, `CAhero01` → **12 họ PvP F2 sống**, và phát sống `CustomMap` Tìm **`268 sub=11 → 666 sub=29`**.
-- **Còn lại kế tiếp (r20):** `Zzolman01:107` / `Popcade*` / `Baseball` / `Kart` / `Bula`, F5 CHOCO (`730`/`763`), RE Shop `380`/`534` & MyPage `69`, và F3 PvE sâu hơn.
+- **Đã xong (`PR #975` + Wine r20):** `origin/main` ở `5f7a4129`. Wave r20 trên `f2f3-f4-probe-r19` PASS cả 5 lượt: `Zzolman01:107`, `PopcadeB01`/`C01:107` (**14 họ F2 sống**) và `MonPen01:252`, `MonTurtle01:251` (**4 họ F3 PvE sống**).
+- **Còn lại kế tiếp (r21):** B1 Shop `380`/`534` + MyPage `69`, F5 CHOCO (`730`/`763`) + F6 event, B3 `MonSeal01:248` / `C→S 180`, và `Baseball`/`Kart`/`Bula`.

@@ -7,16 +7,14 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `1b6b3293`; đã merge `PR #957`–`#974`**:
-`p397` (`#971`: team `1`/`7`), `p398` (`#972`: Wine r18), `p399` (`#973`: RE 11B `Start121` `SuperFighter` & `검색` `Return`), và **`p400` (`#974`: chèn/đọc 11B `SuperFighter` trong `kr-wire`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `5f7a4129`; đã merge `PR #957`–`#975`**:
+`p397` (`#971`), `p398` (`#972`), `p399` (`#973`), `p400` (`#974`), và **`p401` (`#975`: Wine r19)**.
 
-**Bundle r18 (`f2f3-f4-probe-r18`, `ba806d80`):** `RescueET01:156` (`97=0x5b`), `Hamster01`, `SnowyFields01` → 9 họ F2 sống. Chi tiết: [record r18](protocol/r18-f2-rescueet-hamster-snowy-and-b4-search-wine.md).
+**Bundle r19 (`f2f3-f4-probe-r19`, `1b6b3293`):** Mở khóa `SuperFighter16:109` (`mode=18` 11B), `CAPong01`, `CAhero01` (12 họ F2) & `CustomMap 268 sub=11→29`. Chi tiết: [record r19](protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md).
 
-**Bundle r19 (`f2f3-f4-probe-r19`):** Build từ `1b6b32930d9cf565fb058c627be21f2af7b9da74`; SHA-256 `kr-service`
-`79d0f9dd3f1b503c31a7df0fa9c2faac7040d13f791257099a2520ac6b138dc7` (`namespace_exit: 0`, `scratch_removed: true`):
-1. **`r19-f2-superfighter-m18-g109` (`SuperFighter16:109`, `--room-mode 18`):** `168` TCP (`180` norm); **struct 11B `Start121` (`143B`) mở khóa toàn trận `CGOSuperFighterFantastic`** (`118→159/158`×3, `170` KO, `0` ngắt).
-2. **`r19-f2-capong01` & `r19-f2-cahero01` (`CAPong01`, `CAhero01`):** Đều `171` TCP (`183` norm); qua `104→121` + `118→159/158` + `170` KO, **`0` ngắt** → **nâng tổng F2 PvP sống lên 12 họ/mode**: `Coloring`, `Zombie`, `Wriggle`, `Clover`, `Rabbit`, `Gumiho`, `RescueET`, `Hamster`, `SnowyFields`, `SuperFighter`, `CAPong`, `CAhero`.
-3. **`r19-b4-custommap-search-return` (`Tomb12`):** `145` TCP (`155` norm); nhấn `Return` phát sống **`C→S 268 sub=11 (5B) → S→C 666 sub=29 (4B)`**, `4` cặp `268→666`, `0` ngắt.
+**Lượt Wine r20 (`f2f3-f4-probe-r19`, SHA-256 `kr-service` `79d0f9dd...`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **F2 co-op 1 đội (`--table-game-type 107 --allow-coop-single-team-start --coop-one-team`):** **`Zzolman01`** (`238` TCP / `252` norm), **`PopcadeB01`** (`220` / `232`), **`PopcadeC01`** (`223` / `235`) đều vào sân + giao tranh sạch → **14 họ F2 sống** (`15` map, hết toàn bộ họ F2 sẵn sàng terrain).
+2. **B3 F3 PvE (`room_mode=14`, `203`/`204` + `132` relay):** **`MonPen01:252`** (`265` TCP / `277` norm, `132`×6) và **`MonTurtle01:251`** (`270` TCP / `284` norm, `132`×13) sống hết `25s` → **4 họ quái PvE sống** (`MonGolem`, `MonSnowBear`, `MonPen`, `MonTurtle`).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -31,9 +29,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** RE điều kiện `CheckStart` còn thiếu của `Zzolman01:107` & `Baseball`/`Kart`/`Bula`, kiểm định `Popcade*` / `Larva01:147`, thử F5 CHOCO (`730`/`763`) & F6 event sống, RE Shop `380`/`534` + MyPage `69`, và B3 F3 PvE sâu hơn (`C→S 180`). Chi tiết r19 ở
-[record r19](protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md) và
-[evidence r19](evidence/content/r19-wine-probe.json).
+**Việc hiện hành:** Mở khóa B1 Shop `380`/`534` + MyPage `69`, thử F5 CHOCO (`730`/`763`) + F6 event sống, mở rộng B3 (`MonSeal01:248`, `C→S 180` sát thương/kết thúc màn PvE) và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r20 ở
+[record r20](protocol/r20-f2-zzolman-popcade-and-f3-monpen-monturtle-wine.md) và
+[evidence r20](evidence/content/r20-wine-probe.json).
 
 <!-- dashboard-end -->
 
