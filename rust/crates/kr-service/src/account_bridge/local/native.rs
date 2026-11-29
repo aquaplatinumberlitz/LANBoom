@@ -18,9 +18,17 @@ const DEFAULT_PAYLOAD_LIMIT: usize = 512;
 /// No Debug or serialization: even obfuscated credential bytes are secrets.
 pub struct Input {
     pub opcode: u32,
+    mode: u32,
+    subtype: u32,
     payload: Zeroizing<Vec<u8>>,
 }
 impl Input {
+    pub(crate) fn mode(&self) -> u32 {
+        self.mode
+    }
+    pub(crate) fn subtype(&self) -> u32 {
+        self.subtype
+    }
     pub(crate) fn body(&self) -> &[u8] {
         &self.payload
     }
@@ -34,7 +42,12 @@ impl Input {
         if payload.len() > DEFAULT_PAYLOAD_LIMIT {
             return Err(io::Error::other("native input bound"));
         }
-        Ok(Self { opcode, payload })
+        Ok(Self {
+            opcode,
+            mode: 0,
+            subtype: u32::MAX,
+            payload,
+        })
     }
 }
 
@@ -55,7 +68,9 @@ pub(crate) async fn read_with_payload_limit<S: AsyncRead + Unpin>(
     stream.read_exact(&mut frame[..1]).await?;
     tokio::time::timeout(Duration::from_secs(2), async {
         stream.read_exact(&mut frame[1..]).await?;
+        let mode = u32::from_le_bytes(frame[1..5].try_into().expect("fixed header"));
         let opcode = u32::from_le_bytes(frame[5..9].try_into().expect("fixed header"));
+        let subtype = u32::from_le_bytes(frame[9..13].try_into().expect("fixed header"));
         let size = u32::from_le_bytes(frame[13..17].try_into().expect("fixed header")) as usize;
         let limit = payload_limit(opcode)
             .unwrap_or(DEFAULT_PAYLOAD_LIMIT)
@@ -74,7 +89,12 @@ pub(crate) async fn read_with_payload_limit<S: AsyncRead + Unpin>(
             return Err(io::Error::other("native checksum"));
         }
         *sequence = sequence.wrapping_add(3);
-        Ok(Input { opcode, payload })
+        Ok(Input {
+            opcode,
+            mode,
+            subtype,
+            payload,
+        })
     })
     .await
     .map_err(|_| io::Error::other("native read deadline"))?
@@ -230,12 +250,11 @@ pub struct Driver {
     authorities: Vec<LocalAuthority>,
 }
 impl Driver {
-    pub(crate) async fn lobby_reply<S: AsyncWrite + Unpin>(
+    async fn write_lobby_packet<S: AsyncWrite + Unpin>(
         &mut self,
         lane: &mut Lane,
         writer: &mut S,
-        opcode: u32,
-        body: &[u8],
+        encode: impl FnOnce(u32) -> Result<Vec<u8>, kr_wire::CodecError>,
     ) -> io::Result<()> {
         let mut cancel = Cancel(self.session.shared.clone(), true);
         if lane.phase != Phase::Lobby
@@ -248,14 +267,38 @@ impl Driver {
             return Err(io::Error::other("native lobby owner denied"));
         }
         self.inspect().await?;
-        let bytes =
-            kr_wire::kr00967::encode(opcode, body, lane.send_sequence).map_err(io::Error::other)?;
+        let bytes = encode(lane.send_sequence).map_err(io::Error::other)?;
         tokio::time::timeout(Duration::from_secs(2), writer.write_all(&bytes))
             .await
             .map_err(|_| io::Error::other("native lobby delivery deadline"))??;
         lane.send_sequence = lane.send_sequence.wrapping_add(3);
         cancel.1 = false;
         Ok(())
+    }
+    pub(crate) async fn lobby_reply<S: AsyncWrite + Unpin>(
+        &mut self,
+        lane: &mut Lane,
+        writer: &mut S,
+        opcode: u32,
+        body: &[u8],
+    ) -> io::Result<()> {
+        self.write_lobby_packet(lane, writer, |sequence| {
+            kr_wire::kr00967::encode(opcode, body, sequence)
+        })
+        .await
+    }
+    pub(crate) async fn lobby_object_reply<S: AsyncWrite + Unpin>(
+        &mut self,
+        lane: &mut Lane,
+        writer: &mut S,
+        opcode: u32,
+        subtype: u32,
+        body: &[u8],
+    ) -> io::Result<()> {
+        self.write_lobby_packet(lane, writer, |sequence| {
+            kr_wire::kr00967::encode_object(opcode, subtype, body, sequence)
+        })
+        .await
     }
     pub(crate) async fn enter_lobby<S: AsyncWrite + Unpin>(
         &mut self,

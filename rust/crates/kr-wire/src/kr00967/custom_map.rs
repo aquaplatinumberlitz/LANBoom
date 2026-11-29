@@ -13,6 +13,39 @@ pub const MAX_CUSTOM_MAP_BYTES: usize = 8192;
 pub const MIN_CUSTOM_MAP_SPAWNS: usize = 2;
 pub const MAX_CUSTOM_MAP_SPAWNS: usize = 8;
 pub const CUSTOM_MAP_SCHEMA: &str = "kre-f7-normalized-map-v1";
+pub const C2S_CUSTOM_MAP_OPCODE: u32 = 268;
+pub const S2C_CUSTOM_MAP_OPCODE: u32 = 666;
+pub const C2S_SUB_LOAD_NEW_MAP: u32 = 9;
+pub const C2S_SUB_LOAD_BEST: u32 = 10;
+pub const S2C_SUB_LOAD_NEW_MAP: u32 = 27;
+pub const S2C_SUB_LOAD_BEST: u32 = 28;
+
+/// Decode `C->S 268` list queries (`P_REQ_LOAD_NEW_MAP` sub 9 / `P_REQ_LOAD_BEST` sub 10):
+/// masked `u32 page` + masked `u8 sort` (`5B`).
+pub fn decode_load_list_req(body: &[u8]) -> std::io::Result<(u32, u8)> {
+    if body.len() != 5 {
+        return Err(std::io::Error::other("invalid CustomMap load list request length"));
+    }
+    let page = crate::read_uint(&body[..4], crate::Width::U32).map_err(std::io::Error::other)? as u32;
+    let sort = crate::read_uint(&body[4..5], crate::Width::U8).map_err(std::io::Error::other)? as u8;
+    Ok((page, sort))
+}
+
+/// Encode empty `S->C 666` list replies (`P_RES_LOAD_NEW_MAP::Read` `0x004D78E0` sub 27 /
+/// `P_RES_LOAD_BEST::Read` `0x004D7AD0` sub 28): `u32 page, u8 sort, u8 prev=0, u8 next=0, u16 count=0` (`9B`).
+pub fn encode_empty_load_list_res(page: u32, sort: u8) -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::with_capacity(9);
+    for (value, width) in [
+        (u64::from(page), crate::Width::U32),
+        (u64::from(sort), crate::Width::U8),
+        (0, crate::Width::U8),
+        (0, crate::Width::U8),
+        (0, crate::Width::U16),
+    ] {
+        body.extend(crate::write_uint(value, width).map_err(std::io::Error::other)?);
+    }
+    Ok(body)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CustomMapError {
@@ -862,5 +895,36 @@ mod tests {
                 Err(CustomMapError::UnmeasuredWireContract)
             );
         }
+    }
+
+    #[test]
+    fn custom_map_268_request_and_empty_666_reply_round_trip_in_object_mode() {
+        let req = [0x96, 0xca, 0x53, 0x95, 0x5a];
+        let (page, sort) = decode_load_list_req(&req).unwrap();
+        assert_eq!((page, sort), (0, 0));
+        assert!(decode_load_list_req(&req[..4]).is_err());
+
+        let reply = encode_empty_load_list_res(page, sort).unwrap();
+        assert_eq!(
+            reply,
+            [0x96, 0xca, 0x53, 0x95, 0x5a, 0x5a, 0x5a, 0xa5, 0x69]
+        );
+        let frame = crate::kr00967::encode_object(
+            S2C_CUSTOM_MAP_OPCODE,
+            S2C_SUB_LOAD_NEW_MAP,
+            &reply,
+            43,
+        )
+        .unwrap();
+        assert_eq!(
+            &frame[1..5],
+            &crate::kr00967::OBJECT_PACKET_MODE.to_le_bytes()
+        );
+        assert_eq!(&frame[5..9], &666u32.to_le_bytes());
+        assert_eq!(&frame[9..13], &27u32.to_le_bytes());
+        assert_eq!(&frame[13..17], &9u32.to_le_bytes());
+        let decoded = crate::decode(&frame, 43).unwrap();
+        assert_eq!(decoded.opcode, 666);
+        assert_eq!(decoded.payload, reply);
     }
 }

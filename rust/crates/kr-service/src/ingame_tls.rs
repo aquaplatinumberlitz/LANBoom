@@ -605,6 +605,26 @@ async fn stream(
                 )
                 && observe_b4_live_probe(&resources, opcode, input.body())?
             {
+                if matches!(B4ProbeFamily::for_opcode(opcode), Some(B4ProbeFamily::F7))
+                    && lane.in_lobby()
+                    && let Some((reply_sub, reply_body)) = CustomMapSyncRoom::empty_list_reply_for_probe(
+                        opcode,
+                        input.mode(),
+                        input.subtype(),
+                        input.body(),
+                    )?
+                {
+                    let reply_opcode = kr_wire::kr00967::custom_map::S2C_CUSTOM_MAP_OPCODE;
+                    driver
+                        .lobby_object_reply(&mut lane, &mut send, reply_opcode, reply_sub, &reply_body)
+                        .await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_b4_f7_replied",
+                        "opcode": reply_opcode,
+                        "subtype": reply_sub,
+                        "bytes": reply_body.len(),
+                    }));
+                }
                 continue;
             }
             if resources.enable_b4_live_probe

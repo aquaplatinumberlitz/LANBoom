@@ -40,7 +40,7 @@ _CLASS_C_KEYS = frozenset((*range(4000, 4019), *range(4020, 4025),
 _CLASS_C_POWER_TEN = frozenset({4006, 4018, 4029, 4030})
 _SCOPES = ('g1', 'f1', 'f1-a', 'f1-full', 'f2-optin', 'f3-optin')
 # Fail-closed diagnostic room modes supported by kr-wire.
-COOP_DIAGNOSTIC_ROOM_MODES = (14, 16, 17, 19, 22, 32, 33, 39)
+COOP_DIAGNOSTIC_ROOM_MODES = (6, 14, 16, 17, 19, 22, 32, 33, 36, 39)
 # Các preset runtime do operator điều khiển trong room_modes/runtime.rs.
 # Họ map trong catalog không xác định preset của phòng.
 _F2_RUNTIME_MODES = frozenset(('revive', 'timebomb', 'leader_capture',

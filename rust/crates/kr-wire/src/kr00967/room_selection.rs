@@ -5,7 +5,7 @@ use crate::Width;
 use std::io;
 
 /// Room modes that take the one-team `(1, 1)` diagnostic threshold branch.
-pub const COOP_DIAGNOSTIC_ROOM_MODES: &[u8] = &[14, 16, 17, 19, 22, 32, 33, 39];
+pub const COOP_DIAGNOSTIC_ROOM_MODES: &[u8] = &[6, 14, 16, 17, 19, 22, 32, 33, 36, 39];
 
 pub fn is_coop_diagnostic_room_mode(mode: u8) -> bool {
     COOP_DIAGNOSTIC_ROOM_MODES.contains(&mode)
