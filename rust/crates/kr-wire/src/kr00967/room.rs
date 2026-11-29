@@ -109,7 +109,7 @@ pub fn team97(body: &[u8]) -> io::Result<u8> {
     local_team97(body, 1).map(|(_, team)| team)
 }
 /// D61890 calls678F10(local, team): high/low four bits, then typed u8.
-/// Supports KR 00967 team IDs 0, 3, 5, and 6 (button mapping 0x00DD9DA0 / 0x1389C80).
+/// Supports KR 00967 team IDs 0, 1, 3, 5, 6, and 7 (button mapping 0x00DD9DA0 / 0x01389C80 / 0x01389D10 / 0x01389D50).
 pub fn local_team97(body: &[u8], count: usize) -> io::Result<(usize, u8)> {
     if !(1..=2).contains(&count) || body.len() != 1 {
         return Err(io::Error::other("unsupported team97 envelope"));
@@ -117,7 +117,7 @@ pub fn local_team97(body: &[u8], count: usize) -> io::Result<(usize, u8)> {
     let packed = uint(body, Width::U8)? as u8;
     let local = usize::from(packed >> 4);
     let team = packed & 15;
-    if local >= count || !matches!(team, 0 | 3 | 5 | 6) {
+    if local >= count || !matches!(team, 0 | 1 | 3 | 5 | 6 | 7) {
         return Err(io::Error::other("unsupported team97/local player"));
     }
     Ok((local, team))
@@ -827,11 +827,18 @@ mod tests {
     fn team97_and_player106_support_coloring_two_team_and_four_team_ids() {
         // Live r11 Coloring01:149 Guest B C->S 97 byte 0x5f (unmasked 0x05 -> local=0, team=5).
         assert_eq!(team97(&[0x5f]).unwrap(), 5);
-        for (raw, team) in [(0x5a, 0), (0x59, 3), (0x5f, 5), (0x5c, 6)] {
+        for (raw, team) in [
+            (0x5a, 0),
+            (0x5b, 1),
+            (0x59, 3),
+            (0x5f, 5),
+            (0x5c, 6),
+            (0x5d, 7),
+        ] {
             assert_eq!(team97(&[raw]).unwrap(), team);
         }
-        for raw in [0x5b, 0x58, 0x5e] {
-            // teams 1, 2, 4 stay rejected
+        for raw in [0x58, 0x5e] {
+            // teams 2 and 4 stay rejected
             assert!(team97(&[raw]).is_err());
         }
         let template = [0u8; 204];
