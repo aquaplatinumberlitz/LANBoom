@@ -1,0 +1,71 @@
+{
+  "schema": "kre.r9_wine_probe.v1",
+  "task": "f2f3-f4-probe-r9",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine observations from KR 00967 CA.exe; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r9",
+    "git_head": "8d3d2cbcb0c7d9d026aaff56e4b3e3447ff0f7f2",
+    "kr_service_sha256": "68ffe681ac3b2e9849acd7d4feb63a0422311892c036933561e008488613c1d5",
+    "merged_main": {
+      "head": "8d3d2cbc",
+      "prs": "#936-#941",
+      "named": [
+        "#936 Wine r8 docs",
+        "#937 p364 Shop 501/523/544 RE",
+        "#938 p365 NPC 203 selector/template RE",
+        "#939 p363 enable_b4_live_probe",
+        "#940 p362 enable_f2_special_mode_authority",
+        "#941 p367 r9 Shop + BasicMon 203/204 wiring"
+      ]
+    }
+  },
+  "run1": {
+    "id": "r9-coop-basicmon203",
+    "flags": ["allow_coop_single_team_start=true", "emit_f3_spawn_203_204=true"],
+    "maps": [
+      {"name": "PopcadeB01", "normalized_events": 185, "namespace_exit": 0, "scratch_removed": true},
+      {"name": "Zzolman01", "tcp_frames": 175, "normalized_events": 184, "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "s2c_203": {
+      "bytes": 34,
+      "body_hex": "5aa5685aa56d0400040000000000000000000000000000000000c900000000000000",
+      "logical": {"stage": 0, "object_id": 1, "owner_slot": 0, "class_selector": 4, "x": 4, "y": 4, "definition_key": 201}
+    },
+    "s2c_204": {"bytes": 3, "body_hex": "a5685a", "logical": {"object_id": 1, "owner_slot": 0}},
+    "observed_effect": {"crash_or_disconnect": false, "visual_monster": false, "c2s_132_or_180": 0}
+  },
+  "run2": {
+    "id": "f4-b1b4-shop501523-r9",
+    "flags": ["emit_f4_shop_20_reply=true", "allow_f4_shop_521_746=true", "enable_b4_live_probe=true"],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true, "marker": "O13_WINE_RUN_DONE"},
+    "passed_c2s": [521, 746, 501, 523, 544],
+    "next_shop_cluster": [
+      {"opcode": 744, "body_bytes": 4},
+      {"opcode": 745, "body_bytes": 0},
+      {"opcode": 505, "body_bytes": 1}
+    ],
+    "disconnect_after_cluster": {"errorcode": 10},
+    "b4_traffic_observed": false
+  },
+  "run3": {
+    "id": "r9-f2-special-modes",
+    "flags": ["enable_f2_special_mode_authority=true"],
+    "maps": [
+      {"name": "Coloring01", "namespace_exit": 0, "scratch_removed": true},
+      {"name": "CAPong01", "tcp_frames": 127, "normalized_events": 135, "namespace_exit": 0, "scratch_removed": true},
+      {"name": "Zombie04", "tcp_frames": 127, "normalized_events": 135, "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "passive_run": true,
+    "f2_inround_ops": 0
+  },
+  "limits": [
+    "No original KR server authority is inferred.",
+    "Run 1 did not render a monster or trigger C->S 132/180.",
+    "Run 2 blocked at the 744/745/505 Shop cluster; no B4 triggers occurred in Tomb12/Shop.",
+    "Run 3 was passive without interactive mode actions or settlement."
+  ]
+}

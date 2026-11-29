@@ -7,25 +7,26 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `7f5448aa`; đã merge `PR #928`–`#935`**:
-Batch B1, r7 docs, Batch B2+B3, p359 F3 RE, p358 Shop 521/746 RE, Batch B4 F5/F6/F7, p360 và p361.
-Toàn bộ 10 nhánh `kr-service` queued đã merge.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `8d3d2cbc`; đã merge `PR #936`–`#941`**:
+Wine r8 docs (`#936`), Shop `501/523/544` RE (`#937`), NPC `203` selector/template RE (`#938`),
+`enable_b4_live_probe` (`#939`), `enable_f2_special_mode_authority` (`#940`), và nối r9 Shop + BasicMon (`#941`).
 
-**Bundle r8 (`f2f3-f4-probe-r8`):** Build từ `7f5448aa53674a6ba59465d4f6699586ae876a8d`; SHA-256 `kr-service`
-`0867b73b238c7927830cf5e0e85a996fff99a6f6c131d8ef3e8e6c4d0fcb8804`.
+**Bundle r9 (`f2f3-f4-probe-r9`):** Build từ `8d3d2cbcb0c7d9d026aaff56e4b3e3447ff0f7f2`; SHA-256 `kr-service`
+`68ffe681ac3b2e9849acd7d4feb63a0422311892c036933561e008488613c1d5`.
 
-**Wine r8 Run 1 (`r8-coop-spawn203204`):** `tools/kr_f3_coop_probe_report.py --check` đạt; cả ba map có
-`namespace_exit: 0` và `scratch_removed: true`. `PopcadeB01` (171 frame) và `Zzolman01` (170 frame) đều
-cho A/B nhận `S→C 203` (`34B`, `stage=1, object=1, slot=0, class=0, raw=0`) và `S→C 204` (`3B`,
-`object=1, slot=0`) sau `121 → 197 → 196 → 153`, không crash/disconnect. `MonSnowBear07` timeout ở
-login lease trước phòng. Placeholder `class=0, raw=0` không phát `C→S 132/180`.
+**Wine r9 Run 1 (`r9-coop-basicmon203`):** `tools/kr_f3_coop_probe_report.py --check` đạt (`PopcadeB01` `185`
+events, `Zzolman01` `175` TCP frame/`184` events; đều `namespace_exit: 0`, `scratch_removed: true`). A/B nhận
+`S→C 203` thật (`stage=0, id=1, slot=0, selector=4 CGONpcBasicMon, raw=(4,4, key=201)`) + `S→C 204` tới
+`01:47` không crash/ngắt, nhưng chưa render quái và chưa phát `C→S 132/180`.
 
-**Wine r8 Run 2 (`f4-b1-shop521746-r8`):** `allow_f4_shop_521_746=true`, kết thúc sạch với
-`namespace_exit: 0`, `scratch_removed: true`, `O13_WINE_RUN_DONE`. Trong `CShopStageNew`, live `CA.exe`
-đã phát `C→S 521` rỗng (count `native_tls_f4_shop_521_observed=1`) và `C→S 746 → S→C 746` 4B
-(count `native_tls_f4_shop_746_replied=1`). Cùng segment TCP 114B với `C→S 746`, client xếp hàng
-`C→S 501` (`0x1F5`, rỗng), chạm `native_stage_guard (opcode: 501)`, rồi `C→S 523` (`0x20B`, rỗng)
-và `C→S 544` (10B).
+**Wine r9 Run 2 (`f4-b1b4-shop501523-r9`):** Đủ bộ cờ Shop + B4 TLS, kết thúc sạch (`namespace_exit: 0`,
+`scratch_removed: true`, `O13_WINE_RUN_DONE`). `CShopStageNew` vượt sạch `521 → 746/S→C 746 → 501 → 523 → 544`
+(`10B`) không ngắt, rồi chạm cụm Shop tiếp theo `744 (4B) + 745 (0B) + 505 (1B)` (`errorcode=10`); chưa có
+lưu lượng F5/F6/F7 trong phiên Shop/Tomb12 này.
+
+**Wine r9 Run 3 (`r9-f2-special-modes`):** `enable_f2_special_mode_authority=true` trên `Coloring01`, `CAPong01`
+(`127` frame/`135` events) và `Zombie04` (`127` frame/`135` events); 3/3 `namespace_exit: 0`, `scratch_removed: true`,
+vào trận tới `01:48–01:49` không ngắt (lượt passive, chưa phát `229/231/182` hay `175/180`).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -40,10 +41,10 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** F4/B1 nối reply `535/229/519/235/428`, transaction/catalog và nghiệm thu 2 client; F2/B2 nối
-evaluator/settlement và đo đủ ván `175/180`; F3/B3 đo `132/180/205/306`, boss/chuyển màn và retry map timeout;
-F5/F6/F7/B4 nối router/dispatcher rồi đo CHOCO, event và CustomMap. Chi tiết r8 ở
-[protocol record](protocol/r8-f3-spawn203204-and-f4-shop521746-wine.md) và [evidence](evidence/content/r8-wine-probe.json).
+**Việc hiện hành:** F4/B1 RE `744/745/505` + CMyPageDialog opener, nối đầy đủ cụm init Shop; F2/B2 chạy ván có
+hành động tới `175/180`; F3/B3 tìm dispatch gate làm `203` selector `4` render quái + phát `132/180`;
+F5/F6/F7/B4 kích hoạt kịch bản CHOCO, event và CustomMap trên live TLS. Chi tiết r9 ở
+[protocol record](protocol/r9-f3-basicmon203-f4-shop501523-and-f2-special-wine.md) và [evidence](evidence/content/r9-wine-probe.json).
 
 <!-- dashboard-end -->
 
