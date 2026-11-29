@@ -1,0 +1,115 @@
+{
+  "schema": "kre.r12_wine_probe.v1",
+  "task": "f2f3-f4-probe-r12",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine observations from KR 00967 CA.exe on f2f3-f4-probe-r12; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r12",
+    "git_head": "4de3c421ded976c7feaa0096afdbbe75c6d66afc",
+    "kr_service_sha256": "0f623559c9e0e27d29ded1a347070148c10123ce8fcf4c89d7d61e4141d3893b",
+    "merged_main": {
+      "head": "4de3c421",
+      "prs": "#952-#954",
+      "named": [
+        "#952 p378 Wine r11 docs and tracker sync",
+        "#953 p380 F2/F3/F7 component modes, fxdynmapinfo.ssd, and team97 RE",
+        "#954 p379 F3 report122 without bomb_cancellation and coop single-team tick fix"
+      ]
+    }
+  },
+  "run1": {
+    "id": "r12-f3-mongolem-combat",
+    "map": "MonGolem01",
+    "flags": [
+      "allow_coop_single_team_start=true",
+      "emit_f3_spawn_203_204=true",
+      "diagnostic_coop_room_mode=14",
+      "table_game_type=108",
+      "pass_c2s_132=true",
+      "active_keys=true"
+    ],
+    "tcp_frames": 261,
+    "normalized_events": 273,
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "key_counts": {
+      "c2s_118": {"A": 2, "B": 2},
+      "c2s_122": {"A": 1, "B": 0},
+      "c2s_132": {"A": 11, "B": 0},
+      "s2c_132": {"A": 1, "B": 12},
+      "s2c_203": {"A": 1, "B": 1},
+      "s2c_204": {"A": 1, "B": 1},
+      "s2c_582": {"A": 1, "B": 1}
+    },
+    "observed_effect": {"help_bubble_combat": true, "disconnects": 0}
+  },
+  "run2": {
+    "id": "r12-b4-custommap-chat",
+    "map": "Tomb12",
+    "flags": ["enable_b4_live_probe=true", "b4_room_probe=true"],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "ui": {"btn_custom_map_1024": [795, 502], "dialog_opened": "크리에이터 맵 리스트"},
+    "c2s_observed": [
+      {"opcode": 266, "bytes": 12, "body_hex": "96ca539596ca539596ca5395", "status": "accepted"},
+      {"opcode": 268, "bytes": 5, "body_hex": "96ca53955a", "status": "guard_blocked", "guard": "native_stage_guard"}
+    ]
+  },
+  "run3": {
+    "id": "f4-b1-shop-r12",
+    "map": "Tomb12",
+    "flags": [
+      "F4A_ENABLE_ECONOMY=1",
+      "F4_ENABLE_SHOP_20_REPLY=1",
+      "F4_ALLOW_SHOP_521_746=1",
+      "F4_ENABLE_B4_LIVE_PROBE=1",
+      "F4_SHOP_BROWSE_PROBE=1"
+    ],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "shop_mypage_counts": {
+      "shop_573": 1,
+      "shop_20": 1,
+      "shop_521": 1,
+      "shop_746": 1,
+      "shop_501": 1,
+      "shop_523": 1,
+      "shop_505": 1,
+      "mypage_69": 1,
+      "ui_38": 1,
+      "ui_548": 1,
+      "lucci_135": 4,
+      "profile_23": 2,
+      "followup_544": 9,
+      "followup_549": 6,
+      "followup_744": 9,
+      "followup_745": 9
+    },
+    "observed_effect": {"shop_ui_clear": true, "shop_catalog_text": "상품준비중", "wishlist_tab": "관심상품 : 0/40개", "lucci_display": 80}
+  },
+  "run4": {
+    "id": "r12-f3-snowbear-combat",
+    "map": "MonSnowBear07",
+    "flags": [
+      "allow_coop_single_team_start=true",
+      "emit_f3_spawn_203_204=true",
+      "diagnostic_coop_room_mode=14",
+      "table_game_type=146",
+      "pass_c2s_132=true",
+      "active_keys=true"
+    ],
+    "tcp_frames": 258,
+    "normalized_events": 271,
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "key_counts": {
+      "c2s_118": {"A": 2, "B": 2},
+      "c2s_132": {"A": 5, "B": 0},
+      "s2c_132": {"A": 1, "B": 6},
+      "s2c_203": {"A": 1, "B": 1},
+      "s2c_204": {"A": 1, "B": 1},
+      "s2c_582": {"A": 1, "B": 1}
+    },
+    "observed_effect": {"visual_penguins": 4, "both_help_bubbles": true, "disconnects": 0}
+  }
+}

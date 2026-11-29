@@ -7,25 +7,19 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `74826845`; đã merge `PR #946`–`#951`**:
-RE `115E090`/mode `14/19/22`/selector `26/33` (`#946`), B4 F5/F6/F7 UI trigger (`#947`), nối Shop `744/745/505/581`
-+ UI allowlist (`#948`), selector `203` theo map (`#949`), Wine r10 docs (`#950`), và decode/relay `C→S 132 → S→C 132` (`#951`).
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `4de3c421`; đã merge `PR #952`–`#954`**:
+Wine r11 docs (`#952`), RE tĩnh component factory `0xEEF020` / `fxdynmapinfo.ssd` / `team97` `0xDD9DA0` (`#953`), và sửa F3
+`C→S 122` / `coop_single_team_round_active` `tick()` (`#954`).
 
-**Bundle r10 (`f2f3-f4-probe-r10`):** Build từ `41086203`; SHA-256 `kr-service` `22ce05d6...`. Mở trọn Shop `744/745/505`
-trên `Tomb12` (`Lucci 80`, không còn `errorcode=10`), `--active-keys` F2 (`142/127`, `158/159/170`), và `MonGolem01:108`
-render `12` MiniGolem + tự phát `9` frame `C→S 132`. Chi tiết: [record r10](protocol/r10-f3-mongolem132-f4-shop-and-f2-active-wine.md)
-và [evidence r10](evidence/content/r10-wine-probe.json).
-
-**Bundle r11 (`f2f3-f4-probe-r11`):** Build từ `748268459461dee718f45fab6a8d5ca90a25dbcc`; SHA-256 `kr-service`
-`68a64d59164bc9d8bca67ecd16b645cab7cb42d92d3f2872ca96c11ac350dbc1`. Hoàn tất `3` lượt Wine r11 (`namespace_exit: 0`,
+**Bundle r12 (`f2f3-f4-probe-r12`):** Build từ `4de3c421ded976c7feaa0096afdbbe75c6d66afc`; SHA-256 `kr-service`
+`0f623559c9e0e27d29ded1a347070148c10123ce8fcf4c89d7d61e4141d3893b`. Hoàn tất `4` lượt Wine r12 (`namespace_exit: 0`,
 `scratch_removed: true`):
-1. **`r11-f3-mongolem-relay` (`MonGolem01`, `mode=14, 108`):** `218` TCP frames (`227` events), `kr_f3_coop_probe_report.py --check`
-   đạt; **Host A phát `6` frame `C→S 132` (`1x 29B` `Kind0` + `5x 9B` `Kind1(9)`) được `room_io` relay sống thành `6` `S→C 132` sang Guest B**.
-   Khi dính bóng nước sau đó, `C→S 122` (`12, 1, reason=4`) và `room_poll` `tick` ngắt phòng do chưa hỗ trợ `122`/co-op tick một đội.
-2. **`r11-f3-snowbear-g146` (`MonSnowBear07`, `mode=14, 146`):** `177` TCP frames (`187` events), `4` chim cánh cụt đen render sống
-   không ngắt suốt `25s`; Host A phát `4` `C→S 132` (`9B` `Kind1(1)`) relay sống sang B (`S→C 203` `selector=4, key=201`).
-3. **`r11-f2-coloring-g149` (`Coloring01`, `mode=0, 149`):** `CPrepareStage` mở nút **`크리에이터 맵`/`오리지널 맵`** (CustomMap F7)
-   và chỉ hiện `2` nút đội (Đỏ/Xanh); click Xanh phát `C→S 97` (`1B`) bị `team97` từ chối.
+1. **`r12-f3-mongolem-combat` (`MonGolem01`, `mode=14, 108`):** `261` TCP (`273` events), `kr_f3_coop_probe_report.py --check` đạt;
+   CookieA đặt bom dính bóng nước (`HELP!`, `C→S 122`×1) và **sống hết `25s` giao tranh không ngắt** (`11` `C→S 132` → `12` `S→C 132` sang B, `203`/`204`/`582`).
+2. **`r12-b4-custommap-chat` (`Tomb12`):** Click `(795, 502)` mở **`크리에이터 맵 리스트`**, gửi `C→S 266` (`12B`) rồi `C→S 268` (`5B`, chạm `native_stage_guard opcode=268`).
+3. **`f4-b1-shop-r12` (`Wine B1`, `F4_SHOP_BROWSE_PROBE=1`):** Đóng popup lộ Shop sạch (`"상품준비중"`, `Lucci 80`), chuyển tab `관심상품 : 0/40개`, giữ trọn chuỗi `573→20→521→746→501→523→505` + `mypage 69`.
+4. **`r12-f3-snowbear-combat` (`MonSnowBear07`, `mode=14, 146`):** `258` TCP (`271` events), `kr_f3_coop_probe_report.py --check` đạt;
+   cả A & B dính bóng tuyết (`HELP!`) cùng `4` chim cánh cụt **sống hết `25s` không ngắt** (`5` `C→S 132` → `6` `S→C 132` sang B).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -40,10 +34,8 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** Sửa co-op `C→S 122` và `coop_single_team_round_active` trong `room_io`/`room`, RE tĩnh ma trận
-`(room_mode, game_type, team97, 크리에이터 맵)` và đo Wine r12 (B3 giao tranh `MonGolem01`, B4 `크리에이터 맵`/chat,
-B1 duyệt tab Shop). Chi tiết r11 ở [record r11](protocol/r11-f3-132-relay-snowbear-and-coloring-g149-wine.md)
-và [evidence r11](evidence/content/r11-wine-probe.json).
+**Việc hiện hành:** Mở `C→S 97` `team=5/6` (`0xDD9DA0`) cho `Coloring01:149` và `C→S 268` B4 F7, rồi đo Wine r13 (`Coloring01:149`, `크리에이터 맵`/chat, `Zombie04:243`). Chi tiết ở [record r12](protocol/r12-f3-combat-b4-custommap268-and-b1-shop-wine.md),
+[evidence r12](evidence/content/r12-wine-probe.json) và [RE mode/team97](protocol/f2f3f7-mode-gametype-and-team97-re.md).
 
 <!-- dashboard-end -->
 
