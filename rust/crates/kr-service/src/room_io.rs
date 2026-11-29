@@ -74,6 +74,9 @@ pub struct Config {
     /// Opt-in player-round start with all players on Team 0.
     #[serde(default)]
     pub allow_coop_single_team_start: bool,
+    /// Opt-in F3 MonHost authority emission and bounded MonAction observations.
+    #[serde(default)]
+    pub emit_f3_monhost_132: bool,
 }
 impl Config {
     fn load_room_modes(&self) -> io::Result<Option<F2Modes>> {
@@ -461,6 +464,8 @@ pub struct Runtime {
     managed_round: Option<Arc<ManagedRound>>,
     #[cfg(not(test))]
     allow_coop_single_team_start: bool,
+    #[cfg(not(test))]
+    emit_f3_monhost_132: bool,
     relay: Option<crate::room_relay::Owner>,
     authenticated: Option<crate::authenticated_room_relay::Owner>,
     scope: Arc<()>,
@@ -511,6 +516,12 @@ pub(crate) struct CharacterStatsObservation {
     character: u16,
     stats: crate::characters::Stats,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct F3MonhostObservation {
+    pub opcode: u32,
+    pub payload_len: usize,
+    pub frame: usize,
+}
 #[derive(Default)]
 pub struct Observation {
     pub(crate) character_stats: Vec<CharacterStatsObservation>,
@@ -523,6 +534,8 @@ pub struct Observation {
     pub bomb: Option<BombObservation>,
     pub terrain_notice: Option<&'static str>,
     pub life: Option<crate::life::Decision>,
+    #[allow(dead_code)]
+    pub f3_monhost: Option<F3MonhostObservation>,
 }
 pub struct Session {
     shared: Shared,
@@ -532,6 +545,20 @@ pub struct Session {
 }
 fn err(s: &str) -> io::Error {
     io::Error::other(s.to_owned())
+}
+const F3_MONHOST_MAX_PAYLOAD: usize = 4096;
+
+fn f3_monhost_132() -> io::Result<Reply> {
+    use kr_wire::kr00967::f3_pve::{MonActionStep132Candidate, MonActionStep132Payload};
+
+    let body = MonActionStep132Candidate {
+        session_or_owner: 0,
+        object_id: 1,
+        payload: MonActionStep132Payload::Kind1(0),
+    }
+    .encode()
+    .map_err(io::Error::other)?;
+    Ok(packet(132, body))
 }
 fn legacy_player_alias(id: u32) -> io::Result<&'static str> {
     match id {
@@ -558,6 +585,11 @@ pub fn load(
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "unsupported diagnostic coop room mode",
+        ));
+    }
+    if cfg.emit_f3_monhost_132 && !cfg.allow_coop_single_team_start {
+        return Err(err(
+            "emit_f3_monhost_132 requires allow_coop_single_team_start",
         ));
     }
     let f2_modes = cfg.load_room_modes()?;
@@ -800,6 +832,7 @@ pub fn load(
         None => terrain,
     };
     model.set_allow_coop_single_team_start(cfg.allow_coop_single_team_start);
+    model.set_emit_f3_monhost_132(cfg.emit_f3_monhost_132);
     Ok(Arc::new(Mutex::new(Runtime {
         maps,
         f2_modes,
@@ -811,6 +844,8 @@ pub fn load(
         managed_round: None,
         #[cfg(not(test))]
         allow_coop_single_team_start: cfg.allow_coop_single_team_start,
+        #[cfg(not(test))]
+        emit_f3_monhost_132: cfg.emit_f3_monhost_132,
         relay: None,
         authenticated: None,
         scope: Arc::new(()),
@@ -867,6 +902,13 @@ pub(crate) fn fork(
     {
         return Err(err("allow_coop_single_team_start requires player_round"));
     }
+    if model.emit_f3_monhost_132
+        && !managed_round
+            .as_ref()
+            .is_some_and(|round| round.rules.roster == rules::RoundRoster::Players)
+    {
+        return Err(err("emit_f3_monhost_132 requires player_round"));
+    }
     let mut rules = source.rules;
     rules.slot_allocation = rules::SlotAllocation::FirstVacant;
     if let Some(profile) = &managed_round {
@@ -890,6 +932,8 @@ pub(crate) fn fork(
         managed_round,
         #[cfg(not(test))]
         allow_coop_single_team_start: model.allow_coop_single_team_start,
+        #[cfg(not(test))]
+        emit_f3_monhost_132: model.emit_f3_monhost_132,
         relay: None,
         authenticated: None,
         scope: Arc::new(()),
@@ -1082,6 +1126,17 @@ impl Runtime {
         #[cfg(test)]
         {
             self.model.allow_coop_single_team_start
+        }
+    }
+
+    fn emit_f3_monhost_132(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.emit_f3_monhost_132
+        }
+        #[cfg(test)]
+        {
+            self.model.emit_f3_monhost_132
         }
     }
 
@@ -2229,6 +2284,9 @@ impl Session {
                 | 172
                 | 202
                 | 228
+                | 132
+                | 180
+                | 204
         )
     }
     pub fn valid(&self, batch: &Batch) -> bool {
@@ -2829,6 +2887,7 @@ impl Session {
         let mut bomb = None;
         let mut terrain_notice = None;
         let mut life = None;
+        let mut f3_monhost = None;
         match opcode {
             79 => {
                 // Single-local-player observation after Start121.
@@ -3478,6 +3537,7 @@ impl Session {
                             )?
                         };
                         let key = crate::room::wire_key(round)?;
+                        let monhost = r.emit_f3_monhost_132().then(f3_monhost_132).transpose()?;
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             effects.push((
                                 peer.key.identity,
@@ -3497,67 +3557,95 @@ impl Session {
                                     vec![("play196".into(), r.reply(Template::Play196, None))],
                                 ),
                             ));
-                            effects.push((
-                                peer.key.identity,
-                                Runtime::member_batch(
-                                    peer.key,
-                                    Some(round),
-                                    2000,
-                                    vec![(
-                                        "peer153".into(),
-                                        r.reply(
-                                            Template::Peer153,
-                                            Some(if local.len() == 2 {
-                                                let rows = plan.for_player(round, peer.key)?;
-                                                let own: Vec<_> =
-                                                    rows.iter().map(|row| row.0).collect();
-                                                wire::peer153_for_local_slots(
-                                                    r.body(Template::Peer153),
-                                                    key,
-                                                    &own,
-                                                    &rows,
-                                                )?
-                                            } else if next.player_round() {
-                                                wire::peer153_players(
-                                                    r.body(Template::Peer153),
-                                                    key,
-                                                    peer.slot,
-                                                    &if let Some(owner) = &r.authenticated {
-                                                        owner.decorate(
-                                                            peer.key,
-                                                            plan.for_player(round, peer.key)?,
-                                                        )?
-                                                    } else {
-                                                        plan.for_player(round, peer.key)?
-                                                    },
+                            let mut packets = vec![(
+                                "peer153".into(),
+                                r.reply(
+                                    Template::Peer153,
+                                    Some(if local.len() == 2 {
+                                        let rows = plan.for_player(round, peer.key)?;
+                                        let own: Vec<_> = rows.iter().map(|row| row.0).collect();
+                                        wire::peer153_for_local_slots(
+                                            r.body(Template::Peer153),
+                                            key,
+                                            &own,
+                                            &rows,
+                                        )?
+                                    } else if next.player_round() {
+                                        wire::peer153_players(
+                                            r.body(Template::Peer153),
+                                            key,
+                                            peer.slot,
+                                            &if let Some(owner) = &r.authenticated {
+                                                owner.decorate(
+                                                    peer.key,
+                                                    plan.for_player(round, peer.key)?,
                                                 )?
                                             } else {
-                                                wire::peer153(
-                                                    r.body(Template::Peer153),
-                                                    key,
-                                                    peer.slot,
-                                                    &if r.rules.endpoint
-                                                        == rules::EndpointPolicy::Relay
-                                                    {
-                                                        r.relay
-                                                            .as_ref()
-                                                            .ok_or_else(|| {
-                                                                err("missing relay reservation")
-                                                            })?
-                                                            .endpoints(peer.key)?
-                                                    } else {
-                                                        plan.for_recipient(round, peer.key)?
-                                                            .to_vec()
-                                                    },
-                                                )?
-                                            }),
-                                        ),
-                                    )],
+                                                plan.for_player(round, peer.key)?
+                                            },
+                                        )?
+                                    } else {
+                                        wire::peer153(
+                                            r.body(Template::Peer153),
+                                            key,
+                                            peer.slot,
+                                            &if r.rules.endpoint == rules::EndpointPolicy::Relay {
+                                                r.relay
+                                                    .as_ref()
+                                                    .ok_or_else(|| {
+                                                        err("missing relay reservation")
+                                                    })?
+                                                    .endpoints(peer.key)?
+                                            } else {
+                                                plan.for_recipient(round, peer.key)?.to_vec()
+                                            },
+                                        )?
+                                    }),
                                 ),
+                            )];
+                            if let Some(reply) = &monhost {
+                                packets.push(("monhost132".into(), reply.clone()));
+                            }
+                            effects.push((
+                                peer.key.identity,
+                                Runtime::member_batch(peer.key, Some(round), 2000, packets),
                             ));
                         }
                     }
                 }
+            }
+            132 | 180 | 204 => {
+                let member = r.member(self.identity, self.connection)?;
+                if !r.emit_f3_monhost_132() {
+                    return Err(err("native_stage_guard"));
+                }
+                if next.host != Some(member.key.identity) {
+                    return Err(err("F3 MonHost frame owner mismatch"));
+                }
+                if body.is_empty() || body.len() > F3_MONHOST_MAX_PAYLOAD {
+                    return Err(err("F3 MonHost payload bound"));
+                }
+                match opcode {
+                    132 => {
+                        kr_wire::kr00967::f3_pve::MonActionStep132Candidate::decode(body)
+                            .map_err(io::Error::other)?;
+                    }
+                    180 => {
+                        kr_wire::kr00967::f3_pve::MonActionStep180Candidate::decode(body)
+                            .map_err(io::Error::other)?;
+                    }
+                    204 => {
+                        kr_wire::kr00967::f3_pve::MonActionDelegationCandidate::decode(body)
+                            .map_err(io::Error::other)?;
+                    }
+                    _ => unreachable!("F3 MonHost opcode arm is bounded"),
+                }
+                let frame = next.observe_f3_monhost_frame(member.key)?;
+                f3_monhost = Some(F3MonhostObservation {
+                    opcode,
+                    payload_len: body.len(),
+                    frame,
+                });
             }
             190 => {
                 let m = r.member(self.identity, self.connection)?;
@@ -4872,6 +4960,7 @@ impl Session {
             bomb,
             terrain_notice,
             life,
+            f3_monhost,
         })
     }
 }
