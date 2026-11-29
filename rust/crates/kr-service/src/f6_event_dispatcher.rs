@@ -310,9 +310,11 @@ mod tests {
     use crate::f6_runtime::F6Reward;
     use serde_json::{Value, json};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     const DISABLED: &str = include_str!("../../../../server/profiles/f6-events-disabled.json");
     const NOW: i64 = 1_798_761_600;
+    static NEXT_DIR: AtomicU64 = AtomicU64::new(1);
 
     fn policy_json() -> String {
         let mut profile: Value = serde_json::from_str(DISABLED).expect("profile");
@@ -326,26 +328,30 @@ mod tests {
     }
 
     fn runtime() -> (PathBuf, Store, i64) {
-        let path = std::env::temp_dir().join(format!(
-            "f6-dispatcher-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let _ = std::fs::remove_file(&path);
-        let mut store = Store::open(&path).expect("store");
+        let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("f6-dispatcher-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&dir).expect("dir");
+        let mut store = Store::open(&dir.join("accounts.sqlite")).expect("store");
         let player = store
             .create_account(
                 &Admin {
                     actor: "test",
                     reason: "f6",
                 },
-                "f6-user",
-                "F6",
-                b"password",
+                "f6user",
+                "F6User",
+                b"test-only-password",
                 Some(NOW),
             )
             .expect("player");
-        (path, store, player.player_id)
+        (dir, store, player.player_id)
     }
 
     #[test]
@@ -395,7 +401,7 @@ mod tests {
 
     #[test]
     fn trigger_321_produces_174_body() {
-        let (_path, store, _player) = runtime();
+        let (dir, store, _player) = runtime();
         let policy = F6EventPolicy::from_json_str(&policy_json()).expect("policy");
         let dispatcher = F6EventDispatcher::new(&store, policy).expect("dispatcher");
         let result = dispatcher
@@ -414,11 +420,12 @@ mod tests {
             .expect("trigger");
         assert_eq!(result.event_id, 321);
         assert_eq!(result.encode().expect("wire").len(), 14);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn claim_lifecycle_rejects_duplicates() {
-        let (path, store, player_id) = runtime();
+        let (dir, store, player_id) = runtime();
         let policy = F6EventPolicy::from_json_str(&policy_json()).expect("policy");
         let mut dispatcher = F6EventDispatcher::new(&store, policy).expect("dispatcher");
         let prefix = Lobby418PrefixCandidate {
@@ -442,6 +449,6 @@ mod tests {
             dispatcher.claim_419("CAPass", &prefix, claim, NOW),
             Ok(ClaimOutcome::Replayed)
         );
-        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
