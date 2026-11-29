@@ -165,8 +165,8 @@ impl CustomMapSyncRoom {
         Self::is_live_probe_opcode(opcode) && body.len() <= 65_536
     }
 
-    /// Build the opt-in empty `S->C 666` list reply (`sub 27/28`) for `C->S 268`
-    /// `P_REQ_LOAD_NEW_MAP` (`sub 9`) / `P_REQ_LOAD_BEST` (`sub 10`) object packets.
+    /// Build the opt-in empty `S->C 666` reply (`sub 26/27/28/29/33`) for `C->S 268`
+    /// `GoodList`/`NewMap`/`Best`/`Search`/`Festa` (`sub 8/9/10/11/14`) object packets.
     pub(crate) fn empty_list_reply_for_probe(
         opcode: u32,
         mode: u32,
@@ -176,20 +176,48 @@ impl CustomMapSyncRoom {
         use kr_wire::kr00967::{
             OBJECT_PACKET_MODE,
             custom_map::{
-                C2S_CUSTOM_MAP_OPCODE, C2S_SUB_LOAD_BEST, C2S_SUB_LOAD_NEW_MAP, S2C_SUB_LOAD_BEST,
-                S2C_SUB_LOAD_NEW_MAP, decode_load_list_req, encode_empty_load_list_res,
+                C2S_CUSTOM_MAP_OPCODE, C2S_SUB_LOAD_BEST, C2S_SUB_LOAD_FESTA,
+                C2S_SUB_LOAD_GOOD_LIST, C2S_SUB_LOAD_NEW_MAP, C2S_SUB_LOAD_SEARCH,
+                S2C_SUB_LOAD_BEST, S2C_SUB_LOAD_FESTA, S2C_SUB_LOAD_GOOD_LIST,
+                S2C_SUB_LOAD_NEW_MAP, S2C_SUB_LOAD_SEARCH, decode_load_festa_req,
+                decode_load_good_list_req, decode_load_list_req, decode_load_search_req,
+                encode_empty_load_festa_res, encode_empty_load_good_list_res,
+                encode_empty_load_list_res, encode_empty_load_search_res,
             },
         };
         if opcode != C2S_CUSTOM_MAP_OPCODE || mode != OBJECT_PACKET_MODE {
             return Ok(None);
         }
-        let reply_sub = match subtype {
-            C2S_SUB_LOAD_NEW_MAP => S2C_SUB_LOAD_NEW_MAP,
-            C2S_SUB_LOAD_BEST => S2C_SUB_LOAD_BEST,
-            _ => return Ok(None),
-        };
-        let (page, sort) = decode_load_list_req(body)?;
-        Ok(Some((reply_sub, encode_empty_load_list_res(page, sort)?)))
+        match subtype {
+            C2S_SUB_LOAD_NEW_MAP | C2S_SUB_LOAD_BEST => {
+                let (page, sort) = decode_load_list_req(body)?;
+                let reply_sub = if subtype == C2S_SUB_LOAD_NEW_MAP {
+                    S2C_SUB_LOAD_NEW_MAP
+                } else {
+                    S2C_SUB_LOAD_BEST
+                };
+                Ok(Some((reply_sub, encode_empty_load_list_res(page, sort)?)))
+            }
+            C2S_SUB_LOAD_FESTA => {
+                decode_load_festa_req(body)?;
+                Ok(Some((S2C_SUB_LOAD_FESTA, encode_empty_load_festa_res()?)))
+            }
+            C2S_SUB_LOAD_GOOD_LIST => {
+                let (id, _cursor, query) = decode_load_good_list_req(body)?;
+                Ok(Some((
+                    S2C_SUB_LOAD_GOOD_LIST,
+                    encode_empty_load_good_list_res(id, &query)?,
+                )))
+            }
+            C2S_SUB_LOAD_SEARCH => {
+                let (primary, _secondary) = decode_load_search_req(body)?;
+                Ok(Some((
+                    S2C_SUB_LOAD_SEARCH,
+                    encode_empty_load_search_res(&primary)?,
+                )))
+            }
+            _ => Ok(None),
+        }
     }
 
     pub fn new(host_id: u64, trusted_palette: BTreeMap<u16, bool>) -> Self {
@@ -577,5 +605,59 @@ mod tests {
             268,
             &vec![0u8; 65_537]
         ));
+    }
+
+    #[test]
+    fn empty_list_reply_handles_festa_good_list_and_search_probes() {
+        use kr_wire::kr00967::{
+            OBJECT_PACKET_MODE,
+            custom_map::{
+                C2S_CUSTOM_MAP_OPCODE, C2S_SUB_LOAD_FESTA, C2S_SUB_LOAD_GOOD_LIST,
+                C2S_SUB_LOAD_SEARCH, S2C_SUB_LOAD_FESTA, S2C_SUB_LOAD_GOOD_LIST,
+                S2C_SUB_LOAD_SEARCH, encode_empty_load_good_list_res,
+            },
+        };
+        assert_eq!(
+            CustomMapSyncRoom::empty_list_reply_for_probe(
+                C2S_CUSTOM_MAP_OPCODE,
+                OBJECT_PACKET_MODE,
+                C2S_SUB_LOAD_FESTA,
+                &[],
+            )
+            .unwrap(),
+            Some((S2C_SUB_LOAD_FESTA, vec![0xa5, 0x69, 0xa5, 0x69]))
+        );
+
+        let mut good_req = Vec::new();
+        good_req.extend(kr_wire::write_uint(42, kr_wire::Width::U32).unwrap());
+        good_req.extend(kr_wire::write_uint(0, kr_wire::Width::U64).unwrap());
+        good_req.extend(kr_wire::write_uint(0, kr_wire::Width::U16).unwrap());
+        assert_eq!(
+            CustomMapSyncRoom::empty_list_reply_for_probe(
+                C2S_CUSTOM_MAP_OPCODE,
+                OBJECT_PACKET_MODE,
+                C2S_SUB_LOAD_GOOD_LIST,
+                &good_req,
+            )
+            .unwrap(),
+            Some((
+                S2C_SUB_LOAD_GOOD_LIST,
+                encode_empty_load_good_list_res(42, &[]).unwrap(),
+            ))
+        );
+
+        let mut search_req = Vec::new();
+        search_req.extend(kr_wire::write_uint(0, kr_wire::Width::U16).unwrap());
+        search_req.extend(kr_wire::write_uint(0, kr_wire::Width::U16).unwrap());
+        assert_eq!(
+            CustomMapSyncRoom::empty_list_reply_for_probe(
+                C2S_CUSTOM_MAP_OPCODE,
+                OBJECT_PACKET_MODE,
+                C2S_SUB_LOAD_SEARCH,
+                &search_req,
+            )
+            .unwrap(),
+            Some((S2C_SUB_LOAD_SEARCH, vec![0xa5, 0x69, 0xa5, 0x69]))
+        );
     }
 }

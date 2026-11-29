@@ -15,10 +15,44 @@ pub const MAX_CUSTOM_MAP_SPAWNS: usize = 8;
 pub const CUSTOM_MAP_SCHEMA: &str = "kre-f7-normalized-map-v1";
 pub const C2S_CUSTOM_MAP_OPCODE: u32 = 268;
 pub const S2C_CUSTOM_MAP_OPCODE: u32 = 666;
+pub const C2S_SUB_LOAD_GOOD_LIST: u32 = 8;
 pub const C2S_SUB_LOAD_NEW_MAP: u32 = 9;
 pub const C2S_SUB_LOAD_BEST: u32 = 10;
+pub const C2S_SUB_LOAD_SEARCH: u32 = 11;
+pub const C2S_SUB_LOAD_FESTA: u32 = 14;
+pub const S2C_SUB_LOAD_GOOD_LIST: u32 = 26;
 pub const S2C_SUB_LOAD_NEW_MAP: u32 = 27;
 pub const S2C_SUB_LOAD_BEST: u32 = 28;
+pub const S2C_SUB_LOAD_SEARCH: u32 = 29;
+pub const S2C_SUB_LOAD_FESTA: u32 = 33;
+const MAX_LOAD_QUERY_BYTES: usize = 256;
+
+fn read_masked_str(rest: &mut &[u8]) -> std::io::Result<Vec<u8>> {
+    let (len_bytes, tail) = rest
+        .split_at_checked(2)
+        .ok_or_else(|| std::io::Error::other("truncated CustomMap string length"))?;
+    let len =
+        crate::read_uint(len_bytes, crate::Width::U16).map_err(std::io::Error::other)? as usize;
+    if len > MAX_LOAD_QUERY_BYTES {
+        return Err(std::io::Error::other("CustomMap string exceeds bound"));
+    }
+    let (encoded, after) = tail
+        .split_at_checked(len)
+        .ok_or_else(|| std::io::Error::other("truncated CustomMap string body"))?;
+    *rest = after;
+    super::decode_bytes(encoded)
+}
+
+fn write_masked_str(out: &mut Vec<u8>, bytes: &[u8]) -> std::io::Result<()> {
+    if bytes.len() > MAX_LOAD_QUERY_BYTES {
+        return Err(std::io::Error::other("CustomMap string exceeds bound"));
+    }
+    out.extend(
+        crate::write_uint(bytes.len() as u64, crate::Width::U16).map_err(std::io::Error::other)?,
+    );
+    out.extend(super::encode_bytes(bytes)?);
+    Ok(())
+}
 
 /// Decode `C->S 268` list queries (`P_REQ_LOAD_NEW_MAP` sub 9 / `P_REQ_LOAD_BEST` sub 10):
 /// masked `u32 page` + masked `u8 sort` (`5B`).
@@ -48,6 +82,76 @@ pub fn encode_empty_load_list_res(page: u32, sort: u8) -> std::io::Result<Vec<u8
     ] {
         body.extend(crate::write_uint(value, width).map_err(std::io::Error::other)?);
     }
+    Ok(body)
+}
+
+/// Decode `C->S 268` Festa query (`P_REQ_LOAD_FESTA::Write` `0x004D86E0` sub 14): empty (`0B`).
+pub fn decode_load_festa_req(body: &[u8]) -> std::io::Result<()> {
+    if !body.is_empty() {
+        return Err(std::io::Error::other(
+            "invalid CustomMap Festa request length",
+        ));
+    }
+    Ok(())
+}
+
+/// Encode empty `S->C 666` Festa reply (`P_RES_LOAD_FESTA::Read` `0x004D8830` sub 33):
+/// two masked `u16` counts equal to zero (`4B`).
+pub fn encode_empty_load_festa_res() -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::with_capacity(4);
+    body.extend(crate::write_uint(0, crate::Width::U16).map_err(std::io::Error::other)?);
+    body.extend(crate::write_uint(0, crate::Width::U16).map_err(std::io::Error::other)?);
+    Ok(body)
+}
+
+/// Decode `C->S 268` GoodList query (`P_REQ_LOAD_GOOD_LIST::Write` `0x004D7BD0` sub 8):
+/// masked `u32`, `u64`, and bounded `str`.
+pub fn decode_load_good_list_req(body: &[u8]) -> std::io::Result<(u32, u64, Vec<u8>)> {
+    let (head, mut rest) = body
+        .split_at_checked(12)
+        .ok_or_else(|| std::io::Error::other("truncated CustomMap GoodList request"))?;
+    let id = crate::read_uint(&head[..4], crate::Width::U32).map_err(std::io::Error::other)? as u32;
+    let cursor =
+        crate::read_uint(&head[4..12], crate::Width::U64).map_err(std::io::Error::other)?;
+    let query = read_masked_str(&mut rest)?;
+    if !rest.is_empty() {
+        return Err(std::io::Error::other(
+            "trailing bytes in CustomMap GoodList request",
+        ));
+    }
+    Ok((id, cursor, query))
+}
+
+/// Encode empty `S->C 666` GoodList reply (`P_RES_LOAD_GOOD_LIST::Read` `0x004D7D80` sub 26):
+/// masked `u32`, bounded `str`, and `u16 count=0`.
+pub fn encode_empty_load_good_list_res(id: u32, query: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::with_capacity(8 + query.len());
+    body.extend(
+        crate::write_uint(u64::from(id), crate::Width::U32).map_err(std::io::Error::other)?,
+    );
+    write_masked_str(&mut body, query)?;
+    body.extend(crate::write_uint(0, crate::Width::U16).map_err(std::io::Error::other)?);
+    Ok(body)
+}
+
+/// Decode `C->S 268` Search query (`P_REQ_LOAD_SEARCH::Write` `0x004D7E90` sub 11): two bounded `str` fields.
+pub fn decode_load_search_req(mut body: &[u8]) -> std::io::Result<(Vec<u8>, Vec<u8>)> {
+    let primary = read_masked_str(&mut body)?;
+    let secondary = read_masked_str(&mut body)?;
+    if !body.is_empty() {
+        return Err(std::io::Error::other(
+            "trailing bytes in CustomMap Search request",
+        ));
+    }
+    Ok((primary, secondary))
+}
+
+/// Encode empty `S->C 666` Search reply (`P_RES_LOAD_SEARCH::Read` `0x004D8040` sub 29):
+/// bounded `str` and `u16 count=0`.
+pub fn encode_empty_load_search_res(query: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::with_capacity(4 + query.len());
+    write_masked_str(&mut body, query)?;
+    body.extend(crate::write_uint(0, crate::Width::U16).map_err(std::io::Error::other)?);
     Ok(body)
 }
 
@@ -926,5 +1030,38 @@ mod tests {
         let decoded = crate::decode(&frame, 43).unwrap();
         assert_eq!(decoded.opcode, 666);
         assert_eq!(decoded.payload, reply);
+    }
+
+    #[test]
+    fn custom_map_268_festa_good_list_and_search_codecs_round_trip() {
+        assert_eq!(decode_load_festa_req(&[]).unwrap(), ());
+        assert!(decode_load_festa_req(&[0x5a]).is_err());
+        let festa = encode_empty_load_festa_res().unwrap();
+        assert_eq!(festa, [0xa5, 0x69, 0xa5, 0x69]);
+
+        let mut good_req = Vec::new();
+        good_req.extend(crate::write_uint(7, crate::Width::U32).unwrap());
+        good_req.extend(crate::write_uint(9, crate::Width::U64).unwrap());
+        write_masked_str(&mut good_req, b"CookieA").unwrap();
+        let (id, cursor, query) = decode_load_good_list_req(&good_req).unwrap();
+        assert_eq!(
+            (id, cursor, query.as_slice()),
+            (7, 9, b"CookieA".as_slice())
+        );
+        let good_res = encode_empty_load_good_list_res(id, &query).unwrap();
+        assert_eq!(
+            crate::read_uint(&good_res[..4], crate::Width::U32).unwrap(),
+            7
+        );
+        let mut search_req = Vec::new();
+        write_masked_str(&mut search_req, b"Tomb").unwrap();
+        write_masked_str(&mut search_req, b"").unwrap();
+        let (primary, secondary) = decode_load_search_req(&search_req).unwrap();
+        assert_eq!(
+            (primary.as_slice(), secondary.as_slice()),
+            (b"Tomb".as_slice(), b"".as_slice())
+        );
+        let search_res = encode_empty_load_search_res(&primary).unwrap();
+        assert_eq!(search_res.len(), 2 + 4 + 2);
     }
 }

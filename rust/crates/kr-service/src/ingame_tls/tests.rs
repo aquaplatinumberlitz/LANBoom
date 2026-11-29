@@ -1105,10 +1105,15 @@ fn b4_live_probe_accepts_custom_map_list_268_and_routes_f7_observation() {
         let (events, mut rx) = mpsc::channel(8);
         Arc::get_mut(&mut res).unwrap().events = events;
         let payload = [0x96, 0xca, 0x53, 0x95, 0x5a];
-        assert!(observe_b4_live_probe(&res, 268, &payload).unwrap());
+        assert!(
+            observe_b4_live_probe(&res, 268, kr_wire::kr00967::OBJECT_PACKET_MODE, 9, &payload,)
+                .unwrap()
+        );
         let event = rx.try_recv().unwrap();
         assert_eq!(event["event"], "native_tls_b4_f7_observed");
         assert_eq!(event["opcode"], 268);
+        assert_eq!(event["mode"], kr_wire::kr00967::OBJECT_PACKET_MODE);
+        assert_eq!(event["subtype"], 9);
         assert_eq!(event["bytes"], 5);
         worker.shutdown().await.unwrap();
     });
@@ -1218,11 +1223,45 @@ fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
             );
             let obs = room_marker(&mut log, "native_tls_b4_f7_observed").await;
             assert_eq!(obs["opcode"], 268);
+            assert_eq!(obs["mode"], OBJECT_PACKET_MODE);
+            assert_eq!(obs["subtype"], req_sub);
             let rep = room_marker(&mut log, "native_tls_b4_f7_replied").await;
             assert_eq!(rep["opcode"], 666);
             assert_eq!(rep["subtype"], expected_sub);
             assert_eq!(rep["bytes"], 9);
         }
+        // Festa sub=14 (0B) -> sub=33 (4B), plus CHOCO C->S 763 mode=200 sub=4 observation.
+        let festa_frame = encode_object(268, 14, &[], client.tx).unwrap();
+        client.send.write_all(&festa_frame).await.unwrap();
+        client.tx += 3;
+        let mut header = [0; kr_wire::HEADER_LEN];
+        tokio::time::timeout(Duration::from_secs(2), client.recv.read_exact(&mut header))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&header[1..5], &OBJECT_PACKET_MODE.to_le_bytes());
+        assert_eq!(&header[5..9], &666u32.to_le_bytes());
+        assert_eq!(&header[9..13], &33u32.to_le_bytes());
+        assert_eq!(&header[13..17], &4u32.to_le_bytes());
+        let mut festa_raw = header.to_vec();
+        festa_raw.resize(kr_wire::FRAME_OVERHEAD + 4, 0);
+        client.recv.read_exact(&mut festa_raw[37..]).await.unwrap();
+        let festa_pkt = kr_wire::decode(&festa_raw, client.rx).unwrap();
+        client.rx += 3;
+        assert_eq!(festa_pkt.payload, vec![0xa5, 0x69, 0xa5, 0x69]);
+        let obs = room_marker(&mut log, "native_tls_b4_f7_observed").await;
+        assert_eq!(obs["subtype"], 14);
+        let rep = room_marker(&mut log, "native_tls_b4_f7_replied").await;
+        assert_eq!(rep["subtype"], 33);
+        assert_eq!(rep["bytes"], 4);
+
+        let choco_frame = encode_object(763, 4, &[0x01, 0x02], client.tx).unwrap();
+        client.send.write_all(&choco_frame).await.unwrap();
+        let choco_obs = room_marker(&mut log, "native_tls_b4_f5_observed").await;
+        assert_eq!(choco_obs["opcode"], 763);
+        assert_eq!(choco_obs["mode"], OBJECT_PACKET_MODE);
+        assert_eq!(choco_obs["subtype"], 4);
+
         halt.send_replace(true);
         task.await.unwrap().unwrap();
         worker.shutdown().await.unwrap();

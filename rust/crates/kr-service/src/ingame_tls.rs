@@ -282,7 +282,13 @@ impl B4ProbeCounts {
     }
 }
 
-fn observe_b4_live_probe(resources: &Resources, opcode: u32, body: &[u8]) -> io::Result<bool> {
+fn observe_b4_live_probe(
+    resources: &Resources,
+    opcode: u32,
+    mode: u32,
+    subtype: u32,
+    body: &[u8],
+) -> io::Result<bool> {
     let Some(family) = B4ProbeFamily::for_opcode(opcode) else {
         return Ok(false);
     };
@@ -294,6 +300,8 @@ fn observe_b4_live_probe(resources: &Resources, opcode: u32, body: &[u8]) -> io:
     let _ = resources.events.try_send(serde_json::json!({
         "event": family.observed_event(),
         "opcode": opcode,
+        "mode": mode,
+        "subtype": subtype,
         "bytes": body.len(),
         "count": count,
     }));
@@ -315,7 +323,7 @@ fn observe_b4_live_probe(resources: &Resources, opcode: u32, body: &[u8]) -> io:
             }
         }
         B4ProbeFamily::F5 => {
-            F5ChocoBridge::observe_live_probe(opcode, body)
+            F5ChocoBridge::observe_live_probe(opcode, mode, subtype, body)
                 .map_err(|_| io::Error::other("native B4 F5 wire candidate"))?;
         }
     }
@@ -603,7 +611,13 @@ async fn stream(
                     B4ProbeFamily::for_opcode(opcode),
                     Some(B4ProbeFamily::F6 | B4ProbeFamily::F7)
                 )
-                && observe_b4_live_probe(&resources, opcode, input.body())?
+                && observe_b4_live_probe(
+                    &resources,
+                    opcode,
+                    input.mode(),
+                    input.subtype(),
+                    input.body(),
+                )?
             {
                 if matches!(B4ProbeFamily::for_opcode(opcode), Some(B4ProbeFamily::F7))
                     && lane.in_lobby()
@@ -630,7 +644,13 @@ async fn stream(
             if resources.enable_b4_live_probe
                 && matches!(B4ProbeFamily::for_opcode(opcode), Some(B4ProbeFamily::F5))
             {
-                let _ = observe_b4_live_probe(&resources, opcode, input.body());
+                let _ = observe_b4_live_probe(
+                    &resources,
+                    opcode,
+                    input.mode(),
+                    input.subtype(),
+                    input.body(),
+                );
                 continue;
             }
             if resources.emit_f4_profile_23 && lane.in_lobby() {
