@@ -170,17 +170,36 @@ impl F5ChocoBridge {
         )
     }
 
-    /// Check the available inner codecs without turning a candidate frame
-    /// into a local social command. Ambiguous subtypes and team sends stay
-    /// opaque until the outer route and layout are measured.
-    pub(crate) fn observe_live_probe(opcode: u32, body: &[u8]) -> io::Result<()> {
+    /// Check the available CHOCO codecs for candidate live probes. When `mode`
+    /// equals `OBJECT_PACKET_MODE` (`200`), `CCHOCOMan` (`0x0098A4E0`) carries
+    /// `subtype` in `header[9..13]` (`0..=7`) rather than at `body[0]`.
+    pub(crate) fn observe_live_probe(
+        opcode: u32,
+        mode: u32,
+        subtype: u32,
+        body: &[u8],
+    ) -> io::Result<()> {
         match opcode {
             CHOCO_PACKET_TYPE | CHOCO_SEND_TYPE => {
-                let frame = ChocoInnerFrame::decode(body)?;
-                match frame.subtype {
-                    ChocoSubtype::GuildChat => GuildChatCommand::decode_frame(&frame).map(|_| ()),
-                    ChocoSubtype::WhisperReply => WhisperCommand::decode_frame(&frame).map(|_| ()),
-                    _ => Ok(()),
+                if mode == kr_wire::kr00967::OBJECT_PACKET_MODE {
+                    let sub_byte = u8::try_from(subtype)
+                        .map_err(|_| io::Error::other("invalid CHOCO object subtype"))?;
+                    let sub = ChocoSubtype::decode(sub_byte)?;
+                    match sub {
+                        ChocoSubtype::WhisperReply => WhisperCommand::decode(body).map(|_| ()),
+                        _ => Ok(()),
+                    }
+                } else {
+                    let frame = ChocoInnerFrame::decode(body)?;
+                    match frame.subtype {
+                        ChocoSubtype::GuildChat => {
+                            GuildChatCommand::decode_frame(&frame).map(|_| ())
+                        }
+                        ChocoSubtype::WhisperReply => {
+                            WhisperCommand::decode_frame(&frame).map(|_| ())
+                        }
+                        _ => Ok(()),
+                    }
                 }
             }
             GUILD_NOTICE_PACKET_TYPE => GuildNoticeCommand::decode(body).map(|_| ()),
@@ -904,5 +923,17 @@ mod tests {
             ),
             Ok(Reply::FriendChanged(true))
         );
+    }
+
+    #[test]
+    fn observe_live_probe_accepts_object_mode_header_subtypes() {
+        let mode = kr_wire::kr00967::OBJECT_PACKET_MODE;
+        F5ChocoBridge::observe_live_probe(CHOCO_SEND_TYPE, mode, 4, &[0x01, 0x02]).unwrap();
+        let whisper = WhisperCommand::from_text("CookieA", "hi")
+            .unwrap()
+            .encode()
+            .unwrap();
+        F5ChocoBridge::observe_live_probe(CHOCO_SEND_TYPE, mode, 7, &whisper).unwrap();
+        assert!(F5ChocoBridge::observe_live_probe(CHOCO_SEND_TYPE, mode, 8, &[]).is_err());
     }
 }
