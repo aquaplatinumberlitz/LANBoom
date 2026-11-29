@@ -1089,6 +1089,32 @@ fn b4_limits_are_independent_and_include_the_boundary() {
 }
 
 #[test]
+fn b4_live_probe_accepts_custom_map_list_268_and_routes_f7_observation() {
+    assert!(matches!(
+        B4ProbeFamily::for_opcode(268),
+        Some(B4ProbeFamily::F7)
+    ));
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let _store = Store::open(&temp.db()).unwrap();
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let mut res = resources(worker.client());
+        let (events, mut rx) = mpsc::channel(8);
+        Arc::get_mut(&mut res).unwrap().events = events;
+        let payload = [0x96, 0xca, 0x53, 0x95, 0x5a];
+        assert!(observe_b4_live_probe(&res, 268, &payload).unwrap());
+        let event = rx.try_recv().unwrap();
+        assert_eq!(event["event"], "native_tls_b4_f7_observed");
+        assert_eq!(event["opcode"], 268);
+        assert_eq!(event["bytes"], 5);
+        worker.shutdown().await.unwrap();
+    });
+}
+
+#[test]
 fn b4_read_widens_only_the_selected_probe_opcode() {
     runtime().block_on(async {
         for (opcode, bytes, accepted) in [(666, 1024, true), (553, 4097, false), (79, 513, false)] {

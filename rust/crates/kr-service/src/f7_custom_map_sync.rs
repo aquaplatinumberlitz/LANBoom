@@ -154,12 +154,11 @@ pub struct CustomMapSyncRoom {
 }
 
 impl CustomMapSyncRoom {
-    /// Recognize static candidate IDs for observation. The Type 666 framing
-    /// and room metadata semantics do not establish a trusted selection,
-    /// verified cache, or transfer to pass to the stateful sync methods.
+    /// Recognize static candidate IDs (and live r12 C->S 268 CustomMap list query
+    /// `0x10C` from CCustomMapMgr `0x005A40AC`) for observation.
     pub(crate) fn is_live_probe_opcode(opcode: u32) -> bool {
         let anchors = CUSTOM_MAP_TYPE_666_ANCHORS;
-        [anchors.packet_type, anchors.room_meta_opcode].contains(&opcode)
+        [anchors.packet_type, anchors.room_meta_opcode, 268].contains(&opcode)
     }
 
     pub(crate) fn observe_live_probe(opcode: u32, body: &[u8]) -> bool {
@@ -538,5 +537,18 @@ mod tests {
             Err(CustomMapSyncError::WrongPacketType)
         ));
         fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn live_probe_accepts_custom_map_list_268_and_bounds_body_length() {
+        assert!(CustomMapSyncRoom::is_live_probe_opcode(268));
+        assert!(CustomMapSyncRoom::observe_live_probe(
+            268,
+            &[0x96, 0xca, 0x53, 0x95, 0x5a]
+        ));
+        assert!(!CustomMapSyncRoom::observe_live_probe(
+            268,
+            &vec![0u8; 65_537]
+        ));
     }
 }
