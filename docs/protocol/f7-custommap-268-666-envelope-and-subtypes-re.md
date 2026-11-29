@@ -2,8 +2,9 @@
 
 Ghi nhận phân tích tĩnh (`static_re`) trên binary client `KR 00967` đã giải nén
 (PE SHA-256 `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b`, image base `0x00400000`),
-đối chiếu trực tiếp với frame `C→S 268` đã thu trong Wine `r13b` và hồ sơ
-[F7 room-load và sync](f7-custommap-room-load-and-sync-re.md).
+đối chiếu trực tiếp với frame `C→S 268` đã thu trong Wine `r13b`, hồ sơ
+[F7 room-load và sync](f7-custommap-room-load-and-sync-re.md) và mở rộng
+[F5 CHOCO object-mode & F7 tabs](f5-choco-730-763-object-mode-and-f7-tabs-re.md).
 Record JSON ở
 [f7-custommap-268-666-envelope-and-subtypes-re.json](../evidence/content/f7-custommap-268-666-envelope-and-subtypes-re.json).
 
