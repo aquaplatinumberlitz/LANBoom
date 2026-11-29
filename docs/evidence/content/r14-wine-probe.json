@@ -1,0 +1,125 @@
+{
+  "schema": "kre.r14_wine_probe.v1",
+  "task": "f2f3-f4-probe-r14",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r14 observations from KR 00967 CA.exe on f2f3-f4-probe-r14 and static CheckStart 0x013899f0 room_mode cross-check; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r14",
+    "git_head": "ff38be7de1bf1f9b6c54f279993b40fafd4f7fcd",
+    "kr_service_sha256": "3145d581e36bd69f03b88f0759c0873b63b348c751c44f90c309f853ca4914e6",
+    "merged_main": {
+      "head": "ff38be7d",
+      "prs": "#957-#959",
+      "named": [
+        "#957 p383 Wine r13/r13b Coloring01:149, Zombie04:243, CustomMap 268",
+        "#958 p384 F7 CustomMap 268/666 object-mode envelope and subtypes RE",
+        "#959 p385 COOP_DIAGNOSTIC_ROOM_MODES 6/36 and S->C 666 sub 27/28 opt-in reply"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "id": "r14-b4-custommap666-chat-2",
+      "map": "Tomb12",
+      "flags": ["enable_b4_live_probe=true", "b4_room_probe=true", "only_first=true"],
+      "tcp_frames": 135,
+      "normalized_events": 141,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "wire_events": [
+        {
+          "dir": "c2s",
+          "opcode": 268,
+          "mode": 200,
+          "subtype": 9,
+          "bytes": 5,
+          "body_hex": "96ca53955a",
+          "event": "native_tls_b4_f7_observed",
+          "role": "A"
+        },
+        {
+          "dir": "s2c",
+          "opcode": 666,
+          "mode": 200,
+          "subtype": 27,
+          "bytes": 9,
+          "body_hex": "96ca53955a5a5aa569",
+          "event": "native_tls_b4_f7_replied",
+          "role": "A"
+        },
+        {
+          "dir": "c2s",
+          "opcode": 18,
+          "bytes": 7,
+          "body_hex": "a56cfaa636fd35",
+          "role": "A"
+        },
+        {
+          "dir": "s2c",
+          "opcode": 28,
+          "bytes": 18,
+          "body_hex": "a566fda53cd6b68b36fcf3a273afc905355a",
+          "roles": ["A", "B"]
+        }
+      ],
+      "observed_effect": {
+        "spinner_cleared_within_s": 2.0,
+        "close_button_returned_to_room": true,
+        "room_chat_rendered_both_clients": "CookieA : hello",
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r14-f2-coloring-m36-g149-3",
+      "map": "Coloring01",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "room_mode=36",
+        "table_game_type=149",
+        "skip_map0_select=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "s2c_86_room_mode": 36,
+        "c2s_97_team": 5,
+        "ready_110_both": true,
+        "c2s_104_emitted": false,
+        "timeout_gate": "r1-start",
+        "static_root_cause": "CPrepareStage::CheckStart 0x00dcb198 -> 0x00e02f60 -> 0x013899f0(149)==true returns 2 when room_mode != 0"
+      }
+    },
+    {
+      "id": "r14-f2-zombie-m6-g243",
+      "map": "Zombie04",
+      "flags": [
+        "adapter=f2f3-probe-r1",
+        "room_mode=6",
+        "table_game_type=243",
+        "skip_map0_select=true",
+        "allow_coop_single_team_start=true",
+        "coop_one_team=true",
+        "enable_f2_special_mode_authority=true"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "room_ui_team_buttons": "A only",
+        "ready_110_both": true,
+        "c2s_104_emitted": false,
+        "timeout_gate": "r1-start",
+        "static_root_cause": "CPrepareStage::CheckStart 0x00dcb198 -> 0x00e02f60 -> 0x013899f0(243)==true returns 2 when room_mode != 0"
+      }
+    }
+  ],
+  "room_mode_contract_static_proof": {
+    "check_start_va": "0x00dcad80",
+    "room_mode_gate_va": "0x00dcb198",
+    "helper_fn": "0x013899f0",
+    "pvp_f2_game_types_requiring_room_mode_0": [
+      102, 103, 110, 119, 122, 125, 126, 147, 148, 149, 151, 153, 154, 156,
+      158, 168, 172, 174, 175, 177, 179, 180, 181, 182, 242, 243, 245, 246
+    ],
+    "inround_component_resolver": "0x00e7f830 -> 0x00e04f00"
+  }
+}
