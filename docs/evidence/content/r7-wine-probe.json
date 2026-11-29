@@ -1,0 +1,37 @@
+{
+  "schema": "kre.r7_wine_probe.v1",
+  "task": "f2f3-f4-probe-r7",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine observations from KR 00967 CA.exe; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r7",
+    "git_head": "3274def81c7a5a04ee65ad47550c0312867d081b",
+    "kr_service_sha256": "d4872e80bfbda4f1ce48cb73e51b2ae61ae76a71399e382f7f62c926fb51d822",
+    "merged_main": {"head": "35456a33", "prs": "#920-#927", "named": ["p346/#921", "p354/#922", "p324/#923", "p353/#924", "p356/#926", "p355/#927"]}
+  },
+  "run1": {
+    "id": "r7-coop-monhost132",
+    "mode": "Co-op/PvE",
+    "flags": ["emit_f3_monhost_132=true", "--table-game-type 107", "--coop-one-team", "--allow-coop-single-team-start"],
+    "maps": [
+      {"name": "PopcadeB01", "tcp_frames": 169, "namespace_exit": 0, "scratch_removed": true},
+      {"name": "MonSnowBear07", "tcp_frames": 167, "namespace_exit": 0, "scratch_removed": true},
+      {"name": "Zzolman01", "tcp_frames": 167, "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "arena_sequence": [121, 197, 196, 153, "S->C 132"],
+    "s2c_132": {"per_map": 2, "roles": ["A", "B"], "wire_bytes": 9, "decoded": "MonActionStep132Candidate { 0, 1, Kind1(0) }", "disconnects": 0},
+    "client_frames_after_minimal_kind1": {"not_observed": [180, 203, 204, 205, 306], "r8_need": "initial server spawn/MonHost trigger"},
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true, "cleanup_all_scratch_removed": true, "strict_sequence_flag": {"observed": [121, 153, 104, 99], "expected": [104, 121, 99, 153]}}
+  },
+  "run2": {
+    "id": "f4-b1-shop20-r7",
+    "map": "Tomb12",
+    "flags": ["emit_f4_profile_23=true", "emit_f4_shop_20_reply=true", "F4A_ENABLE_ECONOMY=1"],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true, "marker": "O13_WINE_RUN_DONE"},
+    "shop20": {"direction": "S->C", "opcode": 20, "intent": 14, "bytes": 79, "encoder": "Stage20::encode_with_d8ca80(&[])", "live_ca_exe": true, "role": "B", "screen": "CShopStageNew", "following_c2s": [521, 746], "guard": "native_stage_guard (opcode: 521)"},
+    "mypage69": {"direction": "S->C", "opcode": 69, "bytes": 5, "trigger": "C->S 69", "disconnect": false, "role": "A", "screen": "Lobby", "cmy_page_dialog_opened": false}
+  },
+  "limits": ["No original KR server authority is inferred.", "Run 1 has no client 180/203/204/205/306 after minimal Kind1(0).", "Run 2 does not establish catalog, transaction, MyPage dialog, or economy acceptance."]
+}
