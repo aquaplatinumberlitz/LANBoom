@@ -24,10 +24,14 @@ pub const S2C_SUB_LOAD_BEST: u32 = 28;
 /// masked `u32 page` + masked `u8 sort` (`5B`).
 pub fn decode_load_list_req(body: &[u8]) -> std::io::Result<(u32, u8)> {
     if body.len() != 5 {
-        return Err(std::io::Error::other("invalid CustomMap load list request length"));
+        return Err(std::io::Error::other(
+            "invalid CustomMap load list request length",
+        ));
     }
-    let page = crate::read_uint(&body[..4], crate::Width::U32).map_err(std::io::Error::other)? as u32;
-    let sort = crate::read_uint(&body[4..5], crate::Width::U8).map_err(std::io::Error::other)? as u8;
+    let page =
+        crate::read_uint(&body[..4], crate::Width::U32).map_err(std::io::Error::other)? as u32;
+    let sort =
+        crate::read_uint(&body[4..5], crate::Width::U8).map_err(std::io::Error::other)? as u8;
     Ok((page, sort))
 }
 
@@ -909,13 +913,9 @@ mod tests {
             reply,
             [0x96, 0xca, 0x53, 0x95, 0x5a, 0x5a, 0x5a, 0xa5, 0x69]
         );
-        let frame = crate::kr00967::encode_object(
-            S2C_CUSTOM_MAP_OPCODE,
-            S2C_SUB_LOAD_NEW_MAP,
-            &reply,
-            43,
-        )
-        .unwrap();
+        let frame =
+            crate::kr00967::encode_object(S2C_CUSTOM_MAP_OPCODE, S2C_SUB_LOAD_NEW_MAP, &reply, 43)
+                .unwrap();
         assert_eq!(
             &frame[1..5],
             &crate::kr00967::OBJECT_PACKET_MODE.to_le_bytes()
