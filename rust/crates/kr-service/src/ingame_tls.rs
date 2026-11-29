@@ -195,6 +195,10 @@ struct ShopProbeCounts {
     shop_746_count: u8,
     shop_501_count: u8,
     shop_523_count: u8,
+    shop_744_count: u8,
+    shop_745_count: u8,
+    shop_505_count: u8,
+    shop_581_count: u8,
     shop_followup_count: u8,
 }
 
@@ -205,8 +209,12 @@ impl ShopProbeCounts {
             746 => (&mut self.shop_746_count, body.is_empty(), 16),
             501 => (&mut self.shop_501_count, body.is_empty(), 16),
             523 => (&mut self.shop_523_count, body.is_empty(), 16),
-            535 | 524 | 229 | 519 | 566 | 581 | 544 => {
-                (&mut self.shop_followup_count, body.len() <= 4096, 32)
+            744 => (&mut self.shop_744_count, body.len() == 4, 16),
+            745 => (&mut self.shop_745_count, body.is_empty(), 16),
+            505 => (&mut self.shop_505_count, body.len() == 1, 16),
+            581 => (&mut self.shop_581_count, body.len() == 4, 16),
+            512 | 519 | 524 | 535 | 544 | 549 | 566 | 574 | 637 | 726 | 758 | 229 => {
+                (&mut self.shop_followup_count, body.len() <= 4096, 64)
             }
             _ => return Ok(None),
         };
@@ -688,6 +696,26 @@ async fn stream(
                             }),
                             523 => serde_json::json!({
                                 "event": "native_tls_f4_shop_523_observed",
+                                "count": count,
+                            }),
+                            744 => serde_json::json!({
+                                "event": "native_tls_f4_shop_744_observed",
+                                "bytes": body.len(),
+                                "count": count,
+                            }),
+                            745 => serde_json::json!({
+                                "event": "native_tls_f4_shop_745_observed",
+                                "bytes": body.len(),
+                                "count": count,
+                            }),
+                            505 => serde_json::json!({
+                                "event": "native_tls_f4_shop_505_observed",
+                                "bytes": body.len(),
+                                "count": count,
+                            }),
+                            581 => serde_json::json!({
+                                "event": "native_tls_f4_shop_581_observed",
+                                "bytes": body.len(),
                                 "count": count,
                             }),
                             746 => {

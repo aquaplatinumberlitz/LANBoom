@@ -2536,8 +2536,11 @@ fn shop_probe_counts_accepts_501_523_581_544_with_bounds() {
     assert_eq!(counts.observe(523, &[]).unwrap(), Some(1));
     assert!(counts.observe(501, &[1]).is_err());
     assert!(counts.observe(523, &[1]).is_err());
-    assert_eq!(counts.observe(581, &[1, 2]).unwrap(), Some(1));
-    assert_eq!(counts.observe(544, &[3; 4096]).unwrap(), Some(2));
+    assert!(counts.observe(581, &[]).is_err());
+    assert!(counts.observe(581, &[1, 2]).is_err());
+    assert_eq!(counts.observe(581, &[1, 2, 3, 4]).unwrap(), Some(1));
+    assert!(counts.observe(581, &[1, 2, 3, 4, 5]).is_err());
+    assert_eq!(counts.observe(544, &[3; 4096]).unwrap(), Some(1));
     assert!(counts.observe(544, &[3; 4097]).is_err());
     for i in 2..=16 {
         assert_eq!(counts.observe(501, &[]).unwrap(), Some(i));
@@ -2545,11 +2548,49 @@ fn shop_probe_counts_accepts_501_523_581_544_with_bounds() {
     }
     assert!(counts.observe(501, &[]).is_err());
     assert!(counts.observe(523, &[]).is_err());
-    for i in 3..=32 {
-        assert_eq!(counts.observe(581, &[]).unwrap(), Some(i));
+    for i in 2..=64 {
+        assert_eq!(counts.observe(544, &[]).unwrap(), Some(i));
     }
     assert!(counts.observe(544, &[]).is_err());
     assert_eq!(counts.observe(999, &[]).unwrap(), None);
+}
+
+#[test]
+fn shop_probe_counts_accepts_exact_744_745_505_shapes_with_bounds() {
+    let mut counts = ShopProbeCounts::default();
+    for i in 1..=16 {
+        assert_eq!(counts.observe(744, &[1, 2, 3, 4]).unwrap(), Some(i));
+        assert_eq!(counts.observe(745, &[]).unwrap(), Some(i));
+        assert_eq!(counts.observe(505, &[1]).unwrap(), Some(i));
+        assert_eq!(counts.observe(581, &[1, 2, 3, 4]).unwrap(), Some(i));
+    }
+    for (opcode, body) in [
+        (744, &[1, 2, 3][..]),
+        (744, &[1, 2, 3, 4, 5][..]),
+        (745, &[1][..]),
+        (505, &[][..]),
+        (505, &[1, 2][..]),
+        (581, &[][..]),
+        (581, &[1, 2][..]),
+        (581, &[1, 2, 3, 4, 5][..]),
+    ] {
+        assert!(counts.observe(opcode, body).is_err());
+    }
+    assert!(counts.observe(744, &[1, 2, 3, 4]).is_err());
+    assert!(counts.observe(745, &[]).is_err());
+    assert!(counts.observe(505, &[1]).is_err());
+    assert!(counts.observe(581, &[1, 2, 3, 4]).is_err());
+}
+
+#[test]
+fn shop_probe_counts_followup_allowlist_accepts_4096_bytes_up_to_64() {
+    let mut counts = ShopProbeCounts::default();
+    for i in 1..=64 {
+        let opcode = [512, 549, 574, 637, 726, 758][(i as usize - 1) % 6];
+        assert_eq!(counts.observe(opcode, &[3; 4096]).unwrap(), Some(i));
+    }
+    assert!(counts.observe(512, &[]).is_err());
+    assert!(counts.observe(549, &[3; 4097]).is_err());
 }
 
 mod operations;
