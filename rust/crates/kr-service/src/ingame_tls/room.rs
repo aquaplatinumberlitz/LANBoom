@@ -30,6 +30,8 @@ fn local_command(opcode: u32, body: &[u8], count: usize) -> io::Result<(usize, O
         59 | 86 | 96 | 99 | 104 | 122 | 123 | 142 | 167 | 172 | 190 | 202 | 266 | 528 | 585 => {
             Ok((0, None))
         }
+        // The room verifies any reported slot against the whole local transport.
+        opcode if crate::room::is_f2_inround_opcode(opcode) => Ok((0, None)),
         _ => Err(io::Error::other("unmeasured multi-local room command")),
     }
 }
@@ -200,7 +202,10 @@ impl State {
             self.last_chat = Some(Instant::now());
             return Ok(true);
         }
-        if count == 0 || !room_io::Session::handles(opcode) {
+        let Some(primary) = self.sessions.first() else {
+            return Ok(false);
+        };
+        if !primary.handles_room_packet(opcode) {
             return Ok(false);
         }
         driver.inspect().await?;
@@ -228,7 +233,7 @@ impl State {
         session.wait_journal().await?;
         driver.inspect().await?;
         let owner = driver.authorities()[index].clone();
-        if !matches!(opcode, 59 | 79 | 528) {
+        if !matches!(opcode, 59 | 79 | 528) && !crate::room::is_f2_inround_opcode(opcode) {
             owner
                 .authorize_activity()
                 .await

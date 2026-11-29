@@ -12,7 +12,7 @@ const MAX_SCORE_DELTA: i32 = 1_000;
 const MAX_OBJECT: u32 = 4_096;
 const MAX_PAYLOAD: usize = 32;
 
-/// The seven B2 families with an explicit opt-in dispatch route.
+/// B2 families with an explicit opt-in dispatch route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Ord, PartialOrd)]
 pub enum SpecialMode {
     Zombie,
@@ -22,6 +22,10 @@ pub enum SpecialMode {
     Capong,
     Clover,
     SnowyFields,
+    Gumiho,
+    Hamster,
+    Rabbit,
+    SuperFighter,
 }
 
 impl SpecialMode {
@@ -36,6 +40,10 @@ impl SpecialMode {
             "CAPong" => Ok(Self::Capong),
             "Clover" => Ok(Self::Clover),
             "SnowyFields" => Ok(Self::SnowyFields),
+            "Gumiho" => Ok(Self::Gumiho),
+            "Hamster" => Ok(Self::Hamster),
+            "Rabbit" => Ok(Self::Rabbit),
+            "SuperFighter" => Ok(Self::SuperFighter),
             _ => Err(BridgeError::InvalidMode),
         }
     }
@@ -43,18 +51,18 @@ impl SpecialMode {
     pub const fn wire_opcode(self) -> u16 {
         match self {
             Self::Zombie => 212,
-            Self::RescueEt => 357,
-            Self::Cahero => 659,
+            Self::RescueEt | Self::Gumiho => 357,
+            Self::Cahero | Self::SuperFighter => 659,
             Self::Coloring => 351,
             Self::Capong => 353,
-            Self::Clover => 182,
+            Self::Clover | Self::Hamster | Self::Rabbit => 182,
             Self::SnowyFields => 229,
         }
     }
 
     fn accepts(self, event: EventKind) -> bool {
         match self {
-            Self::Zombie => matches!(
+            Self::Zombie | Self::Gumiho => matches!(
                 event,
                 EventKind::Tick
                     | EventKind::Infection
@@ -80,7 +88,11 @@ impl SpecialMode {
                 event,
                 EventKind::Tick | EventKind::Ball | EventKind::ScoreDelta | EventKind::End
             ),
-            Self::Clover | Self::SnowyFields => {
+            Self::Clover
+            | Self::SnowyFields
+            | Self::Hamster
+            | Self::Rabbit
+            | Self::SuperFighter => {
                 matches!(
                     event,
                     EventKind::Tick | EventKind::ScoreDelta | EventKind::End
@@ -171,7 +183,7 @@ pub enum BridgeError {
     RuntimeRejected,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct State {
     now_ms: u64,
     infected: BTreeSet<u8>,
@@ -184,6 +196,7 @@ struct State {
 /// B2 dispatcher.  Construct with [`Self::new`] for a purely deterministic
 /// wire/state adapter, or attach a `room_modes::runtime::Runtime` with
 /// [`Self::with_runtime`] to apply compatible transitions atomically.
+#[derive(Clone)]
 pub struct F2InRoundBridge {
     mode: SpecialMode,
     runtime: Option<Runtime>,
@@ -191,6 +204,15 @@ pub struct F2InRoundBridge {
     last_sequence: u64,
     runtime_sequence: u64,
     state: State,
+}
+
+impl std::fmt::Debug for F2InRoundBridge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("F2InRoundBridge")
+            .field("mode", &self.mode)
+            .field("round_id", &self.round_id)
+            .finish_non_exhaustive()
+    }
 }
 
 impl F2InRoundBridge {

@@ -5,8 +5,9 @@ use super::{ActorProfile, LobbyPacketPin, Reply};
 use crate::bombs;
 use crate::room_packets::{Template, normalize_legacy, packet};
 use crate::{
+    f2_inround_bridge::SpecialMode,
     pickups,
-    room::{Member, Membership, Phase, PlayerId, Room},
+    room::{Member, Membership, Phase, PlayerId, Room, is_f2_inround_opcode},
     room_modes, room_wire,
     rules::{self, DeparturePolicy, ResultPolicy, RoomRules, TeamPolicy},
 };
@@ -80,6 +81,9 @@ pub struct Config {
     /// Opt-in r8 F3 spawn and delegation probe.
     #[serde(default)]
     pub(crate) emit_f3_spawn_203_204: bool,
+    /// Opt in to the player-round F2 probe on supported map profiles.
+    #[serde(default)]
+    pub enable_f2_special_mode_authority: bool,
 }
 impl Config {
     fn load_room_modes(&self) -> io::Result<Option<F2Modes>> {
@@ -879,6 +883,7 @@ pub fn load(
     model.set_allow_coop_single_team_start(cfg.allow_coop_single_team_start);
     model.set_emit_f3_monhost_132(cfg.emit_f3_monhost_132);
     model.set_emit_f3_spawn_203_204(cfg.emit_f3_spawn_203_204);
+    model.set_enable_f2_special_mode_authority(cfg.enable_f2_special_mode_authority);
     Ok(Arc::new(Mutex::new(Runtime {
         maps,
         f2_modes,
@@ -965,6 +970,7 @@ pub(crate) fn fork(
     {
         return Err(err("emit_f3_monhost_132 requires player_round"));
     }
+    model.validate_enable_f2_special_mode_authority()?;
     Ok(Arc::new(Mutex::new(Runtime {
         maps: source.maps.clone(),
         f2_modes: source.f2_modes.as_ref().map(|f2| F2Modes {
@@ -1063,28 +1069,45 @@ pub(crate) fn operator_f2(
     command: room_modes::adapter::Command,
 ) -> io::Result<room_modes::adapter::RoundView> {
     let mut room = shared.lock().map_err(|_| err("room unavailable"))?;
+    if room.model.f2_special_mode().is_some() {
+        let room_modes::adapter::Command::Apply {
+            round,
+            sequence,
+            event:
+                room_modes::adapter::Event::Objective {
+                    winner: Some(winner),
+                },
+        } = command
+        else {
+            return Err(err(
+                "F2 special probe requires an explicit operator winning team",
+            ));
+        };
+        room.validate_f2_command_roster(round)?;
+        let mut next = room.model.clone();
+        let result = next.settle_f2_special_mode(round, sequence, winner, room.selector)?;
+        let effects = room.outcome_batches(
+            &next,
+            round,
+            packet(wire::f2_result175::RESULT175_OPCODE, result.rank175),
+            packet(wire::f2_result175::RETURN180_OPCODE, result.return180),
+        )?;
+        let view =
+            room_modes::adapter::RoundView::special_probe(round, winner, next.members.values());
+        room.publish_outcome(
+            next,
+            effects,
+            Some(crate::four_results::Outcome::Team(winner)),
+        )?;
+        return Ok(view);
+    }
     let mut staged = room
         .f2_modes
         .as_ref()
         .and_then(|f2| f2.installed.clone())
         .ok_or_else(|| err("F2 runtime disabled for room"))?;
     let round = command.round();
-    if room.model.phase != (Phase::Armed { round })
-        || !room.model.valid_round_roster()
-        || room.model.members.values().any(|m| {
-            room.channels.get(&m.key.identity).is_none_or(|channel| {
-                channel.connection != m.key.connection
-                    || channel
-                        .relay_authority
-                        .as_ref()
-                        .is_some_and(|owner| !owner.owns(m.key.identity, m.key.connection))
-            })
-        })
-    {
-        return Err(err(
-            "F2 runtime requires the current armed round and roster",
-        ));
-    }
+    room.validate_f2_command_roster(round)?;
     let (view, replies) = staged.apply(command, room.model.members.values())?;
     let reserved = if replies.is_empty() {
         Vec::new()
@@ -1168,6 +1191,26 @@ pub(crate) fn listing_row(shared: &Shared) -> io::Result<wire::ListingRow> {
     Ok(row)
 }
 impl Runtime {
+    fn validate_f2_command_roster(&self, round: u64) -> io::Result<()> {
+        if self.model.phase != (Phase::Armed { round })
+            || !self.model.valid_round_roster()
+            || self.model.members.values().any(|m| {
+                self.channels.get(&m.key.identity).is_none_or(|channel| {
+                    channel.connection != m.key.connection
+                        || channel
+                            .relay_authority
+                            .as_ref()
+                            .is_some_and(|owner| !owner.owns(m.key.identity, m.key.connection))
+                })
+            })
+        {
+            return Err(err(
+                "F2 runtime requires the current armed round and roster",
+            ));
+        }
+        Ok(())
+    }
+
     fn allow_coop_single_team_start(&self) -> bool {
         #[cfg(not(test))]
         {
@@ -1205,6 +1248,29 @@ impl Runtime {
         self.f2_modes
             .as_ref()
             .and_then(|f2| f2.diagnostic_coop_room_mode)
+    }
+
+    fn f2_special_mode_for_map(&self) -> io::Result<Option<SpecialMode>> {
+        if !self.model.enable_f2_special_mode_authority() {
+            return Ok(None);
+        }
+        let (code, name) = wire::start121_map(self.body(Template::Start121))?;
+        // Exact KR pack code/name pairs from the probe map profile allowlist.
+        // This opts into a probe by map; it does not infer numeric room modes.
+        Ok(match (code, name.as_slice()) {
+            (94, b"CAhero01") => Some(SpecialMode::Cahero),
+            (192, b"CAPong01") => Some(SpecialMode::Capong),
+            (204, b"Clover01") => Some(SpecialMode::Clover),
+            (213, b"Coloring01") => Some(SpecialMode::Coloring),
+            (344, b"Gumiho01") => Some(SpecialMode::Gumiho),
+            (355, b"Hamster01") => Some(SpecialMode::Hamster),
+            (920, b"Rabbit01") => Some(SpecialMode::Rabbit),
+            (926, b"RescueET01") => Some(SpecialMode::RescueEt),
+            (1045, b"SnowyFields01") | (1051, b"SnowyFields07") => Some(SpecialMode::SnowyFields),
+            (1075, b"SuperFighter16") => Some(SpecialMode::SuperFighter),
+            (1143, b"Zombie04") => Some(SpecialMode::Zombie),
+            _ => None,
+        })
     }
 
     fn has_f2_runtime(&self) -> bool {
@@ -1529,6 +1595,61 @@ impl Runtime {
     }
 
     fn publish(&mut self, next: Room, effects: Vec<(u32, Batch)>) -> io::Result<()> {
+        self.publish_outcome(next, effects, None)
+    }
+
+    fn outcome_batches(
+        &self,
+        next: &Room,
+        round: u64,
+        rank: Reply,
+        returning: Reply,
+    ) -> io::Result<Vec<(u32, Batch)>> {
+        let mut effects = Vec::new();
+        // Native return snapshots were observed in room slot order. Account
+        // IDs can be allocated in a different order than room admission.
+        let mut slots: Vec<_> = next.members.values().collect();
+        slots.sort_unstable_by_key(|member| member.slot);
+        let mut refresh = Vec::new();
+        if next.player_round() {
+            for participant in next.participants.values().filter(|p| p.departed.is_some()) {
+                refresh.push((
+                    "departure107".into(),
+                    packet(107, room_wire::removal(&participant.member)?),
+                ));
+            }
+        }
+        for (i, member) in slots.into_iter().enumerate() {
+            refresh.push((format!("refresh110-{i}"), self.slot(member, next.host)?));
+        }
+        for peer in Runtime::transport_representatives(next.members.values()) {
+            for (delay, packets, complete) in [
+                (0, vec![("rank175".into(), rank.clone())], false),
+                (5000, vec![("return180".into(), returning.clone())], false),
+                (8000, refresh.clone(), true),
+            ] {
+                let mut batch = Runtime::member_batch(peer.key, Some(round), delay, packets);
+                batch.guard = Guard::Outcome(peer.key, round);
+                if complete {
+                    batch.outcome_complete = Some((peer.key, round));
+                    batch.outcome_partner = next
+                        .members
+                        .values()
+                        .find(|m| m.key != peer.key && m.key.connection == peer.key.connection)
+                        .map(|m| m.key);
+                }
+                effects.push((peer.key.identity, batch));
+            }
+        }
+        Ok(effects)
+    }
+
+    fn publish_outcome(
+        &mut self,
+        next: Room,
+        effects: Vec<(u32, Batch)>,
+        explicit_result: Option<crate::four_results::Outcome>,
+    ) -> io::Result<()> {
         let reserved = self.reserve_batches(effects)?;
         if let Some(relay) = &mut self.relay {
             relay.transition(&next)?;
@@ -1542,7 +1663,8 @@ impl Runtime {
             && matches!(next.phase, Phase::Ending { .. });
         let outcome = if ending {
             Some(
-                crate::four_results::outcome(&self.model, Instant::now())
+                explicit_result
+                    .or_else(|| crate::four_results::outcome(&self.model, Instant::now()))
                     .ok_or_else(|| err("journal missing current outcome"))?,
             )
         } else {
@@ -2174,7 +2296,7 @@ impl Session {
     }
     pub fn tick(&self) -> io::Result<()> {
         let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
-        if r.f2_armed() {
+        if r.f2_armed() || r.model.f2_special_mode().is_some() {
             return Ok(());
         }
         if r.journal
@@ -2264,7 +2386,6 @@ impl Session {
         };
         let mut next = r.model.clone();
         next.end(round)?;
-        let mut effects = Vec::new();
         let returning = if r.rules.team_results() {
             packet(180, crate::four_results::return_body(r.selector as u8)?)
         } else {
@@ -2277,41 +2398,7 @@ impl Session {
                 )?),
             )
         };
-        // Native return snapshots were observed in room slot order. Account
-        // IDs can be allocated in a different order than room admission.
-        let mut slots: Vec<_> = next.members.values().collect();
-        slots.sort_unstable_by_key(|member| member.slot);
-        let mut refresh = Vec::new();
-        if next.player_round() {
-            for participant in next.participants.values().filter(|p| p.departed.is_some()) {
-                refresh.push((
-                    "departure107".into(),
-                    packet(107, room_wire::removal(&participant.member)?),
-                ));
-            }
-        }
-        for (i, member) in slots.into_iter().enumerate() {
-            refresh.push((format!("refresh110-{i}"), r.slot(member, next.host)?));
-        }
-        for peer in Runtime::transport_representatives(next.members.values()) {
-            for (delay, packets, complete) in [
-                (0, vec![("rank175".into(), rank.clone())], false),
-                (5000, vec![("return180".into(), returning.clone())], false),
-                (8000, refresh.clone(), true),
-            ] {
-                let mut batch = Runtime::member_batch(peer.key, Some(round), delay, packets);
-                batch.guard = Guard::Outcome(peer.key, round);
-                if complete {
-                    batch.outcome_complete = Some((peer.key, round));
-                    batch.outcome_partner = next
-                        .members
-                        .values()
-                        .find(|m| m.key != peer.key && m.key.connection == peer.key.connection)
-                        .map(|m| m.key);
-                }
-                effects.push((peer.key.identity, batch));
-            }
-        }
+        let effects = r.outcome_batches(&next, round, rank, returning)?;
         r.publish(next, effects)
     }
     pub fn handles(opcode: u32) -> bool {
@@ -2347,6 +2434,14 @@ impl Session {
                 | 202
                 | 228
         ) || is_f3_probe_opcode(opcode)
+    }
+    pub(crate) fn handles_room_packet(&self, opcode: u32) -> bool {
+        Self::handles(opcode)
+            || (is_f2_inround_opcode(opcode)
+                && self
+                    .shared
+                    .lock()
+                    .is_ok_and(|r| r.model.handles_f2_inround(opcode)))
     }
     pub fn valid(&self, batch: &Batch) -> bool {
         let Ok(r) = self.shared.lock() else {
@@ -2934,6 +3029,11 @@ impl Session {
                 || key.connection != self.connection
         }) {
             return Err(err("stale persisted character completion"));
+        }
+        if r.model.handles_f2_inround(opcode) {
+            let member = r.member(self.identity, self.connection)?;
+            r.model.observe_f2_inround(member.key, opcode, body)?;
+            return Ok(Observation::default());
         }
         let mut next = r.model.clone();
         let mut effects = Vec::new();
@@ -3571,6 +3671,14 @@ impl Session {
                         loaded_endpoints.push((member, port));
                     }
                     if complete {
+                        if let Some(mode) = r.f2_special_mode_for_map()? {
+                            if r.has_f2_runtime() {
+                                return Err(err(
+                                    "F2 special probe conflicts with installed F2 runtime",
+                                ));
+                            }
+                            next.arm_f2_special_mode(round, mode)?;
+                        }
                         let mut endpoint_rows = Vec::with_capacity(next.round_size());
                         for peer in next.members.values() {
                             let p = if local.contains(&peer.key) {
