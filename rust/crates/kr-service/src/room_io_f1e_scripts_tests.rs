@@ -21,10 +21,23 @@ const PANGLAND_148_2CELLS: [u8; 20] = [
     0x5d, 0x58, 0x5e, 0x5b,
 ];
 
-fn armed_room(allow_f1e_dynamic_scripts: bool) -> (Shared, Session, Session, Membership, u64) {
+const CLOVER01_148_1CELL: [u8; 18] = [
+    0x69, 0x35, 0xac, 0x6a, 0x5b, 0xa5, 0x7d, 0xa5, 0x7d, 0x5f, 0x96, 0xca, 0x53, 0x94, 0xa5, 0x6a,
+    0x59, 0x58,
+];
+
+fn armed_room_with_f2_special(
+    allow_f1e_dynamic_scripts: bool,
+    enable_f2_special_mode_authority: bool,
+) -> (Shared, Session, Session, Membership, u64) {
     let shared = registry_foundation_tests::empty(0);
     {
-        shared.lock().unwrap().rules.allow_f1e_dynamic_scripts = allow_f1e_dynamic_scripts;
+        let mut runtime = shared.lock().unwrap();
+        runtime.rules.allow_f1e_dynamic_scripts = allow_f1e_dynamic_scripts;
+        if enable_f2_special_mode_authority {
+            runtime.model.set_player_round();
+            runtime.model.set_enable_f2_special_mode_authority(true);
+        }
     }
     let mut a = Session::open(&shared, 1, 11).unwrap();
     let mut b = Session::open(&shared, 2, 22).unwrap();
@@ -34,6 +47,9 @@ fn armed_room(allow_f1e_dynamic_scripts: bool) -> (Shared, Session, Session, Mem
         model.terrain = Some(crate::terrain::tests::map());
         let first = model.enter(1, 11, true).unwrap();
         let peer = model.enter(2, 22, false).unwrap();
+        if enable_f2_special_mode_authority {
+            model.members.get_mut(&2).unwrap().team = 1;
+        }
         model.setup(first).unwrap();
         model.setup(peer).unwrap();
         model.ready(peer).unwrap();
@@ -45,6 +61,10 @@ fn armed_room(allow_f1e_dynamic_scripts: bool) -> (Shared, Session, Session, Mem
     while a.inbox.try_recv().is_ok() {}
     while b.inbox.try_recv().is_ok() {}
     (shared, a, b, host, round)
+}
+
+fn armed_room(allow_f1e_dynamic_scripts: bool) -> (Shared, Session, Session, Membership, u64) {
+    armed_room_with_f2_special(allow_f1e_dynamic_scripts, false)
 }
 
 fn bomb_118(round: u64, serial: u32, row: u8, col: u8) -> Vec<u8> {
@@ -138,6 +158,47 @@ fn pangland148_spawns_159_and_2200ms_158_without_colliding_with_bomb118() {
         for idx in 0..2 {
             assert_eq!(blast.packets[idx].1.opcode, 158);
         }
+        assert!(matches!(
+            blast.guard,
+            Guard::ScriptBomb { member, round: r } if member == key && r == round
+        ));
+        let delay = blast.due.saturating_duration_since(spawn.due);
+        assert!(delay >= Duration::from_millis(2150) && delay <= Duration::from_millis(2250));
+        assert!(session.inbox.try_recv().is_err());
+    }
+}
+
+#[test]
+fn f2_special_mode_authority_accepts_clover_sprinkler_148() {
+    let (_default_shared, default_host, _b, _host, _round) = armed_room(false);
+    assert!(!default_host.allows_f1e_dynamic_scripts());
+    assert!(default_host.packet(148, &CLOVER01_148_1CELL).is_err());
+
+    let (shared, mut a, mut b, _host, round) = armed_room_with_f2_special(false, true);
+    assert!(a.allows_f1e_dynamic_scripts());
+    assert!(a.packet(228, &SPACE_228).is_err());
+
+    b.packet(148, &CLOVER01_148_1CELL).unwrap();
+    assert!(a.inbox.try_recv().is_err() && b.inbox.try_recv().is_err());
+
+    a.packet(148, &CLOVER01_148_1CELL).unwrap();
+    assert_eq!(shared.lock().unwrap().model.script_events, 1);
+    for (session, member_id) in [(&mut a, 1u32), (&mut b, 2u32)] {
+        let key = shared.lock().unwrap().model.members[&member_id].key;
+        let spawn = session.inbox.try_recv().unwrap();
+        assert!(session.valid(&spawn));
+        assert_eq!(spawn.packets.len(), 1);
+        assert_eq!(spawn.packets[0].0, "sprinkler159");
+        assert_eq!(spawn.packets[0].1.opcode, 159);
+        assert_eq!(
+            spawn.packets[0].1.payload,
+            wire::sprinkler_spawn159(u32::MAX, 20, 20, 3, 2, 5, 1, 1).unwrap()
+        );
+        let blast = session.inbox.try_recv().unwrap();
+        assert!(session.valid(&blast));
+        assert_eq!(blast.packets.len(), 1);
+        assert_eq!(blast.packets[0].0, "sprinkler158");
+        assert_eq!(blast.packets[0].1.opcode, 158);
         assert!(matches!(
             blast.guard,
             Guard::ScriptBomb { member, round: r } if member == key && r == round
