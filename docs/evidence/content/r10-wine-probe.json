@@ -1,0 +1,104 @@
+{
+  "schema": "kre.r10_wine_probe.v1",
+  "task": "f2f3-f4-probe-r10",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine observations from KR 00967 CA.exe; original KR server authority remains unknown.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r10",
+    "git_head": "410862038dffb92c3a4b86e22a813bb0bd051da1",
+    "kr_service_sha256": "22ce05d6d20c70e71c71a70972928d62abfdf247d365e0197a48b4f0785831b1",
+    "merged_main": {
+      "head": "41086203",
+      "prs": "#946-#949",
+      "named": [
+        "#946 p373 F3 0x115E090 coords/registry/mode-14/selector RE",
+        "#947 p374 B4 F5/F6/F7 UI trigger and gate RE",
+        "#948 p372 Shop 744/745/505/581 and p370 UI allowlist",
+        "#949 p375 map-specific F3 203 selector/key in room_io"
+      ]
+    }
+  },
+  "run1": {
+    "id": "f4-b1-shop-r10-2",
+    "map": "Tomb12",
+    "flags": [
+      "emit_lucci_135=true",
+      "emit_f4_profile_23=true",
+      "emit_f4_shop_20_reply=true",
+      "allow_f4_shop_521_746=true",
+      "enable_b4_live_probe=true"
+    ],
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true, "marker": "O13_WINE_RUN_DONE"},
+    "observed_shop_sequence": [521, 746, 501, 523, 544, 744, 745, 505],
+    "observed_effect": {
+      "errorcode_10_disconnect": false,
+      "shop_screen_rendered": true,
+      "b_shop_lucci_hud": 80,
+      "post_match_175_lucci": {"player_1": 100, "player_2": 30},
+      "b4_traffic_observed": false
+    }
+  },
+  "run2": {
+    "id": "r10-f2-active-modes",
+    "flags": ["enable_f2_special_mode_authority=true", "active_keys=true", "table_game_type=1"],
+    "maps": [
+      {"name": "Coloring01", "tcp_frames": 189, "normalized_events": 201, "c2s_opcodes": [127, 142], "namespace_exit": 0, "scratch_removed": true},
+      {"name": "CAPong01", "tcp_frames": 180, "normalized_events": 194, "c2s_opcodes": [127], "namespace_exit": 0, "scratch_removed": true},
+      {"name": "Zombie04", "tcp_frames": 184, "normalized_events": 198, "c2s_opcodes": [127, 142], "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "observed_effect": {
+      "bombs_and_elimination": true,
+      "c2s_special_opcodes_229_231_182": 0,
+      "s2c_175_or_180_within_25s": 0
+    }
+  },
+  "run3": {
+    "id": "r10-f3-mode14-g108",
+    "negative_control": "MonGolem01 with coop_mode=14 and game_type=1 stalled before C->S 104 at r1-start.",
+    "flags": ["allow_coop_single_team_start=true", "emit_f3_spawn_203_204=true", "coop_mode=14", "table_game_type=108"],
+    "maps": [
+      {"name": "MonGolem01", "tcp_frames": 177, "normalized_events": 196, "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "s2c_203": {
+      "bytes": 34,
+      "body_hex": "5aa5685aa57304000400000000000000000000000000000000000100000000000000",
+      "logical": {"stage": 0, "object_id": 1, "owner_slot": 0, "class_selector": 26, "x": 4, "y": 4, "definition_key": 1}
+    },
+    "s2c_204": {"bytes": 3, "body_hex": "a5685a", "logical": {"object_id": 1, "owner_slot": 0}},
+    "c2s_132": {
+      "role": "A",
+      "count": 9,
+      "withheld_by_observer_proxy": true,
+      "first_t153_ms": 128.53,
+      "body_lens": [9, 29],
+      "samples": [
+        {"bytes": 29, "body_hex": "96ca62aca568a569a57af1a43cf8fbaf3ffaf3ae62a5fabf32f3951d6b"},
+        {"bytes": 9, "body_hex": "96ca62aca568a56853"}
+      ]
+    },
+    "observed_effect": {"visual_minigolems": 12, "c2s_180": 0}
+  },
+  "run4": {
+    "id": "r10-f3-g107-selectors",
+    "flags": ["allow_coop_single_team_start=true", "emit_f3_spawn_203_204=true", "coop_mode=0", "table_game_type=107"],
+    "maps": [
+      {"name": "PopcadeB01", "tcp_frames": 179, "normalized_events": 189, "namespace_exit": 0, "scratch_removed": true},
+      {"name": "Zzolman01", "tcp_frames": 179, "normalized_events": 189, "namespace_exit": 0, "scratch_removed": true}
+    ],
+    "report_check": {"command": "tools/kr_f3_coop_probe_report.py --check", "passed": true},
+    "s2c_203": {
+      "bytes": 34,
+      "body_hex": "5aa5685aa5480400040000000000000000000000000000000000c900000000000000",
+      "logical": {"stage": 0, "object_id": 1, "owner_slot": 0, "class_selector": 33, "x": 4, "y": 4, "definition_key": 201}
+    },
+    "s2c_204": {"bytes": 3, "body_hex": "a5685a", "logical": {"object_id": 1, "owner_slot": 0}},
+    "observed_effect": {"crash_or_disconnect": false, "visual_monster": false, "c2s_132_or_180": 0}
+  },
+  "limits": [
+    "No original KR server authority, shop transaction acceptance, or social/event/custom-map acceptance is inferred.",
+    "C->S 132 on MonGolem01 was withheld at the observer proxy and not yet relayed to peer B in r10."
+  ]
+}
