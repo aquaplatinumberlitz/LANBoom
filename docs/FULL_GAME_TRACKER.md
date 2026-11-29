@@ -2,7 +2,7 @@
 
 > Bảng theo dõi tổng quan 2 pha hướng tới **Full-Game Parity (`F4 → F2 → F5 → F3 → F6/F7`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất:** 29/11 — **`origin/main` ở `41086203`; đã merge `PR #942`–`#949`**, gồm Wine r9 (`#942`), MyPage/`581` RE (`#943`), Shop `744/745/505` RE (`#944`), NPC `203` gate RE (`#945`), `115E090`/mode/selector RE (`#946`), B4 UI triggers RE (`#947`), Shop `744/745/505/581` wiring (`#948`) và map selector `203` (`#949`). Live Wine r10 (`f2f3-f4-probe-r10`) ghi ở [record r10](protocol/r10-f3-mongolem132-f4-shop-and-f2-active-wine.md).
+> **Cập nhật gần nhất:** 29/11 — **`origin/main` ở `74826845`; đã merge `PR #942`–`#951`**, gồm Wine r10 docs (`#950`) và `MonActionStep132Candidate` decode/host→peer relay (`#951`). Live Wine r11 (`f2f3-f4-probe-r11`) ghi ở [record r11](protocol/r11-f3-132-relay-snowbear-and-coloring-g149-wine.md).
 
 ## Nguyên tắc 2 Pha (A + B)
 
@@ -30,14 +30,13 @@
 | Cụm | Nội dung trong `CA.exe` | RE tĩnh (IDA / Pack) | Wine capture & Nối wire sống (`room_io.rs`) | Còn lại để đóng |
 |---|---|---|---|---|
 | **`B1` (`F4` in-game)** | Shop, MyPage, túi đồ `219`/`224`/`225`/`313..317`, request `566` và hiển thị trang bị/pet | **Đã xong RE + `kr-wire` + RE `20/69/521/746/501/523/544/744/745/505/581`:** `#937`, `#943`, `#944`. | Live r10 (`f4-b1-shop-r10-2`) vượt sạch `521 → 746 → 501 → 523 → 544 → 744 → 745 → 505`, mở màn hình Shop (`Lucci 80`) không còn `errorcode=10`. | Tương tác tab/mua trong Shop, opener MyPage, transaction/catalog và 2 client. |
-| **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + `f2_inround` + evaluator/analyzer:** `#852`, `#868`, `#875`, `#884`, `#901`, `#913`, `#923`, `#927`, `#940`. | Live r10 (`r10-f2-active-modes`) với `--active-keys` đặt bom, nổ ô, hạ người (`142/127`, `158/159/170`) trên `Coloring01`/`CAPong01`/`Zombie04`; chưa phát `229/231/182` với `row+41=1`. | Thử `Coloring01` với `game_type=149` và đo ván tới `175/180`. |
-| **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + gate/selector RE:** `#938`, `#945`, `#946`. | Live r10 (`MonGolem01`, `mode=14, game_type=108`) **render 12 MiniGolem + Host A phát 9 frame `C→S 132` (`29B` + `9B`)**; `PopcadeB01`/`Zzolman01` (`mode=0, 107`) nhận `203(33,201)`/`204`. | Relay `132` tới peer B, thử `MonSnowBear07` (`146`), đo `180`/boss/chuyển màn. |
-| **`B4` (`F5`/`F6`/`F7` + `L`/`O1`/`S1`)** | `CHOCOPacket` (chat/bạn bè/bang/quảng trường), sự kiện trong client, tải CustomMap vào phòng | **Đã xong RE + `kr-wire` + UI trigger RE + opt-in TLS:** `#939`, `#947`. | `enable_b4_live_probe=true` đã bật ở r9/r10; RE `p374` đã chỉ rõ trigger UI cho F5 (`763/259`), F6 (`321->174`) và F7 (`666`). | Chạy kịch bản Wine kích hoạt F5 chat (`763/259`), event F6 và CustomMap F7 qua TLS sống. |
+| **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + `f2_inround` + evaluator/analyzer:** `#852`, `#868`, `#875`, `#884`, `#901`, `#913`, `#923`, `#927`, `#940`. | Live r10 (`r10-f2-active-modes`) đặt bom, nổ ô, hạ người (`142/127`, `158/159/170`); r11 (`Coloring01:149`) lộ `크리에이터 맵`/`오리지널 맵` & 2 đội, dừng ở `C→S 97`. | RE `(room_mode, game_type, team97)` và đo ván F2 tới `175/180`. |
+| **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + gate/selector RE:** `#938`, `#945`, `#946`. | Live r11 relay sạch `132` (`6` frame trên `MonGolem01:108`, `4` frame `Kind1(1)` + `4` chim cánh cụt trên `MonSnowBear07:146` suốt `25s` không ngắt); `MonGolem01` gặp `C→S 122`/`tick` khi dính bóng nước. | Sửa `122`/co-op `tick` một đội và đo giao tranh sống + `180`/boss/chuyển màn. |
+| **`B4` (`F5`/`F6`/`F7` + `L`/`O1`/`S1`)** | `CHOCOPacket` (chat/bạn bè/bang/quảng trường), sự kiện trong client, tải CustomMap vào phòng | **Đã xong RE + `kr-wire` + UI trigger RE + opt-in TLS:** `#939`, `#947`. | `enable_b4_live_probe=true` đã bật ở r9/r10; r11 xác nhận `Coloring01:149` mở nút `크리에이터 맵`/`오리지널 맵` ngay trong `CPrepareStage`. | Chạy kịch bản Wine bấm `크리에이터 맵`, gửi F5 chat (`763/259`) và event F6 qua TLS sống. |
 
 ---
 
 ## Theo dõi Wave đang chạy
 
-- **Đã xong (`#942`–`#949`):** `origin/main` ở `41086203`. Bundle `f2f3-f4-probe-r10` build từ `410862038dffb92c3a4b86e22a813bb0bd051da1`, SHA-256 `kr-service` `22ce05d6d20c70e71c71a70972928d62abfdf247d365e0197a48b4f0785831b1`.
-- **Đã xác minh trong r10:** B1 mở trọn Shop vượt `744/745/505`; B3 `MonGolem01` (`mode=14, game_type=108`) render 12 MiniGolem + Host A phát 9 gói `C→S 132`; B2 `--active-keys` đặt bom/hạ người; B4 RE `p374` xong UI trigger.
-- **Còn lại kế tiếp:** Relay `C→S 132` qua `room_io`, thử `MonSnowBear07:146` và `Coloring01:149`, tương tác bên trong Shop và kích hoạt live F5/F7 B4.
+- **Đã xong (`#942`–`#951`):** `origin/main` ở `74826845`. Bundle `f2f3-f4-probe-r11` (`68a64d59...`) xác minh **relay sống `C→S 132 → S→C 132`** (`MonGolem01:108` `6` frame + `MonSnowBear07:146` `4` chim cánh cụt/`4` frame suốt `25s` không ngắt) và phát hiện nút F7 `크리에이터 맵` ở `Coloring01:149`.
+- **Còn lại kế tiếp (r12):** Sửa `C→S 122`/`tick` co-op một đội (`p379`), RE ma trận `(mode, game_type, team97, 크리에이터 맵)` (`p380`), và chạy Wine r12 (B3 giao tranh sống, B4 `크리에이터 맵`/chat, B1 duyệt tab Shop).

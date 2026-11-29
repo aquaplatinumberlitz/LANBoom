@@ -7,28 +7,25 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `41086203`; đã merge `PR #942`–`#949`**:
-Wine r9 docs (`#942`), MyPage/`581` RE (`#943`), Shop `744/745/505` init RE (`#944`), NPC `203` gate RE (`#945`),
-BasicMon `115E090`/mode `14/19/22`/selector `26/33` RE (`#946`), B4 F5/F6/F7 UI trigger RE (`#947`),
-nối Shop `744/745/505/581` + UI allowlist (`#948`), và selector `203` theo map (`#949`).
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **29/11: `origin/main` ở `74826845`; đã merge `PR #946`–`#951`**:
+RE `115E090`/mode `14/19/22`/selector `26/33` (`#946`), B4 F5/F6/F7 UI trigger (`#947`), nối Shop `744/745/505/581`
++ UI allowlist (`#948`), selector `203` theo map (`#949`), Wine r10 docs (`#950`), và decode/relay `C→S 132 → S→C 132` (`#951`).
 
-**Bundle r10 (`f2f3-f4-probe-r10`):** Build từ `410862038dffb92c3a4b86e22a813bb0bd051da1`; SHA-256 `kr-service`
-`22ce05d6d20c70e71c71a70972928d62abfdf247d365e0197a48b4f0785831b1`.
+**Bundle r10 (`f2f3-f4-probe-r10`):** Build từ `41086203`; SHA-256 `kr-service` `22ce05d6...`. Mở trọn Shop `744/745/505`
+trên `Tomb12` (`Lucci 80`, không còn `errorcode=10`), `--active-keys` F2 (`142/127`, `158/159/170`), và `MonGolem01:108`
+render `12` MiniGolem + tự phát `9` frame `C→S 132`. Chi tiết: [record r10](protocol/r10-f3-mongolem132-f4-shop-and-f2-active-wine.md)
+và [evidence r10](evidence/content/r10-wine-probe.json).
 
-**Wine r10 Run 1 (`f4-b1-shop-r10-2`):** Mở Shop trọn vẹn trên `Tomb12` (`namespace_exit: 0`,
-`scratch_removed: true`, `O13_WINE_RUN_DONE`); `B` vượt sạch `521 → 746/S→C 746 → 501 → 523 → 544 →
-744 (4B) → 745 (0B) → 505 (1B)` không còn `errorcode=10` và render màn hình Shop (`Lucci 80`); chưa có B4.
-
-**Wine r10 Run 2 (`r10-f2-active-modes`):** `--enable-f2-special-mode-authority --active-keys` trên
-`Coloring01` (`189`/`201`), `CAPong01` (`180`/`194`), `Zombie04` (`184`/`198`); 3/3 `namespace_exit: 0`,
-`scratch_removed: true`; đặt bom, nổ ô và hạ `CookieA` thật (`142/127`, `158/159/170`), chưa phát `229/231/182`
-hay `175/180` với `row+41=1` trong `25s`.
-
-**Wine r10 Run 3–4 (`r10-f3-mode14-g108` & `r10-f3-g107-selectors`):** Trên `MonGolem01` với `--coop-mode 14
---table-game-type 108` (tránh kẹt Start của `game_type=1`), **12 MiniGolem render sống trên map** tới `01:36`
-và **Host A tự phát 9 frame `C→S 132` thật** (`1x 29B` `Kind0` lúc `128.53ms` sau `153` + `8x 9B` `Kind1(9)`)
-kèm `S→C 203` (`selector=26, key=1`)/`204`. Đối chứng `PopcadeB01`/`Zzolman01` (`room_mode=0, game_type=107`)
-nhận `S→C 203` (`selector=33, key=201`)/`204` (`179`/`189`, `namespace_exit: 0`), chưa render quái.
+**Bundle r11 (`f2f3-f4-probe-r11`):** Build từ `748268459461dee718f45fab6a8d5ca90a25dbcc`; SHA-256 `kr-service`
+`68a64d59164bc9d8bca67ecd16b645cab7cb42d92d3f2872ca96c11ac350dbc1`. Hoàn tất `3` lượt Wine r11 (`namespace_exit: 0`,
+`scratch_removed: true`):
+1. **`r11-f3-mongolem-relay` (`MonGolem01`, `mode=14, 108`):** `218` TCP frames (`227` events), `kr_f3_coop_probe_report.py --check`
+   đạt; **Host A phát `6` frame `C→S 132` (`1x 29B` `Kind0` + `5x 9B` `Kind1(9)`) được `room_io` relay sống thành `6` `S→C 132` sang Guest B**.
+   Khi dính bóng nước sau đó, `C→S 122` (`12, 1, reason=4`) và `room_poll` `tick` ngắt phòng do chưa hỗ trợ `122`/co-op tick một đội.
+2. **`r11-f3-snowbear-g146` (`MonSnowBear07`, `mode=14, 146`):** `177` TCP frames (`187` events), `4` chim cánh cụt đen render sống
+   không ngắt suốt `25s`; Host A phát `4` `C→S 132` (`9B` `Kind1(1)`) relay sống sang B (`S→C 203` `selector=4, key=201`).
+3. **`r11-f2-coloring-g149` (`Coloring01`, `mode=0, 149`):** `CPrepareStage` mở nút **`크리에이터 맵`/`오리지널 맵`** (CustomMap F7)
+   và chỉ hiện `2` nút đội (Đỏ/Xanh); click Xanh phát `C→S 97` (`1B`) bị `team97` từ chối.
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -43,10 +40,10 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** B3 decode/relay `C→S 132` (`29B`/`9B`) qua `room_io` tới peer B và đo `MonSnowBear07`
-(`game_type=146`); B2 thử `Coloring01` với `game_type=149`; B1 duyệt tab/mua trong Shop + opener MyPage;
-B4 chạy live trigger F5 (`763/259`) / F7 (`666`). Chi tiết r10 ở
-[protocol record](protocol/r10-f3-mongolem132-f4-shop-and-f2-active-wine.md) và [evidence](evidence/content/r10-wine-probe.json).
+**Việc hiện hành:** Sửa co-op `C→S 122` và `coop_single_team_round_active` trong `room_io`/`room`, RE tĩnh ma trận
+`(room_mode, game_type, team97, 크리에이터 맵)` và đo Wine r12 (B3 giao tranh `MonGolem01`, B4 `크리에이터 맵`/chat,
+B1 duyệt tab Shop). Chi tiết r11 ở [record r11](protocol/r11-f3-132-relay-snowbear-and-coloring-g149-wine.md)
+và [evidence r11](evidence/content/r11-wine-probe.json).
 
 <!-- dashboard-end -->
 
