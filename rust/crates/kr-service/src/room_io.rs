@@ -3812,6 +3812,25 @@ impl Session {
                     let Some(frame) = next.observe_f3_spawn_frame(member.key, body.len())? else {
                         return Ok(Observation::default());
                     };
+                    if opcode == 132
+                        && next.host == Some(member.key.identity)
+                        && let Phase::Armed { round } = next.phase
+                        && wire::f3_pve::MonActionStep132Candidate::decode(body).is_ok()
+                    {
+                        for peer in Runtime::transport_representatives(next.members.values()) {
+                            if peer.key.identity != member.key.identity {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        0,
+                                        vec![("mon132_relay".into(), packet(132, body.to_vec()))],
+                                    ),
+                                ));
+                            }
+                        }
+                    }
                     frame
                 } else {
                     if !r.emit_f3_monhost_132() || !matches!(opcode, 132 | 180 | 204) {
@@ -5390,6 +5409,63 @@ mod tests {
             assert_eq!(decoded.class_selector, selector);
             assert_eq!(decoded.raw[20..24], key.to_le_bytes());
         }
+    }
+
+    #[test]
+    fn f3_spawn_relays_valid_host_132_to_guest_without_echoing_host() {
+        let hex_bytes = |hex: &str| -> Vec<u8> {
+            (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                .collect()
+        };
+        let shared = registry_foundation_tests::empty(0x63);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.model.set_emit_f3_spawn_203_204(true);
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (Template::Play196, vec![0; 7]),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.ready(b).unwrap();
+            r.model.begin(a).unwrap();
+        }
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+        for session in [&mut host, &mut guest] {
+            for _ in 0..3 {
+                session.inbox.try_recv().unwrap();
+            }
+        }
+
+        let kind0 = hex_bytes("96ca62aca568a569a57af1a43cf8fbaf3ffaf3ae62a5fabf32f3951d6b");
+        let kind1 = hex_bytes("96ca62aca568a56853");
+        for expected in [&kind0, &kind1] {
+            let obs = host.packet(132, expected).unwrap();
+            assert!(obs.f3_monhost.is_some());
+            assert!(host.inbox.try_recv().is_err());
+            let batch = guest.inbox.try_recv().unwrap();
+            assert_eq!(batch.packets.len(), 1);
+            assert_eq!(batch.packets[0].1.opcode, 132);
+            assert_eq!(batch.packets[0].1.payload, *expected);
+        }
+        shared.lock().unwrap().channels.clear();
     }
 
     #[test]
