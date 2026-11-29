@@ -574,15 +574,26 @@ fn f3_monhost_132() -> io::Result<Reply> {
     Ok(packet(132, body))
 }
 
-fn f3_spawn_203_204() -> io::Result<[Reply; 2]> {
+fn f3_spawn_selector_and_key(map: Option<(u16, &[u8])>) -> (i16, u32) {
+    match map {
+        // p373: 0x1165A10 selector 26 = minigolem (0xF389A0); MonGolem01 class=1 in FxMap.
+        Some((501, b"MonGolem01")) => (26, 1),
+        // p373: 0x1165A10 selector 33 = zzolman (0xF40D30); PopcadeB01/Zzolman01 class=201.
+        Some((910, b"PopcadeB01")) | Some((1146, b"Zzolman01")) => (33, 201),
+        // Default CGONpcBasicMon fallback for synthetic unit tests / unpinned maps.
+        _ => (4, 201),
+    }
+}
+
+fn f3_spawn_203_204(class_selector: i16, def_key: u32) -> io::Result<[Reply; 2]> {
     use wire::f3_monaction::{MonActionDelegationCandidate, SpawnMonsterCandidate};
 
     let mut raw = [0u8; 28];
     raw[0..2].copy_from_slice(&4_i16.to_le_bytes());
     raw[2..4].copy_from_slice(&4_i16.to_le_bytes());
-    raw[20..24].copy_from_slice(&201_u32.to_le_bytes());
+    raw[20..24].copy_from_slice(&def_key.to_le_bytes());
 
-    let spawn = SpawnMonsterCandidate::new(0, 1, 0, 4, raw);
+    let spawn = SpawnMonsterCandidate::new(0, 1, 0, class_selector, raw);
     let delegation = MonActionDelegationCandidate::new(MonActionDelegationCandidate::OPCODE, 1, 0)
         .map_err(io::Error::other)?;
     Ok([
@@ -3705,7 +3716,15 @@ impl Session {
                         let monhost = r.emit_f3_monhost_132().then(f3_monhost_132).transpose()?;
                         let spawn = r
                             .emit_f3_spawn_203_204()
-                            .then(f3_spawn_203_204)
+                            .then(|| {
+                                let map = r
+                                    .body_opt(Template::Start121)
+                                    .and_then(|body| wire::start121_map(body).ok());
+                                let (selector, def_key) = f3_spawn_selector_and_key(
+                                    map.as_ref().map(|(c, n)| (*c, n.as_slice())),
+                                );
+                                f3_spawn_203_204(selector, def_key)
+                            })
                             .transpose()?;
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             effects.push((
@@ -5343,6 +5362,33 @@ mod tests {
                 );
             }
             shared.lock().unwrap().channels.clear();
+        }
+    }
+
+    #[test]
+    fn f3_spawn_selector_and_key_selects_minigolem_and_zzolman_per_map() {
+        assert_eq!(
+            f3_spawn_selector_and_key(Some((501, b"MonGolem01"))),
+            (26, 1)
+        );
+        assert_eq!(
+            f3_spawn_selector_and_key(Some((910, b"PopcadeB01"))),
+            (33, 201)
+        );
+        assert_eq!(
+            f3_spawn_selector_and_key(Some((1146, b"Zzolman01"))),
+            (33, 201)
+        );
+        assert_eq!(f3_spawn_selector_and_key(None), (4, 201));
+
+        for (selector, key) in [(26, 1_u32), (33, 201_u32)] {
+            let [spawn_reply, delegation_reply] = f3_spawn_203_204(selector, key).unwrap();
+            assert_eq!(spawn_reply.opcode, 203);
+            assert_eq!(delegation_reply.opcode, 204);
+            let decoded =
+                wire::f3_monaction::SpawnMonsterCandidate::decode(&spawn_reply.payload).unwrap();
+            assert_eq!(decoded.class_selector, selector);
+            assert_eq!(decoded.raw[20..24], key.to_le_bytes());
         }
     }
 
