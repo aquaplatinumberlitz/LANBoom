@@ -1,0 +1,39 @@
+{
+  "id": "f4-shop501-523-and-544-re",
+  "source": "kr_static",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "binary": "kr-full.exe",
+  "idb_provenance_sha256": "6be15a1fccea0837ee95c50893345e9f13dc217b0fa570975b5c284f0d547fd1",
+  "analysis": "read-only objdump PE; no IDB modification",
+  "shop_entry": {
+    "constructor_va": "0x106DF70",
+    "dispatcher_va": "0x1072B10",
+    "init_calls": [
+      {"opcode": 521, "va": "0x119C8F0", "push_va": "0x119C965", "send_va": "0x119C988", "body": "empty"},
+      {"opcode": 501, "va": "0x119C9B0", "push_va": "0x119C9E7", "send_va": "0x119CA10", "body": "empty"},
+      {"opcode": 523, "va": "0x119CAA0", "push_va": "0x119CAD7", "send_va": "0x119CB00", "body": "empty"},
+      {"opcode": 746, "va": "0x119CC90", "push_va": "0x119CCF7", "send_va": "0x119CD1A", "body": "empty"},
+      {"opcode": 581, "va": "0x119CB90", "conditional": true, "body": "unknown"}
+    ],
+    "caller_sites": ["0xD6EBF7", "0xD6ECA3", "0xD6ECC0", "0xD6EC85", "0xD6ECF6"]
+  },
+  "shop_reply": {
+    "501_dispatch": "0x1072F29 -> vtable +0x14 -> 0xD68C90",
+    "523_dispatch": "0x1072F29 -> vtable +0x14 -> 0xD68C90",
+    "dedicated_shop_reader": false,
+    "minimum_payload": "none established; ACK opcode unknown"
+  },
+  "s2c_746": {"handler": "0xD6B5F5", "reader": "+0x44", "payload": "u32", "shop_specific_ack": false},
+  "c2s_544": {
+    "sender": "0x13D41E0",
+    "callers": ["0x13D1180", "0x13D8996"],
+    "opcode": 544,
+    "body": "encoded string + u8(1)",
+    "writer_vas": ["0x14EC5E0", "0x14EBC50"],
+    "send_va": "0x13D429F"
+  },
+  "s2c_544": {"handler": "0xD69113 -> 0xD6D160", "reader": "+0x3C u8, +0x44 u32", "reply_required": "unknown"},
+  "limits": ["server acceptance unknown", "runtime ordering beyond observed r8 unknown", "field semantics unknown"]
+}
