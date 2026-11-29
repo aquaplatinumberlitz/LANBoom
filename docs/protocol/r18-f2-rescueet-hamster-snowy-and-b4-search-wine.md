@@ -45,4 +45,4 @@ Cờ chính: `--maps Tomb12:25,Cookie07:20 --enable-b4-live-probe --b4-room-prob
 Kết quả: `142` TCP frames (`152` normalized events), `namespace_exit: 0`, `scratch_removed: true`, `0` ngắt và `0` opcode lạ bị giữ.
 
 * Chat Sảnh `C→S 18 (9B) → S→C 28 (20B)`, 3 cặp tab CustomMap `C→S 268 → S→C 666` (`5B→9B`, `0B→4B`, `5B→9B`) và chat Phòng `18 (7B) → 28 (18B)` chạy sạch.
-* Sau khi mở tab `검색` `(685, 180)`, thao tác click `(740, 227)` + gõ `"a"` + click kính lúp `(818, 227)` hiển thị `"a"` trong ô nhập ở `r1-custommap-search-res-A` và đóng hộp thoại an toàn; lần click với chuỗi 1 ký tự `"a"` chưa phát gói `C→S 268` thứ 4 (chuyển RE điều kiện độ dài/phím Enter của nút tìm kiếm sang Wave `r19`).
+* Sau khi mở tab `검색` `(685, 180)`, thao tác click `(740, 227)` + gõ `"a"` + click kính lúp `(818, 227)` hiển thị `"a"` trong ô nhập ở `r1-custommap-search-res-A` và đóng hộp thoại an toàn; lần click với chuỗi 1 ký tự `"a"` chưa phát gói `C→S 268` thứ 4 (xem [RE `WM_KEYDOWN VK_RETURN` / nút `0x0F`](f2-start121-superfighter-11b-and-custommap-search-re.md)).
