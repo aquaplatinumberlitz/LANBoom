@@ -1,8 +1,9 @@
 use kr_service::{
     account_serving::{Config, ProfileMode},
     ingame_tls::{
-        catalog_ready_f4_shop20_payload, minimal_f4_mypage69_payload, minimal_f4_shop20_payload,
-        validate_f4_mypage69_request, validate_f4_shop20_request,
+        catalog_ready_f4_shop20_payload, catalog_ready_f4_shop20_payload_with,
+        minimal_f4_mypage69_payload, minimal_f4_shop20_payload, validate_f4_mypage69_request,
+        validate_f4_shop20_request,
     },
     platform::provision_private_dir,
 };
@@ -10,7 +11,7 @@ use kr_wire::{
     Width,
     kr00967::f4_shop_mypage::{
         KR00967_FXSTOCK_STREAM_CHECKSUMS, KR00967_PACKAGEMAP_STREAM_CHECKSUM, Stage20,
-        Stage20Layout,
+        Stage20Layout, adler32_seed0,
     },
     write_uint,
 };
@@ -28,6 +29,7 @@ fn shop20_reply_defaults_to_observe_only() {
     .unwrap();
     assert!(!config.emit_f4_shop_20_reply);
     assert!(!config.allow_f4_shop_521_746);
+    assert!(config.f4_shop_ssi1_dir.is_none());
 }
 
 fn validation_config(root: &std::path::Path, profile: bool, shop20: bool) -> Config {
@@ -57,6 +59,7 @@ fn validation_config(root: &std::path::Path, profile: bool, shop20: bool) -> Con
         emit_f4_profile_23: profile,
         emit_f4_shop_20_reply: shop20,
         allow_f4_shop_521_746: false,
+        f4_shop_ssi1_dir: None,
         enable_b4_live_probe: false,
         project_own291_level: false,
         unlock_all_catalog: false,
@@ -180,4 +183,80 @@ fn catalog_ready_shop20_payload_carries_local_stream_checksums() {
     assert_eq!(d8ca80_words, KR00967_FXSTOCK_STREAM_CHECKSUMS);
     assert_eq!(decoded.words, [0, KR00967_PACKAGEMAP_STREAM_CHECKSUM]);
     assert_eq!(decoded.remain_lucci, 321);
+}
+
+fn synthetic_ssi1(inner: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(13 + inner.len());
+    out.extend_from_slice(b"ssi1");
+    out.extend_from_slice(&[0; 4]);
+    out.push(0x18);
+    out.extend_from_slice(&(inner.len() as u32).to_le_bytes());
+    out.extend_from_slice(inner);
+    let file_crc = adler32_seed0(&out[8..]);
+    out[4..8].copy_from_slice(&file_crc.to_le_bytes());
+    out
+}
+
+#[test]
+fn shop_ssi1_dir_requires_shop_521_746_and_validates_files() {
+    let root = validation_root("shop-ssi1");
+    let ssi1_dir = root.join("ssi1");
+    fs::create_dir_all(&ssi1_dir).unwrap();
+
+    let mut without_flag = validation_config(&root, true, true);
+    without_flag.profile_mode = ProfileMode::DatabaseZero;
+    without_flag.f4_shop_ssi1_dir = Some(ssi1_dir.clone());
+    assert_eq!(
+        without_flag.validate().unwrap_err().to_string(),
+        "f4_shop_ssi1_dir requires allow_f4_shop_521_746"
+    );
+
+    let mut cfg = validation_config(&root, true, true);
+    cfg.profile_mode = ProfileMode::DatabaseZero;
+    cfg.allow_f4_shop_521_746 = true;
+    cfg.f4_shop_ssi1_dir = Some(ssi1_dir.clone());
+    assert_eq!(
+        cfg.validate().unwrap_err().to_string(),
+        "f4_shop_ssi1_dir missing fxstock0.ini"
+    );
+
+    fs::write(
+        ssi1_dir.join("fxstock0.ini"),
+        synthetic_ssi1(&[0, 1, 0, 0, 0]),
+    )
+    .unwrap();
+    fs::write(
+        ssi1_dir.join("fxstock1.ini"),
+        synthetic_ssi1(&[0, 2, 0, 0, 0]),
+    )
+    .unwrap();
+    fs::write(ssi1_dir.join("packagemap.ini"), synthetic_ssi1(&[0, 0, 0])).unwrap();
+    assert!(cfg.validate().is_ok());
+
+    let mut corrupt = synthetic_ssi1(&[0, 1, 0, 0, 0]);
+    corrupt[4] ^= 0x01;
+    fs::write(ssi1_dir.join("fxstock0.ini"), corrupt).unwrap();
+    assert!(cfg.validate().is_err());
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn catalog_ready_shop20_payload_with_carries_dynamic_checksums() {
+    let fx = [0x541b_11e8, 0x3405_0927];
+    let payload = catalog_ready_f4_shop20_payload_with(999, 0x1122_3344, 0x5566_7788, &fx).unwrap();
+    let (decoded, d8ca80_words) = Stage20::decode_with_d8ca80(
+        &payload,
+        Stage20Layout {
+            sub_d95c30: true,
+            sub_ca4ce0: true,
+            sub_8c8270: true,
+            sub_844760: true,
+            sub_9c8df0: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(d8ca80_words, fx);
+    assert_eq!(decoded.words, [0x1122_3344, 0x5566_7788]);
+    assert_eq!(decoded.remain_lucci, 999);
 }
