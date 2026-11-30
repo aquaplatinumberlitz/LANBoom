@@ -1120,3 +1120,37 @@ fn exp_permille_for_tracks_fractional_thresholds_and_caps_at_top_threshold() {
     assert_eq!(pol.exp_permille_for(1000), 0);
     assert_eq!(pol.exp_permille_for(5000), 0);
 }
+
+#[test]
+fn native_shop_buy_lucci_debits_balance_persists_item_and_preserves_ledger_integrity() {
+    let (_dir, store, alice) = fresh();
+    fund(&store, &alice, 100_000, "seed-native-shop");
+
+    let receipt = store
+        .purchase_native_lucci_item(alice.player_id, 12_345, 40_000, "native535-1", 1_000)
+        .unwrap();
+    assert!(!receipt.replayed);
+    assert_eq!(receipt.lucci_spent, 40_000);
+    assert_eq!(receipt.profile.lucci, 60_000);
+    assert_eq!(receipt.sku_id, "kr-item-12345");
+    assert_eq!(store.get_profile(alice.player_id).unwrap().lucci, 60_000);
+    let inv = store.list_inventory(alice.player_id, 1_001).unwrap();
+    assert!(
+        inv.iter()
+            .any(|item| item.sku_id == "kr-item-12345" && item.quantity == 1)
+    );
+    assert!(Store::validate_economy(&store.db).is_ok());
+
+    let replay = store
+        .purchase_native_lucci_item(alice.player_id, 12_345, 40_000, "native535-1", 1_002)
+        .unwrap();
+    assert!(replay.replayed);
+    assert_eq!(replay.ledger_id, receipt.ledger_id);
+    assert_eq!(replay.profile.lucci, 60_000);
+
+    assert_eq!(
+        store.purchase_native_lucci_item(alice.player_id, 12_345, 70_000, "native535-2", 1_003),
+        Err(Error::InsufficientFunds)
+    );
+    assert_eq!(store.get_profile(alice.player_id).unwrap().lucci, 60_000);
+}

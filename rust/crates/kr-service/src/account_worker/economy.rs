@@ -169,6 +169,12 @@ pub(super) enum EconomyRequest {
         quantity: u32,
         key: String,
     },
+    NativeShopBuyLucci {
+        player: i64,
+        item_key: u32,
+        lucci_cost: u64,
+        key: String,
+    },
     Equip {
         player: i64,
         sku: String,
@@ -270,6 +276,14 @@ pub(super) fn execute(
             key,
         } => EconomyReply::Purchase(Box::new(
             store.purchase_shop_item(player, catalog, &sku, quantity, &key, now)?,
+        )),
+        EconomyRequest::NativeShopBuyLucci {
+            player,
+            item_key,
+            lucci_cost,
+            key,
+        } => EconomyReply::Purchase(Box::new(
+            store.purchase_native_lucci_item(player, item_key, lucci_cost, &key, now)?,
         )),
         EconomyRequest::Equip { player, sku, slot } => {
             EconomyReply::Equip(store.equip_item(player, catalog, &sku, &slot, now)?)
@@ -490,6 +504,28 @@ impl AccountService {
             player: player_id,
             sku: sku_id.into(),
             quantity,
+            key: idempotency_key.into(),
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::Purchase(receipt) => Ok(*receipt),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    /// Commit one native `C->S 535` Lucci purchase via the economy ledger.
+    pub async fn purchase_native_lucci_item(
+        &self,
+        player_id: i64,
+        item_key: u32,
+        lucci_cost: u64,
+        idempotency_key: &str,
+    ) -> Result<PurchaseReceipt> {
+        if !(1..=128).contains(&idempotency_key.len()) {
+            return Err(Error::InvalidInput);
+        }
+        let request = EconomyRequest::NativeShopBuyLucci {
+            player: player_id,
+            item_key,
+            lucci_cost,
             key: idempotency_key.into(),
         };
         match self.call(player_id, request).await? {

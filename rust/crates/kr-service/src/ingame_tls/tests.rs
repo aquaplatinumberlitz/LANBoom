@@ -2779,4 +2779,10 @@ fn shop_probe_counts_followup_allowlist_accepts_4096_bytes_up_to_64() {
     assert!(counts.observe(549, &[3; 4097]).is_err());
 }
 
+#[test]
+fn shop_probe_counts_allows_541_post_buy_followup() {
+    let mut counts = ShopProbeCounts::default();
+    assert_eq!(counts.observe(541, &[0]).unwrap(), Some(1));
+}
+
 mod operations;
