@@ -1,0 +1,53 @@
+{
+  "schema": "kre.r33_b2_bula00_17of17_complete_wine.v1",
+  "task": "f2f3-f4-probe-r33",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r33b proof of the 17th/17 multiplayer F2 mode family Bula (Bula00, map_code=87, 8 spawns, 170 TCP frames, full match to S->C 175 PERFECT!!/LOSE!!, 0 disconnects), completing 100% of multiplayer F2 families, plus r33a MonGolem01 monster collision proof.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r33",
+    "git_head": "a80e476fbff5ed26ce250d350b8f86c5434a5c60",
+    "kr_service_sha256": "8b455b9aabae217b8e3037bd99b7a7e7510cccf5a20f1e8af1b9eec69fd98e9b",
+    "related_prs": ["#1012"]
+  },
+  "runs": [
+    {
+      "id": "r33b-f2-bula00-2",
+      "map": "Bula00",
+      "map_code": 87,
+      "family": "Bula",
+      "window_sec": 25,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627356324},
+      "observed_effect": {
+        "tcp_frames": 170,
+        "normalized_events": 182,
+        "c2s_118_count": 3,
+        "s2c_158_count": 6,
+        "s2c_159_count": 6,
+        "s2c_170_count": 4,
+        "s2c_175_count": 2,
+        "ruins_arena_and_perfect_result_rendered": true,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r33a-f3-mongolem01-direct-hit",
+      "map": "MonGolem01",
+      "room_mode": 14,
+      "table_game_type": 108,
+      "window_sec": 35,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627358233},
+      "observed_effect": {
+        "tcp_frames": 215,
+        "normalized_events": 235,
+        "c2s_132_count": 15,
+        "s2c_132_relayed_count": 15,
+        "monster_collision_kill_observed": true,
+        "disconnects": 0
+      }
+    }
+  ]
+}
