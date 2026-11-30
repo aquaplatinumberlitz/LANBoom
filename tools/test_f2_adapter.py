@@ -240,7 +240,6 @@ class F2AdapterTests(unittest.TestCase):
             (('Bula00',), 'chưa được giải mã đầy đủ'),
             (('Bula16',), 'chưa được giải mã đầy đủ'),
             (('Baseball01',), 'tile chưa ánh xạ'),
-            (('Baseball03',), 'allowlist adapter F2'),
             (('Kart02',), 'tile chưa ánh xạ'),
         )
         for names, message in cases:
@@ -256,6 +255,7 @@ class F2AdapterTests(unittest.TestCase):
             'Wriggle01': 'Wriggle', 'Zzolman01': 'Zzolman',
             **{f'Coloring{n:02}': 'Coloring' for n in range(1, 6)},
             'SuperFighter16': 'SuperFighter', 'SuperFighter19': 'SuperFighter',
+            'Baseball03': 'Baseball', 'Baseball07': 'Baseball', 'Baseball10': 'Baseball',
         }
 
         def selected(names):
