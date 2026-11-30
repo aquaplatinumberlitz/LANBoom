@@ -1,0 +1,45 @@
+{
+  "schema": "kre.r29_b2_baseball03_wine.v1",
+  "task": "f2f3-f4-probe-r29",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r29 proof from KR 00967 CA.exe for the 15th F2 mode family Baseball (Baseball03, map_code=21, 8 spawns, 25s active keys, 187 TCP frames, 14x C->S 148) plus PopcadeA01 1-spawn solo control.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r29",
+    "git_head": "d11fb59d9588022b61400411460bd47591902e4d",
+    "kr_service_sha256": "afe5b6344770e9829b263872ba3580efcb5446fff73f6ecc9e507fa1169033fa",
+    "related_prs": ["#1003", "#1004"]
+  },
+  "runs": [
+    {
+      "id": "r29-f2-baseball03-2",
+      "map": "Baseball03",
+      "map_code": 21,
+      "family": "Baseball",
+      "window_sec": 25,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627357010},
+      "observed_effect": {
+        "tcp_frames": 187,
+        "normalized_events": 213,
+        "c2s_148_count": 14,
+        "c2s_148_body_len": 18,
+        "c2s_148_first_t153_ms": 20005.902,
+        "arena_rendered_with_bomb_and_trap": true,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r29-f2-popcadea01-g107",
+      "map": "PopcadeA01",
+      "family": "PopcadeA",
+      "status": "rejected_fail_closed_single_spawn",
+      "cleanup": {"namespace_exit": 1, "scratch_removed": true, "deleted_bytes": 4627346163},
+      "observed_effect": {
+        "spawn_count": 1,
+        "reason": "1-player solo map rejected by 2-player room profile validator"
+      }
+    }
+  ]
+}
