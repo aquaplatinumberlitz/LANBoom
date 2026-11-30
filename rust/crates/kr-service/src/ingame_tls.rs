@@ -583,6 +583,7 @@ async fn stream(
     let mut f4_shop_20_count = 0;
     let mut f4_mypage_69_count = 0;
     let mut f4_ui_request_count = 0;
+    let mut f4_sys_item_51_sent = false;
     let mut room = room::State::default();
     let mut clock = tokio::time::interval(Duration::from_millis(100));
     let mut last = (None, None);
@@ -737,6 +738,14 @@ async fn stream(
                 }
                 if resources.emit_f4_shop_20_reply && opcode == 109 {
                     f4_shop_20_count = validate_f4_shop20_request(input.body(), f4_shop_20_count)?;
+                    maybe_emit_f4_sys_item_51(
+                        driver,
+                        &mut lane,
+                        &mut send,
+                        &resources,
+                        &mut f4_sys_item_51_sent,
+                    )
+                    .await?;
                     if resources.allow_f4_shop_521_746 {
                         let unix_secs = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)
@@ -805,6 +814,14 @@ async fn stream(
                         "count": f4_mypage_69_count,
                     }));
                     if resources.allow_f4_shop_521_746 {
+                        maybe_emit_f4_sys_item_51(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &mut f4_sys_item_51_sent,
+                        )
+                        .await?;
                         let req = kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(
                             input.body(),
                         )
@@ -1577,6 +1594,44 @@ pub(super) async fn emit_f4_profile_23(
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_profile_23_written",
         "stage": stage,
+    }));
+    Ok(())
+}
+
+async fn maybe_emit_f4_sys_item_51(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    sent: &mut bool,
+) -> io::Result<()> {
+    if !resources.allow_f4_shop_521_746 || *sent {
+        return Ok(());
+    }
+    let Some(cat) = &resources.shop_ssi1_catalog else {
+        return Ok(());
+    };
+    let packets = cat.sys_item_51_packets();
+    if packets.is_empty() {
+        return Ok(());
+    }
+    let mut total_bytes = 0usize;
+    for payload in packets {
+        total_bytes += payload.len();
+        driver
+            .lobby_reply(
+                lane,
+                send,
+                kr_wire::kr00967::f4_shop_mypage::SYS_ITEM_CATALOG_S2C_OPCODE,
+                payload,
+            )
+            .await?;
+    }
+    *sent = true;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_f4_sys_item_51_emitted",
+        "packets": packets.len(),
+        "bytes": total_bytes,
     }));
     Ok(())
 }

@@ -1221,9 +1221,38 @@ pub struct FxStockPriceEntry {
     pub price: u32,
 }
 
-/// Parse `(key, currency, price)` entries from a KR 00967 `fxstock*.ini`
-/// `CMemoryStream` buffer (`0x1198CE0` layout).
-pub fn parse_fxstock_prices(stream_bytes: &[u8]) -> io::Result<Vec<FxStockPriceEntry>> {
+/// S→C 51 (`0x33`) `CSysItem` catalog delivery opcode (`sub_D6D7E0 -> sub_11E1470`).
+pub const SYS_ITEM_CATALOG_S2C_OPCODE: u32 = 51;
+
+/// One `CSysItem` record carried in an S→C 51 `CMemoryStream` chunk (`sub_11DFAF0`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SysItemCatalogRecord {
+    pub item_id: u32,
+    pub item_type: u8,
+    pub icon: Vec<u8>,
+    pub field_56: u32,
+    pub field_68: u32,
+    pub field_80: u32,
+    pub name: Vec<u8>,
+    pub rarity_grade: u8,
+    pub field_128: u16,
+    pub field_140: u8,
+}
+
+struct FxStockParsedRecord<'a> {
+    key: u32,
+    item_type: u8,
+    name: &'a [u8],
+    item_id: u32,
+    icon: &'a [u8],
+    price: u32,
+    currency: u8,
+}
+
+fn visit_fxstock_records(
+    stream_bytes: &[u8],
+    mut visit: impl FnMut(FxStockParsedRecord<'_>),
+) -> io::Result<()> {
     use flate2::read::ZlibDecoder;
     use std::io::Read;
 
@@ -1291,32 +1320,74 @@ pub fn parse_fxstock_prices(stream_bytes: &[u8]) -> io::Result<Vec<FxStockPriceE
         return Err(invalid_data("fxstock record count exceeds buffer capacity"));
     }
 
-    let mut entries = Vec::with_capacity(count);
     for _ in 0..count {
         let key = read_le_u32(&mut cur)?;
-        let _cat = take_slice(&mut cur, 1)?;
+        let item_type = take_slice(&mut cur, 1)?[0];
         let name_len = usize::try_from(read_le_u32(&mut cur)?)
             .map_err(|_| invalid_data("fxstock name len"))?;
-        let _name = take_slice(&mut cur, name_len)?;
-        let _words = take_slice(&mut cur, 12)?;
+        let name = take_slice(&mut cur, name_len)?;
+        let _w1 = read_le_u32(&mut cur)?;
+        let item_id = read_le_u32(&mut cur)?;
+        let _w3 = read_le_u32(&mut cur)?;
         let icon_len = usize::try_from(read_le_u32(&mut cur)?)
             .map_err(|_| invalid_data("fxstock icon len"))?;
-        let _icon = take_slice(&mut cur, icon_len)?;
+        let icon = take_slice(&mut cur, icon_len)?;
         let price = read_le_u32(&mut cur)?;
         let _ref_price = take_slice(&mut cur, 4)?;
         let _mid = take_slice(&mut cur, 12)?;
         let currency = take_slice(&mut cur, 1)?[0];
         let _tail = take_slice(&mut cur, 15 + 68)?;
-        entries.push(FxStockPriceEntry {
+        visit(FxStockParsedRecord {
             key,
-            currency,
+            item_type,
+            name,
+            item_id,
+            icon,
             price,
+            currency,
         });
     }
     if !cur.is_empty() {
         return Err(invalid_data("trailing bytes in fxstock stream"));
     }
+    Ok(())
+}
+
+/// Parse `(key, currency, price)` entries from a KR 00967 `fxstock*.ini`
+/// `CMemoryStream` buffer (`0x1198CE0` layout).
+pub fn parse_fxstock_prices(stream_bytes: &[u8]) -> io::Result<Vec<FxStockPriceEntry>> {
+    let mut entries = Vec::new();
+    visit_fxstock_records(stream_bytes, |rec| {
+        entries.push(FxStockPriceEntry {
+            key: rec.key,
+            currency: rec.currency,
+            price: rec.price,
+        });
+    })?;
     Ok(entries)
+}
+
+/// Parse `CSysItem` catalog records from a KR 00967 `fxstock*.ini` `CMemoryStream`,
+/// skipping records with `item_id == 0`.
+pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCatalogRecord>> {
+    let mut records = Vec::new();
+    visit_fxstock_records(stream_bytes, |rec| {
+        if rec.item_id != 0 {
+            records.push(SysItemCatalogRecord {
+                item_id: rec.item_id,
+                item_type: rec.item_type,
+                icon: rec.icon.to_vec(),
+                field_56: 0,
+                field_68: 0,
+                field_80: 0,
+                name: rec.name.to_vec(),
+                rarity_grade: 0,
+                field_128: 0,
+                field_140: 0,
+            });
+        }
+    })?;
+    Ok(records)
 }
 
 /// Encode a pre-framed `CMemoryStream` buffer (`0x18` + `u32 inner_len` + `inner`)
@@ -1352,6 +1423,78 @@ pub fn encode_memory_stream_raw_blob(raw: &[u8]) -> io::Result<Vec<u8>> {
     buf.push(0x00);
     buf.extend_from_slice(raw);
     encode_memory_stream_blob(&buf)
+}
+
+/// Encode a zlib-compressed `CMemoryStream` blob (`0x01` flag + `u32 raw_len` + zlib stream).
+pub fn encode_memory_stream_zlib_blob(raw: &[u8]) -> io::Result<Vec<u8>> {
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write;
+
+    if raw.is_empty() {
+        return Err(invalid_input("CMemoryStream raw payload must be non-empty"));
+    }
+    let raw_len =
+        u32::try_from(raw.len()).map_err(|_| invalid_input("CMemoryStream exceeds u32"))?;
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::default());
+    enc.write_all(raw)?;
+    let compressed = enc.finish()?;
+    let inner_len = u32::try_from(
+        5usize
+            .checked_add(compressed.len())
+            .ok_or_else(|| invalid_input("CMemoryStream exceeds u32"))?,
+    )
+    .map_err(|_| invalid_input("CMemoryStream exceeds u32"))?;
+    let mut buf = Vec::with_capacity(5 + inner_len as usize);
+    buf.push(0x18);
+    buf.extend_from_slice(&inner_len.to_le_bytes());
+    buf.push(0x01);
+    buf.extend_from_slice(&raw_len.to_le_bytes());
+    buf.extend_from_slice(&compressed);
+    encode_memory_stream_blob(&buf)
+}
+
+/// Encode S→C 51 `CSysItem` delivery sequence (`sub_11E1470 -> sub_11E51A0 -> sub_11DFAF0`):
+/// packet 0 is `u16 chunk_count`, followed by `chunk_count` zlib-compressed `CMemoryStream` chunks.
+pub fn encode_sys_item_catalog_51_packets(
+    records: &[SysItemCatalogRecord],
+    chunk_size: usize,
+) -> io::Result<Vec<Vec<u8>>> {
+    if records.is_empty() || chunk_size == 0 {
+        return Err(invalid_input(
+            "S->C 51 requires non-empty records and chunk_size > 0",
+        ));
+    }
+    let chunks: Vec<&[SysItemCatalogRecord]> = records.chunks(chunk_size).collect();
+    let chunk_count = u16::try_from(chunks.len())
+        .map_err(|_| invalid_input("S->C 51 chunk count exceeds u16"))?;
+    let mut packets = Vec::with_capacity(1 + chunks.len());
+    packets.push(chunk_count.to_le_bytes().to_vec());
+    for chunk in chunks {
+        let count_u32 = u32::try_from(chunk.len())
+            .map_err(|_| invalid_input("S->C 51 chunk len exceeds u32"))?;
+        let mut raw = Vec::with_capacity(4 + chunk.len() * 64);
+        raw.extend_from_slice(&count_u32.to_le_bytes());
+        for rec in chunk {
+            let icon_len = u32::try_from(rec.icon.len())
+                .map_err(|_| invalid_input("S->C 51 icon exceeds u32"))?;
+            let name_len = u32::try_from(rec.name.len())
+                .map_err(|_| invalid_input("S->C 51 name exceeds u32"))?;
+            raw.extend_from_slice(&rec.item_id.to_le_bytes());
+            raw.push(rec.item_type);
+            raw.extend_from_slice(&icon_len.to_le_bytes());
+            raw.extend_from_slice(&rec.icon);
+            raw.extend_from_slice(&rec.field_56.to_le_bytes());
+            raw.extend_from_slice(&rec.field_68.to_le_bytes());
+            raw.extend_from_slice(&rec.field_80.to_le_bytes());
+            raw.extend_from_slice(&name_len.to_le_bytes());
+            raw.extend_from_slice(&rec.name);
+            raw.push(rec.rarity_grade);
+            raw.extend_from_slice(&rec.field_128.to_le_bytes());
+            raw.push(rec.field_140);
+        }
+        packets.push(encode_memory_stream_zlib_blob(&raw)?);
+    }
+    Ok(packets)
 }
 
 /// S->C 64 `fxstock` chunk carrying a real `CMemoryStream` (`0x0119BEB0`).
@@ -1958,5 +2101,81 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn parse_fxstock_sysitems_and_encode_51_packets() {
+        use flate2::read::ZlibDecoder;
+        use std::io::Read;
+
+        let build_record = |key: u32, cat: u8, name: &[u8], item_id: u32, icon: &[u8]| -> Vec<u8> {
+            let mut rec = Vec::new();
+            rec.extend_from_slice(&key.to_le_bytes());
+            rec.push(cat);
+            rec.extend_from_slice(&(name.len() as u32).to_le_bytes());
+            rec.extend_from_slice(name);
+            rec.extend_from_slice(&key.to_le_bytes());
+            rec.extend_from_slice(&item_id.to_le_bytes());
+            rec.extend_from_slice(&1u32.to_le_bytes());
+            rec.extend_from_slice(&(icon.len() as u32).to_le_bytes());
+            rec.extend_from_slice(icon);
+            rec.extend_from_slice(&1u32.to_le_bytes());
+            rec.extend_from_slice(&1u32.to_le_bytes());
+            rec.extend_from_slice(&[0; 12]);
+            rec.push(1);
+            rec.extend_from_slice(&[0; 15 + 68]);
+            rec
+        };
+
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&3u32.to_le_bytes());
+        raw.extend_from_slice(&build_record(1_600_377, 69, b"rod", 151_348, b"rod_ico"));
+        raw.extend_from_slice(&build_record(99, 10, b"pkg", 0, b"pkg_ico"));
+        raw.extend_from_slice(&build_record(1_600_033, 5, b"badge", 16, b"badge_ico"));
+
+        let ssi1 = build_ssi1(&[&[0x00], raw.as_slice()].concat());
+        let stream = parse_ssi1_stream(&ssi1).unwrap().stream_bytes;
+        let records = parse_fxstock_sysitems(&stream).unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].item_id, 151_348);
+        assert_eq!(records[0].item_type, 69);
+        assert_eq!(records[0].icon, b"rod_ico");
+        assert_eq!(records[0].name, b"rod");
+        assert_eq!(records[1].item_id, 16);
+
+        assert!(encode_sys_item_catalog_51_packets(&[], 10).is_err());
+        assert!(encode_sys_item_catalog_51_packets(&records, 0).is_err());
+
+        let packets = encode_sys_item_catalog_51_packets(&records, 1).unwrap();
+        assert_eq!(packets.len(), 3);
+        assert_eq!(packets[0], 2u16.to_le_bytes());
+
+        let mut r = Reader::new(&packets[1]).unwrap();
+        let blob = r.blob().unwrap();
+        r.finish().unwrap();
+        assert_eq!(blob[0], 0x18);
+        let inner_len = u32::from_le_bytes(blob[1..5].try_into().unwrap()) as usize;
+        assert_eq!(5 + inner_len, blob.len());
+        assert_eq!(blob[5], 0x01);
+        let raw_len = u32::from_le_bytes(blob[6..10].try_into().unwrap()) as usize;
+        let mut decompressed = Vec::new();
+        ZlibDecoder::new(&blob[10..])
+            .read_to_end(&mut decompressed)
+            .unwrap();
+        assert_eq!(decompressed.len(), raw_len);
+
+        let mut expected = Vec::new();
+        expected.extend_from_slice(&1u32.to_le_bytes());
+        expected.extend_from_slice(&151_348u32.to_le_bytes());
+        expected.push(69);
+        expected.extend_from_slice(&7u32.to_le_bytes());
+        expected.extend_from_slice(b"rod_ico");
+        expected.extend_from_slice(&[0; 12]);
+        expected.extend_from_slice(&3u32.to_le_bytes());
+        expected.extend_from_slice(b"rod");
+        expected.push(0);
+        expected.extend_from_slice(&0u16.to_le_bytes());
+        expected.push(0);
+        assert_eq!(decompressed, expected);
     }
 }

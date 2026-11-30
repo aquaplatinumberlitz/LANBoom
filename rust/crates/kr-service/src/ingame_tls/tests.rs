@@ -2792,4 +2792,54 @@ fn shop_probe_counts_allows_506_and_507_single_buy() {
     assert_eq!(counts.observe(507, &[0; 6]).unwrap(), Some(2));
 }
 
+#[test]
+fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
+    let wrap_ssi1 = |inner: &[u8]| -> Vec<u8> {
+        let mut out = Vec::with_capacity(13 + inner.len());
+        out.extend_from_slice(b"ssi1");
+        out.extend_from_slice(&[0; 4]);
+        out.push(0x18);
+        out.extend_from_slice(&(inner.len() as u32).to_le_bytes());
+        out.extend_from_slice(inner);
+        let file_crc = kr_wire::kr00967::f4_shop_mypage::adler32_seed0(&out[8..]);
+        out[4..8].copy_from_slice(&file_crc.to_le_bytes());
+        out
+    };
+
+    let root = std::env::temp_dir().join(format!("kr-loaded-shop-ssi1-51-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+
+    // Stub fxstock returns empty sys_item_51_packets while keeping ssi1 loadable.
+    std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&[0x00, 1, 0, 0, 0])).unwrap();
+    let stub_cat = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
+    assert!(stub_cat.sys_item_51_packets().is_empty());
+
+    // Real-shaped fxstock record populates sys_item_51_packets and lucci_prices.
+    let mut raw = vec![0x00];
+    raw.extend_from_slice(&1u32.to_le_bytes());
+    raw.extend_from_slice(&1_600_377u32.to_le_bytes());
+    raw.push(69);
+    raw.extend_from_slice(&3u32.to_le_bytes());
+    raw.extend_from_slice(b"rod");
+    raw.extend_from_slice(&1_600_377u32.to_le_bytes());
+    raw.extend_from_slice(&151_348u32.to_le_bytes());
+    raw.extend_from_slice(&1u32.to_le_bytes());
+    raw.extend_from_slice(&3u32.to_le_bytes());
+    raw.extend_from_slice(b"ico");
+    raw.extend_from_slice(&1u32.to_le_bytes());
+    raw.extend_from_slice(&2500u32.to_le_bytes());
+    raw.extend_from_slice(&[0; 12]);
+    raw.push(1);
+    raw.extend_from_slice(&[0; 15 + 68]);
+    std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&raw)).unwrap();
+
+    let real_cat = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
+    assert_eq!(real_cat.lucci_price(1_600_377), Some(1));
+    assert_eq!(real_cat.sys_item_51_packets().len(), 2);
+    assert_eq!(real_cat.sys_item_51_packets()[0], 1u16.to_le_bytes());
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 mod operations;
