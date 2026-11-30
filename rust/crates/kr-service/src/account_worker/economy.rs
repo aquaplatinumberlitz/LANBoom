@@ -180,6 +180,11 @@ pub(super) enum EconomyRequest {
         sku: String,
         slot: String,
     },
+    NativeEquip {
+        player: i64,
+        sku: String,
+        slot: String,
+    },
     Unequip {
         player: i64,
         slot: String,
@@ -287,6 +292,9 @@ pub(super) fn execute(
         )),
         EconomyRequest::Equip { player, sku, slot } => {
             EconomyReply::Equip(store.equip_item(player, catalog, &sku, &slot, now)?)
+        }
+        EconomyRequest::NativeEquip { player, sku, slot } => {
+            EconomyReply::Equip(store.equip_native_item(player, &sku, &slot, now)?)
         }
         EconomyRequest::Unequip { player, slot } => {
             EconomyReply::Unequip(store.unequip_slot(player, &slot, now)?)
@@ -543,6 +551,26 @@ impl AccountService {
             return Err(Error::InvalidInput);
         }
         let request = EconomyRequest::Equip {
+            player: player_id,
+            sku: sku_id.into(),
+            slot: slot.into(),
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::Equip(item) => Ok(item),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    /// Persist one native KR MyPage equip commit (`C->S 770`) for an owned SKU.
+    pub async fn equip_native_item(
+        &self,
+        player_id: i64,
+        sku_id: &str,
+        slot: &str,
+    ) -> Result<EquippedItem> {
+        if !(1..=64).contains(&sku_id.len()) || !(1..=32).contains(&slot.len()) {
+            return Err(Error::InvalidInput);
+        }
+        let request = EconomyRequest::NativeEquip {
             player: player_id,
             sku: sku_id.into(),
             slot: slot.into(),

@@ -400,6 +400,37 @@ impl Store {
         })
     }
 
+    /// Equip an owned native KR inventory SKU into a named slot without requiring
+    /// an entry in the static JSON shop catalog.
+    pub fn equip_native_item(
+        &self,
+        player_id: i64,
+        sku_id: &str,
+        slot: &str,
+        now: i64,
+    ) -> Result<EquippedItem> {
+        sku(sku_id)?;
+        equip_slot(slot)?;
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let owned = read_item(tx, player_id, sku_id, now)?.ok_or(Error::Conflict)?;
+            if !owned.active {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO player_equipped(player_id,slot,sku_id,equipped_at) VALUES(?1,?2,?3,?4)
+                 ON CONFLICT(player_id,slot) DO UPDATE SET sku_id=excluded.sku_id,equipped_at=excluded.equipped_at",
+                params![player_id, slot, sku_id, now],
+            )?;
+            Self::write_profile(tx, &Self::read_profile(tx, player_id)?)?;
+            Ok(EquippedItem {
+                slot: slot.into(),
+                sku_id: sku_id.into(),
+                equipped_at: now,
+            })
+        })
+    }
+
     /// Clear one slot. Returns false when the slot was already empty.
     pub fn unequip_slot(&self, player_id: i64, slot: &str, now: i64) -> Result<bool> {
         equip_slot(slot)?;
