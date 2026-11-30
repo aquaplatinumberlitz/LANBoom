@@ -1050,11 +1050,13 @@ pub const SHOP_STRINGTABLE_S2C_OPCODE: u32 = 231;
 pub const SHOP_PRODUCT_S2C_OPCODE: u32 = 406;
 pub const SHOP_CATEGORIES_S2C_OPCODE: u32 = 675;
 
-/// Default KR 00967 Shop category/sub-category tree (`(cat_id, sub_id, cp949_name)`)
-/// covering top-level tabs `0, 1, 2, 3, 6` and the 29 active `(cat_id, sub_id)` pairs
-/// in `fxstock0..3.ini` for `S->C 675` (`0x0107ECC0` -> `0x0119C590`).
+/// Default KR 00967 Shop category/sub-category tree (`(cat_id, sub_id, cp949_name)`):
+/// 38 entries covering the 5 top-level tabs (`0, 1, 2, 3, 6`), `(0, 1)` default home required
+/// by `0x01A30360`, `(1..3, 1)` `"전체"` buckets populated by `0x011B33F3`, and the 29 active
+/// `(cat_id, sub_id)` pairs in `fxstock0..3.ini` for `S->C 675` (`0x0107ECC0` -> `0x0119C590`).
 pub const DEFAULT_KR00967_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
     (0, 0, &[0xc3, 0xdf, 0xc3, 0xb5]),
+    (0, 1, &[0xc3, 0xdf, 0xc3, 0xb5]),
     (0, 2, &[0xbd, 0xc5, 0xbb, 0xf3]),
     (0, 3, &[0xc0, 0xce, 0xb1, 0xe2]),
     (0, 4, &[0xc6, 0xd0, 0xc5, 0xb0, 0xc1, 0xf6]),
@@ -1063,6 +1065,7 @@ pub const DEFAULT_KR00967_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
     (0, 7, &[0xbb, 0xc7, 0xb3, 0xa2]),
     (0, 8, &[0xba, 0xce, 0xbd, 0xba, 0xc5, 0xcd]),
     (1, 0, &[0xb0, 0xd4, 0xc0, 0xd3]),
+    (1, 1, &[0xc0, 0xfc, 0xc3, 0xbc]),
     (1, 2, &[0xb9, 0xe6, 0xc0, 0xe5]),
     (1, 3, &[0xb9, 0xd9, 0xb4, 0xc3]),
     (1, 4, &[0xb1, 0xe2, 0xb4, 0xc9]),
@@ -1070,6 +1073,7 @@ pub const DEFAULT_KR00967_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
     (1, 6, &[0xc4, 0xbf, 0xc7, 0xc3]),
     (1, 7, &[0xc6, 0xea]),
     (2, 0, &[0xc4, 0xb3, 0xb8, 0xaf, 0xc5, 0xcd]),
+    (2, 1, &[0xc0, 0xfc, 0xc3, 0xbc]),
     (2, 2, &[0xb9, 0xb0, 0xc7, 0xb3, 0xbc, 0xb1]),
     (2, 3, &[0xc4, 0xb3, 0xb8, 0xaf, 0xc5, 0xcd]),
     (2, 4, &[0xb8, 0xf0, 0xc0, 0xda]),
@@ -1079,6 +1083,7 @@ pub const DEFAULT_KR00967_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
     (2, 8, &[0xbc, 0xbc, 0xc6, 0xae]),
     (2, 9, &[0xc8, 0xbf, 0xb0, 0xfa]),
     (3, 0, &[0xc4, 0xa1, 0xc0, 0xe5]),
+    (3, 1, &[0xc0, 0xfc, 0xc3, 0xbc]),
     (3, 2, &[0xb9, 0xe8, 0xb0, 0xe6]),
     (3, 3, &[0xb1, 0xea, 0xb9, 0xdf]),
     (3, 4, &[0xb9, 0xd9, 0xb4, 0xda]),
@@ -1394,7 +1399,7 @@ mod tests {
         assert_eq!(inner_len as usize, 1 + raw.len());
 
         let count = u16::from_le_bytes(raw[..2].try_into().unwrap());
-        assert_eq!(count, 34);
+        assert_eq!(count, 38);
         let mut cursor = &raw[2..];
         let mut parsed = Vec::new();
         for _ in 0..count {
@@ -1406,6 +1411,10 @@ mod tests {
             cursor = &cursor[12 + len..];
         }
         assert!(cursor.is_empty());
+        assert!(parsed.contains(&(0, 1, &[0xc3, 0xdf, 0xc3, 0xb5][..])));
+        assert!(parsed.contains(&(1, 1, &[0xc0, 0xfc, 0xc3, 0xbc][..])));
+        assert!(parsed.contains(&(2, 1, &[0xc0, 0xfc, 0xc3, 0xbc][..])));
+        assert!(parsed.contains(&(3, 1, &[0xc0, 0xfc, 0xc3, 0xbc][..])));
         assert_eq!(
             parsed.first().copied(),
             Some((0, 0, &[0xc3, 0xdf, 0xc3, 0xb5][..]))
