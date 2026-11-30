@@ -27,14 +27,22 @@ pub fn rank175(teams: &[u8], winner: u8) -> io::Result<Vec<u8>> {
 /// Slot-indexed rank rows for an explicit current roster. Service decides the
 /// outcome. Sparse/variable native acceptance is independent of serialization.
 pub fn rank175_players(players: &[(u8, u8)], winner: u8) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, Some(winner))
+    player_rank_rows(players, Some(winner), false)
 }
 /// CP083 measured rank2 for each eliminated player, without a new tie enum.
 /// The general roster service policy and native acceptance are separate.
 pub fn rank175_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, None)
+    player_rank_rows(players, None, false)
 }
-fn player_rank_rows(players: &[(u8, u8)], winner: Option<u8>) -> io::Result<Vec<u8>> {
+/// Opt-in co-op single-team all-dead rank175 (every participant receives rank 2).
+pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
+    player_rank_rows(players, None, true)
+}
+fn player_rank_rows(
+    players: &[(u8, u8)],
+    winner: Option<u8>,
+    allow_single_team: bool,
+) -> io::Result<Vec<u8>> {
     if !(2..=8).contains(&players.len()) || winner.is_some_and(|team| team > 31) {
         return Err(io::Error::other("invalid player rank roster"));
     }
@@ -46,7 +54,12 @@ fn player_rank_rows(players: &[(u8, u8)], winner: Option<u8>) -> io::Result<Vec<
         }
         teams.insert(team);
     }
-    if teams.len() < 2 || winner.is_some_and(|team| !teams.contains(&team)) {
+    let min_teams = if allow_single_team && winner.is_none() {
+        1
+    } else {
+        2
+    };
+    if teams.len() < min_teams || winner.is_some_and(|team| !teams.contains(&team)) {
         return Err(io::Error::other(
             "rank requires two teams and a current winner",
         ));

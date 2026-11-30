@@ -35,7 +35,11 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
         .map(|m| m.team)
         .collect();
     let all_dead = alive.is_empty() && room.player_round();
-    if alive.len() != 1 && !all_dead {
+    if room.coop_single_team_round_active() {
+        if !all_dead {
+            return None;
+        }
+    } else if alive.len() != 1 && !all_dead {
         return None;
     } // Legacy fixed teams retain their original all-dead restriction.
     let latest_death = room
@@ -372,6 +376,79 @@ mod fixed_team_tests {
                 .unwrap()
                 .set_eight_layout(EightTeamLayout::OneSeven)
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn coop_single_team_emits_all_dead_only_when_every_player_is_dead() {
+        let mut room = Room::with_capacity(8).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.set_allow_coop_single_team_start(true);
+        let a = room.enter(1, 10, true).unwrap();
+        let b = room.enter(2, 11, false).unwrap();
+        room.setup(a).unwrap();
+        room.setup(b).unwrap();
+        room.ready(b).unwrap();
+        let round = room.begin(a).unwrap();
+        room.ack(a, round).unwrap();
+        room.ack(b, round).unwrap();
+        assert!(room.coop_single_team_round_active());
+
+        let at = Instant::now();
+        for (kind, tick) in [(17, 100), (19, 101)] {
+            let r = crate::life::Report {
+                subtype: kind,
+                slot: 0,
+                tick,
+                digest: format!("0:{kind}:{tick}"),
+                forward: None,
+            };
+            assert!(
+                room.members
+                    .get_mut(&1)
+                    .unwrap()
+                    .life
+                    .apply(0, &r, at, None)
+                    .accepted
+            );
+        }
+        let witness = crate::life::Report {
+            subtype: 21,
+            slot: 1,
+            tick: 102,
+            digest: "1:21:102".into(),
+            forward: None,
+        };
+        room.members.get_mut(&2).unwrap().life.apply(
+            1,
+            &witness,
+            at + Duration::from_secs(1),
+            None,
+        );
+        // One survivor on team 0 must never trigger a PvP team win in co-op.
+        assert_eq!(outcome(&room, at + Duration::from_secs(20)), None);
+
+        for (kind, tick) in [(17, 103), (19, 104)] {
+            let r = crate::life::Report {
+                subtype: kind,
+                slot: 1,
+                tick,
+                digest: format!("1:{kind}:{tick}"),
+                forward: None,
+            };
+            assert!(
+                room.members
+                    .get_mut(&2)
+                    .unwrap()
+                    .life
+                    .apply(1, &r, at + Duration::from_secs(2), None)
+                    .accepted
+            );
+        }
+        assert_eq!(outcome(&room, at + Duration::from_secs(9)), None);
+        assert_eq!(
+            outcome(&room, at + Duration::from_secs(10)),
+            Some(Outcome::AllDead)
         );
     }
 }
