@@ -2325,7 +2325,7 @@ impl Session {
         if !r.model.valid_round_roster() {
             return Ok(());
         }
-        if r.model.coop_single_team_round_active() {
+        if r.model.coop_single_team_round_active() && !r.rules.team_results() {
             return Ok(());
         }
         let now = Instant::now();
@@ -2345,7 +2345,11 @@ impl Session {
                         wire::rank175_players(&roster, team)?
                     }
                     crate::four_results::Outcome::AllDead => {
-                        wire::rank175_all_dead_players(&roster)?
+                        if r.model.coop_single_team_round_active() {
+                            wire::rank175_coop_all_dead_players(&roster)?
+                        } else {
+                            wire::rank175_all_dead_players(&roster)?
+                        }
                     }
                 }
             } else if let crate::four_results::Outcome::Team(team) = outcome {
@@ -5614,6 +5618,120 @@ mod tests {
             assert!(matches!(r.model.phase, Phase::Armed { .. }));
         }
         host.tick().unwrap();
+        shared.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn coop_single_team_all_dead_emits_rank175_and_return180() {
+        use crate::life::Report;
+        let shared = registry_foundation_tests::empty(0x66);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.rules.result = ResultPolicy::Players;
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (Template::Play196, vec![0; 7]),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+            for (slot, id) in [(0u8, 1u64), (1, 2)] {
+                let mut payload = vec![0; 204];
+                payload[1..5].copy_from_slice(&kr_wire::write_uint(id, Width::U32).unwrap());
+                runtime
+                    .players
+                    .insert(slot as u32 + 1, packet(106, payload));
+            }
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        let (a, b) = {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.ready(b).unwrap();
+            r.model.begin(a).unwrap();
+            (a, b)
+        };
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+        // Drain loading batches before testing co-op death outcomes.
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+        {
+            let mut r = shared.lock().unwrap();
+            let dead_at = Instant::now() - Duration::from_secs(10);
+            for (subtype, tick, at) in [(17, 1, dead_at - Duration::from_secs(1)), (19, 2, dead_at)]
+            {
+                let report = Report {
+                    subtype,
+                    slot: 0,
+                    tick,
+                    digest: format!("a:{subtype}:{tick}"),
+                    forward: None,
+                };
+                assert!(
+                    r.model
+                        .members
+                        .get_mut(&a.identity)
+                        .unwrap()
+                        .life
+                        .apply(0, &report, at, None)
+                        .accepted
+                );
+            }
+        }
+        // Only one co-op player dead: round stays armed and emits no 175.
+        host.tick().unwrap();
+        assert!(matches!(
+            shared.lock().unwrap().model.phase,
+            Phase::Armed { .. }
+        ));
+        assert!(host.inbox.try_recv().is_err());
+        assert!(guest.inbox.try_recv().is_err());
+
+        // Kill the second co-op player as well: tick must emit 175 + 180 + 110.
+        {
+            let mut r = shared.lock().unwrap();
+            let dead_at = Instant::now() - Duration::from_secs(10);
+            for (subtype, tick, at) in [(17, 3, dead_at - Duration::from_secs(1)), (19, 4, dead_at)]
+            {
+                let report = Report {
+                    subtype,
+                    slot: 1,
+                    tick,
+                    digest: format!("b:{subtype}:{tick}"),
+                    forward: None,
+                };
+                assert!(
+                    r.model
+                        .members
+                        .get_mut(&b.identity)
+                        .unwrap()
+                        .life
+                        .apply(1, &report, at, None)
+                        .accepted
+                );
+            }
+        }
+        host.tick().unwrap();
+        assert!(matches!(
+            shared.lock().unwrap().model.phase,
+            Phase::Ending { .. }
+        ));
+        let mut ops = Vec::new();
+        while let Ok(batch) = host.inbox.try_recv() {
+            ops.extend(batch.packets.iter().map(|(_, p)| p.opcode));
+        }
+        assert!(ops.contains(&175), "expected 175 in {ops:?}");
+        assert!(ops.contains(&180), "expected 180 in {ops:?}");
+        assert!(ops.contains(&110), "expected 110 in {ops:?}");
         shared.lock().unwrap().channels.clear();
     }
 
