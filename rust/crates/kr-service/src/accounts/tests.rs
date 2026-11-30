@@ -59,9 +59,18 @@ pub(super) fn fresh() -> (Temp, Store, Player) {
     let temp = Temp::new();
     let mut s = temp.store();
     s.begin_instance(&admin(), 100).unwrap();
-    let p = s
-        .create_account(&admin(), "Alice", "Alice", PASSWORD, 100)
-        .unwrap();
+    let mut p = None;
+    for _ in 0..40 {
+        match s.create_account(&admin(), "Alice", "Alice", PASSWORD, 100) {
+            Ok(player) => {
+                p = Some(player);
+                break;
+            }
+            Err(Error::Busy) => std::thread::sleep(std::time::Duration::from_millis(25)),
+            Err(err) => panic!("unexpected create_account error in fresh(): {err:?}"),
+        }
+    }
+    let p = p.expect("create_account remained busy in fresh()");
     (temp, s, p)
 }
 

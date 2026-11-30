@@ -214,7 +214,8 @@ impl ShopProbeCounts {
             745 => (&mut self.shop_745_count, body.is_empty(), 16),
             505 => (&mut self.shop_505_count, body.len() == 1, 16),
             581 => (&mut self.shop_581_count, body.len() == 4, 16),
-            512 | 519 | 524 | 535 | 544 | 549 | 566 | 574 | 637 | 726 | 758 | 229 => {
+            71 | 77 | 512 | 516 | 519 | 524 | 535 | 536 | 544 | 549 | 566 | 567 | 574 | 584
+            | 611 | 637 | 639 | 642 | 696 | 708 | 726 | 756 | 758 | 229 => {
                 (&mut self.shop_followup_count, body.len() <= 4096, 64)
             }
             _ => return Ok(None),
