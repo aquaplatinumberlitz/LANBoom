@@ -839,6 +839,14 @@ async fn stream(
                             "mypage_enter",
                         )
                         .await?;
+                        sync_f4_owned_inventory_313(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            "mypage_enter",
+                        )
+                        .await?;
                         let req = kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(
                             input.body(),
                         )
@@ -1687,6 +1695,109 @@ async fn maybe_emit_f4_sys_item_51(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn emit_f4_inventory_313(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    local_idx: u8,
+    sys_item_id: u32,
+    quantity: u32,
+    stage: &'static str,
+) -> io::Result<()> {
+    use kr_wire::kr00967::inventory::{Inventory313, Inventory313Lookup, InventoryTail};
+
+    let tail = Inventory313Lookup {
+        d: 0,
+        e: 0,
+        f: 0,
+        tail: InventoryTail(Vec::new()),
+    }
+    .encode()?;
+    let payload = Inventory313 {
+        a: local_idx,
+        b: sys_item_id,
+        c: quantity.max(1),
+        tail,
+    }
+    .encode()?;
+    driver
+        .lobby_reply(lane, send, Inventory313::OPCODE, &payload)
+        .await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_f4_inventory_313_emitted",
+        "stage": stage,
+        "local_idx": local_idx,
+        "sys_item_id": sys_item_id,
+        "quantity": quantity.max(1),
+        "bytes": payload.len(),
+    }));
+    Ok(())
+}
+
+async fn sync_f4_owned_inventory_313(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    stage: &'static str,
+) -> io::Result<()> {
+    use kr_wire::kr00967::inventory::{Inventory224, InventoryItemGroup};
+
+    if !resources.allow_f4_shop_521_746 {
+        return Ok(());
+    }
+    let Some(cat) = resources.shop_ssi1_catalog.as_deref() else {
+        return Ok(());
+    };
+    let Some(service) = resources.account_service.as_ref() else {
+        return Ok(());
+    };
+    let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|authority| authority.player().player_id)
+    else {
+        return Ok(());
+    };
+    let Ok(items) = service.inventory_list(player_id).await else {
+        return Ok(());
+    };
+    let reset = Inventory224 {
+        groups: vec![InventoryItemGroup {
+            selector: 0,
+            items: Vec::new(),
+        }],
+    }
+    .encode()?;
+    driver
+        .lobby_reply(lane, send, Inventory224::OPCODE, &reset)
+        .await?;
+    let mut emitted = 0usize;
+    for item in items {
+        let Some(item_key) = item
+            .sku_id
+            .strip_prefix("kr-item-")
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let Some(sys_item_id) = cat.sys_item_id(item_key) else {
+            continue;
+        };
+        let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
+        emit_f4_inventory_313(driver, lane, send, resources, 0, sys_item_id, qty, stage).await?;
+        emitted += 1;
+    }
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_f4_inventory_synced",
+        "stage": stage,
+        "emitted": emitted,
+    }));
+    Ok(())
+}
+
 const SHOP_BUY_229_LAYOUT: kr_wire::kr00967::f4_shop_mypage::ShopBuy229Layout =
     kr_wire::kr00967::f4_shop_mypage::ShopBuy229Layout {
         item_preview: true,
@@ -1862,6 +1973,23 @@ async fn handle_f4_shop_506(
     let reply_bytes = send_shop_buy_229_ok(driver, lane, send, req.item_key, unix_secs).await?;
     if let Some(receipt) = receipt {
         emit_lucci_135(driver, lane, send, resources, "shop_buy_506").await?;
+        if let Some(sys_item_id) = resources
+            .shop_ssi1_catalog
+            .as_deref()
+            .and_then(|cat| cat.sys_item_id(req.item_key))
+        {
+            emit_f4_inventory_313(
+                driver,
+                lane,
+                send,
+                resources,
+                req.local_index,
+                sys_item_id,
+                1,
+                "shop_buy_506",
+            )
+            .await?;
+        }
         Ok(serde_json::json!({
             "event": "native_tls_f4_shop_506_replied",
             "item_key": req.item_key,

@@ -244,6 +244,7 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) stringtable: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) product: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) lucci_prices: std::collections::HashMap<u32, u32>,
+    pub(crate) item_ids_by_key: std::collections::HashMap<u32, u32>,
     pub(crate) sys_item_51_packets: Vec<Vec<u8>>,
 }
 
@@ -316,6 +317,7 @@ impl LoadedShopSsi1Catalog {
         let total_parts = u32::try_from(fxstock_parts.len())
             .map_err(|_| io::Error::other("fxstock part count out of range"))?;
         let mut lucci_prices = std::collections::HashMap::new();
+        let mut item_ids_by_key = std::collections::HashMap::new();
         let mut sys_items_by_id = std::collections::BTreeMap::new();
         for (idx, part) in fxstock_parts.iter().enumerate() {
             encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
@@ -325,6 +327,12 @@ impl LoadedShopSsi1Catalog {
                 if entry.currency == 1 {
                     lucci_prices.insert(entry.key, entry.price);
                 }
+            }
+            for (key, item_id) in
+                kr_wire::kr00967::f4_shop_mypage::parse_fxstock_item_ids(&part.stream_bytes)
+                    .unwrap_or_default()
+            {
+                item_ids_by_key.insert(key, item_id);
             }
             for rec in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems(&part.stream_bytes)
                 .unwrap_or_default()
@@ -356,6 +364,7 @@ impl LoadedShopSsi1Catalog {
             stringtable,
             product,
             lucci_prices,
+            item_ids_by_key,
             sys_item_51_packets,
         })
     }
@@ -369,6 +378,10 @@ impl LoadedShopSsi1Catalog {
 
     pub(crate) fn lucci_price(&self, item_key: u32) -> Option<u32> {
         self.lucci_prices.get(&item_key).copied()
+    }
+
+    pub(crate) fn sys_item_id(&self, item_key: u32) -> Option<u32> {
+        self.item_ids_by_key.get(&item_key).copied()
     }
 
     pub(crate) fn sys_item_51_packets(&self) -> &[Vec<u8>] {
