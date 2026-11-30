@@ -218,6 +218,7 @@ impl ShopProbeCounts {
             | 71
             | 77
             | 80
+            | 92
             | 229
             | 265
             | 504
