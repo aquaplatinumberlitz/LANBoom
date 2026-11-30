@@ -7,13 +7,13 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `a93d39d6`; đã merge `PR #957`–`#978`**:
-`p401` (`#975`: Wine r19), `p402` (`#976`: Wine r20), `p403` (`#977`: RE catalog Shop `64/65/231/406` & `0x0119D9B0`), và **`p404` (`#978`: nối `S→C 64/65/231/406` & checksum `Stage20`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `4fc2b856`; đã merge `PR #957`–`#984`**:
+`p405` (`#979`: Wine r21), `#980` (RE F3 `180` & Shop), `p406` (`#981`: `ssi1` + checksum động `Stage20` + stream 4 phần `64`), `p408` (`#982`: `S→C 675` `34` danh mục), `p409` (`#983`: `(0,1)`/`(1..3,1)` `38` danh mục), và **`p410` (`#984`: đồng bộ `TimeMgr` bằng `S→C 564` trước `Stage20`)**.
 
-**Lượt Wine r21 (`f2f3-f4-probe-r21`, `a93d39d6`, SHA-256 `kr-service` `d0e5c81c...`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B1 Shop Catalog (`f4-b1-shop-r21`):** `S→C 20 (95B)` mang checksum `packagemap.ini` (`0xfb225c8c`) làm **`C→S 501` skip hoàn toàn**; **`C→S 521 → S→C 64 (22B)`**, `746→746 (4B)` và **`523 → S→C 231 (12B)`** đều vượt sạch không ngắt (còn `521` vẫn phát 1 lần và chưa bật `F4_SHOP_BROWSE_PROBE=1` để đóng popup `옵션`).
-2. **B3 F3 PvE (`r21-f3-monseal01-g248`, `MonSeal01:248`, `room_mode=14`):** `255` TCP / `267` norm, `S→C 121 (127B)`, `203 (34B)`, `204 (3B)`, `132`×14, `170`×4, `582`×2, sống qua `25s` → **5 họ quái PvE sống** (`MonGolem`, `MonSnowBear`, `MonPen`, `MonTurtle`, `MonSeal`).
-Chi tiết: [record r21](protocol/r21-b1-shop-catalog-and-f3-monseal01-wine.md).
+**Lượt Wine r22–r25 (`f2f3-f4-probe-r25`, `4fc2b856`, SHA-256 `kr-service` `54e7593b...`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B1 Shop (`r22-match`, `r23-match-2`, `r24-diag`):** `r22-match` skip cả `501` và `521`; `r23`/`r24` nối `S→C 675` (`38` mục, `630B`) dựng đủ tab/sub-tab nhưng bucket `0` do `TimeMgr+0x04` ở năm `0` (`r24-diag`).
+2. **B1 Shop thật (`r25-match` + `r25-stream`, `564 (29B) → 20 (95B)`):** Cả nhánh khớp `ssi1` (skip `501`+`521`) và nhánh stream **4 phần `S→C 64` (`167.531B`, `0` lỗi `byte_bound`)** đều đặt `TimeMgr=2026-11-30`, nạp `8.165` mục, mở `shop_cat_and_buckets_0xE0[8]=24` và render thẻ Shop thật (`루찌금고X50`, `어린이큰선물...`, `0` `"상품준비중"`).
+Chi tiết: [record r22–r25](protocol/r22-r25-b1-shop-catalog-rendering-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -28,9 +28,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành:** Kiểm nguyên nhân `C→S 521` còn phát ở `Stage20` + bật `F4_SHOP_BROWSE_PROBE=1` để đóng popup `옵션` thấy item Shop thật, MyPage `69`, F5 CHOCO (`730`/`763`) + F6 event sống, `C→S 180` sát thương/kết thúc màn PvE và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r21 ở
-[record r21](protocol/r21-b1-shop-catalog-and-f3-monseal01-wine.md) và
-[evidence r21](evidence/content/r21-wine-probe.json).
+**Việc hiện hành (Wave r26):** Khép nút hủy modal email phụ trong Shop, đo **MyPage `69`** & luồng **mua/trang bị (`535→229`/`519`)**, F5 CHOCO (`730`/`763`) + F6 event sống, B3 `C→S 180` sát thương/kết thúc màn PvE và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r22–r25 ở
+[record r22–r25](protocol/r22-r25-b1-shop-catalog-rendering-wine.md) và
+[evidence r22–r25](evidence/content/r22-r25-b1-shop-wine.json).
 
 <!-- dashboard-end -->
 
