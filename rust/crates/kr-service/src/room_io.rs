@@ -3814,20 +3814,35 @@ impl Session {
                     let Some(frame) = next.observe_f3_spawn_frame(member.key, body.len())? else {
                         return Ok(Observation::default());
                     };
-                    if opcode == 132
-                        && next.host == Some(member.key.identity)
-                        && let Phase::Armed { round } = next.phase
-                        && wire::f3_pve::MonActionStep132Candidate::decode(body).is_ok()
+                    let relay_label = if next.host == Some(member.key.identity)
+                        && matches!(next.phase, Phase::Armed { .. })
                     {
+                        match opcode {
+                            132 if wire::f3_pve::MonActionStep132Candidate::decode(body)
+                                .is_ok() =>
+                            {
+                                Some("mon132_relay")
+                            }
+                            180 if wire::f3_pve::MonActionStep180Candidate::decode(body)
+                                .is_ok() =>
+                            {
+                                Some("mon180_relay")
+                            }
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
+                    if let (Some(label), Phase::Armed { round }) = (relay_label, &next.phase) {
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             if peer.key.identity != member.key.identity {
                                 effects.push((
                                     peer.key.identity,
                                     Runtime::member_batch(
                                         peer.key,
-                                        Some(round),
+                                        Some(*round),
                                         0,
-                                        vec![("mon132_relay".into(), packet(132, body.to_vec()))],
+                                        vec![(label.into(), packet(opcode, body.to_vec()))],
                                     ),
                                 ));
                             }
