@@ -77,6 +77,7 @@ _F2_FAMILIES = {
     'PopcadeB': frozenset(f'PopcadeB{n:02}' for n in range(1, 6)),
     'PopcadeC': frozenset(f'PopcadeC{n:02}' for n in range(1, 6)),
     'Gumiho': _GUMIHO_MAPS,
+    'Baseball': frozenset(('Baseball03', 'Baseball07', 'Baseball10')),
 }
 # Chỉ nhận map 15x13 có địa hình sạch trong census và pack KR 00967.
 # Adapter chỉ chiếu tile tĩnh; chưa có contract PvE cho script hoặc vật phẩm.

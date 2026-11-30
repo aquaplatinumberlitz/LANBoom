@@ -302,7 +302,7 @@ class StockPackTests(unittest.TestCase):
         f1a = sorted(name for name, row in inventory(GAME).items() if row['status'] == 'pending')
         f1e = sorted(json.loads((EVIDENCE / 'f1e-scripts-extracted.json').read_bytes())['maps'])
         f2 = [name for family, names in adapter._F2_FAMILIES.items()
-              if family not in EXPANDED_FAMILIES for name in names]
+              if family not in EXPANDED_FAMILIES and family != 'Baseball' for name in names]
         f2 = sorted([*f2, *(f'SnowyFields{n:02}' for n in (4, 5, 6, 17, 18)), 'Zombie04'])
         cases = (
             ('f1', f1a, 214, 'cf3fa3b3a89bd64c9a180d0a15b60d41c3bdb97a82809e03c3825fb4cdf36e1a'),
