@@ -7,13 +7,13 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `067fb017`; đã merge `PR #957`–`#1008`**:
-`p417`–`p428` (`#991`–`#1002`: mua Lucci & hiển thị `내아이템`), `p429`–`p431` (`#1003`–`#1005`: họ F2 thứ 15 `Baseball03`), `p432`–`p433` (`#1006`–`#1007`: `MonPen01` co-op & `mon180_relay`), và **`p434` (`#1008`: lưu trang bị `C→S 770` vào `player_equipped`, mở `C→S 114` & chiếu `equip_slot` trong `S→C 224`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `8000e5ab`; đã merge `PR #957`–`#1010`**:
+`p429`–`p431` (`#1003`–`#1005`: họ F2 thứ 15 `Baseball03`), `p432`–`p433` (`#1006`–`#1007`: `MonPen01` co-op & `mon180_relay`), `p434`–`p435` (`#1008`–`#1009`: khép kín vòng đời B1 Mua → Trang bị `C→S 770`+`114` → SQLite `player_equipped` → Mở lại MyPage), và **`p436` (`#1010`: mở `33` tile `Tile12_*` & họ F2 thứ 16 `Kart02`–`Kart17`)**.
 
-**Lượt Wine r30–r31 (`f2f3-f4-probe-r29`/`r31`, `067fb017`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B1 Khép kín vòng đời Shop → Mua → Trang bị bền (`r31d`):** Mua `계급장효과1` (`40,000 Lucci`), `double-click` trang bị → `창닫기` (`C→S 770` + `114`, SQLite `player_equipped(2,'kr-slot-1','kr-item-1600033')`) → mở lại `마이페이지` → `S→C 224` giữ nguyên `계급장효과1` trong ô `계급효과` (`0` ngắt).
-2. **B3 Co-op PvE `MonPen01` (`r30`/`r30b`):** `30s` chiến đấu chủ động (`F3_PVE_COMBAT_KEYS=1`) chạy sạch **`269`/`261` TCP frames**, `102`/`104× C→S 127`, `10`/`4× C→S 142`, `6`/`2× C→S 167`, `4× C→S 132 → S→C 132`, phá khối gỗ & đồng bộ quái 2 client (`0` ngắt).
-Chi tiết: [record r31](protocol/r31-b1-equip-770-roundtrip-wine.md) & [record r30](protocol/r30-b3-monpen01-combat-wine.md).
+**Lượt Wine r31–r32 (`f2f3-f4-probe-r31`/`r32`, `8000e5ab`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B2 Họ F2 thứ 16/17 `Kart` (`r32e-f2-kart02`):** `Kart02` (`map_code=426`, `25s` active keys) chạy sạch trọn trận **`164` TCP frames**, `4× S→C 159/158`, `4× S→C 170` tới bảng kết quả **`S→C 175`** (`0` ngắt).
+2. **B1 Khép kín vòng đời Shop → Mua → Trang bị bền (`r31d`):** Mua `계급장효과1` (`40,000 Lucci`), `double-click` trang bị → `창닫기` (`C→S 770` + `114`, SQLite `player_equipped`) → mở lại `마이페이지` giữ nguyên ô `계급효과` (`0` ngắt).
+Chi tiết: [record r32](protocol/r32-b2-kart02-and-b3-mongolem01-wine.md) & [record r31](protocol/r31-b1-equip-770-roundtrip-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -28,9 +28,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave r32):** B3 hạ quái/boss & kết thúc màn PvE (`S→C 175`), B4 F5 CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event sống, và 2 họ F2 cuối (`Kart`, `Bula`). Chi tiết r31 ở
-[record r31](protocol/r31-b1-equip-770-roundtrip-wine.md) và
-[evidence r31](evidence/content/r31-b1-equip-770-roundtrip-wine.json).
+**Việc hiện hành (Wave r33):** Họ F2 cuối cùng **`Bula`** (`17/17 = 100%` F2), B3 hạ quái/boss & kết thúc màn PvE (`S→C 175`), và B4 danh sách user sảnh / CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event sống. Chi tiết r32 ở
+[record r32](protocol/r32-b2-kart02-and-b3-mongolem01-wine.md) và
+[evidence r32](evidence/content/r32-b2-kart02-and-b3-mongolem01-wine.json).
 
 <!-- dashboard-end -->
 
