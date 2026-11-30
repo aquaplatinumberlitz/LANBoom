@@ -1,0 +1,78 @@
+{
+  "schema": "kre.r28_b1_mypage_inventory224_wine.v1",
+  "task": "f2f3-f4-probe-r28e",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r28b-r28f proof from KR 00967 CA.exe for end-to-end B1 Shop-to-MyPage inventory sync: second live purchase 계급장효과1 (40000 Lucci), Shop->MyPage C->S 79->69 transition, S->C 224 Inventory224 + S->C 313 Inventory313 with equip_slot=255 (0xFF), and live rendering + official Korean tooltip in 내아이템 slot 1.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r28e",
+    "git_head": "e4d642e43a4fb957b26cce686200dbc6a4a0bfe4",
+    "kr_service_sha256": "7a5fde64e6bafbc4fa1c563e6d6c36721a96eb567744ac40e6820e02b63be3e3",
+    "related_prs": ["#998", "#999", "#1000", "#1001"]
+  },
+  "runs": [
+    {
+      "id": "f4-b1-inventory-r28b",
+      "bundle_tag": "f2f3-f4-probe-r28b",
+      "git_head": "cba9d5fc8f28a4031426a4dfdf7db7da2d71807b",
+      "status": "pass_shop_to_mypage_79_69_opened_without_error",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632986238},
+      "observed_effect": {
+        "c2s_79_bytes": 2,
+        "s2c_313_bytes": 16,
+        "s2c_313_sys_item_id": 151348,
+        "mypage_opened_from_shop": true,
+        "native_stage_guard_errors": 0
+      }
+    },
+    {
+      "id": "f4-b1-inventory-r28c",
+      "bundle_tag": "f2f3-f4-probe-r28b",
+      "git_head": "cba9d5fc8f28a4031426a4dfdf7db7da2d71807b",
+      "status": "pass_deco_purchase_40000_lucci_and_mypage_open",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632986201},
+      "observed_effect": {
+        "c2s_506_item_key": 1600033,
+        "lucci_spent": 40000,
+        "lucci_after": 60030,
+        "confirm_dialog_kr": "계급장효과1를(을) 구매하였습니다.",
+        "native_stage_guard_errors": 0
+      }
+    },
+    {
+      "id": "f4-b1-inventory-r28e-3",
+      "bundle_tag": "f2f3-f4-probe-r28e",
+      "git_head": "e4d642e43a4fb957b26cce686200dbc6a4a0bfe4",
+      "status": "pass_s2c224_equip_slot_255_rendered_in_myitem_slot1",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632986162},
+      "observed_effect": {
+        "c2s_506_item_key": 1600033,
+        "s2c_313_sys_item_id": 16,
+        "s2c_313_equip_slot": 255,
+        "s2c_224_bytes": 31,
+        "s2c_224_emitted_count": 1,
+        "s2c_224_equip_slot": 255,
+        "lucci_after": 60030,
+        "myitem_slot1_rendered": true,
+        "native_stage_guard_errors": 0,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "f4-b1-equip-r28f",
+      "bundle_tag": "f2f3-f4-probe-r28e",
+      "git_head": "e4d642e43a4fb957b26cce686200dbc6a4a0bfe4",
+      "status": "pass_myitem_slot1_selected_with_official_tooltip",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632986327},
+      "observed_effect": {
+        "slot1_click_xy": [589, 505],
+        "slot1_selected_border": true,
+        "tooltip_kr": "계급장효과1 / 365일 이상",
+        "lucci_after": 60030,
+        "native_stage_guard_errors": 0,
+        "disconnects": 0
+      }
+    }
+  ]
+}

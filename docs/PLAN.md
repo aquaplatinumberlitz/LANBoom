@@ -7,13 +7,13 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **30/11: `origin/main` ở `20fa0efb`; đã merge `PR #957`–`#996`**:
-`p417`/`p419` (`#991`/`#992`: giao dịch SQLite `purchase_native_lucci_item` + `C→S 506 → S→C 229 + 135`), **`p420` (`#993`: phát `S→C 51` danh mục `CSysItem` `4,121` item nén zlib)**, và **`p421`–`p423` (`#994`–`#996`: `S→C 23` single-player `level`/`lucci`/`bag_pages=5` trước Shop/MyPage + `C→S 92`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `e4d642e4`; đã merge `PR #957`–`#1001`**:
+`p417`–`p423` (`#991`–`#997`: mua Lucci `C→S 506 → S→C 135 + 229`, `S→C 51` `CSysItem`, `S→C 23` single-player `bag_pages=5`), và **`p424`–`p427` (`#998`–`#1001`: đồng bộ kho đồ `S→C 224` + `S→C 313` với `equip_slot = 255` `0xFF`, mở `C→S 79` Shop→MyPage)**.
 
-**Lượt Wine r27h (`f2f3-f4-probe-r27h`, `20fa0efb`, SHA-256 `kr-service` `6e08a296...`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B1 Mua vật phẩm Lucci thật (`client B`):** `S→C 51` (`4` gói, `47,182B`) + `S→C 23` (`level=1, lucci=100030, bag_pages=5`) mở `CShopBuyDlg`, xác nhận `[구매]` gửi **`C→S 506` (`item_key=1600377`, `1 Lucci`) → `S→C 135 (100029)` + `S→C 229 (22B)`**; hiện hộp thoại **`"기본 낚싯대를(을) 구매하였습니다."`**, HUD giảm **`00,000,100,030 → 00,000,100,029`**, SQLite ghi nguyên tử `ledger_entries #4` (`-1`) và `player_inventory` (`kr-item-1600377`, `qty=1`).
-2. **B1 MyPage & 5 tab Shop (`r26d` + `r27h`):** Mở trọn `마이페이지` (`내정보` + `내아이템`, `0` `errorcode=10`) và duyệt đủ 5 tab Shop sạch.
-Chi tiết: [record r27c–r27h](protocol/r27-b1-shop-buy-506-wine.md).
+**Lượt Wine r28b–r28f (`f2f3-f4-probe-r28e`, `e4d642e4`, SHA-256 `kr-service` `7a5fde64...`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B1 Mua Lucci & hiển thị trực tiếp trong `내아이템` (`client B`):** Mua **`계급장효과1`** (`40,000 Lucci`, `100,030 → 60,030`, hộp thoại `"계급장효과1를(을) 구매하였습니다."`), bấm `마이페이지` ngay trong Shop (`C→S 79 → 69 → S→C 23 + S→C 224 (31B, equip_slot=255) + S→C 70`), **ô số 1 lưới `내아이템` hiển thị đúng biểu tượng `계급장효과1` kèm viền chọn và tooltip `"계급장효과1 / 365일 이상"`**.
+2. **B1 Mua `기본 낚싯대` (`r27h`) & MyPage/Shop 5 tab (`r26d`):** Đạt sạch `0` ngắt, SQLite ghi nguyên tử `player_profiles`, `ledger_entries`, `player_inventory`.
+Chi tiết: [record r28b–r28f](protocol/r28-b1-mypage-inventory224-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -28,9 +28,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave r28):** Hiển thị kho đồ đã mua trong `내아이템` & trang bị/tháo (`S→C 219`/`224` + `C→S 519 → S→C 235`), F5 CHOCO (`730`/`763`) + F6 event sống, B3 `C→S 180` sát thương/kết thúc màn PvE và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r27 ở
-[record r27c–r27h](protocol/r27-b1-shop-buy-506-wine.md) và
-[evidence r27](evidence/content/r27-b1-shop-buy-wine.json).
+**Việc hiện hành (Wave r29):** Thử trang bị/tháo trong `내아이템` (`519`/`566 → 235`), F5 CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event sống, B3 `C→S 180` sát thương/kết thúc màn PvE và dỡ chặn tile `Baseball`/`Kart`/`Bula`. Chi tiết r28 ở
+[record r28b–r28f](protocol/r28-b1-mypage-inventory224-wine.md) và
+[evidence r28](evidence/content/r28-b1-mypage-inventory224-wine.json).
 
 <!-- dashboard-end -->
 
