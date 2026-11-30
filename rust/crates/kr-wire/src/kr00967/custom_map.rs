@@ -69,20 +69,67 @@ pub fn decode_load_list_req(body: &[u8]) -> std::io::Result<(u32, u8)> {
     Ok((page, sort))
 }
 
-/// Encode empty `S->C 666` list replies (`P_RES_LOAD_NEW_MAP::Read` `0x004D78E0` sub 27 /
-/// `P_RES_LOAD_BEST::Read` `0x004D7AD0` sub 28): `u32 page, u8 sort, u8 prev=0, u8 next=0, u16 count=0` (`9B`).
-pub fn encode_empty_load_list_res(page: u32, sort: u8) -> std::io::Result<Vec<u8>> {
-    let mut body = Vec::with_capacity(9);
+/// One entry read by `CA.exe` `0x004E4290` (`0x004E4180` base + 2×`u32` + `str`)
+/// inside `P_RES_LOAD_NEW_MAP` (`sub 27`) / `P_RES_LOAD_BEST` (`sub 28`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CustomMapListEntry<'a> {
+    pub id: u32,
+    pub name: &'a [u8],
+    pub creator: &'a [u8],
+    pub summary: &'a [u8],
+    pub metric_a: u32,
+    pub metric_b: u32,
+    pub extra: &'a [u8],
+}
+
+/// Encode `S->C 666` list replies (`P_RES_LOAD_NEW_MAP::Read` `0x004D78E0` sub 27 /
+/// `P_RES_LOAD_BEST::Read` `0x004D7AD0` sub 28):
+/// `u32 page, u8 sort, u8 prev, u8 next, u16 count`, followed by `count` entries
+/// serialized in `0x004E4290` (`0x004E4180`) order (`u32, str, str, str, u32, u32, str`).
+pub fn encode_load_list_res(
+    page: u32,
+    sort: u8,
+    has_prev: bool,
+    has_next: bool,
+    entries: &[CustomMapListEntry<'_>],
+) -> std::io::Result<Vec<u8>> {
+    let count = u16::try_from(entries.len())
+        .map_err(|_| std::io::Error::other("CustomMap list count exceeds u16"))?;
+    let mut body = Vec::with_capacity(9 + entries.len() * 32);
     for (value, width) in [
         (u64::from(page), crate::Width::U32),
         (u64::from(sort), crate::Width::U8),
-        (0, crate::Width::U8),
-        (0, crate::Width::U8),
-        (0, crate::Width::U16),
+        (u64::from(has_prev), crate::Width::U8),
+        (u64::from(has_next), crate::Width::U8),
+        (u64::from(count), crate::Width::U16),
     ] {
         body.extend(crate::write_uint(value, width).map_err(std::io::Error::other)?);
     }
+    for entry in entries {
+        body.extend(
+            crate::write_uint(u64::from(entry.id), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        write_masked_str(&mut body, entry.name)?;
+        write_masked_str(&mut body, entry.creator)?;
+        write_masked_str(&mut body, entry.summary)?;
+        body.extend(
+            crate::write_uint(u64::from(entry.metric_a), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(entry.metric_b), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        write_masked_str(&mut body, entry.extra)?;
+    }
     Ok(body)
+}
+
+/// Encode empty `S->C 666` list replies (`P_RES_LOAD_NEW_MAP::Read` `0x004D78E0` sub 27 /
+/// `P_RES_LOAD_BEST::Read` `0x004D7AD0` sub 28): `u32 page, u8 sort, u8 prev=0, u8 next=0, u16 count=0` (`9B`).
+pub fn encode_empty_load_list_res(page: u32, sort: u8) -> std::io::Result<Vec<u8>> {
+    encode_load_list_res(page, sort, false, false, &[])
 }
 
 /// Decode `C->S 268` Festa query (`P_REQ_LOAD_FESTA::Write` `0x004D86E0` sub 14): empty (`0B`).
@@ -1063,5 +1110,35 @@ mod tests {
         );
         let search_res = encode_empty_load_search_res(&primary).unwrap();
         assert_eq!(search_res.len(), 2 + 4 + 2);
+    }
+
+    #[test]
+    fn custom_map_666_list_entry_encodes_004e4290_layout_fields() {
+        let entry = CustomMapListEntry {
+            id: 1,
+            name: b"ProbeMap01",
+            creator: b"CookieA",
+            summary: b"2026-12-01",
+            metric_a: 1,
+            metric_b: 1,
+            extra: b"",
+        };
+        let body = encode_load_list_res(0, 0, false, false, &[entry]).unwrap();
+        // 9B header + 4B id + (2+10) name + (2+7) creator + (2+10) summary + 4B + 4B + (2+0) extra = 56B
+        assert_eq!(body.len(), 56);
+        assert_eq!(crate::read_uint(&body[7..9], crate::Width::U16).unwrap(), 1);
+        assert_eq!(
+            crate::read_uint(&body[9..13], crate::Width::U32).unwrap(),
+            1
+        );
+        let mut rest = &body[13..];
+        assert_eq!(read_masked_str(&mut rest).unwrap(), b"ProbeMap01");
+        assert_eq!(read_masked_str(&mut rest).unwrap(), b"CookieA");
+        assert_eq!(read_masked_str(&mut rest).unwrap(), b"2026-12-01");
+        assert_eq!(crate::read_uint(&rest[..4], crate::Width::U32).unwrap(), 1);
+        assert_eq!(crate::read_uint(&rest[4..8], crate::Width::U32).unwrap(), 1);
+        rest = &rest[8..];
+        assert_eq!(read_masked_str(&mut rest).unwrap(), b"");
+        assert!(rest.is_empty());
     }
 }

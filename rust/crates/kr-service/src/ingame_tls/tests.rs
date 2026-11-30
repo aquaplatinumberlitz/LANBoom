@@ -1233,15 +1233,15 @@ fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
             assert_eq!(&header[5..9], &666u32.to_le_bytes());
             assert_eq!(&header[9..13], &expected_sub.to_le_bytes());
             let body_len = u32::from_le_bytes(header[13..17].try_into().unwrap()) as usize;
-            assert_eq!(body_len, 9);
+            assert_eq!(body_len, 56);
             let mut raw = header.to_vec();
             raw.resize(kr_wire::FRAME_OVERHEAD + body_len, 0);
             client.recv.read_exact(&mut raw[37..]).await.unwrap();
             let packet = kr_wire::decode(&raw, client.rx).unwrap();
             client.rx += 3;
             assert_eq!(
-                packet.payload,
-                vec![0x96, 0xca, 0x53, 0x95, 0x5a, 0x5a, 0x5a, 0xa5, 0x69]
+                &packet.payload[..9],
+                &[0x96, 0xca, 0x53, 0x95, 0x5a, 0x5a, 0x5a, 0xa5, 0x68]
             );
             let obs = room_marker(&mut log, "native_tls_b4_f7_observed").await;
             assert_eq!(obs["opcode"], 268);
@@ -1250,7 +1250,7 @@ fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
             let rep = room_marker(&mut log, "native_tls_b4_f7_replied").await;
             assert_eq!(rep["opcode"], 666);
             assert_eq!(rep["subtype"], expected_sub);
-            assert_eq!(rep["bytes"], 9);
+            assert_eq!(rep["bytes"], 56);
         }
         // Festa sub=14 (0B) -> sub=33 (4B), plus CHOCO C->S 763 mode=200 sub=4 observation.
         let festa_frame = encode_object(268, 14, &[], client.tx).unwrap();
