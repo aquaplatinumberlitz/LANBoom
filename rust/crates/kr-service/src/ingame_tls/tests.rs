@@ -2765,9 +2765,12 @@ fn shop_probe_counts_accepts_exact_744_745_505_shapes_with_bounds() {
 
 #[test]
 fn shop_probe_counts_followup_allowlist_accepts_4096_bytes_up_to_64() {
+    let mut probe = ShopProbeCounts::default();
+    assert_eq!(probe.observe(611, &[1, 2, 3, 4, 5]).unwrap(), Some(1));
+
     let mut counts = ShopProbeCounts::default();
     for i in 1..=64 {
-        let opcode = [512, 549, 574, 637, 726, 758][(i as usize - 1) % 6];
+        let opcode = [512, 549, 574, 611, 637, 726, 758][(i as usize - 1) % 7];
         assert_eq!(counts.observe(opcode, &[3; 4096]).unwrap(), Some(i));
     }
     assert!(counts.observe(512, &[]).is_err());
