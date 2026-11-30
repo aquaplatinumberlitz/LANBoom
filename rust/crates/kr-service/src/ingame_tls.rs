@@ -221,6 +221,8 @@ impl ShopProbeCounts {
             | 229
             | 265
             | 504
+            | 506
+            | 507
             | 512..=514
             | 516
             | 519
@@ -990,6 +992,17 @@ async fn stream(
                                     "count": count,
                                 })
                             }
+                            506 => {
+                                handle_f4_shop_506(
+                                    driver,
+                                    &mut lane,
+                                    &mut send,
+                                    &resources,
+                                    body,
+                                    count,
+                                )
+                                .await?
+                            }
                             535 => {
                                 handle_f4_shop_535(
                                     driver,
@@ -1568,6 +1581,203 @@ pub(super) async fn emit_f4_profile_23(
     Ok(())
 }
 
+const SHOP_BUY_229_LAYOUT: kr_wire::kr00967::f4_shop_mypage::ShopBuy229Layout =
+    kr_wire::kr00967::f4_shop_mypage::ShopBuy229Layout {
+        item_preview: true,
+        entries: false,
+        gift_retry: None,
+    };
+
+async fn send_shop_buy_229_reject(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+) -> io::Result<()> {
+    use kr_wire::kr00967::f4_shop_mypage::{ShopBuy229, ShopBuy229Fields};
+    let reject_payload = ShopBuy229 {
+        result: 1,
+        fields: ShopBuy229Fields::None,
+    }
+    .encode(SHOP_BUY_229_LAYOUT)?;
+    driver
+        .lobby_reply(lane, send, ShopBuy229::OPCODE, &reject_payload)
+        .await
+}
+
+async fn send_shop_buy_229_ok(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    item_key: u32,
+    unix_secs: u64,
+) -> io::Result<usize> {
+    use kr_wire::kr00967::f4_shop_mypage::{ShopBuy229, ShopBuy229Fields, WireSystemTime};
+    let t = WireSystemTime::from_unix_secs(unix_secs);
+    let words = [
+        t.year,
+        t.month,
+        t.day_of_week,
+        t.day,
+        t.hour,
+        t.minute,
+        t.second,
+        t.milliseconds,
+    ];
+    let reply_payload = ShopBuy229 {
+        result: 0,
+        fields: ShopBuy229Fields::Item {
+            preview: Some((true, item_key)),
+            words,
+            entries: None,
+        },
+    }
+    .encode(SHOP_BUY_229_LAYOUT)?;
+    driver
+        .lobby_reply(lane, send, ShopBuy229::OPCODE, &reply_payload)
+        .await?;
+    Ok(reply_payload.len())
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn commit_native_shop_lucci_buy(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    prefix: &str,
+    item_key: u32,
+    total_lucci: u64,
+    count: u8,
+    unix_secs: u64,
+) -> io::Result<std::result::Result<Option<crate::accounts::PurchaseReceipt>, &'static str>> {
+    let Some(service) = resources.account_service.as_ref() else {
+        return Ok(Ok(None));
+    };
+    let Some(owner) = driver.authorities().first() else {
+        return Ok(Ok(None));
+    };
+    let idem_key = format!(
+        "{prefix}-c{}-k{}-n{}-t{unix_secs}",
+        owner.connection(),
+        item_key,
+        count
+    );
+    match service
+        .purchase_native_lucci_item(owner.player().player_id, item_key, total_lucci, &idem_key)
+        .await
+    {
+        Ok(receipt) => Ok(Ok(Some(receipt))),
+        Err(err) => {
+            send_shop_buy_229_reject(driver, lane, send).await?;
+            let reason = if matches!(
+                err,
+                crate::account_worker::Error::Backend(crate::accounts::Error::InsufficientFunds)
+            ) {
+                "insufficient_lucci"
+            } else {
+                "backend_error"
+            };
+            Ok(Err(reason))
+        }
+    }
+}
+
+async fn handle_f4_shop_506(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    body: &[u8],
+    count: u8,
+) -> io::Result<serde_json::Value> {
+    use kr_wire::kr00967::f4_shop_mypage::ShopBuySingle506;
+
+    let Ok(req) = ShopBuySingle506::decode(body) else {
+        return Ok(serde_json::json!({
+            "event": "native_tls_f4_shop_506_decode_failed",
+            "bytes": body.len(),
+            "count": count,
+        }));
+    };
+    if req.currency != 1 {
+        send_shop_buy_229_reject(driver, lane, send).await?;
+        return Ok(serde_json::json!({
+            "event": "native_tls_f4_shop_506_rejected",
+            "reason": "unsupported_currency",
+            "item_key": req.item_key,
+            "currency": req.currency,
+            "count": count,
+        }));
+    }
+    let Some(price_lucci) = resources
+        .shop_ssi1_catalog
+        .as_deref()
+        .and_then(|cat| cat.lucci_price(req.item_key))
+    else {
+        send_shop_buy_229_reject(driver, lane, send).await?;
+        return Ok(serde_json::json!({
+            "event": "native_tls_f4_shop_506_rejected",
+            "reason": "unknown_item_key",
+            "item_key": req.item_key,
+            "currency": req.currency,
+            "count": count,
+        }));
+    };
+
+    let unix_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1_735_689_600, |duration| duration.as_secs());
+    let receipt = match commit_native_shop_lucci_buy(
+        driver,
+        lane,
+        send,
+        resources,
+        "native506",
+        req.item_key,
+        u64::from(price_lucci),
+        count,
+        unix_secs,
+    )
+    .await?
+    {
+        Ok(receipt) => receipt,
+        Err(reason) => {
+            return Ok(serde_json::json!({
+                "event": "native_tls_f4_shop_506_rejected",
+                "reason": reason,
+                "item_key": req.item_key,
+                "currency": req.currency,
+                "total_lucci": price_lucci,
+                "count": count,
+            }));
+        }
+    };
+
+    let reply_bytes = send_shop_buy_229_ok(driver, lane, send, req.item_key, unix_secs).await?;
+    if let Some(receipt) = receipt {
+        emit_lucci_135(driver, lane, send, resources, "shop_buy_506").await?;
+        Ok(serde_json::json!({
+            "event": "native_tls_f4_shop_506_replied",
+            "item_key": req.item_key,
+            "currency": req.currency,
+            "lucci_spent": receipt.lucci_spent,
+            "remain_lucci": receipt.profile.lucci,
+            "ledger_id": receipt.ledger_id,
+            "reply_bytes": reply_bytes,
+            "count": count,
+        }))
+    } else {
+        Ok(serde_json::json!({
+            "event": "native_tls_f4_shop_506_replied",
+            "item_key": req.item_key,
+            "currency": req.currency,
+            "price_lucci": price_lucci,
+            "reply_bytes": reply_bytes,
+            "count": count,
+        }))
+    }
+}
+
 async fn handle_f4_shop_535(
     driver: &mut Driver,
     lane: &mut Lane,
@@ -1576,14 +1786,7 @@ async fn handle_f4_shop_535(
     body: &[u8],
     count: u8,
 ) -> io::Result<serde_json::Value> {
-    use kr_wire::kr00967::f4_shop_mypage::{
-        ShopBuy229, ShopBuy229Fields, ShopBuy229Layout, ShopBuy535, WireSystemTime,
-    };
-    const LAYOUT: ShopBuy229Layout = ShopBuy229Layout {
-        item_preview: true,
-        entries: false,
-        gift_retry: None,
-    };
+    use kr_wire::kr00967::f4_shop_mypage::ShopBuy535;
 
     let Ok(buy) = ShopBuy535::decode(body) else {
         return Ok(serde_json::json!({
@@ -1605,14 +1808,7 @@ async fn handle_f4_shop_535(
         .iter()
         .try_fold(0u64, |acc, rec| acc.checked_add(u64::from(rec.base_price)));
     let Some(total_lucci) = total_lucci.filter(|_| all_lucci) else {
-        let reject_payload = ShopBuy229 {
-            result: 1,
-            fields: ShopBuy229Fields::None,
-        }
-        .encode(LAYOUT)?;
-        driver
-            .lobby_reply(lane, send, ShopBuy229::OPCODE, &reject_payload)
-            .await?;
+        send_shop_buy_229_reject(driver, lane, send).await?;
         return Ok(serde_json::json!({
             "event": "native_tls_f4_shop_535_rejected",
             "reason": "unsupported_currency",
@@ -1626,79 +1822,34 @@ async fn handle_f4_shop_535(
     let unix_secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(1_735_689_600, |duration| duration.as_secs());
-    let receipt = if let (Some(service), Some(owner)) = (
-        resources.account_service.as_ref(),
-        driver.authorities().first(),
-    ) {
-        let idem_key = format!(
-            "native535-c{}-k{}-n{}-t{}",
-            owner.connection(),
-            first.key,
-            count,
-            unix_secs
-        );
-        match service
-            .purchase_native_lucci_item(owner.player().player_id, first.key, total_lucci, &idem_key)
-            .await
-        {
-            Ok(receipt) => Some(receipt),
-            Err(err) => {
-                let reason = if matches!(
-                    err,
-                    crate::account_worker::Error::Backend(
-                        crate::accounts::Error::InsufficientFunds
-                    )
-                ) {
-                    "insufficient_lucci"
-                } else {
-                    "backend_error"
-                };
-                let reject_payload = ShopBuy229 {
-                    result: 1,
-                    fields: ShopBuy229Fields::None,
-                }
-                .encode(LAYOUT)?;
-                driver
-                    .lobby_reply(lane, send, ShopBuy229::OPCODE, &reject_payload)
-                    .await?;
-                return Ok(serde_json::json!({
-                    "event": "native_tls_f4_shop_535_rejected",
-                    "reason": reason,
-                    "item_key": first.key,
-                    "currency": first.currency,
-                    "base_price": first.base_price,
-                    "total_lucci": total_lucci,
-                    "count": count,
-                }));
-            }
+    let receipt = match commit_native_shop_lucci_buy(
+        driver,
+        lane,
+        send,
+        resources,
+        "native535",
+        first.key,
+        total_lucci,
+        count,
+        unix_secs,
+    )
+    .await?
+    {
+        Ok(receipt) => receipt,
+        Err(reason) => {
+            return Ok(serde_json::json!({
+                "event": "native_tls_f4_shop_535_rejected",
+                "reason": reason,
+                "item_key": first.key,
+                "currency": first.currency,
+                "base_price": first.base_price,
+                "total_lucci": total_lucci,
+                "count": count,
+            }));
         }
-    } else {
-        None
     };
 
-    let t = WireSystemTime::from_unix_secs(unix_secs);
-    let words = [
-        t.year,
-        t.month,
-        t.day_of_week,
-        t.day,
-        t.hour,
-        t.minute,
-        t.second,
-        t.milliseconds,
-    ];
-    let reply_payload = ShopBuy229 {
-        result: 0,
-        fields: ShopBuy229Fields::Item {
-            preview: Some((true, first.key)),
-            words,
-            entries: None,
-        },
-    }
-    .encode(LAYOUT)?;
-    driver
-        .lobby_reply(lane, send, ShopBuy229::OPCODE, &reply_payload)
-        .await?;
+    let reply_bytes = send_shop_buy_229_ok(driver, lane, send, first.key, unix_secs).await?;
     if let Some(receipt) = receipt {
         emit_lucci_135(driver, lane, send, resources, "shop_buy_535").await?;
         Ok(serde_json::json!({
@@ -1710,7 +1861,7 @@ async fn handle_f4_shop_535(
             "lucci_spent": receipt.lucci_spent,
             "remain_lucci": receipt.profile.lucci,
             "ledger_id": receipt.ledger_id,
-            "reply_bytes": reply_payload.len(),
+            "reply_bytes": reply_bytes,
             "count": count,
         }))
     } else {
@@ -1720,7 +1871,7 @@ async fn handle_f4_shop_535(
             "item_key": first.key,
             "currency": first.currency,
             "base_price": first.base_price,
-            "reply_bytes": reply_payload.len(),
+            "reply_bytes": reply_bytes,
             "count": count,
         }))
     }

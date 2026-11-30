@@ -2785,4 +2785,11 @@ fn shop_probe_counts_allows_541_post_buy_followup() {
     assert_eq!(counts.observe(541, &[0]).unwrap(), Some(1));
 }
 
+#[test]
+fn shop_probe_counts_allows_506_and_507_single_buy() {
+    let mut counts = ShopProbeCounts::default();
+    assert_eq!(counts.observe(506, &[0; 10]).unwrap(), Some(1));
+    assert_eq!(counts.observe(507, &[0; 6]).unwrap(), Some(2));
+}
+
 mod operations;
