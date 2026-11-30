@@ -1,0 +1,69 @@
+{
+  "schema": "kre.p407_f3_180_shop_followups_re.v1",
+  "build": "KR 00967",
+  "image_base": "0x400000",
+  "source": {
+    "kind": "kr_static",
+    "status": "confirmed",
+    "artifact": "kr-full.exe",
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "method": "read-only PE disassembly with pefile, objdump and Capstone"
+  },
+  "dispatch": {
+    "game_on_packet_va": "0xE5D3A0",
+    "game_table_va": "0xE5DE9C",
+    "game_index_rule": "opcode <= 306 uses opcode - 20; 306 has a separate branch",
+    "wire_to_table_indices": {"132": 112, "153": 133, "175": 155, "180": 160, "196": 176, "197": 177, "198": 178, "199": 179, "203": 183, "204": 184, "205": 185},
+    "fallback_va": "0xE5DCA9",
+    "lobby_on_packet_va": "0xD68C90",
+    "lobby_table_va": "0xD6BCFC",
+    "shop_stage_dispatch_va": "0x1072B10",
+    "shop_stage_fallback_va": "0x1072F29"
+  },
+  "pve": {
+    "c2s_132_kind27": {
+      "writer_va": "0xF55560",
+      "body": ["u32 session", "u16 object_id", "u16 kind=27", "2*u16"],
+      "status": "confirmed",
+      "meaning": "unknown"
+    },
+    "c2s_180": {
+      "writers": ["0x629940", "0x6292A0", "0x627DE0"],
+      "prefix": ["u16 object_id", "u16 kind"],
+      "tails": {"0": "u8", "3": "2*u16", "4": "2*u16", "5": "2*u16", "6": "u8 selector 14/15/16 + u8", "8": "empty", "9": "target", "10": "target + 2*u32"},
+      "status": "confirmed",
+      "meaning": "unknown"
+    },
+    "s2c_203": {"handler_va": "0x115CBF0", "body": "u8 stage, u16 object_id, u8 owner_slot, i16 class_selector, raw[28]", "status": "confirmed", "boss_identity": "unknown"},
+    "s2c_204": {"handler_va": "0x115D2E0", "body": "u16 object_id, u8 slot", "status": "confirmed", "owner_semantics": "candidate"},
+    "s2c_205": {"handler_va": "0x115D130", "body": "u16 object_id, 2*u32", "status": "confirmed", "death_semantics": "unknown"},
+    "s2c_306": {"handler_va": "0xE684E0", "body": "u8 sub, 2*u16, 2*i16", "status": "confirmed", "boss_spawn_semantics": "unknown"},
+    "s2c_175": {"handler_va": "0xE5F610", "consumer_va": "0xE78AF0", "body": "result blob", "status": "confirmed", "victory_semantics": "unknown"},
+    "s2c_180": {"handler_va": "0xE72490", "stage_choices": [20, 11, 17], "status": "confirmed", "victory_semantics": "unknown"},
+    "s2c_196_199": {"handlers": ["0xE73760", "0xE751F0", "0xE74410", "0xE72EC0"], "status": "confirmed", "wave_clear_mapping": "unknown"},
+    "owner_gate": {"va": "0xB91F60", "condition": "object vtable +24 != 0 and sub_11656A0(object-184) == 0", "status": "confirmed"},
+    "c2s_86": {"writer": "unknown", "runtime_r21": "not observed", "status": "unknown"},
+    "families": ["MonGolem", "MonSeal", "MonSnowBear"],
+    "family_specific_clear": "unknown"
+  },
+  "shop": {
+    "c2s_544": {"writer_va": "0x13D41E0", "body": "encoded-string + u8(1)", "runtime_r21_bytes": 10, "status": "confirmed", "s2c_handler_va": "0xD6D160", "s2c_body": "u8 + u32", "ack_semantics": "unknown"},
+    "c2s_744": {"writer_va": "0xD665F0", "opcode_push_va": "0xD668A8", "body": "u32", "runtime_r21_bytes": 4, "s2c_handler_va": "0xD787F0", "s2c_minimum": "u32", "status": "confirmed"},
+    "c2s_745": {"writer_va": "0xD8AB90", "opcode_push_va": "0xD8ABBE", "body": "empty", "runtime_r21_bytes": 0, "s2c_handler_va": "0xD78990", "s2c_layout": "unknown", "status": "confirmed"},
+    "c2s_505": {"writer_vas": ["0x5473E0", "0x5D15F0", "0x7B9960", "0x8EAAC0", "0xBB6A50", "0xBEC400", "0xCFD780", "0x1076A30", "0x11A40E0"], "body": "u8", "runtime_r21_bytes": 1, "s2c_route": "0xD6B64C fallback", "status": "confirmed", "s2c_layout": "unknown"},
+    "c2s_535": {"writer_vas": ["0x107105E", "0x10723F0"], "body": "u32 stage+0xDD60, u32 count, repeated 8*u32 + 2*u8 + 2 encoded-string", "status": "confirmed"},
+    "s2c_229": {"handler_vas": ["0x1072C96", "0x1073160", "0x11A5450"], "leading": "u8 result", "known_result_payloads": {"0,2,37,47,48": "guarded u8,u32 and blob", "4": "u32 and encoded strings; may resend 524", "6,9,15,24": "u32", "60": "bool"}, "ui_error_codes": [1,3,5,29,45,46,50,70], "status": "confirmed", "business_mapping": "unknown"},
+    "c2s_519": {"writer_vas": ["0x108F390", "0x11CF540"], "body": "u8 index, u8 slot, u32 token, encoded-string; guarded 2*u8", "clear_token": 0, "status": "confirmed", "ack_and_persistence": "unknown"}
+  },
+  "runtime_r21": {
+    "source": "kr_runtime",
+    "status": "confirmed_observation",
+    "shop": {"c2s": [521, 746, 523, 544, 744, 745, 505], "s2c": [64, 746, 231], "c2s_501": "skipped"},
+    "pve_monseal01": {"s2c_203_bytes": 34, "s2c_204_bytes": 3, "c2s_132_host_frames": 14, "s2c_132_frames": 14, "s2c_159_frames": 8, "s2c_158_frames": 8, "s2c_170_frames": 4, "s2c_582_frames": 2, "clear_175_180": "not observed"}
+  },
+  "next_tests": {
+    "wine_r23": ["capture two clients through ordinary wave, boss, clear, next stage, win and loss", "pair 535->229->135 and inventory 219/224/225", "vary 544/744/745/505 and record reply or side effect", "equip then clear one slot with 519 and capture 235/291/106/428"],
+    "rust": ["implement only confirmed widths and dispatch offsets", "keep damage authority, owner election, subtype meaning and ACK mapping unknown until paired captures", "correlate object_id, owner slot, kind and tail before relaying 132/180"]
+  },
+  "limits": ["Static client code does not prove server acceptance or original server authority.", "No family-specific victory rule is confirmed for MonGolem, MonSeal or MonSnowBear.", "No C2S 86 writer was located in the measured F3 paths."]
+}
