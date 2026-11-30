@@ -78,6 +78,7 @@ _F2_FAMILIES = {
     'PopcadeC': frozenset(f'PopcadeC{n:02}' for n in range(1, 6)),
     'Gumiho': _GUMIHO_MAPS,
     'Baseball': frozenset(('Baseball03', 'Baseball07', 'Baseball10')),
+    'Kart': frozenset(('Kart02', 'Kart05', 'Kart06', 'Kart07', 'Kart14', 'Kart15', 'Kart16', 'Kart17')),
 }
 # Chỉ nhận map 15x13 có địa hình sạch trong census và pack KR 00967.
 # Adapter chỉ chiếu tile tĩnh; chưa có contract PvE cho script hoặc vật phẩm.
@@ -491,13 +492,23 @@ BASEBALL_KART_STATIC_TILES = {
            (4, 2, ('Oil_Station',)), (3, 2, ('Truck00',)),
        )
        for name in names},
+    # Kart race/lap/start grounds, passable gas pads, and Tire00..04 static walls
+    # (verified TileInfo tuples in docs/evidence/content/f2-baseball-kart-tiles-re.json).
+    **{f'Tile12_Ground/Race{n:02}': (*_GROUND, 1, 1, 0, 0, -1, 0, 0, 1, 0, 52224, 0, 0)
+       for n in range(14)},
+    **{f'Tile12_Ground/Start_{suffix}': (*_GROUND, 1, 1, 0, 0, -1, 0, 0, 1, 0, 52225, 0, 0)
+       for suffix in ('Horz', 'Horz1', 'Vert', 'Vert1')},
+    **{f'Tile12_Ground/LapTile0{lap}_{ori}': (*_GROUND, 1, 1, 0, 0, -1, 0, 0, 1, 0, d15, 0, 0)
+       for lap, d15 in ((1, 117761), (2, 183297), (3, 248833), (4, 314369))
+       for ori in ('Horz', 'Vert')},
+    **{f'Tile12_Passable/GasRight0{n}': (3, 0, 0, 0, 0, 0, 16777472, 16777472, 16777472, 0, 0, 1, 0, 100, 0, 0, 0, 0)
+       for n in (0, 1)},
+    **{f'Tile12_Static/Tire0{n}': (1, *(0,) * 5, 1, 1, 0, marker, 0, *(-858993460,) * 5, 0, 0)
+       for n, marker in ((0, 30), (1, 50), (2, 70), (3, 80), (4, 95))},
 }
-# Nền Baseball có byte +60 = 1 (EB48E0 chọn CGOTileLap). Kart Race*
-# có cờ cưỡi +52 = 1, LapTile*/Start_* có thêm byte +60 = 1, GasRight*
-# có +52 = 100, và Tire* có marker +36 ngoài mẫu vật cản đã xác nhận.
+# Nền Baseball01/02/04..09 có byte +60 = 1 và Goal_ giữ fail-closed.
 _BASEBALL_KART_UNMAPPED = (
-    'Tile70_Ground/', 'Tile12_Ground/LapTile', 'Tile12_Ground/Start_', 'Tile12_Ground/Goal_',
-    'Tile12_Ground/Race', 'Tile12_Passable/GasRight', 'Tile12_Static/Tire',
+    'Tile70_Ground/', 'Tile12_Ground/Goal_',
 )
 # KR 00967 TileInfo/TileInfoList (hash cặp fx trong PACK_SHA256).
 # EA1EE0 và 7E7350/7E72B0 xác định footprint type 1; cờ +32 chỉ
@@ -1428,6 +1439,8 @@ def _f2_object(key, data):
             return None
         if expected[0] == 1:
             return 1, data[6], data[7], 0b1111
+        if expected[0] == 3:
+            return 0, 1, 1, 0b1111
         return 2, 1, 1, 0b1111
     if key in _F23_SMALL_DELTA_OBJECTS:
         return _f23_small_delta_object(key, data)

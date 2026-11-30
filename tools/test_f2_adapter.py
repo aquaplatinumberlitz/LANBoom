@@ -33,13 +33,7 @@ BASEBALL_WALL = (1, 0, 0, 0, 0, 0, 4, 1, 1, *(0,) * 9)
 STATIC_GROUND = (0, 0, 0, 0, 0, 0, 1, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0)
 BLOCKED_BASEBALL_KART = (
     ('tile', 'Tile70_Ground/Tile04', (*STATIC_GROUND[:15], 1, 12200506, 128201656)),
-    ('tile', 'Tile12_Ground/LapTile01_Horz', (*STATIC_GROUND[:13], 1, 0, 117761, 0, 0)),
-    ('tile', 'Tile12_Ground/Start_Vert1', (*STATIC_GROUND[:13], 1, 0, 52225, 0, 0)),
-    ('tile', 'Tile12_Ground/Race13', (*STATIC_GROUND[:13], 1, 0, 52224, 0, 0)),
-    ('object', 'Tile12_Passable/GasRight00', (3, 0, 0, 0, 0, 0, *(0x01000100,) * 3,
-                                             0, 0, 1, 0, 100, 0, 0, 0, 0)),
-    ('object', 'Tile12_Static/Tire00', (1, 0, 0, 0, 0, 0, 1, 1, 0, 30, 0,
-                                      *(-858993460,) * 5, 0, 0)),
+    ('tile', 'Tile12_Ground/Goal_00', (*STATIC_GROUND[:13], 1, 0, 52225, 0, 0)),
 )
 
 
