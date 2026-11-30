@@ -1,0 +1,68 @@
+{
+  "schema": "kre.r32_b2_kart02_and_b3_mongolem01_wine.v1",
+  "task": "f2f3-f4-probe-r32",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r32e proof of the 16th F2 mode family Kart (Kart02, map_code=426, 4 spawns, 164 TCP frames, full match to S->C 175, 0 disconnects), plus r32/r32b MonGolem01 co-op combat (301/273 TCP frames, 17x/14x 132 relay) and r32c/r32d B4 lobby whisper/menu probes.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r32",
+    "git_head": "8000e5abf834e97d7d72609202f72b4283e9240b",
+    "kr_service_sha256": "d29b45233575aa80327cd89cc485c6aeafbba40f08ffd163d83a148ab33867f6",
+    "related_prs": ["#1010"]
+  },
+  "runs": [
+    {
+      "id": "r32e-f2-kart02",
+      "map": "Kart02",
+      "map_code": 426,
+      "family": "Kart",
+      "window_sec": 25,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627356230},
+      "observed_effect": {
+        "tcp_frames": 164,
+        "normalized_events": 176,
+        "c2s_118_count": 2,
+        "s2c_158_count": 4,
+        "s2c_159_count": 4,
+        "s2c_170_count": 4,
+        "s2c_175_count": 2,
+        "racetrack_and_result_rendered": true,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r32-f3-mongolem01-combat",
+      "map": "MonGolem01",
+      "room_mode": 14,
+      "table_game_type": 108,
+      "window_sec": 40,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627361187},
+      "observed_effect": {
+        "tcp_frames": 301,
+        "normalized_events": 323,
+        "c2s_132_count": 17,
+        "s2c_132_relayed_count": 17,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r32b-f3-mongolem01-hit",
+      "map": "MonGolem01",
+      "room_mode": 14,
+      "table_game_type": 108,
+      "window_sec": 35,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627360748},
+      "observed_effect": {
+        "tcp_frames": 273,
+        "normalized_events": 289,
+        "c2s_132_count": 14,
+        "s2c_132_relayed_count": 14,
+        "disconnects": 0
+      }
+    }
+  ]
+}
