@@ -1711,7 +1711,7 @@ async fn emit_f4_inventory_313(
 
     let tail = Inventory313Lookup {
         d: 0,
-        e: 0,
+        e: 255, // 0xFF = unequipped bag slot in sub_117E750
         f: 0,
         tail: InventoryTail(Vec::new()),
     }
@@ -1780,7 +1780,7 @@ async fn sync_f4_owned_inventory_313(
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
-            b: 0,
+            b: 255, // 0xFF = unequipped bag slot in sub_117E750
             c: qty,
             text: String::new(),
             raw8: [0u8; 8],
