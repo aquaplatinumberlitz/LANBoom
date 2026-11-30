@@ -1,0 +1,102 @@
+{
+  "schema": "kre.r26_b1_mypage_shop_wine.v1",
+  "task": "f2f3-f4-probe-r26d",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r26-r26d observations from KR 00967 CA.exe for B1 MyPage dialog open (S->C 70), MyPage follow-up opcodes (611, 624, 613, 80), 내정보 + 내아이템 rendering without errorcode=10, and clean 5-tab Shop browsing; live purchase 535->229+135 & equip 519 remain next.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r26d",
+    "git_head": "54dbfda127876e2ca6dd4aba22e64a687ead6805",
+    "kr_service_sha256": "4bd94074b6c4ecd7d35f8b4e31c73de47e9c503249627a12ab8af9863e99cc7a",
+    "related_prs": ["#986", "#987", "#988", "#989"]
+  },
+  "runs": [
+    {
+      "id": "f4-b1-mypage-shop-r26",
+      "bundle_tag": "f2f3-f4-probe-r26",
+      "git_head": "3e342128e4c66b8ab2d3cc1c04137e6a4e6b0284",
+      "status": "pass_shop_5_tabs_clean_mypage_opened_hit_611",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985283},
+      "observed_effect": {
+        "c2s_548_bytes": 0,
+        "s2c_69_bytes": 5,
+        "s2c_70_bytes": 313,
+        "mypage_dialog_opened": true,
+        "client_a_stopped_at_guard_opcode": 611,
+        "shop_tabs_rendered_cleanly": ["lucci", "game", "char", "deco", "set"],
+        "shop_bucket_count_0x100": 24,
+        "time_mgr_systime_0x04": [2026, 11, 1, 30, 5, 38, 33, 0]
+      }
+    },
+    {
+      "id": "f4-b1-mypage-shop-r26b",
+      "bundle_tag": "f2f3-f4-probe-r26b",
+      "git_head": "bb000f4a7ffcd74b51d99f9252c01c119cb1ae85",
+      "status": "pass_611_accepted_hit_624",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985330},
+      "observed_effect": {
+        "c2s_567_bytes": 0,
+        "c2s_611_bytes": 5,
+        "client_a_stopped_at_guard_opcode": 624,
+        "shop_bucket_count_0x100": 24
+      }
+    },
+    {
+      "id": "f4-b1-mypage-shop-r26c-2",
+      "bundle_tag": "f2f3-f4-probe-r26c",
+      "git_head": "03bb833ab4ec1039f136e7d7e4a7f56281ba935d",
+      "status": "pass_611_624_613_accepted_hit_80",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985423},
+      "observed_effect": {
+        "c2s_611_bytes": 5,
+        "c2s_624_bytes": 13,
+        "c2s_613_bytes": 6,
+        "client_a_stopped_at_guard_opcode": 80,
+        "shop_bucket_count_0x100": 24
+      }
+    },
+    {
+      "id": "f4-b1-mypage-shop-r26d",
+      "bundle_tag": "f2f3-f4-probe-r26d",
+      "git_head": "54dbfda127876e2ca6dd4aba22e64a687ead6805",
+      "status": "pass_mypage_info_and_myitem_zero_disconnect_and_clean_shop",
+      "flags": [
+        "F4A_ENABLE_ECONOMY=1",
+        "F4_ENABLE_SHOP_20_REPLY=1",
+        "F4_ALLOW_SHOP_521_746=1",
+        "F4_ENABLE_B4_LIVE_PROBE=1",
+        "F4_SHOP_BROWSE_PROBE=1",
+        "P113_DEFAULT_MAP=Tomb12",
+        "catalog-f1c",
+        "phase_f4_ui.py"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985354},
+      "observed_effect": {
+        "c2s_548_bytes": 0,
+        "s2c_69_bytes": 5,
+        "s2c_70_bytes": 313,
+        "c2s_567_bytes": 0,
+        "c2s_611_bytes": 5,
+        "c2s_624_bytes": 13,
+        "c2s_613_bytes": 6,
+        "c2s_80_bytes": 2,
+        "c2s_38_bytes": 16,
+        "s2c_564_bytes": 29,
+        "s2c_20_bytes": 95,
+        "c2s_746_reply_opcode": 675,
+        "s2c_675_bytes": 630,
+        "c2s_523_replied_s2c_231_bytes": 12,
+        "c2s_523_categories_bytes": 630,
+        "shop_flags_0x14": [8165, 1, 1, 1],
+        "shop_category_count": 5,
+        "shop_bucket_count_0x100": 24,
+        "time_mgr_systime_0x04": [2026, 11, 1, 30, 7, 25, 20, 0],
+        "mypage_dialog_opened_without_error": true,
+        "mypage_myitem_tab_rendered": true,
+        "native_stage_guard_errors": 0,
+        "disconnects": 0
+      }
+    }
+  ]
+}
