@@ -735,12 +735,14 @@ async fn stream(
                 }
                 if resources.allow_f4_shop_521_746 {
                     use kr_wire::kr00967::f4_shop_mypage::{
+                        DEFAULT_KR00967_SHOP_CATEGORIES, SHOP_CATEGORIES_S2C_OPCODE,
                         SHOP_PACKAGEMAP_S2C_OPCODE, SHOP_PRODUCT_S2C_OPCODE,
                         SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
                         encode_empty_shop_packagemap_65, encode_empty_shop_product_406,
                         encode_empty_shop_stock_64, encode_empty_shop_stringtable_231,
-                        encode_shop_packagemap_65, encode_shop_product_406,
-                        encode_shop_stock_part_64, encode_shop_stringtable_231,
+                        encode_shop_categories_675, encode_shop_packagemap_65,
+                        encode_shop_product_406, encode_shop_stock_part_64,
+                        encode_shop_stringtable_231,
                     };
                     let body = input.body();
                     let count = resources
@@ -835,11 +837,30 @@ async fn stream(
                                 driver
                                     .lobby_reply(&mut lane, &mut send, reply_opcode, &payload)
                                     .await?;
-                                serde_json::json!({
-                                    "event": event_name,
-                                    "bytes": payload.len(),
-                                    "count": count,
-                                })
+                                if opcode == 523 {
+                                    let cat_payload =
+                                        encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?;
+                                    driver
+                                        .lobby_reply(
+                                            &mut lane,
+                                            &mut send,
+                                            SHOP_CATEGORIES_S2C_OPCODE,
+                                            &cat_payload,
+                                        )
+                                        .await?;
+                                    serde_json::json!({
+                                        "event": event_name,
+                                        "bytes": payload.len(),
+                                        "categories_bytes": cat_payload.len(),
+                                        "count": count,
+                                    })
+                                } else {
+                                    serde_json::json!({
+                                        "event": event_name,
+                                        "bytes": payload.len(),
+                                        "count": count,
+                                    })
+                                }
                             }
                             744 => serde_json::json!({
                                 "event": "native_tls_f4_shop_744_observed",
@@ -857,12 +878,19 @@ async fn stream(
                                 "count": count,
                             }),
                             746 => {
-                                // p358 identifies a u32 consumer; zero is a probe value.
-                                let payload = kr_wire::write_uint(0, kr_wire::Width::U32)
-                                    .map_err(io::Error::other)?;
-                                driver.lobby_reply(&mut lane, &mut send, 746, &payload).await?;
+                                let payload =
+                                    encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?;
+                                driver
+                                    .lobby_reply(
+                                        &mut lane,
+                                        &mut send,
+                                        SHOP_CATEGORIES_S2C_OPCODE,
+                                        &payload,
+                                    )
+                                    .await?;
                                 serde_json::json!({
                                     "event": "native_tls_f4_shop_746_replied",
+                                    "reply_opcode": SHOP_CATEGORIES_S2C_OPCODE,
                                     "bytes": payload.len(),
                                     "count": count,
                                 })

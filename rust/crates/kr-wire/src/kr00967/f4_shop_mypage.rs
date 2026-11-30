@@ -1048,6 +1048,47 @@ pub const SHOP_STOCK_S2C_OPCODE: u32 = 64;
 pub const SHOP_PACKAGEMAP_S2C_OPCODE: u32 = 65;
 pub const SHOP_STRINGTABLE_S2C_OPCODE: u32 = 231;
 pub const SHOP_PRODUCT_S2C_OPCODE: u32 = 406;
+pub const SHOP_CATEGORIES_S2C_OPCODE: u32 = 675;
+
+/// Default KR 00967 Shop category/sub-category tree (`(cat_id, sub_id, cp949_name)`)
+/// covering top-level tabs `0, 1, 2, 3, 6` and the 29 active `(cat_id, sub_id)` pairs
+/// in `fxstock0..3.ini` for `S->C 675` (`0x0107ECC0` -> `0x0119C590`).
+pub const DEFAULT_KR00967_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
+    (0, 0, &[0xc3, 0xdf, 0xc3, 0xb5]),
+    (0, 2, &[0xbd, 0xc5, 0xbb, 0xf3]),
+    (0, 3, &[0xc0, 0xce, 0xb1, 0xe2]),
+    (0, 4, &[0xc6, 0xd0, 0xc5, 0xb0, 0xc1, 0xf6]),
+    (0, 5, &[0xb7, 0xe7, 0xc2, 0xee]),
+    (0, 6, &[0xbc, 0xb1, 0xb9, 0xb0]),
+    (0, 7, &[0xbb, 0xc7, 0xb3, 0xa2]),
+    (0, 8, &[0xba, 0xce, 0xbd, 0xba, 0xc5, 0xcd]),
+    (1, 0, &[0xb0, 0xd4, 0xc0, 0xd3]),
+    (1, 2, &[0xb9, 0xe6, 0xc0, 0xe5]),
+    (1, 3, &[0xb9, 0xd9, 0xb4, 0xc3]),
+    (1, 4, &[0xb1, 0xe2, 0xb4, 0xc9]),
+    (1, 5, &[0xb3, 0xac, 0xbd, 0xc3]),
+    (1, 6, &[0xc4, 0xbf, 0xc7, 0xc3]),
+    (1, 7, &[0xc6, 0xea]),
+    (2, 0, &[0xc4, 0xb3, 0xb8, 0xaf, 0xc5, 0xcd]),
+    (2, 2, &[0xb9, 0xb0, 0xc7, 0xb3, 0xbc, 0xb1]),
+    (2, 3, &[0xc4, 0xb3, 0xb8, 0xaf, 0xc5, 0xcd]),
+    (2, 4, &[0xb8, 0xf0, 0xc0, 0xda]),
+    (2, 5, &[0xbf, 0xca]),
+    (2, 6, &[0xbe, 0xf3, 0xb1, 0xbc]),
+    (2, 7, &[0xb3, 0xaf, 0xb0, 0xb3]),
+    (2, 8, &[0xbc, 0xbc, 0xc6, 0xae]),
+    (2, 9, &[0xc8, 0xbf, 0xb0, 0xfa]),
+    (3, 0, &[0xc4, 0xa1, 0xc0, 0xe5]),
+    (3, 2, &[0xb9, 0xe8, 0xb0, 0xe6]),
+    (3, 3, &[0xb1, 0xea, 0xb9, 0xdf]),
+    (3, 4, &[0xb9, 0xd9, 0xb4, 0xda]),
+    (3, 5, &[0xc0, 0xcc, 0xc6, 0xe5, 0xc6, 0xae]),
+    (3, 6, &[0xbe, 0xc6, 0xc0, 0xcc, 0xb5, 0xf0]),
+    (3, 7, &[0xb0, 0xe8, 0xb1, 0xde]),
+    (3, 8, &[0xc8, 0xbf, 0xb0, 0xfa]),
+    (6, 0, &[0xbc, 0xbc, 0xc6, 0xae]),
+    (6, 1, &[0xbc, 0xbc, 0xc6, 0xae]),
+];
 
 /// `adler32(0, inner)` stream checksums (`CMemoryStream + 0x14`, `0x014EA760`)
 /// for KR 00967 `fxstock0..3.ini` and `packagemap.ini`.
@@ -1179,6 +1220,24 @@ pub fn encode_shop_stringtable_231(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
 /// S->C 406 `product.ini` `CMemoryStream` payload (`0x0119C460`).
 pub fn encode_shop_product_406(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
     encode_memory_stream_blob(stream_bytes)
+}
+
+/// S->C 675 (`0x2A3`) Shop category tree `CMemoryStream` payload (`0x0107ECC0` -> `0x0119C590`).
+pub fn encode_shop_categories_675(entries: &[(u32, u32, &[u8])]) -> io::Result<Vec<u8>> {
+    if entries.is_empty() || entries.len() > usize::from(u16::MAX) {
+        return Err(invalid_input("invalid S->C 675 category count"));
+    }
+    let mut raw = Vec::with_capacity(2 + entries.len() * 16);
+    raw.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    for &(cat_id, sub_id, name) in entries {
+        let name_len =
+            u32::try_from(name.len()).map_err(|_| invalid_input("category name exceeds u32"))?;
+        raw.extend_from_slice(&cat_id.to_le_bytes());
+        raw.extend_from_slice(&sub_id.to_le_bytes());
+        raw.extend_from_slice(&name_len.to_le_bytes());
+        raw.extend_from_slice(name);
+    }
+    encode_memory_stream_raw_blob(&raw)
 }
 
 /// S->C 64 empty `fxstock` chunk (1 part, part 0, `u32(0)` item count).
@@ -1321,6 +1380,39 @@ mod tests {
         assert_eq!(
             encode_shop_product_406(&parsed.stream_bytes).unwrap(),
             encode_memory_stream_blob(&parsed.stream_bytes).unwrap()
+        );
+    }
+
+    #[test]
+    fn shop_categories_675_encodes_memory_stream_tree() {
+        assert!(encode_shop_categories_675(&[]).is_err());
+
+        let wire = encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES).unwrap();
+        let (magic, inner_len, flag, raw) = decode_memory_stream(&wire);
+        assert_eq!(magic, 0x18);
+        assert_eq!(flag, 0x00);
+        assert_eq!(inner_len as usize, 1 + raw.len());
+
+        let count = u16::from_le_bytes(raw[..2].try_into().unwrap());
+        assert_eq!(count, 34);
+        let mut cursor = &raw[2..];
+        let mut parsed = Vec::new();
+        for _ in 0..count {
+            let cat_id = u32::from_le_bytes(cursor[0..4].try_into().unwrap());
+            let sub_id = u32::from_le_bytes(cursor[4..8].try_into().unwrap());
+            let len = u32::from_le_bytes(cursor[8..12].try_into().unwrap()) as usize;
+            let name = &cursor[12..12 + len];
+            parsed.push((cat_id, sub_id, name));
+            cursor = &cursor[12 + len..];
+        }
+        assert!(cursor.is_empty());
+        assert_eq!(
+            parsed.first().copied(),
+            Some((0, 0, &[0xc3, 0xdf, 0xc3, 0xb5][..]))
+        );
+        assert_eq!(
+            parsed.last().copied(),
+            Some((6, 1, &[0xbc, 0xbc, 0xc6, 0xae][..]))
         );
     }
 }
