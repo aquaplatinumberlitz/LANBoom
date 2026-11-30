@@ -1,0 +1,91 @@
+{
+  "schema": "kre.r27_b1_shop_buy_wine.v1",
+  "task": "f2f3-f4-probe-r27h",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r27c-r27h proof from KR 00967 CA.exe for end-to-end B1 in-game Lucci shop purchase: S->C 51 CSysItem catalog (4 packets, 47182B), single-player S->C 23 (level=1, lucci=100030, bag_pages=5), CShopBuyDlg open & confirm, C->S 506 -> S->C 135 + S->C 229, atomic SQLite debit/ledger/inventory persistence, and live HUD Lucci decrement (100030 -> 100029).",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r27h",
+    "git_head": "20fa0efb8cb1669e142c806c60ae7ffd099dc408",
+    "kr_service_sha256": "6e08a296d40ae526f44d337b204058e089b99bdf58382968512e2b6336be91e0",
+    "related_prs": ["#991", "#992", "#993", "#994", "#995", "#996"]
+  },
+  "runs": [
+    {
+      "id": "f4-b1-shop-buy-r27c",
+      "bundle_tag": "f2f3-f4-probe-r27c",
+      "git_head": "2c000af380bc7b54ef05e47731380300fdbc574f",
+      "status": "pass_sys_item_51_opened_cshopbuydlg",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "s2c_51_packets": 4,
+        "s2c_51_bytes": 47182,
+        "cshopbuydlg_opened": true,
+        "confirm_button_xy": [388, 556]
+      }
+    },
+    {
+      "id": "f4-b1-shop-buy-r27d",
+      "bundle_tag": "f2f3-f4-probe-r27c",
+      "git_head": "2c000af380bc7b54ef05e47731380300fdbc574f",
+      "status": "pass_confirm_clicked_hit_level_gate",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "client_gate_popup": "level_1_required"
+      }
+    },
+    {
+      "id": "f4-b1-shop-buy-r27e",
+      "bundle_tag": "f2f3-f4-probe-r27c",
+      "git_head": "2c000af380bc7b54ef05e47731380300fdbc574f",
+      "status": "pass_level_gate_hit_bag_full_gate",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true},
+      "observed_effect": {
+        "client_gate_popup": "item_bag_full_bag_pages_zero"
+      }
+    },
+    {
+      "id": "f4-b1-shop-buy-r27h",
+      "bundle_tag": "f2f3-f4-probe-r27h",
+      "git_head": "20fa0efb8cb1669e142c806c60ae7ffd099dc408",
+      "status": "pass_shop_buy_506_229_135_sqlite_and_hud_verified",
+      "flags": [
+        "F4A_ENABLE_ECONOMY=1",
+        "F4A_PROJECT_OWN291_LEVEL=1",
+        "F4_ENABLE_SHOP_20_REPLY=1",
+        "F4_ALLOW_SHOP_521_746=1",
+        "F4_ENABLE_B4_LIVE_PROBE=1",
+        "F4_SHOP_BROWSE_PROBE=1",
+        "F4_SHOP_BUY_PROBE=1",
+        "F4_SHOP_BUY_CONFIRM_XY=388,556",
+        "F4_SEED_LUCCI=B:100000",
+        "P113_DEFAULT_MAP=Tomb12",
+        "catalog-f1c",
+        "phase_f4_ui.py"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985805},
+      "observed_effect": {
+        "s2c_51_packets": 4,
+        "s2c_51_bytes": 47182,
+        "s2c_23_single_player": {"stage": "shop_enter", "level": 1, "lucci": 100030, "bag_pages": 5},
+        "c2s_506_item_key": 1600377,
+        "c2s_506_currency": 1,
+        "s2c_229_reply_bytes": 22,
+        "s2c_135_shop_buy_lucci": 100029,
+        "lucci_before": 100030,
+        "lucci_spent": 1,
+        "lucci_after": 100029,
+        "sqlite_player_profiles_p2": {"exp": 30, "level": 1, "lucci": 100029, "version": 4},
+        "sqlite_ledger_entry_id": 4,
+        "sqlite_ledger_kind": "shop_purchase",
+        "sqlite_ledger_lucci_delta": -1,
+        "sqlite_inventory_row": {"player_id": 2, "sku_id": "kr-item-1600377", "grant_kind": "stackable", "quantity": 1},
+        "hud_lucci_text": "00,000,100,029",
+        "confirm_dialog_kr": "기본 낚싯대를(을) 구매하였습니다.",
+        "native_stage_guard_errors": 0,
+        "disconnects": 0
+      }
+    }
+  ]
+}
