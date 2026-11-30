@@ -1560,21 +1560,27 @@ pub fn validate_f4_mypage69_request(body: &[u8], count: u8) -> io::Result<u8> {
         .ok_or_else(|| io::Error::other("native F4 MyPage 69 budget"))
 }
 
-async fn current_account_lucci(driver: &Driver, resources: &Resources) -> u32 {
+async fn current_account_profile_fields(driver: &Driver, resources: &Resources) -> (u16, u32) {
     let Some(service) = resources.account_service.as_ref() else {
-        return 0;
+        return (1, 0);
     };
     let Some(player_id) = driver
         .authorities()
         .first()
         .map(|authority| authority.player().player_id)
     else {
-        return 0;
+        return (1, 0);
     };
     let Ok(profile) = service.profile_get(player_id).await else {
-        return 0;
+        return (1, 0);
     };
-    kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0)
+    let level = u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX);
+    let lucci = kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0);
+    (level, lucci)
+}
+
+async fn current_account_lucci(driver: &Driver, resources: &Resources) -> u32 {
+    current_account_profile_fields(driver, resources).await.1
 }
 
 pub(super) async fn emit_f4_profile_23(
@@ -1587,13 +1593,24 @@ pub(super) async fn emit_f4_profile_23(
     if !resources.emit_f4_profile_23 {
         return Ok(());
     }
-    let mut body = kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?;
-    body.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
-    body.extend(kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?);
+    let body = if resources.allow_f4_shop_521_746 {
+        let (level, lucci) = current_account_profile_fields(driver, resources).await;
+        kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
+            level,
+            lucci,
+            kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        )?
+    } else {
+        let mut body = kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?;
+        body.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
+        body.extend(kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?);
+        body
+    };
     driver.lobby_reply(lane, send, 23, &body).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_profile_23_written",
         "stage": stage,
+        "single_player": resources.allow_f4_shop_521_746,
     }));
     Ok(())
 }
