@@ -1197,6 +1197,27 @@ fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
         let mut client = NativeClient::login(tls, "AlphaOne", b"Alpha01").await;
         room_marker(&mut log, "native_local_lobby_ready").await;
 
+        // Opt-in B4 live probe emits F5 CHOCO S->C 730 (mode=200, sub=0, 2B) on lobby entry.
+        let mut choco_hdr = [0; kr_wire::HEADER_LEN];
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            client.recv.read_exact(&mut choco_hdr),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(&choco_hdr[1..5], &OBJECT_PACKET_MODE.to_le_bytes());
+        assert_eq!(&choco_hdr[5..9], &730u32.to_le_bytes());
+        assert_eq!(&choco_hdr[9..13], &0u32.to_le_bytes());
+        let choco_len = u32::from_le_bytes(choco_hdr[13..17].try_into().unwrap()) as usize;
+        assert_eq!(choco_len, 2);
+        let mut choco_raw = choco_hdr.to_vec();
+        choco_raw.resize(kr_wire::FRAME_OVERHEAD + choco_len, 0);
+        client.recv.read_exact(&mut choco_raw[37..]).await.unwrap();
+        let choco_pkt = kr_wire::decode(&choco_raw, client.rx).unwrap();
+        client.rx += 3;
+        assert_eq!(choco_pkt.payload, vec![0x5a, 0x5a]);
+
         let req_body = [0x96, 0xca, 0x53, 0x95, 0x5a];
         for (req_sub, expected_sub) in [(9u32, 27u32), (10u32, 28u32)] {
             let frame = encode_object(268, req_sub, &req_body, client.tx).unwrap();
