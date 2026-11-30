@@ -1548,6 +1548,66 @@ pub fn encode_shop_categories_675(entries: &[(u32, u32, &[u8])]) -> io::Result<V
     encode_memory_stream_raw_blob(&raw)
 }
 
+/// Default `bag_pages` (`5` pages = `40` slots in `sub_1184490 = 8 * bag_pages`)
+/// for S->C 23 (`0x13E4100`).
+pub const DEFAULT_PROFILE_23_BAG_PAGES: u16 = 5;
+
+/// S->C 23 (`0xD6F100` -> `0x13E4100`) single local-player profile payload.
+///
+/// Populates `sub_13E4790(0, level)`, `sub_13E5070(0, 1)` (Lucci cap tier),
+/// `sub_13E4950(0, lucci)`, and `sub_13E4FD0(0, bag_pages)` so `CShopBuyDlg`
+/// level and bag-capacity (`8 * bag_pages`) gates pass without synthetic hooks.
+pub fn encode_profile_23_single_player(
+    level: u16,
+    lucci: u32,
+    bag_pages: u16,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(0)?; // v34 = regular mode
+    out.u8(1)?; // v55 = 1 local player
+
+    // Per-player record i = 0 (exact reader order in 0x13E4100)
+    out.u16(level)?; // sub_13E4790(0, level)
+    out.u8(0)?; // sub_13E2380
+    out.u32(0)?; // sub_13E2440
+    out.u8(0)?; // sub_13E25A0
+    out.u32(0)?; // sub_13E2600
+    out.u8(0)?; // sub_13E24A0
+    out.u8(1)?; // sub_13E5070 (lucci cap tier; 0 defaults to 1)
+    out.u32(lucci)?; // sub_13E4950 (remain lucci)
+    out.u32(0)?; // sub_13E3820
+    out.u8(0)?; // sub_13E3880
+    out.u32(0)?; // sub_13E3EB0
+    out.u8(0)?; // sub_13E52A0
+    out.u16(bag_pages)?; // sub_13E4FD0 (bag_pages; 8 * bag_pages slots)
+    out.u8(0)?; // sub_13E5020
+    out.string(b"")?; // sub_13E5490 (+76)
+    out.u8(0)?; // sub_13E5550
+    out.u8(0)?; // sub_13E5590
+    out.u32(0)?; // sub_13E5640
+    let v24 = encode_memory_stream_raw_blob(&[0u8; 17])?; // sub_5DD200 -> sub_5DD500 (u8 + 4*u32)
+    out.check_capacity(v24.len())?;
+    out.0.extend(v24);
+    out.u8(0)?; // sub_13E4C40
+    out.u8(0)?; // sub_13E4C70
+    out.u8(0)?; // sub_13E4CA0
+
+    // sub_703B30() == true (sub_456AD0(12) == 0): sub_13E5690 reads 4 * u32 per player
+    for _ in 0..4 {
+        out.u32(0)?;
+    }
+
+    // Common CMemoryStream v26 (+92): v34 == 0 reads 2 * u16 count = 0 via sub_13E58C0
+    let v26 = encode_memory_stream_raw_blob(&[0u8; 4])?;
+    out.check_capacity(v26.len())?;
+    out.0.extend(v26);
+
+    // sub_703870() == true (sub_456AD0(377) == 0): 1 string per player (+76)
+    out.string(b"")?;
+
+    Ok(out.0)
+}
+
 /// Win32 `SYSTEMTIME` wire layout (`8 x u16` little-endian) for S->C 564 (`TimeMgr::SetServerTime`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WireSystemTime {
@@ -2177,5 +2237,50 @@ mod tests {
         expected.extend_from_slice(&0u16.to_le_bytes());
         expected.push(0);
         assert_eq!(decompressed, expected);
+    }
+
+    #[test]
+    fn encode_profile_23_single_player_matches_13e4100_layout() {
+        let body = encode_profile_23_single_player(7, 100_030, DEFAULT_PROFILE_23_BAG_PAGES)
+            .expect("encode S->C 23 single player");
+        let mut r = Reader::new(&body).unwrap();
+        assert_eq!(r.u8().unwrap(), 0); // v34
+        assert_eq!(r.u8().unwrap(), 1); // v55
+        assert_eq!(r.u16().unwrap(), 7); // level
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 1); // lucci cap tier
+        assert_eq!(r.u32().unwrap(), 100_030); // lucci
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u16().unwrap(), DEFAULT_PROFILE_23_BAG_PAGES);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert!(r.string().unwrap().is_empty());
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        let v24 = r.blob().unwrap();
+        assert_eq!(v24[0], 0x18);
+        assert_eq!(u32::from_le_bytes(v24[1..5].try_into().unwrap()), 18);
+        assert_eq!(v24[5], 0x00);
+        assert_eq!(v24[6..], [0u8; 17]);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..4 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        let v26 = r.blob().unwrap();
+        assert_eq!(v26[0], 0x18);
+        assert_eq!(u32::from_le_bytes(v26[1..5].try_into().unwrap()), 5);
+        assert_eq!(v26[5], 0x00);
+        assert_eq!(v26[6..], [0u8; 4]);
+        assert!(r.string().unwrap().is_empty());
+        r.finish().unwrap();
     }
 }
