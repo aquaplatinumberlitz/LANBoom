@@ -755,13 +755,38 @@ async fn stream(
                         "bytes": payload.len(),
                         "count": f4_mypage_69_count,
                     }));
+                    if resources.allow_f4_shop_521_746 {
+                        let req = kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(
+                            input.body(),
+                        )
+                        .map_err(|_| io::Error::other("native F4 MyPage 69 shape"))?;
+                        let info_payload =
+                            kr_wire::kr00967::f4_shop_mypage::encode_mypage_user_info_70(
+                                req.local_index,
+                                &req.name,
+                            )?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::f4_shop_mypage::MYPAGE_USER_INFO_S2C_OPCODE,
+                                &info_payload,
+                            )
+                            .await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_mypage_70_emitted",
+                            "bytes": info_payload.len(),
+                            "count": f4_mypage_69_count,
+                        }));
+                    }
                     continue;
                 }
                 if resources.allow_f4_shop_521_746 {
                     use kr_wire::kr00967::f4_shop_mypage::{
                         DEFAULT_KR00967_SHOP_CATEGORIES, SHOP_CATEGORIES_S2C_OPCODE,
                         SHOP_PACKAGEMAP_S2C_OPCODE, SHOP_PRODUCT_S2C_OPCODE,
-                        SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
+                        SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE, ShopBuy229,
+                        ShopBuy229Fields, ShopBuy229Layout, ShopBuy535, WireSystemTime,
                         encode_empty_shop_packagemap_65, encode_empty_shop_product_406,
                         encode_empty_shop_stock_64, encode_empty_shop_stringtable_231,
                         encode_shop_categories_675, encode_shop_packagemap_65,
@@ -919,6 +944,67 @@ async fn stream(
                                     "count": count,
                                 })
                             }
+                            535 => match ShopBuy535::decode(body) {
+                                Ok(buy) => {
+                                    if let Some(first) = buy.records.first() {
+                                        let unix_secs = std::time::SystemTime::now()
+                                            .duration_since(std::time::UNIX_EPOCH)
+                                            .map_or(1_735_689_600, |duration| duration.as_secs());
+                                        let t = WireSystemTime::from_unix_secs(unix_secs);
+                                        let words = [
+                                            t.year,
+                                            t.month,
+                                            t.day_of_week,
+                                            t.day,
+                                            t.hour,
+                                            t.minute,
+                                            t.second,
+                                            t.milliseconds,
+                                        ];
+                                        let reply_payload = ShopBuy229 {
+                                            result: 0,
+                                            fields: ShopBuy229Fields::Item {
+                                                preview: Some((true, first.key)),
+                                                words,
+                                                entries: None,
+                                            },
+                                        }
+                                        .encode(ShopBuy229Layout {
+                                            item_preview: true,
+                                            entries: false,
+                                            gift_retry: None,
+                                        })?;
+                                        driver
+                                            .lobby_reply(
+                                                &mut lane,
+                                                &mut send,
+                                                ShopBuy229::OPCODE,
+                                                &reply_payload,
+                                            )
+                                            .await?;
+                                        serde_json::json!({
+                                            "event": "native_tls_f4_shop_535_replied",
+                                            "records": buy.records.len(),
+                                            "item_key": first.key,
+                                            "currency": first.currency,
+                                            "base_price": first.base_price,
+                                            "reply_bytes": reply_payload.len(),
+                                            "count": count,
+                                        })
+                                    } else {
+                                        serde_json::json!({
+                                            "event": "native_tls_f4_shop_535_decode_failed",
+                                            "bytes": body.len(),
+                                            "count": count,
+                                        })
+                                    }
+                                }
+                                Err(_) => serde_json::json!({
+                                    "event": "native_tls_f4_shop_535_decode_failed",
+                                    "bytes": body.len(),
+                                    "count": count,
+                                }),
+                            },
                             _ => serde_json::json!({
                                 "event": "native_tls_f4_shop_followup_observed",
                                 "opcode": opcode,

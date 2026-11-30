@@ -1050,6 +1050,7 @@ pub const SHOP_STRINGTABLE_S2C_OPCODE: u32 = 231;
 pub const SHOP_PRODUCT_S2C_OPCODE: u32 = 406;
 pub const SHOP_SERVER_TIME_S2C_OPCODE: u32 = 564;
 pub const SHOP_CATEGORIES_S2C_OPCODE: u32 = 675;
+pub const MYPAGE_USER_INFO_S2C_OPCODE: u32 = 70;
 
 /// Default KR 00967 Shop category/sub-category tree (`(cat_id, sub_id, cp949_name)`):
 /// 38 entries covering the 5 top-level tabs (`0, 1, 2, 3, 6`), `(0, 1)` default home required
@@ -1338,6 +1339,78 @@ pub fn encode_empty_shop_product_406() -> io::Result<Vec<u8>> {
     encode_memory_stream_raw_blob(&[0u8; 10])
 }
 
+/// S->C 70 (`PUserInfoResult::Deserialize` at `0x00ADF740`): opens `CMyPageDialog` via `0x00D6BFF0`
+/// (`+0x24 = 0`, `+0x1C = 1`, `+0x20 = local_index`) with KR 00967 static guard layout
+/// (`299 + 2 * name.len()` bytes total).
+pub fn encode_mypage_user_info_70(local_index: u8, name: &[u8]) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    let write_u32s = |out: &mut Writer, count: usize| -> io::Result<()> {
+        for _ in 0..count {
+            out.u32(0)?;
+        }
+        Ok(())
+    };
+    out.u32(0)?;
+    out.u32(1)?;
+    out.u8(local_index)?;
+    out.string(name)?;
+    out.u8(0)?;
+    out.string(b"")?;
+    out.string(b"")?;
+    out.u8(0)?;
+    write_u32s(&mut out, 6)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 2)?;
+    out.string(b"")?;
+    out.u16(0)?;
+    out.string(b"")?;
+    out.u32(0)?;
+    out.u8(0)?;
+    out.u8(0)?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 5)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 4)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 4)?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 6)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 8)?;
+    out.string(b"")?;
+    out.u16(0)?;
+    out.string(name)?;
+    out.string(b"")?;
+    write_u32s(&mut out, 4)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 2)?;
+    out.u8(0)?;
+    out.u8(0)?;
+    out.string(b"")?;
+    out.u32(0)?;
+    out.string(b"")?;
+    out.string(b"")?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    out.string(b"")?;
+    write_u32s(&mut out, 2)?;
+    out.u8(0)?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.string(b"")?;
+    write_u32s(&mut out, 5)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 4)?;
+    Ok(out.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1539,5 +1612,96 @@ mod tests {
         assert_eq!(inner_len, 3);
         assert_eq!(flag, 0x00);
         assert_eq!(raw, vec![0, 0]);
+    }
+
+    #[test]
+    fn mypage_user_info_70_encodes_exact_kr00967_layout() {
+        assert_eq!(encode_mypage_user_info_70(0, b"").unwrap().len(), 299);
+        let wire = encode_mypage_user_info_70(1, b"CookieA").unwrap();
+        assert_eq!(wire.len(), 299 + 2 * b"CookieA".len());
+
+        let mut r = Reader::new(&wire).unwrap();
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 1);
+        assert_eq!(r.u8().unwrap(), 1);
+        assert_eq!(r.string().unwrap(), b"CookieA");
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..6 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.u16().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.u32().unwrap(), 0);
+        for _ in 0..3 {
+            assert_eq!(r.u8().unwrap(), 0);
+        }
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..5 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..4 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..4 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..6 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..8 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.u16().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"CookieA");
+        assert_eq!(r.string().unwrap(), b"");
+        for _ in 0..4 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..2 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.string().unwrap(), b"");
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        for _ in 0..2 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.string().unwrap(), b"");
+        for _ in 0..5 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        assert_eq!(r.u32().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0);
+        for _ in 0..4 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        r.finish().unwrap();
     }
 }
