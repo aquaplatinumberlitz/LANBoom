@@ -384,6 +384,12 @@ impl LoadedShopSsi1Catalog {
         self.item_ids_by_key.get(&item_key).copied()
     }
 
+    pub(crate) fn item_key_for_sys_item_id(&self, sys_item_id: u32) -> Option<u32> {
+        self.item_ids_by_key
+            .iter()
+            .find_map(|(&k, &v)| (v == sys_item_id).then_some(k))
+    }
+
     pub(crate) fn sys_item_51_packets(&self) -> &[Vec<u8>] {
         &self.sys_item_51_packets
     }

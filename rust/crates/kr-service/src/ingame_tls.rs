@@ -220,6 +220,7 @@ impl ShopProbeCounts {
             | 79
             | 80
             | 92
+            | 114
             | 229
             | 265
             | 504
@@ -1057,6 +1058,9 @@ async fn stream(
                                 )
                                 .await?
                             }
+                            770 => {
+                                handle_f4_equip_770(driver, &resources, body, count).await?
+                            }
                             _ => serde_json::json!({
                                 "event": "native_tls_f4_shop_followup_observed",
                                 "opcode": opcode,
@@ -1765,6 +1769,19 @@ async fn sync_f4_owned_inventory_313(
     let Ok(items) = service.inventory_list(player_id).await else {
         return Ok(());
     };
+    let equipped_by_sku: std::collections::HashMap<String, u8> = service
+        .equipped_list(player_id)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|eq| {
+            let slot_idx = eq
+                .slot
+                .strip_prefix("kr-slot-")
+                .and_then(|s| s.parse::<u8>().ok())?;
+            Some((eq.sku_id, slot_idx))
+        })
+        .collect();
     let mut records = Vec::new();
     for item in items {
         let Some(item_key) = item
@@ -1778,9 +1795,10 @@ async fn sync_f4_owned_inventory_313(
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
+        let equip_slot = equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255);
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
-            b: 255, // 0xFF = unequipped bag slot in sub_117E750
+            b: u16::from(equip_slot), // 0xFF = unequipped bag slot in sub_117E750; <0xFF = equipped
             c: qty,
             text: String::new(),
             raw8: [0u8; 8],
@@ -1806,6 +1824,59 @@ async fn sync_f4_owned_inventory_313(
         "bytes": payload.len(),
     }));
     Ok(())
+}
+
+/// Persist one native KR MyPage equip commit (`C->S 770`, 10-byte payload:
+/// 6 XOR-0x5a bytes `[a0, count, a2, slot_idx, a4, equip_flag]` + XOR-0x9553ca96 `u32 sys_item_id`).
+async fn handle_f4_equip_770(
+    driver: &Driver,
+    resources: &Resources,
+    body: &[u8],
+    count: u8,
+) -> io::Result<serde_json::Value> {
+    if body.len() == 10
+        && let Some(cat) = resources.shop_ssi1_catalog.as_deref()
+        && let Some(service) = resources.account_service.as_ref()
+        && let Some(player_id) = driver
+            .authorities()
+            .first()
+            .map(|authority| authority.player().player_id)
+    {
+        let slot_idx = body[3] ^ 0x5a;
+        let equip_flag = body[5] ^ 0x5a;
+        let sys_item_id = kr_wire::read_uint(&body[6..10], kr_wire::Width::U32)
+            .ok()
+            .and_then(|v| u32::try_from(v).ok())
+            .unwrap_or(0);
+        if let Some(item_key) = cat.item_key_for_sys_item_id(sys_item_id) {
+            let sku_id = format!("kr-item-{item_key}");
+            let slot = format!("kr-slot-{slot_idx}");
+            let persisted = if equip_flag != 0 {
+                service
+                    .equip_native_item(player_id, &sku_id, &slot)
+                    .await
+                    .is_ok()
+            } else {
+                service.unequip_slot(player_id, &slot).await.is_ok()
+            };
+            return Ok(serde_json::json!({
+                "event": "native_tls_f4_equip_770_persisted",
+                "count": count,
+                "player_id": player_id,
+                "sys_item_id": sys_item_id,
+                "item_key": item_key,
+                "slot_idx": slot_idx,
+                "equip_flag": equip_flag,
+                "persisted": persisted,
+            }));
+        }
+    }
+    Ok(serde_json::json!({
+        "event": "native_tls_f4_shop_followup_observed",
+        "opcode": 770,
+        "bytes": body.len(),
+        "count": count,
+    }))
 }
 
 const SHOP_BUY_229_LAYOUT: kr_wire::kr00967::f4_shop_mypage::ShopBuy229Layout =
