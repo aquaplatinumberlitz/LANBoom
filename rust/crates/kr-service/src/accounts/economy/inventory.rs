@@ -184,6 +184,90 @@ impl Store {
         })
     }
 
+    /// Commit a native `C->S 535` Lucci purchase, recording `shop_purchase`
+    /// ledger history and granting one stackable `kr-item-<key>` row.
+    pub fn purchase_native_lucci_item(
+        &self,
+        player_id: i64,
+        item_key: u32,
+        lucci_cost: u64,
+        key: &str,
+        now: i64,
+    ) -> Result<PurchaseReceipt> {
+        idempotency_key(key)?;
+        if lucci_cost > ECONOMY_AMOUNT_MAX {
+            return Err(Error::InvalidInput);
+        }
+        let cost = amount(lucci_cost)?;
+        let sku_id = format!("kr-item-{item_key}");
+        sku(&sku_id)?;
+        let hash = request_hash(&json!({
+            "v": 1,
+            "op": "native_shop_purchase",
+            "player_id": player_id,
+            "item_key": item_key,
+            "lucci_cost": lucci_cost,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            if let Some(old) = Self::find_ledger(tx, player_id, "shop_purchase", key)? {
+                if old.request_hash != hash {
+                    return Err(Error::Conflict);
+                }
+                return Ok(PurchaseReceipt {
+                    ledger_id: old.id,
+                    player_id,
+                    sku_id: sku_id.clone(),
+                    quantity: 1,
+                    lucci_spent: -old.lucci_delta,
+                    replayed: true,
+                    profile: Self::read_profile(tx, player_id)?,
+                    item: read_item(tx, player_id, &sku_id, now)?,
+                });
+            }
+            let profile = Self::read_profile(tx, player_id)?;
+            let lucci = profile
+                .lucci
+                .checked_sub(cost)
+                .ok_or(Error::InsufficientFunds)?;
+            if lucci < 0 {
+                return Err(Error::InsufficientFunds);
+            }
+            let granted = grant_item(
+                tx,
+                player_id,
+                &sku_id,
+                ItemGrant::Stackable {
+                    max_stack: u32::MAX,
+                },
+                1,
+                now,
+            )?;
+            let ledger_id = Self::insert_ledger(
+                tx,
+                player_id,
+                "shop_purchase",
+                key,
+                &hash,
+                (0, -cost),
+                None,
+                Some(&sku_id),
+                now,
+            )?;
+            let profile = Self::write_profile(tx, &PlayerProfile { lucci, ..profile })?;
+            Ok(PurchaseReceipt {
+                ledger_id,
+                player_id,
+                sku_id,
+                quantity: 1,
+                lucci_spent: cost,
+                replayed: false,
+                profile,
+                item: Some(granted),
+            })
+        })
+    }
+
     /// Audited operator item grant with an explicit grant rule (no Lucci).
     #[allow(clippy::too_many_arguments)]
     pub fn admin_grant_item(
