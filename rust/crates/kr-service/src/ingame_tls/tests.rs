@@ -2768,6 +2768,7 @@ fn shop_probe_counts_followup_allowlist_accepts_4096_bytes_up_to_64() {
     let mut probe = ShopProbeCounts::default();
     assert_eq!(probe.observe(611, &[1, 2, 3, 4, 5]).unwrap(), Some(1));
     assert_eq!(probe.observe(624, &[0; 4]).unwrap(), Some(2));
+    assert_eq!(probe.observe(80, &[]).unwrap(), Some(3));
 
     let mut counts = ShopProbeCounts::default();
     for i in 1..=64 {
