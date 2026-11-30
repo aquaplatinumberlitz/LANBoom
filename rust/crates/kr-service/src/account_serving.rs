@@ -243,6 +243,7 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) packagemap: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) stringtable: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) product: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
+    pub(crate) lucci_prices: std::collections::HashMap<u32, u32>,
 }
 
 impl LoadedShopSsi1Catalog {
@@ -313,8 +314,16 @@ impl LoadedShopSsi1Catalog {
         }
         let total_parts = u32::try_from(fxstock_parts.len())
             .map_err(|_| io::Error::other("fxstock part count out of range"))?;
+        let mut lucci_prices = std::collections::HashMap::new();
         for (idx, part) in fxstock_parts.iter().enumerate() {
             encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
+            for entry in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_prices(&part.stream_bytes)
+                .unwrap_or_default()
+            {
+                if entry.currency == 1 {
+                    lucci_prices.insert(entry.key, entry.price);
+                }
+            }
         }
         let packagemap = Self::read_regular_ssi1(&dir.join("packagemap.ini"))?;
         if let Some(stream) = &packagemap {
@@ -333,6 +342,7 @@ impl LoadedShopSsi1Catalog {
             packagemap,
             stringtable,
             product,
+            lucci_prices,
         })
     }
 
@@ -341,6 +351,10 @@ impl LoadedShopSsi1Catalog {
             .iter()
             .map(|part| part.stream_checksum)
             .collect()
+    }
+
+    pub(crate) fn lucci_price(&self, item_key: u32) -> Option<u32> {
+        self.lucci_prices.get(&item_key).copied()
     }
 
     pub(crate) fn packagemap_checksum(&self) -> Option<u32> {

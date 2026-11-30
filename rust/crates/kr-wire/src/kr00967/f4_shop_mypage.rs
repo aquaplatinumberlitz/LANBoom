@@ -624,6 +624,58 @@ pub struct ShopBuy535 {
     pub records: Vec<ShopBuyRecord535>,
 }
 
+/// C→S 506 single-item Shop purchase (`0x11A4270 -> 0x11A5170`).
+pub const SHOP_BUY_SINGLE_C2S_OPCODE: u32 = 506;
+
+/// C→S 506 single-item Shop purchase request (`10B` wire payload).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopBuySingle506 {
+    pub local_index: u8,
+    pub item_key: u32,
+    pub currency: u8,
+    pub is_package: bool,
+    pub flag_rent_or_event: bool,
+    pub flag_oneplusone: bool,
+    pub flag_ca4ce0: bool,
+}
+
+impl ShopBuySingle506 {
+    pub const OPCODE: u32 = SHOP_BUY_SINGLE_C2S_OPCODE;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        let item_key = input.u32()?;
+        let currency = input.u8()?;
+        let is_package = input.bool()?;
+        let flag_rent_or_event = input.bool()?;
+        let flag_oneplusone = input.bool()?;
+        let flag_ca4ce0 = input.bool()?;
+        input.finish()?;
+        Ok(Self {
+            local_index,
+            item_key,
+            currency,
+            is_package,
+            flag_rent_or_event,
+            flag_oneplusone,
+            flag_ca4ce0,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.local_index)?;
+        out.u32(self.item_key)?;
+        out.u8(self.currency)?;
+        out.u8(u8::from(self.is_package))?;
+        out.u8(u8::from(self.flag_rent_or_event))?;
+        out.u8(u8::from(self.flag_oneplusone))?;
+        out.u8(u8::from(self.flag_ca4ce0))?;
+        Ok(out.0)
+    }
+}
+
 impl ShopBuy535 {
     pub const OPCODE: u32 = 535;
 
@@ -1159,6 +1211,112 @@ pub fn parse_ssi1_stream(bytes: &[u8]) -> io::Result<Ssi1Stream> {
         stream_checksum,
         stream_bytes: stream_bytes.to_vec(),
     })
+}
+
+/// Authoritative item currency and base price parsed from `fxstock0..3.ini`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FxStockPriceEntry {
+    pub key: u32,
+    pub currency: u8,
+    pub price: u32,
+}
+
+/// Parse `(key, currency, price)` entries from a KR 00967 `fxstock*.ini`
+/// `CMemoryStream` buffer (`0x1198CE0` layout).
+pub fn parse_fxstock_prices(stream_bytes: &[u8]) -> io::Result<Vec<FxStockPriceEntry>> {
+    use flate2::read::ZlibDecoder;
+    use std::io::Read;
+
+    const MAX_FXSTOCK_RAW: usize = 4 * 1024 * 1024;
+    const NEWSHOP_RECORD_FIXED_MIN: usize = 5 + 4 + 12 + 4 + 8 + 13 + 15 + 68;
+
+    if stream_bytes.len() <= 5 || stream_bytes[0] != 0x18 {
+        return Err(invalid_data("invalid fxstock CMemoryStream header"));
+    }
+    let inner_len = u32::from_le_bytes(
+        stream_bytes[1..5]
+            .try_into()
+            .map_err(|_| invalid_data("fxstock inner len"))?,
+    ) as usize;
+    if inner_len == 0 || 5usize.checked_add(inner_len) != Some(stream_bytes.len()) {
+        return Err(invalid_data("fxstock inner length mismatch"));
+    }
+
+    let payload = &stream_bytes[5..];
+    let decompressed: Vec<u8>;
+    let raw: &[u8] = match payload[0] {
+        0x00 => &payload[1..],
+        0x01 => {
+            if payload.len() < 5 {
+                return Err(invalid_data("fxstock zlib header truncated"));
+            }
+            let uncompressed_len = u32::from_le_bytes(
+                payload[1..5]
+                    .try_into()
+                    .map_err(|_| invalid_data("fxstock uncompressed len"))?,
+            ) as usize;
+            if uncompressed_len > MAX_FXSTOCK_RAW {
+                return Err(invalid_data("fxstock uncompressed payload exceeds limit"));
+            }
+            let mut decoder = ZlibDecoder::new(&payload[5..]).take(uncompressed_len as u64 + 1);
+            let mut buf = Vec::with_capacity(uncompressed_len);
+            decoder.read_to_end(&mut buf)?;
+            if buf.len() != uncompressed_len {
+                return Err(invalid_data("fxstock uncompressed length mismatch"));
+            }
+            decompressed = buf;
+            &decompressed
+        }
+        _ => return Err(invalid_data("unsupported fxstock CMemoryStream flag")),
+    };
+
+    fn take_slice<'a>(cur: &mut &'a [u8], len: usize) -> io::Result<&'a [u8]> {
+        let (head, rest) = cur
+            .split_at_checked(len)
+            .ok_or_else(|| invalid_data("fxstock record truncated"))?;
+        *cur = rest;
+        Ok(head)
+    }
+    fn read_le_u32(cur: &mut &[u8]) -> io::Result<u32> {
+        let bytes = take_slice(cur, 4)?;
+        Ok(u32::from_le_bytes(
+            bytes.try_into().map_err(|_| invalid_data("fxstock u32"))?,
+        ))
+    }
+
+    let mut cur = raw;
+    let count = usize::try_from(read_le_u32(&mut cur)?)
+        .map_err(|_| invalid_data("fxstock count exceeds usize"))?;
+    if count > cur.len() / NEWSHOP_RECORD_FIXED_MIN {
+        return Err(invalid_data("fxstock record count exceeds buffer capacity"));
+    }
+
+    let mut entries = Vec::with_capacity(count);
+    for _ in 0..count {
+        let key = read_le_u32(&mut cur)?;
+        let _cat = take_slice(&mut cur, 1)?;
+        let name_len = usize::try_from(read_le_u32(&mut cur)?)
+            .map_err(|_| invalid_data("fxstock name len"))?;
+        let _name = take_slice(&mut cur, name_len)?;
+        let _words = take_slice(&mut cur, 12)?;
+        let icon_len = usize::try_from(read_le_u32(&mut cur)?)
+            .map_err(|_| invalid_data("fxstock icon len"))?;
+        let _icon = take_slice(&mut cur, icon_len)?;
+        let price = read_le_u32(&mut cur)?;
+        let _ref_price = take_slice(&mut cur, 4)?;
+        let _mid = take_slice(&mut cur, 12)?;
+        let currency = take_slice(&mut cur, 1)?[0];
+        let _tail = take_slice(&mut cur, 15 + 68)?;
+        entries.push(FxStockPriceEntry {
+            key,
+            currency,
+            price,
+        });
+    }
+    if !cur.is_empty() {
+        return Err(invalid_data("trailing bytes in fxstock stream"));
+    }
+    Ok(entries)
 }
 
 /// Encode a pre-framed `CMemoryStream` buffer (`0x18` + `u32 inner_len` + `inner`)
@@ -1703,5 +1861,102 @@ mod tests {
             assert_eq!(r.u32().unwrap(), 0);
         }
         r.finish().unwrap();
+    }
+
+    #[test]
+    fn shop_buy_single_506_roundtrip_and_length_bounds() {
+        let req = ShopBuySingle506 {
+            local_index: 2,
+            item_key: 1_600_377,
+            currency: 1,
+            is_package: false,
+            flag_rent_or_event: true,
+            flag_oneplusone: false,
+            flag_ca4ce0: true,
+        };
+        let wire = req.encode().unwrap();
+        assert_eq!(wire.len(), 10);
+        assert_eq!(ShopBuySingle506::decode(&wire).unwrap(), req);
+        assert!(ShopBuySingle506::decode(&wire[..9]).is_err());
+
+        let mut extended = wire;
+        extended.push(0);
+        assert!(ShopBuySingle506::decode(&extended).is_err());
+    }
+
+    #[test]
+    fn parse_fxstock_prices_reads_raw_and_zlib_records() {
+        use flate2::{Compression, write::ZlibEncoder};
+        use std::io::Write;
+
+        let build_record = |key: u32, currency: u8, price: u32| -> Vec<u8> {
+            let mut rec = Vec::new();
+            rec.extend_from_slice(&key.to_le_bytes());
+            rec.push(1);
+            rec.extend_from_slice(&4u32.to_le_bytes());
+            rec.extend_from_slice(b"test");
+            rec.extend_from_slice(&[0; 12]);
+            rec.extend_from_slice(&4u32.to_le_bytes());
+            rec.extend_from_slice(b"icon");
+            rec.extend_from_slice(&price.to_le_bytes());
+            rec.extend_from_slice(&price.to_le_bytes());
+            rec.extend_from_slice(&[0; 12]);
+            rec.push(currency);
+            rec.extend_from_slice(&[0; 15 + 68]);
+            rec
+        };
+
+        let mut empty_raw = Vec::new();
+        empty_raw.extend_from_slice(&0u32.to_le_bytes());
+        let empty_ssi1 = build_ssi1(&[&[0x00], empty_raw.as_slice()].concat());
+        let empty_stream = parse_ssi1_stream(&empty_ssi1).unwrap().stream_bytes;
+        assert_eq!(parse_fxstock_prices(&empty_stream).unwrap(), Vec::new());
+
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&2u32.to_le_bytes());
+        raw.extend_from_slice(&build_record(1_600_377, 1, 1));
+        raw.extend_from_slice(&build_record(1_600_283, 1, 1000));
+
+        let raw_ssi1 = build_ssi1(&[&[0x00], raw.as_slice()].concat());
+        let raw_stream = parse_ssi1_stream(&raw_ssi1).unwrap().stream_bytes;
+        assert_eq!(
+            parse_fxstock_prices(&raw_stream).unwrap(),
+            vec![
+                FxStockPriceEntry {
+                    key: 1_600_377,
+                    currency: 1,
+                    price: 1,
+                },
+                FxStockPriceEntry {
+                    key: 1_600_283,
+                    currency: 1,
+                    price: 1000,
+                },
+            ]
+        );
+
+        let mut enc = ZlibEncoder::new(Vec::new(), Compression::default());
+        enc.write_all(&raw).unwrap();
+        let compressed = enc.finish().unwrap();
+        let mut inner = vec![0x01];
+        inner.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+        inner.extend_from_slice(&compressed);
+        let zlib_ssi1 = build_ssi1(&inner);
+        let zlib_stream = parse_ssi1_stream(&zlib_ssi1).unwrap().stream_bytes;
+        assert_eq!(
+            parse_fxstock_prices(&zlib_stream).unwrap(),
+            vec![
+                FxStockPriceEntry {
+                    key: 1_600_377,
+                    currency: 1,
+                    price: 1,
+                },
+                FxStockPriceEntry {
+                    key: 1_600_283,
+                    currency: 1,
+                    price: 1000,
+                },
+            ]
+        );
     }
 }
