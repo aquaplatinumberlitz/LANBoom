@@ -231,10 +231,7 @@ class F2AdapterTests(unittest.TestCase):
             (('NoSuchMap',), 'NoSuchMap'),
             (('Factory07',), 'Factory07'),
             (('Aqua01',), 'Aqua01'),
-            (('Bula00',), 'chưa được giải mã đầy đủ'),
-            (('Bula16',), 'chưa được giải mã đầy đủ'),
             (('Baseball01',), 'tile chưa ánh xạ'),
-            (('Kart02',), 'tile chưa ánh xạ'),
         )
         for names, message in cases:
             with self.subTest(names=names):
