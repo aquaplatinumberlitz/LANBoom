@@ -1367,6 +1367,18 @@ pub fn parse_fxstock_prices(stream_bytes: &[u8]) -> io::Result<Vec<FxStockPriceE
     Ok(entries)
 }
 
+/// Parse `(item_key, sys_item_id)` mappings from a KR 00967 `fxstock*.ini`
+/// `CMemoryStream`, skipping entries with `item_id == 0`.
+pub fn parse_fxstock_item_ids(stream_bytes: &[u8]) -> io::Result<Vec<(u32, u32)>> {
+    let mut pairs = Vec::new();
+    visit_fxstock_records(stream_bytes, |rec| {
+        if rec.item_id != 0 {
+            pairs.push((rec.key, rec.item_id));
+        }
+    })?;
+    Ok(pairs)
+}
+
 /// Parse `CSysItem` catalog records from a KR 00967 `fxstock*.ini` `CMemoryStream`,
 /// skipping records with `item_id == 0`.
 pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCatalogRecord>> {

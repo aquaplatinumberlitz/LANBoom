@@ -2836,6 +2836,7 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
 
     let real_cat = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
     assert_eq!(real_cat.lucci_price(1_600_377), Some(1));
+    assert_eq!(real_cat.sys_item_id(1_600_377), Some(151_348));
     assert_eq!(real_cat.sys_item_51_packets().len(), 2);
     assert_eq!(real_cat.sys_item_51_packets()[0], 1u16.to_le_bytes());
 
