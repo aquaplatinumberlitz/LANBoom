@@ -79,6 +79,7 @@ _F2_FAMILIES = {
     'Gumiho': _GUMIHO_MAPS,
     'Baseball': frozenset(('Baseball03', 'Baseball07', 'Baseball10')),
     'Kart': frozenset(('Kart02', 'Kart05', 'Kart06', 'Kart07', 'Kart14', 'Kart15', 'Kart16', 'Kart17')),
+    'Bula': BULA_MAPS,
 }
 # Chỉ nhận map 15x13 có địa hình sạch trong census và pack KR 00967.
 # Adapter chỉ chiếu tile tĩnh; chưa có contract PvE cho script hoặc vật phẩm.
@@ -1318,7 +1319,8 @@ def load_f2_maps(maps):
             row = census['maps'][name]
             if row['grid'] != [15, 13]:
                 raise ValueError(f'Lưới F2 phải là 15x13: {name}')
-            if row['decode'] != 'exact' or row['layout'] != 'length_prefixed_tail':
+            if ((row['decode'], row['layout']) != ('exact', 'length_prefixed_tail')
+                    and not (name in BULA_MAPS and (row['decode'], row['layout']) == ('partial', 'group_record_tail'))):
                 raise ValueError(f'Payload map F2 chưa được giải mã đầy đủ: {name}')
             if row['unmapped_tiles'] != {} or row['terrain_constraints'] != []:
                 raise ValueError(f'Map F2 có tile chưa ánh xạ hoặc địa hình chưa hỗ trợ: {name}')
@@ -1386,6 +1388,9 @@ def _f2_ground(key, data):
         return False
     if (expected := BASEBALL_KART_STATIC_TILES.get(key)) is not None:
         return expected[0] == 0 and data == expected
+    if (_REMAIN_GROUND_D15.get(key) == data[15]
+            and data[:15] == (*_GROUND, 1, 1, 0, 0, -1, 0, 0, 0, 0)):
+        return True
     if (key.startswith(('Tile65_Ground/', 'Tile67_Ground/'))
             and data[:6] == _GROUND and 1 <= data[6] <= 15 and 1 <= data[7] <= 13
             and data[8:11] == (0, 0, -1) and data[11] == 0
@@ -1444,6 +1449,10 @@ def _f2_object(key, data):
         return 2, 1, 1, 0b1111
     if key in _F23_SMALL_DELTA_OBJECTS:
         return _f23_small_delta_object(key, data)
+    if (data[:9] == (1, 0, 0, 0, 0, 0, 1, 1, 0) and data[10] == 0
+            and (_TYPE1_BULA_OFFSET36.get(key) == data[9]
+                 or (key.startswith('Tile15_Static/Rock') and data[9] == 0))):
+        return 1, 1, 1, 0b1111
     kind, width, height = data[0], data[6], data[7]
     if (key.startswith('Tile38_Box/') and data[:9] == (2, 0, 0, 0, 0, 0, 0, height, 0)
             and height in (0, 1) and data[10:16] == (0,) * 6
@@ -1599,13 +1608,15 @@ def f2_terrain_rules(profile, table):
 
 
 def read_f2_map(levels, name, code, evidence, table):
-    _reject_bula_room_map(name)
     try:
         raw = levels.read('Map/' + name)
         digest = sha(raw)
         if digest != evidence['payload_sha256']:
             raise ValueError('payload không khớp SHA-256 trong census')
-        profile = decode_map(raw)
+        if name in BULA_MAPS:
+            profile, _ = validate_bula_tail(raw, name)
+        else:
+            profile = decode_map(raw)
     except (KeyError, ValueError, struct.error) as exc:
         raise ValueError(f'Không giải mã được map F2 {name}: {exc}') from exc
     if (profile['width'], profile['height']) != (15, 13):

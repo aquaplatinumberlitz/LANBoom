@@ -184,7 +184,7 @@ impl Profile {
             | (1045, "SnowyFields01")
             | (1143, "Zombie04") => (true, 8),
             (192, "CAPong01") | (426, "Kart02") => (false, 4),
-            (1075, "SuperFighter16") => (false, 8),
+            (87, "Bula00") | (1075, "SuperFighter16") => (false, 8),
             _ => return false,
         };
         self.grid_size() == STANDARD_SIZE
@@ -356,6 +356,9 @@ mod tests {
         let mut kart = profile(426, "Kart02", 4);
         kart.scripted = false;
         assert!(kart.supported(), "426 Kart02");
+        let mut bula = profile(87, "Bula00", 8);
+        bula.scripted = false;
+        assert!(bula.supported(), "87 Bula00");
     }
 
     #[test]
