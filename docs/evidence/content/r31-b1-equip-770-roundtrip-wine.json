@@ -1,0 +1,35 @@
+{
+  "schema": "kre.r31_b1_equip_770_roundtrip_wine.v1",
+  "task": "f2f3-f4-probe-r31",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r31d end-to-end B1 F4 in-game Shop -> Lucci purchase -> MyPage inventory -> double-click equip -> close MyPage (C->S 770 + 114, SQLite player_equipped) -> reopen MyPage (S->C 224 equip_slot=1 persisted) with 0 disconnects.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r31",
+    "git_head": "067fb017a337ab8f83027244ae790aea9f6c9d7f",
+    "kr_service_sha256": "dc8e087f13a3396f479a5890614c1115b2caa365f00b6da4978d5e521d9f508f",
+    "related_prs": ["#1008"]
+  },
+  "runs": [
+    {
+      "id": "f4-b1-equip-r31d",
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632987118},
+      "observed_effect": {
+        "purchased_item_key": 1600033,
+        "purchased_sys_item_id": 16,
+        "lucci_before": 100030,
+        "lucci_after": 60030,
+        "equip_c2s_opcode": 770,
+        "close_c2s_opcode": 114,
+        "equip_slot_idx": 1,
+        "equip_flag": 1,
+        "sqlite_player_equipped_row": {"player_id": 2, "slot": "kr-slot-1", "sku_id": "kr-item-1600033"},
+        "reopen_mypage_count": 2,
+        "reopen_rendered_in_equipped_slot": true,
+        "disconnects": 0
+      }
+    }
+  ]
+}
