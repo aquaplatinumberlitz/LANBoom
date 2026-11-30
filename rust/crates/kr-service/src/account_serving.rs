@@ -244,6 +244,7 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) stringtable: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) product: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) lucci_prices: std::collections::HashMap<u32, u32>,
+    pub(crate) sys_item_51_packets: Vec<Vec<u8>>,
 }
 
 impl LoadedShopSsi1Catalog {
@@ -315,6 +316,7 @@ impl LoadedShopSsi1Catalog {
         let total_parts = u32::try_from(fxstock_parts.len())
             .map_err(|_| io::Error::other("fxstock part count out of range"))?;
         let mut lucci_prices = std::collections::HashMap::new();
+        let mut sys_items_by_id = std::collections::BTreeMap::new();
         for (idx, part) in fxstock_parts.iter().enumerate() {
             encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
             for entry in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_prices(&part.stream_bytes)
@@ -324,7 +326,18 @@ impl LoadedShopSsi1Catalog {
                     lucci_prices.insert(entry.key, entry.price);
                 }
             }
+            for rec in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems(&part.stream_bytes)
+                .unwrap_or_default()
+            {
+                sys_items_by_id.entry(rec.item_id).or_insert(rec);
+            }
         }
+        let sys_item_51_packets = if sys_items_by_id.is_empty() {
+            Vec::new()
+        } else {
+            let records: Vec<_> = sys_items_by_id.into_values().collect();
+            kr_wire::kr00967::f4_shop_mypage::encode_sys_item_catalog_51_packets(&records, 1500)?
+        };
         let packagemap = Self::read_regular_ssi1(&dir.join("packagemap.ini"))?;
         if let Some(stream) = &packagemap {
             encode_shop_packagemap_65(&stream.stream_bytes)?;
@@ -343,6 +356,7 @@ impl LoadedShopSsi1Catalog {
             stringtable,
             product,
             lucci_prices,
+            sys_item_51_packets,
         })
     }
 
@@ -355,6 +369,10 @@ impl LoadedShopSsi1Catalog {
 
     pub(crate) fn lucci_price(&self, item_key: u32) -> Option<u32> {
         self.lucci_prices.get(&item_key).copied()
+    }
+
+    pub(crate) fn sys_item_51_packets(&self) -> &[Vec<u8>] {
+        &self.sys_item_51_packets
     }
 
     pub(crate) fn packagemap_checksum(&self) -> Option<u32> {
