@@ -175,7 +175,8 @@ impl Profile {
             | (1051, "SnowyFields07")
             | (1115, "Wriggle01")
             | (1146, "Zzolman01") => (true, 4),
-            (94, "CAhero01")
+            (21, "Baseball03")
+            | (94, "CAhero01")
             | (204, "Clover01")
             | (344, "Gumiho01")
             | (355, "Hamster01")
@@ -338,6 +339,7 @@ mod tests {
     #[test]
     fn f2f3_probe_allowlist_accepts_exact_profiles() {
         for (map_code, name, spawn_count) in [
+            (21, "Baseball03", 8),
             (623, "MonSeal01", 4),
             (1051, "SnowyFields07", 4),
             (1143, "Zombie04", 8),
