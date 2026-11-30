@@ -1048,6 +1048,7 @@ pub const SHOP_STOCK_S2C_OPCODE: u32 = 64;
 pub const SHOP_PACKAGEMAP_S2C_OPCODE: u32 = 65;
 pub const SHOP_STRINGTABLE_S2C_OPCODE: u32 = 231;
 pub const SHOP_PRODUCT_S2C_OPCODE: u32 = 406;
+pub const SHOP_SERVER_TIME_S2C_OPCODE: u32 = 564;
 pub const SHOP_CATEGORIES_S2C_OPCODE: u32 = 675;
 
 /// Default KR 00967 Shop category/sub-category tree (`(cat_id, sub_id, cp949_name)`):
@@ -1245,6 +1246,72 @@ pub fn encode_shop_categories_675(entries: &[(u32, u32, &[u8])]) -> io::Result<V
     encode_memory_stream_raw_blob(&raw)
 }
 
+/// Win32 `SYSTEMTIME` wire layout (`8 x u16` little-endian) for S->C 564 (`TimeMgr::SetServerTime`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireSystemTime {
+    pub year: u16,
+    pub month: u16,
+    pub day_of_week: u16,
+    pub day: u16,
+    pub hour: u16,
+    pub minute: u16,
+    pub second: u16,
+    pub milliseconds: u16,
+}
+
+impl WireSystemTime {
+    /// Converts UTC Unix seconds into a Win32 `SYSTEMTIME` using Howard Hinnant's `civil_from_days`.
+    #[must_use]
+    pub fn from_unix_secs(unix_secs: u64) -> Self {
+        let days = (unix_secs / 86_400) as i64;
+        let secs_of_day = unix_secs % 86_400;
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z.rem_euclid(146_097) as u64;
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+        let y = yoe as i64 + era * 400;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = (doy - (153 * mp + 2) / 5 + 1) as u16;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 } as u16;
+        let year = (y + i64::from(month <= 2)) as u16;
+        let day_of_week = (days + 4).rem_euclid(7) as u16;
+        Self {
+            year,
+            month,
+            day_of_week,
+            day,
+            hour: (secs_of_day / 3600) as u16,
+            minute: ((secs_of_day % 3600) / 60) as u16,
+            second: (secs_of_day % 60) as u16,
+            milliseconds: 0,
+        }
+    }
+}
+
+/// S->C 564 (`0x00D6D680`): sets `TimeMgr::SetServerTime(&st)` (`0x012F9400`) and passes a no-op
+/// `local_index = 0xFF` (`> 1`) with an empty 2-byte `CMemoryStream` (`29` bytes total).
+pub fn encode_server_time_564(time: WireSystemTime) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    for field in [
+        time.year,
+        time.month,
+        time.day_of_week,
+        time.day,
+        time.hour,
+        time.minute,
+        time.second,
+        time.milliseconds,
+    ] {
+        out.u16(field)?;
+    }
+    out.u8(0xff)?;
+    let empty_stream = encode_memory_stream_raw_blob(&[0u8; 2])?;
+    out.check_capacity(empty_stream.len())?;
+    out.0.extend_from_slice(&empty_stream);
+    Ok(out.0)
+}
+
 /// S->C 64 empty `fxstock` chunk (1 part, part 0, `u32(0)` item count).
 pub fn encode_empty_shop_stock_64() -> io::Result<Vec<u8>> {
     let mut out = Writer::default();
@@ -1423,5 +1490,54 @@ mod tests {
             parsed.last().copied(),
             Some((6, 1, &[0xbc, 0xbc, 0xc6, 0xae][..]))
         );
+    }
+
+    #[test]
+    fn server_time_564_encodes_systemtime_and_noop_local_index() {
+        let t0 = WireSystemTime::from_unix_secs(0);
+        assert_eq!(
+            t0,
+            WireSystemTime {
+                year: 1970,
+                month: 1,
+                day_of_week: 4,
+                day: 1,
+                hour: 0,
+                minute: 0,
+                second: 0,
+                milliseconds: 0,
+            }
+        );
+
+        let leap = WireSystemTime::from_unix_secs(1_709_164_800);
+        assert_eq!(
+            (leap.year, leap.month, leap.day, leap.day_of_week),
+            (2024, 2, 29, 4)
+        );
+
+        let now = WireSystemTime::from_unix_secs(1_795_996_800);
+        assert_eq!(
+            (now.year, now.month, now.day, now.day_of_week),
+            (2026, 11, 30, 1)
+        );
+
+        let wire = encode_server_time_564(now).unwrap();
+        assert_eq!(wire.len(), 29);
+        let mut r = Reader::new(&wire[..17]).unwrap();
+        assert_eq!(r.u16().unwrap(), 2026);
+        assert_eq!(r.u16().unwrap(), 11);
+        assert_eq!(r.u16().unwrap(), 1);
+        assert_eq!(r.u16().unwrap(), 30);
+        assert_eq!(r.u16().unwrap(), 0);
+        assert_eq!(r.u16().unwrap(), 0);
+        assert_eq!(r.u16().unwrap(), 0);
+        assert_eq!(r.u16().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 0xff);
+        r.finish().unwrap();
+        let (magic, inner_len, flag, raw) = decode_memory_stream(&wire[17..]);
+        assert_eq!(magic, 0x18);
+        assert_eq!(inner_len, 3);
+        assert_eq!(flag, 0x00);
+        assert_eq!(raw, vec![0, 0]);
     }
 }
