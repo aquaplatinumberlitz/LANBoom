@@ -1744,7 +1744,7 @@ async fn sync_f4_owned_inventory_313(
     resources: &Resources,
     stage: &'static str,
 ) -> io::Result<()> {
-    use kr_wire::kr00967::inventory::{Inventory224, InventoryItemGroup};
+    use kr_wire::kr00967::inventory::{Inventory224, InventoryItemGroup, ItemRecord11CE930};
 
     if !resources.allow_f4_shop_521_746 {
         return Ok(());
@@ -1765,17 +1765,7 @@ async fn sync_f4_owned_inventory_313(
     let Ok(items) = service.inventory_list(player_id).await else {
         return Ok(());
     };
-    let reset = Inventory224 {
-        groups: vec![InventoryItemGroup {
-            selector: 0,
-            items: Vec::new(),
-        }],
-    }
-    .encode()?;
-    driver
-        .lobby_reply(lane, send, Inventory224::OPCODE, &reset)
-        .await?;
-    let mut emitted = 0usize;
+    let mut records = Vec::new();
     for item in items {
         let Some(item_key) = item
             .sku_id
@@ -1788,13 +1778,32 @@ async fn sync_f4_owned_inventory_313(
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
-        emit_f4_inventory_313(driver, lane, send, resources, 0, sys_item_id, qty, stage).await?;
-        emitted += 1;
+        records.push(ItemRecord11CE930 {
+            a: sys_item_id,
+            b: 0,
+            c: qty,
+            text: String::new(),
+            raw8: [0u8; 8],
+            d: 2_400_000,
+            e: 0,
+        });
     }
+    let emitted = records.len();
+    let payload = Inventory224 {
+        groups: vec![InventoryItemGroup {
+            selector: 0,
+            items: records,
+        }],
+    }
+    .encode()?;
+    driver
+        .lobby_reply(lane, send, Inventory224::OPCODE, &payload)
+        .await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_inventory_synced",
         "stage": stage,
         "emitted": emitted,
+        "bytes": payload.len(),
     }));
     Ok(())
 }
