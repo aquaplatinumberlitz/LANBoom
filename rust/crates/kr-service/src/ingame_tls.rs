@@ -688,6 +688,30 @@ async fn stream(
                 }
                 if resources.emit_f4_shop_20_reply && opcode == 109 {
                     f4_shop_20_count = validate_f4_shop20_request(input.body(), f4_shop_20_count)?;
+                    if resources.allow_f4_shop_521_746 {
+                        let unix_secs = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map_or(1_735_689_600, |duration| duration.as_secs());
+                        let time_payload =
+                            kr_wire::kr00967::f4_shop_mypage::encode_server_time_564(
+                                kr_wire::kr00967::f4_shop_mypage::WireSystemTime::from_unix_secs(
+                                    unix_secs,
+                                ),
+                            )?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::f4_shop_mypage::SHOP_SERVER_TIME_S2C_OPCODE,
+                                &time_payload,
+                            )
+                            .await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_shop_564_emitted",
+                            "bytes": time_payload.len(),
+                            "count": f4_shop_20_count,
+                        }));
+                    }
                     let remain_lucci = current_account_lucci(driver, &resources).await;
                     let payload = if resources.allow_f4_shop_521_746 {
                         if let Some(cat) = &resources.shop_ssi1_catalog {
