@@ -539,6 +539,11 @@ impl State {
                         .await
                         .map_err(|error| room_poll_failure(error, "write", Some(135)))?;
                 }
+                if reply.opcode == 153 && label == "peer153" && resources.enable_b4_live_probe {
+                    super::emit_b4_f6_stage_553(driver, lane, send, resources)
+                        .await
+                        .map_err(|error| room_poll_failure(error, "write", Some(553)))?;
+                }
                 let event = match (reply.opcode, label.as_str()) {
                     (110, "ready110") => Some("native_tls_room_ready_written"),
                     (121, "start121") => Some("native_tls_room_start_written"),

@@ -1119,6 +1119,7 @@ async fn stream(
                 emit_lucci_135(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
+                emit_b4_choco_730_ready(driver, &mut lane, &mut send, &resources).await?;
                 room.admitted(&catalog, driver, &resources)?;
                 let _ = resources
                     .events
@@ -1877,6 +1878,66 @@ async fn handle_f4_equip_770(
         "bytes": body.len(),
         "count": count,
     }))
+}
+
+/// Emit one opt-in F5 CHOCO `S->C 730` (`mode=200, sub=0`, `P_RES_CHOCO_EVENT` `[0, 0]`)
+/// on lobby entry when `enable_b4_live_probe` is active.
+async fn emit_b4_choco_730_ready(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+) -> io::Result<()> {
+    if !resources.enable_b4_live_probe {
+        return Ok(());
+    }
+    let body = [0x5au8, 0x5au8]; // P_RES_CHOCO_EVENT: two u8(0) XOR 0x5a
+    driver
+        .lobby_object_reply(
+            lane,
+            send,
+            kr_wire::kr00967::f5_choco_commands::CHOCO_PACKET_TYPE,
+            0,
+            &body,
+        )
+        .await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_b4_f5_choco_730_emitted",
+        "opcode": kr_wire::kr00967::f5_choco_commands::CHOCO_PACKET_TYPE,
+        "subtype": 0,
+        "bytes": body.len(),
+    }));
+    Ok(())
+}
+
+/// Emit one opt-in F6 `S->C 553` (`Stage553EventCandidate`, `0xE69D80`, 4 bytes)
+/// right after `peer153` enters `CGameStage` when `enable_b4_live_probe` is active.
+async fn emit_b4_f6_stage_553(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+) -> io::Result<()> {
+    use kr_wire::kr00967::f6_events::Stage553EventCandidate;
+    if !resources.enable_b4_live_probe {
+        return Ok(());
+    }
+    let body = Stage553EventCandidate {
+        flag_a: 0,
+        value: 1,
+        flag_b: 0,
+    }
+    .encode()
+    .map_err(io::Error::other)?;
+    driver
+        .lobby_reply(lane, send, u32::from(Stage553EventCandidate::OPCODE), &body)
+        .await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_b4_f6_stage_553_emitted",
+        "opcode": Stage553EventCandidate::OPCODE,
+        "bytes": body.len(),
+    }));
+    Ok(())
 }
 
 const SHOP_BUY_229_LAYOUT: kr_wire::kr00967::f4_shop_mypage::ShopBuy229Layout =
