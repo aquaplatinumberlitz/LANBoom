@@ -90,6 +90,11 @@ Với danh sách rỗng (`count = 0`), phần thân sau mã hóa KR có độ d�
 `0x005B3320`/`0x005AF390` và phát UI event `0xE` (`0x005ABAE0`/`0x005AF3E0`) để tắt spinner `"확인중"` trên
 cửa sổ `크리에이터 맵 리스트`.
 
+**Chi tiết phần tử `0x004E4290` (`0x004E4180`, 108B struct, r36):**
+* `0x004E4180`: `u32 id (+0x44)`, `str name (+0x4C)`, `str creator (+0x4C)`, `str summary (+0x4C)`.
+* `0x004E4290` đuôi: `u32 likes (+0x44, +0x4C)`, `u32 metric_b (+0x44, +0x50)`, `str thumbnail_key (+0x4C, +0x54)`.
+* **Lưu ý render `libcef` (r36a):** Khi `count >= 1`, `0x005B3E70 → 0x005B96B0 → 0x005B7210` gọi `0x005A4FB0` ghép URL `<base><thumbnail_key>.png` và gọi **`0x00806B50` (`libcef` 150×130 thumbnail)**. Do đó encoder `encode_load_list_res` được giữ sẵn trong `kr-wire` cho triển khai Windows có `libcef`, còn probe Wine không mạng giữ `count = 0` (`9B`) để tránh crash `libcef`.
+
 ---
 
 ## 4. Ghi chú tĩnh về Shop B1 (`380`/`534` và `"상품준비중"`)
