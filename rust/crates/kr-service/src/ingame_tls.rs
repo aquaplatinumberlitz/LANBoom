@@ -747,6 +747,14 @@ async fn stream(
                     )
                     .await?;
                     if resources.allow_f4_shop_521_746 {
+                        emit_f4_shop_profile_23(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            "shop_enter",
+                        )
+                        .await?;
                         let unix_secs = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)
                             .map_or(1_735_689_600, |duration| duration.as_secs());
@@ -820,6 +828,14 @@ async fn stream(
                             &mut send,
                             &resources,
                             &mut f4_sys_item_51_sent,
+                        )
+                        .await?;
+                        emit_f4_shop_profile_23(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            "mypage_enter",
                         )
                         .await?;
                         let req = kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(
@@ -1593,24 +1609,41 @@ pub(super) async fn emit_f4_profile_23(
     if !resources.emit_f4_profile_23 {
         return Ok(());
     }
-    let body = if resources.allow_f4_shop_521_746 {
-        let (level, lucci) = current_account_profile_fields(driver, resources).await;
-        kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-            level,
-            lucci,
-            kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
-        )?
-    } else {
-        let mut body = kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?;
-        body.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
-        body.extend(kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?);
-        body
-    };
+    let mut body = kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?;
+    body.extend(kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?);
+    body.extend(kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?);
     driver.lobby_reply(lane, send, 23, &body).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_profile_23_written",
         "stage": stage,
-        "single_player": resources.allow_f4_shop_521_746,
+    }));
+    Ok(())
+}
+
+async fn emit_f4_shop_profile_23(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    stage: &'static str,
+) -> io::Result<()> {
+    if !resources.emit_f4_profile_23 || !resources.allow_f4_shop_521_746 {
+        return Ok(());
+    }
+    let (level, lucci) = current_account_profile_fields(driver, resources).await;
+    let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
+        level,
+        lucci,
+        kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+    )?;
+    driver.lobby_reply(lane, send, 23, &body).await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_f4_profile_23_written",
+        "stage": stage,
+        "single_player": true,
+        "level": level,
+        "lucci": lucci,
+        "bag_pages": kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
     }));
     Ok(())
 }
