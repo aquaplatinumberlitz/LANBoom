@@ -2,7 +2,7 @@
 
 > Bảng theo dõi tổng quan 2 pha hướng tới **Full-Game Parity (`F4 → F2 → F5 → F3 → F6/F7`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất:** 01/12 — **`origin/main` ở `d11fb59d`; đã merge `PR #942`–`#1004`**. Live Wine r29 (`f2f3-f4-probe-r29`) ghi ở [record r29](protocol/r29-b2-baseball03-wine.md).
+> **Cập nhật gần nhất:** 01/12 — **`origin/main` ở `621503ba`; đã merge `PR #942`–`#1006`**. Live Wine r30 (`MonPen01` co-op combat + `p432` `mon180_relay`) ghi ở [record r30](protocol/r30-b3-monpen01-combat-wine.md).
 
 ## Nguyên tắc 2 Pha (A + B)
 
@@ -31,12 +31,12 @@
 |---|---|---|---|---|
 | **`B1` (`F4` in-game)** | Shop, MyPage, túi đồ `219`/`224`/`225`/`313..317`, request `566` và hiển thị trang bị/pet | **Đã xong RE + `kr-wire` + `CShopStageNew`, `64/65/231/406`, `675`, `564`, `S→C 70`, `S→C 51`, `S→C 23`, `506→229+135`, `S→C 224`/`313` (`equip_slot=255`):** `#937`, `#943`, `#944`, `#977`–`#1001`. | **Live r22–r28f Shop + MyPage + Mua Lucci + Túi đồ ĐẠT (`0` ngắt):** Mua thật `기본 낚싯대` (`1`) & `계급장효과1` (`40,000`), Shop→MyPage (`79→69`), **`S→C 224` hiển thị `계급장효과1` (`365일 이상`) ngay ô số 1 lưới `내아이템`**. | Trang bị/tháo (`519`/`566 → 235`) & hiển thị trên nhân vật trong phòng. |
 | **`B2` (`F2` in-game)** | Mã mode, luật thắng và đồng bộ trạng thái trong các mode F2 | **Đã xong RE + factory `0xEEF020` / `0x00E06860` / `0x013899f0` / `0x00DD9DA0` / `0x00DC8852`:** `#940`, `#953`, `#956`, `#959`, `#961`, `#964`, `#965`, `#967`, `#968`, `#970`, `#971`, `#973`, `#974`, `#1003`, `#1004`. | **Live r13–r29 qua 15 họ sống:** `Coloring`, `Zombie`, `Wriggle`, `Clover`, `Rabbit`, `Gumiho`, `RescueET`, `Hamster`, `SnowyFields`, `SuperFighter`, `CAPong`, `CAhero`, `Zzolman`, `PopcadeB/C`, và **`Baseball03` (`187` TCP, `14× 148`, `0` ngắt)**. | Còn 2 họ chặn cấu trúc riêng (`Kart`, `Bula`) + chế độ solo 1-spawn (`PopcadeA`). |
-| **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + `122`/co-op `tick()`:** `#938`, `#945`, `#946`, `#954`. | **Live r12–r21 qua 5 họ quái (`25s`, `0` ngắt):** `MonGolem01:108`, `MonSnowBear07:146`, `MonPen01:252`, `MonTurtle01:251`, **`MonSeal01:248` (`255` TCP, `132`×14)** với `203`/`204`/`122`/`170`/`582`. | Tương tác quái (`C→S 180`), boss và kết thúc màn PvE. |
+| **`B3` (`F3` PvE — nặng nhất)** | Bảng nhảy `0xE5DE9C`, `MonAction`, spawn quái/boss, chuyển màn và lưới lớn | **Đã xong RE + `f3_monaction` + `122`/co-op `tick()` + `132`/`180` relay:** `#938`, `#945`, `#946`, `#954`, `#1006`. | **Live r12–r30b qua 5 họ quái (`25s`–`30s`, `0` ngắt):** `MonGolem01:108`, `MonSnowBear07:146`, `MonTurtle01:251`, `MonSeal01:248` (`132`×14), và **`MonPen01:252` co-op combat (`269`/`261` TCP, `104× 127`, `10× 142`, phá khối & đồng bộ quái 2 client)**. | Hạ quái/boss và kết thúc màn PvE (`S→C 175`). |
 | **`B4` (`F5`/`F6`/`F7` + `L`/`O1`/`S1`)** | `CHOCOPacket` (chat/bạn bè/bang/quảng trường), sự kiện trong client, tải CustomMap vào phòng | **Đã xong RE + `mode=200` CHOCO (`#961`), `CustomMap` `268/666` (`#958`, `#961`, `#964`) & Search `Return` (`#973`):** `#939`, `#947`, `#953`, `#956`, `#958`, `#959`, `#961`, `#962`, `#964`, `#973`. | **Live r14–r19:** Chat Sảnh **`18→28`**, chat Phòng `18→28`, và **đủ 4 cặp CustomMap `268→666` (`sub 9→27`, `14→33`, `10→28`, `11→29`)**. | F5 CHOCO (`730`/`763`), tải map CustomMap (`sub` tiếp theo) và F6 event sống. |
 
 ---
 
 ## Theo dõi Wave đang chạy
 
-- **Đã xong (`PR #1004` + Wine r29):** `origin/main` ở `d11fb59d`. `r29-f2-baseball03-2` chạy sống họ F2 thứ 15 **`Baseball03`** (`187` TCP, `14× C→S 148`, nổ bom & bẫy `HELP!`, `0` ngắt); `PopcadeA01` xác nhận 1-spawn solo.
-- **Còn lại kế tiếp (r30):** B3 `C→S 180` / boss / kết thúc màn PvE, B4 F5 CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event, B1 trang bị/tháo (`519`/`566 → 235`), và 2 họ F2 cuối (`Kart`, `Bula`).
+- **Đã xong (`PR #1006` + Wine r30/r30b):** `origin/main` ở `621503ba`. `r30`/`r30b` chạy sống co-op PvE `MonPen01` (`269`/`261` TCP, phá khối & đồng bộ quái 2 client, `0` ngắt) và nối `mon180_relay` (`p432`).
+- **Còn lại kế tiếp (r31):** B1 trang bị/tháo (`519`/`566 → 235`), B3 hạ quái/boss & kết thúc màn PvE (`S→C 175`), B4 F5 CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event, và 2 họ F2 cuối (`Kart`, `Bula`).

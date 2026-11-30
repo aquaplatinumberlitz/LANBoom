@@ -7,13 +7,13 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `d11fb59d`; đã merge `PR #957`–`#1004`**:
-`p417`–`p428` (`#991`–`#1002`: mua Lucci `506→135+229`, `S→C 51`/`23`/`224`/`313` hiển thị `계급장효과1` trong `내아이템`), và **`p429`–`p430` (`#1003`–`#1004`: mở allowlist `Baseball03`/`07`/`10` & `supported_f2f3_probe`)**.
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `621503ba`; đã merge `PR #957`–`#1006`**:
+`p417`–`p428` (`#991`–`#1002`: mua Lucci `506→135+229`, `S→C 51`/`23`/`224`/`313` hiển thị `계급장효과1` trong `내아이템`), **`p429`–`p431` (`#1003`–`#1005`: họ F2 thứ 15 `Baseball03`)**, và **`p432` (`#1006`: relay `C→S 180` `MonActionStep180Candidate` song song `132`)**.
 
-**Lượt Wine r28–r29 (`f2f3-f4-probe-r28e`/`r29`, `d11fb59d`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B2 Họ F2 thứ 15 `Baseball` (`r29-f2-baseball03-2`):** `Baseball03` (`map_code=21`, `25s` active keys) chạy sạch **`187` TCP frames**, `213` sự kiện, **`14× C→S 148` (`18B`)**, nổ bom & bẫy `HELP!` không ngắt; `PopcadeA01` xác nhận 1-spawn solo.
-2. **B1 Mua Lucci & hiển thị trong `내아이템` (`r28e-3`/`r28f`):** Mua `계급장효과1` (`40,000 Lucci`, `100,030→60,030`), mở `마이페이지` trên Shop (`79→69`), `S→C 224 (equip_slot=255)` hiện biểu tượng & tooltip `"계급장효과1 / 365일 이상"` tại ô 1 `내아이템`.
-Chi tiết: [record r29](protocol/r29-b2-baseball03-wine.md) & [record r28](protocol/r28-b1-mypage-inventory224-wine.md).
+**Lượt Wine r29–r30 (`f2f3-f4-probe-r29`, `d11fb59d`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B3 Co-op PvE `MonPen01` (`r30`/`r30b`):** `30s` chiến đấu chủ động (`F3_PVE_COMBAT_KEYS=1`) chạy sạch **`269`/`261` TCP frames**, `102`/`104× C→S 127`, `10`/`4× C→S 142`, `6`/`2× C→S 167`, `4× C→S 132 → S→C 132`, phá khối gỗ & đồng bộ quái 2 client (`0` ngắt).
+2. **B2 Họ F2 thứ 15 `Baseball` (`r29-f2-baseball03-2`):** `Baseball03` (`map_code=21`, `25s` active keys) chạy sạch **`187` TCP frames**, `213` sự kiện, **`14× C→S 148` (`18B`)**, nổ bom & bẫy `HELP!` không ngắt; `PopcadeA01` xác nhận 1-spawn solo.
+Chi tiết: [record r30](protocol/r30-b3-monpen01-combat-wine.md) & [record r29](protocol/r29-b2-baseball03-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -28,9 +28,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave r30):** B3 `C→S 180` sát thương/boss/kết thúc màn PvE, B4 F5 CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event sống, B1 trang bị/tháo (`519`/`566 → 235`), và 2 họ F2 cuối (`Kart`, `Bula`). Chi tiết r29 ở
-[record r29](protocol/r29-b2-baseball03-wine.md) và
-[evidence r29](evidence/content/r29-b2-baseball03-wine.json).
+**Việc hiện hành (Wave r31):** B1 trang bị/tháo thật trên `내아이템` (`519`/`566 → 235`), B3 hạ quái/boss & kết thúc màn PvE (`S→C 175`), B4 F5 CHOCO (`730`/`763`) + CustomMap vào phòng + F6 event sống, và 2 họ F2 cuối (`Kart`, `Bula`). Chi tiết r30 ở
+[record r30](protocol/r30-b3-monpen01-combat-wine.md) và
+[evidence r30](evidence/content/r30-b3-monpen01-combat-wine.json).
 
 <!-- dashboard-end -->
 
