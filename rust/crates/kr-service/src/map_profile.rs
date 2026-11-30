@@ -183,7 +183,7 @@ impl Profile {
             | (920, "Rabbit01")
             | (1045, "SnowyFields01")
             | (1143, "Zombie04") => (true, 8),
-            (192, "CAPong01") => (false, 4),
+            (192, "CAPong01") | (426, "Kart02") => (false, 4),
             (1075, "SuperFighter16") => (false, 8),
             _ => return false,
         };
@@ -353,6 +353,9 @@ mod tests {
                 "{map_code} {name}"
             );
         }
+        let mut kart = profile(426, "Kart02", 4);
+        kart.scripted = false;
+        assert!(kart.supported(), "426 Kart02");
     }
 
     #[test]
