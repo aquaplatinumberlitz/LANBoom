@@ -1,0 +1,127 @@
+{
+  "schema": "kre.r22_r25_b1_shop_wine.v1",
+  "task": "f2f3-f4-probe-r25",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r22-r25 observations from KR 00967 CA.exe for B1 F4 in-game Shop catalog readiness, TimeMgr S->C 564 fix, checksum-skip path, and paced 4-part S->C 64 streaming; purchase/MyPage authority remains next.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r25",
+    "git_head": "4fc2b8561d22e496a91d434d483efa77beccff4b",
+    "kr_service_sha256": "54e7593bfe6b52586c7e94349c02e4e823812f35fb3d1e7f8dcfa502053f02a5",
+    "related_prs": ["#980", "#981", "#982", "#983", "#984"]
+  },
+  "runs": [
+    {
+      "id": "f4-b1-shop-r22-match",
+      "wave": "r22",
+      "status": "pass_501_and_521_skipped_matching_ssi1",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985023},
+      "observed_effect": {
+        "c2s_573_bytes": 1,
+        "s2c_20_bytes": 95,
+        "c2s_501_skipped": true,
+        "c2s_521_skipped": true,
+        "c2s_746_replied_bytes": 4,
+        "c2s_523_replied_s2c_231_bytes": 12,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "f4-b1-shop-r23-match-2",
+      "wave": "r23",
+      "status": "pass_s2c_675_34_categories",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632984963},
+      "observed_effect": {
+        "c2s_746_reply_opcode": 675,
+        "s2c_675_bytes": 566,
+        "c2s_523_replied_s2c_231_bytes": 12,
+        "c2s_523_categories_bytes": 566,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "f4-b1-shop-r24-diag",
+      "wave": "r24",
+      "status": "diagnosed_timemgr_year_zero_empty_buckets",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985122},
+      "observed_effect": {
+        "c2s_746_reply_opcode": 675,
+        "s2c_675_bytes": 630,
+        "shop_flags_0x14": [8165, 1, 1, 1],
+        "shop_category_count": 5,
+        "shop_bucket_count_0x100": 0,
+        "time_mgr_systime_0x04": [0, 0, 0, 0, 0, 0, 0, 0],
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "f4-b1-shop-r25-match",
+      "wave": "r25",
+      "status": "pass_real_shop_items_rendered_via_checksum_match",
+      "flags": [
+        "F4A_ENABLE_ECONOMY=1",
+        "F4_ENABLE_SHOP_20_REPLY=1",
+        "F4_ALLOW_SHOP_521_746=1",
+        "F4_ENABLE_B4_LIVE_PROBE=1",
+        "F4_SHOP_BROWSE_PROBE=1",
+        "P113_DEFAULT_MAP=Tomb12",
+        "catalog-f1c",
+        "phase_f4_ui.py"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985146},
+      "observed_effect": {
+        "c2s_573_bytes": 1,
+        "s2c_564_bytes": 29,
+        "s2c_20_bytes": 95,
+        "c2s_501_skipped": true,
+        "c2s_521_skipped": true,
+        "c2s_746_reply_opcode": 675,
+        "s2c_675_bytes": 630,
+        "c2s_523_replied_s2c_231_bytes": 12,
+        "c2s_523_categories_bytes": 630,
+        "shop_flags_0x14": [8165, 1, 1, 1],
+        "shop_category_count": 5,
+        "shop_bucket_count_0x100": 24,
+        "time_mgr_systime_0x04": [2026, 11, 1, 30, 4, 0, 8, 0],
+        "real_items_rendered_without_placeholder": true,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "f4-b1-shop-r25-stream",
+      "wave": "r25",
+      "status": "pass_real_shop_items_rendered_via_4_part_s2c_64_stream",
+      "flags": [
+        "F4A_ENABLE_ECONOMY=1",
+        "F4_ENABLE_SHOP_20_REPLY=1",
+        "F4_ALLOW_SHOP_521_746=1",
+        "F4_ENABLE_B4_LIVE_PROBE=1",
+        "F4_SHOP_BROWSE_PROBE=1",
+        "P113_DEFAULT_MAP=Tomb12",
+        "catalog-f1c",
+        "phase_f4_ui.py"
+      ],
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4632985425},
+      "observed_effect": {
+        "c2s_573_bytes": 1,
+        "s2c_564_bytes": 29,
+        "s2c_20_bytes": 95,
+        "c2s_501_skipped": true,
+        "c2s_521_replied_s2c_64_bytes": 167531,
+        "c2s_521_parts": 4,
+        "c2s_746_reply_opcode": 675,
+        "s2c_675_bytes": 630,
+        "c2s_523_replied_s2c_231_bytes": 12,
+        "c2s_523_categories_bytes": 630,
+        "shop_flags_0x14": [8165, 1, 1, 1],
+        "shop_category_count": 5,
+        "shop_bucket_count_0x100": 24,
+        "time_mgr_systime_0x04": [2026, 11, 1, 30, 4, 2, 27, 0],
+        "real_items_rendered_without_placeholder": true,
+        "byte_bound_errors": 0,
+        "disconnects": 0
+      }
+    }
+  ]
+}
