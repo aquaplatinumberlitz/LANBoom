@@ -1,0 +1,71 @@
+{
+  "schema": "kre.r34_b4_choco730_f6553_and_b3_pve_wine.v1",
+  "task": "f2f3-f4-probe-r34",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r34d proof of all three B4 subsystems together (F5 CHOCO S->C 730/sub0 2B, F6 Stage553 S->C 553 4B, F7 CustomMap 268->666 all 4 tab pairs, Lobby/Room chat 18->28, 0 disconnects) plus r34b MonGolem01 and r34c MonSeal01 co-op PvE combat.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r34",
+    "git_head": "94e7d441ba6ee6bce64ad3389293c63968e22ec6",
+    "kr_service_sha256": "09eefba6c43a418e2bcecde59c172940eae4fdbb876bf8f9f197ba37f3a907a4",
+    "related_prs": ["#1014"]
+  },
+  "runs": [
+    {
+      "id": "r34d-b4-choco730-f6553",
+      "map": "Tomb12",
+      "window_sec": 20,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627356625},
+      "observed_effect": {
+        "tcp_frames": 193,
+        "normalized_events": 205,
+        "s2c_730_choco_sub0_count": 2,
+        "s2c_553_f6_stage_count": 2,
+        "s2c_666_custommap_subtypes": [27, 33, 28, 29],
+        "s2c_28_chat_count": 4,
+        "s2c_159_158_count": 6,
+        "s2c_170_count": 7,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r34b-f3-mongolem01-480ms",
+      "map": "MonGolem01",
+      "room_mode": 14,
+      "table_game_type": 108,
+      "window_sec": 38,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627361237},
+      "observed_effect": {
+        "tcp_frames": 300,
+        "normalized_events": 319,
+        "c2s_132_count": 16,
+        "s2c_132_relayed_count": 16,
+        "s2c_159_158_count": 4,
+        "s2c_170_count": 7,
+        "boulder_boss_interaction": true,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r34c-f3-monseal01-combat",
+      "map": "MonSeal01",
+      "room_mode": 14,
+      "table_game_type": 248,
+      "window_sec": 30,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627360482},
+      "observed_effect": {
+        "tcp_frames": 282,
+        "normalized_events": 298,
+        "c2s_132_count": 18,
+        "s2c_132_relayed_count": 18,
+        "s2c_159_158_count": 4,
+        "s2c_170_count": 6,
+        "disconnects": 0
+      }
+    }
+  ]
+}
