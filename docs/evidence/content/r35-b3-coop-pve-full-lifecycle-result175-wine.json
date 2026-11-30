@@ -1,0 +1,61 @@
+{
+  "schema": "kre-r35-b3-coop-pve-full-lifecycle-wine-v1",
+  "wave": "r35",
+  "date": "2026-12-01",
+  "prs": [1016, 1017],
+  "bundle": {
+    "tag": "f2f3-f4-probe-r35b",
+    "git_head": "4822c924959fac8ef7c48f100e8c001d97a6a461",
+    "kr_service_sha256": "d28c96952ff3bb0fc4cd9fc7a22c34ce0f867fcbab76fe5bcc78bd32f45e4b36"
+  },
+  "runs": [
+    {
+      "id": "wine-r35h-f3-mongolem01-coop-result175",
+      "map": "MonGolem01",
+      "room_mode": 14,
+      "table_game_type": 252,
+      "window_sec": 44,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "disconnects": 0,
+      "normalized_events": 230,
+      "counts": {
+        "c2s_127": 28,
+        "c2s_127_sub19": 2,
+        "c2s_132": 6,
+        "s2c_132": 6,
+        "s2c_203": 2,
+        "s2c_204": 2,
+        "s2c_170_sub19": 2,
+        "s2c_175": 2,
+        "s2c_180": 2,
+        "s2c_110": 9
+      },
+      "timeline_sec": {
+        "s2c_197": 20.10,
+        "s2c_196": 21.11,
+        "s2c_203_204": 22.10,
+        "cookieA_c2s_127_sub19": 27.77,
+        "cookieB_s2c_170_sub19": 27.86,
+        "cookieB_c2s_127_sub19": 30.11,
+        "cookieA_s2c_170_sub19": 30.20,
+        "s2c_175_all_dead": 38.17,
+        "s2c_180_return_room": 43.20
+      },
+      "returned_to_waiting_room": true
+    },
+    {
+      "id": "wine-r35g-f3-mongolem01-coop-result175",
+      "map": "MonGolem01",
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "disconnects": 0,
+      "tcp_frames": 282,
+      "c2s_132": 23,
+      "s2c_132": 23,
+      "note": "Proved CookieA direct monster death 127/19 -> 170/19 forwarded in 100ms while CookieB stayed alive (round remained Armed)."
+    }
+  ]
+}

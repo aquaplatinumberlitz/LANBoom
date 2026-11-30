@@ -10,10 +10,10 @@ Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử chec
 Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `94e7d441`; đã merge `PR #957`–`#1014`**:
 `p434`–`p435` (`#1008`–`#1009`: **hoàn tất lõi B1** Mua → Trang bị `C→S 770`+`114` → SQLite `player_equipped` → Mở lại MyPage), `p436`–`p439` (`#1010`–`#1013`: **hoàn tất 17/17 = 100% họ F2 nhiều người chơi** `Kart02` + `Bula00`), và **`p440` (`#1014`: phát opt-in F5 CHOCO `S→C 730/sub0` & F6 `S→C 553` dưới `enable_b4_live_probe`)**.
 
-**Lượt Wine r33–r34 (`f2f3-f4-probe-r33`/`r34`, `94e7d441`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B4 Đủ cả 3 phân hệ `F5`+`F6`+`F7` sống (`r34d-b4-choco730-f6553`):** `193` TCP frames, **`2× S→C 730/sub0`** (CHOCO), **`2× S→C 553`** (F6 event trong `CGameStage`), **`4× S→C 666`** (CustomMap `27/33/28/29`), `4× S→C 28` (Chat Sảnh/Phòng), `6× 159/158`, `0` ngắt.
-2. **B2 HOÀN TẤT 17/17 HỌ F2 (`r33b-f2-bula00-2`):** `Bula00` (`170` TCP, `S→C 175` `PERFECT!!`/`LOSE!!`) & B3 `MonSeal01`/`MonGolem01` (`18×`/`16× 132`, `0` ngắt).
-Chi tiết: [record r34](protocol/r34-b4-choco730-f6553-and-b3-pve-wine.md) & [record r33](protocol/r33-b2-bula00-17of17-complete-wine.md).
+**Lượt Wine r34–r35 (`f2f3-f4-probe-r34`/`r35b`, `4822c924`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B3 HOÀN TẤT VÒNG ĐỜI CO-OP PvE (`r35h-f3-mongolem01-coop-result175`):** `MonGolem01` (`2× S→C 203/204`, `6× 132`, **`2× C→S 127/19 → 2× S→C 170/19`**, **`2× S→C 175`** sau 8s grace, **`2× S→C 180`** + **`9× S→C 110`** về lại phòng chờ `MonGolem01`, `0` ngắt).
+2. **B4 Đủ cả 3 phân hệ `F5`+`F6`+`F7` sống (`r34d-b4-choco730-f6553`):** `193` TCP frames, `2× S→C 730/sub0` (CHOCO), `2× S→C 553` (F6), `4× S→C 666` (`27/33/28/29`), `4× S→C 28`, `0` ngắt; **B2 17/17 họ F2** (`Bula00`, `r33b`).
+Chi tiết: [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md) & [record r34](protocol/r34-b4-choco730-f6553-and-b3-pve-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -28,9 +28,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave r35):** Đẩy sâu 2 mục mở rộng cuối Pha B: **B3** (hạ quái/boss & kết thúc màn PvE `S→C 175`) và **B4** (CustomMap tải vào phòng / danh sách user sảnh). Chi tiết r34 ở
-[record r34](protocol/r34-b4-choco730-f6553-and-b3-pve-wine.md) và
-[evidence r34](evidence/content/r34-b4-choco730-f6553-and-b3-pve-wine.json).
+**Việc hiện hành (Wave r36):** Đẩy sâu mục mở rộng cuối **B4** (`F7` CustomMap trả entry thật trong `666/sub27` để chọn/tải map & `F5` danh sách user sảnh cho whisper sống). Chi tiết r35 ở
+[record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md) và
+[evidence r35](evidence/content/r35-b3-coop-pve-full-lifecycle-result175-wine.json).
 
 <!-- dashboard-end -->
 
