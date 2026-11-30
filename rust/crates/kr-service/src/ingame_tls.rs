@@ -182,6 +182,7 @@ pub(super) struct Resources {
     pub(super) emit_f4_profile_23: bool,
     pub(super) emit_f4_shop_20_reply: bool,
     pub(super) allow_f4_shop_521_746: bool,
+    pub(super) shop_ssi1_catalog: Option<Arc<crate::account_serving::LoadedShopSsi1Catalog>>,
     shop_probe_counts: Mutex<ShopProbeCounts>,
     pub(super) enable_b4_live_probe: bool,
     b4_probe_counts: Mutex<B4ProbeCounts>,
@@ -689,7 +690,18 @@ async fn stream(
                     f4_shop_20_count = validate_f4_shop20_request(input.body(), f4_shop_20_count)?;
                     let remain_lucci = current_account_lucci(driver, &resources).await;
                     let payload = if resources.allow_f4_shop_521_746 {
-                        catalog_ready_f4_shop20_payload(remain_lucci)?
+                        if let Some(cat) = &resources.shop_ssi1_catalog {
+                            catalog_ready_f4_shop20_payload_with(
+                                remain_lucci,
+                                cat.stringtable_checksum().unwrap_or(0),
+                                cat.packagemap_checksum().unwrap_or(
+                                    kr_wire::kr00967::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+                                ),
+                                &cat.fxstock_checksums(),
+                            )?
+                        } else {
+                            catalog_ready_f4_shop20_payload(remain_lucci)?
+                        }
                     } else {
                         minimal_f4_shop20_payload(remain_lucci)?
                     };
@@ -727,6 +739,8 @@ async fn stream(
                         SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
                         encode_empty_shop_packagemap_65, encode_empty_shop_product_406,
                         encode_empty_shop_stock_64, encode_empty_shop_stringtable_231,
+                        encode_shop_packagemap_65, encode_shop_product_406,
+                        encode_shop_stock_part_64, encode_shop_stringtable_231,
                     };
                     let body = input.body();
                     let count = resources
@@ -735,27 +749,85 @@ async fn stream(
                         .map_err(|_| io::Error::other("native F4 shop probe budget unavailable"))?
                         .observe(opcode, body)?;
                     if let Some(count) = count {
+                        let cat = resources.shop_ssi1_catalog.as_deref();
                         let event = match opcode {
-                            521 | 501 | 523 | 581 => {
+                            521 => {
+                                if let Some(cat) = cat {
+                                    let total_parts = u32::try_from(cat.fxstock_parts.len())
+                                        .map_err(|_| io::Error::other("fxstock parts overflow"))?;
+                                    let mut total_bytes = 0usize;
+                                    let mut window_bytes = 0usize;
+                                    for (idx, part) in cat.fxstock_parts.iter().enumerate() {
+                                        let payload = encode_shop_stock_part_64(
+                                            total_parts,
+                                            idx as u32,
+                                            &part.stream_bytes,
+                                        )?;
+                                        let frame_len = payload.len() + kr_wire::FRAME_OVERHEAD;
+                                        // Pace within kr-prelogin's 128 KiB/s TrafficBudget window.
+                                        if window_bytes > 0 && window_bytes + frame_len > 96 * 1024
+                                        {
+                                            tokio::time::sleep(Duration::from_millis(1050)).await;
+                                            window_bytes = 0;
+                                        }
+                                        driver
+                                            .lobby_reply(
+                                                &mut lane,
+                                                &mut send,
+                                                SHOP_STOCK_S2C_OPCODE,
+                                                &payload,
+                                            )
+                                            .await?;
+                                        total_bytes = total_bytes.saturating_add(payload.len());
+                                        window_bytes = window_bytes.saturating_add(frame_len);
+                                    }
+                                    serde_json::json!({
+                                        "event": "native_tls_f4_shop_521_replied",
+                                        "bytes": total_bytes,
+                                        "parts": total_parts,
+                                        "count": count,
+                                    })
+                                } else {
+                                    let payload = encode_empty_shop_stock_64()?;
+                                    driver
+                                        .lobby_reply(
+                                            &mut lane,
+                                            &mut send,
+                                            SHOP_STOCK_S2C_OPCODE,
+                                            &payload,
+                                        )
+                                        .await?;
+                                    serde_json::json!({
+                                        "event": "native_tls_f4_shop_521_replied",
+                                        "bytes": payload.len(),
+                                        "count": count,
+                                    })
+                                }
+                            }
+                            501 | 523 | 581 => {
                                 let (reply_opcode, payload, event_name) = match opcode {
-                                    521 => (
-                                        SHOP_STOCK_S2C_OPCODE,
-                                        encode_empty_shop_stock_64()?,
-                                        "native_tls_f4_shop_521_replied",
-                                    ),
                                     501 => (
                                         SHOP_PACKAGEMAP_S2C_OPCODE,
-                                        encode_empty_shop_packagemap_65()?,
+                                        match cat.and_then(|c| c.packagemap.as_ref()) {
+                                            Some(s) => encode_shop_packagemap_65(&s.stream_bytes)?,
+                                            None => encode_empty_shop_packagemap_65()?,
+                                        },
                                         "native_tls_f4_shop_501_replied",
                                     ),
                                     523 => (
                                         SHOP_STRINGTABLE_S2C_OPCODE,
-                                        encode_empty_shop_stringtable_231()?,
+                                        match cat.and_then(|c| c.stringtable.as_ref()) {
+                                            Some(s) => encode_shop_stringtable_231(&s.stream_bytes)?,
+                                            None => encode_empty_shop_stringtable_231()?,
+                                        },
                                         "native_tls_f4_shop_523_replied",
                                     ),
                                     581 => (
                                         SHOP_PRODUCT_S2C_OPCODE,
-                                        encode_empty_shop_product_406()?,
+                                        match cat.and_then(|c| c.product.as_ref()) {
+                                            Some(s) => encode_shop_product_406(&s.stream_bytes)?,
+                                            None => encode_empty_shop_product_406()?,
+                                        },
                                         "native_tls_f4_shop_581_replied",
                                     ),
                                     _ => unreachable!(),
@@ -1105,6 +1177,7 @@ pub(crate) async fn serve(
                     emit_f4_profile_23: accounts.is_some_and(|a| a.emit_f4_profile_23()),
                     emit_f4_shop_20_reply: accounts.is_some_and(|a| a.emit_f4_shop_20_reply()),
                     allow_f4_shop_521_746: accounts.is_some_and(|a| a.allow_f4_shop_521_746()),
+                    shop_ssi1_catalog: accounts.and_then(|a| a.shop_ssi1_catalog()),
                     shop_probe_counts: Mutex::default(),
                     enable_b4_live_probe: account_service
                         .is_some_and(AccountService::enable_b4_live_probe),
@@ -1229,10 +1302,26 @@ pub fn catalog_ready_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>>
     use kr_wire::kr00967::f4_shop_mypage::{
         KR00967_FXSTOCK_STREAM_CHECKSUMS, KR00967_PACKAGEMAP_STREAM_CHECKSUM,
     };
+    catalog_ready_f4_shop20_payload_with(
+        remain_lucci,
+        0,
+        KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+        &KR00967_FXSTOCK_STREAM_CHECKSUMS,
+    )
+}
+
+/// Build S→C 20 carrying caller-provided `stringtable`, `packagemap`, and
+/// `fxstock` `[CMemoryStream + 0x14]` checksums.
+pub fn catalog_ready_f4_shop20_payload_with(
+    remain_lucci: u32,
+    stringtable_checksum: u32,
+    packagemap_checksum: u32,
+    fxstock_checksums: &[u32],
+) -> io::Result<Vec<u8>> {
     encode_f4_shop20_payload(
         remain_lucci,
-        [0, KR00967_PACKAGEMAP_STREAM_CHECKSUM],
-        &KR00967_FXSTOCK_STREAM_CHECKSUMS,
+        [stringtable_checksum, packagemap_checksum],
+        fxstock_checksums,
     )
 }
 

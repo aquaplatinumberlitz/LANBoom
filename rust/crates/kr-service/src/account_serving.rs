@@ -164,6 +164,12 @@ pub struct Config {
     #[serde(default)]
     #[cfg(not(test))]
     pub allow_f4_shop_521_746: bool,
+    /// Optional directory of KR 00967 `ssi1` Shop cache files (`fxstock0..9.ini`,
+    /// `packagemap.ini`, `stringtable.ini`, `product.ini`) for Stage20 checksums
+    /// and paced `S->C 64/65/231/406` replies. Requires `allow_f4_shop_521_746`.
+    #[serde(default)]
+    #[cfg(not(test))]
+    pub f4_shop_ssi1_dir: Option<PathBuf>,
     /// Opt-in bounded B4 wire observation on authenticated in-game TLS.
     #[serde(default)]
     pub enable_b4_live_probe: bool,
@@ -226,6 +232,124 @@ struct LoadedSettings {
     f4_security_kits: Arc<F4SecurityKitsRuntime>,
     f3_pve_policy: Arc<F3PvePolicy>,
     f3_pve_registry: Arc<F3PveRegistry>,
+    #[cfg(not(test))]
+    shop_ssi1_catalog: Option<Arc<LoadedShopSsi1Catalog>>,
+}
+
+/// Validated KR 00967 `ssi1` Shop cache bundle loaded from `f4_shop_ssi1_dir`.
+#[derive(Clone, Debug)]
+pub(crate) struct LoadedShopSsi1Catalog {
+    pub(crate) fxstock_parts: Vec<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
+    pub(crate) packagemap: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
+    pub(crate) stringtable: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
+    pub(crate) product: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
+}
+
+impl LoadedShopSsi1Catalog {
+    #[cfg_attr(test, allow(dead_code))]
+    fn read_regular_ssi1(
+        path: &Path,
+    ) -> io::Result<Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>> {
+        let meta = match fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if meta.file_type().is_symlink()
+            || !meta.is_file()
+            || meta.len() > kr_wire::MAX_FRAME_LEN as u64
+        {
+            return Err(io::Error::other("invalid ssi1 cache file"));
+        }
+        let bytes = fs::read(path)?;
+        kr_wire::kr00967::f4_shop_mypage::parse_ssi1_stream(&bytes).map(Some)
+    }
+
+    #[cfg_attr(test, allow(dead_code))]
+    pub(crate) fn load(dir: &Path) -> io::Result<Self> {
+        use kr_wire::kr00967::f4_shop_mypage::{
+            encode_shop_packagemap_65, encode_shop_product_406, encode_shop_stock_part_64,
+            encode_shop_stringtable_231,
+        };
+        if dir.as_os_str().is_empty()
+            || dir
+                .components()
+                .any(|part| matches!(part, Component::ParentDir))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid f4_shop_ssi1_dir path",
+            ));
+        }
+        for parent in dir
+            .ancestors()
+            .skip(1)
+            .filter(|p| !p.as_os_str().is_empty())
+        {
+            let meta = fs::symlink_metadata(parent)?;
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "f4_shop_ssi1_dir parents must be directories without symlinks",
+                ));
+            }
+        }
+        let dir_meta = fs::symlink_metadata(dir)?;
+        if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+            return Err(io::Error::other(
+                "f4_shop_ssi1_dir must be a real directory",
+            ));
+        }
+        let mut fxstock_parts = Vec::new();
+        for idx in 0..10 {
+            let Some(part) = Self::read_regular_ssi1(&dir.join(format!("fxstock{idx}.ini")))?
+            else {
+                break;
+            };
+            fxstock_parts.push(part);
+        }
+        if fxstock_parts.is_empty() {
+            return Err(io::Error::other("f4_shop_ssi1_dir missing fxstock0.ini"));
+        }
+        let total_parts = u32::try_from(fxstock_parts.len())
+            .map_err(|_| io::Error::other("fxstock part count out of range"))?;
+        for (idx, part) in fxstock_parts.iter().enumerate() {
+            encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
+        }
+        let packagemap = Self::read_regular_ssi1(&dir.join("packagemap.ini"))?;
+        if let Some(stream) = &packagemap {
+            encode_shop_packagemap_65(&stream.stream_bytes)?;
+        }
+        let stringtable = Self::read_regular_ssi1(&dir.join("stringtable.ini"))?;
+        if let Some(stream) = &stringtable {
+            encode_shop_stringtable_231(&stream.stream_bytes)?;
+        }
+        let product = Self::read_regular_ssi1(&dir.join("product.ini"))?;
+        if let Some(stream) = &product {
+            encode_shop_product_406(&stream.stream_bytes)?;
+        }
+        Ok(Self {
+            fxstock_parts,
+            packagemap,
+            stringtable,
+            product,
+        })
+    }
+
+    pub(crate) fn fxstock_checksums(&self) -> Vec<u32> {
+        self.fxstock_parts
+            .iter()
+            .map(|part| part.stream_checksum)
+            .collect()
+    }
+
+    pub(crate) fn packagemap_checksum(&self) -> Option<u32> {
+        self.packagemap.as_ref().map(|part| part.stream_checksum)
+    }
+
+    pub(crate) fn stringtable_checksum(&self) -> Option<u32> {
+        self.stringtable.as_ref().map(|part| part.stream_checksum)
+    }
 }
 
 fn load_economy_profile_file(path: &Path) -> io::Result<(EconomyPolicy, ShopCatalog)> {
@@ -430,6 +554,12 @@ impl Config {
                 "allow_f4_shop_521_746 requires emit_f4_shop_20_reply and emit_f4_profile_23",
             ));
         }
+        #[cfg(not(test))]
+        if self.f4_shop_ssi1_dir.is_some() && !self.allow_f4_shop_521_746 {
+            return Err(io::Error::other(
+                "f4_shop_ssi1_dir requires allow_f4_shop_521_746",
+            ));
+        }
         if emit_f4_shop_20_reply && !emit_f4_profile_23 {
             return Err(io::Error::other(
                 "emit_f4_shop_20_reply requires emit_f4_profile_23",
@@ -556,6 +686,13 @@ impl Config {
                 .ok_or_else(|| io::Error::other("account parent missing"))?;
             platform::private_dir(parent)?;
         }
+        #[cfg(not(test))]
+        let shop_ssi1_catalog = self
+            .f4_shop_ssi1_dir
+            .as_deref()
+            .map(LoadedShopSsi1Catalog::load)
+            .transpose()?
+            .map(Arc::new);
         platform::private_file(&self.database)?;
         Ok(LoadedSettings {
             economy,
@@ -566,6 +703,8 @@ impl Config {
             f4_security_kits,
             f3_pve_policy,
             f3_pve_registry,
+            #[cfg(not(test))]
+            shop_ssi1_catalog,
         })
     }
 }
@@ -671,6 +810,8 @@ pub(crate) struct Active {
     pub(crate) emit_f4_shop_20_reply: bool,
     #[cfg(not(test))]
     allow_f4_shop_521_746: bool,
+    #[cfg(not(test))]
+    shop_ssi1_catalog: Option<Arc<LoadedShopSsi1Catalog>>,
     pub(crate) project_own291_level: bool,
     pub(crate) unlock_all_catalog: bool,
     pub(crate) web_shop: Option<crate::web_shop::WebShopAuth>,
@@ -731,6 +872,16 @@ impl Active {
         #[cfg(test)]
         {
             false
+        }
+    }
+    pub(crate) fn shop_ssi1_catalog(&self) -> Option<Arc<LoadedShopSsi1Catalog>> {
+        #[cfg(not(test))]
+        {
+            self.shop_ssi1_catalog.clone()
+        }
+        #[cfg(test)]
+        {
+            None
         }
     }
     pub(crate) fn f4_security_kits(&self) -> &Arc<F4SecurityKitsRuntime> {
@@ -1005,6 +1156,8 @@ impl Owner {
                 emit_f4_shop_20_reply: config.emit_f4_shop_20_reply,
                 #[cfg(not(test))]
                 allow_f4_shop_521_746: config.allow_f4_shop_521_746,
+                #[cfg(not(test))]
+                shop_ssi1_catalog: settings.shop_ssi1_catalog,
                 project_own291_level: config.project_own291_level,
                 unlock_all_catalog: config.unlock_all_catalog,
                 web_shop: web_shop.as_ref().map(crate::web_shop::Opened::auth),

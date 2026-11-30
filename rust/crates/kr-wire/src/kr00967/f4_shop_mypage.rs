@@ -1055,6 +1055,83 @@ pub const KR00967_FXSTOCK_STREAM_CHECKSUMS: [u32; 4] =
     [0x0432_be8b, 0xf57e_9cc9, 0xa277_f5ea, 0x15f8_57d9];
 pub const KR00967_PACKAGEMAP_STREAM_CHECKSUM: u32 = 0xfb22_5c8c;
 
+/// Adler-32 with initial seed `0` (`s1 = 0, s2 = 0`), matching `0x00405E70(0, buf, len)`
+/// used by `CA.exe` for `ssi1` file headers and `[CMemoryStream + 0x14]`.
+pub fn adler32_seed0(bytes: &[u8]) -> u32 {
+    const MOD_ADLER: u32 = 65_521;
+    let mut s1 = 0u32;
+    let mut s2 = 0u32;
+    for &b in bytes {
+        s1 = (s1 + u32::from(b)) % MOD_ADLER;
+        s2 = (s2 + s1) % MOD_ADLER;
+    }
+    (s2 << 16) | s1
+}
+
+/// Parsed KR 00967 `ssi1` Shop cache file (`b"ssi1" + u32 file_crc + CMemoryStream`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ssi1Stream {
+    pub file_crc: u32,
+    pub stream_checksum: u32,
+    pub stream_bytes: Vec<u8>,
+}
+
+/// Parse and verify a KR 00967 `ssi1` Shop cache file against its header CRC and
+/// `CMemoryStream` length (`0x18` magic + `u32 inner_len` + `inner`).
+pub fn parse_ssi1_stream(bytes: &[u8]) -> io::Result<Ssi1Stream> {
+    if bytes.len() < 14 || bytes.len() > MAX_FRAME_LEN {
+        return Err(invalid_data("ssi1 file size out of bounds"));
+    }
+    if &bytes[..4] != b"ssi1" {
+        return Err(invalid_data("invalid ssi1 magic"));
+    }
+    let file_crc = u32::from_le_bytes(
+        bytes[4..8]
+            .try_into()
+            .map_err(|_| invalid_data("ssi1 crc"))?,
+    );
+    let stream_bytes = &bytes[8..];
+    if adler32_seed0(stream_bytes) != file_crc {
+        return Err(invalid_data("ssi1 file crc mismatch"));
+    }
+    if stream_bytes[0] != 0x18 {
+        return Err(invalid_data("invalid CMemoryStream magic"));
+    }
+    let inner_len = u32::from_le_bytes(
+        stream_bytes[1..5]
+            .try_into()
+            .map_err(|_| invalid_data("CMemoryStream len"))?,
+    ) as usize;
+    if inner_len == 0 || 5usize.checked_add(inner_len) != Some(stream_bytes.len()) {
+        return Err(invalid_data("CMemoryStream inner length mismatch"));
+    }
+    let stream_checksum = adler32_seed0(&stream_bytes[5..]);
+    Ok(Ssi1Stream {
+        file_crc,
+        stream_checksum,
+        stream_bytes: stream_bytes.to_vec(),
+    })
+}
+
+/// Encode a pre-framed `CMemoryStream` buffer (`0x18` + `u32 inner_len` + `inner`)
+/// matching `CRecvPacket +0x5c`.
+pub fn encode_memory_stream_blob(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
+    if stream_bytes.len() <= 5 || stream_bytes[0] != 0x18 {
+        return Err(invalid_input("invalid CMemoryStream buffer"));
+    }
+    let inner_len = u32::from_le_bytes(
+        stream_bytes[1..5]
+            .try_into()
+            .map_err(|_| invalid_input("CMemoryStream len"))?,
+    ) as usize;
+    if 5usize.checked_add(inner_len) != Some(stream_bytes.len()) {
+        return Err(invalid_input("CMemoryStream buffer length mismatch"));
+    }
+    let mut out = Writer::default();
+    out.blob(stream_bytes)?;
+    Ok(out.0)
+}
+
 /// Encode an uncompressed `CMemoryStream` blob matching `CRecvPacket +0x5c`
 /// (`0x014EB430` -> `0x014EAB40` -> `0x014E9560`).
 pub fn encode_memory_stream_raw_blob(raw: &[u8]) -> io::Result<Vec<u8>> {
@@ -1068,9 +1145,40 @@ pub fn encode_memory_stream_raw_blob(raw: &[u8]) -> io::Result<Vec<u8>> {
     buf.extend_from_slice(&inner_len.to_le_bytes());
     buf.push(0x00);
     buf.extend_from_slice(raw);
+    encode_memory_stream_blob(&buf)
+}
+
+/// S->C 64 `fxstock` chunk carrying a real `CMemoryStream` (`0x0119BEB0`).
+pub fn encode_shop_stock_part_64(
+    total_parts: u32,
+    part_index: u32,
+    stream_bytes: &[u8],
+) -> io::Result<Vec<u8>> {
+    if total_parts == 0 || part_index >= total_parts {
+        return Err(invalid_input("invalid S->C 64 part indices"));
+    }
     let mut out = Writer::default();
-    out.blob(&buf)?;
+    out.u32(total_parts)?;
+    out.u32(part_index)?;
+    let blob = encode_memory_stream_blob(stream_bytes)?;
+    out.check_capacity(blob.len())?;
+    out.0.extend(blob);
     Ok(out.0)
+}
+
+/// S->C 65 `packagemap.ini` `CMemoryStream` payload (`0x0119C2D0`).
+pub fn encode_shop_packagemap_65(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
+    encode_memory_stream_blob(stream_bytes)
+}
+
+/// S->C 231 `stringtable.ini` `CMemoryStream` payload (`0x0119C130`).
+pub fn encode_shop_stringtable_231(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
+    encode_memory_stream_blob(stream_bytes)
+}
+
+/// S->C 406 `product.ini` `CMemoryStream` payload (`0x0119C460`).
+pub fn encode_shop_product_406(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
+    encode_memory_stream_blob(stream_bytes)
 }
 
 /// S->C 64 empty `fxstock` chunk (1 part, part 0, `u32(0)` item count).
@@ -1138,5 +1246,81 @@ mod tests {
             assert_eq!(flag, 0x00);
             assert_eq!(raw, expected_raw);
         }
+    }
+
+    fn build_ssi1(inner: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(13 + inner.len());
+        out.extend_from_slice(b"ssi1");
+        out.extend_from_slice(&[0; 4]);
+        out.push(0x18);
+        out.extend_from_slice(&(inner.len() as u32).to_le_bytes());
+        out.extend_from_slice(inner);
+        let file_crc = adler32_seed0(&out[8..]);
+        out[4..8].copy_from_slice(&file_crc.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn adler32_seed0_and_ssi1_parser_round_trip() {
+        assert_eq!(adler32_seed0(&[]), 0);
+        assert_eq!(adler32_seed0(b"abc"), (0x024a << 16) | 0x0126);
+
+        let raw_ssi1 = build_ssi1(&[0x00, 0x01, 0x02, 0x03, 0x04]);
+        let parsed = parse_ssi1_stream(&raw_ssi1).unwrap();
+        assert_eq!(parsed.stream_checksum, adler32_seed0(&[0x00, 1, 2, 3, 4]));
+        assert_eq!(parsed.stream_bytes, raw_ssi1[8..]);
+
+        let zlib_ssi1 = build_ssi1(&[0x01, 0x04, 0x00, 0x00, 0x00, 0x78, 0xda]);
+        let parsed_zlib = parse_ssi1_stream(&zlib_ssi1).unwrap();
+        assert_eq!(
+            parsed_zlib.stream_checksum,
+            adler32_seed0(&[0x01, 0x04, 0x00, 0x00, 0x00, 0x78, 0xda])
+        );
+
+        let mut bad_magic = raw_ssi1.clone();
+        bad_magic[0] = b'x';
+        assert!(parse_ssi1_stream(&bad_magic).is_err());
+
+        let mut bad_crc = raw_ssi1.clone();
+        bad_crc[4] ^= 0xff;
+        assert!(parse_ssi1_stream(&bad_crc).is_err());
+
+        assert!(parse_ssi1_stream(&build_ssi1(&[])).is_err());
+
+        let mut bad_stream = raw_ssi1;
+        bad_stream[8] = 0x19;
+        let new_crc = adler32_seed0(&bad_stream[8..]);
+        bad_stream[4..8].copy_from_slice(&new_crc.to_le_bytes());
+        assert!(parse_ssi1_stream(&bad_stream).is_err());
+    }
+
+    #[test]
+    fn real_shop_part_encoders_validate_bounds() {
+        let ssi1 = build_ssi1(&[0x00, 0x10, 0x20]);
+        let parsed = parse_ssi1_stream(&ssi1).unwrap();
+        let part0 = encode_shop_stock_part_64(2, 0, &parsed.stream_bytes).unwrap();
+        let part1 = encode_shop_stock_part_64(2, 1, &parsed.stream_bytes).unwrap();
+        let mut r0 = Reader::new(&part0).unwrap();
+        assert_eq!(r0.u32().unwrap(), 2);
+        assert_eq!(r0.u32().unwrap(), 0);
+        assert_eq!(r0.blob().unwrap(), parsed.stream_bytes);
+        r0.finish().unwrap();
+
+        let mut r1 = Reader::new(&part1).unwrap();
+        assert_eq!(r1.u32().unwrap(), 2);
+        assert_eq!(r1.u32().unwrap(), 1);
+        assert_eq!(r1.blob().unwrap(), parsed.stream_bytes);
+        r1.finish().unwrap();
+
+        assert!(encode_shop_stock_part_64(0, 0, &parsed.stream_bytes).is_err());
+        assert!(encode_shop_stock_part_64(2, 2, &parsed.stream_bytes).is_err());
+        assert_eq!(
+            encode_shop_packagemap_65(&parsed.stream_bytes).unwrap(),
+            encode_shop_stringtable_231(&parsed.stream_bytes).unwrap()
+        );
+        assert_eq!(
+            encode_shop_product_406(&parsed.stream_bytes).unwrap(),
+            encode_memory_stream_blob(&parsed.stream_bytes).unwrap()
+        );
     }
 }

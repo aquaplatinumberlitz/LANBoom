@@ -1048,6 +1048,7 @@ fn resources(client: Client) -> Arc<Resources> {
         emit_f4_profile_23: false,
         emit_f4_shop_20_reply: false,
         allow_f4_shop_521_746: false,
+        shop_ssi1_catalog: None,
         shop_probe_counts: Mutex::default(),
         enable_b4_live_probe: false,
         b4_probe_counts: Mutex::default(),
