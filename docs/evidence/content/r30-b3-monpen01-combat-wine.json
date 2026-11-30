@@ -1,0 +1,57 @@
+{
+  "schema": "kre.r30_b3_monpen01_combat_wine.v1",
+  "task": "f2f3-f4-probe-r29",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "scope": "Live Wine r30 and r30b co-op PvE combat proofs on MonPen01 (room_mode=14, table_game_type=252, 30s, F3_PVE_COMBAT_KEYS=1, 269/261 TCP frames, 0 disconnects) plus p432 (#1006) host C->S 180 MonAction relay.",
+  "provenance": {
+    "build": "KR 00967",
+    "bundle_tag": "f2f3-f4-probe-r29",
+    "git_head": "d11fb59d9588022b61400411460bd47591902e4d",
+    "kr_service_sha256": "afe5b6344770e9829b263872ba3580efcb5446fff73f6ecc9e507fa1169033fa",
+    "related_prs": ["#1006"]
+  },
+  "runs": [
+    {
+      "id": "r30-f3-monpen01-combat",
+      "map": "MonPen01",
+      "room_mode": 14,
+      "table_game_type": 252,
+      "window_sec": 30,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627360450},
+      "observed_effect": {
+        "tcp_frames": 269,
+        "normalized_events": 286,
+        "c2s_127_count": 102,
+        "c2s_142_count": 10,
+        "c2s_167_count": 6,
+        "c2s_132_count": 4,
+        "s2c_132_relayed_count": 4,
+        "disconnects": 0
+      }
+    },
+    {
+      "id": "r30b-f3-monpen01-hit",
+      "map": "MonPen01",
+      "room_mode": 14,
+      "table_game_type": 252,
+      "window_sec": 30,
+      "status": "ok",
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627359927},
+      "observed_effect": {
+        "tcp_frames": 261,
+        "normalized_events": 279,
+        "c2s_127_count": 104,
+        "c2s_142_count": 4,
+        "c2s_167_count": 2,
+        "c2s_132_count": 4,
+        "s2c_132_relayed_count": 4,
+        "s2c_170_count": 8,
+        "block_cleared_row7": true,
+        "two_client_monster_sync": true,
+        "disconnects": 0
+      }
+    }
+  ]
+}
