@@ -5082,6 +5082,8 @@ impl Session {
                             {
                                 report.decision("report_after_accepted_death", false)
                             } else {
+                                let allow_direct_death = r.rules.allow_f1e_dynamic_scripts
+                                    || next.coop_single_team_round_active();
                                 next.members
                                     .get_mut(&self.identity)
                                     .expect("current member")
@@ -5091,7 +5093,7 @@ impl Session {
                                         &report,
                                         now,
                                         last_blast,
-                                        r.rules.allow_f1e_dynamic_scripts,
+                                        allow_direct_death,
                                     )
                             }
                         };
@@ -5732,6 +5734,78 @@ mod tests {
         assert!(ops.contains(&175), "expected 175 in {ops:?}");
         assert!(ops.contains(&180), "expected 180 in {ops:?}");
         assert!(ops.contains(&110), "expected 110 in {ops:?}");
+        shared.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn coop_single_team_accepts_direct_monster_death_19_without_trap() {
+        let shared = registry_foundation_tests::empty(0x67);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.rules.result = ResultPolicy::Players;
+            runtime.rules.life = crate::rules::LifePolicy::TeamReports;
+            runtime.rules.allow_f1e_dynamic_scripts = false;
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (Template::Play196, vec![0; 7]),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.ready(b).unwrap();
+            r.model.begin(a).unwrap();
+        }
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+
+        // Build a direct monster-contact death (C->S 127 subtype=19, no prior trap=17).
+        let mut body = Vec::new();
+        for (val, width) in [
+            (19u64, Width::U8),
+            (0, Width::U8),
+            (120, Width::U16),
+            (159, Width::U16),
+            (500, Width::U32),
+            (0, Width::U32),
+            (11, Width::U32),
+        ] {
+            body.extend(kr_wire::write_uint(val, width).unwrap());
+        }
+        let mut blob = vec![0u8; 11];
+        blob[0] = 24;
+        blob[1..5].copy_from_slice(&6u32.to_le_bytes());
+        body.extend(kr_wire::kr00967::encode_bytes(&blob).unwrap());
+
+        host.packet(127, &body).unwrap();
+        assert!(
+            shared.lock().unwrap().model.members[&1]
+                .life
+                .death
+                .is_some()
+        );
+        let mut guest_ops = Vec::new();
+        while let Ok(batch) = guest.inbox.try_recv() {
+            guest_ops.extend(batch.packets.iter().map(|(_, p)| p.opcode));
+        }
+        assert!(
+            guest_ops.contains(&170),
+            "expected forwarded S->C 170 in {guest_ops:?}"
+        );
         shared.lock().unwrap().channels.clear();
     }
 
