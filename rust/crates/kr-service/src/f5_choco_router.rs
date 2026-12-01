@@ -452,3 +452,148 @@ pub fn plaza_dispatch_anchor(opcode: u16) -> Option<u32> {
         _ => return None,
     })
 }
+
+mod live_couple;
+mod live_guild;
+mod live_plaza;
+
+pub use live_couple::CoupleRingGrant;
+pub(crate) use live_couple::CoupleSessions;
+pub(crate) use live_guild::GuildSessions;
+pub use live_plaza::{PlazaConfig, PlazaHub, PlazaProjection};
+
+/// A body and its route, ready for the transport to frame and sequence.
+/// The owner resolves the recipient only against its current registrations.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct C4Delivery {
+    pub route: C4Route,
+    pub recipient: i64,
+    pub opcode: u32,
+    pub object_subtype: Option<u32>,
+    pub body: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum C4Route {
+    Primary,
+    Square,
+}
+
+impl C4Delivery {
+    pub(crate) fn packet(recipient: i64, opcode: u32, body: Vec<u8>) -> Self {
+        Self {
+            recipient,
+            opcode,
+            object_subtype: None,
+            body,
+            route: C4Route::Primary,
+        }
+    }
+
+    fn square(recipient: i64, opcode: u32, body: Vec<u8>) -> Self {
+        Self {
+            route: C4Route::Square,
+            ..Self::packet(recipient, opcode, body)
+        }
+    }
+
+    pub fn encode(&self, sequence: u32) -> std::result::Result<Vec<u8>, kr_wire::CodecError> {
+        match self.object_subtype {
+            Some(subtype) => {
+                kr_wire::kr00967::encode_object(self.opcode, subtype, &self.body, sequence)
+            }
+            None => kr_wire::kr00967::encode(self.opcode, &self.body, sequence),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum C4Error {
+    Wire,
+    Disabled,
+    InvalidTransition,
+    Full,
+    TargetUnavailable,
+    Accounts(crate::accounts::Error),
+    Bridge(crate::f5_choco_bridge::F5BridgeError),
+}
+
+impl From<std::io::Error> for C4Error {
+    fn from(_: std::io::Error) -> Self {
+        Self::Wire
+    }
+}
+
+impl From<crate::accounts::Error> for C4Error {
+    fn from(error: crate::accounts::Error) -> Self {
+        Self::Accounts(error)
+    }
+}
+
+impl From<crate::f5_choco_bridge::F5BridgeError> for C4Error {
+    fn from(error: crate::f5_choco_bridge::F5BridgeError) -> Self {
+        Self::Bridge(error)
+    }
+}
+
+pub type C4Result<T> = std::result::Result<T, C4Error>;
+
+/// Body decoding happens before a service transition. The transport chooses
+/// this dispatch only for authenticated C4 traffic; 18 also exists in rooms.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum C4GuildCommand {
+    Check(kr_wire::kr00967::GuildNameCheck),
+    Create(kr_wire::kr00967::GuildCreate),
+    Overview(kr_wire::kr00967::GuildOverviewRequest),
+    Detail(kr_wire::kr00967::GuildDetailRequest),
+    Page(kr_wire::kr00967::GuildPageRequest),
+    Search(kr_wire::kr00967::GuildSearchRequest),
+    Invite(kr_wire::kr00967::GuildInviteRequest),
+    Answer(kr_wire::kr00967::GuildInviteAnswer),
+    Join(kr_wire::kr00967::GuildJoin),
+    Quit(kr_wire::kr00967::GuildQuit),
+    Cancel(kr_wire::kr00967::GuildCancelJoin),
+}
+
+impl C4GuildCommand {
+    pub fn decode(opcode: u32, body: &[u8]) -> C4Result<Self> {
+        use kr_wire::kr00967 as w;
+        Ok(match opcode {
+            w::GuildNameCheck::OPCODE => Self::Check(w::GuildNameCheck::decode(body)?),
+            w::GuildCreate::OPCODE => Self::Create(w::GuildCreate::decode(body)?),
+            w::GuildOverviewRequest::OPCODE => {
+                Self::Overview(w::GuildOverviewRequest::decode(body)?)
+            }
+            w::GuildDetailRequest::OPCODE => Self::Detail(w::GuildDetailRequest::decode(body)?),
+            w::GuildPageRequest::OPCODE => Self::Page(w::GuildPageRequest::decode(body)?),
+            w::GuildSearchRequest::OPCODE => Self::Search(w::GuildSearchRequest::decode(body)?),
+            w::GuildInviteRequest::OPCODE => Self::Invite(w::GuildInviteRequest::decode(body)?),
+            w::GuildInviteAnswer::OPCODE => Self::Answer(w::GuildInviteAnswer::decode(body)?),
+            w::GuildJoin::OPCODE => Self::Join(w::GuildJoin::decode(body)?),
+            w::GuildQuit::OPCODE => Self::Quit(w::GuildQuit::decode(body)?),
+            w::GuildCancelJoin::OPCODE => Self::Cancel(w::GuildCancelJoin::decode(body)?),
+            _ => return Err(C4Error::Wire),
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum C4CoupleCommand {
+    Propose(kr_wire::kr00967::CouplePropose),
+    Answer(kr_wire::kr00967::CoupleAnswer),
+    Breakup(kr_wire::kr00967::CoupleBreakup),
+    RingName(kr_wire::kr00967::CoupleRingName),
+}
+
+impl C4CoupleCommand {
+    pub fn decode(opcode: u32, body: &[u8]) -> C4Result<Self> {
+        use kr_wire::kr00967 as w;
+        Ok(match opcode {
+            w::CouplePropose::OPCODE => Self::Propose(w::CouplePropose::decode(body)?),
+            w::CoupleAnswer::OPCODE => Self::Answer(w::CoupleAnswer::decode(body)?),
+            w::CoupleBreakup::OPCODE => Self::Breakup(w::CoupleBreakup::decode(body)?),
+            w::CoupleRingName::OPCODE => Self::RingName(w::CoupleRingName::decode(body)?),
+            _ => return Err(C4Error::Wire),
+        })
+    }
+}

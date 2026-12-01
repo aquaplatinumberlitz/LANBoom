@@ -6,7 +6,7 @@ use super::economy::AccountService;
 use super::{Client, Command, Error, Pending, Result};
 use crate::accounts::{
     self, ChatMuteReason, ChatPermission, FriendRequest, Guild, GuildLeaderAction, GuildMember,
-    RankingEntry, SocialMute, Store, Token,
+    RankingEntry, SocialGuildView, SocialMute, Store, Token,
 };
 use crate::choco_chat::{ChocoChatRouter, F5PlazaZone, F5SocialPolicy};
 use std::{
@@ -65,6 +65,22 @@ pub enum SocialAction {
         action: GuildLeaderAction,
     },
     GuildForPlayer,
+    GuildNameAvailable(String),
+    GuildView(Option<i64>),
+    GuildJoinEligible {
+        guild_id: i64,
+        minimum_level: u16,
+    },
+    GuildInvite {
+        target: i64,
+        guild_id: i64,
+        minimum_level: u16,
+    },
+    GuildAcceptInvite {
+        inviter: i64,
+        guild_id: i64,
+        minimum_level: u16,
+    },
     ListGuildMembers(i64),
     /// Stable ordering on unchanged data; requests do not share a snapshot.
     Ranking {
@@ -110,6 +126,7 @@ pub enum SocialReply {
     ChatPermission(ChatPermission),
     CanReceivePublicChat(bool),
     Guild(Guild),
+    GuildView(Option<SocialGuildView>),
     GuildMembers(Vec<GuildMember>),
     PlayerGuild(Option<(Guild, Vec<GuildMember>)>),
     LeadershipTransferred,
@@ -296,7 +313,9 @@ impl Client {
         action: SocialAction,
     ) -> Result<Pending<SocialReply>> {
         // Mirror the Store's raw length bound before retaining a queue entry.
-        if player < 1 || matches!(&action, SocialAction::CreateGuild(name) if name.len() > 64) {
+        if player < 1
+            || matches!(&action, SocialAction::CreateGuild(name) | SocialAction::GuildNameAvailable(name) if name.len() > 64)
+        {
             return Err(Error::InvalidInput);
         }
         let (reply, rx) = oneshot::channel();
@@ -660,6 +679,33 @@ fn execute_player(
             GuildMembers(store.list_guild_members(guild, now)?)
         }
         SocialAction::GuildForPlayer => PlayerGuild(store.guild_for_player(player, now)?),
+        SocialAction::GuildNameAvailable(name) => {
+            Changed(store.social_guild_name_available(player, &name, now)?)
+        }
+        SocialAction::GuildView(id) => GuildView(store.social_guild_view(player, id, now)?),
+        SocialAction::GuildJoinEligible {
+            guild_id,
+            minimum_level,
+        } => {
+            store.social_guild_join_eligible(player, guild_id, minimum_level, now)?;
+            Changed(true)
+        }
+        SocialAction::GuildInvite {
+            target,
+            guild_id,
+            minimum_level,
+        } => {
+            store.social_guild_invite(player, target, guild_id, minimum_level, now)?;
+            Changed(true)
+        }
+        SocialAction::GuildAcceptInvite {
+            inviter,
+            guild_id,
+            minimum_level,
+        } => {
+            store.social_guild_accept_invite(inviter, player, guild_id, minimum_level, now)?;
+            Changed(true)
+        }
         SocialAction::Ranking { offset, limit } => Ranking(store.ranking(offset, limit)?),
         SocialAction::F5PolicyStatus => {
             store.social_mute_status(player, now)?;

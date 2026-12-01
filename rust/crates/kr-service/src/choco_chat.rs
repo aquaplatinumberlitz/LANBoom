@@ -1604,6 +1604,36 @@ fn check_permission(
     }
 }
 
+/// Plaza uses the same Schema 9 moderation and literal-text rules as other
+/// public chat. The plaza owner determines the audience by square membership.
+pub(crate) fn authorize_plaza_chat(
+    store: &mut Store,
+    sender: i64,
+    text: &str,
+    now: i64,
+) -> crate::f5_choco_router::C4Result<()> {
+    let guard = |error| crate::f5_choco_bridge::F5BridgeError::from(error).into();
+    let bytes = F5Message::Utf8(text).validate().map_err(guard)?;
+    check_permission(store, sender, None, bytes, now).map_err(guard)
+}
+
+impl ChocoChatRouter {
+    pub(crate) fn update_guild_presence(
+        &mut self,
+        session: ChocoChatSession,
+        guild_id: Option<i64>,
+    ) -> Result<()> {
+        let online = self
+            .players
+            .get_mut(&session.player_id)
+            .and_then(|state| state.online.as_mut())
+            .filter(|online| online.handle == session)
+            .ok_or(Error::NotRegistered)?;
+        online.presence.guild_id = guild_id;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ChocoChatChannel::*, *};

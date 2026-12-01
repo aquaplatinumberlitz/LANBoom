@@ -1155,3 +1155,231 @@ fn parse_role(role: &str) -> rusqlite::Result<GuildRole> {
         _ => Err(rusqlite::Error::InvalidQuery),
     }
 }
+
+/// Schema 9 projection for the in-game guild tabs. No wire defaults live here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialGuildView {
+    pub guild: Guild,
+    pub master_name: String,
+    pub creation_date_text: String,
+    pub members: Vec<(GuildMember, String)>,
+}
+
+impl Store {
+    pub fn social_player(&mut self, player: i64, now: i64) -> Result<Player> {
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            tx.query_row(
+                "SELECT account_id,id,wire_id,display_name,profile_version FROM players WHERE id=?1",
+                [player],
+                |r| Ok(Player {
+                    account_id: r.get(0)?,
+                    player_id: r.get(1)?,
+                    wire_id: r.get(2)?,
+                    display_name: r.get(3)?,
+                    profile_version: r.get(4)?,
+                }),
+            ).map_err(Into::into)
+        })
+    }
+
+    pub fn social_guild_name_available(
+        &mut self,
+        player: i64,
+        name: &str,
+        now: i64,
+    ) -> Result<bool> {
+        let name = normalize_guild_name(name)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            Ok(!tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM guilds WHERE name_key=lower(?1))",
+                [name],
+                |r| r.get::<_, bool>(0),
+            )?)
+        })
+    }
+
+    /// Overview uses the actor's current membership. A keyed detail lookup
+    /// can also show another guild, for example from a pending invitation.
+    pub fn social_guild_view(
+        &mut self,
+        player: i64,
+        guild_id: Option<i64>,
+        now: i64,
+    ) -> Result<Option<SocialGuildView>> {
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let Some(id) = guild_id.or(current_guild(tx, player)?) else {
+                return Ok(None);
+            };
+            let Some((guild, master_name, creation_date_text)) = tx
+                .query_row(
+                    "SELECT g.name,g.leader_player_id,g.created_at,p.display_name,
+                        coalesce(strftime('%Y-%m-%d',g.created_at,'unixepoch'),'')
+                 FROM guilds g JOIN players p ON p.id=g.leader_player_id WHERE g.id=?1",
+                    [id],
+                    |r| {
+                        Ok((
+                            Guild {
+                                id,
+                                name: r.get(0)?,
+                                leader_player_id: r.get(1)?,
+                                created_at: r.get(2)?,
+                            },
+                            r.get(3)?,
+                            r.get(4)?,
+                        ))
+                    },
+                )
+                .optional()?
+            else {
+                return Ok(None);
+            };
+            let mut names = tx.prepare("SELECT display_name FROM players WHERE id=?1")?;
+            let members = guild_members(tx, id)?
+                .into_iter()
+                .map(|member| {
+                    let name = names.query_row([member.player_id], |r| r.get(0))?;
+                    Ok((member, name))
+                })
+                .collect::<Result<_>>()?;
+            Ok(Some(SocialGuildView {
+                guild,
+                master_name,
+                creation_date_text,
+                members,
+            }))
+        })
+    }
+
+    pub fn social_guild_join_eligible(
+        &mut self,
+        player: i64,
+        guild_id: i64,
+        minimum_level: u16,
+        now: i64,
+    ) -> Result<()> {
+        self.at(now, |tx| {
+            guild_join_eligible(tx, player, guild_id, minimum_level, now)
+        })
+    }
+
+    pub fn social_guild_invite(
+        &mut self,
+        inviter: i64,
+        target: i64,
+        guild_id: i64,
+        minimum_level: u16,
+        now: i64,
+    ) -> Result<()> {
+        self.at(now, |tx| {
+            guild_invite_eligible(tx, inviter, target, guild_id, minimum_level, now)
+        })
+    }
+
+    /// Revalidate role, blocks, eligibility and membership in the same
+    /// transaction that consumes the invitation at the service layer.
+    pub fn social_guild_accept_invite(
+        &mut self,
+        inviter: i64,
+        target: i64,
+        guild_id: i64,
+        minimum_level: u16,
+        now: i64,
+    ) -> Result<()> {
+        self.at(now, |tx| {
+            guild_invite_eligible(tx, inviter, target, guild_id, minimum_level, now)?;
+            if !insert_guild_member(tx, target, guild_id, now)? {
+                return Err(Error::Conflict);
+            }
+            Ok(())
+        })
+    }
+}
+
+fn current_guild(db: &Connection, player: i64) -> Result<Option<i64>> {
+    Ok(db
+        .query_row(
+            "SELECT guild_id FROM guild_members WHERE player_id=?1",
+            [player],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+fn guild_join_eligible(
+    db: &Connection,
+    player: i64,
+    guild_id: i64,
+    minimum_level: u16,
+    now: i64,
+) -> Result<()> {
+    active_player(db, player, now)?;
+    guild_owner(db, guild_id)?.ok_or(Error::InvalidInput)?;
+    if current_guild(db, player)?.is_some() {
+        return Err(Error::Conflict);
+    }
+    let (level, members): (i64, i64) = db.query_row(
+        "SELECT coalesce((SELECT level FROM player_profiles WHERE player_id=?1),1),
+                (SELECT count(*) FROM guild_members WHERE guild_id=?2)",
+        params![player, guild_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    if members >= GUILD_MEMBER_CAP {
+        return Err(Error::Exhausted);
+    }
+    if level < i64::from(minimum_level) {
+        return Err(Error::Conflict);
+    }
+    Ok(())
+}
+
+fn guild_invite_eligible(
+    db: &Connection,
+    inviter: i64,
+    target: i64,
+    guild_id: i64,
+    minimum_level: u16,
+    now: i64,
+) -> Result<()> {
+    distinct_players(inviter, target)?;
+    active_player(db, inviter, now)?;
+    guild_join_eligible(db, target, guild_id, minimum_level, now)?;
+    if !matches!(
+        guild_role(db, guild_id, inviter)?.as_deref(),
+        Some("leader" | "officer")
+    ) || blocked(db, inviter, target)?
+    {
+        return Err(Error::Conflict);
+    }
+    Ok(())
+}
+
+impl Store {
+    /// Resolve a wire display name to an active account. Ambiguous names
+    /// are deliberately rejected rather than choosing a recipient by ID.
+    pub fn social_player_named(&mut self, name: &str, now: i64) -> Result<Option<Player>> {
+        display_name(name)?;
+        self.at(now, |tx| {
+            let mut query = tx.prepare(
+                "SELECT p.account_id,p.id,p.wire_id,p.display_name,p.profile_version
+                 FROM players p JOIN accounts a ON a.id=p.account_id
+                 WHERE p.display_name=?1 COLLATE NOCASE AND a.disabled=0
+                 AND a.login NOT GLOB '~deleted_*'
+                 AND NOT EXISTS(SELECT 1 FROM guest_accounts g WHERE g.account_id=a.id AND g.expires_at<=?2)
+                 LIMIT 2",
+            )?;
+            let mut rows = query.query(params![name, now])?;
+            let Some(row) = rows.next()? else { return Ok(None); };
+            let player = Player {
+                account_id: row.get(0)?, player_id: row.get(1)?, wire_id: row.get(2)?,
+                display_name: row.get(3)?, profile_version: row.get(4)?,
+            };
+            if rows.next()?.is_some() {
+                return Err(Error::Conflict);
+            }
+            Ok(Some(player))
+        })
+    }
+}

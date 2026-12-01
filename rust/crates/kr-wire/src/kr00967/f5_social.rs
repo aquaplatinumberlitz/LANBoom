@@ -459,3 +459,113 @@ impl ChatServerConnectReply {
         }
     }
 }
+
+// P465/P467 body codecs. Each opcode is scoped to its direction by its type.
+macro_rules! social_record {
+    ($(#[$meta:meta])* $name:ident, $opcode:literal, {$($field:ident : $kind:ident),* $(,)?}) => {
+        $(#[$meta])*
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        pub struct $name { $(pub $field: social_type!($kind)),* }
+
+        impl $name {
+            pub const OPCODE: u32 = $opcode;
+
+            pub fn decode(body: &[u8]) -> io::Result<Self> {
+                let mut reader = Reader::new(body)?;
+                let value = Self { $($field: reader.$kind()?),* };
+                reader.finish()?;
+                Ok(value)
+            }
+
+            pub fn encode(&self) -> io::Result<Vec<u8>> {
+                let mut writer = Writer::default();
+                $(writer.$kind(&self.$field)?;)*
+                writer.finish()
+            }
+        }
+    };
+}
+
+macro_rules! social_type {
+    (text) => {
+        String
+    };
+    (flag) => {
+        bool
+    };
+    ($kind:ident) => {
+        $kind
+    };
+}
+
+#[derive(Default)]
+struct Writer(Vec<u8>);
+
+macro_rules! writer_uint {
+    ($name:ident, $width:ident) => {
+        fn $name(&mut self, value: &$name) -> io::Result<()> {
+            self.extend(&put((*value).into(), Width::$width)?)
+        }
+    };
+}
+
+impl Writer {
+    writer_uint!(u8, U8);
+    writer_uint!(u16, U16);
+    writer_uint!(u32, U32);
+    writer_uint!(u64, U64);
+
+    fn extend(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if bytes.len() > MAX_BODY - self.0.len() {
+            return Err(invalid());
+        }
+        self.0.extend_from_slice(bytes);
+        Ok(())
+    }
+
+    fn text(&mut self, value: &str) -> io::Result<()> {
+        append_text(&mut self.0, value)
+    }
+
+    fn flag(&mut self, value: &bool) -> io::Result<()> {
+        self.u8(&u8::from(*value))
+    }
+
+    fn optional_text(&mut self, value: Option<&str>) -> io::Result<()> {
+        self.flag(&value.is_some())?;
+        if let Some(value) = value {
+            self.text(value)?;
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> io::Result<Vec<u8>> {
+        Ok(self.0)
+    }
+}
+
+impl Reader<'_> {
+    fn u64(&mut self) -> io::Result<u64> {
+        uint(self.take(8)?, Width::U64)
+    }
+
+    fn flag(&mut self) -> io::Result<bool> {
+        match self.u8()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(invalid()),
+        }
+    }
+
+    fn optional_text(&mut self) -> io::Result<Option<String>> {
+        self.flag()?.then(|| self.text()).transpose()
+    }
+}
+
+mod couple;
+mod guild;
+mod plaza;
+
+pub use couple::*;
+pub use guild::*;
+pub use plaza::*;
