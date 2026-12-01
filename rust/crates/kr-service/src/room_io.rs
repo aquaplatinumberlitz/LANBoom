@@ -2126,13 +2126,19 @@ impl Runtime {
             ("stage-floor582".into(), packet(582, floor)),
             ("stage-go197".into(), self.reply(Template::Go197, None)),
         ];
-        let stage_play = vec![(
-            "stage-play196".into(),
-            packet(
-                196,
-                wire::f3_pve::stage_clear196(token, destination.map_code)?,
+        let stage_play = vec![
+            (
+                "stage-play196".into(),
+                packet(
+                    196,
+                    wire::f3_pve::stage_clear196(token, destination.map_code)?,
+                ),
             ),
-        )];
+            (
+                "stage-clock198".into(),
+                packet(198, wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0)?),
+            ),
+        ];
         let mut stage_post = vec![(
             "stage-monhost204".into(),
             f3_delegate_only_204(destination.boss_object_id, host_slot)?,
@@ -7148,10 +7154,21 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![("stage-floor582", 582), ("stage-go197", 197)]
         );
-        assert_eq!(stage2_batches[1].packets[0].1.opcode, 196);
+        assert_eq!(
+            stage2_batches[1]
+                .packets
+                .iter()
+                .map(|(l, p)| (l.as_str(), p.opcode))
+                .collect::<Vec<_>>(),
+            vec![("stage-play196", 196), ("stage-clock198", 198)]
+        );
         assert_eq!(
             stage2_batches[1].packets[0].1.payload,
             wire::f3_pve::stage_clear196(key, 501).unwrap()
+        );
+        assert_eq!(
+            stage2_batches[1].packets[1].1.payload,
+            wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0).unwrap()
         );
         assert!(stage2_batches[1].due.duration_since(due0) >= Duration::from_millis(900));
         assert_eq!(stage2_batches[2].packets[0].1.opcode, 204);

@@ -126,6 +126,12 @@ fn stage_clear_envelopes_match_the_directional_fields_in_p465() {
     assert_eq!(read_uint(&map[..1], Width::U8).unwrap(), 0);
     assert_eq!(read_uint(&map[1..5], Width::U32).unwrap(), 0x01020304);
     assert_eq!(read_uint(&map[5..7], Width::U16).unwrap(), 0x1234);
+    let clock = f3_pve::stage_clear198(0, 120_000, 30_000, 0).unwrap();
+    assert_eq!(clock.len(), 13);
+    assert_eq!(read_uint(&clock[..4], Width::U32).unwrap(), 0);
+    assert_eq!(read_uint(&clock[4..8], Width::U32).unwrap(), 120_000);
+    assert_eq!(read_uint(&clock[8..12], Width::U32).unwrap(), 30_000);
+    assert_eq!(read_uint(&clock[12..13], Width::U8).unwrap(), 0);
     assert!(f3_pve::stage_clear_ack147(&[0x5b]).is_ok());
     assert!(f3_pve::stage_clear_ack147(&[0x5a]).is_err());
     assert!(f3_pve::stage_clear_ack147(&[0x5b, 0x5a]).is_err());

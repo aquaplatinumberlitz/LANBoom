@@ -1174,6 +1174,20 @@ pub fn stage_clear196(token: u32, next_map_code: u16) -> std::io::Result<Vec<u8>
     Ok(body)
 }
 
+/// E74410 StageClear play-map clock, actor unfreeze, and script-spawn initializer.
+pub fn stage_clear198(
+    game_time_ms: u32,
+    limit_ms: u32,
+    aux_time_ms: u32,
+    flag: u8,
+) -> std::io::Result<Vec<u8>> {
+    let mut body = super::put(game_time_ms.into(), Width::U32)?;
+    body.extend(super::put(limit_ms.into(), Width::U32)?);
+    body.extend(super::put(aux_time_ms.into(), Width::U32)?);
+    body.extend(super::put(flag.into(), Width::U8)?);
+    Ok(body)
+}
+
 pub fn stage_clear_ack147(body: &[u8]) -> std::io::Result<()> {
     if body.len() != 1 || super::uint(body, Width::U8)? != 1 {
         return Err(std::io::Error::other("invalid StageClear ACK147"));
