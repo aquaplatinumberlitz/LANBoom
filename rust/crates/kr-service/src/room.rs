@@ -317,7 +317,8 @@ impl Room {
         self.allows_solo_start() && self.participants.len() == 1
     }
 
-    pub(crate) fn reset_for_next_stage(&mut self, boss_hp: u8) {
+    pub(crate) fn reset_for_next_stage(&mut self, round: u64, boss_hp: u8) {
+        self.bombs.begin(round);
         self.set_f3_boss_hp(Some(boss_hp));
         self.last_blast = None;
         self.script_events = 0;
