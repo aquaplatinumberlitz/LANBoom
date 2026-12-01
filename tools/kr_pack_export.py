@@ -28,6 +28,8 @@ G1 = ('Forest07', 'Patrit14', 'Village10', 'Camp08', 'Tomb12', 'Factory07')
 F1 = ('Camp01', 'Cemetery01', 'Cookie01', 'Desert00', 'Factory07', 'Forest02', 'Ice00',
       'Island01', 'Kfg02', 'Mine00', 'Ocean00', 'Patrit01', 'Tomb01', 'Village00', 'Xmas01')
 MAPS = tuple(dict.fromkeys((*G1, *F1, 'ExVillage01')))
+_FULL_GAME_F1E_MAPS = ('Aqua01', 'BSBigVillage10')
+FULL_GAME_MAPS = (*G1, *_FULL_GAME_F1E_MAPS)
 ITEMS = {0: 'Item/ItemBomb', 1: 'Item/ItemFire', 2: 'Item/ItemRoller', 3: 'Item/ItemShoe',
          4: 'Item/ItemPunch', 5: 'Item/ItemMaxPower', 145: 'Item/ItemNiddle'}
 # G1 đã đo 582/124/165 cho Kim cố định, giới hạn một Kim mỗi catalog.
@@ -1673,7 +1675,7 @@ def read_f3_map(levels, name, code, evidence, table):
     return profile, rules
 
 
-def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps=None):
+def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps=None, full_game=False):
     def pack(name):
         return Pack(files[name + '.idx'], files[name + '.idd'])
 
@@ -1705,7 +1707,7 @@ def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps
                                           for row in groups])
     levels = pack('FxMap')
     order = [name for name, *_ in levels.order if name.startswith('Map/')]
-    table = load_tile_table(pack('fx')) if measured or f1 or f1e or f2_maps or f3_maps else None
+    table = load_tile_table(pack('fx')) if measured or f1 or f1e or f2_maps or f3_maps or full_game else None
     for name in maps:
         entry = 'Map/' + name
         if f2_maps is not None:
@@ -1722,11 +1724,12 @@ def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps
             yield name + '.json', profile
             yield name + '.rules.json', rules
             continue
-        profile = read_map(levels, name, order.index(entry), f1=f1, f1e=f1e)
+        use_f1e = f1e or (full_game and name in _FULL_GAME_F1E_MAPS)
+        profile = read_map(levels, name, order.index(entry), f1=f1, f1e=use_f1e)
         profile['pack_items'] = {row['name']: row['kind'] for row in items}
         yield name + '.json', profile
-        if f1 or f1e:
-            yield name + '.rules.json', f1_rules(profile, table, f1e=f1e)
+        if f1 or f1e or full_game:
+            yield name + '.rules.json', f1_rules(profile, table, f1e=use_f1e)
         elif measured and name in TERRAIN_SEEDS:
             yield name + '.rules.json', terrain_for(profile, table)
 
@@ -1759,7 +1762,7 @@ def checked_cache(path, identity, pins, maps, measured, f1=False):
     return manifest
 
 
-def cache_identity(pins, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps=None):
+def cache_identity(pins, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps=None, full_game=False):
     key = dict(schema=SCHEMA, packs=pins, maps=maps, measured=measured)
     if f1e:
         key['adapter'] = F1E_ADAPTER
@@ -1769,6 +1772,8 @@ def cache_identity(pins, maps, measured, f1=False, *, f1e=False, f2_maps=None, f
         key.update(adapter=F2_ADAPTER, f2_maps=f2_maps)
     elif f3_maps is not None:
         key.update(adapter=F3_ADAPTER, f3_maps=f3_maps)
+    elif full_game:
+        key['adapter'] = 'full-game-r1'
     return sha(encode(key))
 
 
@@ -1788,7 +1793,7 @@ def verified_packs(game, pins=PACK_SHA256, pack_files=None):
 
 
 def export(game, cache, *, pins=PACK_SHA256, maps=MAPS, measured=True, f1=False, f1e=False, f2=False, f3=False,
-           pack_files=None):
+           pack_files=None, full_game=False):
     """Chỉ dùng pins khác qua API kiểm thử; catalog thử có giới hạn."""
     if f1 and f1e:
         raise ValueError('Chỉ chọn một adapter F1-a hoặc F1-e')
@@ -1796,6 +1801,10 @@ def export(game, cache, *, pins=PACK_SHA256, maps=MAPS, measured=True, f1=False,
         raise ValueError('Không dùng adapter F2 cùng F1-a hoặc F1-e')
     if f3 and (f1 or f1e or f2):
         raise ValueError('Không dùng adapter F3 cùng F1-a, F1-e hoặc F2')
+    if full_game:
+        if f1 or f1e or f2 or f3 or maps != MAPS or not measured:
+            raise ValueError('full-game dùng danh mục map riêng và không kết hợp adapter khác')
+        maps = FULL_GAME_MAPS
     if (f1 or f1e) and (not 1 <= len(maps) <= 16 or len(set(maps)) != len(maps)
                or any(not 1 <= len(name) <= 64 or not name.isascii()
                       or not all(c.isalnum() or c == '_' for c in name) for name in maps)):
@@ -1808,9 +1817,10 @@ def export(game, cache, *, pins=PACK_SHA256, maps=MAPS, measured=True, f1=False,
     cache = cache.resolve()
     if cache.is_relative_to(game):
         raise ValueError('Cache phải nằm ngoài thư mục game chỉ đọc')
-    identity = cache_identity(pins, maps, measured, f1, f1e=f1e, f2_maps=f2_maps, f3_maps=f3_maps)
+    identity = cache_identity(pins, maps, measured, f1, f1e=f1e, f2_maps=f2_maps, f3_maps=f3_maps,
+                              full_game=full_game)
     dest = cache / identity
-    with_rules = f1 or f1e or f2 or f3
+    with_rules = f1 or f1e or f2 or f3 or full_game
     with verified_packs(game, pins, pack_files) as files:
         if dest.exists() or dest.is_symlink():
             checked_cache(dest, identity, pins, maps, measured, with_rules)
@@ -1820,7 +1830,8 @@ def export(game, cache, *, pins=PACK_SHA256, maps=MAPS, measured=True, f1=False,
             temp = Path(work) / 'data'
             temp.mkdir(mode=0o700)
             hashes = {}
-            for name, value in outputs(files, maps, measured, f1, f1e=f1e, f2_maps=f2_maps, f3_maps=f3_maps):
+            for name, value in outputs(files, maps, measured, f1, f1e=f1e, f2_maps=f2_maps, f3_maps=f3_maps,
+                                       full_game=full_game):
                 data = encode(value)
                 (temp / name).write_bytes(data)
                 hashes[name] = sha(data)
@@ -1839,7 +1850,7 @@ def export(game, cache, *, pins=PACK_SHA256, maps=MAPS, measured=True, f1=False,
     return dest, False
 
 
-def prebuilt(path, *, pins=None, maps=None, measured=True):
+def prebuilt(path, *, pins=None, maps=None, measured=True, full_game=False):
     """Kiểm bản JSON xuất sẵn đi kèm repo/gói, không cần thư mục game.
 
     Bản này là đúng thư mục export mặc định (G1, F1 và ExVillage01), được phép
@@ -1851,18 +1862,34 @@ def prebuilt(path, *, pins=None, maps=None, measured=True):
     path = Path(path)
     if path.is_symlink():
         raise ValueError('Dữ liệu JSON đóng sẵn không được là symlink')
-    checked_cache(path, cache_identity(pins, maps, measured), pins, maps, measured)
+    if full_game:
+        full_game_maps(path, pins=pins, maps=maps, measured=measured)
+    else:
+        checked_cache(path, cache_identity(pins, maps, measured), pins, maps, measured)
     return path.resolve(strict=True)
 
 
-def refresh_prebuilt(game, out):
+def full_game_maps(path, *, pins=None, maps=None, measured=True):
+    """Kiểm bản full-game hoặc dùng sáu map G1 từ bản đóng sẵn mặc định."""
+    pins = PACK_SHA256 if pins is None else pins
+    maps = MAPS if maps is None else maps
+    identity = cache_identity(pins, FULL_GAME_MAPS, measured, full_game=True)
+    # Kiểm tập file và hash đầy đủ trước khi dùng bất kỳ profile nào.
+    if any((path / (name + '.json')).exists() for name in _FULL_GAME_F1E_MAPS):
+        checked_cache(path, identity, pins, FULL_GAME_MAPS, measured, f1=True)
+        return FULL_GAME_MAPS
+    checked_cache(path, cache_identity(pins, maps, measured), pins, maps, measured)
+    return G1
+
+
+def refresh_prebuilt(game, out, *, full_game=False):
     """Xuất lại dữ liệu JSON đóng sẵn từ client KR chỉ đọc (dev/build)."""
     out = Path(out)
     if out.is_symlink() or (out.exists() and not out.is_dir()):
         raise ValueError('Đích dữ liệu JSON đóng sẵn phải là thư mục thường')
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.pack-data-', dir=out.parent) as work:
-        cache, _ = export(game, Path(work) / 'cache')
+        cache, _ = export(game, Path(work) / 'cache', full_game=full_game)
         if out.exists():
             for child in out.iterdir():
                 if child.is_symlink() or not child.is_file() or child.suffix != '.json':
@@ -1873,7 +1900,7 @@ def refresh_prebuilt(game, out):
             out.mkdir()
         for source in sorted(cache.iterdir()):
             (out / source.name).write_bytes(source.read_bytes())
-    return prebuilt(out)
+    return prebuilt(out, full_game=full_game)
 
 
 def main():
@@ -1891,6 +1918,7 @@ def main():
     adapter.add_argument('--f1e-map', action='append', help='Tên map F1-e chính xác; lặp lại tối đa 16 lần')
     adapter.add_argument('--f2-map', action='append', help='Tên map F2 trong allowlist; lặp lại tối đa 16 lần')
     adapter.add_argument('--f3-map', action='append', help='Tên map F3 terrain_ready; lặp lại tối đa 16 lần')
+    adapter.add_argument('--full-game', action='store_true', help='Xuất hoặc kiểm danh mục full-game')
     args = parser.parse_args()
     if (args.check_prebuilt is None) != (args.game_dir is not None):
         parser.error('--game-dir bắt buộc khi xuất và không dùng với --check-prebuilt')
@@ -1905,14 +1933,14 @@ def main():
             print(encode(inspect_bula_maps(args.game_dir, args.inspect_bula)).decode(), end='')
             return
         if args.check_prebuilt is not None:
-            path, reused = prebuilt(args.check_prebuilt), True
+            path, reused = prebuilt(args.check_prebuilt, full_game=args.full_game), True
         elif args.prebuilt_out is not None:
-            path, reused = refresh_prebuilt(args.game_dir, args.prebuilt_out), False
+            path, reused = refresh_prebuilt(args.game_dir, args.prebuilt_out, full_game=args.full_game), False
         else:
             path, reused = export(args.game_dir, args.cache,
                                   maps=args.f1_map or args.f1e_map or args.f2_map or args.f3_map or MAPS,
                                   f1=bool(args.f1_map), f1e=bool(args.f1e_map),
-                                  f2=bool(args.f2_map), f3=bool(args.f3_map))
+                                  f2=bool(args.f2_map), f3=bool(args.f3_map), full_game=args.full_game)
     except (OSError, ValueError, KeyError, IndexError, struct.error, ET.ParseError) as exc:
         parser.exit(1, f'Không thể xuất pack KR 00967: {exc}\n')
     print(json.dumps(dict(cache=str(path), reused=reused)))
