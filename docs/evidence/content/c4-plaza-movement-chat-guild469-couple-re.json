@@ -1,0 +1,107 @@
+{
+  "schema": "kre.c4_plaza_movement_chat_guild469_couple_re.v1",
+  "task": "p467",
+  "baseline": "c57864cf (PR #1038, P465)",
+  "source": "kr_static",
+  "status": "confirmed",
+  "status_scope": "Xác nhận các primitive, thứ tự và đường dùng phía client nêu dưới đây. Cạnh server và nhãn chưa đủ bằng chứng được ghi riêng.",
+  "artifact": {
+    "build": "KR 00967",
+    "file": "kr-full.exe",
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000"
+  },
+  "method": {
+    "tools": {"pefile": "2024.8.26", "capstone": "5.0.7"},
+    "recipe": [
+      "Tính SHA-256 trên toàn bộ PE. Dùng pefile.PE với fast_load, đối chiếu OPTIONAL_HEADER.ImageBase rồi lấy byte bằng get_data(VA - ImageBase, size).",
+      "Giải x86 32 bit bằng Capstone từ đầu hàm hoặc đích nhánh đã xác thực. Khi rà E8 rel32 hay con trỏ tuyệt đối, đối chiếu lệnh và đường điều khiển ở từng điểm trước khi gán caller.",
+      "Với hai bảng dispatch, lấy byte index ở byte_table + opcode - base rồi đọc u32 LE ở jump_table + index * 4. Theo fallback và reset cursor tới dispatcher kế tiếp.",
+      "Với reader gián tiếp, theo vtable packet tới đúng primitive. Phân biệt offset trong blob với thứ tự outer; đối chiếu consumer và nhánh rẽ trước mỗi lần đọc."
+    ],
+    "runtime_runs": 0,
+    "captures": 0
+  },
+  "provenance": [
+    "docs/protocol/c2-c3-c4-room-solo-guild-plaza-wire-re.md",
+    "docs/evidence/content/c2-c3-c4-room-solo-guild-plaza-wire-re.json",
+    "docs/protocol/f5-plaza-and-messenger-wire-re.md",
+    "docs/protocol/f2-f5-f3-ida-anchors.md",
+    "docs/protocol/f4-cosmetics-visual-projection-re.md",
+    "docs/protocol/lobby-profile.md#rust-patched-room-chat",
+    "boomkr-re/docs/kr-content.md và boom-re/docs/lobby.md, docs/oc_c-square.md chỉ làm chỉ dẫn; không dùng opcode VN làm codec KR."
+  ],
+  "plaza": {
+    "spawn_496_498": {
+      "entry": "0x1132C30 → 0x1132C70",
+      "actor_replacement": "0x1132CDE–0x1132D6F nhập lại cùng reader ở 0x1132D70.",
+      "pre_accessory": ["u16 slot", "u32 player_id", "blob profile", "u8 character", "u8 character_variant", "u16 x", "u16 y", "u8 actor_state"],
+      "post_accessory": ["blob extra", "u64 lookup_key", "u32 extension_count", "blob extensions[extension_count]"],
+      "post_accessory_sites": ["0x113312A", "0x1133366", "0x11335B4", "0x1133604"],
+      "extra": {"inner": "u8 present; nếu khác 0: u8 selector,u8 count,count*(i16,u8,u8,u32,u8,i16)", "reader": ["0x113315C", "0x1375760", "0x1376000", "0x13749F0"]},
+      "lookup": {"guard": "0x48D8D0 trả 1", "consumer": "0x13BF590", "server_key_source": "unknown"},
+      "extension_inner": "u8 kind; nếu kind=1: u16 value; nếu value>0: u32 data. Các điểm gọi: 0x1133610/0x113363D/0x113365B.",
+      "pet_in_spawn": false,
+      "pet_in_503": {"gate": "0x112F848 → 0x703970 (feature 0x2F)", "tail": "u8 pet_present; nếu khác 0: blob pet", "present": ["0x112F863", "0x112F89B", "0x1405920"], "clear": "0x112F990"}
+    },
+    "route": {
+      "535": ["0xDA2A4A", "0x13AEB20", "0xDA2B11", "0x13AD9B0", "0x13AED40", "0x115B840", "0x115BE00", "0x14F4870", "0x14F4A0F"],
+      "sockets": {"primary": "+0x48", "secondary": "+0x4C", "current": "+0x3C"},
+      "secondary_hello": {"opcode": 6, "constructor": "0x13AE944", "send": "0x13AE969"},
+      "103_stage_20": ["0xD69381", "0xD75700", "0x12562F0", "0x1256170", "C→S 649 trên tuyến hiện hành"],
+      "original_order_and_103_socket": "unknown"
+    },
+    "move": {
+      "tx_654": ["0x1132560", "0x1132740", "u16 slot,u16 action,u16 x,u16 y"],
+      "tcp_send": ["0x1164D50", "0x13ADD10", "0x14EF650"],
+      "rx_500": ["0x112F210", "u16 count,count*(i16 slot,i16 action,i16 x,i16 y)", "0xB4E6F0"],
+      "rx_501": ["0x112F310", "u16 slot,u16 action,u16 x,u16 y,u8 override,[u8 state nếu override khác 0]", "0x1352D60", "0xB48100"],
+      "state_655_502": ["0x112D213", "0x112AEDF", "0x112F4D7", "0x1133710", "u16 slot,u8 state"],
+      "lobby_movement_readers": ["0x830520", "0x830640"],
+      "server_relay_status": "candidate"
+    },
+    "chat": {
+      "tx_18": ["0xD39C60", "0xD4B5B0", "0xD4B7B4", "0x13ADD60", "str text"],
+      "rx_28": ["0x112C617", "0x82AAAD", "0xD3B6F0", "0xD41DF0", "str line,u8 style"],
+      "rx_421": ["0x1131CF0", "0x833870", "str line,[str nếu marker // và đủ điều kiện],u8 tint_flag,u8 aux,u8 force"],
+      "balloon": ["0x11350F0", "0xE12E80", "0x1132164", "0x833CB3", "0xB6B700"],
+      "not_chat": {"0x1134F30": "Ghi cờ actor qua 0x1125F10.", "643/644": "Nạp ngữ cảnh khu của CLobbySquareStage."},
+      "421_relay_status": "candidate"
+    }
+  },
+  "guild": {
+    "create_618": ["0x10C5415", "str local_name,str guild_name,str password,str reserved_empty,str introduction,u32 minimum_level", "0x10C5234 dựng chuỗi rỗng", "0x10C5028–0x10C521F kiểm hai ô mật khẩu có điều kiện"],
+    "detail_469": ["0x10D1F40", "u32 guild_key,str guild_name,str master_name,str introduction,u8 is_public,u32 member_total,u16 minimum_level,str creation_date_text,u32 aux_a,u16 guild_grade,u32 aux_b,u32 member_capacity", "Điểm đọc cuối 0x10D2166."],
+    "member_dispatch": {"va": "0x10D8510", "base": 457, "byte_table": "0x10D8894", "jump_table": "0x10D885C", "entry": "0x1321256"},
+    "tab_open": {"request": [611, "0x10D8268", "u8 local_index,u32 guild_key"], "summary": [458, "0x10D8EF0", "u32 header,u8 present; nếu khác 0: u32,str,str,u8,str,u32,u16,str,u32,u8,u16,3*u32,str,u32"], "page_total": "0x10D9065 → 0x10D92E6 → 0x10D6040"},
+    "member_page": {"request": [621, "0x10D6126", "u32 guild_key,u32 page_index,u32(10)"], "reply": [464, "0x10D5B80", "u16 count,row[count]"]},
+    "member_search": {"request": [620, "0x10D6491", "u32 guild_key,str query"], "reply": [460, "0x10D5DB0", "i16 count,row[count]"]},
+    "member_row": ["str name", "u32 permission", "str aux_text", "u32 guild_points", "u8 aux_flag", "str last_connection_text"],
+    "invite_474": ["0xD769D0", "str inviter_name,str guild_name,u32 guild_key,u32 guild_aux_key,str invitee_name", "0xD76B97 định dạng câu mời, 0xD76C4A tra invitee, 0xD76C64 truyền hai khóa."],
+    "answer_633": ["0xD76AA8", "0xD76C8E", "0xD76CFA", "u8 accepted,str invitee_name,str inviter_name"]
+  },
+  "couple": {
+    "common_dispatch": {"va": "0xD68C90", "base": 2, "byte_table": "0xD6BCFC", "jump_table": "0xD6B974"},
+    "normal": {
+      "proposal": [551, "0x128DB70", "u8 local_index,u32 ring_key,str target,str message,bool has_extra,[str extra]"],
+      "incoming": [280, "0x128CC20", "u8 local_index,str proposer,str message,u8 ring_selector,bool has_extra,[str extra]"],
+      "answer": [553, "0x128D9D0", "u8 local_index,u8 accepted,bool has_extra,[str extra]"],
+      "result": [281, "0x128CE90", "u8 local_index,u8 result,str partner,str message,[u8 grade nếu result=0x11]"],
+      "other_result": [282, "0x128CB00", "u8 local_index,u8 result,str text"],
+      "projection": [279, "0x128C850", "u8 count; mỗi row: u8 state,[u8 grade,str partner nếu state khác 0],u16 notice,[str notice_text nếu notice>0]"],
+      "breakup": {"request": [559, "0x128B470", "u8 local_index"], "reply": [284, "0x128D120", "u8 local_index"]},
+      "ring_name": {"incoming": [257, "0x128D3C0", "u8,u8,str,str"], "outgoing": [552, "0x128DC40", "u8,u8,str,str"]},
+      "inventory_item": {"incoming": [640, "0xD88830", "u8,u32,u32,str"], "outgoing": [556, "0xD88AF0", "u8,u32,u32"]},
+      "inventory_refresh": [273, "0xD693E9 → 0xD72FD0", "0xD87250 đọc inventory đã nạp, không đọc gói."]
+    },
+    "days": {
+      "670": {"0": ["0x5835DF", "u32(0),blob(str32 target)"], "1": ["0x583F03", "u32(1),blob(u8(0),u32 answer,str32 peer)"], "2": ["0xD0295B", "u32(2)"]},
+      "674": {"va": "0xD7FA60", "3": "u32(3),blob(str32 inviter)", "4": "u32(4),blob(u32 result)"}
+    }
+  },
+  "ranking": {
+    "uxmatching": {"asset": "UXMatching/Bt_rank", "event": "0x106B", "sites": ["0x9EB687", "0x9EC209", "0x9EF1C0", "0xD7EB70"], "result": "Mở URL từ khóa UXMatching_WebRankURL. Không tạo gói game ở cạnh này."},
+    "main_lobby": {"status": "unknown", "next": "Xác định mã sự kiện của đúng nút Lobby ngoài UXMatching rồi truy writer hoặc helper mở URL."}
+  },
+  "limitations": ["Không xác nhận giá trị mặc định lookup_key, lịch relay, thứ tự socket của server gốc hoặc chính sách nghiệp vụ.", "Chưa nghiệm thu hai client với những codec này."]
+}
