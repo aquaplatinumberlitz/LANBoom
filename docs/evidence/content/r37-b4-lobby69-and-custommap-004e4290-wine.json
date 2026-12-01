@@ -28,6 +28,23 @@
         "s2c_553": 2,
         "s2c_730": 2
       }
+    },
+    {
+      "id": "wine-r38a-b4-lobby69-allgroups",
+      "pr": 1023,
+      "bundle_tag": "f2f3-f4-probe-r38",
+      "git_head": "817d281eafdc6b729a3dc12686a1cb9e9eed9940",
+      "kr_service_sha256": "1d1387b1beeaca5dc71afa9ce753d0147858760844f777c2dabb316f5707947f",
+      "map": "Tomb12",
+      "window_sec": 15,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "disconnects": 0,
+      "tcp_frames": 159,
+      "normalized_events": 165,
+      "lobby_user_list_rendered": ["CookieA", "CookieB"],
+      "c_user_map_buckets_populated": [12, 5996, 11980]
     }
   ],
   "static_findings": {
