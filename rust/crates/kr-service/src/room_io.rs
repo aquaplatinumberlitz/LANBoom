@@ -3082,7 +3082,7 @@ impl Session {
         }
         if r.public_key.is_some()
             && r.managed_round.is_none()
-            && !matches!(opcode, 81 | 82 | 585 | 86 | 528 | 96 | 266)
+            && !matches!(opcode, 81 | 82 | 585 | 86 | 528 | 96 | 266 | 205)
             && !(r.rules.player_choices && matches!(opcode, 92 | 95 | 97))
         {
             return Err(err("managed room selection does not yet serve gameplay"));
@@ -3909,6 +3909,60 @@ impl Session {
                             ));
                         }
                     }
+                }
+            }
+            205 if body.len() == 9 => {
+                let member = r.member(self.identity, self.connection)?;
+                let mut say = wire::PetSay205::decode(body)?;
+                let Some(pet) = member.pet.as_ref() else {
+                    return Ok(Observation::default());
+                };
+                if pet.id != u32::from(say.pet_type) {
+                    return Ok(Observation::default());
+                }
+                say.slot = u16::from(member.slot);
+                let payload = say.encode()?;
+                match (&next.phase, say.in_battle) {
+                    (Phase::Idle, 0) => {
+                        for peer in Runtime::transport_representatives(next.members.values()) {
+                            if peer.setup && peer.key.identity != member.key.identity {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        None,
+                                        0,
+                                        vec![(
+                                            "pet_say425".into(),
+                                            packet(wire::PetSay205::S2C_OPCODE, payload.clone()),
+                                        )],
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                    (Phase::Armed { round }, 1) => {
+                        for peer in Runtime::transport_representatives(next.members.values()) {
+                            if peer.key.identity != member.key.identity {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(*round),
+                                        0,
+                                        vec![(
+                                            "pet_say425".into(),
+                                            packet(wire::PetSay205::S2C_OPCODE, payload.clone()),
+                                        )],
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                    _ => return Ok(Observation::default()),
+                }
+                if effects.is_empty() {
+                    return Ok(Observation::default());
                 }
             }
             opcode if is_f3_probe_opcode(opcode) => {

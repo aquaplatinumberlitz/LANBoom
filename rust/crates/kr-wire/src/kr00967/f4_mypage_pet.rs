@@ -602,6 +602,62 @@ impl Pet428Projection {
     }
 }
 
+/// Pet speech/idle sync shared by `C->S 205` (`0xB94A10`) and `S->C 425`
+/// (`0xDE3850` waiting room / `0xE76F30` in battle).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PetSay205 {
+    pub in_battle: u8,
+    pub slot: u16,
+    pub pet_type: u16,
+    pub say_action: u16,
+    pub say_index: u16,
+}
+
+impl PetSay205 {
+    pub const C2S_OPCODE: u32 = 205;
+    pub const S2C_OPCODE: u32 = 425;
+
+    pub fn validate(&self) -> io::Result<()> {
+        if self.in_battle > 1 {
+            return Err(invalid("PetSay205 in_battle flag must be 0 or 1"));
+        }
+        Ok(())
+    }
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        if body.len() != 9 {
+            return Err(invalid("PetSay205 requires 9 wire bytes"));
+        }
+        let mut input = Reader::new(body);
+        let in_battle = input.u8()?;
+        let slot = input.u16()?;
+        let pet_type = input.u16()?;
+        let say_action = input.u16()?;
+        let say_index = input.u16()?;
+        input.finish()?;
+        let out = Self {
+            in_battle,
+            slot,
+            pet_type,
+            say_action,
+            say_index,
+        };
+        out.validate()?;
+        Ok(out)
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        self.validate()?;
+        let mut output = Writer::default();
+        output.field(u64::from(self.in_battle), Width::U8)?;
+        output.field(u64::from(self.slot), Width::U16)?;
+        output.field(u64::from(self.pet_type), Width::U16)?;
+        output.field(u64::from(self.say_action), Width::U16)?;
+        output.field(u64::from(self.say_index), Width::U16)?;
+        Ok(output.bytes)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pet291Guards {
     pub add_five_words: bool,
@@ -1275,5 +1331,38 @@ mod tests {
         let mut slice = blob.as_slice();
         assert_eq!(PetInfo::decode_blob(&mut slice, true).unwrap(), pet);
         assert!(slice.is_empty());
+    }
+
+    #[test]
+    fn pet205_round_trips_r43a_capture_and_battle_say() {
+        let captured = [0x5a, 0xa5, 0x69, 0xa5, 0x68, 0x5a, 0x96, 0xa5, 0x69];
+        let decoded = PetSay205::decode(&captured).unwrap();
+        assert_eq!(
+            decoded,
+            PetSay205 {
+                in_battle: 0,
+                slot: 0,
+                pet_type: 1,
+                say_action: 0xFFFF,
+                say_index: 0,
+            }
+        );
+        assert_eq!(decoded.encode().unwrap(), captured);
+
+        let battle = PetSay205 {
+            in_battle: 1,
+            slot: 2,
+            pet_type: 15,
+            say_action: 4,
+            say_index: 1,
+        };
+        assert_eq!(
+            PetSay205::decode(&battle.encode().unwrap()).unwrap(),
+            battle
+        );
+        assert!(PetSay205::decode(&[0x5a]).is_err());
+        assert!(
+            PetSay205::decode(&[0x58, 0xa5, 0x69, 0xa5, 0x68, 0x5a, 0x96, 0xa5, 0x69]).is_err()
+        );
     }
 }
