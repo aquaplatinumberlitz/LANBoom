@@ -176,6 +176,8 @@ pub struct Room {
     pub(crate) emit_f3_spawn_203_204: bool,
     f3_observed_frames: usize,
     f3_spawn_payload_bytes: usize,
+    f3_boss_hp: Option<u8>,
+    pub(crate) coop_victory: Option<std::time::Instant>,
     enable_f2_special_mode_authority: bool,
     f2_special: Option<f2_special::F2SpecialRound>,
     sealed_abort: bool,
@@ -206,6 +208,8 @@ impl Default for Room {
             emit_f3_spawn_203_204: false,
             f3_observed_frames: 0,
             f3_spawn_payload_bytes: 0,
+            f3_boss_hp: None,
+            coop_victory: None,
             enable_f2_special_mode_authority: false,
             f2_special: None,
             sealed_abort: false,
@@ -333,6 +337,40 @@ impl Room {
             self.f3_spawn_payload_bytes += payload_len;
         }
         Ok(frame)
+    }
+
+    /// Initialize opt-in co-op boss HP and clear any previous victory timestamp.
+    pub(crate) fn set_f3_boss_hp(&mut self, hp: Option<u8>) {
+        self.f3_boss_hp = hp;
+        self.coop_victory = None;
+    }
+
+    /// Returns the remaining opt-in co-op boss HP for tests and diagnostics.
+    #[cfg(test)]
+    pub(crate) fn f3_boss_hp(&self) -> Option<u8> {
+        self.f3_boss_hp
+    }
+
+    /// Applies bomb/flame damage to the tracked opt-in co-op boss, returning
+    /// `true` once when HP reaches zero and arms `coop_victory`.
+    pub(crate) fn damage_f3_boss(&mut self, amount: u8, now: std::time::Instant) -> bool {
+        if !(self.emit_f3_spawn_203_204
+            && self.coop_single_team_round_active()
+            && matches!(self.phase, Phase::Armed { .. })
+            && self.coop_victory.is_none())
+        {
+            return false;
+        }
+        let Some(hp) = self.f3_boss_hp.as_mut() else {
+            return false;
+        };
+        *hp = hp.saturating_sub(amount);
+        if *hp == 0 {
+            self.coop_victory = Some(now);
+            true
+        } else {
+            false
+        }
     }
     pub fn set_player_round(&mut self) {
         self.round_roster = crate::rules::RoundRoster::Players;
@@ -815,6 +853,8 @@ impl Room {
         self.script_events = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;
+        self.f3_boss_hp = None;
+        self.coop_victory = None;
         self.participants = if self.player_round() {
             self.members
                 .values()
@@ -1009,6 +1049,8 @@ impl Room {
         };
         self.bombs.finish();
         self.pickups.finish();
+        self.f3_boss_hp = None;
+        self.coop_victory = None;
         if let Some(terrain) = &mut self.terrain {
             terrain.finish();
         }

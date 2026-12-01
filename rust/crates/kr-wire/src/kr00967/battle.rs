@@ -38,6 +38,19 @@ pub fn rank175_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
 pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
     player_rank_rows(players, None, true)
 }
+/// Opt-in co-op single-team victory rank175 (every participant receives rank 1).
+pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
+    if !(2..=8).contains(&players.len()) {
+        return Err(io::Error::other(
+            "co-op victory rank requires 2..=8 players",
+        ));
+    }
+    let first_team = players[0].1;
+    if players.iter().any(|&(_, team)| team != first_team) {
+        return Err(io::Error::other("co-op victory rank requires one team"));
+    }
+    player_rank_rows(players, Some(first_team), true)
+}
 fn player_rank_rows(
     players: &[(u8, u8)],
     winner: Option<u8>,
@@ -54,11 +67,7 @@ fn player_rank_rows(
         }
         teams.insert(team);
     }
-    let min_teams = if allow_single_team && winner.is_none() {
-        1
-    } else {
-        2
-    };
+    let min_teams = if allow_single_team { 1 } else { 2 };
     if teams.len() < min_teams || winner.is_some_and(|team| !teams.contains(&team)) {
         return Err(io::Error::other(
             "rank requires two teams and a current winner",
@@ -1478,5 +1487,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn coop_victory_rank175_assigns_rank_one_to_all_coop_players() {
+        let win175 = rank175_coop_victory_players(&[(0, 0), (1, 0)]).unwrap();
+        let lose175 = rank175_coop_all_dead_players(&[(0, 0), (1, 0)]).unwrap();
+        assert_eq!(win175.len(), 302);
+        assert_eq!(win175.len(), lose175.len());
+        let stream = crate::kr00967::decode_bytes(&win175[4..]).unwrap();
+        let row0 = 6 + 16;
+        let row1 = row0 + 131;
+        assert_eq!(stream[row0], 1);
+        assert_eq!(stream[row0 + 5], 1);
+        assert_eq!(stream[row1], 1);
+        assert_eq!(stream[row1 + 5], 1);
+        assert!(rank175_coop_victory_players(&[(0, 0)]).is_err());
+        assert!(rank175_coop_victory_players(&[(0, 0), (1, 1)]).is_err());
+        assert!(rank175_coop_victory_players(&[(0, 0), (0, 0)]).is_err());
     }
 }

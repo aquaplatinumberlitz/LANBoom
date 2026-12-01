@@ -180,6 +180,7 @@ impl Profile {
             | (204, "Clover01")
             | (344, "Gumiho01")
             | (355, "Hamster01")
+            | (774, "MonWarsBBR")
             | (920, "Rabbit01")
             | (1045, "SnowyFields01")
             | (1143, "Zombie04") => (true, 8),

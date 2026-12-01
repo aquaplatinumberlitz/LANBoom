@@ -611,10 +611,10 @@ fn mon_action_body_validation_rejects_short_trailing_and_malformed_bodies() {
         );
     }
     assert_eq!(
-        validate_mon_action_body(132, &[0x97, 0xc8, 0x50, 0x91, 0xb7, 0x5d, 0xa5, 0x7d]),
+        validate_mon_action_body(132, &[0x97, 0xc8, 0x50, 0x91, 0xb7, 0x5d, 0xa5, 0x70]),
         Err(F3WireError::UnsupportedMonActionKind {
             opcode: 132,
-            kind: 20
+            kind: 25
         })
     );
     assert_eq!(
