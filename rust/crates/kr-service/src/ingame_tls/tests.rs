@@ -1218,6 +1218,25 @@ fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
         client.rx += 3;
         assert_eq!(choco_pkt.payload, vec![0x5a, 0x5a]);
 
+        // Also consume the opt-in S->C 69 lobby user list emitted right after CHOCO 730.
+        let mut ul_hdr = [0; kr_wire::HEADER_LEN];
+        tokio::time::timeout(Duration::from_secs(2), client.recv.read_exact(&mut ul_hdr))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&ul_hdr[5..9], &69u32.to_le_bytes());
+        let ul_len = u32::from_le_bytes(ul_hdr[13..17].try_into().unwrap()) as usize;
+        let mut ul_raw = ul_hdr.to_vec();
+        ul_raw.resize(kr_wire::FRAME_OVERHEAD + ul_len, 0);
+        client.recv.read_exact(&mut ul_raw[37..]).await.unwrap();
+        let ul_pkt = kr_wire::decode(&ul_raw, client.rx).unwrap();
+        client.rx += 3;
+        assert_eq!(ul_pkt.opcode, 69);
+        assert_eq!(
+            ul_pkt.payload,
+            kr_wire::kr00967::lobby_user_list69(&[(b"CookieA", 1), (b"CookieB", 1)]).unwrap()
+        );
+
         let req_body = [0x96, 0xca, 0x53, 0x95, 0x5a];
         for (req_sub, expected_sub) in [(9u32, 27u32), (10u32, 28u32)] {
             let frame = encode_object(268, req_sub, &req_body, client.tx).unwrap();

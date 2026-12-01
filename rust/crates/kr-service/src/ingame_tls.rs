@@ -1120,6 +1120,7 @@ async fn stream(
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
                 emit_b4_choco_730_ready(driver, &mut lane, &mut send, &resources).await?;
+                emit_b4_lobby_user_list_69(driver, &mut lane, &mut send, &resources).await?;
                 room.admitted(&catalog, driver, &resources)?;
                 let _ = resources
                     .events
@@ -1905,6 +1906,28 @@ async fn emit_b4_choco_730_ready(
         "event": "native_tls_b4_f5_choco_730_emitted",
         "opcode": kr_wire::kr00967::f5_choco_commands::CHOCO_PACKET_TYPE,
         "subtype": 0,
+        "bytes": body.len(),
+    }));
+    Ok(())
+}
+
+/// Emit opt-in `S->C 69` (`CUserMap::OnUserList`, `0x00D2F670`) on lobby entry when
+/// `enable_b4_live_probe` is active so the `일반` lobby user list is populated.
+async fn emit_b4_lobby_user_list_69(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+) -> io::Result<()> {
+    if !resources.enable_b4_live_probe {
+        return Ok(());
+    }
+    let body = kr_wire::kr00967::lobby_user_list69(&[(b"CookieA", 1), (b"CookieB", 1)])?;
+    driver.lobby_reply(lane, send, 69, &body).await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_b4_lobby_user_list_69_sent",
+        "opcode": 69,
+        "users": 2,
         "bytes": body.len(),
     }));
     Ok(())
