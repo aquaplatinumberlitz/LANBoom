@@ -156,6 +156,38 @@ pub enum Phase {
         refreshed: BTreeSet<Membership>,
     },
 }
+/// Waiting-room settings travel with the cloned model so membership changes
+/// and recipient queue reservations can commit together.
+#[derive(Clone, Default)]
+pub(crate) struct WaitingRoom {
+    pub mode: Option<u8>,
+    pub password: Vec<u8>,
+    pub closed: u16,
+    pub ai_slot: Option<u8>,
+    pub vote: Option<KickVote>,
+    pub random_map: bool,
+    pub no_items: bool,
+    pub listing_changes: Option<tokio::sync::watch::Sender<u64>>,
+}
+
+impl std::fmt::Debug for WaitingRoom {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WaitingRoom")
+            .field("mode", &self.mode)
+            .field("closed", &self.closed)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct KickVote {
+    pub target: Membership,
+    pub electorate: BTreeSet<Membership>,
+    pub yes: BTreeSet<Membership>,
+    pub answered: BTreeSet<Membership>,
+    pub deadline: std::time::Instant,
+}
+
 #[derive(Clone, Debug)]
 pub struct Room {
     pub members: BTreeMap<PlayerId, Member>,
@@ -173,6 +205,11 @@ pub struct Room {
     allocation: SlotAllocation,
     fixed_teams: Vec<u8>,
     pub(crate) allow_coop_single_team_start: bool,
+    solo_mode: Option<u8>,
+    pub(crate) free_multi_team: bool,
+    pub(crate) waiting: WaitingRoom,
+    pub(crate) stage_maps: std::sync::Arc<[crate::f3_stage_progression::StageClearMap]>,
+    pub(crate) stage_clear: Option<crate::f3_stage_progression::StageClearRun>,
     pub(crate) emit_f3_monhost_132: bool,
     pub(crate) emit_f3_spawn_203_204: bool,
     f3_observed_frames: usize,
@@ -205,6 +242,11 @@ impl Default for Room {
             allocation: SlotAllocation::LegacyIdentity,
             fixed_teams: vec![0, 1],
             allow_coop_single_team_start: false,
+            solo_mode: None,
+            free_multi_team: false,
+            waiting: WaitingRoom::default(),
+            stage_maps: Default::default(),
+            stage_clear: None,
             emit_f3_monhost_132: false,
             emit_f3_spawn_203_204: false,
             f3_observed_frames: 0,
@@ -251,6 +293,93 @@ impl Room {
     pub(crate) fn capacity(&self) -> usize {
         self.capacity
     }
+    /// Opt into an eligible solo mode on a pristine player room. Tutorial
+    /// additionally requires the caller to supply a verified 1/1 map game type.
+    pub fn set_solo_start_mode(&mut self, mode: u8, game_type: Option<u16>) -> io::Result<()> {
+        if !self.player_round()
+            || self.phase != Phase::Idle
+            || !self.members.is_empty()
+            || !kr_wire::kr00967::is_solo_start_room_mode(mode)
+            || game_type.is_some_and(|ty| matches!(ty, 137 | 158 | 159 | 175 | 243))
+            || (mode == 15 && !game_type.is_some_and(kr_wire::kr00967::is_solo_game_type))
+        {
+            return Err(io::Error::other("invalid solo start policy"));
+        }
+        self.solo_mode = Some(mode);
+        Ok(())
+    }
+
+    pub(crate) fn allows_solo_start(&self) -> bool {
+        self.solo_mode.is_some()
+    }
+
+    pub(crate) fn solo_round(&self) -> bool {
+        self.allows_solo_start() && self.participants.len() == 1
+    }
+
+    pub(crate) fn reset_for_next_stage(&mut self, boss_hp: u8) {
+        self.set_f3_boss_hp(Some(boss_hp));
+        self.last_blast = None;
+        self.script_events = 0;
+        self.f3_observed_frames = 0;
+        self.f3_spawn_payload_bytes = 0;
+        for member in self.members.values_mut() {
+            member.life.begin();
+            member.punch = false;
+            member.shoe = false;
+        }
+    }
+
+    pub(crate) fn slot_available(&self, slot: u8) -> bool {
+        usize::from(slot) < self.capacity
+            && self.waiting.closed & (1 << slot) == 0
+            && self.waiting.ai_slot != Some(slot)
+            && !self.members.values().any(|m| m.slot == slot)
+    }
+
+    pub(crate) fn host_utility(&self, key: Membership) -> io::Result<()> {
+        if self.phase != Phase::Idle
+            || !self.current(key)
+            || self.host != Some(key.identity)
+            || !self.members[&key.identity].setup
+            || self.sealed_abort
+        {
+            return Err(io::Error::other("room utility requires a loaded idle host"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn set_slot_enabled(
+        &mut self,
+        key: Membership,
+        slot: u8,
+        enabled: bool,
+    ) -> io::Result<()> {
+        self.host_utility(key)?;
+        if usize::from(slot) >= self.capacity
+            || self.waiting.ai_slot == Some(slot)
+            || self.members.values().any(|m| m.slot == slot)
+        {
+            return Err(io::Error::other(
+                "slot toggle requires an unoccupied room slot",
+            ));
+        }
+        if enabled {
+            self.waiting.closed &= !(1 << slot);
+        } else {
+            self.waiting.closed |= 1 << slot;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn balanced_free_buckets(&self) -> bool {
+        let mut buckets = BTreeMap::<_, usize>::new();
+        for member in self.members.values() {
+            *buckets.entry(member.team).or_default() += 1;
+        }
+        buckets.len() >= 2 && buckets.values().all(|n| Some(n) == buckets.values().next())
+    }
+
     pub fn set_allow_coop_single_team_start(&mut self, allow: bool) {
         self.allow_coop_single_team_start = allow;
     }
@@ -432,14 +561,16 @@ impl Room {
                                 })
                             })
                     } else {
-                        (2..=self.capacity).contains(&self.members.len())
+                        ((if self.allows_solo_start() { 1 } else { 2 })..=self.capacity)
+                            .contains(&self.members.len())
                             && self
                                 .members
                                 .values()
                                 .map(|member| member.team)
                                 .collect::<BTreeSet<_>>()
                                 .len()
-                                >= if self.allow_coop_single_team_start {
+                                >= if self.allow_coop_single_team_start || self.allows_solo_start()
+                                {
                                     1
                                 } else {
                                     2
@@ -514,15 +645,27 @@ impl Room {
         zero > 0 && zero == one && zero + one == self.round_size()
     }
     pub(crate) fn coop_single_team_round_active(&self) -> bool {
-        if !(self.allow_coop_single_team_start && self.player_round()) {
+        if !self.player_round() || !(self.allow_coop_single_team_start || self.allows_solo_start())
+        {
             return false;
         }
-        // Keep single-team co-op rounds shielded from two-team PvP outcome checks
-        // even after a co-op participant dies or departs mid-round.
-        if !self.participants.is_empty() {
-            return self.participants.values().all(|p| p.member.team == 0);
+        // The initial participants remain the authority after one dies or leaves.
+        let mut teams = if self.participants.is_empty() {
+            self.members.values().map(|m| m.team).collect::<Vec<_>>()
+        } else {
+            self.participants.values().map(|p| p.member.team).collect()
         }
-        self.members.len() >= 2 && self.members.values().all(|member| member.team == 0)
+        .into_iter();
+        let Some(team) = teams.next() else {
+            return false;
+        };
+        if self.allows_solo_start() {
+            teams.all(|other| other == team)
+        } else {
+            team == 0
+                && (self.participants.len() >= 2 || self.members.len() >= 2)
+                && teams.all(|other| other == 0)
+        }
     }
 
     pub fn current(&self, key: Membership) -> bool {
@@ -610,16 +753,11 @@ impl Room {
                 .filter(|slot| (*slot as usize) < self.capacity)
                 .map(|slot| slot as u8),
             SlotAllocation::FirstVacant => (0..self.capacity)
-                .find(|slot| {
-                    !self
-                        .members
-                        .values()
-                        .any(|member| usize::from(member.slot) == *slot)
-                })
+                .find(|&slot| self.slot_available(slot as u8))
                 .map(|slot| slot as u8),
         }
         .ok_or_else(|| io::Error::other("no eligible room slot"))?;
-        if self.members.values().any(|member| member.slot == slot) {
+        if !self.slot_available(slot) {
             return Err(io::Error::other("room slot already occupied"));
         }
         let visit = self
@@ -632,6 +770,7 @@ impl Room {
             visit,
         };
         self.visit = visit;
+        self.waiting.vote = None;
         self.members.insert(
             identity,
             Member {
@@ -748,7 +887,9 @@ impl Room {
             // Catalog. The room model only enforces the KR wire range so F1
             // pack keys can flow through selection and Start121.
             || character.is_some_and(|value| value > 0x1fff)
-            || team.is_some_and(|value| !matches!(value, 0 | 1 | 3 | 5 | 6 | 7))
+            || team.is_some_and(|value| {
+                if self.free_multi_team { value > 15 } else { !matches!(value, 0 | 1 | 3 | 5 | 6 | 7) }
+            })
             || character.is_some() == team.is_some()
         {
             return Err(io::Error::other("unsupported or stale room choice"));
@@ -782,6 +923,8 @@ impl Room {
             }
         }
         self.members.remove(&key.identity);
+        self.waiting.vote = None;
+        self.stage_clear = None;
         if self.host == Some(key.identity) {
             self.host = self
                 .members
@@ -879,6 +1022,8 @@ impl Room {
             terrain.begin(round);
         }
         self.bomb_capacity = crate::rules::default_bomb_capacity(self.capacity);
+        self.waiting.vote = None;
+        self.stage_clear = None;
         self.phase = Phase::Loading {
             round,
             roster,
@@ -944,6 +1089,13 @@ impl Room {
         }
         for participant in self.participants.values_mut() {
             participant.pending.remove(&key);
+        }
+        if self
+            .stage_clear
+            .as_ref()
+            .is_some_and(|stage| stage.pending.is_some())
+        {
+            self.stage_clear = None;
         }
         let participant = self
             .participants

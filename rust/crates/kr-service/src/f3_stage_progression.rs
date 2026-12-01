@@ -790,3 +790,61 @@ mod tests {
         assert_eq!(engine.advance(), Err(ProgressionError::InvalidTransition));
     }
 }
+
+/// Explicit map/authority inputs for the room adapter. A map ID alone does not
+/// identify a boss or prove a StageClear sequence.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StageClearMap {
+    pub map_code: u16,
+    pub boss_object_id: u16,
+    pub boss_hp: u8,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct StageClearRun {
+    pub round: u64,
+    pub index: usize,
+    pub pending: Option<StageClearBarrier>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct StageClearBarrier {
+    waiting: std::collections::BTreeSet<crate::room::Membership>,
+    delivered: std::collections::BTreeSet<crate::room::Membership>,
+    deadline: std::time::Instant,
+}
+
+impl StageClearBarrier {
+    pub(crate) fn new(
+        roster: impl IntoIterator<Item = crate::room::Membership>,
+        now: std::time::Instant,
+    ) -> Self {
+        Self {
+            waiting: roster.into_iter().collect(),
+            delivered: Default::default(),
+            deadline: now + std::time::Duration::from_secs(15),
+        }
+    }
+
+    pub(crate) fn expired(&self, now: std::time::Instant) -> bool {
+        now >= self.deadline
+    }
+
+    pub(crate) fn delivered(&mut self, member: crate::room::Membership) {
+        if self.waiting.contains(&member) {
+            self.delivered.insert(member);
+        }
+    }
+
+    pub(crate) fn acknowledge(
+        &mut self,
+        member: crate::room::Membership,
+        now: std::time::Instant,
+    ) -> Result<bool, ProgressionError> {
+        if self.expired(now) || !self.delivered.remove(&member) || !self.waiting.remove(&member) {
+            return Err(ProgressionError::InvalidTransition);
+        }
+        Ok(self.waiting.is_empty())
+    }
+}
