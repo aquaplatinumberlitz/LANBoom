@@ -526,3 +526,181 @@ mod tests {
         );
     }
 }
+
+/// C→S routes whose writer is traced in p466. No request confers reward
+/// authority. Attendance and LuckyCard have no verified response opcode.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SeasonalRequest {
+    CAPass(SeasonalBuffer),
+    MagicMarket(SeasonalBuffer),
+    MagicBookOpen {
+        profile: u8,
+        context: u8,
+    },
+    MagicBookQuery {
+        arg: u16,
+        context: u8,
+    },
+    MagicBookFilter {
+        name: Vec<u8>,
+        arg: u16,
+        context: u8,
+        keys: Vec<u32>,
+    },
+    FishingStart {
+        args: [u32; 9],
+    },
+    FishingActor {
+        action: FishingAction,
+        actor_key: u32,
+    },
+    Attendance {
+        arg: u8,
+    },
+    LuckyCard {
+        value: u8,
+    },
+}
+
+use super::{
+    f4_shop_mypage::{Reader, Writer},
+    f6_events::{SeasonalBuffer, SeasonalBufferRoute},
+};
+use std::io;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FishingAction {
+    Tag1,
+    Tag2,
+}
+
+impl SeasonalRequest {
+    pub const fn opcode(&self) -> u32 {
+        match self {
+            Self::CAPass(_) => 668,
+            Self::MagicMarket(_) => 667,
+            Self::MagicBookOpen { .. } => 576,
+            Self::MagicBookQuery { .. } => 607,
+            Self::MagicBookFilter { .. } => 608,
+            Self::FishingStart { .. } | Self::FishingActor { .. } => 664,
+            Self::Attendance { .. } => 549,
+            Self::LuckyCard { .. } => 216,
+        }
+    }
+
+    pub const fn recognizes(opcode: u32) -> bool {
+        matches!(opcode, 668 | 667 | 576 | 607 | 608 | 664 | 549 | 216)
+    }
+
+    pub fn decode(opcode: u32, body: &[u8]) -> io::Result<Self> {
+        use SeasonalBufferRoute::{CAPassRequest, MagicMarketRequest};
+        let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid seasonal request");
+        let mut input = Reader::new(body)?;
+        let request = match opcode {
+            668 => return SeasonalBuffer::decode(CAPassRequest, body).map(Self::CAPass),
+            667 => return SeasonalBuffer::decode(MagicMarketRequest, body).map(Self::MagicMarket),
+            576 => Self::MagicBookOpen {
+                profile: input.u8()?,
+                context: input.u8()?,
+            },
+            607 => Self::MagicBookQuery {
+                arg: input.u16()?,
+                context: input.u8()?,
+            },
+            608 => Self::MagicBookFilter {
+                name: input.string()?,
+                arg: input.u16()?,
+                context: input.u8()?,
+                keys: input.list32(4, Reader::u32)?,
+            },
+            664 => match input.u32()? {
+                0 => Self::FishingStart {
+                    args: input.array(Reader::u32)?,
+                },
+                tag @ (1 | 2) => Self::FishingActor {
+                    action: if tag == 1 {
+                        FishingAction::Tag1
+                    } else {
+                        FishingAction::Tag2
+                    },
+                    actor_key: input.u32()?,
+                },
+                _ => return Err(invalid()),
+            },
+            549 => {
+                if input.u8()? != 1 {
+                    return Err(invalid());
+                }
+                let arg = input.u8()?;
+                if input.u8()? != 0 {
+                    return Err(invalid());
+                }
+                Self::Attendance { arg }
+            }
+            216 => {
+                let value = input.u8()?;
+                if input.u8()? != value {
+                    return Err(invalid());
+                }
+                Self::LuckyCard { value }
+            }
+            _ => return Err(invalid()),
+        };
+        input.finish()?;
+        Ok(request)
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        use SeasonalBufferRoute::{CAPassRequest, MagicMarketRequest};
+        let mut out = Writer::default();
+        match self {
+            Self::CAPass(packet) => return packet.encode(CAPassRequest),
+            Self::MagicMarket(packet) => return packet.encode(MagicMarketRequest),
+            Self::MagicBookOpen { profile, context } => {
+                out.u8(*profile)?;
+                out.u8(*context)?;
+            }
+            Self::MagicBookQuery { arg, context } => {
+                out.u16(*arg)?;
+                out.u8(*context)?;
+            }
+            Self::MagicBookFilter {
+                name,
+                arg,
+                context,
+                keys,
+            } => {
+                out.string(name)?;
+                out.u16(*arg)?;
+                out.u8(*context)?;
+                out.count32(keys.len())?;
+                for &key in keys {
+                    out.u32(key)?;
+                }
+            }
+            Self::FishingStart { args } => {
+                out.u32(0)?;
+                for &arg in args {
+                    out.u32(arg)?;
+                }
+            }
+            Self::FishingActor { action, actor_key } => {
+                out.u32(match action {
+                    FishingAction::Tag1 => 1,
+                    FishingAction::Tag2 => 2,
+                })?;
+                out.u32(*actor_key)?;
+            }
+            Self::Attendance { arg } => {
+                out.u8(1)?;
+                out.u8(*arg)?;
+                out.u8(0)?;
+            }
+            Self::LuckyCard { value } => {
+                out.u8(*value)?;
+                out.u8(*value)?;
+            }
+        }
+        Ok(out.0)
+    }
+}

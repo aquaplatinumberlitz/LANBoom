@@ -18,17 +18,17 @@ fn invalid_input(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
 
-struct Reader<'a>(&'a [u8]);
+pub(super) struct Reader<'a>(pub(super) &'a [u8]);
 
 impl<'a> Reader<'a> {
-    fn new(body: &'a [u8]) -> io::Result<Self> {
+    pub(super) fn new(body: &'a [u8]) -> io::Result<Self> {
         if body.len() > MAX_BODY {
             return Err(invalid_data("Shop/MyPage body too large"));
         }
         Ok(Self(body))
     }
 
-    fn take(&mut self, len: usize) -> io::Result<&'a [u8]> {
+    pub(super) fn take(&mut self, len: usize) -> io::Result<&'a [u8]> {
         let (field, rest) = self
             .0
             .split_at_checked(len)
@@ -37,23 +37,23 @@ impl<'a> Reader<'a> {
         Ok(field)
     }
 
-    fn u8(&mut self) -> io::Result<u8> {
+    pub(super) fn u8(&mut self) -> io::Result<u8> {
         Ok(uint(self.take(1)?, Width::U8)? as u8)
     }
 
-    fn u16(&mut self) -> io::Result<u16> {
+    pub(super) fn u16(&mut self) -> io::Result<u16> {
         Ok(uint(self.take(2)?, Width::U16)? as u16)
     }
 
-    fn u32(&mut self) -> io::Result<u32> {
+    pub(super) fn u32(&mut self) -> io::Result<u32> {
         Ok(uint(self.take(4)?, Width::U32)? as u32)
     }
 
-    fn u64(&mut self) -> io::Result<u64> {
+    pub(super) fn u64(&mut self) -> io::Result<u64> {
         uint(self.take(8)?, Width::U64)
     }
 
-    fn bool(&mut self) -> io::Result<bool> {
+    pub(super) fn bool(&mut self) -> io::Result<bool> {
         Ok(self.u8()? != 0)
     }
 
@@ -64,21 +64,21 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    fn string(&mut self) -> io::Result<Vec<u8>> {
+    pub(super) fn string(&mut self) -> io::Result<Vec<u8>> {
         let len = usize::from(self.u16()?);
         decode_bytes(self.take(len)?)
     }
 
-    fn count32(&mut self) -> io::Result<usize> {
+    pub(super) fn count32(&mut self) -> io::Result<usize> {
         usize::try_from(self.u32()?).map_err(|_| invalid_data("u32 length exceeds usize"))
     }
 
-    fn blob(&mut self) -> io::Result<Vec<u8>> {
+    pub(super) fn blob(&mut self) -> io::Result<Vec<u8>> {
         let len = self.count32()?;
         decode_bytes(self.take(len)?)
     }
 
-    fn array<T: Default, const N: usize>(
+    pub(super) fn array<T: Default, const N: usize>(
         &mut self,
         mut read: impl FnMut(&mut Self) -> io::Result<T>,
     ) -> io::Result<[T; N]> {
@@ -89,7 +89,7 @@ impl<'a> Reader<'a> {
         Ok(values)
     }
 
-    fn list<T>(
+    pub(super) fn list<T>(
         &mut self,
         count: usize,
         min_entry_len: usize,
@@ -101,7 +101,7 @@ impl<'a> Reader<'a> {
         (0..count).map(|_| read(self)).collect()
     }
 
-    fn list8<T>(
+    pub(super) fn list8<T>(
         &mut self,
         min_entry_len: usize,
         read: impl FnMut(&mut Self) -> io::Result<T>,
@@ -110,7 +110,7 @@ impl<'a> Reader<'a> {
         self.list(count, min_entry_len, read)
     }
 
-    fn list32<T>(
+    pub(super) fn list32<T>(
         &mut self,
         min_entry_len: usize,
         read: impl FnMut(&mut Self) -> io::Result<T>,
@@ -127,7 +127,7 @@ impl<'a> Reader<'a> {
         present.then(|| read(self)).transpose()
     }
 
-    fn finish(self) -> io::Result<()> {
+    pub(super) fn finish(self) -> io::Result<()> {
         if !self.0.is_empty() {
             return Err(invalid_data("trailing Shop/MyPage bytes"));
         }
@@ -136,7 +136,7 @@ impl<'a> Reader<'a> {
 }
 
 #[derive(Default)]
-struct Writer(Vec<u8>);
+pub(super) struct Writer(pub(super) Vec<u8>);
 
 impl Writer {
     fn field(&mut self, value: u64, width: Width) -> io::Result<()> {
@@ -146,51 +146,51 @@ impl Writer {
         Ok(())
     }
 
-    fn check_capacity(&self, len: usize) -> io::Result<()> {
+    pub(super) fn check_capacity(&self, len: usize) -> io::Result<()> {
         if len > MAX_BODY - self.0.len() {
             return Err(invalid_input("Shop/MyPage body too large"));
         }
         Ok(())
     }
 
-    fn u8(&mut self, value: u8) -> io::Result<()> {
+    pub(super) fn u8(&mut self, value: u8) -> io::Result<()> {
         self.field(value.into(), Width::U8)
     }
 
-    fn u16(&mut self, value: u16) -> io::Result<()> {
+    pub(super) fn u16(&mut self, value: u16) -> io::Result<()> {
         self.field(value.into(), Width::U16)
     }
 
-    fn u32(&mut self, value: u32) -> io::Result<()> {
+    pub(super) fn u32(&mut self, value: u32) -> io::Result<()> {
         self.field(value.into(), Width::U32)
     }
 
-    fn u64(&mut self, value: u64) -> io::Result<()> {
+    pub(super) fn u64(&mut self, value: u64) -> io::Result<()> {
         self.field(value, Width::U64)
     }
 
-    fn string(&mut self, bytes: &[u8]) -> io::Result<()> {
+    pub(super) fn string(&mut self, bytes: &[u8]) -> io::Result<()> {
         let len = u16::try_from(bytes.len()).map_err(|_| invalid_input("string too long"))?;
         self.u16(len)?;
         self.chunked_bytes(bytes)
     }
 
-    fn count32(&mut self, count: usize) -> io::Result<()> {
+    pub(super) fn count32(&mut self, count: usize) -> io::Result<()> {
         let count = u32::try_from(count).map_err(|_| invalid_input("count exceeds u32"))?;
         self.u32(count)
     }
 
-    fn count8(&mut self, count: usize) -> io::Result<()> {
+    pub(super) fn count8(&mut self, count: usize) -> io::Result<()> {
         let count = u8::try_from(count).map_err(|_| invalid_input("count exceeds u8"))?;
         self.u8(count)
     }
 
-    fn blob(&mut self, bytes: &[u8]) -> io::Result<()> {
+    pub(super) fn blob(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.count32(bytes.len())?;
         self.chunked_bytes(bytes)
     }
 
-    fn chunked_bytes(&mut self, bytes: &[u8]) -> io::Result<()> {
+    pub(super) fn chunked_bytes(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.check_capacity(bytes.len())?;
         self.0.extend(encode_bytes(bytes)?);
         Ok(())
@@ -2294,5 +2294,300 @@ mod tests {
         assert_eq!(v26[6..], [0u8; 4]);
         assert!(r.string().unwrap().is_empty());
         r.finish().unwrap();
+    }
+}
+
+// Fixed payloads from p466. Field names do not confer inventory authority.
+macro_rules! fixed_f4_body {
+    ($name:ident, $opcode:literal, $($field:ident: $ty:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name {
+            $(pub $field: $ty),+
+        }
+
+        impl $name {
+            pub const OPCODE: u32 = $opcode;
+
+            pub fn decode(body: &[u8]) -> io::Result<Self> {
+                let mut input = Reader::new(body)?;
+                let packet = Self { $($field: input.$ty()?),+ };
+                input.finish()?;
+                Ok(packet)
+            }
+
+            pub fn encode(&self) -> io::Result<Vec<u8>> {
+                let mut out = Writer::default();
+                $(out.$ty(self.$field)?;)+
+                Ok(out.0)
+            }
+        }
+    };
+}
+
+fixed_f4_body!(PetCare583, 583, group: u8, pet_key: u32, material_key: u32, arg: u32);
+fixed_f4_body!(PetBag584, 584, group: u8);
+fixed_f4_body!(PetBag333, 333, result: u8);
+fixed_f4_body!(TitleSelect593, 593, profile: u8, a: u32, b: u32);
+fixed_f4_body!(LevelUpChest707, 707, group: u8, item_key: u32);
+fixed_f4_body!(PowerUpKit719, 719, group: u8, item_key: u32);
+fixed_f4_body!(InstanceReward720, 720, group: u8, item_key: u32);
+
+/// Guard decisions belong to the client build and shop context. Guessing a
+/// layout by parsing until one fits can change the meaning of later fields.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DirectGift524Layout {
+    pub recipient_flag: bool,
+    pub extra_string: bool,
+    pub tpa: bool,
+    pub item_byte: bool,
+    pub final_byte: bool,
+}
+
+/// Direct 524 only (literal zero). The 229/4 retry is a separate path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DirectGift524 {
+    pub item_key: u32,
+    pub recipient: Vec<u8>,
+    pub recipient_flag: Option<u8>,
+    pub message: Vec<u8>,
+    pub extra_string: Option<Vec<u8>>,
+    pub tpa: Option<[Vec<u8>; 2]>,
+    pub item_byte: Option<u8>,
+    pub final_byte: Option<u8>,
+}
+
+impl DirectGift524 {
+    pub const OPCODE: u32 = 524;
+
+    pub fn decode(body: &[u8], layout: DirectGift524Layout) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let item_key = input.u32()?;
+        let recipient = input.string()?;
+        let recipient_flag = input.when(layout.recipient_flag, Reader::u8)?;
+        let message = input.string()?;
+        let extra_string = input.when(layout.extra_string, Reader::string)?;
+        let tpa = input.when(layout.tpa, |input| input.array(Reader::string))?;
+        if input.u8()? != 0 {
+            return Err(invalid_data("expected direct gift marker"));
+        }
+        let item_byte = input.when(layout.item_byte, Reader::u8)?;
+        let final_byte = input.when(layout.final_byte, Reader::u8)?;
+        input.finish()?;
+        Ok(Self {
+            item_key,
+            recipient,
+            recipient_flag,
+            message,
+            extra_string,
+            tpa,
+            item_byte,
+            final_byte,
+        })
+    }
+
+    pub fn encode(&self, layout: DirectGift524Layout) -> io::Result<Vec<u8>> {
+        if layout
+            != (DirectGift524Layout {
+                recipient_flag: self.recipient_flag.is_some(),
+                extra_string: self.extra_string.is_some(),
+                tpa: self.tpa.is_some(),
+                item_byte: self.item_byte.is_some(),
+                final_byte: self.final_byte.is_some(),
+            })
+        {
+            return Err(invalid_input("gift fields do not match guards"));
+        }
+        let mut out = Writer::default();
+        out.u32(self.item_key)?;
+        out.string(&self.recipient)?;
+        if let Some(flag) = self.recipient_flag {
+            out.u8(flag)?;
+        }
+        out.string(&self.message)?;
+        if let Some(value) = &self.extra_string {
+            out.string(value)?;
+        }
+        if let Some(values) = &self.tpa {
+            for value in values {
+                out.string(value)?;
+            }
+        }
+        out.u8(0)?;
+        if let Some(value) = self.item_byte {
+            out.u8(value)?;
+        }
+        if let Some(value) = self.final_byte {
+            out.u8(value)?;
+        }
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coupon526 {
+    pub code: Vec<u8>,
+    pub recipient: Vec<u8>,
+    pub message: Vec<u8>,
+}
+
+impl Coupon526 {
+    pub const OPCODE: u32 = 526;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let value = Self {
+            code: input.string()?,
+            recipient: input.string()?,
+            message: input.string()?,
+        };
+        input.finish()?;
+        Ok(value)
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.string(&self.code)?;
+        out.string(&self.recipient)?;
+        out.string(&self.message)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Coupon236Fields {
+    List {
+        header: [u8; 8],
+        items: Vec<[u32; 4]>,
+    },
+    ErrorArg(u32),
+    /// Branch forwarded to another reader whose layout remains unresolved.
+    Opaque(Vec<u8>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coupon236 {
+    pub status: u8,
+    pub fields: Coupon236Fields,
+}
+
+fn coupon236_reads_list(status: u8, alternate: bool) -> bool {
+    if alternate {
+        matches!(status, 1 | 15)
+    } else {
+        matches!(status, 0 | 3)
+    }
+}
+
+impl Coupon236 {
+    pub const OPCODE: u32 = 236;
+
+    /// `alternate` is the 0x5B64D0 client guard.
+    pub fn decode(body: &[u8], alternate: bool) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let status = input.u8()?;
+        let fields = if coupon236_reads_list(status, alternate) {
+            let count = input.count32()?;
+            let header = decode_bytes(input.take(8)?)?
+                .try_into()
+                .expect("fixed block");
+            let items = input.list(count, 16, |input| input.array(Reader::u32))?;
+            Coupon236Fields::List { header, items }
+        } else if !alternate && status == 9 {
+            Coupon236Fields::ErrorArg(input.u32()?)
+        } else {
+            return Ok(Self {
+                status,
+                fields: Coupon236Fields::Opaque(input.0.to_vec()),
+            });
+        };
+        input.finish()?;
+        Ok(Self { status, fields })
+    }
+
+    pub fn encode(&self, alternate: bool) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.status)?;
+        let list = coupon236_reads_list(self.status, alternate);
+        match &self.fields {
+            Coupon236Fields::List { header, items } if list => {
+                out.count32(items.len())?;
+                out.chunked_bytes(header)?;
+                for row in items {
+                    for &value in row {
+                        out.u32(value)?;
+                    }
+                }
+            }
+            Coupon236Fields::ErrorArg(value) if !alternate && self.status == 9 => {
+                out.u32(*value)?
+            }
+            Coupon236Fields::Opaque(bytes) if !list && (alternate || self.status != 9) => {
+                out.check_capacity(bytes.len())?;
+                out.0.extend_from_slice(bytes);
+            }
+            _ => return Err(invalid_input("coupon fields do not match status")),
+        }
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coupon237 {
+    pub result: u8,
+    pub arg: u32,
+    pub items: Option<Vec<(u32, u32)>>,
+}
+
+impl Coupon237 {
+    pub const OPCODE: u32 = 237;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let result = input.u8()?;
+        let arg = input.u32()?;
+        let items = input.when(result == 0, |input| {
+            input.list8(8, |input| Ok((input.u32()?, input.u32()?)))
+        })?;
+        input.finish()?;
+        Ok(Self { result, arg, items })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if self.items.is_some() != (self.result == 0) {
+            return Err(invalid_input("coupon result items do not match status"));
+        }
+        let mut out = Writer::default();
+        out.u8(self.result)?;
+        out.u32(self.arg)?;
+        if let Some(items) = &self.items {
+            out.count8(items.len())?;
+            for &(a, b) in items {
+                out.u32(a)?;
+                out.u32(b)?;
+            }
+        }
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CouponGiftNotice345 {
+    pub text: Vec<u8>,
+}
+
+impl CouponGiftNotice345 {
+    pub const OPCODE: u32 = 345;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let text = input.string()?;
+        input.finish()?;
+        Ok(Self { text })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.string(&self.text)?;
+        Ok(out.0)
     }
 }

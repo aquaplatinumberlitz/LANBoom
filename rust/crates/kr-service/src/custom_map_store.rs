@@ -4,7 +4,8 @@
 
 use crate::{platform, sha256_hex};
 use kr_wire::kr00967::custom_map::{
-    CUSTOM_MAP_SCHEMA, CustomMap, CustomMapError, CustomMapWireStatus, MAX_CUSTOM_MAP_BYTES,
+    CUSTOM_MAP_SCHEMA, CustomMap, CustomMapBlob, CustomMapError, CustomMapLoadPayload,
+    CustomMapWireEntry, CustomMapWireStatus, MAX_CUSTOM_MAP_BYTES,
 };
 use serde::de::{MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -23,6 +24,9 @@ const MAX_ID_BYTES: usize = 64;
 const MAX_POLICY_BYTES: usize = 4096;
 // One JSON string can expand to six bytes per input byte when escaped.
 const MAX_RECORD_BYTES: usize = 6 * MAX_CUSTOM_MAP_BYTES + 1024;
+const MAX_NATIVE_RECORD_BYTES: usize =
+    MAX_RECORD_BYTES + 4 * MAX_CUSTOM_MAP_BYTES + 6 * 4 * 256 + 1024;
+const NATIVE_ID_PREFIX: &str = "wire-";
 const SHA256_HEX_BYTES: usize = 64;
 const MAX_SEARCH_QUERY_BYTES: usize = 64;
 const MAX_SEARCH_RESULTS: usize = 64;
@@ -223,6 +227,8 @@ impl From<io::Error> for CustomMapStoreError {
 struct StoredMap<T> {
     metadata: CustomMapMetadata,
     payload: T,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    native: Option<NativeMapFields>,
 }
 
 #[derive(Debug)]
@@ -286,6 +292,9 @@ impl CustomMapStore {
         self.ensure_enabled()?;
         let owner_dir = self.owner_path(owner_id)?;
         validate_map_id(map_id)?;
+        if map_id.starts_with(NATIVE_ID_PREFIX) {
+            return Err(CustomMapStoreError::InvalidMapId);
+        }
         if payload.len() > self.policy.max_payload_bytes {
             return Err(CustomMapStoreError::PayloadTooLarge);
         }
@@ -306,6 +315,7 @@ impl CustomMapStore {
         let bytes = serde_json::to_vec(&StoredMap {
             metadata: metadata.clone(),
             payload: body,
+            native: None,
         })
         .map_err(io::Error::other)?;
         atomic_write(&owner_dir, &path, &bytes)?;
@@ -355,13 +365,7 @@ impl CustomMapStore {
         if !directory_exists(&owner_dir, false)? {
             return Ok(false);
         }
-        let path = record_path(&owner_dir, map_id);
-        if regular_metadata(&path)?.is_none() {
-            return Ok(false);
-        }
-        fs::remove_file(path)?;
-        platform::sync_directory(&owner_dir)?;
-        Ok(true)
+        remove_record(&owner_dir, map_id)
     }
 
     pub fn quota_remaining(&self, owner_id: &str) -> Result<usize, CustomMapStoreError> {
@@ -566,8 +570,28 @@ impl CustomMapStore {
         owner_id: &str,
         map_id: &str,
     ) -> Result<Option<CustomMapRecord>, CustomMapStoreError> {
+        Ok(self
+            .load_checked(owner_dir, owner_id, map_id)?
+            .map(|stored| CustomMapRecord {
+                metadata: stored.metadata,
+                payload: stored.payload,
+            }))
+    }
+
+    fn load_checked(
+        &self,
+        owner_dir: &Path,
+        owner_id: &str,
+        map_id: &str,
+    ) -> Result<Option<StoredMap<Vec<u8>>>, CustomMapStoreError> {
         let path = record_path(owner_dir, map_id);
-        let Some(bytes) = read_regular(&path, MAX_RECORD_BYTES)? else {
+        let is_native = map_id.starts_with(NATIVE_ID_PREFIX);
+        let max_bytes = if is_native {
+            MAX_NATIVE_RECORD_BYTES
+        } else {
+            MAX_RECORD_BYTES
+        };
+        let Some(bytes) = read_regular(&path, max_bytes)? else {
             return Ok(None);
         };
         let stored: StoredMap<String> =
@@ -585,9 +609,26 @@ impl CustomMapStore {
         if stored.metadata != map_metadata(owner_id, map_id, digest, &map) {
             return Err(CustomMapStoreError::Integrity);
         }
-        Ok(Some(CustomMapRecord {
+        match &stored.native {
+            Some(native) if is_native => {
+                if native_map_id(native.key) != map_id
+                    || native
+                        .fields
+                        .validate(self.policy.max_payload_bytes)
+                        .is_err()
+                    || native.fingerprint
+                        != native_fingerprint(&stored.metadata.sha256, &native.fields)?
+                {
+                    return Err(CustomMapStoreError::Integrity);
+                }
+            }
+            None if !is_native => {}
+            _ => return Err(CustomMapStoreError::Integrity),
+        }
+        Ok(Some(StoredMap {
             metadata: stored.metadata,
             payload,
+            native: stored.native,
         }))
     }
 }
@@ -772,4 +813,304 @@ fn atomic_write(owner_dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), Custo
     }
     platform::sync_directory(owner_dir)?;
     Ok(())
+}
+
+/// Result of a trusted native map validator. The exact bytes given to that
+/// validator are persisted beside its normalized grid, never parsed as JSON.
+#[derive(Clone, Debug)]
+pub struct ValidatedCustomMap {
+    pub normalized: Vec<u8>,
+    pub details: CustomMapPublication,
+}
+
+/// Client-facing values whose original server rules are not established by p466.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomMapPublication {
+    pub name: Vec<u8>,
+    pub creator: Vec<u8>,
+    pub summary: Vec<u8>,
+    pub thumbnail_key: Vec<u8>,
+    pub slot: u8,
+    pub is_kind_1: bool,
+    pub publish_status: u8,
+    pub publish_words: [u32; 2],
+    pub load_words: [u32; 2],
+    pub load_text: Vec<u8>,
+    pub pc_arg: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct NativeMapBody {
+    blob: Vec<u8>,
+    details: CustomMapPublication,
+    published_at: u64,
+}
+
+impl NativeMapBody {
+    fn validate(&self, max_bytes: usize) -> Result<(), CustomMapStoreError> {
+        if self.blob.is_empty() || self.blob.len() > max_bytes {
+            return Err(CustomMapStoreError::PayloadTooLarge);
+        }
+        let details = &self.details;
+        if details.name.is_empty()
+            || [
+                &details.name,
+                &details.creator,
+                &details.summary,
+                &details.load_text,
+            ]
+            .iter()
+            .any(|text| text.len() > 256 || text.contains(&0))
+            || details.thumbnail_key.len() > 64
+            || !details
+                .thumbnail_key
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        {
+            return Err(CustomMapStoreError::Integrity);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct NativeMapFields {
+    key: u32,
+    fingerprint: String,
+    fields: NativeMapBody,
+}
+
+pub(crate) struct NativeMapListItem {
+    pub entry: CustomMapWireEntry,
+    pub owner_id: String,
+    pub slot: u8,
+    pub pc_arg: u32,
+    pub published_at: u64,
+}
+
+pub(crate) struct NativeMapRecord {
+    pub metadata: CustomMapMetadata,
+    pub normalized: Vec<u8>,
+    native: NativeMapFields,
+}
+
+impl NativeMapRecord {
+    pub fn list_item(&self, likes: u32) -> NativeMapListItem {
+        native_list_item(&self.metadata, &self.native, likes)
+    }
+
+    pub fn publish_fields(&self) -> (u8, [u32; 2]) {
+        let details = &self.native.fields.details;
+        (details.publish_status, details.publish_words)
+    }
+
+    pub fn load_reply(&self, query: Vec<u8>) -> CustomMapLoadPayload {
+        let details = &self.native.fields.details;
+        CustomMapLoadPayload {
+            query,
+            is_kind_1: details.is_kind_1,
+            key: self.native.key,
+            map: CustomMapBlob(self.native.fields.blob.clone()),
+            a: details.load_words[0],
+            b: details.load_words[1],
+            text: details.load_text.clone(),
+        }
+    }
+}
+
+fn native_map_id(key: u32) -> String {
+    format!("{NATIVE_ID_PREFIX}{key:08x}")
+}
+
+fn native_fingerprint(digest: &str, native: &NativeMapBody) -> Result<String, CustomMapStoreError> {
+    let bytes = serde_json::to_vec(&(digest, native)).map_err(io::Error::other)?;
+    Ok(sha256_hex(&bytes))
+}
+
+fn native_list_item(
+    metadata: &CustomMapMetadata,
+    native: &NativeMapFields,
+    likes: u32,
+) -> NativeMapListItem {
+    NativeMapListItem {
+        entry: CustomMapWireEntry {
+            id: native.key,
+            name: native.fields.details.name.clone(),
+            creator: native.fields.details.creator.clone(),
+            summary: native.fields.details.summary.clone(),
+            metric_a: likes,
+            metric_b: 0,
+            extra: native.fields.details.thumbnail_key.clone(),
+        },
+        owner_id: metadata.owner_id.clone(),
+        slot: native.fields.details.slot,
+        pc_arg: native.fields.details.pc_arg,
+        published_at: native.fields.published_at,
+    }
+}
+
+fn remove_record(owner_dir: &Path, map_id: &str) -> Result<bool, CustomMapStoreError> {
+    let path = record_path(owner_dir, map_id);
+    if regular_metadata(&path)?.is_none() {
+        return Ok(false);
+    }
+    fs::remove_file(path)?;
+    platform::sync_directory(owner_dir)?;
+    Ok(true)
+}
+
+impl CustomMapStore {
+    pub(crate) fn publish_native(
+        &self,
+        owner_id: &str,
+        blob: Vec<u8>,
+        validated: ValidatedCustomMap,
+        published_at: u64,
+    ) -> Result<NativeMapRecord, CustomMapStoreError> {
+        self.ensure_enabled()?;
+        let owner_dir = self.owner_path(owner_id)?;
+        if validated.normalized.len() > self.policy.max_payload_bytes {
+            return Err(CustomMapStoreError::PayloadTooLarge);
+        }
+        let map = CustomMap::parse_normalized(&validated.normalized, &self.trusted_palette)
+            .map_err(CustomMapStoreError::InvalidMap)?;
+        let json = std::str::from_utf8(&validated.normalized)
+            .map_err(|_| CustomMapStoreError::InvalidMap(CustomMapError::InvalidNormalizedJson))?
+            .to_owned();
+        let fields = NativeMapBody {
+            blob,
+            details: validated.details,
+            published_at,
+        };
+        fields.validate(self.policy.max_payload_bytes)?;
+        let digest = sha256_hex(&validated.normalized);
+        let fingerprint = native_fingerprint(&digest, &fields)?;
+        let _lock = lock_store()?;
+        let mut budget = MAX_QUERY_ENTRIES;
+        let owners = self.query_owner_ids(&mut budget)?;
+        let (key, map_id) = (0..16)
+            .find_map(|_| {
+                let mut bytes = [0; 4];
+                let result = (|| -> Result<_, CustomMapStoreError> {
+                    getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+                    let key = u32::from_le_bytes(bytes);
+                    let map_id = native_map_id(key);
+                    if key == 0 {
+                        return Ok(None);
+                    }
+                    for other in &owners {
+                        if regular_metadata(&record_path(&self.root.join(other), &map_id))?
+                            .is_some()
+                        {
+                            return Ok(None);
+                        }
+                    }
+                    Ok(Some((key, map_id)))
+                })();
+                result.transpose()
+            })
+            .transpose()?
+            .ok_or(CustomMapStoreError::AmbiguousMapId)?;
+
+        directory_exists(&owner_dir, true)?;
+        if self.quota_in(&owner_dir)? == 0 {
+            return Err(CustomMapStoreError::QuotaExceeded);
+        }
+        let metadata = map_metadata(owner_id, &map_id, digest, &map);
+        let stored = StoredMap {
+            metadata,
+            payload: json,
+            native: Some(NativeMapFields {
+                key,
+                fingerprint,
+                fields,
+            }),
+        };
+        let bytes = serde_json::to_vec(&stored).map_err(io::Error::other)?;
+        atomic_write(&owner_dir, &record_path(&owner_dir, &map_id), &bytes)?;
+        Ok(NativeMapRecord {
+            metadata: stored.metadata,
+            normalized: validated.normalized,
+            native: stored
+                .native
+                .expect("native publication includes its wire record"),
+        })
+    }
+
+    pub(crate) fn load_native(&self, key: u32) -> Result<NativeMapRecord, CustomMapStoreError> {
+        self.ensure_enabled()?;
+        if key == 0 {
+            return Err(CustomMapStoreError::NotFound);
+        }
+        let _lock = lock_store()?;
+        let mut budget = MAX_QUERY_ENTRIES;
+        let id = native_map_id(key);
+        let mut found = None;
+        for owner in self.query_owner_ids(&mut budget)? {
+            if let Some(record) = self.load_checked(&self.root.join(&owner), &owner, &id)? {
+                if found.is_some() {
+                    return Err(CustomMapStoreError::AmbiguousMapId);
+                }
+                found = Some(NativeMapRecord {
+                    metadata: record.metadata,
+                    normalized: record.payload,
+                    native: record.native.ok_or(CustomMapStoreError::Integrity)?,
+                });
+            }
+        }
+        found.ok_or(CustomMapStoreError::NotFound)
+    }
+
+    pub(crate) fn remove_native(
+        &self,
+        owner: &str,
+        key: u32,
+        slot: u8,
+    ) -> Result<NativeMapListItem, CustomMapStoreError> {
+        self.ensure_enabled()?;
+        let dir = self.owner_path(owner)?;
+        let id = native_map_id(key);
+        let _lock = lock_store()?;
+        if !directory_exists(&dir, false)? {
+            return Err(CustomMapStoreError::NotFound);
+        }
+        let record = self
+            .load_checked(&dir, owner, &id)?
+            .ok_or(CustomMapStoreError::NotFound)?;
+        let native = record.native.ok_or(CustomMapStoreError::Integrity)?;
+        if native.fields.details.slot != slot {
+            return Err(CustomMapStoreError::NotFound);
+        }
+        remove_record(&dir, &id)?;
+        Ok(native_list_item(&record.metadata, &native, 0))
+    }
+
+    pub(crate) fn native_list(&self) -> Result<Vec<NativeMapListItem>, CustomMapStoreError> {
+        self.ensure_enabled()?;
+        let _lock = lock_store()?;
+        let mut budget = MAX_QUERY_ENTRIES;
+        let mut result = Vec::new();
+        for owner in self.query_owner_ids(&mut budget)? {
+            let dir = self.root.join(&owner);
+            for id in map_ids_with_budget(&dir, &mut budget)? {
+                if !id.starts_with(NATIVE_ID_PREFIX) {
+                    continue;
+                }
+                let record = self
+                    .load_checked(&dir, &owner, &id)?
+                    .ok_or(CustomMapStoreError::Integrity)?;
+                let native = record.native.ok_or(CustomMapStoreError::Integrity)?;
+                let likes = self
+                    .good_votes
+                    .get(&id)
+                    .filter(|vote| vote.metadata == record.metadata)
+                    .map_or(0, |votes| votes.voters.len() as u32);
+                result.push(native_list_item(&record.metadata, &native, likes));
+            }
+        }
+        Ok(result)
+    }
 }

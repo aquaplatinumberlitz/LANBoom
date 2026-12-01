@@ -176,6 +176,9 @@ pub struct ShopMyPageState {
     slot_projections: BTreeMap<u8, EquipProjection>,
     inventory: BTreeMap<u32, u32>,
     equipment: BTreeMap<u8, u32>,
+    pets: BTreeMap<u32, PetInfo>,
+    pet_bag: bool,
+    title: Option<(u32, u32)>,
 }
 
 impl ShopMyPageState {
@@ -236,6 +239,9 @@ impl ShopMyPageState {
             slot_projections,
             inventory,
             equipment: BTreeMap::new(),
+            pets: BTreeMap::new(),
+            pet_bag: false,
+            title: None,
         })
     }
 
@@ -492,4 +498,498 @@ fn require_flag(flag: u8) -> Result<(), Error> {
         return Err(Error::InvalidFlag);
     }
     Ok(())
+}
+
+use crate::{f4_extended_policy::PrimarySession, f4_security_kits::F4SecurityKitsRuntime};
+use kr_wire::kr00967::{
+    Pet428Projection, PetInfo, encode_bytes,
+    f4_shop_mypage::{
+        Coupon236, Coupon236Fields, Coupon237, Coupon526, CouponGiftNotice345, DirectGift524,
+        DirectGift524Layout, InstanceReward720, LevelUpChest707, PetBag333, PetBag584, PetCare583,
+        PowerUpKit719, ShopBuy229, ShopBuy229Fields, ShopBuy229Layout, TitleSelect593,
+    },
+    f6_triggers::{LobbyReward, LobbyRewardItem, LobbyRewardOpcode},
+};
+
+/// Local economy decisions are explicit opt-ins. No numeric pet progression,
+/// coupon fields, or reward odds are inferred from the request fields.
+#[derive(Default)]
+pub struct DeepF4Policy {
+    pub pet_care: BTreeMap<(u32, u32, u32), Vec<PetCareStep>>,
+    pub pet_bag: Option<PetBagOffer>,
+    pub gift: Option<DirectGiftPolicy>,
+    pub coupons: BTreeMap<Vec<u8>, CouponOffer>,
+    pub titles: BTreeMap<(u32, u32), u32>,
+    pub crates: BTreeMap<(u32, u32), CrateOffer>,
+}
+
+pub struct PetCareStep {
+    pub before: PetInfo,
+    pub after: PetInfo,
+}
+
+pub struct PetBagOffer {
+    pub consume_item: u32,
+    /// The success pairing is local policy; p466 only pins the 333 reader.
+    pub success_result: u8,
+}
+
+pub struct DirectGiftPolicy {
+    pub request_layout: DirectGift524Layout,
+    pub result_layout: ShopBuy229Layout,
+    /// Client layouts and fields are selected by the server for each giftable SKU.
+    pub results: BTreeMap<u32, ShopBuy229>,
+}
+
+pub struct CouponOffer {
+    /// A code may open the list on self-entry or redeem directly by local policy.
+    /// An optional list is configured for the receiving client's guard state.
+    pub preview: Option<(Coupon236, bool)>,
+    pub item_key: u32,
+    pub quantity: u32,
+    pub result_arg: u32,
+    pub result_items: Vec<(u32, u32)>,
+    pub gift_notice: Option<Vec<u8>>,
+}
+
+pub struct CrateOffer {
+    pub min_level: u32,
+    pub item_key: u32,
+    pub quantity: u32,
+    pub result_extra: u32,
+    pub result_text: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeepF4Destination {
+    Sender,
+    Recipient,
+    Room,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct DeepF4Reply {
+    pub destination: DeepF4Destination,
+    pub opcode: u32,
+    pub body: Vec<u8>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DeepF4Error {
+    Disabled,
+    Unsupported,
+    UnknownOffer,
+    NotAllowed,
+    WrongRecipient,
+    Wire,
+    State(Error),
+}
+
+impl From<Error> for DeepF4Error {
+    fn from(value: Error) -> Self {
+        Self::State(value)
+    }
+}
+
+pub struct DeepF4Session<'a> {
+    pub primary: PrimarySession,
+    pub owner: &'a mut ShopMyPageState,
+    /// Authenticated room slot and server level; neither comes from this request.
+    pub room_slot: Option<u16>,
+    pub level: u32,
+}
+
+impl ShopMyPageState {
+    pub fn pet_bag_enabled(&self) -> bool {
+        self.pet_bag
+    }
+
+    pub fn title(&self) -> Option<(u32, u32)> {
+        self.title
+    }
+
+    pub fn pet_info(&self, key: u32) -> Option<&PetInfo> {
+        self.pets.get(&key)
+    }
+
+    /// Seed the current specimen from trusted server inventory state.
+    pub fn register_pet(&mut self, key: u32, info: PetInfo) -> Result<(), DeepF4Error> {
+        if self.quantity_owned(key) == 0 {
+            return Err(Error::UnownedItem.into());
+        }
+        if !self.catalog[&key]
+            .equip
+            .as_ref()
+            .is_some_and(|binding| binding.projection == EquipProjection::Pet)
+        {
+            return Err(DeepF4Error::NotAllowed);
+        }
+        pet_reply(0, &info)?;
+        self.pets.insert(key, info);
+        Ok(())
+    }
+
+    fn grant_quantity(&self, key: u32, quantity: u32) -> Result<u32, Error> {
+        if !self.catalog.contains_key(&key) {
+            return Err(Error::UnknownItem);
+        }
+        if quantity == 0 {
+            return Err(Error::InvalidQuantity);
+        }
+        self.quantity_owned(key)
+            .checked_add(quantity)
+            .ok_or(Error::Overflow)
+    }
+
+    // Deep operations cannot consume the last copy of an equipped item.
+    fn consume_one(&mut self, key: u32) -> Result<(), Error> {
+        let remaining = self
+            .quantity_owned(key)
+            .checked_sub(1)
+            .ok_or(Error::UnownedItem)?;
+        if remaining == 0 {
+            if self.equipment.values().any(|&equipped| equipped == key) {
+                return Err(Error::AlreadyEquipped);
+            }
+            self.inventory.remove(&key);
+            self.pets.remove(&key);
+        } else {
+            self.inventory.insert(key, remaining);
+        }
+        Ok(())
+    }
+}
+
+/// One service instance should own the configured coupon set so redemption
+/// cannot be replayed in another session. State and redemption are in memory.
+#[derive(Default)]
+pub struct DeepF4Runtime {
+    policy: DeepF4Policy,
+}
+
+impl DeepF4Runtime {
+    pub fn new(policy: DeepF4Policy) -> Self {
+        Self { policy }
+    }
+
+    /// The recipient is the account store's resolved recipient. These
+    /// payloads use the existing stage transport.
+    pub fn dispatch(
+        &mut self,
+        security: &F4SecurityKitsRuntime,
+        session: DeepF4Session<'_>,
+        recipient: Option<&mut ShopMyPageState>,
+        opcode: u32,
+        body: &[u8],
+    ) -> Result<Vec<DeepF4Reply>, DeepF4Error> {
+        let owner = session.owner;
+        let group = owner.local_index;
+        if !security
+            .inventory_access_allowed(session.primary)
+            .map_err(|_| DeepF4Error::NotAllowed)?
+        {
+            return Err(DeepF4Error::NotAllowed);
+        }
+        match opcode {
+            PetCare583::OPCODE => {
+                if self.policy.pet_care.is_empty() {
+                    return Err(DeepF4Error::Disabled);
+                }
+                owner.require_phase(Phase::MyPage)?;
+                let request = PetCare583::decode(body).map_err(|_| DeepF4Error::Wire)?;
+                owner.require_local_index(request.group)?;
+                let steps = self
+                    .policy
+                    .pet_care
+                    .get(&(request.pet_key, request.material_key, request.arg))
+                    .ok_or(DeepF4Error::UnknownOffer)?;
+                care_for_pet(owner, request, steps, session.room_slot)
+            }
+            PetBag584::OPCODE => {
+                let offer = self.policy.pet_bag.as_ref().ok_or(DeepF4Error::Disabled)?;
+                owner.require_phase(Phase::MyPage)?;
+                let request = PetBag584::decode(body).map_err(|_| DeepF4Error::Wire)?;
+                owner.require_local_index(request.group)?;
+                let result = if owner.pet_bag {
+                    2
+                } else {
+                    offer.success_result
+                };
+                let reply = sender_reply(PetBag333::OPCODE, PetBag333 { result }.encode())?;
+                if !owner.pet_bag {
+                    if result == 2 {
+                        return Err(DeepF4Error::NotAllowed);
+                    }
+                    owner.consume_one(offer.consume_item)?;
+                    owner.pet_bag = true;
+                }
+                Ok(vec![reply])
+            }
+            DirectGift524::OPCODE => self.gift(owner, recipient, body),
+            Coupon526::OPCODE => self.coupon(owner, recipient, body),
+            TitleSelect593::OPCODE => {
+                if self.policy.titles.is_empty() {
+                    return Err(DeepF4Error::Disabled);
+                }
+                owner.require_phase(Phase::MyPage)?;
+                let request = TitleSelect593::decode(body).map_err(|_| DeepF4Error::Wire)?;
+                owner.require_local_index(request.profile)?;
+                let pair = (request.a, request.b);
+                // Local rule: the currently attached pair clears it. There is
+                // no separate clear bit or confirmed ACK in the p466 request.
+                if owner.title == Some(pair) {
+                    owner.title = None;
+                } else {
+                    let key = self
+                        .policy
+                        .titles
+                        .get(&pair)
+                        .ok_or(DeepF4Error::UnknownOffer)?;
+                    if owner.quantity_owned(*key) == 0 {
+                        return Err(Error::UnownedItem.into());
+                    }
+                    owner.title = Some(pair);
+                }
+                Ok(Vec::new())
+            }
+            LevelUpChest707::OPCODE | PowerUpKit719::OPCODE | InstanceReward720::OPCODE => {
+                if !self
+                    .policy
+                    .crates
+                    .keys()
+                    .any(|&(request, _)| request == opcode)
+                    || (opcode == PowerUpKit719::OPCODE && !security.allows_powerup_kit_wire())
+                {
+                    return Err(DeepF4Error::Disabled);
+                }
+                if !matches!(owner.phase, Phase::Lobby | Phase::MyPage) {
+                    return Err(Error::InvalidPhase.into());
+                }
+                let (request_group, key, kind) = crate_request(opcode, body)?;
+                owner.require_local_index(request_group)?;
+                let offer = self
+                    .policy
+                    .crates
+                    .get(&(opcode, key))
+                    .ok_or(DeepF4Error::UnknownOffer)?;
+                open_crate(owner, group, key, kind, offer, session.level)
+            }
+            // The KR PE gates off ItemLock. The separate credential flow stays
+            // on the existing trusted service surface and has no KR reply.
+            56 | 57 | 64 => Err(DeepF4Error::Disabled),
+            _ => Err(DeepF4Error::Unsupported),
+        }
+    }
+
+    fn gift(
+        &self,
+        owner: &mut ShopMyPageState,
+        recipient: Option<&mut ShopMyPageState>,
+        body: &[u8],
+    ) -> Result<Vec<DeepF4Reply>, DeepF4Error> {
+        let policy = self.policy.gift.as_ref().ok_or(DeepF4Error::Disabled)?;
+        owner.require_phase(Phase::Shop)?;
+        let request =
+            DirectGift524::decode(body, policy.request_layout).map_err(|_| DeepF4Error::Wire)?;
+        let recipient = checked_recipient(owner, recipient, &request.recipient)?;
+        let key = request.item_key;
+        let result = policy.results.get(&key).ok_or(DeepF4Error::UnknownOffer)?;
+        if !matches!(result.result, 0 | 2 | 37 | 47 | 48)
+            || !matches!(&result.fields, ShopBuy229Fields::Item { preview, .. }
+                if preview.is_none_or(|(_, item)| item == key))
+        {
+            return Err(DeepF4Error::NotAllowed);
+        }
+        let price = owner
+            .catalog
+            .get(&key)
+            .ok_or(Error::UnknownItem)?
+            .lucci_price
+            .ok_or(Error::NotForSale)?;
+        let balance = owner
+            .lucci
+            .checked_sub(price)
+            .ok_or(Error::InsufficientLucci)?;
+        let quantity = recipient.grant_quantity(key, 1)?;
+        let result = sender_reply(ShopBuy229::OPCODE, result.encode(policy.result_layout))?;
+
+        owner.lucci = balance;
+        recipient.inventory.insert(key, quantity);
+        Ok(vec![result])
+    }
+
+    fn coupon(
+        &mut self,
+        owner: &mut ShopMyPageState,
+        recipient: Option<&mut ShopMyPageState>,
+        body: &[u8],
+    ) -> Result<Vec<DeepF4Reply>, DeepF4Error> {
+        if self.policy.coupons.is_empty() {
+            return Err(DeepF4Error::Disabled);
+        }
+        owner.require_phase(Phase::Shop)?;
+        let request = Coupon526::decode(body).map_err(|_| DeepF4Error::Wire)?;
+        let offer = self
+            .policy
+            .coupons
+            .get(&request.code)
+            .ok_or(DeepF4Error::UnknownOffer)?;
+        let mut replies = Vec::new();
+        let target = if request.recipient.is_empty() {
+            if !request.message.is_empty() {
+                return Err(DeepF4Error::NotAllowed);
+            }
+            if let Some((preview, alternate)) = &offer.preview {
+                if !matches!(preview.fields, Coupon236Fields::List { .. }) {
+                    return Err(DeepF4Error::NotAllowed);
+                }
+                return Ok(vec![sender_reply(
+                    Coupon236::OPCODE,
+                    preview.encode(*alternate),
+                )?]);
+            }
+            owner
+        } else {
+            let text = offer
+                .gift_notice
+                .as_ref()
+                .filter(|text| !text.is_empty())
+                .ok_or(DeepF4Error::NotAllowed)?;
+            replies.push(DeepF4Reply {
+                destination: DeepF4Destination::Recipient,
+                opcode: CouponGiftNotice345::OPCODE,
+                body: CouponGiftNotice345 { text: text.clone() }
+                    .encode()
+                    .map_err(|_| DeepF4Error::Wire)?,
+            });
+            checked_recipient(owner, recipient, &request.recipient)?
+        };
+        let key = offer.item_key;
+        let quantity = target.grant_quantity(key, offer.quantity)?;
+        let receipt = Coupon237 {
+            result: 0,
+            arg: offer.result_arg,
+            items: Some(offer.result_items.clone()),
+        };
+        replies.insert(0, sender_reply(Coupon237::OPCODE, receipt.encode())?);
+        target.inventory.insert(key, quantity);
+        self.policy.coupons.remove(&request.code);
+        Ok(replies)
+    }
+}
+
+fn care_for_pet(
+    owner: &mut ShopMyPageState,
+    request: PetCare583,
+    steps: &[PetCareStep],
+    room_slot: Option<u16>,
+) -> Result<Vec<DeepF4Reply>, DeepF4Error> {
+    if request.pet_key == request.material_key || owner.quantity_owned(request.pet_key) == 0 {
+        return Err(DeepF4Error::NotAllowed);
+    }
+    let current = owner
+        .pet_info(request.pet_key)
+        .ok_or(DeepF4Error::NotAllowed)?;
+    let updated = &steps
+        .iter()
+        .find(|step| &step.before == current)
+        .ok_or(DeepF4Error::NotAllowed)?
+        .after;
+    let projection = pet_reply(room_slot.unwrap_or_default(), updated)?;
+    owner.consume_one(request.material_key)?;
+    owner.pets.insert(request.pet_key, updated.clone());
+    let equipped = owner.equipment.iter().any(|(slot, &key)| {
+        key == request.pet_key && owner.slot_projections[slot] == EquipProjection::Pet
+    });
+    Ok(if room_slot.is_some() && equipped {
+        vec![projection]
+    } else {
+        Vec::new()
+    })
+}
+
+fn checked_recipient<'a>(
+    owner: &ShopMyPageState,
+    recipient: Option<&'a mut ShopMyPageState>,
+    expected_name: &[u8],
+) -> Result<&'a mut ShopMyPageState, DeepF4Error> {
+    recipient
+        .filter(|state| owner.name != state.name && state.name == expected_name)
+        .ok_or(DeepF4Error::WrongRecipient)
+}
+
+fn sender_reply(opcode: u32, body: std::io::Result<Vec<u8>>) -> Result<DeepF4Reply, DeepF4Error> {
+    let body = body.map_err(|_| DeepF4Error::Wire)?;
+    if body.len() > kr_wire::MAX_FRAME_LEN - kr_wire::FRAME_OVERHEAD {
+        return Err(DeepF4Error::Wire);
+    }
+    Ok(DeepF4Reply {
+        destination: DeepF4Destination::Sender,
+        opcode,
+        body,
+    })
+}
+
+fn pet_reply(room_slot: u16, pet: &PetInfo) -> Result<DeepF4Reply, DeepF4Error> {
+    let packet = Pet428Projection {
+        room_slot,
+        present: 1,
+        pet: Some(pet.clone()),
+    };
+    let mut reply = sender_reply(Pet428Projection::OPCODE, packet.encode())?;
+    reply.destination = DeepF4Destination::Room;
+    Ok(reply)
+}
+
+fn crate_request(opcode: u32, body: &[u8]) -> Result<(u8, u32, LobbyRewardOpcode), DeepF4Error> {
+    match opcode {
+        LevelUpChest707::OPCODE => LevelUpChest707::decode(body)
+            .map(|r| (r.group, r.item_key, LobbyRewardOpcode::PowerUpKit)),
+        PowerUpKit719::OPCODE => PowerUpKit719::decode(body)
+            .map(|r| (r.group, r.item_key, LobbyRewardOpcode::PowerUpKit)),
+        InstanceReward720::OPCODE => InstanceReward720::decode(body)
+            .map(|r| (r.group, r.item_key, LobbyRewardOpcode::InstanceReward)),
+        _ => return Err(DeepF4Error::Unsupported),
+    }
+    .map_err(|_| DeepF4Error::Wire)
+}
+
+fn open_crate(
+    owner: &mut ShopMyPageState,
+    group: u8,
+    key: u32,
+    kind: LobbyRewardOpcode,
+    offer: &CrateOffer,
+    level: u32,
+) -> Result<Vec<DeepF4Reply>, DeepF4Error> {
+    if !owner.catalog.contains_key(&key) || offer.item_key == key {
+        return Err(DeepF4Error::UnknownOffer);
+    }
+    let mut result = LobbyReward {
+        opcode: kind,
+        group,
+        status: 0,
+        key,
+        item: None,
+    };
+    if level < offer.min_level || owner.quantity_owned(key) == 0 {
+        return Ok(vec![sender_reply(
+            kind.opcode().into(),
+            result.encode().map_err(std::io::Error::other),
+        )?]);
+    }
+    let quantity = owner.grant_quantity(offer.item_key, offer.quantity)?;
+    let text = encode_bytes(&offer.result_text).map_err(|_| DeepF4Error::Wire)?;
+    result.status = 1;
+    result.item = Some(LobbyRewardItem {
+        extra: offer.result_extra,
+        text_bytes: &text,
+    });
+    let reply = sender_reply(
+        kind.opcode().into(),
+        result.encode().map_err(std::io::Error::other),
+    )?;
+    owner.consume_one(key)?;
+    owner.inventory.insert(offer.item_key, quantity);
+    Ok(vec![reply])
 }

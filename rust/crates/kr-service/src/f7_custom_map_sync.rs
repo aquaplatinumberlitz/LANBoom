@@ -64,6 +64,9 @@ pub enum CustomMapSyncError {
     IncompleteTransfer,
     TransferPayloadMismatch,
     EpochExhausted,
+    Wire,
+    UnresolvedContract,
+    NotReady,
 }
 
 impl fmt::Display for CustomMapSyncError {
@@ -87,6 +90,9 @@ impl fmt::Display for CustomMapSyncError {
             Self::IncompleteTransfer => "custom map transfer is incomplete",
             Self::TransferPayloadMismatch => "transferred payload does not match the selected map",
             Self::EpochExhausted => "custom map sync sequence exhausted",
+            Self::Wire => "invalid custom map packet or selection",
+            Self::UnresolvedContract => "custom map operation has no approved wire implementation",
+            Self::NotReady => "custom map has not been loaded by the current roster",
         };
         f.write_str(message)
     }
@@ -108,6 +114,7 @@ pub struct SelectedCustomMap {
     metadata: CustomMapMetadata,
     map: CustomMap,
     payload: Vec<u8>,
+    native: Option<NativeSelection>,
 }
 
 impl SelectedCustomMap {
@@ -124,7 +131,9 @@ impl SelectedCustomMap {
     }
 
     fn matches_payload(&self, payload: &[u8]) -> bool {
-        payload.len() == self.payload.len() && sha256_hex(payload) == self.metadata.sha256
+        self.native.is_none()
+            && payload.len() == self.payload.len()
+            && sha256_hex(payload) == self.metadata.sha256
     }
 }
 
@@ -267,6 +276,7 @@ impl CustomMapSyncRoom {
             metadata: record.metadata,
             map,
             payload: record.payload,
+            native: None,
         });
         self.reset_guests();
         Ok(id)
@@ -394,6 +404,7 @@ impl CustomMapSyncRoom {
     pub fn ready_to_start(&self) -> bool {
         self.selected.as_ref().is_some_and(|selected| {
             selected.map.validate_roster(self.guests.len() + 1).is_ok()
+                && selected.native.as_ref().is_none_or(|native| native.host_loaded)
                 && self.guests.values().all(
                     |guest| matches!(guest.state, GuestState::Synchronized(id) if id == selected.id),
                 )
@@ -662,5 +673,474 @@ mod tests {
             .unwrap(),
             Some((S2C_SUB_LOAD_SEARCH, vec![0xa5, 0x69, 0xa5, 0x69]))
         );
+    }
+}
+
+use crate::custom_map_store::{NativeMapListItem, ValidatedCustomMap};
+use kr_wire::kr00967::custom_map::{
+    CustomMapHashSlot, CustomMapLoad, CustomMapLoadPayload, CustomMapPage, CustomMapPcSlot,
+    CustomMapPublish, CustomMapReply, CustomMapRequest, CustomMapRows, CustomMapSlots,
+    CustomMapStart104,
+};
+
+const MAX_OBJECT_QUERY: usize = 256;
+const MAX_MAPS_PER_PAGE: usize = 16;
+
+impl From<CustomMapStoreError> for CustomMapSyncError {
+    fn from(error: CustomMapStoreError) -> Self {
+        Self::Store(error)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct CustomMapActor {
+    /// Trusted account identity and server time from the adapter.
+    pub account_id: u64,
+    pub now_utc: u64,
+}
+
+/// Native grids and the client's cache hash are unresolved in p466. A native
+/// implementation must validate the entire published blob and convert its
+/// grid to normalized storage; accepting an arbitrary blob is insufficient.
+pub trait CustomMapObjectPolicy {
+    fn validate_publish(
+        &self,
+        actor: CustomMapActor,
+        editor: bool,
+        publish: &CustomMapPublish,
+    ) -> Result<ValidatedCustomMap, CustomMapSyncError>;
+
+    fn check_hash(
+        &self,
+        _actor: CustomMapActor,
+        _arg: u64,
+        _query: &[u8],
+        _hashes: [u32; 2],
+        _owner_slots: [CustomMapHashSlot; 2],
+    ) -> Result<[CustomMapHashSlot; 2], CustomMapSyncError> {
+        Err(CustomMapSyncError::UnresolvedContract)
+    }
+
+    fn report(&self, _actor: CustomMapActor, _text: &[u8]) -> Result<(), CustomMapSyncError> {
+        Err(CustomMapSyncError::UnresolvedContract)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct CustomMapPacket {
+    pub opcode: u32,
+    pub subtype: u32,
+    pub body: Vec<u8>,
+}
+
+fn object_reply(reply: CustomMapReply) -> Result<CustomMapPacket, CustomMapSyncError> {
+    Ok(CustomMapPacket {
+        opcode: CustomMapReply::OPCODE,
+        subtype: reply.subtype(),
+        body: reply.encode().map_err(|_| CustomMapSyncError::Wire)?,
+    })
+}
+
+fn validate_queries(queries: &[&[u8]]) -> Result<(), CustomMapSyncError> {
+    if queries
+        .iter()
+        .any(|data| data.len() > MAX_OBJECT_QUERY || data.contains(&0))
+    {
+        return Err(CustomMapSyncError::Wire);
+    }
+    Ok(())
+}
+
+fn matches_query(row: &NativeMapListItem, query: &[u8]) -> bool {
+    query.is_empty()
+        || [&row.entry.name, &row.entry.creator, &row.entry.summary]
+            .iter()
+            .any(|field| {
+                field
+                    .windows(query.len())
+                    .any(|window| window.eq_ignore_ascii_case(query))
+            })
+}
+
+fn sort_native(rows: &mut [NativeMapListItem], best: bool) {
+    rows.sort_unstable_by_key(|row| {
+        std::cmp::Reverse((
+            if best { row.entry.metric_a } else { 0 },
+            row.published_at,
+            row.entry.id,
+        ))
+    });
+}
+
+/// Object-mode browse and authoring. A separate room membership token is
+/// required for a load that participates in a room's start gate.
+pub struct CustomMapObjectDispatcher<'a> {
+    pub store: &'a mut CustomMapStore,
+    pub policy: &'a dyn CustomMapObjectPolicy,
+}
+
+impl CustomMapObjectDispatcher<'_> {
+    pub fn dispatch(
+        &mut self,
+        actor: CustomMapActor,
+        mode: u32,
+        subtype: u32,
+        body: &[u8],
+    ) -> Result<CustomMapPacket, CustomMapSyncError> {
+        if !self.store.policy().enabled {
+            return Err(CustomMapStoreError::Disabled.into());
+        }
+        if actor.account_id == 0 {
+            return Err(CustomMapSyncError::Wire);
+        }
+        let owner = actor.account_id.to_string();
+        let request =
+            CustomMapRequest::decode(mode, subtype, body).map_err(|_| CustomMapSyncError::Wire)?;
+        let reply = match request {
+            CustomMapRequest::CheckHash { arg, query, hashes } => {
+                validate_queries(&[&query])?;
+                let mut rows = self.store.native_list()?;
+                sort_native(&mut rows, false);
+                let slots = [0, 1].map(|slot| {
+                    let row = rows
+                        .iter()
+                        .find(|row| row.owner_id == owner && row.slot == slot);
+                    CustomMapHashSlot {
+                        slot,
+                        key: row.map_or(0, |row| row.entry.id),
+                        name: row.map_or_else(Vec::new, |row| row.entry.name.clone()),
+                    }
+                });
+                let slots = self.policy.check_hash(actor, arg, &query, hashes, slots)?;
+                CustomMapReply::CheckHash { query, slots }
+            }
+            CustomMapRequest::PublishSlot { publish }
+            | CustomMapRequest::PublishEditor { publish } => {
+                validate_queries(&[&publish.name])?;
+                if publish.map.0.is_empty()
+                    || publish.map.0.len() > self.store.policy().max_payload_bytes
+                {
+                    return Err(CustomMapStoreError::PayloadTooLarge.into());
+                }
+                let validated = self
+                    .policy
+                    .validate_publish(actor, subtype == 3, &publish)?;
+                let record =
+                    self.store
+                        .publish_native(&owner, publish.map.0, validated, actor.now_utc)?;
+                let (status, [a, b]) = record.publish_fields();
+                CustomMapReply::Publish {
+                    query: publish.name,
+                    status,
+                    entry: record.list_item(0).entry,
+                    a,
+                    b,
+                }
+            }
+            CustomMapRequest::Vote {
+                a, key, text, c, d, ..
+            } => {
+                validate_queries(&[&text])?;
+                let record = self.store.load_native(key)?;
+                self.store
+                    .record_good_vote(&record.metadata.map_id, actor.account_id)?;
+                CustomMapReply::Vote {
+                    a,
+                    key,
+                    accepted: true,
+                    text,
+                    c,
+                    d,
+                }
+            }
+            CustomMapRequest::Report { text } => {
+                validate_queries(&[&text])?;
+                self.policy.report(actor, &text)?;
+                CustomMapReply::Report { text }
+            }
+            CustomMapRequest::Load { load } => {
+                validate_queries(&[&load.query])?;
+                let body = self.store.load_native(load.key)?.load_reply(load.query);
+                if body.is_kind_1 != load.is_kind_1 {
+                    return Err(CustomMapSyncError::Wire);
+                }
+                CustomMapReply::Load { load: body }
+            }
+            CustomMapRequest::Remove {
+                flag,
+                query,
+                slot,
+                key,
+                ..
+            } => {
+                validate_queries(&[&query])?;
+                let row = self.store.remove_native(&owner, key, slot)?;
+                CustomMapReply::Remove {
+                    flag,
+                    query,
+                    slot,
+                    key,
+                    entry: row.entry,
+                }
+            }
+            CustomMapRequest::GoodList { id, cursor, query } => {
+                validate_queries(&[&query])?;
+                let mut rows = self.store.native_list()?;
+                sort_native(&mut rows, true);
+                let offset = usize::try_from(cursor).unwrap_or(usize::MAX);
+                let entries = rows
+                    .into_iter()
+                    .filter(|row| row.entry.metric_a != 0 && matches_query(row, &query))
+                    .skip(offset)
+                    .take(MAX_MAPS_PER_PAGE)
+                    .map(|row| row.entry)
+                    .collect();
+                CustomMapReply::GoodList {
+                    id,
+                    query,
+                    entries: CustomMapRows(entries),
+                }
+            }
+            CustomMapRequest::NewMaps { page, sort }
+            | CustomMapRequest::BestMaps { page, sort } => {
+                if sort != 0 {
+                    return Err(CustomMapSyncError::UnresolvedContract);
+                }
+                let best = subtype == 10;
+                let mut rows = self.store.native_list()?;
+                sort_native(&mut rows, best);
+                let start = (page as usize).saturating_mul(MAX_MAPS_PER_PAGE);
+                let has_prev = start > 0 && !rows.is_empty();
+                let has_next = start.saturating_add(MAX_MAPS_PER_PAGE) < rows.len();
+                let entries = rows
+                    .into_iter()
+                    .skip(start)
+                    .take(MAX_MAPS_PER_PAGE)
+                    .map(|row| row.entry)
+                    .collect();
+                let page = CustomMapPage {
+                    page,
+                    sort,
+                    has_prev,
+                    has_next,
+                    entries: CustomMapRows(entries),
+                };
+                if best {
+                    CustomMapReply::BestMaps { page }
+                } else {
+                    CustomMapReply::NewMaps { page }
+                }
+            }
+            CustomMapRequest::Search { primary, secondary } => {
+                validate_queries(&[&primary, &secondary])?;
+                let mut rows = self.store.native_list()?;
+                sort_native(&mut rows, false);
+                let entries = rows
+                    .into_iter()
+                    .filter(|row| matches_query(row, &primary) && matches_query(row, &secondary))
+                    .take(MAX_MAPS_PER_PAGE)
+                    .map(|row| row.entry)
+                    .collect();
+                CustomMapReply::Search {
+                    query: primary,
+                    entries: CustomMapRows(entries),
+                }
+            }
+            CustomMapRequest::MyPc { query, slots, .. } => {
+                validate_queries(&[&query])?;
+                let mut rows = self.store.native_list()?;
+                sort_native(&mut rows, false);
+                let slots = slots
+                    .0
+                    .into_iter()
+                    .filter_map(|slot| {
+                        rows.iter()
+                            .find(|row| row.owner_id == owner && row.slot == slot)
+                            .map(|row| CustomMapPcSlot {
+                                slot,
+                                key: row.entry.id,
+                                arg: row.pc_arg,
+                            })
+                    })
+                    .collect();
+                CustomMapReply::MyPc {
+                    query,
+                    slots: CustomMapSlots(slots),
+                }
+            }
+            CustomMapRequest::Festa {} => CustomMapReply::Festa {
+                entries: CustomMapRows::default(),
+                indexes: CustomMapRows::default(),
+            },
+        };
+        object_reply(reply)
+    }
+}
+
+#[derive(Debug)]
+struct NativeSelection {
+    load: CustomMapLoadPayload,
+    host_loaded: bool,
+}
+
+#[derive(Clone, Copy)]
+pub enum CustomMapPeer {
+    Host(u64),
+    Guest(GuestMembership),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct CustomMapDelivery {
+    pub selection: MapSelectionId,
+    pub packet: CustomMapPacket,
+}
+
+#[derive(Debug)]
+pub struct CustomMapStartHandoff<'a> {
+    pub selection: MapSelectionId,
+    pub key: u32,
+    pub start: CustomMapStart104,
+    pub map: &'a CustomMap,
+}
+
+impl CustomMapSyncRoom {
+    /// Host counterpart of 268/6. Selects a separately approved grid and
+    /// prepares the client buffer from the same verified stored record.
+    pub fn select_native_map(
+        &mut self,
+        host: u64,
+        store: &CustomMapStore,
+        request: CustomMapLoad,
+        approved_pin: &str,
+    ) -> Result<CustomMapDelivery, CustomMapSyncError> {
+        self.check_host(host)?;
+        validate_queries(&[&request.query])?;
+        let record = store.load_native(request.key)?;
+        let load = record.load_reply(request.query);
+        if load.is_kind_1 != request.is_kind_1 {
+            return Err(CustomMapSyncError::Wire);
+        }
+        let map = CustomMap::parse_normalized(&record.normalized, &self.trusted_palette)
+            .map_err(CustomMapSyncError::InvalidMap)?;
+        map.verify_pin(approved_pin)
+            .map_err(CustomMapSyncError::InvalidMap)?;
+        let packet = object_reply(CustomMapReply::Load { load: load.clone() })?;
+        let id = MapSelectionId(next_epoch(&mut self.sequence)?);
+        self.selected = Some(SelectedCustomMap {
+            id,
+            metadata: record.metadata,
+            map,
+            payload: record.normalized,
+            native: Some(NativeSelection {
+                load,
+                host_loaded: false,
+            }),
+        });
+        self.reset_guests();
+        Ok(CustomMapDelivery {
+            selection: id,
+            packet,
+        })
+    }
+
+    /// A 268/6 from a current guest can only load the selected map, never
+    /// change it or acknowledge a stale selection.
+    pub fn native_guest_load(
+        &self,
+        guest: GuestMembership,
+        request: CustomMapLoad,
+    ) -> Result<CustomMapDelivery, CustomMapSyncError> {
+        validate_queries(&[&request.query])?;
+        let selected = self
+            .selected
+            .as_ref()
+            .ok_or(CustomMapSyncError::NoSelection)?;
+        if self
+            .guests
+            .get(&guest.guest_id)
+            .is_none_or(|row| row.epoch != guest.epoch)
+        {
+            return Err(CustomMapSyncError::InactiveGuest);
+        }
+        let native = selected
+            .native
+            .as_ref()
+            .ok_or(CustomMapSyncError::UnresolvedContract)?;
+        if request.key != native.load.key || request.is_kind_1 != native.load.is_kind_1 {
+            return Err(CustomMapSyncError::StaleSelection);
+        }
+        let mut load = native.load.clone();
+        load.query = request.query;
+        Ok(CustomMapDelivery {
+            selection: selected.id,
+            packet: object_reply(CustomMapReply::Load { load })?,
+        })
+    }
+
+    /// The adapter must observe that the peer loaded the buffer. Sending a
+    /// packet, or receiving a client-claimed digest, is not load evidence.
+    pub fn confirm_native_load(
+        &mut self,
+        peer: CustomMapPeer,
+        selection: MapSelectionId,
+        evidence: GuestCache<'_>,
+    ) -> Result<(), CustomMapSyncError> {
+        if let CustomMapPeer::Host(host) = peer {
+            self.check_host(host)?;
+        }
+        let selected = self
+            .selected
+            .as_mut()
+            .ok_or(CustomMapSyncError::NoSelection)?;
+        if selected.id != selection {
+            return Err(CustomMapSyncError::StaleSelection);
+        }
+        let native = selected
+            .native
+            .as_mut()
+            .ok_or(CustomMapSyncError::UnresolvedContract)?;
+        match evidence {
+            GuestCache::VerifiedPayload(bytes) if bytes == native.load.map.0 => {}
+            GuestCache::VerifiedPayload(_) => {
+                return Err(CustomMapSyncError::TransferPayloadMismatch);
+            }
+            GuestCache::Missing => return Err(CustomMapSyncError::MissingCache),
+            GuestCache::Untrusted => return Err(CustomMapSyncError::UntrustedCache),
+        }
+        match peer {
+            CustomMapPeer::Host(_) => native.host_loaded = true,
+            CustomMapPeer::Guest(guest) => {
+                *guest_state(&mut self.guests, guest)? = GuestState::Synchronized(selection);
+            }
+        }
+        Ok(())
+    }
+
+    /// Hand the validated snapshot to the room start path. The regular 104
+    /// config is retained for the caller's existing room checks and start flow.
+    pub fn native_start_104(
+        &self,
+        host: u64,
+        body: &[u8],
+    ) -> Result<CustomMapStartHandoff<'_>, CustomMapSyncError> {
+        self.check_host(host)?;
+        let selected = self
+            .selected
+            .as_ref()
+            .ok_or(CustomMapSyncError::NoSelection)?;
+        let native = selected
+            .native
+            .as_ref()
+            .ok_or(CustomMapSyncError::UnresolvedContract)?;
+        let start = CustomMapStart104::decode(body).map_err(|_| CustomMapSyncError::Wire)?;
+        if !self.ready_to_start() {
+            return Err(CustomMapSyncError::NotReady);
+        }
+        Ok(CustomMapStartHandoff {
+            selection: selected.id,
+            key: native.load.key,
+            start,
+            map: &selected.map,
+        })
     }
 }
