@@ -284,6 +284,9 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(maps, list(G1))
         self.assertIs(room['allow_f1e_dynamic_scripts'], True)
         self.assertIs(room['allow_class_c_characters'], True)
+        self.assertEqual(room['c2_c3'], dict(selected_mode=True, utilities=True, solo_start=True,
+                                           free_multi_team=True))
+        self.assertIs(room['allow_coop_single_team_start'], True)
         for flag in ('unlock_all_catalog', 'emit_lucci_135', 'project_own291_level'):
             self.assertIs(admission[flag], True)
         for name, path in policy_opts.items():
@@ -369,7 +372,11 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(export.call_args.kwargs, {'pack_files': {}, 'full_game': True})
         self.assertEqual(set(result), {'config', 'out', 'address', 'certificate', 'ports'})
         two = json.loads(Path(result['config']).read_bytes())['diagnostic_two_lobby']
-        self.assertIs(two['fixed_room']['allow_class_c_characters'], True)
+        room = two['fixed_room']
+        self.assertIs(room['allow_class_c_characters'], True)
+        self.assertEqual(room['c2_c3'], dict(selected_mode=True, utilities=True, solo_start=True,
+                                           free_multi_team=True))
+        self.assertIs(room['allow_coop_single_team_start'], True)
         admission = two['account_admission']
         self.assertNotIn('economy_policy', admission)
         self.assertNotIn('shop_catalog', admission)
@@ -626,6 +633,9 @@ class PackageTests(unittest.TestCase):
                     outputs = {p.relative_to(state).as_posix(): digest(p)
                                for folder in (cache, run / 'wire') for p in folder.iterdir()}
                     config = (run / 'config.json').read_bytes().replace(str(self.root).encode(), b'<temp>')
+                    room = json.loads(config)['diagnostic_two_lobby']['fixed_room']
+                    self.assertNotIn('c2_c3', room)
+                    self.assertNotIn('allow_coop_single_team_start', room)
                     outputs['config.json'] = hashlib.sha256(config).hexdigest()
                     sha = hashlib.sha256(json.dumps(outputs, sort_keys=True).encode()).hexdigest()
                     self.assertEqual(sha, baseline)
@@ -649,6 +659,25 @@ class PackageTests(unittest.TestCase):
         self.package()
         with self.assertRaisesRegex(ValueError, r'managed_rooms\.player_round'):
             prepare(self.out, self.root / 'coop-invalid', allow_coop_single_team_start=True)
+
+    def test_full_game_prepare_preserves_disabled_coop_in_template(self):
+        from test_kr_pack_install import fake_recipe
+
+        recipe = fake_recipe(self.root / 'wire')
+        key = 'allow_coop_single_team_start'
+        recipe['diagnostic_two_lobby']['fixed_room'][key] = False
+        build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu', pack_scope='full-game',
+              external_tls=True)
+        config, _, _ = prepare(self.out, self.root / 'coop-disabled', PACK_DATA, 'full-game')
+        room = json.loads(config.read_bytes())['diagnostic_two_lobby']['fixed_room']
+        self.assertIs(room[key], False)
+
+    def test_full_game_prepare_requires_managed_player_round(self):
+        self.package()
+        state = self.root / 'full-game-invalid'
+        with self.assertRaisesRegex(ValueError, r'managed_rooms\.player_round'):
+            prepare(self.out, state, PACK_DATA, 'full-game')
+        self.assertFalse((state / 'runs').exists())
 
     def test_runtime_cli_coop_single_team_start_is_opt_in(self):
         self.config['diagnostic_two_lobby']['managed_rooms'] = dict(

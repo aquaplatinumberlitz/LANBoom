@@ -275,7 +275,7 @@ def _f3_inputs(cache, maps):
 
 def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False,
               coop_room_mode: int | None = None,
-              allow_coop_single_team_start: bool = False):
+              allow_coop_single_team_start: bool | None = None):
     """Gắn fixture map; F2 dùng preset từ template, còn F3 chỉ dùng địa hình tĩnh."""
     if scope == 'full-game' and (not 1 <= len(maps) <= 16 or len(set(maps)) != len(maps)):
         raise ValueError('full-game cần 1–16 map khác nhau')
@@ -289,10 +289,11 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         room.pop('diagnostic_coop_room_mode', None)
     else:
         room['diagnostic_coop_room_mode'] = coop_room_mode
-    if allow_coop_single_team_start:
-        room['allow_coop_single_team_start'] = True
-    else:
-        room.pop('allow_coop_single_team_start', None)
+    if scope != 'full-game':
+        if allow_coop_single_team_start:
+            room['allow_coop_single_team_start'] = True
+        else:
+            room.pop('allow_coop_single_team_start', None)
     packets = room['packets']
     f2 = scope == 'f2-optin'
     f3 = scope == 'f3-optin'
@@ -490,6 +491,12 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             class_c = _CLASS_C_KEYS - _CLASS_C_POWER_TEN if uses_terrain else _CLASS_C_KEYS
             round_config['characters'] = ordinary + sorted(class_c)
     round_config['pack_stats'] = {str(key): chars[str(key)] for key in ordinary}
+    if scope == 'full-game':
+        room['c2_c3'] = dict(selected_mode=True, utilities=True, solo_start=True, free_multi_team=True)
+        if allow_coop_single_team_start is None:
+            room.setdefault('allow_coop_single_team_start', True)
+        else:
+            room['allow_coop_single_team_start'] = allow_coop_single_team_start
     if scope in ('f1', 'f1-a'):
         two['managed_rooms']['capacity'] = 2
 
@@ -509,7 +516,7 @@ def main():
     parser.add_argument('--allow-class-c', action='store_true')
     parser.add_argument('--coop-room-mode', type=int,
                         help='Bật mode phòng co-op chẩn đoán đã được kr-wire cho phép')
-    parser.add_argument('--allow-coop-single-team-start', action='store_true',
+    parser.add_argument('--allow-coop-single-team-start', action='store_true', default=None,
                         help='Cho phép bắt đầu phòng co-op chẩn đoán với một đội')
     args = parser.parse_args()
     try:
