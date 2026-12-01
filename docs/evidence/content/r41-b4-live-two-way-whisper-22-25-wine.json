@@ -1,0 +1,54 @@
+{
+  "schema": "kre-r41-b4-live-two-way-whisper-wine-v1",
+  "wave": "r41",
+  "date": "2026-12-01",
+  "prs": [1029],
+  "bundle": {
+    "tag": "f2f3-f4-probe-r41",
+    "git_head": "5bc0a90be77237deec726827f0da76bde15221c2",
+    "kr_service_sha256": "3ceef8048829a2944d96be6ba724816633049b7bdeab905366e269d3e543cdcb"
+  },
+  "wire_discovery_r41a": {
+    "id": "wine-r41a-b4-whisper-capture",
+    "ui_flow": ["/w <target> + Return switches chat target dropdown", "message + Return sends C->S 22"],
+    "c2s_22_hex": "a56efda53cd6c00018a560e5a33be2feb836e533",
+    "c2s_22_decoded": {"target": "CookieB", "message": "whisperhi"},
+    "s2c_25_va": "0x00D42820",
+    "s2c_25_delimiter_va": "0x017A0848"
+  },
+  "live_run": {
+    "id": "wine-r41b-b4-whisper-live",
+    "map": "Tomb12",
+    "window_sec": 12,
+    "status": "ok",
+    "namespace_exit": 0,
+    "scratch_removed": true,
+    "deleted_bytes": 4627355910,
+    "disconnects": 0,
+    "native_stage_guard": 0,
+    "tcp_frames": 165,
+    "normalized_events": 171,
+    "counts": {
+      "c2s_22": 2,
+      "s2c_25": 4,
+      "s2c_69": 3,
+      "s2c_730": 2,
+      "s2c_553": 2,
+      "s2c_666": 4,
+      "s2c_28": 4
+    },
+    "s2c_25_bytes": {
+      "cookieA_echo_whisperhi": 22,
+      "cookieB_recv_whisperhi": 21,
+      "cookieA_recv_replyok": 19,
+      "cookieB_echo_replyok": 20
+    },
+    "server_routed_events": 2,
+    "visual_verified": {
+      "pink_whisper_sent_echo_A": true,
+      "pink_whisper_recv_B": true,
+      "pink_reply_sent_echo_B": true,
+      "pink_reply_recv_A": true
+    }
+  }
+}
