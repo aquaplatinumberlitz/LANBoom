@@ -7,13 +7,14 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `ffbc1d7f`; đã merge `PR #957`–`#1027`**:
-`p434`–`p435` (`#1008`–`#1009`: Shop→Equip `C→S 770`+`114`→SQLite), **`p453` (`#1027`: chiếu `player_equipped` vào phòng & trận qua `S→C 106` `CSlotAccessoryPacket`)**, `p436`–`p439` (`#1010`–`#1013`: **17/17 = 100% họ F2**), `p442`–`p443` (`#1016`–`#1017`: **vòng đời B3 Co-op PvE**), và `p445`–`p452` (`#1019`–`#1026`: **`S→C 69` động từ `Hub` + `730` + `553` + `666`**).
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `5bc0a90b`; đã merge `PR #957`–`#1029`**:
+`p434`–`p435` (`#1008`–`#1009`), **`p453`–`p454` (`#1027`–`#1028`: chiếu `player_equipped` vào phòng & trận qua `S→C 106` `CSlotAccessoryPacket`)**, `p436`–`p439` (`#1010`–`#1013`: **17/17 họ F2**), `p442`–`p443` (`#1016`–`#1017`: **vòng đời B3 Co-op PvE**), và `p445`–`p455` (`#1019`–`#1029`: **`S→C 69` động + whisper hai chiều `C→S 22 → S→C 25` + `730` + `553` + `666`**).
 
-**Lượt Wine r35–r40 (`f2f3-f4-probe-r35b`/`r39`/`r40`, `ffbc1d7f`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B1 Chiếu phụ kiện `player_equipped` vào phòng & trận (`wine-r40a`/`r40b`):** `CookieA` trang bị `Slot01_0001` + `CharDeco_A0126` + `Bomb002` phát **`S→C 106` `231B`** (`CookieB` giữ `204B`, `S→C 110` `6B`), hiển thị đồng bộ trên **cả 2 màn hình A/B** từ phòng chờ (`r1-selected`) tới bom đặt trong trận (`C→S 118 → S→C 159`, `0` ngắt).
-2. **B3 Co-op PvE (`r35h`) & B4 Danh sách `일반` động (`r39a`):** `MonGolem01` đủ `203/204`+`132`+`127/19→170/19`+`175`+`180`+`110`; `r39a` phát `3× S→C 69` động (`362B→719B`) + `730` + `553` + `666` + `28`.
-Chi tiết: [record r40](protocol/r40-b1-room-cosmetics-106-wine.md), [record r37–r39](protocol/r37-b4-lobby69-and-custommap-004e4290-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
+**Lượt Wine r35–r41 (`f2f3-f4-probe-r35b`/`r40`/`r41`, `5bc0a90b`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B1 Chiếu phụ kiện `player_equipped` (`wine-r40a`/`r40b`):** `CookieA` trang bị `Slot01_0001` + `CharDeco_A0126` + `Bomb002` → `S→C 106` **`231B`** (`CookieB` `204B`), đồng bộ trên cả A/B từ phòng chờ tới bom trong trận (`0` ngắt).
+2. **B4 Whisper hai chiều sống & `일반` động (`wine-r41b`):** `CookieA` ↔ `CookieB` (`/w` → **`2× C→S 22`** → **`4× S→C 25`** chữ hồng `0x00D42820` ở cả 2 màn hình), kèm `3× S→C 69` động + `730` + `553` + `666` + vào trận `Tomb12` (`0` ngắt).
+3. **B3 Co-op PvE (`r35h`):** `MonGolem01` đủ `203/204` + `132` + `127/19→170/19` + `175` + `180` + `110`.
+Chi tiết: [record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md), [record r40](protocol/r40-b1-room-cosmetics-106-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -28,9 +29,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave r41):** Mở rộng **B4 whisper hai chiều sống** (bước sau đã chốt B1 chiếu phụ kiện vào phòng/trận qua `r40a`/`r40b`, B2 17/17 họ, B3 Co-op PvE `175`+`180`, B4 `69` động). Chi tiết `r40` ở
-[record r40](protocol/r40-b1-room-cosmetics-106-wine.md) và
-[evidence r40](evidence/content/r40-b1-room-cosmetics-106-wine.json).
+**Việc hiện hành (Wave r42):** Mở rộng **B3 thắng boss / chuyển màn PvE** (bước cuối sau khi đã chốt B1 chiếu phụ kiện `106` `r40b`, B2 17/17 họ, B3 Co-op `175`+`180`, B4 whisper hai chiều `22→25` `r41b`). Chi tiết `r41` ở
+[record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md) và
+[evidence r41](evidence/content/r41-b4-live-two-way-whisper-22-25-wine.json).
 
 <!-- dashboard-end -->
 
