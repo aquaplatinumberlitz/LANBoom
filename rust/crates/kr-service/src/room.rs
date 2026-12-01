@@ -50,6 +50,7 @@ pub struct Member {
     pub(crate) loading79: bool,
     pub(crate) life: crate::life::Player,
     pub(crate) accessories: kr_wire::kr00967::SlotAccessoryPacket,
+    pub(crate) pet: Option<kr_wire::kr00967::PetInfo>,
 }
 /// Frozen admission/choice rows for one round, independent of live membership.
 /// A departed transport never remains a command owner merely to retain a rank row.
@@ -656,6 +657,7 @@ impl Room {
                 loading79: false,
                 life: crate::life::Player::default(),
                 accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
+                pet: None,
             },
         );
         if create {

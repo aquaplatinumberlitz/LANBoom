@@ -1465,10 +1465,11 @@ impl Runtime {
             .clone();
         let body = if let Some(authority) = owner {
             crate::player_template::PlayerTemplate::parse(&reply.payload)?
-                .project_account_with_accessories(
+                .project_account_with_cosmetics(
                     m.key.identity,
                     &kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?,
                     &m.accessories,
+                    m.pet.as_ref(),
                 )?
         } else {
             reply.payload
@@ -2807,6 +2808,20 @@ impl Session {
             .accessories = accessories;
         Ok(())
     }
+    pub(crate) fn set_pet(&self, pet: Option<kr_wire::kr00967::PetInfo>) -> io::Result<()> {
+        let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        let member = runtime.member(self.identity, self.connection)?;
+        if !runtime.model.current(member.key) || !matches!(runtime.model.phase, Phase::Idle) {
+            return Err(err("pet requires idle room membership"));
+        }
+        runtime
+            .model
+            .members
+            .get_mut(&self.identity)
+            .expect("current member")
+            .pet = pet;
+        Ok(())
+    }
     fn is_class_c_auto_reset(
         rules: &rules::RoomRules,
         phase: &Phase,
@@ -3342,14 +3357,33 @@ impl Session {
                         ..Observation::default()
                     });
                 }
+                fn append_pet_428(
+                    packets: &mut Vec<(String, Reply)>,
+                    label: &str,
+                    slot: u8,
+                    pet: Option<&wire::PetInfo>,
+                ) -> io::Result<()> {
+                    if let Some(pet) = pet {
+                        packets.push((
+                            label.into(),
+                            packet(
+                                wire::Pet428Projection::OPCODE,
+                                wire::Pet428Projection {
+                                    room_slot: u16::from(slot),
+                                    present: 1,
+                                    pet: Some(pet.clone()),
+                                }
+                                .encode()?,
+                            ),
+                        ));
+                    }
+                    Ok(())
+                }
+                let mut own_packets = vec![("own106".into(), r.player(&m, next.host)?)];
+                append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
                 effects.push((
                     self.identity,
-                    Runtime::member_batch(
-                        m.key,
-                        None,
-                        0,
-                        vec![("own106".into(), r.player(&m, next.host)?)],
-                    ),
+                    Runtime::member_batch(m.key, None, 0, own_packets),
                 ));
                 effects.push((
                     self.identity,
@@ -3362,12 +3396,9 @@ impl Session {
                 ));
                 for peer in next.members.values() {
                     if peer.key != m.key && !r.rostered.contains(&(m.key, peer.key)) {
-                        let mut batch = Runtime::member_batch(
-                            m.key,
-                            None,
-                            3000,
-                            vec![("peer106".into(), r.player(peer, next.host)?)],
-                        );
+                        let mut peer_packets = vec![("peer106".into(), r.player(peer, next.host)?)];
+                        append_pet_428(&mut peer_packets, "peer428", peer.slot, peer.pet.as_ref())?;
+                        let mut batch = Runtime::member_batch(m.key, None, 3000, peer_packets);
                         batch.subject = Some(peer.key);
                         effects.push((self.identity, batch));
                         roster_pairs.push((m.key, peer.key));
@@ -3378,12 +3409,9 @@ impl Session {
                         && r.requested.contains(&peer.key)
                         && !r.rostered.contains(&(peer.key, m.key))
                     {
-                        let mut batch = Runtime::member_batch(
-                            peer.key,
-                            None,
-                            3000,
-                            vec![("peer106".into(), r.player(&m, next.host)?)],
-                        );
+                        let mut peer_packets = vec![("peer106".into(), r.player(&m, next.host)?)];
+                        append_pet_428(&mut peer_packets, "peer428", m.slot, m.pet.as_ref())?;
+                        let mut batch = Runtime::member_batch(peer.key, None, 3000, peer_packets);
                         batch.subject = Some(m.key);
                         roster_pairs.push((peer.key, m.key));
                         effects.push((peer.key.identity, batch));
@@ -3682,7 +3710,7 @@ impl Session {
                         relay.install(reservation);
                     }
                 }
-                let start_payload = if let Some(mode) = r.diagnostic_coop_room_mode() {
+                let mut start_payload = if let Some(mode) = r.diagnostic_coop_room_mode() {
                     let source = player_start
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
@@ -3690,6 +3718,17 @@ impl Session {
                 } else {
                     player_start
                 };
+                let slot_pets = next
+                    .members
+                    .values()
+                    .filter_map(|member| member.pet.as_ref().map(|pet| (member.slot, pet)))
+                    .collect::<Vec<_>>();
+                if !slot_pets.is_empty() {
+                    let source = start_payload
+                        .as_deref()
+                        .unwrap_or_else(|| r.body(Template::Start121));
+                    start_payload = Some(wire::start121_pets(source, &slot_pets)?);
+                }
                 for peer in Runtime::transport_representatives(next.members.values()) {
                     effects.push((
                         peer.key.identity,

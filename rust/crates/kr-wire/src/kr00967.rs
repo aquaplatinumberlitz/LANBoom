@@ -38,6 +38,7 @@ pub use chat::{
     room_chat28_literal, whisper22, whisper25_literal, whisper25_pair,
 };
 pub use f2_modes::*;
+pub use f4_mypage_pet::{Pet428Projection, PetInfo, SystemTimeWire};
 pub use f5_social::*;
 pub use player::{PlayerTemplate, SlotAccessoryPacket};
 pub use room::*;
