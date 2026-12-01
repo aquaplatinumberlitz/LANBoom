@@ -1110,17 +1110,27 @@ async fn stream(
                     return Err(io::Error::other("native lobby request shape"));
                 }
                 let mut lobby = resources.lobby.lock().await;
-                let catalog = lobby
+                let lobby_ref = lobby
                     .as_mut()
-                    .ok_or_else(|| io::Error::other("native lobby admission absent"))?
-                    .catalog()?;
+                    .ok_or_else(|| io::Error::other("native lobby admission absent"))?;
+                let catalog = lobby_ref.catalog()?;
+                let lobby_users = lobby_ref.lobby_users()?;
+                drop(lobby);
                 enter_lobby_with_projection(driver, &mut lane, &mut send, &catalog.packets, &resources)
                     .await?;
                 emit_lucci_135(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
                 emit_b4_choco_730_ready(driver, &mut lane, &mut send, &resources).await?;
-                emit_b4_lobby_user_list_69(driver, &mut lane, &mut send, &resources).await?;
+                let initial_users = emit_b4_lobby_user_list_69(
+                    driver,
+                    &mut lane,
+                    &mut send,
+                    &resources,
+                    &lobby_users,
+                )
+                .await?;
+                room.set_last_lobby_users(initial_users);
                 room.admitted(&catalog, driver, &resources)?;
                 let _ = resources
                     .events
@@ -1911,26 +1921,42 @@ async fn emit_b4_choco_730_ready(
     Ok(())
 }
 
-/// Emit opt-in `S->C 69` (`CUserMap::OnUserList`, `0x00D2F670`) on lobby entry when
-/// `enable_b4_live_probe` is active so the `일반` lobby user list is populated.
-async fn emit_b4_lobby_user_list_69(
+/// Resolve connected lobby users (names + optional DB level) and emit opt-in
+/// `S->C 69` (`CUserMap::OnUserList`, `0x00D2F670`) when `enable_b4_live_probe` is active.
+pub(super) async fn emit_b4_lobby_user_list_69(
     driver: &mut Driver,
     lane: &mut Lane,
     send: &mut quinn::SendStream,
     resources: &Resources,
-) -> io::Result<()> {
+    lobby_users: &[crate::room_service::LobbyUser],
+) -> io::Result<Vec<(Vec<u8>, u16)>> {
     if !resources.enable_b4_live_probe {
-        return Ok(());
+        return Ok(Vec::new());
     }
-    let body = kr_wire::kr00967::lobby_user_list69(&[(b"CookieA", 1), (b"CookieB", 1)])?;
+    let mut resolved: Vec<(Vec<u8>, u16)> = Vec::with_capacity(lobby_users.len());
+    for user in lobby_users {
+        let mut level = 1u16;
+        if let (Some(pid), Some(service)) = (user.player_id, resources.account_service.as_ref())
+            && let Ok(profile) = service.profile_get(pid).await
+            && let Ok(wire_lv) = kr_wire::kr00967::wire_level_u16(profile.level)
+        {
+            level = wire_lv.max(1);
+        }
+        resolved.push((user.name.clone(), level));
+    }
+    let borrowed: Vec<(&[u8], u16)> = resolved
+        .iter()
+        .map(|(name, level)| (name.as_slice(), *level))
+        .collect();
+    let body = kr_wire::kr00967::lobby_user_list69(&borrowed)?;
     driver.lobby_reply(lane, send, 69, &body).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_b4_lobby_user_list_69_sent",
         "opcode": 69,
-        "users": 2,
+        "users": resolved.len(),
         "bytes": body.len(),
     }));
-    Ok(())
+    Ok(resolved)
 }
 
 /// Emit one opt-in F6 `S->C 553` (`Stage553EventCandidate`, `0xE69D80`, 4 bytes)

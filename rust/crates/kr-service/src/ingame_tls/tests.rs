@@ -1234,7 +1234,7 @@ fn b4_live_probe_replies_666_empty_list_for_custom_map_268_sub_9_and_10() {
         assert_eq!(ul_pkt.opcode, 69);
         assert_eq!(
             ul_pkt.payload,
-            kr_wire::kr00967::lobby_user_list69(&[(b"CookieA", 1), (b"CookieB", 1)]).unwrap()
+            kr_wire::kr00967::lobby_user_list69(&[(b"Alpha01", 1)]).unwrap()
         );
 
         let req_body = [0x96, 0xca, 0x53, 0x95, 0x5a];
