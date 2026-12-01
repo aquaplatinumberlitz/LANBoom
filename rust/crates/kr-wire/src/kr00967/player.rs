@@ -27,7 +27,7 @@ const MAX_SLOT_DECOS: usize = 9;
 const MAX_CHAR_DECOS: usize = 9;
 const MAX_BOMB_DECOS: usize = 8;
 const MAX_AVATAR_DECOS: usize = 16;
-const MAX_PLAYER106_ACCESSORY_BODY: usize = 1024;
+const MAX_PLAYER106_ACCESSORY_BODY: usize = 2048;
 
 /// Decoded `CSlotAccessoryPacket` tail (`0x00AE3950`) embedded at suffix bytes
 /// `[29..]` of `S->C 106` (`CSetPlayerPacket`).
@@ -379,14 +379,14 @@ impl PlayerTemplate {
         {
             return Err(io::Error::other("unsupported player106 identity/name"));
         }
-        self.project_name(identity, name, None)
+        self.project_name(identity, name, None, None)
     }
     pub fn project_account(&self, identity: u32, name: &[u8]) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        self.project_name(identity, name, None)
+        self.project_name(identity, name, None, None)
     }
     /// Project an account with optional `CSlotAccessoryPacket` cosmetics. When `accessories.is_empty()`,
     /// output is 100% byte-identical to `project_account`.
@@ -396,30 +396,66 @@ impl PlayerTemplate {
         name: &[u8],
         accessories: &SlotAccessoryPacket,
     ) -> io::Result<Vec<u8>> {
+        self.project_account_with_cosmetics(identity, name, accessories, None)
+    }
+    /// Project an account with optional `CSlotAccessoryPacket` cosmetics and optional `PetInfo`.
+    /// Output is 100% byte-identical to `project_account` when both are empty/absent.
+    pub fn project_account_with_cosmetics(
+        &self,
+        identity: u32,
+        name: &[u8],
+        accessories: &SlotAccessoryPacket,
+        pet: Option<&super::PetInfo>,
+    ) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        if accessories.is_empty() {
-            return self.project_name(identity, name, None);
+        if accessories.is_empty() && pet.is_none() {
+            return self.project_name(identity, name, None, None);
         }
-        if self.suffix.len() != 57 || self.suffix[29..] != DEFAULT_EMPTY_ACCESSORY_28 {
+        if self.suffix.len() != 57
+            || self.suffix[12] != 0x5a
+            || self.suffix[29..] != DEFAULT_EMPTY_ACCESSORY_28
+        {
             return Err(io::Error::other("unsupported player106 accessory suffix"));
         }
-        let encoded_accessories = accessories.encode()?;
-        self.project_name(identity, name, Some(&encoded_accessories))
+        let pet_blob = pet.map(|info| info.encode_blob()).transpose()?;
+        let encoded_accessories = if accessories.is_empty() {
+            None
+        } else {
+            Some(accessories.encode()?)
+        };
+        self.project_name(
+            identity,
+            name,
+            pet_blob.as_deref(),
+            encoded_accessories.as_deref(),
+        )
     }
-    /// Validate an `S->C 106` body carrying a variable-length `CSlotAccessoryPacket` suffix.
+    /// Validate an `S->C 106` body carrying a variable-length `PetInfo` and/or `CSlotAccessoryPacket` suffix.
     pub fn is_valid_account_with_accessories(body: &[u8]) -> bool {
         let Ok(parsed) = Self::parse_with_length_rule(body, true, true) else {
             return false;
         };
-        parsed.suffix.len() >= 57 && SlotAccessoryPacket::decode(&parsed.suffix[29..]).is_ok()
+        if parsed.suffix.len() < 57 {
+            return false;
+        }
+        let Ok(present) = uint(&parsed.suffix[12..13], Width::U8) else {
+            return false;
+        };
+        let mut tail = &parsed.suffix[13..];
+        if present != 0 && super::PetInfo::decode_blob(&mut tail, true).is_err() {
+            return false;
+        }
+        tail.len() >= 16 + DEFAULT_EMPTY_ACCESSORY_28.len()
+            && SlotAccessoryPacket::decode(&tail[16..]).is_ok()
     }
     fn project_name(
         &self,
         identity: u32,
         name: &[u8],
+        pet_blob: Option<&[u8]>,
         accessories_tail: Option<&[u8]>,
     ) -> io::Result<Vec<u8>> {
         let mut inner = (name.len() as u32).to_le_bytes().to_vec();
@@ -436,11 +472,23 @@ impl PlayerTemplate {
         body.extend_from_slice(&self.before_outer_name);
         body.extend(put(name.len() as u64, Width::U16)?);
         body.extend(encode_bytes(name)?);
-        if let Some(tail) = accessories_tail {
-            body.extend_from_slice(&self.suffix[..29]);
-            body.extend_from_slice(tail);
-        } else {
-            body.extend_from_slice(&self.suffix);
+        match (pet_blob, accessories_tail) {
+            (None, None) => body.extend_from_slice(&self.suffix),
+            (pet, accessories) => {
+                body.extend_from_slice(&self.suffix[..12]);
+                if let Some(blob) = pet {
+                    body.push(put(1, Width::U8)?[0]);
+                    body.extend_from_slice(blob);
+                } else {
+                    body.push(self.suffix[12]);
+                }
+                body.extend_from_slice(&self.suffix[13..29]);
+                if let Some(tail) = accessories {
+                    body.extend_from_slice(tail);
+                } else {
+                    body.extend_from_slice(&self.suffix[29..]);
+                }
+            }
         }
         Ok(body)
     }
@@ -520,8 +568,9 @@ mod tests {
 
     fn example_with_empty_accessory() -> Vec<u8> {
         let mut base = example();
-        let tail_start = base.len() - 57 + 29;
-        base[tail_start..].copy_from_slice(&DEFAULT_EMPTY_ACCESSORY_28);
+        let suffix_start = base.len() - 57;
+        base[suffix_start + 12] = 0x5a;
+        base[suffix_start + 29..].copy_from_slice(&DEFAULT_EMPTY_ACCESSORY_28);
         base
     }
 
@@ -597,5 +646,52 @@ mod tests {
         assert_eq!(parsed.bomb_decos, vec![(2, 0, 0)]);
         assert_eq!(parsed.avatar_decos, vec![(1, 2, 30)]);
         assert!(!parsed.is_empty());
+    }
+
+    #[test]
+    fn pet_and_cosmetic_projection_round_trips_and_preserves_baseline() {
+        let base = example_with_empty_accessory();
+        let template = PlayerTemplate::parse(&base).unwrap();
+        let empty = SlotAccessoryPacket::default();
+        let pet = super::super::PetInfo::from_equipped_skus(
+            [
+                "decoration.CharTE.BombDeco.Bomb002",
+                "collection.fx.Pet.Pet_051",
+            ],
+            b"CookieA",
+        )
+        .unwrap();
+        assert_eq!(pet.kind, 51);
+        assert_eq!(pet.expiry, 86_400);
+        assert_eq!(pet.extra, Some(0));
+
+        // Pet only (accessories empty).
+        let pet_only = template
+            .project_account_with_cosmetics(70001, b"CookieA", &empty, Some(&pet))
+            .unwrap();
+        assert!(pet_only.len() > 204);
+        assert!(PlayerTemplate::is_valid_account_with_accessories(&pet_only));
+
+        // Both Pet and accessories.
+        let accessories = SlotAccessoryPacket::from_equipped_skus([
+            "decoration.EmoTE.Slot.Slot01_0001",
+            "decoration.CharTE.BombDeco.Bomb002",
+        ]);
+        let both = template
+            .project_account_with_cosmetics(70001, b"CookieA", &accessories, Some(&pet))
+            .unwrap();
+        assert_eq!(both.len(), pet_only.len() + 3 + 12);
+        assert!(PlayerTemplate::is_valid_account_with_accessories(&both));
+
+        // Non-zero pet branch fails validation if suffix[12] != 0x5a.
+        let mut bad_base = example();
+        let bad_offset = bad_base.len() - 57 + 29;
+        bad_base[bad_offset..].copy_from_slice(&DEFAULT_EMPTY_ACCESSORY_28);
+        let bad_template = PlayerTemplate::parse(&bad_base).unwrap();
+        assert!(
+            bad_template
+                .project_account_with_cosmetics(70001, b"CookieA", &empty, Some(&pet))
+                .is_err()
+        );
     }
 }

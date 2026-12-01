@@ -556,3 +556,180 @@ async fn room_accessories_projection_emits_valid_106_without_changing_empty_base
     local.finish().await.unwrap();
     worker.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+async fn b1_room_projects_pet_and_cosmetics_into_106_428_and_start121() {
+    use kr_wire::{Width, kr00967 as wire, read_uint, write_uint};
+
+    let (temp, a, _) = {
+        let _serial = TEST_SERIAL
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Temp::new()
+    };
+    let worker = Worker::open_with_economy(
+        temp.db(),
+        8,
+        Duration::from_secs(3),
+        EconomySettings::default(),
+    )
+    .await
+    .unwrap();
+    let active = Active::login_test_client(worker.client());
+    let shared = player_round_prototype();
+    {
+        let mut runtime = shared.lock().unwrap();
+        runtime.rules.endpoint = crate::rules::EndpointPolicy::LegacyDirect;
+        runtime
+            .model
+            .set_allocation(crate::rules::SlotAllocation::FirstVacant)
+            .unwrap();
+        let start = runtime
+            .bodies
+            .get_mut(&crate::room_packets::Template::Start121)
+            .unwrap();
+        let tail_start = start.len() - 18;
+        // Replace the synthetic zero padding with the measured empty pet section.
+        start[tail_start + 3..tail_start + 16].copy_from_slice(&[
+            0x5a, 0xa5, 0x69, 0x96, 0xca, 0x53, 0x93, 0x96, 0xca, 0x52, 0x8d, 0xa5, 0x69,
+        ]);
+    }
+    let peer = Ipv4Addr::LOCALHOST;
+    let grant = login_with_busy_retry(&worker.client(), "Alice")
+        .await
+        .unwrap();
+    let issued = active
+        .bridge
+        .issue(&grant.token, a.player_id, peer)
+        .await
+        .unwrap();
+    let body = login_body(issued.token().expose_secret(), peer);
+    issued.delivered();
+    let pending = active.bridge.login(&body, peer, 11).await.unwrap();
+    let body = channel_body(&pending.player, pending.echo);
+    pending.redirected().unwrap();
+    let launcher = active.bridge.channel(&body, peer, 22).await.unwrap();
+    let owner_a = launcher.relay_authority();
+
+    let mut local = LocalSession::new(worker.client(), 33).unwrap();
+    let rows = local.login(&login(&["Bob"]), 60, None).await.unwrap();
+    local.redirected(33).unwrap();
+    let authorities = local.channel(&channel(&rows), 44).await.unwrap();
+    let owner_b = authorities[0].relay_authority();
+    let alice_name = wire::text949x::encode_name(&owner_a.player().display_name).unwrap();
+
+    let mut session_a =
+        Session::open_with_authority(&shared, owner_a.player().wire_id, 22, None, Some(owner_a))
+            .unwrap();
+    let mut session_b =
+        Session::open_with_authority(&shared, owner_b.player().wire_id, 44, None, Some(owner_b))
+            .unwrap();
+    let baseline_b = {
+        let mut runtime = shared.lock().unwrap();
+        runtime
+            .model
+            .enter(session_a.identity, session_a.connection, true)
+            .unwrap();
+        runtime
+            .model
+            .enter(session_b.identity, session_b.connection, false)
+            .unwrap();
+        runtime
+            .player(
+                &runtime.model.members[&session_b.identity],
+                runtime.model.host,
+            )
+            .unwrap()
+            .payload
+    };
+
+    let accessories =
+        wire::SlotAccessoryPacket::from_equipped_skus(["decoration.EmoTE.Slot.Slot01_0001"]);
+    assert_eq!(accessories.slot_decos, [(1, 1)]);
+    let pet =
+        wire::PetInfo::from_equipped_skus(["collection.fx.Pet.Pet_001"], &alice_name).unwrap();
+    assert_eq!((pet.kind, pet.id), (1, 1));
+    session_a.set_accessories(accessories.clone()).unwrap();
+    session_a.set_pet(Some(pet.clone())).unwrap();
+
+    let setup_585 = write_uint(0, Width::U32).unwrap();
+    session_a.packet(585, &setup_585).unwrap();
+    session_b.packet(585, &setup_585).unwrap();
+
+    for (expected_label, session) in [("own428", &mut session_a), ("peer428", &mut session_b)] {
+        let mut slots_106 = Vec::new();
+        let mut labels_428 = Vec::new();
+        while let Ok(batch) = session.inbox.try_recv() {
+            assert!(session.valid(&batch));
+            session.finish(&batch).unwrap();
+            for (label, reply) in batch.packets {
+                if reply.opcode == 106 {
+                    let body = &reply.payload;
+                    assert!(wire::PlayerTemplate::is_valid_account_with_accessories(
+                        body
+                    ));
+                    let slot = read_uint(&body[..1], Width::U8).unwrap();
+                    slots_106.push(slot);
+                    if slot == 0 {
+                        let profile_len = read_uint(&body[16..20], Width::U32).unwrap() as usize;
+                        let suffix = &body[25 + profile_len + alice_name.len()..];
+                        assert_eq!(read_uint(&suffix[12..13], Width::U8).unwrap(), 1);
+                        let mut tail = &suffix[13..];
+                        assert_eq!(wire::PetInfo::decode_blob(&mut tail, true).unwrap(), pet);
+                        assert_eq!(
+                            wire::SlotAccessoryPacket::decode(&tail[16..]).unwrap(),
+                            accessories
+                        );
+                    } else {
+                        assert_eq!(*body, baseline_b);
+                    }
+                } else if reply.opcode == 428 {
+                    let p428 = wire::Pet428Projection::decode(&reply.payload, true).unwrap();
+                    assert_eq!(p428.room_slot, 0);
+                    assert_eq!(p428.present, 1);
+                    assert_eq!(p428.pet.as_ref(), Some(&pet));
+                    labels_428.push(label);
+                }
+            }
+        }
+        slots_106.sort_unstable();
+        assert_eq!(slots_106, [0, 1]);
+        assert_eq!(labels_428, [expected_label]);
+    }
+
+    // Ready B and start round; verify Start121 carries slot 0 Pet_001.
+    let mut ready = write_uint(6, Width::U32).unwrap();
+    ready.extend([0; 6]);
+    ready.extend(write_uint(1, Width::U8).unwrap());
+    ready.extend(write_uint(0, Width::U32).unwrap());
+    session_b.packet(95, &ready).unwrap();
+    let start = session_a.packet(104, &[0; 20]).unwrap();
+    assert_eq!(start.start_rejection, None);
+    for inbox in [&mut session_a.inbox, &mut session_b.inbox] {
+        let mut seen_121 = 0;
+        while let Ok(batch) = inbox.try_recv() {
+            for (_label, reply) in batch.packets {
+                if reply.opcode == 121 {
+                    let size = read_uint(&reply.payload[1..5], Width::U32).unwrap() as usize;
+                    let tail = &reply.payload[5 + size..];
+                    assert_eq!(read_uint(&tail[4..6], Width::U16).unwrap(), 1);
+                    let stream_len = read_uint(&tail[6..10], Width::U32).unwrap() as usize;
+                    let stream = wire::decode_bytes(&tail[10..10 + stream_len]).unwrap();
+                    assert_eq!(stream[0], 0x18);
+                    assert_eq!(stream[5], 0);
+                    let (slot, mut inner) = stream[6..].split_at(4);
+                    assert_eq!(u32::from_le_bytes(slot.try_into().unwrap()), 0);
+                    assert_eq!(wire::PetInfo::decode_inner(&mut inner, true).unwrap(), pet);
+                    assert!(inner.is_empty());
+                    seen_121 += 1;
+                }
+            }
+        }
+        assert_eq!(seen_121, 1);
+    }
+
+    drop(session_a);
+    drop(session_b);
+    local.finish().await.unwrap();
+    worker.shutdown().await.unwrap();
+}

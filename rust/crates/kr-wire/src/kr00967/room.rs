@@ -514,6 +514,56 @@ pub fn start121_teams(body: &[u8], teams: &[u8]) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
+const EMPTY_START121_PET_SECTION_13: [u8; 13] = [
+    0x5a, // u8 v74 = 0 (sub_12456A0)
+    0xa5, 0x69, // u16 pet count = 0
+    0x96, 0xca, 0x53, 0x93, // u32 stream len = 6
+    0x96, 0xca, 0x52, 0x8d, 0xa5, 0x69, // encoded empty CISmartStream [0x18, 1, 0, 0, 0, 0]
+];
+
+/// Patches the `0x646A70` outer pet list inside `S->C 121` (`0xDC7F30`), staying
+/// byte-identical when `pets` is empty.
+pub fn start121_pets(body: &[u8], pets: &[(u8, &super::PetInfo)]) -> io::Result<Vec<u8>> {
+    if pets.is_empty() {
+        return Ok(body.to_vec());
+    }
+    if pets.len() > 8 {
+        return Err(io::Error::other("Start pet count outside bound"));
+    }
+    let StartLayout { size, .. } = start_layout(body)?;
+    let tail_start = 5 + size;
+    let tail = &body[tail_start..];
+    if tail.len() != 18 || tail[3..16] != EMPTY_START121_PET_SECTION_13 {
+        return Err(io::Error::other("unsupported Start121 pet tail"));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut ordered = pets.to_vec();
+    ordered.sort_by_key(|&(slot, _)| slot);
+    let mut inner = Vec::new();
+    for (slot, pet) in ordered {
+        if slot >= 8 || !seen.insert(slot) {
+            return Err(io::Error::other("invalid or duplicate Start pet slot"));
+        }
+        inner.extend_from_slice(&u32::from(slot).to_le_bytes());
+        pet.encode_inner(&mut inner)?;
+    }
+    let mut stream = Vec::with_capacity(6 + inner.len());
+    stream.push(0x18);
+    let payload_len = u32::try_from(inner.len() + 1).map_err(io::Error::other)?;
+    stream.extend_from_slice(&payload_len.to_le_bytes());
+    stream.push(0);
+    stream.extend_from_slice(&inner);
+
+    let mut out = Vec::with_capacity(body.len() + stream.len());
+    out.extend_from_slice(&body[..tail_start + 3]);
+    out.push(0x5a); // u8 v74 = 0
+    out.extend(put(pets.len() as u64, Width::U16)?);
+    out.extend(put(stream.len() as u64, Width::U32)?);
+    out.extend(encode_bytes(&stream)?);
+    out.extend_from_slice(&tail[16..]);
+    Ok(out)
+}
+
 /// Read the UDP port shared by the native process. One local actor uses
 /// the 23-byte shape; two actors use 24 bytes. The per-actor words do not
 /// identify a DB owner or room slot (both were zero in the 2P capture).
@@ -992,5 +1042,47 @@ mod tests {
             peer153(&[0; 97], 12346, 0, &endpoints[..2]).unwrap().len(),
             97
         );
+    }
+
+    #[test]
+    fn start121_pets_patches_outer_list_and_keeps_empty_byte_identical() {
+        let captured = "5a96ca534796ca9e8d96ca539596ca539596ca539596ca5395a6f3539597dc539596ca539eff9c2bd0f1ab3ff996fb63f096ca539596ca559596ca539596ca52959635539569ca53959635ac6a96ca539596ca539596cb539496ca539596ca536a6935ac9596ca536a96ca539596c8539596ca52979635539569ca53959635ac6a96ca539596ca539596c9539696ca509596ca536a6935ac9596ca536a96ca539596ce539595ca53919635539569ca53959635ac6a96ca539596ca539597cf539096ca509596ca536a6935ac9596ca536a96ca5395a5695a22a55aa56996ca539396ca528da5695a5a";
+        let body: Vec<u8> = captured
+            .as_bytes()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        assert_eq!(start121_pets(&body, &[]).unwrap(), body);
+
+        let pet = super::super::PetInfo::for_pet_type(1, b"CookieA").unwrap();
+        let projected = start121_pets(&body, &[(0, &pet)]).unwrap();
+        assert!(projected.len() > body.len());
+        let parsed = start_layout(&body).unwrap();
+        let tail_start = 5 + parsed.size;
+        assert_eq!(&projected[..tail_start + 3], &body[..tail_start + 3]);
+        assert_eq!(&projected[projected.len() - 2..], &body[body.len() - 2..]);
+        assert_eq!(
+            uint(&projected[tail_start + 4..tail_start + 6], Width::U16).unwrap(),
+            1
+        );
+        let stream_len =
+            uint(&projected[tail_start + 6..tail_start + 10], Width::U32).unwrap() as usize;
+        let stream =
+            decode_bytes(&projected[tail_start + 10..tail_start + 10 + stream_len]).unwrap();
+        assert_eq!(stream[0], 0x18);
+        assert_eq!(stream[5], 0);
+        let mut inner = &stream[6..];
+        let slot = u32::from_le_bytes(inner[..4].try_into().unwrap());
+        inner = &inner[4..];
+        let decoded = super::super::PetInfo::decode_inner(&mut inner, true).unwrap();
+        assert_eq!(slot, 0);
+        assert_eq!(decoded, pet);
+        assert!(inner.is_empty());
+
+        // Rejects duplicate or out-of-range slots.
+        assert!(start121_pets(&body, &[(8, &pet)]).is_err());
+        assert!(start121_pets(&body, &[(0, &pet), (0, &pet)]).is_err());
     }
 }

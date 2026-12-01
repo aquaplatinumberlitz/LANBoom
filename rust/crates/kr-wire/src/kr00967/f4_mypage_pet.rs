@@ -339,6 +339,9 @@ pub struct PetInfo {
 }
 
 impl PetInfo {
+    /// Maximum KR 00967 `PetType` entry verified in `Pet/PetTable`.
+    pub const MAX_PET_TYPE: u32 = 94;
+
     pub fn validate(&self) -> io::Result<()> {
         if u32::try_from(self.name.len()).is_err() || u32::try_from(self.description.len()).is_err()
         {
@@ -347,28 +350,106 @@ impl PetInfo {
         Ok(())
     }
 
-    fn decode(input: &mut Reader<'_>, has_extra: bool) -> io::Result<Self> {
-        let name = input.blob32()?;
-        let kind = input.u8()?;
-        let id = input.u32()?;
-        let variant = input.u32()?;
-        let description = input.blob32()?;
-        let flags = input.u8()?;
+    /// Builds an active, non-expired `PetInfo` for `pet_type` (`1..=94`) so both
+    /// waiting room (`0x1405D00`, `expiry > 0`) and battle (`0x1405EF0`, `now < starts_at`)
+    /// render paths accept and display the pet.
+    pub fn for_pet_type(pet_type: u32, name: &[u8]) -> io::Result<Self> {
+        if pet_type == 0 || pet_type > Self::MAX_PET_TYPE {
+            return Err(invalid("pet_type out of range"));
+        }
+        let info = Self {
+            name: name.to_vec(),
+            kind: pet_type as u8,
+            id: pet_type,
+            variant: 0,
+            description: Vec::new(),
+            flags: 0,
+            values: [0; 4],
+            starts_at: SystemTimeWire {
+                words: [2099, 1, 4, 1, 0, 0, 0, 0],
+            },
+            ends_at: SystemTimeWire {
+                words: [2099, 1, 4, 1, 0, 0, 0, 0],
+            },
+            expiry: 86_400,
+            extra: Some(0),
+        };
+        info.validate()?;
+        Ok(info)
+    }
+
+    /// Selects the first valid equipped pet SKU matching canonical format
+    /// `collection.fx.Pet.Pet_NNN` (`1..=94`), safely ignoring other SKUs.
+    pub fn from_equipped_skus<'a>(
+        skus: impl IntoIterator<Item = &'a str>,
+        display_name: &[u8],
+    ) -> Option<Self> {
+        for sku in skus {
+            if let Some(rest) = sku.strip_prefix("collection.fx.Pet.Pet_")
+                && let Ok(pet_type) = rest.parse::<u32>()
+                && let Ok(pet) = Self::for_pet_type(pet_type, display_name)
+            {
+                return Some(pet);
+            }
+        }
+        None
+    }
+
+    /// Reads one raw little-endian `PetInfo` record from a decoded `CISmartStream` (`0x1405920`).
+    pub fn decode_inner(bytes: &mut &[u8], has_extra: bool) -> io::Result<Self> {
+        fn take<'a>(buf: &mut &'a [u8], len: usize) -> io::Result<&'a [u8]> {
+            if buf.len() < len {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "short CISmartStream PetInfo",
+                ));
+            }
+            let (head, tail) = buf.split_at(len);
+            *buf = tail;
+            Ok(head)
+        }
+        fn read_u8(buf: &mut &[u8]) -> io::Result<u8> {
+            Ok(take(buf, 1)?[0])
+        }
+        fn read_u16(buf: &mut &[u8]) -> io::Result<u16> {
+            Ok(u16::from_le_bytes(
+                take(buf, 2)?.try_into().expect("2 bytes"),
+            ))
+        }
+        fn read_u32(buf: &mut &[u8]) -> io::Result<u32> {
+            Ok(u32::from_le_bytes(
+                take(buf, 4)?.try_into().expect("4 bytes"),
+            ))
+        }
+        fn read_str32(buf: &mut &[u8]) -> io::Result<Vec<u8>> {
+            let len = usize::try_from(read_u32(buf)?).map_err(io::Error::other)?;
+            if len > 1024 {
+                return Err(invalid("petInfo string exceeds bound"));
+            }
+            Ok(take(buf, len)?.to_vec())
+        }
+
+        let name = read_str32(bytes)?;
+        let kind = read_u8(bytes)?;
+        let id = read_u32(bytes)?;
+        let variant = read_u32(bytes)?;
+        let description = read_str32(bytes)?;
+        let flags = read_u8(bytes)?;
         let mut values = [0; 4];
         for value in &mut values {
-            *value = input.u32()?;
+            *value = read_u32(bytes)?;
         }
         let mut read_time = || -> io::Result<SystemTimeWire> {
             let mut words = [0; 8];
             for word in &mut words {
-                *word = input.u16()?;
+                *word = read_u16(bytes)?;
             }
             Ok(SystemTimeWire { words })
         };
         let starts_at = read_time()?;
         let ends_at = read_time()?;
-        let expiry = input.u32()?;
-        let extra = has_extra.then(|| input.u32()).transpose()?;
+        let expiry = read_u32(bytes)?;
+        let extra = has_extra.then(|| read_u32(bytes)).transpose()?;
         Ok(Self {
             name,
             kind,
@@ -384,27 +465,82 @@ impl PetInfo {
         })
     }
 
-    fn encode(&self, output: &mut Writer) -> io::Result<()> {
+    /// Writes one raw little-endian `PetInfo` record into a `CISmartStream` inner buffer (`0x1405920`).
+    pub fn encode_inner(&self, inner: &mut Vec<u8>) -> io::Result<()> {
         self.validate()?;
-        output.blob32(&self.name)?;
-        output.field(u64::from(self.kind), Width::U8)?;
-        output.field(u64::from(self.id), Width::U32)?;
-        output.field(u64::from(self.variant), Width::U32)?;
-        output.blob32(&self.description)?;
-        output.field(u64::from(self.flags), Width::U8)?;
+        inner.extend_from_slice(&(self.name.len() as u32).to_le_bytes());
+        inner.extend_from_slice(&self.name);
+        inner.push(self.kind);
+        inner.extend_from_slice(&self.id.to_le_bytes());
+        inner.extend_from_slice(&self.variant.to_le_bytes());
+        inner.extend_from_slice(&(self.description.len() as u32).to_le_bytes());
+        inner.extend_from_slice(&self.description);
+        inner.push(self.flags);
         for value in self.values {
-            output.field(u64::from(value), Width::U32)?;
+            inner.extend_from_slice(&value.to_le_bytes());
         }
         for time in [self.starts_at, self.ends_at] {
             for word in time.words {
-                output.field(u64::from(word), Width::U16)?;
+                inner.extend_from_slice(&word.to_le_bytes());
             }
         }
-        output.field(u64::from(self.expiry), Width::U32)?;
+        inner.extend_from_slice(&self.expiry.to_le_bytes());
         if let Some(extra) = self.extra {
-            output.field(u64::from(extra), Width::U32)?;
+            inner.extend_from_slice(&extra.to_le_bytes());
         }
         Ok(())
+    }
+
+    /// Encodes this `PetInfo` as a wire-encoded `CISmartStream` blob (`CReceivedPacketBase+0x5C`).
+    pub fn encode_blob(&self) -> io::Result<Vec<u8>> {
+        let mut inner = Vec::new();
+        self.encode_inner(&mut inner)?;
+        let mut stream = Vec::with_capacity(6 + inner.len());
+        stream.push(0x18);
+        let payload_len = u32::try_from(inner.len() + 1).map_err(io::Error::other)?;
+        stream.extend_from_slice(&payload_len.to_le_bytes());
+        stream.push(0);
+        stream.extend_from_slice(&inner);
+        let mut out = put(
+            u64::try_from(stream.len()).map_err(io::Error::other)?,
+            Width::U32,
+        )?;
+        out.extend(encode_bytes(&stream)?);
+        Ok(out)
+    }
+
+    /// Decodes a wire-encoded `CISmartStream` blob carrying one `PetInfo` (`CReceivedPacketBase+0x5C`).
+    pub fn decode_blob(bytes: &mut &[u8], has_extra: bool) -> io::Result<Self> {
+        if bytes.len() < 4 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "short pet blob length",
+            ));
+        }
+        let stream_len =
+            usize::try_from(uint(&bytes[..4], Width::U32)?).map_err(io::Error::other)?;
+        if bytes.len() < 4 + stream_len {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "short pet blob payload",
+            ));
+        }
+        let stream = decode_bytes(&bytes[4..4 + stream_len])?;
+        *bytes = &bytes[4 + stream_len..];
+        if stream.len() < 6
+            || stream[0] != 0x18
+            || stream[5] != 0
+            || u32::from_le_bytes(stream[1..5].try_into().expect("4 bytes")) as usize
+                != stream.len() - 5
+        {
+            return Err(invalid("invalid CISmartStream pet envelope"));
+        }
+        let mut inner = &stream[6..];
+        let info = Self::decode_inner(&mut inner, has_extra)?;
+        if !inner.is_empty() {
+            return Err(invalid("trailing CISmartStream PetInfo bytes"));
+        }
+        Ok(info)
     }
 }
 
@@ -439,7 +575,10 @@ impl Pet428Projection {
         let pet = if present == 0 {
             None
         } else {
-            Some(PetInfo::decode(&mut input, has_pet_extra)?)
+            let mut rest = input.bytes;
+            let info = PetInfo::decode_blob(&mut rest, has_pet_extra)?;
+            input.bytes = rest;
+            Some(info)
         };
         input.finish()?;
         let projection = Self {
@@ -457,7 +596,7 @@ impl Pet428Projection {
         output.field(u64::from(self.room_slot), Width::U16)?;
         output.field(u64::from(self.present), Width::U8)?;
         if let Some(pet) = &self.pet {
-            pet.encode(&mut output)?;
+            output.raw(&pet.encode_blob()?);
         }
         Ok(output.bytes)
     }
@@ -796,7 +935,7 @@ impl Player106Projection {
         output.blob32(&self.trailing_blob)?;
         output.field(u64::from(self.pet.is_some() as u8), Width::U8)?;
         if let Some(pet) = &self.pet {
-            pet.encode(&mut output)?;
+            output.raw(&pet.encode_blob()?);
         }
         encode_accessory(&self.accessory, &mut output)?;
         Ok(output.bytes)
@@ -826,7 +965,10 @@ impl Player106Projection {
         let pet = if input.u8()? == 0 {
             None
         } else {
-            Some(PetInfo::decode(&mut input, has_pet_extra)?)
+            let mut rest = input.bytes;
+            let info = PetInfo::decode_blob(&mut rest, has_pet_extra)?;
+            input.bytes = rest;
+            Some(info)
         };
         let accessory = decode_accessory(&mut input)?;
         input.finish()?;
@@ -1110,5 +1252,28 @@ mod tests {
             .unwrap(),
             projection
         );
+    }
+
+    #[test]
+    fn pet_from_equipped_skus_validates_pet_table_range_and_blobs() {
+        assert!(PetInfo::from_equipped_skus(["collection.fx.Pet.Pet_000"], b"CookieA").is_none());
+        assert!(PetInfo::from_equipped_skus(["collection.fx.Pet.Pet_095"], b"CookieA").is_none());
+        let pet = PetInfo::from_equipped_skus(
+            [
+                "decoration.EmoTE.Slot.Slot01_0001",
+                "collection.fx.Pet.Pet_001",
+            ],
+            b"CookieA",
+        )
+        .unwrap();
+        assert_eq!(pet.kind, 1);
+        assert_eq!(pet.id, 1);
+        assert_eq!(pet.expiry, 86_400);
+        assert_eq!(pet.starts_at.words[0], 2099);
+        assert_eq!(pet.extra, Some(0));
+        let blob = pet.encode_blob().unwrap();
+        let mut slice = blob.as_slice();
+        assert_eq!(PetInfo::decode_blob(&mut slice, true).unwrap(), pet);
+        assert!(slice.is_empty());
     }
 }

@@ -192,6 +192,26 @@ impl State {
                                     }),
                                 );
                             }
+                            let display_name = kr_wire::kr00967::text949x::encode_name(
+                                &owner.player().display_name,
+                            )?;
+                            if let Some(pet) = kr_wire::kr00967::PetInfo::from_equipped_skus(
+                                equipped.iter().map(|eq| eq.sku_id.as_str()),
+                                &display_name,
+                            ) {
+                                let pet_type = pet.id;
+                                session.set_pet(Some(pet))?;
+                                emit_room_gate(
+                                    resources,
+                                    session,
+                                    stream_id,
+                                    serde_json::json!({
+                                        "event": "native_tls_c1_room_pet_projected",
+                                        "player_id": player_id,
+                                        "pet_type": pet_type,
+                                    }),
+                                );
+                            }
                         }
                     }
                     self.sessions = sessions;
