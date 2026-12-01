@@ -27,9 +27,8 @@ fn local_command(opcode: u32, body: &[u8], count: usize) -> io::Result<(usize, O
             ))
         }
         // Room-wide control and bounded observations without an actor index.
-        59 | 86 | 96 | 99 | 104 | 122 | 123 | 142 | 167 | 172 | 190 | 202 | 266 | 528 | 585 => {
-            Ok((0, None))
-        }
+        59 | 86 | 90 | 96 | 99 | 101 | 102 | 103 | 104 | 105 | 122 | 123 | 142 | 147 | 167
+        | 172 | 190 | 202 | 266 | 528 | 585 => Ok((0, None)),
         // The room verifies any reported slot against the whole local transport.
         opcode if crate::room::is_f2_inround_opcode(opcode) => Ok((0, None)),
         _ => Err(io::Error::other("unmeasured multi-local room command")),
@@ -66,6 +65,10 @@ pub(super) struct State {
     lobby_chat: Option<lobby_chat::Visit>,
 }
 impl State {
+    pub(super) fn in_room(&self) -> bool {
+        !self.sessions.is_empty()
+    }
+
     fn owned_slot(&self, slot: u8) -> io::Result<usize> {
         for (i, session) in self.sessions.iter().enumerate() {
             if session.owns_slot(slot)? {
@@ -289,6 +292,9 @@ impl State {
         }
         driver.inspect().await?;
         let (index, normalized) = match (count, opcode) {
+            // A short waiting-room envelope has no bomb owner slot. The room
+            // still validates the opcode, phase and body before applying it.
+            (2, 118) if input.body().len() < 20 => (0, None),
             (2, 118) => {
                 let slot =
                     crate::bombs::Request::parse_with_remote(input.body(), true)?.owner_slot();

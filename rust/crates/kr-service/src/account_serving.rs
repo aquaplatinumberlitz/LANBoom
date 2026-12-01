@@ -534,7 +534,10 @@ impl Config {
 
     /// Build the optional F7 store beside the account database. Disabled or
     /// omitted policies do not create or touch a directory.
-    fn open_custom_map_store(&self, policy: CustomMapPolicy) -> io::Result<Option<CustomMapStore>> {
+    pub(crate) fn open_custom_map_store(
+        &self,
+        policy: CustomMapPolicy,
+    ) -> io::Result<Option<CustomMapStore>> {
         if !policy.enabled {
             return Ok(None);
         }
