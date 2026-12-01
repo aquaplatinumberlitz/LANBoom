@@ -1,0 +1,95 @@
+{
+    "task": "p466",
+    "source": "kr_static",
+    "status": "candidate",
+    "artifact": {
+        "name": "kr-full.exe",
+        "build": "KR 00967",
+        "format": "PE32 i386 đã unpack",
+        "image_base": "0x400000",
+        "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b"
+    },
+    "scope": ["C1", "C5", "F4", "F6", "F7"],
+    "protocol": "docs/protocol/c1-c5-deep-f4-f6-f7-wire-re.md",
+    "baseline": {
+        "commit": "c57864cf",
+        "matrix": "docs/content/c0-full-game-feature-matrix.md",
+        "references": [
+            {"path": "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md", "use": "Đối chiếu nhánh 524/229; các site gửi được kiểm lại trên PE."},
+            {"path": "docs/protocol/f4-inventory-cosmetics.md", "use": "Đối chiếu slot reader và case kho, coupon, ItemLock."},
+            {"path": "docs/protocol/f6-event-trigger-and-reward-wire-re.md", "use": "Đối chiếu 321/174, 553 và các nhánh 418/419 theo hướng gói."},
+            {"path": "docs/protocol/f7-custommap-268-666-envelope-and-subtypes-re.md", "use": "Đối chiếu envelope 200 và bảng subtype trên cùng pin PE."},
+            {"path": "docs/protocol/f7-custommap-room-load-and-sync-re.md", "use": "Đối chiếu các đầu mối tải map; pin IDB cũ khác PE."},
+            {"repo": "boomkr-re", "locator": "docs/kr-data.md §2 và docs/kr-content.md §2", "use": "Đối chiếu tên UI, loại dữ liệu Pet và giới hạn công thức; không nhập layout từ đây."},
+            {"repo": "boom-re", "locator": "docs/features.md, docs/items.md, docs/protocol.md", "use": "Đối chiếu phạm vi VN; không dùng làm chuẩn opcode KR."},
+            {"repo": "boom-rs", "locator": "docs/planning/PROGRESS.md, KR-F032-L02", "use": "Dấu lịch sử về LuckyCard và InstanceReward, chưa xác nhận wire."}
+        ]
+    },
+    "reproduction": {
+        "tools": ["sha256sum", "GNU objdump PE headers", "Python 3 và Capstone 5.0.7, CS_ARCH_X86 và CS_MODE_32"],
+        "steps": [
+            "Đặt IMAGE thành đường dẫn đến PE, chạy sha256sum \"$IMAGE\" và objdump -p \"$IMAGE\" để kiểm hash, i386 và ImageBase.",
+            "Đọc FILE_HEADER và section table từ offset PE tại e_lfanew; với VA đã nêu, đổi sang raw offset theo PointerToRawData + VA - (ImageBase + VirtualAddress).",
+            "Giải mã x86 từ entry VA. Đọc immediate của lệnh push trước constructor packet; đối chiếu lời gọi writer và hàm gửi. Với call rel32, tính đích từ VA lệnh kế tiếp cộng displacement có dấu.",
+            "Đọc bảng jump theo chỉ số đã trừ base hoặc bảng ánh xạ u8. Với RTTI MSVC x86, theo TypeDescriptor tới CompleteObjectLocator và vtable, rồi giải mã đích reader hoặc writer.",
+            "So trường hợp nhánh đúng và sai tại mỗi guard. Đọc buffer lồng riêng; không lấy offset object hay số byte cấp phát làm kích thước wire."
+        ],
+        "runtime_runs": 0,
+        "raw_disassembly_retained": false,
+        "cleanup": "Lần mở IDA thất bại không cho kết quả phân tích; file cơ sở dữ liệu tạo dở ở cạnh PE đã được xóa. Bằng chứng dùng giải mã trực tiếp từ PE và không giữ file scratch."
+    },
+    "observations": {
+        "pet": {
+            "status": "confirmed",
+            "request": {"583": ["0x132CF56", "0x11D25DE", "u8,u32,u32,u32"], "584": ["0x132D21D", "u8"]},
+            "consumer": {"333": ["0x13211A1", "0x1325440", "u8"], "428": ["0xD60B50"]},
+            "limit": "Chưa ghép biên nhận riêng với từng tác vụ chăm Pet."
+        },
+        "gift_coupon": {
+            "status": "confirmed",
+            "request": {"524": ["0x103D65B", "0x103D848"], "526": ["0xC9BF44", "0xC9C3B8", "str,str,str"], "215": ["0xC5CF37", "u32(1)"]},
+            "consumer": {"229": "0x1073160", "236": ["0x1074130", "0x107429C", "0x1075510"], "237": "0x1075900", "345": "0x107E660", "present_receive_modal": ["0x12D1710", "0x12D1E20", "0x17534BC"]},
+            "limit": "Chưa ghép lệnh nhận quà thường, cập nhật kho và quyền đổi một lần."
+        },
+        "collection_title_rewards": {
+            "status": "confirmed",
+            "request": {"593": ["0x8F9650", "0x8F9848"], "665": ["0x91462B", "0x915B89", "0x915A8D"], "707": ["0x11754A9"], "719": ["0xADB596"], "720": ["0xA0F716"]},
+            "consumer": {"418": "0xD847C0", "419": "0xD852C0", "653": "0x915D20"},
+            "limit": "Cổng 0x4960F0 khóa tuyến sưu tập; chưa có biên nhận danh hiệu hoặc ghép 707 với reply."
+        },
+        "secondary_password_item_lock": {
+            "status": "confirmed",
+            "request": {"64": "0xC6A663", "56": ["0x1174A95", "0x1174D82"], "57": ["0x1174BE9", "0x1174E95"]},
+            "consumer": {"245": "0xD7AC20", "377": "0xD78E10", "378": "0xD791D0"},
+            "guard": "0x7D2DE7 trả false; setter ở 0x13E5B90 thuộc nhánh bị khóa.",
+            "limit": "Không có gói báo trạng thái mặc định đã chứng minh."
+        },
+        "seasonal": {
+            "status": "candidate",
+            "capass": {"request": 668, "writer": "0x959850", "reply": 661, "handler": "0x9599C0", "config": ["0x95A1F0", "0x95AA10"]},
+            "magic_market": {"request": 667, "writer": "0x7BC6B0", "reply": [672, 673], "handler": "0x7B9C70", "synthesis": "0x7BBD50"},
+            "magic_book_market": {"request": [576, 607, 608], "constructor": "0x11543A0", "dispatcher": "0x11550C0"},
+            "lucky_card": {"request": 216, "writers": ["0xE91ECC", "0xE91F8C"], "reply": null},
+            "daily_mission": {"request": 759, "reply": [712, 713], "dispatcher": "0x9D2B80", "constant_false_gate": "0x496100"},
+            "fishing": {"request": 664, "reply": 651, "dispatcher": "0x5E1B40"},
+            "bingo": {"reply": 32, "tag": 16, "reader": "0x82E1E0"},
+            "attendance": {"callback": "0x72B730", "fallback_writer": "0xD7D0EF", "claim": null},
+            "dice": {"resource_reference": "0x890225", "dispatch": null},
+            "take_care": {"request": [712, 713], "writers": ["0xD26DB5", "0xD2795E"], "reply": null}
+        },
+        "custom_map": {
+            "status": "confirmed",
+            "envelope": {"request": 268, "reply": 666, "mode": 200, "writer": "0x14EBFC0", "reader": "0x14EBBA0"},
+            "dispatch": {"entry": "0x5A3BF0", "table": "0x5A3D8C", "range": [19, 38], "default": [31]},
+            "publish": {"subtypes": [2, 3], "writer": "0x4D6B80", "map_buffer_writer": "0x4E4710"},
+            "remove": {"subtype": 7, "writer": "0x4D71A0", "vtable": "0x16F3384"},
+            "load": {"request_subtype": 6, "reply_subtype": 24, "writer": "0x4D6E60", "reader": "0x4D7080", "map_buffer_reader": "0x4E4340", "entry_sites": ["0xDD4525", "0x12DB9AC"]},
+            "room_start": {"loaded_gate": "0x5A4E10", "record_getter": "0x5A4D30", "game_record_sites": ["0xEA230C", "0xEA23EE", "0xEA244C", "0xEA246E"], "request": 104, "writer": "0xDE046B"},
+            "limit": "Chưa chốt toàn bộ dữ liệu bên trong map buffer, đồng bộ host và khách, hoặc trận dùng map tự tạo."
+        }
+    },
+    "followup": [
+        "Lần các serializer lồng của map, config mùa và công thức tại các VA được nêu.",
+        "Đối chiếu các case còn thiếu theo chiều và stage trước khi gán reply; kiểm kinh tế và vòng đời map riêng khi có lane runtime được cấp quyền."
+    ]
+}
