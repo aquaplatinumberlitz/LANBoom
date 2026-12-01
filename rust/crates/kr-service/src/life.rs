@@ -215,6 +215,19 @@ impl Player {
         pending.1 = Some(unique);
         Ok(())
     }
+    /// Complete a solo round's trap-clear report immediately when there are zero peers.
+    pub fn complete_solo_forward21(&mut self, digest: &str) -> io::Result<()> {
+        let valid = self
+            .pending21
+            .as_ref()
+            .is_some_and(|p| p.0 == digest && p.1.is_none());
+        if !valid {
+            return Err(io::Error::other("missing current solo life clear"));
+        }
+        self.forwarded21 = self.trap.as_ref().map(|t| t.digest.clone());
+        self.pending21 = None;
+        Ok(())
+    }
     pub fn forward_report_targets(
         &mut self,
         digest: &str,
@@ -607,6 +620,20 @@ mod tests {
                 .reason,
             "death_already_accepted"
         );
+    }
+    #[test]
+    fn solo_forward21_clears_pending_clear_without_peer_targets() {
+        let now = Instant::now();
+        let mut p = Player::default();
+        assert!(p.apply(0, &report(17, 1), now, None).accepted);
+        let later = now + Duration::from_secs(1);
+        let rep = report(21, 2);
+        let decision = p.apply(0, &rep, later, None);
+        assert!(decision.accepted && decision.forward);
+        assert!(p.delivery_pending());
+        p.complete_solo_forward21(&rep.digest).unwrap();
+        assert!(!p.delivery_pending());
+        assert!(!p.apply(0, &report(21, 3), later, None).forward);
     }
 }
 

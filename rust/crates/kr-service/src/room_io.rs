@@ -5202,6 +5202,7 @@ impl Session {
                                     maximum_power: stats.maximum_power,
                                 },
                                 cancel_on_map,
+                                solo: next.solo_round(),
                             },
                         )?
                     } else {
@@ -5217,6 +5218,7 @@ impl Session {
                                     maximum_power: 2,
                                 },
                                 cancel_on_map,
+                                solo: next.solo_round(),
                             },
                         )?
                     }
@@ -5668,11 +5670,12 @@ impl Session {
                     let credit_digest = crate::sha256_hex(body);
                     if needle {
                         let targets: Vec<_> = next.members.values().map(|m| m.key).collect();
+                        let solo = next.solo_round();
                         next.members
                             .get_mut(&self.identity)
                             .expect("current source")
                             .life
-                            .stage_needle_credit(credit_digest.clone(), &targets)?;
+                            .stage_needle_credit_for_round(credit_digest.clone(), &targets, solo)?;
                     }
                     let reply = packet(165, request.confirmation()?);
                     for peer in next.members.values() {
@@ -5999,38 +6002,52 @@ impl Session {
                         let mut action_forward = None;
                         let decision = if action_enabled {
                             let action = crate::life_actions::Action::parse(&report, body)?;
-                            let eligible =
-                                if let crate::life_actions::Action::Rescue(aux, _) = &action {
-                                    next.members.values().any(|peer| {
-                                        peer.key != m.key
-                                            && peer.slot == *aux
-                                            && peer.team == m.team
-                                            && !peer.life.blocked_pickup()
-                                    })
-                                } else {
-                                    false
-                                };
-                            let targets: Vec<_> = next
-                                .members
-                                .values()
-                                .filter(|p| p.key != m.key)
-                                .map(|p| p.key)
-                                .collect();
-                            let (decision, forward) = next
-                                .members
-                                .get_mut(&self.identity)
-                                .expect("current source")
-                                .life
-                                .action(
-                                    m.slot,
-                                    &report,
-                                    action,
-                                    r.rules.life_actions,
-                                    eligible,
-                                    &targets,
-                                );
-                            action_forward = forward;
-                            decision
+                            let solo = next.solo_round();
+                            if solo {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current source")
+                                    .life
+                                    .solo_needle_action(
+                                        m.slot,
+                                        &report,
+                                        action,
+                                        r.rules.life_actions,
+                                    )
+                            } else {
+                                let eligible =
+                                    if let crate::life_actions::Action::Rescue(aux, _) = &action {
+                                        next.members.values().any(|peer| {
+                                            peer.key != m.key
+                                                && peer.slot == *aux
+                                                && peer.team == m.team
+                                                && !peer.life.blocked_pickup()
+                                        })
+                                    } else {
+                                        false
+                                    };
+                                let targets: Vec<_> = next
+                                    .members
+                                    .values()
+                                    .filter(|p| p.key != m.key)
+                                    .map(|p| p.key)
+                                    .collect();
+                                let (decision, forward) = next
+                                    .members
+                                    .get_mut(&self.identity)
+                                    .expect("current source")
+                                    .life
+                                    .action(
+                                        m.slot,
+                                        &report,
+                                        action,
+                                        r.rules.life_actions,
+                                        eligible,
+                                        &targets,
+                                    );
+                                action_forward = forward;
+                                decision
+                            }
                         } else {
                             if r.rules.life_enabled() && !matches!(report.subtype, 17 | 19 | 21) {
                                 report.decision("unsupported_four_report_subtype", false)
@@ -6064,7 +6081,15 @@ impl Session {
                             if recipients.len() + 1 != next.round_size() {
                                 return Err(err("incomplete life recipient roster"));
                             }
-                            if action_forward.is_some() {
+                            if recipients.is_empty() {
+                                if report.subtype == 21 && action_forward.is_none() {
+                                    next.members
+                                        .get_mut(&self.identity)
+                                        .expect("current source")
+                                        .life
+                                        .complete_solo_forward21(&report.digest)?;
+                                }
+                            } else if action_forward.is_some() {
                                 // Action owns its distinct completion barrier in Player.
                             } else if report.subtype == 21 {
                                 next.members
