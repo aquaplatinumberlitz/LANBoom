@@ -748,8 +748,27 @@ fn cgonpc_basic_mon_combat_codecs_roundtrip_exact_layouts() {
     assert_eq!(e205.len(), 10);
     assert_eq!(RemoveSyncObject205::decode(&e205), Ok(r205));
     assert_exact(&e205, RemoveSyncObject205::decode);
+
+    // `fromStart="true"` map-script monsters (e.g. MonWarsBBR `bossMon1`) use `object_id = 0`.
+    let r205_obj0 = RemoveSyncObject205::new(0, 0, 0);
+    let e205_obj0 = r205_obj0.encode().unwrap();
+    assert_eq!(e205_obj0.len(), 10);
+    assert_eq!(RemoveSyncObject205::decode(&e205_obj0), Ok(r205_obj0));
+
+    let r129_obj0 = MonStateReport129 {
+        stage: 0,
+        object_id: 0,
+        ..r129
+    };
+    let e129_obj0 = r129_obj0.encode().unwrap();
+    assert_eq!(MonStateReport129::decode(&e129_obj0), Ok(r129_obj0));
+
     assert_eq!(
-        RemoveSyncObject205::new(0, 0, 0).encode(),
-        Err(F3WireError::ZeroMonActionObjectId)
+        MonActionDelegationCandidate::encode_for_object_id(0, 0),
+        Ok(vec![0xa5, 0x69, 0x5a])
+    );
+    assert_eq!(
+        MonActionDelegationCandidate::encode_for_object_id(0, 8),
+        Err(F3WireError::MonActionOwnerSlotOutOfRange(8))
     );
 }
