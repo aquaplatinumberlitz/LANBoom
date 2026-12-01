@@ -1,0 +1,39 @@
+{
+  "schema": "kre-r37-b4-lobby69-and-custommap-wine-v1",
+  "wave": "r36-r37",
+  "date": "2026-12-01",
+  "prs": [1019, 1020, 1021],
+  "bundle": {
+    "tag": "f2f3-f4-probe-r37",
+    "git_head": "1a8e1c75585f91f7e26bdcca2f5937df26829a5d",
+    "kr_service_sha256": "00198620fe7f7875c7e6722230a6857b6ef460932abfcd638c63f96558c5a9ad"
+  },
+  "runs": [
+    {
+      "id": "wine-r37a-b4-lobby69-whisper",
+      "map": "Tomb12",
+      "window_sec": 15,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "disconnects": 0,
+      "tcp_frames": 159,
+      "normalized_events": 165,
+      "counts": {
+        "c2s_18": 2,
+        "s2c_28": 4,
+        "s2c_69": 2,
+        "c2s_268": 4,
+        "s2c_666": 4,
+        "s2c_553": 2,
+        "s2c_730": 2
+      }
+    }
+  ],
+  "static_findings": {
+    "custom_map_entry_reader_va": "0x004E4290",
+    "custom_map_entry_base_va": "0x004E4180",
+    "custom_map_thumbnail_cef_va": "0x00806B50",
+    "lobby_user_list_69_va": "0x00D2F670"
+  }
+}
