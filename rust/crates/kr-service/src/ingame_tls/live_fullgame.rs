@@ -60,6 +60,7 @@ pub(super) enum Family {
 
 pub(super) struct LiveFullGameHub {
     database: PathBuf,
+    has_plaza: bool,
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
@@ -70,7 +71,7 @@ impl LiveFullGameHub {
     pub(super) async fn new(
         config: &Config,
         accounts: Option<&Active>,
-        ports: &[u16],
+        channel_port: u16,
     ) -> io::Result<Option<Arc<Self>>> {
         if config.f4_extended_policy.is_none()
             && config.f5_social_policy.is_none()
@@ -80,26 +81,31 @@ impl LiveFullGameHub {
             return Ok(None);
         }
         let mut social = None;
+        let mut has_plaza = false;
         if config.f5_social_policy.is_some() {
             let policy = config.f5_social_policy()?;
             let square = policy.plaza_zones.contains_key(&F5PlazaZone::Square);
             let mut bridge = F5ChocoBridge::new(policy, false).map_err(|_| denied())?;
             if square {
+                if channel_port == 0 {
+                    return Err(denied());
+                }
                 bridge
                     .configure_plaza(PlazaConfig {
                         endpoint: wire::PlazaEndpoint {
                             selector: 1,
                             aux: 0,
                             ip_u32: u32::from_le_bytes(Ipv4Addr::LOCALHOST.octets()),
-                            port_u16: *ports.get(1).ok_or_else(denied)?,
+                            port_u16: channel_port,
                         },
                         map: wire::PlazaMap {
-                            map: "Square".into(),
+                            map: "Square01".into(),
                             theme: "Square".into(),
                             aux: 0,
                         },
                     })
                     .map_err(|_| denied())?;
+                has_plaza = true;
             }
             social = Some(Mutex::new(Social {
                 bridge,
@@ -129,6 +135,7 @@ impl LiveFullGameHub {
         };
         Ok(Some(Arc::new(Self {
             database: config.database.clone(),
+            has_plaza,
             social,
             f4,
             f6,
@@ -138,6 +145,14 @@ impl LiveFullGameHub {
 
     pub(super) fn has_social(&self) -> bool {
         self.social.is_some()
+    }
+
+    pub(super) fn is_plaza_chat_shortcut(&self, body: &[u8]) -> bool {
+        self.has_plaza
+            && wire::room_chat18(body).is_ok_and(|text| {
+                let cmd = text.trim();
+                cmd.eq_ignore_ascii_case("/square") || cmd.eq_ignore_ascii_case("/plaza")
+            })
     }
 
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
@@ -326,56 +341,112 @@ impl LiveFullGameHub {
                             Ok(deliveries)
                         }
                         Family::Plaza => {
-                            if social.in_plaza(player.player_id) {
-                                return Err(denied());
-                            }
-                            let equipped = store
-                                .list_equipped(player.player_id)
-                                .map_err(|_| denied())?;
-                            let sku = || equipped.iter().map(|eq| eq.sku_id.as_str());
-                            let name = wire::text949x::encode_name(&player.display_name)?;
-                            let pet = wire::PetInfo::from_equipped_skus(sku(), &name);
-                            let projection = PlazaProjection {
-                                // Local bootstrap profile. The retail square
-                                // actor profile contents are not established.
-                                profile: wire::PlazaBlob::from_inner(&[0])?,
-                                character: 0,
-                                character_variant: 0,
-                                x: 0,
-                                y: 0,
-                                lookup_key: u64::from(player.wire_id),
-                                local_key: echo,
-                                accessories: wire::SlotAccessoryPacket::from_equipped_skus(sku()),
-                                pet_gate: true,
-                                pet_extra_gate: false,
-                                pet,
-                            };
-                            social
-                                .bridge
-                                .enter_plaza(&mut store, session, projection, input.body(), now)
-                                .map(|packet| vec![packet])
+                            let packet = LiveFullGameHub::enter_plaza_with_body(
+                                &mut store,
+                                &mut social,
+                                player,
+                                session,
+                                echo,
+                                input.body(),
+                                now,
+                            )?;
+                            Ok(vec![packet])
                         }
                         _ => unreachable!(),
                     }
                     .map_err(|_| denied())?;
-                    if input.opcode == wire::PlazaEnter::OPCODE
-                        && deliveries.first().is_some_and(|packet| {
-                            matches!(
-                                wire::PlazaConnect::decode(&packet.body),
-                                Ok(wire::PlazaConnect::Endpoint(_))
-                            )
-                        })
-                    {
-                        social
-                            .plaza_visits
-                            .insert(player.player_id, PlazaVisit::Present);
-                    }
                     social.deliver(deliveries);
                     Ok(Vec::new())
                 }
             }
         })
         .await
+    }
+
+    pub(super) async fn enter_plaza_shortcut(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        primary: Option<&Primary>,
+    ) -> io::Result<Vec<C4Delivery>> {
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        let (session, echo) = primary
+            .map(|primary| (primary.route.session, primary.claim.echo))
+            .ok_or_else(denied)?;
+        self.blocking(move |hub| {
+            if !owner.current() || !hub.has_plaza {
+                return Err(denied());
+            }
+            let player = owner.player();
+            let mut social = hub.social()?;
+            let mut store = hub.store()?;
+            let packet = LiveFullGameHub::enter_plaza_with_body(
+                &mut store,
+                &mut social,
+                player,
+                session,
+                echo,
+                &[],
+                utc()?,
+            )?;
+            social.deliver([packet]);
+            Ok(Vec::new())
+        })
+        .await
+    }
+
+    fn enter_plaza_with_body(
+        store: &mut Store,
+        social: &mut Social,
+        player: &crate::accounts::Player,
+        session: ChocoChatSession,
+        echo: u32,
+        body: &[u8],
+        now: i64,
+    ) -> io::Result<C4Delivery> {
+        if social.in_plaza(player.player_id) {
+            return Err(denied());
+        }
+        let equipped = store
+            .list_equipped(player.player_id)
+            .map_err(|_| denied())?;
+        let sku = || equipped.iter().map(|eq| eq.sku_id.as_str());
+        let name = wire::text949x::encode_name(&player.display_name)?;
+        let level = store
+            .get_profile(player.player_id)
+            .ok()
+            .and_then(|profile| wire::wire_level_u16(profile.level).ok())
+            .unwrap_or(1);
+        let pet = wire::PetInfo::from_equipped_skus(sku(), &name);
+        let lane_offset = u16::try_from(player.wire_id % 2).unwrap_or(0) * 40;
+        let projection = PlazaProjection {
+            profile: wire::PlazaBlob::from_user_simple_info(&name, level)?,
+            character: 0,
+            character_variant: 0,
+            x: 960 + lane_offset,
+            y: 760,
+            lookup_key: u64::from(player.wire_id),
+            local_key: echo,
+            accessories: wire::SlotAccessoryPacket::from_equipped_skus(sku()),
+            pet_gate: true,
+            pet_extra_gate: false,
+            pet,
+        };
+        let packet = social
+            .bridge
+            .enter_plaza(store, session, projection, body, now)
+            .map_err(|_| denied())?;
+        if matches!(
+            wire::PlazaConnect::decode(&packet.body),
+            Ok(wire::PlazaConnect::Endpoint(_))
+        ) {
+            social
+                .plaza_visits
+                .insert(player.player_id, PlazaVisit::Present);
+        }
+        Ok(packet)
     }
 
     pub(super) async fn check_room_selection(self: &Arc<Self>, player: i64) -> io::Result<()> {
@@ -721,6 +792,10 @@ impl ConnectionLive {
         let mut load_requested = false;
         let result = async {
             square_write(&owner, send, &mut outgoing, &bound.stage).await?;
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_c4_square_staged",
+                "stream_id": id,
+            }));
             loop {
                 let read = native::read_with_payload_limit(recv, &mut sequence, |_| Some(FEATURE_BODY));
                 tokio::pin!(read);
@@ -744,9 +819,21 @@ impl ConnectionLive {
                         acknowledged = true;
                     }
                     647 | 648 | 654 | 655 | 18 | 690 => {
-                        let leave = input.opcode == 690;
-                        load_requested |= input.opcode == 647;
+                        let opcode = input.opcode;
+                        let leave = opcode == 690;
+                        load_requested |= opcode == 647;
                         self.hub.square_input(owner.clone(), id, input).await?;
+                        if opcode == 648 {
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_c4_square_loaded",
+                                "stream_id": id,
+                            }));
+                        }
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_c4_square_input",
+                            "stream_id": id,
+                            "opcode": opcode,
+                        }));
                         if leave {
                             return Ok(());
                         }

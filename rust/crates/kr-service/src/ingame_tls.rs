@@ -724,6 +724,33 @@ async fn stream(
             {
                 live.hub.check_room_selection(owner.player().player_id).await?;
             }
+            if let Some(live) = &live
+                && lane.in_lobby()
+                && !room.in_room()
+                && opcode == 18
+                && driver.authorities().len() == 1
+                && live.hub.is_plaza_chat_shortcut(input.body())
+            {
+                live.take_frame()?;
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native full-game owner absent"))?
+                    .clone();
+                for delivery in live
+                    .hub
+                    .enter_plaza_shortcut(owner, primary.as_ref())
+                    .await?
+                {
+                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                }
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_c4_plaza_shortcut",
+                    "stream_id": id,
+                }));
+                continue;
+            }
             if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
                 native_failure(e, "room_request", last.0, last.1))? {
                 continue;
@@ -732,15 +759,27 @@ async fn stream(
                 && let Some(family) = live.hub.family(opcode)
             {
                 live.take_frame()?;
-                if !lane.in_lobby() || room.in_room() {
+                let allowed = match family {
+                    live_fullgame::Family::F7 => {
+                        lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
+                    }
+                    _ => lane.in_lobby() && !room.in_room(),
+                };
+                if !allowed {
                     return Err(io::Error::other("native full-game request outside lobby"));
                 }
                 driver.inspect().await?;
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
+                let in_room = room.in_room();
                 for delivery in live.hub.dispatch(family, owner, primary.as_ref(), input).await? {
                     live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
                 }
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_live_fullgame_dispatched",
+                    "opcode": opcode,
+                    "in_room": in_room,
+                }));
                 continue;
             }
             if opcode == 86 && let Some(primary) = &mut primary
@@ -1452,27 +1491,20 @@ pub(crate) async fn serve(
     let unauthenticated = Arc::new(Semaphore::new(config.max_unauthenticated));
     let admission = Arc::new(Mutex::new(Admission::default()));
     let mut owners = JoinSet::new();
-    let account_admission = profile
-        .config
-        .diagnostic_two_lobby
-        .as_ref()
-        .and_then(|two| two.account_admission.as_ref());
+    let two_lobby = profile.config.diagnostic_two_lobby.as_ref();
+    let account_admission = two_lobby.and_then(|two| two.account_admission.as_ref());
     let lobby_chat = Arc::new(match account_admission {
         Some(admission) if admission.patched_949x_names => {
             lobby_chat::Directory::for_database(&admission.database)?
         }
         _ => lobby_chat::Directory::default(),
     });
-    let full_game = match account_admission {
-        Some(config) => {
-            live_fullgame::LiveFullGameHub::new(
-                config,
-                profile.accounts.as_ref(),
-                &profile.config.ports,
-            )
-            .await?
+    let full_game = match (account_admission, two_lobby) {
+        (Some(config), Some(two)) => {
+            live_fullgame::LiveFullGameHub::new(config, profile.accounts.as_ref(), two.channel_port)
+                .await?
         }
-        None => None,
+        _ => None,
     };
     let result=async{loop{
         if *stop.borrow(){return Ok(());}

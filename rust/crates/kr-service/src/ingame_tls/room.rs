@@ -69,6 +69,10 @@ impl State {
         !self.sessions.is_empty()
     }
 
+    pub(super) fn in_waiting_room(&self) -> bool {
+        !self.sessions.is_empty() && self.sessions.iter().all(|s| s.in_waiting_room())
+    }
+
     fn owned_slot(&self, slot: u8) -> io::Result<usize> {
         for (i, session) in self.sessions.iter().enumerate() {
             if session.owns_slot(slot)? {

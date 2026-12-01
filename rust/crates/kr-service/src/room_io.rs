@@ -2121,18 +2121,26 @@ impl Runtime {
         } else {
             map.bodies[&Template::Floor582].clone()
         };
-        let packets = vec![
+        let mut packets = vec![
             ("stage-floor582".into(), packet(582, floor)),
             (
                 "stage-monhost204".into(),
                 f3_delegate_only_204(destination.boss_object_id, host_slot)?,
             ),
-            ("stage-go197".into(), self.reply(Template::Go197, None)),
         ];
+        if self.emit_f3_monhost_132() {
+            packets.push(("stage-monhost132".into(), f3_monhost_132()?));
+        }
+        packets.push(("stage-go197".into(), self.reply(Template::Go197, None)));
+        let play = vec![("stage-play196".into(), self.reply(Template::Play196, None))];
         for peer in Self::transport_representatives(next.members.values()) {
             effects.push((
                 peer.key.identity,
                 Self::member_batch(peer.key, Some(host_round), 0, packets.clone()),
+            ));
+            effects.push((
+                peer.key.identity,
+                Self::member_batch(peer.key, Some(host_round), 1000, play.clone()),
             ));
         }
         Ok(())
@@ -2729,6 +2737,16 @@ impl Session {
                 .get(&self.identity)
                 .is_some_and(|channel| channel.connection == self.connection)
                 && !runtime.model.members.contains_key(&self.identity)
+        })
+    }
+    pub(crate) fn in_waiting_room(&self) -> bool {
+        self.shared.lock().is_ok_and(|runtime| {
+            runtime
+                .channels
+                .get(&self.identity)
+                .is_some_and(|channel| channel.connection == self.connection)
+                && runtime.model.members.contains_key(&self.identity)
+                && runtime.model.phase == Phase::Idle
         })
     }
     pub fn tick(&self) -> io::Result<()> {
