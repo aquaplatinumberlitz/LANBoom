@@ -165,9 +165,11 @@ impl CustomMapSyncRoom {
         Self::is_live_probe_opcode(opcode) && body.len() <= 65_536
     }
 
-    /// Build the opt-in `S->C 666` reply (`sub 26/27/28/29/33`) for `C->S 268`
+    /// Build the opt-in empty `S->C 666` reply (`sub 26/27/28/29/33`) for `C->S 268`
     /// `GoodList`/`NewMap`/`Best`/`Search`/`Festa` (`sub 8/9/10/11/14`) object packets.
-    /// Returns 1 probe `CustomMapListEntry` (`0x004E4290`) on page `<= 1` for `NewMap`/`Best`.
+    /// Non-empty entries (`kr_wire::kr00967::custom_map::encode_load_list_res`) invoke
+    /// `CA.exe` `0x005B7210 -> 0x00806B50` (`libcef` 150x130 `.png` thumbnail), so the
+    /// headless Wine probe keeps `count = 0`.
     pub(crate) fn empty_list_reply_for_probe(
         opcode: u32,
         mode: u32,
@@ -179,11 +181,11 @@ impl CustomMapSyncRoom {
             custom_map::{
                 C2S_CUSTOM_MAP_OPCODE, C2S_SUB_LOAD_BEST, C2S_SUB_LOAD_FESTA,
                 C2S_SUB_LOAD_GOOD_LIST, C2S_SUB_LOAD_NEW_MAP, C2S_SUB_LOAD_SEARCH,
-                CustomMapListEntry, S2C_SUB_LOAD_BEST, S2C_SUB_LOAD_FESTA, S2C_SUB_LOAD_GOOD_LIST,
+                S2C_SUB_LOAD_BEST, S2C_SUB_LOAD_FESTA, S2C_SUB_LOAD_GOOD_LIST,
                 S2C_SUB_LOAD_NEW_MAP, S2C_SUB_LOAD_SEARCH, decode_load_festa_req,
                 decode_load_good_list_req, decode_load_list_req, decode_load_search_req,
                 encode_empty_load_festa_res, encode_empty_load_good_list_res,
-                encode_empty_load_list_res, encode_empty_load_search_res, encode_load_list_res,
+                encode_empty_load_list_res, encode_empty_load_search_res,
             },
         };
         if opcode != C2S_CUSTOM_MAP_OPCODE || mode != OBJECT_PACKET_MODE {
@@ -197,21 +199,7 @@ impl CustomMapSyncRoom {
                 } else {
                     S2C_SUB_LOAD_BEST
                 };
-                let reply = if page <= 1 {
-                    let demo = CustomMapListEntry {
-                        id: 1,
-                        name: b"ProbeMap01",
-                        creator: b"CookieA",
-                        summary: b"2026-12-01",
-                        metric_a: 1,
-                        metric_b: 1,
-                        extra: b"",
-                    };
-                    encode_load_list_res(page, sort, false, false, &[demo])?
-                } else {
-                    encode_empty_load_list_res(page, sort)?
-                };
-                Ok(Some((reply_sub, reply)))
+                Ok(Some((reply_sub, encode_empty_load_list_res(page, sort)?)))
             }
             C2S_SUB_LOAD_FESTA => {
                 decode_load_festa_req(body)?;
