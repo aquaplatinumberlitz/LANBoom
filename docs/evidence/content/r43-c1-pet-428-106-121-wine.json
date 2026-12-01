@@ -1,0 +1,74 @@
+{
+  "schema": "kre-r43-c1-pet-projection-wine-v1",
+  "wave": "r43",
+  "date": "2026-12-01",
+  "prs": [1039, 1042, 1043],
+  "bundle": {
+    "tag": "f2f3-f4-probe-r43c",
+    "git_head": "766f6adb16e25847f6668b398fb341033ec18595",
+    "kr_service_sha256": "efc29a6fa815ca7286fda9f95cd820825415b19cb6cf5107aa9ebed462ed0f12"
+  },
+  "static_verification": {
+    "pet_say_c2s_205_va": "0x0B94A10",
+    "s2c_425_prepare_va": "0xDC5558 -> 0xDE3850",
+    "s2c_425_game_va": "0xE5DB3B -> 0xE76F30",
+    "start121_v74_write_va": "0x00DC90C7 -> 0x12456A0",
+    "battle_pet_spawn_gate_va": "0x00E190B0 -> 0x00781F60 -> 0x12456C0",
+    "battle_pet_hud_gate_va": "0x00B454FC -> 0x12456C0",
+    "pet_expiry_compare_va": "0x1405D20 -> 0x1405EF0",
+    "pet_spawn_ctor_va": "0x1316140 -> 0x0B92FB0"
+  },
+  "live_runs": {
+    "r43b_control_v74_0": {
+      "id": "wine-r43b-c1-pet-projection",
+      "map": "Tomb12",
+      "window_sec": 14,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "disconnects": 0,
+      "tcp_frames": 134,
+      "normalized_events": 140,
+      "observed_frames": {
+        "c2s_205_bytes": 9,
+        "s2c_106_cookie_a_bytes": 322,
+        "s2c_428_bytes": 94,
+        "s2c_121_bytes": 209
+      },
+      "visual_findings": {
+        "waiting_room_a_and_b": "Pet_001 visible + speech Pet_Say_Prepare_001_-1_00",
+        "battle_tomb12": "not rendered due to Start121 v74=0"
+      }
+    },
+    "r43c_verified_v74_1": {
+      "id": "wine-r43c-c1-pet-projection-2",
+      "map": "Tomb12",
+      "window_sec": 14,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "deleted_bytes": 4627355109,
+      "disconnects": 0,
+      "native_stage_guard": 0,
+      "tcp_frames": 133,
+      "normalized_events": 139,
+      "counts": {
+        "s2c_106": 4,
+        "s2c_428": 2,
+        "s2c_121": 2,
+        "s2c_158": 2,
+        "s2c_159": 2
+      },
+      "frame_sizes": {
+        "s2c_106_cookie_a": 322,
+        "s2c_106_cookie_b": 204,
+        "s2c_428": 94,
+        "s2c_121": 209
+      },
+      "visual_findings": {
+        "waiting_room_a_and_b": "r1-selected-A.png and r1-selected-B.png show pink-and-white Rabbit Pet_001 beside CookieA",
+        "battle_a_and_b": "r1-arena-A.png and r1-arena-B.png show Pet_001 spawned below CookieA; r1-bomb-A.png and r1-mid-A.png show Pet_001 following CookieA during water bomb movement"
+      }
+    }
+  }
+}
