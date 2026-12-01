@@ -58,6 +58,7 @@ fn emit_room_gate(
 pub(super) struct State {
     sessions: Vec<room_io::Session>,
     pending: Vec<(usize, room_io::Batch)>,
+    last_lobby_users: Vec<(Vec<u8>, u16)>,
     known: BTreeSet<(u16, u32)>,
     preferences: Vec<Option<CharacterPreference>>,
     pre_match_exp_permille: Vec<u16>,
@@ -87,6 +88,9 @@ impl State {
         Ok(())
     }
 
+    pub(super) fn set_last_lobby_users(&mut self, users: Vec<(Vec<u8>, u16)>) {
+        self.last_lobby_users = users;
+    }
     pub(super) fn admitted(
         &mut self,
         catalog: &room_service::Catalog,
@@ -611,8 +615,8 @@ impl State {
                     }
                 }
             }
-            let mut lobby = resources.lobby.lock().await;
-            let lobby = lobby
+            let mut lobby_guard = resources.lobby.lock().await;
+            let lobby = lobby_guard
                 .as_mut()
                 .ok_or_else(|| io::Error::other("native lobby absent"))?;
             if lobby.changed()? {
@@ -621,6 +625,27 @@ impl State {
                     driver.lobby_reply(lane, send, opcode, &body).await?;
                 }
                 self.known = catalog.tuples;
+            }
+            if resources.enable_b4_live_probe {
+                let lobby_users = lobby.lobby_users()?;
+                drop(lobby_guard);
+                let names_only: Vec<&[u8]> =
+                    lobby_users.iter().map(|u| u.name.as_slice()).collect();
+                let prev_names: Vec<&[u8]> = self
+                    .last_lobby_users
+                    .iter()
+                    .map(|(n, _)| n.as_slice())
+                    .collect();
+                if names_only != prev_names {
+                    self.last_lobby_users = super::emit_b4_lobby_user_list_69(
+                        driver,
+                        lane,
+                        send,
+                        resources,
+                        &lobby_users,
+                    )
+                    .await?;
+                }
             }
         }
         Ok(())

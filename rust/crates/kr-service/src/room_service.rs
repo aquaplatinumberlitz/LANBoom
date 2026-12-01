@@ -29,9 +29,18 @@ pub struct Config {
     #[serde(default)]
     pub player_round: Option<room_io::PlayerRoundConfig>,
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LobbyUser {
+    pub identity: u32,
+    pub player_id: Option<i64>,
+    pub name: Vec<u8>,
+}
+
 struct Owner {
     connection: u64,
     selected: Option<RoomKey>,
+    display_name: Option<Vec<u8>>,
+    player_id: Option<i64>,
 }
 struct State {
     rooms: Registry<room_io::Shared>,
@@ -183,6 +192,12 @@ impl LocalLobby {
     pub(crate) fn catalog(&mut self) -> io::Result<Catalog> {
         self.catalog_since(&BTreeSet::new())
     }
+    pub(crate) fn lobby_users(&self) -> io::Result<Vec<LobbyUser>> {
+        if !self.current() {
+            return Err(err("local lobby owner retired"));
+        }
+        self.channels[0].hub.lobby_users()
+    }
     pub(crate) fn changed(&self) -> io::Result<bool> {
         self.channels[0]
             .changes
@@ -327,11 +342,15 @@ impl Hub {
         let mut channels = Vec::with_capacity(roster.len());
         for owner in roster {
             let identity = owner.player().wire_id;
+            let display_name = Some(owner.player().display_name.as_bytes().to_vec());
+            let player_id = Some(owner.player().player_id);
             state.owners.insert(
                 identity,
                 Owner {
                     connection,
                     selected: None,
+                    display_name,
+                    player_id,
                 },
             );
             channels.push(Channel {
@@ -529,6 +548,8 @@ impl Hub {
             Owner {
                 connection,
                 selected: None,
+                display_name: None,
+                player_id: None,
             },
         );
         Ok(Channel {
@@ -537,6 +558,26 @@ impl Hub {
             connection,
             changes: self.changes.subscribe(),
         })
+    }
+    pub(crate) fn lobby_users(&self) -> io::Result<Vec<LobbyUser>> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| err("room service unavailable"))?;
+        let mut users: Vec<LobbyUser> = state
+            .owners
+            .iter()
+            .filter_map(|(&identity, owner)| {
+                owner.display_name.as_ref().map(|name| LobbyUser {
+                    identity,
+                    player_id: owner.player_id,
+                    name: name.clone(),
+                })
+            })
+            .collect();
+        users.sort_unstable_by_key(|user| user.identity);
+        users.truncate(11);
+        Ok(users)
     }
     fn changed(&self) {
         self.changes.send_modify(|n| *n = n.wrapping_add(1));
