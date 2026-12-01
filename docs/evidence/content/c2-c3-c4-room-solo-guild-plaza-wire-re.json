@@ -1,0 +1,98 @@
+{
+  "schema": "kre.c2_c3_c4_room_solo_guild_plaza_wire_re.v1",
+  "task": "p465",
+  "source": "kr_static",
+  "status": "confirmed",
+  "status_scope": "Xác nhận các điểm gọi, nhánh và độ rộng đã đọc; phân loại riêng những cạnh và ý nghĩa còn thiếu.",
+  "artifact": {
+    "build": "KR 00967",
+    "file": "kr-full.exe",
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x00400000"
+  },
+  "method": {
+    "tools": {"python_module_pefile": "2024.8.26", "python_module_capstone": "5.0.7"},
+    "recipe": [
+      "Đọc duy nhất PE đã nêu. Tính hashlib.sha256 trên toàn bộ bytes; kiểm OPTIONAL_HEADER.ImageBase bằng pefile.PE(..., fast_load=True).",
+      "Lấy bytes tại VA bằng PE.get_data(VA - ImageBase, size); giải lệnh bằng Capstone CS_ARCH_X86 và CS_MODE_32. Chỉ đối chiếu E8 rel32 khi lệnh đã được giải đúng ở điểm gọi.",
+      "Với bảng hai tầng, đọc index là byte tại byte_table + opcode - base, rồi đọc u32 LE tại jump_table + 4 * index. Kiểm lệnh gọi ở đích và phân biệt entry fallback.",
+      "Với reader gián tiếp, kiểm offset vtable và độ rộng giá trị sau call; đối chiếu con trỏ đầu và nơi ghi state. Giữ scalar chưa định danh ở dạng aux."
+    ],
+    "runtime_runs": 0,
+    "captures": 0
+  },
+  "provenance": [
+    "docs/protocol/f5-plaza-and-messenger-wire-re.md",
+    "docs/protocol/f5-choco-chat-friend-guild-commands-re.md",
+    "docs/protocol/f5-choco-730-763-object-mode-and-f7-tabs-re.md",
+    "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md",
+    "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md",
+    "boomkr-re/docs/kr-content.md",
+    "boom-re/docs/lobby.md và boom-re/docs/oc_c-square.md chỉ làm chỉ dẫn VN."
+  ],
+  "plaza": {
+    "rtti": {"class": "CSquareStage", "type_descriptor": "0x19CF060", "vtable": "0x178BB08", "ctor": "0x1129180"},
+    "stage_switch": {"va": "0x125D190", "base": 1, "byte_table": "0x125DB7C", "jump_table": "0x125DB44", "square": 20, "lobby": 11},
+    "entry": {"widget_va": "0xBEE39C", "widget_to_event_status": "candidate", "event_case_va": "0xBE5A68", "lobby_hook": "0xDA1C90", "c2s": 689, "body": "", "ctor_site": "0xDA1DBA"},
+    "endpoint_reply": {"s2c": 535, "va": "0xDA2910", "body": "u8 result; if result == 1: u8 selector,u32 aux,u32 address,u16 port", "connect_call": "0xDA2B11"},
+    "change_stage": {"s2c": 103, "va": "0xD75700", "body": "u16 stage_id", "square_c2s_empty": 649, "lobby_c2s_empty": 86},
+    "init_and_exit": {"647": {"writer": "0x1129A80", "body": ""}, "648": {"writer": "0x112EDAA", "body": "", "after_s2c": 496}, "690": {"writer": "0x125609C", "body": "u8 selector,u32 local_key_148", "exit_hook": "0x112E4F0"}},
+    "dispatch": {
+      "va": "0x112C2A0",
+      "tables": [[16, 241, "0x112C6AC", "0x112C698"], [421, 542, "0x112C820", "0x112C790"]],
+      "direct": {
+        "16": "0x112E760", "86": "0x1135480", "87": "0x1135F80", "241": "0x112E590", "297": "0x1131CB0", "421": "0x1131CF0",
+        "495": "0x112EAB0", "496": "0x112EC20", "498": "0x112F080", "499": "0x112F0C0", "500": "0x112F210", "501": "0x112F310",
+        "502": "0x112F440", "503": "0x112F4F0", "504": "0x112FED0", "505": "0x112FF20", "506": "0x11300D0", "507": "0x11301D0",
+        "508": "0x1130410", "509": "0x1130680", "510": "0x1130880", "511": "0x1130A40", "512": "0x1130BB0", "513": "0x1130D20",
+        "514": "0x1130D90", "515": "0x1130E50", "516": "0x1131100", "517": "0x1131A60", "518": "0x11311F0", "519": "0x1135DE0",
+        "521": "0x11304C0", "522": "0x1130420", "525": "0x112EDF0", "536": "0x112E6B0", "537": "0x1136700", "538": "0x1136800",
+        "539": "0x1136AC0", "540": "0x1136B00", "541": "0x1136BA0", "542": "0x1136C50"
+      },
+      "fallback": "0x112C603 -> 0xD3B6F0; hook riêng cho 67, 69 và 462."
+    },
+    "actor": {"entry": "0x1132C70", "profile": "0xD2D310", "accessory": "0xAE3950", "state": "0x112F4F0", "pet_reader_if_703970": "0x1405920"},
+    "other_writers": {
+      "654": ["0x1132684", "0x1132845", "4*u16"], "655": ["0x112AEDF", "u16,u8"], "656": ["0x1134CB7", "u16,u8,u8"], "658": ["0x113722F", "2*u32"],
+      "679": ["0x113440B", "u16"], "680": ["0x1134A0F", "2*u16"], "681": ["0x1131C26", "2*u16,u8"],
+      "683": ["0x1130574", "2*u8,u16 count,count*(u8,u8)"], "691": ["0x112DF9C", "u8"], "692": ["0x1132A51", "u8"]
+    },
+    "unknown": ["Lịch 535/103 trên hai kết nối.", "Ghép đủ nhánh spawn và pet.", "Vai trò di chuyển của 654, đường UDP, chat và emote."]
+  },
+  "social": {
+    "check_name": {"c2s": [625, "0x6D92AB", "str,str"], "s2c": [467, "0x6D9340", "u32,u8"]},
+    "create": {"c2s": [618, "0x10C5415", "5*str,u32"], "s2c": [459, "0x10DD0F0", "u8; if nonzero: str,u32"]},
+    "invite": {"c2s": [630, "0x10DDF90", "str,str,u32,u32"], "s2c": [474, "0xD769D0", "str a,str b,u32,u32,str e"]},
+    "invite_answer": {"c2s": [633, "0xD76AA8/0xD76C8E/0xD76CFA", "u8 accepted,str e,str a"], "s2c_refusal": [478, "0xD76DA0", "u8,str"], "s2c_other": [633, "0xD83A30", "u32,u32"]},
+    "join_leave": {"616": ["0x10D253C/0x10DF5B0", "str,u32"], "617": ["0x10D66C2", "str,u32"], "631": ["0x10DF711", "str"]},
+    "tab": {"626": ["0x10D163A", "str,u32"], "469": ["0x10D1F40", "u32,str,str,str,u8,u32,u16,..."], "621": ["0x10D6126", "u32,u32,u32(10)"], "620": ["0x10D6491", "u32,str"]},
+    "guild_chat": {"mode": 200, "s2c": [730, 4, "0x98A7F0"], "c2s": [763, 5, "0x98A875"], "body": "str,u32", "peer_delivery": "unknown"},
+    "projection": {"106": ["0xAE35ED", "0x12206B0", "0xD2DCD0", "profile+0x13C"], "291": ["0xD73BB0", "0xAE6330", "0xAE6483"], "guild_name_and_mark": "unknown"},
+    "messenger": {"friend": {"list": "0x4001", "info": "0x4002", "request": "0x4003", "confirm": "0x4004"}, "notes": {"box": ["0x6001", "0x6005"], "send": "0x6002", "process": "0x6003"}, "guild_list": "0x7003", "transport_and_async_status": "unknown"}
+  },
+  "solo": {
+    "gate": ["0xDE0310", "0xDCAD80", "0xDE1F20", "0x138A940"],
+    "send_104": "0xDE046B; blob context,u32 tail sau khi qua 0xE006F0.",
+    "return": {"4": "Thiếu slot được đếm.", "6": "Thiếu bucket đội.", "7": "Không đạt điều kiện đội."},
+    "threshold_fallback": {"AIBattle_16_32": [1, 1], "Tutorial_15": [2, 2], "Popcade_19": [1, 1], "StageClear_14_22": [1, 1]},
+    "selector_2": "Ép một đội và ít nhất hai người tại 0x138ABE5; type 178 đi tắt.",
+    "context_override": "Context 82 và 0x13E3C20(4) khác 0 đặt return hiệu lực bằng 0 tại 0xDE0415.",
+    "bot_slot": {"s2c": 111, "reader": "0xDC6AF0", "body": "i16 slot,u8 present,i16 related_slot,i16 value", "set": "0x1243030", "clear": "0x12430C0", "count": "0x1243200", "exclude_game_type": 107, "in_game_ai_reader": "0xF683F0 -> 0xF6B010"}
+  },
+  "stage_clear": {
+    "dispatcher": "0xE5D3A0",
+    "196": {"index": 176, "entry": "0xE5D741", "reader": "0xE73760", "prefix": "u8,u32,u16", "variants": {"0": "0xE75A50", "1": "0xE75520; u8[16]; C→S 146/u8(1)", "2": "0xE74990; u16,u8,u32; C→S 147/u8(1)", "3": "Không có đuôi riêng.", "4": "0xE76630; u16,u8,u8; C→S 147/u8(1)"}},
+    "600": {"base": 548, "index": 52, "index_byte": 19, "byte_table": "0xE5E150", "jump_table": "0xE5E0DC", "entry": "0xE5D753", "reader": "0xE73C40", "selector_2_reload": "0xE75070", "ack": [147, "0xE751A0", "u8(1)"]},
+    "finish": {"175": "0xE5D67F -> 0xE5F610", "180": "0xE5D610 -> 0xE72490 hoặc virtual +0x2D8 -> 0xE64950"},
+    "unknown": "Variant và lịch gửi của server gốc cho từng họ Monster."
+  },
+  "room_utilities": {
+    "slot": {"c2s": [101, "0xDDF206", "u8,u8"], "s2c": [115, "0xDC6FC0", "u8,u8"], "bit": 0},
+    "kick": {"c2s": [102, "0xDCBDF0", "u32,u8"], "s2c_remove": [107, "0xD603A0", "u8,u32,u8"], "vote": [118, "0xDC75C0", 103, "0xDC77C2", "u32,u8"]},
+    "title": {"c2s": [105, "0xDD5D59", "str"], "s2c": [122, "0xDC93D0", "str"]},
+    "options": {"c2s": [90, "0xDD6994/0xDD6AF4", "str,str[,u8,u8]"], "s2c": [97, "0xDD6C10/0xDD6DE0", "str,str[,u8,u8]"], "pwd_result": [260, "0xDCAAB0", "u8"]},
+    "map": {"c2s": [96, "0xDDED96", "u16,u32"], "s2c": [117, "0xDC70D0", "u16 result; if 0: u16,u32; if 1: u8"]},
+    "ffa": {"bucket_count": "0xDCB003", "balance_gate": "0xDCB12C–0xDCB191", "free": 0, "manner": 1, "post_start_validation": "0xDD6190"},
+    "unknown": ["Writer nhường chủ khi cả hai vẫn ở phòng.", "Cặp request và ACK chỉ đổi mật khẩu.", "Byte chọn No-Item và sentinel Random Map.", "Nghiệm thu trận Free có nhiều hơn hai đội độc lập."]
+  }
+}
