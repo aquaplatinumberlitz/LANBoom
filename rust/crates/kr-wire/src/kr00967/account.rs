@@ -151,12 +151,9 @@ pub fn wire_exp_permille_u32(permille: u32) -> u32 {
     permille.min(EXP_PERMILLE_MAX)
 }
 
-/// CP183/184 `own291` template with optional `UserSimpleInfo` level at
-/// `tail[11..13]` (`sub_AE6330` -> `sub_9022D0` `"Lv.%3d"`) and outer EXP permille
-/// `u32` (`sub_D2FEB0` `0xd2ffc4` -> `UserSimpleInfo + 0x208` -> `sub_902A50`
-/// `00.0%..100%`). When `(level, exp_permille) == (0, 0)`, output is
-/// byte-identical to `own291`.
-pub fn own291_with_progression(name: &[u8], level: u16, exp_permille: u32) -> io::Result<Vec<u8>> {
+/// Encode one `UserSimpleInfo` (`sub_AE6330` / `sub_D30BF0`) length-prefixed blob
+/// shared by `S->C 291` (`0x00D2FEB0`) and `S->C 69` (`0x00D2F670`).
+pub fn user_simple_info_blob(name: &[u8], level: u16) -> io::Result<Vec<u8>> {
     super::player::account_name(name)?;
     let size = 108 + name.len();
     let mut raw = vec![24];
@@ -167,9 +164,36 @@ pub fn own291_with_progression(name: &[u8], level: u16, exp_permille: u32) -> io
     let mut tail = [0u8; 98];
     tail[11..13].copy_from_slice(&level.to_le_bytes());
     raw.extend(tail);
-    let mut out = put(1, Width::U8)?;
-    out.extend(put(size as u64, Width::U32)?);
+    let mut out = put(size as u64, Width::U32)?;
     out.extend(encode_bytes(&raw)?);
+    Ok(out)
+}
+
+/// Encode `S->C 69` (`CUserMap::OnUserList`, `0x00D2F670`):
+/// `u16 total_users`, `u8 normal_count (<= 11)`, `normal_count × UserSimpleInfo blob`,
+/// `u8 group2_count = 0`, `u8 group3_count = 0`.
+pub fn lobby_user_list69(users: &[(&[u8], u16)]) -> io::Result<Vec<u8>> {
+    if users.len() > 11 {
+        return Err(io::Error::other("lobby user list exceeds 11-entry page"));
+    }
+    let mut out = put(users.len() as u64, Width::U16)?;
+    out.extend(put(users.len() as u64, Width::U8)?);
+    for &(name, level) in users {
+        out.extend(user_simple_info_blob(name, level)?);
+    }
+    out.extend(put(0, Width::U8)?);
+    out.extend(put(0, Width::U8)?);
+    Ok(out)
+}
+
+/// CP183/184 `own291` template with optional `UserSimpleInfo` level at
+/// `tail[11..13]` (`sub_AE6330` -> `sub_9022D0` `"Lv.%3d"`) and outer EXP permille
+/// `u32` (`sub_D2FEB0` `0xd2ffc4` -> `UserSimpleInfo + 0x208` -> `sub_902A50`
+/// `00.0%..100%`). When `(level, exp_permille) == (0, 0)`, output is
+/// byte-identical to `own291`.
+pub fn own291_with_progression(name: &[u8], level: u16, exp_permille: u32) -> io::Result<Vec<u8>> {
+    let mut out = put(1, Width::U8)?;
+    out.extend(user_simple_info_blob(name, level)?);
     out.extend(put(
         u64::from(wire_exp_permille_u32(exp_permille)),
         Width::U32,
@@ -397,5 +421,29 @@ mod identity_string_tests {
             ]
             .concat()
         );
+    }
+
+    #[test]
+    fn lobby_user_list69_encodes_00d2f670_counts_and_blobs() {
+        let body = lobby_user_list69(&[(b"CookieA", 1), (b"CookieB", 2)]).unwrap();
+        assert_eq!(uint(&body[0..2], Width::U16).unwrap(), 2);
+        assert_eq!(uint(&body[2..3], Width::U8).unwrap(), 2);
+        let expected_blobs = [
+            user_simple_info_blob(b"CookieA", 1).unwrap(),
+            user_simple_info_blob(b"CookieB", 2).unwrap(),
+        ]
+        .concat();
+        assert_eq!(body.len(), 3 + expected_blobs.len() + 2);
+        assert_eq!(
+            &body[3..3 + expected_blobs.len()],
+            expected_blobs.as_slice()
+        );
+        assert_eq!(
+            uint(&body[body.len() - 2..body.len() - 1], Width::U8).unwrap(),
+            0
+        );
+        assert_eq!(uint(&body[body.len() - 1..], Width::U8).unwrap(), 0);
+        let too_many: Vec<(&[u8], u16)> = (0..12).map(|_| (b"CookieA".as_slice(), 0)).collect();
+        assert!(lobby_user_list69(&too_many).is_err());
     }
 }
