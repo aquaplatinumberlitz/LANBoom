@@ -6,8 +6,9 @@ use crate::bombs;
 use crate::room_packets::{Template, normalize_legacy, packet};
 use crate::{
     f2_inround_bridge::SpecialMode,
+    f3_stage_progression::{StageClearBarrier, StageClearRun},
     pickups,
-    room::{Member, Membership, Phase, PlayerId, Room, is_f2_inround_opcode},
+    room::{KickVote, Member, Membership, Phase, PlayerId, Room, is_f2_inround_opcode},
     room_modes, room_wire,
     rules::{self, DeparturePolicy, ResultPolicy, RoomRules, TeamPolicy},
 };
@@ -35,6 +36,10 @@ pub struct Config {
     pub(crate) allow_class_c_characters: bool,
     #[serde(default)]
     pub(crate) allow_f1e_dynamic_scripts: bool,
+    #[serde(default)]
+    pub(crate) c2_c3: rules::C2C3Rules,
+    #[serde(default)]
+    pub(crate) stage_clear_maps: Vec<crate::f3_stage_progression::StageClearMap>,
     pub title: String,
     #[serde(default)]
     pub map_profile: Option<crate::FixturePin>,
@@ -203,6 +208,7 @@ pub(crate) fn load_managed_round(
             player_choices: false,
             allow_class_c_characters: false,
             allow_f1e_dynamic_scripts: false,
+            c2_c3: source.rules.c2_c3,
             map_bomb_cancellation: false,
         };
         (
@@ -304,7 +310,12 @@ pub(crate) fn load_player_round(
             departure: DeparturePolicy::ContinuePlayers,
             bomb: rules::BombPolicy::OwnerReports,
             life: rules::LifePolicy::TeamReports,
-            teams: TeamPolicy::BalancedManner,
+            teams: if source.rules.c2_c3.free_multi_team {
+                TeamPolicy::FreeMultiTeam
+            } else {
+                TeamPolicy::BalancedManner
+            },
+            c2_c3: source.rules.c2_c3,
             slot_allocation: rules::SlotAllocation::FirstVacant,
             endpoint: source.rules.endpoint,
             player_choices: true,
@@ -408,6 +419,11 @@ struct Channel {
 #[derive(Clone)]
 pub enum Guard {
     Channel,
+    StageClear {
+        member: Membership,
+        round: u64,
+        index: usize,
+    },
     RoomChat {
         recipient: Membership,
         source: Membership,
@@ -648,6 +664,7 @@ pub fn load(
     actors: &HashMap<PlayerId, ActorProfile>,
     managed_template: bool,
 ) -> io::Result<Shared> {
+    cfg.c2_c3.validate()?;
     if cfg
         .diagnostic_coop_room_mode
         .is_some_and(|mode| !wire::is_coop_diagnostic_room_mode(mode))
@@ -906,6 +923,27 @@ pub fn load(
         Some(catalog) => catalog.choices[0].terrain.clone(),
         None => terrain,
     };
+    if !cfg.stage_clear_maps.is_empty() {
+        let catalog = maps
+            .as_ref()
+            .ok_or_else(|| err("StageClear requires a map catalog"))?;
+        let mut seen = HashSet::new();
+        if !cfg.emit_f3_spawn_203_204
+            || !cfg.c2_c3.solo_start
+            || !(2..=16).contains(&cfg.stage_clear_maps.len())
+            || cfg.stage_clear_maps.iter().any(|stage| {
+                stage.boss_hp == 0
+                    || !seen.insert(stage.map_code)
+                    || !catalog
+                        .choices
+                        .iter()
+                        .any(|choice| choice.code == stage.map_code)
+            })
+        {
+            return Err(err("invalid StageClear map sequence or boss authority"));
+        }
+        model.stage_maps = cfg.stage_clear_maps.clone().into();
+    }
     model.set_allow_coop_single_team_start(cfg.allow_coop_single_team_start);
     model.set_emit_f3_monhost_132(cfg.emit_f3_monhost_132);
     model.set_emit_f3_spawn_203_204(cfg.emit_f3_spawn_203_204);
@@ -981,6 +1019,7 @@ pub(crate) fn fork(
         model.round_roster = rules.roster;
     }
     rules.player_choices = player_choices;
+    model.free_multi_team = rules.teams == TeamPolicy::FreeMultiTeam;
     model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
         && !managed_round
@@ -1157,13 +1196,54 @@ pub(crate) fn operator_f2(
     }
     Ok(view)
 }
+pub(crate) fn create_policy(shared: &Shared, request: &wire::Create81) -> io::Result<Option<u8>> {
+    shared
+        .lock()
+        .map_err(|_| err("room unavailable"))?
+        .requested_room_mode(request)
+}
+
+pub(crate) fn configure_selected_room(
+    shared: &Shared,
+    selected: Option<u8>,
+    changes: tokio::sync::watch::Sender<u64>,
+) -> io::Result<()> {
+    let mut room = shared.lock().map_err(|_| err("room unavailable"))?;
+    if room.rules.c2_c3.utilities {
+        room.model.waiting.listing_changes = Some(changes);
+    }
+    if room.rules.c2_c3.solo_start
+        && let Some(mode) = selected.or_else(|| room.configured_room_mode())
+        && room.rules.c2_c3.solo_for(mode)
+    {
+        let game_type = (mode == 15)
+            .then_some(room.rules.c2_c3.tutorial_game_type)
+            .flatten();
+        room.model.set_solo_start_mode(mode, game_type)?;
+    }
+    room.model.waiting.mode = selected;
+    if matches!(
+        selected.or_else(|| room.configured_room_mode()),
+        Some(16 | 32)
+    ) && room.rules.c2_c3.solo_start
+        && room.rules.c2_c3.ai_value.is_some()
+    {
+        room.model.waiting.ai_slot = Some((room.model.capacity() - 1) as u8);
+    }
+    Ok(())
+}
+
+pub(crate) fn join_access(shared: &Shared, body: &[u8]) -> io::Result<(wire::JoinSelection, bool)> {
+    let room = shared.lock().map_err(|_| err("room unavailable"))?;
+    room.join_access(body)
+}
+
 pub(crate) fn full_idle(shared: &Shared) -> io::Result<bool> {
     full_idle_roster(shared, 1)
 }
 pub(crate) fn full_idle_roster(shared: &Shared, local_count: usize) -> io::Result<bool> {
     let runtime = shared.lock().map_err(|_| err("room unavailable"))?;
-    Ok(runtime.model.phase == Phase::Idle
-        && runtime.model.members.len().saturating_add(local_count) > runtime.admission_capacity())
+    Ok(runtime.model.phase == Phase::Idle && !runtime.has_vacancy(local_count))
 }
 pub(crate) fn map_table_source(shared: &Shared) -> io::Result<Reply> {
     let runtime = shared
@@ -1270,10 +1350,49 @@ impl Runtime {
         }
     }
 
-    fn diagnostic_coop_room_mode(&self) -> Option<u8> {
+    fn configured_room_mode(&self) -> Option<u8> {
         self.f2_modes
             .as_ref()
             .and_then(|f2| f2.diagnostic_coop_room_mode)
+    }
+
+    fn room_mode(&self) -> Option<u8> {
+        self.model
+            .waiting
+            .mode
+            .or_else(|| self.configured_room_mode())
+    }
+
+    fn requested_room_mode(&self, request: &wire::Create81) -> io::Result<Option<u8>> {
+        if !request.password.is_empty() && !self.rules.c2_c3.utilities {
+            return Err(err("passworded create81 requires room utilities"));
+        }
+        if !self.rules.c2_c3.selected_mode {
+            return Ok(None);
+        }
+        match request.room_mode {
+            0 => Ok(Some(0)),
+            14 | 15 | 16 | 19 | 22 | 32 => Ok(Some(request.room_mode as u8)),
+            _ => Err(err("unsupported selected room mode")),
+        }
+    }
+
+    fn join_access(&self, body: &[u8]) -> io::Result<(wire::JoinSelection, bool)> {
+        if self.rules.c2_c3.utilities {
+            let (selection, password) = wire::join82_with_password(body)?;
+            Ok((selection, password == self.model.waiting.password))
+        } else {
+            Ok((wire::join82_selection(body)?, true))
+        }
+    }
+
+    fn has_vacancy(&self, additional: usize) -> bool {
+        self.model.members.len().saturating_add(additional) <= self.admission_capacity()
+            && (0..self.model.capacity())
+                .filter(|&slot| self.model.slot_available(slot as u8))
+                .take(additional)
+                .count()
+                == additional
     }
 
     fn f2_special_mode_for_map(&self) -> io::Result<Option<SpecialMode>> {
@@ -1358,11 +1477,14 @@ impl Runtime {
         Ok(members)
     }
     fn admission_capacity(&self) -> usize {
-        self.maps.as_ref().map_or(self.model.capacity(), |maps| {
-            self.model
-                .capacity()
-                .min(maps.choices[self.selected_map].spawn_count)
-        })
+        self.maps
+            .as_ref()
+            .map_or(self.model.capacity(), |maps| {
+                self.model
+                    .capacity()
+                    .min(maps.choices[self.selected_map].spawn_count)
+            })
+            .min(self.model.capacity() - usize::from(self.model.waiting.ai_slot.is_some()))
     }
 
     fn bomb_cancellation_cells(&self) -> Option<&rules::BombCancellationCells> {
@@ -1545,7 +1667,7 @@ impl Runtime {
         }
     }
     fn journal_start(&self, next: &Room) -> io::Result<Option<crate::accounts::MatchStart>> {
-        if self.journal.is_none() || self.model.phase != Phase::Idle {
+        if self.journal.is_none() || self.model.phase != Phase::Idle || next.solo_round() {
             return Ok(None);
         }
         let Phase::Loading { round, .. } = next.phase else {
@@ -1680,14 +1802,19 @@ impl Runtime {
         explicit_result: Option<crate::four_results::Outcome>,
     ) -> io::Result<()> {
         let reserved = self.reserve_batches(effects)?;
-        if let Some(relay) = &mut self.relay {
-            relay.transition(&next)?;
-        }
-        if let Some(authenticated) = &mut self.authenticated {
-            authenticated.transition(&next)?;
+        // There is no remote endpoint or two-participant journal entry for
+        // an opted-in one-player round.
+        if !next.solo_round() {
+            if let Some(relay) = &mut self.relay {
+                relay.transition(&next)?;
+            }
+            if let Some(authenticated) = &mut self.authenticated {
+                authenticated.transition(&next)?;
+            }
         }
         let begun = self.journal_start(&next)?;
         let ending = self.journal.is_some()
+            && !self.model.solo_round()
             && matches!(self.model.phase, Phase::Armed { .. })
             && matches!(next.phase, Phase::Ending { .. });
         let outcome = if ending {
@@ -1762,6 +1889,276 @@ impl Runtime {
         }
         Ok(effects)
     }
+    fn waiting_effects(&self, next: &Room, label: &str, reply: Reply) -> Vec<(u32, Batch)> {
+        Self::transport_representatives(
+            next.members
+                .values()
+                .filter(|m| m.setup || self.requested.contains(&m.key)),
+        )
+        .into_iter()
+        .map(|peer| {
+            (
+                peer.key.identity,
+                Self::member_batch(peer.key, None, 0, vec![(label.into(), reply.clone())]),
+            )
+        })
+        .collect()
+    }
+
+    fn kick_guest(&self, next: &mut Room, target: Membership) -> io::Result<Vec<(u32, Batch)>> {
+        if next.phase != Phase::Idle || !next.current(target) || next.host == Some(target.identity)
+        {
+            return Err(err("kick target must be a current idle guest"));
+        }
+        let member = &next.members[&target.identity];
+        if next
+            .members
+            .values()
+            .any(|peer| peer.key != target && peer.key.connection == target.connection)
+        {
+            return Err(err("kick of a shared transport is unsupported"));
+        }
+        let remove = packet(107, wire::kicked107(member.slot, target.identity)?);
+        next.leave(target)?;
+        let mut effects = self.waiting_effects(next, "kick107", remove.clone());
+        effects.push((
+            target.identity,
+            self.lobby_batch(
+                target.identity,
+                target.connection,
+                0,
+                vec![
+                    ("kick107".into(), remove),
+                    ("return241".into(), self.ready.clone()),
+                    ("return91".into(), self.reply(Template::Listing91, None)),
+                ],
+            ),
+        ));
+        for peer in Self::transport_representatives(next.members.values().filter(|m| m.setup)) {
+            let slots = next
+                .members
+                .values()
+                .filter(|m| m.setup)
+                .map(|m| Ok(("kick-ready110".into(), self.slot(m, next.host)?)))
+                .collect::<io::Result<Vec<_>>>()?;
+            effects.push((
+                peer.key.identity,
+                Self::member_batch(peer.key, None, 0, slots),
+            ));
+        }
+        Ok(effects)
+    }
+
+    fn waiting_projections(&self, member: &Member) -> io::Result<Vec<(String, Reply)>> {
+        let mut packets = Vec::new();
+        for slot in 0..self.model.capacity() as u8 {
+            if self.model.waiting.closed & (1 << slot) != 0 {
+                let toggle = wire::SlotToggle {
+                    slot,
+                    enabled: false,
+                };
+                packets.push(("closed115".into(), packet(115, toggle.encode()?)));
+            }
+        }
+        if let (Some(slot), Some(value)) = (self.model.waiting.ai_slot, self.rules.c2_c3.ai_value) {
+            packets.push((
+                "ai111".into(),
+                packet(111, wire::ai_slot111(slot, true, member.slot, value)?),
+            ));
+        }
+        Ok(packets)
+    }
+
+    fn select_waiting_map(
+        &self,
+        next: &mut Room,
+        host: Membership,
+        chosen: usize,
+        effects: &mut Vec<(u32, Batch)>,
+    ) -> io::Result<(usize, u64)> {
+        next.choose_map(host)?;
+        let choice = &self.maps.as_ref().expect("catalog").choices[chosen];
+        next.terrain = choice.terrain.clone();
+        next.pickups.finish();
+        next.last_blast = None;
+        let map = packet(117, choice.bodies[&Template::Map117].clone());
+        let revision = self
+            .map_revision
+            .checked_add(1)
+            .ok_or_else(|| err("map revision exhausted"))?;
+        for peer in next
+            .members
+            .values()
+            .filter(|m| m.setup || self.requested.contains(&m.key))
+        {
+            let mut packets = vec![("selected117".into(), map.clone())];
+            for subject in next.members.values().filter(|m| m.setup) {
+                packets.push((
+                    format!("map-ready110-{}", subject.slot),
+                    self.slot(subject, next.host)?,
+                ));
+            }
+            let mut batch = Self::member_batch(peer.key, None, 0, packets);
+            batch.map_revision = Some(revision);
+            effects.push((peer.key.identity, batch));
+        }
+        Ok((chosen, revision))
+    }
+
+    fn begin_pickups(&self, round: u64, catalog: &pickups::Catalog) -> io::Result<pickups::Round> {
+        if self.model.waiting.no_items {
+            pickups::Round::begin(round, &pickups::Catalog::default())
+        } else {
+            pickups::Round::begin(round, catalog)
+        }
+    }
+
+    fn round_floor_reply(&self) -> io::Result<Reply> {
+        if self.model.waiting.no_items {
+            Ok(packet(582, wire::empty_floor582()?))
+        } else {
+            Ok(self.reply(Template::Floor582, None))
+        }
+    }
+
+    fn stage_map_choice(&self, code: u16) -> io::Result<&crate::map_profile::Choice> {
+        self.maps
+            .as_ref()
+            .and_then(|maps| maps.choices.iter().find(|choice| choice.code == code))
+            .ok_or_else(|| err("missing StageClear map choice"))
+    }
+
+    fn advance_stage_clear(&mut self, round: u64, now: Instant) -> io::Result<()> {
+        let mut next = self.model.clone();
+        let stage = next
+            .stage_clear
+            .as_mut()
+            .ok_or_else(|| err("missing current StageClear sequence"))?;
+        if stage.round != round || stage.pending.is_some() {
+            return Err(err("stale StageClear transition"));
+        }
+        let index = stage.index + 1;
+        let destination = next.stage_maps[index];
+        let map = self.stage_map_choice(destination.map_code)?;
+        let mode = self
+            .room_mode()
+            .ok_or_else(|| err("missing StageClear room mode"))?;
+        let mut peers: Vec<_> = next.members.values().collect();
+        peers.sort_by_key(|m| m.slot);
+        if peers.len() > map.spawn_count {
+            return Err(err("StageClear destination has insufficient spawns"));
+        }
+        let rows = peers
+            .iter()
+            .enumerate()
+            .map(|(spawn, m)| wire::f3_pve::StageClearRow {
+                slot: m.slot,
+                visibility: 1,
+                spawn: spawn as u8,
+                position: u16::from(spawn as u8),
+                team: m.team,
+                option_a: 0,
+                option_b: 0,
+                words: [0; 3],
+            })
+            .collect::<Vec<_>>();
+        let token = crate::room::wire_key(round)?;
+        let batch = vec![
+            (
+                "stage600".into(),
+                packet(
+                    600,
+                    wire::f3_pve::stage_clear600(mode, token, destination.map_code, &rows)?,
+                ),
+            ),
+            (
+                "stage196".into(),
+                packet(
+                    196,
+                    wire::f3_pve::stage_clear196(token, destination.map_code)?,
+                ),
+            ),
+        ];
+        let effects = peers
+            .iter()
+            .map(|peer| {
+                let mut effect = Self::member_batch(peer.key, Some(round), 0, batch.clone());
+                effect.guard = Guard::StageClear {
+                    member: peer.key,
+                    round,
+                    index,
+                };
+                (peer.key.identity, effect)
+            })
+            .collect();
+        stage.index = index;
+        stage.pending = Some(StageClearBarrier::new(peers.iter().map(|m| m.key), now));
+        self.publish(next, effects)
+    }
+
+    fn finish_stage_clear(
+        &self,
+        next: &mut Room,
+        host_round: u64,
+        destination: crate::f3_stage_progression::StageClearMap,
+        effects: &mut Vec<(u32, Batch)>,
+    ) -> io::Result<()> {
+        let map = self.stage_map_choice(destination.map_code)?;
+        next.terrain = map.terrain.clone();
+        if let Some(terrain) = &mut next.terrain {
+            terrain.begin(host_round);
+            next.bombs.set_grid(terrain.grid_size());
+        }
+        next.pickups = self.begin_pickups(host_round, &map.floor)?;
+        next.reset_for_next_stage(destination.boss_hp);
+        let host_slot = next
+            .host
+            .and_then(|host| next.members.get(&host))
+            .ok_or_else(|| err("missing StageClear host"))?
+            .slot;
+        let floor = if next.waiting.no_items {
+            wire::empty_floor582()?
+        } else {
+            map.bodies[&Template::Floor582].clone()
+        };
+        let packets = vec![
+            ("stage-floor582".into(), packet(582, floor)),
+            (
+                "stage-monhost204".into(),
+                f3_delegate_only_204(destination.boss_object_id, host_slot)?,
+            ),
+            ("stage-go197".into(), self.reply(Template::Go197, None)),
+        ];
+        for peer in Self::transport_representatives(next.members.values()) {
+            effects.push((
+                peer.key.identity,
+                Self::member_batch(peer.key, Some(host_round), 0, packets.clone()),
+            ));
+        }
+        Ok(())
+    }
+
+    fn random_waiting_map(&self, players: usize) -> io::Result<usize> {
+        let mut choices = self
+            .maps
+            .as_ref()
+            .ok_or_else(|| err("Random Map requires a map catalog"))?
+            .choices
+            .iter()
+            .enumerate()
+            .filter(|(_, choice)| choice.spawn_count >= players)
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        if choices.len() > 1 {
+            choices.retain(|&index| index != self.selected_map);
+        }
+        if choices.is_empty() {
+            return Err(err("no eligible Random Map choice"));
+        }
+        let random = getrandom::u64().map_err(io::Error::other)?;
+        Ok(choices[(random % choices.len() as u64) as usize])
+    }
+
     fn forfeit_departure(
         &self,
         key: Membership,
@@ -2140,7 +2537,7 @@ impl Session {
         let round = {
             let r = self.shared.lock().map_err(|_| err("room unavailable"))?;
             r.member(self.identity, self.connection)?;
-            if r.authenticated.is_none() {
+            if r.authenticated.is_none() || r.model.solo_round() {
                 return Ok(());
             }
             match r.model.phase {
@@ -2350,6 +2747,18 @@ impl Session {
         if r.abort.is_some() {
             return r.abort_refresh();
         }
+        if let Some(barrier) = r
+            .model
+            .stage_clear
+            .as_ref()
+            .and_then(|stage| stage.pending.as_ref())
+        {
+            return if barrier.expired(Instant::now()) {
+                Err(err("StageClear ACK deadline"))
+            } else {
+                Ok(())
+            };
+        }
         if r.rules.result == ResultPolicy::Disabled {
             return Ok(());
         }
@@ -2367,6 +2776,14 @@ impl Session {
             let Some(outcome) = crate::four_results::outcome(&r.model, now) else {
                 return Ok(());
             };
+            if outcome == crate::four_results::Outcome::CoopVictory
+                && r.model
+                    .stage_clear
+                    .as_ref()
+                    .is_some_and(|stage| stage.index + 1 < r.model.stage_maps.len())
+            {
+                return r.advance_stage_clear(round, now);
+            }
             let body = if r.rules.result == ResultPolicy::Players {
                 let roster = r
                     .model
@@ -2380,13 +2797,13 @@ impl Session {
                     }
                     crate::four_results::Outcome::AllDead => {
                         if r.model.coop_single_team_round_active() {
-                            wire::rank175_coop_all_dead_players(&roster)?
+                            wire::f3_pve::rank175_coop_all_dead_players(&roster)?
                         } else {
                             wire::rank175_all_dead_players(&roster)?
                         }
                     }
                     crate::four_results::Outcome::CoopVictory => {
-                        wire::rank175_coop_victory_players(&roster)?
+                        wire::f3_pve::rank175_coop_victory_players(&roster)?
                     }
                 }
             } else if let crate::four_results::Outcome::Team(team) = outcome {
@@ -2433,6 +2850,13 @@ impl Session {
         };
         let mut next = r.model.clone();
         next.end(round)?;
+        if next.stage_clear.take().is_some() {
+            next.terrain = r.maps.as_ref().expect("StageClear catalog").choices[r.selected_map]
+                .terrain
+                .clone();
+        }
+        // 180 keeps the known selector byte and the existing mode in the room
+        // context. The other two bytes are flags, not a room-mode carrier.
         let returning = if r.rules.team_results() {
             packet(180, crate::four_results::return_body(r.selector as u8)?)
         } else {
@@ -2484,6 +2908,14 @@ impl Session {
     }
     pub(crate) fn handles_room_packet(&self, opcode: u32) -> bool {
         Self::handles(opcode)
+            || (matches!(opcode, 90 | 101 | 102 | 103 | 105 | 147)
+                && self.shared.lock().is_ok_and(|r| {
+                    if opcode == 147 {
+                        r.model.stage_clear.is_some()
+                    } else {
+                        r.rules.c2_c3.utilities
+                    }
+                }))
             || (is_f2_inround_opcode(opcode)
                 && self
                     .shared
@@ -2534,6 +2966,16 @@ impl Session {
         }
         match batch.guard {
             Guard::Channel => true,
+            Guard::StageClear {
+                member,
+                round,
+                index,
+            } => {
+                r.model.deliverable(member, Some(round))
+                    && r.model.stage_clear.as_ref().is_some_and(|stage| {
+                        stage.round == round && stage.index == index && stage.pending.is_some()
+                    })
+            }
             Guard::RoomChat {
                 recipient,
                 source,
@@ -2654,6 +3096,24 @@ impl Session {
         Ok(true)
     }
     pub fn finish(&self, batch: &Batch) -> io::Result<()> {
+        if let Guard::StageClear {
+            member,
+            round,
+            index,
+        } = batch.guard
+        {
+            let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
+            if r.model.current(member)
+                && let Some(stage) = r
+                    .model
+                    .stage_clear
+                    .as_mut()
+                    .filter(|stage| stage.round == round && stage.index == index)
+                && let Some(barrier) = stage.pending.as_mut()
+            {
+                barrier.delivered(member);
+            }
+        }
         if let Some((source, round, ref digest, recipient)) = batch.needle_credit_complete {
             let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
             if r.model.current(source) && r.model.phase == (Phase::Armed { round }) {
@@ -3084,6 +3544,7 @@ impl Session {
             && r.managed_round.is_none()
             && !matches!(opcode, 81 | 82 | 585 | 86 | 528 | 96 | 266 | 205)
             && !(r.rules.player_choices && matches!(opcode, 92 | 95 | 97))
+            && !(r.rules.c2_c3.utilities && matches!(opcode, 90 | 101 | 102 | 103 | 105 | 118))
         {
             return Err(err("managed room selection does not yet serve gameplay"));
         }
@@ -3113,6 +3574,15 @@ impl Session {
             r.model.observe_f2_inround(member.key, opcode, body)?;
             return Ok(Observation::default());
         }
+        if r.model
+            .stage_clear
+            .as_ref()
+            .is_some_and(|stage| stage.pending.is_some())
+            && !matches!(opcode, 147 | 86)
+        {
+            r.member(self.identity, self.connection)?;
+            return Ok(Observation::default());
+        }
         let mut next = r.model.clone();
         let mut effects = Vec::new();
         let mut new_keys = Vec::new();
@@ -3123,6 +3593,7 @@ impl Session {
         let mut loaded_endpoints = Vec::new();
         let mut roster_pairs = Vec::new();
         let mut room_choice = None;
+        let mut listing_changed = false;
         let mut dropped_after_abort = false;
         let mut pickup = None;
         let mut character_stats = Vec::new();
@@ -3191,12 +3662,26 @@ impl Session {
                 let (title, selector) = if opcode == 81 {
                     let request = wire::create81(body)?;
                     r.check_create_mode(request.team_selector)?;
+                    let mode = r.requested_room_mode(&request)?;
+                    if r.public_key.is_some() && next.waiting.mode != mode {
+                        return Err(err("selected room mode changed during creation"));
+                    }
+                    next.waiting.mode = mode;
+                    next.waiting.password = request.password;
                     (request.title, request.team_selector)
                 } else {
-                    if let Some(key) = r.public_key {
-                        let selection = wire::join82_selection(body)?;
-                        if selection.session != key.session || selection.room_id != key.id.0 {
+                    if r.public_key.is_some() || r.rules.c2_c3.utilities {
+                        let (selection, allowed) = r.join_access(body)?;
+                        let (session, id) =
+                            r.public_key.map_or((1, 1), |key| (key.session, key.id.0));
+                        if selection.session != session || selection.room_id != id {
                             return Err(err("room selection context mismatch"));
+                        }
+                        if !allowed {
+                            return Err(io::Error::new(
+                                io::ErrorKind::PermissionDenied,
+                                "room admission denied",
+                            ));
                         }
                     } else {
                         wire::join82_context(body)?;
@@ -3224,7 +3709,7 @@ impl Session {
                     });
                 }
                 let roster = selection_roster.unwrap_or(std::slice::from_ref(&self.identity));
-                if next.members.len() + roster.len() > r.admission_capacity() {
+                if !r.has_vacancy(roster.len()) {
                     return Err(err("selected map admission capacity exhausted"));
                 }
                 let key = if selection_roster.is_some() {
@@ -3276,16 +3761,17 @@ impl Session {
                 } else {
                     reply
                 };
-                let reply = if let Some(mode) = r.diagnostic_coop_room_mode() {
-                    let payload = if opcode == 81 {
-                        wire::create86_room_mode(&reply.payload, mode)?
+                let reply =
+                    if let Some(mode) = next.waiting.mode.or_else(|| r.configured_room_mode()) {
+                        let payload = if opcode == 81 {
+                            wire::create86_room_mode(&reply.payload, mode)?
+                        } else {
+                            wire::join87_room_mode(&reply.payload, mode)?
+                        };
+                        Reply { payload, ..reply }
                     } else {
-                        wire::join87_room_mode(&reply.payload, mode)?
+                        reply
                     };
-                    Reply { payload, ..reply }
-                } else {
-                    reply
-                };
                 effects.push((
                     self.identity,
                     Runtime::member_batch(
@@ -3322,7 +3808,10 @@ impl Session {
                         }
                     }
                 }
-                room_choice = Some((title, selector));
+                room_choice = Some((
+                    (title.clone(), selector),
+                    wire::listing91_replace_title(r.body(Template::Listing91), &title)?,
+                ));
             }
             585 => {
                 if !wire::zero585_setup(body)? {
@@ -3426,6 +3915,7 @@ impl Session {
                         ("map117".into(), r.reply(Template::Map117, None)),
                     ],
                 );
+                final_batch.packets.extend(r.waiting_projections(&m)?);
                 final_batch.setup = Some(m.key);
                 effects.push((self.identity, final_batch));
                 requested = Some(m.key);
@@ -3463,6 +3953,179 @@ impl Session {
                 ));
                 remove_requested = Some(m.key);
             }
+            101 if r.rules.c2_c3.utilities => {
+                let host = r.member(self.identity, self.connection)?;
+                let toggle = wire::SlotToggle::decode(body)?;
+                next.set_slot_enabled(host.key, toggle.slot, toggle.enabled)?;
+                effects.extend(r.waiting_effects(&next, "slot115", packet(115, toggle.encode()?)));
+                listing_changed = true;
+            }
+            102 if r.rules.c2_c3.utilities => {
+                let requester = r.member(self.identity, self.connection)?;
+                let (identity, slot) = wire::kick102(body)?;
+                if next.phase != Phase::Idle || !requester.setup || requester.slot != slot {
+                    return Err(err("stale waiting room kick request"));
+                }
+                let target = next
+                    .members
+                    .get(&identity)
+                    .filter(|peer| {
+                        peer.setup
+                            && peer.key.connection != requester.key.connection
+                            && Some(identity) != next.host
+                            && !next.members.values().any(|other| {
+                                other.key != peer.key && other.key.connection == peer.key.connection
+                            })
+                    })
+                    .ok_or_else(|| err("invalid kick target"))?
+                    .key;
+                if next.host == Some(self.identity) {
+                    effects.extend(r.kick_guest(&mut next, target)?);
+                    remove_requested = Some(target);
+                    listing_changed = true;
+                } else {
+                    // Server policy: a non-host kick request opens a vote among
+                    // the other loaded transports. Prompt key is the target ID
+                    // the client uses for its roster lookup.
+                    let now = Instant::now();
+                    if next
+                        .waiting
+                        .vote
+                        .as_ref()
+                        .is_some_and(|vote| vote.deadline > now)
+                    {
+                        return Err(err("vote kick already pending"));
+                    }
+                    let electorate = Runtime::transport_representatives(
+                        next.members.values().filter(|m| m.setup && m.key != target),
+                    )
+                    .into_iter()
+                    .map(|m| m.key)
+                    .collect::<std::collections::BTreeSet<_>>();
+                    if electorate.len() < 2 || !electorate.contains(&requester.key) {
+                        return Err(err("vote kick requires two eligible voters"));
+                    }
+                    let prompt = packet(118, wire::vote_kick118(identity)?);
+                    for &voter in &electorate {
+                        effects.push((
+                            voter.identity,
+                            Runtime::member_batch(
+                                voter,
+                                None,
+                                0,
+                                vec![("vote118".into(), prompt.clone())],
+                            ),
+                        ));
+                    }
+                    next.waiting.vote = Some(KickVote {
+                        target,
+                        electorate,
+                        yes: Default::default(),
+                        answered: Default::default(),
+                        deadline: now + Duration::from_secs(15),
+                    });
+                }
+            }
+            103 if r.rules.c2_c3.utilities => {
+                let member = r.member(self.identity, self.connection)?;
+                let (question, yes) = wire::vote_kick103(body)?;
+                let Some(vote) = next.waiting.vote.as_mut().filter(|vote| {
+                    next.phase == Phase::Idle
+                        && vote.deadline > Instant::now()
+                        && vote.target.identity == question
+                        && vote.electorate.contains(&member.key)
+                }) else {
+                    return Ok(Observation::default());
+                };
+                if !vote.answered.insert(member.key) {
+                    return Ok(Observation::default());
+                }
+                if yes {
+                    vote.yes.insert(member.key);
+                }
+                if vote.yes.len() > vote.electorate.len() / 2 {
+                    let target = vote.target;
+                    effects.extend(r.kick_guest(&mut next, target)?);
+                    remove_requested = Some(target);
+                    listing_changed = true;
+                } else if vote.yes.len() + vote.electorate.len() - vote.answered.len()
+                    <= vote.electorate.len() / 2
+                {
+                    next.waiting.vote = None;
+                }
+            }
+            105 if r.rules.c2_c3.utilities => {
+                let host = r.member(self.identity, self.connection)?;
+                next.host_utility(host.key)?;
+                let title = wire::room_title105(body)?;
+                let listing = wire::listing91_replace_title(r.body(Template::Listing91), &title)?;
+                effects.extend(r.waiting_effects(
+                    &next,
+                    "title122",
+                    packet(122, wire::room_title122(&title)?),
+                ));
+                room_choice = Some(((title, r.selector), listing));
+                listing_changed = true;
+            }
+            90 if r.rules.c2_c3.utilities => {
+                let host = r.member(self.identity, self.connection)?;
+                next.host_utility(host.key)?;
+                let options = wire::RoomOptions90::decode(body)?;
+                let mut team = r.selector;
+                if let Some((selector, mode)) = options.options {
+                    let policy = r.rules.c2_c3;
+                    if mode != r.room_mode().unwrap_or(0) {
+                        return Err(err("room options cannot change the configured room mode"));
+                    }
+                    next.waiting.random_map = Some(selector) == policy.random_map_selector;
+                    next.waiting.no_items = Some(selector) == policy.no_item_selector;
+                    team = match selector {
+                        0 => wire::RoomTeamSelector::Free,
+                        1 => wire::RoomTeamSelector::Manner,
+                        _ if next.waiting.random_map || next.waiting.no_items => r.selector,
+                        _ => return Err(err("unsupported room option selector")),
+                    };
+                    if team != r.selector || next.waiting.no_items != r.model.waiting.no_items {
+                        next.choose_map(host.key)?;
+                    }
+                    if next.waiting.random_map {
+                        let index = r.random_waiting_map(next.members.len())?;
+                        map_choice =
+                            Some(r.select_waiting_map(&mut next, host.key, index, &mut effects)?);
+                    } else if team != r.selector
+                        || next.waiting.no_items != r.model.waiting.no_items
+                    {
+                        for subject in next.members.values().filter(|m| m.setup) {
+                            effects.extend(r.waiting_effects(
+                                &next,
+                                "options-ready110",
+                                r.slot(subject, next.host)?,
+                            ));
+                        }
+                    }
+                }
+                effects.extend(r.waiting_effects(
+                    &next,
+                    "options97",
+                    packet(97, options.encode()?),
+                ));
+                if next.waiting.password != options.password {
+                    next.waiting.password = options.password;
+                    effects.push((
+                        self.identity,
+                        Runtime::member_batch(
+                            host.key,
+                            None,
+                            0,
+                            vec![("password260".into(), packet(260, wire::password260(true)?))],
+                        ),
+                    ));
+                }
+                let listing =
+                    wire::listing91_replace_title(r.body(Template::Listing91), &options.title)?;
+                room_choice = Some(((options.title, team), listing));
+                listing_changed = true;
+            }
             92 | 97 => {
                 if !r.rules.player_choices {
                     return Err(err("player choices disabled"));
@@ -3471,7 +4134,12 @@ impl Session {
                 let (character, team) = if opcode == 92 {
                     (Some(wire::character92(body)?), None)
                 } else {
-                    (None, Some(wire::team97(body)?))
+                    let team = if next.free_multi_team {
+                        wire::local_team97_extended(body, 1)?.1
+                    } else {
+                        wire::team97(body)?
+                    };
+                    (None, Some(team))
                 };
                 if let Some(key) = character
                     && Self::is_class_c_auto_reset(&r.rules, &next.phase, &member, key)
@@ -3586,13 +4254,25 @@ impl Session {
                         ..Observation::default()
                     });
                 };
-                if r.rules.teams == TeamPolicy::BalancedManner
-                    && r.selector == wire::RoomTeamSelector::Manner
-                    && !(r.allow_coop_single_team_start() || next.allow_coop_single_team_start)
-                    && !next.balanced_teams()
+                if r.selector == wire::RoomTeamSelector::Manner
+                    && match r.rules.teams {
+                        TeamPolicy::Any => false,
+                        TeamPolicy::BalancedManner => {
+                            !(r.allow_coop_single_team_start() || next.allow_coop_single_team_start)
+                                && !next.balanced_teams()
+                        }
+                        TeamPolicy::FreeMultiTeam => !next.balanced_free_buckets(),
+                    }
                 {
                     return Ok(Observation {
                         start_rejection: Some("manner_fixed_teams_unbalanced"),
+                        ..Observation::default()
+                    });
+                }
+                let solo = next.allows_solo_start() && next.members.len() == 1;
+                if solo && r.selector != wire::RoomTeamSelector::Free {
+                    return Ok(Observation {
+                        start_rejection: Some("solo_start_requires_free"),
                         ..Observation::default()
                     });
                 }
@@ -3622,10 +4302,18 @@ impl Session {
                             })
                         })
                         .collect::<io::Result<Vec<_>>>()?;
-                    Some(wire::start121_players(
-                        r.body(Template::Start121),
-                        &players,
-                    )?)
+                    let template = r.body(Template::Start121);
+                    let projected;
+                    let template = if solo {
+                        projected = wire::start121_room_mode(
+                            template,
+                            r.room_mode().ok_or_else(|| err("missing solo room mode"))?,
+                        )?;
+                        &projected
+                    } else {
+                        template
+                    };
+                    Some(wire::start121_players(template, &players)?)
                 } else {
                     None
                 };
@@ -3634,10 +4322,32 @@ impl Session {
                 } else {
                     next.begin(m.key)?
                 };
+                if let Some(first) = next.stage_maps.first()
+                    && matches!(r.room_mode(), Some(14 | 22))
+                    && wire::start121_map(r.body(Template::Start121))?.0 == first.map_code
+                {
+                    if transport_count != next.members.len()
+                        || !next.coop_single_team_round_active()
+                        || next.stage_maps.iter().any(|entry| {
+                            r.stage_map_choice(entry.map_code)
+                                .map_or(true, |choice| choice.spawn_count < next.members.len())
+                        })
+                    {
+                        return Ok(Observation {
+                            start_rejection: Some("invalid_stage_clear_roster"),
+                            ..Observation::default()
+                        });
+                    }
+                    next.stage_clear = Some(StageClearRun {
+                        round,
+                        index: 0,
+                        pending: None,
+                    });
+                }
                 if let Some(terrain) = &next.terrain {
                     next.bombs.set_grid(terrain.grid_size());
                 }
-                next.pickups = pickups::Round::begin(round, &r.floor_catalog)?;
+                next.pickups = r.begin_pickups(round, &r.floor_catalog)?;
                 if let Some(profile) = &r.managed_round {
                     for member in next.members.values() {
                         next.bomb_capacity[usize::from(member.slot)] =
@@ -3674,10 +4384,12 @@ impl Session {
                         });
                     }
                 }
-                if matches!(
-                    r.rules.endpoint,
-                    rules::EndpointPolicy::Relay | rules::EndpointPolicy::AuthenticatedRelay
-                ) {
+                if !solo
+                    && matches!(
+                        r.rules.endpoint,
+                        rules::EndpointPolicy::Relay | rules::EndpointPolicy::AuthenticatedRelay
+                    )
+                {
                     let rows = next
                         .members
                         .values()
@@ -3710,7 +4422,7 @@ impl Session {
                         relay.install(reservation);
                     }
                 }
-                let mut start_payload = if let Some(mode) = r.diagnostic_coop_room_mode() {
+                let mut start_payload = if let Some(mode) = r.room_mode() {
                     let source = player_start
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
@@ -3737,7 +4449,7 @@ impl Session {
                             Some(round),
                             0,
                             vec![
-                                ("floor582".into(), r.reply(Template::Floor582, None)),
+                                ("floor582".into(), r.round_floor_reply()?),
                                 (
                                     "start121".into(),
                                     r.reply(Template::Start121, start_payload.clone()),
@@ -3745,6 +4457,27 @@ impl Session {
                             ],
                         ),
                     ));
+                }
+            }
+            147 if next.stage_clear.is_some() => {
+                wire::f3_pve::stage_clear_ack147(body)?;
+                let member = r.member(self.identity, self.connection)?;
+                let stage = next.stage_clear.as_mut().expect("active stage");
+                let Some(barrier) = stage.pending.as_mut() else {
+                    return Ok(Observation::default());
+                };
+                if !matches!(next.phase, Phase::Armed { round } if round == stage.round) {
+                    return Err(err("StageClear outside current round"));
+                }
+                match barrier.acknowledge(member.key, Instant::now()) {
+                    Ok(true) => {
+                        let round = stage.round;
+                        let destination = next.stage_maps[stage.index];
+                        stage.pending = None;
+                        r.finish_stage_clear(&mut next, round, destination, &mut effects)?;
+                    }
+                    Ok(false) => {}
+                    Err(_) => return Ok(Observation::default()),
                 }
             }
             99 => {
@@ -3797,22 +4530,32 @@ impl Session {
                                 .ok_or_else(|| err("missing current endpoint channel"))?;
                             endpoint_rows.push((peer.key, peer.slot, channel.endpoint, p));
                         }
-                        let plan = if next.player_round() {
-                            crate::peer_routes::LegacyDirectPlan::from_players(
+                        let solo = next.solo_round();
+                        let plan = if solo {
+                            None
+                        } else if next.player_round() {
+                            Some(crate::peer_routes::LegacyDirectPlan::from_players(
                                 round,
                                 next.capacity(),
-                                endpoint_rows,
-                            )?
+                                endpoint_rows.iter().copied(),
+                            )?)
                         } else {
-                            crate::peer_routes::LegacyDirectPlan::new(
+                            Some(crate::peer_routes::LegacyDirectPlan::new(
                                 round,
                                 next.round_size(),
-                                endpoint_rows,
-                            )?
+                                endpoint_rows.iter().copied(),
+                            )?)
                         };
                         let key = crate::room::wire_key(round)?;
                         let monhost = r.emit_f3_monhost_132().then(f3_monhost_132).transpose()?;
-                        let f3_start_packets = if r.emit_f3_spawn_203_204() {
+                        let f3_start_packets = if next.stage_clear.is_some() {
+                            let first = next.stage_maps[0];
+                            next.set_f3_boss_hp(Some(first.boss_hp));
+                            vec![(
+                                "monhost204",
+                                f3_delegate_only_204(first.boss_object_id, m.slot)?,
+                            )]
+                        } else if r.emit_f3_spawn_203_204() {
                             let map = r
                                 .body_opt(Template::Start121)
                                 .and_then(|body| wire::start121_map(body).ok());
@@ -3855,8 +4598,19 @@ impl Session {
                                 "peer153".into(),
                                 r.reply(
                                     Template::Peer153,
-                                    Some(if local.len() == 2 {
-                                        let rows = plan.for_player(round, peer.key)?;
+                                    Some(if solo {
+                                        let (_, slot, ip, port) = endpoint_rows[0];
+                                        wire::peer153_players(
+                                            r.body(Template::Peer153),
+                                            key,
+                                            slot,
+                                            &[(slot, ip, port)],
+                                        )?
+                                    } else if local.len() == 2 {
+                                        let rows = plan
+                                            .as_ref()
+                                            .expect("non-solo plan")
+                                            .for_player(round, peer.key)?;
                                         let own: Vec<_> = rows.iter().map(|row| row.0).collect();
                                         wire::peer153_for_local_slots(
                                             r.body(Template::Peer153),
@@ -3872,10 +4626,14 @@ impl Session {
                                             &if let Some(owner) = &r.authenticated {
                                                 owner.decorate(
                                                     peer.key,
-                                                    plan.for_player(round, peer.key)?,
+                                                    plan.as_ref()
+                                                        .expect("non-solo plan")
+                                                        .for_player(round, peer.key)?,
                                                 )?
                                             } else {
-                                                plan.for_player(round, peer.key)?
+                                                plan.as_ref()
+                                                    .expect("non-solo plan")
+                                                    .for_player(round, peer.key)?
                                             },
                                         )?
                                     } else {
@@ -3891,7 +4649,10 @@ impl Session {
                                                     })?
                                                     .endpoints(peer.key)?
                                             } else {
-                                                plan.for_recipient(round, peer.key)?.to_vec()
+                                                plan.as_ref()
+                                                    .expect("non-solo plan")
+                                                    .for_recipient(round, peer.key)?
+                                                    .to_vec()
                                             },
                                         )?
                                     }),
@@ -4027,6 +4788,10 @@ impl Session {
                             None
                         };
                     if let (Some(round), Some(object_id)) = (armed_round, boss_hit_object)
+                        && next.stage_clear.as_ref().is_none_or(|stage| {
+                            next.host == Some(member.key.identity)
+                                && next.stage_maps[stage.index].boss_object_id == object_id
+                        })
                         && next.damage_f3_boss(1, Instant::now())
                     {
                         let remove205 = packet(
@@ -4145,38 +4910,9 @@ impl Session {
                         ..Observation::default()
                     });
                 }
-                next.choose_map(member.key)?;
-                next.terrain = r.maps.as_ref().expect("catalog").choices[chosen]
-                    .terrain
-                    .clone();
-                next.pickups.finish();
-                next.last_blast = None;
-                let map = packet(
-                    117,
-                    r.maps.as_ref().expect("catalog").choices[chosen].bodies[&Template::Map117]
-                        .clone(),
-                );
-                let revision = r
-                    .map_revision
-                    .checked_add(1)
-                    .ok_or_else(|| err("map revision exhausted"))?;
-                for peer in next
-                    .members
-                    .values()
-                    .filter(|m| m.setup || r.requested.contains(&m.key))
-                {
-                    let mut packets = vec![("selected117".into(), map.clone())];
-                    for subject in next.members.values().filter(|m| m.setup) {
-                        packets.push((
-                            format!("map-ready110-{}", subject.slot),
-                            r.slot(subject, next.host)?,
-                        ));
-                    }
-                    let mut batch = Runtime::member_batch(peer.key, None, 0, packets);
-                    batch.map_revision = Some(revision);
-                    effects.push((peer.key.identity, batch));
-                }
-                map_choice = Some((chosen, revision));
+                map_choice =
+                    Some(r.select_waiting_map(&mut next, member.key, chosen, &mut effects)?);
+                next.waiting.random_map = false;
             }
             96 | 266 => {
                 r.member(self.identity, self.connection)?;
@@ -5395,11 +6131,13 @@ impl Session {
             r.requested.remove(&key);
             r.ports.remove(&key);
         }
-        if let Some((title, selector)) = room_choice {
-            let listing = wire::listing91_replace_title(r.body(Template::Listing91), &title)?;
+        if let Some(((title, selector), listing)) = room_choice {
             r.bodies.insert(Template::Listing91, listing);
             r.title = title;
             r.selector = selector;
+        }
+        if listing_changed && let Some(changes) = &r.model.waiting.listing_changes {
+            changes.send_modify(|value| *value = value.wrapping_add(1));
         }
         for pair in roster_pairs {
             r.rostered.insert(pair);
@@ -6998,6 +7736,7 @@ mod ninth_probe_tests {
                 teams: TeamPolicy::BalancedManner,
                 roster: rules::RoundRoster::Full,
                 ninth_admission_probe: true,
+                c2_c3: Default::default(),
                 map_bomb_cancellation: false,
                 life_actions: crate::life_actions::Policy::Disabled,
                 item_policy: pickups::Policy::Disabled,

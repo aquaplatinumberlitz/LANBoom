@@ -94,7 +94,9 @@ impl LocalLobby {
             }
         }
         let key = hub.selection_key(&mut state, opcode, body)?;
-        if room_io::full_idle_roster(state.rooms.get(key)?, self.channels.len())? {
+        if (opcode == 82 && !room_io::join_access(state.rooms.get(key)?, body)?.1)
+            || room_io::full_idle_roster(state.rooms.get(key)?, self.channels.len())?
+        {
             if opcode == 81 {
                 let _ = state.rooms.remove_if(key, room_io::removable);
             }
@@ -256,8 +258,12 @@ impl Hub {
         let create = opcode == 81;
         let key = if create {
             let request = wire::create81(body)?;
+            let selected = room_io::create_policy(&self.prototype, &request)?;
             // Resolve the operator preset before reserving a public tuple.
             let f2 = room_io::preflight_create_mode(&self.prototype, request.team_selector)?;
+            if f2.is_some() && selected.is_some_and(|mode| mode != 0) {
+                return Err(err("selected room mode conflicts with operator F2 runtime"));
+            }
             if f2.is_some() && self.round_profile.is_none() {
                 return Err(err("F2 runtime requires a managed gameplay profile"));
             }
@@ -276,6 +282,7 @@ impl Hub {
                         self.player_choices,
                         self.capacity,
                     )?;
+                    room_io::configure_selected_room(&shared, selected, self.changes.clone())?;
                     if let Some(mode) = f2 {
                         room_io::install_f2_mode(&shared, mode)?;
                     } else {
@@ -302,7 +309,9 @@ impl Hub {
                     Ok(shared)
                 })?
         } else if opcode == 82 {
-            let choice = wire::join82_selection(body)?;
+            // Parse the candidate shape to find the room. The room policy
+            // revalidates the branch and credentials before admission.
+            let (choice, _) = wire::join82_with_password(body)?;
             s.rooms.selection(choice.session, RoomId(choice.room_id))?
         } else {
             return Err(err("invalid selection opcode"));
@@ -613,7 +622,10 @@ impl Channel {
         let key = self.hub.selection_key(&mut s, opcode, body)?;
         // Hub -> room lock order serializes this check with every selection.
         // No channel, membership, visit, tuple or round is allocated on failure.
-        if !create && room_io::full_idle(s.rooms.get(key)?)? {
+        if !create
+            && (!room_io::join_access(s.rooms.get(key)?, body)?.1
+                || room_io::full_idle(s.rooms.get(key)?)?)
+        {
             return Ok(Selection::Full);
         }
         let attempt = (|| {

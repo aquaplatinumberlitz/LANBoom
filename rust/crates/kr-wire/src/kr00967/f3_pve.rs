@@ -1099,3 +1099,114 @@ impl RemoveSyncObject205 {
         Ok(body)
     }
 }
+
+/// P465 selector-2 roster row, without the unpinned optional auxiliary object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StageClearRow {
+    pub slot: u8,
+    pub visibility: u8,
+    pub spawn: u8,
+    pub position: u16,
+    pub team: u8,
+    pub option_a: u8,
+    pub option_b: u8,
+    pub words: [u32; 3],
+}
+
+/// P465 E73CBD selector 2. The outer blob uses the raw (uncompressed) branch.
+pub fn stage_clear600(
+    room_mode: u8,
+    token: u32,
+    next_map_code: u16,
+    rows: &[StageClearRow],
+) -> std::io::Result<Vec<u8>> {
+    if !matches!(room_mode, 14 | 22)
+        || token == 0
+        || !(1..=8).contains(&rows.len())
+        || rows
+            .iter()
+            .any(|row| row.slot >= 8 || row.spawn >= 8 || row.team > 31)
+        || rows
+            .iter()
+            .map(|row| row.slot)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            != rows.len()
+    {
+        return Err(std::io::Error::other(
+            "invalid StageClear roster or context",
+        ));
+    }
+    let mut inner = vec![2];
+    inner.extend(u32::from(room_mode).to_le_bytes());
+    inner.extend(token.to_le_bytes());
+    inner.extend(next_map_code.to_le_bytes());
+    inner.extend(0u32.to_le_bytes()); // opaque aux
+    inner.extend([rows.len() as u8, 0]); // no option array
+    for row in rows {
+        inner.extend([row.slot, row.visibility, row.spawn]);
+        inner.extend(row.position.to_le_bytes());
+        inner.extend([row.team, row.option_a, row.option_b]);
+        for word in row.words {
+            inner.extend(word.to_le_bytes());
+        }
+        inner.push(0); // no auxiliary object
+    }
+    raw_room_blob(&inner)
+}
+
+fn raw_room_blob(inner: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut stream = vec![24];
+    stream.extend(((inner.len() + 1) as u32).to_le_bytes());
+    stream.push(0);
+    stream.extend(inner);
+    let mut body = super::put(stream.len() as u64, Width::U32)?;
+    body.extend(encode_bytes(&stream)?);
+    Ok(body)
+}
+
+/// P465 E73760 variant 0. Selector 2 of 600 owns the ACK; variant 0 of
+/// 196 carries the map context without requesting another ACK.
+pub fn stage_clear196(token: u32, next_map_code: u16) -> std::io::Result<Vec<u8>> {
+    let mut body = super::put(0, Width::U8)?;
+    body.extend(super::put(token.into(), Width::U32)?);
+    body.extend(super::put(next_map_code.into(), Width::U16)?);
+    Ok(body)
+}
+
+pub fn stage_clear_ack147(body: &[u8]) -> std::io::Result<()> {
+    if body.len() != 1 || super::uint(body, Width::U8)? != 1 {
+        return Err(std::io::Error::other("invalid StageClear ACK147"));
+    }
+    Ok(())
+}
+
+/// Extend the measured co-op rank layouts for the explicit single-player
+/// path. Multiplayer uses the unchanged legacy serializers.
+pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> std::io::Result<Vec<u8>> {
+    if let [player] = players {
+        solo_rank175(*player, 2)
+    } else {
+        super::rank175_coop_all_dead_players(players)
+    }
+}
+
+pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> std::io::Result<Vec<u8>> {
+    if let [player] = players {
+        solo_rank175(*player, 1)
+    } else {
+        super::rank175_coop_victory_players(players)
+    }
+}
+
+fn solo_rank175((slot, team): (u8, u8), rank: u8) -> std::io::Result<Vec<u8>> {
+    if slot >= 8 || team > 31 {
+        return Err(std::io::Error::other("invalid solo rank roster"));
+    }
+    let mut inner = vec![0; 16 + 16 + 130];
+    inner[9] = 255;
+    let row = 16 + usize::from(slot);
+    inner[row] = 1;
+    inner[row + 5] = rank;
+    raw_room_blob(&inner)
+}

@@ -60,6 +60,8 @@ pub(crate) enum TeamPolicy {
     #[default]
     Any,
     BalancedManner,
+    /// Free permits multiple buckets; Manner requires equal bucket sizes.
+    FreeMultiTeam,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
@@ -166,6 +168,7 @@ pub struct RoomRules {
     pub(crate) map_bomb_cancellation: bool,
     pub(crate) life: LifePolicy,
     pub(crate) teams: TeamPolicy,
+    pub(crate) c2_c3: C2C3Rules,
     /// Staged room-only choices. Battle with chosen characters needs its own
     /// measured Start/stat projection before this policy can serve a round.
     pub(crate) player_choices: bool,
@@ -175,6 +178,45 @@ pub struct RoomRules {
     pub(crate) allow_f1e_dynamic_scripts: bool,
     /// Opt-in ninth diagnostic lobby actor for the full-room negative consumer.
     pub(crate) ninth_admission_probe: bool,
+}
+
+/// Experimental C2/C3 policy. Wire values without a native mapping must
+/// come from the operator's profile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct C2C3Rules {
+    pub selected_mode: bool,
+    pub utilities: bool,
+    pub solo_start: bool,
+    pub free_multi_team: bool,
+    pub ai_value: Option<i16>,
+    pub tutorial_game_type: Option<u16>,
+    pub random_map_selector: Option<u8>,
+    pub no_item_selector: Option<u8>,
+}
+
+impl C2C3Rules {
+    pub(crate) fn validate(self) -> io::Result<()> {
+        if self
+            .tutorial_game_type
+            .is_some_and(|ty| !kr_wire::kr00967::is_solo_game_type(ty))
+            || [self.random_map_selector, self.no_item_selector]
+                .into_iter()
+                .flatten()
+                .any(|v| v <= 1)
+            || (self.random_map_selector.is_some()
+                && self.random_map_selector == self.no_item_selector)
+        {
+            return Err(err("unsupported C2/C3 room policy"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn solo_for(self, mode: u8) -> bool {
+        self.solo_start
+            && kr_wire::kr00967::is_solo_start_room_mode(mode)
+            && (mode != 15 || self.tutorial_game_type.is_some())
+    }
 }
 
 impl RoomRules {
@@ -248,6 +290,7 @@ impl RoomRules {
                 } else {
                     TeamPolicy::Any
                 },
+                c2_c3: cfg.c2_c3,
                 ninth_admission_probe: cfg.ninth_admission_probe,
                 life_actions: cfg.life_actions,
                 item_policy: cfg.item_policy,

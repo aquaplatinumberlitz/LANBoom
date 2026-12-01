@@ -18,21 +18,46 @@ pub struct JoinSelection {
     pub room_id: u32,
 }
 
-/// Exact measured 82 branch: u16 session, u32 room ID, then opaque 0/1/5.
-/// Session zero was observed in CP028. Registry admission policy is separate.
-/// Nonzero opaque fields and other branches remain unsupported, not normalized.
+/// Modes from the P465 solo scope. Tutorial additionally needs a solo
+/// map game type; the server must apply its explicit map policy.
+pub const fn is_solo_start_room_mode(mode: u8) -> bool {
+    matches!(mode, 14 | 15 | 16 | 19 | 22 | 32)
+}
+
+pub const fn is_solo_game_type(game_type: u16) -> bool {
+    matches!(
+        game_type,
+        89..=99 | 107 | 116 | 118 | 121 | 124 | 127 | 129 | 131 | 132 | 134 | 136 | 155 | 178
+    )
+}
+
+/// Exact measured empty-password branch. Existing callers stay strict.
 pub fn join82_selection(body: &[u8]) -> io::Result<JoinSelection> {
-    if body.len() != 11
-        || uint(&body[6..8], Width::U16)? != 0
-        || uint(&body[8..9], Width::U8)? != 1
-        || uint(&body[9..11], Width::U16)? != 5
-    {
-        return Err(io::Error::other("unsupported measured join82 branch"));
+    let (selection, password) = join82_with_password(body)?;
+    if !password.is_empty() {
+        return Err(io::Error::other("passworded join82 requires opt-in"));
     }
-    Ok(JoinSelection {
-        session: uint(&body[..2], Width::U16)? as u16,
-        room_id: uint(&body[2..6], Width::U32)? as u32,
-    })
+    Ok(selection)
+}
+
+/// Candidate password carrier: preserve the measured session/ID and 1/5
+/// suffix, interpreting the intervening length as a typed byte string.
+pub fn join82_with_password(body: &[u8]) -> io::Result<(JoinSelection, Vec<u8>)> {
+    if body.len() < 11 {
+        return Err(io::Error::other("unsupported join82 length"));
+    }
+    let mut tail = &body[6..];
+    let password = super::room_string(&mut tail)?;
+    if tail.len() != 3 || uint(&tail[..1], Width::U8)? != 1 || uint(&tail[1..], Width::U16)? != 5 {
+        return Err(io::Error::other("unsupported measured join82 suffix"));
+    }
+    Ok((
+        JoinSelection {
+            session: uint(&body[..2], Width::U16)? as u16,
+            room_id: uint(&body[2..6], Width::U32)? as u32,
+        },
+        password,
+    ))
 }
 
 /// CP017 successful create86: only the measured session field is projected.

@@ -113,13 +113,22 @@ pub fn team97(body: &[u8]) -> io::Result<u8> {
 /// D61890 calls678F10(local, team): high/low four bits, then typed u8.
 /// Supports KR 00967 team IDs 0, 1, 3, 5, 6, and 7 (button mapping 0x00DD9DA0 / 0x01389C80 / 0x01389D10 / 0x01389D50).
 pub fn local_team97(body: &[u8], count: usize) -> io::Result<(usize, u8)> {
+    let (local, team) = local_team97_extended(body, count)?;
+    if !matches!(team, 0 | 1 | 3 | 5 | 6 | 7) {
+        return Err(io::Error::other("unsupported team97 team"));
+    }
+    Ok((local, team))
+}
+
+/// Full four-bit request field for the opt-in Free multi-bucket policy.
+pub fn local_team97_extended(body: &[u8], count: usize) -> io::Result<(usize, u8)> {
     if !(1..=2).contains(&count) || body.len() != 1 {
         return Err(io::Error::other("unsupported team97 envelope"));
     }
     let packed = uint(body, Width::U8)? as u8;
     let local = usize::from(packed >> 4);
     let team = packed & 15;
-    if local >= count || !matches!(team, 0 | 1 | 3 | 5 | 6 | 7) {
+    if local >= count {
         return Err(io::Error::other("unsupported team97/local player"));
     }
     Ok((local, team))
@@ -191,46 +200,244 @@ pub enum RoomTeamSelector {
     Manner = 1,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub struct Create81 {
     pub title: Vec<u8>,
+    pub password: Vec<u8>,
+    /// First DWORD after the two strings. Its room-mode interpretation is
+    /// opt-in; historical producers treated the carrier as opaque.
+    pub room_mode: u32,
     pub team_selector: RoomTeamSelector,
 }
 
-pub fn create81(body: &[u8]) -> io::Result<Create81> {
-    if !(57..=88).contains(&body.len()) {
-        return Err(io::Error::other("create81 size"));
+impl std::fmt::Debug for Create81 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Create81")
+            .field("title", &self.title)
+            .field("password_set", &!self.password.is_empty())
+            .field("room_mode", &self.room_mode)
+            .field("team_selector", &self.team_selector)
+            .finish()
     }
-    let n = uint(&body[..2], Width::U16)? as usize;
-    if !(1..=32).contains(&n) || body.len() != 56 + n || uint(&body[2 + n..4 + n], Width::U16)? != 0
-    {
-        return Err(io::Error::other("create81 title/password branch"));
+}
+
+pub(crate) fn room_string(body: &mut &[u8]) -> io::Result<Vec<u8>> {
+    let (length, rest) = body
+        .split_at_checked(2)
+        .ok_or_else(|| io::Error::other("missing room string length"))?;
+    let n = uint(length, Width::U16)? as usize;
+    let (value, tail) = rest
+        .split_at_checked(n)
+        .filter(|_| n <= 32)
+        .ok_or_else(|| io::Error::other("invalid room string length"))?;
+    let value = decode_bytes(value)?;
+    if value.iter().any(|&b| b < 32 || b == 127) {
+        return Err(io::Error::other("room string contains control bytes"));
     }
-    let title = decode_bytes(&body[2..2 + n])?;
-    // Opaque client title bytes: bounded/control-free CP949 carrier, not UTF-8.
-    // No Unicode normalization or account name semantics are inferred.
-    if title.iter().any(|b| *b < 32 || *b == 127) {
-        return Err(io::Error::other("title control bytes"));
+    *body = tail;
+    Ok(value)
+}
+
+fn append_room_string(body: &mut Vec<u8>, value: &[u8]) -> io::Result<()> {
+    if value.len() > 32 || value.iter().any(|&b| b < 32 || b == 127) {
+        return Err(io::Error::other("invalid room string"));
     }
-    for i in 0..12 {
-        uint(&body[4 + n + i * 4..8 + n + i * 4], Width::U32)?;
+    body.extend(put(value.len() as u64, Width::U16)?);
+    body.extend(encode_bytes(value)?);
+    Ok(())
+}
+
+pub fn create81(mut body: &[u8]) -> io::Result<Create81> {
+    let title = room_string(&mut body)?;
+    let password = room_string(&mut body)?;
+    if title.is_empty() || body.len() != 52 {
+        return Err(io::Error::other("create81 title or carrier size"));
     }
-    for i in 0..4 {
-        uint(&body[52 + n + i..53 + n + i], Width::U8)?;
-    }
-    let team_selector = match uint(&body[8 + n..12 + n], Width::U32)? {
+    let room_mode = uint(&body[..4], Width::U32)? as u32;
+    let team_selector = match uint(&body[4..8], Width::U32)? {
         0 => RoomTeamSelector::Free,
         1 => RoomTeamSelector::Manner,
         _ => return Err(io::Error::other("unsupported fixed room selector")),
     };
+    for field in body[8..48].as_chunks::<4>().0 {
+        uint(field, Width::U32)?;
+    }
+    for field in body[48..].as_chunks::<1>().0 {
+        uint(field, Width::U8)?;
+    }
     Ok(Create81 {
         title,
+        password,
+        room_mode,
         team_selector,
     })
 }
 
 pub fn create81_title(body: &[u8]) -> io::Result<Vec<u8>> {
-    Ok(create81(body)?.title)
+    let request = create81(body)?;
+    if !request.password.is_empty() {
+        return Err(io::Error::other("passworded create81 requires opt-in"));
+    }
+    Ok(request.title)
+}
+
+/// C→S 101 and S→C 115 share their body, per KR 00967 DDF206/DC6FC0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlotToggle {
+    pub slot: u8,
+    pub enabled: bool,
+}
+
+impl SlotToggle {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let [slot, enabled] = body else {
+            return Err(io::Error::other("invalid slot toggle length"));
+        };
+        let slot = uint(&[*slot], Width::U8)? as u8;
+        let enabled = uint(&[*enabled], Width::U8)?;
+        if slot >= 16 || enabled > 1 {
+            return Err(io::Error::other("invalid slot toggle fields"));
+        }
+        Ok(Self {
+            slot,
+            enabled: enabled == 1,
+        })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        if self.slot >= 16 {
+            return Err(io::Error::other("slot toggle outside client table"));
+        }
+        room_scalars(&[
+            (self.slot.into(), Width::U8),
+            (self.enabled.into(), Width::U8),
+        ])
+    }
+}
+
+fn room_scalars(fields: &[(u64, Width)]) -> io::Result<Vec<u8>> {
+    let mut body = Vec::new();
+    for &(value, width) in fields {
+        body.extend(put(value, width)?);
+    }
+    Ok(body)
+}
+
+/// C→S 102, KR 00967 DCBDF0.
+pub fn kick102(body: &[u8]) -> io::Result<(u32, u8)> {
+    if body.len() != 5 {
+        return Err(io::Error::other("invalid kick102 length"));
+    }
+    Ok((
+        uint(&body[..4], Width::U32)? as u32,
+        uint(&body[4..], Width::U8)? as u8,
+    ))
+}
+
+/// S→C 107 kick branch. The normal departure codec retains flag zero.
+pub fn kicked107(slot: u8, identity: u32) -> io::Result<Vec<u8>> {
+    room_scalars(&[
+        (slot.into(), Width::U8),
+        (identity.into(), Width::U32),
+        (1, Width::U8),
+    ])
+}
+
+/// S→C 118 prompt (DC75C0); C→S 103 response (DC77C2).
+pub fn vote_kick118(question_key: u32) -> io::Result<Vec<u8>> {
+    put(question_key.into(), Width::U32)
+}
+
+pub fn vote_kick103(body: &[u8]) -> io::Result<(u32, bool)> {
+    let (question_key, decision) = kick102(body)?;
+    if decision > 1 {
+        return Err(io::Error::other("invalid vote kick decision"));
+    }
+    Ok((question_key, decision == 1))
+}
+
+/// C→S 105 / S→C 122, KR 00967 DD5D59/DC93D0.
+pub fn room_title105(mut body: &[u8]) -> io::Result<Vec<u8>> {
+    let title = room_string(&mut body)?;
+    if title.is_empty() || !body.is_empty() {
+        return Err(io::Error::other("invalid room title request"));
+    }
+    Ok(title)
+}
+
+pub fn room_title122(title: &[u8]) -> io::Result<Vec<u8>> {
+    if title.is_empty() {
+        return Err(io::Error::other("empty room title"));
+    }
+    let mut body = Vec::new();
+    append_room_string(&mut body, title)?;
+    Ok(body)
+}
+
+/// C→S 90 / S→C 97 (DD6994/DD6AF4, DD6C10/DD6DE0).
+/// Raw option bytes have no implied Random Map or No Item semantics.
+pub struct RoomOptions90 {
+    pub title: Vec<u8>,
+    pub password: Vec<u8>,
+    pub options: Option<(u8, u8)>,
+}
+
+impl RoomOptions90 {
+    pub fn decode(mut body: &[u8]) -> io::Result<Self> {
+        let title = room_string(&mut body)?;
+        let password = room_string(&mut body)?;
+        let options = match body {
+            [] => None,
+            [selector, mode] => Some((
+                uint(&[*selector], Width::U8)? as u8,
+                uint(&[*mode], Width::U8)? as u8,
+            )),
+            _ => return Err(io::Error::other("invalid room options tail")),
+        };
+        if title.is_empty() {
+            return Err(io::Error::other("empty room options title"));
+        }
+        Ok(Self {
+            title,
+            password,
+            options,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut body = room_title122(&self.title)?;
+        append_room_string(&mut body, &self.password)?;
+        if let Some((selector, mode)) = self.options {
+            body.extend(room_scalars(&[
+                (selector.into(), Width::U8),
+                (mode.into(), Width::U8),
+            ])?);
+        }
+        Ok(body)
+    }
+}
+
+pub fn password260(success: bool) -> io::Result<Vec<u8>> {
+    put(success.into(), Width::U8)
+}
+
+/// S→C 111 (DC6AF0). The service supplies an explicit ai_value; the
+/// client enum and bot profile in Start121 remain unpinned.
+pub fn ai_slot111(
+    slot: u8,
+    present: bool,
+    relative_slot: u8,
+    ai_value: i16,
+) -> io::Result<Vec<u8>> {
+    if slot >= 16 || (present && relative_slot >= 16) {
+        return Err(io::Error::other("invalid AI slot"));
+    }
+    room_scalars(&[
+        (slot.into(), Width::U16),
+        (present.into(), Width::U8),
+        (relative_slot.into(), Width::U16),
+        (u64::from(ai_value as u16), Width::U16),
+    ])
 }
 
 pub fn join82_context(body: &[u8]) -> io::Result<()> {
@@ -255,6 +462,14 @@ pub fn join82_context(body: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Uncompressed Floor582 with zero visible, hidden and auxiliary item counts.
+pub fn empty_floor582() -> io::Result<Vec<u8>> {
+    let stream = [24, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut body = put(stream.len() as u64, Width::U32)?;
+    body.extend(encode_bytes(&stream)?);
+    Ok(body)
+}
+
 pub fn zero585_setup(body: &[u8]) -> io::Result<bool> {
     Ok(body.len() == 4 && uint(body, Width::U32)? == 0)
 }
@@ -271,7 +486,7 @@ struct StartLayout {
 }
 fn start_layout(body: &[u8]) -> io::Result<StartLayout> {
     let error = || io::Error::other("unsupported Start map/profile layout");
-    if !(119..=2048).contains(&body.len()) || uint(&body[..1], Width::U8)? != 0 {
+    if !(93..=2048).contains(&body.len()) || uint(&body[..1], Width::U8)? != 0 {
         return Err(error());
     }
     let size = uint(&body[1..5], Width::U32)? as usize;
@@ -308,7 +523,10 @@ fn start_layout(body: &[u8]) -> io::Result<StartLayout> {
     let rows = base_rows + extra;
     let count_offset = base_rows - 5;
     let count = usize::from(stream[count_offset]);
-    if !(2..=8).contains(&count) || size != rows + count * 26 {
+    if !(1..=8).contains(&count)
+        || (count == 1 && !super::is_solo_start_room_mode(roomtype))
+        || size != rows + count * 26
+    {
         return Err(error());
     }
     Ok(StartLayout {
@@ -432,7 +650,10 @@ pub fn start121_characters(body: &[u8]) -> io::Result<Vec<(u8, u16)>> {
 /// prefix and outer tail. Service admission owns supported characters/rosters;
 /// accepting a wire shape here does not establish native compatibility.
 pub fn start121_players(template: &[u8], players: &[StartPlayer]) -> io::Result<Vec<u8>> {
-    if !(2..=8).contains(&players.len()) {
+    if !(1..=8).contains(&players.len())
+        || (players.len() == 1
+            && !super::is_solo_start_room_mode(start121_map_context(template)?.roomtype))
+    {
         return Err(io::Error::other("Start player count outside bound"));
     }
     // Validate the retained source profile, not newly supplied player values.
@@ -641,7 +862,7 @@ pub fn peer153_for_local_slots(
         [a, b] if a != b => true,
         _ => return Err(io::Error::other("invalid local peer slots")),
     };
-    if template.len() < 35 || !(2..=8).contains(&players.len()) {
+    if template.len() < 35 || !(1..=8).contains(&players.len()) {
         return Err(io::Error::other("unsupported player peer roster"));
     }
     let mut slots = std::collections::BTreeMap::new();
@@ -705,7 +926,11 @@ pub fn listing91_title(body: &[u8]) -> io::Result<Vec<u8>> {
 }
 
 pub fn create81_selector(body: &[u8]) -> io::Result<u8> {
-    Ok(create81(body)?.team_selector as u8)
+    let request = create81(body)?;
+    if !request.password.is_empty() {
+        return Err(io::Error::other("passworded create81 requires opt-in"));
+    }
+    Ok(request.team_selector as u8)
 }
 
 pub fn selector_reply(body: &[u8], opcode: u32, selector: u8) -> io::Result<Vec<u8>> {
@@ -945,6 +1170,8 @@ mod tests {
             create81(&body).unwrap(),
             Create81 {
                 title: request.title,
+                password: Vec::new(),
+                room_mode: request.room_mode,
                 team_selector: RoomTeamSelector::Free,
             }
         );
