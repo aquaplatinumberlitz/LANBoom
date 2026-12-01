@@ -877,3 +877,100 @@ mod tests {
         assert!(NoteCommandFrame::decode(&[0, 0, 0, 0]).is_err());
     }
 }
+
+/// P_CHOCO_GUILDCHATMSG in object mode. The subtype belongs to the frame
+/// header; 730/sub4 is the server object and 763/sub5 its client counterpart.
+/// The u32's server authority is not established by the client reader.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuildChatObject {
+    pub text: Vec<u8>,
+    pub value: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuildChatObjectDirection {
+    ToClient,
+    FromClient,
+}
+
+impl GuildChatObjectDirection {
+    pub const fn opcode(self) -> u32 {
+        match self {
+            Self::ToClient => CHOCO_PACKET_TYPE,
+            Self::FromClient => CHOCO_SEND_TYPE,
+        }
+    }
+
+    pub const fn subtype(self) -> u32 {
+        match self {
+            Self::ToClient => 4,
+            Self::FromClient => 5,
+        }
+    }
+}
+
+impl GuildChatObject {
+    pub fn from_text(text: &str, value: u32) -> io::Result<Self> {
+        if text.len() > MAX_BODY * 3 {
+            return Err(range());
+        }
+        let text = cp949(text)?;
+        if text.len() > MAX_BODY - 6 {
+            return Err(range());
+        }
+        Ok(Self { text, value })
+    }
+
+    pub fn decode(
+        direction: GuildChatObjectDirection,
+        opcode: u32,
+        mode: u32,
+        subtype: u32,
+        body: &[u8],
+    ) -> io::Result<Self> {
+        if opcode != direction.opcode()
+            || mode != super::OBJECT_PACKET_MODE
+            || subtype != direction.subtype()
+        {
+            return Err(invalid());
+        }
+        let mut reader = Reader::new(body)?;
+        let value = Self {
+            text: reader.bytes(MAX_BODY - 6)?,
+            value: reader.u32()?,
+        };
+        reader.finish()?;
+        Ok(value)
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Vec::new();
+        append_bytes(&mut out, &self.text, MAX_BODY - 6)?;
+        out.extend(put(self.value.into(), Width::U32)?);
+        Ok(out)
+    }
+
+    pub fn encode_frame(
+        &self,
+        direction: GuildChatObjectDirection,
+        sequence: u32,
+    ) -> io::Result<Vec<u8>> {
+        super::encode_object(
+            direction.opcode(),
+            direction.subtype(),
+            &self.encode()?,
+            sequence,
+        )
+        .map_err(io::Error::other)
+    }
+
+    pub fn text(&self) -> io::Result<std::borrow::Cow<'_, str>> {
+        let text = EUC_KR
+            .decode_without_bom_handling_and_without_replacement(&self.text)
+            .ok_or_else(invalid)?;
+        if EUC_KR.encode(&text).0 != self.text {
+            return Err(invalid());
+        }
+        Ok(text)
+    }
+}

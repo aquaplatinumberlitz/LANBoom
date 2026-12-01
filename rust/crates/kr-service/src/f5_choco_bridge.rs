@@ -5,15 +5,21 @@
 #![deny(unsafe_code)]
 
 use crate::{
-    accounts::{self, Guild, GuildMember, Store, Token},
+    accounts::{self, FriendRequest, Guild, GuildMember, Player, Store, Token},
     choco_chat::{
         CHAT_PLAYER_CAP, ChocoChatError, ChocoChatPresence, ChocoChatRouter, ChocoChatSession,
         F5ChatRoute, F5Message, F5NoteInbox, F5NoteRecord, F5SocialError, F5SocialPolicy,
     },
+    f5_choco_router::{
+        C4CoupleCommand, C4Delivery, C4Error, C4GuildCommand, C4Result, C4Route, CoupleRingGrant,
+        CoupleSessions, GuildSessions, PlazaConfig, PlazaHub, PlazaProjection,
+    },
 };
+use kr_wire::kr00967 as wire;
 use kr_wire::kr00967::f5_choco_commands::{
     CHOCO_PACKET_TYPE, CHOCO_SEND_TYPE, CHOCO_TEAM_SEND_TYPE, ChocoInnerFrame, ChocoSubtype,
-    GUILD_NOTICE_PACKET_TYPE, GuildChatCommand, GuildNoticeCommand, WhisperCommand,
+    GUILD_NOTICE_PACKET_TYPE, GuildChatCommand, GuildChatObject, GuildChatObjectDirection,
+    GuildNoticeCommand, WhisperCommand,
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -32,10 +38,17 @@ pub enum F5BridgeOperation {
     FriendRequest,
     FriendAccept,
     FriendRemove,
+    FriendList,
+    FriendRespond,
+    FriendCancel,
+    FriendBlock,
     GuildStatus,
     GuildChat,
     NoteEnqueue,
     NoteDeliver,
+    NoteList,
+    NoteRead,
+    NoteDelete,
 }
 
 /// Local commands. The actor comes only from the connection's session handle.
@@ -46,10 +59,17 @@ pub enum F5BridgeCommand<'a> {
     FriendRequest { target_id: i64 },
     FriendAccept { sender_id: i64 },
     FriendRemove { friend_id: i64 },
+    FriendList,
+    FriendRespond { sender_id: i64, accept: bool },
+    FriendCancel { target_id: i64 },
+    FriendBlock { target_id: i64, block: bool },
     GuildStatus,
     GuildChat { message: &'a str },
     NoteEnqueue { recipient_id: i64, message: &'a str },
     NoteDeliver,
+    NoteList,
+    NoteRead { note_id: u64 },
+    NoteDelete { note_id: u64 },
 }
 
 impl F5BridgeCommand<'_> {
@@ -60,6 +80,13 @@ impl F5BridgeCommand<'_> {
             Self::FriendRequest { target_id } => (Op::FriendRequest, Some(target_id)),
             Self::FriendAccept { sender_id } => (Op::FriendAccept, Some(sender_id)),
             Self::FriendRemove { friend_id } => (Op::FriendRemove, Some(friend_id)),
+            Self::FriendList => (Op::FriendList, None),
+            Self::FriendRespond { sender_id, .. } => (Op::FriendRespond, Some(sender_id)),
+            Self::FriendCancel { target_id } => (Op::FriendCancel, Some(target_id)),
+            Self::FriendBlock { target_id, .. } => (Op::FriendBlock, Some(target_id)),
+            Self::NoteList => (Op::NoteList, None),
+            Self::NoteRead { .. } => (Op::NoteRead, None),
+            Self::NoteDelete { .. } => (Op::NoteDelete, None),
             Self::GuildStatus => (Op::GuildStatus, None),
             Self::GuildChat { .. } => (Op::GuildChat, None),
             Self::NoteEnqueue { recipient_id, .. } => (Op::NoteEnqueue, Some(recipient_id)),
@@ -74,10 +101,22 @@ pub enum F5BridgeReply {
     ChatRecipients(Vec<ChocoChatSession>),
     /// False means the requested friendship change was a no-op.
     FriendChanged(bool),
+    Friends {
+        accepted: Vec<FriendPresence>,
+        pending: Vec<FriendRequest>,
+    },
     GuildStatus(Option<(Guild, Vec<GuildMember>)>),
     NoteQueued(u64),
     /// The owner takes these notes out of the queue to deliver to this session.
     Notes(Vec<F5NoteRecord>),
+    Note(F5NoteRecord),
+    NoteDeleted,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FriendPresence {
+    pub player: Player,
+    pub online: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +126,7 @@ pub enum F5BridgeError {
     RateLimited,
     NoteQueueFull,
     NoteIdExhausted,
+    UnknownNote,
     Chat(F5SocialError),
     Accounts(accounts::Error),
 }
@@ -160,6 +200,16 @@ pub struct F5ChocoBridge {
     mailboxes: BTreeMap<i64, Vec<F5NoteRecord>>,
     last_note_id: u64,
     audit: VecDeque<F5BridgeAuditEvent>,
+    guild: GuildSessions,
+    couple: CoupleSessions,
+    plaza: Option<PlazaHub>,
+    guild_echoes: BTreeMap<i64, PendingGuildEcho>,
+}
+
+struct PendingGuildEcho {
+    object: GuildChatObject,
+    guild_id: i64,
+    expires: i64,
 }
 
 impl F5ChocoBridge {
@@ -185,6 +235,29 @@ impl F5ChocoBridge {
                     let sub_byte = u8::try_from(subtype)
                         .map_err(|_| io::Error::other("invalid CHOCO object subtype"))?;
                     let sub = ChocoSubtype::decode(sub_byte)?;
+                    match (opcode, subtype) {
+                        (CHOCO_PACKET_TYPE, 4) => {
+                            return GuildChatObject::decode(
+                                GuildChatObjectDirection::ToClient,
+                                opcode,
+                                mode,
+                                subtype,
+                                body,
+                            )
+                            .map(|_| ());
+                        }
+                        (CHOCO_SEND_TYPE, 5) => {
+                            return GuildChatObject::decode(
+                                GuildChatObjectDirection::FromClient,
+                                opcode,
+                                mode,
+                                subtype,
+                                body,
+                            )
+                            .map(|_| ());
+                        }
+                        _ => {}
+                    }
                     match sub {
                         ChocoSubtype::WhisperReply => WhisperCommand::decode(body).map(|_| ()),
                         _ => Ok(()),
@@ -213,6 +286,7 @@ impl F5ChocoBridge {
     pub fn new(policy: F5SocialPolicy, friends_enabled: bool) -> Result<Self> {
         Ok(Self {
             router: ChocoChatRouter::with_f5_policy(policy.clone())?,
+            couple: CoupleSessions::new(&policy),
             policy,
             friends_enabled,
             ..Self::default()
@@ -248,9 +322,25 @@ impl F5ChocoBridge {
     }
 
     pub fn unregister_session(&mut self, session: ChocoChatSession) -> Result<()> {
+        self.disconnect_session(session).map(|_| ())
+    }
+
+    /// Use this on the transport close path to emit the square leave event.
+    pub fn disconnect_session(&mut self, session: ChocoChatSession) -> Result<Vec<C4Delivery>> {
         self.router.unregister_session(session)?;
-        self.sessions.remove(&session.player_id());
-        Ok(())
+        let player = session.player_id();
+        self.sessions.remove(&player);
+        self.guild.disconnect(player);
+        self.couple.disconnect(player);
+        self.guild_echoes.remove(&player);
+        match self.plaza.as_mut() {
+            // A known u16 slot always encodes. Preserve the legacy bridge
+            // error type at the boundary if the invariant ever changes.
+            Some(hub) => hub
+                .disconnect(player)
+                .map_err(|_| F5BridgeError::Accounts(accounts::Error::Storage)),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// Refresh service-owned presence on changes. Guild chat also checks the
@@ -274,8 +364,16 @@ impl F5ChocoBridge {
         match operation {
             Op::Whisper => self.policy.whisper,
             Op::GuildChat | Op::GuildStatus => self.policy.guild_chat,
-            Op::NoteEnqueue | Op::NoteDeliver => self.policy.note_inbox_cap.is_some(),
-            Op::FriendRequest | Op::FriendAccept | Op::FriendRemove => self.friends_enabled,
+            Op::NoteEnqueue | Op::NoteDeliver | Op::NoteList | Op::NoteRead | Op::NoteDelete => {
+                self.policy.note_inbox_cap.is_some()
+            }
+            Op::FriendRequest
+            | Op::FriendAccept
+            | Op::FriendRemove
+            | Op::FriendList
+            | Op::FriendRespond
+            | Op::FriendCancel
+            | Op::FriendBlock => self.friends_enabled,
         }
     }
 
@@ -361,6 +459,41 @@ impl F5ChocoBridge {
                     store.remove_friend(actor, friend_id, now_utc)?,
                 ));
             }
+            Cmd::FriendList => {
+                let mut accepted = Vec::new();
+                for id in store.list_friends(actor, now_utc)? {
+                    match store.social_player(id, now_utc) {
+                        Ok(player) => accepted.push(FriendPresence {
+                            player,
+                            online: self.live_peer(store, id, now_utc)?,
+                        }),
+                        Err(accounts::Error::InvalidCredentials) => {}
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+                return Ok(Reply::Friends {
+                    accepted,
+                    pending: store.list_friend_requests(actor, now_utc)?,
+                });
+            }
+            Cmd::FriendRespond { sender_id, accept } => {
+                return Ok(Reply::FriendChanged(
+                    store.respond_friend_request(actor, sender_id, accept, now_utc)?,
+                ));
+            }
+            Cmd::FriendCancel { target_id } => {
+                return Ok(Reply::FriendChanged(
+                    store.cancel_friend_request(actor, target_id, now_utc)?,
+                ));
+            }
+            Cmd::FriendBlock { target_id, block } => {
+                let changed = if block {
+                    store.block_player(actor, target_id, now_utc)?
+                } else {
+                    store.unblock_player(actor, target_id, now_utc)?
+                };
+                return Ok(Reply::FriendChanged(changed));
+            }
             Cmd::GuildStatus => {
                 return Ok(Reply::GuildStatus(store.guild_for_player(actor, now_utc)?));
             }
@@ -373,6 +506,42 @@ impl F5ChocoBridge {
                     .map(Reply::NoteQueued);
             }
             Cmd::NoteDeliver => return self.deliver_notes(store, actor, now_utc).map(Reply::Notes),
+            Cmd::NoteList => {
+                let mut visible = Vec::new();
+                for note in self.mailboxes.get(&actor).into_iter().flatten() {
+                    if note_visible(store, note, now_utc)? {
+                        visible.push(note.clone());
+                    }
+                }
+                return Ok(Reply::Notes(visible));
+            }
+            Cmd::NoteRead { note_id } => {
+                let note = self
+                    .mailboxes
+                    .get_mut(&actor)
+                    .and_then(|notes| notes.iter_mut().find(|note| note.note_id == note_id))
+                    .ok_or(F5BridgeError::UnknownNote)?;
+                if !note_visible(store, note, now_utc)? {
+                    return Err(F5BridgeError::UnknownNote);
+                }
+                note.unread = false;
+                return Ok(Reply::Note(note.clone()));
+            }
+            Cmd::NoteDelete { note_id } => {
+                let notes = self
+                    .mailboxes
+                    .get_mut(&actor)
+                    .ok_or(F5BridgeError::UnknownNote)?;
+                let index = notes
+                    .iter()
+                    .position(|note| note.note_id == note_id)
+                    .ok_or(F5BridgeError::UnknownNote)?;
+                notes.remove(index);
+                if notes.is_empty() {
+                    self.mailboxes.remove(&actor);
+                }
+                return Ok(Reply::NoteDeleted);
+            }
         };
         Ok(Reply::ChatRecipients(self.router.route_f5(
             store,
@@ -440,12 +609,7 @@ impl F5ChocoBridge {
         // storage failure so a later dispatch can retry.
         let eligible = notes
             .iter()
-            .map(|note| {
-                match store.can_receive_public_chat(note.sender_id, recipient_id, now_utc) {
-                    Err(accounts::Error::InvalidCredentials) => Ok(false),
-                    result => result,
-                }
-            })
+            .map(|note| note_visible(store, note, now_utc))
             .collect::<accounts::Result<Vec<_>>>()?;
         Ok(self
             .mailboxes
@@ -455,6 +619,418 @@ impl F5ChocoBridge {
             .zip(eligible)
             .filter_map(|(note, receive)| receive.then_some(note))
             .collect())
+    }
+}
+
+fn note_visible(store: &mut Store, note: &F5NoteRecord, now: i64) -> accounts::Result<bool> {
+    match store.can_receive_public_chat(note.sender_id, note.recipient_id, now) {
+        Err(accounts::Error::InvalidCredentials) => Ok(false),
+        result => result,
+    }
+}
+
+impl F5ChocoBridge {
+    fn actor(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+        rate: bool,
+    ) -> Result<Player> {
+        let state = self
+            .sessions
+            .get_mut(&session.player_id())
+            .filter(|state| state.handle == session)
+            .ok_or(F5BridgeError::InvalidSession)?;
+        if rate {
+            state.admit(now)?;
+        }
+        store
+            .inspect_session(&state.token, session.player_id(), now)
+            .map_err(|error| match error {
+                accounts::Error::InvalidSession | accounts::Error::InvalidCredentials => {
+                    F5BridgeError::InvalidSession
+                }
+                _ => error.into(),
+            })
+    }
+
+    fn live_peer(&self, store: &mut Store, player: i64, now: i64) -> Result<bool> {
+        let Some(state) = self.sessions.get(&player) else {
+            return Ok(false);
+        };
+        match store.inspect_session(&state.token, player, now) {
+            Ok(_) => Ok(true),
+            Err(accounts::Error::InvalidSession | accounts::Error::InvalidCredentials) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn named_peer(&self, store: &mut Store, name: &str, now: i64) -> C4Result<Player> {
+        let peer = store
+            .social_player_named(name, now)?
+            .ok_or(C4Error::TargetUnavailable)?;
+        if !self.live_peer(store, peer.player_id, now)? {
+            return Err(C4Error::TargetUnavailable);
+        }
+        Ok(peer)
+    }
+
+    /// Attach configuration for one square. The owner retains the primary
+    /// session handle while binding the separately authenticated square socket.
+    pub fn configure_plaza(&mut self, config: PlazaConfig) -> C4Result<()> {
+        if self.plaza.is_some() {
+            return Err(C4Error::InvalidTransition);
+        }
+        self.plaza = Some(PlazaHub::new(config, &self.policy)?);
+        Ok(())
+    }
+
+    pub fn enter_plaza(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        projection: PlazaProjection,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<C4Delivery> {
+        let player = self.actor(store, session, now, true)?;
+        self.plaza
+            .as_mut()
+            .ok_or(C4Error::Disabled)?
+            .enter(&player, projection, body)
+    }
+
+    pub fn plaza_stage_ready(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+    ) -> C4Result<C4Delivery> {
+        let actor = self.actor(store, session, now, false)?;
+        self.plaza
+            .as_mut()
+            .ok_or(C4Error::Disabled)?
+            .stage_ready(actor.player_id)
+    }
+
+    pub fn dispatch_plaza(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        opcode: u32,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        let state = self
+            .sessions
+            .get(&session.player_id())
+            .filter(|state| state.handle == session)
+            .ok_or(F5BridgeError::InvalidSession)?;
+        let player = store.inspect_live(&state.token, session.player_id(), now, true)?;
+        self.plaza.as_mut().ok_or(C4Error::Disabled)?.dispatch(
+            store,
+            player.player_id,
+            opcode,
+            body,
+            now,
+        )
+    }
+
+    /// Release a failed or closed auxiliary route while keeping lobby login.
+    pub fn disconnect_plaza(&mut self, session: ChocoChatSession) -> C4Result<Vec<C4Delivery>> {
+        if !self
+            .sessions
+            .get(&session.player_id())
+            .is_some_and(|state| state.handle == session)
+        {
+            return Err(F5BridgeError::InvalidSession.into());
+        }
+        self.plaza
+            .as_mut()
+            .ok_or(C4Error::Disabled)?
+            .disconnect(session.player_id())
+    }
+
+    pub fn update_plaza_cosmetics(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        accessories: wire::SlotAccessoryPacket,
+        pet: Option<wire::PetInfo>,
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        let actor = self.actor(store, session, now, false)?;
+        self.plaza
+            .as_mut()
+            .ok_or(C4Error::Disabled)?
+            .update_cosmetics(actor.player_id, accessories, pet)
+    }
+
+    pub fn dispatch_guild(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        opcode: u32,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        if !self.policy.guild_chat {
+            return Err(C4Error::Disabled);
+        }
+        let actor = self.actor(store, session, now, true)?;
+        let command = C4GuildCommand::decode(opcode, body)?;
+        let peer = match &command {
+            C4GuildCommand::Invite(req) => Some(self.named_peer(store, &req.target_name, now)?),
+            C4GuildCommand::Answer(wire::GuildInviteAnswer { accepted: true, .. }) => {
+                let inviter = self
+                    .guild
+                    .inviter(actor.player_id, now)
+                    .ok_or(C4Error::InvalidTransition)?;
+                if !self.live_peer(store, inviter, now)? {
+                    return Err(C4Error::TargetUnavailable);
+                }
+                None
+            }
+            _ => None,
+        };
+        let membership_changed = matches!(
+            &command,
+            C4GuildCommand::Create(_)
+                | C4GuildCommand::Quit(_)
+                | C4GuildCommand::Answer(wire::GuildInviteAnswer { accepted: true, .. })
+        );
+        let result = self
+            .guild
+            .dispatch(store, &actor, command, peer.as_ref(), now)?;
+        if membership_changed {
+            self.sync_guild(store, session, now)?;
+        }
+        Ok(result)
+    }
+
+    pub fn pending_guild_application(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+    ) -> C4Result<Option<i64>> {
+        if !self.policy.guild_chat {
+            return Err(C4Error::Disabled);
+        }
+        let player = self.actor(store, session, now, false)?.player_id;
+        Ok(self.guild.application(player, now))
+    }
+
+    fn sync_guild(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+    ) -> Result<Option<i64>> {
+        let guild = store
+            .guild_for_player(session.player_id(), now)?
+            .map(|(guild, _)| guild.id);
+        self.router.update_guild_presence(session, guild)?;
+        Ok(guild)
+    }
+
+    /// Open a one-shot object exchange. The client automatically echoes
+    /// 730/sub4 as 763/sub5; transmitting 730 to every echo recipient would
+    /// feed the dispatcher back into itself.
+    pub fn begin_guild_chat_object(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        object: GuildChatObject,
+        now: i64,
+    ) -> C4Result<C4Delivery> {
+        if !self.policy.guild_chat {
+            return Err(C4Error::Disabled);
+        }
+        let actor = self.actor(store, session, now, true)?;
+        let guild_id = self
+            .sync_guild(store, session, now)?
+            .ok_or(C4Error::InvalidTransition)?;
+        let text = object.text()?;
+        if text.is_empty()
+            || text.len() > crate::accounts::CHAT_MAX_BYTES
+            || text.chars().any(char::is_control)
+        {
+            return Err(C4Error::Wire);
+        }
+        wire::room_chat28_literal(&format!("{} : {text}", actor.display_name))?;
+        if self
+            .guild_echoes
+            .get(&actor.player_id)
+            .is_some_and(|pending| pending.expires > now)
+        {
+            return Err(C4Error::InvalidTransition);
+        }
+        let direction = GuildChatObjectDirection::ToClient;
+        let packet = C4Delivery {
+            recipient: actor.player_id,
+            opcode: direction.opcode(),
+            object_subtype: Some(direction.subtype()),
+            body: object.encode()?,
+            route: C4Route::Primary,
+        };
+        let expires = now.checked_add(10).ok_or(C4Error::InvalidTransition)?;
+        self.guild_echoes.insert(
+            actor.player_id,
+            PendingGuildEcho {
+                object,
+                guild_id,
+                expires,
+            },
+        );
+        Ok(packet)
+    }
+
+    /// Consume the matching echo once. Plain style-0 lines are this local
+    /// service's display policy; the RE does not establish a guild delivery ACK.
+    pub fn dispatch_guild_chat_object(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        mode: u32,
+        subtype: u32,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        if !self.policy.guild_chat {
+            return Err(C4Error::Disabled);
+        }
+        let actor = self.actor(store, session, now, false)?;
+        let dir = GuildChatObjectDirection::FromClient;
+        let object = GuildChatObject::decode(dir, dir.opcode(), mode, subtype, body)?;
+        let pending = self
+            .guild_echoes
+            .get(&actor.player_id)
+            .filter(|pending| pending.expires > now && pending.object == object)
+            .ok_or(C4Error::InvalidTransition)?;
+        let guild_id = pending.guild_id;
+        let message = object.text()?;
+        let line = wire::room_chat28_literal(&format!("{} : {message}", actor.display_name))?;
+        self.guild_echoes.remove(&actor.player_id);
+        let (guild, members) = store
+            .guild_for_player(actor.player_id, now)?
+            .filter(|(guild, _)| guild.id == guild_id)
+            .ok_or(C4Error::InvalidTransition)?;
+        self.router
+            .update_guild_presence(session, Some(guild.id))
+            .map_err(F5BridgeError::from)?;
+        for member in members {
+            if let Some(state) = self.sessions.get(&member.player_id) {
+                self.router
+                    .update_guild_presence(state.handle, Some(guild.id))
+                    .map_err(F5BridgeError::from)?;
+            }
+        }
+        let F5BridgeReply::ChatRecipients(recipients) = self.dispatch(
+            store,
+            session,
+            F5BridgeCommand::GuildChat { message: &message },
+            now,
+        )?
+        else {
+            unreachable!()
+        };
+        Ok(std::iter::once(session)
+            .chain(recipients)
+            .map(|recipient| {
+                C4Delivery::packet(
+                    recipient.player_id(),
+                    wire::PlazaChatLine::OPCODE,
+                    line.clone(),
+                )
+            })
+            .collect())
+    }
+
+    pub fn dispatch_couple(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        opcode: u32,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        if !self.policy.couple {
+            return Err(C4Error::Disabled);
+        }
+        let player = self.actor(store, session, now, true)?;
+        let command = C4CoupleCommand::decode(opcode, body)?;
+        let peer = match &command {
+            C4CoupleCommand::Propose(req) => Some(self.named_peer(store, &req.target, now)?),
+            C4CoupleCommand::Answer(wire::CoupleAnswer { accepted: true, .. }) => {
+                let proposer = self
+                    .couple
+                    .proposer(player.player_id, now)
+                    .ok_or(C4Error::InvalidTransition)?;
+                if !self.live_peer(store, proposer, now)? {
+                    return Err(C4Error::TargetUnavailable);
+                }
+                None
+            }
+            _ => None,
+        };
+        self.couple
+            .dispatch(store, &player, command, peer.as_ref(), now)
+    }
+
+    pub fn grant_couple_ring(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        grant: CoupleRingGrant,
+        now: i64,
+    ) -> C4Result<()> {
+        if !self.policy.couple {
+            return Err(C4Error::Disabled);
+        }
+        let player = self.actor(store, session, now, false)?.player_id;
+        self.couple.grant(player, grant)
+    }
+
+    pub fn couple_status(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+    ) -> C4Result<C4Delivery> {
+        if !self.policy.couple {
+            return Err(C4Error::Disabled);
+        }
+        let player = self.actor(store, session, now, false)?.player_id;
+        self.couple.status(store, player, now)
+    }
+
+    pub fn prompt_couple_ring_name(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        prompt: wire::CoupleRingPrompt,
+        now: i64,
+    ) -> C4Result<C4Delivery> {
+        if !self.policy.couple {
+            return Err(C4Error::Disabled);
+        }
+        let player = self.actor(store, session, now, false)?.player_id;
+        self.couple.prompt_ring(player, prompt)
+    }
+
+    pub fn couple_ring_name(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+    ) -> C4Result<Option<&str>> {
+        if !self.policy.couple {
+            return Err(C4Error::Disabled);
+        }
+        let player = self.actor(store, session, now, false)?.player_id;
+        Ok(self.couple.ring_name(player))
     }
 }
 
