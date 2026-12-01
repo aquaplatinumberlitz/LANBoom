@@ -45,6 +45,27 @@
       "normalized_events": 165,
       "lobby_user_list_rendered": ["CookieA", "CookieB"],
       "c_user_map_buckets_populated": [12, 5996, 11980]
+    },
+    {
+      "id": "wine-r39a-b4-dynamic-lobby69",
+      "pr": 1025,
+      "bundle_tag": "f2f3-f4-probe-r39",
+      "git_head": "d237b5cc968ef4e756b1135da51fd12454cfecbf",
+      "kr_service_sha256": "9869747cb7f51a57e2f081a3e6b3457d3c65360206192c14289e6c4d9537b4d8",
+      "map": "Tomb12",
+      "window_sec": 15,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "disconnects": 0,
+      "tcp_frames": 161,
+      "normalized_events": 167,
+      "s2c_69_dynamic_emissions": [
+        {"role": "A", "bytes": 362, "users": ["CookieA"]},
+        {"role": "A", "bytes": 719, "users": ["CookieA", "CookieB"]},
+        {"role": "B", "bytes": 719, "users": ["CookieA", "CookieB"]}
+      ],
+      "lobby_user_list_rendered": ["CookieA", "CookieB"]
     }
   ],
   "static_findings": {
