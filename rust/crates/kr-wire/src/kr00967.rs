@@ -34,7 +34,8 @@ pub use account::{
 pub use battle::*;
 pub use bomb_motion::{BombAction119, BombMotion162, rebind158};
 pub use chat::{
-    MAX_ROOM_CHAT_BYTES, MAX_ROOM_CHAT_REPLY_BYTES, chat28_from18, room_chat18, room_chat28_literal,
+    MAX_ROOM_CHAT_BYTES, MAX_ROOM_CHAT_REPLY_BYTES, chat28_from18, room_chat18,
+    room_chat28_literal, whisper22, whisper25_literal, whisper25_pair,
 };
 pub use f2_modes::*;
 pub use f5_social::*;

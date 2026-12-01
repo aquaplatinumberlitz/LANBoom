@@ -1,6 +1,8 @@
-//! Literal 949x chat shared by the normal room and lobby stages.
-//! Request18: CRC-verified owner y9/y10 captures, u16 string only (unlike VN).
-//! Reply28: KR CChatStage 0xD41DF0, string then u8 style0.
+/// Literal 949x chat and whisper codecs shared by the normal room and lobby stages.
+/// Request18: CRC-verified owner y9/y10 captures, u16 string only (unlike VN).
+/// Request22: live r41a capture, `str target, str msg` (`0x00D46F50`).
+/// Reply25: KR CChatStage `0x00D42820` (`vtable+0x50` string only, pink `RGB(255,141,248)`).
+/// Reply28: KR CChatStage `0x00D41DF0`, string then u8 style0.
 use super::{decode_bytes, encode_bytes, put, text949x, uint};
 use crate::Width;
 use std::io;
@@ -72,6 +74,66 @@ fn reply28(bytes: &[u8]) -> io::Result<Vec<u8>> {
     Ok(body)
 }
 
+/// Decode `C->S 22` lobby whisper (`str target, str message`) with strict 949x validation.
+pub fn whisper22(body: &[u8]) -> io::Result<(String, String)> {
+    if body.len() < 4 {
+        return Err(invalid());
+    }
+    let target_len = uint(&body[..2], Width::U16)? as usize;
+    if !(3..=15).contains(&target_len) || body.len() < 4 + target_len {
+        return Err(invalid());
+    }
+    let target_bytes = decode_bytes(&body[2..2 + target_len])?;
+    text949x::validate_name(&target_bytes)?;
+    let target = text949x::decode(&target_bytes)?;
+    if text949x::encode_name(&target)? != target_bytes {
+        return Err(invalid());
+    }
+
+    let rest = &body[2 + target_len..];
+    let msg_len = uint(&rest[..2], Width::U16)? as usize;
+    if !(1..=MAX_ROOM_CHAT_BYTES).contains(&msg_len) || rest.len() != 2 + msg_len {
+        return Err(invalid());
+    }
+    let msg_bytes = decode_bytes(&rest[2..])?;
+    let message = text949x::decode(&msg_bytes)?;
+    if !safe_literal(&message) || text949x::encode(&message)? != msg_bytes {
+        return Err(invalid());
+    }
+    Ok((target, message))
+}
+
+/// Encode `S->C 25` whisper notification (`0x00D42820`): single length-prefixed
+/// string with no trailing style byte.
+pub fn whisper25_literal(text: &str) -> io::Result<Vec<u8>> {
+    if text.len() > MAX_ROOM_CHAT_REPLY_BYTES * 3 || !safe_literal(text) {
+        return Err(invalid());
+    }
+    let bytes = text949x::encode(text)?;
+    if bytes.len() > MAX_ROOM_CHAT_REPLY_BYTES {
+        return Err(invalid());
+    }
+    let mut body = put(bytes.len() as u64, Width::U16)?;
+    body.extend(encode_bytes(&bytes)?);
+    Ok(body)
+}
+
+/// Build `(recipient_body, sender_echo_body)` for `S->C 25`.
+///
+/// Using `" : "` for the recipient matches `sub_1399310` (`strpbrk(text, ", :\t\n")`
+/// at `0x017A0848`) so `CA.exe` extracts `sender` and enables reply dropdown selection,
+/// while `" << "` keeps `target` selected for the sender.
+pub fn whisper25_pair(sender: &str, target: &str, message: &str) -> io::Result<(Vec<u8>, Vec<u8>)> {
+    text949x::encode_name(sender)?;
+    text949x::encode_name(target)?;
+    if !safe_literal(message) {
+        return Err(invalid());
+    }
+    let recipient = whisper25_literal(&format!("{sender} : {message}"))?;
+    let sender_echo = whisper25_literal(&format!("{target} << {message}"))?;
+    Ok((recipient, sender_echo))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +191,39 @@ mod tests {
             assert!(room_chat28_literal(text).is_err());
         }
         assert!(room_chat28_literal(&"ệ".repeat(MAX_ROOM_CHAT_REPLY_BYTES / 2 + 1)).is_err());
+    }
+
+    #[test]
+    fn whisper22_decodes_live_capture_and_whisper25_pair_encodes_pink_lines() {
+        let captured = hex("a56efda53cd6c00018a560e5a33be2feb836e533");
+        let (target, msg) = whisper22(&captured).unwrap();
+        assert_eq!(target, "CookieB");
+        assert_eq!(msg, "whisperhi");
+
+        for cut in 0..captured.len() {
+            assert!(whisper22(&captured[..cut]).is_err());
+        }
+        let mut with_trailing = captured.clone();
+        with_trailing.push(0x5a);
+        assert!(whisper22(&with_trailing).is_err());
+
+        // Empty message (target = CookieB, msg = "") must fail closed.
+        let mut empty_msg = captured[..9].to_vec();
+        empty_msg.extend(put(0, Width::U16).unwrap());
+        assert!(whisper22(&empty_msg).is_err());
+
+        let (to_target, to_sender) = whisper25_pair("CookieA", "CookieB", "whisperhi").unwrap();
+        let t_len = uint(&to_target[..2], Width::U16).unwrap() as usize;
+        assert_eq!(to_target.len(), 2 + t_len);
+        assert_eq!(
+            text949x::decode(&decode_bytes(&to_target[2..]).unwrap()).unwrap(),
+            "CookieA : whisperhi"
+        );
+        let s_len = uint(&to_sender[..2], Width::U16).unwrap() as usize;
+        assert_eq!(to_sender.len(), 2 + s_len);
+        assert_eq!(
+            text949x::decode(&decode_bytes(&to_sender[2..]).unwrap()).unwrap(),
+            "CookieB << whisperhi"
+        );
     }
 }
