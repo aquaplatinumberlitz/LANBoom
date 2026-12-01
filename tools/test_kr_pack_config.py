@@ -258,6 +258,9 @@ class ConfigureTests(unittest.TestCase):
         room, managed = self.configure((MAPS[0], 'BSBigVillage10'), 'full-game')
         self.assertIs(room['allow_f1e_dynamic_scripts'], True)
         self.assertIs(room['allow_class_c_characters'], True)
+        self.assertEqual(room['c2_c3'], dict(selected_mode=True, utilities=True, solo_start=True,
+                                           free_multi_team=True))
+        self.assertIs(room['allow_coop_single_team_start'], True)
         self.assertEqual(room['item_policy'], 'report_derived_f1b_remote_drill')
         big = room['map_choices'][1]
         self.assertEqual(self.read_choice_floor(big), [[(0, 16, 18, 149)], [(1, 16, 17, 152)], []])
@@ -268,6 +271,17 @@ class ConfigureTests(unittest.TestCase):
         self.assertNotIn(4006, roster['characters'])
         self.assertNotIn(3001, roster['characters'])
         self.assertEqual(roster['pack_stats'], {k: self.stats[k] for k in ('0', '1')})
+
+    def test_full_game_respects_coop_single_team_start_overrides(self):
+        self.write_map(MAPS[0])
+        key = 'allow_coop_single_team_start'
+        room, _ = self.configure(MAPS[:1], 'full-game', allow_coop_single_team_start=False)
+        self.assertIs(room[key], False)
+        self.recipe['diagnostic_two_lobby']['fixed_room'][key] = False
+        room, _ = self.configure(MAPS[:1], 'full-game')
+        self.assertIs(room[key], False)
+        room, _ = self.configure(MAPS[:1], 'full-game', allow_coop_single_team_start=True)
+        self.assertIs(room[key], True)
 
     def test_incompatible_map_choices_fail_with_one_room_policy(self):
         self.write_map(MAPS[0], fixed=[[1, 2, 149]])
@@ -293,6 +307,9 @@ class ConfigureTests(unittest.TestCase):
                 cfg = copy.deepcopy(self.recipe)
                 maps = (*MAPS, 'BigBattle') if scope == 'f1-full' else MAPS
                 configure(cfg, self.bundle, self.cache, out, maps, scope, unlock_all=True, allow_class_c=True)
+                room = cfg['diagnostic_two_lobby']['fixed_room']
+                self.assertNotIn('c2_c3', room)
+                self.assertNotIn('allow_coop_single_team_start', room)
                 self.assertEqual(self.output_digest(cfg, out), expected)
 
     def write_f2_cache(self, *names):
