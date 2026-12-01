@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 import struct
 
-from kr_pack_export import (F1_CHARACTERS, F1_FIXED_ITEMS, F1_HIDDEN_ITEMS, F2_ADAPTER, F3_ADAPTER,
-                            PACK_SHA256, cache_identity, checked_cache, encode, load_f2_maps,
-                            load_f3_maps, sha)
+from kr_pack_export import (F1_CHARACTERS, F1_FIXED_ITEMS, F1_HIDDEN_ITEMS, F1E_ADAPTER, F2_ADAPTER,
+                            F3_ADAPTER, G1, PACK_SHA256, cache_identity, checked_cache, encode, f1_floor,
+                            load_f2_maps, load_f3_maps, sha)
 from rust_map_profile import blob, raw_blob, table_row
 from server import probe_codec as codec
 
@@ -38,7 +38,8 @@ _FULL_ITEM_KINDS = _REMOTE_DRILL | _ALL_SHIPS
 _CLASS_C_KEYS = frozenset((*range(4000, 4019), *range(4020, 4025),
                            *range(4027, 4031), *range(5000, 5005)))
 _CLASS_C_POWER_TEN = frozenset({4006, 4018, 4029, 4030})
-_SCOPES = ('g1', 'f1', 'f1-a', 'f1-full', 'f2-optin', 'f3-optin')
+_FULL_SCOPES = ('f1-full', 'full-game')
+_SCOPES = ('g1', 'f1', 'f1-a', *_FULL_SCOPES, 'f2-optin', 'f3-optin')
 # Fail-closed diagnostic room modes supported by kr-wire.
 COOP_DIAGNOSTIC_ROOM_MODES = (6, 14, 16, 17, 18, 19, 21, 22, 27, 32, 33, 36, 39, 43)
 # Các preset runtime do operator điều khiển trong room_modes/runtime.rs.
@@ -56,14 +57,14 @@ def enabled_characters(chars, *, uses_terrain=False):
 
 
 def floor582(floor, *, width=15, height=13, scope='f1-a'):
-    if (width, height) != (15, 13) and not (scope == 'f1-full' and (width, height) == (19, 17)):
+    if (width, height) != (15, 13) and not (scope in _FULL_SCOPES and (width, height) == (19, 17)):
         raise ValueError('Kích thước lưới floor không được hỗ trợ')
     lists = (floor['fixed'], floor['hidden'], [])
     if sum(map(len, lists)) > 64:
         raise ValueError('Floor vượt giới hạn')
     fixed = set(F1_FIXED_ITEMS.values())
     hidden = set(F1_HIDDEN_ITEMS.values())
-    if scope == 'f1-full':
+    if scope in _FULL_SCOPES:
         fixed |= _FULL_ITEM_KINDS
         # Catalog::from_floor admits vehicles and ships in list0 only.
         hidden |= _REMOTE_DRILL
@@ -82,7 +83,7 @@ def floor582(floor, *, width=15, height=13, scope='f1-a'):
 
 
 def enable_floor_policies(room, kinds, *, scope='f1-a'):
-    if scope == 'f1-full':
+    if scope in _FULL_SCOPES:
         item_kinds = kinds - {145}
         unknown = item_kinds - _FULL_ITEM_KINDS
         if unknown:
@@ -276,6 +277,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
               coop_room_mode: int | None = None,
               allow_coop_single_team_start: bool = False):
     """Gắn fixture map; F2 dùng preset từ template, còn F3 chỉ dùng địa hình tĩnh."""
+    if scope == 'full-game' and (not 1 <= len(maps) <= 16 or len(set(maps)) != len(maps)):
+        raise ValueError('full-game cần 1–16 map khác nhau')
     if (coop_room_mode is not None
             and (type(coop_room_mode) is not int
                  or coop_room_mode not in COOP_DIAGNOSTIC_ROOM_MODES)):
@@ -293,6 +296,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
     packets = room['packets']
     f2 = scope == 'f2-optin'
     f3 = scope == 'f3-optin'
+    full = scope in _FULL_SCOPES
     opt_in = f2 or f3
     if f2:
         _check_f2_room_modes(room)
@@ -376,8 +380,10 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             path = cache / (name + '.json')
             data = path.read_bytes()
             profile = json.loads(data)
-        if scope == 'f1-full' and profile.get('scripted') is True:
+        if full and profile.get('scripted') is True:
             scripted = True
+        if scope == 'full-game' and len(maps) == 1 and profile.get('adapter') == F1E_ADAPTER:
+            raise ValueError('Profile F1-e cần ít nhất hai lựa chọn map')
         short = name.encode('ascii')
         code = profile['map_code']
         if profile['name'] != name:
@@ -408,11 +414,17 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             applied = dict(terrain=terrain)
         else:
             applied = (json.loads(rules.read_bytes())
-                       if scope == 'f1-full' or (scope in ('g1', 'f1-a') and rules.is_file()) else {})
+                       if full or (scope in ('g1', 'f1-a') and rules.is_file()) else {})
         floor = floors.get(name, raw_blob(bytes(6))[0]) if scope == 'g1' else raw_blob(bytes(6))[0]
-        if scope in ('f1-a', 'f1-full'):
+        if scope == 'full-game':
+            if not isinstance(applied, dict) or applied.keys() - {'terrain', 'bomb_cancellation', 'floor'}:
+                raise ValueError(f'Luật map full-game có trường không hỗ trợ: {name}')
+            if 'floor' not in applied and name in G1:
+                # Bản JSON cũ có đủ profile và terrain G1 để áp dụng cùng luật floor F1.
+                applied['floor'] = f1_floor(profile, applied['terrain'])
+        if scope == 'f1-a' or full:
             plan = applied.pop('floor')
-            if scope == 'f1-full':
+            if full:
                 floor = floor582(plan, width=profile['width'], height=profile['height'], scope=scope)
             else:
                 floor = floor582(plan)
@@ -425,7 +437,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         choice = dict(map_profile=dict(path=str(path), bytes=len(data), sha256=sha(data)), packets=new)
         if applied:
             choice.update(applied)
-            if scope != 'f1-full' or 'terrain' in applied:
+            if not full or 'terrain' in applied:
                 choice['terrain']['fixtures'] = {k: new[k]['fixture']['sha256'] for k in ('map', 'start')}
         choices.append(choice)
 
@@ -442,13 +454,13 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
     packets.update(choices[0]['packets'])
     # Rust's selectable catalog requires 2–16 choices. A single opt-in map
     # uses the standalone profile, packet and terrain pins.
-    room.update(map_choices=[] if opt_in and len(choices) == 1 else choices,
+    room.update(map_choices=[] if (opt_in or scope == 'full-game') and len(choices) == 1 else choices,
                 map_profile=choices[0]['map_profile'])
     if 'terrain' in choices[0]:
         room['terrain'] = choices[0]['terrain']
-    if scope in ('f1-a', 'f1-full'):
+    if scope == 'f1-a' or full:
         enable_floor_policies(room, floor_kinds, scope=scope)
-    if scripted:
+    if scripted or scope == 'full-game':
         room['allow_f1e_dynamic_scripts'] = True
     if opt_in:
         # Giữ floor trống và không bật các route script F1-e của host.
@@ -466,14 +478,14 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
     if unlock_all:
         # Match the service's measured terrain scope; retain the original
         # stats so a supported character plays with the same stats as the client.
-        if scope == 'f1-full':
+        if full:
             chars = {key: stats for key, stats in chars.items() if int(key) in F1_CHARACTERS}
         round_config['characters'] = enabled_characters(chars, uses_terrain=uses_terrain)
     ordinary = round_config['characters']
-    if scope == 'f1-full':
+    if full:
         ordinary = [key for key in ordinary if key not in _CLASS_C_KEYS]
         round_config['characters'] = ordinary
-        if allow_class_c:
+        if allow_class_c or scope == 'full-game':
             room['allow_class_c_characters'] = True
             class_c = _CLASS_C_KEYS - _CLASS_C_POWER_TEN if uses_terrain else _CLASS_C_KEYS
             round_config['characters'] = ordinary + sorted(class_c)

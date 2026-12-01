@@ -251,6 +251,24 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(managed['player_round']['characters'], [0, 1] + class_c)
         self.assertEqual(managed['player_round']['pack_stats'], {k: self.stats[k] for k in ('0', '1')})
 
+    def test_full_game_inherits_large_floor_and_enables_class_c_without_unlock_all(self):
+        self.write_map(MAPS[0], fixed=[[12, 14, 143]])
+        self.write_map('BSBigVillage10', width=19, height=17, code=83,
+                       fixed=[[16, 18, 149]], hidden=[[16, 17, 152]], terrain=True)
+        room, managed = self.configure((MAPS[0], 'BSBigVillage10'), 'full-game')
+        self.assertIs(room['allow_f1e_dynamic_scripts'], True)
+        self.assertIs(room['allow_class_c_characters'], True)
+        self.assertEqual(room['item_policy'], 'report_derived_f1b_remote_drill')
+        big = room['map_choices'][1]
+        self.assertEqual(self.read_choice_floor(big), [[(0, 16, 18, 149)], [(1, 16, 17, 152)], []])
+        self.assertEqual(set(big), {'map_profile', 'packets', 'terrain'})
+        roster = managed['player_round']
+        self.assertEqual(roster['characters'][:2], [0, 1])
+        self.assertIn(4000, roster['characters'])
+        self.assertNotIn(4006, roster['characters'])
+        self.assertNotIn(3001, roster['characters'])
+        self.assertEqual(roster['pack_stats'], {k: self.stats[k] for k in ('0', '1')})
+
     def test_incompatible_map_choices_fail_with_one_room_policy(self):
         self.write_map(MAPS[0], fixed=[[1, 2, 149]])
         self.write_map(MAPS[1], code=21, fixed=[[1, 2, 40]])

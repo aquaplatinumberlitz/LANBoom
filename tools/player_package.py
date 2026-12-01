@@ -517,15 +517,49 @@ def _validate_web_shop_url(value):
     return value
 
 
+def _friends_sandbox(server, player, player_sha256, manifest):
+    """Tạo hồ sơ F4 từ pack gốc đã pin, rồi cập nhật hash gói server nhúng."""
+    from kr_f4_catalog_export import F4_PACK_SHA256, STANDARD, build_export, load_json
+    from kr_pack_export import Pack, encode, verified_packs
+    from rust_package_runtime import FRIENDS_SANDBOX_PROFILE, friends_pack, verify
+
+    paths = friends_pack(player, player_sha256, F4_PACK_SHA256)
+    with verified_packs(player, F4_PACK_SHA256, paths) as files:
+        packs = {name[:-4]: Pack(stream, files[name[:-4] + '.idd'])
+                 for name, stream in files.items() if name.endswith('.idx')}
+        profile = build_export(packs, load_json(STANDARD), {}, unlock_all=True)
+
+    rows = {row['path']: row for row in manifest['files']}
+    profile_path = server / FRIENDS_SANDBOX_PROFILE
+    with profile_path.open('xb') as file:
+        file.write(encode(profile))
+    runner = server / 'kr-package.py'
+    rows[runner.name].update(bytes=runner.stat().st_size, sha256=digest(runner))
+    rows[profile_path.name] = dict(path=profile_path.name, bytes=profile_path.stat().st_size,
+                                  sha256=digest(profile_path), mode=0o400)
+    manifest.update(friends_unlock_all=True, files=[rows[name] for name in sorted(rows)])
+    path = server / 'manifest.json'
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    pin = digest(path)
+    if manifest.get('self_host') is True:
+        (server / 'manifest.sha256').write_text(pin + '\n', encoding='ascii')
+    verify(server, pin, check_modes=False)
+    return pin
+
+
 def windows_runtime(recipe, output, manifest_sha256):
     """Stage only pinned first-party programs, public certificates and launch settings."""
     required = {'launcher', 'companion', 'ports'}
     online = {'certificate', 'prelogin_certificate', 'server', 'prelogin_server'}
-    optional = {'server_name', 'release_url', 'web_shop_url', 'friends', 'friends_directory'}
+    optional = {'server_name', 'release_url', 'web_shop_url', 'friends', 'friends_directory',
+                'friends_unlock_all'}
     if not required <= recipe.keys() <= required | optional | online or (recipe.keys() & online not in (set(), online)):
         raise ValueError('Recipe Windows có trường thiếu hoặc không hỗ trợ')
     if not online <= recipe.keys() and 'friends' not in recipe:
         raise ValueError('Cần gói O1 hoặc cấu hình máy chủ')
+    friends_unlock_all = recipe.get('friends_unlock_all', False)
+    if 'friends_unlock_all' in recipe and (type(friends_unlock_all) is not bool or 'friends' not in recipe):
+        raise ValueError('friends_unlock_all phải là boolean và chỉ dùng với gói O1')
     release_url = recipe.get('release_url', '')
     if not isinstance(release_url, str):
         raise ValueError('Link phát hành phải là chuỗi')
@@ -594,13 +628,16 @@ def windows_runtime(recipe, output, manifest_sha256):
         spec = recipe['friends']
         if set(spec) != {'package', 'manifest_sha256', 'python_files'}:
             raise ValueError('Recipe O1 yêu cầu gói server và Python embeddable đã pin')
-        from rust_package_runtime import friends_pack, verify
+        from rust_package_runtime import PREBUILT_SCOPES, friends_pack, verify
         from kr_pack_export import PACK_SHA256
         friends_pack(output, manifest_sha256, PACK_SHA256)
         package = Path(spec['package']).resolve()
         manifest = verify(package, spec['manifest_sha256'])
-        if manifest['target'] != 'x86_64-pc-windows-gnu' or manifest.get('pack_scope') not in ('g1', 'f1'):
+        scope = manifest.get('pack_scope')
+        if manifest['target'] != 'x86_64-pc-windows-gnu' or scope not in PREBUILT_SCOPES:
             raise ValueError('Cần gói server Windows xuất dữ liệu từ pack')
+        if 'friends_unlock_all' in manifest:
+            raise ValueError('Cần gói server nguồn chưa đóng sandbox O1')
         template = json.loads((package / 'config.template.json').read_bytes())
         two = template['diagnostic_two_lobby']
         expected_ports = set(range(3808, 4000, 10))
@@ -611,6 +648,11 @@ def windows_runtime(recipe, output, manifest_sha256):
             raise ValueError('O1 yêu cầu profile cổng đã đo với client KR 00967, không dùng profile kr-load')
         runtime = {f"friends-server/{row['path']}": package / row['path'] for row in manifest['files']}
         runtime['friends-server/manifest.json'] = package / 'manifest.json'
+        if friends_unlock_all:
+            # A verified legacy server may predate the sandbox option.
+            runtime['friends-server/kr-package.py'] = Path(__file__).with_name('rust_package_runtime.py')
+        elif scope == 'full-game' and manifest.get('self_host') is True:
+            runtime['friends-server/manifest.sha256'] = package / 'manifest.sha256'
         for name, row in spec['python_files'].items():
             if not re.fullmatch(r'[a-zA-Z0-9_.-]+', name) or name in ('.', '..'):
                 raise ValueError('Tên file Python embeddable không hợp lệ')
@@ -621,7 +663,9 @@ def windows_runtime(recipe, output, manifest_sha256):
             destination.parent.mkdir(exist_ok=True, parents=True)
             with source.open('rb') as src, destination.open('xb') as dst:
                 shutil.copyfileobj(src, dst)
-        config['friends'] = dict(package='friends-server', manifest_sha256=spec['manifest_sha256'],
+        friends_sha256 = (_friends_sandbox(output / 'friends-server', output, manifest_sha256, manifest)
+                          if friends_unlock_all else spec['manifest_sha256'])
+        config['friends'] = dict(package='friends-server', manifest_sha256=friends_sha256,
                                  python='friends-python/python.exe')
         directory = recipe.get('friends_directory', ['wss://relay.damus.io', 'wss://nostr.mom'])
         if (not isinstance(directory, list) or len(directory) > 4

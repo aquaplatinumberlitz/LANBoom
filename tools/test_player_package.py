@@ -2,10 +2,12 @@
 import json
 from pathlib import Path
 import os
+import shutil
 import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -63,6 +65,107 @@ class PackageTests(unittest.TestCase):
         self.assertNotEqual(chosen['fx.idx'], output / 'payload/languages/vi/fx.idx')
         with self.assertRaisesRegex(ValueError, 'pack gốc'):
             friends_pack(output, manifest, pins | {'fx.idx': '0' * 64})
+
+    def friends_recipe(self, scope):
+        from rust_service_package import build as build_service
+        from test_kr_pack_install import fake_recipe
+
+        binaries = self.root / ('binaries-' + scope)
+        binaries.mkdir()
+        header = bytearray(64)
+        header[:2] = b'MZ'
+        struct.pack_into('<I', header, 60, 64)
+        pe = header + b'PE\0\0\x64\x86' + bytes(18) + b'\x0b\x02'
+        for name in ('kr-service', 'kr-admin', 'kr-launch-identity', 'python', 'player'):
+            (binaries / (name + '.exe')).write_bytes(pe)
+        source = self.root / ('server-' + scope)
+        config = fake_recipe(self.root / ('wire-' + scope))
+        config['ports'] = list(KR_PORTS)
+        config['diagnostic_two_lobby'].update(wcp_ports=list(KR_PORTS), login_candidate_ports=list(KR_PORTS),
+                                               login_port=3838, channel_port=3858)
+        expected = build_service(config, binaries, source, 'x86_64-pc-windows-gnu', pack_scope=scope)
+
+        def pin(name):
+            path = binaries / (name + '.exe')
+            return dict(path=str(path), bytes=path.stat().st_size, sha256=digest(path))
+
+        return dict(launcher=pin('player'), companion=pin('player'), ports=list(KR_PORTS),
+                    friends=dict(package=str(source), manifest_sha256=expected, python_files={'python.exe': pin('python')}))
+
+    def test_legacy_friends_launcher_bytes_match_when_unlock_all_is_absent_or_false(self):
+        pins = {name: digest(self.base / name) for name in ('fx.idx', 'fx.idd')}
+        payload = self.root / 'payload-only'
+        manifest = build(self.recipe, payload, self.no_art)['manifest_sha256']
+        for scope in ('g1', 'f1'):
+            recipe = self.friends_recipe(scope)
+            results = []
+            for options in ({}, {'friends_unlock_all': False}):
+                with self.subTest(scope=scope, options=options), patch('kr_pack_export.PACK_SHA256', pins):
+                    output = self.root / f'{scope}-{bool(options)}'
+                    shutil.copytree(payload, output)
+                    windows_runtime(recipe | options, output, manifest)
+                    path = output / 'data/launcher.json'
+                    results.append(path.read_bytes())
+                    launcher = json.loads(results[-1])
+                    self.assertEqual(launcher['friends']['manifest_sha256'], recipe['friends']['manifest_sha256'])
+                    self.assertNotIn('unlock_all', launcher['friends'])
+                    self.assertFalse((output / 'data/friends-server/friends-economy.json').exists())
+            self.assertEqual(*results)
+
+    def test_full_game_friends_packages_standard_unlock_all_catalog_without_schema_changes(self):
+        import kr_f4_catalog_export as f4
+        from rust_package_runtime import FRIENDS_SANDBOX_PROFILE, verify
+        from test_kr_pack_install import fake_game, fake_pair, string
+
+        game = self.root / 'game'
+        fake_game(game)
+
+        def object_table(name):
+            entry = string(name)
+            return struct.pack('<I', 1) + entry + struct.pack('<I', 8 + len(entry)) + b'x'
+
+        for stem, table in f4.OBJECT_TABLES.items():
+            leaf = {'fx': 'Pet/Pet_001', 'CharTE': 'CharDeco/CharDeco_A0126', 'EmoTE': 'Slot/Slot01_0001'}[stem]
+            fake_pair(game, stem, {f'ObjectTable/{table}': object_table(leaf)})
+        for path in game.iterdir():
+            shutil.copyfile(path, self.base / path.name)
+        pins = {path.name: digest(path) for path in game.iterdir()}
+        f4_pins = {name: pins[name] for name in f4.F4_PACK_SHA256}
+        standard = f4.load_json(f4.STANDARD) | {'consumables': {}}
+
+        recipe = self.friends_recipe('full-game')
+        original = Path(recipe['friends']['package'])
+        output = self.root / 'windows'
+        manifest = build(self.recipe, output, self.no_art)['manifest_sha256']
+        with (patch('kr_pack_export.PACK_SHA256', pins), patch.object(f4, 'F4_PACK_SHA256', f4_pins),
+              patch.object(f4, 'load_json', return_value=standard)):
+            windows_runtime(recipe | {'friends_unlock_all': True}, output, manifest)
+        launcher = json.loads((output / 'data/launcher.json').read_bytes())
+        friends = launcher['friends']
+        self.assertEqual(set(friends), {'package', 'manifest_sha256', 'python'})
+        staged = output / 'data' / friends['package']
+        selected = verify(staged, friends['manifest_sha256'], check_modes=False)
+        self.assertEqual(selected['pack_scope'], 'full-game')
+        self.assertIs(selected['friends_unlock_all'], True)
+        self.assertEqual(digest(original / 'manifest.json'), recipe['friends']['manifest_sha256'])
+        self.assertFalse((original / FRIENDS_SANDBOX_PROFILE).exists())
+        profile = json.loads((staged / FRIENDS_SANDBOX_PROFILE).read_bytes())
+        self.assertEqual(profile['economy_policy'], standard['economy_policy'])
+        skus = {item['sku_id']: item['price_lucci'] for item in profile['shop_catalog']['items']}
+        self.assertEqual(skus, dict.fromkeys(('character.0', 'character.1', 'collection.fx.Pet.Pet_001',
+                                             'decoration.CharTE.CharDeco.CharDeco_A0126',
+                                             'decoration.EmoTE.Slot.Slot01_0001'), 0))
+        preflight(output)
+
+    def test_friends_unlock_all_rejects_non_boolean_values_and_online_only_recipes(self):
+        base = dict(launcher=None, companion=None, ports=[], friends={})
+        for value in (None, 0, 1, 'true', []):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'friends_unlock_all'):
+                windows_runtime(base | {'friends_unlock_all': value}, self.root, '')
+        del base['friends']
+        with self.assertRaisesRegex(ValueError, 'friends_unlock_all'):
+            windows_runtime(base | dict(friends_unlock_all=True, certificate=None, prelogin_certificate=None,
+                                        server=None, prelogin_server=None), self.root, '')
 
     def test_sequential_shared_pack_and_distinct_indices(self):
         for language, data, offset in [('vi', b'KRVI', 2), ('en', b'KRVIEN', 4)]:

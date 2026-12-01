@@ -18,6 +18,8 @@ import time
 
 
 _OPT_IN_ADAPTERS = {'f2-optin': 'f2', 'f3-optin': 'f3'}
+PREBUILT_SCOPES = ('g1', 'f1', 'full-game')
+FRIENDS_SANDBOX_PROFILE = 'friends-economy.json'
 
 
 def digest(path):
@@ -308,11 +310,18 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             emit_f4_profile_23: bool = False, allow_coop_single_team_start: bool = False,
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
-            f7_custom_map_policy=None):
+            f7_custom_map_policy=None, friends_sandbox_profile=None):
     if friends and s1:
         raise ValueError('O1 và S1 dùng hai cấu hình phục vụ riêng')
+    if friends_sandbox_profile is not None and (not friends or economy_profile is not None or web_shop_bind is not None):
+        raise ValueError('Sandbox O1 dùng hồ sơ kinh tế đóng sẵn và web shop loopback')
     if scope in _OPT_IN_ADAPTERS and (cache is None or not opt_in_maps):
         raise ValueError(f'{scope} yêu cầu cache và danh sách map đã chọn')
+    if scope == 'full-game':
+        if cache is None:
+            raise ValueError('full-game yêu cầu dữ liệu JSON đã xuất từ pack')
+        from kr_pack_export import full_game_maps
+        full_maps = full_game_maps(cache)
     state = private_state(root, state)
     launch_socket = state / 'launch.sock'
     if os.name != 'nt' and max(len(os.fsencode(p)) for p in [launch_socket, state / 'accounts.admin.sock']) > 100:
@@ -370,6 +379,15 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             'session_idle_seconds': primary['session_idle_seconds']
         }
         config['authenticated_relay'].update(bind=relay_addr, advertise=relay_addr)
+    if friends_sandbox_profile is not None:
+        # Rust requires either an external profile or inline economy settings.
+        admission.pop('economy_policy', None)
+        admission.pop('shop_catalog', None)
+        economy_profile = friends_sandbox_profile
+        unlock_all = emit_lucci_135 = project_own291_level = emit_f4_profile_23 = True
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            listener.bind(('127.0.0.1', 0))
+            web_shop_bind = f'127.0.0.1:{listener.getsockname()[1]}'
     configure_economy(config, friends=friends, s1=s1, economy_profile=economy_profile,
                       emit_lucci_135=emit_lucci_135, project_own291_level=project_own291_level,
                       emit_f4_profile_23=emit_f4_profile_23,
@@ -387,7 +405,11 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
         maps = G1 if scope == 'g1' else F1 if scope == 'f1' else f1_maps
         if scope in _OPT_IN_ADAPTERS:
             maps = opt_in_maps
-        configure(config, root, cache, wire, maps, scope, unlock_all=friends)
+        if scope == 'full-game':
+            configure(config, root, cache, wire, full_maps, scope, unlock_all=unlock_all,
+                      allow_coop_single_team_start=allow_coop_single_team_start)
+        else:
+            configure(config, root, cache, wire, maps, scope, unlock_all=friends)
     runtime = run / 'config.json'
     fd = os.open(runtime, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as stream:
@@ -398,10 +420,11 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
 
 def bundled_pack_data(root, manifest, scope):
     """JSON xuất sẵn trong gói (pack-data-rights.json), đã qua verify của manifest gói."""
-    if manifest.get('pack_data') != 'pack-data' or scope not in ('g1', 'f1'):
+    if manifest.get('pack_data') != 'pack-data' or scope not in PREBUILT_SCOPES:
         return None
     from kr_pack_export import prebuilt
-    return prebuilt(member(root, 'pack-data'))
+    data = member(root, 'pack-data')
+    return prebuilt(data, full_game=True) if scope == 'full-game' else prebuilt(data)
 
 
 def friends_pack(player, expected_sha256, pins):
@@ -469,12 +492,16 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
         if os.name == 'nt':
             sys.path.insert(0, str(root))
         scope = manifest.get('pack_scope')
-        if scope is not None and scope not in ('g1', 'f1', 'f1-a', *_OPT_IN_ADAPTERS):
+        if scope is not None and scope not in (*PREBUILT_SCOPES, 'f1-a', *_OPT_IN_ADAPTERS):
             raise ValueError('Phạm vi pack trong gói không hợp lệ')
         needs_pack = scope is not None and args.command in ('export', 'run', 'prepare-friends', 'prepare-s1')
         opt_in_maps = opt_in_pack_maps(manifest, args, scope, needs_pack)
-        opt_in_export = ({'maps': opt_in_maps, _OPT_IN_ADAPTERS[scope]: True}
-                         if needs_pack and opt_in_maps is not None else {})
+        export_options = ({'maps': opt_in_maps, _OPT_IN_ADAPTERS[scope]: True}
+                          if needs_pack and opt_in_maps is not None else {})
+        if needs_pack and scope == 'full-game':
+            export_options = {'full_game': True}
+        friends_sandbox = (args.command == 'prepare-friends'
+                           and manifest.get('friends_unlock_all') is True)
         if allow_coop_single_team_start and args.command not in ('run', 'prepare-friends', 'prepare-s1'):
             raise ValueError('--allow-coop-single-team-start chỉ dùng với run, prepare-friends hoặc prepare-s1')
         if args.command == 'verify':
@@ -497,6 +524,13 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
             raise ValueError('Catalog thử F1-a chỉ dùng với export hoặc run, không hỗ trợ O1')
         if (scope == 'f1-a' and args.command in ('export', 'run')) != bool(args.f1_map):
             raise ValueError('Gói F1-a yêu cầu --f1-map khi export hoặc run')
+        sandbox_profile = None
+        if friends_sandbox:
+            if args.economy_profile is not None or args.web_shop_bind is not None:
+                raise ValueError('Sandbox O1 dùng hồ sơ kinh tế đóng sẵn và web shop loopback')
+            if not any(row['path'] == FRIENDS_SANDBOX_PROFILE for row in manifest['files']):
+                raise ValueError('Sandbox O1 yêu cầu pin hồ sơ kinh tế trong manifest')
+            sandbox_profile = member(root, FRIENDS_SANDBOX_PROFILE)
         # Mặc định dùng JSON đóng sẵn trong gói; --game-dir chỉ là đường xuất lại cho dev/build.
         prebuilt = (bundled_pack_data(root, manifest, scope)
                     if needs_pack and args.game_dir is None and args.command != 'prepare-friends' else None)
@@ -521,7 +555,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                 cache = prebuilt
             else:
                 from kr_pack_export import export
-                cache, _ = export(args.game_dir, state / 'pack-cache', **opt_in_export)
+                cache, _ = export(args.game_dir, state / 'pack-cache', **export_options)
             runtime, out, _ = prepare(root, state, cache, scope, s1=True, opt_in_maps=opt_in_maps,
                                       economy_profile=args.economy_profile,
                                       emit_lucci_135=args.emit_lucci_135,
@@ -568,9 +602,9 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                 if args.command == 'prepare-friends':
                     files = friends_pack(args.game_dir, args.player_manifest_sha256, PACK_SHA256)
                     cache, reused = export(args.game_dir / 'payload', state / 'pack-cache', pack_files=files,
-                                           **opt_in_export)
+                                           **export_options)
                 else:
-                    options = opt_in_export or dict(maps=args.f1_map or MAPS, f1=bool(args.f1_map))
+                    options = export_options or dict(maps=args.f1_map or MAPS, f1=bool(args.f1_map))
                     cache, reused = export(args.game_dir, state / 'pack-cache', **options)
                 if args.command == 'export':
                     print(json.dumps(dict(cache=str(cache), reused=reused)))
@@ -596,13 +630,15 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                          f3_pve_policy=args.f3_pve_policy,
                                          f6_events_policy=args.f6_events_policy,
                                          f5_social_policy=args.f5_social_policy,
-                                         f7_custom_map_policy=args.f7_custom_map_policy)
+                                         f7_custom_map_policy=args.f7_custom_map_policy,
+                                         friends_sandbox_profile=sandbox_profile)
                 value = json.loads(config.read_bytes())
                 admission = value['diagnostic_two_lobby']['account_admission']
                 tls = admission['prelogin_tls']
                 payload = dict(config=str(config), out=str(out), address=tls['bind'],
                                certificate=tls['certificate']['path'], ports=value['ports'])
-                if admission.get('web_shop') is not None:
+                # kr-player's Friends response rejects fields outside its fixed schema.
+                if admission.get('web_shop') is not None and not (friends_sandbox or scope == 'full-game'):
                     payload['web_shop_url'] = f"http://{admission['web_shop']['bind']}/"
                 print(json.dumps(payload, ensure_ascii=True))
                 return

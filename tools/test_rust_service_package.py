@@ -251,6 +251,135 @@ class PackageTests(unittest.TestCase):
         for path in PACK_DATA.iterdir():
             self.assertEqual(rows['pack-data/' + path.name]['sha256'], digest(path))
 
+    def test_full_game_s1_prepares_from_repository_pack_data_with_policy_flags(self):
+        from kr_pack_export import G1
+        from test_kr_pack_install import fake_recipe
+
+        (self.binaries / 'boom-server').write_bytes((self.binaries / 'kr-service').read_bytes())
+        recipe = fake_recipe(self.root / 'wire')
+        expected = build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
+                         pack_scope='full-game', pack_data=PACK_DATA, self_host=True)
+        manifest = verify(self.out, expected)
+        self.assertEqual(manifest['pack_scope'], 'full-game')
+        self.assertIs(manifest['self_host'], True)
+        self.assertEqual(manifest['pack_data'], 'pack-data')
+        self.assertIn('kr_f1e_script_audit.py', {row['path'] for row in manifest['files']})
+        state = self.root / 'state'
+        self.provision_test_tls(state)
+        policy_opts = {}
+        for name in ('f4_extended_policy', 'f3_pve_policy', 'f5_social_policy', 'f6_events_policy',
+                     'f7_custom_map_policy'):
+            policy = self.root / (name + '.json')
+            policy.write_bytes(b'{}')
+            policy_opts[name] = policy
+        flags = [arg for name, path in policy_opts.items() for arg in ('--' + name.replace('_', '-'), str(path))]
+        exported = json.loads(self.invoke_pack_runtime(None, 'export', state))
+        self.assertIs(exported['prebuilt'], True)
+        result = json.loads(self.invoke_pack_runtime(
+            None, 'prepare-s1', state, '--unlock-all', '--emit-lucci-135', '--project-own291-level', *flags))
+        two = json.loads(Path(result['runtime']).read_bytes())['diagnostic_two_lobby']
+        room, admission = two['fixed_room'], two['account_admission']
+        maps = [json.loads(Path(choice['map_profile']['path']).read_bytes())['name']
+                for choice in room['map_choices']]
+        self.assertEqual(maps, list(G1))
+        self.assertIs(room['allow_f1e_dynamic_scripts'], True)
+        self.assertIs(room['allow_class_c_characters'], True)
+        for flag in ('unlock_all_catalog', 'emit_lucci_135', 'project_own291_level'):
+            self.assertIs(admission[flag], True)
+        for name, path in policy_opts.items():
+            self.assertEqual(admission[name], str(path))
+
+    def provision_test_tls(self, state):
+        state.mkdir(mode=0o700)
+        folder = state / 'prelogin_tls-identity'
+        folder.mkdir()
+        (folder / 'certificate.der').write_bytes(b'certificate fixture')
+        (folder / 'private.pk8').write_bytes(b'private fixture')
+
+    def test_full_game_prebuilt_round_trip_includes_script_and_large_grid(self):
+        import kr_pack_export as exporter
+        from test_kr_pack_install import MAPS, fake_game, fake_pair, fake_recipe
+
+        game = self.root / 'game'
+        _, seeds = fake_game(game)
+        with (game / 'FxMap.idx').open('rb') as index, (game / 'FxMap.idd').open('rb') as data:
+            pack = exporter.Pack(index, data)
+            records = {f'Map/{name}': pack.read(f'Map/{name}') for name in MAPS}
+
+        def raw(width, height, script=b''):
+            header = (1000, 0, 0, width, height, 8, *([0] * 14))
+            spawns = [v for x in range(8) for v in (x, 0)]
+            return (struct.pack('<20i', *header) + struct.pack('<16i', *spawns) + bytes(4)
+                    + struct.pack('<2i', 0, -1) * (width * height)
+                    + struct.pack('<6i', 0, 100, 0, 0, 0, len(script)) + script)
+
+        records['Map/Aqua01'] = raw(15, 13, b'<mapscript><StageClearScript /></mapscript>')
+        records['Map/BSBigVillage10'] = raw(19, 17)
+        fake_pair(game, 'FxMap', records)
+        pins = {path.name: digest(path) for path in game.iterdir()}
+        selected = (*MAPS, 'Aqua01', 'BSBigVillage10')
+        with (patch.dict(exporter.PACK_SHA256, pins, clear=True),
+              patch.dict(exporter.TERRAIN_SEEDS, seeds, clear=True),
+              patch.multiple(exporter, G1=MAPS, FULL_GAME_MAPS=selected)):
+            data = exporter.refresh_prebuilt(game, self.root / 'prebuilt', full_game=True)
+            self.assertEqual(exporter.full_game_maps(data), selected)
+            with self.assertRaisesRegex(ValueError, 'Manifest cache'):
+                exporter.prebuilt(data)
+            script = json.loads((data / 'Aqua01.json').read_bytes())
+            self.assertIs(script['scripted'], True)
+            self.assertEqual(script['adapter'], exporter.F1E_ADAPTER)
+            large = json.loads((data / 'BSBigVillage10.rules.json').read_bytes())['terrain']
+            self.assertEqual((large['width'], large['height']), (19, 17))
+            expected = build(fake_recipe(self.root / 'wire'), self.binaries, self.out,
+                             'x86_64-unknown-linux-gnu', pack_scope='full-game', pack_data=data)
+            manifest = verify(self.out, expected)
+            self.assertEqual(runtime.bundled_pack_data(self.out, manifest, 'full-game'), self.out / 'pack-data')
+            (data / 'BSBigVillage10.rules.json').write_bytes(b'{}')
+            with self.assertRaisesRegex(ValueError, 'sai hash'):
+                exporter.prebuilt(data, full_game=True)
+
+    def test_full_game_prepare_friends_exports_and_preserves_launcher_response_schema(self):
+        from test_kr_pack_install import fake_recipe
+
+        recipe = fake_recipe(self.root / 'wire')
+        recipe['diagnostic_two_lobby']['account_admission'].update(
+            economy_policy={'enabled': True}, shop_catalog={'items': [{}]})
+        expected = build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
+                         pack_scope='full-game')
+        manifest = verify(self.out, expected)
+        game = self.root / 'game'
+        game.mkdir()
+        profile = self.out / runtime.FRIENDS_SANDBOX_PROFILE
+        profile.write_bytes(b'{"economy_policy":{},"shop_catalog":{"items":[]}}')
+        profile.chmod(0o400)
+        manifest.update(friends_unlock_all=True)
+        manifest['files'].append(dict(path=profile.name, bytes=profile.stat().st_size,
+                                      sha256=digest(profile), mode=0o400))
+        manifest_path = self.out / 'manifest.json'
+        manifest_path.chmod(0o600)
+        manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+        state = self.root / 'state'
+        self.provision_test_tls(state)
+        (state / 'accounts.sqlite').touch()
+        with (patch.object(runtime, 'friends_pack', return_value={}) as select,
+              patch('kr_pack_export.export', return_value=(PACK_DATA, False)) as export):
+            result = json.loads(self.invoke_pack_runtime(
+                None, 'prepare-friends', state, '--game-dir', str(game), '--player-manifest-sha256', 'b' * 64))
+        select.assert_called_once()
+        self.assertEqual(export.call_args.kwargs, {'pack_files': {}, 'full_game': True})
+        self.assertEqual(set(result), {'config', 'out', 'address', 'certificate', 'ports'})
+        two = json.loads(Path(result['config']).read_bytes())['diagnostic_two_lobby']
+        self.assertIs(two['fixed_room']['allow_class_c_characters'], True)
+        admission = two['account_admission']
+        self.assertNotIn('economy_policy', admission)
+        self.assertNotIn('shop_catalog', admission)
+        for flag in ('unlock_all_catalog', 'emit_lucci_135', 'project_own291_level', 'emit_f4_profile_23'):
+            self.assertIs(admission[flag], True)
+        self.assertEqual(admission['economy_profile_path'], str(profile))
+        self.assertTrue(admission['web_shop']['bind'].startswith('127.0.0.1:'))
+        self.assertEqual(admission['web_shop']['allowed_peers'], ['127.0.0.1'])
+        self.assertIs(admission['web_shop']['unlock_all'], True)
+
     def test_legacy_bundle_manifests_match_pre_opt_in_bytes(self):
         # Pin the whole manifest (including every member's hash and mode) with stable source bytes.
         for relative in (

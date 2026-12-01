@@ -9,7 +9,7 @@ import struct
 import tempfile
 import zipfile
 
-from rust_package_runtime import digest, executable, verify
+from rust_package_runtime import PREBUILT_SCOPES, digest, executable, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 # python-3.13.9-embed-amd64.zip from python.org, same runtime as CP388.
@@ -18,7 +18,7 @@ DEPLOY_FILES = ('Dockerfile', 'compose.yaml', 'install.sh', 'boom-server.service
 # Bản export mặc định đã commit theo docs/evidence/owner-directives/pack-data-rights.json.
 PACK_DATA = ROOT / 'server' / 'pack-data'
 OPT_IN_CATALOGS = {'f2-optin': 'f2-mode-catalog.json', 'f3-optin': 'f3-pve-catalog.json'}
-PACK_SCOPES = ('g1', 'f1', 'f1-a', *OPT_IN_CATALOGS)
+PACK_SCOPES = ('g1', 'f1', 'f1-a', *OPT_IN_CATALOGS, 'full-game')
 
 
 def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
@@ -50,13 +50,13 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         raise ValueError('Python nhúng không khớp SHA-256 đã pin')
     if windows and pack_scope is None:
         raise ValueError('Gói Windows yêu cầu dữ liệu từ pack KR 00967')
-    if pack_data is not None and pack_scope not in ('g1', 'f1'):
-        raise ValueError('Dữ liệu JSON đóng sẵn chỉ dùng với phạm vi g1 hoặc f1')
+    if pack_data is not None and pack_scope not in PREBUILT_SCOPES:
+        raise ValueError('Dữ liệu JSON đóng sẵn chỉ dùng với phạm vi g1 hoặc f1 hoặc full-game')
     if self_host and pack_data is None:
         raise ValueError('Gói S1 yêu cầu dữ liệu JSON đóng sẵn; người dùng cuối không chọn thư mục game')
     if pack_data is not None:
         from kr_pack_export import prebuilt
-        pack_data = prebuilt(pack_data)
+        pack_data = prebuilt(pack_data, full_game=True) if pack_scope == 'full-game' else prebuilt(pack_data)
     source_root = Path.cwd() if source_root is None else Path(source_root)
     out = Path(out)
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
@@ -181,6 +181,8 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
     if pack_scope is not None:
         support = ('kr_pack_export.py', 'kr_pack_config.py', 'content_census.py',
                    'export_map_profile.py', 'rust_map_profile.py')
+        if pack_scope == 'full-game':
+            support += ('kr_f1e_script_audit.py',)
         catalog = OPT_IN_CATALOGS.get(pack_scope)
         if catalog is not None:
             # Đặt exporter sâu một cấp để phép tra Path(__file__).parents[1] trỏ vào gốc gói.
@@ -262,7 +264,7 @@ def main():
     parser.add_argument('--windows-python', type=Path, help='ZIP Python nhúng x64 đã pin của gói Windows S1')
     parser.add_argument('--archive', action='store_true', help='Tạo ZIP hoặc tar.gz bên cạnh thư mục gói S1')
     parser.add_argument('--pack-data', type=Path,
-                        help='Thư mục JSON xuất sẵn cho g1/f1 (mặc định server/pack-data); '
+                        help='Thư mục JSON xuất sẵn cho g1/f1/full-game (mặc định server/pack-data); '
                              'tạo lại bằng kr_pack_export.py --prebuilt-out')
     parser.add_argument('--no-pack-data', action='store_true',
                         help='Không kèm JSON xuất sẵn; máy cài phải dùng --game-dir (không dùng cho S1)')
@@ -271,11 +273,11 @@ def main():
         parser.error('--archive yêu cầu --self-host')
     if args.pack_scope in OPT_IN_CATALOGS:
         if args.pack_data is not None:
-            parser.error('--pack-data chỉ dùng với g1 hoặc f1')
+            parser.error('--pack-data chỉ dùng với g1 hoặc f1 hoặc full-game')
         if args.legacy_fixtures:
             parser.error(f'--legacy-fixtures không dùng với {args.pack_scope}')
     pack_data = (args.pack_data or PACK_DATA
-                 if args.pack_scope in ('g1', 'f1') and not (args.no_pack_data or args.legacy_fixtures)
+                 if args.pack_scope in PREBUILT_SCOPES and not (args.no_pack_data or args.legacy_fixtures)
                  else None)
     out = args.out.resolve()
     local = (ROOT / 'local').resolve()
