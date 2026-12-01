@@ -102,16 +102,27 @@ impl State {
     }
 }
 impl Player {
+    #[cfg(test)]
     pub(crate) fn stage_needle_credit(
         &mut self,
         digest: String,
         targets: &[Membership],
     ) -> io::Result<()> {
+        self.stage_needle_credit_for_round(digest, targets, false)
+    }
+
+    pub(crate) fn stage_needle_credit_for_round(
+        &mut self,
+        digest: String,
+        targets: &[Membership],
+        solo: bool,
+    ) -> io::Result<()> {
         let unique: BTreeSet<_> = targets.iter().copied().collect();
+        let min_targets = if solo { 1 } else { 2 };
         if self.actions.credited
             || self.actions.credit
             || self.actions.grant.is_some()
-            || !(2..=8).contains(&targets.len())
+            || !(min_targets..=8).contains(&targets.len())
             || unique.len() != targets.len()
         {
             return Err(io::Error::other("unsupported duplicate needle grant"));
@@ -145,6 +156,60 @@ impl Player {
                     .is_some_and(|t| t.subtype == 17 && t.digest == c.trap)
         })
     }
+    fn validate_action_trap(&self, slot: u8, report: &Report) -> Result<String, &'static str> {
+        if let Some(reason) = self.check_report(slot, report) {
+            return Err(reason);
+        }
+        if self.actions.clear.is_some() {
+            return Err("life_action_delivery_pending");
+        }
+        if self.death.is_some() {
+            return Err("life_action_actor_dead");
+        }
+        self.trap
+            .as_ref()
+            .filter(|t| t.subtype == 17)
+            .map(|t| t.digest.clone())
+            .ok_or("life_action_no_current_trap")
+    }
+
+    fn apply_needle_action(
+        &mut self,
+        report: &Report,
+        trap: String,
+        action: &Action,
+    ) -> Result<Option<Vec<u8>>, &'static str> {
+        match action {
+            Action::Stage(prefix) => {
+                if !self.actions.credit {
+                    return Err("needle_no_credit");
+                }
+                if self.actions.stage.is_some() {
+                    return Err("needle_pair_already_pending");
+                }
+                self.actions.stage = Some(Stage {
+                    trap,
+                    prefix: *prefix,
+                    tick: report.tick,
+                });
+                self.record_report(report);
+                Ok(None)
+            }
+            Action::Consume(prefix) => {
+                if !self.actions.credit {
+                    return Err("needle_no_credit");
+                }
+                let Some(stage) = self.actions.stage.as_ref().filter(|s| {
+                    s.trap == trap && s.tick == report.tick && s.prefix[1..] == *prefix
+                }) else {
+                    return Err("needle_pair_mismatch");
+                };
+                Ok(Some(stage.prefix.to_vec()))
+            }
+            Action::Rescue(_, _) => Err("life_action_disabled"),
+        }
+    }
+
     pub(crate) fn action(
         &mut self,
         slot: u8,
@@ -154,62 +219,29 @@ impl Player {
         rescuer_eligible: bool,
         targets: &[Membership],
     ) -> (Decision, Option<Vec<u8>>) {
-        if let Some(reason) = self.check_report(slot, report) {
-            return (report.decision(reason, false), None);
-        }
-        if self.actions.clear.is_some() {
-            return (report.decision("life_action_delivery_pending", false), None);
-        }
-        if self.death.is_some() {
-            return (report.decision("life_action_actor_dead", false), None);
-        }
-        let Some(trap) = self
-            .trap
-            .as_ref()
-            .filter(|t| t.subtype == 17)
-            .map(|t| t.digest.clone())
-        else {
-            return (report.decision("life_action_no_current_trap", false), None);
+        let trap = match self.validate_action_trap(slot, report) {
+            Ok(trap) => trap,
+            Err(reason) => return (report.decision(reason, false), None),
         };
-        let result =
-            match action {
-                Action::Stage(prefix) if policy.needle() => {
-                    if !self.actions.credit {
-                        return (report.decision("needle_no_credit", false), None);
-                    }
-                    if self.actions.stage.is_some() {
-                        return (report.decision("needle_pair_already_pending", false), None);
-                    }
-                    self.actions.stage = Some(Stage {
-                        trap,
-                        prefix,
-                        tick: report.tick,
-                    });
-                    self.record_report(report);
-                    return (report.decision("accepted", false), None);
+        let result = match &action {
+            Action::Stage(_) | Action::Consume(_) if policy.needle() => {
+                match self.apply_needle_action(report, trap.clone(), &action) {
+                    Ok(Some(prefix)) => (prefix, true),
+                    Ok(None) => return (report.decision("accepted", false), None),
+                    Err(reason) => return (report.decision(reason, false), None),
                 }
-                Action::Consume(prefix) if policy.needle() => {
-                    if !self.actions.credit {
-                        return (report.decision("needle_no_credit", false), None);
-                    }
-                    let Some(stage) = self.actions.stage.as_ref().filter(|s| {
-                        s.trap == trap && s.tick == report.tick && s.prefix[1..] == prefix
-                    }) else {
-                        return (report.decision("needle_pair_mismatch", false), None);
-                    };
-                    (stage.prefix.to_vec(), true)
+            }
+            Action::Rescue(_, forward) if policy.rescue() => {
+                if !rescuer_eligible {
+                    return (
+                        report.decision("rescuer_not_current_friendly_eligible", false),
+                        None,
+                    );
                 }
-                Action::Rescue(_, forward) if policy.rescue() => {
-                    if !rescuer_eligible {
-                        return (
-                            report.decision("rescuer_not_current_friendly_eligible", false),
-                            None,
-                        );
-                    }
-                    (forward, false)
-                }
-                _ => return (report.decision("life_action_disabled", false), None),
-            };
+                (forward.clone(), false)
+            }
+            _ => return (report.decision("life_action_disabled", false), None),
+        };
         let unique: BTreeSet<_> = targets.iter().copied().collect();
         if !(1..=7).contains(&targets.len()) || unique.len() != targets.len() {
             return (report.decision("life_action_recipient_roster", false), None);
@@ -221,6 +253,37 @@ impl Player {
             consume: result.1,
         });
         (report.decision("accepted", true), Some(result.0))
+    }
+
+    /// Apply needle staging and escape immediately in a single-player solo round.
+    pub(crate) fn solo_needle_action(
+        &mut self,
+        slot: u8,
+        report: &Report,
+        action: Action,
+        policy: Policy,
+    ) -> Decision {
+        let trap = match self.validate_action_trap(slot, report) {
+            Ok(trap) => trap,
+            Err(reason) => return report.decision(reason, false),
+        };
+        if !matches!(action, Action::Stage(_) | Action::Consume(_)) || !policy.needle() {
+            return report.decision("life_action_disabled", false);
+        }
+        match self.apply_needle_action(report, trap.clone(), &action) {
+            Ok(Some(_)) => {
+                self.actions.clear = Some(Clear {
+                    trap,
+                    report: report.clone(),
+                    targets: BTreeSet::new(),
+                    consume: true,
+                });
+                self.complete_action();
+                report.decision("accepted", false)
+            }
+            Ok(None) => report.decision("accepted", false),
+            Err(reason) => report.decision(reason, false),
+        }
     }
     pub(crate) fn action_delivered(&mut self, digest: &str, recipient: Membership) {
         if !self.clear_deliverable(digest) {
@@ -457,5 +520,26 @@ mod tests {
             act(&mut p, &bytes(RESCUE), true).0.reason,
             "duplicate_report_body"
         );
+    }
+    #[test]
+    fn solo_needle_credit_and_escape_complete_immediately_without_peers() {
+        let mut p = trapped();
+        let solo = [keys()[0]];
+        assert!(p.stage_needle_credit("claim".into(), &solo).is_err());
+        p.stage_needle_credit_for_round("claim".into(), &solo, true)
+            .unwrap();
+        p.needle_credit_delivered("claim", solo[0]);
+        assert!(p.actions.credit);
+
+        let stage_report = Report::parse(&bytes(ONE)).unwrap();
+        let stage_action = Action::parse(&stage_report, &bytes(ONE)).unwrap();
+        let staged = p.solo_needle_action(0, &stage_report, stage_action, Policy::Needle);
+        assert!(staged.accepted && !staged.forward);
+
+        let escape_report = Report::parse(&bytes(ZERO)).unwrap();
+        let escape_action = Action::parse(&escape_report, &bytes(ZERO)).unwrap();
+        let escaped = p.solo_needle_action(0, &escape_report, escape_action, Policy::Needle);
+        assert!(escaped.accepted && !escaped.forward);
+        assert!(p.trap.is_none() && !p.actions.credit && !p.delivery_pending());
     }
 }

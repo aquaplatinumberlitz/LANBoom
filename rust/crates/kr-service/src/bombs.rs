@@ -178,6 +178,7 @@ pub(crate) enum Placement {
 pub(crate) struct Admission {
     pub limits: Limits,
     pub cancel_on_map: bool,
+    pub solo: bool,
 }
 impl Ledger {
     pub fn begin(&mut self, round: u64) {
@@ -262,6 +263,7 @@ impl Ledger {
             Admission {
                 limits,
                 cancel_on_map: false,
+                solo: false,
             },
         )? {
             Ok(Placement::Allocated(ticket)) => Ok(Ok(ticket)),
@@ -337,7 +339,8 @@ impl Ledger {
             return Ok(Err(reason));
         }
         let recipients: BTreeSet<_> = roster.iter().copied().collect();
-        if !(2..=8).contains(&recipients.len()) || recipients.len() != roster.len() {
+        let min_recipients = if admission.solo { 1 } else { 2 };
+        if !(min_recipients..=8).contains(&recipients.len()) || recipients.len() != roster.len() {
             return Ok(Err("unsupported_roster"));
         }
         if admission.cancel_on_map {
@@ -1333,6 +1336,7 @@ mod tests {
                 maximum_power: 2,
             },
             cancel_on_map: true,
+            solo: false,
         };
         for serial in 1..=64 {
             let mut req = request(1);
@@ -1577,5 +1581,44 @@ mod tests {
         assert_eq!(new.id, 7);
         assert!(!ledger.delivered(&next, roster[3]));
         assert!(ledger.deliverable(&new, roster[3]));
+    }
+    #[test]
+    fn solo_admission_accepts_one_member_roster_while_default_rejects_it() {
+        let a = member(1, 11);
+        let roster = [a];
+        let mut ledger = Ledger::default();
+        ledger.begin(1);
+        let limits = Limits {
+            capacity: 1,
+            maximum_power: 2,
+        };
+        assert!(matches!(
+            ledger
+                .place_measured(1, a, 0, &request(1), &roster, limits)
+                .unwrap(),
+            Err("unsupported_roster")
+        ));
+        let ticket = match ledger
+            .admit(
+                1,
+                a,
+                0,
+                &request(1),
+                &roster,
+                Admission {
+                    limits,
+                    cancel_on_map: false,
+                    solo: true,
+                },
+            )
+            .unwrap()
+            .unwrap()
+        {
+            Placement::Allocated(ticket) => ticket,
+            Placement::Cancelled => panic!("unexpected cancellation"),
+        };
+        assert!(ledger.deliverable(&ticket, a));
+        assert!(ledger.delivered(&ticket, a));
+        assert!(!ledger.pending());
     }
 }
