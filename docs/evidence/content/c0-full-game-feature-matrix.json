@@ -1,0 +1,5527 @@
+{
+  "schema": "kre.c0-full-game-feature-matrix.v1",
+  "build": "KR 00967",
+  "task": "p463",
+  "source": "kr_static",
+  "status": "candidate",
+  "scope": "Kiểm kê toàn bộ mục Mode/Hệ thống trong bảng xếp loại, RTTI stage tên đơn và các bảng dispatch được chỉ định.",
+  "limit": "Không đo thêm runtime. Không chứng minh mọi nút, vết gọi gián tiếp, điều kiện mùa hoặc đường chạy bên ngoài bảng được quét.",
+  "review": "waived",
+  "input_sha256": {
+    "docs/content/classification.json": "dd8fab5738180bc6cf5e3e79d6c0227833805a8d3d6c353e17f28a94d02c08ba",
+    "docs/content/classification.md": "9d45f754c3423c489e1fdc472797e56e2f26ab4a03ca0c791d76628d5a879f0f",
+    "docs/content/client-tables/custom-maps.json": "55ea951efda4502860d4e2ff9de4218b93c70187a41e99a498bb5c48d529da7f",
+    "docs/content/client-tables/custom-tile-index-list.json": "f4bb1d6074f32c0c42ce24cc46be43d0c158f1b3804fda0c804f979ea4b9b2dc",
+    "docs/content/client-tables/custom-tile-list.json": "1c932640a67042d84b84a644606334f6b5208eb78ba368644c3a8a5ca2433fde",
+    "docs/content/client-tables/mon-action.json": "686f128c591bb7ed7d751b2274f9bfa0d3b8d5e786a78691a2e9ba7a6ae573aa",
+    "docs/content/client-tables/pet-random-table.json": "3cbce153ac03c686c6765fdef03c0ffa187cac6afe99aedf7205b7300d9a6721",
+    "docs/content/client-tables/pet-table.json": "57cc2924dbd6b9393e341341f3626930ccf6ebff48f23c19f4991bbfe8b88bc5",
+    "docs/content/client-tables/skill-tables.json": "a8e0d50017dd4277a97803ad6a0ad7d8f91e5002fae555ea002bbed26ab78fc5",
+    "docs/content/client-tables/stage-clear-event-npc.json": "ddb4650ad30b582ddd6f5fb28a84c56420961a8d1afb4f209cb68434e6e1f57d",
+    "docs/content/f1-full-mechanic-clusters.md": "9eb99ea1ccd765e7c1561225f082e37cb0b1affd0f7cc3679fe0e3794f5078c5",
+    "docs/content/f2-extended-modes-matrix.md": "0490d42e47929e838cc59223a307b1de476b54aa5184786014902b03f5948b49",
+    "docs/content/f2-f3-tile-grid-census.md": "3aaff06bd7c6953691f22b30d0a16b50002ce181637b613f646f26dd7bd0dc78",
+    "docs/content/f2-mode-catalog.md": "27adcfdfd271297d26f23c765b9b89b1ba3d4356f6d4485b121568ce88f9c90f",
+    "docs/content/f3-extended-pve-matrix.md": "8282edadc08e8ad179396455f89358a93222139cf2eedbc6914b48ec667ef93c",
+    "docs/content/f3-pve-catalog.md": "8baa5b96e70fd761203c46853a0e671040a33cdcc35a7aeb850dccf4e7368286",
+    "docs/content/f4-cosmetics-projection-spec.md": "5674e7c30637b3b46a697b5f350375f8bfbb22e47b12408a06ab91e48e418adb",
+    "docs/content/f4-powerups-boosters-spec.md": "75aa95e67ad6b637aac2c0f2747535123a0c05a97bccdaf78e74a4e9d22a138c",
+    "docs/content/f4-progression-rewards-catalog.md": "7145e29db51bcae74e45bdaecca923b756c37155e6fc2182ff813b4514597a44",
+    "docs/content/f5-extended-social-matrix.md": "7cf5e8e52aa5bc095f5e128b80e19e4a7b905edd4185883cba63d36c81ec54b0",
+    "docs/content/f5-social-catalog.md": "509f43e73485b0d45f880fd8c876b9f59fb96a554101d6d0097be14751a05981",
+    "docs/content/f6-events-catalog.md": "e427323fdee979b4c7fcc742bb6ae73701c29907500e325bd0ede1846c002f3a",
+    "docs/content/f6-events-policy.md": "5c1462132c3943cd0e70696d4042d26b408b66abac429ce552b1baebb2433a41",
+    "docs/content/f6-extended-events-spec.md": "23b998a23892441e300d4269f2e7a6276f5ac35d605d47bd751d2596b1d61016",
+    "docs/content/f7-custom-map-spec.md": "d2269c17b8c154e884d4adcf8c6adea4e07ceeeb610035f00590c3b29edc49c8",
+    "docs/evidence/content/f4-bc-spec-summary.json": "30f942e0acc085163cc949367166bcf8277e5a2e36e82cd3093dd9683b516848",
+    "docs/evidence/content/f4-ida-clusters.json": "1c1e00cd7faae64e1621df193ae344a1674879de18a1ea6e37881e8dc7867725",
+    "docs/evidence/content/f4a-own291-level-wine.json": "78ff47b15095d86fe534ad80b74da4dd1df097cdfe67833fb14a252bb6116d53",
+    "docs/evidence/content/f4a-progression-wine.json": "a640a40b8def649b5dad5e3014164f48d4a6c01312b2e166ca48079875af5888",
+    "docs/evidence/content/f4d-webshop-wine-e2e.json": "c9fcc1894c38f43f812fd0ef2ce748a49be81799b04e0b167a2e85799de0806b",
+    "docs/evidence/content/r14-wine-probe.json": "486b1096acc01b54888886090eb815143b28e457a854bd6f84d24316fd2e39cb",
+    "docs/evidence/content/r28-b1-mypage-inventory224-wine.json": "934b8740d678fa725cde7c87d0009c98824db3cd899f60aa520a181004e104ea",
+    "docs/evidence/content/r31-b1-equip-770-roundtrip-wine.json": "ac6577139b3acf48c9f74c590827226d865747980ed86964998d6fcd4b0fe3d9",
+    "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json": "9b4af023f710f663857481b3de620cb6822707555fc3840302d6078b6c5c4a21",
+    "docs/evidence/content/r34-b4-choco730-f6553-and-b3-pve-wine.json": "f62670fa9b084b79b05cd72981d7c2bbda581b3a06654449cc0254ca5f62a661",
+    "docs/evidence/content/r35-b3-coop-pve-full-lifecycle-result175-wine.json": "9b7bca26546f7fb19cdea312454943015b9fea657c87c370641ba30c8ae7b365",
+    "docs/evidence/content/r40-b1-room-cosmetics-106-wine.json": "b4052cf2e6c507ff75d0c2804f0f76e6b2b7581ed50343ed545916d805857394",
+    "docs/evidence/content/r41-b4-live-two-way-whisper-22-25-wine.json": "812f281ad4fac0b77276bda10ae6338f3fd46727b749eddfed6aa620defd85f6",
+    "docs/evidence/content/r42-b3-pve-boss-victory-175-wine.json": "9b9fa9844ce50d131927dc8ce1cd33be85432c5a1fbedb36411854fdd704a2c3",
+    "docs/protocol/auth-session.md": "f7382a2ef1ca52f5e8997cabc5a45d42df9531293b8a78a787e866827910c062",
+    "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md": "815c14734cf99e3040627d79d6fc442bfb095c697d1bd2d5df39a1b4786ad471",
+    "docs/protocol/bombs.md": "378cbe2cf5a186b5865ff82ce2167085076ba8c6cc753e79887b81f5d8296358",
+    "docs/protocol/bootstrap-codec.md": "f7b0e190eb630ee0e08d7c25045605946b14c5e248e043a694aaf23bcced5641",
+    "docs/protocol/f1-aux-opcodes-and-classc.md": "ddc93e2da901408f0e06bbe3003a7a64c8df52613ce6b15d6c9ddc7e8e0979f7",
+    "docs/protocol/f1e-dynamic-scripts.md": "1529ef2e5cb5df083d2f02f90bb855f81aaf6c7174655946ee573de4127bdb81",
+    "docs/protocol/f1e-remaining-families-wine.md": "d44b85a187f3dda021036ce3f658fc75cbdea3eda9d4f4291072ab2f46ef227d",
+    "docs/protocol/f2-f3-coop-room-start-gate-re.md": "e165f36b0f7294a112e4246fa6f8832a92a38fb2e2b2dc193668d852291d6e0a",
+    "docs/protocol/f2-f3-create-room-mode-wire-re.md": "c3cf87c891cebe948497363c3535ed1f63293f933aa03c4a383e8bfdd23a562d",
+    "docs/protocol/f2-f5-f3-ida-anchors.md": "6d93454653d28e766c63024a7401ac95d639485b4839e29a4ae2e7fcfadd2195",
+    "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md": "eee16f27ad4791709eee5e18553ac61edc9e97f0702a9ca3be480eea1b1dd3a5",
+    "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md": "4c605befe073ef5812b7d796bf58ba436fa83d4e0b38a3ca7c990bd15f5eb977",
+    "docs/protocol/f3-pve-start121-and-spawn-re.md": "068f1a0b1dd095e36e58c58b6e4c0750d3daf45318635b5c816efda3a2b07819",
+    "docs/protocol/f4-cosmetics-visual-projection-re.md": "bde90d320a8be60f8c291804c1900950ed68b2fd5d106f265f9f806bb3772985",
+    "docs/protocol/f4-inventory-cosmetics.md": "d3e2d80d9a5e0a62bceccc8c1c5d43608e1da6bbc85bce38b790e52998fa677d",
+    "docs/protocol/f4-mypage-equip-519-and-pet-428-re.md": "5253d5d69533aac87ca8675057132b10c971f98631adf8563bc41436d895e626",
+    "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md": "a179ffb6ae034105a8407e4c7d05eda77884a4b4df634c9783ac9c78aafdc13f",
+    "docs/protocol/f4-web-shop-backend.md": "07509a5b07a337d06cca8181c730545ad629be596672d8afceba6cba3fad49a6",
+    "docs/protocol/f5-plaza-and-messenger-wire-re.md": "5167eba65d71677fff2c072ff07a9285a49e2188eda8fb968ba5ae310ca33ba6",
+    "docs/protocol/f6-event-trigger-and-reward-wire-re.md": "67050af459b0f34521ea5ce46d75d41ee304b9caec06f7a66855c0cdeaf87e80",
+    "docs/protocol/f7-custommap-268-666-envelope-and-subtypes-re.md": "10165f114bea67eb2a1b680370006475a469ea645abaadedee62a588008d1531",
+    "docs/protocol/f7-custommap-room-load-and-sync-re.md": "fec5ad0ff1db446f337ba0efd65b4b9bacf7ae119f602f8538beb1db3af25ea5",
+    "docs/protocol/items-stats.md": "fd7a3ef12779fe82b56356b4d45dbfea5158709f0126f38c53bfad81feb5dc70",
+    "docs/protocol/life-results.md": "7d34bd21af46e6958d0deecc9f5ae0551e43f6fd5bd4e70b18c54d7a8f600a9b",
+    "docs/protocol/load-phase.md": "01645bfb198488b0a82bad27005a4618e0c205b3ad382e3799d2dc3f4cb0f91a",
+    "docs/protocol/lobby-profile.md": "d274a82e49934ba0efa68165c40be93e5eeb207792127a22f09aea1d366f23fb",
+    "docs/protocol/multiplayer-team.md": "7c61ebdcfac85b0b44e9d93addd065bbca6a03643d2325c3fd8e8a8da763117f",
+    "docs/protocol/r13-f2-coloring-zombie-and-b4-custommap-chat-wine.md": "d7d508edf11af143a4cca1ce951e728a422322d77bb35ceefd8ba6cd5eb544f6",
+    "docs/protocol/r14-b4-custommap666-chat-and-f2-mode6-36-wine.md": "d5e2810bf7e844b2043b8e518ab25ea8de4f20d5726446e9008aed4aa3e10ec3",
+    "docs/protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md": "234ad74f9c1bd36d41261b25fc895f0a8fafa93675ce38950ec97e9dc926fae9",
+    "docs/protocol/r16-b4-lobbychat-clover148-and-f2-rabbit-superfighter-wine.md": "dfe66eb1c15df0aadb2c3ea1dca214e510bea034d42d91f25e16c46a18ff0389",
+    "docs/protocol/r17-f2-superfighter-rescueet-gumiho-and-b4-tabs-wine.md": "5f174b9086ef8ecca1b0296e0025690ecd97375f8709bb87f513c915897f2a3c",
+    "docs/protocol/r18-f2-rescueet-hamster-snowy-and-b4-search-wine.md": "65ede9d629549fe7c9742344df33082e766ec1f055fef37ed7b85f5ba023c209",
+    "docs/protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md": "2cca04596cca1831881bbd434f68a86dd9fd0893d1d561ae0f1c67f78f7b9858",
+    "docs/protocol/r20-f2-zzolman-popcade-and-f3-monpen-monturtle-wine.md": "86dc8e73f7124f2008266abf456197d58e37f1740bf99fe17a1f7c8b8ae3c1ce",
+    "docs/protocol/r27-b1-shop-buy-506-wine.md": "eb95796d5cd24ce9f2bdbfe371e565da262775313cad6ea46f5036d2f110e984",
+    "docs/protocol/r29-b2-baseball03-wine.md": "e5c7756994eae31872d6ff2ef20403a6e8003eac7806be5ac693c2582f55f156",
+    "docs/protocol/r32-b2-kart02-and-b3-mongolem01-wine.md": "01a2adafd28d1ebe72d24bd42f244f986b65990e4bc2c61da23c62e7577f791a",
+    "docs/protocol/r33-b2-bula00-17of17-complete-wine.md": "1e1a76b51b5825af707c9dffe29a17cadf89d3bea0ef33b7221c12ca2aafbdbf",
+    "docs/protocol/r34-b4-choco730-f6553-and-b3-pve-wine.md": "51d905e75353e89e7bce39609c860488a2a74cb45a8a1997e27783862b41c41a",
+    "docs/protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md": "b1e4249e91ad116c57799a7209e9f1f20fc494fa9fe5825c8de0045810e68adb",
+    "docs/protocol/r37-b4-lobby69-and-custommap-004e4290-wine.md": "a7a81a852bf2edf70d4ccdce773254608e9fdd3cc2241be0b8170f5043aa7f57",
+    "docs/protocol/r40-b1-room-cosmetics-106-wine.md": "9868fe791a6e2ad7b8d07d2d71ba5652c652370dedc647b52524ba6e862c82ab",
+    "docs/protocol/r41-b4-live-two-way-whisper-22-25-wine.md": "023e54fc047234c2c14c7b13512c52b82074bd00d2c646970b1fa5a06f6c7215",
+    "docs/protocol/r42-b3-pve-boss-victory-175-wine.md": "02d241cb084e2a8b3bbb5e3948b9072c6d02de91be2dac5b0fb32a4b9c16fc69",
+    "docs/protocol/room-membership.md": "7ea884599b6895639d3ac662cf46485727fd07048fd5b72dd7798e5a702d89ac",
+    "docs/protocol/terrain.md": "205b9ab10b11b581e2374672ac2aa85fa399f9c331ba9b034c2ff92eb28a2a39",
+    "docs/protocol/vehicles.md": "77d9533abf44ff4fcc09d615b3dd71e2c74692c7884bad27027ca1bf81df3583"
+  },
+  "catalog_row_counts": {
+    "character": 67,
+    "item": 78,
+    "map": 333,
+    "mode": 32,
+    "ship": 28,
+    "system": 90
+  },
+  "coverage_counts": {
+    "C1": 13,
+    "C2": 9,
+    "C3": 9,
+    "C4": 9,
+    "C5": 10,
+    "dormant_or_excluded_in_00967": 14,
+    "live_verified": 32
+  },
+  "pe_scan_sha256": "5163cad708ab4043875ecc9327584da6bb03f4b60114945a8dfe8bb5180e6cd5",
+  "pe_scan": {
+    "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+    "image_base": "0x400000",
+    "stage_trampoline": {
+      "site_va": "0x125D29A",
+      "target_va": "0x205DA52",
+      "target_has_file_bytes": false
+    },
+    "stage_calls": {
+      "1": {
+        "0x125D366": "0x10EF0D0",
+        "0x125D3B8": "0x10FA3D0"
+      },
+      "3": {
+        "0x125D40D": "0xD5CE40"
+      },
+      "10": {
+        "0x125D462": "0x1108960"
+      },
+      "11": {
+        "0x125D53F": "0x826F70",
+        "0x125D594": "0xD9F3F0",
+        "0x125D5F8": "0x79BB10",
+        "0x125D64A": "0xD9F3F0",
+        "0x125D69C": "0xD9F3F0"
+      },
+      "12": {
+        "0x125D6D4": "0x125E330"
+      },
+      "13": {
+        "0x125D6FA": "0x125E240"
+      },
+      "14": {
+        "0x125D725": "0x106DF70"
+      },
+      "16": {
+        "0x125D77A": "0xD556A0"
+      },
+      "17": {
+        "0x125D7E1": "0x10DF8A0"
+      },
+      "19": {
+        "0x125D857": "0x111AA20"
+      },
+      "20": {
+        "0x125D8CD": "0x1129180"
+      },
+      "21": {
+        "0x125D943": "0x11543A0"
+      },
+      "23": {
+        "0x125D9A7": "0x98C340"
+      }
+    },
+    "tables": [
+      {
+        "table": "stage",
+        "dispatcher_va": "0x125D190",
+        "jump_va": "0x125D330",
+        "pointer_table_va": "0x125DB44",
+        "selector_table_va": "0x125DB7C",
+        "first": 1,
+        "last": 23,
+        "default_va": "0x125D9E0",
+        "cases": {
+          "1": "0x125D337",
+          "3": "0x125D3ED",
+          "10": "0x125D442",
+          "11": "0x125D497",
+          "12": "0x125D6D1",
+          "13": "0x125D6DF",
+          "14": "0x125D705",
+          "16": "0x125D75A",
+          "17": "0x125D7B8",
+          "19": "0x125D81F",
+          "20": "0x125D895",
+          "21": "0x125D90B",
+          "23": "0x125D97E"
+        }
+      },
+      {
+        "table": "base",
+        "dispatcher_va": "0xD68C90",
+        "jump_va": "0xD68CF1",
+        "pointer_table_va": "0xD6B974",
+        "selector_table_va": "0xD6BCFC",
+        "first": 2,
+        "last": 747,
+        "default_va": "0xD6B64C",
+        "cases": {
+          "2": "0xD68CF8",
+          "12": "0xD68D0A",
+          "13": "0xD693C9",
+          "14": "0xD69208",
+          "16": "0xD69234",
+          "17": "0xD68D88",
+          "18": "0xD68E8D",
+          "20": "0xD68DAC",
+          "21": "0xD68D1C",
+          "22": "0xD68DE2",
+          "23": "0xD6903B",
+          "24": "0xD68D52",
+          "32": "0xD69158",
+          "35": "0xD6AFD3",
+          "41": "0xD6933D",
+          "43": "0xD68D2E",
+          "45": "0xD6935D",
+          "51": "0xD69024",
+          "59": "0xD691AE",
+          "60": "0xD6B0BD",
+          "62": "0xD6B117",
+          "64": "0xD68F23",
+          "65": "0xD690B9",
+          "67": "0xD68EE3",
+          "69": "0xD68EB1",
+          "78": "0xD68D76",
+          "79": "0xD68D64",
+          "81": "0xD6A3BC",
+          "83": "0xD6A3F4",
+          "94": "0xD69266",
+          "103": "0xD69381",
+          "134": "0xD690DD",
+          "135": "0xD690CB",
+          "136": "0xD690EF",
+          "137": "0xD69134",
+          "216": "0xD69393",
+          "217": "0xD69307",
+          "219": "0xD693B7",
+          "224": "0xD68FA9",
+          "225": "0xD68FBB",
+          "226": "0xD68FCD",
+          "227": "0xD6B244",
+          "228": "0xD6917C",
+          "230": "0xD69012",
+          "231": "0xD68F43",
+          "235": "0xD69095",
+          "238": "0xD69278",
+          "239": "0xD69298",
+          "240": "0xD692B8",
+          "241": "0xD6905F",
+          "243": "0xD69146",
+          "245": "0xD6AC9C",
+          "246": "0xD69071",
+          "257": "0xD6A19E",
+          "258": "0xD69254",
+          "261": "0xD69319",
+          "263": "0xD6936F",
+          "265": "0xD68F03",
+          "273": "0xD693E9",
+          "274": "0xD69B39",
+          "277": "0xD6A2CD",
+          "279": "0xD6A10E",
+          "280": "0xD6A14E",
+          "281": "0xD6A16E",
+          "282": "0xD6A12E",
+          "283": "0xD6A1BE",
+          "284": "0xD6A1EE",
+          "285": "0xD6A236",
+          "286": "0xD6A248",
+          "287": "0xD6A25A",
+          "288": "0xD6A26C",
+          "289": "0xD6A27E",
+          "291": "0xD68ED1",
+          "294": "0xD6AF8E",
+          "295": "0xD6AFA0",
+          "296": "0xD6A290",
+          "299": "0xD6A794",
+          "303": "0xD6918A",
+          "304": "0xD6919C",
+          "305": "0xD690A7",
+          "309": "0xD6ABBD",
+          "311": "0xD6AF7C",
+          "313": "0xD6AB2D",
+          "314": "0xD6AB3F",
+          "315": "0xD6AB51",
+          "316": "0xD6AB63",
+          "317": "0xD6AF10",
+          "318": "0xD6AB99",
+          "319": "0xD6ABAB",
+          "328": "0xD6AFB2",
+          "335": "0xD6B29E",
+          "336": "0xD6B2F3",
+          "337": "0xD6B305",
+          "338": "0xD6B317",
+          "339": "0xD6B329",
+          "342": "0xD6B33B",
+          "343": "0xD6B34D",
+          "346": "0xD6B35F",
+          "347": "0xD6B371",
+          "349": "0xD6B383",
+          "361": "0xD6A98A",
+          "362": "0xD6A84D",
+          "363": "0xD6A9AE",
+          "364": "0xD6AAF7",
+          "375": "0xD6AB1B",
+          "377": "0xD6ABF3",
+          "378": "0xD6AC05",
+          "380": "0xD6AC17",
+          "386": "0xD6AC5C",
+          "387": "0xD6AC7C",
+          "388": "0xD6ACAE",
+          "389": "0xD6ACC0",
+          "395": "0xD6ACF6",
+          "396": "0xD6AD08",
+          "397": "0xD6AD1A",
+          "399": "0xD6AD3E",
+          "400": "0xD6AD50",
+          "401": "0xD6ADCE",
+          "402": "0xD6ADE0",
+          "403": "0xD6ADF2",
+          "404": "0xD6AE24",
+          "405": "0xD6AE5C",
+          "406": "0xD68F55",
+          "407": "0xD68F67",
+          "408": "0xD6ADAA",
+          "409": "0xD6ADBC",
+          "410": "0xD6AD62",
+          "411": "0xD6AD74",
+          "412": "0xD6AD86",
+          "413": "0xD6AD98",
+          "414": "0xD6AEDA",
+          "416": "0xD6AEEC",
+          "417": "0xD6AEFE",
+          "418": "0xD6AF22",
+          "419": "0xD6AF34",
+          "422": "0xD6AF46",
+          "424": "0xD6B4B8",
+          "432": "0xD6B099",
+          "433": "0xD6AF6A",
+          "437": "0xD6A2DF",
+          "449": "0xD6A2F1",
+          "452": "0xD68F88",
+          "461": "0xD6A362",
+          "467": "0xD6B2B0",
+          "469": "0xD6A339",
+          "474": "0xD6A315",
+          "478": "0xD6A327",
+          "480": "0xD6B2C1",
+          "481": "0xD6B2D3",
+          "487": "0xD6A74C",
+          "490": "0xD6A5F9",
+          "491": "0xD6A628",
+          "492": "0xD6A657",
+          "493": "0xD6A686",
+          "494": "0xD6A578",
+          "527": "0xD6A374",
+          "528": "0xD6A398",
+          "529": "0xD6A386",
+          "530": "0xD6A3AA",
+          "536": "0xD68DBE",
+          "543": "0xD6AA05",
+          "544": "0xD69113",
+          "545": "0xD6ABCF",
+          "546": "0xD6ABE1",
+          "550": "0xD6ACD2",
+          "554": "0xD69101",
+          "557": "0xD6ACE4",
+          "563": "0xD68FEE",
+          "564": "0xD69000",
+          "565": "0xD692D8",
+          "573": "0xD6AE12",
+          "575": "0xD6AF58",
+          "585": "0xD6A99C",
+          "587": "0xD6AFE5",
+          "588": "0xD6AFF7",
+          "589": "0xD6B009",
+          "590": "0xD6B01B",
+          "591": "0xD6B02D",
+          "592": "0xD6B03F",
+          "593": "0xD6B051",
+          "594": "0xD6B063",
+          "595": "0xD6B075",
+          "596": "0xD6B087",
+          "602": "0xD6AD2C",
+          "603": "0xD6B0CF",
+          "604": "0xD6B0E1",
+          "605": "0xD6B0F3",
+          "608": "0xD6B105",
+          "610": "0xD6B16C",
+          "611": "0xD6B226",
+          "615": "0xD6B19E",
+          "616": "0xD6B1BE",
+          "622": "0xD6B17E",
+          "633": "0xD6B1DE",
+          "635": "0xD6B202",
+          "638": "0xD6B268",
+          "639": "0xD6B28C",
+          "640": "0xD6B27A",
+          "654": "0xD6B4DC",
+          "671": "0xD691C0",
+          "674": "0xD6B59F",
+          "676": "0xD6B395",
+          "677": "0xD6B3A7",
+          "678": "0xD6B3B9",
+          "679": "0xD6B3CB",
+          "683": "0xD6A53D",
+          "684": "0xD6B3DD",
+          "687": "0xD6A54F",
+          "700": "0xD6B494",
+          "701": "0xD6B44C",
+          "702": "0xD6B470",
+          "706": "0xD6B404",
+          "707": "0xD6B428",
+          "715": "0xD6B4EE",
+          "716": "0xD6B500",
+          "717": "0xD6B512",
+          "718": "0xD6B53B",
+          "719": "0xD68D40",
+          "720": "0xD6B564",
+          "721": "0xD6B58D",
+          "735": "0xD6B5C0",
+          "744": "0xD6AB75",
+          "745": "0xD6AB87",
+          "746": "0xD6B5F5",
+          "747": "0xD6B63F"
+        }
+      },
+      {
+        "table": "prepare",
+        "dispatcher_va": "0xDC51F0",
+        "jump_va": "0xDC5259",
+        "pointer_table_va": "0xDC5618",
+        "selector_table_va": "0xDC5680",
+        "first": 97,
+        "last": 334,
+        "default_va": "0xDC55B8",
+        "cases": {
+          "97": "0xDC54A7",
+          "110": "0xDC52D6",
+          "111": "0xDC52E8",
+          "113": "0xDC52FA",
+          "114": "0xDC5318",
+          "115": "0xDC5336",
+          "117": "0xDC52C4",
+          "118": "0xDC53BD",
+          "119": "0xDC53CF",
+          "120": "0xDC5354",
+          "121": "0xDC5366",
+          "122": "0xDC53E1",
+          "123": "0xDC53F3",
+          "124": "0xDC5405",
+          "125": "0xDC5417",
+          "126": "0xDC543B",
+          "127": "0xDC544D",
+          "130": "0xDC545F",
+          "131": "0xDC5471",
+          "138": "0xDC5483",
+          "195": "0xDC52B2",
+          "215": "0xDC54B9",
+          "260": "0xDC5429",
+          "297": "0xDC54CB",
+          "334": "0xDC558B"
+        }
+      },
+      {
+        "table": "prepare",
+        "dispatcher_va": "0xDC51F0",
+        "jump_va": "0xDC5299",
+        "pointer_table_va": "0xDC5770",
+        "selector_table_va": "0xDC57A0",
+        "first": 425,
+        "last": 664,
+        "default_va": "0xDC55B8",
+        "cases": {
+          "425": "0xDC5558",
+          "434": "0xDC556A",
+          "435": "0xDC557C",
+          "437": "0xDC54DD",
+          "528": "0xDC5513",
+          "529": "0xDC54EF",
+          "530": "0xDC5501",
+          "531": "0xDC5525",
+          "568": "0xDC5537",
+          "582": "0xDC5378",
+          "664": "0xDC55A9"
+        }
+      },
+      {
+        "table": "room_base",
+        "dispatcher_va": "0xD5F5A0",
+        "jump_va": "0xD5F616",
+        "pointer_table_va": "0xD5F760",
+        "selector_table_va": "0xD5F774",
+        "first": 107,
+        "last": 150,
+        "default_va": "0xD5F740",
+        "cases": {
+          "107": "0xD5F675",
+          "108": "0xD5F693",
+          "109": "0xD5F6B1",
+          "150": "0xD5F6ED"
+        }
+      },
+      {
+        "table": "game",
+        "dispatcher_va": "0xE5D3A0",
+        "jump_va": "0xE5D409",
+        "pointer_table_va": "0xE5DDC4",
+        "selector_table_va": "0xE5DE9C",
+        "first": 20,
+        "last": 274,
+        "default_va": "0xE5DCA9",
+        "cases": {
+          "20": "0xE5D8E3",
+          "25": "0xE5D8BB",
+          "84": "0xE5DC34",
+          "110": "0xE5D498",
+          "111": "0xE5DBFE",
+          "123": "0xE5D47A",
+          "132": "0xE5D691",
+          "139": "0xE5D6D9",
+          "140": "0xE5D6FD",
+          "141": "0xE5D70F",
+          "142": "0xE5D6EB",
+          "152": "0xE5D4BC",
+          "153": "0xE5D4CE",
+          "154": "0xE5D4F2",
+          "155": "0xE5D777",
+          "156": "0xE5D789",
+          "157": "0xE5D4AA",
+          "158": "0xE5D55E",
+          "159": "0xE5D516",
+          "160": "0xE5D528",
+          "162": "0xE5D53A",
+          "164": "0xE5D54C",
+          "165": "0xE5D570",
+          "166": "0xE5D584",
+          "167": "0xE5D592",
+          "168": "0xE5D5A4",
+          "170": "0xE5D5B6",
+          "171": "0xE5D5DA",
+          "172": "0xE5D5EC",
+          "173": "0xE5D5FE",
+          "175": "0xE5D67F",
+          "176": "0xE5D807",
+          "177": "0xE5DACF",
+          "178": "0xE5D819",
+          "180": "0xE5D610",
+          "181": "0xE5D649",
+          "183": "0xE5D65B",
+          "184": "0xE5D66D",
+          "185": "0xE5D765",
+          "191": "0xE5D5C8",
+          "196": "0xE5D741",
+          "197": "0xE5D79B",
+          "198": "0xE5D7AD",
+          "199": "0xE5D7F5",
+          "200": "0xE5D82B",
+          "201": "0xE5D83D",
+          "209": "0xE5D861",
+          "210": "0xE5D84F",
+          "215": "0xE5D8E8",
+          "220": "0xE5D6A3",
+          "221": "0xE5D6C7",
+          "222": "0xE5D6B5",
+          "274": "0xE5DAAB"
+        }
+      },
+      {
+        "table": "game",
+        "dispatcher_va": "0xE5D3A0",
+        "jump_va": "0xE5D449",
+        "pointer_table_va": "0xE5DF9C",
+        "selector_table_va": "0xE5DFFC",
+        "first": 312,
+        "last": 533,
+        "default_va": "0xE5DCA9",
+        "cases": {
+          "312": "0xE5D90C",
+          "320": "0xE5D91E",
+          "321": "0xE5D9AE",
+          "322": "0xE5D9E4",
+          "323": "0xE5D9F6",
+          "324": "0xE5DA08",
+          "334": "0xE5DC22",
+          "350": "0xE5D885",
+          "355": "0xE5DC61",
+          "358": "0xE5D9D2",
+          "381": "0xE5D930",
+          "383": "0xE5D942",
+          "384": "0xE5D954",
+          "385": "0xE5D897",
+          "391": "0xE5DA2C",
+          "392": "0xE5D873",
+          "421": "0xE5D8A9",
+          "423": "0xE5D71D",
+          "425": "0xE5DB3B",
+          "426": "0xE5DB4D",
+          "427": "0xE5DB5F",
+          "532": "0xE5D4E0",
+          "533": "0xE5D504"
+        }
+      },
+      {
+        "table": "game",
+        "dispatcher_va": "0xE5D3A0",
+        "jump_va": "0xE5D473",
+        "pointer_table_va": "0xE5E0DC",
+        "selector_table_va": "0xE5E150",
+        "first": 548,
+        "last": 732,
+        "default_va": "0xE5DCA9",
+        "cases": {
+          "548": "0xE5D978",
+          "549": "0xE5D98A",
+          "553": "0xE5D99C",
+          "556": "0xE5DA1A",
+          "559": "0xE5DA68",
+          "561": "0xE5D7E3",
+          "562": "0xE5D7D1",
+          "566": "0xE5DABD",
+          "568": "0xE5DAF3",
+          "569": "0xE5DAE1",
+          "574": "0xE5DB05",
+          "576": "0xE5DB17",
+          "577": "0xE5DB29",
+          "581": "0xE5DB71",
+          "582": "0xE5DB83",
+          "584": "0xE5DBC8",
+          "597": "0xE5DBDA",
+          "598": "0xE5D9C0",
+          "599": "0xE5DBEC",
+          "600": "0xE5D753",
+          "601": "0xE5D7BF",
+          "607": "0xE5DC10",
+          "662": "0xE5DC73",
+          "664": "0xE5DC97",
+          "686": "0xE5DC43",
+          "705": "0xE5DC52",
+          "714": "0xE5D72F",
+          "732": "0xE5DC85"
+        }
+      },
+      {
+        "table": "plaza",
+        "dispatcher_va": "0x82A530",
+        "jump_va": "0x82A584",
+        "pointer_table_va": "0x82ABC4",
+        "selector_table_va": "0x82ABE4",
+        "first": 26,
+        "last": 275,
+        "default_va": "0x82A9E9",
+        "cases": {
+          "26": "0x82A878",
+          "27": "0x82A8A0",
+          "32": "0x82A85A",
+          "82": "0x82A6C6",
+          "241": "0x82A5D0",
+          "272": "0x82A9B6",
+          "275": "0x82A9D7"
+        }
+      },
+      {
+        "table": "plaza",
+        "dispatcher_va": "0x82A530",
+        "jump_va": "0x82A5C4",
+        "pointer_table_va": "0x82ACE0",
+        "selector_table_va": "0x82AD90",
+        "first": 421,
+        "last": 658,
+        "default_va": "0x82A9E9",
+        "cases": {
+          "421": "0x82A80A",
+          "447": "0x82A992",
+          "454": "0x82A9A4",
+          "495": "0x82A600",
+          "496": "0x82A612",
+          "498": "0x82A624",
+          "499": "0x82A648",
+          "500": "0x82A65A",
+          "501": "0x82A66C",
+          "502": "0x82A67E",
+          "503": "0x82A690",
+          "504": "0x82A6A2",
+          "505": "0x82A6B4",
+          "506": "0x82A6D8",
+          "507": "0x82A6EA",
+          "508": "0x82A720",
+          "509": "0x82A70E",
+          "510": "0x82A744",
+          "511": "0x82A756",
+          "512": "0x82A768",
+          "513": "0x82A77A",
+          "514": "0x82A78C",
+          "515": "0x82A79E",
+          "516": "0x82A7B0",
+          "517": "0x82A7D4",
+          "518": "0x82A7C2",
+          "521": "0x82A6FC",
+          "522": "0x82A732",
+          "525": "0x82A836",
+          "536": "0x82A5E2",
+          "537": "0x82A7E6",
+          "538": "0x82A7F8",
+          "605": "0x82A8C8",
+          "643": "0x82A848",
+          "644": "0x82A636",
+          "645": "0x82A8DA",
+          "646": "0x82A8EC",
+          "647": "0x82A8FE",
+          "648": "0x82A910",
+          "655": "0x82A922",
+          "656": "0x82A93F",
+          "657": "0x82A95D",
+          "658": "0x82A978"
+        }
+      },
+      {
+        "table": "shop",
+        "dispatcher_va": "0x1072B10",
+        "jump_va": "0x1072B7C",
+        "pointer_table_va": "0x1072F54",
+        "selector_table_va": "0x1072F80",
+        "first": 76,
+        "last": 264,
+        "default_va": "0x1072F29",
+        "cases": {
+          "76": "0x1072EED",
+          "103": "0x1072BEA",
+          "107": "0x1072C0E",
+          "124": "0x1072BFC",
+          "215": "0x1072ECF",
+          "229": "0x1072C96",
+          "232": "0x1072C20",
+          "236": "0x1072DDF",
+          "237": "0x1072DFD",
+          "264": "0x1072E1B"
+        }
+      },
+      {
+        "table": "shop",
+        "dispatcher_va": "0x1072B10",
+        "jump_va": "0x1072BB9",
+        "pointer_table_va": "0x1073040",
+        "selector_table_va": "0x1073054",
+        "first": 380,
+        "last": 447,
+        "default_va": "0x1072F29",
+        "cases": {
+          "380": "0x1072E7D",
+          "398": "0x1072EDE",
+          "446": "0x1072E2D",
+          "447": "0x1072E3F"
+        }
+      },
+      {
+        "table": "shop",
+        "dispatcher_va": "0x1072B10",
+        "jump_va": "0x1072BE3",
+        "pointer_table_va": "0x1073098",
+        "selector_table_va": "0x10730AC",
+        "first": 534,
+        "last": 711,
+        "default_va": "0x1072F29",
+        "cases": {
+          "534": "0x1072E63",
+          "675": "0x1072F0B",
+          "708": "0x1072DCD",
+          "711": "0x1072F1A"
+        }
+      },
+      {
+        "table": "custom_map",
+        "dispatcher_va": "0x5A3BF0",
+        "jump_va": "0x5A3C44",
+        "pointer_table_va": "0x5A3D8C",
+        "selector_table_va": null,
+        "first": 19,
+        "last": 38,
+        "default_va": "0x5A3D84",
+        "cases": {
+          "19": "0x5A3C4B",
+          "20": "0x5A3C5D",
+          "21": "0x5A3CED",
+          "22": "0x5A3D59",
+          "23": "0x5A3C6F",
+          "24": "0x5A3C81",
+          "25": "0x5A3CA5",
+          "26": "0x5A3CC9",
+          "27": "0x5A3CB7",
+          "28": "0x5A3CDB",
+          "29": "0x5A3CFF",
+          "30": "0x5A3C93",
+          "32": "0x5A3D68",
+          "33": "0x5A3D1D",
+          "34": "0x5A3D2C",
+          "35": "0x5A3D77",
+          "36": "0x5A3D3B",
+          "37": "0x5A3D0E",
+          "38": "0x5A3D4A"
+        }
+      },
+      {
+        "table": "choco",
+        "dispatcher_va": "0x98A4E0",
+        "jump_va": "0x98A52B",
+        "pointer_table_va": "0x98A5B4",
+        "selector_table_va": null,
+        "first": 0,
+        "last": 7,
+        "default_va": "0x98A5AA",
+        "cases": {
+          "0": "0x98A532",
+          "1": "0x98A542",
+          "2": "0x98A54E",
+          "3": "0x98A55A",
+          "4": "0x98A56A",
+          "5": "0x98A57A",
+          "6": "0x98A58A",
+          "7": "0x98A59A"
+        }
+      }
+    ],
+    "direct_cases": [
+      {
+        "table": "room_base",
+        "dispatcher_va": "0xD5F5A0",
+        "compare_va": "0xD5F5C4",
+        "opcode": 106,
+        "case_va": "0xD5F645"
+      },
+      {
+        "table": "room_base",
+        "dispatcher_va": "0xD5F5A0",
+        "compare_va": "0xD5F637",
+        "opcode": 428,
+        "case_va": "0xD5F663"
+      },
+      {
+        "table": "prepare",
+        "dispatcher_va": "0xDC51F0",
+        "compare_va": "0xDC522C",
+        "opcode": 398,
+        "case_va": "0xDC5546"
+      },
+      {
+        "table": "prepare",
+        "dispatcher_va": "0xDC51F0",
+        "compare_va": "0xDC5269",
+        "opcode": 705,
+        "case_va": "0xDC559A"
+      },
+      {
+        "table": "prepare",
+        "dispatcher_va": "0xDC51F0",
+        "compare_va": "0xDC52A0",
+        "opcode": 714,
+        "case_va": "0xDC5495"
+      },
+      {
+        "table": "shop",
+        "dispatcher_va": "0x1072B10",
+        "compare_va": "0x1072B4F",
+        "opcode": 345,
+        "case_va": "0x1072EFC"
+      },
+      {
+        "table": "shop",
+        "dispatcher_va": "0x1072B10",
+        "compare_va": "0x1072B8C",
+        "opcode": 529,
+        "case_va": "0x1072E51"
+      },
+      {
+        "table": "custom_map",
+        "dispatcher_va": "0x5A3BF0",
+        "compare_va": "0x5A3C08",
+        "opcode": 666,
+        "case_va": "0x5A3C18"
+      },
+      {
+        "table": "choco",
+        "dispatcher_va": "0x98A4E0",
+        "compare_va": "0x98A4F8",
+        "opcode": 730,
+        "case_va": "0x98A508"
+      }
+    ],
+    "rtti_descriptor_names": 2234,
+    "stages": {
+      "CChatStage": {
+        "feature": "team_chat",
+        "type_descriptor_vas": [
+          "0x19AC3E0"
+        ]
+      },
+      "CChattingStage": {
+        "feature": "team_chat",
+        "type_descriptor_vas": [
+          "0x19C7FC4"
+        ]
+      },
+      "CCreditStage": {
+        "feature": "login",
+        "type_descriptor_vas": [
+          "0x19C7FE4"
+        ]
+      },
+      "CCustomMapStage": {
+        "feature": "custom_map",
+        "type_descriptor_vas": [
+          "0x19BF19C"
+        ]
+      },
+      "CExchangeStage": {
+        "feature": "trade_chat",
+        "type_descriptor_vas": [
+          "0x19CED1C"
+        ]
+      },
+      "CGameStage": {
+        "feature": "battle",
+        "type_descriptor_vas": [
+          "0x19BB4A4"
+        ]
+      },
+      "CHiddenCatchGameStage": {
+        "feature": "hidden_catch",
+        "type_descriptor_vas": [
+          "0x19BB480"
+        ]
+      },
+      "CHiddenCatchPrepareStage": {
+        "feature": "hidden_catch",
+        "type_descriptor_vas": [
+          "0x19BAF84"
+        ]
+      },
+      "CHiddenCatchSinglePrepareStage": {
+        "feature": "hidden_catch",
+        "type_descriptor_vas": [
+          "0x19BBFA8"
+        ]
+      },
+      "CLobbySquareStage": {
+        "feature": "plaza",
+        "type_descriptor_vas": [
+          "0x19AD0C8"
+        ]
+      },
+      "CLobbyStage": {
+        "feature": "lobby",
+        "type_descriptor_vas": [
+          "0x19BC73C"
+        ]
+      },
+      "CLobbyStageWithSquareUI": {
+        "feature": "lobby",
+        "type_descriptor_vas": [
+          "0x19BC714"
+        ]
+      },
+      "CLoginStage": {
+        "feature": "login",
+        "type_descriptor_vas": [
+          "0x19CEEB8"
+        ]
+      },
+      "CLoginStageChina": {
+        "feature": "login",
+        "type_descriptor_vas": [
+          "0x19CEE98"
+        ]
+      },
+      "CMagicBookMarketStage": {
+        "feature": "spell_market",
+        "type_descriptor_vas": [
+          "0x19CF290"
+        ]
+      },
+      "CPreparePlayStage": {
+        "feature": "lobby",
+        "type_descriptor_vas": [
+          "0x19BD0A8"
+        ]
+      },
+      "CPrepareStage": {
+        "feature": "lobby",
+        "type_descriptor_vas": [
+          "0x19BD0C8"
+        ]
+      },
+      "CSelectServerStage": {
+        "feature": "login",
+        "type_descriptor_vas": [
+          "0x19CEEF8"
+        ]
+      },
+      "CSessionStage": {
+        "feature": "login",
+        "type_descriptor_vas": [
+          "0x19BAFC8"
+        ]
+      },
+      "CShopStageNew": {
+        "feature": "shop",
+        "type_descriptor_vas": [
+          "0x19AD300"
+        ]
+      },
+      "CSlotStage": {
+        "feature": "lobby",
+        "type_descriptor_vas": [
+          "0x19BAFAC"
+        ]
+      },
+      "CSquareStage": {
+        "feature": "plaza",
+        "type_descriptor_vas": [
+          "0x19CF060"
+        ]
+      },
+      "CStage": {
+        "feature": "lobby",
+        "type_descriptor_vas": [
+          "0x19BAFE4"
+        ]
+      },
+      "CTakeCareOfEventWidgetForLobbyStage": {
+        "feature": "take_care",
+        "type_descriptor_vas": [
+          "0x19C7D64"
+        ]
+      },
+      "CTakeCareOfEventWidgetForPrepareStage": {
+        "feature": "take_care",
+        "type_descriptor_vas": [
+          "0x19C7D98"
+        ]
+      },
+      "CUserMarketStage": {
+        "feature": "player_market",
+        "type_descriptor_vas": [
+          "0x19CEF60"
+        ]
+      }
+    },
+    "probes": {
+      "!AIBattleCannotCloseSlot": {
+        "count": 1,
+        "vas": [
+          "0x1768C10"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xDEC7C4"
+        ]
+      },
+      "!AIBattleCannotOpenSlot": {
+        "count": 1,
+        "vas": [
+          "0x1768C28"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xDEC8C0"
+        ]
+      },
+      "!BannedByLeader": {
+        "count": 1,
+        "vas": [
+          "0x17050DC"
+        ],
+        "ref_count": 4,
+        "ref_vas": [
+          "0x6E64DF",
+          "0xD56D9A",
+          "0xDC646C",
+          "0x10E18A2"
+        ]
+      },
+      "~Bingo": {
+        "count": 0,
+        "vas": []
+      },
+      "~Bz": {
+        "count": 0,
+        "vas": []
+      },
+      "@CAIBattleComponent": {
+        "count": 1,
+        "vas": [
+          "0x19B92C0"
+        ]
+      },
+      "@CAIBattleSeason2LevelUpDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C5E60"
+        ]
+      },
+      "!CAPass/CAPassQuestBtn": {
+        "count": 1,
+        "vas": [
+          "0x175B6F0"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xCE7F23"
+        ]
+      },
+      "@CBigBattleRankingWnd": {
+        "count": 1,
+        "vas": [
+          "0x19BE8A0"
+        ]
+      },
+      "@CCAItemCollectionDlg": {
+        "count": 1,
+        "vas": [
+          "0x19BE8E8"
+        ]
+      },
+      "@CCAItemCollectionMgr": {
+        "count": 1,
+        "vas": [
+          "0x19BE970"
+        ]
+      },
+      "@CCAPassMgr": {
+        "count": 1,
+        "vas": [
+          "0x19BED84"
+        ]
+      },
+      "!CCAPassMgr::__OnUpdateCAPassConfig": {
+        "count": 1,
+        "vas": [
+          "0x172F0B8"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x95A20E"
+        ]
+      },
+      "!CCAPassMgr::__OnUpdateCAPassUserData": {
+        "count": 1,
+        "vas": [
+          "0x172F1D4"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x95AA2E"
+        ]
+      },
+      "@CCAPassWnd": {
+        "count": 1,
+        "vas": [
+          "0x19BEBE4"
+        ]
+      },
+      "@CCashExchangeChinaDlg": {
+        "count": 1,
+        "vas": [
+          "0x19BEE70"
+        ]
+      },
+      "@CCashInventoryDlg": {
+        "count": 1,
+        "vas": [
+          "0x19CE638"
+        ]
+      },
+      "@CChattingStage": {
+        "count": 1,
+        "vas": [
+          "0x19C7FC4"
+        ]
+      },
+      "@CConfusedFightRankingDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C7790"
+        ]
+      },
+      "@CCoupleManager": {
+        "count": 1,
+        "vas": [
+          "0x19D12C0"
+        ]
+      },
+      "@CCustomMapStage": {
+        "count": 1,
+        "vas": [
+          "0x19BF19C"
+        ]
+      },
+      "@CCustomMapUpload": {
+        "count": 1,
+        "vas": [
+          "0x19BF29C"
+        ]
+      },
+      "@CDIYBombDlg": {
+        "count": 1,
+        "vas": [
+          "0x19BF5C0"
+        ]
+      },
+      "@CDTTDlg": {
+        "count": 1,
+        "vas": [
+          "0x19B8234"
+        ]
+      },
+      "@CDailyMissionDlg": {
+        "count": 1,
+        "vas": [
+          "0x19BF38C"
+        ]
+      },
+      "@CDailyMissionMgr": {
+        "count": 1,
+        "vas": [
+          "0x19BF4D0"
+        ]
+      },
+      "@CExchangeStage": {
+        "count": 1,
+        "vas": [
+          "0x19CED1C"
+        ]
+      },
+      "@CFishingCatchBoxDialog": {
+        "count": 1,
+        "vas": [
+          "0x19B83F4"
+        ]
+      },
+      "@CFishingClientManager": {
+        "count": 1,
+        "vas": [
+          "0x19B8444"
+        ]
+      },
+      "@CFishingShopDialog": {
+        "count": 1,
+        "vas": [
+          "0x19B8550"
+        ]
+      },
+      "@CGOPCRoomLucciBonusEffect": {
+        "count": 1,
+        "vas": [
+          "0x19C4204"
+        ]
+      },
+      "@CGameStage": {
+        "count": 1,
+        "vas": [
+          "0x19BB4A4"
+        ]
+      },
+      "@CGradeIconDrawer": {
+        "count": 1,
+        "vas": [
+          "0x19D10B8"
+        ]
+      },
+      "@CGuildMarkEditorDlg": {
+        "count": 1,
+        "vas": [
+          "0x19D6B10"
+        ]
+      },
+      "@CGuildUserListWnd": {
+        "count": 1,
+        "vas": [
+          "0x19CEC68"
+        ]
+      },
+      "@CHiddenCatchCompetitionComponent": {
+        "count": 1,
+        "vas": [
+          "0x19B99A4"
+        ]
+      },
+      "@CHiddenCatchNormalComponent": {
+        "count": 1,
+        "vas": [
+          "0x19B9B50"
+        ]
+      },
+      "@CHiddenCatchSingleComponent": {
+        "count": 1,
+        "vas": [
+          "0x19B9B24"
+        ]
+      },
+      "@CIamBossComponent": {
+        "count": 1,
+        "vas": [
+          "0x19BBC28"
+        ]
+      },
+      "@CInventoryWndStrategyPetWnd": {
+        "count": 1,
+        "vas": [
+          "0x19CF62C"
+        ]
+      },
+      "@CItemLockPassCheckDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C5D98"
+        ]
+      },
+      "@CLobbySquareStage": {
+        "count": 1,
+        "vas": [
+          "0x19AD0C8"
+        ]
+      },
+      "@CLobbyStage": {
+        "count": 1,
+        "vas": [
+          "0x19BC73C"
+        ]
+      },
+      "@CLoginStage": {
+        "count": 1,
+        "vas": [
+          "0x19CEEB8"
+        ]
+      },
+      "@CLuckyCardITE": {
+        "count": 1,
+        "vas": [
+          "0x19C8D24"
+        ]
+      },
+      "@CLuckyCardSF": {
+        "count": 1,
+        "vas": [
+          "0x19C8CD0"
+        ]
+      },
+      "@CMagicBookMarketStage": {
+        "count": 1,
+        "vas": [
+          "0x19CF290"
+        ]
+      },
+      "@CMagicMarketDlg": {
+        "count": 1,
+        "vas": [
+          "0x19BC7CC"
+        ]
+      },
+      "@CMagicMarketProductionWnd": {
+        "count": 1,
+        "vas": [
+          "0x19BC840"
+        ]
+      },
+      "!CMagicMarketService::__OnUpdateSynthesisExceptList": {
+        "count": 1,
+        "vas": [
+          "0x1712BB8"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x7BE391"
+        ]
+      },
+      "@CMagicMarketSynthesisWnd": {
+        "count": 1,
+        "vas": [
+          "0x19BC920"
+        ]
+      },
+      "@CMakeGuildDlg": {
+        "count": 1,
+        "vas": [
+          "0x19CEB00"
+        ]
+      },
+      "@CMapScriptEscapeMaze": {
+        "count": 1,
+        "vas": [
+          "0x19AC824"
+        ]
+      },
+      "@CMapScriptStageClear": {
+        "count": 1,
+        "vas": [
+          "0x19AC9D0"
+        ]
+      },
+      "@CMonSeason2Component": {
+        "count": 1,
+        "vas": [
+          "0x19CD884"
+        ]
+      },
+      "@CMonWarsRankWnd": {
+        "count": 1,
+        "vas": [
+          "0x19C0374"
+        ]
+      },
+      "@CNMAttendanceEventEvent": {
+        "count": 1,
+        "vas": [
+          "0x19C2DF0"
+        ]
+      },
+      "@CNMGetGameFriendTitleFunc": {
+        "count": 1,
+        "vas": [
+          "0x19C1750"
+        ]
+      },
+      "@CPCRoomMgr": {
+        "count": 1,
+        "vas": [
+          "0x19C32C8"
+        ]
+      },
+      "@CPartnersWnd": {
+        "count": 1,
+        "vas": [
+          "0x19C328C"
+        ]
+      },
+      "@CPetOwnerPlayer": {
+        "count": 1,
+        "vas": [
+          "0x19BCD70"
+        ]
+      },
+      "@CPetWnd": {
+        "count": 1,
+        "vas": [
+          "0x19D4CCC"
+        ]
+      },
+      "@CPrepareStage": {
+        "count": 1,
+        "vas": [
+          "0x19BD0C8"
+        ]
+      },
+      "@CPrepareStrategyAIBattle": {
+        "count": 1,
+        "vas": [
+          "0x19C848C"
+        ]
+      },
+      "@CPresentReceiveDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C69E4"
+        ]
+      },
+      "@CRPGComponent": {
+        "count": 1,
+        "vas": [
+          "0x19CC9F4"
+        ]
+      },
+      "@CRPGSkillUpgradeItem": {
+        "count": 1,
+        "vas": [
+          "0x19AF394"
+        ]
+      },
+      "@CSecondaryPwdCreateDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C6F90"
+        ]
+      },
+      "@CSecondaryPwdInputDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C6FE0"
+        ]
+      },
+      "@CSecondaryPwdWebAuthDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C6DA8"
+        ]
+      },
+      "@CSelectServerStage": {
+        "count": 1,
+        "vas": [
+          "0x19CEEF8"
+        ]
+      },
+      "@CShopCouponPresentDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C7458"
+        ]
+      },
+      "@CShopPresentDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C73A0"
+        ]
+      },
+      "@CShopStageNew": {
+        "count": 1,
+        "vas": [
+          "0x19AD300"
+        ]
+      },
+      "@CSlotAccessoryPacket": {
+        "count": 1,
+        "vas": [
+          "0x19C3718"
+        ]
+      },
+      "@CSlotViewerStrategyEmotion": {
+        "count": 1,
+        "vas": [
+          "0x19CEA8C"
+        ]
+      },
+      "@CSquareStage": {
+        "count": 1,
+        "vas": [
+          "0x19CF060"
+        ]
+      },
+      "@CStageClearComponent": {
+        "count": 1,
+        "vas": [
+          "0x19AEF90"
+        ]
+      },
+      "@CTakeCareOfEventDlgForConfirmRewardItem": {
+        "count": 1,
+        "vas": [
+          "0x19C7DFC"
+        ]
+      },
+      "@CTakeCareOfEventWidgetForLobbyStage": {
+        "count": 1,
+        "vas": [
+          "0x19C7D64"
+        ]
+      },
+      "@CTitleMissionView": {
+        "count": 1,
+        "vas": [
+          "0x19BE67C"
+        ]
+      },
+      "@CTitleWnd": {
+        "count": 1,
+        "vas": [
+          "0x19BE69C"
+        ]
+      },
+      "@CTutorialComponent": {
+        "count": 1,
+        "vas": [
+          "0x19CC428"
+        ]
+      },
+      "@CTutorialDlg": {
+        "count": 1,
+        "vas": [
+          "0x19C6790"
+        ]
+      },
+      "@CUserMarketStage": {
+        "count": 1,
+        "vas": [
+          "0x19CEF60"
+        ]
+      },
+      "@CUserPetMan": {
+        "count": 1,
+        "vas": [
+          "0x19D4D50"
+        ]
+      },
+      "@CUserTitleUpdateNotifier": {
+        "count": 1,
+        "vas": [
+          "0x19BE7E4"
+        ]
+      },
+      "@CZzolmanComponent": {
+        "count": 1,
+        "vas": [
+          "0x19AEFB4"
+        ]
+      },
+      "!CantUseCoupon": {
+        "count": 1,
+        "vas": [
+          "0x1783B1C"
+        ],
+        "ref_count": 4,
+        "ref_vas": [
+          "0x107513F",
+          "0x10751E0",
+          "0x107D5E5",
+          "0x107D67D"
+        ]
+      },
+      "!Dialog/DlgBinGoRewardPopup": {
+        "count": 1,
+        "vas": [
+          "0x171702C"
+        ],
+        "ref_count": 2,
+        "ref_vas": [
+          "0x82E37F",
+          "0xDA49DF"
+        ]
+      },
+      "~Digipang": {
+        "count": 0,
+        "vas": []
+      },
+      "!GlobalUI/BtMagicMarket": {
+        "count": 1,
+        "vas": [
+          "0x174AFD8"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xBEFAD9"
+        ]
+      },
+      "!GrowSprout/MP_Icon_Sprout": {
+        "count": 1,
+        "vas": [
+          "0x17194DC"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x8848F1"
+        ]
+      },
+      "!HC_PrepareStage_NoItem": {
+        "count": 1,
+        "vas": [
+          "0x1705078"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x6EEA8A"
+        ]
+      },
+      "!HoneyButterChip/HoneyButterBonusGamePopUp": {
+        "count": 1,
+        "vas": [
+          "0x1727EC0"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x894E15"
+        ]
+      },
+      "!ITE_VOTINGSYSTEM_VOTETOOLTIP00": {
+        "count": 1,
+        "vas": [
+          "0x17280F4"
+        ],
+        "ref_count": 2,
+        "ref_vas": [
+          "0x895036",
+          "0x143773F"
+        ]
+      },
+      "!LastSelectedDynamicMapRandomGroup": {
+        "count": 1,
+        "vas": [
+          "0x1769388"
+        ],
+        "ref_count": 2,
+        "ref_vas": [
+          "0xDFFFDF",
+          "0xE00182"
+        ]
+      },
+      "!LineFriends/DTT_LineFriends_Logo": {
+        "count": 1,
+        "vas": [
+          "0x1726B48"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x893AAD"
+        ]
+      },
+      "!Lobby/Dlg_LB-RoomPw": {
+        "count": 1,
+        "vas": [
+          "0x17552D0"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xC6E645"
+        ]
+      },
+      "!LuckyCard_RewardStarLuckyBean": {
+        "count": 1,
+        "vas": [
+          "0x176A2CC"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xE8D36A"
+        ]
+      },
+      "!LuckyCard_SelectCard": {
+        "count": 1,
+        "vas": [
+          "0x176A20C"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xE8D2EE"
+        ]
+      },
+      "!MagicMarket/Bt_Synthesis": {
+        "count": 1,
+        "vas": [
+          "0x1713060"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x7D995E"
+        ]
+      },
+      "!NoItem": {
+        "count": 5,
+        "vas": [
+          "0x1705088",
+          "0x1755830",
+          "0x1766626",
+          "0x179BEB0",
+          "0x179BED1"
+        ],
+        "ref_count": 2,
+        "ref_vas": [
+          "0xC771B5",
+          "0xC77329"
+        ]
+      },
+      "!OpenErrAttendanceKing": {
+        "count": 1,
+        "vas": [
+          "0x170944C"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x72B7B4"
+        ]
+      },
+      "@PWeeklyLadderUserInfoResult": {
+        "count": 1,
+        "vas": [
+          "0x19C3684"
+        ]
+      },
+      "!Pet_Uprade3_NoItem": {
+        "count": 1,
+        "vas": [
+          "0x179BEA4"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x132CDD2"
+        ]
+      },
+      "!PowerUpKitFail": {
+        "count": 1,
+        "vas": [
+          "0x17661E4"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0xD8485C"
+        ]
+      },
+      "!PurchaseItemBagByLevelUpTreasure": {
+        "count": 1,
+        "vas": [
+          "0x1766220"
+        ],
+        "ref_count": 5,
+        "ref_vas": [
+          "0xD84C8C",
+          "0x117160A",
+          "0x11717CA",
+          "0x1175366",
+          "0x117599F"
+        ]
+      },
+      "!Quest/Marble_dice.bmp": {
+        "count": 1,
+        "vas": [
+          "0x172379C"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x890225"
+        ]
+      },
+      "!RetroWriggle/Y2KWriggleResultBack": {
+        "count": 1,
+        "vas": [
+          "0x171B834"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x886D6F"
+        ]
+      },
+      "!SelectionBox/DlgChoiceBox_CheckBox": {
+        "count": 1,
+        "vas": [
+          "0x172755C"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x89442B"
+        ]
+      },
+      "!Slot_Btn_MakeMap": {
+        "count": 1,
+        "vas": [
+          "0x16F372E"
+        ],
+        "ref_count": 0,
+        "ref_vas": []
+      },
+      "!SuperChiefCanStart": {
+        "count": 1,
+        "vas": [
+          "0x1704F1C"
+        ],
+        "ref_count": 2,
+        "ref_vas": [
+          "0x6EC4C7",
+          "0xDCD971"
+        ]
+      },
+      "~Tetris": {
+        "count": 0,
+        "vas": []
+      },
+      "!UMErrFullLucciBank": {
+        "count": 1,
+        "vas": [
+          "0x178A678"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x111C611"
+        ]
+      },
+      "!etc/MineExplore_mm": {
+        "count": 1,
+        "vas": [
+          "0x171F384"
+        ],
+        "ref_count": 1,
+        "ref_vas": [
+          "0x88B8BD"
+        ]
+      }
+    }
+  },
+  "features": [
+    {
+      "id": "login",
+      "name": "Khởi tạo, đăng nhập và chọn kênh",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "M0–M5; CP020/021; r41b",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/bootstrap-codec.md",
+        "docs/protocol/auth-session.md",
+        "docs/protocol/r41-b4-live-two-way-whisper-22-25-wine.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CLoginStage",
+        "@CSelectServerStage"
+      ],
+      "gap_or_limit": "Chỉ xác nhận tài khoản và kênh cục bộ trong phạm vi đã đo.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Đăng nhập",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "lobby",
+      "name": "Sảnh, tạo, vào và rời phòng, chọn đội và sẵn sàng",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "M7; CP161/162; r41b",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/room-membership.md",
+        "docs/protocol/multiplayer-team.md",
+        "docs/protocol/r41-b4-live-two-way-whisper-22-25-wine.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "C→S:81",
+        "C→S:82",
+        "C→S:86",
+        "S→C:107",
+        "S→C:110"
+      ],
+      "pe_probes": [
+        "@CLobbyStage",
+        "@CPrepareStage"
+      ],
+      "gap_or_limit": "Vòng đời thường và tự chuyển chủ khi chủ rời; thao tác quản trị chủ động ở C2.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Sảnh",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "battle",
+      "name": "Tải, di chuyển, bom, cứu, kết quả và trở lại phòng",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "M0–F1; CP020/021; r40b",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/load-phase.md",
+        "docs/protocol/bombs.md",
+        "docs/protocol/life-results.md",
+        "docs/protocol/r40-b1-room-cosmetics-106-wine.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "C→S:104",
+        "S→C:121",
+        "C→S:99",
+        "S→C:153",
+        "S→C:175",
+        "S→C:180"
+      ],
+      "pe_probes": [
+        "@CGameStage"
+      ],
+      "gap_or_limit": "Nghiệm thu nền trận thường và cấu hình đội đã ghi; luật FFA và nội dung đặc thù ở các hàng riêng.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "일반모드 (thường)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Kết quả",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Trận đấu",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "f1_maps",
+      "name": "Họ map F1, ô, địa hình và script",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "G1; đợt F1-a/F1-e",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/terrain.md",
+        "docs/protocol/f1e-remaining-families-wine.md",
+        "docs/content/f1-full-mechanic-clusters.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Mốc M0–F1 đạt theo tracker; các ca đã đo không bao hàm từng biến thể map, trigger, kiểu ô hay quyền trong mode khác.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Map",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Ô map",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "f1_items",
+      "name": "Nhân vật, item trận, phương tiện và chỉ số",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "G1; đợt F1-b/F1-c/F1-d",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/items-stats.md",
+        "docs/protocol/vehicles.md",
+        "docs/protocol/f1-aux-opcodes-and-classc.md",
+        "docs/content/f1-full-mechanic-clusters.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Ghi theo lát cắt đã nghiệm thu; danh mục pack không chứng minh từng SKU hay tổ hợp.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Item",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Nhân vật",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "accounts_progression",
+      "name": "Hồ sơ, nhân vật sở hữu, EXP và Lucci",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "M5–M6; F4-a",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/evidence/content/f4a-progression-wine.json",
+        "docs/evidence/content/f4a-own291-level-wine.json",
+        "docs/protocol/lobby-profile.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "S→C:135",
+        "S→C:291"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Xác nhận projection số dư và level đã đo; chưa suy công thức thưởng Nexon.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Chọn nhân vật",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Hồ sơ / MyInfo",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Level",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "name": "Cửa hàng Lucci và túi đồ đã đo",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r22–r31d; F4-d",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r27-b1-shop-buy-506-wine.md",
+        "docs/evidence/content/r28-b1-mypage-inventory224-wine.json",
+        "docs/evidence/content/r31-b1-equip-770-roundtrip-wine.json",
+        "docs/evidence/content/f4d-webshop-wine-e2e.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "C→S:535",
+        "S→C:506",
+        "S→C:224",
+        "C→S:770",
+        "S→C:114"
+      ],
+      "pe_probes": [
+        "@CShopStageNew"
+      ],
+      "gap_or_limit": "Danh mục, mua Lucci, tải túi và trang bị 770/114 đã qua luồng ghi bền; giao dịch nâng cao tách riêng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Cửa hàng",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Túi đồ",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "cosmetics",
+      "name": "Trang bị và chiếu avatar, nhân vật và bom",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r40a/r40b",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r40-b1-room-cosmetics-106-wine.md",
+        "docs/evidence/content/r40-b1-room-cosmetics-106-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "S→C:106"
+      ],
+      "pe_probes": [
+        "@CSlotAccessoryPacket"
+      ],
+      "gap_or_limit": "Hai client thấy ba SKU đã đo ở phòng và trong trận; các ô, ID, cấp, cảm xúc và Pet có giới hạn riêng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Trang trí avatar",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Trang trí bom",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Trang trí nhân vật",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "b2_coloring",
+      "name": "Coloring",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r13 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r13-f2-coloring-zombie-and-b4-custommap-chat-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_zombie",
+      "name": "Zombie",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r13 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r13-f2-coloring-zombie-and-b4-custommap-chat-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_wriggle",
+      "name": "Wriggle",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r15 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_clover",
+      "name": "Clover",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r15 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r15-b4-custommap-tabs-and-f2-wriggle-clover-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_rabbit",
+      "name": "Rabbit",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r16 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r16-b4-lobbychat-clover148-and-f2-rabbit-superfighter-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_gumiho",
+      "name": "Gumiho",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r17 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r17-f2-superfighter-rescueet-gumiho-and-b4-tabs-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_rescueet",
+      "name": "RescueET",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r17 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r17-f2-superfighter-rescueet-gumiho-and-b4-tabs-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_hamster",
+      "name": "Hamster",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r18 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r18-f2-rescueet-hamster-snowy-and-b4-search-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_snowy_fields",
+      "name": "SnowyFields",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r18 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r18-f2-rescueet-hamster-snowy-and-b4-search-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "SnowyFields",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "b2_superfighter",
+      "name": "SuperFighter",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r19 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "슈퍼파이터 (Super Fighter; sự kiện cũ)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "b2_capong",
+      "name": "CAPong",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r19 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_hero_multiplayer",
+      "name": "CA Hero trên map nhiều người",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r19 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r19-f2-superfighter-capong-cahero-and-b4-search-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_zzolman",
+      "name": "Zzolman",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r20 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r20-f2-zzolman-popcade-and-f3-monpen-monturtle-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_popcade_multiplayer",
+      "name": "PopcadeB và PopcadeC",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r20 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r20-f2-zzolman-popcade-and-f3-monpen-monturtle-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "팝케이드 (Popcade)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "b2_baseball",
+      "name": "Baseball",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r29 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r29-b2-baseball03-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "Baseball",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "b2_kart",
+      "name": "Kart",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r32 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r32-b2-kart02-and-b3-mongolem01-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "b2_bula",
+      "name": "Bula",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r33 / B2",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/evidence/content/r33-b2-bula00-17of17-complete-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ ghi nhận map và luồng nhiều người đã được báo cáo cho họ này.",
+      "catalog": []
+    },
+    {
+      "id": "coop_loss",
+      "name": "Co-op PvE toàn đội thua",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r35h / MonGolem01",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md",
+        "docs/evidence/content/r35-b3-coop-pve-full-lifecycle-result175-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "S→C:170",
+        "S→C:175",
+        "S→C:180",
+        "S→C:110"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Phủ bắt đầu, quái gây sát thương, toàn đội chết, kết quả và trở về phòng.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "몬스터모드 (monster)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Monster",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "coop_boss_win",
+      "name": "Co-op hạ boss MonWarsBBR",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r42c / MonWarsBBR",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r42-b3-pve-boss-victory-175-wine.md",
+        "docs/evidence/content/r42-b3-pve-boss-victory-175-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "S→C:204",
+        "C→S:129",
+        "S→C:205",
+        "S→C:175",
+        "S→C:180",
+        "S→C:110"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Boss biến mất, cả hai client thấy PERFECT!! rồi trở lại phòng; không suy chuỗi nhiều màn.",
+      "catalog": []
+    },
+    {
+      "id": "lobby69",
+      "name": "Danh sách phòng thường cập nhật động",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r39a/r41b / B4",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r37-b4-lobby69-and-custommap-004e4290-wine.md",
+        "docs/evidence/content/r41-b4-live-two-way-whisper-22-25-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "S→C:69"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Phủ dữ liệu danh sách phòng thường, không suy hợp đồng của các kênh khác.",
+      "catalog": []
+    },
+    {
+      "id": "whisper",
+      "name": "Chat sảnh, phòng và thì thầm hai chiều",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r41b / B4",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r41-b4-live-two-way-whisper-22-25-wine.md",
+        "docs/evidence/content/r41-b4-live-two-way-whisper-22-25-wine.json"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [
+        "C→S:22",
+        "S→C:25",
+        "S→C:28"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Hai client thấy tin thì thầm gửi và nhận; không suy dịch vụ bạn bè hoặc CHOCO 763.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Chat",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "choco_event",
+      "name": "Client tiêu thụ thông báo CHOCO",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r34d/r41b / B4",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r34-b4-choco730-f6553-and-b3-pve-wine.md",
+        "docs/evidence/content/r34-b4-choco730-f6553-and-b3-pve-wine.json"
+      ],
+      "modules": [],
+      "vas": [
+        "0x98A4E0"
+      ],
+      "opcodes": [
+        "S→C:730"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Xác nhận consumer S→C 730 trong hồ sơ; định tuyến xã hội đầy đủ ở C4.",
+      "catalog": []
+    },
+    {
+      "id": "lucky_event_notice",
+      "name": "Thông báo LuckyEvent",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r34d/r41b / B4",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r34-b4-choco730-f6553-and-b3-pve-wine.md",
+        "docs/evidence/content/r34-b4-choco730-f6553-and-b3-pve-wine.json"
+      ],
+      "modules": [],
+      "vas": [
+        "0xE69D80"
+      ],
+      "opcodes": [
+        "S→C:553"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Chỉ thông báo bắt đầu/kết thúc; không chứng minh nhận thưởng hoặc LuckyCard.",
+      "catalog": []
+    },
+    {
+      "id": "custom_map_tabs",
+      "name": "Mở tab và đọc phản hồi CustomMap",
+      "classification": "live_verified",
+      "phase": null,
+      "source": "kr_runtime",
+      "status": "confirmed",
+      "entrypoint": "observed",
+      "runtime_locator": "r14/r15/r41b / B4",
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r14-b4-custommap666-chat-and-f2-mode6-36-wine.md",
+        "docs/evidence/content/r14-wine-probe.json",
+        "docs/protocol/r41-b4-live-two-way-whisper-22-25-wine.md"
+      ],
+      "modules": [],
+      "vas": [
+        "0x5A3BF0"
+      ],
+      "opcodes": [
+        "S→C:666"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Đã thấy phản hồi 666 trên client; tạo, lưu, tải và chơi nằm ở C5.",
+      "catalog": []
+    },
+    {
+      "id": "pet_projection",
+      "name": "Chiếu Pet ở phòng và khi bắt đầu trận",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f4-mypage-equip-519-and-pet-428-re.md",
+        "docs/protocol/f4-cosmetics-visual-projection-re.md",
+        "docs/content/client-tables/pet-table.json"
+      ],
+      "modules": [
+        "wire:kr00967/f4_mypage_pet",
+        "service:f4_mypage_equip_state",
+        "service:accounts/economy"
+      ],
+      "vas": [
+        "0xAE3360",
+        "0xD60B50",
+        "0xDC7F30",
+        "0x1405920",
+        "0x1407460"
+      ],
+      "opcodes": [
+        "S→C:106",
+        "S→C:428",
+        "S→C:121"
+      ],
+      "pe_probes": [
+        "@CUserPetMan",
+        "@CPetOwnerPlayer"
+      ],
+      "gap_or_limit": "Nối PetTable với hồ sơ sở hữu và blob theo slot; đo tạo, đổi, gỡ trên hai client. Nhánh 428 ở trận rỗng sau cập nhật kho, chưa chứng minh đổi hình giữa trận.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Pet",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "pet_care",
+      "name": "Nuôi, cho ăn, nâng cấp, niêm phong và Pet đôi",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/content/f4-powerups-boosters-spec.md",
+        "docs/content/client-tables/pet-table.json",
+        "docs/content/client-tables/pet-random-table.json"
+      ],
+      "modules": [
+        "wire:kr00967/f4_mypage_pet",
+        "service:f4_mypage_equip_state",
+        "service:accounts/economy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CPetWnd",
+        "@CInventoryWndStrategyPetWnd",
+        "!Pet_Uprade3_NoItem"
+      ],
+      "gap_or_limit": "Lần từng nút tới writer và xác định tiêu hao, điểm thân mật, cấp, Pet đôi và dữ liệu sau đăng nhập lại.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Chăm sóc pet (애정도, 봉인, 듀얼펫)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "gift",
+      "name": "Tặng và nhận quà (선물)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md",
+        "docs/content/f4-powerups-boosters-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [
+        "0x1038870",
+        "0x103C960",
+        "0x103D65B"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CShopPresentDlg",
+        "@CPresentReceiveDlg"
+      ],
+      "gap_or_limit": "Nối hai modal với giao dịch cục bộ có quyền sở hữu, biên nhận và chống phát lại; đo cả bên gửi và bên nhận.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Tặng quà và phiếu (선물하기, 쿠폰)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "coupon",
+      "name": "Đổi phiếu cục bộ (쿠폰)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f4-inventory-cosmetics.md",
+        "docs/content/f4-powerups-boosters-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [
+        "0x1074130",
+        "0x1075900",
+        "0x107E660"
+      ],
+      "opcodes": [
+        "S→C:236",
+        "S→C:237",
+        "S→C:345"
+      ],
+      "pe_probes": [
+        "@CShopCouponPresentDlg",
+        "!CantUseCoupon"
+      ],
+      "gap_or_limit": "Ba opcode là consumer cửa hàng; cần tìm request và kết quả đổi nhận một lần. Không gọi dịch vụ Nexon.",
+      "catalog": []
+    },
+    {
+      "id": "synthesis",
+      "name": "Hợp thành, cường hóa và dừng hạn (합성, 강화)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f4-powerups-boosters-spec.md",
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CMagicMarketSynthesisWnd",
+        "!MagicMarket/Bt_Synthesis",
+        "@CRPGSkillUpgradeItem"
+      ],
+      "gap_or_limit": "Tách tổng hợp khỏi nâng cấp và dừng hạn; tìm công thức, vật tư, quyền sở hữu, request, lỗi và giao dịch nguyên tử.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Cường hóa và nâng cấp (강화)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Hợp thành và dừng thời gian (합성, 타임스톱)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "collection",
+      "name": "Bộ sưu tập vật phẩm (컬렉션)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/evidence/content/f4-ida-clusters.json",
+        "docs/content/f4-cosmetics-projection-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [
+        "0x172C618",
+        "0x927E20"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CCAItemCollectionDlg",
+        "@CCAItemCollectionMgr"
+      ],
+      "gap_or_limit": "Xác định điều kiện tính bộ, tiến độ và nhận thưởng; không suy từ việc đeo một món.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Bộ sưu tập item",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "titles",
+      "name": "Danh hiệu (칭호)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f4-progression-rewards-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CTitleWnd",
+        "@CTitleMissionView",
+        "@CUserTitleUpdateNotifier"
+      ],
+      "gap_or_limit": "Xác định bảng điều kiện, cập nhật, thao tác gắn/tháo và hình chiếu cho peer.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Danh hiệu (칭호)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "cosmetics_extra",
+      "name": "Trang trí cấp, ID và cảm xúc",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f4-cosmetics-visual-projection-re.md",
+        "docs/evidence/content/f4-bc-spec-summary.json"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [
+        "0xD2DAA0",
+        "0x1276D80"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CGradeIconDrawer",
+        "@CSlotViewerStrategyEmotion"
+      ],
+      "gap_or_limit": "Nối enum phụ kiện và quyền sở hữu; đo equip, tháo, hiển thị peer và kích hoạt cảm xúc.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Cảm xúc / Emoticon",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Trang trí ID",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Trang trí cấp",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "power_up",
+      "name": "Bộ tăng sức mạnh (파워업 키트)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f4-powerups-boosters-spec.md",
+        "docs/protocol/f6-event-trigger-and-reward-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "service:f4_security_kits",
+        "service:rules"
+      ],
+      "vas": [
+        "0xD6AF22",
+        "0xD847C0"
+      ],
+      "opcodes": [
+        "S→C:418"
+      ],
+      "pe_probes": [
+        "!PowerUpKitFail"
+      ],
+      "gap_or_limit": "418 xác nhận UI kết quả; đo chọn, tháo và giới hạn chỉ số lúc Start với 0, 1 và 2 bộ.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Bộ tăng sức mạnh (파워업 키트)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "premium_ticket",
+      "name": "Vé ưu đãi (지존권)",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C1",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f4-powerups-boosters-spec.md"
+      ],
+      "modules": [
+        "service:f4_security_kits",
+        "service:rules"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chưa nối nhãn với nút và quyền chọn map. Đo vòng đời vé, giới hạn map và chốt thưởng trước khi mở.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Vé ưu đãi (지존권, EXP +50%, VÀNG x2)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "secondary_password",
+      "name": "Mật khẩu cấp 2 và khóa túi",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f4-powerups-boosters-spec.md",
+        "docs/protocol/f4-inventory-cosmetics.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:f4_security_kits"
+      ],
+      "vas": [
+        "0xD6AC9C",
+        "0xD6ABF3",
+        "0xD6AC05"
+      ],
+      "opcodes": [
+        "S→C:245",
+        "S→C:377",
+        "S→C:378"
+      ],
+      "pe_probes": [
+        "@CSecondaryPwdCreateDlg",
+        "@CSecondaryPwdInputDlg",
+        "@CItemLockPassCheckDlg"
+      ],
+      "gap_or_limit": "Tách các case ItemLock khỏi xác thực cấp 2; giữ quyền theo phiên, giới hạn số lần thử và loại bỏ nội dung bí mật khỏi log.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Mật khẩu cấp 2 (2차 비밀번호)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "erasers",
+      "name": "Xóa thành tích và làm lại Ladder",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C1",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f4-progression-rewards-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chưa có cạnh UI tới request; xác định phạm vi reset, biên nhận, giới hạn và dữ liệu xếp hạng được giữ.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Xóa thành tích (전적 지우개, 래더 재도전권)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "vault",
+      "name": "Két Lucci và giới hạn số dư",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f4-progression-rewards-catalog.md",
+        "docs/protocol/f4-web-shop-backend.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!UMErrFullLucciBank"
+      ],
+      "gap_or_limit": "Dấu lỗi két nằm ở nhánh chợ người chơi; cần tách khỏi wallet và đo gửi/rút, trần số dư và lỗi phát lại.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Két VÀNG và giới hạn VÀNG (루찌 금고)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "level_rewards",
+      "name": "Quà lên cấp và rương lên cấp",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f4-progression-rewards-catalog.md",
+        "docs/protocol/f6-event-trigger-and-reward-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/inventory",
+        "service:accounts/economy",
+        "service:f4_extended_policy"
+      ],
+      "vas": [
+        "0xD847C0",
+        "0xD852C0"
+      ],
+      "opcodes": [
+        "S→C:418",
+        "S→C:419"
+      ],
+      "pe_probes": [
+        "!PurchaseItemBagByLevelUpTreasure"
+      ],
+      "gap_or_limit": "Tách quà khỏi projection chỉ số; đo mở rương, điều kiện kho và khóa cấp trùng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Quà lên cấp và rương lên cấp (레벨업 보물상자)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "player_market",
+      "name": "Chợ người chơi và luồng cửa hàng nhúng",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C1",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f4-web-shop-backend.md"
+      ],
+      "modules": [
+        "wire:kr00967/f4_shop_mypage",
+        "service:web_shop",
+        "service:accounts/economy"
+      ],
+      "vas": [
+        "0x125D857",
+        "0x111AA20"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CUserMarketStage"
+      ],
+      "gap_or_limit": "Stage chợ có gate riêng. Xác định điều kiện vào, danh mục và giao dịch cục bộ; web shop thử không chứng minh mọi màn Dwarf/libcef.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Web nhúng: Dwarf/libcef",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "random_map",
+      "name": "Chọn map ngẫu nhiên",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/room-membership.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [
+        "0xE04CB0",
+        "0xE04DD0"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "!LastSelectedDynamicMapRandomGroup"
+      ],
+      "gap_or_limit": "Tìm writer cho nhóm Random và seed/phạm vi khi bắt đầu; đo map được chọn và chiếu đúng map cho khách.",
+      "catalog": []
+    },
+    {
+      "id": "no_item",
+      "name": "Phòng không vật phẩm và các preset (노템전, 노샵, 기샵)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f2-extended-modes-matrix.md",
+        "docs/protocol/f2-f3-create-room-mode-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!NoItem",
+        "!HC_PrepareStage_NoItem"
+      ],
+      "gap_or_limit": "Tách cờ phòng, hạn chế mua/mang/dùng/nhặt và cấu hình kênh. Nhãn NoItem của Hidden Catch không xác định cờ PvP.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Luật phòng (노템전, 노샵, 기샵)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "room_slots",
+      "name": "Đóng và mở ô",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/room-membership.md",
+        "docs/content/f2-extended-modes-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [],
+      "opcodes": [
+        "S→C:107"
+      ],
+      "pe_probes": [
+        "!AIBattleCannotCloseSlot",
+        "!AIBattleCannotOpenSlot"
+      ],
+      "gap_or_limit": "Đo UI và trạng thái ô trên cả hai client, quyền chủ và các ô có người; 107 xóa người, không phải đóng ô.",
+      "catalog": []
+    },
+    {
+      "id": "kick",
+      "name": "Đuổi và bỏ phiếu đuổi người chơi",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/room-membership.md",
+        "docs/content/f2-extended-modes-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!BannedByLeader",
+        "!ITE_VOTINGSYSTEM_VOTETOOLTIP00"
+      ],
+      "gap_or_limit": "Nối nút đuổi với quyền chủ; tách hệ bỏ phiếu, thời hạn, ngưỡng và miễn đuổi. Chưa gán opcode vote.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Bỏ phiếu đuổi khỏi phòng (강퇴투표)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "chief",
+      "name": "Chuyển chủ phòng và quyền siêu chủ",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/room-membership.md",
+        "docs/content/f2-extended-modes-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [
+        "0xDC6700"
+      ],
+      "opcodes": [
+        "S→C:110"
+      ],
+      "pe_probes": [
+        "!SuperChiefCanStart"
+      ],
+      "gap_or_limit": "Đã thấy tự chuyển khi chủ rời; tìm request khi chủ chủ động nhường, đồng bộ badge và xác thực quyền.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Siêu chủ phòng (슈퍼방장)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "room_password",
+      "name": "Mật khẩu phòng",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/room-membership.md",
+        "docs/protocol/f2-f3-create-room-mode-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!Lobby/Dlg_LB-RoomPw"
+      ],
+      "gap_or_limit": "Đo tạo, đổi, xóa và vào phòng đúng/sai mật khẩu; phân biệt lỗi room ID cũ và tránh ghi bí mật.",
+      "catalog": []
+    },
+    {
+      "id": "ffa",
+      "name": "Free 1v7 và nhiều phe",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/multiplayer-team.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [
+        "0x1389D10",
+        "0x1389D50"
+      ],
+      "opcodes": [
+        "C→S:97",
+        "S→C:110"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Ca M4 âm ở bước khởi động. Đối chiếu roster, mã đội và điều kiện Start trên client trước khi thử lại; chốt thắng cá nhân.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "Free 1v7",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "channels",
+      "name": "Kênh theo loại, Ladder và ghép trận",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f2-f5-f3-ida-anchors.md",
+        "docs/content/f2-extended-modes-matrix.md",
+        "docs/content/f2-mode-catalog.md"
+      ],
+      "modules": [
+        "service:lobby",
+        "service:rules",
+        "wire:kr00967/f2_modes"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@PWeeklyLadderUserInfoResult",
+        "@CSelectServerStage"
+      ],
+      "gap_or_limit": "Tách yêu cầu vào kênh, ghép đối thủ, preset, map thưởng và chốt điểm; không tái dùng kết quả đấu thường.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "Ghép trận UXMatching",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "래더 (Ladder)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Ghép trận UXMatching",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Kênh theo loại (채널)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Ladder",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "pvp_special",
+      "name": "Các mode thi đấu ngoài lát cắt B2",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C2",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f2-f5-f3-ida-anchors.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md",
+        "docs/content/f2-extended-modes-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/f2_modes",
+        "service:f2_mode_evaluators",
+        "service:room_modes"
+      ],
+      "vas": [
+        "0xC6C080",
+        "0xE67470"
+      ],
+      "opcodes": [
+        "S→C:185"
+      ],
+      "pe_probes": [
+        "@CBigBattleRankingWnd",
+        "@CConfusedFightRankingDlg"
+      ],
+      "gap_or_limit": "Đối chiếu selector và mode component cho hồi sinh, nhím, bắt thủ lĩnh, bom giờ, ném tuyết, đấu rối và trận lớn. Cần điều kiện mở và ván đủ luật từng mode.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "BigBattle",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "ConfusedFight",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "SnowyChamp",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "고슴도치 (nhím)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "눈싸움 (đấu ném tuyết; sự kiện cũ)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "대장잡기 (bắt thủ lĩnh)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "부활대전 (hồi sinh)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "시한폭탄 (bom hẹn giờ)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "ConfusedFight",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "SnowyChamp",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "tournament",
+      "name": "Giải đấu, phòng ưu tiên, đấu loạn 12 người và hạng mùa 1:1",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C2",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f2-extended-modes-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/room",
+        "service:room_service",
+        "service:rules"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Tên và luật dự kiến đến từ catalog; cần chứng minh đường vào từng mục. BigBattle và CAJJang chưa đủ để gán lượt 12P hoặc 1:1.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Giải đấu (토너먼트)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Phòng ưu tiên (슈프림, 앞방 잡기)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Xếp hạng 1:1 theo mùa (크아짱)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Đấu loạn 12 người (대난투)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "solo",
+      "name": "Chơi một mình và bắt đầu phòng 1P",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f2-f3-coop-room-start-gate-re.md",
+        "docs/protocol/f3-pve-start121-and-spawn-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression",
+        "service:rules"
+      ],
+      "vas": [
+        "0xDCAD80",
+        "0xDC7F30"
+      ],
+      "opcodes": [
+        "C→S:104",
+        "S→C:121"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "So màn chọn Solo với phòng PvE một người; xác định cổng 104, slot/spawn 121, chuyển stage và kết quả khi không có peer.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "혼자놀기 (chơi một mình)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "ai_battle",
+      "name": "AIBattle, độ khó theo sao và điểm mở nhân vật",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f3-extended-pve-matrix.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression"
+      ],
+      "vas": [
+        "0xC6C080",
+        "0xEEF020"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CAIBattleComponent",
+        "@CPrepareStrategyAIBattle",
+        "@CAIBattleSeason2LevelUpDlg"
+      ],
+      "gap_or_limit": "So hai độ khó trên cùng map, gắn selector 16/32 với AI, đo chuyển cấp và lưu điểm/mở nhân vật sau đăng nhập lại.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "AIBattle",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "Nhiệm vụ chơi với máy",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "협공배틀 (đánh phối hợp)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "AIBattle",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Nhân vật ẩn mở bằng điểm (협공배틀 포인트, 로두마니)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "tutorial",
+      "name": "Hướng dẫn tân thủ (Tutorial)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f3-extended-pve-matrix.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression"
+      ],
+      "vas": [
+        "0xEEF020"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CTutorialComponent",
+        "@CTutorialDlg"
+      ],
+      "gap_or_limit": "Tìm cửa vào từ sảnh, điều kiện hoàn thành và bước trở lại sảnh; thử với hồ sơ mới mà không ép gửi Start.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "Hướng dẫn",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Hướng dẫn",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "stage_clear",
+      "name": "StageClear nhiều màn và màn thưởng",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md",
+        "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md",
+        "docs/content/client-tables/stage-clear-event-npc.json"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression"
+      ],
+      "vas": [
+        "0xF1AD20",
+        "0xF16BC0",
+        "0xEBA2D0"
+      ],
+      "opcodes": [
+        "S→C:121",
+        "S→C:175",
+        "S→C:180"
+      ],
+      "pe_probes": [
+        "@CStageClearComponent",
+        "@CMapScriptStageClear"
+      ],
+      "gap_or_limit": "Xác nhận chủ thể phát trigger, dữ liệu màn kế và reset/resume, rồi đi đủ nhiều màn tới kết quả cuối.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "Màn thưởng",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "ca_hero",
+      "name": "CA Hero: HP, kỹ năng, trang bị, thuốc và nhiệm vụ",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f3-extended-pve-matrix.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md",
+        "docs/content/client-tables/skill-tables.json"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression",
+        "service:accounts/economy"
+      ],
+      "vas": [
+        "0xEEF020"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CRPGComponent",
+        "@CRPGSkillUpgradeItem"
+      ],
+      "gap_or_limit": "Tách tải map nhiều người B2 khỏi RPG: đo tăng/giảm HP, dùng thuốc, đổi trang bị, kỹ năng và ghi nhiệm vụ.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "RPG",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "크아 히어로 (CA Hero)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "CAHero",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "RPG",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "monster_s2",
+      "name": "Monster mùa 2 và các biến thể boss",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f3-extended-pve-matrix.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md",
+        "docs/content/client-tables/mon-action.json"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression",
+        "wire:kr00967/f3_monaction",
+        "service:f3_monaction_relay"
+      ],
+      "vas": [
+        "0x10087B0",
+        "0xEEF020"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CMonSeason2Component",
+        "@CIamBossComponent"
+      ],
+      "gap_or_limit": "Nối selector 22 với họ MonS2, đợt quái, AI, sát thương và thưởng; chưa đồng nhất MonWars event hay IamBoss với co-op B3.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "IamBoss",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "Monster mùa 2",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "IamBoss",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "popcade_solo",
+      "name": "PopcadeA một vị trí xuất phát",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/r33-b2-bula00-17of17-complete-wine.md",
+        "docs/protocol/f2f3f7-mode-gametype-and-team97-re.md",
+        "docs/content/f2-f3-tile-grid-census.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression",
+        "service:rules"
+      ],
+      "vas": [
+        "0xFD5A20"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CZzolmanComponent"
+      ],
+      "gap_or_limit": "Ca nhiều người bị từ chối. Tìm Start 1P hợp lệ; đo spawn, mục tiêu và về phòng, giữ riêng PopcadeB/C.",
+      "catalog": []
+    },
+    {
+      "id": "hidden_catch",
+      "name": "Hidden Catch thường, thi đấu và một người",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f3-extended-pve-matrix.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression"
+      ],
+      "vas": [
+        "0xC6C080"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CHiddenCatchNormalComponent",
+        "@CHiddenCatchCompetitionComponent",
+        "@CHiddenCatchSingleComponent"
+      ],
+      "gap_or_limit": "Đo tạo phòng, điểm chọn đúng/sai, thứ tự màn máy xu và đường tiếp tục; không suy số màn từ số asset.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "히든 캐치 (Hidden Catch)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Hidden Catch",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "escape_scripts",
+      "name": "GolemRun, EscapeMaze và map script đặc thù",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C3",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f3-extended-pve-matrix.md",
+        "docs/protocol/f1e-dynamic-scripts.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression",
+        "service:map_profile"
+      ],
+      "vas": [
+        "0x6513B0",
+        "0xF16BC0",
+        "0x6ABA20",
+        "0x62A100"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CMapScriptEscapeMaze",
+        "@CMapScriptStageClear"
+      ],
+      "gap_or_limit": "Đo chìa/cửa, đá rơi, laser, sửa robot, bắt đuôi và đích qua màn. Tách quyền client, host và server theo trigger.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "Airplane",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "Antarctic",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "mode",
+          "name": "IamWriggle",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Antarctic",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "IamWriggle",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "sandbox_client",
+      "name": "Nhãn Sandbox của client gốc",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C3",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f3-pve-catalog.md",
+        "docs/content/f3-extended-pve-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/f3_pve",
+        "service:f3_pve_runtime",
+        "service:f3_stage_progression"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Chưa nối với một mục chọn mode của build. Không suy Sandbox của client từ tùy chọn O1 của server.",
+      "catalog": [
+        {
+          "kind": "mode",
+          "name": "SandBox",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "SandBox",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "friends",
+      "name": "Bạn bè và trạng thái online",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f5-plaza-and-messenger-wire-re.md",
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social"
+      ],
+      "vas": [
+        "0xA52120",
+        "0xA521D0",
+        "0xA529A0"
+      ],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Đo danh sách, lời mời, chấp nhận/xóa và online/offline của hai profile; 0x4003 là ID nội bộ Messenger.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Bạn bè / Messenger",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "name": "Thư (쪽지)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f5-plaza-and-messenger-wire-re.md",
+        "docs/content/f5-extended-social-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social"
+      ],
+      "vas": [
+        "0xA56040"
+      ],
+      "opcodes": [],
+      "pe_probes": [],
+      "gap_or_limit": "Tách hộp thư, gửi, đã đọc/xóa và giới hạn; 0x6002 là ID nội bộ, chưa xác nhận opcode ngoài.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Thư (쪽지)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "guild",
+      "name": "Bang hội (길드): lập, vào, thành viên, chat, thông báo và huy hiệu",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f2-f5-f3-ida-anchors.md",
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md",
+        "docs/content/f5-extended-social-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social",
+        "wire:kr00967/f5_choco_commands",
+        "service:f5_choco_router",
+        "service:f5_choco_bridge"
+      ],
+      "vas": [
+        "0xD769D0",
+        "0xD76DA0",
+        "0x4D6040",
+        "0xA57FD0",
+        "0x10D00F0"
+      ],
+      "opcodes": [
+        "S→C:467",
+        "S→C:474",
+        "S→C:478",
+        "C→S:633",
+        "C→S:614",
+        "C→S:763"
+      ],
+      "pe_probes": [
+        "@CMakeGuildDlg",
+        "@CGuildUserListWnd",
+        "@CGuildMarkEditorDlg"
+      ],
+      "gap_or_limit": "Nối tạo bang, role, mời, danh sách, chat, huy hiệu và bang kín; không dùng hệ ID Messenger làm opcode ngoài.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Bang hội",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Huy hiệu và bang kín (길드 마크, 비공개 길드)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "plaza",
+      "name": "Quảng trường (광장): vào, xuất hiện, di chuyển, chat và rời",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f5-plaza-and-messenger-wire-re.md",
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md",
+        "docs/content/f5-extended-social-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social",
+        "service:lobby"
+      ],
+      "vas": [
+        "0x82A530",
+        "0x82DA60",
+        "0x8308B0",
+        "0x82F6F0",
+        "0x83CAD0",
+        "0x834060"
+      ],
+      "opcodes": [
+        "S→C:496",
+        "S→C:503",
+        "S→C:643",
+        "S→C:644",
+        "C→S:647",
+        "C→S:648",
+        "C→S:654"
+      ],
+      "pe_probes": [
+        "@CLobbySquareStage",
+        "@CSquareStage"
+      ],
+      "gap_or_limit": "Tên RTTI là CLobbySquareStage và CSquareStage. Đo join/leave, vị trí, chat, phụ kiện và Pet với hai client; không gán ý nghĩa chỉ từ trường đọc.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Quảng trường (광장)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "couple",
+      "name": "Cặp đôi (커플)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f2-f5-f3-ida-anchors.md",
+        "docs/content/f5-extended-social-matrix.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social"
+      ],
+      "vas": [
+        "0x128D3C0",
+        "0xD88830",
+        "0x583530"
+      ],
+      "opcodes": [
+        "S→C:257",
+        "S→C:640",
+        "C→S:670"
+      ],
+      "pe_probes": [
+        "@CCoupleManager"
+      ],
+      "gap_or_limit": "Đo gửi/đồng ý/từ chối, tháo cặp, lưu trạng thái và chiếu nhẫn; không suy hướng của mọi subtype từ RTTI.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Couple",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "speaker",
+      "name": "Loa phóng thanh (확성기)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md",
+        "docs/protocol/f5-plaza-and-messenger-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_choco_commands",
+        "service:f5_choco_router",
+        "service:f5_choco_bridge"
+      ],
+      "vas": [
+        "0x4D61E0",
+        "0x4D62D0"
+      ],
+      "opcodes": [
+        "C→S:763"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Writer CHOCO có giới hạn 1–3 mục; cần UI cụ thể, xác thực, giới hạn tốc độ và quyền phát toàn kênh.",
+      "catalog": []
+    },
+    {
+      "id": "ranking",
+      "name": "Bảng xếp hạng (Ranking, CAJJang)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f5-social-catalog.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CBigBattleRankingWnd",
+        "@CConfusedFightRankingDlg"
+      ],
+      "gap_or_limit": "Tìm request và trang dữ liệu, lọc mùa và cập nhật điểm; không coi RTTI của bảng Fishing/BigBattle là Ranking chung.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Xếp hạng CAJJang",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "trade_chat",
+      "name": "Phòng chat trao đổi và giao dịch giữa người chơi",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f5-extended-social-matrix.md",
+        "docs/protocol/f4-web-shop-backend.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_social",
+        "service:accounts/social",
+        "service:account_worker/social",
+        "service:accounts/economy"
+      ],
+      "vas": [
+        "0x125D7E1",
+        "0x10DF8A0"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CExchangeStage"
+      ],
+      "gap_or_limit": "Xác định cổng vào CExchangeStage, hai bên xác nhận và hủy trước commit; tách giao dịch khỏi chat.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Exchange",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Phòng chat trao đổi (교환채팅방)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "team_chat",
+      "name": "Định tuyến chat đội và CHOCO 763",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C4",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md",
+        "docs/protocol/f5-plaza-and-messenger-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f5_choco_commands",
+        "service:f5_choco_router",
+        "service:f5_choco_bridge"
+      ],
+      "vas": [
+        "0xD58760",
+        "0x98A4E0",
+        "0x4D6670"
+      ],
+      "opcodes": [
+        "S→C:730",
+        "C→S:259",
+        "C→S:763"
+      ],
+      "pe_probes": [
+        "@CChattingStage"
+      ],
+      "gap_or_limit": "Nối nút, identity, cờ kênh, khung chat và quyền đọc đúng đội; 730 quan sát riêng ở B4.",
+      "catalog": []
+    },
+    {
+      "id": "event_trigger",
+      "name": "Lịch sự kiện và nhận thưởng trong trận",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md",
+        "docs/protocol/f6-event-trigger-and-reward-wire-re.md",
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [
+        "0xE6AA90",
+        "0xE6AC00",
+        "0xD852C0"
+      ],
+      "opcodes": [
+        "S→C:321",
+        "C→S:174",
+        "S→C:419"
+      ],
+      "pe_probes": [],
+      "gap_or_limit": "Nối config theo mùa với entity và 321/174; đo điều kiện nhận và ghi thưởng một lần. 553 chỉ thông báo; 419 là consumer riêng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Sự kiện theo tiền tố Event",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "ca_pass",
+      "name": "CAPass và cửa hàng điểm",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-events-catalog.md",
+        "docs/content/f6-extended-events-spec.md",
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CCAPassWnd",
+        "@CCAPassMgr",
+        "!CAPass/CAPassQuestBtn",
+        "!CCAPassMgr::__OnUpdateCAPassConfig",
+        "!CCAPassMgr::__OnUpdateCAPassUserData"
+      ],
+      "gap_or_limit": "Có cửa sổ, tài nguyên nút và dấu hàm nhận config/dữ liệu. Cần nối từ sảnh tới dispatcher, tiến độ, đổi điểm và mốc quà.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "CAPass",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "magic_market",
+      "name": "MagicMarket: chế tạo, phân giải và hợp thành theo mùa",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-events-catalog.md",
+        "docs/content/f6-extended-events-spec.md",
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy",
+        "service:accounts/economy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CMagicMarketDlg",
+        "@CMagicMarketProductionWnd",
+        "!GlobalUI/BtMagicMarket",
+        "!CMagicMarketService::__OnUpdateSynthesisExceptList"
+      ],
+      "gap_or_limit": "Có cửa sổ, nút và dấu hàm cập nhật menu; chưa biết request/công thức. Tách khỏi chợ sách phép và giao dịch túi C1.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "MagicMarket",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "spell_market",
+      "name": "Chợ sách phép (마법거래소)",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/f4-web-shop-backend.md",
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy",
+        "service:accounts/economy"
+      ],
+      "vas": [
+        "0x125D943",
+        "0x11543A0"
+      ],
+      "opcodes": [],
+      "pe_probes": [
+        "@CMagicBookMarketStage"
+      ],
+      "gap_or_limit": "Stage riêng có điều kiện vào. Đo đăng bán, mua, thu hồi và chốt giá; không gán opcode từ MagicMarket.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Chợ sách phép (마법거래소)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "lucky_card",
+      "name": "LuckyCard (뽀끼뽀끼) và đổi đậu may mắn",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/content/f6-events-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CLuckyCardITE",
+        "@CLuckyCardSF",
+        "!LuckyCard_SelectCard",
+        "!LuckyCard_RewardStarLuckyBean"
+      ],
+      "gap_or_limit": "Phân biệt nhánh thường/SF, chọn thẻ, quyết toán và đổi đậu. Chưa nối 553 với luồng này.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Bốc thăm và đậu may mắn (뽀끼뽀끼, 럭키빈)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "LuckyCard",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "attendance",
+      "name": "Điểm danh và quà quay lại",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C5",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CNMAttendanceEventEvent",
+        "!OpenErrAttendanceKing"
+      ],
+      "gap_or_limit": "Có tên tài nguyên và kiểu thông báo Messenger; chưa xác nhận cửa vào, lịch theo ngày và biên nhận.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Điểm danh và quà quay lại (출석, 귀환 스탬프)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "daily_quests",
+      "name": "Nhiệm vụ ngày và nhiệm vụ sự kiện",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/content/f6-events-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CDailyMissionDlg",
+        "@CDailyMissionMgr"
+      ],
+      "gap_or_limit": "Nối popup/danh sách với tiến độ từ kết quả đã chốt, điều kiện chuyển ngày và nút nhận thưởng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Nhiệm vụ",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "bingo",
+      "name": "Bingo và câu đố",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C5",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!Dialog/DlgBinGoRewardPopup",
+        "~Bingo"
+      ],
+      "gap_or_limit": "Mới thấy tài nguyên dialog thưởng Bingo. Tìm code mở từng trò, trạng thái bảng và gói nhận thưởng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Mini-game sự kiện (빙고, 주사위, 퀴즈)",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "dice",
+      "name": "Xúc xắc",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C5",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!Quest/Marble_dice.bmp"
+      ],
+      "gap_or_limit": "Dấu asset xúc xắc chưa chứng minh trò được đăng ký. Tìm nút gieo, ID lượt và ACK tiến bước.",
+      "catalog": []
+    },
+    {
+      "id": "fishing",
+      "name": "Câu cá và đổi cá",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/protocol/f5-plaza-and-messenger-wire-re.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CFishingClientManager",
+        "@CFishingShopDialog",
+        "@CFishingCatchBoxDialog"
+      ],
+      "gap_or_limit": "Có các hộp thoại câu, xếp hạng và cửa hàng; cần nối thả/thu, đổi, quyền theo khu và chống nhận lặp.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Câu cá",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "take_care",
+      "name": "Sự kiện TakeCareOfEvent",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/content/f6-events-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CTakeCareOfEventWidgetForLobbyStage",
+        "@CTakeCareOfEventDlgForConfirmRewardItem"
+      ],
+      "gap_or_limit": "Nối widget giữa sảnh/phòng, bộ đếm, nút nhận và thay đổi kho; giữ riêng chăm Pet thường.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Sự kiện TakeCareOfEvent",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "seasonal_dialogs",
+      "name": "DIYBomb, DTT, Partners và MonWars",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_ui_or_type",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/content/f6-events-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CDIYBombDlg",
+        "@CDTTDlg",
+        "@CPartnersWnd",
+        "@CMonWarsRankWnd"
+      ],
+      "gap_or_limit": "Có lớp hộp thoại hoặc bảng điểm từng nhánh; cần tìm gate mùa, gói xác nhận và phát thưởng riêng. Boss B3 chưa chứng minh màn MonWars.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "DIYBomb",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "DTT",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "MonWars",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "Partners",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "seasonal_assets",
+      "name": "Các dấu hiệu mùa còn lại",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "entrypoint_unproven",
+      "runtime_locator": null,
+      "candidate_phase": "C5",
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f6-extended-events-spec.md",
+        "docs/content/f6-events-catalog.md"
+      ],
+      "modules": [
+        "wire:kr00967/f6_events",
+        "wire:kr00967/f6_triggers",
+        "service:f6_event_dispatcher",
+        "service:f6_runtime",
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "!GrowSprout/MP_Icon_Sprout",
+        "!LineFriends/DTT_LineFriends_Logo",
+        "!HoneyButterChip/HoneyButterBonusGamePopUp",
+        "!etc/MineExplore_mm",
+        "!RetroWriggle/Y2KWriggleResultBack",
+        "!SelectionBox/DlgChoiceBox_CheckBox"
+      ],
+      "gap_or_limit": "Kiểm riêng từng nhóm tài nguyên: nút, đường mở, nguồn tiến độ và quyền nhận. Chưa suy còn hoạt động từ tên pack.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "Các kiểu bốc thăm (알쏭달쏭 쾅쾅, 마법구슬, 선물상자)",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "GrowSprout",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "HoneyButterChip",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "LineFriends",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "MineExplore",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "RetroWriggle",
+          "json": true,
+          "markdown": true
+        },
+        {
+          "kind": "system",
+          "name": "SelectionBox",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "custom_map",
+      "name": "CustomMap: sửa, lưu, tải lên, tìm, tải xuống và chơi",
+      "classification": "active_in_00967_target_pha_c",
+      "phase": "C5",
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "static_handler_or_gate",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": null,
+      "sources": [
+        "docs/protocol/b4-f5f6f7-live-ui-triggers-re.md",
+        "docs/protocol/f7-custommap-268-666-envelope-and-subtypes-re.md",
+        "docs/protocol/f7-custommap-room-load-and-sync-re.md",
+        "docs/content/f7-custom-map-spec.md",
+        "docs/content/client-tables/custom-maps.json",
+        "docs/content/client-tables/custom-tile-list.json",
+        "docs/content/client-tables/custom-tile-index-list.json"
+      ],
+      "modules": [
+        "wire:kr00967/custom_map",
+        "service:custom_map_store",
+        "service:f7_custom_map_sync"
+      ],
+      "vas": [
+        "0x98C340",
+        "0x5A3BF0",
+        "0x5B11D0",
+        "0xD72FD0"
+      ],
+      "opcodes": [
+        "C→S:268",
+        "S→C:666",
+        "S→C:273"
+      ],
+      "pe_probes": [
+        "@CCustomMapStage",
+        "@CCustomMapUpload",
+        "!Slot_Btn_MakeMap"
+      ],
+      "gap_or_limit": "Đã có envelope và subtype. Nối editor với lưu bền, quyền sửa/xóa, hash, đồng bộ khách, kiểm palette/lưới và trọn ván.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "CustomMap",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "tetris",
+      "name": "Tetris",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "historical_unproven",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f2-mode-catalog.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "~Tetris"
+      ],
+      "gap_or_limit": "Không có đường stage/opcode được gán trong phạm vi đã kiểm. Kết quả tìm tên có giới hạn; không xác định được ngày Nexon gỡ. Không đăng ký route.",
+      "catalog": []
+    },
+    {
+      "id": "bz",
+      "name": "Bz",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "historical_unproven",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f2-mode-catalog.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "~Bz"
+      ],
+      "gap_or_limit": "Không có đường stage/opcode được gán trong phạm vi đã kiểm. Kết quả tìm tên có giới hạn; không xác định được ngày Nexon gỡ. Không đăng ký route.",
+      "catalog": []
+    },
+    {
+      "id": "digipang",
+      "name": "Digipang",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "unknown",
+      "entrypoint": "historical_unproven",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f2-mode-catalog.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "~Digipang"
+      ],
+      "gap_or_limit": "Không có đường stage/opcode được gán trong phạm vi đã kiểm. Kết quả tìm tên có giới hạn; không xác định được ngày Nexon gỡ. Không đăng ký route.",
+      "catalog": []
+    },
+    {
+      "id": "nexon_cafe",
+      "name": "ưu đãi phòng máy Nexon",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "excluded_policy",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f6-events-policy.md",
+        "docs/content/f6-extended-events-spec.md"
+      ],
+      "modules": [
+        "service:f6_policy"
+      ],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CPCRoomMgr",
+        "@CGOPCRoomLucciBonusEffect"
+      ],
+      "gap_or_limit": "PE vẫn có lớp quản lý và hiệu ứng ưu đãi. Từ chối cả khóa cấu hình đã tắt; không đăng ký opcode hoặc cấp thưởng.",
+      "catalog": [
+        {
+          "kind": "system",
+          "name": "ưu đãi phòng máy Nexon",
+          "json": true,
+          "markdown": true
+        }
+      ]
+    },
+    {
+      "id": "nexon_billing",
+      "name": "Thanh toán Nexon và đổi phiếu từ xa",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "excluded_policy",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/content/f4-powerups-boosters-spec.md",
+        "docs/protocol/f4-shop-buy-535-and-gift-wire-re.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CCashInventoryDlg",
+        "@CCashExchangeChinaDlg"
+      ],
+      "gap_or_limit": "PE còn các lớp giao diện Cash; không gọi, chuyển tiếp hoặc giả lập thanh toán, hóa đơn, dịch vụ đổi phiếu và nạp tiền thật.",
+      "catalog": []
+    },
+    {
+      "id": "nexon_identity",
+      "name": "Đăng nhập và xác minh danh tính qua Nexon",
+      "classification": "dormant_or_excluded_in_00967",
+      "phase": null,
+      "source": "kr_static",
+      "status": "candidate",
+      "entrypoint": "excluded_policy",
+      "runtime_locator": null,
+      "candidate_phase": null,
+      "server_policy": "fail_closed",
+      "sources": [
+        "docs/protocol/auth-session.md",
+        "docs/protocol/f2-f5-f3-ida-anchors.md"
+      ],
+      "modules": [],
+      "vas": [],
+      "opcodes": [],
+      "pe_probes": [
+        "@CNMGetGameFriendTitleFunc",
+        "@CSecondaryPwdWebAuthDlg"
+      ],
+      "gap_or_limit": "Không kết nối NGM/Messenger hoặc xác minh tài khoản qua Nexon. Chỉ cho định danh và liên lạc cục bộ đã nghiệm thu.",
+      "catalog": []
+    }
+  ]
+}
