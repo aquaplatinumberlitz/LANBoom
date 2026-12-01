@@ -170,19 +170,22 @@ pub fn user_simple_info_blob(name: &[u8], level: u16) -> io::Result<Vec<u8>> {
 }
 
 /// Encode `S->C 69` (`CUserMap::OnUserList`, `0x00D2F670`):
-/// `u16 total_users`, `u8 normal_count (<= 11)`, `normal_count × UserSimpleInfo blob`,
-/// `u8 group2_count = 0`, `u8 group3_count = 0`.
+/// `u16 total_users`, followed by the 3 `CUserMap` sort buckets (`+12`, `+5996`,
+/// `+11980` selected by `0x00D2F1F0` according to `sub_122A3D0(23)` = `2/1/0`;
+/// default `일반` view reads bucket 3 at `+11980`).
 pub fn lobby_user_list69(users: &[(&[u8], u16)]) -> io::Result<Vec<u8>> {
     if users.len() > 11 {
         return Err(io::Error::other("lobby user list exceeds 11-entry page"));
     }
-    let mut out = put(users.len() as u64, Width::U16)?;
-    out.extend(put(users.len() as u64, Width::U8)?);
+    let mut blobs = Vec::new();
     for &(name, level) in users {
-        out.extend(user_simple_info_blob(name, level)?);
+        blobs.extend(user_simple_info_blob(name, level)?);
     }
-    out.extend(put(0, Width::U8)?);
-    out.extend(put(0, Width::U8)?);
+    let mut out = put(users.len() as u64, Width::U16)?;
+    for _ in 0..3 {
+        out.extend(put(users.len() as u64, Width::U8)?);
+        out.extend(&blobs);
+    }
     Ok(out)
 }
 
@@ -427,22 +430,21 @@ mod identity_string_tests {
     fn lobby_user_list69_encodes_00d2f670_counts_and_blobs() {
         let body = lobby_user_list69(&[(b"CookieA", 1), (b"CookieB", 2)]).unwrap();
         assert_eq!(uint(&body[0..2], Width::U16).unwrap(), 2);
-        assert_eq!(uint(&body[2..3], Width::U8).unwrap(), 2);
         let expected_blobs = [
             user_simple_info_blob(b"CookieA", 1).unwrap(),
             user_simple_info_blob(b"CookieB", 2).unwrap(),
         ]
         .concat();
-        assert_eq!(body.len(), 3 + expected_blobs.len() + 2);
-        assert_eq!(
-            &body[3..3 + expected_blobs.len()],
-            expected_blobs.as_slice()
-        );
-        assert_eq!(
-            uint(&body[body.len() - 2..body.len() - 1], Width::U8).unwrap(),
-            0
-        );
-        assert_eq!(uint(&body[body.len() - 1..], Width::U8).unwrap(), 0);
+        let group_len = 1 + expected_blobs.len();
+        assert_eq!(body.len(), 2 + 3 * group_len);
+        for g in 0..3 {
+            let start = 2 + g * group_len;
+            assert_eq!(uint(&body[start..start + 1], Width::U8).unwrap(), 2);
+            assert_eq!(
+                &body[start + 1..start + group_len],
+                expected_blobs.as_slice()
+            );
+        }
         let too_many: Vec<(&[u8], u16)> = (0..12).map(|_| (b"CookieA".as_slice(), 0)).collect();
         assert!(lobby_user_list69(&too_many).is_err());
     }
