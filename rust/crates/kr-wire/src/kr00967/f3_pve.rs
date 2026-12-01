@@ -307,6 +307,18 @@ impl MonActionDelegationCandidate {
         body.extend(write_uint(self.owner_slot.into(), Width::U8)?);
         Ok(body)
     }
+
+    /// Encodes S→C 204 owner delegation for any `u16` object id, including `0`
+    /// used by `fromStart="true"` map-script monsters (e.g. `MonWarsBBR` `bossMon1`).
+    pub fn encode_for_object_id(object_id: u16, owner_slot: u8) -> Result<Vec<u8>, F3WireError> {
+        if owner_slot >= Self::OWNER_SLOT_COUNT {
+            return Err(F3WireError::MonActionOwnerSlotOutOfRange(owner_slot));
+        }
+        let mut body = Vec::with_capacity(3);
+        body.extend(write_uint(object_id.into(), Width::U16)?);
+        body.extend(write_uint(owner_slot.into(), Width::U8)?);
+        Ok(body)
+    }
 }
 
 /// Static candidate pending live Wine capture for a C→S step report.
@@ -898,15 +910,6 @@ impl TimedStageEventCandidate {
     }
 }
 
-/// Validates a non-zero sync object id used across `CGONpcBasicMon` / `115CB10` frames.
-fn validate_object_id(object_id: u16) -> Result<(), F3WireError> {
-    if object_id == 0 {
-        Err(F3WireError::ZeroMonActionObjectId)
-    } else {
-        Ok(())
-    }
-}
-
 /// C→S 130 body written by `0xF2D9F0` (`CGONpcBasicMon` damage/action step).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MonDamageReport130 {
@@ -930,18 +933,15 @@ impl MonDamageReport130 {
 
     pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
         let mut reader = MonActionReader::new(exact_body::<13>(body)?)?;
-        let report = Self {
+        Ok(Self {
             stage: reader.byte()?,
             object_id: reader.word()?,
             param: reader.word()?,
             tail: reader.qword()?,
-        };
-        validate_object_id(report.object_id)?;
-        Ok(report)
+        })
     }
 
     pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
-        validate_object_id(self.object_id)?;
         let mut body = Vec::with_capacity(13);
         body.extend(write_uint(self.stage.into(), Width::U8)?);
         body.extend(write_uint(self.object_id.into(), Width::U16)?);
@@ -969,7 +969,7 @@ impl MonStateReport129 {
 
     pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
         let mut reader = MonActionReader::new(exact_body::<24>(body)?)?;
-        let report = Self {
+        Ok(Self {
             stage: reader.byte()?,
             object_id: reader.word()?,
             state_a: reader.word()?,
@@ -978,13 +978,10 @@ impl MonStateReport129 {
             tile_x: reader.dword()?,
             tile_y: reader.dword()?,
             owner_slot: reader.byte()?,
-        };
-        validate_object_id(report.object_id)?;
-        Ok(report)
+        })
     }
 
     pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
-        validate_object_id(self.object_id)?;
         let mut body = Vec::with_capacity(24);
         body.extend(write_uint(self.stage.into(), Width::U8)?);
         body.extend(write_uint(self.object_id.into(), Width::U16)?);
@@ -1027,7 +1024,6 @@ impl MonAction187 {
     }
 
     fn validate(self) -> Result<(), F3WireError> {
-        validate_object_id(self.object_id)?;
         validate_selector(Self::OPCODE, self.value, 0..=15)
     }
 }
@@ -1047,19 +1043,16 @@ impl MonAction188 {
 
     pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
         let mut reader = MonActionReader::new(exact_body::<9>(body)?)?;
-        let msg = Self {
+        Ok(Self {
             stage: reader.byte()?,
             object_id: reader.word()?,
             kind: reader.word()?,
             x: reader.word()?,
             y: reader.word()?,
-        };
-        validate_object_id(msg.object_id)?;
-        Ok(msg)
+        })
     }
 
     pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
-        validate_object_id(self.object_id)?;
         let mut body = Vec::with_capacity(9);
         body.extend(write_uint(self.stage.into(), Width::U8)?);
         body.extend(write_uint(self.object_id.into(), Width::U16)?);
@@ -1091,17 +1084,14 @@ impl RemoveSyncObject205 {
 
     pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
         let mut reader = MonActionReader::new(exact_body::<10>(body)?)?;
-        let msg = Self {
+        Ok(Self {
             object_id: reader.word()?,
             arg1: reader.dword()?,
             arg2: reader.dword()?,
-        };
-        validate_object_id(msg.object_id)?;
-        Ok(msg)
+        })
     }
 
     pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
-        validate_object_id(self.object_id)?;
         let mut body = Vec::with_capacity(10);
         body.extend(write_uint(self.object_id.into(), Width::U16)?);
         body.extend(write_uint(self.arg1.into(), Width::U32)?);
