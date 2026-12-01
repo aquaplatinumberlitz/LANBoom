@@ -11,6 +11,279 @@ fn put(value: u64, width: Width) -> io::Result<Vec<u8>> {
     write_uint(value, width).map_err(io::Error::other)
 }
 
+const DEFAULT_EMPTY_ACCESSORY_28: [u8; 28] = [
+    0xa5, 0x69, // u16(0) skipped
+    0x5a, // u8 vec_a_count = 0
+    0x5a, // u8 vec_b_count = 0
+    0xa5, 0x5a, // u8 key = 0xFF, u8 aux = 0
+    0x96, 0xca, 0x53, 0x95, // u32 bomb_count = 0
+    0x5a, // u8 vec_c_count = 0
+    0x96, 0xca, 0x53, 0x95, 0x96, 0xca, 0x53, 0x95, // 2*u32(0) (sub_844650)
+    0x5a, 0x96, 0xca, 0x53, 0x95, 0xa5, 0x69, 0xa5,
+    0x69, // u8(0), u32(0), u16(0), u16(0) (sub_826E60)
+];
+
+const MAX_SLOT_DECOS: usize = 9;
+const MAX_CHAR_DECOS: usize = 9;
+const MAX_BOMB_DECOS: usize = 8;
+const MAX_AVATAR_DECOS: usize = 16;
+const MAX_PLAYER106_ACCESSORY_BODY: usize = 1024;
+
+/// Decoded `CSlotAccessoryPacket` tail (`0x00AE3950`) embedded at suffix bytes
+/// `[29..]` of `S->C 106` (`CSetPlayerPacket`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlotAccessoryPacket {
+    /// `vector_a`: `(slot_idx [0..=8], deco_id)` -> `Slot/Slot%02d_%04d` (`0x00B98CF0`).
+    pub slot_decos: Vec<(u8, u16)>,
+    /// `vector_b`: `(char_variant [u32::MAX = universal], slot_idx [0..=8], deco_id)`
+    /// -> `CharDeco/CharDeco_%c%04d` or `CharDeco/C%02d_CharDeco_%c%04d` (`0x00B6A810`).
+    pub char_decos: Vec<(u32, u32, u32)>,
+    /// `key` (`0xFF` = none) and `aux` (`0` = default).
+    pub key: u8,
+    pub aux: u8,
+    /// `bombs`: `(bomb_id, expl_id, unk)` -> `BombDeco/Bomb%03d` (`0x00B368B0`),
+    /// `BombExplosion/BombExplosion%03d` (`0x00B36D00`).
+    pub bomb_decos: Vec<(u32, u32, u32)>,
+    /// `vector_c`: `(char_id, slot_idx, deco_id)` -> `AvatarDeco/A%02d_%2d_%04d` (`0x00B34030`).
+    pub avatar_decos: Vec<(u32, u32, u32)>,
+}
+
+impl Default for SlotAccessoryPacket {
+    fn default() -> Self {
+        Self {
+            slot_decos: Vec::new(),
+            char_decos: Vec::new(),
+            key: 0xFF,
+            aux: 0,
+            bomb_decos: Vec::new(),
+            avatar_decos: Vec::new(),
+        }
+    }
+}
+
+impl SlotAccessoryPacket {
+    /// Returns `true` when all cosmetic vectors are empty and `(key, aux)` equal defaults.
+    pub fn is_empty(&self) -> bool {
+        self.slot_decos.is_empty()
+            && self.char_decos.is_empty()
+            && self.bomb_decos.is_empty()
+            && self.avatar_decos.is_empty()
+            && self.key == 0xFF
+            && self.aux == 0
+    }
+
+    /// Encode this packet in the exact wire order consumed by `CSlotAccessoryPacket::read` (`0x00AE3950`).
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if self.slot_decos.len() > MAX_SLOT_DECOS
+            || self.char_decos.len() > MAX_CHAR_DECOS
+            || self.bomb_decos.len() > MAX_BOMB_DECOS
+            || self.avatar_decos.len() > MAX_AVATAR_DECOS
+        {
+            return Err(io::Error::other("accessory vector exceeds capacity"));
+        }
+        for &(slot_idx, _) in &self.slot_decos {
+            if slot_idx > 8 {
+                return Err(io::Error::other("slot deco index out of range"));
+            }
+        }
+        for &(variant, slot_idx, _) in &self.char_decos {
+            let valid_variant = variant == u32::MAX || variant == u32::MAX - 1 || variant < 8;
+            if !valid_variant || slot_idx > 8 {
+                return Err(io::Error::other("char deco variant or slot out of range"));
+            }
+        }
+
+        let mut out = Vec::with_capacity(28);
+        out.extend(put(0, Width::U16)?);
+        out.extend(put(self.slot_decos.len() as u64, Width::U8)?);
+        for &(slot_idx, deco_id) in &self.slot_decos {
+            out.extend(put(u64::from(slot_idx), Width::U8)?);
+            out.extend(put(u64::from(deco_id), Width::U16)?);
+        }
+        out.extend(put(self.char_decos.len() as u64, Width::U8)?);
+        for &(variant, slot_idx, deco_id) in &self.char_decos {
+            out.extend(put(u64::from(variant), Width::U32)?);
+            out.extend(put(u64::from(slot_idx), Width::U32)?);
+            out.extend(put(u64::from(deco_id), Width::U32)?);
+        }
+        out.extend(put(u64::from(self.key), Width::U8)?);
+        out.extend(put(u64::from(self.aux), Width::U8)?);
+        out.extend(put(self.bomb_decos.len() as u64, Width::U32)?);
+        for &(bomb_id, expl_id, unk) in &self.bomb_decos {
+            out.extend(put(u64::from(bomb_id), Width::U32)?);
+            out.extend(put(u64::from(expl_id), Width::U32)?);
+            out.extend(put(u64::from(unk), Width::U32)?);
+        }
+        out.extend(put(self.avatar_decos.len() as u64, Width::U8)?);
+        for &(char_id, slot_idx, deco_id) in &self.avatar_decos {
+            out.extend(put(u64::from(char_id), Width::U32)?);
+            out.extend(put(u64::from(slot_idx), Width::U32)?);
+            out.extend(put(u64::from(deco_id), Width::U32)?);
+        }
+        out.extend_from_slice(&DEFAULT_EMPTY_ACCESSORY_28[11..]);
+        Ok(out)
+    }
+
+    /// Strictly decode and validate an encoded `CSlotAccessoryPacket` slice.
+    pub fn decode(bytes: &[u8]) -> io::Result<Self> {
+        let mut offset = 0usize;
+        let take = |bytes: &[u8], offset: &mut usize, width: Width| -> io::Result<u64> {
+            let len = match width {
+                Width::U8 => 1,
+                Width::U16 => 2,
+                Width::U32 => 4,
+                Width::U64 => 8,
+            };
+            let slice = bytes
+                .get(*offset..*offset + len)
+                .ok_or_else(|| io::Error::other("truncated accessory packet"))?;
+            *offset += len;
+            uint(slice, width)
+        };
+
+        let _skip = take(bytes, &mut offset, Width::U16)?;
+        let vec_a_count = take(bytes, &mut offset, Width::U8)? as usize;
+        if vec_a_count > MAX_SLOT_DECOS {
+            return Err(io::Error::other("slot deco count exceeds capacity"));
+        }
+        let mut slot_decos = Vec::with_capacity(vec_a_count);
+        for _ in 0..vec_a_count {
+            let slot_idx = take(bytes, &mut offset, Width::U8)? as u8;
+            if slot_idx > 8 {
+                return Err(io::Error::other("slot deco index out of range"));
+            }
+            let deco_id = take(bytes, &mut offset, Width::U16)? as u16;
+            slot_decos.push((slot_idx, deco_id));
+        }
+
+        let vec_b_count = take(bytes, &mut offset, Width::U8)? as usize;
+        if vec_b_count > MAX_CHAR_DECOS {
+            return Err(io::Error::other("char deco count exceeds capacity"));
+        }
+        let mut char_decos = Vec::with_capacity(vec_b_count);
+        for _ in 0..vec_b_count {
+            let variant = take(bytes, &mut offset, Width::U32)? as u32;
+            let slot_idx = take(bytes, &mut offset, Width::U32)? as u32;
+            let deco_id = take(bytes, &mut offset, Width::U32)? as u32;
+            let valid_variant = variant == u32::MAX || variant == u32::MAX - 1 || variant < 8;
+            if !valid_variant || slot_idx > 8 {
+                return Err(io::Error::other("char deco variant or slot out of range"));
+            }
+            char_decos.push((variant, slot_idx, deco_id));
+        }
+
+        let key = take(bytes, &mut offset, Width::U8)? as u8;
+        let aux = take(bytes, &mut offset, Width::U8)? as u8;
+
+        let bomb_count = take(bytes, &mut offset, Width::U32)? as usize;
+        if bomb_count > MAX_BOMB_DECOS {
+            return Err(io::Error::other("bomb deco count exceeds capacity"));
+        }
+        let mut bomb_decos = Vec::with_capacity(bomb_count);
+        for _ in 0..bomb_count {
+            let bomb_id = take(bytes, &mut offset, Width::U32)? as u32;
+            let expl_id = take(bytes, &mut offset, Width::U32)? as u32;
+            let unk = take(bytes, &mut offset, Width::U32)? as u32;
+            bomb_decos.push((bomb_id, expl_id, unk));
+        }
+
+        let vec_c_count = take(bytes, &mut offset, Width::U8)? as usize;
+        if vec_c_count > MAX_AVATAR_DECOS {
+            return Err(io::Error::other("avatar deco count exceeds capacity"));
+        }
+        let mut avatar_decos = Vec::with_capacity(vec_c_count);
+        for _ in 0..vec_c_count {
+            let char_id = take(bytes, &mut offset, Width::U32)? as u32;
+            let slot_idx = take(bytes, &mut offset, Width::U32)? as u32;
+            let deco_id = take(bytes, &mut offset, Width::U32)? as u32;
+            avatar_decos.push((char_id, slot_idx, deco_id));
+        }
+
+        if bytes.get(offset..) != Some(&DEFAULT_EMPTY_ACCESSORY_28[11..]) {
+            return Err(io::Error::other("invalid accessory footer"));
+        }
+        Ok(Self {
+            slot_decos,
+            char_decos,
+            key,
+            aux,
+            bomb_decos,
+            avatar_decos,
+        })
+    }
+
+    /// Deterministically project canonical catalog SKU strings (`tools/kr_f4_catalog_export.py`)
+    /// into wire fields for room admission, safely ignoring unknown SKUs.
+    pub fn from_equipped_skus<'a>(skus: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut out = Self::default();
+        for sku in skus {
+            if let Some(rest) = sku.strip_prefix("decoration.CharTE.BombDeco.Bomb")
+                && let Ok(bomb_id) = rest.parse::<u32>()
+                && bomb_id > 0
+                && !out.bomb_decos.iter().any(|&(b, _, _)| b == bomb_id)
+                && out.bomb_decos.len() < MAX_BOMB_DECOS
+            {
+                out.bomb_decos.push((bomb_id, 0, 0));
+            } else if let Some(rest) = sku.strip_prefix("decoration.CharTE.CharDeco.")
+                && let Some((variant, slot_idx, deco_id)) = parse_char_deco_leaf(rest)
+                && !out.char_decos.contains(&(variant, slot_idx, deco_id))
+                && out.char_decos.len() < MAX_CHAR_DECOS
+            {
+                out.char_decos.push((variant, slot_idx, deco_id));
+            } else if let Some(rest) = sku.strip_prefix("decoration.EmoTE.Slot.Slot")
+                && let Some((slot_str, id_str)) = rest.split_once('_')
+                && let (Ok(slot_idx), Ok(deco_id)) = (slot_str.parse::<u8>(), id_str.parse::<u16>())
+                && slot_idx <= 8
+                && deco_id > 0
+                && !out.slot_decos.contains(&(slot_idx, deco_id))
+                && out.slot_decos.len() < MAX_SLOT_DECOS
+            {
+                out.slot_decos.push((slot_idx, deco_id));
+            } else if let Some(rest) = sku.strip_prefix("decoration.CharTE.AvatarDeco.A")
+                && let Some((char_str, tail)) = rest.split_once('_')
+                && let Some((slot_str, id_str)) = tail.split_once('_')
+                && let (Ok(char_id), Ok(slot_idx), Ok(deco_id)) = (
+                    char_str.parse::<u32>(),
+                    slot_str.parse::<u32>(),
+                    id_str.parse::<u32>(),
+                )
+                && deco_id > 0
+                && !out.avatar_decos.contains(&(char_id, slot_idx, deco_id))
+                && out.avatar_decos.len() < MAX_AVATAR_DECOS
+            {
+                out.avatar_decos.push((char_id, slot_idx, deco_id));
+            }
+        }
+        out
+    }
+}
+
+fn parse_char_deco_leaf(leaf: &str) -> Option<(u32, u32, u32)> {
+    let parse_letter_digits = |tail: &str| -> Option<(u32, u32)> {
+        let mut bytes = tail.bytes();
+        let letter = bytes.next()?;
+        if !(b'A'..=b'I').contains(&letter) {
+            return None;
+        }
+        let slot_idx = u32::from(letter - b'A');
+        let deco_id = tail[1..].parse::<u32>().ok()?;
+        Some((slot_idx, deco_id))
+    };
+    if let Some(tail) = leaf.strip_prefix("CharDeco_") {
+        let (slot_idx, deco_id) = parse_letter_digits(tail)?;
+        return Some((u32::MAX, slot_idx, deco_id));
+    }
+    if let Some(after_c) = leaf.strip_prefix('C')
+        && let Some((var_str, tail)) = after_c.split_once("_CharDeco_")
+        && let Ok(variant) = var_str.parse::<u32>()
+        && variant < 8
+    {
+        let (slot_idx, deco_id) = parse_letter_digits(tail)?;
+        return Some((variant, slot_idx, deco_id));
+    }
+    None
+}
+
 /// Retain the opaque prefix/suffix from one pinned106. The measured profile
 /// branch has a name and 98 zero bytes; both106 names must agree. No optional
 /// accessory/profile branch is inferred or silently projected.
@@ -36,6 +309,16 @@ impl PlayerTemplate {
         }) {
             return Err(io::Error::other("unsupported player106 template size"));
         }
+        Self::parse_with_length_rule(body, account, false)
+    }
+    fn parse_with_length_rule(
+        body: &[u8],
+        account: bool,
+        allow_variable_suffix: bool,
+    ) -> io::Result<Self> {
+        if body.len() < 25 {
+            return Err(io::Error::other("unsupported player106 template size"));
+        }
         let size = uint(&body[16..20], Width::U32)? as usize;
         if !(if account {
             (111..=123).contains(&size)
@@ -55,13 +338,19 @@ impl PlayerTemplate {
         }
         let length =
             u32::from_le_bytes(stream[6..10].try_into().expect("bounded profile")) as usize;
+        let expected_len = 190 + 2 * length;
+        let valid_total_len = if allow_variable_suffix {
+            body.len() >= expected_len && body.len() <= MAX_PLAYER106_ACCESSORY_BODY
+        } else {
+            body.len() == expected_len
+        };
         if !(if account {
             (3..=15).contains(&length)
         } else {
             matches!(length, 5 | 7)
         }) || size != 108 + length
             || stream[10 + length..] != [0; 98]
-            || body.len() != 190 + 2 * length
+            || !valid_total_len
         {
             return Err(io::Error::other("unsupported player106 zero-profile"));
         }
@@ -90,16 +379,49 @@ impl PlayerTemplate {
         {
             return Err(io::Error::other("unsupported player106 identity/name"));
         }
-        self.project_name(identity, name)
+        self.project_name(identity, name, None)
     }
     pub fn project_account(&self, identity: u32, name: &[u8]) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        self.project_name(identity, name)
+        self.project_name(identity, name, None)
     }
-    fn project_name(&self, identity: u32, name: &[u8]) -> io::Result<Vec<u8>> {
+    /// Project an account with optional `CSlotAccessoryPacket` cosmetics. When `accessories.is_empty()`,
+    /// output is 100% byte-identical to `project_account`.
+    pub fn project_account_with_accessories(
+        &self,
+        identity: u32,
+        name: &[u8],
+        accessories: &SlotAccessoryPacket,
+    ) -> io::Result<Vec<u8>> {
+        account_name(name)?;
+        if identity == 0 {
+            return Err(io::Error::other("zero account wire identity"));
+        }
+        if accessories.is_empty() {
+            return self.project_name(identity, name, None);
+        }
+        if self.suffix.len() != 57 || self.suffix[29..] != DEFAULT_EMPTY_ACCESSORY_28 {
+            return Err(io::Error::other("unsupported player106 accessory suffix"));
+        }
+        let encoded_accessories = accessories.encode()?;
+        self.project_name(identity, name, Some(&encoded_accessories))
+    }
+    /// Validate an `S->C 106` body carrying a variable-length `CSlotAccessoryPacket` suffix.
+    pub fn is_valid_account_with_accessories(body: &[u8]) -> bool {
+        let Ok(parsed) = Self::parse_with_length_rule(body, true, true) else {
+            return false;
+        };
+        parsed.suffix.len() >= 57 && SlotAccessoryPacket::decode(&parsed.suffix[29..]).is_ok()
+    }
+    fn project_name(
+        &self,
+        identity: u32,
+        name: &[u8],
+        accessories_tail: Option<&[u8]>,
+    ) -> io::Result<Vec<u8>> {
         let mut inner = (name.len() as u32).to_le_bytes().to_vec();
         inner.extend_from_slice(name);
         inner.extend_from_slice(&[0; 98]);
@@ -114,7 +436,12 @@ impl PlayerTemplate {
         body.extend_from_slice(&self.before_outer_name);
         body.extend(put(name.len() as u64, Width::U16)?);
         body.extend(encode_bytes(name)?);
-        body.extend_from_slice(&self.suffix);
+        if let Some(tail) = accessories_tail {
+            body.extend_from_slice(&self.suffix[..29]);
+            body.extend_from_slice(tail);
+        } else {
+            body.extend_from_slice(&self.suffix);
+        }
         Ok(body)
     }
 }
@@ -189,5 +516,86 @@ mod tests {
             bad[20..135].copy_from_slice(&encode_bytes(&stream).unwrap());
             assert!(PlayerTemplate::parse(&bad).is_err());
         }
+    }
+
+    fn example_with_empty_accessory() -> Vec<u8> {
+        let mut base = example();
+        let tail_start = base.len() - 57 + 29;
+        base[tail_start..].copy_from_slice(&DEFAULT_EMPTY_ACCESSORY_28);
+        base
+    }
+
+    #[test]
+    fn default_empty_accessory_matches_verified_28_byte_wire_slice() {
+        let def = SlotAccessoryPacket::default();
+        assert!(def.is_empty());
+        let encoded = def.encode().unwrap();
+        assert_eq!(encoded, DEFAULT_EMPTY_ACCESSORY_28);
+        assert_eq!(SlotAccessoryPacket::decode(&encoded).unwrap(), def);
+    }
+
+    #[test]
+    fn accessory_round_trip_and_projection_preserve_empty_bytes() {
+        let base = example_with_empty_accessory();
+        let template = PlayerTemplate::parse(&base).unwrap();
+        let empty = SlotAccessoryPacket::default();
+        assert_eq!(
+            template
+                .project_account_with_accessories(70001, b"CookieA", &empty)
+                .unwrap(),
+            template.project_account(70001, b"CookieA").unwrap()
+        );
+
+        let full = SlotAccessoryPacket {
+            slot_decos: vec![(1, 1)],
+            char_decos: vec![(u32::MAX, 0, 126), (2, 1, 15)],
+            key: 0xFF,
+            aux: 0,
+            bomb_decos: vec![(2, 0, 0)],
+            avatar_decos: vec![(1, 2, 30)],
+        };
+        let encoded = full.encode().unwrap();
+        assert_eq!(SlotAccessoryPacket::decode(&encoded).unwrap(), full);
+
+        let projected = template
+            .project_account_with_accessories(70001, b"CookieA", &full)
+            .unwrap();
+        assert_eq!(projected.len(), 204 + 3 + 24 + 12 + 12);
+        assert!(PlayerTemplate::is_valid_account_with_accessories(
+            &projected
+        ));
+        assert!(PlayerTemplate::parse_account(&projected).is_err());
+        let slot_body =
+            super::super::room::player106(&projected, 70001, 0, 0, false, true).unwrap();
+        let char_body = super::super::room::player106_character(&slot_body, 2).unwrap();
+        assert!(PlayerTemplate::is_valid_account_with_accessories(
+            &char_body
+        ));
+
+        let mut truncated = projected.clone();
+        truncated.pop();
+        assert!(!PlayerTemplate::is_valid_account_with_accessories(
+            &truncated
+        ));
+    }
+
+    #[test]
+    fn from_equipped_skus_parses_known_targets_and_ignores_unknowns() {
+        let parsed = SlotAccessoryPacket::from_equipped_skus([
+            "decoration.CharTE.CharDeco.CharDeco_A0126",
+            "decoration.CharTE.CharDeco.C02_CharDeco_B0015",
+            "decoration.CharTE.BombDeco.Bomb002",
+            "decoration.EmoTE.Slot.Slot01_0001",
+            "decoration.CharTE.AvatarDeco.A01_02_0030",
+            "consumable.FxContents.Attr.ItemAttr.Needle",
+            "decoration.CharTE.BombDeco.Bomb000",
+            "decoration.EmoTE.Slot.Slot99_0001",
+            "unknown.sku.entry",
+        ]);
+        assert_eq!(parsed.slot_decos, vec![(1, 1)]);
+        assert_eq!(parsed.char_decos, vec![(u32::MAX, 0, 126), (2, 1, 15)]);
+        assert_eq!(parsed.bomb_decos, vec![(2, 0, 0)]);
+        assert_eq!(parsed.avatar_decos, vec![(1, 2, 30)]);
+        assert!(!parsed.is_empty());
     }
 }
