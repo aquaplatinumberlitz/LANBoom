@@ -429,3 +429,28 @@ impl F4SecurityKitsRuntime {
         self.powerup_kits.prune_expired(now)
     }
 }
+
+impl F4SecurityKitsRuntime {
+    /// The KR 00967 ItemLock reader is gated off. New accounts keep ordinary
+    /// inventory access even when the separate password policy is enabled.
+    /// This check never synthesizes an ItemLock or resale packet.
+    pub fn inventory_access_allowed(&self, session: PrimarySession) -> Result<bool> {
+        if session.account == 0 || session.session == 0 {
+            return Err(PolicyError::InvalidInput);
+        }
+        let runtime = &self.second_password;
+        if !runtime.policy.enabled {
+            return Ok(true);
+        }
+        match lock(&runtime.players)?.get(&session.account) {
+            Some(entry) if entry.configured => {
+                runtime.policy.is_unlocked(&entry.state, Some(session))
+            }
+            _ => Ok(true),
+        }
+    }
+
+    pub(crate) fn allows_powerup_kit_wire(&self) -> bool {
+        self.powerup_kits.policy.enabled
+    }
+}

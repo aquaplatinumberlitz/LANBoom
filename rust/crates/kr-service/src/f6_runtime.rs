@@ -411,3 +411,21 @@ fn is_digest(input: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
 }
+
+impl F6EventRuntime<'_> {
+    /// Check the policy window without charging a reward quota for a UI visit.
+    pub(crate) fn authorize_ui(&self, system: &str, now_utc: i64) -> Result<(), QuotaRejection> {
+        if self.policy.is_system_enabled_at(system, now_utc) {
+            return Ok(());
+        }
+        if self
+            .policy
+            .configured_system_names()
+            .any(|name| name == system)
+        {
+            Err(QuotaRejection::OutsideSchedule)
+        } else {
+            Err(QuotaRejection::Disabled)
+        }
+    }
+}

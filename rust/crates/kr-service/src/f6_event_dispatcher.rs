@@ -479,3 +479,168 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+use crate::f6_runtime::F6Reward;
+use kr_wire::kr00967::{
+    f6_events::{
+        FishingReply651, MagicBookReply, MagicBookReplyKind, MagicMarketError673, SeasonalBuffer,
+        SeasonalBufferRoute,
+    },
+    f6_triggers::SeasonalRequest,
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum F6SeasonalReply {
+    CAPass(SeasonalBuffer),
+    MagicMarket(SeasonalBuffer),
+    MagicMarketError(MagicMarketError673),
+    MagicBook(MagicBookReplyKind, MagicBookReply),
+    Fishing(FishingReply651),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct F6SeasonalPacket {
+    pub opcode: u32,
+    pub body: Vec<u8>,
+}
+
+impl F6SeasonalReply {
+    fn encode_for(self, request: &SeasonalRequest) -> Result<F6SeasonalPacket, F6DispatcherError> {
+        use SeasonalBufferRoute::{CAPassReply, MagicMarketReply};
+        let (opcode, body) = match (self, request) {
+            (Self::CAPass(reply), SeasonalRequest::CAPass(_)) => {
+                (CAPassReply.opcode(), reply.encode(CAPassReply))
+            }
+            (Self::MagicMarket(reply), SeasonalRequest::MagicMarket(_)) => {
+                (MagicMarketReply.opcode(), reply.encode(MagicMarketReply))
+            }
+            (Self::MagicMarketError(reply), SeasonalRequest::MagicMarket(_)) => {
+                (MagicMarketError673::OPCODE, reply.encode())
+            }
+            (
+                Self::MagicBook(kind, reply),
+                SeasonalRequest::MagicBookOpen { .. }
+                | SeasonalRequest::MagicBookQuery { .. }
+                | SeasonalRequest::MagicBookFilter { .. },
+            ) => (kind.opcode(), reply.encode(kind)),
+            (
+                Self::Fishing(reply),
+                SeasonalRequest::FishingStart { .. } | SeasonalRequest::FishingActor { .. },
+            ) => (FishingReply651::OPCODE, reply.encode()),
+            _ => return Err(F6DispatcherError::InvalidTrigger),
+        };
+        Ok(F6SeasonalPacket {
+            opcode,
+            body: body.map_err(|_| F6DispatcherError::Wire)?,
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct F6SeasonalSession {
+    pub player_id: i64,
+    pub profile: u8,
+    pub now_utc: i64,
+}
+
+/// Rewards and idempotency keys come from trusted seasonal rules. In
+/// particular a tag, actor key or counted buffer is not a claim identifier.
+pub struct F6SeasonalAward<'a> {
+    pub key: &'a str,
+    pub reward: F6Reward<'a>,
+}
+
+#[derive(Default)]
+pub struct F6SeasonalPlan<'a> {
+    pub replies: Vec<F6SeasonalReply>,
+    pub award: Option<F6SeasonalAward<'a>>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct F6SeasonalOutcome {
+    pub packets: Vec<F6SeasonalPacket>,
+    pub claim: Option<ClaimOutcome>,
+}
+
+fn seasonal_system(opcode: u32) -> Option<&'static str> {
+    Some(match opcode {
+        668 => "CAPass",
+        667 => "MagicMarket",
+        576 | 607 | 608 => "magic-book-market",
+        664 => "Câu cá",
+        549 => "attendance",
+        216 => "LuckyCard",
+        _ => return None,
+    })
+}
+
+fn require_seasonal_policy(
+    runtime: &F6EventRuntime<'_>,
+    system: &str,
+    now_utc: i64,
+) -> Result<(), F6DispatcherError> {
+    runtime
+        .authorize_ui(system, now_utc)
+        .map_err(|error| match error {
+            QuotaRejection::Disabled => F6DispatcherError::Disabled,
+            error => F6DispatcherError::Policy(error),
+        })
+}
+
+impl F6EventDispatcher<'_> {
+    /// Dispatch a measured C→S envelope on behalf of an authenticated player.
+    /// The handler supplies a side-effect-free plan: opaque nested bytes must
+    /// come from a separately verified server implementation. All responses
+    /// are encoded before applying the optional quota/ledger transaction.
+    pub fn dispatch_seasonal<'a>(
+        &mut self,
+        session: F6SeasonalSession,
+        opcode: u32,
+        body: &[u8],
+        plan: impl FnOnce(&SeasonalRequest) -> Result<F6SeasonalPlan<'a>, F6DispatcherError>,
+    ) -> Result<F6SeasonalOutcome, F6DispatcherError> {
+        let mut system = seasonal_system(opcode).ok_or(F6DispatcherError::InvalidSystem)?;
+        let runtime = self.runtime.as_mut().ok_or(F6DispatcherError::Disabled)?;
+        require_seasonal_policy(runtime, system, session.now_utc)?;
+        let request = SeasonalRequest::decode(opcode, body).map_err(|_| F6DispatcherError::Wire)?;
+        if session.player_id <= 0
+            || session.profile > 1
+            || matches!(&request, SeasonalRequest::MagicBookOpen { profile, .. } if *profile != session.profile)
+        {
+            return Err(F6DispatcherError::InvalidTrigger);
+        }
+        let may_award = match &request {
+            SeasonalRequest::CAPass(packet) => matches!(packet.tag, 2 | 3),
+            SeasonalRequest::MagicMarket(packet) if packet.tag == 4 => {
+                system = "magic-market-craft";
+                require_seasonal_policy(runtime, system, session.now_utc)?;
+                true
+            }
+            _ => false,
+        };
+        let F6SeasonalPlan { replies, award } = plan(&request)?;
+        if replies.len() > 8 || (award.is_some() && !may_award) {
+            return Err(F6DispatcherError::InvalidTrigger);
+        }
+        let packets = replies
+            .into_iter()
+            .map(|reply| reply.encode_for(&request))
+            .collect::<Result<Vec<_>, _>>()?;
+        let claim = award
+            .map(|award| {
+                runtime
+                    .claim(
+                        F6Claim {
+                            system,
+                            player_id: session.player_id,
+                            key: award.key,
+                            reward: award.reward,
+                        },
+                        session.now_utc,
+                    )
+                    .map_err(F6DispatcherError::Claim)
+            })
+            .transpose()?;
+        Ok(F6SeasonalOutcome { packets, claim })
+    }
+}

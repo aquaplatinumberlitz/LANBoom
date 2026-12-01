@@ -1142,3 +1142,289 @@ mod tests {
         assert!(rest.is_empty());
     }
 }
+
+// p466 serializers, with the subtype supplied by the object-mode header.
+use super::{
+    OBJECT_PACKET_MODE,
+    f4_shop_mypage::{Reader, Writer},
+};
+use std::io;
+
+fn bad_custom_map_body() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid CustomMap object body")
+}
+
+trait MapField: Sized {
+    const MIN_BYTES: usize;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self>;
+    fn write(&self, out: &mut Writer) -> io::Result<()>;
+}
+
+macro_rules! map_number {
+    ($ty:ident, $width:literal) => {
+        impl MapField for $ty {
+            const MIN_BYTES: usize = $width;
+            fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+                input.$ty()
+            }
+            fn write(&self, out: &mut Writer) -> io::Result<()> {
+                out.$ty(*self)
+            }
+        }
+    };
+}
+
+map_number!(u8, 1);
+map_number!(u16, 2);
+map_number!(u32, 4);
+map_number!(u64, 8);
+
+impl MapField for bool {
+    const MIN_BYTES: usize = 1;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        input.bool()
+    }
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        out.u8(u8::from(*self))
+    }
+}
+
+impl MapField for Vec<u8> {
+    const MIN_BYTES: usize = 2;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        input.string()
+    }
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        out.string(self)
+    }
+}
+
+impl<T: MapField + Default, const N: usize> MapField for [T; N] {
+    const MIN_BYTES: usize = T::MIN_BYTES * N;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        input.array(T::read)
+    }
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        for value in self {
+            value.write(out)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CustomMapRows<T>(pub Vec<T>);
+
+impl<T: MapField> MapField for CustomMapRows<T> {
+    const MIN_BYTES: usize = 2;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        let count = usize::from(input.u16()?);
+        Ok(Self(input.list(count, T::MIN_BYTES, T::read)?))
+    }
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        out.u16(u16::try_from(self.0.len()).map_err(|_| bad_custom_map_body())?)?;
+        for record in &self.0 {
+            record.write(out)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CustomMapSlots<T>(pub Vec<T>);
+
+impl<T: MapField> MapField for CustomMapSlots<T> {
+    const MIN_BYTES: usize = 1;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        Ok(Self(input.list8(T::MIN_BYTES, T::read)?))
+    }
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        out.count8(self.0.len())?;
+        for record in &self.0 {
+            record.write(out)?;
+        }
+        Ok(())
+    }
+}
+
+/// The decoded contents of a map buf32. This is a native object, not the
+/// normalized JSON used in CustomMapStore. Its grid serializer is unresolved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CustomMapBlob(pub Vec<u8>);
+
+impl MapField for CustomMapBlob {
+    const MIN_BYTES: usize = 4;
+    fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+        Ok(Self(input.blob()?))
+    }
+    fn write(&self, out: &mut Writer) -> io::Result<()> {
+        out.blob(&self.0)
+    }
+}
+
+macro_rules! map_record {
+    ($name:ident { $($field:ident: $ty:ty),+ $(,)? }) => {
+        #[derive(Clone, Debug, Default, PartialEq, Eq)]
+        pub struct $name {
+            $(pub $field: $ty),+
+        }
+        impl MapField for $name {
+            const MIN_BYTES: usize = 0 $(+ <$ty as MapField>::MIN_BYTES)+;
+            fn read(input: &mut Reader<'_>) -> io::Result<Self> {
+                Ok(Self { $($field: <$ty>::read(input)?),+ })
+            }
+            fn write(&self, out: &mut Writer) -> io::Result<()> {
+                $(self.$field.write(out)?;)+
+                Ok(())
+            }
+        }
+    };
+}
+
+map_record!(CustomMapWireEntry {
+    id: u32,
+    name: Vec<u8>,
+    creator: Vec<u8>,
+    summary: Vec<u8>,
+    metric_a: u32,
+    metric_b: u32,
+    extra: Vec<u8>,
+});
+
+impl CustomMapWireEntry {
+    pub fn as_list_entry(&self) -> CustomMapListEntry<'_> {
+        CustomMapListEntry {
+            id: self.id,
+            name: &self.name,
+            creator: &self.creator,
+            summary: &self.summary,
+            metric_a: self.metric_a,
+            metric_b: self.metric_b,
+            extra: &self.extra,
+        }
+    }
+}
+
+map_record!(CustomMapHashSlot { slot: u8, key: u32, name: Vec<u8> });
+map_record!(CustomMapPcSlot {
+    slot: u8,
+    key: u32,
+    arg: u32
+});
+map_record!(CustomMapFestaIndex { id: u32, arg: u8 });
+map_record!(CustomMapPublish {
+    arg: u64, name: Vec<u8>, slot: u8, key: u32, map: CustomMapBlob,
+});
+map_record!(CustomMapLoad {
+    query: Vec<u8>, is_kind_1: bool, key: u32,
+});
+map_record!(CustomMapLoadPayload {
+    query: Vec<u8>, is_kind_1: bool, key: u32, map: CustomMapBlob,
+    a: u32, b: u32, text: Vec<u8>,
+});
+map_record!(CustomMapPage {
+    page: u32, sort: u8, has_prev: bool, has_next: bool, entries: CustomMapRows<CustomMapWireEntry>,
+});
+
+macro_rules! map_packet {
+    ($name:ident, $opcode:ident,
+        $($subtype:literal => $variant:ident { $($field:ident: $ty:ty),* $(,)? }),+ $(,)?
+    ) => {
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        pub enum $name {
+            $( $variant { $($field: $ty),* }, )+
+        }
+
+        impl $name {
+            pub const OPCODE: u32 = $opcode;
+
+            pub const fn subtype(&self) -> u32 {
+                match self {
+                    $( Self::$variant { .. } => $subtype, )+
+                }
+            }
+
+            pub fn decode(mode: u32, subtype: u32, body: &[u8]) -> io::Result<Self> {
+                if mode != OBJECT_PACKET_MODE {
+                    return Err(bad_custom_map_body());
+                }
+                let mut input = Reader::new(body)?;
+                let packet = match subtype {
+                    $( $subtype => Self::$variant { $($field: <$ty>::read(&mut input)?),* }, )+
+                    _ => return Err(bad_custom_map_body()),
+                };
+                input.finish()?;
+                Ok(packet)
+            }
+
+            pub fn encode(&self) -> io::Result<Vec<u8>> {
+                let mut out = Writer::default();
+                match self {
+                    $( Self::$variant { $($field),* } => { $($field.write(&mut out)?;)* }, )+
+                }
+                Ok(out.0)
+            }
+        }
+    };
+}
+
+map_packet!(CustomMapRequest, C2S_CUSTOM_MAP_OPCODE,
+    1 => CheckHash { arg: u64, query: Vec<u8>, hashes: [u32; 2] },
+    2 => PublishSlot { publish: CustomMapPublish },
+    3 => PublishEditor { publish: CustomMapPublish },
+    4 => Vote { a: u64, key: u32, b: u8, text: Vec<u8>, c: u64, d: u8 },
+    5 => Report { text: Vec<u8> },
+    6 => Load { load: CustomMapLoad },
+    7 => Remove { flag: bool, a: u64, query: Vec<u8>, slot: u8, key: u32, b: u32 },
+    8 => GoodList { id: u32, cursor: u64, query: Vec<u8> },
+    9 => NewMaps { page: u32, sort: u8 },
+    10 => BestMaps { page: u32, sort: u8 },
+    11 => Search { primary: Vec<u8>, secondary: Vec<u8> },
+    13 => MyPc { query: Vec<u8>, arg: u64, slots: CustomMapSlots<u8> },
+    14 => Festa {},
+);
+
+map_packet!(CustomMapReply, S2C_CUSTOM_MAP_OPCODE,
+    19 => CheckHash { query: Vec<u8>, slots: [CustomMapHashSlot; 2] },
+    20 => Publish { query: Vec<u8>, status: u8, entry: CustomMapWireEntry, a: u32, b: u32 },
+    21 => SearchLocal { query: Vec<u8>, entries: CustomMapRows<CustomMapWireEntry> },
+    22 => Vote { a: u64, key: u32, accepted: bool, text: Vec<u8>, c: u64, d: u8 },
+    23 => Report { text: Vec<u8> },
+    24 => Load { load: CustomMapLoadPayload },
+    25 => Remove { flag: bool, query: Vec<u8>, slot: u8, key: u32, entry: CustomMapWireEntry },
+    26 => GoodList { id: u32, query: Vec<u8>, entries: CustomMapRows<CustomMapWireEntry> },
+    27 => NewMaps { page: CustomMapPage },
+    28 => BestMaps { page: CustomMapPage },
+    29 => Search { query: Vec<u8>, entries: CustomMapRows<CustomMapWireEntry> },
+    30 => MyPc { query: Vec<u8>, slots: CustomMapSlots<CustomMapPcSlot> },
+    32 => Error { query: Vec<u8>, code: u32 },
+    33 => Festa { entries: CustomMapRows<CustomMapWireEntry>, indexes: CustomMapRows<CustomMapFestaIndex> },
+    34 => FestaMapIndexes { keys: CustomMapRows<u32> },
+);
+
+/// Client start envelope. Its configuration buffer is independent of the map
+/// object (which the client obtains via 666/24).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CustomMapStart104 {
+    pub config: Vec<u8>,
+    pub arg: u32,
+}
+
+impl CustomMapStart104 {
+    pub const OPCODE: u32 = 104;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let config = input.blob()?;
+        let arg = input.u32()?;
+        input.finish()?;
+        Ok(Self { config, arg })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.blob(&self.config)?;
+        out.u32(self.arg)?;
+        Ok(out.0)
+    }
+}

@@ -196,3 +196,195 @@ impl Lobby418PrefixCandidate {
         })
     }
 }
+
+use super::f4_shop_mypage::{Reader, Writer};
+use std::io;
+
+/// Direction and consumer bounds are part of the p466 contract. Nested
+/// seasonal records are preserved as bytes until independently verified.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeasonalBufferRoute {
+    CAPassRequest,
+    CAPassReply,
+    MagicMarketRequest,
+    MagicMarketReply,
+}
+
+impl SeasonalBufferRoute {
+    pub const fn opcode(self) -> u32 {
+        match self {
+            Self::CAPassRequest => 668,
+            Self::CAPassReply => 661,
+            Self::MagicMarketRequest => 667,
+            Self::MagicMarketReply => 672,
+        }
+    }
+
+    const fn valid_tag(self, tag: u32) -> bool {
+        match self {
+            Self::CAPassRequest => matches!(tag, 0..=3),
+            Self::CAPassReply => matches!(tag, 0 | 1 | 3 | 4 | 7..=9),
+            Self::MagicMarketRequest => matches!(tag, 0..=4),
+            Self::MagicMarketReply => matches!(tag, 0..=17),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeasonalBuffer {
+    pub tag: u32,
+    pub payload: Vec<u8>,
+}
+
+fn bad_seasonal_body() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid seasonal body")
+}
+
+impl SeasonalBuffer {
+    pub fn decode(route: SeasonalBufferRoute, body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let tag = input.u32()?;
+        if !route.valid_tag(tag) {
+            return Err(bad_seasonal_body());
+        }
+        let payload = input.blob()?;
+        input.finish()?;
+        Ok(Self { tag, payload })
+    }
+
+    pub fn encode(&self, route: SeasonalBufferRoute) -> io::Result<Vec<u8>> {
+        if !route.valid_tag(self.tag) {
+            return Err(bad_seasonal_body());
+        }
+        let mut out = Writer::default();
+        out.u32(self.tag)?;
+        out.blob(&self.payload)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MagicBookReplyKind {
+    Open,
+    Listings,
+    Case453,
+    Case454,
+}
+
+impl MagicBookReplyKind {
+    pub const fn opcode(self) -> u32 {
+        match self {
+            Self::Open => 450,
+            Self::Listings => 451,
+            Self::Case453 => 453,
+            Self::Case454 => 454,
+        }
+    }
+
+    const fn has_status_prefix(self) -> bool {
+        matches!(self, Self::Open | Self::Listings)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MagicBookReply {
+    Status {
+        status: u8,
+        payload: Option<Vec<u8>>,
+    },
+    /// Entire encoded body of a separately dispatched, unresolved reader.
+    Opaque(Vec<u8>),
+}
+
+impl MagicBookReply {
+    pub fn decode(kind: MagicBookReplyKind, body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        if !kind.has_status_prefix() {
+            return Ok(Self::Opaque(body.to_vec()));
+        }
+        let status = input.u8()?;
+        let payload = if status == 0 {
+            None
+        } else {
+            Some(input.blob()?)
+        };
+        input.finish()?;
+        Ok(Self::Status { status, payload })
+    }
+
+    pub fn encode(&self, kind: MagicBookReplyKind) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        match self {
+            Self::Status { status, payload }
+                if kind.has_status_prefix() && (*status != 0) == payload.is_some() =>
+            {
+                out.u8(*status)?;
+                if let Some(payload) = payload {
+                    out.blob(payload)?;
+                }
+            }
+            Self::Opaque(bytes) if !kind.has_status_prefix() => {
+                out.check_capacity(bytes.len())?;
+                out.0.extend_from_slice(bytes);
+            }
+            _ => return Err(bad_seasonal_body()),
+        }
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FishingReply651 {
+    pub tag: u32,
+    /// Encoded tag-specific fields. p466 does not establish their layout.
+    pub encoded_tail: Vec<u8>,
+}
+
+impl FishingReply651 {
+    pub const OPCODE: u32 = 651;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let tag = input.u32()?;
+        if tag > 8 {
+            return Err(bad_seasonal_body());
+        }
+        Ok(Self {
+            tag,
+            encoded_tail: input.0.to_vec(),
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if self.tag > 8 {
+            return Err(bad_seasonal_body());
+        }
+        let mut out = Writer::default();
+        out.u32(self.tag)?;
+        out.check_capacity(self.encoded_tail.len())?;
+        out.0.extend_from_slice(&self.encoded_tail);
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MagicMarketError673 {
+    pub message: Vec<u8>,
+}
+
+impl MagicMarketError673 {
+    pub const OPCODE: u32 = 673;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let message = input.string()?;
+        input.finish()?;
+        Ok(Self { message })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.string(&self.message)?;
+        Ok(out.0)
+    }
+}
