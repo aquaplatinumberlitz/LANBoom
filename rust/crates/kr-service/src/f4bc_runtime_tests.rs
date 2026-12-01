@@ -412,3 +412,147 @@ async fn o1_room_and_web_shop_bypass_worker_and_revoke_on_logout() {
     local.finish().await.unwrap();
     worker.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+async fn room_accessories_projection_emits_valid_106_without_changing_empty_baseline_or_110() {
+    let (temp, a, _) = {
+        let _serial = TEST_SERIAL
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Temp::new()
+    };
+    let worker = Worker::open_with_economy(
+        temp.db(),
+        8,
+        Duration::from_secs(3),
+        EconomySettings::default(),
+    )
+    .await
+    .unwrap();
+    let active = Active::login_test_client(worker.client());
+    let shared = player_round_prototype();
+    shared.lock().unwrap().public_key = Some(RoomKey {
+        id: RoomId(1),
+        session: 1,
+        generation: 1,
+    });
+    let peer = Ipv4Addr::LOCALHOST;
+    let grant = login_with_busy_retry(&worker.client(), "Alice")
+        .await
+        .unwrap();
+    let issued = active
+        .bridge
+        .issue(&grant.token, a.player_id, peer)
+        .await
+        .unwrap();
+    let body = login_body(issued.token().expose_secret(), peer);
+    issued.delivered();
+    let pending = active.bridge.login(&body, peer, 11).await.unwrap();
+    let body = channel_body(&pending.player, pending.echo);
+    pending.redirected().unwrap();
+    let launcher = active.bridge.channel(&body, peer, 22).await.unwrap();
+    let owner_a = launcher.relay_authority();
+
+    let mut local = LocalSession::new(worker.client(), 33).unwrap();
+    let rows = local.login(&login(&["Bob"]), 60, None).await.unwrap();
+    local.redirected(33).unwrap();
+    let authorities = local.channel(&channel(&rows), 44).await.unwrap();
+    let owner_b = authorities[0].relay_authority();
+    let alice_name_len = owner_a.player().display_name.len();
+    let bob_name_len = owner_b.player().display_name.len();
+
+    let mut session_a =
+        Session::open_with_authority(&shared, owner_a.player().wire_id, 22, None, Some(owner_a))
+            .unwrap();
+    let mut session_b =
+        Session::open_with_authority(&shared, owner_b.player().wire_id, 44, None, Some(owner_b))
+            .unwrap();
+    {
+        let mut runtime = shared.lock().unwrap();
+        runtime
+            .model
+            .enter(session_a.identity, session_a.connection, true)
+            .unwrap();
+        runtime
+            .model
+            .enter(session_b.identity, session_b.connection, false)
+            .unwrap();
+    }
+
+    // Empty default produces baseline S->C 106 (no trailing cosmetic entries).
+    let expected = kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus([
+        "decoration.CharTE.CharDeco.CharDeco_A0126",
+        "decoration.CharTE.BombDeco.Bomb002",
+        "decoration.EmoTE.Slot.Slot01_0001",
+    ]);
+    assert_eq!(expected.slot_decos, vec![(1, 1)]);
+    assert_eq!(expected.char_decos, vec![(u32::MAX, 0, 126)]);
+    assert_eq!(expected.bomb_decos, vec![(2, 0, 0)]);
+
+    // Set accessories on player A before setup (585) broadcasts 106 to A and B.
+    let setup_585 = kr_wire::write_uint(0, kr_wire::Width::U32).unwrap();
+    session_a.set_accessories(expected.clone()).unwrap();
+    session_a.packet(585, &setup_585).unwrap();
+    session_b.packet(585, &setup_585).unwrap();
+
+    let mut observed_106_sizes = Vec::new();
+    let mut observed_110_sizes = Vec::new();
+    for (recipient, inbox) in [
+        (session_a.identity, &mut session_a.inbox),
+        (session_b.identity, &mut session_b.inbox),
+    ] {
+        while let Ok(batch) = inbox.try_recv() {
+            for (_label, reply) in batch.packets {
+                if reply.opcode == 106 {
+                    assert!(
+                        kr_wire::kr00967::PlayerTemplate::is_valid_account_with_accessories(
+                            &reply.payload
+                        )
+                    );
+                    observed_106_sizes.push((recipient, reply.payload.len()));
+                } else if reply.opcode == 110 {
+                    assert_eq!(reply.payload.len(), 6);
+                    observed_110_sizes.push(reply.payload.len());
+                }
+            }
+        }
+    }
+    // Equipped slots (1 slot=3B + 1 char=12B + 1 bomb=12B = +27B) only enlarge A's S->C 106.
+    assert!(
+        observed_106_sizes
+            .iter()
+            .filter(|&&(recipient, len)| recipient == session_a.identity
+                && len == 190 + 2 * alice_name_len + 27)
+            .count()
+            == 1
+            && observed_106_sizes
+                .iter()
+                .filter(|&&(recipient, len)| recipient == session_b.identity
+                    && len == 190 + 2 * alice_name_len + 27)
+                .count()
+                == 1,
+        "expected projected A S->C 106 for both A and B in {observed_106_sizes:?}"
+    );
+    // Unequipped player B stays exact zero-profile baseline length for both recipients.
+    assert!(
+        observed_106_sizes
+            .iter()
+            .filter(|&&(recipient, len)| recipient == session_a.identity
+                && len == 190 + 2 * bob_name_len)
+            .count()
+            == 1
+            && observed_106_sizes
+                .iter()
+                .filter(|&&(recipient, len)| recipient == session_b.identity
+                    && len == 190 + 2 * bob_name_len)
+                .count()
+                == 1,
+        "expected empty B S->C 106 in {observed_106_sizes:?}"
+    );
+    assert!(!observed_110_sizes.is_empty());
+
+    drop(session_a);
+    drop(session_b);
+    local.finish().await.unwrap();
+    worker.shutdown().await.unwrap();
+}

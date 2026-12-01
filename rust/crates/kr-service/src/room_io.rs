@@ -1442,10 +1442,12 @@ impl Runtime {
             .ok_or_else(|| err("missing current player projection"))?
             .clone();
         let body = if let Some(authority) = owner {
-            crate::player_template::PlayerTemplate::parse(&reply.payload)?.project_account(
-                m.key.identity,
-                &kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?,
-            )?
+            crate::player_template::PlayerTemplate::parse(&reply.payload)?
+                .project_account_with_accessories(
+                    m.key.identity,
+                    &kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?,
+                    &m.accessories,
+                )?
         } else {
             reply.payload
         };
@@ -2753,6 +2755,23 @@ impl Session {
         } else {
             runtime.model.restore_character(member.key, character)
         }
+    }
+    pub(crate) fn set_accessories(
+        &self,
+        accessories: kr_wire::kr00967::SlotAccessoryPacket,
+    ) -> io::Result<()> {
+        let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        let member = runtime.member(self.identity, self.connection)?;
+        if !runtime.model.current(member.key) || !matches!(runtime.model.phase, Phase::Idle) {
+            return Err(err("accessories require idle room membership"));
+        }
+        runtime
+            .model
+            .members
+            .get_mut(&self.identity)
+            .expect("current member")
+            .accessories = accessories;
+        Ok(())
     }
     fn is_class_c_auto_reset(
         rules: &rules::RoomRules,

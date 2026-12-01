@@ -47,8 +47,9 @@ pub struct Member {
     // Visit budget, deliberately not reset by Start or round completion.
     diagnostic59: u8,
     opaque142: u16,
-    loading79: bool,
+    pub(crate) loading79: bool,
     pub(crate) life: crate::life::Player,
+    pub(crate) accessories: kr_wire::kr00967::SlotAccessoryPacket,
 }
 /// Frozen admission/choice rows for one round, independent of live membership.
 /// A departed transport never remains a command owner merely to retain a rank row.
@@ -616,6 +617,7 @@ impl Room {
                 opaque142: 0,
                 loading79: false,
                 life: crate::life::Player::default(),
+                accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
             },
         );
         if create {

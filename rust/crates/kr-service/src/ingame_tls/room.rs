@@ -161,6 +161,39 @@ impl State {
                             session.restore_character(preference.character_key)?;
                         }
                     }
+                    if resources.emit_f4_profile_23
+                        && let Some(service) = resources.account_service.as_ref()
+                    {
+                        for (session, owner) in sessions.iter().zip(driver.authorities()) {
+                            let player_id = owner.player().player_id;
+                            let equipped =
+                                service.equipped_list(player_id).await.unwrap_or_default();
+                            let accessories =
+                                kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(
+                                    equipped.iter().map(|eq| eq.sku_id.as_str()),
+                                );
+                            if !accessories.is_empty() {
+                                let slot_decos = accessories.slot_decos.len();
+                                let char_decos = accessories.char_decos.len();
+                                let bomb_decos = accessories.bomb_decos.len();
+                                let avatar_decos = accessories.avatar_decos.len();
+                                session.set_accessories(accessories)?;
+                                emit_room_gate(
+                                    resources,
+                                    session,
+                                    stream_id,
+                                    serde_json::json!({
+                                        "event": "native_tls_b1_room_accessories_projected",
+                                        "player_id": player_id,
+                                        "slot_decos": slot_decos,
+                                        "char_decos": char_decos,
+                                        "bomb_decos": bomb_decos,
+                                        "avatar_decos": avatar_decos,
+                                    }),
+                                );
+                            }
+                        }
+                    }
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
                         emit_room_gate(

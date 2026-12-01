@@ -38,7 +38,7 @@ pub use chat::{
 };
 pub use f2_modes::*;
 pub use f5_social::*;
-pub use player::PlayerTemplate;
+pub use player::{PlayerTemplate, SlotAccessoryPacket};
 pub use room::*;
 pub use room_selection::*;
 

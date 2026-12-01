@@ -84,7 +84,9 @@ pub const START_GATE_RETURN_CODES: [u8; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 12];
 fn supported_player_body(body: &[u8]) -> bool {
     // Preserve the original measured fixed-size carriers, including opaque
     // fields. Other name sizes must use the explicit zero-account schema.
-    [200, 204].contains(&body.len()) || super::PlayerTemplate::parse_account(body).is_ok()
+    [200, 204].contains(&body.len())
+        || super::PlayerTemplate::parse_account(body).is_ok()
+        || super::PlayerTemplate::is_valid_account_with_accessories(body)
 }
 
 /// Actual KR room UI producers:92/u8+u16 and97/u8. One local player
