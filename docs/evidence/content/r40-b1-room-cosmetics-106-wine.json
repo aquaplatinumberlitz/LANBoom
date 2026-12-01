@@ -1,0 +1,93 @@
+{
+  "schema": "kre-r40-b1-room-cosmetics-106-wine-v1",
+  "wave": "r40",
+  "date": "2026-12-01",
+  "prs": [1027],
+  "bundle": {
+    "tag": "f2f3-f4-probe-r40",
+    "git_head": "ffbc1d7f9784ba3ed80b8711cfa09d5716c83e25",
+    "kr_service_sha256": "4529917f50f9d279118884669c9f94c8a74a9f7ec784a00f8a032793acd62b4e"
+  },
+  "seeded_player_equipped": {
+    "player_id": 1,
+    "slots": [
+      {
+        "slot": "cosmetic.slot",
+        "sku_id": "decoration.EmoTE.Slot.Slot01_0001",
+        "wire_field": "slot_decos",
+        "wire_delta_bytes": 3
+      },
+      {
+        "slot": "cosmetic.char",
+        "sku_id": "decoration.CharTE.CharDeco.CharDeco_A0126",
+        "wire_field": "char_decos",
+        "wire_delta_bytes": 12
+      },
+      {
+        "slot": "cosmetic.bomb",
+        "sku_id": "decoration.CharTE.BombDeco.Bomb002",
+        "wire_field": "bomb_decos",
+        "wire_delta_bytes": 12
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "wine-r40a-b1-room-cosmetics",
+      "map": "Tomb12",
+      "window_sec": 14,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "deleted_bytes": 4627354951,
+      "disconnects": 0,
+      "native_stage_guard": 0,
+      "tcp_frames": 129,
+      "normalized_events": 135,
+      "s2c_106_bytes": {
+        "cookieA_to_A": 231,
+        "cookieA_to_B": 231,
+        "cookieB_to_A": 204,
+        "cookieB_to_B": 204
+      },
+      "s2c_110_bytes": 6,
+      "server_event": {
+        "event": "native_tls_b1_room_accessories_projected",
+        "player_id": 1,
+        "slot_decos": 1,
+        "char_decos": 1,
+        "bomb_decos": 1,
+        "avatar_decos": 0
+      },
+      "visual_verified": {
+        "room_slot_deco_both_views": true,
+        "room_char_deco_both_views": true,
+        "arena_char_deco_both_views": true
+      }
+    },
+    {
+      "id": "wine-r40b-b1-room-cosmetics",
+      "map": "Tomb12",
+      "window_sec": 14,
+      "status": "ok",
+      "namespace_exit": 0,
+      "scratch_removed": true,
+      "deleted_bytes": 4627354978,
+      "disconnects": 0,
+      "native_stage_guard": 0,
+      "tcp_frames": 128,
+      "normalized_events": 134,
+      "bomb_wire": {
+        "c2s_118_bytes": 22,
+        "s2c_159_bytes": 39,
+        "s2c_159_recipients": ["A", "B"]
+      },
+      "visual_verified": {
+        "room_slot_deco_both_views": true,
+        "room_char_deco_both_views": true,
+        "arena_char_deco_both_views": true,
+        "arena_bomb_deco_bomb002_both_views": true
+      }
+    }
+  ]
+}
