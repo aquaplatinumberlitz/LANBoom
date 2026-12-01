@@ -975,6 +975,137 @@ fn vi_and_ko_chat_keeps_message_bytes_in_lobby_and_room_with_rate_and_scope() {
     });
 }
 
+#[test]
+fn lobby_whisper_22_routes_two_way_25_and_offline_notice_without_leaking_to_bystander() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let admin = Admin {
+        actor: "test",
+        reason: "lobby whisper routing",
+    };
+    let mut store = Store::open(&temp.db()).unwrap();
+    store.begin_instance(&admin, 100).unwrap();
+    for (login, name) in [
+        ("AlphaOne", "CookieA"),
+        ("BetaTwo", "CookieB"),
+        ("GammaThree", "CookieC"),
+    ] {
+        store
+            .create_account(&admin, login, name, PASSWORD, 100)
+            .unwrap();
+    }
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let hub = crate::room_service::Hub::new(
+            &crate::room_service::Config {
+                max_rooms: 4,
+                round_profile: None,
+                player_choices: true,
+                capacity: None,
+                player_round: Some(crate::room_io::PlayerRoundConfig {
+                    pack_stats: None,
+                    characters: vec![0, 1],
+                }),
+            },
+            crate::room_io::registry_foundation_tests::player_round_prototype(),
+            None,
+            None,
+        )
+        .unwrap();
+        let (cert, key) = kr_tunnel::launch_tls::generate_identity().unwrap();
+        let server = quinn::Endpoint::server(
+            prelogin::server_config(cert.clone(), key.to_vec()).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+        endpoint.set_default_client_config(prelogin::client_config(cert).unwrap());
+        let directory = Arc::new(lobby_chat::Directory::default());
+        let (halt, stop) = watch::channel(false);
+        let (events, mut log) = mpsc::channel(32);
+        let mut clients = Vec::new();
+        let mut tasks = Vec::new();
+        for (login, name) in [
+            ("AlphaOne", b"CookieA".as_slice()),
+            ("BetaTwo", b"CookieB".as_slice()),
+            ("GammaThree", b"CookieC".as_slice()),
+        ] {
+            let mut authority = resources(worker.client());
+            let cfg = Arc::get_mut(&mut authority).unwrap();
+            cfg.hub = Some(hub.clone());
+            cfg.patched_chat = true;
+            cfg.lobby_chat = directory.clone();
+            cfg.events = events.clone();
+            let listener = server.clone();
+            let stop = stop.clone();
+            let permit = Arc::new(Semaphore::new(1)).acquire_owned().await.unwrap();
+            tasks.push(tokio::spawn(async move {
+                let incoming = listener.accept().await.unwrap().await.unwrap();
+                connection(incoming, authority, stop, permit).await
+            }));
+            let tls = prelogin::connect(&endpoint, server.local_addr().unwrap())
+                .await
+                .unwrap();
+            clients.push(NativeClient::login(tls, login, name).await);
+            loop {
+                let event = tokio::time::timeout(Duration::from_secs(2), log.recv())
+                    .await
+                    .unwrap()
+                    .unwrap();
+                if event["event"] == "native_local_lobby_ready" {
+                    break;
+                }
+            }
+        }
+        let [a, b, c] = &mut clients[..] else {
+            unreachable!()
+        };
+
+        // 1. CookieA whispers CookieB ("whisperhi").
+        let mut w1 = chat_bytes(b"CookieB");
+        w1.extend(chat_bytes(b"whisperhi"));
+        a.send(22, &w1).await;
+        let (exp_b1, exp_a1) =
+            kr_wire::kr00967::whisper25_pair("CookieA", "CookieB", "whisperhi").unwrap();
+        assert_eq!(a.requestless(25).await.payload, exp_a1);
+        assert_eq!(b.requestless(25).await.payload, exp_b1);
+
+        // 2. CookieB replies to CookieA ("replyok").
+        let mut w2 = chat_bytes(b"CookieA");
+        w2.extend(chat_bytes(b"replyok"));
+        b.send(22, &w2).await;
+        let (exp_a2, exp_b2) =
+            kr_wire::kr00967::whisper25_pair("CookieB", "CookieA", "replyok").unwrap();
+        assert_eq!(a.requestless(25).await.payload, exp_a2);
+        assert_eq!(b.requestless(25).await.payload, exp_b2);
+
+        // 3. Offline target delivers S->C 28 notice to sender only.
+        tokio::time::sleep(Duration::from_millis(550)).await;
+        let mut w_off = chat_bytes(b"NoSuchUser");
+        w_off.extend(chat_bytes(b"ping"));
+        a.send(22, &w_off).await;
+        let notice = a.requestless(28).await;
+        assert_eq!(
+            notice.payload,
+            kr_wire::kr00967::room_chat28_literal("[Whisper] NoSuchUser is not in lobby").unwrap()
+        );
+
+        // Bystander CookieC never received any whisper packet; send a public chat to prove C's stream is clean.
+        c.send(18, &chat_bytes(b"hiall")).await;
+        expect_chat(a, b"CookieC", b"hiall").await;
+        expect_chat(b, b"CookieC", b"hiall").await;
+        expect_chat(c, b"CookieC", b"hiall").await;
+
+        halt.send_replace(true);
+        for task in tasks {
+            task.await.unwrap().unwrap();
+        }
+        worker.shutdown().await.unwrap();
+    });
+}
+
 impl Temp {
     fn new() -> Self {
         use std::os::unix::fs::DirBuilderExt;

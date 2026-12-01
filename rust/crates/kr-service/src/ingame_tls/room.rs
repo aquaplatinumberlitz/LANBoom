@@ -239,6 +239,28 @@ impl State {
             self.last_chat = Some(Instant::now());
             return Ok(true);
         }
+        if opcode == 22 && resources.patched_chat && self.sessions.is_empty() {
+            if self
+                .last_chat
+                .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
+            {
+                return Err(io::Error::other("native chat rate bound"));
+            }
+            driver.inspect().await?;
+            let delivered = self
+                .lobby_chat
+                .as_ref()
+                .ok_or_else(|| io::Error::other("native whisper has no lobby visit"))?
+                .send_whisper(input.body())
+                .await?;
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_b4_lobby_whisper_22_routed",
+                "stream_id": stream_id,
+                "delivered": delivered,
+            }));
+            self.last_chat = Some(Instant::now());
+            return Ok(true);
+        }
         let Some(primary) = self.sessions.first() else {
             return Ok(false);
         };
@@ -643,7 +665,9 @@ impl State {
                             .await
                             .map_err(|error| room_poll_failure(error, "authority", None))?;
                         if message.source_still_current() {
-                            driver.lobby_reply(lane, send, 28, &message.body).await?;
+                            driver
+                                .lobby_reply(lane, send, message.opcode, &message.body)
+                                .await?;
                         }
                     }
                 }
