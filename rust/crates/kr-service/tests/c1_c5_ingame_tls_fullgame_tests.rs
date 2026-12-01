@@ -445,8 +445,12 @@ struct Client {
     echo: u32,
 }
 impl Client {
-    async fn square(&mut self, port: u16, foreign: Option<&[u8]>) -> (Stream, u16) {
-        self.primary.send(wire::PlazaEnter::OPCODE, &[]).await;
+    async fn square(&mut self, port: u16, foreign: Option<&[u8]>, shortcut: bool) -> (Stream, u16) {
+        if shortcut {
+            self.primary.send(18, &text_field(b"/square")).await;
+        } else {
+            self.primary.send(wire::PlazaEnter::OPCODE, &[]).await;
+        }
         let reply = self.primary.await_primary(wire::PlazaConnect::OPCODE).await;
         let wire::PlazaConnect::Endpoint(endpoint) = wire::PlazaConnect::decode(&reply).unwrap()
         else {
@@ -473,8 +477,15 @@ impl Client {
         square.send(649, &[]).await;
         square.send(647, &[]).await;
         let map = wire::PlazaMap::decode(&square.expect(495).await).unwrap();
-        assert_eq!((map.map.as_str(), map.theme.as_str()), ("Square", "Square"));
+        assert_eq!(
+            (map.map.as_str(), map.theme.as_str()),
+            ("Square01", "Square")
+        );
         let rows = wire::PlazaActors::decode(&square.expect(496).await).unwrap();
+        for actor in &rows.0 {
+            assert_eq!(actor.y, 760);
+            assert!(actor.profile.stream().len() >= 110);
+        }
         let slot = rows.0.last().unwrap().square_slot;
         for _ in &rows.0 {
             let _ = wire::PlazaCosmetics::decode(&square.expect(503).await, true, false).unwrap();
@@ -543,8 +554,8 @@ async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
         (guild.guild_key, 2)
     );
 
-    let (mut square_a, slot_a) = a.square(server.channel, Some(&b.claims)).await;
-    let (mut square_b, slot_b) = b.square(server.channel, None).await;
+    let (mut square_a, slot_a) = a.square(server.channel, Some(&b.claims), false).await;
+    let (mut square_b, slot_b) = b.square(server.channel, None, true).await;
     let arrived = wire::PlazaActor::decode(&square_a.expect(498).await).unwrap();
     assert_eq!(arrived.square_slot, slot_b);
     assert_eq!(
@@ -705,6 +716,19 @@ async fn custom_map_objects_round_trip_then_monster_starts_with_one_player() {
         }
         assert!(matches!(packet.opcode, 90 | 91 | 106 | 110 | 238));
     }
+    let CustomMapReply::MyPc {
+        slots: room_slots, ..
+    } = lobby
+        .map(CustomMapRequest::MyPc {
+            query: Vec::new(),
+            arg: 0,
+            slots: CustomMapSlots(vec![0, 1]),
+        })
+        .await
+    else {
+        panic!("missing room MyPc reply");
+    };
+    assert_eq!(room_slots.0[0].key, id);
     lobby.send(104, &[0; 20]).await;
     lobby.expect(582).await;
     let started = lobby.expect(121).await;

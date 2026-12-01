@@ -118,6 +118,19 @@ impl PlazaBlob {
         Self::read(&mut Reader::new(&encoded)?)
     }
 
+    /// Encode the `UserSimpleInfo` inner stream read by `CSquareStage`
+    /// `S->C 496/498` (`0x1132DFC -> 0xD2D310`) so `0x1134EC0` matches the local name.
+    pub fn from_user_simple_info(name: &[u8], level: u16) -> io::Result<Self> {
+        crate::kr00967::player::account_name(name)?;
+        let mut inner = Vec::with_capacity(102 + name.len());
+        inner.extend((name.len() as u32).to_le_bytes());
+        inner.extend_from_slice(name);
+        let mut tail = [0u8; 98];
+        tail[11..13].copy_from_slice(&level.to_le_bytes());
+        inner.extend_from_slice(&tail);
+        Self::from_inner(&inner)
+    }
+
     pub fn stream(&self) -> &[u8] {
         &self.0
     }
@@ -511,5 +524,27 @@ impl PlazaChatBubble {
         w.u8(&self.aux)?;
         w.u8(&self.force)?;
         w.finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plaza_blob_user_simple_info_matches_d2d310_stream_layout() {
+        let blob = PlazaBlob::from_user_simple_info(b"CookieA", 2).unwrap();
+        let stream = blob.stream();
+        assert_eq!(stream.len(), 115);
+        assert_eq!(stream[0], 0x18);
+        assert_eq!(u32::from_le_bytes(stream[1..5].try_into().unwrap()), 110);
+        let account_blob = crate::kr00967::user_simple_info_blob(b"CookieA", 2).unwrap();
+        let expected_len =
+            crate::read_uint(&account_blob[..4], crate::Width::U32).unwrap() as usize;
+        let expected_stream =
+            crate::kr00967::decode_bytes(&account_blob[4..4 + expected_len]).unwrap();
+        assert_eq!(stream, expected_stream.as_slice());
+        assert!(PlazaBlob::from_user_simple_info(b"", 1).is_err());
+        assert!(PlazaBlob::from_user_simple_info(b"A", 1).is_err());
     }
 }
