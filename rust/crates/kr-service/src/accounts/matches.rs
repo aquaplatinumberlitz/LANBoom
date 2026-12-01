@@ -162,14 +162,19 @@ impl MatchFinish {
                 return Err(Error::InvalidInput);
             }
         }
+        let single_team_coop = start
+            .players
+            .first()
+            .is_some_and(|first| start.players.iter().all(|p| p.team == first.team));
         if matches!(
             value.reason,
             MatchEndReason::Elimination | MatchEndReason::Forfeit
         ) && (!value.players.iter().any(|p| p.outcome == MatchOutcome::Win)
-            || !value
-                .players
-                .iter()
-                .any(|p| p.outcome == MatchOutcome::Loss))
+            || (!single_team_coop
+                && !value
+                    .players
+                    .iter()
+                    .any(|p| p.outcome == MatchOutcome::Loss)))
         {
             return Err(Error::InvalidInput);
         }
@@ -739,5 +744,52 @@ mod tests {
             .execute_batch("DROP TRIGGER m6_audit_failure")
             .unwrap();
         store.finish_match(&begun.key, &finish(), 103).unwrap();
+    }
+    #[test]
+    fn single_team_coop_victory_accepts_all_win_while_two_team_pvp_requires_loss() {
+        let _serial = TEST_SERIAL.lock().unwrap();
+        let (_temp, mut store, pvp_begun) = setup();
+        store.begin_match(&pvp_begun, 101).unwrap();
+        let all_win = MatchFinish {
+            ended_at: 102,
+            reason: MatchEndReason::Elimination,
+            players: vec![
+                MatchPlayerFinish {
+                    slot: 0,
+                    outcome: MatchOutcome::Win,
+                    exit: MatchExit::Present,
+                },
+                MatchPlayerFinish {
+                    slot: 2,
+                    outcome: MatchOutcome::Win,
+                    exit: MatchExit::Present,
+                },
+            ],
+        };
+        assert!(matches!(
+            store.finish_match(&pvp_begun.key, &all_win, 102),
+            Err(Error::InvalidInput)
+        ));
+
+        let (_temp, mut store, mut coop_begun) = setup();
+        coop_begun.players[1].team = coop_begun.players[0].team;
+        store.begin_match(&coop_begun, 101).unwrap();
+        let (record, receipt) = store
+            .finish_match_settled(
+                &coop_begun.key,
+                &all_win,
+                &crate::accounts::EconomyPolicy::default(),
+                102,
+            )
+            .unwrap();
+        let finished = record.finish.expect("coop victory finish recorded");
+        assert_eq!(finished.reason, MatchEndReason::Elimination);
+        assert!(
+            finished
+                .players
+                .iter()
+                .all(|p| p.outcome == MatchOutcome::Win)
+        );
+        assert_eq!(receipt.players.len(), 2);
     }
 }
