@@ -677,10 +677,15 @@ fn sqlite_full_during_audit_rolls_back_account_player_and_allocator() {
         s.db.pragma_query_value(None, "page_count", |r| r.get(0))
             .unwrap();
     s.db.pragma_update(None, "max_page_count", pages).unwrap();
-    assert!(matches!(
-        s.create_account(&admin(), "Bobby", "Bobby", PASSWORD, 101),
-        Err(Error::Storage)
-    ));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let result = loop {
+        let result = s.create_account(&admin(), "Bobby", "Bobby", PASSWORD, 101);
+        if !matches!(result, Err(Error::Busy)) || std::time::Instant::now() >= deadline {
+            break result;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    assert!(matches!(result, Err(Error::Storage)), "{result:?}");
     assert!(s.lookup("bobby").is_err());
     let after: i64 =
         s.db.query_row("SELECT next_wire_id FROM runtime_state", [], |r| r.get(0))

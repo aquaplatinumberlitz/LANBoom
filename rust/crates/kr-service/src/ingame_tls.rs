@@ -25,6 +25,7 @@ use tokio::{
     sync::{Mutex as AsyncMutex, Semaphore, mpsc, watch},
     task::JoinSet,
 };
+mod live_fullgame;
 mod lobby_chat;
 mod room;
 
@@ -560,6 +561,19 @@ fn peer_closed_normally(reason: &quinn::ConnectionError) -> bool {
     matches!(reason, quinn::ConnectionError::ApplicationClosed(close) if close.error_code.into_inner() == 0)
 }
 
+fn charge_bytes(resources: &Resources, input: &native::Input, active: bool) -> io::Result<()> {
+    let size = input.payload_len() + kr_wire::FRAME_OVERHEAD;
+    if !resources
+        .bytes
+        .lock()
+        .map_err(|_| io::Error::other("native byte budget unavailable"))?
+        .allow(size, active, Instant::now())
+    {
+        return Err(io::Error::other("native owner byte bound"));
+    }
+    Ok(())
+}
+
 async fn stream(
     mut send: quinn::SendStream,
     mut recv: quinn::RecvStream,
@@ -567,6 +581,7 @@ async fn stream(
     resources: Arc<Resources>,
     transport: quinn::Connection,
     guest_name: Option<String>,
+    live: Option<Arc<live_fullgame::ConnectionLive>>,
 ) -> io::Result<()> {
     prelogin::accept_header(&mut recv, &resources.ports)
         .await
@@ -587,6 +602,23 @@ async fn stream(
             .map_err(io::Error::other)?;
         let mut extra = [0; 1];
         let _ = tokio::time::timeout(Duration::from_secs(120), recv.read(&mut extra)).await;
+        return Ok(());
+    }
+    if first.opcode == 6
+        && let Some(live) = &live
+        && live.hub.has_social()
+        && resources.lobby.lock().await.is_some()
+    {
+        // The auxiliary lane borrows the primary authority only while its
+        // matching Plaza entry is pending. Its failure retires only this lane.
+        if let Err(error) = live
+            .square(&resources, id, first, sequence, &mut send, &mut recv)
+            .await
+        {
+            let mut event = owner_ended(&Err(native_failure(error, "native_square", None, None)));
+            event["event"] = serde_json::json!("native_tls_square_stream_ended");
+            let _ = resources.events.try_send(event);
+        }
         return Ok(());
     }
     let mut lane = match first.opcode {
@@ -610,6 +642,7 @@ async fn stream(
     let mut f4_ui_request_count = 0;
     let mut f4_sys_item_51_sent = false;
     let mut room = room::State::default();
+    let mut primary: Option<live_fullgame::Primary> = None;
     let mut clock = tokio::time::interval(Duration::from_millis(100));
     let mut last = (None, None);
     let result = async {
@@ -620,8 +653,11 @@ async fn stream(
                 // Retain this read future across ticks so fragmented native
                 // headers are never lost by cancellation and a fresh read.
                 let probe = resources.enable_b4_live_probe;
+                let live_limits = live.as_ref().filter(|_| lane.in_lobby());
                 let read = native::read_with_payload_limit(&mut recv, &mut sequence, move |opcode| {
-                    if probe {
+                    if let Some(limit) = live_limits.and_then(|live| live.hub.body_limit(opcode)) {
+                        Some(limit)
+                    } else if probe {
                         B4ProbeFamily::for_opcode(opcode).map(B4ProbeFamily::body_limit)
                     } else {
                         None
@@ -650,6 +686,13 @@ async fn stream(
                             room.poll(driver, &mut lane, &mut send, &resources, id).await
                                 .map_err(|error| room_poll_stream(error, id))?;
                         }
+                        delivery = async { primary.as_mut().expect("registered primary").recv().await }, if primary.is_some() => {
+                            let delivery = delivery?;
+                            let mut owner = resources.owner.lock().await;
+                            let driver = owner.as_mut().ok_or_else(|| io::Error::other("native owner absent"))?;
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                            primary.as_mut().expect("registered primary").sent(&delivery);
+                        }
                     }
                 }
             };
@@ -660,11 +703,7 @@ async fn stream(
                 None
             };
             last = (Some(input.opcode), subtype);
-            let size = input.payload_len() + kr_wire::FRAME_OVERHEAD;
-            if !resources.bytes.lock().map_err(|_| io::Error::other("native byte budget unavailable"))?
-                .allow(size, lane.in_lobby(), Instant::now()) {
-                return Err(io::Error::other("native owner byte bound"));
-            }
+            charge_bytes(&resources, &input, lane.in_lobby())?;
             let mut owner = resources.owner.lock().await;
             if owner.is_none() && matches!(input.opcode, 1 | 62) {
                 *owner = Some(Driver::new(
@@ -678,8 +717,36 @@ async fn stream(
                 .as_mut()
                 .ok_or_else(|| io::Error::other("native owner absent"))?;
             let opcode = input.opcode;
+            if let Some(live) = &live
+                && lane.in_lobby()
+                && matches!(opcode, 81 | 82)
+                && let Some(owner) = driver.authorities().first()
+            {
+                live.hub.check_room_selection(owner.player().player_id).await?;
+            }
             if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
                 native_failure(e, "room_request", last.0, last.1))? {
+                continue;
+            }
+            if let Some(live) = &live
+                && let Some(family) = live.hub.family(opcode)
+            {
+                live.take_frame()?;
+                if !lane.in_lobby() || room.in_room() {
+                    return Err(io::Error::other("native full-game request outside lobby"));
+                }
+                driver.inspect().await?;
+                let owner = driver.authorities().first()
+                    .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
+                for delivery in live.hub.dispatch(family, owner, primary.as_ref(), input).await? {
+                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                }
+                continue;
+            }
+            if opcode == 86 && let Some(primary) = &mut primary
+                && primary.acknowledge_return(input.body())
+            {
+                driver.inspect().await?;
                 continue;
             }
             if resources.enable_b4_live_probe
@@ -1154,11 +1221,19 @@ async fn stream(
                 .await?;
                 room.set_last_lobby_users(initial_users);
                 room.admitted(&catalog, driver, &resources)?;
+                if let Some(live) = &live && live.hub.has_social() {
+                    primary = live.hub.register(driver.authorities()[0].clone(), live.claim()?).await?;
+                }
                 let _ = resources
                     .events
                     .try_send(serde_json::json!({"event":"native_local_lobby_ready"}));
                 continue;
             }
+            let claims = if opcode == 6 && live.as_ref().is_some_and(|live| live.hub.has_social()) {
+                crate::account_bridge::wire::local_channel_identities(input.body()).ok()
+            } else {
+                None
+            };
             driver
                 .packet(
                     &mut lane,
@@ -1169,6 +1244,9 @@ async fn stream(
                 )
                 .await?;
             if opcode == 6 {
+                if let Some(live) = &live && let Some(claims) = claims {
+                    live.set_claim(claims)?;
+                }
                 if let Some(hub) = &resources.hub {
                     let lobby = hub.register_local(driver.authorities())?;
                     *resources.lobby.lock().await = Some(lobby);
@@ -1249,11 +1327,22 @@ async fn stream(
     }
     result
 }
+#[cfg(test)]
 async fn connection(
+    connection: quinn::Connection,
+    resources: Arc<Resources>,
+    stop: watch::Receiver<bool>,
+    unauthenticated: tokio::sync::OwnedSemaphorePermit,
+) -> io::Result<()> {
+    connection_with_full_game(connection, resources, stop, unauthenticated, None).await
+}
+
+async fn connection_with_full_game(
     connection: quinn::Connection,
     resources: Arc<Resources>,
     mut stop: watch::Receiver<bool>,
     unauthenticated: tokio::sync::OwnedSemaphorePermit,
+    full_game: Option<Arc<live_fullgame::LiveFullGameHub>>,
 ) -> io::Result<()> {
     let _close = Close(connection.clone());
     let mut unauthenticated = Some(unauthenticated);
@@ -1263,6 +1352,7 @@ async fn connection(
         None
     };
     let mut streams = JoinSet::new();
+    let live = full_game.map(|hub| Arc::new(live_fullgame::ConnectionLive::new(hub)));
     let mut number = 0;
     let mut health = tokio::time::interval(Duration::from_millis(250));
     let until = tokio::time::sleep(Duration::from_secs(resources.config.prelogin_seconds));
@@ -1301,7 +1391,7 @@ async fn connection(
                 };
                 number+=1;
                 if number>prelogin::STREAM_TOTAL||streams.len()>=prelogin::STREAM_LIMIT as usize{return Err(io::Error::other("native stream admission bound"));}
-                let id=crate::transport_ids::next()?;let resources=resources.clone();let transport=connection.clone();let guest_name=guest_name.clone();streams.spawn(async move{self::stream(send,recv,id,resources,transport,guest_name).await});
+                let id=crate::transport_ids::next()?;let resources=resources.clone();let transport=connection.clone();let guest_name=guest_name.clone();let live=live.clone();streams.spawn(async move{self::stream(send,recv,id,resources,transport,guest_name,live).await});
             },
             result=streams.join_next(),if !streams.is_empty()=>{
                 match result{Some(Ok(Ok(())))=>{},Some(Ok(Err(error)))=>return Err(native_failure(error,"native_stream",None,None)),Some(Err(_))=>return Err(io::Error::other("native stream task ended")),None=>{}}
@@ -1373,6 +1463,17 @@ pub(crate) async fn serve(
         }
         _ => lobby_chat::Directory::default(),
     });
+    let full_game = match account_admission {
+        Some(config) => {
+            live_fullgame::LiveFullGameHub::new(
+                config,
+                profile.accounts.as_ref(),
+                &profile.config.ports,
+            )
+            .await?
+        }
+        None => None,
+    };
     let result=async{loop{
         if *stop.borrow(){return Ok(());}
         tokio::select!{
@@ -1420,11 +1521,11 @@ pub(crate) async fn serve(
                     b4_probe_counts: Mutex::default(),
                     project_own291_level: accounts.is_some_and(|a| a.project_own291_level),
                 });
-                let stop=stop.clone();let events=events.clone();owners.spawn(async move{
+                let stop=stop.clone();let events=events.clone();let full_game=full_game.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
                     let result=tokio::time::timeout(Duration::from_secs(3),incoming).await;
                     if let Ok(Ok(tls))=result{
-                        let result=connection(tls,resources,stop,unauth).await;
+                        let result=connection_with_full_game(tls,resources,stop,unauth,full_game).await;
                         let _=events.try_send(owner_ended(&result));
                     }
                 });
