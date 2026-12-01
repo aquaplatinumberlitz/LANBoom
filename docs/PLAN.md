@@ -7,14 +7,14 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `752bf80d`; đã merge tới `PR #1034`**:
-`p434`–`p435` (`#1008`–`#1009`), **`p453`–`p454` (`#1027`–`#1028`: chiếu `player_equipped` vào phòng & trận qua `S→C 106` `CSlotAccessoryPacket`)**, `p436`–`p439` (`#1010`–`#1013`: **17/17 họ F2**), `p442`–`p443`, **`p457`–`p460` (`#1016`–`#1017`, `#1031`–`#1034`: vòng đời B3 Co-op PvE + hạ boss `MonWarsBBR` thắng `PERFECT!!`)**, và `p445`–`p456` (`#1019`–`#1030`: **`S→C 69` động + whisper hai chiều `C→S 22 → S→C 25` + `730` + `553` + `666`**).
+Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `766f6adb`; đã merge tới `PR #1043`**:
+`#1035` (`Pha C-D-E`), **`#1036` (`pack_scope = "full-game"` cho `S1`/`O1`), `#1037` (`C0` ma trận 100% tính năng `00967`), `#1038`/`#1040`/`#1041` (RE đầy đủ `C1..C5` gồm Quảng trường, Bang hội, Kết hôn, Solo 1P, `F4`/`F6`/`F7`)**, và **`#1039`+`#1042`+`#1043` (`C1` chiếu Pet + `PetSay205` + cờ battle `v74 = 1`)**.
 
-**Lượt Wine r35–r42c (`f2f3-f4-probe-r35b`/`r40`/`r41`/`r42c`, `437d5f5f`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B1 Chiếu phụ kiện `player_equipped` (`wine-r40a`/`r40b`):** `CookieA` trang bị `Slot01_0001` + `CharDeco_A0126` + `Bomb002` → `S→C 106` **`231B`** (`CookieB` `204B`), đồng bộ trên cả A/B từ phòng chờ tới bom trong trận (`0` ngắt).
+**Lượt Wine r35–r43c (`f2f3-f4-probe-r40..r43c`, `766f6adb`, `exit=0`, `scratch=true`, `0` ngắt):**
+1. **B1 & C1 Chiếu phụ kiện + Pet `player_equipped` (`r40b` + `r43b` + `wine-r43c`):** `CookieA` trang bị `Slot01_0001` + `CharDeco_A0126` + `Bomb002` + `Pet_001` → `S→C 106` **`322B`** + `S→C 428` **`94B`** + `C→S 205` (`9B`) + `S→C 121` **`209B`** (`v74 = 1`), Thỏ `Pet_001` hiện đồng bộ cả phòng chờ lẫn trong trận `Tomb12` trên A & B (`0` ngắt).
 2. **B4 Whisper hai chiều sống & `일반` động (`wine-r41b`):** `CookieA` ↔ `CookieB` (`/w` → **`2× C→S 22`** → **`4× S→C 25`** chữ hồng `0x00D42820` ở cả 2 màn hình), kèm `3× S→C 69` động + `730` + `553` + `666` + vào trận `Tomb12` (`0` ngắt).
 3. **B3 Hạ Boss & Toàn bộ Co-op PvE (`r35h` + `wine-r42c`):** `MonGolem01` toàn đội chết (`127/19→170/19→175→180→110`); **`MonWarsBBR` `S→C 204 (0,0)` + `132` + `5× C→S 129` → `2× S→C 205` (xóa boss) → `2× S→C 175` `PERFECT!!` → `2× S→C 180` + `S→C 110`** về phòng chờ (`0` ngắt).
-Chi tiết: [record r42](protocol/r42-b3-pve-boss-victory-175-wine.md), [record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md), [record r40](protocol/r40-b1-room-cosmetics-106-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
+Chi tiết: [record r43](protocol/r43-c1-pet-428-106-121-wine.md), [record r42](protocol/r42-b3-pve-boss-victory-175-wine.md), [record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md), [record r40](protocol/r40-b1-room-cosmetics-106-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -29,7 +29,7 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (sau Wave r42 — chuyển sang `Pha C` → `Pha D` → `Pha E`):** Đã khép cốt lõi 4 cụm Pha B (`B1` chiếu phụ kiện `106` `r40b`, `B2` 17/17 họ `r33b`, `B3` toàn đội chết `r35h` + hạ boss `MonWarsBBR` thắng `PERFECT!!` `r42c`, `B4` `일반` động + whisper hai chiều `22→25` `r41b`; chi tiết ở [record r42](protocol/r42-b3-pve-boss-victory-175-wine.md) & [evidence r42](evidence/content/r42-b3-pve-boss-victory-175-wine.json)). Lộ trình chính thức kế tiếp ở [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md): **`Pha C` (`C0..C6`: kiểm toán 100% tính năng `00967`, Pet & túi đồ sâu, luật phòng/FFA, Solo/Bot/Tutorial/`StageClear`/`CA Hero`, Bạn bè/Thư/Bang hội/Quảng trường, sự kiện `F6` & `CustomMap` `F7`, cấu hình mặc định `full-game` + Sandbox `O1`) → `Pha D` (`D1..D3`: ghép l10n `vi`/`en` + sprite) → `Pha E` (`E1..E5`: Windowed/High-DPI/IME, bộ cài sạch Windows & Linux tự chứa Wine cho newbie, kiểm Clean OS + 4G/CGNAT)**.
+**Việc hiện hành (Wave CF-3 `C1..C6` sau `r43c`):** Đã chốt kiểm toán `C0`, pack `full-game` `C6`, toàn bộ đặc tả RE `C1..C5` và nghiệm thu sống `Pet_001` cả phòng chờ lẫn trong trận (`r43c`, [record r43](protocol/r43-c1-pet-428-106-121-wine.md) & [evidence r43](evidence/content/r43-c1-pet-428-106-121-wine.json)). Wave `p470`–`p473` đang hoàn thiện code Rust & runtime cho `C1..C6` trước khi nối `ingame_tls` và kiểm chứng Wine `r44`–`r46` (Solo/Bot, `StageClear`, Quảng trường, Bang hội, `CustomMap`), rồi sang **Pha D** (l10n `vi`/`en` + sprite) và **Pha E** (High-DPI/IME, bộ cài sạch Clean Windows/Linux cho newbie).
 
 <!-- dashboard-end -->
 
