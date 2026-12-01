@@ -556,7 +556,7 @@ pub fn start121_pets(body: &[u8], pets: &[(u8, &super::PetInfo)]) -> io::Result<
 
     let mut out = Vec::with_capacity(body.len() + stream.len());
     out.extend_from_slice(&body[..tail_start + 3]);
-    out.push(0x5a); // u8 v74 = 0
+    out.extend(put(1, Width::U8)?); // u8 v74 = 1 (enable battle pet spawn 0xE190B0 / 0x12456A0)
     out.extend(put(pets.len() as u64, Width::U16)?);
     out.extend(put(stream.len() as u64, Width::U32)?);
     out.extend(encode_bytes(&stream)?);
@@ -1063,6 +1063,10 @@ mod tests {
         let tail_start = 5 + parsed.size;
         assert_eq!(&projected[..tail_start + 3], &body[..tail_start + 3]);
         assert_eq!(&projected[projected.len() - 2..], &body[body.len() - 2..]);
+        assert_eq!(
+            uint(&projected[tail_start + 3..tail_start + 4], Width::U8).unwrap(),
+            1
+        );
         assert_eq!(
             uint(&projected[tail_start + 4..tail_start + 6], Width::U16).unwrap(),
             1
