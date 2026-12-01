@@ -400,6 +400,10 @@ impl<'a> MonActionReader<'a> {
         Ok(read_uint(self.take(4)?, Width::U32)? as u32)
     }
 
+    fn qword(&mut self) -> Result<u64, F3WireError> {
+        read_uint(self.take(8)?, Width::U64).map_err(Into::into)
+    }
+
     fn byte_string(&mut self) -> Result<Vec<u8>, F3WireError> {
         let len = usize::from(self.word()?);
         Ok(decode_bytes(self.take(len)?).map_err(|_| CodecError::InvalidLength)?)
@@ -441,8 +445,9 @@ fn validate_selector(
     }
 }
 
-/// Typed tails of the C→S 132 writers at `0xF53320`, `0xF50DD0` and
-/// the kind-21 write at `0xF51DAD`. Kind 20 is outside the recorded set.
+/// Typed tails of the C→S 132 writers at `0xF53320`, `0xF50DD0`, `0xF51DAD`,
+/// and the `CGONpcBasicMon` combat/state sync writers at `0xF27810` (`20`),
+/// `0xF2DAA0` (`23`), `0xF2A5B0` (`24/1`), `0xF2A6F0` (`24/0`), and `0xF2ED30` (`30`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MonActionStep132Payload {
     Kind0(Vec<u8>),
@@ -458,8 +463,13 @@ pub enum MonActionStep132Payload {
     Kind17(u8),
     Kind18,
     Kind19,
+    Kind20,
     Kind21(Vec<u8>),
     Kind22(u16),
+    Kind23 { pos_x: u32, pos_y: u32 },
+    Kind24Lock { duration_ms: u32, hit_type: u8 },
+    Kind24Unlock { flag: u8 },
+    Kind30 { slot: u8, tile_x: u16, tile_y: u16 },
 }
 
 impl MonActionStep132Payload {
@@ -478,8 +488,12 @@ impl MonActionStep132Payload {
             Self::Kind17(_) => 17,
             Self::Kind18 => 18,
             Self::Kind19 => 19,
+            Self::Kind20 => 20,
             Self::Kind21(_) => 21,
             Self::Kind22(_) => 22,
+            Self::Kind23 { .. } => 23,
+            Self::Kind24Lock { .. } | Self::Kind24Unlock { .. } => 24,
+            Self::Kind30 { .. } => 30,
         }
     }
 }
@@ -524,8 +538,33 @@ impl MonActionStep132Candidate {
             17 => Kind17(reader.byte()?),
             18 => Kind18,
             19 => Kind19,
+            20 => Kind20,
             21 => Kind21(reader.byte_string()?),
             22 => Kind22(reader.word()?),
+            23 => Kind23 {
+                pos_x: reader.dword()?,
+                pos_y: reader.dword()?,
+            },
+            24 => match reader.byte()? {
+                1 => Kind24Lock {
+                    duration_ms: reader.dword()?,
+                    hit_type: reader.byte()?,
+                },
+                0 => Kind24Unlock {
+                    flag: reader.byte()?,
+                },
+                selector => {
+                    return Err(F3WireError::InvalidMonActionSelector {
+                        opcode: Self::OPCODE,
+                        selector,
+                    });
+                }
+            },
+            30 => Kind30 {
+                slot: reader.byte()?,
+                tile_x: reader.word()?,
+                tile_y: reader.word()?,
+            },
             kind => {
                 return Err(F3WireError::UnsupportedMonActionKind {
                     opcode: Self::OPCODE,
@@ -562,7 +601,32 @@ impl MonActionStep132Candidate {
                 body.extend(write_uint((*value).into(), Width::U8)?);
             }
             Kind13(value) | Kind22(value) => body.extend(write_uint((*value).into(), Width::U16)?),
-            Kind14 | Kind16 | Kind18 | Kind19 => {}
+            Kind14 | Kind16 | Kind18 | Kind19 | Kind20 => {}
+            Kind23 { pos_x, pos_y } => {
+                body.extend(write_uint((*pos_x).into(), Width::U32)?);
+                body.extend(write_uint((*pos_y).into(), Width::U32)?);
+            }
+            Kind24Lock {
+                duration_ms,
+                hit_type,
+            } => {
+                body.extend(write_uint(1, Width::U8)?);
+                body.extend(write_uint((*duration_ms).into(), Width::U32)?);
+                body.extend(write_uint((*hit_type).into(), Width::U8)?);
+            }
+            Kind24Unlock { flag } => {
+                body.extend(write_uint(0, Width::U8)?);
+                body.extend(write_uint((*flag).into(), Width::U8)?);
+            }
+            Kind30 {
+                slot,
+                tile_x,
+                tile_y,
+            } => {
+                body.extend(write_uint((*slot).into(), Width::U8)?);
+                body.extend(write_uint((*tile_x).into(), Width::U16)?);
+                body.extend(write_uint((*tile_y).into(), Width::U16)?);
+            }
         }
         Ok(body)
     }
@@ -831,5 +895,217 @@ impl TimedStageEventCandidate {
         self.first_timer_ms()?;
         self.second_timer_ms()?;
         Ok(())
+    }
+}
+
+/// Validates a non-zero sync object id used across `CGONpcBasicMon` / `115CB10` frames.
+fn validate_object_id(object_id: u16) -> Result<(), F3WireError> {
+    if object_id == 0 {
+        Err(F3WireError::ZeroMonActionObjectId)
+    } else {
+        Ok(())
+    }
+}
+
+/// C→S 130 body written by `0xF2D9F0` (`CGONpcBasicMon` damage/action step).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MonDamageReport130 {
+    pub stage: u8,
+    pub object_id: u16,
+    pub param: u16,
+    pub tail: u64,
+}
+
+impl MonDamageReport130 {
+    pub const OPCODE: u32 = 130;
+
+    pub const fn new(stage: u8, object_id: u16, param: u16, tail: u64) -> Self {
+        Self {
+            stage,
+            object_id,
+            param,
+            tail,
+        }
+    }
+
+    pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
+        let mut reader = MonActionReader::new(exact_body::<13>(body)?)?;
+        let report = Self {
+            stage: reader.byte()?,
+            object_id: reader.word()?,
+            param: reader.word()?,
+            tail: reader.qword()?,
+        };
+        validate_object_id(report.object_id)?;
+        Ok(report)
+    }
+
+    pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
+        validate_object_id(self.object_id)?;
+        let mut body = Vec::with_capacity(13);
+        body.extend(write_uint(self.stage.into(), Width::U8)?);
+        body.extend(write_uint(self.object_id.into(), Width::U16)?);
+        body.extend(write_uint(self.param.into(), Width::U16)?);
+        body.extend(write_uint(self.tail, Width::U64)?);
+        Ok(body)
+    }
+}
+
+/// C→S 129 body written by `0xF2D8E0` (`CGONpcBasicMon` movement/state step).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MonStateReport129 {
+    pub stage: u8,
+    pub object_id: u16,
+    pub state_a: u16,
+    pub state_b: u16,
+    pub tail: u64,
+    pub tile_x: u32,
+    pub tile_y: u32,
+    pub owner_slot: u8,
+}
+
+impl MonStateReport129 {
+    pub const OPCODE: u32 = 129;
+
+    pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
+        let mut reader = MonActionReader::new(exact_body::<24>(body)?)?;
+        let report = Self {
+            stage: reader.byte()?,
+            object_id: reader.word()?,
+            state_a: reader.word()?,
+            state_b: reader.word()?,
+            tail: reader.qword()?,
+            tile_x: reader.dword()?,
+            tile_y: reader.dword()?,
+            owner_slot: reader.byte()?,
+        };
+        validate_object_id(report.object_id)?;
+        Ok(report)
+    }
+
+    pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
+        validate_object_id(self.object_id)?;
+        let mut body = Vec::with_capacity(24);
+        body.extend(write_uint(self.stage.into(), Width::U8)?);
+        body.extend(write_uint(self.object_id.into(), Width::U16)?);
+        body.extend(write_uint(self.state_a.into(), Width::U16)?);
+        body.extend(write_uint(self.state_b.into(), Width::U16)?);
+        body.extend(write_uint(self.tail, Width::U64)?);
+        body.extend(write_uint(self.tile_x.into(), Width::U32)?);
+        body.extend(write_uint(self.tile_y.into(), Width::U32)?);
+        body.extend(write_uint(self.owner_slot.into(), Width::U8)?);
+        Ok(body)
+    }
+}
+
+/// C→S 187 body written by `0xF2D850` (bounded state value `< 16`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MonAction187 {
+    pub object_id: u16,
+    pub value: u8,
+}
+
+impl MonAction187 {
+    pub const OPCODE: u32 = 187;
+
+    pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
+        let mut reader = MonActionReader::new(exact_body::<3>(body)?)?;
+        let msg = Self {
+            object_id: reader.word()?,
+            value: reader.byte()?,
+        };
+        msg.validate()?;
+        Ok(msg)
+    }
+
+    pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
+        self.validate()?;
+        let mut body = Vec::with_capacity(3);
+        body.extend(write_uint(self.object_id.into(), Width::U16)?);
+        body.extend(write_uint(self.value.into(), Width::U8)?);
+        Ok(body)
+    }
+
+    fn validate(self) -> Result<(), F3WireError> {
+        validate_object_id(self.object_id)?;
+        validate_selector(Self::OPCODE, self.value, 0..=15)
+    }
+}
+
+/// C→S 188 body written by `0xF2A350` (`CGONpcBasicMon` action state/coords).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MonAction188 {
+    pub stage: u8,
+    pub object_id: u16,
+    pub kind: u16,
+    pub x: u16,
+    pub y: u16,
+}
+
+impl MonAction188 {
+    pub const OPCODE: u32 = 188;
+
+    pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
+        let mut reader = MonActionReader::new(exact_body::<9>(body)?)?;
+        let msg = Self {
+            stage: reader.byte()?,
+            object_id: reader.word()?,
+            kind: reader.word()?,
+            x: reader.word()?,
+            y: reader.word()?,
+        };
+        validate_object_id(msg.object_id)?;
+        Ok(msg)
+    }
+
+    pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
+        validate_object_id(self.object_id)?;
+        let mut body = Vec::with_capacity(9);
+        body.extend(write_uint(self.stage.into(), Width::U8)?);
+        body.extend(write_uint(self.object_id.into(), Width::U16)?);
+        body.extend(write_uint(self.kind.into(), Width::U16)?);
+        body.extend(write_uint(self.x.into(), Width::U16)?);
+        body.extend(write_uint(self.y.into(), Width::U16)?);
+        Ok(body)
+    }
+}
+
+/// S→C 205 body read at `0x115CB10 -> 0x115D130` to remove a synced object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemoveSyncObject205 {
+    pub object_id: u16,
+    pub arg1: u32,
+    pub arg2: u32,
+}
+
+impl RemoveSyncObject205 {
+    pub const OPCODE: u32 = 205;
+
+    pub const fn new(object_id: u16, arg1: u32, arg2: u32) -> Self {
+        Self {
+            object_id,
+            arg1,
+            arg2,
+        }
+    }
+
+    pub fn decode(body: &[u8]) -> Result<Self, F3WireError> {
+        let mut reader = MonActionReader::new(exact_body::<10>(body)?)?;
+        let msg = Self {
+            object_id: reader.word()?,
+            arg1: reader.dword()?,
+            arg2: reader.dword()?,
+        };
+        validate_object_id(msg.object_id)?;
+        Ok(msg)
+    }
+
+    pub fn encode(self) -> Result<Vec<u8>, F3WireError> {
+        validate_object_id(self.object_id)?;
+        let mut body = Vec::with_capacity(10);
+        body.extend(write_uint(self.object_id.into(), Width::U16)?);
+        body.extend(write_uint(self.arg1.into(), Width::U32)?);
+        body.extend(write_uint(self.arg2.into(), Width::U32)?);
+        Ok(body)
     }
 }

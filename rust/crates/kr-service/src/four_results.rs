@@ -9,12 +9,13 @@ use std::{
 pub(crate) enum Outcome {
     Team(u8),
     AllDead,
+    CoopVictory,
 }
 #[cfg(test)]
 pub(crate) fn winner(room: &Room, now: Instant) -> Option<u8> {
     match outcome(room, now)? {
         Outcome::Team(team) => Some(team),
-        Outcome::AllDead => None,
+        Outcome::AllDead | Outcome::CoopVictory => None,
     }
 }
 pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
@@ -27,6 +28,12 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
         || (!room.player_round() && !room.fixed_teams_match())
     {
         return None;
+    }
+    if room.coop_single_team_round_active()
+        && let Some(won_at) = room.coop_victory
+    {
+        return (now.checked_duration_since(won_at)? >= Duration::from_secs(2))
+            .then_some(Outcome::CoopVictory);
     }
     let alive: BTreeSet<_> = room
         .members
@@ -450,5 +457,33 @@ mod fixed_team_tests {
             outcome(&room, at + Duration::from_secs(10)),
             Some(Outcome::AllDead)
         );
+    }
+
+    #[test]
+    fn coop_single_team_victory_emits_after_two_second_grace_while_players_alive() {
+        let mut room = Room::with_capacity(8).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.set_allow_coop_single_team_start(true);
+        room.set_emit_f3_spawn_203_204(true);
+        let a = room.enter(1, 10, true).unwrap();
+        let b = room.enter(2, 11, false).unwrap();
+        room.setup(a).unwrap();
+        room.setup(b).unwrap();
+        room.ready(b).unwrap();
+        let round = room.begin(a).unwrap();
+        room.ack(a, round).unwrap();
+        room.ack(b, round).unwrap();
+        room.set_f3_boss_hp(Some(2));
+
+        let at = Instant::now();
+        assert!(!room.damage_f3_boss(1, at));
+        assert_eq!(outcome(&room, at + Duration::from_secs(5)), None);
+        assert!(room.damage_f3_boss(1, at + Duration::from_secs(1)));
+        assert_eq!(outcome(&room, at + Duration::from_millis(2999)), None);
+        assert_eq!(
+            outcome(&room, at + Duration::from_secs(3)),
+            Some(Outcome::CoopVictory)
+        );
+        assert_eq!(winner(&room, at + Duration::from_secs(3)), None);
     }
 }

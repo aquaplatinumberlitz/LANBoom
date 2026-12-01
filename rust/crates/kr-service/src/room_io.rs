@@ -558,7 +558,7 @@ fn err(s: &str) -> io::Error {
 const F3_MONHOST_MAX_PAYLOAD: usize = 4096;
 
 fn is_f3_probe_opcode(opcode: u32) -> bool {
-    matches!(opcode, 132 | 180 | 203..=205 | 306)
+    matches!(opcode, 129 | 130 | 132 | 180 | 186..=188 | 199 | 203..=205 | 306)
 }
 
 fn f3_monhost_132() -> io::Result<Reply> {
@@ -578,6 +578,8 @@ fn f3_spawn_selector_and_key(map: Option<(u16, &[u8])>) -> (i16, u32) {
     match map {
         // p373: 0x1165A10 selector 26 = minigolem (0xF389A0); MonGolem01 class=1 in FxMap.
         Some((501, b"MonGolem01")) => (26, 1),
+        // p457: 0x4355D0/0x1165A10 selector 3 = bossmon1; MonWarsBBR class=1 in FxMap.
+        Some((774, b"MonWarsBBR")) => (3, 1),
         // p373: 0x1165A10 selector 33 = zzolman (0xF40D30); PopcadeB01/Zzolman01 class=201.
         Some((910, b"PopcadeB01")) | Some((1146, b"Zzolman01")) => (33, 201),
         // Default CGONpcBasicMon fallback for synthetic unit tests / unpinned maps.
@@ -585,12 +587,24 @@ fn f3_spawn_selector_and_key(map: Option<(u16, &[u8])>) -> (i16, u32) {
     }
 }
 
-fn f3_spawn_203_204(class_selector: i16, def_key: u32) -> io::Result<[Reply; 2]> {
+fn f3_spawn_pos_and_boss_hp(map: Option<(u16, &[u8])>) -> ((i16, i16), Option<u8>) {
+    match map {
+        Some((774, b"MonWarsBBR")) => ((6, 6), Some(10)),
+        _ => ((4, 4), None),
+    }
+}
+
+fn f3_spawn_203_204_at(
+    class_selector: i16,
+    def_key: u32,
+    pos_x: i16,
+    pos_y: i16,
+) -> io::Result<[Reply; 2]> {
     use wire::f3_monaction::{MonActionDelegationCandidate, SpawnMonsterCandidate};
 
     let mut raw = [0u8; 28];
-    raw[0..2].copy_from_slice(&4_i16.to_le_bytes());
-    raw[2..4].copy_from_slice(&4_i16.to_le_bytes());
+    raw[0..2].copy_from_slice(&pos_x.to_le_bytes());
+    raw[2..4].copy_from_slice(&pos_y.to_le_bytes());
     raw[20..24].copy_from_slice(&def_key.to_le_bytes());
 
     let spawn = SpawnMonsterCandidate::new(0, 1, 0, class_selector, raw);
@@ -1690,6 +1704,15 @@ impl Runtime {
                 match result {
                     crate::four_results::Outcome::Team(team) => journal.finish(team)?,
                     crate::four_results::Outcome::AllDead => journal.all_dead()?,
+                    crate::four_results::Outcome::CoopVictory => {
+                        let coop_team = self
+                            .model
+                            .participants
+                            .values()
+                            .next()
+                            .map_or(0, |p| p.member.team);
+                        journal.finish(coop_team)?
+                    }
                 }
             } else if aborting {
                 journal.cancel(if next.members.is_empty() {
@@ -2352,6 +2375,9 @@ impl Session {
                         } else {
                             wire::rank175_all_dead_players(&roster)?
                         }
+                    }
+                    crate::four_results::Outcome::CoopVictory => {
+                        wire::rank175_coop_victory_players(&roster)?
                     }
                 }
             } else if let crate::four_results::Outcome::Team(team) = outcome {
@@ -3739,18 +3765,20 @@ impl Session {
                         };
                         let key = crate::room::wire_key(round)?;
                         let monhost = r.emit_f3_monhost_132().then(f3_monhost_132).transpose()?;
-                        let spawn = r
-                            .emit_f3_spawn_203_204()
-                            .then(|| {
-                                let map = r
-                                    .body_opt(Template::Start121)
-                                    .and_then(|body| wire::start121_map(body).ok());
-                                let (selector, def_key) = f3_spawn_selector_and_key(
-                                    map.as_ref().map(|(c, n)| (*c, n.as_slice())),
-                                );
-                                f3_spawn_203_204(selector, def_key)
-                            })
-                            .transpose()?;
+                        let spawn = if r.emit_f3_spawn_203_204() {
+                            let map = r
+                                .body_opt(Template::Start121)
+                                .and_then(|body| wire::start121_map(body).ok());
+                            let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
+                            let (selector, def_key) = f3_spawn_selector_and_key(map_ref);
+                            let ((pos_x, pos_y), boss_hp) = f3_spawn_pos_and_boss_hp(map_ref);
+                            if next.coop_single_team_round_active() {
+                                next.set_f3_boss_hp(boss_hp);
+                            }
+                            Some(f3_spawn_203_204_at(selector, def_key, pos_x, pos_y)?)
+                        } else {
+                            None
+                        };
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             effects.push((
                                 peer.key.identity,
@@ -3833,37 +3861,50 @@ impl Session {
             }
             opcode if is_f3_probe_opcode(opcode) => {
                 let member = r.member(self.identity, self.connection)?;
-                let frame = if observe_f3_spawn {
-                    let Some(frame) = next.observe_f3_spawn_frame(member.key, body.len())? else {
-                        return Ok(Observation::default());
+                if observe_f3_spawn {
+                    let maybe_frame = next.observe_f3_spawn_frame(member.key, body.len())?;
+                    let armed_round = match next.phase {
+                        Phase::Armed { round } => Some(round),
+                        _ => None,
                     };
-                    let relay_label = if next.host == Some(member.key.identity)
-                        && matches!(next.phase, Phase::Armed { .. })
-                    {
-                        match opcode {
-                            132 if wire::f3_pve::MonActionStep132Candidate::decode(body)
-                                .is_ok() =>
-                            {
-                                Some("mon132_relay")
+                    let relay_label =
+                        if next.host == Some(member.key.identity) && armed_round.is_some() {
+                            match opcode {
+                                129 if wire::f3_pve::MonStateReport129::decode(body).is_ok() => {
+                                    Some("mon129_relay")
+                                }
+                                130 if wire::f3_pve::MonDamageReport130::decode(body).is_ok() => {
+                                    Some("mon130_relay")
+                                }
+                                132 if wire::f3_pve::MonActionStep132Candidate::decode(body)
+                                    .is_ok() =>
+                                {
+                                    Some("mon132_relay")
+                                }
+                                180 if wire::f3_pve::MonActionStep180Candidate::decode(body)
+                                    .is_ok() =>
+                                {
+                                    Some("mon180_relay")
+                                }
+                                187 if wire::f3_pve::MonAction187::decode(body).is_ok() => {
+                                    Some("mon187_relay")
+                                }
+                                188 if wire::f3_pve::MonAction188::decode(body).is_ok() => {
+                                    Some("mon188_relay")
+                                }
+                                _ => None,
                             }
-                            180 if wire::f3_pve::MonActionStep180Candidate::decode(body)
-                                .is_ok() =>
-                            {
-                                Some("mon180_relay")
-                            }
-                            _ => None,
-                        }
-                    } else {
-                        None
-                    };
-                    if let (Some(label), Phase::Armed { round }) = (relay_label, &next.phase) {
+                        } else {
+                            None
+                        };
+                    if let (Some(label), Some(round)) = (relay_label, armed_round) {
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             if peer.key.identity != member.key.identity {
                                 effects.push((
                                     peer.key.identity,
                                     Runtime::member_batch(
                                         peer.key,
-                                        Some(*round),
+                                        Some(round),
                                         0,
                                         vec![(label.into(), packet(opcode, body.to_vec()))],
                                     ),
@@ -3871,7 +3912,39 @@ impl Session {
                             }
                         }
                     }
-                    frame
+                    if opcode == 130
+                        && let Some(round) = armed_round
+                        && next.coop_single_team_round_active()
+                        && let Ok(report) = wire::f3_pve::MonDamageReport130::decode(body)
+                        && next.damage_f3_boss(1, Instant::now())
+                    {
+                        let remove205 = packet(
+                            wire::f3_pve::RemoveSyncObject205::OPCODE,
+                            wire::f3_pve::RemoveSyncObject205::new(report.object_id, 0, 0)
+                                .encode()
+                                .map_err(io::Error::other)?,
+                        );
+                        for peer in Runtime::transport_representatives(next.members.values()) {
+                            effects.push((
+                                peer.key.identity,
+                                Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    vec![("boss_defeat205".into(), remove205.clone())],
+                                ),
+                            ));
+                        }
+                    }
+                    if let Some(frame) = maybe_frame {
+                        f3_monhost = Some(F3MonhostObservation {
+                            opcode,
+                            payload_len: body.len(),
+                            frame,
+                        });
+                    } else if effects.is_empty() {
+                        return Ok(Observation::default());
+                    }
                 } else {
                     if !r.emit_f3_monhost_132() || !matches!(opcode, 132 | 180 | 204) {
                         return Err(err("native_stage_guard"));
@@ -3897,13 +3970,13 @@ impl Session {
                         }
                         _ => unreachable!("F3 MonHost opcode arm is bounded"),
                     }
-                    next.observe_f3_monhost_frame(member.key)?
-                };
-                f3_monhost = Some(F3MonhostObservation {
-                    opcode,
-                    payload_len: body.len(),
-                    frame,
-                });
+                    let frame = next.observe_f3_monhost_frame(member.key)?;
+                    f3_monhost = Some(F3MonhostObservation {
+                        opcode,
+                        payload_len: body.len(),
+                        frame,
+                    });
+                }
             }
             190 => {
                 let m = r.member(self.identity, self.connection)?;
@@ -5451,6 +5524,14 @@ mod tests {
             (26, 1)
         );
         assert_eq!(
+            f3_spawn_selector_and_key(Some((774, b"MonWarsBBR"))),
+            (3, 1)
+        );
+        assert_eq!(
+            f3_spawn_pos_and_boss_hp(Some((774, b"MonWarsBBR"))),
+            ((6, 6), Some(10))
+        );
+        assert_eq!(
             f3_spawn_selector_and_key(Some((910, b"PopcadeB01"))),
             (33, 201)
         );
@@ -5459,14 +5540,19 @@ mod tests {
             (33, 201)
         );
         assert_eq!(f3_spawn_selector_and_key(None), (4, 201));
+        assert_eq!(f3_spawn_pos_and_boss_hp(None), ((4, 4), None));
 
-        for (selector, key) in [(26, 1_u32), (33, 201_u32)] {
-            let [spawn_reply, delegation_reply] = f3_spawn_203_204(selector, key).unwrap();
+        for (selector, key, pos_x, pos_y) in
+            [(26, 1_u32, 4, 4), (3, 1_u32, 6, 6), (33, 201_u32, 4, 4)]
+        {
+            let [spawn_reply, delegation_reply] =
+                f3_spawn_203_204_at(selector, key, pos_x, pos_y).unwrap();
             assert_eq!(spawn_reply.opcode, 203);
             assert_eq!(delegation_reply.opcode, 204);
             let decoded =
                 wire::f3_monaction::SpawnMonsterCandidate::decode(&spawn_reply.payload).unwrap();
             assert_eq!(decoded.class_selector, selector);
+            assert_eq!(decoded.basic_mon_position_override(), Some((pos_x, pos_y)));
             assert_eq!(decoded.raw[20..24], key.to_le_bytes());
         }
     }
@@ -5753,6 +5839,116 @@ mod tests {
         assert!(ops.contains(&175), "expected 175 in {ops:?}");
         assert!(ops.contains(&180), "expected 180 in {ops:?}");
         assert!(ops.contains(&110), "expected 110 in {ops:?}");
+        shared.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn coop_boss_kill_130_emits_remove205_rank175_victory_and_return180() {
+        let shared = registry_foundation_tests::empty(0x68);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.rules.result = ResultPolicy::Players;
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.model.set_emit_f3_spawn_203_204(true);
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (Template::Play196, vec![0; 7]),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+            for (slot, id) in [(0u8, 1u64), (1, 2)] {
+                let mut payload = vec![0; 204];
+                payload[1..5].copy_from_slice(&kr_wire::write_uint(id, Width::U32).unwrap());
+                runtime
+                    .players
+                    .insert(slot as u32 + 1, packet(106, payload));
+            }
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.ready(b).unwrap();
+            r.model.begin(a).unwrap();
+        }
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+
+        shared.lock().unwrap().model.set_f3_boss_hp(Some(10));
+        let dmg130 = wire::f3_pve::MonDamageReport130::new(0, 1, 4, 0)
+            .encode()
+            .unwrap();
+        for hit in 1..=9 {
+            let obs = host.packet(130, &dmg130).unwrap();
+            assert!(obs.f3_monhost.is_some());
+            assert_eq!(shared.lock().unwrap().model.f3_boss_hp(), Some(10 - hit));
+            let guest_batch = guest.inbox.try_recv().unwrap();
+            assert_eq!(guest_batch.packets[0].0, "mon130_relay");
+            assert!(host.inbox.try_recv().is_err());
+        }
+        host.packet(130, &dmg130).unwrap();
+        {
+            let r = shared.lock().unwrap();
+            assert_eq!(r.model.f3_boss_hp(), Some(0));
+            assert!(r.model.coop_victory.is_some());
+        }
+        let mut host_ops = Vec::new();
+        while let Ok(batch) = host.inbox.try_recv() {
+            host_ops.extend(batch.packets);
+        }
+        let mut guest_ops = Vec::new();
+        while let Ok(batch) = guest.inbox.try_recv() {
+            guest_ops.extend(batch.packets);
+        }
+        assert!(
+            host_ops
+                .iter()
+                .any(|(l, p)| l == "boss_defeat205" && p.opcode == 205)
+        );
+        assert!(
+            guest_ops
+                .iter()
+                .any(|(l, p)| l == "boss_defeat205" && p.opcode == 205)
+        );
+
+        // Within 2s grace, tick stays Armed without emitting 175.
+        host.tick().unwrap();
+        assert!(matches!(
+            shared.lock().unwrap().model.phase,
+            Phase::Armed { .. }
+        ));
+        assert!(host.inbox.try_recv().is_err());
+
+        // After 2s grace, tick emits rank175_coop_victory_players (rank 1) + 180 + 110.
+        shared.lock().unwrap().model.coop_victory = Some(Instant::now() - Duration::from_secs(3));
+        host.tick().unwrap();
+        assert!(matches!(
+            shared.lock().unwrap().model.phase,
+            Phase::Ending { .. }
+        ));
+        let expected_rank175 = wire::rank175_coop_victory_players(&[(0, 0), (1, 0)]).unwrap();
+        let mut end_packets = Vec::new();
+        while let Ok(batch) = host.inbox.try_recv() {
+            end_packets.extend(batch.packets);
+        }
+        let rank175 = end_packets
+            .iter()
+            .find(|(_, p)| p.opcode == 175)
+            .map(|(_, p)| p.payload.clone())
+            .expect("expected S->C 175");
+        assert_eq!(rank175, expected_rank175);
+        assert!(end_packets.iter().any(|(_, p)| p.opcode == 180));
+        assert!(end_packets.iter().any(|(_, p)| p.opcode == 110));
         shared.lock().unwrap().channels.clear();
     }
 

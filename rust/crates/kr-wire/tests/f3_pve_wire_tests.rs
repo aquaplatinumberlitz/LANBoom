@@ -2,10 +2,11 @@ use kr_wire::{
     CodecError, FRAME_OVERHEAD, MAX_FRAME_LEN, Width,
     kr00967::f3_pve::{
         C_GAME_STAGE_JUMP_ENTRIES, F3JumpTableProvenance, F3MonActionProvenance, F3TimerField,
-        F3WireError, F3WireStatus, MonActionDelegationCandidate, MonActionStep132Candidate,
-        MonActionStep132Payload, MonActionStep180Candidate, MonActionStep180Payload,
-        MonActionStepReportCandidate, MonsterAttackReqCandidate, ObjectEffectPairCandidate,
-        TimedStageEventCandidate, f3_stage_jump_entry,
+        F3WireError, F3WireStatus, MonAction187, MonAction188, MonActionDelegationCandidate,
+        MonActionStep132Candidate, MonActionStep132Payload, MonActionStep180Candidate,
+        MonActionStep180Payload, MonActionStepReportCandidate, MonDamageReport130,
+        MonStateReport129, MonsterAttackReqCandidate, ObjectEffectPairCandidate,
+        RemoveSyncObject205, TimedStageEventCandidate, f3_stage_jump_entry,
     },
     write_uint,
 };
@@ -357,7 +358,7 @@ fn mon_action_180_matches_each_static_writer_shape() {
 
 #[test]
 fn mon_action_step_decoders_reject_unrecorded_kind_words() {
-    for kind in [2, 3, 8, 20, 23, 0x100, 0x109, u16::MAX] {
+    for kind in [2, 3, 8, 25, 26, 0x100, 0x109, u16::MAX] {
         let mut body = vec![0x97, 0xc8, 0x50, 0x91, 0xb7, 0x5d];
         body.extend(write_uint(kind.into(), Width::U16).unwrap());
         assert_eq!(
@@ -640,4 +641,115 @@ fn mon_action_step_132_decodes_r11_snowbear07_live_vector() {
         }
     );
     assert_eq!(decoded.encode().unwrap(), raw);
+}
+
+#[test]
+fn cgonpc_basic_mon_combat_codecs_roundtrip_exact_layouts() {
+    use MonActionStep132Payload::*;
+
+    for payload in [
+        Kind20,
+        Kind23 {
+            pos_x: 240,
+            pos_y: 260,
+        },
+        Kind24Lock {
+            duration_ms: 5000,
+            hit_type: 1,
+        },
+        Kind24Unlock { flag: 0 },
+        Kind30 {
+            slot: 1,
+            tile_x: 6,
+            tile_y: 7,
+        },
+    ] {
+        let msg = MonActionStep132Candidate {
+            session_or_owner: 0x0102_0304,
+            object_id: 1,
+            payload,
+        };
+        let encoded = msg.encode().unwrap();
+        assert_eq!(MonActionStep132Candidate::decode(&encoded), Ok(msg));
+        assert_exact(&encoded, MonActionStep132Candidate::decode);
+    }
+
+    let mut invalid24 = MonActionStep132Candidate {
+        session_or_owner: 1,
+        object_id: 1,
+        payload: Kind24Unlock { flag: 0 },
+    }
+    .encode()
+    .unwrap();
+    invalid24[8] = 2 ^ 0x5a;
+    assert_eq!(
+        MonActionStep132Candidate::decode(&invalid24),
+        Err(F3WireError::InvalidMonActionSelector {
+            opcode: 132,
+            selector: 2,
+        })
+    );
+
+    let r130 = MonDamageReport130::new(2, 1, 4, 0x1122_3344_5566_7788);
+    let e130 = r130.encode().unwrap();
+    assert_eq!(e130.len(), 13);
+    assert_eq!(MonDamageReport130::decode(&e130), Ok(r130));
+    assert_exact(&e130, MonDamageReport130::decode);
+
+    let r129 = MonStateReport129 {
+        stage: 1,
+        object_id: 1,
+        state_a: 3,
+        state_b: 4,
+        tail: 0x8877_6655_4433_2211,
+        tile_x: 6,
+        tile_y: 6,
+        owner_slot: 0,
+    };
+    let e129 = r129.encode().unwrap();
+    assert_eq!(e129.len(), 24);
+    assert_eq!(MonStateReport129::decode(&e129), Ok(r129));
+    assert_exact(&e129, MonStateReport129::decode);
+
+    let a187 = MonAction187 {
+        object_id: 1,
+        value: 15,
+    };
+    let e187 = a187.encode().unwrap();
+    assert_eq!(e187.len(), 3);
+    assert_eq!(MonAction187::decode(&e187), Ok(a187));
+    assert_exact(&e187, MonAction187::decode);
+    assert_eq!(
+        MonAction187 {
+            object_id: 1,
+            value: 16,
+        }
+        .encode(),
+        Err(F3WireError::InvalidMonActionSelector {
+            opcode: 187,
+            selector: 16,
+        })
+    );
+
+    let a188 = MonAction188 {
+        stage: 0,
+        object_id: 1,
+        kind: 3,
+        x: 6,
+        y: 6,
+    };
+    let e188 = a188.encode().unwrap();
+    assert_eq!(e188.len(), 9);
+    assert_eq!(MonAction188::decode(&e188), Ok(a188));
+    assert_exact(&e188, MonAction188::decode);
+
+    let r205 = RemoveSyncObject205::new(1, 0, 0);
+    let e205 = r205.encode().unwrap();
+    assert_eq!(e205.len(), 10);
+    assert_eq!(RemoveSyncObject205::decode(&e205), Ok(r205));
+    assert_exact(&e205, RemoveSyncObject205::decode);
+    assert_eq!(
+        RemoveSyncObject205::new(0, 0, 0).encode(),
+        Err(F3WireError::ZeroMonActionObjectId)
+    );
 }

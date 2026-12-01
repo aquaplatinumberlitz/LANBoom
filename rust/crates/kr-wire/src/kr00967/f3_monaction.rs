@@ -18,8 +18,9 @@
 
 use super::f3_pve::{F3WireError, F3WireStatus};
 pub use super::f3_pve::{
-    MonActionDelegationCandidate, MonActionStep132Candidate, MonActionStep132Payload,
-    MonActionStep180Candidate, MonActionStep180Payload, MonsterAttackReqCandidate,
+    MonAction187, MonAction188, MonActionDelegationCandidate, MonActionStep132Candidate,
+    MonActionStep132Payload, MonActionStep180Candidate, MonActionStep180Payload,
+    MonDamageReport130, MonStateReport129, MonsterAttackReqCandidate, RemoveSyncObject205,
 };
 use crate::{CodecError, FRAME_OVERHEAD, MAX_FRAME_LEN, Width, read_uint, write_uint};
 
