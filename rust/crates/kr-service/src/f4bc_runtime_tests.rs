@@ -461,12 +461,22 @@ async fn room_accessories_projection_emits_valid_106_without_changing_empty_base
     let alice_name_len = owner_a.player().display_name.len();
     let bob_name_len = owner_b.player().display_name.len();
 
-    let mut session_a =
-        Session::open_with_authority(&shared, owner_a.player().wire_id, 22, None, Some(owner_a))
-            .unwrap();
-    let mut session_b =
-        Session::open_with_authority(&shared, owner_b.player().wire_id, 44, None, Some(owner_b))
-            .unwrap();
+    let mut session_a = Session::open_with_authority(
+        &shared,
+        owner_a.player().wire_id,
+        22,
+        Some(Ipv4Addr::LOCALHOST),
+        Some(owner_a),
+    )
+    .unwrap();
+    let mut session_b = Session::open_with_authority(
+        &shared,
+        owner_b.player().wire_id,
+        44,
+        Some(Ipv4Addr::new(127, 0, 0, 2)),
+        Some(owner_b),
+    )
+    .unwrap();
     {
         let mut runtime = shared.lock().unwrap();
         runtime
@@ -618,12 +628,22 @@ async fn b1_room_projects_pet_and_cosmetics_into_106_428_and_start121() {
     let owner_b = authorities[0].relay_authority();
     let alice_name = wire::text949x::encode_name(&owner_a.player().display_name).unwrap();
 
-    let mut session_a =
-        Session::open_with_authority(&shared, owner_a.player().wire_id, 22, None, Some(owner_a))
-            .unwrap();
-    let mut session_b =
-        Session::open_with_authority(&shared, owner_b.player().wire_id, 44, None, Some(owner_b))
-            .unwrap();
+    let mut session_a = Session::open_with_authority(
+        &shared,
+        owner_a.player().wire_id,
+        22,
+        Some(Ipv4Addr::LOCALHOST),
+        Some(owner_a),
+    )
+    .unwrap();
+    let mut session_b = Session::open_with_authority(
+        &shared,
+        owner_b.player().wire_id,
+        44,
+        Some(Ipv4Addr::new(127, 0, 0, 2)),
+        Some(owner_b),
+    )
+    .unwrap();
     let baseline_b = {
         let mut runtime = shared.lock().unwrap();
         runtime
@@ -654,6 +674,15 @@ async fn b1_room_projects_pet_and_cosmetics_into_106_428_and_start121() {
 
     let setup_585 = write_uint(0, Width::U32).unwrap();
     session_a.packet(585, &setup_585).unwrap();
+    // Regression guard for r43a: C->S 205 (9B) emitted in Idle before peer setup succeeds cleanly.
+    let solo_say = [0x5a, 0xa5, 0x69, 0xa5, 0x68, 0x5a, 0x96, 0xa5, 0x69];
+    assert!(
+        session_a
+            .packet(205, &solo_say)
+            .unwrap()
+            .start_rejection
+            .is_none()
+    );
     session_b.packet(585, &setup_585).unwrap();
 
     for (expected_label, session) in [("own428", &mut session_a), ("peer428", &mut session_b)] {
@@ -697,6 +726,33 @@ async fn b1_room_projects_pet_and_cosmetics_into_106_428_and_start121() {
         assert_eq!(labels_428, [expected_label]);
     }
 
+    // Two-player waiting-room C->S 205 (in_battle=0) relays S->C 425 to setup peers.
+    let obs_205 = session_a.packet(205, &solo_say).unwrap();
+    assert!(obs_205.start_rejection.is_none());
+    while let Ok(batch) = session_b.inbox.try_recv() {
+        assert!(session_b.valid(&batch));
+        session_b.finish(&batch).unwrap();
+        let mut seen_425 = 0;
+        for (label, reply) in batch.packets {
+            if reply.opcode == wire::PetSay205::S2C_OPCODE {
+                assert_eq!(label, "pet_say425");
+                assert_eq!(
+                    wire::PetSay205::decode(&reply.payload).unwrap(),
+                    wire::PetSay205 {
+                        in_battle: 0,
+                        slot: 0,
+                        pet_type: 1,
+                        say_action: 0xFFFF,
+                        say_index: 0,
+                    }
+                );
+                seen_425 += 1;
+            }
+        }
+        assert_eq!(seen_425, 1);
+    }
+    assert!(session_a.inbox.try_recv().is_err());
+
     // Ready B and start round; verify Start121 carries slot 0 Pet_001.
     let mut ready = write_uint(6, Width::U32).unwrap();
     ready.extend([0; 6]);
@@ -727,6 +783,47 @@ async fn b1_room_projects_pet_and_cosmetics_into_106_428_and_start121() {
         }
         assert_eq!(seen_121, 1);
     }
+
+    // Both clients ACK load (99) and reach Phase::Armed; verify in-battle 205 -> 425 relay.
+    let mut loading_a = [0; 23];
+    loading_a[8..10].copy_from_slice(&write_uint(9001, Width::U16).unwrap());
+    let mut loading_b = [0; 23];
+    loading_b[8..10].copy_from_slice(&write_uint(9002, Width::U16).unwrap());
+    let _ = session_a.packet(99, &loading_a).unwrap();
+    let _ = session_b.packet(99, &loading_b).unwrap();
+    while session_a.inbox.try_recv().is_ok() {}
+    while session_b.inbox.try_recv().is_ok() {}
+    let battle_say = wire::PetSay205 {
+        in_battle: 1,
+        slot: 7,
+        pet_type: 1,
+        say_action: 4,
+        say_index: 2,
+    }
+    .encode()
+    .unwrap();
+    let _ = session_a.packet(205, &battle_say).unwrap();
+    let mut seen_battle_425 = 0;
+    while let Ok(batch) = session_b.inbox.try_recv() {
+        for (label, reply) in batch.packets {
+            if reply.opcode == wire::PetSay205::S2C_OPCODE {
+                assert_eq!(label, "pet_say425");
+                assert_eq!(
+                    wire::PetSay205::decode(&reply.payload).unwrap(),
+                    wire::PetSay205 {
+                        in_battle: 1,
+                        slot: 0,
+                        pet_type: 1,
+                        say_action: 4,
+                        say_index: 2,
+                    }
+                );
+                seen_battle_425 += 1;
+            }
+        }
+    }
+    assert_eq!(seen_battle_425, 1);
+    assert!(session_a.inbox.try_recv().is_err());
 
     drop(session_a);
     drop(session_b);
