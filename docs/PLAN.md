@@ -7,14 +7,14 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `5bc0a90b`; đã merge `PR #957`–`#1029`**:
-`p434`–`p435` (`#1008`–`#1009`), **`p453`–`p454` (`#1027`–`#1028`: chiếu `player_equipped` vào phòng & trận qua `S→C 106` `CSlotAccessoryPacket`)**, `p436`–`p439` (`#1010`–`#1013`: **17/17 họ F2**), `p442`–`p443` (`#1016`–`#1017`: **vòng đời B3 Co-op PvE**), và `p445`–`p455` (`#1019`–`#1029`: **`S→C 69` động + whisper hai chiều `C→S 22 → S→C 25` + `730` + `553` + `666`**).
+Xem [bảng theo dõi hai pha](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `437d5f5f`; đã merge `PR #957`–`#1033`**:
+`p434`–`p435` (`#1008`–`#1009`), **`p453`–`p454` (`#1027`–`#1028`: chiếu `player_equipped` vào phòng & trận qua `S→C 106` `CSlotAccessoryPacket`)**, `p436`–`p439` (`#1010`–`#1013`: **17/17 họ F2**), `p442`–`p443`, **`p457`–`p459` (`#1016`–`#1017`, `#1031`–`#1033`: vòng đời B3 Co-op PvE + hạ boss `MonWarsBBR` thắng `PERFECT!!`)**, và `p445`–`p455` (`#1019`–`#1029`: **`S→C 69` động + whisper hai chiều `C→S 22 → S→C 25` + `730` + `553` + `666`**).
 
-**Lượt Wine r35–r41 (`f2f3-f4-probe-r35b`/`r40`/`r41`, `5bc0a90b`, `exit=0`, `scratch=true`, `0` ngắt):**
+**Lượt Wine r35–r42c (`f2f3-f4-probe-r35b`/`r40`/`r41`/`r42c`, `437d5f5f`, `exit=0`, `scratch=true`, `0` ngắt):**
 1. **B1 Chiếu phụ kiện `player_equipped` (`wine-r40a`/`r40b`):** `CookieA` trang bị `Slot01_0001` + `CharDeco_A0126` + `Bomb002` → `S→C 106` **`231B`** (`CookieB` `204B`), đồng bộ trên cả A/B từ phòng chờ tới bom trong trận (`0` ngắt).
 2. **B4 Whisper hai chiều sống & `일반` động (`wine-r41b`):** `CookieA` ↔ `CookieB` (`/w` → **`2× C→S 22`** → **`4× S→C 25`** chữ hồng `0x00D42820` ở cả 2 màn hình), kèm `3× S→C 69` động + `730` + `553` + `666` + vào trận `Tomb12` (`0` ngắt).
-3. **B3 Co-op PvE (`r35h`):** `MonGolem01` đủ `203/204` + `132` + `127/19→170/19` + `175` + `180` + `110`.
-Chi tiết: [record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md), [record r40](protocol/r40-b1-room-cosmetics-106-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
+3. **B3 Hạ Boss & Toàn bộ Co-op PvE (`r35h` + `wine-r42c`):** `MonGolem01` toàn đội chết (`127/19→170/19→175→180→110`); **`MonWarsBBR` `S→C 204 (0,0)` + `132` + `5× C→S 129` → `2× S→C 205` (xóa boss) → `2× S→C 175` `PERFECT!!` → `2× S→C 180` + `S→C 110`** về phòng chờ (`0` ngắt).
+Chi tiết: [record r42](protocol/r42-b3-pve-boss-victory-175-wine.md), [record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md), [record r40](protocol/r40-b1-room-cosmetics-106-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
@@ -29,9 +29,9 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave r42):** Mở rộng **B3 thắng boss / chuyển màn PvE** (bước cuối sau khi đã chốt B1 chiếu phụ kiện `106` `r40b`, B2 17/17 họ, B3 Co-op `175`+`180`, B4 whisper hai chiều `22→25` `r41b`). Chi tiết `r41` ở
-[record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md) và
-[evidence r41](evidence/content/r41-b4-live-two-way-whisper-22-25-wine.json).
+**Việc hiện hành (sau Wave r42):** Hoàn tất mục tiêu trọng tâm 4 cụm Pha B (**B1 chiếu phụ kiện `106` `r40b`, B2 17/17 họ `r33b`, B3 toàn đội chết `r35h` + hạ boss `MonWarsBBR` thắng `PERFECT!!` `r42c`, B4 `일반` động + whisper hai chiều `22→25` `r41b`**). Chi tiết `r42` ở
+[record r42](protocol/r42-b3-pve-boss-victory-175-wine.md) và
+[evidence r42](evidence/content/r42-b3-pve-boss-victory-175-wine.json).
 
 <!-- dashboard-end -->
 

@@ -1,0 +1,59 @@
+{
+  "schema": "kre-r42-b3-pve-boss-victory-wine-v1",
+  "wave": "r42",
+  "date": "2026-12-01",
+  "prs": [1031, 1032, 1033],
+  "bundle": {
+    "tag": "f2f3-f4-probe-r42c",
+    "git_head": "437d5f5fdbda27133417974ab01951067d3cf7a3",
+    "kr_service_sha256": "e8fe3daf0c16babc3cd0e34df676fbe6b1f3e4d8693171bb7f4045791f1db90d"
+  },
+  "ida_static_and_capture": {
+    "from_start_object_id": 0,
+    "s2c_204_delegate_va": "0x115D2E0",
+    "c2s_129_flame_hit_va": "0x1311EA0 -> 0xF2C9D0 -> 0xF2D130 -> 0xF2D8E0",
+    "c2s_130_special_hit_va": "0xF2CA20 -> 0xF2D1B0 -> 0xF2D9F0",
+    "s2c_205_remove_sync_va": "0x115CB10 -> 0x115D130"
+  },
+  "live_run": {
+    "id": "wine-r42c-f3-boss-victory",
+    "map": "MonWarsBBR",
+    "map_code": 774,
+    "window_sec": 72,
+    "status": "ok",
+    "namespace_exit": 0,
+    "scratch_removed": true,
+    "deleted_bytes": 4627364188,
+    "disconnects": 0,
+    "native_stage_guard": 0,
+    "tcp_frames": 357,
+    "normalized_events": 405,
+    "counts": {
+      "s2c_204": 2,
+      "c2s_129": 5,
+      "c2s_132": 20,
+      "s2c_132": 13,
+      "c2s_133_observed": 12,
+      "s2c_158": 12,
+      "s2c_159": 12,
+      "s2c_205": 2,
+      "s2c_175": 2,
+      "s2c_180": 2,
+      "s2c_110_round_and_lobby": 8
+    },
+    "timeline_ms": {
+      "s2c_204_host_guest": [21703, 21710],
+      "c2s_129_hits": [32514, 36109, 44513, 48412, 56422],
+      "s2c_205_boss_defeat": [56502, 56509],
+      "s2c_175_rank1_win": 60315,
+      "s2c_180_return": [65411, 65311],
+      "s2c_110_returned_room": [68418, 68308]
+    },
+    "visual_verified": {
+      "r1_boss_combat_alive_with_hp_bar": true,
+      "r1_boss_mid_boss_removed_after_205": true,
+      "r1_boss_win_perfect_scoreboard_both": true,
+      "r1_returned_waiting_room_ready_both": true
+    }
+  }
+}
