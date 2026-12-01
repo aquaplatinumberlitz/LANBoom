@@ -99,9 +99,30 @@ impl Phase {
     }
 }
 
+/// The pack scope selected by the S1 bundle manifest.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum PackScope {
+    G1,
+    F1,
+    F1A,
+    F2Optin,
+    F3Optin,
+    FullGame,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrepareProfile {
+    pub pack_scope: PackScope,
+    /// Effective runtime setting. The manifest's `friends_unlock_all` is O1 only.
+    pub unlock_all: bool,
+}
+
 #[derive(Clone, Default)]
 pub struct Status {
     pub phase: Phase,
+    /// Available after the prepared runtime configuration has been validated.
+    pub profile: Option<PrepareProfile>,
     pub ready: bool,
     pub relay_online: bool,
     pub relay_expected: bool,
@@ -163,10 +184,13 @@ pub fn save_preferences(state: &Path, preferences: &Preferences) -> io::Result<(
     )
 }
 
-#[derive(Deserialize)]
-struct Prepared {
-    runtime: PathBuf,
-    out: PathBuf,
+/// JSON response from `kr-package.py prepare-s1`, shared by legacy and full-game bundles.
+#[derive(Debug, Deserialize)]
+pub struct Prepared {
+    pub runtime: PathBuf,
+    pub out: PathBuf,
+    #[serde(default)]
+    pub web_shop_url: Option<String>,
 }
 
 pub fn state_dir(path: &Path) -> io::Result<()> {
@@ -341,7 +365,23 @@ struct HostAccount {
     password: Zeroizing<String>,
 }
 
-async fn prepare(root: &Path, state: &Path, game: Option<&Path>) -> io::Result<Prepared> {
+fn pack_scope(root: &Path, expected: &str) -> io::Result<PackScope> {
+    #[derive(Deserialize)]
+    struct ManifestScope {
+        pack_scope: PackScope,
+    }
+    let manifest = fs::read(root.join("manifest.json"))?;
+    if crate::sha256_hex(&manifest) != expected {
+        return Err(io::Error::other("S1 manifest hash mismatch"));
+    }
+    Ok(serde_json::from_slice::<ManifestScope>(&manifest)?.pack_scope)
+}
+
+async fn prepare(
+    root: &Path,
+    state: &Path,
+    game: Option<&Path>,
+) -> io::Result<(PackScope, Prepared)> {
     #[cfg(windows)]
     let python = root.join("python").join("python.exe");
     #[cfg(not(windows))]
@@ -367,7 +407,12 @@ async fn prepare(root: &Path, state: &Path, game: Option<&Path>) -> io::Result<P
             String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         ));
     }
-    Ok(serde_json::from_slice(&output.stdout)?)
+    // Python verifies the bundle and chooses the exporter from its manifest.
+    // Its stdout does not repeat the pack scope or the runtime unlock flag.
+    Ok((
+        pack_scope(root, expected.trim())?,
+        serde_json::from_slice(&output.stdout)?,
+    ))
 }
 
 pub async fn backup(state: &Path) -> io::Result<PathBuf> {
@@ -441,7 +486,7 @@ pub async fn listen(
     settings.validate()?;
     let _lock = platform::lock_private_file(&state.join("service.lock"))?;
     status.send_modify(|s| s.phase = Phase::Package);
-    let mut prep = step(
+    let (mut pack_scope, mut prep) = step(
         Phase::Package,
         prepare(&root, &state, settings.game.as_deref()).await,
     )?;
@@ -466,7 +511,10 @@ pub async fn listen(
         actions,
         status,
     };
-    while host.serve_instance(prep, key, &certificate).await? {
+    while host
+        .serve_instance(pack_scope, prep, key, &certificate)
+        .await?
+    {
         // Reboot the inner transports too. Dropping the outer UDP bridge
         // cannot deliver the inner QUIC CLOSE, and can otherwise leave an
         // active account owner until its timeout.
@@ -479,7 +527,7 @@ pub async fn listen(
         )?;
         key = SecretKey::from_bytes(&bytes);
         host.status.send_modify(|s| s.phase = Phase::Package);
-        prep = step(
+        (pack_scope, prep) = step(
             Phase::Package,
             prepare(&root, &host.state, host.settings.game.as_deref()).await,
         )?;
@@ -499,18 +547,22 @@ struct Host {
 impl Host {
     async fn serve_instance(
         &mut self,
+        pack_scope: PackScope,
         prep: Prepared,
         key: SecretKey,
         certificate: &[u8],
     ) -> io::Result<bool> {
-        let endpoint = self.network.endpoint(self.bind, Some(key)).await?;
-        let profile = crate::load_config(&prep.runtime)?;
+        let profile = step(Phase::Package, crate::load_config(&prep.runtime))?;
         let admission = profile
             .config
             .diagnostic_two_lobby
             .as_ref()
             .and_then(|c| c.account_admission.as_ref())
             .ok_or_else(|| io::Error::other("S1 needs managed accounts"))?;
+        let prepared_profile = PrepareProfile {
+            pack_scope,
+            unlock_all: admission.unlock_all_catalog,
+        };
         let services = Services {
             prelogin: admission
                 .prelogin_tls
@@ -527,7 +579,11 @@ impl Host {
             name: self.settings.name.clone(),
             certificate: certificate.to_vec(),
         };
-        self.status.send_modify(|s| s.phase = Phase::Service);
+        self.status.send_modify(|s| {
+            s.phase = Phase::Service;
+            s.profile = Some(prepared_profile);
+        });
+        let endpoint = self.network.endpoint(self.bind, Some(key)).await?;
         let (stop, stopped) = oneshot::channel();
         let out = prep.out;
         let mut service = std::pin::pin!(crate::serve_until(profile, &out, async {
@@ -557,6 +613,7 @@ impl Host {
         let mut timer = tokio::time::interval(Duration::from_secs(2));
         self.status.send_replace(Status {
             phase: Phase::Online,
+            profile: Some(prepared_profile),
             invite: Invite::server(endpoint.id(), certificate).to_string(),
             ready: true,
             relay_expected,
@@ -714,6 +771,28 @@ mod tests {
             };
             assert!(invalid.validate().is_err(), "{name:?}");
         }
+    }
+
+    #[test]
+    fn pack_scope_comes_from_the_pinned_manifest_and_accepts_legacy_bundles() {
+        let root = Temp::new("manifest");
+        for (scope, expected) in [
+            ("g1", PackScope::G1),
+            ("f1", PackScope::F1),
+            ("f1-a", PackScope::F1A),
+            ("f2-optin", PackScope::F2Optin),
+            ("f3-optin", PackScope::F3Optin),
+            ("full-game", PackScope::FullGame),
+        ] {
+            let json = serde_json::json!({"pack_scope": scope, "friends_unlock_all": true});
+            let bytes = serde_json::to_vec(&json).unwrap();
+            fs::write(root.0.join("manifest.json"), &bytes).unwrap();
+            assert_eq!(
+                pack_scope(&root.0, &crate::sha256_hex(&bytes)).unwrap(),
+                expected
+            );
+        }
+        assert!(pack_scope(&root.0, "wrong pin").is_err());
     }
 
     #[test]

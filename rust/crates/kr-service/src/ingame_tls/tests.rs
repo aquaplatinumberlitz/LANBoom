@@ -985,15 +985,27 @@ fn lobby_whisper_22_routes_two_way_25_and_offline_notice_without_leaking_to_byst
     };
     let mut store = Store::open(&temp.db()).unwrap();
     store.begin_instance(&admin, 100).unwrap();
-    for (login, name) in [
-        ("AlphaOne", "CookieA"),
-        ("BetaTwo", "CookieB"),
-        ("GammaThree", "CookieC"),
+    let mut locales = HashMap::new();
+    for (login, name, locale) in [
+        ("AlphaOne", "CookieA", None),
+        ("BetaTwo", "CookieB", Some("ko")),
+        ("GammaThree", "CookieC", Some("vi")),
     ] {
-        store
+        let player = store
             .create_account(&admin, login, name, PASSWORD, 100)
             .unwrap();
+        if let Some(locale) = locale {
+            locales.insert(player.account_id, locale);
+        }
     }
+    use std::io::Write as _;
+    crate::platform::private_options()
+        .write(true)
+        .create_new(true)
+        .open(temp.0.join("accounts.sqlite.notice-locales.json"))
+        .unwrap()
+        .write_all(&serde_json::to_vec(&locales).unwrap())
+        .unwrap();
     runtime().block_on(async {
         let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
             .await
@@ -1022,7 +1034,7 @@ fn lobby_whisper_22_routes_two_way_25_and_offline_notice_without_leaking_to_byst
         .unwrap();
         let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
         endpoint.set_default_client_config(prelogin::client_config(cert).unwrap());
-        let directory = Arc::new(lobby_chat::Directory::default());
+        let directory = Arc::new(lobby_chat::Directory::for_database(&temp.db()).unwrap());
         let (halt, stop) = watch::channel(false);
         let (events, mut log) = mpsc::channel(32);
         let mut clients = Vec::new();
@@ -1097,6 +1109,23 @@ fn lobby_whisper_22_routes_two_way_25_and_offline_notice_without_leaking_to_byst
         expect_chat(a, b"CookieC", b"hiall").await;
         expect_chat(b, b"CookieC", b"hiall").await;
         expect_chat(c, b"CookieC", b"hiall").await;
+
+        // The same request uses the locale of the sender who receives the notice.
+        tokio::time::sleep(Duration::from_millis(550)).await;
+        for (client, text) in [
+            (&mut *b, "[귓속말] NoSuchUser 님이 대기실에 없습니다"),
+            (&mut *c, "[Thì thầm] NoSuchUser không có trong sảnh"),
+        ] {
+            client.send(22, &w_off).await;
+            assert_eq!(
+                client.requestless(28).await.payload,
+                kr_wire::kr00967::room_chat28_literal(text).unwrap()
+            );
+        }
+        a.send(18, &chat_bytes(b"still here")).await;
+        expect_chat(a, b"CookieA", b"still here").await;
+        expect_chat(b, b"CookieA", b"still here").await;
+        expect_chat(c, b"CookieA", b"still here").await;
 
         halt.send_replace(true);
         for task in tasks {
