@@ -28,6 +28,28 @@ use tokio::{
 mod lobby_chat;
 mod room;
 
+/// Language of server-authored notices, independent of player text and KR packet shape.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum NoticeLocale {
+    #[default]
+    En,
+    Vi,
+    Ko,
+}
+
+impl NoticeLocale {
+    /// Build a style-0 S→C 28 lobby notice for the recipient of the failed whisper.
+    pub fn whisper_target_offline(self, target: &str) -> io::Result<Vec<u8>> {
+        let text = match self {
+            Self::En => format!("[Whisper] {target} is not in lobby"),
+            Self::Vi => format!("[Thì thầm] {target} không có trong sảnh"),
+            Self::Ko => format!("[귓속말] {target} 님이 대기실에 없습니다"),
+        };
+        kr_wire::kr00967::room_chat28_literal(&text)
+    }
+}
+
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -1340,7 +1362,17 @@ pub(crate) async fn serve(
     let unauthenticated = Arc::new(Semaphore::new(config.max_unauthenticated));
     let admission = Arc::new(Mutex::new(Admission::default()));
     let mut owners = JoinSet::new();
-    let lobby_chat = Arc::new(lobby_chat::Directory::default());
+    let account_admission = profile
+        .config
+        .diagnostic_two_lobby
+        .as_ref()
+        .and_then(|two| two.account_admission.as_ref());
+    let lobby_chat = Arc::new(match account_admission {
+        Some(admission) if admission.patched_949x_names => {
+            lobby_chat::Directory::for_database(&admission.database)?
+        }
+        _ => lobby_chat::Directory::default(),
+    });
     let result=async{loop{
         if *stop.borrow(){return Ok(());}
         tokio::select!{
@@ -1357,8 +1389,6 @@ pub(crate) async fn serve(
                 let accounts = profile.accounts.as_ref();
                 let account_service = accounts.and_then(|a| a.account_service());
                 let bound = profile.bound.as_ref();
-                let account_admission = profile.config.diagnostic_two_lobby.as_ref()
-                    .and_then(|two| two.account_admission.as_ref());
                 let resources = Arc::new(Resources {
                     owner: Arc::new(AsyncMutex::new(None)),
                     client: client.clone(),

@@ -1,9 +1,12 @@
 //! One directory per prelogin listener. A visit exists only after lobby entry
 //! and is dropped at room selection or disconnect.
+use super::NoticeLocale;
 use crate::account_bridge::local::{LocalAuthority, native::Driver};
 use std::{
     collections::HashMap,
-    io,
+    fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
@@ -20,11 +23,15 @@ struct Entry {
 }
 
 #[derive(Default)]
-pub(super) struct Directory(Mutex<HashMap<u64, Entry>>);
+pub(super) struct Directory {
+    entries: Mutex<HashMap<u64, Entry>>,
+    locales: HashMap<i64, NoticeLocale>,
+}
 
 struct Scope {
     current: AtomicBool,
     owner: LocalAuthority,
+    notice_locale: NoticeLocale,
 }
 
 pub(super) struct Visit {
@@ -40,9 +47,38 @@ pub(super) struct Message {
 }
 
 impl Directory {
+    /// Optional private operator preferences read once at listener startup.
+    /// For `accounts.sqlite`, `accounts.sqlite.notice-locales.json` maps
+    /// authenticated account IDs to locale codes, e.g. `{"42":"vi"}`.
+    pub(super) fn for_database(database: &Path) -> io::Result<Self> {
+        const MAX_BYTES: u64 = 64 * 1024;
+        let mut path = database.as_os_str().to_os_string();
+        path.push(".notice-locales.json");
+        let path = PathBuf::from(path);
+        match crate::platform::private_file(&path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            result => result?,
+        };
+        let mut json = Vec::new();
+        fs::File::open(path)?
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut json)?;
+        if json.len() as u64 > MAX_BYTES {
+            return Err(io::Error::other("notice locale preferences too large"));
+        }
+        let locales: HashMap<i64, NoticeLocale> = serde_json::from_slice(&json)?;
+        if locales.keys().any(|&account| account <= 0) {
+            return Err(io::Error::other("invalid notice locale account ID"));
+        }
+        Ok(Self {
+            locales,
+            ..Self::default()
+        })
+    }
+
     pub(super) fn enter(self: &Arc<Self>, owner: LocalAuthority) -> io::Result<Visit> {
         let mut entries = self
-            .0
+            .entries
             .lock()
             .map_err(|_| io::Error::other("lobby chat directory unavailable"))?;
         if !owner.current() || entries.contains_key(&owner.connection()) || entries.len() >= VISITS
@@ -57,11 +93,17 @@ impl Directory {
                 sender: outgoing,
             },
         );
+        let notice_locale = self
+            .locales
+            .get(&owner.player().account_id)
+            .copied()
+            .unwrap_or_default();
         Ok(Visit {
             directory: self.clone(),
             scope: Arc::new(Scope {
                 current: AtomicBool::new(true),
                 owner,
+                notice_locale,
             }),
             incoming,
         })
@@ -85,7 +127,7 @@ impl Visit {
             .map_err(Driver::authority_error)?;
         let entries = self
             .directory
-            .0
+            .entries
             .lock()
             .map_err(|_| io::Error::other("lobby chat directory unavailable"))?;
         if !self.scope.current() {
@@ -120,7 +162,7 @@ impl Visit {
         let self_conn = self.scope.owner.connection();
         let entries = self
             .directory
-            .0
+            .entries
             .lock()
             .map_err(|_| io::Error::other("lobby chat directory unavailable"))?;
         if !self.scope.current() {
@@ -146,9 +188,10 @@ impl Visit {
                 (true, 25, to_self, None)
             }
             None => {
-                let notice = kr_wire::kr00967::room_chat28_literal(&format!(
-                    "[Whisper] {target_name} is not in lobby"
-                ))?;
+                let notice = self
+                    .scope
+                    .notice_locale
+                    .whisper_target_offline(&target_name)?;
                 (false, 28, notice, None)
             }
         };
@@ -194,7 +237,7 @@ impl Message {
 impl Drop for Visit {
     fn drop(&mut self) {
         self.scope.current.store(false, Ordering::Release);
-        if let Ok(mut entries) = self.directory.0.lock() {
+        if let Ok(mut entries) = self.directory.entries.lock() {
             entries.remove(&self.scope.owner.connection());
         }
     }
