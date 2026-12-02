@@ -35,7 +35,9 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
 
-**Pha C (`C0..C6`) đã hoàn tất** tại mốc `2fd8077d` (`PR #1053`). Hồ sơ Wine, kiểm tự động và giới hạn còn theo dõi nằm trong [bảng theo dõi](FULL_GAME_TRACKER.md). Xem [Bảng điều hành](PLAN.md#dashboard) để theo dõi Pha E (`E1..E3`) và thời điểm ghép Pha D.
+**Pha C (`C0..C6`) đã đạt 100% trong phạm vi đã chốt** (`#1051`–`#1054`). Xem [bảng theo dõi](FULL_GAME_TRACKER.md) để phân biệt phần kiểm trên Wine và phần kiểm tự động.
+
+**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive, SHA-256, đường dẫn Unicode và bài S1 offline trong Docker. Ma trận VM Windows/Linux sạch, 4G/CGNAT thật, chữ ký/SmartScreen/AV và việc ghép Pha D với `boom-re-l10n` vẫn theo [Bảng điều hành](PLAN.md#dashboard).
 
 ## Bắt đầu
 

@@ -7,9 +7,9 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `2fd8077d`; đã merge tới `PR #1053`**. Đã chốt toàn bộ **Pha C (`C0..C6`)** qua Wine [`r43c`](protocol/r43-c1-pet-428-106-121-wine.md) + `r44a`/`r44b`/`r44c` + `r45`, với các record [r44](protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md), [r45](protocol/r45-c4-plaza-square01-two-client-wine.md) và [CP406](evidence/checkpoints/records/CP406.json).
+Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **02/12: Pha C (`C0..C6`) đạt 100%** trong phạm vi đã chốt, qua kiểm tự động và các lượt Wine [r43c](protocol/r43-c1-pet-428-106-121-wine.md), [r44](protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md) và [r45](protocol/r45-c4-plaza-square01-two-client-wine.md).
 
-**Đã hoàn tất Pha C:** `#1046`/`#1047`/`#1048`/`#1049`/`#1050`/`#1051`/`#1052`/`#1053` đã hợp nhất toàn bộ module Rust `C1..C6`. Các hồ sơ phân biệt phạm vi kiểm tự động và phạm vi Wine; giới hạn minimap `C4-PLAZA-ASSETS` vẫn theo CP406.
+**Đã hoàn tất Pha C:** `#1051`–`#1054` chốt phần triển khai và hồ sơ; giới hạn minimap `C4-PLAZA-ASSETS` vẫn theo [CP406](evidence/checkpoints/records/CP406.json).
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
 
@@ -21,9 +21,9 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | N1 Internet thật, R1 lõi phòng, M7 phòng tổng quát | Đạt phạm vi đã ghi | N1b direct UDP âm; không mở rộng lõi |
 | G1 sáu map và tập item đã cắt | Đạt acceptance giai đoạn 1 | Mở rộng map/item/nhân vật chuyển sang F1 |
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
-| O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
+| O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Kiểm ngoài lab và SmartScreen/AV |
 
-**Việc hiện hành:** mở **Pha E (`E1..E3`)** cho bộ cài sạch trên Windows và Linux dành cho người mới. Bắt đầu từ `E1`: chế độ cửa sổ, High-DPI, IME và luồng vào chơi một chạm. **Pha D** sẵn sàng ghép khi `boom-re-l10n` bàn giao.
+**Việc hiện hành:** `E1..E3` đã merge và qua CI; `E4/E5` có [kiểm tự động trên host](protocol/e4-e5-clean-delivery-verification.md) tại bản bàn giao `p481`. Ghép `Pha D` khi `boom-re-l10n` bàn giao, rồi nghiệm thu trên VM Windows/Linux sạch, mạng 4G/CGNAT thật và kiểm chữ ký, SmartScreen/AV.
 
 <!-- dashboard-end -->
 

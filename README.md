@@ -51,8 +51,8 @@ LANBoom is a **free community project**. There is no fee, no paid currency and n
 | ✅ | **Items** | The full classic item set, including Needle, Shield, Sensor, shoes, gloves, remote bombs, drills and darts |
 | ✅ | **Vehicles** | **5** rideable vehicles and **22** ship types |
 | ✅ | **Rooms** | Free-for-all or team battles with up to **8 players per room** on a server |
-| ✅ | **Private rooms** | Join with a room code or pick a room from the LAN list. No account is needed, and two players can share one PC |
-| ✅ | **Launcher** | Saved server list, automatic LAN room scan, file check and repair, a Windows Firewall helper and a download button for new versions |
+| ✅ | **Private rooms** | Join with a room code or pick a room from the LAN list. Hosts can share a direct LAN IP code. No account is needed, and two players can share one PC |
+| ✅ | **Launcher** | Saved server list, automatic LAN room scan, a **Check & repair files** button, a Windows Firewall helper, and a download button for new versions. Windows Setup needs no administrator rights, and the self-contained Linux package includes Wine |
 | ✅ | **Self-hosted servers** | BoomServer for Windows and Linux (Docker or systemd), tested with **50 players in 8 rooms** at the same time. Tray icon, one-click backups and new invite codes |
 | ✅ | **Server admin tools** | Audited admin commands, chat mutes and abuse logs, health monitoring, database backup, restore and rollback |
 | ✅ | **Accounts and progress** | Server accounts with a recovery code, saved match results, levels and EXP, and Lucci |
@@ -95,15 +95,15 @@ with everything unlocked or earn it, and what the server keeps.
 ## Get started
 
 1. **Download** the LANBoom player package. *(Coming soon: December 2026)*
-2. **Open the launcher** and pick your language.
+2. **Extract the package.** On Windows, run `Install-LANBoom.cmd` or open `LANBoom.exe` from the portable package. On Linux, open `LANBoom` from the extracted package. Pick your language in the launcher.
 3. **Choose how to play:**
-   - **Private room:** enter a name, click **Host a private room** and send the code to your friends.
+   - **Private room:** enter a name, click **Host a private room** and send the code to your friends. On the same network, use **Copy LAN IP code** to share a direct invite.
    - **Server:** paste an S1 invite, create an account and press **PLAY**.
 
 The full walkthrough is in the [player guide](docs/player/guide.en.md). Server owners can find Windows and Linux setup in the
 same guide under *Host your own server (S1)*.
 
-**System requirements:** Windows 10 or 11 for the game. BoomServer runs on Windows or Linux, and Linux can also use Docker.
+**System requirements:** Windows 10 or 11, or a Linux desktop using the Wine runtime included with the package. BoomServer runs on Windows or Linux, and Linux can also use Docker.
 
 ## FAQ
 

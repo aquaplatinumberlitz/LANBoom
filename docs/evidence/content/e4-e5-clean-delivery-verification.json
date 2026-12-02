@@ -1,0 +1,118 @@
+{
+  "schema": "kre-e4-e5-clean-delivery-v1",
+  "id": "E4-E5-CLEAN-DELIVERY",
+  "source": "emu_choice",
+  "status": "confirmed",
+  "verification_status": "passed",
+  "run_date_utc": "2026-12-02",
+  "baseline_commit": "5c984159ee3696b5e8189c90e76088eea74a0f99",
+  "review": "waived",
+  "review_waiver": "docs/evidence/checkpoints/review-waiver.json",
+  "build": {
+    "toolchain": "1.99.0",
+    "profile": "dev (CARGO_PROFILE_DEV_DEBUG=0)",
+    "locked": true,
+    "lock_sha256": "a38d2ed59124c7f432815dff9b76ef7c4cddb6beffbcc29b6d5c5924b3406f63",
+    "windows_rustc_wrapper": "tools/windows_rustc_rlib.sh",
+    "all_binaries_real": true,
+    "windows_launcher": "kr-player.exe (PE64, không dùng stub)"
+  },
+  "windows_python_archive": "python-3.13.9-embed-amd64.zip",
+  "server_pack_scope": "full-game",
+  "unicode_parent": "Thư mục Nguyễn Văn A 2026",
+  "home_free_before_bytes": 460473790464,
+  "binaries": "supplied",
+  "windows_player": "supplied",
+  "player_payload": "fixture",
+  "wine_slot": "fixture",
+  "server_recipe": "s1-test-fixture",
+  "unicode_path_verified": true,
+  "docker_s1_verified": true,
+  "scratch_removed": true,
+  "deleted_bytes": 3387059767,
+  "windows_python": {
+    "bytes": 10926675,
+    "sha256": "91d828c2da3a029b41699e918674a0cb379c02cf20dab9c501306885f837402a"
+  },
+  "release_bundle_schema": "kre-release-bundle-v1",
+  "release_metadata": {
+    "SHA256SUMS.txt": {
+      "bytes": 443,
+      "sha256": "889c7e9bff6bea66bd8e0b0afc94bfe98791e201677bf8d37acceef421ea2d56"
+    },
+    "release-manifest.json": {
+      "bytes": 1189,
+      "sha256": "fd95886cd98239f2a5ed94c19005d569728d6789b90ad252583810a514cb76e1"
+    }
+  },
+  "docker_resources_removed": true,
+  "docker_s1": {
+    "network": "none",
+    "players": 2,
+    "rounds": 1,
+    "persistent_invite": true,
+    "shutdown_exit_codes": [0, 0],
+    "backup_verified": true,
+    "schema": 9,
+    "restored_accounts": 2,
+    "restored_matches": 1,
+    "restored_match_players": 2,
+    "delivery": {
+      "late_over_250ms": 0,
+      "loss_percent": 0.0,
+      "max_ms": 100.54956800000001,
+      "p50_ms": 51.247474000000004,
+      "p95_ms": 99.010598,
+      "p99_ms": 100.54956800000001,
+      "pacing_late_over_20ms": 0,
+      "received": 48,
+      "sent": 48
+    },
+    "base_image": {"tag": "python:3.12-slim-trixie", "id": "sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b"},
+    "docker_server": "29.9.3"
+  },
+  "build_cleanup": {
+    "deleted_bytes": 5464812579,
+    "rust_target_present": false
+  },
+  "pending": {
+    "clean_windows_10_11_vm": "pending",
+    "clean_linux_gui_vm": "pending",
+    "real_4g_cgnat": "pending",
+    "release_signing_smartscreen_av": "pending",
+    "phase_d_boom_re_l10n": "pending"
+  },
+  "limits": [
+    "Payload Player và slot Wine là fixture; không mở launcher hay game trên hai hệ điều hành.",
+    "Kiểm nội dung Setup trên host Linux; chưa chạy cài hoặc gỡ trên Windows.",
+    "S1 dùng kr-load trong Docker với JSON đóng sẵn; không dùng client KR gốc.",
+    "Binary từ baseline chưa chứa luồng nút chép mã LAN trực tiếp của p480."
+  ],
+  "artifacts": [
+    {"filename": "LANBoom-Windows-Setup.zip", "platform": "windows", "role": "player-setup", "bytes": 55719840, "sha256": "801c522d9eb6ee9a3360e0fe734c4d952e32ed693835afa2abbbea38fb448043"},
+    {"filename": "LANBooM_client.zip", "platform": "windows", "role": "player-portable", "bytes": 55716544, "sha256": "9562a10e8447f9d0cc721fbb46a62246fcc1334a39a3030991f30312334ba820"},
+    {"filename": "LANBoom-Linux.tar.gz", "platform": "linux", "role": "player", "bytes": 41453509, "sha256": "0e8002d116771eadb18683a43eb9d14110bc42b7902e99f950fba2dd20e598be"},
+    {"filename": "BoomServer-Windows.zip", "platform": "windows", "role": "server", "bytes": 120345072, "sha256": "b40be4a82f5162b3122219c88cfd14dcf08e30e4fd7076dec177b3b5d145fbe5"},
+    {"filename": "BoomServer-Linux.tar.gz", "platform": "linux", "role": "server", "bytes": 59616720, "sha256": "264990ee1f5b4b58898f9c580bb622d488efe1b586ab2ff9df8101813cb29f9d"}
+  ],
+  "binary_inputs": {
+    "x86_64-unknown-linux-gnu": {
+      "kr-service": {"bytes": 50288704, "sha256": "ce07eeff7f450f65f86c88d6fb4df4f7587540d6a7bc00213765b4e513abb57a"},
+      "kr-admin": {"bytes": 14837808, "sha256": "8d0912cde7b161faf06dd407075c826f1d53de723bc6ffbae2b9228e6c6c11ea"},
+      "kr-launch-identity": {"bytes": 4003912, "sha256": "2ce8d6ed7ea473a99b04a5527660f014e3090a084db36891cb90a9dc4c2765cc"},
+      "boom-server": {"bytes": 96993752, "sha256": "6c7fcd2a345e44d1022442c803b95a31957cfc6f571127c9d398b8c82f0b5f9f"},
+      "kr-load": {"bytes": 63209688, "sha256": "38ff9e891daa6753075481071aeb5faf39ade921b4ee98f5da721f13fb26c350"},
+      "kr-companion": {"bytes": 15383728, "sha256": "56f27d64862b9e2731722a289bc9aeb56f1864a4e401e7b142b7de2aa5b3157f"},
+      "kr-player": {"bytes": 107488824, "sha256": "9849275b8d2b6f6dff88e72e39ef969027f7fb930f2cf43d333529311da39ec2"},
+      "kr-prelogin": {"bytes": 61296488, "sha256": "3d82b5e62e90b722ae1334abc484938a38f27ee94f3980e22c5e50c131ed4e3c"}
+    },
+    "x86_64-pc-windows-gnu": {
+      "kr-service.exe": {"bytes": 123006892, "sha256": "2f25995460c1709591bfbff91e6253b72370850c05c9c98ae599c3bad00df90a"},
+      "kr-admin.exe": {"bytes": 125007930, "sha256": "1638e26aed77bb62ab4787111002623f809e3598bce228a04541e8b680e0ac4f"},
+      "kr-launch-identity.exe": {"bytes": 87538917, "sha256": "9070e83436c74f1444fddf706e5ba7adc23f6b14e15b98071c4c08dd2f46f718"},
+      "boom-server.exe": {"bytes": 123491463, "sha256": "148f1b8d7b89560e579ca003f235c0fd222a8d1754955ac6809ccb7722f98b48"},
+      "kr-player.exe": {"bytes": 140759762, "sha256": "3786ce13717ace61e2c0d42ba6bc40f86735f30cc225f083cbaab520f1b1ae1e"},
+      "kr-prelogin.exe": {"bytes": 88017517, "sha256": "abbd70858eed8efb33ab266fc8ab244e04131b215ea226b7f46efb38809393e5"}
+    }
+  }
+}
