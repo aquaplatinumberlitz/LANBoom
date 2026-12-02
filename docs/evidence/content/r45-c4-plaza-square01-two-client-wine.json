@@ -1,0 +1,56 @@
+{
+  "schema": "kre-r45-c4-plaza-square01-two-client-wine-v1",
+  "wave": "r45",
+  "date": "2026-12-02",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "merged_head": "2fd8077d1943d7c0b0f71aed9fedef341c0db969",
+  "related_prs": [1045, 1050, 1051, 1053],
+  "checkpoint": "CP406",
+  "runtime_context_commit": "02038cef69bd14e58b706447043dcf681e8d389b",
+  "client_copy_sha256": "8a4a4b669eed0254ac41e8a8b21a2f9d1f85873d122da826b233f1b0b62ec2e8",
+  "automated_tests": {
+    "c4_plaza_guild_couple_tests": "Cấp slot Plaza, codec actor và chuyển động, subtype chat Guild.",
+    "c1_c5_ingame_tls_fullgame_tests": "Thư mời Guild và chuyển động, trở về sảnh qua TLS.",
+    "f5_choco_bridge": "Quyền gửi lời mời kết bạn và phát thư offline đúng người nhận.",
+    "couple_limit": "Router đã hợp nhất; các bộ kiểm trên không xác nhận vòng đời Couple."
+  },
+  "bundle": {
+    "tag": "f2f3-f4-probe-r47c",
+    "sha256": {
+      "kr-service": "2fb457cef1fb905ca521a4d35c514d340985bafed60e99bf849f7aa6d80cc286",
+      "kr-admin": "6a74b566aa5b33a326e212918572a1031b5269fcfc6ed9ff17606dc4550a1bb9",
+      "kr-prelogin": "b31d94a58a1f70d8b31dcee7545df64a2e8a3b6b5cb4aa32f29142757805cb4d",
+      "kr-launch-identity": "dab3690848740c802c498e728fe256ea98f5dc01aa40028c020d7e885cd26273"
+    }
+  },
+  "run": {
+    "id": "r45-c4-plaza-v17",
+    "map": "Tomb12",
+    "window_sec": 35,
+    "status": "ok",
+    "tcp_frames": 339,
+    "normalized_events": 339,
+    "unexpected_disconnects": 0,
+    "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627361412},
+    "plaza": {
+      "shortcut": "!square",
+      "sequence": ["535", "6", "103(20)", "649", "647", "495", "496", "503", "648", "498", "653", "500", "18", "28", "421", "79", "690", "499", "103(11)", "86", "241", "91"],
+      "c2s_653": 54,
+      "s2c_500": 9,
+      "plaza_c2s_18": 1,
+      "s2c_28": 2,
+      "s2c_421": 2,
+      "returned_clients": 2,
+      "c2s_654": 0,
+      "required_654_observed": false
+    },
+    "match": {"map": "Tomb12", "state": "complete", "reason": "elimination", "players_present": 2}
+  },
+  "limits": [
+    "Minimap bị tắt trên bản sao Wine do lỗi đọc con trỏ 0x112BCC4; giữ nguyên giới hạn C4-PLAZA-ASSETS của CP406.",
+    "Lượt này không quan sát được C->S 654, nên không kết luận vai trò hoặc thứ tự của gói đó.",
+    "Wine và LAN giả lập chứng minh tương thích trong môi trường đo, không chứng minh Internet thật hay server KR gốc."
+  ]
+}

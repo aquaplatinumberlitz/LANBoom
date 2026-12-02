@@ -7,17 +7,11 @@ Nguồn chuẩn của project `boom-kr-server`; bản nhập từ plan đã đư
 
 **Mỗi phiên chỉ cần đọc mục này.** Tra các mục khác theo anchor; gate K0–K7 và RE cũ ở [PLAN_ARCHIVE](PLAN_ARCHIVE.md).
 Các dòng ở đây được **ghi đè**, không nối thêm; lịch sử checkpoint ở manifest, PROTOCOL và [HISTORY](HISTORY.md).
-Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `766f6adb`; đã merge tới `PR #1043`**:
-`#1035` (`Pha C-D-E`), **`#1036` (`pack_scope = "full-game"` cho `S1`/`O1`), `#1037` (`C0` ma trận 100% tính năng `00967`), `#1038`/`#1040`/`#1041` (RE đầy đủ `C1..C5` gồm Quảng trường, Bang hội, Kết hôn, Solo 1P, `F4`/`F6`/`F7`)**, và **`#1039`+`#1042`+`#1043` (`C1` chiếu Pet + `PetSay205` + cờ battle `v74 = 1`)**.
+Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **01/12: `origin/main` ở `2fd8077d`; đã merge tới `PR #1053`**. Đã chốt toàn bộ **Pha C (`C0..C6`)** qua Wine [`r43c`](protocol/r43-c1-pet-428-106-121-wine.md) + `r44a`/`r44b`/`r44c` + `r45`, với các record [r44](protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md), [r45](protocol/r45-c4-plaza-square01-two-client-wine.md) và [CP406](evidence/checkpoints/records/CP406.json).
 
-**Lượt Wine r35–r43c (`f2f3-f4-probe-r40..r43c`, `766f6adb`, `exit=0`, `scratch=true`, `0` ngắt):**
-1. **B1 & C1 Chiếu phụ kiện + Pet `player_equipped` (`r40b` + `r43b` + `wine-r43c`):** `CookieA` trang bị `Slot01_0001` + `CharDeco_A0126` + `Bomb002` + `Pet_001` → `S→C 106` **`322B`** + `S→C 428` **`94B`** + `C→S 205` (`9B`) + `S→C 121` **`209B`** (`v74 = 1`), Thỏ `Pet_001` hiện đồng bộ cả phòng chờ lẫn trong trận `Tomb12` trên A & B (`0` ngắt).
-2. **B4 Whisper hai chiều sống & `일반` động (`wine-r41b`):** `CookieA` ↔ `CookieB` (`/w` → **`2× C→S 22`** → **`4× S→C 25`** chữ hồng `0x00D42820` ở cả 2 màn hình), kèm `3× S→C 69` động + `730` + `553` + `666` + vào trận `Tomb12` (`0` ngắt).
-3. **B3 Hạ Boss & Toàn bộ Co-op PvE (`r35h` + `wine-r42c`):** `MonGolem01` toàn đội chết (`127/19→170/19→175→180→110`); **`MonWarsBBR` `S→C 204 (0,0)` + `132` + `5× C→S 129` → `2× S→C 205` (xóa boss) → `2× S→C 175` `PERFECT!!` → `2× S→C 180` + `S→C 110`** về phòng chờ (`0` ngắt).
-Chi tiết: [record r43](protocol/r43-c1-pet-428-106-121-wine.md), [record r42](protocol/r42-b3-pve-boss-victory-175-wine.md), [record r41](protocol/r41-b4-live-two-way-whisper-22-25-wine.md), [record r40](protocol/r40-b1-room-cosmetics-106-wine.md) & [record r35](protocol/r35-b3-coop-pve-full-lifecycle-result175-wine.md).
+**Đã hoàn tất Pha C:** `#1046`/`#1047`/`#1048`/`#1049`/`#1050`/`#1051`/`#1052`/`#1053` đã hợp nhất toàn bộ module Rust `C1..C6`. Các hồ sơ phân biệt phạm vi kiểm tự động và phạm vi Wine; giới hạn minimap `C4-PLAZA-ASSETS` vẫn theo CP406.
 
 **Đích giai đoạn 1** ([chi tiết](#delivery-target)): **ĐÃ ĐẠT**. **Đích giai đoạn 2 Full 100% F1:** **ĐÃ ĐẠT**.
-Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trình, B4 còn live capture.
 
 | Mốc | Trạng thái | Còn lại |
 |---|---|---|
@@ -29,7 +23,7 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave CF-3 `C1..C6` sau `r43c`):** Đã chốt kiểm toán `C0`, pack `full-game` `C6`, toàn bộ đặc tả RE `C1..C5` và nghiệm thu sống `Pet_001` cả phòng chờ lẫn trong trận (`r43c`, [record r43](protocol/r43-c1-pet-428-106-121-wine.md) & [evidence r43](evidence/content/r43-c1-pet-428-106-121-wine.json)). `p476c` đã đo vòng đời `Square01` hai client trong [CP406](evidence/checkpoints/records/CP406.json). Bản sao Wine tắt minimap. Phạm vi còn lại của Solo/Bot, StageClear, Bang hội và CustomMap theo [bảng theo dõi](FULL_GAME_TRACKER.md), rồi sang Pha D (l10n và sprite) và Pha E (High-DPI, IME và bộ cài).
+**Việc hiện hành:** mở **Pha E (`E1..E3`)** cho bộ cài sạch trên Windows và Linux dành cho người mới. Bắt đầu từ `E1`: chế độ cửa sổ, High-DPI, IME và luồng vào chơi một chạm. **Pha D** sẵn sàng ghép khi `boom-re-l10n` bàn giao.
 
 <!-- dashboard-end -->
 

@@ -1,0 +1,73 @@
+{
+  "schema": "kre-r44-c2-c3-solo-stageclear-c5-custommap-wine-v1",
+  "wave": "r44",
+  "date": "2026-12-01",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "merged_head": "2fd8077d1943d7c0b0f71aed9fedef341c0db969",
+  "related_prs": [
+    {"number": 1046, "task": "p473", "merge": "e8b32b3a"},
+    {"number": 1047, "task": "p472", "merge": "c894c6ff"},
+    {"number": 1048, "task": "p470", "merge": "0733e399"},
+    {"number": 1049, "task": "p475", "merge": "cabb7ce4"},
+    {"number": 1050, "task": "p474", "merge": "2ef2ca91"},
+    {"number": 1051, "task": "p476a", "merge": "e0ec32fb"},
+    {"number": 1052, "task": "p476b", "merge": "40bd6902"},
+    {"number": 1053, "task": "p476c", "merge": "2fd8077d"}
+  ],
+  "automated_tests": ["c1_c5_deep_f4_f6_tests", "c1_c5_ingame_tls_fullgame_tests", "c2_c3_room_solo_stageclear_tests"],
+  "runs": {
+    "r44a_c3_solo_1p_v6": {
+      "id": "r44a-c3-solo-1p-v6",
+      "map": "MonWarsBBR",
+      "window_sec": 70,
+      "status": "ok",
+      "tcp_frames": 235,
+      "normalized_events": 268,
+      "unexpected_disconnects": 0,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627360906},
+      "observed": "Một người chơi hoàn thành trận PvE trên MonWarsBBR và về phòng chờ.",
+      "input_sha256": {"batch-summary.json": "7a22a64bb124fbe8f1cbf71628d261aaf313566ec29f6c869d70449572db289a", "MonWarsBBR/cleanup.json": "6a941c9569dbca49b808dc22e7ec0ce0908f1828645926a9e0efc5eb0ba4ec96", "MonWarsBBR/service.log": "20e2663f8e7ed28d7e7675f1887be520c3e4a49e0534961b9e53dd4083233ea5", "MonWarsBBR/tcp-decoded.jsonl": "defc95399a2c7cc8ac2410cabd129347809e5bce150eecac77e94904cf251636"},
+      "counts": {"c2s_118": 5, "c2s_129": 5, "s2c_175": 1, "s2c_180": 1},
+      "disconnect_observation": "Không quan sát ngắt bất ngờ trước khi về phòng; batch không có bộ đếm."
+    },
+    "r44b_c3_stageclear_v4": {
+      "id": "r44b-c3-stageclear-v4",
+      "maps": ["MonWarsBBR", "MonGolem01"],
+      "window_sec": 105,
+      "status": "ok",
+      "tcp_frames": 336,
+      "normalized_events": 394,
+      "unexpected_disconnects": 0,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627362180},
+      "sequence": ["205", "600/196", "147", "582/197", "196(12601,501)/198", "204/132", "127/19", "170/19", "175", "180", "110"],
+      "input_sha256": {"batch-summary.json": "48f521256bc6f62786cdbb47d3427f262fa5ce230a7602778883bcf798228e09", "MonWarsBBR/cleanup.json": "44ab1b1e3cb0633254c11ea782a7fb3c108080ae9026b293dc1c2f7e363c6ad1", "MonWarsBBR/service.log": "bdd0ed0b0112e643676c953164999419f84198a0e0cd01457f6607212ad6c99e", "MonWarsBBR/tcp-decoded.jsonl": "efbbc13eb66d4a1626553c7466dc2b44a877c48c19d568569981ead6660e48b4"},
+      "match": {"state": "complete", "reason": "all_dead", "players_present": 2},
+      "disconnect_observation": "Không quan sát ngắt bất ngờ trước khi về phòng; batch không có bộ đếm."
+    },
+    "r44c_c5_live_f7_v2": {
+      "id": "r44c-c5-live-f7-v2",
+      "map": "Tomb12",
+      "window_sec": 35,
+      "status": "ok",
+      "tcp_frames": 159,
+      "normalized_events": 168,
+      "unexpected_disconnects": null,
+      "cleanup": {"namespace_exit": 0, "scratch_removed": true, "deleted_bytes": 4627355803},
+      "custom_map": {
+        "c2s_268": 4,
+        "s2c_666": 4,
+        "names": ["새로운맵", "페스타", "베스트", "좋아요", "내컴퓨터", "검색"],
+        "c2s_18": 1,
+        "s2c_28": 2,
+        "played_map": "Tomb12"
+      },
+      "input_sha256": {"batch-summary.json": "50f36edf0769a53feaca5d37f101dc4d2fe42f0f4038d502cdb3da5c3cbf7bcf", "Tomb12/cleanup.json": "c3ea1aa8409cc076ce05a4893678a3e17d2aa17368a108a412ec8a791e22c2b7", "Tomb12/service.log": "af0ae51dacd08c0bf7c41cab250818d2d37ca66fb14f192261876288b0c5302b", "Tomb12/tcp-decoded.jsonl": "a33beab04a9fedd117a1e2495b2341fcbe73045f6b0cefe09e726de3d570fb48"},
+      "disconnect_observation": "Batch không có bộ đếm. Cuối phiên có lỗi transport; chưa phân loại được là ngắt bất ngờ hay khi dừng lượt.",
+      "match": {"state": "cancelled", "reason": "no_players"}
+    }
+  },
+  "limits": ["Các lượt Wine chứng minh client KR thật và service tương thích, không chứng minh thẩm quyền server KR gốc.", "Solo chỉ đo MonWarsBBR; StageClear chỉ đo hai map đã nêu; Wine r44c đo truy vấn danh sách F7, chat và vào chơi Tomb12.", "Các tính năng Bot, Tutorial, event F6 khác và catalog map còn lại cần lượt riêng."],
+  "test_file_aliases": {"c1_c5_deep_f4_f6_tests": "rust/crates/kr-service/tests/c1_c5_deep_f4_f6_f7_tests.rs"}
+}

@@ -33,7 +33,9 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 ## Tra nhanh và trạng thái hiện tại
 
-**Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`). Chi tiết và trạng thái mốc tiếp theo (F1–F6, O1/S1): [Bảng điều hành](PLAN.md#dashboard).
+**Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
+
+**Pha C (`C0..C6`) đã hoàn tất** tại mốc `2fd8077d` (`PR #1053`). Hồ sơ Wine, kiểm tự động và giới hạn còn theo dõi nằm trong [bảng theo dõi](FULL_GAME_TRACKER.md). Xem [Bảng điều hành](PLAN.md#dashboard) để theo dõi Pha E (`E1..E3`) và thời điểm ghép Pha D.
 
 ## Bắt đầu
 
