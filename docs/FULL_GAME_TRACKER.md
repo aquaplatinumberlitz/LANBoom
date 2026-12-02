@@ -2,7 +2,7 @@
 
 > Bảng theo dõi tổng quan 5 pha hướng tới **100% Full-Game Parity & Bàn giao sạch cho Player trên Clean Windows / Clean Linux (`Pha A → Pha B → Pha C → Pha D → Pha E`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất: 02/12.** Đã hoàn tất **Pha A**, cốt lõi **Pha B (`B1..B4`)** và **100% Pha C (`C0..C6`)** trong phạm vi đã chốt (`#1051`–`#1054`). **Pha E** đã hợp nhất `E1..E3` và có [hồ sơ kiểm E4/E5 trên host](protocol/e4-e5-clean-delivery-verification.md). Còn ghép **Pha D** từ `boom-re-l10n` và nghiệm thu ngoài lab.
+> **Cập nhật gần nhất: 02/12.** Đã hoàn tất **Pha A**, cốt lõi **Pha B (`B1..B4`)** và **100% Pha C (`C0..C6`)** trong phạm vi đã chốt (`#1051`–`#1054`). **Pha E** đã hợp nhất `E1..E3` và có [hồ sơ kiểm E4/E5 trên host](protocol/e4-e5-clean-delivery-verification.md). **Pha D** đã ghép gói `949x` (D1). [r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) đã đo hai cặp Wine qua Plaza và `Tomb12`. Pha D còn lỗi sprite bảng điểm và giới hạn khi bật chung probe B4 với Plaza.
 
 ## Cấu trúc 5 Pha (`A` → `E`)
 
@@ -57,13 +57,13 @@ Trạng thái Pha C dựa trên mã Rust đã hợp nhất, kiểm tự động 
 
 ## Pha D — Tích hợp Đa ngôn ngữ `vi` / `en` / `ko` + Sprite (`D1..D3`)
 
-*(Chủ dự án đang hoàn thiện dịch chuỗi & sprite tại `boom-re-l10n`; ghép ngay khi bàn giao sang repo này)*
+Đã hoàn tất D1. Hai cặp Wine đã hoàn tất vòng đấu; D2 còn lỗi bảng điểm và D3 còn giới hạn khi bật chung probe. Pha D chưa đóng 100%.
 
 | Mã | Hạng mục | Nội dung & Kiểm định | Trạng thái |
 |---|---|---|---|
-| **`D1`** | **Ghép `l10n_share_pack` & Pin SHA-256** | Đóng gói `.idd` chung + `.idx` theo ngôn ngữ (`vi`/`en`/`ko`) đúng chuẩn nối stage byte-prefix của `tools/player_package.py`, cập nhật toàn bộ SHA-256 pins. | Chờ gói dịch hoàn tất |
-| **`D2`** | **Kiểm giới hạn khung chữ & Sprite** | Chạy `tools/test_l10n_949x_ui_limits.py` và rà trực quan sprite `vi`/`en` trên Login, Sảnh, Quảng trường, Bang hội, Shop, MyPage, bảng kết quả. | Chờ `D1` |
-| **`D3`** | **Nghiệm thu chéo ngôn ngữ (`vi ↔ en ↔ ko`)** | Wine nhiều client khác ngôn ngữ vào chung Quảng trường, Bang hội, Phòng chờ, Trận đấu: kiểm chat, whisper `22→25`, thư `쪽지`, tên phòng `S→C 69` hiển thị chuẩn không vỡ chữ. | Chờ `D2` |
+| **`D1`** | **Ghép `l10n_share_pack` & Pin SHA-256** | Đóng gói `.idd` chung + `.idx` theo ngôn ngữ (`vi`/`en`/`ko`) đúng chuẩn nối stage byte-prefix của `tools/player_package.py`, cập nhật toàn bộ SHA-256 pins. | **Đã đạt** qua [p482](protocol/pha-d-d1-d2-l10n-pack-integration.md). |
+| **`D2`** | **Kiểm giới hạn khung chữ & Sprite** | Chạy `tools/test_l10n_949x_ui_limits.py` và rà trực quan sprite `vi`/`en` trên Login, Sảnh, Quảng trường, Bang hội, Shop, MyPage, bảng kết quả. | **Chưa đạt.** Đã soi các màn chính; atlas Result `vi/en` lẫn hoặc cắt nhãn ở dòng thua ([r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md)). |
+| **`D3`** | **Nghiệm thu chéo ngôn ngữ (`vi ↔ en ↔ ko`)** | Wine kiểm chéo ngôn ngữ ở Quảng trường, sảnh, phòng và trận: chat, whisper `22→25`, danh sách người chơi `69` và tiêu đề phòng `91`. Bang hội và thư `쪽지` không nằm trong hai lượt `r46`. | **Hai cặp đã qua vòng chơi** với 0 ngắt bất thường khi tắt probe B4. Danh sách `69` đã kiểm ở đối chứng; khi bật chung, luồng phụ Plaza bị đóng ([r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md)). |
 
 ---
 
