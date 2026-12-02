@@ -37,7 +37,9 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Pha C (`C0..C6`) đã đạt 100% trong phạm vi đã chốt** (`#1051`–`#1054`). Xem [bảng theo dõi](FULL_GAME_TRACKER.md) để phân biệt phần kiểm trên Wine và phần kiểm tự động.
 
-**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive, SHA-256, đường dẫn Unicode và bài S1 offline trong Docker. Ma trận VM Windows/Linux sạch, 4G/CGNAT thật, chữ ký/SmartScreen/AV và việc ghép Pha D với `boom-re-l10n` vẫn theo [Bảng điều hành](PLAN.md#dashboard).
+**Pha D:** D1 đã ghép bộ `949x`. [Hồ sơ r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) ghi hai cặp `vi/en` và `vi/ko` qua Plaza và hoàn tất `Tomb12` với 0 ngắt bất thường khi tắt probe B4. Pha D còn lỗi sprite Result `vi/en` và giới hạn khi bật probe B4 cùng Plaza.
+
+**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive, SHA-256, đường dẫn Unicode và bài S1 offline trong Docker. Ma trận VM Windows/Linux sạch, 4G/CGNAT thật, cùng chữ ký/SmartScreen/AV vẫn theo [Bảng điều hành](PLAN.md#dashboard).
 
 ## Bắt đầu
 
