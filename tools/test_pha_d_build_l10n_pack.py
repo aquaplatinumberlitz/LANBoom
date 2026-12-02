@@ -8,6 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from PIL import Image, ImageFont
 
@@ -63,6 +64,30 @@ class AssemblyTests(unittest.TestCase):
 
 
 class StaticValidationTests(unittest.TestCase):
+    def test_recipe_images_are_string_versions(self):
+        self.assertEqual(pack.player_images('ko', {'FxStage': 0}), 'kr')
+        for lang in ('vi', 'en'):
+            self.assertEqual(pack.player_images(lang, {'FxStage': 40, 'FxDesktop': 13}), 'pha-d-53')
+
+    def test_compatibility_rejects_wrong_input_and_removes_temporary_pin_on_failure(self):
+        image = bytearray(pack.APPROVED_RANGE.stop)
+        shared = bytes(pack.APPROVED_RANGE.stop - pack.APPROVED_RANGE.start)
+        with self.assertRaisesRegex(ValueError, 'select_manual_login'):
+            pack.compatible_exe(image, 'vi', shared)
+        for offset, old, _ in pack.MANUAL_LOGIN:
+            data = bytes.fromhex(old)
+            image[offset:offset + len(data)] = data
+        known = pack.native_pe_wait_compat.KNOWN.copy()
+
+        def fail(source, sha):
+            self.assertEqual(pack.native_pe_wait_compat.KNOWN[sha], 'vi')
+            raise ValueError('synthetic wait patch failure')
+
+        with (patch.object(pack.native_pe_wait_compat, 'patch_bytes', fail),
+              self.assertRaisesRegex(ValueError, 'synthetic wait patch failure')):
+            pack.compatible_exe(image, 'vi', shared)
+        self.assertEqual(pack.native_pe_wait_compat.KNOWN, known)
+
     def test_pack_verifier_rejects_cross_tail_or_changed_bytes(self):
         base = [('image', 0, 3, 0, 0)]
         local = [('image', 3, 4, 0, 0)]

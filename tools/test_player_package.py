@@ -161,9 +161,47 @@ class PackageTests(unittest.TestCase):
             self.assertIn(token, ps)
         for token in ('HKLM:', 'RunAs', 'requireAdministrator'):
             self.assertNotIn(token, ps + cmd)
+        self.assertIn("Join-Path ([IO.Path]::GetTempPath()) 'lanboom-maintenance.ps1'", ps)
+        self.assertIn('$PSScriptRoot -ne $Target -and $PSCommandPath -ne $TempMaintenance', ps)
+        self.assertIn('[IO.FileAttributes]::ReparsePoint', ps)
+        uninstall = ps.split("@'\n@echo off", 1)[1].split("'@", 1)[0]
+        self.assertIn('copy /y "%~dp0maintenance.ps1" "%TMP_PS%"', uninstall)
+        self.assertIn('set "RC=%%ERRORLEVEL%%"', uninstall)
+        self.assertIn('exit /b %%RC%%', uninstall)
+        self.assertEqual(uninstall.strip().splitlines()[-1], '"%TMP_RUN%"')
         (output / 'LANBoom.exe').write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'hash'):
             write_windows_installer(output, self.root / 'bad.zip')
+
+    def test_images_must_be_a_nonblank_string_in_recipe_and_manifest(self):
+        output = self.root / 'linux'
+        entry = self.recipe['languages']['en']
+        invalid = (0, [], '', ' \t', None)
+        for images in invalid:
+            languages = self.recipe['languages'] | {'en': entry | {'images': images}}
+            with self.subTest(recipe=images), self.assertRaisesRegex(ValueError, 'en.*images'):
+                build(self.recipe | {'languages': languages}, output, self.no_art)
+        self.assertFalse(output.exists())
+        manifest_sha = build(self.recipe, output, self.no_art)['manifest_sha256']
+        recipe = self.friends_recipe('g1', linux=True)
+        pins = {name: digest(self.base / name) for name in ('fx.idx', 'fx.idd')}
+        with patch('kr_pack_export.PACK_SHA256', pins):
+            linux_runtime(recipe, output, manifest_sha)
+        self.assertEqual(preflight(output)['manifest_sha256'], manifest_sha)
+        manifest_path = output / 'data/manifest.json'
+        config_path = output / 'data/launcher.json'
+        manifest = json.loads(manifest_path.read_bytes())
+        config = json.loads(config_path.read_bytes())
+        for images in invalid:
+            manifest['languages']['en']['images'] = images
+            manifest_path.write_text(json.dumps(manifest))
+            config['manifest_sha256'] = digest(manifest_path)
+            config['file_hashes']['data/manifest.json'] = {
+                'bytes': manifest_path.stat().st_size, 'sha256': config['manifest_sha256'],
+            }
+            config_path.write_text(json.dumps(config))
+            with self.subTest(manifest=images), self.assertRaisesRegex(ValueError, 'en.*images'):
+                preflight(output)
 
     def test_linux_runtime_and_archive_preserve_wine_friends_and_executable_modes(self):
         output = self.root / 'linux'

@@ -1,0 +1,76 @@
+{
+  "id": "CP407",
+  "previous": "CP406",
+  "lifecycle": "complete",
+  "recorded_utc": "2026-12-02T11:02:38Z",
+  "owner": "Codex",
+  "reviewer": "waived",
+  "question": "Gói v3 có giữ chung recipe client Windows và Wine, đồng thời cho hai cặp chơi chéo qua Plaza khi bật B4 và hiển thị đúng bảng điểm không?",
+  "scope": "p485b; KR 00967 với v3, r48 và LAN giả lập trên Wine. Kiểm tĩnh hai archive phát hành. Chưa chạy lại E4 trên Windows 10/11 hoặc qua Internet thật.",
+  "context_commit": "f819283e029dedc53d6cfd3f7bb4d07aa18d5865",
+  "completed_feature_groups": [
+    "pha-d-l10n"
+  ],
+  "artifacts": [
+    {"name": "CA.exe v3 ko", "sha256": "c72979c70b02c6a79a4df8ad54dfdd371563ab8a335922bb3829b4897ab01b5f"},
+    {"name": "CA.exe v3 vi", "sha256": "2bd1141b37d7055771f6dab6a575739194449c825bdce14cd307b467167563bd"},
+    {"name": "CA.exe v3 en", "sha256": "abb0c510979559084c10bc76381b4dee8eb3d14714a4892b00a288d79679a446"},
+    {"name": "kr-service", "sha256": "8446ca9724f5aad346b0990b0b62d1f66fdf69c0a52fc1c6ae049c3ba934e1a5"},
+    {"name": "kr-admin", "sha256": "8794df5c42cb865b5a1cfc0499502b979cc09bdd2e7ecdb9b5eb43cadc699ed4"},
+    {"name": "kr-prelogin", "sha256": "575fc95bd6ba997c1f88e16af280565728e0f03367fa22d32bc0b6eb23a5bcb8"},
+    {"name": "kr-launch-identity", "sha256": "8fe3da0d8be2852f75cac9e65c176e6e5eba60d91127cb22073007524b8f81bf"}
+  ],
+  "locators": [
+    "docs/protocol/pha-d-d1-d2-l10n-pack-integration.md",
+    "docs/protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md",
+    "docs/evidence/content/pha-d-d1-d2-l10n-pack-integration.json",
+    "docs/evidence/content/r46-pha-d-cross-lang-vi-en-ko-wine.json",
+    "VA 0x1A966FC, 0x110740C, 0x112AAB8; file offset 0xCFB143, 0xD2AAB8"
+  ],
+  "recipe": "Dựng v3 bằng tools/pha_d_build_l10n_pack.py, khóa lockfile ở bản r48. Đặt PHAD_WORKTREE rồi chạy hai tùy chọn của harness pin trong hồ sơ r46; chạy bộ kiểm wire và soi các PNG Result.",
+  "findings": [
+    {"source": "emu_choice", "status": "confirmed", "method": "static", "canonical": "docs/protocol/pha-d-d1-d2-l10n-pack-integration.md", "summary": "Dải PE trước .l10n dùng chung; ko khớp SHA của bản Windows đã duyệt sau khi thêm .m8wait. Control CP341 và giới hạn minimap được áp khi dựng.", "limits": "Đây là bản sao theo recipe offline; preflight không chứng minh hiển thị trên Windows.", "evidence": ["CP407_D1", "CP407_PACK"]},
+    {"source": "kr_runtime", "status": "confirmed", "method": "runtime", "canonical": "docs/protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md", "summary": "R46c và r46d chạy nguyên CA.exe v3; 69 có đủ hai người ở cả hai đầu. 67 có body 2 byte trên luồng Plaza; hai client nạp Square01, chat, rời về sảnh và hoàn tất Tomb12.", "limits": "B4 bật cùng Plaza; Wine cô lập và tắt minimap theo CP406. Không suy nghĩa của 67 trên server gốc.", "evidence": ["CP407_D3", "CP407_R46C_WIRE", "CP407_R46D_WIRE"]},
+    {"source": "kr_runtime", "status": "confirmed", "method": "runtime", "canonical": "docs/protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md", "summary": "Các PNG Result hiện THUA!! ở vi và LOSE!! ở en/ko, không dính ô nhãn bên cạnh.", "limits": "Soi ảnh bảng điểm của hai lượt; không suy cho mọi màn hoặc mọi nhãn.", "evidence": ["CP407_R46C_RESULT", "CP407_R46D_RESULT"]}
+  ],
+  "verification": [
+    {"check": "Bộ 70 test Python, hai test Rust live_fullgame, build release khóa lockfile và hai preflight với kiểm tài sản phát hành.", "result": "pass", "limits": "Kiểm import Python -I -B và logic chuyển batch gỡ cài; chưa chạy installer Windows v3.", "evidence": ["CP407_PACK", "CP407_BINS"]},
+    {"check": "Đối chiếu capture CRC, SHA client trước/sau, DB kết quả, PID bảo vệ và xóa scratch hai lượt Wine.", "result": "pass", "limits": "Hai ván complete/elimination với hai người present; không có ngắt kết nối bất thường.", "evidence": ["CP407_R46C_BATCH", "CP407_R46D_BATCH", "CP407_R46C_CLEAN", "CP407_R46D_CLEAN"]}
+  ],
+  "delta": {"added": ["Bộ v3 qua hai bộ ghi archive; Pha D đạt D1 đến D3 trong phạm vi đã chốt."], "corrected": ["Bản v3 sửa lẫn nhãn bảng điểm và đo chung B4 với Plaza, thay giới hạn đối chứng p483."], "superseded": ["Bộ p482 không còn là input release mặc định."]},
+  "blockers": [],
+  "next_steps": [
+    {"id": "E4-V3-WINDOWS", "task": "O1-NATIVE-RETRY", "state": "active", "owner": "Codex", "reviewer": "waived", "action": "Nghiệm thu riêng gói v3 trên Windows 10/11, gồm mã thoát gỡ cài và trận O1 chéo."}
+  ],
+  "review": {"status": "waived", "as_of_utc": "2026-12-02T11:02:38Z", "reference": "docs/evidence/checkpoints/review-waiver.json", "scope": "Pha D và thay đổi đóng gói p485b", "authorization": {"by": "project_owner", "reference": "docs/evidence/checkpoints/review-waiver.json", "reason": "Chủ dự án miễn review độc lập; Codex tự kiểm."}},
+  "docs_sync": [
+    {"path": "docs/DEVELOPMENT.md", "state": "updated", "reason": "Chốt D1 đến D3 và giữ giới hạn E4."},
+    {"path": "docs/PLAN.md", "state": "updated", "reason": "Ghi đè dòng việc hiện hành ở Bảng điều hành."},
+    {"path": "docs/PROTOCOL.md", "state": "unchanged", "reason": "Giới hạn và bằng chứng mới nằm ở hai chương Pha D hiện có."},
+    {"path": "docs/RESEARCH.md", "state": "unchanged", "reason": "Các câu hỏi RE mở của 949x chưa đổi."},
+    {"path": "docs/protocol/pha-d-d1-d2-l10n-pack-integration.md", "state": "updated", "reason": "Cập nhật recipe v3 và kiểm hai archive."},
+    {"path": "docs/protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md", "state": "updated", "reason": "Ghi luồng B4 và Plaza cùng ảnh Result v3."},
+    {"path": "docs/evidence/content/pha-d-d1-d2-l10n-pack-integration.json", "state": "updated", "reason": "Pin bộ dựng v3 và kết quả preflight."},
+    {"path": "docs/evidence/content/r46-pha-d-cross-lang-vi-en-ko-wine.json", "state": "updated", "reason": "Pin hai lượt Wine mới và giữ đối chứng cũ."}
+  ],
+  "evidence": [
+    {"id": "CP407_D1", "kind": "repository", "path": "docs/evidence/content/pha-d-d1-d2-l10n-pack-integration.json", "bytes": 9257, "sha256": "ba0698c8fbe915aa3f42cd091c7598487c091d56c17cbe73025df4cd21d4d565"},
+    {"id": "CP407_D3", "kind": "repository", "path": "docs/evidence/content/r46-pha-d-cross-lang-vi-en-ko-wine.json", "bytes": 19427, "sha256": "cc5ced9cd0bb75b65386421e87d01497bf7d99fc657600b494dc7982b02043ed"},
+    {"id": "CP407_PACK", "kind": "local", "path": "local/runs/pha-d-l10n-pack-v3/summary.json", "bytes": 9120, "sha256": "87ec4b80aebd54a3db342ead977c56f0ff82edb91c991e4e825d7cbaa4c738e2"},
+    {"id": "CP407_ATLAS", "kind": "local", "path": "local/runs/pha-d-l10n-pack-v3/review-result-atlas-v2.png", "bytes": 33966, "sha256": "a298332ea9bc7de48203d007ad5259c5a58e47385499cc8d819ab8edcfef06d2"},
+    {"id": "CP407_BINS", "kind": "local", "path": "local/cache/kr-bin/f2f3-f4-probe-r48/SHA256SUMS", "bytes": 315, "sha256": "3ebb85b7f9bc0a24d6b0d780ceae77cfdc4f7ce996f5af9cc67fa3a3bc275955"},
+    {"id": "CP407_R46C_BATCH", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46c-pha-d-vi-en-v6/batch-summary.json", "bytes": 1335, "sha256": "4642e0a240cfbb93bcc22b142dbfc10ff8243947c3d6634633461c58d0ed565a"},
+    {"id": "CP407_R46C_WIRE", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46c-pha-d-vi-en-v6/Tomb12/wire-review.json", "bytes": 5046, "sha256": "9646e10d30d39f5e365461ef3ee4bc57a67420f2d0ad85e47f2805ff2c0a9588"},
+    {"id": "CP407_R46C_RESULT", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46c-pha-d-vi-en-v6/Tomb12/review-result-labels-v3.png", "bytes": 65867, "sha256": "a1d7f35ba01be1aa230165d994e49fead8ce3d2218eaa5b3f49e5be33ae851ff"},
+    {"id": "CP407_R46C_CLEAN", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46c-pha-d-vi-en-v6/Tomb12/cleanup.json", "bytes": 111, "sha256": "3c1be3701629d8b75a955d568aad5c181eda1e1ab9f0f99460dc70bca868653d"},
+    {"id": "CP407_R46D_BATCH", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46d-pha-d-vi-ko-v4/batch-summary.json", "bytes": 1335, "sha256": "12a5d86c3a157d4415f87509dd4cff9754b181357db176a69321f84d3d9b11c4"},
+    {"id": "CP407_R46D_WIRE", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46d-pha-d-vi-ko-v4/Tomb12/wire-review.json", "bytes": 5031, "sha256": "b66cf7a396a11957f4fe3bd34c774ab4414eeb7d1a748cca4a01f50ffd1efc47"},
+    {"id": "CP407_R46D_RESULT", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46d-pha-d-vi-ko-v4/Tomb12/review-result-labels-v3.png", "bytes": 67099, "sha256": "0f9f3b223199c982138bd711bc2a010f283cab29e203dd451fbd162410ad162a"},
+    {"id": "CP407_R46D_CLEAN", "kind": "local", "path": "local/runs/f2f3-wine-probe/r46d-pha-d-vi-ko-v4/Tomb12/cleanup.json", "bytes": 111, "sha256": "095d735f469ed6c11da3550af2c0c221c9ba34f6991d1248e2adafd90e6c1238"}
+  ],
+  "evidence_runs": [
+    {"run": "local/runs/f2f3-wine-probe", "path": "local/evidence-manifests/b6607bd0224e6ea45d8fb1cb28f795946eb286f4cb35e0a57c9c3cbdf3f0bc34.jsonl", "sha256": "b6607bd0224e6ea45d8fb1cb28f795946eb286f4cb35e0a57c9c3cbdf3f0bc34", "bytes": 862, "count": 4, "files_bytes": 25769},
+    {"run": "local/runs/f2f3-wine-probe/r46c-pha-d-vi-en-v6", "path": "local/evidence-manifests/865e92f1bb899f9d84b0676ead68791a0feb71a5ed38d905c12565aeb81c5e75.jsonl", "sha256": "865e92f1bb899f9d84b0676ead68791a0feb71a5ed38d905c12565aeb81c5e75", "bytes": 2830, "count": 13, "files_bytes": 1014315},
+    {"run": "local/runs/f2f3-wine-probe/r46d-pha-d-vi-ko-v4", "path": "local/evidence-manifests/5b8e25e3694ae9cd0e4cb02588dc6669dd21ea407efd70c8ec33c17c2ef763ca.jsonl", "sha256": "5b8e25e3694ae9cd0e4cb02588dc6669dd21ea407efd70c8ec33c17c2ef763ca", "bytes": 2830, "count": 13, "files_bytes": 1010883}
+  ]
+}

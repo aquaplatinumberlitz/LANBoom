@@ -1,6 +1,8 @@
 # Pha D — Ghép gói ngôn ngữ và kiểm tĩnh
 
-`p482` hoàn tất đóng gói D1 và kiểm tĩnh D2 cho client KR `00967` đã vá.
+`p482` dựng bộ D1 đầu tiên cho client KR `00967` đã vá. `p485b` thay bộ
+đầu vào phát hành bằng `pha-d-l10n-pack-v3`, có chung recipe `CA.exe` cho
+Windows và Wine. Mỗi ngôn ngữ vẫn có file và SHA-256 riêng.
 [Hồ sơ đo](../evidence/content/pha-d-d1-d2-l10n-pack-integration.json) lưu số dòng catalog,
 số sprite từng pack, giới hạn byte và SHA-256 của các đầu ra.
 
@@ -30,19 +32,32 @@ Bản `kr-full.exe` dùng làm tham chiếu có SHA-256 khác đầu vào của
 `patch_wine_compare.py`. Bộ dựng dùng bản sao `CA-r2-stage-social.exe`
 đã đo và khớp pin đầu vào để tạo `CA-r2-stage-social-cmp.exe`, rồi áp bản vá
 `949x`. Bản Việt và Anh vá 39 chuỗi cứng qua 44 operand mỗi bản; bản Hàn
-giữ chuỗi cứng KR. Cả ba bản `CA.exe` đều khớp pin phát hành mới.
+giữ chuỗi cứng KR. Sau khi kiểm hash này, bộ dựng chép dải file
+`[0x12EA000, 0x1E65E00)` từ bản Windows `ko` đã duyệt. Cả ba bản đã duyệt có
+cùng dải trước section `.l10n` và cờ snapshot ở VA `0x1A966FC` bằng 0.
+Bộ dựng áp đường đăng nhập mật khẩu cục bộ, thêm `.m8wait` ở hook
+`0x110740C` với checksum PE bằng 0, rồi kiểm bản `ko` khớp đúng hash đã
+duyệt. Cuối cùng, áp control UI [CP341](../evidence/checkpoints/records/CP341.json)
+và tắt minimap theo [CP406](../evidence/checkpoints/records/CP406.json).
+Cả ba bản `CA.exe` cuối đều khớp pin phát hành mới.
 
-Đã chạy qua hai lệnh build và preflight của `player_package.py` với
-`--require-release-assets`, trên layout Linux và payload thật của lượt dựng.
+Recipe và manifest đều yêu cầu `images` là chuỗi không rỗng: `kr` cho
+bản Hàn và `pha-d-<số sprite>` cho bản Việt và Anh. Preflight dùng payload
+thật, bật kiểm tài sản phát hành khi ghi Windows Setup ZIP và Linux tarball.
 Ba ảnh hướng dẫn O1 khớp từng byte với ảnh từng được lưu trong repo trước
 `f04d367b`; bộ dựng vẫn kiểm cả kích thước và SHA-256 của từng ảnh.
-Lượt này kiểm file, manifest và cấu hình offline; chưa mở launcher hay client.
+Preflight kiểm file, manifest và cấu hình offline. [Hồ sơ Wine](r46-pha-d-cross-lang-vi-en-ko-wine.md)
+ghi phép đo client; chưa chạy lại E4 trên Windows 10/11 với gói v3.
 
 Tái lập bằng `python3 tools/pha_d_build_l10n_pack.py --out "$PHAD_OUTPUT"`
-với một thư mục mới dưới `local/runs` của checkout chung. Dùng `--dry-check`
+với một thư mục mới dưới `local/runs` của checkout chung. Nếu nguồn dịch
+đã tiến thêm, dùng `--polish` trỏ vào checkout riêng tại revision đã pin,
+cùng cache catalog `sources.json` và phim EN `poptag-client/nm.bik` của nguồn.
+Dùng `--dry-check`
 để kiểm codec trên máy không có game. Đầu ra bàn giao giữ `shared/`, dữ liệu
-rời ở `949x-vi/` và `949x-en/`, ba `CA.exe` và `summary.json`.
-Các pack riêng, lớp ảnh tạm và gói preflight đã được dọn sau khi đo.
+rời ở `949x-vi/` và `949x-en/`, ba `CA.exe`, ảnh soi atlas và `summary.json`.
+Các pack riêng, lớp ảnh tạm và hai gói preflight đã được dọn sau khi đo.
 
-D3 thuộc `p483`: kiểm trực quan giao diện, sprite và chữ, rồi kiểm chéo
-tiếng Việt, tiếng Anh và tiếng Hàn trên Wine.
+Atlas `FxStage/Game/ResultImg` giữ nguyên bảng frame; các ô vẽ lại được kiểm
+biên alpha trong pack đã đóng. Các ô tận dụng sprite KR giữ nguyên từng pixel.
+D2 kiểm trực quan và D3 chơi chéo dùng cùng bộ v3 trong hồ sơ Wine.

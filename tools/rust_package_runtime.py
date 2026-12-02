@@ -16,6 +16,13 @@ import struct
 import xml.etree.ElementTree as ET
 import time
 
+# ``python -I`` removes the script directory from sys.path.  The standalone
+# package runner still needs its sibling exporter/config modules, while -I
+# must continue to isolate environment and user-site imports.
+package_dir = str(Path(__file__).resolve().parent)
+if package_dir not in sys.path:
+    sys.path.insert(0, package_dir)
+
 
 _OPT_IN_ADAPTERS = {'f2-optin': 'f2', 'f3-optin': 'f3'}
 PREBUILT_SCOPES = ('g1', 'f1', 'full-game')

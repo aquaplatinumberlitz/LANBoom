@@ -23,7 +23,7 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Kiểm ngoài lab và SmartScreen/AV |
 
-**Việc hiện hành:** `E1..E3` đã merge và qua CI; `E4/E5` có [kiểm tự động trên host](protocol/e4-e5-clean-delivery-verification.md). [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md) xác minh cài theo người dùng trên Windows 10; client Việt thoát với `0xC0000005` trước 1P nên chưa kiểm được trận O1 chéo. Gỡ cài xóa đủ mục đã kiểm nhưng batch trả mã 1. Còn Linux desktop VM sạch, 4G/CGNAT thật và kiểm chữ ký, SmartScreen/AV. Pha D đã ghép bộ [D1](protocol/pha-d-d1-d2-l10n-pack-integration.md); [r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) đo hai cặp qua Plaza và `Tomb12`. Còn sửa sprite Result `vi/en` và xác minh `67` trên Plaza khi bật probe B4.
+**Việc hiện hành:** **Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** Bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) qua preflight Windows và Linux; [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) xác minh Result, danh sách B4, Plaza và `Tomb12` trên cùng bản phát hành chạy qua Wine. `E1..E3` đã merge và qua CI; `E4/E5` có [kiểm tự động trên host](protocol/e4-e5-clean-delivery-verification.md). `p485b` sửa các lỗi đóng gói phát hiện ở [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md). Tiếp nghiệm thu v3 trên Windows 10/11, gồm gỡ cài mã 0 và trận O1 chéo, rồi kiểm Linux desktop VM sạch, 4G/CGNAT thật, chữ ký, SmartScreen/AV.
 
 <!-- dashboard-end -->
 

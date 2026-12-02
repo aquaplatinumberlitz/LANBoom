@@ -1,16 +1,20 @@
 {
   "schema": "kre-pha-d-d1-d2-l10n-pack-v1",
-  "task": "p482",
+  "task": "p485b",
   "source": ["emu_choice", "kr_static"],
   "status": "confirmed",
-  "scope": "Đã đóng gói D1 và kiểm tĩnh D2; D3 thuộc p483.",
+  "scope": "D1 và kiểm tĩnh D2 cho pha-d-l10n-pack-v3. Nghiệm thu Wine ở hồ sơ r46.",
+  "pack": "pha-d-l10n-pack-v3",
+  "summary_sha256": "87ec4b80aebd54a3db342ead977c56f0ff82edb91c991e4e825d7cbaa4c738e2",
   "provenance": {
     "build": "KR 00967",
     "l10n_polish_95": "4de739484823fe1d17f7d92daba64146f9ae0c40",
     "l10n_ui_art_fix": "9b9b068df555fcabea2d0692bd507cde9202ed36",
     "pe_input_sha256": "e9bb476652a5f428c3bbf2f4e20587bc8eeffca5d6bee7d2d58f7823cf089cef",
     "pe_compare_sha256": "4b781fbcea21e0f6294c729b63be86ab2953d60ad83b0d0c9219359f826107ed",
-    "base_revision": "33549d90",
+    "base_revision": "f819283e",
+    "previous_report_revision": "8c2a9c8c",
+    "approved_ko_sha256": "5fcb696d0c36c3b5e161c6a63bf03588f62aedf602eeea7b61941b07e9d40b09",
     "kr_full_reference_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
     "o1_guide_source": "Ảnh trùng SHA-256 với ba file ở docs/player ngay trước f04d367b.",
     "toolchain": {"python": "3.14.10", "clang_lld": "23.1.5", "pillow": "13.0.0", "pefile": "2024.8.26"}
@@ -28,7 +32,8 @@
   "shared": {
     "shared_idd": 8,
     "language_idx": 24,
-    "share_report_sha256": "4aaf9309b6f2ee297ec38a1439b885dd6355caddeae0f505467c5a55b6bbfb7b",
+    "share_report_sha256": "09c92b961cd105754a67e33882f1ea513ae8d8eb6df403816ec31ee4024b751f",
+    "idd_sha256": {"EmoTE.idd": "108787361aeb1b4f36656e2b9c80156e707cc8e8a51ce32f79994747ec389685", "FxContents.idd": "bd67dbed626830fd289ee09871a8bd50894844cd3d9ca661a226a2f68387c031", "FxDesktop.idd": "81b9a12fbdfe83763e800952a80b8a658b08f5285e93189e8960d204181f2ee2", "FxHiddenCatch.idd": "c7392192308b3528d61ac0097b3d3f3934e0ab2d709f2f902152dc76b347466d", "FxMap.idd": "fa5e32c0eada4bcbeae10317449dd4d7a65b9c9917037d47e417bb11ad814ce8", "FxMonster.idd": "6299fa66e6c35e314317c414cded64b6544864ff7cc73b9129720d00120abad8", "FxStage.idd": "fca58eab2cc60a3ef575731dc7b664eeea92ab84f4eaba23f899dbcfb36b2f8f", "fx.idd": "259a0f5d3b6afe20c294539a5f61a8873bf94f423c6fcbd5c4ec36fc0fa50a1f"},
     "sprite_entries_by_pack": {"ko": {"EmoTE": 0, "FxContents": 0, "FxDesktop": 0, "FxHiddenCatch": 0, "FxMap": 0, "FxMonster": 0, "FxStage": 0, "fx": 0}, "vi": {"EmoTE": 13, "FxContents": 191, "FxDesktop": 227, "FxHiddenCatch": 20, "FxMap": 33, "FxMonster": 2, "FxStage": 137, "fx": 191}, "en": {"EmoTE": 1, "FxContents": 225, "FxDesktop": 272, "FxHiddenCatch": 24, "FxMap": 36, "FxMonster": 4, "FxStage": 175, "fx": 208}},
     "byte_identical_to_kr": {"vi": {}, "en": {}},
     "index_and_entry_roundtrip": "pass"
@@ -39,9 +44,9 @@
     "lengths_949x": {"ko": {"ssi": {"ChatToAll": 10, "ChatToOurTeam": 12, "DefaultRoomTitle0": 15, "DefaultRoomTitle1": 13, "DefaultRoomTitle2": 16, "DefaultRoomTitle3": 12, "DefaultRoomTitle4": 12, "DefaultRoomTitle5": 11}, "client_string": {"ChatToAll": 10, "ChatToOurTeam": 12, "DefaultRoomTitle0": 15, "DefaultRoomTitle1": 13, "DefaultRoomTitle2": 16, "DefaultRoomTitle3": 12, "DefaultRoomTitle4": 12, "DefaultRoomTitle5": 11}}, "vi": {"ssi": {"ChatToAll": 14, "ChatToOurTeam": 14, "DefaultRoomTitle0": 17, "DefaultRoomTitle1": 20, "DefaultRoomTitle2": 21, "DefaultRoomTitle3": 17, "DefaultRoomTitle4": 20, "DefaultRoomTitle5": 16}, "client_string": {"ChatToAll": 14, "ChatToOurTeam": 14, "DefaultRoomTitle0": 17, "DefaultRoomTitle1": 20, "DefaultRoomTitle2": 21, "DefaultRoomTitle3": 17, "DefaultRoomTitle4": 20, "DefaultRoomTitle5": 16}}, "en": {"ssi": {"ChatToAll": 8, "ChatToOurTeam": 9, "DefaultRoomTitle0": 15, "DefaultRoomTitle1": 17, "DefaultRoomTitle2": 20, "DefaultRoomTitle3": 11, "DefaultRoomTitle4": 18, "DefaultRoomTitle5": 21}, "client_string": {"ChatToAll": 8, "ChatToOurTeam": 9, "DefaultRoomTitle0": 15, "DefaultRoomTitle1": 17, "DefaultRoomTitle2": 20, "DefaultRoomTitle3": 11, "DefaultRoomTitle4": 18, "DefaultRoomTitle5": 21}}}
   },
   "exe": {
-    "ko": {"sha256": "1c47afe38fdfbb69d5cf1e2687482a3993ba4cf6fc9e341caf27cddef9c0c2e0", "literals": 0, "operands": 0},
-    "vi": {"sha256": "7762c2a1838a556c4fe83d08a5667310ba73f42faf1ee1aa16baf3bfa178afb4", "literals": 39, "operands": 44},
-    "en": {"sha256": "777368615cbc63ef822ec42568a117a8a2c4efb3b5da51be5043622b13673f69", "literals": 39, "operands": 44}
+    "ko": {"sha256": "c72979c70b02c6a79a4df8ad54dfdd371563ab8a335922bb3829b4897ab01b5f", "l10n_sha256": "1c47afe38fdfbb69d5cf1e2687482a3993ba4cf6fc9e341caf27cddef9c0c2e0", "wait_sha256": "5fcb696d0c36c3b5e161c6a63bf03588f62aedf602eeea7b61941b07e9d40b09", "literals": 0, "operands": 0},
+    "vi": {"sha256": "2bd1141b37d7055771f6dab6a575739194449c825bdce14cd307b467167563bd", "l10n_sha256": "7762c2a1838a556c4fe83d08a5667310ba73f42faf1ee1aa16baf3bfa178afb4", "wait_sha256": "940fb9ddb36cb0d177c156d2a196ccbf2b68d13e3529ff5da3d6b53210bc0c69", "literals": 39, "operands": 44},
+    "en": {"sha256": "abb0c510979559084c10bc76381b4dee8eb3d14714a4892b00a288d79679a446", "l10n_sha256": "777368615cbc63ef822ec42568a117a8a2c4efb3b5da51be5043622b13673f69", "wait_sha256": "9a8e6127a01aaf36dfe8f56da74b5d6d5384ff02a312738eb73047342811ad05", "literals": 39, "operands": 44}
   },
   "fonts_sha256": {
     "CxUni.fft": "2fbecd56eb5a8e8c21836ee2a4f99c9eddffad4b78c96a614ae2860910ffc16b",
@@ -50,16 +55,17 @@
     "CxUniGulimBold.fft": "f4e6ef1f594ecf02c7c650d70d11852215e55397973a7951fa76daef7a2677b7"
   },
   "oneclick_shared": "pass",
+  "result_atlas": {"status": "pass", "frame_records": "unchanged", "redrawn_cell_boundaries": "transparent", "kr_cells": "pixel-identical", "review_sha256": "a298332ea9bc7de48203d007ad5259c5a58e47385499cc8d819ab8edcfef06d2"},
+  "images_manifest": {"ko": "kr", "vi": "pha-d-814", "en": "pha-d-945"},
+  "exe_compatibility": {"layouts": ["Windows", "Wine"], "shared_file_range": ["0x12EA000", "0x1E65E00"], "snapshot_reset_va": "0x1A966FC", "wait_hook_va": "0x110740C", "pe_checksum": 0, "cp341_file_offset": "0xCFB143", "minimap_va": "0x112AAB8", "minimap_file_offset": "0xD2AAB8"},
   "preflight": {
     "status": "pass",
     "require_release_assets": true,
-    "layout": "linux",
-    "files": 271,
-    "ports": 20,
-    "manifest_sha256": "60309bc8c83ef8cea5e518342362f57843867965223c8f66b28dd3dad4e13864",
+    "layouts": {"linux": {"files": 271, "ports": 20, "archive_sha256": "79493888ae3b97b3f8c1a937417be2b9464f33f29e6877739736fb4f439ac6c8"}, "windows": {"files": 272, "ports": 20, "archive_sha256": "5082e1ba5d018669b4cf26a125d67134151d349d228558942910ce39c30747d4"}},
+    "manifest_sha256": "1da4ef5e13cb295c35e890a12554f3a8e92a8ad7c85ac111dc5ffd22b6872134",
     "oneclick_release_png_sha256": {"vi": "0626678ddd677574c8ca5fd85db76622657d03be2a4735d52884d3b5abf1b3fa", "en": "edb6c40fca829b7689b967c3e2b7de216e3a7b1dcdb6dfac70ec4bf7a61ea7bc"},
     "guide_png_sha256": {"o1-create-room.png": "1f0fadaf574286e27209a26173f66bce3cdca9e5d236c034826a478a8e2fcc5d", "o1-join-code.png": "7807840cfa64adf2b6238ee36bf05127447eb0fdb9023ff18e8bcb90e44a7d11", "o1-join-lan.png": "ca4ee7d9ab98fc1764d78b9b3dccb06bb2d0f593ee4f109c1e5a47096be28d94"}
   },
-  "cleanup_bytes": 6342445061,
-  "limits": ["Bốn entry UI thiếu trong nguồn Việt dùng ảnh dự phòng của renderer Anh; các atlas đăng nhập có bản dựng riêng cho Việt.", "Ba ảnh không đúng dạng I16 v2 vẫn dùng dữ liệu KR.", "Kiểm tĩnh trên host; chưa thử hiển thị, cài đặt hay chạy Wine."]
+  "cleanup_bytes": 10775502624,
+  "limits": ["Bốn entry UI thiếu trong nguồn Việt dùng ảnh dự phòng của renderer Anh; các atlas đăng nhập có bản dựng riêng cho Việt.", "Ba ảnh không đúng dạng I16 v2 vẫn dùng dữ liệu KR.", "Hai archive được dựng tạm để kiểm tĩnh; nghiệm thu hiển thị nằm ở r46c và r46d. Chưa chạy lại E4 trên Windows 10/11 với gói v3."]
 }

@@ -4,6 +4,7 @@ from contextlib import nullcontext, redirect_stderr, redirect_stdout
 import hashlib
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import stat
 import shutil
@@ -443,6 +444,27 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(admission['web_shop']['bind'].startswith('127.0.0.1:'))
         self.assertEqual(admission['web_shop']['allowed_peers'], ['127.0.0.1'])
         self.assertIs(admission['web_shop']['unlock_all'], True)
+
+    def test_staged_prepare_friends_imports_its_exporter_under_isolated_python(self):
+        from test_kr_pack_install import fake_recipe
+
+        expected = build(fake_recipe(self.root / 'wire'), self.binaries, self.out,
+                         'x86_64-unknown-linux-gnu', pack_scope='g1')
+        game = self.root / 'game'
+        game.mkdir()
+        # Reach player manifest verification after importing the bundled exporter.
+        # A module in PYTHONPATH must never run under -I.
+        (game / 'manifest.json').write_text('{}')
+        (self.root / 'kr_pack_export.py').write_text('raise AssertionError("imported from PYTHONPATH")')
+        result = subprocess.run(
+            [sys.executable, '-I', '-B', str(self.out / 'kr-package.py'), 'prepare-friends',
+             '--manifest-sha256', expected, '--state', str(self.root / 'state'),
+             '--game-dir', str(game), '--player-manifest-sha256', 'b' * 64],
+            cwd=self.root, env=os.environ | {'PYTHONPATH': str(self.root)},
+            capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Manifest gói người chơi không khớp', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
 
     def test_legacy_bundle_manifests_match_pre_opt_in_bytes(self):
         # Pin the whole manifest (including every member's hash and mode) with stable source bytes.
