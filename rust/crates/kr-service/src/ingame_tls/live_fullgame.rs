@@ -1136,6 +1136,9 @@ fn is_square_aux_packet(opcode: u32, len: usize) -> bool {
             | (641, 0)
             | (656, 4)
             | (658, 8)
+            // C2S 67 (Width::U16, 2 bytes) follows 647 and precedes 648
+            // on the Plaza sub-stream when the S2C 69 probe is enabled.
+            | (67, 2)
             | (679, 2)
             | (680, 4)
             | (681, 5)
@@ -1170,6 +1173,9 @@ mod tests {
         assert!(is_square_aux_packet(15, 31));
         assert!(is_square_aux_packet(656, 4));
         assert!(is_square_aux_packet(683, 12));
+        assert!(is_square_aux_packet(67, 2));
+        assert!(!is_square_aux_packet(67, 0));
+        assert!(!is_square_aux_packet(67, 3));
         assert!(!is_square_aux_packet(715, 1));
         assert!(!is_square_aux_packet(683, 257));
         assert!(!is_square_aux_packet(9999, 0));

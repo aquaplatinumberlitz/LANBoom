@@ -1,0 +1,38 @@
+{
+  "id": "AUD154",
+  "trigger": "feature_group",
+  "feature_groups": [
+    "pha-d-l10n"
+  ],
+  "completed_through": "CP407",
+  "recorded_utc": "2026-12-02T11:02:38Z",
+  "auditor": "Codex",
+  "read_files": [
+    "docs/DEVELOPMENT.md",
+    "docs/PLAN.md",
+    "docs/PROTOCOL.md",
+    "docs/protocol/pha-d-d1-d2-l10n-pack-integration.md",
+    "docs/protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md",
+    "docs/RESEARCH.md",
+    "docs/evidence/content/pha-d-d1-d2-l10n-pack-integration.json",
+    "docs/evidence/content/r46-pha-d-cross-lang-vi-en-ko-wine.json",
+    "docs/evidence/checkpoints/records/CP407.json"
+  ],
+  "findings": [
+    {
+      "id": "PHA-D-D1-D3",
+      "stale": "Dashboard và tracker còn để mở lỗi Result và cấu hình B4 với Plaza.",
+      "correction": "Đối chiếu summary v3, SHA client trước/sau, capture 69 và Plaza, DB, PNG Result và biên bản cleanup của hai lượt Wine.",
+      "fixed_in": [
+        "docs/DEVELOPMENT.md",
+        "docs/PLAN.md",
+        "docs/FULL_GAME_TRACKER.md",
+        "docs/protocol/pha-d-d1-d2-l10n-pack-integration.md",
+        "docs/protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md"
+      ]
+    }
+  ],
+  "remaining": [
+    "E4 cần thử lại gói v3 trên Windows 10/11, mã gỡ cài và trận O1 chéo; mục C4-PLAZA-ASSETS giữ nguyên."
+  ]
+}

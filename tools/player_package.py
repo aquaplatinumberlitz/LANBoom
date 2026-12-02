@@ -33,9 +33,9 @@ ONECLICK_PINS = {
     'en': 'edb6c40fca829b7689b967c3e2b7de216e3a7b1dcdb6dfac70ec4bf7a61ea7bc',
 }
 TRIAL_EXE_PINS = {
-    'vi': '7762c2a1838a556c4fe83d08a5667310ba73f42faf1ee1aa16baf3bfa178afb4',
-    'en': '777368615cbc63ef822ec42568a117a8a2c4efb3b5da51be5043622b13673f69',
-    'ko': '1c47afe38fdfbb69d5cf1e2687482a3993ba4cf6fc9e341caf27cddef9c0c2e0',
+    'vi': '2bd1141b37d7055771f6dab6a575739194449c825bdce14cd307b467167563bd',
+    'en': 'abb0c510979559084c10bc76381b4dee8eb3d14714a4892b00a288d79679a446',
+    'ko': 'c72979c70b02c6a79a4df8ad54dfdd371563ab8a335922bb3829b4897ab01b5f',
 }
 
 
@@ -91,6 +91,13 @@ def _check_row(root, row, label):
     return path
 
 
+def _check_language_images(languages):
+    for language, entry in languages.items():
+        images = entry.get('images')
+        if not isinstance(images, str) or not images.strip():
+            raise ValueError(f'Ngôn ngữ {language} cần images là chuỗi không rỗng')
+
+
 def preflight(package, require_release_assets=False):
     """Verify the exact immutable O1 install directory without network access."""
     root = Path(package).resolve(strict=True)
@@ -139,6 +146,7 @@ def preflight(package, require_release_assets=False):
         if not any(part['path'] == 'payload/oneclick/FxDesktop.idd.tail'
                    for part in desktop.get('parts', [])):
             raise ValueError('Gói phát hành thiếu ảnh OneClick_Back đã ghép')
+    _check_language_images(manifest.get('languages', {}))
     rows = _manifest_rows(manifest)
     expected = {}
     for row in rows:
@@ -374,6 +382,9 @@ def patch_oneclick(codec, idd, tail, index, destination, png):
 
 def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets=False,
           oneclick_assets=None, codec_dir=None):
+    if set(recipe['languages']) != set(LANGUAGES):
+        raise ValueError('Gói phải khai đủ vi/en/ko đã vá')
+    _check_language_images(recipe['languages'])
     if launcher_art == DEFAULT_LAUNCHER_ART:
         launcher_art = local_asset('local/assets/launcher/launch.png')
     if require_release_assets and (launcher_art is None or not launcher_art.is_file()):
@@ -386,8 +397,6 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
             if recipe['languages'][language]['executable']['sha256'] != TRIAL_EXE_PINS[language]:
                 raise ValueError(f'CA.exe chưa khớp bản 949x đã pin: {language}')
     codec = oneclick_codec(codec_dir) if oneclick_assets else None
-    if set(recipe['languages']) != set(LANGUAGES):
-        raise ValueError('Gói phải khai đủ vi/en/ko đã vá')
     base = Path(recipe['base']).resolve(strict=True)
     files = {p.relative_to(base).as_posix(): p for p in base.rglob('*') if p.is_file()}
     if len({name.casefold() for name in files}) != len(files):
@@ -882,7 +891,10 @@ $Links = @(
 )
 
 if ($Uninstall) {
-    if ($PSScriptRoot -ne $Target) { throw 'Unexpected LANBoom install directory.' }
+    $TempMaintenance = Join-Path ([IO.Path]::GetTempPath()) 'lanboom-maintenance.ps1'
+    if ($PSScriptRoot -ne $Target -and $PSCommandPath -ne $TempMaintenance) {
+        throw 'Unexpected LANBoom install directory.'
+    }
     if ((Get-Item -LiteralPath $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw 'The install directory must not be a link.'
     }
@@ -918,9 +930,18 @@ try {
 @echo off
 chcp 65001 >nul
 cd /d "%TEMP%" || exit /b 1
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0maintenance.ps1" -Uninstall && exit /b 0
-pause
-exit /b 1
+set "TMP_PS=%TEMP%\lanboom-maintenance.ps1"
+set "TMP_RUN=%TEMP%\lanboom-uninstall-run.cmd"
+copy /y "%~dp0maintenance.ps1" "%TMP_PS%" >nul || exit /b 1
+(
+    echo @echo off
+    echo powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%%TEMP%%\lanboom-maintenance.ps1" -Uninstall
+    echo set "RC=%%ERRORLEVEL%%"
+    echo del /q "%%TEMP%%\lanboom-maintenance.ps1"
+    echo if not "%%RC%%"=="0" pause
+    echo del /q "%%~f0" ^& exit /b %%RC%%
+) >"%TMP_RUN%" || (del /q "%TMP_PS%" & exit /b 1)
+"%TMP_RUN%"
 '@ | Set-Content -LiteralPath $UninstallCmd -Encoding Ascii
 } catch {
     Remove-Item -LiteralPath $Target -Force -Recurse
@@ -959,9 +980,9 @@ def _archive_paths(package, archive, suffix):
     return package, archive
 
 
-def write_windows_installer(package, archive):
+def write_windows_installer(package, archive, *, require_release_assets=False):
     package, archive = _archive_paths(package, archive, '.zip')
-    preflight(package)
+    receipt = preflight(package, require_release_assets)
     if not (package / 'LANBoom.exe').is_file():
         raise ValueError('Setup yêu cầu gói LANBoom Windows')
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
@@ -969,16 +990,18 @@ def write_windows_installer(package, archive):
             zipped.writestr(name, script)
         for path in sorted(package.rglob('*')):
             zipped.write(path, Path('LANBoom') / path.relative_to(package))
+    return receipt
 
 
-def write_linux_archive(package, archive):
+def write_linux_archive(package, archive, *, require_release_assets=False):
     package, archive = _archive_paths(package, archive, '.tar.gz')
-    preflight(package)
+    receipt = preflight(package, require_release_assets)
     if not (package / 'LANBoom').is_file():
         raise ValueError('Archive yêu cầu gói LANBoom Linux')
     with tarfile.open(archive, 'x:gz', compresslevel=3) as tar:
         for path in sorted(package.rglob('*')):
             tar.add(path, path.relative_to(package).as_posix(), recursive=False)
+    return receipt
 
 
 def main():
@@ -1033,10 +1056,12 @@ def main():
                                 ('linux_runtime', args.linux_runtime, linux_runtime)):
         if recipe is not None:
             summary[name] = stage(json.loads(recipe.read_text(encoding='utf-8')), output, summary['manifest_sha256'])
-    if archives and (args.require_release_assets or args.zip):
-        preflight(output, args.require_release_assets)
     for archive, writer, name in archives:
-        writer(output, archive)
+        if name == 'zip':
+            preflight(output, args.require_release_assets)
+            writer(output, archive)
+        else:
+            writer(output, archive, require_release_assets=args.require_release_assets)
         summary[f'{name}_sha256'] = digest(archive)
     print(json.dumps(summary))
 

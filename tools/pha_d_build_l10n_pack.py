@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter
 import csv
+import hashlib
 import importlib
 import io
 import json
@@ -17,10 +18,13 @@ import sys
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 
+import pefile
+
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
 import l10n_949x as codec
+import native_pe_wait_compat
 from patch_wine_compare import INPUT_SHA, OUTPUT_SHA, transform
 import player_package as player
 
@@ -35,6 +39,36 @@ KNOWN_SKIPS = {
            ('FxContents', 'CAPass/CAPassHome_Back', 'not I16 v2')},
 }
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
+RESULT_ENTRY = 'Game/ResultImg'
+APPROVED_EXE_SHA = '5fcb696d0c36c3b5e161c6a63bf03588f62aedf602eeea7b61941b07e9d40b09'
+APPROVED_RANGE = slice(0x12ea000, 0x1e65e00)
+MANUAL_LOGIN = (
+    (0xcfa746, '01', '00'), (0xfadf3d, '0f8439020000', 'e93a02000090'),
+    (0xfae226, '7422', 'eb22'), (0xcfc286, '04', '0c'), (0xcfc28d, '08', '80'),
+    (0xd0552b, '08', '80'), (0xd056eb, '08', '80'),
+)
+# Image sizes and frame IDs for KR 00967; the crop coordinates come from FxStage.
+RESULT_ATLASES = {
+    12: ((988, 16), (63, 64, *range(96, 109))),
+    9: ((1010, 12), (49, *range(138, 154), 219)),
+}
+# None retains the exact KR pixels in that frame's crop.
+RESULT_LABELS = {
+    'vi': {
+        12: ('THUA!!', 'HÒA!!', 'THƯỞNG ĐẤU', 'THƯỞNG ĐẤU', 'SỰ KIỆN', 'EXP',
+             'VÀNG', 'VIP', 'VIP', 'PHÒNG VIP', 'PHÒNG VIP', 'HỖ TRỢ', 'HỖ TRỢ', 'BB', 'BB'),
+        9: (None, '+100% NET', '2X VÀNG TIỆM', 'ĐẤU', 'SỰ KIỆN', 'EXP', 'VÀNG',
+            'VÉ VIP', 'PHÒNG VIP', 'QUÀ VIP', 'BB', 'ĐIỂM G', 'TÂN THỦ',
+            'HẠ ĐỘI TR.', 'NHIỆM VỤ+', 'THÚ', 'GÀ CON', None),
+    },
+    'en': {
+        12: (None, None, 'BATTLE', 'BATTLE', 'EVENT', 'EXP', 'LUCCI', 'VIP', 'VIP',
+             'VIP RM', 'VIP RM', 'PITY', 'PITY', 'BB', 'BB'),
+        9: (None, '+100% PC', '2X LUCCI PC', 'BATTLE', 'EVENT', 'EXP', 'LUCCI',
+            'VIP PASS', 'VIP RM', 'VIP PITY', 'BB', 'GUILD PT', 'NEWBIE',
+            'CAPTAIN KO', 'MISSION+', 'PET', 'CHICK', None),
+    },
+}
 
 
 def command(*args, cwd=None):
@@ -118,7 +152,99 @@ def merge_images(authoritative, fallbacks, out):
     return dict(source_files=len(files), fallback_entries=sorted({image_entry(p) for p in added}))
 
 
-def render_images(polish, art, kr, vn, scratch):
+def read_result_atlases(i16, blob):
+    from PIL import Image
+
+    sprite = i16.parse(blob)
+    sheets, cells = {}, {}
+    for sub, ((w, h), frame_ids) in RESULT_ATLASES.items():
+        if tuple(sprite['sizes'][sub]) != (h, w):
+            raise ValueError(f'ResultImg/{sub}: sai kích thước ảnh gốc')
+        frames = {}
+        for frame_id, record in enumerate(sprite['frames']):
+            image_id, *box = struct.unpack_from('<5i', record, 12)
+            if image_id == sub:
+                frames[frame_id] = tuple(box)
+        if tuple(frames) != frame_ids:
+            raise ValueError(f'ResultImg/{sub}: danh sách frame không khớp KR 00967')
+        cells[sub] = list(frames.values())
+        sheets[sub] = Image.frombytes('RGBA', (w, h), i16.decode_image(sprite['images'][sub], w, h)[0])
+    return sprite['frames'], sheets, cells
+
+
+def result_label(text, box, font_at_size, colors):
+    from PIL import Image, ImageDraw, ImageFilter
+
+    x1, _, x2, h = box
+    for size in range(14, 7, -1):
+        font = font_at_size(size)
+        left, top, right, bottom = font.getbbox(text)
+        w, ink_h = right - left + 2, bottom - top + 2
+        # Allow one transparent column inside each crop, outside the one-pixel stroke.
+        if w > x2 - x1 - 2 or ink_h > min(h, 14):
+            continue
+        ink = Image.new('L', (w, ink_h))
+        ImageDraw.Draw(ink).text((1 - left, 1 - top), text, font=font, fill=255)
+        # These KR I16 streams can encode only binary alpha.
+        ink = ink.point(lambda value: 255 if value >= 128 else 0)
+        if not ink.getbbox():
+            break
+        label = Image.new('RGBA', ink.size)
+        label.paste((18, 20, 25, 255), (0, 0, w, ink_h), ink.filter(ImageFilter.MaxFilter(3)))
+        for y in range(ink_h):
+            color = tuple(a + (b - a) * y // (ink_h - 1) for a, b in zip(*colors))
+            row = ink.crop((0, y, w, y + 1))
+            label.paste(color + (255,), (0, y, w, y + 1), row)
+        return label.crop(label.getchannel('A').getbbox())
+    raise ValueError(f'ResultImg: nhãn {text!r} không lọt khung {box}')
+
+
+def validate_result_atlas(image, size, cells, labels, original):
+    if image.size != size:
+        raise ValueError(f'ResultImg: sai kích thước {image.size}, cần {size}')
+    end = 0
+    alpha = image.getchannel('A')
+    for box, text in zip(cells, labels, strict=True):
+        x1, y1, x2, y2 = box
+        if x1 != end or x1 + 2 >= x2 or x2 > size[0] or (y1, y2) != (0, size[1]):
+            raise ValueError(f'ResultImg: khung không khớp atlas: {box}')
+        end = x2
+        if text is None:
+            # Some KR cells already have opaque border pixels; verify their full crop instead.
+            if image.crop(box).tobytes() != original.crop(box).tobytes():
+                raise ValueError(f'ResultImg: pixel KR đã đổi tại {box}')
+        else:
+            for x in (x1, x2 - 1):
+                if alpha.crop((x, y1, x + 1, y2)).getbbox():
+                    raise ValueError(f'ResultImg: alpha tràn biên tại cột {x}, khung {box}')
+        if not alpha.crop((x1 + 1, y1, x2 - 1, y2)).getbbox():
+            raise ValueError(f'ResultImg: ô rỗng tại {box}')
+    if end != size[0]:
+        raise ValueError('ResultImg: khung không phủ hết atlas')
+
+
+def render_result_atlas(original, size, cells, labels, font_at_size):
+    from PIL import Image
+
+    atlas = Image.new('RGBA', size)
+    for box, text in zip(cells, labels, strict=True):
+        if text is None:
+            atlas.paste(original.crop(box), box[:2])
+            continue
+        colors = {
+            'THUA!!': ((245, 248, 252), (110, 117, 130)),
+            'HÒA!!': ((199, 255, 213), (21, 166, 88)),
+        }.get(text, ((255, 252, 224), (255, 188, 72)))
+        label = result_label(text, box, font_at_size, colors)
+        x1, _, x2, h = box
+        atlas.paste(label, (x1 + (x2 - x1 - label.width) // 2, (h - label.height) // 2))
+    validate_result_atlas(atlas, size, cells, labels, original)
+    return atlas
+
+
+def render_images(polish, art, kr, vn, scratch, idf, i16):
+    from PIL import ImageFont
+
     render = scratch / 'art'
     python('-c', '''
 from pathlib import Path
@@ -132,12 +258,23 @@ for lang in ('en', 'vi'):
     art.render_login(kr, font, out, lang)
 art.fix_vi_background(vn, out)
 ''', art / 'tools', kr, vn, render)
-    return {
+    images = {
         lang: merge_images(polish / 'l10n/images' / lang,
                            [render / 'en-drawn'] + ([render / 'vi-drawn'] if lang == 'vi' else []),
                            scratch / f'image-dir-{lang}')
         for lang in LANGS
     }
+    blob = pack_entry(idf, kr / 'FxStage.idd', kr / 'FxStage.idx', RESULT_ENTRY)
+    _, originals, cells = read_result_atlases(i16, blob)
+    fonts = {size: ImageFont.truetype('DejaVuSansCondensed-Bold.ttf', size) for size in range(8, 15)}
+    for lang in LANGS:
+        target = scratch / f'image-dir-{lang}' / 'FxStage' / RESULT_ENTRY
+        target.mkdir(parents=True, exist_ok=True)
+        for sub, (size, _) in RESULT_ATLASES.items():
+            atlas = render_result_atlas(originals[sub], size, cells[sub], RESULT_LABELS[lang][sub],
+                                        fonts.__getitem__)
+            atlas.save(target / f'{sub}.png')
+    return images
 
 
 def read_index(idf, path):
@@ -332,10 +469,122 @@ def verify_oneclick(i16, idf, shared, approved):
             raise ValueError(f'OneClick_Back không giữ frame hoặc alpha gốc: {lang}')
 
 
-def build_exes(pe, catalogs, scratch, result):
+def review_result_atlases(sheets, cells, destination):
+    from PIL import Image, ImageDraw
+
+    width, scale = 260, 4
+    left, top, row_height = 76, 32, 87
+    review = Image.new('RGBA', (left + width * scale + 12, top + 6 * row_height), '#283649')
+    draw = ImageDraw.Draw(review)
+    draw.text((12, 9), 'FxStage/Game/ResultImg   |   x = 0..259   |   4x', fill='white')
+    for sub, boxes in cells.items():
+        for lang, atlases in sheets.items():
+            atlas = atlases[sub]
+            h = atlas.height * scale
+            draw.text((12, top + h // 2), f'{lang} {sub}.png', fill='white')
+            crop = atlas.crop((0, 0, width, atlas.height))
+            review.alpha_composite(crop.resize((width * scale, h), Image.Resampling.NEAREST),
+                                   (left, top))
+            for x, *_ in boxes:
+                if x >= width:
+                    break
+                mark = left + x * scale
+                draw.line((mark, top, mark, top + h + 2), fill='#75a5c1')
+                draw.text((mark + 2, top + h + 3), str(x), fill='#c8dded')
+            top += row_height
+    review.convert('RGB').save(destination)
+
+
+def verify_result_atlases(i16, idf, shared, scratch, result):
+    from PIL import Image
+
+    sheets = {}
+    for lang in ('ko', *LANGS):
+        blob = pack_entry(idf, shared / 'FxStage.idd', shared / lang / 'FxStage.idx', RESULT_ENTRY)
+        frames, atlases, cells = read_result_atlases(i16, blob)
+        if lang == 'ko':
+            kr_frames, kr_cells = frames, cells
+        else:
+            if frames != kr_frames:
+                raise ValueError(f'ResultImg: record frame đã đổi: {lang}')
+            for sub, atlas in atlases.items():
+                validate_result_atlas(atlas, RESULT_ATLASES[sub][0], cells[sub],
+                                      RESULT_LABELS[lang][sub], sheets['ko'][sub])
+                path = scratch / f'image-dir-{lang}' / 'FxStage' / RESULT_ENTRY / f'{sub}.png'
+                with Image.open(path) as expected:
+                    if atlas.tobytes() != expected.convert('RGBA').tobytes():
+                        raise ValueError(f'ResultImg: pixel sau khi đóng pack bị đổi: {lang}/{sub}')
+        sheets[lang] = atlases
+    review = result / 'review-result-atlas-v2.png'
+    review_result_atlases(sheets, kr_cells, review)
+    return dict(status='pass', frame_records='unchanged', redrawn_cell_boundaries='transparent',
+                kr_cells='pixel-identical', review_sha256=player.digest(review))
+
+
+def approved_compatibility(root):
+    shared = None
+    for lang in ('ko', *LANGS):
+        image = (root / lang / 'CA.exe').read_bytes()
+        if lang == 'ko' and hashlib.sha256(image).hexdigest() != APPROVED_EXE_SHA:
+            raise ValueError('CA.exe approved ko không khớp hash pin')
+        pe = pefile.PE(data=image, fast_load=True)
+        l10n, = [sec for sec in pe.sections if sec.Name.rstrip(b'\0') == b'.l10n']
+        if l10n.PointerToRawData != APPROVED_RANGE.stop:
+            raise ValueError(f'CA.exe approved {lang}: dải tương thích không kết thúc trước .l10n')
+        snapshot = 0x1a966fc - pe.OPTIONAL_HEADER.ImageBase
+        if pe.get_data(snapshot, 4) != bytes(4):
+            raise ValueError(f'CA.exe approved {lang}: cờ snapshot chưa được đặt lại')
+        if shared is None:
+            shared = image[APPROVED_RANGE]
+        elif shared != image[APPROVED_RANGE]:
+            raise ValueError(f'CA.exe approved {lang}: dải tương thích khác bản ko')
+    return shared
+
+
+def replace_exe_bytes(image, offset, old, new, label):
+    before, after = map(bytes.fromhex, (old, new))
+    end = offset + len(before)
+    if len(before) != len(after) or image[offset:end] != before:
+        raise ValueError(f'{label}: byte không khớp tại {offset:#x}')
+    image[offset:end] = after
+
+
+def compatible_exe(source, lang, shared):
+    image = bytearray(source)
+    image[APPROVED_RANGE] = shared
+    for offset, old, new in MANUAL_LOGIN:
+        replace_exe_bytes(image, offset, old, new, 'select_manual_login')
+    pre_wait_sha = hashlib.sha256(image).hexdigest()
+    known = native_pe_wait_compat.KNOWN
+    previous = known.get(pre_wait_sha)
+    known[pre_wait_sha] = lang
+    try:
+        patched, receipt = native_pe_wait_compat.patch_bytes(bytes(image), pre_wait_sha)
+    finally:
+        if previous is None:
+            del known[pre_wait_sha]
+        else:
+            known[pre_wait_sha] = previous
+    if lang == 'ko' and hashlib.sha256(patched).hexdigest() != APPROVED_EXE_SHA:
+        raise ValueError('CA.exe ko sau native_pe_wait_compat không khớp hash pin')
+
+    image = bytearray(patched)
+    replace_exe_bytes(image, 0xcfb143, '0f855b090000', '909090909090', 'CP341')
+    pe = pefile.PE(data=patched, fast_load=True)
+    rva = 0x112aab8 - pe.OPTIONAL_HEADER.ImageBase
+    section = pe.get_section_by_rva(rva)
+    if section is None or pe.get_offset_from_rva(rva) != 0xd2aab8:
+        raise ValueError('C4-PLAZA-ASSETS: ánh xạ PE không khớp')
+    replace_exe_bytes(image, 0xd2aab8, 'c780cc67000001000000', 'c780cc67000000000000',
+                      'C4-PLAZA-ASSETS')
+    return bytes(image), receipt['result_sha256']
+
+
+def build_exes(pe, catalogs, scratch, result, approved):
     rebuilt, _ = transform(pe.read_bytes())
     source = scratch / 'CA-r2-stage-social-cmp.exe'
     source.write_bytes(rebuilt)
+    shared = approved_compatibility(approved)
     results = {}
     for lang in ('ko', *LANGS):
         work = scratch / 'pe' / lang
@@ -343,15 +592,18 @@ def build_exes(pe, catalogs, scratch, result):
         python(TOOLS / 'l10n_949x_patch.py', '--src', source, '--out', work, *flags)
         tag = f'-{lang}' if flags else ''
         patch = read_json(work / f'patch{tag}.json')
-        target = result / 'exe' / lang / 'CA.exe'
-        target.parent.mkdir(parents=True)
-        (work / f'CA-r2-l10n-949x{tag}.exe').replace(target)
-        digest = player.digest(target)
+        image = (work / f'CA-r2-l10n-949x{tag}.exe').read_bytes()
+        digest = hashlib.sha256(image).hexdigest()
         literals = patch['exe_literals']
         if digest != patch['exe_sha256'] or (len(literals['strings']), literals['operands_patched']) != (
                 (39, 44) if lang in LANGS else (0, 0)):
             raise ValueError(f'Bản vá exe không đúng số chuỗi hoặc hash: {lang}')
-        results[lang] = dict(sha256=digest, literals=len(literals['strings']),
+        image, wait_sha = compatible_exe(image, lang, shared)
+        target = result / 'exe' / lang / 'CA.exe'
+        target.parent.mkdir(parents=True)
+        target.write_bytes(image)
+        results[lang] = dict(sha256=hashlib.sha256(image).hexdigest(), l10n_sha256=digest,
+                             wait_sha256=wait_sha, literals=len(literals['strings']),
                              operands=literals['operands_patched'])
     return results
 
@@ -368,7 +620,11 @@ def release_base(kr, out):
     (out / 'CALog.log').touch(exist_ok=False)
 
 
-def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts):
+def player_images(lang, counts):
+    return f'pha-d-{sum(counts.values())}' if lang in LANGS else 'kr'
+
+
+def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, cert):
     shared = result / 'shared'
     base = scratch / 'base'
     release_base(kr, base)
@@ -390,24 +646,36 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts):
         languages[lang] = dict(encoding='949x', data=str(data), fonts=str(fonts),
                                executable=pin(result / 'exe' / lang / 'CA.exe'),
                                video=pin(data / 'nm.bik'), index_stage='base' if lang == 'ko' else lang,
-                               images=sum(counts[lang].values()))
-    recipe = scratch / 'player-recipe.json'
-    json_write(recipe, dict(base=str(base), languages=languages,
-                            pack_stages=[dict(language=lang, root=str(stages[lang])) for lang in LANGS]))
-    runtime_recipe = scratch / 'linux-runtime.json'
-    json_write(runtime_recipe, dict(launcher=pin(runtime / 'kr-player'),
-                                    companion=pin(runtime / 'kr-prelogin'), ports=list(player.KR_PORTS)))
-    out = scratch / 'preflight-package'
-    flags = ('--require-release-assets',)
-    build = json.loads(python(TOOLS / 'player_package.py', '--recipe', recipe,
-                              '--out', out, '--linux-runtime', runtime_recipe,
-                              '--oneclick-assets', approved, '--codec-dir', art_tools, *flags))
-    receipt = python(TOOLS / 'player_package.py', '--preflight', out, *flags).strip()
-    match = re.fullmatch(r'PREFLIGHT PASS: .* files=(\d+) ports=(\d+)', receipt)
-    if not match:
-        raise ValueError('Không đọc được biên nhận preflight')
-    return dict(status='pass', require_release_assets=True, layout='linux', files=int(match[1]),
-                ports=int(match[2]), manifest_sha256=build['manifest_sha256'],
+                               images=player_images(lang, counts[lang]))
+    recipe = dict(base=str(base), languages=languages,
+                  pack_stages=[dict(language=lang, root=str(stages[lang])) for lang in LANGS])
+    linux = scratch / 'preflight-linux'
+    windows = scratch / 'preflight-windows'
+    build = player.build(recipe, linux, require_release_assets=True,
+                         oneclick_assets=approved, codec_dir=art_tools)
+    shutil.copytree(linux, windows, copy_function=os.link)
+    manifest_sha = build['manifest_sha256']
+    linux_bin = runtime / 'linux/debug'
+    windows_bin = runtime / 'windows/x86_64-pc-windows-gnu/release'
+    player.linux_runtime(dict(launcher=pin(linux_bin / 'kr-player'),
+                              companion=pin(linux_bin / 'kr-prelogin'), ports=list(player.KR_PORTS)),
+                         linux, manifest_sha)
+    player.windows_runtime(dict(launcher=pin(windows_bin / 'kr-player.exe'),
+                                companion=pin(windows_bin / 'kr-prelogin.exe'), ports=list(player.KR_PORTS),
+                                server='127.0.0.1:3828', prelogin_server='127.0.0.1:3838',
+                                certificate=pin(cert / 'account.der'),
+                                prelogin_certificate=pin(cert / 'prelogin.der')),
+                           windows, manifest_sha)
+    layouts = {}
+    for name, package, write, archive_name in (
+        ('linux', linux, player.write_linux_archive, 'LANBoom-Linux.tar.gz'),
+        ('windows', windows, player.write_windows_installer, 'LANBoom-Windows-Setup.zip'),
+    ):
+        archive = scratch / archive_name
+        receipt = write(package, archive, require_release_assets=True)
+        layouts[name] = dict(files=receipt['files'], ports=receipt['ports'],
+                             archive_sha256=player.digest(archive))
+    return dict(status='pass', require_release_assets=True, layouts=layouts, manifest_sha256=manifest_sha,
                 oneclick_release_png_sha256=player.ONECLICK_PINS,
                 guide_png_sha256={key: row['sha256'] for key, row in build['guide_images'].items()})
 
@@ -445,7 +713,7 @@ def build(out, local, kr, polish, art, vn):
         result.mkdir()
         catalogs, text = prepare_catalogs(polish / 'l10n', scratch)
         print('Ghép lớp sprite dự phòng và ảnh bàn giao', flush=True)
-        images = render_images(polish, art, kr, vn, scratch)
+        images = render_images(polish, art, kr, vn, scratch, idf, i16)
         for lang in LANGS:
             print(f'Dựng UTF-8 và chuyển sang 949x: {lang}', flush=True)
             utf8 = scratch / f'utf8-{lang}'
@@ -478,22 +746,25 @@ def build(out, local, kr, polish, art, vn):
                 raise ValueError(f'{lang}: số sprite sau khi nối không khớp bản dựng')
         ui = verify_ui(idf, kr, result, shared)
         verify_oneclick(i16, idf, shared, approved)
+        result_atlas = verify_result_atlases(i16, idf, shared, scratch, result)
 
         print('Dựng CA.exe và chạy preflight phát hành offline', flush=True)
-        exes = build_exes(pe, catalogs, scratch, result)
+        exes = build_exes(pe, catalogs, scratch, result, local /
+                          'research/codex/l1-vi-login-art-r1/payload-approved-vi/payload/languages')
         fonts = scratch / 'fonts'
         fonts.mkdir()
         for name in ('CxUni', 'CxUniBold', 'CxUniGulim', 'CxUniGulimBold'):
             folder = local / 'fonts-949x' if 'Gulim' in name else proof / 'media/vi/fonts'
             path = folder / f'{name}.fft'
             (fonts / path.name).symlink_to(path.resolve(strict=True))
-        release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build/linux/debug',
-                            art / 'tools', approved, counts)
-        summary = dict(schema='kre-pha-d-d1-d2-l10n-pack-v1', task='p482', source='emu_choice',
-                       status='confirmed', scope='D1 and static D2 only; D3 pending',
+        release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
+                            art / 'tools', approved, counts,
+                            local / 'research/codex/m8-internet-package/lab-r3/payload')
+        summary = dict(schema='kre-pha-d-d1-d2-l10n-pack-v1', task='p485b', source='emu_choice',
+                       status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,
-                                       pe_compare_sha256=OUTPUT_SHA),
+                                       pe_compare_sha256=OUTPUT_SHA, approved_ko_sha256=APPROVED_EXE_SHA),
                        catalog_validation=validation, codec_selftest='pass', text=text, images=images,
                        shared=dict(share_report_sha256=player.digest(report_path),
                                    idd_sha256={p.name: player.digest(p) for p in sorted(shared.glob('*.idd'))},
@@ -501,7 +772,7 @@ def build(out, local, kr, polish, art, vn):
                                    index_and_entry_roundtrip='pass'),
                        ui_text_limits=dict(status='pass', limits=codec.UI_TEXT_LIMITS, lengths_949x=ui),
                        exe=exes, fonts_sha256={f.name: player.digest(f) for f in sorted(fonts.iterdir())},
-                       oneclick_shared='pass', preflight=release,
+                       oneclick_shared='pass', result_atlas=result_atlas, preflight=release,
                        cleanup_bytes=sum(f.stat().st_size for f in scratch.rglob('*')
                                          if f.is_file() and not f.is_symlink()
                                          and not f.is_relative_to(result)))
@@ -513,6 +784,7 @@ def build(out, local, kr, polish, art, vn):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
@@ -524,7 +796,7 @@ def main():
     boom = checkout.parent.parent
     try:
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
-                        boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
+                        args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
                         boom / 'clients/vn-116')
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])

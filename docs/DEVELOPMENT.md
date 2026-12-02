@@ -37,9 +37,9 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Pha C (`C0..C6`) đã đạt 100% trong phạm vi đã chốt** (`#1051`–`#1054`). Xem [bảng theo dõi](FULL_GAME_TRACKER.md) để phân biệt phần kiểm trên Wine và phần kiểm tự động.
 
-**Pha D:** D1 đã ghép bộ `949x`. [Hồ sơ r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) ghi hai cặp `vi/en` và `vi/ko` qua Plaza và hoàn tất `Tomb12` với 0 ngắt bất thường khi tắt probe B4. Pha D còn lỗi sprite Result `vi/en` và giới hạn khi bật probe B4 cùng Plaza.
+**Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** Bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) dùng chung recipe `CA.exe` cho Windows và Wine, qua preflight cả hai gói. [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) chạy nguyên binary v3 trên Wine: cả hai cặp qua Plaza với B4 bật, hoàn tất `Tomb12` và hiện nhãn Result sạch.
 
-**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive và bài S1 offline trong Docker. [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md) xác minh cài Windows 10 bằng token thường từ đường dẫn Unicode và mở launcher Linux ELF. Client Việt thoát với `0xC0000005` trước 1P, nên chưa nghiệm thu trận O1 chéo. Gỡ cài xóa đủ bốn mục đã kiểm nhưng trả mã 1. Ma trận VM còn lại, 4G/CGNAT thật và chữ ký, SmartScreen/AV vẫn theo [Bảng điều hành](PLAN.md#dashboard).
+**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive và bài S1 offline trong Docker. [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md) xác minh cài Windows 10 bằng token thường từ đường dẫn Unicode và mở launcher Linux ELF. `p485b` cập nhật client, sửa import cô lập Linux và kiểm chuỗi `images`. Batch gỡ cài chuyển sang thư mục tạm trước khi xóa LANBoom và trả mã PowerShell. Còn chạy lại trên Windows với gói v3 để xác nhận mã 0 và trận O1 chéo; các phép kiểm E4/E5 khác theo [Bảng điều hành](PLAN.md#dashboard).
 
 ## Bắt đầu
 

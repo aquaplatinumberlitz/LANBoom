@@ -1,11 +1,11 @@
 {
   "schema": "kre-checkpoints-v2",
-  "last_id": "CP406",
-  "completed_count": 406,
+  "last_id": "CP407",
+  "completed_count": 407,
   "audit_interval": null,
   "last_periodic_audit": 256,
   "next_periodic_audit": null,
-  "last_manual_audit": "AUD153",
+  "last_manual_audit": "AUD154",
   "audits": [
     {
       "id": "AUD001",
@@ -783,6 +783,11 @@
       "id": "AUD153",
       "path": "docs/evidence/checkpoints/audits/AUD153.json",
       "sha256": "c30c52e2c88babc0781f08e27866b95cc5a7d494e4fd1000e8568fa42e1cd2b8"
+    },
+    {
+      "id": "AUD154",
+      "path": "docs/evidence/checkpoints/audits/AUD154.json",
+      "sha256": "eb7554ecb18404acc944b3a8a48e4951fe29cca9b8ba964047c2d224617934cc"
     }
   ],
   "task_states": [
@@ -4570,6 +4575,14 @@
       "path": "docs/evidence/checkpoints/records/CP406.json",
       "bytes": 6306,
       "sha256": "9ce25fbd5a347af951ab07321ed55c900028bdef20047b3fa74bd90c04108415"
+    },
+    {
+      "id": "CP407",
+      "lifecycle": "complete",
+      "recorded_utc": "2026-12-02T11:02:38Z",
+      "path": "docs/evidence/checkpoints/records/CP407.json",
+      "bytes": 9995,
+      "sha256": "7a2b2546d96162a3cac626875bffacbe3297f329db97fa1d8849f4a3080621d0"
     }
   ],
   "audit_policy": {
