@@ -207,21 +207,8 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE((extracted / name).stat().st_mode), 0o755, name)
         self.assertEqual((extracted / 'data/wine/lib/wine.so').read_bytes(), library.read_bytes())
 
-    def test_linux_runtime_rejects_wrong_launcher_or_companion_architecture(self):
-        output = self.root / 'linux'
-        summary = build(self.recipe, output, self.no_art)
-        good, bad = (self.root / name for name in ('good', 'bad'))
-        good.write_bytes(fake_elf())
-        recipe = dict(launcher=file_pin(good), companion=file_pin(good), ports=list(KR_PORTS))
-        for key, elf in (('launcher', fake_elf(32, 3)), ('companion', fake_elf(machine=183))):
-            bad.write_bytes(elf)
-            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'ELF64 x86-64'):
-                linux_runtime(recipe | {key: file_pin(bad)}, output, summary['manifest_sha256'])
-            self.assertFalse((output / 'LANBoom').exists())
-
-    def test_full_game_friends_packages_standard_unlock_all_catalog_without_schema_changes(self):
+    def unlock_all_fixture(self):
         import kr_f4_catalog_export as f4
-        from rust_package_runtime import FRIENDS_SANDBOX_PROFILE, verify
         from test_kr_pack_install import fake_game, fake_pair, string
 
         game = self.root / 'game'
@@ -239,7 +226,50 @@ class PackageTests(unittest.TestCase):
         pins = {path.name: digest(path) for path in game.iterdir()}
         f4_pins = {name: pins[name] for name in f4.F4_PACK_SHA256}
         standard = f4.load_json(f4.STANDARD) | {'consumables': {}}
+        return pins, f4_pins, standard
 
+    def test_linux_unlock_all_profile_mode_survives_archive_and_preflight(self):
+        import kr_f4_catalog_export as f4
+        from rust_package_runtime import FRIENDS_SANDBOX_PROFILE, verify
+
+        pins, f4_pins, standard = self.unlock_all_fixture()
+        recipe = self.friends_recipe('full-game', linux=True)
+        output = self.root / 'linux-unlock-all'
+        manifest = build(self.recipe, output, self.no_art)['manifest_sha256']
+        with (patch('kr_pack_export.PACK_SHA256', pins), patch.object(f4, 'F4_PACK_SHA256', f4_pins),
+              patch.object(f4, 'load_json', return_value=standard)):
+            linux_runtime(recipe | {'friends_unlock_all': True}, output, manifest)
+        profile = Path('data/friends-server') / FRIENDS_SANDBOX_PROFILE
+        self.assertEqual(stat.S_IMODE((output / profile).stat().st_mode), 0o400)
+        self.assertEqual(preflight(output)['manifest_sha256'], manifest)
+        archive = self.root / 'LANBoom-Linux-unlock-all.tar.gz'
+        extracted = self.root / 'Thư mục Linux Tiếng Việt'
+        write_linux_archive(output, archive)
+        with tarfile.open(archive) as tar:
+            tar.extractall(extracted, filter='fully_trusted')
+        self.assertEqual(stat.S_IMODE((extracted / profile).stat().st_mode), 0o400)
+        self.assertEqual(preflight(extracted)['manifest_sha256'], manifest)
+        selected = verify(extracted / profile.parent,
+                          digest(extracted / profile.parent / 'manifest.json'), check_modes=True)
+        self.assertIs(selected['friends_unlock_all'], True)
+
+    def test_linux_runtime_rejects_wrong_launcher_or_companion_architecture(self):
+        output = self.root / 'linux'
+        summary = build(self.recipe, output, self.no_art)
+        good, bad = (self.root / name for name in ('good', 'bad'))
+        good.write_bytes(fake_elf())
+        recipe = dict(launcher=file_pin(good), companion=file_pin(good), ports=list(KR_PORTS))
+        for key, elf in (('launcher', fake_elf(32, 3)), ('companion', fake_elf(machine=183))):
+            bad.write_bytes(elf)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'ELF64 x86-64'):
+                linux_runtime(recipe | {key: file_pin(bad)}, output, summary['manifest_sha256'])
+            self.assertFalse((output / 'LANBoom').exists())
+
+    def test_full_game_friends_packages_standard_unlock_all_catalog_without_schema_changes(self):
+        import kr_f4_catalog_export as f4
+        from rust_package_runtime import FRIENDS_SANDBOX_PROFILE, verify
+
+        pins, f4_pins, standard = self.unlock_all_fixture()
         recipe = self.friends_recipe('full-game')
         original = Path(recipe['friends']['package'])
         output = self.root / 'windows'

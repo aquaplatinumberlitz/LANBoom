@@ -39,7 +39,7 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Pha D:** D1 đã ghép bộ `949x`. [Hồ sơ r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) ghi hai cặp `vi/en` và `vi/ko` qua Plaza và hoàn tất `Tomb12` với 0 ngắt bất thường khi tắt probe B4. Pha D còn lỗi sprite Result `vi/en` và giới hạn khi bật probe B4 cùng Plaza.
 
-**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive, SHA-256, đường dẫn Unicode và bài S1 offline trong Docker. Ma trận VM Windows/Linux sạch, 4G/CGNAT thật, cùng chữ ký/SmartScreen/AV vẫn theo [Bảng điều hành](PLAN.md#dashboard).
+**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive và bài S1 offline trong Docker. [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md) xác minh cài Windows 10 bằng token thường từ đường dẫn Unicode và mở launcher Linux ELF. Client Việt thoát với `0xC0000005` trước 1P, nên chưa nghiệm thu trận O1 chéo. Gỡ cài xóa đủ bốn mục đã kiểm nhưng trả mã 1. Ma trận VM còn lại, 4G/CGNAT thật và chữ ký, SmartScreen/AV vẫn theo [Bảng điều hành](PLAN.md#dashboard).
 
 ## Bắt đầu
 
