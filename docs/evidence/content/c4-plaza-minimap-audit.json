@@ -1,0 +1,64 @@
+{
+  "id": "C4-PLAZA-ASSETS",
+  "source": "kr_static",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "CA.exe_sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e",
+  "packs": [
+    {"pack": "CharTE", "entries": 20744, "idx_sha256": "9095e77f111420b6ca7a65ba93326c1e9e2a20cb52ba051b7a6a0f753beea13e", "idd_bytes": 368661975},
+    {"pack": "EmoTE", "entries": 10040, "idx_sha256": "ae2702ae84fc9733013bdc1b7cb883cc6f4194e80684fb6593771f8c7153aa4c", "idd_bytes": 275290407},
+    {"pack": "FxAsset", "entries": 11, "idx_sha256": "44a55df7ccae641afe3cd7211fb37905c285af47adc1d27af892db34551fbd22", "idd_bytes": 155592},
+    {"pack": "FxCharacter", "entries": 3571, "idx_sha256": "39dca93599a06129c60e4ceb1f2dfb9e79dd7b6910c53dffe44193b19119b3c1", "idd_bytes": 40454613},
+    {"pack": "FxContents", "entries": 873, "idx_sha256": "56ded9cd49079a528abed3b9d9fa7182a1ddb2b63648a835c22134850af52886", "idd_bytes": 59759874},
+    {"pack": "FxDesktop", "entries": 2077, "idx_sha256": "92b7f8b91aa926c29bef0b3af0dff7cdf79c38df96bc5ae87f5c6c44c474ee0c", "idd_bytes": 54003285, "idd_sha256": "fcc57c2cacc9f037ad6dda913d9ae7a2934f7a039d797bee5058c262b3334ccb"},
+    {"pack": "FxHiddenCatch", "entries": 303, "idx_sha256": "3d6dccf3abe4dac92dce528d259666198d34d7b660e5a5c3ab9cc5b595ef6bfe", "idd_bytes": 40554490},
+    {"pack": "FxMap", "entries": 3033, "idx_sha256": "30fd16b63d13a4a474daeeae611cbd2329077fdc6d3c5846cd8d2ed02d490b9b", "idd_bytes": 55897232, "idd_sha256": "9ce6da28ec24901ee489bdffd024eaf93314e1194fe735bb97e1d2bdd2dd7222"},
+    {"pack": "FxMonster", "entries": 1403, "idx_sha256": "9522083b51eac71fe7edd6ac61bbf882118fcb8f0643f44c63999c8c814f7dba", "idd_bytes": 79552572},
+    {"pack": "FxSound", "entries": 797, "idx_sha256": "ad7172b1feab63ec9338bc5edf28b57ec011cc57a491bce5eecb3b660e512d77", "idd_bytes": 155724894},
+    {"pack": "FxStage", "entries": 1274, "idx_sha256": "4544d8d29a6b344cdd5a85773f20fed7a9aac4a1307d523749ff5b6af48bda46", "idd_bytes": 64117525},
+    {"pack": "FxTile", "entries": 3248, "idx_sha256": "14f62d1bd283829cad5ee00d3c35f92696e949f2b283daecc8f8853c3050d361", "idd_bytes": 84986763},
+    {"pack": "fx", "entries": 4093, "idx_sha256": "bcf921cc1be51f1cbda081fa0077ea02cdb94a591c714253a3230b4447dc1ae5", "idd_bytes": 87822170}
+  ],
+  "assets": [
+    {"name": "Square/SQ_MiniMap", "matches": []},
+    {"name": "Square/SQ_MiniMapLine", "matches": []},
+    {"name": "Square/SQ_MiniMapUserView", "matches": []},
+    {"name": "Square/SQ_MiniMapIconMy", "matches": []},
+    {"name": "Square/SQ_MiniMapIconCouple", "matches": []},
+    {"name": "Square/SQ_MiniMapIconObject", "matches": []},
+    {"name": "Square/SQ_BtMiniMap00", "matches": []},
+    {"name": "Square/SQ_BtMiniMap01", "matches": []},
+    {"name": "Map/Square01", "matches": [{"pack": "FxMap", "entry": "Map/Square01", "bytes": 16114, "decoded_sha256": "271b5301b7b83bc04005904aebeed22695bac91f0f89a054ac529b9acb937f39"}]},
+    {"name": "Etc/Square01_mm", "matches": [{"pack": "FxMap", "entry": "Etc/Square01_mm", "bytes": 14582, "decoded_sha256": "5303acccd677e8d872e7c60c8ad6777e558c221df799fde6ae56d2d79961104f"}]},
+    {"name": "Theme/Square", "matches": [{"pack": "FxMap", "entry": "Theme/Square", "bytes": 454, "decoded_sha256": "f98d8386dbe44b7b6c73c4cb43be35b3490ec7f7e0ff19c341ea5b07efc1ade0"}]},
+    {"name": "Map/LobbySquare01", "matches": [{"pack": "FxMap", "entry": "Map/LobbySquare01", "bytes": 23279, "decoded_sha256": "1ba261bd6849b09a5340d48cb2fcc1de791da17f3c15a7c131c92ec893d34304"}]},
+    {"name": "Etc/LobbySquare01_mm", "matches": [{"pack": "FxMap", "entry": "Etc/LobbySquare01_mm", "bytes": 37030, "decoded_sha256": "59606a54fef337ff0725e50f7f996914aa528be84889dbe09018d0f433fcc915"}]}
+  ],
+  "kr-full.exe_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+  "resources": [
+    {"index": 6644, "offset": "0x67D0", "key": "ITE_SQUARE_SQ_MINIMAP", "key_va": "0x171F988", "path": "Square/SQ_MiniMap", "path_va": "0x171F974", "register_va": "0x88C0F7", "lookup_va": "0x112A0D3", "store_va": "0x112A0DB"},
+    {"index": 6645, "offset": "0x67D4", "key": "ITE_SQUARE_SQ_MINIMAPLINE", "key_va": "0x171F9B8", "path": "Square/SQ_MiniMapLine", "path_va": "0x171F9A0", "register_va": "0x88C12D", "lookup_va": "0x112A0F3", "store_va": "0x112A0FB"},
+    {"index": 6646, "offset": "0x67D8", "key": "ITE_SQUARE_SQ_MINIMAPUSERVIEW", "key_va": "0x171F9F0", "path": "Square/SQ_MiniMapUserView", "path_va": "0x171F9D4", "register_va": "0x88C163", "lookup_va": "0x112A113", "store_va": "0x112A11B"},
+    {"index": 6647, "offset": "0x67DC", "key": "ITE_SQUARE_SQ_MINIMAPICONMY", "key_va": "0x171FA28", "path": "Square/SQ_MiniMapIconMy", "path_va": "0x171FA10", "register_va": "0x88C199", "lookup_va": "0x112A133", "store_va": "0x112A13B"},
+    {"index": 6648, "offset": "0x67E0", "key": "ITE_SQUARE_SQ_MINIMAPICONCOUPLE", "key_va": "0x171FA60", "path": "Square/SQ_MiniMapIconCouple", "path_va": "0x171FA44", "register_va": "0x88C1CF", "lookup_va": "0x112A153", "store_va": "0x112A15B"},
+    {"index": 6649, "offset": "0x67E4", "key": "ITE_SQUARE_SQ_MINIMAPICONOBJECT", "key_va": "0x171FA9C", "path": "Square/SQ_MiniMapIconObject", "path_va": "0x171FA80", "register_va": "0x88C205", "lookup_va": "0x112A173", "store_va": "0x112A17B"}
+  ],
+  "pe": {
+    "image_base": "0x400000",
+    "packed_va_file_backed": false,
+    "initializer": {"stage_vtable": "0x178BB08", "slot": "0xB0", "target": "0x11298C0", "call": "0x1129995", "helper": "0x112A0A0"},
+    "sprite_lookup": {"wrapper": "0x1219880", "vtable": "0x17903EC", "slot": "0xC", "target": "0x12197A0", "path_lookup": "0x880620"},
+    "map_load": {"opcode": 495, "reader": "0x112EAB0", "call": "0x112EB39", "target": "0x112A920", "show_flag_offset": "0x67CC", "set_flag": "0x112AAB8"},
+    "draw": {"stage_vtable": "0x178BB08", "slot": "0xC0", "target": "0x112B280", "call": "0x112B30D", "helper": "0x112B6B0", "gate": "0x112B6BF", "object_load": "0x112B746", "couple_load": "0x112BAB4", "own_load": "0x112BCBE", "null_read": "0x112BCC4"}
+  },
+  "historical_context": {
+    "source": "kr_runtime",
+    "r45-c4-plaza-v8": {"overlay_report": "Tomb12/plaza-art-overlay-A.json", "overlay_sha256": "e133c7affe6ff124b5b76302d47c3048cb134efb74232e45143a3bb976013a06", "exception_log": "Tomb12/native-A.log", "exception_log_sha256": "6c63945fa14c7f91ce422ddeb1125b59d5af4c55a8a504f5cd5c1cd2e6cd0b2f", "overlay_base_idd_sha256": "515d5a90cf4a615478be5a3bfa8d97dc72e33bf60d913a75a54b7509a82ec9ea", "limit": "Overlay VN đã được ghi vào pack bản sao, chưa chứng minh client nạp từng entry."},
+    "r45-c4-plaza-v17": {"checkpoint": "CP406", "flag_override_report": "Tomb12/plaza-minimap-patch-A.json", "flag_override_sha256": "ee4941e084bf88c99725c9f6203db8dba670c31a2801169d8c2cd02fd2bb0b6d", "opcodes_in_CP406_WIRE": {"c2s": [638, 641, 647], "s2c": [495]}, "limit": "Lượt đạt tắt nhánh vẽ minimap; không nghiệm thu minimap."}
+  },
+  "scope_limits": [
+    "Đối chiếu tên entry trong các pack ở cấp gốc; không kết luận về asset ngoài bộ client được quét.",
+    "Chưa biết vì sao lookup vẫn trả null trên bản sao đã ghép sprite VN.",
+    "Không đo runtime mới, không kiểm điều kiện writer 654 và không đổi contract gói tin."
+  ]
+}

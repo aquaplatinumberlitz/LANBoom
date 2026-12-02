@@ -1,12 +1,15 @@
 //! O1 discovery and admission. DNS-SD supplies only an untrusted local hint;
 //! the code commits to the full node key verified by the iroh handshake.
-use crate::{Connection, Endpoint, EndpointAddr, EndpointId, Invite, RelayMode, RelayUrl};
+use crate::{
+    Connection, DirectRoomInvite, Endpoint, EndpointAddr, EndpointId, Invite, RelayMode, RelayUrl,
+    code::is_routable_lan_ipv4,
+};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     io,
-    net::{Ipv4Addr, SocketAddr},
+    net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket},
     time::Duration,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -17,6 +20,16 @@ const ROOM_CODE: usize = 24;
 const MAX_NAME: usize = 64;
 const TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Ask the OS which IPv4 source it would use. UDP connect sends no packet.
+pub fn primary_lan_ipv4() -> Option<Ipv4Addr> {
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    match socket.local_addr().ok()? {
+        SocketAddr::V4(addr) if is_routable_lan_ipv4(*addr.ip()) => Some(*addr.ip()),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Route {
     pub node: EndpointId,
@@ -25,6 +38,37 @@ pub struct Route {
 }
 
 impl Route {
+    pub fn from_direct_invite(invite: &DirectRoomInvite) -> Self {
+        Self {
+            node: invite.node,
+            addresses: vec![SocketAddr::V4(invite.addr)],
+            relay: None,
+        }
+    }
+
+    /// Build a shareable hint. For a loopback route, the endpoint must also
+    /// listen on the selected LAN address for the hint to be reachable.
+    pub fn direct_invite(&self) -> Option<DirectRoomInvite> {
+        self.direct_invite_with(primary_lan_ipv4)
+    }
+
+    fn direct_invite_with(
+        &self,
+        primary: impl FnOnce() -> Option<Ipv4Addr>,
+    ) -> Option<DirectRoomInvite> {
+        let invite = self.addresses.iter().find_map(|addr| match addr {
+            SocketAddr::V4(addr) => DirectRoomInvite::new(self.node, *addr).ok(),
+            SocketAddr::V6(_) => None,
+        });
+        invite.or_else(|| {
+            let first = self.addresses.first()?;
+            if first.port() == 0 || !self.addresses.iter().all(|addr| addr.ip().is_loopback()) {
+                return None;
+            }
+            DirectRoomInvite::new(self.node, SocketAddrV4::new(primary()?, first.port())).ok()
+        })
+    }
+
     fn address(&self) -> io::Result<EndpointAddr> {
         if (self.addresses.is_empty() && self.relay.is_none())
             || self.addresses.len() > 16
@@ -284,4 +328,55 @@ pub async fn admit(
     })
     .await
     .map_err(|_| io::Error::other("room admission deadline"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_invite_prefers_the_first_usable_ipv4() {
+        let route = Route {
+            node: crate::SecretKey::generate().public(),
+            addresses: [
+                "[::1]:111",
+                "127.0.0.1:222",
+                "192.0.2.2:0",
+                "169.254.3.4:333",
+                "192.0.2.2:444",
+            ]
+            .map(|addr| addr.parse().unwrap())
+            .into(),
+            relay: Some("https://example.com".parse().unwrap()),
+        };
+        let direct = route.direct_invite().unwrap();
+        assert_eq!(direct.addr.to_string(), "169.254.3.4:333");
+        let direct_route = Route::from_direct_invite(&direct);
+        assert_eq!(direct_route.node, route.node);
+        assert_eq!(direct_route.addresses, [SocketAddr::V4(direct.addr)]);
+        assert!(direct_route.relay.is_none());
+    }
+
+    #[test]
+    fn direct_invite_uses_primary_ipv4_with_first_loopback_port() {
+        let mut route = Route {
+            node: crate::SecretKey::generate().public(),
+            addresses: [
+                "127.0.0.1:111".parse().unwrap(),
+                "127.0.0.2:222".parse().unwrap(),
+            ]
+            .into(),
+            relay: None,
+        };
+        let ip = Ipv4Addr::new(192, 0, 2, 42);
+        assert_eq!(
+            route.direct_invite_with(|| Some(ip)).unwrap().addr,
+            SocketAddrV4::new(ip, 111)
+        );
+        assert!(route.direct_invite_with(|| None).is_none());
+        route.addresses.push("0.0.0.0:333".parse().unwrap());
+        assert!(route.direct_invite_with(|| Some(ip)).is_none());
+        route.addresses.clear();
+        assert!(route.direct_invite().is_none());
+    }
 }

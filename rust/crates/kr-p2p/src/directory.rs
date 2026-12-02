@@ -1,6 +1,9 @@
 //! Short-code rendezvous over configured Nostr mailboxes. The mailbox sees
 //! only an index, ephemeral signing key and ciphertext; no LAN addresses.
-use crate::{Endpoint, EndpointId, Invite, RelayMode, RelayUrl, room::Route};
+use crate::{
+    CodeError, DirectRoomInvite, Endpoint, EndpointId, Invite, RelayMode, RelayUrl,
+    room::{Discovery, Route},
+};
 use data_encoding::{BASE64URL_NOPAD, HEXLOWER};
 use nostr_sdk::prelude::*;
 use ring::{
@@ -19,6 +22,14 @@ const TTL: u64 = 120;
 const LIMIT: usize = 2048;
 const CONNECT: Duration = Duration::from_secs(3);
 const LOOKUP: Duration = Duration::from_secs(4);
+const LAN_LOOKUP: Duration = Duration::from_secs(2);
+
+pub const DEFAULT_RELAYS: [&str; 4] = [
+    "wss://relay.damus.io",
+    "wss://nostr.mom",
+    "wss://nos.lol",
+    "wss://relay.primal.net",
+];
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -107,22 +118,62 @@ fn open(code: &Invite, encrypted: &str, now: u64) -> io::Result<Route> {
     })
 }
 
-async fn client(relays: &[String]) -> io::Result<Client> {
-    if relays.is_empty()
-        || relays.len() > 4
-        || relays
-            .iter()
-            .any(|url| !url.starts_with("wss://") || url.len() > 256)
-    {
+async fn client_with_relays(relays: &[String]) -> io::Result<Client> {
+    if relays.len() > DEFAULT_RELAYS.len() {
         return Err(io::Error::other("O1 directory relays"));
     }
     let client = Client::new(Keys::generate());
-    for url in relays {
-        client.add_relay(url).await.map_err(io::Error::other)?;
+    let mut added = false;
+    for url in relays
+        .iter()
+        .filter(|url| url.starts_with("wss://") && url.len() <= 256)
+    {
+        if let Ok(true) = client.add_relay(url).await {
+            added = true;
+        }
     }
+    if !added {
+        return Err(io::Error::other("O1 directory has no usable relay"));
+    }
+    Ok(client)
+}
+
+async fn client(relays: &[String]) -> io::Result<Client> {
+    let client = client_with_relays(relays).await?;
     client.connect().await;
     client.wait_for_connection(CONNECT).await;
     Ok(client)
+}
+
+/// Parse only O1 room codes. The inner error contains a valid direct invite.
+pub fn parse_room_or_direct(input: &str) -> Result<Result<Invite, DirectRoomInvite>, CodeError> {
+    if input.trim_start().starts_with("O1D-") {
+        return input.parse().map(Err);
+    }
+    match input.parse()? {
+        room @ Invite::Room(_) => Ok(Ok(room)),
+        Invite::Server { .. } => Err(CodeError::Format),
+    }
+}
+
+/// Resolve a direct hint immediately, or look up a short code on LAN then Nostr.
+pub async fn resolve_any(input: &str, relays: &[String]) -> io::Result<(Invite, Route)> {
+    let code = match parse_room_or_direct(input)
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, err))?
+    {
+        Ok(code) => code,
+        Err(direct) => return Ok((direct.invite(), direct.route())),
+    };
+    if let Ok(discovery) = Discovery::new()
+        && let Ok(routes) = discovery.rooms(LAN_LOOKUP).await
+        && let Some(route) = routes
+            .into_iter()
+            .find(|route| code.matches_node(route.node))
+    {
+        return Ok((code, route));
+    }
+    let route = resolve(&code, relays).await?;
+    Ok((code, route))
 }
 
 pub async fn publish(endpoint: Endpoint, relays: Vec<String>) -> io::Result<()> {
@@ -177,6 +228,64 @@ pub async fn resolve(code: &Invite, relays: &[String]) -> io::Result<Route> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_room_and_direct_codes_but_not_server_codes() {
+        let node = crate::SecretKey::generate().public();
+        let room = Invite::room(node);
+        let direct = DirectRoomInvite::new(node, "192.0.2.42:3210".parse().unwrap()).unwrap();
+        assert_eq!(parse_room_or_direct(&room.to_string()), Ok(Ok(room)));
+        assert_eq!(
+            parse_room_or_direct(&format!("  {direct}\n")),
+            Ok(Err(direct))
+        );
+        assert_eq!(
+            parse_room_or_direct(&Invite::server(node, b"DER").to_string()),
+            Err(CodeError::Format)
+        );
+        assert_eq!(
+            parse_room_or_direct("O1D-2-abc"),
+            Err(CodeError::Version(2))
+        );
+    }
+
+    #[test]
+    fn direct_resolution_is_ready_on_first_poll_without_any_relay() {
+        use std::{
+            future::Future,
+            task::{Context, Poll, Waker},
+        };
+        let node = crate::SecretKey::generate().public();
+        let direct = DirectRoomInvite::new(node, "192.0.2.42:3210".parse().unwrap()).unwrap();
+        let input = direct.to_string();
+        let mut future = std::pin::pin!(resolve_any(&input, &[]));
+        // No Tokio runtime: any DNS-SD or Nostr wait would break this test.
+        let Poll::Ready(Ok((invite, route))) = future
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        else {
+            panic!("direct resolution must return immediately");
+        };
+        assert_eq!(invite, Invite::room(node));
+        assert_eq!(route.addresses, [direct.addr.into()]);
+        assert!(route.relay.is_none());
+    }
+
+    #[tokio::test]
+    async fn relay_preparation_keeps_usable_relays_when_an_add_fails() {
+        let invalid = String::from("wss://[");
+        let valid = String::from("wss://example.com");
+        assert!(
+            client_with_relays(std::slice::from_ref(&invalid))
+                .await
+                .is_err()
+        );
+        assert!(client_with_relays(&[]).await.is_err());
+        let client = client_with_relays(&[invalid, valid.clone(), valid])
+            .await
+            .unwrap();
+        assert_eq!(client.relays().await.len(), 1);
+    }
 
     #[test]
     fn mailbox_hides_node_and_requires_current_room_key_and_routes() {

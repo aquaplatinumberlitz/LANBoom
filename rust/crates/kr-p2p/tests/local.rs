@@ -1,4 +1,7 @@
-use kr_p2p::{CodeError, EndpointAddr, Invite, MAX_GAME_PACKET, RelayMode, SecretKey};
+use kr_p2p::{
+    CodeError, DirectRoomInvite, EndpointAddr, Invite, MAX_GAME_PACKET, RelayMode, SecretKey,
+    room::{self, Route},
+};
 use std::{io, time::Duration};
 use tokio::{net::UdpSocket, time::timeout};
 
@@ -57,6 +60,51 @@ async fn udp_pair() -> (UdpSocket, UdpSocket) {
     a.connect(b.local_addr().unwrap()).await.unwrap();
     b.connect(a.local_addr().unwrap()).await.unwrap();
     (a, b)
+}
+
+#[tokio::test]
+async fn direct_room_route_admits_a_peer_over_loopback_without_discovery() {
+    timeout(Duration::from_secs(10), async {
+        let (host, guest) = tokio::join!(local_endpoint(), local_endpoint());
+        let std::net::SocketAddr::V4(addr) = host.bound_sockets()[0] else {
+            panic!("expected a loopback IPv4 bind");
+        };
+        // The route can use loopback locally; exchangeable codes reject it.
+        let direct = DirectRoomInvite {
+            node: host.id(),
+            addr,
+        };
+        let invite = direct.invite();
+        let route = Route::from_direct_invite(&direct);
+        let package = [42; 32];
+        let accept = async {
+            let connection = kr_p2p::accept(&host, guest.id()).await.unwrap();
+            let name = room::admit(&connection, host.id(), package, |name| name == "GuestOne")
+                .await
+                .unwrap();
+            assert_eq!(name, "GuestOne");
+            connection
+        };
+        let (incoming, outgoing) = tokio::join!(
+            accept,
+            room::join(&guest, &invite, &route, package, "GuestOne"),
+        );
+        let outgoing = outgoing.unwrap();
+        assert_eq!(outgoing.remote_id(), host.id());
+        assert!(
+            outgoing
+                .paths()
+                .iter()
+                .any(|path| path.is_ip() && path.is_selected())
+        );
+        outgoing
+            .send_datagram(b"direct room".to_vec().into())
+            .unwrap();
+        assert_eq!(&incoming.read_datagram().await.unwrap()[..], b"direct room");
+        tokio::join!(host.close(), guest.close());
+    })
+    .await
+    .expect("direct room deadline");
 }
 
 #[tokio::test]
