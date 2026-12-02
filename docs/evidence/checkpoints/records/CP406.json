@@ -1,0 +1,53 @@
+{
+  "id": "CP406",
+  "previous": "CP405",
+  "lifecycle": "complete",
+  "recorded_utc": "2026-12-02T00:24:18Z",
+  "owner": "Codex",
+  "reviewer": "waived",
+  "question": "Hai client KR 00967 có thể đi vào Square01, tương tác, quay lại sảnh và chơi Tomb12 trên cùng kết nối chính không?",
+  "scope": "p476c, PR #1053; Wine cô lập outbound. Bản sao client tắt minimap ở 0x112AAB8, không đổi transport. Không kiểm server Nexon hoặc toàn bộ nhóm C4.",
+  "context_commit": "02038cef69bd14e58b706447043dcf681e8d389b",
+  "artifacts": [
+    {"name": "kr-full.exe KR 00967", "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b"},
+    {"name": "CA.exe bản sao nghiệm thu", "sha256": "8a4a4b669eed0254ac41e8a8b21a2f9d1f85873d122da826b233f1b0b62ec2e8"},
+    {"name": "kr-service", "sha256": "2fb457cef1fb905ca521a4d35c514d340985bafed60e99bf849f7aa6d80cc286"},
+    {"name": "kr-admin", "sha256": "6a74b566aa5b33a326e212918572a1031b5269fcfc6ed9ff17606dc4550a1bb9"},
+    {"name": "kr-prelogin", "sha256": "b31d94a58a1f70d8b31dcee7545df64a2e8a3b6b5cb4aa32f29142757805cb4d"},
+    {"name": "kr-launch-identity", "sha256": "dab3690848740c802c498e728fe256ea98f5dc01aa40028c020d7e885cd26273"}
+  ],
+  "locators": ["docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md", "local/runs/f2f3-wine-probe/r45-c4-plaza-v17", "CA.exe 0x13AED40, 0xD68D7D, 0x1128C7C, 0x112E4F0, 0x112BCC4"],
+  "recipe": "C4_HIDE_MINIMAP_ASSET_GAP=1 python3 local/runs/f2f3-wine-probe/run_probe.py --maps Tomb12:35,Cookie07:14 --only-first --skip-map0-select --bin-dir local/cache/kr-bin/f2f3-f4-probe-r47c --enable-b1-room-cosmetics --enable-c1-pet --enable-c4-plaza --diagnostic-identity-strings --subrun r45-c4-plaza-v17",
+  "findings": [
+    {"source": "kr_static", "status": "confirmed", "method": "static", "canonical": "docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md", "summary": "Địa chỉ 535 qua htonl. Consumer 78 bật cờ cho nút Quay lại; writer 653 đóng gói slot/action và x/y trong hai u32.", "limits": "Không khẳng định lịch packet server gốc.", "evidence": ["CP406_PROTO"]},
+    {"source": "kr_runtime", "status": "confirmed", "method": "runtime", "canonical": "docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md", "summary": "Hai client nạp Square01, trao đổi vị trí 653 và chat 18; mỗi lượt về sảnh đi qua 79/690 và 86/241/91.", "limits": "Bản sao tắt minimap; không bao gồm bản client chưa vá. Writer 654 có kiểm tự động, chưa được quan sát khi điều khiển Square bằng chuột hoặc phím.", "evidence": ["CP406_WIRE", "CP406_BATCH"]}
+  ],
+  "verification": [
+    {"check": "Hai màn hình theo dõi chuyển động, chat và trở về sảnh; kết thúc Tomb12 bằng loại trừ, cả hai có mặt.", "result": "pass", "limits": "Wine và LAN giả lập, chỉ Tomb12.", "evidence": ["CP406_BATCH"]},
+    {"check": "Format, Clippy, test workspace khóa phụ thuộc và build release.", "result": "pass", "limits": "Test tích hợp kiểm 654, 653, 79, 241 và 91. Hash binary của lượt Wine ở danh sách kèm.", "evidence": ["CP406_SUMS"]}
+  ],
+  "delta": {"added": ["Vòng đời Square01, đồng bộ 653, trả sảnh 241 và 91, rồi hoàn tất Tomb12."], "corrected": ["653 là thông báo vị trí từ input thường; 535 dùng giá trị IPv4 trước htonl."], "superseded": []},
+  "blockers": [],
+  "next_steps": [
+    {"id": "C4-PLAZA-ASSETS", "task": "KRE-C4-PLAZA", "state": "active", "owner": "Codex", "reviewer": "waived", "action": "Xác minh dữ liệu minimap cho bản 00967 và điều kiện gọi writer 654; giữ giới hạn hiện tại."}
+  ],
+  "review": {"status": "waived", "as_of_utc": "2026-12-02T00:24:18Z", "reference": "docs/evidence/checkpoints/review-waiver.json", "scope": "p476c và bằng chứng Wine", "authorization": {"by": "project_owner", "reference": "docs/evidence/checkpoints/review-waiver.json", "reason": "Áp dụng miễn review độc lập theo chỉ đạo đã lưu."}},
+  "docs_sync": [
+    {"path": "docs/DEVELOPMENT.md", "state": "unchanged", "reason": "Không đóng cả nhóm C4."},
+    {"path": "docs/PLAN.md", "state": "updated", "reason": "Ghi đè dòng Wave CF-3."},
+    {"path": "docs/PROTOCOL.md", "state": "unchanged", "reason": "Giới hạn mới ghi trong chương C4 hiện có."},
+    {"path": "docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md", "state": "updated", "reason": "Chốt byte order và vòng đời Square đã đo."},
+    {"path": "docs/RESEARCH.md", "state": "unchanged", "reason": "Phép đo tiếp ở checkpoint, chưa đóng mốc lớn."},
+    {"path": "docs/evidence/checkpoints/records/CP406.json", "state": "updated", "reason": "Pin run và kiểm tra."}
+  ],
+  "evidence": [
+    {"id": "CP406_PROTO", "kind": "repository", "path": "docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md", "bytes": 21919, "sha256": "d1b44ac23ca837a4e8daa94df0459544a8fe1fc23404e2ce31ae38d9a614ff1f"},
+    {"id": "CP406_BATCH", "kind": "local", "path": "local/runs/f2f3-wine-probe/r45-c4-plaza-v17/batch-summary.json", "bytes": 1082, "sha256": "a670daa1fe5f076525b364f0a50d24c0bb89e78dca8b98da3b13412649b85008"},
+    {"id": "CP406_WIRE", "kind": "local", "path": "local/runs/f2f3-wine-probe/r45-c4-plaza-v17/Tomb12/tcp-decoded.jsonl", "bytes": 109760, "sha256": "4853e2e7fd0533eb9207a30953d6a5ed3adf67db0d862fee8b3a2b3ab052d477"},
+    {"id": "CP406_SUMS", "kind": "local", "path": "local/cache/kr-bin/f2f3-f4-probe-r47c/SHA256SUMS", "bytes": 315, "sha256": "fe45a0d8c4f41a8a43eb698d50466fc94f82679c7a2c10af489ec4df9c7e228d"}
+  ],
+  "evidence_runs": [
+    {"run": "local/runs/f2f3-wine-probe/r45-c4-plaza-v17", "path": "local/evidence-manifests/921e241dfc387e23a92fc1205d572d463d7a2b961156dc741dd7f9c455adde93.jsonl", "sha256": "921e241dfc387e23a92fc1205d572d463d7a2b961156dc741dd7f9c455adde93", "bytes": 5591, "count": 25, "files_bytes": 1950753},
+    {"run": "local/runs/f2f3-wine-probe/r45-c4-plaza-v6", "path": "local/evidence-manifests/ef0708e6ddce997f4e47267411f5dd0387b8d028d7e5ec92d73ef6ed3d8cc964.jsonl", "sha256": "ef0708e6ddce997f4e47267411f5dd0387b8d028d7e5ec92d73ef6ed3d8cc964", "bytes": 940, "count": 4, "files_bytes": 771952}
+  ]
+}

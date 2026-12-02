@@ -1,6 +1,6 @@
 # P467 — Đuôi gói quảng trường, danh sách bang hội, cặp đôi và xếp hạng
 
-Bổ sung các cạnh còn mở của [P465, C4](c2-c3-c4-room-solo-guild-plaza-wire-re.md#c4--quảng-trường-riêng) trên PE KR 00967 `kr-full.exe`, SHA-256 `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b`, image base `0x400000`. Địa chỉ là VA. Sơ đồ đọc, ghi và định tuyến trong client là `kr_static/confirmed` trừ chỗ ghi khác. Không có lượt chạy hoặc capture mới. [Record bằng chứng và cách tái lập](../evidence/content/c4-plaza-movement-chat-guild469-couple-re.json).
+Bổ sung các cạnh còn mở của [P465, C4](c2-c3-c4-room-solo-guild-plaza-wire-re.md#c4--quảng-trường-riêng) trên PE KR 00967 `kr-full.exe`, SHA-256 `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b`, image base `0x400000`. Địa chỉ là VA. Sơ đồ đọc, ghi và định tuyến trong client là `kr_static/confirmed` trừ chỗ ghi khác. P467 chỉ dùng phân tích tĩnh; [record P467 lưu nguồn và cách tái lập](../evidence/content/c4-plaza-movement-chat-guild469-couple-re.json).
 
 `str` và `blob` chỉ primitive gói tin; `str32` là chuỗi có độ dài `u32` bên trong blob đã giải mã. Các trường nhiều byte dưới đây theo thứ tự little endian sau giải mã. Xem [codec gói và accessory](f4-cosmetics-visual-projection-re.md#quy-ước-reader) để phân biệt blob với byte thô.
 
@@ -30,10 +30,17 @@ Hai byte đầu sau profile vào packed appearance qua mask `0x1FFF` và `0x1F`,
 
 **535 và 103 làm hai việc khác nhau.** `535` thành công lưu tuyến quảng trường qua `0xDA2A4A → 0x13AEB20` rồi `0xDA2B11 → 0x13AD9B0 → 0x13AED40` dựng đối tượng TCP mới `0x115B840`. Khi vào từ kênh chính, manager giữ kênh chính ở `+0x48` và lưu socket mới ở `+0x4C`, cập nhật con trỏ gửi hiện hành `+0x3C`. Đường mở socket là `vtable+0x14 → 0x115BE00 → 0x14F4870`; socket mặc định dùng tham số `(2,1,0)` tại `0x14F4A0F`. Sau khi thiết lập thành công, `0x13AE740` dựng **C→S 6** tại `0x13AE944` trên tuyến hiện hành. Đây là cạnh xác thực trên kết nối phụ; không suy thân 6 giống một ACK rỗng.
 
+`0x13AED40` gọi `htonl` trên địa chỉ và `htons` trên cổng trước khi mở socket. Giá trị địa chỉ trong trường `u32` của `535` là giá trị số IPv4 theo thứ tự byte mạng, trước lớp mã hóa trường.
+
 `103(20)` đi `0xD68C90 → 0xD69381 → 0xD75700`, đặt đích 20 bằng `0x12562F0` rồi gửi `649` qua con trỏ TCP hiện hành. Hàm nhận 103 không mở socket, không đổi con trỏ tuyến và không kiểm socket phụ. Do đó client có cả đường mở TCP thứ hai và đường chuyển stage tại chỗ; **socket nhận 103 và thứ tự server gốc phát 535/103 vẫn chưa được quan sát**. Đừng suy 103 luôn đến trên kênh chính chỉ vì nó nằm trong dispatcher chung.
+
+Nút Quay lại gọi `0xBEA7C0 → CSquareStage::0x112E4F0`. Handler chỉ gọi `0x1256000(0)` khi cờ tại bộ điều khiển stage `+0x68` đã bật. **S→C 78** qua `0xD68D7D → 0xD6CCB0` bật cờ và gửi **C→S 89** rỗng, có thể kèm **9** (hai `u32`) hoặc **638** rỗng theo cờ client. Reader ở `0x12B36C0` đọc số dòng `u32`, rồi từng dòng `u32,str,u8`. Rust gửi bảng rỗng trên luồng Square sau `103(20)`; đây là lựa chọn tương thích.
+
+Capture Wine trả `89,638,641` rỗng trên Square. Khi nút Quay lại chạy, client khôi phục socket chính, gửi `79` (hai `u8` là 1 và 5) trước `690` với selector 0. Rust chỉ nhận thông báo `79` một lần sau khi cấp endpoint Square thành công. Socket phụ có thể đóng trước `690`; server tương thích vẫn nhận `690` muộn và trả `241` khi socket chính ACK stage 11 bằng `86`.
 
 | Gói | Giá trị và vị trí dùng |
 |---|---|
+| **C→S 653** | Writer `0x1128C7C` trong `CSquareStage` ghi hai `u32`: `slot | (action << 16)` và `x | (y << 16)`. Wine gửi thông báo này ngay sau ACK `648`, khi đứng yên và khi di chuyển bằng phím. Server tương thích kiểm tra slot của kết nối, bỏ qua bản lặp và chuyển thay đổi qua `S→C 500`. |
 | **C→S 654** | Hai hook `CSquareStage` vtable `+0x344/+0x348 → 0x1132560/0x1132740` ghi `u16 slot,u16 action,u16 x,u16 y`. Ba word lấy từ command actor `+0x38/+0x44/+0x50`; lệnh loại 3 dùng chính ba tham số đó để cập nhật actor local qua `0xB48100`. Hook đầu lấy slot qua `0x1240B00`, hook sau ghi slot 0 và có đường lọc lệnh trùng qua `0x1352BB0`. Đây là writer lệnh chuyển động, chưa có căn cứ coi là bộ phát định kỳ. |
 | **S→C 500** | `u16 count`, rồi `count × (i16 slot,i16 action,i16 x,i16 y)` dưới dạng từng block raw 8 byte. `0x112F2C4–0x112F2E5` tách có dấu và gọi `0xB4E6F0(action,x,y)`. Consumer cập nhật tọa độ đích `actor+0x7BC/+0x7C8`; `0xB4EC00` còn diễn giải action để chọn hướng cho một số dải giá trị. Entry vẫn được đọc hết nếu không tìm thấy actor; actor local bị bỏ qua bởi guard ở `0x112F2BC`. |
 | **S→C 501** | `u16 slot,u16 action,u16 x,u16 y,u8 override`; override khác 0 đọc thêm `u8 actor_state`, thay action bằng giá trị hiện hành của actor và gọi `0xB48220`. Sau đó chuẩn hóa action bằng `0x1352D60` và đưa `action,x,y,0` tới `0xB48100`. Nếu override bằng 0, guard actor local có thể bỏ việc áp lệnh. Không được nối thêm byte khi override bằng 0. |
@@ -48,6 +55,8 @@ Hai byte đầu sau profile vào packed appearance qua mask `0x1FFF` và `0x1F`,
 **S→C 421** là reader bong bóng của cả hai stage: `0x112C5CF → 0x1131CF0` và `0x82A811 → 0x833870`. Thân thường là `str line,u8 tint_flag,u8 aux,u8 force`. Nếu guard `0x54BC90` bật, line đúng bằng `//` và còn thân, reader đọc chuỗi thứ hai ngay sau marker qua virtual `+0x50`, trước ba byte. Byte đầu chọn màu, byte thứ hai được đọc và bỏ, byte thứ ba khác 0 cho phép đi tiếp khi predicate actor `0xB52CD0` trả 0. Với dạng một tên, chuỗi `tên : nội dung` đủ để `0x11350F0` lấy tên trước `" :"` và phần nội dung sau dấu phân cách. Reader tra actor theo tên qua `0xE12E80` và gọi bộ vẽ `0xB6B700` tại `0x1132164/0x833CB3` nếu qua các bộ lọc. Ghép **18 → 421** để hiện bong bóng là `candidate`; chưa có bằng chứng server gốc phát 421 cùng 28 hay thay 28. Cần đối chứng cả khung chữ và bong bóng để chọn cách relay mà không nhân đôi tin.
 
 `0x1134F30` chỉ tra actor và ghi cờ `actor+0x31FC` qua `0x1125F10`; caller ở `0x1134032/0x1134098` thuộc đường UI theo tên, không đọc gói chat. **643/644** của `CLobbySquareStage` đi đường nạp ngữ cảnh khu như P465/P292; chúng không thay các reader chat trên.
+
+**Đo vòng đời Wine r45-c4-plaza-v17.** Hai client vào `Square01` qua `!square`, nhận vị trí người kia và chat, thoát về sảnh qua `79/690/86 → 241/91`, rồi hoàn tất trận `Tomb12`. Lượt này tắt minimap trên bản sao client do lỗi đọc con trỏ null ở `0x112BCC4`; không suy nó chứng minh giao diện minimap. Xem [checkpoint CP406](../evidence/checkpoints/records/CP406.json).
 
 ## Bang hội
 

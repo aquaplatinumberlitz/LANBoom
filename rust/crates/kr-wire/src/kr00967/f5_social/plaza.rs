@@ -104,6 +104,20 @@ social_record!(PlazaMap, 495, { map: text, theme: text, aux: u32 });
 social_record!(PlazaActorLeave, 499, { square_slot: u16 });
 social_record!(PlazaLeave, 690, { selector: u8, local_key: u32 });
 social_record!(PlazaMove, 654, { slot: u16, action: u16, x: u16, y: u16 });
+// The regular Square input writer packs the same four words into two dwords.
+social_record!(PlazaPosition, 653, { actor_action: u32, coords: u32 });
+
+impl From<PlazaPosition> for PlazaMove {
+    fn from(position: PlazaPosition) -> Self {
+        Self {
+            slot: position.actor_action as u16,
+            action: (position.actor_action >> 16) as u16,
+            x: position.coords as u16,
+            y: (position.coords >> 16) as u16,
+        }
+    }
+}
+
 social_record!(PlazaStateRequest, 655, { slot: u16, state: u8 });
 social_record!(PlazaActorState, 502, { slot: u16, state: u8 });
 

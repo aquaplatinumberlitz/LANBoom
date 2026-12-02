@@ -95,7 +95,8 @@ impl LiveFullGameHub {
                         endpoint: wire::PlazaEndpoint {
                             selector: 1,
                             aux: 0,
-                            ip_u32: u32::from_le_bytes(Ipv4Addr::LOCALHOST.octets()),
+                            // The client converts the decoded address with htonl before connect.
+                            ip_u32: u32::from(Ipv4Addr::LOCALHOST),
                             port_u16: channel_port,
                         },
                         map: wire::PlazaMap {
@@ -148,11 +149,7 @@ impl LiveFullGameHub {
     }
 
     pub(super) fn is_plaza_chat_shortcut(&self, body: &[u8]) -> bool {
-        self.has_plaza
-            && wire::room_chat18(body).is_ok_and(|text| {
-                let cmd = text.trim();
-                cmd.eq_ignore_ascii_case("/square") || cmd.eq_ignore_ascii_case("/plaza")
-            })
+        self.has_plaza && is_plaza_chat_command(body)
     }
 
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
@@ -239,6 +236,7 @@ impl LiveFullGameHub {
                 },
                 receiver,
                 claim,
+                exit_notice: false,
                 return_ack: false,
             }))
         })
@@ -696,6 +694,7 @@ pub(super) struct Primary {
     route: Route,
     receiver: Receiver,
     claim: ChannelIdentity,
+    exit_notice: bool,
     return_ack: bool,
 }
 impl Primary {
@@ -704,11 +703,29 @@ impl Primary {
     }
 
     pub(super) fn sent(&mut self, delivery: &C4Delivery) {
+        if delivery.opcode == wire::PlazaConnect::OPCODE {
+            self.exit_notice = matches!(
+                wire::PlazaConnect::decode(&delivery.body),
+                Ok(wire::PlazaConnect::Endpoint(_))
+            );
+        }
         self.return_ack |= delivery.opcode == wire::PlazaStage::OPCODE;
     }
 
+    pub(super) fn acknowledge_exit_notice(&mut self, body: &[u8]) -> bool {
+        // The native return helper sends 79(1, 5) on Primary before 690.
+        body.len() == 2
+            && kr_wire::read_uint(&body[..1], kr_wire::Width::U8).ok() == Some(1)
+            && kr_wire::read_uint(&body[1..], kr_wire::Width::U8).ok() == Some(5)
+            && std::mem::take(&mut self.exit_notice)
+    }
+
     pub(super) fn acknowledge_return(&mut self, body: &[u8]) -> bool {
-        body.is_empty() && std::mem::take(&mut self.return_ack)
+        if !body.is_empty() || !std::mem::take(&mut self.return_ack) {
+            return false;
+        }
+        self.exit_notice = false;
+        true
     }
 }
 
@@ -788,10 +805,20 @@ impl ConnectionLive {
             .map_err(Driver::authority_error)?;
         let mut bound = self.hub.bind_square(id, owner.clone()).await?;
         let mut outgoing = 43;
-        let mut acknowledged = false;
         let mut load_requested = false;
         let result = async {
             square_write(&owner, send, &mut outgoing, &bound.stage).await?;
+            // The common 78 consumer enables the Square stage's Back button.
+            // This service has no entries for the table read by that packet.
+            let square_defaults = C4Delivery {
+                route: C4Route::Square,
+                ..C4Delivery::packet(
+                    owner.player().player_id,
+                    78,
+                    kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?,
+                )
+            };
+            square_write(&owner, send, &mut outgoing, &square_defaults).await?;
             let _ = resources.events.try_send(serde_json::json!({
                 "event": "native_tls_c4_square_staged",
                 "stream_id": id,
@@ -814,11 +841,10 @@ impl ConnectionLive {
                 self.take_frame()?;
                 super::charge_bytes(resources, &input, true)?;
                 match input.opcode {
-                    649 if input.body().is_empty() && !acknowledged && !load_requested => {
+                    649 if input.body().is_empty() && !load_requested => {
                         owner.authorize_activity().await.map_err(Driver::authority_error)?;
-                        acknowledged = true;
                     }
-                    647 | 648 | 654 | 655 | 18 | 690 => {
+                    647 | 648 | 653 | 654 | 655 | 18 | 690 => {
                         let opcode = input.opcode;
                         let leave = opcode == 690;
                         load_requested |= opcode == 647;
@@ -837,6 +863,9 @@ impl ConnectionLive {
                         if leave {
                             return Ok(());
                         }
+                    }
+                    _ if is_square_aux_packet(input.opcode, input.body().len()) => {
+                        owner.inspect().await.map_err(Driver::authority_error)?;
                     }
                     _ => return Err(denied()),
                 }
@@ -1074,5 +1103,75 @@ impl CustomMapObjectPolicy for NormalizedPublication {
                 pc_arg: 0,
             },
         })
+    }
+}
+
+fn is_plaza_chat_command(body: &[u8]) -> bool {
+    wire::room_chat18(body).is_ok_and(|text| {
+        let cmd = text.trim();
+        cmd.eq_ignore_ascii_case("!square")
+            || cmd.eq_ignore_ascii_case("!plaza")
+            || cmd.eq_ignore_ascii_case("/square")
+            || cmd.eq_ignore_ascii_case("/plaza")
+    })
+}
+
+fn is_square_aux_packet(opcode: u32, len: usize) -> bool {
+    matches!(
+        (opcode, len),
+        (60, 20)
+            | (9, 8)
+            | (15, 31)
+            | (89, 0)
+            | (744, 4)
+            | (745, 0)
+            | (40, 1)
+            | (549, 3)
+            | (567, 0)
+            | (742, 0)
+            | (741, 0)
+            | (715, 0)
+            | (528, 0)
+            | (638, 0)
+            | (641, 0)
+            | (656, 4)
+            | (658, 8)
+            | (679, 2)
+            | (680, 4)
+            | (681, 5)
+            | (691, 1)
+            | (692, 1)
+    ) || (matches!(opcode, 544 | 683) && len <= 256)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_plaza_chat_command, is_square_aux_packet};
+    use kr_wire::{Width, kr00967 as wire, write_uint};
+
+    fn room_chat_body(text: &[u8]) -> Vec<u8> {
+        let mut body = write_uint(text.len() as u64, Width::U16).unwrap();
+        body.extend(wire::encode_bytes(text).unwrap());
+        body
+    }
+
+    #[test]
+    fn plaza_chat_shortcut_accepts_bang_and_slash_commands() {
+        for cmd in [b"!square".as_slice(), b" !Plaza ", b"/square", b"/plaza"] {
+            assert!(is_plaza_chat_command(&room_chat_body(cmd)));
+        }
+        assert!(!is_plaza_chat_command(&room_chat_body(b"lobbyhi")));
+        assert!(!is_plaza_chat_command(&[]));
+    }
+
+    #[test]
+    fn square_aux_filter_accepts_keepalive_and_rejects_unknown() {
+        assert!(is_square_aux_packet(715, 0));
+        assert!(is_square_aux_packet(15, 31));
+        assert!(is_square_aux_packet(656, 4));
+        assert!(is_square_aux_packet(683, 12));
+        assert!(!is_square_aux_packet(715, 1));
+        assert!(!is_square_aux_packet(683, 257));
+        assert!(!is_square_aux_packet(9999, 0));
     }
 }

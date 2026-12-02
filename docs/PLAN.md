@@ -29,7 +29,7 @@ Thứ tự hiện hành giữ `F4 → F2 → F5 → F3 → F6`; F7 ở lộ trì
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Follow-up automation, SmartScreen và kiểm ngoài lab |
 
-**Việc hiện hành (Wave CF-3 `C1..C6` sau `r43c`):** Đã chốt kiểm toán `C0`, pack `full-game` `C6`, toàn bộ đặc tả RE `C1..C5` và nghiệm thu sống `Pet_001` cả phòng chờ lẫn trong trận (`r43c`, [record r43](protocol/r43-c1-pet-428-106-121-wine.md) & [evidence r43](evidence/content/r43-c1-pet-428-106-121-wine.json)). Wave `p470`–`p473` đang hoàn thiện code Rust & runtime cho `C1..C6` trước khi nối `ingame_tls` và kiểm chứng Wine `r44`–`r46` (Solo/Bot, `StageClear`, Quảng trường, Bang hội, `CustomMap`), rồi sang **Pha D** (l10n `vi`/`en` + sprite) và **Pha E** (High-DPI/IME, bộ cài sạch Clean Windows/Linux cho newbie).
+**Việc hiện hành (Wave CF-3 `C1..C6` sau `r43c`):** Đã chốt kiểm toán `C0`, pack `full-game` `C6`, toàn bộ đặc tả RE `C1..C5` và nghiệm thu sống `Pet_001` cả phòng chờ lẫn trong trận (`r43c`, [record r43](protocol/r43-c1-pet-428-106-121-wine.md) & [evidence r43](evidence/content/r43-c1-pet-428-106-121-wine.json)). `p476c` đã đo vòng đời `Square01` hai client trong [CP406](evidence/checkpoints/records/CP406.json). Bản sao Wine tắt minimap. Phạm vi còn lại của Solo/Bot, StageClear, Bang hội và CustomMap theo [bảng theo dõi](FULL_GAME_TRACKER.md), rồi sang Pha D (l10n và sprite) và Pha E (High-DPI, IME và bộ cài).
 
 <!-- dashboard-end -->
 
