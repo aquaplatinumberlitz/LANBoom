@@ -95,9 +95,13 @@ pub(crate) fn run(config: Config, action: Action) -> io::Result<()> {
         ),
         Action::Game => open_directory(&config.installation),
         Action::Logs => {
-            let path = config.state.join("prelogin-logs");
-            std::fs::create_dir_all(&path)?;
-            open_directory(&path)
+            let prefix = config.package_prefix().unwrap_or("unknown");
+            let path = crate::diag::write_support_summary(
+                &config.state,
+                env!("CARGO_PKG_VERSION"),
+                prefix,
+            )?;
+            open_directory(path.parent().expect("support summary directory"))
         }
         #[cfg(windows)]
         Action::Firewall => {

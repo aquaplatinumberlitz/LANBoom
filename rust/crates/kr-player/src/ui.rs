@@ -7,7 +7,7 @@ use iced::{
     Alignment, Color, Element, Font, Length,
     widget::{
         Space, button, canvas, column, container, image, pick_list, row, scrollable, stack, text,
-        text_input,
+        text_input, toggler,
     },
 };
 use zeroize::Zeroizing;
@@ -524,8 +524,7 @@ impl Player {
         let bundle = self
             .config
             .as_ref()
-            .and_then(|c| c.manifest_sha256.get(..8))
-            .filter(|prefix| prefix.bytes().all(|b| b.is_ascii_hexdigit()))
+            .and_then(crate::Config::package_prefix)
             .unwrap_or("—");
         let version = format!(
             "{} v{}  ·  {} {bundle}",
@@ -575,6 +574,14 @@ impl Player {
                         self.language_menu()
                     ]
                     .align_y(Alignment::Center),
+                    toggler(self.launch_options.display_compat)
+                        .label(self.t(Copy::DisplayCompat))
+                        .text_size(14)
+                        .on_toggle(Message::DisplayCompat),
+                    toggler(self.launch_options.ime_guard)
+                        .label(self.t(Copy::ImeGuard))
+                        .text_size(14)
+                        .on_toggle(Message::ImeGuard),
                     action(
                         Copy::Folder,
                         Message::Desktop(desktop::Action::Game),
@@ -607,6 +614,11 @@ impl Player {
                         Message::Desktop(desktop::Action::Firewall),
                         c.is_some_and(|c| c.friends.is_some()) && !self.firewall_busy,
                     ));
+                let items = if self.preference_error {
+                    items.push(wrap(Copy::PrefBad).color(look::CORAL))
+                } else {
+                    items
+                };
                 if self.files == Files::Checking {
                     items.push(wrap(Copy::Checking)).push(self.loading()).into()
                 } else {

@@ -112,12 +112,14 @@ strings! {
     Sending => "Đang gửi yêu cầu…", "Sending request…", "요청을 보내는 중…";
     Folder => "Mở thư mục game", "Game folder", "게임 폴더";
     Logs => "Mở thư mục log", "Open log folder", "로그 폴더 열기";
+    DisplayCompat => "Tối ưu hiển thị trên màn hình DPI cao", "Improve display on high-DPI screens", "고해상도 화면 표시 최적화";
+    ImeGuard => "Tránh kẹt bộ gõ IME/UniKey khi di chuyển", "Prevent IME/UniKey from interfering with movement", "이동 중 IME/UniKey 입력 간섭 방지";
     CheckRepair => "Kiểm tra & sửa file", "Check & repair files", "파일 확인 및 복구";
     #[cfg(windows)]
     Shortcut => "Tạo lối tắt", "Create shortcut", "바로가기 만들기";
     Unavailable => "Chưa có", "Unavailable", "사용 불가";
     FilesOk => "File game đầy đủ.", "Game files verified.", "게임 파일을 확인했습니다.";
-    FilesRepaired => "Đã sửa file. Bản cũ vẫn nằm cạnh thư mục game.", "Files repaired. The previous installation was saved beside the game folder.", "파일을 복구했습니다. 이전 설치는 게임 폴더 옆에 보관했습니다.";
+    FilesRepaired => "Đã sửa file và dọn bản cũ. Chỉ giữ lại các log đủ điều kiện.", "Files repaired and the previous installation removed. Only eligible logs were kept.", "파일을 복구하고 이전 설치를 정리했습니다. 보관 조건을 충족한 로그만 남겼습니다.";
     OpenBad => "Không thể mở thư mục hoặc tạo lối tắt.", "Could not open the folder or create the shortcut.", "폴더를 열거나 바로가기를 만들 수 없습니다.";
     #[cfg(windows)]
     ShortcutOk => "Đã tạo lối tắt LANBoom trên Desktop.", "Shortcut created in the bundle folder.", "패키지 폴더에 바로가기를 만들었습니다.";

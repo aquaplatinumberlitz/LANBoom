@@ -1,5 +1,6 @@
 //! Own the game and its loopback TLS companion for one launcher session.
 use crate::Language;
+use crate::diag::PRELOGIN_SLOTS;
 use kr_tunnel::prelogin::{ACCOUNT_SESSION_ENDED_EXIT, heartbeat, trace::LOG_NAME};
 use serde::Deserialize;
 use std::{
@@ -12,6 +13,21 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+#[derive(Clone, Copy)]
+pub(crate) struct LaunchOptions {
+    pub display_compat: bool,
+    pub ime_guard: bool,
+}
+
+impl Default for LaunchOptions {
+    fn default() -> Self {
+        Self {
+            display_compat: true,
+            ime_guard: true,
+        }
+    }
+}
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,6 +57,8 @@ pub(crate) struct Config {
     pub state: PathBuf,
     #[serde(default)]
     wine: Option<PathBuf>,
+    #[serde(skip)]
+    launch_options: LaunchOptions,
     #[serde(default)]
     pub udp_backend: kr_tunnel::UdpBackend,
     pub friends: Option<crate::friends::Config>,
@@ -48,6 +66,17 @@ pub(crate) struct Config {
     pub friends_directory: Vec<String>,
 }
 impl Config {
+    pub fn with_launch_options(mut self, options: LaunchOptions) -> Self {
+        self.launch_options = options;
+        self
+    }
+
+    pub fn package_prefix(&self) -> Option<&str> {
+        self.manifest_sha256
+            .get(..8)
+            .filter(|prefix| prefix.bytes().all(|b| b.is_ascii_hexdigit()))
+    }
+
     #[cfg(windows)]
     pub fn companion(&self) -> &Path {
         &self.companion
@@ -122,6 +151,7 @@ impl Config {
             installation: PathBuf::new(),
             state: PathBuf::new(),
             wine: None,
+            launch_options: LaunchOptions::default(),
             udp_backend: kr_tunnel::UdpBackend::default(),
             friends: None,
             friends_directory: Vec::new(),
@@ -219,58 +249,17 @@ pub(crate) struct Session(pub Arc<Mutex<OwnedSession>>);
 pub(crate) struct OwnedSession {
     _installation_lock: fs::File,
     companion: Child,
-    game: Option<Game>,
+    game: Option<Child>,
+    wine_runtime: Option<(PathBuf, PathBuf)>,
+    #[cfg(windows)]
+    job: Option<crate::windows_game::JobObject>,
+    #[cfg(windows)]
+    ime_guard: Option<crate::windows_game::ImeGuard>,
     run: PathBuf,
     stopping: bool,
     exit: Option<(&'static str, Option<i32>)>,
     generation: u64,
     game_ended_at: Option<Instant>,
-}
-
-enum Game {
-    Process(Child),
-    #[cfg(windows)]
-    Shell(crate::windows_game::Game),
-}
-
-impl Game {
-    fn spawn(command: &mut Command, executable: &Path, directory: &Path) -> io::Result<Self> {
-        let result = command.spawn();
-        #[cfg(windows)]
-        if result
-            .as_ref()
-            .is_err_and(|error| error.raw_os_error() == Some(740))
-        {
-            return crate::windows_game::Game::open(executable, directory).map(Self::Shell);
-        }
-        #[cfg(not(windows))]
-        let _ = (executable, directory);
-        result.map(Self::Process)
-    }
-
-    fn try_wait(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
-        match self {
-            Self::Process(game) => game.try_wait(),
-            #[cfg(windows)]
-            Self::Shell(game) => game.try_wait(),
-        }
-    }
-
-    fn kill(&mut self) -> io::Result<()> {
-        match self {
-            Self::Process(game) => game.kill(),
-            #[cfg(windows)]
-            Self::Shell(game) => game.kill(),
-        }
-    }
-
-    fn wait(&mut self) -> io::Result<std::process::ExitStatus> {
-        match self {
-            Self::Process(game) => game.wait(),
-            #[cfg(windows)]
-            Self::Shell(game) => game.wait(),
-        }
-    }
 }
 
 #[derive(PartialEq, Eq)]
@@ -283,6 +272,8 @@ pub(crate) enum End {
 impl OwnedSession {
     pub fn request_stop(&mut self) {
         self.stopping = true;
+        #[cfg(windows)]
+        drop(self.ime_guard.take());
         if let Some(game) = self.game.as_mut() {
             let _ = game.kill();
         }
@@ -351,17 +342,18 @@ impl OwnedSession {
 impl Drop for OwnedSession {
     fn drop(&mut self) {
         self.request_stop();
-        if let Some(game) = self.game.as_mut()
-            && game.kill().is_ok()
-        {
+        if let Some(game) = self.game.as_mut() {
             let _ = game.wait();
         }
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while matches!(self.companion.try_wait(), Ok(None)) && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(25));
+        if let Some((wine, prefix)) = self.wine_runtime.take() {
+            stop_wine(&wine, &prefix);
         }
-        let _ = self.companion.kill();
-        let _ = self.companion.wait();
+        if !wait_for_exit(&mut self.companion, Duration::from_secs(3)) {
+            let _ = self.companion.kill();
+            let _ = self.companion.wait();
+        }
+        #[cfg(windows)]
+        drop(self.job.take());
         let log = self.run.join(LOG_NAME);
         if let Ok(mut file) = fs::OpenOptions::new().append(true).open(&log) {
             let (first, exit_code) = self.exit.unwrap_or(("launcher_stop", None));
@@ -376,9 +368,72 @@ impl Drop for OwnedSession {
     }
 }
 
-// Fixed slots also bound storage if more than one launcher instance completes.
-const RETAINED_LOGS: usize = 4;
+pub(crate) fn wait_for_exit(child: &mut Child, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return true,
+            Err(_) => return false,
+            Ok(None) => {}
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return false;
+        }
+        thread::sleep(remaining.min(Duration::from_millis(20)));
+    }
+}
 
+fn stop_wine(wine: &Path, prefix: &Path) {
+    let server = wine.with_file_name("wineserver");
+    let mut command = Command::new(if server.is_file() {
+        server.as_path()
+    } else {
+        Path::new("wineserver")
+    });
+    if let Ok(mut child) = command
+        .arg("-k")
+        .env("WINEPREFIX", prefix)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        && !wait_for_exit(&mut child, Duration::from_secs(2))
+    {
+        let _ = child.kill();
+        if !matches!(child.try_wait(), Ok(Some(_))) {
+            thread::spawn(move || {
+                let _ = child.wait();
+            });
+        }
+    }
+}
+
+fn wine_command(wine: &Path, prefix: &Path, executable: &Path, options: LaunchOptions) -> Command {
+    let mut command = Command::new(wine);
+    command.arg(executable).env("WINEPREFIX", prefix);
+    if options.display_compat {
+        for (key, default) in [
+            ("WINEDLLOVERRIDES", "winemenubuilder.exe=d"),
+            ("WINEDEBUG", "-all"),
+        ] {
+            if std::env::var_os(key).is_none() {
+                command.env(key, default);
+            }
+        }
+    }
+    if options.ime_guard
+        && std::env::var_os("KR_PLAYER_KEEP_HOST_IME").is_none_or(|keep| keep != "1")
+    {
+        command
+            .env("XMODIFIERS", "@im=none")
+            .env("GTK_IM_MODULE", "xim")
+            .env("QT_IM_MODULE", "xim");
+    }
+    command
+}
+
+// Fixed slots also bound storage if more than one launcher instance completes.
 fn retain_log(source: &Path, state: &Path) -> io::Result<()> {
     let directory = state.join("prelogin-logs");
     match fs::create_dir(&directory) {
@@ -390,7 +445,7 @@ fn retain_log(source: &Path, state: &Path) -> io::Result<()> {
         return Err(io::Error::other("invalid prelogin log directory"));
     }
     let mut oldest = None;
-    for n in 0..RETAINED_LOGS {
+    for n in 0..PRELOGIN_SLOTS {
         let slot = directory.join(format!("prelogin-{n}.log"));
         let modified = match fs::symlink_metadata(&slot) {
             Ok(meta) if meta.is_file() => meta.modified()?,
@@ -470,14 +525,24 @@ fn start_inner(
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         #[cfg(windows)]
-        {
+        let (job, companion) = {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000);
-        }
+            let job = crate::windows_game::JobObject::new()?;
+            let companion = job.spawn(&mut command)?;
+            (Some(job), companion)
+        };
+        #[cfg(not(windows))]
+        let companion = command.spawn()?;
         Ok::<_, io::Error>(OwnedSession {
             _installation_lock: installation_lock,
-            companion: command.spawn()?,
+            companion,
             game: None,
+            wine_runtime: None,
+            #[cfg(windows)]
+            job,
+            #[cfg(windows)]
+            ime_guard: None,
             run: run.clone(),
             stopping: false,
             exit: None,
@@ -510,15 +575,31 @@ fn start_inner(
     })?;
     let directory = config.installation.join(language.id());
     let executable = directory.join("CA.exe");
-    let mut game = if let Some(wine) = config.wine {
-        let mut game = Command::new(wine);
-        game.arg(&executable).env(
-            "WINEPREFIX",
-            config.state.join(format!("wine-{}", language.id())),
-        );
-        game
+    let wine_runtime = config
+        .wine
+        .map(|wine| (wine, config.state.join(format!("wine-{}", language.id()))));
+    let mut game = if let Some((wine, prefix)) = &wine_runtime {
+        wine_command(wine, prefix, &executable, config.launch_options)
     } else {
-        Command::new(&executable)
+        #[cfg(windows)]
+        {
+            let high_dpi = config.launch_options.display_compat;
+            crate::windows_game::prepare_compat_layer(&executable, high_dpi);
+            let mut game = Command::new(&executable);
+            game.env(
+                "__COMPAT_LAYER",
+                if high_dpi {
+                    "RunAsInvoker HIGHDPIAWARE"
+                } else {
+                    "RunAsInvoker"
+                },
+            );
+            game
+        }
+        #[cfg(not(windows))]
+        {
+            Command::new(&executable)
+        }
     };
     game.arg("multiserveridx:0")
         .current_dir(&directory)
@@ -537,7 +618,14 @@ fn start_inner(
         }
         n
     });
-    let child = Game::spawn(&mut game, &executable, &directory);
+    #[cfg(windows)]
+    let child = owned
+        .job
+        .as_ref()
+        .expect("owned Windows job")
+        .spawn(&mut game);
+    #[cfg(not(windows))]
+    let child = game.spawn();
     drop(complete);
     owned.generation = pulse.join().unwrap_or_default();
     if let Err(error) = &child {
@@ -554,7 +642,16 @@ fn start_inner(
             &format!("lang={} friends={}", language.id(), friends.is_some()),
         );
     }
-    owned.game = Some(child.map_err(|_| StartError::Launch)?);
+    let child = child.map_err(|_| StartError::Launch)?;
+    #[cfg(windows)]
+    if config.launch_options.ime_guard && wine_runtime.is_none() {
+        match crate::windows_game::ImeGuard::start(&child) {
+            Ok(guard) => owned.ime_guard = Some(guard),
+            Err(error) => crate::diag::record(&config.state, "game_ime_error", &error.to_string()),
+        }
+    }
+    owned.game = Some(child);
+    owned.wine_runtime = wine_runtime;
     Ok(Session(Arc::new(Mutex::new(owned))))
 }
 
@@ -621,9 +718,38 @@ mod tests {
         });
         let parsed = serde_json::from_value::<Config>(config.clone()).unwrap();
         assert!(parsed.friends.is_some());
+        assert!(parsed.launch_options.display_compat);
+        assert!(parsed.launch_options.ime_guard);
         let mut typo = config;
         typo["file_hashess"] = serde_json::json!({});
         assert!(serde_json::from_value::<Config>(typo).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn wineserver_teardown_targets_the_session_prefix() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = std::env::temp_dir().join(format!(
+            "kr-player-wine cleanup-{}-{:x}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let prefix = root.join("Wine prefix Tiếng Việt");
+        fs::create_dir_all(&prefix).unwrap();
+        let wineserver = root.join("wineserver");
+        fs::write(
+            &wineserver,
+            "#!/bin/sh\nprintf '%s' \"$1\" > \"$WINEPREFIX/stopped\"\n",
+        )
+        .unwrap();
+        fs::set_permissions(&wineserver, fs::Permissions::from_mode(0o700)).unwrap();
+        stop_wine(&root.join("wine"), &prefix);
+        assert_eq!(fs::read_to_string(prefix.join("stopped")).unwrap(), "-k");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[cfg(unix)]
@@ -648,7 +774,11 @@ mod tests {
         )
         .unwrap();
         let game = root.join("install/vi/CA.exe");
-        fs::write(&game, "#!/bin/sh\nprintf started > game-started\nsleep 5\n").unwrap();
+        fs::write(
+            &game,
+            "#!/bin/sh\nprintf started > game-started\nexec sleep 5\n",
+        )
+        .unwrap();
         for path in [&companion, &game] {
             let mut permissions = fs::metadata(path).unwrap().permissions();
             permissions.set_mode(0o700);
@@ -673,6 +803,7 @@ mod tests {
             installation: root.join("install"),
             state: root.join("state"),
             wine: None,
+            launch_options: LaunchOptions::default(),
             udp_backend: kr_tunnel::UdpBackend::default(),
             friends: None,
             friends_directory: Vec::new(),
@@ -708,7 +839,7 @@ mod tests {
         ));
         fs::create_dir(&root).unwrap();
         let log = root.join(LOG_NAME);
-        for n in 0..RETAINED_LOGS + 3 {
+        for n in 0..PRELOGIN_SLOTS + 3 {
             fs::write(&log, n.to_string()).unwrap();
             retain_log(&log, &root).unwrap();
             assert!(!log.exists());
@@ -717,11 +848,11 @@ mod tests {
             .unwrap()
             .collect::<io::Result<Vec<_>>>()
             .unwrap();
-        assert_eq!(archive.len(), RETAINED_LOGS);
+        assert_eq!(archive.len(), PRELOGIN_SLOTS);
         assert!(
             archive
                 .iter()
-                .any(|e| fs::read_to_string(e.path()).unwrap() == (RETAINED_LOGS + 2).to_string())
+                .any(|e| fs::read_to_string(e.path()).unwrap() == (PRELOGIN_SLOTS + 2).to_string())
         );
         fs::remove_dir_all(root).unwrap();
     }
