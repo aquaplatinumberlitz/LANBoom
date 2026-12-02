@@ -194,7 +194,7 @@ impl Player {
             .size(14)
             .style(look::field)
             .on_input_maybe(editable.then_some(Message::FriendsName));
-        let mut code = text_input("O1-…", &self.friends_code)
+        let mut code = text_input("O1-… / O1D-…", &self.friends_code)
             .padding(6)
             .size(14)
             .style(look::field)
@@ -234,28 +234,33 @@ impl Player {
         });
         let mut host = column![primary].spacing(6);
         if let Some(room) = &self.friends_host {
+            let mut copy = row![
+                label(Copy::FriendsCode),
+                Space::new().width(Length::Fill),
+                action(Copy::Clipboard, Some(Message::FriendsCopy)),
+            ]
+            .spacing(5)
+            .align_y(Alignment::Center);
+            if room.direct_code().is_some() {
+                copy = copy.push(action(
+                    Copy::FriendsCopyDirect,
+                    Some(Message::FriendsCopyDirect),
+                ));
+            }
             host = host.push(
                 container(
                     column![
-                        row![
-                            label(Copy::FriendsCode),
-                            Space::new().width(Length::Fill),
-                            action(
-                                if matches!(self.friends_notice, Some(Copy::Copied)) {
-                                    Copy::Copied
-                                } else {
-                                    Copy::Clipboard
-                                },
-                                Some(Message::FriendsCopy)
-                            )
-                        ]
-                        .align_y(Alignment::Center),
+                        copy,
                         text(room.code())
                             .size(13)
                             .font(Font::MONOSPACE)
                             .color(look::MINT)
                             .wrapping(iced::widget::text::Wrapping::WordOrGlyph),
-                        note(Copy::FriendsShare),
+                        note(if matches!(self.friends_notice, Some(Copy::Copied)) {
+                            Copy::Copied
+                        } else {
+                            Copy::FriendsShare
+                        }),
                     ]
                     .spacing(3),
                 )
