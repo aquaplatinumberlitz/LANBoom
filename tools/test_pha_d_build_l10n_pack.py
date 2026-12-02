@@ -1,0 +1,98 @@
+"""Tests for Pha D integration without client assets or optional packages."""
+import csv
+import io
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import pha_d_build_l10n_pack as pack
+
+
+class AssemblyTests(unittest.TestCase):
+    def test_dry_check_needs_no_game(self):
+        with TemporaryDirectory() as scratch:
+            run = subprocess.run([sys.executable, '-B', pack.TOOLS / 'pha_d_build_l10n_pack.py',
+                                  '--dry-check'], cwd=scratch, check=True, capture_output=True, text=True)
+        self.assertIn('selftest ok', run.stdout)
+
+    def test_fallback_does_not_fill_frames_of_authoritative_entry(self):
+        with TemporaryDirectory() as scratch:
+            stage = Path(scratch)
+            for layer, file, data in [
+                ('input', 'Pack/exists/0.png', b'input'),
+                ('en', 'Pack/exists/0.png', b'fallback'),
+                ('en', 'Pack/exists/1.png', b'no mixed atlas'),
+                ('en', 'Pack/missing/0.png', b'english'),
+                ('vi', 'Pack/missing/0.png', b'vietnamese'),
+                ('en', 'Pack/room.jpg', b'background'),
+            ]:
+                p = stage / layer / file
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+            out = stage / 'out'
+            report = pack.merge_images(stage / 'input', [stage / 'en', stage / 'vi'], out)
+            self.assertEqual(report['fallback_entries'], ['Pack/missing', 'Pack/room'])
+            self.assertEqual((out / 'Pack/exists/0.png').read_bytes(), b'input')
+            self.assertFalse((out / 'Pack/exists/1.png').exists())
+            self.assertEqual((out / 'Pack/missing/0.png').read_bytes(), b'vietnamese')
+            self.assertEqual((out / 'Pack/room.jpg').read_bytes(), b'background')
+
+    def test_vietnamese_status_adapter_does_not_mutate_source(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            source = root / 'source'
+            source.mkdir()
+            original = 'id,vi,status\nA,Việt,translated\nB,,review\n'
+            (source / 'catalog.csv').write_text(original, encoding='utf-8')
+            (source / 'catalog_en.csv').write_text('id,en,en_status\nA,English,manual\n', encoding='utf-8')
+            catalogs, stats = pack.prepare_catalogs(source, root)
+            with catalogs['vi'].open(encoding='utf-8', newline='') as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual([(r['vi'], r['vi_status']) for r in rows],
+                             [('Việt', 'translated'), ('', 'review')])
+            self.assertEqual(stats['en']['rows'], 1)
+            self.assertEqual((source / 'catalog.csv').read_text(encoding='utf-8'), original)
+
+
+class StaticValidationTests(unittest.TestCase):
+    def test_pack_verifier_rejects_cross_tail_or_changed_bytes(self):
+        base = [('image', 0, 3, 0, 0)]
+        local = [('image', 3, 4, 0, 0)]
+        merged = [('image', 5, 4, 0, 0)]
+        idf = SimpleNamespace(unpack_entry=lambda name, data, key, crc: data)
+        checked = []
+        inputs = (idf, base, local, merged)
+        streams = (io.BytesIO(b'KR!'), io.BytesIO(b'KR!abcd'), io.BytesIO(b'KR!VIabcd'))
+        tail = dict(kr_bytes=3, delta=2, end=9)
+        self.assertEqual(pack.verify_index_entries(*inputs, *streams, tail, checked.append),
+                         {'sprites': 1})
+        self.assertEqual(checked, [b'abcd'])
+        with self.assertRaisesRegex(ValueError, 'sai offset'):
+            pack.verify_index_entries(*inputs, *streams, tail | {'end': 8}, checked.append)
+        with self.assertRaisesRegex(ValueError, 'khác bản riêng'):
+            pack.verify_index_entries(*inputs, *streams[:2], io.BytesIO(b'KR!VIABCD'),
+                                      tail, checked.append)
+
+    def test_ui_requires_all_keys_and_measures_decoded_control_bytes(self):
+        values = dict.fromkeys(pack.codec.UI_TEXT_LIMITS, 'a')
+        values['ChatToAll'] = '<ệệệệệệ>'
+        fragment = ''.join(f'<Elem><key>{key}</key><string>{value}</string></Elem>'
+                           for key, value in values.items()).replace('<ệệệệệệ>', '&lt;ệệệệệệ&gt;')
+        xml = pack.client_string_ui_texts(fragment)
+        pairs = b''.join(pack.codec.packed(key.encode()) + pack.codec.packed(pack.codec.encode(value))
+                         for key, value in values.items())
+        ssi = pack.ssi_ui_texts(struct.pack('<H', len(values)) + pairs)
+        self.assertEqual(xml, values)
+        self.assertEqual(ssi, values)
+        self.assertEqual(pack.check_ui_texts(xml, 'fixture')['ChatToAll'], 14)
+        with self.assertRaisesRegex(ValueError, 'ChatToAll.*15.*14'):
+            pack.check_ui_texts(ssi | {'ChatToAll': '<ệệệệệệa>'}, 'fixture')
+        xml.pop('ChatToAll')
+        with self.assertRaisesRegex(ValueError, 'không đọc được đủ'):
+            pack.check_ui_texts(xml, 'fixture')

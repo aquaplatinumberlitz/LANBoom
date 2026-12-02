@@ -14,7 +14,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from player_package import (KR_PORTS, ROOT, build, digest, linux_runtime, preflight,
+from player_package import (KR_PORTS, ROOT, TRIAL_EXE_PINS, build, digest, linux_runtime, preflight,
                             windows_runtime, write_linux_archive, write_windows_installer)
 from rust_package_runtime import friends_pack
 
@@ -330,6 +330,19 @@ class PackageTests(unittest.TestCase):
         output.mkdir()
         with self.assertRaisesRegex(ValueError, 'backdrop.jpg'):
             preflight(output, require_release_assets=True)
+
+    def test_release_assets_reject_stale_ca_exe_pin_before_staging(self):
+        art = self.root / 'launch.png'
+        art.touch()
+        for language, current in TRIAL_EXE_PINS.items():
+            self.recipe['languages'][language]['executable']['sha256'] = current
+        self.recipe['languages']['en']['executable']['sha256'] = (
+            '2465eca52e54f51b862eb66c04aa90ab2f647500f979f540f2c6ec9b1d2ae84f')
+        output = self.root / 'release'
+        with patch('player_package.validate_guide_images'):
+            with self.assertRaisesRegex(ValueError, '949x đã pin: en'):
+                build(self.recipe, output, art, require_release_assets=True)
+        self.assertFalse(output.exists())
 
     def test_english_built_on_original_prefix_is_rejected(self):
         for language, data in [('vi', b'KRVI'), ('en', b'KREN')]:
