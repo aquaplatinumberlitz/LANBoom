@@ -128,6 +128,8 @@ fn runtime_file(name: &str) -> bool {
 fn make_writable(path: &Path, meta: &fs::Metadata) -> io::Result<()> {
     let mut permissions = meta.permissions();
     #[cfg(windows)]
+    // On Windows this only clears the read-only attribute; it does not change ACLs.
+    #[allow(clippy::permissions_set_readonly_false)]
     {
         if !permissions.readonly() {
             return Ok(());
@@ -509,9 +511,54 @@ fn step_error(step: &str, err: io::Error) -> io::Error {
     io::Error::new(err.kind(), format!("{step}: {err}"))
 }
 
+fn preserve_repair_logs(previous: &Path, target: &Path) {
+    const MAX_LOG_SIZE: u64 = 16 * 1024 * 1024;
+    for language in ["vi", "en", "ko"] {
+        let old = previous.join(language);
+        if !fs::symlink_metadata(&old).is_ok_and(|meta| meta.is_dir() && !reparse(&meta)) {
+            continue;
+        }
+        let Ok(entries) = fs::read_dir(old) else {
+            continue;
+        };
+        let game = target.join(language);
+        for entry in entries.flatten() {
+            let source = entry.path();
+            if !source
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("log"))
+                || !fs::symlink_metadata(&source).is_ok_and(|meta| {
+                    meta.is_file() && !reparse(&meta) && meta.len() <= MAX_LOG_SIZE
+                })
+            {
+                continue;
+            }
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            let Ok(destination) = managed_file(&game, name, true) else {
+                continue;
+            };
+            if let Ok(input) = File::open(source) {
+                let mut options = OpenOptions::new();
+                options.write(true);
+                if runtime_log(name) {
+                    options.create(true).truncate(true);
+                } else {
+                    // An old diagnostic must never replace a pinned game file.
+                    options.create_new(true);
+                }
+                if let Ok(mut output) = options.open(destination) {
+                    let _ = io::copy(&mut input.take(MAX_LOG_SIZE), &mut output);
+                }
+            }
+        }
+    }
+}
+
 /// Verify or install a bundle; on explicit repair replace only a managed
-/// installation. Build and verify the replacement first, then keep the old tree
-/// beside it so user logs and local files remain recoverable.
+/// installation. Verify the replacement before swapping it in, then retain
+/// eligible logs and discard the previous installation.
 pub fn maintain_install(
     bundle: &Path,
     expected: &str,
@@ -580,11 +627,15 @@ pub fn maintain_install(
         return Err(step_error("rename_previous", err));
     }
     if let Err(error) = rename_dir(&replacement, target) {
-        if fs::symlink_metadata(target).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
-            let _ = rename_dir(&previous, target);
+        if fs::symlink_metadata(target).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+            && rename_dir(&previous, target).is_ok()
+        {
+            let _ = fs::remove_dir_all(&workspace);
         }
         return Err(step_error("rename_replacement", error));
     }
+    preserve_repair_logs(&previous, target);
+    let _ = fs::remove_dir_all(&workspace);
     Ok(true)
 }
 
@@ -662,6 +713,139 @@ fn prepare_runtime_file(bundle: &Path, game: &Path, entry: &Entry) -> io::Result
 mod tests {
     use super::*;
 
+    fn test_bundle(root: &Path) -> (PathBuf, String) {
+        let bundle = root.join("bundle");
+        fs::create_dir_all(&bundle).unwrap();
+        let pin = |path: &str, data: &[u8]| {
+            fs::write(bundle.join(path), data).unwrap();
+            Pin {
+                path: path.into(),
+                bytes: data.len() as u64,
+                sha256: digest_hex(&Sha256::digest(data)),
+            }
+        };
+        let pack = pin("pack.part", b"test pack");
+        let exe = pin("test-exe", b"test executable");
+        let log = pin("test-log", b"source log must not be copied");
+        let manifest = Manifest {
+            schema: "kre-player-package-v1".into(),
+            packs: vec![Pack {
+                path: "pack.dat".into(),
+                bytes: pack.bytes,
+                sha256: pack.sha256.clone(),
+                parts: vec![pack],
+            }],
+            common: vec![Entry {
+                path: "CALog.log".into(),
+                payload: log,
+            }],
+            languages: ["vi", "en", "ko"]
+                .into_iter()
+                .map(|id| {
+                    (
+                        id.into(),
+                        Language {
+                            encoding: "949x".into(),
+                            images: String::new(),
+                            files: vec![Entry {
+                                path: "CA.exe".into(),
+                                payload: exe.clone(),
+                            }],
+                        },
+                    )
+                })
+                .collect(),
+            limits: String::new(),
+            launcher_art: None,
+            guide_images: BTreeMap::new(),
+        };
+        let bytes = serde_json::to_vec(&manifest).unwrap();
+        fs::write(bundle.join("manifest.json"), &bytes).unwrap();
+        (bundle, digest_hex(&Sha256::digest(&bytes)))
+    }
+
+    fn temp_install_root(label: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "kr-player-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
+
+    fn assert_no_repair_workspace(root: &Path) {
+        let leftover: Vec<_> = fs::read_dir(root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .filter(|name| name.to_string_lossy().starts_with(".kr-player-"))
+            .collect();
+        assert!(leftover.is_empty(), "leftover workspaces: {leftover:?}");
+    }
+
+    #[test]
+    fn repair_restores_game_and_keeps_only_eligible_logs() {
+        let root = temp_install_root("repair");
+        let (bundle, expected) = test_bundle(&root);
+        let target = root.join("game");
+        assert!(!maintain_install(&bundle, &expected, &target, false).unwrap());
+        fs::remove_file(target.join("vi/pack.dat")).unwrap();
+        for lang in ["vi", "en", "ko"] {
+            fs::write(target.join(lang).join("CALog.log"), lang).unwrap();
+        }
+        fs::write(target.join("vi/extra.LOG"), b"additional log").unwrap();
+        fs::write(target.join("vi/unrelated.txt"), b"not a log").unwrap();
+        File::create_new(target.join("vi/oversize.log"))
+            .unwrap()
+            .set_len(16 * 1024 * 1024 + 1)
+            .unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target.join("vi/CALog.log"), target.join("vi/link.log"))
+            .unwrap();
+        assert!(verify_install(&bundle, &expected, &target).is_err());
+        let lock = lock_installation(&target).unwrap();
+        assert!(maintain_install(&bundle, &expected, &target, true).is_err());
+        drop(lock);
+        assert!(maintain_install(&bundle, &expected, &target, false).is_err());
+        let unrelated = root.join("unrelated");
+        fs::create_dir(&unrelated).unwrap();
+        assert!(maintain_install(&bundle, &expected, &unrelated, true).is_err());
+        assert!(unrelated.is_dir());
+        assert!(maintain_install(&bundle, &expected, &target, true).unwrap());
+        verify_install(&bundle, &expected, &target).unwrap();
+        for lang in ["vi", "en", "ko"] {
+            assert_eq!(
+                fs::read_to_string(target.join(lang).join("CALog.log")).unwrap(),
+                lang
+            );
+        }
+        assert_eq!(
+            fs::read(target.join("vi/extra.LOG")).unwrap(),
+            b"additional log"
+        );
+        for name in ["oversize.log", "unrelated.txt", "link.log"] {
+            assert!(fs::symlink_metadata(target.join("vi").join(name)).is_err());
+        }
+        assert_no_repair_workspace(&root);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn installs_and_repairs_under_a_vietnamese_path_with_spaces() {
+        let root = temp_install_root("unicode");
+        let base = root.join("Thư mục LANBoom Tiếng Việt");
+        let (bundle, expected) = test_bundle(&base);
+        let target = base.join("Trò chơi");
+        assert!(!maintain_install(&bundle, &expected, &target, false).unwrap());
+        verify_install(&bundle, &expected, &target).unwrap();
+        fs::remove_file(target.join("ko/CA.exe")).unwrap();
+        assert!(maintain_install(&bundle, &expected, &target, true).unwrap());
+        verify_install(&bundle, &expected, &target).unwrap();
+        assert_no_repair_workspace(&base);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn link_or_copy_copies_file_contents() {
         let root = std::env::temp_dir().join(format!(
@@ -690,13 +874,7 @@ mod tests {
         let target = root.join("game");
         let result = maintain_install(&bundle, &"0".repeat(64), &target, false);
         assert!(result.is_err());
-        let leftover: Vec<_> = fs::read_dir(&root)
-            .unwrap()
-            .filter_map(Result::ok)
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|name| name.starts_with(".kr-player-"))
-            .collect();
-        assert!(leftover.is_empty(), "leftover workspaces: {leftover:?}");
+        assert_no_repair_workspace(&root);
         fs::remove_dir_all(root).unwrap();
     }
 }

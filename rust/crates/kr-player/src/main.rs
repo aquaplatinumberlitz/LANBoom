@@ -6,6 +6,8 @@ mod diag;
 mod friends;
 mod game;
 mod guide;
+#[cfg(any(windows, test))]
+mod ime_guard;
 mod look;
 mod servers;
 mod strings;
@@ -14,7 +16,7 @@ mod ui;
 #[allow(unsafe_code)]
 mod windows_game;
 
-use game::{Config, Session, StartError};
+use game::{Config, LaunchOptions, Session, StartError};
 use iced::{Event, Subscription, Task, Theme, event, keyboard, widget::image, window};
 use kr_tunnel::launch_tls;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -80,6 +82,8 @@ fn should_auto_repair(requested_repair: bool, attempted: bool, success: bool) ->
 #[derive(Clone)]
 enum Message {
     Language(Language),
+    DisplayCompat(bool),
+    ImeGuard(bool),
     Mode(Mode),
     Select(servers::Id),
     Open(Screen),
@@ -178,6 +182,7 @@ impl Form {
 
 struct Player {
     config: Option<Config>,
+    launch_options: LaunchOptions,
     friends_name: String,
     friends_code: String,
     server_invite: String,
@@ -241,10 +246,13 @@ fn play_state(
 }
 
 fn preference<T: Default + DeserializeOwned>(state: Option<&Path>, file: &str) -> T {
+    read_preference(state, file).unwrap_or_default()
+}
+
+fn read_preference<T: DeserializeOwned>(state: Option<&Path>, file: &str) -> Option<T> {
     state
         .and_then(|p| fs::read(p.join(file)).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
 }
 
 fn save_preference(state: Option<&Path>, file: &str, value: impl Serialize) -> bool {
@@ -253,7 +261,15 @@ fn save_preference(state: Option<&Path>, file: &str, value: impl Serialize) -> b
     })
 }
 
+fn default_friends_name(name: &mut String) {
+    if name.trim().is_empty() {
+        *name = "Player1".to_owned();
+    }
+}
+
 const ACCOUNT_LOGIN: &str = "account-login";
+const DISPLAY_COMPAT_FILE: &str = "display_compat.json";
+const IME_GUARD_FILE: &str = "ime_guard.json";
 const WINDOW_SIZE: iced::Size = iced::Size::new(1100.0, 820.0);
 const MINIMUM: iced::Size = iced::Size::new(805.0, 600.0);
 
@@ -285,11 +301,12 @@ fn fit_monitor() -> Task<Message> {
 
 #[cfg(windows)]
 fn window_platform_settings() -> iced::window::settings::PlatformSpecific {
-    let mut settings = iced::window::settings::PlatformSpecific::default();
     // Wine may expose no OLE drop target and Winit 0.30 asserts on the
     // resulting E_NOINTERFACE. The launcher has no drag-and-drop flow.
-    settings.drag_and_drop = false;
-    settings
+    iced::window::settings::PlatformSpecific {
+        drag_and_drop: false,
+        ..Default::default()
+    }
 }
 
 #[cfg(not(windows))]
@@ -330,7 +347,7 @@ impl Player {
             .is_some_and(|arg| arg == "--preview");
         let config = if preview { None } else { Config::load().ok() };
         if let Some(c) = &config {
-            let pkg = &c.manifest_sha256[..c.manifest_sha256.len().min(8)];
+            let pkg = c.package_prefix().unwrap_or("unknown");
             diag::record(
                 &c.state,
                 "boot",
@@ -345,7 +362,14 @@ impl Player {
         let state = config.as_ref().map(|c| c.state.as_path());
         let language = preference(state, "language.json");
         let mode = preference(state, "mode.json");
-        let friends_name = preference(state, "friends-name.json");
+        let mut friends_name: String = preference(state, "friends-name.json");
+        default_friends_name(&mut friends_name);
+        let defaults = LaunchOptions::default();
+        let launch_options = LaunchOptions {
+            display_compat: read_preference(state, DISPLAY_COMPAT_FILE)
+                .unwrap_or(defaults.display_compat),
+            ime_guard: read_preference(state, IME_GUARD_FILE).unwrap_or(defaults.ime_guard),
+        };
         let mut catalog: Vec<_> = config
             .as_ref()
             .and_then(|cfg| servers::Entry::bundled(cfg).ok())
@@ -366,6 +390,7 @@ impl Player {
         }));
         let mut player = Self {
             config,
+            launch_options,
             friends_name,
             friends_code: String::new(),
             server_invite: String::new(),
@@ -614,6 +639,22 @@ impl Player {
                     language,
                 );
             }
+            Message::DisplayCompat(enabled) => {
+                self.launch_options.display_compat = enabled;
+                self.preference_error = !save_preference(
+                    self.config.as_ref().map(|c| c.state.as_path()),
+                    DISPLAY_COMPAT_FILE,
+                    enabled,
+                );
+            }
+            Message::ImeGuard(enabled) => {
+                self.launch_options.ime_guard = enabled;
+                self.preference_error = !save_preference(
+                    self.config.as_ref().map(|c| c.state.as_path()),
+                    IME_GUARD_FILE,
+                    enabled,
+                );
+            }
             Message::Mode(mode)
                 if self.screen.is_none()
                     && !self.starting
@@ -626,8 +667,11 @@ impl Player {
                     "mode.json",
                     mode,
                 );
-                if mode == Mode::OfflineFriends && self.config.is_some() {
-                    return self.update(Message::FriendsFind);
+                if mode == Mode::OfflineFriends {
+                    default_friends_name(&mut self.friends_name);
+                    if self.config.is_some() {
+                        return self.update(Message::FriendsFind);
+                    }
                 }
                 return self.check_server();
             }
@@ -926,6 +970,7 @@ impl Player {
             {
                 if let Some(c) = self.selected_config() {
                     self.starting = true;
+                    let c = c.with_launch_options(self.launch_options);
                     let language = self.language;
                     let bridge = self.server_bridge.clone();
                     return Task::perform(
@@ -1273,6 +1318,7 @@ impl Player {
             return Task::none();
         };
         let guest = friends::guest(&config, route, self.friends_name.trim().into());
+        let config = config.with_launch_options(self.launch_options);
         self.starting = true;
         self.friends_notice = None;
         let language = self.language;
