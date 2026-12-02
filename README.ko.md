@@ -103,7 +103,7 @@ LANBoom은 **무료 커뮤니티 프로젝트**입니다. 이용료도, 유료 �
 자세한 방법은 [플레이어 가이드](docs/player/guide.ko.md)에 있습니다. 서버 운영자용 Windows·Linux 설치 방법도
 같은 가이드의 *내 서버 열기 (S1)* 부분에 있습니다.
 
-**사양:** Windows 10 또는 11, 혹은 패키지에 포함된 Wine을 사용하는 Linux 데스크톱이 필요합니다. BoomServer는 Windows나 Linux에서 실행되며 Linux에서는 Docker도 쓸 수 있습니다.
+**사양:** Windows 10 또는 11, 혹은 Python 3과 X11/XWayland를 사용할 수 있는 x86-64 Linux 데스크톱이 필요합니다. Linux 패키지에 Wine이 포함됩니다. BoomServer는 Windows나 Linux에서 실행되며 Linux에서는 Docker도 쓸 수 있습니다.
 
 ## 자주 묻는 질문
 

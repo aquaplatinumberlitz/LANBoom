@@ -31,7 +31,7 @@
 
 - **Windows:** **LANBoom-Windows-Setup.zip**의 압축을 모두 풀고 **Install-LANBoom.cmd**를 실행하세요. 관리자 권한 없이 현재 Windows 계정에 설치됩니다. 바탕 화면이나 시작 메뉴에서 **LANBoom**을 실행하세요. 삭제하려면 게임을 종료하고 설치된 앱 목록에서 **LANBoom**을 제거하거나 설치 폴더의 **Uninstall-LANBoom.cmd**를 실행하세요. 설치 폴더에 저장된 게임 데이터도 함께 삭제됩니다.
 - **Windows 무설치 버전:** **LANBooM_client.zip**의 압축을 풀고 **LANBoom.exe**를 실행하세요.
-- **Linux:** **LANBoom-Linux.tar.gz**의 압축을 쓰기 권한이 있는 폴더에 풀고 파일 관리자에서 **LANBoom**을 실행하세요. 패키지에 Wine이 포함되어 있으면 따로 설치할 필요가 없습니다. 실행 권한 설정이나 앱 메뉴에 바로 가기를 추가하는 방법은 **data/HUONG-DAN-LINUX.txt**를 참고하세요.
+- **Linux:** **LANBoom-Linux.tar.gz**의 압축을 쓰기 권한이 있는 폴더에 풀고 파일 관리자에서 **LANBoom**을 실행하세요. Wine이 포함되어 있어 따로 설치할 필요가 없습니다. Python 3과 X11 또는 XWayland를 사용할 수 있는 x86-64 Linux 데스크톱이 필요합니다. 실행 권한 설정이나 앱 메뉴에 바로 가기를 추가하는 방법은 **data/HUONG-DAN-LINUX.txt**를 참고하세요.
 
 직접 서버를 열려면 **BoomServer-Windows.zip** 또는 **BoomServer-Linux.tar.gz**를 받고 이 안내서 끝의 서버 설치 방법을 참고하세요.
 

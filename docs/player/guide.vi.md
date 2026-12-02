@@ -30,7 +30,7 @@
 
 - **Windows:** Giải nén **LANBoom-Windows-Setup.zip**, rồi mở **Install-LANBoom.cmd**. Gói cài cho tài khoản Windows của bạn, không cần quyền quản trị. Mở **LANBoom** từ màn hình nền hoặc menu Start. Để gỡ, thoát game và chọn **LANBoom** trong danh sách ứng dụng đã cài hoặc mở **Uninstall-LANBoom.cmd** trong thư mục cài đặt. Gỡ cài đặt sẽ xóa cả dữ liệu game lưu trong thư mục này.
 - **Windows portable:** Nếu muốn chơi không cần cài, giải nén **LANBooM_client.zip** rồi mở **LANBoom.exe**.
-- **Linux:** Giải nén **LANBoom-Linux.tar.gz** vào một thư mục có quyền ghi rồi mở **LANBoom** từ trình quản lý tệp. Nếu gói có kèm Wine, bạn không cần cài Wine riêng. Xem **data/HUONG-DAN-LINUX.txt** để biết cách bật quyền chạy hoặc thêm lối tắt vào menu.
+- **Linux:** Giải nén **LANBoom-Linux.tar.gz** vào một thư mục có quyền ghi rồi mở **LANBoom** từ trình quản lý tệp. Gói đã kèm Wine; không cần cài Wine riêng. Máy cần Linux x86-64, Python 3 và X11 hoặc XWayland. Xem **data/HUONG-DAN-LINUX.txt** để biết cách bật quyền chạy hoặc thêm lối tắt vào menu.
 
 Để tự mở Server, tải **BoomServer-Windows.zip** hoặc **BoomServer-Linux.tar.gz** và xem phần tự mở Server ở cuối hướng dẫn.
 

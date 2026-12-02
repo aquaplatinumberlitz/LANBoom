@@ -412,15 +412,25 @@ fn stop_wine(wine: &Path, prefix: &Path) {
 fn wine_command(wine: &Path, prefix: &Path, executable: &Path, options: LaunchOptions) -> Command {
     let mut command = Command::new(wine);
     command.arg(executable).env("WINEPREFIX", prefix);
-    if options.display_compat {
-        for (key, default) in [
-            ("WINEDLLOVERRIDES", "winemenubuilder.exe=d"),
-            ("WINEDEBUG", "-all"),
-        ] {
-            if std::env::var_os(key).is_none() {
-                command.env(key, default);
-            }
-        }
+    // A fresh portable prefix otherwise stops at an offer to download Wine Mono.
+    // The native KR client does not use it.
+    let portable = wine
+        .parent()
+        .and_then(Path::parent)
+        .is_some_and(|root| root.join("share/wine/wine.inf").is_file());
+    let overrides = match (portable, options.display_compat) {
+        (true, true) => Some("mscoree=d;winemenubuilder.exe=d"),
+        (true, false) => Some("mscoree=d"),
+        (false, true) => Some("winemenubuilder.exe=d"),
+        (false, false) => None,
+    };
+    if let Some(overrides) = overrides
+        && std::env::var_os("WINEDLLOVERRIDES").is_none()
+    {
+        command.env("WINEDLLOVERRIDES", overrides);
+    }
+    if options.display_compat && std::env::var_os("WINEDEBUG").is_none() {
+        command.env("WINEDEBUG", "-all");
     }
     if options.ime_guard
         && std::env::var_os("KR_PLAYER_KEEP_HOST_IME").is_none_or(|keep| keep != "1")

@@ -208,9 +208,10 @@ def preflight(package, require_release_assets=False):
         if not wine.is_file() or not wine.is_relative_to(bundle / 'wine'):
             raise ValueError('Thiếu runtime Wine trong gói')
         if linux:
-            _check_linux_mode(wine)
-            for path in (bundle / 'wine/bin').rglob('*'):
-                if path.is_file() and _script_or_elf(path):
+            runtime = bundle / 'wine'
+            entry = wine.relative_to(runtime).as_posix()
+            for path in runtime.rglob('*'):
+                if path.is_file() and wine_file_mode(path.relative_to(runtime), path, entry=entry) == 0o755:
                     _check_linux_mode(path)
     if 'friends' in launcher:
         _preflight_friends(bundle, launcher['friends'], suffix, branded)
@@ -640,6 +641,13 @@ def _script_or_elf(path):
     return magic.startswith(b'#!') or magic == b'\x7fELF'
 
 
+def wine_file_mode(name, source, *, entry):
+    runtime_code = name.parts[0] in {'bin', 'lib'} and (
+        re.search(r'\.so(?:\.[\d.]+)?$', name.name) or _script_or_elf(source)
+    )
+    return 0o755 if name.as_posix() == entry or runtime_code else 0o644
+
+
 def _stage_file(source, destination, mode=None):
     destination.parent.mkdir(exist_ok=True, parents=True)
     with source.open('rb') as src, destination.open('xb') as dst:
@@ -656,8 +664,7 @@ def _stage_wine(spec, output):
     if PurePosixPath(entry) not in sources or not _script_or_elf(sources[PurePosixPath(entry)]):
         raise ValueError('Entry Wine phải là file thực thi đã pin')
     for name, source in sources.items():
-        executable = name.as_posix() == entry or (name.parts[0] == 'bin' and _script_or_elf(source))
-        _stage_file(source, output / 'wine' / name, 0o755 if executable else 0o644)
+        _stage_file(source, output / 'wine' / name, wine_file_mode(name, source, entry=entry))
     return f'wine/{entry}'
 
 

@@ -1,8 +1,8 @@
 # R47 — Cài Windows 10 và kiểm O1 chéo hệ điều hành
 
 [Hồ sơ r47](../evidence/content/r47-e4-windows10-vm-clean-install-and-cross-os.json)
-ghi bằng chứng `kr_runtime` của lượt chạy `r47-v2` với client KR `00967` đã vá `949x`.
-E4 đạt phần cài đặt theo người dùng; trận O1 chéo Windows và Linux vẫn bị chặn.
+ghi bằng chứng `kr_runtime` với client KR `00967` đã vá `949x`. Các quan sát
+dưới đây về `r47-v2` dùng gói cũ và Wine hệ thống.
 
 ## Đóng gói và cài đặt
 
@@ -54,6 +54,55 @@ mount chuỗi backing chỉ đọc, một overlay, cùng namespace cô lập v�
 không có default route và chỉ cho phân giải tên game về loopback.
 Biên bản giữ kết quả tắt VM, đối chiếu tiến trình bảo vệ và số byte đã dọn.
 
-Linux dùng Wine hệ thống trong lab. Vẫn cần kiểm Linux desktop VM sạch với
-Wine đi kèm, Windows 11, các luồng còn lại của E4, Internet qua 4G/CGNAT thật,
-chữ ký, SmartScreen và AV.
+Phạm vi bàn giao yêu cầu Wine Portable đi kèm gói Linux và kiểm chơi chéo
+qua 4G/CGNAT vật lý trên hai nhà mạng khác nhau. Lượt đo trong namespace
+cô lập không thay cho phép kiểm Internet đó.
+
+<a id="r47-v3"></a>
+## R47-v3 — Gói Wine Portable và kiểm lại trên Win10
+
+Bộ năm archive dùng mã Rust từ `a5a00fe7`, lockfile và Rust 1.99.0, cùng
+`CA.exe` và sprite Result của [Pha D v3](pha-d-d1-d2-l10n-pack-integration.md).
+Gói O1 dùng `full-game` và `friends_unlock_all`. Hai ZIP người chơi và
+tarball Linux giữ quyền `0400` của hồ sơ sandbox. Verifier đã giải nén cả
+năm archive dưới đường dẫn có dấu cách và tiếng Việt, rồi kiểm hash và tài sản.
+
+Tarball Linux kèm Wine 10.20 WoW64 x86-64 tại `data/wine/`, với hai loader
+ELF, thư viện và dữ liệu runtime. Không có symlink. Wine mới mở hộp thoại
+tải Mono trong prefix trắng, nên launcher tắt `mscoree` mặc định khi dùng
+runtime kèm gói. Bản launcher link trên host cần `GLIBC_2.43`; bản Linux
+cuối được link lại trên Debian 13 và chỉ tham chiếu đến `GLIBC_2.39`.
+
+Debian 13 amd64 với Xvfb, thư viện X11 và Python 3 không có Wine hệ thống
+hoặc kiến trúc i386. `prepare-friends` chạy bằng `python3 -I -B` trả mã 0,
+không lỗi import. Launcher mở host O1, dùng Wine nhúng để tạo prefix
+`data/state/wine-en` và khởi động `CA.exe` tiếng Anh. Client hiện
+`Cannot open my executable!` dưới đường dẫn Unicode. Một đối chứng ánh xạ
+ổ Wine vượt thông báo này, rồi dừng ở `0x022614AC` với lỗi lệnh CPU.
+Vị trí đó là `UD2` trong `.repair` của PE đã pin, trùng trap đã thấy
+trong [CP340](../evidence/checkpoints/records/CP340.json). Đối chứng đường dẫn
+ASCII cũng chưa tới Login; chưa xác định nguyên nhân kích hoạt trap.
+
+Windows 10 Pro `19045` trong KVM cài bằng token thường từ đường dẫn Unicode,
+trả mã 0 và không hỏi UAC trong bước cài. Có đủ launcher, script bảo trì,
+hai shortcut và mục gỡ cài HKCU. Client Việt hiện intro VNG/Nexon mà không
+có UAC riêng, nhưng chưa hiện Login/1P. Lượt cấu hình lab dùng một route host
+thử cho phép dò địa chỉ LAN, không thêm default route. Launcher Windows
+chép được mã thường và mã trực tiếp. Launcher Linux phát hiện host qua LAN.
+Lượt nhập mã trực tiếp chưa xác nhận tới được cùng sảnh hay phòng trong game;
+chưa có Ready, Start, Result hoặc trở về phòng.
+
+Trước khi buộc đóng launcher Windows, `IsProcessInJob` xác nhận `CA`,
+`kr-prelogin` và `kr-service` đều còn chạy trong JobObject. Sau khi
+launcher kết thúc, `Get-Process` cho cả ba tiến trình và `python` đều bằng 0.
+Kết quả này xác nhận đóng các tiến trình con còn sống, dù game chưa vào trận.
+
+Biên bản ghi `RUNASINVOKER HIGHDPIAWARE` trong HKCU. `launcher.log` và
+`support-summary.txt` không chứa mã mời hoặc tên tài khoản Windows.
+Gỡ cài bằng token thường xóa đủ thư mục, hai shortcut và mục HKCU nhưng
+vẫn trả mã 1. Đối chứng thay batch cũng trả 1; không đưa bản thử vào gói.
+
+E4 vẫn mở: cần xử lý khởi động tới Login trên gói phát hành, rồi đo lại trận
+O1D chéo đến bảng điểm và về phòng, cũng như xác nhận gỡ cài trả mã 0.
+4G/CGNAT thật giữa hai nhà mạng là phép
+kiểm ngoài lab duy nhất còn lại trong phạm vi bàn giao này.

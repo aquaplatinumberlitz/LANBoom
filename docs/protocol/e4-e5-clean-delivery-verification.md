@@ -25,7 +25,7 @@ pin binary, số đo Docker và số byte đã dọn.
 
 Lượt đo Player dùng payload game thử, chứng thư thử không có endpoint và một entry giữ chỗ Wine.
 Hai launcher và companion đều là binary thật; quy trình này chỉ kiểm hash, bố cục và slot Wine.
-Bộ Setup Windows được kiểm nội dung script trên Linux, chưa thực thi cài/gỡ trên Windows.
+Bộ Setup Windows của lượt đo này chỉ được kiểm nội dung script trên Linux.
 Lượt S1 là bằng chứng vận hành của server từ gói, với người chơi mô phỏng bằng `kr-load`.
 
 | Archive | Kích thước (byte) | SHA-256 |
@@ -57,9 +57,26 @@ payload và runtime Wine khác, có thể truyền `--player-recipe` và `--wine
 `deleted_bytes` đếm kích thước logic của file còn trong scratch trước khi xóa, không tính layer Docker
 dùng chung hay thư mục Cargo, vốn được đo riêng. SHA-256 của archive là kết quả của lượt đo; lần đóng gói khác có thể đổi timestamp.
 
-## Chờ nghiệm thu ngoài lab (`pending`)
+## Kiểm bộ phát hành sau Pha D
 
-- Cài và gỡ thực tế trên VM Windows 10/11 sạch; mở launcher và chơi trên VM Linux desktop sạch với Wine đi kèm.
-- Kiểm Chơi đơn, O1 LAN và O1/S1 qua Internet 4G/CGNAT thật giữa Windows và Linux.
-- Ghép chuỗi và sprite Pha D từ `boom-re-l10n`, sau đó kiểm chéo tiếng Việt, tiếng Anh và tiếng Hàn.
-- Ký gói phát hành, kiểm cảnh báo SmartScreen và quét AV. Chỉ công bố link tải sau nghiệm thu gói dành cho người chơi.
+Bộ phát hành phải kèm Wine Portable 10.20 WoW64 trong `LANBoom-Linux.tar.gz`.
+Dùng `tools/stage_portable_wine.py TAR_XZ RUNTIME_DIR` để kiểm pin TAR.XZ và tạo
+recipe cho runtime Linux. Công cụ giữ hai loader, thư viện và dữ liệu Wine;
+không đưa alias hoặc symlink vào gói.
+
+Sau khi gom năm archive, chạy:
+
+```sh
+python3 tools/verify_e4_clean_delivery.py \
+  --verify-release-dir "$RELEASE_DIR" --out-summary "$E4_SUMMARY"
+```
+
+Chế độ này kiểm lại hash cả bộ, giải nén dưới đường dẫn Unicode, chạy preflight
+với tài sản phát hành và kiểm runtime ELF64, O1 `full-game` với
+`friends_unlock_all`, cùng quyền `0400` của `friends-economy.json`.
+Kiểm này không khởi chạy client. Kết quả Linux sạch và Win10 xem tại
+[r47](r47-e4-windows10-vm-clean-install-and-cross-os.md).
+
+Phép kiểm ngoài lab còn lại là chơi chéo trên Internet qua 4G/CGNAT vật lý
+giữa hai nhà mạng khác nhau. Cần đường mạng thứ hai và VPS theo cấu hình
+nghiệm thu. Chỉ công bố link tải sau nghiệm thu gói dành cho người chơi.
