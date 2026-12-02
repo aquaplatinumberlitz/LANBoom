@@ -2,7 +2,7 @@
 
 > Bảng theo dõi tổng quan 5 pha hướng tới **100% Full-Game Parity & Bàn giao sạch cho Player trên Clean Windows / Clean Linux (`Pha A → Pha B → Pha C → Pha D → Pha E`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất:** 01/12 — **`origin/main` ở `2fd8077d`; đã merge tới `PR #1053`**. Đã hoàn tất **Pha A**, cốt lõi **Pha B (`B1..B4`)** và toàn bộ **Pha C (`C0..C6`)**. Hồ sơ Wine gồm `r43c`, `r44a`, `r44b`, `r44c` và `r45`; module Rust `C1..C6` đã có kiểm tự động và live dispatch. Xem [record r44](protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md), [record r45](protocol/r45-c4-plaza-square01-two-client-wine.md), cùng [CP406](evidence/checkpoints/records/CP406.json). Nhịp hiện hành mở **Pha E (`E1..E3`) — bộ cài sạch Clean Windows/Linux cho newbie**; **Pha D** sẵn sàng ghép ngay khi `boom-re-l10n` bàn giao.
+> **Cập nhật gần nhất: 02/12.** Đã hoàn tất **Pha A**, cốt lõi **Pha B (`B1..B4`)** và **100% Pha C (`C0..C6`)** trong phạm vi đã chốt (`#1051`–`#1054`). **Pha E** đã hợp nhất `E1..E3` và có [hồ sơ kiểm E4/E5 trên host](protocol/e4-e5-clean-delivery-verification.md). Còn ghép **Pha D** từ `boom-re-l10n` và nghiệm thu ngoài lab.
 
 ## Cấu trúc 5 Pha (`A` → `E`)
 
@@ -10,7 +10,7 @@
 - **Pha B — Vòng đời cốt lõi Full-Game trong `CA.exe` (`B1..B4`):** Nghiệm thu hai chiều trên Wine cho 4 cụm chính `F4`, `F2`, `F3`, `F5/F6/F7` với `0` ngắt kết nối (**ĐÃ ĐẠT ~99% cốt lõi**).
 - **Pha C — Đóng 100% tính năng Game gốc & Hợp nhất `full-game` (`C0..C6`):** Kiểm toán toàn bộ giao diện sống của `CA.exe` `00967`, Pet, túi đồ, tiện ích phòng, Solo/StageClear, xã hội Plaza/Guild/Couple và F6/F7 CustomMap. **ĐÃ HOÀN TẤT** qua `r43c` + `r44a`/`r44b`/`r44c` + `r45`; module Rust `C1..C6` đã có mặt.
 - **Pha D — Tích hợp Đa ngôn ngữ `vi` / `en` / `ko` + Sprite (`D1..D3`):** Tiếp nhận bộ dịch chuỗi và sprite từ `boom-re-l10n`, đóng gói `l10n_share_pack`, kiểm tràn khung chữ và nghiệm thu Wine chéo 3 ngôn ngữ.
-- **Pha E — Bộ cài sạch & Bàn giao Newbie trên Clean Windows / Clean Linux (`E1..E5`):** Tối ưu hiển thị Windowed/High-DPI & chống kẹt IME/UniKey, đóng 4 bộ cài bấm-là-chơi (Windows không cần Admin, Linux tự chứa Wine runtime không cần Terminal, kèm Server `S1` & Phòng riêng `O1` mở khóa tất cả), và vượt qua ma trận kiểm thử Clean OS + 4G/CGNAT trước phát hành.
+- **Pha E — Bộ cài sạch Windows/Linux (`E1..E5`):** Tối ưu cửa sổ, High-DPI và IME; đóng ba archive người chơi và hai archive BoomServer. Bộ cài người chơi Windows không cần quyền quản trị; gói Linux có chỗ cho Wine đi kèm. Ma trận VM sạch và 4G/CGNAT thật là bước trước khi phát hành.
 
 ---
 
@@ -67,12 +67,12 @@ Trạng thái Pha C dựa trên mã Rust đã hợp nhất, kiểm tự động 
 
 ---
 
-## Pha E — Bộ cài sạch & Bàn giao Newbie trên Clean Windows / Clean Linux (`E1..E5`; nhịp mở `E1..E3`)
+## Pha E — Bộ cài sạch Windows và Linux (`E1..E5`)
 
 | Mã | Hạng mục | Nội dung kỹ thuật hướng tới Newbie (Bấm là chơi, `0` cấu hình tay) | Tiêu chí Nghiệm thu Bàn giao (Release Gate) | Trạng thái |
 |---|---|---|---|---|
-| **`E1`** | **Tối ưu Client cho OS hiện đại & Tân thủ** | Mặc định chế độ **Cửa sổ / Borderless Upscale mượt** + cờ `HIGHDPIAWARE` (không đen màn hình/lệch chuột khi Alt+Tab hoặc màn 125%–200% DPI); tự tắt IME/UniKey khi điều khiển nhân vật và chỉ bật khi bấm `Enter` chat; luồng vào game 1 chạm cho `O1`/Chơi đơn; chặn sạch kết nối thừa của `libcef`. | Mở trên màn hình DPI cao, Alt+Tab liên tục, bật sẵn bộ gõ tiếng Việt vẫn di chuyển mượt và chat có dấu chuẩn, mở Shop/Sảnh tức thì `0` giây chờ. | **Đang mở tiếp** (`C6` đã đạt). |
-| **`E2`** | **4 Bộ cài chuẩn Windows & Linux ("Zero-Terminal")** | **(1) `LANBoom-Windows-Setup.exe`** (cài vào `%LOCALAPPDATA%\LANBoom` không đòi Admin, có Uninstaller sạch 100%) + `Portable.zip`; **(2) `LANBoom-Linux`** (`.AppImage` / `.tar.gz` **tự chứa sẵn Wine runtime 32-bit + font**, newbie Linux nhấp đúp chạy ngay không cần Terminal `sudo`); **(3–4) `BoomServer-Windows.zip` & `BoomServer-Linux.tar.gz`**; đa relay dự phòng + fallback LAN/IP cho `O1`. | Cài đặt & gỡ bỏ sạch 100% trên đường dẫn có dấu cách và tiếng Việt có dấu; không phụ thuộc VC++/Python/Wine cài ngoài. | Chờ `E1` |
-| **`E3`** | **Tự phục hồi & Chẩn đoán an toàn** | Kiểm nút `Kiểm tra & sửa file` tự khôi phục file hỏng; đóng Launcher/Game dọn sạch 100% tiến trình con (`CA.exe`, `kr-tunnel`, `kr-service`, `wineserver`); gói báo lỗi `diag.rs` che tuyệt đối mật khẩu, token và mã khôi phục. | Giả lập xóa/sửa 1 file pack → sửa lại chạy tốt; đóng/mở 10 lần liên tiếp không kẹt cổng hay tiến trình ngầm. | Chờ `E2` |
-| **`E4`** | **Ma trận kiểm thử Clean OS & Mạng thật** | Chạy nghiệm thu từ máy trắng (không repo, không `local/`): **Clean Windows 10/11 VM** & **Clean Linux VM (Ubuntu LTS / Fedora)** qua cả Chơi đơn 1P, LAN, và Internet 4G/CGNAT thật (gồm chơi chéo `Windows ↔ Linux` cho cả `O1` và `S1`, kiểm sao lưu/khôi phục DB). | Vượt qua 100% kịch bản trong biên bản Clean OS với `0` lỗi khởi động, `0` ngắt kết nối. | Chờ `E3` + `D3` |
-| **`E5`** | **Tự động hóa Phát hành & Hướng dẫn Tân thủ** | Script release 1 lệnh sinh đủ 4 gói + `manifest.json` + `SHA256SUMS.txt` + kiểm quét AV/SmartScreen; đồng bộ `README.{md,vi.md,ko.md}` và [guide.vi.md](player/guide.vi.md) / [guide.en.md](player/guide.en.md) / [guide.ko.md](player/guide.ko.md). | Sẵn sàng giao link tải trọn gói cho người chơi cuối. | Chờ `E4` |
+| **`E1`** | **Hiển thị và điều khiển** | Launcher hỗ trợ chế độ cửa sổ, chỉnh High-DPI và chặn IME khi điều khiển. | Kiểm thao tác trên máy Windows sạch ở nhiều mức DPI và khi dùng bộ gõ. | **Đã triển khai và qua CI** (`#1057`); còn kiểm trên VM. |
+| **`E2`** | **Gói người chơi, BoomServer và mã LAN trực tiếp** | Windows có `LANBoom-Windows-Setup.zip` cài theo người dùng và `LANBooM_client.zip` portable. Linux có `LANBoom-Linux.tar.gz` với slot Wine. BoomServer có archive riêng cho Windows và Linux. O1 hỗ trợ mời qua LAN/IP. | Kiểm cài và gỡ trên VM sạch; kiểm tạo và mở lời mời trực tiếp ở hai máy. | **Đóng gói và kết nối LAN/IP đã merge, qua CI** (`#1055`, `#1056`). Nút chép mã trực tiếp và luồng vào phòng thuộc `p480` (`#1058`). |
+| **`E3`** | **Tự phục hồi và chẩn đoán** | Launcher kiểm tra và sửa file, dọn tiến trình con khi thoát và che dữ liệu nhạy cảm trong chẩn đoán. | Thử file hỏng và lặp đóng/mở trên VM sạch để kiểm tra các tiến trình và cổng. | **Đã triển khai và qua CI** (`#1057`); còn kiểm trên VM. |
+| **`E4`** | **Kiểm môi trường sạch và mạng thật** | Giải nén và kiểm gói tại đường dẫn có dấu cách và tiếng Việt. Chạy S1 offline trong Docker từ gói Linux, gồm một ván hai người, backup, restore và restart. | Kiểm đầy đủ Chơi đơn, O1 và S1 trên Windows 10/11 và Linux GUI sạch, gồm chơi chéo qua 4G/CGNAT thật. | **Đạt phần tự động trên host/container**; còn ma trận VM và WAN. |
+| **`E5`** | **Tự động hóa và hướng dẫn phát hành** | Verifier dựng và kiểm đủ năm archive, `SHA256SUMS.txt` và `release-manifest.json`; đồng bộ ba README cho người chơi. | Kiểm gói có dữ liệu Pha D, ký gói và kiểm SmartScreen/AV trước khi công bố link tải. | **Đạt phần tự động trên host**; còn Pha D và kiểm trước phát hành. |

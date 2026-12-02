@@ -51,8 +51,8 @@ LANBoom là **dự án cộng đồng miễn phí**: không thu phí, không bá
 | ✅ | **Item** | Đủ bộ item kinh điển: Kim, Khiên, Cảm Biến, Giày, Găng, Bom điều khiển, Mũi khoan, Phi tiêu… |
 | ✅ | **Phương tiện** | **5** loại xe cưỡi và **22** loại tàu |
 | ✅ | **Phòng chơi** | Đấu tự do hoặc đấu đội, tối đa **8 người mỗi phòng** trên server |
-| ✅ | **Phòng riêng** | Vào phòng bằng mã hoặc chọn từ danh sách phòng LAN. Không cần tài khoản, hai người chơi chung được một máy |
-| ✅ | **Launcher** | Lưu danh sách server, tự quét phòng LAN, kiểm tra và sửa file, hỗ trợ mở Tường lửa Windows và nút tải bản mới |
+| ✅ | **Phòng riêng** | Vào phòng bằng mã hoặc chọn từ danh sách phòng LAN. Chủ phòng có thể gửi mã LAN trực tiếp theo IP. Không cần tài khoản, hai người chơi chung được một máy |
+| ✅ | **Launcher** | Lưu danh sách server, tự tìm phòng LAN có nút **Kiểm tra & sửa file**, hỗ trợ mở Tường lửa Windows và tải bản mới. Bộ cài Windows không cần quyền quản trị; gói Linux tự chứa kèm Wine |
 | ✅ | **Tự dựng máy chủ** | BoomServer cho Windows và Linux (Docker hoặc systemd), đã thử với **50 người, 8 phòng** cùng lúc. Có biểu tượng khay hệ thống, sao lưu một chạm và tạo mã mời mới |
 | ✅ | **Công cụ quản trị server** | Lệnh quản trị có ghi nhật ký, cấm chat và nhật ký lạm dụng, theo dõi tình trạng server, sao lưu, khôi phục và quay lui dữ liệu |
 | ✅ | **Tài khoản và tiến trình** | Tài khoản theo server kèm mã khôi phục, lưu kết quả trận, cấp độ, EXP và VÀNG |
@@ -95,15 +95,15 @@ cày mới có, server lưu những gì, đều do bạn quyết định.
 ## Bắt đầu chơi
 
 1. **Tải** gói LANBoom cho người chơi. *(Sắp ra mắt: tháng 12/2026)*
-2. **Mở launcher** và chọn ngôn ngữ.
+2. **Giải nén cả gói.** Trên Windows, chạy `Install-LANBoom.cmd` hoặc mở `LANBoom.exe` từ gói portable. Trên Linux, mở `LANBoom` trong thư mục giải nén. Chọn ngôn ngữ trong launcher.
 3. **Chọn cách chơi:**
-   - **Phòng riêng:** nhập tên, bấm **Mở phòng riêng** rồi gửi mã cho bạn bè.
+   - **Phòng riêng:** nhập tên, bấm **Mở phòng riêng** rồi gửi mã cho bạn bè. Khi cùng mạng, bấm **Chép mã LAN (IP)** để gửi lời mời trực tiếp.
    - **Server:** dán mã mời S1, tạo tài khoản rồi bấm **CHƠI**.
 
 Hướng dẫn chi tiết có trong [hướng dẫn người chơi](docs/player/guide.vi.md). Chủ server xem phần cài đặt cho Windows và Linux
 trong cùng hướng dẫn, mục *Tự dựng Server (S1)*.
 
-**Cấu hình:** game chạy trên Windows 10 hoặc 11. BoomServer chạy trên Windows hoặc Linux, Linux dùng được cả Docker.
+**Cấu hình:** Windows 10 hoặc 11, hoặc máy Linux có giao diện đồ họa dùng Wine đi kèm gói. BoomServer chạy trên Windows hoặc Linux, Linux dùng được cả Docker.
 
 ## Hỏi đáp
 
