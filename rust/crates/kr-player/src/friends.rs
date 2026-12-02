@@ -2,6 +2,7 @@
 use crate::game;
 use kr_p2p::{
     Endpoint, Invite,
+    directory::{self, DEFAULT_RELAYS, parse_room_or_direct},
     room::{self, Discovery, Route},
 };
 use kr_tunnel::prelogin::{
@@ -269,6 +270,12 @@ impl Host {
     pub fn code(&self) -> String {
         Invite::room(self.0.route.node).to_string()
     }
+    pub fn direct_code(&self) -> Option<String> {
+        self.0
+            .route
+            .direct_invite()
+            .map(|direct| direct.to_string())
+    }
     pub fn healthy(&self) -> bool {
         !self.0.gateway.is_finished()
             && self
@@ -292,6 +299,10 @@ pub(crate) async fn host(cfg: game::Config, name: String) -> io::Result<Host> {
         .ok_or_else(|| io::Error::other("no IPv4 room socket"))?
         .port();
     let node = endpoint.id();
+    let mut addresses = vec![(Ipv4Addr::LOCALHOST, port).into()];
+    if let Some(ip) = room::primary_lan_ipv4().filter(|ip| !ip.is_loopback()) {
+        addresses.push((ip, port).into());
+    }
     let discovery = Discovery::new()
         .and_then(|discovery| {
             discovery.advertise_host(node, port, &name)?;
@@ -299,12 +310,12 @@ pub(crate) async fn host(cfg: game::Config, name: String) -> io::Result<Host> {
         })
         .ok();
     let task = tokio::spawn(friends::serve(endpoint.clone(), gateway));
-    let directory = (!relays.is_empty())
-        .then(|| tokio::spawn(kr_p2p::directory::publish(endpoint.clone(), relays)));
+    let directory =
+        (!relays.is_empty()).then(|| tokio::spawn(directory::publish(endpoint.clone(), relays)));
     Ok(Host(Arc::new(OwnedHost {
         route: Route {
             node,
-            addresses: vec![(Ipv4Addr::LOCALHOST, port).into()],
+            addresses,
             relay: None,
         },
         service: Mutex::new(service),
@@ -319,17 +330,26 @@ pub(crate) async fn discover() -> io::Result<Vec<room::DiscoveredRoom>> {
     Discovery::new()?.named_rooms(Duration::from_secs(2)).await
 }
 
-pub(crate) async fn resolve(code: Invite, relays: Vec<String>) -> Option<Route> {
+pub(crate) async fn resolve_code(input: &str, relays: Vec<String>) -> Option<Route> {
+    let code = match parse_room_or_direct(input).ok()? {
+        Ok(code) => code,
+        Err(direct) => return Some(Route::from_direct_invite(&direct)),
+    };
     let lan = discover().await.ok().and_then(|rooms| {
         rooms
             .into_iter()
             .map(|room| room.route)
             .find(|route| code.matches_node(route.node))
     });
-    if lan.is_some() || relays.is_empty() {
+    if lan.is_some() {
         return lan;
     }
-    kr_p2p::directory::resolve(&code, &relays).await.ok()
+    let effective_relays = if relays.is_empty() {
+        DEFAULT_RELAYS.iter().map(|s| (*s).to_owned()).collect()
+    } else {
+        relays
+    };
+    directory::resolve(&code, &effective_relays).await.ok()
 }
 
 #[cfg(test)]
@@ -338,6 +358,81 @@ mod tests {
     use std::net::TcpListener;
 
     const TEST_ROOT: &str = "KR_PLAYER_TEST_FRIENDS_CHILD_ROOT";
+
+    #[test]
+    fn direct_resolution_is_ready_without_a_runtime() {
+        use std::{
+            future::Future,
+            task::{Context, Poll, Waker},
+        };
+        let node = kr_p2p::SecretKey::generate().public();
+        let addr: SocketAddrV4 = "192.0.2.42:3210".parse().unwrap();
+        let code = kr_p2p::DirectRoomInvite::new(node, addr)
+            .unwrap()
+            .to_string();
+        let mut future = std::pin::pin!(resolve_code(&code, Vec::new()));
+        let Poll::Ready(Some(route)) = future
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        else {
+            panic!("a direct code must resolve on the first poll");
+        };
+        assert_eq!(route.node, node);
+        assert_eq!(route.addresses, [std::net::SocketAddr::V4(addr)]);
+        assert!(route.relay.is_none());
+    }
+
+    #[tokio::test]
+    async fn host_shares_a_direct_code_for_its_lan_address() {
+        let root = test_root();
+        let endpoint = room::endpoint(false).await.unwrap();
+        let node = endpoint.id();
+        let addr: SocketAddrV4 = "192.0.2.42:3210".parse().unwrap();
+        let host = Host(Arc::new(OwnedHost {
+            route: Route {
+                node,
+                addresses: vec![(Ipv4Addr::LOCALHOST, addr.port()).into(), addr.into()],
+                relay: None,
+            },
+            service: Mutex::new(Service {
+                child: None,
+                lock: None,
+                #[cfg(windows)]
+                job: None,
+                beat: root.join("owner.beat"),
+                tick: 0,
+            }),
+            endpoint,
+            gateway: tokio::spawn(std::future::pending()),
+            _discovery: None,
+            directory: None,
+        }));
+        let code = host.direct_code().expect("host has a LAN address");
+        assert!(code.starts_with("O1D-1-"));
+        assert_eq!(
+            parse_room_or_direct(&code),
+            Ok(Err(kr_p2p::DirectRoomInvite::new(node, addr).unwrap()))
+        );
+        assert_eq!(
+            parse_room_or_direct(&host.code()),
+            Ok(Ok(Invite::room(node)))
+        );
+        drop(host);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn room_code_parser_rejects_server_codes_and_garbage() {
+        let node = kr_p2p::SecretKey::generate().public();
+        let server = Invite::server(node, b"DER").to_string();
+        for code in [&server, "garbage", "O1D-1-garbage"] {
+            assert_eq!(parse_room_or_direct(code), Err(kr_p2p::CodeError::Format));
+        }
+        assert_eq!(
+            parse_room_or_direct("O1D-2-abc"),
+            Err(kr_p2p::CodeError::Version(2))
+        );
+    }
 
     fn open_lock(path: &Path) -> File {
         fs::OpenOptions::new()
@@ -369,8 +464,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn service_drop_releases_same_loopback_port_and_locks_ten_times() {
+    fn test_root() -> PathBuf {
         let root = std::env::temp_dir().join(format!(
             "kr-player-friends-{}-{}",
             std::process::id(),
@@ -380,6 +474,12 @@ mod tests {
                 .as_nanos()
         ));
         fs::create_dir(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn service_drop_releases_same_loopback_port_and_locks_ten_times() {
+        let root = test_root();
         let ready = root.join("listening");
         let mut listen = "127.0.0.1:0".to_owned();
         for cycle in 0..10 {

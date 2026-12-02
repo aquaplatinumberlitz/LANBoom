@@ -55,6 +55,7 @@ strings! {
     FriendsHost => "Mở phòng riêng", "Host room", "방 만들기";
     FriendsJoin => "Vào phòng", "Join room", "방 참가";
     FriendsCode => "Mã phòng", "Room code", "방 코드";
+    FriendsCopyDirect => "Chép mã LAN (IP)", "Copy LAN IP code", "LAN 직접 코드 복사";
     FriendsCodeBad => "Mã phòng không hợp lệ.", "The room code is invalid.", "방 코드가 올바르지 않습니다.";
     FriendsFind => "Quét lại", "Scan again", "LAN 방 찾기";
     FriendsSearching => "Đang tìm phòng LAN…", "Searching for LAN rooms…", "LAN 방을 찾는 중…";

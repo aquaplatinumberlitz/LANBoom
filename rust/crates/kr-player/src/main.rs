@@ -128,6 +128,7 @@ enum Message {
     FriendsFound(Vec<kr_p2p::room::DiscoveredRoom>),
     FriendsSelect(kr_p2p::room::Route),
     FriendsCopy,
+    FriendsCopyDirect,
     FriendsLaunch(Result<Session, StartError>),
     Started(Result<Session, StartError>),
     Desktop(desktop::Action),
@@ -1015,8 +1016,9 @@ impl Player {
                 self.friends_code = code;
             }
             Message::ServerInvite(code) if code.len() <= 128 => {
-                if code.trim_start().starts_with("O1-") {
-                    self.friends_code = code.trim().to_owned();
+                let input = code.trim();
+                if input.starts_with("O1-") || input.starts_with("O1D-") {
+                    self.friends_code = input.to_owned();
                     return self.update(Message::Mode(Mode::OfflineFriends));
                 }
                 self.server_notice = None;
@@ -1092,13 +1094,13 @@ impl Player {
                 }
             },
             Message::FriendsJoin if self.can_friends() => {
-                let code = match self.friends_code.parse::<kr_p2p::Invite>() {
-                    Ok(code @ kr_p2p::Invite::Room(_)) => code,
+                let parsed = match kr_p2p::directory::parse_room_or_direct(&self.friends_code) {
+                    Ok(parsed) => parsed,
                     Err(kr_p2p::CodeError::Version(_)) => {
                         self.friends_notice = Some(Copy::FriendsVersion);
                         return Task::none();
                     }
-                    _ => {
+                    Err(_) => {
                         self.friends_notice = Some(Copy::FriendsCodeBad);
                         return Task::none();
                     }
@@ -1106,6 +1108,13 @@ impl Player {
                 if !self.remember_friends_name() {
                     return Task::none();
                 }
+                let code = match parsed {
+                    Ok(code) => code,
+                    Err(direct) => {
+                        return self
+                            .launch_friends(kr_p2p::room::Route::from_direct_invite(&direct));
+                    }
+                };
                 if let Some(route) = self
                     .friends_list
                     .iter()
@@ -1122,15 +1131,19 @@ impl Player {
                     .map(|cfg| cfg.friends_directory.clone())
                     .unwrap_or_default();
                 let state = self.config.as_ref().map(|cfg| cfg.state.clone());
-                return Task::perform(friends::resolve(code, relays), move |route| match route {
-                    Some(route) => Message::FriendsSelect(route),
-                    None => {
-                        if let Some(state) = &state {
-                            diag::record(state, "o1_resolve_none", "no room route found");
+                let input = self.friends_code.clone();
+                return Task::perform(
+                    async move { friends::resolve_code(&input, relays).await },
+                    move |route| match route {
+                        Some(route) => Message::FriendsSelect(route),
+                        None => {
+                            if let Some(state) = &state {
+                                diag::record(state, "o1_resolve_none", "no room route found");
+                            }
+                            Message::FriendsLaunch(Err(StartError::Launch))
                         }
-                        Message::FriendsLaunch(Err(StartError::Launch))
-                    }
-                });
+                    },
+                );
             }
             Message::FriendsSelect(route) if self.can_friends() && self.remember_friends_name() => {
                 self.friends_code = kr_p2p::Invite::room(route.node).to_string();
@@ -1166,6 +1179,16 @@ impl Player {
                 if let Some(host) = &self.friends_host {
                     self.friends_notice = Some(Copy::Copied);
                     return iced::clipboard::write(host.code());
+                }
+            }
+            Message::FriendsCopyDirect => {
+                if let Some(code) = self
+                    .friends_host
+                    .as_ref()
+                    .and_then(friends::Host::direct_code)
+                {
+                    self.friends_notice = Some(Copy::Copied);
+                    return iced::clipboard::write(code);
                 }
             }
             Message::Desktop(action) => {
