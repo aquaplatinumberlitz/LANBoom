@@ -115,4 +115,6 @@
       "kr-prelogin.exe": {"bytes": 88017517, "sha256": "abbd70858eed8efb33ab266fc8ab244e04131b215ea226b7f46efb38809393e5"}
     }
   }
+,
+  "r47_v4": {"run":"r47-v4","verification_status":"passed","source":"emu_choice","release_dir":"local/runs/release-bundle-v1","unicode_extract":"Thư mục Nguyễn Văn A 2026","artifacts":[{"filename":"LANBoom-Windows-Setup.zip","platform":"windows","role":"player-setup","bytes":1055046074,"sha256":"3009c07ef0d34265332e64904fb6b912b7a1e6cb82dc939ef8d1262630203f7b"},{"filename":"LANBooM_client.zip","platform":"windows","role":"player-portable","bytes":1055037270,"sha256":"fe9167e5a79bc3fc61a21acf4b64b12bc4e3e382c5aa0a35ba7347bd4c538b16"},{"filename":"LANBoom-Linux.tar.gz","platform":"linux","role":"player","bytes":1116942530,"sha256":"54e2ac611a90a64d238ea71688e0d7111472e714f8b5e14e1ecd3d2b0ba13b71"},{"filename":"BoomServer-Windows.zip","platform":"windows","role":"server","bytes":76610600,"sha256":"1b1ae2a2acb702c431f96e52eb02390201bdb36491cd76a179f773927ffe6995"},{"filename":"BoomServer-Linux.tar.gz","platform":"linux","role":"server","bytes":35505363,"sha256":"c4ad126ff70658010ba97422c9bfc2e93a61e99ad3edc65f1fb269bc5c4a8157"}],"native_runtime":"pending","limits":["Verifier không thay nghiệm thu Linux sạch hoặc VM Win10 O1D","4G/CGNAT vật lý giữa hai nhà mạng khác nhau vẫn pending"]}
 }

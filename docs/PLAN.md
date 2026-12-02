@@ -23,7 +23,7 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Kiểm gói mới trong lab và kiểm 4G/CGNAT thật giữa hai nhà mạng |
 
-**Việc hiện hành:** **Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) xác minh Result, danh sách B4, Plaza và `Tomb12` trên bộ v3 chạy qua Wine. `E1..E3` đã merge và qua CI; năm archive v3 đã qua [kiểm phát hành](protocol/e4-e5-clean-delivery-verification.md), gồm Wine Portable 10.20 trong gói Linux. [r47-v3](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v3) chưa đạt Login/1P trên Linux sạch và Win10, nên trận O1D chéo còn mở. Phép kiểm ngoài lab còn lại là chơi qua 4G/CGNAT vật lý giữa hai nhà mạng khác nhau.
+**Việc hiện hành:** **Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** Bản vá r47-v4 đã qua unit test và verifier năm archive; raw Win10 O1D runtime còn thiếu. [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) xác minh Result, danh sách B4, Plaza và `Tomb12` trên bộ v3 chạy qua Wine. `E1..E3` đã merge và qua CI; năm archive v3 đã qua [kiểm phát hành](protocol/e4-e5-clean-delivery-verification.md), gồm Wine Portable 10.20 trong gói Linux. [r47-v3](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v3) chưa đạt Login/1P trên Linux sạch và Win10, nên trận O1D chéo còn mở. Phép kiểm ngoài lab còn lại là chơi qua 4G/CGNAT vật lý giữa hai nhà mạng khác nhau.
 
 <!-- dashboard-end -->
 

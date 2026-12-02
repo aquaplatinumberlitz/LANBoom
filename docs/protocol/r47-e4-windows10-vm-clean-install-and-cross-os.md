@@ -106,3 +106,25 @@ E4 vẫn mở: cần xử lý khởi động tới Login trên gói phát hành,
 O1D chéo đến bảng điểm và về phòng, cũng như xác nhận gỡ cài trả mã 0.
 4G/CGNAT thật giữa hai nhà mạng là phép
 kiểm ngoài lab duy nhất còn lại trong phạm vi bàn giao này.
+
+
+<a id="r47-v4"></a>
+## R47-v4 — Vá launcher và đóng gói phát hành
+
+Bản r47-v4 thêm `apply_wine_env` với `mscoree=d;mshtml=d` (và tắt
+`winemenubuilder.exe` ở chế độ tương thích), tạo prefix bằng `wineboot -u` trước
+khi chạy game, giữ nhịp heartbeat trong lúc bootstrap, và ánh xạ `dosdevices/g:`
+để đường dẫn CA.exe luôn là `G:\CA.exe` dưới thư mục Unicode. Unit test kiểm tra
+prefix Unicode, symlink và biến môi trường. Script gỡ cài Windows không tự xóa
+file batch đang thực thi nên trả lại đúng mã PowerShell (0).
+
+Năm archive r47-v4 đã được dựng lại với binary launcher mới, Wine Portable 10.20
+được nhúng, `full-game` và `friends_unlock_all=true`; `release_bundle.py --verify-dir`
+và `verify_e4_clean_delivery.py --verify-release-dir` đều trả `passed` khi giải nén
+dưới tên `Thư mục Nguyễn Văn A 2026`. Bộ biên bản verifier nằm trong
+`local/runs/e4-win10-vm-accept/r47-v4/`.
+
+Lượt VM Win10/O1D đầy đủ, ảnh hai phía, trận đến bảng điểm và trở về phòng chưa
+có raw evidence mới trong workspace này; không nâng kết luận runtime từ gói hoặc
+unit test. Phép kiểm ngoài lab còn lại vẫn là 4G/CGNAT vật lý giữa hai nhà mạng
+khác nhau, cùng chữ ký gói và SmartScreen.

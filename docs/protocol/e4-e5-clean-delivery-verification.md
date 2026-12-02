@@ -80,3 +80,8 @@ Kiểm này không khởi chạy client. Kết quả Linux sạch và Win10 xem 
 Phép kiểm ngoài lab còn lại là chơi chéo trên Internet qua 4G/CGNAT vật lý
 giữa hai nhà mạng khác nhau. Cần đường mạng thứ hai và VPS theo cấu hình
 nghiệm thu. Chỉ công bố link tải sau nghiệm thu gói dành cho người chơi.
+
+
+## R47-v4 cập nhật
+
+Verifier phát hành Unicode cho năm archive trả `passed` sau khi thay launcher bằng bản đã vá heartbeat, Wine prefix và đường dẫn `G:\CA.exe`; script gỡ cài mới trả đúng mã PowerShell. Bằng chứng này chỉ đóng phần đóng gói E4/E5. Nghiệm thu VM Win10 O1D đến bảng điểm, JobObject và gỡ cài native cần raw receipt riêng; không suy ra từ verifier. 4G/CGNAT vật lý giữa hai nhà mạng khác nhau vẫn là phép kiểm ngoài lab.

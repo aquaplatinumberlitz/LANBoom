@@ -946,7 +946,7 @@ copy /y "%~dp0maintenance.ps1" "%TMP_PS%" >nul || exit /b 1
     echo set "RC=%%ERRORLEVEL%%"
     echo del /q "%%TEMP%%\lanboom-maintenance.ps1"
     echo if not "%%RC%%"=="0" pause
-    echo del /q "%%~f0" ^& exit /b %%RC%%
+    echo exit /b %%RC%%
 ) >"%TMP_RUN%" || (del /q "%TMP_PS%" & exit /b 1)
 "%TMP_RUN%"
 '@ | Set-Content -LiteralPath $UninstallCmd -Encoding Ascii

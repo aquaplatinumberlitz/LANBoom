@@ -169,6 +169,7 @@ class PackageTests(unittest.TestCase):
         uninstall = ps.split("@'\n@echo off", 1)[1].split("'@", 1)[0]
         self.assertIn('copy /y "%~dp0maintenance.ps1" "%TMP_PS%"', uninstall)
         self.assertIn('set "RC=%%ERRORLEVEL%%"', uninstall)
+        self.assertNotIn('del /q "%%~f0"', uninstall)
         self.assertIn('exit /b %%RC%%', uninstall)
         self.assertEqual(uninstall.strip().splitlines()[-1], '"%TMP_RUN%"')
         (output / 'LANBoom.exe').write_bytes(b'changed')
