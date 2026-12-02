@@ -1,4 +1,4 @@
-"""Tests for Pha D integration without client assets or optional packages."""
+"""Tests for Pha D integration without client assets."""
 import csv
 import io
 from pathlib import Path
@@ -8,6 +8,8 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+
+from PIL import Image, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -96,3 +98,49 @@ class StaticValidationTests(unittest.TestCase):
         xml.pop('ChatToAll')
         with self.assertRaisesRegex(ValueError, 'không đọc được đủ'):
             pack.check_ui_texts(xml, 'fixture')
+
+
+class ResultAtlasTests(unittest.TestCase):
+    SIZE = (93, 12)
+    CELLS = [(0, 0, 5, 12), (5, 0, 39, 12), (39, 0, 93, 12)]
+    LABELS = (None, 'BATTLE', 'BATTLE')
+
+    def setUp(self):
+        self.original = Image.new('RGBA', self.SIZE)
+        self.original.putpixel((4, 6), (200, 200, 20, 255))  # KR pixel at a shared edge.
+        self.original.putpixel((2, 5), (250, 250, 20, 255))
+        self.atlas = pack.render_result_atlas(
+            self.original, self.SIZE, self.CELLS, self.LABELS, ImageFont.load_default,
+        )
+
+    def validate(self, atlas):
+        pack.validate_result_atlas(atlas, self.SIZE, self.CELLS, self.LABELS, self.original)
+
+    def test_labels_fit_and_center_without_touching_kr_cell(self):
+        mark, *labels = self.CELLS
+        self.assertEqual(self.atlas.crop(mark).tobytes(), self.original.crop(mark).tobytes())
+        for box in labels:
+            cell = self.atlas.crop(box)
+            left, top, right, bottom = cell.getchannel('A').getbbox()
+            self.assertGreaterEqual(left, 1)
+            self.assertLessEqual(right, cell.width - 1)
+            self.assertLessEqual(abs(left - (cell.width - right)), 1)
+            self.assertLessEqual(abs(top - (cell.height - bottom)), 1)
+
+    def test_validator_rejects_edges_empty_cells_and_changed_kr_pixels(self):
+        for x in (5, 38, 39, 92):
+            with self.subTest(x=x):
+                atlas = self.atlas.copy()
+                atlas.putpixel((x, 6), (0, 0, 0, 1))
+                with self.assertRaisesRegex(ValueError, f'alpha tràn biên tại cột {x}'):
+                    self.validate(atlas)
+        atlas = self.atlas.copy()
+        atlas.paste((0, 0, 0, 0), self.CELLS[1])
+        with self.assertRaisesRegex(ValueError, 'ô rỗng'):
+            self.validate(atlas)
+        atlas = self.atlas.copy()
+        atlas.putpixel((4, 6), (0, 0, 0, 0))
+        with self.assertRaisesRegex(ValueError, 'pixel KR đã đổi'):
+            self.validate(atlas)
+        with self.assertRaisesRegex(ValueError, 'sai kích thước'):
+            self.validate(self.atlas.crop((0, 0, 92, 12)))

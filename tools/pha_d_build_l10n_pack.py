@@ -35,6 +35,29 @@ KNOWN_SKIPS = {
            ('FxContents', 'CAPass/CAPassHome_Back', 'not I16 v2')},
 }
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
+RESULT_ENTRY = 'Game/ResultImg'
+# Image sizes and frame IDs for KR 00967; the crop coordinates come from FxStage.
+RESULT_ATLASES = {
+    12: ((988, 16), (63, 64, *range(96, 109))),
+    9: ((1010, 12), (49, *range(138, 154), 219)),
+}
+# None retains the exact KR pixels in that frame's crop.
+RESULT_LABELS = {
+    'vi': {
+        12: ('THUA!!', 'HÒA!!', 'THƯỞNG ĐẤU', 'THƯỞNG ĐẤU', 'SỰ KIỆN', 'EXP',
+             'VÀNG', 'VIP', 'VIP', 'PHÒNG VIP', 'PHÒNG VIP', 'HỖ TRỢ', 'HỖ TRỢ', 'BB', 'BB'),
+        9: (None, '+100% NET', '2X VÀNG TIỆM', 'ĐẤU', 'SỰ KIỆN', 'EXP', 'VÀNG',
+            'VÉ VIP', 'PHÒNG VIP', 'QUÀ VIP', 'BB', 'ĐIỂM G', 'TÂN THỦ',
+            'HẠ ĐỘI TR.', 'NHIỆM VỤ+', 'THÚ', 'GÀ CON', None),
+    },
+    'en': {
+        12: (None, None, 'BATTLE', 'BATTLE', 'EVENT', 'EXP', 'LUCCI', 'VIP', 'VIP',
+             'VIP RM', 'VIP RM', 'PITY', 'PITY', 'BB', 'BB'),
+        9: (None, '+100% PC', '2X LUCCI PC', 'BATTLE', 'EVENT', 'EXP', 'LUCCI',
+            'VIP PASS', 'VIP RM', 'VIP PITY', 'BB', 'GUILD PT', 'NEWBIE',
+            'CAPTAIN KO', 'MISSION+', 'PET', 'CHICK', None),
+    },
+}
 
 
 def command(*args, cwd=None):
@@ -118,7 +141,99 @@ def merge_images(authoritative, fallbacks, out):
     return dict(source_files=len(files), fallback_entries=sorted({image_entry(p) for p in added}))
 
 
-def render_images(polish, art, kr, vn, scratch):
+def read_result_atlases(i16, blob):
+    from PIL import Image
+
+    sprite = i16.parse(blob)
+    sheets, cells = {}, {}
+    for sub, ((w, h), frame_ids) in RESULT_ATLASES.items():
+        if tuple(sprite['sizes'][sub]) != (h, w):
+            raise ValueError(f'ResultImg/{sub}: sai kích thước ảnh gốc')
+        frames = {}
+        for frame_id, record in enumerate(sprite['frames']):
+            image_id, *box = struct.unpack_from('<5i', record, 12)
+            if image_id == sub:
+                frames[frame_id] = tuple(box)
+        if tuple(frames) != frame_ids:
+            raise ValueError(f'ResultImg/{sub}: danh sách frame không khớp KR 00967')
+        cells[sub] = list(frames.values())
+        sheets[sub] = Image.frombytes('RGBA', (w, h), i16.decode_image(sprite['images'][sub], w, h)[0])
+    return sprite['frames'], sheets, cells
+
+
+def result_label(text, box, font_at_size, colors):
+    from PIL import Image, ImageDraw, ImageFilter
+
+    x1, _, x2, h = box
+    for size in range(14, 7, -1):
+        font = font_at_size(size)
+        left, top, right, bottom = font.getbbox(text)
+        w, ink_h = right - left + 2, bottom - top + 2
+        # Allow one transparent column inside each crop, outside the one-pixel stroke.
+        if w > x2 - x1 - 2 or ink_h > min(h, 14):
+            continue
+        ink = Image.new('L', (w, ink_h))
+        ImageDraw.Draw(ink).text((1 - left, 1 - top), text, font=font, fill=255)
+        # These KR I16 streams can encode only binary alpha.
+        ink = ink.point(lambda value: 255 if value >= 128 else 0)
+        if not ink.getbbox():
+            break
+        label = Image.new('RGBA', ink.size)
+        label.paste((18, 20, 25, 255), (0, 0, w, ink_h), ink.filter(ImageFilter.MaxFilter(3)))
+        for y in range(ink_h):
+            color = tuple(a + (b - a) * y // (ink_h - 1) for a, b in zip(*colors))
+            row = ink.crop((0, y, w, y + 1))
+            label.paste(color + (255,), (0, y, w, y + 1), row)
+        return label.crop(label.getchannel('A').getbbox())
+    raise ValueError(f'ResultImg: nhãn {text!r} không lọt khung {box}')
+
+
+def validate_result_atlas(image, size, cells, labels, original):
+    if image.size != size:
+        raise ValueError(f'ResultImg: sai kích thước {image.size}, cần {size}')
+    end = 0
+    alpha = image.getchannel('A')
+    for box, text in zip(cells, labels, strict=True):
+        x1, y1, x2, y2 = box
+        if x1 != end or x1 + 2 >= x2 or x2 > size[0] or (y1, y2) != (0, size[1]):
+            raise ValueError(f'ResultImg: khung không khớp atlas: {box}')
+        end = x2
+        if text is None:
+            # Some KR cells already have opaque border pixels; verify their full crop instead.
+            if image.crop(box).tobytes() != original.crop(box).tobytes():
+                raise ValueError(f'ResultImg: pixel KR đã đổi tại {box}')
+        else:
+            for x in (x1, x2 - 1):
+                if alpha.crop((x, y1, x + 1, y2)).getbbox():
+                    raise ValueError(f'ResultImg: alpha tràn biên tại cột {x}, khung {box}')
+        if not alpha.crop((x1 + 1, y1, x2 - 1, y2)).getbbox():
+            raise ValueError(f'ResultImg: ô rỗng tại {box}')
+    if end != size[0]:
+        raise ValueError('ResultImg: khung không phủ hết atlas')
+
+
+def render_result_atlas(original, size, cells, labels, font_at_size):
+    from PIL import Image
+
+    atlas = Image.new('RGBA', size)
+    for box, text in zip(cells, labels, strict=True):
+        if text is None:
+            atlas.paste(original.crop(box), box[:2])
+            continue
+        colors = {
+            'THUA!!': ((245, 248, 252), (110, 117, 130)),
+            'HÒA!!': ((199, 255, 213), (21, 166, 88)),
+        }.get(text, ((255, 252, 224), (255, 188, 72)))
+        label = result_label(text, box, font_at_size, colors)
+        x1, _, x2, h = box
+        atlas.paste(label, (x1 + (x2 - x1 - label.width) // 2, (h - label.height) // 2))
+    validate_result_atlas(atlas, size, cells, labels, original)
+    return atlas
+
+
+def render_images(polish, art, kr, vn, scratch, idf, i16):
+    from PIL import ImageFont
+
     render = scratch / 'art'
     python('-c', '''
 from pathlib import Path
@@ -132,12 +247,23 @@ for lang in ('en', 'vi'):
     art.render_login(kr, font, out, lang)
 art.fix_vi_background(vn, out)
 ''', art / 'tools', kr, vn, render)
-    return {
+    images = {
         lang: merge_images(polish / 'l10n/images' / lang,
                            [render / 'en-drawn'] + ([render / 'vi-drawn'] if lang == 'vi' else []),
                            scratch / f'image-dir-{lang}')
         for lang in LANGS
     }
+    blob = pack_entry(idf, kr / 'FxStage.idd', kr / 'FxStage.idx', RESULT_ENTRY)
+    _, originals, cells = read_result_atlases(i16, blob)
+    fonts = {size: ImageFont.truetype('DejaVuSansCondensed-Bold.ttf', size) for size in range(8, 15)}
+    for lang in LANGS:
+        target = scratch / f'image-dir-{lang}' / 'FxStage' / RESULT_ENTRY
+        target.mkdir(parents=True, exist_ok=True)
+        for sub, (size, _) in RESULT_ATLASES.items():
+            atlas = render_result_atlas(originals[sub], size, cells[sub], RESULT_LABELS[lang][sub],
+                                        fonts.__getitem__)
+            atlas.save(target / f'{sub}.png')
+    return images
 
 
 def read_index(idf, path):
@@ -332,6 +458,58 @@ def verify_oneclick(i16, idf, shared, approved):
             raise ValueError(f'OneClick_Back không giữ frame hoặc alpha gốc: {lang}')
 
 
+def review_result_atlases(sheets, cells, destination):
+    from PIL import Image, ImageDraw
+
+    width, scale = 260, 4
+    left, top, row_height = 76, 32, 87
+    review = Image.new('RGBA', (left + width * scale + 12, top + 6 * row_height), '#283649')
+    draw = ImageDraw.Draw(review)
+    draw.text((12, 9), 'FxStage/Game/ResultImg   |   x = 0..259   |   4x', fill='white')
+    for sub, boxes in cells.items():
+        for lang, atlases in sheets.items():
+            atlas = atlases[sub]
+            h = atlas.height * scale
+            draw.text((12, top + h // 2), f'{lang} {sub}.png', fill='white')
+            crop = atlas.crop((0, 0, width, atlas.height))
+            review.alpha_composite(crop.resize((width * scale, h), Image.Resampling.NEAREST),
+                                   (left, top))
+            for x, *_ in boxes:
+                if x >= width:
+                    break
+                mark = left + x * scale
+                draw.line((mark, top, mark, top + h + 2), fill='#75a5c1')
+                draw.text((mark + 2, top + h + 3), str(x), fill='#c8dded')
+            top += row_height
+    review.convert('RGB').save(destination)
+
+
+def verify_result_atlases(i16, idf, shared, scratch, result):
+    from PIL import Image
+
+    sheets = {}
+    for lang in ('ko', *LANGS):
+        blob = pack_entry(idf, shared / 'FxStage.idd', shared / lang / 'FxStage.idx', RESULT_ENTRY)
+        frames, atlases, cells = read_result_atlases(i16, blob)
+        if lang == 'ko':
+            kr_frames, kr_cells = frames, cells
+        else:
+            if frames != kr_frames:
+                raise ValueError(f'ResultImg: record frame đã đổi: {lang}')
+            for sub, atlas in atlases.items():
+                validate_result_atlas(atlas, RESULT_ATLASES[sub][0], cells[sub],
+                                      RESULT_LABELS[lang][sub], sheets['ko'][sub])
+                path = scratch / f'image-dir-{lang}' / 'FxStage' / RESULT_ENTRY / f'{sub}.png'
+                with Image.open(path) as expected:
+                    if atlas.tobytes() != expected.convert('RGBA').tobytes():
+                        raise ValueError(f'ResultImg: pixel sau khi đóng pack bị đổi: {lang}/{sub}')
+        sheets[lang] = atlases
+    review = result / 'review-result-atlas-v2.png'
+    review_result_atlases(sheets, kr_cells, review)
+    return dict(status='pass', frame_records='unchanged', redrawn_cell_boundaries='transparent',
+                kr_cells='pixel-identical', review_sha256=player.digest(review))
+
+
 def build_exes(pe, catalogs, scratch, result):
     rebuilt, _ = transform(pe.read_bytes())
     source = scratch / 'CA-r2-stage-social-cmp.exe'
@@ -445,7 +623,7 @@ def build(out, local, kr, polish, art, vn):
         result.mkdir()
         catalogs, text = prepare_catalogs(polish / 'l10n', scratch)
         print('Ghép lớp sprite dự phòng và ảnh bàn giao', flush=True)
-        images = render_images(polish, art, kr, vn, scratch)
+        images = render_images(polish, art, kr, vn, scratch, idf, i16)
         for lang in LANGS:
             print(f'Dựng UTF-8 và chuyển sang 949x: {lang}', flush=True)
             utf8 = scratch / f'utf8-{lang}'
@@ -478,6 +656,7 @@ def build(out, local, kr, polish, art, vn):
                 raise ValueError(f'{lang}: số sprite sau khi nối không khớp bản dựng')
         ui = verify_ui(idf, kr, result, shared)
         verify_oneclick(i16, idf, shared, approved)
+        result_atlas = verify_result_atlases(i16, idf, shared, scratch, result)
 
         print('Dựng CA.exe và chạy preflight phát hành offline', flush=True)
         exes = build_exes(pe, catalogs, scratch, result)
@@ -489,7 +668,7 @@ def build(out, local, kr, polish, art, vn):
             (fonts / path.name).symlink_to(path.resolve(strict=True))
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build/linux/debug',
                             art / 'tools', approved, counts)
-        summary = dict(schema='kre-pha-d-d1-d2-l10n-pack-v1', task='p482', source='emu_choice',
+        summary = dict(schema='kre-pha-d-d1-d2-l10n-pack-v1', task='p485a', source='emu_choice',
                        status='confirmed', scope='D1 and static D2 only; D3 pending',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,
@@ -501,7 +680,7 @@ def build(out, local, kr, polish, art, vn):
                                    index_and_entry_roundtrip='pass'),
                        ui_text_limits=dict(status='pass', limits=codec.UI_TEXT_LIMITS, lengths_949x=ui),
                        exe=exes, fonts_sha256={f.name: player.digest(f) for f in sorted(fonts.iterdir())},
-                       oneclick_shared='pass', preflight=release,
+                       oneclick_shared='pass', result_atlas=result_atlas, preflight=release,
                        cleanup_bytes=sum(f.stat().st_size for f in scratch.rglob('*')
                                          if f.is_file() and not f.is_symlink()
                                          and not f.is_relative_to(result)))
@@ -513,6 +692,7 @@ def build(out, local, kr, polish, art, vn):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
@@ -524,7 +704,7 @@ def main():
     boom = checkout.parent.parent
     try:
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
-                        boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
+                        args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
                         boom / 'clients/vn-116')
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])
