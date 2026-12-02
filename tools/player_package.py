@@ -586,6 +586,7 @@ def _friends_sandbox(server, player, player_sha256, manifest):
     profile_path = server / FRIENDS_SANDBOX_PROFILE
     with profile_path.open('xb') as file:
         file.write(encode(profile))
+    profile_path.chmod(0o400)
     runner = server / 'kr-package.py'
     rows[runner.name].update(bytes=runner.stat().st_size, sha256=digest(runner))
     rows[profile_path.name] = dict(path=profile_path.name, bytes=profile_path.stat().st_size,

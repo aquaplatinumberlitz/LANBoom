@@ -23,7 +23,7 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
 | O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Kiểm ngoài lab và SmartScreen/AV |
 
-**Việc hiện hành:** `E1..E3` đã merge và qua CI; `E4/E5` có [kiểm tự động trên host](protocol/e4-e5-clean-delivery-verification.md) tại bản bàn giao `p481`. Pha D đã ghép gói `949x` ở [D1](protocol/pha-d-d1-d2-l10n-pack-integration.md). [r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) đã đo hai cặp qua Plaza và `Tomb12`; còn sửa sprite Result `vi/en` và xác minh `67` trên luồng Plaza khi bật probe B4. E4/E5 còn nghiệm thu trên VM Windows/Linux sạch, mạng 4G/CGNAT thật và kiểm chữ ký, SmartScreen/AV.
+**Việc hiện hành:** `E1..E3` đã merge và qua CI; `E4/E5` có [kiểm tự động trên host](protocol/e4-e5-clean-delivery-verification.md). [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md) xác minh cài theo người dùng trên Windows 10; client Việt thoát với `0xC0000005` trước 1P nên chưa kiểm được trận O1 chéo. Gỡ cài xóa đủ mục đã kiểm nhưng batch trả mã 1. Còn Linux desktop VM sạch, 4G/CGNAT thật và kiểm chữ ký, SmartScreen/AV. Pha D đã ghép bộ [D1](protocol/pha-d-d1-d2-l10n-pack-integration.md); [r46](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) đo hai cặp qua Plaza và `Tomb12`. Còn sửa sprite Result `vi/en` và xác minh `67` trên Plaza khi bật probe B4.
 
 <!-- dashboard-end -->
 

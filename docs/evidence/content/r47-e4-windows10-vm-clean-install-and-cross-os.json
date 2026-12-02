@@ -1,0 +1,110 @@
+{
+  "schema": "kre-e4-windows10-vm-clean-install-cross-os-v1",
+  "id": "E4-R47-WINDOWS10-VM-CLEAN-INSTALL-AND-CROSS-OS",
+  "run": "r47-v2",
+  "run_date_utc": "2026-12-02",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "verification_status": "partial",
+  "e4_gate": "open",
+  "baseline_commit": "8c2a9c8cb6b2f62d21a1905d300ec62b11ef8748",
+  "review": {"status": "waived", "authority": "docs/evidence/checkpoints/review-waiver.json"},
+  "build": {
+    "toolchain": "1.99.0 (b940084d7)",
+    "release": true,
+    "locked": true,
+    "lock_sha256": "a38d2ed59124c7f432815dff9b76ef7c4cddb6beffbcc29b6d5c5924b3406f63",
+    "windows_rustc_wrapper": "tools/windows_rustc_rlib.sh"
+  },
+  "binaries": {
+    "x86_64-pc-windows-gnu": {"kr-player.exe": "4b28628d125d116d52e1180a99fdc37801a679675f6be1b3d69ad875bf5a2428", "kr-prelogin.exe": "364539b8a8fdc0e156a7013aad1d544b35e8ffeba4f1d697cb834976b0035ab0", "kr-service.exe": "ebbcfc0215ea672f96cce83e09705aedc376c77706434fa541024b9a3a5d0bad", "kr-admin.exe": "b389ea26f9ce5a900d5a9e55ca2108e0efe27d792b559ab2e852a47bac4dcf27", "kr-launch-identity.exe": "4db76883ed6afa2476e1d109c8e2dd27fac7f2c67f77a0acf4990d158477eb6d"},
+    "x86_64-unknown-linux-gnu": {"kr-player": "8bb3e7c1e9275e2e2a2c062f4e6ef513acaa5c5cc38f6a9214d8bee9b7ed3983", "kr-prelogin": "557920d59f05e56f662e707e68432229e0441cf0561acddb3950d445ac4a0db7", "kr-service": "97028844ed90984238c225dcb53e94846f5a49eb0cdd51edd420a3ed60fc2610", "kr-admin": "c1f65cad4dd5c5ece4e20dba14070c9616d536536a0c5066ae2a292f0d2a683b", "kr-launch-identity": "ae4849667f597fee650f6700d9962f7c21656503338281383c59adbb5112e796"}
+  },
+  "input": {
+    "build": "KR 00967",
+    "ca_sha256": {"vi": "7762c2a1838a556c4fe83d08a5667310ba73f42faf1ee1aa16baf3bfa178afb4", "en": "777368615cbc63ef822ec42568a117a8a2c4efb3b5da51be5043622b13673f69", "ko": "1c47afe38fdfbb69d5cf1e2687482a3993ba4cf6fc9e341caf27cddef9c0c2e0"},
+    "pha_d_summary_sha256": "690cf0f2f030ee999149ee5c82ad9bd59d2527695e11d78b265ff535cf758327",
+    "server_fixture_sha256": "45a658b7768ee90a963cc6584e7ad8cdcc6c45acc3f1cca7696801e4180d6352",
+    "pack_scope": "full-game",
+    "friends_unlock_all": true
+  },
+  "packaging": {
+    "initial_preflight_staging_and_extract": "passed_both_without_mode_override",
+    "staging_mode": "0400",
+    "linux_extracted_mode": "0400",
+    "first_archives": {"windows": {"sha256": "6a4bf47673afec28ad5b9772fdd441b3783a1dc2edf33821e67b47ad92982bfa", "bytes": 1081827769}, "linux": {"sha256": "dac415fab2288539298ac881f07951d178dfca06dc9a479583779c5aaec8f5ad", "bytes": 1018809141}},
+    "runtime_archives": {"windows": {"sha256": "910358b710a35a60219036a05440f518cea3ef483e8ff530b1c3ec1a2c8e0196", "bytes": 1081827795}, "linux": {"sha256": "5b4a492a86d64f73a2165b5a9abf1f8150f75985fc662bcd73a83a7286611e77", "bytes": 1018808934}},
+    "runtime_manifest_sha256": "6b3bfac75b123cf8589c403bdf3ee709c1aa3100623a08cb00bd818ef11ad895",
+    "recipe_correction": "Đổi trường images từ số sang chuỗi; giữ nguyên binary và tài sản.",
+    "runtime_preflight_staging_and_extract": "passed_both"
+  },
+  "lab": {
+    "windows": {"Caption": "Microsoft Windows 10 Pro", "Version": "10.0.19045", "BuildNumber": "19045"},
+    "qemu": "KVM; 4 vCPU; 4096 MiB; một overlay; backing chỉ đọc",
+    "linux": "ELF x86-64; Xvfb; Wine hệ thống 10.0-20260425; prefix cô lập",
+    "shared_isolated_namespace": true,
+    "default_ipv4_routes": 0,
+    "default_ipv6_routes": 0,
+    "guest_game_dns_loopback": true
+  },
+  "install": {
+    "administrator": false,
+    "clean_before": true,
+    "zip_sha256": "910358b710a35a60219036a05440f518cea3ef483e8ff530b1c3ec1a2c8e0196",
+    "unicode_extract": true,
+    "install_exit": 0,
+    "LANBoom.exe": true,
+    "Uninstall-LANBoom.cmd": true,
+    "maintenance.ps1": true,
+    "data\\launcher.json": true,
+    "desktop_link": true,
+    "start_menu_link": true,
+    "hkcu_uninstall": true,
+    "launch_requested": true,
+    "uac_prompts_observed": 0
+  },
+  "windows_game": {
+    "language": "vi",
+    "appcompat": ["~ RUNASINVOKER HIGHDPIAWARE"],
+    "companion_ready": true,
+    "o1_service_ready": true,
+    "first_host_firewall_uac_observed": 1,
+    "first_host_firewall_uac_accepted": false,
+    "separate_ca_uac_observed": 0,
+    "launcher_ca_start_failures": 3,
+    "direct_ca_start_failures": 1,
+    "exit_code_signed": -1073741819,
+    "exception": "0xC0000005",
+    "fault_module": "unknown",
+    "control_no_high_dpi_same_exit": true,
+    "reached_1p": false,
+    "launcher_cause_confirmed": false
+  },
+  "linux": {
+    "language": "en",
+    "unicode_extracted_path": true,
+    "launcher_elf_started": true,
+    "discovery_after_failed_host": "no_rooms",
+    "direct_join": "not_reached",
+    "linux_host_control": "Python cô lập không import được kr_pack_export. Linux làm host ngoài phạm vi chéo của lượt này."
+  },
+  "cross_os": {"o1_invites_captured": false, "two_players_same_room": false, "battle": false, "scoreboard": false, "return_room": false},
+  "shutdown": {"process_counts": {"CA": 0, "kr-prelogin": 0, "kr-service": 0, "python": 0, "LANBoom": 0}, "live_child_job_object_kill_test": "not_reached", "diagnostic_files": [{"code_leak": false, "windows_user_leak": false, "file": "launcher.log", "bytes": 530}, {"code_leak": false, "windows_user_leak": false, "file": "support-summary.txt", "bytes": 1732}]},
+  "uninstall": {"administrator": false, "uninstall_attempted": true, "uninstall_exit": 1, "install_dir_exists": false, "desktop_link_exists": false, "start_menu_link_exists": false, "hkcu_uninstall_exists": false},
+  "cleanup": {
+    "deleted_bytes": 42116542464,
+    "allocated_bytes_by_path": {"scratch": 39517163520, "rust_target": 2599378944},
+    "scratch_removed": true,
+    "rust_target_removed": true,
+    "protected_processes_unchanged": true,
+    "vm_shutdown_observed": true
+  },
+  "artifacts": {
+    "pcap": {"filename": "lan.pcap", "bytes": 36674, "sha256": "56e44d0e867e70827bbb76c8d73f843278abe572cf5b9c76db31a2f624eb25f2"},
+    "windows_service_logs": [{"filename": "rust-events.jsonl", "bytes": 2399, "sha256": "a81f89d9aa98de4d6cdcebf38b9b17aec9a3ba8f9070bdc399054bef87e8914b"}, {"filename": "rust-events.jsonl", "bytes": 1483, "sha256": "6b2195b7b08494f6e4c63d36b21c672842fa0b69fd33a60c3ccd425908e6604f"}, {"filename": "rust-events.jsonl", "bytes": 1482, "sha256": "977c9806888e674989045058eb30531995fcd26367723e06b4bc4d615489d519"}],
+    "service_event_names": ["boot", "health_sample", "native_tls_owner_ended", "ready", "stopped"],
+    "screenshots": [{"filename": "win-post-install.png", "bytes": 717866, "sha256": "b265c85e1939da8c016287498843f418fb91620a6c53156b2fe2952106b5c76e"}, {"filename": "win-host-after-decline.png", "bytes": 712528, "sha256": "70d174ec21fcb7c66abf50deec88e9614eca7c934447ef7bdbb4cc027accaad4"}, {"filename": "win-uninstall-finished.png", "bytes": 109410, "sha256": "34de00f5b27b3b577c78b09484d8b045c99445241b8c8572b348ba0351bf59ab"}, {"filename": "linux-current.png", "bytes": 670322, "sha256": "c2b2b6ce1fd52e0548432f9cf4571b925309fbc0d5c5ceff8346a205571dba68"}, {"filename": "linux-discovery-after-host.png", "bytes": 674244, "sha256": "ab6f05f74e2a49a4d68046408ab80a18a0429d6f6369403cc594658519fb2ae9"}],
+    "retained_manifest": {"filename": "retained-evidence.jsonl", "bytes": 21385, "sha256": "31947b209dff0155950b8b323d0e719721012e8f7d99dcb7ff145599372ddccc"}
+  },
+  "pending": ["O1 Win10 ↔ Linux qua mã trực tiếp, gồm bảng điểm và vòng về phòng.", "Các luồng E4 còn lại, Windows 11 và Linux desktop VM sạch dùng Wine đi kèm.", "Internet thật qua 4G/CGNAT, chữ ký gói, SmartScreen và AV."]
+}
