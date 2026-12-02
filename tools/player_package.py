@@ -33,9 +33,9 @@ ONECLICK_PINS = {
     'en': 'edb6c40fca829b7689b967c3e2b7de216e3a7b1dcdb6dfac70ec4bf7a61ea7bc',
 }
 TRIAL_EXE_PINS = {
-    'vi': '11e2ab05eff120585b61fb445e9bbcd31c5aeac4e35347e7a112b500826e00ed',
-    'en': '2465eca52e54f51b862eb66c04aa90ab2f647500f979f540f2c6ec9b1d2ae84f',
-    'ko': 'f73a9657827b2750f4b2d343df6db6a86885866088af65ccba163949fa52ebd2',
+    'vi': '7762c2a1838a556c4fe83d08a5667310ba73f42faf1ee1aa16baf3bfa178afb4',
+    'en': '777368615cbc63ef822ec42568a117a8a2c4efb3b5da51be5043622b13673f69',
+    'ko': '1c47afe38fdfbb69d5cf1e2687482a3993ba4cf6fc9e341caf27cddef9c0c2e0',
 }
 
 
@@ -51,12 +51,12 @@ def local_asset(name):
 
 LOCAL_EXTENSIONS = {'.ini', '.ssd', '.fft', '.bik'}
 GUIDE_IMAGES = {
-    'o1-create-room.png': dict(path='local/assets/guide/o1-create-room.png', bytes=663107,
-                               sha256='2b3fd18f84c2cfb0fe9558d1c7622aa6a9f48dd3f3558ae93d2eda50d2b02107'),
-    'o1-join-code.png': dict(path='local/assets/guide/o1-join-code.png', bytes=665161,
-                             sha256='37b3b8230c349d637a1ac439788f593adb23560d2d9162a6925d19935d82ec40'),
-    'o1-join-lan.png': dict(path='local/assets/guide/o1-join-lan.png', bytes=662275,
-                            sha256='a501e611dcdb898f54c31f73e04ff362d20806eacff4fae6d71e0a999df81b4a'),
+    'o1-create-room.png': dict(path='local/assets/guide/o1-create-room.png', bytes=225709,
+                               sha256='1f0fadaf574286e27209a26173f66bce3cdca9e5d236c034826a478a8e2fcc5d'),
+    'o1-join-code.png': dict(path='local/assets/guide/o1-join-code.png', bytes=163457,
+                             sha256='7807840cfa64adf2b6238ee36bf05127447eb0fdb9023ff18e8bcb90e44a7d11'),
+    'o1-join-lan.png': dict(path='local/assets/guide/o1-join-lan.png', bytes=160845,
+                            sha256='ca4ee7d9ab98fc1764d78b9b3dccb06bb2d0f593ee4f109c1e5a47096be28d94'),
 }
 
 
@@ -133,7 +133,7 @@ def preflight(package, require_release_assets=False):
             files = manifest.get('languages', {}).get(language, {}).get('files', [])
             client_executable = next((row['payload'] for row in files if row['path'] == 'CA.exe'), {})
             if client_executable.get('sha256') != exe_sha:
-                raise ValueError(f'Gói thiếu CA.exe tương thích CP341: {language}')
+                raise ValueError(f'Gói thiếu CA.exe 949x đã pin: {language}')
         desktop = next((pack for pack in manifest.get('packs', [])
                         if pack['path'] == 'FxDesktop.idd'), {})
         if not any(part['path'] == 'payload/oneclick/FxDesktop.idd.tail'
@@ -384,7 +384,7 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
             'local/assets/oneclick-l10n/APPROVED.md').parent
         for language in LANGUAGES:
             if recipe['languages'][language]['executable']['sha256'] != TRIAL_EXE_PINS[language]:
-                raise ValueError(f'CA.exe chưa khớp bản CP341: {language}')
+                raise ValueError(f'CA.exe chưa khớp bản 949x đã pin: {language}')
     codec = oneclick_codec(codec_dir) if oneclick_assets else None
     if set(recipe['languages']) != set(LANGUAGES):
         raise ValueError('Gói phải khai đủ vi/en/ko đã vá')
@@ -1007,8 +1007,10 @@ def main():
         return
     if args.recipe is None or args.out is None:
         parser.error('--recipe và --out là bắt buộc khi build')
-    local = (ROOT / 'local').resolve()
     output = args.out.resolve()
+    local = (ROOT / 'local').resolve()
+    if not output.is_relative_to(local):
+        local = (common_checkout() / 'local').resolve()
     if output == local or not output.is_relative_to(local):
         parser.error('Gói và tài sản client phải ở local/')
     archives = []
