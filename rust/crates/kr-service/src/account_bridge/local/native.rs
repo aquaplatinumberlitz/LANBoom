@@ -300,6 +300,20 @@ impl Driver {
         })
         .await
     }
+    pub(crate) async fn reply_lobby_ready<S: AsyncWrite + Unpin>(
+        &mut self,
+        lane: &mut Lane,
+        writer: &mut S,
+    ) -> io::Result<()> {
+        let ready = self
+            .templates
+            .lobby
+            .as_ref()
+            .ok_or_else(|| io::Error::other("missing native lobby templates"))?
+            .ready
+            .clone();
+        self.lobby_reply(lane, writer, 241, &ready).await
+    }
     pub(crate) async fn enter_lobby<S: AsyncWrite + Unpin>(
         &mut self,
         lane: &mut Lane,

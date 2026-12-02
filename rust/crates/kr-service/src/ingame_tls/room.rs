@@ -98,13 +98,16 @@ impl State {
     pub(super) fn set_last_lobby_users(&mut self, users: Vec<(Vec<u8>, u16)>) {
         self.last_lobby_users = users;
     }
+    pub(super) fn set_catalog(&mut self, catalog: &room_service::Catalog) {
+        self.known.clone_from(&catalog.tuples);
+    }
     pub(super) fn admitted(
         &mut self,
         catalog: &room_service::Catalog,
         driver: &Driver,
         resources: &Resources,
     ) -> io::Result<()> {
-        self.known = catalog.tuples.clone();
+        self.set_catalog(catalog);
         self.visit_lobby(driver, resources)
     }
     pub(super) async fn packet(

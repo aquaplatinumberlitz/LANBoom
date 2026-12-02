@@ -2053,13 +2053,13 @@ impl Runtime {
             .enumerate()
             .map(|(spawn, m)| wire::f3_pve::StageClearRow {
                 slot: m.slot,
-                visibility: 1,
+                visibility: 0,
                 spawn: spawn as u8,
-                position: u16::from(spawn as u8),
+                position: m.character.unwrap_or(0),
                 team: m.team,
                 option_a: 0,
                 option_b: 0,
-                words: [0; 3],
+                words: [u32::MAX, 0, 0],
             })
             .collect::<Vec<_>>();
         let token = crate::room::wire_key(round)?;
@@ -2104,13 +2104,13 @@ impl Runtime {
         effects: &mut Vec<(u32, Batch)>,
     ) -> io::Result<()> {
         let map = self.stage_map_choice(destination.map_code)?;
+        next.reset_for_next_stage(host_round, destination.boss_hp);
         next.terrain = map.terrain.clone();
         if let Some(terrain) = &mut next.terrain {
             terrain.begin(host_round);
             next.bombs.set_grid(terrain.grid_size());
         }
         next.pickups = self.begin_pickups(host_round, &map.floor)?;
-        next.reset_for_next_stage(destination.boss_hp);
         let host_slot = next
             .host
             .and_then(|host| next.members.get(&host))
@@ -2121,26 +2121,43 @@ impl Runtime {
         } else {
             map.bodies[&Template::Floor582].clone()
         };
-        let mut packets = vec![
+        let token = crate::room::wire_key(host_round)?;
+        let stage_pre = vec![
             ("stage-floor582".into(), packet(582, floor)),
+            ("stage-go197".into(), self.reply(Template::Go197, None)),
+        ];
+        let stage_play = vec![
             (
-                "stage-monhost204".into(),
-                f3_delegate_only_204(destination.boss_object_id, host_slot)?,
+                "stage-play196".into(),
+                packet(
+                    196,
+                    wire::f3_pve::stage_clear196(token, destination.map_code)?,
+                ),
+            ),
+            (
+                "stage-clock198".into(),
+                packet(198, wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0)?),
             ),
         ];
+        let mut stage_post = vec![(
+            "stage-monhost204".into(),
+            f3_delegate_only_204(destination.boss_object_id, host_slot)?,
+        )];
         if self.emit_f3_monhost_132() {
-            packets.push(("stage-monhost132".into(), f3_monhost_132()?));
+            stage_post.push(("stage-monhost132".into(), f3_monhost_132()?));
         }
-        packets.push(("stage-go197".into(), self.reply(Template::Go197, None)));
-        let play = vec![("stage-play196".into(), self.reply(Template::Play196, None))];
         for peer in Self::transport_representatives(next.members.values()) {
             effects.push((
                 peer.key.identity,
-                Self::member_batch(peer.key, Some(host_round), 0, packets.clone()),
+                Self::member_batch(peer.key, Some(host_round), 0, stage_pre.clone()),
             ));
             effects.push((
                 peer.key.identity,
-                Self::member_batch(peer.key, Some(host_round), 1000, play.clone()),
+                Self::member_batch(peer.key, Some(host_round), 1000, stage_play.clone()),
+            ));
+            effects.push((
+                peer.key.identity,
+                Self::member_batch(peer.key, Some(host_round), 2000, stage_post.clone()),
             ));
         }
         Ok(())
@@ -6933,6 +6950,284 @@ mod tests {
             guest_ops.contains(&170),
             "expected forwarded S->C 170 in {guest_ops:?}"
         );
+        shared.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn stage_clear_advances_with_visible_roster_stage2_play196_bomb_reset_and_death_175() {
+        let shared = registry_foundation_tests::empty(0x69);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.rules.result = ResultPolicy::Players;
+            runtime.rules.life = crate::rules::LifePolicy::TeamReports;
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.model.set_emit_f3_spawn_203_204(true);
+            runtime.f2_modes = Some(F2Modes {
+                policy: None,
+                installed: None,
+                diagnostic_coop_room_mode: Some(14),
+            });
+            let empty_floor = wire::empty_floor582().unwrap();
+            runtime.maps = Some(Arc::new(crate::map_profile::Catalog {
+                choices: vec![
+                    crate::map_profile::Choice {
+                        code: 774,
+                        index: 0,
+                        spawn_count: 8,
+                        bodies: HashMap::from([(Template::Floor582, empty_floor.clone())]),
+                        floor: Default::default(),
+                        terrain: None,
+                        bomb_cancellation: None,
+                    },
+                    crate::map_profile::Choice {
+                        code: 501,
+                        index: 1,
+                        spawn_count: 8,
+                        bodies: HashMap::from([(Template::Floor582, empty_floor)]),
+                        floor: Default::default(),
+                        terrain: None,
+                        bomb_cancellation: None,
+                    },
+                ],
+            }));
+            runtime.model.stage_maps = vec![
+                crate::f3_stage_progression::StageClearMap {
+                    map_code: 774,
+                    boss_object_id: 0,
+                    boss_hp: 2,
+                },
+                crate::f3_stage_progression::StageClearMap {
+                    map_code: 501,
+                    boss_object_id: 0,
+                    boss_hp: 2,
+                },
+            ]
+            .into();
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (
+                    Template::Play196,
+                    wire::f3_pve::stage_clear196(12345, 774).unwrap(),
+                ),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+            for (slot, id) in [(0u8, 1u64), (1, 2)] {
+                let mut payload = vec![0; 204];
+                payload[1..5].copy_from_slice(&kr_wire::write_uint(id, Width::U32).unwrap());
+                runtime
+                    .players
+                    .insert(slot as u32 + 1, packet(106, payload));
+            }
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        let round = {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.choose(a, Some(7), None).unwrap();
+            r.model.choose(b, Some(11), None).unwrap();
+            r.model.ready(b).unwrap();
+            let round = r.model.begin(a).unwrap();
+            r.model.stage_clear = Some(StageClearRun {
+                round,
+                index: 0,
+                pending: None,
+            });
+            round
+        };
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+
+        let key = crate::room::wire_key(round).unwrap();
+        let mut bomb_body = Vec::new();
+        for (value, width) in [
+            (u64::from(key), Width::U32),
+            (0, Width::U8),
+            (0, Width::U8),
+            (0, Width::U32),
+            (3, Width::U8),
+            (3, Width::U8),
+            (1, Width::U8),
+            (0, Width::U8),
+            (0, Width::U8),
+            (0, Width::U8),
+            (1, Width::U8),
+            (1, Width::U32),
+            (0, Width::U8),
+        ] {
+            bomb_body.extend(kr_wire::write_uint(value, width).unwrap());
+        }
+        assert!(host.packet(118, &bomb_body).unwrap().bomb.unwrap().accepted);
+        while let Ok(batch) = host.inbox.try_recv() {
+            host.finish(&batch).unwrap();
+        }
+        while let Ok(batch) = guest.inbox.try_recv() {
+            guest.finish(&batch).unwrap();
+        }
+
+        // Defeat Stage 1 boss (boss_hp = 2) -> advance_stage_clear emits 600 + 196.
+        let hit129 = wire::f3_pve::MonStateReport129 {
+            stage: 0,
+            object_id: 0,
+            state_a: 0,
+            state_b: 0,
+            tail: 0,
+            tile_x: 6,
+            tile_y: 6,
+            owner_slot: 0,
+        }
+        .encode()
+        .unwrap();
+        host.packet(129, &hit129).unwrap();
+        host.packet(129, &hit129).unwrap();
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+        shared.lock().unwrap().model.coop_victory = Some(Instant::now() - Duration::from_secs(3));
+        host.tick().unwrap();
+
+        let host_stage_batch = host.inbox.try_recv().unwrap();
+        let guest_stage_batch = guest.inbox.try_recv().unwrap();
+        let expected_600 = wire::f3_pve::stage_clear600(
+            14,
+            key,
+            501,
+            &[
+                wire::f3_pve::StageClearRow {
+                    slot: 0,
+                    visibility: 0,
+                    spawn: 0,
+                    position: 7,
+                    team: 0,
+                    option_a: 0,
+                    option_b: 0,
+                    words: [u32::MAX, 0, 0],
+                },
+                wire::f3_pve::StageClearRow {
+                    slot: 1,
+                    visibility: 0,
+                    spawn: 1,
+                    position: 11,
+                    team: 0,
+                    option_a: 0,
+                    option_b: 0,
+                    words: [u32::MAX, 0, 0],
+                },
+            ],
+        )
+        .unwrap();
+        assert_eq!(host_stage_batch.packets[0].1.opcode, 600);
+        assert_eq!(host_stage_batch.packets[0].1.payload, expected_600);
+        assert_eq!(host_stage_batch.packets[1].1.opcode, 196);
+        assert_eq!(
+            host_stage_batch.packets[1].1.payload,
+            wire::f3_pve::stage_clear196(key, 501).unwrap()
+        );
+
+        host.finish(&host_stage_batch).unwrap();
+        guest.finish(&guest_stage_batch).unwrap();
+        let ack147 = kr_wire::write_uint(1, Width::U8).unwrap();
+        host.packet(147, &ack147).unwrap();
+        assert!(host.inbox.try_recv().is_err());
+        guest.packet(147, &ack147).unwrap();
+
+        let mut stage2_batches = Vec::new();
+        while let Ok(batch) = host.inbox.try_recv() {
+            stage2_batches.push(batch);
+        }
+        assert_eq!(stage2_batches.len(), 3);
+        let due0 = stage2_batches[0].due;
+        assert_eq!(
+            stage2_batches[0]
+                .packets
+                .iter()
+                .map(|(l, p)| (l.as_str(), p.opcode))
+                .collect::<Vec<_>>(),
+            vec![("stage-floor582", 582), ("stage-go197", 197)]
+        );
+        assert_eq!(
+            stage2_batches[1]
+                .packets
+                .iter()
+                .map(|(l, p)| (l.as_str(), p.opcode))
+                .collect::<Vec<_>>(),
+            vec![("stage-play196", 196), ("stage-clock198", 198)]
+        );
+        assert_eq!(
+            stage2_batches[1].packets[0].1.payload,
+            wire::f3_pve::stage_clear196(key, 501).unwrap()
+        );
+        assert_eq!(
+            stage2_batches[1].packets[1].1.payload,
+            wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0).unwrap()
+        );
+        assert!(stage2_batches[1].due.duration_since(due0) >= Duration::from_millis(900));
+        assert_eq!(stage2_batches[2].packets[0].1.opcode, 204);
+        assert!(stage2_batches[2].due.duration_since(due0) >= Duration::from_millis(1900));
+        while guest.inbox.try_recv().is_ok() {}
+
+        // Stage 2 bomb serial 0 is accepted after reset_for_next_stage calls bombs.begin(round).
+        assert!(host.packet(118, &bomb_body).unwrap().bomb.unwrap().accepted);
+        while let Ok(batch) = host.inbox.try_recv() {
+            host.finish(&batch).unwrap();
+        }
+        while let Ok(batch) = guest.inbox.try_recv() {
+            guest.finish(&batch).unwrap();
+        }
+
+        // Both players report direct Stage 2 death -> 170, then 175 + 180 + 110 after grace.
+        let make_death19 = |slot: u64| {
+            let mut body = Vec::new();
+            for (val, width) in [
+                (19u64, Width::U8),
+                (slot, Width::U8),
+                (120, Width::U16),
+                (159, Width::U16),
+                (500, Width::U32),
+                (0, Width::U32),
+                (11, Width::U32),
+            ] {
+                body.extend(kr_wire::write_uint(val, width).unwrap());
+            }
+            let mut blob = vec![0u8; 11];
+            blob[0] = 24;
+            blob[1..5].copy_from_slice(&6u32.to_le_bytes());
+            body.extend(kr_wire::kr00967::encode_bytes(&blob).unwrap());
+            body
+        };
+        host.packet(127, &make_death19(0)).unwrap();
+        guest.packet(127, &make_death19(1)).unwrap();
+        while let Ok(batch) = host.inbox.try_recv() {
+            host.finish(&batch).unwrap();
+        }
+        while let Ok(batch) = guest.inbox.try_recv() {
+            guest.finish(&batch).unwrap();
+        }
+        {
+            let mut r = shared.lock().unwrap();
+            let old = Instant::now() - Duration::from_secs(10);
+            r.model.last_blast = None;
+            for member in r.model.members.values_mut() {
+                member.life.death = Some(old);
+            }
+        }
+        host.tick().unwrap();
+        let mut end_ops = Vec::new();
+        while let Ok(batch) = host.inbox.try_recv() {
+            end_ops.extend(batch.packets.into_iter().map(|(_, p)| p.opcode));
+        }
+        assert!(end_ops.contains(&175), "expected S->C 175 in {end_ops:?}");
+        assert!(end_ops.contains(&180), "expected S->C 180 in {end_ops:?}");
+        assert!(end_ops.contains(&110), "expected S->C 110 in {end_ops:?}");
         shared.lock().unwrap().channels.clear();
     }
 

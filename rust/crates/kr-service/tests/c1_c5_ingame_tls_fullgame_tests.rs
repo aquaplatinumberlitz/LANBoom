@@ -447,7 +447,7 @@ struct Client {
 impl Client {
     async fn square(&mut self, port: u16, foreign: Option<&[u8]>, shortcut: bool) -> (Stream, u16) {
         if shortcut {
-            self.primary.send(18, &text_field(b"/square")).await;
+            self.primary.send(18, &text_field(b"!square")).await;
         } else {
             self.primary.send(wire::PlazaEnter::OPCODE, &[]).await;
         }
@@ -456,7 +456,7 @@ impl Client {
         else {
             panic!("no Square endpoint");
         };
-        assert_eq!(endpoint.ip_u32.to_le_bytes(), Ipv4Addr::LOCALHOST.octets());
+        assert_eq!(endpoint.ip_u32.to_be_bytes(), Ipv4Addr::LOCALHOST.octets());
         assert_eq!(endpoint.port_u16, port);
         if let Some(claims) = foreign {
             let mut wrong = Stream::open(&self.connection, port).await;
@@ -474,6 +474,10 @@ impl Client {
             wire::PlazaStage::decode(&square.expect(103).await).unwrap(),
             wire::PlazaStage::Square
         );
+        assert_eq!(square.expect(78).await, uint(0, Width::U32));
+        square.send(89, &[]).await;
+        square.send(638, &[]).await;
+        square.send(641, &[]).await;
         square.send(649, &[]).await;
         square.send(647, &[]).await;
         let map = wire::PlazaMap::decode(&square.expect(495).await).unwrap();
@@ -576,6 +580,23 @@ async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
         (updates.0[0].slot, updates.0[0].x, updates.0[0].y),
         (slot_a as i16, 40, 80)
     );
+    let packed = wire::PlazaPosition {
+        actor_action: u32::from(slot_a) | (22 << 16),
+        coords: 120 | (160 << 16),
+    };
+    let packed = packed.encode().unwrap();
+    square_a.send(653, &packed).await;
+    square_a.send(653, &packed).await;
+    let updates = wire::PlazaMovements::decode(&square_b.expect(500).await).unwrap();
+    assert_eq!(
+        (
+            updates.0[0].slot,
+            updates.0[0].action,
+            updates.0[0].x,
+            updates.0[0].y
+        ),
+        (slot_a as i16, 22, 120, 160)
+    );
 
     let state = wire::PlazaStateRequest {
         slot: slot_a,
@@ -585,6 +606,7 @@ async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
     let update = wire::PlazaActorState::decode(&square_b.expect(502).await).unwrap();
     assert_eq!((update.slot, update.state), (slot_a, 1));
 
+    square_a.send(715, &[]).await;
     square_a.send(18, &text_field(b"Hello Square")).await;
     for square in [&mut square_a, &mut square_b] {
         let mut expected = text_field(b"Alpha01 : Hello Square");
@@ -606,6 +628,8 @@ async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
         wire::PlazaStage::Lobby
     );
     a.primary.send(86, &[]).await;
+    a.primary.await_primary(241).await;
+    a.primary.await_primary(91).await;
 
     square_b.send.finish().unwrap();
     assert_eq!(
@@ -616,8 +640,13 @@ async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
         selector: 0,
         local_key: b.echo,
     };
+    let mut exit_notice = uint(1, Width::U8);
+    exit_notice.extend(uint(5, Width::U8));
+    b.primary.send(79, &exit_notice).await;
     b.primary.send(690, &late_leave.encode().unwrap()).await;
     b.primary.send(86, &[]).await;
+    b.primary.await_primary(241).await;
+    b.primary.await_primary(91).await;
     for client in [&mut a, &mut b] {
         client.primary.send(528, &[]).await;
         client.primary.await_primary(238).await;

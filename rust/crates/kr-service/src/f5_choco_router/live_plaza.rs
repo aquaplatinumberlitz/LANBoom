@@ -40,6 +40,7 @@ struct Occupant {
     phase: Phase,
     actor: w::PlazaActor,
     local_key: u32,
+    last_position: Option<w::PlazaMove>,
     pet: Option<w::PetInfo>,
     pet_gate: bool,
     pet_extra_gate: bool,
@@ -141,6 +142,7 @@ impl PlazaHub {
                 phase: Phase::Connecting,
                 actor,
                 local_key: projection.local_key,
+                last_position: None,
                 pet: projection.pet,
                 pet_gate: projection.pet_gate,
                 pet_extra_gate: projection.pet_extra_gate,
@@ -187,7 +189,10 @@ impl PlazaHub {
                 w::PlazaLoaded::decode(body)?;
                 self.loaded(player)
             }
-            w::PlazaMove::OPCODE => self.movement(player, w::PlazaMove::decode(body)?),
+            w::PlazaPosition::OPCODE => {
+                self.movement(player, w::PlazaPosition::decode(body)?.into(), true)
+            }
+            w::PlazaMove::OPCODE => self.movement(player, w::PlazaMove::decode(body)?, false),
             w::PlazaStateRequest::OPCODE => self.state(player, w::PlazaStateRequest::decode(body)?),
             w::PlazaChat::OPCODE => self.chat(store, player, body, now),
             w::PlazaLeave::OPCODE => self.leave(player, w::PlazaLeave::decode(body)?),
@@ -272,10 +277,19 @@ impl PlazaHub {
             .collect()
     }
 
-    fn movement(&mut self, player: i64, msg: w::PlazaMove) -> C4Result<Vec<C4Delivery>> {
+    fn movement(
+        &mut self,
+        player: i64,
+        msg: w::PlazaMove,
+        periodic: bool,
+    ) -> C4Result<Vec<C4Delivery>> {
         let slot = self.require(player, Phase::Active)?.actor.square_slot;
         if msg.slot != 0 && msg.slot != slot {
             return Err(C4Error::InvalidTransition);
+        }
+        let entry = self.occupants.get_mut(&player).expect("checked player");
+        if periodic && entry.last_position.as_ref() == Some(&msg) {
+            return Ok(Vec::new());
         }
         let body = w::PlazaMovements(vec![w::PlazaMovement {
             slot: slot as i16,
@@ -285,13 +299,10 @@ impl PlazaHub {
         }])
         .encode()?;
         if msg.x <= i16::MAX as u16 && msg.y <= i16::MAX as u16 {
-            let actor = &mut self
-                .occupants
-                .get_mut(&player)
-                .expect("checked player")
-                .actor;
+            let actor = &mut entry.actor;
             (actor.x, actor.y) = (msg.x, msg.y);
         }
+        entry.last_position = periodic.then_some(msg);
         Ok(self.broadcast(player, w::PlazaMovements::OPCODE, body))
     }
 

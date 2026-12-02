@@ -774,6 +774,9 @@ async fn stream(
                 let in_room = room.in_room();
                 for delivery in live.hub.dispatch(family, owner, primary.as_ref(), input).await? {
                     live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                    if let Some(primary) = &mut primary {
+                        primary.sent(&delivery);
+                    }
                 }
                 let _ = resources.events.try_send(serde_json::json!({
                     "event": "native_tls_live_fullgame_dispatched",
@@ -782,10 +785,33 @@ async fn stream(
                 }));
                 continue;
             }
-            if opcode == 86 && let Some(primary) = &mut primary
-                && primary.acknowledge_return(input.body())
+            if opcode == 79
+                && let Some(primary) = &mut primary
+                && primary.acknowledge_exit_notice(input.body())
             {
                 driver.inspect().await?;
+                continue;
+            }
+            if opcode == 86
+                && let Some(primary) = &mut primary
+                && primary.acknowledge_return(input.body())
+            {
+                let catalog = resources
+                    .lobby
+                    .lock()
+                    .await
+                    .as_mut()
+                    .ok_or_else(|| io::Error::other("native lobby absent on Plaza return"))?
+                    .catalog()?;
+                driver.reply_lobby_ready(&mut lane, &mut send).await?;
+                for (opcode, body) in &catalog.packets {
+                    driver.lobby_reply(&mut lane, &mut send, *opcode, body).await?;
+                }
+                room.set_catalog(&catalog);
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_c4_plaza_returned",
+                    "stream_id": id,
+                }));
                 continue;
             }
             if resources.enable_b4_live_probe

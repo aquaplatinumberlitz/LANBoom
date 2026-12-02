@@ -1,7 +1,7 @@
 {
   "schema": "kre-checkpoints-v2",
-  "last_id": "CP405",
-  "completed_count": 405,
+  "last_id": "CP406",
+  "completed_count": 406,
   "audit_interval": null,
   "last_periodic_audit": 256,
   "next_periodic_audit": null,
@@ -1313,6 +1313,12 @@
       "state": "open",
       "canonical": "docs/content/client-data-tables.md",
       "reference": "docs/PLAN.md#dashboard"
+    },
+    {
+      "id": "KRE-C4-PLAZA",
+      "state": "open",
+      "canonical": "docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md",
+      "reference": "PR #1053"
     }
   ],
   "version": 2,
@@ -4556,6 +4562,14 @@
       "path": "docs/evidence/checkpoints/records/CP405.json",
       "bytes": 6732,
       "sha256": "1db2ee02cbc75eeb30c8825cd9d1bf4d283ed31c01d0989bb06404e834a3b778"
+    },
+    {
+      "id": "CP406",
+      "lifecycle": "complete",
+      "recorded_utc": "2026-12-02T00:24:18Z",
+      "path": "docs/evidence/checkpoints/records/CP406.json",
+      "bytes": 6306,
+      "sha256": "9ce25fbd5a347af951ab07321ed55c900028bdef20047b3fa74bd90c04108415"
     }
   ],
   "audit_policy": {
