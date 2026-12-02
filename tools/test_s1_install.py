@@ -151,6 +151,7 @@ class DeployFileTests(unittest.TestCase):
         ignore = (DEPLOY / 'Dockerfile.dockerignore').read_text().splitlines()
         self.assertIn('!pack-data', ignore)
         self.assertIn('!pack-data/**', ignore)
+        self.assertIn('!README-SERVER.txt', ignore)
 
     def test_install_script_takes_only_a_name_by_default(self):
         script = DEPLOY / 'install.sh'
