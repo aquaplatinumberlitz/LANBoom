@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import struct
+import tarfile
 import tempfile
 import zipfile
 
@@ -234,6 +235,23 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         (out / 'player' / 'images').mkdir(mode=0o700, parents=True)
         for name in ('guide.vi.md', 'guide.en.md', 'guide.ko.md', 'images/boomserver-s1.png'):
             save(ROOT / 'docs' / 'player' / name, 'player/' + name)
+        readme = out / 'README-SERVER.txt'
+        instructions = (
+            'Giải nén cả gói, mở BoomServer.exe, đặt tên Server rồi bấm Chạy.\n'
+            'Khi Server đã chạy, sao chép mã mời S1 và gửi cho người chơi.\n'
+            'Dùng Sao lưu để lưu dữ liệu và Dừng trước khi tắt máy.\n'
+            if windows else
+            'Giải nén cả gói. Với Docker Compose, chạy các lệnh sau trong thư mục gói:\n'
+            '  docker compose -f deploy/compose.yaml up -d\n'
+            '  docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server invite\n'
+            'Nếu dùng systemd, chạy sudo ./deploy/install.sh "Boom Club", rồi lấy mã mời\n'
+            'bằng sudo -u boom-server boom-server invite. Giữ và sao lưu dữ liệu Server.\n'
+        )
+        readme.write_text('BoomServer — Tự mở Server (S1)\n\n' + instructions +
+                          '\nXem phần tự mở Server trong player/guide.vi.md để biết thêm.\n',
+                          encoding='utf-8-sig' if windows else 'utf-8')
+        readme.chmod(0o400)
+        save(readme, readme.name)
         manifest.update(self_host=True, files=[rows[key] for key in sorted(rows)])
     path = out / 'manifest.json'
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -245,6 +263,18 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         sidecar.chmod(0o400)
     verify(out, result)
     return result
+
+
+def write_server_archive(package, archive, *, windows, root_name):
+    members = [package, *sorted(package.rglob('*'))]
+    if windows:
+        with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
+            for path in members:
+                zipped.write(path, Path(root_name) / path.relative_to(package))
+    else:
+        with tarfile.open(archive, 'x:gz', compresslevel=3) as tar:
+            for path in members:
+                tar.add(path, (Path(root_name) / path.relative_to(package)).as_posix(), recursive=False)
 
 
 def main():
@@ -263,14 +293,16 @@ def main():
     parser.add_argument('--self-host', action='store_true', help='Bao gồm BoomServer và các file triển khai S1')
     parser.add_argument('--windows-python', type=Path, help='ZIP Python nhúng x64 đã pin của gói Windows S1')
     parser.add_argument('--archive', action='store_true', help='Tạo ZIP hoặc tar.gz bên cạnh thư mục gói S1')
+    parser.add_argument('--archive-out', type=Path,
+                        help='Tạo BoomServer-Windows.zip hoặc BoomServer-Linux.tar.gz tại đường dẫn chỉ định trong local/')
     parser.add_argument('--pack-data', type=Path,
                         help='Thư mục JSON xuất sẵn cho g1/f1/full-game (mặc định server/pack-data); '
                              'tạo lại bằng kr_pack_export.py --prebuilt-out')
     parser.add_argument('--no-pack-data', action='store_true',
                         help='Không kèm JSON xuất sẵn; máy cài phải dùng --game-dir (không dùng cho S1)')
     args = parser.parse_args()
-    if args.archive and not args.self_host:
-        parser.error('--archive yêu cầu --self-host')
+    if (args.archive or args.archive_out) and not args.self_host:
+        parser.error('--archive và --archive-out yêu cầu --self-host')
     if args.pack_scope in OPT_IN_CATALOGS:
         if args.pack_data is not None:
             parser.error('--pack-data chỉ dùng với g1 hoặc f1 hoặc full-game')
@@ -283,15 +315,24 @@ def main():
     local = (ROOT / 'local').resolve()
     if out == local or not out.is_relative_to(local):
         parser.error('Cấu hình/fixture chỉ được đóng gói vào local/')
+    windows = args.target == 'x86_64-pc-windows-gnu'
+    suffix = '.zip' if windows else '.tar.gz'
+    archive = None
+    if args.archive_out:
+        archive = args.archive_out.resolve()
+        if not archive.is_relative_to(local) or archive.is_relative_to(out) or not archive.name.endswith(suffix):
+            parser.error(f'--archive-out yêu cầu file {suffix} trong local/ ngoài staging')
+    elif args.archive:
+        archive = out.with_name(out.name + suffix)
     try:
         value = json.loads(args.base.read_text(encoding='utf-8'))
         result = build(value, args.binary_dir, out, args.target, args.base.resolve().parent,
                        pack_scope=None if args.legacy_fixtures else args.pack_scope, external_tls=args.external_tls,
                        self_host=args.self_host, windows_python=args.windows_python,
                        pack_data=pack_data, f2_maps=args.f2_maps, f3_maps=args.f3_maps)
-        if args.archive:
-            shutil.make_archive(str(out), 'zip' if args.windows_python else 'gztar',
-                                root_dir=out.parent, base_dir=out.name)
+        if archive is not None:
+            write_server_archive(out, archive, windows=windows,
+                                 root_name='BoomServer' if args.archive_out else out.name)
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, f'Không thể đóng gói: {error}\n')
     print(json.dumps(dict(result='package_built_and_verified', manifest_sha256=result)))

@@ -27,6 +27,14 @@
 - For a regular group that wants to keep items or progress, choose **Server**.
 - For a long-running community, consider a VPS or a PC that stays on 24/7.
 
+### Which package should I download?
+
+- **Windows:** Extract **LANBoom-Windows-Setup.zip** and open **Install-LANBoom.cmd**. It installs for your Windows account without administrator rights. Open **LANBoom** from the desktop or Start menu. To remove it, close the game and uninstall **LANBoom** from Installed apps, or open **Uninstall-LANBoom.cmd** in the install folder. This also deletes game data stored in that folder.
+- **Windows portable:** Extract **LANBooM_client.zip** and open **LANBoom.exe** without installing it.
+- **Linux:** Extract **LANBoom-Linux.tar.gz** to a folder you can write to and open **LANBoom** in your file manager. If the archive includes Wine, you do not need to install it separately. See **data/HUONG-DAN-LINUX.txt** for help enabling the executable permission or adding a menu shortcut.
+
+To host your own server, download **BoomServer-Windows.zip** or **BoomServer-Linux.tar.gz** and see the server instructions at the end of this guide.
+
 <!-- servers -->
 ## Play on a server
 

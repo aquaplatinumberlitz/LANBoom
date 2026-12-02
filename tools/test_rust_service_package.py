@@ -10,15 +10,18 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rust_package_runtime as runtime
 import rust_service_package as builder
 from rust_package_runtime import digest, prepare, verify
 from rust_service_package import PACK_DATA, build
+from test_player_package import fake_pe
 
 
 class PackageTests(unittest.TestCase):
@@ -250,6 +253,60 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(set(rows), {'pack-data/' + path.name for path in PACK_DATA.iterdir()})
         for path in PACK_DATA.iterdir():
             self.assertEqual(rows['pack-data/' + path.name]['sha256'], digest(path))
+
+    def test_full_game_s1_cli_archives_preserve_verified_readme_layout_and_modes(self):
+        from test_kr_pack_install import fake_recipe
+
+        local = self.root / 'local'
+        local.mkdir()
+        for directory in ('tools', 'server', 'docs'):
+            (self.root / directory).symlink_to(builder.ROOT / directory, target_is_directory=True)
+        base = local / 'recipe.json'
+        base.write_text(json.dumps(fake_recipe(self.root / 'wire')), encoding='utf-8')
+        (self.binaries / 'boom-server').write_bytes((self.binaries / 'kr-service').read_bytes())
+        for name in ('kr-service', 'kr-admin', 'kr-launch-identity', 'boom-server'):
+            (self.binaries / (name + '.exe')).write_bytes(fake_pe())
+        python = local / 'python.zip'
+        with zipfile.ZipFile(python, 'w') as zipped:
+            zipped.writestr('python.exe', fake_pe())
+        for windows in (False, True):
+            suffix = '.zip' if windows else '.tar.gz'
+            platform = 'Windows' if windows else 'Linux'
+            target = 'x86_64-pc-windows-gnu' if windows else 'x86_64-unknown-linux-gnu'
+            for explicit in (False, True):
+                with self.subTest(platform=platform, archive_out=explicit):
+                    out = local / f'server-{platform}-{explicit}'
+                    archive = (local / f'BoomServer-{platform}{suffix}' if explicit
+                               else out.with_name(out.name + suffix))
+                    argv = ['rust_service_package.py', '--base', str(base), '--binary-dir', str(self.binaries),
+                            '--target', target, '--out', str(out), '--self-host', '--pack-scope', 'full-game',
+                            *(['--archive-out', str(archive)] if explicit else ['--archive'])]
+                    if windows:
+                        argv.extend(['--windows-python', str(python)])
+                    with (patch.object(builder, 'ROOT', self.root),
+                          patch.object(builder, 'WINDOWS_PYTHON_SHA256', digest(python)),
+                          patch.object(sys, 'argv', argv), redirect_stdout(StringIO()) as printed):
+                        builder.main()
+                    pin = json.loads(printed.getvalue())['manifest_sha256']
+                    root_name = 'BoomServer' if explicit else out.name
+                    extracted = self.root / f'Thư mục LANBoom Tiếng Việt {platform} {explicit}'
+                    if windows:
+                        with zipfile.ZipFile(archive) as zipped:
+                            self.assertTrue(all(name.startswith(root_name + '/') for name in zipped.namelist()))
+                            zipped.extractall(extracted)
+                    else:
+                        with tarfile.open(archive) as tar:
+                            self.assertTrue(all(not Path(member.name).is_absolute() for member in tar.getmembers()))
+                            self.assertEqual(tar.getmember(root_name + '/bin').mode, 0o700)
+                            self.assertEqual(tar.getmember(root_name + '/bin/boom-server').mode, 0o500)
+                            tar.extractall(extracted, filter='fully_trusted')
+                    package = extracted / root_name
+                    manifest = verify(package, pin, check_modes=not windows)
+                    self.assertEqual(manifest['pack_scope'], 'full-game')
+                    readme = package / 'README-SERVER.txt'
+                    row, = [row for row in manifest['files'] if row['path'] == readme.name]
+                    self.assertEqual((row['bytes'], row['sha256']), (readme.stat().st_size, digest(readme)))
+                    self.assertIn('BoomServer.exe' if windows else 'docker compose', readme.read_text(encoding='utf-8-sig'))
 
     def test_full_game_s1_prepares_from_repository_pack_data_with_policy_flags(self):
         from kr_pack_export import G1

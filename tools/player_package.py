@@ -11,9 +11,11 @@ import io
 import json
 from pathlib import Path, PurePosixPath
 import shutil
+import stat
 import struct
 import subprocess
 import sys
+import tarfile
 import zipfile
 
 from content_census import decrypt_idx, parse_idx
@@ -21,6 +23,8 @@ from content_census import decrypt_idx, parse_idx
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = ('vi', 'en', 'ko')
 KR_PORTS = tuple(range(3808, 4000, 10))
+DEFAULT_FRIENDS_DIRECTORY = ('wss://relay.damus.io', 'wss://nostr.mom',
+                             'wss://nos.lol', 'wss://relay.primal.net')
 DEFAULT_LAUNCHER_ART = ROOT / 'local/assets/launcher/launch.png'
 BACKDROP = 'payload/launcher/backdrop.jpg'
 ONECLICK = 'LoginStage/OneClick_Back'
@@ -92,7 +96,10 @@ def preflight(package, require_release_assets=False):
     root = Path(package).resolve(strict=True)
     if not root.is_dir():
         raise ValueError('Thư mục gói không hợp lệ')
-    branded = (root / 'data/launcher.json').is_file()
+    entries = {p.name for p in root.iterdir()}
+    branded = 'data' in entries and bool(entries & {'LANBoom.exe', 'LANBoom'})
+    linux = branded and 'LANBoom' in entries
+    executable = 'LANBoom' if linux else 'LANBoom.exe' if branded else 'kr-player.exe'
     bundle = root / 'data' if branded else root
     launcher_path = bundle / 'launcher.json'
     manifest_path = bundle / 'manifest.json'
@@ -100,8 +107,11 @@ def preflight(package, require_release_assets=False):
     config_name = launcher_path.relative_to(root).as_posix()
     if require_release_assets and not (bundle / BACKDROP).is_file():
         raise ValueError(f'Thiếu ảnh nền phát hành: {BACKDROP}')
-    if branded and {p.name for p in root.iterdir()} != {'LANBoom.exe', 'data'}:
-        raise ValueError('Gói LANBoom chỉ cho phép LANBoom.exe và thư mục data ở ngoài')
+    if branded and entries != {executable, 'data'}:
+        raise ValueError('Gói LANBoom chỉ cho phép launcher và thư mục data ở ngoài')
+    paths = list(root.rglob('*'))
+    if any(path.is_symlink() for path in paths):
+        raise ValueError('Gói không cho phép symlink')
     if not launcher_path.is_file() or not manifest_path.is_file():
         raise ValueError('Thiếu launcher.json hoặc manifest.json')
     launcher = json.loads(launcher_path.read_text(encoding='utf-8'))
@@ -121,8 +131,8 @@ def preflight(package, require_release_assets=False):
                 raise ValueError(f'Gói phát hành thiếu ảnh hướng dẫn đã pin: {name}')
         for language, exe_sha in TRIAL_EXE_PINS.items():
             files = manifest.get('languages', {}).get(language, {}).get('files', [])
-            executable = next((row['payload'] for row in files if row['path'] == 'CA.exe'), {})
-            if executable.get('sha256') != exe_sha:
+            client_executable = next((row['payload'] for row in files if row['path'] == 'CA.exe'), {})
+            if client_executable.get('sha256') != exe_sha:
                 raise ValueError(f'Gói thiếu CA.exe tương thích CP341: {language}')
         desktop = next((pack for pack in manifest.get('packs', [])
                         if pack['path'] == 'FxDesktop.idd'), {})
@@ -138,7 +148,7 @@ def preflight(package, require_release_assets=False):
         _check_row(bundle, row, f'Manifest {path}')
         expected[path.as_posix()] = dict(bytes=row['bytes'], sha256=row['sha256'])
 
-    # launcher.json pins every immutable file copied by windows_runtime().
+    # launcher.json pins every immutable staged file except itself.
     pins = launcher.get('file_hashes')
     if not isinstance(pins, dict) or manifest_name not in pins:
         raise ValueError('launcher.json thiếu file_hashes')
@@ -146,6 +156,8 @@ def preflight(package, require_release_assets=False):
         path = relative(name)
         if path.as_posix() == config_name:
             raise ValueError('launcher.json không được tự pin')
+        if not isinstance(row, dict) or set(row) != {'bytes', 'sha256'}:
+            raise ValueError(f'launcher.json thiếu pin file: {name}')
         _check_row(root, dict(path=name, **row), f'launcher.json {name}')
         pin = dict(bytes=row['bytes'], sha256=row['sha256'])
         if path.as_posix() in expected and expected[path.as_posix()] != pin:
@@ -153,46 +165,87 @@ def preflight(package, require_release_assets=False):
         expected[path.as_posix()] = pin
     actual = {
         path.relative_to(root).as_posix()
-        for path in root.rglob('*')
-        if path.is_file() and not path.is_symlink() and path != launcher_path
+        for path in paths if path.is_file() and path != launcher_path
     }
-    if any(path.is_symlink() for path in root.rglob('*')):
-        raise ValueError('Gói không cho phép symlink')
+    if any(not path.is_file() and not path.is_dir() for path in paths):
+        raise ValueError('Gói chỉ cho phép file thường và thư mục')
     if actual != set(expected):
         extra = sorted(actual - set(expected))
         missing = sorted(set(expected) - actual)
         raise ValueError(f'File gói ngoài/thiếu pin: extra={extra[:3]} missing={missing[:3]}')
+    if branded and actual != set(pins):
+        raise ValueError('launcher.json phải pin mọi file trong gói LANBoom')
     if expected[manifest_name]['sha256'] != digest(manifest_path):
         raise ValueError('file_hashes không khớp manifest.json')
 
     if launcher.get('ports') != list(KR_PORTS):
         raise ValueError('Recipe cổng KR phải đầy đủ 3808–3998 bước 10')
-    if not (root / ('LANBoom.exe' if branded else 'kr-player.exe')).is_file():
-        raise ValueError('Thiếu launcher LANBoom.exe')
+    if not (root / executable).is_file():
+        raise ValueError(f'Thiếu launcher {executable}')
     companion = launcher.get('companion')
     if not isinstance(companion, str) or not (bundle / relative(companion)).is_file():
         raise ValueError('Thiếu companion trong gói')
-    friends = launcher.get('friends')
+    suffix = '' if linux else '.exe'
+    if branded:
+        if companion != f'bin/kr-prelogin{suffix}':
+            raise ValueError('Đường dẫn companion không khớp gói LANBoom')
+        check_exe = linux_exe if linux else windows_exe
+        check_exe(root / executable)
+        check_exe(bundle / companion)
+        if linux:
+            _check_linux_mode(root / executable)
+            _check_linux_mode(bundle / companion)
+    if 'wine' in launcher:
+        wine = bundle / relative(launcher['wine'])
+        if not wine.is_file() or not wine.is_relative_to(bundle / 'wine'):
+            raise ValueError('Thiếu runtime Wine trong gói')
+        if linux:
+            _check_linux_mode(wine)
+            for path in (bundle / 'wine/bin').rglob('*'):
+                if path.is_file() and _script_or_elf(path):
+                    _check_linux_mode(path)
+    if 'friends' in launcher:
+        _preflight_friends(bundle, launcher['friends'], suffix, branded)
+    elif not branded:
+        raise ValueError('Thiếu server/exporter O1')
+    for path in paths:
+        if path.is_file() and path.name.casefold() == 'calog.log' and path.stat().st_size:
+            raise ValueError('CALog phải rỗng trước khi cài')
+    return dict(package=str(root), manifest_sha256=digest(manifest_path), files=len(actual), ports=len(KR_PORTS))
+
+
+def _preflight_friends(bundle, friends, suffix, branded):
     if not isinstance(friends, dict):
         raise ValueError('Thiếu server/exporter O1')
     server_root = bundle / relative(friends.get('package', ''))
     service_manifest = server_root / 'manifest.json'
     if not service_manifest.is_file() or digest(service_manifest) != friends.get('manifest_sha256'):
         raise ValueError('Manifest server không khớp launcher.json')
-    if not (server_root / 'bin' / 'kr-service.exe').is_file():
-        raise ValueError('Thiếu server/kr-service.exe')
+    service = server_root / 'bin' / f'kr-service{suffix}'
+    if not service.is_file():
+        raise ValueError(f'Thiếu server/{service.name}')
     if not (server_root / 'kr_pack_export.py').is_file():
         raise ValueError('Thiếu exporter/kr_pack_export.py')
     python = friends.get('python')
     if not isinstance(python, str) or not (bundle / relative(python)).is_file():
         raise ValueError('Thiếu Python companion runtime')
-    for path in root.rglob('*'):
-        if path.is_file() and path.name.casefold() == 'calog.log' and path.stat().st_size:
-            raise ValueError('CALog phải rỗng trước khi cài')
-    return dict(package=str(root), manifest_sha256=digest(manifest_path), files=len(actual), ports=len(KR_PORTS))
+    if branded:
+        (windows_exe if suffix else linux_exe)(service)
+        from rust_package_runtime import PREBUILT_SCOPES, verify
+        manifest = verify(server_root, friends['manifest_sha256'], check_modes=not suffix)
+        target = 'x86_64-pc-windows-gnu' if suffix else 'x86_64-unknown-linux-gnu'
+        if manifest.get('target') != target or manifest.get('pack_scope') not in PREBUILT_SCOPES:
+            raise ValueError('Gói server O1 không khớp nền tảng hoặc phạm vi pack')
+        if not suffix:
+            _check_linux_mode(bundle / python)
+            for row in manifest['files']:
+                if row['path'].startswith('bin/'):
+                    _check_linux_mode(server_root / row['path'])
 
 
 def relative(value):
+    if not isinstance(value, str):
+        raise ValueError('Đường dẫn payload không hợp lệ')
     path = PurePosixPath(value)
     if (not value or path.is_absolute() or '\\' in value or ':' in value
             or any(part in {'', '.', '..'} for part in value.split('/'))):
@@ -547,15 +600,150 @@ def _friends_sandbox(server, player, player_sha256, manifest):
     return pin
 
 
+def windows_exe(path):
+    with path.open('rb') as f:
+        header = f.read(64)
+        if len(header) != 64 or header[:2] != b'MZ':
+            raise ValueError('Binary không phải PE x86-64')
+        offset, = struct.unpack_from('<I', header, 60)
+        f.seek(offset)
+        if f.read(6) != b'PE\0\0\x64\x86':
+            raise ValueError('Binary không phải PE x86-64')
+
+
+def linux_exe(path):
+    with path.open('rb') as f:
+        header = f.read(20)
+    if (len(header) != 20 or header[:7] != b'\x7fELF\x02\x01\x01'
+            or struct.unpack_from('<H', header, 18)[0] != 0x3e):
+        raise ValueError('Binary không phải ELF64 x86-64')
+
+
+def _check_linux_mode(path):
+    if stat.S_IMODE(path.stat().st_mode) != 0o755:
+        raise ValueError(f'File thực thi Linux phải có quyền 0755: {path.name}')
+
+
+def _script_or_elf(path):
+    with path.open('rb') as f:
+        magic = f.read(4)
+    return magic.startswith(b'#!') or magic == b'\x7fELF'
+
+
+def _stage_file(source, destination, mode=None):
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    with source.open('rb') as src, destination.open('xb') as dst:
+        shutil.copyfileobj(src, dst)
+    if mode is not None:
+        destination.chmod(mode)
+
+
+def _stage_wine(spec, output):
+    if not isinstance(spec, dict) or set(spec) != {'entry', 'files'} or not isinstance(spec['files'], dict):
+        raise ValueError('Recipe Wine yêu cầu entry và files đã pin')
+    entry = relative(spec['entry']).as_posix()
+    sources = {relative(name): checked_pin(row) for name, row in spec['files'].items()}
+    if PurePosixPath(entry) not in sources or not _script_or_elf(sources[PurePosixPath(entry)]):
+        raise ValueError('Entry Wine phải là file thực thi đã pin')
+    for name, source in sources.items():
+        executable = name.as_posix() == entry or (name.parts[0] == 'bin' and _script_or_elf(source))
+        _stage_file(source, output / 'wine' / name, 0o755 if executable else 0o644)
+    return f'wine/{entry}'
+
+
+def _stage_friends(spec, output, player_sha256, ports, *, linux, unlock_all):
+    from kr_pack_export import PACK_SHA256
+    from rust_package_runtime import PREBUILT_SCOPES, friends_pack, verify
+
+    required = {'package', 'manifest_sha256'}
+    if not linux:
+        required.add('python_files')
+    if not isinstance(spec, dict) or not required <= spec.keys() <= required | {'python_files'}:
+        raise ValueError('Recipe O1 yêu cầu gói server và pin runtime Python nếu kèm theo')
+    friends_pack(output, player_sha256, PACK_SHA256)
+    package = Path(spec['package']).resolve()
+    source_sha256 = spec['manifest_sha256']
+    manifest = verify(package, source_sha256)
+    target = 'x86_64-unknown-linux-gnu' if linux else 'x86_64-pc-windows-gnu'
+    if manifest['target'] != target or manifest.get('pack_scope') not in PREBUILT_SCOPES:
+        raise ValueError('Gói server O1 không khớp nền tảng hoặc phạm vi pack')
+    if 'friends_unlock_all' in manifest:
+        raise ValueError('Cần gói server nguồn chưa đóng sandbox O1')
+    template = json.loads((package / 'config.template.json').read_bytes())
+    two = template['diagnostic_two_lobby']
+    expected_ports = set(KR_PORTS)
+    if (set(ports) != expected_ports or set(template['ports']) != expected_ports
+            or set(two['wcp_ports']) != expected_ports
+            or not expected_ports <= set(two['login_candidate_ports'])
+            or (two['login_port'], two['channel_port']) != (3838, 3858)):
+        raise ValueError('O1 yêu cầu profile cổng đã đo với client KR 00967, không dùng profile kr-load')
+
+    python_name = 'python3' if linux else 'python.exe'
+    python_files = {}
+    for name, row in spec.get('python_files', {}).items():
+        if not linux and (not re.fullmatch(r'[a-zA-Z0-9_.-]+', name) or name in ('.', '..')):
+            raise ValueError('Tên file Python embeddable không hợp lệ')
+        python_files[relative(name)] = checked_pin(row)
+    python_pin = python_files.get(PurePosixPath(python_name))
+    if 'python_files' in spec or not linux:
+        if python_pin is None:
+            raise ValueError('Thiếu Python companion runtime đã pin')
+        (linux_exe if linux else windows_exe)(python_pin)
+    service_name = 'bin/kr-service' if linux else 'bin/kr-service.exe'
+    (linux_exe if linux else windows_exe)(package / service_name)
+
+    server = output / 'friends-server'
+    for row in manifest['files']:
+        name = row['path']
+        source = (Path(__file__).with_name('rust_package_runtime.py')
+                  if unlock_all and name == 'kr-package.py' else package / name)
+        if linux and name.startswith('bin/'):
+            row['mode'] = 0o755
+        # The sandbox step may need to replace the staged manifest and runner pin.
+        _stage_file(source, server / name, row['mode'] if linux else None)
+    server_manifest = server / 'manifest.json'
+    if linux:
+        server_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    else:
+        _stage_file(package / 'manifest.json', server_manifest)
+    server_sha256 = digest(server_manifest)
+    if manifest.get('self_host') is True:
+        (server / 'manifest.sha256').write_text(server_sha256 + '\n', encoding='ascii')
+    if unlock_all:
+        server_sha256 = _friends_sandbox(server, output, player_sha256, manifest)
+
+    python_dir = output / 'friends-python'
+    for name, source in python_files.items():
+        _stage_file(source, python_dir / name, 0o755 if linux and _script_or_elf(source) else None)
+    if python_pin is None:
+        python_dir.mkdir()
+        wrapper = python_dir / python_name
+        wrapper.write_text('#!/bin/sh\nexec python3 "$@"\n', encoding='ascii')
+        wrapper.chmod(0o755)
+    return dict(package='friends-server', manifest_sha256=server_sha256,
+                python=f'friends-python/{python_name}')
+
+
 def windows_runtime(recipe, output, manifest_sha256):
     """Stage only pinned first-party programs, public certificates and launch settings."""
+    return _runtime(recipe, Path(output), manifest_sha256, linux=False)
+
+
+def linux_runtime(recipe, output, manifest_sha256):
+    """Stage the native Linux launcher, with optional Wine and O1 runtimes."""
+    return _runtime(recipe, Path(output), manifest_sha256, linux=True)
+
+
+def _runtime(recipe, output, manifest_sha256, *, linux):
     required = {'launcher', 'companion', 'ports'}
     online = {'certificate', 'prelogin_certificate', 'server', 'prelogin_server'}
     optional = {'server_name', 'release_url', 'web_shop_url', 'friends', 'friends_directory',
                 'friends_unlock_all'}
+    if linux:
+        optional.add('wine')
     if not required <= recipe.keys() <= required | optional | online or (recipe.keys() & online not in (set(), online)):
-        raise ValueError('Recipe Windows có trường thiếu hoặc không hỗ trợ')
-    if not online <= recipe.keys() and 'friends' not in recipe:
+        raise ValueError('Recipe runtime có trường thiếu hoặc không hỗ trợ')
+    if not linux and not online <= recipe.keys() and 'friends' not in recipe:
         raise ValueError('Cần gói O1 hoặc cấu hình máy chủ')
     friends_unlock_all = recipe.get('friends_unlock_all', False)
     if 'friends_unlock_all' in recipe and (type(friends_unlock_all) is not bool or 'friends' not in recipe):
@@ -593,81 +781,34 @@ def windows_runtime(recipe, output, manifest_sha256):
             or len(set(ports)) != len(ports)):
         raise ValueError('Cổng loopback không hợp lệ')
 
-    def windows_exe(path):
-        with path.open('rb') as f:
-            header = f.read(64)
-            if len(header) != 64 or header[:2] != b'MZ':
-                raise ValueError('Binary không phải PE x86-64')
-            offset, = struct.unpack_from('<I', header, 60)
-            f.seek(offset)
-            if f.read(6) != b'PE\0\0\x64\x86':
-                raise ValueError('Binary không phải PE x86-64')
-
+    suffix = '' if linux else '.exe'
+    executable, companion = f'LANBoom{suffix}', f'bin/kr-prelogin{suffix}'
+    check_exe = linux_exe if linux else windows_exe
     files = {
-        'LANBoom.exe': checked_pin(recipe['launcher']),
-        'bin/kr-prelogin.exe': checked_pin(recipe['companion']),
+        executable: checked_pin(recipe['launcher']),
+        companion: checked_pin(recipe['companion']),
     }
     if online <= recipe.keys():
         files.update({'account.der': checked_pin(recipe['certificate']),
                       'prelogin.der': checked_pin(recipe['prelogin_certificate'])})
     for name, source in files.items():
-        if name.endswith('.exe'):
-            windows_exe(source)
-        if name.endswith('.der') and not 0 < source.stat().st_size <= 8192:
+        if name in (executable, companion):
+            check_exe(source)
+        elif not 0 < source.stat().st_size <= 8192:
             raise ValueError('Chứng thư công khai vượt giới hạn')
-    (output / 'bin').mkdir()
     for name, source in files.items():
-        with source.open('rb') as src, (output / name).open('xb') as dst:
-            shutil.copyfileobj(src, dst)
-    config = dict(ports=ports, companion='bin/kr-prelogin.exe', bundle='.', manifest_sha256=manifest_sha256,
+        _stage_file(source, output / name, 0o755 if linux and name in (executable, companion) else None)
+    config = dict(ports=ports, companion=companion, bundle='.', manifest_sha256=manifest_sha256,
                   installation='game', state='state', udp_backend='portable')
+    if 'wine' in recipe:
+        config['wine'] = _stage_wine(recipe['wine'], output)
     if online <= recipe.keys():
         config.update(server=recipe['server'], prelogin_server=recipe['prelogin_server'],
                       certificate='account.der', prelogin_certificate='prelogin.der')
     if 'friends' in recipe:
-        spec = recipe['friends']
-        if set(spec) != {'package', 'manifest_sha256', 'python_files'}:
-            raise ValueError('Recipe O1 yêu cầu gói server và Python embeddable đã pin')
-        from rust_package_runtime import PREBUILT_SCOPES, friends_pack, verify
-        from kr_pack_export import PACK_SHA256
-        friends_pack(output, manifest_sha256, PACK_SHA256)
-        package = Path(spec['package']).resolve()
-        manifest = verify(package, spec['manifest_sha256'])
-        scope = manifest.get('pack_scope')
-        if manifest['target'] != 'x86_64-pc-windows-gnu' or scope not in PREBUILT_SCOPES:
-            raise ValueError('Cần gói server Windows xuất dữ liệu từ pack')
-        if 'friends_unlock_all' in manifest:
-            raise ValueError('Cần gói server nguồn chưa đóng sandbox O1')
-        template = json.loads((package / 'config.template.json').read_bytes())
-        two = template['diagnostic_two_lobby']
-        expected_ports = set(range(3808, 4000, 10))
-        if (set(ports) != expected_ports or set(template['ports']) != expected_ports
-                or set(two['wcp_ports']) != expected_ports
-                or not expected_ports <= set(two['login_candidate_ports'])
-                or (two['login_port'], two['channel_port']) != (3838, 3858)):
-            raise ValueError('O1 yêu cầu profile cổng đã đo với client KR 00967, không dùng profile kr-load')
-        runtime = {f"friends-server/{row['path']}": package / row['path'] for row in manifest['files']}
-        runtime['friends-server/manifest.json'] = package / 'manifest.json'
-        if friends_unlock_all:
-            # A verified legacy server may predate the sandbox option.
-            runtime['friends-server/kr-package.py'] = Path(__file__).with_name('rust_package_runtime.py')
-        elif scope == 'full-game' and manifest.get('self_host') is True:
-            runtime['friends-server/manifest.sha256'] = package / 'manifest.sha256'
-        for name, row in spec['python_files'].items():
-            if not re.fullmatch(r'[a-zA-Z0-9_.-]+', name) or name in ('.', '..'):
-                raise ValueError('Tên file Python embeddable không hợp lệ')
-            runtime[f'friends-python/{name}'] = checked_pin(row)
-        windows_exe(runtime['friends-python/python.exe'])
-        for name, source in runtime.items():
-            destination = output / name
-            destination.parent.mkdir(exist_ok=True, parents=True)
-            with source.open('rb') as src, destination.open('xb') as dst:
-                shutil.copyfileobj(src, dst)
-        friends_sha256 = (_friends_sandbox(output / 'friends-server', output, manifest_sha256, manifest)
-                          if friends_unlock_all else spec['manifest_sha256'])
-        config['friends'] = dict(package='friends-server', manifest_sha256=friends_sha256,
-                                 python='friends-python/python.exe')
-        directory = recipe.get('friends_directory', ['wss://relay.damus.io', 'wss://nostr.mom'])
+        config['friends'] = _stage_friends(recipe['friends'], output, manifest_sha256, ports,
+                                           linux=linux, unlock_all=friends_unlock_all)
+        directory = recipe.get('friends_directory', list(DEFAULT_FRIENDS_DIRECTORY))
         if (not isinstance(directory, list) or len(directory) > 4
                 or any(not isinstance(url, str) or not re.fullmatch(r'wss://[a-zA-Z0-9./:-]{1,250}', url) for url in directory)):
             raise ValueError('Danh sách relay tra cứu O1 không hợp lệ')
@@ -678,19 +819,29 @@ def windows_runtime(recipe, output, manifest_sha256):
         config['release_url'] = release_url
     if web_shop_url is not None:
         config['web_shop_url'] = web_shop_url
-    (output / 'MO-GAME.txt').write_text(
-        'Giải nén cả gói rồi mở LANBoom.exe. Không chạy game khi đang xem file ZIP.\n'
-        'Muốn tạo lối tắt Desktop, mở Cài đặt trong Launcher.\n'
-        + ('Chọn Phòng riêng để mở phòng hoặc vào phòng bạn bè. Nếu Windows hỏi, '
-           'chọn Cho phép để bạn bè cùng mạng LAN tìm thấy phòng.\n'
-           if 'friends' in recipe else
-           'Chọn Server, bấm CHƠI rồi đăng nhập trong game.\n'),
-        encoding='utf-8-sig',
-    )
+    if linux:
+        (output / 'LANBoom.desktop.template').write_text(
+            '[Desktop Entry]\nType=Application\nName=LANBoom\n'
+            'Exec="/absolute/path/to/LANBoom"\nTerminal=false\nCategories=Game;\n', encoding='utf-8')
+        (output / 'HUONG-DAN-LINUX.txt').write_text(
+            'Giải nén cả gói vào thư mục bạn có quyền ghi. Trong trình quản lý tệp, mở LANBoom.\n'
+            'Nếu tệp chưa được phép chạy, mở Thuộc tính → Quyền và bật quyền thực thi.\n'
+            'Để thêm vào menu, sao chép LANBoom.desktop.template vào ~/.local/share/applications/\n'
+            'với tên LANBoom.desktop, rồi sửa Exec thành đường dẫn đầy đủ tới LANBoom.\n', encoding='utf-8')
+    else:
+        (output / 'MO-GAME.txt').write_text(
+            'Giải nén cả gói rồi mở LANBoom.exe. Không chạy game khi đang xem file ZIP.\n'
+            'Muốn tạo lối tắt Desktop, mở Cài đặt trong Launcher.\n'
+            + ('Chọn Phòng riêng để mở phòng hoặc vào phòng bạn bè. Nếu Windows hỏi, '
+               'chọn Cho phép để bạn bè cùng mạng LAN tìm thấy phòng.\n'
+               if 'friends' in recipe else
+               'Chọn Server, bấm CHƠI rồi đăng nhập trong game.\n'),
+            encoding='utf-8-sig',
+        )
     data = output / 'data'
     data.mkdir()
     for path in output.iterdir():
-        if path.name not in ('data', 'LANBoom.exe'):
+        if path.name not in ('data', executable):
             path.rename(data / path.name)
     config['file_hashes'] = {
         path.relative_to(output).as_posix(): dict(bytes=path.stat().st_size, sha256=digest(path))
@@ -714,18 +865,137 @@ def write_archive(package, archive):
                 zipped.write(path, path.relative_to(package))
 
 
+INSTALL_CMD = '''@echo off
+chcp 65001 >nul
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
+if errorlevel 1 (pause & exit /b 1)
+'''
+INSTALL_PS1 = r'''param([switch]$Uninstall)
+$ErrorActionPreference = 'Stop'
+$LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
+$Target = Join-Path $LocalAppData 'LANBoom'
+$Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LANBoom'
+$Links = @(
+    (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'LANBoom.lnk')
+    (Join-Path ([Environment]::GetFolderPath('Programs')) 'LANBoom.lnk')
+)
+
+if ($Uninstall) {
+    if ($PSScriptRoot -ne $Target) { throw 'Unexpected LANBoom install directory.' }
+    if ((Get-Item -LiteralPath $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'The install directory must not be a link.'
+    }
+    try {
+        Get-ChildItem -LiteralPath $Target -Force | Where-Object {
+            $_.Name -notin @('maintenance.ps1', 'Uninstall-LANBoom.cmd')
+        } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -Recurse }
+        Remove-Item -LiteralPath $Target -Force -Recurse
+    } catch {
+        throw 'Close LANBoom and the game before trying to uninstall again.'
+    }
+    foreach ($Link in $Links) {
+        if (Test-Path -LiteralPath $Link) { Remove-Item -LiteralPath $Link -Force }
+    }
+    if (Test-Path -LiteralPath $Key) { Remove-Item -LiteralPath $Key -Force }
+    exit 0
+}
+
+$Source = Join-Path $PSScriptRoot 'LANBoom'
+if (-not (Test-Path -LiteralPath (Join-Path $Source 'LANBoom.exe') -PathType Leaf) -or
+    -not (Test-Path -LiteralPath (Join-Path $Source 'data') -PathType Container)) {
+    throw 'Extract the entire LANBoom Setup ZIP before running Install-LANBoom.cmd.'
+}
+if (Test-Path -LiteralPath $Target) { throw 'LANBoom already exists in LocalAppData.' }
+New-Item -ItemType Directory -Path $Target | Out-Null
+try {
+    Get-ChildItem -LiteralPath $Source -Force | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $Target -Recurse -Force
+    }
+    Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $Target 'maintenance.ps1')
+    $UninstallCmd = Join-Path $Target 'Uninstall-LANBoom.cmd'
+    @'
+@echo off
+chcp 65001 >nul
+cd /d "%TEMP%" || exit /b 1
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0maintenance.ps1" -Uninstall && exit /b 0
+pause
+exit /b 1
+'@ | Set-Content -LiteralPath $UninstallCmd -Encoding Ascii
+} catch {
+    Remove-Item -LiteralPath $Target -Force -Recurse
+    throw
+}
+
+$App = Join-Path $Target 'LANBoom.exe'
+$Shell = New-Object -ComObject WScript.Shell
+foreach ($Link in $Links) {
+    $Shortcut = $Shell.CreateShortcut($Link)
+    $Shortcut.TargetPath = $App
+    $Shortcut.WorkingDirectory = $Target
+    $Shortcut.IconLocation = "$App,0"
+    $Shortcut.Save()
+}
+New-Item -Path $Key -Force | Out-Null
+$UninstallString = '"{0}" /d /c ""{1}""' -f $env:ComSpec, $UninstallCmd
+New-ItemProperty -LiteralPath $Key -Name DisplayName -Value 'LANBoom' -PropertyType String -Force | Out-Null
+New-ItemProperty -LiteralPath $Key -Name UninstallString -Value $UninstallString -PropertyType String -Force | Out-Null
+New-ItemProperty -LiteralPath $Key -Name InstallLocation -Value $Target -PropertyType String -Force | Out-Null
+foreach ($Name in @('NoModify', 'NoRepair')) {
+    New-ItemProperty -LiteralPath $Key -Name $Name -Value 1 -PropertyType DWord -Force | Out-Null
+}
+Write-Host 'LANBoom is ready. Open it from your desktop or Start menu.'
+'''
+WINDOWS_SETUP_SCRIPTS = {
+    'Install-LANBoom.cmd': INSTALL_CMD.replace('\n', '\r\n').encode('ascii'),
+    'install.ps1': INSTALL_PS1.replace('\n', '\r\n').encode('utf-8-sig'),
+}
+
+
+def _archive_paths(package, archive, suffix):
+    package, archive = Path(package).resolve(), Path(archive).resolve()
+    if not archive.name.endswith(suffix) or archive.is_relative_to(package):
+        raise ValueError(f'Archive phải có đuôi {suffix} và nằm ngoài thư mục staging')
+    return package, archive
+
+
+def write_windows_installer(package, archive):
+    package, archive = _archive_paths(package, archive, '.zip')
+    preflight(package)
+    if not (package / 'LANBoom.exe').is_file():
+        raise ValueError('Setup yêu cầu gói LANBoom Windows')
+    with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
+        for name, script in WINDOWS_SETUP_SCRIPTS.items():
+            zipped.writestr(name, script)
+        for path in sorted(package.rglob('*')):
+            zipped.write(path, Path('LANBoom') / path.relative_to(package))
+
+
+def write_linux_archive(package, archive):
+    package, archive = _archive_paths(package, archive, '.tar.gz')
+    preflight(package)
+    if not (package / 'LANBoom').is_file():
+        raise ValueError('Archive yêu cầu gói LANBoom Linux')
+    with tarfile.open(archive, 'x:gz', compresslevel=3) as tar:
+        for path in sorted(package.rglob('*')):
+            tar.add(path, path.relative_to(package).as_posix(), recursive=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--recipe', type=Path)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--preflight', type=Path, help='Kiểm offline đúng thư mục gói trước native')
-    parser.add_argument('--windows-runtime', type=Path, help='Recipe local chứa launcher, companion và certificate đã pin')
+    runtime = parser.add_mutually_exclusive_group()
+    runtime.add_argument('--windows-runtime', type=Path, help='Recipe launcher và companion Windows đã pin')
+    runtime.add_argument('--linux-runtime', type=Path, help='Recipe launcher, companion và Wine (nếu có) đã pin')
     parser.add_argument('--launcher-art', type=Path, default=DEFAULT_LAUNCHER_ART,
                         help='Ảnh nền launcher (mặc định: local/assets/launcher/launch.png)')
     parser.add_argument('--require-release-assets', action='store_true')
     parser.add_argument('--oneclick-assets', type=Path)
     parser.add_argument('--codec-dir', type=Path)
     parser.add_argument('--zip', type=Path, help='Tạo LANBooM_client.zip trong local/')
+    parser.add_argument('--windows-setup', type=Path, help='Tạo LANBoom-Windows-Setup.zip trong local/')
+    parser.add_argument('--tar-gz', type=Path, help='Tạo LANBoom-Linux.tar.gz trong local/')
     args = parser.parse_args()
     if args.preflight is not None:
         try:
@@ -737,22 +1007,34 @@ def main():
         return
     if args.recipe is None or args.out is None:
         parser.error('--recipe và --out là bắt buộc khi build')
-    local = (ROOT / 'local').resolve(strict=True)
+    local = (ROOT / 'local').resolve()
     output = args.out.resolve()
     if output == local or not output.is_relative_to(local):
         parser.error('Gói và tài sản client phải ở local/')
-    archive = args.zip.resolve() if args.zip else None
-    if archive is not None and (not args.windows_runtime or not archive.is_relative_to(local)):
-        parser.error('--zip yêu cầu --windows-runtime và đường dẫn trong local/')
+    archives = []
+    for flag, path, runtime_recipe, writer, name in (
+        ('--zip', args.zip, args.windows_runtime, write_archive, 'zip'),
+        ('--windows-setup', args.windows_setup, args.windows_runtime, write_windows_installer, 'windows_setup'),
+        ('--tar-gz', args.tar_gz, args.linux_runtime, write_linux_archive, 'tar_gz'),
+    ):
+        if path is not None:
+            archive = path.resolve()
+            if not runtime_recipe or not archive.is_relative_to(local) or archive.is_relative_to(output):
+                parser.error(f'{flag} yêu cầu recipe runtime tương ứng và đường dẫn trong local/ ngoài staging')
+            archives.append((archive, writer, name))
+    if len({archive for archive, _, _ in archives}) != len(archives):
+        parser.error('Các archive phải có đường dẫn khác nhau')
     summary = build(json.loads(args.recipe.read_text()), output, args.launcher_art,
                     args.require_release_assets, args.oneclick_assets, args.codec_dir)
-    if args.windows_runtime:
-        summary['windows_runtime'] = windows_runtime(
-            json.loads(args.windows_runtime.read_text()), output, summary['manifest_sha256'])
-    if archive:
+    for name, recipe, stage in (('windows_runtime', args.windows_runtime, windows_runtime),
+                                ('linux_runtime', args.linux_runtime, linux_runtime)):
+        if recipe is not None:
+            summary[name] = stage(json.loads(recipe.read_text(encoding='utf-8')), output, summary['manifest_sha256'])
+    if archives and (args.require_release_assets or args.zip):
         preflight(output, args.require_release_assets)
-        write_archive(output, archive)
-        summary['zip_sha256'] = digest(archive)
+    for archive, writer, name in archives:
+        writer(output, archive)
+        summary[f'{name}_sha256'] = digest(archive)
     print(json.dumps(summary))
 
 

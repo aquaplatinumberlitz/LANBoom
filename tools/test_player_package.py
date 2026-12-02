@@ -3,15 +3,19 @@ import json
 from pathlib import Path
 import os
 import shutil
+import stat
 import struct
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from player_package import KR_PORTS, ROOT, build, digest, preflight, windows_runtime
+from player_package import (KR_PORTS, ROOT, build, digest, linux_runtime, preflight,
+                            windows_runtime, write_linux_archive, write_windows_installer)
 from rust_package_runtime import friends_pack
 
 
@@ -21,6 +25,24 @@ def index(offset, size):
     raw += bytes(-len(raw) % 4)
     words = struct.unpack('<' + 'I' * (len(raw) // 4), raw)
     return struct.pack('<' + 'I' * len(words), 0x31415926, *(a ^ b for a, b in zip(words, words[1:])))
+
+
+def fake_elf(bits=64, machine=62):
+    header = bytearray(32)
+    header[:7] = b'\x7fELF' + bytes([2 if bits == 64 else 1, 1, 1])
+    struct.pack_into('<H', header, 18, machine)
+    return header
+
+
+def fake_pe():
+    header = bytearray(64)
+    header[:2] = b'MZ'
+    struct.pack_into('<I', header, 60, 64)
+    return header + b'PE\0\0\x64\x86' + bytes(18) + b'\x0b\x02'
+
+
+def file_pin(path):
+    return dict(path=str(path), bytes=path.stat().st_size, sha256=digest(path))
 
 
 class PackageTests(unittest.TestCase):
@@ -66,31 +88,30 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'pack gốc'):
             friends_pack(output, manifest, pins | {'fx.idx': '0' * 64})
 
-    def friends_recipe(self, scope):
+    def friends_recipe(self, scope, linux=False):
         from rust_service_package import build as build_service
         from test_kr_pack_install import fake_recipe
 
         binaries = self.root / ('binaries-' + scope)
         binaries.mkdir()
-        header = bytearray(64)
-        header[:2] = b'MZ'
-        struct.pack_into('<I', header, 60, 64)
-        pe = header + b'PE\0\0\x64\x86' + bytes(18) + b'\x0b\x02'
-        for name in ('kr-service', 'kr-admin', 'kr-launch-identity', 'python', 'player'):
-            (binaries / (name + '.exe')).write_bytes(pe)
+        names = ['kr-service', 'kr-admin', 'kr-launch-identity', 'player']
+        names += ['kr-companion', 'kr-load', 'python3'] if linux else ['python']
+        for name in names:
+            (binaries / (name if linux else name + '.exe')).write_bytes(fake_elf() if linux else fake_pe())
         source = self.root / ('server-' + scope)
         config = fake_recipe(self.root / ('wire-' + scope))
         config['ports'] = list(KR_PORTS)
         config['diagnostic_two_lobby'].update(wcp_ports=list(KR_PORTS), login_candidate_ports=list(KR_PORTS),
                                                login_port=3838, channel_port=3858)
-        expected = build_service(config, binaries, source, 'x86_64-pc-windows-gnu', pack_scope=scope)
+        target = 'x86_64-unknown-linux-gnu' if linux else 'x86_64-pc-windows-gnu'
+        expected = build_service(config, binaries, source, target, pack_scope=scope)
 
         def pin(name):
-            path = binaries / (name + '.exe')
-            return dict(path=str(path), bytes=path.stat().st_size, sha256=digest(path))
+            return file_pin(binaries / (name if linux else name + '.exe'))
 
+        python_files = {'python3': pin('python3')} if linux else {'python.exe': pin('python')}
         return dict(launcher=pin('player'), companion=pin('player'), ports=list(KR_PORTS),
-                    friends=dict(package=str(source), manifest_sha256=expected, python_files={'python.exe': pin('python')}))
+                    friends=dict(package=str(source), manifest_sha256=expected, python_files=python_files))
 
     def test_legacy_friends_launcher_bytes_match_when_unlock_all_is_absent_or_false(self):
         pins = {name: digest(self.base / name) for name in ('fx.idx', 'fx.idd')}
@@ -107,10 +128,96 @@ class PackageTests(unittest.TestCase):
                     path = output / 'data/launcher.json'
                     results.append(path.read_bytes())
                     launcher = json.loads(results[-1])
+                    self.assertEqual(launcher['friends_directory'], [
+                        'wss://relay.damus.io', 'wss://nostr.mom', 'wss://nos.lol', 'wss://relay.primal.net'])
                     self.assertEqual(launcher['friends']['manifest_sha256'], recipe['friends']['manifest_sha256'])
                     self.assertNotIn('unlock_all', launcher['friends'])
                     self.assertFalse((output / 'data/friends-server/friends-economy.json').exists())
             self.assertEqual(*results)
+
+    def test_windows_installer_wraps_the_verified_payload_and_user_scripts(self):
+        output = self.root / 'windows'
+        recipe = self.friends_recipe('g1')
+        summary = build(self.recipe, output, self.no_art)
+        pins = {name: digest(self.base / name) for name in ('fx.idx', 'fx.idd')}
+        with patch('kr_pack_export.PACK_SHA256', pins):
+            windows_runtime(recipe | {'friends_directory': []}, output, summary['manifest_sha256'])
+        self.assertEqual(json.loads((output / 'data/launcher.json').read_text())['friends_directory'], [])
+        archive = self.root / 'LANBoom-Windows-Setup.zip'
+        extracted = self.root / 'Thư mục LANBoom Tiếng Việt'
+        write_windows_installer(output, archive)
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertEqual({name.split('/')[0] for name in zipped.namelist()},
+                             {'LANBoom', 'Install-LANBoom.cmd', 'install.ps1'})
+            zipped.extractall(extracted)
+        self.assertEqual(preflight(extracted / 'LANBoom')['manifest_sha256'], summary['manifest_sha256'])
+        cmd = (extracted / 'Install-LANBoom.cmd').read_text()
+        ps = (extracted / 'install.ps1').read_text(encoding='utf-8-sig')
+        self.assertIn('chcp 65001 >nul', cmd)
+        self.assertIn('-File "%~dp0install.ps1"', cmd)
+        for token in ("GetFolderPath('LocalApplicationData')", "GetFolderPath('DesktopDirectory')",
+                      "GetFolderPath('Programs')", 'Copy-Item -LiteralPath', 'HKCU:', 'Uninstall-LANBoom.cmd',
+                      'Remove-Item -LiteralPath $Target', 'NoModify', 'NoRepair'):
+            self.assertIn(token, ps)
+        for token in ('HKLM:', 'RunAs', 'requireAdministrator'):
+            self.assertNotIn(token, ps + cmd)
+        (output / 'LANBoom.exe').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'hash'):
+            write_windows_installer(output, self.root / 'bad.zip')
+
+    def test_linux_runtime_and_archive_preserve_wine_friends_and_executable_modes(self):
+        output = self.root / 'linux'
+        recipe = self.friends_recipe('g1', linux=True)
+        wine, wine32, library = (self.root / name for name in ('wine', 'wine32', 'wine.so'))
+        wine.write_bytes(b'#!/bin/sh\nexit 0\n')
+        wine32.write_bytes(fake_elf(32, 3))
+        library.write_bytes(b'fixture library')
+        recipe['wine'] = dict(entry='bin/wine', files={
+            'bin/wine': file_pin(wine), 'bin/wine32': file_pin(wine32), 'lib/wine.so': file_pin(library),
+        })
+        summary = build(self.recipe, output, self.no_art)
+        pins = {name: digest(self.base / name) for name in ('fx.idx', 'fx.idd')}
+        with patch('kr_pack_export.PACK_SHA256', pins):
+            linux_runtime(recipe, output, summary['manifest_sha256'])
+        config_path = output / 'data/launcher.json'
+        config = json.loads(config_path.read_text())
+        self.assertEqual(config['wine'], 'wine/bin/wine')
+        self.assertEqual(config['friends']['python'], 'friends-python/python3')
+        self.assertIn('Terminal=false', (output / 'data/LANBoom.desktop.template').read_text())
+        self.assertIn('Giải nén', (output / 'data/HUONG-DAN-LINUX.txt').read_text(encoding='utf-8'))
+        for bad in ('wine/bin/missing', 'wine/../bin/kr-prelogin', '/bin/sh'):
+            config_path.write_text(json.dumps(config | {'wine': bad}))
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                preflight(output)
+        config_path.write_text(json.dumps(config))
+        (output / 'data/wine/bin/link').symlink_to(wine)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            preflight(output)
+        (output / 'data/wine/bin/link').unlink()
+
+        archive = self.root / 'LANBoom-Linux.tar.gz'
+        extracted = self.root / 'Thư mục LANBoom Tiếng Việt'
+        write_linux_archive(output, archive)
+        with tarfile.open(archive) as tar:
+            self.assertTrue(all(not Path(member.name).is_absolute() for member in tar.getmembers()))
+            tar.extractall(extracted, filter='fully_trusted')
+        self.assertEqual(preflight(extracted)['manifest_sha256'], summary['manifest_sha256'])
+        for name in ('LANBoom', 'data/bin/kr-prelogin', 'data/wine/bin/wine', 'data/wine/bin/wine32',
+                     'data/friends-server/bin/kr-service', 'data/friends-python/python3'):
+            self.assertEqual(stat.S_IMODE((extracted / name).stat().st_mode), 0o755, name)
+        self.assertEqual((extracted / 'data/wine/lib/wine.so').read_bytes(), library.read_bytes())
+
+    def test_linux_runtime_rejects_wrong_launcher_or_companion_architecture(self):
+        output = self.root / 'linux'
+        summary = build(self.recipe, output, self.no_art)
+        good, bad = (self.root / name for name in ('good', 'bad'))
+        good.write_bytes(fake_elf())
+        recipe = dict(launcher=file_pin(good), companion=file_pin(good), ports=list(KR_PORTS))
+        for key, elf in (('launcher', fake_elf(32, 3)), ('companion', fake_elf(machine=183))):
+            bad.write_bytes(elf)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'ELF64 x86-64'):
+                linux_runtime(recipe | {key: file_pin(bad)}, output, summary['manifest_sha256'])
+            self.assertFalse((output / 'LANBoom').exists())
 
     def test_full_game_friends_packages_standard_unlock_all_catalog_without_schema_changes(self):
         import kr_f4_catalog_export as f4

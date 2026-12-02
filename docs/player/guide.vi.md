@@ -28,7 +28,11 @@
 
 ### Tải gói nào?
 
-Người chơi tải **LANBooM_client.zip**, giải nén cả gói rồi bấm **LANBoom.exe**. Nếu cần tự mở Server, dùng **BoomServer-Windows.zip** cho PC Windows hoặc **BoomServer-Linux.tar.gz** cho máy Linux. Xem phần tự mở Server ở cuối file hướng dẫn.
+- **Windows:** Giải nén **LANBoom-Windows-Setup.zip**, rồi mở **Install-LANBoom.cmd**. Gói cài cho tài khoản Windows của bạn, không cần quyền quản trị. Mở **LANBoom** từ màn hình nền hoặc menu Start. Để gỡ, thoát game và chọn **LANBoom** trong danh sách ứng dụng đã cài hoặc mở **Uninstall-LANBoom.cmd** trong thư mục cài đặt. Gỡ cài đặt sẽ xóa cả dữ liệu game lưu trong thư mục này.
+- **Windows portable:** Nếu muốn chơi không cần cài, giải nén **LANBooM_client.zip** rồi mở **LANBoom.exe**.
+- **Linux:** Giải nén **LANBoom-Linux.tar.gz** vào một thư mục có quyền ghi rồi mở **LANBoom** từ trình quản lý tệp. Nếu gói có kèm Wine, bạn không cần cài Wine riêng. Xem **data/HUONG-DAN-LINUX.txt** để biết cách bật quyền chạy hoặc thêm lối tắt vào menu.
+
+Để tự mở Server, tải **BoomServer-Windows.zip** hoặc **BoomServer-Linux.tar.gz** và xem phần tự mở Server ở cuối hướng dẫn.
 
 <!-- servers -->
 ## Cách chơi qua Server
@@ -62,7 +66,7 @@ Khi chơi khác mạng, cần gói có dịch vụ tra mã đang hoạt động.
 ## Lỗi kết nối?
 
 - Kiểm tra mạng và chọn đúng Server, sau đó bấm **Thử lại**. Nếu vẫn lỗi, hỏi Admin xem Server còn mở không.
-- Luôn mở game bằng **LANBoom.exe**. Bấm **?** để xem hướng dẫn ngay trong Launcher.
+- Luôn mở game từ Launcher **LANBoom**. Bấm **?** để xem hướng dẫn ngay trong Launcher.
 
 <!-- version -->
 ## Sai phiên bản hoặc lỗi file
