@@ -679,10 +679,14 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
     layouts = {}
     for name, package, write, archive_name in (
         ('linux', linux, player.write_linux_archive, 'LANBoom-Linux.tar.gz'),
-        ('windows', windows, player.write_windows_installer, 'LANBoom-Windows-Setup.zip'),
+        ('windows', windows, lambda p, a, **_: player.write_archive(p, a), 'LANBooM_client.zip'),
     ):
         archive = scratch / archive_name
+        if name == 'windows':
+            player.preflight(package, require_release_assets=True)
         receipt = write(package, archive, require_release_assets=True)
+        if receipt is None:
+            receipt = player.preflight(package, require_release_assets=True)
         layouts[name] = dict(files=receipt['files'], ports=receipt['ports'],
                              archive_sha256=player.digest(archive))
     return dict(status='pass', require_release_assets=True, layouts=layouts, manifest_sha256=manifest_sha,

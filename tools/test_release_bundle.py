@@ -1,4 +1,4 @@
-"""Kiểm quy trình gom và xác thực release với gói dựng từ fixture nhỏ."""
+"""Kiểm quy trình gom và xác thực 3 archive phát hành từ fixture nhỏ."""
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
@@ -16,7 +16,7 @@ import player_package as player
 import release_bundle as release
 import rust_service_package as server
 from test_kr_pack_install import fake_recipe
-from test_player_package import fake_elf, fake_pe, file_pin
+from test_player_package import fake_elf, fake_gui_pe, fake_pe, file_pin
 
 
 class ReleaseTests(unittest.TestCase):
@@ -46,14 +46,6 @@ class ReleaseTests(unittest.TestCase):
             spec = dict(launcher=program, companion=program, ports=list(player.KR_PORTS),
                         certificate=file_pin(cert), prelogin_certificate=file_pin(cert),
                         server='127.0.0.1:2000', prelogin_server='127.0.0.1:2001')
-            if windows:
-                player.windows_runtime(spec, staging, pin)
-                player.write_windows_installer(staging, cls.inputs['win_setup'])
-                player.write_archive(staging, cls.inputs['win_portable'])
-            else:
-                player.linux_runtime(spec, staging, pin)
-                player.write_linux_archive(staging, cls.inputs['linux_player'])
-
             python = None
             if windows:
                 python = cls.local / 'python.zip'
@@ -64,8 +56,18 @@ class ReleaseTests(unittest.TestCase):
             with patch.object(server, 'WINDOWS_PYTHON_SHA256', player.digest(python) if python else None):
                 server.build(fake_recipe(cls.local / f'wire-{platform}'), binaries, package, target,
                              pack_scope='full-game', self_host=True, pack_data=server.PACK_DATA, windows_python=python)
-            server.write_server_archive(package, cls.inputs['server_' + platform], windows=windows,
-                                        root_name='BoomServer')
+            if not windows:
+                server.write_server_archive(package, cls.inputs['server_linux'], windows=False, root_name='BoomServer')
+
+            if windows:
+                setup_exe = cls.local / 'LANBoom-Setup.exe'
+                setup_exe.write_bytes(fake_gui_pe())
+                player.windows_runtime(spec, staging, pin)
+                player.write_windows_installer(staging, cls.inputs['win_setup'],
+                                               setup_exe=setup_exe, boom_server=package)
+            else:
+                player.linux_runtime(spec, staging, pin)
+                player.write_linux_archive(staging, cls.inputs['linux_player'])
 
     def cli(self, *args):
         with (patch.object(release, 'ROOT', self.root), patch.object(sys, 'argv', ['release_bundle.py', *args]),
@@ -77,7 +79,7 @@ class ReleaseTests(unittest.TestCase):
         output = self.local / 'Bản phát hành tiếng Việt'
         flags = [arg for kind, path in self.inputs.items() for arg in ('--' + kind.replace('_', '-'), str(path))]
         manifest = self.cli(*flags, '--out-dir', str(output), '--version', 'v1.2.3')
-        self.assertEqual(manifest['schema'], 'kre-release-bundle-v1')
+        self.assertEqual(manifest['schema'], 'kre-release-bundle-v2')
         self.assertEqual(manifest['version'], 'v1.2.3')
         self.assertEqual(self.cli('--verify-dir', str(output)), manifest)
         self.assertEqual(json.loads((output / 'release-manifest.json').read_text()), manifest)
@@ -115,7 +117,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_extracts_player_archives_into_unicode_path_and_checks_their_payload(self):
         with tempfile.TemporaryDirectory() as temp:
-            for kind in ('win_setup', 'win_portable', 'linux_player'):
+            for kind in ('win_setup', 'linux_player'):
                 parent = Path(temp) / kind
                 parent.mkdir()
                 target = parent / 'Thư mục LANBoom Tiếng Việt'
@@ -130,10 +132,10 @@ class ReleaseTests(unittest.TestCase):
         bad = self.local / 'wrong-windows.zip'
         with zipfile.ZipFile(self.inputs['win_setup']) as original, zipfile.ZipFile(bad, 'w') as modified:
             for name in original.namelist():
-                content = original.read(name) if name != 'install.ps1' else b'Changed script'
+                content = original.read(name) if name != 'LANBoom-Setup.exe' else fake_gui_pe(subsystem=3)
                 modified.writestr(name, content)
         output = self.local / 'rejected'
-        with self.assertRaisesRegex(ValueError, 'Script Setup'):
+        with self.assertRaisesRegex(ValueError, 'WINDOWS_GUI'):
             release.build_bundle(self.inputs | {'win_setup': bad}, output, 'v1')
         self.assertFalse(output.exists())
 

@@ -18,7 +18,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from player_package import (KR_PORTS, ROOT, TRIAL_EXE_PINS, build, digest, linux_runtime, preflight,
                             windows_runtime, write_linux_archive, write_windows_installer)
 from rust_package_runtime import friends_pack
+import rust_service_package as server
 import stage_portable_wine as portable_wine
+from test_kr_pack_install import fake_recipe
 
 
 def index(offset, size):
@@ -41,6 +43,16 @@ def fake_pe():
     header[:2] = b'MZ'
     struct.pack_into('<I', header, 60, 64)
     return header + b'PE\0\0\x64\x86' + bytes(18) + b'\x0b\x02'
+
+
+def fake_gui_pe(manifest=b'<requestedExecutionLevel level="asInvoker" uiAccess="false"/>', subsystem=2):
+    header = bytearray(64)
+    header[:2] = b'MZ'
+    struct.pack_into('<I', header, 60, 64)
+    opt = bytearray(96)
+    struct.pack_into('<H', opt, 0, 0x020b)
+    struct.pack_into('<H', opt, 68, subsystem)
+    return bytes(header) + b'PE\0\0\x64\x86' + bytes(18) + bytes(opt) + manifest
 
 
 def file_pin(path):
@@ -137,7 +149,22 @@ class PackageTests(unittest.TestCase):
                     self.assertFalse((output / 'data/friends-server/friends-economy.json').exists())
             self.assertEqual(*results)
 
-    def test_windows_installer_wraps_the_verified_payload_and_user_scripts(self):
+    def _stage_windows_server_fixture(self, name='boom-server-win'):
+        bins = self.root / f'{name}-bins'
+        bins.mkdir()
+        for bin_name in ('kr-service', 'kr-admin', 'kr-launch-identity', 'boom-server'):
+            (bins / f'{bin_name}.exe').write_bytes(fake_pe())
+        python_zip = self.root / f'{name}-python.zip'
+        with zipfile.ZipFile(python_zip, 'w') as zipped:
+            zipped.writestr('python.exe', fake_pe())
+        package = self.root / name
+        with patch.object(server, 'WINDOWS_PYTHON_SHA256', digest(python_zip)):
+            server.build(fake_recipe(self.root / f'{name}-wire'), bins, package, 'x86_64-pc-windows-gnu',
+                         pack_scope='full-game', self_host=True, pack_data=server.PACK_DATA,
+                         windows_python=python_zip)
+        return package
+
+    def test_windows_installer_wraps_verified_gui_setup_client_and_server(self):
         output = self.root / 'windows'
         recipe = self.friends_recipe('g1')
         summary = build(self.recipe, output, self.no_art)
@@ -145,36 +172,28 @@ class PackageTests(unittest.TestCase):
         with patch('kr_pack_export.PACK_SHA256', pins):
             windows_runtime(recipe | {'friends_directory': []}, output, summary['manifest_sha256'])
         self.assertEqual(json.loads((output / 'data/launcher.json').read_text())['friends_directory'], [])
+        setup_exe = self.root / 'LANBoom-Setup.exe'
+        setup_exe.write_bytes(fake_gui_pe())
+        boom_server = self._stage_windows_server_fixture()
         archive = self.root / 'LANBoom-Windows-Setup.zip'
         extracted = self.root / 'Thư mục LANBoom Tiếng Việt'
-        write_windows_installer(output, archive)
+        write_windows_installer(output, archive, setup_exe=setup_exe, boom_server=boom_server)
         with zipfile.ZipFile(archive) as zipped:
             self.assertEqual({name.split('/')[0] for name in zipped.namelist()},
-                             {'LANBoom', 'Install-LANBoom.cmd', 'install.ps1'})
+                             {'LANBoom-Setup.exe', 'LANBoom', 'BoomServer'})
             zipped.extractall(extracted)
         self.assertEqual(preflight(extracted / 'LANBoom')['manifest_sha256'], summary['manifest_sha256'])
-        cmd = (extracted / 'Install-LANBoom.cmd').read_text()
-        ps = (extracted / 'install.ps1').read_text(encoding='utf-8-sig')
-        self.assertIn('chcp 65001 >nul', cmd)
-        self.assertIn('-File "%~dp0install.ps1"', cmd)
-        for token in ("GetFolderPath('LocalApplicationData')", "GetFolderPath('DesktopDirectory')",
-                      "GetFolderPath('Programs')", 'Copy-Item -LiteralPath', 'HKCU:', 'Uninstall-LANBoom.cmd',
-                      'Remove-Item -LiteralPath $Target', 'NoModify', 'NoRepair'):
-            self.assertIn(token, ps)
-        for token in ('HKLM:', 'RunAs', 'requireAdministrator'):
-            self.assertNotIn(token, ps + cmd)
-        self.assertIn("Join-Path ([IO.Path]::GetTempPath()) 'lanboom-maintenance.ps1'", ps)
-        self.assertIn('$PSScriptRoot -ne $Target -and $PSCommandPath -ne $TempMaintenance', ps)
-        self.assertIn('[IO.FileAttributes]::ReparsePoint', ps)
-        uninstall = ps.split("@'\n@echo off", 1)[1].split("'@", 1)[0]
-        self.assertIn('copy /y "%~dp0maintenance.ps1" "%TMP_PS%"', uninstall)
-        self.assertIn('set "RC=%%ERRORLEVEL%%"', uninstall)
-        self.assertNotIn('del /q "%%~f0"', uninstall)
-        self.assertIn('exit /b %%RC%%', uninstall)
-        self.assertEqual(uninstall.strip().splitlines()[-1], '"%TMP_RUN%"')
+        self.assertTrue((extracted / 'BoomServer/BoomServer.exe').is_file())
+        self.assertTrue((extracted / 'BoomServer/manifest.sha256').is_file())
+
+        bad_setup = self.root / 'bad-uac.exe'
+        bad_setup.write_bytes(fake_gui_pe(b'<requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>'))
+        with self.assertRaisesRegex(ValueError, 'Admin|UAC'):
+            write_windows_installer(output, self.root / 'bad-uac.zip', setup_exe=bad_setup, boom_server=boom_server)
+
         (output / 'LANBoom.exe').write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'hash'):
-            write_windows_installer(output, self.root / 'bad.zip')
+            write_windows_installer(output, self.root / 'bad.zip', setup_exe=setup_exe, boom_server=boom_server)
 
     def test_images_must_be_a_nonblank_string_in_recipe_and_manifest(self):
         output = self.root / 'linux'
@@ -224,7 +243,11 @@ class PackageTests(unittest.TestCase):
         config = json.loads(config_path.read_text())
         self.assertEqual(config['wine'], 'wine/bin/wine')
         self.assertEqual(config['friends']['python'], 'friends-python/python3')
-        self.assertIn('Terminal=false', (output / 'data/LANBoom.desktop.template').read_text())
+        desktop = (output / 'data/LANBoom.desktop.template').read_text()
+        self.assertIn('Terminal=false', desktop)
+        self.assertIn('Icon=/absolute/path/to/data/icon.svg', desktop)
+        self.assertTrue((output / 'data/icon.svg').is_file())
+        self.assertTrue((output / 'data/icon-256.png').is_file())
         self.assertIn('Giải nén', (output / 'data/HUONG-DAN-LINUX.txt').read_text(encoding='utf-8'))
         for bad in ('wine/bin/missing', 'wine/../bin/kr-prelogin', '/bin/sh'):
             config_path.write_text(json.dumps(config | {'wine': bad}))

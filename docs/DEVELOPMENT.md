@@ -37,9 +37,9 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Pha C (`C0..C6`) đã đạt 100% trong phạm vi đã chốt** (`#1051`–`#1054`). Xem [bảng theo dõi](FULL_GAME_TRACKER.md) để phân biệt phần kiểm trên Wine và phần kiểm tự động.
 
-**Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** Bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) dùng chung recipe `CA.exe` cho Windows và Wine, qua preflight cả hai gói. [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) chạy nguyên binary v3 trên Wine: cả hai cặp qua Plaza với B4 bật, hoàn tất `Tomb12` và hiện nhãn Result sạch.
+**Pha D (`D1..D4`) đạt 100% trong phạm vi đã chốt.** Bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) và [v4](protocol/r49-pha-d-l10n-pack-v4.md) dùng chung recipe `CA.exe` (`R47-LAA`) cho Windows và Wine, qua preflight và kiểm Wine chéo (`vi-en`, `vi-ko` trên `Tomb12`).
 
-**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive và bài S1 offline trong Docker. [r47-v3](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v3) dùng bộ v3 với Wine Portable 10.20 trong gói Linux. Debian sạch xác nhận launcher, Wine nhúng và `prepare-friends`; client vẫn chưa đến Login. Win10 cài theo người dùng và qua kiểm vòng đời JobObject, nhưng client dừng ở intro. Còn trận O1D chéo và phép kiểm ngoài lab qua 4G/CGNAT vật lý giữa hai nhà mạng khác nhau.
+**Pha E:** `E1..E5` đã nghiệm thu qua cả VM trong lab ([r47-v4](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4)) lẫn Internet thật 4G/CGNAT → VPS S1 ([r48](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md); [hồ sơ E4/E5 cũ](protocol/e4-e5-clean-delivery-verification.md) ghi lượt kiểm năm archive trước `E6`). Từ `E6`, phát hành hợp nhất còn **3 archive** (`LANBoom-Windows-Setup.zip` dùng GUI `LANBoom-Setup.exe` + tùy chọn cài thêm `BoomServer`, `LANBoom-Linux.tar.gz`, `BoomServer-Linux.tar.gz`).
 
 ## Bắt đầu
 

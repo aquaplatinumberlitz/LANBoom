@@ -2706,6 +2706,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kr-setup"
+version = "0.1.0"
+dependencies = [
+ "iced",
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "kr-tunnel"
 version = "0.1.0"
 dependencies = [

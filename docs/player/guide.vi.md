@@ -28,11 +28,10 @@
 
 ### Tải gói nào?
 
-- **Windows:** Giải nén **LANBoom-Windows-Setup.zip**, rồi mở **Install-LANBoom.cmd**. Gói cài cho tài khoản Windows của bạn, không cần quyền quản trị. Mở **LANBoom** từ màn hình nền hoặc menu Start. Để gỡ, thoát game và chọn **LANBoom** trong danh sách ứng dụng đã cài hoặc mở **Uninstall-LANBoom.cmd** trong thư mục cài đặt. Gỡ cài đặt sẽ xóa cả dữ liệu game lưu trong thư mục này.
-- **Windows portable:** Nếu muốn chơi không cần cài, giải nén **LANBooM_client.zip** rồi mở **LANBoom.exe**.
-- **Linux:** Giải nén **LANBoom-Linux.tar.gz** vào một thư mục có quyền ghi rồi mở **LANBoom** từ trình quản lý tệp. Gói đã kèm Wine; không cần cài Wine riêng. Máy cần Linux x86-64, Python 3 và X11 hoặc XWayland. Xem **data/HUONG-DAN-LINUX.txt** để biết cách bật quyền chạy hoặc thêm lối tắt vào menu.
+- **Windows:** Giải nén toàn bộ **LANBoom-Windows-Setup.zip**, rồi mở **LANBoom-Setup.exe**. Trình cài đặt giao diện đồ họa cài cho tài khoản Windows của bạn, không cần quyền quản trị, và có hộp kiểm tùy chọn cài thêm **BoomServer** vào thư mục riêng nếu bạn muốn tự mở Server S1 trên Windows. Mở **LANBoom** từ màn hình nền, menu Start hoặc nút **Chơi ngay**. Để gỡ, thoát game và chọn **LANBoom** trong danh sách ứng dụng đã cài (**Installed apps**) của Windows.
+- **Linux:** Giải nén **LANBoom-Linux.tar.gz** vào một thư mục có quyền ghi rồi mở **LANBoom** từ trình quản lý tệp. Gói đã kèm Wine; không cần cài Wine riêng. Máy cần Linux x86-64, Python 3 và X11 hoặc XWayland. Xem **data/HUONG-DAN-LINUX.txt** để bật quyền chạy hoặc thêm biểu tượng vào menu (**data/LANBoom.desktop.template** và **data/icon.svg**).
 
-Để tự mở Server, tải **BoomServer-Windows.zip** hoặc **BoomServer-Linux.tar.gz** và xem phần tự mở Server ở cuối hướng dẫn.
+Để tự mở Server S1: trên Windows hãy tích thêm **BoomServer** ngay trong **LANBoom-Setup.exe**; trên Linux hãy tải **BoomServer-Linux.tar.gz**. Xem hướng dẫn tự mở Server ở cuối trang.
 
 <!-- servers -->
 ## Cách chơi qua Server
@@ -88,7 +87,7 @@ Server S1 lưu tài khoản và kết quả trên máy bạn, nên máy cần b�
 
 **Windows**
 
-1. Giải nén cả gói server Windows vào một thư mục. Mở **BoomServer.exe**.
+1. Chạy **LANBoom-Setup.exe** trong **LANBoom-Windows-Setup.zip** và tích chọn **Cài thêm BoomServer**, sau đó mở **BoomServer** từ màn hình nền, menu Start hoặc thư mục cài Server.
 2. Đặt **Tên Server**, bấm **Chạy**. Ô thông báo hiện từng bước chuẩn bị; chờ đèn trạng thái chuyển xanh và dòng **Đang chạy**.
 3. Bấm **Sao chép** cạnh **Mã mời S1** (nút đổi thành **Đã chép ✓**) rồi gửi mã cho người chơi. Người chơi dùng **Server → Thêm Server** trong LANBoom.
 4. Đóng cửa sổ thì Server vẫn chạy nền ở khay hệ thống. Bấm biểu tượng BoomServer để mở lại; chuột phải để **Sao chép mã mời** hoặc **Dừng & Thoát**. Bấm **Dừng** trước khi tắt máy. **Sao lưu** tạo bản sao dữ liệu và hiện tên File cùng giờ sao lưu. **Cài đặt** có chọn ngôn ngữ (Tiếng Việt / English / 한국어), thư mục nhận bản sao lưu, **Mở thư mục dữ liệu** và **Tạo mã mời mới** (mã cũ hết hiệu lực, người đang chơi bị ngắt). Khi có lỗi, nội dung đầy đủ hiện ở ô thông báo để đọc hoặc sao chép; bấm **Mở log** để xem Log.

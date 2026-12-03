@@ -29,11 +29,10 @@
 
 ### Which package should I download?
 
-- **Windows:** Extract **LANBoom-Windows-Setup.zip** and open **Install-LANBoom.cmd**. It installs for your Windows account without administrator rights. Open **LANBoom** from the desktop or Start menu. To remove it, close the game and uninstall **LANBoom** from Installed apps, or open **Uninstall-LANBoom.cmd** in the install folder. This also deletes game data stored in that folder.
-- **Windows portable:** Extract **LANBooM_client.zip** and open **LANBoom.exe** without installing it.
-- **Linux:** Extract **LANBoom-Linux.tar.gz** to a folder you can write to and open **LANBoom** in your file manager. Wine is included; no separate Wine installation is needed. Use an x86-64 Linux desktop with Python 3 and X11 or XWayland. See **data/HUONG-DAN-LINUX.txt** for help enabling the executable permission or adding a menu shortcut.
+- **Windows:** Extract the entire **LANBoom-Windows-Setup.zip** archive and run **LANBoom-Setup.exe**. The GUI wizard installs for your Windows account without administrator rights (and lets you optionally install **BoomServer** in a separate folder to host an S1 server on Windows). Open **LANBoom** from your desktop or Start menu, or click **Play now** when setup finishes. To remove it, close the game and uninstall **LANBoom** from Windows **Installed apps**.
+- **Linux:** Extract **LANBoom-Linux.tar.gz** to a folder you can write to and open **LANBoom** in your file manager. Wine is included; no separate Wine installation is needed. Use an x86-64 Linux desktop with Python 3 and X11 or XWayland. See **data/HUONG-DAN-LINUX.txt** for help enabling executable permission or adding the desktop shortcut (**data/LANBoom.desktop.template** and **data/icon.svg**).
 
-To host your own server, download **BoomServer-Windows.zip** or **BoomServer-Linux.tar.gz** and see the server instructions at the end of this guide.
+To host your own S1 server: on Windows, check **BoomServer** inside **LANBoom-Setup.exe**; on Linux, download **BoomServer-Linux.tar.gz**. See the server instructions at the end of this guide.
 
 <!-- servers -->
 ## Play on a server
@@ -89,7 +88,7 @@ An S1 server stores accounts and match results on your computer. Keep it running
 
 **Windows**
 
-1. Extract the entire Windows server package into one folder. Open **BoomServer.exe**.
+1. Run **LANBoom-Setup.exe** from **LANBoom-Windows-Setup.zip**, check **Also install BoomServer**, then open **BoomServer** from the desktop, Start menu, or its install folder.
 2. Enter a **Server name** and click **Run**. The message box lists each startup step; wait for the green light and **Running**.
 3. Click **Copy** next to **S1 invite** (it changes to **Copied ✓**) and send the code to players. They can use **Server → Add server** in LANBoom.
 4. Closing the window keeps the server running in the system tray. Click the BoomServer icon to reopen it, or right-click it to **Copy invite** or **Stop & Exit**. Click **Stop** before shutting down. **Back up** saves a database snapshot and shows its file name and time. **Settings** lets you choose the language (Tiếng Việt / English / 한국어), a folder for backup copies, **Open data folder**, and **New invite code** (the old code stops working and current players are disconnected). Errors appear in full in the message box, where you can read or copy them; **Open log** shows the log.

@@ -1,4 +1,4 @@
-"""Exercise the five archive smoke pipeline and its failure cleanup without Cargo/Docker."""
+"""Exercise the three archive smoke pipeline and its failure cleanup without Cargo/Docker."""
 import json
 from pathlib import Path
 import subprocess
@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_player_package import fake_elf, fake_pe, file_pin, index
+from test_player_package import fake_elf, fake_gui_pe, fake_pe, file_pin, index
 
 import verify_e4_clean_delivery as verifier
 
@@ -70,7 +70,7 @@ class CleanDeliveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '0755.*wineserver'):
                 verifier.check_portable_wine(root, config)
 
-    def test_dry_fixture_cli_checks_five_archives_then_removes_scratch(self):
+    def test_dry_fixture_cli_checks_three_archives_then_removes_scratch(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'kết quả.json'
             script = Path(verifier.__file__)
@@ -82,8 +82,7 @@ class CleanDeliveryTests(unittest.TestCase):
             summary = json.loads(output.read_bytes())
             self.assertEqual(summary['status'], 'passed')
             self.assertEqual({item['filename'] for item in summary['artifacts']}, {
-                'BoomServer-Linux.tar.gz', 'BoomServer-Windows.zip', 'LANBoom-Windows-Setup.zip',
-                'LANBooM_client.zip', 'LANBoom-Linux.tar.gz',
+                'BoomServer-Linux.tar.gz', 'LANBoom-Windows-Setup.zip', 'LANBoom-Linux.tar.gz',
             })
             for row in summary['artifacts']:
                 self.assertGreater(row['bytes'], 0)

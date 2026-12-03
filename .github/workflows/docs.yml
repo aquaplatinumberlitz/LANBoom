@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install Pillow==13.0.0
+      - run: python3 -m pip install Pillow==13.0.0 pefile==2024.8.26
       - run: python3 tools/check_docs.py
       - run: python3 tools/content_census.py --check
       - run: python3 tools/content_classification.py --check
@@ -54,6 +54,9 @@ jobs:
           tools.test_f1_character_profiles
           tools.test_f1_pack_matrix
           tools.test_player_package
+          tools.test_release_bundle
+          tools.test_verify_e4_clean_delivery
+          tools.test_pha_d_build_l10n_pack
           tools.test_export_preset
           tools.test_four_bundle
           tools.test_issue_links

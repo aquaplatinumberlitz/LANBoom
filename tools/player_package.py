@@ -612,7 +612,7 @@ def _friends_sandbox(server, player, player_sha256, manifest):
 
 
 def windows_exe(path):
-    with path.open('rb') as f:
+    with Path(path).open('rb') as f:
         header = f.read(64)
         if len(header) != 64 or header[:2] != b'MZ':
             raise ValueError('Binary không phải PE x86-64')
@@ -620,6 +620,29 @@ def windows_exe(path):
         f.seek(offset)
         if f.read(6) != b'PE\0\0\x64\x86':
             raise ValueError('Binary không phải PE x86-64')
+
+
+def windows_gui_exe(path):
+    """Verify PE64 x86-64 Windows GUI subsystem and ensure per-user asInvoker manifest."""
+    path = Path(path)
+    windows_exe(path)
+    data = path.read_bytes()
+    offset, = struct.unpack_from('<I', data, 60)
+    opt = offset + 24
+    if len(data) < opt + 70:
+        raise ValueError('Trình cài thiếu header OptionalHeader PE64')
+    magic, = struct.unpack_from('<H', data, opt)
+    subsystem, = struct.unpack_from('<H', data, opt + 68)
+    if magic != 0x020b or subsystem != 2:
+        raise ValueError('LANBoom-Setup.exe phải là PE64 WINDOWS_GUI (không cửa sổ cmd)')
+    manifest_tag = b'<requestedExecutionLevel'
+    if manifest_tag in data:
+        if any(bad in data for bad in (b'requireAdministrator', b'highestAvailable')):
+            raise ValueError('LANBoom-Setup.exe không được đòi quyền Admin/UAC')
+        if b'asInvoker' not in data:
+            raise ValueError('LANBoom-Setup.exe phải dùng mức quyền asInvoker')
+    elif b'runas' in data.lower() or b'hklm' in data.lower():
+        raise ValueError('Trình cài không được nâng quyền hoặc ghi HKLM')
 
 
 def linux_exe(path):
@@ -837,14 +860,18 @@ def _runtime(recipe, output, manifest_sha256, *, linux):
     if web_shop_url is not None:
         config['web_shop_url'] = web_shop_url
     if linux:
+        for asset in ('icon.svg', 'icon-256.png'):
+            _stage_file(ROOT / 'assets' / 'brand' / asset, output / asset)
         (output / 'LANBoom.desktop.template').write_text(
             '[Desktop Entry]\nType=Application\nName=LANBoom\n'
-            'Exec="/absolute/path/to/LANBoom"\nTerminal=false\nCategories=Game;\n', encoding='utf-8')
+            'Exec="/absolute/path/to/LANBoom"\nIcon=/absolute/path/to/data/icon.svg\n'
+            'Terminal=false\nCategories=Game;\n', encoding='utf-8')
         (output / 'HUONG-DAN-LINUX.txt').write_text(
             'Giải nén cả gói vào thư mục bạn có quyền ghi. Trong trình quản lý tệp, mở LANBoom.\n'
             'Nếu tệp chưa được phép chạy, mở Thuộc tính → Quyền và bật quyền thực thi.\n'
-            'Để thêm vào menu, sao chép LANBoom.desktop.template vào ~/.local/share/applications/\n'
-            'với tên LANBoom.desktop, rồi sửa Exec thành đường dẫn đầy đủ tới LANBoom.\n', encoding='utf-8')
+            'Để thêm vào menu, sao chép data/LANBoom.desktop.template vào ~/.local/share/applications/\n'
+            'với tên LANBoom.desktop, rồi sửa Exec và Icon thành đường dẫn đầy đủ tới LANBoom và data/icon.svg.\n',
+            encoding='utf-8')
     else:
         (output / 'MO-GAME.txt').write_text(
             'Giải nén cả gói rồi mở LANBoom.exe. Không chạy game khi đang xem file ZIP.\n'
@@ -882,104 +909,6 @@ def write_archive(package, archive):
                 zipped.write(path, path.relative_to(package))
 
 
-INSTALL_CMD = '''@echo off
-chcp 65001 >nul
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
-if errorlevel 1 (pause & exit /b 1)
-'''
-INSTALL_PS1 = r'''param([switch]$Uninstall)
-$ErrorActionPreference = 'Stop'
-$LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
-$Target = Join-Path $LocalAppData 'LANBoom'
-$Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LANBoom'
-$Links = @(
-    (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'LANBoom.lnk')
-    (Join-Path ([Environment]::GetFolderPath('Programs')) 'LANBoom.lnk')
-)
-
-if ($Uninstall) {
-    $TempMaintenance = Join-Path ([IO.Path]::GetTempPath()) 'lanboom-maintenance.ps1'
-    if ($PSScriptRoot -ne $Target -and $PSCommandPath -ne $TempMaintenance) {
-        throw 'Unexpected LANBoom install directory.'
-    }
-    if ((Get-Item -LiteralPath $Target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw 'The install directory must not be a link.'
-    }
-    try {
-        Get-ChildItem -LiteralPath $Target -Force | Where-Object {
-            $_.Name -notin @('maintenance.ps1', 'Uninstall-LANBoom.cmd')
-        } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -Recurse }
-        Remove-Item -LiteralPath $Target -Force -Recurse
-    } catch {
-        throw 'Close LANBoom and the game before trying to uninstall again.'
-    }
-    foreach ($Link in $Links) {
-        if (Test-Path -LiteralPath $Link) { Remove-Item -LiteralPath $Link -Force }
-    }
-    if (Test-Path -LiteralPath $Key) { Remove-Item -LiteralPath $Key -Force }
-    exit 0
-}
-
-$Source = Join-Path $PSScriptRoot 'LANBoom'
-if (-not (Test-Path -LiteralPath (Join-Path $Source 'LANBoom.exe') -PathType Leaf) -or
-    -not (Test-Path -LiteralPath (Join-Path $Source 'data') -PathType Container)) {
-    throw 'Extract the entire LANBoom Setup ZIP before running Install-LANBoom.cmd.'
-}
-if (Test-Path -LiteralPath $Target) { throw 'LANBoom already exists in LocalAppData.' }
-New-Item -ItemType Directory -Path $Target | Out-Null
-try {
-    Get-ChildItem -LiteralPath $Source -Force | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination $Target -Recurse -Force
-    }
-    Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $Target 'maintenance.ps1')
-    $UninstallCmd = Join-Path $Target 'Uninstall-LANBoom.cmd'
-    @'
-@echo off
-chcp 65001 >nul
-cd /d "%TEMP%" || exit /b 1
-set "TMP_PS=%TEMP%\lanboom-maintenance.ps1"
-set "TMP_RUN=%TEMP%\lanboom-uninstall-run.cmd"
-copy /y "%~dp0maintenance.ps1" "%TMP_PS%" >nul || exit /b 1
-(
-    echo @echo off
-    echo powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%%TEMP%%\lanboom-maintenance.ps1" -Uninstall
-    echo set "RC=%%ERRORLEVEL%%"
-    echo del /q "%%TEMP%%\lanboom-maintenance.ps1"
-    echo if not "%%RC%%"=="0" pause
-    echo exit /b %%RC%%
-) >"%TMP_RUN%" || (del /q "%TMP_PS%" & exit /b 1)
-"%TMP_RUN%"
-'@ | Set-Content -LiteralPath $UninstallCmd -Encoding Ascii
-} catch {
-    Remove-Item -LiteralPath $Target -Force -Recurse
-    throw
-}
-
-$App = Join-Path $Target 'LANBoom.exe'
-$Shell = New-Object -ComObject WScript.Shell
-foreach ($Link in $Links) {
-    $Shortcut = $Shell.CreateShortcut($Link)
-    $Shortcut.TargetPath = $App
-    $Shortcut.WorkingDirectory = $Target
-    $Shortcut.IconLocation = "$App,0"
-    $Shortcut.Save()
-}
-New-Item -Path $Key -Force | Out-Null
-$UninstallString = '"{0}" /d /c ""{1}""' -f $env:ComSpec, $UninstallCmd
-New-ItemProperty -LiteralPath $Key -Name DisplayName -Value 'LANBoom' -PropertyType String -Force | Out-Null
-New-ItemProperty -LiteralPath $Key -Name UninstallString -Value $UninstallString -PropertyType String -Force | Out-Null
-New-ItemProperty -LiteralPath $Key -Name InstallLocation -Value $Target -PropertyType String -Force | Out-Null
-foreach ($Name in @('NoModify', 'NoRepair')) {
-    New-ItemProperty -LiteralPath $Key -Name $Name -Value 1 -PropertyType DWord -Force | Out-Null
-}
-Write-Host 'LANBoom is ready. Open it from your desktop or Start menu.'
-'''
-WINDOWS_SETUP_SCRIPTS = {
-    'Install-LANBoom.cmd': INSTALL_CMD.replace('\n', '\r\n').encode('ascii'),
-    'install.ps1': INSTALL_PS1.replace('\n', '\r\n').encode('utf-8-sig'),
-}
-
-
 def _archive_paths(package, archive, suffix):
     package, archive = Path(package).resolve(), Path(archive).resolve()
     if not archive.name.endswith(suffix) or archive.is_relative_to(package):
@@ -987,16 +916,33 @@ def _archive_paths(package, archive, suffix):
     return package, archive
 
 
-def write_windows_installer(package, archive, *, require_release_assets=False):
+def write_windows_installer(package, archive, *, setup_exe, boom_server, require_release_assets=False):
+    """Đóng LANBoom-Windows-Setup.zip gồm LANBoom-Setup.exe + payload LANBoom/ + BoomServer/."""
+    from rust_package_runtime import verify as verify_service
+
     package, archive = _archive_paths(package, archive, '.zip')
+    setup_exe = Path(setup_exe).resolve(strict=True)
+    boom_server = Path(boom_server).resolve(strict=True)
+    if archive.is_relative_to(boom_server) or setup_exe.is_relative_to(archive.parent) and setup_exe == archive:
+        raise ValueError('Đường dẫn Setup ZIP xung đột với payload đầu vào')
+    windows_gui_exe(setup_exe)
     receipt = preflight(package, require_release_assets)
     if not (package / 'LANBoom.exe').is_file():
         raise ValueError('Setup yêu cầu gói LANBoom Windows')
+    sidecar = boom_server / 'manifest.sha256'
+    if not sidecar.is_file() or not (boom_server / 'BoomServer.exe').is_file():
+        raise ValueError('Setup yêu cầu gói BoomServer Windows hợp lệ')
+    server_manifest = verify_service(boom_server, sidecar.read_text(encoding='ascii').strip(), check_modes=False)
+    if server_manifest.get('target') != 'x86_64-pc-windows-gnu' or server_manifest.get('self_host') is not True:
+        raise ValueError('Gói BoomServer kèm Setup sai target Windows hoặc thiếu self_host')
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
-        for name, script in WINDOWS_SETUP_SCRIPTS.items():
-            zipped.writestr(name, script)
+        info = zipfile.ZipInfo('LANBoom-Setup.exe')
+        info.external_attr = (0o100755 & 0xffff) << 16
+        zipped.writestr(info, setup_exe.read_bytes(), zipfile.ZIP_DEFLATED, compresslevel=3)
         for path in sorted(package.rglob('*')):
             zipped.write(path, Path('LANBoom') / path.relative_to(package))
+        for path in sorted(boom_server.rglob('*')):
+            zipped.write(path, Path('BoomServer') / path.relative_to(boom_server))
     return receipt
 
 
@@ -1024,8 +970,10 @@ def main():
     parser.add_argument('--require-release-assets', action='store_true')
     parser.add_argument('--oneclick-assets', type=Path)
     parser.add_argument('--codec-dir', type=Path)
-    parser.add_argument('--zip', type=Path, help='Tạo LANBooM_client.zip trong local/')
+    parser.add_argument('--zip', type=Path, help='Tạo LANBooM_client.zip nội bộ trong local/')
     parser.add_argument('--windows-setup', type=Path, help='Tạo LANBoom-Windows-Setup.zip trong local/')
+    parser.add_argument('--setup-exe', type=Path, help='Đường dẫn LANBoom-Setup.exe (kr-setup.exe) cho --windows-setup')
+    parser.add_argument('--boom-server', type=Path, help='Thư mục BoomServer Windows đã đóng gói cho --windows-setup')
     parser.add_argument('--tar-gz', type=Path, help='Tạo LANBoom-Linux.tar.gz trong local/')
     args = parser.parse_args()
     if args.preflight is not None:
@@ -1063,10 +1011,15 @@ def main():
                                 ('linux_runtime', args.linux_runtime, linux_runtime)):
         if recipe is not None:
             summary[name] = stage(json.loads(recipe.read_text(encoding='utf-8')), output, summary['manifest_sha256'])
+    if args.windows_setup is not None and (args.setup_exe is None or args.boom_server is None):
+        parser.error('--windows-setup yêu cầu --setup-exe và --boom-server')
     for archive, writer, name in archives:
         if name == 'zip':
             preflight(output, args.require_release_assets)
             writer(output, archive)
+        elif name == 'windows_setup':
+            writer(output, archive, setup_exe=args.setup_exe, boom_server=args.boom_server,
+                   require_release_assets=args.require_release_assets)
         else:
             writer(output, archive, require_release_assets=args.require_release_assets)
         summary[f'{name}_sha256'] = digest(archive)

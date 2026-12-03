@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dựng năm archive E4/E5, kiểm từ bản giải nén và tùy chọn chạy S1 offline."""
+"""Dựng 3 archive phát hành cuối, kiểm từ bản giải nén và tùy chọn chạy S1 offline."""
 import argparse
 import json
 import os
@@ -26,7 +26,7 @@ DOCKER_BASE = 'python:3.12-slim-trixie'
 SERVICE_BINS = ('kr-service', 'kr-admin', 'kr-launch-identity', 'boom-server')
 PLAYER_BINS = ('kr-player', 'kr-prelogin')
 LINUX_BINS = SERVICE_BINS + ('kr-load', 'kr-companion') + PLAYER_BINS
-WINDOWS_BINS = SERVICE_BINS + PLAYER_BINS
+WINDOWS_BINS = SERVICE_BINS + PLAYER_BINS + ('kr-setup',)
 
 
 def file_info(path):
@@ -51,6 +51,7 @@ def build_servers(args, paths, scratch, env):
     base = scratch / 'server-base.json'
     base.write_text(json.dumps(fake_recipe(scratch / 'wire')), encoding='utf-8')
     python = args.windows_python
+    win_server_stage = scratch / 'BoomServer-win'
     if args.dry_fixture:
         from test_player_package import fake_pe
         from unittest.mock import patch
@@ -60,27 +61,27 @@ def build_servers(args, paths, scratch, env):
             archive.writestr('python.exe', fake_pe())
         # Only this fixture path bypasses the official embedded Python pin.
         with patch.object(server, 'WINDOWS_PYTHON_SHA256', player.digest(python)):
-            for target, binaries, kind in (
-                (LINUX, args.linux_bins, 'server_linux'), (WINDOWS, args.windows_bins, 'server_win')
+            for target, binaries, package, archive_out in (
+                (LINUX, args.linux_bins, scratch / 'server_linux', paths['server_linux']),
+                (WINDOWS, args.windows_bins, win_server_stage, None),
             ):
-                package = scratch / kind
                 server.build(json.loads(base.read_bytes()), binaries, package, target,
                              pack_scope='full-game', self_host=True, pack_data=server.PACK_DATA,
                              windows_python=python if target == WINDOWS else None)
-                server.write_server_archive(package, paths[kind], windows=target == WINDOWS, root_name='BoomServer')
+                if archive_out is not None:
+                    server.write_server_archive(package, archive_out, windows=False, root_name='BoomServer')
     else:
         python = python or player.local_asset('local/cache/python-3.13.9-embed-amd64.zip')
-        for target, binaries, kind in (
-            (LINUX, args.linux_bins, 'server_linux'), (WINDOWS, args.windows_bins, 'server_win')
-        ):
-            extra = ['--windows-python', python] if target == WINDOWS else []
-            tool('rust_service_package', '--base', base, '--binary-dir', binaries, '--target', target,
-                 '--out', scratch / kind, '--pack-scope', 'full-game', '--self-host',
-                 '--pack-data', server.PACK_DATA, '--archive-out', paths[kind], *extra, cwd=scratch, env=env)
-    return file_info(python)
+        tool('rust_service_package', '--base', base, '--binary-dir', args.linux_bins, '--target', LINUX,
+             '--out', scratch / 'server_linux', '--pack-scope', 'full-game', '--self-host',
+             '--pack-data', server.PACK_DATA, '--archive-out', paths['server_linux'], cwd=scratch, env=env)
+        tool('rust_service_package', '--base', base, '--binary-dir', args.windows_bins, '--target', WINDOWS,
+             '--out', win_server_stage, '--pack-scope', 'full-game', '--self-host',
+             '--pack-data', server.PACK_DATA, '--windows-python', python, cwd=scratch, env=env)
+    return file_info(python), win_server_stage
 
 
-def build_players(args, paths, scratch):
+def build_players(args, paths, scratch, boom_server_win):
     if args.player_recipe:
         recipe = json.loads(args.player_recipe.read_bytes())
     else:
@@ -99,6 +100,7 @@ def build_players(args, paths, scratch):
     options = dict(ports=list(player.KR_PORTS), certificate=pin(certificate),
                    prelogin_certificate=pin(certificate), server='127.0.0.1:2000',
                    prelogin_server='127.0.0.1:2001')
+    setup_exe = args.windows_bins / 'kr-setup.exe'
     for windows, binaries in ((False, args.linux_bins), (True, args.windows_bins)):
         suffix = '.exe' if windows else ''
         launcher = args.windows_player_stub if windows and args.windows_player_stub else binaries / f'kr-player{suffix}'
@@ -107,21 +109,24 @@ def build_players(args, paths, scratch):
         spec = dict(launcher=pin(launcher), companion=pin(binaries / f'kr-prelogin{suffix}'), **options)
         if windows:
             player.windows_runtime(spec, staging, package['manifest_sha256'])
-            player.write_windows_installer(staging, paths['win_setup'])
-            player.write_archive(staging, paths['win_portable'])
+            player.write_windows_installer(staging, paths['win_setup'], setup_exe=setup_exe,
+                                           boom_server=boom_server_win)
         else:
             player.linux_runtime(spec | {'wine': wine}, staging, package['manifest_sha256'])
             player.write_linux_archive(staging, paths['linux_player'])
 
 
 def check_installer(root):
-    cmd = (root / 'Install-LANBoom.cmd').read_text(encoding='ascii')
-    ps = (root / 'install.ps1').read_text(encoding='utf-8-sig')
-    # The PowerShell path is the per-user equivalent of %LOCALAPPDATA%\LANBoom.
-    required = ('-LiteralPath', "GetFolderPath('LocalApplicationData')", "Join-Path $LocalAppData 'LANBoom'", 'HKCU:')
-    if ('-File "%~dp0install.ps1"' not in cmd or not all(token in ps for token in required)
-            or re.search(r'\b(?:runas|requireAdministrator|HKLM)\b', cmd + ps, re.IGNORECASE)):
-        raise ValueError('Windows Setup không thỏa đường dẫn Unicode và cài theo người dùng')
+    if {path.name for path in root.iterdir()} != {'LANBoom-Setup.exe', 'LANBoom', 'BoomServer'}:
+        raise ValueError('Windows Setup thiếu LANBoom-Setup.exe, LANBoom hoặc BoomServer')
+    player.windows_gui_exe(root / 'LANBoom-Setup.exe')
+    srv = root / 'BoomServer'
+    if not (srv / 'BoomServer.exe').is_file() or not (srv / 'manifest.sha256').is_file():
+        raise ValueError('Gói BoomServer trong Setup thiếu BoomServer.exe hoặc manifest.sha256')
+    manifest = runtime.verify(srv, (srv / 'manifest.sha256').read_text(encoding='ascii').strip(), check_modes=False)
+    if manifest.get('target') != WINDOWS or manifest.get('pack_scope') != 'full-game' or manifest.get('self_host') is not True:
+        raise ValueError('Gói BoomServer trong Setup sai target hoặc thiếu full-game S1')
+    runtime.bundled_pack_data(srv, manifest, 'full-game')
 
 
 def extract_check(archive, kind, destination, *, release_assets=False):
@@ -148,6 +153,9 @@ def extract_check(archive, kind, destination, *, release_assets=False):
                 raise ValueError('Gói Linux thiếu slot Wine')
             if release_assets:
                 check_portable_wine(root, config)
+            for asset in ('data/icon.svg', 'data/icon-256.png', 'data/LANBoom.desktop.template'):
+                if not (root / asset).is_file():
+                    raise ValueError(f'Gói Linux thiếu {asset}')
         if release_assets:
             check_friends_release(archive, root, kind, windows)
     return root
@@ -356,9 +364,10 @@ def verify(args, scratch, summary):
     tmp.mkdir()
     env = os.environ | dict(TMPDIR=str(tmp), PYTHONDONTWRITEBYTECODE='1')
     if args.dry_fixture:
-        from test_verify_e4_clean_delivery import binaries_fixture
+        from test_verify_e4_clean_delivery import binaries_fixture, fake_gui_pe
 
         args.linux_bins, args.windows_bins = binaries_fixture(scratch)
+        (args.windows_bins / 'kr-setup.exe').write_bytes(fake_gui_pe())
     elif not args.windows_bins:
         parent = args.linux_bins.parent
         args.windows_bins = ((parent.parent / WINDOWS) if parent.name == LINUX else parent / WINDOWS) / args.linux_bins.name
@@ -379,8 +388,8 @@ def verify(args, scratch, summary):
     archives = scratch / 'archives'
     archives.mkdir()
     paths = {kind: archives / row[0] for kind, row in release.ARTIFACTS.items()}
-    summary['windows_python'] = build_servers(args, paths, scratch, env)
-    build_players(args, paths, scratch)
+    summary['windows_python'], boom_server_win = build_servers(args, paths, scratch, env)
+    build_players(args, paths, scratch, boom_server_win)
     output = scratch / 'release'
     flags = [arg for kind, archive in paths.items() for arg in ('--' + kind.replace('_', '-'), archive)]
     built = tool('release_bundle', *flags, '--out-dir', output, '--version', 'e4-e5-smoke', cwd=scratch, env=env)
@@ -397,7 +406,7 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--linux-bins', type=Path)
     source.add_argument('--dry-fixture', action='store_true', help='Header ELF/PE giả, không chạy Docker')
-    source.add_argument('--verify-release-dir', type=Path, help='Kiểm năm archive phát hành đã dựng')
+    source.add_argument('--verify-release-dir', type=Path, help='Kiểm 3 archive phát hành đã dựng')
     parser.add_argument('--windows-bins', type=Path, help='Mặc định dò Cargo target Windows cạnh target Linux')
     parser.add_argument('--windows-python', type=Path, help='ZIP Python nhúng đã pin, mặc định dùng cache repo')
     parser.add_argument('--windows-player-stub', action='store_true', help='Khai rõ dùng PE giả thay launcher Windows')
