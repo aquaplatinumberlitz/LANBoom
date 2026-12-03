@@ -109,22 +109,14 @@ kiểm ngoài lab duy nhất còn lại trong phạm vi bàn giao này.
 
 
 <a id="r47-v4"></a>
-## R47-v4 — Vá launcher và đóng gói phát hành
+## R47-v4 — Khắc phục WoW64/LAA và đạt nghiệm thu chéo Win10 ↔ Linux trong lab
 
-Bản r47-v4 thêm `apply_wine_env` với `mscoree=d;mshtml=d` (và tắt
-`winemenubuilder.exe` ở chế độ tương thích), tạo prefix bằng `wineboot -u` trước
-khi chạy game, giữ nhịp heartbeat trong lúc bootstrap, và ánh xạ `dosdevices/g:`
-để đường dẫn CA.exe luôn là `G:\CA.exe` dưới thư mục Unicode. Unit test kiểm tra
-prefix Unicode, symlink và biến môi trường. Script gỡ cài Windows không tự xóa
-file batch đang thực thi nên trả lại đúng mã PowerShell (0).
+Bản `r47-v4` bổ sung `apply_wine_env` (`mscoree=d;mshtml=d;winemenubuilder.exe=d` và `MESA_EXTENSION_OVERRIDE="-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range"` để tránh lỗi `wined3d` trên WoW64 64-bit thuần), chạy `wineboot -u` trước khi vào game, giữ nhịp heartbeat lúc bootstrap, ánh xạ `dosdevices/g:` sang `G:\CA.exe` dưới đường dẫn Unicode, link lại launcher Linux trên Debian 13 (tối đa `GLIBC_2.39`), và trả đúng mã PowerShell `0` ở `Uninstall-LANBoom.cmd`.
 
-Năm archive r47-v4 đã được dựng lại với binary launcher mới, Wine Portable 10.20
-được nhúng, `full-game` và `friends_unlock_all=true`; `release_bundle.py --verify-dir`
-và `verify_e4_clean_delivery.py --verify-release-dir` đều trả `passed` khi giải nén
-dưới tên `Thư mục Nguyễn Văn A 2026`. Bộ biên bản verifier nằm trong
-`local/runs/e4-win10-vm-accept/r47-v4/`.
+Trên Windows 10 VM, lần chạy thử đầu dừng ngay cuối intro với `0xC0000017` (`STATUS_NO_MEMORY`) trong `KERNELBASE.dll` (kéo theo trap dọn dẹp tại `0x022638D4`) do bộ pack dùng chung `.idd` của Pha D v3 tăng lên `1,735.5 MB`, khiến `CA.exe` 32-bit chưa bật LAA chạm trần 2.0 GiB VA của WOW64 khi lên `2,040–2,107 MiB`. Bật cờ `IMAGE_FILE_LARGE_ADDRESS_AWARE` (`0x0020`, đổi byte `0x1a6` của COFF `Characteristics` từ `0x03` thành `0x23`) trong `tools/pha_d_build_l10n_pack.py` và cập nhật `TRIAL_EXE_PINS` trên ba bản `vi`/`en`/`ko` đã loại bỏ hoàn toàn lỗi bộ nhớ (`0` crash).
 
-Lượt VM Win10/O1D đầy đủ, ảnh hai phía, trận đến bảng điểm và trở về phòng chưa
-có raw evidence mới trong workspace này; không nâng kết luận runtime từ gói hoặc
-unit test. Phép kiểm ngoài lab còn lại vẫn là 4G/CGNAT vật lý giữa hai nhà mạng
-khác nhau, cùng chữ ký gói và SmartScreen.
+Năm archive phát hành dựng lại đều qua `release_bundle.py --verify-dir` và `verify_e4_clean_delivery.py --verify-release-dir` (`passed`, giải nén dưới `Thư mục Nguyễn Văn A 2026`). Kiểm định Docker Debian 13 sạch (không Wine hệ thống, không `:i386`, `--network none`, `uid=1000`, đường dẫn Unicode) mở launcher, tự mở prefix Wine Portable 10.20, qua `1P` vào sảnh tiếng Anh với `EndOfInit! exitcode=0` và `winedbg_cnt=0`.
+
+Lượt nghiệm thu chéo `O1D` trên overlay mới của Windows 10 Pro `19045` (`vi`) ↔ Linux dùng Wine Portable 10.20 đóng gói (`en`) kết thúc sạch (`exit 0`): cài và giải nén Unicode bằng token thường trả mã `0` (`0` UAC); host mở phòng riêng, chép `O1-1` (`24 B`) và `O1D-1` (`57 B`), vào sảnh tiếng Việt và tạo phòng `002` (`Forest07`); phía Linux dưới đường dẫn Unicode dùng đúng `wineserver` đóng gói (`winedbg=0`), quét LAN thấy host, vào bằng mã `O1D-1`, qua `1P` vào sảnh tiếng Anh rồi ghép cùng phòng (`native_tls_room_setup_written=2`), sẵn sàng/bắt đầu (`native_tls_room_start_written=2`), đánh bom (`118`/`127`), nhận `native_tls_economy_175_projected=2` và trở về phòng chờ (`native_tls_room_return_refreshed=2`, ảnh `win-return-room.png` / `linux-return-room.png`, `0` ngắt kết nối bất thường). Ghi nhận trung thực rằng hai ảnh `win-result.png` / `linux-result.png` chụp ở `01:51` ngay trước khi lớp bảng điểm hiện lên.
+
+Nút mở thư mục log tạo `support-summary.txt`; `launcher.log` và `support-summary.txt` đều `0` rò rỉ mã mời hay tên tài khoản Windows. Khi game đang chạy, `IsProcessInJob` trả `true` cho `CA`, `kr-prelogin` và `kr-service`, sau khi đóng `LANBoom.exe` còn `0` tiến trình con. `Uninstall-LANBoom.cmd` bằng token thường trả mã `0`, xóa đủ thư mục `LANBoom`, hai shortcut và khóa HKCU, `0` sự kiện crash `CA.exe`; bước dọn đã xóa `15,583,768,576` byte scratch, giữ nguyên tiến trình bảo vệ và không để `rust/target`. Phạm vi bàn giao không gồm chữ ký số/SmartScreen; phép kiểm ngoài lab duy nhất còn lại là 4G/CGNAT vật lý kết nối VPS.

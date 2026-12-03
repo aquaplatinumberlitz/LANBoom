@@ -84,4 +84,4 @@ nghiệm thu. Chỉ công bố link tải sau nghiệm thu gói dành cho ngư�
 
 ## R47-v4 cập nhật
 
-Verifier phát hành Unicode cho năm archive trả `passed` sau khi thay launcher bằng bản đã vá heartbeat, Wine prefix và đường dẫn `G:\CA.exe`; script gỡ cài mới trả đúng mã PowerShell. Bằng chứng này chỉ đóng phần đóng gói E4/E5. Nghiệm thu VM Win10 O1D đến bảng điểm, JobObject và gỡ cài native cần raw receipt riêng; không suy ra từ verifier. 4G/CGNAT vật lý giữa hai nhà mạng khác nhau vẫn là phép kiểm ngoài lab.
+Verifier phát hành Unicode cho năm archive trả `passed` sau khi bật `LARGE_ADDRESS_AWARE` trên ba `CA.exe`, vá `MESA_EXTENSION_OVERRIDE` + `wineboot -u` + `G:\CA.exe` và sửa mã thoát gỡ cài Windows (`exit 0`). Nghiệm thu runtime trong lab trên Debian 13 sạch (zero-Wine, đường dẫn Unicode) và VM Win10 (`vi`) ↔ Linux Wine Portable 10.20 (`en`) qua `O1D` đều đã đạt; xem chi tiết tại [r47-v4](r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4). Chữ ký số/SmartScreen không thuộc phạm vi bàn giao; 4G/CGNAT vật lý kết nối VPS vẫn là phép kiểm ngoài lab còn lại.

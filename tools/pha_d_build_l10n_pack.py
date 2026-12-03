@@ -577,6 +577,8 @@ def compatible_exe(source, lang, shared):
         raise ValueError('C4-PLAZA-ASSETS: ánh xạ PE không khớp')
     replace_exe_bytes(image, 0xd2aab8, 'c780cc67000001000000', 'c780cc67000000000000',
                       'C4-PLAZA-ASSETS')
+    char_off = pe.FILE_HEADER.get_field_absolute_offset('Characteristics')
+    replace_exe_bytes(image, char_off, '0301', '2301', 'R47-LAA')
     return bytes(image), receipt['result_sha256']
 
 

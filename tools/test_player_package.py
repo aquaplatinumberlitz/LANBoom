@@ -470,6 +470,19 @@ class PackageTests(unittest.TestCase):
                 build(self.recipe, output, art, require_release_assets=True)
         self.assertFalse(output.exists())
 
+    def test_release_assets_reject_non_laa_vi_ca_exe_pin(self):
+        art = self.root / 'launch.png'
+        art.touch()
+        for language, current in TRIAL_EXE_PINS.items():
+            self.recipe['languages'][language]['executable']['sha256'] = current
+        self.recipe['languages']['vi']['executable']['sha256'] = (
+            '2bd1141b37d7055771f6dab6a575739194449c825bdce14cd307b467167563bd')
+        output = self.root / 'release-non-laa'
+        with patch('player_package.validate_guide_images'):
+            with self.assertRaisesRegex(ValueError, '949x đã pin: vi'):
+                build(self.recipe, output, art, require_release_assets=True)
+        self.assertFalse(output.exists())
+
     def test_english_built_on_original_prefix_is_rejected(self):
         for language, data in [('vi', b'KRVI'), ('en', b'KREN')]:
             root = self.root / language

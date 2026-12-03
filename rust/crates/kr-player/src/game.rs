@@ -419,6 +419,12 @@ fn apply_wine_env(command: &mut Command, prefix: &Path, options: LaunchOptions) 
         };
         command.env("WINEDLLOVERRIDES", overrides);
     }
+    if options.display_compat && std::env::var_os("MESA_EXTENSION_OVERRIDE").is_none() {
+        command.env(
+            "MESA_EXTENSION_OVERRIDE",
+            "-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range",
+        );
+    }
     if options.display_compat && std::env::var_os("WINEDEBUG").is_none() {
         command.env("WINEDEBUG", "-all");
     }
@@ -813,6 +819,10 @@ mod tests {
             values.get("WINEDLLOVERRIDES"),
             Some(&"mscoree=d;mshtml=d;winemenubuilder.exe=d")
         );
+        assert_eq!(
+            values.get("MESA_EXTENSION_OVERRIDE"),
+            Some(&"-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range")
+        );
 
         let mut command = Command::new("wine");
         apply_wine_env(
@@ -828,6 +838,7 @@ mod tests {
             .filter_map(|(key, value)| Some((key.to_str()?, value?.to_str()?)))
             .collect::<std::collections::HashMap<_, _>>();
         assert_eq!(values.get("WINEDLLOVERRIDES"), Some(&"mscoree=d;mshtml=d"));
+        assert!(!values.contains_key("MESA_EXTENSION_OVERRIDE"));
     }
 
     #[cfg(unix)]
