@@ -1,0 +1,130 @@
+{
+  "schema": "kre-e4-4g-cgnat-vps-cross-isp-match-v1",
+  "id": "E4-R48-4G-CGNAT-VPS-CROSS-ISP-MATCH",
+  "run": "r48",
+  "run_date_utc": "2026-12-03",
+  "source": "kr_runtime",
+  "status": "confirmed",
+  "e4_gate": "passed_with_single_uplink_disclosure",
+  "server_build": {
+    "source_commit": "8c56cfdbcf942ec881f4fc6192f0a6d8bc3ed9d2",
+    "target": "aarch64-unknown-linux-gnu",
+    "max_glibc": "GLIBC_2.39",
+    "manifest_sha256": "63cedf35f6f46cfb0e548b61486ea8e23352218ac69b89f6a64c516f2f1b6197",
+    "package_manifest_text_sha256": "22194220b27abfa4ae7d938deedf4f84ea04c18e1d9a711a6b301bbac65b53b2",
+    "archive_sha256": "4dd4c3f0110f2aeb44923f4df14d593038fba28d6d33954342c165431c00634c",
+    "archive_bytes": 33265478,
+    "binaries": {
+      "boom-server": "63dc2e594915af9dfa8974afbb3126e75d4bef685425bacf26f957191d151ae3",
+      "kr-admin": "b400b391ae0dc6f67fa3896bea696df2044f4c0420d965eb5b11496b670bdaa9",
+      "kr-companion": "d1bf589557d630b5362822a8491a9dd48ecca00aa049044ee63e2a785afde312",
+      "kr-launch-identity": "06319c96244c3d74b2a30bee6c05cab5a509ce957df997f993846b21c27d9b1a",
+      "kr-load": "14f13b8775c8e54e37b2a3e5e9ddda833b91ac0008691eb7145020d537a4ed25",
+      "kr-service": "5ae36081ed42d722fa9c11607ad7b6980010079ad3c72141a24527e7f4676f7c"
+    }
+  },
+  "player_archives": {
+    "windows_setup_zip_sha256": "7eddd473969676cbfa6e8b70ef7db34c3ca3b88f68776ff83e080b681c08c489",
+    "windows_setup_zip_bytes": 1055046078,
+    "linux_tar_gz_sha256": "09dd2bfb51ef4094d11230fabf1e039024d306fcc43728ed99fb193b5d40394a",
+    "linux_tar_gz_bytes": 1153282199,
+    "bundle_short_id": "a4792ad1"
+  },
+  "network_topology": {
+    "uplink_kind": "physical_4g_cgnat_usb_tether",
+    "host_interface": "enp2s0f0u3",
+    "single_physical_uplink_disclosure": true,
+    "distinct_physical_client_isps": 1,
+    "vps_region": "ap-osaka-1",
+    "vps_arch": "aarch64",
+    "vps_network_mode": "public",
+    "vps_udp_port": 51487,
+    "egress_namespace": "unshare_slirp4netns_mtu1400_nftables_drop_default",
+    "blocked_port_8443_connect_ex_rc": 11,
+    "iroh_relay_dns_ok": true,
+    "rtt_probe_target": "iroh_ap_relay_https_443",
+    "tcp_connect_ms": [29.64, 26.5, 40.24, 23.61, 21.72, 22.66, 20.99, 29.94, 30.68, 19.82],
+    "rtt_median_ms": 25.05,
+    "rtt_min_ms": 19.82,
+    "rtt_max_ms": 40.24
+  },
+  "transport": {
+    "service_ready": true,
+    "service_relay_connected": true,
+    "pcap_file_bytes": 11013,
+    "direct_udp_in_packets": 0,
+    "direct_udp_out_packets": 111,
+    "direct_udp_payload_bytes_total": 3885,
+    "distinct_cgnat_peer_ports_seen": 3,
+    "session_path_observed": "iroh_https_relay_over_4g_cgnat_and_double_nat"
+  },
+  "clients": {
+    "windows": {
+      "os": "Microsoft Windows 10 Pro (10.0.19045)",
+      "language": "vi",
+      "administrator": false,
+      "uac_prompts": 0,
+      "install_exit": 0,
+      "unicode_extract": true,
+      "desktop_link": true,
+      "start_menu_link": true,
+      "hkcu_uninstall": true,
+      "job_object_passed": true,
+      "after_close_processes": 0,
+      "support_summary_bytes": 277,
+      "launcher_log_bytes": 188,
+      "diagnostics_code_leak": false,
+      "diagnostics_windows_user_leak": false,
+      "uninstall_exit": 0,
+      "ca_crashes": 0
+    },
+    "linux": {
+      "wine_runtime": "bundled_wine_10_20_wow64",
+      "language": "en",
+      "unicode_path": true,
+      "friends_economy_mode": "0400",
+      "bundled_wineserver_verified": true,
+      "winedbg_count": 0
+    }
+  },
+  "gameplay_and_lifecycle": {
+    "accounts_registered_via_s1_tls": ["win10vi", "linuxen"],
+    "lobby_ready_events": 3,
+    "room_setup_events": 3,
+    "room_ready_events": 2,
+    "room_start_events": 2,
+    "room_return_refreshed_events": 2,
+    "chat_win_to_linux_vi": "Việt gửi ạ",
+    "chat_linux_to_win_vi": "Xin chào Việt Nam",
+    "chat_visual_verified": true,
+    "scoreboard_visual_verified": true,
+    "scoreboard_outcomes": {
+      "win10_vi": "1 PERFECT!! Win10VI / 2 THUA!! LinuxEN",
+      "linux_en": "1 PERFECT!! Win10VI / 2 LOSE!! LinuxEN"
+    },
+    "db_match_completed": {
+      "round": 256,
+      "room_id": 1,
+      "room_session": 1,
+      "state": "complete",
+      "reason": "elimination",
+      "map_name": "Forest07"
+    },
+    "linux_clean_disconnect_and_reconnect": true,
+    "linux_rejoined_win10_room": true
+  },
+  "vps_backup_and_cleanup": {
+    "backup_verified": true,
+    "backup_verify_exit": 0,
+    "backup_verify_schema": 9,
+    "service_exit": 0,
+    "capture_exit": 0,
+    "owned_host_rules_absent": true,
+    "owned_cloud_rules_absent": true,
+    "tmp_stage_removed": true,
+    "existing_services_untouched": true,
+    "local_scratch_removed": true,
+    "protected_processes_unchanged": true,
+    "rust_target_absent": true
+  }
+}
