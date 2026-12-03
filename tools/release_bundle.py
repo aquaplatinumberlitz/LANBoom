@@ -1,4 +1,4 @@
-"""Kiểm và gom năm archive LANBoom/BoomServer vào một thư mục phát hành."""
+"""Kiểm và gom ba archive phát hành cuối LANBoom/BoomServer vào một thư mục phát hành."""
 import argparse
 import gzip
 import json
@@ -12,17 +12,15 @@ import tempfile
 import zipfile
 import zlib
 
-from player_package import ROOT, WINDOWS_SETUP_SCRIPTS, digest, preflight, relative
+from player_package import ROOT, digest, preflight, relative, windows_gui_exe
 from rust_package_runtime import verify as verify_service
 
-SCHEMA = 'kre-release-bundle-v1'
+SCHEMA = 'kre-release-bundle-v2'
 MANIFEST = 'release-manifest.json'
 SUMS = 'SHA256SUMS.txt'
 ARTIFACTS = {
-    'win_setup': ('LANBoom-Windows-Setup.zip', 'windows', 'player-setup'),
-    'win_portable': ('LANBooM_client.zip', 'windows', 'player-portable'),
+    'win_setup': ('LANBoom-Windows-Setup.zip', 'windows', 'player-server-setup'),
     'linux_player': ('LANBoom-Linux.tar.gz', 'linux', 'player'),
-    'server_win': ('BoomServer-Windows.zip', 'windows', 'server'),
     'server_linux': ('BoomServer-Linux.tar.gz', 'linux', 'server'),
 }
 WINDOWS_TARGET = 'x86_64-pc-windows-gnu'
@@ -106,17 +104,31 @@ def _verify_archive(archive, kind):
             if (manifest.get('target') not in targets or manifest.get('self_host') is not True
                     or not (root / entry).is_file()):
                 raise ValueError('Archive BoomServer sai nền tảng hoặc thiếu chương trình S1')
+        elif kind == 'win_setup':
+            if {path.name for path in root.iterdir()} != {'LANBoom-Setup.exe', 'LANBoom', 'BoomServer'}:
+                raise ValueError('Archive Setup có layout không hợp lệ')
+            windows_gui_exe(root / 'LANBoom-Setup.exe')
+            client_root = root / 'LANBoom'
+            if not (client_root / 'LANBoom.exe').is_file():
+                raise ValueError('Archive LANBoom sai nền tảng hoặc thiếu launcher')
+            preflight(client_root)
+            server_root = root / 'BoomServer'
+            if not (server_root / 'manifest.sha256').is_file() or not (server_root / 'BoomServer.exe').is_file():
+                raise ValueError('Archive BoomServer kèm Setup thiếu manifest hoặc BoomServer.exe')
+            expected = (server_root / 'manifest.sha256').read_text(encoding='ascii').strip()
+            manifest = verify_service(server_root, expected, check_modes=False)
+            if manifest.get('target') != WINDOWS_TARGET or manifest.get('self_host') is not True:
+                raise ValueError('Gói BoomServer kèm Setup sai target Windows hoặc thiếu self_host')
         else:
-            if kind == 'win_setup':
-                if {path.name for path in root.iterdir()} != {'LANBoom', *WINDOWS_SETUP_SCRIPTS}:
-                    raise ValueError('Archive Setup có layout không hợp lệ')
-                for name, script in WINDOWS_SETUP_SCRIPTS.items():
-                    if (root / name).read_bytes() != script:
-                        raise ValueError(f'Script Setup không khớp: {name}')
-                root = root / 'LANBoom'
-            if not (root / ('LANBoom.exe' if windows else 'LANBoom')).is_file():
+            if not (root / 'LANBoom').is_file():
                 raise ValueError('Archive LANBoom sai nền tảng hoặc thiếu launcher')
             preflight(root)
+            for asset in ('data/icon.svg', 'data/icon-256.png', 'data/LANBoom.desktop.template'):
+                if not (root / asset).is_file():
+                    raise ValueError(f'Archive Linux thiếu {asset}')
+            desktop = (root / 'data/LANBoom.desktop.template').read_text(encoding='utf-8')
+            if 'Icon=' not in desktop:
+                raise ValueError('LANBoom.desktop.template thiếu trường Icon=')
 
 
 def _version(value):
@@ -132,7 +144,7 @@ def _sums(rows):
 def build_bundle(inputs, out_dir, version):
     version = _version(version)
     if set(inputs) != set(ARTIFACTS):
-        raise ValueError('Cần đủ năm archive cho bản phát hành')
+        raise ValueError('Cần đủ 3 archive cho bản phát hành')
     out_dir = Path(out_dir)
     if out_dir.exists() or out_dir.is_symlink():
         raise FileExistsError('Thư mục release đã tồn tại')

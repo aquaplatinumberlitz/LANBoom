@@ -1,0 +1,69 @@
+{
+  "schema": "kre-e6-gui-installer-3-archives",
+  "task": "p489",
+  "status": "confirmed",
+  "version": "v1.0.0-e6",
+  "release_bundle": {
+    "schema": "kre-release-bundle-v2",
+    "artifacts": [
+      {
+        "filename": "LANBoom-Windows-Setup.zip",
+        "platform": "windows",
+        "role": "player-server-setup",
+        "bytes": 1190171495,
+        "sha256": "9528640efa1204b7135dfdc02ef55b338b20f0a4d37f86906b0d9d527c730d01"
+      },
+      {
+        "filename": "LANBoom-Linux.tar.gz",
+        "platform": "linux",
+        "role": "player",
+        "bytes": 1210669544,
+        "sha256": "668c104efac23e75a3d4a9802fbc3d901497886be636c6e3f7d14c35c0ffb4a0"
+      },
+      {
+        "filename": "BoomServer-Linux.tar.gz",
+        "platform": "linux",
+        "role": "server",
+        "bytes": 35260616,
+        "sha256": "248e3d5d53271b71613575bb7f45abdd235f7c7fdcdddca7a0bd741f2c9ca355"
+      }
+    ],
+    "release_manifest_sha256": "adc94e05dc1d87474b283a54895fcda448f1f5de90c9503e7da0a817d4984c27",
+    "sha256sums_sha256": "aafeaaf95784a04523f527c1a332ab2ccda614987b9dda012035a0627d7c24c8"
+  },
+  "installer": {
+    "crate": "rust/crates/kr-setup",
+    "pe_subsystem": 2,
+    "resource_types": [3, 14, 16, 24],
+    "languages": ["vi", "en", "ko"],
+    "verified_files_with_server": 576,
+    "server_paths_windows": {
+      "program": "%LocalAppData%\\Programs\\BoomServer",
+      "uninstaller": "%LocalAppData%\\Programs\\BoomServer-Uninstaller",
+      "private_state": "%LocalAppData%\\BoomServer"
+    }
+  },
+  "clean_debian13": {
+    "boomserver_exit": 0,
+    "friends_economy_mode": 400,
+    "window_geometry": "800x600",
+    "winedbg_count": 0,
+    "lobby_ok": true
+  },
+  "win10_vm": {
+    "os": "Microsoft Windows 10 Pro 10.0.19045",
+    "administrator": false,
+    "languages_checked": ["vi", "en", "ko"],
+    "hklm_diff_count": 0,
+    "cmd_count": 0,
+    "hkcu_uninstall_client": true,
+    "hkcu_uninstall_server": true,
+    "boom_server_offline_invite_len": 91,
+    "ca_packet15": true,
+    "lobby_ready": true,
+    "client_uninstall_preserved_server": true,
+    "server_purge_exit_code": 0,
+    "leftover_processes": 0,
+    "crash_events": 0
+  }
+}

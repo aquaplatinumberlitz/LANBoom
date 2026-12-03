@@ -94,8 +94,8 @@ with everything unlocked or earn it, and what the server keeps.
 
 ## Get started
 
-1. **Download** the LANBoom player package. *(Coming soon: December 2026)*
-2. **Extract the package.** On Windows, run `Install-LANBoom.cmd` or open `LANBoom.exe` from the portable package. On Linux, open `LANBoom` from the extracted package; you do not need to install Wine separately. Pick your language in the launcher.
+1. **Download** the package for your OS (**LANBoom-Windows-Setup.zip** on Windows, or **LANBoom-Linux.tar.gz** on Linux). *(Coming soon: December 2026)*
+2. **Extract the archive and launch.** On Windows, run `LANBoom-Setup.exe` to install cleanly without administrator rights (optionally tick **BoomServer** if you want to host an S1 server on Windows). On Linux, open `LANBoom` directly from the extracted folder; Wine is included. Pick your language in the installer or launcher.
 3. **Choose how to play:**
    - **Private room:** enter a name, click **Host a private room** and send the code to your friends. On the same network, use **Copy LAN IP code** to share a direct invite.
    - **Server:** paste an S1 invite, create an account and press **PLAY**.

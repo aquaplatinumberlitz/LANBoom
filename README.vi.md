@@ -94,8 +94,8 @@ cày mới có, server lưu những gì, đều do bạn quyết định.
 
 ## Bắt đầu chơi
 
-1. **Tải** gói LANBoom cho người chơi. *(Sắp ra mắt: tháng 12/2026)*
-2. **Giải nén cả gói.** Trên Windows, chạy `Install-LANBoom.cmd` hoặc mở `LANBoom.exe` từ gói portable. Trên Linux, mở `LANBoom` trong thư mục giải nén; không cần cài Wine riêng. Chọn ngôn ngữ trong launcher.
+1. **Tải** đúng gói cho máy của bạn (**LANBoom-Windows-Setup.zip** cho Windows hoặc **LANBoom-Linux.tar.gz** cho Linux). *(Sắp ra mắt: tháng 12/2026)*
+2. **Giải nén cả gói và mở.** Trên Windows, chạy `LANBoom-Setup.exe` để cài sạch không cần quyền quản trị (có thể tick thêm **BoomServer** nếu muốn tự mở Server S1 trên Windows). Trên Linux, mở thẳng `LANBoom` trong thư mục vừa giải nén; đã kèm sẵn Wine. Chọn ngôn ngữ ngay trong trình cài hoặc launcher.
 3. **Chọn cách chơi:**
    - **Phòng riêng:** nhập tên, bấm **Mở phòng riêng** rồi gửi mã cho bạn bè. Khi cùng mạng, bấm **Chép mã LAN (IP)** để gửi lời mời trực tiếp.
    - **Server:** dán mã mời S1, tạo tài khoản rồi bấm **CHƠI**.

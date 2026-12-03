@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/kr-wire", "crates/kr-service", "crates/kr-tunnel", "crates/kr-player", "crates/kr-p2p"]
+members = ["crates/kr-wire", "crates/kr-service", "crates/kr-tunnel", "crates/kr-player", "crates/kr-p2p", "crates/kr-setup"]
 resolver = "3"
 
 [workspace.package]

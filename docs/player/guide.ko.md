@@ -29,11 +29,10 @@
 
 ### 어떤 패키지를 받으면 되나요?
 
-- **Windows:** **LANBoom-Windows-Setup.zip**의 압축을 모두 풀고 **Install-LANBoom.cmd**를 실행하세요. 관리자 권한 없이 현재 Windows 계정에 설치됩니다. 바탕 화면이나 시작 메뉴에서 **LANBoom**을 실행하세요. 삭제하려면 게임을 종료하고 설치된 앱 목록에서 **LANBoom**을 제거하거나 설치 폴더의 **Uninstall-LANBoom.cmd**를 실행하세요. 설치 폴더에 저장된 게임 데이터도 함께 삭제됩니다.
-- **Windows 무설치 버전:** **LANBooM_client.zip**의 압축을 풀고 **LANBoom.exe**를 실행하세요.
-- **Linux:** **LANBoom-Linux.tar.gz**의 압축을 쓰기 권한이 있는 폴더에 풀고 파일 관리자에서 **LANBoom**을 실행하세요. Wine이 포함되어 있어 따로 설치할 필요가 없습니다. Python 3과 X11 또는 XWayland를 사용할 수 있는 x86-64 Linux 데스크톱이 필요합니다. 실행 권한 설정이나 앱 메뉴에 바로 가기를 추가하는 방법은 **data/HUONG-DAN-LINUX.txt**를 참고하세요.
+- **Windows:** **LANBoom-Windows-Setup.zip**의 압축을 모두 풀고 **LANBoom-Setup.exe**를 실행하세요. 그래픽 설치 마법사가 관리자 권한 없이 현재 Windows 계정에 설치해 주며, Windows용 S1 서버를 직접 열려면 **BoomServer 함께 설치** 옵션을 선택할 수 있습니다. 설치 후 바탕 화면, 시작 메뉴 또는 **지금 플레이** 버튼으로 **LANBoom**을 실행하세요. 삭제하려면 게임을 종료한 뒤 Windows **설치된 앱** 목록에서 **LANBoom**을 제거하세요.
+- **Linux:** **LANBoom-Linux.tar.gz**의 압축을 쓰기 권한이 있는 폴더에 풀고 파일 관리자에서 **LANBoom**을 실행하세요. Wine이 포함되어 있어 따로 설치할 필요가 없습니다. Python 3과 X11 또는 XWayland를 사용할 수 있는 x86-64 Linux 데스크톱이 필요합니다. 실행 권한 설정이나 앱 메뉴 바로 가기 등록(**data/LANBoom.desktop.template**, **data/icon.svg**) 방법은 **data/HUONG-DAN-LINUX.txt**를 참고하세요.
 
-직접 서버를 열려면 **BoomServer-Windows.zip** 또는 **BoomServer-Linux.tar.gz**를 받고 이 안내서 끝의 서버 설치 방법을 참고하세요.
+직접 S1 서버를 열려면 Windows에서는 **LANBoom-Setup.exe**에서 **BoomServer 함께 설치**를 선택하고, Linux에서는 **BoomServer-Linux.tar.gz**를 받은 뒤 아래 안내를 따르세요.
 
 <!-- servers -->
 ## 서버 시작하기
@@ -89,7 +88,7 @@ S1은 내 컴퓨터에 계정과 경기 결과를 저장합니다. 다른 사람
 
 **Windows**
 
-1. Windows 서버 패키지의 압축을 풀고 같은 폴더에 파일을 둡니다. **BoomServer.exe**를 실행하세요.
+1. **LANBoom-Windows-Setup.zip**에서 **LANBoom-Setup.exe**를 실행할 때 **BoomServer 함께 설치**를 선택한 뒤, 바탕 화면·시작 메뉴 또는 서버 설치 폴더에서 **BoomServer**를 실행하세요.
 2. **서버 이름**을 입력하고 **실행**을 누르세요. 메시지 칸에 시작 단계가 하나씩 표시됩니다. 상태 표시등이 초록색이 되고 **실행 중**이 나타날 때까지 기다리세요.
 3. **S1 초대 코드** 옆의 **복사**를 눌러(버튼이 **복사됨 ✓**으로 바뀝니다) 플레이어에게 코드를 보내세요. 플레이어는 S1을 지원하는 런처에서 **서버 → 서버 추가**를 이용할 수 있습니다.
 4. 창을 닫아도 서버는 시스템 트레이에서 계속 실행됩니다. BoomServer 아이콘을 클릭하면 창이 다시 열리고, 오른쪽 클릭으로 **초대 코드 복사**나 **중지 후 종료**를 할 수 있습니다. 컴퓨터를 끄기 전에 **중지**를 누르세요. **백업**은 데이터베이스 사본을 만들고 파일 이름과 시각을 보여 줍니다. **설정**에서 언어(Tiếng Việt / English / 한국어), 백업 사본 폴더, **데이터 폴더 열기**, **새 초대 코드**(이전 코드는 무효가 되고 플레이어 연결이 끊김)를 선택할 수 있습니다. 오류는 메시지 칸에 전체 내용이 표시되어 읽거나 복사할 수 있고, **로그 열기**로 로그를 볼 수 있습니다.
