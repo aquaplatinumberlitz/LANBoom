@@ -21,9 +21,9 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | N1 Internet thật, R1 lõi phòng, M7 phòng tổng quát | Đạt phạm vi đã ghi | N1b direct UDP âm; không mở rộng lõi |
 | G1 sáu map và tập item đã cắt | Đạt acceptance giai đoạn 1 | Mở rộng map/item/nhân vật chuyển sang F1 |
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
-| O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Kiểm ngoài lab và SmartScreen/AV |
+| O1 / S1 và phát hành | Đã merge và đạt acceptance giai đoạn 1 | Kiểm gói mới trong lab và kiểm 4G/CGNAT thật giữa hai nhà mạng |
 
-**Việc hiện hành:** **Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** Bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) qua preflight Windows và Linux; [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) xác minh Result, danh sách B4, Plaza và `Tomb12` trên cùng bản phát hành chạy qua Wine. `E1..E3` đã merge và qua CI; `E4/E5` có [kiểm tự động trên host](protocol/e4-e5-clean-delivery-verification.md). `p485b` sửa các lỗi đóng gói phát hiện ở [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md). Tiếp nghiệm thu v3 trên Windows 10/11, gồm gỡ cài mã 0 và trận O1 chéo, rồi kiểm Linux desktop VM sạch, 4G/CGNAT thật, chữ ký, SmartScreen/AV.
+**Việc hiện hành:** **Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** [r47-v4](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4) đã bật `LARGE_ADDRESS_AWARE` trên `CA.exe`, vá `MESA_EXTENSION_OVERRIDE` + `G:\CA.exe`, qua `verify_e4_clean_delivery.py` (`passed`) trên năm archive, qua Debian 13 zero-Wine (`1P → English Lobby`), và đạt nghiệm thu chéo OS Win10 Pro `19045` (`vi`) ↔ Linux Wine Portable 10.20 (`en`) qua `O1D` (cài Unicode `exit 0`, settlement `175` + về phòng `241`, `JobObject`, redaction, gỡ cài `exit 0`). Phép kiểm ngoài lab duy nhất còn lại là 4G/CGNAT vật lý kết nối VPS.
 
 <!-- dashboard-end -->
 

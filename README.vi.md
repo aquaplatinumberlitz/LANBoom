@@ -95,7 +95,7 @@ cày mới có, server lưu những gì, đều do bạn quyết định.
 ## Bắt đầu chơi
 
 1. **Tải** gói LANBoom cho người chơi. *(Sắp ra mắt: tháng 12/2026)*
-2. **Giải nén cả gói.** Trên Windows, chạy `Install-LANBoom.cmd` hoặc mở `LANBoom.exe` từ gói portable. Trên Linux, mở `LANBoom` trong thư mục giải nén. Chọn ngôn ngữ trong launcher.
+2. **Giải nén cả gói.** Trên Windows, chạy `Install-LANBoom.cmd` hoặc mở `LANBoom.exe` từ gói portable. Trên Linux, mở `LANBoom` trong thư mục giải nén; không cần cài Wine riêng. Chọn ngôn ngữ trong launcher.
 3. **Chọn cách chơi:**
    - **Phòng riêng:** nhập tên, bấm **Mở phòng riêng** rồi gửi mã cho bạn bè. Khi cùng mạng, bấm **Chép mã LAN (IP)** để gửi lời mời trực tiếp.
    - **Server:** dán mã mời S1, tạo tài khoản rồi bấm **CHƠI**.
@@ -103,7 +103,7 @@ cày mới có, server lưu những gì, đều do bạn quyết định.
 Hướng dẫn chi tiết có trong [hướng dẫn người chơi](docs/player/guide.vi.md). Chủ server xem phần cài đặt cho Windows và Linux
 trong cùng hướng dẫn, mục *Tự dựng Server (S1)*.
 
-**Cấu hình:** Windows 10 hoặc 11, hoặc máy Linux có giao diện đồ họa dùng Wine đi kèm gói. BoomServer chạy trên Windows hoặc Linux, Linux dùng được cả Docker.
+**Cấu hình:** Windows 10 hoặc 11, hoặc máy Linux x86-64 có Python 3 và giao diện X11 hoặc XWayland. Gói Linux đã kèm Wine. BoomServer chạy trên Windows hoặc Linux, Linux dùng được cả Docker.
 
 ## Hỏi đáp
 

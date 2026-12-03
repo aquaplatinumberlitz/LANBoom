@@ -115,4 +115,22 @@
       "kr-prelogin.exe": {"bytes": 88017517, "sha256": "abbd70858eed8efb33ab266fc8ab244e04131b215ea226b7f46efb38809393e5"}
     }
   }
+,
+  "r47_v4": {
+    "run": "r47-v4",
+    "verification_status": "passed",
+    "source": "emu_choice",
+    "unicode_extract": "Thư mục Nguyễn Văn A 2026",
+    "verifier_sha256": "6bf54ebd6cae94f645ffe34d2805bcd33d6ddb7211823fb5e19354a83181d323",
+    "artifacts": [
+      {"filename": "LANBoom-Windows-Setup.zip", "platform": "windows", "role": "player-setup", "bytes": 1055046078, "sha256": "7eddd473969676cbfa6e8b70ef7db34c3ca3b88f68776ff83e080b681c08c489"},
+      {"filename": "LANBooM_client.zip", "platform": "windows", "role": "player-portable", "bytes": 1055037274, "sha256": "c8970b548155dcc4db0e9249516fd949c1faa2604cd6066f7e48ca8f61c54368"},
+      {"filename": "LANBoom-Linux.tar.gz", "platform": "linux", "role": "player", "bytes": 1153282199, "sha256": "09dd2bfb51ef4094d11230fabf1e039024d306fcc43728ed99fb193b5d40394a"},
+      {"filename": "BoomServer-Windows.zip", "platform": "windows", "role": "server", "bytes": 76610600, "sha256": "1b1ae2a2acb702c431f96e52eb02390201bdb36491cd76a179f773927ffe6995"},
+      {"filename": "BoomServer-Linux.tar.gz", "platform": "linux", "role": "server", "bytes": 35505363, "sha256": "c4ad126ff70658010ba97422c9bfc2e93a61e99ad3edc65f1fb269bc5c4a8157"}
+    ],
+    "native_runtime": "passed_in_lab",
+    "native_runtime_record": "docs/protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4",
+    "limits": ["Chữ ký số và SmartScreen không thuộc phạm vi bàn giao", "4G/CGNAT vật lý giữa hai nhà mạng khác nhau vẫn là phép kiểm ngoài lab còn lại"]
+  }
 }

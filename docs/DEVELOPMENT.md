@@ -39,7 +39,7 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Pha D (`D1..D3`) đạt 100% trong phạm vi đã chốt.** Bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) dùng chung recipe `CA.exe` cho Windows và Wine, qua preflight cả hai gói. [r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md) chạy nguyên binary v3 trên Wine: cả hai cặp qua Plaza với B4 bật, hoàn tất `Tomb12` và hiện nhãn Result sạch.
 
-**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive và bài S1 offline trong Docker. [r47](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md) xác minh cài Windows 10 bằng token thường từ đường dẫn Unicode và mở launcher Linux ELF. `p485b` cập nhật client, sửa import cô lập Linux và kiểm chuỗi `images`. Batch gỡ cài chuyển sang thư mục tạm trước khi xóa LANBoom và trả mã PowerShell. Còn chạy lại trên Windows với gói v3 để xác nhận mã 0 và trận O1 chéo; các phép kiểm E4/E5 khác theo [Bảng điều hành](PLAN.md#dashboard).
+**Pha E:** `E1..E3` đã merge và qua CI. [Hồ sơ E4/E5](protocol/e4-e5-clean-delivery-verification.md) ghi kiểm năm archive và bài S1 offline trong Docker. [r47-v3](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v3) dùng bộ v3 với Wine Portable 10.20 trong gói Linux. Debian sạch xác nhận launcher, Wine nhúng và `prepare-friends`; client vẫn chưa đến Login. Win10 cài theo người dùng và qua kiểm vòng đời JobObject, nhưng client dừng ở intro. Còn trận O1D chéo và phép kiểm ngoài lab qua 4G/CGNAT vật lý giữa hai nhà mạng khác nhau.
 
 ## Bắt đầu
 

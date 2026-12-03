@@ -409,18 +409,24 @@ fn stop_wine(wine: &Path, prefix: &Path) {
     }
 }
 
-fn wine_command(wine: &Path, prefix: &Path, executable: &Path, options: LaunchOptions) -> Command {
-    let mut command = Command::new(wine);
-    command.arg(executable).env("WINEPREFIX", prefix);
-    if options.display_compat {
-        for (key, default) in [
-            ("WINEDLLOVERRIDES", "winemenubuilder.exe=d"),
-            ("WINEDEBUG", "-all"),
-        ] {
-            if std::env::var_os(key).is_none() {
-                command.env(key, default);
-            }
-        }
+fn apply_wine_env(command: &mut Command, prefix: &Path, options: LaunchOptions) {
+    command.env("WINEPREFIX", prefix);
+    if std::env::var_os("WINEDLLOVERRIDES").is_none() {
+        let overrides = if options.display_compat {
+            "mscoree=d;mshtml=d;winemenubuilder.exe=d"
+        } else {
+            "mscoree=d;mshtml=d"
+        };
+        command.env("WINEDLLOVERRIDES", overrides);
+    }
+    if options.display_compat && std::env::var_os("MESA_EXTENSION_OVERRIDE").is_none() {
+        command.env(
+            "MESA_EXTENSION_OVERRIDE",
+            "-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range",
+        );
+    }
+    if options.display_compat && std::env::var_os("WINEDEBUG").is_none() {
+        command.env("WINEDEBUG", "-all");
     }
     if options.ime_guard
         && std::env::var_os("KR_PLAYER_KEEP_HOST_IME").is_none_or(|keep| keep != "1")
@@ -430,6 +436,60 @@ fn wine_command(wine: &Path, prefix: &Path, executable: &Path, options: LaunchOp
             .env("GTK_IM_MODULE", "xim")
             .env("QT_IM_MODULE", "xim");
     }
+}
+
+#[cfg(unix)]
+fn prepare_wine_executable(
+    wine: &Path,
+    prefix: &Path,
+    directory: &Path,
+    executable: &Path,
+    options: LaunchOptions,
+) -> io::Result<PathBuf> {
+    let drive_c = prefix.join("dosdevices/c:");
+    if !drive_c.exists() {
+        let mut boot = Command::new(wine);
+        boot.arg("wineboot").arg("-u");
+        apply_wine_env(&mut boot, prefix, options);
+        boot.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut child = boot.spawn()?;
+        if !wait_for_exit(&mut child, Duration::from_secs(90)) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "wineboot timed out",
+            ));
+        }
+    }
+    let dosdevices = prefix.join("dosdevices");
+    if dosdevices.is_dir() {
+        let drive_g = dosdevices.join("g:");
+        let _ = fs::remove_file(&drive_g);
+        std::os::unix::fs::symlink(directory, &drive_g)?;
+        Ok(PathBuf::from(r"G:\CA.exe"))
+    } else {
+        Ok(executable.to_path_buf())
+    }
+}
+
+#[cfg(not(unix))]
+fn prepare_wine_executable(
+    _wine: &Path,
+    _prefix: &Path,
+    _directory: &Path,
+    executable: &Path,
+    _options: LaunchOptions,
+) -> io::Result<PathBuf> {
+    Ok(executable.to_path_buf())
+}
+
+fn wine_command(wine: &Path, prefix: &Path, executable: &Path, options: LaunchOptions) -> Command {
+    let mut command = Command::new(wine);
+    command.arg(executable);
+    apply_wine_env(&mut command, prefix, options);
     command
 }
 
@@ -575,10 +635,37 @@ fn start_inner(
     })?;
     let directory = config.installation.join(language.id());
     let executable = directory.join("CA.exe");
+    let (complete, done) = std::sync::mpsc::channel::<()>();
+    let beat = owned.run.join("beat");
+    let pulse = thread::spawn(move || {
+        let mut n = 0u64;
+        while done.recv_timeout(Duration::from_millis(250))
+            == Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        {
+            n += 1;
+            let _ = heartbeat::publish(&beat, n);
+        }
+        n
+    });
     let wine_runtime = config
         .wine
         .map(|wine| (wine, config.state.join(format!("wine-{}", language.id()))));
     let mut game = if let Some((wine, prefix)) = &wine_runtime {
+        let executable = match prepare_wine_executable(
+            wine,
+            prefix,
+            &directory,
+            &executable,
+            config.launch_options,
+        ) {
+            Ok(executable) => executable,
+            Err(error) => {
+                drop(complete);
+                let _ = pulse.join();
+                crate::diag::record(&config.state, "wine_prepare_error", &error.to_string());
+                return Err(StartError::Launch);
+            }
+        };
         wine_command(wine, prefix, &executable, config.launch_options)
     } else {
         #[cfg(windows)]
@@ -606,18 +693,6 @@ fn start_inner(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let (complete, done) = std::sync::mpsc::channel::<()>();
-    let beat = owned.run.join("beat");
-    let pulse = thread::spawn(move || {
-        let mut n = 0u64;
-        while done.recv_timeout(Duration::from_millis(250))
-            == Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-        {
-            n += 1;
-            let _ = heartbeat::publish(&beat, n);
-        }
-        n
-    });
     #[cfg(windows)]
     let child = owned
         .job
@@ -723,6 +798,91 @@ mod tests {
         let mut typo = config;
         typo["file_hashess"] = serde_json::json!({});
         assert!(serde_json::from_value::<Config>(typo).is_err());
+    }
+
+    #[test]
+    fn wine_environment_disables_mono_gecko_and_optional_menu_builder() {
+        let mut command = Command::new("wine");
+        apply_wine_env(
+            &mut command,
+            Path::new("/tmp/prefix"),
+            LaunchOptions {
+                display_compat: true,
+                ime_guard: false,
+            },
+        );
+        let values = command
+            .get_envs()
+            .filter_map(|(key, value)| Some((key.to_str()?, value?.to_str()?)))
+            .collect::<std::collections::HashMap<_, _>>();
+        assert_eq!(
+            values.get("WINEDLLOVERRIDES"),
+            Some(&"mscoree=d;mshtml=d;winemenubuilder.exe=d")
+        );
+        assert_eq!(
+            values.get("MESA_EXTENSION_OVERRIDE"),
+            Some(&"-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range")
+        );
+
+        let mut command = Command::new("wine");
+        apply_wine_env(
+            &mut command,
+            Path::new("/tmp/prefix"),
+            LaunchOptions {
+                display_compat: false,
+                ime_guard: false,
+            },
+        );
+        let values = command
+            .get_envs()
+            .filter_map(|(key, value)| Some((key.to_str()?, value?.to_str()?)))
+            .collect::<std::collections::HashMap<_, _>>();
+        assert_eq!(values.get("WINEDLLOVERRIDES"), Some(&"mscoree=d;mshtml=d"));
+        assert!(!values.contains_key("MESA_EXTENSION_OVERRIDE"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn prepare_wine_executable_bootstraps_unicode_prefix_and_uses_drive_g() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!(
+            "kr-player-wine-prepare-{}-{:x}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let prefix = root.join("prefix");
+        let directory = root.join("Thư mục Tiếng Việt");
+        fs::create_dir_all(&directory).unwrap();
+        let wine = root.join("wine");
+        fs::write(
+            &wine,
+            "#!/bin/sh\nmkdir -p \"$WINEPREFIX/dosdevices\"\nmkdir -p \"$WINEPREFIX/drive_c\"\nln -s \"$WINEPREFIX/drive_c\" \"$WINEPREFIX/dosdevices/c:\"\nprintf '%s %s' \"$1\" \"$2\" > \"$WINEPREFIX/boot-args\"\n",
+        )
+        .unwrap();
+        fs::set_permissions(&wine, fs::Permissions::from_mode(0o700)).unwrap();
+        let executable = directory.join("CA.exe");
+        let result = prepare_wine_executable(
+            &wine,
+            &prefix,
+            &directory,
+            &executable,
+            LaunchOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(result, PathBuf::from(r"G:\CA.exe"));
+        assert_eq!(
+            fs::read_link(prefix.join("dosdevices/g:")).unwrap(),
+            directory
+        );
+        assert!(prefix.join("dosdevices/c:").exists());
+        assert_eq!(
+            fs::read_to_string(prefix.join("boot-args")).unwrap(),
+            "wineboot -u"
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[cfg(unix)]

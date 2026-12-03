@@ -1,4 +1,5 @@
 """Kiểm prefix/idx/hash của gói; dữ liệu nhỏ tự dựng không là oracle native."""
+import io
 import json
 from pathlib import Path
 import os
@@ -17,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from player_package import (KR_PORTS, ROOT, TRIAL_EXE_PINS, build, digest, linux_runtime, preflight,
                             windows_runtime, write_linux_archive, write_windows_installer)
 from rust_package_runtime import friends_pack
+import stage_portable_wine as portable_wine
 
 
 def index(offset, size):
@@ -167,6 +169,7 @@ class PackageTests(unittest.TestCase):
         uninstall = ps.split("@'\n@echo off", 1)[1].split("'@", 1)[0]
         self.assertIn('copy /y "%~dp0maintenance.ps1" "%TMP_PS%"', uninstall)
         self.assertIn('set "RC=%%ERRORLEVEL%%"', uninstall)
+        self.assertNotIn('del /q "%%~f0"', uninstall)
         self.assertIn('exit /b %%RC%%', uninstall)
         self.assertEqual(uninstall.strip().splitlines()[-1], '"%TMP_RUN%"')
         (output / 'LANBoom.exe').write_bytes(b'changed')
@@ -241,9 +244,64 @@ class PackageTests(unittest.TestCase):
             tar.extractall(extracted, filter='fully_trusted')
         self.assertEqual(preflight(extracted)['manifest_sha256'], summary['manifest_sha256'])
         for name in ('LANBoom', 'data/bin/kr-prelogin', 'data/wine/bin/wine', 'data/wine/bin/wine32',
+                     'data/wine/lib/wine.so',
                      'data/friends-server/bin/kr-service', 'data/friends-python/python3'):
             self.assertEqual(stat.S_IMODE((extracted / name).stat().st_mode), 0o755, name)
         self.assertEqual((extracted / 'data/wine/lib/wine.so').read_bytes(), library.read_bytes())
+        (extracted / 'data/wine/lib/wine.so').chmod(0o644)
+        with self.assertRaisesRegex(ValueError, '0755.*wine.so'):
+            preflight(extracted)
+
+    def wine_tarball(self, unsafe=None):
+        archive = self.root / 'wine.tar.xz'
+        with tarfile.open(archive, 'w:xz') as tar:
+            for name, data in {
+                'bin/wine': fake_elf(), 'bin/wineserver': fake_elf(),
+                'lib/wine/x86_64-unix/ntdll.so': fake_elf(), 'share/wine/wine.inf': b'data',
+                'include/wine/example.h': b'header', 'share/man/man1/wine.1': b'manpage',
+            }.items():
+                member = tarfile.TarInfo(f'{portable_wine.WINE_VERSION}/{name}')
+                member.size = len(data)
+                tar.addfile(member, io.BytesIO(data))
+            for name in ['bin/wineboot', *([unsafe] if unsafe else [])]:
+                member = tarfile.TarInfo(f'{portable_wine.WINE_VERSION}/{name}')
+                member.type = tarfile.SYMTYPE
+                member.linkname = 'wine' if name != unsafe else '../../bin/sh'
+                tar.addfile(member)
+        return archive
+
+    def test_portable_wine_filters_aliases_and_pins_relocated_runtime(self):
+        archive = self.wine_tarball()
+        normalized = self.root / 'Wine đã chuẩn hóa'
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            portable_wine.stage(archive, normalized)
+        self.assertFalse(normalized.exists())
+        with patch.object(portable_wine, 'WINE_SHA256', digest(archive)):
+            wine = portable_wine.stage(archive, normalized)
+        self.assertEqual(set(wine['files']), {
+            'bin/wine', 'bin/wineserver', 'lib/wine/x86_64-unix/ntdll.so', 'share/wine/wine.inf',
+        })
+        self.assertFalse(any(p.is_symlink() for p in normalized.rglob('*')))
+        output = self.root / 'player'
+        recipe = self.friends_recipe('g1', linux=True) | {'wine': wine}
+        manifest = build(self.recipe, output, self.no_art)['manifest_sha256']
+        pins = {name: digest(self.base / name) for name in ('fx.idx', 'fx.idd')}
+        with patch('kr_pack_export.PACK_SHA256', pins):
+            linux_runtime(recipe, output, manifest)
+        self.assertEqual(preflight(output)['manifest_sha256'], manifest)
+        for name, pin in wine['files'].items():
+            staged = output / 'data/wine' / name
+            self.assertEqual(digest(staged), pin['sha256'])
+            self.assertEqual(stat.S_IMODE(staged.stat().st_mode), 0o755 if name != 'share/wine/wine.inf' else 0o644)
+
+    def test_portable_wine_rejects_links_and_traversal_in_kept_tree(self):
+        for name in ('lib/wine/alias', 'lib/../../escape'):
+            with self.subTest(name=name):
+                archive = self.wine_tarball(name)
+                output = self.root / 'runtime'
+                with patch.object(portable_wine, 'WINE_SHA256', digest(archive)), self.assertRaises(ValueError):
+                    portable_wine.stage(archive, output)
+                self.assertFalse(output.exists())
 
     def unlock_all_fixture(self):
         import kr_f4_catalog_export as f4
@@ -409,6 +467,19 @@ class PackageTests(unittest.TestCase):
         output = self.root / 'release'
         with patch('player_package.validate_guide_images'):
             with self.assertRaisesRegex(ValueError, '949x đã pin: en'):
+                build(self.recipe, output, art, require_release_assets=True)
+        self.assertFalse(output.exists())
+
+    def test_release_assets_reject_non_laa_vi_ca_exe_pin(self):
+        art = self.root / 'launch.png'
+        art.touch()
+        for language, current in TRIAL_EXE_PINS.items():
+            self.recipe['languages'][language]['executable']['sha256'] = current
+        self.recipe['languages']['vi']['executable']['sha256'] = (
+            '2bd1141b37d7055771f6dab6a575739194449c825bdce14cd307b467167563bd')
+        output = self.root / 'release-non-laa'
+        with patch('player_package.validate_guide_images'):
+            with self.assertRaisesRegex(ValueError, '949x đã pin: vi'):
                 build(self.recipe, output, art, require_release_assets=True)
         self.assertFalse(output.exists())
 

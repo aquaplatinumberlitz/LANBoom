@@ -33,9 +33,9 @@ ONECLICK_PINS = {
     'en': 'edb6c40fca829b7689b967c3e2b7de216e3a7b1dcdb6dfac70ec4bf7a61ea7bc',
 }
 TRIAL_EXE_PINS = {
-    'vi': '2bd1141b37d7055771f6dab6a575739194449c825bdce14cd307b467167563bd',
-    'en': 'abb0c510979559084c10bc76381b4dee8eb3d14714a4892b00a288d79679a446',
-    'ko': 'c72979c70b02c6a79a4df8ad54dfdd371563ab8a335922bb3829b4897ab01b5f',
+    'vi': 'cbef635d6afacfc42e432aa557da011872cb8a3815dd8267611f2131c642c7bf',
+    'en': 'bff5e7c25df47c767d74345b696bd7cd60d6d364659a901a1ac92a57bb791850',
+    'ko': '1ffc7e04e175f3c0c5afe1377891b2bc75c752bf40b9d7daf0defa2087bb1d29',
 }
 
 
@@ -208,9 +208,10 @@ def preflight(package, require_release_assets=False):
         if not wine.is_file() or not wine.is_relative_to(bundle / 'wine'):
             raise ValueError('Thiếu runtime Wine trong gói')
         if linux:
-            _check_linux_mode(wine)
-            for path in (bundle / 'wine/bin').rglob('*'):
-                if path.is_file() and _script_or_elf(path):
+            runtime = bundle / 'wine'
+            entry = wine.relative_to(runtime).as_posix()
+            for path in runtime.rglob('*'):
+                if path.is_file() and wine_file_mode(path.relative_to(runtime), path, entry=entry) == 0o755:
                     _check_linux_mode(path)
     if 'friends' in launcher:
         _preflight_friends(bundle, launcher['friends'], suffix, branded)
@@ -640,6 +641,13 @@ def _script_or_elf(path):
     return magic.startswith(b'#!') or magic == b'\x7fELF'
 
 
+def wine_file_mode(name, source, *, entry):
+    runtime_code = name.parts[0] in {'bin', 'lib'} and (
+        re.search(r'\.so(?:\.[\d.]+)?$', name.name) or _script_or_elf(source)
+    )
+    return 0o755 if name.as_posix() == entry or runtime_code else 0o644
+
+
 def _stage_file(source, destination, mode=None):
     destination.parent.mkdir(exist_ok=True, parents=True)
     with source.open('rb') as src, destination.open('xb') as dst:
@@ -656,8 +664,7 @@ def _stage_wine(spec, output):
     if PurePosixPath(entry) not in sources or not _script_or_elf(sources[PurePosixPath(entry)]):
         raise ValueError('Entry Wine phải là file thực thi đã pin')
     for name, source in sources.items():
-        executable = name.as_posix() == entry or (name.parts[0] == 'bin' and _script_or_elf(source))
-        _stage_file(source, output / 'wine' / name, 0o755 if executable else 0o644)
+        _stage_file(source, output / 'wine' / name, wine_file_mode(name, source, entry=entry))
     return f'wine/{entry}'
 
 
@@ -939,7 +946,7 @@ copy /y "%~dp0maintenance.ps1" "%TMP_PS%" >nul || exit /b 1
     echo set "RC=%%ERRORLEVEL%%"
     echo del /q "%%TEMP%%\lanboom-maintenance.ps1"
     echo if not "%%RC%%"=="0" pause
-    echo del /q "%%~f0" ^& exit /b %%RC%%
+    echo exit /b %%RC%%
 ) >"%TMP_RUN%" || (del /q "%TMP_PS%" & exit /b 1)
 "%TMP_RUN%"
 '@ | Set-Content -LiteralPath $UninstallCmd -Encoding Ascii

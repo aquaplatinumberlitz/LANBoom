@@ -48,6 +48,28 @@ def player_fixture(root):
 
 
 class CleanDeliveryTests(unittest.TestCase):
+    def test_release_wine_check_rejects_slot_only_and_checks_loader_modes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            wine = root / 'data/wine'
+            config = {'wine': 'wine/bin/wine'}
+            for name, content in {
+                'bin/wine': b'#!/bin/sh\nexec /usr/bin/wine "$@"\n',
+                'bin/wineserver': fake_elf(), 'lib/wine/x86_64-unix/ntdll.so': fake_elf(),
+                'share/wine/wine.inf': b'data',
+            }.items():
+                path = wine / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+                path.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, 'ELF64'):
+                verifier.check_portable_wine(root, config)
+            (wine / 'bin/wine').write_bytes(fake_elf())
+            verifier.check_portable_wine(root, config)
+            (wine / 'bin/wineserver').chmod(0o644)
+            with self.assertRaisesRegex(ValueError, '0755.*wineserver'):
+                verifier.check_portable_wine(root, config)
+
     def test_dry_fixture_cli_checks_five_archives_then_removes_scratch(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'kết quả.json'

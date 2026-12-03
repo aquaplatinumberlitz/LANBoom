@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -123,7 +124,7 @@ def check_installer(root):
         raise ValueError('Windows Setup không thỏa đường dẫn Unicode và cài theo người dùng')
 
 
-def extract_check(archive, kind, destination):
+def extract_check(archive, kind, destination, *, release_assets=False):
     _, platform, role = release.ARTIFACTS[kind]
     windows = platform == 'windows'
     release.extract_archive(archive, destination, windows=windows)
@@ -140,12 +141,44 @@ def extract_check(archive, kind, destination):
         if kind == 'win_setup':
             check_installer(root)
             root /= 'LANBoom'
-        player.preflight(root)
+        player.preflight(root, require_release_assets=release_assets)
         if not windows:
             config = json.loads((root / 'data/launcher.json').read_bytes())
             if not config.get('wine'):
                 raise ValueError('Gói Linux thiếu slot Wine')
+            if release_assets:
+                check_portable_wine(root, config)
+        if release_assets:
+            check_friends_release(archive, root, kind, windows)
     return root
+
+
+def check_portable_wine(root, config):
+    if config.get('wine') != 'wine/bin/wine':
+        raise ValueError('Gói Linux phát hành phải dùng Wine đi kèm')
+    runtime_dir = root / 'data/wine'
+    for name in ('wine', 'wineserver'):
+        path = runtime_dir / 'bin' / name
+        player.linux_exe(path)
+        if stat.S_IMODE(path.stat().st_mode) != 0o755:
+            raise ValueError(f'Wine đi kèm cần quyền 0755: {name}')
+    for name in ('lib/wine/x86_64-unix/ntdll.so', 'share/wine/wine.inf'):
+        if not (runtime_dir / name).is_file():
+            raise ValueError(f'Wine đi kèm thiếu {name}')
+
+
+def check_friends_release(archive, root, kind, windows):
+    name = f'data/friends-server/{runtime.FRIENDS_SANDBOX_PROFILE}'
+    manifest = json.loads((root / 'data/friends-server/manifest.json').read_bytes())
+    if manifest.get('pack_scope') != 'full-game' or manifest.get('friends_unlock_all') is not True:
+        raise ValueError('Gói LANBoom phát hành cần O1 full-game và friends_unlock_all')
+    if windows:
+        with zipfile.ZipFile(archive) as zipped:
+            mode = zipped.getinfo(('LANBoom/' if kind == 'win_setup' else '') + name).external_attr >> 16
+    else:
+        mode = (root / name).stat().st_mode
+    if stat.S_IMODE(mode) != 0o400:
+        raise ValueError('Archive phải giữ quyền 0400 của friends-economy.json')
 
 
 def docker_call(docker, *args):
@@ -299,7 +332,24 @@ def run_docker_s1(bundle, scratch, env, summary):
     summary['docker_s1_verified'] = True
 
 
+def verify_bundle(output, scratch, summary, *, release_assets):
+    verified = release.verify_dir(output)
+    summary['release_bundle_schema'] = verified['schema']
+    summary['artifacts'] = verified['artifacts']
+    summary['release_metadata'] = {name: file_info(output / name) for name in (release.SUMS, release.MANIFEST)}
+    unicode_root = scratch / UNICODE_DIR
+    unicode_root.mkdir()
+    for kind, (name, _, _) in release.ARTIFACTS.items():
+        extract_check(output / name, kind, unicode_root / kind, release_assets=release_assets)
+    summary['unicode_path_verified'] = True
+    summary['release_assets_verified'] = release_assets
+    return verified
+
+
 def verify(args, scratch, summary):
+    if args.verify_release_dir:
+        verify_bundle(args.verify_release_dir, scratch, summary, release_assets=True)
+        return
     if args.run_docker_s1 and shutil.disk_usage('/home').free <= 150_000_000_000:
         raise RuntimeError('/home cần hơn 150 GB trống trước khi chạy Docker S1')
     tmp = scratch / 'subprocess-tmp'
@@ -334,17 +384,9 @@ def verify(args, scratch, summary):
     output = scratch / 'release'
     flags = [arg for kind, archive in paths.items() for arg in ('--' + kind.replace('_', '-'), archive)]
     built = tool('release_bundle', *flags, '--out-dir', output, '--version', 'e4-e5-smoke', cwd=scratch, env=env)
-    verified = tool('release_bundle', '--verify-dir', output, cwd=scratch, env=env)
-    if built != verified or verified['schema'] != release.SCHEMA:
+    verified = verify_bundle(output, scratch, summary, release_assets=False)
+    if built != verified:
         raise ValueError('Manifest phát hành không khớp kết quả kiểm lại')
-    summary['release_bundle_schema'] = verified['schema']
-    summary['artifacts'] = verified['artifacts']
-    summary['release_metadata'] = {name: file_info(output / name) for name in (release.SUMS, release.MANIFEST)}
-    unicode_root = scratch / UNICODE_DIR
-    unicode_root.mkdir()
-    for kind, (name, _, _) in release.ARTIFACTS.items():
-        extract_check(output / name, kind, unicode_root / kind)
-    summary['unicode_path_verified'] = True
     if args.run_docker_s1:
         bundle = extract_check(output / paths['server_linux'].name, 'server_linux', scratch / 'docker-extract')
         run_docker_s1(bundle, scratch, env, summary)
@@ -355,6 +397,7 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--linux-bins', type=Path)
     source.add_argument('--dry-fixture', action='store_true', help='Header ELF/PE giả, không chạy Docker')
+    source.add_argument('--verify-release-dir', type=Path, help='Kiểm năm archive phát hành đã dựng')
     parser.add_argument('--windows-bins', type=Path, help='Mặc định dò Cargo target Windows cạnh target Linux')
     parser.add_argument('--windows-python', type=Path, help='ZIP Python nhúng đã pin, mặc định dùng cache repo')
     parser.add_argument('--windows-player-stub', action='store_true', help='Khai rõ dùng PE giả thay launcher Windows')
@@ -363,10 +406,13 @@ def main(argv=None):
     parser.add_argument('--run-docker-s1', action='store_true')
     parser.add_argument('--out-summary', type=Path, required=True)
     args = parser.parse_args(argv)
-    if args.dry_fixture and any((args.windows_bins, args.windows_python, args.windows_player_stub,
-                                 args.player_recipe, args.wine_recipe, args.run_docker_s1)):
-        parser.error('--dry-fixture chỉ dùng với --out-summary')
-    for field in ('linux_bins', 'windows_bins', 'windows_python', 'player_recipe', 'wine_recipe', 'out_summary'):
+    if (args.dry_fixture or args.verify_release_dir) and any((
+        args.windows_bins, args.windows_python, args.windows_player_stub,
+        args.player_recipe, args.wine_recipe, args.run_docker_s1,
+    )):
+        parser.error('--dry-fixture và --verify-release-dir chỉ dùng với --out-summary')
+    for field in ('linux_bins', 'windows_bins', 'windows_python', 'player_recipe', 'wine_recipe',
+                  'verify_release_dir', 'out_summary'):
         value = getattr(args, field)
         if value is not None:
             setattr(args, field, value.resolve())
@@ -384,8 +430,12 @@ def main(argv=None):
         windows_player='synthetic' if (args.dry_fixture or args.windows_player_stub) else 'supplied',
         player_payload='supplied' if args.player_recipe else 'fixture',
         wine_slot='supplied' if args.wine_recipe else 'fixture', server_recipe='s1-test-fixture',
-        unicode_path_verified=False, docker_s1_verified=False, scratch_removed=False, deleted_bytes=0,
+        unicode_path_verified=False, release_assets_verified=False, docker_s1_verified=False,
+        scratch_removed=False, deleted_bytes=0,
     )
+    if args.verify_release_dir:
+        summary.update(binaries='archive', windows_player='archive', player_payload='archive',
+                       wine_slot='archive', server_recipe='archive')
     try:
         with tempfile.TemporaryDirectory(prefix='tmp-e4-verify-', dir=local) as directory:
             scratch = Path(directory)
