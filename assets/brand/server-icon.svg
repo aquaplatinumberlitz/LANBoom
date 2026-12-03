@@ -1,0 +1,407 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <defs>
+    
+    <radialGradient id="bubbleMainGrad" cx="35%" cy="28%" r="72%" fx="30%" fy="22%">
+      <stop offset="0%" stop-color="#D4F7FF" />
+      <stop offset="22%" stop-color="#76DEFF" />
+      <stop offset="54%" stop-color="#199EEB" />
+      <stop offset="84%" stop-color="#0A66C2" />
+      <stop offset="100%" stop-color="#064591" />
+    </radialGradient>
+
+    <radialGradient id="bubbleInnerRim" cx="50%" cy="50%" r="50%">
+      <stop offset="78%" stop-color="#45C8FF" stop-opacity="0" />
+      <stop offset="93%" stop-color="#7EE8FF" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#0A458A" stop-opacity="0.55" />
+    </radialGradient>
+
+    
+    <linearGradient id="domeGlossGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="55%" stop-color="#CCF6FF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#7EE8FF" stop-opacity="0" />
+    </linearGradient>
+
+    <radialGradient id="domeSoftSpot" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88" />
+      <stop offset="45%" stop-color="#E0FAFF" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="spoutGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8CEBFF" />
+      <stop offset="48%" stop-color="#1A9CEB" />
+      <stop offset="100%" stop-color="#0857AD" />
+    </linearGradient>
+
+    <linearGradient id="spoutHoleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07448A" />
+      <stop offset="65%" stop-color="#1988D9" />
+      <stop offset="100%" stop-color="#72DDFF" />
+    </linearGradient>
+
+    
+    <radialGradient id="glossOrbGrad" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#A8F0FF" />
+      <stop offset="28%" stop-color="#3AC0FF" />
+      <stop offset="68%" stop-color="#097EE0" />
+      <stop offset="100%" stop-color="#044799" />
+    </radialGradient>
+
+    <radialGradient id="glossOrbShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="45%" stop-color="#02326E" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#02326E" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <radialGradient id="microSparkleGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#D6F8FF" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#8EE8FF" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="crystalDropBody" x1="20%" y1="15%" x2="82%" y2="85%">
+      <stop offset="0%" stop-color="#4A2106" stop-opacity="0.72" />
+      <stop offset="42%" stop-color="#B06224" stop-opacity="0.34" />
+      <stop offset="76%" stop-color="#F7D7B2" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.94" />
+    </linearGradient>
+
+    <radialGradient id="crystalDropShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="50%" stop-color="#7A2400" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#7A2400" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="srvTopFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F0F7FC" />
+      <stop offset="55%" stop-color="#C8DAE6" />
+      <stop offset="100%" stop-color="#8FA6B8" />
+    </linearGradient>
+
+    <linearGradient id="srv1Frame" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DCE8F1" />
+      <stop offset="50%" stop-color="#A6BACB" />
+      <stop offset="100%" stop-color="#758B9E" />
+    </linearGradient>
+
+    <linearGradient id="srv1Panel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B8C9D6" />
+      <stop offset="45%" stop-color="#8A9FB1" />
+      <stop offset="100%" stop-color="#64788A" />
+    </linearGradient>
+
+    <linearGradient id="srv1Side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6A7E91" />
+      <stop offset="100%" stop-color="#3C4E60" />
+    </linearGradient>
+
+    <linearGradient id="srv2Frame" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#A9DCED" />
+      <stop offset="35%" stop-color="#66A5C7" />
+      <stop offset="100%" stop-color="#386D91" />
+    </linearGradient>
+
+    <linearGradient id="srv2Panel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#77CBEB" />
+      <stop offset="28%" stop-color="#3F93BE" />
+      <stop offset="72%" stop-color="#25628B" />
+      <stop offset="100%" stop-color="#1B496E" />
+    </linearGradient>
+
+    <linearGradient id="srv2Side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E769C" />
+      <stop offset="100%" stop-color="#1B405E" />
+    </linearGradient>
+
+    <linearGradient id="srv3Frame" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#98AAB9" />
+      <stop offset="50%" stop-color="#6B7E8F" />
+      <stop offset="100%" stop-color="#495A6A" />
+    </linearGradient>
+
+    <linearGradient id="srv3Panel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7D8F9E" />
+      <stop offset="100%" stop-color="#485766" />
+    </linearGradient>
+
+    <linearGradient id="srv3Side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4B5B6B" />
+      <stop offset="100%" stop-color="#283542" />
+    </linearGradient>
+
+    
+    <radialGradient id="ledCyan" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#E3FFFF" />
+      <stop offset="40%" stop-color="#5CEBFF" />
+      <stop offset="85%" stop-color="#179CE8" />
+      <stop offset="100%" stop-color="#0D63A8" />
+    </radialGradient>
+
+    <radialGradient id="ledGreen" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#DCFFCF" />
+      <stop offset="45%" stop-color="#68F24B" />
+      <stop offset="100%" stop-color="#259E20" />
+    </radialGradient>
+
+    <radialGradient id="ledOrange" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FFF0B8" />
+      <stop offset="45%" stop-color="#FFA928" />
+      <stop offset="100%" stop-color="#D95E00" />
+    </radialGradient>
+
+    <radialGradient id="ledYellowBig" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FFFBE0" />
+      <stop offset="35%" stop-color="#FFE145" />
+      <stop offset="78%" stop-color="#FFA214" />
+      <stop offset="100%" stop-color="#D66A00" />
+    </radialGradient>
+
+    
+    <linearGradient id="cableYellow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE66D" />
+      <stop offset="45%" stop-color="#FFB81C" />
+      <stop offset="100%" stop-color="#D67C00" />
+    </linearGradient>
+
+    <linearGradient id="cableBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7EE2FF" />
+      <stop offset="45%" stop-color="#2894E6" />
+      <stop offset="100%" stop-color="#0E5299" />
+    </linearGradient>
+
+    
+    <linearGradient id="serverTextGrad" gradientUnits="userSpaceOnUse" x1="0" y1="628" x2="0" y2="820">
+      <stop offset="0%" stop-color="#FFF200" />
+      <stop offset="26%" stop-color="#FFD400" />
+      <stop offset="56%" stop-color="#FF8E00" />
+      <stop offset="86%" stop-color="#F55600" />
+      <stop offset="100%" stop-color="#E63F00" />
+    </linearGradient>
+
+    
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    
+    <g id="glossBubble">
+      
+      <circle cx="1.5" cy="4.5" r="21.5" fill="url(#glossOrbShadow)" />
+      
+      <circle cx="0" cy="0" r="20" fill="url(#glossOrbGrad)" />
+      
+      <path d="M 15.5 -2.5 A 16.5 16.5 0 0 1 -6.5 15.5 A 13.5 13.5 0 0 0 13.5 -3.5 Z" fill="#8AF0FF" opacity="0.82" />
+      
+      <path d="M 10 11 A 15 15 0 0 1 -5 15.8" fill="none" stroke="#D8FAFF" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+      
+      <ellipse cx="-6.2" cy="-7.2" rx="6" ry="4" transform="rotate(-32 -6.2 -7.2)" fill="#FFFFFF" opacity="0.96" />
+      
+      <circle cx="3.5" cy="-11.5" r="1.4" fill="#E3FBFF" opacity="0.8" />
+    </g>
+
+    
+    <g id="crystalDrop">
+      
+      <ellipse cx="1.5" cy="4.5" rx="22" ry="20.5" fill="url(#crystalDropShadow)" />
+      
+      <circle cx="0" cy="0" r="20" fill="url(#crystalDropBody)" stroke="#7D370A" stroke-width="1.1" stroke-opacity="0.55" />
+      
+      <path d="M 16.5 -2 A 17 17 0 0 1 -7 16 A 13 13 0 0 0 14 -3.5 Z" fill="#FFFFFF" opacity="0.88" />
+      
+      <path d="M -14 -8 A 16 16 0 0 1 6 -15 A 14 14 0 0 0 -12 -5 Z" fill="#3D1803" opacity="0.35" />
+      
+      <ellipse cx="-6.5" cy="-7" rx="5" ry="3.2" transform="rotate(-35 -6.5 -7)" fill="#FFFFFF" opacity="0.98" />
+      <circle cx="-11" cy="-2" r="1.4" fill="#FFFFFF" opacity="0.75" />
+    </g>
+
+    
+    <g id="serverLetters" fill-rule="evenodd">
+      
+      <path d="M 226 668 C 218 638, 190 628, 165 630 C 130 633, 110 658, 112 686 C 114 716, 140 730, 168 738 C 184 743, 192 748, 191 756 C 190 765, 178 769, 162 766 C 145 763, 134 754, 124 747 C 114 752, 108 764, 112 778 C 118 798, 146 810, 178 808 C 216 805, 238 780, 236 748 C 234 718, 208 704, 178 695 C 162 690, 155 685, 156 677 C 157 669, 167 665, 180 668 C 194 671, 204 679, 212 684 C 222 682, 229 676, 226 668 Z" />
+      
+      <path d="M 266 644 L 340 644 Q 358 644 358 663 Q 358 682 340 682 L 296 682 L 296 712 L 330 712 Q 348 712 348 730 Q 348 748 330 748 L 296 748 L 296 778 L 342 778 Q 360 778 360 798 Q 360 818 342 818 L 266 818 Q 248 818 248 800 L 248 662 Q 248 644 266 644 Z" />
+      
+      <path d="M 392 648 L 444 648 C 478 648, 496 668, 496 698 C 496 722, 484 738, 468 746 L 496 792 C 503 805, 495 820, 478 820 L 464 820 C 454 820, 448 814, 442 804 L 420 760 L 420 802 Q 420 820 402 820 L 392 820 Q 374 820 374 802 L 374 666 Q 374 648 392 648 Z M 420 682 L 438 682 C 450 682, 456 689, 456 700 C 456 711, 450 718, 438 718 L 420 718 Z" />
+      
+      <path d="M 518 648 L 534 648 Q 546 648 550 660 L 566 744 L 582 660 Q 586 648 598 648 L 614 648 Q 632 648 628 666 L 594 802 Q 588 820 566 820 Q 544 820 538 802 L 504 666 Q 500 648 518 648 Z" />
+      
+      <path d="M 660 644 L 734 644 Q 752 644 752 663 Q 752 682 734 682 L 690 682 L 690 712 L 724 712 Q 742 712 742 730 Q 742 748 724 748 L 690 748 L 690 778 L 736 778 Q 754 778 754 798 Q 754 818 736 818 L 660 818 Q 642 818 642 800 L 642 662 Q 642 644 660 644 Z" />
+      
+      <path d="M 786 632 L 838 632 C 872 632, 890 652, 890 682 C 890 706, 878 722, 862 730 L 890 776 C 897 789, 889 804, 872 804 L 858 804 C 848 804, 842 798, 836 788 L 814 744 L 814 786 Q 814 804 796 804 L 786 804 Q 768 804 768 786 L 768 650 Q 768 632 786 632 Z M 814 666 L 832 666 C 844 666, 850 673, 850 684 C 850 695, 844 702, 832 702 L 814 702 Z" />
+    </g>
+
+    <clipPath id="clipMainBalloon">
+      <circle cx="500" cy="500" r="389" />
+    </clipPath>
+  </defs>
+
+  
+  <g id="main-bubble">
+    
+    <path d="M 702 174 C 734 180, 756 164, 766 138 L 832 198 C 804 208, 788 228, 796 264 Z" fill="url(#spoutGrad)" stroke="#0A549E" stroke-width="5" stroke-linejoin="round" />
+    
+    <circle cx="500" cy="500" r="392" fill="url(#bubbleMainGrad)" stroke="#0A549E" stroke-width="5" />
+    
+    <circle cx="500" cy="500" r="389" fill="url(#bubbleInnerRim)" />
+    
+    <g clip-path="url(#clipMainBalloon)">
+      <path d="M 140 365 C 165 180, 365 95, 565 130 C 665 148, 705 220, 625 310 C 520 430, 260 480, 140 365 Z" fill="url(#domeGlossGrad)" />
+      <circle cx="355" cy="275" r="125" fill="url(#domeSoftSpot)" opacity="0.55" />
+    </g>
+    
+    <path d="M 705 173 C 736 184, 756 162, 768 136 L 826 192 C 796 205, 786 232, 796 268 C 764 232, 738 200, 705 173 Z" fill="url(#spoutGrad)" />
+    
+    <g transform="translate(803, 167) rotate(42)">
+      <ellipse cx="0" cy="0" rx="98" ry="23" fill="url(#spoutGrad)" stroke="#0A549E" stroke-width="5" />
+      <ellipse cx="0" cy="-2" rx="76" ry="11" fill="url(#spoutHoleGrad)" stroke="#0D5CA6" stroke-width="2" />
+      <path d="M -78 -6 Q 0 -18 78 -6" fill="none" stroke="#D2F8FF" stroke-width="4.5" stroke-linecap="round" opacity="0.9" />
+    </g>
+  </g>
+
+  
+  <g id="water-micro-sparkles">
+    <circle cx="292" cy="186" r="5" fill="url(#microSparkleGrad)" />
+    <circle cx="445" cy="162" r="4" fill="url(#microSparkleGrad)" />
+    <circle cx="485" cy="150" r="3" fill="url(#microSparkleGrad)" />
+    <circle cx="538" cy="186" r="6" fill="url(#microSparkleGrad)" />
+    <circle cx="242" cy="264" r="5.5" fill="url(#microSparkleGrad)" />
+    <circle cx="195" cy="312" r="4" fill="url(#microSparkleGrad)" />
+    <circle cx="222" cy="382" r="3.5" fill="url(#microSparkleGrad)" />
+    <circle cx="768" cy="272" r="5" fill="url(#microSparkleGrad)" />
+    <circle cx="812" cy="328" r="6.5" fill="url(#microSparkleGrad)" />
+    <circle cx="776" cy="396" r="4" fill="url(#microSparkleGrad)" />
+    <circle cx="332" cy="842" r="7" fill="url(#microSparkleGrad)" opacity="0.5" />
+    <circle cx="430" cy="856" r="4.5" fill="url(#microSparkleGrad)" opacity="0.75" />
+    <circle cx="488" cy="872" r="3.5" fill="url(#microSparkleGrad)" opacity="0.7" />
+  </g>
+
+  
+  <g id="server-rack">
+    
+    <path d="M 300 245 L 610 220 L 732 280 L 732 620 L 300 635 Z" fill="#073A73" opacity="0.22" transform="translate(8, 12)" />
+
+    
+    <g id="server-unit-3">
+      <path d="M 608 504 L 716 528 Q 726 530 726 542 L 726 616 Q 726 628 714 630 L 608 632 Z" fill="url(#srv3Side)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 304 510 L 594 500 Q 612 500 612 518 L 612 622 Q 612 636 594 636 L 304 636 Q 290 636 290 622 L 290 526 Q 290 510 304 510 Z" fill="url(#srv3Frame)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 314 522 L 584 514 Q 596 514 596 526 L 596 604 Q 596 614 584 614 L 314 614 Q 304 614 304 604 L 304 534 Q 304 522 314 522 Z" fill="url(#srv3Panel)" stroke="#24384C" stroke-width="4" stroke-linejoin="round" />
+      <circle cx="552" cy="554" r="24" fill="url(#ledYellowBig)" stroke="#24384C" stroke-width="3.5" filter="url(#softGlow)" />
+      <ellipse cx="545" cy="544" rx="9" ry="5" transform="rotate(-25 545 544)" fill="#FFFFFF" opacity="0.65" />
+    </g>
+
+    
+    <g id="server-unit-2">
+      <path d="M 608 334 L 716 372 Q 728 377 728 392 L 728 504 Q 728 518 716 516 L 608 502 Z" fill="url(#srv2Side)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 648 450 L 702 465" stroke="#183249" stroke-width="7.5" stroke-linecap="round" />
+      <path d="M 648 474 L 702 487" stroke="#183249" stroke-width="7.5" stroke-linecap="round" />
+      <path d="M 650 447 L 700 462" stroke="#5EA3CC" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
+
+      <path d="M 304 348 L 594 334 Q 612 334 612 352 L 612 486 Q 612 504 594 504 L 304 512 Q 290 512 290 494 L 290 364 Q 290 348 304 348 Z" fill="url(#srv2Frame)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 314 359 L 584 346 Q 596 346 596 358 L 596 476 Q 596 488 584 489 L 314 496 Q 304 496 304 484 L 304 371 Q 304 359 314 359 Z" fill="url(#srv2Panel)" stroke="#1B3C59" stroke-width="4" stroke-linejoin="round" />
+      <path d="M 314 363 L 584 350" stroke="#C6F3FF" stroke-width="3.5" stroke-linecap="round" opacity="0.8" />
+
+      <circle cx="337" cy="388" r="16" fill="url(#ledCyan)" stroke="#193B57" stroke-width="3.5" />
+      <circle cx="333" cy="383" r="5" fill="#FFFFFF" opacity="0.8" />
+
+      <g filter="url(#softGlow)">
+        <circle cx="502" cy="405" r="11" fill="url(#ledOrange)" stroke="#233D54" stroke-width="2.5" />
+        <circle cx="534" cy="403" r="11" fill="url(#ledCyan)" stroke="#233D54" stroke-width="2.5" />
+        <circle cx="566" cy="401" r="11" fill="url(#ledYellowBig)" stroke="#233D54" stroke-width="2.5" />
+      </g>
+
+      <rect x="536" y="462" width="40" height="12" rx="3" fill="#183249" stroke="#539CC4" stroke-width="1.5" />
+    </g>
+
+    
+    <g id="server-unit-1">
+      <path d="M 304 236 L 592 214 Q 608 214 622 222 L 716 270 Q 726 276 726 286 L 608 242 L 304 252 Z" fill="url(#srvTopFace)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 608 220 L 716 272 Q 728 278 728 292 L 728 364 Q 728 378 716 374 L 608 336 Z" fill="url(#srv1Side)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 304 236 L 594 214 Q 612 214 612 232 L 612 318 Q 612 336 594 336 L 304 350 Q 290 350 290 332 L 290 252 Q 290 236 304 236 Z" fill="url(#srv1Frame)" stroke="#1B2F45" stroke-width="6" stroke-linejoin="round" />
+      <path d="M 314 252 L 584 234 Q 596 234 596 246 L 596 308 Q 596 320 584 321 L 314 335 Q 304 335 304 323 L 304 264 Q 304 252 314 252 Z" fill="url(#srv1Panel)" stroke="#263B4F" stroke-width="4" stroke-linejoin="round" />
+      <path d="M 310 242 L 590 222" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.85" />
+      <path d="M 314 256 L 584 238" stroke="#E4F2FC" stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
+
+      <circle cx="338" cy="292" r="18" fill="url(#ledCyan)" stroke="#1D364D" stroke-width="3.5" />
+      <circle cx="333" cy="286" r="6" fill="#FFFFFF" opacity="0.85" />
+
+      <circle cx="470" cy="284" r="11.5" fill="url(#ledGreen)" stroke="#23394D" stroke-width="3" />
+      <circle cx="502" cy="282" r="11.5" fill="url(#ledOrange)" stroke="#23394D" stroke-width="3" />
+      <circle cx="534" cy="279" r="11.5" fill="url(#ledCyan)" stroke="#23394D" stroke-width="3" />
+      <circle cx="566" cy="277" r="11.5" fill="url(#ledGreen)" stroke="#23394D" stroke-width="3" />
+    </g>
+
+    
+    <g id="server-cables">
+      <path d="M 288 468 C 242 482, 244 532, 314 544 C 388 556, 466 524, 500 476" fill="none" stroke="#13385E" stroke-width="20" stroke-linecap="round" />
+      <path d="M 288 468 C 242 482, 244 532, 314 544 C 388 556, 466 524, 500 476" fill="none" stroke="url(#cableBlue)" stroke-width="13" stroke-linecap="round" />
+      <path d="M 284 471 C 248 485, 252 526, 316 538 C 386 550, 460 520, 496 476" fill="none" stroke="#A6ECFF" stroke-width="3.5" stroke-linecap="round" opacity="0.85" />
+      <path d="M 488 468 L 512 467 L 516 483 L 492 486 Z" fill="#2A95E6" stroke="#13385E" stroke-width="3.5" stroke-linejoin="round" />
+
+      <path d="M 288 492 C 218 522, 224 584, 304 576 C 362 570, 412 510, 456 477" fill="none" stroke="#5E3A08" stroke-width="20" stroke-linecap="round" />
+      <path d="M 288 492 C 218 522, 224 584, 304 576 C 362 570, 412 510, 456 477" fill="none" stroke="url(#cableYellow)" stroke-width="13" stroke-linecap="round" />
+      <path d="M 284 495 C 224 524, 232 576, 304 569 C 358 564, 408 506, 452 476" fill="none" stroke="#FFF4A6" stroke-width="3.5" stroke-linecap="round" opacity="0.9" />
+      <path d="M 442 468 L 468 466 L 472 482 L 448 486 Z" fill="#FFB922" stroke="#5E3A08" stroke-width="3.5" stroke-linejoin="round" />
+      <line x1="452" y1="468" x2="455" y2="484" stroke="#8F590B" stroke-width="2" />
+      <line x1="460" y1="467" x2="463" y2="483" stroke="#8F590B" stroke-width="2" />
+    </g>
+  </g>
+
+  
+  <g id="glossy-water-bubbles">
+    
+    <use href="#glossBubble" transform="translate(806, 416) scale(1.12)" />
+    <use href="#glossBubble" transform="translate(776, 464) scale(0.86)" />
+    <use href="#glossBubble" transform="translate(838, 468) scale(0.42)" />
+    <use href="#glossBubble" transform="translate(792, 504) scale(0.56)" />
+    <use href="#glossBubble" transform="translate(766, 536) scale(0.36)" />
+    <use href="#glossBubble" transform="translate(744, 548) scale(0.2)" />
+
+    
+    <use href="#glossBubble" transform="translate(194, 424) scale(0.95)" />
+    <use href="#glossBubble" transform="translate(174, 470) scale(0.62)" />
+    <use href="#glossBubble" transform="translate(220, 476) scale(0.35)" />
+    <use href="#glossBubble" transform="translate(196, 514) scale(0.44)" />
+    <use href="#glossBubble" transform="translate(166, 532) scale(0.24)" />
+
+    
+    <use href="#glossBubble" transform="translate(612, 174) scale(0.66)" />
+    <use href="#glossBubble" transform="translate(652, 204) scale(0.42)" />
+    <use href="#glossBubble" transform="translate(572, 160) scale(0.3)" />
+
+    
+    <use href="#glossBubble" transform="translate(588, 842) scale(0.96)" />
+    <use href="#glossBubble" transform="translate(550, 862) scale(0.68)" />
+    <use href="#glossBubble" transform="translate(626, 862) scale(0.38)" />
+    <use href="#glossBubble" transform="translate(514, 874) scale(0.42)" />
+    <use href="#glossBubble" transform="translate(486, 878) scale(0.22)" />
+  </g>
+
+  
+  <g id="server-badge-text" transform="translate(0, -14)">
+    
+    <use href="#serverLetters" transform="translate(0, 8)" fill="#074380" stroke="#074380" stroke-width="54" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    <use href="#serverLetters" fill="#0B549C" stroke="#0B549C" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    <use href="#serverLetters" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="38" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    <use href="#serverLetters" fill="none" stroke="#D14E00" stroke-width="7.5" stroke-linejoin="round" />
+
+    
+    <use href="#serverLetters" fill="url(#serverTextGrad)" />
+
+    
+    <use href="#crystalDrop" transform="translate(590, 742) scale(1.08)" />
+    <use href="#crystalDrop" transform="translate(575, 696) scale(0.56)" />
+    <use href="#crystalDrop" transform="translate(264, 728) scale(0.58)" />
+  </g>
+</svg>

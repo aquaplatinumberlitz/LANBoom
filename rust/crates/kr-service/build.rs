@@ -14,7 +14,7 @@ fn main() {
     for path in [
         script.clone(),
         resources.join("boom-server.manifest"),
-        brand.join("icon.ico"),
+        brand.join("server-icon.ico"),
     ] {
         println!("cargo:rerun-if-changed={}", path.display());
     }
