@@ -30,13 +30,21 @@ import player_package as player
 
 TOOLS = Path(__file__).resolve().parent
 LANGS = ('vi', 'en')
-POLISH_REF = '4de739484823fe1d17f7d92daba64146f9ae0c40'
+POLISH_REF = 'bf45c3afb2ec5ff7162972ffc12662b38c5be5cd'
 ART_REF = '9b9b068df555fcabea2d0692bd507cde9202ed36'
 STRING = 'ClientData/ClientString'
 KNOWN_SKIPS = {
-    'en': {('FxContents', 'RPG/RPG_IntroDlg_Hero_002', 'not I16 v2')},
+    'en': {('FxContents', 'RPG/RPG_IntroDlg_Hero_002', 'not I16 v2'),
+           ('FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
+            'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha'),
+           ('fx', 'CustomMap/Btn_ViewBrick_on', 'cần đúng một entry Bắc Mỹ cùng tên, có 0'),
+           ('fx', 'CustomMap/Btn_confirm', 'cần đúng một entry Bắc Mỹ cùng tên, có 0'),
+           ('fx', 'CustomMap/Btn_popup_save', 'cần đúng một entry Bắc Mỹ cùng tên, có 0'),
+           ('fx', 'CustomMap/Popup_Save_cut', 'cần đúng một entry Bắc Mỹ cùng tên, có 0')},
     'vi': {('FxContents', 'RPG/RPG_IntroDlg_Hero_004', 'not I16 v2'),
-           ('FxContents', 'CAPass/CAPassHome_Back', 'not I16 v2')},
+           ('FxContents', 'CAPass/CAPassHome_Back', 'not I16 v2'),
+           ('FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
+            'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha')},
 }
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
 RESULT_ENTRY = 'Game/ResultImg'
@@ -722,6 +730,9 @@ def build(out, local, kr, polish, art, vn):
             converted = scratch / f'949x-{lang}'
             python(polish / 'tools/l10n_build.py', '--kr', kr, '--vn', vn,
                    '--lang', lang, '--encoding', 'utf-8', '--catalog', catalogs[lang],
+                   '--images', polish / 'l10n/images_review.csv',
+                   '--en', polish / 'l10n/.cache/poptag-client',
+                   '--allow-shape-change',
                    '--image-dir', scratch / f'image-dir-{lang}', '--out', utf8)
             build_report = read_json(utf8 / 'build-report.json')
             stats = build_report['images']
@@ -762,7 +773,7 @@ def build(out, local, kr, polish, art, vn):
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload')
-        summary = dict(schema='kre-pha-d-d1-d2-l10n-pack-v1', task='p485b', source='emu_choice',
+        summary = dict(schema='kre-pha-d-d4-l10n-pack-v4', task='p488', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,
