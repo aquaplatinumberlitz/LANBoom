@@ -9,7 +9,8 @@
     "l10n_polish_95": "bf45c3afb2ec5ff7162972ffc12662b38c5be5cd",
     "l10n_ui_art_fix": "9b9b068df555fcabea2d0692bd507cde9202ed36"
   },
-  "summary": "local/runs/pha-d-l10n-pack-v4/summary.json",
+  "pack": "pha-d-l10n-pack-v4",
+  "summary_sha256": "3deb5b405a3f14ea4a632528f19015672b3c64340c0a7bd32d68c75a6c2e43ba",
   "sprites": {"vi_source_files": 1068, "en_source_files": 1184, "vi_replaced": 1268, "en_replaced": 1254},
   "exe_sha256": {
     "vi": "cbef635d6afacfc42e432aa557da011872cb8a3815dd8267611f2131c642c7bf",
@@ -18,7 +19,7 @@
   },
   "preflight": "pass",
   "wine": {
-    "run": "local/runs/p488-wine-v4-verify/",
+    "run_id": "p488-wine-v4-verify",
     "pairs": ["vi-en", "vi-ko"],
     "map": "Tomb12",
     "unexpected_disconnects": 0,

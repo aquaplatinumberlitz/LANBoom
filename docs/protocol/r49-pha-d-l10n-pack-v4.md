@@ -21,8 +21,8 @@ Wine đối chứng chạy dưới `.kr-wine-runtime.lock` với hai cặp `vi �
 cặp vào Plaza, tạo phòng, hoàn tất trận `Tomb12`, về phòng và thoát sạch; mỗi
 cặp ghi `unexpected_disconnects=0`, lỗi tải ảnh ngoài skip bằng `0`, crash bằng
 `0`. Ảnh bảng kết quả đã mở kiểm trực quan, hiển thị `PERFECT!!` và `THUA!!`.
-Ảnh chọn và summary gọn được giữ tại `local/runs/p488-wine-v4-verify/`.
+Ảnh chọn và summary gọn được giữ tại biên bản cục bộ `p488-wine-v4-verify`.
 
 Giới hạn: lượt này dùng LAN giả lập và Wine được chấp nhận theo chỉ đạo môi
-trường; không suy ra kiểm Internet thật hay Windows native mới. E6 và năm archive
+trường; không suy ra kiểm Internet thật hay Windows native mới. E6 và 3 archive
 phát hành cuối vẫn thuộc `p489`.
