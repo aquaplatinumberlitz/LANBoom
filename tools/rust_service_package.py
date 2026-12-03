@@ -235,6 +235,8 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         (out / 'player' / 'images').mkdir(mode=0o700, parents=True)
         for name in ('guide.vi.md', 'guide.en.md', 'guide.ko.md', 'images/boomserver-s1.png'):
             save(ROOT / 'docs' / 'player' / name, 'player/' + name)
+        for name in ('server-icon.svg', 'server-icon-256.png'):
+            save(ROOT / 'assets' / 'brand' / name, name)
         readme = out / 'README-SERVER.txt'
         instructions = (
             'Giải nén cả gói, mở BoomServer.exe, đặt tên Server rồi bấm Chạy.\n'

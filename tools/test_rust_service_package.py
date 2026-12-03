@@ -260,7 +260,7 @@ class PackageTests(unittest.TestCase):
 
         local = self.root / 'local'
         local.mkdir()
-        for directory in ('tools', 'server', 'docs'):
+        for directory in ('tools', 'server', 'docs', 'assets'):
             (self.root / directory).symlink_to(builder.ROOT / directory, target_is_directory=True)
         base = local / 'recipe.json'
         base.write_text(json.dumps(fake_recipe(self.root / 'wire')), encoding='utf-8')
@@ -589,7 +589,7 @@ class PackageTests(unittest.TestCase):
         recipe.write_text(json.dumps(fake_recipe(self.root / 'wire')), encoding='utf-8')
         local = self.root / 'local'
         local.mkdir()
-        for directory in ('tools', 'server', 'docs'):
+        for directory in ('tools', 'server', 'docs', 'assets'):
             (self.root / directory).symlink_to(builder.ROOT / directory, target_is_directory=True)
         for adapter, names in [('f2', ['CAPong02', 'CAPong01']), ('f3', ['Tutorial01', 'MonSeal01'])]:
             scope = f'{adapter}-optin'
