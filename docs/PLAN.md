@@ -21,9 +21,9 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | N1 Internet thật, R1 lõi phòng, M7 phòng tổng quát | Đạt phạm vi đã ghi | N1b direct UDP âm; không mở rộng lõi |
 | G1 sáu map và tập item đã cắt | Đạt acceptance giai đoạn 1 | Mở rộng map/item/nhân vật chuyển sang F1 |
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
-| O1 / S1 và phát hành | Đã merge và đạt acceptance trong lab + 4G/CGNAT VPS (`r48`) | Đóng `pha-d-l10n-pack-v4` (`D4`) và `E6` (`LANBoom-Setup.exe`) |
+| O1 / S1 và phát hành | Đã merge và đạt acceptance trong lab + 4G/CGNAT VPS (`r48`); D4 đạt `r49` | E6 (`LANBoom-Setup.exe`) |
 
-**Việc hiện hành:** **Đã đóng xong nghiệm thu 4G/CGNAT ngoài lab [`r48`](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md)** (`Win10 (vi) ↔ Linux Wine Portable 10.20 (en) ↔ BoomServer S1 aarch64 VPS`, `median RTT 25.05 ms`, chat tiếng Việt hai chiều, trọn trận `Forest07` chụp rõ bảng điểm + về phòng `241`, ngắt/nối lại + vào lại phòng, `boom-server backup` + `kr-admin verify-backup`, `Uninstall-LANBoom.cmd exit 0`, thu hồi rule cloud/host sạch; ghi rõ dùng một uplink 4G/CGNAT vật lý). Kế tiếp thực hiện tuần tự **`D4` (`pha-d-l10n-pack-v4`)** từ bộ sprite Việt/Anh vừa hoàn tất ngày 03/12 rồi **Phase cuối `E6`** (`LANBoom-Setup.exe` GUI Rust nhỏ dùng `iced`, không ký số, đóng đủ 5 archive cuối kèm icon mới cho client & server đã gắn từ `#1066`) theo [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md).
+**Việc hiện hành:** **Đã đóng xong nghiệm thu 4G/CGNAT ngoài lab [`r48`](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md)** (`Win10 (vi) ↔ Linux Wine Portable 10.20 (en) ↔ BoomServer S1 aarch64 VPS`, `median RTT 25.05 ms`, chat tiếng Việt hai chiều, trọn trận `Forest07` chụp rõ bảng điểm + về phòng `241`, ngắt/nối lại + vào lại phòng, `boom-server backup` + `kr-admin verify-backup`, `Uninstall-LANBoom.cmd exit 0`, thu hồi rule cloud/host sạch; ghi rõ dùng một uplink 4G/CGNAT vật lý). Đã đóng **`D4` (`pha-d-l10n-pack-v4`)** với preflight và Wine chéo ([r49](protocol/r49-pha-d-l10n-pack-v4.md)); kế tiếp thực hiện **Phase cuối `E6`** (`LANBoom-Setup.exe` GUI Rust nhỏ dùng `iced`, không ký số, đóng đủ 5 archive cuối kèm icon mới cho client & server đã gắn từ `#1066`) theo [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md).
 
 <!-- dashboard-end -->
 

@@ -18,6 +18,12 @@ import pha_d_build_l10n_pack as pack
 
 
 class AssemblyTests(unittest.TestCase):
+    def test_v4_sources_and_sprite_flags_are_pinned(self):
+        self.assertEqual(pack.POLISH_REF, 'bf45c3afb2ec5ff7162972ffc12662b38c5be5cd')
+        source = (pack.TOOLS / 'pha_d_build_l10n_pack.py').read_text(encoding='utf-8')
+        for flag in ("'--images'", "'--en'", "'--allow-shape-change'", "'--image-dir'"):
+            self.assertIn(flag, source)
+
     def test_dry_check_needs_no_game(self):
         with TemporaryDirectory() as scratch:
             run = subprocess.run([sys.executable, '-B', pack.TOOLS / 'pha_d_build_l10n_pack.py',

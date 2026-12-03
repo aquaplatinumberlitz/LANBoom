@@ -1,0 +1,30 @@
+{
+  "schema": "kre-pha-d-d4-l10n-pack-v4",
+  "task": "p488",
+  "source": ["emu_choice", "kr_static"],
+  "status": "confirmed",
+  "pack": "pha-d-l10n-pack-v4",
+  "provenance": {
+    "build": "KR 00967",
+    "l10n_polish_95": "bf45c3afb2ec5ff7162972ffc12662b38c5be5cd",
+    "l10n_ui_art_fix": "9b9b068df555fcabea2d0692bd507cde9202ed36"
+  },
+  "summary": "local/runs/pha-d-l10n-pack-v4/summary.json",
+  "sprites": {"vi_source_files": 1068, "en_source_files": 1184, "vi_replaced": 1268, "en_replaced": 1254},
+  "exe_sha256": {
+    "vi": "cbef635d6afacfc42e432aa557da011872cb8a3815dd8267611f2131c642c7bf",
+    "en": "bff5e7c25df47c767d74345b696bd7cd60d6d364659a901a1ac92a57bb791850",
+    "ko": "1ffc7e04e175f3c0c5afe1377891b2bc75c752bf40b9d7daf0defa2087bb1d29"
+  },
+  "preflight": "pass",
+  "wine": {
+    "run": "local/runs/p488-wine-v4-verify/",
+    "pairs": ["vi-en", "vi-ko"],
+    "map": "Tomb12",
+    "unexpected_disconnects": 0,
+    "image_load_errors": 0,
+    "crashes": 0,
+    "visual_check": "pass"
+  },
+  "limitations": ["LAN giả lập và Wine; không phải kiểm Internet thật hoặc Windows native mới", "E6 thuộc p489"]
+}

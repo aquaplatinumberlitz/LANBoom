@@ -2,14 +2,14 @@
 
 > Bảng theo dõi tổng quan 5 pha hướng tới **100% Full-Game Parity & Bàn giao sạch cho Player trên Clean Windows / Clean Linux (`Pha A → Pha B → Pha C → Pha D → Pha E`)** cho `boom-kr-server`, được liên kết trực tiếp từ [PLAN.md#dashboard](PLAN.md#dashboard). Lịch sử PR/SHA chi tiết giữ tại [PLAN.md](PLAN.md) và sổ điều phối cục bộ gitignored `local/runs/codex-orchestrator/STATE.md`.
 >
-> **Cập nhật gần nhất: 03/12.** Đã hoàn tất **Pha A**, cốt lõi **Pha B (`B1..B4`)**, **100% Pha C (`C0..C6`)** và **Pha D (`D1..D3`)** trong phạm vi đã chốt. Đợt sprite Việt/Anh bổ sung vừa hoàn tất để đóng **`pha-d-l10n-pack-v4`** (**`D4`**). **Pha E** đã đạt `E1..E5` trong lab ([r47-v4](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4)) và nghiệm thu **Internet thật qua 4G/CGNAT → VPS S1 (`r48`)** với lưu ý minh bạch dùng chung một uplink 4G/CGNAT vật lý ([r48](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md)), bỏ yêu cầu ký số và chốt **Phase cuối `E6`** dùng GUI Installer Rust nhỏ (`LANBoom-Setup.exe`, `iced`) đồng bộ icon mới.
+> **Cập nhật gần nhất: 03/12.** Đã hoàn tất **Pha A**, cốt lõi **Pha B (`B1..B4`)**, **100% Pha C (`C0..C6`)** và **Pha D (`D1..D4`)** trong phạm vi đã chốt. Bộ **`pha-d-l10n-pack-v4`** đã dựng, preflight và kiểm Wine chéo thành công ([r49](protocol/r49-pha-d-l10n-pack-v4.md)). **Pha E** đã đạt `E1..E5` trong lab ([r47-v4](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4)) và nghiệm thu **Internet thật qua 4G/CGNAT → VPS S1 (`r48`)** với lưu ý minh bạch dùng chung một uplink 4G/CGNAT vật lý ([r48](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md)), bỏ yêu cầu ký số và chốt **Phase cuối `E6`** dùng GUI Installer Rust nhỏ (`LANBoom-Setup.exe`, `iced`) đồng bộ icon mới.
 
 ## Cấu trúc 5 Pha (`A` → `E`)
 
 - **Pha A — Khung hệ thống (Backend / DB / WebShop / CLI / `kr-wire` tĩnh / Pack):** Hoàn thiện API quản trị, Schema 7–9, kiểm định policy fail-closed, `WebShop`, `kr-admin`, và bộ xuất map/table tĩnh, giữ M0–F1 mặc định byte-identical (**ĐÃ ĐẠT**).
 - **Pha B — Vòng đời cốt lõi Full-Game trong `CA.exe` (`B1..B4`):** Nghiệm thu hai chiều trên Wine cho 4 cụm chính `F4`, `F2`, `F3`, `F5/F6/F7` với `0` ngắt kết nối (**ĐÃ ĐẠT ~99% cốt lõi**).
 - **Pha C — Đóng 100% tính năng Game gốc & Hợp nhất `full-game` (`C0..C6`):** Kiểm toán toàn bộ giao diện sống của `CA.exe` `00967`, Pet, túi đồ, tiện ích phòng, Solo/StageClear, xã hội Plaza/Guild/Couple và F6/F7 CustomMap. **ĐÃ HOÀN TẤT** qua `r43c` + `r44a`/`r44b`/`r44c` + `r45`; module Rust `C1..C6` đã có mặt.
-- **Pha D — Tích hợp Đa ngôn ngữ `vi` / `en` / `ko` + Sprite (`D1..D3`):** Tiếp nhận bộ dịch chuỗi và sprite từ `boom-re-l10n`, đóng gói `l10n_share_pack`, kiểm tràn khung chữ và nghiệm thu Wine chéo 3 ngôn ngữ.
+- **Pha D — Tích hợp Đa ngôn ngữ `vi` / `en` / `ko` + Sprite (`D1..D4`):** Tiếp nhận bộ dịch chuỗi và sprite từ `boom-re-l10n`, đóng gói `l10n_share_pack`, kiểm tràn khung chữ và nghiệm thu Wine chéo 3 ngôn ngữ.
 - **Pha E — Bộ cài sạch Windows/Linux (`E1..E5`):** Tối ưu cửa sổ, High-DPI và IME; đóng ba archive người chơi và hai archive BoomServer. Bộ cài người chơi Windows không cần quyền quản trị; gói Linux phải kèm Wine Portable. Phép kiểm ngoài lab là 4G/CGNAT vật lý giữa hai nhà mạng khác nhau.
 
 ---
@@ -55,7 +55,7 @@ Trạng thái Pha C dựa trên mã Rust đã hợp nhất, kiểm tự động 
 
 ---
 
-## Pha D — Tích hợp Đa ngôn ngữ `vi` / `en` / `ko` + Sprite (`D1..D3`)
+## Pha D — Tích hợp Đa ngôn ngữ `vi` / `en` / `ko` + Sprite (`D1..D4`)
 
 **Đã hoàn tất 100% trong phạm vi `p485b`.** Hai cặp Wine dùng nguyên `CA.exe` v3, qua Quảng trường và trận với B4 bật. Cả hai cặp hiển thị nhãn thua sạch.
 
@@ -64,7 +64,7 @@ Trạng thái Pha C dựa trên mã Rust đã hợp nhất, kiểm tự động 
 | **`D1`** | **Ghép `l10n_share_pack` & Pin SHA-256** | Đóng gói `.idd` chung + `.idx` theo ngôn ngữ (`vi`/`en`/`ko`) đúng chuẩn nối stage byte-prefix của `tools/player_package.py`, cập nhật toàn bộ SHA-256 pins. | **Đã đạt** với [bộ v3](protocol/pha-d-d1-d2-l10n-pack-integration.md) và preflight Windows/Linux. |
 | **`D2`** | **Kiểm giới hạn khung chữ & Sprite** | Kiểm giới hạn byte `949x`, cấu trúc sprite, các màn chính của lượt Wine và atlas bảng kết quả. | **Đã đạt.** `THUA!!` và `LOSE!!` đúng ô, không dính nhãn hòa hoặc rác biên ([r46c/r46d](protocol/r46-pha-d-cross-lang-vi-en-ko-wine.md)). |
 | **`D3`** | **Nghiệm thu chéo ngôn ngữ (`vi ↔ en ↔ ko`)** | Wine kiểm chéo ngôn ngữ ở Quảng trường, sảnh, phòng và trận: chat, whisper `22→25`, danh sách người chơi `69` và tiêu đề phòng `91`. Bang hội và thư `쪽지` nằm ngoài lượt này. | **Đã đạt.** B4 bật, `69` đủ hai người ở cả hai đầu, cả hai nạp và rời Plaza; `Tomb12` hoàn tất với 0 ngắt bất thường. |
-| **`D4`** | **Đóng gói bổ sung `pha-d-l10n-pack-v4`** | Ghép đợt sprite Việt/Anh vừa hoàn thiện (`88` entry VI + `3` crop `vn-116` + `65` entry EN; `1.069` file `build-vi/` và `1.184` file `build/`) cùng lớp Boom VN & PopTag EN (`--images`, `--en`, `--allow-shape-change`, giữ cờ LAA `CA.exe`), cập nhật pin SHA-256 và kiểm Wine đối chứng. | **Sẵn sàng đóng `v4`** (bản dịch và sprite bổ sung đã hoàn tất ngày 03/12). |
+| **`D4`** | **Đóng gói bổ sung `pha-d-l10n-pack-v4`** | Ghép đợt sprite Việt/Anh vừa hoàn thiện (`88` entry VI + `3` crop `vn-116` + `65` entry EN; `1.069` file `build-vi/` và `1.184` file `build/`) cùng lớp Boom VN & PopTag EN (`--images`, `--en`, `--allow-shape-change`, giữ cờ LAA `CA.exe`), cập nhật pin SHA-256 và kiểm Wine đối chứng. | **Đã đạt** (`r49`; hai cặp Wine `vi↔en`, `vi↔ko`, `0` ngắt bất thường). |
 
 ---
 
