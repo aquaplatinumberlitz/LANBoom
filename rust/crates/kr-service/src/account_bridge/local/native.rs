@@ -108,6 +108,7 @@ pub struct Templates {
     pub lobby: Option<LobbyTemplates>,
     pub account: Arc<AccountTemplate>,
     pub room_title_identities: Arc<BTreeMap<String, String>>,
+    pub auto_identity_string: bool,
     pub header: [u8; HEADER_LEN],
     pub netinfo_header: [u8; HEADER_LEN],
     pub flags_header: [u8; HEADER_LEN],
@@ -192,6 +193,12 @@ impl Templates {
                     .map(|account| account.diagnostic_identity_strings.clone())
                     .unwrap_or_default(),
             ),
+            auto_identity_string: profile
+                .config
+                .diagnostic_two_lobby
+                .as_ref()
+                .and_then(|lobby| lobby.account_admission.as_ref())
+                .is_some_and(|account| account.player_full_game_mode),
             header: get("auth_A")?.header,
             netinfo_header: get("netinfo")?.header,
             flags_header: get("flags")?.header,
@@ -517,17 +524,25 @@ impl Driver {
                     .zip(&names)
                     .map(|((player, echo), name)| (player.wire_id, name.as_slice(), *echo))
                     .collect::<Vec<_>>();
+                let fallback_ids = rows
+                    .iter()
+                    .map(|(player, _)| format!("Player{}", player.player_id))
+                    .collect::<Vec<_>>();
                 let reply = self
                     .templates
                     .account
                     .project_local_auth_with_identity_strings(&roster, |index| {
-                        if opcode != 1 {
-                            return None;
+                        if opcode == 1
+                            && let Some(explicit) = self
+                                .templates
+                                .room_title_identities
+                                .get(&rows[index].0.display_name)
+                        {
+                            return Some(explicit.as_bytes());
                         }
                         self.templates
-                            .room_title_identities
-                            .get(&rows[index].0.display_name)
-                            .map(String::as_bytes)
+                            .auto_identity_string
+                            .then(|| fallback_ids[index].as_bytes())
                     })?;
                 self.write(lane, writer, 4, &reply).await?;
                 self.local_count = rows.len();

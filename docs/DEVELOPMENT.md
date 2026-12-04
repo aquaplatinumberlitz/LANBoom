@@ -39,7 +39,7 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 **Pha D (`D1..D5`) đạt 100% trong phạm vi đã chốt.** Các bộ [v3](protocol/pha-d-d1-d2-l10n-pack-integration.md), [v4](protocol/r49-pha-d-l10n-pack-v4.md) và [v5](protocol/r51-e7-l10n-pack-v5-ui-ux-polish.md) dùng chung recipe `CA.exe` (`R47-LAA`) cho Windows và Wine, tích hợp cổng `l10n_ui_linter.py`, qua preflight và kiểm Wine đối chứng.
 
-**Pha E:** `E1..E5` đã nghiệm thu qua cả VM trong lab ([r47-v4](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4)) lẫn Internet thật 4G/CGNAT → VPS S1 ([r48](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md); [hồ sơ E4/E5 cũ](protocol/e4-e5-clean-delivery-verification.md) ghi lượt kiểm năm archive trước `E6`). Từ `E6`, phát hành hợp nhất còn **3 archive** (`LANBoom-Windows-Setup.zip` dùng GUI `LANBoom-Setup.exe` + tùy chọn cài thêm `BoomServer`, `LANBoom-Linux.tar.gz`, `BoomServer-Linux.tar.gz`).
+**Pha E:** `E1..E5` đã nghiệm thu qua cả VM trong lab ([r47-v4](protocol/r47-e4-windows10-vm-clean-install-and-cross-os.md#r47-v4)) lẫn Internet thật 4G/CGNAT → VPS S1 ([r48](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md); [hồ sơ E4/E5 cũ](protocol/e4-e5-clean-delivery-verification.md) ghi lượt kiểm năm archive trước `E6`). Từ `E6`, phát hành hợp nhất còn **3 archive** (`LANBoom-Windows-Setup.zip` dùng GUI `LANBoom-Setup.exe` + tùy chọn cài thêm `BoomServer`, `LANBoom-Linux.tar.gz`, `BoomServer-Linux.tar.gz`); đến `E8` ([r52](protocol/r52-e8-player-ready-fullgame-and-map-catalog.md)), cả `O1` và `S1` đều bật sẵn mặc định Full-Game kèm `333` bản đồ có minimap thật (`v1.0.0-e8`).
 
 ## Bắt đầu
 

@@ -28,14 +28,101 @@ G1 = ('Forest07', 'Patrit14', 'Village10', 'Camp08', 'Tomb12', 'Factory07')
 F1 = ('Camp01', 'Cemetery01', 'Cookie01', 'Desert00', 'Factory07', 'Forest02', 'Ice00',
       'Island01', 'Kfg02', 'Mine00', 'Ocean00', 'Patrit01', 'Tomb01', 'Village00', 'Xmas01')
 MAPS = tuple(dict.fromkeys((*G1, *F1, 'ExVillage01')))
-_FULL_GAME_F1E_MAPS = ('Aqua01', 'BSBigVillage10')
-FULL_GAME_MAPS = (*G1, *_FULL_GAME_F1E_MAPS)
+_FULL_GAME_F1A_MAPS = (
+    'Forest07', 'Patrit14', 'Village10', 'Camp08', 'Tomb12', 'Factory07',
+    'BSSmallCamp08', 'BSSmallPatrit14', 'BSSmallVillage10',
+    'CaJJ_CAPong01', 'CaJJ_CAPong02', 'CaJJ_CAPong03', 'CaJJ_CAPong04', 'CaJJ_CAPong05',
+    'CaJJ_Camp08', 'CaJJ_Clover01', 'CaJJ_Clover02', 'CaJJ_Clover03', 'CaJJ_Clover04', 'CaJJ_Clover05',
+    'CaJJ_Factory07', 'CaJJ_Forest07', 'CaJJ_Ocean24', 'CaJJ_Patrit14',
+    'CaJJ_RetroCamp08', 'CaJJ_RetroFactory07', 'CaJJ_RetroForest07', 'CaJJ_RetroPatrit14', 'CaJJ_RetroVillage10',
+    'CaJJ_Tomb12', 'CaJJ_Village10',
+    'Camp01', 'Camp02', 'Camp04', 'Camp05', 'Camp07', 'Camp12', 'Camp13', 'Camp14', 'Camp15', 'Camp16', 'Camp17', 'Camp18',
+    'Cemetery01', 'Cemetery02', 'Cemetery04', 'Cemetery05', 'Cemetery19', 'Cemetery20', 'Cemetery21',
+    'Cookie01', 'Cookie02', 'Cookie03', 'Cookie04', 'Cookie05', 'Cookie06', 'Cookie07',
+    'Desert00', 'Desert03', 'Desert04', 'Desert05', 'Desert06', 'Desert07', 'Desert14',
+    'EventCamp00', 'EventFactory00', 'EventForest00', 'EventOcean00', 'EventPatrit00',
+    'ExBula01', 'ExBula02', 'ExCamp01', 'ExCamp02', 'ExFactory01', 'ExFactory02', 'ExForest01',
+    'ExPatrit01', 'ExPatrit02', 'ExTomb01', 'ExTomb02', 'ExVillage01', 'ExVillage02',
+    'Factory00', 'Factory10', 'Factory11', 'Factory19', 'Factory22', 'Factory23',
+    'Fm_CAPong01', 'Fm_CAPong02', 'Fm_CAPong03', 'Fm_Camp08', 'Fm_Patrit14', 'Fm_Tomb22', 'Fm_Village10',
+    'Forest02', 'Forest12', 'Forest14', 'Forest18', 'Forest20', 'Forest22', 'Forest23', 'Forest24', 'Forest25', 'Forest26', 'Forest27',
+    'Ice00', 'Ice01', 'Ice06', 'Ice07', 'Ice14', 'Ice15', 'Ice16',
+    'Island01', 'Island02', 'Island03', 'Island04', 'Island05', 'Island06', 'Island07', 'Island08',
+    'Island09', 'Island10', 'Island11', 'Island12', 'Island13', 'Island14', 'Island15',
+    'Kfg02', 'Kfg03', 'Kfg04',
+    'LJ_Camp08', 'LJ_Factory07', 'LJ_Forest07', 'LJ_Patrit14', 'LJ_Tomb12', 'LJ_Village10',
+    'Mine00', 'Mine01', 'Mine02', 'Mine05', 'Mine06', 'Mine21', 'Mine22',
+    'NL_Camp08', 'NL_Factory07', 'NL_Forest07', 'NL_Patrit14', 'NL_Tomb12', 'NL_Village10',
+    'NXCL_Camp08', 'NXCL_Cookie02', 'NXCL_Desert00', 'NXCL_Factory07', 'NXCL_Forest07',
+    'NXCL_Ice13', 'NXCL_Mine01', 'NXCL_Ocean02', 'NXCL_Patrit14', 'NXCL_Tomb12', 'NXCL_Village10',
+    'NoviceFactory07', 'NoviceForest07', 'NoviceMine21', 'NovicePatrit14', 'NoviceVillage10',
+    'Ocean00', 'Ocean01', 'Ocean02', 'Ocean04', 'Ocean08', 'Ocean24', 'Ocean26',
+    'Patrit01', 'Patrit17', 'Patrit18', 'Patrit21', 'Patrit22', 'Patrit23', 'Patrit24',
+    'Tomb01', 'Tomb07', 'Tomb20', 'Tomb22',
+    'Village00', 'Village05', 'Village06', 'Village16', 'Village17',
+    'WL_Camp08', 'WL_Patrit14', 'WL_Tomb12', 'WinningStreak_Patrit14',
+    'Xmas01', 'Xmas03', 'Xmas06', 'Xmas09', 'Xmas10', 'Xmas11', 'Xmas12', 'Xmas13', 'Xmas14',
+    'Xmas15', 'Xmas16', 'Xmas17', 'Xmas18', 'Xmas19',
+    'forest21', 'kfg01', 'kfg07', 'kfg11', 'mine23', 'patrit19',
+)
+_FULL_GAME_F1E_MAPS = (
+    'Aqua01', 'Aqua02', 'Aqua03', 'Aqua04', 'Aqua05', 'Aqua06', 'Aqua07', 'Aqua08', 'Aqua09',
+    'BSBigCamp08', 'BSBigPatrit14', 'BSBigVillage10',
+    'CaJJ_Space02', 'CaJJ_Space08',
+    'CaJJ_Wriggle01', 'CaJJ_Wriggle02', 'CaJJ_Wriggle03', 'CaJJ_Wriggle04', 'CaJJ_Wriggle05', 'CaJJ_Wriggle06', 'CaJJ_Wriggle07',
+    'Fm_Coloring03', 'Fm_RescueET01', 'Fm_RescueET02', 'Fm_RescueET03', 'Fm_Space01', 'Fm_Space02', 'Fm_Wriggle02', 'Fm_Wriggle04',
+    'LovelyRoom01', 'LovelyRoom02', 'LovelyRoom03', 'LovelyRoom04', 'LovelyRoom05',
+    'LovelyRoom06', 'LovelyRoom07', 'LovelyRoom08', 'LovelyRoom09', 'LovelyRoom10',
+    'NXCL_Aqua01', 'NXCL_PangLand15',
+    'PangLand00', 'PangLand02', 'PangLand03', 'PangLand04', 'PangLand06', 'PangLand07',
+    'PangLand11', 'PangLand12', 'PangLand15', 'PangLand16', 'Pangland14',
+    'RetroCampN01', 'RetroCampN02', 'RetroCampN03', 'RetroCampN04', 'RetroCampN05', 'RetroCampN06',
+    'RetroFactoryN01', 'RetroFactoryN02', 'RetroFactoryN03', 'RetroFactoryN04', 'RetroFactoryN05', 'RetroFactoryN06',
+    'RetroForestN01', 'RetroForestN02', 'RetroForestN03', 'RetroForestN04', 'RetroForestN05', 'RetroForestN06',
+    'RetroPatritN01', 'RetroPatritN02', 'RetroPatritN03', 'RetroPatritN04', 'RetroPatritN05', 'RetroPatritN06',
+    'RetroVillageN01', 'RetroVillageN02', 'RetroVillageN03', 'RetroVillageN04', 'RetroVillageN05', 'RetroVillageN06',
+    'RetroWriggleN01', 'RetroWriggleN02', 'RetroWriggleN03', 'RetroWriggleN04', 'RetroWriggleN05',
+    'Space01', 'Space02', 'Space03', 'Space04', 'Space05', 'Space06', 'Space07', 'Space08', 'WL_Space08',
+)
+_FULL_GAME_F2_SPECS = {
+    'PopcadeB01': ('PopcadeB', 1001, True, '2a34de1c59164552a8619dda598ebdf037395bf132e2e9c3b9286e90c71ce614'),
+    'Coloring01': ('Coloring', 1001, True, '75b031bba97293686a32f56c238d5a2f26ec6fd4503dccc6e08a5768e7d55610'),
+    'PopcadeC01': ('PopcadeC', 1001, True, '96d87cd234f76a9b3f1f044d6b76da53012613157fbc9555dfa120b63232412d'),
+    'RescueET01': ('RescueET', 1001, True, '7b6e2719fc177f8f2bef9187aed57eab4e7a8ba0c3d238bc761f7d45fe1b2911'),
+    'SnowyFields07': ('SnowyFields', 1001, True, '3e647a0e64450abd51899d1e1212e699b5edc10abc374723d6d4434783c40cc9'),
+    'Wriggle01': ('Wriggle', 1000, True, 'f29850d43fafe995500b7a275fe16a6a205da0c01dbfc63d17e039b6f7d9f045'),
+    'Zzolman01': ('Zzolman', 1000, True, '61bb1bd0f07fb84bb4fc364533590836e5169ee3d3035108b14ae9c91d8890f6'),
+    'Baseball03': ('Baseball', 1001, True, '7e5eaa264ac6dabd50e7dbf6cd07912cfcf7e3f258e436266676180cc6c6d698'),
+    'Clover01': ('Clover', 1000, True, 'b403e2958f6ac9f50d25e472517732ae82cbc824d7033c607d5bb04ab3f2fe69'),
+    'Gumiho01': ('Gumiho', 1001, True, 'e603592a5e69e24f776bc86109b6d59b1eb79e4f80bd54b126de8c53313cc88f'),
+    'Hamster01': ('Hamster', 1001, True, '28f59b412d78b40f2d11303545341f6bce4bc1a4bc8edfdd47fc8b36316a31c5'),
+    'Rabbit01': ('Rabbit', 1000, True, '6df78a9a004d8db78cca82898103732284c68945795c6179a2c98e0326d2c69c'),
+    'SnowyFields01': ('SnowyFields', 1001, True, '8bb3d3cba22f97ff103c3251ae3e480ef4afe684d608fa315c5d65287fd80e19'),
+    'Zombie04': ('Zombie', 1001, True, '246208afe1953b6b1fb1db95d8a495eef32be31bf477c2fc970f9ad1ea4deed7'),
+    'CAPong01': ('CAPong', 1001, False, '1049a24a210c791c133a630c76de773d22021a1495363a9dbe0620318f41aea5'),
+    'Bula00': ('Bula', 1000, False, '5ab50595e51bdb83f77b7c9650ec25271ab5ae34489fe6eb08b03bf2cfbb565f'),
+    'SuperFighter16': ('SuperFighter', 1001, False, '45bbc9281f46095c907247a33efba058d18d15b4d33c0b4d0a4dfc77ed63baa1'),
+}
+_FULL_GAME_F3_SPECS = {
+    'CAhero01': ('CAhero', 1001, True, '31e6d216d3993c32b8fed49ec505f6ccc90e8cc010f138d0bf27a03173020c3d'),
+    'MonGolem01': ('MonGolem', 1001, True, 'be72c056c40869523fe8d630474ce84c2da410bf32a24d7320907aeed211d8c8'),
+    'MonPen01': ('MonPen', 1000, True, '5c9a7f3b43239b88e33cc0a15012b213afd520f7e702b145cfa2b09f6718a2fa'),
+    'MonSeal01': ('MonSeal', 1000, True, 'ca5ebd1cbecb2c114f15b73edb636e81237696788cd9700f48c6fe26a0162427'),
+    'MonSnowBear07': ('MonSnowBear', 1001, True, '23b2ca6b6f637dee4390f9e310f37c950f968e450044694df0d22b6132ad8077'),
+    'MonTurtle01': ('MonTurtle', 1000, True, '6f6ed87d7aed9845fec4b229af4ccdebfda806d01800b5ae243cdd239b9b481f'),
+    'MonWarsBBR': ('MonWarsBBR', 1001, True, '879a90d16ec247b199676582c7c08b3feae14f509baa41de412474d540ce3d95'),
+}
+FULL_GAME_MAPS = (*_FULL_GAME_F1A_MAPS, *_FULL_GAME_F1E_MAPS, *_FULL_GAME_F2_SPECS, *_FULL_GAME_F3_SPECS)
 ITEMS = {0: 'Item/ItemBomb', 1: 'Item/ItemFire', 2: 'Item/ItemRoller', 3: 'Item/ItemShoe',
          4: 'Item/ItemPunch', 5: 'Item/ItemMaxPower', 145: 'Item/ItemNiddle'}
 # G1 đã đo 582/124/165 cho Kim cố định, giới hạn một Kim mỗi catalog.
 # Luồng lộ Kim từ thùng chưa được đo; chỉ các kind 0–5 vào bảng drop F1.
 F1_HIDDEN_ITEMS = {name: kind for kind, name in ITEMS.items() if kind != 145}
 F1_FIXED_ITEMS = {name: kind for kind, name in ITEMS.items()}
+_FULL_GAME_HIDDEN_KINDS = frozenset({
+    0, 1, 2, 3, 4, 5, *range(67, 73), 77, 143, 146, *range(148, 153), *range(224, 231),
+})
+_FULL_GAME_FIXED_KINDS = _FULL_GAME_HIDDEN_KINDS | {145, *range(40, 67), 331}
 TERRAIN_SEEDS = dict(zip((*G1, 'ExVillage01'), (
     '6760c3bf47d75cda0273d3ba476c8d0e9a972f582c731606f8c2f4466c76555f',
     '5cda90d6e0b21a910352cddfc55c1c655ab60f8c167f044e967d92cf725e3dc9',
@@ -921,16 +1008,19 @@ def f1_terrain_rules(profile, table, *, f1e=False):
     return rules
 
 
-def f1_floor(profile, terrain, *, f1e=False):
-    """Chính sách nghiệm thu: placement chắc chắn và tối đa một drop có trọng số."""
+def f1_floor(profile, terrain, *, f1e=False, full_game_items=None):
+    """Chính sách nghiệm thu: placement chắc chắn và drop có trọng số từ thùng."""
     # 118FC30 -> 11ED860 -> 11EB960 applies placement_header as a default-weight
     # percent multiplier when per-map weights omit an item; fixed placements ignore it.
     if profile['placement_header'] not in (60, 70, 100) and profile['placements']:
         raise ValueError(f"Placement header chưa biết: {profile['name']}")
     kinds, width, height = terrain['kinds'], terrain['width'], terrain['height']
-    # The existing 582 config and pickup consumers still have a 15×13
-    # coordinate contract. Only the terrain and bomb ledger use the full grid.
-    floor_width, floor_height = (min(width, 15), min(height, 13)) if f1e else (width, height)
+    if full_game_items is not None:
+        fixed_map, hidden_map = full_game_items
+        floor_width, floor_height = width, height
+    else:
+        fixed_map, hidden_map = F1_FIXED_ITEMS, F1_HIDDEN_ITEMS
+        floor_width, floor_height = (min(width, 15), min(height, 13)) if f1e else (width, height)
     fixed, hidden, omitted, occupied = [], [], [], set()
     needle_placed = False
     occupied.update(map(tuple, profile['spawns']))
@@ -938,10 +1028,10 @@ def f1_floor(profile, terrain, *, f1e=False):
         name, x, y = row['name'], row['x'], row['y']
         if not (0 <= x < width and 0 <= y < height and 0 <= row['probability'] <= 100):
             raise ValueError(f"Placement ngoài giới hạn: {profile['name']}")
-        kind = F1_FIXED_ITEMS.get(name)
+        kind = fixed_map.get(name)
         tile = kinds[y * width + x]
         if (kind is None or row['probability'] != 100 or tile != 0 or (x, y) in occupied
-                or x >= floor_width or y >= floor_height
+                or x >= floor_width or y >= floor_height or len(fixed) >= 64
                 or (kind == 145 and needle_placed)):
             omitted.append(row)
             continue
@@ -950,20 +1040,33 @@ def f1_floor(profile, terrain, *, f1e=False):
         occupied.add((x, y))
     # This seed and density are design choices. Retain weighted pack row order
     # and duplicates; do not interpret excluded entries as another item.
-    weights = [(F1_HIDDEN_ITEMS[name], weight) for name, weight in profile['drops']
-               if name in F1_HIDDEN_ITEMS and weight > 0]
+    weights = [(hidden_map[name], weight) for name, weight in profile['drops']
+               if name in hidden_map and weight > 0]
     boxes = [i for i, kind in enumerate(kinds)
              if kind == 2 and i % width < floor_width and i // width < floor_height]
     total = sum(weight for _, weight in weights)
     if boxes and total and not terrain.get('disable_bombs'):
         seed = bytes.fromhex(profile['payload_sha256'])
-        y, x = divmod(boxes[int(sha(seed + b'cell'), 16) % len(boxes)], width)
-        roll = int(sha(seed + b'item'), 16) % total
-        for kind, weight in weights:
-            if roll < weight:
-                hidden.append([y, x, kind])
-                break
-            roll -= weight
+        if full_game_items is not None:
+            budget = max(0, min(48, 64 - len(fixed)))
+            target = min(len(boxes), budget, max(1, (len(boxes) * 9) // 20))
+            ranked = sorted(boxes, key=lambda idx: sha(seed + struct.pack('<I', idx)))
+            for slot, cell in enumerate(ranked[:target]):
+                y, x = divmod(cell, width)
+                roll = int(sha(seed + b'fg-item' + struct.pack('<I', slot)), 16) % total
+                for kind, weight in weights:
+                    if roll < weight:
+                        hidden.append([y, x, kind])
+                        break
+                    roll -= weight
+        else:
+            y, x = divmod(boxes[int(sha(seed + b'cell'), 16) % len(boxes)], width)
+            roll = int(sha(seed + b'item'), 16) % total
+            for kind, weight in weights:
+                if roll < weight:
+                    hidden.append([y, x, kind])
+                    break
+                roll -= weight
     if len(fixed) + len(hidden) > 64:
         raise ValueError(f"Floor vượt giới hạn: {profile['name']}")
     return dict(fixed=fixed, hidden=hidden, omitted_placements=omitted)
@@ -1279,12 +1382,12 @@ def read_map(levels, name, code, *, f1, f1e=False):
     return profile
 
 
-def f1_rules(profile, table, *, f1e=False):
+def f1_rules(profile, table, *, f1e=False, full_game_items=None):
     rules = (terrain_for(profile, table) if profile['name'] in TERRAIN_SEEDS
              else f1_terrain_rules(profile, table, f1e=f1e))
     if f1e and profile.get('disable_bombs'):
         rules['terrain']['disable_bombs'] = True
-    rules['floor'] = f1_floor(profile, rules['terrain'], f1e=f1e)
+    rules['floor'] = f1_floor(profile, rules['terrain'], f1e=f1e, full_game_items=full_game_items)
     return rules
 
 
@@ -1675,6 +1778,39 @@ def read_f3_map(levels, name, code, evidence, table):
     return profile, rules
 
 
+def _read_full_game_f2_or_f3_map(levels, name, code, items, table):
+    is_f2 = name in _FULL_GAME_F2_SPECS
+    family, version, scripted, expected_sha = (
+        _FULL_GAME_F2_SPECS[name] if is_f2 else _FULL_GAME_F3_SPECS[name]
+    )
+    evidence = dict(family=family, version=version, scripted=scripted, payload_sha256=expected_sha)
+    if is_f2 and name in BULA_MAPS:
+        from kr_f1e_script_audit import map_tail_offset, parse_trailer
+        raw = levels.read('Map/' + name)
+        if sha(raw) != expected_sha:
+            raise ValueError(f'Không giải mã được map F2 {name}: payload không khớp SHA-256')
+        offset = map_tail_offset(raw)
+        parse_trailer(raw, offset)
+        profile = decode_map(raw[:offset])
+        if ((profile['width'], profile['height']) != (15, 13)
+                or profile['version'] != version or profile['scripted'] != scripted
+                or profile['rectangles']):
+            raise ValueError(f'Bố cục map F2 chưa hỗ trợ: {name}')
+        profile.update(name=name, map_code=code, payload_sha256=expected_sha)
+        rules = f2_terrain_rules(profile, table)
+    elif is_f2:
+        profile, rules = read_f2_map(levels, name, code, evidence, table)
+    else:
+        profile, rules = read_f3_map(levels, name, code, evidence, table)
+    profile.pop('f2_family', None)
+    profile.pop('f3_family', None)
+    profile['adapter'] = 'f2f3-probe-r1'
+    profile['pack_items'] = {row['name']: row['kind'] for row in items}
+    rules['terrain']['maximum_power'] = 9
+    rules['floor'] = dict(fixed=[], hidden=[])
+    return profile, rules
+
+
 def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps=None, full_game=False):
     def pack(name):
         return Pack(files[name + '.idx'], files[name + '.idd'])
@@ -1684,6 +1820,10 @@ def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps
     items = [all_items[i] for i in ITEMS]
     if any(row['name'] != ITEMS[row['kind']] for row in items):
         raise ValueError('ItemAttr có ID khác KR 00967')
+    full_game_items = (
+        {row['name']: row['kind'] for row in all_items if row['kind'] in _FULL_GAME_FIXED_KINDS},
+        {row['name']: row['kind'] for row in all_items if row['kind'] in _FULL_GAME_HIDDEN_KINDS},
+    ) if full_game else None
     characters = {}
     seen = set()
     for entry in parse_bomber_attr(attr.read('Attr/BomberAttr')):
@@ -1724,12 +1864,22 @@ def outputs(files, maps, measured, f1=False, *, f1e=False, f2_maps=None, f3_maps
             yield name + '.json', profile
             yield name + '.rules.json', rules
             continue
+        if full_game and (name in _FULL_GAME_F2_SPECS or name in _FULL_GAME_F3_SPECS):
+            if entry not in levels.entries:
+                raise ValueError(f'Thiếu entry map full-game: {name}')
+            profile, rules = _read_full_game_f2_or_f3_map(
+                levels, name, order.index(entry), items, table
+            )
+            yield name + '.json', profile
+            yield name + '.rules.json', rules
+            continue
         use_f1e = f1e or (full_game and name in _FULL_GAME_F1E_MAPS)
-        profile = read_map(levels, name, order.index(entry), f1=f1, f1e=use_f1e)
+        use_f1 = f1 or (full_game and not use_f1e and name not in G1)
+        profile = read_map(levels, name, order.index(entry), f1=use_f1, f1e=use_f1e)
         profile['pack_items'] = {row['name']: row['kind'] for row in items}
         yield name + '.json', profile
         if f1 or f1e or full_game:
-            yield name + '.rules.json', f1_rules(profile, table, f1e=use_f1e)
+            yield name + '.rules.json', f1_rules(profile, table, f1e=use_f1e, full_game_items=full_game_items)
         elif measured and name in TERRAIN_SEEDS:
             yield name + '.rules.json', terrain_for(profile, table)
 
@@ -1744,7 +1894,7 @@ def checked_cache(path, identity, pins, maps, measured, f1=False):
         raise ValueError('Thiếu cache hợp lệ; hãy chạy export')
     manifest_path = path / 'manifest.json'
     if (manifest_path.is_symlink() or not manifest_path.is_file()
-            or manifest_path.stat().st_size > 65_536):
+            or manifest_path.stat().st_size > 524_288):
         raise ValueError('Thiếu manifest cache; hãy chạy export')
     manifest = json.loads(manifest_path.read_bytes())
     expected = expected_members(maps, measured, f1)
@@ -1755,7 +1905,7 @@ def checked_cache(path, identity, pins, maps, measured, f1=False):
         raise ValueError('Manifest cache không khớp bản xuất')
     for name in expected:
         member = path / name
-        if member.is_symlink() or not member.is_file() or member.stat().st_size > 65_536:
+        if member.is_symlink() or not member.is_file() or member.stat().st_size > 524_288:
             raise ValueError(f'File cache không hợp lệ: {name}')
         if sha(member.read_bytes()) != manifest['files'][name]:
             raise ValueError(f'File cache sai hash: {name}; hãy bỏ cache lỗi rồi export lại')

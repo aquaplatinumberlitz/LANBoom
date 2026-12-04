@@ -47,7 +47,7 @@ fn number(bytes: &[u8], width: Width) -> io::Result<u64> {
 }
 fn stream(body: &[u8]) -> io::Result<(Vec<u8>, usize)> {
     let size = number(body.get(..4).ok_or_else(error)?, Width::U32)? as usize;
-    if !(6..=4096).contains(&size) {
+    if !(6..=65_535).contains(&size) {
         return Err(error());
     }
     let end = 4 + size;
@@ -283,11 +283,16 @@ impl Profile {
         if table[5] == 0 {
             let inner = &table[6..];
             let rows = table_rows(inner)?;
-            if rows.len() != count
+            if rows.len() < count
                 || rows.get(selected).is_none_or(|row| {
                     row.code != code
-                        || row.name != self.name.as_bytes()
+                        || (row.name != self.name.as_bytes()
+                            && row.internal_name != self.name.as_bytes())
                         || row.id != selected as u32
+                })
+                || rows[count..].iter().any(|alias| {
+                    rows.get(alias.id as usize)
+                        .is_none_or(|base| base.code != alias.code)
                 })
             {
                 return Err(error());
@@ -421,6 +426,7 @@ mod tests {
 struct TableRow<'a> {
     id: u32,
     code: u16,
+    internal_name: &'a [u8],
     name: &'a [u8],
 }
 fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
@@ -431,7 +437,7 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
             .try_into()
             .expect("bounded"),
     ) as usize;
-    if !(1..=16).contains(&count) {
+    if !(1..=2048).contains(&count) {
         return Err(error());
     }
     let mut at = 2;
@@ -476,6 +482,7 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
         rows.push(TableRow {
             id,
             code,
+            internal_name: names[0],
             name: names[1],
         });
     }
@@ -517,7 +524,7 @@ impl Catalog {
         managed_template: bool,
     ) -> io::Result<Self> {
         use crate::room_packets::Template;
-        if !(2..=16).contains(&configs.len()) {
+        if !(2..=1024).contains(&configs.len()) {
             return Err(error());
         }
         let mut choices = Vec::new();
@@ -567,7 +574,10 @@ impl Catalog {
             if !codes.insert(profile.map_code) {
                 return Err(error());
             }
-            let floor = crate::pickups::Catalog::from_floor(&packets["floor"].payload)?;
+            let floor = crate::pickups::Catalog::from_floor_for_grid(
+                &packets["floor"].payload,
+                profile.grid_size(),
+            )?;
             floor.validate_needle(needle)?;
             floor.validate_stat_policy(item_policy)?;
             let terrain = cfg
@@ -624,6 +634,7 @@ impl Catalog {
         self.choices
             .iter()
             .position(|c| c.code == code && c.index == index)
+            .or_else(|| self.choices.iter().position(|c| c.code == code))
             .ok_or_else(error)
     }
 }

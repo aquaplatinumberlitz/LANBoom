@@ -185,7 +185,7 @@ impl Client {
             wire.expect(17, &[]).await?;
             wire.send(67, &fields(&[(0, U16)])).await?;
             for op in [241, 91, 14, 291] {
-                wire.expect(op, &[90, 91]).await?;
+                wire.expect(op, &[23, 69, 90, 91, 135, 730]).await?;
             }
             let (relay_endpoint, link) = companion(&conn.0, config, bridge.as_ref()).await?;
             companions.spawn(async move {
@@ -212,7 +212,15 @@ impl Client {
         body.extend(fields(&values.map(|v| (u64::from(v), U32))));
         body.extend(fields(&[(0, U8); 4]));
         self.wire.send(81, &body).await?;
-        get(&self.wire.expect(86, &[90, 91]).await?.payload, 1, U16)
+        get(
+            &self
+                .wire
+                .expect(86, &[23, 69, 90, 91, 135, 730])
+                .await?
+                .payload,
+            1,
+            U16,
+        )
     }
 
     pub async fn join(&mut self, room: u64, slot: usize) -> io::Result<()> {
@@ -222,7 +230,16 @@ impl Client {
                 &fields(&[(room, U16), (room, U32), (0, U16), (1, U8), (5, U16)]),
             )
             .await?;
-        if get(&self.wire.expect(87, &[90, 91]).await?.payload, 1, U8)? != slot as u64 {
+        if get(
+            &self
+                .wire
+                .expect(87, &[23, 69, 90, 91, 135, 730])
+                .await?
+                .payload,
+            1,
+            U8,
+        )? != slot as u64
+        {
             return Err(failure("unexpected room slot"));
         }
         Ok(())
@@ -230,7 +247,7 @@ impl Client {
 
     pub async fn setup_room(&mut self) -> io::Result<()> {
         self.wire.send(585, &fields(&[(0, U32)])).await?;
-        self.wire.expect(117, &[90, 91, 106, 110, 238]).await?;
+        self.wire.expect(117, &[90, 91, 106, 110, 238, 428]).await?;
         Ok(())
     }
 
@@ -438,14 +455,14 @@ impl Client {
     }
 
     pub async fn finish(&mut self) -> io::Result<()> {
-        self.wire.expect(175, &[170, 90, 91]).await?;
+        self.wire.expect(175, &[90, 91, 170, 553]).await?;
         let mut tail = fields(&[(0, U8), (1, U8)]);
         tail.extend([0; 20]);
         self.wire.send(202, &tail).await
     }
 
     pub async fn returned(&mut self, roster: usize, expected: Option<[u16; 2]>) -> io::Result<()> {
-        self.wire.expect(180, &[90, 91]).await?;
+        self.wire.expect(180, &[90, 91, 135]).await?;
         self.wire.send(585, &fields(&[(0, U32)])).await?;
         for slot in 0..roster {
             let update = self.wire.expect(110, &[90, 91]).await?;
@@ -464,7 +481,9 @@ impl Client {
 
     pub async fn leave(&mut self) -> io::Result<()> {
         self.wire.send(86, &[]).await?;
-        self.wire.expect(241, &[90, 91, 107, 110, 235]).await?;
+        self.wire
+            .expect(241, &[23, 69, 90, 91, 107, 110, 135, 235, 730])
+            .await?;
         Ok(())
     }
 }

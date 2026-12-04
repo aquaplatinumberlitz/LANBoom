@@ -278,6 +278,42 @@ pub fn validate_shop109(body: &[u8]) -> io::Result<()> {
     input.finish()
 }
 
+/// Decodes the C→S 109 stage flag (`1` on Shop/stage enter, `0` on Shop/stage exit at `0x1071F39`).
+pub fn decode_shop109_flag(body: &[u8]) -> io::Result<u8> {
+    let mut input = Reader::new(body)?;
+    let flag = input.u8()?;
+    if flag > 1 {
+        return Err(invalid_input("shop 109 flag must be 0 or 1"));
+    }
+    input.finish()?;
+    Ok(flag)
+}
+
+/// S→C 258 (`0x102`) Shop exit acknowledgment consumed at `0x13210FF -> 0x1322280 -> 0x13222C0`,
+/// which resets `CShopEnterMgr+0x10 = 1` (`0x1037EA0`) so `SIÊU THỊ` can be entered repeatedly.
+pub const SHOP_EXIT_ACK_S2C_OPCODE: u32 = 258;
+
+pub fn encode_shop_exit_258(
+    stringtable_checksum: u32,
+    packagemap_checksum: u32,
+    fxstock_checksums: &[u32],
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(1)?;
+    out.count32(fxstock_checksums.len())?;
+    for &word in fxstock_checksums {
+        out.u32(word)?;
+    }
+    // 0x132235F passes word0 to 0x119CAA0 (packagemap) and 0x1322373 passes word1 to 0x119C9B0 (stringtable).
+    out.u32(packagemap_checksum)?;
+    out.u32(stringtable_checksum)?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.string(b"")?;
+    out.blob(b"")?;
+    Ok(out.0)
+}
+
 /// Validates the C→S 702 body from the MyPage pending-index path.
 pub fn validate_mypage702(body: &[u8]) -> io::Result<()> {
     let mut input = Reader::new(body)?;
@@ -1580,7 +1616,7 @@ pub fn encode_profile_23_single_player(
 
     // Per-player record i = 0 (exact reader order in 0x13E4100)
     out.u16(level)?; // sub_13E4790(0, level)
-    out.u8(0)?; // sub_13E2380
+    out.u8(2)?; // sub_13E2380 (matches S->C 62 flags value 2; 0 blocks Lobby chat at 0x12753CC)
     out.u32(0)?; // sub_13E2440
     out.u8(0)?; // sub_13E25A0
     out.u32(0)?; // sub_13E2600
@@ -2259,7 +2295,7 @@ mod tests {
         assert_eq!(r.u8().unwrap(), 0); // v34
         assert_eq!(r.u8().unwrap(), 1); // v55
         assert_eq!(r.u16().unwrap(), 7); // level
-        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u8().unwrap(), 2); // sub_13E2380 verified account
         assert_eq!(r.u32().unwrap(), 0);
         assert_eq!(r.u8().unwrap(), 0);
         assert_eq!(r.u32().unwrap(), 0);

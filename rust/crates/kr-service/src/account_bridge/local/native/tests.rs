@@ -25,6 +25,7 @@ fn templates() -> Templates {
             .unwrap(),
         ),
         room_title_identities: Arc::default(),
+        auto_identity_string: false,
         header: [0; HEADER_LEN],
         netinfo_header: [0; HEADER_LEN],
         flags_header: [0; HEADER_LEN],

@@ -46,6 +46,7 @@ jobs:
           tools.test_m8_udp_profile
           tools.test_m8_soak_collect
           tools.test_rust_service_package
+          tools.test_kr_pack_config
           tools.test_kr_pack_items
           tools.test_kr_f4_catalog_export
           tools.test_kr_f3_probe_plan

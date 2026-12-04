@@ -667,6 +667,20 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(room['map_choices'], [])
         self.assertEqual(json.loads(Path(room['map_profile']['path']).read_bytes())['name'], 'CAPong01')
 
+    def test_full_game_allows_union_item_policy_and_pve_alias_rows(self):
+        from kr_pack_config import enable_floor_policies, _pack_table238_row
+        room = {'life_actions': 'rescue'}
+        enable_floor_policies(room, {40, 149, 145}, scope='full-game')
+        self.assertEqual(room['item_policy'], 'report_derived_full_game')
+        self.assertEqual(room['life_actions'], 'needle_rescue')
+        encoded = _pack_table238_row(
+            7, 501, b'MonGolem01', b'Golem 01', b'\x00\x6c',
+            b'MonGolem', b'M_G2_NormalStage', b'\x01\x01',
+            b'\xff\xff\xff\x00\x00\x00\x07', b'\x01\x00\x00\x00\x00',
+        )
+        self.assertEqual(struct.unpack_from('<I', encoded, 0)[0], 7)
+        self.assertEqual(struct.unpack_from('<H', encoded, len(encoded) - 7)[0], 501)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -62,6 +62,7 @@ fn base_config(dir: &Path) -> Config {
         enable_b4_live_probe: false,
         project_own291_level: false,
         unlock_all_catalog: false,
+        player_full_game_mode: false,
         web_shop: None,
     }
 }
@@ -236,6 +237,7 @@ async fn config_unlock_all_catalog_projects_enabled_items_without_db_mutation() 
         emit_lucci_135: false,
         project_own291_level: false,
         unlock_all_catalog: true,
+        player_full_game_mode: false,
         web_shop: None,
         projections: Arc::new(Default::default()),
         projection: None,
@@ -445,6 +447,7 @@ async fn opt_in_emit_lucci_135_sends_valid_135_frame_with_settled_lucci_and_defa
         emit_lucci_135: false,
         project_own291_level: false,
         unlock_all_catalog: false,
+        player_full_game_mode: false,
         web_shop: None,
         projections: Arc::new(Default::default()),
         projection: None,
@@ -481,6 +484,7 @@ async fn opt_in_emit_lucci_135_sends_valid_135_frame_with_settled_lucci_and_defa
         emit_lucci_135: true,
         project_own291_level: false,
         unlock_all_catalog: false,
+        player_full_game_mode: false,
         web_shop: None,
         projections: Arc::new(Default::default()),
         projection: None,

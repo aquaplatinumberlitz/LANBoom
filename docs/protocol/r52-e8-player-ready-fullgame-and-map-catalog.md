@@ -1,0 +1,37 @@
+# Nghiệm thu E8: Chuẩn hóa Full-Game cho Player, Danh mục `333` Map có Minimap thật và Bộ 3 Archive `v1.0.0-e8` (`r52`)
+
+## Phạm vi và 3 archive phát hành (`kre-release-bundle-v2`, phiên bản `v1.0.0-e8`)
+
+Tiếp nối [`r50`](r50-e6-gui-installer-3-archives.md) và [`r51`](r51-e7-l10n-pack-v5-ui-ux-polish.md), đợt `E8` (`p493`) rà soát toàn diện quy trình kiểm thử tính năng in-game từ góc nhìn người chơi thực tế, gỡ bỏ các giới hạn phiên dạng probe, bật sẵn toàn bộ hệ thống Full-Game mặc định cho cả Phòng riêng `O1` lẫn Máy chủ độc lập `S1`, mở khóa trọn bộ **`333` bản đồ chơi được kèm ảnh thu nhỏ minimap thật**, và đóng mới bộ **3 archive phát hành cuối `v1.0.0-e8`** (giữ nguyên gói giao diện người chơi `pha-d-l10n-pack-v5` `0d6b7012d9015535f797f54096b869d10ce63213030a34f3dde295b23abebf4a`):
+
+| File | Nền tảng | Vai trò | Kích thước (bytes) | SHA-256 |
+|---|---|---|---|---|
+| `LANBoom-Windows-Setup.zip` | Windows | Client + tùy chọn `BoomServer` | `1166191606` | `60e55020586d7514181220dd16c28dad94658380df47c83da35d894e798594a8` |
+| `LANBoom-Linux.tar.gz` | Linux | Client portable (kèm Wine 10.20) | `1201246968` | `3d1ff41899853d17a431726e8972421ec46aea685bd021788d107a0fb76aed7d` |
+| `BoomServer-Linux.tar.gz` | Linux | Server S1 độc lập (`0` file client) | `35879033` | `bdbb6e352b0ed3bfb83429c47fbac6a3a089bfde2b836947a4daab7a9d72d38c` |
+
+- `release-manifest.json`: `756` bytes (`24595d8c372c710b77f14b5571676c21ed27da1c653f8da3ada7956f33a240af`).
+- `SHA256SUMS.txt`: `269` bytes (`5162943e11e9e4f421dd4503ed2dc774053c3ed4d78f5d68a15bbab7e3b3888b`).
+- `LANBoom-Setup.exe`: `20597910` bytes (`0ca4159d021ab82fa827018901b2e6e1272343d13e9eb58012c2df094a0f7ea9`); manifest S1 Linux `0f20afdfd10f09232187831307d3ae7fb7259c1fa96f0d43bd565dd82f8a1270` và S1 Windows `fad57b5cc7fa3ba48c2e11fc673352ef0b636dac17ddd39d10bbfff394c747b2`.
+- `tools/release_bundle.py --verify-dir`, `tools/verify_e4_clean_delivery.py --verify-release-dir` và `--dry-fixture` đều đạt `status = passed`.
+
+## Bốn trụ cột nâng cấp trải nghiệm người chơi & độ bền phiên
+
+1. **Gỡ trần phiên probe, thêm `soft-guard` chống văng kết nối và sửa 8 lỗi luồng giao diện thật (`kr-service`, `kr-wire`):**
+   - Trong chế độ `player_full_game_mode`, gỡ bỏ các trần đếm gói probe (`8`/`16`/`32`/`64`/`4096`) và bỏ ngắt kết nối khi gõ chat nhanh `<500ms`; bật cơ chế `soft-guard` ghi nhận nhẹ (`native_tls_soft_guard_ignored`) cho các gói phụ trợ hậu đăng nhập trên mọi pha (Sảnh, Phòng chờ, Nạp trận, Trong trận, Bảng điểm) thay vì cắt TCP.
+   - Mở khóa chat Sảnh và sửa tiêu đề phòng qua chuỗi định danh tự động tại `CSelfInfo+0x21C` kết hợp cờ xác thực trong `S→C 23`; hỗ trợ lưới bản đồ lớn `19x17` (`BigBattle`) ngay trong `Catalog` đa bản đồ.
+   - Hoàn thiện chu trình rời Siêu thị khứ hồi (`C→S 109(0)` → `S→C 258` + `S→C 103(11)` → `C→S 86` → `S→C 241` + `S→C 258`), chấp nhận `C→S 67(u16)` phân trang/vào lại Sảnh lũy đẳng, mở rộng `join82_with_password` nhận đủ mã nhân vật `0..=255 | 0x1FFF`, bỏ qua thông báo phụ `C→S 79` ngay trước `C→S 86` khi bấm `←` rời Phòng chờ, cho phép xuất phát đơn 1P hoặc một đội trên phòng Quái vật / Hiệp lực tạo từ GUI (`Manner`), và chặn gói `C→S 96(0)` tự động lúc mới mở phòng không ghi đè bản đồ PvE mặc định.
+2. **Đồng bộ cấu hình Full-Game mặc định giữa Phòng riêng `O1` và Máy chủ `S1` (`tools/rust_package_runtime.py`):**
+   - Cả `prepare-friends` (`O1`) và `prepare-s1` (`S1`) đều kích hoạt sẵn `player_full_game_mode = true`, `enable_b4_live_probe = true`, PvE `F3`, mở rộng `F4` (Siêu thị `S→C 20`/`521`/`746`, Trang Cá nhân `S→C 23`/`69`, Lucci `S→C 135`, thưởng ván `economy_policy`), xã hội `F5` (Quảng trường `Square01`, Bang hội, Cặp đôi, Thì thầm, Thư, Loa), sự kiện `F6` (`19` hệ thống cốt lõi) và bản đồ tự tạo `F7` (`268 → 666`), vẫn bảo đảm `BoomServer` không chứa bất kỳ file `.idx`/`.idd`/`.exe`/`.bik` nào của client.
+3. **Mở khóa `333` bản đồ kèm siêu dữ liệu minimap chính thức (`tools/kr_pack_config.py`, `tools/kr_pack_export.py`, `pickups.rs`):**
+   - Mở rộng danh sách mặc định `full-game` từ `22` lên trọn bộ **`333` bản đồ** đã kiểm chứng địa hình (`213` `F1-a` + `96` `F1-e` + `17` `F2` + `7` `F3`), kết hợp chính sách vật phẩm hợp nhất `report_derived_full_game` (`56` vật phẩm/thú cưỡi đặt sẵn + `27` vật phẩm rơi từ hộp).
+   - Điền trường `s0 = map_name` thật, nhãn bản địa hóa `s1` và bộ tham số `(theme, img, gt, tail)` chuẩn từ `fxdynmapinfo.ssd` vào `Table238` (`S→C 238`), giúp khung Phòng chờ và hộp chọn bản đồ hiển thị đúng **ảnh thu nhỏ minimap thật**, đồng thời bổ sung dòng bí danh `gt = 0x006c` cho chế độ Quái vật `Tự do` (`mode = 14`) và Hiệp lực (`mode = 16`).
+4. **Bộ kiểm thử hành trình người chơi E2E 3 lượt liên hoàn trên Wine (`kre-e8-player-journey-e2e-v1`):**
+   - **`o1_full_journey` (`829` sự kiện, `0` văng kết nối, `0` lỗi `stage_guard`):** 2 người chơi vào/đi dạo/chat/rời Quảng trường `Square01`, thì thầm hai chiều, mở Nhiệm vụ & Bang hội, vào/thoát Siêu thị **`10` lần liên tiếp**, vào/thoát Trang Cá nhân **`10` lần liên tiếp**, tạo Phòng thường + khách B vào phòng hiển thị minimap `Forest07` thật, đổi bản đồ **`18` lần liên tiếp** trên danh mục `333` map, mở hộp Map sáng tạo (`268 → 666`), gõ chat dồn `<500ms`, đấu trọn ván `PopcadeB01` → `PERFECT!!` → quay về Phòng chờ (`room_return_refreshed = 2`).
+   - **`o1_pve_monster_coop` (`194` sự kiện, `0` văng kết nối, `0` lỗi `stage_guard`):** Tạo phòng Hiệp lực tự chọn `MonGolem01` kèm minimap thật + bảng chọn map Hiệp lực → bấm `←` về Sảnh → tạo phòng Quái vật `Tự do` tự chọn `MonWarsBBR` kèm minimap thật → xuất phát đơn 1P hạ Boss thắng trận và quay lại Phòng chờ (`room_return_refreshed = 1`).
+   - **`s1_full_smoke` (`238` sự kiện, `0` văng kết nối, `0` lỗi `stage_guard`):** Máy chủ `BoomServer S1` độc lập (`333` map) phục vụ trọn vòng Siêu thị, Trang Cá nhân, Quảng trường `Square01`, Map sáng tạo, trận 2 người `Forest07` về lại phòng và cộng thưởng bền vững vào SQLite `player_profiles` (`100` Lucci / `100` EXP thắng, `30` Lucci / `30` EXP thua).
+   - Toàn bộ thư mục build/test tạm đã được xóa sạch sau khi kiểm định (`deleted_bytes = 51839849398`).
+
+## Giới hạn
+
+- Kết quả cài đặt/gỡ sạch trên Windows 10 VM / Debian 13 giữ theo [`r50`](r50-e6-gui-installer-3-archives.md), bộ hiển thị `pha-d-l10n-pack-v5` giữ theo [`r51`](r51-e7-l10n-pack-v5-ui-ux-polish.md) và phép đo mạng thật 4G/CGNAT qua VPS S1 giữ theo [`r48`](r48-e4-4g-cgnat-vps-cross-isp-match.md); các hộp thoại phụ chuyên sâu ít dùng khi nhận gói ngoài phạm vi hiện được `soft-guard` hấp thụ an toàn không làm đứt kết nối.

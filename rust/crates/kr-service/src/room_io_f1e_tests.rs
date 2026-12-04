@@ -426,6 +426,32 @@ fn batch4a_catalog_selects_and_runs_big_battle_lovely_room_and_retro_popup() {
         profile("RetroCampN06", 934, (15, 13), true, false),
     ];
     let (big, mut root) = fixtures.choice(&profiles[0], 0);
+    {
+        let edge_fixtures = Fixtures::new();
+        let (big_edge, mut edge_root) = edge_fixtures.choice_with_floor(
+            &profiles[0],
+            0,
+            floor582_items(&[(0, 16, 18, 1)], &[(1, 16, 18, 0)]),
+            (16, 18),
+        );
+        let (std_map, _) = edge_fixtures.choice(&profiles[2], 1);
+        edge_root.insert(
+            "table".into(),
+            table(&[profiles[0].clone(), profiles[2].clone()]),
+        );
+        assert!(
+            Catalog::load(
+                &[big_edge, std_map],
+                2,
+                &edge_root,
+                &HashMap::new(),
+                false,
+                pickups::Policy::ReportDerivedBasic,
+                true,
+            )
+            .is_ok()
+        );
+    }
     let (lovely, _) = fixtures.choice(&profiles[1], 1);
     let (retro, _) = fixtures.choice(&profiles[2], 2);
     root.insert("table".into(), table(&profiles));

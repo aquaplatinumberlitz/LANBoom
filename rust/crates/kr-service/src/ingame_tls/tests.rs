@@ -31,6 +31,7 @@ fn templates() -> Templates {
             .unwrap(),
         ),
         room_title_identities: Arc::default(),
+        auto_identity_string: false,
         header: [0; 37],
         netinfo_header: [0; 37],
         flags_header: [0; 37],
@@ -1213,6 +1214,7 @@ fn resources(client: Client) -> Arc<Resources> {
         enable_b4_live_probe: false,
         b4_probe_counts: Mutex::default(),
         project_own291_level: false,
+        player_full_game_mode: false,
         config: Config {
             friends_guest_only: false,
             bind: "127.0.0.1:50000".parse().unwrap(),
@@ -3041,6 +3043,68 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     assert_eq!(real_cat.sys_item_51_packets()[0], 1u16.to_le_bytes());
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn player_full_game_mode_lifts_shop_mypage_and_b4_probe_caps() {
+    let mut mypage_request = write_uint(0, Width::U16).unwrap();
+    mypage_request.extend(write_uint(1, Width::U8).unwrap());
+    mypage_request.extend(write_uint(0, Width::U8).unwrap());
+    let shop_request = write_uint(1, Width::U8).unwrap();
+    let shop_exit = write_uint(0, Width::U8).unwrap();
+    let shop_invalid = write_uint(2, Width::U8).unwrap();
+    assert_eq!(
+        kr_wire::kr00967::f4_shop_mypage::decode_shop109_flag(&shop_request).unwrap(),
+        1
+    );
+    assert_eq!(
+        kr_wire::kr00967::f4_shop_mypage::decode_shop109_flag(&shop_exit).unwrap(),
+        0
+    );
+    assert!(kr_wire::kr00967::f4_shop_mypage::decode_shop109_flag(&shop_invalid).is_err());
+    assert!(kr_wire::kr00967::f4_shop_mypage::decode_shop109_flag(&[]).is_err());
+    let ack258 = kr_wire::kr00967::f4_shop_mypage::encode_shop_exit_258(
+        0x1122_3344,
+        0x5566_7788,
+        &kr_wire::kr00967::f4_shop_mypage::KR00967_FXSTOCK_STREAM_CHECKSUMS,
+    )
+    .unwrap();
+    assert!(!ack258.is_empty());
+
+    let mut shop_count = 0u8;
+    let mut mypage_count = 0u8;
+    let mut shop_probes = ShopProbeCounts::default();
+    let mut b4_probes = B4ProbeCounts::default();
+    for _ in 0..300 {
+        shop_count =
+            super::validate_f4_shop20_request_with_mode(&shop_request, shop_count, true).unwrap();
+        mypage_count =
+            super::validate_f4_mypage69_request_with_mode(&mypage_request, mypage_count, true)
+                .unwrap();
+        assert!(
+            shop_probes
+                .observe_with_mode(521, &[], true)
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            b4_probes
+                .take_with_mode(B4ProbeFamily::F6, 16, true)
+                .is_ok()
+        );
+        assert!(
+            b4_probes
+                .take_with_mode(B4ProbeFamily::F7, 16, true)
+                .is_ok()
+        );
+        assert!(
+            b4_probes
+                .take_with_mode(B4ProbeFamily::F5, 16, true)
+                .is_ok()
+        );
+    }
+    assert_eq!(shop_count, u8::MAX);
+    assert_eq!(mypage_count, u8::MAX);
 }
 
 mod operations;

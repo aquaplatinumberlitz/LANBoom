@@ -990,6 +990,42 @@ class PackageTests(unittest.TestCase):
                             runtime.main()
                     self.assertEqual(error.exception.code, 1)
 
+    def test_full_game_s1_default_provisions_policies_and_shop_economy(self):
+        from test_kr_pack_install import fake_recipe
+
+        shutil.copyfile(self.binaries / 'kr-service', self.binaries / 'boom-server')
+        recipe = fake_recipe(self.root / 's1-default-wire')
+        recipe['diagnostic_two_lobby']['account_admission'].update(
+            patched_949x_names=True,
+            prelogin_tls={
+                'certificate': '@INSTALL@', 'max_connections': 8,
+                'session_ttl_seconds': 300, 'session_idle_seconds': 120,
+            },
+        )
+        build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
+              pack_scope='full-game', self_host=True, pack_data=PACK_DATA)
+        state = self.root / 's1-default-state'
+        self.provision_test_tls(state)
+        result = json.loads(self.invoke_pack_runtime(None, 'prepare-s1', state))
+        two = json.loads(Path(result['runtime']).read_bytes())['diagnostic_two_lobby']
+        admission = two['account_admission']
+        room = two['fixed_room']
+        self.assertIs(admission['player_full_game_mode'], True)
+        self.assertIs(admission['enable_b4_live_probe'], True)
+        self.assertIs(admission['emit_lucci_135'], True)
+        self.assertIs(admission['project_own291_level'], True)
+        self.assertIs(admission['emit_f4_profile_23'], True)
+        self.assertIs(admission['emit_f4_shop_20_reply'], True)
+        self.assertIs(admission['allow_f4_shop_521_746'], True)
+        self.assertIs(admission['economy_policy']['enabled'], True)
+        for key in ('f3_pve_policy', 'f4_extended_policy', 'f5_social_policy',
+                    'f6_events_policy', 'f7_custom_map_policy'):
+            self.assertTrue(Path(admission[key]).is_file(), key)
+        f5 = json.loads(Path(admission['f5_social_policy']).read_bytes())
+        self.assertIn('square', f5['plaza_zones'])
+        self.assertIs(room['enable_f2_special_mode_authority'], True)
+        self.assertIs(room['emit_f3_spawn_203_204'], True)
+
 
 if __name__ == '__main__':
     unittest.main()

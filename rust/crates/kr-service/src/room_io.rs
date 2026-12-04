@@ -590,6 +590,15 @@ fn f3_monhost_132() -> io::Result<Reply> {
     Ok(packet(132, body))
 }
 
+fn is_f3_pve_map(map: Option<(u16, &[u8])>) -> bool {
+    let Some((_, name)) = map else {
+        return false;
+    };
+    name.starts_with(b"Mon")
+        || name.starts_with(b"Fm_Mon")
+        || matches!(name, b"PopcadeB01" | b"PopcadeC01" | b"Zzolman01")
+}
+
 fn f3_spawn_selector_and_key(map: Option<(u16, &[u8])>) -> (i16, u32) {
     match map {
         // p373: 0x1165A10 selector 26 = minigolem (0xF389A0); MonGolem01 class=1 in FxMap.
@@ -3703,6 +3712,18 @@ impl Session {
                     }
                     next.waiting.mode = mode;
                     next.waiting.password = request.password;
+                    if let Some(catalog) = r.maps.as_ref()
+                        && let Some(target_code) = match mode {
+                            Some(14) => Some(774u16),
+                            Some(16) => Some(501u16),
+                            _ => None,
+                        }
+                        && let Some(chosen) =
+                            catalog.choices.iter().position(|c| c.code == target_code)
+                    {
+                        next.terrain = catalog.choices[chosen].terrain.clone();
+                        map_choice = Some((chosen, r.map_revision.saturating_add(1)));
+                    }
                     (request.title, request.team_selector)
                 } else {
                     if r.public_key.is_some() || r.rules.c2_c3.utilities {
@@ -4289,25 +4310,25 @@ impl Session {
                         ..Observation::default()
                     });
                 };
+                let solo = next.allows_solo_start() && next.members.len() == 1;
                 if r.selector == wire::RoomTeamSelector::Manner
+                    && !solo
                     && match r.rules.teams {
                         TeamPolicy::Any => false,
                         TeamPolicy::BalancedManner => {
                             !(r.allow_coop_single_team_start() || next.allow_coop_single_team_start)
                                 && !next.balanced_teams()
                         }
-                        TeamPolicy::FreeMultiTeam => !next.balanced_free_buckets(),
+                        TeamPolicy::FreeMultiTeam => {
+                            !((r.allow_coop_single_team_start()
+                                || next.allow_coop_single_team_start)
+                                && next.members.values().all(|m| m.team == 0))
+                                && !next.balanced_free_buckets()
+                        }
                     }
                 {
                     return Ok(Observation {
                         start_rejection: Some("manner_fixed_teams_unbalanced"),
-                        ..Observation::default()
-                    });
-                }
-                let solo = next.allows_solo_start() && next.members.len() == 1;
-                if solo && r.selector != wire::RoomTeamSelector::Free {
-                    return Ok(Observation {
-                        start_rejection: Some("solo_start_requires_free"),
                         ..Observation::default()
                     });
                 }
@@ -4595,17 +4616,24 @@ impl Session {
                                 .body_opt(Template::Start121)
                                 .and_then(|body| wire::start121_map(body).ok());
                             let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
-                            let (selector, def_key) = f3_spawn_selector_and_key(map_ref);
-                            let ((pos_x, pos_y), boss_hp) = f3_spawn_pos_and_boss_hp(map_ref);
-                            if next.coop_single_team_round_active() {
-                                next.set_f3_boss_hp(boss_hp);
-                            }
-                            if map_ref == Some((774, b"MonWarsBBR")) {
-                                vec![("monhost204", f3_delegate_only_204(0, 0)?)]
+                            let should_spawn = r.maps.is_none()
+                                || matches!(r.room_mode(), Some(14 | 16 | 19 | 22 | 32))
+                                || is_f3_pve_map(map_ref);
+                            if !should_spawn {
+                                Vec::new()
                             } else {
-                                let [spawn, delegation] =
-                                    f3_spawn_203_204_at(selector, def_key, pos_x, pos_y)?;
-                                vec![("spawn203", spawn), ("monhost204", delegation)]
+                                let (selector, def_key) = f3_spawn_selector_and_key(map_ref);
+                                let ((pos_x, pos_y), boss_hp) = f3_spawn_pos_and_boss_hp(map_ref);
+                                if next.coop_single_team_round_active() {
+                                    next.set_f3_boss_hp(boss_hp);
+                                }
+                                if map_ref == Some((774, b"MonWarsBBR")) {
+                                    vec![("monhost204", f3_delegate_only_204(0, 0)?)]
+                                } else {
+                                    let [spawn, delegation] =
+                                        f3_spawn_203_204_at(selector, def_key, pos_x, pos_y)?;
+                                    vec![("spawn203", spawn), ("monhost204", delegation)]
+                                }
                             }
                         } else {
                             Vec::new()
@@ -4937,6 +4965,12 @@ impl Session {
                 let code = read_uint(&body[..2], Width::U16).map_err(io::Error::other)? as u16;
                 let index = read_uint(&body[2..], Width::U32).map_err(io::Error::other)? as u32;
                 let chosen = r.maps.as_ref().expect("catalog").select(code, index)?;
+                if !member.setup && matches!(r.room_mode(), Some(14 | 16)) && chosen == 0 {
+                    // CPrepareStage::OnEnter sends its default index-0 map before the 1s
+                    // room setup batch delivers Map117(774/501); preserve the auto-selected
+                    // Monster/Co-op map until setup completes.
+                    return Ok(Observation::default());
+                }
                 if next.members.len()
                     > r.maps.as_ref().expect("catalog").choices[chosen].spawn_count
                 {
