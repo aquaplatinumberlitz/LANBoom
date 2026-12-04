@@ -3,7 +3,7 @@
  * Mọi chuyển mã trong exe đi qua hai slot IAT MultiByteToWideChar/WideCharToMultiByte.
  * Với codepage 949, hook giải/ghi thêm các mã hai byte của bảng mở rộng tĩnh 949x
  * (tools/l10n_949x.py); mọi đoạn khác chuyển nguyên cho API gốc. Codepage khác đi thẳng API gốc.
- * Thêm hook PeekMessageA và ImmGetCompositionStringA/W cho nhập liệu (xem dưới).
+ * Thêm hook PeekMessageA, ImmGetCompositionStringA/W và gethostbyname loopback (xem dưới).
  * Biên dịch: tools/l10n_949x_patch.py (clang i386 freestanding, nhị phân phẳng).
  */
 #include "l10n_949x_table.h"
@@ -340,8 +340,78 @@ static void wrap_edit_vtables(void) {
 }
 #endif
 
+struct hostent_v4 {
+    char *h_name;
+    char **h_aliases;
+    short h_addrtype;
+    short h_length;
+    char **h_addr_list;
+};
+typedef struct hostent_v4 *(__attribute__((stdcall)) * gethostbyname_t)(const char *);
+static gethostbyname_t orig_gethostbyname;
+static char lo1_name[] = "localhost";
+static char lo2_name[] = "kr-local";
+static char *empty_aliases[1] = {0};
+static u8 lo1_ip[4] = {127, 0, 0, 1};
+static char *lo1_list[2] = {(char *)lo1_ip, 0};
+static struct hostent_v4 lo1_ent = {lo1_name, empty_aliases, 2, 4, lo1_list};
+static u8 lo2_ip[4] = {127, 0, 0, 2};
+static char *lo2_list[2] = {(char *)lo2_ip, 0};
+static struct hostent_v4 lo2_ent = {lo2_name, empty_aliases, 2, 4, lo2_list};
+
+static int str_len_ascii(const char *s) {
+    int n = 0;
+    if (!s) return 0;
+    while (s[n]) n++;
+    return n;
+}
+
+static int eq_ascii_ci(const char *a, const char *b) {
+    int i = 0;
+    if (!a || !b) return 0;
+    for (;; i++) {
+        u8 ca = (u8)a[i], cb = (u8)b[i];
+        if (ca >= 'A' && ca <= 'Z') ca = (u8)(ca + 32);
+        if (cb >= 'A' && cb <= 'Z') cb = (u8)(cb + 32);
+        if (ca != cb) return 0;
+        if (!ca) return 1;
+    }
+}
+
+static int ends_with_ci(const char *s, const char *suffix) {
+    int sl = str_len_ascii(s), fl = str_len_ascii(suffix);
+    if (!s || !suffix || sl < fl) return 0;
+    return eq_ascii_ci(s + (sl - fl), suffix);
+}
+
+/* Chuyển các tên miền đăng nhập/bootstrap sang loopback 127.0.0.1 để không cần quyền Admin sửa hosts,
+ * chặn truy vấn ra ngoài các tên miền nhà phát hành cũ, và bảo đảm tên máy cục bộ luôn trả IPv4 hợp lệ. */
+__attribute__((stdcall)) struct hostent_v4 *hook_gethostbyname(const char *name) {
+    struct hostent_v4 *res;
+    if (eq_ascii_ci(name, "lslist.crazyarcade.com") ||
+        eq_ascii_ci(name, "dream-login-ca.nexon.com") ||
+        eq_ascii_ci(name, "happy-login-ca.nexon.com")) {
+        return &lo1_ent;
+    }
+    if (eq_ascii_ci(name, "nexonclub.com") ||
+        ends_with_ci(name, ".nexon.com") ||
+        ends_with_ci(name, ".nexon.net") ||
+        ends_with_ci(name, ".nexoncdn.co.kr") ||
+        ends_with_ci(name, ".crazyarcade.com") ||
+        ends_with_ci(name, ".sdo.com") ||
+        ends_with_ci(name, ".beanfun.com")) {
+        return 0;
+    }
+    res = orig_gethostbyname ? orig_gethostbyname(name) : 0;
+    if (!res || res->h_addrtype != 2 || res->h_length != 4 || !res->h_addr_list || !res->h_addr_list[0]) {
+        return &lo2_ent;
+    }
+    return res;
+}
+
 void l10n_init(void) {
     void *user32 = ((gmh_t) * (void **)IAT_GETMODULEHANDLEA)("user32.dll");
+    orig_gethostbyname = (gethostbyname_t) * (void **)IAT_GETHOSTBYNAME;
     orig_mb2wc = (mb2wc_t)*SLOT_MB2WC;
     orig_wc2mb = (wc2mb_t)*SLOT_WC2MB;
     orig_peeka = (peek_t) * (void **)IAT_PEEKMESSAGEA;
@@ -353,6 +423,7 @@ void l10n_init(void) {
     orig_msgboxw = (msgboxw_t) * (void **)IAT_MESSAGEBOXW;
 #endif
     peekw = user32 ? (peek_t)((gpa_t) * (void **)IAT_GETPROCADDRESS)(user32, "PeekMessageW") : 0;
+    *(void **)IAT_GETHOSTBYNAME = (void *)hook_gethostbyname;
     *SLOT_MB2WC = (void *)hook_mb2wc;
     *SLOT_WC2MB = (void *)hook_wc2mb;
     *(void **)IAT_PEEKMESSAGEA = (void *)hook_peeka;

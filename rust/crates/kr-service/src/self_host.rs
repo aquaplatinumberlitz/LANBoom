@@ -586,7 +586,7 @@ impl Host {
         let endpoint = self.network.endpoint(self.bind, Some(key)).await?;
         let (stop, stopped) = oneshot::channel();
         let out = prep.out;
-        let mut service = std::pin::pin!(crate::serve_until(profile, &out, async {
+        let mut service = std::pin::pin!(crate::serve_self_host(profile, &out, async {
             let _ = stopped.await;
             Ok(())
         }));
@@ -855,5 +855,74 @@ mod tests {
         platform::private_file(&copy).unwrap();
         let missing = backup_to(&state.0, Some(folder.0.join("missing"))).await;
         assert!(missing.is_err());
+    }
+
+    #[tokio::test]
+    async fn self_host_leaves_kr_ports_free_for_same_pc_companion() {
+        let companion_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let occupied_port = companion_listener.local_addr().unwrap().port();
+        let pin = crate::FixturePin {
+            path: PathBuf::new(),
+            bytes: 0,
+            sha256: "0".repeat(64),
+        };
+        let make_validated = || crate::Validated {
+            config: crate::Config {
+                udp_relay: None,
+                authenticated_relay: None,
+                schema: "kr-rust-diagnostic-v1".into(),
+                diagnostic_login_error_only: true,
+                bind: std::net::Ipv4Addr::LOCALHOST,
+                allowed_peers: vec![std::net::Ipv4Addr::LOCALHOST],
+                network_scope: crate::network::NetworkScope::default(),
+                ports: vec![occupied_port],
+                max_connections: 4,
+                idle_timeout_seconds: 5,
+                write_timeout_ms: 1000,
+                bootstrap: pin.clone(),
+                login_error: pin.clone(),
+                wcp_second: pin.clone(),
+                diagnostic_local_lobby: None,
+                diagnostic_two_lobby: None,
+            },
+            bootstrap: vec![0; 15],
+            error_header: [0; kr_wire::HEADER_LEN],
+            wcp_second: vec![0; 16],
+            lobby: None,
+            bound: None,
+            accounts: None,
+        };
+        let dir = Temp::new("same-pc-ports");
+        let raw_err =
+            crate::serve_until(make_validated(), &dir.0.join("raw"), std::future::pending())
+                .await
+                .unwrap_err();
+        assert_eq!(raw_err.kind(), io::ErrorKind::AddrInUse);
+
+        let (stop_tx, stop_rx) = oneshot::channel::<()>();
+        let out_self = dir.0.join("self-host");
+        let mut running =
+            std::pin::pin!(crate::serve_self_host(make_validated(), &out_self, async {
+                let _ = stop_rx.await;
+                Ok(())
+            }));
+        let wait_ready = async {
+            loop {
+                if let Ok(text) =
+                    tokio::fs::read_to_string(out_self.join("service-state.json")).await
+                    && text.contains("\"ready\":true")
+                {
+                    return;
+                }
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        tokio::select! {
+            res = &mut running => panic!("self_host exited early: {res:?}"),
+            res = timeout(Duration::from_secs(5), wait_ready) => res.unwrap(),
+        }
+        let _ = stop_tx.send(());
+        running.await.unwrap();
+        drop(companion_listener);
     }
 }
