@@ -56,6 +56,32 @@
    ]
   },
   {
+   "id": "exe:kr-full.exe:0x1539690",
+   "va": "0x16f3890",
+   "ko_cp949_len": 4,
+   "refs": [
+    {
+     "ref": "0x5b3873",
+     "operand": "0x5b3874",
+     "kind": "code",
+     "consumer": "sub_5B4370"
+    }
+   ]
+  },
+  {
+   "id": "exe:kr-full.exe:0x1539698",
+   "va": "0x16f3898",
+   "ko_cp949_len": 4,
+   "refs": [
+    {
+     "ref": "0x5b3895",
+     "operand": "0x5b3896",
+     "kind": "code",
+     "consumer": "sub_5B4370"
+    }
+   ]
+  },
+  {
    "id": "exe:kr-full.exe:0x15396a0",
    "va": "0x16f38a0",
    "ko_cp949_len": 8,

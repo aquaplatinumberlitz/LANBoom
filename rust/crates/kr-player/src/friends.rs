@@ -143,7 +143,7 @@ impl Drop for Service {
     }
 }
 
-fn prepare(cfg: &game::Config) -> io::Result<(Service, Gateway)> {
+fn prepare(cfg: &game::Config, shop_lang: &'static str) -> io::Result<(Service, Gateway)> {
     let spec = cfg
         .friends
         .as_ref()
@@ -170,6 +170,8 @@ fn prepare(cfg: &game::Config) -> io::Result<(Service, Gateway)> {
             .arg(&cfg.bundle)
             .arg("--player-manifest-sha256")
             .arg(&cfg.manifest_sha256)
+            .arg("--shop-lang")
+            .arg(shop_lang)
             .stderr(Stdio::piped())
             .output()?;
         if !output.status.success() || output.stdout.len() > 16384 {
@@ -286,9 +288,13 @@ impl Host {
     }
 }
 
-pub(crate) async fn host(cfg: game::Config, name: String) -> io::Result<Host> {
+pub(crate) async fn host(
+    cfg: game::Config,
+    name: String,
+    shop_lang: &'static str,
+) -> io::Result<Host> {
     let relays = cfg.friends_directory.clone();
-    let (service, gateway) = tokio::task::spawn_blocking(move || prepare(&cfg))
+    let (service, gateway) = tokio::task::spawn_blocking(move || prepare(&cfg, shop_lang))
         .await
         .map_err(io::Error::other)??;
     let endpoint = room::endpoint(!relays.is_empty()).await?;

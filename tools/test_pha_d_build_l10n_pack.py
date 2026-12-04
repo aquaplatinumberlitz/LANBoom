@@ -68,6 +68,50 @@ class AssemblyTests(unittest.TestCase):
             self.assertEqual(stats['en']['rows'], 1)
             self.assertEqual((source / 'catalog.csv').read_text(encoding='utf-8'), original)
 
+    def test_v5_overrides_and_shop_categories_encode_cleanly(self):
+        overrides = pack.read_json(pack.TOOLS / 'l10n_v5_overrides.json')
+        self.assertIn('ThemeDefault', overrides['extra_keys'])
+        self.assertEqual(len(overrides['exe_literal_rows']), 2)
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            for lang in ('vi', 'en'):
+                out = root / f'shop_{lang}.ini'
+                pack.write_shop_categories_ini(out, lang)
+                lines = [ln for ln in out.read_text(encoding='utf-8').splitlines()
+                         if ln and not ln.startswith('#')]
+                self.assertEqual(len(lines), 38)
+
+    def test_ui_linter_catches_stretched_and_overflow_labels(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / 'catalog.csv').write_text(
+                'id,ko,vi,status\nPRELEVEL,난 이 도,C  ấp,translated\nMPProfileSlot00,자 기 소 개,Giới thiệu bản thân quá dài tràn khung,translated\n',
+                encoding='utf-8',
+            )
+            (root / 'catalog_en.csv').write_text(
+                'id,ko,en,en_status\nPRELEVEL,난 이 도,Lv.,manual\nMPProfileSlot00,자 기 소 개,Bio,manual\n',
+                encoding='utf-8',
+            )
+            ov = root / 'overrides.json'
+            ov.write_text(
+                '{"vi": {}, "en": {}, "extra_keys": {'
+                '"ThemeDefault": {"vi": "Cơ bản", "en": "Basic"},'
+                '"Pet_Say_InGame_001_05_00": {"vi": "Hi", "en": "Hi"},'
+                '"Pet_Say_Prepare_001_1_00": {"vi": "Hi", "en": "Hi"}'
+                '}}',
+                encoding='utf-8',
+            )
+            self.assertEqual(pack.ui_linter.lint(root, ov), 1)
+            ov.write_text(
+                '{"vi": {"PRELEVEL": "Cấp", "MPProfileSlot00": "Giới thiệu"}, "en": {}, "extra_keys": {'
+                '"ThemeDefault": {"vi": "Cơ bản", "en": "Basic"},'
+                '"Pet_Say_InGame_001_05_00": {"vi": "Hi", "en": "Hi"},'
+                '"Pet_Say_Prepare_001_1_00": {"vi": "Hi", "en": "Hi"}'
+                '}}',
+                encoding='utf-8',
+            )
+            self.assertEqual(pack.ui_linter.lint(root, ov), 0)
+
 
 class StaticValidationTests(unittest.TestCase):
     def test_recipe_images_are_string_versions(self):

@@ -1133,8 +1133,14 @@ async fn stream(
                                     .lobby_reply(&mut lane, &mut send, reply_opcode, &payload)
                                     .await?;
                                 if opcode == 523 {
-                                    let cat_payload =
-                                        encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?;
+                                    let cat_payload = match cat
+                                        .and_then(|c| c.shop_categories_675_wire())
+                                    {
+                                        Some(wire) => wire.to_vec(),
+                                        None => encode_shop_categories_675(
+                                            DEFAULT_KR00967_SHOP_CATEGORIES,
+                                        )?,
+                                    };
                                     driver
                                         .lobby_reply(
                                             &mut lane,
@@ -1173,8 +1179,12 @@ async fn stream(
                                 "count": count,
                             }),
                             746 => {
-                                let payload =
-                                    encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?;
+                                let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
+                                    Some(wire) => wire.to_vec(),
+                                    None => encode_shop_categories_675(
+                                        DEFAULT_KR00967_SHOP_CATEGORIES,
+                                    )?,
+                                };
                                 driver
                                     .lobby_reply(
                                         &mut lane,
@@ -1286,7 +1296,7 @@ async fn stream(
                 .await?;
                 room.set_last_lobby_users(initial_users);
                 room.admitted(&catalog, driver, &resources)?;
-                if let Some(live) = &live && live.hub.has_social() {
+                if primary.is_none() && let Some(live) = &live && live.hub.has_social() {
                     primary = live.hub.register(driver.authorities()[0].clone(), live.claim()?).await?;
                 }
                 let _ = resources

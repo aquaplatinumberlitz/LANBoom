@@ -33,8 +33,8 @@ ONECLICK_PINS = {
     'en': 'edb6c40fca829b7689b967c3e2b7de216e3a7b1dcdb6dfac70ec4bf7a61ea7bc',
 }
 TRIAL_EXE_PINS = {
-    'vi': 'cbef635d6afacfc42e432aa557da011872cb8a3815dd8267611f2131c642c7bf',
-    'en': 'bff5e7c25df47c767d74345b696bd7cd60d6d364659a901a1ac92a57bb791850',
+    'vi': '87867ac13789ee0085519e18dbc4d2015bdbc5725cd2376a3e91552665d99a07',
+    'en': 'bc453443de4a1f9ad52fd26217ffabe4fc9990c7d80a0e848709b7b816d9af16',
     'ko': '1ffc7e04e175f3c0c5afe1377891b2bc75c752bf40b9d7daf0defa2087bb1d29',
 }
 

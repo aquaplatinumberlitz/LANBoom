@@ -21,9 +21,9 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | N1 Internet thật, R1 lõi phòng, M7 phòng tổng quát | Đạt phạm vi đã ghi | N1b direct UDP âm; không mở rộng lõi |
 | G1 sáu map và tập item đã cắt | Đạt acceptance giai đoạn 1 | Mở rộng map/item/nhân vật chuyển sang F1 |
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
-| O1 / S1 và phát hành | Đã đạt `E1..E6`, D4 (`r48`, `r49`, `r50`) | Sẵn sàng phát hành 3 archive (`v1.0.0-e6`) |
+| O1 / S1 và phát hành | Đã đạt `E1..E7`, D4/D5 (`r48`, `r49`, `r50`, `r51`) | Sẵn sàng phát hành 3 archive (`v1.0.0-e7`) |
 
-**Việc hiện hành:** **Đã hoàn tất Phase cuối `E6`** ([`r50`](protocol/r50-e6-gui-installer-3-archives.md)), nối tiếp nghiệm thu 4G/CGNAT ngoài lab ([`r48`](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md)) và gói `pha-d-l10n-pack-v4` ([`r49`](protocol/r49-pha-d-l10n-pack-v4.md)): trình cài GUI Rust `LANBoom-Setup.exe` (`iced`, `asInvoker`, không ký số, hỗ trợ `vi`/`en`/`ko` + tùy chọn cài thêm `BoomServer`), đóng gọn **3 archive cuối** (`LANBoom-Windows-Setup.zip`, `LANBoom-Linux.tar.gz`, `BoomServer-Linux.tar.gz` với icon đồng bộ), qua sạch cả Debian 13 Docker lẫn Windows 10 Pro `19045` VM (cài Unicode, `BoomServer` offline mời `S1`, `CA.exe v4` 1P sảnh Việt, gỡ GUI Client giữ Server và `--uninstall-server --silent --purge-data`) theo [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md).
+**Việc hiện hành:** **Đã hoàn tất bản cập nhật chất lượng hiển thị & bản địa hóa `E7` (`v1.0.0-e7`)** ([`r51`](protocol/r51-e7-l10n-pack-v5-ui-ux-polish.md)), tiếp nối GUI Installer 3 archive [`r50`](protocol/r50-e6-gui-installer-3-archives.md), 4G/CGNAT [`r48`](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md) và [`r49`](protocol/r49-pha-d-l10n-pack-v4.md): tích hợp gói `pha-d-l10n-pack-v5` (`1.287` sprite VI / `1.274` sprite EN, cổng `l10n_ui_linter.py` chặn giãn chữ & tràn khung, hook `MessageBoxW` UTF-16LE cho `vi`/`en`, `38` danh mục Siêu thị `S→C 675` theo ngôn ngữ và sửa lỗi `C→S 67` quay lại Sảnh), đóng gói và kiểm định sạch bộ **3 archive `v1.0.0-e7`** (`release-bundle-v3`) theo [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md).
 
 <!-- dashboard-end -->
 

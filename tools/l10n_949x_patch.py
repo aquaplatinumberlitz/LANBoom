@@ -21,6 +21,7 @@ WANT = {'MultiByteToWideChar': 'IAT_MB2WC', 'WideCharToMultiByte': 'IAT_WC2MB', 
         'GetProcAddress': 'IAT_GETPROCADDRESS', 'GetModuleHandleA': 'IAT_GETMODULEHANDLEA',
         'ImmGetCompositionStringA': 'IAT_IMMGETCOMPOSITIONSTRINGA', 'ImmGetCompositionStringW': 'IAT_IMMGETCOMPOSITIONSTRINGW',
         'RegisterClassExA': 'IAT_REGISTERCLASSEXA', 'TranslateMessage': 'IAT_TRANSLATEMESSAGE'}
+WANT_MSGBOX = {'MessageBoxA': 'IAT_MESSAGEBOXA', 'MessageBoxW': 'IAT_MESSAGEBOXW'}
 
 
 # Vá layout cho bộ font VN (CxUni/CxUniBold 12x16 nâng 2 hàng, Gulim 12x12 gọn) của bản --lang vi. Mỗi mục:
@@ -103,12 +104,13 @@ def build(src, out, lang=None, catalog=None, trace=False, vi_layout=True):
     pe = pefile.PE(data=data)
     base = pe.OPTIONAL_HEADER.ImageBase
     oep = base + pe.OPTIONAL_HEADER.AddressOfEntryPoint
+    want = WANT | (WANT_MSGBOX if lang else {})
     slots = {}
     for entry in pe.DIRECTORY_ENTRY_IMPORT:
         for imp in entry.imports:
-            if imp.name and imp.name.decode() in WANT:
-                slots[WANT[imp.name.decode()]] = imp.address
-    assert len(slots) == len(WANT), slots
+            if imp.name and imp.name.decode() in want:
+                slots[want[imp.name.decode()]] = imp.address
+    assert len(slots) == len(want), slots
     align = pe.OPTIONAL_HEADER.SectionAlignment
     falign = pe.OPTIONAL_HEADER.FileAlignment
     last = pe.sections[-1]
@@ -131,6 +133,7 @@ def build(src, out, lang=None, catalog=None, trace=False, vi_layout=True):
                       ' /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }\n}\n' % va)
     subprocess.run(['clang', '--target=i386-none-elf', '-O2', '-ffreestanding', '-fno-pic', '-fno-builtin',
                     '-fno-stack-protector', '-fno-asynchronous-unwind-tables', '-mno-sse', '-Wall', '-Werror',
+                    *(['-DL10N_MSGBOXW'] if lang else []),
                     *(['-DL10N_TRACE'] if trace else []),
                     '-I', str(work), '-c', str(HERE / 'l10n_949x_hook.c'), '-o', str(obj)], check=True)
     subprocess.run(['ld.lld', '-m', 'elf_i386', '-T', str(script), '-o', str(elf), str(obj)], check=True)
