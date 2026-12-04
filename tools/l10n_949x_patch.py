@@ -20,7 +20,8 @@ SOURCE_SHA256 = '4b781fbcea21e0f6294c729b63be86ab2953d60ad83b0d0c9219359f826107e
 WANT = {'MultiByteToWideChar': 'IAT_MB2WC', 'WideCharToMultiByte': 'IAT_WC2MB', 'PeekMessageA': 'IAT_PEEKMESSAGEA',
         'GetProcAddress': 'IAT_GETPROCADDRESS', 'GetModuleHandleA': 'IAT_GETMODULEHANDLEA',
         'ImmGetCompositionStringA': 'IAT_IMMGETCOMPOSITIONSTRINGA', 'ImmGetCompositionStringW': 'IAT_IMMGETCOMPOSITIONSTRINGW',
-        'RegisterClassExA': 'IAT_REGISTERCLASSEXA', 'TranslateMessage': 'IAT_TRANSLATEMESSAGE'}
+        'RegisterClassExA': 'IAT_REGISTERCLASSEXA', 'TranslateMessage': 'IAT_TRANSLATEMESSAGE',
+        'gethostbyname': 'IAT_GETHOSTBYNAME'}
 WANT_MSGBOX = {'MessageBoxA': 'IAT_MESSAGEBOXA', 'MessageBoxW': 'IAT_MESSAGEBOXW'}
 
 

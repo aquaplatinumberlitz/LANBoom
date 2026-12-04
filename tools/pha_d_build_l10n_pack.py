@@ -77,6 +77,7 @@ SHOP_CATEGORIES = {
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
 RESULT_ENTRY = 'Game/ResultImg'
 APPROVED_EXE_SHA = '5fcb696d0c36c3b5e161c6a63bf03588f62aedf602eeea7b61941b07e9d40b09'
+KO_WAIT_COMPAT_EXE_SHA = 'c2de50e6a160f2bea00484c9fe9356c52b214e1e2715073b0c3617a65d5097bc'
 APPROVED_RANGE = slice(0x12ea000, 0x1e65e00)
 MANUAL_LOGIN = (
     (0xcfa746, '01', '00'), (0xfadf3d, '0f8439020000', 'e93a02000090'),
@@ -674,7 +675,7 @@ def compatible_exe(source, lang, shared):
             del known[pre_wait_sha]
         else:
             known[pre_wait_sha] = previous
-    if lang == 'ko' and hashlib.sha256(patched).hexdigest() != APPROVED_EXE_SHA:
+    if lang == 'ko' and hashlib.sha256(patched).hexdigest() != KO_WAIT_COMPAT_EXE_SHA:
         raise ValueError('CA.exe ko sau native_pe_wait_compat không khớp hash pin')
 
     image = bytearray(patched)

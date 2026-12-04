@@ -1,8 +1,11 @@
 """Kiểm byte của hộp đăng nhập vi; không cần exe hay trình biên dịch PE."""
+from pathlib import Path
 import struct
+import sys
 import unittest
 
-from l10n_949x_patch import apply_checked, vi_login_dialog
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from l10n_949x_patch import HERE, WANT, apply_checked, vi_login_dialog
 
 
 class LoginDialogTests(unittest.TestCase):
@@ -30,3 +33,19 @@ class LoginDialogTests(unittest.TestCase):
         image[-1] ^= 1
         with self.assertRaises(SystemExit):
             apply_checked(image, lambda _: 0, patches[:1])
+
+    def test_gethostbyname_loopback_hook_is_pinned_for_all_builds(self):
+        self.assertEqual(WANT.get('gethostbyname'), 'IAT_GETHOSTBYNAME')
+        source = (HERE / 'l10n_949x_hook.c').read_text(encoding='utf-8')
+        for token in (
+            'hook_gethostbyname',
+            'IAT_GETHOSTBYNAME',
+            '"lslist.crazyarcade.com"',
+            '"dream-login-ca.nexon.com"',
+            '"happy-login-ca.nexon.com"',
+        ):
+            self.assertIn(token, source)
+
+
+if __name__ == '__main__':
+    unittest.main()

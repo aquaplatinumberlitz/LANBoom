@@ -1591,12 +1591,29 @@ pub async fn serve_owned(
 }
 
 async fn serve_until(
-    mut profile: Validated,
+    profile: Validated,
     out: &Path,
     stop_request: impl Future<Output = io::Result<()>>,
 ) -> io::Result<()> {
+    serve_until_mode(profile, out, false, stop_request).await
+}
+
+pub(crate) async fn serve_self_host(
+    profile: Validated,
+    out: &Path,
+    stop_request: impl Future<Output = io::Result<()>>,
+) -> io::Result<()> {
+    serve_until_mode(profile, out, true, stop_request).await
+}
+
+async fn serve_until_mode(
+    mut profile: Validated,
+    out: &Path,
+    self_host_mode: bool,
+    stop_request: impl Future<Output = io::Result<()>>,
+) -> io::Result<()> {
     tokio::pin!(stop_request);
-    let friends_only = profile.friends_only();
+    let quic_only = profile.friends_only() || self_host_mode;
     tokio::fs::create_dir_all(out).await?;
     let mut account_owner = if let Some(config) = profile
         .config
@@ -1655,9 +1672,10 @@ async fn serve_until(
             .and_then(|a| a.backup.map(|schedule| (&a.database, schedule)))
             .map(|(db, schedule)| operations::Scheduled::open(db, schedule))
             .transpose()?;
-        // The companion owns the KR ports in O1; the service accepts QUIC only.
+        // The companion owns the KR ports in O1 and when LANBoom runs alongside
+        // BoomServer on the same host; S1 self-host accepts QUIC only.
         let mut bound = Vec::new();
-        if !friends_only {
+        if !quic_only {
             for &port in &profile.config.ports {
                 bound.push(TcpListener::bind((profile.config.bind, port)).await?);
             }
@@ -1854,7 +1872,7 @@ async fn serve_until(
             result=maintenance.join_next(),if !maintenance.is_empty()=>{failure=Some(io::Error::other(format!("maintenance stopped: {result:?}")));break;},
             result=listeners.join_next(),if !listeners.is_empty()=>{failure=Some(io::Error::other(format!("listener stopped: {result:?}")));break;},
             result=workers.join_next(),if !workers.is_empty()=>if let Some(result)=result {match result {Ok(Ok(()))=>{},other=>{failure=Some(io::Error::other(format!("worker stopped: {other:?}")));break;}}},
-            pair=accepted.recv(),if !friends_only=>{
+            pair=accepted.recv(),if !quic_only=>{
                 let Some((socket,peer))=pair else {failure=Some(io::Error::other("all listeners stopped"));break;};
                 let permitted=matches!(peer.ip(),IpAddr::V4(ip) if profile.config.allowed_peers.contains(&ip));
                 let Ok(permit)=quota.clone().try_acquire_owned() else {drop(socket);emit(&log,stamp(start,json!({"event":"admission_rejected","reason":"connection_limit"}))).await?;continue;};
