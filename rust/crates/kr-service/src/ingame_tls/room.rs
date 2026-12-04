@@ -86,8 +86,10 @@ impl State {
 
     fn visit_lobby(&mut self, driver: &Driver, resources: &Resources) -> io::Result<()> {
         // Two-principal transports share one in-game chat box attributed to
-        // the primary local player (`authorities[0]`).
-        if resources.patched_chat
+        // the primary local player (`authorities[0]`). Keep an existing visit
+        // across idempotent lobby re-entries (`C->S 67` / `return241`).
+        if self.lobby_chat.is_none()
+            && resources.patched_chat
             && let Some(owner) = driver.authorities().first()
         {
             self.lobby_chat = Some(resources.lobby_chat.enter(owner.clone())?);
@@ -245,6 +247,9 @@ impl State {
                 .last_chat
                 .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
             {
+                if resources.player_full_game_mode {
+                    return Ok(true);
+                }
                 return Err(io::Error::other("native chat rate bound"));
             }
             driver.inspect().await?;
@@ -274,6 +279,9 @@ impl State {
                 .last_chat
                 .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
             {
+                if resources.player_full_game_mode {
+                    return Ok(true);
+                }
                 return Err(io::Error::other("native chat rate bound"));
             }
             driver.inspect().await?;
@@ -294,6 +302,14 @@ impl State {
         let Some(primary) = self.sessions.first() else {
             return Ok(false);
         };
+        if resources.player_full_game_mode && opcode == 79 && self.in_waiting_room() {
+            driver.inspect().await?;
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_room_exit_notice_79_ignored",
+                "bytes": input.payload_len(),
+            }));
+            return Ok(true);
+        }
         if !primary.handles_room_packet(opcode) {
             return Ok(false);
         }

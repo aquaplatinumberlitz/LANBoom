@@ -210,6 +210,7 @@ pub(super) struct Resources {
     pub(super) enable_b4_live_probe: bool,
     b4_probe_counts: Mutex<B4ProbeCounts>,
     pub(super) project_own291_level: bool,
+    pub(super) player_full_game_mode: bool,
 }
 
 /// One budget per QUIC connection, shared by its native streams.
@@ -227,7 +228,17 @@ struct ShopProbeCounts {
 }
 
 impl ShopProbeCounts {
+    #[cfg(test)]
     fn observe(&mut self, opcode: u32, body: &[u8]) -> io::Result<Option<u8>> {
+        self.observe_with_mode(opcode, body, false)
+    }
+
+    fn observe_with_mode(
+        &mut self,
+        opcode: u32,
+        body: &[u8],
+        unlimited: bool,
+    ) -> io::Result<Option<u8>> {
         let (count, valid_body, limit) = match opcode {
             521 => (&mut self.shop_521_count, body.is_empty(), 16),
             746 => (&mut self.shop_746_count, body.is_empty(), 16),
@@ -294,10 +305,10 @@ impl ShopProbeCounts {
             | 777 => (&mut self.shop_followup_count, body.len() <= 4096, 64),
             _ => return Ok(None),
         };
-        if !valid_body || *count >= limit {
+        if !valid_body || (!unlimited && *count >= limit) {
             return Err(io::Error::other("native F4 shop probe shape/budget"));
         }
-        *count += 1;
+        *count = count.saturating_add(1);
         Ok(Some(*count))
     }
 }
@@ -344,16 +355,26 @@ struct B4ProbeCounts {
 }
 
 impl B4ProbeCounts {
+    #[cfg(test)]
     fn take(&mut self, family: B4ProbeFamily, bytes: usize) -> io::Result<u8> {
+        self.take_with_mode(family, bytes, false)
+    }
+
+    fn take_with_mode(
+        &mut self,
+        family: B4ProbeFamily,
+        bytes: usize,
+        unlimited: bool,
+    ) -> io::Result<u8> {
         let (count, frame_limit) = match family {
             B4ProbeFamily::F6 => (&mut self.f6, 32),
             B4ProbeFamily::F7 => (&mut self.f7, 32),
             B4ProbeFamily::F5 => (&mut self.f5, 64),
         };
-        if *count >= frame_limit - 1 || bytes > family.body_limit() {
+        if (!unlimited && *count >= frame_limit - 1) || bytes > family.body_limit() {
             return Err(io::Error::other("native B4 live probe budget"));
         }
-        *count += 1;
+        *count = count.saturating_add(1);
         Ok(*count)
     }
 }
@@ -372,7 +393,7 @@ fn observe_b4_live_probe(
         .b4_probe_counts
         .lock()
         .map_err(|_| io::Error::other("native B4 live probe budget"))?
-        .take(family, body.len())?;
+        .take_with_mode(family, body.len(), resources.player_full_game_mode)?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": family.observed_event(),
         "opcode": opcode,
@@ -634,13 +655,14 @@ async fn stream(
         }
     };
     let mut pending = Some(first);
-    let mut map_requests = 0;
-    let mut f4_lobby_585_count = 0;
-    let mut f4_shop_573_count = 0;
-    let mut f4_shop_20_count = 0;
-    let mut f4_mypage_69_count = 0;
-    let mut f4_ui_request_count = 0;
+    let mut map_requests = 0u32;
+    let mut f4_lobby_585_count = 0u32;
+    let mut f4_shop_573_count = 0u32;
+    let mut f4_shop_20_count = 0u8;
+    let mut f4_mypage_69_count = 0u8;
+    let mut f4_ui_request_count = 0u32;
     let mut f4_sys_item_51_sent = false;
+    let mut f4_shop_exit_pending_return = false;
     let mut room = room::State::default();
     let mut primary: Option<live_fullgame::Primary> = None;
     let mut clock = tokio::time::interval(Duration::from_millis(100));
@@ -653,12 +675,17 @@ async fn stream(
                 // Retain this read future across ticks so fragmented native
                 // headers are never lost by cancellation and a fresh read.
                 let probe = resources.enable_b4_live_probe;
+                let player_mode = resources.player_full_game_mode && lane.in_lobby();
                 let live_limits = live.as_ref().filter(|_| lane.in_lobby());
                 let read = native::read_with_payload_limit(&mut recv, &mut sequence, move |opcode| {
                     if let Some(limit) = live_limits.and_then(|live| live.hub.body_limit(opcode)) {
                         Some(limit)
                     } else if probe {
-                        B4ProbeFamily::for_opcode(opcode).map(B4ProbeFamily::body_limit)
+                        B4ProbeFamily::for_opcode(opcode)
+                            .map(B4ProbeFamily::body_limit)
+                            .or(player_mode.then_some(4096))
+                    } else if player_mode {
+                        Some(if opcode == 268 { 65_536 } else { 4096 })
                     } else {
                         None
                     }
@@ -731,7 +758,7 @@ async fn stream(
                 && driver.authorities().len() == 1
                 && live.hub.is_plaza_chat_shortcut(input.body())
             {
-                live.take_frame()?;
+                live.take_frame_with_mode(resources.player_full_game_mode)?;
                 driver.inspect().await?;
                 let owner = driver
                     .authorities()
@@ -758,7 +785,7 @@ async fn stream(
             if let Some(live) = &live
                 && let Some(family) = live.hub.family(opcode)
             {
-                live.take_frame()?;
+                live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
                     live_fullgame::Family::F7 => {
                         lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
@@ -766,23 +793,44 @@ async fn stream(
                     _ => lane.in_lobby() && !room.in_room(),
                 };
                 if !allowed {
+                    if resources.player_full_game_mode {
+                        driver.inspect().await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_live_fullgame_soft_rejected",
+                            "opcode": opcode,
+                            "reason": "outside_lobby",
+                        }));
+                        continue;
+                    }
                     return Err(io::Error::other("native full-game request outside lobby"));
                 }
                 driver.inspect().await?;
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
                 let in_room = room.in_room();
-                for delivery in live.hub.dispatch(family, owner, primary.as_ref(), input).await? {
-                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
-                    if let Some(primary) = &mut primary {
-                        primary.sent(&delivery);
+                match live.hub.dispatch(family, owner, primary.as_ref(), input).await {
+                    Ok(deliveries) => {
+                        for delivery in deliveries {
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                            if let Some(primary) = &mut primary {
+                                primary.sent(&delivery);
+                            }
+                        }
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_live_fullgame_dispatched",
+                            "opcode": opcode,
+                            "in_room": in_room,
+                        }));
                     }
+                    Err(error) if resources.player_full_game_mode => {
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_live_fullgame_soft_rejected",
+                            "opcode": opcode,
+                            "reason": error.to_string(),
+                        }));
+                    }
+                    Err(error) => return Err(error),
                 }
-                let _ = resources.events.try_send(serde_json::json!({
-                    "event": "native_tls_live_fullgame_dispatched",
-                    "opcode": opcode,
-                    "in_room": in_room,
-                }));
                 continue;
             }
             if opcode == 79
@@ -810,6 +858,59 @@ async fn stream(
                 room.set_catalog(&catalog);
                 let _ = resources.events.try_send(serde_json::json!({
                     "event": "native_tls_c4_plaza_returned",
+                    "stream_id": id,
+                }));
+                continue;
+            }
+            if opcode == 86
+                && input.body().is_empty()
+                && lane.in_lobby()
+                && !room.in_room()
+                && (resources.allow_f4_shop_521_746 || resources.player_full_game_mode)
+            {
+                let mut lobby_guard = resources.lobby.lock().await;
+                let lobby_ref = lobby_guard
+                    .as_mut()
+                    .ok_or_else(|| io::Error::other("native lobby absent on stage return"))?;
+                let catalog = lobby_ref.catalog()?;
+                let lobby_users = lobby_ref.lobby_users()?;
+                drop(lobby_guard);
+                driver.reply_lobby_ready(&mut lane, &mut send).await?;
+                if f4_shop_exit_pending_return {
+                    f4_shop_exit_pending_return = false;
+                    let exit_ack = encode_f4_shop_exit_258(&resources)?;
+                    driver
+                        .lobby_reply(
+                            &mut lane,
+                            &mut send,
+                            kr_wire::kr00967::f4_shop_mypage::SHOP_EXIT_ACK_S2C_OPCODE,
+                            &exit_ack,
+                        )
+                        .await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f4_shop_exit_258_emitted",
+                        "ack_258_bytes": exit_ack.len(),
+                        "via": "stage_return_86",
+                    }));
+                }
+                for (opcode, body) in &catalog.packets {
+                    driver.lobby_reply(&mut lane, &mut send, *opcode, body).await?;
+                }
+                emit_lucci_135(driver, &mut lane, &mut send, &resources, "stage_return").await?;
+                if resources.enable_b4_live_probe {
+                    let users = emit_b4_lobby_user_list_69(
+                        driver,
+                        &mut lane,
+                        &mut send,
+                        &resources,
+                        &lobby_users,
+                    )
+                    .await?;
+                    room.set_last_lobby_users(users);
+                }
+                room.set_catalog(&catalog);
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_f4_stage_returned_to_lobby",
                     "stream_id": id,
                 }));
                 continue;
@@ -866,10 +967,10 @@ async fn stream(
                     if !kr_wire::kr00967::zero585_setup(input.body()).unwrap_or(false) {
                         return Err(io::Error::other("native F4 lobby 585 shape"));
                     }
-                    if f4_lobby_585_count >= 8 {
+                    if !resources.player_full_game_mode && f4_lobby_585_count >= 8 {
                         return Err(io::Error::other("native F4 lobby 585 budget"));
                     }
-                    f4_lobby_585_count += 1;
+                    f4_lobby_585_count = f4_lobby_585_count.saturating_add(1);
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": "native_tls_f4_lobby_585_ignored",
                         "count": f4_lobby_585_count,
@@ -880,10 +981,10 @@ async fn stream(
                     if input.payload_len() != 1 {
                         return Err(io::Error::other("native F4 shop 573 shape"));
                     }
-                    if f4_shop_573_count >= 8 {
+                    if !resources.player_full_game_mode && f4_shop_573_count >= 8 {
                         return Err(io::Error::other("native F4 shop 573 budget"));
                     }
-                    f4_shop_573_count += 1;
+                    f4_shop_573_count = f4_shop_573_count.saturating_add(1);
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": "native_tls_f4_shop_573_received",
                         "bytes": input.payload_len(),
@@ -894,7 +995,56 @@ async fn stream(
                     continue;
                 }
                 if resources.emit_f4_shop_20_reply && opcode == 109 {
-                    f4_shop_20_count = validate_f4_shop20_request(input.body(), f4_shop_20_count)?;
+                    if (resources.allow_f4_shop_521_746 || resources.player_full_game_mode)
+                        && kr_wire::kr00967::f4_shop_mypage::decode_shop109_flag(input.body())
+                            .is_ok_and(|flag| flag == 0)
+                    {
+                        driver.inspect().await?;
+                        // Reset CShopEnterMgr+0x10 = 1 while CShopStageNew (which inherits
+                        // CCommonStage::OnPacket at 0xD68C90) is active, then instruct
+                        // CShopStageNew::OnStageChange103 (0x1076820) to transition back to
+                        // CLobbyStage (11) or CPrepareStage (12).
+                        let exit_ack = encode_f4_shop_exit_258(&resources)?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::f4_shop_mypage::SHOP_EXIT_ACK_S2C_OPCODE,
+                                &exit_ack,
+                            )
+                            .await?;
+                        let target_stage: u16 = if room.in_room() { 12 } else { 11 };
+                        let stage_103 = kr_wire::write_uint(target_stage.into(), kr_wire::Width::U16)
+                            .map_err(io::Error::other)?;
+                        driver.lobby_reply(&mut lane, &mut send, 103, &stage_103).await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_shop_109_exit_observed",
+                            "bytes": input.payload_len(),
+                            "target_stage": target_stage,
+                        }));
+                        if !room.in_room() {
+                            f4_shop_exit_pending_return = true;
+                        } else {
+                            emit_lucci_135(driver, &mut lane, &mut send, &resources, "shop_exit")
+                                .await?;
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_shop_exit_258_emitted",
+                                "ack_258_bytes": exit_ack.len(),
+                                "via": "room_direct",
+                            }));
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_stage_returned_to_lobby",
+                                "stream_id": id,
+                                "in_room": true,
+                            }));
+                        }
+                        continue;
+                    }
+                    f4_shop_20_count = validate_f4_shop20_request_with_mode(
+                        input.body(),
+                        f4_shop_20_count,
+                        resources.player_full_game_mode,
+                    )?;
                     maybe_emit_f4_sys_item_51(
                         driver,
                         &mut lane,
@@ -968,8 +1118,11 @@ async fn stream(
                     continue;
                 }
                 if resources.emit_f4_shop_20_reply && opcode == 69 {
-                    f4_mypage_69_count =
-                        validate_f4_mypage69_request(input.body(), f4_mypage_69_count)?;
+                    f4_mypage_69_count = validate_f4_mypage69_request_with_mode(
+                        input.body(),
+                        f4_mypage_69_count,
+                        resources.player_full_game_mode,
+                    )?;
                     let payload = minimal_f4_mypage69_payload()?;
                     // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
                     driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
@@ -1044,7 +1197,7 @@ async fn stream(
                         .shop_probe_counts
                         .lock()
                         .map_err(|_| io::Error::other("native F4 shop probe budget unavailable"))?
-                        .observe(opcode, body)?;
+                        .observe_with_mode(opcode, body, resources.player_full_game_mode)?;
                     if let Some(count) = count {
                         let cat = resources.shop_ssi1_catalog.as_deref();
                         let event = match opcode {
@@ -1240,10 +1393,10 @@ async fn stream(
                     if input.payload_len() > 512 {
                         return Err(io::Error::other("native F4 UI request size"));
                     }
-                    if f4_ui_request_count >= 32 {
+                    if !resources.player_full_game_mode && f4_ui_request_count >= 32 {
                         return Err(io::Error::other("native F4 UI request budget"));
                     }
-                    f4_ui_request_count += 1;
+                    f4_ui_request_count = f4_ui_request_count.saturating_add(1);
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": "native_tls_f4_ui_request_observed",
                         "opcode": opcode,
@@ -1253,8 +1406,8 @@ async fn stream(
                 }
             }
             if opcode == 528 {
-                map_requests += 1;
-                if input.payload_len() != 0 || map_requests > 16 {
+                map_requests = map_requests.saturating_add(1);
+                if input.payload_len() != 0 || (!resources.player_full_game_mode && map_requests > 16) {
                     return Err(io::Error::other("native map request shape/budget"));
                 }
                 let reply = resources
@@ -1270,6 +1423,35 @@ async fn stream(
                 continue;
             }
             if opcode == 67 {
+                if lane.in_lobby() && resources.player_full_game_mode {
+                    if kr_wire::read_uint(input.body(), kr_wire::Width::U16).is_err() {
+                        return Err(io::Error::other("native lobby refresh 67 shape"));
+                    }
+                    driver.inspect().await?;
+                    if !room.in_room() {
+                        let mut lobby = resources.lobby.lock().await;
+                        let lobby_ref = lobby
+                            .as_mut()
+                            .ok_or_else(|| io::Error::other("native lobby admission absent"))?;
+                        let catalog = lobby_ref.catalog()?;
+                        let lobby_users = lobby_ref.lobby_users()?;
+                        drop(lobby);
+                        for (opcode, body) in &catalog.packets {
+                            driver.lobby_reply(&mut lane, &mut send, *opcode, body).await?;
+                        }
+                        let refreshed_users = emit_b4_lobby_user_list_69(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &lobby_users,
+                        )
+                        .await?;
+                        room.set_last_lobby_users(refreshed_users);
+                        room.admitted(&catalog, driver, &resources)?;
+                    }
+                    continue;
+                }
                 if !input.lobby_ready() {
                     return Err(io::Error::other("native lobby request shape"));
                 }
@@ -1280,8 +1462,14 @@ async fn stream(
                 let catalog = lobby_ref.catalog()?;
                 let lobby_users = lobby_ref.lobby_users()?;
                 drop(lobby);
-                enter_lobby_with_projection(driver, &mut lane, &mut send, &catalog.packets, &resources)
-                    .await?;
+                enter_lobby_with_projection(
+                    driver,
+                    &mut lane,
+                    &mut send,
+                    &catalog.packets,
+                    &resources,
+                )
+                .await?;
                 emit_lucci_135(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
@@ -1302,6 +1490,19 @@ async fn stream(
                 let _ = resources
                     .events
                     .try_send(serde_json::json!({"event":"native_local_lobby_ready"}));
+                continue;
+            }
+            if resources.player_full_game_mode
+                && lane.in_lobby()
+                && !matches!(opcode, 1 | 6 | 62 | 67 | 81 | 82 | 528)
+            {
+                driver.inspect().await?;
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_soft_guard_ignored",
+                    "opcode": opcode,
+                    "bytes": input.payload_len(),
+                    "in_room": room.in_room(),
+                }));
                 continue;
             }
             let claims = if opcode == 6 && live.as_ref().is_some_and(|live| live.hub.has_social()) {
@@ -1558,6 +1759,12 @@ pub(crate) async fn serve(
                 let accounts = profile.accounts.as_ref();
                 let account_service = accounts.and_then(|a| a.account_service());
                 let bound = profile.bound.as_ref();
+                let player_full_game_mode = accounts.is_some_and(|a| a.player_full_game_mode);
+                let per_sec_bytes = if player_full_game_mode {
+                    256 * 1024
+                } else {
+                    64 * 1024
+                };
                 let resources = Arc::new(Resources {
                     owner: Arc::new(AsyncMutex::new(None)),
                     client: client.clone(),
@@ -1568,7 +1775,7 @@ pub(crate) async fn serve(
                     config: config.clone(),
                     bytes: Mutex::new(prelogin::TrafficBudget::new(
                         prelogin::BYTE_LIMIT,
-                        64 * 1024,
+                        per_sec_bytes,
                     )),
                     events: events.clone(),
                     hub: bound.and_then(|bound| bound.managed.clone()),
@@ -1588,6 +1795,7 @@ pub(crate) async fn serve(
                         .is_some_and(AccountService::enable_b4_live_probe),
                     b4_probe_counts: Mutex::default(),
                     project_own291_level: accounts.is_some_and(|a| a.project_own291_level),
+                    player_full_game_mode,
                 });
                 let stop=stop.clone();let events=events.clone();let full_game=full_game.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
@@ -1730,6 +1938,23 @@ pub fn catalog_ready_f4_shop20_payload_with(
     )
 }
 
+fn encode_f4_shop_exit_258(resources: &Resources) -> io::Result<Vec<u8>> {
+    if let Some(cat) = &resources.shop_ssi1_catalog {
+        kr_wire::kr00967::f4_shop_mypage::encode_shop_exit_258(
+            cat.stringtable_checksum().unwrap_or(0),
+            cat.packagemap_checksum()
+                .unwrap_or(kr_wire::kr00967::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM),
+            &cat.fxstock_checksums(),
+        )
+    } else {
+        kr_wire::kr00967::f4_shop_mypage::encode_shop_exit_258(
+            0,
+            kr_wire::kr00967::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+            &kr_wire::kr00967::f4_shop_mypage::KR00967_FXSTOCK_STREAM_CHECKSUMS,
+        )
+    }
+}
+
 fn encode_f4_shop20_payload(
     remain_lucci: u32,
     words: [u32; 2],
@@ -1779,26 +2004,46 @@ pub fn minimal_f4_mypage69_payload() -> io::Result<Vec<u8>> {
 
 /// Validate a bounded C→S 109 request and return its next per-connection count.
 pub fn validate_f4_shop20_request(body: &[u8], count: u8) -> io::Result<u8> {
-    if count >= 8 {
+    validate_f4_shop20_request_with_mode(body, count, false)
+}
+
+fn validate_f4_shop20_request_with_mode(body: &[u8], count: u8, unlimited: bool) -> io::Result<u8> {
+    if !unlimited && count >= 8 {
         return Err(io::Error::other("native F4 shop 20 budget"));
     }
     kr_wire::kr00967::f4_shop_mypage::validate_shop109(body)
         .map_err(|_| io::Error::other("native F4 shop 109 shape"))?;
-    count
-        .checked_add(1)
-        .ok_or_else(|| io::Error::other("native F4 shop 20 budget"))
+    if unlimited {
+        Ok(count.saturating_add(1))
+    } else {
+        count
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("native F4 shop 20 budget"))
+    }
 }
 
 /// Validate a bounded C→S 69 request and return its next per-connection count.
 pub fn validate_f4_mypage69_request(body: &[u8], count: u8) -> io::Result<u8> {
-    if count >= 8 {
+    validate_f4_mypage69_request_with_mode(body, count, false)
+}
+
+fn validate_f4_mypage69_request_with_mode(
+    body: &[u8],
+    count: u8,
+    unlimited: bool,
+) -> io::Result<u8> {
+    if !unlimited && count >= 8 {
         return Err(io::Error::other("native F4 MyPage 69 budget"));
     }
     kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(body)
         .map_err(|_| io::Error::other("native F4 MyPage 69 shape"))?;
-    count
-        .checked_add(1)
-        .ok_or_else(|| io::Error::other("native F4 MyPage 69 budget"))
+    if unlimited {
+        Ok(count.saturating_add(1))
+    } else {
+        count
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("native F4 MyPage 69 budget"))
+    }
 }
 
 async fn current_account_profile_fields(driver: &Driver, resources: &Resources) -> (u16, u32) {
@@ -1832,6 +2077,24 @@ pub(super) async fn emit_f4_profile_23(
     stage: &'static str,
 ) -> io::Result<()> {
     if !resources.emit_f4_profile_23 {
+        return Ok(());
+    }
+    if resources.allow_f4_shop_521_746 || resources.player_full_game_mode {
+        let (level, lucci) = current_account_profile_fields(driver, resources).await;
+        let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
+            level,
+            lucci,
+            kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        )?;
+        driver.lobby_reply(lane, send, 23, &body).await?;
+        let _ = resources.events.try_send(serde_json::json!({
+            "event": "native_tls_f4_profile_23_written",
+            "stage": stage,
+            "single_player": true,
+            "level": level,
+            "lucci": lucci,
+            "bag_pages": kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        }));
         return Ok(());
     }
     let mut body = kr_wire::write_uint(0, kr_wire::Width::U8).map_err(io::Error::other)?;

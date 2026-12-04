@@ -142,6 +142,7 @@ fn loopback_profile(input: &ServerConfig) -> crate::Validated {
                     enable_b4_live_probe: false,
                     project_own291_level: false,
                     unlock_all_catalog: false,
+                    player_full_game_mode: false,
                     web_shop: None,
                 }),
             }),

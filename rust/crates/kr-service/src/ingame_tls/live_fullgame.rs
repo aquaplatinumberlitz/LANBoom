@@ -749,7 +749,11 @@ impl ConnectionLive {
         }
     }
 
-    pub(super) fn take_frame(&self) -> io::Result<()> {
+    pub(super) fn take_frame_with_mode(&self, unlimited: bool) -> io::Result<()> {
+        if unlimited {
+            self.frames.fetch_add(1, Ordering::Relaxed);
+            return Ok(());
+        }
         self.frames
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
                 (count < CONNECTION_FRAMES).then_some(count + 1)
@@ -785,7 +789,7 @@ impl ConnectionLive {
         send: &mut quinn::SendStream,
         recv: &mut quinn::RecvStream,
     ) -> io::Result<()> {
-        self.take_frame()?;
+        self.take_frame_with_mode(resources.player_full_game_mode)?;
         super::charge_bytes(resources, &first, true)?;
         let owner = {
             let mut driver = resources.owner.lock().await;
@@ -838,7 +842,7 @@ impl ConnectionLive {
                         }
                     }
                 };
-                self.take_frame()?;
+                self.take_frame_with_mode(resources.player_full_game_mode)?;
                 super::charge_bytes(resources, &input, true)?;
                 match input.opcode {
                     649 if input.body().is_empty() && !load_requested => {
@@ -866,6 +870,15 @@ impl ConnectionLive {
                     }
                     _ if is_square_aux_packet(input.opcode, input.body().len()) => {
                         owner.inspect().await.map_err(Driver::authority_error)?;
+                    }
+                    _ if resources.player_full_game_mode => {
+                        owner.inspect().await.map_err(Driver::authority_error)?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_c4_square_soft_ignored",
+                            "stream_id": id,
+                            "opcode": input.opcode,
+                            "bytes": input.body().len(),
+                        }));
                     }
                     _ => return Err(denied()),
                 }

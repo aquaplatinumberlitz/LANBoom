@@ -38,6 +38,8 @@ pub(crate) enum Policy {
     ReportDerivedF1dVehicles,
     /// F1-d vehicles plus static-derived 22 extra Ship/* rows (45..=66, 331, emu_choice).
     ReportDerivedF1dAllShips,
+    /// Union of F1-b remote-drill and F1-d all-ships for multi-map full-game catalogs.
+    ReportDerivedFullGame,
 }
 impl Policy {
     pub(crate) fn enabled(self) -> bool {
@@ -71,7 +73,10 @@ impl Policy {
         self == Self::ReportDerivedF1bRemoteSensor || self.f1b_remote_drill()
     }
     pub(crate) fn f1b_remote_drill(self) -> bool {
-        self == Self::ReportDerivedF1bRemoteDrill
+        matches!(
+            self,
+            Self::ReportDerivedF1bRemoteDrill | Self::ReportDerivedFullGame
+        )
     }
     /// Which decoded 127/sub0 kinds this policy charges against round inventory.
     /// Needle stays with the life-action path; every other kind needs its own opt-in.
@@ -91,7 +96,10 @@ impl Policy {
         self == Self::ReportDerivedF1dVehicles || self.f1d_all_ships()
     }
     pub(crate) fn f1d_all_ships(self) -> bool {
-        self == Self::ReportDerivedF1dAllShips
+        matches!(
+            self,
+            Self::ReportDerivedF1dAllShips | Self::ReportDerivedFullGame
+        )
     }
 }
 
@@ -994,5 +1002,21 @@ pub(crate) mod tests {
         assert!(Catalog::from_floor(&trailing).is_err());
         assert!(Request::parse(&[0; 18]).is_err());
         assert!(Request::parse(&[0; 19]).is_err());
+
+        let full = Policy::ReportDerivedFullGame;
+        for kind in [
+            0, 3, 4, 5, 40, 44, 45, 53, 54, 66, 149, 150, 151, 152, 230, 331,
+        ] {
+            assert!(
+                full.allows(kind),
+                "expected ReportDerivedFullGame to allow {kind}"
+            );
+        }
+        assert!(full.charges_item_use(ItemUseKind::RemoteBomb));
+        assert!(full.charges_item_use(ItemUseKind::Drill));
+        assert!(full.charges_item_use(ItemUseKind::Sensor));
+        assert!(full.charges_item_use(ItemUseKind::Shield));
+        assert!(full.charges_item_use(ItemUseKind::Scanner));
+        assert!(!full.charges_item_use(ItemUseKind::Needle));
     }
 }

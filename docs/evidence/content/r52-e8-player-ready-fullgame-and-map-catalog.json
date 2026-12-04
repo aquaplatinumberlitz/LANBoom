@@ -1,0 +1,102 @@
+{
+  "schema": "kre-e8-player-ready-fullgame-release-v4",
+  "task": "p493",
+  "status": "confirmed",
+  "version": "v1.0.0-e8",
+  "pack": {
+    "name": "pha-d-l10n-pack-v5",
+    "player_manifest_sha256": "0d6b7012d9015535f797f54096b869d10ce63213030a34f3dde295b23abebf4a",
+    "full_game_map_count": 333,
+    "map_breakdown": {
+      "f1_a": 213,
+      "f1_e": 96,
+      "f2": 17,
+      "f3": 7
+    },
+    "item_policy": "report_derived_full_game",
+    "fixed_items_count": 56,
+    "hidden_items_count": 27,
+    "minimap_table238_populated": true,
+    "pve_monster_coop_aliases_populated": true
+  },
+  "release_bundle": {
+    "schema": "kre-release-bundle-v2",
+    "artifacts": [
+      {
+        "filename": "LANBoom-Windows-Setup.zip",
+        "platform": "windows",
+        "role": "player-server-setup",
+        "bytes": 1166191606,
+        "sha256": "60e55020586d7514181220dd16c28dad94658380df47c83da35d894e798594a8"
+      },
+      {
+        "filename": "LANBoom-Linux.tar.gz",
+        "platform": "linux",
+        "role": "player",
+        "bytes": 1201246968,
+        "sha256": "3d1ff41899853d17a431726e8972421ec46aea685bd021788d107a0fb76aed7d"
+      },
+      {
+        "filename": "BoomServer-Linux.tar.gz",
+        "platform": "linux",
+        "role": "server",
+        "bytes": 35879033,
+        "sha256": "bdbb6e352b0ed3bfb83429c47fbac6a3a089bfde2b836947a4daab7a9d72d38c"
+      }
+    ],
+    "release_manifest_bytes": 756,
+    "release_manifest_sha256": "24595d8c372c710b77f14b5571676c21ed27da1c653f8da3ada7956f33a240af",
+    "sha256sums_bytes": 269,
+    "sha256sums_sha256": "5162943e11e9e4f421dd4503ed2dc774053c3ed4d78f5d68a15bbab7e3b3888b",
+    "setup_exe_bytes": 20597910,
+    "setup_exe_sha256": "0ca4159d021ab82fa827018901b2e6e1272343d13e9eb58012c2df094a0f7ea9",
+    "s1_linux_manifest_sha256": "0f20afdfd10f09232187831307d3ae7fb7259c1fa96f0d43bd565dd82f8a1270",
+    "s1_win_manifest_sha256": "fad57b5cc7fa3ba48c2e11fc673352ef0b636dac17ddd39d10bbfff394c747b2",
+    "verify_release_dir": "passed",
+    "verify_dry_fixture": "passed",
+    "boomserver_zero_client_files": true
+  },
+  "wine_player_journey_e2e": {
+    "schema": "kre-e8-player-journey-e2e-v1",
+    "status": "passed",
+    "total_events": 1261,
+    "unexpected_disconnects": 0,
+    "stage_guard_errors": 0,
+    "passes": {
+      "o1_full_journey": {
+        "total_events": 829,
+        "unexpected_disconnects": 0,
+        "stage_guard_errors": 0,
+        "square_loaded": 2,
+        "square_returned": 2,
+        "shop_20_emitted": 10,
+        "shop_109_exit_observed": 10,
+        "stage_returned_to_lobby": 10,
+        "mypage_69_emitted": 11,
+        "map_select_96_count": 19,
+        "room_return_refreshed": 2
+      },
+      "o1_pve_monster_coop": {
+        "total_events": 194,
+        "unexpected_disconnects": 0,
+        "stage_guard_errors": 0,
+        "map_select_96_count": 2,
+        "room_return_refreshed": 1
+      },
+      "s1_full_smoke": {
+        "total_events": 238,
+        "unexpected_disconnects": 0,
+        "stage_guard_errors": 0,
+        "square_loaded": 1,
+        "square_returned": 1,
+        "shop_20_emitted": 1,
+        "shop_109_exit_observed": 1,
+        "stage_returned_to_lobby": 1,
+        "mypage_69_emitted": 1,
+        "room_return_refreshed": 2,
+        "sqlite_settlement_verified": true
+      }
+    },
+    "scratch_deleted_bytes": 51839849398
+  }
+}

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import struct
+import zlib
 
 from kr_pack_export import (F1_CHARACTERS, F1_FIXED_ITEMS, F1_HIDDEN_ITEMS, F1E_ADAPTER, F2_ADAPTER,
                             F3_ADAPTER, G1, PACK_SHA256, cache_identity, checked_cache, encode, f1_floor,
@@ -21,6 +22,7 @@ _REMOTE_SENSOR = _AUX | {151, 152}
 _REMOTE_DRILL = _REMOTE_SENSOR | {149, 150}
 _VEHICLES = _EXTENDED | set(range(40, 45))
 _ALL_SHIPS = _VEHICLES | {*range(45, 67), 331}
+_FULL_ITEM_KINDS = _REMOTE_DRILL | _ALL_SHIPS
 _FULL_ITEM_POLICIES = (
     ('report_derived_basic', _BASIC),
     ('report_derived_shoe_punch', _SHOE_PUNCH),
@@ -30,8 +32,132 @@ _FULL_ITEM_POLICIES = (
     ('report_derived_f1b_remote_drill', _REMOTE_DRILL),
     ('report_derived_f1d_vehicles', _VEHICLES),
     ('report_derived_f1d_all_ships', _ALL_SHIPS),
+    ('report_derived_full_game', _FULL_ITEM_KINDS),
 )
-_FULL_ITEM_KINDS = _REMOTE_DRILL | _ALL_SHIPS
+
+_PVE_MONSTER_COOP_MAPS = frozenset((
+    'CAhero01', 'MonGolem01', 'MonPen01', 'MonSeal01', 'MonSnowBear07', 'MonTurtle01', 'MonWarsBBR',
+))
+
+# Official theme/image/game_type metadata from KR 00967 fxdynmapinfo.ssd for
+# maps not directly listed in fxdynmapinfo.ssd or when running without game_dir.
+_FAMILY_THEME_META = (
+    ('MonGolem', (b'MonGolem', b'M_G2_NormalStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
+    ('MonPen', (b'MonPen', b'M_P_NormalStage', b'\x00\xfc', b'\x01\x00\x00\x00\x00')),
+    ('MonSeal', (b'MonSeal', b'M_S_NormalStage', b'\x00\xf8', b'\x01\x00\x00\x00\x00')),
+    ('MonSnowBear', (b'MonBear', b'M_Snow_NormalStage', b'\x00\x92', b'\x02\x00\x00\x00\x00')),
+    ('MonTurtle', (b'MonTurtle', b'M_T_NormalStage', b'\x00\xfb', b'\x01\x00\x00\x00\x00')),
+    ('MonWars', (b'MonWars', b'M_T_BossStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
+    ('CAhero', (b'DarkHero', b'boss', b'\x00\x69', b'\x02\x00\x00\x00\x00')),
+    ('BSBig', (b'BigBattle', b'none', b'\x01\x97', b'\x03\x00\x00\x00\x00')),
+    ('Aqua', (b'Aqua', b'Aqua', b'\x00\xee', b'\x01\x00\x00\x00\x00')),
+    ('Space', (b'space', b'space', b'\x00\x94', b'\x02\x00\x00\x00\x00')),
+    ('PangLand', (b'PangLand', b'none', b'\x01\x64', b'\x02\x00\x00\x00\x00')),
+    ('Pangland', (b'PangLand', b'none', b'\x01\x64', b'\x02\x00\x00\x00\x00')),
+    ('Wriggle', (b'Wriggle', b'Wriggle', b'\x00\xf2', b'\x02\x00\x00\x00\x00')),
+    ('Coloring', (b'Coloring', b'Coloring', b'\x01\x95', b'\x02\x00\x00\x00\x00')),
+    ('Clover', (b'Clover', b'none', b'\x01\x67', b'\x02\x00\x00\x00\x00')),
+    ('Rabbit', (b'Rabbit', b'none', b'\x01\xf5', b'\x02\x00\x00\x00\x00')),
+    ('SuperFighter', (b'SuperFighter', b'SuperFighter', b'\x01\x6d', b'\x03\x00\x00\x00\x00')),
+    ('Zombie', (b'Zombie', b'Zombie', b'\x00\xf3', b'\x02\x00\x00\x00\x00')),
+    ('ExBula', (b'ExBula', b'Bula', b'\x03\x6e', b'\x03\x00\x00\x00\x00')),
+    ('Bula', (b'Bula', b'none', b'\x01\x6e', b'\x02\x00\x00\x00\x00')),
+    ('ExCamp', (b'ExCamp', b'Camp', b'\x03\x78', b'\x03\x00\x00\x00\x00')),
+    ('ExFactory', (b'ExFactory', b'Factory', b'\x03\x96', b'\x03\x00\x00\x00\x00')),
+    ('ExForest', (b'ExForest', b'Forest', b'\x03\xa0', b'\x03\x00\x00\x00\x00')),
+    ('ExPatrit', (b'ExPatrit', b'Patrit', b'\x03\xdc', b'\x03\x00\x00\x00\x00')),
+    ('ExTomb', (b'ExTomb', b'Tomb', b'\x03\xe6', b'\x03\x00\x00\x00\x00')),
+    ('ExVillage', (b'ExVillage', b'Village', b'\x03\xf0', b'\x03\x00\x00\x00\x00')),
+    ('Camp', (b'Camp', b'Camp', b'\x00\x78', b'\x03\x00\x00\x00\x00')),
+    ('Cemetery', (b'Cemetery', b'none', b'\x01\x82', b'\x03\x00\x00\x00\x00')),
+    ('Cookie', (b'Cookie', b'none', b'\x01\x87', b'\x02\x00\x00\x00\x00')),
+    ('Desert', (b'Desert', b'none', b'\x01\x8c', b'\x03\x00\x00\x00\x00')),
+    ('Factory', (b'Factory', b'Factory', b'\x00\x96', b'\x03\x00\x00\x00\x00')),
+    ('Forest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
+    ('forest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
+    ('Ice', (b'Ice', b'none', b'\x01\xaa', b'\x03\x00\x00\x00\x00')),
+    ('Snowy', (b'Ice', b'none', b'\x01\xaa', b'\x02\x00\x00\x00\x00')),
+    ('Xmas', (b'Ice', b'none', b'\x01\xaa', b'\x02\x00\x00\x00\x00')),
+    ('Island', (b'Ocean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
+    ('Ocean', (b'Ocean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
+    ('Kfg', (b'KFG', b'none', b'\x01\xbe', b'\x03\x00\x00\x00\x00')),
+    ('kfg', (b'KFG', b'none', b'\x01\xbe', b'\x03\x00\x00\x00\x00')),
+    ('Mine', (b'Mine', b'Mine', b'\x00\xc8', b'\x03\x00\x00\x00\x00')),
+    ('mine', (b'Mine', b'Mine', b'\x00\xc8', b'\x03\x00\x00\x00\x00')),
+    ('Patrit', (b'Patrit', b'Patrit', b'\x00\xdc', b'\x04\x00\x00\x00\x00')),
+    ('patrit', (b'Patrit', b'Patrit', b'\x00\xdc', b'\x04\x00\x00\x00\x00')),
+    ('Tomb', (b'Tomb', b'Tomb', b'\x00\xe6', b'\x04\x00\x00\x00\x00')),
+    ('Village', (b'Village', b'Village', b'\x00\xf0', b'\x03\x00\x00\x00\x00')),
+)
+
+
+def _load_fxdynmapinfo(path):
+    if path is None:
+        return {}
+    raw = Path(path).read_bytes()
+    if len(raw) < 15 or raw[:4] != b'ssi1':
+        raise ValueError('fxdynmapinfo.ssd không đúng định dạng ssi1')
+    stream = raw[8:]
+    if stream[0] != 24:
+        raise ValueError('fxdynmapinfo.ssd sai storage header')
+    if stream[5] == 0:
+        inner = stream[6:]
+    elif stream[5] == 1 and len(stream) >= 10:
+        expected = struct.unpack_from('<I', stream, 6)[0]
+        inner = zlib.decompress(stream[10:])
+        if len(inner) != expected:
+            raise ValueError('fxdynmapinfo.ssd sai độ dài giải nén')
+    else:
+        raise ValueError('fxdynmapinfo.ssd dùng selector không hỗ trợ')
+    count = struct.unpack_from('<H', inner, 0)[0]
+    at = 2
+    by_name = {}
+    for _ in range(count):
+        b4 = inner[at + 4]
+        p = at + 5
+        n0 = struct.unpack_from('<I', inner, p)[0]; s0 = inner[p + 4:p + 4 + n0]; p += 4 + n0
+        n1 = struct.unpack_from('<I', inner, p)[0]; s1 = inner[p + 4:p + 4 + n1]; p += 4 + n1
+        gt = inner[p:p + 2]; p += 2
+        n2 = struct.unpack_from('<I', inner, p)[0]; theme = inner[p + 4:p + 4 + n2]; p += 4 + n2
+        n3 = struct.unpack_from('<I', inner, p)[0]; img = inner[p + 4:p + 4 + n3]; p += 4 + n3
+        f2 = inner[p:p + 2]; p += 2
+        mid = inner[p:p + 7]; p += 7
+        p += 2  # code in ssd
+        tail = inner[p:p + 5]; p += 5
+        at = p
+        key = s0.decode('ascii', 'ignore').lower()
+        if not key:
+            continue
+        entry = dict(b4=b4, s1=s1, gt=gt, theme=theme, img=img, f2=f2, mid=mid, tail=tail)
+        prev = by_name.get(key)
+        if prev is None or (prev['b4'] != 0 and b4 == 0):
+            by_name[key] = entry
+    return by_name
+
+
+def _pack_table238_row(row_id, code, s0, s1, gt, theme, img, f2, mid, tail, b4=0):
+    if len(s1) > 64:
+        s1 = s0
+    if len(theme) > 64:
+        theme = b'Village'
+    if len(img) > 64:
+        img = b'none'
+    return (
+        struct.pack('<IBI', row_id, b4, len(s0)) + s0
+        + struct.pack('<I', len(s1)) + s1
+        + gt
+        + struct.pack('<I', len(theme)) + theme
+        + struct.pack('<I', len(img)) + img
+        + f2 + mid
+        + struct.pack('<H', code) + tail
+    )
+
+
+def _infer_family_meta(name):
+    for token, meta in _FAMILY_THEME_META:
+        if token in name:
+            return meta
+    return (b'Bonus', b'Bonus', b'\x01\x02', b'\x02\x00\x00\x00\x00')
 
 # characters.rs::CLASS_C_ROWS supplies stats internally. Only these four
 # rows have maximum_power > 9 and must stay out of terrain rooms.
@@ -89,7 +215,9 @@ def enable_floor_policies(room, kinds, *, scope='f1-a'):
         if unknown:
             raise ValueError(f'Floor F1-full có item ngoài phạm vi: {sorted(unknown)}')
         if item_kinds:
-            for policy, allowed in _FULL_ITEM_POLICIES:
+            policies = (_FULL_ITEM_POLICIES if scope == 'full-game'
+                        else _FULL_ITEM_POLICIES[:-1])
+            for policy, allowed in policies:
                 if item_kinds <= allowed:
                     room['item_policy'] = policy
                     break
@@ -275,10 +403,11 @@ def _f3_inputs(cache, maps):
 
 def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False,
               coop_room_mode: int | None = None,
-              allow_coop_single_team_start: bool | None = None):
+              allow_coop_single_team_start: bool | None = None,
+              fxdynmapinfo: Path | None = None):
     """Gắn fixture map; F2 dùng preset từ template, còn F3 chỉ dùng địa hình tĩnh."""
-    if scope == 'full-game' and (not 1 <= len(maps) <= 16 or len(set(maps)) != len(maps)):
-        raise ValueError('full-game cần 1–16 map khác nhau')
+    if scope == 'full-game' and (not 1 <= len(maps) <= 1024 or len(set(maps)) != len(maps)):
+        raise ValueError('full-game cần 1–1024 map khác nhau')
     if (coop_room_mode is not None
             and (type(coop_room_mode) is not int
                  or coop_room_mode not in COOP_DIAGNOSTIC_ROOM_MODES)):
@@ -369,7 +498,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
     for choice in room['map_choices']:
         floors[original_name(choice['packets']['start'])] = load(choice['packets']['floor'])[1]
 
-    rows, choices, floor_kinds = [], [], set()
+    fxdyn_by_name = _load_fxdynmapinfo(fxdynmapinfo) if scope == 'full-game' else {}
+    rows, alias_rows, choices, floor_kinds = [], [], [], set()
     scripted = False
     for index, name in enumerate(maps):
         if opt_in:
@@ -389,12 +519,39 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         code = profile['map_code']
         if profile['name'] != name:
             raise ValueError('Tên map không khớp cache')
-        row = bytearray(original)
-        row[2:6] = struct.pack('<I', index)
-        row[code_at:code_at + 2] = struct.pack('<H', code)
-        a, b, _ = names[1]
-        row[a:b] = struct.pack('<I', len(short)) + short
-        rows.append(row[2:])
+        if scope == 'full-game':
+            meta = fxdyn_by_name.get(name.lower())
+            if meta is not None:
+                s1 = meta['s1']
+                gt, theme, img, f2, tail = meta['gt'], meta['theme'], meta['img'], meta['f2'], meta['tail']
+            else:
+                theme, img, gt, tail = _infer_family_meta(name)
+                s1 = short
+                f2 = b'\x01\x01'
+            rows.append(_pack_table238_row(
+                index, code, short, s1, gt, theme, img, f2, b'\xff\xff\xff\x00\x00\x00\x00', tail
+            ))
+            if name in _PVE_MONSTER_COOP_MAPS:
+                seen_aliases = set()
+                for alias_gt, pve_mid in (
+                    (gt, b'\xff\xff\xff\x00\x00\x00\x07'),
+                    (gt, b'\xff\xff\xff\x00\x02\x00\x0b'),
+                    (gt, b'\xff\xff\xff\x00\x02\x00\x0a'),
+                    (b'\x00\x6c', b'\xff\xff\xff\x00\x02\x00\x0b'),
+                ):
+                    if (alias_gt, pve_mid) in seen_aliases:
+                        continue
+                    seen_aliases.add((alias_gt, pve_mid))
+                    alias_rows.append(_pack_table238_row(
+                        index, code, short, s1, alias_gt, theme, img, f2, pve_mid, tail
+                    ))
+        else:
+            row = bytearray(original)
+            row[2:6] = struct.pack('<I', index)
+            row[code_at:code_at + 2] = struct.pack('<H', code)
+            a, b, _ = names[1]
+            row[a:b] = struct.pack('<I', len(short)) + short
+            rows.append(row[2:])
 
         adjusted = bytearray(inner)
         row_at = 37 + old_size
@@ -442,7 +599,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 choice['terrain']['fixtures'] = {k: new[k]['fixture']['sha256'] for k in ('map', 'start')}
         choices.append(choice)
 
-    table, crc = raw_blob(struct.pack('<H', len(rows)) + b''.join(rows))
+    all_rows = rows + alias_rows
+    table, crc = raw_blob(struct.pack('<H', len(all_rows)) + b''.join(all_rows))
     for i, actor in enumerate(two['actors']):
         ready = actor['profile']['packets']['ready']
         _, payload = load(ready)
@@ -493,10 +651,13 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
     round_config['pack_stats'] = {str(key): chars[str(key)] for key in ordinary}
     if scope == 'full-game':
         room['c2_c3'] = dict(selected_mode=True, utilities=True, solo_start=True, free_multi_team=True)
+        room['enable_f2_special_mode_authority'] = True
         if allow_coop_single_team_start is None:
             room.setdefault('allow_coop_single_team_start', True)
         else:
             room['allow_coop_single_team_start'] = allow_coop_single_team_start
+        if room.get('allow_coop_single_team_start') is True:
+            room['emit_f3_spawn_203_204'] = True
     if scope in ('f1', 'f1-a'):
         two['managed_rooms']['capacity'] = 2
 

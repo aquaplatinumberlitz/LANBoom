@@ -181,6 +181,10 @@ pub struct Config {
     /// validated DB account mode without mutating DB inventory or Lucci.
     #[serde(default)]
     pub unlock_all_catalog: bool,
+    /// Player release mode: lifts diagnostic per-session probe counters and
+    /// soft-guards auxiliary lobby/waiting-room UI packets instead of disconnecting.
+    #[serde(default)]
+    pub player_full_game_mode: bool,
     /// Optional embedded F4-d HTTP web shop listener bound to DB account mode.
     #[serde(default)]
     pub web_shop: Option<crate::web_shop::Config>,
@@ -932,6 +936,7 @@ pub(crate) struct Active {
     shop_ssi1_catalog: Option<Arc<LoadedShopSsi1Catalog>>,
     pub(crate) project_own291_level: bool,
     pub(crate) unlock_all_catalog: bool,
+    pub(crate) player_full_game_mode: bool,
     pub(crate) web_shop: Option<crate::web_shop::WebShopAuth>,
     projections: Arc<ActiveSettings>,
     projection: Option<Arc<kr_wire::kr00967::AccountTemplate>>,
@@ -951,6 +956,7 @@ impl Active {
             emit_f4_shop_20_reply: false,
             project_own291_level: false,
             unlock_all_catalog: false,
+            player_full_game_mode: false,
             web_shop: None,
             projections: Arc::default(),
             projection: None,
@@ -1278,6 +1284,7 @@ impl Owner {
                 shop_ssi1_catalog: settings.shop_ssi1_catalog,
                 project_own291_level: config.project_own291_level,
                 unlock_all_catalog: config.unlock_all_catalog,
+                player_full_game_mode: config.player_full_game_mode,
                 web_shop: web_shop.as_ref().map(crate::web_shop::Opened::auth),
                 projections: Arc::new(ActiveSettings {
                     fixed_profiles: projections,
@@ -1616,10 +1623,16 @@ pub(crate) async fn connection(
                     .expect("validated own template")
                     .payload = own_payload;
             }
+            let auto_id = endpoints
+                .account_admission
+                .as_ref()
+                .filter(|cfg| cfg.player_full_game_mode)
+                .map(|_| format!("Player{}", owned.player_id));
             if let Some(id) = endpoints
                 .account_admission
                 .as_ref()
                 .and_then(|cfg| cfg.diagnostic_identity_strings.get(&owned.display_name))
+                .or(auto_id.as_ref())
             {
                 let auth = packets.get_mut("auth_A").expect("validated auth reply");
                 auth.payload = kr_wire::kr00967::with_identity_string(

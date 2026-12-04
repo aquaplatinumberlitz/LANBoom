@@ -21,9 +21,9 @@ Xem [bảng theo dõi năm pha (`Pha A` → `Pha E`)](FULL_GAME_TRACKER.md). **0
 | N1 Internet thật, R1 lõi phòng, M7 phòng tổng quát | Đạt phạm vi đã ghi | N1b direct UDP âm; không mở rộng lõi |
 | G1 sáu map và tập item đã cắt | Đạt acceptance giai đoạn 1 | Mở rộng map/item/nhân vật chuyển sang F1 |
 | M6 lưu kết quả, thưởng 0; M8 vận hành | Đạt acceptance giai đoạn 1 | Kiểm ngoài lab theo tracker |
-| O1 / S1 và phát hành | Đã đạt `E1..E7`, D4/D5 (`r48`, `r49`, `r50`, `r51`) | Sẵn sàng phát hành 3 archive (`v1.0.0-e7`) |
+| O1 / S1 và phát hành | Đã đạt `E1..E8`, D4/D5 (`r48`, `r49`, `r50`, `r51`, `r52`) | Sẵn sàng phát hành 3 archive (`v1.0.0-e8`) |
 
-**Việc hiện hành:** **Đã hoàn tất bản cập nhật chất lượng hiển thị & bản địa hóa `E7` (`v1.0.0-e7`)** ([`r51`](protocol/r51-e7-l10n-pack-v5-ui-ux-polish.md)), tiếp nối GUI Installer 3 archive [`r50`](protocol/r50-e6-gui-installer-3-archives.md), 4G/CGNAT [`r48`](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md) và [`r49`](protocol/r49-pha-d-l10n-pack-v4.md): tích hợp gói `pha-d-l10n-pack-v5` (`1.287` sprite VI / `1.274` sprite EN, cổng `l10n_ui_linter.py` chặn giãn chữ & tràn khung, hook `MessageBoxW` UTF-16LE cho `vi`/`en`, `38` danh mục Siêu thị `S→C 675` theo ngôn ngữ và sửa lỗi `C→S 67` quay lại Sảnh), đóng gói và kiểm định sạch bộ **3 archive `v1.0.0-e7`** (`release-bundle-v3`) theo [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md).
+**Việc hiện hành:** **Đã hoàn tất bản chuẩn hóa Full-Game cho Player & danh mục `333` bản đồ `E8` (`v1.0.0-e8`)** ([`r52`](protocol/r52-e8-player-ready-fullgame-and-map-catalog.md)), tiếp nối UI/UX `pha-d-l10n-pack-v5` [`r51`](protocol/r51-e7-l10n-pack-v5-ui-ux-polish.md), GUI Installer 3 archive [`r50`](protocol/r50-e6-gui-installer-3-archives.md), 4G/CGNAT [`r48`](protocol/r48-e4-4g-cgnat-vps-cross-isp-match.md) và [`r49`](protocol/r49-pha-d-l10n-pack-v4.md): gỡ trần phiên probe & thêm `soft-guard` chống văng kết nối hậu đăng nhập, bật đồng bộ mọi hệ thống Full-Game mặc định cho cả `O1` và `S1`, mở khóa `333` bản đồ có ảnh thu nhỏ minimap thật + vật phẩm `report_derived_full_game`, qua trọn 3 lượt E2E hành trình người chơi trên Wine (`0` văng kết nối) và đóng gói sạch bộ **3 archive `v1.0.0-e8`** theo [FULL_GAME_TRACKER.md](FULL_GAME_TRACKER.md).
 
 <!-- dashboard-end -->
 

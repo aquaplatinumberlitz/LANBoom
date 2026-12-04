@@ -28,6 +28,138 @@ _OPT_IN_ADAPTERS = {'f2-optin': 'f2', 'f3-optin': 'f3'}
 PREBUILT_SCOPES = ('g1', 'f1', 'full-game')
 FRIENDS_SANDBOX_PROFILE = 'friends-economy.json'
 
+_F6_CORE_SYSTEMS = (
+    'CAPass', 'Câu cá', 'DIYBomb', 'DTT', 'Exchange', 'GrowSprout',
+    'HoneyButterChip', 'LineFriends', 'LuckyCard', 'MagicMarket', 'MineExplore',
+    'MonWars', 'Nhiệm vụ', 'Partners', 'Pet', 'RetroWriggle', 'SelectionBox',
+    'Sự kiện TakeCareOfEvent', 'Sự kiện theo tiền tố Event',
+)
+
+_S1_STANDARD_LEVEL_THRESHOLDS = [
+    0, 400, 1000, 1800, 2800, 3800, 6300, 7300, 8300, 10800, 11800, 12800,
+    15300, 16300, 17300, 22500, 23500, 24500, 27000, 28000, 29000, 31500, 32500, 33500,
+    36000, 37000, 38000, 40500, 41500, 42500, 50100, 51100, 52100, 54600, 55600, 56600,
+    59100, 60100, 61100, 63600, 64600, 65600, 68100, 69100, 70100, 75300, 79900, 84500,
+    92100, 96700, 101500, 109300, 114100, 118900, 126700, 131500, 136300, 144100, 148900, 153700,
+]
+
+
+def _write_private_json(path, payload):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+        json.dump(payload, stream, ensure_ascii=False, separators=(',', ':'))
+        stream.write('\n')
+    return path
+
+
+def _default_full_game_policies(policies_dir):
+    policies_dir.mkdir(mode=0o700, exist_ok=True)
+    f3 = _write_private_json(policies_dir / 'f3-pve-policy.json', {
+        'enabled': True,
+        'allow_large_f3_grids': True,
+    })
+    f4 = _write_private_json(policies_dir / 'f4-extended-policy.json', {
+        'powerup_kits': {
+            'enabled': True,
+            'max_equipped_slots': 2,
+            'kits': [{'sku': 'kit.powerup.standard', 'bonus': {'bombs': 1, 'blast': 1, 'speed': 1}}],
+        },
+        'booster_tickets': {
+            'enabled': True,
+            'exp_percent': 150,
+            'lucci_percent': 150,
+            'bonus_cap': {'exp': 500, 'lucci': 500},
+            'allowed_rooms': [{'room_group': 'normal', 'mode': 'free', 'maps': ['Forest07', 'Tomb12', 'Village10']}],
+        },
+        'titles': {
+            'enabled': True,
+            'equip_slot': 'title',
+            'notify_on_unlock': True,
+            'unlock_table': [{'title': 'starter', 'condition': 'first_login'}],
+        },
+        'level_rewards': {
+            'enabled': True,
+            'character_milestones': None,
+            'level_up_lucci_table': [{'character': 0, 'level': 2, 'lucci': 500}],
+        },
+        'lucci_vault': {
+            'enabled': True,
+            'base_lucci_cap': 100000,
+            'expansion_step': 50000,
+            'max_expansions': 10,
+            'max_lucci_cap': 1000000,
+        },
+        'record_erasers': {
+            'enabled': True,
+            'allowed_scopes': ['win_loss'],
+            'require_audit': True,
+            'erasers': [{'sku': 'item.record_eraser', 'reset_to': {'win_loss': {'wins': 0, 'losses': 0}}}],
+        },
+        'gift_coupons': {
+            'enabled': True,
+            'giftable_skus': ['item.gift.starter'],
+            'gift_limits': {'max_quantity': 10, 'max_per_window': 20, 'window_seconds': 3600},
+            'coupon_offers': [{'offer': 'welcome', 'valid_for_seconds': 86400,
+                               'grant': {'sku': 'item.gift.starter', 'quantity': 1}}],
+        },
+        'second_password': {
+            'enabled': False,
+            'max_failed_attempts': 5,
+            'failure_window_seconds': 900,
+            'cooldown_seconds': 300,
+        },
+        'upgrades': {
+            'enabled': True,
+            'recipes': [{
+                'family': 'item',
+                'sku': 'item.upgrade.base',
+                'from_level': 1,
+                'to_level': 2,
+                'max_level': 5,
+                'materials': [{'sku': 'item.upgrade.stone', 'quantity': 1}],
+                'lucci_cost': 100,
+                'success_bps': 10000,
+                'on_failure': 'keep',
+                'charge_on_failure': False,
+            }],
+        },
+    })
+    f5 = _write_private_json(policies_dir / 'f5-social-policy.json', {
+        'whisper': True,
+        'guild_chat': True,
+        'megaphone': {
+            'global': True,
+            'channel': True,
+            'cooldown_seconds': 5,
+            'window_seconds': 3600,
+            'quota': 64,
+        },
+        'note_inbox_cap': 100,
+        'couple': True,
+        'plaza_zones': {
+            'square': {'max_occupants': 32, 'seats': 8},
+        },
+    })
+    f6 = _write_private_json(policies_dir / 'f6-events-policy.json', {
+        'schema': 'kre.f6-events-policy.v1',
+        'default_enabled': False,
+        'systems': {
+            name: {
+                'enabled': True,
+                'start_utc': '2020-01-01T00:00:00Z',
+                'end_utc': '2036-01-01T00:00:00Z',
+                'rate_caps': {'per_account_per_hour': 60, 'global_per_minute': 600},
+            }
+            for name in _F6_CORE_SYSTEMS
+        },
+    })
+    f7 = _write_private_json(policies_dir / 'f7-custom-map-policy.json', {
+        'enabled': True,
+        'max_maps_per_owner': 16,
+        'max_payload_bytes': 8192,
+    })
+    return dict(f3=f3, f4=f4, f5=f5, f6=f6, f7=f7)
+
 
 def digest(path):
     value = hashlib.sha256()
@@ -318,7 +450,7 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
             f7_custom_map_policy=None, friends_sandbox_profile=None,
-            friends_shop_ssi1_dir=None):
+            friends_shop_ssi1_dir=None, fxdynmapinfo=None):
     if friends and s1:
         raise ValueError('O1 và S1 dùng hai cấu hình phục vụ riêng')
     if friends_sandbox_profile is not None and (not friends or economy_profile is not None or web_shop_bind is not None):
@@ -393,6 +525,8 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             'session_idle_seconds': primary['session_idle_seconds']
         }
         config['authenticated_relay'].update(bind=relay_addr, advertise=relay_addr)
+    run = state / 'runs' / str(time.time_ns())
+    run.mkdir(mode=0o700, parents=True)
     if friends_sandbox_profile is not None:
         # Rust requires either an external profile or inline economy settings.
         admission.pop('economy_policy', None)
@@ -402,10 +536,38 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
             listener.bind(('127.0.0.1', 0))
             web_shop_bind = f'127.0.0.1:{listener.getsockname()[1]}'
+        admission['emit_f4_shop_20_reply'] = True
+        admission['allow_f4_shop_521_746'] = True
         if friends_shop_ssi1_dir is not None:
+            admission['f4_shop_ssi1_dir'] = str(Path(friends_shop_ssi1_dir).resolve())
+    if scope == 'full-game' and (friends or s1) and admission.get('profile_mode') == 'database_zero':
+        admission['player_full_game_mode'] = True
+        if admission.get('prelogin_tls') is not None and admission.get('patched_949x_names') is True:
+            admission['enable_b4_live_probe'] = True
+        if s1:
+            if economy_profile is None and 'economy_policy' not in admission:
+                admission['persist_matches'] = True
+                admission['economy_policy'] = {
+                    'enabled': True,
+                    'win': {'exp': 100, 'lucci': 100},
+                    'loss': {'exp': 30, 'lucci': 30},
+                    'draw': {'exp': 50, 'lucci': 50},
+                    'grant_on_disconnect_or_left': False,
+                    'level_thresholds': _S1_STANDARD_LEVEL_THRESHOLDS,
+                }
+            emit_lucci_135 = True
+            project_own291_level = True
+            emit_f4_profile_23 = True
             admission['emit_f4_shop_20_reply'] = True
             admission['allow_f4_shop_521_746'] = True
-            admission['f4_shop_ssi1_dir'] = str(Path(friends_shop_ssi1_dir).resolve())
+        if any(p is None for p in (f3_pve_policy, f4_extended_policy, f5_social_policy,
+                                   f6_events_policy, f7_custom_map_policy)):
+            defaults = _default_full_game_policies(run / 'policies')
+            f3_pve_policy = defaults['f3'] if f3_pve_policy is None else f3_pve_policy
+            f4_extended_policy = defaults['f4'] if f4_extended_policy is None else f4_extended_policy
+            f5_social_policy = defaults['f5'] if f5_social_policy is None else f5_social_policy
+            f6_events_policy = defaults['f6'] if f6_events_policy is None else f6_events_policy
+            f7_custom_map_policy = defaults['f7'] if f7_custom_map_policy is None else f7_custom_map_policy
     configure_economy(config, friends=friends, s1=s1, economy_profile=economy_profile,
                       emit_lucci_135=emit_lucci_135, project_own291_level=project_own291_level,
                       emit_f4_profile_23=emit_f4_profile_23,
@@ -413,8 +575,6 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
                       f4_extended_policy=f4_extended_policy, f3_pve_policy=f3_pve_policy,
                       f6_events_policy=f6_events_policy, f5_social_policy=f5_social_policy,
                       f7_custom_map_policy=f7_custom_map_policy)
-    run = state / 'runs' / str(time.time_ns())
-    run.mkdir(mode=0o700, parents=True)
     if cache is not None:
         from kr_pack_config import configure
         from kr_pack_export import F1, G1
@@ -425,7 +585,8 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             maps = opt_in_maps
         if scope == 'full-game':
             configure(config, root, cache, wire, full_maps, scope, unlock_all=unlock_all,
-                      allow_coop_single_team_start=allow_coop_single_team_start)
+                      allow_coop_single_team_start=allow_coop_single_team_start,
+                      fxdynmapinfo=fxdynmapinfo)
         else:
             configure(config, root, cache, wire, maps, scope, unlock_all=friends)
     runtime = run / 'config.json'
@@ -639,14 +800,20 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                     subprocess.run([admin, str(database)], input=json.dumps(request), text=True, check=True,
                                    cwd=root, stdout=subprocess.DEVNULL)
                 friends_shop_dir = None
+                friends_fxdyn = None
                 if friends_sandbox and args.game_dir is not None:
                     for rel_shop in (f'payload/languages/{args.shop_lang}', 'payload/common'):
                         cand_dir = args.game_dir / rel_shop
                         cand_fx = cand_dir / 'fxstock0.ini'
-                        if (os.path.lexists(cand_fx) and not link_or_reparse(cand_fx) and cand_fx.is_file()
+                        if (friends_shop_dir is None and os.path.lexists(cand_fx)
+                                and not link_or_reparse(cand_fx) and cand_fx.is_file()
                                 and not any(link_or_reparse(p) for p in [cand_dir, *cand_dir.parents] if str(p))):
                             friends_shop_dir = cand_dir
-                            break
+                        cand_fxdyn = cand_dir / 'fxdynmapinfo.ssd'
+                        if (friends_fxdyn is None and os.path.lexists(cand_fxdyn)
+                                and not link_or_reparse(cand_fxdyn) and cand_fxdyn.is_file()
+                                and not any(link_or_reparse(p) for p in [cand_dir, *cand_dir.parents] if str(p))):
+                            friends_fxdyn = cand_fxdyn
                 config, out, _ = prepare(root, state, cache, scope, friends=True, opt_in_maps=opt_in_maps,
                                          economy_profile=args.economy_profile,
                                          emit_lucci_135=args.emit_lucci_135,
@@ -661,7 +828,8 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                          f5_social_policy=args.f5_social_policy,
                                          f7_custom_map_policy=args.f7_custom_map_policy,
                                          friends_sandbox_profile=sandbox_profile,
-                                         friends_shop_ssi1_dir=friends_shop_dir)
+                                         friends_shop_ssi1_dir=friends_shop_dir,
+                                         fxdynmapinfo=friends_fxdyn)
                 value = json.loads(config.read_bytes())
                 admission = value['diagnostic_two_lobby']['account_admission']
                 tls = admission['prelogin_tls']

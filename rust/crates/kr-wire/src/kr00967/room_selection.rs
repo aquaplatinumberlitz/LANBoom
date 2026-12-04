@@ -31,25 +31,46 @@ pub const fn is_solo_game_type(game_type: u16) -> bool {
     )
 }
 
-/// Exact measured empty-password branch. Existing callers stay strict.
+/// Exact measured empty-password branch (`character == 5`). Existing callers stay strict.
 pub fn join82_selection(body: &[u8]) -> io::Result<JoinSelection> {
-    let (selection, password) = join82_with_password(body)?;
+    if body.len() != 11 {
+        return Err(io::Error::other("unsupported join82 length"));
+    }
+    let mut tail = &body[6..];
+    let password = super::room_string(&mut tail)?;
     if !password.is_empty() {
         return Err(io::Error::other("passworded join82 requires opt-in"));
     }
-    Ok(selection)
+    if tail.len() != 3 || uint(&tail[..1], Width::U8)? != 1 || uint(&tail[1..], Width::U16)? != 5 {
+        return Err(io::Error::other("unsupported measured join82 suffix"));
+    }
+    Ok(JoinSelection {
+        session: uint(&body[..2], Width::U16)? as u16,
+        room_id: uint(&body[2..6], Width::U32)? as u32,
+    })
 }
 
-/// Candidate password carrier: preserve the measured session/ID and 1/5
-/// suffix, interpreting the intervening length as a typed byte string.
+/// Full `C->S 82` (`0x0082EA8F..0x0082EB75`): `u16 session`, `u32 room_id`,
+/// `room_string password`, `u8 local_player_count` (`1..=2`), followed by
+/// `local_player_count` `u16` character selectors (`0..=255` or `0x1FFF` random).
 pub fn join82_with_password(body: &[u8]) -> io::Result<(JoinSelection, Vec<u8>)> {
     if body.len() < 11 {
         return Err(io::Error::other("unsupported join82 length"));
     }
     let mut tail = &body[6..];
     let password = super::room_string(&mut tail)?;
-    if tail.len() != 3 || uint(&tail[..1], Width::U8)? != 1 || uint(&tail[1..], Width::U16)? != 5 {
+    let Some(first) = tail.get(..1) else {
         return Err(io::Error::other("unsupported measured join82 suffix"));
+    };
+    let local_count = uint(first, Width::U8)? as usize;
+    if !(1..=2).contains(&local_count) || tail.len() != 1 + 2 * local_count {
+        return Err(io::Error::other("unsupported measured join82 suffix"));
+    }
+    for chunk in tail[1..].as_chunks::<2>().0 {
+        let ch = uint(chunk, Width::U16)?;
+        if ch > 255 && ch != 0x1fff {
+            return Err(io::Error::other("unsupported join82 character selector"));
+        }
     }
     Ok((
         JoinSelection {
@@ -219,6 +240,27 @@ mod tests {
             malformed[offset] ^= 1;
             assert!(join82_selection(&malformed).is_err());
         }
+    }
+
+    #[test]
+    fn join82_with_password_accepts_full_game_character_selectors() {
+        for character in [0u64, 1, 5, 28, 255, 0x1fff] {
+            let mut join = JOIN_A[..9].to_vec();
+            join.extend_from_slice(&put(character, Width::U16).unwrap());
+            assert_eq!(
+                join82_with_password(&join).unwrap(),
+                (
+                    JoinSelection {
+                        session: 1,
+                        room_id: 101,
+                    },
+                    Vec::new(),
+                )
+            );
+        }
+        let mut invalid = JOIN_A[..9].to_vec();
+        invalid.extend_from_slice(&put(256, Width::U16).unwrap());
+        assert!(join82_with_password(&invalid).is_err());
     }
     #[test]
     fn successful_reply_projects_the_native_measured_session_and_slot_only() {

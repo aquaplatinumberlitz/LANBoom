@@ -225,7 +225,7 @@ pub struct Validated {
     accounts: Option<account_serving::Active>,
 }
 pub fn load_config(path: &Path) -> io::Result<Validated> {
-    if std::fs::metadata(path)?.len() > 65_536 {
+    if std::fs::metadata(path)?.len() > 8 * 1024 * 1024 {
         return Err(io::Error::other("config too large"));
     }
     let config: Config = serde_json::from_slice(&std::fs::read(path)?).map_err(io::Error::other)?;
@@ -1001,8 +1001,12 @@ async fn local_lobby_connection(
                 && flow.stage == lobby::Stage::Lobby
                 && let Some(channel) = &managed_channel
             {
-                lobby_map_requests += 1;
-                if !packet.payload.is_empty() || lobby_map_requests > 16 {
+                lobby_map_requests = lobby_map_requests.saturating_add(1);
+                let unlimited_maps = profile
+                    .accounts
+                    .as_ref()
+                    .is_some_and(|a| a.player_full_game_mode);
+                if !packet.payload.is_empty() || (!unlimited_maps && lobby_map_requests > 16) {
                     return Err(io::Error::other("managed lobby map request shape/budget"));
                 }
                 let Some(owner) = &mut account else {
