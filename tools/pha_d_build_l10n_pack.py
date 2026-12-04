@@ -24,6 +24,8 @@ if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
 import l10n_949x as codec
+import l10n_ui_linter as ui_linter
+import l10n_v5_sprites as v5_sprites
 import native_pe_wait_compat
 from patch_wine_compare import INPUT_SHA, OUTPUT_SHA, transform
 import player_package as player
@@ -36,15 +38,41 @@ STRING = 'ClientData/ClientString'
 KNOWN_SKIPS = {
     'en': {('FxContents', 'RPG/RPG_IntroDlg_Hero_002', 'not I16 v2'),
            ('FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
-            'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha'),
-           ('fx', 'CustomMap/Btn_ViewBrick_on', 'cần đúng một entry Bắc Mỹ cùng tên, có 0'),
-           ('fx', 'CustomMap/Btn_confirm', 'cần đúng một entry Bắc Mỹ cùng tên, có 0'),
-           ('fx', 'CustomMap/Btn_popup_save', 'cần đúng một entry Bắc Mỹ cùng tên, có 0'),
-           ('fx', 'CustomMap/Popup_Save_cut', 'cần đúng một entry Bắc Mỹ cùng tên, có 0')},
+            'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha')},
     'vi': {('FxContents', 'RPG/RPG_IntroDlg_Hero_004', 'not I16 v2'),
            ('FxContents', 'CAPass/CAPassHome_Back', 'not I16 v2'),
            ('FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
             'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha')},
+}
+EN_POPTAG_SKIP_OVERRIDES = {
+    ('fx', 'CustomMap/Btn_confirm'),
+    ('fx', 'CustomMap/Btn_popup_save'),
+    ('fx', 'CustomMap/Btn_ViewBrick_on'),
+    ('fx', 'CustomMap/Popup_Save_cut'),
+}
+SHOP_CATEGORIES = {
+    'vi': (
+        (0, 0, 'Đề xuất'), (0, 1, 'Đề xuất'), (0, 2, 'Mới'), (0, 3, 'Hot'),
+        (0, 4, 'Gói'), (0, 5, 'VÀNG'), (0, 6, 'Quà'), (0, 7, 'Rút thăm'), (0, 8, 'Tăng tốc'),
+        (1, 0, 'Trò chơi'), (1, 1, 'Tất cả'), (1, 2, 'Chủ phòng'), (1, 3, 'Kim'),
+        (1, 4, 'Chức năng'), (1, 5, 'Câu cá'), (1, 6, 'Cặp đôi'), (1, 7, 'Thú cưng'),
+        (2, 0, 'Nhân vật'), (2, 1, 'Tất cả'), (2, 2, 'Bóng nước'), (2, 3, 'Nhân vật'),
+        (2, 4, 'Mũ'), (2, 5, 'Áo'), (2, 6, 'Mặt'), (2, 7, 'Cánh'), (2, 8, 'Bộ'), (2, 9, 'Hiệu ứng'),
+        (3, 0, 'Trang trí'), (3, 1, 'Tất cả'), (3, 2, 'Nền'), (3, 3, 'Cờ'),
+        (3, 4, 'Sàn'), (3, 5, 'H.ứng'), (3, 6, 'ID'), (3, 7, 'Cấp'), (3, 8, 'Khác'),
+        (6, 0, 'Bộ đồ'), (6, 1, 'Bộ đồ'),
+    ),
+    'en': (
+        (0, 0, 'Featured'), (0, 1, 'Featured'), (0, 2, 'New'), (0, 3, 'Popular'),
+        (0, 4, 'Pack'), (0, 5, 'Lucci'), (0, 6, 'Gift'), (0, 7, 'Gacha'), (0, 8, 'Boost'),
+        (1, 0, 'Game'), (1, 1, 'All'), (1, 2, 'Host'), (1, 3, 'Needle'),
+        (1, 4, 'Utility'), (1, 5, 'Fishing'), (1, 6, 'Couple'), (1, 7, 'Pet'),
+        (2, 0, 'Avatar'), (2, 1, 'All'), (2, 2, 'Balloon'), (2, 3, 'Char'),
+        (2, 4, 'Hat'), (2, 5, 'Outfit'), (2, 6, 'Face'), (2, 7, 'Wings'), (2, 8, 'Set'), (2, 9, 'Effect'),
+        (3, 0, 'Deco'), (3, 1, 'All'), (3, 2, 'BG'), (3, 3, 'Flag'),
+        (3, 4, 'Floor'), (3, 5, 'FX'), (3, 6, 'ID'), (3, 7, 'Rank'), (3, 8, 'Bonus'),
+        (6, 0, 'Sets'), (6, 1, 'Sets'),
+    ),
 }
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
 RESULT_ENTRY = 'Game/ResultImg'
@@ -108,25 +136,80 @@ def pin(path):
     return dict(path=str(path), bytes=path.stat().st_size, sha256=player.digest(path))
 
 
-def prepare_catalogs(source, scratch):
+def write_shop_categories_ini(path, lang):
+    lines = [f'# Localized Shop categories ({lang}, 949x hex)']
+    for cat_id, sub_id, label in SHOP_CATEGORIES[lang]:
+        lines.append(f'{cat_id}\t{sub_id}\t{codec.encode(label).hex()}')
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def prepare_images_review(source_csv, scratch):
+    dst = scratch / 'images_review_v5.csv'
+    with source_csv.open(encoding='utf-8-sig', newline='') as stream:
+        reader = csv.DictReader(stream)
+        fields = list(reader.fieldnames)
+        rows = list(reader)
+    for row in rows:
+        if (row['pack'], row['entry']) in EN_POPTAG_SKIP_OVERRIDES:
+            row['status_en'] = 'custom_v5'
+    with dst.open('x', encoding='utf-8', newline='') as out:
+        writer = csv.DictWriter(out, fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return dst
+
+
+def run_l10n_build(polish_tools, extra_keys, argv):
+    runner = (
+        'import json, sys; '
+        f'sys.path.insert(0, {str(polish_tools)!r}); '
+        'import l10n_build; '
+        f'l10n_build.EXTRA_KEYS.update(json.loads({json.dumps(extra_keys)!r})); '
+        f'sys.argv = [{str(polish_tools / "l10n_build.py")!r}] + {[str(a) for a in argv]!r}; '
+        'l10n_build.main()'
+    )
+    python('-c', runner)
+
+
+def prepare_catalogs(source, scratch, overrides=None):
     paths = {}
     stats = {}
     for lang, name in CATALOGS.items():
         path = source / name
-        with path.open(encoding='utf-8', newline='') as stream:
+        with path.open(encoding='utf-8-sig', newline='') as stream:
             reader = csv.DictReader(stream)
             field = 'status' if lang == 'vi' else 'en_status'
+            fields = list(reader.fieldnames)
+            if lang == 'vi' and 'vi_status' not in fields:
+                fields.append('vi_status')
             rows = list(reader)
+            lang_ov = (overrides or {}).get(lang, {})
+            for row in rows:
+                if lang == 'vi':
+                    row['vi_status'] = row['status']
+                if row['id'] in lang_ov:
+                    row[lang] = lang_ov[row['id']]
+                    row[field] = 'translated' if lang == 'vi' else 'manual'
+                    if lang == 'vi':
+                        row['vi_status'] = 'translated'
+            for ex in (overrides or {}).get('exe_literal_rows', ()):
+                extra_row = {k: '' for k in fields}
+                extra_row['id'] = ex['id']
+                extra_row['ko'] = ex['ko']
+                extra_row[lang] = ex[lang]
+                extra_row[field] = 'translated' if lang == 'vi' else 'manual'
+                if lang == 'vi':
+                    extra_row['vi_status'] = 'translated'
+                rows.append(extra_row)
             counts = Counter(row[field] for row in rows)
-            stats[lang] = dict(rows=len(rows), statuses=dict(sorted(counts.items())),
-                               sha256=player.digest(path))
-            if lang == 'vi':
-                # The EXE literal builder reads the bilingual schema's vi_status.
+            if lang == 'vi' or overrides is not None:
                 path = scratch / name
                 with path.open('x', encoding='utf-8', newline='') as out:
-                    writer = csv.DictWriter(out, [*reader.fieldnames, 'vi_status'])
+                    writer = csv.DictWriter(out, fields)
                     writer.writeheader()
-                    writer.writerows(row | {'vi_status': row['status']} for row in rows)
+                    writer.writerows(rows)
+            stats[lang] = dict(rows=len(rows), statuses=dict(sorted(counts.items())),
+                               sha256=player.digest(path))
         paths[lang] = path
     return paths, stats
 
@@ -282,6 +365,24 @@ art.fix_vi_background(vn, out)
             atlas = render_result_atlas(originals[sub], size, cells[sub], RESULT_LABELS[lang][sub],
                                         fonts.__getitem__)
             atlas.save(target / f'{sub}.png')
+    v5_out = scratch / 'v5-sprites'
+    v5_sprites.build_all(
+        kr, v5_out, idf, i16,
+        image_dirs={lang: scratch / f'image-dir-{lang}' for lang in LANGS},
+        vn_root=vn,
+    )
+    for lang in LANGS:
+        src_root = v5_out / lang
+        dst_root = scratch / f'image-dir-{lang}'
+        v5_count = 0
+        for f in sorted(src_root.rglob('*')):
+            if not f.is_file():
+                continue
+            dest = dst_root / f.relative_to(src_root)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, dest)
+            v5_count += 1
+        images[lang]['v5_overlaid_files'] = v5_count
     return images
 
 
@@ -606,7 +707,7 @@ def build_exes(pe, catalogs, scratch, result, approved):
         digest = hashlib.sha256(image).hexdigest()
         literals = patch['exe_literals']
         if digest != patch['exe_sha256'] or (len(literals['strings']), literals['operands_patched']) != (
-                (39, 44) if lang in LANGS else (0, 0)):
+                (41, 46) if lang in LANGS else (0, 0)):
             raise ValueError(f'Bản vá exe không đúng số chuỗi hoặc hash: {lang}')
         image, wait_sha = compatible_exe(image, lang, shared)
         target = result / 'exe' / lang / 'CA.exe'
@@ -703,10 +804,12 @@ def build(out, local, kr, polish, art, vn):
         raise ValueError('Cần hơn 150 GB trống trước khi dựng pack')
     require_revision(polish, POLISH_REF)
     require_revision(art, ART_REF)
-    print('Kiểm catalog và codec 949x', flush=True)
+    print('Kiểm catalog, UI linter và codec 949x', flush=True)
     validation = python(polish / 'tools/l10n_validate.py').splitlines()[-1]
     if validation != '0 errors':
         raise ValueError('Catalog chưa qua kiểm')
+    if ui_linter.lint(polish / 'l10n') != 0:
+        raise ValueError('UI linter phát hiện lỗi tràn khung hoặc giãn chữ')
     python(TOOLS / 'l10n_949x.py', 'selftest')
     sys.path.insert(0, str(polish / 'tools'))
     previous_bytecode = sys.dont_write_bytecode
@@ -725,19 +828,25 @@ def build(out, local, kr, polish, art, vn):
         scratch = Path(path)
         result = scratch / 'result'
         result.mkdir()
-        catalogs, text = prepare_catalogs(polish / 'l10n', scratch)
+        overrides = read_json(TOOLS / 'l10n_v5_overrides.json')
+        extra_keys = overrides.get('extra_keys', {})
+        catalogs, text = prepare_catalogs(polish / 'l10n', scratch, overrides=overrides)
+        images_review = prepare_images_review(polish / 'l10n/images_review.csv', scratch)
         print('Ghép lớp sprite dự phòng và ảnh bàn giao', flush=True)
         images = render_images(polish, art, kr, vn, scratch, idf, i16)
         for lang in LANGS:
             print(f'Dựng UTF-8 và chuyển sang 949x: {lang}', flush=True)
             utf8 = scratch / f'utf8-{lang}'
             converted = scratch / f'949x-{lang}'
-            python(polish / 'tools/l10n_build.py', '--kr', kr, '--vn', vn,
-                   '--lang', lang, '--encoding', 'utf-8', '--catalog', catalogs[lang],
-                   '--images', polish / 'l10n/images_review.csv',
-                   '--en', polish / 'l10n/.cache/poptag-client',
-                   '--allow-shape-change',
-                   '--image-dir', scratch / f'image-dir-{lang}', '--out', utf8)
+            run_l10n_build(
+                polish / 'tools', extra_keys,
+                ['--kr', kr, '--vn', vn,
+                 '--lang', lang, '--encoding', 'utf-8', '--catalog', catalogs[lang],
+                 '--images', images_review,
+                 '--en', polish / 'l10n/.cache/poptag-client',
+                 '--allow-shape-change',
+                 '--image-dir', scratch / f'image-dir-{lang}', '--out', utf8],
+            )
             build_report = read_json(utf8 / 'build-report.json')
             stats = build_report['images']
             skips = {(r['pack'], r['entry'], r['reason']) for r in stats['reasons']}
@@ -751,6 +860,8 @@ def build(out, local, kr, polish, art, vn):
             for item in converted.iterdir():
                 if item.suffix in {'.ssd', '.ini', '.bik', '.json'}:
                     item.replace(data / item.name)
+            shutil.copyfile(kr / 'packagemap.ini', data / 'packagemap.ini')
+            write_shop_categories_ini(data / 'shop_categories.ini', lang)
 
         print('Nối pack và kiểm lại index, sprite, chuỗi UI', flush=True)
         shared = result / 'shared'
@@ -777,7 +888,7 @@ def build(out, local, kr, polish, art, vn):
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload')
-        summary = dict(schema='kre-pha-d-d4-l10n-pack-v4', task='p488', source='emu_choice',
+        summary = dict(schema='kre-pha-d-e7-l10n-pack-v5', task='p492', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,

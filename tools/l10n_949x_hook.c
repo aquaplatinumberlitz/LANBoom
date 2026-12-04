@@ -127,6 +127,12 @@ peek_t orig_peeka, peekw;
 typedef int(__attribute__((stdcall)) * translate_t)(msg_t *);
 static translate_t translate;
 imm_t orig_imma, orig_immw;
+#ifdef L10N_MSGBOXW
+typedef int(__attribute__((stdcall)) * msgboxa_t)(void *, const char *, const char *, unsigned);
+typedef int(__attribute__((stdcall)) * msgboxw_t)(void *, const u16 *, const u16 *, unsigned);
+msgboxa_t orig_msgboxa;
+msgboxw_t orig_msgboxw;
+#endif
 static u16 inj_char;
 static int inj_active;
 
@@ -216,6 +222,23 @@ __attribute__((stdcall)) long hook_imma(void *himc, unsigned index, void *buf, u
     for (int i = 0; i < n; i++) ((char *)buf)[i] = b[i];
     return n;
 }
+
+#ifdef L10N_MSGBOXW
+__attribute__((stdcall)) int hook_messageboxa(void *hwnd, const char *text, const char *cap, unsigned utype) {
+    u16 wtext[1024], wcap[256];
+    const u16 *wt = 0, *wc = 0;
+    if (!orig_msgboxw) return orig_msgboxa(hwnd, text, cap, utype);
+    if (text) {
+        if (hook_mb2wc(949, 0, text, -1, wtext, 1024) <= 0) return orig_msgboxa(hwnd, text, cap, utype);
+        wt = wtext;
+    }
+    if (cap) {
+        if (hook_mb2wc(949, 0, cap, -1, wcap, 256) <= 0) return orig_msgboxa(hwnd, text, cap, utype);
+        wc = wcap;
+    }
+    return orig_msgboxw(hwnd, wt, wc, utype);
+}
+#endif
 
 #ifdef L10N_TRACE
 /* Bản chẩn đoán: bọc wndproc của lớp cửa sổ để ghi cả message gửi thẳng (SendMessage), như WM_IME_*. */
@@ -325,12 +348,19 @@ void l10n_init(void) {
     translate = (translate_t) * (void **)IAT_TRANSLATEMESSAGE;
     orig_imma = (imm_t) * (void **)IAT_IMMGETCOMPOSITIONSTRINGA;
     orig_immw = (imm_t) * (void **)IAT_IMMGETCOMPOSITIONSTRINGW;
+#ifdef L10N_MSGBOXW
+    orig_msgboxa = (msgboxa_t) * (void **)IAT_MESSAGEBOXA;
+    orig_msgboxw = (msgboxw_t) * (void **)IAT_MESSAGEBOXW;
+#endif
     peekw = user32 ? (peek_t)((gpa_t) * (void **)IAT_GETPROCADDRESS)(user32, "PeekMessageW") : 0;
     *SLOT_MB2WC = (void *)hook_mb2wc;
     *SLOT_WC2MB = (void *)hook_wc2mb;
     *(void **)IAT_PEEKMESSAGEA = (void *)hook_peeka;
     *(void **)IAT_IMMGETCOMPOSITIONSTRINGA = (void *)hook_imma;
     *(void **)IAT_IMMGETCOMPOSITIONSTRINGW = (void *)hook_immw;
+#ifdef L10N_MSGBOXW
+    *(void **)IAT_MESSAGEBOXA = (void *)hook_messageboxa;
+#endif
     l10n_stats[3] = 0x39343978; /* "x949": dấu đã cài */
 #ifdef L10N_TRACE
     {

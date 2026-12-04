@@ -231,6 +231,16 @@ fn shop_ssi1_dir_requires_shop_521_746_and_validates_files() {
     )
     .unwrap();
     fs::write(ssi1_dir.join("packagemap.ini"), synthetic_ssi1(&[0, 0, 0])).unwrap();
+    fs::write(
+        ssi1_dir.join("shop_categories.ini"),
+        "# localized categories\n0\t0\t4665617475726564\n0\t1\t4665617475726564\n",
+    )
+    .unwrap();
+    assert!(cfg.validate().is_ok());
+
+    fs::write(ssi1_dir.join("shop_categories.ini"), "0\t0\tzz\n").unwrap();
+    assert!(cfg.validate().is_err());
+    fs::remove_file(ssi1_dir.join("shop_categories.ini")).unwrap();
     assert!(cfg.validate().is_ok());
 
     let mut corrupt = synthetic_ssi1(&[0, 1, 0, 0, 0]);

@@ -1,0 +1,80 @@
+{
+  "schema": "kre-e7-l10n-pack-v5-release-v3",
+  "task": "p492",
+  "status": "confirmed",
+  "version": "v1.0.0-e7",
+  "pack": {
+    "name": "pha-d-l10n-pack-v5",
+    "schema": "kre-pha-d-e7-l10n-pack-v5",
+    "summary_sha256": "08da8560a3a3d5daa8c3df04d0f46d0f95fcb8356befdc015c8eef05fe077afb",
+    "player_manifest_sha256": "0d6b7012d9015535f797f54096b869d10ce63213030a34f3dde295b23abebf4a",
+    "ui_linter_status": "pass",
+    "catalog_items_updated": 121,
+    "shop_categories_count": 38,
+    "sprites": {
+      "vi_v5_overlaid": 41,
+      "en_v5_overlaid": 29,
+      "vi_replaced": 1287,
+      "en_replaced": 1274,
+      "vi_skipped": 3,
+      "en_skipped": 2
+    },
+    "exe": {
+      "literals_patched": 41,
+      "operands_patched": 46,
+      "messageboxw_hook_langs": ["vi", "en"],
+      "sha256": {
+        "vi": "87867ac13789ee0085519e18dbc4d2015bdbc5725cd2376a3e91552665d99a07",
+        "en": "bc453443de4a1f9ad52fd26217ffabe4fc9990c7d80a0e848709b7b816d9af16",
+        "ko": "1ffc7e04e175f3c0c5afe1377891b2bc75c752bf40b9d7daf0defa2087bb1d29"
+      }
+    }
+  },
+  "release_bundle": {
+    "name": "release-bundle-v3",
+    "schema": "kre-release-bundle-v2",
+    "artifacts": [
+      {
+        "filename": "LANBoom-Windows-Setup.zip",
+        "platform": "windows",
+        "role": "player-server-setup",
+        "bytes": 1195023645,
+        "sha256": "93f99ce5f0cf9d2726e5f42a4d8ac2ac69601166444efb66984382d8b889a74b"
+      },
+      {
+        "filename": "LANBoom-Linux.tar.gz",
+        "platform": "linux",
+        "role": "player",
+        "bytes": 1214411639,
+        "sha256": "977582a174a5a621f3097b52cfbc206e747485d7ec73528170de6a4ccceb6a49"
+      },
+      {
+        "filename": "BoomServer-Linux.tar.gz",
+        "platform": "linux",
+        "role": "server",
+        "bytes": 35556179,
+        "sha256": "41a27645ca1788592752c9a801208c19a5a741059655f3ea175032af0b3276cc"
+      }
+    ],
+    "release_manifest_bytes": 756,
+    "release_manifest_sha256": "6787086bea6b38fc69e25c44be30f07a1c64456fa476b95aeb5e821800263504",
+    "sha256sums_bytes": 269,
+    "sha256sums_sha256": "516f56350e236195d125e4ad6f46818185ec98ec7f7b9b8da18fd046593c2888",
+    "setup_exe_bytes": 20597910,
+    "setup_exe_sha256": "c62789c033dd071e314345e43a06b00d45bf055c893e2bd1b909a591e6e4e4d1",
+    "verify_release_dir": "passed",
+    "verify_dry_fixture": "passed",
+    "prepare_friends_shop_langs_verified": ["vi", "en", "ko"]
+  },
+  "wine_visual_verify": {
+    "run_id": "p492-v5-visual-verify",
+    "screens_verified": 25,
+    "languages": ["vi", "en"],
+    "lobby_return_opcode67_ok": true,
+    "shop_categories_localized": true,
+    "messagebox_utf16_ok": true,
+    "unexpected_disconnects": 0,
+    "crashes": 0,
+    "scratch_deleted_bytes": 45265830404
+  }
+}

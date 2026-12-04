@@ -1,0 +1,118 @@
+{
+  "schema": "boom-l10n-v5-overrides-v1",
+  "description": "UI/UX polish & remaining P0 L10n text overrides for pha-d-l10n-pack-v5 (VI + EN)",
+  "vi": {
+    "MPText03": "Cấp",
+    "PRELEVEL": "Cấp",
+    "RPGMPInfoLevel": "Cấp",
+    "LucciDonation_HeaderLucci": "VÀNG",
+    "RPGMPInfoLucci": "VÀNG",
+    "NewShop_Lucci": "VÀNG",
+    "NewShop_CaPoint": "CP",
+    "RPGQuestRewardLucci": "VÀNG",
+    "RPGResultDamage": "Sát thương:",
+    "NMOptionDlgNickName": "Biệt danh",
+    "MagicMarket_TabMake": "Chế tạo",
+    "MagicMarket_TabSynthesis": "Tổng hợp",
+    "RPGMPInfoHP": "Thể lực",
+    "RPGItemUpgradeNormalTab": "Cường hóa thường",
+    "q:WorldCup2010_Lucci03": " X 5.000 VÀNG tổng cộng ",
+    "PREDIFFICULTY": "Khó",
+    "PREDIFF": "Hot",
+    "MPProfileSlot00": "Giới thiệu",
+    "SubMyInfo00": "Hồ sơ",
+    "SubMyInfo01": "Cặp đôi",
+    "SubMyInfo05": "Danh hiệu",
+    "SubMyInfo06": "Cao thủ Boom",
+    "TotalWinRate": "Tỉ lệ thắng: %.1f%% [Xem hết]",
+    "RecentWinRate": "Gần đây: %.1f%% [Xem hết]",
+    "SubMyGuild02": "Thành viên",
+    "GuildUserAdmin": "Quản lý hội",
+    "OptionDlgDenyExchange": "Chặn trao đổi",
+    "FindGuildOrder1": "Số thành viên",
+    "LastConnDay": "Lần đăng nhập",
+    "CreateDlgGameTypeAll": "Tất cả",
+    "CreateDlgGameTypeDefault": "Cơ bản",
+    "CreateDlgGameTypeNpcBattle": "Quái vật",
+    "MapPlayer": "Số người",
+    "NewShop_SortByHot": "Phổ biến",
+    "NewShop_SortDefault": "Phổ biến",
+    "NewShop_SortCashDesc": "Giá XU",
+    "NewShop_SortPriceDesc": "Giá XU",
+    "NewShop_SortLucciDesc": "Giá VÀNG",
+    "NewShop_SortPriceAsc": "Giá VÀNG"
+  },
+  "en": {
+    "NewShop_CaPoint": "CP",
+    "PREDIFFICULTY": "Diff.",
+    "PREDIFF": "Pop.",
+    "TotalWinRate": "Win Rate: %.1f%% [View All]",
+    "RecentWinRate": "Recent: %.1f%% [View All]",
+    "MapPlayer": "Players",
+    "BookMark": "Favs",
+    "NewShop_SortByHot": "Popular",
+    "NewShop_SortDefault": "Popular",
+    "NewShop_SortCashDesc": "Cash",
+    "NewShop_SortPriceDesc": "Cash",
+    "NewShop_SortLucciDesc": "Lucci",
+    "NewShop_SortPriceAsc": "Lucci",
+    "CreateDlgModeManner": "Fair",
+    "GuildUserAdmin": "Manage Guild"
+  },
+  "exe_literal_rows": [
+    {
+      "id": "exe:kr-full.exe:0x1539690",
+      "ko": "모두",
+      "vi": "Tất cả",
+      "en": "All"
+    },
+    {
+      "id": "exe:kr-full.exe:0x1539698",
+      "ko": "신규",
+      "vi": "Mới",
+      "en": "New"
+    }
+  ],
+  "extra_keys": {
+    "ThemeDefault": {
+      "vi": "Bản đồ tiêu chuẩn.",
+      "en": "Standard battle map."
+    },
+    "Pet_Say_InGame_001_04_00": {
+      "vi": "Cố lên nào, sắp thắng rồi!",
+      "en": "Keep going, we've got this!"
+    },
+    "Pet_Say_InGame_001_04_01": {
+      "vi": "Đặt bóng nước chuẩn lắm!",
+      "en": "Nice water balloon placement!"
+    },
+    "Pet_Say_InGame_001_04_02": {
+      "vi": "Nhanh tay lên nha!",
+      "en": "Quick, move fast!"
+    },
+    "Pet_Say_InGame_001_05_00": {
+      "vi": "Tuyệt vời! Thắng gọn luôn!",
+      "en": "Awesome! Clean victory!"
+    },
+    "Pet_Say_InGame_001_05_01": {
+      "vi": "Chơi hay quá bạn ơi!",
+      "en": "Great match!"
+    },
+    "Pet_Say_InGame_001_05_02": {
+      "vi": "Tiếp tục phát huy nha!",
+      "en": "Let's keep this streak going!"
+    },
+    "Pet_Say_Prepare_001_0_00": {
+      "vi": "Cho mình ăn đi mà! Đói quá!",
+      "en": "Feed me! I'm hungry!"
+    },
+    "Pet_Say_Prepare_001_1_00": {
+      "vi": "Thương mình thì cho mình ăn đi nào!",
+      "en": "If you love me, fill my bowl!"
+    },
+    "Pet_Say_Prepare_001_2_00": {
+      "vi": "Hôm nay chiến hết mình nha!",
+      "en": "Ready to win today!"
+    }
+  }
+}

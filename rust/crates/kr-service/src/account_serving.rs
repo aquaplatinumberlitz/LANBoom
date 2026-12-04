@@ -246,9 +246,63 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) lucci_prices: std::collections::HashMap<u32, u32>,
     pub(crate) item_ids_by_key: std::collections::HashMap<u32, u32>,
     pub(crate) sys_item_51_packets: Vec<Vec<u8>>,
+    pub(crate) shop_categories_675_wire: Option<Vec<u8>>,
 }
 
 impl LoadedShopSsi1Catalog {
+    #[cfg_attr(test, allow(dead_code))]
+    fn read_shop_categories_675(path: &Path) -> io::Result<Option<Vec<u8>>> {
+        let meta = match fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > 16 * 1024 {
+            return Err(io::Error::other("invalid shop_categories.tsv"));
+        }
+        let text = fs::read_to_string(path)?;
+        let mut owned: Vec<(u32, u32, Vec<u8>)> = Vec::new();
+        for raw_line in text.lines() {
+            let line = raw_line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut parts = line.split('\t');
+            let cat_id: u32 = parts
+                .next()
+                .ok_or_else(|| io::Error::other("shop_categories.tsv missing cat_id"))?
+                .parse()
+                .map_err(|_| io::Error::other("shop_categories.tsv invalid cat_id"))?;
+            let sub_id: u32 = parts
+                .next()
+                .ok_or_else(|| io::Error::other("shop_categories.tsv missing sub_id"))?
+                .parse()
+                .map_err(|_| io::Error::other("shop_categories.tsv invalid sub_id"))?;
+            let hex_str = parts
+                .next()
+                .ok_or_else(|| io::Error::other("shop_categories.tsv missing hex"))?;
+            if hex_str.len() % 2 != 0 || parts.next().is_some() {
+                return Err(io::Error::other("shop_categories.tsv invalid hex field"));
+            }
+            let mut bytes = Vec::with_capacity(hex_str.len() / 2);
+            for chunk in hex_str.as_bytes().as_chunks::<2>().0 {
+                let s = std::str::from_utf8(chunk)
+                    .map_err(|_| io::Error::other("shop_categories.tsv non-utf8 hex"))?;
+                let b = u8::from_str_radix(s, 16)
+                    .map_err(|_| io::Error::other("shop_categories.tsv invalid hex byte"))?;
+                bytes.push(b);
+            }
+            owned.push((cat_id, sub_id, bytes));
+        }
+        if owned.is_empty() {
+            return Ok(None);
+        }
+        let refs: Vec<(u32, u32, &[u8])> = owned
+            .iter()
+            .map(|(c, s, b)| (*c, *s, b.as_slice()))
+            .collect();
+        kr_wire::kr00967::f4_shop_mypage::encode_shop_categories_675(&refs).map(Some)
+    }
     #[cfg_attr(test, allow(dead_code))]
     fn read_regular_ssi1(
         path: &Path,
@@ -358,6 +412,11 @@ impl LoadedShopSsi1Catalog {
         if let Some(stream) = &product {
             encode_shop_product_406(&stream.stream_bytes)?;
         }
+        let shop_categories_675_wire =
+            match Self::read_shop_categories_675(&dir.join("shop_categories.ini"))? {
+                Some(wire) => Some(wire),
+                None => Self::read_shop_categories_675(&dir.join("shop_categories.tsv"))?,
+            };
         Ok(Self {
             fxstock_parts,
             packagemap,
@@ -366,6 +425,7 @@ impl LoadedShopSsi1Catalog {
             lucci_prices,
             item_ids_by_key,
             sys_item_51_packets,
+            shop_categories_675_wire,
         })
     }
 
@@ -392,6 +452,10 @@ impl LoadedShopSsi1Catalog {
 
     pub(crate) fn sys_item_51_packets(&self) -> &[Vec<u8>] {
         &self.sys_item_51_packets
+    }
+
+    pub(crate) fn shop_categories_675_wire(&self) -> Option<&[u8]> {
+        self.shop_categories_675_wire.as_deref()
     }
 
     pub(crate) fn packagemap_checksum(&self) -> Option<u32> {

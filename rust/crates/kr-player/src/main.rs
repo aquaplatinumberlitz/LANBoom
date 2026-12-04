@@ -1056,6 +1056,7 @@ impl Player {
                     self.starting = true;
                     self.friends_notice = None;
                     let name = self.friends_name.clone();
+                    let shop_lang = self.language.id();
                     #[cfg(windows)]
                     let firewall = if !config.state.join("firewall-asked").exists() {
                         let _ = fs::write(config.state.join("firewall-asked"), []);
@@ -1066,7 +1067,7 @@ impl Player {
                     let host = Task::perform(
                         async move {
                             let state = config.state.clone();
-                            friends::host(config, name)
+                            friends::host(config, name, shop_lang)
                                 .await
                                 .inspect(|_| diag::record(&state, "o1_host_ok", "ready"))
                                 .inspect_err(|err| {

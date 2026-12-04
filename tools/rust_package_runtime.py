@@ -317,7 +317,8 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             emit_f4_profile_23: bool = False, allow_coop_single_team_start: bool | None = None,
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
-            f7_custom_map_policy=None, friends_sandbox_profile=None):
+            f7_custom_map_policy=None, friends_sandbox_profile=None,
+            friends_shop_ssi1_dir=None):
     if friends and s1:
         raise ValueError('O1 và S1 dùng hai cấu hình phục vụ riêng')
     if friends_sandbox_profile is not None and (not friends or economy_profile is not None or web_shop_bind is not None):
@@ -401,6 +402,10 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
             listener.bind(('127.0.0.1', 0))
             web_shop_bind = f'127.0.0.1:{listener.getsockname()[1]}'
+        if friends_shop_ssi1_dir is not None:
+            admission['emit_f4_shop_20_reply'] = True
+            admission['allow_f4_shop_521_746'] = True
+            admission['f4_shop_ssi1_dir'] = str(Path(friends_shop_ssi1_dir).resolve())
     configure_economy(config, friends=friends, s1=s1, economy_profile=economy_profile,
                       emit_lucci_135=emit_lucci_135, project_own291_level=project_own291_level,
                       emit_f4_profile_23=emit_f4_profile_23,
@@ -478,6 +483,8 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
     parser.add_argument('--f3-map', dest='f3_maps', action='append',
                         help='Tên map F3 opt-in; lặp lại hoặc dùng danh sách f3_maps trong manifest')
     parser.add_argument('--player-manifest-sha256', help='Pin manifest gói người chơi, chỉ dùng với O1')
+    parser.add_argument('--shop-lang', choices=('vi', 'en', 'ko'), default='vi',
+                        help='Ngôn ngữ danh mục Siêu thị nội bộ khi chạy prepare-friends')
     parser.add_argument('--economy-profile', type=Path, help='File JSON profile kinh tế F4 tuỳ chọn')
     parser.add_argument('--emit-lucci-135', action='store_true', help='Bật phát S->C 135 sau own291 và 175')
     parser.add_argument('--project-own291-level', action='store_true', help='Chiếu level hồ sơ vào S->C 291 (own291)')
@@ -631,6 +638,15 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                     request = dict(actor='friends-init', reason='Local friends room', command=dict(op='init'))
                     subprocess.run([admin, str(database)], input=json.dumps(request), text=True, check=True,
                                    cwd=root, stdout=subprocess.DEVNULL)
+                friends_shop_dir = None
+                if friends_sandbox and args.game_dir is not None:
+                    for rel_shop in (f'payload/languages/{args.shop_lang}', 'payload/common'):
+                        cand_dir = args.game_dir / rel_shop
+                        cand_fx = cand_dir / 'fxstock0.ini'
+                        if (os.path.lexists(cand_fx) and not link_or_reparse(cand_fx) and cand_fx.is_file()
+                                and not any(link_or_reparse(p) for p in [cand_dir, *cand_dir.parents] if str(p))):
+                            friends_shop_dir = cand_dir
+                            break
                 config, out, _ = prepare(root, state, cache, scope, friends=True, opt_in_maps=opt_in_maps,
                                          economy_profile=args.economy_profile,
                                          emit_lucci_135=args.emit_lucci_135,
@@ -644,7 +660,8 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                          f6_events_policy=args.f6_events_policy,
                                          f5_social_policy=args.f5_social_policy,
                                          f7_custom_map_policy=args.f7_custom_map_policy,
-                                         friends_sandbox_profile=sandbox_profile)
+                                         friends_sandbox_profile=sandbox_profile,
+                                         friends_shop_ssi1_dir=friends_shop_dir)
                 value = json.loads(config.read_bytes())
                 admission = value['diagnostic_two_lobby']['account_admission']
                 tls = admission['prelogin_tls']
