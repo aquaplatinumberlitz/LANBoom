@@ -524,6 +524,16 @@ pub struct Batch {
     pub abort_return_complete: Option<(Membership, u64)>,
     pub departure_complete: Option<(Membership, Membership, u64)>,
 }
+pub(crate) struct CustomMapRoomSelection<'a> {
+    pub code: u16,
+    pub table_index: u32,
+    pub width: u16,
+    pub height: u16,
+    pub spawn_count: usize,
+    pub block_cells: &'a [(u8, u8)],
+    pub broadcast_117: bool,
+}
+
 pub struct Runtime {
     maps: Option<Arc<crate::map_profile::Catalog>>,
     f2_modes: Option<F2Modes>,
@@ -1311,6 +1321,21 @@ pub(crate) fn full_idle_roster(shared: &Shared, local_count: usize) -> io::Resul
     let runtime = shared.lock().map_err(|_| err("room unavailable"))?;
     Ok(runtime.model.phase == Phase::Idle && !runtime.has_vacancy(local_count))
 }
+pub(crate) type CustomMapReadyAndIndices =
+    (Option<Vec<u8>>, wire::custom_map::CustomMapTableIndices);
+
+pub(crate) fn install_custom_map_table238(
+    shared: &Shared,
+    ready241_body: Option<&[u8]>,
+) -> io::Result<CustomMapReadyAndIndices> {
+    let mut runtime = shared.lock().map_err(|_| err("room unavailable"))?;
+    let current = runtime.body(Template::Table238).to_vec();
+    let (updated_table, updated_ready, indices) =
+        wire::custom_map::append_custom_map_table238(&current, ready241_body)?;
+    runtime.bodies.insert(Template::Table238, updated_table);
+    Ok((updated_ready, indices))
+}
+
 pub(crate) fn map_table_source(shared: &Shared) -> io::Result<Reply> {
     let runtime = shared
         .lock()
@@ -1565,6 +1590,13 @@ impl Runtime {
         Ok(members)
     }
     fn admission_capacity(&self) -> usize {
+        if let Some(spawns) = self.model.custom_map_spawns {
+            return self
+                .model
+                .capacity()
+                .min(spawns)
+                .min(self.model.capacity() - usize::from(self.model.waiting.ai_slot.is_some()));
+        }
         self.maps
             .as_ref()
             .map_or(self.model.capacity(), |maps| {
@@ -1576,7 +1608,7 @@ impl Runtime {
     }
 
     fn bomb_cancellation_cells(&self) -> Option<&rules::BombCancellationCells> {
-        if !self.rules.map_bomb_cancellation {
+        if !self.rules.map_bomb_cancellation || self.selected_map == usize::MAX {
             return None;
         }
         self.maps.as_ref()?.choices[self.selected_map]
@@ -1608,6 +1640,22 @@ impl Runtime {
             .ok_or_else(|| err("missing/current room membership"))
     }
     fn body_opt(&self, key: Template) -> Option<&[u8]> {
+        if self.selected_map == usize::MAX {
+            return self
+                .bodies
+                .get(&key)
+                .or_else(|| {
+                    self.managed_round
+                        .as_ref()
+                        .and_then(|profile| profile.bodies.get(&key))
+                })
+                .or_else(|| {
+                    self.maps
+                        .as_ref()
+                        .and_then(|maps| maps.choices.first()?.bodies.get(&key))
+                })
+                .map(Vec::as_slice);
+        }
         self.maps
             .as_ref()
             .and_then(|maps| maps.choices[self.selected_map].bodies.get(&key))
@@ -1634,6 +1682,9 @@ impl Runtime {
         Ok(())
     }
     fn check_start_dispatch(&self, team: wire::RoomTeamSelector) -> Result<(), &'static str> {
+        if self.selected_map == usize::MAX {
+            return Ok(());
+        }
         let Some(f2) = &self.f2_modes else {
             return Ok(());
         };
@@ -3206,6 +3257,7 @@ impl Session {
                     None => Ok(None),
                 }
             }
+            117 => Ok(Some(r.reply(Template::Map117, None))),
             _ => Ok(Some(reply.clone())),
         }
     }
@@ -3431,6 +3483,108 @@ impl Session {
             .expect("current member")
             .pet = pet;
         Ok(())
+    }
+
+    pub(crate) fn select_custom_map(&self, sel: CustomMapRoomSelection<'_>) -> io::Result<()> {
+        let CustomMapRoomSelection {
+            code,
+            table_index,
+            width,
+            height,
+            spawn_count,
+            block_cells,
+            broadcast_117,
+        } = sel;
+        let (_, _, map_name) = wire::custom_map::custom_map_spec_by_code(code)
+            .ok_or_else(|| err("invalid custom map code"))?;
+        if (width, height)
+            != wire::custom_map::custom_map_spec_by_code(code)
+                .map(|(w, h, _)| (w, h))
+                .unwrap_or_default()
+        {
+            return Err(err("custom map dimensions mismatch"));
+        }
+        let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        let member = r.member(self.identity, self.connection)?;
+        if !matches!(r.model.phase, Phase::Idle) || r.model.host != Some(member.key.identity) {
+            return Err(err("custom map selection requires idle room host"));
+        }
+        if r.model.members.len() > spawn_count {
+            return Err(err("roster exceeds custom map spawns"));
+        }
+        let w_u8 = u8::try_from(width).map_err(|_| err("custom map width"))?;
+        let h_u8 = u8::try_from(height).map_err(|_| err("custom map height"))?;
+        let terrain = crate::terrain::Terrain::from_custom_map_blocks(w_u8, h_u8, block_cells)?;
+        let (floor, floor_body) =
+            pickups::Catalog::from_custom_map_blocks(w_u8, h_u8, block_cells)?;
+        let start_template = r
+            .maps
+            .as_ref()
+            .and_then(|m| m.choices[0].bodies.get(&Template::Start121))
+            .or_else(|| {
+                r.managed_round
+                    .as_ref()
+                    .and_then(|p| p.bodies.get(&Template::Start121))
+            })
+            .or_else(|| r.bodies.get(&Template::Start121))
+            .ok_or_else(|| err("missing Start121 template"))?
+            .clone();
+        let play_template = r
+            .maps
+            .as_ref()
+            .and_then(|m| m.choices[0].bodies.get(&Template::Play196))
+            .or_else(|| r.bodies.get(&Template::Play196))
+            .ok_or_else(|| err("missing Play196 template"))?
+            .clone();
+        let map117_body = wire::custom_map::encode_custom_map_117(code, table_index)?;
+        let start121_body = wire::custom_map::project_custom_map_start121(
+            &start_template,
+            code,
+            map_name.as_bytes(),
+            table_index,
+        )?;
+        let play196_body = wire::custom_map::project_custom_map_play196(&play_template, code)?;
+
+        let mut next = r.model.clone();
+        next.choose_map(member.key)?;
+        next.enable_custom_map_solo_start(spawn_count);
+        next.terrain = Some(terrain);
+        next.pickups.finish();
+        next.last_blast = None;
+        next.waiting.random_map = false;
+
+        let revision = r
+            .map_revision
+            .checked_add(1)
+            .ok_or_else(|| err("map revision exhausted"))?;
+        let mut effects = Vec::new();
+        if broadcast_117 {
+            let map_pkt = packet(117, map117_body.clone());
+            for peer in next
+                .members
+                .values()
+                .filter(|m| m.setup || r.requested.contains(&m.key))
+            {
+                let mut packets = vec![("selected117".into(), map_pkt.clone())];
+                for subject in next.members.values().filter(|m| m.setup) {
+                    packets.push((
+                        format!("map-ready110-{}", subject.slot),
+                        r.slot(subject, next.host)?,
+                    ));
+                }
+                let mut batch = Runtime::member_batch(peer.key, None, 0, packets);
+                batch.map_revision = Some(revision);
+                effects.push((peer.key.identity, batch));
+            }
+        }
+        r.bodies.insert(Template::Map117, map117_body);
+        r.bodies.insert(Template::Start121, start121_body);
+        r.bodies.insert(Template::Play196, play196_body);
+        r.bodies.insert(Template::Floor582, floor_body);
+        r.selected_map = usize::MAX;
+        r.map_revision = revision;
+        r.floor_catalog = floor;
+        r.publish(next, effects)
     }
     fn is_class_c_auto_reset(
         rules: &rules::RoomRules,
@@ -4441,6 +4595,7 @@ impl Session {
                 let solo = next.allows_solo_start() && next.members.len() == 1;
                 if r.selector == wire::RoomTeamSelector::Manner
                     && !solo
+                    && next.custom_map_spawns.is_none()
                     && match r.rules.teams {
                         TeamPolicy::Any => false,
                         TeamPolicy::BalancedManner => {
@@ -6342,6 +6497,8 @@ impl Session {
             return Err(error);
         }
         if let Some((chosen, revision)) = map_choice {
+            let waiting_mode = r.model.waiting.mode;
+            r.model.clear_custom_map_solo_start(waiting_mode);
             r.selected_map = chosen;
             r.map_revision = revision;
             r.floor_catalog = r.maps.as_ref().expect("catalog").choices[chosen]

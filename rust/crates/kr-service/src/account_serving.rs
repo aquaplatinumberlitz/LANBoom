@@ -627,6 +627,21 @@ impl Config {
         self.economy_with_extended(self.f4_extended_policy()?)
     }
 
+    pub(crate) fn is_english_shop(&self) -> bool {
+        #[cfg(not(test))]
+        {
+            self.f4_shop_ssi1_dir
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                .is_some_and(|s| s.ends_with("-en") || s == "en")
+        }
+        #[cfg(test)]
+        {
+            false
+        }
+    }
+
     fn economy_with_extended(
         &self,
         extended: F4ExtendedPolicyBundle,

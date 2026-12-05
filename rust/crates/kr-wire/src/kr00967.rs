@@ -6,6 +6,7 @@ use std::io;
 mod account;
 mod battle;
 mod bomb_motion;
+pub mod channel;
 mod chat;
 pub mod cosmetics;
 pub mod custom_map;
@@ -29,8 +30,9 @@ pub use account::{
     AccountPackets, AccountTemplate, EXP_PERMILLE_MAX, LobbyUserSimpleEntry, decode_lucci135,
     lobby_user_list69, lobby_user_list69_with_intro, local_own291, local_own291_with_levels,
     local_own291_with_progression, lucci135, own291, own291_with_intro, own291_with_level,
-    own291_with_progression, user_simple_info_blob, user_simple_info_blob_with_intro,
-    wire_exp_permille_u32, wire_level_u16, wire_lucci_u32, with_identity_string,
+    own291_with_progression, read_auth_row_nexon_sn, user_simple_info_blob,
+    user_simple_info_blob_with_intro, wire_exp_permille_u32, wire_level_u16, wire_lucci_u32,
+    with_identity_string, with_nexon_sn,
 };
 pub use battle::*;
 pub use bomb_motion::{BombAction119, BombMotion162, rebind158};

@@ -190,6 +190,7 @@ pub(super) struct Resources {
     client: Client,
     templates: Templates,
     hello: Vec<u8>,
+    wda_channel_hello: Option<(u16, Vec<u8>)>,
     wcp: Vec<u8>,
     ports: Vec<u16>,
     config: Config,
@@ -664,10 +665,14 @@ async fn stream(
     guest_name: Option<String>,
     live: Option<Arc<live_fullgame::ConnectionLive>>,
 ) -> io::Result<()> {
-    prelogin::accept_header(&mut recv, &resources.ports)
+    let port = prelogin::accept_header(&mut recv, &resources.ports)
         .await
         .map_err(|e| native_failure(e, "native_stream_header", None, None))?;
-    tokio::time::timeout(Duration::from_secs(2), send.write_all(&resources.hello))
+    let hello_frame = match &resources.wda_channel_hello {
+        Some((ch_port, wda_hello)) if *ch_port == port => wda_hello.as_slice(),
+        _ => resources.hello.as_slice(),
+    };
+    tokio::time::timeout(Duration::from_secs(2), send.write_all(hello_frame))
         .await
         .map_err(|_| io::Error::other("native hello deadline"))?
         .map_err(io::Error::other)?;
@@ -794,6 +799,7 @@ async fn stream(
     let mut f4_sys_item_51_sent = false;
     let mut f4_shop_exit_pending_return = false;
     let mut session_map_bookmarks: Vec<String> = Vec::new();
+    let mut stage_exit_103_sent = false;
     let mut room = room::State::default();
     let mut primary: Option<live_fullgame::Primary> = None;
     let mut clock = tokio::time::interval(Duration::from_millis(100));
@@ -909,6 +915,35 @@ async fn stream(
                 }));
                 continue;
             }
+            if let Some(live) = &live
+                && resources.player_full_game_mode
+                && lane.in_lobby()
+                && (!room.in_room() || room.in_waiting_room())
+                && opcode == 18
+                && let Some(synth_input) = live.hub.f6_chat_shortcut_input(input.body())
+            {
+                live.take_frame_with_mode(true)?;
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native full-game owner absent"))?
+                    .clone();
+                let deliveries = live
+                    .hub
+                    .dispatch(
+                        live_fullgame::Family::F6,
+                        owner,
+                        primary.as_ref(),
+                        synth_input?,
+                        &resources,
+                    )
+                    .await?;
+                for delivery in deliveries {
+                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                }
+                continue;
+            }
             if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
                 native_failure(e, "room_request", last.0, last.1))? {
                 continue;
@@ -918,7 +953,9 @@ async fn stream(
             {
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
-                    live_fullgame::Family::F7 | live_fullgame::Family::Megaphone => {
+                    live_fullgame::Family::F7
+                    | live_fullgame::Family::F6
+                    | live_fullgame::Family::Megaphone => {
                         lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
                     }
                     _ => lane.in_lobby() && !room.in_room(),
@@ -939,6 +976,9 @@ async fn stream(
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
                 let in_room = room.in_room();
+                let in_waiting_room = room.in_waiting_room();
+                let req_subtype = input.subtype();
+                let owner_player_id = owner.player().player_id;
                 match live
                     .hub
                     .dispatch(family, owner, primary.as_ref(), input, &resources)
@@ -951,9 +991,19 @@ async fn stream(
                                 primary.sent(&delivery);
                             }
                         }
+                        if opcode == 268
+                            && req_subtype == 6
+                            && in_waiting_room
+                            && let Ok(res) =
+                                live.hub
+                                    .resolve_custom_map_for_room(owner_player_id, None, None)
+                        {
+                            let _ = room.select_loaded_custom_map(&res);
+                        }
                         let _ = resources.events.try_send(serde_json::json!({
                             "event": "native_tls_live_fullgame_dispatched",
                             "opcode": opcode,
+                            "subtype": req_subtype,
                             "in_room": in_room,
                         }));
                     }
@@ -1003,6 +1053,11 @@ async fn stream(
                 && !room.in_room()
                 && (resources.allow_f4_shop_521_746 || resources.player_full_game_mode)
             {
+                for auth in driver.authorities() {
+                    auth.authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                }
                 let mut lobby_guard = resources.lobby.lock().await;
                 let lobby_ref = lobby_guard
                     .as_mut()
@@ -1010,9 +1065,9 @@ async fn stream(
                 let catalog = lobby_ref.catalog()?;
                 let lobby_users = lobby_ref.lobby_users()?;
                 drop(lobby_guard);
-                driver.reply_lobby_ready(&mut lane, &mut send).await?;
                 if f4_shop_exit_pending_return {
                     f4_shop_exit_pending_return = false;
+                    driver.reply_lobby_ready(&mut lane, &mut send).await?;
                     let exit_ack = encode_f4_shop_exit_258(&resources)?;
                     driver
                         .lobby_reply(
@@ -1027,6 +1082,22 @@ async fn stream(
                         "ack_258_bytes": exit_ack.len(),
                         "via": "stage_return_86",
                     }));
+                } else if stage_exit_103_sent {
+                    // `CLobbyStage` (`Stage 11`) emits a single `C->S 86(0B)` handshake upon
+                    // finishing construction after `S->C 103(11)`; complete Lobby readiness
+                    // without re-sending `S->C 103(11)` so `Stage 11` does not recreate in a loop.
+                    stage_exit_103_sent = false;
+                    driver.reply_lobby_ready(&mut lane, &mut send).await?;
+                } else {
+                    // Direct `C->S 86` (`0B`) while `in_room == false` (e.g. exiting
+                    // `CCustomMapStage` `Stage 23` Map Editor via `THOÁT` @ `0x111E2DF`):
+                    // emit `S->C 103(11)` (`0x111E460 -> SetStage(11)`) once, then await
+                    // `Stage 11`'s arrival `86` above.
+                    stage_exit_103_sent = true;
+                    let stage_103 = kr_wire::write_uint(11, kr_wire::Width::U16)
+                        .map_err(io::Error::other)?;
+                    driver.lobby_reply(&mut lane, &mut send, 103, &stage_103).await?;
+                    driver.reply_lobby_ready(&mut lane, &mut send).await?;
                 }
                 for (opcode, body) in &catalog.packets {
                     driver.lobby_reply(&mut lane, &mut send, *opcode, body).await?;
@@ -1923,6 +1994,14 @@ async fn stream(
                 if primary.is_none() && let Some(live) = &live && live.hub.has_social() {
                     primary = live.hub.register(driver.authorities()[0].clone(), live.claim()?).await?;
                 }
+                if resources.player_full_game_mode
+                    && let Some(live) = &live
+                    && let Some(owner) = driver.authorities().first().cloned()
+                {
+                    for delivery in live.hub.lobby_enter_f6(owner).await? {
+                        live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                    }
+                }
                 let _ = resources
                     .events
                     .try_send(serde_json::json!({"event":"native_local_lobby_ready"}));
@@ -1951,7 +2030,11 @@ async fn stream(
                 && lane.in_lobby()
                 && !matches!(opcode, 1 | 6 | 62 | 67 | 81 | 82 | 528)
             {
-                driver.inspect().await?;
+                for auth in driver.authorities() {
+                    auth.authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                }
                 let _ = resources.events.try_send(serde_json::json!({
                     "event": "native_tls_soft_guard_ignored",
                     "opcode": opcode,
@@ -2173,6 +2256,119 @@ fn validated(incoming: quinn::Incoming) -> Option<quinn::Incoming> {
     }
     None
 }
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+async fn spawn_wda_http_listener(
+    bind_ip: Ipv4Addr,
+    english: bool,
+    mut stop: watch::Receiver<bool>,
+    events: mpsc::Sender<serde_json::Value>,
+) -> io::Result<(String, AbortOnDrop)> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind(SocketAddrV4::new(bind_ip, 0)).await?;
+    let addr = listener.local_addr()?;
+    let wda_lst = Arc::new(crate::f6_live_events::build_wda_lst_bytes());
+    let capass_ui = Arc::new(crate::f6_live_events::build_capass_uidata_pak_bytes());
+    let capass_start = Arc::new(crate::f6_live_events::build_capass_gamestart_pak_bytes());
+    let attendance_pak = Arc::new(crate::f6_live_events::build_attendance_king_pak_bytes(
+        english,
+    ));
+    let empty_pak = Arc::new(crate::f6_live_events::build_empty_wda_pak_bytes());
+    let sem = Arc::new(Semaphore::new(16));
+    let handle = tokio::spawn(async move {
+        loop {
+            if *stop.borrow() {
+                break;
+            }
+            let accepted = tokio::select! {
+                _ = stop.changed() => break,
+                res = listener.accept() => res,
+            };
+            let Ok((mut sock, _)) = accepted else {
+                continue;
+            };
+            let Ok(permit) = sem.clone().try_acquire_owned() else {
+                continue;
+            };
+            let wda_lst = wda_lst.clone();
+            let capass_ui = capass_ui.clone();
+            let capass_start = capass_start.clone();
+            let attendance_pak = attendance_pak.clone();
+            let empty_pak = empty_pak.clone();
+            let events = events.clone();
+            tokio::spawn(async move {
+                let _permit = permit;
+                let _ = sock.set_nodelay(true);
+                let mut req = [0u8; 1024];
+                let mut filled = 0usize;
+                while filled < req.len() {
+                    match tokio::time::timeout(
+                        Duration::from_secs(2),
+                        sock.read(&mut req[filled..]),
+                    )
+                    .await
+                    {
+                        Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+                        Ok(Ok(n)) => {
+                            filled += n;
+                            if req[..filled].windows(4).any(|w| w == b"\r\n\r\n") {
+                                break;
+                            }
+                        }
+                    }
+                }
+                let line_end = req[..filled]
+                    .iter()
+                    .position(|&b| b == b'\r' || b == b'\n')
+                    .unwrap_or(filled);
+                let req_line = String::from_utf8_lossy(&req[..line_end]);
+                let raw_path = req_line.split_whitespace().nth(1).unwrap_or("/");
+                let path = raw_path
+                    .split('?')
+                    .next()
+                    .unwrap_or("/")
+                    .to_ascii_lowercase();
+                let body: Option<&[u8]> = match path.as_str() {
+                    "/wda.lst" => Some(wda_lst.as_slice()),
+                    "/capassuidata.pak" => Some(capass_ui.as_slice()),
+                    "/capassgamestart.pak" => Some(capass_start.as_slice()),
+                    "/attendanceking.pak" => Some(attendance_pak.as_slice()),
+                    other if other.ends_with(".pak") => Some(empty_pak.as_slice()),
+                    _ => None,
+                };
+                let _ = events.try_send(serde_json::json!({
+                    "event": "native_tls_wda_http",
+                    "path": path,
+                    "found": body.is_some(),
+                }));
+                if let Some(payload) = body {
+                    let hdr = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    );
+                    let _ = tokio::time::timeout(Duration::from_secs(2), async {
+                        sock.write_all(hdr.as_bytes()).await?;
+                        sock.write_all(payload).await?;
+                        sock.flush().await?;
+                        tokio::time::sleep(Duration::from_millis(150)).await;
+                        sock.shutdown().await
+                    })
+                    .await;
+                } else {
+                    drop(sock);
+                }
+            });
+        }
+    });
+    Ok((format!("http://{addr}/"), AbortOnDrop(handle)))
+}
+
 pub(crate) async fn serve(
     endpoint: quinn::Endpoint,
     config: Config,
@@ -2183,13 +2379,51 @@ pub(crate) async fn serve(
     events: mpsc::Sender<serde_json::Value>,
 ) -> io::Result<()> {
     let _close = EndpointClose(endpoint.clone());
-    let templates = Templates::from_profile(&profile)?;
+    let mut templates = Templates::from_profile(&profile)?;
+    let mut custom_map_table_indices = None;
+    if profile
+        .accounts
+        .as_ref()
+        .is_some_and(|a| a.player_full_game_mode)
+        && let Some(hub) = profile.bound.as_ref().and_then(|b| b.managed.as_ref())
+    {
+        let (updated_ready, indices) =
+            hub.install_custom_map_table238(templates.ready_payload())?;
+        if let Some(ready) = updated_ready {
+            templates.set_ready_payload(ready);
+        }
+        custom_map_table_indices = Some(indices);
+    }
     let (hello, wcp) = Templates::startup_frames(&profile);
     let total = Arc::new(Semaphore::new(config.max_connections));
     let unauthenticated = Arc::new(Semaphore::new(config.max_unauthenticated));
     let admission = Arc::new(Mutex::new(Admission::default()));
     let mut owners = JoinSet::new();
     let two_lobby = profile.config.diagnostic_two_lobby.as_ref();
+    let mut wda_channel_hello = None;
+    let mut _wda_task = None;
+    let wda_english = two_lobby
+        .and_then(|two| two.account_admission.as_ref())
+        .is_some_and(crate::account_serving::Config::is_english_shop);
+    if profile
+        .accounts
+        .as_ref()
+        .is_some_and(|a| a.player_full_game_mode)
+        && config.bind.ip().is_loopback()
+        && std::env::var_os("KR_ENABLE_WDA_HTTP").as_deref() != Some(std::ffi::OsStr::new("0"))
+        && hello.len() == 15
+        && hello[0] == 0x69
+        && let Some(two) = two_lobby
+        && let Ok((wda_url, handle)) =
+            spawn_wda_http_listener(*config.bind.ip(), wda_english, stop.clone(), events.clone())
+                .await
+    {
+        wda_channel_hello = Some((
+            two.channel_port,
+            crate::f6_live_events::build_wda_bootstrap_hello(&hello, &wda_url),
+        ));
+        _wda_task = Some(handle);
+    }
     let account_admission = two_lobby.and_then(|two| two.account_admission.as_ref());
     let lobby_chat = match profile.accounts.as_ref() {
         Some(active) => active.lobby_chat().clone(),
@@ -2202,8 +2436,16 @@ pub(crate) async fn serve(
     };
     let full_game = match (account_admission, two_lobby) {
         (Some(config), Some(two)) => {
-            live_fullgame::LiveFullGameHub::new(config, profile.accounts.as_ref(), two.channel_port)
-                .await?
+            let hub = live_fullgame::LiveFullGameHub::new(
+                config,
+                profile.accounts.as_ref(),
+                two.channel_port,
+            )
+            .await?;
+            if let (Some(hub), Some(indices)) = (&hub, custom_map_table_indices) {
+                hub.set_custom_map_table_indices(indices);
+            }
+            hub
         }
         _ => None,
     };
@@ -2234,6 +2476,7 @@ pub(crate) async fn serve(
                     client: client.clone(),
                     templates: templates.clone(),
                     hello: hello.clone(),
+                    wda_channel_hello: wda_channel_hello.clone(),
                     wcp: wcp.clone(),
                     ports: profile.config.ports.clone(),
                     config: config.clone(),

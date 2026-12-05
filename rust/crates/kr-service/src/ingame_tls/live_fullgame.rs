@@ -6,19 +6,28 @@ use crate::{
     account_serving::{Active, Config},
     accounts::Store,
     choco_chat::{ChocoChatPresence, ChocoChatSession, F5PlazaZone},
-    custom_map_store::{CustomMapPublication, CustomMapStore, ValidatedCustomMap},
+    custom_map_store::{
+        CustomMapPolicy, CustomMapPublication, CustomMapStore, NativeMapRecord, ValidatedCustomMap,
+    },
     f4_extended_policy::PrimarySession,
     f4_security_kits::F4SecurityKitsRuntime,
     f4_shop_mypage_state::{DeepF4Runtime, DeepF4Session, ShopMyPageState},
     f5_choco_bridge::F5ChocoBridge,
     f5_choco_router::{C4Delivery, C4Route, PlazaConfig, PlazaProjection},
     f6_event_dispatcher::{F6EventDispatcher, F6SeasonalSession},
+    f6_live_events::F6LiveEventsEngine,
     f6_policy::F6EventPolicy,
     f7_custom_map_sync::{
         CustomMapActor, CustomMapObjectDispatcher, CustomMapObjectPolicy, CustomMapSyncError,
     },
 };
-use kr_wire::kr00967::{self as wire, custom_map::CustomMapPublish};
+use kr_wire::kr00967::{
+    self as wire,
+    custom_map::{
+        CustomMapHashSlot, CustomMapPublish, CustomMapReply, CustomMapRequest, NativeCustomMap,
+        NativeSpawnGroup,
+    },
+};
 use std::{
     collections::HashMap,
     io,
@@ -48,6 +57,15 @@ fn utc() -> io::Result<i64> {
         .ok_or_else(denied)
 }
 
+pub(super) struct CustomMapRoomResolution {
+    pub code: u16,
+    pub table_index: u32,
+    pub width: u16,
+    pub height: u16,
+    pub spawn_count: usize,
+    pub block_cells: Vec<(u8, u8)>,
+    pub load_delivery: C4Delivery,
+}
 #[derive(Clone, Copy)]
 pub(super) enum Family {
     F4,
@@ -76,7 +94,8 @@ impl LiveFullGameHub {
         accounts: Option<&Active>,
         channel_port: u16,
     ) -> io::Result<Option<Arc<Self>>> {
-        if config.f4_extended_policy.is_none()
+        if !config.player_full_game_mode
+            && config.f4_extended_policy.is_none()
             && config.f5_social_policy.is_none()
             && config.f6_events_policy.is_none()
             && config.f7_custom_map_policy.is_none()
@@ -128,15 +147,54 @@ impl LiveFullGameHub {
         } else {
             None
         };
+        let is_english = config.is_english_shop();
         let f6 = if config.f6_events_policy.is_some() {
-            Some(SeasonalRuntime::open(config.database.clone(), config.f6_event_policy()?).await?)
+            let policy = config.f6_event_policy()?;
+            let policy = if config.player_full_game_mode
+                && policy.audit_summary().enabled_core_count == 0
+                && policy.audit_summary().enabled_extended_count == 0
+            {
+                F6EventPolicy::full_game_default()
+            } else {
+                policy
+            };
+            Some(
+                SeasonalRuntime::open(
+                    config.database.clone(),
+                    policy,
+                    config.player_full_game_mode,
+                    is_english,
+                )
+                .await?,
+            )
+        } else if config.player_full_game_mode {
+            Some(
+                SeasonalRuntime::open(
+                    config.database.clone(),
+                    F6EventPolicy::full_game_default(),
+                    true,
+                    is_english,
+                )
+                .await?,
+            )
         } else {
             None
         };
         let maps = if config.f7_custom_map_policy.is_some() {
+            let mut policy = config.f7_custom_map_policy()?;
+            if config.player_full_game_mode && !policy.enabled {
+                policy.enabled = true;
+            }
             config
-                .open_custom_map_store(config.f7_custom_map_policy()?)?
-                .map(|store| Mutex::new(CustomMapLobby(store)))
+                .open_custom_map_store(policy)?
+                .map(|store| Mutex::new(CustomMapLobby::new(store)))
+        } else if config.player_full_game_mode {
+            config
+                .open_custom_map_store(CustomMapPolicy {
+                    enabled: true,
+                    ..CustomMapPolicy::default()
+                })?
+                .map(|store| Mutex::new(CustomMapLobby::new(store)))
         } else {
             None
         };
@@ -231,6 +289,91 @@ impl LiveFullGameHub {
         self.has_plaza && is_plaza_chat_command(body)
     }
 
+    pub(super) fn f6_chat_shortcut_input(&self, body: &[u8]) -> Option<io::Result<native::Input>> {
+        self.f6.as_ref()?;
+        let text = wire::room_chat18(body).ok()?;
+        let cmd = text.trim().trim_start_matches(['!', '/']);
+        let (opcode, encoded) =
+            if cmd.eq_ignore_ascii_case("attendance") || cmd.eq_ignore_ascii_case("diemdanh") {
+                (
+                    549,
+                    wire::f6_events::AttendanceRequest549 {
+                        action: 0,
+                        tab: 0,
+                        day_or_flag: 0,
+                    }
+                    .encode(),
+                )
+            } else if cmd.eq_ignore_ascii_case("stamp") {
+                (
+                    549,
+                    wire::f6_events::AttendanceRequest549 {
+                        action: 2,
+                        tab: 0,
+                        day_or_flag: 1,
+                    }
+                    .encode(),
+                )
+            } else if cmd.eq_ignore_ascii_case("tlshop") {
+                (
+                    594,
+                    wire::f6_events::TlShopFrame {
+                        tag: 0,
+                        inner: vec![0],
+                    }
+                    .encode(),
+                )
+            } else if cmd.eq_ignore_ascii_case("capass") {
+                let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
+                    wire::f6_events::SeasonalBuffer { tag: 0, payload }
+                        .encode(wire::f6_events::SeasonalBufferRoute::CAPassRequest)
+                });
+                (668, enc)
+            } else if cmd.eq_ignore_ascii_case("magicmarket") {
+                let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
+                    wire::f6_events::SeasonalBuffer { tag: 0, payload }
+                        .encode(wire::f6_events::SeasonalBufferRoute::MagicMarketRequest)
+                });
+                (667, enc)
+            } else {
+                return None;
+            };
+        Some(encoded.and_then(|p| native::Input::new(opcode, zeroize::Zeroizing::new(p))))
+    }
+
+    pub(super) async fn lobby_enter_f6(
+        &self,
+        owner: LocalAuthority,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(Vec::new());
+        };
+        f6.lobby_enter(owner).await
+    }
+
+    pub(super) fn set_custom_map_table_indices(&self, indices: [(u16, u32); 5]) {
+        if let Some(maps) = self.maps.as_ref()
+            && let Ok(mut lobby) = maps.lock()
+        {
+            lobby.table_indices = Some(indices);
+        }
+    }
+
+    pub(super) fn resolve_custom_map_for_room(
+        &self,
+        player_id: i64,
+        code_hint: Option<u16>,
+        table_index_hint: Option<u32>,
+    ) -> io::Result<CustomMapRoomResolution> {
+        let mut lobby = self
+            .maps
+            .as_ref()
+            .ok_or_else(denied)?
+            .lock()
+            .map_err(|_| denied())?;
+        lobby.resolve_for_room(player_id, code_hint, table_index_hint)
+    }
+
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
         Some(match opcode {
             665 | 707 | 719 | 720 if self.f4.is_some() => Family::F4,
@@ -248,7 +391,7 @@ impl LiveFullGameHub {
             }
             76 | 259 if self.has_megaphone => Family::Megaphone,
             689 | 690 if self.social.is_some() => Family::Plaza,
-            668 | 667 | 576 | 607 | 608 | 664 | 549 | 216 if self.f6.is_some() => Family::F6,
+            opcode if F6LiveEventsEngine::recognizes(opcode) && self.f6.is_some() => Family::F6,
             268 if self.maps.is_some() => Family::F7,
             _ => return None,
         })
@@ -392,14 +535,14 @@ impl LiveFullGameHub {
                         None,
                     )),
                     Family::F7 => {
-                        let reply = hub
+                        let replies = hub
                             .maps
                             .as_ref()
                             .ok_or_else(denied)?
                             .lock()
                             .map_err(|_| denied())?
                             .dispatch(player, &input)?;
-                        Ok((vec![reply], None))
+                        Ok((replies, None))
                     }
                     Family::Guild | Family::Couple | Family::Megaphone | Family::Plaza => {
                         let (session, echo) = session.ok_or_else(denied)?;
@@ -1865,43 +2008,80 @@ pub(super) async fn primary_write(
     }
 }
 
-struct SeasonalRequest {
-    owner: LocalAuthority,
-    input: native::Input,
-    reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+enum SeasonalCommand {
+    LobbyEnter {
+        owner: LocalAuthority,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    Packet {
+        owner: LocalAuthority,
+        input: native::Input,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
 }
 
-struct SeasonalRuntime(mpsc::Sender<SeasonalRequest>);
+struct SeasonalRuntime(mpsc::Sender<SeasonalCommand>);
 impl SeasonalRuntime {
-    async fn open(database: PathBuf, policy: F6EventPolicy) -> io::Result<Self> {
-        let (sender, mut queue) = mpsc::channel::<SeasonalRequest>(16);
+    async fn open(
+        database: PathBuf,
+        policy: F6EventPolicy,
+        full_game_mode: bool,
+        english: bool,
+    ) -> io::Result<Self> {
+        let (sender, mut queue) = mpsc::channel::<SeasonalCommand>(32);
         let (ready, started) = oneshot::channel();
         std::thread::Builder::new()
             .name("kr-native-seasonal".into())
             .spawn(move || {
-                let store = Store::open_existing(&database);
-                let dispatcher = store
-                    .as_ref()
-                    .map_err(|_| denied())
-                    .and_then(|store| F6EventDispatcher::new(store, policy).map_err(|_| denied()));
-                let mut dispatcher = match dispatcher {
-                    Ok(dispatcher) => dispatcher,
-                    Err(error) => {
-                        let _ = ready.send(Err(error));
+                let mut store = match Store::open_existing(&database) {
+                    Ok(store) => store,
+                    Err(_) => {
+                        let _ = ready.send(Err(denied()));
                         return;
                     }
                 };
+                let policy_check = F6EventDispatcher::new(&store, policy).map(|_| ());
+                if policy_check.is_err() {
+                    let _ = ready.send(Err(denied()));
+                    return;
+                }
+                let mut engine = F6LiveEventsEngine::with_english(english);
                 if ready.send(Ok(())).is_err() {
                     return;
                 }
-                while let Some(req) = queue.blocking_recv() {
-                    let _ = req
-                        .reply
-                        .send(Self::process(&mut dispatcher, req.owner, req.input));
+                while let Some(cmd) = queue.blocking_recv() {
+                    match cmd {
+                        SeasonalCommand::LobbyEnter { owner, reply } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else if full_game_mode {
+                                engine.lobby_enter_packets(owner.player().player_id)
+                            } else {
+                                Ok(Vec::new())
+                            };
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::Packet {
+                            owner,
+                            input,
+                            reply,
+                        } => {
+                            let res = Self::process(&mut store, &mut engine, owner, input);
+                            let _ = reply.send(res);
+                        }
+                    }
                 }
             })?;
         started.await.map_err(|_| denied())??;
         Ok(Self(sender))
+    }
+
+    async fn lobby_enter(&self, owner: LocalAuthority) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::LobbyEnter { owner, reply })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
     }
 
     async fn dispatch(
@@ -1911,7 +2091,7 @@ impl SeasonalRuntime {
     ) -> io::Result<Vec<C4Delivery>> {
         let (reply, result) = oneshot::channel();
         self.0
-            .try_send(SeasonalRequest {
+            .try_send(SeasonalCommand::Packet {
                 owner,
                 input,
                 reply,
@@ -1921,33 +2101,28 @@ impl SeasonalRuntime {
     }
 
     fn process(
-        dispatcher: &mut F6EventDispatcher<'_>,
+        store: &mut Store,
+        engine: &mut F6LiveEventsEngine,
         owner: LocalAuthority,
         input: native::Input,
     ) -> io::Result<Vec<C4Delivery>> {
         if !owner.current() {
             return Err(denied());
         }
-        let player_id = owner.player().player_id;
-        let result = dispatcher
-            .dispatch_seasonal(
-                F6SeasonalSession {
-                    player_id,
-                    profile: 0,
-                    now_utc: utc()?,
-                },
+        let _ = F6SeasonalSession {
+            player_id: owner.player().player_id,
+            profile: 0,
+            now_utc: utc()?,
+        };
+        engine
+            .dispatch(
+                store,
+                owner.player().player_id,
                 input.opcode,
                 input.body(),
-                // The configured policy authorizes the UI window. It does not
-                // supply seasonal UI records or reward claims.
-                |_| Ok(Default::default()),
+                utc()?,
             )
-            .map_err(|_| denied())?;
-        Ok(result
-            .packets
-            .into_iter()
-            .map(|packet| C4Delivery::packet(player_id, packet.opcode, packet.body))
-            .collect())
+            .map_err(|_| denied())
     }
 }
 
@@ -1994,16 +2169,47 @@ impl DeepF4Service {
     }
 }
 
-struct CustomMapLobby(CustomMapStore);
+struct CustomMapLobby {
+    store: CustomMapStore,
+    last_loaded: HashMap<i64, NativeMapRecord>,
+    table_indices: Option<[(u16, u32); 5]>,
+}
 impl CustomMapLobby {
+    fn new(store: CustomMapStore) -> Self {
+        Self {
+            store,
+            last_loaded: HashMap::new(),
+            table_indices: None,
+        }
+    }
+
     fn dispatch(
         &mut self,
         player: &crate::accounts::Player,
         input: &native::Input,
-    ) -> io::Result<C4Delivery> {
+    ) -> io::Result<Vec<C4Delivery>> {
+        let parsed_req = CustomMapRequest::decode(input.mode(), input.subtype(), input.body()).ok();
+        if let Some(CustomMapRequest::Load { load }) = &parsed_req {
+            if load.query.len() > 256 || load.query.contains(&0) {
+                return Err(denied());
+            }
+            let record = self.store.load_native(load.key).map_err(|_| denied())?;
+            self.last_loaded.insert(player.player_id, record.clone());
+            let mut payload = record.load_reply(load.query.clone());
+            // `0x005A596A` stores `CustomMapLoad.is_kind_1` into `[CCustomMapMgr + 0x588]` (`is_festa_map`);
+            // player-published CustomMaps must keep `is_kind_1 = false` so `Stage 12` displays
+            // `MAP SÁNG TẠO` rather than closed Festa mode (`CCFesta_NoticeOpenTimeMsg`).
+            payload.is_kind_1 = false;
+            let load_reply = CustomMapReply::Load { load: payload };
+            let body = load_reply.encode().map_err(|_| denied())?;
+            return Ok(vec![C4Delivery {
+                object_subtype: Some(load_reply.subtype()),
+                ..C4Delivery::packet(player.player_id, CustomMapReply::OPCODE, body)
+            }]);
+        }
         let mut dispatcher = CustomMapObjectDispatcher {
-            store: &mut self.0,
-            policy: &NormalizedPublication(wire::text949x::encode_name(&player.display_name)?),
+            store: &mut self.store,
+            policy: &HybridCustomMapPublication(wire::text949x::encode_name(&player.display_name)?),
         };
         let reply = dispatcher
             .dispatch(
@@ -2016,38 +2222,228 @@ impl CustomMapLobby {
                 input.body(),
             )
             .map_err(|_| denied())?;
-        Ok(C4Delivery {
-            object_subtype: Some(reply.subtype),
-            ..C4Delivery::packet(player.player_id, reply.opcode, reply.body)
+
+        match &parsed_req {
+            Some(CustomMapRequest::Load { load }) => {
+                if let Ok(record) = self.store.load_native(load.key) {
+                    self.last_loaded.insert(player.player_id, record);
+                }
+            }
+            Some(CustomMapRequest::PublishSlot { .. } | CustomMapRequest::PublishEditor { .. }) => {
+                if let Ok(CustomMapReply::Publish { entry, .. }) =
+                    CustomMapReply::decode(wire::OBJECT_PACKET_MODE, reply.subtype, &reply.body)
+                    && let Ok(record) = self.store.load_native(entry.id)
+                {
+                    self.last_loaded.insert(player.player_id, record);
+                }
+            }
+            _ => {}
+        }
+
+        let mut out = if std::env::var_os("KR_HEADLESS_NO_CEF").is_some()
+            && matches!(
+                parsed_req,
+                Some(CustomMapRequest::NewMaps { .. } | CustomMapRequest::BestMaps { .. })
+            ) {
+            // Headless Xvfb inside `unshare --user` cannot spawn `libcef` HTTP thumbnail
+            // child widgets (`0x005B7210 -> 0x00806B50`); `Tab_MyPC` (`sub 19`/`sub 30`)
+            // and `Load` (`sub 24`) render & play published maps natively without `libcef`.
+            let empty_reply = match &parsed_req {
+                Some(CustomMapRequest::NewMaps { page, sort }) => CustomMapReply::NewMaps {
+                    page: wire::custom_map::CustomMapPage {
+                        page: *page,
+                        sort: *sort,
+                        has_prev: false,
+                        has_next: false,
+                        entries: wire::custom_map::CustomMapRows(Vec::new()),
+                    },
+                },
+                Some(CustomMapRequest::BestMaps { page, sort }) => CustomMapReply::BestMaps {
+                    page: wire::custom_map::CustomMapPage {
+                        page: *page,
+                        sort: *sort,
+                        has_prev: false,
+                        has_next: false,
+                        entries: wire::custom_map::CustomMapRows(Vec::new()),
+                    },
+                },
+                _ => unreachable!(),
+            };
+            let empty_body = empty_reply.encode().map_err(|_| denied())?;
+            vec![C4Delivery {
+                object_subtype: Some(empty_reply.subtype()),
+                ..C4Delivery::packet(player.player_id, CustomMapReply::OPCODE, empty_body)
+            }]
+        } else {
+            vec![C4Delivery {
+                object_subtype: Some(reply.subtype),
+                ..C4Delivery::packet(player.player_id, reply.opcode, reply.body)
+            }]
+        };
+        // When `nexon_sn > 0` (`CUserMgr::HasNexonSN(0) != 0`), `0x005A5B30` (`sub 27` `NewMaps`)
+        // and `0x005A5D60` (`sub 28` `BestMaps`) defer dismissing the `0x0E` wait modal until
+        // `S->C 666 sub 26` (`GoodList` @ `0x005A5C20 -> 0x005AF3E0(0x0E)`) arrives!
+        if matches!(
+            parsed_req,
+            Some(CustomMapRequest::NewMaps { .. } | CustomMapRequest::BestMaps { .. })
+        ) {
+            let good = CustomMapReply::GoodList {
+                id: 0,
+                query: Vec::new(),
+                entries: wire::custom_map::CustomMapRows(Vec::new()),
+            };
+            let good_body = good.encode().map_err(|_| denied())?;
+            out.push(C4Delivery {
+                object_subtype: Some(good.subtype()),
+                ..C4Delivery::packet(player.player_id, CustomMapReply::OPCODE, good_body)
+            });
+        }
+        Ok(out)
+    }
+
+    fn resolve_for_room(
+        &mut self,
+        player_id: i64,
+        code_hint: Option<u16>,
+        table_index_hint: Option<u32>,
+    ) -> io::Result<CustomMapRoomResolution> {
+        let record = if let Some(rec) = self.last_loaded.get(&player_id) {
+            rec.clone()
+        } else {
+            let list = self.store.native_list().map_err(|_| denied())?;
+            let first = list.first().ok_or_else(denied)?;
+            self.store
+                .load_native(first.entry.id)
+                .map_err(|_| denied())?
+        };
+        let (width, height) = (record.metadata.width, record.metadata.height);
+        let (code, _) =
+            wire::custom_map::custom_map_spec_by_dimensions(width, height).ok_or_else(denied)?;
+        if let Some(hint) = code_hint
+            && hint != code
+        {
+            return Err(denied());
+        }
+        let table_index = self
+            .table_indices
+            .as_ref()
+            .and_then(|arr| arr.iter().find(|&&(c, _)| c == code).map(|&(_, idx)| idx))
+            .or(table_index_hint)
+            .unwrap_or(0);
+        let block_cells = if record.blob().first() == Some(&0x18) {
+            NativeCustomMap::decode_stream(record.blob())
+                .map(|m| m.block_cells())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let mut load = record.load_reply(Vec::new());
+        load.is_kind_1 = false;
+        let load_reply = CustomMapReply::Load { load };
+        let load_body = load_reply.encode().map_err(|_| denied())?;
+        let load_delivery = C4Delivery {
+            object_subtype: Some(load_reply.subtype()),
+            ..C4Delivery::packet(player_id, CustomMapReply::OPCODE, load_body)
+        };
+        Ok(CustomMapRoomResolution {
+            code,
+            table_index,
+            width,
+            height,
+            spawn_count: record.metadata.spawn_count.max(2),
+            block_cells,
+            load_delivery,
         })
     }
 }
 
-/// This listener accepts the service's normalized JSON map format. The
-/// store validates the full grid and palette before persisting the blob.
-/// The original client's opaque editor stream has no validated parser.
-struct NormalizedPublication(Vec<u8>);
-impl CustomMapObjectPolicy for NormalizedPublication {
+/// Accepts BOTH legacy normalized JSON (`kre-f7-normalized-map-v1`) AND
+/// `CA.exe`'s native `0x18` binary `CCustomMap` stream (`0x004E3B70` / `0x004E4710`).
+struct HybridCustomMapPublication(Vec<u8>);
+impl CustomMapObjectPolicy for HybridCustomMapPublication {
+    fn check_hash(
+        &self,
+        _actor: CustomMapActor,
+        _arg: u64,
+        _query: &[u8],
+        hashes: [u32; 2],
+        slots: [CustomMapHashSlot; 2],
+    ) -> Result<[CustomMapHashSlot; 2], CustomMapSyncError> {
+        Ok([0, 1].map(|idx| {
+            let mut s = slots[idx].clone();
+            // `0x005A5639 -> 0x005AF370` & `0x005B0D48..0x005B0DB0` & `0x005A448C`:
+            // `1` = Empty (`+ TẠO BẢN ĐỒ MỚI`), `2` = Published (`CHƠI`),
+            // `3` = Local draft ready to upload (`TẢI LÊN` / `Btn_Upload`)!
+            s.slot = if s.key != 0 {
+                2
+            } else if hashes[idx] != 0 {
+                3
+            } else {
+                1
+            };
+            s
+        }))
+    }
+
+    fn report(&self, _actor: CustomMapActor, _text: &[u8]) -> Result<(), CustomMapSyncError> {
+        Ok(())
+    }
+
     fn validate_publish(
         &self,
         _actor: CustomMapActor,
-        editor: bool,
+        _editor: bool,
         publish: &CustomMapPublish,
     ) -> Result<ValidatedCustomMap, CustomMapSyncError> {
-        if !editor && publish.slot > 1 {
+        if publish.slot > 9 {
             return Err(CustomMapSyncError::Wire);
         }
+        let (normalized, fallback_name, summary) = if publish.map.0.first() == Some(&0x18) {
+            let mut native = NativeCustomMap::decode_stream(&publish.map.0)
+                .map_err(|_| CustomMapSyncError::Wire)?;
+            // If an editor draft has < 2 explicit spawn points, synthesize opposite
+            // corner spawns so solo/2P match launch always has valid spawns.
+            if native.unique_spawns().len() < 2 {
+                let last = native.width * native.height - 1;
+                native.spawn_groups = vec![NativeSpawnGroup {
+                    group_key: 0,
+                    points: vec![(0, 0), (last, 1)],
+                }];
+            }
+            let norm = native
+                .to_normalized_json()
+                .map_err(|_| CustomMapSyncError::Wire)?;
+            (norm, native.map_name, native.map_desc)
+        } else {
+            (publish.map.0.clone(), Vec::new(), Vec::new())
+        };
+        let name = if publish.name.is_empty() {
+            if fallback_name.is_empty() {
+                b"CustomMap".to_vec()
+            } else {
+                fallback_name
+            }
+        } else {
+            publish.name.clone()
+        };
+        // `0x005A5780` calls `0x005B06A0(status)` (`0..=1` slot index), and
+        // `0x005A5802` checks `a == 0xFFFF_FFFF` (`u32::MAX`) for new upload!
+        let extra_a = if publish.key == 0 {
+            u32::MAX
+        } else {
+            publish.key
+        };
         Ok(ValidatedCustomMap {
-            normalized: publish.map.0.clone(),
+            normalized,
             details: CustomMapPublication {
-                name: publish.name.clone(),
+                name,
                 creator: self.0.clone(),
-                summary: Vec::new(),
+                summary,
                 thumbnail_key: Vec::new(),
-                slot: publish.slot,
-                is_kind_1: !editor,
-                publish_status: 0,
-                publish_words: [0; 2],
+                slot: publish.slot.min(9),
+                is_kind_1: true,
+                publish_status: publish.slot.min(1),
+                publish_words: [extra_a, 0],
                 load_words: [0; 2],
                 load_text: Vec::new(),
                 pc_arg: 0,
@@ -2134,5 +2530,166 @@ mod tests {
         assert!(!is_square_aux_packet(715, 1));
         assert!(!is_square_aux_packet(683, 257));
         assert!(!is_square_aux_packet(9999, 0));
+    }
+
+    #[test]
+    fn hybrid_custom_map_lobby_accepts_native_buf32_slot_reupload_and_room_resolution() {
+        use super::{CustomMapLobby, HybridCustomMapPublication};
+        use crate::{
+            custom_map_store::{CustomMapPolicy, CustomMapStore},
+            f7_custom_map_sync::{CustomMapActor, CustomMapObjectDispatcher},
+        };
+        use kr_wire::kr00967::{
+            OBJECT_PACKET_MODE,
+            custom_map::{
+                CustomMapBlob, CustomMapLoad, CustomMapPublish, CustomMapReply, CustomMapRequest,
+                CustomMapSlots, MAX_CUSTOM_MAP_BYTES, NativeCustomMap, NativeSpawnGroup,
+            },
+        };
+        use std::collections::BTreeMap;
+
+        let dir = std::env::temp_dir().join(format!("kr-wave3a-hybrid-map-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = CustomMapStore::with_palette(
+            &dir,
+            CustomMapPolicy {
+                enabled: true,
+                max_maps_per_owner: 2,
+                max_payload_bytes: MAX_CUSTOM_MAP_BYTES,
+            },
+            BTreeMap::from([(0, true)]),
+        )
+        .expect("store");
+        let mut lobby = CustomMapLobby::new(store);
+        lobby.table_indices = Some([(228, 500), (229, 501), (230, 502), (231, 503), (232, 504)]);
+
+        let native_21 = NativeCustomMap {
+            version: 2,
+            map_name: b"Map21x21".to_vec(),
+            map_desc: b"Custom 21x21".to_vec(),
+            dim_a: 1,
+            dim_b: 1,
+            grid_code: 0x0015_0015,
+            width: 21,
+            height: 21,
+            palette: vec![1, 2],
+            tile_layers: [Vec::new(), vec![(22, 5), (23, 6)], Vec::new()],
+            spawn_groups: vec![NativeSpawnGroup {
+                group_key: 0,
+                points: vec![(0, 0), (440, 1)],
+            }],
+            rule_obj_count: 0,
+            v2_cells: Vec::new(),
+            raw_rule_and_v2_tail: Vec::new(),
+        };
+        let stream_21 = native_21.encode_stream().expect("encode stream");
+
+        let policy = HybridCustomMapPublication(b"Tester".to_vec());
+        let actor = CustomMapActor {
+            account_id: 77,
+            now_utc: 1_798_761_600,
+        };
+
+        // Upload #1 into slot 0 -> `PublishAck` has `status == 0` and `a == u32::MAX`.
+        let pub_req_1 = CustomMapRequest::PublishEditor {
+            publish: CustomMapPublish {
+                arg: 0,
+                slot: 0,
+                key: 0,
+                name: b"Map21x21".to_vec(),
+                map: CustomMapBlob(stream_21.clone()),
+            },
+        }
+        .encode()
+        .unwrap();
+        let pkt1 = CustomMapObjectDispatcher {
+            store: &mut lobby.store,
+            policy: &policy,
+        }
+        .dispatch(actor, OBJECT_PACKET_MODE, 3, &pub_req_1)
+        .expect("publish 1");
+        let CustomMapReply::Publish {
+            status,
+            entry,
+            a,
+            b,
+            ..
+        } = CustomMapReply::decode(OBJECT_PACKET_MODE, pkt1.subtype, &pkt1.body).unwrap()
+        else {
+            panic!("expected Publish reply");
+        };
+        assert_eq!(status, 0);
+        assert_eq!(a, u32::MAX);
+        assert_eq!(b, 0);
+
+        // Re-uploading slot 0 replaces the existing slot 0 record cleanly even with `max_maps_per_owner = 2`.
+        let pkt2 = CustomMapObjectDispatcher {
+            store: &mut lobby.store,
+            policy: &policy,
+        }
+        .dispatch(actor, OBJECT_PACKET_MODE, 2, &pub_req_1)
+        .expect("re-publish slot 0");
+        let CustomMapReply::Publish { entry: entry2, .. } =
+            CustomMapReply::decode(OBJECT_PACKET_MODE, pkt2.subtype, &pkt2.body).unwrap()
+        else {
+            panic!("expected Publish reply");
+        };
+        assert_ne!(entry.id, entry2.id);
+
+        // `MyPc` (`sub 13 -> 30`) returns the active slot 0 key.
+        let mypc_req = CustomMapRequest::MyPc {
+            query: b"mypc".to_vec(),
+            arg: 0,
+            slots: CustomMapSlots(vec![0, 1]),
+        }
+        .encode()
+        .unwrap();
+        let mypc_pkt = CustomMapObjectDispatcher {
+            store: &mut lobby.store,
+            policy: &policy,
+        }
+        .dispatch(actor, OBJECT_PACKET_MODE, 13, &mypc_req)
+        .expect("mypc");
+        let CustomMapReply::MyPc { slots, .. } =
+            CustomMapReply::decode(OBJECT_PACKET_MODE, mypc_pkt.subtype, &mypc_pkt.body).unwrap()
+        else {
+            panic!("expected MyPc reply");
+        };
+        assert_eq!(slots.0.len(), 1);
+        assert_eq!(slots.0[0].key, entry2.id);
+
+        // `Load` (`sub 6 -> 24` with `is_kind_1 = true`) echoes the verbatim `0x18` binary `buf32`.
+        let load_req = CustomMapRequest::Load {
+            load: CustomMapLoad {
+                query: b"play".to_vec(),
+                is_kind_1: true,
+                key: entry2.id,
+            },
+        }
+        .encode()
+        .unwrap();
+        let load_pkt = CustomMapObjectDispatcher {
+            store: &mut lobby.store,
+            policy: &policy,
+        }
+        .dispatch(actor, OBJECT_PACKET_MODE, 6, &load_req)
+        .expect("load");
+        let CustomMapReply::Load { load } =
+            CustomMapReply::decode(OBJECT_PACKET_MODE, load_pkt.subtype, &load_pkt.body).unwrap()
+        else {
+            panic!("expected Load reply");
+        };
+        assert_eq!(load.map.0, stream_21);
+        lobby
+            .last_loaded
+            .insert(1, lobby.store.load_native(entry2.id).unwrap());
+
+        let resolved = lobby.resolve_for_room(1, Some(230), None).expect("resolve");
+        assert_eq!(resolved.code, 230);
+        assert_eq!(resolved.table_index, 502);
+        assert_eq!((resolved.width, resolved.height), (21, 21));
+        assert_eq!(resolved.block_cells, vec![(1, 1), (2, 1)]);
+
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -109,6 +109,7 @@ pub struct Templates {
     pub account: Arc<AccountTemplate>,
     pub room_title_identities: Arc<BTreeMap<String, String>>,
     pub auto_identity_string: bool,
+    pub lobby_type_square_ui: bool,
     pub header: [u8; HEADER_LEN],
     pub netinfo_header: [u8; HEADER_LEN],
     pub flags_header: [u8; HEADER_LEN],
@@ -178,10 +179,36 @@ impl Templates {
                 .get(name)
                 .ok_or_else(|| io::Error::other("native template missing"))
         };
+        let player_full_game_mode = profile
+            .config
+            .diagnostic_two_lobby
+            .as_ref()
+            .and_then(|lobby| lobby.account_admission.as_ref())
+            .is_some_and(|account| account.player_full_game_mode);
+        let raw_channel_list = get("channel_list")?.payload.clone();
+        let channel_list = if player_full_game_mode {
+            kr_wire::kr00967::channel::with_channel_lobby_type(
+                &raw_channel_list,
+                kr_wire::kr00967::channel::LOBBY_TYPE_SQUARE_UI,
+            )?
+        } else {
+            raw_channel_list
+        };
+        let raw_channel = get("channel")?.payload.clone();
+        let channel = if player_full_game_mode && raw_channel.len() >= 37 {
+            let mut ch = raw_channel;
+            let capass_idx = ch.len() - 2;
+            // `S->C 17` (`0x00D82020 -> 0x00840470` field `[+0x21]` -> `0x01248720`
+            // `[CGameApp + 0xbb0] = 1`) enables `GlobalUI/CAPass_GlobalBar_Bt` (`0x179E`).
+            ch[capass_idx] = 1;
+            ch
+        } else {
+            raw_channel
+        };
         Ok(Self {
             lobby: Some(LobbyTemplates {
                 ready: get("ready")?.payload.clone(),
-                channel_list: get("channel_list")?.payload.clone(),
+                channel_list,
             }),
             account,
             room_title_identities: Arc::new(
@@ -193,12 +220,8 @@ impl Templates {
                     .map(|account| account.diagnostic_identity_strings.clone())
                     .unwrap_or_default(),
             ),
-            auto_identity_string: profile
-                .config
-                .diagnostic_two_lobby
-                .as_ref()
-                .and_then(|lobby| lobby.account_admission.as_ref())
-                .is_some_and(|account| account.player_full_game_mode),
+            auto_identity_string: player_full_game_mode,
+            lobby_type_square_ui: player_full_game_mode,
             header: get("auth_A")?.header,
             netinfo_header: get("netinfo")?.header,
             flags_header: get("flags")?.header,
@@ -206,8 +229,18 @@ impl Templates {
             channel_header: get("channel")?.header,
             netinfo: get("netinfo")?.payload.clone(),
             redirect: get("redirect")?.payload.clone(),
-            channel: get("channel")?.payload.clone(),
+            channel,
         })
+    }
+
+    pub(crate) fn ready_payload(&self) -> Option<&[u8]> {
+        self.lobby.as_ref().map(|lobby| lobby.ready.as_slice())
+    }
+
+    pub(crate) fn set_ready_payload(&mut self, ready: Vec<u8>) {
+        if let Some(lobby) = self.lobby.as_mut() {
+            lobby.ready = ready;
+        }
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -380,9 +413,19 @@ impl Driver {
             .map(|(name, (level, exp_permille))| (name.as_slice(), level, exp_permille))
             .collect();
         let own = kr_wire::kr00967::local_own291_with_progression(&triples)?;
-        let mut replies = vec![(241, lobby.ready)];
-        replies.extend_from_slice(catalog);
-        replies.push((14, lobby.channel_list));
+        let mut replies = Vec::with_capacity(3 + catalog.len());
+        if self.templates.lobby_type_square_ui {
+            // Deliver `S->C 14` (`CChannelDataMgr`) before `S->C 241` (`SetStage(11)`)
+            // so `GetLobbyType(ch_idx)` immediately resolves `2` (`CLobbyStageWithSquareUI`,
+            // exposing `CustomMap/Btn_Custom`) on the initial Lobby transition.
+            replies.push((14, lobby.channel_list));
+            replies.push((241, lobby.ready));
+            replies.extend_from_slice(catalog);
+        } else {
+            replies.push((241, lobby.ready));
+            replies.extend_from_slice(catalog);
+            replies.push((14, lobby.channel_list));
+        }
         replies.push((291, own));
         for (opcode, body) in replies {
             if self.authorities.iter().any(|owner| !owner.current()) {
@@ -553,19 +596,30 @@ impl Driver {
                 let reply = self
                     .templates
                     .account
-                    .project_local_auth_with_identity_strings(&roster, |index| {
-                        if opcode == 1
-                            && let Some(explicit) = self
-                                .templates
-                                .room_title_identities
-                                .get(&rows[index].0.display_name)
-                        {
-                            return Some(explicit.as_bytes());
-                        }
-                        self.templates
-                            .auto_identity_string
-                            .then(|| fallback_ids[index].as_bytes())
-                    })?;
+                    .project_local_auth_with_identities_and_nexon_sn(
+                        &roster,
+                        |index| {
+                            if opcode == 1
+                                && let Some(explicit) = self
+                                    .templates
+                                    .room_title_identities
+                                    .get(&rows[index].0.display_name)
+                            {
+                                return Some(explicit.as_bytes());
+                            }
+                            self.templates
+                                .auto_identity_string
+                                .then(|| fallback_ids[index].as_bytes())
+                        },
+                        |index| {
+                            let player = &rows[index].0;
+                            let sn = u64::try_from(player.account_id)
+                                .ok()
+                                .filter(|&sn| sn > 0)
+                                .unwrap_or_else(|| u64::from(player.wire_id).max(1));
+                            Some(sn)
+                        },
+                    )?;
                 self.write(lane, writer, 4, &reply).await?;
                 self.local_count = rows.len();
                 lane.phase = Phase::Info;
@@ -603,6 +657,22 @@ impl Driver {
                     .channel(body, lane.connection)
                     .await
                     .map_err(|_| io::Error::other("native channel denied"))?;
+                if self.templates.lobby_type_square_ui
+                    && let Some(lobby) = self.templates.lobby.as_ref()
+                {
+                    // `LoginB::OnChannel17` (`0x1107DA0 -> 0xD6E230`) calls `RequestChangeStage(11)`
+                    // immediately when `S->C 17` arrives. `S->C 14` (`CStage::OnPacket(14)` @
+                    // `0xD69208`) returns `1` (consumed before `LoginB::OnPacket`!), populating
+                    // `g_ChannelDataMgr` (`lobby_type = 2`) so `SetStage(11)` constructs
+                    // `CLobbyStageWithSquareUI` + `CAPass_GlobalBar_Bt` on initial entry!
+                    let bytes =
+                        kr_wire::kr00967::encode(14, &lobby.channel_list, lane.send_sequence)
+                            .map_err(io::Error::other)?;
+                    tokio::time::timeout(Duration::from_secs(2), writer.write_all(&bytes))
+                        .await
+                        .map_err(|_| io::Error::other("native write deadline"))??;
+                    lane.send_sequence = lane.send_sequence.wrapping_add(3);
+                }
                 self.write(lane, writer, 17, &self.templates.channel)
                     .await?;
                 lane.phase = Phase::Bound;

@@ -300,6 +300,50 @@ impl Catalog {
         Self::from_floor_for_grid(body, crate::terrain::STANDARD_SIZE)
     }
 
+    pub(crate) fn from_custom_map_blocks(
+        width: u8,
+        height: u8,
+        block_cells: &[(u8, u8)],
+    ) -> io::Result<(Self, Vec<u8>)> {
+        let grid = (width, height);
+        let mut hidden = BTreeMap::new();
+        let mut inner = Vec::with_capacity(6 + 16 * 10);
+        inner.extend_from_slice(&0u16.to_le_bytes()); // group 0: 0 open floor items
+        let count = block_cells.len().min(16);
+        inner.extend_from_slice(&(count as u16).to_le_bytes()); // group 1: hidden in blocks
+        for (idx, &(column, row)) in block_cells.iter().take(count).enumerate() {
+            let index = (idx + 1) as u32;
+            let kind = (idx % 3) as u16; // 0=Bomb, 1=Fire, 2=Roller
+            let item = Item {
+                index,
+                row,
+                column,
+                kind,
+            };
+            if !item.within_grid(grid) {
+                return Err(io::Error::other("custom map pickup out of bounds"));
+            }
+            inner.extend_from_slice(&index.to_le_bytes());
+            inner.push(row);
+            inner.push(column);
+            inner.extend_from_slice(&u32::from(kind).to_le_bytes());
+            hidden.insert(index, item);
+        }
+        inner.extend_from_slice(&0u16.to_le_bytes()); // group 2: 0
+        let stream = kr_wire::kr00967::custom_map::encode_smart_stream_18_raw(&inner)?;
+        let mut body =
+            kr_wire::write_uint(stream.len() as u64, Width::U32).map_err(io::Error::other)?;
+        body.extend(kr_wire::kr00967::encode_bytes(&stream)?);
+        Ok((
+            Self {
+                grid,
+                floor: BTreeMap::new(),
+                hidden,
+            },
+            body,
+        ))
+    }
+
     pub(crate) fn from_floor_for_grid(body: &[u8], grid: (u8, u8)) -> io::Result<Self> {
         let err = || io::Error::other("unsupported measured floor582 catalog");
         if !matches!(grid, STANDARD_SIZE | BIG_BATTLE_SIZE) || !(16..=4096).contains(&body.len()) {

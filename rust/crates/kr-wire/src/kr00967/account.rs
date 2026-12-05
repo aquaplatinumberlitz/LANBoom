@@ -84,6 +84,18 @@ impl AccountTemplate {
         players: &[(u32, &[u8], u32)],
         identity_string: impl Fn(usize) -> Option<&'a [u8]>,
     ) -> io::Result<Vec<u8>> {
+        self.project_local_auth_with_identities_and_nexon_sn(players, identity_string, |_| None)
+    }
+
+    /// Project local login reply rows with optional identity strings and optional
+    /// non-zero `u64 nexon_sn` (`0x10FDA89 -> CUserMgr::SetNexonSN`, which undims
+    /// `YÊU THÍCH`, `MÁY TÍNH`, and CustomMap voting when `> 0`).
+    pub fn project_local_auth_with_identities_and_nexon_sn<'a>(
+        &self,
+        players: &[(u32, &[u8], u32)],
+        identity_string: impl Fn(usize) -> Option<&'a [u8]>,
+        nexon_sn: impl Fn(usize) -> Option<u64>,
+    ) -> io::Result<Vec<u8>> {
         if !(1..=2).contains(&players.len()) {
             return Err(io::Error::other("unsupported local account count"));
         }
@@ -93,10 +105,14 @@ impl AccountTemplate {
                 return Err(io::Error::other("duplicate local account identity"));
             }
             let auth = self.project(identity, name, echo)?.auth;
-            rows.push(match identity_string(index) {
+            let mut row = match identity_string(index) {
                 Some(tag) => with_identity_string(&auth, name.len(), tag)?,
                 None => auth,
-            });
+            };
+            if let Some(sn) = nexon_sn(index) {
+                row = with_nexon_sn(&row, name.len(), sn)?;
+            }
+            rows.push(row);
         }
         let first = &rows[0];
         let mut auth = first[..13].to_vec();
@@ -131,6 +147,68 @@ pub fn with_identity_string(auth: &[u8], name_len: usize, id: &[u8]) -> io::Resu
     out.extend(encode_bytes(id)?);
     out.extend(&auth[at + 2..]);
     Ok(out)
+}
+
+/// Project a non-zero `u64 nexon_sn` into a single-player `S->C 4` auth packet
+/// (`0x10FDA89`: right after `name`, `u8`, `str id_str`, `str s2`, `u8`).
+pub fn with_nexon_sn(auth: &[u8], name_len: usize, nexon_sn: u64) -> io::Result<Vec<u8>> {
+    if nexon_sn == 0 {
+        return Err(io::Error::other("zero nexon_sn is not allowed"));
+    }
+    let id_at = 31usize
+        .checked_add(name_len)
+        .and_then(|v| v.checked_add(1))
+        .ok_or_else(|| io::Error::other("auth nexon_sn offset overflow"))?;
+    let id_len = uint(
+        auth.get(id_at..id_at + 2)
+            .ok_or_else(|| io::Error::other("short auth id_str length"))?,
+        Width::U16,
+    )? as usize;
+    let s2_at = id_at
+        .checked_add(2 + id_len)
+        .ok_or_else(|| io::Error::other("auth s2 offset overflow"))?;
+    let s2_len = uint(
+        auth.get(s2_at..s2_at + 2)
+            .ok_or_else(|| io::Error::other("short auth s2 length"))?,
+        Width::U16,
+    )? as usize;
+    let sn_at = s2_at
+        .checked_add(2 + s2_len + 1)
+        .ok_or_else(|| io::Error::other("auth nexon_sn offset overflow"))?;
+    if auth.len() < sn_at + 8 {
+        return Err(io::Error::other("short auth nexon_sn field"));
+    }
+    let mut out = auth.to_vec();
+    out[sn_at..sn_at + 8].copy_from_slice(&put(nexon_sn, Width::U64)?);
+    Ok(out)
+}
+
+/// Read `u64 nexon_sn` from a projected `S->C 4` per-player row starting at `row_start`
+/// (`row_start == 13` for the first player row).
+pub fn read_auth_row_nexon_sn(auth: &[u8], row_start: usize) -> io::Result<u64> {
+    let name_len = uint(
+        auth.get(row_start + 16..row_start + 18)
+            .ok_or_else(|| io::Error::other("short auth row name length"))?,
+        Width::U16,
+    )? as usize;
+    let id_at = row_start + 19 + name_len;
+    let id_len = uint(
+        auth.get(id_at..id_at + 2)
+            .ok_or_else(|| io::Error::other("short auth row id_str length"))?,
+        Width::U16,
+    )? as usize;
+    let s2_at = id_at + 2 + id_len;
+    let s2_len = uint(
+        auth.get(s2_at..s2_at + 2)
+            .ok_or_else(|| io::Error::other("short auth row s2 length"))?,
+        Width::U16,
+    )? as usize;
+    let sn_at = s2_at + 2 + s2_len + 1;
+    uint(
+        auth.get(sn_at..sn_at + 8)
+            .ok_or_else(|| io::Error::other("short auth row nexon_sn"))?,
+        Width::U64,
+    )
 }
 /// Static-confirmed KR 00967 `UserSimpleInfo` EXP permille upper bound (`sub_902A50`
 /// formats `0..=999` as `00.0%..99.9%` and `1000` as `100%`).
@@ -390,6 +468,34 @@ mod identity_string_tests {
         assert_eq!(&out[at + 9..], &[1, 2, 3, 4]);
         assert!(with_identity_string(&out, name.len(), b"again").is_err());
         assert!(with_identity_string(&auth, name.len(), b"bad id").is_err());
+    }
+
+    #[test]
+    fn nexon_sn_projects_exact_row_offset_and_rejects_zero() {
+        let name = b"KRLocal";
+        let mut auth = vec![0x5a; 25];
+        auth.extend(put(1, Width::U32).unwrap());
+        auth.extend(put(name.len() as u64, Width::U16).unwrap());
+        auth.extend(encode_bytes(name).unwrap());
+        auth.extend(put(0, Width::U8).unwrap());
+        auth.extend(put(0, Width::U16).unwrap());
+        auth.extend(put(0, Width::U16).unwrap());
+        auth.extend(put(0, Width::U8).unwrap());
+        auth.extend(put(0, Width::U64).unwrap());
+        auth.extend([0x5a; 83]);
+        assert_eq!(read_auth_row_nexon_sn(&auth, 13).unwrap(), 0);
+        assert!(with_nexon_sn(&auth, name.len(), 0).is_err());
+
+        let projected = with_nexon_sn(&auth, name.len(), 42).unwrap();
+        assert_eq!(projected.len(), auth.len());
+        assert_eq!(read_auth_row_nexon_sn(&projected, 13).unwrap(), 42);
+
+        let with_id = with_identity_string(&auth, name.len(), b"Player42").unwrap();
+        let projected_with_id = with_nexon_sn(&with_id, name.len(), 9001).unwrap();
+        assert_eq!(
+            read_auth_row_nexon_sn(&projected_with_id, 13).unwrap(),
+            9001
+        );
     }
 
     #[test]

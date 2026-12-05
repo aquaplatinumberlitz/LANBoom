@@ -73,6 +73,24 @@ impl State {
         !self.sessions.is_empty() && self.sessions.iter().all(|s| s.in_waiting_room())
     }
 
+    pub(super) fn select_loaded_custom_map(
+        &self,
+        res: &super::live_fullgame::CustomMapRoomResolution,
+    ) -> io::Result<()> {
+        if let Some(host_session) = self.sessions.first() {
+            host_session.select_custom_map(room_io::CustomMapRoomSelection {
+                code: res.code,
+                table_index: res.table_index,
+                width: res.width,
+                height: res.height,
+                spawn_count: res.spawn_count,
+                block_cells: &res.block_cells,
+                broadcast_117: true,
+            })?;
+        }
+        Ok(())
+    }
+
     fn owned_slot(&self, slot: u8) -> io::Result<usize> {
         for (i, session) in self.sessions.iter().enumerate() {
             if session.owns_slot(slot)? {
@@ -194,13 +212,21 @@ impl State {
                     None
                 });
             }
+            let custom_create = if opcode == 81 {
+                kr_wire::kr00967::custom_map::decode_custom_map_create81(input.body())?
+            } else {
+                None
+            };
+            let select_body = custom_create
+                .as_ref()
+                .map_or(input.body(), |(rewritten, _)| rewritten.as_slice());
             let selection = resources
                 .lobby
                 .lock()
                 .await
                 .as_ref()
                 .ok_or_else(|| io::Error::other("native lobby absent"))?
-                .select_roster(opcode, input.body(), Ipv4Addr::LOCALHOST)?;
+                .select_roster(opcode, select_body, Ipv4Addr::LOCALHOST)?;
             match selection {
                 room_service::LocalSelection::Full => {
                     driver
@@ -215,6 +241,49 @@ impl State {
                 }
                 room_service::LocalSelection::Joined(sessions) => {
                     self.lobby_chat = None;
+                    if let Some((_, table_idx)) = custom_create
+                        && let Some(hub) = resources.full_game.as_ref()
+                        && let Some(owner) = driver.authorities().first()
+                        && let Some(host_session) = sessions.first()
+                        && let Ok(res) = hub.resolve_custom_map_for_room(
+                            owner.player().player_id,
+                            None,
+                            Some(table_idx),
+                        )
+                    {
+                        let _ = host_session.select_custom_map(room_io::CustomMapRoomSelection {
+                            code: res.code,
+                            table_index: res.table_index,
+                            width: res.width,
+                            height: res.height,
+                            spawn_count: res.spawn_count,
+                            block_cells: &res.block_cells,
+                            broadcast_117: true,
+                        });
+                        let _ = super::live_fullgame::primary_write(
+                            driver,
+                            lane,
+                            send,
+                            &res.load_delivery,
+                        )
+                        .await;
+                    } else if matches!(opcode, 82 | 83)
+                        && resources.player_full_game_mode
+                        && let Some(hub) = resources.full_game.as_ref()
+                        && let Some(owner) = driver.authorities().first()
+                        && let Ok(res) =
+                            hub.resolve_custom_map_for_room(owner.player().player_id, None, None)
+                    {
+                        // Deliver `S->C 666 sub 24` (`buf32`) to joining guests so `Stage 12` /
+                        // `Stage 13` can load the room's published CustomMap immediately.
+                        let _ = super::live_fullgame::primary_write(
+                            driver,
+                            lane,
+                            send,
+                            &res.load_delivery,
+                        )
+                        .await;
+                    }
                     for (session, preference) in sessions.iter().zip(&self.preferences) {
                         if let Some(preference) = preference {
                             session.restore_character(preference.character_key)?;
@@ -510,6 +579,30 @@ impl State {
         if opcode == 99 {
             session.wait_peer_ready().await?;
             driver.inspect().await?;
+        }
+        if opcode == 96
+            && body.len() == 6
+            && let Ok(code) = kr_wire::read_uint(&body[..2], kr_wire::Width::U16)
+            && kr_wire::kr00967::custom_map::is_custom_map_code(code as u16)
+            && let Ok(table_idx) = kr_wire::read_uint(&body[2..6], kr_wire::Width::U32)
+            && let Some(hub) = resources.full_game.as_ref()
+            && let Ok(res) = hub.resolve_custom_map_for_room(
+                owner.player().player_id,
+                Some(code as u16),
+                Some(table_idx as u32),
+            )
+        {
+            session.select_custom_map(room_io::CustomMapRoomSelection {
+                code: res.code,
+                table_index: res.table_index,
+                width: res.width,
+                height: res.height,
+                spawn_count: res.spawn_count,
+                block_cells: &res.block_cells,
+                broadcast_117: true,
+            })?;
+            super::live_fullgame::primary_write(driver, lane, send, &res.load_delivery).await?;
+            return Ok(true);
         }
         let observation = if opcode == 92 && resources.persist_character {
             if let Some((membership, character)) = session.prepare_character(body)? {

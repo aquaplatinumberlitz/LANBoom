@@ -363,6 +363,7 @@ mod tests {
             actor: "test",
             reason: "f6",
         };
+        let _serial = crate::accounts::TEST_SERIAL.lock().unwrap();
         let mut player = None;
         for _ in 0..50 {
             match store.create_account(&admin, "f6user", "F6User", b"test-only-password", Some(NOW))
