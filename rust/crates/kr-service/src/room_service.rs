@@ -86,6 +86,8 @@ pub(crate) struct LocalLobby {
     channels: Vec<Channel>,
     authorities: Vec<RelayAuthority>,
 }
+pub(crate) type QuickJoinMatch = ((u16, u32), Vec<u8>);
+
 impl LocalLobby {
     pub(crate) fn select_roster(
         &self,
@@ -212,6 +214,42 @@ impl LocalLobby {
             return Err(err("local lobby owner retired"));
         }
         self.channels[0].hub.lobby_users()
+    }
+    pub(crate) fn find_quick_join_room(&self) -> io::Result<Option<QuickJoinMatch>> {
+        if !self.current() {
+            return Err(err("local lobby owner retired"));
+        }
+        let hub = &self.channels[0].hub;
+        let state = hub
+            .state
+            .lock()
+            .map_err(|_| err("room service unavailable"))?;
+        for channel in &self.channels {
+            if channel.owner(&state)?.selected.is_some() {
+                return Err(err("local account already selected a room"));
+            }
+        }
+        let local_count = self.channels.len();
+        let found = state
+            .rooms
+            .entries()
+            .find(|entry| room_io::quick_join_candidate(&entry.value, local_count))
+            .map(|entry| (entry.key.session, entry.key.id.0));
+        match found {
+            Some(tuple) => Ok(Some((tuple, state.rooms.listing91()?))),
+            None => Ok(None),
+        }
+    }
+    pub(crate) fn listing91_snapshot(&self) -> io::Result<Vec<u8>> {
+        if !self.current() {
+            return Err(err("local lobby owner retired"));
+        }
+        let state = self.channels[0]
+            .hub
+            .state
+            .lock()
+            .map_err(|_| err("room service unavailable"))?;
+        state.rooms.listing91()
     }
     pub(crate) fn changed(&self) -> io::Result<bool> {
         self.channels[0]
@@ -412,6 +450,7 @@ impl Hub {
             cfg.round_profile
                 .as_ref()
                 .map(|profile| profile.teams.len()),
+            cfg.player_round.is_some(),
         )?;
         let round_profile = cfg
             .round_profile

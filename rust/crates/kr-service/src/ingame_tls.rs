@@ -712,6 +712,7 @@ async fn stream(
     let mut f4_ui_request_count = 0u32;
     let mut f4_sys_item_51_sent = false;
     let mut f4_shop_exit_pending_return = false;
+    let mut session_map_bookmarks: Vec<String> = Vec::new();
     let mut room = room::State::default();
     let mut primary: Option<live_fullgame::Primary> = None;
     let mut clock = tokio::time::interval(Duration::from_millis(100));
@@ -1170,12 +1171,32 @@ async fn stream(
                     }));
                     continue;
                 }
-                if resources.emit_f4_shop_20_reply && opcode == 69 {
+                if (resources.emit_f4_shop_20_reply || resources.player_full_game_mode)
+                    && opcode == 69
+                {
                     f4_mypage_69_count = validate_f4_mypage69_request_with_mode(
                         input.body(),
                         f4_mypage_69_count,
                         resources.player_full_game_mode,
                     )?;
+                    let req = kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(
+                        input.body(),
+                    )
+                    .map_err(|_| io::Error::other("native F4 MyPage 69 shape"))?;
+                    if !req.is_own {
+                        driver.inspect().await?;
+                        emit_peer_user_profile_response(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &mut f4_sys_item_51_sent,
+                            &req.name,
+                            false,
+                        )
+                        .await?;
+                        continue;
+                    }
                     let payload = minimal_f4_mypage69_payload()?;
                     // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
                     driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
@@ -1209,10 +1230,6 @@ async fn stream(
                             "mypage_enter",
                         )
                         .await?;
-                        let req = kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(
-                            input.body(),
-                        )
-                        .map_err(|_| io::Error::other("native F4 MyPage 69 shape"))?;
                         let info_payload =
                             kr_wire::kr00967::f4_shop_mypage::encode_mypage_user_info_70(
                                 req.local_index,
@@ -1239,6 +1256,42 @@ async fn stream(
                                 .await?;
                         }
                     }
+                    continue;
+                }
+                if resources.player_full_game_mode
+                    && opcode == 201
+                    && let Ok(req201) =
+                        kr_wire::kr00967::f4_shop_mypage::MyPageProfile201::decode(input.body())
+                {
+                    driver.inspect().await?;
+                    if req201.is_own {
+                        emit_local_own291_refresh(driver, &mut lane, &mut send, &resources)
+                            .await?;
+                    } else {
+                        emit_peer_user_profile_response(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &mut f4_sys_item_51_sent,
+                            &req201.name,
+                            true,
+                        )
+                        .await?;
+                    }
+                    continue;
+                }
+                if resources.player_full_game_mode && matches!(opcode, 574 | 580) {
+                    driver.inspect().await?;
+                    handle_cash_inventory_locker(
+                        driver,
+                        &mut lane,
+                        &mut send,
+                        &resources,
+                        opcode,
+                        input.body(),
+                    )
+                    .await?;
                     continue;
                 }
                 if resources.allow_f4_shop_521_746 {
@@ -1438,6 +1491,45 @@ async fn stream(
                             770 => {
                                 handle_f4_equip_770(driver, &resources, body, count).await?
                             }
+                            574 | 580 => {
+                                handle_cash_inventory_locker(
+                                    driver,
+                                    &mut lane,
+                                    &mut send,
+                                    &resources,
+                                    opcode,
+                                    body,
+                                )
+                                .await?;
+                                serde_json::json!({
+                                    "event": "native_tls_f4_cash_inventory_replied",
+                                    "opcode": opcode,
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
+                            536 if resources.player_full_game_mode => {
+                                if let Ok(target_name) =
+                                    kr_wire::kr00967::f4_shop_mypage::decode_peer_status_query536(
+                                        body,
+                                    )
+                                {
+                                    emit_peer_avatar_253_for_name(
+                                        driver,
+                                        &mut lane,
+                                        &mut send,
+                                        &resources,
+                                        &target_name,
+                                    )
+                                    .await?;
+                                }
+                                serde_json::json!({
+                                    "event": "native_tls_f4_shop_followup_observed",
+                                    "opcode": opcode,
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
                             _ => serde_json::json!({
                                 "event": "native_tls_f4_shop_followup_observed",
                                 "opcode": opcode,
@@ -1481,6 +1573,102 @@ async fn stream(
                     .lobby_reply(&mut lane, &mut send, reply.opcode, &reply.payload)
                     .await?;
                 continue;
+            }
+            if resources.player_full_game_mode
+                && lane.in_lobby()
+                && matches!(opcode, 253 | 254)
+            {
+                driver.inspect().await?;
+                handle_map_bookmark_update(
+                    driver,
+                    &mut lane,
+                    &mut send,
+                    &resources,
+                    &mut session_map_bookmarks,
+                    opcode == 253,
+                    input.body(),
+                )
+                .await?;
+                continue;
+            }
+            if resources.player_full_game_mode
+                && !resources.emit_f4_profile_23
+                && lane.in_lobby()
+                && matches!(opcode, 69 | 201 | 536 | 574 | 580)
+            {
+                driver.inspect().await?;
+                match opcode {
+                    69 => {
+                        if let Ok(req) =
+                            kr_wire::kr00967::f4_shop_mypage::MyPageSelect69::decode(input.body())
+                            && !req.is_own
+                        {
+                            emit_peer_user_profile_response(
+                                driver,
+                                &mut lane,
+                                &mut send,
+                                &resources,
+                                &mut f4_sys_item_51_sent,
+                                &req.name,
+                                false,
+                            )
+                            .await?;
+                            continue;
+                        }
+                    }
+                    201 => {
+                        if let Ok(req201) =
+                            kr_wire::kr00967::f4_shop_mypage::MyPageProfile201::decode(input.body())
+                        {
+                            if req201.is_own {
+                                emit_local_own291_refresh(driver, &mut lane, &mut send, &resources)
+                                    .await?;
+                            } else {
+                                emit_peer_user_profile_response(
+                                    driver,
+                                    &mut lane,
+                                    &mut send,
+                                    &resources,
+                                    &mut f4_sys_item_51_sent,
+                                    &req201.name,
+                                    true,
+                                )
+                                .await?;
+                            }
+                            continue;
+                        }
+                    }
+                    536 => {
+                        if let Ok(target_name) =
+                            kr_wire::kr00967::f4_shop_mypage::decode_peer_status_query536(
+                                input.body(),
+                            )
+                        {
+                            emit_peer_avatar_253_for_name(
+                                driver,
+                                &mut lane,
+                                &mut send,
+                                &resources,
+                                &target_name,
+                            )
+                            .await?;
+                            continue;
+                        }
+                    }
+                    574 | 580 => {
+                        handle_cash_inventory_locker(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            opcode,
+                            input.body(),
+                        )
+                        .await?;
+                        continue;
+                    }
+                    _ => {}
+                }
             }
             if opcode == 67 {
                 if lane.in_lobby() && resources.player_full_game_mode {
@@ -1534,6 +1722,14 @@ async fn stream(
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
                 emit_b4_choco_730_ready(driver, &mut lane, &mut send, &resources).await?;
+                if resources.player_full_game_mode {
+                    session_map_bookmarks = load_player_map_bookmarks(driver, &resources);
+                    if !session_map_bookmarks.is_empty() {
+                        let body336 =
+                            kr_wire::kr00967::encode_map_bookmarks336(&session_map_bookmarks)?;
+                        driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
+                    }
+                }
                 let initial_users = emit_b4_lobby_user_list_69(
                     driver,
                     &mut lane,
@@ -2911,6 +3107,354 @@ async fn handle_f4_shop_535(
             "count": count,
         }))
     }
+}
+
+static MAP_BOOKMARKS_IO_LOCK: Mutex<()> = Mutex::new(());
+
+fn map_bookmarks_sidecar_path(resources: &Resources) -> Option<PathBuf> {
+    let db = resources.database.as_deref()?;
+    let mut os = db.as_os_str().to_os_string();
+    os.push(".map-bookmarks.json");
+    Some(PathBuf::from(os))
+}
+
+fn load_player_map_bookmarks(driver: &Driver, resources: &Resources) -> Vec<String> {
+    let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|auth| auth.player().player_id)
+    else {
+        return Vec::new();
+    };
+    let Some(path) = map_bookmarks_sidecar_path(resources) else {
+        return Vec::new();
+    };
+    let _guard = MAP_BOOKMARKS_IO_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let Ok(raw) = fs::read(&path) else {
+        return Vec::new();
+    };
+    if raw.len() > 256 * 1024 {
+        return Vec::new();
+    }
+    let Ok(mut map) = serde_json::from_slice::<std::collections::BTreeMap<i64, Vec<String>>>(&raw)
+    else {
+        return Vec::new();
+    };
+    let mut list = map.remove(&player_id).unwrap_or_default();
+    list.truncate(50);
+    list
+}
+
+fn save_player_map_bookmarks(player_id: i64, resources: &Resources, bookmarks: &[String]) {
+    let Some(path) = map_bookmarks_sidecar_path(resources) else {
+        return;
+    };
+    let _guard = MAP_BOOKMARKS_IO_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let mut map: std::collections::BTreeMap<i64, Vec<String>> = fs::read(&path)
+        .ok()
+        .filter(|raw| raw.len() <= 256 * 1024)
+        .and_then(|raw| serde_json::from_slice(&raw).ok())
+        .unwrap_or_default();
+    if bookmarks.is_empty() {
+        map.remove(&player_id);
+    } else {
+        map.insert(player_id, bookmarks.to_vec());
+    }
+    let Ok(mut json) = serde_json::to_vec(&map) else {
+        return;
+    };
+    json.push(b'\n');
+    let mut tmp_os = path.as_os_str().to_os_string();
+    tmp_os.push(".tmp");
+    let tmp_path = PathBuf::from(tmp_os);
+    let _ = fs::remove_file(&tmp_path);
+    if let Ok(mut file) = crate::platform::private_options()
+        .write(true)
+        .create_new(true)
+        .open(&tmp_path)
+    {
+        if std::io::Write::write_all(&mut file, &json).is_ok() && file.sync_all().is_ok() {
+            drop(file);
+            let _ = fs::rename(&tmp_path, &path);
+        } else {
+            drop(file);
+            let _ = fs::remove_file(&tmp_path);
+        }
+    }
+}
+
+async fn handle_map_bookmark_update(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    bookmarks: &mut Vec<String>,
+    add: bool,
+    body: &[u8],
+) -> io::Result<()> {
+    let Ok(map_name) = kr_wire::kr00967::decode_map_bookmark_name(body) else {
+        return Ok(());
+    };
+    if add {
+        if !bookmarks.iter().any(|existing| existing == &map_name) && bookmarks.len() < 50 {
+            bookmarks.push(map_name.clone());
+        }
+    } else {
+        bookmarks.retain(|existing| existing != &map_name);
+    }
+    if let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|auth| auth.player().player_id)
+    {
+        save_player_map_bookmarks(player_id, resources, bookmarks);
+    }
+    let body336 = kr_wire::kr00967::encode_map_bookmarks336(bookmarks)?;
+    driver.lobby_reply(lane, send, 336, &body336).await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_map_bookmarks_336_emitted",
+        "action": if add { "add" } else { "remove" },
+        "map_name": map_name,
+        "count": bookmarks.len(),
+    }));
+    Ok(())
+}
+
+async fn handle_cash_inventory_locker(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    opcode: u32,
+    body: &[u8],
+) -> io::Result<()> {
+    use kr_wire::kr00967::f4_shop_mypage::{
+        CASH_INVENTORY_S2C_OPCODE, CashInventory580, encode_cash_inventory_404,
+        validate_cash_inventory574,
+    };
+    if opcode == 574 {
+        let _ = validate_cash_inventory574(body);
+        return Ok(());
+    }
+    let sub_cmd = CashInventory580::decode(body).map_or(0, |req| req.sub_cmd);
+    let reply = encode_cash_inventory_404(sub_cmd)?;
+    driver
+        .lobby_reply(lane, send, CASH_INVENTORY_S2C_OPCODE, &reply)
+        .await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_cash_inventory_404_emitted",
+        "sub_cmd": sub_cmd,
+        "bytes": reply.len(),
+    }));
+    Ok(())
+}
+
+async fn emit_local_own291_refresh(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+) -> io::Result<()> {
+    let mut names_owned = Vec::with_capacity(driver.authorities().len());
+    let mut rows_meta = Vec::with_capacity(driver.authorities().len());
+    for owner in driver.authorities() {
+        let name_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)?;
+        let mut level = 1u16;
+        let mut permille = 0u32;
+        if let Some(service) = resources.account_service.as_ref()
+            && let Ok(profile) = service.profile_get(owner.player().player_id).await
+        {
+            level = kr_wire::kr00967::wire_level_u16(profile.level)
+                .unwrap_or(1)
+                .max(1);
+            if let Ok(exp_u64) = u64::try_from(profile.exp) {
+                permille = service.settings().policy().exp_permille_for(exp_u64);
+            }
+        }
+        names_owned.push(name_wire);
+        rows_meta.push((level, permille));
+    }
+    if names_owned.is_empty() {
+        return Ok(());
+    }
+    let triples: Vec<(&[u8], u16, u32)> = names_owned
+        .iter()
+        .zip(&rows_meta)
+        .map(|(n, &(lv, pct))| (n.as_slice(), lv, pct))
+        .collect();
+    let payload = kr_wire::kr00967::local_own291_with_progression(&triples)?;
+    driver.lobby_reply(lane, send, 291, &payload).await?;
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_own291_refreshed",
+        "players": triples.len(),
+        "bytes": payload.len(),
+    }));
+    Ok(())
+}
+
+async fn emit_peer_user_profile_response(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    f4_sys_item_51_sent: &mut bool,
+    target_wire_name: &[u8],
+    via_201: bool,
+) -> io::Result<()> {
+    use kr_wire::kr00967::f4_shop_mypage::{
+        MYPAGE_USER_INFO_S2C_OPCODE, PeerUserInfo70, encode_peer_user_info_70,
+        encode_user_info_70_not_found,
+    };
+
+    maybe_emit_f4_sys_item_51(driver, lane, send, resources, f4_sys_item_51_sent).await?;
+    let target_utf8 = kr_wire::kr00967::text949x::decode(target_wire_name)
+        .unwrap_or_else(|_| String::from_utf8_lossy(target_wire_name).into_owned());
+    let caller_id = driver
+        .authorities()
+        .first()
+        .map(|auth| auth.player().player_id)
+        .unwrap_or(1);
+    let summary = if let Some(service) = resources.account_service.as_ref() {
+        service
+            .peer_profile_by_name(caller_id, &target_utf8)
+            .await
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+    let mut avatar_sys_items = Vec::new();
+    let payload = if let Some(summary) = summary {
+        let name = kr_wire::kr00967::text949x::encode_name(&summary.display_name)
+            .unwrap_or_else(|_| target_wire_name.to_vec());
+        let guild_name = summary
+            .guild_name
+            .as_deref()
+            .and_then(|g| kr_wire::kr00967::text949x::encode_name(g).ok())
+            .unwrap_or_default();
+        let exp_u64 = u64::try_from(summary.exp.max(0)).unwrap_or(0);
+        let next_exp_u64 = resources.account_service.as_ref().map_or_else(
+            || exp_u64.saturating_add(400),
+            |svc| svc.settings().policy().next_level_exp_for(exp_u64),
+        );
+        let mut equipped_sys_item_ids = Vec::new();
+        if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+            for sku in &summary.equipped_skus {
+                if let Some(item_key) = sku
+                    .strip_prefix("kr-item-")
+                    .and_then(|s| s.parse::<u32>().ok())
+                    && let Some(sys_item_id) = cat.sys_item_id(item_key)
+                {
+                    equipped_sys_item_ids.push(sys_item_id);
+                }
+            }
+        }
+        avatar_sys_items.clone_from(&equipped_sys_item_ids);
+        encode_peer_user_info_70(&PeerUserInfo70 {
+            name,
+            wins: summary.wins,
+            draws: summary.draws,
+            losses: summary.losses,
+            guild_role: summary.guild_role,
+            guild_name,
+            guild_mark: 0,
+            level: u8::try_from(summary.level.clamp(1, 255)).unwrap_or(255),
+            exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
+            next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
+            equipped_sys_item_ids,
+        })?
+    } else {
+        let online_match = {
+            let guard = resources.lobby.lock().await;
+            guard
+                .as_ref()
+                .and_then(|lobby| lobby.lobby_users().ok())
+                .and_then(|users| {
+                    users
+                        .into_iter()
+                        .find(|u| u.name.eq_ignore_ascii_case(target_wire_name))
+                })
+        };
+        if let Some(user) = online_match {
+            encode_peer_user_info_70(&PeerUserInfo70 {
+                name: user.name,
+                level: 1,
+                exp: 0,
+                next_exp: 400,
+                ..PeerUserInfo70::default()
+            })?
+        } else {
+            encode_user_info_70_not_found()?
+        }
+    };
+    let found = payload.len() > 4;
+    driver
+        .lobby_reply(lane, send, MYPAGE_USER_INFO_S2C_OPCODE, &payload)
+        .await?;
+    if found {
+        let av253 = kr_wire::kr00967::f4_shop_mypage::encode_peer_avatar_253(4, &avatar_sys_items)?;
+        driver
+            .lobby_reply(
+                lane,
+                send,
+                kr_wire::kr00967::f4_shop_mypage::PEER_AVATAR_S2C_OPCODE,
+                &av253,
+            )
+            .await?;
+    }
+    let _ = resources.events.try_send(serde_json::json!({
+        "event": "native_tls_peer_user_info_70_emitted",
+        "via_opcode": if via_201 { 201 } else { 69 },
+        "found": found,
+        "bytes": payload.len(),
+    }));
+    Ok(())
+}
+
+async fn emit_peer_avatar_253_for_name(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    target_wire_name: &[u8],
+) -> io::Result<()> {
+    let target_utf8 = kr_wire::kr00967::text949x::decode(target_wire_name)
+        .unwrap_or_else(|_| String::from_utf8_lossy(target_wire_name).into_owned());
+    let caller_id = driver
+        .authorities()
+        .first()
+        .map(|auth| auth.player().player_id)
+        .unwrap_or(1);
+    let mut equipped_sys_item_ids = Vec::new();
+    if let Some(service) = resources.account_service.as_ref()
+        && let Ok(Some(summary)) = service.peer_profile_by_name(caller_id, &target_utf8).await
+        && let Some(cat) = resources.shop_ssi1_catalog.as_deref()
+    {
+        for sku in &summary.equipped_skus {
+            if let Some(item_key) = sku
+                .strip_prefix("kr-item-")
+                .and_then(|s| s.parse::<u32>().ok())
+                && let Some(sys_item_id) = cat.sys_item_id(item_key)
+            {
+                equipped_sys_item_ids.push(sys_item_id);
+            }
+        }
+    }
+    let av253 =
+        kr_wire::kr00967::f4_shop_mypage::encode_peer_avatar_253(4, &equipped_sys_item_ids)?;
+    driver
+        .lobby_reply(
+            lane,
+            send,
+            kr_wire::kr00967::f4_shop_mypage::PEER_AVATAR_S2C_OPCODE,
+            &av253,
+        )
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]

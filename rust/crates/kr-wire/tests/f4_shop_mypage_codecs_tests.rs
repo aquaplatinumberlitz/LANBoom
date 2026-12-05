@@ -132,21 +132,44 @@ fn shop_entry_requests_validate_counts_and_fixed_markers() {
 fn mypage_entry_requests_distinguish_201_548_and_69() {
     let profile = [0xa5, 0x6b, 0x04, 0xd9, 0x5b]; // Native bytes B0 A1 and literal 1.
     assert_eq!(
-        MyPageProfile201::decode(&profile).unwrap().name,
-        [0xb0, 0xa1]
+        MyPageProfile201::decode(&profile).unwrap(),
+        MyPageProfile201 {
+            name: vec![0xb0, 0xa1],
+            is_own: true,
+        }
     );
     exact_body(&profile, MyPageProfile201::decode);
+    let peer_profile = [0xa5, 0x6b, 0x04, 0xd9, 0x5a]; // Peer flag 0 (no local_index).
+    assert_eq!(
+        MyPageProfile201::decode(&peer_profile).unwrap(),
+        MyPageProfile201 {
+            name: vec![0xb0, 0xa1],
+            is_own: false,
+        }
+    );
+    assert_eq!(
+        MyPageSelect69::decode(&peer_profile).unwrap(),
+        MyPageSelect69 {
+            name: vec![0xb0, 0xa1],
+            is_own: false,
+            local_index: 0,
+        }
+    );
+    exact_body(&peer_profile, MyPageSelect69::decode);
     let mut select = profile.to_vec();
     select.push(0x5b);
     assert_eq!(
         MyPageSelect69::decode(&select).unwrap(),
         MyPageSelect69 {
             name: vec![0xb0, 0xa1],
+            is_own: true,
             local_index: 1,
         }
     );
     exact_body(&select, MyPageSelect69::decode);
-    select[4] = 0x5a; // Wrong literal marker.
+    select[4] = 0x5a; // Peer flag 0 with extra trailing byte must fail.
+    assert!(MyPageSelect69::decode(&select).is_err());
+    select[4] = 0x58; // Flag 2 is invalid for both 201 and 69.
     assert!(MyPageSelect69::decode(&select).is_err());
     assert!(MyPageProfile201::decode(&select[..5]).is_err());
     select[0..2].copy_from_slice(&[0x5a, 0x96]);
@@ -703,4 +726,59 @@ fn string_and_body_bounds_reject_oversized_inputs_without_truncation() {
         overflowing_blob.encode().unwrap_err().kind(),
         io::ErrorKind::InvalidInput
     );
+}
+
+#[test]
+fn peer_user_info_70_and_cash_inventory_locker_codecs_match_kr00967_layout() {
+    assert_eq!(
+        encode_user_info_70_not_found().unwrap(),
+        [0x96, 0xca, 0x53, 0x94]
+    );
+
+    let peer = PeerUserInfo70 {
+        name: b"CookieB".to_vec(),
+        wins: 12,
+        draws: 3,
+        losses: 4,
+        guild_role: 1,
+        guild_name: b"BoomKR".to_vec(),
+        guild_mark: 7,
+        level: 5,
+        exp: 450,
+        next_exp: 1000,
+        equipped_sys_item_ids: vec![1001, 2002],
+    };
+    let encoded70 = encode_peer_user_info_70(&peer).unwrap();
+    // Begins with u32(0) result, u32(0) is_own, and u16(7) + scrambled "CookieB" (no local_index u8!).
+    assert_eq!(
+        &encoded70[..17],
+        &[
+            0x96, 0xca, 0x53, 0x95, 0x96, 0xca, 0x53, 0x95, 0xa5, 0x6e, 0xfd, 0xa5, 0x3c, 0xd6,
+            0xc0, 0x00, 0x18,
+        ]
+    );
+
+    let mut q536 = Vector::default();
+    q536.string(7, &[0xfd, 0xa5, 0x3c, 0xd6, 0xc0, 0x00, 0x18]);
+    assert_eq!(decode_peer_status_query536(&q536.0).unwrap(), b"CookieB");
+    let av253 = encode_peer_avatar_253(4, &[1001]).unwrap();
+    assert_eq!(av253.len(), 16);
+    assert_eq!(&av253[..4], &[0x5a, 0x5a, 0x5a, 0x5a]);
+
+    assert_eq!(validate_cash_inventory574(&[0x5a]).unwrap(), 0);
+    assert_eq!(validate_cash_inventory574(&[0x5b]).unwrap(), 1);
+    assert!(validate_cash_inventory574(&[0x58]).is_err());
+
+    assert_eq!(
+        CashInventory580::decode(&[0x5a, 0x5a]).unwrap(),
+        CashInventory580 {
+            local_index: 0,
+            sub_cmd: 0,
+        }
+    );
+    assert_eq!(
+        encode_cash_inventory_404(0).unwrap(),
+        [0x5a, 0x5b, 0xa5, 0x69]
+    );
+    assert_eq!(encode_cash_inventory_404(2).unwrap(), [0x58, 0x5a]);
 }

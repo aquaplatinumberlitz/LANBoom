@@ -524,7 +524,12 @@ impl Room {
         Ok(())
     }
     pub(crate) fn set_admission_capacity(&mut self, capacity: usize) -> io::Result<()> {
-        if !(2..=self.capacity).contains(&capacity)
+        let max_capacity = if self.player_round() {
+            8
+        } else {
+            self.capacity
+        };
+        if !(2..=max_capacity).contains(&capacity)
             || !self.members.is_empty()
             || self.phase != Phase::Idle
         {
@@ -533,8 +538,13 @@ impl Room {
             ));
         }
         self.capacity = capacity;
-        self.fixed_teams.truncate(capacity);
-        self.bomb_capacity.truncate(capacity);
+        if capacity <= self.fixed_teams.len() {
+            self.fixed_teams.truncate(capacity);
+            self.bomb_capacity.truncate(capacity);
+        } else {
+            self.fixed_teams = (0..capacity).map(|slot| (slot % 2) as u8).collect();
+            self.bomb_capacity = crate::rules::default_bomb_capacity(capacity);
+        }
         Ok(())
     }
 

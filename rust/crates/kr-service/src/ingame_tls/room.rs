@@ -125,6 +125,53 @@ impl State {
             return Ok(false);
         }
         let opcode = input.opcode;
+        if matches!(opcode, 83 | 84) && self.sessions.is_empty() && resources.player_full_game_mode
+        {
+            if opcode == 83 {
+                kr_wire::kr00967::QuickJoin83::decode(input.body())?;
+            } else {
+                kr_wire::kr00967::QuickJoin84::decode(input.body())?;
+            }
+            driver.inspect().await?;
+            for owner in driver.authorities() {
+                owner
+                    .authorize_activity()
+                    .await
+                    .map_err(Driver::authority_error)?;
+            }
+            let target = resources
+                .lobby
+                .lock()
+                .await
+                .as_ref()
+                .ok_or_else(|| io::Error::other("native lobby absent"))?
+                .find_quick_join_room()?;
+            match target {
+                Some(((session, room_id), listing91)) => {
+                    driver.lobby_reply(lane, send, 91, &listing91).await?;
+                    let body519 = kr_wire::kr00967::quick_join_target519(session, room_id)?;
+                    driver.lobby_reply(lane, send, 519, &body519).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_quick_join_matched",
+                        "opcode": opcode,
+                        "room_session": session,
+                        "room_id": room_id,
+                        "stream_id": stream_id,
+                    }));
+                }
+                None => {
+                    let full87 =
+                        kr_wire::write_uint(2, kr_wire::Width::U8).map_err(io::Error::other)?;
+                    driver.lobby_reply(lane, send, 87, &full87).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_quick_join_no_room",
+                        "opcode": opcode,
+                        "stream_id": stream_id,
+                    }));
+                }
+            }
+            return Ok(true);
+        }
         if matches!(opcode, 81 | 82) {
             if !self.sessions.is_empty() {
                 return Err(io::Error::other("native selection before completed return"));
@@ -345,6 +392,63 @@ impl State {
         let Some(primary) = self.sessions.first() else {
             return Ok(false);
         };
+        if opcode == 23
+            && self.in_waiting_room()
+            && (resources.patched_chat || resources.player_full_game_mode)
+        {
+            let invite = kr_wire::kr00967::RoomInvite23::decode(input.body())?;
+            driver.inspect().await?;
+            let owner = driver
+                .authorities()
+                .first()
+                .ok_or_else(|| io::Error::other("native room invite has no owner"))?
+                .clone();
+            owner
+                .authorize_activity()
+                .await
+                .map_err(Driver::authority_error)?;
+            let delivered = if let Some(room_key) = primary.public_room_key()
+                && (invite.session == room_key.session || invite.session == 0)
+                && (invite.room_id == room_key.id.0 || invite.room_id == 0)
+            {
+                let password = primary.room_password()?;
+                let listing91 = resources
+                    .lobby
+                    .lock()
+                    .await
+                    .as_ref()
+                    .ok_or_else(|| io::Error::other("native lobby absent"))?
+                    .listing91_snapshot()?;
+                let target_utf8 = kr_wire::kr00967::text949x::decode(&invite.target_name)?;
+                let inviter_wire =
+                    kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)?;
+                resources.lobby_chat.deliver_room_invite(
+                    owner.connection(),
+                    &target_utf8,
+                    &listing91,
+                    |receiver_display| {
+                        let recv_wire = kr_wire::kr00967::text949x::encode_name(receiver_display)?;
+                        kr_wire::kr00967::encode_room_invite26(
+                            room_key.session,
+                            room_key.id.0,
+                            &inviter_wire,
+                            &recv_wire,
+                            &password,
+                        )
+                    },
+                )?
+            } else {
+                false
+            };
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_room_invite_23_routed",
+                "stream_id": stream_id,
+                "room_session": invite.session,
+                "room_id": invite.room_id,
+                "delivered": delivered,
+            }));
+            return Ok(true);
+        }
         if resources.player_full_game_mode && opcode == 79 && self.in_waiting_room() {
             driver.inspect().await?;
             let _ = resources.events.try_send(serde_json::json!({

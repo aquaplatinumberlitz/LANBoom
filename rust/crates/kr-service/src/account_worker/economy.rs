@@ -7,8 +7,8 @@ use crate::accounts::BoosterSettlementRequest as StoreBoosterSettlementRequest;
 use crate::accounts::{
     self, CatalogAccess, EconomyPolicy, EquippedItem, InventoryItem, ItemGrant,
     ItemUpgradeOperation, LedgerEntry, MatchItemConsumptionReceipt, MatchItemConsumptionRequest,
-    PlayerProfile, PurchaseReceipt, RecordEraserOperation, ShopCatalog, Store, UsableItem,
-    Validate,
+    PeerProfileSummary, PlayerProfile, PurchaseReceipt, RecordEraserOperation, ShopCatalog, Store,
+    UsableItem, Validate,
 };
 use crate::f4_extended_policy::{
     BoosterRoomContext, BoosterTicket, BoosterTicketPolicy, CouponRequest, Decision,
@@ -159,6 +159,7 @@ impl EconomySettings {
 
 pub(super) enum EconomyRequest {
     Profile(i64),
+    PeerProfile(String),
     Ledger(i64, u8),
     Inventory(i64),
     Equipped(i64),
@@ -235,6 +236,7 @@ pub(super) enum EconomyRequest {
 }
 pub(super) enum EconomyReply {
     Profile(PlayerProfile),
+    PeerProfile(Option<PeerProfileSummary>),
     Ledger(Vec<LedgerEntry>),
     Inventory(Vec<InventoryItem>),
     Equipped(Vec<EquippedItem>),
@@ -261,6 +263,9 @@ pub(super) fn execute(
     let catalog = &settings.catalog;
     Ok(match request {
         EconomyRequest::Profile(player) => EconomyReply::Profile(store.get_profile(player)?),
+        EconomyRequest::PeerProfile(name) => {
+            EconomyReply::PeerProfile(store.lookup_peer_profile(&name)?)
+        }
         EconomyRequest::Ledger(player, limit) => {
             EconomyReply::Ledger(store.list_ledger(player, limit)?)
         }
@@ -458,6 +463,25 @@ impl AccountService {
             .await?
         {
             EconomyReply::Profile(profile) => Ok(profile),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn peer_profile_by_name(
+        &self,
+        caller_player_id: i64,
+        display_name: &str,
+    ) -> Result<Option<PeerProfileSummary>> {
+        if display_name.is_empty() || display_name.len() > 64 {
+            return Ok(None);
+        }
+        match self
+            .call(
+                caller_player_id,
+                EconomyRequest::PeerProfile(display_name.to_owned()),
+            )
+            .await?
+        {
+            EconomyReply::PeerProfile(summary) => Ok(summary),
             _ => Err(Error::WorkerFault),
         }
     }

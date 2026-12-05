@@ -326,10 +326,11 @@ pub fn validate_mypage548(body: &[u8]) -> io::Result<()> {
     Reader::new(body)?.finish()
 }
 
-/// C→S 201 MyPage request for the first local user's name.
+/// C→S 201 MyPage / UserPage profile request (`0xD73E47` own `flag=1`, `0xD74E8B` peer `flag=0`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MyPageProfile201 {
     pub name: Vec<u8>,
+    pub is_own: bool,
 }
 
 impl MyPageProfile201 {
@@ -338,16 +339,23 @@ impl MyPageProfile201 {
     pub fn decode(body: &[u8]) -> io::Result<Self> {
         let mut input = Reader::new(body)?;
         let name = input.string()?;
-        input.literal_one()?;
+        let flag = input.u8()?;
+        let is_own = match flag {
+            1 => true,
+            0 => false,
+            _ => return Err(invalid_data("invalid MyPageProfile201 flag")),
+        };
         input.finish()?;
-        Ok(Self { name })
+        Ok(Self { name, is_own })
     }
 }
 
-/// C→S 69 MyPage request, distinct from the S→C 69 profile reader.
+/// C→S 69 MyPage / UserPage request (`0xD73C50` own `flag=1, u8 local_index`;
+/// `0x9FEC40` / `0xA29310` / `0xD74E50` peer `flag=0` with no `local_index` byte).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MyPageSelect69 {
     pub name: Vec<u8>,
+    pub is_own: bool,
     pub local_index: u8,
 }
 
@@ -357,11 +365,81 @@ impl MyPageSelect69 {
     pub fn decode(body: &[u8]) -> io::Result<Self> {
         let mut input = Reader::new(body)?;
         let name = input.string()?;
-        input.literal_one()?;
-        let local_index = input.u8()?;
+        let flag = input.u8()?;
+        let (is_own, local_index) = match flag {
+            1 => (true, input.u8()?),
+            0 => (false, 0),
+            _ => return Err(invalid_data("invalid MyPageSelect69 flag")),
+        };
         input.finish()?;
-        Ok(Self { name, local_index })
+        Ok(Self {
+            name,
+            is_own,
+            local_index,
+        })
     }
+}
+
+/// C→S 536 (`UserPage Dialog` status/avatar followup at `0x133220E`, `string target_name`).
+pub const PEER_STATUS_QUERY_C2S_OPCODE: u32 = 536;
+/// S→C 253 (`UserPage::OnServerPacket` `0x1331B00` -> `0x1333B50` -> `CAvatarWnd::OnPacket253` `0xCCB970`).
+pub const PEER_AVATAR_S2C_OPCODE: u32 = 253;
+/// C→S 574 (`CCashInventoryDlg` enter, 1-byte `u8 local_index`).
+pub const CASH_INVENTORY_ENTER_C2S_OPCODE: u32 = 574;
+/// C→S 580 (`CCashInventoryDlg` command, `u8 local_index, u8 sub_cmd, ...`).
+pub const CASH_INVENTORY_REQ_C2S_OPCODE: u32 = 580;
+/// S→C 404 (`CCashInventoryDlg::OnPacket` at `0x1081E20`, closes `"CI_WaitDlgGetList"`).
+pub const CASH_INVENTORY_S2C_OPCODE: u32 = 404;
+
+pub fn validate_cash_inventory574(body: &[u8]) -> io::Result<u8> {
+    let mut input = Reader::new(body)?;
+    let local_index = input.u8()?;
+    if local_index > 1 {
+        return Err(invalid_data("invalid cash inventory local_index"));
+    }
+    input.finish()?;
+    Ok(local_index)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CashInventory580 {
+    pub local_index: u8,
+    pub sub_cmd: u8,
+}
+
+impl CashInventory580 {
+    pub const OPCODE: u32 = CASH_INVENTORY_REQ_C2S_OPCODE;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        if local_index > 1 {
+            return Err(invalid_data("invalid cash inventory local_index"));
+        }
+        let sub_cmd = input.u8()?;
+        if sub_cmd == 0 {
+            input.finish()?;
+        }
+        Ok(Self {
+            local_index,
+            sub_cmd,
+        })
+    }
+}
+
+/// S→C 404 (`0x1081E20`): `sub_cmd == 0` (`GetList` `0x1081E7D`) writes `u8(0), u8(1), u16(0)`
+/// to dismiss `"CI_WaitDlgGetList"` and display an empty locker table; other `sub_cmd`s write
+/// `u8(sub_cmd), u8(0)`.
+pub fn encode_cash_inventory_404(sub_cmd: u8) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(sub_cmd)?;
+    if sub_cmd == 0 {
+        out.u8(1)?;
+        out.u16(0)?;
+    } else {
+        out.u8(0)?;
+    }
+    Ok(out.0)
 }
 
 /// Client guard outcomes for S→C 20. These flags are not wire fields.
@@ -1817,6 +1895,148 @@ pub fn encode_mypage_user_info_70(local_index: u8, name: &[u8]) -> io::Result<Ve
     out.u32(0)?;
     out.u8(0)?;
     write_u32s(&mut out, 4)?;
+    Ok(out.0)
+}
+
+/// Peer user profile fields projected into S→C 70 (`is_own = 0`, `0xADF740` -> `0xD6BFF0` ->
+/// `UserPage Dialog` at `0x1331BF0`, `0x1098B30`, `0x108AEF0`, `0x10B3720`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PeerUserInfo70 {
+    pub name: Vec<u8>,
+    pub wins: u32,
+    pub draws: u32,
+    pub losses: u32,
+    pub guild_role: u8,
+    pub guild_name: Vec<u8>,
+    pub guild_mark: u16,
+    pub level: u8,
+    pub exp: u32,
+    pub next_exp: u32,
+    pub equipped_sys_item_ids: Vec<u32>,
+}
+
+/// S→C 70 error result (`+0x24 = 1`, `"NotRegisteredId"` at `0xD6BFF0`) when target name is absent.
+pub fn encode_user_info_70_not_found() -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u32(1)?;
+    Ok(out.0)
+}
+
+/// S→C 70 peer inspection (`+0x24 = 0`, `+0x1C = 0` with `local_index` omitted per `0xADF77D`).
+pub fn encode_peer_user_info_70(peer: &PeerUserInfo70) -> io::Result<Vec<u8>> {
+    let equipped_len = u32::try_from(peer.equipped_sys_item_ids.len())
+        .map_err(|_| invalid_input("peer equipped item count overflow"))?;
+    let next_exp = peer.next_exp.max(peer.exp.saturating_add(1));
+    let has_guild = u32::from(!peer.guild_name.is_empty());
+    let mut out = Writer::default();
+    let write_u32s = |out: &mut Writer, count: usize| -> io::Result<()> {
+        for _ in 0..count {
+            out.u32(0)?;
+        }
+        Ok(())
+    };
+    out.u32(0)?; // +0x24 result = 0 (OK)
+    out.u32(0)?; // +0x1C is_own = 0 (peer UserPage Dialog; omits local_index u8!)
+    out.string(&peer.name)?; // +0x44 nickname / real name row (0x133284E)
+    out.u8(0)?; // +0x74 gender
+    out.string(b"")?; // +0x22c intro
+    out.string(b"")?; // +0x214 birth
+    out.u8(1)?; // +0x210 public_profile = 1 (shows +0x44 nickname cleanly)
+    out.u32(peer.wins)?; // +0x78 wins
+    out.u32(peer.draws)?; // +0x7c draws
+    out.u32(peer.losses)?; // +0x80 losses
+    out.u32(peer.exp)?; // +0x8c current EXP on Tab0 ("Kinh nghiệm: %u / %u" @ 0x1098EEE)
+    out.u32(next_exp)?; // +0x90 next EXP on Tab0 (@ 0x1098EFE)
+    out.u32(0)?; // +0x94 ladder rank
+    out.u8(peer.guild_role)?; // +0x1cd guild role
+    out.u32(has_guild)?; // +0x1d0 guild_id (@ 0x1099F29)
+    out.u32(has_guild)?; // +0x1d4 guild_id (@ 0x1099F4A)
+    out.string(&peer.guild_name)?; // +0x1d8 guild name (Tab0/Guild tab)
+    out.u16(peer.guild_mark)?; // +0x1f0 guild mark
+    out.string(b"")?; // +0x1f4 guild url
+    out.u32(0)?; // +0x20c
+    out.u8(0)?; // +0xa0
+    out.u8(0)?; // +0xa1
+    out.u8(0)?; // +0xa2
+    out.u32(0)?; // +0xa8
+    out.u8(peer.level.max(1))?; // +0xa4 level medal icon (sub_1274FB0)
+    write_u32s(&mut out, 5)?; // +0xac..+0xc4
+    out.u8(0)?; // +0xc0
+    out.u32(peer.exp)?; // +0x1a0 current EXP (level tooltip)
+    out.u32(next_exp)?; // +0x1a4 next EXP (sub_1275370)
+    out.u32(0)?; // +0x1a8
+    out.u32(equipped_len)?; // +0xf8 equipped avatar items (0xADF9F0..0xADFACF)
+    for &sys_item_id in &peer.equipped_sys_item_ids {
+        out.u32(sys_item_id)?;
+        out.u8(1)?;
+        out.u32(0)?;
+        out.u32(0)?;
+    }
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 4)?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 6)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 8)?;
+    out.string(b"")?;
+    out.u16(0)?;
+    out.string(&peer.name)?; // +0x2c display name
+    out.string(&peer.guild_name)?; // +0x5c left-panel Guild ("Hội") string (@ 0x1331E04 -> 0x1332BE7)
+    out.u32(u32::from(peer.level.max(1)))?; // +0x98 left-panel Level ("Cấp") number (@ 0x13320E8 -> 0x1332166)
+    write_u32s(&mut out, 3)?; // +0x9c, +0x1c4, +0x1c8
+    out.u8(0)?;
+    write_u32s(&mut out, 2)?;
+    out.u8(0)?;
+    out.u8(0)?;
+    out.string(b"")?;
+    out.u32(0)?;
+    out.string(b"")?;
+    out.string(b"")?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    out.string(b"")?;
+    write_u32s(&mut out, 2)?;
+    out.u8(0)?;
+    out.u8(0)?;
+    out.u32(0)?;
+    out.string(b"")?;
+    write_u32s(&mut out, 5)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    write_u32s(&mut out, 4)?;
+    Ok(out.0)
+}
+
+/// C→S 536 (`0x133220E`): `string target_name` emitted when `UserPage Dialog` opens.
+pub fn decode_peer_status_query536(body: &[u8]) -> io::Result<Vec<u8>> {
+    let mut input = Reader::new(body)?;
+    let name = input.string()?;
+    input.finish()?;
+    Ok(name)
+}
+
+/// S→C 253 (`0x1331B00` -> `0x1333B50` -> `CAvatarWnd::OnPacket253` at `0xCCB970`):
+/// enables left-panel avatar drawing (`+0xf964 = 1`) with `char_id` (`0..=11`, `4` = Bazzi)
+/// and optional equipped `sys_item_id` overlays.
+pub fn encode_peer_avatar_253(char_id: u16, equipped_sys_item_ids: &[u32]) -> io::Result<Vec<u8>> {
+    let equipped_len = u16::try_from(equipped_sys_item_ids.len())
+        .map_err(|_| invalid_input("peer avatar equipped count overflow"))?;
+    let mut out = Writer::default();
+    out.u8(0)?; // 0xCC9B14: deco slot pair count = 0
+    out.u8(0)?; // 0xCC9B80: pet_a
+    out.u8(0)?; // 0xCC9B93: pet_b
+    out.u8(0)?; // 0xCC9BA6: pet_c
+    out.u16(0)?; // 0xCCBA66: level flag color index (0 = Red)
+    out.u16(char_id)?; // 0xCCBA85: [this + 0x111c] character index (0 = Dao, 4 = Bazzi)
+    out.u16(equipped_len)?; // 0xCCBA9E: equipped sys_item_id count
+    for &sys_item_id in equipped_sys_item_ids {
+        out.u32(sys_item_id)?;
+    }
+    out.u16(0)?; // 0xCCBAE4: effect sys_item_id count = 0
     Ok(out.0)
 }
 
