@@ -154,19 +154,46 @@ pub fn wire_exp_permille_u32(permille: u32) -> u32 {
 /// Encode one `UserSimpleInfo` (`sub_AE6330` / `sub_D30BF0`) length-prefixed blob
 /// shared by `S->C 291` (`0x00D2FEB0`) and `S->C 69` (`0x00D2F670`).
 pub fn user_simple_info_blob(name: &[u8], level: u16) -> io::Result<Vec<u8>> {
+    user_simple_info_blob_with_intro(name, level, b"", 0)
+}
+
+/// Extended `UserSimpleInfo` (`0xAE6330`) carrying `(str32 self_intro, u8 show_self_intro)`
+/// at the tail (`0xAE6612..0xAE6642`). When `(self_intro, show_self_intro) == (b"", 0)`,
+/// output is byte-identical to `user_simple_info_blob`.
+pub fn user_simple_info_blob_with_intro(
+    name: &[u8],
+    level: u16,
+    self_intro: &[u8],
+    show_self_intro: u8,
+) -> io::Result<Vec<u8>> {
     super::player::account_name(name)?;
-    let size = 108 + name.len();
+    if self_intro.len() > 256 {
+        return Err(io::Error::other("self_intro exceeds UserSimpleInfo bound"));
+    }
+    let size = 108 + name.len() + self_intro.len();
     let mut raw = vec![24];
     raw.extend(((size - 5) as u32).to_le_bytes());
     raw.push(0);
     raw.extend((name.len() as u32).to_le_bytes());
     raw.extend(name);
-    let mut tail = [0u8; 98];
-    tail[11..13].copy_from_slice(&level.to_le_bytes());
-    raw.extend(tail);
+    let mut prefix = [0u8; 93];
+    prefix[11..13].copy_from_slice(&level.to_le_bytes());
+    raw.extend(prefix);
+    raw.extend((self_intro.len() as u32).to_le_bytes());
+    raw.extend(self_intro);
+    raw.push(u8::from(show_self_intro != 0));
     let mut out = put(size as u64, Width::U32)?;
     out.extend(encode_bytes(&raw)?);
     Ok(out)
+}
+
+/// Lobby user entry for `lobby_user_list69_with_intro`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LobbyUserSimpleEntry<'a> {
+    pub name: &'a [u8],
+    pub level: u16,
+    pub self_intro: &'a [u8],
+    pub show_self_intro: u8,
 }
 
 /// Encode `S->C 69` (`CUserMap::OnUserList`, `0x00D2F670`):
@@ -174,12 +201,31 @@ pub fn user_simple_info_blob(name: &[u8], level: u16) -> io::Result<Vec<u8>> {
 /// `+11980` selected by `0x00D2F1F0` according to `sub_122A3D0(23)` = `2/1/0`;
 /// default `일반` view reads bucket 3 at `+11980`).
 pub fn lobby_user_list69(users: &[(&[u8], u16)]) -> io::Result<Vec<u8>> {
+    let entries: Vec<LobbyUserSimpleEntry<'_>> = users
+        .iter()
+        .map(|&(name, level)| LobbyUserSimpleEntry {
+            name,
+            level,
+            self_intro: b"",
+            show_self_intro: 0,
+        })
+        .collect();
+    lobby_user_list69_with_intro(&entries)
+}
+
+/// Encode `S->C 69` with `(self_intro, show_self_intro)` projected into each `UserSimpleInfo`.
+pub fn lobby_user_list69_with_intro(users: &[LobbyUserSimpleEntry<'_>]) -> io::Result<Vec<u8>> {
     if users.len() > 11 {
         return Err(io::Error::other("lobby user list exceeds 11-entry page"));
     }
     let mut blobs = Vec::new();
-    for &(name, level) in users {
-        blobs.extend(user_simple_info_blob(name, level)?);
+    for entry in users {
+        blobs.extend(user_simple_info_blob_with_intro(
+            entry.name,
+            entry.level,
+            entry.self_intro,
+            entry.show_self_intro,
+        )?);
     }
     let mut out = put(users.len() as u64, Width::U16)?;
     for _ in 0..3 {
@@ -195,8 +241,24 @@ pub fn lobby_user_list69(users: &[(&[u8], u16)]) -> io::Result<Vec<u8>> {
 /// `00.0%..100%`). When `(level, exp_permille) == (0, 0)`, output is
 /// byte-identical to `own291`.
 pub fn own291_with_progression(name: &[u8], level: u16, exp_permille: u32) -> io::Result<Vec<u8>> {
+    own291_with_intro(name, level, exp_permille, b"", 0)
+}
+
+/// Extended `S->C 291` (`0xD2FEB0`) carrying `(self_intro, show_self_intro)` inside `UserSimpleInfo`.
+pub fn own291_with_intro(
+    name: &[u8],
+    level: u16,
+    exp_permille: u32,
+    self_intro: &[u8],
+    show_self_intro: u8,
+) -> io::Result<Vec<u8>> {
     let mut out = put(1, Width::U8)?;
-    out.extend(user_simple_info_blob(name, level)?);
+    out.extend(user_simple_info_blob_with_intro(
+        name,
+        level,
+        self_intro,
+        show_self_intro,
+    )?);
     out.extend(put(
         u64::from(wire_exp_permille_u32(exp_permille)),
         Width::U32,

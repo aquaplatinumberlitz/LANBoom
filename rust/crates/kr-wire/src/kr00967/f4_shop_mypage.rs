@@ -1358,9 +1358,22 @@ struct FxStockParsedRecord<'a> {
     item_type: u8,
     name: &'a [u8],
     item_id: u32,
+    bundle_count: u32,
     icon: &'a [u8],
     price: u32,
     currency: u8,
+}
+
+/// Server-side Shop item metadata parsed from KR 00967 `fxstock*.ini` (`0x1198CE0`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FxStockItemMeta {
+    pub key: u32,
+    pub item_type: u8,
+    pub item_id: u32,
+    pub bundle_count: u32,
+    pub price: u32,
+    pub currency: u8,
+    pub name: Vec<u8>,
 }
 
 fn visit_fxstock_records(
@@ -1442,7 +1455,7 @@ fn visit_fxstock_records(
         let name = take_slice(&mut cur, name_len)?;
         let _w1 = read_le_u32(&mut cur)?;
         let item_id = read_le_u32(&mut cur)?;
-        let _w3 = read_le_u32(&mut cur)?;
+        let bundle_count = read_le_u32(&mut cur)?;
         let icon_len = usize::try_from(read_le_u32(&mut cur)?)
             .map_err(|_| invalid_data("fxstock icon len"))?;
         let icon = take_slice(&mut cur, icon_len)?;
@@ -1456,6 +1469,7 @@ fn visit_fxstock_records(
             item_type,
             name,
             item_id,
+            bundle_count,
             icon,
             price,
             currency,
@@ -1493,6 +1507,53 @@ pub fn parse_fxstock_item_ids(stream_bytes: &[u8]) -> io::Result<Vec<(u32, u32)>
     Ok(pairs)
 }
 
+/// Parse full server-side `FxStockItemMeta` records from a KR 00967 `fxstock*.ini` `CMemoryStream`.
+pub fn parse_fxstock_metas(stream_bytes: &[u8]) -> io::Result<Vec<FxStockItemMeta>> {
+    let mut metas = Vec::new();
+    visit_fxstock_records(stream_bytes, |rec| {
+        metas.push(FxStockItemMeta {
+            key: rec.key,
+            item_type: rec.item_type,
+            item_id: rec.item_id,
+            bundle_count: rec.bundle_count.max(1),
+            price: rec.price,
+            currency: rec.currency,
+            name: rec.name.to_vec(),
+        });
+    })?;
+    Ok(metas)
+}
+
+fn infer_sysitem_sub_type(item_type: u8, item_id: u32, icon: &[u8]) -> u32 {
+    match item_type {
+        // Pet items (`cat = 59`): `CSysItem +0x38` indexes `CUserPetMan` (`1..=94`).
+        59 => {
+            if let Some(suffix) = icon.strip_prefix(b"Item/Pet")
+                && let Ok(s) = std::str::from_utf8(suffix)
+                && let Ok(pet_type) = s.parse::<u32>()
+                && (1..=94).contains(&pet_type)
+            {
+                return pet_type;
+            }
+            if (600_001..=600_094).contains(&item_id) {
+                return item_id - 600_000;
+            }
+            0
+        }
+        // Pet care consumables (`cat = 60`): `0x11E1020(0x3C, mode)` matches `CSysItem +0x38` (`1..=6`).
+        60 => match item_id {
+            610_001 => 1,
+            610_002 => 2,
+            610_003 => 3,
+            610_004 => 4,
+            610_005 => 5,
+            151_419 => 6,
+            _ => 0,
+        },
+        _ => 0,
+    }
+}
+
 /// Parse `CSysItem` catalog records from a KR 00967 `fxstock*.ini` `CMemoryStream`,
 /// skipping records with `item_id == 0`.
 pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCatalogRecord>> {
@@ -1503,7 +1564,7 @@ pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCata
                 item_id: rec.item_id,
                 item_type: rec.item_type,
                 icon: rec.icon.to_vec(),
-                field_56: 0,
+                field_56: infer_sysitem_sub_type(rec.item_type, rec.item_id, rec.icon),
                 field_68: 0,
                 field_80: 0,
                 name: rec.name.to_vec(),
@@ -1826,10 +1887,40 @@ pub fn encode_empty_shop_product_406() -> io::Result<Vec<u8>> {
     encode_memory_stream_raw_blob(&[0u8; 10])
 }
 
+/// Extended own-profile fields projected into `S->C 70` (`is_own = 1`, `0xADF740`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MyPageUserInfo70Profile {
+    pub wins: u32,
+    pub draws: u32,
+    pub losses: u32,
+    pub level: u8,
+    pub exp: u32,
+    pub next_exp: u32,
+    pub self_intro: Vec<u8>,
+    pub show_self_intro: u8,
+    pub guild_name: Vec<u8>,
+    pub guild_mark: u16,
+    pub couple_ring_id: u32,
+    pub partner_name: Vec<u8>,
+    pub couple_intro: Vec<u8>,
+    pub title_w1: u32,
+    pub title_w2: u32,
+}
+
 /// S->C 70 (`PUserInfoResult::Deserialize` at `0x00ADF740`): opens `CMyPageDialog` via `0x00D6BFF0`
 /// (`+0x24 = 0`, `+0x1C = 1`, `+0x20 = local_index`) with KR 00967 static guard layout
-/// (`299 + 2 * name.len()` bytes total).
+/// (`299 + 2 * name.len()` bytes total when profile fields are empty).
 pub fn encode_mypage_user_info_70(local_index: u8, name: &[u8]) -> io::Result<Vec<u8>> {
+    encode_mypage_user_info_70_with_profile(local_index, name, &MyPageUserInfo70Profile::default())
+}
+
+/// S->C 70 own MyPage projection carrying persisted `self_intro`, `show_self_intro`,
+/// `title`, `guild`, `couple`, and progression fields.
+pub fn encode_mypage_user_info_70_with_profile(
+    local_index: u8,
+    name: &[u8],
+    profile: &MyPageUserInfo70Profile,
+) -> io::Result<Vec<u8>> {
     let mut out = Writer::default();
     let write_u32s = |out: &mut Writer, count: usize| -> io::Result<()> {
         for _ in 0..count {
@@ -1837,29 +1928,36 @@ pub fn encode_mypage_user_info_70(local_index: u8, name: &[u8]) -> io::Result<Ve
         }
         Ok(())
     };
+    out.u32(0)?; // +0x24 result = 0
+    out.u32(1)?; // +0x1c is_own = 1
+    out.u8(local_index)?; // +0x20 local_index
+    out.string(name)?; // +0x44 real/display name
+    out.u8(0)?; // +0x74 gender
+    out.string(&profile.self_intro)?; // +0x22c self_intro
+    out.string(b"")?; // +0x214 birth
+    out.u8(profile.show_self_intro)?; // +0x210 show_self_intro
+    out.u32(profile.wins)?; // +0x78 wins
+    out.u32(profile.draws)?; // +0x7c draws
+    out.u32(profile.losses)?; // +0x80 losses
+    out.u32(profile.exp)?; // +0x8c exp
+    out.u32(profile.next_exp)?; // +0x90 next_exp
+    out.u32(0)?; // +0x94 ladder rank
+    out.u8(0)?; // +0x1cd online state (own MyPage ignores)
+    write_u32s(&mut out, 2)?; // +0x1d0, +0x1d4
+    out.string(b"")?; // +0x1d8
+    out.u16(0)?; // +0x1f0
+    out.string(b"")?; // +0x1f4
+    out.u32(0)?; // +0x20c
+    out.u8(0)?;
+    out.u8(0)?;
+    out.u8(0)?;
     out.u32(0)?;
-    out.u32(1)?;
-    out.u8(local_index)?;
-    out.string(name)?;
-    out.u8(0)?;
-    out.string(b"")?;
-    out.string(b"")?;
-    out.u8(0)?;
-    write_u32s(&mut out, 6)?;
-    out.u8(0)?;
-    write_u32s(&mut out, 2)?;
-    out.string(b"")?;
-    out.u16(0)?;
-    out.string(b"")?;
-    out.u32(0)?;
-    out.u8(0)?;
-    out.u8(0)?;
-    out.u8(0)?;
-    out.u32(0)?;
-    out.u8(0)?;
+    out.u8(profile.level)?; // +0xa4 level
     write_u32s(&mut out, 5)?;
     out.u8(0)?;
-    write_u32s(&mut out, 4)?;
+    out.u32(profile.exp)?; // +0x1a0 exp
+    out.u32(profile.next_exp)?; // +0x1a4 next_exp
+    write_u32s(&mut out, 2)?;
     out.u32(0)?;
     out.u8(0)?;
     write_u32s(&mut out, 4)?;
@@ -1869,29 +1967,33 @@ pub fn encode_mypage_user_info_70(local_index: u8, name: &[u8]) -> io::Result<Ve
     write_u32s(&mut out, 6)?;
     out.u8(0)?;
     write_u32s(&mut out, 8)?;
-    out.string(b"")?;
-    out.u16(0)?;
-    out.string(name)?;
-    out.string(b"")?;
-    write_u32s(&mut out, 4)?;
+    out.string(&profile.guild_name)?; // +0x244 guild tab name
+    out.u16(profile.guild_mark)?; // +0x25c guild mark
+    out.string(name)?; // +0x2c display name
+    out.string(&profile.guild_name)?; // +0x5c left-panel guild name
+    out.u32(u32::from(profile.level))?; // +0x98 left-panel level
+    write_u32s(&mut out, 3)?;
     out.u8(0)?;
+    out.u32(0)?; // +0x28
+    out.u32(profile.couple_ring_id)?; // +0x260 couple ring
+    out.u8(0)?;
+    out.u8(0)?;
+    out.string(&profile.partner_name)?; // +0x268 partner name
+    out.u32(0)?;
+    out.string(&profile.couple_intro)?; // +0x284 couple intro
+    out.string(b"")?; // +0x29c
+    out.u8(0)?;
+    out.u32(0)?;
+    out.u8(0)?;
+    out.string(&profile.guild_name)?; // +0x2c4
     write_u32s(&mut out, 2)?;
     out.u8(0)?;
     out.u8(0)?;
-    out.string(b"")?;
     out.u32(0)?;
-    out.string(b"")?;
-    out.string(b"")?;
-    out.u8(0)?;
-    out.u32(0)?;
-    out.u8(0)?;
-    out.string(b"")?;
-    write_u32s(&mut out, 2)?;
-    out.u8(0)?;
-    out.u8(0)?;
-    out.u32(0)?;
-    out.string(b"")?;
-    write_u32s(&mut out, 5)?;
+    out.string(b"")?; // +0x314
+    write_u32s(&mut out, 3)?; // +0x2e6 SYSTEMTIME words (12B)
+    out.u32(profile.title_w1)?; // +0xc8 title w1
+    out.u32(profile.title_w2)?; // +0xcc title w2
     out.u32(0)?;
     out.u8(0)?;
     write_u32s(&mut out, 4)?;
@@ -1922,12 +2024,73 @@ pub fn encode_user_info_70_not_found() -> io::Result<Vec<u8>> {
     Ok(out.0)
 }
 
+/// Extended peer profile & online location fields for `S->C 70` (`0x109AF80` / `0x1099F10`).
+///
+/// `online_state` (`+0x1cd` -> `CUserInfoDlg + 0x42c4` @ `0x109B015..0x109B1D8`):
+/// - `0`: `'NotLogged'` (offline)
+/// - `1`: `'LoggedInLoginServer'` (connecting to login server — NEVER use for online channel peers!)
+/// - `10` (`0x0A`): online in channel (`room_number = 0xFFFF` -> `'UsingChannelWaitRoom'` Lobby,
+///   `in_square = true` -> `'UsingChannelSquare'`, `room_number < 0xFFFE` -> `'UsingGameRoom'`)
+/// - `11` (`0x0B`): `'LoggedToBnBShopServer'` (in Shop)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PeerUserInfo70Ext {
+    pub self_intro: Vec<u8>,
+    pub show_self_intro: u8,
+    pub online_state: u8,
+    pub channel_idx: u32,
+    pub square_area_id: u32,
+    pub channel_name: Vec<u8>,
+    pub room_number: u16,
+    pub room_title: Vec<u8>,
+    pub in_square: bool,
+    pub couple_ring_id: u32,
+    pub partner_name: Vec<u8>,
+    pub couple_intro: Vec<u8>,
+    pub title_w1: u32,
+    pub title_w2: u32,
+}
+
+impl Default for PeerUserInfo70Ext {
+    fn default() -> Self {
+        Self::online_lobby_default()
+    }
+}
+
+impl PeerUserInfo70Ext {
+    pub fn online_lobby_default() -> Self {
+        Self {
+            self_intro: Vec::new(),
+            show_self_intro: 1,
+            online_state: 10,
+            channel_idx: 0,
+            square_area_id: 0,
+            channel_name: b"Kenh 1".to_vec(),
+            room_number: 0xFFFF,
+            room_title: Vec::new(),
+            in_square: false,
+            couple_ring_id: 0,
+            partner_name: Vec::new(),
+            couple_intro: Vec::new(),
+            title_w1: 0,
+            title_w2: 0,
+        }
+    }
+}
+
 /// S→C 70 peer inspection (`+0x24 = 0`, `+0x1C = 0` with `local_index` omitted per `0xADF77D`).
 pub fn encode_peer_user_info_70(peer: &PeerUserInfo70) -> io::Result<Vec<u8>> {
+    encode_peer_user_info_70_ext(peer, &PeerUserInfo70Ext::online_lobby_default())
+}
+
+/// S→C 70 peer inspection with explicit online location, `self_intro`, `show_self_intro`,
+/// `couple`, and `title` fields.
+pub fn encode_peer_user_info_70_ext(
+    peer: &PeerUserInfo70,
+    ext: &PeerUserInfo70Ext,
+) -> io::Result<Vec<u8>> {
     let equipped_len = u32::try_from(peer.equipped_sys_item_ids.len())
         .map_err(|_| invalid_input("peer equipped item count overflow"))?;
     let next_exp = peer.next_exp.max(peer.exp.saturating_add(1));
-    let has_guild = u32::from(!peer.guild_name.is_empty());
     let mut out = Writer::default();
     let write_u32s = |out: &mut Writer, count: usize| -> io::Result<()> {
         for _ in 0..count {
@@ -1939,22 +2102,22 @@ pub fn encode_peer_user_info_70(peer: &PeerUserInfo70) -> io::Result<Vec<u8>> {
     out.u32(0)?; // +0x1C is_own = 0 (peer UserPage Dialog; omits local_index u8!)
     out.string(&peer.name)?; // +0x44 nickname / real name row (0x133284E)
     out.u8(0)?; // +0x74 gender
-    out.string(b"")?; // +0x22c intro
+    out.string(&ext.self_intro)?; // +0x22c self_intro (@ 0x1098C8C)
     out.string(b"")?; // +0x214 birth
-    out.u8(1)?; // +0x210 public_profile = 1 (shows +0x44 nickname cleanly)
+    out.u8(ext.show_self_intro)?; // +0x210 show_self_intro (1 = public, 0 = "Private")
     out.u32(peer.wins)?; // +0x78 wins
     out.u32(peer.draws)?; // +0x7c draws
     out.u32(peer.losses)?; // +0x80 losses
     out.u32(peer.exp)?; // +0x8c current EXP on Tab0 ("Kinh nghiệm: %u / %u" @ 0x1098EEE)
     out.u32(next_exp)?; // +0x90 next EXP on Tab0 (@ 0x1098EFE)
     out.u32(0)?; // +0x94 ladder rank
-    out.u8(peer.guild_role)?; // +0x1cd guild role
-    out.u32(has_guild)?; // +0x1d0 guild_id (@ 0x1099F29)
-    out.u32(has_guild)?; // +0x1d4 guild_id (@ 0x1099F4A)
-    out.string(&peer.guild_name)?; // +0x1d8 guild name (Tab0/Guild tab)
-    out.u16(peer.guild_mark)?; // +0x1f0 guild mark
-    out.string(b"")?; // +0x1f4 guild url
-    out.u32(0)?; // +0x20c
+    out.u8(ext.online_state)?; // +0x1cd online state (10 = channel, 11 = shop, 0 = offline; NEVER guild_role!)
+    out.u32(ext.channel_idx)?; // +0x1d0 channel index (@ 0x1099F29 -> CChannelInfo mode)
+    out.u32(ext.square_area_id)?; // +0x1d4 square area id (@ 0x1099F4A)
+    out.string(&ext.channel_name)?; // +0x1d8 channel display name (@ 0x1099F59 -> LobbySquare_LocationForm)
+    out.u16(ext.room_number)?; // +0x1f0 room number (0xFFFF = UsingChannelWaitRoom Lobby, else room_id)
+    out.string(&ext.room_title)?; // +0x1f4 room title (@ 0x109A28E -> UsingGameRoom)
+    out.u32(u32::from(ext.in_square))?; // +0x20c in_square (@ 0x109A2A9 -> UsingChannelSquare)
     out.u8(0)?; // +0xa0
     out.u8(0)?; // +0xa1
     out.u8(0)?; // +0xa2
@@ -1981,30 +2144,33 @@ pub fn encode_peer_user_info_70(peer: &PeerUserInfo70) -> io::Result<Vec<u8>> {
     write_u32s(&mut out, 6)?;
     out.u8(0)?;
     write_u32s(&mut out, 8)?;
-    out.string(b"")?;
-    out.u16(0)?;
+    out.string(&peer.guild_name)?; // +0x244 Guild tab guild name
+    out.u16(peer.guild_mark)?; // +0x25c Guild tab mark
     out.string(&peer.name)?; // +0x2c display name
     out.string(&peer.guild_name)?; // +0x5c left-panel Guild ("Hội") string (@ 0x1331E04 -> 0x1332BE7)
     out.u32(u32::from(peer.level.max(1)))?; // +0x98 left-panel Level ("Cấp") number (@ 0x13320E8 -> 0x1332166)
     write_u32s(&mut out, 3)?; // +0x9c, +0x1c4, +0x1c8
+    out.u8(peer.guild_role)?; // +0x1cc guild role
+    out.u32(0)?; // +0x28
+    out.u32(ext.couple_ring_id)?; // +0x260 Couple tab ring (@ 0x108AF2D)
+    out.u8(0)?; // +0x265
+    out.u8(0)?; // +0x264
+    out.string(&ext.partner_name)?; // +0x268 Couple tab partner (@ 0x108AF3C)
+    out.u32(0)?; // +0x280
+    out.string(&ext.couple_intro)?; // +0x284 couple intro
+    out.string(b"")?; // +0x29c
+    out.u8(0)?; // +0x2b8
+    out.u32(u32::from(!peer.guild_name.is_empty()))?; // +0x2bc has guild
+    out.u8(peer.guild_role)?; // +0x2c0 guild role
+    out.string(&peer.guild_name)?; // +0x2c4 guild name
+    write_u32s(&mut out, 2)?; // +0x2dc, +0x2e0
     out.u8(0)?;
-    write_u32s(&mut out, 2)?;
     out.u8(0)?;
-    out.u8(0)?;
-    out.string(b"")?;
-    out.u32(0)?;
-    out.string(b"")?;
-    out.string(b"")?;
-    out.u8(0)?;
-    out.u32(0)?;
-    out.u8(0)?;
-    out.string(b"")?;
-    write_u32s(&mut out, 2)?;
-    out.u8(0)?;
-    out.u8(0)?;
-    out.u32(0)?;
-    out.string(b"")?;
-    write_u32s(&mut out, 5)?;
+    out.u32(0)?; // +0x32c vec<u8> len = 0
+    out.string(b"")?; // +0x314 scrambled status note (empty -> clean)
+    write_u32s(&mut out, 3)?; // +0x2e6 SYSTEMTIME words (12B)
+    out.u32(ext.title_w1)?; // +0xc8 title w1
+    out.u32(ext.title_w2)?; // +0xcc title w2
     out.u32(0)?;
     out.u8(0)?;
     write_u32s(&mut out, 4)?;
@@ -2845,5 +3011,998 @@ impl CouponGiftNotice345 {
         let mut out = Writer::default();
         out.string(&self.text)?;
         Ok(out.0)
+    }
+}
+
+impl DirectGift524 {
+    /// Decodes a KR 00967 Direct Gift `C->S 524` (`0x103D65B`), accepting both
+    /// `0xCA4CE0() == 1` (`final_byte` present) and `0xCA4CE0() == 0` (`final_byte` absent).
+    pub fn decode_kr00967(body: &[u8]) -> io::Result<Self> {
+        let with_final = DirectGift524Layout {
+            recipient_flag: false,
+            extra_string: true,
+            tpa: true,
+            item_byte: true,
+            final_byte: true,
+        };
+        if let Ok(gift) = Self::decode(body, with_final) {
+            return Ok(gift);
+        }
+        let without_final = DirectGift524Layout {
+            final_byte: false,
+            ..with_final
+        };
+        Self::decode(body, without_final)
+    }
+}
+
+/// C→S 527 Event Coupon submission (`0xC9B948`: `str serial, [str tpa_name, str tpa_birth]`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coupon527 {
+    pub serial: Vec<u8>,
+    pub tpa_name: Vec<u8>,
+    pub tpa_birth: Vec<u8>,
+}
+
+impl Coupon527 {
+    pub const OPCODE: u32 = 527;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let serial = input.string()?;
+        let (tpa_name, tpa_birth) = if input.0.is_empty() {
+            (Vec::new(), Vec::new())
+        } else {
+            (input.string()?, input.string()?)
+        };
+        input.finish()?;
+        Ok(Self {
+            serial,
+            tpa_name,
+            tpa_birth,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.string(&self.serial)?;
+        out.string(&self.tpa_name)?;
+        out.string(&self.tpa_birth)?;
+        Ok(out.0)
+    }
+}
+
+/// C→S 529 MyPage item sell-back request (`0x11A29EB`: `u32 shop_item_key, u32 slot_or_uid`,
+/// plus `str lock_password` when `0x7D2DE0() == 1` @ `0x11A2B52`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopSellBack529 {
+    pub shop_item_key: u32,
+    pub slot_or_uid: u32,
+    pub lock_password: Option<Vec<u8>>,
+}
+
+impl ShopSellBack529 {
+    pub const OPCODE: u32 = 529;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let shop_item_key = input.u32()?;
+        let slot_or_uid = input.u32()?;
+        let lock_password = if input.0.is_empty() {
+            None
+        } else {
+            Some(input.string()?)
+        };
+        input.finish()?;
+        Ok(Self {
+            shop_item_key,
+            slot_or_uid,
+            lock_password,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.shop_item_key)?;
+        out.u32(self.slot_or_uid)?;
+        if let Some(pwd) = &self.lock_password {
+            out.string(pwd)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// S→C 245 MyPage item sell-back reply (`0xD7AC20`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopSellResult245 {
+    pub local_index: u8,
+    pub result: u8,
+    pub refunded: Option<(u64, u32, u32)>,
+}
+
+impl ShopSellResult245 {
+    pub const OPCODE: u32 = 245;
+
+    pub fn ok(local_index: u8, item_uid: u64, refund_lucci: u32, remain_lucci: u32) -> Self {
+        Self {
+            local_index,
+            result: 0,
+            refunded: Some((item_uid, refund_lucci, remain_lucci)),
+        }
+    }
+
+    pub fn error(local_index: u8, result: u8) -> Self {
+        Self {
+            local_index,
+            result: if result == 0 { 4 } else { result },
+            refunded: None,
+        }
+    }
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        let result = input.u8()?;
+        let refunded = input.when(result == 0, |input| {
+            Ok((input.u64()?, input.u32()?, input.u32()?))
+        })?;
+        input.finish()?;
+        Ok(Self {
+            local_index,
+            result,
+            refunded,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if self.refunded.is_some() != (self.result == 0) {
+            return Err(invalid_input(
+                "ShopSellResult245 fields do not match result",
+            ));
+        }
+        let mut out = Writer::default();
+        out.u8(self.local_index)?;
+        out.u8(self.result)?;
+        if let Some((item_uid, refund_lucci, remain_lucci)) = self.refunded {
+            out.u64(item_uid)?;
+            out.u32(refund_lucci)?;
+            out.u32(remain_lucci)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// S→C 230 unread gift notification badge (`0xD6D910`: `u32 unread_count`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GiftCount230 {
+    pub unread_count: u32,
+}
+
+impl GiftCount230 {
+    pub const OPCODE: u32 = 230;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let unread_count = input.u32()?;
+        input.finish()?;
+        Ok(Self { unread_count })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.unread_count)?;
+        Ok(out.0)
+    }
+}
+
+/// C→S 637 internal slash command (`0x11AB300`: e.g. `"/sc"`, `"UpdateFxItem"` after `535`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlashCommand637 {
+    pub command: Vec<u8>,
+    pub argument: Vec<u8>,
+}
+
+impl SlashCommand637 {
+    pub const OPCODE: u32 = 637;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let command = input.string()?;
+        let argument = if input.0.is_empty() {
+            Vec::new()
+        } else {
+            input.string()?
+        };
+        input.finish()?;
+        Ok(Self { command, argument })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.string(&self.command)?;
+        out.string(&self.argument)?;
+        Ok(out.0)
+    }
+}
+
+/// One entry in C→S 749 WishList / Try-On multi-item purchase (`0x11A4920` + `0x11A5170`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopWishBuyEntry749 {
+    pub sub_opcode: u32,
+    pub special_strings: Option<[Vec<u8>; 3]>,
+    pub item: ShopBuySingle506,
+}
+
+/// C→S 749 (`0x2ED` @ `0x11A4920`) player WishList / Avatar Try-On multi-item cart buy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShopWishBuy749 {
+    pub entries: Vec<ShopWishBuyEntry749>,
+}
+
+impl ShopWishBuy749 {
+    pub const OPCODE: u32 = 749;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let count = usize::try_from(input.u32()?)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "u32 count"))?;
+        if count > 64 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "749 entry count exceeds wishlist limit",
+            ));
+        }
+        let mut entries = Vec::with_capacity(count);
+        for _ in 0..count {
+            let sub_opcode = input.u32()?;
+            let special_strings = match sub_opcode {
+                506 => None,
+                565 => Some([input.string()?, input.string()?, input.string()?]),
+                _ => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "unsupported 749 sub_opcode",
+                    ));
+                }
+            };
+            let local_index = input.u8()?;
+            let item_key = input.u32()?;
+            let currency = input.u8()?;
+            let is_package = input.bool()?;
+            let flag_rent_or_event = input.bool()?;
+            let flag_oneplusone = input.bool()?;
+            let flag_ca4ce0 = input.bool()?;
+            entries.push(ShopWishBuyEntry749 {
+                sub_opcode,
+                special_strings,
+                item: ShopBuySingle506 {
+                    local_index,
+                    item_key,
+                    currency,
+                    is_package,
+                    flag_rent_or_event,
+                    flag_oneplusone,
+                    flag_ca4ce0,
+                },
+            });
+        }
+        input.finish()?;
+        Ok(Self { entries })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.count32(self.entries.len())?;
+        for entry in &self.entries {
+            out.u32(entry.sub_opcode)?;
+            if let Some(strings) = &entry.special_strings {
+                for s in strings {
+                    out.string(s)?;
+                }
+            }
+            out.u8(entry.item.local_index)?;
+            out.u32(entry.item.item_key)?;
+            out.u8(entry.item.currency)?;
+            out.u8(u8::from(entry.item.is_package))?;
+            out.u8(u8::from(entry.item.flag_rent_or_event))?;
+            out.u8(u8::from(entry.item.flag_oneplusone))?;
+            out.u8(u8::from(entry.item.flag_ca4ce0))?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// C→S 223 PetBag equip/unequip (`0x1055B54`: `u32 bag_sub_type, u32 slot_idx`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PetBagEquip223 {
+    pub bag_sub_type: u32,
+    pub slot_idx: u32,
+}
+
+impl PetBagEquip223 {
+    pub const OPCODE: u32 = 223;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let bag_sub_type = input.u32()?;
+        let slot_idx = input.u32()?;
+        input.finish()?;
+        Ok(Self {
+            bag_sub_type,
+            slot_idx,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.bag_sub_type)?;
+        out.u32(self.slot_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// S→C 333 PetBag equip confirmation (`0xD72010`: `u8 local_idx, u32 bag_sub_type, u32 slot_idx`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PetBagReply333Full {
+    pub local_index: u8,
+    pub bag_sub_type: u32,
+    pub slot_idx: u32,
+}
+
+impl PetBagReply333Full {
+    pub const OPCODE: u32 = 333;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        let bag_sub_type = input.u32()?;
+        let slot_idx = input.u32()?;
+        input.finish()?;
+        Ok(Self {
+            local_index,
+            bag_sub_type,
+            slot_idx,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.local_index)?;
+        out.u32(self.bag_sub_type)?;
+        out.u32(self.slot_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// C→S 68 `PModifyUserInfo` (`0x1323EC0` / `0xADA890`): saves `self_intro`, `show_self_intro`,
+/// `couple_intro`, and optional in-game password change (`is_pwd_changed != 0`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModifyUserInfo68 {
+    pub local_index: u8,
+    pub new_password: Vec<u8>,
+    pub real_name: Vec<u8>,
+    pub open_real_name: u8,
+    pub self_intro: Vec<u8>,
+    pub show_self_intro: u8,
+    pub email: Vec<u8>,
+    pub couple_intro: Vec<u8>,
+    pub is_pwd_changed: u8,
+}
+
+impl ModifyUserInfo68 {
+    pub const OPCODE: u32 = 68;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let local_index = input.u8()?;
+        let new_password = input.string()?;
+        let real_name = input.string()?;
+        let open_real_name = input.u8()?;
+        let self_intro = input.string()?;
+        let show_self_intro = input.u8()?;
+        let email = input.string()?;
+        let couple_intro = input.string()?;
+        let is_pwd_changed = if input.0.is_empty() { 0 } else { input.u8()? };
+        input.finish()?;
+        Ok(Self {
+            local_index,
+            new_password,
+            real_name,
+            open_real_name,
+            self_intro,
+            show_self_intro,
+            email,
+            couple_intro,
+            is_pwd_changed,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.local_index)?;
+        out.string(&self.new_password)?;
+        out.string(&self.real_name)?;
+        out.u8(self.open_real_name)?;
+        out.string(&self.self_intro)?;
+        out.u8(self.show_self_intro)?;
+        out.string(&self.email)?;
+        out.string(&self.couple_intro)?;
+        out.u8(self.is_pwd_changed)?;
+        Ok(out.0)
+    }
+}
+
+/// C→S 64 secondary password request (`0x76BD70`: `u8 mode, str pwd1, [str pwd2]`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SecondPassword64 {
+    pub mode: u8,
+    pub password_a: Vec<u8>,
+    pub password_b: Option<Vec<u8>>,
+}
+
+impl SecondPassword64 {
+    pub const OPCODE: u32 = 64;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let mode = input.u8()?;
+        let password_a = input.string()?;
+        let password_b = if input.0.is_empty() {
+            None
+        } else {
+            Some(input.string()?)
+        };
+        input.finish()?;
+        Ok(Self {
+            mode,
+            password_a,
+            password_b,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.mode)?;
+        out.string(&self.password_a)?;
+        if let Some(pwd2) = &self.password_b {
+            out.string(pwd2)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// S→C 62 secondary password reply (`0xD7C170`: `u8 mode, u8 result, u8 fail_count`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecondPasswordReply62 {
+    pub mode: u8,
+    pub result: u8,
+    pub fail_count: u8,
+}
+
+impl SecondPasswordReply62 {
+    pub const OPCODE: u32 = 62;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let mode = input.u8()?;
+        let result = input.u8()?;
+        let fail_count = input.u8()?;
+        input.finish()?;
+        Ok(Self {
+            mode,
+            result,
+            fail_count,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.mode)?;
+        out.u8(self.result)?;
+        out.u8(self.fail_count)?;
+        Ok(out.0)
+    }
+}
+
+/// C→S 215 `XEM HẠNG` leaderboard request (`0x109C7FC`: `u32 rank_type`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RankRequest215 {
+    pub rank_type: u32,
+}
+
+impl RankRequest215 {
+    pub const OPCODE: u32 = 215;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let rank_type = input.u32()?;
+        input.finish()?;
+        Ok(Self { rank_type })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.rank_type)?;
+        Ok(out.0)
+    }
+}
+
+/// S→C 583 `CRankDlg` leaderboard payload (`0xC5CFE0`: `blob32` `CISmartStream` carrying
+/// `u32_le count` + `count × (u32_le name_len, raw_name_bytes, u16_le score)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RankList583 {
+    pub entries: Vec<(Vec<u8>, u16)>,
+}
+
+impl RankList583 {
+    pub const OPCODE: u32 = 583;
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let count = u32::try_from(self.entries.len())
+            .map_err(|_| invalid_input("583 rank count overflow"))?;
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&count.to_le_bytes());
+        for (name, score) in &self.entries {
+            let len = u32::try_from(name.len())
+                .map_err(|_| invalid_input("583 rank name length overflow"))?;
+            raw.extend_from_slice(&len.to_le_bytes());
+            raw.extend_from_slice(name);
+            raw.extend_from_slice(&score.to_le_bytes());
+        }
+        encode_memory_stream_raw_blob(&raw)
+    }
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let stream = input.blob()?;
+        input.finish()?;
+        if stream.len() < 10 || stream[0] != 0x18 || stream[5] != 0 {
+            return Err(invalid_data("invalid 583 CISmartStream envelope"));
+        }
+        let inner_len = u32::from_le_bytes(stream[1..5].try_into().expect("4 bytes")) as usize;
+        if 5usize.checked_add(inner_len) != Some(stream.len()) {
+            return Err(invalid_data("583 CISmartStream inner length mismatch"));
+        }
+        let mut cur = &stream[6..];
+        let count = u32::from_le_bytes(
+            cur.get(..4)
+                .ok_or_else(|| invalid_data("583 count truncated"))?
+                .try_into()
+                .expect("4 bytes"),
+        ) as usize;
+        cur = &cur[4..];
+        if count > cur.len() / 6 {
+            return Err(invalid_data("583 rank count exceeds buffer"));
+        }
+        let mut entries = Vec::with_capacity(count);
+        for _ in 0..count {
+            let name_len = u32::from_le_bytes(
+                cur.get(..4)
+                    .ok_or_else(|| invalid_data("583 name len truncated"))?
+                    .try_into()
+                    .expect("4 bytes"),
+            ) as usize;
+            cur = &cur[4..];
+            let (name, rest) = cur
+                .split_at_checked(name_len)
+                .ok_or_else(|| invalid_data("583 name truncated"))?;
+            cur = rest;
+            let score = u16::from_le_bytes(
+                cur.get(..2)
+                    .ok_or_else(|| invalid_data("583 score truncated"))?
+                    .try_into()
+                    .expect("2 bytes"),
+            );
+            cur = &cur[2..];
+            entries.push((name.to_vec(), score));
+        }
+        if !cur.is_empty() {
+            return Err(invalid_data("trailing bytes in 583 CISmartStream"));
+        }
+        Ok(Self { entries })
+    }
+}
+
+/// C→S 639 MyPage / Peer `XEM HẠNG` request (`0x109C2DE` / `0x109C3BB`: `u8 mode` + `str target_name`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MonsterRankReq639 {
+    pub mode: u8,
+    pub target_name: Vec<u8>,
+}
+
+impl MonsterRankReq639 {
+    pub const OPCODE: u32 = 639;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let mode = input.u8()?;
+        let target_name = input.string()?;
+        input.finish()?;
+        Ok(Self { mode, target_name })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.mode)?;
+        out.string(&self.target_name)?;
+        Ok(out.0)
+    }
+}
+
+/// S→C 362 `CMonsterRankDlg` modal payload (`0xD6A84D` + `0x13E58C0`: `blob32` `CISmartStream`
+/// carrying `u32_le target_name_len, target_name, u8 mode, u16_le count, count × (u32_le key_len, key, i8 grade)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MonsterRankReply362 {
+    pub target_name: Vec<u8>,
+    pub mode: u8,
+    pub entries: Vec<(Vec<u8>, i8)>,
+}
+
+impl MonsterRankReply362 {
+    pub const OPCODE: u32 = 362;
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let count = u16::try_from(self.entries.len())
+            .map_err(|_| invalid_input("362 monster rank count overflow"))?;
+        let name_len = u32::try_from(self.target_name.len())
+            .map_err(|_| invalid_input("362 target name length overflow"))?;
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&name_len.to_le_bytes());
+        raw.extend_from_slice(&self.target_name);
+        raw.push(self.mode);
+        raw.extend_from_slice(&count.to_le_bytes());
+        for (stage_key, grade) in &self.entries {
+            let klen = u32::try_from(stage_key.len())
+                .map_err(|_| invalid_input("362 stage key length overflow"))?;
+            raw.extend_from_slice(&klen.to_le_bytes());
+            raw.extend_from_slice(stage_key);
+            raw.push(grade.to_le_bytes()[0]);
+        }
+        encode_memory_stream_raw_blob(&raw)
+    }
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let stream = input.blob()?;
+        input.finish()?;
+        if stream.len() < 13 || stream[0] != 0x18 || stream[5] != 0 {
+            return Err(invalid_data("invalid 362 CISmartStream envelope"));
+        }
+        let inner_len = u32::from_le_bytes(stream[1..5].try_into().expect("4 bytes")) as usize;
+        if 5usize.checked_add(inner_len) != Some(stream.len()) {
+            return Err(invalid_data("362 CISmartStream inner length mismatch"));
+        }
+        let mut cur = &stream[6..];
+        let name_len = u32::from_le_bytes(
+            cur.get(..4)
+                .ok_or_else(|| invalid_data("362 target name len truncated"))?
+                .try_into()
+                .expect("4 bytes"),
+        ) as usize;
+        cur = &cur[4..];
+        let (target_name, rest) = cur
+            .split_at_checked(name_len)
+            .ok_or_else(|| invalid_data("362 target name truncated"))?;
+        cur = rest;
+        let (&mode, rest) = cur
+            .split_first()
+            .ok_or_else(|| invalid_data("362 mode truncated"))?;
+        cur = rest;
+        let count = u16::from_le_bytes(
+            cur.get(..2)
+                .ok_or_else(|| invalid_data("362 count truncated"))?
+                .try_into()
+                .expect("2 bytes"),
+        ) as usize;
+        cur = &cur[2..];
+        if count > cur.len() / 5 {
+            return Err(invalid_data("362 entry count exceeds buffer"));
+        }
+        let mut entries = Vec::with_capacity(count);
+        for _ in 0..count {
+            let klen = u32::from_le_bytes(
+                cur.get(..4)
+                    .ok_or_else(|| invalid_data("362 key len truncated"))?
+                    .try_into()
+                    .expect("4 bytes"),
+            ) as usize;
+            cur = &cur[4..];
+            let (stage_key, rest) = cur
+                .split_at_checked(klen)
+                .ok_or_else(|| invalid_data("362 key truncated"))?;
+            cur = rest;
+            let (&g, rest) = cur
+                .split_first()
+                .ok_or_else(|| invalid_data("362 grade truncated"))?;
+            cur = rest;
+            entries.push((stage_key.to_vec(), i8::from_le_bytes([g])));
+        }
+        if !cur.is_empty() {
+            return Err(invalid_data("trailing bytes in 362 CISmartStream"));
+        }
+        Ok(Self {
+            target_name: target_name.to_vec(),
+            mode,
+            entries,
+        })
+    }
+}
+
+/// C→S 12 channel list / move request (`0x82CB47` / `0xD75CA5`: `u32 channel_id`;
+/// `0xD47DFD`: `u32(2), u32 channel_type`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChannelMoveReq12 {
+    pub channel_id: u32,
+    pub channel_type: Option<u32>,
+}
+
+impl ChannelMoveReq12 {
+    pub const OPCODE: u32 = 12;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let channel_id = input.u32()?;
+        let channel_type = if body.len() == 8 {
+            Some(input.u32()?)
+        } else {
+            None
+        };
+        input.finish()?;
+        Ok(Self {
+            channel_id,
+            channel_type,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.channel_id)?;
+        if let Some(ct) = self.channel_type {
+            out.u32(ct)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// C→S 65 `PChannelMovePreReq` (`0x4CCD20`: `[str host_key], u8 local_count, count × (str user_id, u32 token)`, or `0B` probe).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChannelMovePre65 {
+    pub host_key: Option<Vec<u8>>,
+    pub users: Vec<(Vec<u8>, u32)>,
+}
+
+impl ChannelMovePre65 {
+    pub const OPCODE: u32 = 65;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        if body.is_empty() {
+            return Ok(Self {
+                host_key: None,
+                users: Vec::new(),
+            });
+        }
+        let try_parse = |has_host_key: bool| -> io::Result<Self> {
+            let mut input = Reader::new(body)?;
+            let host_key = input.when(has_host_key, Reader::string)?;
+            let count = usize::from(input.u8()?);
+            if !(1..=2).contains(&count) {
+                return Err(invalid_data("65 local_count out of 1..=2"));
+            }
+            let mut users = Vec::with_capacity(count);
+            for _ in 0..count {
+                users.push((input.string()?, input.u32()?));
+            }
+            input.finish()?;
+            Ok(Self { host_key, users })
+        };
+        try_parse(false).or_else(|_| try_parse(true))
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if !(1..=2).contains(&self.users.len()) {
+            return Err(invalid_input("65 local_count must be 1..=2"));
+        }
+        let mut out = Writer::default();
+        if let Some(host_key) = &self.host_key {
+            out.string(host_key)?;
+        }
+        out.u8(self.users.len() as u8)?;
+        for (user_id, token) in &self.users {
+            out.string(user_id)?;
+            out.u32(*token)?;
+        }
+        Ok(out.0)
+    }
+}
+
+/// S→C 63 `PChannelMovePreAck` (`0x4CDEC0`: `u8 ok`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChannelMovePreAck63 {
+    pub ok: bool,
+}
+
+impl ChannelMovePreAck63 {
+    pub const OPCODE: u32 = 63;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        let ok = input.bool()?;
+        input.finish()?;
+        Ok(Self { ok })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(u8::from(self.ok))?;
+        Ok(out.0)
+    }
+}
+
+#[cfg(test)]
+mod wave2a_deep_f4_wire_tests {
+    use super::*;
+
+    #[test]
+    fn coupon527_sell245_gift230_slash637_modify68_rank583_and_channel65_roundtrip() {
+        let c527 = Coupon527 {
+            serial: b"N7BOOM2026".to_vec(),
+            tpa_name: Vec::new(),
+            tpa_birth: Vec::new(),
+        };
+        assert_eq!(Coupon527::decode(&c527.encode().unwrap()).unwrap(), c527);
+
+        let sell_req = ShopSellBack529 {
+            shop_item_key: 3_500_003,
+            slot_or_uid: 7,
+            lock_password: None,
+        };
+        assert_eq!(
+            ShopSellBack529::decode(&sell_req.encode().unwrap()).unwrap(),
+            sell_req
+        );
+        let sell_req_pwd = ShopSellBack529 {
+            shop_item_key: 3_700_053,
+            slot_or_uid: 4,
+            lock_password: Some(b"boom77".to_vec()),
+        };
+        assert_eq!(
+            ShopSellBack529::decode(&sell_req_pwd.encode().unwrap()).unwrap(),
+            sell_req_pwd
+        );
+
+        let sell_ok = ShopSellResult245::ok(0, 42, 250_000, 350_000);
+        assert_eq!(
+            ShopSellResult245::decode(&sell_ok.encode().unwrap()).unwrap(),
+            sell_ok
+        );
+        let sell_err = ShopSellResult245::error(0, 4);
+        assert_eq!(
+            ShopSellResult245::decode(&sell_err.encode().unwrap()).unwrap(),
+            sell_err
+        );
+
+        let g230 = GiftCount230 { unread_count: 3 };
+        assert_eq!(GiftCount230::decode(&g230.encode().unwrap()).unwrap(), g230);
+
+        let sc = SlashCommand637 {
+            command: b"/sc".to_vec(),
+            argument: b"UpdateFxItem".to_vec(),
+        };
+        assert_eq!(SlashCommand637::decode(&sc.encode().unwrap()).unwrap(), sc);
+
+        let wb749 = ShopWishBuy749 {
+            entries: vec![
+                ShopWishBuyEntry749 {
+                    sub_opcode: 506,
+                    special_strings: None,
+                    item: ShopBuySingle506 {
+                        local_index: 0,
+                        item_key: 1600401,
+                        currency: 1,
+                        is_package: false,
+                        flag_rent_or_event: false,
+                        flag_oneplusone: false,
+                        flag_ca4ce0: false,
+                    },
+                },
+                ShopWishBuyEntry749 {
+                    sub_opcode: 506,
+                    special_strings: None,
+                    item: ShopBuySingle506 {
+                        local_index: 0,
+                        item_key: 1600402,
+                        currency: 1,
+                        is_package: false,
+                        flag_rent_or_event: false,
+                        flag_oneplusone: false,
+                        flag_ca4ce0: false,
+                    },
+                },
+            ],
+        };
+        assert_eq!(
+            ShopWishBuy749::decode(&wb749.encode().unwrap()).unwrap(),
+            wb749
+        );
+
+        let m68 = ModifyUserInfo68 {
+            local_index: 0,
+            new_password: b"boom77".to_vec(),
+            real_name: b"CookieA".to_vec(),
+            open_real_name: 1,
+            self_intro: b"Xin chao Boom!".to_vec(),
+            show_self_intro: 1,
+            email: b"a@b.vn".to_vec(),
+            couple_intro: b"Love".to_vec(),
+            is_pwd_changed: 1,
+        };
+        assert_eq!(
+            ModifyUserInfo68::decode(&m68.encode().unwrap()).unwrap(),
+            m68
+        );
+
+        let r215 = RankRequest215 { rank_type: 1 };
+        assert_eq!(
+            RankRequest215::decode(&r215.encode().unwrap()).unwrap(),
+            r215
+        );
+        let r583 = RankList583 {
+            entries: vec![(b"CookieA".to_vec(), 15), (b"CookieB".to_vec(), 9)],
+        };
+        assert_eq!(RankList583::decode(&r583.encode().unwrap()).unwrap(), r583);
+        let r639 = MonsterRankReq639 {
+            mode: 0,
+            target_name: b"CookieA".to_vec(),
+        };
+        assert_eq!(
+            MonsterRankReq639::decode(&r639.encode().unwrap()).unwrap(),
+            r639
+        );
+        let r362 = MonsterRankReply362 {
+            target_name: b"CookieA".to_vec(),
+            mode: 0,
+            entries: vec![(b"mon01".to_vec(), 5)],
+        };
+        assert_eq!(
+            MonsterRankReply362::decode(&r362.encode().unwrap()).unwrap(),
+            r362
+        );
+
+        let pre65 = ChannelMovePre65 {
+            host_key: None,
+            users: vec![(b"CookieA".to_vec(), 12345)],
+        };
+        assert_eq!(
+            ChannelMovePre65::decode(&pre65.encode().unwrap()).unwrap(),
+            pre65
+        );
+        let ack63 = ChannelMovePreAck63 { ok: true };
+        assert_eq!(
+            ChannelMovePreAck63::decode(&ack63.encode().unwrap()).unwrap(),
+            ack63
+        );
+        let req12_short = ChannelMoveReq12 {
+            channel_id: 0,
+            channel_type: None,
+        };
+        assert_eq!(
+            ChannelMoveReq12::decode(&req12_short.encode().unwrap()).unwrap(),
+            req12_short
+        );
+        let req12_typed = ChannelMoveReq12 {
+            channel_id: 2,
+            channel_type: Some(0x80),
+        };
+        assert_eq!(
+            ChannelMoveReq12::decode(&req12_typed.encode().unwrap()).unwrap(),
+            req12_typed
+        );
+        assert_eq!(
+            ChannelMovePre65::decode(&[]).unwrap(),
+            ChannelMovePre65 {
+                host_key: None,
+                users: Vec::new()
+            }
+        );
     }
 }

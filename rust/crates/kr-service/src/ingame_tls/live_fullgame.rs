@@ -160,6 +160,60 @@ impl LiveFullGameHub {
         self.unlock_all_catalog
     }
 
+    /// True if `player_id` currently has a live primary session registered in `Social`.
+    pub(super) fn is_player_online(&self, player_id: i64) -> bool {
+        self.social()
+            .map(|social| social.primary.contains_key(&player_id))
+            .unwrap_or(false)
+    }
+
+    /// True if `player_id` currently has an active Plaza Square sub-stream.
+    pub(super) fn is_player_in_square(&self, player_id: i64) -> bool {
+        self.social()
+            .map(|social| social.in_plaza(player_id) || social.square.contains_key(&player_id))
+            .unwrap_or(false)
+    }
+
+    /// Push ordered `(opcode, body)` frames to an online `player_id` via `Social::deliver`
+    /// (automatically routing to Square if the player is in Plaza, else Primary).
+    pub(super) fn deliver_packets_to_player(
+        &self,
+        player_id: i64,
+        packets: &[(u32, Vec<u8>)],
+    ) -> bool {
+        let Ok(mut social) = self.social() else {
+            return false;
+        };
+        if !social.primary.contains_key(&player_id) && !social.square.contains_key(&player_id) {
+            return false;
+        }
+        social.deliver(
+            packets
+                .iter()
+                .map(|(opcode, body)| C4Delivery::packet(player_id, *opcode, body.clone())),
+        );
+        true
+    }
+
+    pub(super) async fn evict_primary_for_channel_move(self: &Arc<Self>, player_id: i64) {
+        if self.social.is_none() {
+            return;
+        }
+        let _ = self
+            .blocking(move |hub| {
+                let mut social = hub.social()?;
+                if let Some((session, _)) = social.primary.remove(&player_id) {
+                    social.square.remove(&player_id);
+                    social.plaza_visits.remove(&player_id);
+                    if let Ok(packets) = social.bridge.disconnect_session(session) {
+                        social.deliver(packets);
+                    }
+                }
+                Ok(())
+            })
+            .await;
+    }
+
     pub(super) async fn is_player_paired(self: &Arc<Self>, player_id: i64) -> bool {
         self.blocking(move |hub| {
             let mut store = hub.store()?;
@@ -179,7 +233,7 @@ impl LiveFullGameHub {
 
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
         Some(match opcode {
-            583 | 584 | 524 | 526 | 665 | 593 | 707 | 719 | 720 if self.f4.is_some() => Family::F4,
+            665 | 707 | 719 | 720 if self.f4.is_some() => Family::F4,
             80 | 567 | 611 | 612 | 613 | 614 | 615 | 616 | 617 | 618 | 619 | 620 | 621 | 622
             | 623 | 624 | 625 | 626 | 628 | 629 | 630 | 631 | 632 | 633 | 640 | 763
                 if self.social.is_some() =>
@@ -1287,11 +1341,25 @@ impl ConnectionLive {
                                 )
                                 .await?;
                             }
+                            for (pet_op, pet_body) in
+                                super::build_mypage_pet_sync_packets(&owner, resources).await?
+                            {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, pet_op, pet_body),
+                                )
+                                .await?;
+                            }
                         }
-                        let info70 = wire::f4_shop_mypage::encode_mypage_user_info_70(
+                        let info70 = super::build_own_mypage_user_info_70_payload(
+                            &owner,
+                            resources,
                             req.local_index,
                             &req.name,
-                        )?;
+                        )
+                        .await?;
                         square_write(
                             &owner,
                             send,
@@ -1491,6 +1559,45 @@ impl ConnectionLive {
                         self.hub
                             .refresh_plaza_cosmetics(owner.clone(), id)
                             .await?;
+                    }
+                    506 | 535 | 749 | 637 | 524 | 526 | 527 | 529 | 583 | 584 | 223 | 593 | 68 | 64
+                    | 215 | 639 | 12 | 65 | 66
+                        if resources.allow_f4_shop_521_746 || resources.player_full_game_mode =>
+                    {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        if !square_sys_item_51_sent
+                            && matches!(input.opcode, 506 | 535 | 749 | 524 | 526 | 527 | 583)
+                        {
+                            emit_square_sys_item_51(
+                                &owner,
+                                send,
+                                &mut outgoing,
+                                resources,
+                                &mut square_sys_item_51_sent,
+                            )
+                            .await?;
+                        }
+                        if let Some((replies, event)) = super::execute_wave2a_deep_f4_packet(
+                            &owner,
+                            resources,
+                            input.opcode,
+                            input.body(),
+                            1,
+                        )
+                        .await?
+                        {
+                            let player_id = owner.player().player_id;
+                            for (reply_op, reply_body) in replies {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, reply_op, reply_body),
+                                )
+                                .await?;
+                            }
+                            let _ = resources.events.try_send(event);
+                        }
                     }
                     _ if matches!(
                         self.hub.family_for_input(&input),
@@ -1695,6 +1802,17 @@ async fn handle_square_shop_catalog(
                 &C4Delivery::square(player_id, SHOP_STRINGTABLE_S2C_OPCODE, payload),
             )
             .await?;
+            let cat_payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
+                Some(wire) => wire.to_vec(),
+                None => encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?,
+            };
+            square_write(
+                owner,
+                send,
+                sequence,
+                &C4Delivery::square(player_id, SHOP_CATEGORIES_S2C_OPCODE, cat_payload),
+            )
+            .await?;
         }
         581 => {
             let payload = match cat.and_then(|c| c.product.as_ref()) {
@@ -1709,8 +1827,11 @@ async fn handle_square_shop_catalog(
             )
             .await?;
         }
-        505 => {
-            let payload = encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?;
+        505 | 746 => {
+            let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
+                Some(wire) => wire.to_vec(),
+                None => encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?,
+            };
             square_write(
                 owner,
                 send,
@@ -1719,7 +1840,6 @@ async fn handle_square_shop_catalog(
             )
             .await?;
         }
-        746 => {}
         _ => {}
     }
     Ok(())

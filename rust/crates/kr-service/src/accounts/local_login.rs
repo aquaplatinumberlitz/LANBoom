@@ -53,7 +53,7 @@ impl Store {
         let mut names = Vec::with_capacity(credentials.len());
         for (login, password) in credentials {
             let name = login_name(login)?;
-            password_bounds(password)?;
+            verify_password_bounds(password)?;
             if names.contains(&name) {
                 return Err(Error::InvalidInput);
             }

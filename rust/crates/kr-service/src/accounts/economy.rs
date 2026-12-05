@@ -6,6 +6,8 @@ use serde::Deserialize;
 
 mod consumption;
 pub use consumption::*;
+mod deep_f4;
+pub use deep_f4::*;
 mod extended;
 pub use extended::BoosterSettlementRequest;
 mod extended_ops;
@@ -319,7 +321,11 @@ pub struct PeerProfileSummary {
     pub losses: u32,
     pub guild_role: u8,
     pub guild_name: Option<String>,
+    pub guild_mark: u16,
     pub equipped_skus: Vec<String>,
+    pub profile_ext: PlayerProfileExt,
+    pub couple_ring_id: u32,
+    pub partner_name: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PlayerReward {
@@ -547,28 +553,46 @@ impl Store {
             [player_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
-        let guild_row: Option<(String, String)> = self
+        let guild_row: Option<(String, String, i64)> = self
             .db
             .query_row(
-                "SELECT g.name, gm.role
+                "SELECT g.name, gm.role, g.guild_mark
                  FROM guild_members gm
                  JOIN guilds g ON g.id = gm.guild_id
                  WHERE gm.player_id = ?1",
                 [player_id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()?;
-        let (guild_name, guild_role) = match guild_row {
-            Some((name, role)) => {
+        let (guild_name, guild_role, guild_mark) = match guild_row {
+            Some((name, role, mark)) => {
                 let code = match role.as_str() {
                     "leader" => 1,
                     "officer" => 2,
                     _ => 3,
                 };
-                (Some(name), code)
+                (Some(name), code, u16::try_from(mark.max(0)).unwrap_or(0))
             }
-            None => (None, 0),
+            None => (None, 0, 0),
         };
+        let couple_row: Option<(i64, String)> = self
+            .db
+            .query_row(
+                "SELECT c.ring_sys_id, p2.display_name
+                 FROM couples c
+                 JOIN players p2
+                   ON p2.id = CASE WHEN c.player_low_id = ?1 THEN c.player_high_id ELSE c.player_low_id END
+                 WHERE c.player_low_id = ?1 OR c.player_high_id = ?1
+                 LIMIT 1",
+                [player_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        let (couple_ring_id, partner_name) = match couple_row {
+            Some((ring, partner)) => (u32::try_from(ring.max(0)).unwrap_or(0), Some(partner)),
+            None => (0, None),
+        };
+        let profile_ext = deep_f4::read_profile_ext_db(&self.db, player_id)?;
         let equipped_skus: Vec<String> = self
             .db
             .prepare("SELECT sku_id FROM player_equipped WHERE player_id = ?1 ORDER BY slot")?
@@ -584,7 +608,11 @@ impl Store {
             losses: u32::try_from(losses.max(0)).unwrap_or(u32::MAX),
             guild_role,
             guild_name,
+            guild_mark,
             equipped_skus,
+            profile_ext,
+            couple_ring_id,
+            partner_name,
         }))
     }
     /// Ledger invariant for schema 7: every balance change has a ledger row.

@@ -177,6 +177,49 @@ impl Directory {
         }
         Ok(true)
     }
+
+    /// Check whether an online Lobby connection matches `target_name` (case-insensitive).
+    pub(crate) fn is_player_online(&self, target_name: &str) -> bool {
+        let Ok(entries) = self.entries.lock() else {
+            return false;
+        };
+        entries
+            .values()
+            .any(|entry| entry.display_name.eq_ignore_ascii_case(target_name))
+    }
+
+    /// Push ordered `(opcode, body)` server frames to an online Lobby player matched
+    /// case-insensitively by `target_name` (used e.g. for live Direct Gift `S->C 315` + `230`).
+    pub(crate) fn deliver_packets_to_player(
+        &self,
+        target_name: &str,
+        packets: &[(u32, Vec<u8>)],
+    ) -> io::Result<bool> {
+        if packets.is_empty() || packets.len() > QUEUE {
+            return Ok(false);
+        }
+        let entries = self
+            .entries
+            .lock()
+            .map_err(|_| io::Error::other("lobby chat directory unavailable"))?;
+        let Some((_, entry)) = entries
+            .iter()
+            .find(|(_, entry)| entry.display_name.eq_ignore_ascii_case(target_name))
+        else {
+            return Ok(false);
+        };
+        let Ok(permits) = entry.sender.try_reserve_many(packets.len()) else {
+            return Ok(false);
+        };
+        for (permit, (opcode, body)) in permits.into_iter().zip(packets.iter()) {
+            permit.send(Message {
+                source: MessageSource::System,
+                opcode: *opcode,
+                body: Arc::from(body.as_slice()),
+            });
+        }
+        Ok(true)
+    }
 }
 
 impl Scope {

@@ -565,7 +565,7 @@ fn ranking_breaks_ties_deterministically_and_paginates() {
 
 #[test]
 fn migrations_from_each_old_schema_preserve_player_rows_and_enable_social() {
-    assert_eq!(SCHEMA_VERSION, 11);
+    assert_eq!(SCHEMA_VERSION, 12);
     for version in 1..SCHEMA_VERSION {
         let temp = Temp::new();
         let path = temp.0.join("accounts.sqlite");
@@ -591,7 +591,7 @@ fn migrations_from_each_old_schema_preserve_player_rows_and_enable_social() {
         assert!(matches!(Store::open_existing(&path), Err(Error::Schema)));
         let mut migrated = Store::open(&path).unwrap();
         let (v, _) = Store::validate_schema(&migrated.db).unwrap();
-        assert_eq!(v, 11);
+        assert_eq!(v, SCHEMA_VERSION);
         assert_eq!(migrated.lookup("player1").unwrap().display_name, "Player1");
         assert!(!migrated.is_account_gm(1).unwrap());
         migrated

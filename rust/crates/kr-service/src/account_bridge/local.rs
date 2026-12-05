@@ -472,6 +472,20 @@ impl LocalSession {
         Ok(())
     }
 
+    /// Arms an already-bound channel session (`Phase::Bound` or `Phase::Redirect`)
+    /// for an in-game hot channel move (`C->S 5` / `C->S 65 -> 6`) so the incoming
+    /// channel stream can bind without retiring active grants when the old stream closes.
+    pub(crate) fn prepare_channel_move(&mut self) -> Result<()> {
+        let mut state = self.shared.lock().map_err(|_| Error::Unavailable)?;
+        if !matches!(state.phase, Phase::Bound | Phase::Redirect) || state.grants.is_empty() {
+            return Err(Error::Stale);
+        }
+        state.channel = None;
+        state.redirect_until = Some(Instant::now() + Duration::from_secs(15));
+        state.phase = Phase::Redirect;
+        Ok(())
+    }
+
     pub async fn channel(&mut self, body: &[u8], connection: u64) -> Result<Vec<LocalAuthority>> {
         let claims = wire::local_channel_identities(body)?;
         {

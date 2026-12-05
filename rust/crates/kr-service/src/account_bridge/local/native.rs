@@ -443,6 +443,28 @@ impl Driver {
     pub async fn inspect(&mut self) -> io::Result<()> {
         self.session.inspect().await.map_err(Self::authority_error)
     }
+    pub(crate) fn prepare_channel_move(&mut self) -> io::Result<()> {
+        self.session
+            .prepare_channel_move()
+            .map_err(|_| io::Error::other("native channel move prepare denied"))
+    }
+    pub(crate) async fn redirect_channel_move<S: AsyncWrite + Unpin>(
+        &mut self,
+        lane: &mut Lane,
+        writer: &mut S,
+    ) -> io::Result<()> {
+        self.session
+            .inspect()
+            .await
+            .map_err(Self::authority_error)?;
+        self.write(lane, writer, 7, &self.templates.redirect)
+            .await?;
+        self.session
+            .prepare_channel_move()
+            .map_err(|_| io::Error::other("native channel move redirect denied"))?;
+        lane.phase = Phase::LoginDone;
+        Ok(())
+    }
     async fn write<S: AsyncWrite + Unpin>(
         &self,
         lane: &mut Lane,

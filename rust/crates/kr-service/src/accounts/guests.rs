@@ -139,6 +139,11 @@ mod tests {
             .db
             .execute_batch(
                 "PRAGMA foreign_keys=OFF;
+             DROP INDEX player_gifts_recipient_unread;
+             DROP TABLE player_gifts;
+             DROP TABLE player_coupon_redemptions;
+             DROP TABLE player_pets;
+             DROP TABLE player_profile_ext;
              DROP TABLE guild_posts;
              DROP TABLE guild_applications;
              DROP TABLE couples;

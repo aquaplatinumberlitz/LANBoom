@@ -46,7 +46,9 @@ const MIGRATION_SOCIAL: &str = include_str!("../migrations/0009_f5_social_founda
 const MIGRATION_GM_ACCOUNTS: &str = include_str!("../migrations/0010_gm_accounts.sql");
 const MIGRATION_SOCIAL_COUPLE_GUILD_EXT: &str =
     include_str!("../migrations/0011_social_couple_guild_ext.sql");
-const SCRIPTS: [&str; 11] = [
+const MIGRATION_DEEP_F4_PROFILE_EXT: &str =
+    include_str!("../migrations/0012_deep_f4_profile_ext.sql");
+const SCRIPTS: [&str; 12] = [
     MIGRATION,
     MIGRATION_IDLE,
     MIGRATION_MATCHES,
@@ -58,6 +60,7 @@ const SCRIPTS: [&str; 11] = [
     MIGRATION_SOCIAL,
     MIGRATION_GM_ACCOUNTS,
     MIGRATION_SOCIAL_COUPLE_GUILD_EXT,
+    MIGRATION_DEEP_F4_PROFILE_EXT,
 ];
 pub const SCHEMA_VERSION: i32 = SCRIPTS.len() as i32;
 const APPLICATION_ID: i32 = 0x4b524143;
@@ -134,6 +137,12 @@ fn password_bounds(password: &[u8]) -> Result<()> {
     }
     Ok(())
 }
+fn verify_password_bounds(password: &[u8]) -> Result<()> {
+    if !(6..=128).contains(&password.len()) {
+        return Err(Error::InvalidInput);
+    }
+    Ok(())
+}
 fn password_hash(password: &[u8], salt: &[u8]) -> Result<String> {
     password_bounds(password)?;
     let _permit = HashPermit::acquire()?;
@@ -142,8 +151,18 @@ fn password_hash(password: &[u8], salt: &[u8]) -> Result<String> {
         .map(|s| s.to_string())
         .map_err(|_| Error::Storage)
 }
+pub(crate) fn password_hash_ingame_6_to_8(password: &[u8], salt: &[u8]) -> Result<String> {
+    if !(6..=8).contains(&password.len()) || !password.iter().all(u8::is_ascii_graphic) {
+        return Err(Error::InvalidInput);
+    }
+    let _permit = HashPermit::acquire()?;
+    argon()
+        .hash_password_with_salt(password, salt)
+        .map(|s| s.to_string())
+        .map_err(|_| Error::Storage)
+}
 fn verify(password: &[u8], phc: Option<&str>) -> Result<bool> {
-    password_bounds(password)?;
+    verify_password_bounds(password)?;
     let _permit = HashPermit::acquire()?;
     let Some(phc) = phc else {
         // Same configured KDF work for unknown principal; this is not a password salt.
