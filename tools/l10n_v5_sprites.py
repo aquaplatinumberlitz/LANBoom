@@ -3709,10 +3709,49 @@ def make_s_warning(reader: PackReader, lang: str) -> Image.Image:
 
 def make_big_battle_hint(reader: PackReader, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxStage', 'Game/BigBattleHint')[0].copy()
-    fill_hgrad_from_col(im, (282, 3, 330, 19), 280)
-    draw_centered_rgb(im, (284, 3, 330, 19), 'GỢI Ý' if lang == 'vi' else 'HINT',
-                      fill=(255, 236, 155), stroke_fill=(68, 32, 8), stroke_width=1,
-                      max_size=9, min_size=6, font_path=FONT_CONDENSED)
+    px = im.load()
+    # Wipe KR floating '힌트' above the bar (y=0..17, x=298..334) to transparent sky
+    for y in range(0, 18):
+        for x in range(298, 335):
+            px[x, y] = (0, 0, 0, 0)
+    # Ensure the 2px black top border of the hint bar at y=18..19 stays intact
+    for x in range(298, 333):
+        px[x, 18] = (0, 0, 0, 255)
+    for x in range(298, 334):
+        px[x, 19] = (0, 0, 0, 255)
+    lbl = 'GỢI Ý' if lang == 'vi' else 'HINT'
+    fpath = FONT_BOLD if lang == 'vi' else FONT_BLACK
+    thresh = 105 if lang == 'vi' else 110
+    font = fit_font(lbl, 72, 15, max_size=12, min_size=8, font_path=fpath, stroke_width=0)
+    probe = ImageDraw.Draw(Image.new('L', (1, 1)))
+    bb = probe.textbbox((0, 0), lbl, font=font)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    pad = 2
+    ink = Image.new('L', (tw + pad * 2 + 2, th + pad * 2 + 2), 0)
+    ImageDraw.Draw(ink).text((pad - bb[0], pad - bb[1]), lbl, font=font, fill=255)
+    ink_bin = ink.point(lambda v: 255 if v >= thresh else 0)
+    outline = ink_bin.filter(ImageFilter.MaxFilter(5))
+    glyph = Image.new('RGBA', ink.size, (0, 0, 0, 0))
+    glyph.paste((0, 0, 0, 255), (0, 0), outline)
+    ibb = ink_bin.getbbox()
+    if ibb:
+        gy0, gy1 = ibb[1], max(ibb[1] + 1, ibb[3] - 1)
+        for y in range(ibb[1], ibb[3]):
+            t = (y - gy0) / max(1, gy1 - gy0)
+            col = (
+                int(round(255 * (1 - t) + 235 * t)),
+                int(round(252 * (1 - t) + 112 * t)),
+                int(round(170 * (1 - t) + 24 * t)),
+                255,
+            )
+            row_mask = ink_bin.crop((0, y, ink.width, y + 1))
+            glyph.paste(col, (0, y, ink.width, y + 1), row_mask)
+    gbb = glyph.getchannel('A').getbbox()
+    if gbb:
+        glyph = glyph.crop(gbb)
+        gx = max(240, 332 - glyph.width)
+        gy = max(0, 18 - glyph.height)
+        im.alpha_composite(glyph, (gx, gy))
     return im
 
 

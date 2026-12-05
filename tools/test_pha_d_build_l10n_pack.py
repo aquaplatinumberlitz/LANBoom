@@ -86,6 +86,20 @@ class AssemblyTests(unittest.TestCase):
             'MPProfileSlot_FestaPoint',
             'MPProfileSlot_Star',
             'FullMoonWishes_Reward_FishProbUp',
+            'CCFesta_NoticeOpenTimeMsg',
+            'CCFesta_MaxGradePoint',
+            'CCFesta_LastGrade',
+            'CCFesta_MaxPlayCount',
+            'CCFesta_MaxPlayTime',
+            'CCFesta_MissionMax',
+            'CreateDlgGameTypeIamWriggle',
+            'CreateDlgGameTypePopcade',
+            'MagicBox_Category00_1',
+            'MagicBox_Category06_2',
+            'PREEA2',
+            'PRESPD2',
+            'LadderGrade',
+            'LadderPreGrade',
         ):
             self.assertIn(req, overrides['extra_keys'])
             self.assertTrue(overrides['extra_keys'][req]['vi'])
@@ -172,6 +186,42 @@ class AssemblyTests(unittest.TestCase):
                 },
             )
             self.assertEqual(pack.ui_linter.lint(root, ov), 0)
+            # CCFesta narrow room panel overflow (> 115px) & extra_key format mismatch are rejected
+            bad_extra = dict(base_extra)
+            bad_extra['CCFesta_MaxGradePoint'] = {'vi': 'Điểm hạng tối đa mùa này: %s / %s', 'en': '%s/%s pt'}
+            pack.json_write(ov, {'vi': {
+                'PRELEVEL': 'Cấp',
+                'MPProfileSlot00': 'Giới thiệu',
+                'MPDecoSlot09': 'Phông',
+                'SubMyItem00': 'VIP',
+                'SubMyItem01': 'Đồ',
+                'SubMyItem02': 'Nhân vật',
+                'SubMyItem03': 'Cử chỉ',
+                'SubMyItem04': 'Ô đồ',
+            }, 'en': {}, 'extra_keys': bad_extra})
+            self.assertEqual(pack.ui_linter.lint(root, ov), 1)
+            bad_extra['CCFesta_MaxGradePoint'] = {'vi': '%s/%s đ', 'en': '%d/%s pt'}
+            pack.json_write(ov, {'vi': {
+                'PRELEVEL': 'Cấp',
+                'MPProfileSlot00': 'Giới thiệu',
+                'MPDecoSlot09': 'Phông',
+                'SubMyItem00': 'VIP',
+                'SubMyItem01': 'Đồ',
+                'SubMyItem02': 'Nhân vật',
+                'SubMyItem03': 'Cử chỉ',
+                'SubMyItem04': 'Ô đồ',
+            }, 'en': {}, 'extra_keys': bad_extra})
+            self.assertEqual(pack.ui_linter.lint(root, ov), 1)
+            pack.json_write(ov, {'vi': {
+                'PRELEVEL': 'Cấp',
+                'MPProfileSlot00': 'Giới thiệu',
+                'MPDecoSlot09': 'Phông',
+                'SubMyItem00': 'VIP',
+                'SubMyItem01': 'Đồ',
+                'SubMyItem02': 'Nhân vật',
+                'SubMyItem03': 'Cử chỉ',
+                'SubMyItem04': 'Ô đồ',
+            }, 'en': {}, 'extra_keys': base_extra})
             (root / 'catalog_en.csv').write_text(
                 (root / 'catalog_en.csv').read_text(encoding='utf-8') + 'Rank,순위,#%d,manual\n',
                 encoding='utf-8',

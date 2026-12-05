@@ -364,6 +364,42 @@ UI_BOX_LIMITS = {
     'HiddenCatch_DifficultyOptionEasy': 48,
     'HiddenCatch_DifficultyOptionNormal': 48,
     'HiddenCatch_DifficultyOptionHard': 48,
+    # CCFesta Waiting Room narrow map-info panel (<= 115px)
+    'CCFesta_LastGrade': 115,
+    'CCFesta_MaxGradePoint': 115,
+    'CCFesta_MaxPlayCount': 115,
+    'CCFesta_MaxPlayTime': 115,
+    'CCFesta_MissionMax': 115,
+    # Wave 3/4 Create Room, Channel Move, MagicBox 66px buttons, 2P stats & Ladder pills
+    'CreateDlgGameTypeIamWriggle': 74,
+    'CreateDlgGameTypePopcade': 74,
+    'ChannelMoveMode8': 74,
+    'ChannelMoveMode9': 74,
+    'ChannelMoveMode10': 74,
+    'MagicBox_Category00_1': 58,
+    'MagicBox_Category00_2': 58,
+    'MagicBox_Category01_1': 58,
+    'MagicBox_Category01_2': 58,
+    'MagicBox_Category02_1': 58,
+    'MagicBox_Category02_2': 58,
+    'MagicBox_Category03_1': 58,
+    'MagicBox_Category03_2': 58,
+    'MagicBox_Category04_1': 58,
+    'MagicBox_Category04_2': 58,
+    'MagicBox_Category05_1': 58,
+    'MagicBox_Category05_2': 58,
+    'MagicBox_Category06_1': 58,
+    'MagicBox_Category06_2': 58,
+    'PREEA2': 48,
+    'PRESPD2': 48,
+    'LadderGrade': 56,
+    'LadderPreGrade': 56,
+    'ConfusedFight_GetPointForm2': 32,
+    'Festa': 60,
+    'Gachapon': 68,
+    'GCouponShop': 76,
+    'DTT_BT_Refresh_PCRoom': 78,
+    'ResultFiveBingBingBt': 68,
 }
 
 MULTI_LINE_WRAP_BOXES = {
@@ -452,6 +488,35 @@ FULL_CATALOG_EXTRA_KEYS = (
     'WelcomeGachapon0',
     'NeedGachaponCoupon0',
     'NeedGachaponCoupon99',
+    'CCFesta_NoticeOpenTimeMsg',
+    'CCFesta_MaxGradePoint',
+    'CCFesta_LastGrade',
+    'CCFesta_MaxPlayCount',
+    'CCFesta_MaxPlayTime',
+    'CCFesta_MissionMax',
+    'GumihoLucciBonusMsg',
+    'GumihoModeQuitMsg',
+    'RRMsgGumihoNo1st',
+    'Pong_MissionDlgMsg',
+    'CreateDlgGameTypeIamWriggle',
+    'CreateDlgGameTypePopcade',
+    'ChannelMoveMode8',
+    'ChannelMoveMode9',
+    'ChannelMoveMode10',
+    'NoHaveShoutMsg',
+    'NotYetCoupon',
+    'EscapeMaze_Title',
+    'MagicBox_Category00_1',
+    'MagicBox_Category06_2',
+    'ToggleItemUnlimited %s',
+    'SystemMsg_ThisModeNotSupportedAsObserver',
+    'PREEA2',
+    'PRESPD2',
+    'LadderGrade',
+    'LadderPreGrade',
+    'Festa',
+    'Gachapon',
+    'GCouponShop',
 )
 
 
@@ -629,6 +694,10 @@ def lint(polish_dir: Path, overrides_path: Path = OVERRIDES_DEFAULT, shop_catego
         if req not in extra or not extra[req].get('vi') or not extra[req].get('en'):
             errors.append(f'missing extra_key: {req}')
     for ek, pair in extra.items():
+        vi_fmt = FMT_RE.findall(pair.get('vi', ''))
+        en_fmt = FMT_RE.findall(pair.get('en', ''))
+        if vi_fmt != en_fmt and pair.get('vi') and pair.get('en'):
+            errors.append(f'extra_key format mismatch on {ek}: vi={vi_fmt} en={en_fmt}')
         for lang in ('vi', 'en'):
             txt = pair.get(lang, '')
             if any(ch in txt for ch in '<>&'):

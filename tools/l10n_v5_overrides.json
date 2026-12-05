@@ -25386,6 +25386,1518 @@
     "errNetworkError": {
       "vi": "Lỗi kết nối mạng.",
       "en": "Network connection error."
+    },
+    "AskRestrictExchangeSelf": {
+      "vi": "Tài khoản đang hạn chế giao dịch (%s). Mở khóa ngay?",
+      "en": "Trading is restricted (%s). Unlock trading?"
+    },
+    "AskRestrictExchangeTarget": {
+      "vi": "%s đang bị hạn chế giao dịch (%s).",
+      "en": "%s currently has restricted trading (%s)."
+    },
+    "AskToUseFiveCoupon": {
+      "vi": "Dùng 5 phiếu cùng lúc để mở liên tiếp chứ?",
+      "en": "Use 5 coupons at once?"
+    },
+    "AuthConfirmDlgAuthImg": {
+      "vi": "Mã xác thực hình ảnh",
+      "en": "Verification Image"
+    },
+    "AuthConfirmDlgAuthInput": {
+      "vi": "Nhập mã xác thực hiển thị ở trên.",
+      "en": "Enter the verification code shown above."
+    },
+    "AuthConfirmDlgWrong": {
+      "vi": "Mã xác thực chưa đúng. Bạn nhập lại nha.",
+      "en": "Incorrect verification code. Please try again."
+    },
+    "AuthConfirmInput": {
+      "vi": "Vui lòng nhập mã xác thực.",
+      "en": "Please enter the verification code."
+    },
+    "BaseballMissionStartDisplayMsg": {
+      "vi": "Nhiệm vụ bóng chày bắt đầu!",
+      "en": "Baseball Mission Start!"
+    },
+    "BasketDlgMouseOverCloseInAllBroken": {
+      "vi": "Đóng cửa sổ sau khi nhận hết vật phẩm.",
+      "en": "Close after claiming your items."
+    },
+    "BasketDlgThrowAwayEggsInAllBroken": {
+      "vi": "Bạn đã đập hết trứng trong giỏ rồi.",
+      "en": "All eggs in the basket have been opened."
+    },
+    "BasketMarble": {
+      "vi": "Trứng Bí Ẩn",
+      "en": "Mystery Egg"
+    },
+    "BbokkiBloodModeDisable": {
+      "vi": "Chế độ Quyết chiến hiện không khả dụng.",
+      "en": "Battle Mode is currently unavailable."
+    },
+    "BnbNavi_NaviTemplate": {
+      "vi": "[%s]\r\nNội dung: %s\r\nTiến độ: %s\r\nThưởng: %s",
+      "en": "[%s]\r\nObjective: %s\r\nProgress: %s\r\nReward: %s"
+    },
+    "CCFesta_AlreadyVotedToday": {
+      "vi": "Hôm nay bạn đã bình chọn rồi.",
+      "en": "You have already voted today."
+    },
+    "CCFesta_CheckVote": {
+      "vi": "Bạn muốn bình chọn cho mục này chứ?",
+      "en": "Confirm your Festa vote?"
+    },
+    "CCFesta_InvalidVoteMyPCSlot": {
+      "vi": "Không thể tự bình chọn cho chính mình.",
+      "en": "You cannot vote for yourself."
+    },
+    "CCFesta_LastGrade": {
+      "vi": "Mùa trước: -",
+      "en": "Last Tier: -"
+    },
+    "CCFesta_MaxGradePoint": {
+      "vi": "%s/%s đ",
+      "en": "%s/%s pt"
+    },
+    "CCFesta_MaxPlayCount": {
+      "vi": "%d/%d trận",
+      "en": "%d/%d Wins"
+    },
+    "CCFesta_MaxPlayTime": {
+      "vi": "%d/%d phút",
+      "en": "%d/%d min"
+    },
+    "CCFesta_MissionMax": {
+      "vi": "Hoàn thành",
+      "en": "Completed"
+    },
+    "CCFesta_NotExistTicket": {
+      "vi": "Bạn không có vé bình chọn Lễ hội.",
+      "en": "You do not have a Festa vote ticket."
+    },
+    "CCFesta_NotInHappy": {
+      "vi": "Hiện chưa trong thời gian diễn ra Lễ hội.",
+      "en": "Rank Festa is not active right now."
+    },
+    "CCFesta_NoticeChatMsg": {
+      "vi": "[Lễ hội đua hạng] Khung giờ mở:",
+      "en": "[Rank Festa] Open hours:"
+    },
+    "CCFesta_NoticeEndRemainEventTime": {
+      "vi": "Lễ hội đua hạng sắp kết thúc!",
+      "en": "Rank Festa is ending soon!"
+    },
+    "CCFesta_NoticeOpenTimeMsg": {
+      "vi": "[Lễ hội đua hạng] Đấu trường Lễ hội đang mở! Vào thi đấu tích điểm lên hạng nha!",
+      "en": "[Rank Festa] Rank Festa is open! Play matches to earn tier points!"
+    },
+    "CCFesta_NoticeStartRemainEventTime": {
+      "vi": "Lễ hội đua hạng sắp bắt đầu!",
+      "en": "Rank Festa starts soon!"
+    },
+    "CCFesta_Opentooltip": {
+      "vi": "Lễ hội đua hạng đang mở!",
+      "en": "Rank Festa Now Open!"
+    },
+    "CCFesta_TicketDrop_Green": {
+      "vi": "Nhận được Vé Lễ Hội Xanh Lá!",
+      "en": "Obtained a Green Festa Ticket!"
+    },
+    "CCFesta_TicketDrop_Red": {
+      "vi": "Nhận được Vé Lễ Hội Đỏ!",
+      "en": "Obtained a Red Festa Ticket!"
+    },
+    "CCFesta_TicketDrop_Yellow": {
+      "vi": "Nhận được Vé Lễ Hội Vàng!",
+      "en": "Obtained a Yellow Festa Ticket!"
+    },
+    "CCFesta_VoteChangeSuccess": {
+      "vi": "Đã đổi lựa chọn bình chọn thành công!",
+      "en": "Your vote has been updated!"
+    },
+    "CCFesta_VoteFailGradeLow": {
+      "vi": "Hạng Lễ hội của bạn chưa đủ để bình chọn.",
+      "en": "Your Festa tier is too low to vote."
+    },
+    "CCFesta_VoteSuccess": {
+      "vi": "Bình chọn thành công!",
+      "en": "Vote submitted!"
+    },
+    "CI_GachaMsgInfo_3": {
+      "vi": "Vật phẩm trùng có thể đổi hoặc ghép nhận thưởng.",
+      "en": "Duplicate items can be traded or combined."
+    },
+    "CPTicket_UseResult_Fail": {
+      "vi": "Không thể sử dụng phiếu BẠC. Bạn thử lại sau nha.",
+      "en": "Could not use the BnB Point coupon. Try again later."
+    },
+    "CPTicket_UseResult_FailByUseDate": {
+      "vi": "Phiếu BẠC đã hết hạn sử dụng.",
+      "en": "This BnB Point coupon has expired."
+    },
+    "CPTicket_UseResult_Success": {
+      "vi": "Đã nạp +%d BẠC! (Hiện có: %d BẠC)",
+      "en": "Redeemed +%d BnB Points! (Total: %d)"
+    },
+    "CPTicket_UseResult_Unknown": {
+      "vi": "Lỗi không xác định khi dùng phiếu BẠC.",
+      "en": "Unknown error while using BnB Point coupon."
+    },
+    "CannotChatByLevelP1": {
+      "vi": "Cấp của 1P chưa đủ để trò chuyện.",
+      "en": "1P level is too low to chat."
+    },
+    "CannotChatByLevelP2": {
+      "vi": "Cấp của 2P chưa đủ để trò chuyện.",
+      "en": "2P level is too low to chat."
+    },
+    "CantUseLowFestaGrade": {
+      "vi": "Hạng Lễ hội của bạn chưa đủ để dùng vật phẩm này.",
+      "en": "Your Festa tier is too low to use this item."
+    },
+    "CashExchange_Adjust": {
+      "vi": "Đã điều chỉnh số lượng quy đổi.",
+      "en": "Exchange amount adjusted."
+    },
+    "CashExchange_Auto": {
+      "vi": "Tự động quy đổi",
+      "en": "Auto Exchange"
+    },
+    "CashExchange_Confirm": {
+      "vi": "Đổi %s sang %s. Bạn xác nhận đổi chứ?",
+      "en": "Exchange %s for %s. Confirm?"
+    },
+    "CashExchange_Current": {
+      "vi": "Số dư hiện tại",
+      "en": "Current Balance"
+    },
+    "CashExchange_Fail": {
+      "vi": "Quy đổi thất bại. Vui lòng thử lại sau.",
+      "en": "Exchange failed. Please try again later."
+    },
+    "CashExchange_Invalid": {
+      "vi": "Số lượng quy đổi không hợp lệ.",
+      "en": "Invalid exchange amount."
+    },
+    "CashExchange_NotEnough": {
+      "vi": "Số dư không đủ để quy đổi.",
+      "en": "Insufficient balance for exchange."
+    },
+    "CashExchange_TimeOut": {
+      "vi": "Quá thời gian quy đổi. Vui lòng thử lại.",
+      "en": "Exchange timed out. Please try again."
+    },
+    "CashExchange_Warning": {
+      "vi": "Sau khi quy đổi sẽ không thể hoàn tác.",
+      "en": "Exchanges cannot be undone once completed."
+    },
+    "ChangeItemPWDlgMsg": {
+      "vi": "Nhập mật khẩu khóa đồ hiện tại và mật khẩu mới.",
+      "en": "Enter your current and new item lock passwords."
+    },
+    "ChannelMoveMode8": {
+      "vi": "Lễ hội",
+      "en": "Festa"
+    },
+    "ChannelMoveMode9": {
+      "vi": "Giải trí",
+      "en": "Arcade"
+    },
+    "ChannelMoveMode10": {
+      "vi": "Sự kiện",
+      "en": "Event"
+    },
+    "CharacterSelectAll_CantBookMark": {
+      "vi": "Không thể đánh dấu nhân vật này.",
+      "en": "Cannot bookmark this character."
+    },
+    "CharacterSelectAll_CantBuyICharacter": {
+      "vi": "Nhân vật này hiện chưa mở bán.",
+      "en": "This character is not available for purchase."
+    },
+    "Character_CantBuyCharacter": {
+      "vi": "Không thể mua nhân vật này ngay lúc này.",
+      "en": "Cannot purchase this character right now."
+    },
+    "ClipBoardCopy": {
+      "vi": "Đã sao chép vào bộ nhớ tạm.",
+      "en": "Copied to clipboard."
+    },
+    "ConfusedFight_GetPointForm2": {
+      "vi": "Điểm",
+      "en": "Pts"
+    },
+    "ConfusedFight_GetPointPerWin": {
+      "vi": "+%dP mỗi trận thắng",
+      "en": "+%dP per win"
+    },
+    "ConnectResult_GradeisnotGreen": {
+      "vi": "Tài khoản chưa đủ điều kiện vào kênh này.",
+      "en": "Your account does not meet this channel requirement."
+    },
+    "CoupleDaysPopup_Request_01": {
+      "vi": "Lời mời kết đôi sự kiện!",
+      "en": "Couple Event Invite!"
+    },
+    "CoupleDaysPopup_Request_02": {
+      "vi": "Chọn một người bạn thân",
+      "en": "Pick a friend to pair up"
+    },
+    "CoupleDaysPopup_Request_03": {
+      "vi": "cùng làm nhiệm vụ đôi",
+      "en": "complete couple missions"
+    },
+    "CoupleDaysPopup_Request_04": {
+      "vi": "và nhận quà đặc biệt",
+      "en": "and earn special gifts"
+    },
+    "CoupleDaysPopup_Request_05": {
+      "vi": "ngay hôm nay nha!",
+      "en": "together today!"
+    },
+    "CoupleDaysPopup_Respond_01": {
+      "vi": "Lời mời kết đôi mới!",
+      "en": "New Couple Request!"
+    },
+    "CoupleDaysPopup_Respond_02": {
+      "vi": "%s muốn kết đôi!",
+      "en": "%s invited you!"
+    },
+    "CoupleDaysPopup_Respond_03": {
+      "vi": "Đồng ý kết đôi để cùng làm",
+      "en": "Accept to team up on missions"
+    },
+    "CoupleDaysPopup_Respond_04": {
+      "vi": "nhiệm vụ nhận quà nha?",
+      "en": "and claim bonus rewards?"
+    },
+    "CreateDlgGameTypeIamWriggle": {
+      "vi": "Rắn săn mồi",
+      "en": "Wriggle"
+    },
+    "CreateDlgGameTypePopcade": {
+      "vi": "Giải trí",
+      "en": "Popcade"
+    },
+    "DTT_BT_Refresh_PCRoom": {
+      "vi": "PC (%d)",
+      "en": "PC Cafe (%d)"
+    },
+    "DTT_ConfirmBuySeasonPoint": {
+      "vi": "Dùng %d điểm mùa để đổi [%s] chứ?",
+      "en": "Spend %d Season Points for [%s]?"
+    },
+    "DTT_ConfirmRefreshPCRoom": {
+      "vi": "Dùng lượt làm mới miễn phí phòng máy để đổi danh sách đồ chứ?",
+      "en": "Use your free PC Cafe refresh to update the item list?"
+    },
+    "DTT_ErrNotEnoughSeasonPoint": {
+      "vi": "Điểm mùa chưa đủ để đổi vật phẩm này.",
+      "en": "Not enough Season Points for this item."
+    },
+    "DTT_RewardDlgTitleFmt2": {
+      "vi": "%s (%d ngày, ×%d)",
+      "en": "%s (%dd, x%d)"
+    },
+    "DTT_SeasonPointCollectionItem": {
+      "vi": "Vật phẩm đổi bằng Điểm mùa",
+      "en": "Season Point Exchange Item"
+    },
+    "DTT_SeasonPointDescription": {
+      "vi": "Tích lũy Điểm mùa khi quay để đổi vật phẩm hiếm!",
+      "en": "Collect Season Points to exchange for rare items!"
+    },
+    "DTT_TLS_TooltipRefreshPCRoom": {
+      "vi": "Ưu đãi phòng máy: làm mới danh sách miễn phí!",
+      "en": "PC Cafe perk: free item list refresh!"
+    },
+    "DailyMission_PurchaseSuccess_Simple": {
+      "vi": "Đã hoàn thành mở khóa nhiệm vụ ngày!",
+      "en": "Daily Mission unlocked!"
+    },
+    "DominoFull": {
+      "vi": "Đã đặt tối đa số lượng Domino.",
+      "en": "Maximum Domino count reached."
+    },
+    "DominoNotInit": {
+      "vi": "Domino chưa sẵn sàng. Bạn thử lại nha.",
+      "en": "Domino is not ready yet. Please try again."
+    },
+    "DontHaveEnterChannelItemStart": {
+      "vi": "Bạn cần vé vào kênh để bắt đầu ván đấu.",
+      "en": "You need a channel entry pass to start."
+    },
+    "DontHaveTMItemCreate": {
+      "vi": "Bạn chưa có vật phẩm yêu cầu để tạo phòng chế độ này.",
+      "en": "You need the required mode item to create this room."
+    },
+    "DontHaveTMItemJoin": {
+      "vi": "Bạn chưa có vật phẩm yêu cầu để vào phòng chế độ này.",
+      "en": "You need the required mode item to join this room."
+    },
+    "DropTheTem_ErrResult_PCRoomRefresh": {
+      "vi": "Không thể dùng lượt làm mới phòng máy lúc này.",
+      "en": "PC Cafe refresh is unavailable right now."
+    },
+    "ECardDlgMsg": {
+      "vi": "Nhập số thẻ bảo mật tương ứng với vị trí bên dưới.",
+      "en": "Enter the Security Card numbers for the positions shown."
+    },
+    "ECardDlgMsg00": {
+      "vi": "Vui lòng nhập mã số trên Thẻ bảo mật.",
+      "en": "Please enter your Security Card code."
+    },
+    "ECardDlgMsg01": {
+      "vi": "Kiểm tra kỹ tọa độ ô trên Thẻ bảo mật của bạn.",
+      "en": "Check the grid coordinates on your Security Card."
+    },
+    "ECardLockedWait": {
+      "vi": "Thẻ bảo mật tạm khóa do nhập sai nhiều lần. Thử lại sau nha.",
+      "en": "Security Card temporarily locked. Please try again later."
+    },
+    "ECardLoginMsg": {
+      "vi": "Xác thực Thẻ bảo mật để đăng nhập.",
+      "en": "Verify your Security Card to log in."
+    },
+    "ECardLoginMsgECardInfo": {
+      "vi": "Thẻ %s — Ô [%d, %d] (%s)",
+      "en": "Card %s — Cell [%d, %d] (%s)"
+    },
+    "ECardLoginMsgLevel1": {
+      "vi": "Bảo mật Thẻ cấp 1 đang bật.",
+      "en": "Security Card Level 1 active."
+    },
+    "ECardLoginMsgLevel2": {
+      "vi": "Bảo mật Thẻ cấp 2 đang bật.",
+      "en": "Security Card Level 2 active."
+    },
+    "ECardLoginMsgLevel3": {
+      "vi": "Bảo mật Thẻ cấp 3 đang bật.",
+      "en": "Security Card Level 3 active."
+    },
+    "ECardNeedECardNumber": {
+      "vi": "Vui lòng nhập đầy đủ mã Thẻ bảo mật.",
+      "en": "Please enter the Security Card numbers."
+    },
+    "ECardNumberWrong": {
+      "vi": "Mã Thẻ bảo mật không đúng.",
+      "en": "Incorrect Security Card code."
+    },
+    "ECardPWAuthFail": {
+      "vi": "Xác thực Thẻ bảo mật thất bại.",
+      "en": "Security Card authentication failed."
+    },
+    "ECardPWLengthShort": {
+      "vi": "Mã bảo mật chưa đủ độ dài yêu cầu.",
+      "en": "Security code is too short."
+    },
+    "EKeyInputChallenge4": {
+      "vi": "Nhập chữ số tại các vị trí: %d, %d, %d, %d",
+      "en": "Enter digits at positions: %d, %d, %d, %d"
+    },
+    "EKey_CanInputOnlyNumber": {
+      "vi": "Chỉ được nhập chữ số (0-9).",
+      "en": "Numbers only (0-9)."
+    },
+    "EkeyDlgMsg": {
+      "vi": "Nhập mã khóa bảo mật điện tử của bạn.",
+      "en": "Enter your electronic security key code."
+    },
+    "ErrBuyCashOutItem": {
+      "vi": "Vật phẩm này hiện đã ngừng bán.",
+      "en": "This item is no longer for sale."
+    },
+    "ErrConnectCaption": {
+      "vi": "Lỗi kết nối",
+      "en": "Connection Error"
+    },
+    "ErrDuplicationpartofItem": {
+      "vi": "Một phần vật phẩm trong gói đã có sẵn trong kho đồ.",
+      "en": "You already own part of this bundle."
+    },
+    "ErrDynamicPassword": {
+      "vi": "Mật khẩu động (OTP) không chính xác.",
+      "en": "Incorrect one-time password (OTP)."
+    },
+    "ErrEKeyAbuse": {
+      "vi": "Khóa bảo mật bị tạm chặn do thao tác bất thường.",
+      "en": "Security key blocked due to unusual activity."
+    },
+    "ErrEKeyAccountHavebinded": {
+      "vi": "Tài khoản này đã liên kết khóa bảo mật rồi.",
+      "en": "This account already has a security key linked."
+    },
+    "ErrEKeyBindOK": {
+      "vi": "Liên kết khóa bảo mật thành công!",
+      "en": "Security key linked successfully!"
+    },
+    "ErrEKeyBindlimit": {
+      "vi": "Đã vượt quá giới hạn số tài khoản liên kết khóa bảo mật.",
+      "en": "Security key link limit reached."
+    },
+    "ErrEKeyBlocked": {
+      "vi": "Khóa bảo mật đang bị khóa.",
+      "en": "Your security key is currently blocked."
+    },
+    "ErrEKeyCardStatChanged": {
+      "vi": "Trạng thái khóa bảo mật đã thay đổi. Vui lòng thử lại.",
+      "en": "Security key status changed. Please try again."
+    },
+    "ErrEKeyCardStatHalt": {
+      "vi": "Khóa bảo mật đã tạm ngừng hoạt động.",
+      "en": "Security key service is suspended."
+    },
+    "ErrEKeyCardStatInit": {
+      "vi": "Khóa bảo mật chưa được kích hoạt.",
+      "en": "Security key is not initialized."
+    },
+    "ErrEKeyCardStatLockmanly": {
+      "vi": "Khóa bảo mật đã được khóa theo yêu cầu người dùng.",
+      "en": "Security key was manually locked."
+    },
+    "ErrEKeyCardStatLocksys": {
+      "vi": "Hệ thống đã tạm khóa thiết bị bảo mật.",
+      "en": "Security key was locked by the system."
+    },
+    "ErrEKeyCardStatLost1": {
+      "vi": "Khóa bảo mật đã được báo mất.",
+      "en": "Security key has been reported lost."
+    },
+    "ErrEKeyCardStatLost2": {
+      "vi": "Khóa bảo mật đang trong trạng thái báo mất.",
+      "en": "Security key is marked as lost."
+    },
+    "ErrEKeyCardStatRejected": {
+      "vi": "Yêu cầu xác thực khóa bảo mật bị từ chối.",
+      "en": "Security key verification was rejected."
+    },
+    "ErrEKeyCardStatSysready": {
+      "vi": "Hệ thống bảo mật đang chuẩn bị, vui lòng đợi.",
+      "en": "Security key system is initializing."
+    },
+    "ErrEKeyCardStatUserready": {
+      "vi": "Khóa bảo mật đang chờ kích hoạt bởi người dùng.",
+      "en": "Security key is awaiting user activation."
+    },
+    "ErrEKeyConnectionErr": {
+      "vi": "Lỗi kết nối máy chủ bảo mật. Thử lại sau nha.",
+      "en": "Security server connection error. Try again later."
+    },
+    "ErrEKeyExceed12days": {
+      "vi": "Khóa bảo mật đã quá thời hạn hiệu lực.",
+      "en": "Security key validation period expired."
+    },
+    "ErrEKeyHasBinded": {
+      "vi": "Thiết bị bảo mật này đã được liên kết.",
+      "en": "This security key is already linked."
+    },
+    "ErrEKeyInvalidChallenge": {
+      "vi": "Mã thử thách bảo mật không hợp lệ.",
+      "en": "Invalid security challenge code."
+    },
+    "ErrEKeyInvalidParam": {
+      "vi": "Thông tin bảo mật nhập vào không hợp lệ.",
+      "en": "Invalid security key parameter."
+    },
+    "ErrEKeyInvalidSN": {
+      "vi": "Số sê-ri khóa bảo mật không hợp lệ.",
+      "en": "Invalid security key serial number."
+    },
+    "ErrEKeyNoBind": {
+      "vi": "Tài khoản chưa liên kết khóa bảo mật.",
+      "en": "No security key is linked to this account."
+    },
+    "ErrEKeyNoLimited": {
+      "vi": "Không có giới hạn bảo mật nào được áp dụng.",
+      "en": "No security key restriction active."
+    },
+    "ErrEKeyOK": {
+      "vi": "Xác thực khóa bảo mật thành công.",
+      "en": "Security key verified."
+    },
+    "ErrEKeyPasswdAccessed": {
+      "vi": "Mã bảo mật này đã được sử dụng rồi. Hãy đợi mã mới.",
+      "en": "This security code was already used. Wait for a new code."
+    },
+    "ErrEKeyPwdErr": {
+      "vi": "Mã khóa bảo mật không đúng.",
+      "en": "Incorrect security key code."
+    },
+    "ErrEKeyPwdNext": {
+      "vi": "Vui lòng nhập mã bảo mật kế tiếp để xác nhận.",
+      "en": "Please enter the next security code to confirm."
+    },
+    "ErrEKeySNUnmatched": {
+      "vi": "Số sê-ri khóa bảo mật không khớp.",
+      "en": "Security key serial number does not match."
+    },
+    "ErrEKeyServiceNumErr": {
+      "vi": "Mã dịch vụ bảo mật không hợp lệ.",
+      "en": "Invalid security service number."
+    },
+    "ErrEKeyServicenoErr": {
+      "vi": "Không tìm thấy mã dịch vụ bảo mật.",
+      "en": "Security service code not found."
+    },
+    "ErrEKeySysAdjusted": {
+      "vi": "Đã đồng bộ lại thời gian khóa bảo mật.",
+      "en": "Security key clock synchronized."
+    },
+    "ErrEKeySysException": {
+      "vi": "Hệ thống bảo mật gặp sự cố. Thử lại sau nha.",
+      "en": "Security system error. Please try again later."
+    },
+    "ErrEKeyUnbinded": {
+      "vi": "Đã gỡ liên kết khóa bảo mật.",
+      "en": "Security key unlinked."
+    },
+    "ErrFatalErrorOccurred": {
+      "vi": "Đã xảy ra lỗi nghiêm trọng. Trò chơi sẽ đóng lại.",
+      "en": "A fatal error occurred. The game will now close."
+    },
+    "ErrLogin2PSameId": {
+      "vi": "2P không thể đăng nhập trùng tài khoản với 1P.",
+      "en": "2P cannot log in with the same ID as 1P."
+    },
+    "ErrLoginDigitId": {
+      "vi": "Định dạng ID đăng nhập không hợp lệ.",
+      "en": "Invalid login ID format."
+    },
+    "ErrLoginFailChinaShutDownAge": {
+      "vi": "Tài khoản chưa đủ độ tuổi quy định để đăng nhập lúc này.",
+      "en": "Age restriction prevents login at this time."
+    },
+    "ErrLoginFailChinaShutDownAuthentication": {
+      "vi": "Tài khoản cần xác thực thông tin trước khi vào game.",
+      "en": "Identity verification is required before playing."
+    },
+    "ErrLoginFailChinaShutDownNight": {
+      "vi": "Đang trong khung giờ giới hạn chơi ban đêm.",
+      "en": "Login is unavailable during restricted night hours."
+    },
+    "ErrLoginFailChinaShutDownReAuthRealName": {
+      "vi": "Vui lòng xác thực lại thông tin tài khoản để tiếp tục.",
+      "en": "Please re-verify your account information to continue."
+    },
+    "ErrLoginFailChinaShutDownTime": {
+      "vi": "Bạn đã dùng hết thời lượng chơi trong ngày.",
+      "en": "Daily playtime limit reached."
+    },
+    "ErrLoginFailIpLimitCount": {
+      "vi": "Đã vượt quá số kết nối tối đa từ địa chỉ mạng này.",
+      "en": "Too many connections from this IP address."
+    },
+    "ErrLoginFailPhoneLinkLimit": {
+      "vi": "Đã vượt quá giới hạn tài khoản liên kết số điện thoại.",
+      "en": "Phone-linked account limit exceeded."
+    },
+    "ErrLoginFailShutDownByPlayTime": {
+      "vi": "Không thể đăng nhập do đã hết giờ chơi quy định.",
+      "en": "Cannot log in because playtime limit was reached."
+    },
+    "ErrLoginSDOBase": {
+      "vi": "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản.",
+      "en": "Login failed. Please check your account details."
+    },
+    "ErrNexonIdConfirmRequired": {
+      "vi": "Vui lòng xác nhận tài khoản trên trang chủ trước khi vào game.",
+      "en": "Please verify your account before logging in."
+    },
+    "ErrPresentCashOutItem": {
+      "vi": "Vật phẩm ngừng bán không thể gửi tặng.",
+      "en": "Discontinued items cannot be gifted."
+    },
+    "ErrPurchaseMoreThanItem": {
+      "vi": "Không thể mua vượt quá số lượng cho phép.",
+      "en": "Cannot purchase more than the allowed quantity."
+    },
+    "ErrSDOBaseAuthFail": {
+      "vi": "Xác thực đăng nhập thất bại. Vui lòng thử lại.",
+      "en": "Authentication failed. Please try again."
+    },
+    "ErrWrongReservedPwd": {
+      "vi": "Mật khẩu dự phòng không chính xác.",
+      "en": "Incorrect secondary password."
+    },
+    "ErrorBuyingGroupLimitCount": {
+      "vi": "Đã đạt giới hạn mua cho nhóm vật phẩm này.",
+      "en": "Purchase limit reached for this item group."
+    },
+    "ErrorBuyingLimitCount": {
+      "vi": "Bạn đã mua tối đa số lượng cho phép của vật phẩm này.",
+      "en": "You have reached the purchase limit for this item."
+    },
+    "ErrorUnderRebuyDay": {
+      "vi": "Chưa tới thời gian có thể mua lại vật phẩm này.",
+      "en": "You cannot repurchase this item yet."
+    },
+    "EscapeMaze_DoorOpen1": {
+      "vi": "Cổng thoát mê cung sắp mở!",
+      "en": "The maze exit gate is about to open!"
+    },
+    "EscapeMaze_DoorOpen2": {
+      "vi": "Cổng thoát đã mở! Mau chạy tới lối ra!",
+      "en": "Exit gate open! Rush to the exit!"
+    },
+    "EscapeMaze_EscapeMsg1": {
+      "vi": "%s đã thoát khỏi mê cung!",
+      "en": "%s escaped the maze!"
+    },
+    "EscapeMaze_EscapeMsg2": {
+      "vi": "Thoát mê cung hạng #%d!",
+      "en": "Escaped the maze (#%d)!"
+    },
+    "EscapeMaze_Title": {
+      "vi": "Mê cung trốn thoát",
+      "en": "Maze Escape"
+    },
+    "ExceedPlayerNo": {
+      "vi": "Số người chơi vượt quá giới hạn của bản đồ.",
+      "en": "Player count exceeds the map limit."
+    },
+    "ExceedTeamNo": {
+      "vi": "Số người trong đội vượt quá giới hạn.",
+      "en": "Team size exceeds the limit."
+    },
+    "ExchangeNotAuthorized": {
+      "vi": "%s chưa đủ điều kiện giao dịch.",
+      "en": "%s is not authorized to trade."
+    },
+    "Festa": {
+      "vi": "Lễ hội",
+      "en": "Festa"
+    },
+    "FortuneStarEventNpcRewardExp": {
+      "vi": "Nhận điểm kinh nghiệm thưởng từ Ngôi Sao May Mắn!",
+      "en": "Earned bonus EXP from Fortune Star!"
+    },
+    "GCouponShop": {
+      "vi": "Tiệm Phiếu",
+      "en": "Coupon Shop"
+    },
+    "Gachapon": {
+      "vi": "Vòng quay",
+      "en": "Lucky Spin"
+    },
+    "GachaponItemUnavailabletime": {
+      "vi": "Hiện chưa tới khung giờ sử dụng vật phẩm này.",
+      "en": "This item cannot be used right now."
+    },
+    "GetOfflinePrize": {
+      "vi": "Quà nhận được khi bạn vắng mặt: %s",
+      "en": "Reward received while offline: %s"
+    },
+    "GifExport_Notice": {
+      "vi": "Đã lưu ảnh động GIF thành công!",
+      "en": "GIF animation saved!"
+    },
+    "GivePresent2": {
+      "vi": "%s gửi tặng %s món quà [%s] (%s): %s",
+      "en": "%s sent %s [%s] (%s): %s"
+    },
+    "GoToSlowChannel": {
+      "vi": "Chuyển sang kênh vắng hơn để chơi mượt nha?",
+      "en": "Move to a less crowded channel?"
+    },
+    "GumihoLucciBonusMsg": {
+      "vi": "Thưởng Cửu Vĩ Hồ: +%d VÀNG!",
+      "en": "Nine-Tails Bonus: +%d Lucci!"
+    },
+    "GumihoModeQuitMsg": {
+      "vi": "Rời trận Cửu Vĩ Hồ bây giờ sẽ không nhận được thưởng. Vẫn thoát chứ?",
+      "en": "Leaving Nine-Tails now forfeits rewards. Leave anyway?"
+    },
+    "HordeEvent_CreateDlgString": {
+      "vi": "Chống lại đợt tấn công dồn dập của bầy quái vật!",
+      "en": "Fend off relentless waves of monsters!"
+    },
+    "IDTypeGameID": {
+      "vi": "ID Game",
+      "en": "Game ID"
+    },
+    "IDTypePTID": {
+      "vi": "Tài khoản chính",
+      "en": "Account ID"
+    },
+    "InstanceRewardFull": {
+      "vi": "Kho %s đã đầy! Hãy dọn trống bớt rồi thử lại nha.",
+      "en": "Your %s bag is full! Free up space and try again."
+    },
+    "InvalidDirectory": {
+      "vi": "Đường dẫn thư mục không hợp lệ.",
+      "en": "Invalid folder path."
+    },
+    "InvalidForAWhileCoupon": {
+      "vi": "Nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.",
+      "en": "Too many failed attempts. Please wait and try again."
+    },
+    "InvalidGachapon": {
+      "vi": "Không thể dùng vật phẩm quay thưởng này.",
+      "en": "Cannot use this draw item."
+    },
+    "InvalidGachaponCreate": {
+      "vi": "Không thể tạo phòng với thiết lập vòng quay này.",
+      "en": "Cannot create a room with this draw setting."
+    },
+    "InvalidIDCoupon": {
+      "vi": "Mã phiếu không hợp lệ. Vui lòng kiểm tra lại.",
+      "en": "Invalid coupon code. Please check and try again."
+    },
+    "InvalidTMItem": {
+      "vi": "Vật phẩm chế độ chơi không hợp lệ.",
+      "en": "Invalid game mode item."
+    },
+    "IsNotGachaponOK": {
+      "vi": "Chưa đủ điều kiện tham gia vòng quay.",
+      "en": "Draw requirements are not met."
+    },
+    "IsNotGradeSeasonOK": {
+      "vi": "Cấp hạng mùa giải chưa phù hợp với phòng này.",
+      "en": "Your season rank does not match this room."
+    },
+    "IsNotLevelOK": {
+      "vi": "Cấp độ của bạn chưa phù hợp để vào phòng này.",
+      "en": "Your level does not meet this room requirement."
+    },
+    "IsNotLucciOK": {
+      "vi": "Số VÀNG hiện có chưa đủ điều kiện vào phòng.",
+      "en": "You do not have enough Lucci for this room."
+    },
+    "ItemLockChangeAbnormalFail": {
+      "vi": "Đổi mật khẩu khóa đồ thất bại. Thử lại sau nha.",
+      "en": "Could not change item lock password. Try again later."
+    },
+    "ItemLockChangeWrongPassword": {
+      "vi": "Mật khẩu khóa đồ hiện tại không đúng.",
+      "en": "Current item lock password is incorrect."
+    },
+    "ItemLockCheckPassDlgMsg": {
+      "vi": "Nhập mật khẩu khóa đồ để tiếp tục.",
+      "en": "Enter your item lock password to continue."
+    },
+    "ItemLockDeleteAbnormalFail": {
+      "vi": "Xóa khóa đồ thất bại. Vui lòng thử lại.",
+      "en": "Could not remove item lock. Please try again."
+    },
+    "ItemLockDeleteConfirmDlgMsg": {
+      "vi": "Bạn chắc chắn muốn gỡ khóa bảo vệ món đồ này chứ?",
+      "en": "Remove protection lock from this item?"
+    },
+    "ItemLockDeleteSuccess": {
+      "vi": "Đã gỡ khóa vật phẩm thành công.",
+      "en": "Item lock removed."
+    },
+    "ItemLockDisableAbnormalFail": {
+      "vi": "Tắt khóa đồ thất bại. Vui lòng thử lại.",
+      "en": "Could not disable item lock. Please try again."
+    },
+    "ItemLockDisableSuccess": {
+      "vi": "Đã tắt tính năng khóa vật phẩm.",
+      "en": "Item lock disabled."
+    },
+    "ItemLockDlgInfoMsg": {
+      "vi": "Đặt mật khẩu khóa đồ để bảo vệ vật phẩm quý hiếm.",
+      "en": "Set an item lock password to protect valuable items."
+    },
+    "ItemLockErrAbnormalFail": {
+      "vi": "Thao tác khóa đồ gặp lỗi. Vui lòng thử lại.",
+      "en": "Item lock error occurred. Please try again."
+    },
+    "ItemLockErrAnswerLength": {
+      "vi": "Độ dài câu trả lời bảo mật không hợp lệ.",
+      "en": "Invalid security answer length."
+    },
+    "ItemLockErrPasswordConfirm": {
+      "vi": "Mật khẩu xác nhận không khớp.",
+      "en": "Confirmation password does not match."
+    },
+    "ItemLockErrPasswordLength": {
+      "vi": "Độ dài mật khẩu khóa đồ không hợp lệ.",
+      "en": "Invalid item lock password length."
+    },
+    "ItemLockErrWrongAnswer": {
+      "vi": "Câu trả lời bảo mật không đúng.",
+      "en": "Incorrect security answer."
+    },
+    "ItemLockErrWrongPassword": {
+      "vi": "Mật khẩu khóa đồ không đúng.",
+      "en": "Incorrect item lock password."
+    },
+    "ItemLockFindPasswdAbnormalFail": {
+      "vi": "Không thể khôi phục mật khẩu khóa đồ lúc này.",
+      "en": "Could not recover item lock password right now."
+    },
+    "ItemLockFindPasswdWrongAnswer": {
+      "vi": "Câu trả lời khôi phục mật khẩu không đúng.",
+      "en": "Incorrect recovery answer."
+    },
+    "ItemLockPopUpChangeLock": {
+      "vi": "Đổi mật khẩu khóa",
+      "en": "Change Lock PW"
+    },
+    "ItemLockPopUpDeleteLock": {
+      "vi": "Xóa khóa đồ",
+      "en": "Remove Lock"
+    },
+    "ItemLockPopUpDisableLock": {
+      "vi": "Mở khóa đồ",
+      "en": "Unlock Item"
+    },
+    "ItemLockPopUpFindPassword": {
+      "vi": "Tìm mật khẩu khóa",
+      "en": "Find Lock PW"
+    },
+    "ItemLockPopUpSetLock": {
+      "vi": "Khóa vật phẩm",
+      "en": "Lock Item"
+    },
+    "ItemLockSetOK": {
+      "vi": "Đã thiết lập khóa vật phẩm thành công!",
+      "en": "Item lock enabled!"
+    },
+    "ItemLockWrongPWConfirm": {
+      "vi": "Mật khẩu nhập lại không khớp.",
+      "en": "Passwords do not match."
+    },
+    "LackOfCouponAmount": {
+      "vi": "Số lượng phiếu không đủ.",
+      "en": "Not enough coupons."
+    },
+    "LadderGrade": {
+      "vi": "Bậc %d",
+      "en": "Grade %d"
+    },
+    "LadderPreGrade": {
+      "vi": "Mới %d",
+      "en": "Basic %d"
+    },
+    "LoggedToBnBShopServer": {
+      "vi": "Đã kết nối máy chủ Siêu thị.",
+      "en": "Connected to the Shop server."
+    },
+    "LoggedToBnBShopServer2": {
+      "vi": "Đã kết nối máy chủ Siêu thị (%s).",
+      "en": "Connected to Shop server (%s)."
+    },
+    "LoggedToLoginServer2": {
+      "vi": "Đã kết nối máy chủ đăng nhập (%s).",
+      "en": "Connected to Login server (%s)."
+    },
+    "LucciBagItemName": {
+      "vi": "Túi VÀNG",
+      "en": "Lucci Bag"
+    },
+    "MagicBox_Category00_1": {
+      "vi": "Biểu cảm",
+      "en": "Emote"
+    },
+    "MagicBox_Category00_2": {
+      "vi": "Bom nước",
+      "en": "Balloon"
+    },
+    "MagicBox_Category01_1": {
+      "vi": "Nón",
+      "en": "Hat"
+    },
+    "MagicBox_Category01_2": {
+      "vi": "Cấp bậc",
+      "en": "Rank"
+    },
+    "MagicBox_Category02_1": {
+      "vi": "Cờ",
+      "en": "Flag"
+    },
+    "MagicBox_Category02_2": {
+      "vi": "Khung ID",
+      "en": "ID Deco"
+    },
+    "MagicBox_Category03_1": {
+      "vi": "Nền",
+      "en": "Back"
+    },
+    "MagicBox_Category03_2": {
+      "vi": "Phụ kiện",
+      "en": "Acc."
+    },
+    "MagicBox_Category04_1": {
+      "vi": "Áo quần",
+      "en": "Outfit"
+    },
+    "MagicBox_Category04_2": {
+      "vi": "Pháo hiệu",
+      "en": "Fanfare"
+    },
+    "MagicBox_Category05_1": {
+      "vi": "Nét mặt",
+      "en": "Face"
+    },
+    "MagicBox_Category05_2": {
+      "vi": "Hiệu ứng",
+      "en": "Effect"
+    },
+    "MagicBox_Category06_1": {
+      "vi": "Đạo cụ",
+      "en": "Prop"
+    },
+    "MagicBox_Category06_2": {
+      "vi": "H.ứng ĐB",
+      "en": "Sp. FX"
+    },
+    "MarbleCoin": {
+      "vi": "Bốc thăm",
+      "en": "Ppoki"
+    },
+    "MarbleDlgPreciousAlreadyBroken": {
+      "vi": "Vật phẩm hiếm trong lượt này đã được mở rồi.",
+      "en": "The rare prize in this batch was already opened."
+    },
+    "MarbleDlgPreciousSomeBroken": {
+      "vi": "Một số gấu Gomgom đã được mở. Bạn vẫn muốn đổi mới chứ?",
+      "en": "Some Gomgom are already opened. Refresh anyway?"
+    },
+    "MasterJoinSessionFesta": {
+      "vi": "[Cao thủ Lễ hội hạng %d %s đã vô phòng.]\r\n",
+      "en": "[Festa Tier %d %s has joined.]\r\n"
+    },
+    "MineEXP_HiddenMissionClear": {
+      "vi": "Hoàn thành nhiệm vụ ẩn Đào Mỏ EXP!",
+      "en": "Hidden EXP Mine Mission Cleared!"
+    },
+    "MineEXP_HiddenMissionInfo": {
+      "vi": "Nhiệm vụ ẩn đã xuất hiện! Hoàn thành để nhận thưởng lớn!",
+      "en": "Hidden mission unlocked! Complete it for bonus EXP!"
+    },
+    "MineEXP_MissionEnd": {
+      "vi": "Nhiệm vụ Đào Mỏ EXP đã kết thúc.",
+      "en": "EXP Mine mission ended."
+    },
+    "MineEXP_NormalMissionClear": {
+      "vi": "Hoàn thành nhiệm vụ Đào Mỏ EXP!",
+      "en": "EXP Mine Mission Cleared!"
+    },
+    "MineEXP_NormalMissionInfo": {
+      "vi": "Thực hiện nhiệm vụ trong trận để đào thêm EXP!",
+      "en": "Complete in-game tasks to mine bonus EXP!"
+    },
+    "MissionMagNest": {
+      "vi": "Hang ổ Nam Châm",
+      "en": "Magnet Lair"
+    },
+    "MonWarsRemainTime": {
+      "vi": "Còn %d ngày %d giờ %d phút",
+      "en": "%dd %dh %dm left"
+    },
+    "NewEKeyInputChallenge": {
+      "vi": "Nhập chữ số khóa bảo mật tại vị trí %d",
+      "en": "Enter security key digit #%d"
+    },
+    "NewShop_BuyExceptSome": {
+      "vi": "Đã mua vật phẩm (trừ một số món: %s).",
+      "en": "Purchased selected items (except: %s)."
+    },
+    "NewShop_Warning": {
+      "vi": "Vui lòng kiểm tra kỹ thời hạn và giá vật phẩm trước khi mua.",
+      "en": "Please review item duration and price before buying."
+    },
+    "NoAvailableExchangeSlot": {
+      "vi": "Không còn ô giao dịch trống.",
+      "en": "No trade slots available."
+    },
+    "NoHaveShoutMsg": {
+      "vi": "Bạn chưa có Loa phát thanh. Ghé Siêu thị mua nha!",
+      "en": "You do not have a Megaphone. Buy one in the Shop!"
+    },
+    "NotYetCoupon": {
+      "vi": "Phiếu này chưa tới thời gian sử dụng.",
+      "en": "This coupon is not active yet."
+    },
+    "NpcCaptain2_AngelHeartGet": {
+      "vi": "Lấy được Trái tim thiên thần rồi!",
+      "en": "Obtained Angel's Heart!"
+    },
+    "NpcCaptain2_LucyLose": {
+      "vi": "Huhu, lần sau Lucy sẽ không thua đâu!",
+      "en": "Aww, Lucy won't lose next time!"
+    },
+    "NpcCaptain2_LucyStart01": {
+      "vi": "Cùng Lucy bảo vệ ngôi làng nha!",
+      "en": "Help Lucy protect the village!"
+    },
+    "NpcCaptain2_LucyStart02": {
+      "vi": "Đánh bại phe Sue để giành chiến thắng!",
+      "en": "Defeat Sue to win the battle!"
+    },
+    "NpcCaptain2_LucyWin": {
+      "vi": "Hoan hô! Đội của Lucy thắng rồi!",
+      "en": "Hooray! Team Lucy wins!"
+    },
+    "NpcCaptain2_SueLose": {
+      "vi": "Hừ, lần sau Sue sẽ phục thù!",
+      "en": "Hmph! Sue will get you next time!"
+    },
+    "NpcCaptain2_SueStart01": {
+      "vi": "Xem sức mạnh của Sue đây!",
+      "en": "Witness the power of Sue!"
+    },
+    "NpcCaptain2_SueStart02": {
+      "vi": "Hạ gục Lucy ngay nào!",
+      "en": "Take down Lucy!"
+    },
+    "NpcCaptain2_SueWin": {
+      "vi": "Haha! Chiến thắng thuộc về Sue!",
+      "en": "Haha! Victory belongs to Sue!"
+    },
+    "OnlyForVinapassport": {
+      "vi": "Vật phẩm này chỉ dành cho hội viên đặc biệt.",
+      "en": "This item is exclusive to passport members."
+    },
+    "OpenErrAttendanceKing": {
+      "vi": "Sự kiện Điểm danh hiện chưa mở.",
+      "en": "Attendance event is not open right now."
+    },
+    "OpenErrCAMarble": {
+      "vi": "Sự kiện Cờ Tỷ Phú Boom hiện chưa mở.",
+      "en": "BnB Marble event is not open right now."
+    },
+    "OpenErrExpPointPresent": {
+      "vi": "Sự kiện Tặng Điểm EXP hiện chưa mở.",
+      "en": "EXP Gift event is not open right now."
+    },
+    "OpenErrIamBoss": {
+      "vi": "Chế độ Hải Cẩu Tiến Công hiện chưa mở.",
+      "en": "Seal Attack mode is not open right now."
+    },
+    "OpenErrIamWriggle": {
+      "vi": "Chế độ Rắn Săn Mồi hiện chưa mở.",
+      "en": "Wriggle mode is not open right now."
+    },
+    "OpenErrMakeCandyBomb": {
+      "vi": "Sự kiện Làm Kẹo Bóng Nước hiện chưa mở.",
+      "en": "Candy Balloon event is not open right now."
+    },
+    "OpenErrNormalQuest": {
+      "vi": "Không thể mở cửa sổ Nhiệm vụ lúc này.",
+      "en": "Cannot open Quests right now."
+    },
+    "OpenErrSeaChamp": {
+      "vi": "Sự kiện Vua Biển Cả hiện chưa mở.",
+      "en": "Sea Champion event is not open right now."
+    },
+    "PREEA2": {
+      "vi": "Số bóng",
+      "en": "Count"
+    },
+    "PRESPD2": {
+      "vi": "Tốc độ",
+      "en": "Speed"
+    },
+    "PayUsingADSL": {
+      "vi": "Thanh toán qua tài khoản mạng liên kết.",
+      "en": "Pay via linked broadband account."
+    },
+    "PlayDirection_SubtleMove": {
+      "vi": "Nhấp nhẹ phím di chuyển để lách qua khe hẹp chính xác!",
+      "en": "Tap movement keys lightly to slip cleanly around corners!"
+    },
+    "Pong_MissionDlgMsg": {
+      "vi": "Đẩy bóng nước ghi điểm vào khung thành đối phương!",
+      "en": "Bounce water balloons into the opponent goal to score!"
+    },
+    "PremiumRecommendForLadder": {
+      "vi": "Dùng đặc quyền Cao Cấp để nhận thêm ưu đãi khi đấu Xếp hạng!",
+      "en": "Use a Premium Pass for extra perks in Ladder matches!"
+    },
+    "PremiumUMConfirmUseMarketTicket": {
+      "vi": "Dùng Vé Chợ Tự Do Cao Cấp ngay bây giờ chứ?",
+      "en": "Use your Premium Market Pass now?"
+    },
+    "PremiumUserMarketTicket": {
+      "vi": "Vé Chợ Tự Do Cao Cấp",
+      "en": "Premium Market Pass"
+    },
+    "PresentCAPassPoint": {
+      "vi": "Điểm Boom Pass %d",
+      "en": "Boom Pass Pts: %d"
+    },
+    "PresentGCoupon": {
+      "vi": "Phiếu thưởng %d",
+      "en": "Coupons: %d"
+    },
+    "PresentNoDiscount": {
+      "vi": "Tặng quà không áp dụng giảm giá.",
+      "en": "Discounts do not apply to gifts."
+    },
+    "PresentReceiveWarning": {
+      "vi": "Hãy kiểm tra kỹ người gửi trước khi nhận quà nha.",
+      "en": "Please check the sender before accepting gifts."
+    },
+    "PrivacyPolicyAgreeMsg": {
+      "vi": "Vui lòng đồng ý điều khoản bảo mật để tiếp tục.",
+      "en": "Please agree to the privacy policy to continue."
+    },
+    "PrivacyPolicyState": {
+      "vi": "Điều khoản bảo mật thông tin",
+      "en": "Privacy Policy Status"
+    },
+    "PrivacyPolicyText": {
+      "vi": "Tôi đồng ý với chính sách bảo vệ thông tin cá nhân.",
+      "en": "I agree to the Personal Information Policy."
+    },
+    "PurchaseUse_LimitCount": {
+      "vi": "Đã đạt giới hạn mua và sử dụng trong ngày.",
+      "en": "Daily purchase and use limit reached."
+    },
+    "QuestCon": {
+      "vi": "Điều kiện nhiệm vụ",
+      "en": "Quest Info"
+    },
+    "QuestEditBox_Empty": {
+      "vi": "Vui lòng nhập nội dung.",
+      "en": "Please enter a response."
+    },
+    "QuestEditBox_MaxLen": {
+      "vi": "Nội dung nhập đã vượt quá độ dài cho phép.",
+      "en": "Input exceeds the maximum length."
+    },
+    "RRMsgGumihoNo1st": {
+      "vi": "Không có người về nhất Cửu Vĩ Hồ (%s)",
+      "en": "No 1st-place winner in Nine-Tails (%s)"
+    },
+    "RecommendBuyLucciBag": {
+      "vi": "VÀNG đã đầy! Mua Túi VÀNG để nâng giới hạn chứa nha?",
+      "en": "Lucci is full! Buy a Lucci Bag to hold more?"
+    },
+    "RegisterIDFromWeb": {
+      "vi": "Vui lòng đăng ký tài khoản trên trang chủ.",
+      "en": "Please register an account on the website."
+    },
+    "RegulationPopup_NoticeMsg": {
+      "vi": "Hãy nghỉ ngơi hợp lý để bảo vệ sức khỏe khi chơi game nha!",
+      "en": "Remember to take healthy breaks while playing!"
+    },
+    "RegulationResult": {
+      "vi": "%s: Đang áp dụng giới hạn giờ chơi.",
+      "en": "%s: Playtime reward limit active."
+    },
+    "RegulationResult0": {
+      "vi": "%s: Quá giờ chơi quy định, không nhận thưởng ván này.",
+      "en": "%s: Playtime limit reached (no rewards this match)."
+    },
+    "RegulationResult50": {
+      "vi": "%s: Quá giờ chơi quy định, chỉ nhận một nửa thưởng ván này.",
+      "en": "%s: Playtime limit active (half rewards this match)."
+    },
+    "RejectLucciPresent": {
+      "vi": "Người chơi này đang từ chối nhận quà VÀNG.",
+      "en": "This player is not accepting Lucci gifts."
+    },
+    "RentFail": {
+      "vi": "Không thể thuê vật phẩm này lúc này.",
+      "en": "Could not rent this item right now."
+    },
+    "RentItemName": {
+      "vi": "Đồ thuê",
+      "en": "Rental"
+    },
+    "ResultFiveBingBingBt": {
+      "vi": "Mở 5 lần",
+      "en": "Spin x5"
+    },
+    "RetryPrivacyPolicyMsg": {
+      "vi": "Không thể lưu xác nhận điều khoản. Vui lòng thử lại.",
+      "en": "Could not save policy agreement. Please try again."
+    },
+    "ReturnItemFail": {
+      "vi": "Hoàn trả vật phẩm thất bại. Vui lòng thử lại.",
+      "en": "Item return failed. Please try again."
+    },
+    "SDO_LoginResultError": {
+      "vi": "Đăng nhập thất bại (Mã lỗi: %d).",
+      "en": "Login failed (Error code: %d)."
+    },
+    "SDO_WrongAuthInfo": {
+      "vi": "Thông tin xác thực tài khoản không đúng.",
+      "en": "Incorrect account authentication details."
+    },
+    "SellCountItemLimit": {
+      "vi": "Vật phẩm giới hạn số lượng này đã bán hết.",
+      "en": "This limited-quantity item is sold out."
+    },
+    "SemesterLottery_CanFinalRewardMsg": {
+      "vi": "Bạn đã đủ điều kiện nhận phần thưởng cuối cùng!",
+      "en": "You can now claim the final reward!"
+    },
+    "SemesterLottery_ItemRewardMsg01": {
+      "vi": "Nhận được %s (%d ngày, ×%d)!",
+      "en": "Obtained %s (%dd, x%d)!"
+    },
+    "SemesterLottery_ItemRewardMsg02": {
+      "vi": "Nhận được %s (×%d)!",
+      "en": "Obtained %s (x%d)!"
+    },
+    "SemesterLottery_ItemRewardReplaceMsg1": {
+      "vi": "Bạn đã có món này nên được đổi sang phần thưởng thay thế.",
+      "en": "You already own this item, so a replacement reward was granted."
+    },
+    "SemesterLottery_RoundCompleteMsg": {
+      "vi": "Hoàn thành vòng rút thăm! Nhận thưởng ngay nha!",
+      "en": "Draw round complete! Claim your reward!"
+    },
+    "SimpleGameUser_TransPresent": {
+      "vi": "Quà nâng cấp tài khoản chính thức: %s",
+      "en": "Full-account upgrade gift: %s"
+    },
+    "SureToBoundEkey": {
+      "vi": "Bạn chắc chắn muốn liên kết khóa bảo mật này chứ?",
+      "en": "Link this security key to your account?"
+    },
+    "SystemMsg_ThisModeNotSupportedAsObserver": {
+      "vi": "Chế độ chơi này không hỗ trợ vào xem (Observer).",
+      "en": "Observer mode is not supported in this game mode."
+    },
+    "TaiwanPurchaseLaw": {
+      "vi": "Vui lòng xác nhận điều khoản mua hàng trước khi thanh toán.",
+      "en": "Please review purchase terms before checkout."
+    },
+    "ToggleItemUnlimited %s": {
+      "vi": "Đã bật/tắt trang bị vĩnh viễn: %s.",
+      "en": "Toggled permanent item: %s."
+    },
+    "TreasureBox_AlotOfItem": {
+      "vi": "Bạn đang giữ quá nhiều vật phẩm nên chưa mở thêm Rương Báu được.",
+      "en": "You hold too many items to open another Treasure Box."
+    },
+    "TreasureBox_LackBagInvent": {
+      "vi": "Túi đồ không đủ chỗ trống để mở Rương Báu.",
+      "en": "Not enough bag space to open the Treasure Box."
+    },
+    "TreasureBox_LackPreciousType3List": {
+      "vi": "Danh sách vật phẩm hiếm của Rương Báu đang trống.",
+      "en": "No rare items are available in this Treasure Box."
+    },
+    "TreasureBox_LackSelectCount": {
+      "vi": "Hãy chọn đủ số lượng vật phẩm trước khi tiếp tục.",
+      "en": "Please select the required number of items first."
+    },
+    "TreasureBox_Unkown": {
+      "vi": "Mở Rương Báu gặp lỗi không xác định (%d).",
+      "en": "Unknown error while opening Treasure Box (%d)."
+    },
+    "TreasureBox_sender": {
+      "vi": "Rương Báu",
+      "en": "Treasure Box"
+    },
+    "UMErrAlreadyRequest": {
+      "vi": "Đang xử lý yêu cầu trước đó trên Chợ Tự Do.",
+      "en": "A previous Free Market request is still processing."
+    },
+    "UMSelectTicketType": {
+      "vi": "Chọn loại vé Chợ Tự Do muốn sử dụng.",
+      "en": "Select the Market Pass type to use."
+    },
+    "UpdateAlreadyCoupon": {
+      "vi": "Mã phiếu này đã được sử dụng rồi.",
+      "en": "This coupon has already been redeemed."
+    },
+    "UpdateInconsistentIDCoupon": {
+      "vi": "Mã phiếu này không dành cho tài khoản của bạn.",
+      "en": "This coupon is not valid for your account."
+    },
+    "UpdateNotYetCoupon": {
+      "vi": "Chưa tới thời gian sử dụng mã phiếu này.",
+      "en": "This coupon cannot be used yet."
+    },
+    "UserItemLockDlgAnswer": {
+      "vi": "Câu trả lời bảo mật",
+      "en": "Security Answer"
+    },
+    "UserItemLockDlgFindPW": {
+      "vi": "Khôi phục mật khẩu khóa đồ",
+      "en": "Recover Lock Password"
+    },
+    "UserItemLockDlgPW": {
+      "vi": "Mật khẩu khóa đồ",
+      "en": "Lock Password"
+    },
+    "UserItemLockDlgPWConfirm": {
+      "vi": "Xác nhận mật khẩu",
+      "en": "Confirm Password"
+    },
+    "UserItemLockDlgQuestion": {
+      "vi": "Câu hỏi bảo mật",
+      "en": "Security Question"
+    },
+    "ValentineEventHeart": {
+      "vi": "Trái tim Valentine",
+      "en": "Valentine Heart"
+    },
+    "Vote_AddUserVoteCountResult": {
+      "vi": "Nhận thêm %d lượt bình chọn!",
+      "en": "Received +%d vote tickets!"
+    },
+    "Vote_ErrOpenDialogResult": {
+      "vi": "Không thể mở bảng bình chọn lúc này (%d).",
+      "en": "Cannot open the voting window right now (%d)."
+    },
+    "Vote_ErrVoteResult": {
+      "vi": "Bình chọn không thành công (Mã lỗi: %d).",
+      "en": "Vote failed (Error code: %d)."
+    },
+    "Vote_ErrVoteUINotEnable": {
+      "vi": "Hiện chưa trong thời gian bình chọn.",
+      "en": "Voting is not currently active."
+    },
+    "Vote_RequestVoteSuccess": {
+      "vi": "Đã bình chọn cho %s (%d phiếu)!",
+      "en": "Voted for %s (%d votes)!"
+    },
+    "Vote_RequestVoteSuccessBold": {
+      "vi": "Đã bình chọn cho %s (%d phiếu)!",
+      "en": "Voted for %s (%d votes)!"
+    },
+    "YourEmailPTID": {
+      "vi": "Tài khoản email của bạn: %s",
+      "en": "Your email ID: %s"
+    },
+    "YourPTID": {
+      "vi": "Tài khoản của bạn: %s (%s)",
+      "en": "Your ID: %s (%s)"
+    },
+    "eventCoupon": {
+      "vi": "Nhận phiếu sự kiện: %s",
+      "en": "Event coupon received: %s"
+    },
+    "eventGoldFlag": {
+      "vi": "Sự kiện Cờ Vàng: %s",
+      "en": "Golden Flag event: %s"
+    },
+    "AIBattleRewardItemPercent05": {
+      "vi": "Vật phẩm thưởng: xong %d%%!",
+      "en": "Reward Item: %d%%!"
+    },
+    "AIBattleRewardItemNotePercent05": {
+      "vi": "Quà nốt nhạc: xong %d%%!",
+      "en": "Music Reward: %d%%!"
+    },
+    "AIBattleRewardItemPercent06": {
+      "vi": "Vật phẩm thưởng: xong %d%%!",
+      "en": "Reward Item: %d%%!"
+    },
+    "AIBattleRewardItemNotePercent06": {
+      "vi": "Quà nốt nhạc: xong %d%%!",
+      "en": "Music Reward: %d%%!"
+    },
+    "AIBattleRewardItemPercent07": {
+      "vi": "Vật phẩm thưởng: xong %d%%!",
+      "en": "Reward Item: %d%%!"
+    },
+    "AIBattleRewardItemNotePercent07": {
+      "vi": "Quà nốt nhạc: xong %d%%!",
+      "en": "Music Reward: %d%%!"
+    },
+    "AIBattleRewardItemPercent08": {
+      "vi": "Vật phẩm thưởng: xong %d%%!",
+      "en": "Reward Item: %d%%!"
+    },
+    "AIBattleRewardItemNotePercent08": {
+      "vi": "Quà nốt nhạc: xong %d%%!",
+      "en": "Music Reward: %d%%!"
+    },
+    "AIBattleRewardItemPercent09": {
+      "vi": "Vật phẩm thưởng: xong %d%%!",
+      "en": "Reward Item: %d%%!"
+    },
+    "AIBattleRewardItemNotePercent09": {
+      "vi": "Quà nốt nhạc: xong %d%%!",
+      "en": "Music Reward: %d%%!"
+    },
+    "AIBattleRewardItemPercent10": {
+      "vi": "Vật phẩm thưởng: xong %d%%!",
+      "en": "Reward Item: %d%%!"
+    },
+    "AIBattleRewardItemNotePercent10": {
+      "vi": "Quà nốt nhạc: xong %d%%!",
+      "en": "Music Reward: %d%%!"
+    },
+    "MarbleCoinNeedCoinCount00": {
+      "vi": "Cần 1 chìa khóa bốc thăm để đập con gấu tiếp theo nha!",
+      "en": "You need 1 Ppoki Keys to break the next Gomgom!"
+    },
+    "MarbleCoinWantBloodTryAgain00": {
+      "vi": "Chọn thêm một con gấu Gomgom nữa nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinWantTryAgain00": {
+      "vi": "Thử tiếp với các gấu Gomgom còn lại nha?\r\nChọn thêm một con rồi bấm!",
+      "en": "Try again with the remaining Gomgom?\r\nClick another Gomgom to open it!"
+    },
+    "MarbleCoinWantTryAgainChina00": {
+      "vi": "Chọn thêm một con gấu Gomgom còn lại nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another of the remaining Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinNeedCoinCount03": {
+      "vi": "Cần 3 chìa khóa bốc thăm để đập con gấu tiếp theo nha!",
+      "en": "You need 3 Ppoki Keys to break the next Gomgom!"
+    },
+    "MarbleCoinWantBloodTryAgain03": {
+      "vi": "Chọn thêm một con gấu Gomgom nữa nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinWantTryAgain03": {
+      "vi": "Thử tiếp với các gấu Gomgom còn lại nha?\r\nChọn thêm một con rồi bấm!",
+      "en": "Try again with the remaining Gomgom?\r\nClick another Gomgom to open it!"
+    },
+    "MarbleCoinWantTryAgainChina03": {
+      "vi": "Chọn thêm một con gấu Gomgom còn lại nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another of the remaining Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinNeedCoinCount04": {
+      "vi": "Cần 4 chìa khóa bốc thăm để đập con gấu tiếp theo nha!",
+      "en": "You need 4 Ppoki Keys to break the next Gomgom!"
+    },
+    "MarbleCoinWantBloodTryAgain04": {
+      "vi": "Chọn thêm một con gấu Gomgom nữa nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinWantTryAgain04": {
+      "vi": "Thử tiếp với các gấu Gomgom còn lại nha?\r\nChọn thêm một con rồi bấm!",
+      "en": "Try again with the remaining Gomgom?\r\nClick another Gomgom to open it!"
+    },
+    "MarbleCoinWantTryAgainChina04": {
+      "vi": "Chọn thêm một con gấu Gomgom còn lại nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another of the remaining Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinNeedCoinCount05": {
+      "vi": "Cần 5 chìa khóa bốc thăm để đập con gấu tiếp theo nha!",
+      "en": "You need 5 Ppoki Keys to break the next Gomgom!"
+    },
+    "MarbleCoinWantBloodTryAgain05": {
+      "vi": "Chọn thêm một con gấu Gomgom nữa nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinWantTryAgain05": {
+      "vi": "Thử tiếp với các gấu Gomgom còn lại nha?\r\nChọn thêm một con rồi bấm!",
+      "en": "Try again with the remaining Gomgom?\r\nClick another Gomgom to open it!"
+    },
+    "MarbleCoinWantTryAgainChina05": {
+      "vi": "Chọn thêm một con gấu Gomgom còn lại nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another of the remaining Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinNeedCoinCount06": {
+      "vi": "Cần 6 chìa khóa bốc thăm để đập con gấu tiếp theo nha!",
+      "en": "You need 6 Ppoki Keys to break the next Gomgom!"
+    },
+    "MarbleCoinWantBloodTryAgain06": {
+      "vi": "Chọn thêm một con gấu Gomgom nữa nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "MarbleCoinWantTryAgain06": {
+      "vi": "Thử tiếp với các gấu Gomgom còn lại nha?\r\nChọn thêm một con rồi bấm!",
+      "en": "Try again with the remaining Gomgom?\r\nClick another Gomgom to open it!"
+    },
+    "MarbleCoinWantTryAgainChina06": {
+      "vi": "Chọn thêm một con gấu Gomgom còn lại nha!\r\n(Đổi gấu: lấy 6 con mới)",
+      "en": "Pick another of the remaining Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
     }
   }
 }
