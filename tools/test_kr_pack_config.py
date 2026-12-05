@@ -260,6 +260,7 @@ class ConfigureTests(unittest.TestCase):
         self.assertIs(room['allow_class_c_characters'], True)
         self.assertEqual(room['c2_c3'], dict(selected_mode=True, utilities=True, solo_start=True,
                                            free_multi_team=True))
+        self.assertEqual(managed['capacity'], 8)
         self.assertIs(room['allow_coop_single_team_start'], True)
         self.assertEqual(room['item_policy'], 'report_derived_f1b_remote_drill')
         big = room['map_choices'][1]
@@ -680,6 +681,35 @@ class ConfigureTests(unittest.TestCase):
         )
         self.assertEqual(struct.unpack_from('<I', encoded, 0)[0], 7)
         self.assertEqual(struct.unpack_from('<H', encoded, len(encoded) - 7)[0], 501)
+
+    def test_monster_coop_synthetic_and_pack_rows_enable_cMapTable_filter_mode_3(self):
+        from kr_pack_config import _FAMILY_THEME_META, _PVE_MONSTER_COOP_MAPS
+        hero_rows = [meta for prefix, meta in _FAMILY_THEME_META if prefix == 'CAhero']
+        self.assertTrue(hero_rows)
+        for meta in hero_rows:
+            self.assertEqual(meta[2], b'\x00\x68')
+        self.assertIn('MonGolem01', _PVE_MONSTER_COOP_MAPS)
+        self.assertIn('MonSnowBear07', _PVE_MONSTER_COOP_MAPS)
+        self.write_map('MonGolem01', code=501)
+        self.write_map('CAhero01', code=502)
+        room, _ = self.configure(('MonGolem01', 'CAhero01'), 'full-game')
+        table, _, _ = blob(self.read_packet(room['packets']['table']))
+        self.assertEqual(struct.unpack_from('<H', table, 0)[0], 2)
+        at = 2
+        for expected_name, expected_gt in ((b'MonGolem01', b'\x00\x6c'), (b'CAhero01', b'\x00\x68')):
+            at += 5
+            n0 = struct.unpack_from('<I', table, at)[0]; s0 = table[at + 4:at + 4 + n0]; at += 4 + n0
+            n1 = struct.unpack_from('<I', table, at)[0]; at += 4 + n1
+            gt = table[at:at + 2]; at += 2
+            n2 = struct.unpack_from('<I', table, at)[0]; at += 4 + n2
+            n3 = struct.unpack_from('<I', table, at)[0]; at += 4 + n3
+            f2 = table[at:at + 2]; at += 2
+            mid = table[at:at + 7]; at += 7
+            at += 7  # code (2) + tail (5)
+            self.assertEqual(s0, expected_name)
+            self.assertEqual(gt, expected_gt)
+            self.assertEqual(f2, b'\x00\x01')
+            self.assertEqual(mid[4:6], b'\x00\x00')
 
 
 if __name__ == '__main__':

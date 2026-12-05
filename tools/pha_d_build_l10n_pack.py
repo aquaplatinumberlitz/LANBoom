@@ -165,16 +165,22 @@ def prepare_images_review(source_csv, scratch, custom_entries=None):
     return dst
 
 
-def run_l10n_build(polish_tools, extra_keys, argv):
-    runner = (
-        'import json, sys; '
-        f'sys.path.insert(0, {str(polish_tools)!r}); '
-        'import l10n_build; '
-        f'l10n_build.EXTRA_KEYS.update(json.loads({json.dumps(extra_keys)!r})); '
-        f'sys.argv = [{str(polish_tools / "l10n_build.py")!r}] + {[str(a) for a in argv]!r}; '
-        'l10n_build.main()'
-    )
-    python('-c', runner)
+def run_l10n_build(polish_tools, extra_keys, argv, scratch=None):
+    if scratch is not None:
+        ek_file = Path(scratch) / 'extra_keys_payload.json'
+        json_write(ek_file, extra_keys)
+        runner = (
+            'import json, pathlib, sys; '
+            f'sys.path.insert(0, {str(polish_tools)!r}); '
+            'import l10n_build; '
+            f'l10n_build.EXTRA_KEYS.update(json.loads(pathlib.Path({str(ek_file)!r}).read_text(encoding="utf-8"))); '
+            f'sys.argv = [{str(polish_tools / "l10n_build.py")!r}] + {[str(a) for a in argv]!r}; '
+            'l10n_build.main()'
+        )
+        python('-c', runner)
+        return
+    with TemporaryDirectory(prefix='.l10n-ek-') as tmp:
+        run_l10n_build(polish_tools, extra_keys, argv, scratch=Path(tmp))
 
 
 def prepare_catalogs(source, scratch, overrides=None):
@@ -833,7 +839,7 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
                 guide_png_sha256={key: row['sha256'] for key, row in build['guide_images'].items()})
 
 
-def build(out, local, kr, polish, art, vn):
+def build(out, local, kr, polish, art, vn, scratch_root=None):
     out = out.resolve()
     runs = (local / 'runs').resolve(strict=True)
     if out.parent != runs or out.exists():
@@ -862,7 +868,11 @@ def build(out, local, kr, polish, art, vn):
     proof = local / 'research/codex/l1-release-preflight-r1'
     approved = local / 'assets/oneclick-l10n'
     pe = local / 'research/codex/rust-m1-r1/native-r1-frozen-inputs/010-CA-r2-stage-social.exe'
-    with TemporaryDirectory(prefix=f'.{out.name}-', dir=runs) as path:
+    temp_parent = runs
+    if scratch_root is not None:
+        temp_parent = scratch_root.resolve()
+        temp_parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=f'.{out.name}-', dir=temp_parent) as path:
         scratch = Path(path)
         result = scratch / 'result'
         result.mkdir()
@@ -886,6 +896,7 @@ def build(out, local, kr, polish, art, vn):
                  '--en', polish / 'l10n/.cache/poptag-client',
                  '--allow-shape-change',
                  '--image-dir', scratch / f'image-dir-{lang}', '--out', utf8],
+                scratch=scratch,
             )
             build_report = read_json(utf8 / 'build-report.json')
             stats = build_report['images']
@@ -928,7 +939,7 @@ def build(out, local, kr, polish, art, vn):
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload')
-        summary = dict(schema='kre-pha-d-e9-l10n-pack-v6', task='p495', source='emu_choice',
+        summary = dict(schema='kre-pha-d-e10-l10n-pack-v7', task='p500b', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,
@@ -952,6 +963,7 @@ def build(out, local, kr, polish, art, vn):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--scratch', type=Path, help='Thư mục tạm tùy chọn để dựng pack')
     parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
@@ -965,7 +977,7 @@ def main():
     try:
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
                         args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
-                        boom / 'clients/vn-116')
+                        boom / 'clients/vn-116', scratch_root=args.scratch)
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])
         parser.exit(1, f'{label}: mã thoát {error.returncode}\n'

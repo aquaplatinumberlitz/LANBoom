@@ -133,6 +133,50 @@ impl Directory {
         }
         Ok(delivered)
     }
+
+    /// Deliver `S->C 91` (room listing refresh) followed by `S->C 26` (room invite popup)
+    /// to an online Lobby player matched case-insensitively by `target_name`.
+    pub(crate) fn deliver_room_invite(
+        &self,
+        sender_conn: u64,
+        target_name: &str,
+        listing91: &[u8],
+        build_invite26: impl FnOnce(&str) -> io::Result<Vec<u8>>,
+    ) -> io::Result<bool> {
+        let entries = self
+            .entries
+            .lock()
+            .map_err(|_| io::Error::other("lobby chat directory unavailable"))?;
+        let Some((&target_conn, entry)) = entries
+            .iter()
+            .find(|(_, entry)| entry.display_name.eq_ignore_ascii_case(target_name))
+        else {
+            return Ok(false);
+        };
+        if target_conn == sender_conn {
+            return Ok(false);
+        }
+        let invite_body = build_invite26(&entry.display_name)?;
+        let Ok(permits) = entry.sender.try_reserve_many(2) else {
+            return Ok(false);
+        };
+        let mut iter = permits.into_iter();
+        if let Some(p1) = iter.next() {
+            p1.send(Message {
+                source: MessageSource::System,
+                opcode: 91,
+                body: Arc::from(listing91),
+            });
+        }
+        if let Some(p2) = iter.next() {
+            p2.send(Message {
+                source: MessageSource::System,
+                opcode: 26,
+                body: Arc::from(invite_body),
+            });
+        }
+        Ok(true)
+    }
 }
 
 impl Scope {

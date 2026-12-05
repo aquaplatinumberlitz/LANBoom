@@ -53,6 +53,7 @@ pub(super) enum Family {
     F4,
     Guild,
     Couple,
+    Megaphone,
     Plaza,
     F6,
     F7,
@@ -61,6 +62,8 @@ pub(super) enum Family {
 pub(crate) struct LiveFullGameHub {
     database: PathBuf,
     has_plaza: bool,
+    has_megaphone: bool,
+    unlock_all_catalog: bool,
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
@@ -82,10 +85,13 @@ impl LiveFullGameHub {
         }
         let mut social = None;
         let mut has_plaza = false;
+        let mut has_megaphone = false;
         if config.f5_social_policy.is_some() {
             let policy = config.f5_social_policy()?;
             let square = policy.plaza_zones.contains_key(&F5PlazaZone::Square);
+            has_megaphone = policy.megaphone.is_some();
             let mut bridge = F5ChocoBridge::new(policy, false).map_err(|_| denied())?;
+            bridge.set_unlock_all(config.unlock_all_catalog);
             if square {
                 if channel_port == 0 {
                     return Err(denied());
@@ -137,6 +143,8 @@ impl LiveFullGameHub {
         Ok(Some(Arc::new(Self {
             database: config.database.clone(),
             has_plaza,
+            has_megaphone,
+            unlock_all_catalog: config.unlock_all_catalog,
             social,
             f4,
             f6,
@@ -148,6 +156,23 @@ impl LiveFullGameHub {
         self.social.is_some()
     }
 
+    pub(super) fn unlock_all_catalog(&self) -> bool {
+        self.unlock_all_catalog
+    }
+
+    pub(super) async fn is_player_paired(self: &Arc<Self>, player_id: i64) -> bool {
+        self.blocking(move |hub| {
+            let mut store = hub.store()?;
+            Ok(store
+                .social_couple_for_player(player_id, utc()?)
+                .ok()
+                .flatten()
+                .is_some())
+        })
+        .await
+        .unwrap_or(false)
+    }
+
     pub(super) fn is_plaza_chat_shortcut(&self, body: &[u8]) -> bool {
         self.has_plaza && is_plaza_chat_command(body)
     }
@@ -155,12 +180,19 @@ impl LiveFullGameHub {
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
         Some(match opcode {
             583 | 584 | 524 | 526 | 665 | 593 | 707 | 719 | 720 if self.f4.is_some() => Family::F4,
-            625 | 618 | 611 | 626 | 621 | 620 | 630 | 633 | 616 | 617 | 631 | 763
+            80 | 567 | 611 | 612 | 613 | 614 | 615 | 616 | 617 | 618 | 619 | 620 | 621 | 622
+            | 623 | 624 | 625 | 626 | 628 | 629 | 630 | 631 | 632 | 633 | 640 | 763
                 if self.social.is_some() =>
             {
                 Family::Guild
             }
-            551 | 552 | 553 | 559 if self.social.is_some() => Family::Couple,
+            537 | 539 | 540 | 550 | 551 | 552 | 553 | 554 | 556 | 557 | 558 | 559 | 560 | 561
+            | 670
+                if self.social.is_some() =>
+            {
+                Family::Couple
+            }
+            76 | 259 if self.has_megaphone => Family::Megaphone,
             689 | 690 if self.social.is_some() => Family::Plaza,
             668 | 667 | 576 | 607 | 608 | 664 | 549 | 216 if self.f6.is_some() => Family::F6,
             268 if self.maps.is_some() => Family::F7,
@@ -168,7 +200,27 @@ impl LiveFullGameHub {
         })
     }
 
+    pub(super) fn family_for_input(&self, input: &native::Input) -> Option<Family> {
+        if input.opcode == 519
+            && self.social.is_some()
+            && wire::CouplePostBreakup519::decode(input.body()).is_ok_and(|p| p.kind == 7)
+        {
+            return Some(Family::Couple);
+        }
+        if input.opcode == 763
+            && self.has_megaphone
+            && input.mode() == wire::OBJECT_PACKET_MODE
+            && matches!(input.subtype(), 2 | 3 | 4 | 6 | 7)
+        {
+            return Some(Family::Megaphone);
+        }
+        self.family(input.opcode)
+    }
+
     pub(super) fn body_limit(&self, opcode: u32) -> Option<usize> {
+        if opcode == 519 && self.social.is_some() {
+            return Some(FEATURE_BODY);
+        }
         Some(match self.family(opcode)? {
             Family::F7 => MAP_BODY,
             _ => FEATURE_BODY,
@@ -215,18 +267,22 @@ impl LiveFullGameHub {
                 return Err(denied());
             }
             let token = Arc::new(owner.item_use_token().map_err(Driver::authority_error)?);
+            let now = utc()?;
             let session = social
                 .bridge
-                .register_session(
-                    &mut store,
-                    player,
-                    token,
-                    ChocoChatPresence::default(),
-                    utc()?,
-                )
+                .register_session(&mut store, player, token, ChocoChatPresence::default(), now)
                 .map_err(|_| denied())?;
             let (sender, receiver) = mailbox();
             social.primary.insert(player, (session, sender));
+            if store
+                .social_couple_for_player(player, now)
+                .ok()
+                .flatten()
+                .is_some()
+                && let Ok(status) = social.bridge.couple_status(&mut store, session, now)
+            {
+                social.deliver(vec![status]);
+            }
             Ok(Some(Primary {
                 route: Route {
                     hub: route_hub,
@@ -249,6 +305,7 @@ impl LiveFullGameHub {
         owner: LocalAuthority,
         primary: Option<&Primary>,
         input: native::Input,
+        resources: &Resources,
     ) -> io::Result<Vec<C4Delivery>> {
         // The caller has inspected the whole roster. The activity check
         // renews only the authorized actor, never a packet-supplied identity.
@@ -265,100 +322,142 @@ impl LiveFullGameHub {
                 .await;
         }
         let session = primary.map(|primary| (primary.route.session, primary.claim.echo));
-        self.blocking(move |hub| {
-            if !owner.current() {
-                return Err(denied());
-            }
-            let player = owner.player();
-            match family {
-                Family::F6 => unreachable!(),
-                Family::F4 => hub.f4.as_ref().ok_or_else(denied)?.dispatch(&owner, &input),
-                Family::F7 => {
-                    let reply = hub
-                        .maps
-                        .as_ref()
-                        .ok_or_else(denied)?
-                        .lock()
-                        .map_err(|_| denied())?
-                        .dispatch(player, &input)?;
-                    Ok(vec![reply])
+        let (direct, notice28) = self
+            .blocking(move |hub| {
+                if !owner.current() {
+                    return Err(denied());
                 }
-                Family::Guild | Family::Couple | Family::Plaza => {
-                    let (session, echo) = session.ok_or_else(denied)?;
-                    let mut social = hub.social()?;
-                    let mut store = hub.store()?;
-                    let now = utc()?;
-                    let deliveries = match family {
-                        Family::Guild if input.opcode == 763 => {
-                            social.bridge.dispatch_guild_chat_object(
-                                &mut store,
-                                session,
-                                input.mode(),
-                                input.subtype(),
-                                input.body(),
-                                now,
-                            )
-                        }
-                        Family::Guild => social.bridge.dispatch_guild(
-                            &mut store,
-                            session,
-                            input.opcode,
-                            input.body(),
-                            now,
-                        ),
-                        Family::Couple => social.bridge.dispatch_couple(
-                            &mut store,
-                            session,
-                            input.opcode,
-                            input.body(),
-                            now,
-                        ),
-                        Family::Plaza if input.opcode == wire::PlazaLeave::OPCODE => {
-                            let leave = wire::PlazaLeave::decode(input.body())?;
-                            if leave.selector > 1 || leave.local_key != echo {
-                                return Err(denied());
-                            }
-                            if social.plaza_visits.get(&player.player_id)
-                                == Some(&PlazaVisit::Returned)
-                            {
-                                // The native client can send 690 on Primary
-                                // after FIN has already retired Square.
-                                return Ok(Vec::new());
-                            }
-                            let deliveries = social
+                let player = owner.player();
+                match family {
+                    Family::F6 => unreachable!(),
+                    Family::F4 => Ok((
+                        hub.f4
+                            .as_ref()
+                            .ok_or_else(denied)?
+                            .dispatch(&owner, &input)?,
+                        None,
+                    )),
+                    Family::F7 => {
+                        let reply = hub
+                            .maps
+                            .as_ref()
+                            .ok_or_else(denied)?
+                            .lock()
+                            .map_err(|_| denied())?
+                            .dispatch(player, &input)?;
+                        Ok((vec![reply], None))
+                    }
+                    Family::Guild | Family::Couple | Family::Megaphone | Family::Plaza => {
+                        let (session, echo) = session.ok_or_else(denied)?;
+                        let mut social = hub.social()?;
+                        let mut store = hub.store()?;
+                        let now = utc()?;
+                        let (deliveries, notice28) = match family {
+                            Family::Megaphone => social
                                 .bridge
-                                .dispatch_plaza(
+                                .dispatch_megaphone(
                                     &mut store,
                                     session,
                                     input.opcode,
+                                    input.mode(),
+                                    input.subtype(),
                                     input.body(),
                                     now,
                                 )
-                                .map_err(|_| denied())?;
-                            social.return_to_lobby(player.player_id);
-                            Ok(deliveries)
-                        }
-                        Family::Plaza => {
-                            let packet = LiveFullGameHub::enter_plaza_with_body(
-                                &mut store,
-                                &mut social,
-                                player,
-                                session,
-                                echo,
-                                input.body(),
-                                now,
-                            )?;
-                            Ok(vec![packet])
-                        }
-                        _ => unreachable!(),
+                                .map_err(|_| denied())?,
+                            Family::Guild if input.opcode == 763 => (
+                                social
+                                    .bridge
+                                    .dispatch_guild_chat_object(
+                                        &mut store,
+                                        session,
+                                        input.mode(),
+                                        input.subtype(),
+                                        input.body(),
+                                        now,
+                                    )
+                                    .map_err(|_| denied())?,
+                                None,
+                            ),
+                            Family::Guild => (
+                                social
+                                    .bridge
+                                    .dispatch_guild(
+                                        &mut store,
+                                        session,
+                                        input.opcode,
+                                        input.body(),
+                                        now,
+                                    )
+                                    .map_err(|_| denied())?,
+                                None,
+                            ),
+                            Family::Couple => (
+                                social
+                                    .bridge
+                                    .dispatch_couple(
+                                        &mut store,
+                                        session,
+                                        input.opcode,
+                                        input.body(),
+                                        now,
+                                    )
+                                    .map_err(|_| denied())?,
+                                None,
+                            ),
+                            Family::Plaza if input.opcode == wire::PlazaLeave::OPCODE => {
+                                let leave = wire::PlazaLeave::decode(input.body())?;
+                                if leave.selector > 1 || leave.local_key != echo {
+                                    return Err(denied());
+                                }
+                                if social.plaza_visits.get(&player.player_id)
+                                    == Some(&PlazaVisit::Returned)
+                                {
+                                    // The native client can send 690 on Primary
+                                    // after FIN has already retired Square.
+                                    return Ok((Vec::new(), None));
+                                }
+                                let deliveries = social
+                                    .bridge
+                                    .dispatch_plaza(
+                                        &mut store,
+                                        session,
+                                        input.opcode,
+                                        input.body(),
+                                        now,
+                                    )
+                                    .map_err(|_| denied())?;
+                                social.return_to_lobby(player.player_id);
+                                (deliveries, None)
+                            }
+                            Family::Plaza => {
+                                let packet = LiveFullGameHub::enter_plaza_with_body(
+                                    &mut store,
+                                    &mut social,
+                                    player,
+                                    session,
+                                    echo,
+                                    input.body(),
+                                    now,
+                                )?;
+                                (vec![packet], None)
+                            }
+                            _ => unreachable!(),
+                        };
+                        social.deliver(deliveries);
+                        Ok((Vec::new(), notice28))
                     }
-                    .map_err(|_| denied())?;
-                    social.deliver(deliveries);
-                    Ok(Vec::new())
                 }
+            })
+            .await?;
+        if let Some(notice28) = notice28 {
+            let _ = resources.lobby_chat.broadcast_system_notice(&notice28);
+            if let Some(hub) = resources.hub.as_ref() {
+                let _ = hub.broadcast_system_notice(&notice28, None);
             }
-        })
-        .await
+            let _ = self.broadcast_plaza_notice(&notice28).await;
+        }
+        Ok(direct)
     }
 
     pub(super) async fn enter_plaza_shortcut(
@@ -517,6 +616,223 @@ impl LiveFullGameHub {
         .await
     }
 
+    fn is_plaza_staged(&self, player_id: i64) -> bool {
+        self.social()
+            .map(|social| social.bridge.plaza_is_staged(player_id))
+            .unwrap_or(false)
+    }
+
+    async fn enter_plaza_shop(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        stream: u64,
+    ) -> io::Result<()> {
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        self.blocking(move |hub| {
+            let mut social = hub.social()?;
+            let player = owner.player().player_id;
+            if !owner.current()
+                || !social
+                    .square
+                    .get(&player)
+                    .is_some_and(|route| route.0 == stream)
+            {
+                return Err(denied());
+            }
+            let session = social.primary.get(&player).ok_or_else(denied)?.0;
+            let mut store = hub.store()?;
+            let deliveries = social
+                .bridge
+                .enter_plaza_shop(&mut store, session, utc()?)
+                .map_err(|_| denied())?;
+            social.deliver(deliveries);
+            Ok(())
+        })
+        .await
+    }
+
+    pub(super) async fn couple_status_for_primary(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+    ) -> io::Result<Option<C4Delivery>> {
+        self.blocking(move |hub| {
+            let mut social = hub.social()?;
+            let player = owner.player().player_id;
+            if !owner.current() {
+                return Ok(None);
+            }
+            let Some(&(session, _)) = social.primary.get(&player) else {
+                return Ok(None);
+            };
+            let mut store = hub.store()?;
+            let now = utc()?;
+            if store
+                .social_couple_for_player(player, now)
+                .ok()
+                .flatten()
+                .is_none()
+            {
+                return Ok(None);
+            }
+            Ok(social.bridge.couple_status(&mut store, session, now).ok())
+        })
+        .await
+    }
+
+    async fn couple_status_for_square(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        stream: u64,
+    ) -> io::Result<Option<C4Delivery>> {
+        self.blocking(move |hub| {
+            let mut social = hub.social()?;
+            let player = owner.player().player_id;
+            if !owner.current()
+                || !social
+                    .square
+                    .get(&player)
+                    .is_some_and(|route| route.0 == stream)
+            {
+                return Ok(None);
+            }
+            let session = social.primary.get(&player).ok_or_else(denied)?.0;
+            let mut store = hub.store()?;
+            Ok(social
+                .bridge
+                .couple_status(&mut store, session, utc()?)
+                .ok()
+                .map(|mut d| {
+                    d.route = C4Route::Square;
+                    d
+                }))
+        })
+        .await
+    }
+
+    async fn refresh_plaza_cosmetics(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        stream: u64,
+    ) -> io::Result<()> {
+        self.blocking(move |hub| {
+            let mut social = hub.social()?;
+            let player = owner.player();
+            if !owner.current()
+                || !social
+                    .square
+                    .get(&player.player_id)
+                    .is_some_and(|route| route.0 == stream)
+            {
+                return Ok(());
+            }
+            let session = social.primary.get(&player.player_id).ok_or_else(denied)?.0;
+            let mut store = hub.store()?;
+            let equipped = store
+                .list_equipped(player.player_id)
+                .map_err(|_| denied())?;
+            let sku = || equipped.iter().map(|eq| eq.sku_id.as_str());
+            let name = wire::text949x::encode_name(&player.display_name)?;
+            let accessories = wire::SlotAccessoryPacket::from_equipped_skus(sku());
+            let pet = wire::PetInfo::from_equipped_skus(sku(), &name);
+            if let Ok(deliveries) =
+                social
+                    .bridge
+                    .update_plaza_cosmetics(&mut store, session, accessories, pet, utc()?)
+            {
+                social.deliver(deliveries);
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    async fn dispatch_social_on_square(
+        self: &Arc<Self>,
+        family: Family,
+        owner: LocalAuthority,
+        stream: u64,
+        input: native::Input,
+        resources: &Resources,
+    ) -> io::Result<()> {
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        let notice28 = self
+            .blocking(move |hub| {
+                let mut social = hub.social()?;
+                let player = owner.player().player_id;
+                if !owner.current()
+                    || !social
+                        .square
+                        .get(&player)
+                        .is_some_and(|route| route.0 == stream)
+                {
+                    return Err(denied());
+                }
+                let session = social.primary.get(&player).ok_or_else(denied)?.0;
+                let mut store = hub.store()?;
+                let now = utc()?;
+                let (deliveries, notice28) = match family {
+                    Family::Megaphone => social
+                        .bridge
+                        .dispatch_megaphone(
+                            &mut store,
+                            session,
+                            input.opcode,
+                            input.mode(),
+                            input.subtype(),
+                            input.body(),
+                            now,
+                        )
+                        .map_err(|_| denied())?,
+                    Family::Guild if input.opcode == 763 => (
+                        social
+                            .bridge
+                            .dispatch_guild_chat_object(
+                                &mut store,
+                                session,
+                                input.mode(),
+                                input.subtype(),
+                                input.body(),
+                                now,
+                            )
+                            .map_err(|_| denied())?,
+                        None,
+                    ),
+                    Family::Guild => (
+                        social
+                            .bridge
+                            .dispatch_guild(&mut store, session, input.opcode, input.body(), now)
+                            .map_err(|_| denied())?,
+                        None,
+                    ),
+                    Family::Couple => (
+                        social
+                            .bridge
+                            .dispatch_couple(&mut store, session, input.opcode, input.body(), now)
+                            .map_err(|_| denied())?,
+                        None,
+                    ),
+                    _ => return Err(denied()),
+                };
+                social.deliver(deliveries);
+                Ok(notice28)
+            })
+            .await?;
+        if let Some(notice28) = notice28 {
+            let _ = resources.lobby_chat.broadcast_system_notice(&notice28);
+            if let Some(hub) = resources.hub.as_ref() {
+                let _ = hub.broadcast_system_notice(&notice28, None);
+            }
+            let _ = self.broadcast_plaza_notice(&notice28).await;
+        }
+        Ok(())
+    }
+
     async fn square_input(
         self: &Arc<Self>,
         owner: LocalAuthority,
@@ -580,7 +896,13 @@ impl Social {
     }
 
     fn deliver(&mut self, packets: impl IntoIterator<Item = C4Delivery>) {
-        for packet in packets {
+        for mut packet in packets {
+            if matches!(packet.route, C4Route::Primary)
+                && packet.opcode != wire::PlazaStage::OPCODE
+                && self.square.contains_key(&packet.recipient)
+            {
+                packet.route = C4Route::Square;
+            }
             let mailbox = match packet.route {
                 C4Route::Primary => self
                     .primary
@@ -831,18 +1153,16 @@ impl ConnectionLive {
         let mut bound = self.hub.bind_square(id, owner.clone()).await?;
         let mut outgoing = 43;
         let mut load_requested = false;
+        let mut square_sys_item_51_sent = false;
         let result = async {
             square_write(&owner, send, &mut outgoing, &bound.stage).await?;
             // The common 78 consumer enables the Square stage's Back button.
             // This service has no entries for the table read by that packet.
-            let square_defaults = C4Delivery {
-                route: C4Route::Square,
-                ..C4Delivery::packet(
-                    owner.player().player_id,
-                    78,
-                    kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?,
-                )
-            };
+            let square_defaults = C4Delivery::square(
+                owner.player().player_id,
+                78,
+                kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?,
+            );
             square_write(&owner, send, &mut outgoing, &square_defaults).await?;
             let _ = resources.events.try_send(serde_json::json!({
                 "event": "native_tls_c4_square_staged",
@@ -866,10 +1186,13 @@ impl ConnectionLive {
                 self.take_frame_with_mode(resources.player_full_game_mode)?;
                 super::charge_bytes(resources, &input, true)?;
                 match input.opcode {
-                    649 if input.body().is_empty() && !load_requested => {
+                    649 if input.body().is_empty()
+                        && (!load_requested
+                            || self.hub.is_plaza_staged(owner.player().player_id)) =>
+                    {
                         owner.authorize_activity().await.map_err(Driver::authority_error)?;
                     }
-                    647 | 648 | 653 | 654 | 655 | 18 | 690 => {
+                    647 | 648 | 650 | 652 | 653 | 654 | 655 | 664 | 18 | 690 => {
                         let opcode = input.opcode;
                         if opcode == 18
                             && let Some(gm_text) = super::gm::try_decode_gm_command(input.body())?
@@ -885,16 +1208,26 @@ impl ConnectionLive {
                                 &gm_text,
                             )
                             .await?;
-                            let private_notice = C4Delivery {
-                                route: C4Route::Square,
-                                ..C4Delivery::packet(owner.player().player_id, 28, reply_28)
-                            };
+                            let private_notice =
+                                C4Delivery::square(owner.player().player_id, 28, reply_28);
                             square_write(&owner, send, &mut outgoing, &private_notice).await?;
                             continue;
                         }
                         let leave = opcode == 690;
                         load_requested |= opcode == 647;
-                        self.hub.square_input(owner.clone(), id, input).await?;
+                        if let Err(error) = self.hub.square_input(owner.clone(), id, input).await {
+                            if resources.player_full_game_mode && !leave {
+                                owner.inspect().await.map_err(Driver::authority_error)?;
+                                let _ = resources.events.try_send(serde_json::json!({
+                                    "event": "native_tls_c4_square_soft_rejected",
+                                    "stream_id": id,
+                                    "opcode": opcode,
+                                    "reason": error.to_string(),
+                                }));
+                                continue;
+                            }
+                            return Err(error);
+                        }
                         if opcode == 648 {
                             let _ = resources.events.try_send(serde_json::json!({
                                 "event": "native_tls_c4_square_loaded",
@@ -908,6 +1241,271 @@ impl ConnectionLive {
                         }));
                         if leave {
                             return Ok(());
+                        }
+                    }
+                    548 if input.body().len() <= 4 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                    }
+                    585 if wire::zero585_setup(input.body()).unwrap_or(false) => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                    }
+                    69 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let req = wire::f4_shop_mypage::MyPageSelect69::decode(input.body())
+                            .map_err(|_| denied())?;
+                        let player_id = owner.player().player_id;
+                        let mypage69 = super::minimal_f4_mypage69_payload()?;
+                        square_write(
+                            &owner,
+                            send,
+                            &mut outgoing,
+                            &C4Delivery::square(player_id, 69, mypage69),
+                        )
+                        .await?;
+                        if resources.allow_f4_shop_521_746 {
+                            emit_square_sys_item_51(
+                                &owner,
+                                send,
+                                &mut outgoing,
+                                resources,
+                                &mut square_sys_item_51_sent,
+                            )
+                            .await?;
+                            emit_square_profile_23(&owner, send, &mut outgoing, resources).await?;
+                            if let Some((inv224, _)) =
+                                super::build_f4_inventory_224_payload(player_id, resources).await?
+                            {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(
+                                        player_id,
+                                        wire::inventory::Inventory224::OPCODE,
+                                        inv224,
+                                    ),
+                                )
+                                .await?;
+                            }
+                        }
+                        let info70 = wire::f4_shop_mypage::encode_mypage_user_info_70(
+                            req.local_index,
+                            &req.name,
+                        )?;
+                        square_write(
+                            &owner,
+                            send,
+                            &mut outgoing,
+                            &C4Delivery::square(
+                                player_id,
+                                wire::f4_shop_mypage::MYPAGE_USER_INFO_S2C_OPCODE,
+                                info70,
+                            ),
+                        )
+                        .await?;
+                        if let Some(status) =
+                            self.hub.couple_status_for_square(owner.clone(), id).await?
+                        {
+                            square_write(&owner, send, &mut outgoing, &status).await?;
+                        }
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_c4_square_mypage_opened",
+                            "stream_id": id,
+                        }));
+                    }
+                    573 if input.payload_len() == 1 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let ack = kr_wire::write_uint(1, kr_wire::Width::U8)
+                            .map_err(io::Error::other)?;
+                        square_write(
+                            &owner,
+                            send,
+                            &mut outgoing,
+                            &C4Delivery::square(owner.player().player_id, 297, ack),
+                        )
+                        .await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_c4_square_shop_573_ack",
+                            "stream_id": id,
+                        }));
+                    }
+                    38 if input.body().len() <= 8 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                    }
+                    86 if input.body().is_empty()
+                        && self.hub.is_plaza_staged(owner.player().player_id) =>
+                    {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let player_id = owner.player().player_id;
+                        let exit_ack = super::encode_f4_shop_exit_258(resources)?;
+                        square_write(
+                            &owner,
+                            send,
+                            &mut outgoing,
+                            &C4Delivery::square(
+                                player_id,
+                                wire::f4_shop_mypage::SHOP_EXIT_ACK_S2C_OPCODE,
+                                exit_ack,
+                            ),
+                        )
+                        .await?;
+                        let stage_20 = wire::PlazaStage::Square.encode()?;
+                        square_write(
+                            &owner,
+                            send,
+                            &mut outgoing,
+                            &C4Delivery::square(player_id, wire::PlazaStage::OPCODE, stage_20),
+                        )
+                        .await?;
+                        let square_defaults = C4Delivery::square(
+                            player_id,
+                            78,
+                            kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?,
+                        );
+                        square_write(&owner, send, &mut outgoing, &square_defaults).await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_c4_square_shop_stage_86",
+                            "stream_id": id,
+                        }));
+                    }
+                    109 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let player_id = owner.player().player_id;
+                        if wire::f4_shop_mypage::decode_shop109_flag(input.body())
+                            .is_ok_and(|flag| flag == 0)
+                        {
+                            let exit_ack = super::encode_f4_shop_exit_258(resources)?;
+                            square_write(
+                                &owner,
+                                send,
+                                &mut outgoing,
+                                &C4Delivery::square(
+                                    player_id,
+                                    wire::f4_shop_mypage::SHOP_EXIT_ACK_S2C_OPCODE,
+                                    exit_ack,
+                                ),
+                            )
+                            .await?;
+                            let stage_20 = wire::PlazaStage::Square.encode()?;
+                            square_write(
+                                &owner,
+                                send,
+                                &mut outgoing,
+                                &C4Delivery::square(
+                                    player_id,
+                                    wire::PlazaStage::OPCODE,
+                                    stage_20,
+                                ),
+                            )
+                            .await?;
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_c4_square_shop_returned",
+                                "stream_id": id,
+                            }));
+                        } else {
+                            wire::f4_shop_mypage::validate_shop109(input.body())
+                                .map_err(|_| denied())?;
+                            self.hub.enter_plaza_shop(owner.clone(), id).await?;
+                            if resources.allow_f4_shop_521_746 {
+                                emit_square_sys_item_51(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    resources,
+                                    &mut square_sys_item_51_sent,
+                                )
+                                .await?;
+                                emit_square_profile_23(&owner, send, &mut outgoing, resources)
+                                    .await?;
+                                let unix_secs = SystemTime::now()
+                                    .duration_since(UNIX_EPOCH)
+                                    .map_or(1_735_689_600, |d| d.as_secs());
+                                let time_payload = wire::f4_shop_mypage::encode_server_time_564(
+                                    wire::f4_shop_mypage::WireSystemTime::from_unix_secs(unix_secs),
+                                )?;
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(
+                                        player_id,
+                                        wire::f4_shop_mypage::SHOP_SERVER_TIME_S2C_OPCODE,
+                                        time_payload,
+                                    ),
+                                )
+                                .await?;
+                            }
+                            let remain_lucci = square_account_lucci(&owner, resources).await;
+                            let shop20 = if resources.allow_f4_shop_521_746 {
+                                if let Some(cat) = &resources.shop_ssi1_catalog {
+                                    super::catalog_ready_f4_shop20_payload_with(
+                                        remain_lucci,
+                                        cat.stringtable_checksum().unwrap_or(0),
+                                        cat.packagemap_checksum().unwrap_or(
+                                            wire::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+                                        ),
+                                        &cat.fxstock_checksums(),
+                                    )?
+                                } else {
+                                    super::catalog_ready_f4_shop20_payload(remain_lucci)?
+                                }
+                            } else {
+                                super::minimal_f4_shop20_payload(remain_lucci)?
+                            };
+                            square_write(
+                                &owner,
+                                send,
+                                &mut outgoing,
+                                &C4Delivery::square(
+                                    player_id,
+                                    wire::f4_shop_mypage::Stage20::OPCODE,
+                                    shop20,
+                                ),
+                            )
+                            .await?;
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_c4_square_shop_20_emitted",
+                                "stream_id": id,
+                            }));
+                        }
+                    }
+                    521 | 501 | 523 | 581 | 505 | 746 if resources.allow_f4_shop_521_746 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        handle_square_shop_catalog(
+                            &owner,
+                            send,
+                            &mut outgoing,
+                            resources,
+                            input.opcode,
+                        )
+                        .await?;
+                    }
+                    770 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let _ = super::persist_f4_equip_770_for_player(
+                            owner.player().player_id,
+                            resources,
+                            input.body(),
+                        )
+                        .await;
+                        self.hub
+                            .refresh_plaza_cosmetics(owner.clone(), id)
+                            .await?;
+                    }
+                    _ if matches!(
+                        self.hub.family_for_input(&input),
+                        Some(Family::Guild | Family::Couple | Family::Megaphone)
+                    ) =>
+                    {
+                        let fam = self.hub.family_for_input(&input).expect("matched family");
+                        match self
+                            .hub
+                            .dispatch_social_on_square(fam, owner.clone(), id, input, resources)
+                            .await
+                        {
+                            Ok(()) => {}
+                            Err(_) if resources.player_full_game_mode => {}
+                            Err(err) => return Err(err),
                         }
                     }
                     _ if is_square_aux_packet(input.opcode, input.body().len()) => {
@@ -947,6 +1545,183 @@ async fn square_write(
         .map_err(|_| denied())?
         .map_err(io::Error::other)?;
     *sequence = sequence.wrapping_add(3);
+    Ok(())
+}
+
+async fn square_account_profile(owner: &LocalAuthority, resources: &Resources) -> (u16, u32) {
+    let Some(service) = resources.account_service.as_ref() else {
+        return (1, 0);
+    };
+    let Ok(profile) = service.profile_get(owner.player().player_id).await else {
+        return (1, 0);
+    };
+    let level = u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX);
+    let lucci = wire::wire_lucci_u32(profile.lucci).unwrap_or(0);
+    (level, lucci)
+}
+
+async fn square_account_lucci(owner: &LocalAuthority, resources: &Resources) -> u32 {
+    square_account_profile(owner, resources).await.1
+}
+
+async fn emit_square_sys_item_51(
+    owner: &LocalAuthority,
+    send: &mut quinn::SendStream,
+    sequence: &mut u32,
+    resources: &Resources,
+    sent: &mut bool,
+) -> io::Result<()> {
+    if !resources.allow_f4_shop_521_746 || *sent {
+        return Ok(());
+    }
+    let Some(cat) = &resources.shop_ssi1_catalog else {
+        return Ok(());
+    };
+    let player_id = owner.player().player_id;
+    for payload in cat.sys_item_51_packets() {
+        square_write(
+            owner,
+            send,
+            sequence,
+            &C4Delivery::square(
+                player_id,
+                wire::f4_shop_mypage::SYS_ITEM_CATALOG_S2C_OPCODE,
+                payload.clone(),
+            ),
+        )
+        .await?;
+    }
+    *sent = true;
+    Ok(())
+}
+
+async fn emit_square_profile_23(
+    owner: &LocalAuthority,
+    send: &mut quinn::SendStream,
+    sequence: &mut u32,
+    resources: &Resources,
+) -> io::Result<()> {
+    if !resources.emit_f4_profile_23 || !resources.allow_f4_shop_521_746 {
+        return Ok(());
+    }
+    let (level, lucci) = square_account_profile(owner, resources).await;
+    let body = wire::f4_shop_mypage::encode_profile_23_single_player(
+        level,
+        lucci,
+        wire::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+    )?;
+    square_write(
+        owner,
+        send,
+        sequence,
+        &C4Delivery::square(owner.player().player_id, 23, body),
+    )
+    .await
+}
+
+async fn handle_square_shop_catalog(
+    owner: &LocalAuthority,
+    send: &mut quinn::SendStream,
+    sequence: &mut u32,
+    resources: &Resources,
+    opcode: u32,
+) -> io::Result<()> {
+    use wire::f4_shop_mypage::{
+        DEFAULT_KR00967_SHOP_CATEGORIES, SHOP_CATEGORIES_S2C_OPCODE, SHOP_PACKAGEMAP_S2C_OPCODE,
+        SHOP_PRODUCT_S2C_OPCODE, SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
+        encode_empty_shop_packagemap_65, encode_empty_shop_product_406, encode_empty_shop_stock_64,
+        encode_empty_shop_stringtable_231, encode_shop_categories_675, encode_shop_packagemap_65,
+        encode_shop_product_406, encode_shop_stock_part_64, encode_shop_stringtable_231,
+    };
+
+    let player_id = owner.player().player_id;
+    let cat = resources.shop_ssi1_catalog.as_deref();
+    match opcode {
+        521 => {
+            if let Some(cat) = cat {
+                let total_parts = u32::try_from(cat.fxstock_parts.len())
+                    .map_err(|_| io::Error::other("fxstock parts overflow"))?;
+                let mut window_bytes = 0usize;
+                for (idx, part) in cat.fxstock_parts.iter().enumerate() {
+                    let payload =
+                        encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
+                    let frame_len = payload.len() + kr_wire::FRAME_OVERHEAD;
+                    if window_bytes > 0 && window_bytes + frame_len > 96 * 1024 {
+                        tokio::time::sleep(Duration::from_millis(1050)).await;
+                        window_bytes = 0;
+                    }
+                    square_write(
+                        owner,
+                        send,
+                        sequence,
+                        &C4Delivery::square(player_id, SHOP_STOCK_S2C_OPCODE, payload),
+                    )
+                    .await?;
+                    window_bytes = window_bytes.saturating_add(frame_len);
+                }
+            } else {
+                let payload = encode_empty_shop_stock_64()?;
+                square_write(
+                    owner,
+                    send,
+                    sequence,
+                    &C4Delivery::square(player_id, SHOP_STOCK_S2C_OPCODE, payload),
+                )
+                .await?;
+            }
+        }
+        501 => {
+            let payload = match cat.and_then(|c| c.packagemap.as_ref()) {
+                Some(raw) => encode_shop_packagemap_65(&raw.stream_bytes)?,
+                None => encode_empty_shop_packagemap_65()?,
+            };
+            square_write(
+                owner,
+                send,
+                sequence,
+                &C4Delivery::square(player_id, SHOP_PACKAGEMAP_S2C_OPCODE, payload),
+            )
+            .await?;
+        }
+        523 => {
+            let payload = match cat.and_then(|c| c.stringtable.as_ref()) {
+                Some(raw) => encode_shop_stringtable_231(&raw.stream_bytes)?,
+                None => encode_empty_shop_stringtable_231()?,
+            };
+            square_write(
+                owner,
+                send,
+                sequence,
+                &C4Delivery::square(player_id, SHOP_STRINGTABLE_S2C_OPCODE, payload),
+            )
+            .await?;
+        }
+        581 => {
+            let payload = match cat.and_then(|c| c.product.as_ref()) {
+                Some(raw) => encode_shop_product_406(&raw.stream_bytes)?,
+                None => encode_empty_shop_product_406()?,
+            };
+            square_write(
+                owner,
+                send,
+                sequence,
+                &C4Delivery::square(player_id, SHOP_PRODUCT_S2C_OPCODE, payload),
+            )
+            .await?;
+        }
+        505 => {
+            let payload = encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?;
+            square_write(
+                owner,
+                send,
+                sequence,
+                &C4Delivery::square(player_id, SHOP_CATEGORIES_S2C_OPCODE, payload),
+            )
+            .await?;
+        }
+        746 => {}
+        _ => {}
+    }
     Ok(())
 }
 
@@ -1194,6 +1969,11 @@ fn is_square_aux_packet(opcode: u32, len: usize) -> bool {
             // C2S 67 (Width::U16, 2 bytes) follows 647 and precedes 648
             // on the Plaza sub-stream when the S2C 69 probe is enabled.
             | (67, 2)
+            | (79, 2)
+            | (114, 2)
+            | (512, 6)
+            | (512, 10)
+            | (771, 4)
             | (679, 2)
             | (680, 4)
             | (681, 5)

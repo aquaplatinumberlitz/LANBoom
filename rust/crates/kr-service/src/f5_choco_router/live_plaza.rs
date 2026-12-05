@@ -38,12 +38,152 @@ enum Phase {
 struct Occupant {
     name: String,
     phase: Phase,
+    zone_map: String,
     actor: w::PlazaActor,
     local_key: u32,
     last_position: Option<w::PlazaMove>,
     pet: Option<w::PetInfo>,
     pet_gate: bool,
     pet_extra_gate: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PortalTarget {
+    zone_map: &'static str,
+    spawn_x: u16,
+    spawn_y: u16,
+}
+
+/// Exact `<LobbySquareScript>` portal triggers (`1 tile = 40x40 px`) for walk (`653`/`654`).
+/// Destination spawns are placed clear of the return trigger so movement ticks never bounce.
+fn detect_portal_walk(zone_map: &str, x_px: u16, y_px: u16) -> Option<PortalTarget> {
+    let tx = x_px / 40;
+    let ty = y_px / 40;
+    match zone_map {
+        "LobbySquare01" => {
+            if (22..=24).contains(&tx) && (18..=19).contains(&ty) {
+                Some(PortalTarget {
+                    zone_map: "LobbyCaffe01",
+                    spawn_x: 980,
+                    spawn_y: 1260,
+                })
+            } else if tx >= 44 && (14..=21).contains(&ty) {
+                Some(PortalTarget {
+                    zone_map: "LobbySquare02",
+                    spawn_x: 140,
+                    spawn_y: 720,
+                })
+            } else {
+                None
+            }
+        }
+        "LobbyCaffe01" => (ty >= 34).then_some(PortalTarget {
+            zone_map: "LobbySquare01",
+            spawn_x: 940,
+            spawn_y: 840,
+        }),
+        "LobbySquare02" => {
+            if tx <= 1 && (14..=21).contains(&ty) {
+                Some(PortalTarget {
+                    zone_map: "LobbySquare01",
+                    spawn_x: 1700,
+                    spawn_y: 700,
+                })
+            } else if (10..=12).contains(&tx) && (16..=17).contains(&ty) {
+                Some(PortalTarget {
+                    zone_map: "LobbyPet01",
+                    spawn_x: 980,
+                    spawn_y: 1260,
+                })
+            } else {
+                None
+            }
+        }
+        "LobbyPet01" => (ty >= 34).then_some(PortalTarget {
+            zone_map: "LobbySquare02",
+            spawn_x: 460,
+            spawn_y: 780,
+        }),
+        _ => None,
+    }
+}
+
+/// Spacebar (`C->S 650`) tile portal triggers (1-tile wider margin for smooth door entry).
+fn detect_portal_action(zone_map: &str, tile_x: u8, tile_y: u8) -> Option<PortalTarget> {
+    match zone_map {
+        "LobbySquare01" => {
+            if (22..=24).contains(&tile_x) && (18..=20).contains(&tile_y) {
+                Some(PortalTarget {
+                    zone_map: "LobbyCaffe01",
+                    spawn_x: 980,
+                    spawn_y: 1260,
+                })
+            } else if tile_x >= 44 && (14..=21).contains(&tile_y) {
+                Some(PortalTarget {
+                    zone_map: "LobbySquare02",
+                    spawn_x: 140,
+                    spawn_y: 720,
+                })
+            } else {
+                None
+            }
+        }
+        "LobbyCaffe01" => (tile_y >= 33).then_some(PortalTarget {
+            zone_map: "LobbySquare01",
+            spawn_x: 940,
+            spawn_y: 840,
+        }),
+        "LobbySquare02" => {
+            if tile_x <= 2 && (14..=21).contains(&tile_y) {
+                Some(PortalTarget {
+                    zone_map: "LobbySquare01",
+                    spawn_x: 1700,
+                    spawn_y: 700,
+                })
+            } else if (10..=12).contains(&tile_x) && (16..=18).contains(&tile_y) {
+                Some(PortalTarget {
+                    zone_map: "LobbyPet01",
+                    spawn_x: 980,
+                    spawn_y: 1260,
+                })
+            } else {
+                None
+            }
+        }
+        "LobbyPet01" => (tile_y >= 33).then_some(PortalTarget {
+            zone_map: "LobbySquare02",
+            spawn_x: 460,
+            spawn_y: 780,
+        }),
+        _ => None,
+    }
+}
+
+fn detect_portal_area(current_zone: &str, to_area: u32) -> Option<PortalTarget> {
+    let target = match to_area {
+        0 | 6 => PortalTarget {
+            zone_map: "LobbySquare01",
+            spawn_x: 940,
+            spawn_y: 840,
+        },
+        1 => PortalTarget {
+            zone_map: "LobbySquare02",
+            spawn_x: 140,
+            spawn_y: 720,
+        },
+        12 => PortalTarget {
+            zone_map: "LobbyCaffe01",
+            spawn_x: 980,
+            spawn_y: 1260,
+        },
+        18 => PortalTarget {
+            zone_map: "LobbyPet01",
+            spawn_x: 980,
+            spawn_y: 1260,
+        },
+        _ => return None,
+    };
+    (target.zone_map != current_zone).then_some(target)
 }
 
 /// One owner per square channel. The caller binds the primary and auxiliary
@@ -76,6 +216,39 @@ impl PlazaHub {
             cap,
             occupants: BTreeMap::new(),
         })
+    }
+
+    pub fn occupant_zone(&self, player: i64) -> Option<&str> {
+        self.occupants
+            .get(&player)
+            .map(|entry| entry.zone_map.as_str())
+    }
+
+    pub fn is_staged(&self, player: i64) -> bool {
+        self.occupants
+            .get(&player)
+            .is_some_and(|entry| entry.phase == Phase::Staged)
+    }
+
+    /// Depart the active Plaza zone in-place while entering `CShopStageNew` on the
+    /// Square stream, preserving `zone_map` so Shop exit (`103(20) -> 647`) reloads
+    /// the exact Plaza zone the player came from.
+    pub fn enter_shop(&mut self, player: i64) -> C4Result<Vec<C4Delivery>> {
+        let Some(entry) = self.occupants.get(&player) else {
+            return Err(C4Error::InvalidTransition);
+        };
+        let mut out = Vec::new();
+        if entry.phase == Phase::Active {
+            let leave = w::PlazaActorLeave {
+                square_slot: entry.actor.square_slot,
+            }
+            .encode()?;
+            out = self.broadcast(player, w::PlazaActorLeave::OPCODE, leave);
+        }
+        let entry = self.occupants.get_mut(&player).expect("checked player");
+        entry.phase = Phase::Staged;
+        entry.last_position = None;
+        Ok(out)
     }
 
     pub fn enter(
@@ -121,10 +294,12 @@ impl PlazaHub {
             lookup_key: projection.lookup_key,
             extensions: Vec::new(),
         };
+        let initial_zone = self.config.map.map.clone();
         // Reject a projection that would make the next complete list too large.
         let mut roster = self
             .occupants
             .values()
+            .filter(|a| a.zone_map == initial_zone)
             .map(|a| a.actor.clone())
             .collect::<Vec<_>>();
         roster.push(actor.clone());
@@ -140,6 +315,7 @@ impl PlazaHub {
             Occupant {
                 name: player.display_name.clone(),
                 phase: Phase::Connecting,
+                zone_map: initial_zone,
                 actor,
                 local_key: projection.local_key,
                 last_position: None,
@@ -193,7 +369,14 @@ impl PlazaHub {
                 self.movement(player, w::PlazaPosition::decode(body)?.into(), true)
             }
             w::PlazaMove::OPCODE => self.movement(player, w::PlazaMove::decode(body)?, false),
+            w::PlazaAction::OPCODE => self.action(player, w::PlazaAction::decode(body)?),
+            w::PlazaPortalRequest::OPCODE => {
+                self.portal_request(player, w::PlazaPortalRequest::decode(body)?)
+            }
             w::PlazaStateRequest::OPCODE => self.state(player, w::PlazaStateRequest::decode(body)?),
+            w::PlazaBubbleRequest::OPCODE => {
+                self.public_bubble(store, player, w::PlazaBubbleRequest::decode(body)?, now)
+            }
             w::PlazaChat::OPCODE => self.chat(store, player, body, now),
             w::PlazaLeave::OPCODE => self.leave(player, w::PlazaLeave::decode(body)?),
             _ => Err(C4Error::Wire),
@@ -207,19 +390,26 @@ impl PlazaHub {
             .ok_or(C4Error::InvalidTransition)
     }
 
-    fn load(&mut self, player: i64) -> C4Result<Vec<C4Delivery>> {
-        let entrant = self.require(player, Phase::Staged)?;
-        let visible = self
+    fn zone_snapshot(&self, player: i64, zone_map: &str) -> C4Result<Vec<C4Delivery>> {
+        let entrant = self
             .occupants
-            .iter()
-            .filter(|(id, entry)| **id == player || entry.phase == Phase::Active);
+            .get(&player)
+            .ok_or(C4Error::InvalidTransition)?;
+        let visible = self.occupants.iter().filter(|(id, entry)| {
+            **id == player || (entry.phase == Phase::Active && entry.zone_map == zone_map)
+        });
         let mut rows = visible
             .clone()
             .map(|(_, entry)| entry.actor.clone())
             .collect::<Vec<_>>();
         rows.sort_by_key(|row| row.square_slot);
+        let map_pkt = w::PlazaMap {
+            map: zone_map.to_owned(),
+            theme: self.config.map.theme.clone(),
+            aux: self.config.map.aux,
+        };
         let mut out = vec![
-            C4Delivery::square(player, w::PlazaMap::OPCODE, self.config.map.encode()?),
+            C4Delivery::square(player, w::PlazaMap::OPCODE, map_pkt.encode()?),
             C4Delivery::square(
                 player,
                 w::PlazaActors::OPCODE,
@@ -235,14 +425,44 @@ impl PlazaHub {
                 ));
             }
         }
-        self.occupants
-            .get_mut(&player)
-            .expect("checked player")
-            .phase = Phase::Loading;
+        Ok(out)
+    }
+
+    fn load(&mut self, player: i64) -> C4Result<Vec<C4Delivery>> {
+        let zone_map = self.require(player, Phase::Staged)?.zone_map.clone();
+        let out = self.zone_snapshot(player, &zone_map)?;
+        let entry = self.occupants.get_mut(&player).expect("checked player");
+        entry.phase = Phase::Loading;
+        entry.last_position = None;
+        Ok(out)
+    }
+
+    fn transition_zone(&mut self, player: i64, portal: PortalTarget) -> C4Result<Vec<C4Delivery>> {
+        let entry = self.require(player, Phase::Active)?;
+        let leave = w::PlazaActorLeave {
+            square_slot: entry.actor.square_slot,
+        }
+        .encode()?;
+        let mut out = self.broadcast(player, w::PlazaActorLeave::OPCODE, leave);
+        let entry = self.occupants.get_mut(&player).expect("checked player");
+        entry.zone_map = portal.zone_map.to_owned();
+        entry.actor.x = portal.spawn_x;
+        entry.actor.y = portal.spawn_y;
+        entry.actor.actor_state = 0;
+        entry.phase = Phase::Loading;
+        entry.last_position = None;
+        out.extend(self.zone_snapshot(player, portal.zone_map)?);
         Ok(out)
     }
 
     fn loaded(&mut self, player: i64) -> C4Result<Vec<C4Delivery>> {
+        if self
+            .occupants
+            .get(&player)
+            .is_some_and(|entry| entry.phase == Phase::Active)
+        {
+            return Ok(Vec::new());
+        }
         let entry = self.require(player, Phase::Loading)?;
         let body = entry.actor.encode()?;
         let mut out = Vec::new();
@@ -264,11 +484,17 @@ impl PlazaHub {
     }
 
     fn visible_peers(&self, actor: i64) -> impl Iterator<Item = (&i64, &Occupant)> {
-        // Once sent its snapshot, a loading peer needs all subsequent deltas
-        // so that joins and departures during the ACK window are not lost.
-        self.occupants
-            .iter()
-            .filter(move |(id, entry)| **id != actor && entry.phase >= Phase::Loading)
+        let actor_zone = self
+            .occupants
+            .get(&actor)
+            .map(|entry| entry.zone_map.as_str());
+        // Once sent its snapshot, a loading peer in the same zone needs all
+        // subsequent deltas so joins and departures during the ACK window are not lost.
+        self.occupants.iter().filter(move |(id, entry)| {
+            **id != actor
+                && entry.phase >= Phase::Loading
+                && actor_zone == Some(entry.zone_map.as_str())
+        })
     }
 
     fn broadcast(&self, actor: i64, opcode: u32, body: Vec<u8>) -> Vec<C4Delivery> {
@@ -283,9 +509,24 @@ impl PlazaHub {
         msg: w::PlazaMove,
         periodic: bool,
     ) -> C4Result<Vec<C4Delivery>> {
-        let slot = self.require(player, Phase::Active)?.actor.square_slot;
+        if self
+            .occupants
+            .get(&player)
+            .is_some_and(|entry| entry.phase == Phase::Loading)
+        {
+            // Ignore in-flight ticks sent by the client before processing a 495 zone swap.
+            return Ok(Vec::new());
+        }
+        let entry = self.require(player, Phase::Active)?;
+        let slot = entry.actor.square_slot;
         if msg.slot != 0 && msg.slot != slot {
             return Err(C4Error::InvalidTransition);
+        }
+        if msg.x <= i16::MAX as u16
+            && msg.y <= i16::MAX as u16
+            && let Some(portal) = detect_portal_walk(&entry.zone_map, msg.x, msg.y)
+        {
+            return self.transition_zone(player, portal);
         }
         let entry = self.occupants.get_mut(&player).expect("checked player");
         if periodic && entry.last_position.as_ref() == Some(&msg) {
@@ -306,7 +547,51 @@ impl PlazaHub {
         Ok(self.broadcast(player, w::PlazaMovements::OPCODE, body))
     }
 
+    fn action(&mut self, player: i64, msg: w::PlazaAction) -> C4Result<Vec<C4Delivery>> {
+        if self
+            .occupants
+            .get(&player)
+            .is_some_and(|entry| entry.phase == Phase::Loading)
+        {
+            return Ok(Vec::new());
+        }
+        let entry = self.require(player, Phase::Active)?;
+        if msg.slot != 0 && msg.slot != entry.actor.square_slot {
+            return Err(C4Error::InvalidTransition);
+        }
+        if let Some(portal) = detect_portal_action(&entry.zone_map, msg.tile_x, msg.tile_y) {
+            return self.transition_zone(player, portal);
+        }
+        Ok(Vec::new())
+    }
+
+    fn portal_request(
+        &mut self,
+        player: i64,
+        msg: w::PlazaPortalRequest,
+    ) -> C4Result<Vec<C4Delivery>> {
+        if self
+            .occupants
+            .get(&player)
+            .is_some_and(|entry| entry.phase == Phase::Loading)
+        {
+            return Ok(Vec::new());
+        }
+        let entry = self.require(player, Phase::Active)?;
+        if let Some(portal) = detect_portal_area(&entry.zone_map, msg.to_area) {
+            return self.transition_zone(player, portal);
+        }
+        Ok(Vec::new())
+    }
+
     fn state(&mut self, player: i64, msg: w::PlazaStateRequest) -> C4Result<Vec<C4Delivery>> {
+        if self
+            .occupants
+            .get(&player)
+            .is_some_and(|entry| entry.phase == Phase::Loading)
+        {
+            return Ok(Vec::new());
+        }
         if self.require(player, Phase::Active)?.actor.square_slot != msg.slot {
             return Err(C4Error::InvalidTransition);
         }
@@ -322,6 +607,43 @@ impl PlazaHub {
             .actor
             .actor_state = state;
         Ok(self.broadcast(player, w::PlazaActorState::OPCODE, body))
+    }
+
+    fn public_bubble(
+        &self,
+        store: &mut Store,
+        player: i64,
+        msg: w::PlazaBubbleRequest,
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        let entry = self.require(player, Phase::Active)?;
+        if msg.local_index != 0 {
+            return Err(C4Error::InvalidTransition);
+        }
+        authorize_plaza_chat(store, player, &msg.message, now)?;
+        let bubble = w::PlazaPublicBubble {
+            slot: entry.actor.square_slot,
+            color: 0,
+            message: msg.message,
+        }
+        .encode()?;
+        let mut out = vec![C4Delivery::square(
+            player,
+            w::PlazaPublicBubble::OPCODE,
+            bubble.clone(),
+        )];
+        for (&id, _) in self.visible_peers(player) {
+            match store.can_receive_public_chat(player, id, now) {
+                Ok(true) => out.push(C4Delivery::square(
+                    id,
+                    w::PlazaPublicBubble::OPCODE,
+                    bubble.clone(),
+                )),
+                Ok(false) | Err(crate::accounts::Error::InvalidCredentials) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(out)
     }
 
     fn chat(
@@ -403,11 +725,13 @@ impl PlazaHub {
         pet: Option<w::PetInfo>,
     ) -> C4Result<Vec<C4Delivery>> {
         let entry = self.require(player, Phase::Active)?;
+        let zone_map = entry.zone_map.clone();
         let mut actor = entry.actor.clone();
         actor.accessories = accessories;
         let roster = self
             .occupants
             .iter()
+            .filter(|(_, a)| a.zone_map == zone_map)
             .map(|(&id, a)| {
                 if id == player {
                     actor.clone()
@@ -424,7 +748,7 @@ impl PlazaHub {
         for (&id, recipient) in self
             .occupants
             .iter()
-            .filter(|(_, a)| a.phase >= Phase::Loading)
+            .filter(|(_, a)| a.phase >= Phase::Loading && a.zone_map == zone_map)
         {
             let body =
                 Self::cosmetics(&actor, Self::pet_delta(pet.as_ref(), recipient)).encode()?;
@@ -462,6 +786,11 @@ impl PlazaHub {
             square_slot: entry.actor.square_slot,
         }
         .encode()?;
-        Ok(self.broadcast(player, w::PlazaActorLeave::OPCODE, body))
+        Ok(self
+            .occupants
+            .iter()
+            .filter(|(_, other)| other.phase >= Phase::Loading && other.zone_map == entry.zone_map)
+            .map(|(&id, _)| C4Delivery::square(id, w::PlazaActorLeave::OPCODE, body.clone()))
+            .collect())
     }
 }

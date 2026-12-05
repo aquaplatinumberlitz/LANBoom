@@ -50,14 +50,19 @@ pub fn join82_selection(body: &[u8]) -> io::Result<JoinSelection> {
     })
 }
 
-/// Full `C->S 82` (`0x0082EA8F..0x0082EB75`): `u16 session`, `u32 room_id`,
-/// `room_string password`, `u8 local_player_count` (`1..=2`), followed by
-/// `local_player_count` `u16` character selectors (`0..=255` or `0x1FFF` random).
+/// Full `C->S 82`:
+/// - Room-list click (`0x0082EA8F`): `u16 session`, `u32 room_id`, `room_string password`,
+///   `u8 local_player_count` (`1..=2`), `local_player_count * u16` character selectors.
+/// - Invite / Quick-Join (`0x00811AD0` / `0x00816820` when `0x1220520() == 1`): inserts `u8(1)`
+///   (`0x5b`) immediately before `room_string password`.
 pub fn join82_with_password(body: &[u8]) -> io::Result<(JoinSelection, Vec<u8>)> {
     if body.len() < 11 {
         return Err(io::Error::other("unsupported join82 length"));
     }
     let mut tail = &body[6..];
+    if tail.first().is_some_and(|&b| b == 0x5b) && body.len() >= 12 {
+        tail = &tail[1..];
+    }
     let password = super::room_string(&mut tail)?;
     let Some(first) = tail.get(..1) else {
         return Err(io::Error::other("unsupported measured join82 suffix"));
@@ -391,5 +396,25 @@ mod tests {
             .unwrap(),
             DELETE
         );
+    }
+
+    #[test]
+    fn join82_with_password_accepts_kr_invite_and_quick_join_prefix_byte() {
+        let mut body = put(4, Width::U16).unwrap();
+        body.extend(put(12, Width::U32).unwrap());
+        body.push(0x5b); // u8(1) prefix emitted by 0x811AD0 / 0x816820
+        body.extend(put(4, Width::U16).unwrap());
+        body.extend(encode_bytes(b"pass").unwrap());
+        body.extend(put(1, Width::U8).unwrap());
+        body.extend(put(5, Width::U16).unwrap());
+        let (sel, pw) = join82_with_password(&body).unwrap();
+        assert_eq!(
+            sel,
+            JoinSelection {
+                session: 4,
+                room_id: 12
+            }
+        );
+        assert_eq!(pw, b"pass");
     }
 }

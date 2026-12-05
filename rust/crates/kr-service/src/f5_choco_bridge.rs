@@ -8,7 +8,8 @@ use crate::{
     accounts::{self, FriendRequest, Guild, GuildMember, Player, Store, Token},
     choco_chat::{
         CHAT_PLAYER_CAP, ChocoChatError, ChocoChatPresence, ChocoChatRouter, ChocoChatSession,
-        F5ChatRoute, F5Message, F5NoteInbox, F5NoteRecord, F5SocialError, F5SocialPolicy,
+        F5ChatRoute, F5MegaphoneScope, F5Message, F5NoteInbox, F5NoteRecord, F5SocialError,
+        F5SocialPolicy,
     },
     f5_choco_router::{
         C4CoupleCommand, C4Delivery, C4Error, C4GuildCommand, C4Result, C4Route, CoupleRingGrant,
@@ -19,11 +20,13 @@ use kr_wire::kr00967 as wire;
 use kr_wire::kr00967::f5_choco_commands::{
     CHOCO_PACKET_TYPE, CHOCO_SEND_TYPE, CHOCO_TEAM_SEND_TYPE, ChocoInnerFrame, ChocoSubtype,
     GUILD_NOTICE_PACKET_TYPE, GuildChatCommand, GuildChatObject, GuildChatObjectDirection,
-    GuildNoticeCommand, WhisperCommand,
+    GuildNoticeCommand, MegaphoneBanner74, ShoutObjectCommand, SpeakerClassic76, WhisperCommand,
 };
+use kr_wire::kr00967::inventory::{Inventory316, InventoryTail};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     io,
+    num::NonZeroU32,
     sync::Arc,
 };
 
@@ -196,6 +199,7 @@ pub struct F5ChocoBridge {
     router: ChocoChatRouter,
     policy: F5SocialPolicy,
     friends_enabled: bool,
+    unlock_all: bool,
     sessions: BTreeMap<i64, SessionState>,
     mailboxes: BTreeMap<i64, Vec<F5NoteRecord>>,
     last_note_id: u64,
@@ -293,6 +297,12 @@ impl F5ChocoBridge {
         })
     }
 
+    pub fn set_unlock_all(&mut self, unlock_all: bool) {
+        self.unlock_all = unlock_all;
+        self.couple.set_unlock_all(unlock_all);
+        self.guild.set_unlock_all(unlock_all);
+    }
+
     /// Bind the opaque handle to the authenticated connection. The owner must
     /// unregister it on close and supply the Store's UTC clock on dispatch.
     pub fn register_session(
@@ -310,6 +320,9 @@ impl F5ChocoBridge {
             presence,
             now_utc,
         )?;
+        let _ = self
+            .router
+            .update_f5_service_channel(handle, Some(NonZeroU32::MIN));
         self.sessions.insert(
             player_id,
             SessionState {
@@ -767,6 +780,29 @@ impl F5ChocoBridge {
             .update_cosmetics(actor.player_id, accessories, pet)
     }
 
+    pub fn plaza_occupant_zone(&self, player_id: i64) -> Option<&str> {
+        self.plaza.as_ref()?.occupant_zone(player_id)
+    }
+
+    pub fn plaza_is_staged(&self, player_id: i64) -> bool {
+        self.plaza
+            .as_ref()
+            .is_some_and(|hub| hub.is_staged(player_id))
+    }
+
+    pub fn enter_plaza_shop(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        let actor = self.actor(store, session, now, false)?;
+        self.plaza
+            .as_mut()
+            .ok_or(C4Error::Disabled)?
+            .enter_shop(actor.player_id)
+    }
+
     pub fn dispatch_guild(
         &mut self,
         store: &mut Store,
@@ -778,8 +814,8 @@ impl F5ChocoBridge {
         if !self.policy.guild_chat {
             return Err(C4Error::Disabled);
         }
-        let actor = self.actor(store, session, now, true)?;
         let command = C4GuildCommand::decode(opcode, body)?;
+        let actor = self.actor(store, session, now, !command.is_read_only())?;
         let peer = match &command {
             C4GuildCommand::Invite(req) => Some(self.named_peer(store, &req.target_name, now)?),
             C4GuildCommand::Answer(wire::GuildInviteAnswer { accepted: true, .. }) => {
@@ -797,7 +833,10 @@ impl F5ChocoBridge {
         let membership_changed = matches!(
             &command,
             C4GuildCommand::Create(_)
+                | C4GuildCommand::SimpleCreate(_)
                 | C4GuildCommand::Quit(_)
+                | C4GuildCommand::EntryOrQuit632(_)
+                | C4GuildCommand::MemberAction(_)
                 | C4GuildCommand::Answer(wire::GuildInviteAnswer { accepted: true, .. })
         );
         let result = self
@@ -805,6 +844,12 @@ impl F5ChocoBridge {
             .dispatch(store, &actor, command, peer.as_ref(), now)?;
         if membership_changed {
             self.sync_guild(store, session, now)?;
+            let handles: Vec<ChocoChatSession> = self.sessions.values().map(|s| s.handle).collect();
+            for handle in handles {
+                if handle != session {
+                    let _ = self.sync_guild(store, handle, now);
+                }
+            }
         }
         Ok(result)
     }
@@ -819,7 +864,7 @@ impl F5ChocoBridge {
             return Err(C4Error::Disabled);
         }
         let player = self.actor(store, session, now, false)?.player_id;
-        Ok(self.guild.application(player, now))
+        self.guild.application(store, player, now)
     }
 
     fn sync_guild(
@@ -948,6 +993,155 @@ impl F5ChocoBridge {
             .collect())
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn dispatch_megaphone(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        opcode: u32,
+        mode: u32,
+        subtype: u32,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<(Vec<C4Delivery>, Option<Vec<u8>>)> {
+        if opcode == 259
+            || (opcode == CHOCO_SEND_TYPE
+                && mode == wire::OBJECT_PACKET_MODE
+                && matches!(subtype, 4 | 6 | 7))
+        {
+            self.actor(store, session, now, false)?;
+            return Ok((Vec::new(), None));
+        }
+        let mega_policy = self.policy.megaphone.ok_or(C4Error::Disabled)?;
+        let (local_index, speaker_kind, color_a, color_b, requested_sys_id, raw_lines) =
+            match opcode {
+                CHOCO_SEND_TYPE => {
+                    let cmd = ShoutObjectCommand::decode(mode, subtype, body)?;
+                    (
+                        cmd.local_index,
+                        cmd.speaker_kind,
+                        cmd.color_a,
+                        cmd.color_b,
+                        cmd.speaker_sys_id,
+                        cmd.lines,
+                    )
+                }
+                SpeakerClassic76::OPCODE => {
+                    let cmd = SpeakerClassic76::decode(body)?;
+                    (
+                        cmd.local_index,
+                        cmd.speaker_kind,
+                        cmd.color_r,
+                        cmd.color_g,
+                        None,
+                        cmd.lines,
+                    )
+                }
+                _ => return Err(C4Error::Wire),
+            };
+        let actor = self.actor(store, session, now, false)?;
+        let lines: Vec<String> = raw_lines
+            .into_iter()
+            .map(|l| l.trim().to_owned())
+            .filter(|l| !l.is_empty())
+            .collect();
+        if lines.is_empty() {
+            return Err(C4Error::Wire);
+        }
+        let full_text = lines.join(" ");
+        if full_text.len() > crate::accounts::CHAT_MAX_BYTES
+            || full_text.chars().any(char::is_control)
+        {
+            return Err(C4Error::Wire);
+        }
+        let scope = if mega_policy.global && (speaker_kind != 0 || !mega_policy.channel) {
+            F5MegaphoneScope::Global
+        } else if mega_policy.channel {
+            F5MegaphoneScope::Channel
+        } else {
+            F5MegaphoneScope::Global
+        };
+        let recipients = self
+            .router
+            .route_f5(
+                store,
+                Some(session),
+                F5ChatRoute::Megaphone(scope),
+                F5Message::Utf8(&full_text),
+                now,
+            )
+            .map_err(F5BridgeError::from)?;
+        let consumed = match store.social_consume_megaphone(
+            actor.player_id,
+            requested_sys_id,
+            self.unlock_all,
+            now,
+        ) {
+            Ok(sys_id) => sys_id,
+            Err(accounts::Error::InsufficientQuantity) => return Err(C4Error::InvalidTransition),
+            Err(error) => return Err(error.into()),
+        };
+
+        let mut shout_lines = lines;
+        let prefix = format!("{} : ", actor.display_name);
+        if !shout_lines[0].starts_with(&prefix) {
+            shout_lines[0] = format!("{prefix}{}", shout_lines[0]);
+        }
+        let shout_body = ShoutObjectCommand {
+            local_index: 0,
+            speaker_kind,
+            color_a,
+            color_b,
+            speaker_sys_id: None,
+            lines: shout_lines,
+        }
+        .encode()?;
+        let banner_body = MegaphoneBanner74 {
+            kind: speaker_kind,
+            sender_name: actor.display_name.clone(),
+            message: full_text.clone(),
+        }
+        .encode()?;
+        let notice28 =
+            wire::room_chat28_literal(&format!("[Loa] {} : {full_text}", actor.display_name))?;
+
+        let mut deliveries = Vec::new();
+        if let Some(sys_id) = consumed {
+            let inv316 = Inventory316 {
+                a: local_index,
+                b: sys_id,
+                c: 1,
+                tail: InventoryTail(Vec::new()),
+            }
+            .encode()?;
+            deliveries.push(C4Delivery::packet(
+                actor.player_id,
+                Inventory316::OPCODE,
+                inv316,
+            ));
+        }
+        let mut target_ids = BTreeSet::new();
+        target_ids.insert(actor.player_id);
+        for recipient in recipients {
+            target_ids.insert(recipient.player_id());
+        }
+        for target_id in target_ids {
+            deliveries.push(C4Delivery {
+                recipient: target_id,
+                opcode: ShoutObjectCommand::S2C_OPCODE,
+                object_subtype: Some(ShoutObjectCommand::S2C_SUBTYPE),
+                body: shout_body.clone(),
+                route: C4Route::Primary,
+            });
+            deliveries.push(C4Delivery::packet(
+                target_id,
+                MegaphoneBanner74::OPCODE,
+                banner_body.clone(),
+            ));
+        }
+        Ok((deliveries, Some(notice28)))
+    }
+
     pub fn dispatch_couple(
         &mut self,
         store: &mut Store,
@@ -959,10 +1153,11 @@ impl F5ChocoBridge {
         if !self.policy.couple {
             return Err(C4Error::Disabled);
         }
-        let player = self.actor(store, session, now, true)?;
         let command = C4CoupleCommand::decode(opcode, body)?;
+        let player = self.actor(store, session, now, !command.is_read_only())?;
         let peer = match &command {
             C4CoupleCommand::Propose(req) => Some(self.named_peer(store, &req.target, now)?),
+            C4CoupleCommand::FreePropose(req) => Some(self.named_peer(store, &req.target, now)?),
             C4CoupleCommand::Answer(wire::CoupleAnswer { accepted: true, .. }) => {
                 let proposer = self
                     .couple
@@ -990,7 +1185,7 @@ impl F5ChocoBridge {
             return Err(C4Error::Disabled);
         }
         let player = self.actor(store, session, now, false)?.player_id;
-        self.couple.grant(player, grant)
+        self.couple.grant(store, player, grant, now)
     }
 
     pub fn couple_status(
@@ -1017,7 +1212,7 @@ impl F5ChocoBridge {
             return Err(C4Error::Disabled);
         }
         let player = self.actor(store, session, now, false)?.player_id;
-        self.couple.prompt_ring(player, prompt)
+        self.couple.prompt_ring(store, player, prompt, now)
     }
 
     pub fn couple_ring_name(
@@ -1030,7 +1225,7 @@ impl F5ChocoBridge {
             return Err(C4Error::Disabled);
         }
         let player = self.actor(store, session, now, false)?.player_id;
-        Ok(self.couple.ring_name(player))
+        self.couple.ring_name(store, player, now)
     }
 }
 
