@@ -219,3 +219,42 @@ class ResultAtlasTests(unittest.TestCase):
             self.validate(atlas)
         with self.assertRaisesRegex(ValueError, 'sai kích thước'):
             self.validate(self.atlas.crop((0, 0, 92, 12)))
+
+    def test_trailing_plus_label_has_crisp_vertical_and_horizontal_cross(self):
+        fonts = {sz: ImageFont.truetype('DejaVuSansCondensed-Bold.ttf', sz) for sz in range(8, 15)}
+        for txt in ('NHIỆM VỤ+', 'MISSION+'):
+            lbl = pack.result_label(txt, (839, 0, 891, 12), fonts.__getitem__,
+                                    ((255, 252, 224), (255, 188, 72)))
+            # Inspect the rightmost 6 columns (excluding 1px dark right outline):
+            # the 5x5 '+' cross must have a vertical column of 5 bright yellow pixels AND horizontal 5px arm!
+            px = lbl.load()
+            cx = lbl.width - 4
+            v_bright = sum(1 for y in range(lbl.height) if px[cx, y][3] == 255 and px[cx, y][0] > 200)
+            self.assertEqual(v_bright, 5, txt)
+            h_bright = max(
+                sum(1 for x in range(lbl.width - 6, lbl.width - 1) if px[x, y][3] == 255 and px[x, y][0] > 200)
+                for y in range(lbl.height)
+            )
+            self.assertEqual(h_bright, 5, txt)
+
+    def test_v6_clean_kr_base_guard_and_pet_constant(self):
+        self.assertEqual(pack.v5_sprites.PET_LIMITLESS_UNSEAL_VI, 'GỠ ẤN\nVÔ HẠN')
+        reader = pack.v5_sprites.PackReader(Path('/nonexistent'), None, None)
+        with self.assertRaisesRegex(ValueError, 'forbids non-KR'):
+            reader.read_blob('vi', 'FxDesktop', 'LoginStage/LO_SerHa')
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            src = root / 'images_review.csv'
+            src.write_text('pack,entry,status,status_en,notes\nFxStage,Shop/BT_Hide,translated,translated,\n',
+                           encoding='utf-8')
+            out = pack.prepare_images_review(
+                src, root,
+                custom_entries={'vi': {('FxStage', 'Shop/BT_Hide')}, 'en': {('FxStage', 'Shop/BT_Hide')}},
+            )
+            with out.open(encoding='utf-8') as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual((rows[0]['status'], rows[0]['status_en']), ('custom_v6', 'custom_v6'))
+
+
+if __name__ == '__main__':
+    unittest.main()

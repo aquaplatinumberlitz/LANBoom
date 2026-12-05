@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Generate all V5 UI/UX polish and remaining P0 localized sprites (VI & EN).
+"""Generate all V6 clean UI/UX localized sprites (Group A P0 + Group B P1, VI & EN).
 
-Reads base sprites from KR 00967 packs (and v4 packs where existing VI/EN base
-artwork is kept and refined), renders crisp Vietnamese/English text matching
-Boom Online's button/banner palettes, preserves exact I16 dimensions and alpha
-channel constraints (binary alpha for '24' I16, original alpha preserved for
-RGB-under-alpha-0 sprites like ShopMainBG), and writes PNG/JPG replacements in
-l10n_build.py's image-dir layout:
-  <out>/<lang>/<pack>/<entry>/<subidx>.png   (for I16 sprites)
-  <out>/<lang>/<pack>/<entry>.jpg            (for JPEG backgrounds)
+100% Clean KR 00967 Base Rule:
+- NEVER reads v4 / l10n-polish-95 sprites as a base image.
+- Always loads untouched KR 00967 packs (plus clean VN 116 LoginStage/CAStage base
+  where explicitly verified), preserving exact I16 dimensions, rounded-corner
+  binary alpha masks, and original alpha streams (including RGB-under-alpha-0
+  sprites such as ShopMainBG and inverted-alpha NoticeDangerTile).
+- Reconstructs backgrounds deterministically from KR pixels (flat fills, clean
+  multi-column scanline medians, 2D linear gradients, 10px diagonal stripe
+  tiling, 4px 2x2 dotted grid tiling, 18/19px cyan keyboard grid tiling, and
+  the master 102x150 blank KR button synthesized from KR BtYes + KR BtOk).
 """
 import argparse
 import io
+import statistics
+import struct
 import sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
@@ -23,6 +27,10 @@ import player_package as player  # noqa: E402
 FONT_BOLD = '/usr/share/fonts/noto/NotoSans-Bold.ttf'
 FONT_BLACK = '/usr/share/fonts/noto/NotoSans-Black.ttf'
 FONT_DEJAVU = '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf'
+FONT_CONDENSED = '/usr/share/fonts/TTF/DejaVuSansCondensed-Bold.ttf'
+
+PET_LIMITLESS_UNSEAL_VI = 'GỠ ẤN\nVÔ HẠN'
+PET_LIMITLESS_UNSEAL_EN = 'UNSEAL\nFOREVER'
 
 _FONT_CACHE = {}
 
@@ -30,40 +38,127 @@ _FONT_CACHE = {}
 def get_font(path: str, size: int) -> ImageFont.FreeTypeFont:
     k = (path, size)
     if k not in _FONT_CACHE:
-        _FONT_CACHE[k] = ImageFont.truetype(path, size)
+        p = path if Path(path).is_file() else FONT_BOLD
+        _FONT_CACHE[k] = ImageFont.truetype(p, size)
     return _FONT_CACHE[k]
 
 
-def fit_font(text: str, max_w: int, max_h: int, max_size: int, min_size: int = 8, font_path: str = FONT_BOLD):
+def fit_font(text: str, max_w: int, max_h: int, max_size: int, min_size: int = 7,
+             font_path: str = FONT_BOLD, stroke_width: int = 1):
     probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
     for sz in range(max_size, min_size - 1, -1):
         f = get_font(font_path, sz)
-        bb = probe.textbbox((0, 0), text, font=f, stroke_width=1)
+        if '\n' in text:
+            bb = probe.multiline_textbbox((0, 0), text, font=f, stroke_width=stroke_width, align='center', spacing=1)
+        else:
+            bb = probe.textbbox((0, 0), text, font=f, stroke_width=stroke_width)
         if (bb[2] - bb[0]) <= max_w and (bb[3] - bb[1]) <= max_h:
             return f
     return get_font(font_path, min_size)
 
 
 def draw_centered_rgb(img: Image.Image, box, text: str, fill, stroke_fill=None, stroke_width=1,
-                      max_size=14, min_size=8, font_path=FONT_BOLD, shadow=None, dy=0):
-    """Draw anti-aliased text centered inside box onto RGB/RGBA image while keeping alpha untouched."""
+                      max_size=14, min_size=7, font_path=FONT_BOLD, shadow=None, dy=0, align='center'):
+    """Draw anti-aliased single- or multi-line text inside box while keeping alpha untouched."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
-    f = fit_font(text, w - 2, h - 1, max_size, min_size, font_path)
-    # Render on RGBA overlay and alpha_composite onto RGB base so binary alpha is never polluted
+    sw_eff = stroke_width if stroke_fill else 0
+    f = fit_font(text, max(4, w - 2), max(4, h - 1), max_size, min_size, font_path, stroke_width=sw_eff)
     rgb = img.convert('RGB')
     ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
     dr = ImageDraw.Draw(ov)
-    bb = dr.textbbox((0, 0), text, font=f, stroke_width=stroke_width if stroke_fill else 0)
+    is_ml = '\n' in text
+    if is_ml:
+        bb = dr.multiline_textbbox((0, 0), text, font=f, stroke_width=sw_eff, align='center', spacing=1)
+    else:
+        bb = dr.textbbox((0, 0), text, font=f, stroke_width=sw_eff)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    tx = x0 + (w - tw) // 2 - bb[0]
+    if align == 'left':
+        tx = x0 - bb[0]
+    elif align == 'right':
+        tx = x1 - tw - bb[0]
+    else:
+        tx = x0 + (w - tw) // 2 - bb[0]
     ty = y0 + (h - th) // 2 - bb[1] + dy
     if shadow:
-        dr.text((tx + shadow[0], ty + shadow[1]), text, font=f, fill=shadow[2])
+        if is_ml:
+            dr.multiline_text((tx + shadow[0], ty + shadow[1]), text, font=f, fill=shadow[2], align='center', spacing=1)
+        else:
+            dr.text((tx + shadow[0], ty + shadow[1]), text, font=f, fill=shadow[2])
     if stroke_fill and stroke_width > 0:
-        dr.text((tx, ty), text, font=f, fill=fill, stroke_width=stroke_width, stroke_fill=stroke_fill)
+        if is_ml:
+            dr.multiline_text((tx, ty), text, font=f, fill=fill, stroke_width=stroke_width,
+                              stroke_fill=stroke_fill, align='center', spacing=1)
+        else:
+            dr.text((tx, ty), text, font=f, fill=fill, stroke_width=stroke_width, stroke_fill=stroke_fill)
     else:
-        dr.text((tx, ty), text, font=f, fill=fill)
+        if is_ml:
+            dr.multiline_text((tx, ty), text, font=f, fill=fill, align='center', spacing=1)
+        else:
+            dr.text((tx, ty), text, font=f, fill=fill)
+    merged = Image.alpha_composite(rgb.convert('RGBA'), ov)
+    if img.mode == 'RGBA':
+        r, g, b, _ = merged.split()
+        a = img.split()[3]
+        img.paste(Image.merge('RGBA', (r, g, b, a)))
+    else:
+        img.paste(merged.convert('RGB'))
+
+
+def draw_grad_text_rgb(img: Image.Image, box, text: str, top_col, bot_col, stroke_col,
+                       stroke_width=2, max_size=18, min_size=9, font_path=FONT_BLACK,
+                       align='center', shadow=None):
+    """Draw vertical-gradient filled text with crisp outline onto RGB while preserving alpha."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    f = fit_font(text, max(4, w - 2), max(4, h - 1), max_size, min_size, font_path, stroke_width=stroke_width)
+    ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    is_ml = '\n' in text
+    if is_ml:
+        bb = dr.multiline_textbbox((0, 0), text, font=f, stroke_width=stroke_width, align=align, spacing=1)
+    else:
+        bb = dr.textbbox((0, 0), text, font=f, stroke_width=stroke_width)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    if align == 'left':
+        tx = x0 - bb[0]
+    elif align == 'right':
+        tx = x1 - tw - bb[0]
+    else:
+        tx = x0 + (w - tw) // 2 - bb[0]
+    ty = y0 + (h - th) // 2 - bb[1]
+    if shadow:
+        if is_ml:
+            dr.multiline_text((tx + shadow[0], ty + shadow[1]), text, font=f,
+                              fill=shadow[2], stroke_width=stroke_width, stroke_fill=shadow[2],
+                              align=align, spacing=1)
+        else:
+            dr.text((tx + shadow[0], ty + shadow[1]), text, font=f,
+                    fill=shadow[2], stroke_width=stroke_width, stroke_fill=shadow[2])
+    if is_ml:
+        dr.multiline_text((tx, ty), text, font=f, fill=top_col,
+                          stroke_width=stroke_width, stroke_fill=stroke_col, align=align, spacing=1)
+    else:
+        dr.text((tx, ty), text, font=f, fill=top_col,
+                stroke_width=stroke_width, stroke_fill=stroke_col)
+    # Build interior mask for vertical color gradient
+    mask = Image.new('L', img.size, 0)
+    mdr = ImageDraw.Draw(mask)
+    if is_ml:
+        mdr.multiline_text((tx, ty), text, font=f, fill=255, align=align, spacing=1)
+    else:
+        mdr.text((tx, ty), text, font=f, fill=255)
+    mbb = mask.getbbox()
+    if mbb:
+        grad = Image.new('RGBA', img.size, (0, 0, 0, 0))
+        gdr = ImageDraw.Draw(grad)
+        gh = max(1, mbb[3] - mbb[1] - 1)
+        for yy in range(mbb[1], mbb[3]):
+            t = (yy - mbb[1]) / gh
+            c = tuple(int(top_col[i] * (1 - t) + bot_col[i] * t) for i in range(3)) + (255,)
+            gdr.line([(mbb[0], yy), (mbb[2], yy)], fill=c)
+        ov.paste(grad, (0, 0), mask)
+    rgb = img.convert('RGB')
     merged = Image.alpha_composite(rgb.convert('RGBA'), ov)
     if img.mode == 'RGBA':
         r, g, b, _ = merged.split()
@@ -92,23 +187,44 @@ def draw_left_rgb(img: Image.Image, x: int, y: int, text: str, fill, size=11, fo
         img.paste(merged.convert('RGB'))
 
 
-def fill_hgrad_from_col(img: Image.Image, box, sample_x: int):
-    """Fill box horizontally using vertical gradient sampled at column sample_x (preserves alpha)."""
+def fill_hgrad_from_col(img: Image.Image, box, sample_x):
+    """Fill box horizontally using vertical gradient sampled at column(s) sample_x (preserves alpha)."""
     x0, y0, x1, y1 = box
     px = img.load()
+    cols = [sample_x] if isinstance(sample_x, int) else list(sample_x)
     for y in range(y0, y1):
-        c = px[sample_x, y]
+        if len(cols) == 1:
+            c = px[cols[0], y][:3]
+        else:
+            c = tuple(int(statistics.median(px[sx, y][ch] for sx in cols)) for ch in range(3))
         for x in range(x0, x1):
             if img.mode == 'RGBA':
                 px[x, y] = (c[0], c[1], c[2], px[x, y][3])
             else:
-                px[x, y] = c[:3]
+                px[x, y] = c
+
+
+def fill_2d_linear(img: Image.Image, box, x_left: int, x_right: int):
+    """Interpolate scanline RGB linearly between clean columns x_left and x_right (preserves alpha)."""
+    x0, y0, x1, y1 = box
+    px = img.load()
+    span = max(1, x_right - x_left)
+    for y in range(y0, y1):
+        cl = px[x_left, y][:3]
+        cr = px[x_right, y][:3]
+        for x in range(x0, x1):
+            t = max(0.0, min(1.0, (x - x_left) / span))
+            c = tuple(int(round(cl[i] * (1.0 - t) + cr[i] * t)) for i in range(3))
+            if img.mode == 'RGBA':
+                px[x, y] = (*c, px[x, y][3])
+            else:
+                px[x, y] = c
 
 
 def fill_solid_keep_alpha(img: Image.Image, box, rgb_color):
     x0, y0, x1, y1 = box
     px = img.load()
-    r, g, b = rgb_color
+    r, g, b = rgb_color[:3]
     for y in range(y0, y1):
         for x in range(x0, x1):
             if img.mode == 'RGBA':
@@ -118,14 +234,17 @@ def fill_solid_keep_alpha(img: Image.Image, box, rgb_color):
 
 
 class PackReader:
+    """Clean pack reader: strictly reads untouched KR 00967 (and clean VN 116 where requested)."""
+
     def __init__(self, kr_root: Path, idf_mod, i16_mod, image_dirs=None, vn_root: Path = None):
         self.kr_root = kr_root
         self.idf = idf_mod
         self.i16 = i16_mod
-        self.image_dirs = image_dirs or {}
         self.vn_root = vn_root
         self._idx = {}
         self._vn_map = None
+        self._master_102x150 = None
+        self._stripe_donor = None
 
     def _get_kr_index(self, root: Path, pack: str):
         k = (root, pack)
@@ -150,7 +269,7 @@ class PackReader:
                 _, ents, _ = self.idf.parse_idx(self.idf.decrypt_idx(raw, int.from_bytes(raw[:4], 'little')))
                 for e in ents:
                     self._vn_map.setdefault(e[0], (idd_p, e))
-        hit = self._vn_map.get(entry)
+        hit = self._vn_map.get(entry) or self._vn_map.get(entry.lower())
         if not hit:
             return None
         idd_p, e = hit
@@ -159,10 +278,13 @@ class PackReader:
             return self.idf.unpack_entry(e[0], f.read(e[2]), e[3], e[4])
 
     def read_blob(self, source: str, pack: str, entry: str) -> bytes:
-        if source == 'vi':
+        if source == 'vn':
             vn_b = self._get_vn_blob(entry)
             if vn_b is not None:
                 return vn_b
+            raise ValueError(f'Missing VN entry: {entry}')
+        if source != 'kr':
+            raise ValueError(f'V6 forbids non-KR sprite base source={source!r} for {pack}/{entry}')
         ents, idd_p = self._get_kr_index(self.kr_root, pack)
         e = ents[entry]
         with idd_p.open('rb') as f:
@@ -170,11 +292,6 @@ class PackReader:
             return self.idf.unpack_entry(e[0], f.read(e[2]), e[3], e[4])
 
     def load_i16(self, source: str, pack: str, entry: str):
-        if source in self.image_dirs:
-            d = self.image_dirs[source] / pack / entry
-            if d.is_dir() and any(d.glob('*.png')):
-                pngs = sorted(d.glob('*.png'), key=lambda p: int(p.stem))
-                return [Image.open(p).convert('RGBA') for p in pngs]
         blob = self.read_blob(source, pack, entry)
         p = self.i16.parse(blob)
         imgs = []
@@ -186,12 +303,36 @@ class PackReader:
                 imgs.append(None)
         return imgs
 
+    def frame_rects(self, pack: str, entry: str, sub_idx: int = 0):
+        blob = self.read_blob('kr', pack, entry)
+        p = self.i16.parse(blob)
+        rects = []
+        for fr in p['frames']:
+            vals = struct.unpack('<12i', fr)
+            if vals[3] == sub_idx:
+                r = (vals[4], vals[5], vals[6], vals[7])
+                if r not in rects:
+                    rects.append(r)
+        return rects
+
     def load_jpg(self, source: str, pack: str, entry: str) -> Image.Image:
-        if source in self.image_dirs:
-            jpg = self.image_dirs[source] / pack / (entry + '.jpg')
-            if jpg.is_file():
-                return Image.open(jpg).convert('RGB')
         return Image.open(io.BytesIO(self.read_blob(source, pack, entry))).convert('RGB')
+
+    def master_102x150_blank(self) -> Image.Image:
+        """Synthesize 100% authentic KR 102x150 5-row blank cyan button from KR BtYes + KR BtOk."""
+        if self._master_102x150 is None:
+            yes = self.load_i16('kr', 'FxDesktop', 'Etc/BtYes')[0].copy()
+            ok = self.load_i16('kr', 'FxDesktop', 'Etc/BtOk')[0]
+            # BtYes ('예') has clean untouched background at x=0..42 and x=60..102;
+            # BtOk ('확   인') has clean untouched center gap at x=42..60!
+            yes.paste(ok.crop((42, 0, 60, 150)), (42, 0))
+            self._master_102x150 = yes
+        return self._master_102x150.copy()
+
+    def lobby_stripe_donor(self) -> Image.Image:
+        if self._stripe_donor is None:
+            self._stripe_donor = self.load_i16('kr', 'FxStage', 'Lobby/LB_Bt_T_CreateRenew')[0]
+        return self._stripe_donor
 
 
 def save_i16_imgs(out_root: Path, lang: str, pack: str, entry: str, imgs):
@@ -208,7 +349,7 @@ def save_jpg(out_root: Path, lang: str, pack: str, entry: str, im: Image.Image):
     im.convert('RGB').save(p, format='JPEG', quality=95, subsampling=0)
 
 
-# --- 3x5 / 4x7 crisp pixel font for S_IcoInfo (11px tall atlas!) ---
+# --- 3x5 crisp pixel font for S_IcoInfo (11px tall atlas) ---
 PIXEL_GLYPHS_5 = {
     'N': ['1001', '1101', '1011', '1001', '1001'],
     'G': ['0111', '1000', '1011', '1001', '0111'],
@@ -225,16 +366,12 @@ PIXEL_GLYPHS_5 = {
 
 def draw_pixel_tag(im: Image.Image, x0: int, x1: int, text: str, fg_top=(235, 250, 255), fg_bot=(160, 232, 255),
                    outline=(16, 48, 128)):
-    """Draw razor-sharp pixel-art text with 1px dark blue outline inside [x0..x1, 0..11]."""
-    # Clear slot first
     px = im.load()
     for y in range(im.height):
         for x in range(x0, x1):
             px[x, y] = (0, 0, 0, 0)
-    # Build 1-bit glyph bitmap
     glyphs = [PIXEL_GLYPHS_5[ch] for ch in text]
     total_w = sum(len(g[0]) for g in glyphs) + max(0, len(glyphs) - 1)
-    # Center inside [x0+1 .. x1-1] leaving room for 1px outline
     sx = x0 + max(1, (x1 - x0 - total_w) // 2)
     sy = 3
     fg_pts = set()
@@ -248,7 +385,6 @@ def draw_pixel_tag(im: Image.Image, x0: int, x1: int, text: str, fg_top=(235, 25
                     if x0 <= gx < x1 and 0 <= gy < im.height:
                         fg_pts.add((gx, gy))
         cx += gw + 1
-    # Draw outline first
     for gx, gy in fg_pts:
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
@@ -257,7 +393,6 @@ def draw_pixel_tag(im: Image.Image, x0: int, x1: int, text: str, fg_top=(235, 25
                 nx, ny = gx + dx, gy + dy
                 if x0 <= nx < x1 and 0 <= ny < im.height and (nx, ny) not in fg_pts:
                     px[nx, ny] = (*outline, 255)
-    # Draw gradient foreground
     for gx, gy in fg_pts:
         t = (gy - sy) / 4.0
         col = tuple(int(fg_top[i] * (1 - t) + fg_bot[i] * t) for i in range(3))
@@ -266,57 +401,754 @@ def draw_pixel_tag(im: Image.Image, x0: int, x1: int, text: str, fg_top=(235, 25
 
 def make_s_ico_info(reader: PackReader, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxStage', 'Shop/S_IcoInfo')[0].copy()
-    # Keep x=0..166 (ALL 20 original digits: cyan 0..9 AND pink 0..9!) untouched!
-    # Frame 20 (x=166..176): days unit
     draw_pixel_tag(im, 166, 176, 'NG' if lang == 'vi' else 'D')
-    # Frame 21 (x=176..197): % OFF discount tag (pink-tinted gradient matching pink digits!)
     draw_pixel_tag(im, 176, 197, '%OFF', fg_top=(255, 240, 248), fg_bot=(255, 175, 220), outline=(42, 32, 118))
-    # Frame 22 (x=197..207): pieces unit
     draw_pixel_tag(im, 197, 207, 'CAI' if lang == 'vi' else 'EA')
     return im
 
 
-def make_shop_main_bg(reader: PackReader, lang: str) -> Image.Image:
-    im = reader.load_i16('kr', 'FxStage', 'Shop/ShopMainBG')[0].copy()
-    orig_alpha = im.split()[3]
-    rgb = im.convert('RGB')
-    dr = ImageDraw.Draw(rgb)
-    # Cleanly repaint the inner speech-bubble oval (preserving its crisp outer border & tail!)
-    # Bubble interior is approximately x=28..162, y=156..234, smooth pale-blue vertical gradient.
-    px = rgb.load()
-    for y in range(155, 236):
-        # Sample clean pale-blue pixel near left/right edge of bubble where no dark text exists
-        # At x=35 (or x=158), check if it's light blue
-        t = max(0.0, min(1.0, (y - 155) / 80.0))
-        bg = (int(176 * (1 - t) + 156 * t), int(210 * (1 - t) + 193 * t), int(236 * (1 - t) + 225 * t))
-        for x in range(30, 160):
-            # Inside ellipse centered at (95, 194), rx=63, ry=40
-            dx = (x - 95) / 62.0
-            dy = (y - 194) / 39.0
-            if dx * dx + dy * dy <= 1.0:
-                px[x, y] = bg
-    lines = ['Chơi vui hơn', 'với vật phẩm!'] if lang == 'vi' else ['More fun', 'with items!']
-    f = get_font(FONT_BLACK, 16 if lang == 'vi' else 18)
-    y_start = 173 if lang == 'vi' else 170
-    line_gap = 22 if lang == 'vi' else 24
-    for idx, line in enumerate(lines):
-        bb = dr.textbbox((0, 0), line, font=f)
-        tw = bb[2] - bb[0]
-        tx = 95 - tw // 2 - bb[0]
-        ty = y_start + idx * line_gap - bb[1]
-        # Crisp white glow + deep navy fill matching Boom style
-        dr.text((tx, ty + 1), line, font=f, fill=(230, 245, 255))
-        dr.text((tx, ty), line, font=f, fill=(10, 48, 128))
-    r, g, b = rgb.split()
-    return Image.merge('RGBA', (r, g, b, orig_alpha))
+# ==============================================================================
+# GROUP A01 — Create Room Mode Card ('fx', 'CustomMap/Normal_bt01_1') (VI & EN)
+# ==============================================================================
+def make_normal_bt01_1(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'CustomMap/Normal_bt01_1')[0].copy()
+    uniq = sorted(reader.frame_rects('fx', 'CustomMap/Normal_bt01_1', 0), key=lambda r: r[0])
+    px = im.load()
+
+    # Measure exact slanted hexagonal ribbon interior offsets & clean vertical orange gradient
+    # from Card 0 (blue card, where ribbon has R > 90 and B < 95 while blue surround has B = 255).
+    c0_x0, c0_y0, c0_x1, _ = uniq[0]
+    c0_w = c0_x1 - c0_x0
+    hex_margins = {}
+    hex_orange = {}
+    for dy in range(3, 18):
+        rib_xs = [dx for dx in range(16, c0_w - 16)
+                  if px[c0_x0 + dx, c0_y0 + dy][2] < 95 and px[c0_x0 + dx, c0_y0 + dy][0] > 90]
+        if not rib_xs:
+            continue
+        # Preserve the 2px dark-brown slanted hexagonal border on left & right!
+        left_in = min(rib_xs) + 2
+        right_margin = c0_w - 1 - (max(rib_xs) - 2)
+        hex_margins[dy] = (left_in, right_margin)
+        # Collect clean interior orange pixels (excluding white glyph ink & dark-brown outline)
+        samples = [
+            px[c0_x0 + dx, c0_y0 + dy][:3]
+            for dx in range(left_in + 1, c0_w - right_margin - 1)
+            if px[c0_x0 + dx, c0_y0 + dy][0] >= 215
+            and 95 <= px[c0_x0 + dx, c0_y0 + dy][1] <= 195
+            and px[c0_x0 + dx, c0_y0 + dy][2] <= 75
+        ]
+        if samples:
+            hex_orange[dy] = tuple(int(statistics.median(s[c] for s in samples)) for c in range(3))
+        elif dy == 3:
+            hex_orange[dy] = (255, 162, 88)
+        else:
+            hex_orange[dy] = (232, 118, 46)
+
+    tag_lbl = '+SÁNG TẠO' if lang == 'vi' else '+CREATOR'
+    hdr_lbl = 'CHẾ ĐỘ THƯỜNG' if lang == 'vi' else 'NORMAL MODE'
+
+    for idx, (x0, y0, x1, y1) in enumerate(uniq):
+        # 1. Clean interior of slanted orange hexagonal ribbon (zero '+' or '터' remnants, border intact!)
+        for dy, (lm, rm) in hex_margins.items():
+            col = hex_orange[dy]
+            yy = y0 + dy
+            for xx in range(x0 + lm, x1 - rm):
+                px[xx, yy] = (*col, px[xx, yy][3])
+        draw_centered_rgb(im, (x0 + 23, y0 + 3, x1 - 23, y0 + 18), tag_lbl,
+                          fill=(255, 255, 255), stroke_fill=(138, 34, 0), stroke_width=1,
+                          max_size=10, min_size=8, font_path=FONT_BLACK)
+
+        # 2. Clean card header down to y0+50 (portrait border starts at y0+51 -> zero '_ _' on green card 3!)
+        fill_hgrad_from_col(im, (x0 + 9, y0 + 20, x1 - 9, y0 + 50), x0 + 10)
+        is_disabled = (idx == 2)
+        is_selected = (idx == 3)
+        if is_disabled:
+            fg, st = (145, 198, 236), (38, 110, 170)
+        elif is_selected:
+            fg, st = (255, 255, 255), (32, 115, 0)
+        else:
+            fg, st = (255, 255, 255), (12, 72, 148)
+        draw_centered_rgb(im, (x0 + 6, y0 + 19, x1 - 6, y0 + 45), hdr_lbl,
+                          fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
+                          max_size=11 if lang == 'vi' else 12, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# ==============================================================================
+# GROUP A02 — Room Settings Mode Cards ('FxMap', 'Prepare/Roominfo_*') (VI & EN)
+# ==============================================================================
+def make_roominfo_card(reader: PackReader, entry: str, label: str):
+    imgs = [im.copy() for im in reader.load_i16('kr', 'FxMap', entry)]
+    for im in imgs:
+        w, h = im.size
+        n = h // 182
+        for i in range(n):
+            y0 = i * 182
+            sample = im.getpixel((14, y0 + 20))[:3]
+            is_green = sample[1] > sample[2] + 30
+            is_disabled = (i == 2 and n == 5)
+            # Clear down to y0+46 using sample_x=14 so zero '_ _' bars remain on green card 3!
+            fill_hgrad_from_col(im, (12, y0 + 10, w - 12, y0 + 46), 14)
+            if is_disabled:
+                fg, st = (140, 196, 236), (35, 108, 168)
+            elif is_green:
+                fg, st = (255, 255, 255), (32, 115, 0)
+            else:
+                fg, st = (255, 255, 255), (12, 72, 148)
+            draw_centered_rgb(im, (10, y0 + 9, w - 10, y0 + 41), label,
+                              fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
+                              max_size=13, min_size=9, font_path=FONT_BLACK)
+    return imgs
+
+
+# ==============================================================================
+# GROUP A03 & Battle_bt01 — Create Room 'Gametype_bt01' & 'Battle_bt01'
+# ==============================================================================
+def make_gametype_bt01(reader: PackReader, lang: str):
+    imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Lobby/Gametype_bt01')]
+    label = 'LOẠI TRÒ CHƠI' if lang == 'vi' else 'GAME TYPE'
+    # sub 0: 127x352 = 2 stacked 176px cards (0=normal, 1=disabled). Leave y >= y0+41 untouched!
+    im0 = imgs[0]
+    w0 = im0.width
+    for i in range(2):
+        y0 = i * 176
+        fill_hgrad_from_col(im0, (10, y0 + 9, w0 - 10, y0 + 40), 11)
+        is_dis = (i == 1)
+        fg = (145, 200, 238) if is_dis else (255, 255, 255)
+        st = (35, 110, 170) if is_dis else (12, 72, 148)
+        draw_centered_rgb(im0, (7, y0 + 8, w0 - 7, y0 + 39), label,
+                          fill=fg, stroke_fill=st, stroke_width=2 if not is_dis else 1,
+                          max_size=11 if lang == 'vi' else 12, min_size=8, font_path=FONT_BLACK)
+    # sub 1: 129x186 = 1 selected bright cyan card. Leave y >= 43 untouched!
+    im1 = imgs[1]
+    w1 = im1.width
+    fill_hgrad_from_col(im1, (10, 9, w1 - 10, 42), 11)
+    draw_centered_rgb(im1, (7, 9, w1 - 7, 41), label,
+                      fill=(255, 255, 255), stroke_fill=(0, 98, 195), stroke_width=2,
+                      max_size=11 if lang == 'vi' else 12, min_size=8, font_path=FONT_BLACK)
+    return imgs
+
+
+def make_battle_bt01(reader: PackReader, lang: str):
+    imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Lobby/Battle_bt01')]
+    label = 'HỢP SỨC' if lang == 'vi' else 'CO-OP BATTLE'
+    im0 = imgs[0]
+    cw = im0.width // 7
+    for idx in range(7):
+        x0, x1 = idx * cw, (idx + 1) * cw
+        fill_hgrad_from_col(im0, (x0 + 12, 9, x1 - 12, 40), x0 + 11)
+        is_dis = (idx == 2)
+        fg = (145, 200, 238) if is_dis else (255, 255, 255)
+        st = (35, 110, 170) if is_dis else (10, 68, 145)
+        draw_centered_rgb(im0, (x0 + 8, 9, x1 - 8, 39), label,
+                          fill=fg, stroke_fill=st, stroke_width=2 if not is_dis else 1,
+                          max_size=13, min_size=9, font_path=FONT_BLACK)
+    im1 = imgs[1]
+    fill_hgrad_from_col(im1, (12, 10, im1.width - 12, 45), 11)
+    draw_centered_rgb(im1, (8, 9, im1.width - 8, 43), label,
+                      fill=(255, 255, 255), stroke_fill=(130, 0, 120), stroke_width=2,
+                      max_size=14, min_size=9, font_path=FONT_BLACK)
+    return imgs
+
+
+# ==============================================================================
+# GROUP A04 — Create Room 'Lobby/Monster2_bt01[0..3]' (VI & EN)
+# ==============================================================================
+def make_monster2_bt01(reader: PackReader, lang: str):
+    kr_imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Lobby/Monster2_bt01')]
+    hdr_lbl = 'CHẾ ĐỘ QUÁI VẬT' if lang == 'vi' else 'MONSTER MODE'
+    top_word = 'QUÁI VẬT' if lang == 'vi' else 'MONSTER'
+    bot_word = 'MÙA 2' if lang == 'vi' else 'SEASON 2'
+
+    def paint_monster_card(im: Image.Image, y0: int, card_h: int, is_orange: bool, is_disabled: bool):
+        w = im.width
+        hdr_y1 = y0 + (45 if is_orange else 42)
+        fill_hgrad_from_col(im, (12, y0 + 9, w - 12, hdr_y1), 11)
+        if is_disabled:
+            fg, st = (145, 200, 238), (35, 110, 170)
+        elif is_orange:
+            fg, st = (255, 255, 255), (155, 58, 0)
+        else:
+            fg, st = (255, 255, 255), (12, 72, 148)
+        draw_centered_rgb(im, (8, y0 + 8, w - 8, hdr_y1 - 2), hdr_lbl,
+                          fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
+                          max_size=12 if lang == 'vi' else 13, min_size=9, font_path=FONT_BLACK)
+
+        # Smooth rounded comic badge strictly over KR's '몬스터 SEASON 2'
+        # Keeping green monster face (x < 67) and right inner frame border (x >= 160) 100% untouched!
+        by0 = y0 + (128 if is_orange else 123)
+        by1 = y0 + (175 if is_orange else 168)
+        bx1 = (w - 15) if is_orange else (w - 13)  # <= 159 (frame inner border is at x=161..163)
+        rgb = im.convert('RGB')
+        ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        dr = ImageDraw.Draw(ov)
+        if is_disabled:
+            bg_fill, bd_col = (14, 108, 188, 248), (165, 235, 255, 255)
+            t1_top, t1_bot, t1_st = (210, 245, 255), (155, 220, 250), (12, 68, 130)
+            t2_top, t2_bot, t2_st = (225, 250, 255), (165, 228, 255), (10, 62, 125)
+        else:
+            bg_fill, bd_col = (88, 28, 6, 248), (255, 205, 55, 255)
+            t1_top, t1_bot, t1_st = (255, 250, 205), (255, 198, 70), (55, 16, 0)
+            t2_top, t2_bot, t2_st = (255, 246, 95), (255, 152, 18), (55, 14, 0)
+        dr.rounded_rectangle([67, by0, bx1, by1], radius=6, fill=bg_fill, outline=bd_col, width=1)
+        merged = Image.alpha_composite(rgb.convert('RGBA'), ov)
+        r, g, b, _ = merged.split()
+        im.paste(Image.merge('RGBA', (r, g, b, im.split()[3])))
+        draw_grad_text_rgb(im, (69, by0 + 2, bx1 - 1, by0 + 22), top_word,
+                           t1_top, t1_bot, t1_st, stroke_width=2, max_size=11, min_size=8)
+        draw_grad_text_rgb(im, (69, by0 + 20, bx1 - 1, by1 - 2), bot_word,
+                           t2_top, t2_bot, t2_st, stroke_width=2, max_size=13, min_size=9)
+
+    # sub 0: 5 stacked 176px cards
+    for i in range(5):
+        paint_monster_card(kr_imgs[0], i * 176, 176, is_orange=False, is_disabled=(i == 2))
+    # sub 1: 174x186 orange selected
+    paint_monster_card(kr_imgs[1], 0, 186, is_orange=True, is_disabled=False)
+    # sub 2 & 3: 171x176 blue cards
+    paint_monster_card(kr_imgs[2], 0, 176, is_orange=False, is_disabled=False)
+    paint_monster_card(kr_imgs[3], 0, 176, is_orange=False, is_disabled=False)
+    return kr_imgs
+
+
+# ==============================================================================
+# GROUP A05 — Co-op Starburst Badges ('Lobby/new_bigAIBattleSeason2' & 'small')
+# ==============================================================================
+def make_season2_badge(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    w, h = im.size
+    n = h // 92
+    label = 'MÙA 2' if lang == 'vi' else 'SEASON 2'
+    px = im.load()
+
+    for i in range(n):
+        y0 = i * 92
+        # Sample (20, y0+20) so disabled cyan frame (frame 2 in small) & muted frames are detected accurately!
+        s_bg = px[20, y0 + 20][:3]
+        is_cyan = (s_bg[2] > 210 and s_bg[0] < 95)
+        is_muted = (not is_cyan) and (s_bg[0] < 170 and s_bg[2] > s_bg[0] + 35)
+
+        # 1. Cleanly restore bottom card inner border & pink/cyan bar (y0+82..y0+91) from clean x=8!
+        for yy in range(y0 + 82, y0 + 91):
+            c_bar = px[8, yy][:3]
+            for xx in range(16, w - 4):
+                px[xx, yy] = (*c_bar, 255)
+
+        # 2. Cleanly restore right margin (x=88..w-5, y0+46..y0+82) where tail/aura of '2' protrudes!
+        for xx in range(88, w - 4):
+            c_col = px[xx, y0 + 24][:3]
+            for yy in range(y0 + 46, y0 + 82):
+                px[xx, yy] = (*c_col, 255)
+
+        # 3. Clean tiny 3px top arch of '2' (x=66..88, y0+47..y0+50) smoothly from y0+46,
+        # and draw crisp badge covering y0+50..y0+82 so starburst rays stay 100% natural!
+        for yy in range(y0 + 47, y0 + 51):
+            for xx in range(66, 88):
+                px[xx, yy] = (*px[xx, y0 + 46][:3], 255)
+
+        # 4. Draw crisp contoured badge covering y0+50..y0+82 with alpha=255
+        rgb = im.convert('RGB')
+        ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        dr = ImageDraw.Draw(ov)
+        if is_cyan:
+            bg_pill, bd_pill = (20, 112, 192, 255), (165, 235, 255, 255)
+            fg_top, fg_bot, st = (220, 248, 255), (165, 225, 252), (12, 62, 126)
+        elif is_muted:
+            bg_pill, bd_pill = (64, 48, 132, 255), (210, 195, 245, 255)
+            fg_top, fg_bot, st = (245, 238, 175), (215, 190, 95), (38, 22, 88)
+        else:
+            bg_pill, bd_pill = (72, 20, 134, 255), (255, 218, 48, 255)
+            fg_top, fg_bot, st = (255, 248, 110), (255, 196, 28), (52, 8, 98)
+        dr.rounded_rectangle([8, y0 + 51, w - 7, y0 + 82], radius=6, fill=bg_pill, outline=bd_pill, width=2)
+        merged = Image.alpha_composite(rgb.convert('RGBA'), ov)
+        r, g, b, _ = merged.split()
+        a = im.split()[3]
+        badge_mask = ov.split()[3].point(lambda v: 255 if v > 0 else 0)
+        a.paste(255, (0, 0), badge_mask)
+        im.paste(Image.merge('RGBA', (r, g, b, a)))
+        px = im.load()
+        draw_grad_text_rgb(im, (10, y0 + 52, w - 9, y0 + 81), label,
+                           fg_top, fg_bot, st, stroke_width=2, max_size=13, min_size=9)
+        px = im.load()
+    return im
+
+
+# ==============================================================================
+# GROUP A06 — Character Filter Tabs ('CharacterSelectAll/*BT01..04') (VI & EN)
+# ==============================================================================
+def make_char_tab(reader: PackReader, entry: str, label: str, small: bool) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    w, h = im.size
+    n = 5
+    row_h = h // n
+    # Preserve Row 1 top highlight bar (ry=3..5 on small, ry=4..6 on large) and KR rounded-corner binary alpha!
+    for i in range(n):
+        y0 = i * row_h
+        if small:
+            fill_hgrad_from_col(im, (4, y0 + 6, w - 4, y0 + row_h - 3), 5)
+        else:
+            fill_hgrad_from_col(im, (6, y0 + 7, w - 6, y0 + row_h - 4), 7)
+        if i == 3:
+            fg, st, sw = (8, 42, 108), (225, 248, 255), 1
+        elif i == 2:
+            fg, st, sw = (155, 200, 238), (24, 62, 126), 1
+        else:
+            fg, st, sw = (255, 255, 255), (10, 42, 112), 1
+        draw_centered_rgb(im, (3, y0 + 3, w - 3, y0 + row_h - 2), label,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=10 if small else 12, min_size=7 if small else 9,
+                          font_path=FONT_BOLD if small else FONT_BLACK)
+    return im
+
+
+# ==============================================================================
+# GROUP A07 — Waiting Room Backgrounds & 'Prepare/PRE_Img[0]' (VI & EN)
+# ==============================================================================
+def make_prepare_castage(reader: PackReader, entry: str, lang: str, has_char_header: bool) -> Image.Image:
+    im = reader.load_jpg('kr', 'FxMap', entry).copy()
+    if has_char_header:
+        fill_hgrad_from_col(im, (480, 40, 610, 57), [616, 618, 620])
+        draw_left_rgb(im, 483, 41, 'NHÂN VẬT' if lang == 'vi' else 'CHARACTER',
+                      fill=(8, 46, 112), size=11, font_path=FONT_BLACK)
+    fill_hgrad_from_col(im, (480, 256, 595, 273), [600, 602, 604])
+    draw_left_rgb(im, 483, 257, 'CHỌN ĐỘI' if lang == 'vi' else 'TEAM',
+                  fill=(8, 46, 112), size=11, font_path=FONT_BLACK)
+    fill_hgrad_from_col(im, (480, 326, 560, 343), [566, 568, 570])
+    draw_left_rgb(im, 483, 327, 'BẢN ĐỒ' if lang == 'vi' else 'MAP',
+                  fill=(8, 46, 112), size=11, font_path=FONT_BLACK)
+    # AUTO READY / TỰ ĐỘNG box: sample dark interior (716, 503), never outer border (716, 496)!
+    bg_auto = im.getpixel((716, 503))
+    fill_solid_keep_alpha(im, (713, 498, 748, 526), bg_auto)
+    l1, l2 = ('TỰ', 'ĐỘNG') if lang == 'vi' else ('AUTO', 'READY')
+    draw_centered_rgb(im, (712, 498, 749, 512), l1,
+                      fill=(180, 230, 255), stroke_fill=(4, 34, 82), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_BOLD)
+    draw_centered_rgb(im, (712, 511, 749, 525), l2,
+                      fill=(180, 230, 255), stroke_fill=(4, 34, 82), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_BOLD)
+    return im
+
+
+def make_pre_img(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxMap', 'Prepare/PRE_Img')[0].copy()
+    px = im.load()
+    # Tile KR's untouched 4px 2x2 dotted grid from x=4..7 across x=5..89 on all 4 16px rows!
+    for r in range(4):
+        y0 = r * 16
+        for dy in range(1, 15):
+            yy = y0 + dy
+            tile = [px[4 + k, yy] for k in range(4)]
+            for xx in range(5, 89):
+                px[xx, yy] = (*tile[(xx - 4) % 4][:3], px[xx, yy][3])
+
+    specs = (
+        ('SẴN SÀNG', (110, 178, 232), (85, 148, 205), (0, 32, 64)),
+        ('SẴN SÀNG', (255, 235, 35), (255, 175, 0), (155, 12, 0)),
+        ('CHỦ PHÒNG', (120, 255, 245), (0, 220, 240), (0, 78, 168)),
+        ('SIÊU THỊ', (145, 255, 85), (65, 235, 42), (0, 96, 12)),
+    ) if lang == 'vi' else (
+        ('READY', (110, 178, 232), (85, 148, 205), (0, 32, 64)),
+        ('READY', (255, 235, 35), (255, 175, 0), (155, 12, 0)),
+        ('HOST', (120, 255, 245), (0, 220, 240), (0, 78, 168)),
+        ('SHOP', (145, 255, 85), (65, 235, 42), (0, 96, 12)),
+    )
+    for r, (lbl, top_c, bot_c, st_c) in enumerate(specs):
+        y0 = r * 16
+        draw_grad_text_rgb(im, (4, y0 + 1, 90, y0 + 15), lbl,
+                           top_c, bot_c, st_c, stroke_width=1,
+                           max_size=10 if lang == 'vi' else 11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# ==============================================================================
+# GROUP A08 — In-Match Tutorial Popups, NoticeDangerTile & Game/BtMypage
+# ==============================================================================
+def _is_clean_cyan(p):
+    return p[0] <= 86 and p[1] >= 152 and p[2] >= 220
+
+
+def _tile_cyan_grid(im: Image.Image, box, donor_x0: int, pitch_x: int):
+    """Tile untouched cyan keyboard-grid columns [donor_x0 .. donor_x0+pitch_x) across box."""
+    x0, y0, x1, y1 = box
+    px = im.load()
+    src = {}
+    for y in range(y0, y1):
+        src[y] = [px[donor_x0 + k, y][:3] for k in range(pitch_x)]
+    for y in range(y0, y1):
+        row_t = src[y]
+        for x in range(x0, x1):
+            c = row_t[(x - donor_x0) % pitch_x]
+            px[x, y] = (*c, px[x, y][3])
+
+
+def _erase_noncyan_from_pitch(im: Image.Image, box, pitch_x: int):
+    """Erase only non-cyan glyph+outline pixels (+1px fringe) by copying clean cyan at x +/- k*pitch_x."""
+    x0, y0, x1, y1 = box
+    px = im.load()
+    w, h = im.size
+    dirty = set()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if not _is_clean_cyan(px[x, y]):
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        nx, ny = x + dx, y + dy
+                        if x0 <= nx < x1 and y0 <= ny < y1:
+                            dirty.add((nx, ny))
+    for x, y in sorted(dirty):
+        chosen = None
+        for mul in (1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6):
+            sx = x + mul * pitch_x
+            if 132 <= sx < w - 14 and (sx, y) not in dirty and _is_clean_cyan(px[sx, y]):
+                chosen = px[sx, y][:3]
+                break
+        if chosen is None:
+            # Fallback to nearest clean cyan pixel on same scanline
+            for sx in range(w - 16, 132, -1):
+                if (sx, y) not in dirty and _is_clean_cyan(px[sx, y]):
+                    chosen = px[sx, y][:3]
+                    break
+        if chosen is not None:
+            px[x, y] = (*chosen, px[x, y][3])
+
+
+def _clean_pill_mask(im: Image.Image, box, pill_rgb, is_glyph_fn):
+    x0, y0, x1, y1 = box
+    px = im.load()
+    to_fill = set()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if is_glyph_fn(px[x, y]):
+                to_fill.add((x, y))
+    for x, y in to_fill:
+        px[x, y] = (*pill_rgb, px[x, y][3])
+
+
+def make_user_ctrl(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    if entry == 'Game/UserCtrl':
+        # Start strictly at x >= 132 so red hand + white outline at x <= 130 is 100% untouched,
+        # and stop at y=86 so [Ctrl] keycap top border at y >= 88 is 100% untouched!
+        _tile_cyan_grid(im, (132, 32, 299, 86), donor_x0=299, pitch_x=19)
+        lines = ['Nhấn Ctrl để', 'dùng vật phẩm~'] if lang == 'vi' else ['Press Ctrl to', 'use an item~']
+        for i, ln in enumerate(lines):
+            draw_grad_text_rgb(im, (132, 34 + i * 24, 326, 59 + i * 24), ln,
+                               (255, 242, 48), (255, 186, 12), (118, 22, 0),
+                               stroke_width=2, max_size=15, min_size=11)
+        yel_rgb = im.getpixel((270, 94))[:3]
+        _clean_pill_mask(im, (265, 92, 336, 118), yel_rgb, lambda p: p[0] < 225 or p[1] < 195 or p[2] > 60)
+        draw_centered_rgb(im, (265, 92, 334, 118),
+                          'Dùng đồ' if lang == 'vi' else 'Use Item',
+                          fill=(145, 38, 0), max_size=11, min_size=9, font_path=FONT_BLACK)
+    else:
+        # UserCtrl2P (438x161): tile untouched 18px grid cells from x=408..426 across x=140..408, y=24..56
+        _tile_cyan_grid(im, (140, 24, 408, 56), donor_x0=408, pitch_x=18)
+        headline = 'Nhấn Ctrl để dùng vật phẩm~' if lang == 'vi' else 'Press Ctrl to use an item~'
+        draw_grad_text_rgb(im, (136, 26, 410, 56), headline,
+                           (255, 242, 48), (255, 186, 12), (118, 22, 0),
+                           stroke_width=2, max_size=15, min_size=11)
+        # 1P Blue Pill (x=197..267, y=94..123): overwrite full interior (white fill + dark stroke + AA edges)
+        # row-by-row using KR's untouched pill column x=197, stopping 2px inside the rounded right cap!
+        px = im.load()
+        for y in range(94, 124):
+            pill_xs = [x for x in range(196, 269) if px[x, y][1] < 170 and px[x, y][2] < 230]
+            if len(pill_xs) >= 6:
+                c_pill = px[197, y][:3]
+                x_end = min(263, max(pill_xs) - 1)
+                for x in range(198, x_end + 1):
+                    px[x, y] = (*c_pill, px[x, y][3])
+        draw_centered_rgb(im, (197, 95, 264, 121),
+                          'Dùng đồ' if lang == 'vi' else 'Use Item',
+                          fill=(255, 255, 255), stroke_fill=(8, 48, 118), stroke_width=1,
+                          max_size=10, min_size=8, font_path=FONT_BOLD)
+        # 2P Yellow Pill (x=277..347, y=94..123): wipe interior all the way to x=347 (right before [Ctrl] border at 348)!
+        yel_rgb = im.getpixel((310, 96))[:3]
+        _clean_pill_mask(im, (277, 94, 348, 123), yel_rgb,
+                         lambda p: p[2] < 130 and (p[0] < 235 or p[1] < 210 or p[2] > 45))
+        draw_centered_rgb(im, (279, 95, 345, 121),
+                          'Dùng đồ' if lang == 'vi' else 'Use Item',
+                          fill=(145, 38, 0), max_size=10, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_user_guide(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/UserGuide')[0].copy()
+    # 1. Erase headline + '이동키' (including '키' up to x=315 right before orange [↑] border at x=316, y<64)
+    _erase_noncyan_from_pitch(im, (136, 24, 258, 86), 19)
+    _erase_noncyan_from_pitch(im, (274, 51, 316, 64), 19)
+    # 2. Inside the 4 yellow directional arrows, replace ONLY dark Korean glyph ink (B < 135 avoids glossy top bar!)
+    yel_arrow = im.getpixel((323, 27))[:3]
+    for abox in ((308, 25, 341, 41), (268, 69, 297, 91), (364, 69, 396, 91), (308, 92, 341, 112)):
+        _clean_pill_mask(im, abox, yel_arrow,
+                         lambda p: p[2] < 135 and (p[0] < 230 or p[1] < 200))
+
+    lines = ['Di chuyển', 'như thế này~'] if lang == 'vi' else ["Here's how", 'to move!']
+    for i, ln in enumerate(lines):
+        draw_grad_text_rgb(im, (136, 36 + i * 23, 258, 59 + i * 23), ln,
+                           (255, 242, 48), (255, 186, 12), (118, 22, 0),
+                           stroke_width=2, max_size=14, min_size=10, align='left')
+
+    u, mv, lf, rt, dn, sp = (
+        ('Lên', 'Di chuyển', 'Trái', 'Phải', 'Xuống', 'Đặt bóng')
+        if lang == 'vi' else ('Up', 'Move', 'Left', 'Right', 'Down', 'Drop')
+    )
+    arrow_fg = (138, 36, 0)
+    draw_centered_rgb(im, (306, 22, 341, 40), u, fill=arrow_fg, max_size=8, min_size=7, font_path=FONT_BLACK)
+    draw_centered_rgb(im, (258, 50, 313, 64), mv, fill=(255, 245, 90), stroke_fill=(115, 28, 0),
+                      stroke_width=1, max_size=8, min_size=7, align='right')
+    draw_centered_rgb(im, (268, 71, 297, 89), lf, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (364, 71, 395, 89), rt, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (305, 93, 341, 110), dn, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+
+    # 3. Bottom yellow pill right of [space bar]: (265, 108, 333, 128), sample pure yellow at (295, 111)!
+    yel_pill = im.getpixel((295, 111))[:3]
+    _clean_pill_mask(im, (265, 108, 333, 128), yel_pill,
+                     lambda p: (p[0] < 225 or p[1] < 195) and not _is_clean_cyan(p))
+    draw_centered_rgb(im, (266, 108, 331, 127), sp,
+                      fill=(145, 38, 0), max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_user_guide_2p(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/UserGuide2P')[0].copy()
+    px = im.load()
+
+    # 1. Headline sits in center-top (x=224..368, y=18..70):
+    #    - y=18..34 is the smooth horizontal glossy highlight -> copy from clean column x=366!
+    #    - y=34..70 is the 18px cyan keyboard grid -> erase all non-cyan glyph+outline pixels!
+    fill_hgrad_from_col(im, (224, 18, 368, 35), 366)
+    _erase_noncyan_from_pitch(im, (224, 34, 368, 70), 18)
+
+    # 2. 1P has 4 BLUE arrows around [R]/[D]/[F]/[G]:
+    #    White Korean text anti-aliases with arrow blue (8, 142, 224) into cyan-like RGBs, so wipe
+    #    every glyph/AA pixel strictly inside each arrow's blue body (keeping outer cyan sky & keycap borders intact!).
+    blue_arrow = (8, 142, 224)
+    for ax0, ay0, ax1, ay1 in (
+        (186, 29, 214, 51),   # '위' above [R] (keycap top border starts at y=52)
+        (144, 73, 164, 94),   # '왼쪽' left of [D] ([D] outer border starts at x=164!)
+        (236, 72, 270, 94),   # '오른쪽' right of [G] ([G] outer border ends at x=235)
+        (185, 100, 216, 124), # '아래' below [F] ([F] outer border ends at y=99)
+    ):
+        for y in range(ay0, ay1):
+            for x in range(ax0, ax1):
+                r, g, b, a = px[x, y]
+                # Only touch pixels inside the arrow silhouette (arrow body has (8,142,224), white/AA glyph has r>=14 or g>=146;
+                # outer background sky outside triangle slant on '아래'/'오른쪽' has r==12, g==212, b==255 or grid r<=12, g>=188, b>=242)
+                is_outer_sky = (r <= 13 and g >= 188 and b >= 242 and (
+                    (ay0 >= 100 and (x - 185) + (y - 106) < 0) or
+                    (ay0 >= 100 and (215 - x) + (y - 106) < 0)
+                ))
+                if not is_outer_sky and not (r <= 10 and 138 <= g <= 146 and 220 <= b <= 228):
+                    # Preserve 1px outer bevel of [F]/[D]/[G] if dark navy (b < 180)
+                    if b >= 185:
+                        px[x, y] = (*blue_arrow, a)
+    # Extra clean pass on '아래' & '오른쪽' tips where glyph ink overlapped triangle tip:
+    for ax0, ay0, ax1, ay1 in ((188, 101, 213, 118), (237, 75, 266, 91), (146, 75, 164, 92), (190, 31, 211, 49)):
+        for y in range(ay0, ay1):
+            for x in range(ax0, ax1):
+                if px[x, y][2] >= 185:
+                    px[x, y] = (*blue_arrow, px[x, y][3])
+
+    # 3. 2P has 4 YELLOW arrows around [↑]/[←]/[↓]/[→]: replace ONLY dark glyph ink inside yellow body (B < 135)!
+    yel_arrow = (255, 242, 0)
+    for abox in ((386, 26, 414, 49), (340, 71, 366, 95), (438, 71, 469, 95), (386, 97, 414, 120)):
+        _clean_pill_mask(im, abox, yel_arrow,
+                         lambda p: p[2] < 135 and (p[0] < 230 or p[1] < 200))
+
+    lines = ['Di chuyển', 'như thế này~'] if lang == 'vi' else ["HERE'S HOW", 'TO MOVE!']
+    for i, ln in enumerate(lines):
+        draw_grad_text_rgb(im, (226, 23 + i * 20, 368, 43 + i * 20), ln,
+                           (255, 242, 48), (255, 186, 12), (118, 22, 0),
+                           stroke_width=2, max_size=13, min_size=9)
+
+    u, lf, rt, dn, sp = (
+        ('Lên', 'Trái', 'Phải', 'Xuống', 'Đặt bóng')
+        if lang == 'vi' else ('UP', 'LEFT', 'RIGHT', 'DOWN', 'BALLOON')
+    )
+    c1, s1 = (255, 255, 255), (8, 48, 118)
+    c2 = (138, 36, 0)
+    # 1P blue arrows: keep LEFT compactly inside x=142..163 so zero letters clip and zero '쪽' remains!
+    draw_centered_rgb(im, (186, 30, 214, 48), u, fill=c1, stroke_fill=s1, stroke_width=1, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (142, 74, 163, 92), lf, fill=c1, stroke_fill=s1, stroke_width=1, max_size=6 if lang == 'en' else 7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (237, 74, 266, 92), rt, fill=c1, stroke_fill=s1, stroke_width=1, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (184, 99, 216, 117), dn, fill=c1, stroke_fill=s1, stroke_width=1, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    # 2P yellow arrows (centered at x=400)
+    draw_centered_rgb(im, (384, 30, 416, 48), u, fill=c2, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (340, 74, 366, 92), lf, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (438, 74, 468, 92), rt, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (383, 99, 417, 117), dn, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+
+    # 4. Bottom 1P blue pill (207..259, 131..150) & 2P yellow pill (348..397, 131..150)
+    px = im.load()
+    for y in range(131, 151):
+        p1_xs = [x for x in range(207, 261) if px[x, y][1] < 175 or px[x, y][0] > 40]
+        if p1_xs:
+            x_end = min(253, max(p1_xs))
+            for x in range(207, x_end + 1):
+                px[x, y] = (8, 138, 222, px[x, y][3])
+    draw_centered_rgb(im, (207, 130, 257, 150), sp,
+                      fill=(255, 255, 255), stroke_fill=(8, 48, 118), stroke_width=1,
+                      max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    yel_pill = im.getpixel((395, 134))[:3]
+    _clean_pill_mask(im, (348, 131, 398, 151), yel_pill,
+                     lambda p: p[2] < 130 and (p[0] < 235 or p[1] < 210 or p[2] > 45))
+    draw_centered_rgb(im, (349, 130, 396, 150), sp,
+                      fill=(145, 38, 0), max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_user_bomb(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/UserBomb')[0].copy()
+    px = im.load()
+    # Erase ONLY non-cyan glyph+outline pixels (+1px fringe) in (128, 35, 240, 108), keeping decorative stars intact!
+    dirty = set()
+    for y in range(35, 108):
+        for x in range(128, 240):
+            r, g, b, _ = px[x, y]
+            if not (r <= 86 and g >= 145 and b >= 218):
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        if 128 <= x + dx < 240 and 35 <= y + dy < 108:
+                            dirty.add((x + dx, y + dy))
+    for x, y in dirty:
+        # Sample clean sky cyan on same scanline (avoiding stars which have G < 185)
+        sky = [px[sx, y][:3] for sx in range(128, 244)
+               if (sx, y) not in dirty and px[sx, y][0] <= 75 and px[sx, y][1] >= 190 and px[sx, y][2] >= 240]
+        c = sky[0] if sky else (12, 212, 255)
+        px[x, y] = (*c, px[x, y][3])
+
+    lines = (['Bóng nước nổ', 'theo hình', 'chữ thập!']
+             if lang == 'vi' else ['Water balloons', 'burst in a', 'cross shape!'])
+    for i, ln in enumerate(lines):
+        draw_grad_text_rgb(im, (130, 36 + i * 22, 242, 58 + i * 22), ln,
+                           (255, 242, 48), (255, 186, 12), (118, 22, 0),
+                           stroke_width=2, max_size=14, min_size=10, align='left')
+    return im
+
+
+def make_notice_danger_tile(reader: PackReader, lang: str) -> Image.Image:
+    """Rebuild NoticeDangerTile (287x286 = Frame 0 y=0..143 + Frame 1 y=143..286).
+
+    CRITICAL I16 ENCODING NOTE:
+    NoticeDangerTile uses inverted raw alpha in Boom's renderer:
+    - In decoded RGBA, (0, 0, 0, 255) encodes raw_alpha=0 (100% transparent in-game),
+      which is why Frame 1 (y=143..286) is all (0, 0, 0, 255) (blink-off frame).
+    - Opaque pixels in Frame 0 (y=0..143) have non-zero RGB and decoded_a = 255 - opacity!
+    """
+    kr = reader.load_i16('kr', 'FxStage', 'Game/NoticeDangerTile')[0]
+    w, h = kr.size  # 287x286
+    fh = h // 2     # 143
+
+    # Render normal RGBA warning art on a 287x143 canvas first
+    fg = Image.new('RGBA', (w, fh), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(fg)
+    text = 'NGUY\nHIỂM!' if lang == 'vi' else 'DANGER!'
+    max_sz = 52 if lang == 'vi' else 54
+    f = fit_font(text, w - 18, fh - 16, max_size=max_sz, min_size=26, font_path=FONT_BLACK, stroke_width=6)
+    is_ml = '\n' in text
+    bb = (dr.multiline_textbbox((0, 0), text, font=f, stroke_width=6, align='center', spacing=0)
+          if is_ml else dr.textbbox((0, 0), text, font=f, stroke_width=6))
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tx = (w - tw) // 2 - bb[0]
+    ty = (fh - th) // 2 - bb[1]
+
+    # Outer dark-navy glow (width=6) + inner maroon border (width=4) matching KR 위험!
+    if is_ml:
+        dr.multiline_text((tx, ty), text, font=f, fill=(140, 12, 16, 255),
+                          stroke_width=6, stroke_fill=(24, 10, 58, 235), align='center', spacing=0)
+        dr.multiline_text((tx, ty), text, font=f, fill=(255, 180, 24, 255),
+                          stroke_width=4, stroke_fill=(136, 10, 14, 255), align='center', spacing=0)
+    else:
+        dr.text((tx, ty), text, font=f, fill=(140, 12, 16, 255),
+                stroke_width=6, stroke_fill=(24, 10, 58, 235))
+        dr.text((tx, ty), text, font=f, fill=(255, 180, 24, 255),
+                stroke_width=4, stroke_fill=(136, 10, 14, 255))
+
+    # Vertical yellow -> orange-red gradient inside glyph fill
+    mask = Image.new('L', (w, fh), 0)
+    mdr = ImageDraw.Draw(mask)
+    if is_ml:
+        mdr.multiline_text((tx, ty), text, font=f, fill=255, align='center', spacing=0)
+    else:
+        mdr.text((tx, ty), text, font=f, fill=255)
+    mbb = mask.getbbox()
+    if mbb:
+        grad = Image.new('RGBA', (w, fh), (0, 0, 0, 0))
+        gdr = ImageDraw.Draw(grad)
+        gh = max(1, mbb[3] - mbb[1] - 1)
+        for yy in range(mbb[1], mbb[3]):
+            t = (yy - mbb[1]) / gh
+            col = (255, int(208 * (1 - t) + 46 * t), int(38 * (1 - t) + 12 * t), 255)
+            gdr.line([(mbb[0], yy), (mbb[2], yy)], fill=col)
+        fg.paste(grad, (0, 0), mask)
+
+    # Convert Frame 0 to KR's inverted-alpha representation, and keep Frame 1 = (0, 0, 0, 255)
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 255))
+    fpx = fg.load()
+    opx = out.load()
+    for y in range(fh):
+        for x in range(w):
+            r, g, b, op = fpx[x, y]
+            if op == 0:
+                opx[x, y] = (0, 0, 0, 255)
+            else:
+                if (r, g, b) == (0, 0, 0):
+                    b = 1
+                opx[x, y] = (r, g, b, 255 - op)
+    return out
+
+
+# ==============================================================================
+# Generic Multi-Row Button Helpers (100% KR Base + Master 102x150 Template)
+# ==============================================================================
+BLUE_5ROW_STYLES = (
+    ((255, 255, 255), (10, 46, 114), 2),
+    ((255, 255, 255), (8, 36, 102), 2),
+    ((150, 196, 236), (26, 66, 130), 1),
+    ((255, 255, 255), (10, 46, 114), 2),
+    ((255, 255, 255), (10, 46, 114), 2),
+)
+
+
+def make_from_master_102x150(reader: PackReader, text: str, max_size: int = 13) -> Image.Image:
+    im = reader.master_102x150_blank()
+    for i in range(5):
+        y0 = i * 30
+        fg, st, sw = BLUE_5ROW_STYLES[i]
+        draw_centered_rgb(im, (10, y0 + 3, 92, y0 + 27), text,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=max_size, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_nrow_hgrad_btn(reader: PackReader, pack: str, entry: str, text: str,
+                        x_clear, sample_x, pad_y=(4, 4), max_size=12, min_size=8,
+                        styles=None, font_path=FONT_BLACK) -> Image.Image:
+    im = reader.load_i16('kr', pack, entry)[0].copy()
+    rects = reader.frame_rects(pack, entry, 0)
+    if not rects:
+        rects = [(0, 0, im.width, im.height)]
+    n = len(rects)
+    for i, (rx0, y0, rx1, y1) in enumerate(rects):
+        fill_hgrad_from_col(im, (x_clear[0], y0 + pad_y[0], x_clear[1], y1 - pad_y[1]), sample_x)
+        if styles is not None:
+            fg, st, sw = styles[min(i, len(styles) - 1)]
+        elif i == 2 and n >= 4:
+            fg, st, sw = (150, 196, 236), (26, 66, 130), 1
+        else:
+            fg, st, sw = (255, 255, 255), (10, 46, 114), 1
+        draw_centered_rgb(im, (x_clear[0] - 2, y0 + 2, x_clear[1] + 2, y1 - 2), text,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=max_size, min_size=min_size, font_path=font_path)
+    return im
 
 
 def make_4row_blue_btn(reader: PackReader, pack: str, entry: str, text: str,
-                       x_clear, sample_x: int, max_size=12, keep_arrow=False):
+                       x_clear, sample_x: int, max_size=12, arrow_src_x=None, arrow_dst_x=None):
     im = reader.load_i16('kr', pack, entry)[0].copy()
+    kr_orig = im.copy()
     w, h = im.size
     row_h = h // 4
-    # Styles per row: 0=normal, 1=hover/active, 2=disabled, 3=pressed/alt
     styles = [
         ((255, 255, 255), (12, 42, 110), 1),
         ((255, 255, 255), (10, 32, 96), 1),
@@ -326,42 +1158,175 @@ def make_4row_blue_btn(reader: PackReader, pack: str, entry: str, text: str,
     for i in range(4):
         y0 = i * row_h
         y1 = y0 + row_h
+        # Extract KR's ▲ arrow icon before clearing if requested
+        arrow_crop = None
+        if arrow_src_x is not None and arrow_dst_x is not None:
+            arrow_crop = kr_orig.crop((arrow_src_x[0], y0 + 5, arrow_src_x[1], y1 - 5))
         fill_hgrad_from_col(im, (x_clear[0], y0 + 3, x_clear[1], y1 - 3), sample_x)
+        tx1 = x_clear[1]
+        if arrow_crop is not None:
+            im.paste(arrow_crop, (arrow_dst_x, y0 + 5))
+            tx1 = arrow_dst_x - 4
         fill, stroke, sw = styles[i]
-        draw_centered_rgb(im, (x_clear[0], y0 + 2, x_clear[1], y1 - 2), text,
+        draw_centered_rgb(im, (x_clear[0], y0 + 2, tx1, y1 - 2), text,
                           fill=fill, stroke_fill=stroke, stroke_width=sw,
-                          max_size=max_size, min_size=9, font_path=FONT_BOLD)
+                          max_size=max_size, min_size=8, font_path=FONT_BOLD)
     return im
 
 
-def make_sandbox_btreset(reader: PackReader, lang: str) -> Image.Image:
-    im = reader.load_i16('kr', 'FxContents', 'SandBox/BTReset')[0].copy()
-    text = 'MỞ MAP' if lang == 'vi' else 'LOAD'
-    row_h = 30
-    styles = [
-        ((255, 255, 255), (10, 48, 116), 2),
-        ((255, 255, 255), (10, 48, 116), 2),
-        ((140, 185, 230), (25, 65, 128), 1),
-        ((255, 255, 255), (10, 48, 116), 2),
-        ((255, 255, 255), (10, 48, 116), 2),
-    ]
+# ==============================================================================
+# GROUP A09 — Shop Sprites
+# ==============================================================================
+def make_shop_speech_bubble(reader: PackReader, entry: str, lang: str, bubble_x=(34, 158),
+                            bubble_y=(150, 238), sample_x=32, center_x=95, y_vi=174, y_en=171) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    orig_alpha = im.split()[3]
+    rgb = im.convert('RGB')
+    px = rgb.load()
+    # Fill speech-bubble interior with KR's exact flat scanline bubble color sampled at sample_x (ZERO oval ring!)
+    for y in range(bubble_y[0], bubble_y[1]):
+        bg = px[sample_x, y]
+        for x in range(bubble_x[0], bubble_x[1]):
+            r, g, b = px[x, y]
+            if abs(r - bg[0]) > 3 or abs(g - bg[1]) > 3 or abs(b - bg[2]) > 3:
+                px[x, y] = bg
+    dr = ImageDraw.Draw(rgb)
+    lines = ['Chơi vui hơn', 'với vật phẩm!'] if lang == 'vi' else ['More fun', 'with items!']
+    f = get_font(FONT_BLACK, 15 if lang == 'vi' else 17)
+    y_start = y_vi if lang == 'vi' else y_en
+    line_gap = 21 if lang == 'vi' else 23
+    for idx, line in enumerate(lines):
+        bb = dr.textbbox((0, 0), line, font=f)
+        tw = bb[2] - bb[0]
+        tx = center_x - tw // 2 - bb[0]
+        ty = y_start + idx * line_gap - bb[1]
+        dr.text((tx, ty + 1), line, font=f, fill=(232, 246, 255))
+        dr.text((tx, ty), line, font=f, fill=(10, 48, 128))
+    r, g, b = rgb.split()
+    return Image.merge('RGBA', (r, g, b, orig_alpha))
+
+
+def make_shop_main_bg(reader: PackReader, lang: str) -> Image.Image:
+    return make_shop_speech_bubble(reader, 'Shop/ShopMainBG', lang,
+                                   bubble_x=(34, 158), bubble_y=(150, 238),
+                                   sample_x=32, center_x=95, y_vi=174, y_en=171)
+
+
+def make_shop_s_main(reader: PackReader, lang: str) -> Image.Image:
+    # S_Main (508x454): speech-bubble interior is flat (211, 240, 255) across Korean text bbox (48, 27, 142, 107)
+    im = reader.load_i16('kr', 'FxStage', 'Shop/S_Main')[0].copy()
+    orig_alpha = im.split()[3]
+    rgb = im.convert('RGB')
+    px = rgb.load()
+    bg = px[95, 26]
+    for y in range(27, 107):
+        for x in range(48, 142):
+            px[x, y] = bg
+    dr = ImageDraw.Draw(rgb)
+    lines = ['Chơi vui hơn', 'với vật phẩm!'] if lang == 'vi' else ['More fun', 'with items!']
+    f = get_font(FONT_BLACK, 15 if lang == 'vi' else 17)
+    y_start = 47 if lang == 'vi' else 45
+    line_gap = 21 if lang == 'vi' else 23
+    for idx, line in enumerate(lines):
+        bb = dr.textbbox((0, 0), line, font=f)
+        tw = bb[2] - bb[0]
+        tx = 95 - tw // 2 - bb[0]
+        ty = y_start + idx * line_gap - bb[1]
+        dr.text((tx, ty + 1), line, font=f, fill=(232, 246, 255))
+        dr.text((tx, ty), line, font=f, fill=(10, 48, 128))
+    r, g, b = rgb.split()
+    return Image.merge('RGBA', (r, g, b, orig_alpha))
+
+
+def make_bt_charge_cash(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Shop/BT_ChargeCash')[0].copy()
+    lbl = 'NẠP XU' if lang == 'vi' else 'CHARGE NX'
     for i in range(5):
-        y0 = i * row_h
-        fill_hgrad_from_col(im, (14, y0 + 5, 88, y0 + row_h - 5), 11)
-        fill, stroke, sw = styles[i]
-        draw_centered_rgb(im, (10, y0 + 3, 92, y0 + row_h - 3), text,
-                          fill=fill, stroke_fill=stroke, stroke_width=sw,
-                          max_size=13, min_size=9, font_path=FONT_BLACK)
+        y0 = i * 49
+        fill_hgrad_from_col(im, (18, y0 + 6, 180, y0 + 43), 15)
+        if i == 2:
+            # Warm translucent gold disabled state matching KR!
+            draw_centered_rgb(im, (16, y0 + 5, 180, y0 + 44), lbl,
+                              fill=(242, 178, 48), stroke_fill=(188, 102, 12), stroke_width=2,
+                              max_size=20, min_size=12, font_path=FONT_BLACK)
+        else:
+            draw_grad_text_rgb(im, (16, y0 + 5, 180, y0 + 44), lbl,
+                               (255, 255, 255), (255, 240, 180), (168, 62, 0),
+                               stroke_width=2, max_size=20, min_size=12)
     return im
 
 
+def make_s_bt_recha_cash(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Shop/S_BtRechaCash')[0].copy()
+    lbl = 'NẠP XU' if lang == 'vi' else 'CHARGE NX'
+    for i in range(5):
+        y0 = i * 35
+        # Smooth 2D horizontal + vertical orange gradient interpolation between x=12 and x=125!
+        fill_2d_linear(im, (13, y0 + 5, 125, y0 + 30), 12, 125)
+        if i == 2:
+            draw_centered_rgb(im, (10, y0 + 4, 127, y0 + 31), lbl,
+                              fill=(245, 195, 95), stroke_fill=(182, 96, 14), stroke_width=1,
+                              max_size=15, min_size=10, font_path=FONT_BLACK)
+        else:
+            draw_grad_text_rgb(im, (10, y0 + 4, 127, y0 + 31), lbl,
+                               (255, 255, 255), (255, 242, 190), (162, 54, 0),
+                               stroke_width=2, max_size=15, min_size=10)
+    return im
+
+
+def make_cyan_header_dialog(reader: PackReader, pack: str, entry: str, title: str,
+                            wipe_box, sample_x: int, title_pos=(24, 16), max_size=21) -> Image.Image:
+    im = reader.load_i16('kr', pack, entry)[0].copy()
+    fill_hgrad_from_col(im, wipe_box, sample_x)
+    tx, ty = title_pos
+    draw_grad_text_rgb(im, (tx, ty, wipe_box[2] + 40, wipe_box[3] - 2), title,
+                       (255, 255, 255), (225, 248, 255), (0, 82, 168),
+                       stroke_width=2, max_size=max_size, min_size=12, align='left',
+                       shadow=(1, 2, (0, 62, 138, 180)))
+    return im
+
+
+def make_s_dlg_coupon_sc(reader: PackReader, lang: str) -> Image.Image:
+    im = make_cyan_header_dialog(
+        reader, 'FxStage', 'Shop/S_DlgCoupon_SC',
+        'NHẬP PHIẾU SỰ KIỆN' if lang == 'vi' else 'ENTER EVENT COUPON',
+        wipe_box=(18, 14, 295, 56), sample_x=305, title_pos=(24, 17), max_size=19,
+    )
+    # Clean bottom-right character-limit hint while preserving input box borders!
+    fill_hgrad_from_col(im, (175, 139, 386, 157), 150)
+    hint = '(Tối đa 15 chữ Hàn / 30 chữ Anh)' if lang == 'vi' else '(About 15 Korean / 30 English chars)'
+    draw_centered_rgb(im, (140, 140, 384, 156), hint,
+                      fill=(218, 244, 255), max_size=9, min_size=7, font_path=FONT_BOLD, align='right')
+    return im
+
+
+# ==============================================================================
+# GROUP A10 — MyPage Sprites
+# ==============================================================================
 def make_mp_stage_pet(reader: PackReader, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxDesktop', 'MyInfo/MP_Stage_Pet')[0].copy()
-    # Header text 애정도 sits at x=12..100, y=158..178 on solid blue (0, 124, 214)
-    sample = im.getpixel((135, 168))[:3]
-    fill_solid_keep_alpha(im, (12, 158, 145, 178), sample)
+    # Restrict wipe strictly to y=156..172 so 9-heart box top border (y >= 173) stays 100% intact!
+    sample = im.getpixel((135, 164))[:3]
+    fill_solid_keep_alpha(im, (12, 156, 145, 172), sample)
     lbl = 'Độ thân mật' if lang == 'vi' else 'Affection'
-    draw_left_rgb(im, 14, 161, lbl, fill=(8, 42, 102), size=11, font_path=FONT_BOLD)
+    draw_left_rgb(im, 14, 157, lbl, fill=(8, 42, 102), size=11, font_path=FONT_BOLD)
+    return im
+
+
+def make_mp_pet_btn(reader: PackReader, entry: str, text: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    # 66x195 = 5 rows x 39px. Wipe ONLY left text zone (7, y0+8, 39, y0+33) from sample_x=6
+    # keeping right-side food-can / rainbow-key / gold-key icons (x >= 40) & rounded corner alpha 100% intact!
+    for i in range(5):
+        y0 = i * 39
+        fill_hgrad_from_col(im, (7, y0 + 8, 39, y0 + 33), 6)
+        if i == 2:
+            fg, st, sw = (232, 205, 168), (118, 76, 36), 1
+        else:
+            fg, st, sw = (255, 252, 232), (128, 42, 0), 1
+        draw_centered_rgb(im, (4, y0 + 6, 40, y0 + 35), text,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=9, min_size=7, font_path=FONT_CONDENSED)
     return im
 
 
@@ -369,217 +1334,127 @@ def make_mp_record_bg(reader: PackReader, entry: str, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
     bg_top = im.getpixel((120, 10))[:3]
     bg_bot = im.getpixel((120, 185))[:3]
-    # Top-left: 전 적 (x=8..90, y=2..18)
     fill_solid_keep_alpha(im, (8, 2, 115, 18), bg_top)
     draw_left_rgb(im, 10, 3, 'Thành tích' if lang == 'vi' else 'Record', fill=(12, 46, 108), size=11)
-    # Bottom-left: 몬스터 (x=8..105, y=177..193)
     fill_solid_keep_alpha(im, (8, 177, 115, 193), bg_bot)
     draw_left_rgb(im, 10, 179, 'Quái vật' if lang == 'vi' else 'Monster', fill=(12, 46, 108), size=11)
-    # Bottom-mid: 협공배틀 (x=158..270, y=177..193)
     fill_solid_keep_alpha(im, (158, 177, 280, 193), bg_bot)
     draw_left_rgb(im, 162, 179, 'Hợp sức' if lang == 'vi' else 'Co-op Battle', fill=(12, 46, 108), size=11)
     return im
 
 
-def make_user_ctrl(reader: PackReader, entry: str, lang: str) -> Image.Image:
-    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
-    w, h = im.size
-    if entry == 'Game/UserCtrl':
-        # Top bubble headline (x=122..325, y=38..88): paint clean cyan-sky gradient matching grid
-        # Sample clean cyan from right edge of grid
-        for y in range(36, 92):
-            c = im.getpixel((332, y))[:3]
-            for x in range(118, 326):
-                im.putpixel((x, y), (*c, im.getpixel((x, y))[3]))
-        lines = ['Nhấn Ctrl để', 'dùng vật phẩm~'] if lang == 'vi' else ['Press Ctrl to', 'use an item~']
-        for i, ln in enumerate(lines):
-            draw_centered_rgb(im, (118, 38 + i * 24, 326, 62 + i * 24), ln,
-                              fill=(255, 224, 32), stroke_fill=(130, 32, 0), stroke_width=2,
-                              max_size=16, min_size=11, font_path=FONT_BLACK)
-        # Yellow pill right of [Ctrl] button: x=265..334, y=91..119
-        fill_solid_keep_alpha(im, (265, 93, 333, 117), (255, 226, 20))
-        draw_centered_rgb(im, (265, 92, 334, 118),
-                          'Dùng đồ' if lang == 'vi' else 'Use Item',
-                          fill=(155, 42, 0), max_size=12, min_size=9, font_path=FONT_BLACK)
+def make_mp_stage_main(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    # KR header geometry:
+    # - MP_Stage: '마이페이지' spans y=25..67, search box starts at x=238, left panel starts at y=104
+    # - MP_Stage_2: '마이페이지' spans y=25..67, search box starts at x=181, left panel starts at y=104
+    # - UP_Stage: '유저페이지' spans y=19..67, no search box, left panel starts at y=72!
+    # Clean header cyan (13, 223, 255) is untouched at sample_x=222 across y=14..78 on all 3 sprites!
+    if entry == 'MyInfo/UP_Stage':
+        title = 'TRANG NGƯỜI CHƠI' if lang == 'vi' else 'USER PAGE'
+        wipe_box, title_pos, max_sz, title_x2 = (18, 14, 220, 71), (24, 18), 21, 240
+    elif entry == 'MyInfo/MP_Stage_2':
+        title = 'TRANG CÁ NHÂN' if lang == 'vi' else 'MY PAGE'
+        wipe_box, title_pos, max_sz, title_x2 = (18, 14, 178, 78), (22, 19), 18 if lang == 'vi' else 21, 177
     else:
-        # UserCtrl2P (438x161): headline x=125..400, y=32..64
-        for y in range(30, 66):
-            c = im.getpixel((412, y))[:3]
-            for x in range(122, 405):
-                im.putpixel((x, y), (*c, im.getpixel((x, y))[3]))
-        headline = 'Nhấn Ctrl để dùng vật phẩm~' if lang == 'vi' else 'Press Ctrl to use an item~'
-        draw_centered_rgb(im, (122, 32, 405, 64), headline,
-                          fill=(255, 224, 32), stroke_fill=(130, 32, 0), stroke_width=2,
-                          max_size=16, min_size=11, font_path=FONT_BLACK)
-        # Left blue pill (1P): x=196..261, y=95..121
-        blue_c = im.getpixel((259, 108))[:3]
-        fill_solid_keep_alpha(im, (197, 96, 260, 120), blue_c)
-        draw_centered_rgb(im, (195, 95, 261, 121),
-                          'Dùng đồ' if lang == 'vi' else 'Use Item',
-                          fill=(255, 255, 255), stroke_fill=(10, 50, 120), stroke_width=1,
-                          max_size=11, min_size=8, font_path=FONT_BOLD)
-        # Right yellow pill (2P): x=278..350, y=95..121
-        fill_solid_keep_alpha(im, (279, 96, 350, 120), (255, 226, 20))
-        draw_centered_rgb(im, (278, 95, 350, 121),
-                          'Dùng đồ' if lang == 'vi' else 'Use Item',
-                          fill=(155, 42, 0), max_size=11, min_size=8, font_path=FONT_BLACK)
+        title = 'TRANG CÁ NHÂN' if lang == 'vi' else 'MY PAGE'
+        wipe_box, title_pos, max_sz, title_x2 = (18, 14, 234, 78), (26, 20), 22, 234
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    fill_hgrad_from_col(im, wipe_box, 222)
+    tx, ty = title_pos
+    draw_grad_text_rgb(im, (tx, ty, title_x2, min(63, wipe_box[3] - 4)), title,
+                       (255, 255, 255), (225, 248, 255), (0, 82, 168),
+                       stroke_width=2, max_size=max_sz, min_size=12, align='left',
+                       shadow=(1, 2, (0, 62, 138, 180)))
+    # Replace 루찌 label strictly inside (30, 313, 98, 329), keeping Lucci counter border (y >= 330) 100% intact!
+    bg_lucci = im.getpixel((108, 321))[:3]
+    fill_solid_keep_alpha(im, (30, 313, 98, 329), bg_lucci)
+    lucci_lbl = 'VÀNG' if lang == 'vi' else 'LUCCI'
+    draw_left_rgb(im, 33, 315, lucci_lbl, fill=(8, 44, 108), size=11, font_path=FONT_BLACK)
     return im
 
 
-def make_normal_bt01_1_vi(reader: PackReader) -> Image.Image:
-    # Base off KR (1019x186 = 8 cards: 7*127 + 130, wait let's check card widths dynamically!)
-    im = reader.load_i16('kr', 'fx', 'CustomMap/Normal_bt01_1')[0].copy()
-    # Let's read exact card frame rects from I16 header!
-    blob = reader.read_blob('kr', 'fx', 'CustomMap/Normal_bt01_1')
-    p = reader.i16.parse(blob)
-    import struct
-    rects = []
-    for fr in p['frames']:
-        vals = struct.unpack('<12i', fr)
-        rects.append((vals[4], vals[5], vals[6], vals[7]))
-    # Deduplicate rects in x order
-    uniq = sorted(set(rects), key=lambda r: r[0])
-    for idx, (x0, y0, x1, y1) in enumerate(uniq):
-        cw = x1 - x0
-        # Red/orange top pill (+CREATOR): y=y0+3..y0+18, x=x0+20..x1-20
-        pill_x0, pill_x1 = x0 + 20, x1 - 20
-        fill_hgrad_from_col(im, (pill_x0 + 6, y0 + 5, pill_x1 - 6, y0 + 16), pill_x0 + 4)
-        draw_centered_rgb(im, (pill_x0 + 2, y0 + 3, pill_x1 - 2, y0 + 18), '+SÁNG TẠO',
-                          fill=(255, 255, 255), stroke_fill=(150, 35, 0), stroke_width=1,
-                          max_size=10, min_size=8, font_path=FONT_BLACK)
-        # Main header bar (일반모드): y=y0+20..y0+46, x=x0+8..x1-8
-        fill_hgrad_from_col(im, (x0 + 10, y0 + 20, x1 - 10, y0 + 46), x0 + 8)
-        is_disabled = (idx == 2)
-        is_selected = (idx == 3)
-        if is_disabled:
-            fg, st = (145, 198, 236), (38, 110, 170)
-        elif is_selected:
-            fg, st = (255, 255, 255), (35, 118, 0)
-        else:
-            fg, st = (255, 255, 255), (12, 72, 148)
-        draw_centered_rgb(im, (x0 + 6, y0 + 19, x1 - 6, y0 + 43), 'CHẾ ĐỘ THƯỜNG',
-                          fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
-                          max_size=11, min_size=8, font_path=FONT_BLACK)
+def make_mp_quest(reader: PackReader, lang: str) -> Image.Image:
+    title = 'NHIỆM VỤ' if lang == 'vi' else 'QUESTS'
+    im = make_cyan_header_dialog(reader, 'FxDesktop', 'MyInfo/MP_Quest', title,
+                                 wipe_box=(18, 14, 220, 62), sample_x=265, title_pos=(24, 20), max_size=22)
+    px = im.load()
+    # Inside BnB 퀘스트 poster: keep 'BnB' (y=175..205) untouched and tile KR's repeating 'QUEST '
+    # dotted blue watermark from y-60 (exact 3x20px vertical watermark period!) onto 퀘스트 (x=145..265, y=206..248)!
+    for y in range(206, 248):
+        for x in range(145, 265):
+            # Only copy watermark from left/upper clean region x-80 (avoiding 'BnB' at x=165..245, y=175..205)
+            sx = 70 + ((x - 70) % 68)
+            sy = 132 + ((y - 132) % 40)
+            px[x, y] = (*px[sx, sy][:3], px[x, y][3])
+    poster_lbl = 'NHIỆM VỤ' if lang == 'vi' else 'QUEST'
+    draw_grad_text_rgb(im, (105, 207, 305, 246), poster_lbl,
+                       (255, 255, 255), (175, 230, 255), (6, 42, 112),
+                       stroke_width=2, max_size=24, min_size=16)
+
+    # Also localize the 10 faint '비어있음' empty-slot labels on the right panel (x=435..545) cleanly!
+    slot_lbl = 'TRỐNG' if lang == 'vi' else 'EMPTY'
+    # Detect the 10 dark-blue slot centers on x=490
+    in_slot = False
+    slot_ys = []
+    y_s = 0
+    for y in range(105, 505):
+        r, g, b, _ = px[440, y]
+        dark = (b > 110 and b < 185 and r < 20 and g < 90)
+        if dark and not in_slot:
+            in_slot = True
+            y_s = y
+        elif not dark and in_slot:
+            in_slot = False
+            if y - y_s >= 18:
+                slot_ys.append((y_s, y))
+    for sy0, sy1 in slot_ys:
+        fill_hgrad_from_col(im, (455, sy0 + 4, 535, sy1 - 4), 445)
+        draw_centered_rgb(im, (450, sy0 + 2, 540, sy1 - 2), slot_lbl,
+                          fill=(58, 128, 205), max_size=11, min_size=8, font_path=FONT_BOLD)
     return im
 
 
-def make_battle_bt01(reader: PackReader, lang: str):
-    imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Lobby/Battle_bt01')]
-    label = 'HỢP SỨC' if lang == 'vi' else 'CO-OP BATTLE'
-    # img[0]: 889x176 = 7 cards * 127px
+def make_mp_tab_myitem_2(reader: PackReader, lang: str):
+    imgs = [im.copy() for im in reader.load_i16('kr', 'FxDesktop', 'MyInfo/MP_Tab_MyItem_2')]
+    lbl = 'VẬT PHẨM' if lang == 'vi' else 'MY ITEMS'
+    # sub 0: 84x148 = 4x37 blue vertical tab
     im0 = imgs[0]
-    cw = im0.width // 7
-    for idx in range(7):
-        x0, x1 = idx * cw, (idx + 1) * cw
-        fill_hgrad_from_col(im0, (x0 + 12, 8, x1 - 12, 38), x0 + 9)
-        is_dis = (idx == 2)
-        fg = (145, 200, 238) if is_dis else (255, 255, 255)
-        st = (35, 110, 170) if is_dis else (10, 68, 145)
-        draw_centered_rgb(im0, (x0 + 8, 8, x1 - 8, 37), label,
-                          fill=fg, stroke_fill=st, stroke_width=2 if not is_dis else 1,
-                          max_size=13, min_size=9, font_path=FONT_BLACK)
-    # img[1]: 130x186 (pink selected card)
+    for i in range(4):
+        y0 = i * 37
+        fill_hgrad_from_col(im0, (7, y0 + 9, 77, y0 + 34), 6)
+        fg = (150, 198, 238) if i == 2 else (255, 255, 255)
+        st = (24, 65, 128) if i == 2 else (8, 48, 116)
+        draw_centered_rgb(im0, (5, y0 + 9, 79, y0 + 34), lbl,
+                          fill=fg, stroke_fill=st, stroke_width=1, max_size=11, min_size=8, font_path=FONT_BLACK)
+    # sub 1: 98x49 orange active tab
     im1 = imgs[1]
-    fill_hgrad_from_col(im1, (12, 8, im1.width - 12, 43), 9)
-    draw_centered_rgb(im1, (8, 8, im1.width - 8, 42), label,
-                      fill=(255, 255, 255), stroke_fill=(130, 0, 120), stroke_width=2,
-                      max_size=14, min_size=9, font_path=FONT_BLACK)
+    fill_hgrad_from_col(im1, (10, 12, 88, 41), 8)
+    draw_centered_rgb(im1, (8, 11, 90, 41), lbl,
+                      fill=(255, 255, 255), stroke_fill=(152, 52, 0), stroke_width=2,
+                      max_size=13, min_size=9, font_path=FONT_BLACK)
     return imgs
 
 
-def make_season2_badge(reader: PackReader, entry: str, lang: str) -> Image.Image:
-    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
-    w, h = im.size
-    n = h // 92
-    label = 'MÙA 2' if lang == 'vi' else 'SEASON 2'
-    for i in range(n):
-        y0 = i * 92
-        # Starburst 시즌2 sits near bottom y=y0+58..y0+84, x=14..w-14
-        # Draw a crisp comic ribbon badge over the Korean text area
-        rgb = im.convert('RGB')
-        ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
-        dr = ImageDraw.Draw(ov)
-        # Check if disabled frame (frame 2 in small badge is cyan-tinted)
-        is_cyan = (im.getpixel((w // 2, y0 + 20))[2] > 210 and im.getpixel((w // 2, y0 + 20))[0] < 90)
-        bg_pill = (28, 110, 185, 255) if is_cyan else (68, 22, 128, 255)
-        bd_pill = (150, 225, 255, 255) if is_cyan else (255, 215, 45, 255)
-        dr.rounded_rectangle([12, y0 + 60, w - 12, y0 + 83], radius=6, fill=bg_pill, outline=bd_pill, width=2)
-        merged = Image.alpha_composite(rgb.convert('RGBA'), ov)
-        r, g, b, _ = merged.split()
-        im = Image.merge('RGBA', (r, g, b, im.split()[3]))
-        fg = (195, 238, 255) if is_cyan else (255, 235, 65)
-        st = (15, 68, 128) if is_cyan else (55, 10, 105)
-        draw_centered_rgb(im, (14, y0 + 61, w - 14, y0 + 82), label,
-                          fill=fg, stroke_fill=st, stroke_width=2,
-                          max_size=13, min_size=9, font_path=FONT_BLACK)
-    return im
-
-
-def make_monster2_bt01_vi(reader: PackReader):
-    # Only img[1] (174x186, orange selected) says "QUÁI VẬT SEASON 2" instead of "QUÁI VẬT MÙA 2"!
-    imgs = [im.copy() for im in reader.load_i16('vi', 'FxStage', 'Lobby/Monster2_bt01')]
-    im1 = imgs[1]
-    # Repaint the "SEASON 2" text strip at bottom-mid (x=52..162, y=138..172) to match orange-brown banner
-    rgb = im1.convert('RGB')
-    ov = Image.new('RGBA', im1.size, (0, 0, 0, 0))
-    dr = ImageDraw.Draw(ov)
-    dr.rounded_rectangle([40, 129, 164, 174], radius=8, fill=(172, 68, 6, 255), outline=(255, 210, 70, 255), width=2)
-    merged = Image.alpha_composite(rgb.convert('RGBA'), ov)
-    r, g, b, _ = merged.split()
-    im1 = Image.merge('RGBA', (r, g, b, im1.split()[3]))
-    draw_centered_rgb(im1, (42, 132, 162, 151), 'QUÁI VẬT',
-                      fill=(255, 240, 195), stroke_fill=(90, 25, 0), stroke_width=1,
-                      max_size=11, min_size=8, font_path=FONT_BLACK)
-    draw_centered_rgb(im1, (42, 150, 162, 172), 'MÙA 2',
-                      fill=(255, 238, 60), stroke_fill=(110, 28, 0), stroke_width=2,
-                      max_size=15, min_size=10, font_path=FONT_BLACK)
-    imgs[1] = im1
-    return imgs
-
-
-def make_roominfo_card(reader: PackReader, entry: str, label: str):
-    imgs = [im.copy() for im in reader.load_i16('kr', 'FxMap', entry)]
-    for im in imgs:
-        w, h = im.size
-        n = h // 182
-        for i in range(n):
-            y0 = i * 182
-            # Detect selected green card vs disabled cyan vs normal blue
-            sample = im.getpixel((12, y0 + 20))[:3]
-            is_green = sample[1] > sample[2] + 30
-            is_disabled = (i == 2 and n == 5)
-            fill_hgrad_from_col(im, (14, y0 + 8, w - 14, y0 + 42), 10)
-            if is_disabled:
-                fg, st = (140, 196, 236), (35, 108, 168)
-            elif is_green:
-                fg, st = (255, 255, 255), (32, 115, 0)
-            else:
-                fg, st = (255, 255, 255), (12, 72, 148)
-            draw_centered_rgb(im, (10, y0 + 8, w - 10, y0 + 37), label,
-                              fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
-                              max_size=14, min_size=9, font_path=FONT_BLACK)
-    return imgs
-
-
-def make_login_server_btn(reader: PackReader, lang: str, entry: str, label: str) -> Image.Image:
-    # Start from existing VI/EN button (keeps checkbox icon & exact border!),
-    # and sample clean background column from LO_SerDre (never polluted by long HAPPY text!).
-    im = reader.load_i16(lang, 'FxDesktop', entry)[0].copy()
+# ==============================================================================
+# GROUP A11 — Login & Lobby Sprites
+# ==============================================================================
+def make_login_server_btn(reader: PackReader, entry: str, label: str) -> Image.Image:
+    # Load 100% clean KR for BOTH button and donor LO_SerDre*!
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
     dre_entry = 'LoginStage/LO_SerDre2P' if entry.endswith('2P') else 'LoginStage/LO_SerDre'
-    dre = reader.load_i16(lang, 'FxDesktop', dre_entry)[0]
+    dre = reader.load_i16('kr', 'FxDesktop', dre_entry)[0]
     w, h = im.size
     row_h = 24
     n = h // row_h
-    tx0, tx1 = 23, w - 3
+    tx0, tx1 = 22, w - 2
     px = im.load()
     dpx = dre.load()
     for i in range(n):
         y0 = i * row_h
-        # Map 4-row LO_SerHa states (0=normal,1=hover,2=sel,3=dis) to 5-row LO_SerDre states (0,1,3,4)
         dre_row = [0, 1, 3, 4][i] if n == 4 else i
         dy0 = dre_row * row_h
-        for ry in range(3, row_h - 3):
-            c = dpx[25, dy0 + ry]
+        for ry in range(2, row_h - 2):
+            c = dpx[23, dy0 + ry]
             for x in range(tx0, tx1):
                 px[x, y0 + ry] = (c[0], c[1], c[2], px[x, y0 + ry][3])
         is_disabled = (i == n - 1)
@@ -590,237 +1465,850 @@ def make_login_server_btn(reader: PackReader, lang: str, entry: str, label: str)
             fg, st = (178, 224, 255), (10, 42, 96)
         else:
             fg, st = (255, 255, 255), (8, 34, 92)
-        draw_centered_rgb(im, (tx0, y0 + 2, tx1, y0 + row_h - 2), label,
+        draw_centered_rgb(im, (tx0 + 1, y0 + 2, tx1 - 1, y0 + row_h - 2), label,
                           fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
                           max_size=12, min_size=10, font_path=FONT_BLACK)
     return im
 
 
-def make_char_tab(reader: PackReader, entry: str, label: str, small: bool) -> Image.Image:
-    im = reader.load_i16('vi', 'FxContents', entry)[0].copy()
-    w, h = im.size
-    n = 5
-    row_h = h // n
-    # States: 0=normal, 1=hover, 2=disabled, 3=selected (bright cyan), 4=pressed/alt
-    for i in range(n):
-        y0 = i * row_h
-        pad_x = 4 if small else 7
-        pad_y = 4 if small else 5
-        fill_hgrad_from_col(im, (pad_x, y0 + pad_y, w - pad_x, y0 + row_h - pad_y), pad_x - 1)
-        if i == 3:
-            # Bright cyan selected tab -> crisp dark navy text with light glow
-            fg, st, sw = (8, 42, 108), (220, 248, 255), 1
-        elif i == 2:
-            fg, st, sw = (155, 200, 238), (24, 62, 126), 1
-        else:
-            fg, st, sw = (255, 255, 255), (10, 42, 112), 1
-        draw_centered_rgb(im, (2, y0 + 2, w - 2, y0 + row_h - 2), label,
-                          fill=fg, stroke_fill=st, stroke_width=sw,
-                          max_size=10 if small else 13, min_size=7 if small else 9,
-                          font_path=FONT_BLACK if not small else FONT_BOLD)
+def make_login_table(reader: PackReader, name: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', f'LoginStage/{name}')[0].copy()
+    title = 'CHỌN MÁY CHỦ' if lang == 'vi' else 'SELECT SERVER'
+    pw = 'MẬT KHẨU' if lang == 'vi' else 'PASSWORD'
+    if name == 'LO_LogTable00':
+        hdr_box, hdr_sx = (166, 3, 290, 23), [160, 294]
+        id_box, pw_box, pill_sx = (137, 94, 222, 114), (137, 120, 222, 140), 136
+    else:
+        hdr_box, hdr_sx = (196, 3, 320, 23), [190, 324]
+        id_box, pw_box, pill_sx = (122, 94, 200, 114), (122, 120, 200, 140), 121
+    fill_hgrad_from_col(im, hdr_box, hdr_sx)
+    fill_hgrad_from_col(im, id_box, pill_sx)
+    fill_hgrad_from_col(im, pw_box, pill_sx)
+    draw_centered_rgb(im, hdr_box, title, fill=(255, 255, 255), stroke_fill=(172, 82, 0),
+                      stroke_width=1, max_size=12, min_size=9, font_path=FONT_BOLD)
+    draw_centered_rgb(im, id_box, 'ID', fill=(255, 255, 255), stroke_fill=(0, 56, 118),
+                      stroke_width=1, max_size=11, min_size=9, font_path=FONT_BOLD)
+    draw_centered_rgb(im, pw_box, pw, fill=(255, 255, 255), stroke_fill=(0, 56, 118),
+                      stroke_width=1, max_size=10, min_size=8, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_login_castage_vi(reader: PackReader) -> Image.Image:
+    # Load verified-clean VN LoginStage/CAStage base, erase the 4 middle blue button strips
+    # (x=181..619, y=553..591), and seamlessly reconstruct bottom-right x=650..800, y=548..600!
+    im = reader.load_jpg('vn', 'FxDesktop', 'LoginStage/CAStage').copy()
+    orig = im.copy()
+    px = im.load()
+    opx = orig.load()
+    y_top, y_bot = 553, 591
+    for y in range(y_top + 1, y_bot):
+        t = (y - y_top) / (y_bot - y_top)
+        for x in range(181, 619):
+            a = opx[x, y_top]
+            b = opx[x, y_bot]
+            px[x, y] = tuple(round(a[k] * (1.0 - t) + b[k] * t) for k in range(3))
+
+    # Bottom-right corner (x=650..800, y=547..600):
+    # - x=650..686 is smooth orange background (covers 'N' of 'Nexon' at x=658..668!)
+    # - x=686..800 has slanted bamboo stalks below the BOOM logo (BOOM logo ends at y=542,
+    #   so y=544..548 is 5 clean bamboo rows without the blue BOOM circle!):
+    #   sample subpixel bilinear from y=544..548 with exact 0.122 px/row slant + feathering!
+    def sample_bilinear(fx: float, fy: float):
+        x0 = max(0, min(798, int(fx)))
+        y0 = max(0, min(598, int(fy)))
+        tx, ty = fx - x0, fy - y0
+        p00, p10 = opx[x0, y0], opx[x0 + 1, y0]
+        p01, p11 = opx[x0, y0 + 1], opx[x0 + 1, y0 + 1]
+        return tuple(int(round(
+            p00[c] * (1 - tx) * (1 - ty) + p10[c] * tx * (1 - ty) +
+            p01[c] * (1 - tx) * ty + p11[c] * tx * ty
+        )) for c in range(3))
+
+    for y in range(547, 600):
+        vy_blend = min(1.0, (y - 546) / 4.0)
+        for x in range(650, 800):
+            hx_blend = min(1.0, (x - 649) / 8.0)
+            w_blend = vy_blend * hx_blend
+            if x < 684:
+                base_col = opx[646, y]
+                top_delta = tuple(opx[x, 546][c] - opx[646, 546][c] for c in range(3))
+                gen = tuple(max(0, min(255, base_col[c] + top_delta[c])) for c in range(3))
+            else:
+                # Average 3 clean bamboo rows (y=545..547) shifted along exact 0.122 stalk angle -> zero staircase!
+                acc = [0.0, 0.0, 0.0]
+                for sy in (545.0, 546.0, 547.0):
+                    sx = max(680.0, min(798.5, x - (y - sy) * 0.122))
+                    sc = sample_bilinear(sx, sy)
+                    for c in range(3):
+                        acc[c] += sc[c]
+                gen = tuple(int(round(acc[c] / 3.0)) for c in range(3))
+                if x < 692:
+                    t_seam = (x - 684) / 8.0
+                    org_col = opx[646, y]
+                    gen = tuple(int(round(org_col[c] * (1 - t_seam) + gen[c] * t_seam)) for c in range(3))
+            cur = px[x, y]
+            px[x, y] = tuple(int(round(cur[c] * (1 - w_blend) + gen[c] * w_blend)) for c in range(3))
     return im
 
 
 def make_lobby_castage_vi(reader: PackReader, entry: str) -> Image.Image:
     im = reader.load_jpg('kr', 'FxStage', entry).copy()
-    # 1. Replace 레벨 at bottom-left (x=28..92, y=174..195) on solid blue ~(4, 107, 200)
+    # 1. CẤP ĐỘ: stop strictly at y=192 so y>=193 top border stays 100% intact!
     bg_lvl = im.getpixel((24, 184))
-    fill_solid_keep_alpha(im, (28, 175, 96, 195), bg_lvl)
-    draw_left_rgb(im, 32, 178, 'CẤP ĐỘ', fill=(8, 42, 104), size=11, font_path=FONT_BLACK)
-    # 2. For CAStage & CAStage_Ladder, also replace 대전 모드 and 몬스터 모드 top tabs!
+    fill_solid_keep_alpha(im, (28, 175, 96, 192), bg_lvl)
+    draw_left_rgb(im, 31, 176, 'CẤP ĐỘ', fill=(8, 42, 104), size=11, font_path=FONT_BLACK)
+    # 2. Top mode tabs on CAStage & CAStage_Ladder: sample EACH tab separately inside rounded shoulders!
     if entry != 'Lobby/CAStageRenew':
-        bg_tab = im.getpixel((265, 58))
-        # Left tab: 대전 모드 (x=275..375, y=44..66)
-        fill_solid_keep_alpha(im, (268, 44, 386, 66), bg_tab)
-        draw_centered_rgb(im, (268, 44, 386, 66), 'CHẾ ĐỘ ĐẤU',
+        bg_left = im.getpixel((274, 56))
+        bg_right = im.getpixel((464, 56))
+        fill_solid_keep_alpha(im, (272, 46, 356, 65), bg_left)
+        draw_centered_rgb(im, (270, 45, 358, 65), 'CHẾ ĐỘ ĐẤU',
                           fill=(255, 235, 45), stroke_fill=(10, 52, 120), stroke_width=2,
                           max_size=12, min_size=9, font_path=FONT_BLACK)
-        # Right tab: 몬스터 모드 (x=460..570, y=44..66)
-        fill_solid_keep_alpha(im, (455, 44, 578, 66), bg_tab)
-        draw_centered_rgb(im, (455, 44, 578, 66), 'QUÁI VẬT',
+        fill_solid_keep_alpha(im, (462, 46, 560, 65), bg_right)
+        draw_centered_rgb(im, (460, 45, 562, 65), 'QUÁI VẬT',
                           fill=(255, 235, 45), stroke_fill=(10, 52, 120), stroke_width=2,
                           max_size=12, min_size=9, font_path=FONT_BLACK)
     return im
 
 
-def make_login_castage_vi(reader: PackReader) -> Image.Image:
-    im = reader.load_jpg('vi', 'FxDesktop', 'LoginStage/CAStage').copy()
-    # Smoothly extend the vertical/slightly-slanted bamboo stalks from clean scanline y=549 downward
+def make_lobby_striped_cta(reader: PackReader, pack: str, entry: str, label: str) -> Image.Image:
+    """Rebuild 9-frame 61px orange diagonal-striped CTA button by tiling KR's exact P=10 stripe period."""
+    im = reader.load_i16('kr', pack, entry)[0].copy()
+    donor = reader.lobby_stripe_donor()
     px = im.load()
-    src_row = [px[x, 549] for x in range(800)]
-    for y in range(550, 600):
-        shift = int((y - 549) * 0.12)
-        for x in range(668, 800):
-            sx = max(660, min(799, x - shift))
-            px[x, y] = src_row[sx]
+    dpx = donor.load()
+    w, h = im.size
+    n = h // 61
+    # In donor LB_Bt_T_CreateRenew (134x549), x=13..20 (mods 3..9,0) and x=111..112? Wait:
+    # Check clean donor columns: x=13..20 gives mods 3,4,5,6,7,8,9,0 and x=114..120 gives mods 4..0,
+    # while at x=13..20 & y-shifted (x+1, y+1) gives mod 1 and (x+2, y+2) gives mod 2!
+    # Even simpler: on donor row y, x in [13..20] covers 8 phases and x in [111, 112] is right of '기' (방만들기 ends at x=110)!
+    for f in range(n):
+        y0 = f * 61
+        for ry in range(13, 47):
+            yy = y0 + ry
+            # Build exact 10-phase palette for scanline yy from untouched wings of donor
+            phase_rgb = {}
+            for sx in (13, 14, 15, 16, 17, 18, 19, 20, 119, 120, 118, 117, 116, 115, 114):
+                m = sx % 10
+                if m not in phase_rgb:
+                    phase_rgb[m] = dpx[sx, yy][:3]
+            # Fill remaining mods (1, 2) via exact 45° stripe relation (x, y) ~ (x-1, y-1) adjusted by 1px vertical step
+            for m in (1, 2):
+                if m not in phase_rgb:
+                    prev_y = max(y0 + 13, yy - 1)
+                    ref_cur = dpx[16, yy][:3]
+                    ref_prev = dpx[16, prev_y][:3]
+                    src_x = 20 if m == 1 else 21
+                    if m == 2:
+                        prev_y2 = max(y0 + 13, yy - 2)
+                        ref_prev2 = dpx[16, prev_y2][:3]
+                        base_c = dpx[20, prev_y2][:3]
+                        phase_rgb[m] = tuple(max(0, min(255, base_c[c] + ref_cur[c] - ref_prev2[c])) for c in range(3))
+                    else:
+                        base_c = dpx[20, prev_y][:3]
+                        phase_rgb[m] = tuple(max(0, min(255, base_c[c] + ref_cur[c] - ref_prev[c])) for c in range(3))
+            for xx in range(13, w - 13):
+                c = phase_rgb[xx % 10]
+                px[xx, yy] = (*c, px[xx, yy][3])
+
+        is_disabled = (f == 2)
+        if is_disabled:
+            draw_centered_rgb(im, (10, y0 + 13, w - 10, y0 + 47), label,
+                              fill=(242, 212, 145), stroke_fill=(165, 95, 22), stroke_width=2,
+                              max_size=16, min_size=11, font_path=FONT_BLACK)
+        else:
+            draw_grad_text_rgb(im, (10, y0 + 13, w - 10, y0 + 47), label,
+                               (255, 255, 255), (255, 240, 175), (168, 52, 0),
+                               stroke_width=2, max_size=16, min_size=11)
     return im
 
 
-def make_prepare_castage_en(reader: PackReader) -> Image.Image:
-    im = reader.load_jpg('kr', 'FxMap', 'Prepare/CAStage').copy()
-    # Sample exact background blue at right panel
-    bg = im.getpixel((650, 52))
-    # 캐릭터선택 (x=490..595, y=46..64)
-    fill_solid_keep_alpha(im, (490, 46, 610, 64), bg)
-    draw_left_rgb(im, 494, 48, 'CHARACTER', fill=(8, 42, 108), size=11, font_path=FONT_BLACK)
-    # 팀선택 (x=490..570, y=268..286)
-    fill_solid_keep_alpha(im, (490, 268, 595, 286), bg)
-    draw_left_rgb(im, 494, 270, 'TEAM', fill=(8, 42, 108), size=11, font_path=FONT_BLACK)
-    # 맵 (x=490..540, y=336..354)
-    fill_solid_keep_alpha(im, (490, 336, 560, 354), bg)
-    draw_left_rgb(im, 494, 338, 'MAP', fill=(8, 42, 108), size=11, font_path=FONT_BLACK)
-    # 자동 준비 (bottom-right box x=712..748, y=496..526)
-    bg_auto = im.getpixel((716, 496))
-    fill_solid_keep_alpha(im, (713, 497, 747, 525), bg_auto)
-    draw_centered_rgb(im, (712, 497, 748, 511), 'AUTO', fill=(165, 225, 255), max_size=9, min_size=7, font_path=FONT_BOLD)
-    draw_centered_rgb(im, (712, 510, 748, 524), 'READY', fill=(165, 225, 255), max_size=9, min_size=7, font_path=FONT_BOLD)
+# ==============================================================================
+# GROUP A12 — Pack Dialogs ('Dlg_TLShop_Bg*', 'DlgEmailIDBt_Make', 'BtMyPage', 'Quest_2009_12_17_BT')
+# ==============================================================================
+def make_tlshop_bg(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', entry)[0].copy()
+    orig = im.copy()
+    px = im.load()
+    opx = orig.load()
+    is_pc = entry.endswith('PCRoom')
+
+    # 1. Cleanly erase giant '시간의 상점' (x=14..262, y=0..85) with ZERO rectangular step:
+    # - Keep green gear at x >= 244 (where G > R + 5) & blue gear (B > R + 25) 100% intact!
+    # - For y = 0..48: transparent sky -> (0, 0, 0, 0).
+    # - For y = 49..84:
+    #   * x = 14..24 is outer left vertical metal rim -> copy opx[x, 85] for y >= 55 (and opx[158, y] for top bevel y=49..54)
+    #   * x = 25..29 at y = 74..84 is top-left rounded corner of inner orange frame -> mirror clean top-right orange corner x = 470 - (x - 25)!
+    #   * x = 26..262 uses KR's untouched column x=158 row-for-row (grey metal bar y=49..74 + orange frame y=75..84)!
+    for y in range(0, 49):
+        for x in range(14, 263):
+            r, g, b, a = opx[x, y]
+            if not (a > 0 and ((x >= 246 and g >= 40 and g > r + 8) or b > r + 25)):
+                px[x, y] = (0, 0, 0, 0)
+    for y in range(49, 85):
+        c_mid = opx[158, y]
+        for x in range(14, 263):
+            r, g, b, a = opx[x, y]
+            if a > 0 and ((x >= 246 and y < 75 and g >= 40 and g > r + 8) or b > r + 25):
+                continue
+            if x <= 24:
+                px[x, y] = c_mid if y <= 54 else opx[x, 85]
+            elif x <= 29 and y >= 74:
+                px[x, y] = opx[470 - (x - 25), y]
+            else:
+                px[x, y] = c_mid
+
+    # Render comic orange-gold banner title spanning sky + metal bar + resting near orange frame (just like KR!)
+    title = 'CỬA HÀNG THỜI GIAN' if lang == 'vi' else 'TIME SHOP'
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    odr = ImageDraw.Draw(ov)
+    tf = fit_font(title, 232, 48, max_size=30 if lang == 'en' else 21, min_size=14,
+                  font_path=FONT_BLACK, stroke_width=3)
+    tbb = odr.textbbox((0, 0), title, font=tf, stroke_width=3)
+    tx = 26 - tbb[0]
+    ty = 26 + (48 - (tbb[3] - tbb[1])) // 2 - tbb[1]
+    odr.text((tx + 1, ty + 2), title, font=tf, fill=(45, 18, 0, 255), stroke_width=3, stroke_fill=(45, 18, 0, 255))
+    odr.text((tx, ty), title, font=tf, fill=(255, 228, 45, 255), stroke_width=3, stroke_fill=(92, 28, 0, 255))
+    # Add vertical gold->orange fill gradient inside title glyphs
+    tmask = Image.new('L', im.size, 0)
+    ImageDraw.Draw(tmask).text((tx, ty), title, font=tf, fill=255)
+    mbb = tmask.getbbox()
+    if mbb:
+        gh = max(1, mbb[3] - mbb[1] - 1)
+        tgrad = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        tgdr = ImageDraw.Draw(tgrad)
+        for yy in range(mbb[1], mbb[3]):
+            t = (yy - mbb[1]) / gh
+            col = (255, int(238 * (1 - t) + 145 * t), int(55 * (1 - t) + 8 * t), 255)
+            tgdr.line([(mbb[0], yy), (mbb[2], yy)], fill=col)
+        ov.paste(tgrad, (0, 0), tmask)
+    # Quantize overlay alpha to strict binary {0, 255} so '24' I16 encodes cleanly!
+    opx_ov = ov.load()
+    for y in range(82):
+        for x in range(14, 263):
+            r, g, b, a = opx_ov[x, y]
+            if a >= 110:
+                px[x, y] = (r, g, b, 255)
+
+    # 2. Dark charcoal timer text right of '888' (y=90..121):
+    #    Sample KR's untouched charcoal column x=330 row-for-row so ZERO '분' or gray band ever appears!
+    if is_pc:
+        # Keep [PC ...] tan badge (starts at x=183) 100% untouched!
+        fill_hgrad_from_col(im, (113, 90, 181, 121), 330)
+        t_lbl = 'phút làm mới' if lang == 'vi' else 'min refresh'
+        draw_centered_rgb(im, (114, 92, 181, 119), t_lbl,
+                          fill=(235, 238, 242), max_size=9, min_size=7, font_path=FONT_CONDENSED, align='left')
+    else:
+        fill_hgrad_from_col(im, (113, 90, 325, 121), 330)
+        t_lbl = 'phút nữa đổi đồ mới.' if lang == 'vi' else 'min until new items.'
+        draw_centered_rgb(im, (116, 92, 325, 119), t_lbl,
+                          fill=(235, 238, 242), max_size=11, min_size=8, font_path=FONT_BOLD, align='left')
+
+    # 3. Yellow refresh button (button spans x=338..460, y=91..120; hourglass icon ends at x=369;
+    #    sample clean interior yellow gradient at x=448 so borders stay 100% intact!)
+    fill_hgrad_from_col(im, (372, 93, 453, 119), 448)
+    draw_centered_rgb(im, (373, 92, 455, 119),
+                      'LÀM MỚI' if lang == 'vi' else 'REFRESH',
+                      fill=(255, 255, 255), stroke_fill=(165, 68, 0), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+
+    # 4. Two small cyan preview buttons: (486..557) & (563..633), y=323..341
+    fill_hgrad_from_col(im, (490, 325, 554, 340), 489)
+    draw_centered_rgb(im, (488, 324, 556, 340),
+                      'MẶC ĐỊNH' if lang == 'vi' else 'RESTORE',
+                      fill=(255, 255, 255), stroke_fill=(8, 52, 122), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_BOLD)
+    fill_hgrad_from_col(im, (567, 325, 630, 340), 566)
+    draw_centered_rgb(im, (565, 324, 632, 340),
+                      'ẨN HẾT' if lang == 'vi' else 'HIDE ALL',
+                      fill=(255, 255, 255), stroke_fill=(8, 52, 122), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_BOLD)
+
+    # 5. Orange buy button: x=542..630, y=362..406
+    fill_hgrad_from_col(im, (548, 368, 625, 401), 546)
+    draw_grad_text_rgb(im, (545, 366, 628, 402),
+                       'MUA NGAY' if lang == 'vi' else 'BUY NOW',
+                       (255, 255, 255), (255, 240, 185), (162, 55, 0),
+                       stroke_width=2, max_size=13, min_size=9)
+
+    # 6. Bottom gray footer bar: y=425..444
+    fill_hgrad_from_col(im, (45, 425, 630, 444), 50)
+    footer = ('Xem tỷ lệ tại Trang chủ > Từ điển > Vật phẩm > Vật phẩm xác suất.'
+              if lang == 'vi' else
+              'Check odds at Official Website > Encyclopedia > Items > Probability Items.')
+    draw_centered_rgb(im, (45, 425, 630, 444), footer,
+                      fill=(42, 48, 56), max_size=10, min_size=8, font_path=FONT_BOLD)
     return im
 
 
-def make_en_custommap_sprites(reader: PackReader, out_root: Path):
-    # 1. Btn_confirm (102x150 = 5x30)
-    for entry, lbl in (('CustomMap/Btn_confirm', 'APPLY'), ('CustomMap/Btn_popup_save', 'SAVE')):
-        im = reader.load_i16('kr', 'fx', entry)[0].copy()
-        for i in range(5):
-            y0 = i * 30
-            fill_hgrad_from_col(im, (12, y0 + 5, 90, y0 + 25), 9)
-            fg = (150, 196, 235) if i == 2 else (255, 255, 255)
-            st = (24, 66, 130) if i == 2 else (10, 48, 118)
-            draw_centered_rgb(im, (10, y0 + 3, 92, y0 + 27), lbl,
-                              fill=fg, stroke_fill=st, stroke_width=2 if i != 2 else 1,
-                              max_size=13, min_size=9, font_path=FONT_BLACK)
-        save_i16_imgs(out_root, 'en', 'fx', entry, [im])
+def make_quest_2009_bt(reader: PackReader, lang: str):
+    imgs = [im.copy() for im in reader.load_i16('kr', 'FxDesktop', 'Quest/Quest_2009_12_17_BT')]
+    lbl = 'XONG\nNHIỆM VỤ!' if lang == 'vi' else 'MISSION\nCLEAR!'
+    # sub 0: 118x224 = 4 rows x 56px curved green leaf button (keep leaf border & binary alpha 100% intact!)
+    im0 = imgs[0]
+    for i in range(4):
+        y0 = i * 56
+        fill_hgrad_from_col(im0, (16, y0 + 13, 102, y0 + 43), 15)
+        if i == 1:
+            fg, st = (205, 232, 165), (48, 82, 18)
+        else:
+            fg, st = (255, 252, 195), (42, 86, 8)
+        draw_centered_rgb(im0, (14, y0 + 11, 104, y0 + 45), lbl,
+                          fill=fg, stroke_fill=st, stroke_width=2 if i != 1 else 1,
+                          max_size=11, min_size=8, font_path=FONT_BLACK)
+    # sub 1: 98x49 disabled brown leaf button
+    im1 = imgs[1]
+    fill_hgrad_from_col(im1, (14, 11, 84, 38), 13)
+    draw_centered_rgb(im1, (12, 9, 86, 40), lbl,
+                      fill=(195, 178, 145), stroke_fill=(78, 58, 32), stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_BOLD)
+    return imgs
 
-    # 2. Btn_ViewBrick_on (82x88 = 4x22)
-    im = reader.load_i16('kr', 'fx', 'CustomMap/Btn_ViewBrick_on')[0].copy()
+
+# ==============================================================================
+# GROUP B — Headers, 9 Folder Tabs, CustomMap/GlobalUI Buttons & S_Cha* Banners
+# ==============================================================================
+def make_folder_tab_97x209(reader: PackReader, pack: str, entry: str, label: str) -> Image.Image:
+    im = reader.load_i16('kr', pack, entry)[0].copy()
+    rects = reader.frame_rects(pack, entry, 0)
+    for i, (x0, y0, x1, y1) in enumerate(rects):
+        # Wipe strictly inside flat/gradient tab body using exact I16 frame y0..y1!
+        fill_hgrad_from_col(im, (6, y0 + 7, 91, y1 - 5), 5)
+        if i == 1:
+            # Inactive recessed dark-blue tab
+            fg, st, sw = (155, 208, 248), (12, 52, 118), 1
+        elif i == 2:
+            fg, st, sw = (145, 195, 236), (22, 62, 126), 1
+        else:
+            fg, st, sw = (255, 255, 255), (8, 48, 118), 1
+        draw_centered_rgb(im, (5, y0 + 6, 92, y1 - 4), label,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_sandbox_bg(reader: PackReader, lang: str) -> Image.Image:
+    im = make_cyan_header_dialog(
+        reader, 'FxContents', 'SandBox/DlgSandBox_Bg',
+        'CÀI ĐẶT MAP' if lang == 'vi' else 'MAP SETUP',
+        wipe_box=(18, 12, 220, 55), sample_x=265, title_pos=(26, 17), max_size=21,
+    )
+    # Top-right custom wrench checkbox button (keep wrench icon at x=446..462 intact!)
+    fill_hgrad_from_col(im, (463, 77, 557, 98), 558)
+    draw_centered_rgb(im, (463, 77, 557, 98),
+                      'ÁP DỤNG CUSTOM' if lang == 'vi' else 'APPLY CUSTOM',
+                      fill=(225, 246, 255), stroke_fill=(8, 52, 122), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+S_CHA_SPECS = (
+    ('S_Cha00', 'NHANH NHẨU', 'Chàng trai nghĩa hiệp!', 'DAO', 'A just and loyal hero!'),
+    ('S_Cha01', 'MẬT NGỌT', 'Cô nàng nhút nhát đáng yêu!', 'DIZ', 'A shy little cutie!'),
+    ('S_Cha02', 'ĐẦU ĐINH', 'Chàng trai sành điệu!', 'MOSS', 'A stylish city guy!'),
+    ('S_Cha03', 'MỌT SÁCH', 'Cậu bé mê sách thông minh!', 'MELVIN', 'A clever bookworm!'),
+    ('S_Cha04', 'MẮT XANH', 'Cô gái nghĩa tình!', 'EVIE', 'A loyal friend!'),
+    ('S_Cha05', 'KHÒ KHÒ', 'Bé cưng lạc quan!', 'BOZ', 'An upbeat cutie!'),
+    ('S_Cha06', 'BÉ BỎNG', 'Em út đáng yêu!', 'IKE', 'The adorable youngest!'),
+    ('S_Cha07', 'THỊT MỠ', 'Anh chàng mập nhưng dũng cảm!', 'PLUNK', 'A big guy with big courage!'),
+    ('S_Cha08', 'THIÊN SỨ', 'Nữ thần huyền bí!', 'SUE', 'A mysterious goddess!'),
+    ('S_Cha09', 'TÍ ĐIỆU', 'Chàng trai thông minh, cuốn hút!', 'HOOU', 'A clever charmer!'),
+    ('S_Cha10', 'MẮT BIẾC', 'Quý cô sành điệu, lộng lẫy!', 'POSH EVIE', 'A stylish, glamorous lady!'),
+    ('S_Cha11', 'TÍ BẢNH', 'Cậu ấm ngầu hết cỡ!', 'POSH PLUNK', 'Cool kid with it all!'),
+    ('S_Cha13', 'TIA CHỚP', 'Chàng trai nhanh nhẹn, rực lửa!', 'POSH DAO', 'A quick, fiery hero!'),
+    ('S_Cha14', 'TÍ TÁCH', 'Cô nàng siêu đáng yêu!', 'POSH MELVIN', 'An extra-cute firecracker!'),
+    ('S_Cha15', 'ĐINH ỐC', 'Kỹ sư đáng yêu!', 'POSH MOSS', 'An adorable engineer!'),
+    ('S_Cha16', 'TAI THÍNH', 'Cô nàng lanh lợi, tai vểnh!', 'POSH DIZ', 'A lively girl with perked-up ears!'),
+    ('S_Cha17', 'SIÊU MẮT BIẾC', 'Siêu nữ hoàng lộng lẫy hơn!', 'SUPER POSH EVIE', 'An even flashier superwoman!'),
+    ('S_Cha18', 'SIÊU THIÊN SỨ', 'Nữ thần siêu phàm, sức mạnh Pha lê!', 'SUPER SUE', 'Powered by Sue Crystal!'),
+    ('S_Cha19', 'SIÊU BÉ BỎNG', 'Siêu em út oai phong!', 'SUPER IKE', 'Noble Super rookie!'),
+    ('S_Cha20', 'SIÊU KHÒ KHÒ', 'Siêu bé cưng nhanh nhẹn!', 'SUPER BOZ', 'Swift Super cutie!'),
+    ('S_Cha23', 'ÁNH SAO', 'Mỹ nam huyền bí!', 'RAY', 'Mysterious pretty boy!'),
+    ('S_Cha24', 'SIÊU TÍ ĐIỆU', 'Mang sức mạnh anh hùng bóng tối!', 'SUPER HOOU', 'Powered by a dark hero!'),
+    ('S_Cha26', 'KIÊU SA', 'Cô nàng quyến rũ kiêu kỳ!', 'LUCY', 'Chic and charming!'),
+    ('S_Cha27', 'SIÊU ÁNH SAO', 'Siêu sao hoàn hảo như đá quý!', 'SUPER RAY', 'A Super Star, perfect as a gem!'),
+    ('S_Cha28', 'SIÊU KIÊU SA', 'Nàng thời trang đầy bí ẩn!', 'SUPER LUCY', 'A fashionista full of mystery!'),
+    ('S_Cha29', 'SIÊU TÍ TÁCH', 'Hôm nay cũng đáng yêu quá!', 'SUPER POSH MELVIN', 'So cute today!'),
+    ('S_ChaRandom', 'NGẪU NHIÊN', 'Chọn ngẫu nhiên!', 'RANDOM', 'Choose at random!'),
+)
+
+
+def make_btn_guide(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'CustomMap/Btn_Guide')[0].copy()
+    px = im.load()
+    lbl = 'XEM CHI TIẾT' if lang == 'vi' else 'MORE DETAILS'
+    # Each 22px row is a flat torn-paper strip; sample exact flat paper color at (10, y0+11)
+    # and overwrite only interior non-border pixels (keeping outer dark torn edge & alpha intact!)
+    fg_cols = ((35, 22, 5), (250, 248, 232), (35, 35, 32), (35, 22, 5))
     for i in range(4):
         y0 = i * 22
-        fill_hgrad_from_col(im, (22, y0 + 3, 78, y0 + 19), 79)
-        draw_centered_rgb(im, (21, y0 + 2, 79, y0 + 20), 'BRICKS',
-                          fill=(14, 46, 112), max_size=10, min_size=8, font_path=FONT_BLACK)
-    save_i16_imgs(out_root, 'en', 'fx', 'CustomMap/Btn_ViewBrick_on', [im])
+        paper = px[10, y0 + 11][:3]
+        for y in range(y0 + 3, y0 + 19):
+            for x in range(12, 128):
+                r, g, b, a = px[x, y]
+                if a > 0 and not (r < 45 and g < 45 and b < 45 and (y <= y0 + 4 or y >= y0 + 17)):
+                    px[x, y] = (*paper, a)
+        draw_centered_rgb(im, (10, y0 + 3, 126, y0 + 19), lbl,
+                          fill=fg_cols[i], max_size=10, min_size=8, font_path=FONT_BLACK)
+    return im
 
-    # 3. Popup_Save_cut (315x495)
-    im = reader.load_i16('kr', 'fx', 'CustomMap/Popup_Save_cut')[0].copy()
-    bg = im.getpixel((250, 28))[:3]
-    fill_solid_keep_alpha(im, (16, 10, 180, 48), bg)
-    draw_left_rgb(im, 28, 14, 'Save Map', fill=(255, 255, 255), size=22, font_path=FONT_BLACK,
-                  stroke_fill=(0, 88, 175), stroke_width=2)
-    save_i16_imgs(out_root, 'en', 'fx', 'CustomMap/Popup_Save_cut', [im])
+
+def make_s_cha_banner(reader: PackReader, name: str, title: str, subtitle: str) -> Image.Image:
+    """Rebuild 279x51 character banner cleanly from KR across all 27 S_Cha* banners."""
+    im = reader.load_i16('kr', 'FxContents', f'CharacterSelect/{name}')[0].copy()
+    orig = im.copy()
+    px = im.load()
+    opx = orig.load()
+
+    # 1. On Super banners whose Korean subtitle reaches x=78..148 over the portrait hair/shoulder/dark strip
+    # (S_Cha18 '크리스탈의...' starts at x=80; S_Cha28 '신비로움...' starts at x=80; S_Cha24, S_Cha27),
+    # surgically remove ALL bright/tinted subtitle ink + dark outline in x=76..150, y=31..46 via vertical interpolation!
+    if name in ('S_Cha18', 'S_Cha24', 'S_Cha27', 'S_Cha28'):
+        ink_pts = set()
+        for y in range(32, 46):
+            for x in range(77, 150):
+                r, g, b, _ = opx[x, y]
+                # Subtitle fill can be white, lime-yellow (198,242,0) with royal-blue outline on S_Cha18,
+                # light cyan-mint (S_Cha27), or light lavender (S_Cha28)
+                is_lime_kw = (name == 'S_Cha18' and g >= 175 and r >= 130 and b < 70)
+                is_bright_glyph = is_lime_kw or (max(r, g, b) >= 175 and (r + g + b) >= 430)
+                if is_bright_glyph:
+                    has_dark_outline = is_lime_kw or any(
+                        opx[x + dx, y + dy][0] < 68 and opx[x + dx, y + dy][1] < 68 and opx[x + dx, y + dy][2] < 92
+                        for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)
+                    )
+                    if has_dark_outline:
+                        for dy2 in (-2, -1, 0, 1, 2):
+                            for dx2 in (-2, -1, 0, 1, 2):
+                                nx, ny = x + dx2, y + dy2
+                                if 75 <= nx < 152 and 31 <= ny <= 46:
+                                    ink_pts.add((nx, ny))
+        for x, y in sorted(ink_pts):
+            yu = y - 1
+            while yu > 26 and (x, yu) in ink_pts:
+                yu -= 1
+            yd = y + 1
+            while yd < 48 and (x, yd) in ink_pts:
+                yd += 1
+            t = (y - yu) / max(1, yd - yu)
+            cu, cd = opx[x, yu][:3], opx[x, yd][:3]
+            c = tuple(int(round(cu[i] * (1 - t) + cd[i] * t)) for i in range(3))
+            px[x, y] = (*c, px[x, y][3])
+
+    # 2. Choose clean untouched background donor window for each banner (avoiding wings, wrenches & '럭셔리'!)
+    donor_map = {
+        'S_Cha08': (196, 214, 6, 27),   # Right of Sue's wing (wing ends at x=158, '수' starts at x=232)
+        'S_Cha10': (120, 138, 6, 27),   # Left of '럭셔리마리드' (starts at x=140)
+        'S_Cha11': (122, 152, 30, 45),  # Clean dark-green below star & left of '멋있는 엄친아!' (starts at x=162)
+        'S_Cha13': (120, 148, 6, 27),   # Left of '럭셔리다오' (starts at x=152)
+        'S_Cha15': (100, 114, 6, 17),   # Pure yellow-green above Moss's wrench & left of speed lines
+    }
+    donor_x0, donor_x1, dy0, dy1 = donor_map.get(name, (147, 166, 6, 27))
+    max_p = max(6, min(18, donor_x1 - donor_x0 - 2))
+    best_p = min(12, max_p)
+    best_err = 1e9
+    for p in range(6, max_p + 1):
+        diffs = [
+            max(abs(opx[x, y][c] - opx[x + p, y][c]) for c in range(3))
+            for y in range(dy0, dy1) for x in range(donor_x0, donor_x1 - p)
+        ]
+        if diffs:
+            avg = sum(diffs) / len(diffs)
+            if avg < best_err:
+                best_err = avg
+                best_p = p
+
+    title_start_map = {
+        'S_Cha10': 138,
+        'S_Cha11': 150,
+        'S_Cha13': 150,
+        'S_Cha15': 156,
+        'S_Cha16': 156,
+    }
+    sub_start_map = {
+        'S_Cha07': 112,  # '뚱뚱하지만...' starts at x=114
+        'S_Cha10': 136,
+        'S_Cha14': 113,  # '귀여움이...' starts at x=115
+        'S_Cha16': 112,  # '귀를 쫑긋...' starts at x=114
+        'S_Cha17': 120,
+        'S_Cha18': 116,
+        'S_Cha24': 120,
+        'S_Cha27': 116,
+        'S_Cha28': 126,
+    }
+    title_start_x = title_start_map.get(name, 164)
+    sub_start_x = sub_start_map.get(name, 146)
+    src_h = max(1, dy1 - dy0)
+    for y in range(5, 48):
+        start_x = sub_start_x if y >= 30 else title_start_x
+        for x in range(start_x, 274):
+            if y <= 13 and x >= 264:
+                continue
+            sx = donor_x0 + ((x - donor_x0) % best_p)
+            sy = y if (y < 29 and dy1 >= 27) else (dy0 + ((y - dy0) % src_h))
+            src_c = opx[sx, sy][:3]
+            edge_c = opx[275, min(46, max(5, y))][:3]
+            t = max(0.0, min(1.0, (x - 154) / 120.0)) * 0.32
+            c = tuple(max(0, min(255, int(round(src_c[i] * (1 - t) + edge_c[i] * t)))) for i in range(3))
+            if x < start_x + 5:
+                w_s = (x - start_x + 1) / 5.0
+                c = tuple(int(round(px[x, y][i] * (1 - w_s) + c[i] * w_s)) for i in range(3))
+            px[x, y] = (*c, px[x, y][3])
+
+    theme = opx[donor_x0 + 2, dy0 + 4][:3]
+    st_col = (max(0, theme[0] // 3), max(0, theme[1] // 3), max(0, theme[2] // 3))
+    draw_grad_text_rgb(im, (140, 5, 270, 29), title,
+                       (255, 250, 125), (255, 198, 28), st_col,
+                       stroke_width=2, max_size=17, min_size=11, align='right',
+                       shadow=(1, 1, (15, 15, 25, 200)))
+    # Keep subtitle strictly in x=136..271 so it stays clean of portraits!
+    draw_centered_rgb(im, (136, 29, 271, 47), subtitle,
+                      fill=(255, 255, 255), stroke_fill=st_col, stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_CONDENSED, align='right')
+    return im
 
 
 def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, vn_root: Path = None,
               preview_dir: Path = None):
-    reader = PackReader(kr_root, idf_mod, i16_mod, image_dirs=image_dirs, vn_root=vn_root)
+    reader = PackReader(kr_root, idf_mod, i16_mod, vn_root=vn_root)
     generated = {'vi': [], 'en': []}
 
     for lang in ('vi', 'en'):
-        # 1. ShopMainBG & S_IcoInfo
-        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/ShopMainBG', [make_shop_main_bg(reader, lang)])
-        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_IcoInfo', [make_s_ico_info(reader, lang)])
-        # 2. Shop buttons
-        char_lbl = 'CHỌN NHÂN VẬT' if lang == 'vi' else 'SELECT CHAR'
-        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_CharSelUp',
-                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_CharSelUp', char_lbl, (18, 166), 14, max_size=11)])
-        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_CharSelDown',
-                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_CharSelDown', char_lbl, (18, 184), 14, max_size=11)])
-        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_Undo',
-                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_Undo',
-                                          'MẶC ĐỊNH' if lang == 'vi' else 'RESET', (12, 115), 8, max_size=11)])
-        # 3. MyPage Pet & Record headers
-        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Stage_Pet', [make_mp_stage_pet(reader, lang)])
-        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackLadderRecord',
-                      [make_mp_record_bg(reader, 'MyInfo/MP_BackLadderRecord', lang)])
-        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackWinningRecord',
-                      [make_mp_record_bg(reader, 'MyInfo/MP_BackWinningRecord', lang)])
-        # 4. In-Match Tutorial Bubbles
-        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserCtrl', [make_user_ctrl(reader, 'Game/UserCtrl', lang)])
-        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserCtrl2P', [make_user_ctrl(reader, 'Game/UserCtrl2P', lang)])
-        # 5. Create Room Mode Cards & Badges
-        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/Battle_bt01', make_battle_bt01(reader, lang))
-        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/new_bigAIBattleSeason2',
-                      [make_season2_badge(reader, 'Lobby/new_bigAIBattleSeason2', lang)])
-        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/new_smallAIBattleSeason2',
-                      [make_season2_badge(reader, 'Lobby/new_smallAIBattleSeason2', lang)])
-        # 6. Room Settings Cards
+        # --- A01: CustomMap/Normal_bt01_1 ---
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Normal_bt01_1', [make_normal_bt01_1(reader, lang)])
+
+        # --- A02: Prepare/Roominfo_Normal_bt01 & Roominfo_Gametype_bt01 ---
         save_i16_imgs(out_root, lang, 'FxMap', 'Prepare/Roominfo_Normal_bt01',
                       make_roominfo_card(reader, 'Prepare/Roominfo_Normal_bt01',
                                          'CHẾ ĐỘ THƯỜNG' if lang == 'vi' else 'NORMAL MODE'))
         save_i16_imgs(out_root, lang, 'FxMap', 'Prepare/Roominfo_Gametype_bt01',
                       make_roominfo_card(reader, 'Prepare/Roominfo_Gametype_bt01',
                                          'LOẠI TRÒ CHƠI' if lang == 'vi' else 'GAME TYPE'))
-        # 7. SandBox Load button
-        save_i16_imgs(out_root, lang, 'FxContents', 'SandBox/BTReset', [make_sandbox_btreset(reader, lang)])
-        # 8. Login Server Buttons (crisp HAPPY + readable disabled contrast on both DREAM & HAPPY)
+
+        # --- A03 & Battle_bt01: Lobby/Gametype_bt01 & Battle_bt01 ---
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/Gametype_bt01', make_gametype_bt01(reader, lang))
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/Battle_bt01', make_battle_bt01(reader, lang))
+
+        # --- A04: Lobby/Monster2_bt01[0..3] ---
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/Monster2_bt01', make_monster2_bt01(reader, lang))
+
+        # --- A05: Lobby/new_bigAIBattleSeason2 & new_smallAIBattleSeason2 ---
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/new_bigAIBattleSeason2',
+                      [make_season2_badge(reader, 'Lobby/new_bigAIBattleSeason2', lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/new_smallAIBattleSeason2',
+                      [make_season2_badge(reader, 'Lobby/new_smallAIBattleSeason2', lang)])
+
+        # --- A06: All 8 Character Filter Tabs ---
+        tab_labels = (
+            (('01', 'TẤT CẢ'), ('02', 'THƯỜNG'), ('03', 'CAO CẤP'), ('04', 'SIÊU CẤP'))
+            if lang == 'vi' else
+            (('01', 'ALL'), ('02', 'NORMAL'), ('03', 'LUXURY'), ('04', 'SUPER'))
+        )
+        for num, lbl in tab_labels:
+            save_i16_imgs(out_root, lang, 'FxContents', f'CharacterSelectAll/CAStage_CharSetUpDlg_BT{num}',
+                          [make_char_tab(reader, f'CharacterSelectAll/CAStage_CharSetUpDlg_BT{num}', lbl, small=True)])
+            save_i16_imgs(out_root, lang, 'FxContents', f'CharacterSelectAll/CharSetUpDlg_BT{num}',
+                          [make_char_tab(reader, f'CharacterSelectAll/CharSetUpDlg_BT{num}', lbl, small=False)])
+
+        # --- A07: Prepare/CAStageMonster*, CAStage_Custom & Prepare/PRE_Img ---
+        save_jpg(out_root, lang, 'FxMap', 'Prepare/CAStageMonster',
+                 make_prepare_castage(reader, 'Prepare/CAStageMonster', lang, has_char_header=True))
+        for m_ent in ('Prepare/CAStageMonster_1', 'Prepare/CAStageMonster_2', 'Prepare/CAStageMonster_3',
+                      'Prepare/CAStage_Custom'):
+            save_jpg(out_root, lang, 'FxMap', m_ent,
+                     make_prepare_castage(reader, m_ent, lang, has_char_header=False))
+        save_i16_imgs(out_root, lang, 'FxMap', 'Prepare/PRE_Img', [make_pre_img(reader, lang)])
+
+        # --- A08: In-Match Tutorials, NoticeDangerTile & Game/BtMypage ---
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserCtrl', [make_user_ctrl(reader, 'Game/UserCtrl', lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserCtrl2P', [make_user_ctrl(reader, 'Game/UserCtrl2P', lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserGuide', [make_user_guide(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserGuide2P', [make_user_guide_2p(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/UserBomb', [make_user_bomb(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/NoticeDangerTile', [make_notice_danger_tile(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/BtMypage',
+                      [make_nrow_hgrad_btn(reader, 'FxStage', 'Game/BtMypage',
+                                           'CÁ NHÂN' if lang == 'vi' else 'MY PAGE',
+                                           (4, 67), 3, pad_y=(3, 3), max_size=10, min_size=7, font_path=FONT_CONDENSED)])
+
+        # --- A09: Shop Sprites ---
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/ShopMainBG', [make_shop_main_bg(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_Main', [make_shop_s_main(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_IcoInfo', [make_s_ico_info(reader, lang)])
+        char_lbl = 'CHỌN NHÂN VẬT' if lang == 'vi' else 'SELECT CHAR'
+        # Preserve KR's white ▲ / ▼ arrow icons cleanly!
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_CharSelUp',
+                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_CharSelUp', char_lbl,
+                                          (14, 180), 12, max_size=11, arrow_src_x=(125, 136), arrow_dst_x=165)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_CharSelDown',
+                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_CharSelDown', char_lbl, (18, 184), 14, max_size=11)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_BtSelecCharUp',
+                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/S_BtSelecCharUp', char_lbl,
+                                          (14, 176), 12, max_size=11, arrow_src_x=(121, 133), arrow_dst_x=162)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_BtSelecCharDown',
+                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/S_BtSelecCharDown', char_lbl,
+                                          (14, 176), 12, max_size=11, arrow_src_x=(121, 133), arrow_dst_x=162)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_Undo',
+                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_Undo',
+                                          'MẶC ĐỊNH' if lang == 'vi' else 'RESET', (12, 115), 8, max_size=11)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_Hide',
+                      [make_4row_blue_btn(reader, 'FxStage', 'Shop/BT_Hide',
+                                          'ẨN HẾT' if lang == 'vi' else 'HIDE ALL', (12, 115), 8, max_size=11)])
+        # Wipe inner button all the way to w - 4 = 109 (sampling untouched x=109) so zero '력' bar remains!
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_OffCoupon_SC',
+                      [make_nrow_hgrad_btn(reader, 'FxStage', 'Shop/BT_OffCoupon_SC',
+                                           'NHẬP EVENT COUPON' if lang == 'vi' else 'ENTER EVENT COUPON',
+                                           (5, 109), 109, pad_y=(5, 4), max_size=10, min_size=7, font_path=FONT_CONDENSED)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_OffCoupon',
+                      [make_nrow_hgrad_btn(reader, 'FxStage', 'Shop/BT_OffCoupon',
+                                           'NHẬP COUPON' if lang == 'vi' else 'ENTER COUPON',
+                                           (5, 109), 109, pad_y=(5, 4), max_size=11, min_size=8, font_path=FONT_CONDENSED)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/BT_ChargeCash', [make_bt_charge_cash(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_BtRechaCash', [make_s_bt_recha_cash(reader, lang)])
+        marble_styles = (
+            ((255, 255, 255), (145, 42, 0), 1),
+            ((255, 255, 255), (155, 28, 0), 1),
+            ((228, 195, 165), (120, 72, 32), 1),
+            ((255, 255, 255), (145, 42, 0), 1),
+        )
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/MarbleCoin_Bt_Bonus',
+                      [make_nrow_hgrad_btn(reader, 'FxStage', 'Shop/MarbleCoin_Bt_Bonus',
+                                           'CÓ' if lang == 'vi' else 'YES',
+                                           (8, 50), 6, pad_y=(3, 3), max_size=10, min_size=8, styles=marble_styles)])
+        for buy_ent in ('Shop/S_DlgBuy_CP_NewLine', 'Shop/S_DlgBuy_NewLine'):
+            save_i16_imgs(out_root, lang, 'FxStage', buy_ent,
+                          [make_cyan_header_dialog(reader, 'FxStage', buy_ent,
+                                                   'MUA' if lang == 'vi' else 'BUY',
+                                                   wipe_box=(16, 14, 185, 56), sample_x=240, title_pos=(24, 17), max_size=21)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_DlgRechargeCash',
+                      [make_cyan_header_dialog(reader, 'FxStage', 'Shop/S_DlgRechargeCash',
+                                               'NẠP XU' if lang == 'vi' else 'CHARGE NX',
+                                               wipe_box=(18, 14, 220, 56), sample_x=280, title_pos=(24, 17), max_size=21)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Shop/S_DlgCoupon_SC', [make_s_dlg_coupon_sc(reader, lang)])
+
+        # --- A10: MyPage Sprites ---
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Stage_Pet', [make_mp_stage_pet(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Pet_Feed_Short',
+                      [make_mp_pet_btn(reader, 'MyInfo/MP_Pet_Feed_Short', 'CHO\nĂN' if lang == 'vi' else 'FEED')])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Pet_LimitlessUnseal',
+                      [make_mp_pet_btn(reader, 'MyInfo/MP_Pet_LimitlessUnseal',
+                                       PET_LIMITLESS_UNSEAL_VI if lang == 'vi' else PET_LIMITLESS_UNSEAL_EN)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Pet_Unseal',
+                      [make_mp_pet_btn(reader, 'MyInfo/MP_Pet_Unseal', 'GỠ ẤN' if lang == 'vi' else 'UNSEAL')])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtRank',
+                      [make_nrow_hgrad_btn(reader, 'FxDesktop', 'MyInfo/MP_BtRank',
+                                           'XEM HẠNG' if lang == 'vi' else 'RANKING',
+                                           (6, 68), 5, pad_y=(3, 3), max_size=10, min_size=7, font_path=FONT_CONDENSED)])
+        yel_btn_styles = (
+            ((255, 238, 65), (10, 48, 118), 1),
+            ((255, 248, 115), (8, 38, 106), 1),
+            ((155, 198, 236), (26, 66, 130), 1),
+            ((255, 238, 65), (10, 48, 118), 1),
+            ((255, 238, 65), (10, 48, 118), 1),
+        )
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtEmailID',
+                      [make_nrow_hgrad_btn(reader, 'FxDesktop', 'MyInfo/MP_BtEmailID',
+                                           'ĐĂNG KÝ ID EMAIL' if lang == 'vi' else 'REGISTER EMAIL ID',
+                                           (24, 162), 20, pad_y=(5, 5), max_size=11, min_size=8, styles=yel_btn_styles)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtChangePW',
+                      [make_nrow_hgrad_btn(reader, 'FxDesktop', 'MyInfo/MP_BtChangePW',
+                                           'ĐỔI MẬT KHẨU' if lang == 'vi' else 'CHANGE PASSWORD',
+                                           (16, 157), 14, pad_y=(5, 5), max_size=11, min_size=8, styles=yel_btn_styles)])
+        mp_char_lbl = 'CHỌN NHÂN VẬT' if lang == 'vi' else 'SELECT CHARACTER'
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtSelChaDown',
+                      [make_4row_blue_btn(reader, 'FxDesktop', 'MyInfo/MP_BtSelChaDown', mp_char_lbl, (18, 184), 14, max_size=11)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtSelChaUp',
+                      [make_4row_blue_btn(reader, 'FxDesktop', 'MyInfo/MP_BtSelChaUp', mp_char_lbl,
+                                          (16, 186), 14, max_size=11, arrow_src_x=(142, 152), arrow_dst_x=172)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtSelChaUp2',
+                      [make_4row_blue_btn(reader, 'FxDesktop', 'MyInfo/MP_BtSelChaUp2', mp_char_lbl,
+                                          (16, 186), 14, max_size=11, arrow_src_x=(142, 152), arrow_dst_x=172)])
+        for st_ent in ('MyInfo/MP_Stage', 'MyInfo/MP_Stage_2', 'MyInfo/UP_Stage'):
+            save_i16_imgs(out_root, lang, 'FxDesktop', st_ent, [make_mp_stage_main(reader, st_ent, lang)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Quest', [make_mp_quest(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Tab_MyItem_2', make_mp_tab_myitem_2(reader, lang))
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackLadderRecord',
+                      [make_mp_record_bg(reader, 'MyInfo/MP_BackLadderRecord', lang)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackWinningRecord',
+                      [make_mp_record_bg(reader, 'MyInfo/MP_BackWinningRecord', lang)])
+
+        # --- A11: Login & Lobby Sprites ---
         for entry, lbl in (
             ('LoginStage/LO_SerDre', 'DREAM'),
             ('LoginStage/LO_SerHa', 'HAPPY'),
             ('LoginStage/LO_SerDre2P', 'DREAM'),
             ('LoginStage/LO_SerHa2P', 'HAPPY'),
         ):
-            save_i16_imgs(out_root, lang, 'FxDesktop', entry, [make_login_server_btn(reader, lang, entry, lbl)])
+            save_i16_imgs(out_root, lang, 'FxDesktop', entry, [make_login_server_btn(reader, entry, lbl)])
+        for lt in ('LO_LogTable00', 'LO_LogTable01'):
+            save_i16_imgs(out_root, lang, 'FxDesktop', f'LoginStage/{lt}', [make_login_table(reader, lt, lang)])
+        create_lbl = 'TẠO PHÒNG' if lang == 'vi' else 'CREATE ROOM'
+        quick_lbl = 'CHƠI NHANH' if lang == 'vi' else 'QUICK PLAY'
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/LB_Bt_T_CreateRenew',
+                      [make_lobby_striped_cta(reader, 'FxStage', 'Lobby/LB_Bt_T_CreateRenew', create_lbl)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Lobby/LB_Bt_T_QuickJoinRenew',
+                      [make_lobby_striped_cta(reader, 'FxStage', 'Lobby/LB_Bt_T_QuickJoinRenew', quick_lbl)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'LobbySquare/RoomUI_Bt_CreateRoom',
+                      [make_lobby_striped_cta(reader, 'FxDesktop', 'LobbySquare/RoomUI_Bt_CreateRoom', create_lbl)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'LobbySquare/RoomUI_Bt_QuickJoin',
+                      [make_lobby_striped_cta(reader, 'FxDesktop', 'LobbySquare/RoomUI_Bt_QuickJoin', quick_lbl)])
 
-    # VI-specific sprites
-    save_i16_imgs(out_root, 'vi', 'fx', 'CustomMap/Normal_bt01_1', [make_normal_bt01_1_vi(reader)])
-    save_i16_imgs(out_root, 'vi', 'FxStage', 'Lobby/Monster2_bt01', make_monster2_bt01_vi(reader))
+        # --- A12: Pack Dialogs ---
+        for tl_ent in ('Dialog/Dlg_TLShop_Bg', 'Dialog/Dlg_TLShop_Bg_PCRoom'):
+            save_i16_imgs(out_root, lang, 'fx', tl_ent, [make_tlshop_bg(reader, tl_ent, lang)])
+        save_i16_imgs(out_root, lang, 'fx', 'Dialog/DlgEmailIDBt_Make',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'Dialog/DlgEmailIDBt_Make',
+                                           'TẠO ID EMAIL' if lang == 'vi' else 'CREATE EMAIL ID',
+                                           (8, 123), 7, pad_y=(5, 5), max_size=12, min_size=8)])
+        save_i16_imgs(out_root, lang, 'fx', 'Dialog/BtMyPage',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'Dialog/BtMyPage',
+                                           'TRANG CÁ NHÂN' if lang == 'vi' else 'GO TO MY PAGE',
+                                           (10, 152), 8, pad_y=(5, 5), max_size=13, min_size=9)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'Quest/Quest_2009_12_17_BT', make_quest_2009_bt(reader, lang))
+
+        # --- GROUP B1: Solid-Cyan Headers & All 9 Folder Tabs ---
+        for cr_ent in ('Lobby/Dlg_Creat_MS2', 'Lobby/Dlg_Creat_MS2_Extension', 'Lobby/Dlg_Creat',
+                       'Lobby/Dlg_Creat-SF', 'Lobby/Dlg_Creat_MS2_LGU', 'Lobby/Dlg_LB-MMCreate'):
+            save_i16_imgs(out_root, lang, 'FxStage', cr_ent,
+                          [make_cyan_header_dialog(reader, 'FxStage', cr_ent, create_lbl,
+                                                   wipe_box=(16, 12, 175, 54), sample_x=220, title_pos=(24, 16), max_size=21)])
+        save_i16_imgs(out_root, lang, 'FxMap', 'Prepare/Dlg_PRE-MMRoominfo',
+                      [make_cyan_header_dialog(reader, 'FxMap', 'Prepare/Dlg_PRE-MMRoominfo',
+                                               'ĐỔI THÔNG TIN PHÒNG' if lang == 'vi' else 'EDIT ROOM INFO',
+                                               wipe_box=(16, 12, 210, 54), sample_x=260, title_pos=(22, 17), max_size=19)])
+        save_i16_imgs(out_root, lang, 'FxMap', 'Prepare/Dlg_PRE-SelMap_Renew',
+                      [make_cyan_header_dialog(reader, 'FxMap', 'Prepare/Dlg_PRE-SelMap_Renew',
+                                               'CHỌN BẢN ĐỒ' if lang == 'vi' else 'SELECT MAP',
+                                               wipe_box=(16, 12, 210, 54), sample_x=260, title_pos=(22, 16), max_size=20)])
+        save_i16_imgs(out_root, lang, 'FxContents', 'SandBox/DlgSandBox_Bg', [make_sandbox_bg(reader, lang)])
+        sandbox_tabs = (
+            ('SandBox/DlgSandBox_TabRecommend', 'GỢI Ý' if lang == 'vi' else 'RECOMMEND'),
+            ('SandBox/DlgSandBox_TabMapOption', 'THUỘC TÍNH' if lang == 'vi' else 'OPTIONS'),
+            ('SandBox/DlgSandBox_TapChooseMap', 'CHỌN MAP' if lang == 'vi' else 'SELECT MAP'),
+        )
+        for t_ent, t_lbl in sandbox_tabs:
+            save_i16_imgs(out_root, lang, 'FxContents', t_ent,
+                          [make_folder_tab_97x209(reader, 'FxContents', t_ent, t_lbl)])
+        save_i16_imgs(out_root, lang, 'FxMap', 'Prepare/Dlg_PRE-SelMapBt_ListAll',
+                      [make_nrow_hgrad_btn(reader, 'FxMap', 'Prepare/Dlg_PRE-SelMapBt_ListAll',
+                                           'XEM TẤT CẢ' if lang == 'vi' else 'VIEW ALL',
+                                           (8, 116), 6, pad_y=(4, 4), max_size=11, min_size=8)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Popup_BG',
+                      [make_cyan_header_dialog(reader, 'fx', 'CustomMap/Popup_BG',
+                                               'DANH SÁCH MAP SÁNG TẠO' if lang == 'vi' else 'CREATOR MAP LIST',
+                                               wipe_box=(16, 12, 330, 55), sample_x=420, title_pos=(24, 17), max_size=20)])
+        cmap_tabs = (
+            ('CustomMap/Tab_Newmap', 'MAP MỚI' if lang == 'vi' else 'NEW MAPS'),
+            ('CustomMap/Tab_Festa', 'FESTA'),
+            ('CustomMap/Tab_Best', 'HAY NHẤT' if lang == 'vi' else 'BEST'),
+            ('CustomMap/Tab_Good', 'YÊU THÍCH' if lang == 'vi' else 'LIKED'),
+            ('CustomMap/Tab_MyPC', 'MÁY TÍNH' if lang == 'vi' else 'MY PC'),
+            ('CustomMap/Tab_Search', 'TÌM KIẾM' if lang == 'vi' else 'SEARCH'),
+        )
+        for t_ent, t_lbl in cmap_tabs:
+            save_i16_imgs(out_root, lang, 'fx', t_ent,
+                          [make_folder_tab_97x209(reader, 'fx', t_ent, t_lbl)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Popup_Save_cut',
+                      [make_cyan_header_dialog(reader, 'fx', 'CustomMap/Popup_Save_cut',
+                                               'Lưu Map' if lang == 'vi' else 'Save Map',
+                                               wipe_box=(16, 13, 195, 53), sample_x=250, title_pos=(24, 16), max_size=21)])
+
+        # --- GROUP B2: Master Clean 102x150 Blank KR Button Family (11 buttons!) ---
+        master_btns = (
+            ('FxContents', 'SandBox/DlgSandBox_Btok', 'OK', 'OK'),
+            ('FxContents', 'SandBox/DlgSandBox_BtCancel', 'HỦY', 'CANCEL'),
+            ('FxContents', 'SandBox/BTReset', 'MỞ MAP', 'LOAD'),
+            ('fx', 'CustomMap/Btn_Close', 'ĐÓNG', 'CLOSE'),
+            ('fx', 'CustomMap/Btn_Cancle', 'HỦY', 'CANCEL'),
+            ('fx', 'CustomMap/DropSetting_Btn_Ok', 'ÁP DỤNG', 'APPLY'),
+            ('fx', 'CustomMap/DropSetting_Btn_Cancle', 'ĐÓNG', 'CLOSE'),
+            ('fx', 'CustomMap/Btn_confirm', 'ÁP DỤNG', 'APPLY'),
+            ('fx', 'CustomMap/Btn_popup_save', 'LƯU', 'SAVE'),
+            ('FxDesktop', 'Etc/BtCancel', 'HỦY', 'CANCEL'),
+            ('FxDesktop', 'Etc/BtClose', 'ĐÓNG LẠI', 'CLOSE'),
+        )
+        for b_pack, b_ent, vi_lbl, en_lbl in master_btns:
+            save_i16_imgs(out_root, lang, b_pack, b_ent,
+                          [make_from_master_102x150(reader, vi_lbl if lang == 'vi' else en_lbl)])
+
+        # --- GROUP B3: Room / CustomMap / GlobalUI Buttons & 27 Character Banners ---
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_CustomMap',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_CustomMap',
+                                           'MAP SÁNG TẠO' if lang == 'vi' else 'CREATOR MAP',
+                                           (8, 116), 6, pad_y=(5, 5), max_size=12, min_size=8)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_OriginalMap',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_OriginalMap',
+                                           'MAP GỐC' if lang == 'vi' else 'ORIGINAL MAP',
+                                           (8, 116), 6, pad_y=(5, 5), max_size=12, min_size=8)])
+        chk_styles = [((14, 46, 112), None, 0)] * 4
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ViewBrick_on',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_ViewBrick_on',
+                                           'XEM KHỐI' if lang == 'vi' else 'BRICKS',
+                                           (21, 77), 20, pad_y=(3, 3), max_size=9, min_size=7,
+                                           styles=chk_styles, font_path=FONT_CONDENSED)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ViewPoint_On',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_ViewPoint_On',
+                                           'TỌA ĐỘ' if lang == 'vi' else 'COORDS',
+                                           (21, 77), 20, pad_y=(3, 3), max_size=9, min_size=7,
+                                           styles=chk_styles, font_path=FONT_CONDENSED)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_Guide', [make_btn_guide(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxContents', 'SandBox/PRE_Bt_Setupmap',
+                      [make_nrow_hgrad_btn(reader, 'FxContents', 'SandBox/PRE_Bt_Setupmap',
+                                           'CÀI ĐẶT MAP' if lang == 'vi' else 'MAP SETUP',
+                                           (8, 115), 6, pad_y=(6, 6), max_size=13, min_size=9)])
+        menu_styles = (
+            ((255, 255, 255), (18, 82, 0), 1),
+            ((255, 255, 255), (12, 68, 0), 1),
+            ((185, 225, 165), (42, 96, 22), 1),
+            ((255, 255, 255), (18, 82, 0), 1),
+            ((255, 255, 255), (18, 82, 0), 1),
+        )
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'GlobalUI/BtMenu',
+                      [make_nrow_hgrad_btn(reader, 'FxDesktop', 'GlobalUI/BtMenu',
+                                           'TÙY CHỌN' if lang == 'vi' else 'MENU',
+                                           (5, 64), 4, pad_y=(5, 3), max_size=10, min_size=7,
+                                           styles=menu_styles, font_path=FONT_CONDENSED)])
+        for g_ent, vi_lbl, en_lbl in (
+            ('GlobalUI/BtShop', 'SIÊU THỊ', 'SHOP'),
+            ('GlobalUI/BtLobby', 'ĐẠI SẢNH', 'LOBBY'),
+            ('GlobalUI/BtSquare', 'Q.TRƯỜNG', 'TOWN'),
+        ):
+            save_i16_imgs(out_root, lang, 'FxDesktop', g_ent,
+                          [make_nrow_hgrad_btn(reader, 'FxDesktop', g_ent,
+                                               vi_lbl if lang == 'vi' else en_lbl,
+                                               (5, 58), 4, pad_y=(5, 3), max_size=10, min_size=7,
+                                               font_path=FONT_CONDENSED)])
+
+        for ch_name, vi_t, vi_s, en_t, en_s in S_CHA_SPECS:
+            save_i16_imgs(out_root, lang, 'FxContents', f'CharacterSelect/{ch_name}',
+                          [make_s_cha_banner(reader, ch_name,
+                                             vi_t if lang == 'vi' else en_t,
+                                             vi_s if lang == 'vi' else en_s)])
+
+    # --- Language-specific backgrounds ---
+    # VI: Lobby/CAStage*, LoginStage/CAStage (Prepare/CAStage VI uses verified-clean vn-116!)
     for entry in ('Lobby/CAStage', 'Lobby/CAStageRenew', 'Lobby/CAStage_Ladder'):
         save_jpg(out_root, 'vi', 'FxStage', entry, make_lobby_castage_vi(reader, entry))
     save_jpg(out_root, 'vi', 'FxDesktop', 'LoginStage/CAStage', make_login_castage_vi(reader))
-    for num, lbl in (('01', 'TẤT CẢ'), ('02', 'THƯỜNG'), ('03', 'CAO CẤP'), ('04', 'SIÊU CẤP')):
-        save_i16_imgs(out_root, 'vi', 'FxContents', f'CharacterSelectAll/CAStage_CharSetUpDlg_BT{num}',
-                      [make_char_tab(reader, f'CharacterSelectAll/CAStage_CharSetUpDlg_BT{num}', lbl, small=True)])
-        save_i16_imgs(out_root, 'vi', 'FxContents', f'CharacterSelectAll/CharSetUpDlg_BT{num}',
-                      [make_char_tab(reader, f'CharacterSelectAll/CharSetUpDlg_BT{num}', lbl, small=False)])
 
-    # EN-specific sprites
-    make_en_custommap_sprites(reader, out_root)
-    save_jpg(out_root, 'en', 'FxMap', 'Prepare/CAStage', make_prepare_castage_en(reader))
+    # EN: Prepare/CAStage
+    save_jpg(out_root, 'en', 'FxMap', 'Prepare/CAStage',
+             make_prepare_castage(reader, 'Prepare/CAStage', 'en', has_char_header=True))
 
-    # Print counts
     for lang in ('vi', 'en'):
-        files = sorted((out_root / lang).rglob('*'))
-        files = [f for f in files if f.is_file()]
+        files = sorted(f for f in (out_root / lang).rglob('*') if f.is_file())
         print(f'Generated {lang}: {len(files)} sprite files')
         generated[lang] = files
 
     if preview_dir:
         preview_dir.mkdir(parents=True, exist_ok=True)
-        # Render compact review sheets for VI & EN!
-        for lang in ('vi', 'en'):
-            items = []
-            for f in generated[lang]:
-                rel = f.relative_to(out_root / lang).as_posix()
-                if rel.endswith('.jpg') or 'ShopMainBG' in rel or 'Roominfo' in rel or 'Monster2' in rel or 'new_big' in rel or 'new_small' in rel:
-                    continue
-                im = Image.open(f).convert('RGBA')
-                if 'S_IcoInfo' in rel:
-                    im = im.resize((im.width * 3, im.height * 3), Image.NEAREST)
-                items.append((rel.replace('.png', ''), im))
-            # Layout into 1300px wide sheet
-            x, y, rh = 8, 22, 0
-            placed = []
-            for lbl, im in items:
-                if x + im.width + 12 > 1300 and x > 8:
-                    x = 8; y += rh + 24; rh = 0
-                placed.append((x, y, lbl, im))
-                x += im.width + 12; rh = max(rh, im.height)
-            canvas = Image.new('RGBA', (1300, max(y + rh + 12, 100)), (28, 34, 48, 255))
-            dr = ImageDraw.Draw(canvas)
-            for px, py, lbl, im in placed:
-                dr.text((px, py - 13), lbl.split('/')[-2] if '/' in lbl else lbl, fill=(255, 240, 120, 255))
-                dr.rectangle([px, py, px + im.width - 1, py + im.height - 1], fill=(16, 24, 42, 255))
-                canvas.alpha_composite(im, (px, py))
-            canvas.save(preview_dir / f'preview_{lang}_sprites.png')
-        # Also save ShopMainBG RGB preview + Monster2_bt01[1] + Season2 preview!
         for lang in ('vi', 'en'):
             im = Image.open(out_root / lang / 'FxStage/Shop/ShopMainBG/0.png')
             im.convert('RGB').crop((10, 120, 420, 270)).save(preview_dir / f'preview_{lang}_ShopMainBG_crop.png')
-        Image.open(out_root / 'vi/FxStage/Lobby/Monster2_bt01/1.png').save(preview_dir / 'preview_vi_Monster2_sel.png')
-        Image.open(out_root / 'vi/FxStage/Lobby/new_bigAIBattleSeason2/0.png').crop((0, 0, 107, 184)).save(
-            preview_dir / 'preview_vi_Season2.png')
-        Image.open(out_root / 'vi/FxDesktop/LoginStage/CAStage.jpg').crop((580, 460, 800, 600)).save(
-            preview_dir / 'preview_vi_LoginCAStage_corner.png')
         print(f'Saved visual previews in {preview_dir}')
+    return generated
 
 
 def main():
@@ -837,8 +2325,7 @@ def main():
     idf_mod = importlib.import_module('idf')
     i16_mod = importlib.import_module('i16')
     sys.path.pop(0)
-    image_dirs = {lang: args.polish / 'l10n/images' / lang for lang in ('vi', 'en')}
-    build_all(args.kr, args.out, idf_mod, i16_mod, image_dirs=image_dirs, vn_root=args.vn, preview_dir=args.preview)
+    build_all(args.kr, args.out, idf_mod, i16_mod, vn_root=args.vn, preview_dir=args.preview)
 
 
 if __name__ == '__main__':

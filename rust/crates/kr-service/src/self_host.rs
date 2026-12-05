@@ -8,11 +8,12 @@ use kr_p2p::{
     self_host::{self as p2p, Network, Services},
 };
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fmt::Write as _,
     fs,
     io::{self, Write},
-    net::SocketAddrV4,
+    net::{Ipv4Addr, SocketAddrV4},
     path::{Path, PathBuf},
     process::Stdio,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -191,6 +192,8 @@ pub struct Prepared {
     pub out: PathBuf,
     #[serde(default)]
     pub web_shop_url: Option<String>,
+    #[serde(default)]
+    pub admin_port: Option<u16>,
 }
 
 pub fn state_dir(path: &Path) -> io::Result<()> {
@@ -285,6 +288,135 @@ pub fn invite(state: &Path) -> io::Result<String> {
         &cert(state)?,
     )
     .to_string())
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct AdminEndpointRecord {
+    bind: String,
+}
+
+fn is_lower_hex_64(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+fn generate_hex_token() -> io::Result<Zeroizing<String>> {
+    let entropy = Zeroizing::new(random()?);
+    let mut token = Zeroizing::new(String::with_capacity(64));
+    for byte in entropy.iter() {
+        write!(token, "{byte:02x}").expect("writing to a string");
+    }
+    Ok(token)
+}
+
+fn read_admin_token_raw(state: &Path) -> io::Result<Zeroizing<String>> {
+    let path = state.join("admin.token");
+    let meta = platform::private_file(&path)?;
+    if !(64..=66).contains(&meta.len()) {
+        return Err(io::Error::other("invalid admin.token length"));
+    }
+    let bytes = Zeroizing::new(fs::read(&path)?);
+    let text = std::str::from_utf8(&bytes).map_err(|_| io::Error::other("invalid admin.token"))?;
+    let trimmed = text.trim_end_matches(['\r', '\n']);
+    if !is_lower_hex_64(trimmed) {
+        return Err(io::Error::other("invalid admin.token format"));
+    }
+    Ok(Zeroizing::new(trimmed.to_owned()))
+}
+
+pub(crate) fn ensure_admin_token_digest(state: &Path) -> io::Result<Zeroizing<[u8; 32]>> {
+    platform::private_dir(state)?;
+    let path = state.join("admin.token");
+    let token = match read_admin_token_raw(state) {
+        Ok(token) => token,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let token = generate_hex_token()?;
+            atomic_private(state, &path, token.as_bytes(), false)?;
+            token
+        }
+        Err(error) => return Err(error),
+    };
+    Ok(Zeroizing::new(Sha256::digest(token.as_bytes()).into()))
+}
+
+pub(crate) fn rotate_admin_token(state: &Path) -> io::Result<()> {
+    platform::private_dir(state)?;
+    let token = generate_hex_token()?;
+    atomic_private(state, &state.join("admin.token"), token.as_bytes(), true)
+}
+
+pub(crate) fn write_admin_endpoint(state: &Path, bind: SocketAddrV4) -> io::Result<()> {
+    if *bind.ip() != Ipv4Addr::LOCALHOST || bind.port() == 0 {
+        return Err(io::Error::other(
+            "admin endpoint must bind 127.0.0.1:<port>",
+        ));
+    }
+    platform::private_dir(state)?;
+    let record = AdminEndpointRecord {
+        bind: bind.to_string(),
+    };
+    let bytes = serde_json::to_vec(&record)?;
+    atomic_private(state, &state.join("admin-endpoint.json"), &bytes, true)
+}
+
+pub(crate) fn remove_admin_endpoint(state: &Path) {
+    let _ = fs::remove_file(state.join("admin-endpoint.json"));
+}
+
+/// Validate that a browser admin URL strictly targets loopback `/admin#token=<64 lowercase hex>`.
+pub fn is_valid_admin_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://127.0.0.1:") else {
+        return false;
+    };
+    let Some((port_str, token)) = rest.split_once("/admin#token=") else {
+        return false;
+    };
+    if port_str.is_empty() || !port_str.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let Ok(port) = port_str.parse::<u16>() else {
+        return false;
+    };
+    port != 0 && port_str == port.to_string() && is_lower_hex_64(token)
+}
+
+/// Read the active loopback Web Admin URL with fragment auto-login token from private `$BOOM_STATE`.
+pub fn admin_url(state: &Path) -> io::Result<String> {
+    platform::private_dir(state)?;
+    let endpoint_path = state.join("admin-endpoint.json");
+    let meta = platform::private_file(&endpoint_path).map_err(|error| {
+        if error.kind() == io::ErrorKind::NotFound {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "admin endpoint is not active (start boom-server first)",
+            )
+        } else {
+            error
+        }
+    })?;
+    if !(1..=1024).contains(&meta.len()) {
+        return Err(io::Error::other("invalid admin-endpoint.json size"));
+    }
+    let record: AdminEndpointRecord = serde_json::from_slice(&fs::read(&endpoint_path)?)
+        .map_err(|_| io::Error::other("invalid admin-endpoint.json"))?;
+    let addr: SocketAddrV4 = record
+        .bind
+        .parse()
+        .map_err(|_| io::Error::other("invalid admin-endpoint bind address"))?;
+    if *addr.ip() != Ipv4Addr::LOCALHOST || addr.port() == 0 || record.bind != addr.to_string() {
+        return Err(io::Error::other(
+            "admin endpoint must be bound to 127.0.0.1:<1..=65535>",
+        ));
+    }
+    let token = read_admin_token_raw(state)?;
+    let url = format!("http://127.0.0.1:{}/admin#token={}", addr.port(), *token);
+    if !is_valid_admin_url(&url) {
+        return Err(io::Error::other("invalid admin URL"));
+    }
+    Ok(url)
 }
 
 pub fn settings(state: &Path) -> io::Result<Option<Settings>> {
@@ -525,6 +657,7 @@ pub async fn listen(
             bytes.as_ref(),
             true,
         )?;
+        rotate_admin_token(&host.state)?;
         key = SecretKey::from_bytes(&bytes);
         host.status.send_modify(|s| s.phase = Phase::Package);
         (pack_scope, prep) = step(
@@ -924,5 +1057,55 @@ mod tests {
         let _ = stop_tx.send(());
         running.await.unwrap();
         drop(companion_listener);
+    }
+
+    #[test]
+    fn admin_url_validates_private_state_loopback_bind_and_rotation() {
+        let state = Temp::new("admin-url");
+        // Offline before endpoint file exists.
+        assert!(admin_url(&state.0).is_err());
+
+        let digest1 = ensure_admin_token_digest(&state.0).unwrap();
+        let digest1_again = ensure_admin_token_digest(&state.0).unwrap();
+        assert_eq!(*digest1, *digest1_again);
+
+        write_admin_endpoint(&state.0, "127.0.0.1:18494".parse().unwrap()).unwrap();
+        let url1 = admin_url(&state.0).unwrap();
+        assert!(is_valid_admin_url(&url1));
+        assert!(url1.starts_with("http://127.0.0.1:18494/admin#token="));
+
+        // Non-loopback or query-token URLs must never validate.
+        let tok = url1.split_once("#token=").unwrap().1;
+        assert!(!is_valid_admin_url(&format!(
+            "http://0.0.0.0:18494/admin#token={tok}"
+        )));
+        assert!(!is_valid_admin_url(&format!(
+            "http://127.0.0.1:0/admin#token={tok}"
+        )));
+        assert!(!is_valid_admin_url(&format!(
+            "http://127.0.0.1:18494/admin?token={tok}"
+        )));
+        assert!(write_admin_endpoint(&state.0, "127.0.0.2:18494".parse().unwrap()).is_err());
+
+        // Rotation replaces admin.token and changes its digest.
+        rotate_admin_token(&state.0).unwrap();
+        let digest2 = ensure_admin_token_digest(&state.0).unwrap();
+        assert_ne!(*digest1, *digest2);
+        let url2 = admin_url(&state.0).unwrap();
+        assert_ne!(url1, url2);
+        assert!(is_valid_admin_url(&url2));
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let token_path = state.0.join("admin.token");
+            fs::set_permissions(&token_path, fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(admin_url(&state.0).is_err());
+            fs::set_permissions(&token_path, fs::Permissions::from_mode(0o600)).unwrap();
+            assert!(admin_url(&state.0).is_ok());
+        }
+
+        remove_admin_endpoint(&state.0);
+        assert!(admin_url(&state.0).is_err());
     }
 }

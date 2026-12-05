@@ -5,6 +5,7 @@ pub mod account_bridge;
 pub mod account_serving;
 pub mod account_worker;
 pub mod accounts;
+pub mod admin_ops;
 mod authenticated_peer;
 mod authenticated_room_relay;
 pub mod binding;
@@ -916,6 +917,51 @@ async fn local_lobby_connection(
                 && patched_room_chat
                 && let Some(session) = &room_session
             {
+                if let Some(gm_text) = ingame_tls::gm::try_decode_gm_command(&packet.payload)? {
+                    let Some(owner) = &mut account else {
+                        return Err(io::Error::other("room gm chat has no account lease"));
+                    };
+                    tokio::select! { _=stop.changed()=>return Ok(()), value=owner.authorize(true)=>value? };
+                    let Some(account_serving::Lease::Channel(ch)) = &account else {
+                        return Err(io::Error::other("room gm chat requires channel lease"));
+                    };
+                    let active = profile.accounts.as_ref();
+                    let empty_live = admin_ops::LiveSessionRegistry::default();
+                    let empty_lobby = ingame_tls::lobby_chat::Directory::default();
+                    let env = ingame_tls::gm::GmEnv {
+                        database: active.and_then(|a| a.database()),
+                        catalog: active
+                            .and_then(|a| a.account_service())
+                            .map(|svc| svc.settings().catalog()),
+                        web_shop_auth: active.and_then(|a| a.web_shop.as_ref()),
+                        bridge: active.map(|a| &a.bridge),
+                        live_sessions: active
+                            .map(|a| a.live_sessions().as_ref())
+                            .unwrap_or(&empty_live),
+                        lobby_chat: active
+                            .map(|a| a.lobby_chat().as_ref())
+                            .unwrap_or(&empty_lobby),
+                        hub: profile.bound.as_ref().and_then(|b| b.managed.as_ref()),
+                        full_game: None,
+                    };
+                    let reply_28 = ingame_tls::gm::execute_gm_command(
+                        env,
+                        &ch.player,
+                        session.public_room_key(),
+                        &gm_text,
+                    )
+                    .await?;
+                    let frame = kr_wire::kr00967::encode(28, &reply_28, send_sequence)
+                        .map_err(io::Error::other)?;
+                    timeout(
+                        Duration::from_millis(profile.config.write_timeout_ms),
+                        socket.write_all(&frame),
+                    )
+                    .await
+                    .map_err(|_| io::Error::other("gm reply timeout"))??;
+                    send_sequence = send_sequence.wrapping_add(3);
+                    continue;
+                }
                 // Company policy: at most two waiting-room messages/second
                 // per connection. Not an original-server rate or command set.
                 if last_room_chat.is_some_and(|at| at.elapsed() < Duration::from_millis(500)) {
@@ -1749,6 +1795,7 @@ async fn serve_until_mode(
     let mut writer_result = None;
     let profile = Arc::new(profile);
     let (shutdown, stop) = watch::channel(false);
+    let operator_instance = operator.as_ref().map(|op| op.instance().to_owned());
     let mut maintenance = JoinSet::new();
     if let Some(operator) = operator {
         maintenance.spawn(operator.run(stop.clone()));
@@ -1841,6 +1888,11 @@ async fn serve_until_mode(
             ));
         }
         if let (Some(ws), Some(service)) = (owner.web_shop.take(), owner.active.service.clone()) {
+            let ws = ws.with_admin_rooms(
+                profile.bound.as_ref().and_then(|b| b.managed.clone()),
+                owner.boot_epoch,
+                operator_instance.clone(),
+            );
             listeners.spawn(web_shop::serve_until(ws, service, stop.clone()));
         }
     }

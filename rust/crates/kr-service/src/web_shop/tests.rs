@@ -2,7 +2,7 @@ use super::*;
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::Arc;
 
-fn config() -> Config {
+pub(super) fn config() -> Config {
     Config {
         bind: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 8080),
         allowed_peers: vec![Ipv4Addr::LOCALHOST],

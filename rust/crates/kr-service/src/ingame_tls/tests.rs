@@ -147,10 +147,46 @@ fn create_room() -> Vec<u8> {
     create
 }
 
+pub(super) fn create_room_for_gm_test() -> Vec<u8> {
+    create_room()
+}
+
+pub(super) async fn login_gm_test_client(
+    connection: quinn::Connection,
+    login: &str,
+    name: &[u8],
+) -> NativeClient {
+    NativeClient::login(connection, login, name).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn resources_for_gm_test(
+    client: Client,
+    service: AccountService,
+    database: PathBuf,
+    bridge: crate::account_bridge::Bridge,
+    live_sessions: Arc<crate::admin_ops::LiveSessionRegistry>,
+    hub: Arc<crate::room_service::Hub>,
+    lobby_chat: Arc<lobby_chat::Directory>,
+    events: mpsc::Sender<serde_json::Value>,
+) -> Arc<Resources> {
+    let mut res = resources(client);
+    let cfg = Arc::get_mut(&mut res).unwrap();
+    cfg.hub = Some(hub);
+    cfg.patched_chat = true;
+    cfg.lobby_chat = lobby_chat;
+    cfg.events = events;
+    cfg.account_service = Some(service);
+    cfg.database = Some(database);
+    cfg.bridge = Some(bridge);
+    cfg.live_sessions = live_sessions;
+    res
+}
+
 struct Temp(PathBuf);
 
-struct NativeClient {
-    connection: quinn::Connection,
+pub(super) struct NativeClient {
+    pub(super) connection: quinn::Connection,
     send: quinn::SendStream,
     recv: quinn::RecvStream,
     tx: u32,
@@ -205,7 +241,12 @@ impl NativeClient {
             rx,
         }
     }
-    async fn request(&mut self, opcode: u32, body: &[u8], expected: u32) -> kr_wire::Packet {
+    pub(super) async fn request(
+        &mut self,
+        opcode: u32,
+        body: &[u8],
+        expected: u32,
+    ) -> kr_wire::Packet {
         send(&mut self.send, &mut self.tx, opcode, body).await;
         for _ in 0..8 {
             let packet = receive(&mut self.recv, &mut self.rx).await;
@@ -216,10 +257,10 @@ impl NativeClient {
         }
         panic!("Expected reply absent");
     }
-    async fn send(&mut self, opcode: u32, body: &[u8]) {
+    pub(super) async fn send(&mut self, opcode: u32, body: &[u8]) {
         send(&mut self.send, &mut self.tx, opcode, body).await;
     }
-    async fn requestless(&mut self, opcode: u32) -> kr_wire::Packet {
+    pub(super) async fn requestless(&mut self, opcode: u32) -> kr_wire::Packet {
         for _ in 0..32 {
             let packet = receive(&mut self.recv, &mut self.rx).await;
             if packet.opcode == opcode {
@@ -1215,6 +1256,12 @@ fn resources(client: Client) -> Arc<Resources> {
         b4_probe_counts: Mutex::default(),
         project_own291_level: false,
         player_full_game_mode: false,
+        database: None,
+        bridge: None,
+        web_shop_auth: None,
+        live_sessions: Arc::default(),
+        live_registration: Mutex::new(None),
+        full_game: None,
         config: Config {
             friends_guest_only: false,
             bind: "127.0.0.1:50000".parse().unwrap(),

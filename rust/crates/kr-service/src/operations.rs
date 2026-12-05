@@ -52,14 +52,14 @@ pub struct RoomTarget {
     pub generation: u64,
 }
 impl RoomTarget {
-    fn key(&self) -> RoomKey {
+    pub(crate) fn key(&self) -> RoomKey {
         RoomKey {
             id: RoomId(self.room_id),
             session: self.session,
             generation: self.generation,
         }
     }
-    fn audit_id(&self) -> String {
+    pub(crate) fn audit_id(&self) -> String {
         format!(
             "{}/{}/{}/{}/{}",
             self.instance, self.epoch, self.room_id, self.session, self.generation
@@ -156,6 +156,9 @@ impl Listener {
             instance,
             hub,
         })
+    }
+    pub(crate) fn instance(&self) -> &str {
+        &self.instance
     }
     pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) -> io::Result<()> {
         loop {

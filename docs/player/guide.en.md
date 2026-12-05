@@ -109,5 +109,6 @@ If Windows Firewall asks to allow direct connections, you can allow them on **Pr
 
 2. On Linux with systemd, you can instead run `sudo ./deploy/install.sh "Boom Club"`. Once it starts, get the code with `sudo -u boom-server boom-server invite`.
 3. Send the S1 invite to your players. Keep the Docker state volume or the systemd data folder at `/var/lib/boom-server` to retain your server identity, accounts and results.
+4. To open the loopback **GM Admin** panel: click **GM Admin** on Windows while the server is online, or run `boom-server admin-url` on Linux and tunnel the loopback port over SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) before opening it in your browser. Accounts granted GM status can also run `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` and `/gm grant` in game.
 
 Find the source and operations guide in the [GitHub repository](https://github.com/aquaplatinumberlitz/boom-kr-server).

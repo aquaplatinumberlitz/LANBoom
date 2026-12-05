@@ -1025,6 +1025,27 @@ class PackageTests(unittest.TestCase):
         self.assertIn('square', f5['plaza_zones'])
         self.assertIs(room['enable_f2_special_mode_authority'], True)
         self.assertIs(room['emit_f3_spawn_203_204'], True)
+        self.assertTrue(admission['web_shop']['bind'].startswith('127.0.0.1:'))
+        self.assertEqual(admission['web_shop']['allowed_peers'], ['127.0.0.1'])
+        self.assertGreater(result['admin_port'], 0)
+        self.assertEqual(result['web_shop_url'], f"http://127.0.0.1:{result['admin_port']}/")
+        self.assertNotEqual(admission['web_shop']['bind'], admission['public_launcher']['bind'])
+
+        fixed_state = self.root / 's1-fixed-port-state'
+        self.provision_test_tls(fixed_state)
+        with patch.dict(os.environ, {'BOOM_ADMIN_PORT': '18494'}):
+            fixed_res = json.loads(self.invoke_pack_runtime(None, 'prepare-s1', fixed_state))
+        self.assertEqual(fixed_res['admin_port'], 18494)
+        self.assertEqual(fixed_res['web_shop_url'], 'http://127.0.0.1:18494/')
+
+        for bad_port in ('abc', '70000', '-1'):
+            bad_state = self.root / f's1-bad-port-{bad_port}'
+            self.provision_test_tls(bad_state)
+            with (patch.dict(os.environ, {'BOOM_ADMIN_PORT': bad_port}),
+                  redirect_stderr(StringIO()),
+                  self.assertRaises(SystemExit) as err):
+                self.invoke_pack_runtime(None, 'prepare-s1', bad_state)
+            self.assertEqual(err.exception.code, 1)
 
 
 if __name__ == '__main__':

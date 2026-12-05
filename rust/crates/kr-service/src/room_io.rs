@@ -358,6 +358,54 @@ pub(crate) fn health(shared: &Shared) -> io::Result<(&'static str, Option<u64>)>
         Phase::Ending { round, .. } => ("ending", Some(round)),
     })
 }
+pub(crate) fn admin_room_snapshot(
+    shared: &Shared,
+) -> io::Result<(usize, &'static str, Option<u64>, String)> {
+    let runtime = shared.lock().map_err(|_| err("room unavailable"))?;
+    let (phase, round) = match runtime.model.phase {
+        Phase::Idle => ("idle", None),
+        Phase::Loading { round, .. } => ("loading", Some(round)),
+        Phase::Armed { round } => ("active", Some(round)),
+        Phase::Ending { round, .. } => ("ending", Some(round)),
+    };
+    let title = wire::text949x::decode(&runtime.title)
+        .unwrap_or_else(|_| String::from_utf8_lossy(&runtime.title).into_owned());
+    Ok((runtime.model.members.len(), phase, round, title))
+}
+pub(crate) fn broadcast_system_notice(
+    shared: &Shared,
+    body: &[u8],
+    skip_connection: Option<u64>,
+) -> io::Result<usize> {
+    let r = shared.lock().map_err(|_| err("room unavailable"))?;
+    let reply = packet(28, body.to_vec());
+    let mut sent = 0usize;
+    for recipient in
+        Runtime::transport_representatives(r.model.members.values().filter(|member| member.setup))
+    {
+        if skip_connection == Some(recipient.key.connection) {
+            continue;
+        }
+        if let Some(channel) = r
+            .channels
+            .get(&recipient.key.identity)
+            .filter(|c| c.connection == recipient.key.connection)
+            && let Ok(permit) = channel.sender.clone().try_reserve_owned()
+        {
+            let mut batch = Runtime::member_batch(
+                recipient.key,
+                None,
+                0,
+                vec![("gm-notice28".into(), reply.clone())],
+            );
+            batch.origin = Some((r.scope.clone(), recipient.key.identity, channel.connection));
+            batch.guard = Guard::Channel;
+            permit.send(batch);
+            sent += 1;
+        }
+    }
+    Ok(sent)
+}
 pub(crate) fn cancel_journal(shared: &Shared) -> io::Result<()> {
     let mut runtime = shared.lock().map_err(|_| err("room unavailable"))?;
     if let Some(journal) = &mut runtime.journal {

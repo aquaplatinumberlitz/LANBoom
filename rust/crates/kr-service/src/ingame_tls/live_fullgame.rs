@@ -58,7 +58,7 @@ pub(super) enum Family {
     F7,
 }
 
-pub(super) struct LiveFullGameHub {
+pub(crate) struct LiveFullGameHub {
     database: PathBuf,
     has_plaza: bool,
     social: Option<Mutex<Social>>,
@@ -100,7 +100,7 @@ impl LiveFullGameHub {
                             port_u16: channel_port,
                         },
                         map: wire::PlazaMap {
-                            map: "Square01".into(),
+                            map: "LobbySquare01".into(),
                             theme: "Square".into(),
                             aux: 0,
                         },
@@ -424,7 +424,7 @@ impl LiveFullGameHub {
             character: 0,
             character_variant: 0,
             x: 960 + lane_offset,
-            y: 760,
+            y: 940,
             lookup_key: u64::from(player.wire_id),
             local_key: echo,
             accessories: wire::SlotAccessoryPacket::from_equipped_skus(sku()),
@@ -445,6 +445,27 @@ impl LiveFullGameHub {
                 .insert(player.player_id, PlazaVisit::Present);
         }
         Ok(packet)
+    }
+
+    pub(crate) async fn broadcast_plaza_notice(
+        self: &Arc<Self>,
+        body28: &[u8],
+    ) -> io::Result<usize> {
+        if !self.has_social() {
+            return Ok(0);
+        }
+        let payload = body28.to_vec();
+        self.blocking(move |hub| {
+            let mut social = hub.social()?;
+            let recipients: Vec<i64> = social.square.keys().copied().collect();
+            let count = recipients.len();
+            social.deliver(recipients.into_iter().map(|player_id| C4Delivery {
+                route: C4Route::Square,
+                ..C4Delivery::packet(player_id, 28, payload.clone())
+            }));
+            Ok(count)
+        })
+        .await
     }
 
     pub(super) async fn check_room_selection(self: &Arc<Self>, player: i64) -> io::Result<()> {
@@ -850,6 +871,27 @@ impl ConnectionLive {
                     }
                     647 | 648 | 653 | 654 | 655 | 18 | 690 => {
                         let opcode = input.opcode;
+                        if opcode == 18
+                            && let Some(gm_text) = super::gm::try_decode_gm_command(input.body())?
+                        {
+                            owner
+                                .authorize_activity()
+                                .await
+                                .map_err(Driver::authority_error)?;
+                            let reply_28 = super::gm::execute_gm_command(
+                                resources.gm_env(),
+                                owner.player(),
+                                None,
+                                &gm_text,
+                            )
+                            .await?;
+                            let private_notice = C4Delivery {
+                                route: C4Route::Square,
+                                ..C4Delivery::packet(owner.player().player_id, 28, reply_28)
+                            };
+                            square_write(&owner, send, &mut outgoing, &private_notice).await?;
+                            continue;
+                        }
                         let leave = opcode == 690;
                         load_requested |= opcode == 647;
                         self.hub.square_input(owner.clone(), id, input).await?;

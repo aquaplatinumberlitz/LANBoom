@@ -23,7 +23,7 @@ struct Entry {
 }
 
 #[derive(Default)]
-pub(super) struct Directory {
+pub(crate) struct Directory {
     entries: Mutex<HashMap<u64, Entry>>,
     locales: HashMap<i64, NoticeLocale>,
 }
@@ -40,8 +40,13 @@ pub(super) struct Visit {
     incoming: mpsc::Receiver<Message>,
 }
 
+enum MessageSource {
+    Player(Weak<Scope>),
+    System,
+}
+
 pub(super) struct Message {
-    source: Weak<Scope>,
+    source: MessageSource,
     pub(super) opcode: u32,
     pub(super) body: Arc<[u8]>,
 }
@@ -50,7 +55,7 @@ impl Directory {
     /// Optional private operator preferences read once at listener startup.
     /// For `accounts.sqlite`, `accounts.sqlite.notice-locales.json` maps
     /// authenticated account IDs to locale codes, e.g. `{"42":"vi"}`.
-    pub(super) fn for_database(database: &Path) -> io::Result<Self> {
+    pub(crate) fn for_database(database: &Path) -> io::Result<Self> {
         const MAX_BYTES: u64 = 64 * 1024;
         let mut path = database.as_os_str().to_os_string();
         path.push(".notice-locales.json");
@@ -108,6 +113,26 @@ impl Directory {
             incoming,
         })
     }
+
+    pub(crate) fn broadcast_system_notice(&self, body28: &[u8]) -> io::Result<usize> {
+        let entries = self
+            .entries
+            .lock()
+            .map_err(|_| io::Error::other("lobby chat directory unavailable"))?;
+        let shared: Arc<[u8]> = Arc::from(body28);
+        let mut delivered = 0usize;
+        for entry in entries.values() {
+            if let Ok(permit) = entry.sender.try_reserve() {
+                permit.send(Message {
+                    source: MessageSource::System,
+                    opcode: 28,
+                    body: shared.clone(),
+                });
+                delivered = delivered.saturating_add(1);
+            }
+        }
+        Ok(delivered)
+    }
 }
 
 impl Scope {
@@ -141,7 +166,7 @@ impl Visit {
         let body: Arc<[u8]> = body.into();
         for permit in permits {
             permit.send(Message {
-                source: Arc::downgrade(&self.scope),
+                source: MessageSource::Player(Arc::downgrade(&self.scope)),
                 opcode: 28,
                 body: body.clone(),
             });
@@ -203,13 +228,13 @@ impl Visit {
             .map_err(|_| io::Error::other("lobby whisper sender queue unavailable"))?;
         if let Some((permit, body)) = target_delivery {
             permit.send(Message {
-                source: Arc::downgrade(&self.scope),
+                source: MessageSource::Player(Arc::downgrade(&self.scope)),
                 opcode: 25,
                 body: body.into(),
             });
         }
         self_permit.send(Message {
-            source: Arc::downgrade(&self.scope),
+            source: MessageSource::Player(Arc::downgrade(&self.scope)),
             opcode: self_opcode,
             body: self_body.into(),
         });
@@ -223,14 +248,22 @@ impl Visit {
 
 impl Message {
     pub(super) async fn source_is_current(&self) -> bool {
-        let Some(scope) = self.source.upgrade() else {
-            return false;
-        };
-        scope.current() && scope.owner.inspect().await.is_ok() && scope.current()
+        match &self.source {
+            MessageSource::System => true,
+            MessageSource::Player(weak) => {
+                let Some(scope) = weak.upgrade() else {
+                    return false;
+                };
+                scope.current() && scope.owner.inspect().await.is_ok() && scope.current()
+            }
+        }
     }
 
     pub(super) fn source_still_current(&self) -> bool {
-        self.source.upgrade().is_some_and(|scope| scope.current())
+        match &self.source {
+            MessageSource::System => true,
+            MessageSource::Player(weak) => weak.upgrade().is_some_and(|scope| scope.current()),
+        }
     }
 }
 

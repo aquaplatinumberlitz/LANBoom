@@ -26,6 +26,10 @@ fn main() -> std::io::Result<()> {
             println!("{}", self_host::invite(&state)?);
             Ok(())
         }
+        [command] if command == "admin-url" => {
+            println!("{}", self_host::admin_url(&state)?);
+            Ok(())
+        }
         [command] if command == "backup" => {
             self_host::state_dir(&state)?;
             let runtime = tokio::runtime::Builder::new_current_thread()
@@ -96,6 +100,8 @@ fn main() -> std::io::Result<()> {
                 result
             })
         }
-        _ => Err(io::Error::other("usage: boom-server [serve|invite|backup]")),
+        _ => Err(io::Error::other(
+            "usage: boom-server [serve|invite|backup|admin-url]",
+        )),
     }
 }

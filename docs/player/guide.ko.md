@@ -109,5 +109,6 @@ Windows Firewall이 직접 연결 허용 여부를 묻는 경우 **개인 네트
 
 2. systemd를 사용하는 Linux에서는 대신 `sudo ./deploy/install.sh "Boom Club"`을 실행해도 됩니다. 서버가 실행되면 `sudo -u boom-server boom-server invite`로 코드를 확인하세요.
 3. 플레이어에게 S1 초대 코드를 보내세요. 서버의 식별 정보, 계정, 결과를 보존하려면 Docker 데이터 볼륨이나 systemd 데이터 폴더인 `/var/lib/boom-server`를 보관하세요.
+4. 로컬 **GM 관리** 페이지를 열려면 Windows에서는 서버 실행 중 **GM 관리** 버튼을 누르고, Linux에서는 `boom-server admin-url`로 주소를 확인한 뒤 SSH 포트 포워딩(`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`)으로 브라우저에서 접속하세요. GM 권한이 부여된 계정은 게임 안에서 `/gm notice`, `/gm kick`, `/gm mute`, `/gm close`, `/gm grant` 명령을 사용할 수 있습니다.
 
 소스와 운영 안내는 [GitHub 저장소](https://github.com/aquaplatinumberlitz/boom-kr-server)에서 볼 수 있습니다.
