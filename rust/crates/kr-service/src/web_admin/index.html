@@ -1,0 +1,1860 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boom Server — Quản trị GM (Web Admin)</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --bg-elev: #1e293b;
+  --bg-card: #162033;
+  --bg-input: #0b1220;
+  --border: #334155;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-strong: #0284c7;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --shadow: 0 10px 25px rgba(2, 6, 23, 0.45);
+}
+html[data-theme="light"] {
+  --bg: #f1f5f9;
+  --bg-elev: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #f8fafc;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #0284c7;
+  --accent-strong: #0369a1;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  padding: 10px 18px;
+}
+.topbar-row {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.brand-badge {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: #fff;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+}
+.audit-bar {
+  display: flex;
+  flex: 1;
+  min-width: 300px;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.audit-bar label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.audit-bar input {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 13px;
+}
+#actor-input { width: 135px; }
+#reason-input { flex: 1; min-width: 210px; }
+.status-pills {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pill {
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--muted);
+}
+.pill.ok { border-color: var(--ok); color: var(--ok); }
+.pill.warn { border-color: var(--warn); color: var(--warn); }
+.pill.danger { border-color: var(--danger); color: var(--danger); }
+.container {
+  max-width: 1360px;
+  margin: 16px auto 48px;
+  padding: 0 18px;
+}
+.banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  font-size: 13px;
+  display: none;
+}
+.banner.show { display: block; }
+.banner.ok { border-color: var(--ok); }
+.banner.err { border-color: var(--danger); }
+.tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+.tab-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.tab-btn.active {
+  background: var(--accent-strong);
+  border-color: var(--accent);
+  color: #fff;
+}
+.panel { display: none; }
+.panel.active { display: block; }
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+}
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 16px;
+}
+.card h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 10px;
+}
+input, select, button, textarea {
+  font-family: inherit;
+  font-size: 13px;
+}
+input, select, textarea {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+}
+button {
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 600;
+}
+button.primary {
+  background: var(--accent-strong);
+  border-color: var(--accent);
+  color: #fff;
+}
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+button.warn {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #111827;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+th, td {
+  text-align: left;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+tr.clickable:hover {
+  background: rgba(56, 189, 248, 0.08);
+  cursor: pointer;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 6px 10px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; word-break: break-all; }
+pre.json-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  max-height: 280px;
+  overflow: auto;
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.hidden { display: none !important; }
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 130px;
+}
+.field label {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <span class="brand-badge">BOOM GM</span>
+      <span>Bảng Quản Trị Máy Chủ (Loopback)</span>
+    </div>
+    <div class="audit-bar">
+      <label for="actor-input">Actor:</label>
+      <input id="actor-input" type="text" maxlength="64" value="owner" placeholder="owner">
+      <label for="reason-input">Lý do (Reason):</label>
+      <input id="reason-input" type="text" maxlength="256" placeholder="Bắt buộc khi ghi (VD: Hỗ trợ người chơi / Kiểm thử GM)">
+    </div>
+    <div class="status-pills">
+      <span id="pill-auth" class="pill warn">Chưa xác thực</span>
+      <span id="pill-online" class="pill">Online: -</span>
+      <span id="pill-rooms" class="pill">Phòng: -</span>
+      <button id="btn-theme" type="button">Sáng / Tối</button>
+      <button id="btn-logout" type="button">Đổi Token</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="banner" class="banner" role="status"></div>
+
+  <section id="auth-card" class="card hidden">
+    <h3>Đăng nhập Quản trị viên (Admin Token)</h3>
+    <div class="sub">Mở từ nút Quản trị GM trên BoomServer hoặc lệnh boom-server admin-url để tự động nhận token, hoặc dán mã 64 ký tự hex từ tệp admin.token bên dưới:</div>
+    <div class="row">
+      <input id="token-input" type="password" maxlength="64" style="min-width:340px;flex:1" placeholder="64 ký tự hex chữ thường từ admin.token">
+      <button id="btn-save-token" class="primary" type="button">Lưu &amp; Kết nối</button>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tab-nav">
+    <button class="tab-btn active" data-tab="users" type="button">1. Người chơi (Users)</button>
+    <button class="tab-btn" data-tab="economy" type="button">2. Kho đồ &amp; Lucci</button>
+    <button class="tab-btn" data-tab="liveops" type="button">3. Sự kiện &amp; LiveOps</button>
+    <button class="tab-btn" data-tab="moderation" type="button">4. Kiểm duyệt &amp; Bang hội</button>
+    <button class="tab-btn" data-tab="rooms" type="button">5. Phòng chơi (Rooms)</button>
+    <button class="tab-btn" data-tab="audit" type="button">6. Nhật ký (Audit Log)</button>
+  </nav>
+
+  <section id="tab-users" class="panel active">
+    <div class="card">
+      <h3>
+        <span>Tìm kiếm &amp; Danh sách Tài khoản</span>
+        <button id="btn-toggle-create" type="button">+ Tạo tài khoản mới</button>
+      </h3>
+      <div id="create-user-box" class="card hidden" style="margin-top:8px">
+        <div class="row">
+          <div class="field">
+            <label>Tên đăng nhập (Login)</label>
+            <input id="new-user-login" type="text" maxlength="32" placeholder="PlayerOne">
+          </div>
+          <div class="field">
+            <label>Tên hiển thị (Display Name)</label>
+            <input id="new-user-name" type="text" maxlength="24" placeholder="PlayerOne">
+          </div>
+          <div class="field">
+            <label>Mật khẩu (&gt;= 12 ký tự)</label>
+            <input id="new-user-pass" type="password" maxlength="128" placeholder="Ít nhất 12 ký tự">
+          </div>
+          <button id="btn-create-user" class="primary" type="button">Tạo tài khoản</button>
+        </div>
+      </div>
+      <div class="row">
+        <input id="users-query" type="text" maxlength="64" style="min-width:260px;flex:1" placeholder="Tìm theo Account ID, Player ID, Login hoặc Tên hiển thị...">
+        <button id="btn-users-search" class="primary" type="button">Tìm kiếm / Làm mới</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Account ID</th>
+              <th>Player ID</th>
+              <th>Login</th>
+              <th>Tên hiển thị</th>
+              <th>Cấp / Lucci</th>
+              <th>Quyền GM</th>
+              <th>Trạng thái</th>
+              <th>Phiên / Live</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="user-detail-card" class="card hidden">
+      <h3>
+        <span id="user-detail-title">Chi tiết Tài khoản</span>
+        <div class="row" style="margin:0">
+          <button id="btn-jump-economy" type="button">Mở Kho đồ &amp; Lucci</button>
+          <button id="btn-jump-moderation" type="button">Mở Kiểm duyệt</button>
+        </div>
+      </h3>
+      <div class="grid-2">
+        <div>
+          <dl class="kv" id="user-detail-kv"></dl>
+          <div class="row">
+            <button id="btn-user-toggle-gm" class="primary" type="button">Đổi quyền GM</button>
+            <button id="btn-user-toggle-disable" class="warn" type="button">Khóa / Mở khóa</button>
+            <button id="btn-user-kick" class="danger" type="button">Kick ngay (Disconnect)</button>
+          </div>
+        </div>
+        <div>
+          <div class="field" style="margin-bottom:10px">
+            <label>Đổi tên hiển thị (kèm kiểm tra expected_version)</label>
+            <div class="row" style="margin:0">
+              <input id="rename-input" type="text" maxlength="24" placeholder="Tên mới">
+              <button id="btn-user-rename" type="button">Đổi tên</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Đặt lại mật khẩu (&gt;= 12 ký tự, thu hồi phiên cũ)</label>
+            <div class="row" style="margin:0">
+              <input id="reset-pass-input" type="password" maxlength="128" placeholder="Mật khẩu mới (&gt;= 12 ký tự)">
+              <button id="btn-user-reset-pass" type="button">Đặt lại mật khẩu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <h3 style="margin-top:14px">Lịch sử trận đấu của tài khoản (Match History)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Match ID</th>
+              <th>Phòng</th>
+              <th>Chế độ</th>
+              <th>Kết quả</th>
+              <th>Thưởng Lucci</th>
+              <th>Thời gian UTC</th>
+            </tr>
+          </thead>
+          <tbody id="user-matches-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-economy" class="panel">
+    <div class="card">
+      <h3>Tra cứu Kho đồ &amp; Sổ cái Lucci theo Player ID</h3>
+      <div class="row">
+        <div class="field">
+          <label>Player ID</label>
+          <input id="econ-player-id" type="number" min="1" placeholder="VD: 1">
+        </div>
+        <button id="btn-econ-load" class="primary" type="button">Tải Kho đồ &amp; Sổ cái</button>
+        <span id="econ-summary" class="pill">Chưa tải dữ liệu</span>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="margin-bottom:0">
+          <h3>Cộng / Trừ Lucci (admin-grant-lucci)</h3>
+          <div class="sub">Số dương để tặng, số âm để khấu trừ (không bao giờ âm dưới 0).</div>
+          <div class="row">
+            <div class="field">
+              <label>Lucci thay đổi (+/-)</label>
+              <input id="grant-lucci-delta" type="number" value="1000">
+            </div>
+            <div class="field">
+              <label>Idempotency Key (tuỳ chọn)</label>
+              <input id="grant-lucci-key" type="text" maxlength="120" placeholder="Tự sinh nếu để trống">
+            </div>
+            <button id="btn-grant-lucci" class="primary" type="button">Thực hiện Lucci</button>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <h3>Tặng Vật phẩm (admin-grant-item)</h3>
+          <div class="row">
+            <div class="field">
+              <label>SKU ID</label>
+              <input id="grant-item-sku" type="text" maxlength="64" placeholder="VD: balloon_red">
+            </div>
+            <div class="field">
+              <label>Chọn nhanh từ Shop Catalog</label>
+              <select id="grant-item-catalog-select">
+                <option value="">-- Nhập tay hoặc chọn SKU --</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Số lượng</label>
+              <input id="grant-item-qty" type="number" min="1" value="1" style="width:90px">
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label>Loại hạn dùng (Grant Kind)</label>
+              <select id="grant-item-kind">
+                <option value="permanent">Vĩnh viễn (permanent)</option>
+                <option value="stackable">Cộng dồn (stackable)</option>
+                <option value="timed">Có thời hạn (timed)</option>
+              </select>
+            </div>
+            <div class="field hidden" id="grant-stack-wrap">
+              <label>Max Stack</label>
+              <input id="grant-item-stack" type="number" min="1" value="99" style="width:100px">
+            </div>
+            <div class="field hidden" id="grant-timed-wrap">
+              <label>Thời hạn (giây)</label>
+              <input id="grant-item-seconds" type="number" min="1" value="86400" style="width:120px">
+            </div>
+            <div class="field">
+              <label>Idempotency Key (tuỳ chọn)</label>
+              <input id="grant-item-key" type="text" maxlength="120" placeholder="Tự sinh nếu để trống">
+            </div>
+            <button id="btn-grant-item" class="primary" type="button">Tặng vật phẩm</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Kho đồ hiện có (inventory-list)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU ID</th>
+                <th>Loại</th>
+                <th>Số lượng</th>
+                <th>Hết hạn UTC</th>
+              </tr>
+            </thead>
+            <tbody id="econ-inv-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Sổ cái Lucci (ledger-list)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Loại</th>
+                <th>Thay đổi</th>
+                <th>SKU / EXP</th>
+                <th>Thời gian UTC</th>
+              </tr>
+            </thead>
+            <tbody id="econ-ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-liveops" class="panel">
+    <div class="card">
+      <h3>
+        <span>Kiểm toán Chính sách F3..F7 (policy-audit)</span>
+        <button id="btn-policy-audit" class="primary" type="button">Làm mới Policy Audit</button>
+      </h3>
+      <div id="policy-badges" class="row"></div>
+      <pre id="policy-audit-json" class="json-box">Nhấn "Làm mới Policy Audit" để kiểm tra trạng thái F3..F7.</pre>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Nhận thưởng Sự kiện F6 (f6-claim-event)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Player ID</label>
+            <input id="f6-player-id" type="number" min="1" placeholder="Player ID">
+          </div>
+          <div class="field">
+            <label>Mã hệ thống F6 (event_id)</label>
+            <input id="f6-event-id" type="text" placeholder="AttendanceEvent">
+          </div>
+          <div class="field">
+            <label>Claim ID (tuỳ chọn)</label>
+            <input id="f6-claim-id" type="text" placeholder="day-1">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Loại thưởng</label>
+            <select id="f6-reward-kind">
+              <option value="lucci">Lucci</option>
+              <option value="item">Vật phẩm (SKU)</option>
+            </select>
+          </div>
+          <div class="field" id="f6-lucci-wrap">
+            <label>Số lượng Lucci</label>
+            <input id="f6-lucci-amount" type="number" min="1" value="500">
+          </div>
+          <div class="field hidden" id="f6-sku-wrap">
+            <label>SKU ID</label>
+            <input id="f6-sku-id" type="text" placeholder="sku_id">
+          </div>
+          <div class="field hidden" id="f6-qty-wrap">
+            <label>Số lượng</label>
+            <input id="f6-sku-qty" type="number" min="1" value="1" style="width:90px">
+          </div>
+          <button id="btn-f6-claim" class="primary" type="button">Thực thi F6 Claim</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Đổi Gift Coupon F4 (f4-redeem-coupon)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Player ID</label>
+            <input id="f4c-player-id" type="number" min="1" placeholder="Player ID">
+          </div>
+          <div class="field">
+            <label>Coupon ID (u64)</label>
+            <input id="f4c-coupon-id" type="number" min="1" value="1001">
+          </div>
+          <div class="field">
+            <label>Offer ID</label>
+            <input id="f4c-offer" type="text" value="welcome-pack">
+          </div>
+          <div class="field">
+            <label>Issued To Account ID (tuỳ chọn)</label>
+            <input id="f4c-issued-to" type="number" min="1" placeholder="Tự suy từ Player">
+          </div>
+          <button id="btn-f4-coupon" class="primary" type="button">Đổi Coupon</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Xoá Thành tích F4 (f4-erase-record)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Player ID</label>
+            <input id="f4e-player-id" type="number" min="1" placeholder="Player ID">
+          </div>
+          <div class="field">
+            <label>SKU vật phẩm tẩy</label>
+            <input id="f4e-sku" type="text" value="record_eraser_win_loss">
+          </div>
+          <div class="field">
+            <label>Phạm vi (scope)</label>
+            <select id="f4e-scope">
+              <option value="win_loss">Thắng / Thua (win_loss)</option>
+              <option value="level">Cấp độ / EXP (level)</option>
+              <option value="ladder">Xếp hạng (ladder)</option>
+            </select>
+          </div>
+          <button id="btn-f4-erase" class="primary" type="button">Xoá Thành tích</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Nâng cấp Vật phẩm &amp; Danh hiệu F4</h3>
+        <div class="row">
+          <div class="field">
+            <label>Player ID</label>
+            <input id="f4u-player-id" type="number" min="1" placeholder="Player ID">
+          </div>
+          <div class="field">
+            <label>SKU nâng cấp</label>
+            <input id="f4u-sku" type="text" value="upgrade_item_1">
+          </div>
+          <div class="field">
+            <label>Nhóm (family)</label>
+            <select id="f4u-family">
+              <option value="item">item</option>
+              <option value="pet">pet</option>
+              <option value="water_balloon">water_balloon</option>
+              <option value="rpg_gear">rpg_gear</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Level</label>
+            <input id="f4u-level" type="number" min="0" value="0" style="width:75px">
+          </div>
+          <div class="field">
+            <label>Roll BPS (0..9999)</label>
+            <input id="f4u-roll" type="number" min="0" max="9999" value="0" style="width:95px">
+          </div>
+          <button id="btn-f4-upgrade" class="primary" type="button">Nâng cấp</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field">
+            <label>Player ID</label>
+            <input id="f4t-player-id" type="number" min="1" placeholder="Player ID">
+          </div>
+          <div class="field">
+            <label>Mã danh hiệu (title)</label>
+            <input id="f4t-title" type="text" value="starter">
+          </div>
+          <button id="btn-f4-title" type="button">Kiểm tra Danh hiệu (f4-evaluate-title)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Kết quả thao tác LiveOps gần nhất</h3>
+      <pre id="liveops-output" class="json-box">Chưa có thao tác LiveOps.</pre>
+    </div>
+  </section>
+
+  <section id="tab-moderation" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h3>Cấm chat có thời hạn (social-mute-set / clear)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Player ID</label>
+            <input id="mod-mute-player" type="number" min="1" placeholder="Player ID">
+          </div>
+          <div class="field">
+            <label>Số phút cấm chat</label>
+            <input id="mod-mute-minutes" type="number" min="1" max="525600" value="15">
+          </div>
+          <button id="btn-mute-set" class="warn" type="button">Cấm chat</button>
+          <button id="btn-mute-clear" type="button">Gỡ cấm chat</button>
+        </div>
+
+        <h3 style="margin-top:16px">Nhật ký vi phạm chat (social-abuse-list)</h3>
+        <div class="row">
+          <input id="mod-abuse-player" type="number" min="1" placeholder="Lọc theo Player ID (tuỳ chọn)">
+          <button id="btn-abuse-load" class="primary" type="button">Tải nhật ký vi phạm</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Player ID</th>
+                <th>Loại</th>
+                <th>Chi tiết</th>
+                <th>Thời gian UTC</th>
+              </tr>
+            </thead>
+            <tbody id="mod-abuse-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Quản trị Bang hội (Guild Management)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Tra theo Guild ID</label>
+            <input id="guild-query-id" type="number" min="1" placeholder="Guild ID">
+          </div>
+          <div class="field">
+            <label>Hoặc theo Player ID</label>
+            <input id="guild-query-player" type="number" min="1" placeholder="Player ID">
+          </div>
+          <button id="btn-guild-get" class="primary" type="button">Tra cứu Bang</button>
+        </div>
+        <pre id="guild-info-box" class="json-box">Chưa chọn bang hội.</pre>
+
+        <h3 style="margin-top:14px">Tạo Bang mới (social-guild-create)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Leader Player ID</label>
+            <input id="guild-create-leader" type="number" min="1" placeholder="Leader Player ID">
+          </div>
+          <div class="field">
+            <label>Tên Bang</label>
+            <input id="guild-create-name" type="text" maxlength="24" placeholder="BoomClub">
+          </div>
+          <button id="btn-guild-create" class="primary" type="button">Tạo Bang</button>
+        </div>
+
+        <h3 style="margin-top:14px">Thành viên &amp; Giải tán Bang</h3>
+        <div class="row">
+          <div class="field">
+            <label>Guild ID</label>
+            <input id="guild-manage-id" type="number" min="1" placeholder="Guild ID">
+          </div>
+          <div class="field">
+            <label>Player ID thành viên</label>
+            <input id="guild-manage-player" type="number" min="1" placeholder="Player ID">
+          </div>
+          <button id="btn-guild-add" type="button">+ Thêm thành viên</button>
+          <button id="btn-guild-remove" class="warn" type="button">- Xoá thành viên</button>
+          <button id="btn-guild-disband" class="danger" type="button">Giải tán Bang</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-rooms" class="panel">
+    <div class="card">
+      <h3>
+        <span>Danh sách Phòng trực tiếp trên Hub (list-rooms)</span>
+        <button id="btn-rooms-refresh" class="primary" type="button">Làm mới Phòng</button>
+      </h3>
+      <div class="sub">Dữ liệu đọc trực tiếp từ bộ nhớ Hub đang chạy và đóng phòng tức thì qua operator_close.</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Phòng (Room ID)</th>
+              <th>Tiêu đề phòng</th>
+              <th>Người chơi</th>
+              <th>Trạng thái (Phase)</th>
+              <th>Ván (Round)</th>
+              <th>Session / Gen</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="rooms-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-audit" class="panel">
+    <div class="card">
+      <h3>Nhật ký Thao tác Quản trị (operator_audit)</h3>
+      <div class="row">
+        <div class="field">
+          <label>Lọc Actor</label>
+          <input id="audit-filter-actor" type="text" maxlength="64" placeholder="VD: owner">
+        </div>
+        <div class="field">
+          <label>Lọc Operation</label>
+          <input id="audit-filter-op" type="text" maxlength="64" placeholder="VD: set_gm, admin_grant_lucci">
+        </div>
+        <div class="field">
+          <label>Số dòng</label>
+          <input id="audit-filter-limit" type="number" min="1" max="100" value="40" style="width:90px">
+        </div>
+        <button id="btn-audit-search" class="primary" type="button">Tải từ đầu</button>
+        <button id="btn-audit-next" type="button">Trang cũ hơn &rarr;</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Thời gian UTC</th>
+              <th>Actor</th>
+              <th>Operation</th>
+              <th>Account</th>
+              <th>Target</th>
+              <th>Kết quả</th>
+              <th>Lý do (Reason)</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var TOKEN_KEY = "boom_admin_token";
+  var THEME_KEY = "boom_admin_theme";
+  var state = {
+    selectedUser: null,
+    auditNextBeforeId: null
+  };
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function el(tag, text, className) {
+    var node = document.createElement(tag);
+    if (text !== undefined && text !== null) {
+      node.textContent = String(text);
+    }
+    if (className) {
+      node.className = className;
+    }
+    return node;
+  }
+
+  function formatUtc(unixSecs) {
+    if (unixSecs === null || unixSecs === undefined) {
+      return "-";
+    }
+    var d = new Date(Number(unixSecs) * 1000);
+    if (Number.isNaN(d.getTime())) {
+      return String(unixSecs);
+    }
+    return d.toISOString().replace("T", " ").replace(".000Z", "Z");
+  }
+
+  function showBanner(msg, isError) {
+    var box = byId("banner");
+    box.textContent = msg;
+    box.className = "banner show " + (isError ? "err" : "ok");
+  }
+
+  function isValidToken(raw) {
+    return typeof raw === "string" && /^[0-9a-f]{64}$/.test(raw);
+  }
+
+  function ingestHashToken() {
+    var hash = window.location.hash || "";
+    if (hash.indexOf("#token=") === 0) {
+      var candidate = hash.slice("#token=".length).trim();
+      history.replaceState(null, "", "/admin");
+      if (isValidToken(candidate)) {
+        sessionStorage.setItem(TOKEN_KEY, candidate);
+      } else {
+        showBanner("Token trên URL không đúng định dạng 64 ký tự hex chữ thường.", true);
+      }
+    }
+  }
+
+  function getToken() {
+    return sessionStorage.getItem(TOKEN_KEY) || "";
+  }
+
+  function setAuthUi(authenticated) {
+    var authCard = byId("auth-card");
+    var pill = byId("pill-auth");
+    if (authenticated) {
+      authCard.classList.add("hidden");
+      pill.textContent = "Đã xác thực";
+      pill.className = "pill ok";
+    } else {
+      authCard.classList.remove("hidden");
+      pill.textContent = "Cần Admin Token";
+      pill.className = "pill warn";
+    }
+  }
+
+  function getWriteAudit() {
+    var actor = byId("actor-input").value.trim();
+    var reason = byId("reason-input").value.trim();
+    if (!actor) {
+      showBanner("Vui lòng nhập Actor trên thanh công cụ trước khi thực hiện thao tác ghi.", true);
+      byId("actor-input").focus();
+      return null;
+    }
+    if (!reason) {
+      showBanner("Vui lòng nhập Lý do (Reason) trên thanh công cụ trước khi thực hiện thao tác ghi.", true);
+      byId("reason-input").focus();
+      return null;
+    }
+    return { actor: actor, reason: reason };
+  }
+
+  async function api(path, options) {
+    var token = getToken();
+    if (!isValidToken(token)) {
+      setAuthUi(false);
+      throw new Error("Chưa có Admin Token hợp lệ.");
+    }
+    var opts = options || {};
+    var headers = {
+      "Authorization": "Bearer " + token,
+      "X-Admin-Actor": byId("actor-input").value.trim() || "web-admin"
+    };
+    var fetchOpts = {
+      method: opts.method || "GET",
+      headers: headers
+    };
+    if (opts.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      fetchOpts.body = JSON.stringify(opts.body);
+    }
+    var res = await fetch(path, fetchOpts);
+    var data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    if (res.status === 401) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      setAuthUi(false);
+      throw new Error("Admin Token không hợp lệ hoặc đã được xoay mới (401 Unauthorized).");
+    }
+    if (res.status === 403) {
+      throw new Error("Truy cập bị từ chối: Web Admin chỉ chấp nhận kết nối loopback cục bộ (403).");
+    }
+    if (!res.ok) {
+      var detail = (data && (data.message || data.error)) ? (data.message || data.error) : ("HTTP " + res.status);
+      throw new Error(detail);
+    }
+    setAuthUi(true);
+    return data;
+  }
+
+  async function refreshOverview() {
+    if (!isValidToken(getToken())) {
+      setAuthUi(false);
+      return;
+    }
+    try {
+      var data = await api("/api/admin/overview");
+      byId("pill-online").textContent = "Online: " + data.online_accounts;
+      byId("pill-rooms").textContent = "Phòng: " + data.active_rooms;
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  function renderEmptyRow(tbody, cols, message) {
+    clearNode(tbody);
+    var tr = el("tr");
+    var td = el("td", message);
+    td.colSpan = cols;
+    td.style.color = "var(--muted)";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  async function loadUsers() {
+    var q = byId("users-query").value.trim();
+    var path = "/api/admin/users?limit=50" + (q ? ("&q=" + encodeURIComponent(q)) : "");
+    try {
+      var data = await api(path);
+      var tbody = byId("users-tbody");
+      clearNode(tbody);
+      if (!data.users || data.users.length === 0) {
+        renderEmptyRow(tbody, 9, "Không tìm thấy tài khoản nào.");
+        return;
+      }
+      data.users.forEach(function (u) {
+        var tr = el("tr", null, "clickable");
+        tr.appendChild(el("td", u.account_id));
+        tr.appendChild(el("td", u.player_id));
+        tr.appendChild(el("td", u.login));
+        tr.appendChild(el("td", u.display_name));
+        tr.appendChild(el("td", "Lv." + u.level + " / " + u.lucci + " L"));
+        var gmTd = el("td");
+        gmTd.appendChild(el("span", u.is_gm ? "GM" : "Thường", u.is_gm ? "pill ok" : "pill"));
+        tr.appendChild(gmTd);
+        var stTd = el("td");
+        stTd.appendChild(el("span", u.disabled ? "Đã khóa" : "Hoạt động", u.disabled ? "pill danger" : "pill ok"));
+        tr.appendChild(stTd);
+        var onTd = el("td");
+        var onlineText = u.live_online ? "Đang trong game" : (u.has_active_session ? "Có phiên DB" : "Offline");
+        onTd.appendChild(el("span", onlineText, u.live_online ? "pill ok" : "pill"));
+        tr.appendChild(onTd);
+        var actTd = el("td");
+        var btn = el("button", "Chi tiết");
+        btn.type = "button";
+        btn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          selectUser(u.account_id);
+        });
+        actTd.appendChild(btn);
+        tr.appendChild(actTd);
+        tr.addEventListener("click", function () {
+          selectUser(u.account_id);
+        });
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function selectUser(accountId) {
+    try {
+      var data = await api("/api/admin/users/detail?account_id=" + encodeURIComponent(accountId));
+      var u = data.user;
+      state.selectedUser = u;
+      byId("user-detail-card").classList.remove("hidden");
+      byId("user-detail-title").textContent = "Chi tiết: " + u.display_name + " (" + u.login + " · Account #" + u.account_id + ")";
+      byId("rename-input").value = u.display_name;
+      byId("econ-player-id").value = String(u.player_id);
+      byId("mod-mute-player").value = String(u.player_id);
+      byId("f6-player-id").value = String(u.player_id);
+      byId("f4c-player-id").value = String(u.player_id);
+      byId("f4e-player-id").value = String(u.player_id);
+      byId("f4u-player-id").value = String(u.player_id);
+      byId("f4t-player-id").value = String(u.player_id);
+
+      var kv = byId("user-detail-kv");
+      clearNode(kv);
+      var pairs = [
+        ["Account / Player ID", u.account_id + " / " + u.player_id + " (wire " + u.wire_id + ")"],
+        ["Tên hiển thị / Version", u.display_name + " (v" + u.profile_version + ")"],
+        ["Cấp / EXP / Lucci", "Lv." + data.profile.level + " · EXP " + data.profile.exp + " · " + data.profile.lucci + " Lucci"],
+        ["Ngày tạo", formatUtc(u.created_at)],
+        ["Quyền GM (is_gm)", u.is_gm ? "Đang bật (GM)" : "Không"],
+        ["Trạng thái khóa", u.disabled ? "Đang bị khóa (Disabled)" : "Đang hoạt động"],
+        ["Trạng thái kết nối", u.live_online ? "Đang kết nối trực tiếp" : (u.has_active_session ? "Có phiên đăng nhập" : "Offline")],
+        ["Cấm chat (Mute)", data.mute ? ("Đến " + formatUtc(data.mute.muted_until)) : "Không bị cấm chat"],
+        ["Bang hội", data.guild ? (data.guild.guild.name + " (#" + data.guild.guild.id + ")") : "Chưa vào bang"]
+      ];
+      pairs.forEach(function (pair) {
+        kv.appendChild(el("dt", pair[0]));
+        kv.appendChild(el("dd", pair[1]));
+      });
+
+      byId("btn-user-toggle-gm").textContent = u.is_gm ? "Thu hồi quyền GM" : "Cấp quyền GM";
+      byId("btn-user-toggle-disable").textContent = u.disabled ? "Mở khóa tài khoản" : "Khóa tài khoản";
+      populateCatalogSelect(data.catalog_skus || []);
+      await loadUserMatches(u.account_id);
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function loadUserMatches(accountId) {
+    var tbody = byId("user-matches-tbody");
+    try {
+      var data = await api("/api/admin/users/match-history?account_id=" + encodeURIComponent(accountId) + "&limit=20");
+      clearNode(tbody);
+      if (!data.matches || data.matches.length === 0) {
+        renderEmptyRow(tbody, 6, "Chưa có lịch sử trận đấu.");
+        return;
+      }
+      data.matches.forEach(function (m) {
+        var tr = el("tr");
+        tr.appendChild(el("td", m.match_id));
+        tr.appendChild(el("td", m.room_id));
+        tr.appendChild(el("td", m.mode || "-"));
+        tr.appendChild(el("td", m.outcome || "-"));
+        tr.appendChild(el("td", m.reward !== undefined ? m.reward : "-"));
+        tr.appendChild(el("td", formatUtc(m.finished_at || m.started_at)));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      renderEmptyRow(tbody, 6, err.message);
+    }
+  }
+
+  function populateCatalogSelect(items) {
+    var sel = byId("grant-item-catalog-select");
+    clearNode(sel);
+    var first = el("option", "-- Nhập tay hoặc chọn SKU (" + items.length + ") --");
+    first.value = "";
+    sel.appendChild(first);
+    items.forEach(function (item) {
+      var opt = el("option", item.sku_id + " (" + item.category + ")");
+      opt.value = item.sku_id;
+      sel.appendChild(opt);
+    });
+  }
+
+  async function loadEconomy() {
+    var pid = Number(byId("econ-player-id").value);
+    if (!pid || pid < 1) {
+      showBanner("Vui lòng nhập Player ID hợp lệ.", true);
+      return;
+    }
+    try {
+      var data = await api("/api/admin/economy/state?player_id=" + encodeURIComponent(pid) + "&ledger_limit=40");
+      byId("econ-summary").textContent = "Player #" + pid + " · Lv." + data.profile.level + " · EXP " + data.profile.exp + " · Số dư: " + data.profile.lucci + " Lucci";
+      byId("econ-summary").className = "pill ok";
+      populateCatalogSelect(data.catalog_items || []);
+
+      var invBody = byId("econ-inv-tbody");
+      clearNode(invBody);
+      if (!data.inventory || data.inventory.length === 0) {
+        renderEmptyRow(invBody, 4, "Kho đồ trống.");
+      } else {
+        data.inventory.forEach(function (it) {
+          var tr = el("tr");
+          tr.appendChild(el("td", it.sku_id));
+          tr.appendChild(el("td", it.grant_kind || "-"));
+          tr.appendChild(el("td", it.quantity !== null && it.quantity !== undefined ? it.quantity : "Vĩnh viễn"));
+          tr.appendChild(el("td", it.expires_at ? formatUtc(it.expires_at) : "-"));
+          invBody.appendChild(tr);
+        });
+      }
+
+      var ledBody = byId("econ-ledger-tbody");
+      clearNode(ledBody);
+      if (!data.ledger || data.ledger.length === 0) {
+        renderEmptyRow(ledBody, 5, "Chưa có giao dịch Lucci.");
+      } else {
+        data.ledger.forEach(function (row) {
+          var tr = el("tr");
+          tr.appendChild(el("td", row.id));
+          tr.appendChild(el("td", row.kind || "-"));
+          tr.appendChild(el("td", (row.lucci_delta > 0 ? "+" : "") + row.lucci_delta));
+          tr.appendChild(el("td", row.sku_id || (row.exp_delta ? ("EXP +" + row.exp_delta) : "-")));
+          tr.appendChild(el("td", formatUtc(row.created_at)));
+          ledBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  function buildGrantPayload() {
+    var kind = byId("grant-item-kind").value;
+    if (kind === "stackable") {
+      return { kind: "stackable", max_stack: Number(byId("grant-item-stack").value) || 99 };
+    }
+    if (kind === "timed") {
+      return { kind: "timed", duration_seconds: Number(byId("grant-item-seconds").value) || 86400 };
+    }
+    return { kind: "permanent" };
+  }
+
+  async function loadPolicyAudit() {
+    try {
+      var data = await api("/api/admin/liveops/policy-audit");
+      var badges = byId("policy-badges");
+      clearNode(badges);
+      ["F3", "F4", "F5", "F6", "F7"].forEach(function (key) {
+        var enabled = data.summary && data.summary[key] && data.summary[key].enabled;
+        badges.appendChild(el("span", key + ": " + (enabled ? "BẬT" : "TẮT"), enabled ? "pill ok" : "pill"));
+      });
+      byId("policy-audit-json").textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function loadAbuseLog() {
+    var pid = byId("mod-abuse-player").value.trim();
+    var path = "/api/admin/moderation/abuse-list?limit=50" + (pid ? ("&player_id=" + encodeURIComponent(pid)) : "");
+    var tbody = byId("mod-abuse-tbody");
+    try {
+      var data = await api(path);
+      clearNode(tbody);
+      if (!data.events || data.events.length === 0) {
+        renderEmptyRow(tbody, 5, "Không có bản ghi vi phạm chat.");
+        return;
+      }
+      data.events.forEach(function (ev) {
+        var tr = el("tr");
+        tr.appendChild(el("td", ev.id));
+        tr.appendChild(el("td", ev.sender_id));
+        tr.appendChild(el("td", ev.reason || "-"));
+        tr.appendChild(el("td", "Bytes: " + ev.message_bytes + " · Win: " + ev.accepted_in_window));
+        tr.appendChild(el("td", formatUtc(ev.at_utc)));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function loadRooms() {
+    var tbody = byId("rooms-tbody");
+    try {
+      var data = await api("/api/admin/rooms");
+      clearNode(tbody);
+      if (!data.rooms || data.rooms.length === 0) {
+        renderEmptyRow(tbody, 7, "Hiện không có phòng chơi nào đang mở.");
+        return;
+      }
+      data.rooms.forEach(function (r) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "#" + r.room_id));
+        tr.appendChild(el("td", r.title || "-"));
+        tr.appendChild(el("td", String(r.player_count)));
+        tr.appendChild(el("td", r.phase));
+        tr.appendChild(el("td", String(r.round)));
+        tr.appendChild(el("td", r.session + " / g" + r.generation));
+        var tdAct = el("td");
+        var btn = el("button", "Đóng phòng", "danger");
+        btn.type = "button";
+        btn.addEventListener("click", async function () {
+          var audit = getWriteAudit();
+          if (!audit) { return; }
+          try {
+            await api("/api/admin/rooms/close", {
+              method: "POST",
+              body: {
+                actor: audit.actor,
+                reason: audit.reason,
+                room_id: r.room_id,
+                session: r.session,
+                generation: r.generation,
+                instance: r.instance,
+                epoch: r.epoch
+              }
+            });
+            showBanner("Đã đóng phòng #" + r.room_id + ".", false);
+            await loadRooms();
+            await refreshOverview();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        });
+        tdAct.appendChild(btn);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function loadAudit(resetPaging) {
+    if (resetPaging) {
+      state.auditNextBeforeId = null;
+    }
+    var actor = byId("audit-filter-actor").value.trim();
+    var op = byId("audit-filter-op").value.trim();
+    var limit = Number(byId("audit-filter-limit").value) || 40;
+    var qs = ["limit=" + encodeURIComponent(limit)];
+    if (actor) { qs.push("actor=" + encodeURIComponent(actor)); }
+    if (op) { qs.push("operation=" + encodeURIComponent(op)); }
+    if (!resetPaging && state.auditNextBeforeId) {
+      qs.push("before_id=" + encodeURIComponent(state.auditNextBeforeId));
+    }
+    var tbody = byId("audit-tbody");
+    try {
+      var data = await api("/api/admin/audit?" + qs.join("&"));
+      clearNode(tbody);
+      var rows = data.rows || [];
+      if (rows.length === 0) {
+        renderEmptyRow(tbody, 8, "Không có dòng nhật ký phù hợp.");
+        state.auditNextBeforeId = null;
+        return;
+      }
+      state.auditNextBeforeId = rows[rows.length - 1].id;
+      rows.forEach(function (r) {
+        var tr = el("tr");
+        tr.appendChild(el("td", r.id));
+        tr.appendChild(el("td", formatUtc(r.at_utc)));
+        tr.appendChild(el("td", r.actor));
+        tr.appendChild(el("td", r.operation));
+        tr.appendChild(el("td", r.account_id !== null && r.account_id !== undefined ? r.account_id : "-"));
+        var tgt = (r.target_kind || "") + (r.target_id ? (":" + r.target_id) : "");
+        tr.appendChild(el("td", tgt || "-"));
+        tr.appendChild(el("td", r.result));
+        tr.appendChild(el("td", r.reason));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  function switchTab(tabName) {
+    Array.prototype.forEach.call(document.querySelectorAll(".tab-btn"), function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".panel"), function (panel) {
+      panel.classList.toggle("active", panel.id === "tab-" + tabName);
+    });
+    if (!isValidToken(getToken())) {
+      return;
+    }
+    if (tabName === "users") { loadUsers(); }
+    if (tabName === "economy" && byId("econ-player-id").value) { loadEconomy(); }
+    if (tabName === "liveops") { loadPolicyAudit(); }
+    if (tabName === "moderation") { loadAbuseLog(); }
+    if (tabName === "rooms") { loadRooms(); }
+    if (tabName === "audit") { loadAudit(true); }
+  }
+
+  function wireEvents() {
+    var savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }
+    byId("btn-theme").addEventListener("click", function () {
+      var cur = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", cur);
+      localStorage.setItem(THEME_KEY, cur);
+    });
+
+    byId("btn-logout").addEventListener("click", function () {
+      sessionStorage.removeItem(TOKEN_KEY);
+      byId("token-input").value = "";
+      setAuthUi(false);
+    });
+
+    byId("btn-save-token").addEventListener("click", async function () {
+      var candidate = byId("token-input").value.trim().toLowerCase();
+      if (!isValidToken(candidate)) {
+        showBanner("Token phải gồm đúng 64 ký tự hex (0-9, a-f).", true);
+        return;
+      }
+      sessionStorage.setItem(TOKEN_KEY, candidate);
+      byId("token-input").value = "";
+      await refreshOverview();
+      await loadUsers();
+      showBanner("Đã kết nối Web Admin thành công.", false);
+    });
+
+    byId("tab-nav").addEventListener("click", function (ev) {
+      var btn = ev.target.closest(".tab-btn");
+      if (btn) {
+        switchTab(btn.getAttribute("data-tab"));
+      }
+    });
+
+    byId("btn-toggle-create").addEventListener("click", function () {
+      byId("create-user-box").classList.toggle("hidden");
+    });
+
+    byId("btn-users-search").addEventListener("click", loadUsers);
+    byId("users-query").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { loadUsers(); }
+    });
+
+    byId("btn-create-user").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        var res = await api("/api/admin/users/create", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            login: byId("new-user-login").value.trim(),
+            display_name: byId("new-user-name").value.trim(),
+            password: byId("new-user-pass").value
+          }
+        });
+        byId("new-user-pass").value = "";
+        showBanner("Đã tạo tài khoản #" + res.player.account_id + " (" + res.player.display_name + ").", false);
+        await loadUsers();
+        await selectUser(res.player.account_id);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-user-toggle-gm").addEventListener("click", async function () {
+      if (!state.selectedUser) { return; }
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var nextGm = !state.selectedUser.is_gm;
+      try {
+        await api("/api/admin/users/set-gm", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            account_id: state.selectedUser.account_id,
+            is_gm: nextGm
+          }
+        });
+        showBanner((nextGm ? "Đã cấp" : "Đã thu hồi") + " quyền GM cho " + state.selectedUser.display_name + ".", false);
+        await loadUsers();
+        await selectUser(state.selectedUser.account_id);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-user-toggle-disable").addEventListener("click", async function () {
+      if (!state.selectedUser) { return; }
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var route = state.selectedUser.disabled ? "/api/admin/users/enable" : "/api/admin/users/disable";
+      try {
+        await api(route, {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            account_id: state.selectedUser.account_id
+          }
+        });
+        showBanner("Đã cập nhật trạng thái tài khoản " + state.selectedUser.display_name + ".", false);
+        await loadUsers();
+        await selectUser(state.selectedUser.account_id);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-user-kick").addEventListener("click", async function () {
+      if (!state.selectedUser) { return; }
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        var res = await api("/api/admin/users/kick", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            account_id: state.selectedUser.account_id
+          }
+        });
+        showBanner("Đã thu hồi phiên và ngắt kết nối " + res.display_name + " (" + res.disconnected_connections + " kết nối live).", false);
+        await refreshOverview();
+        await loadUsers();
+        await selectUser(state.selectedUser.account_id);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-user-rename").addEventListener("click", async function () {
+      if (!state.selectedUser) { return; }
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        await api("/api/admin/users/rename", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            account_id: state.selectedUser.account_id,
+            display_name: byId("rename-input").value.trim(),
+            expected_version: state.selectedUser.profile_version
+          }
+        });
+        showBanner("Đã đổi tên hiển thị thành công.", false);
+        await loadUsers();
+        await selectUser(state.selectedUser.account_id);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-user-reset-pass").addEventListener("click", async function () {
+      if (!state.selectedUser) { return; }
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        await api("/api/admin/users/password-reset", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            account_id: state.selectedUser.account_id,
+            password: byId("reset-pass-input").value
+          }
+        });
+        byId("reset-pass-input").value = "";
+        showBanner("Đã đặt lại mật khẩu và thu hồi phiên đăng nhập cũ.", false);
+        await selectUser(state.selectedUser.account_id);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-jump-economy").addEventListener("click", function () {
+      switchTab("economy");
+    });
+    byId("btn-jump-moderation").addEventListener("click", function () {
+      switchTab("moderation");
+    });
+
+    byId("btn-econ-load").addEventListener("click", loadEconomy);
+    byId("grant-item-catalog-select").addEventListener("change", function (ev) {
+      if (ev.target.value) {
+        byId("grant-item-sku").value = ev.target.value;
+      }
+    });
+    byId("grant-item-kind").addEventListener("change", function () {
+      var k = byId("grant-item-kind").value;
+      byId("grant-stack-wrap").classList.toggle("hidden", k !== "stackable");
+      byId("grant-timed-wrap").classList.toggle("hidden", k !== "timed");
+    });
+    byId("grant-stack-wrap").classList.add("hidden");
+    byId("grant-timed-wrap").classList.add("hidden");
+
+    byId("btn-grant-lucci").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var pid = Number(byId("econ-player-id").value);
+      var delta = Number(byId("grant-lucci-delta").value);
+      var key = byId("grant-lucci-key").value.trim();
+      var body = {
+        actor: audit.actor,
+        reason: audit.reason,
+        player_id: pid,
+        lucci_delta: delta
+      };
+      if (key) { body.idempotency_key = key; }
+      try {
+        var res = await api("/api/admin/economy/grant-lucci", { method: "POST", body: body });
+        byId("grant-lucci-key").value = "";
+        showBanner("Đã cập nhật Lucci. Số dư mới: " + res.balance_after + " Lucci.", false);
+        await loadEconomy();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-grant-item").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var pid = Number(byId("econ-player-id").value);
+      var sku = byId("grant-item-sku").value.trim();
+      var qty = Number(byId("grant-item-qty").value) || 1;
+      var key = byId("grant-item-key").value.trim();
+      var body = {
+        actor: audit.actor,
+        reason: audit.reason,
+        player_id: pid,
+        sku_id: sku,
+        quantity: qty,
+        grant: buildGrantPayload()
+      };
+      if (key) { body.idempotency_key = key; }
+      try {
+        await api("/api/admin/economy/grant-item", { method: "POST", body: body });
+        byId("grant-item-key").value = "";
+        showBanner("Đã tặng vật phẩm " + sku + " x" + qty + " cho Player #" + pid + ".", false);
+        await loadEconomy();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-policy-audit").addEventListener("click", loadPolicyAudit);
+    byId("f6-reward-kind").addEventListener("change", function () {
+      var isItem = byId("f6-reward-kind").value === "item";
+      byId("f6-lucci-wrap").classList.toggle("hidden", isItem);
+      byId("f6-sku-wrap").classList.toggle("hidden", !isItem);
+      byId("f6-qty-wrap").classList.toggle("hidden", !isItem);
+    });
+
+    byId("btn-f6-claim").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var isItem = byId("f6-reward-kind").value === "item";
+      var reward = isItem
+        ? { sku_id: byId("f6-sku-id").value.trim(), quantity: Number(byId("f6-sku-qty").value) || 1 }
+        : { lucci: Number(byId("f6-lucci-amount").value) || 0 };
+      var body = {
+        actor: audit.actor,
+        reason: audit.reason,
+        player_id: Number(byId("f6-player-id").value),
+        event_id: byId("f6-event-id").value.trim(),
+        reward: reward
+      };
+      var cid = byId("f6-claim-id").value.trim();
+      if (cid) { body.claim_id = cid; }
+      try {
+        var res = await api("/api/admin/liveops/f6-claim-event", { method: "POST", body: body });
+        byId("liveops-output").textContent = JSON.stringify(res, null, 2);
+        showBanner("Đã thực thi F6 Claim Event thành công.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-f4-coupon").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var body = {
+        actor: audit.actor,
+        reason: audit.reason,
+        player_id: Number(byId("f4c-player-id").value),
+        coupon_id: Number(byId("f4c-coupon-id").value),
+        offer: byId("f4c-offer").value.trim()
+      };
+      var issuedTo = Number(byId("f4c-issued-to").value);
+      if (issuedTo > 0) { body.issued_to = issuedTo; }
+      try {
+        var res = await api("/api/admin/liveops/f4-redeem-coupon", { method: "POST", body: body });
+        byId("liveops-output").textContent = JSON.stringify(res, null, 2);
+        showBanner("Đã đổi Gift Coupon F4 thành công.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-f4-erase").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        var res = await api("/api/admin/liveops/f4-erase-record", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            player_id: Number(byId("f4e-player-id").value),
+            sku: byId("f4e-sku").value.trim(),
+            scope: byId("f4e-scope").value
+          }
+        });
+        byId("liveops-output").textContent = JSON.stringify(res, null, 2);
+        showBanner("Đã thực thi xoá thành tích F4.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-f4-upgrade").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        var res = await api("/api/admin/liveops/f4-upgrade-item", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            player_id: Number(byId("f4u-player-id").value),
+            sku: byId("f4u-sku").value.trim(),
+            family: byId("f4u-family").value,
+            level: Number(byId("f4u-level").value) || 0,
+            roll_bps: Number(byId("f4u-roll").value) || 0
+          }
+        });
+        byId("liveops-output").textContent = JSON.stringify(res, null, 2);
+        showBanner("Đã thực thi nâng cấp vật phẩm F4.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-f4-title").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        var res = await api("/api/admin/liveops/f4-evaluate-title", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            player_id: Number(byId("f4t-player-id").value),
+            title: byId("f4t-title").value.trim()
+          }
+        });
+        byId("liveops-output").textContent = JSON.stringify(res, null, 2);
+        showBanner("Đã kiểm tra danh hiệu F4: " + res.result.decision, false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-mute-set").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var minutes = Number(byId("mod-mute-minutes").value) || 15;
+      try {
+        await api("/api/admin/moderation/mute-set", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            player_id: Number(byId("mod-mute-player").value),
+            duration_seconds: minutes * 60
+          }
+        });
+        showBanner("Đã cấm chat " + minutes + " phút.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-mute-clear").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        await api("/api/admin/moderation/mute-clear", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            player_id: Number(byId("mod-mute-player").value)
+          }
+        });
+        showBanner("Đã gỡ cấm chat.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-abuse-load").addEventListener("click", loadAbuseLog);
+
+    byId("btn-guild-get").addEventListener("click", async function () {
+      var gid = byId("guild-query-id").value.trim();
+      var pid = byId("guild-query-player").value.trim();
+      var qs = gid ? ("guild_id=" + encodeURIComponent(gid)) : ("player_id=" + encodeURIComponent(pid));
+      try {
+        var res = await api("/api/admin/moderation/guild?" + qs);
+        byId("guild-info-box").textContent = JSON.stringify(res, null, 2);
+        if (res.guild && res.guild.id) {
+          byId("guild-manage-id").value = String(res.guild.id);
+        }
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-guild-create").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        var res = await api("/api/admin/moderation/guild-create", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            leader_player_id: Number(byId("guild-create-leader").value),
+            name: byId("guild-create-name").value.trim()
+          }
+        });
+        byId("guild-info-box").textContent = JSON.stringify(res, null, 2);
+        byId("guild-manage-id").value = String(res.guild.id);
+        showBanner("Đã tạo bang hội #" + res.guild.id + " (" + res.guild.name + ").", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-guild-add").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        await api("/api/admin/moderation/guild-member-add", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            guild_id: Number(byId("guild-manage-id").value),
+            player_id: Number(byId("guild-manage-player").value)
+          }
+        });
+        showBanner("Đã thêm thành viên vào bang hội.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-guild-remove").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        await api("/api/admin/moderation/guild-member-remove", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            guild_id: Number(byId("guild-manage-id").value),
+            player_id: Number(byId("guild-manage-player").value)
+          }
+        });
+        showBanner("Đã xoá thành viên khỏi bang hội.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-guild-disband").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      try {
+        await api("/api/admin/moderation/guild-disband", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            guild_id: Number(byId("guild-manage-id").value)
+          }
+        });
+        showBanner("Đã giải tán bang hội.", false);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-rooms-refresh").addEventListener("click", loadRooms);
+    byId("btn-audit-search").addEventListener("click", function () { loadAudit(true); });
+    byId("btn-audit-next").addEventListener("click", function () { loadAudit(false); });
+  }
+
+  ingestHashToken();
+  wireEvents();
+  if (isValidToken(getToken())) {
+    setAuthUi(true);
+    refreshOverview();
+    loadUsers();
+  } else {
+    setAuthUi(false);
+  }
+})();
+</script>
+</body>
+</html>

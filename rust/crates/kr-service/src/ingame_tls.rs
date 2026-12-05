@@ -25,8 +25,9 @@ use tokio::{
     sync::{Mutex as AsyncMutex, Semaphore, mpsc, watch},
     task::JoinSet,
 };
-mod live_fullgame;
-mod lobby_chat;
+pub(crate) mod gm;
+pub(crate) mod live_fullgame;
+pub(crate) mod lobby_chat;
 mod room;
 
 /// Language of server-authored notices, independent of player text and KR packet shape.
@@ -211,6 +212,54 @@ pub(super) struct Resources {
     b4_probe_counts: Mutex<B4ProbeCounts>,
     pub(super) project_own291_level: bool,
     pub(super) player_full_game_mode: bool,
+    pub(super) database: Option<PathBuf>,
+    pub(super) bridge: Option<crate::account_bridge::Bridge>,
+    pub(super) web_shop_auth: Option<crate::web_shop::WebShopAuth>,
+    pub(super) live_sessions: Arc<crate::admin_ops::LiveSessionRegistry>,
+    live_registration: Mutex<Option<crate::admin_ops::LiveRegistration>>,
+    pub(super) full_game: Option<Arc<live_fullgame::LiveFullGameHub>>,
+}
+
+impl Resources {
+    pub(super) fn gm_env(&self) -> gm::GmEnv<'_> {
+        gm::GmEnv {
+            database: self.database.as_deref(),
+            catalog: self
+                .account_service
+                .as_ref()
+                .map(|svc| svc.settings().catalog()),
+            web_shop_auth: self.web_shop_auth.as_ref(),
+            bridge: self.bridge.as_ref(),
+            live_sessions: &self.live_sessions,
+            lobby_chat: &self.lobby_chat,
+            hub: self.hub.as_ref(),
+            full_game: self.full_game.as_ref(),
+        }
+    }
+
+    fn update_live_registration(
+        &self,
+        authorities: &[crate::account_bridge::local::LocalAuthority],
+        connection: &quinn::Connection,
+    ) {
+        if authorities.is_empty() {
+            return;
+        }
+        if let Ok(mut slot) = self.live_registration.lock() {
+            match slot.as_ref() {
+                Some(existing) => {
+                    self.live_sessions
+                        .update_quinn(existing, authorities, connection.clone());
+                }
+                None => {
+                    *slot = Some(
+                        self.live_sessions
+                            .register_quinn(authorities, connection.clone()),
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// One budget per QUIC connection, shared by its native streams.
@@ -1519,6 +1568,9 @@ async fn stream(
                     Some(resources.config.session_idle_seconds),
                 )
                 .await?;
+            if matches!(opcode, 1 | 6) && !driver.authorities().is_empty() {
+                resources.update_live_registration(driver.authorities(), &transport);
+            }
             if opcode == 6 {
                 if let Some(live) = &live && let Some(claims) = claims {
                     live.set_claim(claims)?;
@@ -1686,6 +1738,9 @@ async fn connection_with_full_game(
     connection.close(0u8.into(), b"native owner ended");
     streams.abort_all();
     while streams.join_next().await.is_some() {}
+    if let Ok(mut reg) = resources.live_registration.lock() {
+        reg.take();
+    }
     resources.lobby.lock().await.take();
     if let Some(driver) = resources.owner.lock().await.take() {
         if let Some(hub) = &resources.authenticated {
@@ -1730,12 +1785,15 @@ pub(crate) async fn serve(
     let mut owners = JoinSet::new();
     let two_lobby = profile.config.diagnostic_two_lobby.as_ref();
     let account_admission = two_lobby.and_then(|two| two.account_admission.as_ref());
-    let lobby_chat = Arc::new(match account_admission {
-        Some(admission) if admission.patched_949x_names => {
-            lobby_chat::Directory::for_database(&admission.database)?
-        }
-        _ => lobby_chat::Directory::default(),
-    });
+    let lobby_chat = match profile.accounts.as_ref() {
+        Some(active) => active.lobby_chat().clone(),
+        None => Arc::new(match account_admission {
+            Some(admission) if admission.patched_949x_names => {
+                lobby_chat::Directory::for_database(&admission.database)?
+            }
+            _ => lobby_chat::Directory::default(),
+        }),
+    };
     let full_game = match (account_admission, two_lobby) {
         (Some(config), Some(two)) => {
             live_fullgame::LiveFullGameHub::new(config, profile.accounts.as_ref(), two.channel_port)
@@ -1796,6 +1854,16 @@ pub(crate) async fn serve(
                     b4_probe_counts: Mutex::default(),
                     project_own291_level: accounts.is_some_and(|a| a.project_own291_level),
                     player_full_game_mode,
+                    database: accounts
+                        .and_then(|a| a.database().map(PathBuf::from))
+                        .or_else(|| account_admission.map(|a| a.database.clone())),
+                    bridge: accounts.map(|a| a.bridge()),
+                    web_shop_auth: accounts.and_then(|a| a.web_shop.clone()),
+                    live_sessions: accounts
+                        .map(|a| a.live_sessions().clone())
+                        .unwrap_or_default(),
+                    live_registration: Mutex::new(None),
+                    full_game: full_game.clone(),
                 });
                 let stop=stop.clone();let events=events.clone();let full_game=full_game.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
@@ -2764,5 +2832,7 @@ async fn handle_f4_shop_535(
     }
 }
 
+#[cfg(test)]
+mod gm_tests;
 #[cfg(test)]
 mod tests;

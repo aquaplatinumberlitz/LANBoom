@@ -243,6 +243,31 @@ impl State {
         }
         let count = self.sessions.len();
         if opcode == 18 && resources.patched_chat {
+            if let Some(gm_text) = super::gm::try_decode_gm_command(input.body())? {
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native gm chat has no owner"))?
+                    .clone();
+                owner
+                    .authorize_activity()
+                    .await
+                    .map_err(Driver::authority_error)?;
+                let current_room = self
+                    .sessions
+                    .first()
+                    .and_then(room_io::Session::public_room_key);
+                let reply_28 = super::gm::execute_gm_command(
+                    resources.gm_env(),
+                    owner.player(),
+                    current_room,
+                    &gm_text,
+                )
+                .await?;
+                driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                return Ok(true);
+            }
             if self
                 .last_chat
                 .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
@@ -253,6 +278,15 @@ impl State {
                 return Err(io::Error::other("native chat rate bound"));
             }
             driver.inspect().await?;
+            if let Some(db) = resources.database.as_deref()
+                && let Some(owner) = driver.authorities().first()
+                && let Some(muted_28) =
+                    super::gm::check_sender_muted(db, owner.player().player_id).await?
+            {
+                driver.lobby_reply(lane, send, 28, &muted_28).await?;
+                self.last_chat = Some(Instant::now());
+                return Ok(true);
+            }
             match self.sessions.first() {
                 None => {
                     self.lobby_chat
@@ -285,6 +319,15 @@ impl State {
                 return Err(io::Error::other("native chat rate bound"));
             }
             driver.inspect().await?;
+            if let Some(db) = resources.database.as_deref()
+                && let Some(owner) = driver.authorities().first()
+                && let Some(muted_28) =
+                    super::gm::check_sender_muted(db, owner.player().player_id).await?
+            {
+                driver.lobby_reply(lane, send, 28, &muted_28).await?;
+                self.last_chat = Some(Instant::now());
+                return Ok(true);
+            }
             let delivered = self
                 .lobby_chat
                 .as_ref()

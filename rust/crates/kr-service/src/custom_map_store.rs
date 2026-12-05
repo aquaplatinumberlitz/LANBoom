@@ -701,6 +701,7 @@ fn directory_exists(path: &Path, create: bool) -> Result<bool, CustomMapStoreErr
             Some(_) => return Err(CustomMapStoreError::InvalidPath),
             None if !create => return Ok(false),
             None => {
+                #[cfg_attr(not(unix), allow(unused_mut))]
                 let mut builder = DirBuilder::new();
                 #[cfg(unix)]
                 {

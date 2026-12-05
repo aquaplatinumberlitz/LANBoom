@@ -498,16 +498,41 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
                                   certificate=dict(path=str(cert), bytes=cert.stat().st_size,
                                                    sha256=digest(cert)))
     if s1:
-        # Reserve all ports together so we never choose the same UDP port twice.
+        admin_env = os.environ.get('BOOM_ADMIN_PORT', '').strip()
+        need_auto_admin = web_shop_bind is None and admission.get('profile_mode') == 'database_zero'
+        fixed_admin_port = None
+        if need_auto_admin and admin_env and admin_env != '0':
+            if not (admin_env.isascii() and admin_env.isdigit()):
+                raise ValueError('BOOM_ADMIN_PORT không hợp lệ')
+            fixed_admin_port = int(admin_env)
+            if fixed_admin_port < 1 or fixed_admin_port > 65535:
+                raise ValueError('BOOM_ADMIN_PORT không hợp lệ')
+            web_shop_bind = f'127.0.0.1:{fixed_admin_port}'
+        # Reserve all ports together so we never choose the same port twice.
         # Rust verifies the service is ready before accepting the first S1 session.
         with (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as prelogin,
               socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as relay,
-              socket.socket(socket.AF_INET, socket.SOCK_STREAM) as launcher):
+              socket.socket(socket.AF_INET, socket.SOCK_STREAM) as launcher,
+              socket.socket(socket.AF_INET, socket.SOCK_STREAM) as admin_http):
             for listener in (prelogin, relay, launcher):
                 listener.bind(('127.0.0.1', 0))
-            prelogin_addr, relay_addr, launcher_addr = [
-                f'127.0.0.1:{listener.getsockname()[1]}' for listener in (prelogin, relay, launcher)
-            ]
+            spare = None
+            try:
+                if fixed_admin_port is not None and launcher.getsockname()[1] == fixed_admin_port:
+                    spare = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    spare.bind(('127.0.0.1', 0))
+                    launcher_port = spare.getsockname()[1]
+                else:
+                    launcher_port = launcher.getsockname()[1]
+                if need_auto_admin and web_shop_bind is None:
+                    admin_http.bind(('127.0.0.1', 0))
+                    web_shop_bind = f'127.0.0.1:{admin_http.getsockname()[1]}'
+                prelogin_addr = f'127.0.0.1:{prelogin.getsockname()[1]}'
+                relay_addr = f'127.0.0.1:{relay.getsockname()[1]}'
+                launcher_addr = f'127.0.0.1:{launcher_port}'
+            finally:
+                if spare is not None:
+                    spare.close()
         config.update(bind='127.0.0.1', network_scope='private_lab')
         for actor in config['diagnostic_two_lobby']['actors']:
             actor.pop('reported_login_ipv4', None)
@@ -754,6 +779,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
             ws = json.loads(runtime.read_bytes())['diagnostic_two_lobby']['account_admission'].get('web_shop')
             if ws is not None:
                 payload['web_shop_url'] = f"http://{ws['bind']}/"
+                payload['admin_port'] = int(ws['bind'].rsplit(':', 1)[1])
             print(json.dumps(payload))
             return
         with package_lock(state) as lock_fd:

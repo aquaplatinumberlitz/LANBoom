@@ -483,11 +483,11 @@ impl Client {
         let map = wire::PlazaMap::decode(&square.expect(495).await).unwrap();
         assert_eq!(
             (map.map.as_str(), map.theme.as_str()),
-            ("Square01", "Square")
+            ("LobbySquare01", "Square")
         );
         let rows = wire::PlazaActors::decode(&square.expect(496).await).unwrap();
         for actor in &rows.0 {
-            assert_eq!(actor.y, 760);
+            assert_eq!(actor.y, 940);
             assert!(actor.profile.stream().len() >= 110);
         }
         let slot = rows.0.last().unwrap().square_slot;

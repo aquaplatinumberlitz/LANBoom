@@ -917,6 +917,9 @@ struct ActiveSettings {
     f4_security_kits: Arc<F4SecurityKitsRuntime>,
     f3_pve_policy: Arc<F3PvePolicy>,
     f3_pve_registry: Arc<F3PveRegistry>,
+    database: Option<PathBuf>,
+    live_sessions: Arc<crate::admin_ops::LiveSessionRegistry>,
+    lobby_chat: Arc<crate::ingame_tls::lobby_chat::Directory>,
 }
 
 #[derive(Clone)]
@@ -961,6 +964,15 @@ impl Active {
             projections: Arc::default(),
             projection: None,
         }
+    }
+    pub(crate) fn database(&self) -> Option<&Path> {
+        self.projections.database.as_deref()
+    }
+    pub(crate) fn live_sessions(&self) -> &Arc<crate::admin_ops::LiveSessionRegistry> {
+        &self.projections.live_sessions
+    }
+    pub(crate) fn lobby_chat(&self) -> &Arc<crate::ingame_tls::lobby_chat::Directory> {
+        &self.projections.lobby_chat
     }
     pub(crate) fn bridge(&self) -> Bridge {
         self.bridge.clone()
@@ -1142,6 +1154,15 @@ pub(crate) struct MatchItems {
     pub(crate) service: AccountService,
     pub(crate) access: CatalogAccess,
 }
+struct AdminEndpointGuard(Option<PathBuf>);
+impl Drop for AdminEndpointGuard {
+    fn drop(&mut self) {
+        if let Some(state_dir) = self.0.take() {
+            crate::self_host::remove_admin_endpoint(&state_dir);
+        }
+    }
+}
+
 pub(crate) struct Owner {
     pub(crate) prelogin_tls: Option<quinn::Endpoint>,
     pub(crate) public_launcher: Option<crate::public_launcher::Opened>,
@@ -1151,6 +1172,7 @@ pub(crate) struct Owner {
     live_worker: Option<Worker>,
     pub active: Active,
     pub listener: Option<local_ipc::Listener>,
+    admin_endpoint: AdminEndpointGuard,
     _instance: fs::File,
 }
 impl Owner {
@@ -1260,6 +1282,48 @@ impl Owner {
         bridge = bridge
             .with_patched_949x_names(config.patched_949x_names)
             .with_unlock_all(config.unlock_all_catalog);
+        let live_sessions = Arc::new(crate::admin_ops::LiveSessionRegistry::default());
+        let lobby_chat = Arc::new(if config.patched_949x_names {
+            crate::ingame_tls::lobby_chat::Directory::for_database(&config.database)?
+        } else {
+            crate::ingame_tls::lobby_chat::Directory::default()
+        });
+        let mut admin_endpoint = AdminEndpointGuard(None);
+        let web_shop = match web_shop {
+            Some(opened) => {
+                if let std::net::SocketAddr::V4(bind_v4) = opened.local_addr()?
+                    && *bind_v4.ip() == Ipv4Addr::LOCALHOST
+                {
+                    let state_dir = config
+                        .database
+                        .parent()
+                        .ok_or_else(|| io::Error::other("account parent missing"))?
+                        .to_path_buf();
+                    let token_digest = crate::self_host::ensure_admin_token_digest(&state_dir)?;
+                    crate::self_host::write_admin_endpoint(&state_dir, bind_v4)?;
+                    admin_endpoint.0 = Some(state_dir);
+                    Some(opened.with_admin(web_shop::AdminContext {
+                        token_digest,
+                        database: config.database.clone(),
+                        policy_paths: web_shop::AdminPolicyPaths {
+                            f3: config.f3_pve_policy.clone(),
+                            f4: config.f4_extended_policy.clone(),
+                            f5: config.f5_social_policy.clone(),
+                            f6: config.f6_events_policy.clone(),
+                            f7: config.f7_custom_map_policy.clone(),
+                        },
+                        bridge: Some(bridge.clone()),
+                        live_sessions: live_sessions.clone(),
+                        hub: None,
+                        epoch: boot_epoch,
+                        instance: None,
+                    }))
+                } else {
+                    Some(opened)
+                }
+            }
+            None => None,
+        };
         Ok(Self {
             prelogin_tls,
             public_launcher,
@@ -1293,6 +1357,10 @@ impl Owner {
                     f4_security_kits: settings.f4_security_kits,
                     f3_pve_policy: settings.f3_pve_policy,
                     f3_pve_registry: settings.f3_pve_registry,
+                    database: (config.profile_mode == ProfileMode::DatabaseZero)
+                        .then(|| config.database.clone()),
+                    live_sessions,
+                    lobby_chat,
                 }),
                 projection,
             },
@@ -1300,10 +1368,14 @@ impl Owner {
             worker,
             live_worker,
             listener: Some(listener),
+            admin_endpoint,
             _instance: instance,
         })
     }
-    pub async fn shutdown(self) -> io::Result<()> {
+    pub async fn shutdown(mut self) -> io::Result<()> {
+        if let Some(state_dir) = self.admin_endpoint.0.take() {
+            crate::self_host::remove_admin_endpoint(&state_dir);
+        }
         let f6_shutdown = match &self.active.projections.f6_event_runtime {
             Some(runtime) => runtime.shutdown().await,
             None => Ok(()),
@@ -1656,21 +1728,25 @@ pub(crate) async fn connection(
                     );
             }
             crate::emit(&log,crate::stamp(start,serde_json::json!({"event":"account_binding","connection":id,"player_id":owned.player_id,"identity":owned.wire_id,"profile_version":owned.profile_version,"transport":if echo{"login"}else{"channel"},"policy":"backend_owned_fixed_zero_profile"}))).await?;
+            let (live_reg, mut kicked) = active.live_sessions().register_tcp(&owned);
+            let _live_reg = live_reg;
             let flow = crate::lobby::Flow::for_identity(!echo, owned.wire_id, &owned_name);
-            return crate::local_lobby_connection(
-                socket,
-                id,
-                profile,
-                &packets,
-                flow,
-                None,
-                Some(lease),
-                Some((rx, packet)),
-                log,
-                stop,
-                start,
-            )
-            .await;
+            return tokio::select! {
+                res = crate::local_lobby_connection(
+                    socket,
+                    id,
+                    profile,
+                    &packets,
+                    flow,
+                    None,
+                    Some(lease),
+                    Some((rx, packet)),
+                    log,
+                    stop,
+                    start,
+                ) => res,
+                _ = kicked.changed() => Ok(()),
+            };
         }
         let cap = buf.len().min(rx.remaining_capacity());
         if cap == 0 {

@@ -764,7 +764,7 @@ fn legacy_idle_fixture(db: &mut Connection) -> Token {
     token
 }
 fn old_idle_data(db: &Connection) -> Vec<Vec<Vec<rusqlite::types::Value>>> {
-    ["SELECT * FROM accounts ORDER BY id","SELECT * FROM players ORDER BY id","SELECT * FROM runtime_state","SELECT id,account_id,token_hash,boot_epoch,credential_version,issued_at,expires_at,revoked_at FROM sessions ORDER BY id","SELECT id,request_id,actor,operation,account_id,reason,at_utc,details FROM admin_audit ORDER BY id"]
+    ["SELECT id,login,password_phc,disabled,credential_version,created_at FROM accounts ORDER BY id","SELECT * FROM players ORDER BY id","SELECT * FROM runtime_state","SELECT id,account_id,token_hash,boot_epoch,credential_version,issued_at,expires_at,revoked_at FROM sessions ORDER BY id","SELECT id,request_id,actor,operation,account_id,reason,at_utc,details FROM admin_audit ORDER BY id"]
         .iter().map(|sql|{let mut stmt=db.prepare(sql).unwrap();let n=stmt.column_count();stmt.query_map([],|r|(0..n).map(|i|r.get(i)).collect::<std::result::Result<Vec<_>,_>>()).unwrap().collect::<std::result::Result<Vec<_>,_>>().unwrap()}).collect()
 }
 #[test]
@@ -784,6 +784,10 @@ fn schema1_upgrade_preserves_all_old_account_session_profile_audit_data_and_old_
     assert_eq!(old_idle_data(&db), before);
     Store::migrate(&mut db, &temp.db()).unwrap();
     assert_eq!(old_idle_data(&db), before);
+    let is_gm: i64 = db
+        .query_row("SELECT is_gm FROM accounts WHERE id=9", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(is_gm, 0);
     let version: i64 = db
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .unwrap();

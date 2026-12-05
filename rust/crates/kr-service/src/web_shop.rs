@@ -1,7 +1,12 @@
 //! Local portal HTTP API. Player identity comes only from a trusted token issuer.
+pub(crate) mod admin;
+#[cfg(test)]
+mod admin_tests;
 mod http;
 #[cfg(test)]
 mod tests;
+
+pub use admin::{AdminContext, AdminPolicyPaths};
 
 use crate::{
     account_worker::{AccountService, Error, O1SessionCosmetics, SocialReply},
@@ -61,6 +66,7 @@ const TOKEN_CAPACITY: usize = 1024;
 const TOKEN_HEX_LEN: usize = 64;
 const COUPONS_PER_TOKEN: usize = 32;
 const PAGE: &str = include_str!("web_shop/index.html");
+const ADMIN_PAGE: &str = include_str!("web_admin/index.html");
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -363,6 +369,25 @@ impl Opened {
         self.auth.clone()
     }
 
+    pub(crate) fn local_addr(&self) -> io::Result<std::net::SocketAddr> {
+        self.listener.local_addr()
+    }
+
+    pub(crate) fn with_admin(mut self, admin: AdminContext) -> Self {
+        self.shop = self.shop.with_admin(admin);
+        self
+    }
+
+    pub(crate) fn with_admin_rooms(
+        mut self,
+        hub: Option<Arc<crate::room_service::Hub>>,
+        epoch: Option<i64>,
+        instance: Option<String>,
+    ) -> Self {
+        self.shop = self.shop.with_admin_rooms(hub, epoch, instance);
+        self
+    }
+
     #[allow(
         dead_code,
         reason = "available for the host to attach its PvE registry"
@@ -414,6 +439,7 @@ pub struct WebShop {
     second_password_test_now: Arc<std::sync::atomic::AtomicU64>,
     f6_policy: Arc<F6EventPolicy>,
     f6_configured: bool,
+    admin: Option<AdminContext>,
 }
 
 impl WebShop {
@@ -428,7 +454,29 @@ impl WebShop {
             second_password_test_now: Arc::default(),
             f6_policy: Arc::new(F6EventPolicy::disabled_default()),
             f6_configured: false,
+            admin: None,
         }
+    }
+
+    /// Attach loopback-only Web Admin runtime state.
+    pub fn with_admin(mut self, admin: AdminContext) -> Self {
+        self.admin = Some(admin);
+        self
+    }
+
+    /// Wire live `Hub` room listing/closing into an attached Web Admin context.
+    pub(crate) fn with_admin_rooms(
+        mut self,
+        hub: Option<Arc<crate::room_service::Hub>>,
+        epoch: Option<i64>,
+        instance: Option<String>,
+    ) -> Self {
+        if let Some(admin) = &mut self.admin {
+            admin.hub = hub;
+            admin.epoch = epoch;
+            admin.instance = instance;
+        }
+        self
     }
 
     /// Opt in to local map storage. Set `max_body_bytes` high enough for the
@@ -538,12 +586,13 @@ async fn serve_loop(
                 if connections.len() >= shop.config.max_connections {
                     continue;
                 }
+                let peer_ip = peer.ip();
                 let (shop, service, auth) = (shop.clone(), service.clone(), auth.clone());
                 connections.spawn(async move {
                     let config = &shop.config;
                     let _ = timeout(Duration::from_millis(config.request_timeout_ms), async {
                         let response = match http::read(&mut stream, config.max_body_bytes).await {
-                            Ok(request) => dispatch(&shop, &service, &auth, request).await,
+                            Ok(request) => dispatch(&shop, &service, &auth, peer_ip, request).await,
                             Err(Some(status)) => Response::error(status),
                             Err(None) => return Ok(()),
                         };
@@ -805,9 +854,10 @@ async fn dispatch(
     shop: &WebShop,
     service: &AccountService,
     auth: &WebShopAuth,
+    peer_ip: IpAddr,
     request: Request,
 ) -> Response {
-    match route(shop, service, auth, &request).await {
+    match route(shop, service, auth, peer_ip, &request).await {
         Ok(response) => response,
         Err(status) => Response::error(status),
     }
@@ -1979,11 +2029,33 @@ async fn route(
     shop: &WebShop,
     service: &AccountService,
     auth: &WebShopAuth,
+    peer_ip: IpAddr,
     request: &Request,
 ) -> Result<Response, Status> {
     let config = &shop.config;
     let path = request.path();
     let query = request.query();
+    if path == "/admin"
+        || path.starts_with("/admin/")
+        || path == "/api/admin"
+        || path.starts_with("/api/admin/")
+    {
+        if peer_ip != IpAddr::V4(Ipv4Addr::LOCALHOST) {
+            return Err(Status::Forbidden);
+        }
+        if path == "/admin" {
+            request.require_queryless_get()?;
+            if shop.admin.is_none() {
+                return Err(Status::NotFound);
+            }
+            return Ok(Response::html(ADMIN_PAGE));
+        }
+        if path.starts_with("/api/admin/") {
+            let admin_ctx = shop.admin.as_ref().ok_or(Status::NotFound)?;
+            return admin::route(admin_ctx, service, auth, request).await;
+        }
+        return Err(Status::NotFound);
+    }
     if matches!(path, "/" | "/health") {
         request.require_method("GET")?;
         if query.is_some() {

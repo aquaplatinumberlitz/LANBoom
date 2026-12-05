@@ -139,6 +139,7 @@ mod tests {
             .db
             .execute_batch(
                 "PRAGMA foreign_keys=OFF;
+             ALTER TABLE accounts DROP COLUMN is_gm;
              DROP INDEX ranking_wins_by_player;
              DROP TABLE guild_members;
              DROP TABLE guilds;

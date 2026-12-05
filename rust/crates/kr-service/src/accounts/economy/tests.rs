@@ -1021,7 +1021,7 @@ fn old_schema_fixture(path: &std::path::Path, version: i32) -> Connection {
 }
 fn v6_data(db: &Connection) -> Vec<Vec<Vec<rusqlite::types::Value>>> {
     [
-        "SELECT * FROM accounts ORDER BY id",
+        "SELECT id,login,password_phc,disabled,credential_version,created_at FROM accounts ORDER BY id",
         "SELECT * FROM players ORDER BY id",
         "SELECT * FROM runtime_state",
         "SELECT * FROM player_preferences ORDER BY player_id",
@@ -1052,6 +1052,19 @@ fn schema6_upgrade_backs_up_first_and_preserves_every_old_row() {
         SCHEMA_VERSION
     );
     assert_eq!(v6_data(&store.db), before);
+    assert_eq!(
+        rows(&store.db, "SELECT id,is_gm FROM accounts ORDER BY id"),
+        vec![
+            vec![
+                rusqlite::types::Value::Integer(3),
+                rusqlite::types::Value::Integer(0)
+            ],
+            vec![
+                rusqlite::types::Value::Integer(4),
+                rusqlite::types::Value::Integer(0)
+            ],
+        ]
+    );
     let backups: Vec<_> = std::fs::read_dir(&temp.0)
         .unwrap()
         .map(|e| e.unwrap().path())

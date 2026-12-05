@@ -60,3 +60,9 @@ không nằm trong Git nên clone sạch trên máy khác chưa thể chạy l�
 Client nguồn giữ ở `/home/admin/boom/clients/kr-00967`; không sửa hoặc commit. Artifact và database
 đã unpack ở repo RE cũ chỉ là đầu vào tham chiếu; mỗi phép thử dùng bản copy riêng trong `local/`.
 Nguồn/commit và giới hạn bằng chứng: [REFERENCES](REFERENCES.md).
+
+## Quản trị GM tích hợp (S1 Web Admin & lệnh `/gm`)
+
+- **Web Admin cục bộ (`127.0.0.1:<port>/admin`):** Khi `BoomServer` đang chạy, bấm nút **Quản trị GM** trên Windows hoặc chạy `boom-server admin-url` trên Linux để lấy URL `http://127.0.0.1:<port>/admin#token=<64hex>`. Trên VPS hoặc Docker, đặt tùy chọn `BOOM_ADMIN_PORT=<port>` nếu cần cổng cố định và chuyển tiếp cổng loopback qua SSH trước khi mở trình duyệt trên máy quản trị:
+  `ssh -L <port>:127.0.0.1:<port> operator@example.invalid`
+- **Lệnh `/gm` trong game:** Tài khoản được bật quyền `is_gm` trên tab **Người chơi** (hoặc `kr-admin` `{"op":"set-gm"}`) có thể gõ trực tiếp ở Sảnh, Phòng chờ hoặc Quảng trường: `/gm notice <nội dung>`, `/gm kick <tên>`, `/gm mute <tên> <phút>`, `/gm close`, `/gm grant <tên> <lucci|sku> [số lượng]`.

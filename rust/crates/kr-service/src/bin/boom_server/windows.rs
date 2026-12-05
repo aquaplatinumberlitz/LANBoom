@@ -49,6 +49,7 @@ const COPY: i32 = 102;
 const BACKUP: i32 = 104;
 const SETTINGS: i32 = 107;
 const OPEN_LOG: i32 = 108;
+const ADMIN: i32 = 109;
 // Settings and tray menu items.
 const LANGUAGE: i32 = 200; // + 0 vi, 1 en, 2 ko
 const BACKUP_FOLDER: i32 = 210;
@@ -126,6 +127,7 @@ const RUN: Text = ["Chạy", "Run", "실행"];
 const STOP: Text = ["Dừng", "Stop", "중지"];
 const BACKUP_TEXT: Text = ["Sao lưu", "Back up", "백업"];
 const SETTINGS_TEXT: Text = ["Cài đặt", "Settings", "설정"];
+const ADMIN_TEXT: Text = ["Quản trị GM", "GM Admin", "GM 관리"];
 const LOG_TEXT: Text = ["Mở log", "Open log", "로그 열기"];
 const IDLE_HINT: Text = [
     "Đặt tên Server rồi bấm Chạy. Mã mời S1 sẽ hiện ở trên khi Server sẵn sàng.",
@@ -271,6 +273,7 @@ struct App {
     primary: HWND,
     backup: HWND,
     settings_button: HWND,
+    admin_button: HWND,
     message: HWND,
     log_button: HWND,
 }
@@ -363,6 +366,7 @@ impl App {
             primary: null_mut(),
             backup: null_mut(),
             settings_button: null_mut(),
+            admin_button: null_mut(),
             message: null_mut(),
             log_button: null_mut(),
         })
@@ -509,7 +513,7 @@ impl App {
                 READONLY_MULTILINE,
                 Font::Mono,
             );
-            // Block 4: Run/Stop · Back up · Settings.
+            // Block 4: Run/Stop · Back up · Settings · GM Admin.
             self.primary = self.add(hwnd, "BUTTON", (16, 193, 132, 32), PRIMARY, push, Font::Ui);
             self.backup = self.add(hwnd, "BUTTON", (156, 193, 132, 32), BACKUP, push, Font::Ui);
             self.settings_button = self.add(
@@ -520,6 +524,8 @@ impl App {
                 push,
                 Font::Ui,
             );
+            self.admin_button =
+                self.add(hwnd, "BUTTON", (436, 193, 148, 32), ADMIN, push, Font::Ui);
             // Feedback: steps, backup result or the full error text, with the log.
             self.message = self.add(
                 hwnd,
@@ -874,10 +880,15 @@ impl App {
             self.set(self.primary, self.tr(if running { STOP } else { RUN }));
             self.set(self.backup, self.tr(BACKUP_TEXT));
             self.set(self.settings_button, self.tr(SETTINGS_TEXT));
+            self.set(self.admin_button, self.tr(ADMIN_TEXT));
             self.set(self.log_button, self.tr(LOG_TEXT));
             self.set(self.message, &message);
             self.enable(self.copy, status.ready);
             self.enable(self.backup, status.ready);
+            self.enable(
+                self.admin_button,
+                status.ready && status.phase == Phase::Online,
+            );
             self.enable(self.primary, !stopping);
             self.enable(self.name, !running);
             if self.tray {
@@ -1109,6 +1120,32 @@ impl App {
                     }
                 }
                 SETTINGS => self.settings_menu(hwnd),
+                ADMIN => {
+                    if self.run.as_ref().is_some_and(|run| {
+                        let status = run.status.borrow();
+                        status.ready && status.phase == Phase::Online
+                    }) {
+                        match self_host::admin_url(&self.state) {
+                            Ok(url) if self_host::is_valid_admin_url(&url) => {
+                                let wide = zeroize::Zeroizing::new(text(url.as_str()));
+                                drop(zeroize::Zeroizing::new(url));
+                                ShellExecuteW(
+                                    hwnd,
+                                    text("open").as_ptr(),
+                                    wide.as_ptr(),
+                                    null(),
+                                    null(),
+                                    SW_SHOWNORMAL,
+                                );
+                            }
+                            Ok(url) => {
+                                drop(zeroize::Zeroizing::new(url));
+                                self.log("admin-url rejected by loopback check");
+                            }
+                            Err(error) => self.log(&format!("admin-url: {error}")),
+                        }
+                    }
+                }
                 OPEN_LOG => {
                     let log = self.log_path();
                     let target = if log.is_file() {

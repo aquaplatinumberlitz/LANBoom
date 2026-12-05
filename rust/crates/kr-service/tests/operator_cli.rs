@@ -288,3 +288,106 @@ fn f4_profile_ledger_inventory_and_audited_grants_over_stdin_json() {
         .unwrap();
     assert_eq!(lucci, 250);
 }
+
+#[test]
+fn set_gm_search_accounts_and_boom_server_admin_url_cli_work_and_fail_closed() {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let path = TestDir::new();
+    let db = path.0.join("accounts.sqlite");
+    success(&db, json!({"op": "init"}));
+    success(&db, json!({"op": "begin-instance"}));
+    let created = success(
+        &db,
+        json!({"op": "create", "login": "GmCliUser", "name": "GmCliName", "password": "cli-gm-password-123"}),
+    );
+    let aid = created["player"]["account_id"].as_i64().unwrap();
+
+    let before = success(&db, json!({"op": "search-accounts", "query": "GmCliUser"}));
+    assert_eq!(before["users"][0]["is_gm"], false);
+
+    let set_on = success(
+        &db,
+        json!({"op": "set-gm", "account_id": aid, "is_gm": true}),
+    );
+    assert_eq!(set_on["is_gm"], true);
+    let after_on = success(&db, json!({"op": "search-accounts", "query": "GmCliName"}));
+    assert_eq!(after_on["users"][0]["is_gm"], true);
+
+    let set_off = success(
+        &db,
+        json!({"op": "set-gm", "account_id": aid, "is_gm": false}),
+    );
+    assert_eq!(set_off["is_gm"], false);
+    let after_off = success(&db, json!({"op": "search-accounts", "query": "GmCliName"}));
+    assert_eq!(after_off["users"][0]["is_gm"], false);
+
+    // boom-server admin-url fails closed when server is offline (no admin-endpoint.json).
+    let offline = Command::new(env!("CARGO_BIN_EXE_boom-server"))
+        .arg("admin-url")
+        .env("BOOM_STATE", &path.0)
+        .output()
+        .unwrap();
+    assert!(!offline.status.success());
+
+    // Invalid subcommand prints updated usage mentioning admin-url.
+    let bad_arg = Command::new(env!("CARGO_BIN_EXE_boom-server"))
+        .arg("unknown-subcommand")
+        .env("BOOM_STATE", &path.0)
+        .output()
+        .unwrap();
+    assert!(!bad_arg.status.success());
+    assert!(
+        String::from_utf8_lossy(&bad_arg.stderr)
+            .contains("usage: boom-server [serve|invite|backup|admin-url]")
+    );
+
+    // Write valid private admin.token + admin-endpoint.json and verify exact 1-line output.
+    let token_hex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path.0.join("admin.token"))
+        .unwrap()
+        .write_all(token_hex.as_bytes())
+        .unwrap();
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path.0.join("admin-endpoint.json"))
+        .unwrap()
+        .write_all(br#"{"bind":"127.0.0.1:28494"}"#)
+        .unwrap();
+
+    let ok_out = Command::new(env!("CARGO_BIN_EXE_boom-server"))
+        .arg("admin-url")
+        .env("BOOM_STATE", &path.0)
+        .output()
+        .unwrap();
+    assert!(
+        ok_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok_out.stderr)
+    );
+    let stdout = String::from_utf8(ok_out.stdout).unwrap();
+    assert_eq!(stdout.lines().count(), 1);
+    assert_eq!(
+        stdout.trim(),
+        format!("http://127.0.0.1:28494/admin#token={token_hex}")
+    );
+
+    // Unsafe world-readable permissions on admin.token must be rejected.
+    fs::set_permissions(
+        path.0.join("admin.token"),
+        fs::Permissions::from_mode(0o644),
+    )
+    .unwrap();
+    let bad_perm = Command::new(env!("CARGO_BIN_EXE_boom-server"))
+        .arg("admin-url")
+        .env("BOOM_STATE", &path.0)
+        .output()
+        .unwrap();
+    assert!(!bad_perm.status.success());
+}

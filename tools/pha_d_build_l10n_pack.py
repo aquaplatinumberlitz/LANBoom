@@ -63,15 +63,15 @@ SHOP_CATEGORIES = {
         (6, 0, 'Bộ đồ'), (6, 1, 'Bộ đồ'),
     ),
     'en': (
-        (0, 0, 'Featured'), (0, 1, 'Featured'), (0, 2, 'New'), (0, 3, 'Popular'),
-        (0, 4, 'Pack'), (0, 5, 'Lucci'), (0, 6, 'Gift'), (0, 7, 'Gacha'), (0, 8, 'Boost'),
+        (0, 0, 'Featured'), (0, 1, 'Featured'), (0, 2, 'New'), (0, 3, 'Hot'),
+        (0, 4, 'Pack'), (0, 5, 'Lucci'), (0, 6, 'Gift'), (0, 7, 'Draw'), (0, 8, 'Boost'),
         (1, 0, 'Game'), (1, 1, 'All'), (1, 2, 'Host'), (1, 3, 'Needle'),
         (1, 4, 'Utility'), (1, 5, 'Fishing'), (1, 6, 'Couple'), (1, 7, 'Pet'),
-        (2, 0, 'Avatar'), (2, 1, 'All'), (2, 2, 'Balloon'), (2, 3, 'Char'),
+        (2, 0, 'Character'), (2, 1, 'All'), (2, 2, 'Balloon'), (2, 3, 'Char'),
         (2, 4, 'Hat'), (2, 5, 'Outfit'), (2, 6, 'Face'), (2, 7, 'Wings'), (2, 8, 'Set'), (2, 9, 'Effect'),
-        (3, 0, 'Deco'), (3, 1, 'All'), (3, 2, 'BG'), (3, 3, 'Flag'),
+        (3, 0, 'Decor'), (3, 1, 'All'), (3, 2, 'BG'), (3, 3, 'Flag'),
         (3, 4, 'Floor'), (3, 5, 'FX'), (3, 6, 'ID'), (3, 7, 'Rank'), (3, 8, 'Bonus'),
-        (6, 0, 'Sets'), (6, 1, 'Sets'),
+        (6, 0, 'Set'), (6, 1, 'Set'),
     ),
 }
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
@@ -144,15 +144,20 @@ def write_shop_categories_ini(path, lang):
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
-def prepare_images_review(source_csv, scratch):
-    dst = scratch / 'images_review_v5.csv'
+def prepare_images_review(source_csv, scratch, custom_entries=None):
+    dst = scratch / 'images_review_v6.csv'
+    custom_vi = (custom_entries or {}).get('vi', set())
+    custom_en = (custom_entries or {}).get('en', set()) | EN_POPTAG_SKIP_OVERRIDES
     with source_csv.open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
         fields = list(reader.fieldnames)
         rows = list(reader)
     for row in rows:
-        if (row['pack'], row['entry']) in EN_POPTAG_SKIP_OVERRIDES:
-            row['status_en'] = 'custom_v5'
+        key = (row['pack'], row['entry'])
+        if key in custom_vi:
+            row['status'] = 'custom_v6'
+        if key in custom_en:
+            row['status_en'] = 'custom_v6'
     with dst.open('x', encoding='utf-8', newline='') as out:
         writer = csv.DictWriter(out, fields)
         writer.writeheader()
@@ -268,19 +273,35 @@ def result_label(text, box, font_at_size, colors):
     from PIL import Image, ImageDraw, ImageFilter
 
     x1, _, x2, h = box
+    has_plus = text.endswith('+')
+    core = text[:-1] if has_plus else text
+    plus_rows = ('00100', '00100', '11111', '00100', '00100')
     for size in range(14, 7, -1):
         font = font_at_size(size)
-        left, top, right, bottom = font.getbbox(text)
-        w, ink_h = right - left + 2, bottom - top + 2
+        left, top, right, bottom = font.getbbox(core)
+        plus_extra = 7 if has_plus else 0
+        w, ink_h = right - left + 2 + plus_extra, max(bottom - top + 2, 7 if has_plus else 0)
         # Allow one transparent column inside each crop, outside the one-pixel stroke.
         if w > x2 - x1 - 2 or ink_h > min(h, 14):
             continue
         ink = Image.new('L', (w, ink_h))
-        ImageDraw.Draw(ink).text((1 - left, 1 - top), text, font=font, fill=255)
+        ImageDraw.Draw(ink).text((1 - left, 1 - top), core, font=font, fill=255)
         # These KR I16 streams can encode only binary alpha.
         ink = ink.point(lambda value: 255 if value >= 128 else 0)
-        if not ink.getbbox():
+        core_bb = ink.getbbox()
+        if not core_bb:
             break
+        if has_plus:
+            _, m_top, _, m_bot = font.getbbox('M')
+            cap_y0 = 1 - top + m_top
+            cap_y1 = 1 - top + m_bot
+            px = min(w - 6, core_bb[2] + 2)
+            py = max(1, min(ink_h - 6, (cap_y0 + cap_y1 - 5) // 2))
+            ipx = ink.load()
+            for dy, prow in enumerate(plus_rows):
+                for dx, bit in enumerate(prow):
+                    if bit == '1':
+                        ipx[px + dx, py + dy] = 255
         label = Image.new('RGBA', ink.size)
         label.paste((18, 20, 25, 255), (0, 0, w, ink_h), ink.filter(ImageFilter.MaxFilter(3)))
         for y in range(ink_h):
@@ -350,9 +371,10 @@ for lang in ('en', 'vi'):
     art.render_login(kr, font, out, lang)
 art.fix_vi_background(vn, out)
 ''', art / 'tools', kr, vn, render)
+    # Precedence (highest to lowest): v6_sprites -> ART_REF (lang-drawn) -> l10n-polish-95
     images = {
-        lang: merge_images(polish / 'l10n/images' / lang,
-                           [render / 'en-drawn'] + ([render / 'vi-drawn'] if lang == 'vi' else []),
+        lang: merge_images(render / f'{lang}-drawn',
+                           [polish / 'l10n/images' / lang],
                            scratch / f'image-dir-{lang}')
         for lang in LANGS
     }
@@ -366,15 +388,26 @@ art.fix_vi_background(vn, out)
             atlas = render_result_atlas(originals[sub], size, cells[sub], RESULT_LABELS[lang][sub],
                                         fonts.__getitem__)
             atlas.save(target / f'{sub}.png')
-    v5_out = scratch / 'v5-sprites'
+    v5_out = scratch / 'v6-sprites'
     v5_sprites.build_all(
         kr, v5_out, idf, i16,
-        image_dirs={lang: scratch / f'image-dir-{lang}' for lang in LANGS},
         vn_root=vn,
     )
     for lang in LANGS:
         src_root = v5_out / lang
         dst_root = scratch / f'image-dir-{lang}'
+        overlaid_entries = {
+            image_entry(f.relative_to(src_root))
+            for f in src_root.rglob('*')
+            if f.is_file() and image_entry(f.relative_to(src_root)) is not None
+        }
+        for entry_rel in overlaid_entries:
+            prior_dir = dst_root / entry_rel
+            if prior_dir.is_dir():
+                shutil.rmtree(prior_dir)
+            prior_jpg = dst_root / f'{entry_rel}.jpg'
+            if prior_jpg.is_file():
+                prior_jpg.unlink()
         v5_count = 0
         for f in sorted(src_root.rglob('*')):
             if not f.is_file():
@@ -384,6 +417,10 @@ art.fix_vi_background(vn, out)
             shutil.copyfile(f, dest)
             v5_count += 1
         images[lang]['v5_overlaid_files'] = v5_count
+        art_entries = {image_entry(p) for p in image_files(render / f'{lang}-drawn')}
+        images[lang]['custom_keys'] = {
+            tuple(e.split('/', 1)) for e in (overlaid_entries | art_entries)
+        }
     return images
 
 
@@ -832,9 +869,11 @@ def build(out, local, kr, polish, art, vn):
         overrides = read_json(TOOLS / 'l10n_v5_overrides.json')
         extra_keys = overrides.get('extra_keys', {})
         catalogs, text = prepare_catalogs(polish / 'l10n', scratch, overrides=overrides)
-        images_review = prepare_images_review(polish / 'l10n/images_review.csv', scratch)
         print('Ghép lớp sprite dự phòng và ảnh bàn giao', flush=True)
         images = render_images(polish, art, kr, vn, scratch, idf, i16)
+        custom_entries = {lang: images[lang].pop('custom_keys') for lang in LANGS}
+        images_review = prepare_images_review(polish / 'l10n/images_review.csv', scratch,
+                                              custom_entries=custom_entries)
         for lang in LANGS:
             print(f'Dựng UTF-8 và chuyển sang 949x: {lang}', flush=True)
             utf8 = scratch / f'utf8-{lang}'
@@ -889,7 +928,7 @@ def build(out, local, kr, polish, art, vn):
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload')
-        summary = dict(schema='kre-pha-d-e7-l10n-pack-v5', task='p492', source='emu_choice',
+        summary = dict(schema='kre-pha-d-e9-l10n-pack-v6', task='p495', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,

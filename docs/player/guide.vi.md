@@ -108,5 +108,6 @@ Khi Windows Firewall hỏi quyền kết nối trực tiếp, bạn có thể ch
 
 2. Nếu dùng Linux có systemd và không muốn dùng Docker, chạy `sudo ./deploy/install.sh "Boom Club"`. Khi Server đã chạy, lấy mã bằng `sudo -u boom-server boom-server invite`.
 3. Gửi mã mời S1 cho người chơi. Giữ volume dữ liệu Docker hoặc thư mục `/var/lib/boom-server` nếu cài bằng systemd; đó là nơi lưu danh tính Server, tài khoản và kết quả.
+4. Để mở trang **Quản trị GM** cục bộ: trên Windows bấm nút **Quản trị GM** khi Server đang chạy; trên Linux lấy địa chỉ bằng `boom-server admin-url` rồi chuyển tiếp cổng cục bộ qua SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) trước khi mở trên trình duyệt. Trong game, tài khoản đã bật quyền GM có thể dùng `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` và `/gm grant`.
 
 Xem thêm mã nguồn và tài liệu vận hành ở [repo GitHub](https://github.com/aquaplatinumberlitz/boom-kr-server).

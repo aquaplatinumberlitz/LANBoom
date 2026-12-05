@@ -29,6 +29,19 @@ pub struct Config {
     #[serde(default)]
     pub player_round: Option<room_io::PlayerRoundConfig>,
 }
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AdminRoomDetail {
+    pub instance: String,
+    pub epoch: i64,
+    pub room_id: u32,
+    pub session: u16,
+    pub generation: u64,
+    pub player_count: usize,
+    pub phase: String,
+    pub round: Option<u64>,
+    pub title: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LobbyUser {
     pub identity: u32,
@@ -498,6 +511,53 @@ impl Hub {
     pub(crate) fn operator_rooms(&self) -> io::Result<Vec<RoomKey>> {
         let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
         Ok(state.rooms.entries().map(|entry| entry.key).collect())
+    }
+    pub(crate) fn admin_room_details(
+        &self,
+        instance: &str,
+        epoch: i64,
+    ) -> io::Result<Vec<AdminRoomDetail>> {
+        let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
+        state
+            .rooms
+            .entries()
+            .map(|entry| {
+                let (player_count, phase, round, title) =
+                    room_io::admin_room_snapshot(&entry.value)?;
+                Ok(AdminRoomDetail {
+                    instance: instance.to_owned(),
+                    epoch,
+                    room_id: entry.key.id.0,
+                    session: entry.key.session,
+                    generation: entry.key.generation,
+                    player_count,
+                    phase: phase.to_owned(),
+                    round,
+                    title,
+                })
+            })
+            .collect()
+    }
+    pub(crate) fn broadcast_system_notice(
+        &self,
+        body: &[u8],
+        skip_connection: Option<u64>,
+    ) -> io::Result<usize> {
+        let rooms: Vec<room_io::Shared> = {
+            let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
+            state
+                .rooms
+                .entries()
+                .map(|entry| entry.value.clone())
+                .collect()
+        };
+        let mut total = 0usize;
+        for room in rooms {
+            if let Ok(sent) = room_io::broadcast_system_notice(&room, body, skip_connection) {
+                total = total.saturating_add(sent);
+            }
+        }
+        Ok(total)
     }
     pub(crate) fn operator_f2(
         &self,

@@ -28,6 +28,23 @@ pub struct AuditRow {
     pub result: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AccountSummary {
+    pub account_id: i64,
+    pub player_id: i64,
+    pub wire_id: u32,
+    pub login: String,
+    pub display_name: String,
+    pub disabled: bool,
+    pub is_gm: bool,
+    pub profile_version: i64,
+    pub created_at: i64,
+    pub has_active_session: bool,
+    pub level: i64,
+    pub lucci: i64,
+    pub exp: i64,
+}
+
 pub fn utc() -> Result<i64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -178,7 +195,7 @@ impl Store {
         // Keep FK identities for match and audit history; the old login can be
         // registered again with entirely new account/player IDs.
         tx.execute(
-            "UPDATE accounts SET login=?1,disabled=1 WHERE id=?2",
+            "UPDATE accounts SET login=?1,disabled=1,is_gm=0 WHERE id=?2",
             params![format!("~deleted_{account}"), account],
         )?;
         tx.execute("UPDATE players SET display_name='Deleted',profile_version=profile_version+1 WHERE account_id=?1", [account])?;
@@ -188,5 +205,240 @@ impl Store {
             [account],
         )?;
         Ok(())
+    }
+
+    pub fn set_gm_role(
+        &mut self,
+        admin: &Admin<'_>,
+        account_id: i64,
+        is_gm: bool,
+        now: impl Into<Option<i64>>,
+    ) -> Result<()> {
+        admin.validate()?;
+        if account_id <= 0 {
+            return Err(Error::InvalidInput);
+        }
+        let request = hex(&self.random::<32>()?);
+        self.at_admin(now, |tx, now| {
+            if tx.execute(
+                "UPDATE accounts SET is_gm=?1
+                 WHERE id=?2 AND login NOT GLOB '~deleted_*'
+                   AND NOT EXISTS(SELECT 1 FROM guest_accounts WHERE account_id=?2)",
+                params![i32::from(is_gm), account_id],
+            )? != 1
+            {
+                return Err(Error::InvalidInput);
+            }
+            let details = serde_json::json!({"is_gm": is_gm}).to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,account_id,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'set_gm',?3,?4,?5,?6,'account',CAST(?3 AS TEXT))",
+                params![request, admin.actor, account_id, admin.reason, now, details],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn is_account_gm(&self, account_id: i64) -> Result<bool> {
+        if account_id <= 0 {
+            return Err(Error::InvalidInput);
+        }
+        let row: Option<(i64, bool, bool)> = self
+            .db
+            .query_row(
+                "SELECT is_gm, disabled,
+                        EXISTS(SELECT 1 FROM guest_accounts WHERE account_id=accounts.id)
+                 FROM accounts
+                 WHERE id=?1 AND login NOT GLOB '~deleted_*'",
+                [account_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((is_gm, disabled, is_guest)) = row else {
+            return Err(Error::InvalidInput);
+        };
+        Ok(is_gm != 0 && !disabled && !is_guest)
+    }
+
+    pub fn player_for_account(&self, account_id: i64) -> Result<Player> {
+        if account_id <= 0 {
+            return Err(Error::InvalidInput);
+        }
+        Self::player(&self.db, account_id)
+    }
+
+    pub fn search_accounts(&self, query: Option<&str>, limit: u8) -> Result<Vec<AccountSummary>> {
+        self.search_accounts_at(query, limit, utc()?)
+    }
+
+    pub fn search_accounts_at(
+        &self,
+        query: Option<&str>,
+        limit: u8,
+        now: i64,
+    ) -> Result<Vec<AccountSummary>> {
+        if !(1..=50).contains(&limit) || now < 0 {
+            return Err(Error::InvalidInput);
+        }
+        let trimmed = query.map(str::trim).filter(|q| !q.is_empty());
+        if let Some(q) = trimmed
+            && (q.len() > 64 || q.chars().any(char::is_control))
+        {
+            return Err(Error::InvalidInput);
+        }
+        let escape_like = |s: &str| {
+            let mut out = String::with_capacity(s.len() + 4);
+            out.push('%');
+            for ch in s.chars() {
+                if matches!(ch, '\\' | '%' | '_') {
+                    out.push('\\');
+                }
+                out.push(ch);
+            }
+            out.push('%');
+            out
+        };
+        let like_pattern = trimmed.map(escape_like);
+        let like_title = trimmed.map(|q| {
+            let mut chars = q.chars();
+            match chars.next() {
+                Some(first) => {
+                    let mut s = first.to_uppercase().collect::<String>();
+                    s.push_str(chars.as_str());
+                    escape_like(&s)
+                }
+                None => escape_like(q),
+            }
+        });
+        let exact_id = trimmed
+            .and_then(|q| q.parse::<i64>().ok())
+            .filter(|&id| id > 0);
+        let mut stmt = self.db.prepare(
+            "SELECT a.id, p.id, p.wire_id, a.login, p.display_name, a.disabled, a.is_gm,
+                    p.profile_version, a.created_at,
+                    EXISTS(
+                        SELECT 1 FROM sessions s
+                        JOIN runtime_state r ON r.id = 1
+                        WHERE s.account_id = a.id
+                          AND s.revoked_at IS NULL
+                          AND s.expires_at > ?3
+                          AND s.issued_at <= ?3
+                          AND s.boot_epoch = r.epoch
+                          AND s.credential_version = a.credential_version
+                          AND a.disabled = 0
+                          AND (s.idle_timeout_seconds IS NULL OR s.last_seen_at > ?3 - s.idle_timeout_seconds)
+                    ),
+                    coalesce(pp.level, 1),
+                    coalesce(pp.lucci, 0),
+                    coalesce(pp.exp, 0)
+             FROM accounts a
+             JOIN players p ON p.account_id = a.id
+             LEFT JOIN player_profiles pp ON pp.player_id = p.id
+             WHERE a.login NOT GLOB '~deleted_*'
+               AND NOT EXISTS(SELECT 1 FROM guest_accounts g WHERE g.account_id = a.id)
+               AND (
+                   ?1 IS NULL
+                   OR (?2 IS NOT NULL AND (a.id = ?2 OR p.id = ?2))
+                   OR a.login LIKE ?1 ESCAPE '\\'
+                   OR p.display_name LIKE ?1 ESCAPE '\\'
+                   OR p.display_name LIKE ?5 ESCAPE '\\'
+               )
+             ORDER BY a.id ASC
+             LIMIT ?4",
+        )?;
+        stmt.query_map(
+            params![like_pattern, exact_id, now, limit, like_title],
+            |r| {
+                Ok(AccountSummary {
+                    account_id: r.get(0)?,
+                    player_id: r.get(1)?,
+                    wire_id: r.get(2)?,
+                    login: r.get(3)?,
+                    display_name: r.get(4)?,
+                    disabled: r.get::<_, i64>(5)? != 0,
+                    is_gm: r.get::<_, i64>(6)? != 0,
+                    profile_version: r.get(7)?,
+                    created_at: r.get(8)?,
+                    has_active_session: r.get(9)?,
+                    level: r.get(10)?,
+                    lucci: r.get(11)?,
+                    exp: r.get(12)?,
+                })
+            },
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(Error::from)
+    }
+
+    pub fn resolve_target_player(&self, target: &str) -> Result<Player> {
+        let target = target.trim();
+        if target.is_empty() || target.len() > 64 || target.chars().any(char::is_control) {
+            return Err(Error::InvalidInput);
+        }
+        let mut stmt = self.db.prepare(
+            "SELECT p.account_id, p.id, p.wire_id, p.display_name, p.profile_version
+             FROM players p
+             JOIN accounts a ON a.id = p.account_id
+             WHERE a.login NOT GLOB '~deleted_*'
+               AND p.display_name = ?1 COLLATE NOCASE
+             LIMIT 2",
+        )?;
+        let mut matches = stmt
+            .query_map([target], |r| {
+                Ok(Player {
+                    account_id: r.get(0)?,
+                    player_id: r.get(1)?,
+                    wire_id: r.get(2)?,
+                    display_name: r.get(3)?,
+                    profile_version: r.get(4)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if matches.is_empty() && !target.is_ascii() {
+            let folded = target.to_lowercase();
+            let mut uni_stmt = self.db.prepare(
+                "SELECT p.account_id, p.id, p.wire_id, p.display_name, p.profile_version
+                 FROM players p
+                 JOIN accounts a ON a.id = p.account_id
+                 WHERE a.login NOT GLOB '~deleted_*'",
+            )?;
+            let rows = uni_stmt.query_map([], |r| {
+                Ok(Player {
+                    account_id: r.get(0)?,
+                    player_id: r.get(1)?,
+                    wire_id: r.get(2)?,
+                    display_name: r.get(3)?,
+                    profile_version: r.get(4)?,
+                })
+            })?;
+            for row in rows {
+                let player = row?;
+                if player.display_name.to_lowercase() == folded {
+                    matches.push(player);
+                    if matches.len() > 1 {
+                        break;
+                    }
+                }
+            }
+        }
+        if matches.len() == 1 {
+            return Ok(matches.remove(0));
+        }
+        if let Ok(login) = login_name(target)
+            && let Some(account_id) = self
+                .db
+                .query_row(
+                    "SELECT id FROM accounts WHERE login=?1 AND login NOT GLOB '~deleted_*'",
+                    [login],
+                    |r| r.get::<_, i64>(0),
+                )
+                .optional()?
+        {
+            return Self::player(&self.db, account_id);
+        }
+        if matches.len() > 1 {
+            return Err(Error::Conflict);
+        }
+        Err(Error::InvalidCredentials)
     }
 }

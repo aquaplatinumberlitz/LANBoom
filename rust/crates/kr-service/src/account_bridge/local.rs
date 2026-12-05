@@ -157,6 +157,9 @@ impl LocalAuthority {
             .stopped
             .subscribe()
     }
+    pub(crate) fn retire_kicked(&self) {
+        let _ = retire_on(&self.shared, INVALID_SESSION, Some("operator_kick"));
+    }
     fn ensure_current(&self) -> Result<()> {
         let state = self.shared.lock().map_err(|_| Error::Unavailable)?;
         if let Some(error) = state.end_reason {

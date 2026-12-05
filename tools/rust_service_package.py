@@ -240,14 +240,16 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         readme = out / 'README-SERVER.txt'
         instructions = (
             'Giải nén cả gói, mở BoomServer.exe, đặt tên Server rồi bấm Chạy.\n'
-            'Khi Server đã chạy, sao chép mã mời S1 và gửi cho người chơi.\n'
+            'Khi Server đã chạy, sao chép mã mời S1 gửi cho người chơi và bấm Quản trị GM để mở trang điều hành cục bộ.\n'
             'Dùng Sao lưu để lưu dữ liệu và Dừng trước khi tắt máy.\n'
             if windows else
             'Giải nén cả gói. Với Docker Compose, chạy các lệnh sau trong thư mục gói:\n'
             '  docker compose -f deploy/compose.yaml up -d\n'
             '  docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server invite\n'
-            'Nếu dùng systemd, chạy sudo ./deploy/install.sh "Boom Club", rồi lấy mã mời\n'
-            'bằng sudo -u boom-server boom-server invite. Giữ và sao lưu dữ liệu Server.\n'
+            '  docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server admin-url\n'
+            'Nếu dùng systemd, chạy sudo ./deploy/install.sh "Boom Club", rồi lấy mã mời hoặc URL quản trị\n'
+            'bằng sudo -u boom-server boom-server invite | admin-url (mở từ xa qua ssh -L <port>:127.0.0.1:<port> operator@example.invalid).\n'
+            'Giữ và sao lưu dữ liệu Server.\n'
         )
         readme.write_text('BoomServer — Tự mở Server (S1)\n\n' + instructions +
                           '\nXem phần tự mở Server trong player/guide.vi.md để biết thêm.\n',

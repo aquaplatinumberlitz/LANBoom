@@ -475,6 +475,12 @@ impl Bridge {
         }
         Ok(())
     }
+
+    pub(crate) fn forget_player(&self, player: i64) {
+        if let Ok(mut registry) = lock(&self.shared) {
+            registry.entries.remove(&player);
+        }
+    }
     /// Companion capability possession is checked separately from current
     /// account authority. Recheck after DB await before registering a peer.
     pub(crate) async fn validate_transport(&self, player: u32, generation: u64) -> Result<()> {

@@ -28,7 +28,7 @@ mod operator;
 mod social;
 pub use economy::*;
 pub use matches::*;
-pub use operator::{AuditFilter, AuditRow, utc};
+pub use operator::{AccountSummary, AuditFilter, AuditRow, utc};
 pub use preferences::CharacterPreference;
 pub use social::*;
 
@@ -43,7 +43,8 @@ const MIGRATION_ECONOMY: &str =
 const MIGRATION_MATCH_CONSUMPTIONS: &str =
     include_str!("../migrations/0008_f4_match_consumptions.sql");
 const MIGRATION_SOCIAL: &str = include_str!("../migrations/0009_f5_social_foundation.sql");
-const SCRIPTS: [&str; 9] = [
+const MIGRATION_GM_ACCOUNTS: &str = include_str!("../migrations/0010_gm_accounts.sql");
+const SCRIPTS: [&str; 10] = [
     MIGRATION,
     MIGRATION_IDLE,
     MIGRATION_MATCHES,
@@ -53,6 +54,7 @@ const SCRIPTS: [&str; 9] = [
     MIGRATION_ECONOMY,
     MIGRATION_MATCH_CONSUMPTIONS,
     MIGRATION_SOCIAL,
+    MIGRATION_GM_ACCOUNTS,
 ];
 pub const SCHEMA_VERSION: i32 = SCRIPTS.len() as i32;
 const APPLICATION_ID: i32 = 0x4b524143;
