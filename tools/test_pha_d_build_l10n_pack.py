@@ -76,11 +76,25 @@ class AssemblyTests(unittest.TestCase):
             'Pet_Say_Prepare_058_-1_00',
             'CustomMap_Search_Desc',
             'CustomMap_MyPC_Desc',
+            'GuildGrade99',
+            'PRERANK',
+            'CAPass_PointShop_ToolTIp',
+            'CAPass_PointShop_ItemDays',
+            'MapLevelAtRank',
+            'PeriodChange_fail',
+            'MPProfileSlot_FestaGrade',
+            'MPProfileSlot_FestaPoint',
+            'MPProfileSlot_Star',
+            'FullMoonWishes_Reward_FishProbUp',
         ):
             self.assertIn(req, overrides['extra_keys'])
             self.assertTrue(overrides['extra_keys'][req]['vi'])
             self.assertTrue(overrides['extra_keys'][req]['en'])
-        self.assertEqual(len(overrides['exe_literal_rows']), 2)
+        self.assertEqual(overrides['vi']['Object'], '')
+        self.assertEqual(overrides['en']['Object'], '')
+        self.assertEqual(overrides['vi']['ShopVIP_VIPTabString'], 'VIP')
+        self.assertEqual(overrides['en']['ShopVIP_VIPTabString'], 'VIP')
+        self.assertEqual(len(overrides['exe_literal_rows']), 10)
         with TemporaryDirectory() as scratch:
             root = Path(scratch)
             for lang in ('vi', 'en'):
@@ -89,6 +103,8 @@ class AssemblyTests(unittest.TestCase):
                 lines = [ln for ln in out.read_text(encoding='utf-8').splitlines()
                          if ln and not ln.startswith('#')]
                 self.assertEqual(len(lines), 38)
+        self.assertIn((3, 7, 'Tier'), pack.SHOP_CATEGORIES['en'])
+        self.assertNotIn((3, 7, 'Rank'), pack.SHOP_CATEGORIES['en'])
 
     def test_ui_linter_catches_stretched_and_overflow_labels(self):
         base_extra = {
@@ -156,6 +172,14 @@ class AssemblyTests(unittest.TestCase):
                 },
             )
             self.assertEqual(pack.ui_linter.lint(root, ov), 0)
+            (root / 'catalog_en.csv').write_text(
+                (root / 'catalog_en.csv').read_text(encoding='utf-8') + 'Rank,순위,#%d,manual\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(
+                pack.ui_linter.lint(root, ov, shop_categories={'vi': (), 'en': ((3, 7, 'Rank'),)}),
+                1,
+            )
 
     def test_run_l10n_build_handles_large_extra_keys_via_file(self):
         with TemporaryDirectory() as scratch:
@@ -316,6 +340,32 @@ class ResultAtlasTests(unittest.TestCase):
             with out.open(encoding='utf-8') as stream:
                 rows = list(csv.DictReader(stream))
             self.assertEqual((rows[0]['status'], rows[0]['status_en']), ('custom_v6', 'custom_v6'))
+
+    def test_v8_pixel_linter_word_wrap_hangul_and_pack_text_roundtrip(self):
+        # Verify CustomTileList DetailDesc templates translate cleanly with zero Hangul
+        for ko in (
+            '물풍선',
+            '스페셜! 3번 부활 가능 (부서지면 부활 횟수도 차감. 여러 개를 설치해도 최대 부활 횟수만 적용)',
+            '컨베이어 벨트 (아래쪽 > 위쪽 이동, 속도2)',
+            '뱀파이어 컨베이어 벨트 (오른쪽 -> 왼쪽 이동, 속도3)',
+            '스페셜! 보라팀이 오래 밟으면 보라팀 승리',
+        ):
+            for lang in ('vi', 'en'):
+                tr = pack.translate_detail_desc(ko, lang)
+                self.assertTrue(tr)
+                self.assertIsNone(pack.HANGUL_RE.search(tr))
+        # Verify XML comment stripping & verify_pack_text_blob validation
+        xml_u8 = b'<?xml version="1.0" encoding="UTF-8"?><Root Title="Hello"/>'
+        pack.verify_pack_text_blob('CustomMap/Test', struct.pack('<I', len(xml_u8)) + xml_u8)
+        with self.assertRaisesRegex(ValueError, 'còn Hangul'):
+            bad = '<?xml version="1.0"?><Root Title="물풍선"/>'.encode('utf-8')
+            pack.verify_pack_text_blob('CustomMap/Test', struct.pack('<I', len(bad)) + bad)
+        # Verify greedy character-wrap linter catches mid-word Vietnamese split at CI_ViewNotice (265px)
+        w_ci = pack.ui_linter.MULTI_LINE_WRAP_BOXES['CI_ViewNotice']
+        bad_notice = 'Vật phẩm mua hoặc được tặng sẽ được lưu giữ ở kho tạm!'  # splits 'tạm' across 265px
+        self.assertTrue(pack.ui_linter.simulate_char_wrap_midword(bad_notice, w_ci))
+        good_notice = pack.read_json(pack.TOOLS / 'l10n_v5_overrides.json')['vi']['CI_ViewNotice']
+        self.assertEqual(pack.ui_linter.simulate_char_wrap_midword(good_notice, w_ci), [])
 
 
 if __name__ == '__main__':
