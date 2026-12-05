@@ -490,7 +490,7 @@ impl C4Delivery {
         }
     }
 
-    fn square(recipient: i64, opcode: u32, body: Vec<u8>) -> Self {
+    pub(crate) fn square(recipient: i64, opcode: u32, body: Vec<u8>) -> Self {
         Self {
             route: C4Route::Square,
             ..Self::packet(recipient, opcode, body)
@@ -544,15 +544,29 @@ pub type C4Result<T> = std::result::Result<T, C4Error>;
 pub enum C4GuildCommand {
     Check(kr_wire::kr00967::GuildNameCheck),
     Create(kr_wire::kr00967::GuildCreate),
+    SimpleCreate(kr_wire::kr00967::GuildSimpleCreate),
     Overview(kr_wire::kr00967::GuildOverviewRequest),
     Detail(kr_wire::kr00967::GuildDetailRequest),
+    Browse(kr_wire::kr00967::GuildBrowseRequest),
+    KeywordSearch(kr_wire::kr00967::GuildKeywordSearchRequest),
     Page(kr_wire::kr00967::GuildPageRequest),
+    ControlMembers(kr_wire::kr00967::GuildControlMembersRequest),
     Search(kr_wire::kr00967::GuildSearchRequest),
+    Applicants(kr_wire::kr00967::GuildApplicantsRequest),
+    BbsPage(kr_wire::kr00967::GuildBbsPageRequest),
+    NoticeList(kr_wire::kr00967::GuildNoticeListRequest),
+    Post(kr_wire::kr00967::GuildPostCommand),
+    MemberAction(kr_wire::kr00967::GuildMemberAction),
+    UpdateSettings(kr_wire::kr00967::GuildUpdateSettings),
     Invite(kr_wire::kr00967::GuildInviteRequest),
     Answer(kr_wire::kr00967::GuildInviteAnswer),
     Join(kr_wire::kr00967::GuildJoin),
     Quit(kr_wire::kr00967::GuildQuit),
+    EntryOrQuit632(kr_wire::kr00967::GuildEntryOrQuit632),
     Cancel(kr_wire::kr00967::GuildCancelJoin),
+    Mark(kr_wire::kr00967::GuildMarkRequest),
+    MarkReady567,
+    Rename(kr_wire::kr00967::GuildRenameRequest),
 }
 
 impl C4GuildCommand {
@@ -561,39 +575,127 @@ impl C4GuildCommand {
         Ok(match opcode {
             w::GuildNameCheck::OPCODE => Self::Check(w::GuildNameCheck::decode(body)?),
             w::GuildCreate::OPCODE => Self::Create(w::GuildCreate::decode(body)?),
+            w::GuildSimpleCreate::OPCODE => Self::SimpleCreate(w::GuildSimpleCreate::decode(body)?),
             w::GuildOverviewRequest::OPCODE => {
                 Self::Overview(w::GuildOverviewRequest::decode(body)?)
             }
             w::GuildDetailRequest::OPCODE => Self::Detail(w::GuildDetailRequest::decode(body)?),
+            w::GuildBrowseRequest::OPCODE => Self::Browse(w::GuildBrowseRequest::decode(body)?),
+            w::GuildKeywordSearchRequest::OPCODE => {
+                Self::KeywordSearch(w::GuildKeywordSearchRequest::decode(body)?)
+            }
             w::GuildPageRequest::OPCODE => Self::Page(w::GuildPageRequest::decode(body)?),
+            w::GuildControlMembersRequest::OPCODE => {
+                Self::ControlMembers(w::GuildControlMembersRequest::decode(body)?)
+            }
             w::GuildSearchRequest::OPCODE => Self::Search(w::GuildSearchRequest::decode(body)?),
+            w::GuildApplicantsRequest::OPCODE => {
+                Self::Applicants(w::GuildApplicantsRequest::decode(body)?)
+            }
+            w::GuildBbsPageRequest::OPCODE => Self::BbsPage(w::GuildBbsPageRequest::decode(body)?),
+            w::GuildNoticeListRequest::OPCODE => {
+                Self::NoticeList(w::GuildNoticeListRequest::decode(body)?)
+            }
+            w::GuildPostCommand::OPCODE => Self::Post(w::GuildPostCommand::decode(body)?),
+            w::GuildMemberAction::OPCODE => Self::MemberAction(w::GuildMemberAction::decode(body)?),
+            w::GuildUpdateSettings::OPCODE => {
+                Self::UpdateSettings(w::GuildUpdateSettings::decode(body)?)
+            }
             w::GuildInviteRequest::OPCODE => Self::Invite(w::GuildInviteRequest::decode(body)?),
             w::GuildInviteAnswer::OPCODE => Self::Answer(w::GuildInviteAnswer::decode(body)?),
             w::GuildJoin::OPCODE => Self::Join(w::GuildJoin::decode(body)?),
             w::GuildQuit::OPCODE => Self::Quit(w::GuildQuit::decode(body)?),
+            w::GuildEntryOrQuit632::OPCODE => {
+                Self::EntryOrQuit632(w::GuildEntryOrQuit632::decode(body)?)
+            }
             w::GuildCancelJoin::OPCODE => Self::Cancel(w::GuildCancelJoin::decode(body)?),
+            w::GuildMarkRequest::OPCODE => Self::Mark(w::GuildMarkRequest::decode(body)?),
+            567 if body.is_empty() => Self::MarkReady567,
+            w::GuildRenameRequest::OPCODE => Self::Rename(w::GuildRenameRequest::decode(body)?),
             _ => return Err(C4Error::Wire),
         })
+    }
+
+    pub const fn is_read_only(&self) -> bool {
+        matches!(
+            self,
+            Self::Overview(_)
+                | Self::Detail(_)
+                | Self::Browse(_)
+                | Self::KeywordSearch(_)
+                | Self::Page(_)
+                | Self::ControlMembers(_)
+                | Self::Search(_)
+                | Self::Applicants(_)
+                | Self::BbsPage(_)
+                | Self::NoticeList(_)
+                | Self::MarkReady567
+        )
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum C4CoupleCommand {
+    InfoQuery(kr_wire::kr00967::CoupleInfoQuery537),
+    Memo(kr_wire::kr00967::CoupleRingMemo539),
+    SubAction540(kr_wire::kr00967::CoupleSubAction540),
+    FreePropose(kr_wire::kr00967::CoupleFreePropose550),
     Propose(kr_wire::kr00967::CouplePropose),
-    Answer(kr_wire::kr00967::CoupleAnswer),
-    Breakup(kr_wire::kr00967::CoupleBreakup),
     RingName(kr_wire::kr00967::CoupleRingName),
+    Answer(kr_wire::kr00967::CoupleAnswer),
+    Action554(kr_wire::kr00967::CoupleAction554),
+    UpgradeRing(kr_wire::kr00967::CoupleUpgradeRing556),
+    OneTimeReq(kr_wire::kr00967::CoupleOneTimeReq557),
+    OneTimeRes(kr_wire::kr00967::CoupleOneTimeRes558),
+    Breakup(kr_wire::kr00967::CoupleBreakup),
+    EventReq(kr_wire::kr00967::CoupleEventReq560),
+    EventRes(kr_wire::kr00967::CoupleEventRes561),
+    PostBreakup519(kr_wire::kr00967::CouplePostBreakup519),
+    Days670(kr_wire::kr00967::CoupleDaysRequest670),
 }
 
 impl C4CoupleCommand {
     pub fn decode(opcode: u32, body: &[u8]) -> C4Result<Self> {
         use kr_wire::kr00967 as w;
         Ok(match opcode {
+            w::CoupleInfoQuery537::OPCODE => Self::InfoQuery(w::CoupleInfoQuery537::decode(body)?),
+            w::CoupleRingMemo539::OPCODE => Self::Memo(w::CoupleRingMemo539::decode(body)?),
+            w::CoupleSubAction540::OPCODE => {
+                Self::SubAction540(w::CoupleSubAction540::decode(body)?)
+            }
+            w::CoupleFreePropose550::OPCODE => {
+                Self::FreePropose(w::CoupleFreePropose550::decode(body)?)
+            }
             w::CouplePropose::OPCODE => Self::Propose(w::CouplePropose::decode(body)?),
-            w::CoupleAnswer::OPCODE => Self::Answer(w::CoupleAnswer::decode(body)?),
-            w::CoupleBreakup::OPCODE => Self::Breakup(w::CoupleBreakup::decode(body)?),
             w::CoupleRingName::OPCODE => Self::RingName(w::CoupleRingName::decode(body)?),
+            w::CoupleAnswer::OPCODE => Self::Answer(w::CoupleAnswer::decode(body)?),
+            w::CoupleAction554::OPCODE => Self::Action554(w::CoupleAction554::decode(body)?),
+            w::CoupleUpgradeRing556::OPCODE => {
+                Self::UpgradeRing(w::CoupleUpgradeRing556::decode(body)?)
+            }
+            w::CoupleOneTimeReq557::OPCODE => {
+                Self::OneTimeReq(w::CoupleOneTimeReq557::decode(body)?)
+            }
+            w::CoupleOneTimeRes558::OPCODE => {
+                Self::OneTimeRes(w::CoupleOneTimeRes558::decode(body)?)
+            }
+            w::CoupleBreakup::OPCODE => Self::Breakup(w::CoupleBreakup::decode(body)?),
+            w::CoupleEventReq560::OPCODE => Self::EventReq(w::CoupleEventReq560::decode(body)?),
+            w::CoupleEventRes561::OPCODE => Self::EventRes(w::CoupleEventRes561::decode(body)?),
+            w::CouplePostBreakup519::OPCODE => {
+                Self::PostBreakup519(w::CouplePostBreakup519::decode(body)?)
+            }
+            w::CoupleDaysRequest670::OPCODE => {
+                Self::Days670(w::CoupleDaysRequest670::decode(body)?)
+            }
             _ => return Err(C4Error::Wire),
         })
+    }
+
+    pub const fn is_read_only(&self) -> bool {
+        matches!(
+            self,
+            Self::InfoQuery(_) | Self::PostBreakup519(_) | Self::Days670(_)
+        )
     }
 }

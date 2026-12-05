@@ -104,8 +104,36 @@ social_record!(PlazaMap, 495, { map: text, theme: text, aux: u32 });
 social_record!(PlazaActorLeave, 499, { square_slot: u16 });
 social_record!(PlazaLeave, 690, { selector: u8, local_key: u32 });
 social_record!(PlazaMove, 654, { slot: u16, action: u16, x: u16, y: u16 });
-// The regular Square input writer packs the same four words into two dwords.
-social_record!(PlazaPosition, 653, { actor_action: u32, coords: u32 });
+// C→S 653 (`0x1128BF0` → `0x14EBF10`) writes 8 raw little-endian bytes
+// (`[u16 slot, u16 action, u16 x, u16 y]`), matching each 8-byte entry in S→C 500.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlazaPosition {
+    pub actor_action: u32,
+    pub coords: u32,
+}
+
+impl PlazaPosition {
+    pub const OPCODE: u32 = 653;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let raw = decode_bytes(r.take(8)?)?;
+        r.finish()?;
+        Ok(Self {
+            actor_action: u32::from_le_bytes(raw[..4].try_into().expect("four bytes")),
+            coords: u32::from_le_bytes(raw[4..8].try_into().expect("four bytes")),
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut raw = [0u8; 8];
+        raw[..4].copy_from_slice(&self.actor_action.to_le_bytes());
+        raw[4..8].copy_from_slice(&self.coords.to_le_bytes());
+        let mut w = Writer::default();
+        w.extend(&encode_bytes(&raw)?)?;
+        w.finish()
+    }
+}
 
 impl From<PlazaPosition> for PlazaMove {
     fn from(position: PlazaPosition) -> Self {
@@ -120,6 +148,18 @@ impl From<PlazaPosition> for PlazaMove {
 
 social_record!(PlazaStateRequest, 655, { slot: u16, state: u8 });
 social_record!(PlazaActorState, 502, { slot: u16, state: u8 });
+social_record!(PlazaAction, 650, {
+    slot: u16,
+    seq: u32,
+    tile_x: u8,
+    tile_y: u8,
+    bomb_range: u8,
+    bomb_skin: u32,
+    flags: u8,
+});
+social_record!(PlazaBubbleRequest, 652, { local_index: u8, message: text });
+social_record!(PlazaPublicBubble, 505, { slot: u16, color: u32, message: text });
+social_record!(PlazaPortalRequest, 664, { action: u32, to_area: u32 });
 
 /// Decoded bytes of the outer memory stream, preserving its wrapper and
 /// compression. Use `from_inner` for an uncompressed stream.
@@ -560,5 +600,19 @@ mod tests {
         assert_eq!(stream, expected_stream.as_slice());
         assert!(PlazaBlob::from_user_simple_info(b"", 1).is_err());
         assert!(PlazaBlob::from_user_simple_info(b"A", 1).is_err());
+    }
+
+    #[test]
+    fn plaza_position_653_matches_0x1128bf0_raw_le_words() {
+        let mut raw = [0u8; 8];
+        raw[0..2].copy_from_slice(&1u16.to_le_bytes()); // slot = 1
+        raw[2..4].copy_from_slice(&3u16.to_le_bytes()); // action = 3
+        raw[4..6].copy_from_slice(&1780u16.to_le_bytes()); // x = 1780 (tx=44)
+        raw[6..8].copy_from_slice(&700u16.to_le_bytes()); // y = 700 (ty=17)
+        let wire = encode_bytes(&raw).unwrap();
+        let pos = PlazaPosition::decode(&wire).unwrap();
+        let mv: PlazaMove = pos.into();
+        assert_eq!((mv.slot, mv.action, mv.x, mv.y), (1, 3, 1780, 700));
+        assert_eq!(pos.encode().unwrap(), wire);
     }
 }

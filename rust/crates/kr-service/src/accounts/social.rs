@@ -1009,6 +1009,10 @@ fn insert_guild(db: &Connection, leader: i64, name: String, now: i64) -> Result<
         "INSERT INTO guild_members(guild_id,player_id,role,joined_at) VALUES(?1,?2,'leader',?3)",
         params![id, leader, now],
     )?;
+    db.execute(
+        "DELETE FROM guild_applications WHERE player_id=?1",
+        [leader],
+    )?;
     Ok(Guild {
         id,
         name,
@@ -1042,10 +1046,17 @@ fn insert_guild_member(db: &Connection, player: i64, guild_id: i64, now: i64) ->
     if members >= GUILD_MEMBER_CAP {
         return Err(Error::Exhausted);
     }
-    Ok(db.execute(
+    let inserted = db.execute(
         "INSERT INTO guild_members(guild_id,player_id,role,joined_at) VALUES(?1,?2,'member',?3)",
         params![guild_id, player, now],
-    )? == 1)
+    )? == 1;
+    if inserted {
+        db.execute(
+            "DELETE FROM guild_applications WHERE player_id=?1",
+            [player],
+        )?;
+    }
+    Ok(inserted)
 }
 
 fn delete_guild_member(
@@ -1156,13 +1167,107 @@ fn parse_role(role: &str) -> rusqlite::Result<GuildRole> {
     }
 }
 
-/// Schema 9 projection for the in-game guild tabs. No wire defaults live here.
+/// Schema 9/11 projection for the in-game guild tabs. No wire defaults live here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialGuildMemberDetail {
+    pub member: GuildMember,
+    pub display_name: String,
+    pub level: u32,
+    pub wire_role: u8,
+    pub join_date_text: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SocialGuildView {
     pub guild: Guild,
     pub master_name: String,
     pub creation_date_text: String,
+    pub is_public: bool,
+    pub join_password: String,
+    pub min_level: u32,
+    pub introduction: String,
+    pub guild_mark: u32,
     pub members: Vec<(GuildMember, String)>,
+    pub member_details: Vec<SocialGuildMemberDetail>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialGuildDirectoryEntry {
+    pub guild_id: i64,
+    pub name: String,
+    pub master_name: String,
+    pub is_public: bool,
+    pub member_count: u16,
+    pub guild_mark: u32,
+    pub min_level: u32,
+    pub creation_date_text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialGuildApplicant {
+    pub player_id: i64,
+    pub display_name: String,
+    pub level: u32,
+    pub apply_date_text: String,
+    pub intro: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialGuildPost {
+    pub id: u32,
+    pub author_name: String,
+    pub created_date_text: String,
+    pub title: String,
+    pub body: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SocialGuildApplyOutcome {
+    Pending { guild_name: String, guild_mark: u32 },
+    AlreadyInGuild,
+    AlreadyApplied,
+    Overflow { guild_name: String, guild_mark: u32 },
+    LevelLimit { guild_name: String, guild_mark: u32 },
+    NotFound,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SocialGuildMarkOutcome {
+    Updated {
+        guild_mark: u32,
+        consumed_sys_id: Option<u32>,
+    },
+    NotMember,
+    NotMaster,
+    NoTicket,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SocialGuildRenameOutcome {
+    NotMaster,
+    NoTicket,
+    Confirm,
+    DuplicateOrInvalid(u32),
+    Renamed {
+        new_name: String,
+        consumed_sys_id: Option<u32>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialCoupleView {
+    pub proposer_id: i64,
+    pub partner_id: i64,
+    pub partner_name: String,
+    pub ring_sys_id: u32,
+    pub ring_type: u8,
+    pub ring_name: String,
+    pub propose_msg: String,
+    pub own_memo: String,
+    pub partner_memo: String,
+    pub created_at: i64,
+    pub couple_days: u32,
+    pub anniversary_ymd: u32,
 }
 
 impl Store {
@@ -1213,10 +1318,20 @@ impl Store {
             let Some(id) = guild_id.or(current_guild(tx, player)?) else {
                 return Ok(None);
             };
-            let Some((guild, master_name, creation_date_text)) = tx
+            let Some((
+                guild,
+                master_name,
+                creation_date_text,
+                is_public,
+                join_password,
+                min_level,
+                introduction,
+                guild_mark,
+            )) = tx
                 .query_row(
                     "SELECT g.name,g.leader_player_id,g.created_at,p.display_name,
-                        coalesce(strftime('%Y-%m-%d',g.created_at,'unixepoch'),'')
+                        coalesce(strftime('%Y-%m-%d',g.created_at,'unixepoch'),''),
+                        g.is_public,g.join_password,g.min_level,g.introduction,g.guild_mark
                  FROM guilds g JOIN players p ON p.id=g.leader_player_id WHERE g.id=?1",
                     [id],
                     |r| {
@@ -1227,8 +1342,13 @@ impl Store {
                                 leader_player_id: r.get(1)?,
                                 created_at: r.get(2)?,
                             },
-                            r.get(3)?,
-                            r.get(4)?,
+                            r.get::<_, String>(3)?,
+                            r.get::<_, String>(4)?,
+                            r.get::<_, i64>(5)? != 0,
+                            r.get::<_, String>(6)?,
+                            u32::try_from(r.get::<_, i64>(7)?.max(0)).unwrap_or(1),
+                            r.get::<_, String>(8)?,
+                            u32::try_from(r.get::<_, i64>(9)?.max(0)).unwrap_or(0),
                         ))
                     },
                 )
@@ -1236,19 +1356,57 @@ impl Store {
             else {
                 return Ok(None);
             };
-            let mut names = tx.prepare("SELECT display_name FROM players WHERE id=?1")?;
-            let members = guild_members(tx, id)?
-                .into_iter()
-                .map(|member| {
-                    let name = names.query_row([member.player_id], |r| r.get(0))?;
-                    Ok((member, name))
-                })
-                .collect::<Result<_>>()?;
+            let mut detail_stmt = tx.prepare(
+                "SELECT gm.player_id,gm.role,gm.joined_at,gm.sub_role,p.display_name,
+                        coalesce((SELECT level FROM player_profiles WHERE player_id=gm.player_id),1),
+                        coalesce(strftime('%Y-%m-%d',gm.joined_at,'unixepoch'),'')
+                 FROM guild_members gm JOIN players p ON p.id=gm.player_id
+                 WHERE gm.guild_id=?1
+                 ORDER BY CASE gm.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END,gm.player_id",
+            )?;
+            let member_details: Vec<SocialGuildMemberDetail> = detail_stmt
+                .query_map([id], |r| {
+                    let role = parse_role(&r.get::<_, String>(1)?)?;
+                    let sub_role: i64 = r.get(3)?;
+                    let wire_role = match role {
+                        GuildRole::Leader => 3,
+                        GuildRole::Officer => {
+                            if sub_role == 1 {
+                                1
+                            } else {
+                                2
+                            }
+                        }
+                        GuildRole::Member => 0,
+                    };
+                    Ok(SocialGuildMemberDetail {
+                        member: GuildMember {
+                            player_id: r.get(0)?,
+                            role,
+                            joined_at: r.get(2)?,
+                        },
+                        display_name: r.get(4)?,
+                        level: u32::try_from(r.get::<_, i64>(5)?.clamp(1, 9999)).unwrap_or(1),
+                        wire_role,
+                        join_date_text: r.get(6)?,
+                    })
+                })?
+                .collect::<std::result::Result<_, _>>()?;
+            let members = member_details
+                .iter()
+                .map(|d| (d.member, d.display_name.clone()))
+                .collect();
             Ok(Some(SocialGuildView {
                 guild,
                 master_name,
                 creation_date_text,
+                is_public,
+                join_password,
+                min_level,
+                introduction,
+                guild_mark,
                 members,
+                member_details,
             }))
         })
     }
@@ -1382,4 +1540,1214 @@ impl Store {
             Ok(Some(player))
         })
     }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn social_create_guild_with_settings(
+        &mut self,
+        leader: i64,
+        name: &str,
+        is_public: bool,
+        password: &str,
+        min_level: u16,
+        introduction: &str,
+        now: i64,
+    ) -> Result<Guild> {
+        let name = normalize_guild_name(name)?;
+        if password.len() > 128
+            || introduction.len() > 600
+            || min_level > 999
+            || password.chars().any(char::is_control)
+            || introduction.chars().any(char::is_control)
+        {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            let guild = insert_guild(tx, leader, name, now)?;
+            tx.execute(
+                "UPDATE guilds SET is_public=?2,join_password=?3,min_level=?4,introduction=?5 WHERE id=?1",
+                params![
+                    guild.id,
+                    i64::from(is_public),
+                    password,
+                    i64::from(min_level),
+                    introduction,
+                ],
+            )?;
+            Ok(guild)
+        })
+    }
+
+    pub fn social_guild_browse(
+        &mut self,
+        player: i64,
+        offset: u32,
+        filter_public: bool,
+        limit: u32,
+        now: i64,
+    ) -> Result<(Vec<SocialGuildDirectoryEntry>, u32)> {
+        let limit = limit.clamp(1, 20);
+        if offset > RANKING_OFFSET_MAX {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let total: i64 = if filter_public {
+                tx.query_row("SELECT count(*) FROM guilds WHERE is_public=1", [], |r| {
+                    r.get(0)
+                })?
+            } else {
+                tx.query_row("SELECT count(*) FROM guilds", [], |r| r.get(0))?
+            };
+            let predicate = if filter_public {
+                "WHERE g.is_public=1"
+            } else {
+                ""
+            };
+            let sql = format!(
+                "SELECT g.id,g.name,p.display_name,g.is_public,
+                        (SELECT count(*) FROM guild_members gm WHERE gm.guild_id=g.id),
+                        g.guild_mark,g.min_level,
+                        coalesce(strftime('%Y-%m-%d',g.created_at,'unixepoch'),'')
+                 FROM guilds g JOIN players p ON p.id=g.leader_player_id
+                 {predicate}
+                 ORDER BY g.id DESC LIMIT ?1 OFFSET ?2"
+            );
+            let mut stmt = tx.prepare(&sql)?;
+            let rows = stmt
+                .query_map(params![limit, offset], |r| {
+                    Ok(SocialGuildDirectoryEntry {
+                        guild_id: r.get(0)?,
+                        name: r.get(1)?,
+                        master_name: r.get(2)?,
+                        is_public: r.get::<_, i64>(3)? != 0,
+                        member_count: u16::try_from(
+                            r.get::<_, i64>(4)?.clamp(0, i64::from(u16::MAX)),
+                        )
+                        .unwrap_or(0),
+                        guild_mark: u32::try_from(r.get::<_, i64>(5)?.max(0)).unwrap_or(0),
+                        min_level: u32::try_from(r.get::<_, i64>(6)?.max(0)).unwrap_or(1),
+                        creation_date_text: r.get(7)?,
+                    })
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            Ok((rows, u32::try_from(total.max(0)).unwrap_or(u32::MAX)))
+        })
+    }
+
+    pub fn social_guild_keyword_search(
+        &mut self,
+        player: i64,
+        keyword: &str,
+        offset: u32,
+        limit: u32,
+        now: i64,
+    ) -> Result<Vec<SocialGuildDirectoryEntry>> {
+        let trimmed = keyword.trim();
+        if trimmed.is_empty()
+            || trimmed.len() > 64
+            || trimmed.chars().any(char::is_control)
+            || offset > RANKING_OFFSET_MAX
+        {
+            return Err(Error::InvalidInput);
+        }
+        let limit = limit.clamp(1, 20);
+        let needle = trimmed.to_ascii_lowercase();
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let mut stmt = tx.prepare(
+                "SELECT g.id,g.name,p.display_name,g.is_public,
+                        (SELECT count(*) FROM guild_members gm WHERE gm.guild_id=g.id),
+                        g.guild_mark,g.min_level,
+                        coalesce(strftime('%Y-%m-%d',g.created_at,'unixepoch'),'')
+                 FROM guilds g JOIN players p ON p.id=g.leader_player_id
+                 WHERE instr(g.name_key,?1)>0 OR instr(lower(p.display_name),?1)>0
+                 ORDER BY g.id DESC LIMIT ?2 OFFSET ?3",
+            )?;
+            Ok(stmt
+                .query_map(params![needle, limit, offset], |r| {
+                    Ok(SocialGuildDirectoryEntry {
+                        guild_id: r.get(0)?,
+                        name: r.get(1)?,
+                        master_name: r.get(2)?,
+                        is_public: r.get::<_, i64>(3)? != 0,
+                        member_count: u16::try_from(
+                            r.get::<_, i64>(4)?.clamp(0, i64::from(u16::MAX)),
+                        )
+                        .unwrap_or(0),
+                        guild_mark: u32::try_from(r.get::<_, i64>(5)?.max(0)).unwrap_or(0),
+                        min_level: u32::try_from(r.get::<_, i64>(6)?.max(0)).unwrap_or(1),
+                        creation_date_text: r.get(7)?,
+                    })
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?)
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn social_guild_set_settings(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        is_public: bool,
+        password: &str,
+        min_level: u32,
+        introduction: &str,
+        now: i64,
+    ) -> Result<()> {
+        positive_id(guild_id)?;
+        if password.len() > 128
+            || introduction.len() > 600
+            || min_level > 999
+            || password.chars().any(char::is_control)
+            || introduction.chars().any(char::is_control)
+        {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            require_guild_owner(tx, actor, guild_id, now)?;
+            tx.execute(
+                "UPDATE guilds SET is_public=?2,join_password=?3,min_level=?4,introduction=?5 WHERE id=?1",
+                params![
+                    guild_id,
+                    i64::from(is_public),
+                    password,
+                    i64::from(min_level),
+                    introduction,
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn social_guild_apply(
+        &mut self,
+        player: i64,
+        guild_id: i64,
+        now: i64,
+    ) -> Result<SocialGuildApplyOutcome> {
+        positive_id(guild_id)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let Some((guild_name, min_level, guild_mark)): Option<(String, i64, i64)> = tx
+                .query_row(
+                    "SELECT name,min_level,guild_mark FROM guilds WHERE id=?1",
+                    [guild_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?
+            else {
+                return Ok(SocialGuildApplyOutcome::NotFound);
+            };
+            let guild_mark = u32::try_from(guild_mark.max(0)).unwrap_or(0);
+            if current_guild(tx, player)?.is_some() {
+                return Ok(SocialGuildApplyOutcome::AlreadyInGuild);
+            }
+            let existing_app: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM guild_applications WHERE player_id=?1)",
+                [player],
+                |r| r.get(0),
+            )?;
+            if existing_app {
+                return Ok(SocialGuildApplyOutcome::AlreadyApplied);
+            }
+            let (level, members): (i64, i64) = tx.query_row(
+                "SELECT coalesce((SELECT level FROM player_profiles WHERE player_id=?1),1),
+                        (SELECT count(*) FROM guild_members WHERE guild_id=?2)",
+                params![player, guild_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            if members >= GUILD_MEMBER_CAP {
+                return Ok(SocialGuildApplyOutcome::Overflow {
+                    guild_name,
+                    guild_mark,
+                });
+            }
+            if level < min_level {
+                return Ok(SocialGuildApplyOutcome::LevelLimit {
+                    guild_name,
+                    guild_mark,
+                });
+            }
+            let app_count: i64 = tx.query_row(
+                "SELECT count(*) FROM guild_applications WHERE guild_id=?1",
+                [guild_id],
+                |r| r.get(0),
+            )?;
+            if app_count >= GUILD_MEMBER_CAP {
+                return Ok(SocialGuildApplyOutcome::Overflow {
+                    guild_name,
+                    guild_mark,
+                });
+            }
+            tx.execute(
+                "INSERT INTO guild_applications(guild_id,player_id,intro,created_at) VALUES(?1,?2,'',?3)",
+                params![guild_id, player, now],
+            )?;
+            Ok(SocialGuildApplyOutcome::Pending {
+                guild_name,
+                guild_mark,
+            })
+        })
+    }
+
+    pub fn social_guild_pending_application(
+        &mut self,
+        player: i64,
+        now: i64,
+    ) -> Result<Option<i64>> {
+        positive_id(player)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            Ok(tx
+                .query_row(
+                    "SELECT guild_id FROM guild_applications WHERE player_id=?1",
+                    [player],
+                    |r| r.get(0),
+                )
+                .optional()?)
+        })
+    }
+
+    pub fn social_guild_cancel_application(&mut self, player: i64, now: i64) -> Result<bool> {
+        positive_id(player)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            Ok(tx.execute(
+                "DELETE FROM guild_applications WHERE player_id=?1",
+                [player],
+            )? == 1)
+        })
+    }
+
+    pub fn social_guild_list_applicants(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        offset: u32,
+        limit: u32,
+        now: i64,
+    ) -> Result<Vec<SocialGuildApplicant>> {
+        positive_id(guild_id)?;
+        if offset > RANKING_OFFSET_MAX {
+            return Err(Error::InvalidInput);
+        }
+        let limit = limit.clamp(1, 50);
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            if guild_role(tx, guild_id, actor)?.is_none() {
+                return Err(Error::Conflict);
+            }
+            let mut stmt = tx.prepare(
+                "SELECT ga.player_id,p.display_name,
+                        coalesce((SELECT level FROM player_profiles WHERE player_id=ga.player_id),1),
+                        coalesce(strftime('%Y-%m-%d',ga.created_at,'unixepoch'),''),
+                        ga.intro
+                 FROM guild_applications ga JOIN players p ON p.id=ga.player_id
+                 WHERE ga.guild_id=?1
+                 ORDER BY ga.created_at ASC,ga.player_id ASC LIMIT ?2 OFFSET ?3",
+            )?;
+            Ok(stmt
+                .query_map(params![guild_id, limit, offset], |r| {
+                    Ok(SocialGuildApplicant {
+                        player_id: r.get(0)?,
+                        display_name: r.get(1)?,
+                        level: u32::try_from(r.get::<_, i64>(2)?.clamp(1, 9999)).unwrap_or(1),
+                        apply_date_text: r.get(3)?,
+                        intro: r.get(4)?,
+                    })
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?)
+        })
+    }
+
+    pub fn social_guild_approve_applicants(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        names: &[String],
+        now: i64,
+    ) -> Result<Vec<Player>> {
+        positive_id(guild_id)?;
+        if names.is_empty() || names.len() > 50 {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            if !matches!(
+                guild_role(tx, guild_id, actor)?.as_deref(),
+                Some("leader" | "officer")
+            ) {
+                return Err(Error::Conflict);
+            }
+            let mut approved = Vec::new();
+            for name in names {
+                display_name(name)?;
+                let Some(applicant): Option<Player> = tx
+                    .query_row(
+                        "SELECT p.account_id,p.id,p.wire_id,p.display_name,p.profile_version
+                         FROM guild_applications ga
+                         JOIN players p ON p.id=ga.player_id
+                         WHERE ga.guild_id=?1 AND p.display_name=?2 COLLATE NOCASE",
+                        params![guild_id, name],
+                        |r| {
+                            Ok(Player {
+                                account_id: r.get(0)?,
+                                player_id: r.get(1)?,
+                                wire_id: r.get(2)?,
+                                display_name: r.get(3)?,
+                                profile_version: r.get(4)?,
+                            })
+                        },
+                    )
+                    .optional()?
+                else {
+                    continue;
+                };
+                if !blocked(tx, actor, applicant.player_id)?
+                    && insert_guild_member(tx, applicant.player_id, guild_id, now)?
+                {
+                    approved.push(applicant);
+                } else {
+                    tx.execute(
+                        "DELETE FROM guild_applications WHERE guild_id=?1 AND player_id=?2",
+                        params![guild_id, applicant.player_id],
+                    )?;
+                }
+            }
+            Ok(approved)
+        })
+    }
+
+    pub fn social_guild_reject_applicants(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        names: &[String],
+        now: i64,
+    ) -> Result<usize> {
+        positive_id(guild_id)?;
+        if names.is_empty() || names.len() > 50 {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            if !matches!(
+                guild_role(tx, guild_id, actor)?.as_deref(),
+                Some("leader" | "officer")
+            ) {
+                return Err(Error::Conflict);
+            }
+            let mut removed = 0usize;
+            for name in names {
+                display_name(name)?;
+                removed += tx.execute(
+                    "DELETE FROM guild_applications WHERE guild_id=?1
+                     AND player_id IN (SELECT id FROM players WHERE display_name=?2 COLLATE NOCASE)",
+                    params![guild_id, name],
+                )?;
+            }
+            Ok(removed)
+        })
+    }
+
+    pub fn social_guild_role_or_kick(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        member_name: &str,
+        role_or_kick: u16,
+        now: i64,
+    ) -> Result<Option<i64>> {
+        positive_id(guild_id)?;
+        display_name(member_name)?;
+        self.at(now, |tx| {
+            require_guild_owner(tx, actor, guild_id, now)?;
+            let target_id: i64 = tx
+                .query_row(
+                    "SELECT gm.player_id FROM guild_members gm
+                     JOIN players p ON p.id=gm.player_id
+                     WHERE gm.guild_id=?1 AND p.display_name=?2 COLLATE NOCASE",
+                    params![guild_id, member_name],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or(Error::InvalidInput)?;
+            if target_id == actor {
+                return Err(Error::Conflict);
+            }
+            match role_or_kick {
+                0 => {
+                    tx.execute(
+                        "UPDATE guild_members SET role='member',sub_role=0 WHERE guild_id=?1 AND player_id=?2",
+                        params![guild_id, target_id],
+                    )?;
+                    Ok(None)
+                }
+                1 => {
+                    tx.execute(
+                        "UPDATE guild_members SET role='officer',sub_role=1 WHERE guild_id=?1 AND player_id=?2",
+                        params![guild_id, target_id],
+                    )?;
+                    Ok(None)
+                }
+                2 => {
+                    tx.execute(
+                        "UPDATE guild_members SET role='officer',sub_role=2 WHERE guild_id=?1 AND player_id=?2",
+                        params![guild_id, target_id],
+                    )?;
+                    Ok(None)
+                }
+                4 => {
+                    if !delete_guild_member(tx, guild_id, target_id, Some(actor))? {
+                        return Err(Error::Conflict);
+                    }
+                    Ok(Some(target_id))
+                }
+                _ => Err(Error::InvalidInput),
+            }
+        })
+    }
+
+    pub fn social_guild_transfer_master_named(
+        &mut self,
+        leader: i64,
+        guild_id: i64,
+        target_name: &str,
+        now: i64,
+    ) -> Result<i64> {
+        positive_id(guild_id)?;
+        display_name(target_name)?;
+        self.at(now, |tx| {
+            require_guild_owner(tx, leader, guild_id, now)?;
+            let successor: i64 = tx
+                .query_row(
+                    "SELECT gm.player_id FROM guild_members gm
+                     JOIN players p ON p.id=gm.player_id
+                     WHERE gm.guild_id=?1 AND p.display_name=?2 COLLATE NOCASE",
+                    params![guild_id, target_name],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or(Error::InvalidInput)?;
+            if successor == leader {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "UPDATE guild_members SET sub_role=0 WHERE guild_id=?1 AND player_id IN (?2,?3)",
+                params![guild_id, leader, successor],
+            )?;
+            transfer_guild_leader(tx, guild_id, leader, successor, now)?;
+            Ok(successor)
+        })
+    }
+
+    pub fn social_guild_write_post(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        kind: &str,
+        title: &str,
+        body: &str,
+        now: i64,
+    ) -> Result<u32> {
+        positive_id(guild_id)?;
+        if !matches!(kind, "notice" | "bbs")
+            || title.len() > 128
+            || body.len() > 1024
+            || (title.trim().is_empty() && body.trim().is_empty())
+            || title.chars().any(char::is_control)
+            || body
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\r')
+        {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            let role = guild_role(tx, guild_id, actor)?.ok_or(Error::Conflict)?;
+            if kind == "notice" && role == "member" {
+                return Err(Error::Conflict);
+            }
+            let existing: i64 = tx.query_row(
+                "SELECT count(*) FROM guild_posts WHERE guild_id=?1 AND kind=?2",
+                params![guild_id, kind],
+                |r| r.get(0),
+            )?;
+            if existing >= 200 {
+                tx.execute(
+                    "DELETE FROM guild_posts WHERE id IN (
+                        SELECT id FROM guild_posts WHERE guild_id=?1 AND kind=?2 ORDER BY id ASC LIMIT 1
+                    )",
+                    params![guild_id, kind],
+                )?;
+            }
+            tx.execute(
+                "INSERT INTO guild_posts(guild_id,kind,author_id,title,body,created_at)
+                 VALUES(?1,?2,?3,?4,?5,?6)",
+                params![guild_id, kind, actor, title, body, now],
+            )?;
+            Ok(u32::try_from(tx.last_insert_rowid()).unwrap_or(1))
+        })
+    }
+
+    pub fn social_guild_edit_post(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        post_id: u32,
+        title: &str,
+        body: &str,
+        now: i64,
+    ) -> Result<()> {
+        positive_id(guild_id)?;
+        if title.len() > 128
+            || body.len() > 1024
+            || (title.trim().is_empty() && body.trim().is_empty())
+            || title.chars().any(char::is_control)
+            || body
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\r')
+        {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            let role = guild_role(tx, guild_id, actor)?.ok_or(Error::Conflict)?;
+            let author_id: i64 = tx
+                .query_row(
+                    "SELECT author_id FROM guild_posts WHERE id=?1 AND guild_id=?2",
+                    params![i64::from(post_id), guild_id],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or(Error::InvalidInput)?;
+            if author_id != actor && role == "member" {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "UPDATE guild_posts SET title=?3,body=?4 WHERE id=?1 AND guild_id=?2",
+                params![i64::from(post_id), guild_id, title, body],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn social_guild_delete_post(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        kind: &str,
+        post_id: u32,
+        now: i64,
+    ) -> Result<()> {
+        positive_id(guild_id)?;
+        if !matches!(kind, "notice" | "bbs") {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            let role = guild_role(tx, guild_id, actor)?.ok_or(Error::Conflict)?;
+            let author_id: i64 = tx
+                .query_row(
+                    "SELECT author_id FROM guild_posts WHERE id=?1 AND guild_id=?2 AND kind=?3",
+                    params![i64::from(post_id), guild_id, kind],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or(Error::InvalidInput)?;
+            if author_id != actor && role == "member" {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "DELETE FROM guild_posts WHERE id=?1 AND guild_id=?2 AND kind=?3",
+                params![i64::from(post_id), guild_id, kind],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn social_guild_list_posts(
+        &mut self,
+        actor: i64,
+        guild_id: i64,
+        kind: &str,
+        offset: u32,
+        limit: u32,
+        now: i64,
+    ) -> Result<(Vec<SocialGuildPost>, u32)> {
+        positive_id(guild_id)?;
+        if !matches!(kind, "notice" | "bbs") || offset > RANKING_OFFSET_MAX {
+            return Err(Error::InvalidInput);
+        }
+        let limit = limit.clamp(1, 50);
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            let total: i64 = tx.query_row(
+                "SELECT count(*) FROM guild_posts WHERE guild_id=?1 AND kind=?2",
+                params![guild_id, kind],
+                |r| r.get(0),
+            )?;
+            let mut stmt = tx.prepare(
+                "SELECT gp.id,p.display_name,
+                        coalesce(strftime('%Y-%m-%d',gp.created_at,'unixepoch'),''),
+                        gp.title,gp.body
+                 FROM guild_posts gp JOIN players p ON p.id=gp.author_id
+                 WHERE gp.guild_id=?1 AND gp.kind=?2
+                 ORDER BY gp.id DESC LIMIT ?3 OFFSET ?4",
+            )?;
+            let rows = stmt
+                .query_map(params![guild_id, kind, limit, offset], |r| {
+                    Ok(SocialGuildPost {
+                        id: u32::try_from(r.get::<_, i64>(0)?.max(1)).unwrap_or(1),
+                        author_name: r.get(1)?,
+                        created_date_text: r.get(2)?,
+                        title: r.get(3)?,
+                        body: r.get(4)?,
+                    })
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            Ok((rows, u32::try_from(total.max(0)).unwrap_or(0)))
+        })
+    }
+
+    pub fn social_guild_change_mark(
+        &mut self,
+        actor: i64,
+        mark_data: u32,
+        unlock_all: bool,
+        now: i64,
+    ) -> Result<SocialGuildMarkOutcome> {
+        positive_id(actor)?;
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            let Some(guild_id) = current_guild(tx, actor)? else {
+                return Ok(SocialGuildMarkOutcome::NotMember);
+            };
+            if guild_owner(tx, guild_id)? != Some(actor) {
+                return Ok(SocialGuildMarkOutcome::NotMaster);
+            }
+            let consumed = consume_matching_inventory(
+                tx,
+                actor,
+                &["kr-item-3700053", "kr-item-1600451", "guild.mark_ticket"],
+                now,
+            )?;
+            if consumed.is_none() && !unlock_all {
+                return Ok(SocialGuildMarkOutcome::NoTicket);
+            }
+            tx.execute(
+                "UPDATE guilds SET guild_mark=?2 WHERE id=?1",
+                params![guild_id, i64::from(mark_data)],
+            )?;
+            Ok(SocialGuildMarkOutcome::Updated {
+                guild_mark: mark_data,
+                consumed_sys_id: consumed.map(|_| 76_000),
+            })
+        })
+    }
+
+    pub fn social_guild_rename(
+        &mut self,
+        actor: i64,
+        new_name: Option<&str>,
+        unlock_all: bool,
+        now: i64,
+    ) -> Result<SocialGuildRenameOutcome> {
+        positive_id(actor)?;
+        self.at(now, |tx| {
+            active_player(tx, actor, now)?;
+            let Some(guild_id) = current_guild(tx, actor)? else {
+                return Ok(SocialGuildRenameOutcome::NotMaster);
+            };
+            if guild_owner(tx, guild_id)? != Some(actor) {
+                return Ok(SocialGuildRenameOutcome::NotMaster);
+            }
+            let ticket_skus = ["kr-item-1600376", "guild.name_ticket"];
+            let has_ticket = has_matching_inventory(tx, actor, &ticket_skus, now)?;
+            if !has_ticket && !unlock_all {
+                return Ok(SocialGuildRenameOutcome::NoTicket);
+            }
+            let Some(raw_name) = new_name else {
+                return Ok(SocialGuildRenameOutcome::Confirm);
+            };
+            let Ok(normalized) = normalize_guild_name(raw_name) else {
+                return Ok(SocialGuildRenameOutcome::DuplicateOrInvalid(3));
+            };
+            let key = normalized.to_ascii_lowercase();
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM guilds WHERE name_key=?1 AND id<>?2)",
+                params![key, guild_id],
+                |r| r.get(0),
+            )?;
+            if exists {
+                return Ok(SocialGuildRenameOutcome::DuplicateOrInvalid(1));
+            }
+            let consumed = consume_matching_inventory(tx, actor, &ticket_skus, now)?;
+            tx.execute(
+                "UPDATE guilds SET name=?2,name_key=?3 WHERE id=?1",
+                params![guild_id, normalized, key],
+            )?;
+            Ok(SocialGuildRenameOutcome::Renamed {
+                new_name: normalized,
+                consumed_sys_id: consumed.map(|_| 151_320),
+            })
+        })
+    }
+
+    pub fn social_couple_for_player(
+        &mut self,
+        player: i64,
+        now: i64,
+    ) -> Result<Option<SocialCoupleView>> {
+        positive_id(player)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            read_couple_view(tx, player, now)
+        })
+    }
+
+    pub fn social_couple_ring_eligibility(
+        &mut self,
+        player: i64,
+        requested_key: u32,
+        unlock_all: bool,
+        now: i64,
+    ) -> Result<Option<(u32, u8, Option<String>)>> {
+        positive_id(player)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            if let Some((sku, sys_id, ring_type)) =
+                find_owned_couple_ring(tx, player, requested_key, now)?
+            {
+                return Ok(Some((sys_id, ring_type, Some(sku))));
+            }
+            if unlock_all {
+                let (sys_id, ring_type) = couple_ring_meta_from_key(requested_key);
+                return Ok(Some((sys_id, ring_type, None)));
+            }
+            Ok(None)
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn social_create_couple(
+        &mut self,
+        proposer: i64,
+        partner: i64,
+        ring_sys_id: u32,
+        ring_type: u8,
+        propose_msg: &str,
+        consume_sku: Option<&str>,
+        now: i64,
+    ) -> Result<SocialCoupleView> {
+        let (low, high) = distinct_players(proposer, partner)?;
+        let ring_type = ring_type.clamp(1, 30);
+        let ring_sys_id = if ring_sys_id == 0 {
+            50_001
+        } else {
+            ring_sys_id
+        };
+        if propose_msg.len() > 512 || propose_msg.chars().any(char::is_control) {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, proposer, now)?;
+            active_player(tx, partner, now)?;
+            if blocked(tx, proposer, partner)? {
+                return Err(Error::Conflict);
+            }
+            let occupied: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM couples WHERE
+                 player_low_id IN (?1,?2) OR player_high_id IN (?1,?2))",
+                params![low, high],
+                |r| r.get(0),
+            )?;
+            if occupied {
+                return Err(Error::Conflict);
+            }
+            if let Some(sku) = consume_sku
+                && consume_matching_inventory(tx, proposer, &[sku], now)?.is_none()
+            {
+                return Err(Error::InsufficientQuantity);
+            }
+            tx.execute(
+                "INSERT INTO couples(player_low_id,player_high_id,proposer_id,ring_sys_id,ring_type,ring_name,propose_msg,memo_low,memo_high,created_at,anniversary_ymd)
+                 VALUES(?1,?2,?3,?4,?5,'',?6,'','',?7,0)",
+                params![
+                    low,
+                    high,
+                    proposer,
+                    i64::from(ring_sys_id),
+                    i64::from(ring_type),
+                    propose_msg,
+                    now,
+                ],
+            )?;
+            read_couple_view(tx, proposer, now)?.ok_or(Error::Storage)
+        })
+    }
+
+    pub fn social_breakup_couple(&mut self, player: i64, now: i64) -> Result<Option<i64>> {
+        positive_id(player)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let Some((low, high)): Option<(i64, i64)> = tx
+                .query_row(
+                    "SELECT player_low_id,player_high_id FROM couples
+                     WHERE player_low_id=?1 OR player_high_id=?1",
+                    [player],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+            else {
+                return Ok(None);
+            };
+            tx.execute(
+                "DELETE FROM couples WHERE player_low_id=?1 AND player_high_id=?2",
+                params![low, high],
+            )?;
+            Ok(Some(if low == player { high } else { low }))
+        })
+    }
+
+    pub fn social_set_couple_ring_name(
+        &mut self,
+        player: i64,
+        ring_name: &str,
+        now: i64,
+    ) -> Result<()> {
+        positive_id(player)?;
+        if ring_name.trim().is_empty()
+            || ring_name.len() > 64
+            || ring_name.chars().any(char::is_control)
+        {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let changed = tx.execute(
+                "UPDATE couples SET ring_name=?2 WHERE player_low_id=?1 OR player_high_id=?1",
+                params![player, ring_name],
+            )?;
+            if changed != 1 {
+                return Err(Error::Conflict);
+            }
+            Ok(())
+        })
+    }
+
+    pub fn social_set_couple_memo(&mut self, player: i64, memo: &str, now: i64) -> Result<()> {
+        positive_id(player)?;
+        if memo.len() > 256 || memo.chars().any(char::is_control) {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let Some((low, high)): Option<(i64, i64)> = tx
+                .query_row(
+                    "SELECT player_low_id,player_high_id FROM couples
+                     WHERE player_low_id=?1 OR player_high_id=?1",
+                    [player],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+            else {
+                return Err(Error::Conflict);
+            };
+            if player == low {
+                tx.execute(
+                    "UPDATE couples SET memo_low=?3 WHERE player_low_id=?1 AND player_high_id=?2",
+                    params![low, high, memo],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE couples SET memo_high=?3 WHERE player_low_id=?1 AND player_high_id=?2",
+                    params![low, high, memo],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn social_set_couple_anniversary(
+        &mut self,
+        player: i64,
+        year: u16,
+        month: u8,
+        day: u8,
+        now: i64,
+    ) -> Result<()> {
+        positive_id(player)?;
+        if !(1..=12).contains(&month) || !(1..=31).contains(&day) || year > 9999 {
+            return Err(Error::InvalidInput);
+        }
+        let ymd = i64::from(year) * 10_000 + i64::from(month) * 100 + i64::from(day);
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let changed = tx.execute(
+                "UPDATE couples SET anniversary_ymd=?2 WHERE player_low_id=?1 OR player_high_id=?1",
+                params![player, ymd],
+            )?;
+            if changed != 1 {
+                return Err(Error::Conflict);
+            }
+            Ok(())
+        })
+    }
+
+    pub fn social_upgrade_couple_ring(
+        &mut self,
+        player: i64,
+        ring_sys_id: u32,
+        ring_type: u8,
+        now: i64,
+    ) -> Result<i64> {
+        positive_id(player)?;
+        let ring_sys_id = if ring_sys_id == 0 {
+            50_002
+        } else {
+            ring_sys_id
+        };
+        let ring_type = ring_type.clamp(1, 30);
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let Some((low, high)): Option<(i64, i64)> = tx
+                .query_row(
+                    "SELECT player_low_id,player_high_id FROM couples
+                     WHERE player_low_id=?1 OR player_high_id=?1",
+                    [player],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+            else {
+                return Err(Error::Conflict);
+            };
+            tx.execute(
+                "UPDATE couples SET ring_sys_id=?3,ring_type=?4 WHERE player_low_id=?1 AND player_high_id=?2",
+                params![low, high, i64::from(ring_sys_id), i64::from(ring_type)],
+            )?;
+            Ok(if low == player { high } else { low })
+        })
+    }
+
+    pub fn social_consume_megaphone(
+        &mut self,
+        player: i64,
+        requested_sys_id: Option<u32>,
+        unlock_all: bool,
+        now: i64,
+    ) -> Result<Option<u32>> {
+        positive_id(player)?;
+        self.at(now, |tx| {
+            active_player(tx, player, now)?;
+            let candidates: &[(&str, u32)] = match requested_sys_id {
+                Some(150_552) => &[
+                    ("kr-item-700135", 150_552),
+                    ("kr-item-5100000", 150_552),
+                    ("item.speaker.love_all", 150_552),
+                ],
+                Some(150_512) => &[("kr-item-5100001", 150_512), ("item.speaker.all", 150_512)],
+                _ => &[
+                    ("kr-item-94", 10_008),
+                    ("kr-item-700135", 150_552),
+                    ("kr-item-5100000", 150_552),
+                    ("kr-item-5100001", 150_512),
+                    ("item.speaker", 10_008),
+                    ("megaphone.channel", 10_008),
+                    ("megaphone.global", 150_512),
+                ],
+            };
+            for &(sku, sys_id) in candidates {
+                if consume_matching_inventory(tx, player, &[sku], now)?.is_some() {
+                    return Ok(Some(sys_id));
+                }
+            }
+            if unlock_all {
+                return Ok(None);
+            }
+            Err(Error::InsufficientQuantity)
+        })
+    }
+}
+
+fn couple_ring_meta_from_key(key: u32) -> (u32, u8) {
+    match key {
+        50_001..=50_030 => (key, u8::try_from(key - 50_000).unwrap_or(1)),
+        3_500_003 | 1_600_438 => (50_001, 1),
+        1_600_439 => (50_002, 2),
+        1_600_440 => (50_003, 3),
+        1_600_441 => (50_004, 4),
+        1..=30 => (50_000 + key, key as u8),
+        _ => (50_001, 1),
+    }
+}
+
+fn find_owned_couple_ring(
+    tx: &Connection,
+    player: i64,
+    requested_key: u32,
+    now: i64,
+) -> Result<Option<(String, u32, u8)>> {
+    let mut stmt = tx.prepare(
+        "SELECT sku_id FROM player_inventory
+         WHERE player_id=?1 AND quantity>=1 AND (expires_at IS NULL OR expires_at>?2)
+         ORDER BY acquired_at ASC, sku_id ASC",
+    )?;
+    let skus = stmt
+        .query_map(params![player, now], |r| r.get::<_, String>(0))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    for sku in skus {
+        let lower = sku.to_ascii_lowercase();
+        let matched = match sku
+            .strip_prefix("kr-item-")
+            .and_then(|s| s.parse::<u32>().ok())
+        {
+            Some(item_key @ (3_500_003 | 1_600_438..=1_600_460 | 50_001..=50_030)) => {
+                let (sys_id, ring_type) = couple_ring_meta_from_key(item_key);
+                if requested_key == 0
+                    || requested_key == item_key
+                    || requested_key == sys_id
+                    || requested_key == u32::from(ring_type)
+                {
+                    Some((sys_id, ring_type))
+                } else {
+                    None
+                }
+            }
+            _ if lower.contains("couplering") || lower.starts_with("couple.ring") => {
+                let (sys_id, ring_type) = couple_ring_meta_from_key(requested_key);
+                Some((sys_id, ring_type))
+            }
+            _ => None,
+        };
+        if let Some((sys_id, ring_type)) = matched {
+            return Ok(Some((sku, sys_id, ring_type)));
+        }
+    }
+    Ok(None)
+}
+
+fn has_matching_inventory(tx: &Connection, player: i64, skus: &[&str], now: i64) -> Result<bool> {
+    for &sku in skus {
+        let exists: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM player_inventory
+             WHERE player_id=?1 AND sku_id=?2 AND quantity>=1
+             AND (expires_at IS NULL OR expires_at>?3))",
+            params![player, sku, now],
+            |r| r.get(0),
+        )?;
+        if exists {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn consume_matching_inventory(
+    tx: &Connection,
+    player: i64,
+    skus: &[&str],
+    now: i64,
+) -> Result<Option<String>> {
+    for &sku in skus {
+        let Some((grant_kind, qty, updated_at)): Option<(String, i64, i64)> = tx
+            .query_row(
+                "SELECT grant_kind,quantity,updated_at FROM player_inventory
+                 WHERE player_id=?1 AND sku_id=?2 AND quantity>=1
+                 AND (expires_at IS NULL OR expires_at>?3)",
+                params![player, sku, now],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?
+        else {
+            continue;
+        };
+        if grant_kind == "stackable" && qty > 1 {
+            tx.execute(
+                "UPDATE player_inventory SET quantity=quantity-1,updated_at=?3
+                 WHERE player_id=?1 AND sku_id=?2",
+                params![player, sku, now.max(updated_at)],
+            )?;
+        } else {
+            tx.execute(
+                "DELETE FROM player_equipped WHERE player_id=?1 AND sku_id=?2",
+                params![player, sku],
+            )?;
+            tx.execute(
+                "DELETE FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
+                params![player, sku],
+            )?;
+        }
+        return Ok(Some(sku.to_owned()));
+    }
+    Ok(None)
+}
+
+fn read_couple_view(tx: &Connection, player: i64, now: i64) -> Result<Option<SocialCoupleView>> {
+    let Some((
+        low,
+        high,
+        proposer_id,
+        ring_sys_id,
+        ring_type,
+        ring_name,
+        propose_msg,
+        memo_low,
+        memo_high,
+        created_at,
+        anniversary_ymd,
+    )) = tx
+        .query_row(
+            "SELECT player_low_id,player_high_id,proposer_id,ring_sys_id,ring_type,
+                    ring_name,propose_msg,memo_low,memo_high,created_at,anniversary_ymd
+             FROM couples WHERE player_low_id=?1 OR player_high_id=?1",
+            [player],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, i64>(2)?,
+                    u32::try_from(r.get::<_, i64>(3)?.max(1)).unwrap_or(50_001),
+                    u8::try_from(r.get::<_, i64>(4)?.clamp(1, 30)).unwrap_or(1),
+                    r.get::<_, String>(5)?,
+                    r.get::<_, String>(6)?,
+                    r.get::<_, String>(7)?,
+                    r.get::<_, String>(8)?,
+                    r.get::<_, i64>(9)?,
+                    u32::try_from(r.get::<_, i64>(10)?.max(0)).unwrap_or(0),
+                ))
+            },
+        )
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let partner_id = if low == player { high } else { low };
+    let partner_name: String = tx.query_row(
+        "SELECT display_name FROM players WHERE id=?1",
+        [partner_id],
+        |r| r.get(0),
+    )?;
+    let (own_memo, partner_memo) = if low == player {
+        (memo_low, memo_high)
+    } else {
+        (memo_high, memo_low)
+    };
+    let elapsed_days = u32::try_from(now.saturating_sub(created_at) / 86_400)
+        .unwrap_or(0)
+        .saturating_add(1);
+    Ok(Some(SocialCoupleView {
+        proposer_id,
+        partner_id,
+        partner_name,
+        ring_sys_id,
+        ring_type,
+        ring_name,
+        propose_msg,
+        own_memo,
+        partner_memo,
+        created_at,
+        couple_days: elapsed_days,
+        anniversary_ymd,
+    }))
 }

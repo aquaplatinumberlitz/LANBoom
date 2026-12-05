@@ -832,11 +832,11 @@ async fn stream(
                 continue;
             }
             if let Some(live) = &live
-                && let Some(family) = live.hub.family(opcode)
+                && let Some(family) = live.hub.family_for_input(&input)
             {
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
-                    live_fullgame::Family::F7 => {
+                    live_fullgame::Family::F7 | live_fullgame::Family::Megaphone => {
                         lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
                     }
                     _ => lane.in_lobby() && !room.in_room(),
@@ -857,7 +857,11 @@ async fn stream(
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
                 let in_room = room.in_room();
-                match live.hub.dispatch(family, owner, primary.as_ref(), input).await {
+                match live
+                    .hub
+                    .dispatch(family, owner, primary.as_ref(), input, &resources)
+                    .await
+                {
                     Ok(deliveries) => {
                         for delivery in deliveries {
                             live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
@@ -1227,6 +1231,13 @@ async fn stream(
                             "bytes": info_payload.len(),
                             "count": f4_mypage_69_count,
                         }));
+                        if let Some(live) = &live
+                            && let Some(owner) = driver.authorities().first().cloned()
+                            && let Some(status) = live.hub.couple_status_for_primary(owner).await?
+                        {
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &status)
+                                .await?;
+                        }
                     }
                     continue;
                 }
@@ -2006,7 +2017,7 @@ pub fn catalog_ready_f4_shop20_payload_with(
     )
 }
 
-fn encode_f4_shop_exit_258(resources: &Resources) -> io::Result<Vec<u8>> {
+pub(super) fn encode_f4_shop_exit_258(resources: &Resources) -> io::Result<Vec<u8>> {
     if let Some(cat) = &resources.shop_ssi1_catalog {
         kr_wire::kr00967::f4_shop_mypage::encode_shop_exit_258(
             cat.stringtable_checksum().unwrap_or(0),
@@ -2114,7 +2125,10 @@ fn validate_f4_mypage69_request_with_mode(
     }
 }
 
-async fn current_account_profile_fields(driver: &Driver, resources: &Resources) -> (u16, u32) {
+pub(super) async fn current_account_profile_fields(
+    driver: &Driver,
+    resources: &Resources,
+) -> (u16, u32) {
     let Some(service) = resources.account_service.as_ref() else {
         return (1, 0);
     };
@@ -2283,33 +2297,23 @@ async fn emit_f4_inventory_313(
     Ok(())
 }
 
-async fn sync_f4_owned_inventory_313(
-    driver: &mut Driver,
-    lane: &mut Lane,
-    send: &mut quinn::SendStream,
+pub(super) async fn build_f4_inventory_224_payload(
+    player_id: i64,
     resources: &Resources,
-    stage: &'static str,
-) -> io::Result<()> {
+) -> io::Result<Option<(Vec<u8>, usize)>> {
     use kr_wire::kr00967::inventory::{Inventory224, InventoryItemGroup, ItemRecord11CE930};
 
     if !resources.allow_f4_shop_521_746 {
-        return Ok(());
+        return Ok(None);
     }
     let Some(cat) = resources.shop_ssi1_catalog.as_deref() else {
-        return Ok(());
+        return Ok(None);
     };
     let Some(service) = resources.account_service.as_ref() else {
-        return Ok(());
-    };
-    let Some(player_id) = driver
-        .authorities()
-        .first()
-        .map(|authority| authority.player().player_id)
-    else {
-        return Ok(());
+        return Ok(None);
     };
     let Ok(items) = service.inventory_list(player_id).await else {
-        return Ok(());
+        return Ok(None);
     };
     let equipped_by_sku: std::collections::HashMap<String, u8> = service
         .equipped_list(player_id)
@@ -2333,20 +2337,63 @@ async fn sync_f4_owned_inventory_313(
         else {
             continue;
         };
-        let Some(sys_item_id) = cat.sys_item_id(item_key) else {
+        let Some(sys_item_id) = cat.sys_item_id(item_key).or(match item_key {
+            3_500_003 | 1_600_438 => Some(50_001),
+            1_600_439 => Some(50_002),
+            1_600_441 => Some(50_004),
+            94 => Some(10_008),
+            700_135 | 5_100_000 => Some(150_552),
+            5_100_001 => Some(150_512),
+            3_700_053 | 1_600_451 => Some(76_000),
+            1_600_376 => Some(151_320),
+            _ => None,
+        }) else {
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
         let equip_slot = equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255);
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
-            b: u16::from(equip_slot), // 0xFF = unequipped bag slot in sub_117E750; <0xFF = equipped
+            b: u16::from(equip_slot),
             c: qty,
             text: String::new(),
             raw8: [0u8; 8],
             d: 2_400_000,
             e: 0,
         });
+    }
+    if let Some(fg) = resources.full_game.as_ref()
+        && fg.unlock_all_catalog()
+    {
+        let paired = fg.is_player_paired(player_id).await;
+        for (sys_id, qty, skip) in [
+            (
+                50_001u32,
+                1u32,
+                paired || records.iter().any(|r| (50_001..=50_030).contains(&r.a)),
+            ),
+            (
+                10_008,
+                10,
+                records
+                    .iter()
+                    .any(|r| matches!(r.a, 10_008 | 150_512 | 150_552)),
+            ),
+            (76_000, 1, records.iter().any(|r| r.a == 76_000)),
+            (151_320, 1, records.iter().any(|r| r.a == 151_320)),
+        ] {
+            if !skip {
+                records.push(ItemRecord11CE930 {
+                    a: sys_id,
+                    b: 255,
+                    c: qty,
+                    text: String::new(),
+                    raw8: [0u8; 8],
+                    d: 2_400_000,
+                    e: 0,
+                });
+            }
+        }
     }
     let emitted = records.len();
     let payload = Inventory224 {
@@ -2356,6 +2403,29 @@ async fn sync_f4_owned_inventory_313(
         }],
     }
     .encode()?;
+    Ok(Some((payload, emitted)))
+}
+
+async fn sync_f4_owned_inventory_313(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    stage: &'static str,
+) -> io::Result<()> {
+    use kr_wire::kr00967::inventory::Inventory224;
+
+    let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|authority| authority.player().player_id)
+    else {
+        return Ok(());
+    };
+    let Some((payload, emitted)) = build_f4_inventory_224_payload(player_id, resources).await?
+    else {
+        return Ok(());
+    };
     driver
         .lobby_reply(lane, send, Inventory224::OPCODE, &payload)
         .await?;
@@ -2368,6 +2438,36 @@ async fn sync_f4_owned_inventory_313(
     Ok(())
 }
 
+pub(super) async fn persist_f4_equip_770_for_player(
+    player_id: i64,
+    resources: &Resources,
+    body: &[u8],
+) -> Option<(u32, u32, u8, u8, bool)> {
+    if body.len() != 10 {
+        return None;
+    }
+    let cat = resources.shop_ssi1_catalog.as_deref()?;
+    let service = resources.account_service.as_ref()?;
+    let slot_idx = body[3] ^ 0x5a;
+    let equip_flag = body[5] ^ 0x5a;
+    let sys_item_id = kr_wire::read_uint(&body[6..10], kr_wire::Width::U32)
+        .ok()
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let item_key = cat.item_key_for_sys_item_id(sys_item_id)?;
+    let sku_id = format!("kr-item-{item_key}");
+    let slot = format!("kr-slot-{slot_idx}");
+    let persisted = if equip_flag != 0 {
+        service
+            .equip_native_item(player_id, &sku_id, &slot)
+            .await
+            .is_ok()
+    } else {
+        service.unequip_slot(player_id, &slot).await.is_ok()
+    };
+    Some((sys_item_id, item_key, slot_idx, equip_flag, persisted))
+}
+
 /// Persist one native KR MyPage equip commit (`C->S 770`, 10-byte payload:
 /// 6 XOR-0x5a bytes `[a0, count, a2, slot_idx, a4, equip_flag]` + XOR-0x9553ca96 `u32 sys_item_id`).
 async fn handle_f4_equip_770(
@@ -2376,42 +2476,23 @@ async fn handle_f4_equip_770(
     body: &[u8],
     count: u8,
 ) -> io::Result<serde_json::Value> {
-    if body.len() == 10
-        && let Some(cat) = resources.shop_ssi1_catalog.as_deref()
-        && let Some(service) = resources.account_service.as_ref()
-        && let Some(player_id) = driver
-            .authorities()
-            .first()
-            .map(|authority| authority.player().player_id)
+    if let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|authority| authority.player().player_id)
+        && let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+            persist_f4_equip_770_for_player(player_id, resources, body).await
     {
-        let slot_idx = body[3] ^ 0x5a;
-        let equip_flag = body[5] ^ 0x5a;
-        let sys_item_id = kr_wire::read_uint(&body[6..10], kr_wire::Width::U32)
-            .ok()
-            .and_then(|v| u32::try_from(v).ok())
-            .unwrap_or(0);
-        if let Some(item_key) = cat.item_key_for_sys_item_id(sys_item_id) {
-            let sku_id = format!("kr-item-{item_key}");
-            let slot = format!("kr-slot-{slot_idx}");
-            let persisted = if equip_flag != 0 {
-                service
-                    .equip_native_item(player_id, &sku_id, &slot)
-                    .await
-                    .is_ok()
-            } else {
-                service.unequip_slot(player_id, &slot).await.is_ok()
-            };
-            return Ok(serde_json::json!({
-                "event": "native_tls_f4_equip_770_persisted",
-                "count": count,
-                "player_id": player_id,
-                "sys_item_id": sys_item_id,
-                "item_key": item_key,
-                "slot_idx": slot_idx,
-                "equip_flag": equip_flag,
-                "persisted": persisted,
-            }));
-        }
+        return Ok(serde_json::json!({
+            "event": "native_tls_f4_equip_770_persisted",
+            "count": count,
+            "player_id": player_id,
+            "sys_item_id": sys_item_id,
+            "item_key": item_key,
+            "slot_idx": slot_idx,
+            "equip_flag": equip_flag,
+            "persisted": persisted,
+        }));
     }
     Ok(serde_json::json!({
         "event": "native_tls_f4_shop_followup_observed",
