@@ -28,6 +28,8 @@ const ADMIN: Admin<'static> = Admin {
     reason: "scratch listener fixture",
 };
 
+static TLS_SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 struct Scratch(PathBuf);
 impl Scratch {
     fn new() -> Self {
@@ -68,6 +70,10 @@ struct TestServer {
 
 impl TestServer {
     async fn start(social: bool, maps: bool) -> Option<Self> {
+        Self::start_with(social, maps, false).await
+    }
+
+    async fn start_with(social: bool, maps: bool, wave2_full: bool) -> Option<Self> {
         let Some(path) = std::env::var_os("KR_CF4_TEST_PROFILE") else {
             eprintln!("set KR_CF4_TEST_PROFILE to run the fixture-backed TLS scenario");
             return None;
@@ -190,15 +196,25 @@ impl TestServer {
         // Running with B4 enabled also tests precedence over its 268 probes.
         account["enable_b4_live_probe"] = json!(maps);
         if social {
-            let policy = root.write(
-                "social.json",
+            let policy_bytes: &[u8] = if wave2_full {
+                br#"{
+                "whisper": true, "guild_chat": true,
+                "megaphone": {"global": true, "channel": true, "cooldown_seconds": 2, "window_seconds": 60, "quota": 8},
+                "note_inbox_cap": 10, "couple": true,
+                "plaza_zones": {"square":{"max_occupants":8,"seats":0}}
+            }"#
+            } else {
                 br#"{
                 "whisper": false, "guild_chat": true, "megaphone": null,
                 "note_inbox_cap": null, "couple": false,
                 "plaza_zones": {"square":{"max_occupants":4,"seats":0}}
-            }"#,
-            );
+            }"#
+            };
+            let policy = root.write("social.json", policy_bytes);
             account["f5_social_policy"] = json!(policy);
+            if wave2_full {
+                account["unlock_all_catalog"] = json!(true);
+            }
         }
         if maps {
             let policy = root.write(
@@ -413,7 +429,7 @@ impl Stream {
                 return packet.payload;
             }
             assert!(
-                matches!(packet.opcode, 69 | 90 | 91 | 730),
+                matches!(packet.opcode, 28 | 69 | 74 | 90 | 91 | 730),
                 "unexpected primary opcode {}",
                 packet.opcode
             );
@@ -501,6 +517,7 @@ impl Client {
 
 #[tokio::test]
 async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
+    let _serial = TLS_SERIAL.lock().await;
     let Some(server) = TestServer::start(true, false).await else {
         return;
     };
@@ -656,6 +673,7 @@ async fn guild_invites_and_square_deliveries_reach_the_correct_streams() {
 
 #[tokio::test]
 async fn custom_map_objects_round_trip_then_monster_starts_with_one_player() {
+    let _serial = TLS_SERIAL.lock().await;
     let Some(server) = TestServer::start(false, true).await else {
         return;
     };
@@ -763,5 +781,355 @@ async fn custom_map_objects_round_trip_then_monster_starts_with_one_player() {
     let started = lobby.expect(121).await;
     assert_eq!(wire::start121_characters(&started).unwrap().len(), 1);
     assert_eq!(wire::start121_map(&started).unwrap().1, b"MonWarsBBR");
+    server.finish().await;
+}
+
+#[tokio::test]
+async fn wave2b_multizone_plaza_couple_guild_and_megaphone_live_tls() {
+    let _serial = TLS_SERIAL.lock().await;
+    let Some(server) = TestServer::start_with(true, false, true).await else {
+        return;
+    };
+    let mut a = server.connect("AlphaOne").await;
+    let mut b = server.connect("BetaTwo").await;
+
+    // 1. Advanced Guild: 629 create -> 612 (455) & 619 (456) TÌM HỘI -> 616 (461) -> 615 (463) -> 614 (472) & 624 (468)
+    let create = wire::GuildSimpleCreate {
+        local_name: "Alpha01".into(),
+        guild_name: "WaveTwoGuild".into(),
+    };
+    a.primary
+        .send(wire::GuildSimpleCreate::OPCODE, &create.encode().unwrap())
+        .await;
+    let wire::GuildCreateResult::Created { guild, .. } = wire::GuildCreateResult::decode(
+        &a.primary
+            .await_primary(wire::GuildCreateResult::OPCODE)
+            .await,
+    )
+    .unwrap() else {
+        panic!("629 guild create failed");
+    };
+
+    let browse_req = wire::GuildBrowseRequest {
+        requester_name: "Beta02".into(),
+        offset: 0,
+        filter_public: 0,
+        aux_flag: 0,
+    };
+    b.primary
+        .send(
+            wire::GuildBrowseRequest::OPCODE,
+            &browse_req.encode().unwrap(),
+        )
+        .await;
+    let browse = wire::GuildBrowsePage::decode(
+        &b.primary.await_primary(wire::GuildBrowsePage::OPCODE).await,
+    )
+    .unwrap();
+    assert_eq!(browse.total_count, 1);
+    assert_eq!(browse.rows[0].guild_name, "WaveTwoGuild");
+
+    let kw_req = wire::GuildKeywordSearchRequest {
+        requester_name: "Beta02".into(),
+        keyword: "WaveTwo".into(),
+        offset: 0,
+    };
+    b.primary
+        .send(
+            wire::GuildKeywordSearchRequest::OPCODE,
+            &kw_req.encode().unwrap(),
+        )
+        .await;
+    let kw = wire::GuildKeywordSearchPage::decode(
+        &b.primary
+            .await_primary(wire::GuildKeywordSearchPage::OPCODE)
+            .await,
+    )
+    .unwrap();
+    assert_eq!(kw.0.len(), 1);
+
+    let join_req = wire::GuildJoin {
+        local_name: "Beta02".into(),
+        guild_key: guild.guild_key,
+    };
+    b.primary
+        .send(wire::GuildJoin::OPCODE, &join_req.encode().unwrap())
+        .await;
+    let join_ack = wire::GuildJoinResult::decode(
+        &b.primary.await_primary(wire::GuildJoinResult::OPCODE).await,
+    )
+    .unwrap();
+    assert_eq!(join_ack.code, 2);
+
+    let approve = wire::GuildMemberAction::ApproveApplicants {
+        guild_key: guild.guild_key,
+        applicants: vec!["Beta02".into()],
+    };
+    a.primary
+        .send(wire::GuildMemberAction::OPCODE, &approve.encode().unwrap())
+        .await;
+    let act_ack = wire::GuildActionResult::decode(
+        &a.primary
+            .await_primary(wire::GuildActionResult::OPCODE)
+            .await,
+    )
+    .unwrap();
+    assert_eq!((act_ack.action_type, act_ack.ok), (0, 1));
+    assert_eq!(
+        wire::GuildJoinResult::decode(
+            &b.primary.await_primary(wire::GuildJoinResult::OPCODE).await,
+        )
+        .unwrap()
+        .code,
+        1
+    );
+    b.primary.await_primary(wire::GuildOverview::OPCODE).await;
+
+    let notice_write = wire::GuildPostCommand::WriteBbs {
+        guild_key: guild.guild_key,
+        title: "NoticeTitle".into(),
+        body: "Live TLS Notice".into(),
+    };
+    a.primary
+        .send(
+            wire::GuildPostCommand::OPCODE,
+            &notice_write.encode().unwrap(),
+        )
+        .await;
+    assert_eq!(
+        wire::GuildPostAck::decode(&a.primary.await_primary(wire::GuildPostAck::OPCODE).await)
+            .unwrap()
+            .ok,
+        1
+    );
+    let notice_req = wire::GuildNoticeListRequest {
+        requester_name: "Beta02".into(),
+        guild_key: guild.guild_key,
+    };
+    b.primary
+        .send(
+            wire::GuildNoticeListRequest::OPCODE,
+            &notice_req.encode().unwrap(),
+        )
+        .await;
+    let notices = wire::GuildNoticeList::decode(
+        &b.primary.await_primary(wire::GuildNoticeList::OPCODE).await,
+    )
+    .unwrap();
+    assert_eq!(notices.0[0].content, "Live TLS Notice");
+
+    // 2. Couple System: 551 -> 280 -> 553 -> 281 (grade=Some(1)) -> 559 -> 284 -> 519(kind=7)
+    let propose = wire::CouplePropose {
+        local_index: 0,
+        ring_key: 50_001,
+        target: "Beta02".into(),
+        message: "Live Couple".into(),
+        extra: None,
+    };
+    a.primary
+        .send(wire::CouplePropose::OPCODE, &propose.encode().unwrap())
+        .await;
+    let prop_280 =
+        wire::CoupleProposal::decode(&b.primary.await_primary(wire::CoupleProposal::OPCODE).await)
+            .unwrap();
+    assert_eq!(prop_280.proposer, "Alpha01");
+    b.primary
+        .send(
+            wire::CoupleAnswer::OPCODE,
+            &wire::CoupleAnswer {
+                local_index: 0,
+                accepted: true,
+                extra: None,
+            }
+            .encode()
+            .unwrap(),
+        )
+        .await;
+    for client in [&mut a, &mut b] {
+        let res = wire::CoupleResult::decode(
+            &client
+                .primary
+                .await_primary(wire::CoupleResult::OPCODE)
+                .await,
+        )
+        .unwrap();
+        assert_eq!(
+            (res.result, res.grade),
+            (wire::CoupleResult::PAIRED, Some(1))
+        );
+        client
+            .primary
+            .await_primary(wire::CoupleStatus::OPCODE)
+            .await;
+    }
+    a.primary
+        .send(
+            wire::CoupleBreakup::OPCODE,
+            &wire::CoupleBreakup { local_index: 0 }.encode().unwrap(),
+        )
+        .await;
+    for client in [&mut a, &mut b] {
+        client
+            .primary
+            .await_primary(wire::CoupleBroken::OPCODE)
+            .await;
+    }
+    a.primary
+        .send(
+            wire::CouplePostBreakup519::OPCODE,
+            &wire::CouplePostBreakup519 {
+                local_index: 0,
+                kind: 7,
+                item_id: 0,
+                text: String::new(),
+                tail_flags: None,
+            }
+            .encode()
+            .unwrap(),
+        )
+        .await;
+    a.primary.await_primary(wire::CoupleStatus::OPCODE).await;
+
+    // 3. Megaphone: 76 -> 730(sub=5) + 74
+    let shout = wire::f5_choco_commands::SpeakerClassic76 {
+        local_index: 0,
+        speaker_kind: 1,
+        color_r: 0,
+        color_g: 0,
+        lines: vec!["Hello Megaphone TLS".into()],
+    };
+    a.primary
+        .send(
+            wire::f5_choco_commands::SpeakerClassic76::OPCODE,
+            &shout.encode().unwrap(),
+        )
+        .await;
+    let banner_b = wire::f5_choco_commands::MegaphoneBanner74::decode(
+        &b.primary
+            .await_primary(wire::f5_choco_commands::MegaphoneBanner74::OPCODE)
+            .await,
+    )
+    .unwrap();
+    assert_eq!(banner_b.message, "Hello Megaphone TLS");
+
+    // 4. Multi-Zone Plaza + In-Plaza MyPage (69) & Shop (573 -> 297 -> 109 -> 20 -> 109(0) -> 103(20))
+    let (mut square_a, slot_a) = a.square(server.channel, None, false).await;
+    let (mut square_b, _slot_b) = b.square(server.channel, None, true).await;
+    let _ = square_a.expect(498).await;
+    let _ = square_a.expect(503).await;
+
+    // Walk Alpha01 onto orange CAFE arrow -> LobbyCaffe01
+    let cafe_pos = wire::PlazaPosition {
+        actor_action: u32::from(slot_a),
+        coords: 940 | (780 << 16),
+    };
+    square_a.send(653, &cafe_pos.encode().unwrap()).await;
+    assert_eq!(
+        wire::PlazaActorLeave::decode(&square_b.expect(499).await)
+            .unwrap()
+            .square_slot,
+        slot_a
+    );
+    assert_eq!(
+        wire::PlazaMap::decode(&square_a.expect(495).await)
+            .unwrap()
+            .map,
+        "LobbyCaffe01"
+    );
+    let cafe_actors = wire::PlazaActors::decode(&square_a.expect(496).await).unwrap();
+    assert_eq!(cafe_actors.0.len(), 1);
+    let _ = square_a.expect(503).await;
+    square_a.send(648, &[]).await;
+
+    // Open MyPage (69) inside LobbyCaffe01
+    let mut mp69 = text_field(b"Alpha01");
+    mp69.extend(uint(1, Width::U8));
+    mp69.extend(uint(0, Width::U8));
+    square_a.send(69, &mp69).await;
+    square_a.expect(69).await;
+    square_a.expect(70).await;
+    square_a.expect(279).await;
+
+    // Open Shop (573 -> 297 -> 109 -> 20) & return (109(0) -> 258 + 103(20) -> 649 + 647 -> LobbyCaffe01)
+    square_a.send(573, &uint(0, Width::U8)).await;
+    assert_eq!(square_a.expect(297).await, uint(1, Width::U8));
+    square_a.send(109, &uint(1, Width::U8)).await;
+    square_a.expect(20).await;
+    square_a.send(109, &uint(0, Width::U8)).await;
+    square_a.expect(258).await;
+    assert_eq!(
+        wire::PlazaStage::decode(&square_a.expect(103).await).unwrap(),
+        wire::PlazaStage::Square
+    );
+    square_a.send(649, &[]).await;
+    square_a.send(647, &[]).await;
+    assert_eq!(
+        wire::PlazaMap::decode(&square_a.expect(495).await)
+            .unwrap()
+            .map,
+        "LobbyCaffe01"
+    );
+    let _ = square_a.expect(496).await;
+    let _ = square_a.expect(503).await;
+    square_a.send(648, &[]).await;
+
+    // Spacebar 650 exit Cafe -> LobbySquare01 -> walk right -> LobbySquare02
+    let exit_cafe = wire::PlazaAction {
+        slot: slot_a,
+        seq: 1,
+        tile_x: 24,
+        tile_y: 34,
+        bomb_range: 1,
+        bomb_skin: 0,
+        flags: 0,
+    };
+    square_a.send(650, &exit_cafe.encode().unwrap()).await;
+    assert_eq!(
+        wire::PlazaMap::decode(&square_a.expect(495).await)
+            .unwrap()
+            .map,
+        "LobbySquare01"
+    );
+    let sq1_actors = wire::PlazaActors::decode(&square_a.expect(496).await).unwrap();
+    assert_eq!(sq1_actors.0.len(), 2);
+    for _ in &sq1_actors.0 {
+        let _ = square_a.expect(503).await;
+    }
+    square_a.send(648, &[]).await;
+    let _ = square_b.expect(498).await;
+    let _ = square_b.expect(503).await;
+
+    let right_gate = wire::PlazaPosition {
+        actor_action: u32::from(slot_a),
+        coords: 1880 | (700 << 16),
+    };
+    square_a.send(653, &right_gate.encode().unwrap()).await;
+    let _ = square_b.expect(499).await;
+    assert_eq!(
+        wire::PlazaMap::decode(&square_a.expect(495).await)
+            .unwrap()
+            .map,
+        "LobbySquare02"
+    );
+    let _ = square_a.expect(496).await;
+    let _ = square_a.expect(503).await;
+    square_a.send(648, &[]).await;
+
+    for (sq, client) in [(&mut square_a, &mut a), (&mut square_b, &mut b)] {
+        sq.send(
+            690,
+            &wire::PlazaLeave {
+                selector: 0,
+                local_key: client.echo,
+            }
+            .encode()
+            .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            wire::PlazaStage::decode(&client.primary.await_primary(103).await).unwrap(),
+            wire::PlazaStage::Lobby
+        );
+    }
     server.finish().await;
 }

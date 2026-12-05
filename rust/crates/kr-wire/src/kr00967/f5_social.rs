@@ -6,9 +6,8 @@
 //! `docs/evidence/content/f5-extended-social-matrix.json` for the same build.
 //! An opcode anchor does not confirm a body layout, live route, or server policy.
 
-use super::{decode_bytes, encode_bytes, put, uint};
+use super::{decode_bytes, encode_bytes, put, text949x, uint};
 use crate::{FRAME_OVERHEAD, MAX_FRAME_LEN, Width};
-use encoding_rs::EUC_KR;
 use std::{io, num::NonZeroU8};
 
 pub const F5_S2C_GUILD_467: u32 = 467;
@@ -303,13 +302,11 @@ impl<'a> Reader<'a> {
     fn text(&mut self) -> io::Result<String> {
         let len = usize::from(self.u16()?);
         let bytes = decode_bytes(self.take(len)?)?;
-        let value = EUC_KR
-            .decode_without_bom_handling_and_without_replacement(&bytes)
-            .ok_or_else(invalid)?;
-        if EUC_KR.encode(&value).0 != bytes {
+        let value = text949x::decode(&bytes).map_err(|_| invalid())?;
+        if text949x::encode(&value).map_err(|_| invalid())? != bytes {
             return Err(invalid());
         }
-        Ok(value.into_owned())
+        Ok(value)
     }
 
     fn finish(self) -> io::Result<()> {
@@ -322,12 +319,12 @@ impl<'a> Reader<'a> {
 }
 
 fn append_text(body: &mut Vec<u8>, value: &str) -> io::Result<()> {
-    // Bound conversion before allocating the native CP949 bytes.
+    // Bound conversion before allocating the native CP949/949x bytes.
     if value.len() > MAX_BODY * 3 {
         return Err(invalid());
     }
-    let (bytes, _, lossy) = EUC_KR.encode(value);
-    if lossy || body.len() + 2 + bytes.len() > MAX_BODY {
+    let bytes = text949x::encode(value).map_err(|_| invalid())?;
+    if body.len() + 2 + bytes.len() > MAX_BODY {
         return Err(invalid());
     }
     body.extend(put(bytes.len() as u64, Width::U16)?);

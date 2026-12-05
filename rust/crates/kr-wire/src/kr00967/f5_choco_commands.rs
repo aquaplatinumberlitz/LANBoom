@@ -965,12 +965,234 @@ impl GuildChatObject {
     }
 
     pub fn text(&self) -> io::Result<std::borrow::Cow<'_, str>> {
-        let text = EUC_KR
-            .decode_without_bom_handling_and_without_replacement(&self.text)
-            .ok_or_else(invalid)?;
-        if EUC_KR.encode(&text).0 != self.text {
+        let text = super::text949x::decode(&self.text).map_err(|_| invalid())?;
+        if super::text949x::encode(&text).map_err(|_| invalid())? != self.text {
             return Err(invalid());
         }
-        Ok(text)
+        Ok(std::borrow::Cow::Owned(text))
+    }
+}
+
+/// `P_CHOCO_SHOUTMSG` (`0x4D6160` / `0x4D61E0` / `0x4D632B`) for Megaphone object
+/// packets (`C->S 763` `mode=200` `subtype=2/3` and `S->C 730` `mode=200` `subtype=5`),
+/// plus classic `C->S 76` (`0xD1B58E`) and `S->C 74` banner codecs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShoutObjectCommand {
+    pub local_index: u8,
+    pub speaker_kind: u8,
+    pub color_a: u8,
+    pub color_b: u8,
+    pub speaker_sys_id: Option<u32>,
+    pub lines: Vec<String>,
+}
+
+impl ShoutObjectCommand {
+    pub const C2S_OPCODE: u32 = CHOCO_SEND_TYPE;
+    pub const S2C_OPCODE: u32 = CHOCO_PACKET_TYPE;
+    pub const C2S_SUBTYPE: u32 = 2;
+    pub const S2C_SUBTYPE: u32 = 5;
+
+    pub fn from_lines(speaker_kind: u8, lines: Vec<String>) -> io::Result<Self> {
+        if !(1..=3).contains(&lines.len()) {
+            return Err(range());
+        }
+        for line in &lines {
+            let encoded = super::text949x::encode(line).map_err(|_| range())?;
+            if encoded.len() > 512 {
+                return Err(range());
+            }
+        }
+        Ok(Self {
+            local_index: 0,
+            speaker_kind,
+            color_a: 0,
+            color_b: 0,
+            speaker_sys_id: None,
+            lines,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if !(1..=3).contains(&self.lines.len()) {
+            return Err(range());
+        }
+        let mut out = Vec::new();
+        for byte in [
+            self.local_index,
+            self.speaker_kind,
+            self.color_a,
+            self.color_b,
+            self.lines.len() as u8,
+        ] {
+            out.extend(put(byte.into(), Width::U8)?);
+        }
+        for line in &self.lines {
+            let raw = super::text949x::encode(line).map_err(|_| range())?;
+            append_bytes(&mut out, &raw, 512)?;
+        }
+        Ok(out)
+    }
+
+    pub fn decode(mode: u32, subtype: u32, body: &[u8]) -> io::Result<Self> {
+        if mode != super::OBJECT_PACKET_MODE || !matches!(subtype, 2 | 3 | 5 | 6) {
+            return Err(invalid());
+        }
+        // Canonical `0x4D61E0` layout: `4 * u8 + u8 line_count(1..=3) + line_count * str`.
+        if body.len() >= 7 {
+            let mut r = Reader::new(body)?;
+            let b0 = r.u8()?;
+            let b1 = r.u8()?;
+            let b2 = r.u8()?;
+            let b3 = r.u8()?;
+            let count = r.u8()?;
+            if (1..=3).contains(&count) {
+                let mut lines = Vec::with_capacity(usize::from(count));
+                let mut ok = true;
+                for _ in 0..count {
+                    match r
+                        .bytes(512)
+                        .and_then(|raw| super::text949x::decode(&raw).map_err(|_| invalid()))
+                    {
+                        Ok(text) => lines.push(text),
+                        Err(_) => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if ok && r.finish().is_ok() {
+                    return Ok(Self {
+                        local_index: b0,
+                        speaker_kind: b1,
+                        color_a: b2,
+                        color_b: b3,
+                        speaker_sys_id: None,
+                        lines,
+                    });
+                }
+            }
+        }
+        if subtype == 3 {
+            let mut r = Reader::new(body)?;
+            let first = super::text949x::decode(&r.bytes(512)?).map_err(|_| invalid())?;
+            let second = super::text949x::decode(&r.bytes(512)?).map_err(|_| invalid())?;
+            r.finish()?;
+            return Ok(Self {
+                local_index: 0,
+                speaker_kind: 0,
+                color_a: 0,
+                color_b: 0,
+                speaker_sys_id: None,
+                lines: vec![if second.is_empty() { first } else { second }],
+            });
+        }
+        // Also accept `(u32 speaker_sys_id, str sender_name, str message)` stream shape.
+        let mut r = Reader::new(body)?;
+        let speaker_sys_id = r.u32()?;
+        let _sender_name = super::text949x::decode(&r.bytes(64)?).map_err(|_| invalid())?;
+        let message = super::text949x::decode(&r.bytes(512)?).map_err(|_| invalid())?;
+        r.finish()?;
+        Ok(Self {
+            local_index: 0,
+            speaker_kind: u8::from(matches!(speaker_sys_id, 150_512 | 150_552)),
+            color_a: 0,
+            color_b: 0,
+            speaker_sys_id: Some(speaker_sys_id),
+            lines: vec![message],
+        })
+    }
+}
+
+/// Classic multi-line speaker packet `C->S 76` (`0xD1B58E`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpeakerClassic76 {
+    pub local_index: u8,
+    pub speaker_kind: u8,
+    pub color_r: u8,
+    pub color_g: u8,
+    pub lines: Vec<String>,
+}
+
+impl SpeakerClassic76 {
+    pub const OPCODE: u32 = 76;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let local_index = r.u8()?;
+        let speaker_kind = r.u8()?;
+        let color_r = r.u8()?;
+        let color_g = r.u8()?;
+        let line_count = r.u8()?;
+        if !(1..=3).contains(&line_count) {
+            return Err(invalid());
+        }
+        let mut lines = Vec::with_capacity(usize::from(line_count));
+        for _ in 0..line_count {
+            let raw = r.bytes(512)?;
+            lines.push(super::text949x::decode(&raw).map_err(|_| invalid())?);
+        }
+        r.finish()?;
+        Ok(Self {
+            local_index,
+            speaker_kind,
+            color_r,
+            color_g,
+            lines,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        if !(1..=3).contains(&self.lines.len()) {
+            return Err(range());
+        }
+        let mut out = Vec::new();
+        for b in [
+            self.local_index,
+            self.speaker_kind,
+            self.color_r,
+            self.color_g,
+            self.lines.len() as u8,
+        ] {
+            out.extend(put(b.into(), Width::U8)?);
+        }
+        for line in &self.lines {
+            let raw = super::text949x::encode(line).map_err(|_| range())?;
+            append_bytes(&mut out, &raw, 512)?;
+        }
+        Ok(out)
+    }
+}
+
+/// Broadcast Megaphone Banner `S->C 74`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MegaphoneBanner74 {
+    pub kind: u8,
+    pub sender_name: String,
+    pub message: String,
+}
+
+impl MegaphoneBanner74 {
+    pub const OPCODE: u32 = 74;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let kind = r.u8()?;
+        let sender_name = super::text949x::decode(&r.bytes(64)?).map_err(|_| invalid())?;
+        let message = super::text949x::decode(&r.bytes(512)?).map_err(|_| invalid())?;
+        r.finish()?;
+        Ok(Self {
+            kind,
+            sender_name,
+            message,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = put(self.kind.into(), Width::U8)?;
+        let sender_raw = super::text949x::encode(&self.sender_name).map_err(|_| range())?;
+        let msg_raw = super::text949x::encode(&self.message).map_err(|_| range())?;
+        append_bytes(&mut out, &sender_raw, 64)?;
+        append_bytes(&mut out, &msg_raw, 512)?;
+        Ok(out)
     }
 }
