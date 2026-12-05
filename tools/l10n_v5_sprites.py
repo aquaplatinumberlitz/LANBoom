@@ -14,6 +14,7 @@
 """
 import argparse
 import io
+import math
 import statistics
 import struct
 import sys
@@ -1970,6 +1971,370 @@ def make_s_cha_banner(reader: PackReader, name: str, title: str, subtitle: str) 
     return im
 
 
+# ==============================================================================
+# GROUP C — Wave 1B V7 Deep Sub-Tab, Locker, Empty-Slot & Stage 13 HUD Polish
+# ==============================================================================
+ORANGE_5ROW_STYLES = (
+    ((255, 255, 255), (145, 52, 0), 1),
+    ((255, 248, 195), (155, 42, 0), 1),
+    ((228, 195, 165), (120, 72, 32), 1),
+    ((255, 255, 255), (145, 52, 0), 1),
+    ((255, 255, 255), (145, 52, 0), 1),
+)
+
+
+def make_mp_empty_grid(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    """Rebuild MyPage empty-slot grids ('MP_Back_CharDeco' 10 slots, 'MP_Back_Emotion' 8 slots) cleanly from KR."""
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    lbl = 'TRỐNG' if lang == 'vi' else 'EMPTY'
+    slot_bg = (4, 148, 238)
+    xs = ((18, 83), (93, 158), (168, 233), (243, 308))
+    if entry == 'MyInfo/MP_Back_CharDeco':
+        ys = ((8, 57), (86, 135), (164, 213))
+        skip = {(0, 2), (1, 2)}  # Globe & card icons on bottom-left 2 slots
+    else:
+        ys = ((69, 123), (156, 210))
+        skip = set()
+    for r_idx, (sy0, sy1) in enumerate(ys):
+        for c_idx, (sx0, sx1) in enumerate(xs):
+            if (c_idx, r_idx) in skip:
+                continue
+            fill_solid_keep_alpha(im, (sx0 + 4, sy0 + 14, sx1 - 4, sy1 - 14), slot_bg)
+            draw_centered_rgb(im, (sx0 + 3, sy0 + 12, sx1 - 3, sy1 - 12), lbl,
+                              fill=(0, 118, 212), max_size=11, min_size=8, font_path=FONT_BOLD)
+    return im
+
+
+def make_custommap_listbg_empty(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'CustomMap/ListBG_Empty')[0].copy()
+    lbl = 'TRỐNG' if lang == 'vi' else 'EMPTY'
+    fill_solid_keep_alpha(im, (3, 41, 51, 59), (0, 122, 219))
+    draw_centered_rgb(im, (2, 39, 52, 61), lbl,
+                      fill=(0, 92, 180), max_size=10, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_shop_empty_item(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    orig = im.copy()
+    opx = orig.load()
+    px = im.load()
+    bg = opx[20, 20][:3]
+    # 1. Wipe top '상품준비중' text cleanly using exact flat shop panel background
+    fill_solid_keep_alpha(im, (140, 100, 345, 152), bg)
+    top_lbl = 'ĐANG CẬP NHẬT' if lang == 'vi' else 'COMING SOON'
+    draw_centered_rgb(im, (120, 106, 360, 146), top_lbl,
+                      fill=(108, 178, 252), max_size=16, min_size=11, font_path=FONT_BLACK)
+    # 2. Wipe cart plaque '신나는 비엔비 탐험!' cleanly inside the flat (137, 179, 242) plaque box!
+    plaque_ys = [y for y in range(236, 268) if opx[245, y][:3] == (137, 179, 242) or (opx[245, y][2] >= 200 and opx[245, y][1] >= 110)]
+    if plaque_ys:
+        py0, py1 = min(plaque_ys) + 1, max(plaque_ys)
+        plaque_xs = [x for x in range(165, 338) if opx[x, py0][:3] == (137, 179, 242)]
+        if len(plaque_xs) >= 30:
+            px0, px1 = min(plaque_xs) + 2, max(plaque_xs) - 2
+            for y in range(py0, py1):
+                for x in range(px0, px1 + 1):
+                    px[x, y] = (137, 179, 242, opx[x, y][3])
+            cart_lbl = 'KHÁM PHÁ BOOM!' if lang == 'vi' else 'BNB ADVENTURE!'
+            draw_centered_rgb(im, (px0, py0 - 1, px1, py1 + 1), cart_lbl,
+                              fill=(22, 82, 178), max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_mp_pet_orange_icon_btn(reader: PackReader, entry: str, text: str, x_clear_end: int) -> Image.Image:
+    """Rebuild 130x195 5-row orange Pet action buttons ('MP_Pet_Lockclear', 'MP_Pet_feed') preserving right icon."""
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    for i in range(5):
+        y0 = i * 39
+        fill_hgrad_from_col(im, (9, y0 + 5, x_clear_end, y0 + 34), (10, 11, 12))
+        fg, st, sw = ORANGE_5ROW_STYLES[i]
+        draw_centered_rgb(im, (8, y0 + 4, x_clear_end + 1, y0 + 35), text,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=12, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_mp_back_casn(reader: PackReader, lang: str, is_2p: bool = False) -> Image.Image:
+    """Rebuild 'MP_BackCASnKorea' & 'MP_BackCASnKorea_2P' cleanly from KR ('크아짱' -> 'CAO THỦ BOOM' / 'BNB CHAMP')."""
+    ent = 'MyInfo/MP_BackCASnKorea_2P' if is_2p else 'MyInfo/MP_BackCASnKorea'
+    im = reader.load_i16('kr', 'FxDesktop', ent)[0].copy()
+    orig = im.copy()
+    px, opx = im.load(), orig.load()
+
+    erased = set()
+    for y in range(54, 105):
+        for x in range(110, 226):
+            r, g, b, _ = opx[x, y]
+            # Protect gold crown (y<=59, x>=186), Dao's ear/sparkle (x<=113, y<=68), Dao's glove (x<=115, y>=95), Bazzi's hood (x>=220)
+            if y <= 59 and x >= 186 and r > b + 10:
+                continue
+            if x <= 113 and y <= 68:
+                continue
+            if x <= 115 and y >= 95 and r > 180 and g > 180:
+                continue
+            if x >= 220 and r > b + 25:
+                continue
+            is_purple = (r >= 58 and b >= 115 and (r - g) >= 30 and g < 115)
+            if not is_purple:
+                erased.add((x, y))
+
+    dilated = set(erased)
+    for x, y in erased:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                nx, ny = x + dx, y + dy
+                if 110 <= nx <= 225 and 54 <= ny <= 104:
+                    r, g, b, _ = opx[nx, ny]
+                    if ny <= 59 and nx >= 186 and r > b + 10:
+                        continue
+                    if nx <= 113 and ny <= 68:
+                        continue
+                    if nx <= 115 and ny >= 95 and r > 180 and g > 180:
+                        continue
+                    if nx >= 220 and r > b + 25:
+                        continue
+                    dilated.add((nx, ny))
+
+    best_dy, best_err = 22, 1e9
+    for dy_p in range(14, 40):
+        vals = [abs(opx[x, y][c] - opx[x, y + dy_p][c]) for y in range(8, 52 - dy_p) for x in range(125, 178) for c in range(3)]
+        if vals:
+            av = sum(vals) / len(vals)
+            if av < best_err:
+                best_err, best_dy = av, dy_p
+
+    purple_pts = [
+        (x, y, opx[x, y][:3])
+        for y in range(46, 106) for x in range(106, 228)
+        if (x, y) not in dilated and opx[x, y][0] >= 56 and opx[x, y][2] >= 112 and (opx[x, y][0] - opx[x, y][1]) >= 28 and opx[x, y][1] < 115
+    ]
+    for x, y in sorted(dilated):
+        w_sum = 0.0
+        acc = [0.0, 0.0, 0.0]
+        for px0, py0, col in purple_pts:
+            dd = (px0 - x) ** 2 + (py0 - y) ** 2
+            if dd <= 324:
+                w = 1.0 / (dd + 16.0)
+                w_sum += w
+                acc[0] += col[0] * w
+                acc[1] += col[1] * w
+                acc[2] += col[2] * w
+        env = tuple(acc[i] / w_sum for i in range(3)) if w_sum > 0 else (130.0, 44.0, 222.0)
+
+        delta = (0.0, 0.0, 0.0)
+        for mult in (-1, -2, -3):
+            sy = y + mult * best_dy
+            sx = 122 + ((x - 122) % (best_dy * 2 if best_dy < 20 else best_dy))
+            if 10 <= sy <= 50 and 120 <= sx <= 182:
+                sc = opx[sx, sy][:3]
+                nb = [opx[sx + ux, sy + uy][:3] for uy in (-4, 0, 4) for ux in (-4, 0, 4)]
+                avg_nb = tuple(sum(n[i] for n in nb) / len(nb) for i in range(3))
+                delta = tuple(sc[i] - avg_nb[i] for i in range(3))
+                break
+        final_c = tuple(max(0, min(255, int(round(env[i] + delta[i])))) for i in range(3))
+        px[x, y] = (*final_c, px[x, y][3])
+
+    title = 'CAO THỦ BOOM' if lang == 'vi' else 'BNB CHAMP'
+    draw_grad_text_rgb(
+        im, (110, 61, 225, 96), title,
+        top_col=(255, 255, 255), bot_col=(96, 204, 255), stroke_col=(10, 26, 98),
+        stroke_width=2, max_size=19, min_size=11,
+        font_path=FONT_CONDENSED if lang == 'vi' else FONT_BLACK,
+        shadow=(0, 1, (8, 18, 72, 210)),
+    )
+    if is_2p:
+        fill_hgrad_from_col(im, (40, 218, 198, 263), (32, 34, 36))
+        msg = 'Chế độ 2P không\nxem được thông tin.' if lang == 'vi' else "Player info isn't\navailable in 2P."
+        draw_centered_rgb(
+            im, (36, 216, 202, 262), msg,
+            fill=(235, 248, 255), stroke_fill=(6, 42, 108), stroke_width=1,
+            max_size=12, min_size=9, font_path=FONT_BOLD,
+        )
+    return im
+
+
+def make_mp_back_ladder_sn(reader: PackReader, lang: str) -> Image.Image:
+    """Rebuild active-season 'MP_BackLadderSnKorea' cleanly from KR."""
+    im = reader.load_i16('kr', 'FxDesktop', 'MyInfo/MP_BackLadderSnKorea')[0].copy()
+    orig = im.copy()
+    px, opx = im.load(), orig.load()
+
+    for y in range(36, 104):
+        org_xs = [x for x in range(88, 246) if opx[x, y][0] >= 165 and 45 <= opx[x, y][1] <= 185 and opx[x, y][2] < 45]
+        if len(org_xs) < 20:
+            continue
+        lx, rx = min(org_xs) + 3, max(org_xs) - 3
+        fill_samples = [opx[sx, y][:3] for sx in org_xs if opx[sx, y][0] >= 195 and 72 <= opx[sx, y][1] <= 165 and opx[sx, y][2] < 32]
+        fill_c = fill_samples[len(fill_samples) // 2] if fill_samples else (228, 108, 8)
+        for x in range(lx, rx + 1):
+            if y <= 50 and x >= 188:
+                continue
+            r, g, b, a = opx[x, y]
+            if not (r >= 195 and 70 <= g <= 168 and b < 32):
+                px[x, y] = (*fill_c, a)
+
+    # Surgically erase bottom '래더짱' shadow + '시즌오픈 / 12월22일~1월25일' (y=92..138, x=98..232)
+    # preserving Dao's blue hood on the left (B > R) and Bazzi's red hood on the right!
+    bot_ink = set()
+    for y in range(92, 138):
+        for x in range(98, 232):
+            r, g, b, _ = opx[x, y]
+            # Protect Dao's blue helmet/hood on left (x <= 114 and b > r + 20) & Bazzi's bright hood/face on right (x >= 220)
+            if x <= 114 and b > r + 20:
+                continue
+            if x >= 220 and y >= 100:
+                continue
+            # Untouched dark-red radial background has 55 <= R <= 175, G < 38, B < 35, R > G + 35
+            is_dark_red = (52 <= r <= 178 and g < 38 and b < 35 and (r - g) >= 35)
+            if not is_dark_red:
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        nx, ny = x + dx, y + dy
+                        if 98 <= nx <= 231 and 92 <= ny <= 137:
+                            if not (nx <= 114 and opx[nx, ny][2] > opx[nx, ny][0] + 20):
+                                bot_ink.add((nx, ny))
+    red_donors = [
+        (x, y, opx[x, y][:3])
+        for y in range(88, 138) for x in range(96, 234)
+        if (x, y) not in bot_ink and 52 <= opx[x, y][0] <= 178 and opx[x, y][1] < 38 and opx[x, y][2] < 35
+    ]
+    for x, y in sorted(bot_ink):
+        w_s = 0.0
+        acc = [0.0, 0.0, 0.0]
+        for rx0, ry0, col in red_donors:
+            dd = (rx0 - x) ** 2 + (ry0 - y) ** 2
+            if dd <= 400:
+                w = 1.0 / (dd + 12.0)
+                w_s += w
+                acc[0] += col[0] * w
+                acc[1] += col[1] * w
+                acc[2] += col[2] * w
+        c = tuple(int(round(acc[i] / w_s)) for i in range(3)) if w_s > 0 else (112, 12, 10)
+        px[x, y] = (*c, opx[x, y][3])
+
+    top_lbl = 'MÙA GIẢI' if lang == 'vi' else 'SEASON'
+    main_lbl = 'VUA XẾP HẠNG' if lang == 'vi' else 'LADDER CHAMP'
+    sub_lbl = 'ĐANG MỞ' if lang == 'vi' else 'NOW OPEN'
+    draw_centered_rgb(im, (98, 39, 186, 56), top_lbl,
+                      fill=(155, 255, 70), stroke_fill=(85, 32, 0), stroke_width=2,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    draw_grad_text_rgb(im, (96, 56, 234, 96), main_lbl,
+                       top_col=(255, 255, 255), bot_col=(212, 222, 232), stroke_col=(92, 28, 0),
+                       stroke_width=2, max_size=16, min_size=11, font_path=FONT_BLACK,
+                       shadow=(0, 1, (60, 16, 0, 210)))
+    draw_grad_text_rgb(im, (102, 102, 222, 128), sub_lbl,
+                       top_col=(230, 252, 255), bot_col=(90, 210, 250), stroke_col=(45, 8, 8),
+                       stroke_width=2, max_size=12, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def make_mp_back_winning_sn(reader: PackReader, lang: str) -> Image.Image:
+    """Rebuild active-season 'MP_BackWinnigSeason' cleanly from KR."""
+    im = reader.load_i16('kr', 'FxDesktop', 'MyInfo/MP_BackWinnigSeason')[0].copy()
+    orig = im.copy()
+    px, opx = im.load(), orig.load()
+
+    # 1. Clean winged cyan shield interior across y=21..72 and extend cyan plaque smoothly down to y=70 across x=78..242
+    # so the jagged per-glyph bottom shadow of '연승대회' is 100% replaced by a crisp flat shield bottom border!
+    for y in range(21, 69):
+        cyan_xs = [x for x in range(56, 264) if opx[x, y][2] >= 165 and opx[x, y][1] >= 105 and opx[x, y][0] < 70]
+        if len(cyan_xs) < 16 and y < 58:
+            continue
+        lx = (min(cyan_xs) + 12) if len(cyan_xs) >= 24 else 80
+        rx = (max(cyan_xs) - 12) if len(cyan_xs) >= 24 else 240
+        lx, rx = min(lx, 82), max(rx, 238)
+        wing_cols = [opx[sx, y][:3] for sx in cyan_xs if sx < lx + 6 or sx > rx - 6]
+        fill_c = wing_cols[len(wing_cols) // 2] if wing_cols else (6, 152, 232)
+        for x in range(lx, rx + 1):
+            px[x, y] = (*fill_c, opx[x, y][3])
+    for y in (69, 70):
+        for x in range(80, 241):
+            px[x, y] = (6, 28, 88, opx[x, y][3])
+
+    # 2. Surgically erase remaining '연승대회' bottom outline + '시즌오픈' (x=100..214, y=71..97) via vertical interpolation!
+    for x in range(100, 214):
+        c_top = opx[x, 98][:3] if x < 118 else opx[min(115, x), 72][:3]
+        # Use clean diagonal beam row y=96 below '시즌오픈' and y=18 above shield along diagonal
+        c_u = opx[max(96, x - 6), 71][:3] if opx[max(96, x - 6), 71][2] > 90 else opx[x, 97][:3]
+        c_d = opx[x, 97][:3]
+        for y in range(71, 97):
+            t = (y - 70) / 27.0
+            c = tuple(int(round(c_u[i] * (1 - t) + c_d[i] * t)) for i in range(3))
+            px[x, y] = (*c, opx[x, y][3])
+
+    date_ink = set()
+    for y in range(97, 122):
+        for x in range(48, 236):
+            r, g, b, _ = opx[x, y]
+            if r > 205 and g > 180 and b > 95:
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        if 46 <= x + dx <= 237 and 96 <= y + dy <= 122:
+                            date_ink.add((x + dx, y + dy))
+    for x, y in sorted(date_ink):
+        yu = y - 1
+        while yu > 94 and (x, yu) in date_ink:
+            yu -= 1
+        yd = y + 1
+        while yd < 124 and (x, yd) in date_ink:
+            yd += 1
+        t = (y - yu) / max(1, yd - yu)
+        cu, cd = opx[x, yu][:3], opx[x, yd][:3]
+        c = tuple(int(round(cu[i] * (1 - t) + cd[i] * t)) for i in range(3))
+        px[x, y] = (*c, opx[x, y][3])
+
+    main_lbl = 'ĐẤU CHUỖI THẮNG' if lang == 'vi' else 'WIN STREAK'
+    sub_lbl = 'MÙA MỚI' if lang == 'vi' else 'SEASON OPEN'
+    draw_grad_text_rgb(im, (80, 26, 240, 68), main_lbl,
+                       top_col=(255, 255, 255), bot_col=(185, 208, 232), stroke_col=(6, 28, 88),
+                       stroke_width=2, max_size=16, min_size=11, font_path=FONT_BLACK,
+                       shadow=(0, 1, (4, 18, 62, 220)))
+    draw_grad_text_rgb(im, (112, 74, 208, 95), sub_lbl,
+                       top_col=(165, 240, 255), bot_col=(45, 175, 245), stroke_col=(6, 26, 82),
+                       stroke_width=2, max_size=12, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def make_game_stage_item(reader: PackReader, entry: str, lang: str):
+    """Rebuild Stage 13 bottom 6-slot item bar ('Game/GameStageItem' & 'Game/GameStageItem_LGU') cleanly from KR."""
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxStage', entry)]
+    lbl = 'TÚI ĐỒ' if lang == 'vi' else 'MY ITEMS'
+    target_subs = (0, 2) if entry == 'Game/GameStageItem' else (0,)
+    for sub_i in target_subs:
+        im = imgs[sub_i]
+        fill_hgrad_from_col(im, (6, 4, 88, 31), (6, 7, 85, 86))
+        draw_centered_rgb(im, (5, 4, 89, 31), lbl,
+                          fill=(255, 255, 255), stroke_fill=(0, 58, 132), stroke_width=1,
+                          max_size=12, min_size=9, font_path=FONT_BLACK)
+    return imgs
+
+
+def make_mp_back_guild_change(reader: PackReader, lang: str) -> Image.Image:
+    im = make_cyan_header_dialog(
+        reader, 'fx', 'Dialog/MP_Back_GuildChange',
+        'ĐỔI TÊN HỘI' if lang == 'vi' else 'RENAME GUILD',
+        wipe_box=(16, 14, 190, 54), sample_x=260, title_pos=(22, 17), max_size=20,
+    )
+    fill_solid_keep_alpha(im, (26, 105, 101, 128), (0, 105, 222))
+    draw_centered_rgb(im, (26, 105, 101, 128), 'Tên hội' if lang == 'vi' else 'Guild',
+                      fill=(225, 245, 255), stroke_fill=(0, 52, 125), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BOLD)
+    return im
+
+
+def make_transparent_badge_txt(size, text: str) -> Image.Image:
+    """Synthesize crisp white text with (0, 62, 133) outer stroke on transparent RGBA canvas ('Txt_Upload', 'Txt_confirm')."""
+    w, h = size
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(im)
+    f = fit_font(text, max(8, w - 6), max(8, h - 6), max_size=13, min_size=8, font_path=FONT_BLACK, stroke_width=2)
+    bb = dr.textbbox((0, 0), text, font=f, stroke_width=2)
+    tx = (w - (bb[2] - bb[0])) // 2 - bb[0]
+    ty = (h - (bb[3] - bb[1])) // 2 - bb[1]
+    dr.text((tx, ty), text, font=f, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(0, 62, 133, 245))
+    return im
+
+
 def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, vn_root: Path = None,
               preview_dir: Path = None):
     reader = PackReader(kr_root, idf_mod, i16_mod, vn_root=vn_root)
@@ -2286,6 +2651,71 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                           [make_s_cha_banner(reader, ch_name,
                                              vi_t if lang == 'vi' else en_t,
                                              vi_s if lang == 'vi' else en_s)])
+
+        # --- GROUP C: Wave 1B V7 Deep Sub-Tab, Locker, Empty-Slot & Stage 13 HUD Polish ---
+        for empty_ent in ('MyInfo/MP_Back_CharDeco', 'MyInfo/MP_Back_Emotion'):
+            save_i16_imgs(out_root, lang, 'FxDesktop', empty_ent,
+                          [make_mp_empty_grid(reader, empty_ent, lang)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/ListBG_Empty',
+                      [make_custommap_listbg_empty(reader, lang)])
+        for se_ent in ('Shop/S_EmptyItem', 'Shop/S_EmptyItemNew'):
+            save_i16_imgs(out_root, lang, 'FxStage', se_ent,
+                          [make_shop_empty_item(reader, se_ent, lang)])
+
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_DigOutbox',
+                      [make_cyan_header_dialog(reader, 'FxDesktop', 'MyInfo/MP_DigOutbox',
+                                               'KHO TẠM' if lang == 'vi' else 'LOCKER',
+                                               wipe_box=(16, 14, 175, 54), sample_x=240, title_pos=(22, 17), max_size=20)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_TabBar-MyItemOutbox',
+                      [make_nrow_hgrad_btn(reader, 'FxDesktop', 'MyInfo/MP_TabBar-MyItemOutbox',
+                                           'KHO TẠM' if lang == 'vi' else 'LOCKER',
+                                           (5, 67), 4, pad_y=(3, 3), max_size=11, min_size=8,
+                                           styles=ORANGE_5ROW_STYLES, font_path=FONT_BLACK)])
+        for notice_ent in ('MyInfo/MP_DigItemMove', 'MyInfo/MP_DigSubscription-cancel'):
+            save_i16_imgs(out_root, lang, 'FxDesktop', notice_ent,
+                          [make_cyan_header_dialog(reader, 'FxDesktop', notice_ent,
+                                                   'THÔNG BÁO' if lang == 'vi' else 'NOTICE',
+                                                   wipe_box=(16, 14, 150, 55), sample_x=240, title_pos=(22, 17), max_size=20)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BtItemMove',
+                      [make_from_master_102x150(reader, 'CHUYỂN ĐỒ' if lang == 'vi' else 'MOVE ITEM')])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Pet_Lockclear',
+                      [make_mp_pet_orange_icon_btn(reader, 'MyInfo/MP_Pet_Lockclear',
+                                                   'GỠ ẤN' if lang == 'vi' else 'UNSEAL', 82)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Pet_feed',
+                      [make_mp_pet_orange_icon_btn(reader, 'MyInfo/MP_Pet_feed',
+                                                   'CHO ĂN' if lang == 'vi' else 'FEED', 78)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_Partnership_BT01',
+                      [make_nrow_hgrad_btn(reader, 'FxDesktop', 'MyInfo/MP_Partnership_BT01',
+                                           'ĐỐI TÁC?' if lang == 'vi' else 'PARTNER?',
+                                           (6, 96), 5, pad_y=(3, 3), max_size=11, min_size=8, font_path=FONT_BLACK)])
+
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackCASnKorea',
+                      [make_mp_back_casn(reader, lang, is_2p=False)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackCASnKorea_2P',
+                      [make_mp_back_casn(reader, lang, is_2p=True)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackLadderSnKorea',
+                      [make_mp_back_ladder_sn(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackWinnigSeason',
+                      [make_mp_back_winning_sn(reader, lang)])
+
+        for g_ent in ('Game/GameStageItem', 'Game/GameStageItem_LGU'):
+            save_i16_imgs(out_root, lang, 'FxStage', g_ent, make_game_stage_item(reader, g_ent, lang))
+
+        for hc_ent, vi_lbl, en_lbl in (
+            ('HiddenCatch/HC_Challenge_bt', 'THỬ THÁCH', 'CHALLENGE'),
+            ('HiddenCatch/HC_Coin_bt', 'DÙNG XU', 'USE COIN'),
+        ):
+            save_i16_imgs(out_root, lang, 'FxHiddenCatch', hc_ent,
+                          [make_nrow_hgrad_btn(reader, 'FxHiddenCatch', hc_ent,
+                                               vi_lbl if lang == 'vi' else en_lbl,
+                                               (8, 94), 6, pad_y=(4, 4), max_size=12, min_size=8,
+                                               styles=ORANGE_5ROW_STYLES, font_path=FONT_BLACK)])
+        save_i16_imgs(out_root, lang, 'fx', 'Dialog/MP_Back_GuildChange',
+                      [make_mp_back_guild_change(reader, lang)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Txt_Upload',
+                      [make_transparent_badge_txt((83, 27), 'ĐANG TẢI' if lang == 'vi' else 'UPLOADING')])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Txt_confirm',
+                      [make_transparent_badge_txt((64, 28), 'ĐANG XÉT' if lang == 'vi' else 'CHECKING')])
 
     # --- Language-specific backgrounds ---
     # VI: Lobby/CAStage*, LoginStage/CAStage (Prepare/CAStage VI uses verified-clean vn-116!)

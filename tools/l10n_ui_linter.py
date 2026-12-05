@@ -45,8 +45,44 @@ UI_BOX_LIMITS = {
     'MPProfileSlot00': 85,
     'SubMyInfo00': 78,
     'SubMyInfo01': 78,
+    'SubMyInfo02': 78,
     'SubMyInfo05': 78,
     'SubMyInfo06': 95,
+    'SubMyItem00': 55,
+    'SubMyItem01': 55,
+    'SubMyItem02': 60,
+    'SubMyItem03': 55,
+    'SubMyItem04': 55,
+    'MPDecoSlot00': 55,
+    'MPDecoSlot01': 55,
+    'MPDecoSlot02': 55,
+    'MPDecoSlot03': 55,
+    'MPDecoSlot04': 55,
+    'MPDecoSlot05': 55,
+    'MPDecoSlot06': 55,
+    'MPDecoSlot07': 55,
+    'MPDecoSlot08': 55,
+    'MPDecoSlot09': 40,
+    'MPDecoSlot09@ClientString': 40,
+    'MPCharSlot00': 58,
+    'MPCharSlot01': 58,
+    'MPCharSlot02': 58,
+    'MPCharSlot03': 58,
+    'MPCharSlot04': 58,
+    'MPCharSlot05': 58,
+    'MPCharSlot06': 58,
+    'MPCharSlot07': 58,
+    'MPCharSlot08': 58,
+    'MPCharSlot09': 58,
+    'MPCharSlot10': 58,
+    'MPCharSlot11': 58,
+    'MPEmotionSlot00': 60,
+    'MPEmotionSlot01': 60,
+    'MPEmotionSlot02': 60,
+    'MPEmotionSlot03': 60,
+    'MPEmotionSlot04': 60,
+    'MPEmotionSlot06': 60,
+    'MPEmotionSlot07': 60,
     'TotalWinRate': 210,
     'RecentWinRate': 210,
     'CreateDlgGameTypeAll': 76,
@@ -61,12 +97,32 @@ UI_BOX_LIMITS = {
     'NewShop_SortLucciDesc': 78,
     'NewShop_SortPriceAsc': 78,
     'CreateDlgModeManner': 58,
-    'SubMyGuild02': 95,
-    'GuildUserAdmin': 95,
+    'SubMyGuild00': 78,
+    'SubMyGuild01': 78,
+    'SubMyGuild02': 78,
+    'SubMyGuild03': 78,
+    'GuildUserAdmin': 85,
+    'GuildName': 80,
+    'GuildMaster': 68,
+    'GuildMemberNum': 48,
+    'LevelLimit': 48,
+    'IsPublic': 45,
+    'GuildPoint': 68,
+    'CreationDate': 52,
+    'WinRatio': 55,
+    'GuildJoinReqDate': 55,
+    'JoinAdmin': 55,
+    'BannedUser': 58,
+    'MyGuildPoint': 58,
     'OptionDlgDenyExchange': 115,
-    'FindGuildOrder1': 110,
-    'LastConnDay': 110,
+    'FindGuildOrder0': 68,
+    'FindGuildOrder1': 68,
+    'FindGuildOrder2': 68,
+    'LastConnDay': 58,
 }
+
+SUB_MY_ITEM_STRIP_KEYS = ('SubMyItem00', 'SubMyItem01', 'SubMyItem02', 'SubMyItem03', 'SubMyItem04')
+SUB_MY_ITEM_STRIP_MAX_PX = 172  # 542 + 172 + 64 separators = 778 <= 788 KHO TẠM button - 10px margin
 
 FMT_RE = re.compile(r'%(?:[0-9.]*[sdifxX]|%)')
 
@@ -108,10 +164,37 @@ def lint(polish_dir: Path, overrides_path: Path = OVERRIDES_DEFAULT) -> int:
             if px > max_px:
                 errors.append(f'[{lang}] box overflow {k}: {v!r} (~{px}px > {max_px}px)')
 
+        strip_px = sum(est_px(rows[k][col]) for k in SUB_MY_ITEM_STRIP_KEYS if k in rows)
+        if strip_px > SUB_MY_ITEM_STRIP_MAX_PX:
+            errors.append(
+                f'[{lang}] SubMyItem strip overflow: ~{strip_px}px > {SUB_MY_ITEM_STRIP_MAX_PX}px '
+                f'(collides with KHO TẠM / LOCKER button at x=788)'
+            )
+
     extra = ov.get('extra_keys', {})
-    for req in ('ThemeDefault', 'Pet_Say_InGame_001_05_00', 'Pet_Say_Prepare_001_1_00'):
+    required_extra = (
+        'ThemeDefault',
+        'Pet_Say_InGame_001_05_00',
+        'Pet_Say_Prepare_001_1_00',
+        'Pet_Say_Prepare_001_-1_00',
+        'Pet_Say_Prepare_001_65535_00',
+        'Pet_Say_InGame_001_65535_00',
+        'Pet_Say_Prepare_058_-1_00',
+        'Pet_Say_Prepare_058_65535_00',
+        'CustomMap_Search_Desc',
+        'CustomMap_MyPC_Desc',
+        'CustomMap_Festa_Desc',
+        'AlreadyHaveGuild',
+        'SB_Default',
+    )
+    for req in required_extra:
         if req not in extra or not extra[req].get('vi') or not extra[req].get('en'):
             errors.append(f'missing extra_key: {req}')
+    for ek, pair in extra.items():
+        for lang in ('vi', 'en'):
+            txt = pair.get(lang, '')
+            if any(ch in txt for ch in '<>&'):
+                errors.append(f'[{lang}] XML-unsafe character in extra_key {ek}: {txt!r}')
 
     if errors:
         print(f'LINTER FAILED ({len(errors)} issues):')

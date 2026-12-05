@@ -70,7 +70,16 @@ class AssemblyTests(unittest.TestCase):
 
     def test_v5_overrides_and_shop_categories_encode_cleanly(self):
         overrides = pack.read_json(pack.TOOLS / 'l10n_v5_overrides.json')
-        self.assertIn('ThemeDefault', overrides['extra_keys'])
+        for req in (
+            'ThemeDefault',
+            'Pet_Say_Prepare_001_-1_00',
+            'Pet_Say_Prepare_058_-1_00',
+            'CustomMap_Search_Desc',
+            'CustomMap_MyPC_Desc',
+        ):
+            self.assertIn(req, overrides['extra_keys'])
+            self.assertTrue(overrides['extra_keys'][req]['vi'])
+            self.assertTrue(overrides['extra_keys'][req]['en'])
         self.assertEqual(len(overrides['exe_literal_rows']), 2)
         with TemporaryDirectory() as scratch:
             root = Path(scratch)
@@ -82,35 +91,88 @@ class AssemblyTests(unittest.TestCase):
                 self.assertEqual(len(lines), 38)
 
     def test_ui_linter_catches_stretched_and_overflow_labels(self):
+        base_extra = {
+            k: {'vi': 'OK', 'en': 'OK'}
+            for k in (
+                'ThemeDefault',
+                'Pet_Say_InGame_001_05_00',
+                'Pet_Say_Prepare_001_1_00',
+                'Pet_Say_Prepare_001_-1_00',
+                'Pet_Say_Prepare_001_65535_00',
+                'Pet_Say_InGame_001_65535_00',
+                'Pet_Say_Prepare_058_-1_00',
+                'Pet_Say_Prepare_058_65535_00',
+                'CustomMap_Search_Desc',
+                'CustomMap_MyPC_Desc',
+                'CustomMap_Festa_Desc',
+                'AlreadyHaveGuild',
+                'SB_Default',
+            )
+        }
         with TemporaryDirectory() as scratch:
             root = Path(scratch)
             (root / 'catalog.csv').write_text(
-                'id,ko,vi,status\nPRELEVEL,난 이 도,C  ấp,translated\nMPProfileSlot00,자 기 소 개,Giới thiệu bản thân quá dài tràn khung,translated\n',
+                'id,ko,vi,status\n'
+                'PRELEVEL,난 이 도,C  ấp,translated\n'
+                'MPProfileSlot00,자 기 소 개,Giới thiệu bản thân quá dài tràn khung,translated\n'
+                'MPDecoSlot09,단짱배경,Nền bậc cao thủ,translated\n'
+                'SubMyItem00,프리미엄,Cao cấp,translated\n'
+                'SubMyItem01,아이템,Vật phẩm,translated\n'
+                'SubMyItem02,캐릭터,Nhân vật,translated\n'
+                'SubMyItem03,이모션,Biểu cảm,translated\n'
+                'SubMyItem04,슬롯,Ô trang trí,translated\n',
                 encoding='utf-8',
             )
             (root / 'catalog_en.csv').write_text(
-                'id,ko,en,en_status\nPRELEVEL,난 이 도,Lv.,manual\nMPProfileSlot00,자 기 소 개,Bio,manual\n',
+                'id,ko,en,en_status\n'
+                'PRELEVEL,난 이 도,Lv.,manual\n'
+                'MPProfileSlot00,자 기 소 개,Bio,manual\n'
+                'MPDecoSlot09,단짱배경,Pro BG,manual\n'
+                'SubMyItem00,프리미엄,VIP,manual\n'
+                'SubMyItem01,아이템,Items,manual\n'
+                'SubMyItem02,캐릭터,Gear,manual\n'
+                'SubMyItem03,이모션,Emotes,manual\n'
+                'SubMyItem04,슬롯,Slots,manual\n',
                 encoding='utf-8',
             )
             ov = root / 'overrides.json'
-            ov.write_text(
-                '{"vi": {}, "en": {}, "extra_keys": {'
-                '"ThemeDefault": {"vi": "Cơ bản", "en": "Basic"},'
-                '"Pet_Say_InGame_001_05_00": {"vi": "Hi", "en": "Hi"},'
-                '"Pet_Say_Prepare_001_1_00": {"vi": "Hi", "en": "Hi"}'
-                '}}',
-                encoding='utf-8',
-            )
+            pack.json_write(ov, {'vi': {}, 'en': {}, 'extra_keys': base_extra})
             self.assertEqual(pack.ui_linter.lint(root, ov), 1)
-            ov.write_text(
-                '{"vi": {"PRELEVEL": "Cấp", "MPProfileSlot00": "Giới thiệu"}, "en": {}, "extra_keys": {'
-                '"ThemeDefault": {"vi": "Cơ bản", "en": "Basic"},'
-                '"Pet_Say_InGame_001_05_00": {"vi": "Hi", "en": "Hi"},'
-                '"Pet_Say_Prepare_001_1_00": {"vi": "Hi", "en": "Hi"}'
-                '}}',
-                encoding='utf-8',
+            pack.json_write(
+                ov,
+                {
+                    'vi': {
+                        'PRELEVEL': 'Cấp',
+                        'MPProfileSlot00': 'Giới thiệu',
+                        'MPDecoSlot09': 'Phông',
+                        'SubMyItem00': 'VIP',
+                        'SubMyItem01': 'Đồ',
+                        'SubMyItem02': 'Nhân vật',
+                        'SubMyItem03': 'Cử chỉ',
+                        'SubMyItem04': 'Ô đồ',
+                    },
+                    'en': {},
+                    'extra_keys': base_extra,
+                },
             )
             self.assertEqual(pack.ui_linter.lint(root, ov), 0)
+
+    def test_run_l10n_build_handles_large_extra_keys_via_file(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            fake_tools = root / 'tools'
+            fake_tools.mkdir()
+            out_json = root / 'seen.json'
+            (fake_tools / 'l10n_build.py').write_text(
+                'import json, pathlib, sys\n'
+                'EXTRA_KEYS = {}\n'
+                'def main():\n'
+                '    pathlib.Path(sys.argv[1]).write_text(json.dumps({"count": len(EXTRA_KEYS)}))\n',
+                encoding='utf-8',
+            )
+            huge_extra = {f'Pet_Say_Prepare_{i:04d}_-1_00': {'vi': 'x' * 80, 'en': 'y' * 80} for i in range(2500)}
+            pack.run_l10n_build(fake_tools, huge_extra, [out_json], scratch=root)
+            self.assertEqual(pack.read_json(out_json)['count'], 2500)
 
 
 class StaticValidationTests(unittest.TestCase):
