@@ -1167,3 +1167,30 @@ fn native_shop_buy_lucci_debits_balance_persists_item_and_preserves_ledger_integ
     );
     assert_eq!(store.get_profile(alice.player_id).unwrap().lucci, 60_000);
 }
+
+#[test]
+fn lookup_peer_profile_projects_stats_guild_and_equipped_items_case_insensitively() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let (_dir, mut store, alice) = fresh();
+    let bob = player(&mut store, "BobPeer");
+    let shop = catalog();
+    let m = win_loss(&mut store, &alice, &bob, 1, MatchExit::Present);
+    let pol = policy();
+    store.settle_match_rewards(m, &pol, 200).unwrap();
+    store
+        .purchase_shop_item(alice.player_id, &shop, "hat.red", 1, "peer-hat", 201)
+        .unwrap();
+    store
+        .equip_item(alice.player_id, &shop, "hat.red", "head", 202)
+        .unwrap();
+
+    let found = store.lookup_peer_profile("ALICE").unwrap().unwrap();
+    assert_eq!(found.player_id, alice.player_id);
+    assert_eq!(found.wins, 1);
+    assert_eq!(found.losses, 0);
+    assert_eq!(found.draws, 0);
+    assert_eq!(found.equipped_skus, vec!["hat.red".to_string()]);
+    let exp_u64 = found.exp.max(0) as u64;
+    assert!(pol.next_level_exp_for(exp_u64) >= exp_u64);
+    assert!(store.lookup_peer_profile("NoSuchPlayer").unwrap().is_none());
+}

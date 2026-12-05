@@ -48,7 +48,7 @@ _FAMILY_THEME_META = (
     ('MonSnowBear', (b'MonBear', b'M_Snow_NormalStage', b'\x00\x92', b'\x02\x00\x00\x00\x00')),
     ('MonTurtle', (b'MonTurtle', b'M_T_NormalStage', b'\x00\xfb', b'\x01\x00\x00\x00\x00')),
     ('MonWars', (b'MonWars', b'M_T_BossStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
-    ('CAhero', (b'DarkHero', b'boss', b'\x00\x69', b'\x02\x00\x00\x00\x00')),
+    ('CAhero', (b'DarkHero', b'boss', b'\x00\x68', b'\x02\x00\x00\x00\x00')),
     ('BSBig', (b'BigBattle', b'none', b'\x01\x97', b'\x03\x00\x00\x00\x00')),
     ('Aqua', (b'Aqua', b'Aqua', b'\x00\xee', b'\x01\x00\x00\x00\x00')),
     ('Space', (b'space', b'space', b'\x00\x94', b'\x02\x00\x00\x00\x00')),
@@ -524,27 +524,32 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             if meta is not None:
                 s1 = meta['s1']
                 gt, theme, img, f2, tail = meta['gt'], meta['theme'], meta['img'], meta['f2'], meta['tail']
+                mid = meta['mid']
             else:
                 theme, img, gt, tail = _infer_family_meta(name)
                 s1 = short
                 f2 = b'\x01\x01'
-            rows.append(_pack_table238_row(
-                index, code, short, s1, gt, theme, img, f2, b'\xff\xff\xff\x00\x00\x00\x00', tail
-            ))
+                mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
+            if 10 <= mid[4] <= 19:
+                # In Free channel (IsBeginnerChannel() == 0, IsNoviceChannel() == 0),
+                # cMapTable::RebuildFilteredRows (0x00DFEF20..0x00DFEFD8) drops rows with
+                # b4 == 0 and [+0x70] == 1 (10 <= mid[4] <= 19), shifting dynamic_index in
+                # [cMapTable + 0x2c]. Strip the +10 Novice-channel bit to keep 1:1 indices.
+                mid = mid[:4] + bytes((mid[4] % 10,)) + mid[5:]
             if name in _PVE_MONSTER_COOP_MAPS:
-                seen_aliases = set()
-                for alias_gt, pve_mid in (
-                    (gt, b'\xff\xff\xff\x00\x00\x00\x07'),
-                    (gt, b'\xff\xff\xff\x00\x02\x00\x0b'),
-                    (gt, b'\xff\xff\xff\x00\x02\x00\x0a'),
-                    (b'\x00\x6c', b'\xff\xff\xff\x00\x02\x00\x0b'),
-                ):
-                    if (alias_gt, pve_mid) in seen_aliases:
-                        continue
-                    seen_aliases.add((alias_gt, pve_mid))
-                    alias_rows.append(_pack_table238_row(
-                        index, code, short, s1, alias_gt, theme, img, f2, pve_mid, tail
-                    ))
+                # Monster Co-op stages (including MonSnowBear07, MonWarsBBR, CAhero01)
+                # must carry f2 = b'\x00\x01' (required_grade = 0 so Lv. 1+ hosts pass
+                # 0xE00580, selectable = 1 for 0xE02C00), mid[4:6] = b'\x00\x00' ([+0x70] = 0
+                # so 0x00DFEFD8 keeps every stage in [cMapTable + 0x2c] in Free channel, and
+                # [+0x64] = 0 / [+0x65] = 0 so 0xE062D0/0xE06F80 accepts every stage), and a
+                # Monster gt[1] accepted by sub_13898C0 so CHỌN BẢN ĐỒ lists each stage cleanly.
+                f2 = b'\x00\x01'
+                mid = mid[:4] + b'\x00\x00' + mid[6:7]
+                if name.startswith('CAhero'):
+                    gt = b'\x00\x68'
+            rows.append(_pack_table238_row(
+                index, code, short, s1, gt, theme, img, f2, mid, tail
+            ))
         else:
             row = bytearray(original)
             row[2:6] = struct.pack('<I', index)
@@ -650,8 +655,10 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             round_config['characters'] = ordinary + sorted(class_c)
     round_config['pack_stats'] = {str(key): chars[str(key)] for key in ordinary}
     if scope == 'full-game':
-        room['c2_c3'] = dict(selected_mode=True, utilities=True, solo_start=True, free_multi_team=True)
+        room['c2_c3'] = dict(selected_mode=True, utilities=True, solo_start=True,
+                             free_multi_team=True)
         room['enable_f2_special_mode_authority'] = True
+        two['managed_rooms']['capacity'] = 8
         if allow_coop_single_team_start is None:
             room.setdefault('allow_coop_single_team_start', True)
         else:

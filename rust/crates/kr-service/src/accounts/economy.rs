@@ -111,6 +111,15 @@ impl EconomyPolicy {
         let permille = (gained * 1000) / u128::from(span);
         permille.min(999) as u32
     }
+    /// Next total EXP threshold after `exp`, or `exp + 1` at max level so client
+    /// progress bars (`sub_1275370`) never divide by zero.
+    pub fn next_level_exp_for(&self, exp: u64) -> u64 {
+        let reached = self.level_thresholds.partition_point(|&t| t <= exp);
+        self.level_thresholds
+            .get(reached)
+            .copied()
+            .unwrap_or_else(|| exp.saturating_add(1))
+    }
     pub fn reward(&self, outcome: MatchOutcome, exit: MatchExit) -> RewardAmount {
         let present = match exit {
             MatchExit::Present => true,
@@ -298,6 +307,19 @@ pub struct EquippedItem {
     pub slot: String,
     pub sku_id: String,
     pub equipped_at: i64,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PeerProfileSummary {
+    pub player_id: i64,
+    pub display_name: String,
+    pub exp: i64,
+    pub level: i64,
+    pub wins: u32,
+    pub draws: u32,
+    pub losses: u32,
+    pub guild_role: u8,
+    pub guild_name: Option<String>,
+    pub equipped_skus: Vec<String>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PlayerReward {
@@ -490,6 +512,80 @@ impl Store {
             .usable_items(player_id, catalog, access, now)?
             .iter()
             .any(|item| item.sku_id == sku_id))
+    }
+    /// Read-only peer user inspection snapshot (`C->S 69` `flag=0` / `C->S 201`).
+    pub fn lookup_peer_profile(&self, target_name: &str) -> Result<Option<PeerProfileSummary>> {
+        let trimmed = target_name.trim();
+        if trimmed.is_empty() || trimmed.len() > 64 {
+            return Ok(None);
+        }
+        let Some((player_id, resolved_name, exp, level)) = self
+            .db
+            .query_row(
+                "SELECT p.id, p.display_name, coalesce(pr.exp, 0), coalesce(pr.level, 1)
+                 FROM players p
+                 JOIN accounts a ON a.id = p.account_id
+                 LEFT JOIN player_profiles pr ON pr.player_id = p.id
+                 WHERE (p.display_name = ?1 OR lower(p.display_name) = lower(?1))
+                   AND a.disabled = 0
+                   AND a.login NOT GLOB '~deleted_*'
+                 ORDER BY p.display_name = ?1 DESC, p.id ASC
+                 LIMIT 1",
+                [trimmed],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .optional()?
+        else {
+            return Ok(None);
+        };
+        let (wins, draws, losses): (i64, i64, i64) = self.db.query_row(
+            "SELECT coalesce(sum(outcome='win'), 0),
+                    coalesce(sum(outcome='draw'), 0),
+                    coalesce(sum(outcome='loss'), 0)
+             FROM match_players
+             WHERE player_id = ?1",
+            [player_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        let guild_row: Option<(String, String)> = self
+            .db
+            .query_row(
+                "SELECT g.name, gm.role
+                 FROM guild_members gm
+                 JOIN guilds g ON g.id = gm.guild_id
+                 WHERE gm.player_id = ?1",
+                [player_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        let (guild_name, guild_role) = match guild_row {
+            Some((name, role)) => {
+                let code = match role.as_str() {
+                    "leader" => 1,
+                    "officer" => 2,
+                    _ => 3,
+                };
+                (Some(name), code)
+            }
+            None => (None, 0),
+        };
+        let equipped_skus: Vec<String> = self
+            .db
+            .prepare("SELECT sku_id FROM player_equipped WHERE player_id = ?1 ORDER BY slot")?
+            .query_map([player_id], |row| row.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(Some(PeerProfileSummary {
+            player_id,
+            display_name: resolved_name,
+            exp,
+            level,
+            wins: u32::try_from(wins.max(0)).unwrap_or(u32::MAX),
+            draws: u32::try_from(draws.max(0)).unwrap_or(u32::MAX),
+            losses: u32::try_from(losses.max(0)).unwrap_or(u32::MAX),
+            guild_role,
+            guild_name,
+            equipped_skus,
+        }))
     }
     /// Ledger invariant for schema 7: every balance change has a ledger row.
     pub(super) fn validate_economy(db: &Connection) -> Result<()> {

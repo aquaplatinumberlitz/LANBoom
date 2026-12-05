@@ -1065,16 +1065,16 @@ pub(crate) fn fork(
     }
     let mut model = source.model.clone();
     model.set_allocation(rules::SlotAllocation::FirstVacant)?;
-    if let Some(capacity) = capacity {
-        model.set_admission_capacity(capacity)?;
-    }
-    model.set_round_epochs(epochs)?;
     let mut rules = source.rules;
     rules.slot_allocation = rules::SlotAllocation::FirstVacant;
     if let Some(profile) = &managed_round {
         rules = profile.rules;
         model.round_roster = rules.roster;
     }
+    if let Some(capacity) = capacity {
+        model.set_admission_capacity(capacity)?;
+    }
+    model.set_round_epochs(epochs)?;
     rules.player_choices = player_choices;
     model.free_multi_team = rules.teams == TeamPolicy::FreeMultiTeam;
     model.validate_emit_f3_spawn_203_204()?;
@@ -1136,12 +1136,16 @@ pub(crate) fn validate_admission_capacity(
     prototype: &Shared,
     capacity: Option<usize>,
     round_size: Option<usize>,
+    player_round: bool,
 ) -> io::Result<()> {
     let source = prototype.lock().map_err(|_| err("room unavailable"))?;
+    let max_bound = if player_round {
+        8
+    } else {
+        source.model.capacity()
+    };
     let capacity = capacity.unwrap_or(source.model.capacity());
-    if !(2..=source.model.capacity()).contains(&capacity)
-        || round_size.is_some_and(|count| count > capacity)
-    {
+    if !(2..=max_bound).contains(&capacity) || round_size.is_some_and(|count| count > capacity) {
         return Err(err(
             "managed admission capacity outside measured prototype/round bounds",
         ));
@@ -1269,8 +1273,12 @@ pub(crate) fn configure_selected_room(
     if room.rules.c2_c3.utilities {
         room.model.waiting.listing_changes = Some(changes);
     }
+    let effective_solo_mode = match selected.or_else(|| room.configured_room_mode()) {
+        Some(15) if room.maps.is_some() => Some(22),
+        other => other,
+    };
     if room.rules.c2_c3.solo_start
-        && let Some(mode) = selected.or_else(|| room.configured_room_mode())
+        && let Some(mode) = effective_solo_mode
         && room.rules.c2_c3.solo_for(mode)
     {
         let game_type = (mode == 15)
@@ -1284,6 +1292,7 @@ pub(crate) fn configure_selected_room(
         Some(16 | 32)
     ) && room.rules.c2_c3.solo_start
         && room.rules.c2_c3.ai_value.is_some()
+        && !(selected == Some(16) && room.maps.is_some())
     {
         room.model.waiting.ai_slot = Some((room.model.capacity() - 1) as u8);
     }
@@ -1350,8 +1359,17 @@ pub(crate) fn listing_row(shared: &Shared) -> io::Result<wire::ListingRow> {
     row.title = runtime.title.clone();
     if runtime.public_key.is_some() {
         row.set_population(runtime.model.members.len(), runtime.admission_capacity())?;
+        row.set_passworded(!runtime.model.waiting.password.is_empty());
     }
     Ok(row)
+}
+pub(crate) fn quick_join_candidate(shared: &Shared, local_count: usize) -> bool {
+    shared.lock().is_ok_and(|runtime| {
+        runtime.model.phase == Phase::Idle
+            && !runtime.model.members.is_empty()
+            && runtime.model.waiting.password.is_empty()
+            && runtime.has_vacancy(local_count)
+    })
 }
 impl Runtime {
     fn validate_f2_command_roster(&self, round: u64) -> io::Result<()> {
@@ -1418,6 +1436,19 @@ impl Runtime {
             .waiting
             .mode
             .or_else(|| self.configured_room_mode())
+    }
+
+    /// Client-projected room mode for `S->C 86/87/121`:
+    /// - `15` (`LUYỆN TẬP` Practice) in selectable catalog rooms projects `22` (`(1, 1)` threshold
+    ///   with normal PvP map filter so Solo 1P can practice on `Forest07` / normal maps).
+    /// - `16` (`HỢP SỨC` GUI button) in selectable catalog rooms projects `14` (`filter_mode = 3`
+    ///   Monster Co-op so `CHỌN BẢN ĐỒ` lists Monster Co-op maps and `MonGolem01` starts cleanly).
+    fn wire_room_mode(&self) -> Option<u8> {
+        match self.room_mode() {
+            Some(15) if self.maps.is_some() => Some(22),
+            Some(16) if self.maps.is_some() => Some(14),
+            other => other,
+        }
     }
 
     fn requested_room_mode(&self, request: &wire::Create81) -> io::Result<Option<u8>> {
@@ -2008,6 +2039,22 @@ impl Runtime {
 
     fn waiting_projections(&self, member: &Member) -> io::Result<Vec<(String, Reply)>> {
         let mut packets = Vec::new();
+        if self.wire_room_mode() != self.room_mode()
+            && let Some(mode) = self.wire_room_mode()
+            && !self.title.is_empty()
+        {
+            // When the client's DlgCreateRoom selected mode (e.g. 16 HỢP SỨC or 15 Practice)
+            // differs from wire_room_mode (14 Monster Co-op / 22 Solo PvP), CPrepareStage::OnEnter
+            // skips SetFilterMode on the creator (0x006E4821: CreatedByMe == 1). Emitting S->C 97
+            // right after Map117 runs OnRoomOptions97 (0x006F1974 -> 0x006F19E0 -> 0x00E00380)
+            // unconditionally so cMapTable::filter_mode matches wire_room_mode on the host too.
+            let opts = wire::RoomOptions90 {
+                title: self.title.clone(),
+                password: self.model.waiting.password.clone(),
+                options: Some((self.selector as u8, mode)),
+            };
+            packets.push(("options97".into(), packet(97, opts.encode()?)));
+        }
         for slot in 0..self.model.capacity() as u8 {
             if self.model.waiting.closed & (1 << slot) != 0 {
                 let toggle = wire::SlotToggle {
@@ -2596,6 +2643,17 @@ impl Runtime {
 impl Session {
     pub(crate) fn public_room_key(&self) -> Option<crate::room_registry::RoomKey> {
         self.shared.lock().ok()?.public_key
+    }
+
+    pub(crate) fn room_password(&self) -> io::Result<Vec<u8>> {
+        Ok(self
+            .shared
+            .lock()
+            .map_err(|_| err("room unavailable"))?
+            .model
+            .waiting
+            .password
+            .clone())
     }
 
     pub(crate) async fn wait_journal(&self) -> io::Result<()> {
@@ -3761,18 +3819,26 @@ impl Session {
                     next.waiting.mode = mode;
                     next.waiting.password = request.password;
                     if let Some(catalog) = r.maps.as_ref()
-                        && let Some(target_code) = match mode {
-                            Some(14) => Some(774u16),
-                            Some(16) => Some(501u16),
+                        && let Some(chosen) = match mode {
+                            Some(14) => catalog.choices.iter().position(|c| c.code == 774),
+                            Some(15) => catalog
+                                .choices
+                                .iter()
+                                .position(|c| c.code == 307)
+                                .or_else(|| catalog.choices.iter().position(|c| c.code == 1126)),
+                            Some(16) => catalog.choices.iter().position(|c| c.code == 501),
                             _ => None,
                         }
-                        && let Some(chosen) =
-                            catalog.choices.iter().position(|c| c.code == target_code)
                     {
                         next.terrain = catalog.choices[chosen].terrain.clone();
                         map_choice = Some((chosen, r.map_revision.saturating_add(1)));
                     }
-                    (request.title, request.team_selector)
+                    let effective_title = if request.title.is_empty() {
+                        b"Practice".to_vec()
+                    } else {
+                        request.title
+                    };
+                    (effective_title, request.team_selector)
                 } else {
                     if r.public_key.is_some() || r.rules.c2_c3.utilities {
                         let (selection, allowed) = r.join_access(body)?;
@@ -3865,17 +3931,21 @@ impl Session {
                 } else {
                     reply
                 };
-                let reply =
-                    if let Some(mode) = next.waiting.mode.or_else(|| r.configured_room_mode()) {
-                        let payload = if opcode == 81 {
-                            wire::create86_room_mode(&reply.payload, mode)?
-                        } else {
-                            wire::join87_room_mode(&reply.payload, mode)?
-                        };
-                        Reply { payload, ..reply }
+                let projected_mode = match next.waiting.mode.or_else(|| r.configured_room_mode()) {
+                    Some(15) if r.maps.is_some() => Some(22),
+                    Some(16) if r.maps.is_some() => Some(14),
+                    other => other,
+                };
+                let reply = if let Some(mode) = projected_mode {
+                    let payload = if opcode == 81 {
+                        wire::create86_room_mode(&reply.payload, mode)?
                     } else {
-                        reply
+                        wire::join87_room_mode(&reply.payload, mode)?
                     };
+                    Reply { payload, ..reply }
+                } else {
+                    reply
+                };
                 effects.push((
                     self.identity,
                     Runtime::member_batch(
@@ -4060,7 +4130,12 @@ impl Session {
             101 if r.rules.c2_c3.utilities => {
                 let host = r.member(self.identity, self.connection)?;
                 let toggle = wire::SlotToggle::decode(body)?;
-                next.set_slot_enabled(host.key, toggle.slot, toggle.enabled)?;
+                if let Err(error) = next.set_slot_enabled(host.key, toggle.slot, toggle.enabled) {
+                    if next.player_round() {
+                        return Ok(Observation::default());
+                    }
+                    return Err(error);
+                }
                 effects.extend(r.waiting_effects(&next, "slot115", packet(115, toggle.encode()?)));
                 listing_changed = true;
             }
@@ -4070,7 +4145,7 @@ impl Session {
                 if next.phase != Phase::Idle || !requester.setup || requester.slot != slot {
                     return Err(err("stale waiting room kick request"));
                 }
-                let target = next
+                let Some(target) = next
                     .members
                     .get(&identity)
                     .filter(|peer| {
@@ -4081,8 +4156,13 @@ impl Session {
                                 other.key != peer.key && other.key.connection == peer.key.connection
                             })
                     })
-                    .ok_or_else(|| err("invalid kick target"))?
-                    .key;
+                    .map(|peer| peer.key)
+                else {
+                    if next.player_round() {
+                        return Ok(Observation::default());
+                    }
+                    return Err(err("invalid kick target"));
+                };
                 if next.host == Some(self.identity) {
                     effects.extend(r.kick_guest(&mut next, target)?);
                     remove_requested = Some(target);
@@ -4178,7 +4258,7 @@ impl Session {
                 let mut team = r.selector;
                 if let Some((selector, mode)) = options.options {
                     let policy = r.rules.c2_c3;
-                    if mode != r.room_mode().unwrap_or(0) {
+                    if mode != r.room_mode().unwrap_or(0) && Some(mode) != r.wire_room_mode() {
                         return Err(err("room options cannot change the configured room mode"));
                     }
                     next.waiting.random_map = Some(selector) == policy.random_map_selector;
@@ -4408,11 +4488,16 @@ impl Session {
                         .collect::<io::Result<Vec<_>>>()?;
                     let template = r.body(Template::Start121);
                     let projected;
-                    let template = if solo {
-                        projected = wire::start121_room_mode(
-                            template,
-                            r.room_mode().ok_or_else(|| err("missing solo room mode"))?,
-                        )?;
+                    let start_mode = if solo {
+                        Some(
+                            r.wire_room_mode()
+                                .ok_or_else(|| err("missing solo room mode"))?,
+                        )
+                    } else {
+                        r.wire_room_mode().filter(|&m| m != 0)
+                    };
+                    let template = if let Some(mode) = start_mode {
+                        projected = wire::start121_room_mode(template, mode)?;
                         &projected
                     } else {
                         template
@@ -4526,7 +4611,7 @@ impl Session {
                         relay.install(reservation);
                     }
                 }
-                let mut start_payload = if let Some(mode) = r.room_mode() {
+                let mut start_payload = if let Some(mode) = r.wire_room_mode() {
                     let source = player_start
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));

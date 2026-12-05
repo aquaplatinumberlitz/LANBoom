@@ -250,10 +250,14 @@ fn append_room_string(body: &mut Vec<u8>, value: &[u8]) -> io::Result<()> {
 pub fn create81(mut body: &[u8]) -> io::Result<Create81> {
     let title = room_string(&mut body)?;
     let password = room_string(&mut body)?;
-    if title.is_empty() || body.len() != 52 {
+    if body.len() != 52 {
         return Err(io::Error::other("create81 title or carrier size"));
     }
     let room_mode = uint(&body[..4], Width::U32)? as u32;
+    // Lobby Practice (`LUYỆN TẬP`, `0x9900F0`) sends `room_mode == 15` with an empty title.
+    if title.is_empty() && room_mode != 15 {
+        return Err(io::Error::other("create81 title or carrier size"));
+    }
     let team_selector = match uint(&body[4..8], Width::U32)? {
         0 => RoomTeamSelector::Free,
         1 => RoomTeamSelector::Manner,
@@ -1004,6 +1008,191 @@ impl ListingRow {
         self.opaque[7] = u8::try_from(capacity).map_err(io::Error::other)?;
         Ok(())
     }
+
+    /// KR D9D720 reader site D9D785 -> `row + 0x60` (`0x811E1D` password prompt gate).
+    pub fn set_passworded(&mut self, passworded: bool) {
+        self.opaque[0] = u8::from(passworded);
+    }
+
+    pub fn is_passworded(&self) -> bool {
+        self.opaque[0] != 0
+    }
+}
+
+/// C→S 83 (`CLobbyRoomUIWnd::OnQuickJoin` at `0x810DE0`):
+/// `u8 local_count`, `local_count * u16 ch`, `u16 mode_filter`, `u16 sub_filter`, `u8 flag`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuickJoin83 {
+    pub characters: Vec<u16>,
+    pub mode_filter: u16,
+    pub sub_filter: u16,
+    pub flag: u8,
+}
+
+impl QuickJoin83 {
+    pub const OPCODE: u32 = 83;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let Some(first) = body.get(..1) else {
+            return Err(io::Error::other("missing quickjoin83 local count"));
+        };
+        let count = uint(first, Width::U8)? as usize;
+        if !(1..=2).contains(&count) || body.len() != 1 + 2 * count + 5 {
+            return Err(io::Error::other("unsupported quickjoin83 length"));
+        }
+        let mut characters = Vec::with_capacity(count);
+        for chunk in body[1..1 + 2 * count].as_chunks::<2>().0 {
+            characters.push(uint(chunk, Width::U16)? as u16);
+        }
+        let tail = &body[1 + 2 * count..];
+        Ok(Self {
+            characters,
+            mode_filter: uint(&tail[..2], Width::U16)? as u16,
+            sub_filter: uint(&tail[2..4], Width::U16)? as u16,
+            flag: uint(&tail[4..5], Width::U8)? as u8,
+        })
+    }
+}
+
+/// C→S 84 (`CLobbyRoomUIWnd` extended quick-join at `0x8112A0`):
+/// `u8 local_count`, `local_count * u16 ch`, `u16 a`, `u16 b`, `u16 c`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuickJoin84 {
+    pub characters: Vec<u16>,
+    pub words: [u16; 3],
+}
+
+impl QuickJoin84 {
+    pub const OPCODE: u32 = 84;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let Some(first) = body.get(..1) else {
+            return Err(io::Error::other("missing quickjoin84 local count"));
+        };
+        let count = uint(first, Width::U8)? as usize;
+        if !(1..=2).contains(&count) || body.len() != 1 + 2 * count + 6 {
+            return Err(io::Error::other("unsupported quickjoin84 length"));
+        }
+        let mut characters = Vec::with_capacity(count);
+        for chunk in body[1..1 + 2 * count].as_chunks::<2>().0 {
+            characters.push(uint(chunk, Width::U16)? as u16);
+        }
+        let tail = &body[1 + 2 * count..];
+        Ok(Self {
+            characters,
+            words: [
+                uint(&tail[..2], Width::U16)? as u16,
+                uint(&tail[2..4], Width::U16)? as u16,
+                uint(&tail[4..6], Width::U16)? as u16,
+            ],
+        })
+    }
+}
+
+/// S→C 519 (`CLobbyRoomUIWnd::OnQuickJoinTarget` at `0x816820`): `u16 session, u32 room_id`.
+pub fn quick_join_target519(session: u16, room_id: u32) -> io::Result<Vec<u8>> {
+    if session == 0 || room_id == 0 {
+        return Err(io::Error::other("invalid quick join room tuple"));
+    }
+    room_scalars(&[(session.into(), Width::U16), (room_id.into(), Width::U32)])
+}
+
+/// C→S 23 (`CPrepareStage` room invitation at `0xDD520E`):
+/// `u16 session`, `u32 room_id`, `string target_name`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoomInvite23 {
+    pub session: u16,
+    pub room_id: u32,
+    pub target_name: Vec<u8>,
+}
+
+impl RoomInvite23 {
+    pub const OPCODE: u32 = 23;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        if body.len() < 9 {
+            return Err(io::Error::other("invalid room invite 23 length"));
+        }
+        let session = uint(&body[..2], Width::U16)? as u16;
+        let room_id = uint(&body[2..6], Width::U32)? as u32;
+        let tail = &body[6..];
+        let (len_bytes, rest) = tail
+            .split_at_checked(2)
+            .ok_or_else(|| io::Error::other("missing invite target length"))?;
+        let n = uint(len_bytes, Width::U16)? as usize;
+        if !(1..=32).contains(&n) || rest.len() != n {
+            return Err(io::Error::other("invalid invite target length"));
+        }
+        let target_name = decode_bytes(rest)?;
+        Ok(Self {
+            session,
+            room_id,
+            target_name,
+        })
+    }
+}
+
+/// S→C 26 (`CLobbyStage::OnRoomInvite` at `0xDA3B60`, KR `00967` `0x1220520() == 0` branch):
+/// `u16 session, u32 room_id, string inviter, string receiver, string password`.
+pub fn encode_room_invite26(
+    session: u16,
+    room_id: u32,
+    inviter_name: &[u8],
+    receiver_name: &[u8],
+    password: &[u8],
+) -> io::Result<Vec<u8>> {
+    if session == 0
+        || room_id == 0
+        || inviter_name.is_empty()
+        || inviter_name.len() > 32
+        || receiver_name.is_empty()
+        || receiver_name.len() > 32
+        || password.len() > 32
+    {
+        return Err(io::Error::other("invalid room invite 26 fields"));
+    }
+    let mut body = room_scalars(&[(session.into(), Width::U16), (room_id.into(), Width::U32)])?;
+    for s in [inviter_name, receiver_name] {
+        body.extend(put(s.len() as u64, Width::U16)?);
+        body.extend(encode_bytes(s)?);
+    }
+    append_room_string(&mut body, password)?;
+    Ok(body)
+}
+
+/// C→S 253 (add map bookmark, `0x7F9499` / `0xCBD9F9`) and C→S 254 (remove, `0x7F9519` / `0xCBDA79`).
+pub fn decode_map_bookmark_name(body: &[u8]) -> io::Result<String> {
+    let (len_bytes, rest) = body
+        .split_at_checked(2)
+        .ok_or_else(|| io::Error::other("missing map bookmark length"))?;
+    let n = uint(len_bytes, Width::U16)? as usize;
+    if !(1..=64).contains(&n) || rest.len() != n {
+        return Err(io::Error::other("invalid map bookmark length"));
+    }
+    let raw = decode_bytes(rest)?;
+    if !raw.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_') {
+        return Err(io::Error::other("invalid map bookmark name bytes"));
+    }
+    String::from_utf8(raw).map_err(io::Error::other)
+}
+
+/// S→C 336 (`CFavoriteMapMgr::OnBookmarkList` at `0xD89470`): `u32 count`, `count * string map_name`.
+pub fn encode_map_bookmarks336(names: &[String]) -> io::Result<Vec<u8>> {
+    if names.len() > 50 {
+        return Err(io::Error::other("map bookmark list exceeds 50-entry cap"));
+    }
+    let mut out = put(names.len() as u64, Width::U32)?;
+    for name in names {
+        let raw = name.as_bytes();
+        if !(1..=64).contains(&raw.len())
+            || !raw.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        {
+            return Err(io::Error::other("invalid map bookmark entry"));
+        }
+        out.extend(put(raw.len() as u64, Width::U16)?);
+        out.extend(encode_bytes(raw)?);
+    }
+    Ok(out)
 }
 fn row_read(data: &[u8], width: Width) -> io::Result<u64> {
     read_uint(data, width).map_err(io::Error::other)
@@ -1315,5 +1504,86 @@ mod tests {
         // Rejects duplicate or out-of-range slots.
         assert!(start121_pets(&body, &[(8, &pet)]).is_err());
         assert!(start121_pets(&body, &[(0, &pet), (0, &pet)]).is_err());
+    }
+
+    #[test]
+    fn practice_create81_and_lobby_social_room_codecs_round_trip() {
+        let mut practice_81 = Vec::new();
+        append_room_string(&mut practice_81, b"").unwrap();
+        append_room_string(&mut practice_81, b"").unwrap();
+        practice_81.extend(put(15, Width::U32).unwrap());
+        for _ in 0..11 {
+            practice_81.extend(put(0, Width::U32).unwrap());
+        }
+        for _ in 0..4 {
+            practice_81.extend(put(0, Width::U8).unwrap());
+        }
+        let parsed = create81(&practice_81).unwrap();
+        assert_eq!(parsed.title, b"");
+        assert_eq!(parsed.room_mode, 15);
+
+        let mut normal_empty = Vec::new();
+        append_room_string(&mut normal_empty, b"").unwrap();
+        append_room_string(&mut normal_empty, b"").unwrap();
+        for _ in 0..12 {
+            normal_empty.extend(put(0, Width::U32).unwrap());
+        }
+        for _ in 0..4 {
+            normal_empty.extend(put(0, Width::U8).unwrap());
+        }
+        assert!(create81(&normal_empty).is_err());
+
+        let mut row = ListingRow {
+            session: 3,
+            room_id: 7,
+            title: b"Secret".to_vec(),
+            opaque: [0; 22],
+        };
+        assert!(!row.is_passworded());
+        row.set_passworded(true);
+        assert!(row.is_passworded());
+        row.set_passworded(false);
+        assert!(!row.is_passworded());
+
+        let qj83_bytes: Vec<u8> = [0x5b, 0xa5, 0x69, 0xa5, 0x69, 0xa5, 0x69, 0x5a].into();
+        let qj83 = QuickJoin83::decode(&qj83_bytes).unwrap();
+        assert_eq!(qj83.characters, vec![0]);
+        assert_eq!(qj83.mode_filter, 0);
+        assert_eq!(qj83.sub_filter, 0);
+        assert_eq!(qj83.flag, 0);
+
+        let mut qj84_bytes = put(1, Width::U8).unwrap();
+        for w in [5u64, 0, 1, 2] {
+            qj84_bytes.extend(put(w, Width::U16).unwrap());
+        }
+        let qj84 = QuickJoin84::decode(&qj84_bytes).unwrap();
+        assert_eq!(qj84.characters, vec![5]);
+        assert_eq!(qj84.words, [0, 1, 2]);
+
+        let qj519 = quick_join_target519(2, 42).unwrap();
+        assert_eq!(qj519.len(), 6);
+        assert!(quick_join_target519(0, 42).is_err());
+
+        let mut inv23_bytes = room_scalars(&[(3, Width::U16), (9, Width::U32)]).unwrap();
+        inv23_bytes.extend(put(7, Width::U16).unwrap());
+        inv23_bytes.extend(encode_bytes(b"CookieB").unwrap());
+        let inv23 = RoomInvite23::decode(&inv23_bytes).unwrap();
+        assert_eq!(inv23.session, 3);
+        assert_eq!(inv23.room_id, 9);
+        assert_eq!(inv23.target_name, b"CookieB");
+
+        let inv26 = encode_room_invite26(3, 9, b"CookieA", b"CookieB", b"1234").unwrap();
+        assert_eq!(inv26.len(), 2 + 4 + (2 + 7) + (2 + 7) + (2 + 4));
+        let mut tail = &inv26[6 + 9 + 9..];
+        assert_eq!(room_string(&mut tail).unwrap(), b"1234");
+        assert!(tail.is_empty());
+        assert!(encode_room_invite26(0, 9, b"CookieA", b"CookieB", b"").is_err());
+
+        let mut bm = put(8, Width::U16).unwrap();
+        bm.extend(encode_bytes(b"Forest07").unwrap());
+        assert_eq!(decode_map_bookmark_name(&bm).unwrap(), "Forest07");
+        let list336 =
+            encode_map_bookmarks336(&["Forest07".to_string(), "MonGolem01".to_string()]).unwrap();
+        assert_eq!(uint(&list336[..4], Width::U32).unwrap(), 2);
     }
 }
