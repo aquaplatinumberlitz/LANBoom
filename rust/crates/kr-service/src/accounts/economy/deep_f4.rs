@@ -236,6 +236,7 @@ fn upsert_pet_tx(
 }
 
 pub(super) fn read_profile_ext_db(db: &Connection, player_id: i64) -> Result<PlayerProfileExt> {
+    use kr_wire::kr00967::text949x::clamp_949x_box_bytes;
     Ok(db
         .query_row(
             "SELECT self_intro, show_self_intro, open_real_name, email, couple_intro, title_w1, title_w2
@@ -243,12 +244,14 @@ pub(super) fn read_profile_ext_db(db: &Connection, player_id: i64) -> Result<Pla
              WHERE player_id = ?1",
             [player_id],
             |r| {
+                let raw_self_intro: Vec<u8> = r.get(0)?;
+                let raw_couple_intro: Vec<u8> = r.get(4)?;
                 Ok(PlayerProfileExt {
-                    self_intro: r.get(0)?,
+                    self_intro: clamp_949x_box_bytes(&raw_self_intro, 172, 3, 120),
                     show_self_intro: r.get::<_, i64>(1)? as u8,
                     open_real_name: r.get::<_, i64>(2)? as u8,
                     email: r.get(3)?,
-                    couple_intro: r.get(4)?,
+                    couple_intro: clamp_949x_box_bytes(&raw_couple_intro, 160, 2, 80),
                     title_w1: r.get::<_, i64>(5)? as u32,
                     title_w2: r.get::<_, i64>(6)? as u32,
                 })
@@ -981,8 +984,9 @@ impl Store {
         update: &ModifyUserInfoUpdate,
         now: i64,
     ) -> Result<PlayerProfileExt> {
-        let self_intro = &update.self_intro[..update.self_intro.len().min(256)];
-        let couple_intro = &update.couple_intro[..update.couple_intro.len().min(256)];
+        use kr_wire::kr00967::text949x::clamp_949x_box_bytes;
+        let self_intro = clamp_949x_box_bytes(&update.self_intro, 172, 3, 120);
+        let couple_intro = clamp_949x_box_bytes(&update.couple_intro, 160, 2, 80);
         let email: String = update.email.chars().take(128).collect();
         let show_self_intro = i64::from(u8::from(update.show_self_intro != 0));
         let open_real_name = i64::from(u8::from(update.open_real_name != 0));

@@ -916,7 +916,8 @@ async fn wave2b_multizone_plaza_couple_guild_and_megaphone_live_tls() {
         &b.primary.await_primary(wire::GuildNoticeList::OPCODE).await,
     )
     .unwrap();
-    assert_eq!(notices.0[0].content, "Live TLS Notice");
+    assert_eq!(notices.0[0].author, "NoticeTitle");
+    assert_eq!(notices.0[0].date, "Live TLS Notice");
 
     // 2. Couple System: 551 -> 280 -> 553 -> 281 (grade=Some(1)) -> 559 -> 284 -> 519(kind=7)
     let propose = wire::CouplePropose {

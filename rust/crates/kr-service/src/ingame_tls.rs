@@ -4339,6 +4339,18 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
             .as_deref()
             .and_then(|p| kr_wire::kr00967::text949x::encode_name(p).ok())
             .unwrap_or_default();
+        let couple_message = summary
+            .couple_message
+            .as_deref()
+            .and_then(|m| kr_wire::kr00967::text949x::encode(m).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 225, 2, 88))
+            .unwrap_or_default();
+        let couple_ring_name = summary
+            .couple_ring_name
+            .as_deref()
+            .and_then(|r| kr_wire::kr00967::text949x::encode(r).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 140, 1, 24))
+            .unwrap_or_default();
         encode_mypage_user_info_70_with_profile(
             local_index,
             wire_name,
@@ -4355,7 +4367,10 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
                 guild_mark: summary.guild_mark,
                 couple_ring_id: summary.couple_ring_id,
                 partner_name,
+                couple_days: summary.couple_days,
                 couple_intro: ext.couple_intro,
+                couple_message,
+                couple_ring_name,
                 title_w1: ext.title_w1,
                 title_w2: ext.title_w2,
             },
@@ -5508,6 +5523,18 @@ async fn emit_peer_user_profile_response(
             .as_deref()
             .and_then(|p| kr_wire::kr00967::text949x::encode_name(p).ok())
             .unwrap_or_default();
+        let couple_message = summary
+            .couple_message
+            .as_deref()
+            .and_then(|m| kr_wire::kr00967::text949x::encode(m).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 225, 2, 88))
+            .unwrap_or_default();
+        let couple_ring_name = summary
+            .couple_ring_name
+            .as_deref()
+            .and_then(|r| kr_wire::kr00967::text949x::encode(r).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 140, 1, 24))
+            .unwrap_or_default();
         let channel_name = b"01".to_vec();
         encode_peer_user_info_70_ext(
             &PeerUserInfo70 {
@@ -5535,7 +5562,10 @@ async fn emit_peer_user_profile_response(
                 in_square,
                 couple_ring_id: summary.couple_ring_id,
                 partner_name,
+                couple_days: summary.couple_days,
                 couple_intro: summary.profile_ext.couple_intro,
+                couple_message,
+                couple_ring_name,
                 title_w1: summary.profile_ext.title_w1,
                 title_w2: summary.profile_ext.title_w2,
             },

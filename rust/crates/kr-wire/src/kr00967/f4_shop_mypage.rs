@@ -1902,7 +1902,10 @@ pub struct MyPageUserInfo70Profile {
     pub guild_mark: u16,
     pub couple_ring_id: u32,
     pub partner_name: Vec<u8>,
+    pub couple_days: u32,
     pub couple_intro: Vec<u8>,
+    pub couple_message: Vec<u8>,
+    pub couple_ring_name: Vec<u8>,
     pub title_w1: u32,
     pub title_w2: u32,
 }
@@ -1979,13 +1982,13 @@ pub fn encode_mypage_user_info_70_with_profile(
     out.u8(0)?;
     out.u8(0)?;
     out.string(&profile.partner_name)?; // +0x268 partner name
-    out.u32(0)?;
+    out.u32(profile.couple_days)?; // +0x280 couple days
     out.string(&profile.couple_intro)?; // +0x284 couple intro
-    out.string(b"")?; // +0x29c
-    out.u8(0)?;
-    out.u32(0)?;
-    out.u8(0)?;
-    out.string(&profile.guild_name)?; // +0x2c4
+    out.string(&profile.couple_message)?; // +0x29c shared couple message
+    out.u8(0)?; // +0x2b8 solo level
+    out.u32(0)?; // +0x2bc solo exp
+    out.u8(u8::from(!profile.couple_ring_name.is_empty()))?; // +0x2c0 has custom couple ring name
+    out.string(&profile.couple_ring_name)?; // +0x2c4 couple ring name ([%s])
     write_u32s(&mut out, 2)?;
     out.u8(0)?;
     out.u8(0)?;
@@ -2045,7 +2048,10 @@ pub struct PeerUserInfo70Ext {
     pub in_square: bool,
     pub couple_ring_id: u32,
     pub partner_name: Vec<u8>,
+    pub couple_days: u32,
     pub couple_intro: Vec<u8>,
+    pub couple_message: Vec<u8>,
+    pub couple_ring_name: Vec<u8>,
     pub title_w1: u32,
     pub title_w2: u32,
 }
@@ -2070,7 +2076,10 @@ impl PeerUserInfo70Ext {
             in_square: false,
             couple_ring_id: 0,
             partner_name: Vec::new(),
+            couple_days: 0,
             couple_intro: Vec::new(),
+            couple_message: Vec::new(),
+            couple_ring_name: Vec::new(),
             title_w1: 0,
             title_w2: 0,
         }
@@ -2156,13 +2165,13 @@ pub fn encode_peer_user_info_70_ext(
     out.u8(0)?; // +0x265
     out.u8(0)?; // +0x264
     out.string(&ext.partner_name)?; // +0x268 Couple tab partner (@ 0x108AF3C)
-    out.u32(0)?; // +0x280
+    out.u32(ext.couple_days)?; // +0x280 Couple days (@ 0x108B260)
     out.string(&ext.couple_intro)?; // +0x284 couple intro
-    out.string(b"")?; // +0x29c
-    out.u8(0)?; // +0x2b8
-    out.u32(u32::from(!peer.guild_name.is_empty()))?; // +0x2bc has guild
-    out.u8(peer.guild_role)?; // +0x2c0 guild role
-    out.string(&peer.guild_name)?; // +0x2c4 guild name
+    out.string(&ext.couple_message)?; // +0x29c shared couple message
+    out.u8(0)?; // +0x2b8 solo level (@ 0x108B091)
+    out.u32(0)?; // +0x2bc solo exp (@ 0x108B0C4)
+    out.u8(u8::from(!ext.couple_ring_name.is_empty()))?; // +0x2c0 has custom couple ring name (@ 0x108B122)
+    out.string(&ext.couple_ring_name)?; // +0x2c4 couple ring name ([%s] @ 0x108B156)
     write_u32s(&mut out, 2)?; // +0x2dc, +0x2e0
     out.u8(0)?;
     out.u8(0)?;

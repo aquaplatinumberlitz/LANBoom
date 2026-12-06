@@ -326,6 +326,9 @@ pub struct PeerProfileSummary {
     pub profile_ext: PlayerProfileExt,
     pub couple_ring_id: u32,
     pub partner_name: Option<String>,
+    pub couple_message: Option<String>,
+    pub couple_ring_name: Option<String>,
+    pub couple_days: u32,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PlayerReward {
@@ -575,23 +578,54 @@ impl Store {
             }
             None => (None, 0, 0),
         };
-        let couple_row: Option<(i64, String)> = self
+        let couple_row: Option<(i64, String, String, String, String, i64)> = self
             .db
             .query_row(
-                "SELECT c.ring_sys_id, p2.display_name
+                "SELECT c.ring_sys_id, p2.display_name,
+                        CASE WHEN c.player_low_id = ?1 THEN c.memo_low ELSE c.memo_high END,
+                        c.propose_msg,
+                        c.ring_name,
+                        coalesce(CAST((CAST(strftime('%s','now') AS INTEGER) - c.created_at) / 86400 AS INTEGER), 0)
                  FROM couples c
                  JOIN players p2
                    ON p2.id = CASE WHEN c.player_low_id = ?1 THEN c.player_high_id ELSE c.player_low_id END
                  WHERE c.player_low_id = ?1 OR c.player_high_id = ?1
                  LIMIT 1",
                 [player_id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
             )
             .optional()?;
-        let (couple_ring_id, partner_name) = match couple_row {
-            Some((ring, partner)) => (u32::try_from(ring.max(0)).unwrap_or(0), Some(partner)),
-            None => (0, None),
-        };
+        let (couple_ring_id, partner_name, couple_message, couple_ring_name, couple_days) =
+            match couple_row {
+                Some((ring, partner, own_memo, propose_msg, ring_name, days)) => {
+                    let msg = if !own_memo.trim().is_empty() {
+                        Some(own_memo)
+                    } else if !propose_msg.trim().is_empty() {
+                        Some(propose_msg)
+                    } else {
+                        None
+                    };
+                    let rname = (!ring_name.trim().is_empty()).then_some(ring_name);
+                    let cdays = u32::try_from(days.max(1)).unwrap_or(1);
+                    (
+                        u32::try_from(ring.max(0)).unwrap_or(0),
+                        Some(partner),
+                        msg,
+                        rname,
+                        cdays,
+                    )
+                }
+                None => (0, None, None, None, 0),
+            };
         let profile_ext = deep_f4::read_profile_ext_db(&self.db, player_id)?;
         let equipped_skus: Vec<String> = self
             .db
@@ -613,6 +647,9 @@ impl Store {
             profile_ext,
             couple_ring_id,
             partner_name,
+            couple_message,
+            couple_ring_name,
+            couple_days,
         }))
     }
     /// Ledger invariant for schema 7: every balance change has a ledger row.

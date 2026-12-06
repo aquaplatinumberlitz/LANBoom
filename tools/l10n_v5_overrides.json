@@ -4276,7 +4276,9 @@
     "LobbyFishing_CatchFishMsg": "Cỡ %s\nCâu được: %s",
     "PreGrade": " Cấp",
     "OptionDlgSpch": "Bong bóng chat",
-    "OptionDlgAvata": "Đánh dấu NV"
+    "OptionDlgAvata": "Đánh dấu NV",
+    "TimeLimitShop_CoinUnit": "%2dx",
+    "QuestStart": "Chạy"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8465,7 +8467,8 @@
     "FxDesktop:Quest/cNovice:304": "During the Beginner Quest,",
     "PreGrade": " Rank",
     "OptionDlgSpch": "Speech Bubble",
-    "OptionDlgAvata": "Mark My Char"
+    "OptionDlgAvata": "Mark My Char",
+    "TimeLimitShop_CoinUnit": "%2dx"
   },
   "exe_literal_rows": [
     {
