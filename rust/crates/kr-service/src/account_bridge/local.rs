@@ -179,7 +179,35 @@ impl LocalAuthority {
     }
 
     pub(super) async fn inspect_relay(&self) -> Result<()> {
-        self.inspect_at("relay_health").await
+        self.ensure_relay_current()?;
+        inspect_roster(&self.client, &self.shared)
+            .await
+            .map_err(|error| retire_on(&self.shared, error, Some("relay_health")))?;
+        self.ensure_relay_current()
+    }
+
+    fn ensure_relay_current(&self) -> Result<()> {
+        let state = self.shared.lock().map_err(|_| Error::Unavailable)?;
+        if let Some(error) = state.end_reason {
+            return Err(error);
+        }
+        let phase_ok = match state.phase {
+            Phase::Bound | Phase::CheckingChannel => true,
+            Phase::Redirect => state
+                .redirect_until
+                .is_some_and(|until| Instant::now() < until),
+            _ => false,
+        };
+        if phase_ok
+            && state
+                .grants
+                .get(self.slot)
+                .is_some_and(|grant| grant.player == self.player)
+        {
+            Ok(())
+        } else {
+            Err(Error::Stale)
+        }
     }
 
     async fn inspect_at(&self, stage: &'static str) -> Result<()> {
@@ -472,10 +500,10 @@ impl LocalSession {
         Ok(())
     }
 
-    /// Arms an already-bound channel session (`Phase::Bound` or `Phase::Redirect`)
-    /// for an in-game hot channel move (`C->S 5` / `C->S 65 -> 6`) so the incoming
-    /// channel stream can bind without retiring active grants when the old stream closes.
-    pub(crate) fn prepare_channel_move(&mut self) -> Result<()> {
+    /// Prepares a bound (or redirecting) session for an in-game hot channel move
+    /// (`C->S 5` / `C->S 65 -> S->C 63 -> C->S 6`) so the incoming channel stream
+    /// can bind without retiring active grants when the previous lobby stream closes.
+    pub(crate) fn prepare_hot_channel_rebind(&mut self) -> Result<()> {
         let mut state = self.shared.lock().map_err(|_| Error::Unavailable)?;
         if !matches!(state.phase, Phase::Bound | Phase::Redirect) || state.grants.is_empty() {
             return Err(Error::Stale);

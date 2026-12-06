@@ -1238,6 +1238,19 @@ pub(super) struct Primary {
     return_ack: bool,
 }
 impl Primary {
+    pub(super) async fn close(mut self) {
+        if self.route.hub.strong_count() == 0 {
+            return;
+        }
+        let route = Route {
+            hub: std::mem::take(&mut self.route.hub),
+            session: self.route.session,
+            kind: self.route.kind,
+            stream: self.route.stream,
+        };
+        let _ = tokio::task::spawn_blocking(move || route.retire()).await;
+    }
+
     pub(super) async fn recv(&mut self) -> io::Result<C4Delivery> {
         self.receiver.recv().await.ok_or_else(denied)
     }
@@ -1351,7 +1364,35 @@ impl ConnectionLive {
         let mut outgoing = 43;
         let mut load_requested = false;
         let mut square_sys_item_51_sent = false;
+        let mut fishing = crate::plaza_fishing::PlazaFishingState::default();
+        let mut fish_clock = tokio::time::interval(Duration::from_millis(250));
         let result = async {
+            if resources.player_full_game_mode && resources.allow_f4_shop_521_746 {
+                let player_id = owner.player().player_id;
+                emit_square_sys_item_51(
+                    &owner,
+                    send,
+                    &mut outgoing,
+                    resources,
+                    &mut square_sys_item_51_sent,
+                )
+                .await?;
+                if let Some((inv224, _)) =
+                    super::build_f4_inventory_224_payload(player_id, resources).await?
+                {
+                    square_write(
+                        &owner,
+                        send,
+                        &mut outgoing,
+                        &C4Delivery::square(
+                            player_id,
+                            wire::inventory::Inventory224::OPCODE,
+                            inv224,
+                        ),
+                    )
+                    .await?;
+                }
+            }
             square_write(&owner, send, &mut outgoing, &bound.stage).await?;
             // The common 78 consumer enables the Square stage's Back button.
             // This service has no entries for the table read by that packet.
@@ -1377,6 +1418,18 @@ impl ConnectionLive {
                         packet = bound.receiver.recv() => {
                             let Some(packet) = packet else { return Ok(()); };
                             square_write(&owner, send, &mut outgoing, &packet).await?;
+                        },
+                        _ = fish_clock.tick(), if fishing.is_active() => {
+                            let player_id = owner.player().player_id;
+                            for (op, body) in fishing.poll_timer(std::time::Instant::now())? {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, op, body),
+                                )
+                                .await?;
+                            }
                         }
                     }
                 };
@@ -1388,6 +1441,65 @@ impl ConnectionLive {
                             || self.hub.is_plaza_staged(owner.player().player_id)) =>
                     {
                         owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                    }
+                    44 if super::room::f2_special::consume_lua_trigger_44(
+                        input.body(),
+                        resources,
+                    )
+                    .is_ok() =>
+                    {
+                        owner
+                            .inspect()
+                            .await
+                            .map_err(Driver::authority_error)?;
+                    }
+                    664 if resources.player_full_game_mode
+                        && (input.body().len() >= 21 || fishing.is_active()) =>
+                    {
+                        owner
+                            .authorize_activity()
+                            .await
+                            .map_err(Driver::authority_error)?;
+                        let player_id = owner.player().player_id;
+                        let outcome =
+                            fishing.on_request_664(input.body(), std::time::Instant::now())?;
+                        for (op, body) in &outcome.replies {
+                            square_write(
+                                &owner,
+                                send,
+                                &mut outgoing,
+                                &C4Delivery::square(player_id, *op, body.clone()),
+                            )
+                            .await?;
+                        }
+                        if outcome.fish_caught {
+                            super::credit_system_lucci_reward(
+                                resources,
+                                player_id,
+                                outcome.lucci_earned,
+                                "plaza_fishing_catch",
+                            )
+                            .await?;
+                            if let Some(service) = resources.account_service.as_ref()
+                                && let Ok(profile) = service.profile_get(player_id).await
+                                && let Ok(lucci) = wire::wire_lucci_u32(profile.lucci)
+                                && let Ok(body135) = wire::lucci135(0, lucci)
+                            {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, 135, body135),
+                                )
+                                .await?;
+                            }
+                        }
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_c4_square_fishing_664",
+                            "stream_id": id,
+                            "fish_caught": outcome.fish_caught,
+                            "lucci_earned": outcome.lucci_earned,
+                        }));
                     }
                     647 | 648 | 650 | 652 | 653 | 654 | 655 | 664 | 18 | 690 => {
                         let opcode = input.opcode;

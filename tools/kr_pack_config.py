@@ -37,6 +37,14 @@ _FULL_ITEM_POLICIES = (
 
 _PVE_MONSTER_COOP_MAPS = frozenset((
     'CAhero01', 'MonGolem01', 'MonPen01', 'MonSeal01', 'MonSnowBear07', 'MonTurtle01', 'MonWarsBBR',
+    'Tutorial01', 'Fm_AIBtlDesert05', 'Fm_AIBtlForest24', 'Fm_AIBtlPatrit14', 'Fm_AIBtlTomb22',
+    'HiddenCatchTest00',
+))
+
+_B2_SPECIAL_MAPS = frozenset((
+    'Baseball03', 'Bula00', 'CAPong01', 'Clover01', 'Coloring01', 'Gumiho01', 'Hamster01',
+    'Kart02', 'PopcadeB01', 'PopcadeC01', 'Rabbit01', 'RescueET01', 'SnowyFields01',
+    'SnowyFields07', 'SuperFighter16', 'Wriggle01', 'Zombie04', 'Zzolman01',
 ))
 
 # Official theme/image/game_type metadata from KR 00967 fxdynmapinfo.ssd for
@@ -49,6 +57,14 @@ _FAMILY_THEME_META = (
     ('MonTurtle', (b'MonTurtle', b'M_T_NormalStage', b'\x00\xfb', b'\x01\x00\x00\x00\x00')),
     ('MonWars', (b'MonWars', b'M_T_BossStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
     ('CAhero', (b'DarkHero', b'boss', b'\x00\x68', b'\x02\x00\x00\x00\x00')),
+    ('Tutorial', (b'Forest', b'Forest', b'\x00\x6b', b'\x01\x00\x00\x00\x00')),
+    ('Fm_AIBtlDesert', (b'Desert', b'none', b'\x01\x8c', b'\x03\x00\x00\x00\x00')),
+    ('Fm_AIBtlForest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
+    ('Fm_AIBtlPatrit', (b'Patrit', b'Patrit', b'\x00\xdc', b'\x04\x00\x00\x00\x00')),
+    ('Fm_AIBtlTomb', (b'Tomb', b'Tomb', b'\x00\xe6', b'\x04\x00\x00\x00\x00')),
+    ('HiddenCatch', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
+    ('Hdn_', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
+    ('Hidden', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
     ('BSBig', (b'BigBattle', b'none', b'\x01\x97', b'\x03\x00\x00\x00\x00')),
     ('Aqua', (b'Aqua', b'Aqua', b'\x00\xee', b'\x01\x00\x00\x00\x00')),
     ('Space', (b'space', b'space', b'\x00\x94', b'\x02\x00\x00\x00\x00')),
@@ -536,8 +552,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 # b4 == 0 and [+0x70] == 1 (10 <= mid[4] <= 19), shifting dynamic_index in
                 # [cMapTable + 0x2c]. Strip the +10 Novice-channel bit to keep 1:1 indices.
                 mid = mid[:4] + bytes((mid[4] % 10,)) + mid[5:]
-            if name in _PVE_MONSTER_COOP_MAPS:
-                # Monster Co-op stages (including MonSnowBear07, MonWarsBBR, CAhero01)
+            if name in _PVE_MONSTER_COOP_MAPS or name.startswith(('Hdn_', 'Hidden')):
+                # Monster Co-op / AI / Tutorial / HiddenCatch stages
                 # must carry f2 = b'\x00\x01' (required_grade = 0 so Lv. 1+ hosts pass
                 # 0xE00580, selectable = 1 for 0xE02C00), mid[4:6] = b'\x00\x00' ([+0x70] = 0
                 # so 0x00DFEFD8 keeps every stage in [cMapTable + 0x2c] in Free channel, and
@@ -547,9 +563,30 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 mid = mid[:4] + b'\x00\x00' + mid[6:7]
                 if name.startswith('CAhero'):
                     gt = b'\x00\x68'
+            elif name in _B2_SPECIAL_MAPS:
+                # 17 B2 Special Maps load their live component (`CColoringComponent`,
+                # `CZombieComponent`, `CCAPongComponent`, `CGumihoComponent`, `CBulaComponent`)
+                # directly from `FxMap.idd` (`0xE79988..0xE79A4B`), while `0xE06860` hides
+                # event-gated `gt[1]` (`0x95`, `0xF3`, `0x6E`) when `[CPlayerMgr + 0x2A8]` is
+                # unset. Normalize `s1 = short`, `f2 = b'\x00\x01'`, `mid[4:6] = b'\x00\x00'`,
+                # and `gt = b'\x01\x02'` (keeping `SuperFighter16` `0x016d`) so all 17 B2 maps
+                # are selectable in `CÀI ĐẶT MAP` (`CHỌN MAP`).
+                s1 = short
+                f2 = b'\x00\x01'
+                mid = mid[:4] + b'\x00\x00' + mid[6:7]
+                if name != 'SuperFighter16':
+                    gt = b'\x01\x02'
             rows.append(_pack_table238_row(
                 index, code, short, s1, gt, theme, img, f2, mid, tail
             ))
+            if name == 'HiddenCatchTest00':
+                # HiddenCatch channel (`0xC8`) filters `[cMapTable + 0x2c]` on `b4 == 9`
+                # (`0xDFEFB2`, matching `fxdynmapinfo.ssd` idx 1010). Append a `b4 = 9`
+                # alias row at filtered index 0 without shifting `b4 = 0` indices.
+                alias_rows.append(_pack_table238_row(
+                    len(maps) + len(alias_rows),
+                    code, short, s1, b'\x00\x8a', theme, img, b'\x00\x01', mid, tail, b4=9,
+                ))
         else:
             row = bytearray(original)
             row[2:6] = struct.pack('<I', index)
@@ -609,11 +646,18 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
     for i, actor in enumerate(two['actors']):
         ready = actor['profile']['packets']['ready']
         _, payload = load(ready)
-        _, ready_end, _ = blob(payload)
+        ready_inner, ready_end, _ = blob(payload)
         tail = codec.read_fields(payload[ready_end:], [4, 4, 1, 4])
         tail[0] = crc
+        if scope == 'full-game' and len(ready_inner) >= 8:
+            # S->C 241 (`0xD6E6E0` -> `0x1244580` `[CPlayerMgr + 0x2C8]`):
+            # unlock `Hồi sinh` (10), `Nhím` (11), `Bắt trùm` Captain (12), and `Hẹn giờ` (13)
+            # in `CCreateDlgRenew` (`0xC52C2B` -> `0x12445E0`).
+            ready_head, _ = raw_blob(ready_inner[:7] + bytes((4, 10, 11, 12, 13)))
+        else:
+            ready_head = payload[:ready_end]
         actor['profile']['packets']['ready'] = save(
-            ready, payload[:ready_end] + codec.pack_fields(tail, [4, 4, 1, 4]), f'ready-{i}')
+            ready, ready_head + codec.pack_fields(tail, [4, 4, 1, 4]), f'ready-{i}')
     packets['table'] = save(packets['table'], table, 'map-table')
     packets.update(choices[0]['packets'])
     # Rust's selectable catalog requires 2–16 choices. A single opt-in map

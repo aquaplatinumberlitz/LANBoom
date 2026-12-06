@@ -1,6 +1,7 @@
 //! Reuse the managed room kernel with the original in-game account handles.
 //! No identity lookup, socket alias or new DB grant is introduced here.
 use super::*;
+pub(super) mod f2_special;
 use crate::{accounts::CharacterPreference, room_io, room_service};
 use std::collections::BTreeSet;
 
@@ -27,10 +28,11 @@ fn local_command(opcode: u32, body: &[u8], count: usize) -> io::Result<(usize, O
             ))
         }
         // Room-wide control and bounded observations without an actor index.
-        59 | 86 | 90 | 96 | 99 | 101 | 102 | 103 | 104 | 105 | 122 | 123 | 142 | 147 | 167
+        44 | 59 | 86 | 90 | 96 | 99 | 101 | 102 | 103 | 104 | 105 | 122 | 123 | 142 | 147 | 167
         | 172 | 190 | 202 | 266 | 528 | 585 => Ok((0, None)),
         // The room verifies any reported slot against the whole local transport.
         opcode if crate::room::is_f2_inround_opcode(opcode) => Ok((0, None)),
+        opcode if crate::hidden_catch::is_hidden_catch_opcode(opcode) => Ok((0, None)),
         _ => Err(io::Error::other("unmeasured multi-local room command")),
     }
 }
@@ -143,6 +145,10 @@ impl State {
             return Ok(false);
         }
         let opcode = input.opcode;
+        if opcode == 44 && f2_special::consume_lua_trigger_44(input.body(), resources).is_ok() {
+            driver.inspect().await?;
+            return Ok(true);
+        }
         if matches!(opcode, 83 | 84) && self.sessions.is_empty() && resources.player_full_game_mode
         {
             if opcode == 83 {
@@ -557,7 +563,9 @@ impl State {
         session.wait_journal().await?;
         driver.inspect().await?;
         let owner = driver.authorities()[index].clone();
-        if !matches!(opcode, 59 | 79 | 528) && !crate::room::is_f2_inround_opcode(opcode) {
+        if !matches!(opcode, 44 | 59 | 79 | 231 | 238 | 240 | 528)
+            && !crate::room::is_f2_inround_opcode(opcode)
+        {
             owner
                 .authorize_activity()
                 .await
@@ -637,6 +645,15 @@ impl State {
         } else {
             session.packet(opcode, body)?
         };
+        if observation.hc_lucci_reward > 0 {
+            super::credit_system_lucci_reward(
+                resources,
+                owner.player().player_id,
+                observation.hc_lucci_reward,
+                "hidden_catch_win",
+            )
+            .await?;
+        }
         if !observation.character_stats.is_empty() {
             emit_room_gate(
                 resources,
@@ -647,6 +664,24 @@ impl State {
                     "players": observation.character_stats, "pickup": observation.pickup,
                 }),
             );
+        }
+        if let Some((map_code, map_name)) = &observation.selected_map_info {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_room_map_selected",
+                "map_code": map_code,
+                "map_name": map_name,
+            }));
+        }
+        if opcode == kr_wire::kr00967::hidden_catch::HC_C2S_CLICK_238
+            && let Ok(click) = kr_wire::kr00967::hidden_catch::HcClick238::decode(body)
+        {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_hc_click_238",
+                "round_id": click.round_id,
+                "slot": click.slot,
+                "x": click.x,
+                "y": click.y,
+            }));
         }
         let _ = resources
             .events

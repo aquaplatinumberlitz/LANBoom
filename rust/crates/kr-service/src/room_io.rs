@@ -7,6 +7,7 @@ use crate::room_packets::{Template, normalize_legacy, packet};
 use crate::{
     f2_inround_bridge::SpecialMode,
     f3_stage_progression::{StageClearBarrier, StageClearRun},
+    hidden_catch::{HiddenCatchRoomState, is_hidden_catch_opcode, is_hidden_catch_start_trigger},
     pickups,
     room::{KickVote, Member, Membership, Phase, PlayerId, Room, is_f2_inround_opcode},
     room_modes, room_wire,
@@ -619,6 +620,8 @@ pub struct Observation {
     pub life: Option<crate::life::Decision>,
     #[allow(dead_code)]
     pub f3_monhost: Option<F3MonhostObservation>,
+    pub(crate) hc_lucci_reward: u64,
+    pub(crate) selected_map_info: Option<(u16, String)>,
 }
 pub struct Session {
     shared: Shared,
@@ -654,6 +657,7 @@ fn is_f3_pve_map(map: Option<(u16, &[u8])>) -> bool {
     };
     name.starts_with(b"Mon")
         || name.starts_with(b"Fm_Mon")
+        || name.starts_with(b"Fm_AIBtl")
         || matches!(name, b"PopcadeB01" | b"PopcadeC01" | b"Zzolman01")
 }
 
@@ -673,6 +677,7 @@ fn f3_spawn_selector_and_key(map: Option<(u16, &[u8])>) -> (i16, u32) {
 fn f3_spawn_pos_and_boss_hp(map: Option<(u16, &[u8])>) -> ((i16, i16), Option<u8>) {
     match map {
         Some((774, b"MonWarsBBR")) => ((6, 6), Some(5)),
+        Some((_, name)) if name.starts_with(b"Fm_AIBtl") => ((4, 4), Some(2)),
         _ => ((4, 4), None),
     }
 }
@@ -1297,12 +1302,29 @@ pub(crate) fn configure_selected_room(
         room.model.set_solo_start_mode(mode, game_type)?;
     }
     room.model.waiting.mode = selected;
+    if let Some(mode) = selected
+        && wire::hidden_catch::is_hidden_catch_room_mode(mode)
+    {
+        room.model.hidden_catch = Some(HiddenCatchRoomState::new(mode, 1, 0));
+        room.model.set_allow_coop_single_team_start(true);
+        #[cfg(not(test))]
+        {
+            room.allow_coop_single_team_start = true;
+        }
+    }
+    if selected == Some(33) {
+        room.model.set_allow_coop_single_team_start(true);
+        #[cfg(not(test))]
+        {
+            room.allow_coop_single_team_start = true;
+        }
+    }
     if matches!(
         selected.or_else(|| room.configured_room_mode()),
-        Some(16 | 32)
+        Some(16 | 32 | 33)
     ) && room.rules.c2_c3.solo_start
         && room.rules.c2_c3.ai_value.is_some()
-        && !(selected == Some(16) && room.maps.is_some())
+        && !(matches!(selected, Some(16 | 33)) && room.maps.is_some())
     {
         room.model.waiting.ai_slot = Some((room.model.capacity() - 1) as u8);
     }
@@ -1485,7 +1507,8 @@ impl Runtime {
         }
         match request.room_mode {
             0 => Ok(Some(0)),
-            14 | 15 | 16 | 19 | 22 | 32 => Ok(Some(request.room_mode as u8)),
+            6 | 8 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 25 | 27
+            | 28 | 29 | 31 | 32 | 33 | 36 | 39 | 43 => Ok(Some(request.room_mode as u8)),
             _ => Err(err("unsupported selected room mode")),
         }
     }
@@ -1516,17 +1539,25 @@ impl Runtime {
         // Exact KR pack code/name pairs from the probe map profile allowlist.
         // This opts into a probe by map; it does not infer numeric room modes.
         Ok(match (code, name.as_slice()) {
+            (21, b"Baseball03") => Some(SpecialMode::Baseball),
+            (87, b"Bula00") => Some(SpecialMode::Bula),
             (94, b"CAhero01") => Some(SpecialMode::Cahero),
             (192, b"CAPong01") => Some(SpecialMode::Capong),
             (204, b"Clover01") => Some(SpecialMode::Clover),
             (213, b"Coloring01") => Some(SpecialMode::Coloring),
             (344, b"Gumiho01") => Some(SpecialMode::Gumiho),
             (355, b"Hamster01") => Some(SpecialMode::Hamster),
+            (910, b"PopcadeB01") => Some(SpecialMode::PopcadeB),
+            (915, b"PopcadeC01") => Some(SpecialMode::PopcadeC),
             (920, b"Rabbit01") => Some(SpecialMode::Rabbit),
             (926, b"RescueET01") => Some(SpecialMode::RescueEt),
             (1045, b"SnowyFields01") | (1051, b"SnowyFields07") => Some(SpecialMode::SnowyFields),
             (1075, b"SuperFighter16") => Some(SpecialMode::SuperFighter),
+            (1115, b"Wriggle01") => Some(SpecialMode::Wriggle),
             (1143, b"Zombie04") => Some(SpecialMode::Zombie),
+            (1146, b"Zzolman01") => Some(SpecialMode::Zzolman),
+            (_, n) if n.starts_with(b"Kart") => Some(SpecialMode::Kart),
+            (_, n) if n.starts_with(b"PopcadeA") => Some(SpecialMode::PopcadeA),
             _ => None,
         })
     }
@@ -1706,10 +1737,15 @@ impl Runtime {
         policy.check_start(team, &map, selected)
     }
     fn reply(&self, key: Template, body: Option<Vec<u8>>) -> Reply {
-        packet(
-            key.opcode(),
-            body.unwrap_or_else(|| self.body(key).to_vec()),
-        )
+        let mut payload = body.unwrap_or_else(|| self.body(key).to_vec());
+        if key == Template::Map117
+            && matches!(self.room_mode(), Some(28 | 29 | 31))
+            && payload.len() == 8
+            && let Ok(zero_idx) = kr_wire::write_uint(0, Width::U32)
+        {
+            payload[4..8].copy_from_slice(&zero_idx);
+        }
+        packet(key.opcode(), payload)
     }
     fn player(&self, m: &Member, host: Option<PlayerId>) -> io::Result<Reply> {
         let owner = self
@@ -1911,6 +1947,11 @@ impl Runtime {
         }
         for (i, member) in slots.into_iter().enumerate() {
             refresh.push((format!("refresh110-{i}"), self.slot(member, next.host)?));
+        }
+        if let Some(hc) = next.hidden_catch.as_ref() {
+            for (lbl, op, body) in hc.waiting_sync_packets()? {
+                refresh.push((lbl.into(), packet(op, body)));
+            }
         }
         for peer in Runtime::transport_representatives(next.members.values()) {
             for (delay, packets, complete) in [
@@ -2121,6 +2162,11 @@ impl Runtime {
                 packet(111, wire::ai_slot111(slot, true, member.slot, value)?),
             ));
         }
+        if let Some(hc) = &self.model.hidden_catch {
+            for (label, opcode, payload) in hc.waiting_sync_packets()? {
+                packets.push((label.into(), packet(opcode, payload)));
+            }
+        }
         Ok(packets)
     }
 
@@ -2136,7 +2182,14 @@ impl Runtime {
         next.terrain = choice.terrain.clone();
         next.pickups.finish();
         next.last_blast = None;
-        let map = packet(117, choice.bodies[&Template::Map117].clone());
+        let mut map_body = choice.bodies[&Template::Map117].clone();
+        if matches!(next.waiting.mode, Some(28 | 29 | 31))
+            && map_body.len() == 8
+            && let Ok(zero_idx) = kr_wire::write_uint(0, Width::U32)
+        {
+            map_body[4..8].copy_from_slice(&zero_idx);
+        }
+        let map = packet(117, map_body);
         let revision = self
             .map_revision
             .checked_add(1)
@@ -2863,7 +2916,9 @@ impl Session {
         let (sender, inbox) = mpsc::channel(rules::recipient_queue_for(
             runtime.model.capacity(),
             runtime.rules.allow_f1e_dynamic_scripts
-                || runtime.model.enable_f2_special_mode_authority(),
+                || runtime.model.enable_f2_special_mode_authority()
+                || runtime.model.hidden_catch.is_some()
+                || runtime.room_mode() == Some(12),
         ));
         let endpoint = peer
             .map(u32::from)
@@ -2910,6 +2965,8 @@ impl Session {
         self.shared.lock().is_ok_and(|runtime| {
             runtime.rules.allow_f1e_dynamic_scripts
                 || runtime.model.enable_f2_special_mode_authority()
+                || runtime.model.hidden_catch.is_some()
+                || runtime.room_mode() == Some(12)
         })
     }
     /// Ancillary lobby observations must not be accepted during room/Battle.
@@ -2934,7 +2991,93 @@ impl Session {
     }
     pub fn tick(&self) -> io::Result<()> {
         let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
-        if r.f2_armed() || r.model.f2_special_mode().is_some() {
+        if r.f2_armed() {
+            return Ok(());
+        }
+        if r.model.f2_special_mode().is_some() {
+            if let Some((round, sequence, winner)) = r.model.poll_f2_special_timeout(Instant::now())
+                && r.validate_f2_command_roster(round).is_ok()
+            {
+                let mut next = r.model.clone();
+                let result = next.settle_f2_special_mode(round, sequence, winner, r.selector)?;
+                let rank175_body = if r.maps.is_some() {
+                    let roster = next
+                        .participants
+                        .values()
+                        .map(|p| (p.member.slot, p.member.team))
+                        .collect::<Vec<_>>();
+                    wire::rank175_players(&roster, winner)?
+                } else {
+                    result.rank175
+                };
+                let effects = r.outcome_batches(
+                    &next,
+                    round,
+                    packet(wire::f2_result175::RESULT175_OPCODE, rank175_body),
+                    packet(wire::f2_result175::RETURN180_OPCODE, result.return180),
+                )?;
+                r.publish_outcome(
+                    next,
+                    effects,
+                    Some(crate::four_results::Outcome::Team(winner)),
+                )?;
+            }
+            return Ok(());
+        }
+        if let Phase::Armed { round } = r.model.phase
+            && r.model.hidden_catch.is_some()
+        {
+            let roster = r
+                .model
+                .members
+                .values()
+                .map(|m| (m.slot, m.team))
+                .collect::<Vec<_>>();
+            let selector = r.selector;
+            if let Some((hc_packets, winner_slot)) = r
+                .model
+                .hidden_catch
+                .as_mut()
+                .expect("hc")
+                .poll_timeout(&roster, selector, Instant::now())?
+            {
+                let win_team = roster
+                    .iter()
+                    .find_map(|&(s, t)| (s == winner_slot).then_some(t))
+                    .unwrap_or(0);
+                let mut next = r.model.clone();
+                next.end(round)?;
+                let rank_payload = hc_packets
+                    .iter()
+                    .find_map(|&(_, op, ref b)| {
+                        (op == wire::f2_result175::RESULT175_OPCODE).then(|| b.clone())
+                    })
+                    .unwrap_or_default();
+                let returning = packet(
+                    wire::f2_result175::RETURN180_OPCODE,
+                    wire::return180(selector as u8)?,
+                );
+                let mut effects =
+                    r.outcome_batches(&next, round, packet(175, rank_payload), returning)?;
+                let pre_packets: Vec<(String, Reply)> = hc_packets
+                    .into_iter()
+                    .filter(|&(_, op, _)| op != wire::f2_result175::RESULT175_OPCODE)
+                    .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                    .collect();
+                if !pre_packets.is_empty() {
+                    for peer in Runtime::transport_representatives(next.members.values()) {
+                        let mut pre_batch =
+                            Runtime::member_batch(peer.key, Some(round), 0, pre_packets.clone());
+                        pre_batch.guard = Guard::Outcome(peer.key, round);
+                        effects.insert(0, (peer.key.identity, pre_batch));
+                    }
+                }
+                r.publish_outcome(
+                    next,
+                    effects,
+                    Some(crate::four_results::Outcome::Team(win_team)),
+                )?;
+            }
             return Ok(());
         }
         if r.journal
@@ -3076,7 +3219,8 @@ impl Session {
     pub fn handles(opcode: u32) -> bool {
         matches!(
             opcode,
-            59 | 79
+            44 | 59
+                | 79
                 | 81
                 | 82
                 | 585
@@ -3122,6 +3266,11 @@ impl Session {
                     .shared
                     .lock()
                     .is_ok_and(|r| r.model.handles_f2_inround(opcode)))
+            || (is_hidden_catch_opcode(opcode)
+                && self
+                    .shared
+                    .lock()
+                    .is_ok_and(|r| r.model.hidden_catch.is_some()))
     }
     pub fn valid(&self, batch: &Batch) -> bool {
         let Ok(r) = self.shared.lock() else {
@@ -3873,9 +4022,348 @@ impl Session {
         }) {
             return Err(err("stale persisted character completion"));
         }
+        if opcode == 44 {
+            // Polite CA Hero / Lua quest trigger guard (`13B` `C->S 44`): consume with 0 disconnects.
+            if wire::f2_special::LuaQuestTrigger44::decode(body).is_ok() || body.len() <= 64 {
+                return Ok(Observation::default());
+            }
+            return Err(err("unsupported Lua trigger 44 envelope"));
+        }
+        if r.model.hidden_catch.is_some()
+            && is_hidden_catch_opcode(opcode)
+            && !is_hidden_catch_start_trigger(r.room_mode(), opcode)
+        {
+            let member = r.member(self.identity, self.connection)?;
+            let selector = r.selector;
+            match opcode {
+                wire::hidden_catch::HC_C2S_READY_240 => {
+                    let mut next = r.model.clone();
+                    next.hidden_catch
+                        .as_mut()
+                        .expect("hc")
+                        .record_ready_240(member.slot);
+                    let mut effects = Vec::new();
+                    if let Phase::Armed { round } = next.phase {
+                        let roster = next
+                            .members
+                            .values()
+                            .map(|m| (m.slot, m.team))
+                            .collect::<Vec<_>>();
+                        let hc_pkts = next
+                            .hidden_catch
+                            .as_mut()
+                            .expect("hc")
+                            .try_start_round(&roster, Instant::now())?;
+                        let hc_replies: Vec<(String, Reply)> = hc_pkts
+                            .into_iter()
+                            .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                            .collect();
+                        if !hc_replies.is_empty() {
+                            for peer in Runtime::transport_representatives(next.members.values()) {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        400,
+                                        hc_replies.clone(),
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                    r.publish(next, effects)?;
+                    return Ok(Observation::default());
+                }
+                wire::hidden_catch::HC_C2S_SPACE_CLICK_237
+                | wire::hidden_catch::HC_C2S_ITEM_USE_245 => {
+                    let Phase::Armed { round } = r.model.phase else {
+                        return Ok(Observation::default());
+                    };
+                    let hc_pkts = r
+                        .model
+                        .hidden_catch
+                        .as_mut()
+                        .expect("hc")
+                        .on_stamp_trigger_127(member.slot)?;
+                    if !hc_pkts.is_empty() {
+                        let replies: Vec<(String, Reply)> = hc_pkts
+                            .into_iter()
+                            .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                            .collect();
+                        let effects = vec![(
+                            member.key.identity,
+                            Runtime::member_batch(member.key, Some(round), 0, replies),
+                        )];
+                        let next = r.model.clone();
+                        r.publish(next, effects)?;
+                    }
+                    return Ok(Observation::default());
+                }
+                wire::hidden_catch::HC_C2S_CLICK_238 => {
+                    let Phase::Armed { round } = r.model.phase else {
+                        return Ok(Observation::default());
+                    };
+                    let roster = r
+                        .model
+                        .members
+                        .values()
+                        .map(|m| (m.slot, m.team))
+                        .collect::<Vec<_>>();
+                    let (hc_packets, settled_winner) =
+                        r.model.hidden_catch.as_mut().expect("hc").on_click_238(
+                            member.slot,
+                            body,
+                            &roster,
+                            selector,
+                            Instant::now(),
+                        )?;
+                    if let Some(winner_slot) = settled_winner {
+                        let win_team = roster
+                            .iter()
+                            .find_map(|&(s, t)| (s == winner_slot).then_some(t))
+                            .unwrap_or(0);
+                        let mut next = r.model.clone();
+                        next.end(round)?;
+                        let rank_payload = hc_packets
+                            .iter()
+                            .find_map(|&(_, op, ref b)| {
+                                (op == wire::f2_result175::RESULT175_OPCODE).then(|| b.clone())
+                            })
+                            .unwrap_or_default();
+                        let returning = packet(
+                            wire::f2_result175::RETURN180_OPCODE,
+                            wire::return180(selector as u8)?,
+                        );
+                        let mut effects =
+                            r.outcome_batches(&next, round, packet(175, rank_payload), returning)?;
+                        let pre_packets: Vec<(String, Reply)> = hc_packets
+                            .into_iter()
+                            .filter(|&(_, op, _)| op != wire::f2_result175::RESULT175_OPCODE)
+                            .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                            .collect();
+                        if !pre_packets.is_empty() {
+                            for peer in Runtime::transport_representatives(next.members.values()) {
+                                let mut pre_batch = Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    pre_packets.clone(),
+                                );
+                                pre_batch.guard = Guard::Outcome(peer.key, round);
+                                effects.insert(0, (peer.key.identity, pre_batch));
+                            }
+                        }
+                        r.publish_outcome(
+                            next,
+                            effects,
+                            Some(crate::four_results::Outcome::Team(win_team)),
+                        )?;
+                        let reward = if member.slot == winner_slot {
+                            crate::hidden_catch::HC_WIN_LUCCI_REWARD
+                        } else {
+                            0
+                        };
+                        return Ok(Observation {
+                            hc_lucci_reward: reward,
+                            ..Observation::default()
+                        });
+                    }
+                    if !hc_packets.is_empty() {
+                        let replies: Vec<(String, Reply)> = hc_packets
+                            .into_iter()
+                            .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                            .collect();
+                        let effects = Runtime::transport_representatives(r.model.members.values())
+                            .into_iter()
+                            .map(|peer| {
+                                (
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        0,
+                                        replies.clone(),
+                                    ),
+                                )
+                            })
+                            .collect();
+                        let next = r.model.clone();
+                        r.publish(next, effects)?;
+                    }
+                    return Ok(Observation::default());
+                }
+                wire::hidden_catch::HC_C2S_HINT_231 => {
+                    let Phase::Armed { round } = r.model.phase else {
+                        return Ok(Observation::default());
+                    };
+                    let hc_packets = r
+                        .model
+                        .hidden_catch
+                        .as_mut()
+                        .expect("hc")
+                        .on_hint_231(member.slot, body)?;
+                    if !hc_packets.is_empty() {
+                        let replies: Vec<(String, Reply)> = hc_packets
+                            .into_iter()
+                            .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                            .collect();
+                        let effects = Runtime::transport_representatives(r.model.members.values())
+                            .into_iter()
+                            .map(|peer| {
+                                (
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        0,
+                                        replies.clone(),
+                                    ),
+                                )
+                            })
+                            .collect();
+                        let next = r.model.clone();
+                        r.publish(next, effects)?;
+                    }
+                    return Ok(Observation::default());
+                }
+                wire::hidden_catch::HC_C2S_RETURN_ROOM_248 => {
+                    let mut next = r.model.clone();
+                    let hc_packets = next
+                        .hidden_catch
+                        .as_mut()
+                        .expect("hc")
+                        .on_return_room_248(body, selector)?;
+                    if let Phase::Ending { round, .. } = next.phase {
+                        let keys: Vec<_> = next.members.values().map(|m| m.key).collect();
+                        for k in keys {
+                            let _ = next.refreshed(k, round);
+                        }
+                    }
+                    let mut replies: Vec<(String, Reply)> = hc_packets
+                        .into_iter()
+                        .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                        .collect();
+                    let mut slots: Vec<_> = next.members.values().collect();
+                    slots.sort_unstable_by_key(|m| m.slot);
+                    for (i, m) in slots.into_iter().enumerate() {
+                        replies.push((format!("refresh110-{i}"), r.slot(m, next.host)?));
+                    }
+                    let effects = Runtime::transport_representatives(next.members.values())
+                        .into_iter()
+                        .map(|peer| {
+                            (
+                                peer.key.identity,
+                                Runtime::member_batch(peer.key, None, 0, replies.clone()),
+                            )
+                        })
+                        .collect();
+                    r.publish(next, effects)?;
+                    return Ok(Observation::default());
+                }
+                _ => {
+                    let hc_packets = r
+                        .model
+                        .hidden_catch
+                        .as_mut()
+                        .expect("hc")
+                        .on_waiting_packet(opcode, body)?;
+                    if !hc_packets.is_empty() {
+                        let replies: Vec<(String, Reply)> = hc_packets
+                            .into_iter()
+                            .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                            .collect();
+                        let effects = Runtime::transport_representatives(r.model.members.values())
+                            .into_iter()
+                            .map(|peer| {
+                                (
+                                    peer.key.identity,
+                                    Runtime::member_batch(peer.key, None, 0, replies.clone()),
+                                )
+                            })
+                            .collect();
+                        let next = r.model.clone();
+                        r.publish(next, effects)?;
+                    }
+                    return Ok(Observation::default());
+                }
+            }
+        }
         if r.model.handles_f2_inround(opcode) {
             let member = r.member(self.identity, self.connection)?;
-            r.model.observe_f2_inround(member.key, opcode, body)?;
+            let Phase::Armed { round } = r.model.phase else {
+                return Ok(Observation::default());
+            };
+            let mut next = r.model.clone();
+            let (live_packets, live_winner) =
+                next.observe_f2_inround_live(member.key, opcode, body)?;
+            let mut live_effects = Vec::new();
+            if !live_packets.is_empty() {
+                let replies: Vec<(String, Reply)> = live_packets
+                    .into_iter()
+                    .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                    .collect();
+                for peer in Runtime::transport_representatives(next.members.values()) {
+                    live_effects.push((
+                        peer.key.identity,
+                        Runtime::member_batch(peer.key, Some(round), 0, replies.clone()),
+                    ));
+                }
+            }
+            // Only auto-settle live rooms (`maps.is_some()` or Captain `219`) so non-catalog
+            // operator F2 unit probes continue to wait for explicit `operator_f2` commands!
+            let allow_auto_settle =
+                r.maps.is_some() || opcode == wire::f2_special::CaptainEvent219::OPCODE;
+            if allow_auto_settle && let Some(winner) = live_winner {
+                if next.f2_special_mode().is_some()
+                    && let Some(seq) = next.f2_special_next_sequence()
+                {
+                    let result = next.settle_f2_special_mode(round, seq, winner, r.selector)?;
+                    let rank175_body = if r.maps.is_some() {
+                        let roster = next
+                            .participants
+                            .values()
+                            .map(|p| (p.member.slot, p.member.team))
+                            .collect::<Vec<_>>();
+                        wire::rank175_players(&roster, winner)?
+                    } else {
+                        result.rank175
+                    };
+                    let mut effects = live_effects;
+                    effects.extend(r.outcome_batches(
+                        &next,
+                        round,
+                        packet(wire::f2_result175::RESULT175_OPCODE, rank175_body),
+                        packet(wire::f2_result175::RETURN180_OPCODE, result.return180),
+                    )?);
+                    r.publish_outcome(
+                        next,
+                        effects,
+                        Some(crate::four_results::Outcome::Team(winner)),
+                    )?;
+                    return Ok(Observation::default());
+                }
+                if opcode == wire::f2_special::CaptainEvent219::OPCODE {
+                    let roster = next
+                        .participants
+                        .values()
+                        .map(|p| (p.member.slot, p.member.team))
+                        .collect::<Vec<_>>();
+                    let rank = packet(175, wire::rank175_players(&roster, winner)?);
+                    let returning =
+                        packet(180, crate::four_results::return_body(r.selector as u8)?);
+                    next.end(round)?;
+                    let mut effects = live_effects;
+                    effects.extend(r.outcome_batches(&next, round, rank, returning)?);
+                    r.publish_outcome(
+                        next,
+                        effects,
+                        Some(crate::four_results::Outcome::Team(winner)),
+                    )?;
+                    return Ok(Observation::default());
+                }
+            }
+            r.publish(next, live_effects)?;
             return Ok(Observation::default());
         }
         if r.model
@@ -3918,11 +4406,21 @@ impl Session {
                     .and_then(|p| p.characters.as_ref())
                     .ok_or_else(|| err("unsupported observed79 profile/body"))?;
                 let selected = read_uint(&[*selected], Width::U8).map_err(io::Error::other)? as u8;
-                if r.rules.allow_class_c_characters
+                if (r.rules.allow_class_c_characters
                     && member.character.is_some_and(|key| {
                         catalog.get(key).is_ok()
                             && crate::characters::class_c_loading79_matches(key, selected)
-                    })
+                    }))
+                    || (r.room_mode() == Some(12)
+                        && member.character.is_some_and(|key| {
+                            catalog.get(key).is_ok()
+                                && (u16::from(selected) == key
+                                    || selected == 0
+                                    || selected
+                                        == (wire::f2_special::captain_character_for_base(key)
+                                            & 0xFF)
+                                            as u8)
+                        }))
                 {
                     if selected == 0
                         && next.round_generation() > 0
@@ -3972,6 +4470,16 @@ impl Session {
                     }
                     next.waiting.mode = mode;
                     next.waiting.password = request.password;
+                    if let Some(m) = mode
+                        && wire::hidden_catch::is_hidden_catch_room_mode(m)
+                    {
+                        let (diff, theme) = wire::hidden_catch::create81_hidden_catch_params(body)?;
+                        next.hidden_catch = Some(HiddenCatchRoomState::new(m, diff, theme));
+                        next.set_allow_coop_single_team_start(true);
+                    }
+                    if mode == Some(33) {
+                        next.set_allow_coop_single_team_start(true);
+                    }
                     if let Some(catalog) = r.maps.as_ref()
                         && let Some(chosen) = match mode {
                             Some(14) => catalog.choices.iter().position(|c| c.code == 774),
@@ -3981,10 +4489,23 @@ impl Session {
                                 .position(|c| c.code == 307)
                                 .or_else(|| catalog.choices.iter().position(|c| c.code == 1126)),
                             Some(16) => catalog.choices.iter().position(|c| c.code == 501),
+                            Some(33) => catalog
+                                .choices
+                                .iter()
+                                .position(|c| c.code == 288)
+                                .or_else(|| catalog.choices.iter().position(|c| c.code == 501)),
+                            Some(28 | 29 | 31) => catalog
+                                .choices
+                                .iter()
+                                .position(|c| c.code == 399)
+                                .or_else(|| catalog.choices.iter().position(|c| c.code == 384)),
                             _ => None,
                         }
                     {
                         next.terrain = catalog.choices[chosen].terrain.clone();
+                        if matches!(mode, Some(28 | 29 | 31)) {
+                            next.waiting.random_map = false;
+                        }
                         map_choice = Some((chosen, r.map_revision.saturating_add(1)));
                     }
                     let effective_title = if request.title.is_empty() {
@@ -4091,11 +4612,20 @@ impl Session {
                     other => other,
                 };
                 let reply = if let Some(mode) = projected_mode {
-                    let payload = if opcode == 81 {
+                    let mut payload = if opcode == 81 {
                         wire::create86_room_mode(&reply.payload, mode)?
                     } else {
                         wire::join87_room_mode(&reply.payload, mode)?
                     };
+                    if let Some(hc) = &next.hidden_catch
+                        && wire::hidden_catch::is_hidden_catch_room_mode(mode)
+                    {
+                        payload = if opcode == 81 {
+                            wire::hidden_catch::create86_hidden_catch(&payload, hc.meta)?
+                        } else {
+                            wire::hidden_catch::join87_hidden_catch(&payload, hc.meta)?
+                        };
+                    }
                     Reply { payload, ..reply }
                 } else {
                     reply
@@ -4474,6 +5004,13 @@ impl Session {
                 } else {
                     let team = if next.free_multi_team {
                         wire::local_team97_extended(body, 1)?.1
+                    } else if next.player_round() {
+                        match wire::local_team97_extended(body, 1)?.1 {
+                            t @ (0 | 1 | 3 | 5 | 6 | 7) => t,
+                            2 => 1,
+                            4 => 3,
+                            _ => wire::team97(body)?,
+                        }
                     } else {
                         wire::team97(body)?
                     };
@@ -4566,10 +5103,15 @@ impl Session {
                     ));
                 }
             }
-            104 => {
+            104 | 244 | 246 | 249
+                if opcode == 104 || is_hidden_catch_start_trigger(r.room_mode(), opcode) =>
+            {
                 let m = r.member(self.identity, self.connection)?;
-                if !(20..=8192).contains(&body.len()) {
+                if opcode == 104 && !(20..=8192).contains(&body.len()) {
                     return Err(err("unsupported Start104 envelope"));
+                }
+                if opcode != 104 && body.len() > 256 {
+                    return Err(err("unsupported HiddenCatch start envelope"));
                 }
                 if let Err(reason) = r.check_start_dispatch(r.selector) {
                     return Ok(Observation {
@@ -4625,25 +5167,42 @@ impl Session {
                         });
                     }
                     let spawns = r.player_spawns(&next)?;
-                    let players = next
-                        .members
-                        .values()
-                        .map(|member| {
-                            let character = member
-                                .character
-                                .ok_or_else(|| err("missing chosen character"))?;
-                            catalog.get(character)?;
-                            Ok(wire::StartPlayer {
-                                slot: member.slot,
-                                spawn: spawns[&member.slot],
-                                character,
-                                team: member.team,
+                    let captain_slots = (r.room_mode() == Some(12))
+                        .then(|| next.captain_slots_for_current_roster());
+                    let players =
+                        next.members
+                            .values()
+                            .map(|member| {
+                                let base_character = member
+                                    .character
+                                    .ok_or_else(|| err("missing chosen character"))?;
+                                catalog.get(base_character)?;
+                                let character = if captain_slots.as_ref().is_some_and(|caps| {
+                                    caps.get(&member.team) == Some(&member.slot)
+                                }) {
+                                    wire::f2_special::captain_character_for_base(base_character)
+                                } else {
+                                    base_character
+                                };
+                                Ok(wire::StartPlayer {
+                                    slot: member.slot,
+                                    spawn: spawns[&member.slot],
+                                    character,
+                                    team: member.team,
+                                })
                             })
-                        })
-                        .collect::<io::Result<Vec<_>>>()?;
+                            .collect::<io::Result<Vec<_>>>()?;
                     let template = r.body(Template::Start121);
+                    let map_is_superfighter = wire::start121_map(template)
+                        .is_ok_and(|(_, name)| name.starts_with(b"SuperFighter"));
                     let projected;
-                    let start_mode = if solo {
+                    let start_mode = if map_is_superfighter
+                        && !r
+                            .wire_room_mode()
+                            .is_some_and(wire::is_superfighter_start121_mode)
+                    {
+                        Some(18)
+                    } else if solo {
                         Some(
                             r.wire_room_mode()
                                 .ok_or_else(|| err("missing solo room mode"))?,
@@ -4666,6 +5225,9 @@ impl Session {
                 } else {
                     next.begin(m.key)?
                 };
+                if let Some(hc) = next.hidden_catch.as_mut() {
+                    hc.begin_match(round);
+                }
                 if let Some(first) = next.stage_maps.first()
                     && matches!(r.room_mode(), Some(14 | 22))
                     && wire::start121_map(r.body(Template::Start121))?.0 == first.map_code
@@ -4766,7 +5328,21 @@ impl Session {
                         relay.install(reservation);
                     }
                 }
-                let mut start_payload = if let Some(mode) = r.wire_room_mode() {
+                let effective_wire_mode = {
+                    let map_is_sf = wire::start121_map(r.body(Template::Start121))
+                        .is_ok_and(|(_, name)| name.starts_with(b"SuperFighter"));
+                    if map_is_sf
+                        && r.maps.is_some()
+                        && !r
+                            .wire_room_mode()
+                            .is_some_and(wire::is_superfighter_start121_mode)
+                    {
+                        Some(18)
+                    } else {
+                        r.wire_room_mode()
+                    }
+                };
+                let mut start_payload = if let Some(mode) = effective_wire_mode {
                     let source = player_start
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
@@ -4786,20 +5362,28 @@ impl Session {
                     start_payload = Some(wire::start121_pets(source, &slot_pets)?);
                 }
                 for peer in Runtime::transport_representatives(next.members.values()) {
+                    let mut start_packets = vec![("floor582".into(), r.round_floor_reply()?)];
+                    if let Some(hc) = next.hidden_catch.as_ref() {
+                        let puzzles_body = wire::hidden_catch::encode_puzzle_list_615(&hc.puzzles)?;
+                        start_packets.push((
+                            "hc615-puzzles".into(),
+                            packet(
+                                wire::hidden_catch::HC_S2C_PUZZLE_LIST_615,
+                                puzzles_body.clone(),
+                            ),
+                        ));
+                        start_packets.push((
+                            "hc616-puzzles".into(),
+                            packet(wire::hidden_catch::HC_S2C_MATCH_PUZZLES_616, puzzles_body),
+                        ));
+                    }
+                    start_packets.push((
+                        "start121".into(),
+                        r.reply(Template::Start121, start_payload.clone()),
+                    ));
                     effects.push((
                         peer.key.identity,
-                        Runtime::member_batch(
-                            peer.key,
-                            Some(round),
-                            0,
-                            vec![
-                                ("floor582".into(), r.round_floor_reply()?),
-                                (
-                                    "start121".into(),
-                                    r.reply(Template::Start121, start_payload.clone()),
-                                ),
-                            ],
-                        ),
+                        Runtime::member_batch(peer.key, Some(round), 0, start_packets),
                     ));
                 }
             }
@@ -4850,6 +5434,7 @@ impl Session {
                         loaded_endpoints.push((member, port));
                     }
                     if complete {
+                        let mut f2_live_seed_packets: Vec<(String, Reply)> = Vec::new();
                         if let Some(mode) = r.f2_special_mode_for_map()? {
                             if r.has_f2_runtime() {
                                 return Err(err(
@@ -4857,6 +5442,18 @@ impl Session {
                                 ));
                             }
                             next.arm_f2_special_mode(round, mode)?;
+                            if r.maps.is_some() {
+                                for (lbl, op, b) in
+                                    next.arm_f2_special_live_packets(round, Instant::now())?
+                                {
+                                    f2_live_seed_packets.push((lbl.into(), packet(op, b)));
+                                }
+                            }
+                        }
+                        if r.room_mode() == Some(12) {
+                            for (lbl, op, b) in next.arm_captain_mode(round)? {
+                                f2_live_seed_packets.push((lbl.into(), packet(op, b)));
+                            }
                         }
                         let mut endpoint_rows = Vec::with_capacity(next.round_size());
                         for peer in next.members.values() {
@@ -4905,7 +5502,7 @@ impl Session {
                                 .and_then(|body| wire::start121_map(body).ok());
                             let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
                             let should_spawn = r.maps.is_none()
-                                || matches!(r.room_mode(), Some(14 | 16 | 19 | 22 | 32))
+                                || matches!(r.room_mode(), Some(14 | 16 | 19 | 22 | 32 | 33))
                                 || is_f3_pve_map(map_ref);
                             if !should_spawn {
                                 Vec::new()
@@ -4926,6 +5523,20 @@ impl Session {
                         } else {
                             Vec::new()
                         };
+                        let roster = next
+                            .members
+                            .values()
+                            .map(|m| (m.slot, m.team))
+                            .collect::<Vec<_>>();
+                        let hc_start_replies: Vec<(String, Reply)> =
+                            if let Some(hc) = &mut next.hidden_catch {
+                                hc.try_start_round(&roster, Instant::now())?
+                                    .into_iter()
+                                    .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                                    .collect()
+                            } else {
+                                Vec::new()
+                            };
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             effects.push((
                                 peer.key.identity,
@@ -4941,10 +5552,32 @@ impl Session {
                                 Runtime::member_batch(
                                     peer.key,
                                     Some(round),
-                                    1000,
-                                    vec![("play196".into(), r.reply(Template::Play196, None))],
+                                    if next.hidden_catch.is_some() {
+                                        400
+                                    } else {
+                                        1000
+                                    },
+                                    vec![(
+                                        "play196".into(),
+                                        if next.hidden_catch.is_some() {
+                                            packet(196, wire::hidden_catch::encode_hc_play196()?)
+                                        } else {
+                                            r.reply(Template::Play196, None)
+                                        },
+                                    )],
                                 ),
                             ));
+                            if !hc_start_replies.is_empty() {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        600,
+                                        hc_start_replies.clone(),
+                                    ),
+                                ));
+                            }
                             let mut packets = vec![(
                                 "peer153".into(),
                                 r.reply(
@@ -5014,6 +5647,9 @@ impl Session {
                             }
                             if let Some(reply) = &monhost {
                                 packets.push(("monhost132".into(), reply.clone()));
+                            }
+                            for (label, reply) in &f2_live_seed_packets {
+                                packets.push((label.clone(), reply.clone()));
                             }
                             effects.push((
                                 peer.key.identity,
@@ -5252,16 +5888,32 @@ impl Session {
                 }
                 let code = read_uint(&body[..2], Width::U16).map_err(io::Error::other)? as u16;
                 let index = read_uint(&body[2..], Width::U32).map_err(io::Error::other)? as u32;
-                let chosen = r.maps.as_ref().expect("catalog").select(code, index)?;
-                if !member.setup && matches!(r.room_mode(), Some(14 | 16)) && chosen == 0 {
-                    // CPrepareStage::OnEnter sends its default index-0 map before the 1s
-                    // room setup batch delivers Map117(774/501); preserve the auto-selected
-                    // Monster/Co-op map until setup completes.
+                let catalog = r.maps.as_ref().expect("catalog");
+                let chosen = match catalog.select(code, index) {
+                    Ok(chosen) => chosen,
+                    Err(error) => {
+                        if matches!(r.room_mode(), Some(28 | 29 | 31)) {
+                            catalog
+                                .choices
+                                .iter()
+                                .position(|c| c.code == 399)
+                                .or_else(|| catalog.choices.iter().position(|c| c.code == 384))
+                                .ok_or(error)?
+                        } else {
+                            return Err(error);
+                        }
+                    }
+                };
+                if !member.setup
+                    && (matches!(r.room_mode(), Some(28 | 29 | 31))
+                        || (matches!(r.room_mode(), Some(14 | 16 | 33)) && chosen == 0))
+                {
+                    // CPrepareStage / CHiddenCatchWaitingRoomStage::OnEnter sends an initial
+                    // C->S 96 before the 1s room setup batch delivers Map117; preserve the
+                    // pending setup batch's map_revision so S->C 106 + Map117 + 618/615/634 fire.
                     return Ok(Observation::default());
                 }
-                if next.members.len()
-                    > r.maps.as_ref().expect("catalog").choices[chosen].spawn_count
-                {
+                if next.members.len() > catalog.choices[chosen].spawn_count {
                     return Ok(Observation {
                         map_rejection: Some("roster_exceeds_map_spawns"),
                         ..Observation::default()
@@ -5313,6 +5965,10 @@ impl Session {
             }
             167 => {
                 let member = r.member(self.identity, self.connection)?;
+                if next.hidden_catch.is_some() {
+                    r.publish(next, effects)?;
+                    return Ok(Observation::default());
+                }
                 let measured = if let Some(profile) = &r.managed_round {
                     profile.limits.opaque167.contains(&body.len())
                         // Exact 8-byte envelope also occurs after needle165 in
@@ -5606,12 +6262,47 @@ impl Session {
                         let blast = (!request.remote())
                             .then(|| bombs::explode158(ticket.id).map(|b| packet(158, b)))
                             .transpose()?;
+                        let (b_row, b_col) = request.cell();
+                        let coloring_replies: Vec<(String, Reply)> =
+                            if next.f2_special_mode() == Some(SpecialMode::Coloring) {
+                                next.paint_f2_coloring_blast(
+                                    ticket.round,
+                                    member.team,
+                                    (b_row.min(12)) as u8,
+                                    (b_col.min(14)) as u8,
+                                    request.power(),
+                                )?
+                                .into_iter()
+                                .map(|(lbl, op, b)| (lbl.into(), packet(op, b)))
+                                .collect()
+                            } else {
+                                Vec::new()
+                            };
+                        let ai_s2_defeat205: Option<Reply> = if r.room_mode() == Some(33)
+                            && next.coop_single_team_round_active()
+                            && b_row.abs_diff(4) + b_col.abs_diff(4) <= 6
+                            && next.damage_f3_boss(1, Instant::now())
+                        {
+                            Some(packet(
+                                wire::f3_pve::RemoveSyncObject205::OPCODE,
+                                wire::f3_pve::RemoveSyncObject205::new(1, 0, 0)
+                                    .encode()
+                                    .map_err(io::Error::other)?,
+                            ))
+                        } else {
+                            None
+                        };
                         for peer in Runtime::transport_representatives(next.members.values()) {
+                            let mut immediate_pkts = vec![("bomb159".into(), spawn.clone())];
+                            immediate_pkts.extend(coloring_replies.clone());
+                            if let Some(ref remove205) = ai_s2_defeat205 {
+                                immediate_pkts.push(("boss_defeat205".into(), remove205.clone()));
+                            }
                             let mut immediate = Runtime::member_batch(
                                 peer.key,
                                 Some(ticket.round),
                                 0,
-                                vec![("bomb159".into(), spawn.clone())],
+                                immediate_pkts,
                             );
                             immediate.subject = (!next.player_round()).then_some(member.key);
                             effects.push((peer.key.identity, immediate));
@@ -6135,6 +6826,10 @@ impl Session {
                     return Err(err("report observation size"));
                 }
                 let subtype = read_uint(&body[..1], Width::U8).map_err(io::Error::other)? as u8;
+                if next.hidden_catch.is_some() && matches!(subtype, 0 | 1) {
+                    r.publish(next, effects)?;
+                    return Ok(Observation::default());
+                }
                 if r.rules.item_policy.f1d_vehicles() && subtype == wire::VEHICLE_DISMOUNT_SUBTYPE {
                     let report = wire::vehicle_dismount127(body)?;
                     // emu_choice: p97b also saw a dismount shortly after 175.
@@ -6480,6 +7175,29 @@ impl Session {
                             }
                         }
                         life = Some(decision);
+                        if next.members[&self.identity].life.death.is_some()
+                            && let Some(winner) = next.winner_on_captain_death(m.slot)
+                        {
+                            let roster = next
+                                .participants
+                                .values()
+                                .map(|p| (p.member.slot, p.member.team))
+                                .collect::<Vec<_>>();
+                            let rank = packet(175, wire::rank175_players(&roster, winner)?);
+                            let returning =
+                                packet(180, crate::four_results::return_body(r.selector as u8)?);
+                            next.end(round)?;
+                            effects.extend(r.outcome_batches(&next, round, rank, returning)?);
+                            r.publish_outcome(
+                                next,
+                                effects,
+                                Some(crate::four_results::Outcome::Team(winner)),
+                            )?;
+                            return Ok(Observation {
+                                life,
+                                ..Observation::default()
+                            });
+                        }
                     }
                 } else {
                     return Err(err("report observation phase"));
@@ -6496,14 +7214,23 @@ impl Session {
             }
             return Err(error);
         }
+        let mut selected_map_info = None;
         if let Some((chosen, revision)) = map_choice {
             let waiting_mode = r.model.waiting.mode;
             r.model.clear_custom_map_solo_start(waiting_mode);
             r.selected_map = chosen;
             r.map_revision = revision;
-            r.floor_catalog = r.maps.as_ref().expect("catalog").choices[chosen]
-                .floor
-                .clone();
+            let (floor, map_info) = {
+                let choice = &r.maps.as_ref().expect("catalog").choices[chosen];
+                let info = choice
+                    .bodies
+                    .get(&Template::Start121)
+                    .and_then(|start_body| wire::start121_map_context(start_body).ok())
+                    .map(|ctx| (choice.code, String::from_utf8_lossy(&ctx.name).into_owned()));
+                (choice.floor.clone(), info)
+            };
+            r.floor_catalog = floor;
+            selected_map_info = map_info;
         }
         for key in new_keys {
             r.last_visits.insert(key.identity, key.visit);
@@ -6545,6 +7272,8 @@ impl Session {
             terrain_notice,
             life,
             f3_monhost,
+            hc_lucci_reward: 0,
+            selected_map_info,
         })
     }
 }

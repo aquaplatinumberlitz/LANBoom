@@ -111,6 +111,46 @@ _FULL_GAME_F3_SPECS = {
     'MonSnowBear07': ('MonSnowBear', 1001, True, '23b2ca6b6f637dee4390f9e310f37c950f968e450044694df0d22b6132ad8077'),
     'MonTurtle01': ('MonTurtle', 1000, True, '6f6ed87d7aed9845fec4b229af4ccdebfda806d01800b5ae243cdd239b9b481f'),
     'MonWarsBBR': ('MonWarsBBR', 1001, True, '879a90d16ec247b199676582c7c08b3feae14f509baa41de412474d540ce3d95'),
+    'Tutorial01': ('Tutorial', 1000, True, '0339aca5e6d882a2012aad15a36d443156734b909f30f4bf34aec5011b449bd9'),
+    'Fm_AIBtlDesert05': ('Fm_AIBtlDesert', 1001, False, 'fd0ee24700768b6a215e2044f1bd0dc610009d70026e949b2ce3eba011996168'),
+    'Fm_AIBtlForest24': ('Fm_AIBtlForest', 1000, False, 'db730b2c79f8bf2457a2077dcecf2859313bfa5a6befd6ccde94f0c34f1a3af2'),
+    'Fm_AIBtlPatrit14': ('Fm_AIBtlPatrit', 1000, False, 'b76892c6c7bc83b8db60a05b26901ee0c54dbc8328acc4f606fd90a933b9a94f'),
+    'Fm_AIBtlTomb22': ('Fm_AIBtlTomb', 1000, False, 'a0ccbf699142cdb56742a0e5430d7062089f27e3a026f87676fc2813de7fdab5'),
+    'HiddenCatchTest00': ('HiddenCatchTest', 1001, False, '0137b8a9c2f9902c806aea8c7d145a4693c4872381f8004ead5056875cc3f605'),
+    'Hdn_Alche_Aqua': ('Hdn_Alche_Aqua', 1001, True, '25c04fd9dfac3a47fed9669848f7653969307b41cb270d73280ecf7f2cb9b7a0'),
+    'Hdn_Alche_Cam': ('Hdn_Alche_Cam', 1001, False, 'c044af989864cf5dc1fb171547db307ebe05eb44ea345f3700681a2140870d60'),
+    'Hdn_Alche_Ceme': ('Hdn_Alche_Ceme', 1001, False, '4c6cfeac057026d49a5c4dbb60240150a4e851fd6ce87c6cb32e6af5cb5391a0'),
+    'Hdn_Alche_Fac': ('Hdn_Alche_Fac', 1001, False, 'b0fc7c1999994a8858b8d718922dbd89130dcac32c85d0262e8865001aa90fd6'),
+    'Hdn_Alche_Rab': ('Hdn_Alche_Rab', 1001, True, 'be816290c9c30be6aa05647e3129d3c2ae32d54b4245748ab20b4d8ab03101f5'),
+    'Hdn_Alice01': ('Hdn_Alice', 1001, False, '81db112e1c797ff25a955929141f007983438906b0d7ed9b3cd04971d862966b'),
+    'Hdn_BlackLucy07': ('Hdn_BlackLucy', 1001, False, '65f06d48ade9c96f5f1d2236f9b6bf2cf72f0d6ec826455fce6555971e142acf'),
+    'Hdn_Caffe01': ('Hdn_Caffe', 1001, False, '04bec5a04385fe58a2e441b94c610770b61785d5b1a8e229ead64ce211ee362d'),
+    'Hdn_Camp17': ('Hdn_Camp', 1000, False, '4ec42830a90ed9e73b114da406054b6d36deedab3bdaaec60f37dd7cf5a0ee5f'),
+    'Hdn_Clover04': ('Hdn_Clover', 1001, True, '68d991826d3cc45a1deb378ad772603f4a15646b35ccf883928ca5e76ac9c387'),
+    'Hdn_DarkCastle01': ('Hdn_DarkCastle', 1001, True, 'b0c78bd2560e8eb7fc849ee78860e2b00458199bbad109f9d462c617147874ae'),
+    'Hdn_Factory22': ('Hdn_Factory', 1000, False, 'ca35e3a400c361a057005cfee0f6063e7446ee4838b94a75cacda699e688b349'),
+    'Hdn_Ice15': ('Hdn_Ice', 1000, False, 'a68e061abe02b4b4e117440f1e7f8a0fdb3f0a8bc9753b71919086be24565863'),
+    'Hdn_Mine01': ('Hdn_Mine', 1000, False, '043d560e5586059ce1188a2946d232adfa87c6e7fc6b71457e3d812fce2ea7d5'),
+    'Hdn_Mine02': ('Hdn_Mine', 1000, False, '7334757fa308abd127b4a10f3e7d1553d13403d635940ce4a269e023ee8784ac'),
+    'Hdn_Ocean25': ('Hdn_Ocean', 1001, False, '60e50f9cbed59515549ada6f526606222606938839d1b4241aef465ae3d17476'),
+    'Hdn_Patrit20': ('Hdn_Patrit', 1001, False, '25d59c051a7f7497d6af1432bbb2dd11d1428ef49fb335712f5309d1940f494d'),
+    'Hdn_Patrit23': ('Hdn_Patrit', 1000, False, '481f26626e4e47cb6a4882ea10bc2ce3617d54ab38d18f121b2b66a7a21c6b5c'),
+    'Hdn_R_Camp08': ('Hdn_R_Camp', 1001, False, 'f6565c86cd86806b2e5067f16a725d07ffc708b1b5904ffdeeee18f7e50437af'),
+    'Hdn_R_Factory07': ('Hdn_R_Factory', 1001, False, '39b2af0eaab7222f186b0a3e0bced08ac346bc728e4519f48407fa5d83c89162'),
+    'Hdn_R_Forest07': ('Hdn_R_Forest', 1001, False, 'f5a9808418bafb6b014d57355437764f5764baa01ba2fbfa5c9479892f6f31d5'),
+    'Hdn_R_Patrit14': ('Hdn_R_Patrit', 1001, False, 'c13e772e0ed62386c0366d2a567ad231c1c661cae1af8f4dd7baf026437a79fe'),
+    'Hdn_R_Village10': ('Hdn_R_Village', 1001, False, 'c6ade4d24abe44e5d2f912e6ffecb2f0374043f799cda6e1fd5f8e292ea5a0e6'),
+    'Hdn_Smash01': ('Hdn_Smash', 1001, False, 'f0928232b19acbed28f4ef701cbd78f072676d75cb16811c5a189e9d73b57db7'),
+    'Hdn_Square01': ('Hdn_Square', 1001, False, '43ccc250ddfb09eddaa7e2df1a02e2fb4520e14b33f254bdea6dad1aa42e18bf'),
+    'Hdn_Tomb02': ('Hdn_Tomb', 1001, False, '7250f88480d5c771396ff9d6f0dd0ebbb4fa9c6e3cf4a6341803f1f22a8129ea'),
+    'Hdn_Village09': ('Hdn_Village', 1001, False, 'ba9d67149d71ad09ba2df4e115f4353fc7d8a84ceea02f48c7035cf7045ca3db'),
+    'Hdn_Wriggle02': ('Hdn_Wriggle', 1001, True, 'bbb931e6582b3943c6e894c4c82667af3451e753f2ab09f98e8e7b0b2d18110e'),
+    'Hidden13': ('Hidden', 1000, True, '4ad382c6c0da77a61f4f5d7727ac1bf123d3bf21fc0b8921c05014a3b53ba6fb'),
+    'Hidden14': ('Hidden', 1000, True, '5665efe157a91092a24996deafdfe614ff6128b2055ad7f1996f3e35c90360e8'),
+    'Hidden15': ('Hidden', 1000, True, '8c93050719e87c04db748ae4291681bd2046092894ebc389668a16b6868a91a7'),
+    'Hidden19': ('Hidden', 1000, True, '56d6b547cb29f58c0bdc63a82c1f9aa35ae7724e5f96d7f1595df672304f4a5c'),
+    'Hidden20': ('Hidden', 1000, True, 'e2a2c0dcc47ff5a7f0f9be2f2777f014a2ac77fa90f79923dac70329531a6f45'),
+    'Hidden21': ('Hidden', 1000, True, 'a239afc7c17a90fccb7ef516c64efe4bb370e7a32508f8887b45a6862026a4f8'),
 }
 FULL_GAME_MAPS = (*_FULL_GAME_F1A_MAPS, *_FULL_GAME_F1E_MAPS, *_FULL_GAME_F2_SPECS, *_FULL_GAME_F3_SPECS)
 ITEMS = {0: 'Item/ItemBomb', 1: 'Item/ItemFire', 2: 'Item/ItemRoller', 3: 'Item/ItemShoe',
@@ -2051,6 +2091,220 @@ def refresh_prebuilt(game, out, *, full_game=False):
         for source in sorted(cache.iterdir()):
             (out / source.name).write_bytes(source.read_bytes())
     return prebuilt(out, full_game=full_game)
+
+
+# Deterministic non-copyrighted geometric HiddenCatch puzzle specifications (381x436 board).
+HIDDEN_CATCH_PUZZLE_SPECS = {
+    'HCPuzzle01': (
+        (0, 322, 129, 36, (255, 70, 90)),
+        (1, 210, 129, 36, (60, 210, 255)),
+        (2, 100, 129, 36, (255, 215, 40)),
+        (3, 100, 270, 36, (110, 240, 120)),
+        (4, 240, 270, 36, (210, 110, 255)),
+    ),
+    'HCPuzzle02': (
+        (0, 322, 129, 36, (255, 130, 50)),
+        (1, 210, 129, 36, (80, 230, 190)),
+        (2, 100, 129, 36, (255, 80, 180)),
+        (3, 100, 270, 36, (90, 170, 255)),
+        (4, 240, 270, 36, (250, 240, 80)),
+    ),
+}
+
+
+def _encode_baseline_jpeg_rgb(width, height, block_rgb_fn):
+    """Build a baseline 4:4:4 RGB/YCbCr JPEG in pure stdlib (for CDataJpg / ijl15.dll)."""
+    # Annex K DC Huffman codes for categories 0..11:
+    dc_bits = bytes((0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0))
+    dc_vals = bytes(range(12))
+    dc_huff = [
+        (0b00, 2), (0b010, 3), (0b011, 3), (0b100, 3), (0b101, 3), (0b110, 3),
+        (0b1110, 4), (0b11110, 5), (0b111110, 6), (0b1111110, 7),
+        (0b11111110, 8), (0b111111110, 9),
+    ]
+    # Minimal AC Huffman table where EOB (0x00) = 1-bit code '0' and 0x01 = '10'
+    ac_bits = bytes((1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    ac_vals = bytes((0x00, 0x01))
+
+    scan = bytearray()
+    bit_buf = 0
+    bit_cnt = 0
+
+    def put_bits(val, nbits):
+        nonlocal bit_buf, bit_cnt
+        bit_buf = (bit_buf << nbits) | (val & ((1 << nbits) - 1))
+        bit_cnt += nbits
+        while bit_cnt >= 8:
+            bit_cnt -= 8
+            b = (bit_buf >> bit_cnt) & 0xFF
+            scan.append(b)
+            if b == 0xFF:
+                scan.append(0x00)
+
+    prev_dc = [0, 0, 0]
+    blocks_x = (width + 7) // 8
+    blocks_y = (height + 7) // 8
+    for by in range(blocks_y):
+        for bx in range(blocks_x):
+            r, g, b = block_rgb_fn(bx * 8, by * 8)
+            y_val = round(0.299 * r + 0.587 * g + 0.114 * b) - 128
+            cb_val = round(128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b) - 128
+            cr_val = round(128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b) - 128
+            for comp_idx, level in enumerate((y_val, cb_val, cr_val)):
+                dc = max(-1023, min(1023, level * 8))
+                diff = dc - prev_dc[comp_idx]
+                prev_dc[comp_idx] = dc
+                mag = abs(diff)
+                cat = mag.bit_length()
+                code, clen = dc_huff[cat]
+                put_bits(code, clen)
+                if cat:
+                    put_bits(diff if diff > 0 else (diff + (1 << cat) - 1), cat)
+                put_bits(0, 1)  # AC EOB (0x00)
+
+    if bit_cnt:
+        put_bits((1 << (8 - bit_cnt)) - 1, 8 - bit_cnt)
+
+    def seg(marker, payload):
+        return b'\xff' + bytes((marker,)) + struct.pack('>H', len(payload) + 2) + payload
+
+    out = bytearray(b'\xff\xd8')
+    out.extend(seg(0xE0, b'JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00'))
+    out.extend(seg(0xDB, b'\x00' + b'\x01' * 64))
+    out.extend(seg(0xDB, b'\x01' + b'\x01' * 64))
+    out.extend(seg(0xC0, struct.pack('>BHHB', 8, height, width, 3) + b'\x01\x11\x00\x02\x11\x01\x03\x11\x01'))
+    out.extend(seg(0xC4, b'\x00' + dc_bits + dc_vals))
+    out.extend(seg(0xC4, b'\x01' + dc_bits + dc_vals))
+    out.extend(seg(0xC4, b'\x10' + ac_bits + ac_vals))
+    out.extend(seg(0xC4, b'\x11' + ac_bits + ac_vals))
+    out.extend(seg(0xDA, b'\x03\x01\x00\x02\x11\x03\x11\x00\x3f\x00'))
+    out.extend(scan)
+    out.extend(b'\xff\xd9')
+    return bytes(out)
+
+
+def _encode_i16_solid_or_striped_bgr(width, height, pixel_fn):
+    """Build a minimal valid CDataI16Alpha v2 24-bit BGR sprite blob without external deps."""
+    color = bytearray(b'\xc0')
+    total = width * height
+    pos = 0
+    while pos < total:
+        y0, x0 = divmod(pos, width)
+        r0, g0, b0 = pixel_fn(x0, y0)
+        bgr0 = bytes((b0, g0, r0))
+        run = 1
+        while run < 63 and pos + run < total:
+            yn, xn = divmod(pos + run, width)
+            if pixel_fn(xn, yn) != (r0, g0, b0):
+                break
+            run += 1
+        if run >= 2:
+            color.append(0x40 | run)
+            color.extend(bgr0)
+        else:
+            color.append(1)
+            color.extend(bgr0)
+        pos += run
+    header = struct.pack('<4I', 1, 2, 1, 0)
+    sizes = struct.pack('<2I', height, width)
+    frame = struct.pack('<12I', 0, 0, 0xFFFFFFFF, 0, 0, 0, width, height, width, height, 0, 0)
+    return header + sizes + frame + struct.pack('<I', len(color)) + bytes(color)
+
+
+def _encrypt_pack_idx(plain, key=0x05B201FC):
+    count, tail = divmod(len(plain), 4)
+    words = struct.unpack_from(f'<{count}I', plain)
+    cipher = [words[0] ^ key] + [words[i] ^ words[i - 1] for i in range(1, count)] if count else []
+    out = bytearray(struct.pack(f'<{count}I', *cipher))
+    last = words[-1] if words else key
+    for i in range(tail):
+        out.append(plain[4 * count + i] ^ ((last >> (8 * i)) & 0xFF))
+    return bytes(out)
+
+
+def _build_procedural_hiddencatch_entries(pak_name='HCPuzzle01'):
+    spots = HIDDEN_CATCH_PUZZLE_SPECS.get(pak_name, HIDDEN_CATCH_PUZZLE_SPECS['HCPuzzle01'])
+
+    def base_block_rgb(x, y):
+        if x < 8 or x >= 368 or y < 8 or y >= 424:
+            return (42, 98, 172)
+        if 180 <= x < 196 or 208 <= y < 224:
+            return (150, 198, 236)
+        band = (x // 32 + y // 32) % 2
+        return (222, 240, 254) if band == 0 else (192, 224, 248)
+
+    entries = [(f'{pak_name}/Base', _encode_baseline_jpeg_rgb(381, 436, base_block_rgb))]
+    for diff_id, _cx, _cy, _rad, (cr, cg, cb) in spots:
+        def badge_px(x, y, c=(cr, cg, cb)):
+            if x < 3 or x >= 29 or y < 3 or y >= 29:
+                return (25, 35, 55)
+            return c
+        entries.append((f'{pak_name}/Wrong_{diff_id:02d}', _encode_i16_solid_or_striped_bgr(32, 32, badge_px)))
+    entries.sort(key=lambda item: item[0].lower())
+    return spots, entries
+
+
+def write_procedural_hiddencatch_pack(ndadata_dir, pak_name='HCPuzzle01'):
+    """Write a non-copyrighted geometric ndadata/<pak_name>.{pak,idx,idd} pack for HiddenCatch."""
+    spots, entries = _build_procedural_hiddencatch_entries(pak_name)
+    out_dir = Path(ndadata_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    idd = bytearray()
+    idx_plain = bytearray(struct.pack('<3I', 0, 15, len(entries)))
+    for name, blob in entries:
+        nb = name.encode('ascii')
+        idx_plain.extend(struct.pack('<i', len(nb)))
+        idx_plain.extend(nb)
+        idx_plain.extend(struct.pack('<4I', len(idd), len(blob), 0, 0))
+        idd.extend(blob)
+
+    (out_dir / f'{pak_name}.pak').write_bytes(b'PAK\x00')
+    (out_dir / f'{pak_name}.idd').write_bytes(idd)
+    (out_dir / f'{pak_name}.idx').write_bytes(_encrypt_pack_idx(idx_plain))
+    return spots
+
+
+def inject_procedural_hiddencatch_into_pack(idx_path, idd_path, pak_names=('HCPuzzle01', 'HCPuzzle02')):
+    """Append procedural HiddenCatch entries into a scratch FxHiddenCatch.{idx,idd} copy."""
+    idx_file = Path(idx_path)
+    idd_file = Path(idd_path)
+    raw_idx = idx_file.read_bytes()
+    orig_key = struct.unpack_from('<I', raw_idx, 0)[0]
+    plain = decrypt_idx(raw_idx)
+    first, ver, count = struct.unpack_from('<3I', plain, 0)
+    if first != 0:
+        raise ValueError('expected v15 pack index header')
+    off = 12
+    records = {}
+    for _ in range(count):
+        nlen = struct.unpack_from('<i', plain, off)[0]
+        off += 4
+        nb = bytes(plain[off:off + nlen])
+        off += nlen
+        f4 = struct.unpack_from('<4I', plain, off)
+        off += 16
+        records[nb.lower()] = (nb, f4)
+
+    idd_size = idd_file.stat().st_size
+    extra_idd = bytearray()
+    for pak_name in pak_names:
+        _spots, entries = _build_procedural_hiddencatch_entries(pak_name)
+        for name, blob in entries:
+            nb = name.encode('ascii')
+            records[nb.lower()] = (nb, (idd_size + len(extra_idd), len(blob), 0, 0))
+            extra_idd.extend(blob)
+
+    sorted_recs = [records[k] for k in sorted(records)]
+    new_plain = bytearray(struct.pack('<3I', 0, ver, len(sorted_recs)))
+    for nb, f4 in sorted_recs:
+        new_plain.extend(struct.pack('<i', len(nb)))
+        new_plain.extend(nb)
+        new_plain.extend(struct.pack('<4I', *f4))
+
+    with idd_file.open('ab') as handle:
+        handle.write(extra_idd)
+    idx_file.write_bytes(_encrypt_pack_idx(new_plain, key=orig_key))
 
 
 def main():

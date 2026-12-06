@@ -219,6 +219,8 @@ pub struct Room {
     pub(crate) coop_victory: Option<std::time::Instant>,
     enable_f2_special_mode_authority: bool,
     f2_special: Option<f2_special::F2SpecialRound>,
+    captain_round: Option<f2_special::CaptainRound>,
+    pub(crate) hidden_catch: Option<crate::hidden_catch::HiddenCatchRoomState>,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
@@ -257,6 +259,8 @@ impl Default for Room {
             coop_victory: None,
             enable_f2_special_mode_authority: false,
             f2_special: None,
+            captain_round: None,
+            hidden_catch: None,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
@@ -526,6 +530,7 @@ impl Room {
         self.enable_f2_special_mode_authority = enabled;
         if !enabled {
             self.f2_special = None;
+            self.captain_round = None;
         }
     }
     pub fn enable_f2_special_mode_authority(&self) -> bool {
@@ -804,7 +809,11 @@ impl Room {
                 key,
                 slot,
                 team: if self.player_round() {
-                    0
+                    if self.hidden_catch.is_some() && slot % 2 == 1 {
+                        5
+                    } else {
+                        0
+                    }
                 } else {
                     self.fixed_teams[usize::from(slot)]
                 },
@@ -962,6 +971,7 @@ impl Room {
         self.bombs.finish();
         self.participants.clear();
         self.f2_special = None;
+        self.captain_round = None;
         if let Some(terrain) = &mut self.terrain {
             terrain.finish();
         }
@@ -1149,6 +1159,7 @@ impl Room {
         }
         if self.phase == Phase::Idle {
             self.f2_special = None;
+            self.captain_round = None;
         }
         Ok(round)
     }
@@ -1269,6 +1280,7 @@ impl Room {
         if refreshed.len() == self.members.len() {
             self.aborted = Some((round, self.members.values().map(|m| m.key).collect()));
             self.f2_special = None;
+            self.captain_round = None;
             self.phase = Phase::Idle;
         }
         Ok(())

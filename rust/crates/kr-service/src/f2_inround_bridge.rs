@@ -26,6 +26,14 @@ pub enum SpecialMode {
     Hamster,
     Rabbit,
     SuperFighter,
+    Bula,
+    Baseball,
+    Kart,
+    PopcadeA,
+    PopcadeB,
+    PopcadeC,
+    Wriggle,
+    Zzolman,
 }
 
 impl SpecialMode {
@@ -44,6 +52,14 @@ impl SpecialMode {
             "Hamster" => Ok(Self::Hamster),
             "Rabbit" => Ok(Self::Rabbit),
             "SuperFighter" => Ok(Self::SuperFighter),
+            "Bula" => Ok(Self::Bula),
+            "Baseball" => Ok(Self::Baseball),
+            "Kart" => Ok(Self::Kart),
+            "PopcadeA" => Ok(Self::PopcadeA),
+            "PopcadeB" => Ok(Self::PopcadeB),
+            "PopcadeC" => Ok(Self::PopcadeC),
+            "Wriggle" => Ok(Self::Wriggle),
+            "Zzolman" => Ok(Self::Zzolman),
             _ => Err(BridgeError::InvalidMode),
         }
     }
@@ -54,9 +70,11 @@ impl SpecialMode {
             Self::RescueEt | Self::Gumiho => 357,
             Self::Cahero | Self::SuperFighter => 659,
             Self::Coloring => 351,
-            Self::Capong => 353,
+            Self::Capong | Self::Baseball | Self::Kart => 353,
             Self::Clover | Self::Hamster | Self::Rabbit => 182,
             Self::SnowyFields => 229,
+            Self::Bula => 208,
+            Self::PopcadeA | Self::PopcadeB | Self::PopcadeC | Self::Wriggle | Self::Zzolman => 186,
         }
     }
 
@@ -70,7 +88,7 @@ impl SpecialMode {
                     | EventKind::ScoreDelta
                     | EventKind::End
             ),
-            Self::RescueEt => matches!(
+            Self::RescueEt | Self::Bula => matches!(
                 event,
                 EventKind::Tick | EventKind::Rescue | EventKind::ScoreDelta | EventKind::End
             ),
@@ -84,7 +102,7 @@ impl SpecialMode {
                 event,
                 EventKind::Tick | EventKind::TileOwnership | EventKind::ScoreDelta | EventKind::End
             ),
-            Self::Capong => matches!(
+            Self::Capong | Self::Baseball | Self::Kart => matches!(
                 event,
                 EventKind::Tick | EventKind::Ball | EventKind::ScoreDelta | EventKind::End
             ),
@@ -92,7 +110,12 @@ impl SpecialMode {
             | Self::SnowyFields
             | Self::Hamster
             | Self::Rabbit
-            | Self::SuperFighter => {
+            | Self::SuperFighter
+            | Self::PopcadeA
+            | Self::PopcadeB
+            | Self::PopcadeC
+            | Self::Wriggle
+            | Self::Zzolman => {
                 matches!(
                     event,
                     EventKind::Tick | EventKind::ScoreDelta | EventKind::End
@@ -317,6 +340,10 @@ impl F2InRoundBridge {
             frames.push(self.end_frame(self.state.ended.flatten()));
         }
         Ok(frames)
+    }
+
+    pub const fn next_sequence(&self) -> u64 {
+        self.last_sequence.saturating_add(1)
     }
 
     pub fn score(&self, team: u8) -> u32 {

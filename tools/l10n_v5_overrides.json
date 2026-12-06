@@ -4267,7 +4267,9 @@
     "HC_PrepareStage_NoItem": "Tắt đồ",
     "HC_SingleThemeChange_Desc1": "Chủ đề",
     "HiddenCatch_CompetitionMode": "Thi đấu",
-    "HiddenCatch_NormalMode": "Thường"
+    "HiddenCatch_NormalMode": "Thường",
+    "ChannelMoveMode4": "Soi ảnh",
+    "LobbyFishing_CatchFishMsg": "Cỡ %s\nCâu được: %s"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8442,7 +8444,9 @@
     "HC_PrepareStage_NoItem": "No Item",
     "HC_SingleThemeChange_Desc1": "Theme",
     "HiddenCatch_CompetitionMode": "Versus",
-    "HiddenCatch_NormalMode": "Normal"
+    "HiddenCatch_NormalMode": "Normal",
+    "ChannelMoveMode4": "Diff Find",
+    "LobbyFishing_CatchFishMsg": "Size %s\nCaught: %s"
   },
   "exe_literal_rows": [
     {

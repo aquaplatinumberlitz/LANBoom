@@ -708,16 +708,44 @@ async fn stream(
         return Ok(());
     }
     let mut first = first;
+    let mut pre65_rebind = false;
+    if first.opcode == 5 && resources.player_full_game_mode && first.payload_len() == 9 {
+        resources.lobby.lock().await.take();
+        let (moved_player, target_idx) = {
+            let mut owner = resources.owner.lock().await;
+            let driver = owner
+                .as_mut()
+                .ok_or_else(|| io::Error::other("native hot channel owner absent"))?;
+            let pid = driver.authorities().first().map(|a| a.player().player_id);
+            let idx = driver
+                .redirect_hot_channel_select(&mut send, first.body(), 43)
+                .await?;
+            (pid, idx)
+        };
+        if let (Some(live), Some(pid)) = (&live, moved_player) {
+            live.hub.evict_primary_for_channel_move(pid).await;
+        }
+        let _ = resources.events.try_send(serde_json::json!({
+            "event": "native_tls_channel_switched",
+            "sub_idx": target_idx,
+            "via": "stream5",
+            "stream_id": id,
+        }));
+        let mut extra = [0u8; 1];
+        let _ = tokio::time::timeout(Duration::from_secs(3), recv.read(&mut extra)).await;
+        return Ok(());
+    }
     if first.opcode == 65 {
-        let Ok(_pre65) = kr_wire::kr00967::f4_shop_mypage::ChannelMovePre65::decode(first.body())
-        else {
+        if !resources.player_full_game_mode
+            && kr_wire::kr00967::f4_shop_mypage::ChannelMovePre65::decode(first.body()).is_err()
+        {
             return Err(native_failure(
                 io::Error::other("native channel move pre65 shape"),
                 "native_first_opcode",
                 Some(65),
                 None,
             ));
-        };
+        }
         let ack_body = kr_wire::kr00967::f4_shop_mypage::ChannelMovePreAck63 { ok: true }
             .encode()
             .map_err(io::Error::other)?;
@@ -732,7 +760,7 @@ async fn stream(
         }));
         loop {
             match tokio::time::timeout(
-                Duration::from_secs(30),
+                Duration::from_secs(15),
                 native::read(&mut recv, &mut sequence),
             )
             .await
@@ -754,13 +782,51 @@ async fn stream(
                 Ok(Ok(next_input)) if next_input.opcode == 66 => {
                     continue;
                 }
+                Ok(Ok(next_input)) if next_input.opcode == 5 && next_input.payload_len() == 9 => {
+                    resources.lobby.lock().await.take();
+                    let (moved_player, target_idx) = {
+                        let mut owner = resources.owner.lock().await;
+                        let driver = owner
+                            .as_mut()
+                            .ok_or_else(|| io::Error::other("native hot channel owner absent"))?;
+                        let pid = driver.authorities().first().map(|a| a.player().player_id);
+                        let idx = driver
+                            .redirect_hot_channel_select(&mut send, next_input.body(), 46)
+                            .await?;
+                        (pid, idx)
+                    };
+                    if let (Some(live), Some(pid)) = (&live, moved_player) {
+                        live.hub.evict_primary_for_channel_move(pid).await;
+                    }
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_channel_switched",
+                        "sub_idx": target_idx,
+                        "via": "pre65_5",
+                        "stream_id": id,
+                    }));
+                    let mut extra = [0u8; 1];
+                    let _ =
+                        tokio::time::timeout(Duration::from_secs(3), recv.read(&mut extra)).await;
+                    return Ok(());
+                }
                 Ok(Ok(next_input)) if next_input.opcode == 6 => {
                     resources.lobby.lock().await.take();
                     let moved_player = {
                         let mut owner_guard = resources.owner.lock().await;
                         if let Some(driver) = owner_guard.as_mut() {
                             let pid = driver.authorities().first().map(|a| a.player().player_id);
-                            let _ = driver.prepare_channel_move();
+                            if resources.player_full_game_mode {
+                                let target_idx =
+                                    driver.prepare_hot_channel_rebind(next_input.body())?;
+                                let _ = resources.events.try_send(serde_json::json!({
+                                    "event": "native_tls_channel_switched",
+                                    "sub_idx": target_idx,
+                                    "via": "pre65",
+                                    "stream_id": id,
+                                }));
+                            } else {
+                                let _ = driver.prepare_hot_channel_rebind(next_input.body());
+                            }
                             pid
                         } else {
                             None
@@ -770,14 +836,17 @@ async fn stream(
                         live.hub.evict_primary_for_channel_move(pid).await;
                     }
                     first = next_input;
+                    pre65_rebind = resources.player_full_game_mode;
                     break;
                 }
+                Ok(Ok(_)) if resources.player_full_game_mode => continue,
                 Ok(Ok(_)) => return Ok(()),
             }
         }
     }
     let mut lane = match first.opcode {
         1 | 62 => Lane::login(id)?,
+        6 if pre65_rebind => Lane::channel_after_pre65(id)?,
         6 => Lane::channel(id)?,
         66 => return Ok(()),
         _ => {
@@ -802,6 +871,7 @@ async fn stream(
     let mut stage_exit_103_sent = false;
     let mut room = room::State::default();
     let mut primary: Option<live_fullgame::Primary> = None;
+    let mut lobby_fishing = crate::plaza_fishing::PlazaFishingState::default();
     let mut clock = tokio::time::interval(Duration::from_millis(100));
     let mut last = (None, None);
     let result = async {
@@ -812,7 +882,8 @@ async fn stream(
                 // Retain this read future across ticks so fragmented native
                 // headers are never lost by cancellation and a fresh read.
                 let probe = resources.enable_b4_live_probe;
-                let player_mode = resources.player_full_game_mode && lane.in_lobby();
+                let full_game = resources.player_full_game_mode;
+                let player_mode = full_game && lane.in_lobby();
                 let live_limits = live.as_ref().filter(|_| lane.in_lobby());
                 let read = native::read_with_payload_limit(&mut recv, &mut sequence, move |opcode| {
                     if let Some(limit) = live_limits.and_then(|live| live.hub.body_limit(opcode)) {
@@ -821,7 +892,7 @@ async fn stream(
                         B4ProbeFamily::for_opcode(opcode)
                             .map(B4ProbeFamily::body_limit)
                             .or(player_mode.then_some(4096))
-                    } else if player_mode {
+                    } else if player_mode || (full_game && matches!(opcode, 691 | 692)) {
                         Some(if opcode == 268 { 65_536 } else { 4096 })
                     } else {
                         None
@@ -832,6 +903,16 @@ async fn stream(
                     tokio::select! {
                         input = &mut read => {
                             match input {
+                                Err(e) if lane.is_closing_after_channel_move()
+                                    && matches!(
+                                        e.kind(),
+                                        io::ErrorKind::UnexpectedEof
+                                            | io::ErrorKind::ConnectionReset
+                                            | io::ErrorKind::NotConnected
+                                    ) =>
+                                {
+                                    return Ok(());
+                                }
                                 Err(e) if e.kind() == io::ErrorKind::NotConnected
                                     && transport.close_reason().as_ref().is_some_and(peer_closed_normally) =>
                                 {
@@ -849,6 +930,19 @@ async fn stream(
                             let driver = owner.as_mut().ok_or_else(|| io::Error::other("native owner absent"))?;
                             room.poll(driver, &mut lane, &mut send, &resources, id).await
                                 .map_err(|error| room_poll_stream(error, id))?;
+                            if lobby_fishing.is_active() {
+                                for (op, body) in lobby_fishing.poll_timer(Instant::now())? {
+                                    driver.lobby_reply(&mut lane, &mut send, op, &body).await?;
+                                    if op == kr_wire::kr00967::f2_special::FISHING_EVT_OPCODE
+                                        && body.len() == 5
+                                    {
+                                        let _ = resources.events.try_send(serde_json::json!({
+                                            "event": "native_tls_plaza_fishing_bite_651",
+                                            "stream_id": id,
+                                        }));
+                                    }
+                                }
+                            }
                         }
                         delivery = async { primary.as_mut().expect("registered primary").recv().await }, if primary.is_some() => {
                             let delivery = delivery?;
@@ -881,6 +975,191 @@ async fn stream(
                 .as_mut()
                 .ok_or_else(|| io::Error::other("native owner absent"))?;
             let opcode = input.opcode;
+            if lane.is_closing_after_channel_move() && resources.player_full_game_mode {
+                continue;
+            }
+            if opcode == 44
+                && room::f2_special::consume_lua_trigger_44(input.body(), &resources).is_ok()
+            {
+                driver.inspect().await?;
+                continue;
+            }
+            if opcode == 5
+                && resources.player_full_game_mode
+                && lane.in_lobby()
+                && !room.in_room()
+                && input.payload_len() == 9
+            {
+                let moved_player = driver.authorities().first().map(|a| a.player().player_id);
+                if let Some(p) = primary.take() {
+                    p.close().await;
+                }
+                if let (Some(live), Some(pid)) = (&live, moved_player) {
+                    live.hub.evict_primary_for_channel_move(pid).await;
+                }
+                *resources.lobby.lock().await = None;
+                let target_idx = driver
+                    .switch_channel_from_lobby(&mut lane, &mut send, input.body())
+                    .await?;
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_channel_switched",
+                    "sub_idx": target_idx,
+                    "stream_id": id,
+                }));
+                continue;
+            }
+            if resources.player_full_game_mode
+                && lane.in_lobby()
+                && !room.in_room()
+                && matches!(
+                    opcode,
+                    12 | 65 | 66 | 647 | 648 | 650 | 652 | 653 | 654 | 655 | 664
+                )
+            {
+                driver.inspect().await?;
+                if opcode == 12 {
+                    let is_leave_move = input
+                        .body()
+                        .get(..4)
+                        .and_then(|b| kr_wire::read_uint(b, kr_wire::Width::U32).ok())
+                        == Some(2);
+                    if !is_leave_move
+                        && let Some(lobby_tmpl) = resources.templates.lobby.as_ref()
+                    {
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                14,
+                                &lobby_tmpl.channel_list.clone(),
+                            )
+                            .await?;
+                        if let Ok(status16) =
+                            kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                        {
+                            driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
+                        }
+                    }
+                    // Unblock `0x12D8820` (`[0x54EAE0() + 0x4E] = 1` via `S->C 273`) at the head of
+                    // `[CChannelMgr + 0x14C]` and set `[CPlayerMgr + ack_684] = 1` (`S->C 684`) so
+                    // `0x12D2E40` -> `0xD4DF30` immediately sends `C->S 5` on this lobby stream!
+                    if let Ok(sync273) = kr_wire::kr00967::f2_special::encode_lobby_quest_sync273()
+                    {
+                        driver.lobby_reply(&mut lane, &mut send, 273, &sync273).await?;
+                    }
+                    driver.lobby_reply(&mut lane, &mut send, 684, &[]).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_channel_move_12_replied",
+                        "stream_id": id,
+                        "is_leave_move": is_leave_move,
+                    }));
+                    continue;
+                }
+                if opcode == 65 {
+                    let ack_body =
+                        kr_wire::write_uint(1, kr_wire::Width::U8).map_err(io::Error::other)?;
+                    driver.lobby_reply(&mut lane, &mut send, 63, &ack_body).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_channel_move_65_acked",
+                        "stream_id": id,
+                    }));
+                    continue;
+                }
+                if matches!(opcode, 66 | 650 | 652 | 653 | 654 | 655) {
+                    continue;
+                }
+                if opcode == 648 {
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_lobby_square_loaded",
+                        "stream_id": id,
+                    }));
+                    continue;
+                }
+                if opcode == 647 {
+                    if driver.selected_channel_idx() == 1
+                        && let Some(auth) = driver.authorities().first()
+                    {
+                        let player = auth.player();
+                        let name_bytes =
+                            kr_wire::kr00967::text949x::encode_name(&player.display_name)
+                                .unwrap_or_else(|_| b"Player1".to_vec());
+                        let profile =
+                            kr_wire::kr00967::PlazaBlob::from_user_simple_info(&name_bytes, 1)?;
+                        let actor = kr_wire::kr00967::PlazaActor {
+                            square_slot: 1,
+                            player_id: player.wire_id,
+                            profile,
+                            character: 0,
+                            character_variant: 0,
+                            x: 820,
+                            y: 340,
+                            actor_state: 0,
+                            accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
+                            extra: kr_wire::kr00967::PlazaBlob::from_inner(&[0])?,
+                            lookup_key: u64::from(player.wire_id),
+                            extensions: Vec::new(),
+                        };
+                        let actors_body = kr_wire::kr00967::PlazaActors(vec![actor]).encode()?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::PlazaActors::OPCODE,
+                                &actors_body,
+                            )
+                            .await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_lobby_square_actors_496_sent",
+                            "stream_id": id,
+                        }));
+                        if let Ok(sync273) =
+                            kr_wire::kr00967::f2_special::encode_lobby_quest_sync273()
+                        {
+                            driver.lobby_reply(&mut lane, &mut send, 273, &sync273).await?;
+                        }
+                    } else {
+                        let stage_20 = kr_wire::kr00967::PlazaStage::Square.encode()?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::PlazaStage::OPCODE,
+                                &stage_20,
+                            )
+                            .await?;
+                        let defaults78 =
+                            kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?;
+                        driver.lobby_reply(&mut lane, &mut send, 78, &defaults78).await?;
+                    }
+                    continue;
+                }
+                if opcode == 664 {
+                    let outcome = lobby_fishing.on_request_664(input.body(), Instant::now())?;
+                    for (op, body) in &outcome.replies {
+                        driver.lobby_reply(&mut lane, &mut send, *op, body).await?;
+                    }
+                    if outcome.fish_caught
+                        && let Some(auth) = driver.authorities().first()
+                    {
+                        credit_system_lucci_reward(
+                            &resources,
+                            auth.player().player_id,
+                            outcome.lucci_earned,
+                            "plaza_fishing_catch",
+                        )
+                        .await?;
+                        emit_lucci_135(driver, &mut lane, &mut send, &resources, "plaza_fishing")
+                            .await?;
+                    }
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_plaza_fishing_664",
+                        "fish_caught": outcome.fish_caught,
+                        "lucci_earned": outcome.lucci_earned,
+                        "stream_id": id,
+                    }));
+                    continue;
+                }
+            }
             if let Some(live) = &live
                 && lane.in_lobby()
                 && matches!(opcode, 81 | 82)
@@ -1894,9 +2173,11 @@ async fn stream(
                 }
                 continue;
             }
-            if opcode == 67 {
+            if opcode == 67 || (resources.player_full_game_mode && matches!(opcode, 691 | 692)) {
                 if lane.in_lobby() && resources.player_full_game_mode {
-                    if kr_wire::read_uint(input.body(), kr_wire::Width::U16).is_err() {
+                    if opcode == 67
+                        && kr_wire::read_uint(input.body(), kr_wire::Width::U16).is_err()
+                    {
                         return Err(io::Error::other("native lobby refresh 67 shape"));
                     }
                     driver.inspect().await?;
@@ -1921,10 +2202,29 @@ async fn stream(
                         .await?;
                         room.set_last_lobby_users(refreshed_users);
                         room.admitted(&catalog, driver, &resources)?;
+                        if driver.selected_channel_idx() == 1 || matches!(opcode, 691 | 692) {
+                            let map495 = kr_wire::kr00967::f2_special::encode_lobby_square_map495(
+                                0,
+                                "LobbySquare01",
+                                "Square",
+                                0,
+                            )?;
+                            driver
+                                .lobby_reply(
+                                    &mut lane,
+                                    &mut send,
+                                    kr_wire::kr00967::f2_special::LOBBY_SQUARE_MAP_OPCODE,
+                                    &map495,
+                                )
+                                .await?;
+                            let defaults78 = kr_wire::write_uint(0, kr_wire::Width::U32)
+                                .map_err(io::Error::other)?;
+                            driver.lobby_reply(&mut lane, &mut send, 78, &defaults78).await?;
+                        }
                     }
                     continue;
                 }
-                if !input.lobby_ready() {
+                if opcode == 67 && !input.lobby_ready() {
                     return Err(io::Error::other("native lobby request shape"));
                 }
                 let mut lobby = resources.lobby.lock().await;
@@ -1974,11 +2274,62 @@ async fn stream(
                     }
                 }
                 if resources.player_full_game_mode {
+                    if resources.allow_f4_shop_521_746 {
+                        maybe_emit_f4_sys_item_51(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &mut f4_sys_item_51_sent,
+                        )
+                        .await?;
+                        sync_f4_owned_inventory_313(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            "lobby_enter",
+                        )
+                        .await?;
+                    }
+                    if driver.selected_channel_idx() == 1 || matches!(opcode, 691 | 692) {
+                        let map495 = kr_wire::kr00967::f2_special::encode_lobby_square_map495(
+                            0,
+                            "LobbySquare01",
+                            "Square",
+                            0,
+                        )?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::f2_special::LOBBY_SQUARE_MAP_OPCODE,
+                                &map495,
+                            )
+                            .await?;
+                        let defaults78 = kr_wire::write_uint(0, kr_wire::Width::U32)
+                            .map_err(io::Error::other)?;
+                        driver.lobby_reply(&mut lane, &mut send, 78, &defaults78).await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_lobby_square_495_sent",
+                            "via_opcode": opcode,
+                            "stream_id": id,
+                        }));
+                    }
                     session_map_bookmarks = load_player_map_bookmarks(driver, &resources);
                     if !session_map_bookmarks.is_empty() {
                         let body336 =
                             kr_wire::kr00967::encode_map_bookmarks336(&session_map_bookmarks)?;
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
+                    }
+                    if let Ok(status16) =
+                        kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                    {
+                        driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
+                    }
+                    if let Ok(sync273) = kr_wire::kr00967::f2_special::encode_lobby_quest_sync273()
+                    {
+                        driver.lobby_reply(&mut lane, &mut send, 273, &sync273).await?;
                     }
                 }
                 let initial_users = emit_b4_lobby_user_list_69(
@@ -2068,7 +2419,12 @@ async fn stream(
                     let lobby = hub.register_local(driver.authorities())?;
                     *resources.lobby.lock().await = Some(lobby);
                 }
-                if let Some(hub) = &resources.authenticated {
+                if let Some(hub) = &resources.authenticated
+                    && !driver
+                        .authorities()
+                        .iter()
+                        .all(|owner| hub.connected_local(&owner.relay_authority()))
+                {
                     // Only the authenticated channel roster can receive UDP
                     // capabilities, on a separate server TLS stream.
                     let offers = driver.authorities().iter().map(|owner| {
@@ -2621,6 +2977,36 @@ pub(super) async fn emit_lucci_135(
     Ok(())
 }
 
+pub(super) async fn credit_system_lucci_reward(
+    resources: &Resources,
+    player_id: i64,
+    amount: u64,
+    reason: &'static str,
+) -> io::Result<()> {
+    if amount == 0 {
+        return Ok(());
+    }
+    let Some(db_path) = resources.database.as_ref().cloned() else {
+        return Ok(());
+    };
+    let delta = i64::try_from(amount).unwrap_or(i64::MAX);
+    tokio::task::spawn_blocking(move || {
+        let key = crate::admin_ops::random_idempotency_key("reward")
+            .map_err(|e| io::Error::other(format!("reward key: {e:?}")))?;
+        let admin = crate::accounts::Admin {
+            actor: "system:game_reward",
+            reason,
+        };
+        crate::admin_ops::with_live_store(&db_path, |store| {
+            store.admin_grant_lucci(&admin, player_id, delta, &key, None)
+        })
+        .map(|_| ())
+        .map_err(|e| io::Error::other(format!("reward grant: {e:?}")))
+    })
+    .await
+    .map_err(io::Error::other)?
+}
+
 /// Build the minimal S→C 20 payload with every KR 00967 guard and empty `D8CA80` list.
 pub fn minimal_f4_shop20_payload(remain_lucci: u32) -> io::Result<Vec<u8>> {
     encode_f4_shop20_payload(remain_lucci, [0; 2], &[])
@@ -3057,6 +3443,27 @@ pub(super) async fn build_f4_inventory_224_payload(
             (610_004, 2, records.iter().any(|r| r.a == 610_004)),
             (610_005, 2, records.iter().any(|r| r.a == 610_005)),
             (151_419, 2, records.iter().any(|r| r.a == 151_419)),
+            (
+                kr_wire::kr00967::f2_special::FISHING_BASIC_ROD_SYS_ID,
+                1,
+                records
+                    .iter()
+                    .any(|r| r.a == kr_wire::kr00967::f2_special::FISHING_BASIC_ROD_SYS_ID),
+            ),
+            (
+                kr_wire::kr00967::f2_special::FISHING_PASTE_BAIT_SYS_ID,
+                200,
+                records
+                    .iter()
+                    .any(|r| r.a == kr_wire::kr00967::f2_special::FISHING_PASTE_BAIT_SYS_ID),
+            ),
+            (
+                kr_wire::kr00967::hidden_catch::HC_COIN_SYS_ID,
+                50,
+                records
+                    .iter()
+                    .any(|r| r.a == kr_wire::kr00967::hidden_catch::HC_COIN_SYS_ID),
+            ),
         ] {
             if !skip {
                 let equip_slot = if equipped_pet_sys_id == Some(sys_id) {
