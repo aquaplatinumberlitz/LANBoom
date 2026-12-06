@@ -4259,7 +4259,15 @@
     "fx:CustomMap/CustomTileList:Desc#3887": "Bạn bố trí căn cứ sao cho đội nào cũng dễ thủ nha! Đứng đủ lâu trên ô chiếm\nđóng của đội kia là thắng! Xài phím mũi tên để tới mọi chỗ trên bản đồ lớn.",
     "fx:CustomMap/CustomTileList:Desc#3889": "Bản đồ dài theo chiều ngang, bạn cứ trang trí theo ý thích nha. Dùng phím mũi\ntên để di chuyển trên map lớn. Nhấn nút bộ lọc để chọn chủ đề!",
     "fx:CustomMap/CustomTileList:Desc#3891": "Bạn cứ trang trí bản đồ Thoát phòng theo ý thích nha! Qua hết các phòng, tới\nphòng cuối là thắng! Xài phím mũi tên để tới mọi chỗ trên bản đồ lớn.",
-    "fx:CustomMap/CustomTileList:Desc#3893": "Bản đồ này rộng dữ lắm, bạn tha hồ trang trí! Xài phím mũi tên để tới mọi chỗ\ntrên bản đồ lớn. Bấm nút hình bộ lọc để chọn khối theo chủ đề!"
+    "fx:CustomMap/CustomTileList:Desc#3893": "Bản đồ này rộng dữ lắm, bạn tha hồ trang trí! Xài phím mũi tên để tới mọi chỗ\ntrên bản đồ lớn. Bấm nút hình bộ lọc để chọn khối theo chủ đề!",
+    "HC_PrepareStage_Stage": "Màn",
+    "HC_PrepareStage_Single": "Cá nhân",
+    "HC_PrepareStage_Team": "Đấu đội",
+    "HC_PrepareStage_Item": "Có đồ",
+    "HC_PrepareStage_NoItem": "Tắt đồ",
+    "HC_SingleThemeChange_Desc1": "Chủ đề",
+    "HiddenCatch_CompetitionMode": "Thi đấu",
+    "HiddenCatch_NormalMode": "Thường"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8426,7 +8434,15 @@
     "fx:CustomMap/CustomTileList:Desc#3887": "Build a base each team can defend! Stand on the other team's capture tile long\nenough to win. Use the arrow keys to get around large maps.",
     "fx:CustomMap/CustomTileList:Desc#3889": "Wide map. Decorate it however you like! Use the arrow keys to get around\nlarge maps. Click the filter button to pick blocks from other themes.",
     "fx:CustomMap/CustomTileList:Desc#3891": "Make this escape room your own! Go through every room and reach the last\none to win. Use the arrow keys to get around large maps.",
-    "fx:CustomMap/CustomTileList:Desc#3893": "Extra-large map. Decorate it however you like! Use the arrow keys to get\naround large maps. Click the filter button to pick blocks from other themes."
+    "fx:CustomMap/CustomTileList:Desc#3893": "Extra-large map. Decorate it however you like! Use the arrow keys to get\naround large maps. Click the filter button to pick blocks from other themes.",
+    "HC_PrepareStage_Stage": "Stage",
+    "HC_PrepareStage_Single": "Solo",
+    "HC_PrepareStage_Team": "Team",
+    "HC_PrepareStage_Item": "Items",
+    "HC_PrepareStage_NoItem": "No Item",
+    "HC_SingleThemeChange_Desc1": "Theme",
+    "HiddenCatch_CompetitionMode": "Versus",
+    "HiddenCatch_NormalMode": "Normal"
   },
   "exe_literal_rows": [
     {

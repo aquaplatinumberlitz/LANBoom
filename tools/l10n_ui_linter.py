@@ -360,10 +360,18 @@ UI_BOX_LIMITS = {
     'FxDesktop:Quest/cNovice:25': 102,
     'FxDesktop:Quest/cPCRoomGift:28': 102,
     'q:ZombieHuman_QuestName0': 102,
-    # HiddenCatch MakeRoom difficulty option checkboxes
+    # HiddenCatch MakeRoom & PrepareStage checkbox labels (<= 48px before checkbox)
     'HiddenCatch_DifficultyOptionEasy': 48,
     'HiddenCatch_DifficultyOptionNormal': 48,
     'HiddenCatch_DifficultyOptionHard': 48,
+    'HC_PrepareStage_Stage': 48,
+    'HC_PrepareStage_Single': 48,
+    'HC_PrepareStage_Team': 48,
+    'HC_PrepareStage_Item': 48,
+    'HC_PrepareStage_NoItem': 48,
+    'HC_SingleThemeChange_Desc1': 48,
+    'HiddenCatch_CompetitionMode': 66,
+    'HiddenCatch_NormalMode': 66,
     # CCFesta Waiting Room narrow map-info panel (<= 115px)
     'CCFesta_LastGrade': 115,
     'CCFesta_MaxGradePoint': 115,
