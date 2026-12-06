@@ -341,7 +341,39 @@ def render_result_atlas(original, size, cells, labels, font_at_size):
     return atlas
 
 
-def render_images(polish, art, kr, vn, scratch, idf, i16):
+def overlay_v9_sprites(v9_sprites_dir, scratch, images):
+    if v9_sprites_dir is None or not v9_sprites_dir.is_dir():
+        return
+    for lang in LANGS:
+        v9_src = v9_sprites_dir / lang
+        if not v9_src.is_dir():
+            continue
+        dst_root = scratch / f'image-dir-{lang}'
+        v9_entries = {
+            image_entry(f.relative_to(v9_src))
+            for f in v9_src.rglob('*')
+            if f.is_file() and image_entry(f.relative_to(v9_src)) is not None
+        }
+        for entry_rel in v9_entries:
+            prior_dir = dst_root / entry_rel
+            if prior_dir.is_dir():
+                shutil.rmtree(prior_dir)
+            prior_jpg = dst_root / f'{entry_rel}.jpg'
+            if prior_jpg.is_file():
+                prior_jpg.unlink()
+        v9_count = 0
+        for f in sorted(v9_src.rglob('*')):
+            if not f.is_file() or image_entry(f.relative_to(v9_src)) is None:
+                continue
+            dest = dst_root / f.relative_to(v9_src)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, dest)
+            v9_count += 1
+        images[lang]['v9_overlaid_files'] = v9_count
+        images[lang]['custom_keys'] |= {tuple(e.split('/', 1)) for e in v9_entries}
+
+
+def render_images(polish, art, kr, vn, scratch, idf, i16, v9_sprites_dir=None):
     from PIL import ImageFont
 
     render = scratch / 'art'
@@ -407,6 +439,7 @@ art.fix_vi_background(vn, out)
         images[lang]['custom_keys'] = {
             tuple(e.split('/', 1)) for e in (overlaid_entries | art_entries)
         }
+    overlay_v9_sprites(v9_sprites_dir, scratch, images)
     return images
 
 
@@ -1515,7 +1548,7 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
                 guide_png_sha256={key: row['sha256'] for key, row in build['guide_images'].items()})
 
 
-def build(out, local, kr, polish, art, vn, scratch_root=None):
+def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None):
     out = out.resolve()
     runs = (local / 'runs').resolve(strict=True)
     if out.parent != runs or out.exists():
@@ -1564,7 +1597,9 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
                     cmap[ek] = ev[lang]
             cat_lookup[lang] = cmap
         print('Ghép lớp sprite dự phòng và ảnh bàn giao', flush=True)
-        images = render_images(polish, art, kr, vn, scratch, idf, i16)
+        if v9_sprites_dir is None and (runs / 'p508-v9-sprites').is_dir():
+            v9_sprites_dir = runs / 'p508-v9-sprites'
+        images = render_images(polish, art, kr, vn, scratch, idf, i16, v9_sprites_dir=v9_sprites_dir)
         custom_entries = {lang: images[lang].pop('custom_keys') for lang in LANGS}
         images_review = prepare_images_review(polish / 'l10n/images_review.csv', scratch,
                                               custom_entries=custom_entries)
@@ -1631,7 +1666,7 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload')
-        summary = dict(schema='kre-pha-d-e10-l10n-pack-v8', task='p505', source='emu_choice',
+        summary = dict(schema='kre-pha-d-e10-l10n-pack-v9', task='p508', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,
@@ -1657,6 +1692,7 @@ def main():
     parser.add_argument('--out', type=Path)
     parser.add_argument('--scratch', type=Path, help='Thư mục tạm tùy chọn để dựng pack')
     parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
+    parser.add_argument('--v9-sprites', type=Path, help='Thư mục sprite studio v9 tùy chọn (vi/en)')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
@@ -1669,7 +1705,8 @@ def main():
     try:
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
                         args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
-                        boom / 'clients/vn-116', scratch_root=args.scratch)
+                        boom / 'clients/vn-116', scratch_root=args.scratch,
+                        v9_sprites_dir=args.v9_sprites)
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])
         parser.exit(1, f'{label}: mã thoát {error.returncode}\n'

@@ -1,6 +1,6 @@
 {
   "schema": "kre-l10n-v8-overrides-v1",
-  "description": "Zero-defect VI + EN localization overrides, pixel-width fits, word wraps, extra keys, and exe literals for pha-d-l10n-pack-v8 (p505)",
+  "description": "Zero-defect VI + EN localization overrides, pixel-width fits, word wraps, extra keys, and exe literals for pha-d-l10n-pack-v9 (p508)",
   "vi": {
     "AIBattleSay_GamaMonIn_10_0": "Nghe tiếng Gamma, ta choáng hết cả đầu…@_@!",
     "AIBattleSay_GamaMonIn_11_0": "Nghe tiếng Gamma, ta choáng hết cả đầu…@_@!",

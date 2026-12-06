@@ -417,6 +417,29 @@ class ResultAtlasTests(unittest.TestCase):
         good_notice = pack.read_json(pack.TOOLS / 'l10n_v5_overrides.json')['vi']['CI_ViewNotice']
         self.assertEqual(pack.ui_linter.simulate_char_wrap_midword(good_notice, w_ci), [])
 
+    def test_overlay_v9_sprites_replaces_prior_entries_and_updates_custom_keys(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            for lang in ('vi', 'en'):
+                old_dir = root / f'image-dir-{lang}' / 'FxStage/Lobby/SuperF2_bt'
+                old_dir.mkdir(parents=True)
+                (old_dir / '0.png').write_bytes(b'old0')
+                (old_dir / '9.png').write_bytes(b'stale9')
+                v9_dir = root / 'v9' / lang / 'FxStage/Lobby/SuperF2_bt'
+                v9_dir.mkdir(parents=True)
+                (v9_dir / '0.png').write_bytes(b'new0')
+                (v9_dir / '1.png').write_bytes(b'new1')
+                (root / 'v9' / lang / 'notes.json').write_text('{}', encoding='utf-8')
+            images = {'vi': {'custom_keys': set()}, 'en': {'custom_keys': set()}}
+            pack.overlay_v9_sprites(root / 'v9', root, images)
+            for lang in ('vi', 'en'):
+                dst = root / f'image-dir-{lang}' / 'FxStage/Lobby/SuperF2_bt'
+                self.assertEqual((dst / '0.png').read_bytes(), b'new0')
+                self.assertEqual((dst / '1.png').read_bytes(), b'new1')
+                self.assertFalse((dst / '9.png').exists())
+                self.assertEqual(images[lang]['v9_overlaid_files'], 2)
+                self.assertIn(('FxStage', 'Lobby/SuperF2_bt'), images[lang]['custom_keys'])
+
 
 if __name__ == '__main__':
     unittest.main()
