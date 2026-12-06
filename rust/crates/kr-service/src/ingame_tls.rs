@@ -275,6 +275,7 @@ struct ShopProbeCounts {
     shop_505_count: u8,
     shop_581_count: u8,
     shop_followup_count: u8,
+    game_option_flags: u32,
 }
 
 impl ShopProbeCounts {
@@ -363,6 +364,7 @@ impl ShopProbeCounts {
             | 758
             | 769..=771
             | 775
+            | 776
             | 777 => (&mut self.shop_followup_count, body.len() <= 4096, 64),
             _ => return Ok(None),
         };
@@ -2006,6 +2008,40 @@ async fn stream(
                                     "event": "native_tls_f4_shop_followup_observed",
                                     "opcode": opcode,
                                     "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
+                            776 if resources.player_full_game_mode => {
+                                let flags = {
+                                    let mut guard = resources.shop_probe_counts.lock().map_err(
+                                        |_| io::Error::other("native F4 shop probe budget unavailable"),
+                                    )?;
+                                    if let Some(raw) = body.get(..4) {
+                                        guard.game_option_flags =
+                                            u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+                                    }
+                                    guard.game_option_flags
+                                };
+                                serde_json::json!({
+                                    "event": "native_tls_game_options_776_saved",
+                                    "flags": flags,
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
+                            777 if resources.player_full_game_mode => {
+                                let flags = resources
+                                    .shop_probe_counts
+                                    .lock()
+                                    .map_err(|_| {
+                                        io::Error::other("native F4 shop probe budget unavailable")
+                                    })?
+                                    .game_option_flags;
+                                let reply = flags.to_le_bytes();
+                                driver.lobby_reply(&mut lane, &mut send, 746, &reply).await?;
+                                serde_json::json!({
+                                    "event": "native_tls_game_options_746_emitted",
+                                    "flags": flags,
                                     "count": count,
                                 })
                             }
@@ -5472,8 +5508,7 @@ async fn emit_peer_user_profile_response(
             .as_deref()
             .and_then(|p| kr_wire::kr00967::text949x::encode_name(p).ok())
             .unwrap_or_default();
-        let channel_name = kr_wire::kr00967::text949x::encode_name("Kênh 1")
-            .unwrap_or_else(|_| b"Kenh 1".to_vec());
+        let channel_name = b"01".to_vec();
         encode_peer_user_info_70_ext(
             &PeerUserInfo70 {
                 name,

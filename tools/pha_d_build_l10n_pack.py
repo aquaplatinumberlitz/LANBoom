@@ -1439,6 +1439,32 @@ def compatible_exe(source, lang, shared):
         raise ValueError('C4-PLAZA-ASSETS: ánh xạ PE không khớp')
     replace_exe_bytes(image, 0xd2aab8, 'c780cc67000001000000', 'c780cc67000000000000',
                       'C4-PLAZA-ASSETS')
+    # WDA-LSTRCATA: CWDAAgent::UnpackPak (0x013B54E0..0x013B5A0E) calls IAT slot
+    # 0x016EA174 (kernel32.dll!lstrcatA) to build ".idx"/".idd"/".pak" paths, which
+    # build_wine_copy.py left pointing to .repair ud2 trap 0x022617B8. Place an
+    # inline 45-byte Win32 stdcall lstrcatA stub in .m8wait + 0x20 and redirect IAT.
+    m8wait, = [sec for sec in pe.sections if sec.Name.rstrip(b'\0') == b'.m8wait']
+    lstrcat_stub = bytes.fromhex(
+        '57568b7c240c89fa8b74241085ff741685f67412803f00740347ebf8'
+        '8a068807464784c075f689d05e5fc20800'
+    )
+    stub_rel = 0x20
+    if m8wait.Misc_VirtualSize > stub_rel or stub_rel + len(lstrcat_stub) > m8wait.SizeOfRawData:
+        raise ValueError('WDA-LSTRCATA: không đủ vùng trống trong .m8wait')
+    stub_file_off = m8wait.PointerToRawData + stub_rel
+    if image[stub_file_off:stub_file_off + len(lstrcat_stub)] != bytes(len(lstrcat_stub)):
+        raise ValueError('WDA-LSTRCATA: vùng .m8wait + 0x20 không rỗng')
+    image[stub_file_off:stub_file_off + len(lstrcat_stub)] = lstrcat_stub
+    vsize_off = m8wait.get_field_absolute_offset('Misc_VirtualSize')
+    image[vsize_off:vsize_off + 4] = struct.pack('<I', stub_rel + len(lstrcat_stub))
+    iat_off = pe.get_offset_from_rva(0x016EA174 - pe.OPTIONAL_HEADER.ImageBase)
+    replace_exe_bytes(
+        image,
+        iat_off,
+        'b8172602',
+        struct.pack('<I', pe.OPTIONAL_HEADER.ImageBase + m8wait.VirtualAddress + stub_rel).hex(),
+        'WDA-LSTRCATA',
+    )
     char_off = pe.FILE_HEADER.get_field_absolute_offset('Characteristics')
     replace_exe_bytes(image, char_off, '0301', '2301', 'R47-LAA')
     return bytes(image), receipt['result_sha256']

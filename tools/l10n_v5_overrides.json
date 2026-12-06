@@ -280,7 +280,11 @@
     "MPProfileSlot09": "Hạng",
     "MPProfileSlot_UserPage02": "TL thắng",
     "MPText03": "Cấp",
+    "MagicMarket_ProductionToolTip": "Chế",
+    "MagicMarket_ResolutionToolTip": "Tách",
+    "MagicMarket_SynthesisToolTip": "Ghép",
     "MagicMarket_TabMake": "Chế tạo",
+    "MagicMarket_TabResolution": "Phân giải",
     "MagicMarket_TabSynthesis": "Tổng hợp",
     "MapPlayer": "Số người",
     "MonS2Sand05Bossdefault14": "Sao! Hết hồn chưa? hihi",
@@ -4269,7 +4273,10 @@
     "HiddenCatch_CompetitionMode": "Thi đấu",
     "HiddenCatch_NormalMode": "Thường",
     "ChannelMoveMode4": "Soi ảnh",
-    "LobbyFishing_CatchFishMsg": "Cỡ %s\nCâu được: %s"
+    "LobbyFishing_CatchFishMsg": "Cỡ %s\nCâu được: %s",
+    "PreGrade": " Cấp",
+    "OptionDlgSpch": "Bong bóng chat",
+    "OptionDlgAvata": "Đánh dấu NV"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -4586,7 +4593,13 @@
     "MPProfileSlot09": "Grade",
     "MPProfileSlot_UserPage02": "Win Rate",
     "MagicMarket_ProductionRewardItemDesc": "%1$s: %2$s",
+    "MagicMarket_ProductionToolTip": "Craft",
     "MagicMarket_RemainCount": "%d",
+    "MagicMarket_ResolutionToolTip": "Split",
+    "MagicMarket_SynthesisToolTip": "Fuse",
+    "MagicMarket_TabMake": "Craft",
+    "MagicMarket_TabResolution": "Break Down",
+    "MagicMarket_TabSynthesis": "Combine",
     "MapPlayer": "Players",
     "MonSnowBear12default01": "...",
     "MonSnowBear27default01": "...",
@@ -5444,7 +5457,7 @@
     "UXCAJJang_Rank": "Rank",
     "UXCAJJang_Top100": "Top 100",
     "UXMatching_AutoStart": "Auto",
-    "UXMatching_CAJJangGuideTitileBalloon": "Balloon Tier",
+    "UXMatching_CAJJangGuideTitileBalloon": "Balloon",
     "UXMatching_CAJJangGuideTitilePoint": "Point Tier",
     "UXMatching_CAJJangMyPage_Desc": "BnB Champ S2: Apr 25 - May 29, 2019",
     "UXMatching_CAJJangMyPage_JJangPointText": "Points",
@@ -8446,7 +8459,13 @@
     "HiddenCatch_CompetitionMode": "Versus",
     "HiddenCatch_NormalMode": "Normal",
     "ChannelMoveMode4": "Diff Find",
-    "LobbyFishing_CatchFishMsg": "Size %s\nCaught: %s"
+    "LobbyFishing_CatchFishMsg": "Size %s\nCaught: %s",
+    "CreateDlgGameTypeFlagHunt": "Boss Hunt",
+    "CoupleDate": "Together for %d days~",
+    "FxDesktop:Quest/cNovice:304": "During the Beginner Quest,",
+    "PreGrade": " Rank",
+    "OptionDlgSpch": "Speech Bubble",
+    "OptionDlgAvata": "Mark My Char"
   },
   "exe_literal_rows": [
     {
@@ -9540,8 +9559,8 @@
       "en": "Points"
     },
     "MPProfileSlot_Star": {
-      "vi": "Sao",
-      "en": "Stars"
+      "vi": " Sao",
+      "en": " Stars"
     },
     "MagicBox_ExistMagicBook": {
       "vi": "Bạn đã có Sách phép này rồi.",
@@ -26918,6 +26937,78 @@
     "MarbleCoinWantTryAgainChina06": {
       "vi": "Chọn thêm một con gấu Gomgom còn lại nha!\r\n(Đổi gấu: lấy 6 con mới)",
       "en": "Pick another of the remaining Gomgom!\r\n(Get New Gomgom brings in 6 fresh picks.)"
+    },
+    "OptionDlgTabEnv": {
+      "vi": "Cộng đồng",
+      "en": "Social"
+    },
+    "OptionDlgTabGraphic": {
+      "vi": "Đồ họa",
+      "en": "Graphics"
+    },
+    "OptionDlgTeamColor": {
+      "vi": "Màu theo đội",
+      "en": "Team Colors"
+    },
+    "OptionShoutOn": {
+      "vi": "Hiện loa kênh",
+      "en": "Show Shout"
+    },
+    "OptionBombSound": {
+      "vi": "Tiếng nổ bóng",
+      "en": "Pop Sound"
+    },
+    "OptionDlgNeat": {
+      "vi": "Gọn",
+      "en": "Clean"
+    },
+    "OptionDlgFancy": {
+      "vi": "Đầy đủ",
+      "en": "Rich"
+    },
+    "OptionDlgGradeIconType": {
+      "vi": "Kiểu huy hiệu",
+      "en": "Badge Style"
+    },
+    "OptionDlgGradeIconType_0": {
+      "vi": "Cấp độ",
+      "en": "Level"
+    },
+    "OptionDlgGradeIconType_1": {
+      "vi": "Bậc hạng",
+      "en": "Tier"
+    },
+    "OptionDlgGradeIconType_2": {
+      "vi": "Cao thủ",
+      "en": "Champ"
+    },
+    "OptionDlgNickName": {
+      "vi": "Biệt danh",
+      "en": "Nickname"
+    },
+    "OptionDlgOn": {
+      "vi": "Bật",
+      "en": "On"
+    },
+    "OptionDlgOff": {
+      "vi": "Tắt",
+      "en": "Off"
+    },
+    "OptionDlgRejectLucciPresent": {
+      "vi": "Chặn quà Vàng",
+      "en": "Block Lucci"
+    },
+    "OptionDlgUseBuddy": {
+      "vi": "Dùng Bạn bè",
+      "en": "Messenger"
+    },
+    "OptionPetEffectHide": {
+      "vi": "Ẩn hiệu ứng Pet",
+      "en": "Hide Pet FX"
+    },
+    "OptionPCBangSensor": {
+      "vi": "Hiệu ứng PC",
+      "en": "PC FX"
     }
   }
 }
