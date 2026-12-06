@@ -1384,7 +1384,7 @@ def make_mp_stage_main(reader: PackReader, entry: str, lang: str) -> Image.Image
 def make_mp_quest(reader: PackReader, lang: str) -> Image.Image:
     title = 'NHIỆM VỤ' if lang == 'vi' else 'QUESTS'
     im = make_cyan_header_dialog(reader, 'FxDesktop', 'MyInfo/MP_Quest', title,
-                                 wipe_box=(18, 14, 220, 62), sample_x=265, title_pos=(24, 20), max_size=22)
+                                 wipe_box=(18, 14, 220, 68), sample_x=265, title_pos=(24, 20), max_size=22)
     px = im.load()
     # Inside BnB 퀘스트 poster: keep 'BnB' (y=175..205) untouched and tile KR's repeating 'QUEST '
     # dotted blue watermark from y-60 (exact 3x20px vertical watermark period!) onto 퀘스트 (x=145..265, y=206..248)!
@@ -4050,7 +4050,7 @@ def build_v8_additions(reader: PackReader, out_root: Path, lang: str):
     save_v8_i16(reader, out_root, lang, 'FxDesktop', 'Speaker/DlgSpeaker_main',
                 [make_cyan_header_dialog(reader, 'FxDesktop', 'Speaker/DlgSpeaker_main',
                                          'LOA PHÁT THANH' if lang == 'vi' else 'MEGAPHONE',
-                                         wipe_box=(16, 14, 215, 58), sample_x=220, title_pos=(22, 18), max_size=20)])
+                                         wipe_box=(16, 12, 195, 62), sample_x=[145, 150, 155], title_pos=(22, 18), max_size=20)])
     save_v8_i16(reader, out_root, lang, 'FxContents', 'SandBox/DlgSandBox_Recommend_BTThumbnail11',
                 [make_bt_thumbnail11(reader, lang)])
     save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/CP_Result_2p',
@@ -4641,16 +4641,16 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_OriginalMap',
                                            'MAP GỐC' if lang == 'vi' else 'ORIGINAL MAP',
                                            (8, 116), 6, pad_y=(5, 5), max_size=12, min_size=8)])
-        chk_styles = [((14, 46, 112), None, 0)] * 4
+        chk_styles = [((255, 255, 255), (10, 62, 138), 1)] * 4
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ViewBrick_on',
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_ViewBrick_on',
                                            'XEM KHỐI' if lang == 'vi' else 'BRICKS',
-                                           (21, 77), 20, pad_y=(3, 3), max_size=9, min_size=7,
+                                           (22, 78), 78, pad_y=(3, 3), max_size=9, min_size=7,
                                            styles=chk_styles, font_path=FONT_CONDENSED)])
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ViewPoint_On',
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_ViewPoint_On',
                                            'TỌA ĐỘ' if lang == 'vi' else 'COORDS',
-                                           (21, 77), 20, pad_y=(3, 3), max_size=9, min_size=7,
+                                           (22, 78), 78, pad_y=(3, 3), max_size=9, min_size=7,
                                            styles=chk_styles, font_path=FONT_CONDENSED)])
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_Guide', [make_btn_guide(reader, lang)])
         save_i16_imgs(out_root, lang, 'FxContents', 'SandBox/PRE_Bt_Setupmap',

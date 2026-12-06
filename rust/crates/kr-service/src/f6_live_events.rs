@@ -1558,7 +1558,7 @@ function OnShowQuest()
   NumberData.Msg03_Style = 0
   NumberData.Msg03_TextColor = 16765303
   NumberData.Msg03_OutlineColor = 0
-  NumberData.Msg03_PosX = 68
+  NumberData.Msg03_PosX = 59
   NumberData.Msg03_PosY = 339
   StringData.Msg03_Content = "+1,000 V\199lng"
   return 0
@@ -1649,7 +1649,7 @@ function OnShowQuest()
   NumberData.Msg03_Style = 0
   NumberData.Msg03_TextColor = 16765303
   NumberData.Msg03_OutlineColor = 0
-  NumberData.Msg03_PosX = 68
+  NumberData.Msg03_PosX = 59
   NumberData.Msg03_PosY = 339
   StringData.Msg03_Content = "+1,000 Lucci"
   return 0
