@@ -33,7 +33,8 @@ pub(crate) fn is_bot_chat_text(text: &str) -> bool {
         return false;
     }
     let bytes = trimmed.as_bytes();
-    (bytes[..4].eq_ignore_ascii_case(b"!bot") || bytes[..4].eq_ignore_ascii_case(b"/bot"))
+    matches!(bytes[0], b'!' | b'/' | b'.' | b'@')
+        && bytes[1..4].eq_ignore_ascii_case(b"bot")
         && (bytes.len() == 4 || bytes[4].is_ascii_whitespace())
 }
 

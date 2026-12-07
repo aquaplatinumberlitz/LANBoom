@@ -574,6 +574,8 @@ fn layer4_difficulty_profiles_enforce_cadence_bomb_caps_and_corridor_prediction(
 async fn tier3_tier2_tier1_bot_commands_and_sqlite_preferences_enforce_host_and_mode_rules() {
     assert!(is_bot_chat_text("!bot"));
     assert!(is_bot_chat_text("  !BOT add hard 2 "));
+    assert!(is_bot_chat_text(".bot match off"));
+    assert!(is_bot_chat_text("@bot fill pro"));
     assert!(!is_bot_chat_text("!bottle"));
     assert!(!is_bot_chat_text("hello !bot"));
     assert!(is_bot_chat_text("/bot"));

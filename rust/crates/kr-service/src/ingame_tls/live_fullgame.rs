@@ -428,7 +428,7 @@ impl LiveFullGameHub {
     pub(super) fn f6_chat_shortcut_input(&self, body: &[u8]) -> Option<io::Result<native::Input>> {
         self.f6.as_ref()?;
         let text = wire::room_chat18(body).ok()?;
-        let cmd = text.trim().trim_start_matches(['!', '/']);
+        let cmd = text.trim().trim_start_matches(['!', '/', '.', '@']);
         let (opcode, encoded) = if cmd.eq_ignore_ascii_case("attendance")
             || cmd.eq_ignore_ascii_case("diemdanh")
         {

@@ -484,6 +484,31 @@ impl State {
             return Ok(true);
         }
         if opcode == 22 && resources.patched_chat && self.sessions.is_empty() {
+            if let Ok((target, msg)) = kr_wire::kr00967::whisper22(input.body())
+                && target.eq_ignore_ascii_case("bot")
+            {
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native bot lobby whisper has no owner"))?
+                    .clone();
+                owner
+                    .authorize_activity()
+                    .await
+                    .map_err(Driver::authority_error)?;
+                let synth = format!("!bot {}", msg.trim());
+                let reply_28 = super::bot_cmd::execute_bot_command(
+                    resources.bot_manager.as_ref(),
+                    resources.hub.as_ref(),
+                    owner.player(),
+                    None,
+                    &synth,
+                )
+                .await?;
+                driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                return Ok(true);
+            }
             if self
                 .last_chat
                 .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
