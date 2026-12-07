@@ -32,6 +32,7 @@ pub mod f5_choco_bridge;
 pub mod f5_choco_router;
 pub mod f6_event_dispatcher;
 pub mod f6_live_events;
+pub mod f6_matchmaking_tournament;
 pub mod f6_policy;
 pub mod f6_runtime;
 pub mod f7_custom_map_sync;
