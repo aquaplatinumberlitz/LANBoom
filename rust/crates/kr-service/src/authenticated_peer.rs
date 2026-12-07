@@ -234,6 +234,13 @@ impl Hub {
         self.lock()
             .is_ok_and(|state| state.peers.contains_key(&owner))
     }
+    pub(crate) fn connected_local(&self, authority: &RelayAuthority) -> bool {
+        matches!(authority, RelayAuthority::InGame(_))
+            && self.connected(Owner {
+                player: authority.player().wire_id,
+                session: authority.generation(),
+            })
+    }
     pub(crate) fn retire_local(&self, authority: &RelayAuthority) {
         if !matches!(authority, RelayAuthority::InGame(_)) {
             return;

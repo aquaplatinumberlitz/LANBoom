@@ -8,6 +8,7 @@ use crate::choco_chat::CHAT_PLAYER_CAP;
 use kr_wire::kr00967::{
     self as w,
     inventory::{Inventory316, InventoryTail},
+    text949x::clamp_utf8_box_text,
 };
 use std::{collections::BTreeMap, num::NonZeroU8};
 
@@ -310,9 +311,9 @@ impl GuildSessions {
                     .into_iter()
                     .map(|p| w::GuildPostRow {
                         post_id: p.id,
-                        author: p.author_name,
-                        date: p.body.clone(),
-                        content: p.created_date_text,
+                        author: clamp_utf8_box_text(&p.author_name, 110, 1, 16, false),
+                        date: clamp_utf8_box_text(&p.body, 410, 1, 70, true),
+                        content: clamp_utf8_box_text(&p.created_date_text, 84, 1, 10, false),
                     })
                     .collect();
                 Ok(vec![C4Delivery::packet(
@@ -337,19 +338,30 @@ impl GuildSessions {
                 };
                 let (posts, _) =
                     store.social_guild_list_posts(id, view.guild.id, "notice", 0, 20, now)?;
-                let rows = posts
+                let mut rows: Vec<w::GuildPostRow> = posts
                     .into_iter()
-                    .map(|p| w::GuildPostRow {
-                        post_id: p.id,
-                        author: if p.title.is_empty() {
-                            p.author_name
+                    .map(|p| {
+                        let raw_title = if p.title.is_empty() {
+                            &p.author_name
                         } else {
-                            p.title
-                        },
-                        date: p.created_date_text,
-                        content: p.body,
+                            &p.title
+                        };
+                        w::GuildPostRow {
+                            post_id: p.id,
+                            author: clamp_utf8_box_text(raw_title, 220, 1, 40, true),
+                            date: clamp_utf8_box_text(&p.body, 225, 6, 240, false),
+                            content: clamp_utf8_box_text(&p.created_date_text, 84, 1, 10, false),
+                        }
                     })
                     .collect();
+                if rows.is_empty() && !view.introduction.trim().is_empty() {
+                    rows.push(w::GuildPostRow {
+                        post_id: 0,
+                        author: clamp_utf8_box_text(&view.introduction, 220, 1, 40, true),
+                        date: clamp_utf8_box_text(&view.introduction, 225, 6, 240, false),
+                        content: clamp_utf8_box_text(&view.creation_date_text, 84, 1, 10, false),
+                    });
+                }
                 Ok(vec![C4Delivery::packet(
                     id,
                     w::GuildNoticeList::OPCODE,
@@ -361,8 +373,9 @@ impl GuildSessions {
                 let res = match cmd {
                     w::GuildPostCommand::SetNotice { guild_key, content } => {
                         let guild_id = resolve_own_guild_id(store, id, guild_key, now)?;
+                        let safe_body = clamp_utf8_box_text(&content, 410, 1, 70, true);
                         store
-                            .social_guild_write_post(id, guild_id, "bbs", "", &content, now)
+                            .social_guild_write_post(id, guild_id, "bbs", "", &safe_body, now)
                             .map(|_| ())
                     }
                     w::GuildPostCommand::DeleteBbs { guild_key, post_id } => {
@@ -375,8 +388,17 @@ impl GuildSessions {
                         body,
                     } => {
                         let guild_id = resolve_own_guild_id(store, id, guild_key, now)?;
+                        let safe_title = clamp_utf8_box_text(&title, 220, 1, 40, true);
+                        let safe_body = clamp_utf8_box_text(&body, 225, 6, 240, false);
                         store
-                            .social_guild_write_post(id, guild_id, "notice", &title, &body, now)
+                            .social_guild_write_post(
+                                id,
+                                guild_id,
+                                "notice",
+                                &safe_title,
+                                &safe_body,
+                                now,
+                            )
                             .map(|_| ())
                     }
                     w::GuildPostCommand::DeleteNotice { guild_key, post_id } => {
@@ -390,7 +412,16 @@ impl GuildSessions {
                         body,
                     } => {
                         let guild_id = resolve_own_guild_id(store, id, guild_key, now)?;
-                        store.social_guild_edit_post(id, guild_id, post_id, &title, &body, now)
+                        let safe_title = clamp_utf8_box_text(&title, 220, 1, 40, true);
+                        let safe_body = clamp_utf8_box_text(&body, 225, 6, 240, false);
+                        store.social_guild_edit_post(
+                            id,
+                            guild_id,
+                            post_id,
+                            &safe_title,
+                            &safe_body,
+                            now,
+                        )
                     }
                 };
                 let ok = match res {
@@ -591,13 +622,20 @@ impl GuildSessions {
             }
             Cmd::UpdateSettings(req) => {
                 let guild_id = resolve_own_guild_id(store, id, req.guild_key, now)?;
+                let safe_intro = if req.introduction.len() <= 600
+                    && !req.introduction.chars().any(char::is_control)
+                {
+                    clamp_utf8_box_text(&req.introduction, 215, 4, 160, false)
+                } else {
+                    req.introduction.clone()
+                };
                 let ack = match store.social_guild_set_settings(
                     id,
                     guild_id,
                     req.is_public != 0,
                     &req.password,
                     req.minimum_level,
-                    &req.introduction,
+                    &safe_intro,
                     now,
                 ) {
                     Ok(()) => w::GuildSettingsAck::Updated {
@@ -950,13 +988,14 @@ impl GuildSessions {
             return Ok(w::GuildCreateResult::Failed);
         }
         let is_public = req.password.is_empty();
+        let safe_intro = clamp_utf8_box_text(&req.introduction, 215, 4, 160, false);
         let guild = match store.social_create_guild_with_settings(
             player,
             &req.guild_name,
             is_public,
             &req.password,
             minimum_level,
-            &req.introduction,
+            &safe_intro,
             now,
         ) {
             Ok(guild) => guild,
@@ -980,14 +1019,14 @@ impl GuildSessions {
             guild_key: wire_key(view.guild.id)?,
             guild_name: view.guild.name.clone(),
             master_name: view.master_name.clone(),
-            introduction: view.introduction.clone(),
+            introduction: clamp_utf8_box_text(&view.introduction, 215, 4, 160, false),
             is_public: view.is_public,
             member_total: view.members.len() as u32,
-            minimum_level: u16::try_from(view.min_level).unwrap_or(1),
-            creation_date_text: view.creation_date_text.clone(),
+            minimum_level: u16::try_from(view.min_level.max(1)).unwrap_or(1),
+            creation_date_text: clamp_utf8_box_text(&view.creation_date_text, 84, 1, 10, false),
             aux_a: 0,
-            guild_grade: GUILD_MEMBER_CAP as u16,
-            aux_b: 0,
+            guild_grade: 1,
+            aux_b: GUILD_MEMBER_CAP as u32,
             member_capacity: view.guild_mark,
         })
     }
@@ -996,6 +1035,15 @@ impl GuildSessions {
         let record = view
             .map(|v| {
                 let gkey = wire_key(v.guild.id)?;
+                let my_detail = v
+                    .member_details
+                    .iter()
+                    .find(|d| d.member.player_id == player);
+                let my_wire_role = my_detail.map_or(0, |d| u32::from(d.wire_role));
+                let my_join_date = my_detail.map_or_else(
+                    || clamp_utf8_box_text(&v.creation_date_text, 84, 1, 10, false),
+                    |d| clamp_utf8_box_text(&d.join_date_text, 84, 1, 10, false),
+                );
                 Ok::<_, C4Error>(w::GuildOverviewRecord {
                     guild_key: gkey,
                     guild_name: v.guild.name.clone(),
@@ -1007,16 +1055,22 @@ impl GuildSessions {
                         v.join_password.clone()
                     },
                     member_total: v.members.len() as u32,
-                    minimum_level: u16::try_from(v.members.len()).unwrap_or(1),
-                    creation_date_text: v.creation_date_text.clone(),
+                    minimum_level: u16::try_from(v.min_level.max(1)).unwrap_or(1),
+                    creation_date_text: clamp_utf8_box_text(
+                        &v.creation_date_text,
+                        84,
+                        1,
+                        10,
+                        false,
+                    ),
                     aux_a: 0,
                     aux_flag: 0,
-                    aux_b: GUILD_MEMBER_CAP as u16,
-                    aux_c: 0,
+                    aux_b: 1,
+                    aux_c: v.guild_mark,
                     aux_d: 0,
-                    aux_e: 0,
-                    aux_text: v.introduction.clone(),
-                    aux_f: v.guild_mark,
+                    aux_e: my_wire_role,
+                    aux_text: my_join_date,
+                    aux_f: GUILD_MEMBER_CAP as u32,
                 })
             })
             .transpose()?;

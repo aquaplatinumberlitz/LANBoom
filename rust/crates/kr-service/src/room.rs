@@ -206,6 +206,7 @@ pub struct Room {
     fixed_teams: Vec<u8>,
     pub(crate) allow_coop_single_team_start: bool,
     solo_mode: Option<u8>,
+    pub(crate) custom_map_spawns: Option<usize>,
     pub(crate) free_multi_team: bool,
     pub(crate) waiting: WaitingRoom,
     pub(crate) stage_maps: std::sync::Arc<[crate::f3_stage_progression::StageClearMap]>,
@@ -218,6 +219,8 @@ pub struct Room {
     pub(crate) coop_victory: Option<std::time::Instant>,
     enable_f2_special_mode_authority: bool,
     f2_special: Option<f2_special::F2SpecialRound>,
+    captain_round: Option<f2_special::CaptainRound>,
+    pub(crate) hidden_catch: Option<crate::hidden_catch::HiddenCatchRoomState>,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
@@ -243,6 +246,7 @@ impl Default for Room {
             fixed_teams: vec![0, 1],
             allow_coop_single_team_start: false,
             solo_mode: None,
+            custom_map_spawns: None,
             free_multi_team: false,
             waiting: WaitingRoom::default(),
             stage_maps: Default::default(),
@@ -255,6 +259,8 @@ impl Default for Room {
             coop_victory: None,
             enable_f2_special_mode_authority: false,
             f2_special: None,
+            captain_round: None,
+            hidden_catch: None,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
@@ -311,6 +317,20 @@ impl Room {
 
     pub(crate) fn allows_solo_start(&self) -> bool {
         self.solo_mode.is_some()
+    }
+
+    pub(crate) fn enable_custom_map_solo_start(&mut self, spawn_count: usize) {
+        self.custom_map_spawns = Some(spawn_count);
+        if self.player_round() && self.phase == Phase::Idle && self.solo_mode.is_none() {
+            self.solo_mode = Some(15);
+        }
+    }
+
+    pub(crate) fn clear_custom_map_solo_start(&mut self, waiting_mode: Option<u8>) {
+        self.custom_map_spawns = None;
+        if waiting_mode.is_none_or(|m| m == 0) && self.solo_mode == Some(15) {
+            self.solo_mode = None;
+        }
     }
 
     pub(crate) fn solo_round(&self) -> bool {
@@ -510,6 +530,7 @@ impl Room {
         self.enable_f2_special_mode_authority = enabled;
         if !enabled {
             self.f2_special = None;
+            self.captain_round = None;
         }
     }
     pub fn enable_f2_special_mode_authority(&self) -> bool {
@@ -788,7 +809,11 @@ impl Room {
                 key,
                 slot,
                 team: if self.player_round() {
-                    0
+                    if self.hidden_catch.is_some() && slot % 2 == 1 {
+                        5
+                    } else {
+                        0
+                    }
                 } else {
                     self.fixed_teams[usize::from(slot)]
                 },
@@ -946,6 +971,7 @@ impl Room {
         self.bombs.finish();
         self.participants.clear();
         self.f2_special = None;
+        self.captain_round = None;
         if let Some(terrain) = &mut self.terrain {
             terrain.finish();
         }
@@ -1133,6 +1159,7 @@ impl Room {
         }
         if self.phase == Phase::Idle {
             self.f2_special = None;
+            self.captain_round = None;
         }
         Ok(round)
     }
@@ -1253,6 +1280,7 @@ impl Room {
         if refreshed.len() == self.members.len() {
             self.aborted = Some((round, self.members.values().map(|m| m.key).collect()));
             self.f2_special = None;
+            self.captain_round = None;
             self.phase = Phase::Idle;
         }
         Ok(())

@@ -7,6 +7,7 @@ use crate::{
 use kr_wire::kr00967::{
     self as w,
     inventory::{Inventory316, InventoryTail},
+    text949x::clamp_utf8_box_text,
 };
 use std::collections::BTreeMap;
 
@@ -248,12 +249,14 @@ impl CoupleSessions {
         if let Some(extra_text) = extra.as_deref() {
             check_text(extra_text, 512, true)?;
         }
+        let safe_message = clamp_utf8_box_text(&message, 225, 2, 88, true);
+        let safe_extra = extra.map(|e| clamp_utf8_box_text(&e, 225, 2, 88, true));
         let request = w::CoupleProposal {
             local_index: LOCAL_INDEX,
             proposer: actor.display_name.clone(),
-            message,
+            message: safe_message,
             ring_selector: ring_type,
-            extra,
+            extra: safe_extra,
         };
         let body = request.encode()?;
         let expires = now
@@ -346,8 +349,9 @@ impl CoupleSessions {
             C4CoupleCommand::Memo(req) => {
                 local(req.local_index)?;
                 check_text(&req.memo, 256, true)?;
+                let safe_memo = clamp_utf8_box_text(&req.memo, 225, 2, 88, true);
                 if self.sync_from_store(store, player, now)?.is_some() {
-                    store.social_set_couple_memo(player, &req.memo, now)?;
+                    store.social_set_couple_memo(player, &safe_memo, now)?;
                 }
                 Ok(vec![self.status(store, player, now)?])
             }
@@ -588,8 +592,9 @@ impl CoupleSessions {
                     return Err(C4Error::InvalidTransition);
                 }
                 check_text(&req.ring_name, 64, false)?;
-                store.social_set_couple_ring_name(player, &req.ring_name, now)?;
-                self.ring_names.insert(key, req.ring_name);
+                let safe_ring_name = clamp_utf8_box_text(&req.ring_name, 140, 1, 24, true);
+                store.social_set_couple_ring_name(player, &safe_ring_name, now)?;
+                self.ring_names.insert(key, safe_ring_name);
                 self.prompts.remove(&key);
                 Ok(Vec::new())
             }

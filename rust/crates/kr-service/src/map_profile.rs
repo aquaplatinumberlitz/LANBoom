@@ -165,6 +165,13 @@ impl Profile {
         let (scripted, expected_spawns) = match (self.map_code, self.name.as_str()) {
             (910, "PopcadeB01") => (true, 2),
             (213, "Coloring01")
+            | (392, "Hdn_Wriggle02")
+            | (393, "Hidden13")
+            | (394, "Hidden14")
+            | (395, "Hidden15")
+            | (396, "Hidden19")
+            | (397, "Hidden20")
+            | (398, "Hidden21")
             | (501, "MonGolem01")
             | (536, "MonPen01")
             | (623, "MonSeal01")
@@ -180,12 +187,45 @@ impl Profile {
             | (204, "Clover01")
             | (344, "Gumiho01")
             | (355, "Hamster01")
+            | (363, "Hdn_Alche_Aqua")
+            | (368, "Hdn_Alche_Rab")
+            | (373, "Hdn_Clover04")
+            | (374, "Hdn_DarkCastle01")
             | (774, "MonWarsBBR")
             | (920, "Rabbit01")
             | (1045, "SnowyFields01")
+            | (1083, "Tutorial01")
             | (1143, "Zombie04") => (true, 8),
-            (192, "CAPong01") | (426, "Kart02") => (false, 4),
-            (87, "Bula00") | (1075, "SuperFighter16") => (false, 8),
+            (192, "CAPong01")
+            | (287, "Fm_AIBtlDesert05")
+            | (372, "Hdn_Camp17")
+            | (381, "Hdn_Patrit23")
+            | (426, "Kart02") => (false, 4),
+            (377, "Hdn_Mine01") | (386, "Hdn_R_Village10") | (391, "Hdn_Village09") => (false, 6),
+            (87, "Bula00")
+            | (288, "Fm_AIBtlForest24")
+            | (289, "Fm_AIBtlPatrit14")
+            | (290, "Fm_AIBtlTomb22")
+            | (364, "Hdn_Alche_Cam")
+            | (365, "Hdn_Alche_Ceme")
+            | (366, "Hdn_Alche_Fac")
+            | (369, "Hdn_Alice01")
+            | (370, "Hdn_BlackLucy07")
+            | (371, "Hdn_Caffe01")
+            | (375, "Hdn_Factory22")
+            | (376, "Hdn_Ice15")
+            | (378, "Hdn_Mine02")
+            | (379, "Hdn_Ocean25")
+            | (380, "Hdn_Patrit20")
+            | (382, "Hdn_R_Camp08")
+            | (383, "Hdn_R_Factory07")
+            | (384, "Hdn_R_Forest07")
+            | (385, "Hdn_R_Patrit14")
+            | (387, "Hdn_Smash01")
+            | (388, "Hdn_Square01")
+            | (390, "Hdn_Tomb02")
+            | (399, "HiddenCatchTest00")
+            | (1075, "SuperFighter16") => (false, 8),
             _ => return false,
         };
         self.grid_size() == STANDARD_SIZE
@@ -365,6 +405,14 @@ mod tests {
         let mut bula = profile(87, "Bula00", 8);
         bula.scripted = false;
         assert!(bula.supported(), "87 Bula00");
+        assert!(profile(1083, "Tutorial01", 8).supported());
+        assert!(profile(393, "Hidden13", 4).supported());
+        let mut aibtl = profile(288, "Fm_AIBtlForest24", 8);
+        aibtl.scripted = false;
+        assert!(aibtl.supported());
+        let mut hdn6 = profile(377, "Hdn_Mine01", 6);
+        hdn6.scripted = false;
+        assert!(hdn6.supported());
     }
 
     #[test]

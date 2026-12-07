@@ -358,6 +358,53 @@ impl F6EventPolicy {
         }
     }
 
+    /// Default live full-game policy enabling Wave 3A interactive dialogs
+    /// (`Nhiệm vụ`, `CAPass`, `MagicMarket`, `DTT`, `attendance`, `daily-quest`,
+    /// `magic-market-craft`, `magic-book-market`) while keeping `PCRoomBenefit`
+    /// permanently excluded.
+    pub fn full_game_default() -> Self {
+        let caps = RateCaps {
+            per_account_per_hour: MAX_PER_ACCOUNT_PER_HOUR,
+            global_per_minute: MAX_GLOBAL_PER_MINUTE,
+        };
+        let start_utc = 1_577_836_800; // 2020-01-01T00:00:00Z
+        let end_utc = 2_208_988_800; // 2040-01-01T00:00:00Z
+        let mut enabled_systems = HashMap::new();
+        for name in ["CAPass", "DTT", "LuckyCard", "MagicMarket", "Nhiệm vụ"] {
+            enabled_systems.insert(
+                name,
+                F6EnabledSystem {
+                    start_utc,
+                    end_utc,
+                    rate_caps: caps,
+                },
+            );
+        }
+        let mut enabled_extended_systems = HashMap::new();
+        for name in [
+            "attendance",
+            "daily-quest",
+            "magic-market-craft",
+            "magic-book-market",
+        ] {
+            enabled_extended_systems.insert(
+                name,
+                F6ExtendedSystem {
+                    start_utc,
+                    end_utc,
+                    rate_caps: caps,
+                    season_key: "wave3a-live-s1".to_owned(),
+                    max_grants_per_day: MAX_EXTENDED_GRANTS_PER_DAY,
+                    max_grants_per_season: MAX_EXTENDED_GRANTS_PER_SEASON,
+                },
+            );
+        }
+        Self {
+            enabled_systems,
+            enabled_extended_systems,
+        }
+    }
+
     /// Return the catalog systems in their stable policy order.
     pub fn system_names() -> &'static [&'static str] {
         &SYSTEM_NAMES

@@ -388,3 +388,1113 @@ impl MagicMarketError673 {
         Ok(out.0)
     }
 }
+
+// ============================================================================
+// Wave 3A Live Interactive Event Schemas (`kr-full.exe` 0x18 CISmartStream)
+// ============================================================================
+
+use super::custom_map::{decode_smart_stream_18, encode_smart_stream_18_raw};
+
+fn push_str32(out: &mut Vec<u8>, text: &[u8]) -> io::Result<()> {
+    if text.len() > 512 || text.contains(&0) {
+        return Err(bad_seasonal_body());
+    }
+    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    out.extend_from_slice(text);
+    Ok(())
+}
+
+#[cfg(test)]
+fn read_str32(input: &mut &[u8]) -> io::Result<Vec<u8>> {
+    let (len_b, rest) = input.split_at_checked(4).ok_or_else(bad_seasonal_body)?;
+    let len = u32::from_le_bytes(len_b.try_into().expect("4B")) as usize;
+    if len > 512 {
+        return Err(bad_seasonal_body());
+    }
+    let (s, tail) = rest.split_at_checked(len).ok_or_else(bad_seasonal_body)?;
+    if s.contains(&0) {
+        return Err(bad_seasonal_body());
+    }
+    *input = tail;
+    Ok(s.to_vec())
+}
+
+/// `S->C 277` (`0x00D6A2CD -> 0x012B36C0`): populates `CQuestTable`
+/// (`[0x19D89AC + 0x2A8]`) so `CQuestDlg` (`0x012B89EF`) resolves each
+/// `quest_id` to its client `.luc` quest script (`Quest/c<Name>`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuestTableRow277 {
+    pub quest_id: u32,
+    pub script_name: Vec<u8>,
+    pub flag: u8,
+}
+
+pub fn encode_quest_table_277(rows: &[QuestTableRow277]) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.count32(rows.len())?;
+    for row in rows {
+        out.u32(row.quest_id)?;
+        out.string(&row.script_name)?;
+        out.u8(row.flag)?;
+    }
+    Ok(out.0)
+}
+
+pub fn decode_quest_table_277(body: &[u8]) -> io::Result<Vec<QuestTableRow277>> {
+    let mut input = Reader::new(body)?;
+    let rows = input.list32(7, |r| {
+        Ok(QuestTableRow277 {
+            quest_id: r.u32()?,
+            script_name: r.string()?,
+            flag: r.u8()?,
+        })
+    })?;
+    input.finish()?;
+    Ok(rows)
+}
+
+/// 48-byte `QuestEntry` (`0x0087F5E0`, read raw `0x30` bytes at `0x012BB3F5`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct QuestEntry48 {
+    pub quest_id: u32,
+    pub steps: [u32; 6],
+    /// `0` = available, `1` = active, `2` = completable/claimable, `3` = completed.
+    pub state: u32,
+    pub reward_lucci: u32,
+    pub reward_exp: u32,
+    pub reward_item_id: u32,
+    pub is_new: u8,
+    pub is_repeat: u8,
+}
+
+impl QuestEntry48 {
+    pub fn to_bytes(self) -> [u8; 48] {
+        let mut out = [0u8; 48];
+        out[0..4].copy_from_slice(&self.quest_id.to_le_bytes());
+        for (i, &val) in self.steps.iter().enumerate() {
+            out[4 + i * 4..8 + i * 4].copy_from_slice(&val.to_le_bytes());
+        }
+        out[28..32].copy_from_slice(&self.state.to_le_bytes());
+        out[32..36].copy_from_slice(&self.reward_lucci.to_le_bytes());
+        out[36..40].copy_from_slice(&self.reward_exp.to_le_bytes());
+        out[40..44].copy_from_slice(&self.reward_item_id.to_le_bytes());
+        out[44] = self.is_new;
+        out[45] = self.is_repeat;
+        out
+    }
+
+    pub fn from_bytes(bytes: &[u8; 48]) -> Self {
+        let word = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().expect("4B"));
+        Self {
+            quest_id: word(0),
+            steps: [word(4), word(8), word(12), word(16), word(20), word(24)],
+            state: word(28),
+            reward_lucci: word(32),
+            reward_exp: word(36),
+            reward_item_id: word(40),
+            is_new: bytes[44],
+            is_repeat: bytes[45],
+        }
+    }
+}
+
+/// Encodes `S->C 273` (`0x00CE1C8F -> 0x012BB330` + `0x012BB6D6` + `0x00CE1DA9`):
+/// `u8 user_idx, u32 active_quest_id, u32 count, blob32[count * 48B], u32(0), blob32[scripts + 0u32], u8(0)`.
+pub fn encode_quest_list_273(
+    user_idx: u8,
+    active_quest_id: u32,
+    entries: &[QuestEntry48],
+    scripts: &[(u32, &[u8])],
+) -> io::Result<Vec<u8>> {
+    let mut entries_inner = Vec::with_capacity(entries.len() * 48);
+    for entry in entries {
+        entries_inner.extend_from_slice(&entry.to_bytes());
+    }
+    let entries_stream = encode_smart_stream_18_raw(&entries_inner)?;
+
+    let mut scripts_inner = Vec::with_capacity(scripts.len() * 24 + 4);
+    for &(qid, name) in scripts {
+        if qid == 0 || name.starts_with(b"CAHero") || name.starts_with(b"PCRoom") {
+            return Err(bad_seasonal_body());
+        }
+        scripts_inner.extend_from_slice(&qid.to_le_bytes());
+        push_str32(&mut scripts_inner, name)?;
+    }
+    scripts_inner.extend_from_slice(&0u32.to_le_bytes());
+    let scripts_stream = encode_smart_stream_18_raw(&scripts_inner)?;
+
+    let mut out = Writer::default();
+    out.u8(user_idx)?;
+    out.u32(active_quest_id)?;
+    out.count32(entries.len())?;
+    out.blob(&entries_stream)?;
+    out.u32(0)?;
+    out.blob(&scripts_stream)?;
+    out.u8(0)?;
+    Ok(out.0)
+}
+
+/// Encodes `S->C 274` (`0x00CE2304`): `u8 user_idx, u32 count, blob32[count * 48B]`.
+pub fn encode_quest_update_274(user_idx: u8, entries: &[QuestEntry48]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(entries.len() * 48);
+    for entry in entries {
+        inner.extend_from_slice(&entry.to_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.u8(user_idx)?;
+    out.count32(entries.len())?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// Encodes `S->C 276` (`0x00CE74B0`): `u8 user_idx, blob32[48B]`.
+pub fn encode_quest_single_276(user_idx: u8, entry: &QuestEntry48) -> io::Result<Vec<u8>> {
+    let stream = encode_smart_stream_18_raw(&entry.to_bytes())?;
+    let mut out = Writer::default();
+    out.u8(user_idx)?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// Encodes `S->C 674` (`0x00D02B00 -> 0x00507420`): `u32 sub(2), blob32[str32 msg, 12 * u32_le]`.
+pub fn encode_quest_reward_674(message: &[u8], words: &[u32; 12]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(64);
+    push_str32(&mut inner, message)?;
+    for &w in words {
+        inner.extend_from_slice(&w.to_le_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.u32(2)?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QuestClientRequest {
+    LuaTrigger44 {
+        flag: u8,
+        script_code: u32,
+        action_id: u32,
+        extra: u32,
+    },
+    StepProgress45 {
+        user_idx: u8,
+        quest_id: u32,
+        progress_arg: u32,
+    },
+    Accept46 {
+        user_idx: u8,
+        quest_id: u32,
+    },
+    Query47 {
+        raw: Vec<u8>,
+    },
+    Claim48 {
+        user_idx: u8,
+        quest_id: u32,
+        reward_arg: u32,
+    },
+    Cancel49 {
+        user_idx: u8,
+        quest_id: u32,
+    },
+    SyncTable50 {
+        quest_ids: Vec<u32>,
+    },
+    SelectClaim764 {
+        user_idx: u8,
+        quest_id: u32,
+        reward_choice: u32,
+    },
+    Refresh765 {
+        user_idx: u8,
+        quest_id: u32,
+    },
+}
+
+impl QuestClientRequest {
+    pub const fn recognizes(opcode: u32) -> bool {
+        matches!(opcode, 44..=50 | 764 | 765)
+    }
+
+    pub fn decode(opcode: u32, body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let req = match opcode {
+            44 => Self::LuaTrigger44 {
+                flag: r.u8()?,
+                script_code: r.u32()?,
+                action_id: r.u32()?,
+                extra: r.u32()?,
+            },
+            45 => Self::StepProgress45 {
+                user_idx: r.u8()?,
+                quest_id: r.u32()?,
+                progress_arg: r.u32()?,
+            },
+            46 => Self::Accept46 {
+                user_idx: r.u8()?,
+                quest_id: r.u32()?,
+            },
+            47 => {
+                if body.len() > 64 {
+                    return Err(bad_seasonal_body());
+                }
+                return Ok(Self::Query47 { raw: body.to_vec() });
+            }
+            48 => Self::Claim48 {
+                user_idx: r.u8()?,
+                quest_id: r.u32()?,
+                reward_arg: r.u32()?,
+            },
+            49 => Self::Cancel49 {
+                user_idx: r.u8()?,
+                quest_id: r.u32()?,
+            },
+            50 => Self::SyncTable50 {
+                quest_ids: r.list32(4, Reader::u32)?,
+            },
+            764 => Self::SelectClaim764 {
+                user_idx: r.u8()?,
+                quest_id: r.u32()?,
+                reward_choice: r.u32()?,
+            },
+            765 => Self::Refresh765 {
+                user_idx: r.u8()?,
+                quest_id: r.u32()?,
+            },
+            _ => return Err(bad_seasonal_body()),
+        };
+        r.finish()?;
+        Ok(req)
+    }
+}
+
+/// Decodes `C->S 512` (`0x00C2FAB0` `CRPGQuestDlg::OnCreate`:
+/// `WriteI8(7), WriteI8(0), WriteI16(0), WriteI8(local_count), WriteI8(0)`).
+/// Returns `Ok(Some(local_count))` for Quest dialog open, or `Ok(None)` for unrelated `512` probes.
+pub fn decode_quest_dlg_open_512(body: &[u8]) -> io::Result<Option<u8>> {
+    if body.len() != 6 {
+        return Ok(None);
+    }
+    let mut r = Reader::new(body)?;
+    let cmd = r.u8()?;
+    let sub0 = r.u8()?;
+    let sub1 = r.u16()?;
+    let local_count = r.u8()?;
+    let zero = r.u8()?;
+    r.finish()?;
+    if cmd == 7 && sub0 == 0 && sub1 == 0 && zero == 0 {
+        Ok(Some(local_count))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Decodes `C->S 759` (`0x009D2CAF` / `0x009D2D2E` `CDailyMissionMgr`: `u16 action, u8 tab`).
+pub fn decode_daily_mission_759(body: &[u8]) -> io::Result<(u16, u8)> {
+    let mut r = Reader::new(body)?;
+    let action = r.u16()?;
+    let tab = r.u8()?;
+    r.finish()?;
+    if action > 2 || tab > 1 {
+        return Err(bad_seasonal_body());
+    }
+    Ok((action, tab))
+}
+
+/// `C->S 549` (`3B` Attendance / DailyMission query & check-in stamp).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AttendanceRequest549 {
+    pub action: u8,
+    pub tab: u8,
+    pub day_or_flag: u8,
+}
+
+impl AttendanceRequest549 {
+    pub const OPCODE: u32 = 549;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let req = Self {
+            action: r.u8()?,
+            tab: r.u8()?,
+            day_or_flag: r.u8()?,
+        };
+        r.finish()?;
+        if req.action > 2 || req.tab > 1 {
+            return Err(bad_seasonal_body());
+        }
+        Ok(req)
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.action)?;
+        out.u8(self.tab)?;
+        out.u8(self.day_or_flag)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttendanceDayEntry {
+    pub day_no: u32,
+    pub reward_sys_id: u32,
+    pub label: Vec<u8>,
+    pub qty: u32,
+    pub state: u32,
+    pub extra_b: u32,
+    pub desc: Vec<u8>,
+    pub extra_c: u32,
+}
+
+/// `S->C 712` (`0x009D3420 -> 0x009D39E0` / `0x009D3720`):
+/// `u16 sub_cmd, u8 show_ui, u8 tab_idx, blob32[count * AttendanceDayEntry], u32 tail_count(0)`.
+pub fn encode_attendance_712(
+    sub_cmd: u16,
+    show_ui: bool,
+    tab_idx: u8,
+    days: &[AttendanceDayEntry],
+) -> io::Result<Vec<u8>> {
+    if sub_cmd > 5 || tab_idx > 1 {
+        return Err(bad_seasonal_body());
+    }
+    let mut inner = Vec::with_capacity(4 + days.len() * 40);
+    inner.extend_from_slice(&(days.len() as u32).to_le_bytes());
+    for d in days {
+        inner.extend_from_slice(&d.day_no.to_le_bytes());
+        inner.extend_from_slice(&d.reward_sys_id.to_le_bytes());
+        push_str32(&mut inner, &d.label)?;
+        inner.extend_from_slice(&d.qty.to_le_bytes());
+        inner.extend_from_slice(&d.state.to_le_bytes());
+        inner.extend_from_slice(&d.extra_b.to_le_bytes());
+        push_str32(&mut inner, &d.desc)?;
+        inner.extend_from_slice(&d.extra_c.to_le_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.u16(sub_cmd)?;
+    out.u8(u8::from(show_ui))?;
+    out.u8(tab_idx)?;
+    out.blob(&stream)?;
+    out.u32(0)?;
+    Ok(out.0)
+}
+
+/// `S->C 713` (`0x009D34D0`): `u32 current_play, u32 target_goal`.
+pub fn encode_attendance_gauge_713(current: u32, target: u32) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u32(current)?;
+    out.u32(target)?;
+    Ok(out.0)
+}
+
+/// `CA Pass` (`C->S 668` / `S->C 661` `u32 tag + blob32` inner `0x18` encoders).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CaPassTierEntry {
+    pub tier: u32,
+    pub key: Vec<u8>,
+    pub req_pts: u32,
+    pub free_sys_id: u32,
+    pub free_qty: u32,
+    pub free_c: u32,
+    pub free_d: u32,
+    pub prem_sys_id: u32,
+    pub prem_qty: u32,
+    pub prem_c: u32,
+    pub free_desc: Vec<u8>,
+    pub prem_desc: Vec<u8>,
+}
+
+/// Windows `SYSTEMTIME` (`8 * u16_le`: `[wYear, wMonth, wDayOfWeek(0), wDay, wHour, wMinute, wSecond, wMilliseconds]`),
+/// read by `TLShop` `S->C 612 tag 0` (`0x00536AC0 -> 0x014E9DA0 -> 0x01497530`).
+pub fn encode_systemtime_16(year: u16, month: u16, day: u16, hour: u16) -> [u8; 16] {
+    let words = [year, month, 0, day, hour, 0, 0, 0];
+    let mut out = [0u8; 16];
+    for (i, w) in words.into_iter().enumerate() {
+        out[i * 2..i * 2 + 2].copy_from_slice(&w.to_le_bytes());
+    }
+    out
+}
+
+/// SQL `TIMESTAMP_STRUCT` (`[year: u16, month: u16, day: u16, hour: u16, minute: u16, second: u16, fraction_ns: u32]`),
+/// read by `0x004CA340 -> 0x014E9A40` in `CA Pass` (`S->C 661 tag 1 / 8` -> `0x00958260`)
+/// and `DropTheTem` (`S->C 613 tag 0` -> `0x01497540`).
+pub fn encode_ctimestamp_16(year: u16, month: u16, day: u16, hour: u16) -> [u8; 16] {
+    let words = [year, month, day, hour, 0, 0, 0, 0];
+    let mut out = [0u8; 16];
+    for (i, w) in words.into_iter().enumerate() {
+        out[i * 2..i * 2 + 2].copy_from_slice(&w.to_le_bytes());
+    }
+    out
+}
+
+pub fn encode_capass_reply_661(tag: u32, inner: &[u8]) -> io::Result<Vec<u8>> {
+    let stream = encode_smart_stream_18_raw(inner)?;
+    SeasonalBuffer {
+        tag,
+        payload: stream,
+    }
+    .encode(SeasonalBufferRoute::CAPassReply)
+}
+
+pub fn encode_capass_season_661_tag1(
+    season_id: u32,
+    max_tier: u32,
+    start_ts: [u8; 16],
+    end_ts: [u8; 16],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(41);
+    inner.push(1); // count = 1
+    inner.extend_from_slice(&season_id.to_le_bytes());
+    inner.extend_from_slice(&max_tier.to_le_bytes());
+    inner.extend_from_slice(&start_ts);
+    inner.extend_from_slice(&end_ts);
+    encode_capass_reply_661(1, &inner)
+}
+
+/// `S->C 661 tag 3` (`0x0095A430 -> 0x00502430`):
+/// `u8 count + count * (u32_le tier, u32_le req_pts, str32 free_desc, u32_le free_sys_id, u32_le free_qty, u32_le prem_sys_id, str32 prem_desc)`.
+pub fn encode_capass_tiers_661_tag3(tiers: &[CaPassTierEntry]) -> io::Result<Vec<u8>> {
+    let count = u8::try_from(tiers.len()).map_err(|_| bad_seasonal_body())?;
+    let mut inner = Vec::with_capacity(1 + tiers.len() * 36);
+    inner.push(count);
+    for t in tiers {
+        inner.extend_from_slice(&t.tier.to_le_bytes());
+        inner.extend_from_slice(&t.req_pts.to_le_bytes());
+        push_str32(&mut inner, &t.free_desc)?;
+        inner.extend_from_slice(&t.free_sys_id.to_le_bytes());
+        inner.extend_from_slice(&t.free_qty.to_le_bytes());
+        inner.extend_from_slice(&t.prem_sys_id.to_le_bytes());
+        push_str32(&mut inner, &t.prem_desc)?;
+    }
+    encode_capass_reply_661(3, &inner)
+}
+
+pub fn encode_capass_user_state_661_tag7(
+    pass_points: u32,
+    has_premium: bool,
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(5);
+    inner.extend_from_slice(&pass_points.to_le_bytes());
+    inner.push(u8::from(has_premium));
+    encode_capass_reply_661(7, &inner)
+}
+
+pub fn encode_capass_open_661_tag0(mode: u8, err_code: u8) -> io::Result<Vec<u8>> {
+    encode_capass_reply_661(0, &[mode, err_code])
+}
+
+pub fn encode_capass_claim_661_tag8(
+    track: u8,
+    err_code: u8,
+    tier: u32,
+    sys_item_id: u32,
+    qty: u32,
+    item_name: &[u8],
+    ts: [u8; 16],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(48 + item_name.len());
+    inner.push(track);
+    inner.push(err_code);
+    inner.extend_from_slice(&tier.to_le_bytes());
+    inner.extend_from_slice(&sys_item_id.to_le_bytes());
+    inner.extend_from_slice(&qty.to_le_bytes());
+    push_str32(&mut inner, item_name)?;
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&ts);
+    encode_capass_reply_661(8, &inner)
+}
+
+pub fn encode_capass_exchange_661_tag9(
+    mode: u8,
+    err_code: u8,
+    new_points: u32,
+    msg: &[u8],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(24 + msg.len());
+    inner.push(mode);
+    inner.push(err_code);
+    inner.extend_from_slice(&new_points.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    push_str32(&mut inner, msg)?;
+    encode_capass_reply_661(9, &inner)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CaPassClientAction {
+    Open { mode: u8 },
+    Close,
+    Claim { is_premium: u8, tier: u32 },
+    Exchange { mode: u8, points: u32 },
+}
+
+pub fn decode_capass_request_668(body: &[u8]) -> io::Result<CaPassClientAction> {
+    let buf = SeasonalBuffer::decode(SeasonalBufferRoute::CAPassRequest, body)?;
+    let inner = decode_smart_stream_18(&buf.payload, 1024)?;
+    match buf.tag {
+        0 => Ok(CaPassClientAction::Open {
+            mode: inner.first().copied().unwrap_or(0),
+        }),
+        1 => Ok(CaPassClientAction::Close),
+        2 => {
+            if inner.len() < 5 {
+                return Err(bad_seasonal_body());
+            }
+            Ok(CaPassClientAction::Claim {
+                is_premium: inner[0],
+                tier: u32::from_le_bytes(inner[1..5].try_into().expect("4B")),
+            })
+        }
+        3 => {
+            if inner.len() < 5 {
+                return Err(bad_seasonal_body());
+            }
+            Ok(CaPassClientAction::Exchange {
+                mode: inner[0],
+                points: u32::from_le_bytes(inner[1..5].try_into().expect("4B")),
+            })
+        }
+        _ => Err(bad_seasonal_body()),
+    }
+}
+
+/// `Time Shop` (`TLShop` `C->S 594` / `S->C 612`, `u8 tag + blob32`) and
+/// `DropTheTem` (`C->S 595` / `S->C 613`, `u8 tag + blob32`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TlShopFrame {
+    pub tag: u8,
+    pub inner: Vec<u8>,
+}
+
+impl TlShopFrame {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let tag = r.u8()?;
+        let blob = r.blob()?;
+        r.finish()?;
+        let inner = decode_smart_stream_18(&blob, 16_384)?;
+        Ok(Self { tag, inner })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let stream = encode_smart_stream_18_raw(&self.inner)?;
+        let mut out = Writer::default();
+        out.u8(self.tag)?;
+        out.blob(&stream)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TlShopCatalogEntry {
+    pub tl_item_key: u32,
+    pub flag: u8,
+    pub sys_item_id: u32,
+    pub title: Vec<u8>,
+    pub qty: u32,
+    pub duration_days: u32,
+    pub grade: u32,
+    pub badge_text: Vec<u8>,
+    pub desc_text: Vec<u8>,
+    pub category: u32,
+    /// `0` = Lucci / game currency.
+    pub currency: u8,
+    pub orig_price: u32,
+    pub sale_price: u32,
+    pub is_hot: u8,
+}
+
+/// `S->C 612 tag 6` (`0x008EB8A6 -> 0x008EB920 -> 0x008ECA20`, cached as `tlsc.ssd` — MUST precede `tag 0` & `tag 7`!).
+pub fn encode_tlshop_catalog_612_tag6(items: &[TlShopCatalogEntry]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + items.len() * 64);
+    inner.extend_from_slice(&(items.len() as u32).to_le_bytes());
+    for item in items {
+        inner.extend_from_slice(&item.tl_item_key.to_le_bytes());
+        inner.push(item.flag);
+        inner.extend_from_slice(&item.sys_item_id.to_le_bytes());
+        push_str32(&mut inner, &item.title)?;
+        inner.extend_from_slice(&item.qty.to_le_bytes());
+        inner.extend_from_slice(&item.duration_days.to_le_bytes());
+        inner.extend_from_slice(&item.grade.to_le_bytes());
+        push_str32(&mut inner, &item.badge_text)?;
+        push_str32(&mut inner, &item.desc_text)?;
+        inner.extend_from_slice(&item.category.to_le_bytes());
+        inner.push(item.currency);
+        inner.extend_from_slice(&item.orig_price.to_le_bytes());
+        inner.extend_from_slice(&item.sale_price.to_le_bytes());
+        inner.push(item.is_hot);
+    }
+    TlShopFrame { tag: 6, inner }.encode()
+}
+
+/// `S->C 612 tag 0` (`0x008EBC10 -> 0x00536870`, `30B` inner: instantiates `CTLShopDlg`).
+pub fn encode_tlshop_open_612_tag0(
+    mode: u8,
+    err_code: u8,
+    refresh_sn: u64,
+    expire_systemtime: [u8; 16],
+    remain_refresh: u32,
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(30);
+    inner.push(mode);
+    inner.push(err_code);
+    inner.extend_from_slice(&refresh_sn.to_le_bytes());
+    inner.extend_from_slice(&expire_systemtime);
+    inner.extend_from_slice(&remain_refresh.to_le_bytes());
+    TlShopFrame { tag: 0, inner }.encode()
+}
+
+/// `S->C 612 tag 7` (`0x008EB897 -> 0x008EB9C0 -> 0x00536610`: `u32_le count + count * (str32 buyer_name, u32_le tl_item_key)`).
+pub fn encode_tlshop_slots_612_tag7(slots: &[(&[u8], u32)]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + slots.len() * 16);
+    inner.extend_from_slice(&(slots.len() as u32).to_le_bytes());
+    for &(label, key) in slots {
+        push_str32(&mut inner, label)?;
+        inner.extend_from_slice(&key.to_le_bytes());
+    }
+    TlShopFrame { tag: 7, inner }.encode()
+}
+
+/// `S->C 612 tag 8` (`0x008EBA70 -> 0x008EDC50`, `63B` inner):
+/// `u8 tab_idx(0|1), u64_le refresh_sn_ymdhms, u32_le remain_refresh, 10 * (u32_le tl_item_key, u8 is_sold_out)`.
+pub fn encode_tlshop_board_612_tag8(
+    tab_idx: u8,
+    refresh_sn_ymdhms: u64,
+    remain_refresh: u32,
+    cards: &[(u32, u8); 10],
+) -> io::Result<Vec<u8>> {
+    if tab_idx > 1 {
+        return Err(bad_seasonal_body());
+    }
+    let mut inner = Vec::with_capacity(63);
+    inner.push(tab_idx);
+    inner.extend_from_slice(&refresh_sn_ymdhms.to_le_bytes());
+    inner.extend_from_slice(&remain_refresh.to_le_bytes());
+    for &(tl_item_key, sold_out) in cards {
+        inner.extend_from_slice(&tl_item_key.to_le_bytes());
+        inner.push(sold_out);
+    }
+    TlShopFrame { tag: 8, inner }.encode()
+}
+
+/// `S->C 612 tag 1` (`0x008EBFB0 -> 0x00536710`: purchase ack).
+pub fn encode_tlshop_buy_612_tag1(
+    slot_idx: u8,
+    err_code: u8,
+    tl_item_key: u32,
+    rewards: &[(u32, u32, u32)],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(16 + rewards.len() * 12);
+    inner.push(slot_idx);
+    inner.push(err_code);
+    inner.extend_from_slice(&tl_item_key.to_le_bytes());
+    inner.push(u8::try_from(rewards.len()).map_err(|_| bad_seasonal_body())?);
+    for &(sys_id, qty, dur) in rewards {
+        inner.extend_from_slice(&sys_id.to_le_bytes());
+        inner.extend_from_slice(&qty.to_le_bytes());
+        inner.extend_from_slice(&dur.to_le_bytes());
+    }
+    TlShopFrame { tag: 1, inner }.encode()
+}
+
+/// `S->C 613 tag 0` (`DropTheTem` `0x005D2CB0 -> 0x0051A960`: `u8 mode, u8 err(0), u32 a, u32 b, 16B ts, u32 c, 2 * 16B items`).
+pub fn encode_dropthetem_open_613_tag0(expire_ts: [u8; 16]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(62);
+    inner.push(0); // mode
+    inner.push(0); // err_code = 0 (clean open, no error popup!)
+    inner.extend_from_slice(&1u32.to_le_bytes());
+    inner.extend_from_slice(&3u32.to_le_bytes());
+    inner.extend_from_slice(&expire_ts);
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    // 2 fixed 16B entries (`0x51A9E8..0x51AA30`)
+    for (sys_id, qty) in [(151350u32, 10u32), (151348u32, 1u32)] {
+        inner.extend_from_slice(&sys_id.to_le_bytes());
+        inner.extend_from_slice(&qty.to_le_bytes());
+        inner.extend_from_slice(&1u32.to_le_bytes());
+        inner.extend_from_slice(&0u32.to_le_bytes());
+    }
+    TlShopFrame { tag: 0, inner }.encode()
+}
+
+/// `MagicMarket` (`C->S 667` / `S->C 672` `u32 tag + blob32`) helpers.
+pub fn encode_magic_market_reply_672(tag: u32, inner: &[u8]) -> io::Result<Vec<u8>> {
+    let stream = encode_smart_stream_18_raw(inner)?;
+    SeasonalBuffer {
+        tag,
+        payload: stream,
+    }
+    .encode(SeasonalBufferRoute::MagicMarketReply)
+}
+
+pub fn encode_magic_market_table_672(tag: u32, entries: &[(&[u8], u32)]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(1 + entries.len() * 16);
+    inner.push(u8::try_from(entries.len()).map_err(|_| bad_seasonal_body())?);
+    for &(name, val) in entries {
+        push_str32(&mut inner, name)?;
+        inner.extend_from_slice(&val.to_le_bytes());
+    }
+    encode_magic_market_reply_672(tag, &inner)
+}
+
+pub fn encode_magic_market_open_672_tag0(mode: u8, err_code: u8, flag: u8) -> io::Result<Vec<u8>> {
+    encode_magic_market_reply_672(0, &[mode, err_code, flag])
+}
+
+pub fn encode_magic_market_disassemble_672_tag8(
+    err_code: u8,
+    rewards: &[(u32, u32)],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(3 + rewards.len() * 8);
+    inner.push(0);
+    inner.push(err_code);
+    inner.push(u8::try_from(rewards.len()).map_err(|_| bad_seasonal_body())?);
+    for &(sys_id, qty) in rewards {
+        inner.extend_from_slice(&sys_id.to_le_bytes());
+        inner.extend_from_slice(&qty.to_le_bytes());
+    }
+    encode_magic_market_reply_672(8, &inner)
+}
+
+pub fn encode_magic_market_craft_672_tag11(
+    err_code: u8,
+    sys_item_id: u32,
+    qty: u32,
+    desc: &[u8],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(22 + desc.len());
+    inner.push(0);
+    inner.push(err_code);
+    inner.extend_from_slice(&sys_item_id.to_le_bytes());
+    inner.extend_from_slice(&qty.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&0u32.to_le_bytes());
+    push_str32(&mut inner, desc)?;
+    encode_magic_market_reply_672(11, &inner)
+}
+
+pub fn decode_magic_market_request_667(body: &[u8]) -> io::Result<(u32, Vec<u8>)> {
+    let buf = SeasonalBuffer::decode(SeasonalBufferRoute::MagicMarketRequest, body)?;
+    let inner = decode_smart_stream_18(&buf.payload, 4096)?;
+    Ok((buf.tag, inner))
+}
+
+/// `MagicBook` (`S->C 450, 451, 453, 454`) encoders.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MagicBookListingEntry {
+    pub book_id: u32,
+    pub sys_item_id: u32,
+    pub price: u32,
+    pub seller_or_title: Vec<u8>,
+    pub qty: u32,
+    pub grade: u32,
+    pub remain_sec: u32,
+    pub flag: u8,
+}
+
+pub fn encode_magic_book_open_450() -> io::Result<Vec<u8>> {
+    let stream = encode_smart_stream_18_raw(&0u32.to_le_bytes())?;
+    MagicBookReply::Status {
+        status: 1,
+        payload: Some(stream),
+    }
+    .encode(MagicBookReplyKind::Open)
+}
+
+pub fn encode_magic_book_listings_451(items: &[MagicBookListingEntry]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + items.len() * 40);
+    inner.extend_from_slice(&(items.len() as u32).to_le_bytes());
+    for item in items {
+        inner.extend_from_slice(&item.book_id.to_le_bytes());
+        inner.extend_from_slice(&item.sys_item_id.to_le_bytes());
+        inner.extend_from_slice(&item.price.to_le_bytes());
+        push_str32(&mut inner, &item.seller_or_title)?;
+        inner.extend_from_slice(&item.qty.to_le_bytes());
+        inner.extend_from_slice(&item.grade.to_le_bytes());
+        inner.extend_from_slice(&item.remain_sec.to_le_bytes());
+        inner.push(item.flag);
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    MagicBookReply::Status {
+        status: 1,
+        payload: Some(stream),
+    }
+    .encode(MagicBookReplyKind::Listings)
+}
+
+pub fn encode_magic_book_rewards_454(rewards: &[(u32, u32, &[u8])]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + rewards.len() * 16);
+    inner.extend_from_slice(&(rewards.len() as u32).to_le_bytes());
+    for &(item_id, qty, desc) in rewards {
+        inner.extend_from_slice(&item_id.to_le_bytes());
+        inner.extend_from_slice(&qty.to_le_bytes());
+        push_str32(&mut inner, desc)?;
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.u8(1)?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// `S->C 719` (`0x00D787C0 -> 0x004914E0`): configures live `CGlobalUI` event
+/// buttons (`(0, 4)` = `BtTLShop`, `(1, 8)` = `BtDailyCa`, `(2, 11)` = `BtMagicMarket`)
+/// plus dynamic bottom-bar button names read at `0x004915FC` (`GlobalUI/BtMagicMarket`).
+pub fn encode_global_ui_buttons_719(buttons: &[(u32, u32, bool)]) -> io::Result<Vec<u8>> {
+    encode_global_ui_buttons_719_with_names(buttons, &[])
+}
+
+pub fn encode_global_ui_buttons_719_with_names(
+    buttons: &[(u32, u32, bool)],
+    dynamic_names: &[&[u8]],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(8 + buttons.len() * 9 + dynamic_names.len() * 28);
+    inner.extend_from_slice(&(buttons.len() as u32).to_le_bytes());
+    for &(category, btn_kind, enabled) in buttons {
+        if category > 3 || btn_kind > 13 {
+            return Err(bad_seasonal_body());
+        }
+        inner.extend_from_slice(&category.to_le_bytes());
+        inner.extend_from_slice(&btn_kind.to_le_bytes());
+        inner.push(u8::from(enabled));
+    }
+    inner.extend_from_slice(&(dynamic_names.len() as u32).to_le_bytes());
+    for &name in dynamic_names {
+        push_str32(&mut inner, name)?;
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.u8(1)?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+#[cfg(test)]
+mod wave3a_f6_codec_tests {
+    use super::*;
+
+    #[test]
+    fn quest_table_state_accept_progress_cancel_and_reward_encode_cleanly() {
+        let rows = vec![
+            QuestTableRow277 {
+                quest_id: 101,
+                script_name: b"WelcomeToBnB.luc".to_vec(),
+                flag: 1,
+            },
+            QuestTableRow277 {
+                quest_id: 102,
+                script_name: b"Novice.luc".to_vec(),
+                flag: 1,
+            },
+        ];
+        let body277 = encode_quest_table_277(&rows).expect("277");
+        assert_eq!(decode_quest_table_277(&body277).expect("decode 277"), rows);
+
+        let entry = QuestEntry48 {
+            quest_id: 101,
+            steps: [1, 0, 0, 0, 1, 0],
+            state: 2,
+            reward_lucci: 2500,
+            reward_exp: 100,
+            reward_item_id: 151350,
+            is_new: 1,
+            is_repeat: 0,
+        };
+        assert_eq!(QuestEntry48::from_bytes(&entry.to_bytes()), entry);
+
+        // `CAHero*` & `PCRoom*` scripts are rejected fail-closed in `S->C 273`.
+        assert!(encode_quest_list_273(0, 101, &[entry], &[(999, b"CAHeroQuest.luc")]).is_err());
+        assert!(encode_quest_list_273(0, 101, &[entry], &[(999, b"PCRoomDaily.luc")]).is_err());
+
+        let body273 =
+            encode_quest_list_273(0, 101, &[entry], &[(101, b"WelcomeToBnB.luc")]).expect("273");
+        let mut r = Reader::new(&body273).unwrap();
+        assert_eq!(r.u8().unwrap(), 0);
+        assert_eq!(r.u32().unwrap(), 101);
+        assert_eq!(r.u32().unwrap(), 1);
+        let entries_stream = r.blob().unwrap();
+        assert_eq!(r.u32().unwrap(), 0);
+        let scripts_stream = r.blob().unwrap();
+        assert_eq!(r.u8().unwrap(), 0);
+        r.finish().unwrap();
+        let entries_inner = decode_smart_stream_18(&entries_stream, 4096).unwrap();
+        assert_eq!(entries_inner.len(), 48);
+        let scripts_inner = decode_smart_stream_18(&scripts_stream, 4096).unwrap();
+        let mut sr: &[u8] = &scripts_inner;
+        assert_eq!(u32::from_le_bytes(sr[..4].try_into().unwrap()), 101);
+        sr = &sr[4..];
+        assert_eq!(read_str32(&mut sr).unwrap(), b"WelcomeToBnB.luc");
+        assert_eq!(sr, &0u32.to_le_bytes());
+
+        let mut open512 = Writer::default();
+        open512.u8(7).unwrap();
+        open512.u8(0).unwrap();
+        open512.u16(0).unwrap();
+        open512.u8(1).unwrap();
+        open512.u8(0).unwrap();
+        assert_eq!(decode_quest_dlg_open_512(&open512.0).unwrap(), Some(1));
+        assert_eq!(decode_quest_dlg_open_512(&[0x5a; 4]).unwrap(), None);
+
+        let mut dm759 = Writer::default();
+        dm759.u16(1).unwrap();
+        dm759.u8(0).unwrap();
+        assert_eq!(decode_daily_mission_759(&dm759.0).unwrap(), (1, 0));
+
+        assert!(!encode_quest_update_274(0, &[entry]).unwrap().is_empty());
+        assert!(!encode_quest_single_276(0, &entry).unwrap().is_empty());
+        assert!(
+            !encode_quest_reward_674(
+                b"Quest Complete!",
+                &[101, 2500, 151350, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+            )
+            .unwrap()
+            .is_empty()
+        );
+
+        let mut req46 = Writer::default();
+        req46.u8(0).unwrap();
+        req46.u32(102).unwrap();
+        assert_eq!(
+            QuestClientRequest::decode(46, &req46.0).unwrap(),
+            QuestClientRequest::Accept46 {
+                user_idx: 0,
+                quest_id: 102,
+            }
+        );
+        let mut req764 = Writer::default();
+        req764.u8(0).unwrap();
+        req764.u32(101).unwrap();
+        req764.u32(2).unwrap();
+        assert_eq!(
+            QuestClientRequest::decode(764, &req764.0).unwrap(),
+            QuestClientRequest::SelectClaim764 {
+                user_idx: 0,
+                quest_id: 101,
+                reward_choice: 2,
+            }
+        );
+    }
+
+    #[test]
+    fn attendance_capass_tlshop_magic_market_and_magic_book_roundtrip() {
+        let att_req = AttendanceRequest549::decode(&[0x5b, 0x5a, 0x5a]).expect("549 poll");
+        assert_eq!(
+            att_req,
+            AttendanceRequest549 {
+                action: 1,
+                tab: 0,
+                day_or_flag: 0,
+            }
+        );
+        assert_eq!(att_req.encode().unwrap(), vec![0x5b, 0x5a, 0x5a]);
+        let days = [AttendanceDayEntry {
+            day_no: 1,
+            reward_sys_id: 151350,
+            label: b"Day 1".to_vec(),
+            qty: 10,
+            state: 1,
+            extra_b: 1000,
+            desc: b"Thuong ngay 1".to_vec(),
+            extra_c: 0,
+        }];
+        assert!(
+            !encode_attendance_712(0, false, 0, &days)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(!encode_attendance_gauge_713(1, 7).unwrap().is_empty());
+
+        let cts = encode_ctimestamp_16(2027, 12, 31, 23);
+        assert_eq!(u16::from_le_bytes([cts[4], cts[5]]), 31);
+        assert_eq!(u16::from_le_bytes([cts[6], cts[7]]), 23);
+        let ts = encode_systemtime_16(2027, 12, 31, 23);
+        assert_eq!(u16::from_le_bytes([ts[4], ts[5]]), 0);
+        assert_eq!(u16::from_le_bytes([ts[6], ts[7]]), 31);
+        let cap1 = encode_capass_season_661_tag1(1, 10, cts, cts).unwrap();
+        let cap1_dec = SeasonalBuffer::decode(SeasonalBufferRoute::CAPassReply, &cap1).unwrap();
+        assert_eq!(cap1_dec.tag, 1);
+        assert!(
+            !decode_smart_stream_18(&cap1_dec.payload, 4096)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(!encode_capass_open_661_tag0(0, 0).unwrap().is_empty());
+        let cap3 = encode_capass_tiers_661_tag3(&[CaPassTierEntry {
+            tier: 1,
+            key: b"T1".to_vec(),
+            req_pts: 100,
+            free_sys_id: 151350,
+            free_qty: 10,
+            free_c: 0,
+            free_d: 0,
+            prem_sys_id: 151348,
+            prem_qty: 1,
+            prem_c: 0,
+            free_desc: b"Free1".to_vec(),
+            prem_desc: b"Prem1".to_vec(),
+        }])
+        .unwrap();
+        let cap3_dec = SeasonalBuffer::decode(SeasonalBufferRoute::CAPassReply, &cap3).unwrap();
+        assert_eq!(cap3_dec.tag, 3);
+        let cap3_inner = decode_smart_stream_18(&cap3_dec.payload, 4096).unwrap();
+        assert_eq!(cap3_inner[0], 1);
+        assert_eq!(cap3_inner.len(), 1 + 4 + 4 + (4 + 5) + 4 + 4 + 4 + (4 + 5));
+        assert!(
+            !encode_capass_user_state_661_tag7(250, true)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_capass_claim_661_tag8(0, 0, 1, 151350, 10, b"Reward", cts)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_capass_exchange_661_tag9(0, 0, 350, b"OK")
+                .unwrap()
+                .is_empty()
+        );
+
+        let tl0 = encode_tlshop_open_612_tag0(0, 0, 1, ts, 3).unwrap();
+        let tl0_dec = TlShopFrame::decode(&tl0).unwrap();
+        assert_eq!(tl0_dec.tag, 0);
+        assert_eq!(tl0_dec.inner.len(), 30);
+        let dtt = encode_dropthetem_open_613_tag0(cts).unwrap();
+        let dtt_dec = TlShopFrame::decode(&dtt).unwrap();
+        assert_eq!(dtt_dec.tag, 0);
+        assert_eq!(dtt_dec.inner.len(), 62);
+
+        let mm_req = SeasonalBuffer {
+            tag: 2,
+            payload: encode_smart_stream_18_raw(&[1, 2]).unwrap(),
+        }
+        .encode(SeasonalBufferRoute::MagicMarketRequest)
+        .unwrap();
+        assert_eq!(
+            decode_magic_market_request_667(&mm_req).unwrap(),
+            (2, vec![1, 2])
+        );
+        assert!(
+            !encode_magic_market_open_672_tag0(0, 0, 0)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(!encode_magic_book_open_450().unwrap().is_empty());
+        assert!(
+            !encode_global_ui_buttons_719(&[
+                (0, 4, true),
+                (1, 7, true),
+                (1, 8, true),
+                (2, 11, true)
+            ])
+            .unwrap()
+            .is_empty()
+        );
+    }
+}

@@ -7,7 +7,9 @@ use crate::accounts::BoosterSettlementRequest as StoreBoosterSettlementRequest;
 use crate::accounts::{
     self, CatalogAccess, EconomyPolicy, EquippedItem, InventoryItem, ItemGrant,
     ItemUpgradeOperation, LedgerEntry, MatchItemConsumptionReceipt, MatchItemConsumptionRequest,
-    PeerProfileSummary, PlayerProfile, PurchaseReceipt, RecordEraserOperation, ShopCatalog, Store,
+    ModifyUserInfoUpdate, NativeCartLine, NativeCartPurchaseReceipt, NativeCouponOutcome,
+    NativeGiftOutcome, NativeSellBackReceipt, PeerProfileSummary, PetCareReceipt, PlayerPetRecord,
+    PlayerProfile, PlayerProfileExt, PurchaseReceipt, RecordEraserOperation, ShopCatalog, Store,
     UsableItem, Validate,
 };
 use crate::f4_extended_policy::{
@@ -233,6 +235,64 @@ pub(super) enum EconomyRequest {
         player: i64,
         title: String,
     },
+    NativeShopBuyCart {
+        player: i64,
+        lines: Vec<NativeCartLine>,
+        key: String,
+    },
+    NativeShopGift {
+        sender: i64,
+        recipient_name: String,
+        item_key: u32,
+        bundle_quantity: u32,
+        lucci_cost: u64,
+        memo: Vec<u8>,
+        key: String,
+    },
+    NativeEventCoupon {
+        player: i64,
+        serial_code: String,
+    },
+    NativeSellBack {
+        player: i64,
+        item_key: u32,
+        refund_lucci: u64,
+        allow_unlock_all_once: bool,
+        key: String,
+    },
+    PlayerPetsGetOrInit {
+        player: i64,
+        unlock_all: bool,
+    },
+    PetCare583 {
+        player: i64,
+        pet_key: u32,
+        material_shop_key: u32,
+        material_sys_id: u32,
+        mode: u32,
+        unlock_all: bool,
+    },
+    PetUnequip584 {
+        player: i64,
+    },
+    PetBagEquip223 {
+        player: i64,
+        bag_sub_type: u32,
+    },
+    ProfileExtGet(i64),
+    TitleSet593 {
+        player: i64,
+        title_w1: u32,
+        title_w2: u32,
+    },
+    ModifyUserInfo68 {
+        player: i64,
+        update: ModifyUserInfoUpdate,
+    },
+    Leaderboard583 {
+        rank_type: u32,
+        limit: usize,
+    },
 }
 pub(super) enum EconomyReply {
     Profile(PlayerProfile),
@@ -251,6 +311,15 @@ pub(super) enum EconomyReply {
     RecordEraser(Decision<LedgerEntry>),
     ItemUpgrade(Decision<LedgerEntry>),
     TitleUnlock(Option<TitleUnlockDecision>),
+    NativeCartPurchase(Box<NativeCartPurchaseReceipt>),
+    NativeShopGift(Box<NativeGiftOutcome>),
+    NativeEventCoupon(Box<NativeCouponOutcome>),
+    NativeSellBack(Box<NativeSellBackReceipt>),
+    PlayerPets(Vec<PlayerPetRecord>),
+    PetCare(Box<PetCareReceipt>),
+    PetBag(Option<PlayerPetRecord>),
+    ProfileExt(Box<PlayerProfileExt>),
+    Leaderboard(Vec<(String, u16)>),
 }
 
 /// Execute one economy request on the worker thread with execution-time UTC.
@@ -420,6 +489,94 @@ pub(super) fn execute(
                 &settings.title,
                 now,
             )?)
+        }
+        EconomyRequest::NativeShopBuyCart { player, lines, key } => {
+            EconomyReply::NativeCartPurchase(Box::new(
+                store.purchase_native_lucci_cart(player, &lines, &key, now)?,
+            ))
+        }
+        EconomyRequest::NativeShopGift {
+            sender,
+            recipient_name,
+            item_key,
+            bundle_quantity,
+            lucci_cost,
+            memo,
+            key,
+        } => EconomyReply::NativeShopGift(Box::new(store.send_native_shop_gift(
+            sender,
+            &recipient_name,
+            item_key,
+            bundle_quantity,
+            lucci_cost,
+            &memo,
+            &key,
+            now,
+        )?)),
+        EconomyRequest::NativeEventCoupon {
+            player,
+            serial_code,
+        } => EconomyReply::NativeEventCoupon(Box::new(store.redeem_native_event_coupon(
+            player,
+            &serial_code,
+            &settings.gift_coupon,
+            now,
+        )?)),
+        EconomyRequest::NativeSellBack {
+            player,
+            item_key,
+            refund_lucci,
+            allow_unlock_all_once,
+            key,
+        } => EconomyReply::NativeSellBack(Box::new(store.sell_native_lucci_item(
+            player,
+            item_key,
+            refund_lucci,
+            allow_unlock_all_once,
+            &key,
+            now,
+        )?)),
+        EconomyRequest::PlayerPetsGetOrInit { player, unlock_all } => {
+            EconomyReply::PlayerPets(store.get_or_init_player_pets(player, unlock_all, now)?)
+        }
+        EconomyRequest::PetCare583 {
+            player,
+            pet_key,
+            material_shop_key,
+            material_sys_id,
+            mode,
+            unlock_all,
+        } => EconomyReply::PetCare(Box::new(store.apply_pet_care_583(
+            player,
+            pet_key,
+            material_shop_key,
+            material_sys_id,
+            mode,
+            unlock_all,
+            now,
+        )?)),
+        EconomyRequest::PetUnequip584 { player } => {
+            EconomyReply::PlayerPets(store.unequip_player_pet_584(player, now)?)
+        }
+        EconomyRequest::PetBagEquip223 {
+            player,
+            bag_sub_type,
+        } => EconomyReply::PetBag(store.equip_pet_bag_223(player, bag_sub_type, now)?),
+        EconomyRequest::ProfileExtGet(player) => {
+            EconomyReply::ProfileExt(Box::new(store.get_profile_ext(player)?))
+        }
+        EconomyRequest::TitleSet593 {
+            player,
+            title_w1,
+            title_w2,
+        } => EconomyReply::ProfileExt(Box::new(
+            store.set_player_title_593(player, title_w1, title_w2, now)?,
+        )),
+        EconomyRequest::ModifyUserInfo68 { player, update } => {
+            EconomyReply::ProfileExt(Box::new(store.modify_user_info_68(player, &update, now)?))
+        }
+        EconomyRequest::Leaderboard583 { rank_type, limit } => {
+            EconomyReply::Leaderboard(store.leaderboard_top_583(rank_type, limit)?)
         }
     })
 }
@@ -851,6 +1008,198 @@ impl AccountService {
         };
         match self.call(player_id, request).await? {
             EconomyReply::TitleUnlock(decision) => Ok(decision),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn purchase_native_lucci_cart(
+        &self,
+        player_id: i64,
+        lines: Vec<NativeCartLine>,
+        idempotency_key: &str,
+    ) -> Result<NativeCartPurchaseReceipt> {
+        if lines.is_empty() || !(1..=128).contains(&idempotency_key.len()) {
+            return Err(Error::InvalidInput);
+        }
+        let request = EconomyRequest::NativeShopBuyCart {
+            player: player_id,
+            lines,
+            key: idempotency_key.into(),
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::NativeCartPurchase(receipt) => Ok(*receipt),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_native_shop_gift(
+        &self,
+        sender_player_id: i64,
+        recipient_name: &str,
+        item_key: u32,
+        bundle_quantity: u32,
+        lucci_cost: u64,
+        memo: Vec<u8>,
+        idempotency_key: &str,
+    ) -> Result<NativeGiftOutcome> {
+        if !(1..=128).contains(&idempotency_key.len()) {
+            return Err(Error::InvalidInput);
+        }
+        let request = EconomyRequest::NativeShopGift {
+            sender: sender_player_id,
+            recipient_name: recipient_name.into(),
+            item_key,
+            bundle_quantity,
+            lucci_cost,
+            memo,
+            key: idempotency_key.into(),
+        };
+        match self.call(sender_player_id, request).await? {
+            EconomyReply::NativeShopGift(outcome) => Ok(*outcome),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn redeem_native_event_coupon(
+        &self,
+        player_id: i64,
+        serial_code: &str,
+    ) -> Result<NativeCouponOutcome> {
+        let request = EconomyRequest::NativeEventCoupon {
+            player: player_id,
+            serial_code: serial_code.into(),
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::NativeEventCoupon(outcome) => Ok(*outcome),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn sell_native_lucci_item(
+        &self,
+        player_id: i64,
+        item_key: u32,
+        refund_lucci: u64,
+        allow_unlock_all_once: bool,
+        idempotency_key: &str,
+    ) -> Result<NativeSellBackReceipt> {
+        if !(1..=128).contains(&idempotency_key.len()) {
+            return Err(Error::InvalidInput);
+        }
+        let request = EconomyRequest::NativeSellBack {
+            player: player_id,
+            item_key,
+            refund_lucci,
+            allow_unlock_all_once,
+            key: idempotency_key.into(),
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::NativeSellBack(receipt) => Ok(*receipt),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn get_or_init_player_pets(
+        &self,
+        player_id: i64,
+        unlock_all: bool,
+    ) -> Result<Vec<PlayerPetRecord>> {
+        let request = EconomyRequest::PlayerPetsGetOrInit {
+            player: player_id,
+            unlock_all,
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::PlayerPets(pets) => Ok(pets),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn apply_pet_care_583(
+        &self,
+        player_id: i64,
+        pet_key: u32,
+        material_shop_key: u32,
+        material_sys_id: u32,
+        mode: u32,
+        unlock_all: bool,
+    ) -> Result<PetCareReceipt> {
+        let request = EconomyRequest::PetCare583 {
+            player: player_id,
+            pet_key,
+            material_shop_key,
+            material_sys_id,
+            mode,
+            unlock_all,
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::PetCare(receipt) => Ok(*receipt),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn unequip_player_pet_584(&self, player_id: i64) -> Result<Vec<PlayerPetRecord>> {
+        let request = EconomyRequest::PetUnequip584 { player: player_id };
+        match self.call(player_id, request).await? {
+            EconomyReply::PlayerPets(pets) => Ok(pets),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn equip_pet_bag_223(
+        &self,
+        player_id: i64,
+        bag_sub_type: u32,
+    ) -> Result<Option<PlayerPetRecord>> {
+        let request = EconomyRequest::PetBagEquip223 {
+            player: player_id,
+            bag_sub_type,
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::PetBag(pet) => Ok(pet),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn profile_ext_get(&self, player_id: i64) -> Result<PlayerProfileExt> {
+        match self
+            .call(player_id, EconomyRequest::ProfileExtGet(player_id))
+            .await?
+        {
+            EconomyReply::ProfileExt(ext) => Ok(*ext),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn set_player_title_593(
+        &self,
+        player_id: i64,
+        title_w1: u32,
+        title_w2: u32,
+    ) -> Result<PlayerProfileExt> {
+        let request = EconomyRequest::TitleSet593 {
+            player: player_id,
+            title_w1,
+            title_w2,
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::ProfileExt(ext) => Ok(*ext),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn modify_user_info_68(
+        &self,
+        player_id: i64,
+        update: ModifyUserInfoUpdate,
+    ) -> Result<PlayerProfileExt> {
+        let request = EconomyRequest::ModifyUserInfo68 {
+            player: player_id,
+            update,
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::ProfileExt(ext) => Ok(*ext),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn leaderboard_top_583(
+        &self,
+        caller_player_id: i64,
+        rank_type: u32,
+        limit: usize,
+    ) -> Result<Vec<(String, u16)>> {
+        let request = EconomyRequest::Leaderboard583 { rank_type, limit };
+        match self.call(caller_player_id, request).await? {
+            EconomyReply::Leaderboard(rows) => Ok(rows),
             _ => Err(Error::WorkerFault),
         }
     }

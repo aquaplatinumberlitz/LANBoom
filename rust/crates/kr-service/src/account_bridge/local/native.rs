@@ -109,6 +109,7 @@ pub struct Templates {
     pub account: Arc<AccountTemplate>,
     pub room_title_identities: Arc<BTreeMap<String, String>>,
     pub auto_identity_string: bool,
+    pub lobby_type_square_ui: bool,
     pub header: [u8; HEADER_LEN],
     pub netinfo_header: [u8; HEADER_LEN],
     pub flags_header: [u8; HEADER_LEN],
@@ -178,10 +179,69 @@ impl Templates {
                 .get(name)
                 .ok_or_else(|| io::Error::other("native template missing"))
         };
+        let account_cfg = profile
+            .config
+            .diagnostic_two_lobby
+            .as_ref()
+            .and_then(|lobby| lobby.account_admission.as_ref());
+        let player_full_game_mode =
+            account_cfg.is_some_and(|account| account.player_full_game_mode);
+        let vi_channels = account_cfg.is_some_and(|account| account.is_vietnamese_shop());
+        let channel_list = if player_full_game_mode {
+            use kr_wire::kr00967::f2_special::{
+                CHANNEL_KIND_FREE, CHANNEL_KIND_HIDDEN_CATCH, ChannelEntrySpec,
+                DEFAULT_CHANNEL_GROUP_TYPE, LOBBY_TYPE_SQUARE_PLAZA, LOBBY_TYPE_WITH_SQUARE_UI,
+                encode_channel_list14,
+            };
+            let (free_lbl, pond_lbl, hc_lbl) = if vi_channels {
+                ("Tự do 1", "Hồ cá", "Soi 1")
+            } else {
+                ("Free 1", "Pond 1", "HC 1")
+            };
+            encode_channel_list14(&[
+                ChannelEntrySpec {
+                    name_949x: kr_wire::kr00967::text949x::encode(free_lbl)
+                        .unwrap_or_else(|_| b"Free 1".to_vec()),
+                    capacity: 200,
+                    channel_kind: CHANNEL_KIND_FREE,
+                    group_type: DEFAULT_CHANNEL_GROUP_TYPE,
+                    lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
+                },
+                ChannelEntrySpec {
+                    name_949x: kr_wire::kr00967::text949x::encode(pond_lbl)
+                        .unwrap_or_else(|_| b"Pond 1".to_vec()),
+                    capacity: 200,
+                    channel_kind: CHANNEL_KIND_FREE,
+                    group_type: DEFAULT_CHANNEL_GROUP_TYPE,
+                    lobby_type: LOBBY_TYPE_SQUARE_PLAZA,
+                },
+                ChannelEntrySpec {
+                    name_949x: kr_wire::kr00967::text949x::encode(hc_lbl)
+                        .unwrap_or_else(|_| b"HC 1".to_vec()),
+                    capacity: 200,
+                    channel_kind: CHANNEL_KIND_HIDDEN_CATCH,
+                    group_type: DEFAULT_CHANNEL_GROUP_TYPE,
+                    lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
+                },
+            ])?
+        } else {
+            get("channel_list")?.payload.clone()
+        };
+        let raw_channel = get("channel")?.payload.clone();
+        let channel = if player_full_game_mode && raw_channel.len() >= 37 {
+            let mut ch = raw_channel;
+            let capass_idx = ch.len() - 2;
+            // `S->C 17` (`0x00D82020 -> 0x00840470` field `[+0x21]` -> `0x01248720`
+            // `[CGameApp + 0xbb0] = 1`) enables `GlobalUI/CAPass_GlobalBar_Bt` (`0x179E`).
+            ch[capass_idx] = 1;
+            ch
+        } else {
+            raw_channel
+        };
         Ok(Self {
             lobby: Some(LobbyTemplates {
                 ready: get("ready")?.payload.clone(),
-                channel_list: get("channel_list")?.payload.clone(),
+                channel_list,
             }),
             account,
             room_title_identities: Arc::new(
@@ -193,12 +253,8 @@ impl Templates {
                     .map(|account| account.diagnostic_identity_strings.clone())
                     .unwrap_or_default(),
             ),
-            auto_identity_string: profile
-                .config
-                .diagnostic_two_lobby
-                .as_ref()
-                .and_then(|lobby| lobby.account_admission.as_ref())
-                .is_some_and(|account| account.player_full_game_mode),
+            auto_identity_string: player_full_game_mode,
+            lobby_type_square_ui: player_full_game_mode,
             header: get("auth_A")?.header,
             netinfo_header: get("netinfo")?.header,
             flags_header: get("flags")?.header,
@@ -206,8 +262,18 @@ impl Templates {
             channel_header: get("channel")?.header,
             netinfo: get("netinfo")?.payload.clone(),
             redirect: get("redirect")?.payload.clone(),
-            channel: get("channel")?.payload.clone(),
+            channel,
         })
+    }
+
+    pub(crate) fn ready_payload(&self) -> Option<&[u8]> {
+        self.lobby.as_ref().map(|lobby| lobby.ready.as_slice())
+    }
+
+    pub(crate) fn set_ready_payload(&mut self, ready: Vec<u8>) {
+        if let Some(lobby) = self.lobby.as_mut() {
+            lobby.ready = ready;
+        }
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -231,11 +297,19 @@ impl Lane {
     pub(crate) fn in_lobby(&self) -> bool {
         self.phase == Phase::Lobby
     }
+    pub(crate) fn is_closing_after_channel_move(&self) -> bool {
+        self.phase == Phase::LoginDone
+    }
     pub fn login(connection: u64) -> io::Result<Self> {
         Self::new(connection, Phase::Login)
     }
     pub fn channel(connection: u64) -> io::Result<Self> {
         Self::new(connection, Phase::Channel)
+    }
+    pub(crate) fn channel_after_pre65(connection: u64) -> io::Result<Self> {
+        let mut lane = Self::new(connection, Phase::Channel)?;
+        lane.send_sequence = 46;
+        Ok(lane)
     }
     fn new(connection: u64, phase: Phase) -> io::Result<Self> {
         if connection == 0 {
@@ -255,6 +329,7 @@ pub struct Driver {
     login_connection: u64,
     local_count: usize,
     authorities: Vec<LocalAuthority>,
+    selected_channel_idx: u32,
 }
 impl Driver {
     async fn write_lobby_packet<S: AsyncWrite + Unpin>(
@@ -380,10 +455,22 @@ impl Driver {
             .map(|(name, (level, exp_permille))| (name.as_slice(), level, exp_permille))
             .collect();
         let own = kr_wire::kr00967::local_own291_with_progression(&triples)?;
-        let mut replies = vec![(241, lobby.ready)];
-        replies.extend_from_slice(catalog);
-        replies.push((14, lobby.channel_list));
-        replies.push((291, own));
+        let mut replies = Vec::new();
+        if self.templates.auto_identity_string {
+            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)?;
+            replies.push((14, lobby.channel_list.clone()));
+            replies.push((16, status16.clone()));
+            replies.push((241, lobby.ready));
+            replies.extend_from_slice(catalog);
+            replies.push((14, lobby.channel_list));
+            replies.push((16, status16));
+            replies.push((291, own));
+        } else {
+            replies.push((241, lobby.ready));
+            replies.extend_from_slice(catalog);
+            replies.push((14, lobby.channel_list));
+            replies.push((291, own));
+        }
         for (opcode, body) in replies {
             if self.authorities.iter().any(|owner| !owner.current()) {
                 return Err(io::Error::other("native lobby owner retired"));
@@ -417,7 +504,117 @@ impl Driver {
             login_connection,
             local_count: 0,
             authorities: Vec::new(),
+            selected_channel_idx: 0,
         })
+    }
+    pub(crate) fn selected_channel_idx(&self) -> u32 {
+        self.selected_channel_idx
+    }
+    pub(crate) fn prepare_hot_channel_rebind(&mut self, body6: &[u8]) -> io::Result<u32> {
+        self.session
+            .prepare_hot_channel_rebind()
+            .map_err(|_| io::Error::other("native hot channel rebind denied"))?;
+        let target_idx = if self.authorities.is_empty() {
+            // `C->S 5` (`switch_channel_from_lobby` / `redirect_hot_channel_select`) already
+            // resolved `selected_channel_idx` and cleared `authorities`; preserve it!
+            self.selected_channel_idx
+        } else {
+            let idx = kr_wire::kr00967::f2_special::channel_bind6_sub_idx(body6)
+                .unwrap_or(0)
+                .min(2);
+            self.selected_channel_idx = idx;
+            self.authorities.clear();
+            idx
+        };
+        Ok(target_idx)
+    }
+    pub(crate) async fn redirect_hot_channel_select<S: AsyncWrite + Unpin>(
+        &mut self,
+        writer: &mut S,
+        body: &[u8],
+        send_sequence: u32,
+    ) -> io::Result<u32> {
+        let mut cancel = Cancel(self.session.shared.clone(), true);
+        if !self.has_roster() {
+            return Err(io::Error::other("native hot channel roster absent"));
+        }
+        self.inspect().await?;
+        let sel = kr_wire::kr00967::f2_special::ChannelSelect5::decode(body)?;
+        let target_idx = if sel.sub_idx == u32::MAX {
+            if (sel.extra as u8) == kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH {
+                2
+            } else {
+                0
+            }
+        } else {
+            sel.sub_idx.min(2)
+        };
+        self.session
+            .prepare_hot_channel_rebind()
+            .map_err(|_| io::Error::other("native hot channel redirect denied"))?;
+        let redirect_payload = kr_wire::kr00967::f2_special::redirect7_with_sub_idx(
+            &self.templates.redirect,
+            sel.group_type,
+            target_idx,
+        )?;
+        let bytes = kr_wire::encode(
+            &self.templates.redirect_header,
+            7,
+            &redirect_payload,
+            send_sequence,
+        )
+        .map_err(io::Error::other)?;
+        tokio::time::timeout(Duration::from_secs(2), writer.write_all(&bytes))
+            .await
+            .map_err(|_| io::Error::other("native hot redirect write deadline"))??;
+        self.selected_channel_idx = target_idx;
+        self.authorities.clear();
+        cancel.1 = false;
+        Ok(target_idx)
+    }
+    pub(crate) async fn switch_channel_from_lobby<S: AsyncWrite + Unpin>(
+        &mut self,
+        lane: &mut Lane,
+        writer: &mut S,
+        body: &[u8],
+    ) -> io::Result<u32> {
+        let mut cancel = Cancel(self.session.shared.clone(), true);
+        if lane.phase != Phase::Lobby
+            || self.authorities.is_empty()
+            || self
+                .authorities
+                .iter()
+                .any(|owner| !owner.owns(owner.player().wire_id, lane.connection))
+        {
+            return Err(io::Error::other("native lobby owner denied"));
+        }
+        self.inspect().await?;
+        let sel = kr_wire::kr00967::f2_special::ChannelSelect5::decode(body)?;
+        let target_idx = if sel.sub_idx == u32::MAX {
+            // `ChannelMoveDlg` (`0x56B040` -> `0xD4DFF8`) sends `sub_idx = -1` and
+            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x00` -> Free `0`).
+            if (sel.extra as u8) == kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH {
+                2
+            } else {
+                0
+            }
+        } else {
+            sel.sub_idx.min(2)
+        };
+        let redirect_payload = kr_wire::kr00967::f2_special::redirect7_with_sub_idx(
+            &self.templates.redirect,
+            sel.group_type,
+            target_idx,
+        )?;
+        self.write(lane, writer, 7, &redirect_payload).await?;
+        self.session
+            .prepare_hot_channel_rebind()
+            .map_err(|_| io::Error::other("native channel switch denied"))?;
+        self.selected_channel_idx = target_idx;
+        self.authorities.clear();
+        lane.phase = Phase::LoginDone;
+        cancel.1 = false;
+        Ok(target_idx)
     }
     pub fn has_roster(&self) -> bool {
         self.local_count != 0
@@ -442,6 +639,23 @@ impl Driver {
     }
     pub async fn inspect(&mut self) -> io::Result<()> {
         self.session.inspect().await.map_err(Self::authority_error)
+    }
+    pub(crate) async fn redirect_channel_move<S: AsyncWrite + Unpin>(
+        &mut self,
+        lane: &mut Lane,
+        writer: &mut S,
+    ) -> io::Result<()> {
+        self.session
+            .inspect()
+            .await
+            .map_err(Self::authority_error)?;
+        self.write(lane, writer, 7, &self.templates.redirect)
+            .await?;
+        self.session
+            .prepare_hot_channel_rebind()
+            .map_err(|_| io::Error::other("native channel move redirect denied"))?;
+        lane.phase = Phase::LoginDone;
+        Ok(())
     }
     async fn write<S: AsyncWrite + Unpin>(
         &self,
@@ -528,22 +742,41 @@ impl Driver {
                     .iter()
                     .map(|(player, _)| format!("Player{}", player.player_id))
                     .collect::<Vec<_>>();
-                let reply = self
+                let mut reply = self
                     .templates
                     .account
-                    .project_local_auth_with_identity_strings(&roster, |index| {
-                        if opcode == 1
-                            && let Some(explicit) = self
-                                .templates
-                                .room_title_identities
-                                .get(&rows[index].0.display_name)
-                        {
-                            return Some(explicit.as_bytes());
-                        }
-                        self.templates
-                            .auto_identity_string
-                            .then(|| fallback_ids[index].as_bytes())
-                    })?;
+                    .project_local_auth_with_identities_and_nexon_sn(
+                        &roster,
+                        |index| {
+                            if opcode == 1
+                                && let Some(explicit) = self
+                                    .templates
+                                    .room_title_identities
+                                    .get(&rows[index].0.display_name)
+                            {
+                                return Some(explicit.as_bytes());
+                            }
+                            self.templates
+                                .auto_identity_string
+                                .then(|| fallback_ids[index].as_bytes())
+                        },
+                        |index| {
+                            let player = &rows[index].0;
+                            let sn = u64::try_from(player.account_id)
+                                .ok()
+                                .filter(|&sn| sn > 0)
+                                .unwrap_or_else(|| u64::from(player.wire_id).max(1));
+                            Some(sn)
+                        },
+                    )?;
+                if self.templates.auto_identity_string && reply.len() >= 19 {
+                    // `S->C 4` 19B tail (`0x10FEA5F` -> `0x13B4010`): `tail[3..5]` (`reply[len-16..len-14]`)
+                    // is `u16 channel_move_timeout_ms`. Zero causes `CChannelMoveWaitDlg` (`0x572390`)
+                    // to abort with `EndDialog(2)` on frame 1 before `C->S 5` can run.
+                    let timeout_ms = write_uint(10_000, Width::U16).map_err(io::Error::other)?;
+                    let at = reply.len() - 16;
+                    reply[at..at + 2].copy_from_slice(&timeout_ms);
+                }
                 self.write(lane, writer, 4, &reply).await?;
                 self.local_count = rows.len();
                 lane.phase = Phase::Info;
@@ -568,8 +801,24 @@ impl Driver {
                     .inspect()
                     .await
                     .map_err(Self::authority_error)?;
-                self.write(lane, writer, 7, &self.templates.redirect)
-                    .await?;
+                if self.templates.auto_identity_string {
+                    let sel = kr_wire::kr00967::f2_special::ChannelSelect5::decode(body)?;
+                    // On initial login (`CLoginStage`), the client has not yet received our
+                    // 3-entry `S->C 14` channel list and picks a high index from local
+                    // `channel2_001.ssd`. Always start in Channel 0 ("Tự Do 1", Free) so
+                    // classic/full-game lobby stays the default until the player explicitly
+                    // switches channels in Lobby (`prepare_hot_channel_rebind` / `C->S 5`).
+                    self.selected_channel_idx = 0;
+                    let redirect_payload = kr_wire::kr00967::f2_special::redirect7_with_sub_idx(
+                        &self.templates.redirect,
+                        sel.group_type,
+                        0,
+                    )?;
+                    self.write(lane, writer, 7, &redirect_payload).await?;
+                } else {
+                    self.write(lane, writer, 7, &self.templates.redirect)
+                        .await?;
+                }
                 self.session
                     .redirected(lane.connection)
                     .map_err(|_| io::Error::other("native handoff denied"))?;
@@ -581,8 +830,38 @@ impl Driver {
                     .channel(body, lane.connection)
                     .await
                     .map_err(|_| io::Error::other("native channel denied"))?;
-                self.write(lane, writer, 17, &self.templates.channel)
-                    .await?;
+                if self.templates.lobby_type_square_ui
+                    && let Some(lobby) = self.templates.lobby.as_ref()
+                {
+                    // `LoginB::OnChannel17` (`0x1107DA0 -> 0xD6E230`) calls `RequestChangeStage(11)`
+                    // immediately when `S->C 17` arrives. `S->C 14` (`CStage::OnPacket(14)` @
+                    // `0xD69208`) returns `1` (consumed before `LoginB::OnPacket`!), populating
+                    // `g_ChannelDataMgr` (`lobby_type` `2` or `0`) before `SetStage(11)` runs!
+                    let bytes =
+                        kr_wire::kr00967::encode(14, &lobby.channel_list, lane.send_sequence)
+                            .map_err(io::Error::other)?;
+                    tokio::time::timeout(Duration::from_secs(2), writer.write_all(&bytes))
+                        .await
+                        .map_err(|_| io::Error::other("native write deadline"))??;
+                    lane.send_sequence = lane.send_sequence.wrapping_add(3);
+                }
+                if self.templates.auto_identity_string {
+                    let kind = if self.selected_channel_idx == 2 {
+                        kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH
+                    } else {
+                        kr_wire::kr00967::f2_special::CHANNEL_KIND_FREE
+                    };
+                    let channel_body = kr_wire::kr00967::f2_special::channel_enter17_for_spec(
+                        &self.templates.channel,
+                        self.selected_channel_idx,
+                        kind,
+                    )
+                    .unwrap_or_else(|_| self.templates.channel.clone());
+                    self.write(lane, writer, 17, &channel_body).await?;
+                } else {
+                    self.write(lane, writer, 17, &self.templates.channel)
+                        .await?;
+                }
                 lane.phase = Phase::Bound;
             }
             _ if lane.phase != Phase::Denied
@@ -601,6 +880,10 @@ impl Driver {
                 ) || (lane.phase == Phase::Lobby
                     && input.opcode == 87
                     && body.as_slice() == write_uint(0, Width::U16).expect("zero u16"))
+                    || (self.templates.auto_identity_string
+                        && lane.phase == Phase::Bound
+                        && input.opcode == 585
+                        && kr_wire::kr00967::zero585_setup(body).unwrap_or(false))
                     || (input.opcode == 544
                         && self.authorities.iter().any(|owner| {
                             kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)

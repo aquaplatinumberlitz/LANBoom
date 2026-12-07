@@ -268,6 +268,15 @@ impl CustomMapGrid {
         }
     }
 
+    /// Accepts all 5 grids supported by `CA.exe` `CCustomMap::ReadFromStream`
+    /// (`0x004E3B70`): `15x13`, `15x27`, `21x21`, `31x13`, and `31x27`.
+    pub const fn new_native(width: u16, height: u16) -> Result<Self, CustomMapError> {
+        match (width, height) {
+            (15, 13) | (15, 27) | (21, 21) | (31, 13) | (31, 27) => Ok(Self { width, height }),
+            _ => Err(CustomMapError::UnsupportedGrid),
+        }
+    }
+
     pub const fn dimensions(self) -> (u16, u16) {
         (self.width, self.height)
     }
@@ -299,8 +308,30 @@ impl CustomMap {
         payload: &[u8],
         trusted_palette: &BTreeMap<u16, bool>,
     ) -> Result<Self, CustomMapError> {
+        Self::parse_normalized_inner(payload, trusted_palette, false)
+    }
+
+    /// Validates normalized server storage JSON while permitting all 5 native
+    /// `CA.exe` `0x004E3B70` CustomMap grids (`15x13`, `15x27`, `21x21`,
+    /// `31x13`, `31x27`).
+    pub fn parse_native_normalized(
+        payload: &[u8],
+        trusted_palette: &BTreeMap<u16, bool>,
+    ) -> Result<Self, CustomMapError> {
+        Self::parse_normalized_inner(payload, trusted_palette, true)
+    }
+
+    fn parse_normalized_inner(
+        payload: &[u8],
+        trusted_palette: &BTreeMap<u16, bool>,
+        allow_native_grids: bool,
+    ) -> Result<Self, CustomMapError> {
         check_payload_size(payload.len())?;
-        let (grid, tiles, spawns) = Parser { rest: payload }.map()?;
+        let (grid, tiles, spawns) = Parser {
+            rest: payload,
+            allow_native_grids,
+        }
+        .map()?;
         if tiles.len() != grid.tile_count() {
             return Err(CustomMapError::WrongTileCount);
         }
@@ -576,6 +607,7 @@ type ParsedMap = (CustomMapGrid, Vec<u16>, Vec<[u16; 2]>);
 /// keys and the schema tag, and its numbers are unsigned 16-bit integers.
 struct Parser<'a> {
     rest: &'a [u8],
+    allow_native_grids: bool,
 }
 
 impl Parser<'_> {
@@ -623,7 +655,12 @@ impl Parser<'_> {
         if !schema_seen || !self.rest.is_empty() {
             return Err(InvalidNormalizedJson);
         }
-        Ok((CustomMapGrid::new(width, height)?, tiles, spawns))
+        let grid = if self.allow_native_grids {
+            CustomMapGrid::new_native(width, height)?
+        } else {
+            CustomMapGrid::new(width, height)?
+        };
+        Ok((grid, tiles, spawns))
     }
 
     fn array<T>(
@@ -1426,5 +1463,769 @@ impl CustomMapStart104 {
         out.blob(&self.config)?;
         out.u32(self.arg)?;
         Ok(out.0)
+    }
+}
+
+/// Exact `FxMap.idx` (`Map/*`) `local_code` indices (`228..=232`, verified via
+/// `0x006F9A0B -> 0x00EDC7D0` in `CA.exe 00967`) and internal names for all 5
+/// `GameType == 178` (`0xB2`) CustomMap grids (`0x00E05FD0`).
+pub const CUSTOM_MAP_GAME_TYPE: u8 = 0xB2;
+pub const CUSTOM_MAP_SPECS: [(u16, u16, u16, &str); 5] = [
+    (228, 15, 13, "CustomMap15x13"),
+    (229, 15, 27, "CustomMap15x27"),
+    (230, 21, 21, "CustomMap21x21"),
+    (231, 31, 13, "CustomMap31x13"),
+    (232, 31, 27, "CustomMap31x27"),
+];
+
+pub const fn is_custom_map_code(code: u16) -> bool {
+    matches!(code, 228..=232)
+}
+
+pub const fn custom_map_spec_by_dimensions(width: u16, height: u16) -> Option<(u16, &'static str)> {
+    match (width, height) {
+        (15, 13) => Some((228, "CustomMap15x13")),
+        (15, 27) => Some((229, "CustomMap15x27")),
+        (21, 21) => Some((230, "CustomMap21x21")),
+        (31, 13) => Some((231, "CustomMap31x13")),
+        (31, 27) => Some((232, "CustomMap31x27")),
+        _ => None,
+    }
+}
+
+pub const fn custom_map_spec_by_code(code: u16) -> Option<(u16, u16, &'static str)> {
+    match code {
+        228 => Some((15, 13, "CustomMap15x13")),
+        229 => Some((15, 27, "CustomMap15x27")),
+        230 => Some((21, 21, "CustomMap21x21")),
+        231 => Some((31, 13, "CustomMap31x13")),
+        232 => Some((31, 27, "CustomMap31x27")),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NativeSpawnGroup {
+    pub group_key: u16,
+    pub points: Vec<(u16, u8)>,
+}
+
+/// Decoded native `CCustomMap` binary stream (`0x004E3B70` reader /
+/// `0x004E4710` writer) carried inside `CustomMapBlob` (`0x18` smart stream).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NativeCustomMap {
+    pub version: u8,
+    pub map_name: Vec<u8>,
+    pub map_desc: Vec<u8>,
+    pub dim_a: u8,
+    pub dim_b: u8,
+    pub grid_code: u32,
+    pub width: u16,
+    pub height: u16,
+    pub palette: Vec<u16>,
+    pub tile_layers: [Vec<(u16, u16)>; 3],
+    pub spawn_groups: Vec<NativeSpawnGroup>,
+    pub rule_obj_count: u16,
+    pub v2_cells: Vec<(u16, u16)>,
+    pub raw_rule_and_v2_tail: Vec<u8>,
+}
+
+pub fn decode_smart_stream_18(stream: &[u8], max_inner: usize) -> io::Result<Vec<u8>> {
+    if stream.len() < 6 || stream[0] != 0x18 {
+        return Err(bad_custom_map_body());
+    }
+    let storage_len = u32::from_le_bytes(stream[1..5].try_into().expect("4B")) as usize;
+    if storage_len != stream.len() - 5 {
+        return Err(bad_custom_map_body());
+    }
+    match stream[5] {
+        0 => {
+            let inner = &stream[6..];
+            if inner.len() > max_inner {
+                return Err(bad_custom_map_body());
+            }
+            Ok(inner.to_vec())
+        }
+        1 => {
+            if stream.len() < 10 {
+                return Err(bad_custom_map_body());
+            }
+            let expected = u32::from_le_bytes(stream[6..10].try_into().expect("4B")) as usize;
+            if expected > max_inner {
+                return Err(bad_custom_map_body());
+            }
+            use std::io::Read as _;
+            let mut decoder = flate2::read::ZlibDecoder::new(&stream[10..]);
+            let mut out = Vec::with_capacity(expected);
+            decoder
+                .by_ref()
+                .take(expected as u64 + 1)
+                .read_to_end(&mut out)?;
+            if out.len() != expected || decoder.total_in() as usize != stream[10..].len() {
+                return Err(bad_custom_map_body());
+            }
+            Ok(out)
+        }
+        _ => Err(bad_custom_map_body()),
+    }
+}
+
+pub fn encode_smart_stream_18_raw(inner: &[u8]) -> io::Result<Vec<u8>> {
+    let storage_len =
+        u32::try_from(1usize.saturating_add(inner.len())).map_err(|_| bad_custom_map_body())?;
+    let mut out = Vec::with_capacity(6 + inner.len());
+    out.push(0x18);
+    out.extend_from_slice(&storage_len.to_le_bytes());
+    out.push(0);
+    out.extend_from_slice(inner);
+    Ok(out)
+}
+
+impl NativeCustomMap {
+    pub fn grid_dimensions_from_code(grid_code: u32) -> Option<(u16, u16)> {
+        match grid_code {
+            0x0000_0005 | 0x000F_000D => Some((15, 13)),
+            0x000F_001B => Some((15, 27)),
+            0x0015_0015 => Some((21, 21)),
+            0x001F_000D => Some((31, 13)),
+            0x001F_001B => Some((31, 27)),
+            _ => None,
+        }
+    }
+
+    pub fn decode_stream(stream: &[u8]) -> io::Result<Self> {
+        let inner = decode_smart_stream_18(stream, 65_536)?;
+        Self::decode_inner(&inner)
+    }
+
+    pub fn decode_inner(mut inner: &[u8]) -> io::Result<Self> {
+        let take = |buf: &mut &[u8], n: usize| -> io::Result<Vec<u8>> {
+            let (head, tail) = buf.split_at_checked(n).ok_or_else(bad_custom_map_body)?;
+            *buf = tail;
+            Ok(head.to_vec())
+        };
+        let u8_le = |buf: &mut &[u8]| -> io::Result<u8> { Ok(take(buf, 1)?[0]) };
+        let u16_le = |buf: &mut &[u8]| -> io::Result<u16> {
+            let b = take(buf, 2)?;
+            Ok(u16::from_le_bytes([b[0], b[1]]))
+        };
+        let u32_le = |buf: &mut &[u8]| -> io::Result<u32> {
+            let b = take(buf, 4)?;
+            Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        };
+        let str32 = |buf: &mut &[u8], max_len: usize| -> io::Result<Vec<u8>> {
+            let len = u32_le(buf)? as usize;
+            if len > max_len {
+                return Err(bad_custom_map_body());
+            }
+            let s = take(buf, len)?;
+            if s.contains(&0) {
+                return Err(bad_custom_map_body());
+            }
+            Ok(s)
+        };
+
+        let version = u8_le(&mut inner)?;
+        if !matches!(version, 1 | 2) {
+            return Err(bad_custom_map_body());
+        }
+        let map_name = str32(&mut inner, 40)?;
+        let map_desc = str32(&mut inner, 200)?;
+        let dim_a = u8_le(&mut inner)?;
+        let dim_b = u8_le(&mut inner)?;
+        let prod = u16::from(dim_a) * u16::from(dim_b);
+        if dim_a == 0 || dim_b == 0 || dim_a > 8 || dim_b > 8 || prod == 0 || prod > 8 {
+            return Err(bad_custom_map_body());
+        }
+        let grid_code = u32_le(&mut inner)?;
+        let (width, height) =
+            Self::grid_dimensions_from_code(grid_code).ok_or_else(bad_custom_map_body)?;
+        let cell_limit = width * height;
+
+        let palette_count = usize::from(u8_le(&mut inner)?);
+        let mut palette = Vec::with_capacity(palette_count);
+        for _ in 0..palette_count {
+            palette.push(u16_le(&mut inner)?);
+        }
+
+        let mut tile_layers = [Vec::new(), Vec::new(), Vec::new()];
+        for layer in &mut tile_layers {
+            let count = usize::from(u16_le(&mut inner)?);
+            if count > usize::from(cell_limit) * 2 {
+                return Err(bad_custom_map_body());
+            }
+            let mut cells = Vec::with_capacity(count);
+            for _ in 0..count {
+                let cell_idx = u16_le(&mut inner)?;
+                let tile_id = u16_le(&mut inner)?;
+                if cell_idx >= cell_limit {
+                    return Err(bad_custom_map_body());
+                }
+                cells.push((cell_idx, tile_id));
+            }
+            *layer = cells;
+        }
+
+        let group_count = usize::from(u16_le(&mut inner)?);
+        if group_count > 16 {
+            return Err(bad_custom_map_body());
+        }
+        let mut spawn_groups = Vec::with_capacity(group_count);
+        for _ in 0..group_count {
+            let pt_count = usize::from(u16_le(&mut inner)?);
+            if pt_count > 16 {
+                return Err(bad_custom_map_body());
+            }
+            let group_key = u16_le(&mut inner)?;
+            let mut points = Vec::with_capacity(pt_count);
+            for _ in 0..pt_count {
+                let cell_idx = u16_le(&mut inner)?;
+                let dir_or_team = u8_le(&mut inner)?;
+                if cell_idx >= cell_limit {
+                    return Err(bad_custom_map_body());
+                }
+                points.push((cell_idx, dir_or_team));
+            }
+            spawn_groups.push(NativeSpawnGroup { group_key, points });
+        }
+
+        let rule_obj_count = u16_le(&mut inner)?;
+        let mut v2_cells = Vec::new();
+        let raw_rule_and_v2_tail = if rule_obj_count == 0 {
+            if version == 2 {
+                let extra_count = usize::from(u16_le(&mut inner)?);
+                if extra_count > usize::from(cell_limit) {
+                    return Err(bad_custom_map_body());
+                }
+                for _ in 0..extra_count {
+                    let cell_idx = u16_le(&mut inner)?;
+                    let val = u16_le(&mut inner)?;
+                    if cell_idx >= cell_limit {
+                        return Err(bad_custom_map_body());
+                    }
+                    v2_cells.push((cell_idx, val));
+                }
+            }
+            if !inner.is_empty() {
+                return Err(bad_custom_map_body());
+            }
+            Vec::new()
+        } else {
+            inner.to_vec()
+        };
+
+        Ok(Self {
+            version,
+            map_name,
+            map_desc,
+            dim_a,
+            dim_b,
+            grid_code,
+            width,
+            height,
+            palette,
+            tile_layers,
+            spawn_groups,
+            rule_obj_count,
+            v2_cells,
+            raw_rule_and_v2_tail,
+        })
+    }
+
+    pub fn encode_inner(&self) -> io::Result<Vec<u8>> {
+        if !matches!(self.version, 1 | 2)
+            || self.map_name.len() > 40
+            || self.map_desc.len() > 200
+            || self.map_name.contains(&0)
+            || self.map_desc.contains(&0)
+            || self.dim_a == 0
+            || self.dim_b == 0
+            || u16::from(self.dim_a) * u16::from(self.dim_b) > 8
+            || Self::grid_dimensions_from_code(self.grid_code) != Some((self.width, self.height))
+        {
+            return Err(bad_custom_map_body());
+        }
+        let mut out = Vec::with_capacity(128);
+        out.push(self.version);
+        out.extend_from_slice(&(self.map_name.len() as u32).to_le_bytes());
+        out.extend_from_slice(&self.map_name);
+        out.extend_from_slice(&(self.map_desc.len() as u32).to_le_bytes());
+        out.extend_from_slice(&self.map_desc);
+        out.push(self.dim_a);
+        out.push(self.dim_b);
+        out.extend_from_slice(&self.grid_code.to_le_bytes());
+        out.push(u8::try_from(self.palette.len()).map_err(|_| bad_custom_map_body())?);
+        for &pal in &self.palette {
+            out.extend_from_slice(&pal.to_le_bytes());
+        }
+        for layer in &self.tile_layers {
+            out.extend_from_slice(
+                &u16::try_from(layer.len())
+                    .map_err(|_| bad_custom_map_body())?
+                    .to_le_bytes(),
+            );
+            for &(cell_idx, tile_id) in layer {
+                out.extend_from_slice(&cell_idx.to_le_bytes());
+                out.extend_from_slice(&tile_id.to_le_bytes());
+            }
+        }
+        out.extend_from_slice(
+            &u16::try_from(self.spawn_groups.len())
+                .map_err(|_| bad_custom_map_body())?
+                .to_le_bytes(),
+        );
+        for group in &self.spawn_groups {
+            out.extend_from_slice(
+                &u16::try_from(group.points.len())
+                    .map_err(|_| bad_custom_map_body())?
+                    .to_le_bytes(),
+            );
+            out.extend_from_slice(&group.group_key.to_le_bytes());
+            for &(cell_idx, dir) in &group.points {
+                out.extend_from_slice(&cell_idx.to_le_bytes());
+                out.push(dir);
+            }
+        }
+        out.extend_from_slice(&self.rule_obj_count.to_le_bytes());
+        if self.rule_obj_count == 0 {
+            if self.version == 2 {
+                out.extend_from_slice(
+                    &u16::try_from(self.v2_cells.len())
+                        .map_err(|_| bad_custom_map_body())?
+                        .to_le_bytes(),
+                );
+                for &(cell_idx, val) in &self.v2_cells {
+                    out.extend_from_slice(&cell_idx.to_le_bytes());
+                    out.extend_from_slice(&val.to_le_bytes());
+                }
+            }
+        } else {
+            out.extend_from_slice(&self.raw_rule_and_v2_tail);
+        }
+        Ok(out)
+    }
+
+    pub fn encode_stream(&self) -> io::Result<Vec<u8>> {
+        encode_smart_stream_18_raw(&self.encode_inner()?)
+    }
+
+    pub const fn map_code_and_name(&self) -> Option<(u16, &'static str)> {
+        custom_map_spec_by_dimensions(self.width, self.height)
+    }
+
+    pub fn unique_spawns(&self) -> Vec<[u16; 2]> {
+        let mut spawns = Vec::new();
+        for group in &self.spawn_groups {
+            for &(cell_idx, _) in &group.points {
+                let coord = [cell_idx % self.width, cell_idx / self.width];
+                if !spawns.contains(&coord) {
+                    spawns.push(coord);
+                    if spawns.len() == MAX_CUSTOM_MAP_SPAWNS {
+                        return spawns;
+                    }
+                }
+            }
+        }
+        spawns
+    }
+
+    /// Destructible / blocking cells placed on `tile_layers[1]` (`block` layer),
+    /// excluding active spawn cells, in `(x, y)` coordinates.
+    pub fn block_cells(&self) -> Vec<(u8, u8)> {
+        let spawns = self.unique_spawns();
+        let mut cells = Vec::new();
+        for &(cell_idx, tile_id) in &self.tile_layers[1] {
+            if tile_id == 0 {
+                continue;
+            }
+            let x = cell_idx % self.width;
+            let y = cell_idx / self.width;
+            if spawns.contains(&[x, y]) {
+                continue;
+            }
+            if let (Ok(xb), Ok(yb)) = (u8::try_from(x), u8::try_from(y))
+                && !cells.contains(&(xb, yb))
+            {
+                cells.push((xb, yb));
+            }
+        }
+        cells
+    }
+
+    /// Projects the native binary map into canonical server-storage JSON
+    /// (`kre-f7-normalized-map-v1`) so `CustomMapStore` validates spawn counts
+    /// and computes a deterministic content pin alongside the verbatim `buf32`.
+    pub fn to_normalized_json(&self) -> io::Result<Vec<u8>> {
+        let spawns = self.unique_spawns();
+        if !(MIN_CUSTOM_MAP_SPAWNS..=MAX_CUSTOM_MAP_SPAWNS).contains(&spawns.len()) {
+            return Err(bad_custom_map_body());
+        }
+        let tile_count = usize::from(self.width) * usize::from(self.height);
+        let mut json = format!(
+            "{{\"height\":{},\"schema\":\"{CUSTOM_MAP_SCHEMA}\",\"spawns\":[",
+            self.height
+        );
+        for (idx, [x, y]) in spawns.iter().enumerate() {
+            if idx != 0 {
+                json.push(',');
+            }
+            write!(json, "[{x},{y}]").expect("String write");
+        }
+        json.push_str("],\"tiles\":[");
+        for idx in 0..tile_count {
+            if idx != 0 {
+                json.push(',');
+            }
+            json.push('0');
+        }
+        write!(json, "],\"width\":{}}}", self.width).expect("String write");
+        Ok(json.into_bytes())
+    }
+}
+
+fn encode_table238_custom_map_row(row_id: u32, code: u16, name: &[u8]) -> Vec<u8> {
+    let mut row = Vec::with_capacity(64);
+    row.extend_from_slice(&row_id.to_le_bytes());
+    row.push(0); // flag = 0
+    for s in [name, name] {
+        row.extend_from_slice(&(s.len() as u32).to_le_bytes());
+        row.extend_from_slice(s);
+    }
+    // u16s[0]: +0x28 = 0x00, +0x29 = 0xB2 (GameType == 178 checked at 0x00E060C2 & 0x00E02A98).
+    row.extend_from_slice(&[0x00, CUSTOM_MAP_GAME_TYPE]);
+    for s in [b"CustomMap".as_slice(), b"CustomMap".as_slice()] {
+        row.extend_from_slice(&(s.len() as u32).to_le_bytes());
+        row.extend_from_slice(s);
+    }
+    // +0x5c = 0x01, +0x5d = 0x01 (`is_enabled` read by `CMapTableMgr::IsMapEnabled` @ `0x00E02C00`).
+    row.extend_from_slice(&[0x01, 0x01]);
+    row.extend_from_slice(&[0xff, 0xff, 0xff, 0x00, 0x02, 0x00, 0x16]);
+    row.extend_from_slice(&code.to_le_bytes());
+    row.extend_from_slice(&[0x05, 0x00, 0x00, 0x00, 0x00]);
+    row
+}
+
+/// Appends the 5 `CustomMap%dx%d` (`GameType == 178` / `0xB2`) rows required by
+/// `CMapTable::FindCustomMapIndex` (`0x00E05FD0`) to an existing `S->C 238`
+/// (`Table238`) packet body, and updates `S->C 241` (`ready`)'s trailing
+/// Adler-32 table checksum if supplied.
+pub type CustomMapTableIndices = [(u16, u32); 5];
+pub type CustomMapTable238Projection = (Vec<u8>, Option<Vec<u8>>, CustomMapTableIndices);
+
+pub fn append_custom_map_table238(
+    table238_body: &[u8],
+    ready241_body: Option<&[u8]>,
+) -> io::Result<CustomMapTable238Projection> {
+    if table238_body.len() < 4 {
+        return Err(bad_custom_map_body());
+    }
+    let size = crate::read_uint(&table238_body[..4], crate::Width::U32).map_err(io::Error::other)?
+        as usize;
+    if 4usize.checked_add(size) != Some(table238_body.len()) {
+        return Err(bad_custom_map_body());
+    }
+    let stream = super::decode_bytes(&table238_body[4..])?;
+    let mut inner = decode_smart_stream_18(&stream, 262_144)?;
+    if inner.len() < 2 {
+        return Err(bad_custom_map_body());
+    }
+    let base_count = u16::from_le_bytes([inner[0], inner[1]]);
+    let new_count = base_count
+        .checked_add(CUSTOM_MAP_SPECS.len() as u16)
+        .ok_or_else(bad_custom_map_body)?;
+    inner[..2].copy_from_slice(&new_count.to_le_bytes());
+
+    let mut indices = [(0u16, 0u32); 5];
+    for (offset, (code, _, _, name)) in CUSTOM_MAP_SPECS.iter().enumerate() {
+        let table_index = u32::from(base_count) + offset as u32;
+        inner.extend_from_slice(&encode_table238_custom_map_row(
+            u32::from(*code),
+            *code,
+            name.as_bytes(),
+        ));
+        indices[offset] = (*code, table_index);
+    }
+
+    let out_stream = encode_smart_stream_18_raw(&inner)?;
+    let crc = super::f4_shop_mypage::adler32_seed0(&out_stream[5..]);
+    let mut out_table =
+        crate::write_uint(out_stream.len() as u64, crate::Width::U32).map_err(io::Error::other)?;
+    out_table.extend(super::encode_bytes(&out_stream)?);
+
+    let out_ready = match ready241_body {
+        Some(ready) => {
+            if ready.len() < 17 {
+                return Err(bad_custom_map_body());
+            }
+            let ready_blob_len = crate::read_uint(&ready[..4], crate::Width::U32)
+                .map_err(io::Error::other)? as usize;
+            let end = 4usize
+                .checked_add(ready_blob_len)
+                .ok_or_else(bad_custom_map_body)?;
+            if end.checked_add(13) != Some(ready.len()) {
+                return Err(bad_custom_map_body());
+            }
+            let mut updated = ready.to_vec();
+            updated[end..end + 4].copy_from_slice(
+                &crate::write_uint(u64::from(crc), crate::Width::U32).map_err(io::Error::other)?,
+            );
+            Some(updated)
+        }
+        None => None,
+    };
+
+    Ok((out_table, out_ready, indices))
+}
+
+/// Detects `C->S 81` (`CreateRoom` from `CCustomMapListDlg::OnPlay` at
+/// `0x009900F0`, where `title == ""`, `room_mode == 15`, `carrier[51] == 1`, and
+/// `carrier[16..20]` holds `table_index`), returning a normalized `Create81`
+/// body with a non-empty `"CustomMap"` title plus the requested `table_index`.
+pub fn decode_custom_map_create81(mut body: &[u8]) -> io::Result<Option<(Vec<u8>, u32)>> {
+    let orig = body;
+    let Ok(title) = read_masked_str(&mut body) else {
+        return Ok(None);
+    };
+    let Ok(password) = read_masked_str(&mut body) else {
+        return Ok(None);
+    };
+    if body.len() != 52 {
+        return Ok(None);
+    }
+    let room_mode =
+        crate::read_uint(&body[..4], crate::Width::U32).map_err(io::Error::other)? as u32;
+    let is_custom =
+        crate::read_uint(&body[51..52], crate::Width::U8).map_err(io::Error::other)? == 1;
+    if !(is_custom && matches!(room_mode, 0 | 15)) && room_mode != 178 {
+        return Ok(None);
+    }
+    let table_index =
+        crate::read_uint(&body[16..20], crate::Width::U32).map_err(io::Error::other)? as u32;
+    if !title.is_empty() && room_mode != 178 {
+        return Ok(Some((orig.to_vec(), table_index)));
+    }
+    let out_title = if title.is_empty() {
+        b"CustomMap".as_slice()
+    } else {
+        title.as_slice()
+    };
+    let mut normalized = Vec::with_capacity(orig.len() + 9);
+    write_masked_str(&mut normalized, out_title)?;
+    write_masked_str(&mut normalized, &password)?;
+    if room_mode == 178 {
+        normalized.extend(crate::write_uint(15, crate::Width::U32).map_err(io::Error::other)?);
+        normalized.extend_from_slice(&body[4..]);
+    } else {
+        normalized.extend_from_slice(body);
+    }
+    Ok(Some((normalized, table_index)))
+}
+
+pub fn encode_custom_map_117(code: u16, table_index: u32) -> io::Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(8);
+    out.extend(crate::write_uint(0, crate::Width::U16).map_err(io::Error::other)?);
+    out.extend(crate::write_uint(u64::from(code), crate::Width::U16).map_err(io::Error::other)?);
+    out.extend(
+        crate::write_uint(u64::from(table_index), crate::Width::U32).map_err(io::Error::other)?,
+    );
+    Ok(out)
+}
+
+pub fn project_custom_map_play196(template: &[u8], code: u16) -> io::Result<Vec<u8>> {
+    if template.len() != 7 {
+        return Err(bad_custom_map_body());
+    }
+    let mut out = template.to_vec();
+    out[5..7].copy_from_slice(
+        &crate::write_uint(u64::from(code), crate::Width::U16).map_err(io::Error::other)?,
+    );
+    Ok(out)
+}
+
+pub fn project_custom_map_start121(
+    template: &[u8],
+    code: u16,
+    map_name: &[u8],
+    table_index: u32,
+) -> io::Result<Vec<u8>> {
+    if template.len() < 28 || map_name.is_empty() || map_name.len() > 64 {
+        return Err(bad_custom_map_body());
+    }
+    let size =
+        crate::read_uint(&template[1..5], crate::Width::U32).map_err(io::Error::other)? as usize;
+    let stream_end = 5usize.checked_add(size).ok_or_else(bad_custom_map_body)?;
+    if stream_end > template.len() {
+        return Err(bad_custom_map_body());
+    }
+    let stream = super::decode_bytes(&template[5..stream_end])?;
+    let inner = decode_smart_stream_18(&stream, 4096)?;
+    if inner.len() < 37 {
+        return Err(bad_custom_map_body());
+    }
+    let old_name_len = u32::from_le_bytes(inner[22..26].try_into().expect("4B")) as usize;
+    let old_idx_pos = 26usize
+        .checked_add(old_name_len)
+        .ok_or_else(bad_custom_map_body)?;
+    let old_after_idx = old_idx_pos.checked_add(4).ok_or_else(bad_custom_map_body)?;
+    if old_after_idx > inner.len() {
+        return Err(bad_custom_map_body());
+    }
+    let mut new_inner = Vec::with_capacity(inner.len() + map_name.len());
+    new_inner.extend_from_slice(&inner[..20]);
+    new_inner.extend_from_slice(&code.to_le_bytes());
+    new_inner.extend_from_slice(&(map_name.len() as u32).to_le_bytes());
+    new_inner.extend_from_slice(map_name);
+    new_inner.extend_from_slice(&table_index.to_le_bytes());
+    new_inner.extend_from_slice(&inner[old_after_idx..]);
+
+    let new_stream = encode_smart_stream_18_raw(&new_inner)?;
+    let mut out = template[..1].to_vec();
+    out.extend(
+        crate::write_uint(new_stream.len() as u64, crate::Width::U32).map_err(io::Error::other)?,
+    );
+    out.extend(super::encode_bytes(&new_stream)?);
+    out.extend_from_slice(&template[stream_end..]);
+    Ok(out)
+}
+
+#[cfg(test)]
+mod wave3a_native_tests {
+    use super::*;
+    use std::io::Write as _;
+
+    fn sample_v2_map(grid_code: u32, width: u16, height: u16) -> NativeCustomMap {
+        NativeCustomMap {
+            version: 2,
+            map_name: b"Wave3A Arena".to_vec(),
+            map_desc: b"Vi CustomMap Test".to_vec(),
+            dim_a: 1,
+            dim_b: 1,
+            grid_code,
+            width,
+            height,
+            palette: vec![1, 2, 7],
+            tile_layers: [
+                vec![(0, 1), (1, 1)],
+                vec![(0, 3), (2, 4), (width + 1, 5)],
+                vec![(3, 2)],
+            ],
+            spawn_groups: vec![NativeSpawnGroup {
+                group_key: 0,
+                points: vec![(0, 0), (width * height - 1, 1)],
+            }],
+            rule_obj_count: 0,
+            v2_cells: vec![(4, 9)],
+            raw_rule_and_v2_tail: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn native_custom_map_roundtrips_raw_and_zlib_across_all_5_grids() {
+        let grids = [
+            (0x0000_0005, 15, 13, 228),
+            (0x000F_001B, 15, 27, 229),
+            (0x0015_0015, 21, 21, 230),
+            (0x001F_000D, 31, 13, 231),
+            (0x001F_001B, 31, 27, 232),
+        ];
+        for (grid_code, w, h, expected_code) in grids {
+            let map = sample_v2_map(grid_code, w, h);
+            let raw_stream = map.encode_stream().expect("encode raw stream");
+            let decoded_raw = NativeCustomMap::decode_stream(&raw_stream).expect("decode raw");
+            assert_eq!(decoded_raw, map);
+            assert_eq!(
+                decoded_raw.map_code_and_name().map(|x| x.0),
+                Some(expected_code)
+            );
+
+            // Zlib-compressed `0x18` smart stream (`mode = 1`) must also decode identically.
+            let inner = map.encode_inner().expect("inner");
+            let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+            enc.write_all(&inner).expect("zlib write");
+            let compressed = enc.finish().expect("zlib finish");
+            let mut zstream = vec![0x18];
+            let storage_len = (1 + 4 + compressed.len()) as u32;
+            zstream.extend_from_slice(&storage_len.to_le_bytes());
+            zstream.push(1);
+            zstream.extend_from_slice(&(inner.len() as u32).to_le_bytes());
+            zstream.extend_from_slice(&compressed);
+            let decoded_zlib = NativeCustomMap::decode_stream(&zstream).expect("decode zlib");
+            assert_eq!(decoded_zlib, map);
+
+            // Spawn cell `(0, 0)` is excluded from `block_cells`, while `(2, 0)` & `(1, 1)` remain.
+            assert_eq!(decoded_zlib.block_cells(), vec![(2, 0), (1, 1)]);
+
+            let norm = decoded_zlib.to_normalized_json().expect("normalized json");
+            let palette = BTreeMap::from([(0, true)]);
+            let parsed = CustomMap::parse_native_normalized(&norm, &palette).expect("parse native");
+            assert_eq!(parsed.grid().dimensions(), (w, h));
+            assert_eq!(parsed.spawns().len(), 2);
+        }
+    }
+
+    #[test]
+    fn table238_ready241_create81_and_start121_project_custom_map_contracts() {
+        let base_inner = 2u16.to_le_bytes().to_vec();
+        let base_stream = encode_smart_stream_18_raw(&base_inner).unwrap();
+        let mut table238 = crate::write_uint(base_stream.len() as u64, crate::Width::U32).unwrap();
+        table238.extend(super::super::encode_bytes(&base_stream).unwrap());
+
+        let mut ready241 = crate::write_uint(2, crate::Width::U32).unwrap();
+        ready241.extend_from_slice(&[0xaa, 0xbb]);
+        ready241.extend_from_slice(&[0u8; 13]);
+
+        let (out_238, out_241, indices) =
+            append_custom_map_table238(&table238, Some(&ready241)).expect("append 238");
+        assert_eq!(indices, [(228, 2), (229, 3), (230, 4), (231, 5), (232, 6)]);
+        let out_241 = out_241.expect("ready241");
+        assert_ne!(&out_241[6..10], &[0, 0, 0, 0]);
+        assert!(out_238.len() > table238.len());
+
+        // `CCustomMapListDlg::OnPlay` sends empty title, mode = 15, table_index at [16..20], custom flag at [51].
+        let mut create81 = Vec::new();
+        write_masked_str(&mut create81, b"").unwrap();
+        write_masked_str(&mut create81, b"").unwrap();
+        let mut carrier = vec![0u8; 52];
+        carrier[0..4].copy_from_slice(&crate::write_uint(15, crate::Width::U32).unwrap());
+        carrier[16..20].copy_from_slice(&crate::write_uint(4, crate::Width::U32).unwrap());
+        carrier[51..52].copy_from_slice(&crate::write_uint(1, crate::Width::U8).unwrap());
+        create81.extend_from_slice(&carrier);
+
+        let (normalized_81, tbl_idx) = decode_custom_map_create81(&create81)
+            .expect("decode 81")
+            .expect("is custom map");
+        assert_eq!(tbl_idx, 4);
+        assert!(normalized_81.len() > create81.len());
+
+        // `project_custom_map_start121` rewrites `(code, name, table_index)` inside `S->C 121`.
+        let mut start_inner = vec![0u8; 20];
+        start_inner.extend_from_slice(&1u16.to_le_bytes());
+        start_inner.extend_from_slice(&7u32.to_le_bytes());
+        start_inner.extend_from_slice(b"Village");
+        start_inner.extend_from_slice(&0u32.to_le_bytes());
+        start_inner.extend_from_slice(&[9, 8, 7]);
+        let start_stream = encode_smart_stream_18_raw(&start_inner).unwrap();
+        let mut start_tpl = vec![0x5a];
+        start_tpl.extend(crate::write_uint(start_stream.len() as u64, crate::Width::U32).unwrap());
+        start_tpl.extend(super::super::encode_bytes(&start_stream).unwrap());
+        start_tpl.extend_from_slice(&[0x11, 0x22]);
+
+        let projected =
+            project_custom_map_start121(&start_tpl, 230, b"CustomMap21x21", 4).expect("121");
+        let proj_len = crate::read_uint(&projected[1..5], crate::Width::U32).unwrap() as usize;
+        let proj_stream = super::super::decode_bytes(&projected[5..5 + proj_len]).unwrap();
+        let proj_inner = decode_smart_stream_18(&proj_stream, 4096).unwrap();
+        assert_eq!(u16::from_le_bytes([proj_inner[20], proj_inner[21]]), 230);
+        assert_eq!(
+            u32::from_le_bytes(proj_inner[22..26].try_into().unwrap()),
+            14
+        );
+        assert_eq!(&proj_inner[26..40], b"CustomMap21x21");
+        assert_eq!(
+            u32::from_le_bytes(proj_inner[40..44].try_into().unwrap()),
+            4
+        );
+        assert_eq!(&proj_inner[44..], &[9, 8, 7]);
+        assert_eq!(&projected[5 + proj_len..], &[0x11, 0x22]);
     }
 }

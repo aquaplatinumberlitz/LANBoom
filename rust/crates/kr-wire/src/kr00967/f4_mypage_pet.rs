@@ -378,6 +378,46 @@ impl PetInfo {
         Ok(info)
     }
 
+    /// Builds a MyPage `CPetWnd`-compatible 14-field `PetInfo` (`0x1405920` / `0x11D1A10`)
+    /// where `kind` (`+0x18`) indexes `CUserPetMan` (`1..=94`), `id` (`+0x1C`) holds `pet_sys_id`
+    /// (`600001..=600094`), `flags` (`+0x3C`) holds `upgrade_level` (`0..=3`), `values[0]` (`+0x40`)
+    /// holds `is_limitless_unsealed`, `expiry` (`+0x74`) holds affection/seal (`0..=10`), and
+    /// `extra` (`+0x50`) holds `pet_bag_id` (`0xFFFF_FFFF` when none).
+    #[allow(clippy::too_many_arguments)]
+    pub fn for_mypage_pet(
+        pet_type: u32,
+        pet_sys_id: u32,
+        owner_name: &[u8],
+        pet_display_name: &[u8],
+        affection: u32,
+        upgrade_level: u8,
+        is_limitless_unsealed: bool,
+        pet_bag_id: u32,
+    ) -> io::Result<Self> {
+        if pet_type == 0 || pet_type > Self::MAX_PET_TYPE {
+            return Err(invalid("pet_type out of range"));
+        }
+        let info = Self {
+            name: owner_name.to_vec(),
+            kind: pet_type as u8,
+            id: pet_sys_id,
+            variant: 1,
+            description: pet_display_name.to_vec(),
+            flags: upgrade_level.min(3),
+            values: [u32::from(is_limitless_unsealed), 0, 0, 0],
+            starts_at: SystemTimeWire {
+                words: [2099, 1, 4, 1, 0, 0, 0, 0],
+            },
+            ends_at: SystemTimeWire {
+                words: [2099, 1, 4, 1, 0, 0, 0, 0],
+            },
+            expiry: affection,
+            extra: Some(pet_bag_id),
+        };
+        info.validate()?;
+        Ok(info)
+    }
+
     /// Selects the first valid equipped pet SKU matching canonical format
     /// `collection.fx.Pet.Pet_NNN` (`1..=94`), safely ignoring other SKUs.
     pub fn from_equipped_skus<'a>(
@@ -599,6 +639,79 @@ impl Pet428Projection {
             output.raw(&pet.encode_blob()?);
         }
         Ok(output.bytes)
+    }
+}
+
+/// S→C 226 (`0xD6D440 -> 0x11CE880 -> 0x141E790`): MyPage `CUserPetMan` Pet roster
+/// (`u8 local_idx`, `blob32` `CISmartStream` carrying `u32_le count` + `count × PetInfo`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PetList226 {
+    pub local_index: u8,
+    pub pets: Vec<PetInfo>,
+}
+
+impl PetList226 {
+    pub const OPCODE: u32 = 226;
+
+    pub fn validate(&self) -> io::Result<()> {
+        if self.local_index > 1 {
+            return Err(invalid("226 local_index must be 0 or 1"));
+        }
+        for pet in &self.pets {
+            pet.validate()?;
+        }
+        Ok(())
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        self.validate()?;
+        let count = u32::try_from(self.pets.len()).map_err(io::Error::other)?;
+        let mut inner = Vec::new();
+        inner.extend_from_slice(&count.to_le_bytes());
+        for pet in &self.pets {
+            pet.encode_inner(&mut inner)?;
+        }
+        let mut stream = Vec::with_capacity(6 + inner.len());
+        stream.push(0x18);
+        let payload_len = u32::try_from(inner.len() + 1).map_err(io::Error::other)?;
+        stream.extend_from_slice(&payload_len.to_le_bytes());
+        stream.push(0);
+        stream.extend_from_slice(&inner);
+
+        let mut output = Writer::default();
+        output.field(u64::from(self.local_index), Width::U8)?;
+        output.blob32(&stream)?;
+        Ok(output.bytes)
+    }
+
+    pub fn decode(body: &[u8], has_pet_extra: bool) -> io::Result<Self> {
+        let mut input = Reader::new(body);
+        let local_index = input.u8()?;
+        let stream = input.blob32()?;
+        input.finish()?;
+        if stream.len() < 10
+            || stream[0] != 0x18
+            || stream[5] != 0
+            || u32::from_le_bytes(stream[1..5].try_into().expect("4 bytes")) as usize
+                != stream.len() - 5
+        {
+            return Err(invalid("invalid CISmartStream 226 pet list envelope"));
+        }
+        let count = u32::from_le_bytes(stream[6..10].try_into().expect("4 bytes")) as usize;
+        if count > 94 {
+            return Err(invalid("226 pet list count exceeds MAX_PET_TYPE"));
+        }
+        let mut inner = &stream[10..];
+        let mut pets = Vec::with_capacity(count);
+        for _ in 0..count {
+            pets.push(PetInfo::decode_inner(&mut inner, has_pet_extra)?);
+        }
+        if !inner.is_empty() {
+            return Err(invalid("trailing CISmartStream 226 pet list bytes"));
+        }
+        let list = Self { local_index, pets };
+        list.validate()?;
+        Ok(list)
     }
 }
 

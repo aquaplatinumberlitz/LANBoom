@@ -6,12 +6,14 @@ use std::io;
 mod account;
 mod battle;
 mod bomb_motion;
+pub mod channel;
 mod chat;
 pub mod cosmetics;
 pub mod custom_map;
 pub mod f2_inround;
 mod f2_modes;
 pub mod f2_result175;
+pub mod f2_special;
 pub mod f3_monaction;
 pub mod f3_pve;
 pub mod f4_mypage_pet;
@@ -20,16 +22,19 @@ pub mod f5_choco_commands;
 mod f5_social;
 pub mod f6_events;
 pub mod f6_triggers;
+pub mod hidden_catch;
 pub mod inventory;
 mod player;
 mod room;
 mod room_selection;
 pub mod text949x;
 pub use account::{
-    AccountPackets, AccountTemplate, EXP_PERMILLE_MAX, decode_lucci135, lobby_user_list69,
-    local_own291, local_own291_with_levels, local_own291_with_progression, lucci135, own291,
-    own291_with_level, own291_with_progression, user_simple_info_blob, wire_exp_permille_u32,
-    wire_level_u16, wire_lucci_u32, with_identity_string,
+    AccountPackets, AccountTemplate, EXP_PERMILLE_MAX, LobbyUserSimpleEntry, decode_lucci135,
+    lobby_user_list69, lobby_user_list69_with_intro, local_own291, local_own291_with_levels,
+    local_own291_with_progression, lucci135, own291, own291_with_intro, own291_with_level,
+    own291_with_progression, read_auth_row_nexon_sn, user_simple_info_blob,
+    user_simple_info_blob_with_intro, wire_exp_permille_u32, wire_level_u16, wire_lucci_u32,
+    with_identity_string, with_nexon_sn,
 };
 pub use battle::*;
 pub use bomb_motion::{BombAction119, BombMotion162, rebind158};
@@ -38,7 +43,7 @@ pub use chat::{
     room_chat28_literal, whisper22, whisper25_literal, whisper25_pair,
 };
 pub use f2_modes::*;
-pub use f4_mypage_pet::{Pet428Projection, PetInfo, PetSay205, SystemTimeWire};
+pub use f4_mypage_pet::{Pet428Projection, PetInfo, PetList226, PetSay205, SystemTimeWire};
 pub use f5_social::*;
 pub use player::{PlayerTemplate, SlotAccessoryPacket};
 pub use room::*;

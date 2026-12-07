@@ -263,6 +263,45 @@ impl Config {
     }
 }
 impl Terrain {
+    pub(crate) fn from_custom_map_blocks(
+        width: u8,
+        height: u8,
+        block_cells: &[(u8, u8)],
+    ) -> io::Result<Self> {
+        let len = usize::from(width) * usize::from(height);
+        if len == 0 {
+            return Err(io::Error::other("empty custom map terrain grid"));
+        }
+        let mut kinds = vec![0u8; len];
+        let mut hits = vec![0u8; len];
+        for &(col, row) in block_cells {
+            if col >= width || row >= height {
+                return Err(io::Error::other("custom map block cell out of bounds"));
+            }
+            let at = usize::from(row) * usize::from(width) + usize::from(col);
+            kinds[at] = 2;
+            hits[at] = 1;
+        }
+        Ok(Self {
+            seed: kinds.clone(),
+            kinds,
+            seed_hits: hits.clone(),
+            remaining_hits: hits,
+            exploding_boxes: vec![0; len],
+            ray_barriers: vec![0; len],
+            ray_ports: vec![ALL_RAY_PORTS; len],
+            width,
+            height,
+            disable_bombs: false,
+            max_power: 9,
+            owner_slots: 8,
+            pending: BTreeMap::new(),
+            seen: BTreeSet::new(),
+            cleared: BTreeMap::new(),
+            generation: 0,
+        })
+    }
+
     pub(crate) fn grid_size(&self) -> (u8, u8) {
         (self.width, self.height)
     }

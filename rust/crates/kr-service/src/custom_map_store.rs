@@ -604,8 +604,12 @@ impl CustomMapStore {
         if stored.metadata.sha256 != digest {
             return Err(CustomMapStoreError::Integrity);
         }
-        let map = CustomMap::parse_normalized(&payload, &self.trusted_palette)
-            .map_err(|_| CustomMapStoreError::Integrity)?;
+        let map = if is_native {
+            CustomMap::parse_native_normalized(&payload, &self.trusted_palette)
+        } else {
+            CustomMap::parse_normalized(&payload, &self.trusted_palette)
+        }
+        .map_err(|_| CustomMapStoreError::Integrity)?;
         if stored.metadata != map_metadata(owner_id, map_id, digest, &map) {
             return Err(CustomMapStoreError::Integrity);
         }
@@ -876,7 +880,7 @@ impl NativeMapBody {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct NativeMapFields {
     key: u32,
@@ -892,6 +896,7 @@ pub(crate) struct NativeMapListItem {
     pub published_at: u64,
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct NativeMapRecord {
     pub metadata: CustomMapMetadata,
     pub normalized: Vec<u8>,
@@ -899,6 +904,10 @@ pub(crate) struct NativeMapRecord {
 }
 
 impl NativeMapRecord {
+    pub fn blob(&self) -> &[u8] {
+        &self.native.fields.blob
+    }
+
     pub fn list_item(&self, likes: u32) -> NativeMapListItem {
         native_list_item(&self.metadata, &self.native, likes)
     }
@@ -976,7 +985,7 @@ impl CustomMapStore {
         if validated.normalized.len() > self.policy.max_payload_bytes {
             return Err(CustomMapStoreError::PayloadTooLarge);
         }
-        let map = CustomMap::parse_normalized(&validated.normalized, &self.trusted_palette)
+        let map = CustomMap::parse_native_normalized(&validated.normalized, &self.trusted_palette)
             .map_err(CustomMapStoreError::InvalidMap)?;
         let json = std::str::from_utf8(&validated.normalized)
             .map_err(|_| CustomMapStoreError::InvalidMap(CustomMapError::InvalidNormalizedJson))?
@@ -1017,6 +1026,20 @@ impl CustomMapStore {
             .ok_or(CustomMapStoreError::AmbiguousMapId)?;
 
         directory_exists(&owner_dir, true)?;
+        let target_slot = fields.details.slot;
+        for existing_id in map_ids(&owner_dir)? {
+            if !existing_id.starts_with(NATIVE_ID_PREFIX) {
+                continue;
+            }
+            if let Some(existing) = self.load_checked(&owner_dir, owner_id, &existing_id)?
+                && existing
+                    .native
+                    .as_ref()
+                    .is_some_and(|n| n.fields.details.slot == target_slot)
+            {
+                remove_record(&owner_dir, &existing_id)?;
+            }
+        }
         if self.quota_in(&owner_dir)? == 0 {
             return Err(CustomMapStoreError::QuotaExceeded);
         }

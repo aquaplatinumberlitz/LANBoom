@@ -1,4 +1,9 @@
-//! Room-owned F2 probe state. Native reports only supply bounded observations.
+//! Room-owned B2 special-mode & Captain (`room_mode == 12`) live authority.
+//!
+//! Preserves all existing operator probe contracts while adding live S->C
+//! state-sync frames (`212`, `351`, `353`, `357`, `659`, `186`, `207`, `208`, `369`),
+//! Coloring bomb-blast tile painting, live objective/timeout settlement, and
+//! Captain Mode (`CGOCaptainBomber` `C->S 219` + `S->C 204/205` + instant win).
 use super::{Membership, Phase, Room};
 use crate::{
     f2_inround_bridge::{Event, F2InRoundBridge, SpecialMode},
@@ -10,21 +15,47 @@ use crate::{
 use kr_wire::kr00967::{
     RoomTeamSelector,
     f2_inround::{
-        CapongCommand231, CatchTick159, ColoringCommand229, GumihoCommand236, RoleCommand,
-        SuperFighterReport256, ZombieCommand182,
+        CapongCommand231, CapongSync353, CatchTick159, ColoringCommand229, ColoringSync351,
+        ComponentEvent186, GumihoCommand236, GumihoSync357, RoleCommand, RoleSync,
+        SuperFighterReport256, SuperFighterSync659, ZombieCommand182, ZombieSync212,
     },
     f2_result175,
+    f2_special::{
+        BulaAction, CaptainEvent219, encode_bula_owner207, encode_bula_score208,
+        encode_catch_tail369, encode_coloring_paint351_sub4, encode_coloring_scores351_sub5,
+        encode_entity_hp205, encode_entity_state204,
+    },
 };
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use std::time::{Duration, Instant};
 
-const REPORT_LIMIT: usize = 2048;
+const REPORT_LIMIT: usize = 4096;
 const REPORT_BYTES: usize = 4096;
+const LIVE_ROUND_DURATION: Duration = Duration::from_secs(90);
+const CAPONG_TARGET_SCORE: u32 = 3;
+const BULA_TARGET_SCORE: u32 = 5;
+const CAPTAIN_INITIAL_HP: u32 = 3;
+
+pub type OutgoingPacket = (&'static str, u32, Vec<u8>);
 
 #[derive(Clone, Debug)]
 pub(super) struct F2SpecialRound {
     bridge: F2InRoundBridge,
     settlement: F2ResultSettlementCoordinator,
     reports: usize,
+    started_at: Option<Instant>,
+    infected_slots: BTreeSet<u8>,
+    zombie_team: u8,
+    tile_owners: BTreeMap<(u16, u16), u8>,
+    capong_scores: (u32, u32),
+    bula_scores: (u32, u32),
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct CaptainRound {
+    pub captain_by_team: BTreeMap<u8, u8>,
+    pub hp_by_slot: BTreeMap<u8, u32>,
 }
 
 #[derive(Debug)]
@@ -49,18 +80,111 @@ impl Room {
         bridge
             .begin_round(round)
             .map_err(|error| io::Error::other(format!("F2 special bridge: {error:?}")))?;
-        let mode = match mode {
+        let settlement_mode = match mode {
             SpecialMode::Zombie => SettlementMode::Zombie,
             SpecialMode::Coloring => SettlementMode::Coloring,
             SpecialMode::Capong => SettlementMode::Capong,
             _ => SettlementMode::Special,
         };
+        let zombie_team = self
+            .members
+            .values()
+            .max_by_key(|m| m.slot)
+            .map_or(1, |m| m.team);
         self.f2_special = Some(F2SpecialRound {
             bridge,
-            settlement: F2ResultSettlementCoordinator::opt_in(mode),
+            settlement: F2ResultSettlementCoordinator::opt_in(settlement_mode),
             reports: 0,
+            started_at: None,
+            infected_slots: BTreeSet::new(),
+            zombie_team,
+            tile_owners: BTreeMap::new(),
+            capong_scores: (0, 0),
+            bula_scores: (0, 0),
         });
         Ok(())
+    }
+
+    /// Arms the live round clock and returns initial S->C seed packets (`212`, `351`, `353`, `357`, `659`, `208`).
+    pub(crate) fn arm_f2_special_live_packets(
+        &mut self,
+        round: u64,
+        now: Instant,
+    ) -> io::Result<Vec<OutgoingPacket>> {
+        if self.phase != (Phase::Armed { round }) {
+            return Ok(Vec::new());
+        }
+        let seed_member = self
+            .members
+            .values()
+            .max_by_key(|m| m.slot)
+            .map(|m| (m.slot, m.team));
+        let Some(session) = self.f2_special.as_mut() else {
+            return Ok(Vec::new());
+        };
+        session.started_at = Some(now);
+        let mut out = Vec::new();
+        match session.bridge.mode() {
+            SpecialMode::Zombie => {
+                if let Some((slot, team)) = seed_member {
+                    session.infected_slots.insert(slot);
+                    session.zombie_team = team;
+                    out.push((
+                        "zombie212-seed",
+                        ZombieSync212::OPCODE,
+                        ZombieSync212::State2 { slot }
+                            .encode()
+                            .map_err(io::Error::other)?,
+                    ));
+                }
+            }
+            SpecialMode::Gumiho => {
+                if let Some((slot, team)) = seed_member {
+                    session.infected_slots.insert(slot);
+                    session.zombie_team = team;
+                    out.push((
+                        "gumiho357-seed",
+                        GumihoSync357::OPCODE,
+                        GumihoSync357::State2 {
+                            slot,
+                            secondary: None,
+                        }
+                        .encode()
+                        .map_err(io::Error::other)?,
+                    ));
+                }
+            }
+            SpecialMode::Coloring => {
+                out.push((
+                    "coloring351-init",
+                    ColoringSync351::OPCODE,
+                    encode_coloring_scores351_sub5(0, 0)?,
+                ));
+            }
+            SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
+                out.push((
+                    "capong353-init",
+                    CapongSync353::OPCODE,
+                    CapongSync353::Scores([0, 0])
+                        .encode()
+                        .map_err(io::Error::other)?,
+                ));
+            }
+            SpecialMode::SuperFighter | SpecialMode::Cahero => {
+                out.push((
+                    "superfighter659-init",
+                    SuperFighterSync659::OPCODE,
+                    SuperFighterSync659::Command2 { entity: 1 }
+                        .encode()
+                        .map_err(io::Error::other)?,
+                ));
+            }
+            SpecialMode::Bula => {
+                out.push(("bula208-init", 208, encode_bula_score208(0, 0)?));
+            }
+            _ => {}
+        }
+        Ok(out)
     }
 
     pub fn f2_special_mode(&self) -> Option<SpecialMode> {
@@ -69,31 +193,75 @@ impl Room {
             .map(|session| session.bridge.mode())
     }
 
+    pub(crate) fn f2_special_next_sequence(&self) -> Option<u64> {
+        self.f2_special
+            .as_ref()
+            .map(|session| session.bridge.next_sequence())
+    }
+
     pub(crate) fn handles_f2_inround(&self, opcode: u32) -> bool {
+        if !matches!(self.phase, Phase::Armed { .. }) {
+            return false;
+        }
+        if opcode == CaptainEvent219::OPCODE && self.captain_round.is_some() {
+            return true;
+        }
         self.enable_f2_special_mode_authority()
-            && matches!(self.phase, Phase::Armed { .. })
             && self.f2_special_mode().is_some_and(|mode| {
                 matches!(
                     (mode, opcode),
                     (SpecialMode::Zombie, ZombieCommand182::OPCODE)
                         | (SpecialMode::Coloring, ColoringCommand229::OPCODE)
-                        | (SpecialMode::Capong, CapongCommand231::OPCODE)
+                        | (
+                            SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart,
+                            CapongCommand231::OPCODE
+                        )
                         | (SpecialMode::Gumiho, GumihoCommand236::OPCODE)
                         | (
-                            SpecialMode::Hamster | SpecialMode::Rabbit,
+                            SpecialMode::Hamster
+                                | SpecialMode::Rabbit
+                                | SpecialMode::RescueEt
+                                | SpecialMode::Clover
+                                | SpecialMode::SnowyFields
+                                | SpecialMode::PopcadeA
+                                | SpecialMode::PopcadeB
+                                | SpecialMode::PopcadeC
+                                | SpecialMode::Wriggle
+                                | SpecialMode::Zzolman
+                                | SpecialMode::Bula,
                             CatchTick159::OPCODE
                         )
-                        | (SpecialMode::SuperFighter, SuperFighterReport256::OPCODE)
+                        | (
+                            SpecialMode::Bula,
+                            BulaAction::CAPTURE_OPCODE | BulaAction::HIT_OPCODE
+                        )
+                        | (
+                            SpecialMode::SuperFighter | SpecialMode::Cahero,
+                            SuperFighterReport256::OPCODE
+                        )
                 )
             })
     }
 
-    pub(crate) fn observe_f2_inround(
+    pub fn observe_f2_inround(
         &mut self,
         member: Membership,
         opcode: u32,
         body: &[u8],
     ) -> io::Result<()> {
+        let _ = self.observe_f2_inround_live(member, opcode, body)?;
+        Ok(())
+    }
+
+    pub(crate) fn observe_f2_inround_live(
+        &mut self,
+        member: Membership,
+        opcode: u32,
+        body: &[u8],
+    ) -> io::Result<(Vec<OutgoingPacket>, Option<u8>)> {
+        if opcode == CaptainEvent219::OPCODE && self.captain_round.is_some() {
+            return self.observe_captain_219(member, body);
+        }
         if !self.current(member) || !self.handles_f2_inround(opcode) || body.len() > REPORT_BYTES {
             return Err(io::Error::other(
                 "F2 special report outside current round or bounds",
@@ -102,29 +270,280 @@ impl Room {
         let Phase::Armed { round } = self.phase else {
             return Err(io::Error::other("F2 special report outside armed round"));
         };
+        let actor_member = self
+            .members
+            .values()
+            .find(|peer| peer.key == member)
+            .cloned()
+            .ok_or_else(|| io::Error::other("missing current F2 actor"))?;
+        let all_slots_teams: Vec<(u8, u8)> =
+            self.members.values().map(|m| (m.slot, m.team)).collect();
+
         let session = self.f2_special.as_mut().expect("routed F2 session");
         if session.reports >= REPORT_LIMIT {
-            return Ok(());
+            return Ok((Vec::new(), None));
         }
-        let slot = match opcode {
-            ZombieCommand182::OPCODE => role_slot(ZombieCommand182::decode(body)?.0),
-            GumihoCommand236::OPCODE => role_slot(GumihoCommand236::decode(body)?.0),
-            CatchTick159::OPCODE => Some(CatchTick159::decode(body)?.slot),
+
+        let mut replies = Vec::new();
+        let mut winner = None;
+        let reported_slot = match opcode {
+            ZombieCommand182::OPCODE => {
+                let cmd = ZombieCommand182::decode(body)
+                    .map_err(|_| io::Error::other("invalid ZombieCommand182"))?
+                    .0;
+                let slot = role_slot(&cmd);
+                let target_slot = match cmd {
+                    RoleCommand::Kind0 { b, .. } => b.min(7),
+                    RoleCommand::Kind2 { slot, .. }
+                    | RoleCommand::Kind3 { slot, .. }
+                    | RoleCommand::Kind4 { slot, .. }
+                    | RoleCommand::Kind5 { slot } => slot,
+                };
+                if all_slots_teams.iter().any(|&(s, _)| s == target_slot) {
+                    session.infected_slots.insert(target_slot);
+                    replies.push((
+                        "zombie212",
+                        ZombieSync212::OPCODE,
+                        ZombieSync212::Shared(RoleSync::State1 {
+                            slot_a: target_slot,
+                            slot_b: actor_member.slot,
+                        })
+                        .encode()
+                        .map_err(io::Error::other)?,
+                    ));
+                    if all_slots_teams.len() >= 2
+                        && all_slots_teams
+                            .iter()
+                            .all(|&(s, _)| session.infected_slots.contains(&s))
+                    {
+                        winner = Some(session.zombie_team);
+                    }
+                }
+                slot
+            }
+            GumihoCommand236::OPCODE => {
+                let cmd = GumihoCommand236::decode(body)
+                    .map_err(|_| io::Error::other("invalid GumihoCommand236"))?
+                    .0;
+                let slot = role_slot(&cmd);
+                let target_slot = slot.unwrap_or(actor_member.slot);
+                session.infected_slots.insert(target_slot);
+                replies.push((
+                    "gumiho357",
+                    GumihoSync357::OPCODE,
+                    GumihoSync357::Shared(RoleSync::State1 {
+                        slot_a: target_slot,
+                        slot_b: actor_member.slot,
+                    })
+                    .encode()
+                    .map_err(io::Error::other)?,
+                ));
+                if all_slots_teams.len() >= 2
+                    && all_slots_teams
+                        .iter()
+                        .all(|&(s, _)| session.infected_slots.contains(&s))
+                {
+                    winner = Some(session.zombie_team);
+                }
+                slot
+            }
             ColoringCommand229::OPCODE => {
-                ColoringCommand229::decode(body)?;
+                let cmd = ColoringCommand229::decode(body)
+                    .map_err(|_| io::Error::other("invalid ColoringCommand229"))?;
+                let (cx, cy, team_bucket) = match cmd {
+                    ColoringCommand229::Position { x, y, .. } => {
+                        (x.min(14), y.min(12), actor_member.team)
+                    }
+                    ColoringCommand229::Values(values) => {
+                        let bucket = if values[2] <= 7 {
+                            values[2] as u8
+                        } else {
+                            actor_member.team
+                        };
+                        (
+                            (values[0] as u16).min(14),
+                            (values[1] as u16).min(12),
+                            bucket,
+                        )
+                    }
+                };
+                let normalized_team = if team_bucket == 0 { 0u8 } else { 1u8 };
+                session.tile_owners.insert((cx, cy), normalized_team);
+                let (red, blue) = count_coloring_tiles(&session.tile_owners);
+                replies.push((
+                    "coloring351-tile",
+                    ColoringSync351::OPCODE,
+                    encode_coloring_paint351_sub4(
+                        u32::from(actor_member.slot),
+                        u32::from(normalized_team),
+                        &[(cx, cy)],
+                    )?,
+                ));
+                replies.push((
+                    "coloring351-counts",
+                    ColoringSync351::OPCODE,
+                    encode_coloring_scores351_sub5(red, blue)?,
+                ));
                 None
             }
             CapongCommand231::OPCODE => {
-                CapongCommand231::decode(body)?;
+                let cmd = CapongCommand231::decode(body)
+                    .map_err(|_| io::Error::other("invalid CapongCommand231"))?;
+                match cmd {
+                    CapongCommand231::Position { value, x, y } => {
+                        replies.push((
+                            "capong353-pos",
+                            CapongSync353::OPCODE,
+                            CapongSync353::ObjectPosition {
+                                object_index: value,
+                                coord_a: u32::from(x),
+                                coord_b: u32::from(y),
+                                flag: 1,
+                            }
+                            .encode()
+                            .map_err(io::Error::other)?,
+                        ));
+                        if x <= 48 {
+                            session.capong_scores.1 = session.capong_scores.1.saturating_add(1);
+                        } else if x >= 552 {
+                            session.capong_scores.0 = session.capong_scores.0.saturating_add(1);
+                        }
+                        replies.push((
+                            "capong353-scores",
+                            CapongSync353::OPCODE,
+                            CapongSync353::Scores([
+                                session.capong_scores.0,
+                                session.capong_scores.1,
+                            ])
+                            .encode()
+                            .map_err(io::Error::other)?,
+                        ));
+                    }
+                    CapongCommand231::ObjectPosition { a, x, y, flag, .. } => {
+                        replies.push((
+                            "capong353-obj",
+                            CapongSync353::OPCODE,
+                            CapongSync353::ObjectPosition {
+                                object_index: a,
+                                coord_a: u32::from(x),
+                                coord_b: u32::from(y),
+                                flag,
+                            }
+                            .encode()
+                            .map_err(io::Error::other)?,
+                        ));
+                        if flag == 1 || x >= 552 {
+                            session.capong_scores.0 = session.capong_scores.0.saturating_add(1);
+                        } else if x <= 48 {
+                            session.capong_scores.1 = session.capong_scores.1.saturating_add(1);
+                        }
+                        replies.push((
+                            "capong353-scores",
+                            CapongSync353::OPCODE,
+                            CapongSync353::Scores([
+                                session.capong_scores.0,
+                                session.capong_scores.1,
+                            ])
+                            .encode()
+                            .map_err(io::Error::other)?,
+                        ));
+                    }
+                }
+                if session.capong_scores.0 >= CAPONG_TARGET_SCORE {
+                    winner = pick_team_or_fallback(&all_slots_teams, 0);
+                } else if session.capong_scores.1 >= CAPONG_TARGET_SCORE {
+                    winner = pick_team_or_fallback(&all_slots_teams, 1);
+                }
+                None
+            }
+            CatchTick159::OPCODE => {
+                let tick = CatchTick159::decode(body)
+                    .map_err(|_| io::Error::other("invalid CatchTick159"))?;
+                if session.bridge.mode() == SpecialMode::Bula {
+                    if actor_member.team == 0 {
+                        session.bula_scores.0 = session.bula_scores.0.saturating_add(1);
+                    } else {
+                        session.bula_scores.1 = session.bula_scores.1.saturating_add(1);
+                    }
+                    replies.push(("bula207", 207, encode_bula_owner207(actor_member.slot, 1)?));
+                    replies.push((
+                        "bula208",
+                        208,
+                        encode_bula_score208(session.bula_scores.0, session.bula_scores.1)?,
+                    ));
+                    if session.bula_scores.0 >= BULA_TARGET_SCORE {
+                        winner = pick_team_or_fallback(&all_slots_teams, 0);
+                    } else if session.bula_scores.1 >= BULA_TARGET_SCORE {
+                        winner = pick_team_or_fallback(&all_slots_teams, 1);
+                    }
+                } else {
+                    replies.push((
+                        "event186",
+                        ComponentEvent186::OPCODE,
+                        ComponentEvent186 {
+                            field_a: 1,
+                            field_b: tick.slot,
+                            value: 1,
+                        }
+                        .encode()
+                        .map_err(io::Error::other)?,
+                    ));
+                    if session.bridge.mode() == SpecialMode::RescueEt {
+                        replies.push((
+                            "catchtail369",
+                            369,
+                            encode_catch_tail369(actor_member.slot, tick.slot)?,
+                        ));
+                    }
+                }
+                Some(tick.slot)
+            }
+            BulaAction::CAPTURE_OPCODE | BulaAction::HIT_OPCODE => {
+                let act = BulaAction::decode_permissive(body)?;
+                if opcode == BulaAction::CAPTURE_OPCODE {
+                    if actor_member.team == 0 {
+                        session.bula_scores.0 = session.bula_scores.0.saturating_add(1);
+                    } else {
+                        session.bula_scores.1 = session.bula_scores.1.saturating_add(1);
+                    }
+                }
+                replies.push((
+                    "bula207",
+                    207,
+                    encode_bula_owner207(
+                        actor_member.slot,
+                        u8::from(opcode == BulaAction::CAPTURE_OPCODE),
+                    )?,
+                ));
+                replies.push((
+                    "bula208",
+                    208,
+                    encode_bula_score208(session.bula_scores.0, session.bula_scores.1)?,
+                ));
+                if session.bula_scores.0 >= BULA_TARGET_SCORE {
+                    winner = pick_team_or_fallback(&all_slots_teams, 0);
+                } else if session.bula_scores.1 >= BULA_TARGET_SCORE {
+                    winner = pick_team_or_fallback(&all_slots_teams, 1);
+                }
+                let _ = act;
                 None
             }
             SuperFighterReport256::OPCODE => {
-                SuperFighterReport256::decode(body)?;
+                SuperFighterReport256::decode(body)
+                    .map_err(|_| io::Error::other("invalid SuperFighterReport256"))?;
+                replies.push((
+                    "superfighter659",
+                    SuperFighterSync659::OPCODE,
+                    SuperFighterSync659::Command2 { entity: 2 }
+                        .encode()
+                        .map_err(io::Error::other)?,
+                ));
                 None
             }
             _ => unreachable!("routed F2 opcode"),
         };
-        if let Some(slot) = slot
+
+        if let Some(slot) = reported_slot
             && !self
                 .members
                 .values()
@@ -132,23 +551,139 @@ impl Room {
         {
             return Err(io::Error::other("F2 special report slot owner mismatch"));
         }
+
+        let seq = session.bridge.next_sequence();
         session
             .bridge
             .dispatch(
                 round,
-                (session.reports + 1) as u64,
+                seq,
                 Event::Tick {
                     now_ms: (session.reports as u64 + 1) * 1_000,
                 },
             )
             .map_err(|error| io::Error::other(format!("F2 special bridge: {error:?}")))?;
         session.reports += 1;
-        Ok(())
+        Ok((replies, winner))
     }
 
-    /// Apply an explicitly authorized probe winner. The native reports do not
-    /// supply a winner or a score. Project only win/loss ranks on the known
-    /// player result carrier; the special result context has no pinned layout.
+    /// Paints the cross of tiles around a placed/exploding bomb on `Coloring` maps
+    /// and returns live `S->C 351` (`TileOwner` + `Counts`) updates!
+    pub(crate) fn paint_f2_coloring_blast(
+        &mut self,
+        round: u64,
+        team: u8,
+        row: u8,
+        col: u8,
+        power: u8,
+    ) -> io::Result<Vec<OutgoingPacket>> {
+        if self.phase != (Phase::Armed { round }) {
+            return Ok(Vec::new());
+        }
+        let Some(session) = self.f2_special.as_mut() else {
+            return Ok(Vec::new());
+        };
+        if session.bridge.mode() != SpecialMode::Coloring {
+            return Ok(Vec::new());
+        }
+        let normalized_team = if team == 0 { 0u8 } else { 1u8 };
+        let mut cells = vec![(u16::from(col.min(14)), u16::from(row.min(12)))];
+        let capped_power = power.clamp(1, 5);
+        for step in 1..=capped_power {
+            if let Some(left) = col.checked_sub(step) {
+                cells.push((u16::from(left), u16::from(row.min(12))));
+            }
+            if usize::from(col) + usize::from(step) < 15 {
+                cells.push((u16::from(col + step), u16::from(row.min(12))));
+            }
+            if let Some(up) = row.checked_sub(step) {
+                cells.push((u16::from(col.min(14)), u16::from(up)));
+            }
+            if usize::from(row) + usize::from(step) < 13 {
+                cells.push((u16::from(col.min(14)), u16::from(row + step)));
+            }
+        }
+        for &(cx, cy) in &cells {
+            session.tile_owners.insert((cx, cy), normalized_team);
+        }
+        let actor_slot = self
+            .members
+            .values()
+            .find(|m| m.team == team)
+            .map_or(0, |m| u32::from(m.slot));
+        let (red, blue) = count_coloring_tiles(&session.tile_owners);
+        let out = vec![
+            (
+                "coloring351-blast-tiles",
+                ColoringSync351::OPCODE,
+                encode_coloring_paint351_sub4(actor_slot, u32::from(normalized_team), &cells)?,
+            ),
+            (
+                "coloring351-blast-counts",
+                ColoringSync351::OPCODE,
+                encode_coloring_scores351_sub5(red, blue)?,
+            ),
+        ];
+        Ok(out)
+    }
+
+    /// Checks whether a live B2 round has reached its timer deadline (or full
+    /// opponent-team elimination) and returns `(round, next_sequence, winning_team)`.
+    pub(crate) fn poll_f2_special_timeout(&self, now: Instant) -> Option<(u64, u64, u8)> {
+        let Phase::Armed { round } = self.phase else {
+            return None;
+        };
+        let session = self.f2_special.as_ref()?;
+        let started_at = session.started_at?;
+        let any_died = self.members.values().any(|m| m.life.death.is_some());
+        let alive_teams: BTreeSet<u8> = self
+            .members
+            .values()
+            .filter(|m| m.life.death.is_none())
+            .map(|m| m.team)
+            .collect();
+        let eliminated = any_died && self.members.len() >= 2 && alive_teams.len() <= 1;
+        if !eliminated && now.duration_since(started_at) < LIVE_ROUND_DURATION {
+            return None;
+        }
+        let all_slots_teams: Vec<(u8, u8)> =
+            self.members.values().map(|m| (m.slot, m.team)).collect();
+        if all_slots_teams.is_empty() {
+            return None;
+        }
+        let preferred_team = match session.bridge.mode() {
+            SpecialMode::Coloring => {
+                let (red, blue) = count_coloring_tiles(&session.tile_owners);
+                if blue > red { 1 } else { 0 }
+            }
+            SpecialMode::Zombie => {
+                // Humans win if at least one human survived until timeout!
+                all_slots_teams
+                    .iter()
+                    .find(|&&(slot, _)| !session.infected_slots.contains(&slot))
+                    .map_or(session.zombie_team, |&(_, team)| team)
+            }
+            SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
+                if session.capong_scores.1 > session.capong_scores.0 {
+                    1
+                } else {
+                    0
+                }
+            }
+            SpecialMode::Bula => {
+                if session.bula_scores.1 > session.bula_scores.0 {
+                    1
+                } else {
+                    0
+                }
+            }
+            _ => all_slots_teams[0].1,
+        };
+        let winner = pick_team_or_fallback(&all_slots_teams, preferred_team)?;
+        Some((round, session.bridge.next_sequence(), winner))
+    }
+
+    /// Apply an explicitly authorized or live-earned winner.
     pub fn settle_f2_special_mode(
         &mut self,
         round: u64,
@@ -174,6 +709,7 @@ impl Room {
                 "F2 special winner team is not in the roster",
             ));
         }
+        let (color_red, color_blue) = count_coloring_tiles(&session.tile_owners);
         let input = Result175Input {
             // Generic logical category. No special-mode category is encoded.
             category: 4,
@@ -186,11 +722,37 @@ impl Room {
             participants: self
                 .members
                 .values()
-                .map(|member| ParticipantScore {
-                    slot: member.slot,
-                    team: member.team,
-                    score: session.bridge.score(member.team),
-                    active: true,
+                .map(|member| {
+                    let live_score = match session.bridge.mode() {
+                        SpecialMode::Coloring => {
+                            if member.team == 0 {
+                                color_red
+                            } else {
+                                color_blue
+                            }
+                        }
+                        SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
+                            if member.team == 0 {
+                                session.capong_scores.0
+                            } else {
+                                session.capong_scores.1
+                            }
+                        }
+                        SpecialMode::Bula => {
+                            if member.team == 0 {
+                                session.bula_scores.0
+                            } else {
+                                session.bula_scores.1
+                            }
+                        }
+                        _ => session.bridge.score(member.team),
+                    };
+                    ParticipantScore {
+                        slot: member.slot,
+                        team: u8::from(member.team != 0),
+                        score: live_score.max(session.bridge.score(member.team)),
+                        active: true,
+                    }
                 })
                 .collect(),
             mission_clear: None,
@@ -199,7 +761,7 @@ impl Room {
             .settlement
             .settle_175(&input)
             .map_err(|error| io::Error::other(format!("F2 special settlement: {error:?}")))?;
-        let outcome = if winner == input.participants[0].team {
+        let outcome = if u8::from(winner != 0) == input.participants[0].team {
             2
         } else {
             0
@@ -244,8 +806,6 @@ impl Room {
             return Err(io::Error::other("unsupported F2 special return branch"));
         };
         let return180 = kr_wire::kr00967::return180(selector as u8)?;
-        // Finish only after the entire candidate projection validates. Never
-        // send the bridge's normalized event payload as a native component body.
         session
             .bridge
             .dispatch(
@@ -259,15 +819,172 @@ impl Room {
         self.end(round)?;
         Ok(F2SpecialResult { rank175, return180 })
     }
+
+    // =====================================================================
+    // Captain Mode (`room_mode == 12`, `CGOCaptainBomber` `C->S 219`)
+    // =====================================================================
+
+    pub(crate) fn captain_slots_for_current_roster(&self) -> BTreeMap<u8, u8> {
+        let mut by_team = BTreeMap::new();
+        let mut ordered: Vec<_> = self.members.values().collect();
+        ordered.sort_by_key(|m| m.slot);
+        for member in ordered {
+            by_team.entry(member.team).or_insert(member.slot);
+        }
+        by_team
+    }
+
+    pub(crate) fn arm_captain_mode(&mut self, round: u64) -> io::Result<Vec<OutgoingPacket>> {
+        if self.phase != (Phase::Armed { round }) {
+            return Ok(Vec::new());
+        }
+        let captain_by_team = self.captain_slots_for_current_roster();
+        let mut hp_by_slot = BTreeMap::new();
+        let mut packets = Vec::new();
+        for &slot in captain_by_team.values() {
+            hp_by_slot.insert(slot, CAPTAIN_INITIAL_HP);
+            packets.push((
+                "captain204-init",
+                204,
+                encode_entity_state204(u16::from(slot), 1)?,
+            ));
+            packets.push((
+                "captain205-init",
+                205,
+                encode_entity_hp205(u16::from(slot), CAPTAIN_INITIAL_HP, CAPTAIN_INITIAL_HP)?,
+            ));
+        }
+        self.captain_round = Some(CaptainRound {
+            captain_by_team,
+            hp_by_slot,
+        });
+        Ok(packets)
+    }
+
+    pub(crate) fn winner_on_captain_death(&self, dead_slot: u8) -> Option<u8> {
+        let cap = self.captain_round.as_ref()?;
+        let (&dead_team, _) = cap
+            .captain_by_team
+            .iter()
+            .find(|&(_, &slot)| slot == dead_slot)?;
+        self.members
+            .values()
+            .map(|m| m.team)
+            .find(|&team| team != dead_team)
+    }
+
+    pub(crate) fn observe_captain_219(
+        &mut self,
+        member: Membership,
+        body: &[u8],
+    ) -> io::Result<(Vec<OutgoingPacket>, Option<u8>)> {
+        if !self.current(member) {
+            return Err(io::Error::other("CaptainEvent219 outside current roster"));
+        }
+        let evt = CaptainEvent219::decode(body)?;
+        let all_slots_teams: Vec<(u8, u8)> =
+            self.members.values().map(|m| (m.slot, m.team)).collect();
+        let Some(cap) = self.captain_round.as_mut() else {
+            return Ok((Vec::new(), None));
+        };
+        let mut out = Vec::new();
+        let mut winner = None;
+        match evt {
+            CaptainEvent219::Hit {
+                victim_slot,
+                hp_remain,
+                ..
+            } => {
+                let slot = (victim_slot.min(255)) as u8;
+                let hp = hp_remain.min(CAPTAIN_INITIAL_HP);
+                if let std::collections::btree_map::Entry::Occupied(mut entry) =
+                    cap.hp_by_slot.entry(slot)
+                {
+                    entry.insert(hp);
+                    out.push((
+                        "captain205-hit",
+                        205,
+                        encode_entity_hp205(u16::from(slot), hp, CAPTAIN_INITIAL_HP)?,
+                    ));
+                    if hp == 0 {
+                        out.push((
+                            "captain204-dead",
+                            204,
+                            encode_entity_state204(u16::from(slot), 2)?,
+                        ));
+                        if let Some((&dead_team, _)) =
+                            cap.captain_by_team.iter().find(|&(_, &s)| s == slot)
+                        {
+                            winner = all_slots_teams
+                                .iter()
+                                .map(|&(_, t)| t)
+                                .find(|&t| t != dead_team);
+                        }
+                    }
+                }
+            }
+            CaptainEvent219::Kill {
+                victim_slot,
+                killer_slot,
+                ..
+            } => {
+                let vslot = (victim_slot.min(255)) as u8;
+                let kslot = (killer_slot.min(255)) as u8;
+                out.push((
+                    "captain204-kill",
+                    204,
+                    encode_entity_state204(u16::from(vslot), 2)?,
+                ));
+                if let Some((&dead_team, _)) =
+                    cap.captain_by_team.iter().find(|&(_, &s)| s == vslot)
+                {
+                    cap.hp_by_slot.insert(vslot, 0);
+                    winner = all_slots_teams
+                        .iter()
+                        .find(|&&(s, _)| s == kslot)
+                        .map(|&(_, t)| t)
+                        .filter(|&t| t != dead_team)
+                        .or_else(|| {
+                            all_slots_teams
+                                .iter()
+                                .map(|&(_, t)| t)
+                                .find(|&t| t != dead_team)
+                        });
+                }
+            }
+        }
+        Ok((out, winner))
+    }
 }
 
-fn role_slot(command: RoleCommand) -> Option<u8> {
+fn count_coloring_tiles(tiles: &BTreeMap<(u16, u16), u8>) -> (u32, u32) {
+    let mut red = 0u32;
+    let mut blue = 0u32;
+    for &owner in tiles.values() {
+        if owner == 0 {
+            red += 1;
+        } else {
+            blue += 1;
+        }
+    }
+    (red, blue)
+}
+
+fn pick_team_or_fallback(slots_teams: &[(u8, u8)], preferred: u8) -> Option<u8> {
+    slots_teams
+        .iter()
+        .map(|&(_, t)| t)
+        .find(|&t| t == preferred)
+        .or_else(|| slots_teams.first().map(|&(_, t)| t))
+}
+
+fn role_slot(command: &RoleCommand) -> Option<u8> {
     match command {
         RoleCommand::Kind0 { .. } => None,
         RoleCommand::Kind2 { slot, .. }
         | RoleCommand::Kind3 { slot, .. }
         | RoleCommand::Kind4 { slot, .. }
-        | RoleCommand::Kind5 { slot } => Some(slot),
+        | RoleCommand::Kind5 { slot } => Some(*slot),
     }
 }
 
@@ -275,10 +992,105 @@ pub(crate) fn is_f2_inround_opcode(opcode: u32) -> bool {
     matches!(
         opcode,
         CatchTick159::OPCODE
+            | BulaAction::CAPTURE_OPCODE
+            | BulaAction::HIT_OPCODE
             | ZombieCommand182::OPCODE
+            | CaptainEvent219::OPCODE
             | ColoringCommand229::OPCODE
             | CapongCommand231::OPCODE
             | GumihoCommand236::OPCODE
             | SuperFighterReport256::OPCODE
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::room::{Membership, Room};
+    use crate::rules::SlotAllocation;
+
+    fn seeded_two_team_room() -> (Room, u64, Membership, Membership) {
+        let mut room = Room::with_allocation(8, SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.set_enable_f2_special_mode_authority(true);
+        let a = room.enter(1, 10, true).unwrap();
+        room.setup(a).unwrap();
+        room.choose(a, Some(0), None).unwrap();
+        room.choose(a, None, Some(0)).unwrap();
+        let b = room.enter(2, 20, false).unwrap();
+        room.setup(b).unwrap();
+        room.choose(b, Some(0), None).unwrap();
+        room.choose(b, None, Some(3)).unwrap();
+        room.ready(b).unwrap();
+        let round = room.begin(a).unwrap();
+        room.ack(a, round).unwrap();
+        assert!(room.ack(b, round).unwrap());
+        (room, round, a, b)
+    }
+
+    #[test]
+    fn captain_mode_assigns_captains_and_settles_instant_win_on_219_kill() {
+        let (mut room, round, a, b) = seeded_two_team_room();
+        let seed = room.arm_captain_mode(round).unwrap();
+        assert_eq!(seed.len(), 4);
+        assert!(seed.iter().any(|(_, op, _)| *op == 204));
+        assert!(seed.iter().any(|(_, op, _)| *op == 205));
+
+        let hit = CaptainEvent219::Hit {
+            sub: 0,
+            victim_slot: 1,
+            attacker_slot: 0,
+            hp_remain: 50,
+            tick: 100,
+        }
+        .encode()
+        .unwrap();
+        let (pkts, winner) = room.observe_captain_219(a, &hit).unwrap();
+        assert_eq!(winner, None);
+        assert_eq!(pkts.len(), 1);
+        assert_eq!(pkts[0].1, 205);
+
+        let kill = CaptainEvent219::Kill {
+            sub: 1,
+            victim_slot: 1,
+            killer_slot: 0,
+            tick: 120,
+        }
+        .encode()
+        .unwrap();
+        let (pkts, winner) = room.observe_captain_219(b, &kill).unwrap();
+        assert_eq!(winner, Some(0));
+        assert!(pkts.iter().any(|(_, op, _)| *op == 204));
+    }
+
+    #[test]
+    fn coloring_blast_paints_cross_and_settles_leader_on_timeout() {
+        let (mut room, round, _a, _b) = seeded_two_team_room();
+        room.arm_f2_special_mode(round, SpecialMode::Coloring)
+            .unwrap();
+        let now = Instant::now();
+        let seed = room.arm_f2_special_live_packets(round, now).unwrap();
+        assert_eq!(seed.len(), 1);
+        assert_eq!(seed[0].1, ColoringSync351::OPCODE);
+
+        let painted = room.paint_f2_coloring_blast(round, 0, 6, 7, 2).unwrap();
+        assert_eq!(painted.len(), 2);
+        assert!(
+            painted
+                .iter()
+                .all(|(_, op, _)| *op == ColoringSync351::OPCODE)
+        );
+        let (r_id, seq, win) = room
+            .poll_f2_special_timeout(now + Duration::from_secs(121))
+            .unwrap();
+        assert_eq!(win, 0);
+        // Verify multi-swatch team IDs (e.g. Green swatch team == 3) never panic team_scores
+        if let Some(m) = room.members.values_mut().find(|m| m.slot == 1) {
+            m.team = 3;
+        }
+        let settled = room
+            .settle_f2_special_mode(r_id, seq, win, RoomTeamSelector::Free)
+            .unwrap();
+        assert!(!settled.rank175.is_empty());
+    }
 }

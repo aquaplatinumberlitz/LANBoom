@@ -17,12 +17,14 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
+from xml.sax.saxutils import escape as xml_escape
 
 import pefile
 
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
+import content_census
 import l10n_949x as codec
 import l10n_ui_linter as ui_linter
 import l10n_v5_sprites as v5_sprites
@@ -36,13 +38,8 @@ POLISH_REF = 'bf45c3afb2ec5ff7162972ffc12662b38c5be5cd'
 ART_REF = '9b9b068df555fcabea2d0692bd507cde9202ed36'
 STRING = 'ClientData/ClientString'
 KNOWN_SKIPS = {
-    'en': {('FxContents', 'RPG/RPG_IntroDlg_Hero_002', 'not I16 v2'),
-           ('FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
-            'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha')},
-    'vi': {('FxContents', 'RPG/RPG_IntroDlg_Hero_004', 'not I16 v2'),
-           ('FxContents', 'CAPass/CAPassHome_Back', 'not I16 v2'),
-           ('FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
-            'ảnh con 0: alpha bán trong suốt nhưng ảnh gốc không có luồng alpha')},
+    'en': {('FxContents', 'RPG/RPG_IntroDlg_Hero_002', 'not I16 v2')},
+    'vi': {('FxContents', 'RPG/RPG_IntroDlg_Hero_004', 'not I16 v2')},
 }
 EN_POPTAG_SKIP_OVERRIDES = {
     ('fx', 'CustomMap/Btn_confirm'),
@@ -50,30 +47,7 @@ EN_POPTAG_SKIP_OVERRIDES = {
     ('fx', 'CustomMap/Btn_ViewBrick_on'),
     ('fx', 'CustomMap/Popup_Save_cut'),
 }
-SHOP_CATEGORIES = {
-    'vi': (
-        (0, 0, 'Đề xuất'), (0, 1, 'Đề xuất'), (0, 2, 'Mới'), (0, 3, 'Hot'),
-        (0, 4, 'Gói'), (0, 5, 'VÀNG'), (0, 6, 'Quà'), (0, 7, 'Rút thăm'), (0, 8, 'Tăng tốc'),
-        (1, 0, 'Trò chơi'), (1, 1, 'Tất cả'), (1, 2, 'Chủ phòng'), (1, 3, 'Kim'),
-        (1, 4, 'Chức năng'), (1, 5, 'Câu cá'), (1, 6, 'Cặp đôi'), (1, 7, 'Thú cưng'),
-        (2, 0, 'Nhân vật'), (2, 1, 'Tất cả'), (2, 2, 'Bóng nước'), (2, 3, 'Nhân vật'),
-        (2, 4, 'Mũ'), (2, 5, 'Áo'), (2, 6, 'Mặt'), (2, 7, 'Cánh'), (2, 8, 'Bộ'), (2, 9, 'Hiệu ứng'),
-        (3, 0, 'Trang trí'), (3, 1, 'Tất cả'), (3, 2, 'Nền'), (3, 3, 'Cờ'),
-        (3, 4, 'Sàn'), (3, 5, 'H.ứng'), (3, 6, 'ID'), (3, 7, 'Cấp'), (3, 8, 'Khác'),
-        (6, 0, 'Bộ đồ'), (6, 1, 'Bộ đồ'),
-    ),
-    'en': (
-        (0, 0, 'Featured'), (0, 1, 'Featured'), (0, 2, 'New'), (0, 3, 'Hot'),
-        (0, 4, 'Pack'), (0, 5, 'Lucci'), (0, 6, 'Gift'), (0, 7, 'Draw'), (0, 8, 'Boost'),
-        (1, 0, 'Game'), (1, 1, 'All'), (1, 2, 'Host'), (1, 3, 'Needle'),
-        (1, 4, 'Utility'), (1, 5, 'Fishing'), (1, 6, 'Couple'), (1, 7, 'Pet'),
-        (2, 0, 'Character'), (2, 1, 'All'), (2, 2, 'Balloon'), (2, 3, 'Char'),
-        (2, 4, 'Hat'), (2, 5, 'Outfit'), (2, 6, 'Face'), (2, 7, 'Wings'), (2, 8, 'Set'), (2, 9, 'Effect'),
-        (3, 0, 'Decor'), (3, 1, 'All'), (3, 2, 'BG'), (3, 3, 'Flag'),
-        (3, 4, 'Floor'), (3, 5, 'FX'), (3, 6, 'ID'), (3, 7, 'Rank'), (3, 8, 'Bonus'),
-        (6, 0, 'Set'), (6, 1, 'Set'),
-    ),
-}
+SHOP_CATEGORIES = ui_linter.DEFAULT_SHOP_CATEGORIES
 CATALOGS = {'vi': 'catalog.csv', 'en': 'catalog_en.csv'}
 RESULT_ENTRY = 'Game/ResultImg'
 APPROVED_EXE_SHA = '5fcb696d0c36c3b5e161c6a63bf03588f62aedf602eeea7b61941b07e9d40b09'
@@ -173,6 +147,7 @@ def run_l10n_build(polish_tools, extra_keys, argv, scratch=None):
             'import json, pathlib, sys; '
             f'sys.path.insert(0, {str(polish_tools)!r}); '
             'import l10n_build; '
+            'getattr(l10n_build, "PARTICLES", set()).add(" 을/를"); '
             f'l10n_build.EXTRA_KEYS.update(json.loads(pathlib.Path({str(ek_file)!r}).read_text(encoding="utf-8"))); '
             f'sys.argv = [{str(polish_tools / "l10n_build.py")!r}] + {[str(a) for a in argv]!r}; '
             'l10n_build.main()'
@@ -194,6 +169,8 @@ def prepare_catalogs(source, scratch, overrides=None):
             fields = list(reader.fieldnames)
             if lang == 'vi' and 'vi_status' not in fields:
                 fields.append('vi_status')
+            if lang == 'en' and overrides is not None and 'en_notes' not in fields:
+                fields.append('en_notes')
             rows = list(reader)
             lang_ov = (overrides or {}).get(lang, {})
             for row in rows:
@@ -204,6 +181,9 @@ def prepare_catalogs(source, scratch, overrides=None):
                     row[field] = 'translated' if lang == 'vi' else 'manual'
                     if lang == 'vi':
                         row['vi_status'] = 'translated'
+                    elif lang_ov[row['id']] == '' and 'empty_on_purpose' not in (row.get('en_notes') or ''):
+                        notes = row.get('en_notes') or ''
+                        row['en_notes'] = f'{notes};empty_on_purpose' if notes else 'empty_on_purpose'
             for ex in (overrides or {}).get('exe_literal_rows', ()):
                 extra_row = {k: '' for k in fields}
                 extra_row['id'] = ex['id']
@@ -361,7 +341,39 @@ def render_result_atlas(original, size, cells, labels, font_at_size):
     return atlas
 
 
-def render_images(polish, art, kr, vn, scratch, idf, i16):
+def overlay_v9_sprites(v9_sprites_dir, scratch, images):
+    if v9_sprites_dir is None or not v9_sprites_dir.is_dir():
+        return
+    for lang in LANGS:
+        v9_src = v9_sprites_dir / lang
+        if not v9_src.is_dir():
+            continue
+        dst_root = scratch / f'image-dir-{lang}'
+        v9_entries = {
+            image_entry(f.relative_to(v9_src))
+            for f in v9_src.rglob('*')
+            if f.is_file() and image_entry(f.relative_to(v9_src)) is not None
+        }
+        for entry_rel in v9_entries:
+            prior_dir = dst_root / entry_rel
+            if prior_dir.is_dir():
+                shutil.rmtree(prior_dir)
+            prior_jpg = dst_root / f'{entry_rel}.jpg'
+            if prior_jpg.is_file():
+                prior_jpg.unlink()
+        v9_count = 0
+        for f in sorted(v9_src.rglob('*')):
+            if not f.is_file() or image_entry(f.relative_to(v9_src)) is None:
+                continue
+            dest = dst_root / f.relative_to(v9_src)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, dest)
+            v9_count += 1
+        images[lang]['v9_overlaid_files'] = v9_count
+        images[lang]['custom_keys'] |= {tuple(e.split('/', 1)) for e in v9_entries}
+
+
+def render_images(polish, art, kr, vn, scratch, idf, i16, v9_sprites_dir=None):
     from PIL import ImageFont
 
     render = scratch / 'art'
@@ -427,6 +439,7 @@ art.fix_vi_background(vn, out)
         images[lang]['custom_keys'] = {
             tuple(e.split('/', 1)) for e in (overlaid_entries | art_entries)
         }
+    overlay_v9_sprites(v9_sprites_dir, scratch, images)
     return images
 
 
@@ -449,8 +462,695 @@ def read_blob(stream, entry):
     return raw
 
 
+HANGUL_RE = re.compile(r'[\uAC00-\uD7A3\u3131-\u318E\u1100-\u11FF]')
+SAY_ATTR_RE = re.compile(r'\b(say\d\d)(\s*=\s*")([^"]*)(")')
+
+DETAIL_DESC_EXACT = {
+    '거대 골렘 (소탕)(10개 배치 제한)': ('Khổng lồ Đá (Quét sạch) (Giới hạn 10)', 'Giant Golem (Sweep) (Max 10)'),
+    '거북이': ('Rùa', 'Turtle'),
+    '고장난 우주선': ('Đĩa bay hỏng', 'Broken UFO'),
+    '광석 운반차': ('Xe chở quặng', 'Minecart'),
+    '꼬마알 (10개 배치 제한)': ('Trứng nhỏ (Giới hạn 10)', 'Baby Egg (Max 10)'),
+    '납작한 딱쿵이': ('Nhím bẹp', 'Flat Spiky'),
+    '니트로(탈것 강화)': ('Nitro (Tăng cường thú cưỡi)', 'Nitro (Mount Boost)'),
+    '다트': ('Phi tiêu', 'Dart'),
+    '대왕 거북 (소탕)(10개 배치 제한)': ('Vua Rùa (Quét sạch) (Giới hạn 10)', 'King Turtle (Sweep) (Max 10)'),
+    '대왕 문어 (소탕)(10개 배치 제한)': ('Bạch tuộc chúa (Quét sạch) (Giới hạn 10)', 'King Octopus (Sweep) (Max 10)'),
+    '돌돌이 아래': ('Quái lăn xuống', 'Roller Down'),
+    '돌돌이 오른쪽': ('Quái lăn phải', 'Roller Right'),
+    '돌돌이 왼쪽': ('Quái lăn trái', 'Roller Left'),
+    '돌돌이 위': ('Quái lăn lên', 'Roller Up'),
+    '드래곤': ('Rồng', 'Dragon'),
+    '드릴': ('Mũi khoan', 'Drill'),
+    '딱쿵이 상하이동': ('Nhím gai đi lên xuống', 'Spiky Up/Down'),
+    '딱쿵이 좌우이동': ('Nhím gai đi trái phải', 'Spiky Left/Right'),
+    '레일. 광석 운반차를 탑승하면 레일 위에서 매우 빠르게 이동할 수 있어요.': (
+        'Đường ray. Cưỡi xe chở quặng giúp di chuyển cực nhanh trên đường ray.',
+        'Rail. Ride a minecart to move super fast along the rail.',
+    ),
+    '레일. 광석 운반차를 탑승하면, 레일 위에서 매우 빠르게 이동할 수 있어요.': (
+        'Đường ray. Cưỡi xe chở quặng giúp di chuyển cực nhanh trên đường ray.',
+        'Rail. Ride a minecart to move super fast along the rail.',
+    ),
+    '레트로 개구리': ('Ếch cổ điển', 'Retro Frog'),
+    '레트로 달팽이': ('Ốc sên cổ điển', 'Retro Snail'),
+    '레트로 닭': ('Gà cổ điển', 'Retro Chicken'),
+    '레트로 돼지': ('Heo cổ điển', 'Retro Pig'),
+    '레트로 마우스': ('Chuột cổ điển', 'Retro Mouse'),
+    '레트로 맨홀. 맨홀 위에서 물풍선이 폭발하면 맵에 설치된 다른 맨홀에서도 1칸 길이의 물줄기가 나와요.': (
+        'Nắp cống cổ điển. Bóng nước nổ trên nắp cống sẽ phun tia nước dài 1 ô từ các nắp cống khác.',
+        'Retro Manhole. Popping a bubble on it shoots a 1-tile water jet from all other manholes.',
+    ),
+    '레트로 오리': ('Vịt cổ điển', 'Retro Duck'),
+    '레트로 핀블록. 물풍선이 가시에 닿으면 즉시 폭발해요': (
+        'Khối gai cổ điển. Bóng nước chạm gai sẽ nổ ngay lập tức.',
+        'Retro Spike Block. Water balloons pop immediately on contact.',
+    ),
+    '레트로 핀타일. 물풍선이 가시에 닿으면 즉시 폭발해요': (
+        'Ô gai cổ điển. Bóng nước chạm gai sẽ nổ ngay lập tức.',
+        'Retro Spike Tile. Water balloons pop immediately on contact.',
+    ),
+    '롤러 스케이트': ('Giày trượt patin', 'Roller Skates'),
+    '루돌프': ('Tuần lộc', 'Rudolph'),
+    '마귀(물풍선 자동 설치)': ('Quỷ (Tự động đặt bóng nước)', 'Devil (Auto-drop Balloons)'),
+    '마귀(반대로 걷기)': ('Quỷ (Đi ngược hướng)', 'Devil (Reverse Controls)'),
+    '맨홀. 맨홀 위에서 물풍선이 폭발하면 맵에 설치된 다른 맨홀에서도 1칸 길이의 물줄기가 나와요.': (
+        'Nắp cống. Bóng nước nổ trên nắp cống sẽ phun tia nước dài 1 ô từ các nắp cống khác.',
+        'Manhole. Popping a bubble on it shoots a 1-tile water jet from all other manholes.',
+    ),
+    '모터(탈것 강화)': ('Động cơ (Tăng cường thú cưỡi)', 'Motor (Mount Boost)'),
+    '무선 물폭탄': ('Bom nước điều khiển', 'RC Water Bomb'),
+    '문어': ('Bạch tuộc', 'Octopus'),
+    '문워크': ('Đi lùi Moonwalk', 'Moonwalk'),
+    '물약': ('Bình thuốc', 'Potion'),
+    '물줄기 1x1 (10개 배치 제한)': ('Tia nước 1x1 (Giới hạn 10)', 'Water Jet 1x1 (Max 10)'),
+    '물줄기 4x1 아래쪽 (10개 배치 제한)': ('Tia nước 4x1 xuống (Giới hạn 10)', 'Water Jet 4x1 Down (Max 10)'),
+    '물줄기 4x1 오른쪽 (10개 배치 제한)': ('Tia nước 4x1 phải (Giới hạn 10)', 'Water Jet 4x1 Right (Max 10)'),
+    '물줄기 4x1 왼쪽 (10개 배치 제한)': ('Tia nước 4x1 trái (Giới hạn 10)', 'Water Jet 4x1 Left (Max 10)'),
+    '물줄기 4x1 위쪽 (10개 배치 제한)': ('Tia nước 4x1 lên (Giới hạn 10)', 'Water Jet 4x1 Up (Max 10)'),
+    '물총(10발)': ('Súng nước (10 phát)', 'Water Gun (10 shots)'),
+    '물총(1발)': ('Súng nước (1 phát)', 'Water Gun (1 shot)'),
+    '물풍선': ('Bóng nước', 'Water Balloon'),
+    '바나나 껍질(1개)': ('Vỏ chuối (1 cái)', 'Banana Peel (x1)'),
+    '바나나 껍질(2개)': ('Vỏ chuối (2 cái)', 'Banana Peel (x2)'),
+    '바나나 껍질(3개)': ('Vỏ chuối (3 cái)', 'Banana Peel (x3)'),
+    '바나나 껍질(8개)': ('Vỏ chuối (8 cái)', 'Banana Peel (x8)'),
+    '바늘': ('Kim chích', 'Needle'),
+    '뱀파이어 핀타일. 물풍선이 가시에 닿으면 즉시 폭발해요': (
+        'Ô gai Ma cà rồng. Bóng nước chạm gai sẽ nổ ngay lập tức.',
+        'Vampire Spike Tile. Water balloons pop immediately on contact.',
+    ),
+    '버럭이 (소탕)': ('Quái Nóng Nảy (Quét sạch)', 'Rage Mon (Sweep)'),
+    '보라 별몬 (소탕)': ('Quái Sao Tím (Quét sạch)', 'Purple Star Mon (Sweep)'),
+    '본드': ('Keo dán', 'Glue'),
+    '부엉이': ('Cú mèo', 'Owl'),
+    '붉은 악마': ('Quỷ đỏ', 'Red Devil'),
+    '붐힐 오일(탈것 강화)': ('Dầu Boom Hill (Tăng cường thú cưỡi)', 'Boomhill Oil (Mount Boost)'),
+    '블랙루시 맨홀. 맨홀 위에서 물풍선이 폭발하면 맵에 설치된 다른 맨홀에서도 1칸 길이의 물줄기가 나와요.': (
+        'Nắp cống Black Lucci. Bóng nước nổ trên nắp cống sẽ phun tia nước dài 1 ô từ các nắp cống khác.',
+        'Black Lucci Manhole. Popping a bubble on it shoots a 1-tile water jet from all other manholes.',
+    ),
+    '빨간 별몬 (소탕)': ('Quái Sao Đỏ (Quét sạch)', 'Red Star Mon (Sweep)'),
+    '산소통': ('Bình oxy', 'Oxygen Tank'),
+    '성게. 물풍선이 가시에 닿으면 즉시 폭발. 밀기 가능': (
+        'Cầu gai. Bóng nước chạm gai nổ ngay lập tức. Đẩy được.',
+        'Sea Urchin. Pops water balloons on contact. Pushable.',
+    ),
+    '센서': ('Cảm biến', 'Sensor'),
+    '스케이트': ('Giày trượt', 'Skates'),
+    '스패너(탈것 강화)': ('Cờ lê (Tăng cường thú cưỡi)', 'Wrench (Mount Boost)'),
+    '스페셜! 거미줄 무한 설치. (거미줄을 밟으면 잠시 느려짐)': (
+        'Đặc biệt! Đặt mạng nhện vô hạn. (Giẫm vào sẽ bị chậm tạm thời)',
+        'Special! Unlimited spiderwebs. (Stepping on a web briefly slows players)',
+    ),
+    '스페셜! 랜덤블록 (좋은 아이템 혹은 악어 몬스터)': (
+        'Đặc biệt! Khối ngẫu nhiên (Vật phẩm xịn hoặc Quái Cá sấu)',
+        'Special! Random Block (Good item or Crocodile monster)',
+    ),
+    '스페셜! 바나나껍질 무한 설치. (바나나껍질을 밟으면 벽에 닿을때까지 미끄러짐)': (
+        'Đặc biệt! Đặt vỏ chuối vô hạn. (Giẫm vào sẽ trượt cho đến khi chạm tường)',
+        'Special! Unlimited banana peels. (Players slide until hitting a wall)',
+    ),
+    '스페셜! 밟으면 깨진다. (깨진 후 3초 뒤 복구됨. 깨진 상태에서 밟으면 사망.)': (
+        'Đặc biệt! Giẫm lên sẽ vỡ. (Hồi phục sau 3 giây. Giẫm lúc đang vỡ sẽ bị hạ.)',
+        'Special! Breaks when stepped on. (Restores after 3s. Stepping while broken is fatal.)',
+    ),
+    '스페셜! 밟으면 사망': ('Đặc biệt! Giẫm lên là bị hạ', 'Special! Instant KO when stepped on'),
+    '스페셜! 밟으면 승리': ('Đặc biệt! Giẫm lên là chiến thắng', 'Special! Instant Win when stepped on'),
+    '스페셜! 압정 1회 설치 (물풍선이 압정에 닿으면 즉시 폭발. 압정은 물줄기에 닿으면 사라짐)': (
+        'Đặc biệt! Đặt đinh ghim 1 lần (Bóng nước chạm đinh nổ ngay. Đinh biến mất khi trúng tia nước)',
+        'Special! Place 1 tack (Pops balloons on contact; disappears when hit by water)',
+    ),
+    '스페셜! 좀비시야 (시야가 5x5로 축소)': (
+        'Đặc biệt! Tầm nhìn Zombie (Thu hẹp tầm nhìn còn 5x5)',
+        'Special! Zombie Vision (Shrinks vision to 5x5)',
+    ),
+    '스페셜! 트랩 무한 설치 (트랩에 플레이어가 닿으면 물풍선에 가둬짐)': (
+        'Đặc biệt! Đặt bẫy vô hạn (Người chơi chạm bẫy sẽ bị nhốt vào bóng nước)',
+        'Special! Unlimited traps (Traps players inside a water balloon on contact)',
+    ),
+    '스프링': ('Lò xo', 'Spring'),
+    '신발': ('Giày đá bóng', 'Kick'),
+    '실드': ('Khiên', 'Shield'),
+    '아이돌 (소탕)': ('Quái Idol (Quét sạch)', 'Idol Mon (Sweep)'),
+    '압정': ('Đinh ghim', 'Thumbtack'),
+    '액체': ('Bình nước', 'Fluid'),
+    '얼음총(10발)': ('Súng băng (10 phát)', 'Ice Gun (10 shots)'),
+    '얼음총(1발)': ('Súng băng (1 phát)', 'Ice Gun (1 shot)'),
+    '연쇄 폭발 블록. 물줄기에 닿으면 1칸의 물줄기로 폭발하는 연쇄 폭발 블록이에요. 근처에 다른 폭발 블록이 있다면 이어서 연쇄 폭발해요.': (
+        'Khối nổ liên hoàn. Trúng tia nước sẽ nổ tia 1 ô và kích nổ dây chuyền các khối nổ gần đó.',
+        'Chain Bomb Block. Explodes with a 1-tile jet when hit and triggers nearby bomb blocks.',
+    ),
+    '우주선': ('Đĩa bay', 'UFO'),
+    '울트라 물풍선': ('Siêu bóng nước', 'Ultra Balloon'),
+    '워터미사일 아래 (10개 배치 제한)': ('Tên lửa nước xuống (Giới hạn 10)', 'Water Missile Down (Max 10)'),
+    '워터미사일 오른쪽 (10개 배치 제한)': ('Tên lửa nước phải (Giới hạn 10)', 'Water Missile Right (Max 10)'),
+    '워터미사일 왼쪽 (10개 배치 제한)': ('Tên lửa nước trái (Giới hạn 10)', 'Water Missile Left (Max 10)'),
+    '워터미사일 위쪽 (10개 배치 제한)': ('Tên lửa nước lên (Giới hạn 10)', 'Water Missile Up (Max 10)'),
+    '워터미사일 추격 (10개 배치 제한)': ('Tên lửa nước đuổi theo (Giới hạn 10)', 'Homing Water Missile (Max 10)'),
+    '유령': ('Hồn ma', 'Ghost'),
+    '작살 (사용 시 플레이어가 바라보는 방향의 가장 가까운 벽에 작살 설치 후 설치된 위치로 빠르게 이동)': (
+        'Lao móc (Bắn vào bức tường gần nhất phía trước và kéo người chơi lao nhanh tới đó)',
+        'Harpoon (Latches onto the nearest wall ahead and pulls the player rapidly to it)',
+    ),
+    '작은 스노우몬 (소탕)': ('Quái Tuyết nhỏ (Quét sạch)', 'Small Snowmon (Sweep)'),
+    '장갑': ('Găng tay ném', 'Glove'),
+    '전체 실드': ('Khiên toàn đội', 'Team Shield'),
+    '조이스틱': ('Tay cầm điều khiển', 'Joystick'),
+    '주유소 (카트 연료 충전)': ('Trạm xăng (Nạp nhiên liệu xe)', 'Gas Station (Refuels Kart)'),
+    '쫄쫄이 (소탕)': ('Quái Tay Sai (Quét sạch)', 'Minion (Sweep)'),
+    '초록 악마': ('Quỷ xanh', 'Green Devil'),
+    '치킨통': ('Xô gà rán', 'Chicken Bucket'),
+    '쿠키 스케이트': ('Giày trượt bánh quy', 'Cookie Skates'),
+    '큰 스노우몬 (소탕)': ('Quái Tuyết lớn (Quét sạch)', 'Big Snowmon (Sweep)'),
+    '탱크': ('Xe tăng', 'Tank'),
+    '토끼': ('Thỏ', 'Rabbit'),
+    '통조림(탈것 강화)': ('Đồ hộp (Tăng cường thú cưỡi)', 'Canned Food (Mount Boost)'),
+    '투명 물풍선': ('Bóng nước tàng hình', 'Invisible Balloon'),
+    '투시경': ('Kính nhìn xuyên', 'X-Ray Glasses'),
+    '트랩': ('Bẫy', 'Trap'),
+    '푸다닥 악어 (소탕)': ('Cá sấu (Quét sạch)', 'Crocodile (Sweep)'),
+    '핀블록. 물풍선이 가시에 닿으면 즉시 폭발해요': (
+        'Khối gai. Bóng nước chạm gai sẽ nổ ngay lập tức.',
+        'Spike Block. Water balloons pop immediately on contact.',
+    ),
+    '핀타일. 물풍선이 가시에 닿으면 즉시 폭발해요': (
+        'Ô gai. Bóng nước chạm gai sẽ nổ ngay lập tức.',
+        'Spike Tile. Water balloons pop immediately on contact.',
+    ),
+    '해적 문어': ('Bạch tuộc hải tặc', 'Pirate Octopus'),
+    '해적거북이': ('Rùa hải tặc', 'Pirate Turtle'),
+    '황제 펭귄 (소탕)(10개 배치 제한)': ('Chim cánh cụt vua (Quét sạch) (Giới hạn 10)', 'Emperor Penguin (Sweep) (Max 10)'),
+}
+
+DIRS_KO = {
+    '위쪽': ('lên', 'Up'),
+    '아래쪽': ('xuống', 'Down'),
+    '왼쪽': ('trái', 'Left'),
+    '오른쪽': ('phải', 'Right'),
+}
+TEAMS_KO = {
+    '빨간팀': ('Đội Đỏ', 'Red Team'),
+    '파란팀': ('Đội Xanh', 'Blue Team'),
+    '초록팀': ('Đội Lá', 'Green Team'),
+    '보라팀': ('Đội Tím', 'Purple Team'),
+}
+
+
+def translate_detail_desc(ko: str, lang: str) -> str:
+    idx = 0 if lang == 'vi' else 1
+    if ko in DETAIL_DESC_EXACT:
+        return DETAIL_DESC_EXACT[ko][idx]
+    m = re.fullmatch(r'스페셜! (\d+)번 부활 가능 \(부서지면 부활 횟수도 차감\. 여러 개를 설치해도 최대 부활 횟수만 적용\)', ko)
+    if m:
+        n = m.group(1)
+        return (f'Đặc biệt! Hồi sinh {n} lần (Bị phá sẽ trừ lượt hồi sinh. Đặt nhiều ô cũng chỉ tính mức tối đa)'
+                if lang == 'vi' else
+                f'Special! Revive {n}x (Breaking reduces revives. Multiple tiles only apply max count)')
+    m = re.fullmatch(r'스페셜! 게임 시작 (\d+)초 후 파괴되는 블록', ko)
+    if m:
+        n = m.group(1)
+        return (f'Đặc biệt! Khối tự vỡ sau {n} giây từ lúc bắt đầu'
+                if lang == 'vi' else
+                f'Special! Block breaks {n}s after game start')
+    m = re.fullmatch(r'스페셜! 단단한 블록을 게임 시작 (\d+)초 후 생성 \(블록이 생성될때 타일 위에 서있으면 사망\)', ko)
+    if m:
+        n = m.group(1)
+        return (f'Đặc biệt! Tạo khối cứng sau {n} giây (Đứng trên ô lúc khối xuất hiện sẽ bị hạ)'
+                if lang == 'vi' else
+                f'Special! Spawns solid block after {n}s (Standing on tile when spawned is fatal)')
+    m = re.fullmatch(r'스페셜! 밟는 동안 이동 방향 (위쪽|아래쪽|왼쪽|오른쪽) 고정', ko)
+    if m:
+        d = DIRS_KO[m.group(1)][idx]
+        return (f'Đặc biệt! Cố định hướng đi {d} khi đang giẫm'
+                if lang == 'vi' else
+                f'Special! Locks movement {d} while stepped on')
+    m = re.fullmatch(r'스페셜! (빨간팀|파란팀|초록팀|보라팀) 무한부활\. \(체력(\d+), 부서지면 기능 상실\)', ko)
+    if m:
+        t = TEAMS_KO[m.group(1)][idx]
+        hp = m.group(2)
+        return (f'Đặc biệt! {t} hồi sinh vô hạn. (HP {hp}, vỡ là mất tác dụng)'
+                if lang == 'vi' else
+                f'Special! {t} infinite revive. (HP {hp}, lost if destroyed)')
+    m = re.fullmatch(r'스페셜! (빨간팀|파란팀|초록팀|보라팀)이 오래 밟으면 \1 승리', ko)
+    if m:
+        t = TEAMS_KO[m.group(1)][idx]
+        return (f'Đặc biệt! {t} đứng giữ đủ lâu sẽ thắng'
+                if lang == 'vi' else
+                f'Special! {t} wins by holding this tile')
+    m = re.fullmatch(r'스페셜! 유령 (\d+)초 마다 반복 생성 \(플레이어가 유령에 닿으면 사망\.\s*유령은 벽을 통과하지 못함\)', ko)
+    if m:
+        n = m.group(1)
+        return (f'Đặc biệt! Tạo Hồn ma mỗi {n} giây (Chạm ma sẽ bị hạ. Ma không xuyên tường)'
+                if lang == 'vi' else
+                f'Special! Spawns Ghost every {n}s (Touching ghost is fatal; cannot pass walls)')
+    m = re.fullmatch(r'(뱀파이어 )?컨베이어 벨트 \((위쪽|아래쪽|왼쪽|오른쪽) -?> (위쪽|아래쪽|왼쪽|오른쪽) 이동, 속도(\d+)\)', ko)
+    if m:
+        vamp = ('Ma cà rồng ' if lang == 'vi' else 'Vampire ') if m.group(1) else ''
+        d1 = DIRS_KO[m.group(2)][idx]
+        d2 = DIRS_KO[m.group(3)][idx]
+        sp = m.group(4)
+        return (f'Băng chuyền {vamp}({d1} -> {d2}, tốc độ {sp})'
+                if lang == 'vi' else
+                f'{vamp}Conveyor Belt ({d1} -> {d2}, Speed {sp})')
+    raise ValueError(f'Unmapped CustomTileList DetailDesc: {ko!r}')
+
+
+def xml_unescape(s: str) -> str:
+    return (s.replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"')
+            .replace('&apos;', "'").replace('&#10;', '\n').replace('&#13;', '\r').replace('&amp;', '&'))
+
+
+def strip_hangul_comments(text: str, strip_hash=True) -> str:
+    text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+    if not strip_hash:
+        return text
+    out_lines = []
+    for ln in text.splitlines(keepends=True):
+        s = ln.lstrip()
+        if (s.startswith('#') or s.startswith('!!')) and HANGUL_RE.search(s):
+            continue
+        if '#' in ln and HANGUL_RE.search(ln[ln.index('#'):]):
+            idx_h = ln.index('#')
+            if '"' not in ln[idx_h:]:
+                eol = '\r\n' if ln.endswith('\r\n') else ('\n' if ln.endswith('\n') else '')
+                ln = ln[:idx_h].rstrip(' \t\r\n') + eol
+        out_lines.append(ln)
+    return ''.join(out_lines)
+
+
+def map_tail_offset(buf: bytes) -> int:
+    version, _, _, width, height = struct.unpack_from('<5i', buf, 0)
+    block8 = struct.unpack_from('<8i', buf, 20)
+    off = 80 + 8 * block8[0]
+    rects = struct.unpack_from('<i', buf, off)[0]
+    off += 4 + 16 * rects
+    cell = 2 if version == 1000 else 3
+    off += width * height * cell * 4
+    drops = struct.unpack_from('<i', buf, off)[0]
+    off += 4
+    for _ in range(drops):
+        ln = struct.unpack_from('<I', buf, off)[0]
+        off += 4 + ln + 4
+    _, placements = struct.unpack_from('<2i', buf, off)
+    off += 8
+    for _ in range(placements):
+        ln = struct.unpack_from('<I', buf, off)[0]
+        off += 4 + ln + 3
+    return off
+
+
+def build_extra_ssds(kr: Path, cat: dict[str, str], lang: str) -> dict[str, bytes]:
+    out = {}
+    orig_ch = (kr / 'channel2_001.ssd').read_bytes()
+    raw_ch = codec.ssi_read(orig_ch)
+    n_ch = struct.unpack_from('<H', raw_ch, 0)[0]
+    pos = 2
+    buf = bytearray(raw_ch[:2])
+    for i in range(n_ch):
+        old_b, pos = codec.lstr(raw_ch, pos)
+        old_s = old_b.decode('cp949')
+        val = cat.get(f'channel2_001.ssd:{i}') or old_s
+        if HANGUL_RE.search(val):
+            raise ValueError(f'{lang}: channel2_001.ssd:{i} còn Hangul: {val!r}')
+        buf += codec.packed(codec.encode(val))
+        buf += raw_ch[pos:pos + 27]
+        pos += 27
+    if pos != len(raw_ch):
+        raise ValueError('channel2_001.ssd: dư dữ liệu')
+    out['channel2_001.ssd'] = codec.ssi_write(orig_ch, bytes(buf))
+
+    orig_sp = (kr / 'spcc.ssd').read_bytes()
+    raw_sp = codec.ssi_read(orig_sp)
+    n_sp = struct.unpack_from('<H', raw_sp, 0)[0]
+    pos = 2
+    buf = bytearray(raw_sp[:2])
+    for i in range(n_sp):
+        old_b, pos = codec.lstr(raw_sp, pos)
+        old_s = old_b.decode('cp949')
+        val = cat.get(f'spcc.ssd:{i}') or old_s
+        if HANGUL_RE.search(val):
+            raise ValueError(f'{lang}: spcc.ssd:{i} còn Hangul: {val!r}')
+        buf += codec.packed(codec.encode(val))
+    buf += raw_sp[pos:]
+    out['spcc.ssd'] = codec.ssi_write(orig_sp, bytes(buf))
+
+    orig_ms = (kr / 'multisvr.ssd').read_bytes()
+    raw_ms = codec.ssi_read(orig_ms)
+    srv_cnt = raw_ms[0]
+    pos = 1
+    buf = bytearray(raw_ms[:1])
+    for _ in range(srv_cnt * 3):
+        lstr_off = pos
+        old_b, pos = codec.lstr(raw_ms, pos)
+        old_s = old_b.decode('cp949')
+        key = f'multisvr.ssd:{lstr_off}'
+        val = cat[key] if key in cat else old_s
+        if HANGUL_RE.search(val):
+            raise ValueError(f'{lang}: {key} còn Hangul: {val!r}')
+        buf += codec.packed(codec.encode(val))
+    buf += raw_ms[pos:]
+    out['multisvr.ssd'] = codec.ssi_write(orig_ms, bytes(buf))
+    return out
+
+
+def build_pack_text_entries(idf, kr: Path, cat: dict[str, str], lang: str) -> dict[str, list[tuple[str, bytes]]]:
+    repl: dict[str, list[tuple[str, bytes]]] = {}
+    _idx_cache = {}
+
+    def kr_entries(pack: str):
+        if pack not in _idx_cache:
+            _idx_cache[pack] = read_index(idf, kr / f'{pack}.idx')
+        return _idx_cache[pack]
+
+    def read_kr_blob(pack: str, entry_tup):
+        with (kr / f'{pack}.idd').open('rb') as f:
+            return idf.unpack_entry(entry_tup[0], read_blob(f, entry_tup), entry_tup[3], entry_tup[4])
+
+    tpl_say_ov = {
+        '할퀸다!': ('Cào nè!', 'Scratch!'),
+        '밟혀죽는구나!!!': ('Bị giẫm bẹp rồi!!!', 'Got squashed!!!'),
+        '밟으면 죽는다!!!!': ('Giẫm vào là tiêu!!!!', 'Step on them to crush!!!!'),
+    }
+    for e in kr_entries('FxMap'):
+        name = e[0]
+        if name.startswith('Map/'):
+            blob = read_kr_blob('FxMap', e)
+            if b'<mapscript' not in blob:
+                continue
+            off = map_tail_offset(blob)
+            pos = off
+            tail_blobs = []
+            while pos < len(blob):
+                ln = struct.unpack_from('<i', blob, pos)[0]
+                pos += 4
+                tail_blobs.append(blob[pos:pos + ln])
+                pos += ln
+            if pos != len(blob):
+                raise ValueError(f'FxMap:{name}: sai cấu trúc đuôi map')
+            changed = False
+            new_tails = []
+            for tb in tail_blobs:
+                if b'<mapscript' not in tb:
+                    new_tails.append(tb)
+                    continue
+                has_nul = tb.endswith(b'\x00')
+                body_b = tb[:-1] if has_nul else tb
+                txt = body_b.decode('cp949')
+                if not HANGUL_RE.search(txt):
+                    new_tails.append(tb)
+                    continue
+                no_xml_cmt = re.sub(r'<!--.*?-->', '', txt, flags=re.S)
+                expected_says = sum(1 for _ in SAY_ATTR_RE.finditer(no_xml_cmt))
+                txt_clean = strip_hangul_comments(txt, strip_hash=True)
+                say_idx = [0]
+
+                def repl_say(m):
+                    j = say_idx[0]
+                    say_idx[0] += 1
+                    attr, mid, val, q2 = m.groups()
+                    if not HANGUL_RE.search(val):
+                        return m.group(0)
+                    cid = f'FxMap:{name}:{attr}#{j}'
+                    tr = (cat.get(cid) or val).replace('"', "'")
+                    if HANGUL_RE.search(tr):
+                        raise ValueError(f'{lang}: {cid} còn Hangul: {tr!r}')
+                    return f'{attr}{mid}{tr}{q2}'
+
+                txt_new = SAY_ATTR_RE.sub(repl_say, txt_clean)
+                if say_idx[0] != expected_says:
+                    raise ValueError(f'FxMap:{name}: lệch chỉ số sayNN ({say_idx[0]} != {expected_says})')
+                enc_b = codec.encode(txt_new) + (b'\x00' if has_nul else b'')
+                if enc_b != tb:
+                    changed = True
+                new_tails.append(enc_b)
+            if changed:
+                rebuilt = blob[:off] + b''.join(struct.pack('<i', len(t)) + t for t in new_tails)
+                if content_census.parse_map(rebuilt)['parse'] != 'exact':
+                    raise ValueError(f'FxMap:{name}: kiểm parse_map thất bại')
+                repl.setdefault('FxMap', []).append((name, rebuilt))
+
+        elif name.startswith('MapScriptTemplate/'):
+            blob = read_kr_blob('FxMap', e)
+            txt = blob[4:].decode('cp949')
+            if not HANGUL_RE.search(txt):
+                continue
+            txt_new = strip_hangul_comments(txt, strip_hash=True)
+            for ko_s, (vi_s, en_s) in tpl_say_ov.items():
+                txt_new = txt_new.replace(f'"{ko_s}"', f'"{vi_s if lang == "vi" else en_s}"')
+            if HANGUL_RE.search(txt_new):
+                raise ValueError(f'{lang}: FxMap:{name} còn Hangul')
+            enc_b = codec.encode(txt_new)
+            repl.setdefault('FxMap', []).append((name, struct.pack('<I', len(enc_b)) + enc_b))
+
+    for e in kr_entries('fx'):
+        name = e[0]
+        if name.startswith('CustomMap/'):
+            blob = read_kr_blob('fx', e)
+            if len(blob) < 4 or struct.unpack_from('<I', blob, 0)[0] != len(blob) - 4:
+                continue
+            try:
+                txt = blob[4:].decode('utf-8')
+            except UnicodeDecodeError:
+                continue
+            if not HANGUL_RE.search(txt):
+                continue
+            txt_clean = re.sub(r'<!--.*?-->', '', txt, flags=re.S).replace('/>ㄴ', '/>')
+            idx_counter = [0]
+
+            def repl_cm(m):
+                j = idx_counter[0]
+                idx_counter[0] += 1
+                attr, eq_q, raw_val, q2 = m.groups()
+                if not HANGUL_RE.search(raw_val):
+                    return m.group(0)
+                cid = f'fx:{name}:{attr}#{j}'
+                tr = cat.get(cid) or xml_unescape(raw_val)
+                return f'{attr}{eq_q}{xml_escape(tr, {chr(34): "&quot;", chr(39): "&apos;", chr(10): "&#10;"})}{q2}'
+
+            txt_new = re.sub(r'\b(Desc|Name|Title)(=")([^"]*)(")', repl_cm, txt_clean)
+            if name == 'CustomMap/CustomTileList':
+                def repl_dd(m):
+                    eq_q, raw_val, q2 = m.groups()
+                    if not HANGUL_RE.search(raw_val):
+                        return m.group(0)
+                    tr = translate_detail_desc(xml_unescape(raw_val), lang)
+                    return f'DetailDesc{eq_q}{xml_escape(tr, {chr(34): "&quot;", chr(39): "&apos;"})}{q2}'
+                txt_new = re.sub(r'\bDetailDesc(=")([^"]*)(")', repl_dd, txt_new)
+            if HANGUL_RE.search(txt_new):
+                raise ValueError(f'{lang}: fx:{name} còn Hangul')
+            ElementTree.fromstring(txt_new)
+            enc_b = txt_new.encode('utf-8')
+            repl.setdefault('fx', []).append((name, struct.pack('<I', len(enc_b)) + enc_b))
+
+        elif name in ('ObjectTable/SpeakerTable', 'MotionBlur/MotionBlurTable',
+                      'Pet/PetTable', 'Pet/PetRandomTable'):
+            blob = read_kr_blob('fx', e)
+            txt = blob[4:].decode('utf-8')
+            if not HANGUL_RE.search(txt):
+                continue
+            txt_new = re.sub(r'<!--.*?-->', '', txt, flags=re.S)
+            txt_new = re.sub(r'<Comment\b[^>]*>.*?</Comment>', '', txt_new, flags=re.S)
+            txt_new = re.sub(r'(<(?:Author|LastAuthor)>)(.*?)(</(?:Author|LastAuthor)>)', r'\1Nexon\3', txt_new)
+            txt_new = txt_new.replace('맑은 고딕', 'Malgun Gothic').replace('돋움', 'Dotum').replace('굴림', 'Gulim')
+            if name == 'ObjectTable/SpeakerTable':
+                def repl_row(rm):
+                    row_xml = rm.group(0)
+                    datas = list(re.finditer(r'(<Data[^>]*>)(.*?)(</Data>)', row_xml, re.S))
+                    if len(datas) >= 2:
+                        row_id = xml_unescape(datas[0].group(2)).strip()
+                        ko_val = xml_unescape(datas[1].group(2))
+                        if HANGUL_RE.search(ko_val):
+                            cid = f'fx:ObjectTable/SpeakerTable:{row_id}'
+                            tr = cat.get(cid) or ko_val
+                            esc_tr = xml_escape(tr, {'"': '&quot;', "'": '&apos;'})
+                            d1 = datas[1]
+                            row_xml = row_xml[:d1.start(2)] + esc_tr + row_xml[d1.end(2):]
+                    return row_xml
+                txt_new = re.sub(r'<Row\b[^>]*>.*?</Row>', repl_row, txt_new, flags=re.S)
+                txt_new = txt_new.replace('>/랫서<', '>/gaudo<' if lang == 'vi' else '>/redpanda<')
+                txt_new = re.sub(r'ss:Name="[^"]*"', 'ss:Name="SpeakerTable"', txt_new)
+            else:
+                def strip_note_data(dm):
+                    open_tag, inner, close_tag = dm.groups()
+                    return f'{open_tag}{close_tag}' if HANGUL_RE.search(inner) else dm.group(0)
+                txt_new = re.sub(r'(<(?:ss:)?Data\b[^>]*>)(.*?)(</(?:ss:)?Data>)', strip_note_data, txt_new, flags=re.S)
+                txt_new = re.sub(r'ss:Name="[^"]*[\uAC00-\uD7A3][^"]*"', 'ss:Name="Sheet1"', txt_new)
+            if HANGUL_RE.search(txt_new):
+                raise ValueError(f'{lang}: fx:{name} còn Hangul')
+            ElementTree.fromstring(txt_new)
+            enc_b = txt_new.encode('utf-8')
+            repl.setdefault('fx', []).append((name, struct.pack('<I', len(enc_b)) + enc_b))
+
+    for e in kr_entries('FxDesktop'):
+        name = e[0]
+        if name.startswith('Quest/c'):
+            blob = read_kr_blob('FxDesktop', e)
+            lines = blob.decode('cp949').splitlines(keepends=True)
+            out_lines = []
+            for idx_ln, line in enumerate(lines, 1):
+                eol = '\r\n' if line.endswith('\r\n') else ('\n' if line.endswith('\n') else '')
+                body = line[:-len(eol)] if eol else line
+                cid = f'FxDesktop:{name}:{idx_ln}'
+                tr_val = cat.get(cid)
+
+                def repl_lua_lit(m):
+                    lit = m.group(1)
+                    if not HANGUL_RE.search(lit) or '--' in body[:m.start()]:
+                        return m.group(0)
+                    if tr_val is None:
+                        raise ValueError(f'{lang}: thiếu chuỗi Lua {cid}')
+                    safe = tr_val.replace('\\', '\\\\').replace('"', '\\"').replace('\r', '').replace('\n', '\\n')
+                    return f'"{safe}"'
+
+                new_body = re.sub(r'"((?:[^"\\]|\\.)*)"', repl_lua_lit, body)
+                in_q = False
+                esc = False
+                cmt_at = None
+                for ci, ch in enumerate(new_body):
+                    if esc:
+                        esc = False
+                        continue
+                    if ch == '\\' and in_q:
+                        esc = True
+                        continue
+                    if ch == '"':
+                        in_q = not in_q
+                    elif not in_q and new_body[ci:ci + 2] == '--':
+                        cmt_at = ci
+                        break
+                if cmt_at is not None and HANGUL_RE.search(new_body[cmt_at:]):
+                    new_body = new_body[:cmt_at].rstrip(' \t')
+                if new_body.count('"') % 2 != 0 and '--' not in new_body:
+                    raise ValueError(f'{lang}: lệch dấu nháy Lua tại {name}:{idx_ln}')
+                if HANGUL_RE.search(new_body):
+                    raise ValueError(f'{lang}: Lua {name}:{idx_ln} còn Hangul')
+                out_lines.append(new_body + eol)
+            repl.setdefault('FxDesktop', []).append((name, codec.encode(''.join(out_lines))))
+
+        elif name == 'Help/Help':
+            blob = read_kr_blob('FxDesktop', e)
+            parts = blob.decode('cp949').split('\r\n')
+            new_parts = [cat.get(f'FxDesktop:Help/Help:{i}') or ln if HANGUL_RE.search(ln) else ln
+                         for i, ln in enumerate(parts)]
+            joined = '\r\n'.join(new_parts)
+            if HANGUL_RE.search(joined):
+                raise ValueError(f'{lang}: FxDesktop:Help/Help còn Hangul')
+            repl.setdefault('FxDesktop', []).append((name, codec.encode(joined)))
+
+        elif name in ('NoticeImg/Contract', 'NoticeImg/Notice2PW'):
+            tr = cat.get(f'FxDesktop:{name}')
+            if not tr or HANGUL_RE.search(tr):
+                raise ValueError(f'{lang}: FxDesktop:{name} thiếu hoặc còn Hangul')
+            norm_tr = tr.replace('\r\n', '\n').replace('\n', '\r\n')
+            repl.setdefault('FxDesktop', []).append((name, codec.encode(norm_tr)))
+
+        elif name in ('ClientData/StageClearEventNpc', 'ClientData/StageClearEventNpcBoss'):
+            blob = read_kr_blob('FxDesktop', e)
+            txt = strip_hangul_comments(blob[4:].decode('cp949'), strip_hash=True)
+            if HANGUL_RE.search(txt):
+                raise ValueError(f'{lang}: FxDesktop:{name} còn Hangul')
+            ElementTree.fromstring(txt)
+            enc_b = codec.encode(txt)
+            repl.setdefault('FxDesktop', []).append((name, struct.pack('<I', len(enc_b)) + enc_b))
+
+    for e in kr_entries('FxStage'):
+        if e[0] == 'StageCredit/Credit':
+            blob = read_kr_blob('FxStage', e)
+            parts = blob.decode('cp949').split('\r\n')
+            new_parts = []
+            for i, ln in enumerate(parts):
+                if HANGUL_RE.search(ln):
+                    lead = ln[:len(ln) - len(ln.lstrip())]
+                    trail = ln[len(ln.rstrip()):]
+                    tr = cat.get(f'FxStage:StageCredit/Credit:{i}') or ln.strip()
+                    ln = lead + tr + trail
+                new_parts.append(ln)
+            joined = '\r\n'.join(new_parts)
+            if HANGUL_RE.search(joined):
+                raise ValueError(f'{lang}: FxStage:StageCredit/Credit còn Hangul')
+            repl.setdefault('FxStage', []).append(('StageCredit/Credit', codec.encode(joined)))
+
+    for e in kr_entries('FxContents'):
+        name = e[0]
+        if name in ('SandBox/GadgetTable', 'RPG/SkillTable', 'RPG/SnowBallSkillTable', 'RPG/ZzolmanSkillTable'):
+            blob = read_kr_blob('FxContents', e)
+            txt = strip_hangul_comments(blob[4:].decode('cp949'), strip_hash=True)
+            if HANGUL_RE.search(txt):
+                raise ValueError(f'{lang}: FxContents:{name} còn Hangul')
+            ElementTree.fromstring(txt)
+            enc_b = codec.encode(txt)
+            repl.setdefault('FxContents', []).append((name, struct.pack('<I', len(enc_b)) + enc_b))
+
+    return repl
+
+
+def append_pack_entries(idf, kr_root: Path, converted_dir: Path, pack: str,
+                        replacements: list[tuple[str, bytes]]) -> None:
+    if not replacements:
+        return
+    idx_path = converted_dir / f'{pack}.idx'
+    idd_path = converted_dir / f'{pack}.idd'
+    if not idx_path.is_file():
+        shutil.copyfile(kr_root / f'{pack}.idx', idx_path)
+        shutil.copyfile(kr_root / f'{pack}.idd', idd_path)
+    cipher = idx_path.read_bytes()
+    key = int.from_bytes(cipher[:4], 'little')
+    plain = bytearray(idf.decrypt_idx(cipher, key))
+    version, entries, end = idf.parse_idx(plain)
+    if version is None or end != len(plain):
+        raise ValueError(f'Index không hợp lệ: {idx_path}')
+    repl_map = dict(replacements)
+    cur_size = idd_path.stat().st_size
+    p = 12
+    with idd_path.open('ab') as idd_stream:
+        for name, _, _, ekey, crc in entries:
+            n = struct.unpack_from('<i', plain, p)[0]
+            p += 4 + n
+            if name in repl_map:
+                blob = repl_map.pop(name)
+                new_crc = idf._crc32(ekey, blob) if (ekey and crc not in (0, 1)) else crc
+                raw = idf.encrypt_entry(blob, ekey) if ekey else blob
+                if idf.unpack_entry(name, raw, ekey, new_crc) != blob:
+                    raise ValueError(f'Kiểm khứ hồi entry thất bại: {pack}/{name}')
+                struct.pack_into('<IIII', plain, p, cur_size, len(raw), ekey, new_crc)
+                idd_stream.write(raw)
+                cur_size += len(raw)
+            p += 16
+    if repl_map:
+        raise ValueError(f'{pack}: không tìm thấy entry trong index: {sorted(repl_map)[:5]}')
+    idx_path.write_bytes(codec.encrypt_idx(bytes(plain), key))
+
+
+def verify_pack_text_blob(name: str, blob: bytes) -> None:
+    if name.startswith('Map/'):
+        if content_census.parse_map(blob)['parse'] != 'exact':
+            raise ValueError(f'Map hỏng sau khi nối: {name}')
+        return
+    if name.startswith(('CustomMap/', 'ObjectTable/', 'MotionBlur/', 'Pet/')):
+        if int.from_bytes(blob[:4], 'little') != len(blob) - 4:
+            raise ValueError(f'XML UTF-8 sai chiều dài: {name}')
+        txt = blob[4:].decode('utf-8')
+        if HANGUL_RE.search(txt):
+            raise ValueError(f'XML UTF-8 còn Hangul: {name}')
+        ElementTree.fromstring(txt)
+        return
+    if name in ('Help/Help', 'NoticeImg/Contract', 'NoticeImg/Notice2PW', 'StageCredit/Credit') or name.startswith('Quest/c'):
+        txt = codec.decode(blob)
+        if HANGUL_RE.search(txt):
+            raise ValueError(f'Entry văn bản 949x còn Hangul: {name}')
+        return
+    if int.from_bytes(blob[:4], 'little') != len(blob) - 4:
+        raise ValueError(f'Entry XML 949x sai chiều dài: {name}')
+    txt = codec.decode(blob[4:])
+    if HANGUL_RE.search(txt):
+        raise ValueError(f'Entry XML 949x còn Hangul: {name}')
+    if not name.startswith('MapScriptTemplate/'):
+        ElementTree.fromstring(txt)
+
+
 def verify_index_entries(idf, base, standalone, joined, original, build, shared, tail,
-                         classify_image):
+                         classify_image, text_entries=()):
     """Verify relocation and packed bytes, then decode everything that was appended."""
     if not len(base) == len(standalone) == len(joined):
         raise ValueError('Số entry của các index khác nhau')
@@ -472,6 +1172,9 @@ def verify_index_entries(idf, base, standalone, joined, original, build, shared,
         if name == STRING:
             client_string_payload(blob)
             counts['text'] += 1
+        elif name in text_entries:
+            verify_pack_text_blob(name, blob)
+            counts['text'] += 1
         else:
             classify_image(blob)
             counts['sprites'] += 1
@@ -480,8 +1183,9 @@ def verify_index_entries(idf, base, standalone, joined, original, build, shared,
     return counts
 
 
-def verify_shared(idf, classify_image, kr, scratch, shared, report):
+def verify_shared(idf, classify_image, kr, scratch, shared, report, text_by_lang_pack=None):
     counts = {lang: {} for lang in ('ko', *LANGS)}
+    text_counts = {lang: {} for lang in ('ko', *LANGS)}
     identical = {lang: {} for lang in LANGS}
     report_packs = report['packs']
     if (report['order'] != list(LANGS)
@@ -493,6 +1197,7 @@ def verify_shared(idf, classify_image, kr, scratch, shared, report):
         if (shared / 'ko' / idx).read_bytes() != (kr / idx).read_bytes():
             raise ValueError(f'Index KR đã đổi: {idx}')
         counts['ko'][stem] = 0
+        text_counts['ko'][stem] = 0
         ksize = (kr / idd).stat().st_size
         player.prefix_equal(kr / idd, shared / idd)
         total = (shared / idd).stat().st_size
@@ -508,21 +1213,25 @@ def verify_shared(idf, classify_image, kr, scratch, shared, report):
                 build = scratch / f'949x-{lang}'
                 separate_index = build / idx
                 index = read_index(idf, shared / lang / idx)
+                extra_texts = (text_by_lang_pack or {}).get(lang, {}).get(stem, set())
+                expected_text = int(stem == 'FxDesktop') + len(extra_texts)
                 if separate_index.exists():
                     if (build / idd).stat().st_size != ksize + row['bytes']:
                         raise ValueError(f'Đuôi pack sai kích thước: {lang}/{idd}')
                     with (build / idd).open('rb') as standalone:
                         changes = verify_index_entries(
                             idf, base, read_index(idf, separate_index), index, original, standalone,
-                            joined, dict(kr_bytes=ksize, delta=start - ksize, end=end), classify_image)
+                            joined, dict(kr_bytes=ksize, delta=start - ksize, end=end),
+                            classify_image, text_entries=extra_texts)
                 elif index == base and not row['bytes']:
                     changes = Counter()
                 else:
                     raise ValueError(f'Index bản dịch thiếu: {lang}/{idx}')
                 if (changes['sprites'] + changes['text'] != row['moved_entries']
-                        or changes['text'] != int(stem == 'FxDesktop')):
+                        or changes['text'] != expected_text):
                     raise ValueError(f'Số entry nối sai: {lang}/{idd}')
                 counts[lang][stem] = changes['sprites']
+                text_counts[lang][stem] = changes['text']
                 if changes['identical']:
                     identical[lang][stem] = changes['identical']
                 start = end
@@ -531,7 +1240,7 @@ def verify_shared(idf, classify_image, kr, scratch, shared, report):
         for lang in counts:
             if player.digest(shared / lang / idx) != report['index_sha256'][lang][idx]:
                 raise ValueError(f'Share report sai hash: {lang}/{idx}')
-    return counts, identical
+    return counts, identical, text_counts
 
 
 def pack_entry(idf, path, index, name):
@@ -730,6 +1439,32 @@ def compatible_exe(source, lang, shared):
         raise ValueError('C4-PLAZA-ASSETS: ánh xạ PE không khớp')
     replace_exe_bytes(image, 0xd2aab8, 'c780cc67000001000000', 'c780cc67000000000000',
                       'C4-PLAZA-ASSETS')
+    # WDA-LSTRCATA: CWDAAgent::UnpackPak (0x013B54E0..0x013B5A0E) calls IAT slot
+    # 0x016EA174 (kernel32.dll!lstrcatA) to build ".idx"/".idd"/".pak" paths, which
+    # build_wine_copy.py left pointing to .repair ud2 trap 0x022617B8. Place an
+    # inline 45-byte Win32 stdcall lstrcatA stub in .m8wait + 0x20 and redirect IAT.
+    m8wait, = [sec for sec in pe.sections if sec.Name.rstrip(b'\0') == b'.m8wait']
+    lstrcat_stub = bytes.fromhex(
+        '57568b7c240c89fa8b74241085ff741685f67412803f00740347ebf8'
+        '8a068807464784c075f689d05e5fc20800'
+    )
+    stub_rel = 0x20
+    if m8wait.Misc_VirtualSize > stub_rel or stub_rel + len(lstrcat_stub) > m8wait.SizeOfRawData:
+        raise ValueError('WDA-LSTRCATA: không đủ vùng trống trong .m8wait')
+    stub_file_off = m8wait.PointerToRawData + stub_rel
+    if image[stub_file_off:stub_file_off + len(lstrcat_stub)] != bytes(len(lstrcat_stub)):
+        raise ValueError('WDA-LSTRCATA: vùng .m8wait + 0x20 không rỗng')
+    image[stub_file_off:stub_file_off + len(lstrcat_stub)] = lstrcat_stub
+    vsize_off = m8wait.get_field_absolute_offset('Misc_VirtualSize')
+    image[vsize_off:vsize_off + 4] = struct.pack('<I', stub_rel + len(lstrcat_stub))
+    iat_off = pe.get_offset_from_rva(0x016EA174 - pe.OPTIONAL_HEADER.ImageBase)
+    replace_exe_bytes(
+        image,
+        iat_off,
+        'b8172602',
+        struct.pack('<I', pe.OPTIONAL_HEADER.ImageBase + m8wait.VirtualAddress + stub_rel).hex(),
+        'WDA-LSTRCATA',
+    )
     char_off = pe.FILE_HEADER.get_field_absolute_offset('Characteristics')
     replace_exe_bytes(image, char_off, '0301', '2301', 'R47-LAA')
     return bytes(image), receipt['result_sha256']
@@ -751,7 +1486,7 @@ def build_exes(pe, catalogs, scratch, result, approved):
         digest = hashlib.sha256(image).hexdigest()
         literals = patch['exe_literals']
         if digest != patch['exe_sha256'] or (len(literals['strings']), literals['operands_patched']) != (
-                (41, 46) if lang in LANGS else (0, 0)):
+                (49, 59) if lang in LANGS else (0, 0)):
             raise ValueError(f'Bản vá exe không đúng số chuỗi hoặc hash: {lang}')
         image, wait_sha = compatible_exe(image, lang, shared)
         target = result / 'exe' / lang / 'CA.exe'
@@ -839,7 +1574,7 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
                 guide_png_sha256={key: row['sha256'] for key, row in build['guide_images'].items()})
 
 
-def build(out, local, kr, polish, art, vn, scratch_root=None):
+def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None):
     out = out.resolve()
     runs = (local / 'runs').resolve(strict=True)
     if out.parent != runs or out.exists():
@@ -879,11 +1614,22 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
         overrides = read_json(TOOLS / 'l10n_v5_overrides.json')
         extra_keys = overrides.get('extra_keys', {})
         catalogs, text = prepare_catalogs(polish / 'l10n', scratch, overrides=overrides)
+        cat_lookup = {}
+        for lang in LANGS:
+            with catalogs[lang].open(encoding='utf-8-sig', newline='') as stream:
+                cmap = {r['id']: r[lang] for r in csv.DictReader(stream)}
+            for ek, ev in extra_keys.items():
+                if lang in ev:
+                    cmap[ek] = ev[lang]
+            cat_lookup[lang] = cmap
         print('Ghép lớp sprite dự phòng và ảnh bàn giao', flush=True)
-        images = render_images(polish, art, kr, vn, scratch, idf, i16)
+        if v9_sprites_dir is None and (runs / 'p508-v9-sprites').is_dir():
+            v9_sprites_dir = runs / 'p508-v9-sprites'
+        images = render_images(polish, art, kr, vn, scratch, idf, i16, v9_sprites_dir=v9_sprites_dir)
         custom_entries = {lang: images[lang].pop('custom_keys') for lang in LANGS}
         images_review = prepare_images_review(polish / 'l10n/images_review.csv', scratch,
                                               custom_entries=custom_entries)
+        text_by_lang_pack = {lang: {} for lang in LANGS}
         for lang in LANGS:
             print(f'Dựng UTF-8 và chuyển sang 949x: {lang}', flush=True)
             utf8 = scratch / f'utf8-{lang}'
@@ -905,6 +1651,11 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
                 raise ValueError(f'{lang}: sprite bỏ qua không khớp danh sách đã biết: {sorted(skips)}')
             images[lang].update(replaced=stats['replaced'], skipped=stats['reasons'])
             python(TOOLS / 'l10n_949x.py', 'convert', '--src', utf8, '--out', converted)
+            for ssd_name, ssd_bytes in build_extra_ssds(kr, cat_lookup[lang], lang).items():
+                (converted / ssd_name).write_bytes(ssd_bytes)
+            for pack_stem, pack_entries in sorted(build_pack_text_entries(idf, kr, cat_lookup[lang], lang).items()):
+                append_pack_entries(idf, kr, converted, pack_stem, pack_entries)
+                text_by_lang_pack[lang][pack_stem] = {name for name, _ in pack_entries}
             data = result / converted.name
             data.mkdir()
             (utf8 / 'build-report.json').replace(data / 'build-report.json')
@@ -919,7 +1670,9 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
         python(polish / 'tools/l10n_share_pack.py', '--kr', kr, '--out', shared,
                *(f'{lang}={scratch / f"949x-{lang}"}' for lang in LANGS))
         report_path = shared / 'share-report.json'
-        counts, identical = verify_shared(idf, classify_image, kr, scratch, shared, read_json(report_path))
+        counts, identical, text_counts = verify_shared(
+            idf, classify_image, kr, scratch, shared, read_json(report_path),
+            text_by_lang_pack=text_by_lang_pack)
         for lang in LANGS:
             if sum(counts[lang].values()) != images[lang]['replaced']:
                 raise ValueError(f'{lang}: số sprite sau khi nối không khớp bản dựng')
@@ -939,7 +1692,7 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload')
-        summary = dict(schema='kre-pha-d-e10-l10n-pack-v7', task='p500b', source='emu_choice',
+        summary = dict(schema='kre-pha-d-e10-l10n-pack-v9', task='p508', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
                                        l10n_ui_art_fix=ART_REF, pe_input_sha256=INPUT_SHA,
@@ -947,8 +1700,8 @@ def build(out, local, kr, polish, art, vn, scratch_root=None):
                        catalog_validation=validation, codec_selftest='pass', text=text, images=images,
                        shared=dict(share_report_sha256=player.digest(report_path),
                                    idd_sha256={p.name: player.digest(p) for p in sorted(shared.glob('*.idd'))},
-                                   sprite_entries_by_pack=counts, byte_identical_to_kr=identical,
-                                   index_and_entry_roundtrip='pass'),
+                                   sprite_entries_by_pack=counts, text_entries_by_pack=text_counts,
+                                   byte_identical_to_kr=identical, index_and_entry_roundtrip='pass'),
                        ui_text_limits=dict(status='pass', limits=codec.UI_TEXT_LIMITS, lengths_949x=ui),
                        exe=exes, fonts_sha256={f.name: player.digest(f) for f in sorted(fonts.iterdir())},
                        oneclick_shared='pass', result_atlas=result_atlas, preflight=release,
@@ -965,6 +1718,7 @@ def main():
     parser.add_argument('--out', type=Path)
     parser.add_argument('--scratch', type=Path, help='Thư mục tạm tùy chọn để dựng pack')
     parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
+    parser.add_argument('--v9-sprites', type=Path, help='Thư mục sprite studio v9 tùy chọn (vi/en)')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
@@ -977,7 +1731,8 @@ def main():
     try:
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
                         args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
-                        boom / 'clients/vn-116', scratch_root=args.scratch)
+                        boom / 'clients/vn-116', scratch_root=args.scratch,
+                        v9_sprites_dir=args.v9_sprites)
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])
         parser.exit(1, f'{label}: mã thoát {error.returncode}\n'

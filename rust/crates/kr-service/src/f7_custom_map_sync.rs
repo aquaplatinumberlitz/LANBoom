@@ -1020,7 +1020,7 @@ impl CustomMapSyncRoom {
         if load.is_kind_1 != request.is_kind_1 {
             return Err(CustomMapSyncError::Wire);
         }
-        let map = CustomMap::parse_normalized(&record.normalized, &self.trusted_palette)
+        let map = CustomMap::parse_native_normalized(&record.normalized, &self.trusted_palette)
             .map_err(CustomMapSyncError::InvalidMap)?;
         map.verify_pin(approved_pin)
             .map_err(CustomMapSyncError::InvalidMap)?;

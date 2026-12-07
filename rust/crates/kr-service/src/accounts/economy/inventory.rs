@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::json;
 
-fn read_item(
+pub(super) fn read_item(
     db: &Connection,
     player: i64,
     sku_id: &str,
@@ -45,7 +45,7 @@ fn equipped_slots(db: &Connection, player: i64, sku_id: &str) -> Result<Vec<Stri
 /// Apply one grant to the inventory row. Permanent cannot be owned twice,
 /// stackable cannot exceed its cap, and timed extends from the later of `now`
 /// and the current expiry while keeping the original `acquired_at`.
-fn grant_item(
+pub(super) fn grant_item(
     tx: &Transaction<'_>,
     player: i64,
     sku_id: &str,

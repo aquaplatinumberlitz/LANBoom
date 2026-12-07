@@ -912,7 +912,8 @@ mod wave2b_suite {
             .unwrap();
         let notices = w::GuildNoticeList::decode(&notices_out[0].body).unwrap();
         assert_eq!(notices.0.len(), 1);
-        assert_eq!(notices.0[0].content, "Hop hoi 20h");
+        assert_eq!(notices.0[0].author, "Thong bao");
+        assert_eq!(notices.0[0].date, "Hop hoi 20h");
 
         let bbs_ack = bridge
             .dispatch_guild(
@@ -1138,5 +1139,193 @@ mod wave2b_suite {
             store.list_inventory(master.player_id, NOW + 20).unwrap()[0].quantity,
             1
         );
+    }
+
+    #[test]
+    fn long_guild_notice_bbs_and_overview_fields_stay_bounded_and_unswapped() {
+        let dir = ScratchDir::new();
+        let mut store = Store::open(&dir.0.join("guild_long.sqlite")).unwrap();
+        store.begin_instance(&ADMIN, NOW).unwrap();
+        let (master, g_m) = {
+            let _guard = HASH_SERIAL.lock().unwrap();
+            let master = store
+                .create_account(
+                    &ADMIN,
+                    "MasterLongAcc",
+                    "MasterLong",
+                    b"pass-master-12",
+                    NOW,
+                )
+                .unwrap();
+            let g_m = store
+                .login("MasterLongAcc", b"pass-master-12", 600, NOW)
+                .unwrap();
+            (master, g_m)
+        };
+        let mut bridge = F5ChocoBridge::new(full_policy(), true).unwrap();
+        let s_m = bridge
+            .register_session(
+                &mut store,
+                master.player_id,
+                Arc::new(g_m.token),
+                ChocoChatPresence::default(),
+                NOW,
+            )
+            .unwrap();
+
+        let long_intro = "Chào mừng đại gia đình Boom Online Việt Nam! ".repeat(8);
+        let created_out = bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                618,
+                &w::GuildCreate {
+                    local_name: "MasterLong".into(),
+                    guild_name: "LongGuild".into(),
+                    password: String::new(),
+                    reserved_empty: String::new(),
+                    introduction: long_intro,
+                    minimum_level: 5,
+                }
+                .encode()
+                .unwrap(),
+                NOW,
+            )
+            .unwrap();
+        let w::GuildCreateResult::Created { guild, .. } =
+            w::GuildCreateResult::decode(&created_out[0].body).unwrap()
+        else {
+            panic!("expected guild created");
+        };
+
+        // Overview (458) must project join date in aux_text, leader role=3 in aux_e, capacity=30 in aux_f, min_level=5
+        let ov_out = bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                611,
+                &w::GuildOverviewRequest {
+                    local_index: 0,
+                    guild_key: guild.guild_key,
+                }
+                .encode()
+                .unwrap(),
+                NOW,
+            )
+            .unwrap();
+        let ov = w::GuildOverview::decode(&ov_out[0].body)
+            .unwrap()
+            .record
+            .unwrap();
+        assert_eq!(ov.minimum_level, 5);
+        assert_eq!(ov.aux_e, 3);
+        assert_eq!(ov.aux_f, 100);
+        assert_eq!(ov.aux_text.len(), 10); // YYYY-MM-DD join date, never long introduction!
+
+        // Fallback NoticeList (468) before writing any post projects clamped intro title + YYYY-MM-DD date
+        let fallback_out = bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                624,
+                &w::GuildNoticeListRequest {
+                    requester_name: "MasterLong".into(),
+                    guild_key: guild.guild_key,
+                }
+                .encode()
+                .unwrap(),
+                NOW,
+            )
+            .unwrap();
+        let fallback = w::GuildNoticeList::decode(&fallback_out[0].body).unwrap();
+        assert_eq!(fallback.0.len(), 1);
+        assert!(fallback.0[0].author.ends_with("..."));
+        assert_eq!(fallback.0[0].content.len(), 10);
+
+        // Long explicit Notice + long BBS stay within UI pixel/byte caps
+        let long_title = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+        let long_body = "Nội dung thông báo hội rất dài kiểm tra tràn khung UI! ".repeat(8);
+        bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                614,
+                &w::GuildPostCommand::WriteBbs {
+                    guild_key: guild.guild_key,
+                    title: long_title.into(),
+                    body: long_body,
+                }
+                .encode()
+                .unwrap(),
+                NOW + 1,
+            )
+            .unwrap();
+        let notices_out = bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                624,
+                &w::GuildNoticeListRequest {
+                    requester_name: "MasterLong".into(),
+                    guild_key: guild.guild_key,
+                }
+                .encode()
+                .unwrap(),
+                NOW + 1,
+            )
+            .unwrap();
+        let notices = w::GuildNoticeList::decode(&notices_out[0].body).unwrap();
+        assert!(notices.0[0].author.ends_with("..."));
+        assert!(
+            kr_wire::kr00967::text949x::encode(&notices.0[0].author)
+                .unwrap()
+                .len()
+                <= 40
+        );
+        assert!(
+            kr_wire::kr00967::text949x::encode(&notices.0[0].date)
+                .unwrap()
+                .len()
+                <= 240
+        );
+        assert_eq!(notices.0[0].content.len(), 10);
+
+        let long_bbs = "Bảng tin hội siêu dài kiểm tra giới hạn hai dòng của client CA.exe 00967 không bị tràn ngang!".to_string();
+        bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                614,
+                &w::GuildPostCommand::SetNotice {
+                    guild_key: guild.guild_key,
+                    content: long_bbs,
+                }
+                .encode()
+                .unwrap(),
+                NOW + 2,
+            )
+            .unwrap();
+        let bbs_out = bridge
+            .dispatch_guild(
+                &mut store,
+                s_m,
+                613,
+                &w::GuildBbsPageRequest {
+                    guild_key: guild.guild_key,
+                    page: 0,
+                }
+                .encode()
+                .unwrap(),
+                NOW + 2,
+            )
+            .unwrap();
+        let bbs = w::GuildBbsPage::decode(&bbs_out[0].body).unwrap();
+        assert!(
+            kr_wire::kr00967::text949x::encode(&bbs.rows[0].date)
+                .unwrap()
+                .len()
+                <= 70
+        );
+        assert_eq!(bbs.rows[0].content.len(), 10);
     }
 }

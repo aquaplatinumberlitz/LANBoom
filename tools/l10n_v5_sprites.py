@@ -1366,18 +1366,25 @@ def make_mp_stage_main(reader: PackReader, entry: str, lang: str) -> Image.Image
                        (255, 255, 255), (225, 248, 255), (0, 82, 168),
                        stroke_width=2, max_size=max_sz, min_size=12, align='left',
                        shadow=(1, 2, (0, 62, 138, 180)))
-    # Replace 루찌 label strictly inside (30, 313, 98, 329), keeping Lucci counter border (y >= 330) 100% intact!
-    bg_lucci = im.getpixel((108, 321))[:3]
-    fill_solid_keep_alpha(im, (30, 313, 98, 329), bg_lucci)
+    # Replace 루찌 label strictly above the Lucci counter border:
+    # - UP_Stage: 루찌 is at y=346..355 on flat (10, 158, 246), counter top border is at y=358!
+    # - MP_Stage & MP_Stage_2: 루찌 is at y=321..330 on flat (10, 158, 246), counter top border is at y=333!
     lucci_lbl = 'VÀNG' if lang == 'vi' else 'LUCCI'
-    draw_left_rgb(im, 33, 315, lucci_lbl, fill=(8, 44, 108), size=11, font_path=FONT_BLACK)
+    if entry == 'MyInfo/UP_Stage':
+        bg_lucci = im.getpixel((110, 348))[:3]
+        fill_solid_keep_alpha(im, (30, 339, 102, 357), bg_lucci)
+        draw_left_rgb(im, 33, 341, lucci_lbl, fill=(8, 44, 108), size=11, font_path=FONT_BLACK)
+    else:
+        bg_lucci = im.getpixel((110, 323))[:3]
+        fill_solid_keep_alpha(im, (30, 314, 102, 332), bg_lucci)
+        draw_left_rgb(im, 33, 316, lucci_lbl, fill=(8, 44, 108), size=11, font_path=FONT_BLACK)
     return im
 
 
 def make_mp_quest(reader: PackReader, lang: str) -> Image.Image:
     title = 'NHIỆM VỤ' if lang == 'vi' else 'QUESTS'
     im = make_cyan_header_dialog(reader, 'FxDesktop', 'MyInfo/MP_Quest', title,
-                                 wipe_box=(18, 14, 220, 62), sample_x=265, title_pos=(24, 20), max_size=22)
+                                 wipe_box=(18, 14, 220, 68), sample_x=265, title_pos=(24, 20), max_size=22)
     px = im.load()
     # Inside BnB 퀘스트 poster: keep 'BnB' (y=175..205) untouched and tile KR's repeating 'QUEST '
     # dotted blue watermark from y-60 (exact 3x20px vertical watermark period!) onto 퀘스트 (x=145..265, y=206..248)!
@@ -2292,6 +2299,18 @@ def make_mp_back_winning_sn(reader: PackReader, lang: str) -> Image.Image:
     draw_grad_text_rgb(im, (112, 74, 208, 95), sub_lbl,
                        top_col=(165, 240, 255), bot_col=(45, 175, 245), stroke_col=(6, 26, 82),
                        stroke_width=2, max_size=12, min_size=9, font_path=FONT_BLACK)
+    # 3. Cleanly replace bottom schedule strip ('2015 1차 연승대회 : 03/19~04/23 점검 전', x=51..271, y=133..145)!
+    rgb_ws = im.convert('RGB')
+    ov_ws = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr_ws = ImageDraw.Draw(ov_ws)
+    dr_ws.rounded_rectangle([42, 131, 286, 149], radius=4, fill=(8, 26, 68, 245), outline=(42, 168, 242, 235), width=1)
+    merged_ws = Image.alpha_composite(rgb_ws.convert('RGBA'), ov_ws)
+    r_w, g_w, b_w, _ = merged_ws.split()
+    im.paste(Image.merge('RGBA', (r_w, g_w, b_w, im.split()[3])))
+    sched_lbl = 'Giải Đấu Chuỗi Thắng: Đang mở!' if lang == 'vi' else 'Win Streak Tournament: Open!'
+    draw_centered_rgb(im, (46, 132, 282, 148), sched_lbl,
+                      fill=(228, 248, 255), stroke_fill=(4, 18, 52), stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_BOLD)
     return im
 
 
@@ -2333,6 +2352,2021 @@ def make_transparent_badge_txt(size, text: str) -> Image.Image:
     ty = (h - (bb[3] - bb[1])) // 2 - bb[1]
     dr.text((tx, ty), text, font=f, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(0, 62, 133, 245))
     return im
+
+
+# ==============================================================================
+# GROUP D & E — V8 Zero-Defect Sprites (All 21 Partial Fixes + All 95 Unlocalized)
+# ==============================================================================
+def load_i16_true_rgba(reader: PackReader, pack: str, entry: str, sub_idx: int = 0) -> Image.Image:
+    """Decode an I16 subimage into TRUE visual RGBA (fixing 0xC1 raw_alpha = opacity)."""
+    blob = reader.read_blob('kr', pack, entry)
+    p = reader.i16.parse(blob)
+    (h, w), raw_sub = p['sizes'][sub_idx], p['images'][sub_idx]
+    if (raw_sub[0] & 0xC1) != 0xC1:
+        rgba, _, _ = reader.i16.decode_image(raw_sub, w, h)
+        return Image.frombytes('RGBA', (w, h), rgba)
+    aoff = struct.unpack_from('<I', raw_sub, 1)[0]
+    al = reader.i16._Alpha(raw_sub, aoff)
+    pos, n, ctrl, col = 5, 0, 0, None
+    out = bytearray(w * h * 4)
+    for idx in range(w * h):
+        if n == 0:
+            ctrl = raw_sub[pos]
+            pos += 1
+            n = ctrl & 0x3F
+            if ctrl & 0x80:
+                col = None
+            else:
+                col = raw_sub[pos:pos + 3]
+                pos += 3
+        elif (ctrl & 0xC0) == 0:
+            col = raw_sub[pos:pos + 3]
+            pos += 3
+        n -= 1
+        ra = al.next()
+        if col is not None:
+            out[4 * idx:4 * idx + 4] = bytes((col[2], col[1], col[0], ra))
+    return Image.frombytes('RGBA', (w, h), bytes(out))
+
+
+def encode_c1_from_true_rgba(vis_im: Image.Image) -> Image.Image:
+    """Convert true visual RGBA back to i16.py's inverted-alpha 0xC1 PNG representation."""
+    w, h = vis_im.size
+    out = bytearray(w * h * 4)
+    raw = vis_im.tobytes()
+    for p in range(0, len(raw), 4):
+        r, g, b, op = raw[p:p + 4]
+        if op == 0:
+            out[p:p + 4] = b'\x00\x00\x00\xff'
+        else:
+            if op == 255 and (r, g, b) == (0, 0, 0):
+                b = 1
+            out[p:p + 4] = bytes((r, g, b, 255 - op))
+    return Image.frombytes('RGBA', (w, h), bytes(out))
+
+
+def sanitize_i16_for_kr(reader: PackReader, pack: str, entry: str, imgs):
+    """Ensure every subimage satisfies KR's exact I16 stream constraints (alpha vs binary vs RGB565)."""
+    blob = reader.read_blob('kr', pack, entry)
+    p = reader.i16.parse(blob)
+    out = []
+    for idx, (im, ((h, w), raw_sub)) in enumerate(zip(imgs, zip(p['sizes'], p['images']))):
+        if im is None or not raw_sub:
+            out.append(im)
+            continue
+        im = im.convert('RGBA')
+        first = raw_sub[0]
+        has_alpha_stream = (first & 0xC1) == 0xC1
+        bpp = 3 if (first & 0xC1) in (0xC0, 0xC1) else 2
+        if not has_alpha_stream:
+            data = bytearray(im.tobytes())
+            for off in range(0, len(data), 4):
+                r, g, b, a = data[off:off + 4]
+                if a < 128:
+                    data[off:off + 4] = b'\x00\x00\x00\x00'
+                else:
+                    if bpp == 2:
+                        v = (((r * 31 + 127) // 255) << 11) | (((g * 63 + 127) // 255) << 5) | ((b * 31 + 127) // 255)
+                        if v == 0xF81F:
+                            g = min(255, g + 8)
+                    data[off:off + 4] = bytes((r, g, b, 255))
+            im = Image.frombytes('RGBA', (w, h), bytes(data))
+        out.append(im)
+    return out
+
+
+def save_v8_i16(reader: PackReader, out_root: Path, lang: str, pack: str, entry: str, imgs):
+    clean_imgs = sanitize_i16_for_kr(reader, pack, entry, imgs)
+    save_i16_imgs(out_root, lang, pack, entry, clean_imgs)
+
+
+def draw_true_rgba_text(vis_im: Image.Image, box, text: str, fill=(255, 255, 255, 255),
+                        stroke_fill=None, stroke_width=0, max_size=14, min_size=7,
+                        font_path=FONT_BOLD, align='center', spacing=1):
+    """Draw anti-aliased text with true alpha compositing onto a true-RGBA canvas."""
+    x0, y0, x1, y1 = box
+    w, h = max(4, x1 - x0), max(4, y1 - y0)
+    sw = stroke_width if stroke_fill else 0
+    f = fit_font(text, max(4, w - 2), max(4, h - 1), max_size, min_size, font_path, stroke_width=sw)
+    ov = Image.new('RGBA', vis_im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    is_ml = '\n' in text
+    bb = (dr.multiline_textbbox((0, 0), text, font=f, stroke_width=sw, align=align, spacing=spacing)
+          if is_ml else dr.textbbox((0, 0), text, font=f, stroke_width=sw))
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    if align == 'left':
+        tx = x0 - bb[0]
+    elif align == 'right':
+        tx = x1 - tw - bb[0]
+    else:
+        tx = x0 + (w - tw) // 2 - bb[0]
+    ty = y0 + (h - th) // 2 - bb[1]
+    if is_ml:
+        dr.multiline_text((tx, ty), text, font=f, fill=fill, stroke_width=sw,
+                          stroke_fill=stroke_fill, align=align, spacing=spacing)
+    else:
+        dr.text((tx, ty), text, font=f, fill=fill, stroke_width=sw, stroke_fill=stroke_fill)
+    vis_im.alpha_composite(ov)
+
+
+def wipe_yellow_brush_box(vis_im: Image.Image, box, pad_text=2):
+    """Draw a clean, solid highlighter-yellow callout plaque covering the entire Korean brush-stroke callout box."""
+    x0, y0, x1, y1 = box
+    dr = ImageDraw.Draw(vis_im)
+    dr.rounded_rectangle([max(0, x0 - 2), max(0, y0 - 2), min(vis_im.width - 1, x1 + 2), min(vis_im.height - 1, y1 + 2)],
+                         radius=5, fill=(255, 229, 24, 252), outline=(228, 178, 0, 255), width=1)
+
+
+def draw_tilted_stamp(size, text: str, angle: float, fg_col, border_col, bg_col=None,
+                      max_size=22, stroke_width=2, double_box=True) -> Image.Image:
+    """Render a crisp rotated rectangular stamp onto a larger RGBA canvas then crop/center."""
+    w, h = size
+    pad = max(w, h)
+    big = Image.new('RGBA', (w + pad, h + pad), (0, 0, 0, 0))
+    cx, cy = (w + pad) // 2, (h + pad) // 2
+    bw, bh = int(w * 0.86), int(h * 0.62)
+    bx0, by0, bx1, by1 = cx - bw // 2, cy - bh // 2, cx + bw // 2, cy + bh // 2
+    dr = ImageDraw.Draw(big)
+    if bg_col:
+        dr.rounded_rectangle([bx0, by0, bx1, by1], radius=4, fill=bg_col, outline=border_col, width=3)
+    else:
+        dr.rounded_rectangle([bx0, by0, bx1, by1], radius=4, outline=border_col, width=3)
+    if double_box and bh >= 26:
+        dr.rounded_rectangle([bx0 + 4, by0 + 4, bx1 - 4, by1 - 4], radius=2, outline=border_col, width=1)
+    draw_true_rgba_text(big, (bx0 + 5, by0 + 3, bx1 - 5, by1 - 3), text,
+                        fill=fg_col, stroke_fill=stroke_width and (20, 10, 10, 230) or None,
+                        stroke_width=stroke_width, max_size=max_size, min_size=7, font_path=FONT_BLACK)
+    rot = big.rotate(angle, resample=Image.BICUBIC)
+    rx0 = (rot.width - w) // 2
+    ry0 = (rot.height - h) // 2
+    return rot.crop((rx0, ry0, rx0 + w, ry0 + h))
+
+
+# --- D01: SandBox/DlgSandBox_Recommend_BTThumbnail11 (ALL 5 frames 0..4!) ---
+def make_bt_thumbnail11(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', 'SandBox/DlgSandBox_Recommend_BTThumbnail11')[0].copy()
+    lbl = 'CẤM MAP\nTHƯỞNG' if lang == 'vi' else 'NO BONUS\nMAP'
+    for i in range(5):
+        y0 = i * 68
+        # Detect dimmed/disabled state (frames 1 & 2 are darkened in KR!)
+        s = im.getpixel((10, y0 + 8))[:3]
+        is_dim = (sum(s) < 350)
+        rgb = im.convert('RGB')
+        ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        dr = ImageDraw.Draw(ov)
+        bg_pill = (18, 36, 62, 228) if is_dim else (12, 48, 98, 232)
+        bd_pill = (120, 165, 205, 235) if is_dim else (255, 228, 72, 245)
+        dr.rounded_rectangle([4, y0 + 17, 111, y0 + 51], radius=6, fill=bg_pill, outline=bd_pill, width=2)
+        im = Image.alpha_composite(rgb.convert('RGBA'), ov)
+        if is_dim:
+            draw_centered_rgb(im, (6, y0 + 18, 109, y0 + 50), lbl,
+                              fill=(185, 208, 228), stroke_fill=(18, 32, 54), stroke_width=1,
+                              max_size=11, min_size=8, font_path=FONT_BLACK)
+        else:
+            draw_grad_text_rgb(im, (6, y0 + 18, 109, y0 + 50), lbl,
+                               (255, 252, 135), (255, 192, 28), (78, 24, 0),
+                               stroke_width=2, max_size=11, min_size=8)
+    return im
+
+
+# --- D02: Game/CP_Result_2p (Clean wipe before drawing VI & EN!) ---
+def make_cp_result_2p(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/CP_Result_2p')[0].copy()
+    orig_a = im.split()[3]
+    # 1. Cleanly cover '보너스맵 이벤트!' (126..308, 22..56) with warm gold-rimmed plaque keeping coin/medal on left intact!
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle([128, 23, 307, 56], radius=8, fill=(254, 176, 22, 255), outline=(112, 48, 0, 255), width=2)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    a_ov = ov.split()[3].point(lambda v: 255 if v >= 128 else 0)
+    new_a = Image.composite(Image.new('L', im.size, 255), orig_a, a_ov)
+    im = Image.merge('RGBA', (r, g, b, new_a))
+    # 2. Clean '오늘 획득한 CP' (x=154..294, y=64..86) from clean orange column x=150
+    fill_hgrad_from_col(im, (152, 64, 296, 86), 150)
+
+    hdr = 'SỰ KIỆN MAP THƯỞNG!' if lang == 'vi' else 'BONUS MAP EVENT!'
+    sub = 'CP NHẬN HÔM NAY' if lang == 'vi' else 'CP EARNED TODAY'
+    draw_grad_text_rgb(im, (132, 25, 303, 54), hdr,
+                       (255, 252, 115), (255, 208, 42), (92, 24, 0),
+                       stroke_width=2, max_size=13, min_size=9)
+    draw_centered_rgb(im, (152, 65, 294, 85), sub,
+                      fill=(92, 26, 0), stroke_fill=(255, 224, 120), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# --- D03: Quest/KBNB_Novice_2008_12_10_bt03 (ALL 5 rows including green row 2!) ---
+def make_kbnb_novice_bt03(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', 'Quest/KBNB_Novice_2008_12_10_bt03')[0].copy()
+    right_lbl = 'NHẬN QUÀ' if lang == 'vi' else 'GET GIFT'
+    for i in range(5):
+        y0 = i * 68
+        # Left badge ('경험치\n1000'): x=31..60, y0+20..y0+49 (sample clean interior at x=32)
+        fill_hgrad_from_col(im, (31, y0 + 20, 61, y0 + 49), 30)
+        # Right label ('선물받기'): x=66..137, y0+19..y0+50 (sample clean interior at x=136)
+        fill_hgrad_from_col(im, (65, y0 + 19, 137, y0 + 50), 137)
+        if i == 2:
+            # Green disabled/special row
+            draw_centered_rgb(im, (29, y0 + 19, 63, y0 + 50), 'EXP\n1000',
+                              fill=(228, 255, 190), stroke_fill=(38, 78, 8), stroke_width=1,
+                              max_size=9, min_size=7, font_path=FONT_CONDENSED)
+            draw_centered_rgb(im, (64, y0 + 19, 139, y0 + 50), right_lbl,
+                              fill=(52, 92, 12), max_size=11, min_size=8, font_path=FONT_BLACK)
+        else:
+            draw_centered_rgb(im, (29, y0 + 19, 63, y0 + 50), 'EXP\n1000',
+                              fill=(255, 255, 255), stroke_fill=(12, 62, 128), stroke_width=1,
+                              max_size=9, min_size=7, font_path=FONT_CONDENSED)
+            draw_centered_rgb(im, (64, y0 + 19, 139, y0 + 50), right_lbl,
+                              fill=(148, 42, 0), stroke_fill=(255, 248, 210), stroke_width=1,
+                              max_size=11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# --- D04: CAPass/CAPassHome_Back (800x600 JPG, VI + EN, banner + checkbox + bottom-right button!) ---
+def make_capass_home_back(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_jpg('kr', 'FxContents', 'CAPass/CAPassHome_Back').copy()
+    orig = im.copy()
+    px, opx = im.load(), orig.load()
+    # 1. Top-right '다음 로그인때까지 보지 않기' (x=612..737, y=12..30, checkbox sits at x>=739):
+    #    Copy clean pink gingham from 32px lower (exact gingham period = 32px!)
+    for y in range(12, 31):
+        for x in range(610, 738):
+            px[x, y] = opx[x, y + 32]
+    chk_lbl = 'Không hiện lại lần sau' if lang == 'vi' else "Don't show again today"
+    draw_centered_rgb(im, (585, 13, 736, 29), chk_lbl,
+                      fill=(128, 48, 86), max_size=10, min_size=8, font_path=FONT_BOLD, align='right')
+
+    # 2. Main birthday arch banner ('모두의 생일선물이 도착했어요' + date, x=106..696, y=62..172):
+    for y in range(62, 172):
+        for x in range(106, 696):
+            if 312 <= x <= 406 and y <= 94:
+                continue
+            if y >= 150 and 245 <= x <= 535:
+                continue
+            sx = 48 + ((x - 48) % 192)
+            sy = 16 + ((y - 16) % 48)
+            px[x, y] = opx[sx, sy]
+
+    # Draw festive birthday banner ribbon + comic outlined title
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle([122, 92, 666, 150], radius=24, fill=(255, 245, 250, 238), outline=(238, 108, 168, 255), width=3)
+    im = Image.alpha_composite(im.convert('RGBA'), ov).convert('RGB')
+    b_title = 'QUÀ SINH NHẬT CHO MỌI NGƯỜI!' if lang == 'vi' else 'BIRTHDAY GIFTS FOR EVERYONE!'
+    draw_grad_text_rgb(im, (132, 95, 656, 147), b_title,
+                       (255, 112, 178), (158, 72, 235), (255, 255, 255),
+                       stroke_width=3, max_size=26, min_size=16,
+                       shadow=(0, 2, (115, 38, 92, 220)))
+
+    # 3. Bottom-right dark purple reward panel header '주요보상' (x=688..774, y=300..332):
+    bg_rew = opx[692, 315]
+    fill_solid_keep_alpha(im, (688, 302, 774, 330), bg_rew)
+    rew_lbl = 'QUÀ CHÍNH' if lang == 'vi' else 'TOP\nREWARDS'
+    draw_centered_rgb(im, (688, 301, 774, 331), rew_lbl,
+                      fill=(255, 236, 175), stroke_fill=(68, 24, 62), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# --- D05: SandBox/DlgSandBox_RecommendPrepare (120x72 non-alpha RGB565!) ---
+def make_recommend_prepare(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', 'SandBox/DlgSandBox_RecommendPrepare')[0].copy()
+    bg = im.getpixel((10, 10))[:3]
+    fill_solid_keep_alpha(im, (3, 3, 117, 69), bg)
+    lbl = 'ĐANG\nCHUẨN BỊ' if lang == 'vi' else 'COMING\nSOON'
+    draw_centered_rgb(im, (6, 8, 114, 64), lbl,
+                      fill=(58, 142, 212), stroke_fill=(0, 32, 72), stroke_width=1,
+                      max_size=13, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+# --- D06: Quest/CoupleDays_Friend_PopUp (450x530 opaque, 100% clean VI & EN!) ---
+def make_couple_days_friend_popup(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', 'Quest/CoupleDays_Friend_PopUp')[0].copy()
+    # 1. Top title banner covering '넥슨 플레이에서 / 크아공식 친구추가' (64..386, 36..102)
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle([66, 36, 384, 102], radius=14, fill=(116, 48, 196, 252), outline=(255, 212, 248, 255), width=2)
+    im = Image.alpha_composite(im.convert('RGBA'), ov)
+    hdr = ('THÊM BẠN CHÍNH THỨC\nTRÊN NEXON PLAY' if lang == 'vi'
+           else 'ADD OFFICIAL FRIEND\nON NEXON PLAY')
+    draw_grad_text_rgb(im, (72, 39, 378, 99), hdr,
+                       (255, 252, 130), (255, 168, 212), (68, 12, 98),
+                       stroke_width=2, max_size=17, min_size=10)
+
+    # 2. Step 1 phone screen ('넥슨플레이' at 94..165, 136..162 + '받기' at 95..135, 178..194) & right text (182..414, 145..196)
+    fill_solid_keep_alpha(im, (94, 136, 168, 156), (52, 52, 56))
+    draw_left_rgb(im, 95, 139, 'NEXON PLAY', fill=(242, 245, 250), size=9, font_path=FONT_BOLD)
+    fill_solid_keep_alpha(im, (95, 178, 135, 193), (18, 118, 232))
+    draw_centered_rgb(im, (95, 178, 135, 193), 'TẢI' if lang == 'vi' else 'GET',
+                      fill=(255, 255, 255), max_size=8, min_size=7, font_path=FONT_BOLD)
+    fill_solid_keep_alpha(im, (182, 142, 416, 196), (116, 56, 198))
+    s1 = ('Cài đặt ứng dụng Nexon Play\ntừ Play Store hoặc App Store.'
+          if lang == 'vi' else 'Install Nexon Play from\nGoogle Play or App Store.')
+    draw_centered_rgb(im, (186, 144, 412, 194), s1,
+                      fill=(255, 255, 255), stroke_fill=(52, 8, 86), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BOLD, align='left')
+
+    # 3. Step 2 left description (28..226, 218..286) & tilted phone button ('넥슨 ID 로그인' at 255..368, 258..288)
+    fill_solid_keep_alpha(im, (28, 218, 226, 286), (116, 56, 198))
+    s2 = ('Đăng nhập đúng tài khoản\ntham gia sự kiện. Sai tài khoản\nsẽ không tính hoàn thành!'
+          if lang == 'vi' else 'Log in with your event\naccount. Mismatched accounts\ncannot clear the mission!')
+    draw_centered_rgb(im, (32, 220, 222, 284), s2,
+                      fill=(255, 255, 255), stroke_fill=(52, 8, 86), stroke_width=1,
+                      max_size=10, min_size=8, font_path=FONT_CONDENSED, align='left')
+    fill_solid_keep_alpha(im, (256, 260, 368, 286), (26, 28, 36))
+    draw_centered_rgb(im, (258, 262, 366, 284), 'NEXON ID',
+                      fill=(245, 248, 255), max_size=9, min_size=7, font_path=FONT_BOLD)
+
+    # 4. Step 3 phone '아케이드' (36..72, 354..372) & right description (196..418, 322..388)
+    fill_solid_keep_alpha(im, (36, 354, 72, 372), (175, 222, 248))
+    draw_centered_rgb(im, (36, 354, 72, 372), 'BnB', fill=(22, 58, 112), max_size=8, min_size=7, font_path=FONT_BOLD)
+    fill_solid_keep_alpha(im, (196, 322, 418, 388), (118, 56, 198))
+    s3 = ('Tìm Crazy Arcade và nhấn\nnút Thêm bạn để đăng ký\nbạn chính thức nhé.'
+          if lang == 'vi' else 'Search Crazy Arcade and\ntap Add Friend to register\nas an official friend.')
+    draw_centered_rgb(im, (200, 324, 414, 386), s3,
+                      fill=(255, 255, 255), stroke_fill=(52, 8, 86), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BOLD, align='left')
+
+    # 5. Step 4 left description (30..204, 418..496) & bottom-right TIP heart stamp ('미션완료' + '집에중')
+    fill_solid_keep_alpha(im, (30, 418, 204, 496), (138, 72, 212))
+    s4 = ('Sau khi thêm bạn chính thức,\nvui lòng đợi khoảng 1~2 phút~\nHiện Hoàn thành là xong!'
+          if lang == 'vi' else 'After adding Official Friend,\nplease wait 1~2 minutes~\nMission Clear means success!')
+    draw_centered_rgb(im, (34, 420, 202, 494), s4,
+                      fill=(255, 255, 255), stroke_fill=(68, 14, 98), stroke_width=1,
+                      max_size=10, min_size=8, font_path=FONT_CONDENSED, align='left')
+
+    ov2 = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr2 = ImageDraw.Draw(ov2)
+    dr2.rounded_rectangle([232, 434, 356, 488], radius=12, fill=(255, 192, 226, 255), outline=(186, 42, 112, 255), width=2)
+    dr2.rounded_rectangle([360, 432, 412, 486], radius=10, fill=(168, 216, 255, 255), outline=(48, 96, 178, 255), width=2)
+    im = Image.alpha_composite(im.convert('RGBA'), ov2)
+    stamp_lbl = 'HOÀN THÀNH' if lang == 'vi' else 'MISSION\nCOMPLETE'
+    draw_centered_rgb(im, (235, 436, 353, 486), stamp_lbl,
+                      fill=(152, 18, 88), stroke_fill=(255, 255, 255), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    draw_centered_rgb(im, (362, 436, 410, 482), 'OK',
+                      fill=(22, 64, 138), stroke_fill=(255, 255, 255), stroke_width=1,
+                      max_size=10, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# --- D07: All 5 Full-Screen 0xC1 Guide Overlays (CAJJang, UXMatching, UX, LobbySquare, CustomMap) ---
+def make_uxmatching_guide(reader: PackReader, pack: str, entry: str, lang: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, pack, entry, 0)
+    # 1. Top bar mock buttons
+    top_btns = (
+        ((6, 11, 78, 34), (48, 178, 252, 255), 'Tự do' if lang == 'vi' else 'Free'),
+        ((86, 11, 144, 34), (18, 122, 224, 255), 'Q.Trường' if lang == 'vi' else 'Plaza'),
+        ((236, 14, 356, 56), (252, 138, 24, 255), 'CHƠI NHANH' if lang == 'vi' else 'QUICK PLAY'),
+        ((378, 14, 498, 56), (118, 36, 232, 255), 'CAO THỦ' if lang == 'vi' else 'BNB CHAMP'),
+        ((520, 14, 640, 56), (16, 138, 245, 255), 'DS PHÒNG' if lang == 'vi' else 'ROOM LIST'),
+        ((662, 14, 782, 56), (48, 168, 18, 255), 'SÁNG TẠO' if lang == 'vi' else 'CREATOR'),
+    )
+    dr = ImageDraw.Draw(vis)
+    for (bx0, by0, bx1, by1), bcol, blbl in top_btns:
+        dr.rounded_rectangle([bx0, by0, bx1, by1], radius=6, fill=bcol)
+        draw_true_rgba_text(vis, (bx0 + 3, by0 + 2, bx1 - 3, by1 - 2), blbl,
+                            fill=(255, 255, 255, 255), stroke_fill=(12, 32, 78, 240),
+                            stroke_width=2 if (by1 - by0) > 30 else 1, max_size=14, min_size=8, font_path=FONT_BLACK)
+
+    # 2. All 8 yellow brush-stroke callouts!
+    callouts = (
+        ((83, 79, 252, 168),
+         'Hiện kênh hiện tại!!\nĐổi sang kênh khác\ntrong cùng cụm tại đây~!'
+         if lang == 'vi' else 'Current channel info!!\nClick here to switch\nchannels in this group~!'),
+        ((276, 79, 478, 124),
+         'Muốn vào trận thật nhanh?\nNhấn vào đây!'
+         if lang == 'vi' else 'Want to jump right into\na match? Click here!'),
+        ((552, 79, 687, 146),
+         'Muốn tự tạo phòng\nhoặc chọn phòng chơi?\nNhấn vào đây!!!'
+         if lang == 'vi' else 'Want to create or join\na game room?\nClick here!!!'),
+        ((380, 155, 541, 201),
+         'Muốn đấu Xếp hạng?\nNhấn vào đây!!'
+         if lang == 'vi' else 'Want to play Ranked?\nClick here!!'),
+        ((18, 188, 327, 254),
+         'Hiện cụm kênh hiện tại!!!\nĐổi sang Giải trí, Giao dịch, Xếp hạng...\nthì nhấn vào đây!!!'
+         if lang == 'vi' else 'Current channel group!!!\nSwitch to Arcade, Trade, Ranked\nand other modes right here!!!'),
+        ((574, 189, 798, 257),
+         'Muốn tự thiết kế bản đồ hoặc\nchơi map do người chơi tạo?\nNhấn vào đây!!'
+         if lang == 'vi' else 'Want to build your own map\nor play user-created maps?\nClick here!!'),
+        ((116, 509, 301, 531),
+         'Nhấn vào đây để đăng xuất~~' if lang == 'vi' else 'Click here to log out~~'),
+        ((615, 536, 735, 560),
+         'Không xem hôm nay' if lang == 'vi' else 'Hide for today'),
+    )
+    for box, txt in callouts:
+        wipe_yellow_brush_box(vis, box)
+        draw_true_rgba_text(vis, (box[0] + 4, box[1] + 2, box[2] - 4, box[3] - 2), txt,
+                            fill=(18, 20, 26, 255), max_size=11, min_size=8, font_path=FONT_BOLD)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_ux_lobby_guide(reader: PackReader, lang: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, 'FxDesktop', 'UX/GuideDlg_Img_BG', 0)
+    callouts = (
+        ((612, 18, 733, 42), 'Không xem hôm nay' if lang == 'vi' else 'Hide for today'),
+        ((200, 66, 491, 133),
+         'Hiện kênh hiện tại!!\nMuốn chuyển sang kênh khác trong cùng cụm\nthì nhấn vào đây~!'
+         if lang == 'vi' else 'Shows your current channel!!\nClick here to switch to another channel\nin the same group~!'),
+        ((88, 167, 395, 233),
+         'Hiện cụm kênh hiện tại!!!\nMuốn sang Giải trí, Giao dịch, Xếp hạng...\nthì nhấn vào đây!!!'
+         if lang == 'vi' else 'Shows your channel group!!!\nClick here to visit Arcade, Trade,\nRanked, and other channel groups!!!'),
+        ((116, 508, 300, 530), 'Nhấn vào đây để đăng xuất~~' if lang == 'vi' else 'Click here to log out~~'),
+    )
+    for box, txt in callouts:
+        wipe_yellow_brush_box(vis, box)
+        draw_true_rgba_text(vis, (box[0] + 4, box[1] + 2, box[2] - 4, box[3] - 2), txt,
+                            fill=(18, 20, 26, 255), max_size=11, min_size=8, font_path=FONT_BOLD)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_lobbysquare_guide(reader: PackReader, lang: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, 'FxDesktop', 'LobbySquare/GuideDlg_Img_BG', 0)
+    callouts = (
+        ((612, 18, 733, 42), 'Không xem hôm nay' if lang == 'vi' else 'Hide for today'),
+        ((0, 42, 151, 66), 'Xem vị trí của bạn' if lang == 'vi' else 'Check your location'),
+        ((25, 112, 231, 153),
+         'Chế độ 2P có thể đổi nhân vật\nhiển thị ở Quảng trường!'
+         if lang == 'vi' else 'In 2P mode, switch which\ncharacter appears in Plaza!'),
+        ((8, 521, 167, 545), 'Đóng / mở nhanh tại đây' if lang == 'vi' else 'Toggle UI open / closed'),
+    )
+    for box, txt in callouts:
+        wipe_yellow_brush_box(vis, box)
+        draw_true_rgba_text(vis, (box[0] + 4, box[1] + 2, box[2] - 4, box[3] - 2), txt,
+                            fill=(18, 20, 26, 255), max_size=11, min_size=8, font_path=FONT_BOLD)
+    # 3 beige '클릭!' callouts
+    px = vis.load()
+    click_lbl = 'Nhấn!' if lang == 'vi' else 'Click!'
+    for bx0, by0, bx1, by1 in ((182, 66, 240, 88), (272, 388, 332, 412), (722, 366, 778, 390)):
+        for y in range(by0, by1):
+            for x in range(bx0, bx1):
+                if px[x, y][3] >= 160:
+                    px[x, y] = (255, 251, 210, 255)
+        draw_true_rgba_text(vis, (bx0 + 2, by0 + 1, bx1 - 2, by1 - 1), click_lbl,
+                            fill=(168, 42, 12, 255), max_size=10, min_size=8, font_path=FONT_BLACK)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_custommap_guide_back(reader: PackReader, lang: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, 'fx', 'CustomMap/Guide_Back', 0)
+    dr = ImageDraw.Draw(vis)
+    # 1. Yellow brush-stroke callouts on Stage 23 Map Editor guide
+    callouts = (
+        ((5, 66, 68, 90), 'Thoát' if lang == 'vi' else 'Exit'),
+        ((106, 66, 226, 92), 'Đặt lại' if lang == 'vi' else 'Reset'),
+        ((160, 44, 232, 72), 'Hoàn tác' if lang == 'vi' else 'Undo'),
+        ((236, 44, 370, 72), 'Làm lại' if lang == 'vi' else 'Redo'),
+        ((112, 101, 334, 168),
+         'Chơi thử!\nTest bản đồ một mình trước khi\ntải bản đồ lên máy chủ~'
+         if lang == 'vi' else 'Test Play!\nTry out your map solo before\nuploading it~'),
+        ((430, 87, 618, 154),
+         'Chọn vị trí xuất phát\ncủa người chơi khi\nbắt đầu ván đấu!'
+         if lang == 'vi' else 'Set player spawn\npositions when the\nmatch begins!'),
+        ((62, 180, 293, 246),
+         'Chọn mẫu bản đồ!\nDễ dàng tạo map từ mẫu có sẵn~\n+ Nhấn khi muốn đổi cỡ map!'
+         if lang == 'vi' else 'Map Templates!\nBuild easily from presets~\n+ Click to resize map!'),
+        ((402, 221, 617, 315),
+         'Chọn chủ đề!\nThêm nhiều loại khối địa hình\nvào danh sách khối\ncủa bản đồ~'
+         if lang == 'vi' else 'Select Themes!\nAdd block sets from\nmultiple map themes\nto your palette~'),
+        ((21, 283, 184, 330),
+         '<Sao chép vật thể>\nGiữ Ctrl + Chuột trái'
+         if lang == 'vi' else '<Copy Object>\nHold Ctrl + Left Click'),
+        ((21, 332, 184, 376),
+         '<Sao chép toàn bộ sàn>\nGiữ Alt + Chuột trái'
+         if lang == 'vi' else '<Copy Floor Tile>\nHold Alt + Left Click'),
+        ((214, 305, 284, 331), '+ Chuột trái' if lang == 'vi' else '+ L-Click'),
+        ((210, 351, 278, 375), '+ Chuột trái' if lang == 'vi' else '+ L-Click'),
+        ((636, 301, 790, 324), 'Chuột trái: Chọn khối' if lang == 'vi' else 'L-Click: Select Block'),
+        ((192, 450, 313, 473), 'Di chuyển trên map lớn' if lang == 'vi' else 'Pan Large Map'),
+        ((333, 448, 488, 495),
+         'Chuột trái: Đặt khối\nChuột phải: Xóa khối'
+         if lang == 'vi' else 'L-Click: Place Block\nR-Click: Erase Block'),
+        ((460, 503, 601, 546),
+         'Đánh dấu sao các khối\nthường dùng nhé~'
+         if lang == 'vi' else 'Bookmark your favorite\nblocks for quick access~'),
+        ((40, 568, 218, 592), 'Không hiện lại lần sau' if lang == 'vi' else "Don't show again"),
+    )
+    for box, txt in callouts:
+        wipe_yellow_brush_box(vis, box)
+        draw_true_rgba_text(vis, (box[0] + 3, box[1] + 1, box[2] - 3, box[3] - 1), txt,
+                            fill=(18, 20, 26, 255), max_size=10, min_size=7, font_path=FONT_BOLD)
+
+    # 2. Top-right blue settings mock box & bottom mock buttons
+    ui_boxes = (
+        ((640, 76, 714, 94), (16, 118, 218, 255), 'Số đội' if lang == 'vi' else 'Teams'),
+        ((718, 76, 792, 94), (16, 118, 218, 255), 'Số người' if lang == 'vi' else 'Players'),
+        ((640, 95, 696, 114), (8, 72, 148, 255), '8 đội' if lang == 'vi' else '8 Teams'),
+        ((718, 95, 774, 114), (8, 72, 148, 255), '1 người' if lang == 'vi' else '1P'),
+        ((640, 120, 792, 142), (22, 132, 236, 255), 'Vị trí xuất phát' if lang == 'vi' else 'Spawn Positions'),
+        ((640, 160, 792, 184), (22, 132, 236, 255), 'Tùy chỉnh map' if lang == 'vi' else 'Custom Options'),
+        ((384, 576, 444, 595), (18, 128, 232, 255), 'Xem khối' if lang == 'vi' else 'Bricks'),
+        ((468, 576, 530, 595), (18, 128, 232, 255), 'Tọa độ' if lang == 'vi' else 'Coords'),
+        ((554, 576, 618, 595), (18, 128, 232, 255), 'Xem lưới' if lang == 'vi' else 'Grid'),
+        ((636, 558, 794, 595), (252, 162, 18, 255), 'LƯU BẢN ĐỒ' if lang == 'vi' else 'SAVE MAP'),
+    )
+    for (bx0, by0, bx1, by1), bcol, blbl in ui_boxes:
+        dr.rounded_rectangle([bx0, by0, bx1, by1], radius=4, fill=bcol)
+        fg = (18, 48, 98, 255) if bcol[0] > 220 and bcol[2] > 220 else (255, 255, 255, 255)
+        st = None if fg[0] < 50 else (12, 42, 92, 230)
+        draw_true_rgba_text(vis, (bx0 + 2, by0 + 1, bx1 - 2, by1 - 1), blbl,
+                            fill=fg, stroke_fill=st, stroke_width=1 if st else 0,
+                            max_size=14 if (by1 - by0) >= 32 else 9, min_size=7, font_path=FONT_BLACK)
+    return encode_c1_from_true_rgba(vis)
+
+
+# --- D08: TakeCareOf_ExitPopup_*_Cat & TakeCareOf_Widget_*_Cat ---
+def make_takecareof_exit_cat(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    orig = im.copy()
+    px, opx = im.load(), orig.load()
+    # Clean entire inner speech-bubble interior (60..286, 18..182) stopping ONLY at the outer dark-brown border ring!
+    for y in range(18, 182):
+        # Find leftmost & rightmost opaque speech-bubble border on scanline y
+        opaque_xs = [x for x in range(45, im.width) if opx[x, y][3] > 0]
+        if len(opaque_xs) < 20:
+            continue
+        bx_min, bx_max = min(opaque_xs), max(opaque_xs)
+        for x in range(max(60, bx_min + 7), bx_max - 6):
+            if y >= 72 and x < 145:
+                continue
+            sx = 120 + ((x - 120) % 12)
+            sy = 76 + ((y - 76) % 12)
+            sc = opx[sx, sy][:3]
+            if sc[0] < 205:
+                sc = (242, 242, 242)
+            px[x, y] = (*sc, 255)
+    date_lbl = '04/04 ~ 04/21'
+    hdr_lbl = 'Nuôi mèo!' if lang == 'vi' else 'Foster a Kitten!'
+    body_lbl = ('Chơi thêm chút nữa!\nCậu thật sự định\nrời đi sao?'
+                if lang == 'vi' else 'Play with me!\nAre you really\nleaving me?')
+    draw_centered_rgb(im, (148, 26, 244, 42), date_lbl,
+                      fill=(255, 138, 24), stroke_fill=(92, 32, 0), stroke_width=1,
+                      max_size=10, min_size=8, font_path=FONT_BLACK)
+    draw_grad_text_rgb(im, (72, 42, 256, 76), hdr_lbl,
+                       (255, 224, 52), (255, 138, 18), (96, 32, 0),
+                       stroke_width=2, max_size=22, min_size=13)
+    draw_centered_rgb(im, (148, 88, 268, 162), body_lbl,
+                      fill=(72, 28, 16), max_size=12, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def make_takecareof_widget_cat(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    is_lobby = 'Lobby' in entry
+    bx0, by0, bx1, by1 = (20, 104, 88, 128) if is_lobby else (14, 84, 76, 104)
+    # Sample clean pink bowl interior
+    px = im.load()
+    for y in range(by0, by1):
+        p_cols = [px[sx, y][:3] for sx in range(bx0, bx1) if px[sx, y][0] > 210 and px[sx, y][1] < 125 and px[sx, y][2] > 135]
+        c = p_cols[len(p_cols) // 2] if p_cols else (238, 68, 152)
+        for x in range(bx0 + 4, bx1 - 4):
+            if px[x, y][3] > 0:
+                px[x, y] = (*c, px[x, y][3])
+    lbl = 'NHẬN QUÀ' if lang == 'vi' else 'GIFT'
+    draw_centered_rgb(im, (bx0 + 2, by0, bx1 - 2, by1), lbl,
+                      fill=(255, 255, 255), stroke_fill=(132, 12, 72), stroke_width=1,
+                      max_size=10 if is_lobby else 9, min_size=7, font_path=FONT_BLACK)
+    return im
+
+
+# --- D09: Shop Lucky Basket Family (9 sprites: S_BtLuckyBasket, S_DlgBasketBg00..03, Alsong00..03) ---
+def make_s_bt_lucky_basket(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Shop/S_BtLuckyBasket')[0].copy()
+    lbl = 'QUẢ TRỨNG MAY MẮN' if lang == 'vi' else 'WHACK-AN-EGG'
+    for i in range(5):
+        y0 = i * 32
+        fill_hgrad_from_col(im, (8, y0 + 4, 182, y0 + 28), 6)
+        fg, st, sw = BLUE_5ROW_STYLES[i]
+        draw_centered_rgb(im, (6, y0 + 3, 184, y0 + 29), lbl,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=12, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_basket_bg(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    is_alsong = entry.startswith('Shop/Alsong_')
+    # 1. Main title banner ('알쏭달쏭 쾅쾅' -> 'QUẢ TRỨNG MAY MẮN' / 'WHACK-AN-EGG')
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    if not is_alsong:
+        # S_DlgBasketBg00..03 (504x362): banner covers x=86..418, y=26..86
+        dr.rounded_rectangle([86, 28, 418, 84], radius=16, fill=(24, 118, 18, 250), outline=(255, 226, 68, 255), width=2)
+        im = Image.alpha_composite(im.convert('RGBA'), ov)
+        title = 'QUẢ TRỨNG MAY MẮN' if lang == 'vi' else 'WHACK-AN-EGG'
+        draw_grad_text_rgb(im, (92, 32, 412, 80), title,
+                           (255, 252, 95), (255, 168, 16), (78, 28, 0),
+                           stroke_width=2, max_size=22, min_size=12)
+        # Wooden '새알꺼내기' button (32..128, 256..284)
+        fill_hgrad_from_col(im, (34, 257, 126, 283), 35)
+        draw_centered_rgb(im, (34, 256, 126, 284), 'TRỨNG MỚI' if lang == 'vi' else 'NEW EGG',
+                          fill=(255, 250, 220), stroke_fill=(98, 42, 0), stroke_width=1,
+                          max_size=10, min_size=8, font_path=FONT_BLACK)
+        # Bottom probability line (52..452, 290..316)
+        ov_f = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        ImageDraw.Draw(ov_f).rounded_rectangle([52, 290, 452, 316], radius=5, fill=(18, 72, 12, 245))
+        im = Image.alpha_composite(im.convert('RGBA'), ov_f)
+        foot = ('Xem tỷ lệ vật phẩm tại Trang chủ > Từ điển > Vật phẩm xác suất.'
+                if lang == 'vi' else 'Check item odds on Website > Guide > Probability Items.')
+        draw_centered_rgb(im, (56, 291, 448, 315), foot,
+                          fill=(235, 255, 215), max_size=9, min_size=7, font_path=FONT_BOLD)
+    else:
+        # Alsong_S_DlgBasketBgEvent00..03 (504x432): banner x=62..334, y=88..148; starburst x=336..478, y=42..148
+        dr.rounded_rectangle([62, 90, 334, 148], radius=14, fill=(32, 98, 22, 250), outline=(255, 226, 68, 255), width=2)
+        dr.rounded_rectangle([344, 44, 474, 98], radius=8, fill=(22, 138, 18, 248), outline=(255, 242, 90, 255), width=2)
+        dr.rounded_rectangle([350, 100, 476, 144], radius=6, fill=(255, 248, 185, 250), outline=(92, 58, 0, 255), width=1)
+        orig_a = im.split()[3]
+        merged = Image.alpha_composite(im.convert('RGBA'), ov)
+        r, g, b, _ = merged.split()
+        a_ov = ov.split()[3].point(lambda v: 255 if v >= 128 else 0)
+        new_a = Image.composite(Image.new('L', im.size, 255), orig_a, a_ov)
+        im = Image.merge('RGBA', (r, g, b, new_a))
+        title = 'QUẢ TRỨNG MAY MẮN' if lang == 'vi' else 'WHACK-AN-EGG'
+        draw_grad_text_rgb(im, (66, 94, 330, 144), title,
+                           (255, 252, 95), (255, 168, 16), (78, 28, 0),
+                           stroke_width=2, max_size=18, min_size=10)
+        ev_hdr = 'SỰ KIỆN\nĐẶC BIỆT' if lang == 'vi' else 'SPECIAL\nEVENT'
+        draw_grad_text_rgb(im, (348, 46, 470, 96), ev_hdr,
+                           (255, 252, 110), (255, 178, 24), (24, 68, 0),
+                           stroke_width=2, max_size=13, min_size=8)
+        ev_sub = 'Đập 2 trứng\nchỉ với 1 búa!' if lang == 'vi' else 'Crack 2 eggs\nwith 1 hammer!'
+        draw_centered_rgb(im, (354, 102, 472, 142), ev_sub,
+                          fill=(48, 28, 0), max_size=9, min_size=7, font_path=FONT_BLACK)
+        # Wooden '새알꺼내기' button (34..126, 330..356)
+        fill_hgrad_from_col(im, (34, 331, 126, 355), 35)
+        draw_centered_rgb(im, (34, 330, 126, 356), 'TRỨNG MỚI' if lang == 'vi' else 'NEW EGG',
+                          fill=(255, 250, 220), stroke_fill=(98, 42, 0), stroke_width=1,
+                          max_size=10, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+# --- D10: Shop/S_DlgMaridNotice & Couple/CC_DlgProposeDay ---
+def make_s_dlg_marid_notice(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Shop/S_DlgMaridNotice')[0].copy()
+    # 1. Pink header card (20..136, 24..76) left of 'Shop' tag
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle([20, 25, 136, 75], radius=6, fill=(255, 198, 226, 255), outline=(218, 68, 138, 255), width=2)
+    orig_a = im.split()[3]
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    hdr = 'MẮT BIẾC\nCAO CẤP' if lang == 'vi' else 'POSH\nEVIE'
+    draw_grad_text_rgb(im, (23, 27, 133, 73), hdr,
+                       (255, 92, 162), (208, 28, 108), (255, 255, 255),
+                       stroke_width=2, max_size=15, min_size=10)
+    # 2. Wipe full KR text span x=20..268 (under Marid's chin/collar), while rendering text strictly x <= 208!
+    fill_hgrad_from_col(im, (20, 96, 212, 170), 21)
+    fill_hgrad_from_col(im, (212, 116, 256, 170), 21)
+    fill_hgrad_from_col(im, (256, 152, 268, 170), 21)
+    body = ('Vật phẩm riêng của Mắt Biếc.\nCần nâng cấp nhân vật lên\nMắt Biếc Cao Cấp để dùng.\nNâng cấp nhân vật ngay?'
+            if lang == 'vi' else
+            'Exclusive Posh Evie item.\nUpgrade your character to\nPosh Evie to use this item.\nUpgrade character now?')
+    draw_centered_rgb(im, (23, 98, 208, 166), body,
+                      fill=(232, 246, 255), stroke_fill=(4, 36, 92), stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_CONDENSED, align='left')
+    return im
+
+
+def make_cc_dlg_propose_day(reader: PackReader, lang: str) -> Image.Image:
+    # Keep header strictly x <= 240 so Bazzi's gift box & helmet at x >= 246 are 100% untouched!
+    title = 'KẾT ĐÔI 1 NGÀY' if lang == 'vi' else 'COUPLE DAY'
+    im = reader.load_i16('kr', 'fx', 'Couple/CC_DlgProposeDay')[0].copy()
+    fill_hgrad_from_col(im, (16, 14, 240, 54), 235)
+    draw_grad_text_rgb(im, (22, 16, 238, 52), title,
+                       (255, 255, 255), (225, 248, 255), (0, 82, 168),
+                       stroke_width=2, max_size=19, min_size=12, align='left',
+                       shadow=(1, 2, (0, 62, 138, 180)))
+    return im
+
+
+# --- D11: FxStage:Game/ResultInfoBar[0..5] (Consistent VÀNG+ across ALL subimages!) ---
+def make_result_info_bar(reader: PackReader, lang: str):
+    imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Game/ResultInfoBar')]
+    cur_lbl = 'VÀNG+' if lang == 'vi' else 'LUCCI+'
+    # Sub 0: 356x288 = 16 rows x 18px
+    im0 = imgs[0]
+    row_ko_cols = {
+        6: ((82, 122, 'NGƯỜI', 'HUMAN'), (132, 172, 'ZOMBIE', 'ZOMBIE'), (182, 224, 'TỔNG', 'TOTAL')),
+        7: ((82, 122, 'NGƯỜI', 'HUMAN'), (132, 172, 'HẢI CẨU', 'SEAL'), (182, 224, 'TỔNG', 'TOTAL')),
+        8: ((82, 122, 'NGƯỜI', 'HUMAN'), (132, 172, 'HẢI CẨU', 'SEAL'), (182, 224, 'TỔNG', 'TOTAL')),
+        12: ((82, 122, 'NGƯỜI', 'HUMAN'), (128, 176, 'SÂU NHỎ', 'WRIGGLE'), (182, 224, 'TỔNG', 'TOTAL')),
+        14: ((82, 122, 'NGƯỜI', 'HUMAN'), (128, 176, 'HỒ LY', 'GUMIHO'), (182, 224, 'TỔNG', 'TOTAL')),
+    }
+    for r in range(16):
+        y0 = r * 18
+        if r != 13:  # Row 13 ends with POWER instead of LUCCI+
+            fill_hgrad_from_col(im0, (308, y0 + 2, 353, y0 + 16), 306)
+            draw_centered_rgb(im0, (308, y0 + 2, 353, y0 + 16), cur_lbl,
+                              fill=(235, 248, 255), stroke_fill=(8, 28, 48), stroke_width=1,
+                              max_size=9, min_size=7, font_path=FONT_CONDENSED)
+        if r in row_ko_cols:
+            for cx0, cx1, vi_c, en_c in row_ko_cols[r]:
+                fill_hgrad_from_col(im0, (cx0, y0 + 2, cx1, y0 + 16), 76)
+                draw_centered_rgb(im0, (cx0 - 2, y0 + 2, cx1 + 2, y0 + 16), vi_c if lang == 'vi' else en_c,
+                                  fill=(195, 255, 120), stroke_fill=(12, 36, 18), stroke_width=1,
+                                  max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    # Sub 1: 327x23 ('EXP+' | 'LUCCI+')
+    im1 = imgs[1]
+    fill_hgrad_from_col(im1, (156, 3, 234, 20), 152)
+    draw_centered_rgb(im1, (158, 3, 226, 20), cur_lbl,
+                      fill=(235, 248, 255), stroke_fill=(8, 34, 68), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    # Sub 2: 165x70 = 2 frames x 35px ('EXP+' | 'LUCCI+')
+    im2 = imgs[2]
+    for f_i in range(2):
+        y0 = f_i * 35
+        fill_hgrad_from_col(im2, (95, y0 + 3, 154, y0 + 17), 92)
+        draw_centered_rgb(im2, (95, y0 + 3, 154, y0 + 17), cur_lbl,
+                          fill=(235, 248, 255), stroke_fill=(8, 38, 24), stroke_width=1,
+                          max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    # Sub 3: 155x63 = 3 rows x 21px ('마늘', '아이템', '음표')
+    im3 = imgs[3]
+    s3_specs = (
+        (3, 44, 'TỎI', 'GARLIC'),
+        (20, 82, 'ĐỒ', 'ITEMS'),
+        (3, 44, 'NHẠC', 'NOTES'),
+    )
+    for r, (lx0, lx1, vi_l, en_l) in enumerate(s3_specs):
+        y0 = r * 21
+        px3 = im3.load()
+        for dy in range(2, 19):
+            yy = y0 + dy
+            tile = [px3[112 + k, yy][:3] for k in range(4)]
+            for xx in range(lx0, lx1):
+                px3[xx, yy] = (*tile[xx % 4], px3[xx, yy][3])
+        draw_centered_rgb(im3, (lx0 + 1, y0 + 2, lx1, y0 + 19), vi_l if lang == 'vi' else en_l,
+                          fill=(255, 255, 255), stroke_fill=(8, 32, 68), stroke_width=1,
+                          max_size=10, min_size=7, font_path=FONT_BLACK)
+    # Sub 4: 199x84 = 4 rows x 21px ('마늘', '마늘', '음표', '음표')
+    im4 = imgs[4]
+    px4 = im4.load()
+    for r in range(4):
+        y0 = r * 21
+        lbl4 = ('TỎI' if r < 2 else 'NHẠC') if lang == 'vi' else ('GARLIC' if r < 2 else 'NOTES')
+        for dy in range(2, 19):
+            yy = y0 + dy
+            tile = [px4[150 + k, yy][:3] for k in range(4)]
+            for xx in range(8, 68):
+                px4[xx, yy] = (*tile[xx % 4], px4[xx, yy][3])
+        draw_centered_rgb(im4, (10, y0 + 2, 66, y0 + 19), lbl4,
+                          fill=(255, 255, 255), stroke_fill=(8, 38, 18), stroke_width=1,
+                          max_size=9, min_size=7, font_path=FONT_BLACK)
+    # Sub 5: 355x18
+    im5 = imgs[5]
+    fill_hgrad_from_col(im5, (304, 2, 352, 16), 300)
+    draw_centered_rgb(im5, (304, 2, 352, 16), cur_lbl,
+                      fill=(235, 248, 255), stroke_fill=(18, 22, 28), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    return imgs
+
+
+# --- D12: MagicMarket Help Screens (Dlg_MMHelp_Production, Resolution, Synthesis) ---
+def _paint_mm_box(im: Image.Image, box, fill_col, text: str, fg_col=(18, 24, 32),
+                  stroke_col=None, max_size=10, align='left', radius=4, bd_col=None):
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle(list(box), radius=radius, fill=fill_col, outline=bd_col, width=1 if bd_col else 0)
+    orig_a = im.split()[3]
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im.paste(Image.merge('RGBA', (r, g, b, orig_a)))
+    draw_centered_rgb(im, (box[0] + 3, box[1] + 1, box[2] - 3, box[3] - 1), text,
+                      fill=fg_col, stroke_fill=stroke_col, stroke_width=1 if stroke_col else 0,
+                      max_size=max_size, min_size=6, font_path=FONT_CONDENSED, align=align)
+
+
+def make_mm_help(reader: PackReader, kind: str, lang: str) -> Image.Image:
+    entry = f'MagicMarket/Dlg_MMHelp_{kind}'
+    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    yel = (232, 245, 58, 248)
+    navy = (8, 56, 128, 245)
+    mm_title = 'CHỢ MA THUẬT' if lang == 'vi' else 'MAGIC MARKET'
+    if kind == 'Production':
+        # Embedded miniature headers & micro-labels!
+        _paint_mm_box(im, (62, 52, 185, 76), (12, 72, 158, 245), mm_title, (185, 225, 255), max_size=12, align='center')
+        _paint_mm_box(im, (176, 212, 232, 224), (14, 78, 162, 245), 'H.Dẫn' if lang == 'vi' else 'Guide', (215, 238, 255), max_size=7, align='center')
+        _paint_mm_box(im, (88, 198, 126, 212), (242, 152, 22, 250), 'GHÉP' if lang == 'vi' else 'CRAFT', (255, 255, 255), (92, 32, 0), max_size=7, align='center')
+        _paint_mm_box(im, (272, 190, 342, 214), (242, 152, 22, 255), 'CHẾ TẠO' if lang == 'vi' else 'CRAFT', (255, 255, 255), (112, 38, 0), max_size=10, align='center', bd_col=(255, 232, 120, 255))
+        _paint_mm_box(im, (356, 190, 412, 214), (16, 68, 148, 255), 'ĐÃ CÓ' if lang == 'vi' else 'OWNED', (145, 205, 255), max_size=9, align='center')
+        _paint_mm_box(im, (422, 190, 478, 214), (16, 68, 148, 255), 'THIẾU BỘT' if lang == 'vi' else 'NO POWDER', (165, 195, 235), max_size=8, align='center')
+        # Callout 1, 2, 3
+        _paint_mm_box(im, (14, 138, 188, 174), yel,
+                      '1. Kiểm tra số bột hiện có.\nBột nhận được khi Phân tách đồ.'
+                      if lang == 'vi' else '1. Check your powder count.\nObtain powder via Disassemble.', max_size=9)
+        _paint_mm_box(im, (208, 28, 488, 82), yel,
+                      '2. Chế tạo vật phẩm tại Chợ Ma Thuật!\nChỉ chế tạo được khi nút [Chế tạo] sáng.\nKhông thể chế tạo đồ đã có hoặc thiếu bột.'
+                      if lang == 'vi' else '2. Craft items in the Magic Market!\nItems with an active [Craft] button can be made.\nOwned items or low powder cannot be crafted.', max_size=9)
+        _paint_mm_box(im, (218, 240, 444, 282), yel,
+                      'Rê chuột lên vật phẩm muốn chế tạo\nđể xem lượng bột cần dùng.'
+                      if lang == 'vi' else 'Hover over an item you want to craft\nto check the required powder.', max_size=9)
+    elif kind == 'Resolution':
+        # Embedded miniature headers & buttons (exact measured lime/button coords!)
+        _paint_mm_box(im, (186, 114, 276, 138), (12, 68, 148, 250), mm_title, (165, 215, 255), max_size=10, align='center')
+        _paint_mm_box(im, (286, 298, 372, 326), (242, 152, 22, 255), 'PHÂN TÁCH' if lang == 'vi' else 'DISMANTLE', (255, 255, 255), (112, 38, 0), max_size=9, align='center')
+        _paint_mm_box(im, (400, 304, 460, 324), (245, 172, 24, 255), 'MUA VÉ' if lang == 'vi' else 'BUY', (255, 255, 255), (112, 38, 0), max_size=7, align='center')
+        _paint_mm_box(im, (110, 344, 260, 395), (248, 162, 18, 255), 'PHÂN TÁCH' if lang == 'vi' else 'DISASSEMBLE', (255, 255, 255), (118, 42, 0), max_size=15, align='center', bd_col=(255, 238, 140, 255))
+        _paint_mm_box(im, (398, 362, 488, 396), (248, 176, 22, 255), 'MUA NGAY' if lang == 'vi' else 'BUY NOW', (255, 255, 255), (118, 42, 0), max_size=11, align='center')
+        _paint_mm_box(im, (38, 84, 276, 108), yel,
+                      '1. Đồ trong kho được tự động sắp xếp.' if lang == 'vi' else '1. Inventory items are auto-sorted.', max_size=9)
+        _paint_mm_box(im, (280, 100, 522, 146), yel,
+                      'Dễ dàng tìm đồ muốn phân tách.\nMẹo: Có thể lọc tìm theo từng tab!'
+                      if lang == 'vi' else 'Quickly find items to disassemble.\nTip: Filter items by category tab!', max_size=9)
+        _paint_mm_box(im, (32, 156, 192, 206), navy,
+                      '1 Sao: Vật phẩm Game\n2 Sao: Vật phẩm Trang trí\n3 Sao: Vật phẩm Hiếm'
+                      if lang == 'vi' else '1 Star: Game Items\n2 Stars: Decor Items\n3 Stars: Rare Items', (225, 245, 255), max_size=8)
+        _paint_mm_box(im, (32, 222, 244, 268), yel,
+                      '2. Tích chọn vật phẩm muốn phân tách\nđể đưa vào ô bên phải.'
+                      if lang == 'vi' else '2. Select items to disassemble and\nplace them into the slots.', max_size=9)
+        _paint_mm_box(im, (22, 398, 262, 456), navy,
+                      '3. Nhấn [PHÂN TÁCH] để thực hiện.\n※ Vật phẩm dùng phân tách sẽ biến mất!'
+                      if lang == 'vi' else '3. Click [DISASSEMBLE] to proceed.\n※ Disassembled items are consumed!', (255, 235, 215), max_size=9)
+        _paint_mm_box(im, (268, 404, 522, 456), yel,
+                      'Cần có Vé Phân Tách để thực hiện.\nNhấn [MUA NGAY] để mua vé.'
+                      if lang == 'vi' else 'Requires a Disassemble Ticket.\nClick [BUY NOW] to purchase tickets.', max_size=9)
+    else:  # Synthesis
+        _paint_mm_box(im, (148, 52, 236, 80), (12, 68, 148, 250), mm_title, (165, 215, 255), max_size=10, align='center')
+        _paint_mm_box(im, (238, 76, 360, 94), (14, 78, 165, 250), 'Bỏ chọn / Ẩn hết' if lang == 'vi' else 'Clear / Hide All', (215, 238, 255), max_size=7, align='center')
+        _paint_mm_box(im, (82, 238, 232, 286), (248, 162, 18, 255), 'TỔNG HỢP' if lang == 'vi' else 'SYNTHESIZE', (255, 255, 255), (118, 42, 0), max_size=15, align='center', bd_col=(255, 238, 140, 255))
+        _paint_mm_box(im, (366, 266, 444, 298), (248, 176, 22, 255), 'MUA NGAY' if lang == 'vi' else 'BUY NOW', (255, 255, 255), (118, 42, 0), max_size=10, align='center')
+        _paint_mm_box(im, (16, 6, 266, 32), yel,
+                      '1. Đồ có hạn & bột được tự động xếp.' if lang == 'vi' else '1. Timed items & powder auto-sort.', max_size=9)
+        _paint_mm_box(im, (268, 6, 492, 52), yel,
+                      'Dễ dàng tìm vật phẩm muốn tổng hợp.\nMẹo: Có thể lọc tìm theo tab!'
+                      if lang == 'vi' else 'Easily find items to synthesize.\nTip: Filter items by category tab!', max_size=8)
+        _paint_mm_box(im, (4, 90, 216, 152), yel,
+                      '2. Tích chọn vật phẩm chính và\nnguyên liệu (đồ có hạn/bột) theo thứ tự.'
+                      if lang == 'vi' else '2. Check target item & materials\n(timed items / powder) in order.', max_size=8)
+        _paint_mm_box(im, (220, 90, 456, 152), yel,
+                      '3. Thuốc Bảo Vệ: Giữ vật phẩm không\nbị mất nếu tổng hợp thất bại!'
+                      if lang == 'vi' else '3. Protection Potion: Keeps your item\nsafe even if synthesis fails!', max_size=8)
+        _paint_mm_box(im, (176, 172, 498, 222), yel,
+                      '4. Thuốc Tăng Tỷ Lệ: Tăng cơ hội thành công!\n(Thất bại có thể mất 1 nguyên liệu theo tỷ lệ.)'
+                      if lang == 'vi' else '4. Boost Potion: Raises success rate!\n(Failure may consume 1 material item.)', max_size=8)
+        _paint_mm_box(im, (6, 288, 224, 316), yel,
+                      '5. Nhấn [TỔNG HỢP] để bắt đầu.' if lang == 'vi' else '5. Click [SYNTHESIZE] to combine.', max_size=8)
+        _paint_mm_box(im, (234, 300, 486, 356), yel,
+                      'Cần có Vé Tổng Hợp để thực hiện.\nNhấn [MUA NGAY] để mua vé.'
+                      if lang == 'vi' else 'Requires a Synthesis Ticket.\nClick [BUY NOW] to purchase tickets.', max_size=8)
+        _paint_mm_box(im, (12, 356, 488, 392), navy,
+                      '※ Lưu ý: 1. Kết quả trên 1000 ngày sẽ thành Vĩnh viễn.\n2. Các nguyên liệu còn lại ngoài vật phẩm nhận được sẽ biến mất.'
+                      if lang == 'vi' else
+                      '※ Note: 1. Result durations over 1000 days become Permanent.\n2. Remaining material items are consumed upon synthesis.',
+                      (225, 240, 255), max_size=8)
+    return im
+
+
+# --- D13: EmoTE:IDDeco/Shop_IDDeco_C0228..C0442 (12 sprites in BOTH VI & EN!) ---
+IDDECO_BADGE_MAP = {
+    'C0228': ('XUÂN', 'SPR', (232, 92, 24), (112, 28, 0)),
+    'C0229': ('XUÂN', 'SPR', (48, 128, 232), (12, 42, 108)),
+    'C0230': ('XUÂN', 'SPR', (188, 68, 224), (72, 14, 108)),
+    'C0232': ('XUÂN', 'SPR', (232, 92, 24), (112, 28, 0)),
+    'C0234': ('HẠ', 'SUM', (168, 72, 228), (62, 16, 98)),
+    'C0236': ('THU', 'AUT', (228, 86, 24), (108, 24, 0)),
+    'C0238': ('THU', 'AUT', (178, 68, 224), (68, 14, 102)),
+    'C0240': ('ĐÔNG', 'WIN', (228, 86, 24), (108, 24, 0)),
+    'C0241': ('ĐÔNG', 'WIN', (36, 128, 228), (10, 42, 108)),
+    'C0242': ('ĐÔNG', 'WIN', (178, 68, 224), (68, 14, 102)),
+    'C0400': ('SAO', 'STAR', (196, 62, 228), (76, 12, 108)),
+    'C0442': ('XUÂN', 'SPR', (196, 62, 228), (76, 12, 108)),
+}
+
+
+def make_shop_iddeco(reader: PackReader, code: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'EmoTE', f'IDDeco/Shop_IDDeco_{code}')[0].copy()
+    vi_t, en_t, bg_c, bd_c = IDDECO_BADGE_MAP[code]
+    lbl = vi_t if lang == 'vi' else en_t
+    n_cards = im.height // 101
+    orig_a = im.split()[3]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    for i in range(n_cards):
+        y0 = i * 101
+        dr.rounded_rectangle([80, y0 + 42, 97, y0 + 58], radius=4, fill=(*bg_c, 255), outline=(255, 242, 195, 255), width=1)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    for i in range(n_cards):
+        y0 = i * 101
+        draw_centered_rgb(im, (80, y0 + 42, 97, y0 + 58), lbl,
+                          fill=(255, 255, 255), stroke_fill=bd_c, stroke_width=1,
+                          max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    return im
+
+
+# ==============================================================================
+# GROUP E — All 95 Unlocalized Korean/Chinese Sprite Groups (100% Clean KR Base)
+# ==============================================================================
+def make_global_event_bar(reader: PackReader, entry: str, text: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    rects = reader.frame_rects('FxDesktop', entry, 0) or [(0, 0, im.width, im.height)]
+    is_bingo = 'BingGo' in entry
+    for i, (x0, y0, x1, y1) in enumerate(rects):
+        # Sample clean background column at right/left edge (x=4)
+        fill_hgrad_from_col(im, (4, y0 + 3, x1 - 4, y1 - 3), 3)
+        s = im.getpixel((5, y0 + 8))[:3]
+        is_dis = (i == 2 and len(rects) >= 5 and sum(s) < 320)
+        if is_dis:
+            draw_centered_rgb(im, (4, y0 + 2, x1 - 4, y1 - 2), text,
+                              fill=(135, 178, 218), stroke_fill=(18, 48, 92), stroke_width=1,
+                              max_size=11, min_size=7, font_path=FONT_CONDENSED)
+        elif is_bingo:
+            draw_grad_text_rgb(im, (4, y0 + 2, x1 - 4, y1 - 2), text,
+                               (255, 248, 120), (255, 152, 198), (38, 16, 88),
+                               stroke_width=2, max_size=11, min_size=8, font_path=FONT_CONDENSED)
+        else:
+            draw_grad_text_rgb(im, (4, y0 + 2, x1 - 4, y1 - 2), text,
+                               (255, 255, 255), (155, 238, 255), (8, 48, 112),
+                               stroke_width=2, max_size=11, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_glob_100won_tip(reader: PackReader, entry: str, text: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    # Keep rounded yellow border & bottom pointer (y >= 22) untouched!
+    fill_hgrad_from_col(im, (6, 4, im.width - 6, 21), 5)
+    draw_centered_rgb(im, (4, 3, im.width - 4, 21), text,
+                      fill=(152, 24, 0), stroke_fill=(255, 252, 190), stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_BLACK)
+    return im
+
+
+def make_oneclick_recommend_tip(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', 'OneClick/OneClick_ToolTop_Recommend_GameMode')[0].copy()
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle([22, 41, 58, 56], radius=5, fill=(108, 32, 148, 255), outline=(255, 238, 95, 255), width=1)
+    orig_a = im.split()[3]
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    draw_centered_rgb(im, (23, 41, 57, 56), 'GỢI Ý' if lang == 'vi' else 'HOT',
+                      fill=(255, 246, 85), stroke_fill=(52, 8, 72), stroke_width=1,
+                      max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_fullmoon_popup(reader: PackReader, entry: str, text: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, 'FxDesktop', entry, 0)
+    is_p1 = entry.endswith('popup1')
+    box = (12, 6, 113, 25) if is_p1 else (16, 6, 181, 24)
+    # Sample clean warm brown-red header at (14, 12)
+    c = vis.getpixel((14, 12))
+    dr = ImageDraw.Draw(vis)
+    dr.rectangle(list(box), fill=c)
+    draw_true_rgba_text(vis, box, text,
+                        fill=(255, 238, 128, 255), stroke_fill=(78, 18, 0, 255),
+                        stroke_width=2 if is_p1 else 1, max_size=12 if is_p1 else 10,
+                        min_size=8, font_path=FONT_BLACK)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_small_pill_tag(size, text: str, bg_col, bd_col, fg_col=(255, 255, 255), max_size=9) -> Image.Image:
+    w, h = size
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(im)
+    dr.rounded_rectangle([0, 0, w - 1, h - 1], radius=3, fill=(*bg_col, 255), outline=(*bd_col, 255), width=1)
+    draw_centered_rgb(im, (1, 0, w - 1, h), text,
+                      fill=fg_col, stroke_fill=(12, 24, 48), stroke_width=1 if h >= 14 else 0,
+                      max_size=max_size, min_size=6, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_partnership_tooltip(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
+    arrow = '▼' if entry.endswith('01') else '▲'
+    lbl = f'Xem hoạt động {arrow}' if lang == 'vi' else f'Activity Log {arrow}'
+    rects = reader.frame_rects('FxDesktop', entry, 0) or [(0, i * 28, im.width, (i + 1) * 28) for i in range(4)]
+    for i, (x0, y0, x1, y1) in enumerate(rects):
+        fill_hgrad_from_col(im, (40, y0 + 3, x1 - 40, y1 - 3), 25)
+        fg = (195, 232, 255) if i == 2 else (255, 255, 255)
+        draw_centered_rgb(im, (40, y0 + 2, x1 - 40, y1 - 2), lbl,
+                          fill=fg, stroke_fill=(6, 52, 118), stroke_width=1,
+                          max_size=11, min_size=8, font_path=FONT_DEJAVU)
+    return im
+
+
+def make_money_type_lucci(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', 'MyInfo/MoneyType_Lucci')[0]
+    w, h = im.size  # 38x12
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    lbl = 'VÀNG' if lang == 'vi' else 'LUCCI'
+    dr = ImageDraw.Draw(out)
+    f = fit_font(lbl, w - 2, h, max_size=10, min_size=7, font_path=FONT_BLACK, stroke_width=1)
+    bb = dr.textbbox((0, 0), lbl, font=f, stroke_width=1)
+    tx = (w - (bb[2] - bb[0])) // 2 - bb[0]
+    ty = (h - (bb[3] - bb[1])) // 2 - bb[1]
+    dr.text((tx, ty), lbl, font=f, fill=(255, 255, 255, 255), stroke_width=1, stroke_fill=(24, 118, 28, 255))
+    return out
+
+
+def make_mm_status_pill(reader: PackReader, entry: str, text: str, fg_col) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    fill_hgrad_from_col(im, (6, 4, im.width - 6, im.height - 4), 5)
+    draw_centered_rgb(im, (4, 2, im.width - 4, im.height - 2), text,
+                      fill=fg_col, stroke_fill=(6, 22, 68), stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_BOLD)
+    return im
+
+
+def make_item_collection_bt02(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', 'ItemCollection/BT02')[0].copy()
+    # Preserve gem facets: draw clean translucent blue plaque over center '완료' (11, 25, 50, 47)
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([10, 26, 51, 47], radius=5, fill=(28, 118, 228, 232), outline=(175, 232, 255, 240), width=1)
+    orig_a = im.split()[3]
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    draw_centered_rgb(im, (10, 26, 51, 47), 'XONG' if lang == 'vi' else 'DONE',
+                      fill=(255, 255, 255), stroke_fill=(8, 46, 112), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_item_collection_popup01(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', 'ItemCollection/popup01')[0].copy()
+    fill_hgrad_from_col(im, (16, 14, 230, 52), 260)
+    title = 'THƯỞNG SƯU TẬP' if lang == 'vi' else 'COLLECTION REWARD'
+    draw_grad_text_rgb(im, (22, 16, 285, 50), title,
+                       (255, 255, 255), (255, 242, 195), (142, 58, 0),
+                       stroke_width=2, max_size=18, min_size=12, align='left')
+    return im
+
+
+def make_uxmatching_game_ing(reader: PackReader, lang: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, 'FxContents', 'UXMatching/Game_Ing', 0)
+    w, h = vis.size  # 133x63 = 3x21 rows
+    vis = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    base = 'Đang đấu hạng' if lang == 'vi' else 'Match in progress'
+    for i, dots in enumerate(('.', '..', '...')):
+        y0 = i * 21
+        draw_true_rgba_text(vis, (2, y0 + 1, w - 2, y0 + 20), f'{base}{dots}',
+                            fill=(235, 250, 255, 255), stroke_fill=(8, 38, 86, 245),
+                            stroke_width=2, max_size=11, min_size=8, font_path=FONT_BLACK, align='left')
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_uxmatching_matching(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', 'UXMatching/Maching_Matching')[0]
+    w, h = im.size  # 540x24 = 4x135 cols
+    cw = w // 4
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(out)
+    base = 'Đang ghép trận' if lang == 'vi' else 'Matchmaking'
+    for i, dots in enumerate(('.', '..', '...', '....')):
+        x0 = i * cw
+        txt = f'{base}{dots}'
+        f = fit_font(txt, cw - 6, h - 4, max_size=12, min_size=8, font_path=FONT_BLACK, stroke_width=2)
+        bb = dr.textbbox((0, 0), txt, font=f, stroke_width=2)
+        tx = x0 + (cw - (bb[2] - bb[0])) // 2 - bb[0]
+        ty = (h - (bb[3] - bb[1])) // 2 - bb[1]
+        dr.text((tx, ty), txt, font=f, fill=(225, 252, 255, 255), stroke_width=2, stroke_fill=(6, 52, 98, 255))
+    return out
+
+
+def make_horiz_mode_card(reader: PackReader, pack: str, entry: str, label: str, n_cols0: int,
+                         sel_stroke=(132, 24, 118)):
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', pack, entry)]
+    im0 = imgs[0]
+    cw = im0.width // n_cols0
+    for idx in range(n_cols0):
+        x0, x1 = idx * cw, (idx + 1) * cw
+        fill_hgrad_from_col(im0, (x0 + 10, 9, x1 - 10, 41), x0 + 9)
+        is_dis = (idx == 2)
+        fg = (145, 200, 238) if is_dis else (255, 255, 255)
+        st = (35, 110, 170) if is_dis else (10, 68, 145)
+        draw_centered_rgb(im0, (x0 + 7, 9, x1 - 7, 40), label,
+                          fill=fg, stroke_fill=st, stroke_width=2 if not is_dis else 1,
+                          max_size=12, min_size=7, font_path=FONT_CONDENSED)
+    for si in range(1, len(imgs)):
+        ims = imgs[si]
+        if ims is None:
+            continue
+        if entry == 'Lobby/SuperF2_bt' and si == 1:
+            # SuperF2_bt[1] has comic logo across top of portrait -> draw sleek orange header plaque
+            ov = Image.new('RGBA', ims.size, (0, 0, 0, 0))
+            ImageDraw.Draw(ov).rounded_rectangle([10, 10, ims.width - 10, 43], radius=5, fill=(238, 108, 12, 248), outline=(255, 232, 95, 255), width=1)
+            orig_a = ims.split()[3]
+            m = Image.alpha_composite(ims.convert('RGBA'), ov)
+            r, g, b, _ = m.split()
+            ims = Image.merge('RGBA', (r, g, b, orig_a))
+            imgs[si] = ims
+        else:
+            fill_hgrad_from_col(ims, (10, 9, ims.width - 10, 44), 9)
+        draw_centered_rgb(ims, (7, 9, ims.width - 7, 43), label,
+                          fill=(255, 255, 255), stroke_fill=sel_stroke, stroke_width=2,
+                          max_size=13, min_size=8, font_path=FONT_CONDENSED)
+    return imgs
+
+
+def make_weekly_ladder_btn(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    n = im.height // 48
+    lbl = 'ĐẤU\nHẠNG' if lang == 'vi' else 'RANK\nMATCH'
+    for i in range(n):
+        y0 = i * 48
+        fill_hgrad_from_col(im, (14, y0 + 6, 52, y0 + 42), 13)
+        s = im.getpixel((15, y0 + 20))[:3]
+        is_dim = (s[0] < 150)
+        fg = (218, 175, 175) if is_dim else (255, 252, 235)
+        st = (82, 18, 18) if is_dim else (128, 12, 12)
+        draw_centered_rgb(im, (12, y0 + 5, 54, y0 + 43), lbl,
+                          fill=fg, stroke_fill=st, stroke_width=1,
+                          max_size=10, min_size=7, font_path=FONT_BLACK)
+    return im
+
+
+def make_weekly_ladder_bg(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    is_2p = entry.endswith('2P')
+    # Replace Chinese '段位赛季' on purple halftone top-left (14..186, 20..78) completely!
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle([14, 20, 186, 76], radius=10, fill=(96, 28, 198, 250), outline=(185, 145, 255, 255), width=2)
+    orig_a = im.split()[3]
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    title = 'MÙA ĐẤU HẠNG' if lang == 'vi' else 'RANKED SEASON'
+    draw_grad_text_rgb(im, (20, 24, 180, 72), title,
+                       (255, 255, 255), (185, 228, 255), (32, 8, 92),
+                       stroke_width=2, max_size=16, min_size=10)
+    if is_2p:
+        fill_hgrad_from_col(im, (36, 218, 202, 264), (30, 32, 34))
+        msg = 'Chế độ 2P không\nxem được thông tin.' if lang == 'vi' else "Player info isn't\navailable in 2P."
+        draw_centered_rgb(im, (34, 216, 204, 264), msg,
+                          fill=(235, 248, 255), stroke_fill=(6, 42, 108), stroke_width=1,
+                          max_size=12, min_size=9, font_path=FONT_BOLD)
+    return im
+
+
+def make_hc_complete(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxHiddenCatch', 'HiddenCatch/HC_Complete')[0].copy()
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.ellipse([198, 142, 354, 288], fill=(12, 88, 196, 252), outline=(95, 215, 255, 255), width=3)
+    im = Image.alpha_composite(im.convert('RGBA'), ov)
+    lbl = 'HOÀN THÀNH\n100 MÀN!\nCHÚC MỪNG!!' if lang == 'vi' else '100 STAGES\nCLEARED!\nCONGRATS!!'
+    draw_grad_text_rgb(im, (208, 162, 344, 268), lbl,
+                       (255, 252, 95), (255, 178, 18), (68, 18, 0),
+                       stroke_width=2, max_size=16, min_size=10)
+    return im
+
+
+def make_hc_mode_icon01(reader: PackReader, lang: str):
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxHiddenCatch', 'HiddenCatch/HC_mode_Icon_01')]
+    im0 = imgs[0]
+    fill_hgrad_from_col(im0, (10, 44, 55, 63), 9)
+    draw_centered_rgb(im0, (10, 45, 55, 62), 'GIẢI TRÍ' if lang == 'vi' else 'ARCADE',
+                      fill=(255, 255, 255), stroke_fill=(8, 32, 88), stroke_width=1,
+                      max_size=9, min_size=6, font_path=FONT_CONDENSED)
+    return imgs
+
+
+def make_hc_mode_plate(reader: PackReader, entry: str, text: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxHiddenCatch', entry)[0].copy()
+    fill_hgrad_from_col(im, (4, 3, im.width - 4, im.height - 3), 3)
+    draw_grad_text_rgb(im, (3, 2, im.width - 3, im.height - 2), text,
+                       (255, 255, 255), (185, 232, 255), (6, 36, 96),
+                       stroke_width=2, max_size=13, min_size=8, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_bonus_enemy(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxMap', 'Bonus/Enemy')[0].copy()
+    fill_hgrad_from_col(im, (6, 5, 92, 29), 5)
+    draw_centered_rgb(im, (5, 4, 93, 30), 'ĐỘI BẠN' if lang == 'vi' else 'ENEMY',
+                      fill=(255, 255, 255), stroke_fill=(8, 52, 118), stroke_width=1,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    return im
+
+
+def make_bonus_prepare(reader: PackReader, lang: str):
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxMap', 'Bonus/Prepare')]
+    im0 = imgs[0]
+    fill_hgrad_from_col(im0, (4, 2, 130, 18), 135)
+    draw_left_rgb(im0, 6, 3, 'MÀN THƯỞNG' if lang == 'vi' else 'BONUS STAGE',
+                  fill=(185, 238, 255), size=10, font_path=FONT_BLACK, stroke_fill=(6, 38, 92), stroke_width=1)
+    return imgs
+
+
+def make_sf_full_power(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxMap', 'Prepare/SF_CharacterFullPower')[0].copy()
+    # Keep flame icon on right (x >= 122) intact; wipe blue banner (14..120, 26..70) from sample_x=16
+    fill_hgrad_from_col(im, (14, 26, 120, 70), 13)
+    lbl = 'TỐI ĐA\nCHỈ SỐ!!' if lang == 'vi' else 'ALL MAX\nSTATS!!'
+    draw_grad_text_rgb(im, (14, 27, 120, 69), lbl,
+                       (255, 248, 95), (255, 148, 16), (78, 18, 0),
+                       stroke_width=2, max_size=14, min_size=9)
+    return im
+
+
+def make_sfl_tooltip(reader: PackReader, entry: str, text: str):
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxMap', entry)]
+    for si, im in enumerate(imgs):
+        if im is None or si >= 2:
+            continue
+        orig_a = im.split()[3]
+        n = 2 if (entry.endswith('SFL_tooltip') and si == 0) else (3 if si == 1 else 1)
+        fh = im.height // n
+        for i in range(n):
+            y0 = i * fh
+            is_fade = (si == 1 or i == 1)
+            ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+            ImageDraw.Draw(ov).rounded_rectangle([18, y0 + 18, im.width - 18, y0 + fh - 20],
+                                                 radius=8, fill=(142, 42, 8, 235 if not is_fade else 185))
+            merged = Image.alpha_composite(im.convert('RGBA'), ov)
+            r, g, b, _ = merged.split()
+            im.paste(Image.merge('RGBA', (r, g, b, orig_a)))
+            draw_grad_text_rgb(im, (18, y0 + 18, im.width - 18, y0 + fh - 20), text,
+                               (255, 250, 110), (255, 178, 24), (68, 14, 0),
+                               stroke_width=2 if not is_fade else 1, max_size=11, min_size=7, font_path=FONT_CONDENSED)
+    return imgs
+
+
+def make_ebs_logo(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxMap', 'Prepare/CAStageMonster_EBSLogo')[0].copy()
+    # Replace TV show logo '톡!톡! 보니하니' cleanly over the circular blue backdrop
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([22, 68, 186, 142], radius=16, fill=(12, 98, 212, 248), outline=(145, 228, 255, 255), width=2)
+    im = Image.alpha_composite(im.convert('RGBA'), ov)
+    lbl = 'ĐẤU\nQUÁI VẬT' if lang == 'vi' else 'MONSTER\nSTAGE'
+    draw_grad_text_rgb(im, (26, 72, 182, 138), lbl,
+                       (255, 252, 110), (255, 182, 22), (12, 42, 108),
+                       stroke_width=2, max_size=20, min_size=12)
+    return im
+
+
+def make_bt_rew(reader: PackReader, entry: str, text: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    is_green = entry.endswith('_2P')
+    for i in range(5):
+        y0 = i * 35
+        fill_hgrad_from_col(im, (10, y0 + 5, im.width - 10, y0 + 30), 8)
+        if i == 1:
+            fg = (165, 215, 155) if is_green else (145, 198, 238)
+            st = (38, 88, 18) if is_green else (24, 68, 132)
+            sw = 1
+        else:
+            fg = (255, 255, 255)
+            st = (28, 98, 8) if is_green else (8, 56, 128)
+            sw = 1
+        draw_centered_rgb(im, (8, y0 + 4, im.width - 8, y0 + 31), text,
+                          fill=fg, stroke_fill=st, stroke_width=sw,
+                          max_size=11, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_player_op(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/player_op')[0].copy()
+    fill_hgrad_from_col(im, (24, 146, 122, 160), 20)
+    lbl = 'ĐỒNG ĐỘI ▲' if lang == 'vi' else 'PARTY ▲'
+    draw_centered_rgb(im, (20, 145, 124, 161), lbl,
+                      fill=(255, 255, 255), stroke_fill=(8, 42, 108), stroke_width=1,
+                      max_size=9, min_size=7, font_path=FONT_DEJAVU)
+    return im
+
+
+def make_snow_hit02(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/SnowImgHit02')[0].copy()
+    orig_a = im.split()[3]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).ellipse([38, 34, 104, 82], fill=(235, 248, 255, 255))
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    draw_grad_text_rgb(im, (32, 32, 110, 84), 'BỐP!' if lang == 'vi' else 'POW!',
+                       (255, 232, 42), (255, 118, 12), (12, 72, 158),
+                       stroke_width=3, max_size=24, min_size=14)
+    return im
+
+
+STALKER_SPECS = {
+    'Game/StokerImg': ((54, 48, 224, 228), (218, 36, 18), 'BÍP!!\nKẺ BÁM ĐUÔI!\nBẮT LẤY!', 'BEEP!!\nSTALKER!\nCATCH IT!'),
+    'Game/Stalker_GamaMon': ((52, 46, 226, 226), (198, 42, 14), 'BÍP!!\nQUÁI CAM!\nBẮT LẤY!!', 'BEEP!!\nGAMAMON!\nCATCH IT!!'),
+    'Game/Stalker_MoonRabbit': ((62, 46, 232, 222), (28, 78, 168), 'BÍP!!\nTHỎ NGỌC!\nBẮT LẤY!', 'BEEP!!\nMOON RABBIT!\nCATCH IT!'),
+    'Game/Stalker_PipeMan': ((36, 46, 226, 222), (198, 42, 18), 'BÍP!!\nTHỢ THỔI SÁO!\nBẮT LẤY!', 'BEEP!!\nPIPER!\nCATCH HIM!'),
+    'Game/Stalker_SchoolGir': ((58, 48, 228, 224), (208, 32, 92), 'BÍP!!\nNỮ SINH!\nBẮT LẤY!', 'BEEP!!\nSCHOOLGIRL!\nCATCH HER!'),
+}
+
+
+def make_stalker_burst(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    orig_a = im.split()[3]
+    box, badge_col, vi_t, en_t = STALKER_SPECS[entry]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    dr.rounded_rectangle(list(box), radius=16, fill=(*badge_col, 252), outline=(255, 238, 92, 255), width=3)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    a_ov = ov.split()[3].point(lambda v: 255 if v >= 128 else 0)
+    new_a = Image.composite(Image.new('L', im.size, 255), orig_a, a_ov)
+    im = Image.merge('RGBA', (r, g, b, new_a))
+    draw_grad_text_rgb(im, (box[0] + 6, box[1] + 6, box[2] - 6, box[3] - 6),
+                       vi_t if lang == 'vi' else en_t,
+                       (255, 252, 110), (255, 182, 22), (48, 8, 8),
+                       stroke_width=2, max_size=20, min_size=11)
+    return im
+
+
+def make_s_attack(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/S_Attack')[0].copy()
+    orig_a = im.split()[3]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([14, 68, 266, 166], radius=14, fill=(14, 96, 192, 252), outline=(185, 242, 255, 255), width=3)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    a_ov = ov.split()[3].point(lambda v: 255 if v >= 128 else 0)
+    new_a = Image.composite(Image.new('L', im.size, 255), orig_a, a_ov)
+    im = Image.merge('RGBA', (r, g, b, new_a))
+    lbl = 'CƠ HỘI TẤN CÔNG!\nNÉM LIÊN TỤC!!' if lang == 'vi' else 'ATTACK CHANCE!\nTHROW AWAY!!'
+    draw_grad_text_rgb(im, (20, 74, 260, 160), lbl,
+                       (255, 255, 255), (135, 228, 255), (6, 38, 98),
+                       stroke_width=2, max_size=19, min_size=11)
+    return im
+
+
+def make_s_warning(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/S_Warning')[0].copy()
+    orig_a = im.split()[3]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([24, 98, 368, 162], radius=12, fill=(14, 92, 188, 252), outline=(185, 242, 255, 255), width=3)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    a_ov = ov.split()[3].point(lambda v: 255 if v >= 128 else 0)
+    new_a = Image.composite(Image.new('L', im.size, 255), orig_a, a_ov)
+    im = Image.merge('RGBA', (r, g, b, new_a))
+    lbl = 'CẢNH BÁO! TUYẾT LỞ!!' if lang == 'vi' else 'WARNING! AVALANCHE!!'
+    draw_grad_text_rgb(im, (32, 104, 360, 156), lbl,
+                       (255, 255, 255), (145, 232, 255), (8, 38, 102),
+                       stroke_width=2, max_size=20, min_size=12)
+    return im
+
+
+def make_big_battle_hint(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/BigBattleHint')[0].copy()
+    px = im.load()
+    # Wipe KR floating '힌트' above the bar (y=0..17, x=298..334) to transparent sky
+    for y in range(0, 18):
+        for x in range(298, 335):
+            px[x, y] = (0, 0, 0, 0)
+    # Ensure the 2px black top border of the hint bar at y=18..19 stays intact
+    for x in range(298, 333):
+        px[x, 18] = (0, 0, 0, 255)
+    for x in range(298, 334):
+        px[x, 19] = (0, 0, 0, 255)
+    lbl = 'GỢI Ý' if lang == 'vi' else 'HINT'
+    fpath = FONT_BOLD if lang == 'vi' else FONT_BLACK
+    thresh = 105 if lang == 'vi' else 110
+    font = fit_font(lbl, 72, 15, max_size=12, min_size=8, font_path=fpath, stroke_width=0)
+    probe = ImageDraw.Draw(Image.new('L', (1, 1)))
+    bb = probe.textbbox((0, 0), lbl, font=font)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    pad = 2
+    ink = Image.new('L', (tw + pad * 2 + 2, th + pad * 2 + 2), 0)
+    ImageDraw.Draw(ink).text((pad - bb[0], pad - bb[1]), lbl, font=font, fill=255)
+    ink_bin = ink.point(lambda v: 255 if v >= thresh else 0)
+    outline = ink_bin.filter(ImageFilter.MaxFilter(5))
+    glyph = Image.new('RGBA', ink.size, (0, 0, 0, 0))
+    glyph.paste((0, 0, 0, 255), (0, 0), outline)
+    ibb = ink_bin.getbbox()
+    if ibb:
+        gy0, gy1 = ibb[1], max(ibb[1] + 1, ibb[3] - 1)
+        for y in range(ibb[1], ibb[3]):
+            t = (y - gy0) / max(1, gy1 - gy0)
+            col = (
+                int(round(255 * (1 - t) + 235 * t)),
+                int(round(252 * (1 - t) + 112 * t)),
+                int(round(170 * (1 - t) + 24 * t)),
+                255,
+            )
+            row_mask = ink_bin.crop((0, y, ink.width, y + 1))
+            glyph.paste(col, (0, y, ink.width, y + 1), row_mask)
+    gbb = glyph.getchannel('A').getbbox()
+    if gbb:
+        glyph = glyph.crop(gbb)
+        gx = max(240, 332 - glyph.width)
+        gy = max(0, 18 - glyph.height)
+        im.alpha_composite(glyph, (gx, gy))
+    return im
+
+
+def make_zzang_mark(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Game/ZzangMark')[0].copy()
+    orig_a = im.split()[3]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([13, 15, 39, 36], radius=4, fill=(16, 78, 168, 255), outline=(255, 232, 72, 255), width=1)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    a_ov = ov.split()[3].point(lambda v: 255 if v >= 128 else 0)
+    new_a = Image.composite(Image.new('L', im.size, 255), orig_a, a_ov)
+    im = Image.merge('RGBA', (r, g, b, new_a))
+    draw_centered_rgb(im, (14, 15, 38, 36), 'TOP' if lang == 'vi' else 'ACE',
+                      fill=(255, 242, 65), stroke_fill=(12, 32, 78), stroke_width=1,
+                      max_size=9, min_size=6, font_path=FONT_BLACK)
+    return im
+
+
+def make_stage_change_monsnow(reader: PackReader, idx_num: int, lang: str) -> Image.Image:
+    entry = f'StageClear/StageChangeMonSnow_0{idx_num}'
+    vis = load_i16_true_rgba(reader, 'FxStage', entry, 0)
+    # Wipe full Korean 2-line tip (126..402, 16..65) using clean dark-blue scanline sample at x=403!
+    px = vis.load()
+    for y in range(16, 66):
+        c = px[403, y]
+        for x in range(126, 402):
+            px[x, y] = c
+    tips = {
+        1: ('Ném bóng tuyết để lăn\ncầu tuyết hạ quái vật nhé~!', 'Throw snowballs to roll\nsnow boulders at monsters~!'),
+        2: ('Muốn lăn cầu tuyết hiệu quả?\nHãy tận dụng các ô đặc biệt bên dưới~', 'Want stronger snow boulders?\nUse the special tiles below~'),
+        3: ('Muốn ném bóng tuyết mạnh hơn?\nHãy nhặt các vật phẩm bên dưới~!', 'Want stronger snowball attacks?\nPick up the items below~!'),
+    }
+    vi_t, en_t = tips[idx_num]
+    draw_true_rgba_text(vis, (132, 19, 398, 63), vi_t if lang == 'vi' else en_t,
+                        fill=(255, 242, 72, 255), stroke_fill=(8, 22, 58, 245),
+                        stroke_width=2, max_size=13, min_size=9, font_path=FONT_BOLD)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_couple_match_back02(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', 'Lobby/CoupleMatch_Back_02')[0].copy()
+    for y in range(138, 205):
+        s_px = im.getpixel((102, y))[:3]
+        c = s_px if (s_px[0] > 215 and s_px[2] > 140) else (242, 92, 188)
+        fill_solid_keep_alpha(im, (94, y, 314, y + 1), c)
+    txt = ('Ra mắt vé Shop Cặp Đôi\ndành riêng cho các cặp đôi!'
+           if lang == 'vi' else 'Special Couple Shop Ticket\njust for couples is here!')
+    draw_centered_rgb(im, (98, 142, 310, 198), txt,
+                      fill=(112, 12, 68), stroke_fill=(255, 225, 242), stroke_width=1,
+                      max_size=12, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def make_couple_match_heart_btn(reader: PackReader, entry: str, text: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    for i in range(4):
+        y0 = i * 48
+        c = im.getpixel((16, y0 + 14))[:3]
+        y_end = (y0 + 29) if (entry.endswith('yes') and i == 3) else (y0 + 38)
+        fill_solid_keep_alpha(im, (9, y0 + 8, 49, y_end), c)
+        fg = (95, 95, 95) if i == 2 else (138, 18, 78)
+        draw_centered_rgb(im, (10, y0 + 9, 48, y_end), text,
+                          fill=fg, max_size=10, min_size=7, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_cashback_tooltip(reader: PackReader, lang: str):
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxStage', 'Lobby/Cashback_Event_ToolTip')]
+    lbl = 'SỰ KIỆN\nHOÀN XU\nĐANG MỞ' if lang == 'vi' else 'CASHBACK\nEVENT\nLIVE!'
+    im0 = imgs[0]
+    orig_a0 = im0.split()[3]
+    for i in range(7):  # Frame 7 is empty dither fade
+        y0 = i * 88 if (im0.height // 8) >= 87 else i * (im0.height // 8)
+        fh = im0.height // 8
+        y0 = i * fh
+        is_dim = (i >= 5)
+        ov = Image.new('RGBA', im0.size, (0, 0, 0, 0))
+        ImageDraw.Draw(ov).ellipse([12, y0 + 12, im0.width - 12, y0 + fh - 14],
+                                   fill=(188, 28, 18, 245 if not is_dim else 155),
+                                   outline=(255, 232, 85, 245 if not is_dim else 155), width=2)
+        m = Image.alpha_composite(im0.convert('RGBA'), ov)
+        r, g, b, _ = m.split()
+        im0 = Image.merge('RGBA', (r, g, b, orig_a0))
+        draw_centered_rgb(im0, (14, y0 + 14, im0.width - 14, y0 + fh - 16), lbl,
+                          fill=(255, 248, 120) if not is_dim else (205, 195, 155),
+                          stroke_fill=(68, 12, 0), stroke_width=1,
+                          max_size=10, min_size=7, font_path=FONT_CONDENSED)
+    imgs[0] = im0
+    return imgs
+
+
+def make_warrior_tooltip(reader: PackReader, lang: str):
+    imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxStage', 'Lobby/WarriorGlobalBar_Tip')]
+    lbl = 'CHIẾN BINH' if lang == 'vi' else 'WARRIOR'
+    for si in (0, 1):
+        im = imgs[si]
+        orig_a = im.split()[3]
+        n = 3 if si == 0 else 2
+        fh = im.height // n
+        for i in range(n):
+            if si == 0 and i == 2:
+                continue
+            y0 = i * fh
+            is_dim = (si == 1 or i == 1)
+            ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+            ImageDraw.Draw(ov).rounded_rectangle([24, y0 + 74, im.width - 24, y0 + 102],
+                                                 radius=6, fill=(14, 92, 182, 245 if not is_dim else 165),
+                                                 outline=(195, 242, 255, 245 if not is_dim else 165), width=1)
+            m = Image.alpha_composite(im.convert('RGBA'), ov)
+            r, g, b, _ = m.split()
+            im = Image.merge('RGBA', (r, g, b, orig_a))
+            draw_centered_rgb(im, (26, y0 + 75, im.width - 26, y0 + 101), lbl,
+                              fill=(255, 255, 255) if not is_dim else (195, 215, 235),
+                              stroke_fill=(8, 42, 98), stroke_width=1,
+                              max_size=11, min_size=8, font_path=FONT_CONDENSED)
+        imgs[si] = im
+    return imgs
+
+
+def make_shop_soldout_stamp(size, text: str, border_col, fg_col) -> Image.Image:
+    im = draw_tilted_stamp(size, text, angle=10, fg_col=(*fg_col, 255), border_col=(*border_col, 255),
+                           bg_col=(24, 16, 16, 195), max_size=11, stroke_width=1, double_box=False)
+    return im
+
+
+def make_camission_back(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'CAMission/Back')[0].copy()
+    px = im.load()
+    for y in range(30, 72):
+        for x in range(73, 236):
+            c = px[500 + ((x - 73) % 110), y][:3]
+            px[x, y] = (*c, px[x, y][3])
+    title = 'NHIỆM VỤ BOOM' if lang == 'vi' else 'BNB MISSION'
+    draw_centered_rgb(im, (78, 34, 258, 68), title,
+                      fill=(78, 38, 12), stroke_fill=(235, 195, 145), stroke_width=1,
+                      max_size=18, min_size=12, font_path=FONT_BLACK, align='left')
+    return im
+
+
+def make_camission_img_popup(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'CAMission/Img_PopUp')[0].copy()
+    fill_hgrad_from_col(im, (485, 74, 562, 91), 486)
+    draw_centered_rgb(im, (484, 73, 563, 92), 'Nhận quà' if lang == 'vi' else 'Claim',
+                      fill=(255, 255, 255), stroke_fill=(72, 68, 62), stroke_width=1,
+                      max_size=10, min_size=8, font_path=FONT_BOLD)
+    return im
+
+
+def make_camission_stamp(reader: PackReader, entry: str, lang: str):
+    lbl = 'HOÀN THÀNH' if lang == 'vi' else 'COMPLETE'
+    if entry == 'CAMission/Stamp_Completion':
+        return [draw_tilted_stamp((122, 73), lbl, 14, (235, 32, 24, 255), (218, 24, 18, 255), max_size=15)]
+    # Stamp_Completion_Effect has sub 0 (171x101 gold) and sub 1 (122x365 = 5x73 red)
+    s0 = draw_tilted_stamp((171, 101), lbl, 14, (255, 242, 95, 255), (255, 172, 18, 255), max_size=20)
+    s1 = Image.new('RGBA', (122, 365), (0, 0, 0, 0))
+    unit = draw_tilted_stamp((122, 73), lbl, 14, (235, 32, 24, 255), (218, 24, 18, 255), max_size=15)
+    for i in range(5):
+        s1.paste(unit, (0, i * 73))
+    return [s0, s1]
+
+
+def make_dtt_in_possession(reader: PackReader, lang: str) -> Image.Image:
+    lbl = 'ĐÃ SỞ HỮU' if lang == 'vi' else 'OWNED'
+    vis = draw_tilted_stamp((178, 75), lbl, 10, (215, 252, 255, 255), (52, 218, 255, 245),
+                            bg_col=(8, 72, 138, 195), max_size=15, stroke_width=2, double_box=False)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_escape_maze_escaped(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'Dialog/EscapeMazeEscaped')[0].copy()
+    orig_a = im.split()[3]
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([24, 92, 151, 128], radius=8, fill=(8, 86, 158, 238), outline=(145, 238, 255, 255), width=2)
+    merged = Image.alpha_composite(im.convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    im = Image.merge('RGBA', (r, g, b, orig_a))
+    lbl = 'THOÁT RỒI!!' if lang == 'vi' else 'ESCAPED!!'
+    draw_grad_text_rgb(im, (26, 94, 149, 126), lbl,
+                       (255, 252, 95), (255, 162, 16), (58, 16, 0),
+                       stroke_width=2, max_size=15, min_size=10)
+    return im
+
+
+def make_user_title_icon(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'Item/UserTitle')[0].copy()
+    fill_solid_keep_alpha(im, (5, 21, 24, 30), (248, 246, 228))
+    draw_centered_rgb(im, (3, 20, 26, 31), 'DH' if lang == 'vi' else 'TTL',
+                      fill=(92, 48, 8), max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    return im
+
+
+def make_partners_trophy(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    vis = load_i16_true_rgba(reader, 'fx', entry, 0)
+    is_vert = entry.endswith('02')
+    cells = [(0, i * 180) for i in range(2)] if is_vert else [(i * 103, 0) for i in range(4)]
+    top_t = 'BOOM' if lang == 'vi' else 'BNB'
+    bot_t = 'ĐỐI TÁC' if lang == 'vi' else 'PARTNER'
+    dr = ImageDraw.Draw(vis)
+    for cx0, cy0 in cells:
+        # Clean inner blue hologram globe over '크아 / 파트너스' (cx0+22..cx0+81, cy0+34..cy0+92)
+        dr.ellipse([cx0 + 21, cy0 + 32, cx0 + 82, cy0 + 93], fill=(48, 146, 245, 232), outline=(175, 232, 255, 245), width=2)
+        draw_true_rgba_text(vis, (cx0 + 23, cy0 + 38, cx0 + 80, cy0 + 68), top_t,
+                            fill=(255, 255, 255, 255), stroke_fill=(12, 58, 142, 245),
+                            stroke_width=2, max_size=16, min_size=10, font_path=FONT_BLACK)
+        draw_true_rgba_text(vis, (cx0 + 22, cy0 + 66, cx0 + 81, cy0 + 88), bot_t,
+                            fill=(225, 248, 255, 255), stroke_fill=(12, 58, 142, 245),
+                            stroke_width=1, max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    return encode_c1_from_true_rgba(vis)
+
+
+def make_gachapon_mileage_tooltip(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'Dialog/GachaponMileage_ToolTip')[0].copy()
+    fill_hgrad_from_col(im, (18, 11, 99, 50), 17)
+    txt = 'NHIỆM VỤ\nTHƯỞNG TÍCH LŨY\nXEM NGAY!' if lang == 'vi' else 'MILEAGE\nREWARD QUEST\nCHECK NOW!'
+    draw_centered_rgb(im, (13, 10, 103, 50), txt,
+                      fill=(116, 44, 0), max_size=9, min_size=7, font_path=FONT_BLACK)
+    return im
+
+
+def make_pcroom_square_tooltip(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'FxDesktop', 'LobbySquare/LeftSideUI_Img_PCRoomToolTip')[0].copy()
+    orig = im.copy()
+    px = im.load()
+    opx = orig.load()
+    # Clean 2D purple speech-bubble interior (x=24..145, y=28..82), preserving stars & streamers!
+    for y in range(28, 83):
+        ty = (y - 28) / 54.0
+        c_left = (int(220 - 42 * ty), int(156 - 56 * ty), 255)
+        c_right = (int(196 - 34 * ty), int(118 - 28 * ty), 254)
+        for x in range(24, 146):
+            r0, g0, b0, a0 = opx[x, y]
+            if a0 != 0:
+                continue
+            # Preserve top-left yellow star, top streamers, top-right yellow star & right pink ribbon
+            if x <= 33 and y <= 44 and r0 > 110 and g0 > 65 and b0 < 90:
+                continue
+            if x >= 122 and y <= 46 and r0 > 110 and g0 > 65 and b0 < 90:
+                continue
+            if y <= 31 and not (165 <= r0 <= 228 and 100 <= g0 <= 165 and b0 >= 245):
+                continue
+            if x >= 134 and 46 <= y <= 58 and r0 >= 210 and g0 <= 125:
+                continue
+            tx = (x - 24) / 121.0
+            px[x, y] = (
+                int(c_left[0] * (1 - tx) + c_right[0] * tx),
+                int(c_left[1] * (1 - tx) + c_right[1] * tx),
+                int(c_left[2] * (1 - tx) + c_right[2] * tx),
+                a0,
+            )
+    top_t = 'ƯU ĐÃI NET' if lang == 'vi' else 'PC PERKS'
+    bot_t = 'Có quà thưởng!' if lang == 'vi' else 'Rewards ready!'
+    draw_grad_text_rgb(im, (34, 33, 128, 57), top_t,
+                       (255, 240, 185), (255, 195, 110), (92, 0, 122),
+                       stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK)
+    draw_grad_text_rgb(im, (26, 58, 142, 79), bot_t,
+                       (220, 240, 255), (245, 175, 250), (54, 28, 108),
+                       stroke_width=2, max_size=11, min_size=8, font_path=FONT_BOLD)
+    return im
+
+
+def make_dtt_inv_btn(reader: PackReader, entry: str, label: str, x0: int, x1: int, donor_x: int,
+                     rows: int, active_fill, disabled_fill, max_size: int = 11) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', entry)[0].copy()
+    _, h = im.size
+    rh = h // rows
+    for r in range(rows):
+        ry = r * rh
+        fill_hgrad_from_col(im, (x0, ry + 3, x1, ry + rh - 3), donor_x)
+        col = disabled_fill if r == 2 else active_fill
+        draw_centered_rgb(im, (x0, ry + 2, x1, ry + rh - 2), label,
+                          fill=col, max_size=max_size, min_size=7, font_path=FONT_BOLD)
+    return im
+
+
+def make_dtt_btn_season_shop(reader: PackReader, lang: str) -> Image.Image:
+    im = reader.load_i16('kr', 'fx', 'DTT_seasonShop/Btn_SeasonShop')[0].copy()
+    top_lbl = 'ĐIỂM MÙA' if lang == 'vi' else 'SEASON PT'
+    bot_lbl = 'CỬA HÀNG MÙA' if lang == 'vi' else 'SEASON SHOP'
+    for r in range(5):
+        ry = r * 61
+        fill_hgrad_from_col(im, (18, ry + 6, 87, ry + 22), 18)
+        draw_centered_rgb(im, (18, ry + 7, 86, ry + 21), top_lbl,
+                          fill=(255, 208, 152), max_size=9, min_size=7, font_path=FONT_BOLD)
+        fill_hgrad_from_col(im, (13, ry + 26, 150, ry + 55), 12)
+        b_col = (152, 96, 58) if r == 2 else (172, 72, 24)
+        draw_centered_rgb(im, (13, ry + 26, 150, ry + 55), bot_lbl,
+                          fill=b_col, stroke_fill=(255, 232, 185), stroke_width=1,
+                          max_size=13, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def build_v8_additions(reader: PackReader, out_root: Path, lang: str):
+    """Generate all V8 zero-defect sprite additions (21 partial fixes + 95 unlocalized groups)."""
+    # --- PARTIAL FIXES (SPR-PART-004..021; 001..003 & 006 already run in Group A10/C) ---
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'Speaker/DlgSpeaker_main',
+                [make_cyan_header_dialog(reader, 'FxDesktop', 'Speaker/DlgSpeaker_main',
+                                         'LOA PHÁT THANH' if lang == 'vi' else 'MEGAPHONE',
+                                         wipe_box=(16, 12, 195, 62), sample_x=[145, 150, 155], title_pos=(22, 18), max_size=20)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'SandBox/DlgSandBox_Recommend_BTThumbnail11',
+                [make_bt_thumbnail11(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/CP_Result_2p',
+                [make_cp_result_2p(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'Quest/KBNB_Novice_2008_12_10_bt03',
+                [make_kbnb_novice_bt03(reader, lang)])
+    save_jpg(out_root, lang, 'FxContents', 'CAPass/CAPassHome_Back',
+             make_capass_home_back(reader, lang))
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'SandBox/DlgSandBox_RecommendPrepare',
+                [make_recommend_prepare(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'Quest/CoupleDays_Friend_PopUp',
+                [make_couple_days_friend_popup(reader, lang)])
+
+    # All 5 full-screen 0xC1 Guide overlays
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'UXMatching/CAJJang_GuideDlg_Img_BG',
+                [make_uxmatching_guide(reader, 'FxContents', 'UXMatching/CAJJang_GuideDlg_Img_BG', lang)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'UXMatching/GuideDlg_Img_BG',
+                [make_uxmatching_guide(reader, 'FxContents', 'UXMatching/GuideDlg_Img_BG', lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'UX/GuideDlg_Img_BG',
+                [make_ux_lobby_guide(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'LobbySquare/GuideDlg_Img_BG',
+                [make_lobbysquare_guide(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'CustomMap/Guide_Back',
+                [make_custommap_guide_back(reader, lang)])
+
+    # TakeCareOf Cat ExitPopups & Widgets
+    for tc_exit in ('TakeCareOfEvent/TakeCareOf_ExitPopup_LobbyBg_Cat',
+                    'TakeCareOfEvent/TakeCareOf_ExitPopup_ServerBg_Cat'):
+        save_v8_i16(reader, out_root, lang, 'FxDesktop', tc_exit,
+                    [make_takecareof_exit_cat(reader, tc_exit, lang)])
+    for tc_wid in ('TakeCareOfEvent/TakeCareOf_Widget_LobbyBg_Cat',
+                   'TakeCareOfEvent/TakeCareOf_Widget_PrepareBg_Cat'):
+        save_v8_i16(reader, out_root, lang, 'FxDesktop', tc_wid,
+                    [make_takecareof_widget_cat(reader, tc_wid, lang)])
+
+    # Shop Lucky Basket family (9 sprites) + MaridNotice + ProposeDay + ResultInfoBar + MMHelp + 12 IDDeco
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Shop/S_BtLuckyBasket',
+                [make_s_bt_lucky_basket(reader, lang)])
+    for idx_b in range(4):
+        save_v8_i16(reader, out_root, lang, 'FxStage', f'Shop/S_DlgBasketBg0{idx_b}',
+                    [make_basket_bg(reader, f'Shop/S_DlgBasketBg0{idx_b}', lang)])
+        save_v8_i16(reader, out_root, lang, 'FxStage', f'Shop/Alsong_S_DlgBasketBgEvent0{idx_b}',
+                    [make_basket_bg(reader, f'Shop/Alsong_S_DlgBasketBgEvent0{idx_b}', lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Shop/S_DlgMaridNotice',
+                [make_s_dlg_marid_notice(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'Couple/CC_DlgProposeDay',
+                [make_cc_dlg_propose_day(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/ResultInfoBar',
+                make_result_info_bar(reader, lang))
+    for mm_k in ('Production', 'Resolution', 'Synthesis'):
+        save_v8_i16(reader, out_root, lang, 'FxContents', f'MagicMarket/Dlg_MMHelp_{mm_k}',
+                    [make_mm_help(reader, mm_k, lang)])
+    for id_code in IDDECO_BADGE_MAP:
+        save_v8_i16(reader, out_root, lang, 'EmoTE', f'IDDeco/Shop_IDDeco_{id_code}',
+                    [make_shop_iddeco(reader, id_code, lang)])
+
+    # --- ALL 95 UNLOCALIZED SPRITE GROUPS ---
+    # 1. GlobalUI bars & tips
+    for g_ent, vi_l, en_l in (
+        ('GlobalUI/BingGoGlobalBar', 'BINGO VUI', 'FUN BINGO'),
+        ('GlobalUI/BingGoGlobalBar_ani', 'BINGO VUI', 'FUN BINGO'),
+        ('GlobalUI/CAPointGlobalBar', 'THƯỞNG XU', 'BONUS CASH'),
+        ('GlobalUI/CAPointGlobalBarAni', 'THƯỞNG XU', 'BONUS CASH'),
+        ('GlobalUI/LevelGlobalBar', 'TĂNG CẤP!', 'LEVEL UP!'),
+        ('GlobalUI/LevelGlobalBarAni', 'TĂNG CẤP!', 'LEVEL UP!'),
+    ):
+        save_v8_i16(reader, out_root, lang, 'FxDesktop', g_ent,
+                    [make_global_event_bar(reader, g_ent, vi_l if lang == 'vi' else en_l)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'GlobalUI/Glob_100WonShopTip',
+                [make_glob_100won_tip(reader, 'GlobalUI/Glob_100WonShopTip',
+                                      'MỞ TIỆM 100!' if lang == 'vi' else '100 SHOP OPEN!')])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'GlobalUI/Glob_100WonShopTipNew',
+                [make_glob_100won_tip(reader, 'GlobalUI/Glob_100WonShopTipNew',
+                                      'RA GÓI 100!' if lang == 'vi' else 'NEW 100 SET!')])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'OneClick/OneClick_ToolTop_Recommend_GameMode',
+                [make_oneclick_recommend_tip(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'FullMoon/FullMoonWishes_popup1',
+                [make_fullmoon_popup(reader, 'FullMoon/FullMoonWishes_popup1',
+                                     'HOÀN THÀNH!' if lang == 'vi' else 'FINAL CLEAR!')])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'FullMoon/FullMoonWishes_popup2',
+                [make_fullmoon_popup(reader, 'FullMoon/FullMoonWishes_popup2',
+                                     'NGƯỜI GIÚP ĐỠ' if lang == 'vi' else 'HELPERS')])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'MyInfo/MP_CachInvenCouponMark',
+                [make_small_pill_tag((24, 13), 'PHIẾU' if lang == 'vi' else 'CPN', (22, 98, 198), (145, 215, 255), max_size=7)])
+    for pt_ent in ('MyInfo/MP_Partnership_BTTooltip01', 'MyInfo/MP_Partnership_BTTooltip02'):
+        save_v8_i16(reader, out_root, lang, 'FxDesktop', pt_ent,
+                    [make_partnership_tooltip(reader, pt_ent, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'MyInfo/MoneyType_Lucci',
+                [make_money_type_lucci(reader, lang)])
+
+    # 2. MagicMarket / ItemCollection / UXMatching / IamWriggle / WeeklyLadder
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'MagicMarket/Img_Enterbg',
+                [make_cyan_header_dialog(reader, 'FxContents', 'MagicMarket/Img_Enterbg',
+                                         'NHẬP SỐ LƯỢNG' if lang == 'vi' else 'ENTER QUANTITY',
+                                         wipe_box=(16, 12, 210, 52), sample_x=250, title_pos=(22, 16), max_size=18)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'MagicMarket/Img_lack',
+                [make_mm_status_pill(reader, 'MagicMarket/Img_lack',
+                                     'Thiếu bột' if lang == 'vi' else 'Low Powder', (195, 218, 255))])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'MagicMarket/Img_possess',
+                [make_mm_status_pill(reader, 'MagicMarket/Img_possess',
+                                     'Đã có' if lang == 'vi' else 'Owned', (145, 228, 255))])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'ItemCollection/BT02',
+                [make_item_collection_bt02(reader, lang)])
+    for ic_bt in ('ItemCollection/BT_okay', 'ItemCollection/popup_BT'):
+        save_v8_i16(reader, out_root, lang, 'FxContents', ic_bt,
+                    [make_nrow_hgrad_btn(reader, 'FxContents', ic_bt,
+                                         'XÁC NHẬN' if lang == 'vi' else 'OK',
+                                         (10, 92), 8, pad_y=(4, 4), max_size=12, min_size=8,
+                                         styles=ORANGE_5ROW_STYLES, font_path=FONT_BLACK)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'ItemCollection/popup01',
+                [make_item_collection_popup01(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'UXMatching/Game_Ing',
+                [make_uxmatching_game_ing(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'UXMatching/Maching_Matching',
+                [make_uxmatching_matching(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxContents', 'IamWriggle/Giant_bt',
+                make_horiz_mode_card(reader, 'FxContents', 'IamWriggle/Giant_bt',
+                                     'SÂU NHỎ PHẢN KÍCH' if lang == 'vi' else 'WRIGGLE STRIKES', 7, (148, 22, 118)))
+    for wl_bt in ('WeeklyLadder/BT_WeeklyLadder01_Ani', 'WeeklyLadder/BT_WeeklyLadder02', 'WeeklyLadder/BT_WeeklyLadder02_Ani'):
+        save_v8_i16(reader, out_root, lang, 'FxContents', wl_bt,
+                    [make_weekly_ladder_btn(reader, wl_bt, lang)])
+    for wl_bg in ('WeeklyLadder/MP_BackCASnKorea_2P', 'WeeklyLadder/MP_BackLadderSn2'):
+        save_v8_i16(reader, out_root, lang, 'FxContents', wl_bg,
+                    [make_weekly_ladder_bg(reader, wl_bg, lang)])
+
+    # 3. HiddenCatch
+    save_v8_i16(reader, out_root, lang, 'FxHiddenCatch', 'HiddenCatch/HC_Complete',
+                [make_hc_complete(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxHiddenCatch', 'HiddenCatch/HC_mode_Icon_01',
+                make_hc_mode_icon01(reader, lang))
+    save_v8_i16(reader, out_root, lang, 'FxHiddenCatch', 'HiddenCatch/HC_GameStage_Type_icon',
+                [make_small_pill_tag((47, 16), 'GIẢI TRÍ' if lang == 'vi' else 'ARCADE', (14, 92, 152), (125, 225, 255), max_size=9)])
+    for hc_dir in ('HiddenCatch', 'Prepare_HC'):
+        for hc_idx, vi_m, en_m in (('00', 'CHẾ ĐỘ THƯỜNG', 'NORMAL MODE'),
+                                   ('01', 'CHẾ ĐỘ THI ĐẤU', 'VERSUS MODE'),
+                                   ('02', 'CHẾ ĐỘ CAO THỦ', 'EXPERT MODE')):
+            save_v8_i16(reader, out_root, lang, 'FxHiddenCatch', f'{hc_dir}/HC_mode_{hc_idx}',
+                        [make_hc_mode_plate(reader, f'{hc_dir}/HC_mode_{hc_idx}', vi_m if lang == 'vi' else en_m)])
+
+    # 4. FxMap Bonus & Prepare
+    save_v8_i16(reader, out_root, lang, 'FxMap', 'Bonus/Enemy', [make_bonus_enemy(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxMap', 'Bonus/Prepare', make_bonus_prepare(reader, lang))
+    save_v8_i16(reader, out_root, lang, 'FxMap', 'Prepare/SF_CharacterFullPower', [make_sf_full_power(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxMap', 'Prepare/SFL_tooltip',
+                make_sfl_tooltip(reader, 'Prepare/SFL_tooltip',
+                                 'THỬ THÁCH\nSIÊU ĐẶC BIỆT!' if lang == 'vi' else 'SUPER SPECIAL\nCHALLENGE!'))
+    save_v8_i16(reader, out_root, lang, 'FxMap', 'Prepare/SFL_tooltip_CharSel',
+                make_sfl_tooltip(reader, 'Prepare/SFL_tooltip_CharSel',
+                                 'TRỞ THÀNH\nHUYỀN THOẠI!' if lang == 'vi' else 'BECOME A\nLEGEND!'))
+    save_v8_i16(reader, out_root, lang, 'FxMap', 'Prepare/CAStageMonster_EBSLogo', [make_ebs_logo(reader, lang)])
+
+    # 5. FxStage Game & StageClear
+    for sfx, pfx in (('', ''), ('_1P', '1P '), ('_2P', '2P ')):
+        save_v8_i16(reader, out_root, lang, 'FxStage', f'Game/BT_RewChallenge{sfx}',
+                    [make_bt_rew(reader, f'Game/BT_RewChallenge{sfx}',
+                                 f'{pfx}THỬ HẠNG CAO' if lang == 'vi' else f'{pfx}RETRY HIGHER')])
+        save_v8_i16(reader, out_root, lang, 'FxStage', f'Game/BT_RewUpgrade{sfx}',
+                    [make_bt_rew(reader, f'Game/BT_RewUpgrade{sfx}',
+                                 f'{pfx}NÂNG CẤP CHÌA' if lang == 'vi' else f'{pfx}UPGRADE KEY')])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/player_op', [make_player_op(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/SnowImgHit02', [make_snow_hit02(reader, lang)])
+    for st_ent in STALKER_SPECS:
+        save_v8_i16(reader, out_root, lang, 'FxStage', st_ent, [make_stalker_burst(reader, st_ent, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/S_Attack', [make_s_attack(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/S_Warning', [make_s_warning(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/BigBattleHint', [make_big_battle_hint(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/EscapeMark',
+                [make_small_pill_tag((26, 13), 'THOÁT' if lang == 'vi' else 'EXIT', (12, 92, 178), (155, 232, 255), (255, 248, 120), max_size=7)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Game/ZzangMark', [make_zzang_mark(reader, lang)])
+    for ms_i in (1, 2, 3):
+        save_v8_i16(reader, out_root, lang, 'FxStage', f'StageClear/StageChangeMonSnow_0{ms_i}',
+                    [make_stage_change_monsnow(reader, ms_i, lang)])
+
+    # 6. FxStage Lobby & Shop stamps/icons
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/CoupleMatch_Back_02', [make_couple_match_back02(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/CoupleMatch_bt_no',
+                [make_couple_match_heart_btn(reader, 'Lobby/CoupleMatch_bt_no', 'Không' if lang == 'vi' else 'No')])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/CoupleMatch_bt_yes',
+                [make_couple_match_heart_btn(reader, 'Lobby/CoupleMatch_bt_yes', 'Có' if lang == 'vi' else 'Yes')])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/HC_MakeRoom_Bg',
+                [make_cyan_header_dialog(reader, 'FxStage', 'Lobby/HC_MakeRoom_Bg',
+                                         'TẠO PHÒNG' if lang == 'vi' else 'CREATE ROOM',
+                                         wipe_box=(16, 12, 190, 54), sample_x=240, title_pos=(24, 16), max_size=20)])
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/HC_Mode_bt02',
+                make_horiz_mode_card(reader, 'FxStage', 'Lobby/HC_Mode_bt02',
+                                     'CHẾ ĐỘ GIẢI TRÍ' if lang == 'vi' else 'ARCADE MODE', 6, (108, 12, 152)))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/Monster_bt01',
+                make_horiz_mode_card(reader, 'FxStage', 'Lobby/Monster_bt01',
+                                     'ĐẤU QUÁI VẬT' if lang == 'vi' else 'MONSTER MODE', 7, (152, 56, 0)))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/Normal_bt01',
+                make_horiz_mode_card(reader, 'FxStage', 'Lobby/Normal_bt01',
+                                     'CHẾ ĐỘ THƯỜNG' if lang == 'vi' else 'NORMAL MODE', 7, (32, 115, 0)))
+    for vcard_ent, vi_vc, en_vc in (
+        ('Lobby/Normal_bt02', 'CHẾ ĐỘ THƯỜNG', 'NORMAL MODE'),
+        ('Lobby/Battle_bt02', 'ĐỐI KHÁNG', 'BATTLE MODE'),
+    ):
+        vc_imgs = [im.copy() if im is not None else None for im in reader.load_i16('kr', 'FxStage', vcard_ent)]
+        for vc_im in vc_imgs:
+            if vc_im is None:
+                continue
+            w_vc, h_vc = vc_im.size
+            n_vc = h_vc // 182
+            for idx_vc in range(n_vc):
+                yv0 = idx_vc * 182
+                s_vc = vc_im.getpixel((14, yv0 + 20))[:3]
+                is_grn = s_vc[1] > s_vc[2] + 30
+                is_mag = s_vc[0] > 180 and s_vc[2] > 180
+                is_dis = (idx_vc == 2 and n_vc == 5)
+                fill_hgrad_from_col(vc_im, (12, yv0 + 10, w_vc - 12, yv0 + 46), 14)
+                fg = (140, 196, 236) if is_dis else (255, 255, 255)
+                st = (35, 108, 168) if is_dis else ((32, 115, 0) if is_grn else ((128, 12, 118) if is_mag else (12, 72, 148)))
+                draw_centered_rgb(vc_im, (10, yv0 + 9, w_vc - 10, yv0 + 41), vi_vc if lang == 'vi' else en_vc,
+                                  fill=fg, stroke_fill=st, stroke_width=2 if not is_dis else 1,
+                                  max_size=13, min_size=9, font_path=FONT_BLACK)
+        save_v8_i16(reader, out_root, lang, 'FxStage', vcard_ent, vc_imgs)
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/SuperF2_bt',
+                make_horiz_mode_card(reader, 'FxStage', 'Lobby/SuperF2_bt',
+                                     'SIÊU VÕ SĨ 2' if lang == 'vi' else 'SUPER FIGHTER 2', 7, (152, 52, 0)))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/Zzolman_bt',
+                make_horiz_mode_card(reader, 'FxStage', 'Lobby/Zzolman_bt',
+                                     'LÍNH NHỎ ĐI CHƠI' if lang == 'vi' else "ZZOLMAN'S OUT", 7, (148, 82, 0)))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/Popcade_bt',
+                make_horiz_mode_card(reader, 'FxStage', 'Lobby/Popcade_bt',
+                                     'POPCADE', 7, (148, 82, 0)))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/Cashback_Event_ToolTip', make_cashback_tooltip(reader, lang))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Lobby/WarriorGlobalBar_Tip', make_warrior_tooltip(reader, lang))
+
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Shop/S_ItemSoldOut',
+                [make_shop_soldout_stamp((57, 30), 'HẾT HÀNG' if lang == 'vi' else 'SOLD OUT', (232, 68, 18), (255, 196, 48))])
+    hurry_im = Image.new('RGBA', (59, 60), (0, 0, 0, 0))
+    hurry_lbl = 'SẮP HẾT' if lang == 'vi' else 'LOW STOCK'
+    hurry_im.paste(make_shop_soldout_stamp((59, 30), hurry_lbl, (72, 224, 92), (255, 152, 28)), (0, 0))
+    hurry_im.paste(make_shop_soldout_stamp((59, 30), hurry_lbl, (238, 48, 42), (255, 242, 68)), (0, 30))
+    save_v8_i16(reader, out_root, lang, 'FxStage', 'Shop/S_ItemHurrySoldOut', [hurry_im])
+    for s_ico, vi_i, en_i, bg_i in (
+        ('Shop/S_IcoImpend', 'SẮP HẾT', 'LOW', (198, 52, 28)),
+        ('Shop/S_IcoLimit', 'GIỚI HẠN', 'LIMIT', (24, 108, 198)),
+        ('Shop/S_IcoLimit2', 'MUA GH', 'MAX BUY', (128, 52, 188)),
+        ('Shop/S_IcoLottery', 'QUAY SỐ', 'LOTTO', (188, 112, 18)),
+    ):
+        w_i, h_i = reader.load_i16('kr', 'FxStage', s_ico)[0].size
+        save_v8_i16(reader, out_root, lang, 'FxStage', s_ico,
+                    [make_small_pill_tag((w_i, h_i), vi_i if lang == 'vi' else en_i, bg_i, (225, 242, 255), max_size=8)])
+
+    # 7. fx Pack: CAMission, DTT, Fishing, Dialog, GreenPC, Item, Partners
+    save_v8_i16(reader, out_root, lang, 'fx', 'CAMission/Back', [make_camission_back(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'CAMission/Img_PopUp', [make_camission_img_popup(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'CAMission/Stamp_Completion',
+                make_camission_stamp(reader, 'CAMission/Stamp_Completion', lang))
+    save_v8_i16(reader, out_root, lang, 'fx', 'CAMission/Stamp_Completion_Effect',
+                make_camission_stamp(reader, 'CAMission/Stamp_Completion_Effect', lang))
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_ImgLimited',
+                [make_small_pill_tag((45, 13), 'GIỚI HẠN' if lang == 'vi' else 'LIMITED', (24, 98, 188), (165, 228, 255), max_size=8)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_ImgPointRewardComplet',
+                [make_small_pill_tag((63, 19), 'ĐÃ NHẬN' if lang == 'vi' else 'CLAIMED', (88, 18, 18), (228, 52, 42), (255, 185, 95), max_size=9)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT_seasonShop/List_InPossession', [make_dtt_in_possession(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'FishingObjects/FishingToolBoxBuy',
+                [make_nrow_hgrad_btn(reader, 'fx', 'FishingObjects/FishingToolBoxBuy',
+                                     'MUA' if lang == 'vi' else 'BUY',
+                                     (8, 102), 6, pad_y=(5, 5), max_size=13, min_size=9)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'Dialog/2PW_Bgimg02',
+                [make_cyan_header_dialog(reader, 'fx', 'Dialog/2PW_Bgimg02',
+                                         'ĐỔI MẬT KHẨU CẤP 2' if lang == 'vi' else 'CHANGE 2ND PIN',
+                                         wipe_box=(16, 14, 250, 56), sample_x=310, title_pos=(24, 17), max_size=19)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'Dialog/2PW_Bgimg05',
+                [make_cyan_header_dialog(reader, 'fx', 'Dialog/2PW_Bgimg05',
+                                         'ĐỒNG Ý DÙNG THÔNG TIN' if lang == 'vi' else 'PRIVACY CONSENT',
+                                         wipe_box=(16, 14, 415, 56), sample_x=430, title_pos=(24, 17), max_size=19)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'Dialog/2PW_TapQna',
+                [make_nrow_hgrad_btn(reader, 'fx', 'Dialog/2PW_TapQna',
+                                     'HỎI/ĐÁP' if lang == 'vi' else 'Q&A',
+                                     (6, 76), 5, pad_y=(3, 2), max_size=11, min_size=8)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'Dialog/EscapeMazeEscaped', [make_escape_maze_escaped(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'GreenPC/GreenPC_BT01',
+                [make_nrow_hgrad_btn(reader, 'fx', 'GreenPC/GreenPC_BT01',
+                                     'TẠO ID EMAIL' if lang == 'vi' else 'CREATE EMAIL ID',
+                                     (8, 141), 6, pad_y=(5, 5), max_size=12, min_size=8)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'GreenPC/GreenPC_BT03',
+                [make_nrow_hgrad_btn(reader, 'fx', 'GreenPC/GreenPC_BT03',
+                                     'ĐÓNG' if lang == 'vi' else 'CLOSE',
+                                     (8, 141), 6, pad_y=(5, 5), max_size=13, min_size=9)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'Item/UserTitle', [make_user_title_icon(reader, lang)])
+    for pt_tr in ('Partners/PartnersTrophy_Object', 'Partners/PartnersTrophy_Object02'):
+        save_v8_i16(reader, out_root, lang, 'fx', pt_tr, [make_partners_trophy(reader, pt_tr, lang)])
+
+    # 8. Inverted-Alpha UI Tooltips & DTT Buttons (preserve original inverted alpha stream byte-for-byte!)
+    save_v8_i16(reader, out_root, lang, 'fx', 'Dialog/GachaponMileage_ToolTip',
+                [make_gachapon_mileage_tooltip(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'FxDesktop', 'LobbySquare/LeftSideUI_Img_PCRoomToolTip',
+                [make_pcroom_square_tooltip(reader, lang)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_BtBuyShop',
+                [make_dtt_inv_btn(reader, 'DTT/DTT_BtBuyShop',
+                                  'MUA NGAY' if lang == 'vi' else 'BUY NOW',
+                                  8, 82, 7, 5, (158, 56, 24), (112, 72, 46), max_size=11)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_BtNoticeOk',
+                [make_dtt_inv_btn(reader, 'DTT/DTT_BtNoticeOk',
+                                  'ĐỒNG Ý' if lang == 'vi' else 'OK',
+                                  8, 82, 10, 5, (22, 59, 165), (62, 74, 115), max_size=11)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_BtPointReward',
+                [make_dtt_inv_btn(reader, 'DTT/DTT_BtPointReward',
+                                  'NHẬN QUÀ' if lang == 'vi' else 'CLAIM',
+                                  6, 63, 6, 5, (7, 92, 122), (18, 72, 82), max_size=10)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_BtRefreshHigh',
+                [make_dtt_inv_btn(reader, 'DTT/DTT_BtRefreshHigh',
+                                  'LÀM MỚI' if lang == 'vi' else 'REFRESH',
+                                  33, 96, 32, 5, (72, 24, 145), (76, 66, 104), max_size=10)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_BtRefreshLower',
+                [make_dtt_inv_btn(reader, 'DTT/DTT_BtRefreshLower',
+                                  'LÀM MỚI' if lang == 'vi' else 'REFRESH',
+                                  33, 96, 32, 5, (22, 55, 158), (62, 74, 115), max_size=10)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_LockHelpBtn',
+                [make_dtt_inv_btn(reader, 'DTT/DTT_LockHelpBtn',
+                                  'Khóa là gì?' if lang == 'vi' else 'What is Lock?',
+                                  26, 112, 26, 5, (145, 226, 255), (85, 130, 175), max_size=10)])
+    save_v8_i16(reader, out_root, lang, 'fx', 'DTT_seasonShop/Btn_SeasonShop',
+                [make_dtt_btn_season_shop(reader, lang)])
 
 
 def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, vn_root: Path = None,
@@ -2607,16 +4641,16 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_OriginalMap',
                                            'MAP GỐC' if lang == 'vi' else 'ORIGINAL MAP',
                                            (8, 116), 6, pad_y=(5, 5), max_size=12, min_size=8)])
-        chk_styles = [((14, 46, 112), None, 0)] * 4
+        chk_styles = [((255, 255, 255), (10, 62, 138), 1)] * 4
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ViewBrick_on',
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_ViewBrick_on',
                                            'XEM KHỐI' if lang == 'vi' else 'BRICKS',
-                                           (21, 77), 20, pad_y=(3, 3), max_size=9, min_size=7,
+                                           (22, 78), 78, pad_y=(3, 3), max_size=9, min_size=7,
                                            styles=chk_styles, font_path=FONT_CONDENSED)])
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ViewPoint_On',
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_ViewPoint_On',
                                            'TỌA ĐỘ' if lang == 'vi' else 'COORDS',
-                                           (21, 77), 20, pad_y=(3, 3), max_size=9, min_size=7,
+                                           (22, 78), 78, pad_y=(3, 3), max_size=9, min_size=7,
                                            styles=chk_styles, font_path=FONT_CONDENSED)])
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_Guide', [make_btn_guide(reader, lang)])
         save_i16_imgs(out_root, lang, 'FxContents', 'SandBox/PRE_Bt_Setupmap',
@@ -2716,6 +4750,9 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                       [make_transparent_badge_txt((83, 27), 'ĐANG TẢI' if lang == 'vi' else 'UPLOADING')])
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Txt_confirm',
                       [make_transparent_badge_txt((64, 28), 'ĐANG XÉT' if lang == 'vi' else 'CHECKING')])
+
+        # --- GROUP D & E: V8 Zero-Defect Additions ---
+        build_v8_additions(reader, out_root, lang)
 
     # --- Language-specific backgrounds ---
     # VI: Lobby/CAStage*, LoginStage/CAStage (Prepare/CAStage VI uses verified-clean vn-116!)

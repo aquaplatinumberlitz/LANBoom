@@ -26,6 +26,7 @@ fn templates() -> Templates {
         ),
         room_title_identities: Arc::default(),
         auto_identity_string: false,
+        lobby_type_square_ui: false,
         header: [0; HEADER_LEN],
         netinfo_header: [0; HEADER_LEN],
         flags_header: [0; HEADER_LEN],
@@ -124,6 +125,12 @@ fn one_or_two_db_principals_follow_native_reply_sequence_into_the_same_owned_cha
                             .unwrap(),
                         u64::from(*echo),
                     );
+                    let projected_sn =
+                        kr_wire::kr00967::read_auth_row_nexon_sn(&auth.payload, start).unwrap();
+                    assert!(projected_sn > 0, "nexon_sn must be non-zero");
+                    if !guest {
+                        assert_eq!(projected_sn, u64::try_from(player.account_id).unwrap());
+                    }
                     start += 98 + n + tag_length;
                 }
                 assert_eq!(auth.payload.len() - start, 19);
@@ -385,5 +392,34 @@ fn idle_socket_uses_owner_lifetime_but_partial_frame_keeps_its_read_deadline() {
             .unwrap();
         assert_eq!(failure.to_string(), "native read deadline");
         assert_eq!(sequence, 40);
+    });
+}
+
+#[test]
+fn square_ui_lobby_type_emits_channel_list_14_before_channel_17() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let (temp, _, _) = Temp::new();
+    rt().block_on(async {
+        let worker = worker(&temp).await;
+        let mut session = LocalSession::new(worker.client(), 1).unwrap();
+        let rows = session
+            .login(&login(&["Alice", "Bob"]), 60, None)
+            .await
+            .unwrap();
+        session.redirected(1).unwrap();
+        let mut tmpl = templates();
+        tmpl.lobby_type_square_ui = true;
+        let mut driver = Driver::new(session, tmpl).unwrap();
+        let mut lane = Lane::channel(2).unwrap();
+        let (mut writer, mut peer) = tokio::io::duplex(8192);
+        driver
+            .packet(&mut lane, input(6, channel(&rows)), &mut writer, 60, None)
+            .await
+            .unwrap();
+        let mut sequence = 43;
+        assert_eq!(receive(&mut peer, &mut sequence).await.opcode, 14);
+        assert_eq!(receive(&mut peer, &mut sequence).await.opcode, 17);
+        driver.finish().await.unwrap();
+        worker.shutdown().await.unwrap();
     });
 }

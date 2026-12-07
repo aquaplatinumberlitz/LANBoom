@@ -31,10 +31,12 @@ pub mod f4_shop_mypage_state;
 pub mod f5_choco_bridge;
 pub mod f5_choco_router;
 pub mod f6_event_dispatcher;
+pub mod f6_live_events;
 pub mod f6_policy;
 pub mod f6_runtime;
 pub mod f7_custom_map_sync;
 mod four_results;
+pub mod hidden_catch;
 pub mod ingame_tls;
 mod item_scope;
 mod life;
@@ -51,6 +53,7 @@ mod peer_routes;
 mod pickups;
 pub mod platform;
 mod player_template;
+pub mod plaza_fishing;
 pub mod public_launcher;
 pub mod room;
 mod room_io;
@@ -636,7 +639,7 @@ fn load_lobby(
             }
             (own_header, raw)
         };
-        if payload.len() != size {
+        if payload.len() != size && !(alias == "ready" && payload.len() == 35) {
             return Err(io::Error::other("lobby body size mismatch"));
         }
         packets.insert(

@@ -5,7 +5,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from l10n_949x_patch import HERE, WANT, apply_checked, vi_login_dialog
+from l10n_949x_patch import (COMMON_CODE_PATCHES, EXTRA_EXE_LITERALS, GUILD_LEVEL_FMT_PATCH,
+                             HERE, WANT, apply_checked, literal_blob, vi_login_dialog)
 
 
 class LoginDialogTests(unittest.TestCase):
@@ -45,6 +46,14 @@ class LoginDialogTests(unittest.TestCase):
             '"happy-login-ca.nexon.com"',
         ):
             self.assertIn(token, source)
+
+    def test_extra_exe_literals_and_guild_level_format_patch_are_pinned(self):
+        self.assertEqual(len(EXTRA_EXE_LITERALS), 8)
+        self.assertEqual(sum(len(lit['refs']) for lit in EXTRA_EXE_LITERALS), 12)
+        self.assertEqual(GUILD_LEVEL_FMT_PATCH, (0x10D9D10, 0x1786FE0, 0x1786CC4))
+        self.assertEqual(len(COMMON_CODE_PATCHES), 6)
+        for va, old_hex, new_hex, _ in COMMON_CODE_PATCHES:
+            self.assertEqual(len(bytes.fromhex(old_hex)), len(bytes.fromhex(new_hex)), hex(va))
 
 
 if __name__ == '__main__':

@@ -74,13 +74,59 @@ def call_stub(stub_va, target, sub):
     return b'\xe8' + struct.pack('<i', target - (stub_va + 5)) + bytes((0x83, 0xE8, sub, 0xC3))
 
 
+# Chuỗi ngắn (<4 ký tự CP949) trong .rdata bị l10n_extract.py bỏ qua do ngưỡng >=3 âm tiết Hàn liên tiếp,
+# đã xác minh từng lệnh x86 tham chiếu tại CA-r2-stage-social-cmp.exe / kr-full.exe (p504/p505).
+EXTRA_EXE_LITERALS = (
+    {'id': 'exe:kr-full.exe:0x15398ec', 'va': '0x16f3aec', 'ko': '제작자', 'ko_cp949_len': 6,
+     'refs': [{'operand': '0x5b6c5a'}]},
+    {'id': 'exe:kr-full.exe:0x155cecc', 'va': '0x17170cc', 'ko': '수락', 'ko_cp949_len': 4,
+     'refs': [{'operand': '0x82ee10'}, {'operand': '0xda4351'}]},
+    {'id': 'exe:kr-full.exe:0x155cee4', 'va': '0x17170e4', 'ko': '거절', 'ko_cp949_len': 4,
+     'refs': [{'operand': '0x82f26c'}, {'operand': '0xda477e'}]},
+    {'id': 'exe:kr-full.exe:0x155e5b8', 'va': '0x17187b8', 'ko': '펫', 'ko_cp949_len': 2,
+     'refs': [{'operand': '0x86705b'}]},
+    {'id': 'exe:kr-full.exe:0x15781c0', 'va': '0x17323c0', 'ko': '%d팀', 'ko_cp949_len': 4,
+     'refs': [{'operand': '0x997ef8'}, {'operand': '0x99820d'}]},
+    {'id': 'exe:kr-full.exe:0x15781c8', 'va': '0x17323c8', 'ko': '%d명', 'ko_cp949_len': 4,
+     'refs': [{'operand': '0x997fe0'}, {'operand': '0x99852a'}]},
+    {'id': 'exe:kr-full.exe:0x1581efc', 'va': '0x173c0fc', 'ko': '없음', 'ko_cp949_len': 4,
+     'refs': [{'operand': '0xa8f04c'}]},
+    {'id': 'exe:kr-full.exe:0x15824f8', 'va': '0x173c6f8', 'ko': ' x %d(일)', 'ko_cp949_len': 9,
+     'refs': [{'operand': '0xac638a'}]},
+)
+# Hộp Thông tin hội (0x10d9d0f) dùng "%d%s %s" (0x1786fe0 -> "1Cấp +"); trỏ sang "%d %s%s" (0x1786cc4 -> "1 Cấp+")
+# cùng thứ tự đối số (int, const char*, const char*) như 0x10d1dad cho bản vi/en.
+GUILD_LEVEL_FMT_PATCH = (0x10D9D10, 0x1786FE0, 0x1786CC4)
+
+# Sửa lỗi to_lower(std::string) tại 0x149aaf0 (bỏ qua cặp 2 byte DBCS/949x lead >= 0x81 thay vì gọi tolower từng byte
+# làm hỏng trail byte 0x41..0x5A của tiếng Việt như ạ/ả/ứ), đồng thời giữ nguyên chữ hoa đầu câu cho 5 trường mô tả
+# hiển thị CustomMap (DetailDesc/Desc tại 0x481621..0x481acd bằng copy-ctor std::string 0x4472e0) ở bản vi/en.
+COMMON_CODE_PATCHES = (
+    (0x149AB19,
+     '2bee0f1f440000837f140f8bcf76028b0f8b471003c13bf074120fbe0650e87fdf0d0083c40488042e46ebdb',
+     '2bee8b471003c63bf073210fb60e4681f981000000720346ebed8d51bf83fa1a73e580c120884c2effebdc90',
+     'DBCS/949x-safe ASCII to_lower loop in 0x149aaf0'),
+    (0x481621, '8d559052e8c694010183c408', '8d4d90e8b75cfcff90909090',
+     'Preserve case on CustomMap Tile DetailDesc'),
+    (0x48173A, '8d4d9051e8ad93010183c408', '8d4d90e89e5bfcff90909090',
+     'Preserve case on CustomMap Item DetailDesc'),
+    (0x481848, '8d459050e89f92010183c408', '8d4d90e8905afcff90909090',
+     'Preserve case on CustomMap SpecialBlock DetailDesc'),
+    (0x481961, '8d559052e88691010183c408', '8d4d90e87759fcff90909090',
+     'Preserve case on CustomMap Monster DetailDesc'),
+    (0x481ACD, '8d8570ffffff50e81790010183c408', '8d8d70ffffffe80858fcff90909090',
+     'Preserve case on CustomMap TemplateMap Desc'),
+)
+
+
 def literal_blob(base_va, catalog, lang):
     """Chuỗi cứng của exe theo ngôn ngữ dựng: trả (bytes, [(operand_va, old_va, new_va)], báo cáo)."""
     import csv
     table = json.loads((HERE / 'l10n_949x_exe_literals.json').read_text())
     rows = {r['id']: r for r in csv.DictReader(catalog.open(encoding='utf-8', newline=''))}
+    all_literals = list(table['literals']) + [lit for lit in EXTRA_EXE_LITERALS if lit['id'] in rows]
     blob, patches, report = bytearray(), [], []
-    for lit in table['literals']:
+    for lit in all_literals:
         row = rows[lit['id']]
         text = row[lang] if lang == 'vi' and row.get('vi_status') in ('translated', 'reused') else (
             row['en'] if lang == 'en' and row.get('en_status') not in ('', 'missing') and row['en'] else '')
@@ -92,6 +138,8 @@ def literal_blob(base_va, catalog, lang):
         for ref in lit['refs']:
             patches.append((int(ref['operand'], 16), int(lit['va'], 16), new_va))
         report.append({'id': lit['id'], 'bytes': len(data) - 1, 'ko_bytes': lit['ko_cp949_len'], 'refs': len(lit['refs'])})
+    if lang in ('vi', 'en'):
+        patches.append(GUILD_LEVEL_FMT_PATCH)
     return bytes(blob), patches, report
 
 
@@ -187,7 +235,9 @@ def build(src, out, lang=None, catalog=None, trace=False, vi_layout=True):
             raise SystemExit('operand %#x không trỏ chuỗi %#x' % (operand, old))
         struct.pack_into('<I', image, off, new)
     apply_checked(image, lambda addr: pe.get_offset_from_rva(addr - base), login_dialog)
-    layout = VI_LAYOUT if lang == 'vi' and vi_layout else []
+    layout = list(COMMON_CODE_PATCHES if lang in ('vi', 'en') else ()) + (
+        list(VI_LAYOUT) if lang == 'vi' and vi_layout else []
+    )
     for va, old, new, _ in layout:
         off = pe.get_offset_from_rva(va - base)
         if image[off:off + len(old) // 2].hex() != old:

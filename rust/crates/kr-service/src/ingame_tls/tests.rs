@@ -32,6 +32,7 @@ fn templates() -> Templates {
         ),
         room_title_identities: Arc::default(),
         auto_identity_string: false,
+        lobby_type_square_ui: false,
         header: [0; 37],
         netinfo_header: [0; 37],
         flags_header: [0; 37],
@@ -1232,6 +1233,7 @@ fn resources(client: Client) -> Arc<Resources> {
         client,
         templates: templates(),
         hello: vec![0; 15],
+        wda_channel_hello: None,
         wcp: vec![1; 15],
         ports: vec![3838, 3938],
         bytes: Mutex::new(prelogin::TrafficBudget::new(

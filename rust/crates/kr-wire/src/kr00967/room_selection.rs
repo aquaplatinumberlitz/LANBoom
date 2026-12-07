@@ -18,10 +18,10 @@ pub struct JoinSelection {
     pub room_id: u32,
 }
 
-/// Modes from the P465 solo scope. Tutorial additionally needs a solo
-/// map game type; the server must apply its explicit map policy.
+/// Modes from the P465 + Wave 3B/4 solo scope (`AIBattleSeason2` `33`, `HiddenCatch` `28/29/31`).
+/// Tutorial additionally needs a solo map game type; the server must apply its explicit map policy.
 pub const fn is_solo_start_room_mode(mode: u8) -> bool {
-    matches!(mode, 14 | 15 | 16 | 19 | 22 | 32)
+    matches!(mode, 14 | 15 | 16 | 19 | 22 | 28 | 29 | 31 | 32 | 33)
 }
 
 pub const fn is_solo_game_type(game_type: u16) -> bool {
@@ -135,8 +135,36 @@ pub const SUPERFIGHTER_START121_EXTRA_LEN: usize = 11;
 pub const SUPERFIGHTER_START121_DEFAULT_EXTRA: [u8; SUPERFIGHTER_START121_EXTRA_LEN] =
     [0x80, 0x38, 0x01, 0x00, 0, 0, 0, 0, 0, 0, 0];
 
+/// `Start121` (`0xDC88B1` / `0x6E842B`) reads `u8 has_stage` (plus `u8 stage` when non-zero)
+/// when `room_mode == 16` (`AIBattle` Season 1). `room_mode == 33` (`AIBattleSeason2`) reads `0` extra bytes.
+pub const AIBATTLE_S1_START121_DEFAULT_EXTRA: [u8; 1] = [0x00];
+
 pub fn is_superfighter_start121_mode(mode: u8) -> bool {
     matches!(mode, 18 | 21 | 25 | 26 | 39)
+}
+
+pub fn start121_mode_extra_len(mode: u8, after_base_rows: &[u8]) -> Option<usize> {
+    if is_superfighter_start121_mode(mode) {
+        (after_base_rows.len() >= SUPERFIGHTER_START121_EXTRA_LEN)
+            .then_some(SUPERFIGHTER_START121_EXTRA_LEN)
+    } else if mode == 16 {
+        match after_base_rows.first().copied()? {
+            0 => Some(1),
+            _ => (after_base_rows.len() >= 2).then_some(2),
+        }
+    } else {
+        Some(0)
+    }
+}
+
+fn default_start121_extra_for_mode(mode: u8) -> &'static [u8] {
+    if is_superfighter_start121_mode(mode) {
+        &SUPERFIGHTER_START121_DEFAULT_EXTRA
+    } else if mode == 16 {
+        &AIBATTLE_S1_START121_DEFAULT_EXTRA
+    } else {
+        &[]
+    }
 }
 
 pub fn start121_room_mode(body: &[u8], mode: u8) -> io::Result<Vec<u8>> {
@@ -158,20 +186,23 @@ pub fn start121_room_mode(body: &[u8], mode: u8) -> io::Result<Vec<u8>> {
     if base_rows > stream.len() {
         return Err(io::Error::other("unsupported Start map/profile layout"));
     }
-    let had_sf = is_superfighter_start121_mode(stream[roomtype]);
-    let want_sf = is_superfighter_start121_mode(mode);
-    stream[roomtype] = mode;
-    if !had_sf && want_sf {
-        stream.splice(base_rows..base_rows, SUPERFIGHTER_START121_DEFAULT_EXTRA);
-    } else if had_sf && !want_sf {
-        let extra_end = base_rows
-            .checked_add(SUPERFIGHTER_START121_EXTRA_LEN)
-            .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
-        if extra_end > stream.len() {
-            return Err(io::Error::other("unsupported Start map/profile layout"));
-        }
-        stream.drain(base_rows..extra_end);
+    let prior_extra = start121_mode_extra_len(stream[roomtype], &stream[base_rows..])
+        .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
+    let extra_end = base_rows
+        .checked_add(prior_extra)
+        .ok_or_else(|| io::Error::other("unsupported Start map/profile layout"))?;
+    if extra_end > stream.len() {
+        return Err(io::Error::other("unsupported Start map/profile layout"));
     }
+    stream[roomtype] = mode;
+    if super::hidden_catch::is_hidden_catch_room_mode(mode) {
+        let idx_pos = 32 + map.name.len();
+        stream[idx_pos..idx_pos + 4].copy_from_slice(&0u32.to_le_bytes());
+    }
+    stream.splice(
+        base_rows..extra_end,
+        default_start121_extra_for_mode(mode).iter().copied(),
+    );
     let inner_len = u32::try_from(stream.len() - 5)
         .map_err(|_| io::Error::other("unsupported Start map/profile layout"))?;
     stream[1..5].copy_from_slice(&inner_len.to_le_bytes());
@@ -416,5 +447,22 @@ mod tests {
             }
         );
         assert_eq!(pw, b"pass");
+    }
+
+    #[test]
+    fn aibattle_s1_vs_s2_and_hiddencatch_start121_modes_roundtrip_cleanly() {
+        let body = start_body(b"Fm_AIBtlForest24", 0);
+        let s1 = start121_room_mode(&body, 16).unwrap();
+        let s2 = start121_room_mode(&s1, 33).unwrap();
+        let hc = start121_room_mode(&s2, 31).unwrap();
+        let orig_size = uint(&body[1..5], Width::U32).unwrap() as usize;
+        assert_eq!(uint(&s1[1..5], Width::U32).unwrap() as usize, orig_size + 1);
+        assert_eq!(uint(&s2[1..5], Width::U32).unwrap() as usize, orig_size);
+        assert_eq!(uint(&hc[1..5], Width::U32).unwrap() as usize, orig_size);
+        assert_eq!(start121_room_mode(&s1, 0).unwrap(), body);
+        assert!(is_solo_start_room_mode(33));
+        assert!(is_solo_start_room_mode(31));
+        assert!(is_solo_start_room_mode(28));
+        assert!(is_solo_start_room_mode(29));
     }
 }

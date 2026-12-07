@@ -254,13 +254,15 @@ pub fn create81(mut body: &[u8]) -> io::Result<Create81> {
         return Err(io::Error::other("create81 title or carrier size"));
     }
     let room_mode = uint(&body[..4], Width::U32)? as u32;
-    // Lobby Practice (`LUYỆN TẬP`, `0x9900F0`) sends `room_mode == 15` with an empty title.
-    if title.is_empty() && room_mode != 15 {
+    // Lobby Practice (`LUYỆN TẬP`, `0x9900F0` / `0x774F50`) and HiddenCatch / AIBattleSeason2
+    // dialogs can submit an empty room title while keeping `room_mode == 0` strict.
+    if title.is_empty() && !matches!(room_mode, 15 | 28 | 29 | 31 | 33) {
         return Err(io::Error::other("create81 title or carrier size"));
     }
     let team_selector = match uint(&body[4..8], Width::U32)? {
         0 => RoomTeamSelector::Free,
         1 => RoomTeamSelector::Manner,
+        2 | 3 if matches!(room_mode, 28 | 29 | 31) => RoomTeamSelector::Free,
         _ => return Err(io::Error::other("unsupported fixed room selector")),
     };
     for field in body[8..48].as_chunks::<4>().0 {
@@ -519,11 +521,8 @@ fn start_layout(body: &[u8]) -> io::Result<StartLayout> {
         return Err(error());
     }
     let roomtype = stream[36 + name_size];
-    let extra = if super::room_selection::is_superfighter_start121_mode(roomtype) {
-        super::room_selection::SUPERFIGHTER_START121_EXTRA_LEN
-    } else {
-        0
-    };
+    let extra = super::room_selection::start121_mode_extra_len(roomtype, &stream[base_rows..])
+        .ok_or_else(error)?;
     let rows = base_rows + extra;
     let count_offset = base_rows - 5;
     let count = usize::from(stream[count_offset]);

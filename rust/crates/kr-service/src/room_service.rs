@@ -108,6 +108,45 @@ impl LocalLobby {
                 return Err(err("local account already selected a room"));
             }
         }
+        let synth_join82: Option<Vec<u8>> = if opcode == 83 && body.len() == 8 {
+            let mut probe =
+                kr_wire::write_uint(1, kr_wire::Width::U16).map_err(io::Error::other)?;
+            probe.extend(kr_wire::write_uint(1, kr_wire::Width::U32).map_err(io::Error::other)?);
+            probe.extend(kr_wire::write_uint(0, kr_wire::Width::U16).map_err(io::Error::other)?);
+            probe.extend(
+                kr_wire::write_uint(self.channels.len() as u64, kr_wire::Width::U8)
+                    .map_err(io::Error::other)?,
+            );
+            for _ in 0..self.channels.len() {
+                probe.extend(
+                    kr_wire::write_uint(0x1fff, kr_wire::Width::U16).map_err(io::Error::other)?,
+                );
+            }
+            let Some(found) = state.rooms.entries().find_map(|entry| {
+                let full =
+                    room_io::full_idle_roster(&entry.value, self.channels.len()).unwrap_or(true);
+                let open = room_io::join_access(&entry.value, &probe)
+                    .map(|(_, ok)| ok)
+                    .unwrap_or(false);
+                (!full && open).then_some(entry.key)
+            }) else {
+                return Ok(LocalSelection::Full);
+            };
+            let mut joined = kr_wire::write_uint(u64::from(found.session), kr_wire::Width::U16)
+                .map_err(io::Error::other)?;
+            joined.extend(
+                kr_wire::write_uint(u64::from(found.id.0), kr_wire::Width::U32)
+                    .map_err(io::Error::other)?,
+            );
+            joined.extend_from_slice(&probe[6..]);
+            Some(joined)
+        } else {
+            None
+        };
+        let (opcode, body) = match synth_join82.as_deref() {
+            Some(b) => (82, b),
+            None => (opcode, body),
+        };
         let key = hub.selection_key(&mut state, opcode, body)?;
         if (opcode == 82 && !room_io::join_access(state.rooms.get(key)?, body)?.1)
             || room_io::full_idle_roster(state.rooms.get(key)?, self.channels.len())?
@@ -487,6 +526,13 @@ impl Hub {
             capacity: cfg.capacity,
         }))
     }
+    pub(crate) fn install_custom_map_table238(
+        &self,
+        ready241_body: Option<&[u8]>,
+    ) -> io::Result<room_io::CustomMapReadyAndIndices> {
+        room_io::install_custom_map_table238(&self.prototype, ready241_body)
+    }
+
     pub(crate) fn install_journal(&self, factory: crate::match_journal::Factory) -> io::Result<()> {
         let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
         let mut journal = self

@@ -3,7 +3,7 @@
 use crate::{
     FixturePin, Validated,
     account_bridge::local::{
-        LocalSession,
+        LocalAuthority, LocalSession,
         native::{self, Driver, Lane, Templates},
     },
     account_worker::{AccountService, Client},
@@ -190,6 +190,7 @@ pub(super) struct Resources {
     client: Client,
     templates: Templates,
     hello: Vec<u8>,
+    wda_channel_hello: Option<(u16, Vec<u8>)>,
     wcp: Vec<u8>,
     ports: Vec<u16>,
     config: Config,
@@ -274,6 +275,7 @@ struct ShopProbeCounts {
     shop_505_count: u8,
     shop_581_count: u8,
     shop_followup_count: u8,
+    game_option_flags: u32,
 }
 
 impl ShopProbeCounts {
@@ -297,13 +299,19 @@ impl ShopProbeCounts {
             745 => (&mut self.shop_745_count, body.is_empty(), 16),
             505 => (&mut self.shop_505_count, body.len() == 1, 16),
             581 => (&mut self.shop_581_count, body.len() == 4, 16),
-            68
+            12
+            | 64
+            | 65
+            | 66
+            | 68
             | 71
             | 77
             | 79
             | 80
             | 92
             | 114
+            | 215
+            | 223
             | 229
             | 265
             | 504
@@ -314,6 +322,9 @@ impl ShopProbeCounts {
             | 519
             | 522
             | 524
+            | 526
+            | 527
+            | 529
             | 531
             | 535..=537
             | 541
@@ -333,6 +344,7 @@ impl ShopProbeCounts {
             | 583
             | 584
             | 586
+            | 593
             | 611..=632
             | 637..=640
             | 642
@@ -345,12 +357,14 @@ impl ShopProbeCounts {
             | 704
             | 708
             | 726
+            | 749
             | 750
             | 752
             | 756
             | 758
             | 769..=771
             | 775
+            | 776
             | 777 => (&mut self.shop_followup_count, body.len() <= 4096, 64),
             _ => return Ok(None),
         };
@@ -653,10 +667,14 @@ async fn stream(
     guest_name: Option<String>,
     live: Option<Arc<live_fullgame::ConnectionLive>>,
 ) -> io::Result<()> {
-    prelogin::accept_header(&mut recv, &resources.ports)
+    let port = prelogin::accept_header(&mut recv, &resources.ports)
         .await
         .map_err(|e| native_failure(e, "native_stream_header", None, None))?;
-    tokio::time::timeout(Duration::from_secs(2), send.write_all(&resources.hello))
+    let hello_frame = match &resources.wda_channel_hello {
+        Some((ch_port, wda_hello)) if *ch_port == port => wda_hello.as_slice(),
+        _ => resources.hello.as_slice(),
+    };
+    tokio::time::timeout(Duration::from_secs(2), send.write_all(hello_frame))
         .await
         .map_err(|_| io::Error::other("native hello deadline"))?
         .map_err(io::Error::other)?;
@@ -691,9 +709,148 @@ async fn stream(
         }
         return Ok(());
     }
+    let mut first = first;
+    let mut pre65_rebind = false;
+    if first.opcode == 5 && resources.player_full_game_mode && first.payload_len() == 9 {
+        resources.lobby.lock().await.take();
+        let (moved_player, target_idx) = {
+            let mut owner = resources.owner.lock().await;
+            let driver = owner
+                .as_mut()
+                .ok_or_else(|| io::Error::other("native hot channel owner absent"))?;
+            let pid = driver.authorities().first().map(|a| a.player().player_id);
+            let idx = driver
+                .redirect_hot_channel_select(&mut send, first.body(), 43)
+                .await?;
+            (pid, idx)
+        };
+        if let (Some(live), Some(pid)) = (&live, moved_player) {
+            live.hub.evict_primary_for_channel_move(pid).await;
+        }
+        let _ = resources.events.try_send(serde_json::json!({
+            "event": "native_tls_channel_switched",
+            "sub_idx": target_idx,
+            "via": "stream5",
+            "stream_id": id,
+        }));
+        let mut extra = [0u8; 1];
+        let _ = tokio::time::timeout(Duration::from_secs(3), recv.read(&mut extra)).await;
+        return Ok(());
+    }
+    if first.opcode == 65 {
+        if !resources.player_full_game_mode
+            && kr_wire::kr00967::f4_shop_mypage::ChannelMovePre65::decode(first.body()).is_err()
+        {
+            return Err(native_failure(
+                io::Error::other("native channel move pre65 shape"),
+                "native_first_opcode",
+                Some(65),
+                None,
+            ));
+        }
+        let ack_body = kr_wire::kr00967::f4_shop_mypage::ChannelMovePreAck63 { ok: true }
+            .encode()
+            .map_err(io::Error::other)?;
+        let ack_frame = kr_wire::kr00967::encode(63, &ack_body, 43).map_err(io::Error::other)?;
+        tokio::time::timeout(Duration::from_secs(2), send.write_all(&ack_frame))
+            .await
+            .map_err(|_| io::Error::other("native channel move ack63 deadline"))?
+            .map_err(io::Error::other)?;
+        let _ = resources.events.try_send(serde_json::json!({
+            "event": "native_tls_channel_move_pre65_acked",
+            "stream_id": id,
+        }));
+        loop {
+            match tokio::time::timeout(
+                Duration::from_secs(15),
+                native::read(&mut recv, &mut sequence),
+            )
+            .await
+            {
+                Err(_) => return Ok(()),
+                Ok(Err(error))
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::UnexpectedEof
+                            | io::ErrorKind::ConnectionReset
+                            | io::ErrorKind::NotConnected
+                    ) =>
+                {
+                    return Ok(());
+                }
+                Ok(Err(error)) => {
+                    return Err(native_failure(error, "native_frame_read", Some(65), None));
+                }
+                Ok(Ok(next_input)) if next_input.opcode == 66 => {
+                    continue;
+                }
+                Ok(Ok(next_input)) if next_input.opcode == 5 && next_input.payload_len() == 9 => {
+                    resources.lobby.lock().await.take();
+                    let (moved_player, target_idx) = {
+                        let mut owner = resources.owner.lock().await;
+                        let driver = owner
+                            .as_mut()
+                            .ok_or_else(|| io::Error::other("native hot channel owner absent"))?;
+                        let pid = driver.authorities().first().map(|a| a.player().player_id);
+                        let idx = driver
+                            .redirect_hot_channel_select(&mut send, next_input.body(), 46)
+                            .await?;
+                        (pid, idx)
+                    };
+                    if let (Some(live), Some(pid)) = (&live, moved_player) {
+                        live.hub.evict_primary_for_channel_move(pid).await;
+                    }
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_channel_switched",
+                        "sub_idx": target_idx,
+                        "via": "pre65_5",
+                        "stream_id": id,
+                    }));
+                    let mut extra = [0u8; 1];
+                    let _ =
+                        tokio::time::timeout(Duration::from_secs(3), recv.read(&mut extra)).await;
+                    return Ok(());
+                }
+                Ok(Ok(next_input)) if next_input.opcode == 6 => {
+                    resources.lobby.lock().await.take();
+                    let moved_player = {
+                        let mut owner_guard = resources.owner.lock().await;
+                        if let Some(driver) = owner_guard.as_mut() {
+                            let pid = driver.authorities().first().map(|a| a.player().player_id);
+                            if resources.player_full_game_mode {
+                                let target_idx =
+                                    driver.prepare_hot_channel_rebind(next_input.body())?;
+                                let _ = resources.events.try_send(serde_json::json!({
+                                    "event": "native_tls_channel_switched",
+                                    "sub_idx": target_idx,
+                                    "via": "pre65",
+                                    "stream_id": id,
+                                }));
+                            } else {
+                                let _ = driver.prepare_hot_channel_rebind(next_input.body());
+                            }
+                            pid
+                        } else {
+                            None
+                        }
+                    };
+                    if let (Some(live), Some(pid)) = (&live, moved_player) {
+                        live.hub.evict_primary_for_channel_move(pid).await;
+                    }
+                    first = next_input;
+                    pre65_rebind = resources.player_full_game_mode;
+                    break;
+                }
+                Ok(Ok(_)) if resources.player_full_game_mode => continue,
+                Ok(Ok(_)) => return Ok(()),
+            }
+        }
+    }
     let mut lane = match first.opcode {
         1 | 62 => Lane::login(id)?,
+        6 if pre65_rebind => Lane::channel_after_pre65(id)?,
         6 => Lane::channel(id)?,
+        66 => return Ok(()),
         _ => {
             return Err(native_failure(
                 io::Error::other("native first opcode"),
@@ -713,8 +870,10 @@ async fn stream(
     let mut f4_sys_item_51_sent = false;
     let mut f4_shop_exit_pending_return = false;
     let mut session_map_bookmarks: Vec<String> = Vec::new();
+    let mut stage_exit_103_sent = false;
     let mut room = room::State::default();
     let mut primary: Option<live_fullgame::Primary> = None;
+    let mut lobby_fishing = crate::plaza_fishing::PlazaFishingState::default();
     let mut clock = tokio::time::interval(Duration::from_millis(100));
     let mut last = (None, None);
     let result = async {
@@ -725,7 +884,8 @@ async fn stream(
                 // Retain this read future across ticks so fragmented native
                 // headers are never lost by cancellation and a fresh read.
                 let probe = resources.enable_b4_live_probe;
-                let player_mode = resources.player_full_game_mode && lane.in_lobby();
+                let full_game = resources.player_full_game_mode;
+                let player_mode = full_game && lane.in_lobby();
                 let live_limits = live.as_ref().filter(|_| lane.in_lobby());
                 let read = native::read_with_payload_limit(&mut recv, &mut sequence, move |opcode| {
                     if let Some(limit) = live_limits.and_then(|live| live.hub.body_limit(opcode)) {
@@ -734,7 +894,7 @@ async fn stream(
                         B4ProbeFamily::for_opcode(opcode)
                             .map(B4ProbeFamily::body_limit)
                             .or(player_mode.then_some(4096))
-                    } else if player_mode {
+                    } else if player_mode || (full_game && matches!(opcode, 691 | 692)) {
                         Some(if opcode == 268 { 65_536 } else { 4096 })
                     } else {
                         None
@@ -745,6 +905,16 @@ async fn stream(
                     tokio::select! {
                         input = &mut read => {
                             match input {
+                                Err(e) if lane.is_closing_after_channel_move()
+                                    && matches!(
+                                        e.kind(),
+                                        io::ErrorKind::UnexpectedEof
+                                            | io::ErrorKind::ConnectionReset
+                                            | io::ErrorKind::NotConnected
+                                    ) =>
+                                {
+                                    return Ok(());
+                                }
                                 Err(e) if e.kind() == io::ErrorKind::NotConnected
                                     && transport.close_reason().as_ref().is_some_and(peer_closed_normally) =>
                                 {
@@ -762,6 +932,19 @@ async fn stream(
                             let driver = owner.as_mut().ok_or_else(|| io::Error::other("native owner absent"))?;
                             room.poll(driver, &mut lane, &mut send, &resources, id).await
                                 .map_err(|error| room_poll_stream(error, id))?;
+                            if lobby_fishing.is_active() {
+                                for (op, body) in lobby_fishing.poll_timer(Instant::now())? {
+                                    driver.lobby_reply(&mut lane, &mut send, op, &body).await?;
+                                    if op == kr_wire::kr00967::f2_special::FISHING_EVT_OPCODE
+                                        && body.len() == 5
+                                    {
+                                        let _ = resources.events.try_send(serde_json::json!({
+                                            "event": "native_tls_plaza_fishing_bite_651",
+                                            "stream_id": id,
+                                        }));
+                                    }
+                                }
+                            }
                         }
                         delivery = async { primary.as_mut().expect("registered primary").recv().await }, if primary.is_some() => {
                             let delivery = delivery?;
@@ -794,6 +977,191 @@ async fn stream(
                 .as_mut()
                 .ok_or_else(|| io::Error::other("native owner absent"))?;
             let opcode = input.opcode;
+            if lane.is_closing_after_channel_move() && resources.player_full_game_mode {
+                continue;
+            }
+            if opcode == 44
+                && room::f2_special::consume_lua_trigger_44(input.body(), &resources).is_ok()
+            {
+                driver.inspect().await?;
+                continue;
+            }
+            if opcode == 5
+                && resources.player_full_game_mode
+                && lane.in_lobby()
+                && !room.in_room()
+                && input.payload_len() == 9
+            {
+                let moved_player = driver.authorities().first().map(|a| a.player().player_id);
+                if let Some(p) = primary.take() {
+                    p.close().await;
+                }
+                if let (Some(live), Some(pid)) = (&live, moved_player) {
+                    live.hub.evict_primary_for_channel_move(pid).await;
+                }
+                *resources.lobby.lock().await = None;
+                let target_idx = driver
+                    .switch_channel_from_lobby(&mut lane, &mut send, input.body())
+                    .await?;
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_channel_switched",
+                    "sub_idx": target_idx,
+                    "stream_id": id,
+                }));
+                continue;
+            }
+            if resources.player_full_game_mode
+                && lane.in_lobby()
+                && !room.in_room()
+                && matches!(
+                    opcode,
+                    12 | 65 | 66 | 647 | 648 | 650 | 652 | 653 | 654 | 655 | 664
+                )
+            {
+                driver.inspect().await?;
+                if opcode == 12 {
+                    let is_leave_move = input
+                        .body()
+                        .get(..4)
+                        .and_then(|b| kr_wire::read_uint(b, kr_wire::Width::U32).ok())
+                        == Some(2);
+                    if !is_leave_move
+                        && let Some(lobby_tmpl) = resources.templates.lobby.as_ref()
+                    {
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                14,
+                                &lobby_tmpl.channel_list.clone(),
+                            )
+                            .await?;
+                        if let Ok(status16) =
+                            kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                        {
+                            driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
+                        }
+                    }
+                    // Unblock `0x12D8820` (`[0x54EAE0() + 0x4E] = 1` via `S->C 273`) at the head of
+                    // `[CChannelMgr + 0x14C]` and set `[CPlayerMgr + ack_684] = 1` (`S->C 684`) so
+                    // `0x12D2E40` -> `0xD4DF30` immediately sends `C->S 5` on this lobby stream!
+                    if let Ok(sync273) = kr_wire::kr00967::f2_special::encode_lobby_quest_sync273()
+                    {
+                        driver.lobby_reply(&mut lane, &mut send, 273, &sync273).await?;
+                    }
+                    driver.lobby_reply(&mut lane, &mut send, 684, &[]).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_channel_move_12_replied",
+                        "stream_id": id,
+                        "is_leave_move": is_leave_move,
+                    }));
+                    continue;
+                }
+                if opcode == 65 {
+                    let ack_body =
+                        kr_wire::write_uint(1, kr_wire::Width::U8).map_err(io::Error::other)?;
+                    driver.lobby_reply(&mut lane, &mut send, 63, &ack_body).await?;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_channel_move_65_acked",
+                        "stream_id": id,
+                    }));
+                    continue;
+                }
+                if matches!(opcode, 66 | 650 | 652 | 653 | 654 | 655) {
+                    continue;
+                }
+                if opcode == 648 {
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_lobby_square_loaded",
+                        "stream_id": id,
+                    }));
+                    continue;
+                }
+                if opcode == 647 {
+                    if driver.selected_channel_idx() == 1
+                        && let Some(auth) = driver.authorities().first()
+                    {
+                        let player = auth.player();
+                        let name_bytes =
+                            kr_wire::kr00967::text949x::encode_name(&player.display_name)
+                                .unwrap_or_else(|_| b"Player1".to_vec());
+                        let profile =
+                            kr_wire::kr00967::PlazaBlob::from_user_simple_info(&name_bytes, 1)?;
+                        let actor = kr_wire::kr00967::PlazaActor {
+                            square_slot: 1,
+                            player_id: player.wire_id,
+                            profile,
+                            character: 0,
+                            character_variant: 0,
+                            x: 820,
+                            y: 340,
+                            actor_state: 0,
+                            accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
+                            extra: kr_wire::kr00967::PlazaBlob::from_inner(&[0])?,
+                            lookup_key: u64::from(player.wire_id),
+                            extensions: Vec::new(),
+                        };
+                        let actors_body = kr_wire::kr00967::PlazaActors(vec![actor]).encode()?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::PlazaActors::OPCODE,
+                                &actors_body,
+                            )
+                            .await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_lobby_square_actors_496_sent",
+                            "stream_id": id,
+                        }));
+                        if let Ok(sync273) =
+                            kr_wire::kr00967::f2_special::encode_lobby_quest_sync273()
+                        {
+                            driver.lobby_reply(&mut lane, &mut send, 273, &sync273).await?;
+                        }
+                    } else {
+                        let stage_20 = kr_wire::kr00967::PlazaStage::Square.encode()?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::PlazaStage::OPCODE,
+                                &stage_20,
+                            )
+                            .await?;
+                        let defaults78 =
+                            kr_wire::write_uint(0, kr_wire::Width::U32).map_err(io::Error::other)?;
+                        driver.lobby_reply(&mut lane, &mut send, 78, &defaults78).await?;
+                    }
+                    continue;
+                }
+                if opcode == 664 {
+                    let outcome = lobby_fishing.on_request_664(input.body(), Instant::now())?;
+                    for (op, body) in &outcome.replies {
+                        driver.lobby_reply(&mut lane, &mut send, *op, body).await?;
+                    }
+                    if outcome.fish_caught
+                        && let Some(auth) = driver.authorities().first()
+                    {
+                        credit_system_lucci_reward(
+                            &resources,
+                            auth.player().player_id,
+                            outcome.lucci_earned,
+                            "plaza_fishing_catch",
+                        )
+                        .await?;
+                        emit_lucci_135(driver, &mut lane, &mut send, &resources, "plaza_fishing")
+                            .await?;
+                    }
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_plaza_fishing_664",
+                        "fish_caught": outcome.fish_caught,
+                        "lucci_earned": outcome.lucci_earned,
+                        "stream_id": id,
+                    }));
+                    continue;
+                }
+            }
             if let Some(live) = &live
                 && lane.in_lobby()
                 && matches!(opcode, 81 | 82)
@@ -828,6 +1196,35 @@ async fn stream(
                 }));
                 continue;
             }
+            if let Some(live) = &live
+                && resources.player_full_game_mode
+                && lane.in_lobby()
+                && (!room.in_room() || room.in_waiting_room())
+                && opcode == 18
+                && let Some(synth_input) = live.hub.f6_chat_shortcut_input(input.body())
+            {
+                live.take_frame_with_mode(true)?;
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native full-game owner absent"))?
+                    .clone();
+                let deliveries = live
+                    .hub
+                    .dispatch(
+                        live_fullgame::Family::F6,
+                        owner,
+                        primary.as_ref(),
+                        synth_input?,
+                        &resources,
+                    )
+                    .await?;
+                for delivery in deliveries {
+                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                }
+                continue;
+            }
             if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
                 native_failure(e, "room_request", last.0, last.1))? {
                 continue;
@@ -837,7 +1234,9 @@ async fn stream(
             {
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
-                    live_fullgame::Family::F7 | live_fullgame::Family::Megaphone => {
+                    live_fullgame::Family::F7
+                    | live_fullgame::Family::F6
+                    | live_fullgame::Family::Megaphone => {
                         lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
                     }
                     _ => lane.in_lobby() && !room.in_room(),
@@ -858,6 +1257,9 @@ async fn stream(
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
                 let in_room = room.in_room();
+                let in_waiting_room = room.in_waiting_room();
+                let req_subtype = input.subtype();
+                let owner_player_id = owner.player().player_id;
                 match live
                     .hub
                     .dispatch(family, owner, primary.as_ref(), input, &resources)
@@ -870,9 +1272,19 @@ async fn stream(
                                 primary.sent(&delivery);
                             }
                         }
+                        if opcode == 268
+                            && req_subtype == 6
+                            && in_waiting_room
+                            && let Ok(res) =
+                                live.hub
+                                    .resolve_custom_map_for_room(owner_player_id, None, None)
+                        {
+                            let _ = room.select_loaded_custom_map(&res);
+                        }
                         let _ = resources.events.try_send(serde_json::json!({
                             "event": "native_tls_live_fullgame_dispatched",
                             "opcode": opcode,
+                            "subtype": req_subtype,
                             "in_room": in_room,
                         }));
                     }
@@ -922,6 +1334,11 @@ async fn stream(
                 && !room.in_room()
                 && (resources.allow_f4_shop_521_746 || resources.player_full_game_mode)
             {
+                for auth in driver.authorities() {
+                    auth.authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                }
                 let mut lobby_guard = resources.lobby.lock().await;
                 let lobby_ref = lobby_guard
                     .as_mut()
@@ -929,9 +1346,9 @@ async fn stream(
                 let catalog = lobby_ref.catalog()?;
                 let lobby_users = lobby_ref.lobby_users()?;
                 drop(lobby_guard);
-                driver.reply_lobby_ready(&mut lane, &mut send).await?;
                 if f4_shop_exit_pending_return {
                     f4_shop_exit_pending_return = false;
+                    driver.reply_lobby_ready(&mut lane, &mut send).await?;
                     let exit_ack = encode_f4_shop_exit_258(&resources)?;
                     driver
                         .lobby_reply(
@@ -946,6 +1363,22 @@ async fn stream(
                         "ack_258_bytes": exit_ack.len(),
                         "via": "stage_return_86",
                     }));
+                } else if stage_exit_103_sent {
+                    // `CLobbyStage` (`Stage 11`) emits a single `C->S 86(0B)` handshake upon
+                    // finishing construction after `S->C 103(11)`; complete Lobby readiness
+                    // without re-sending `S->C 103(11)` so `Stage 11` does not recreate in a loop.
+                    stage_exit_103_sent = false;
+                    driver.reply_lobby_ready(&mut lane, &mut send).await?;
+                } else {
+                    // Direct `C->S 86` (`0B`) while `in_room == false` (e.g. exiting
+                    // `CCustomMapStage` `Stage 23` Map Editor via `THOÁT` @ `0x111E2DF`):
+                    // emit `S->C 103(11)` (`0x111E460 -> SetStage(11)`) once, then await
+                    // `Stage 11`'s arrival `86` above.
+                    stage_exit_103_sent = true;
+                    let stage_103 = kr_wire::write_uint(11, kr_wire::Width::U16)
+                        .map_err(io::Error::other)?;
+                    driver.lobby_reply(&mut lane, &mut send, 103, &stage_103).await?;
+                    driver.reply_lobby_ready(&mut lane, &mut send).await?;
                 }
                 for (opcode, body) in &catalog.packets {
                     driver.lobby_reply(&mut lane, &mut send, *opcode, body).await?;
@@ -1230,11 +1663,29 @@ async fn stream(
                             "mypage_enter",
                         )
                         .await?;
-                        let info_payload =
+                        if let Some(owner) = driver.authorities().first().cloned() {
+                            for (pet_op, pet_body) in
+                                build_mypage_pet_sync_packets(&owner, &resources).await?
+                            {
+                                driver
+                                    .lobby_reply(&mut lane, &mut send, pet_op, &pet_body)
+                                    .await?;
+                            }
+                        }
+                        let info_payload = if let Some(owner) = driver.authorities().first() {
+                            build_own_mypage_user_info_70_payload(
+                                owner,
+                                &resources,
+                                req.local_index,
+                                &req.name,
+                            )
+                            .await?
+                        } else {
                             kr_wire::kr00967::f4_shop_mypage::encode_mypage_user_info_70(
                                 req.local_index,
                                 &req.name,
-                            )?;
+                            )?
+                        };
                         driver
                             .lobby_reply(
                                 &mut lane,
@@ -1466,27 +1917,57 @@ async fn stream(
                                     "count": count,
                                 })
                             }
-                            506 => {
-                                handle_f4_shop_506(
-                                    driver,
-                                    &mut lane,
-                                    &mut send,
-                                    &resources,
-                                    body,
-                                    count,
-                                )
-                                .await?
-                            }
-                            535 => {
-                                handle_f4_shop_535(
-                                    driver,
-                                    &mut lane,
-                                    &mut send,
-                                    &resources,
-                                    body,
-                                    count,
-                                )
-                                .await?
+                            506 | 535 | 749 | 637 | 524 | 526 | 527 | 529 | 583 | 584 | 223 | 593
+                            | 68 | 64 | 71 | 215 | 639 | 12 | 65 | 66 => {
+                                if matches!(opcode, 506 | 535 | 749 | 524 | 526 | 527 | 583) {
+                                    maybe_emit_f4_sys_item_51(
+                                        driver,
+                                        &mut lane,
+                                        &mut send,
+                                        &resources,
+                                        &mut f4_sys_item_51_sent,
+                                    )
+                                    .await?;
+                                }
+                                if let Some(owner) = driver.authorities().first().cloned()
+                                    && let Some((replies, ev)) = execute_wave2a_deep_f4_packet(
+                                        &owner,
+                                        &resources,
+                                        opcode,
+                                        body,
+                                        count,
+                                    )
+                                    .await?
+                                {
+                                    for (reply_op, reply_body) in replies {
+                                        driver
+                                            .lobby_reply(
+                                                &mut lane,
+                                                &mut send,
+                                                reply_op,
+                                                &reply_body,
+                                            )
+                                            .await?;
+                                    }
+                                    ev
+                                } else if opcode == 506 {
+                                    handle_f4_shop_506(
+                                        driver,
+                                        &mut lane,
+                                        &mut send,
+                                        &resources,
+                                        body,
+                                        count,
+                                    )
+                                    .await?
+                                } else {
+                                    serde_json::json!({
+                                        "event": "native_tls_f4_shop_followup_observed",
+                                        "opcode": opcode,
+                                        "bytes": body.len(),
+                                        "count": count,
+                                    })
+                                }
                             }
                             770 => {
                                 handle_f4_equip_770(driver, &resources, body, count).await?
@@ -1527,6 +2008,40 @@ async fn stream(
                                     "event": "native_tls_f4_shop_followup_observed",
                                     "opcode": opcode,
                                     "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
+                            776 if resources.player_full_game_mode => {
+                                let flags = {
+                                    let mut guard = resources.shop_probe_counts.lock().map_err(
+                                        |_| io::Error::other("native F4 shop probe budget unavailable"),
+                                    )?;
+                                    if let Some(raw) = body.get(..4) {
+                                        guard.game_option_flags =
+                                            u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+                                    }
+                                    guard.game_option_flags
+                                };
+                                serde_json::json!({
+                                    "event": "native_tls_game_options_776_saved",
+                                    "flags": flags,
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
+                            777 if resources.player_full_game_mode => {
+                                let flags = resources
+                                    .shop_probe_counts
+                                    .lock()
+                                    .map_err(|_| {
+                                        io::Error::other("native F4 shop probe budget unavailable")
+                                    })?
+                                    .game_option_flags;
+                                let reply = flags.to_le_bytes();
+                                driver.lobby_reply(&mut lane, &mut send, 746, &reply).await?;
+                                serde_json::json!({
+                                    "event": "native_tls_game_options_746_emitted",
+                                    "flags": flags,
                                     "count": count,
                                 })
                             }
@@ -1670,9 +2185,35 @@ async fn stream(
                     _ => {}
                 }
             }
-            if opcode == 67 {
+            if resources.player_full_game_mode
+                && !resources.allow_f4_shop_521_746
+                && lane.in_lobby()
+                && matches!(
+                    opcode,
+                    12 | 64 | 65 | 66 | 68 | 71 | 215 | 223 | 524 | 526 | 527 | 529 | 583 | 584
+                        | 593 | 637 | 639
+                )
+            {
+                driver.inspect().await?;
+                if let Some(owner) = driver.authorities().first().cloned()
+                    && let Some((replies, ev)) =
+                        execute_wave2a_deep_f4_packet(&owner, &resources, opcode, input.body(), 1)
+                            .await?
+                {
+                    for (reply_op, reply_body) in replies {
+                        driver
+                            .lobby_reply(&mut lane, &mut send, reply_op, &reply_body)
+                            .await?;
+                    }
+                    let _ = resources.events.try_send(ev);
+                }
+                continue;
+            }
+            if opcode == 67 || (resources.player_full_game_mode && matches!(opcode, 691 | 692)) {
                 if lane.in_lobby() && resources.player_full_game_mode {
-                    if kr_wire::read_uint(input.body(), kr_wire::Width::U16).is_err() {
+                    if opcode == 67
+                        && kr_wire::read_uint(input.body(), kr_wire::Width::U16).is_err()
+                    {
                         return Err(io::Error::other("native lobby refresh 67 shape"));
                     }
                     driver.inspect().await?;
@@ -1697,10 +2238,29 @@ async fn stream(
                         .await?;
                         room.set_last_lobby_users(refreshed_users);
                         room.admitted(&catalog, driver, &resources)?;
+                        if driver.selected_channel_idx() == 1 || matches!(opcode, 691 | 692) {
+                            let map495 = kr_wire::kr00967::f2_special::encode_lobby_square_map495(
+                                0,
+                                "LobbySquare01",
+                                "Square",
+                                0,
+                            )?;
+                            driver
+                                .lobby_reply(
+                                    &mut lane,
+                                    &mut send,
+                                    kr_wire::kr00967::f2_special::LOBBY_SQUARE_MAP_OPCODE,
+                                    &map495,
+                                )
+                                .await?;
+                            let defaults78 = kr_wire::write_uint(0, kr_wire::Width::U32)
+                                .map_err(io::Error::other)?;
+                            driver.lobby_reply(&mut lane, &mut send, 78, &defaults78).await?;
+                        }
                     }
                     continue;
                 }
-                if !input.lobby_ready() {
+                if opcode == 67 && !input.lobby_ready() {
                     return Err(io::Error::other("native lobby request shape"));
                 }
                 let mut lobby = resources.lobby.lock().await;
@@ -1722,12 +2282,90 @@ async fn stream(
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
                 emit_b4_choco_730_ready(driver, &mut lane, &mut send, &resources).await?;
+                if resources.player_full_game_mode && resources.allow_f4_shop_521_746 {
+                    maybe_emit_f4_sys_item_51(
+                        driver,
+                        &mut lane,
+                        &mut send,
+                        &resources,
+                        &mut f4_sys_item_51_sent,
+                    )
+                    .await?;
+                    sync_f4_owned_inventory_313(
+                        driver,
+                        &mut lane,
+                        &mut send,
+                        &resources,
+                        "lobby_enter",
+                    )
+                    .await?;
+                    if let Some(owner) = driver.authorities().first().cloned() {
+                        for (pet_op, pet_body) in
+                            build_mypage_pet_sync_packets(&owner, &resources).await?
+                        {
+                            driver
+                                .lobby_reply(&mut lane, &mut send, pet_op, &pet_body)
+                                .await?;
+                        }
+                    }
+                }
                 if resources.player_full_game_mode {
+                    if resources.allow_f4_shop_521_746 {
+                        maybe_emit_f4_sys_item_51(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &mut f4_sys_item_51_sent,
+                        )
+                        .await?;
+                        sync_f4_owned_inventory_313(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            "lobby_enter",
+                        )
+                        .await?;
+                    }
+                    if driver.selected_channel_idx() == 1 || matches!(opcode, 691 | 692) {
+                        let map495 = kr_wire::kr00967::f2_special::encode_lobby_square_map495(
+                            0,
+                            "LobbySquare01",
+                            "Square",
+                            0,
+                        )?;
+                        driver
+                            .lobby_reply(
+                                &mut lane,
+                                &mut send,
+                                kr_wire::kr00967::f2_special::LOBBY_SQUARE_MAP_OPCODE,
+                                &map495,
+                            )
+                            .await?;
+                        let defaults78 = kr_wire::write_uint(0, kr_wire::Width::U32)
+                            .map_err(io::Error::other)?;
+                        driver.lobby_reply(&mut lane, &mut send, 78, &defaults78).await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_lobby_square_495_sent",
+                            "via_opcode": opcode,
+                            "stream_id": id,
+                        }));
+                    }
                     session_map_bookmarks = load_player_map_bookmarks(driver, &resources);
                     if !session_map_bookmarks.is_empty() {
                         let body336 =
                             kr_wire::kr00967::encode_map_bookmarks336(&session_map_bookmarks)?;
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
+                    }
+                    if let Ok(status16) =
+                        kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                    {
+                        driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
+                    }
+                    if let Ok(sync273) = kr_wire::kr00967::f2_special::encode_lobby_quest_sync273()
+                    {
+                        driver.lobby_reply(&mut lane, &mut send, 273, &sync273).await?;
                     }
                 }
                 let initial_users = emit_b4_lobby_user_list_69(
@@ -1743,16 +2381,47 @@ async fn stream(
                 if primary.is_none() && let Some(live) = &live && live.hub.has_social() {
                     primary = live.hub.register(driver.authorities()[0].clone(), live.claim()?).await?;
                 }
+                if resources.player_full_game_mode
+                    && let Some(live) = &live
+                    && let Some(owner) = driver.authorities().first().cloned()
+                {
+                    for delivery in live.hub.lobby_enter_f6(owner).await? {
+                        live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                    }
+                }
                 let _ = resources
                     .events
                     .try_send(serde_json::json!({"event":"native_local_lobby_ready"}));
+                continue;
+            }
+            if opcode == 5
+                && lane.in_lobby()
+                && resources.player_full_game_mode
+                && matches!(input.payload_len(), 9 | 10)
+            {
+                let moved_player = driver.authorities().first().map(|a| a.player().player_id);
+                primary.take();
+                if let (Some(live), Some(pid)) = (&live, moved_player) {
+                    live.hub.evict_primary_for_channel_move(pid).await;
+                }
+                resources.lobby.lock().await.take();
+                driver.redirect_channel_move(&mut lane, &mut send).await?;
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_channel_move_5_redirected",
+                    "stream_id": id,
+                    "bytes": input.payload_len(),
+                }));
                 continue;
             }
             if resources.player_full_game_mode
                 && lane.in_lobby()
                 && !matches!(opcode, 1 | 6 | 62 | 67 | 81 | 82 | 528)
             {
-                driver.inspect().await?;
+                for auth in driver.authorities() {
+                    auth.authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                }
                 let _ = resources.events.try_send(serde_json::json!({
                     "event": "native_tls_soft_guard_ignored",
                     "opcode": opcode,
@@ -1786,7 +2455,12 @@ async fn stream(
                     let lobby = hub.register_local(driver.authorities())?;
                     *resources.lobby.lock().await = Some(lobby);
                 }
-                if let Some(hub) = &resources.authenticated {
+                if let Some(hub) = &resources.authenticated
+                    && !driver
+                        .authorities()
+                        .iter()
+                        .all(|owner| hub.connected_local(&owner.relay_authority()))
+                {
                     // Only the authenticated channel roster can receive UDP
                     // capabilities, on a separate server TLS stream.
                     let offers = driver.authorities().iter().map(|owner| {
@@ -1974,6 +2648,119 @@ fn validated(incoming: quinn::Incoming) -> Option<quinn::Incoming> {
     }
     None
 }
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+async fn spawn_wda_http_listener(
+    bind_ip: Ipv4Addr,
+    english: bool,
+    mut stop: watch::Receiver<bool>,
+    events: mpsc::Sender<serde_json::Value>,
+) -> io::Result<(String, AbortOnDrop)> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind(SocketAddrV4::new(bind_ip, 0)).await?;
+    let addr = listener.local_addr()?;
+    let wda_lst = Arc::new(crate::f6_live_events::build_wda_lst_bytes());
+    let capass_ui = Arc::new(crate::f6_live_events::build_capass_uidata_pak_bytes());
+    let capass_start = Arc::new(crate::f6_live_events::build_capass_gamestart_pak_bytes());
+    let attendance_pak = Arc::new(crate::f6_live_events::build_attendance_king_pak_bytes(
+        english,
+    ));
+    let empty_pak = Arc::new(crate::f6_live_events::build_empty_wda_pak_bytes());
+    let sem = Arc::new(Semaphore::new(16));
+    let handle = tokio::spawn(async move {
+        loop {
+            if *stop.borrow() {
+                break;
+            }
+            let accepted = tokio::select! {
+                _ = stop.changed() => break,
+                res = listener.accept() => res,
+            };
+            let Ok((mut sock, _)) = accepted else {
+                continue;
+            };
+            let Ok(permit) = sem.clone().try_acquire_owned() else {
+                continue;
+            };
+            let wda_lst = wda_lst.clone();
+            let capass_ui = capass_ui.clone();
+            let capass_start = capass_start.clone();
+            let attendance_pak = attendance_pak.clone();
+            let empty_pak = empty_pak.clone();
+            let events = events.clone();
+            tokio::spawn(async move {
+                let _permit = permit;
+                let _ = sock.set_nodelay(true);
+                let mut req = [0u8; 1024];
+                let mut filled = 0usize;
+                while filled < req.len() {
+                    match tokio::time::timeout(
+                        Duration::from_secs(2),
+                        sock.read(&mut req[filled..]),
+                    )
+                    .await
+                    {
+                        Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+                        Ok(Ok(n)) => {
+                            filled += n;
+                            if req[..filled].windows(4).any(|w| w == b"\r\n\r\n") {
+                                break;
+                            }
+                        }
+                    }
+                }
+                let line_end = req[..filled]
+                    .iter()
+                    .position(|&b| b == b'\r' || b == b'\n')
+                    .unwrap_or(filled);
+                let req_line = String::from_utf8_lossy(&req[..line_end]);
+                let raw_path = req_line.split_whitespace().nth(1).unwrap_or("/");
+                let path = raw_path
+                    .split('?')
+                    .next()
+                    .unwrap_or("/")
+                    .to_ascii_lowercase();
+                let body: Option<&[u8]> = match path.as_str() {
+                    "/wda.lst" => Some(wda_lst.as_slice()),
+                    "/capassuidata.pak" => Some(capass_ui.as_slice()),
+                    "/capassgamestart.pak" => Some(capass_start.as_slice()),
+                    "/attendanceking.pak" => Some(attendance_pak.as_slice()),
+                    other if other.ends_with(".pak") => Some(empty_pak.as_slice()),
+                    _ => None,
+                };
+                let _ = events.try_send(serde_json::json!({
+                    "event": "native_tls_wda_http",
+                    "path": path,
+                    "found": body.is_some(),
+                }));
+                if let Some(payload) = body {
+                    let hdr = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    );
+                    let _ = tokio::time::timeout(Duration::from_secs(2), async {
+                        sock.write_all(hdr.as_bytes()).await?;
+                        sock.write_all(payload).await?;
+                        sock.flush().await?;
+                        tokio::time::sleep(Duration::from_millis(150)).await;
+                        sock.shutdown().await
+                    })
+                    .await;
+                } else {
+                    drop(sock);
+                }
+            });
+        }
+    });
+    Ok((format!("http://{addr}/"), AbortOnDrop(handle)))
+}
+
 pub(crate) async fn serve(
     endpoint: quinn::Endpoint,
     config: Config,
@@ -1984,13 +2771,51 @@ pub(crate) async fn serve(
     events: mpsc::Sender<serde_json::Value>,
 ) -> io::Result<()> {
     let _close = EndpointClose(endpoint.clone());
-    let templates = Templates::from_profile(&profile)?;
+    let mut templates = Templates::from_profile(&profile)?;
+    let mut custom_map_table_indices = None;
+    if profile
+        .accounts
+        .as_ref()
+        .is_some_and(|a| a.player_full_game_mode)
+        && let Some(hub) = profile.bound.as_ref().and_then(|b| b.managed.as_ref())
+    {
+        let (updated_ready, indices) =
+            hub.install_custom_map_table238(templates.ready_payload())?;
+        if let Some(ready) = updated_ready {
+            templates.set_ready_payload(ready);
+        }
+        custom_map_table_indices = Some(indices);
+    }
     let (hello, wcp) = Templates::startup_frames(&profile);
     let total = Arc::new(Semaphore::new(config.max_connections));
     let unauthenticated = Arc::new(Semaphore::new(config.max_unauthenticated));
     let admission = Arc::new(Mutex::new(Admission::default()));
     let mut owners = JoinSet::new();
     let two_lobby = profile.config.diagnostic_two_lobby.as_ref();
+    let mut wda_channel_hello = None;
+    let mut _wda_task = None;
+    let wda_english = two_lobby
+        .and_then(|two| two.account_admission.as_ref())
+        .is_some_and(crate::account_serving::Config::is_english_shop);
+    if profile
+        .accounts
+        .as_ref()
+        .is_some_and(|a| a.player_full_game_mode)
+        && config.bind.ip().is_loopback()
+        && std::env::var_os("KR_ENABLE_WDA_HTTP").as_deref() != Some(std::ffi::OsStr::new("0"))
+        && hello.len() == 15
+        && hello[0] == 0x69
+        && let Some(two) = two_lobby
+        && let Ok((wda_url, handle)) =
+            spawn_wda_http_listener(*config.bind.ip(), wda_english, stop.clone(), events.clone())
+                .await
+    {
+        wda_channel_hello = Some((
+            two.channel_port,
+            crate::f6_live_events::build_wda_bootstrap_hello(&hello, &wda_url),
+        ));
+        _wda_task = Some(handle);
+    }
     let account_admission = two_lobby.and_then(|two| two.account_admission.as_ref());
     let lobby_chat = match profile.accounts.as_ref() {
         Some(active) => active.lobby_chat().clone(),
@@ -2003,8 +2828,16 @@ pub(crate) async fn serve(
     };
     let full_game = match (account_admission, two_lobby) {
         (Some(config), Some(two)) => {
-            live_fullgame::LiveFullGameHub::new(config, profile.accounts.as_ref(), two.channel_port)
-                .await?
+            let hub = live_fullgame::LiveFullGameHub::new(
+                config,
+                profile.accounts.as_ref(),
+                two.channel_port,
+            )
+            .await?;
+            if let (Some(hub), Some(indices)) = (&hub, custom_map_table_indices) {
+                hub.set_custom_map_table_indices(indices);
+            }
+            hub
         }
         _ => None,
     };
@@ -2035,6 +2868,7 @@ pub(crate) async fn serve(
                     client: client.clone(),
                     templates: templates.clone(),
                     hello: hello.clone(),
+                    wda_channel_hello: wda_channel_hello.clone(),
                     wcp: wcp.clone(),
                     ports: profile.config.ports.clone(),
                     config: config.clone(),
@@ -2177,6 +3011,36 @@ pub(super) async fn emit_lucci_135(
         }));
     }
     Ok(())
+}
+
+pub(super) async fn credit_system_lucci_reward(
+    resources: &Resources,
+    player_id: i64,
+    amount: u64,
+    reason: &'static str,
+) -> io::Result<()> {
+    if amount == 0 {
+        return Ok(());
+    }
+    let Some(db_path) = resources.database.as_ref().cloned() else {
+        return Ok(());
+    };
+    let delta = i64::try_from(amount).unwrap_or(i64::MAX);
+    tokio::task::spawn_blocking(move || {
+        let key = crate::admin_ops::random_idempotency_key("reward")
+            .map_err(|e| io::Error::other(format!("reward key: {e:?}")))?;
+        let admin = crate::accounts::Admin {
+            actor: "system:game_reward",
+            reason,
+        };
+        crate::admin_ops::with_live_store(&db_path, |store| {
+            store.admin_grant_lucci(&admin, player_id, delta, &key, None)
+        })
+        .map(|_| ())
+        .map_err(|e| io::Error::other(format!("reward grant: {e:?}")))
+    })
+    .await
+    .map_err(io::Error::other)?
 }
 
 /// Build the minimal S→C 20 payload with every KR 00967 guard and empty `D8CA80` list.
@@ -2524,30 +3388,57 @@ pub(super) async fn build_f4_inventory_224_payload(
             Some((eq.sku_id, slot_idx))
         })
         .collect();
+    let equipped_pet_sys_id = {
+        let unlock_all = resources
+            .full_game
+            .as_ref()
+            .is_some_and(|fg| fg.unlock_all_catalog());
+        service
+            .get_or_init_player_pets(player_id, unlock_all)
+            .await
+            .ok()
+            .and_then(|pets| pets.into_iter().find(|p| p.equipped).map(|p| p.pet_sys_id))
+    };
     let mut records = Vec::new();
     for item in items {
-        let Some(item_key) = item
+        let sys_item_id = if let Some(item_key) = item
             .sku_id
             .strip_prefix("kr-item-")
             .and_then(|s| s.parse::<u32>().ok())
-        else {
-            continue;
+        {
+            cat.sys_item_id(item_key).or(match item_key {
+                3_500_003 | 1_600_438 => Some(50_001),
+                1_600_439 => Some(50_002),
+                1_600_441 => Some(50_004),
+                94 => Some(10_008),
+                700_135 | 5_100_000 => Some(150_552),
+                5_100_001 => Some(150_512),
+                3_700_053 | 1_600_451 => Some(76_000),
+                1_600_376 => Some(151_320),
+                1_600_377 => Some(151_348),
+                1_600_281 | 600_001 => Some(600_001),
+                1_600_283 | 610_001 => Some(610_001),
+                1_600_284 | 610_002 | 1_501_523 => Some(610_002),
+                1_600_285 | 610_003 | 1_500_610 => Some(610_003),
+                1_600_286 | 610_004 | 1_500_611 => Some(610_004),
+                1_600_287 | 610_005 | 1_501_524 => Some(610_005),
+                1_600_382 | 151_419 | 1_501_674 | 5_100_071 => Some(151_419),
+                _ => None,
+            })
+        } else {
+            item.sku_id
+                .strip_prefix("kr-sysitem-")
+                .and_then(|s| s.parse::<u32>().ok())
         };
-        let Some(sys_item_id) = cat.sys_item_id(item_key).or(match item_key {
-            3_500_003 | 1_600_438 => Some(50_001),
-            1_600_439 => Some(50_002),
-            1_600_441 => Some(50_004),
-            94 => Some(10_008),
-            700_135 | 5_100_000 => Some(150_552),
-            5_100_001 => Some(150_512),
-            3_700_053 | 1_600_451 => Some(76_000),
-            1_600_376 => Some(151_320),
-            _ => None,
-        }) else {
+        let Some(sys_item_id) = sys_item_id else {
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
-        let equip_slot = equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255);
+        let equip_slot = if equipped_pet_sys_id == Some(sys_item_id) {
+            0
+        } else {
+            equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255)
+        };
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
             b: u16::from(equip_slot),
@@ -2577,11 +3468,48 @@ pub(super) async fn build_f4_inventory_224_payload(
             ),
             (76_000, 1, records.iter().any(|r| r.a == 76_000)),
             (151_320, 1, records.iter().any(|r| r.a == 151_320)),
+            (
+                600_001,
+                1,
+                records.iter().any(|r| (600_001..=600_094).contains(&r.a)),
+            ),
+            (610_001, 10, records.iter().any(|r| r.a == 610_001)),
+            (610_002, 2, records.iter().any(|r| r.a == 610_002)),
+            (610_003, 2, records.iter().any(|r| r.a == 610_003)),
+            (610_004, 2, records.iter().any(|r| r.a == 610_004)),
+            (610_005, 2, records.iter().any(|r| r.a == 610_005)),
+            (151_419, 2, records.iter().any(|r| r.a == 151_419)),
+            (
+                kr_wire::kr00967::f2_special::FISHING_BASIC_ROD_SYS_ID,
+                1,
+                records
+                    .iter()
+                    .any(|r| r.a == kr_wire::kr00967::f2_special::FISHING_BASIC_ROD_SYS_ID),
+            ),
+            (
+                kr_wire::kr00967::f2_special::FISHING_PASTE_BAIT_SYS_ID,
+                200,
+                records
+                    .iter()
+                    .any(|r| r.a == kr_wire::kr00967::f2_special::FISHING_PASTE_BAIT_SYS_ID),
+            ),
+            (
+                kr_wire::kr00967::hidden_catch::HC_COIN_SYS_ID,
+                50,
+                records
+                    .iter()
+                    .any(|r| r.a == kr_wire::kr00967::hidden_catch::HC_COIN_SYS_ID),
+            ),
         ] {
             if !skip {
+                let equip_slot = if equipped_pet_sys_id == Some(sys_id) {
+                    0
+                } else {
+                    255
+                };
                 records.push(ItemRecord11CE930 {
                     a: sys_id,
-                    b: 255,
+                    b: equip_slot,
                     c: qty,
                     text: String::new(),
                     raw8: [0u8; 8],
@@ -2741,21 +3669,38 @@ pub(super) async fn emit_b4_lobby_user_list_69(
         return Ok(Vec::new());
     }
     let mut resolved: Vec<(Vec<u8>, u16)> = Vec::with_capacity(lobby_users.len());
+    let mut intros: Vec<(Vec<u8>, u8)> = Vec::with_capacity(lobby_users.len());
     for user in lobby_users {
         let mut level = 1u16;
-        if let (Some(pid), Some(service)) = (user.player_id, resources.account_service.as_ref())
-            && let Ok(profile) = service.profile_get(pid).await
-            && let Ok(wire_lv) = kr_wire::kr00967::wire_level_u16(profile.level)
-        {
-            level = wire_lv.max(1);
+        let mut intro = (Vec::new(), 0u8);
+        if let (Some(pid), Some(service)) = (user.player_id, resources.account_service.as_ref()) {
+            if let Ok(profile) = service.profile_get(pid).await
+                && let Ok(wire_lv) = kr_wire::kr00967::wire_level_u16(profile.level)
+            {
+                level = wire_lv.max(1);
+            }
+            if let Ok(ext) = service.profile_ext_get(pid).await
+                && !ext.self_intro.is_empty()
+            {
+                intro = (ext.self_intro, ext.show_self_intro);
+            }
         }
         resolved.push((user.name.clone(), level));
+        intros.push(intro);
     }
-    let borrowed: Vec<(&[u8], u16)> = resolved
+    let entries: Vec<kr_wire::kr00967::LobbyUserSimpleEntry<'_>> = resolved
         .iter()
-        .map(|(name, level)| (name.as_slice(), *level))
+        .zip(&intros)
+        .map(|((name, level), (self_intro, show_self_intro))| {
+            kr_wire::kr00967::LobbyUserSimpleEntry {
+                name: name.as_slice(),
+                level: *level,
+                self_intro: self_intro.as_slice(),
+                show_self_intro: *show_self_intro,
+            }
+        })
         .collect();
-    let body = kr_wire::kr00967::lobby_user_list69(&borrowed)?;
+    let body = kr_wire::kr00967::lobby_user_list69_with_intro(&entries)?;
     driver.lobby_reply(lane, send, 69, &body).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_b4_lobby_user_list_69_sent",
@@ -3010,105 +3955,6 @@ async fn handle_f4_shop_506(
     }
 }
 
-async fn handle_f4_shop_535(
-    driver: &mut Driver,
-    lane: &mut Lane,
-    send: &mut quinn::SendStream,
-    resources: &Resources,
-    body: &[u8],
-    count: u8,
-) -> io::Result<serde_json::Value> {
-    use kr_wire::kr00967::f4_shop_mypage::ShopBuy535;
-
-    let Ok(buy) = ShopBuy535::decode(body) else {
-        return Ok(serde_json::json!({
-            "event": "native_tls_f4_shop_535_decode_failed",
-            "bytes": body.len(),
-            "count": count,
-        }));
-    };
-    let Some(first) = buy.records.first() else {
-        return Ok(serde_json::json!({
-            "event": "native_tls_f4_shop_535_decode_failed",
-            "bytes": body.len(),
-            "count": count,
-        }));
-    };
-    let all_lucci = buy.records.iter().all(|rec| rec.currency == 1);
-    let total_lucci = buy
-        .records
-        .iter()
-        .try_fold(0u64, |acc, rec| acc.checked_add(u64::from(rec.base_price)));
-    let Some(total_lucci) = total_lucci.filter(|_| all_lucci) else {
-        send_shop_buy_229_reject(driver, lane, send).await?;
-        return Ok(serde_json::json!({
-            "event": "native_tls_f4_shop_535_rejected",
-            "reason": "unsupported_currency",
-            "currency": first.currency,
-            "item_key": first.key,
-            "base_price": first.base_price,
-            "count": count,
-        }));
-    };
-
-    let unix_secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(1_735_689_600, |duration| duration.as_secs());
-    let receipt = match commit_native_shop_lucci_buy(
-        driver,
-        lane,
-        send,
-        resources,
-        "native535",
-        first.key,
-        total_lucci,
-        count,
-        unix_secs,
-    )
-    .await?
-    {
-        Ok(receipt) => receipt,
-        Err(reason) => {
-            return Ok(serde_json::json!({
-                "event": "native_tls_f4_shop_535_rejected",
-                "reason": reason,
-                "item_key": first.key,
-                "currency": first.currency,
-                "base_price": first.base_price,
-                "total_lucci": total_lucci,
-                "count": count,
-            }));
-        }
-    };
-
-    let reply_bytes = send_shop_buy_229_ok(driver, lane, send, first.key, unix_secs).await?;
-    if let Some(receipt) = receipt {
-        emit_lucci_135(driver, lane, send, resources, "shop_buy_535").await?;
-        Ok(serde_json::json!({
-            "event": "native_tls_f4_shop_535_replied",
-            "records": buy.records.len(),
-            "item_key": first.key,
-            "currency": first.currency,
-            "base_price": first.base_price,
-            "lucci_spent": receipt.lucci_spent,
-            "remain_lucci": receipt.profile.lucci,
-            "ledger_id": receipt.ledger_id,
-            "reply_bytes": reply_bytes,
-            "count": count,
-        }))
-    } else {
-        Ok(serde_json::json!({
-            "event": "native_tls_f4_shop_535_replied",
-            "records": buy.records.len(),
-            "item_key": first.key,
-            "currency": first.currency,
-            "base_price": first.base_price,
-            "reply_bytes": reply_bytes,
-            "count": count,
-        }))
-    }
-}
-
 static MAP_BOOKMARKS_IO_LOCK: Mutex<()> = Mutex::new(());
 
 fn map_bookmarks_sidecar_path(resources: &Resources) -> Option<PathBuf> {
@@ -3259,41 +4105,1341 @@ async fn emit_local_own291_refresh(
     send: &mut quinn::SendStream,
     resources: &Resources,
 ) -> io::Result<()> {
-    let mut names_owned = Vec::with_capacity(driver.authorities().len());
-    let mut rows_meta = Vec::with_capacity(driver.authorities().len());
+    let mut payload = Vec::new();
+    let mut count = 0usize;
     for owner in driver.authorities() {
         let name_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)?;
         let mut level = 1u16;
         let mut permille = 0u32;
-        if let Some(service) = resources.account_service.as_ref()
-            && let Ok(profile) = service.profile_get(owner.player().player_id).await
-        {
-            level = kr_wire::kr00967::wire_level_u16(profile.level)
-                .unwrap_or(1)
-                .max(1);
-            if let Ok(exp_u64) = u64::try_from(profile.exp) {
-                permille = service.settings().policy().exp_permille_for(exp_u64);
+        let mut self_intro = Vec::new();
+        let mut show_self_intro = 0u8;
+        if let Some(service) = resources.account_service.as_ref() {
+            if let Ok(profile) = service.profile_get(owner.player().player_id).await {
+                level = kr_wire::kr00967::wire_level_u16(profile.level)
+                    .unwrap_or(1)
+                    .max(1);
+                if let Ok(exp_u64) = u64::try_from(profile.exp) {
+                    permille = service.settings().policy().exp_permille_for(exp_u64);
+                }
+            }
+            if let Ok(ext) = service.profile_ext_get(owner.player().player_id).await
+                && !ext.self_intro.is_empty()
+            {
+                self_intro = ext.self_intro;
+                show_self_intro = ext.show_self_intro;
             }
         }
-        names_owned.push(name_wire);
-        rows_meta.push((level, permille));
+        payload.extend(kr_wire::kr00967::own291_with_intro(
+            &name_wire,
+            level,
+            permille,
+            &self_intro,
+            show_self_intro,
+        )?);
+        count += 1;
     }
-    if names_owned.is_empty() {
+    if count == 0 {
         return Ok(());
     }
-    let triples: Vec<(&[u8], u16, u32)> = names_owned
-        .iter()
-        .zip(&rows_meta)
-        .map(|(n, &(lv, pct))| (n.as_slice(), lv, pct))
-        .collect();
-    let payload = kr_wire::kr00967::local_own291_with_progression(&triples)?;
     driver.lobby_reply(lane, send, 291, &payload).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_own291_refreshed",
-        "players": triples.len(),
+        "players": count,
         "bytes": payload.len(),
     }));
     Ok(())
+}
+
+fn lookup_fxstock_meta(
+    cat: &crate::account_serving::LoadedShopSsi1Catalog,
+    item_key: u32,
+) -> Option<kr_wire::kr00967::f4_shop_mypage::FxStockItemMeta> {
+    for part in &cat.fxstock_parts {
+        if let Ok(metas) = kr_wire::kr00967::f4_shop_mypage::parse_fxstock_metas(&part.stream_bytes)
+            && let Some(found) = metas.into_iter().find(|m| m.key == item_key)
+        {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn lookup_lucci_fxstock_meta_by_key_or_sys_id(
+    cat: &crate::account_serving::LoadedShopSsi1Catalog,
+    key_or_sys_id: u32,
+) -> Option<kr_wire::kr00967::f4_shop_mypage::FxStockItemMeta> {
+    if let Some(direct) = lookup_fxstock_meta(cat, key_or_sys_id)
+        && direct.currency == 1
+    {
+        return Some(direct);
+    }
+    for part in &cat.fxstock_parts {
+        if let Ok(metas) = kr_wire::kr00967::f4_shop_mypage::parse_fxstock_metas(&part.stream_bytes)
+            && let Some(found) = metas
+                .into_iter()
+                .find(|m| m.item_id == key_or_sys_id && m.currency == 1 && m.price > 0)
+        {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn encode_inventory_313_body(local_idx: u8, sys_item_id: u32, qty: u32) -> io::Result<Vec<u8>> {
+    use kr_wire::kr00967::inventory::{Inventory313, Inventory313Lookup, InventoryTail};
+    let tail = Inventory313Lookup {
+        d: 0,
+        e: 255,
+        f: 0,
+        tail: InventoryTail(Vec::new()),
+    }
+    .encode()?;
+    Inventory313 {
+        a: local_idx,
+        b: sys_item_id,
+        c: qty.max(1),
+        tail,
+    }
+    .encode()
+}
+
+fn encode_inventory_314_body(
+    local_idx: u8,
+    sys_item_id: u32,
+    added_qty: u32,
+) -> io::Result<Vec<u8>> {
+    use kr_wire::kr00967::inventory::{Inventory314, InventoryTail};
+    Inventory314 {
+        a: local_idx,
+        b: sys_item_id,
+        c: added_qty.max(1),
+        d: 0,
+        tail: InventoryTail(Vec::new()),
+    }
+    .encode()
+}
+
+fn encode_inventory_316_body(
+    local_idx: u8,
+    sys_item_id: u32,
+    removed_qty: u32,
+) -> io::Result<Vec<u8>> {
+    use kr_wire::kr00967::inventory::{Inventory316, InventoryTail};
+    Inventory316 {
+        a: local_idx,
+        b: sys_item_id,
+        c: removed_qty.max(1),
+        tail: InventoryTail(Vec::new()),
+    }
+    .encode()
+}
+
+pub(super) async fn build_mypage_pet_sync_packets(
+    owner: &LocalAuthority,
+    resources: &Resources,
+) -> io::Result<Vec<(u32, Vec<u8>)>> {
+    use kr_wire::kr00967::{Pet428Projection, PetInfo, PetList226};
+
+    let Some(service) = resources.account_service.as_ref() else {
+        return Ok(Vec::new());
+    };
+    let unlock_all = resources
+        .full_game
+        .as_ref()
+        .is_some_and(|fg| fg.unlock_all_catalog());
+    let Ok(records) = service
+        .get_or_init_player_pets(owner.player().player_id, unlock_all)
+        .await
+    else {
+        return Ok(Vec::new());
+    };
+    if records.is_empty() {
+        return Ok(Vec::new());
+    }
+    let owner_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+        .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
+    let mut wire_pets = Vec::with_capacity(records.len());
+    let mut equipped_wire: Option<PetInfo> = None;
+    for rec in &records {
+        let info = PetInfo::for_mypage_pet(
+            rec.pet_type,
+            rec.pet_sys_id,
+            &owner_wire,
+            if rec.custom_name.is_empty() {
+                b"Mini Bunny"
+            } else {
+                &rec.custom_name
+            },
+            rec.affection,
+            rec.upgrade_level,
+            rec.is_limitless_unsealed,
+            rec.pet_bag_id,
+        )?;
+        if rec.equipped && equipped_wire.is_none() {
+            equipped_wire = Some(info.clone());
+        }
+        wire_pets.push(info);
+    }
+    let mut out = Vec::with_capacity(2);
+    out.push((
+        PetList226::OPCODE,
+        PetList226 {
+            local_index: 0,
+            pets: wire_pets,
+        }
+        .encode()?,
+    ));
+    let p428 = match equipped_wire {
+        Some(pet) => Pet428Projection {
+            room_slot: 0,
+            present: 1,
+            pet: Some(pet),
+        },
+        None => Pet428Projection {
+            room_slot: 0,
+            present: 0,
+            pet: None,
+        },
+    };
+    out.push((Pet428Projection::OPCODE, p428.encode()?));
+    Ok(out)
+}
+
+pub(super) async fn build_own_mypage_user_info_70_payload(
+    owner: &LocalAuthority,
+    resources: &Resources,
+    local_index: u8,
+    wire_name: &[u8],
+) -> io::Result<Vec<u8>> {
+    use kr_wire::kr00967::f4_shop_mypage::{
+        MyPageUserInfo70Profile, encode_mypage_user_info_70,
+        encode_mypage_user_info_70_with_profile,
+    };
+
+    let Some(service) = resources.account_service.as_ref() else {
+        return encode_mypage_user_info_70(local_index, wire_name);
+    };
+    let player_id = owner.player().player_id;
+    let ext = service.profile_ext_get(player_id).await.unwrap_or_default();
+    let summary = service
+        .peer_profile_by_name(player_id, &owner.player().display_name)
+        .await
+        .ok()
+        .flatten();
+    if let Some(summary) = summary {
+        let exp_u64 = u64::try_from(summary.exp.max(0)).unwrap_or(0);
+        let next_exp_u64 = service.settings().policy().next_level_exp_for(exp_u64);
+        let guild_name = summary
+            .guild_name
+            .as_deref()
+            .and_then(|g| kr_wire::kr00967::text949x::encode_name(g).ok())
+            .unwrap_or_default();
+        let partner_name = summary
+            .partner_name
+            .as_deref()
+            .and_then(|p| kr_wire::kr00967::text949x::encode_name(p).ok())
+            .unwrap_or_default();
+        let couple_message = summary
+            .couple_message
+            .as_deref()
+            .and_then(|m| kr_wire::kr00967::text949x::encode(m).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 225, 2, 88))
+            .unwrap_or_default();
+        let couple_ring_name = summary
+            .couple_ring_name
+            .as_deref()
+            .and_then(|r| kr_wire::kr00967::text949x::encode(r).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 140, 1, 24))
+            .unwrap_or_default();
+        encode_mypage_user_info_70_with_profile(
+            local_index,
+            wire_name,
+            &MyPageUserInfo70Profile {
+                wins: summary.wins,
+                draws: summary.draws,
+                losses: summary.losses,
+                level: u8::try_from(summary.level.clamp(1, 255)).unwrap_or(1),
+                exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
+                next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
+                self_intro: ext.self_intro,
+                show_self_intro: ext.show_self_intro,
+                guild_name,
+                guild_mark: summary.guild_mark,
+                couple_ring_id: summary.couple_ring_id,
+                partner_name,
+                couple_days: summary.couple_days,
+                couple_intro: ext.couple_intro,
+                couple_message,
+                couple_ring_name,
+                title_w1: ext.title_w1,
+                title_w2: ext.title_w2,
+            },
+        )
+    } else if ext != crate::accounts::PlayerProfileExt::default() {
+        encode_mypage_user_info_70_with_profile(
+            local_index,
+            wire_name,
+            &MyPageUserInfo70Profile {
+                self_intro: ext.self_intro,
+                show_self_intro: ext.show_self_intro,
+                couple_intro: ext.couple_intro,
+                title_w1: ext.title_w1,
+                title_w2: ext.title_w2,
+                ..MyPageUserInfo70Profile::default()
+            },
+        )
+    } else {
+        encode_mypage_user_info_70(local_index, wire_name)
+    }
+}
+
+pub(super) async fn execute_wave2a_deep_f4_packet(
+    owner: &LocalAuthority,
+    resources: &Resources,
+    opcode: u32,
+    body: &[u8],
+    count: u8,
+) -> io::Result<Option<(Vec<(u32, Vec<u8>)>, serde_json::Value)>> {
+    use crate::accounts::{
+        ModifyUserInfoUpdate, NativeCartLine, NativeCouponOutcome, NativeGiftOutcome,
+    };
+    use kr_wire::kr00967::{
+        Pet428Projection, PetInfo, PetList226,
+        f4_shop_mypage::{
+            ChannelMovePre65, ChannelMovePreAck63, ChannelMoveReq12, Coupon237, Coupon526,
+            Coupon527, DirectGift524, GiftCount230, MYPAGE_USER_INFO_S2C_OPCODE, ModifyUserInfo68,
+            MonsterRankReply362, MonsterRankReq639, PetBag584, PetBagEquip223, PetBagReply333Full,
+            PetCare583, RankList583, RankRequest215, SecondPassword64, SecondPasswordReply62,
+            ShopBuy229, ShopBuy229Fields, ShopBuy535, ShopBuySingle506, ShopSellBack529,
+            ShopSellResult245, ShopWishBuy749, SlashCommand637, TitleSelect593, WireSystemTime,
+        },
+        inventory::{
+            Inventory224, Inventory313, Inventory314, Inventory315, Inventory316, InventoryTail,
+        },
+    };
+
+    let unix_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1_735_689_600, |d| d.as_secs());
+    let player_id = owner.player().player_id;
+    let unlock_all = resources
+        .full_game
+        .as_ref()
+        .is_some_and(|fg| fg.unlock_all_catalog());
+
+    let reject_229 = |code: u8| -> io::Result<Vec<u8>> {
+        ShopBuy229 {
+            result: code,
+            fields: ShopBuy229Fields::None,
+        }
+        .encode(SHOP_BUY_229_LAYOUT)
+    };
+    let ok_229_item = |item_key: u32, is_self_buy: bool| -> io::Result<Vec<u8>> {
+        let t = WireSystemTime::from_unix_secs(unix_secs);
+        ShopBuy229 {
+            result: 0,
+            fields: ShopBuy229Fields::Item {
+                preview: Some((is_self_buy, item_key)),
+                words: [
+                    t.year,
+                    t.month,
+                    t.day_of_week,
+                    t.day,
+                    t.hour,
+                    t.minute,
+                    t.second,
+                    t.milliseconds,
+                ],
+                entries: None,
+            },
+        }
+        .encode(SHOP_BUY_229_LAYOUT)
+    };
+
+    match opcode {
+        506 => {
+            let Some(service) = resources.account_service.as_ref() else {
+                return Ok(None);
+            };
+            let Ok(req) = ShopBuySingle506::decode(body) else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_shop_506_decode_failed","bytes":body.len(),"count":count}),
+                )));
+            };
+            if req.currency != 1 {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unsupported_currency","item_key":req.item_key,"count":count}),
+                )));
+            }
+            let Some(cat) = resources.shop_ssi1_catalog.as_deref() else {
+                return Ok(None);
+            };
+            let Some(price_lucci) = cat.lucci_price(req.item_key) else {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unknown_item_key","item_key":req.item_key,"count":count}),
+                )));
+            };
+            let bundle_qty = lookup_fxstock_meta(cat, req.item_key).map_or(1, |m| m.bundle_count);
+            let idem = format!(
+                "native506-c{}-k{}-n{}-t{}",
+                owner.connection(),
+                req.item_key,
+                count,
+                unix_secs
+            );
+            let lines = vec![NativeCartLine {
+                item_key: req.item_key,
+                bundle_quantity: bundle_qty,
+                lucci_cost: u64::from(price_lucci),
+            }];
+            match service
+                .purchase_native_lucci_cart(player_id, lines, &idem)
+                .await
+            {
+                Ok(receipt) => {
+                    let mut replies = Vec::new();
+                    replies.push((ShopBuy229::OPCODE, ok_229_item(req.item_key, true)?));
+                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                    replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+                    if let Some(sys_id) = cat.sys_item_id(req.item_key)
+                        && let Some(granted) = receipt.items.first()
+                    {
+                        if granted.was_new {
+                            replies.push((
+                                Inventory313::OPCODE,
+                                encode_inventory_313_body(req.local_index, sys_id, bundle_qty)?,
+                            ));
+                        } else {
+                            replies.push((
+                                Inventory314::OPCODE,
+                                encode_inventory_314_body(req.local_index, sys_id, bundle_qty)?,
+                            ));
+                        }
+                    }
+                    Ok(Some((
+                        replies,
+                        serde_json::json!({
+                            "event": "native_tls_f4_shop_506_replied",
+                            "item_key": req.item_key,
+                            "lucci_spent": price_lucci,
+                            "remain_lucci": receipt.profile.lucci,
+                            "count": count,
+                        }),
+                    )))
+                }
+                Err(_) => Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"insufficient_lucci","item_key":req.item_key,"count":count}),
+                ))),
+            }
+        }
+        535 | 749 => {
+            struct CartReqLine {
+                key: u32,
+                quantity: u32,
+                currency: u8,
+                fallback_price: u32,
+            }
+            let parsed_lines: Vec<CartReqLine> = if opcode == 535 {
+                let Ok(buy) = ShopBuy535::decode(body) else {
+                    return Ok(Some((
+                        Vec::new(),
+                        serde_json::json!({"event":"native_tls_f4_shop_535_decode_failed","opcode":opcode,"bytes":body.len(),"count":count}),
+                    )));
+                };
+                buy.records
+                    .into_iter()
+                    .map(|r| CartReqLine {
+                        key: r.key,
+                        quantity: r.quantity.max(1),
+                        currency: r.currency,
+                        fallback_price: r.base_price,
+                    })
+                    .collect()
+            } else {
+                let Ok(wish) = ShopWishBuy749::decode(body) else {
+                    return Ok(Some((
+                        Vec::new(),
+                        serde_json::json!({"event":"native_tls_f4_shop_535_decode_failed","opcode":opcode,"bytes":body.len(),"count":count}),
+                    )));
+                };
+                wish.entries
+                    .into_iter()
+                    .map(|e| CartReqLine {
+                        key: e.item.item_key,
+                        quantity: 1,
+                        currency: e.item.currency,
+                        fallback_price: 0,
+                    })
+                    .collect()
+            };
+            if parsed_lines.is_empty() {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_shop_535_decode_failed","opcode":opcode,"bytes":body.len(),"count":count}),
+                )));
+            }
+            if parsed_lines.iter().any(|r| r.currency != 1) {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unsupported_currency","count":count}),
+                )));
+            }
+            let mut cart_lines = Vec::with_capacity(parsed_lines.len());
+            let mut line_sys_ids = Vec::with_capacity(parsed_lines.len());
+            let mut total_lucci = 0u64;
+            if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+                for rec in &parsed_lines {
+                    let Some(unit_price) = cat.lucci_price(rec.key) else {
+                        return Ok(Some((
+                            vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                            serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unknown_item_key","item_key":rec.key,"count":count}),
+                        )));
+                    };
+                    let meta = lookup_fxstock_meta(cat, rec.key);
+                    let bundle_qty = meta.as_ref().map_or(1, |m| m.bundle_count);
+                    let req_mult = rec.quantity.max(1);
+                    let line_cost = u64::from(unit_price);
+                    total_lucci = total_lucci.saturating_add(line_cost);
+                    cart_lines.push(NativeCartLine {
+                        item_key: rec.key,
+                        bundle_quantity: bundle_qty.max(req_mult),
+                        lucci_cost: line_cost,
+                    });
+                    line_sys_ids.push((cat.sys_item_id(rec.key), bundle_qty.max(req_mult)));
+                }
+            } else {
+                for rec in &parsed_lines {
+                    let line_cost = u64::from(rec.fallback_price);
+                    total_lucci = total_lucci.saturating_add(line_cost);
+                    cart_lines.push(NativeCartLine {
+                        item_key: rec.key,
+                        bundle_quantity: rec.quantity.max(1),
+                        lucci_cost: line_cost,
+                    });
+                    line_sys_ids.push((None, rec.quantity.max(1)));
+                }
+            }
+
+            let mut replies = Vec::new();
+            if let Some(service) = resources.account_service.as_ref() {
+                let idem = format!(
+                    "native{}-c{}-n{}-t{}-r{}",
+                    opcode,
+                    owner.connection(),
+                    count,
+                    unix_secs,
+                    parsed_lines.len()
+                );
+                match service
+                    .purchase_native_lucci_cart(player_id, cart_lines, &idem)
+                    .await
+                {
+                    Ok(receipt) => {
+                        for (granted, (sys_id_opt, added_qty)) in
+                            receipt.items.iter().zip(line_sys_ids.iter())
+                        {
+                            if let Some(sys_id) = *sys_id_opt {
+                                if granted.was_new {
+                                    replies.push((
+                                        Inventory313::OPCODE,
+                                        encode_inventory_313_body(0, sys_id, *added_qty)?,
+                                    ));
+                                } else {
+                                    replies.push((
+                                        Inventory314::OPCODE,
+                                        encode_inventory_314_body(0, sys_id, *added_qty)?,
+                                    ));
+                                }
+                            }
+                        }
+                        let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                        replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+                        let multi_ok = ShopBuy229 {
+                            result: 60,
+                            fields: ShopBuy229Fields::MultipleBuy(true),
+                        }
+                        .encode(SHOP_BUY_229_LAYOUT)?;
+                        replies.push((ShopBuy229::OPCODE, multi_ok));
+                        return Ok(Some((
+                            replies,
+                            serde_json::json!({
+                                "event": "native_tls_f4_shop_535_replied",
+                                "request_opcode": opcode,
+                                "records": parsed_lines.len(),
+                                "lucci_spent": total_lucci,
+                                "remain_lucci": receipt.profile.lucci,
+                                "result_code": 60,
+                                "count": count,
+                            }),
+                        )));
+                    }
+                    Err(_) => {
+                        return Ok(Some((
+                            vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                            serde_json::json!({
+                                "event": "native_tls_f4_shop_535_rejected",
+                                "request_opcode": opcode,
+                                "reason": "insufficient_lucci",
+                                "records": parsed_lines.len(),
+                                "total_lucci": total_lucci,
+                                "count": count,
+                            }),
+                        )));
+                    }
+                }
+            }
+            let multi_ok = ShopBuy229 {
+                result: 60,
+                fields: ShopBuy229Fields::MultipleBuy(true),
+            }
+            .encode(SHOP_BUY_229_LAYOUT)?;
+            replies.push((ShopBuy229::OPCODE, multi_ok));
+            Ok(Some((
+                replies,
+                serde_json::json!({
+                    "event": "native_tls_f4_shop_535_replied",
+                    "request_opcode": opcode,
+                    "records": parsed_lines.len(),
+                    "result_code": 60,
+                    "count": count,
+                }),
+            )))
+        }
+        637 => {
+            let cmd = SlashCommand637::decode(body).ok();
+            Ok(Some((
+                Vec::new(),
+                serde_json::json!({
+                    "event": "native_tls_f4_shop_637_absorbed",
+                    "valid": cmd.is_some(),
+                    "bytes": body.len(),
+                }),
+            )))
+        }
+        524 => {
+            let Some(service) = resources.account_service.as_ref() else {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"no_service"}),
+                )));
+            };
+            let Ok(gift) = DirectGift524::decode_kr00967(body) else {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_gift_524_decode_failed","bytes":body.len()}),
+                )));
+            };
+            let Some(cat) = resources.shop_ssi1_catalog.as_deref() else {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"no_catalog"}),
+                )));
+            };
+            let Some(price_lucci) = cat.lucci_price(gift.item_key) else {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"non_lucci_or_unknown","item_key":gift.item_key}),
+                )));
+            };
+            let meta = lookup_fxstock_meta(cat, gift.item_key);
+            let bundle_qty = meta.as_ref().map_or(1, |m| m.bundle_count);
+            let sys_item_id = cat.sys_item_id(gift.item_key).unwrap_or(0);
+            let recipient_utf8 = kr_wire::kr00967::text949x::decode(&gift.recipient)
+                .unwrap_or_else(|_| String::from_utf8_lossy(&gift.recipient).into_owned());
+            let idem = format!(
+                "gift524-c{}-k{}-n{}-t{}",
+                owner.connection(),
+                gift.item_key,
+                count,
+                unix_secs
+            );
+            match service
+                .send_native_shop_gift(
+                    player_id,
+                    &recipient_utf8,
+                    gift.item_key,
+                    bundle_qty,
+                    u64::from(price_lucci),
+                    gift.message,
+                    &idem,
+                )
+                .await
+            {
+                Ok(NativeGiftOutcome::Sent(receipt)) => {
+                    let mut sender_replies = Vec::new();
+                    sender_replies.push((ShopBuy229::OPCODE, ok_229_item(gift.item_key, false)?));
+                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.sender_profile.lucci)?;
+                    sender_replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+
+                    if sys_item_id != 0 {
+                        let mut push_packets = Vec::new();
+                        for payload in cat.sys_item_51_packets() {
+                            push_packets.push((
+                                kr_wire::kr00967::f4_shop_mypage::SYS_ITEM_CATALOG_S2C_OPCODE,
+                                payload.clone(),
+                            ));
+                        }
+                        let p313 = encode_inventory_313_body(0, sys_item_id, bundle_qty)?;
+                        let p315 = Inventory315 {
+                            a: 0,
+                            b: 1,
+                            c: sys_item_id,
+                            d: bundle_qty,
+                            e: 0,
+                            f: 0,
+                            tail: InventoryTail(Vec::new()),
+                        }
+                        .encode()?;
+                        // 0xD6D910 reads u32 local_idx (0) and increments unread gift count by +1!
+                        let p230 = GiftCount230 { unread_count: 0 }.encode()?;
+                        push_packets.push((Inventory313::OPCODE, p313));
+                        push_packets.push((Inventory315::OPCODE, p315));
+                        push_packets.push((GiftCount230::OPCODE, p230));
+                        let pushed_lobby = resources
+                            .lobby_chat
+                            .deliver_packets_to_player(
+                                &receipt.recipient_display_name,
+                                &push_packets,
+                            )
+                            .unwrap_or(false);
+                        if !pushed_lobby && let Some(fg) = resources.full_game.as_ref() {
+                            let _ = fg.deliver_packets_to_player(
+                                receipt.recipient_player_id,
+                                &push_packets,
+                            );
+                        }
+                    }
+
+                    Ok(Some((
+                        sender_replies,
+                        serde_json::json!({
+                            "event": "native_tls_f4_gift_524_sent",
+                            "item_key": gift.item_key,
+                            "sys_item_id": sys_item_id,
+                            "recipient": receipt.recipient_display_name,
+                            "unread_gifts": receipt.unread_gift_count,
+                            "remain_lucci": receipt.sender_profile.lucci,
+                        }),
+                    )))
+                }
+                Ok(NativeGiftOutcome::RecipientNotFound | NativeGiftOutcome::CannotGiftSelf) => {
+                    Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(25)?)],
+                        serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"invalid_recipient","item_key":gift.item_key}),
+                    )))
+                }
+                Err(_) => Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"insufficient_lucci","item_key":gift.item_key}),
+                ))),
+            }
+        }
+        526 | 527 => {
+            let Some(service) = resources.account_service.as_ref() else {
+                let err237 = Coupon237 {
+                    result: 1,
+                    arg: 0,
+                    items: None,
+                }
+                .encode()?;
+                return Ok(Some((
+                    vec![(Coupon237::OPCODE, err237)],
+                    serde_json::json!({"event":"native_tls_f4_coupon_rejected","reason":"no_service"}),
+                )));
+            };
+            let serial_bytes = if opcode == 527 {
+                Coupon527::decode(body).map(|c| c.serial)
+            } else {
+                Coupon526::decode(body).map(|c| c.code)
+            };
+            let Ok(serial_bytes) = serial_bytes else {
+                let err237 = Coupon237 {
+                    result: 1,
+                    arg: 0,
+                    items: None,
+                }
+                .encode()?;
+                return Ok(Some((
+                    vec![(Coupon237::OPCODE, err237)],
+                    serde_json::json!({"event":"native_tls_f4_coupon_decode_failed","opcode":opcode}),
+                )));
+            };
+            let serial_str = kr_wire::kr00967::text949x::decode(&serial_bytes)
+                .unwrap_or_else(|_| String::from_utf8_lossy(&serial_bytes).into_owned());
+            match service
+                .redeem_native_event_coupon(player_id, &serial_str)
+                .await
+            {
+                Ok(NativeCouponOutcome::Redeemed(receipt)) => {
+                    let mut replies = Vec::new();
+                    for item in &receipt.items {
+                        if item.was_new {
+                            replies.push((
+                                Inventory313::OPCODE,
+                                encode_inventory_313_body(
+                                    0,
+                                    item.sys_item_id,
+                                    item.granted_quantity,
+                                )?,
+                            ));
+                        } else {
+                            replies.push((
+                                Inventory314::OPCODE,
+                                encode_inventory_314_body(
+                                    0,
+                                    item.sys_item_id,
+                                    item.granted_quantity,
+                                )?,
+                            ));
+                        }
+                    }
+                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                    replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+                    if receipt.items.iter().any(|i| i.sys_item_id == 600_001) {
+                        replies.extend(build_mypage_pet_sync_packets(owner, resources).await?);
+                    }
+                    let reward_pairs: Vec<(u32, u32)> = receipt
+                        .items
+                        .iter()
+                        .filter_map(|i| {
+                            let candidate = if i.shop_item_key != 0 {
+                                Some(i.shop_item_key)
+                            } else {
+                                resources
+                                    .shop_ssi1_catalog
+                                    .as_deref()
+                                    .and_then(|c| c.item_key_for_sys_item_id(i.sys_item_id))
+                            };
+                            let shop_key = match (candidate, resources.shop_ssi1_catalog.as_deref())
+                            {
+                                (Some(k), Some(c)) => c
+                                    .sys_item_id(k)
+                                    .is_some()
+                                    .then_some(k)
+                                    .or_else(|| c.item_key_for_sys_item_id(i.sys_item_id)),
+                                (Some(k), None) => Some(k),
+                                (None, _) => None,
+                            }?;
+                            // 0x1075AC0 passes pair.1 to CShopMan::GetStockItem(shop_item_key)!
+                            Some((0, shop_key))
+                        })
+                        .collect();
+                    let ok237 = Coupon237 {
+                        result: 0,
+                        arg: 0,
+                        items: Some(reward_pairs),
+                    }
+                    .encode()?;
+                    replies.push((Coupon237::OPCODE, ok237));
+                    Ok(Some((
+                        replies,
+                        serde_json::json!({
+                            "event": "native_tls_f4_coupon_redeemed",
+                            "opcode": opcode,
+                            "lucci_granted": receipt.lucci_granted,
+                            "items": receipt.items.len(),
+                            "remain_lucci": receipt.profile.lucci,
+                        }),
+                    )))
+                }
+                Ok(NativeCouponOutcome::AlreadyUsed) => {
+                    let dup237 = Coupon237 {
+                        result: 2,
+                        arg: 0,
+                        items: None,
+                    }
+                    .encode()?;
+                    Ok(Some((
+                        vec![(Coupon237::OPCODE, dup237)],
+                        serde_json::json!({"event":"native_tls_f4_coupon_rejected","reason":"already_used","opcode":opcode}),
+                    )))
+                }
+                Ok(NativeCouponOutcome::InvalidCode) | Err(_) => {
+                    let bad237 = Coupon237 {
+                        result: 1,
+                        arg: 0,
+                        items: None,
+                    }
+                    .encode()?;
+                    Ok(Some((
+                        vec![(Coupon237::OPCODE, bad237)],
+                        serde_json::json!({"event":"native_tls_f4_coupon_rejected","reason":"invalid_code","opcode":opcode}),
+                    )))
+                }
+            }
+        }
+        529 => {
+            let Ok(req) = ShopSellBack529::decode(body) else {
+                return Ok(Some((
+                    vec![(
+                        ShopSellResult245::OPCODE,
+                        ShopSellResult245::error(0, 4).encode()?,
+                    )],
+                    serde_json::json!({"event":"native_tls_f4_sell_529_decode_failed"}),
+                )));
+            };
+            let Some(service) = resources.account_service.as_ref() else {
+                return Ok(Some((
+                    vec![(
+                        ShopSellResult245::OPCODE,
+                        ShopSellResult245::error(0, 4).encode()?,
+                    )],
+                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"no_service"}),
+                )));
+            };
+            let resolved_meta = resources
+                .shop_ssi1_catalog
+                .as_deref()
+                .and_then(|cat| lookup_lucci_fxstock_meta_by_key_or_sys_id(cat, req.shop_item_key));
+            let Some(meta) = resolved_meta else {
+                return Ok(Some((
+                    vec![(
+                        ShopSellResult245::OPCODE,
+                        ShopSellResult245::error(0, 4).encode()?,
+                    )],
+                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"not_lucci_resellable","key":req.shop_item_key}),
+                )));
+            };
+            if meta.currency != 1 || matches!(meta.item_type, 13 | 39 | 75 | 76) {
+                return Ok(Some((
+                    vec![(
+                        ShopSellResult245::OPCODE,
+                        ShopSellResult245::error(0, 4).encode()?,
+                    )],
+                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"forbidden_category","cat":meta.item_type}),
+                )));
+            }
+            let refund = meta.price / 2;
+            let idem = format!(
+                "sell529-c{}-k{}-u{}-n{}-t{}",
+                owner.connection(),
+                meta.key,
+                req.slot_or_uid,
+                count,
+                unix_secs
+            );
+            match service
+                .sell_native_lucci_item(player_id, meta.key, u64::from(refund), unlock_all, &idem)
+                .await
+            {
+                Ok(receipt) => {
+                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                    let replies = vec![
+                        (
+                            Inventory316::OPCODE,
+                            encode_inventory_316_body(0, meta.item_id, 1)?,
+                        ),
+                        (135, kr_wire::kr00967::lucci135(0, rem)?),
+                        (
+                            ShopSellResult245::OPCODE,
+                            ShopSellResult245::ok(
+                                0,
+                                u64::from(req.slot_or_uid),
+                                receipt.refund_lucci,
+                                rem,
+                            )
+                            .encode()?,
+                        ),
+                    ];
+                    Ok(Some((
+                        replies,
+                        serde_json::json!({
+                            "event": "native_tls_f4_sell_529_replied",
+                            "item_key": meta.key,
+                            "sys_item_id": meta.item_id,
+                            "refund_lucci": receipt.refund_lucci,
+                            "remain_lucci": rem,
+                        }),
+                    )))
+                }
+                Err(_) => Ok(Some((
+                    vec![(
+                        ShopSellResult245::OPCODE,
+                        ShopSellResult245::error(0, 4).encode()?,
+                    )],
+                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"not_owned","item_key":meta.key}),
+                ))),
+            }
+        }
+        583 => {
+            let Ok(req) = PetCare583::decode(body) else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_pet_583_decode_failed"}),
+                )));
+            };
+            let Some(service) = resources.account_service.as_ref() else {
+                return Ok(None);
+            };
+            let inferred_mode = match req.arg {
+                1..=6 => req.arg,
+                _ => match req.material_key {
+                    610_001 | 1_443 | 1_600_283 => 1,
+                    610_002 | 1_444 | 1_600_284 | 1_501_523 => 2,
+                    610_003 | 1_441 | 1_600_285 | 1_500_610 => 3,
+                    610_004 | 1_442 | 1_600_286 | 1_500_611 => 4,
+                    610_005 | 1_600_287 | 1_501_524 => 5,
+                    151_419 | 1_600_382 | 1_501_674 | 5_100_071 => 6,
+                    _ => 0,
+                },
+            };
+            let effective_pet_key = if (600_001..=600_094).contains(&req.arg) {
+                req.arg
+            } else {
+                req.pet_key
+            };
+            let default_mat_sys = match inferred_mode {
+                1 => 610_001,
+                2 => 610_002,
+                3 => 610_003,
+                4 => 610_004,
+                5 => 610_005,
+                6 => 151_419,
+                _ => req.material_key,
+            };
+            let raw_mat_key = if req.material_key != 0 {
+                req.material_key
+            } else {
+                default_mat_sys
+            };
+            let (mat_shop_key, mat_sys_id) =
+                if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+                    if let Some(sys_id) = cat.sys_item_id(raw_mat_key) {
+                        (raw_mat_key, sys_id)
+                    } else if let Some(shop_key) = cat.item_key_for_sys_item_id(raw_mat_key) {
+                        (shop_key, raw_mat_key)
+                    } else {
+                        (0, default_mat_sys)
+                    }
+                } else {
+                    (0, default_mat_sys)
+                };
+            let Ok(receipt) = service
+                .apply_pet_care_583(
+                    player_id,
+                    effective_pet_key,
+                    mat_shop_key,
+                    mat_sys_id,
+                    inferred_mode,
+                    unlock_all,
+                )
+                .await
+            else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_pet_583_rejected","mode":inferred_mode,"pet_key":req.pet_key,"material_key":req.material_key,"arg":req.arg}),
+                )));
+            };
+            let owner_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+                .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
+            let mut wire_pets = Vec::with_capacity(receipt.all_pets.len());
+            for p in &receipt.all_pets {
+                wire_pets.push(PetInfo::for_mypage_pet(
+                    p.pet_type,
+                    p.pet_sys_id,
+                    &owner_wire,
+                    if p.custom_name.is_empty() {
+                        b"Mini Bunny"
+                    } else {
+                        &p.custom_name
+                    },
+                    p.affection,
+                    p.upgrade_level,
+                    p.is_limitless_unsealed,
+                    p.pet_bag_id,
+                )?);
+            }
+            let active_wire = PetInfo::for_mypage_pet(
+                receipt.updated_pet.pet_type,
+                receipt.updated_pet.pet_sys_id,
+                &owner_wire,
+                if receipt.updated_pet.custom_name.is_empty() {
+                    b"Mini Bunny"
+                } else {
+                    &receipt.updated_pet.custom_name
+                },
+                receipt.updated_pet.affection,
+                receipt.updated_pet.upgrade_level,
+                receipt.updated_pet.is_limitless_unsealed,
+                receipt.updated_pet.pet_bag_id,
+            )?;
+            let replies = vec![
+                (
+                    Inventory316::OPCODE,
+                    encode_inventory_316_body(req.group.min(1), mat_sys_id, 1)?,
+                ),
+                (
+                    PetList226::OPCODE,
+                    PetList226 {
+                        local_index: req.group.min(1),
+                        pets: wire_pets,
+                    }
+                    .encode()?,
+                ),
+                (
+                    Pet428Projection::OPCODE,
+                    Pet428Projection {
+                        room_slot: 0,
+                        present: 1,
+                        pet: Some(active_wire),
+                    }
+                    .encode()?,
+                ),
+            ];
+            Ok(Some((
+                replies,
+                serde_json::json!({
+                    "event": "native_tls_f4_pet_583_applied",
+                    "mode": inferred_mode,
+                    "pet_type": receipt.updated_pet.pet_type,
+                    "affection": receipt.updated_pet.affection,
+                    "upgrade_level": receipt.updated_pet.upgrade_level,
+                    "limitless": receipt.updated_pet.is_limitless_unsealed,
+                }),
+            )))
+        }
+        584 => {
+            let local_idx = PetBag584::decode(body).map_or(0, |p| p.group.min(1));
+            if let Some(service) = resources.account_service.as_ref() {
+                let _ = service.unequip_player_pet_584(player_id).await;
+            }
+            let mut replies = Vec::new();
+            if let Some((inv224, _)) = build_f4_inventory_224_payload(player_id, resources).await? {
+                replies.push((Inventory224::OPCODE, inv224));
+            }
+            replies.extend(build_mypage_pet_sync_packets(owner, resources).await?);
+            if replies.is_empty() {
+                replies.push((
+                    Pet428Projection::OPCODE,
+                    Pet428Projection {
+                        room_slot: u16::from(local_idx),
+                        present: 0,
+                        pet: None,
+                    }
+                    .encode()?,
+                ));
+            }
+            Ok(Some((
+                replies,
+                serde_json::json!({"event":"native_tls_f4_pet_584_unequipped","local_idx":local_idx}),
+            )))
+        }
+        223 => {
+            let Ok(req) = PetBagEquip223::decode(body) else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_petbag_223_decode_failed"}),
+                )));
+            };
+            if let Some(service) = resources.account_service.as_ref() {
+                let _ = service.equip_pet_bag_223(player_id, req.bag_sub_type).await;
+            }
+            let mut replies = vec![(
+                PetBagReply333Full::OPCODE,
+                PetBagReply333Full {
+                    local_index: 0,
+                    bag_sub_type: req.bag_sub_type,
+                    slot_idx: req.slot_idx,
+                }
+                .encode()?,
+            )];
+            replies.extend(build_mypage_pet_sync_packets(owner, resources).await?);
+            Ok(Some((
+                replies,
+                serde_json::json!({"event":"native_tls_f4_petbag_223_replied","bag_sub_type":req.bag_sub_type}),
+            )))
+        }
+        593 => {
+            let Ok(req) = TitleSelect593::decode(body) else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_title_593_decode_failed"}),
+                )));
+            };
+            if let Some(service) = resources.account_service.as_ref() {
+                let _ = service.set_player_title_593(player_id, req.a, req.b).await;
+            }
+            let wire_name = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+                .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
+            let info70 = build_own_mypage_user_info_70_payload(
+                owner,
+                resources,
+                req.profile.min(1),
+                &wire_name,
+            )
+            .await?;
+            Ok(Some((
+                vec![(MYPAGE_USER_INFO_S2C_OPCODE, info70)],
+                serde_json::json!({"event":"native_tls_f4_title_593_persisted","w1":req.a,"w2":req.b}),
+            )))
+        }
+        68 => {
+            let Ok(req) = ModifyUserInfo68::decode(body) else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_modify_68_decode_failed","bytes":body.len()}),
+                )));
+            };
+            let Some(service) = resources.account_service.as_ref() else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({"event":"native_tls_f4_modify_68_ignored"}),
+                )));
+            };
+            let email_utf8 = String::from_utf8_lossy(&req.email).into_owned();
+            let pwd_changed = req.is_pwd_changed != 0
+                && (6..=8).contains(&req.new_password.len())
+                && req.new_password.iter().all(u8::is_ascii_graphic);
+            let update = ModifyUserInfoUpdate {
+                new_password: if pwd_changed {
+                    req.new_password.clone()
+                } else {
+                    Vec::new()
+                },
+                open_real_name: req.open_real_name,
+                self_intro: req.self_intro.clone(),
+                show_self_intro: req.show_self_intro,
+                email: email_utf8,
+                couple_intro: req.couple_intro.clone(),
+                is_pwd_changed: pwd_changed,
+            };
+            let ext = service
+                .modify_user_info_68(player_id, update)
+                .await
+                .unwrap_or_default();
+            let wire_name = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+                .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
+            let mut level = 1u16;
+            let mut permille = 0u32;
+            if let Ok(profile) = service.profile_get(player_id).await {
+                level = kr_wire::kr00967::wire_level_u16(profile.level)
+                    .unwrap_or(1)
+                    .max(1);
+                if let Ok(exp_u64) = u64::try_from(profile.exp) {
+                    permille = service.settings().policy().exp_permille_for(exp_u64);
+                }
+            }
+            let own291 = kr_wire::kr00967::own291_with_intro(
+                &wire_name,
+                level,
+                permille,
+                &ext.self_intro,
+                ext.show_self_intro,
+            )?;
+            Ok(Some((
+                vec![(291, own291)],
+                serde_json::json!({
+                    "event": "native_tls_f4_modify_68_saved",
+                    "intro_len": ext.self_intro.len(),
+                    "show_self_intro": ext.show_self_intro,
+                    "pwd_changed": pwd_changed,
+                }),
+            )))
+        }
+        64 => {
+            let mode = SecondPassword64::decode(body).map_or(0, |p| p.mode);
+            let reply = SecondPasswordReply62 {
+                mode,
+                result: 0,
+                fail_count: 0,
+            }
+            .encode()?;
+            Ok(Some((
+                vec![(SecondPasswordReply62::OPCODE, reply)],
+                serde_json::json!({"event":"native_tls_f4_second_pwd_64_acked","mode":mode}),
+            )))
+        }
+        71 | 215 | 639 => {
+            let (rank_type, req639) = if opcode == 639 {
+                match MonsterRankReq639::decode(body) {
+                    Ok(r) => (u32::from(r.mode), Some(r)),
+                    Err(_) => (0, None),
+                }
+            } else if opcode == 215 {
+                (
+                    RankRequest215::decode(body).map_or(0, |r| r.rank_type),
+                    None,
+                )
+            } else {
+                (0, None)
+            };
+            let mut wire_entries = Vec::new();
+            if let Some(service) = resources.account_service.as_ref()
+                && let Ok(rows) = service.leaderboard_top_583(player_id, rank_type, 20).await
+            {
+                for (name, score) in rows {
+                    let encoded = kr_wire::kr00967::text949x::encode_name(&name)
+                        .unwrap_or_else(|_| name.into_bytes());
+                    wire_entries.push((encoded, score));
+                }
+            }
+            if wire_entries.is_empty() {
+                let encoded = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+                    .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
+                wire_entries.push((encoded, 1));
+            }
+            let count_entries = wire_entries.len();
+            let reply = RankList583 {
+                entries: wire_entries,
+            }
+            .encode()?;
+            let mut replies = vec![(RankList583::OPCODE, reply)];
+            if opcode == 639 {
+                let target_name = match req639 {
+                    Some(r) if !r.target_name.is_empty() => r.target_name,
+                    _ => kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+                        .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec()),
+                };
+                let modal362 = MonsterRankReply362 {
+                    target_name,
+                    mode: u8::try_from(rank_type.min(1)).unwrap_or(0),
+                    entries: Vec::new(),
+                }
+                .encode()?;
+                replies.push((MonsterRankReply362::OPCODE, modal362));
+            }
+            Ok(Some((
+                replies,
+                serde_json::json!({
+                    "event": "native_tls_f4_rank_583_emitted",
+                    "via_opcode": opcode,
+                    "rank_type": rank_type,
+                    "entries": count_entries,
+                }),
+            )))
+        }
+        12 => {
+            let req = ChannelMoveReq12::decode(body).ok();
+            let mut replies = Vec::new();
+            if let Some(lobby_tmpl) = resources.templates.lobby.as_ref() {
+                replies.push((14, lobby_tmpl.channel_list.clone()));
+            }
+            Ok(Some((
+                replies,
+                serde_json::json!({
+                    "event": "native_tls_channel_move_12_replied",
+                    "channel_id": req.map_or(0, |r| r.channel_id),
+                }),
+            )))
+        }
+        65 => {
+            let _ = ChannelMovePre65::decode(body);
+            let ack = ChannelMovePreAck63 { ok: true }.encode()?;
+            Ok(Some((
+                vec![(ChannelMovePreAck63::OPCODE, ack)],
+                serde_json::json!({"event":"native_tls_channel_move_65_acked"}),
+            )))
+        }
+        66 => Ok(Some((
+            Vec::new(),
+            serde_json::json!({"event":"native_tls_channel_move_66_keepalive"}),
+        ))),
+        _ => Ok(None),
+    }
 }
 
 async fn emit_peer_user_profile_response(
@@ -3306,8 +5452,8 @@ async fn emit_peer_user_profile_response(
     via_201: bool,
 ) -> io::Result<()> {
     use kr_wire::kr00967::f4_shop_mypage::{
-        MYPAGE_USER_INFO_S2C_OPCODE, PeerUserInfo70, encode_peer_user_info_70,
-        encode_user_info_70_not_found,
+        MYPAGE_USER_INFO_S2C_OPCODE, PeerUserInfo70, PeerUserInfo70Ext, encode_peer_user_info_70,
+        encode_peer_user_info_70_ext, encode_user_info_70_not_found,
     };
 
     maybe_emit_f4_sys_item_51(driver, lane, send, resources, f4_sys_item_51_sent).await?;
@@ -3354,19 +5500,76 @@ async fn emit_peer_user_profile_response(
             }
         }
         avatar_sys_items.clone_from(&equipped_sys_item_ids);
-        encode_peer_user_info_70(&PeerUserInfo70 {
-            name,
-            wins: summary.wins,
-            draws: summary.draws,
-            losses: summary.losses,
-            guild_role: summary.guild_role,
-            guild_name,
-            guild_mark: 0,
-            level: u8::try_from(summary.level.clamp(1, 255)).unwrap_or(255),
-            exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
-            next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
-            equipped_sys_item_ids,
-        })?
+        let in_lobby_chat = resources.lobby_chat.is_player_online(&summary.display_name);
+        let in_square = resources
+            .full_game
+            .as_ref()
+            .is_some_and(|fg| fg.is_player_in_square(summary.player_id));
+        let in_social = resources
+            .full_game
+            .as_ref()
+            .is_some_and(|fg| fg.is_player_online(summary.player_id));
+        let is_self = driver
+            .authorities()
+            .iter()
+            .any(|a| a.player().player_id == summary.player_id);
+        let online_state = if in_lobby_chat || in_square || in_social || is_self {
+            10u8
+        } else {
+            0u8
+        };
+        let partner_name = summary
+            .partner_name
+            .as_deref()
+            .and_then(|p| kr_wire::kr00967::text949x::encode_name(p).ok())
+            .unwrap_or_default();
+        let couple_message = summary
+            .couple_message
+            .as_deref()
+            .and_then(|m| kr_wire::kr00967::text949x::encode(m).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 225, 2, 88))
+            .unwrap_or_default();
+        let couple_ring_name = summary
+            .couple_ring_name
+            .as_deref()
+            .and_then(|r| kr_wire::kr00967::text949x::encode(r).ok())
+            .map(|b| kr_wire::kr00967::text949x::clamp_949x_box_bytes(&b, 140, 1, 24))
+            .unwrap_or_default();
+        let channel_name = b"01".to_vec();
+        encode_peer_user_info_70_ext(
+            &PeerUserInfo70 {
+                name,
+                wins: summary.wins,
+                draws: summary.draws,
+                losses: summary.losses,
+                guild_role: summary.guild_role,
+                guild_name,
+                guild_mark: summary.guild_mark,
+                level: u8::try_from(summary.level.clamp(1, 255)).unwrap_or(255),
+                exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
+                next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
+                equipped_sys_item_ids,
+            },
+            &PeerUserInfo70Ext {
+                self_intro: summary.profile_ext.self_intro,
+                show_self_intro: summary.profile_ext.show_self_intro,
+                online_state,
+                channel_idx: 0,
+                square_area_id: u32::from(in_square),
+                channel_name,
+                room_number: 0xFFFF,
+                room_title: Vec::new(),
+                in_square,
+                couple_ring_id: summary.couple_ring_id,
+                partner_name,
+                couple_days: summary.couple_days,
+                couple_intro: summary.profile_ext.couple_intro,
+                couple_message,
+                couple_ring_name,
+                title_w1: summary.profile_ext.title_w1,
+                title_w2: summary.profile_ext.title_w2,
+            },
+        )?
     } else {
         let online_match = {
             let guard = resources.lobby.lock().await;
