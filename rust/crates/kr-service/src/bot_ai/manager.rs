@@ -4,7 +4,7 @@
 
 use super::{
     brain::BotStats,
-    peer::{BotAuthMode, BotHostCreateSpec, BotSpawnSpec, run_bot_peer},
+    peer::{BotAuthMode, BotHostCreateSpec, BotSpawnSpec, JoinedBotInfo, run_bot_peer},
     policy::{
         BOT_DISPLAY_NAMES, BotDifficulty, BotMode, BotPreferenceStore, MAX_BOT_ACCOUNTS,
         POPULAR_BOT_CHARACTERS, bot_cosmetics_for_index, bot_identity,
@@ -459,7 +459,14 @@ impl BotManager {
             char_pool.push(0);
         }
 
-        let mut spawned_ids = Vec::with_capacity(target_count);
+        struct PendingBotLaunch {
+            bot_index: usize,
+            leave_tx: watch::Sender<bool>,
+            task: JoinHandle<()>,
+            joined_rx: oneshot::Receiver<io::Result<JoinedBotInfo>>,
+        }
+
+        let mut pending_launches: Vec<PendingBotLaunch> = Vec::with_capacity(target_count);
         for step in 0..target_count {
             let Some(bot_index) = self.reserve_bot_index() else {
                 break;
@@ -468,6 +475,11 @@ impl BotManager {
                 Ok(auth) => auth,
                 Err(err) => {
                     self.release_bot_index(bot_index, None);
+                    for p in pending_launches {
+                        let _ = p.leave_tx.send(true);
+                        p.task.abort();
+                        self.release_bot_index(p.bot_index, None);
+                    }
                     return Err(err);
                 }
             };
@@ -476,6 +488,7 @@ impl BotManager {
                 snapshot.team_mode,
                 &simulated_teams,
             );
+            simulated_teams.push(chosen_team);
             let chosen_char = char_pool[(bot_index + step) % char_pool.len()];
             let (leave_tx, leave_rx) = watch::channel(false);
             let spec = BotSpawnSpec {
@@ -499,9 +512,18 @@ impl BotManager {
             };
             let (joined_tx, joined_rx) = oneshot::channel();
             let task = tokio::spawn(run_bot_peer(spec, joined_tx));
-            match joined_rx.await {
+            pending_launches.push(PendingBotLaunch {
+                bot_index,
+                leave_tx,
+                task,
+                joined_rx,
+            });
+        }
+
+        let mut spawned_ids = Vec::with_capacity(pending_launches.len());
+        for p in pending_launches {
+            match p.joined_rx.await {
                 Ok(Ok(info)) => {
-                    simulated_teams.push(chosen_team);
                     spawned_ids.push(info.wire_id);
                     if let Ok(mut state) = self.state.lock() {
                         state.bot_wire_ids.insert(info.wire_id);
@@ -515,18 +537,17 @@ impl BotManager {
                                     awaiting_human_join_until: None,
                                 });
                         group.bots.push(BotHandle {
-                            bot_index,
+                            bot_index: p.bot_index,
                             wire_id: info.wire_id,
-                            leave_tx,
-                            task,
+                            leave_tx: p.leave_tx,
+                            task: p.task,
                         });
                     }
                 }
                 _ => {
-                    let _ = leave_tx.send(true);
-                    task.abort();
-                    self.release_bot_index(bot_index, None);
-                    break;
+                    let _ = p.leave_tx.send(true);
+                    p.task.abort();
+                    self.release_bot_index(p.bot_index, None);
                 }
             }
         }
