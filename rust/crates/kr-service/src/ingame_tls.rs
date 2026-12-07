@@ -1057,7 +1057,7 @@ async fn stream(
                             )
                             .await?;
                         if let Ok(status16) =
-                            kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                            kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
                         {
                             driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                         }
@@ -2379,7 +2379,7 @@ async fn stream(
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
                     }
                     if let Ok(status16) =
-                        kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                        kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
                     {
                         driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                     }
@@ -2437,6 +2437,69 @@ async fn stream(
                     "stream_id": id,
                     "bytes": input.payload_len(),
                 }));
+                continue;
+            }
+            if resources.player_full_game_mode
+                && lane.in_lobby()
+                && !room.in_room()
+                && matches!(opcode, 740 | 98 | 104)
+            {
+                for auth in driver.authorities() {
+                    auth.authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                }
+                if opcode == 104 {
+                    // `CAutoMatchingWnd` (`CA.exe @ 0x819210`): clicking orange `BẮT ĐẦU` on Tab 0
+                    // `BẮT ĐẦU NHANH` (`Quick Start`) while in Lobby sends `C->S 104`.
+                    let open_human_room = {
+                        let guard = resources.lobby.lock().await;
+                        guard
+                            .as_ref()
+                            .and_then(|lobby| lobby.find_quick_join_room().ok().flatten())
+                    };
+                    if let Some(((session, room_id), listing91)) = open_human_room {
+                        driver.lobby_reply(&mut lane, &mut send, 91, &listing91).await?;
+                        let body519 = kr_wire::kr00967::quick_join_target519(session, room_id)?;
+                        driver.lobby_reply(&mut lane, &mut send, 519, &body519).await?;
+                        continue;
+                    }
+                    let allow_bots = match (&resources.bot_manager, driver.authorities().first()) {
+                        (Some(bm), Some(owner)) => {
+                            let p = owner.player();
+                            let acct = (p.account_id > 0).then_some(p.account_id);
+                            bm.player_allows_matchmaking_bots(acct, &p.display_name)
+                        }
+                        _ => false,
+                    };
+                    if allow_bots
+                        && let Some(bm) = &resources.bot_manager
+                        && let Ok(((session, room_id), _)) = bm
+                            .host_match_room_with_bots(
+                                "[Quick] Forest07",
+                                1,
+                                bm.default_difficulty(),
+                                1,
+                            )
+                            .await
+                    {
+                        let listing_opt = {
+                            let guard = resources.lobby.lock().await;
+                            guard.as_ref().and_then(|l| l.listing91_snapshot().ok())
+                        };
+                        if let Some(listing91) = listing_opt {
+                            driver.lobby_reply(&mut lane, &mut send, 91, &listing91).await?;
+                        }
+                        let body519 = kr_wire::kr00967::quick_join_target519(session, room_id)?;
+                        driver.lobby_reply(&mut lane, &mut send, 519, &body519).await?;
+                        continue;
+                    }
+                    if let Ok(notice28) = kr_wire::kr00967::room_chat28_literal(
+                        "[Ghép trận] Hiện chưa có phòng mở (gõ !bot match on để ghép cùng Bot AI).",
+                    ) {
+                        driver.lobby_reply(&mut lane, &mut send, 28, &notice28).await?;
+                    }
+                }
                 continue;
             }
             if resources.player_full_game_mode

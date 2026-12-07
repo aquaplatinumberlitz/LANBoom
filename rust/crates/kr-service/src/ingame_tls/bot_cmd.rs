@@ -1,8 +1,8 @@
-//! In-game `/bot` chat command parser, 3-tier `BotMode` policy gate, and Waiting-Room
+//! In-game `!bot` (and `/bot`) chat command parser, 3-tier `BotMode` policy gate, and Waiting-Room
 //! host authorization (`C->S 18 -> S->C 28`).
 //!
 //! Intercepted before chat rate-limiting, mute checks, and public chat broadcast
-//! so `/bot ...` commands never leak into public Lobby or Waiting Room chat.
+//! so `!bot ...` commands never leak into public Lobby or Waiting Room chat.
 
 use crate::{
     accounts::Player,
@@ -14,7 +14,7 @@ use std::{io, sync::Arc};
 
 pub(crate) const BOT_OFF_NOTICE: &str =
     "[Bot] Máy chủ đang tắt chế độ Bot AI (chỉ người đấu người).";
-pub(crate) const BOT_HELP_NOTICE: &str = "[Bot] /bot add [easy|normal|hard|pro] [1-7] | /bot fill [độ khó] | /bot diff <độ khó> | /bot clear | /bot match on|off";
+pub(crate) const BOT_HELP_NOTICE: &str = "[Bot] !bot add [easy|normal|hard|pro] [1-7] | !bot fill [độ khó] | !bot diff <độ khó> | !bot clear | !bot match on|off";
 pub(crate) const BOT_ROOM_ONLY_MATCH_NOTICE: &str =
     "[Bot] Máy chủ chỉ cho gọi Bot trong phòng thường (Ghép trận chỉ người đấu người).";
 pub(crate) const BOT_NOT_IN_WAITING_ROOM: &str =
@@ -33,10 +33,11 @@ pub(crate) fn is_bot_chat_text(text: &str) -> bool {
         return false;
     }
     let bytes = trimmed.as_bytes();
-    bytes[..4].eq_ignore_ascii_case(b"/bot") && (bytes.len() == 4 || bytes[4].is_ascii_whitespace())
+    (bytes[..4].eq_ignore_ascii_case(b"!bot") || bytes[..4].eq_ignore_ascii_case(b"/bot"))
+        && (bytes.len() == 4 || bytes[4].is_ascii_whitespace())
 }
 
-/// Decode `C->S 18` chat payload; returns `Ok(Some(text))` iff it is a `/bot` command.
+/// Decode `C->S 18` chat payload; returns `Ok(Some(text))` iff it is a `!bot` / `/bot` command.
 pub(crate) fn try_decode_bot_command(body18: &[u8]) -> io::Result<Option<String>> {
     let text = kr_wire::kr00967::room_chat18(body18)?;
     if is_bot_chat_text(&text) {

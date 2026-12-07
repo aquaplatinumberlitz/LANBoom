@@ -151,7 +151,7 @@ strings! {
     WebShopOpened => "Đã mở cửa hàng Web trong trình duyệt.", "Web Shop opened in your browser.", "브라우저에서 웹 상점을 열었습니다.";
     BotAi => "Bot AI", "AI Bots", "AI 봇";
     BotModeOff => "Tắt (Chỉ người thật)", "Off (Humans only)", "끄기 (사람만)";
-    BotModeFull => "Bật (Gọi trong phòng & Ghép trận)", "On (Rooms & Matchmaking)", "켜기 (대기실 및 매칭)";
+    BotModeFull => "Bật (Trong phòng & Ghép trận)", "On (Rooms & Matchmaking)", "켜기 (대기실 및 매칭)";
     BotModeRoomOnly => "Chỉ phòng thường", "Waiting rooms only", "일반 대기실만";
     BotInitialCount => "Số Bot đi kèm", "Initial bots", "초기 봇 수";
     BotDifficulty => "Độ khó Bot", "Bot difficulty", "봇 난이도";

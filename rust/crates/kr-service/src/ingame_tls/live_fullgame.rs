@@ -429,51 +429,63 @@ impl LiveFullGameHub {
         self.f6.as_ref()?;
         let text = wire::room_chat18(body).ok()?;
         let cmd = text.trim().trim_start_matches(['!', '/']);
-        let (opcode, encoded) =
-            if cmd.eq_ignore_ascii_case("attendance") || cmd.eq_ignore_ascii_case("diemdanh") {
-                (
-                    549,
-                    wire::f6_events::AttendanceRequest549 {
-                        action: 0,
-                        tab: 0,
-                        day_or_flag: 0,
-                    }
-                    .encode(),
-                )
-            } else if cmd.eq_ignore_ascii_case("stamp") {
-                (
-                    549,
-                    wire::f6_events::AttendanceRequest549 {
-                        action: 2,
-                        tab: 0,
-                        day_or_flag: 1,
-                    }
-                    .encode(),
-                )
-            } else if cmd.eq_ignore_ascii_case("tlshop") {
-                (
-                    594,
-                    wire::f6_events::TlShopFrame {
-                        tag: 0,
-                        inner: vec![0],
-                    }
-                    .encode(),
-                )
-            } else if cmd.eq_ignore_ascii_case("capass") {
-                let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
-                    wire::f6_events::SeasonalBuffer { tag: 0, payload }
-                        .encode(wire::f6_events::SeasonalBufferRoute::CAPassRequest)
-                });
-                (668, enc)
-            } else if cmd.eq_ignore_ascii_case("magicmarket") {
-                let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
-                    wire::f6_events::SeasonalBuffer { tag: 0, payload }
-                        .encode(wire::f6_events::SeasonalBufferRoute::MagicMarketRequest)
-                });
-                (667, enc)
-            } else {
-                return None;
-            };
+        let (opcode, encoded) = if cmd.eq_ignore_ascii_case("attendance")
+            || cmd.eq_ignore_ascii_case("diemdanh")
+        {
+            (
+                549,
+                wire::f6_events::AttendanceRequest549 {
+                    action: 0,
+                    tab: 0,
+                    day_or_flag: 0,
+                }
+                .encode(),
+            )
+        } else if cmd.eq_ignore_ascii_case("stamp") {
+            (
+                549,
+                wire::f6_events::AttendanceRequest549 {
+                    action: 2,
+                    tab: 0,
+                    day_or_flag: 1,
+                }
+                .encode(),
+            )
+        } else if cmd.eq_ignore_ascii_case("tlshop") {
+            (
+                594,
+                wire::f6_events::TlShopFrame {
+                    tag: 0,
+                    inner: vec![0],
+                }
+                .encode(),
+            )
+        } else if cmd.eq_ignore_ascii_case("capass") {
+            let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
+                wire::f6_events::SeasonalBuffer { tag: 0, payload }
+                    .encode(wire::f6_events::SeasonalBufferRoute::CAPassRequest)
+            });
+            (668, enc)
+        } else if cmd.eq_ignore_ascii_case("magicmarket") {
+            let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
+                wire::f6_events::SeasonalBuffer { tag: 0, payload }
+                    .encode(wire::f6_events::SeasonalBufferRoute::MagicMarketRequest)
+            });
+            (667, enc)
+        } else if cmd.eq_ignore_ascii_case("tournament")
+            || cmd.eq_ignore_ascii_case("cup")
+            || cmd.eq_ignore_ascii_case("giaidau")
+        {
+            (
+                695,
+                wire::matching_tournament::TournamentElimReq695 {
+                    tournament_id: wire::matching_tournament::TournamentElimReq695::GLOBAL_OPEN_ID,
+                }
+                .encode(),
+            )
+        } else {
+            return None;
+        };
         Some(encoded.and_then(|p| native::Input::new(opcode, zeroize::Zeroizing::new(p))))
     }
 
@@ -481,10 +493,28 @@ impl LiveFullGameHub {
         &self,
         owner: LocalAuthority,
     ) -> io::Result<Vec<C4Delivery>> {
-        let Some(f6) = self.f6.as_ref() else {
-            return Ok(Vec::new());
+        let mut out = if let Some(f6) = self.f6.as_ref() {
+            f6.lobby_enter(owner.clone()).await?
+        } else {
+            Vec::new()
         };
-        f6.lobby_enter(owner).await
+        if let Some(mm) = self.matchmaking.as_ref() {
+            let p = owner.player();
+            let actor = MatchActor {
+                account_id: p.account_id,
+                player_id: p.player_id,
+                wire_id: p.wire_id,
+                display_name: p.display_name.clone(),
+                level: 1,
+            };
+            if let Ok(body) = wire::matching_tournament::CaJjangMatchReq672::QueryDetail.encode()
+                && let Ok(now) = utc()
+                && let Ok(mm_pkts) = mm.dispatch(actor, 672, 2, 0, body, None, now).await
+            {
+                out.extend(mm_pkts);
+            }
+        }
+        Ok(out)
     }
 
     pub(super) fn set_custom_map_table_indices(&self, indices: [(u16, u32); 5]) {
