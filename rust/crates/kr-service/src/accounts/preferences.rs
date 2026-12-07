@@ -65,6 +65,47 @@ impl Store {
             Ok(CharacterPreference{player_id:player,character_key:character,revision:next})
         })
     }
+
+    /// Provision or refresh an internal `__bot_01`..`__bot_64` account for loopback
+    /// `BotManager` logins without colliding with player registrations.
+    pub(crate) fn ensure_bot_account(
+        &mut self,
+        login: &str,
+        name: &str,
+        password: &[u8],
+    ) -> Result<Player> {
+        let login = login_name(login)?;
+        if !crate::bot_ai::is_reserved_bot_login(&login) {
+            return Err(Error::InvalidInput);
+        }
+        display_name(name)?;
+        let phc = password_hash(password, &self.random::<16>()?)?;
+        let request = hex(&self.random::<32>()?);
+        let admin = Admin {
+            actor: "bot-manager",
+            reason: "Provision internal loopback AI bot account",
+        };
+        self.at_admin(None, |tx, now| {
+            let existing: Option<i64> = tx
+                .query_row("SELECT id FROM accounts WHERE login=?1", [&login], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            if let Some(account_id) = existing {
+                tx.execute(
+                    "UPDATE accounts SET password_phc=?1, credential_version=credential_version+1, disabled=0 WHERE id=?2",
+                    params![phc, account_id],
+                )?;
+                tx.execute(
+                    "UPDATE players SET display_name=?1 WHERE account_id=?2",
+                    params![name, account_id],
+                )?;
+                Self::player(tx, account_id)
+            } else {
+                Self::insert_account(tx, &login, name, &phc, &admin, &request, now)
+            }
+        })
+    }
 }
 #[cfg(test)]
 mod tests {

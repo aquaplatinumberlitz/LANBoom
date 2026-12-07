@@ -373,6 +373,148 @@ pub(crate) fn admin_room_snapshot(
         .unwrap_or_else(|_| String::from_utf8_lossy(&runtime.title).into_owned());
     Ok((runtime.model.members.len(), phase, round, title))
 }
+
+pub(crate) fn bot_room_snapshot(
+    key: crate::room_registry::RoomKey,
+    shared: &Shared,
+) -> io::Result<crate::bot_ai::BotRoomSnapshot> {
+    let runtime = shared.lock().map_err(|_| err("room unavailable"))?;
+    let max_add = runtime
+        .admission_capacity()
+        .saturating_sub(runtime.model.members.len());
+    let available_slots = (0..runtime.model.capacity())
+        .filter(|&slot| runtime.model.slot_available(slot as u8))
+        .count();
+    let open_slots = max_add.min(available_slots);
+    let mut member_teams: Vec<(u8, u32, u8)> = runtime
+        .model
+        .members
+        .values()
+        .map(|m| (m.slot, m.key.identity, m.team))
+        .collect();
+    member_teams.sort_by_key(|&(slot, _, _)| slot);
+    let admitted_characters = runtime
+        .managed_round
+        .as_ref()
+        .and_then(|mr| mr.characters.as_ref())
+        .map(|catalog| catalog.keys())
+        .unwrap_or_else(|| vec![0, 1]);
+    Ok(crate::bot_ai::BotRoomSnapshot {
+        key,
+        in_waiting_room: runtime.model.phase == Phase::Idle,
+        host_identity: runtime.model.host,
+        open_slots,
+        password: runtime.model.waiting.password.clone(),
+        team_mode: runtime.selector == wire::RoomTeamSelector::Manner,
+        coop_single_team: runtime
+            .wire_room_mode()
+            .is_some_and(wire::is_coop_diagnostic_room_mode),
+        player_choices: runtime.rules.player_choices,
+        member_teams,
+        admitted_characters,
+    })
+}
+
+pub(crate) fn bot_member_needs_ready(shared: &Shared, wire_id: u32) -> bool {
+    let Ok(runtime) = shared.lock() else {
+        return false;
+    };
+    runtime.model.phase == Phase::Idle
+        && runtime.model.host != Some(wire_id)
+        && runtime
+            .model
+            .members
+            .get(&wire_id)
+            .is_some_and(|m| m.setup && !m.ready)
+}
+
+pub(crate) fn bot_host_ready_to_autostart(
+    shared: &Shared,
+    host_wire_id: u32,
+    min_members: usize,
+) -> bool {
+    let Ok(runtime) = shared.lock() else {
+        return false;
+    };
+    runtime.model.phase == Phase::Idle
+        && runtime.model.host == Some(host_wire_id)
+        && runtime.model.members.len() >= min_members.max(2)
+        && runtime
+            .model
+            .members
+            .values()
+            .all(|m| m.setup && (runtime.model.host == Some(m.key.identity) || m.ready))
+}
+
+pub(crate) fn bot_round_map_snapshot(
+    shared: &Shared,
+    character_key: u16,
+) -> io::Result<crate::bot_ai::BotRoomMapSnapshot> {
+    let runtime = shared.lock().map_err(|_| err("room unavailable"))?;
+    let (width, height, kinds, hits, ray_barriers, ray_ports, disable_bombs) =
+        if let Some(terrain) = runtime.model.terrain.as_ref() {
+            terrain.bot_seed_snapshot()
+        } else {
+            let (w, h) = crate::terrain::STANDARD_SIZE;
+            let len = usize::from(w) * usize::from(h);
+            (
+                w,
+                h,
+                vec![0; len],
+                vec![0; len],
+                vec![0; len],
+                vec![0b1111; len],
+                false,
+            )
+        };
+    let spawns = runtime
+        .maps
+        .as_ref()
+        .and_then(|m| m.choices.get(runtime.selected_map))
+        .map(|choice| choice.spawns.clone())
+        .unwrap_or_else(|| {
+            let max_x = width.saturating_sub(1);
+            let max_y = height.saturating_sub(1);
+            vec![
+                [0, 0],
+                [max_x, max_y],
+                [max_x, 0],
+                [0, max_y],
+                [max_x / 2, 0],
+                [max_x / 2, max_y],
+                [0, max_y / 2],
+                [max_x, max_y / 2],
+            ]
+        });
+    let stats = runtime
+        .managed_round
+        .as_ref()
+        .and_then(|mr| mr.characters.as_ref())
+        .and_then(|catalog| catalog.get(character_key).ok())
+        .map(|s| crate::bot_ai::brain::BotStats {
+            capacity: s.capacity,
+            max_capacity: s.maximum_capacity,
+            power: s.power,
+            max_power: s.maximum_power,
+            speed: s.speed,
+            max_speed: s.maximum_speed,
+        })
+        .unwrap_or_default();
+    Ok(crate::bot_ai::BotRoomMapSnapshot {
+        width,
+        height,
+        kinds,
+        hits,
+        ray_barriers,
+        ray_ports,
+        disable_bombs,
+        spawns,
+        stats,
+        needle_supported: runtime.rules.life_actions.needle(),
+        rescue_supported: runtime.rules.life_actions.rescue(),
+        shield_supported: runtime.rules.item_policy.f1b_remote_sensor(),
+    })
+}
 pub(crate) fn broadcast_system_notice(
     shared: &Shared,
     body: &[u8],
@@ -8028,6 +8170,7 @@ mod tests {
                         code: 774,
                         index: 0,
                         spawn_count: 8,
+                        spawns: Vec::new(),
                         bodies: HashMap::from([(Template::Floor582, empty_floor.clone())]),
                         floor: Default::default(),
                         terrain: None,
@@ -8037,6 +8180,7 @@ mod tests {
                         code: 501,
                         index: 1,
                         spawn_count: 8,
+                        spawns: Vec::new(),
                         bodies: HashMap::from([(Template::Floor582, empty_floor)]),
                         floor: Default::default(),
                         terrain: None,
@@ -9501,6 +9645,15 @@ pub(crate) mod registry_foundation_tests {
             ] {
                 runtime.bodies.insert(key, body);
             }
+        }
+        shared
+    }
+    pub(crate) fn player_round_prototype_8() -> Shared {
+        let shared = player_round_prototype();
+        {
+            let mut r = shared.lock().unwrap();
+            r.model = Room::with_allocation(8, rules::SlotAllocation::FirstVacant).unwrap();
+            r.rules.c2_c3.utilities = true;
         }
         shared
     }

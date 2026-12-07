@@ -295,6 +295,11 @@ impl Catalog {
             .values()
             .map(|item| (item.index, item.row, item.column, item.kind))
     }
+    pub(crate) fn hidden_items(&self) -> impl Iterator<Item = (u32, u8, u8, u16)> + '_ {
+        self.hidden
+            .values()
+            .map(|item| (item.index, item.row, item.column, item.kind))
+    }
     /// Decode only the measured raw (tag0) serialized582 branch.
     pub fn from_floor(body: &[u8]) -> io::Result<Self> {
         Self::from_floor_for_grid(body, crate::terrain::STANDARD_SIZE)

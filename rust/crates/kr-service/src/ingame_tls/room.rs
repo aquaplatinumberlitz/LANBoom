@@ -302,10 +302,20 @@ impl State {
                             let player_id = owner.player().player_id;
                             let equipped =
                                 service.equipped_list(player_id).await.unwrap_or_default();
-                            let accessories =
+                            let accessories = if equipped.is_empty()
+                                && let Some(bot_acc) = resources
+                                    .bot_manager
+                                    .as_ref()
+                                    .filter(|bm| bm.is_bot_wire_id(owner.player().wire_id))
+                                    .and_then(|bm| {
+                                        bm.cosmetics_for_bot_name(&owner.player().display_name)
+                                    }) {
+                                bot_acc
+                            } else {
                                 kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(
                                     equipped.iter().map(|eq| eq.sku_id.as_str()),
-                                );
+                                )
+                            };
                             if !accessories.is_empty() {
                                 let slot_decos = accessories.slot_decos.len();
                                 let char_decos = accessories.char_decos.len();
@@ -358,6 +368,23 @@ impl State {
                                 "event": "native_tls_room_selected", "opcode": opcode, "players": self.sessions.len()
                             }),
                         );
+                        if opcode == 81
+                            && let Some(bm) = resources.bot_manager.as_ref()
+                            && bm.initial_bots() > 0
+                            && driver
+                                .authorities()
+                                .first()
+                                .is_some_and(|owner| !bm.is_bot_wire_id(owner.player().wire_id))
+                            && let Some(room_key) = session.public_room_key()
+                        {
+                            let bm = bm.clone();
+                            let room_num = room_key.session;
+                            tokio::spawn(async move {
+                                // Brief yield so host sends C->S 585 setup before guests enter.
+                                tokio::time::sleep(Duration::from_millis(60)).await;
+                                let _ = bm.maybe_spawn_initial_bots(room_num).await;
+                            });
+                        }
                     }
                 }
             }
@@ -385,6 +412,32 @@ impl State {
                     owner.player(),
                     current_room,
                     &gm_text,
+                )
+                .await?;
+                driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                return Ok(true);
+            }
+            if let Some(bot_text) = super::bot_cmd::try_decode_bot_command(input.body())? {
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native bot chat has no owner"))?
+                    .clone();
+                owner
+                    .authorize_activity()
+                    .await
+                    .map_err(Driver::authority_error)?;
+                let current_room = self
+                    .sessions
+                    .first()
+                    .and_then(room_io::Session::public_room_key);
+                let reply_28 = super::bot_cmd::execute_bot_command(
+                    resources.bot_manager.as_ref(),
+                    resources.hub.as_ref(),
+                    owner.player(),
+                    current_room,
+                    &bot_text,
                 )
                 .await?;
                 driver.lobby_reply(lane, send, 28, &reply_28).await?;
@@ -431,6 +484,31 @@ impl State {
             return Ok(true);
         }
         if opcode == 22 && resources.patched_chat && self.sessions.is_empty() {
+            if let Ok((target, msg)) = kr_wire::kr00967::whisper22(input.body())
+                && target.eq_ignore_ascii_case("bot")
+            {
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native bot lobby whisper has no owner"))?
+                    .clone();
+                owner
+                    .authorize_activity()
+                    .await
+                    .map_err(Driver::authority_error)?;
+                let synth = format!("!bot {}", msg.trim());
+                let reply_28 = super::bot_cmd::execute_bot_command(
+                    resources.bot_manager.as_ref(),
+                    resources.hub.as_ref(),
+                    owner.player(),
+                    None,
+                    &synth,
+                )
+                .await?;
+                driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                return Ok(true);
+            }
             if self
                 .last_chat
                 .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
@@ -921,6 +999,24 @@ impl State {
                     super::emit_lucci_135(driver, lane, send, resources, "post_match_175")
                         .await
                         .map_err(|error| room_poll_failure(error, "write", Some(135)))?;
+                    if let (Some(fg), Some(owner)) =
+                        (&resources.full_game, driver.authorities().first())
+                        && let Some(first_sess) = self.sessions.first()
+                    {
+                        let mut own_slot = None;
+                        for candidate in 0..8u8 {
+                            if first_sess.owns_slot(candidate).unwrap_or(false) {
+                                own_slot = Some(candidate);
+                                break;
+                            }
+                        }
+                        if let Some(slot) = own_slot {
+                            let won = slot_won_in_rank175(&reply.payload, slot);
+                            let _ = fg
+                                .settle_player_match_outcome(owner.player().player_id, won)
+                                .await;
+                        }
+                    }
                 }
                 if reply.opcode == 153 && label == "peer153" && resources.enable_b4_live_probe {
                     super::emit_b4_f6_stage_553(driver, lane, send, resources)
@@ -972,6 +1068,12 @@ impl State {
                     .as_ref()
                     .ok_or_else(|| io::Error::other("native lobby absent"))?
                     .returned()?;
+                if let Some(bm) = &resources.bot_manager {
+                    let bm = bm.clone();
+                    tokio::spawn(async move {
+                        bm.sweep_humanless_rooms().await;
+                    });
+                }
                 self.visit_lobby(driver, resources)?;
             }
         }
@@ -1031,4 +1133,41 @@ impl State {
         }
         Ok(())
     }
+}
+
+fn slot_won_in_rank175(body: &[u8], target_slot: u8) -> bool {
+    if body.len() < 4 || target_slot >= 16 {
+        return false;
+    }
+    let Ok(stream) = kr_wire::kr00967::decode_bytes(&body[4..]) else {
+        return false;
+    };
+    if stream.len() < 22 || stream[0] != 24 || stream[5] != 0 {
+        return false;
+    }
+    let mut pos = 6 + 16;
+    for slot in 0..16u8 {
+        if pos >= stream.len() {
+            return false;
+        }
+        match stream[pos] {
+            1 => {
+                if pos + 131 > stream.len() {
+                    return false;
+                }
+                if slot == target_slot {
+                    return stream[pos + 5] == 1;
+                }
+                pos += 131;
+            }
+            0 => {
+                if slot == target_slot {
+                    return false;
+                }
+                pos += 1;
+            }
+            _ => return false,
+        }
+    }
+    false
 }

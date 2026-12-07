@@ -1,5 +1,5 @@
 // Generated from tools/l10n_949x.py VERSION=1; extension order is wire ABI.
-// Reference sha256: 34e7f2f6355411a718747b62809a8cf72e0d877e33119745df1b13d139d26838
+// Reference sha256: 4344ef61345c5f66f6fee2bbf54a5d0b6320f81c743c617ea234340acf1b8e24
 // Regenerate with python3 tools/text949x_reference.py --generate.
 pub(super) const EXT: &[char] = &[
     '\u{a0}', '\u{a2}', '\u{a3}', '\u{a5}', '\u{a6}', '\u{a9}', '\u{ab}', '\u{ac}', '\u{af}',

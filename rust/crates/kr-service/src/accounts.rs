@@ -560,6 +560,9 @@ impl Store {
     ) -> Result<Player> {
         admin.validate()?;
         let login = login_name(login)?;
+        if crate::bot_ai::is_reserved_bot_login(&login) && admin.actor != "bot-manager" {
+            return Err(Error::InvalidInput);
+        }
         display_name(name)?;
         let phc = password_hash(password, &self.random::<16>()?)?;
         let request = hex(&self.random::<32>()?);

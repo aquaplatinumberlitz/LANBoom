@@ -24,6 +24,7 @@ pub mod f6_events;
 pub mod f6_triggers;
 pub mod hidden_catch;
 pub mod inventory;
+pub mod matching_tournament;
 mod player;
 mod room;
 mod room_selection;

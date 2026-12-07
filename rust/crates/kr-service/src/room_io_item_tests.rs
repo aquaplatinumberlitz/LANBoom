@@ -138,6 +138,7 @@ fn spawn_choices(c: &mut Case, counts: &[usize]) {
             code: 800 + index as u16,
             index: index as u32,
             spawn_count,
+            spawns: Vec::new(),
             bodies: HashMap::from([(
                 Template::Map117,
                 encoded(&[
@@ -1238,6 +1239,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
             choices: vec![
                 crate::map_profile::Choice {
                     spawn_count: 8,
+                    spawns: Vec::new(),
                     code: 281,
                     index: 0,
                     bodies: HashMap::from([(
@@ -1250,6 +1252,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
                 },
                 crate::map_profile::Choice {
                     spawn_count: 8,
+                    spawns: Vec::new(),
                     code: 1104,
                     index: 1,
                     bodies: HashMap::from([(
@@ -1262,6 +1265,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
                 },
                 crate::map_profile::Choice {
                     spawn_count: 8,
+                    spawns: Vec::new(),
                     code: 777,
                     index: 2,
                     bodies: HashMap::from([(

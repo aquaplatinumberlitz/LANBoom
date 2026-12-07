@@ -1047,6 +1047,106 @@ class PackageTests(unittest.TestCase):
                 self.invoke_pack_runtime(None, 'prepare-s1', bad_state)
             self.assertEqual(err.exception.code, 1)
 
+    def test_bot_ai_tier3_cli_and_prepare_flags_default_and_validate(self):
+        from test_kr_pack_install import fake_recipe
+
+        shutil.copyfile(self.binaries / 'kr-service', self.binaries / 'boom-server')
+        recipe = fake_recipe(self.root / 'bot-s1-wire')
+        recipe['authenticated_relay'].update(max_peers=8, route_capacity=16)
+        recipe['diagnostic_two_lobby']['account_admission'].update(
+            patched_949x_names=True,
+            prelogin_tls={
+                'certificate': '@INSTALL@', 'max_connections': 8,
+                'session_ttl_seconds': 300, 'session_idle_seconds': 120,
+            },
+        )
+        build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
+              pack_scope='full-game', self_host=True, pack_data=PACK_DATA)
+
+        # Default S1: bot_mode='full', initial_bots=0, bot_difficulty='normal', relay bumped.
+        s1_default_state = self.root / 'bot-s1-default'
+        self.provision_test_tls(s1_default_state)
+        s1_res = json.loads(self.invoke_pack_runtime(None, 'prepare-s1', s1_default_state))
+        s1_cfg = json.loads(Path(s1_res['runtime']).read_bytes())
+        self.assertEqual(s1_cfg['bot_mode'], 'full')
+        self.assertEqual(s1_cfg['initial_bots'], 0)
+        self.assertEqual(s1_cfg['bot_difficulty'], 'normal')
+        self.assertGreaterEqual(s1_cfg['authenticated_relay']['max_peers'], 32)
+        self.assertGreaterEqual(s1_cfg['authenticated_relay']['route_capacity'], 256)
+
+        # S1 explicit overrides: room-only / off / custom difficulty & initial bots.
+        s1_room_state = self.root / 'bot-s1-room-only'
+        self.provision_test_tls(s1_room_state)
+        s1_room_res = json.loads(self.invoke_pack_runtime(
+            None, 'prepare-s1', s1_room_state,
+            '--bot-mode', 'room-only', '--initial-bots', '3', '--bot-difficulty', 'hard',
+        ))
+        s1_room_cfg = json.loads(Path(s1_room_res['runtime']).read_bytes())
+        self.assertEqual(s1_room_cfg['bot_mode'], 'room-only')
+        self.assertEqual(s1_room_cfg['initial_bots'], 3)
+        self.assertEqual(s1_room_cfg['bot_difficulty'], 'hard')
+
+        s1_off_state = self.root / 'bot-s1-off'
+        self.provision_test_tls(s1_off_state)
+        s1_off_res = json.loads(self.invoke_pack_runtime(
+            None, 'prepare-s1', s1_off_state, '--bot-mode', 'off',
+        ))
+        s1_off_cfg = json.loads(Path(s1_off_res['runtime']).read_bytes())
+        self.assertEqual(s1_off_cfg['bot_mode'], 'off')
+        self.assertEqual(s1_off_cfg['initial_bots'], 0)
+        self.assertEqual(s1_off_cfg['bot_difficulty'], 'normal')
+        self.assertEqual(s1_off_cfg['authenticated_relay']['max_peers'], 8)
+        self.assertEqual(s1_off_cfg['authenticated_relay']['route_capacity'], 16)
+
+        # Friends (O1) prepare defaults to full / 0 / normal and accepts overrides.
+        friends_out = self.root / 'bot-friends-pkg'
+        build(recipe, self.binaries, friends_out, 'x86_64-unknown-linux-gnu', pack_scope='full-game')
+        friends_state = self.root / 'bot-friends-state'
+        self.provision_test_tls(friends_state)
+        friends_cfg_path, _, _ = prepare(friends_out, friends_state, PACK_DATA, 'full-game', friends=True)
+        friends_cfg = json.loads(friends_cfg_path.read_bytes())
+        self.assertEqual(friends_cfg['bot_mode'], 'full')
+        self.assertEqual(friends_cfg['initial_bots'], 0)
+        self.assertEqual(friends_cfg['bot_difficulty'], 'normal')
+
+        friends_pro_state = self.root / 'bot-friends-pro-state'
+        self.provision_test_tls(friends_pro_state)
+        friends_pro_path, _, _ = prepare(
+            friends_out, friends_pro_state, PACK_DATA, 'full-game',
+            friends=True, bot_mode='room-only', initial_bots=7, bot_difficulty='pro',
+        )
+        friends_pro_cfg = json.loads(friends_pro_path.read_bytes())
+        self.assertEqual(friends_pro_cfg['bot_mode'], 'room-only')
+        self.assertEqual(friends_pro_cfg['initial_bots'], 7)
+        self.assertEqual(friends_pro_cfg['bot_difficulty'], 'pro')
+
+        # Reject out-of-range initial_bots and invalid values in both Python API and CLI.
+        for bad_count in (-1, 8, True):
+            with self.assertRaisesRegex(ValueError, '0..7'):
+                prepare(friends_out, self.root / f'bad-count-{bad_count}', PACK_DATA, 'full-game',
+                        friends=True, initial_bots=bad_count)
+        with self.assertRaisesRegex(ValueError, 'Chế độ Bot AI'):
+            prepare(friends_out, self.root / 'bad-mode', PACK_DATA, 'full-game',
+                    friends=True, bot_mode='invalid')
+        with self.assertRaisesRegex(ValueError, 'Độ khó Bot AI'):
+            prepare(friends_out, self.root / 'bad-diff', PACK_DATA, 'full-game',
+                    friends=True, bot_difficulty='insane')
+
+        for bad_cli in (('--initial-bots', '8'), ('--initial-bots', '-1')):
+            bad_cli_state = self.root / f'cli-bad-{bad_cli[1]}'
+            self.provision_test_tls(bad_cli_state)
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as err:
+                self.invoke_pack_runtime(None, 'prepare-s1', bad_cli_state, *bad_cli)
+            self.assertEqual(err.exception.code, 1)
+
+        # Reject bot flags on non-runtime commands (verify, init-db, export).
+        for cmd in ('verify', 'init-db', 'export'):
+            for flag in (('--bot-mode', 'full'), ('--initial-bots', '1'), ('--bot-difficulty', 'easy')):
+                with self.subTest(command=cmd, flag=flag):
+                    with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as err:
+                        self.invoke_pack_runtime(None, cmd, self.root / 'non-runtime', *flag)
+                    self.assertEqual(err.exception.code, 1)
+
 
 if __name__ == '__main__':
     unittest.main()

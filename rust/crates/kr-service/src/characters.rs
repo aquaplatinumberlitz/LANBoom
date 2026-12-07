@@ -203,6 +203,9 @@ impl Catalog {
             .copied()
             .ok_or_else(|| io::Error::other("character not in active catalog"))
     }
+    pub(crate) fn keys(&self) -> Vec<u16> {
+        self.0.keys().copied().collect()
+    }
 }
 
 #[cfg(test)]

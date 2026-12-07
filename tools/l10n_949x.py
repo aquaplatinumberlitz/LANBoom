@@ -529,6 +529,95 @@ def compact_gulim(vn, base):
     return bytes(b), {'latin_glyphs': copied, 'source_bottom_row': bottom, 'mark_rows_merged': [top_rows[:half], top_rows[half:]]}
 
 
+def sync_gulim_one(cxuni_bytes, kr_gulim_bytes):
+    """Dựng CxUniGulim/CxUniGulimBold (12x12) trực tiếp từ nét & độ rộng tỷ lệ tự nhiên (proportional) của
+    CxUni/CxUniBold (12x16, đã nâng 2 hàng), giữ nguyên 100% chữ Hàn/CJK 12x12 của font Gulim KR gốc."""
+    c_buf = bytes(cxuni_bytes)
+    out = bytearray(kr_gulim_bytes)
+    nc, ((og_c, sg_c), _) = _fft_blocks(c_buf)
+    nb, ((og_b, sg_b), (oo_b, so_b)) = _fft_blocks(out)
+    wc, hc = struct.unpack_from('<II', c_buf, 12)
+    wb, hb = struct.unpack_from('<II', out, 12)
+    assert (wc, hc) == (12, 16) and (wb, hb) == (12, 12)
+
+    cjk_set = {cp for a, z in CJK_RANGES for cp in range(a, z)}
+    copied = 0
+    row0_packed = 0
+    for cp in range(0x20, min(nc, nb)):
+        if cp in cjk_set or (0xD800 <= cp <= 0xDFFF):
+            continue
+        adv_c = c_buf[og_c + cp * sg_c]
+        g16 = _grid(c_buf[og_c + cp * sg_c + 1:og_c + (cp + 1) * sg_c], 12, 16)
+        has_ink = any(any(row) for row in g16)
+        if cp != 0x20 and not has_ink:
+            continue
+
+        ng = [[0] * 12 for _ in range(12)]
+        if has_ink:
+            if not any(g16[0]):
+                for r_src in range(1, 11):
+                    ng[r_src - 1] = g16[r_src][:]
+            else:
+                row0_packed += 1
+                best_r = min(
+                    range(2, 9),
+                    key=lambda r: (
+                        sum(a != b for a, b in zip(g16[r], g16[r + 1])),
+                        0 if (any(g16[r]) and any(g16[r + 1])) else 99,
+                    ),
+                )
+                merged_top10 = (
+                    g16[:best_r]
+                    + [[a | b for a, b in zip(g16[best_r], g16[best_r + 1])]]
+                    + g16[best_r + 2:11]
+                )
+                for r_dst in range(10):
+                    ng[r_dst] = merged_top10[r_dst][:]
+
+            bot_extra = [r for r in range(11, 16) if any(g16[r])]
+            if not bot_extra:
+                pass
+            elif max(bot_extra) <= 12:
+                ng[10] = g16[11][:]
+                ng[11] = g16[12][:]
+            else:
+                tail = [0] * 12
+                for r_t in range(13, 16):
+                    for k in range(12):
+                        tail[k] |= g16[r_t][k]
+                ng[10] = g16[11][:]
+                ng[11] = tail
+
+        out[og_b + cp * sg_b] = adv_c
+        out[og_b + cp * sg_b + 1:og_b + (cp + 1) * sg_b] = _pack(ng, 12, 12, sg_b - 1)
+        dil = [[0] * 14 for _ in range(14)]
+        for r in range(12):
+            for k in range(12):
+                if ng[r][k]:
+                    for dr in (-1, 0, 1):
+                        for dk in (-1, 0, 1):
+                            dil[r + 1 + dr][k + 1 + dk] = 1
+        for r in range(12):
+            for k in range(12):
+                if ng[r][k]:
+                    dil[r + 1][k + 1] = 0
+        out[oo_b + cp * so_b] = adv_c + 2
+        out[oo_b + cp * so_b + 1:oo_b + (cp + 1) * so_b] = _pack(dil, 14, 14, so_b - 1)
+        copied += 1
+    return bytes(out), {'copied_proportional_glyphs': copied, 'row0_packed': row0_packed}
+
+
+def sync_gulim_fonts(cxuni_dir, kr_dir, out_dir):
+    """Sinh CxUniGulim.fft & CxUniGulimBold.fft đồng bộ 1:1 với CxUni.fft & CxUniBold.fft."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report = {}
+    for target, donor in FONT_PAIRS:
+        data, info = sync_gulim_one((cxuni_dir / donor).read_bytes(), (kr_dir / target).read_bytes())
+        (out_dir / target).write_bytes(data)
+        report[target] = {'donor': donor, **info}
+    return report
+
+
 def c_table(path):
     def rows(values):
         return ',\n'.join('  ' + ','.join('0x%04x' % v for v in values[i:i + 12]) for i in range(0, len(values), 12))
@@ -570,6 +659,7 @@ def main():
     c = sub.add_parser('convert'); c.add_argument('--src', type=Path, required=True); c.add_argument('--out', type=Path, required=True)
     fo = sub.add_parser('fonts'); fo.add_argument('--src', type=Path, required=True); fo.add_argument('--out', type=Path, required=True)
     vf = sub.add_parser('vnfonts'); vf.add_argument('--vn', type=Path, required=True); vf.add_argument('--kr', type=Path, required=True); vf.add_argument('--out', type=Path, required=True)
+    sg = sub.add_parser('syncgulim'); sg.add_argument('--cxuni', type=Path, required=True); sg.add_argument('--kr', type=Path, required=True); sg.add_argument('--out', type=Path, required=True)
     sub.add_parser('selftest')
     a = ap.parse_args()
     if a.cmd == 'table':
@@ -578,6 +668,8 @@ def main():
         print(json.dumps(fonts(a.src, a.out), ensure_ascii=False, indent=2))
     elif a.cmd == 'vnfonts':
         print(json.dumps(vn_fonts(a.vn, a.kr, a.out), ensure_ascii=False, indent=2))
+    elif a.cmd == 'syncgulim':
+        print(json.dumps(sync_gulim_fonts(a.cxuni, a.kr, a.out), ensure_ascii=False, indent=2))
     elif a.cmd == 'convert':
         print(json.dumps(convert(a.src, a.out), ensure_ascii=False, indent=2))
     else:

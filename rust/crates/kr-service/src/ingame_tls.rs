@@ -25,6 +25,7 @@ use tokio::{
     sync::{Mutex as AsyncMutex, Semaphore, mpsc, watch},
     task::JoinSet,
 };
+pub(crate) mod bot_cmd;
 pub(crate) mod gm;
 pub(crate) mod live_fullgame;
 pub(crate) mod lobby_chat;
@@ -219,6 +220,7 @@ pub(super) struct Resources {
     pub(super) live_sessions: Arc<crate::admin_ops::LiveSessionRegistry>,
     live_registration: Mutex<Option<crate::admin_ops::LiveRegistration>>,
     pub(super) full_game: Option<Arc<live_fullgame::LiveFullGameHub>>,
+    pub(crate) bot_manager: Option<Arc<crate::bot_ai::BotManager>>,
 }
 
 impl Resources {
@@ -713,6 +715,12 @@ async fn stream(
     let mut pre65_rebind = false;
     if first.opcode == 5 && resources.player_full_game_mode && first.payload_len() == 9 {
         resources.lobby.lock().await.take();
+        if let Some(bm) = &resources.bot_manager {
+            let bm = bm.clone();
+            tokio::spawn(async move {
+                bm.sweep_humanless_rooms().await;
+            });
+        }
         let (moved_player, target_idx) = {
             let mut owner = resources.owner.lock().await;
             let driver = owner
@@ -786,6 +794,12 @@ async fn stream(
                 }
                 Ok(Ok(next_input)) if next_input.opcode == 5 && next_input.payload_len() == 9 => {
                     resources.lobby.lock().await.take();
+                    if let Some(bm) = &resources.bot_manager {
+                        let bm = bm.clone();
+                        tokio::spawn(async move {
+                            bm.sweep_humanless_rooms().await;
+                        });
+                    }
                     let (moved_player, target_idx) = {
                         let mut owner = resources.owner.lock().await;
                         let driver = owner
@@ -813,6 +827,12 @@ async fn stream(
                 }
                 Ok(Ok(next_input)) if next_input.opcode == 6 => {
                     resources.lobby.lock().await.take();
+                    if let Some(bm) = &resources.bot_manager {
+                        let bm = bm.clone();
+                        tokio::spawn(async move {
+                            bm.sweep_humanless_rooms().await;
+                        });
+                    }
                     let moved_player = {
                         let mut owner_guard = resources.owner.lock().await;
                         if let Some(driver) = owner_guard.as_mut() {
@@ -1037,7 +1057,7 @@ async fn stream(
                             )
                             .await?;
                         if let Ok(status16) =
-                            kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                            kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
                         {
                             driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                         }
@@ -2359,7 +2379,7 @@ async fn stream(
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
                     }
                     if let Ok(status16) =
-                        kr_wire::kr00967::f2_special::encode_channel_status16(3, 2)
+                        kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
                     {
                         driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                     }
@@ -2405,12 +2425,81 @@ async fn stream(
                     live.hub.evict_primary_for_channel_move(pid).await;
                 }
                 resources.lobby.lock().await.take();
+    if let Some(bm) = &resources.bot_manager {
+        let bm = bm.clone();
+        tokio::spawn(async move {
+            bm.sweep_humanless_rooms().await;
+        });
+    }
                 driver.redirect_channel_move(&mut lane, &mut send).await?;
                 let _ = resources.events.try_send(serde_json::json!({
                     "event": "native_tls_channel_move_5_redirected",
                     "stream_id": id,
                     "bytes": input.payload_len(),
                 }));
+                continue;
+            }
+            if resources.player_full_game_mode
+                && lane.in_lobby()
+                && !room.in_room()
+                && matches!(opcode, 740 | 98 | 104)
+            {
+                for auth in driver.authorities() {
+                    auth.authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                }
+                if opcode == 104 {
+                    // `CAutoMatchingWnd` (`CA.exe @ 0x819210`): clicking orange `BẮT ĐẦU` on Tab 0
+                    // `BẮT ĐẦU NHANH` (`Quick Start`) while in Lobby sends `C->S 104`.
+                    let open_human_room = {
+                        let guard = resources.lobby.lock().await;
+                        guard
+                            .as_ref()
+                            .and_then(|lobby| lobby.find_quick_join_room().ok().flatten())
+                    };
+                    if let Some(((session, room_id), listing91)) = open_human_room {
+                        driver.lobby_reply(&mut lane, &mut send, 91, &listing91).await?;
+                        let body519 = kr_wire::kr00967::quick_join_target519(session, room_id)?;
+                        driver.lobby_reply(&mut lane, &mut send, 519, &body519).await?;
+                        continue;
+                    }
+                    let allow_bots = match (&resources.bot_manager, driver.authorities().first()) {
+                        (Some(bm), Some(owner)) => {
+                            let p = owner.player();
+                            let acct = (p.account_id > 0).then_some(p.account_id);
+                            bm.player_allows_matchmaking_bots(acct, &p.display_name)
+                        }
+                        _ => false,
+                    };
+                    if allow_bots
+                        && let Some(bm) = &resources.bot_manager
+                        && let Ok(((session, room_id), _)) = bm
+                            .host_match_room_with_bots(
+                                "[Quick] Forest07",
+                                1,
+                                bm.default_difficulty(),
+                                1,
+                            )
+                            .await
+                    {
+                        let listing_opt = {
+                            let guard = resources.lobby.lock().await;
+                            guard.as_ref().and_then(|l| l.listing91_snapshot().ok())
+                        };
+                        if let Some(listing91) = listing_opt {
+                            driver.lobby_reply(&mut lane, &mut send, 91, &listing91).await?;
+                        }
+                        let body519 = kr_wire::kr00967::quick_join_target519(session, room_id)?;
+                        driver.lobby_reply(&mut lane, &mut send, 519, &body519).await?;
+                        continue;
+                    }
+                    if let Ok(notice28) = kr_wire::kr00967::room_chat28_literal(
+                        "[Ghép trận] Hiện chưa có phòng mở (gõ !bot match on để ghép cùng Bot AI).",
+                    ) {
+                        driver.lobby_reply(&mut lane, &mut send, 28, &notice28).await?;
+                    }
+                }
                 continue;
             }
             if resources.player_full_game_mode
@@ -2623,6 +2712,12 @@ async fn connection_with_full_game(
         reg.take();
     }
     resources.lobby.lock().await.take();
+    if let Some(bm) = &resources.bot_manager {
+        let bm = bm.clone();
+        tokio::spawn(async move {
+            bm.sweep_humanless_rooms().await;
+        });
+    }
     if let Some(driver) = resources.owner.lock().await.take() {
         if let Some(hub) = &resources.authenticated {
             for owner in driver.authorities() {
@@ -2789,6 +2884,7 @@ pub(crate) async fn serve(
     let (hello, wcp) = Templates::startup_frames(&profile);
     let total = Arc::new(Semaphore::new(config.max_connections));
     let unauthenticated = Arc::new(Semaphore::new(config.max_unauthenticated));
+    let bot_unauthenticated = Arc::new(Semaphore::new(crate::bot_ai::MAX_BOT_ACCOUNTS));
     let admission = Arc::new(Mutex::new(Admission::default()));
     let mut owners = JoinSet::new();
     let two_lobby = profile.config.diagnostic_two_lobby.as_ref();
@@ -2841,6 +2937,46 @@ pub(crate) async fn serve(
         }
         _ => None,
     };
+    let mut _bot_watchdog = None;
+    let bot_manager = if let (Some(two), Some(hub)) = (
+        two_lobby,
+        profile.bound.as_ref().and_then(|b| b.managed.clone()),
+    ) {
+        let cert_der = if profile.config.bot_mode != crate::bot_ai::BotMode::Off {
+            config.certificate.load()?
+        } else {
+            Vec::new()
+        };
+        let relay_bind = profile.config.authenticated_relay.as_ref().map(|r| r.bind);
+        let db_path = profile
+            .accounts
+            .as_ref()
+            .and_then(|a| a.database().map(PathBuf::from))
+            .or_else(|| account_admission.map(|a| a.database.clone()));
+        let manager = crate::bot_ai::BotManager::new(crate::bot_ai::BotManagerConfig {
+            bot_mode: profile.config.bot_mode,
+            initial_bots: profile.config.initial_bots,
+            default_difficulty: profile.config.bot_difficulty,
+            friends_guest_only: config.friends_guest_only,
+            prelogin_bind: SocketAddrV4::new(*config.bind.ip(), endpoint.local_addr()?.port()),
+            relay_bind,
+            certificate_der: cert_der,
+            login_port: two.login_port,
+            channel_port: two.channel_port,
+            database: db_path,
+            hub,
+        })?;
+        if manager.bot_mode() != crate::bot_ai::BotMode::Off {
+            _bot_watchdog = Some(AbortOnDrop(manager.spawn_watchdog(stop.clone())));
+        }
+        if let Some(fg) = &full_game {
+            fg.attach_bot_manager(manager.clone(), tokio::runtime::Handle::current())
+                .await?;
+        }
+        Some(manager)
+    } else {
+        None
+    };
     let result=async{loop{
         if *stop.borrow(){return Ok(());}
         tokio::select!{
@@ -2848,12 +2984,22 @@ pub(crate) async fn serve(
             _=owners.join_next(),if !owners.is_empty()=>{},
             incoming=endpoint.accept()=>{
                 let Some(incoming)=incoming else{return Err(io::Error::other("prelogin TLS endpoint ended"));};
-                let peer=incoming.remote_address().ip();
-                if !matches!(peer,IpAddr::V4(ip) if peers.contains(&ip)){incoming.refuse();continue;}
+                let remote_addr = incoming.remote_address();
+                let peer = remote_addr.ip();
+                let is_internal_bot = bot_manager
+                    .as_ref()
+                    .is_some_and(|bm| bm.is_internal_bot_addr(remote_addr));
+                if !is_internal_bot && !matches!(peer,IpAddr::V4(ip) if peers.contains(&ip)){incoming.refuse();continue;}
                 let Some(incoming)=validated(incoming) else{continue;};
-                let Ok(total_permit)=total.clone().try_acquire_owned()else{incoming.refuse();continue;};
-                let Ok(unauth)=unauthenticated.clone().try_acquire_owned()else{incoming.refuse();continue;};
-                let Ok(peer_permit)=Admission::admit(&admission,peer,config.max_per_ip,config.admissions_per_ip_per_minute,Instant::now())else{incoming.refuse();continue;};
+                let (total_permit, unauth, peer_permit) = if is_internal_bot {
+                    let Ok(unauth) = bot_unauthenticated.clone().try_acquire_owned() else { incoming.refuse(); continue; };
+                    (None, unauth, None)
+                } else {
+                    let Ok(total_permit)=total.clone().try_acquire_owned()else{incoming.refuse();continue;};
+                    let Ok(unauth)=unauthenticated.clone().try_acquire_owned()else{incoming.refuse();continue;};
+                    let Ok(peer_permit)=Admission::admit(&admission,peer,config.max_per_ip,config.admissions_per_ip_per_minute,Instant::now())else{incoming.refuse();continue;};
+                    (Some(total_permit), unauth, Some(peer_permit))
+                };
                 let accounts = profile.accounts.as_ref();
                 let account_service = accounts.and_then(|a| a.account_service());
                 let bound = profile.bound.as_ref();
@@ -2905,6 +3051,7 @@ pub(crate) async fn serve(
                         .unwrap_or_default(),
                     live_registration: Mutex::new(None),
                     full_game: full_game.clone(),
+                    bot_manager: bot_manager.clone(),
                 });
                 let stop=stop.clone();let events=events.clone();let full_game=full_game.clone();owners.spawn(async move{
                     let _total=total_permit;let _peer=peer_permit;
@@ -2917,6 +3064,9 @@ pub(crate) async fn serve(
             }
         }
     }}.await;
+    if let Some(bm) = &bot_manager {
+        bm.shutdown_all().await;
+    }
     endpoint.close(0u8.into(), b"server stopping");
     if tokio::time::timeout(Duration::from_secs(7), async {
         while owners.join_next().await.is_some() {}

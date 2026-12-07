@@ -16,6 +16,10 @@ use crate::{
     f5_choco_router::{C4Delivery, C4Route, PlazaConfig, PlazaProjection},
     f6_event_dispatcher::{F6EventDispatcher, F6SeasonalSession},
     f6_live_events::F6LiveEventsEngine,
+    f6_matchmaking_tournament::{
+        F6MatchmakingTournamentEngine, F6MatchmakingTournamentRuntime, MatchActor, MatchBotFiller,
+        NoopMatchBotFiller,
+    },
     f6_policy::F6EventPolicy,
     f7_custom_map_sync::{
         CustomMapActor, CustomMapObjectDispatcher, CustomMapObjectPolicy, CustomMapSyncError,
@@ -85,6 +89,8 @@ pub(crate) struct LiveFullGameHub {
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
+    matchmaking: Option<F6MatchmakingTournamentRuntime>,
+    bot_manager: Mutex<Option<Arc<crate::bot_ai::BotManager>>>,
     maps: Option<Mutex<CustomMapLobby>>,
 }
 
@@ -180,6 +186,17 @@ impl LiveFullGameHub {
         } else {
             None
         };
+        let matchmaking = if config.player_full_game_mode || config.f6_events_policy.is_some() {
+            Some(
+                F6MatchmakingTournamentRuntime::open(
+                    config.database.clone(),
+                    Arc::new(NoopMatchBotFiller),
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
         let maps = if config.f7_custom_map_policy.is_some() {
             let mut policy = config.f7_custom_map_policy()?;
             if config.player_full_game_mode && !policy.enabled {
@@ -198,7 +215,7 @@ impl LiveFullGameHub {
         } else {
             None
         };
-        Ok(Some(Arc::new(Self {
+        let hub = Arc::new(Self {
             database: config.database.clone(),
             has_plaza,
             has_megaphone,
@@ -206,8 +223,33 @@ impl LiveFullGameHub {
             social,
             f4,
             f6,
+            matchmaking,
+            bot_manager: Mutex::new(None),
             maps,
-        })))
+        });
+        if hub.matchmaking.is_some() {
+            let weak = Arc::downgrade(&hub);
+            tokio::spawn(async move {
+                let mut ticker = tokio::time::interval(Duration::from_millis(500));
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    ticker.tick().await;
+                    let Some(live) = weak.upgrade() else {
+                        break;
+                    };
+                    let Some(mm) = live.matchmaking.as_ref() else {
+                        break;
+                    };
+                    let online = live.online_player_count();
+                    if let Ok(deliveries) = mm.poll_tick(online).await
+                        && !deliveries.is_empty()
+                    {
+                        live.deliver_c4_packets(deliveries);
+                    }
+                }
+            });
+        }
+        Ok(Some(hub))
     }
 
     pub(super) fn has_social(&self) -> bool {
@@ -230,6 +272,100 @@ impl LiveFullGameHub {
         self.social()
             .map(|social| social.in_plaza(player_id) || social.square.contains_key(&player_id))
             .unwrap_or(false)
+    }
+
+    /// Push ordered `C4Delivery` frames (preserving `object_subtype`) via `Social::deliver`.
+    pub(crate) fn deliver_c4_packets(
+        &self,
+        packets: impl IntoIterator<Item = C4Delivery>,
+    ) -> usize {
+        let Ok(mut social) = self.social() else {
+            return 0;
+        };
+        let filtered: Vec<C4Delivery> = packets
+            .into_iter()
+            .filter(|p| {
+                social.primary.contains_key(&p.recipient)
+                    || social.square.contains_key(&p.recipient)
+            })
+            .collect();
+        let count = filtered.len();
+        social.deliver(filtered);
+        count
+    }
+
+    pub(crate) fn online_player_count(&self) -> usize {
+        let active_bots = self
+            .bot_manager
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|bm| bm.total_active_bots()))
+            .unwrap_or(0);
+        self.online_human_count(active_bots)
+    }
+
+    pub(crate) fn online_human_count(&self, active_bots: usize) -> usize {
+        self.social()
+            .map(|s| s.primary.len().saturating_sub(active_bots))
+            .unwrap_or(1)
+            .max(1)
+    }
+
+    /// Attach `BotManager` for both online human counting and matchmaking/tournament bot filling.
+    pub(crate) async fn attach_bot_manager(
+        &self,
+        manager: Arc<crate::bot_ai::BotManager>,
+        handle: tokio::runtime::Handle,
+    ) -> io::Result<()> {
+        if let Ok(mut guard) = self.bot_manager.lock() {
+            *guard = Some(manager.clone());
+        }
+        self.set_matchmaking_bot_filler(manager.into_match_bot_filler(handle))
+            .await
+    }
+
+    /// Plug in `BotManager` (or custom `MatchBotFiller`) for matchmaking/tournament bot filling.
+    pub(crate) async fn set_matchmaking_bot_filler(
+        &self,
+        filler: Arc<dyn MatchBotFiller>,
+    ) -> io::Result<()> {
+        let Some(mm) = self.matchmaking.as_ref() else {
+            return Ok(());
+        };
+        mm.set_bot_filler(filler).await
+    }
+
+    /// Settle a completed ranked / weekly-ladder match and push updated rating frames.
+    #[allow(dead_code)]
+    pub(crate) async fn settle_ranked_match(
+        &self,
+        match_id: u64,
+        winner_player_id: Option<i64>,
+    ) -> io::Result<()> {
+        let Some(mm) = self.matchmaking.as_ref() else {
+            return Ok(());
+        };
+        let deliveries = mm.settle_match(match_id, winner_player_id, utc()?).await?;
+        self.deliver_c4_packets(deliveries);
+        Ok(())
+    }
+
+    /// Settle any active queued matchmaking or tournament round for `player_id` on `S->C 175`.
+    pub(crate) async fn settle_player_match_outcome(
+        &self,
+        player_id: i64,
+        won: bool,
+    ) -> io::Result<()> {
+        let Some(mm) = self.matchmaking.as_ref() else {
+            return Ok(());
+        };
+        if let Ok(now) = utc()
+            && let Ok(deliveries) = mm.settle_player_outcome(player_id, won, now).await
+            && !deliveries.is_empty()
+        {
+            self.deliver_c4_packets(deliveries);
+        }
+        Ok(())
     }
 
     /// Push ordered `(opcode, body)` frames to an online `player_id` via `Social::deliver`
@@ -292,52 +428,64 @@ impl LiveFullGameHub {
     pub(super) fn f6_chat_shortcut_input(&self, body: &[u8]) -> Option<io::Result<native::Input>> {
         self.f6.as_ref()?;
         let text = wire::room_chat18(body).ok()?;
-        let cmd = text.trim().trim_start_matches(['!', '/']);
-        let (opcode, encoded) =
-            if cmd.eq_ignore_ascii_case("attendance") || cmd.eq_ignore_ascii_case("diemdanh") {
-                (
-                    549,
-                    wire::f6_events::AttendanceRequest549 {
-                        action: 0,
-                        tab: 0,
-                        day_or_flag: 0,
-                    }
-                    .encode(),
-                )
-            } else if cmd.eq_ignore_ascii_case("stamp") {
-                (
-                    549,
-                    wire::f6_events::AttendanceRequest549 {
-                        action: 2,
-                        tab: 0,
-                        day_or_flag: 1,
-                    }
-                    .encode(),
-                )
-            } else if cmd.eq_ignore_ascii_case("tlshop") {
-                (
-                    594,
-                    wire::f6_events::TlShopFrame {
-                        tag: 0,
-                        inner: vec![0],
-                    }
-                    .encode(),
-                )
-            } else if cmd.eq_ignore_ascii_case("capass") {
-                let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
-                    wire::f6_events::SeasonalBuffer { tag: 0, payload }
-                        .encode(wire::f6_events::SeasonalBufferRoute::CAPassRequest)
-                });
-                (668, enc)
-            } else if cmd.eq_ignore_ascii_case("magicmarket") {
-                let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
-                    wire::f6_events::SeasonalBuffer { tag: 0, payload }
-                        .encode(wire::f6_events::SeasonalBufferRoute::MagicMarketRequest)
-                });
-                (667, enc)
-            } else {
-                return None;
-            };
+        let cmd = text.trim().trim_start_matches(['!', '/', '.', '@']);
+        let (opcode, encoded) = if cmd.eq_ignore_ascii_case("attendance")
+            || cmd.eq_ignore_ascii_case("diemdanh")
+        {
+            (
+                549,
+                wire::f6_events::AttendanceRequest549 {
+                    action: 0,
+                    tab: 0,
+                    day_or_flag: 0,
+                }
+                .encode(),
+            )
+        } else if cmd.eq_ignore_ascii_case("stamp") {
+            (
+                549,
+                wire::f6_events::AttendanceRequest549 {
+                    action: 2,
+                    tab: 0,
+                    day_or_flag: 1,
+                }
+                .encode(),
+            )
+        } else if cmd.eq_ignore_ascii_case("tlshop") {
+            (
+                594,
+                wire::f6_events::TlShopFrame {
+                    tag: 0,
+                    inner: vec![0],
+                }
+                .encode(),
+            )
+        } else if cmd.eq_ignore_ascii_case("capass") {
+            let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
+                wire::f6_events::SeasonalBuffer { tag: 0, payload }
+                    .encode(wire::f6_events::SeasonalBufferRoute::CAPassRequest)
+            });
+            (668, enc)
+        } else if cmd.eq_ignore_ascii_case("magicmarket") {
+            let enc = wire::custom_map::encode_smart_stream_18_raw(&[0]).and_then(|payload| {
+                wire::f6_events::SeasonalBuffer { tag: 0, payload }
+                    .encode(wire::f6_events::SeasonalBufferRoute::MagicMarketRequest)
+            });
+            (667, enc)
+        } else if cmd.eq_ignore_ascii_case("tournament")
+            || cmd.eq_ignore_ascii_case("cup")
+            || cmd.eq_ignore_ascii_case("giaidau")
+        {
+            (
+                695,
+                wire::matching_tournament::TournamentElimReq695 {
+                    tournament_id: wire::matching_tournament::TournamentElimReq695::GLOBAL_OPEN_ID,
+                }
+                .encode(),
+            )
+        } else {
+            return None;
+        };
         Some(encoded.and_then(|p| native::Input::new(opcode, zeroize::Zeroizing::new(p))))
     }
 
@@ -345,10 +493,28 @@ impl LiveFullGameHub {
         &self,
         owner: LocalAuthority,
     ) -> io::Result<Vec<C4Delivery>> {
-        let Some(f6) = self.f6.as_ref() else {
-            return Ok(Vec::new());
+        let mut out = if let Some(f6) = self.f6.as_ref() {
+            f6.lobby_enter(owner.clone()).await?
+        } else {
+            Vec::new()
         };
-        f6.lobby_enter(owner).await
+        if let Some(mm) = self.matchmaking.as_ref() {
+            let p = owner.player();
+            let actor = MatchActor {
+                account_id: p.account_id,
+                player_id: p.player_id,
+                wire_id: p.wire_id,
+                display_name: p.display_name.clone(),
+                level: 1,
+            };
+            if let Ok(body) = wire::matching_tournament::CaJjangMatchReq672::QueryDetail.encode()
+                && let Ok(now) = utc()
+                && let Ok(mm_pkts) = mm.dispatch(actor, 672, 2, 0, body, None, now).await
+            {
+                out.extend(mm_pkts);
+            }
+        }
+        Ok(out)
     }
 
     pub(super) fn set_custom_map_table_indices(&self, indices: [(u16, u32); 5]) {
@@ -391,7 +557,13 @@ impl LiveFullGameHub {
             }
             76 | 259 if self.has_megaphone => Family::Megaphone,
             689 | 690 if self.social.is_some() => Family::Plaza,
-            opcode if F6LiveEventsEngine::recognizes(opcode) && self.f6.is_some() => Family::F6,
+            opcode
+                if (F6LiveEventsEngine::recognizes(opcode) && self.f6.is_some())
+                    || (F6MatchmakingTournamentEngine::recognizes(opcode)
+                        && self.matchmaking.is_some()) =>
+            {
+                Family::F6
+            }
             268 if self.maps.is_some() => Family::F7,
             _ => return None,
         })
@@ -511,6 +683,65 @@ impl LiveFullGameHub {
             .await
             .map_err(Driver::authority_error)?;
         if matches!(family, Family::F6) {
+            if F6MatchmakingTournamentEngine::recognizes(input.opcode) {
+                let mm = self.matchmaking.as_ref().ok_or_else(denied)?;
+                let p = owner.player();
+                let level = if let Some(svc) = resources.account_service.as_ref()
+                    && let Ok(prof) = svc.profile_get(p.player_id).await
+                {
+                    u16::try_from(prof.level.clamp(1, 999)).unwrap_or(1)
+                } else {
+                    1
+                };
+                let quick_join_room = if matches!(input.opcode, 671 | 672 | 674) {
+                    let guard = resources.lobby.lock().await;
+                    if let Some(lobby) = guard.as_ref() {
+                        match lobby.find_quick_join_room() {
+                            Ok(Some(found)) => Some(found),
+                            _ => lobby.listing91_snapshot().ok().map(|l| ((0, 0), l)),
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let actor = MatchActor {
+                    account_id: p.account_id,
+                    player_id: p.player_id,
+                    wire_id: p.wire_id,
+                    display_name: p.display_name.clone(),
+                    level,
+                };
+                let all = mm
+                    .dispatch(
+                        actor,
+                        input.opcode,
+                        input.mode(),
+                        input.subtype(),
+                        input.body().to_vec(),
+                        quick_join_room,
+                        utc()?,
+                    )
+                    .await?;
+                let caller_id = p.player_id;
+                let (mut direct, remote): (Vec<_>, Vec<_>) =
+                    all.into_iter().partition(|d| d.recipient == caller_id);
+                if direct.iter().any(|d| d.opcode == 519) && !direct.iter().any(|d| d.opcode == 91)
+                {
+                    let guard = resources.lobby.lock().await;
+                    if let Some(lobby) = guard.as_ref()
+                        && let Ok(listing91) = lobby.listing91_snapshot()
+                        && let Some(pos) = direct.iter().position(|d| d.opcode == 519)
+                    {
+                        direct.insert(pos, C4Delivery::packet(caller_id, 91, listing91));
+                    }
+                }
+                if !remote.is_empty() {
+                    self.deliver_c4_packets(remote);
+                }
+                return Ok(direct);
+            }
             return self
                 .f6
                 .as_ref()
@@ -2803,5 +3034,24 @@ mod tests {
         assert_eq!(resolved.block_cells, vec![(1, 1), (2, 1)]);
 
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn f6_matchmaking_tournament_opcodes_are_disjoint_from_seasonal_f6_events() {
+        use crate::{
+            f6_live_events::F6LiveEventsEngine,
+            f6_matchmaking_tournament::F6MatchmakingTournamentEngine,
+        };
+
+        for op in [671u32, 672, 673, 674, 675, 695, 736] {
+            assert!(
+                F6MatchmakingTournamentEngine::recognizes(op),
+                "expected {op} recognized by matchmaking engine"
+            );
+            assert!(
+                !F6LiveEventsEngine::recognizes(op),
+                "unexpected overlap on {op} with F6LiveEventsEngine"
+            );
+        }
     }
 }
