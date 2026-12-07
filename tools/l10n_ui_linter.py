@@ -206,6 +206,7 @@ GUILD_TIM_HOI_LEVEL_MAX_PX = 44
 
 UI_BOX_LIMITS = {
     # Room Map Info & Map Select headers
+    'CreateDlgPrivate': 44,
     'PRELEVEL': 34,
     'PREDIFFICULTY': 34,
     'PREDIFF': 34,
