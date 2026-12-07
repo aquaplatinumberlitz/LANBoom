@@ -6,6 +6,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     io,
 };
+pub(crate) type BotTerrainSnapshot = (u8, u8, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, bool);
 #[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -307,6 +308,17 @@ impl Terrain {
     }
     pub(crate) fn bombs_disabled(&self) -> bool {
         self.disable_bombs
+    }
+    pub(crate) fn bot_seed_snapshot(&self) -> BotTerrainSnapshot {
+        (
+            self.width,
+            self.height,
+            self.seed.clone(),
+            self.seed_hits.clone(),
+            self.ray_barriers.clone(),
+            self.ray_ports.clone(),
+            self.disable_bombs,
+        )
     }
     pub fn begin(&mut self, generation: u64) {
         self.generation = generation;

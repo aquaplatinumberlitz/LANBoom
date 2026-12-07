@@ -27,6 +27,8 @@ if package_dir not in sys.path:
 _OPT_IN_ADAPTERS = {'f2-optin': 'f2', 'f3-optin': 'f3'}
 PREBUILT_SCOPES = ('g1', 'f1', 'full-game')
 FRIENDS_SANDBOX_PROFILE = 'friends-economy.json'
+BOT_MODES = ('off', 'room-only', 'full')
+BOT_DIFFICULTIES = ('easy', 'normal', 'hard', 'pro')
 
 _F6_CORE_SYSTEMS = (
     'CAPass', 'Câu cá', 'DIYBomb', 'DTT', 'Exchange', 'GrowSprout',
@@ -450,9 +452,26 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
             f7_custom_map_policy=None, friends_sandbox_profile=None,
-            friends_shop_ssi1_dir=None, fxdynmapinfo=None):
+            friends_shop_ssi1_dir=None, fxdynmapinfo=None,
+            bot_mode=None, initial_bots=None, bot_difficulty=None):
     if friends and s1:
         raise ValueError('O1 và S1 dùng hai cấu hình phục vụ riêng')
+    has_bot_opts = (bot_mode is not None or initial_bots is not None or bot_difficulty is not None)
+    effective_bot_mode = None
+    effective_initial_bots = 0
+    effective_bot_difficulty = 'normal'
+    if friends or s1 or has_bot_opts:
+        effective_bot_mode = ('full' if (friends or s1) else 'off') if bot_mode is None else bot_mode
+        if effective_bot_mode not in BOT_MODES:
+            raise ValueError('Chế độ Bot AI không hợp lệ')
+        effective_initial_bots = 0 if initial_bots is None else initial_bots
+        if (isinstance(effective_initial_bots, bool)
+                or not isinstance(effective_initial_bots, int)
+                or not (0 <= effective_initial_bots <= 7)):
+            raise ValueError('Số Bot khởi đầu phải nằm trong khoảng 0..7')
+        effective_bot_difficulty = 'normal' if bot_difficulty is None else bot_difficulty
+        if effective_bot_difficulty not in BOT_DIFFICULTIES:
+            raise ValueError('Độ khó Bot AI không hợp lệ')
     if friends_sandbox_profile is not None and (not friends or economy_profile is not None or web_shop_bind is not None):
         raise ValueError('Sandbox O1 dùng hồ sơ kinh tế đóng sẵn và web shop loopback')
     if scope in _OPT_IN_ADAPTERS and (cache is None or not opt_in_maps):
@@ -600,6 +619,17 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
                       f4_extended_policy=f4_extended_policy, f3_pve_policy=f3_pve_policy,
                       f6_events_policy=f6_events_policy, f5_social_policy=f5_social_policy,
                       f7_custom_map_policy=f7_custom_map_policy)
+    if effective_bot_mode is not None:
+        config['bot_mode'] = effective_bot_mode
+        config['initial_bots'] = effective_initial_bots
+        config['bot_difficulty'] = effective_bot_difficulty
+        if effective_bot_mode != 'off':
+            relay_cfg = config.get('authenticated_relay')
+            if isinstance(relay_cfg, dict):
+                if isinstance(relay_cfg.get('max_peers'), int):
+                    relay_cfg['max_peers'] = max(32, relay_cfg['max_peers'])
+                if isinstance(relay_cfg.get('route_capacity'), int):
+                    relay_cfg['route_capacity'] = max(256, relay_cfg['route_capacity'])
     if cache is not None:
         from kr_pack_config import configure
         from kr_pack_export import F1, G1
@@ -684,6 +714,12 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
     parser.add_argument('--f6-events-policy', type=Path, help='File JSON policy F6 events tuỳ chọn')
     parser.add_argument('--f5-social-policy', type=Path, help='File JSON policy F5 social tuỳ chọn')
     parser.add_argument('--f7-custom-map-policy', type=Path, help='File JSON policy F7 custom map tuỳ chọn')
+    parser.add_argument('--bot-mode', choices=BOT_MODES, default=None,
+                        help='Chính sách Bot AI: off | room-only | full')
+    parser.add_argument('--initial-bots', type=int, default=None,
+                        help='Số Bot AI tự vào phòng đầu tiên (0..7)')
+    parser.add_argument('--bot-difficulty', choices=BOT_DIFFICULTIES, default=None,
+                        help='Độ khó Bot AI mặc định: easy | normal | hard | pro')
     args = parser.parse_args()
     emit_f4_profile_23 = args.emit_f4_profile_23 or emit_f4_profile_23
     allow_coop_single_team_start = args.allow_coop_single_team_start or allow_coop_single_team_start
@@ -710,6 +746,11 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                            and manifest.get('friends_unlock_all') is True)
         if allow_coop_single_team_start and args.command not in ('run', 'prepare-friends', 'prepare-s1'):
             raise ValueError('--allow-coop-single-team-start chỉ dùng với run, prepare-friends hoặc prepare-s1')
+        if (args.bot_mode is not None or args.initial_bots is not None
+                or args.bot_difficulty is not None) and args.command not in ('run', 'prepare-friends', 'prepare-s1'):
+            raise ValueError('Cờ Bot AI chỉ dùng với run, prepare-friends hoặc prepare-s1')
+        if args.initial_bots is not None and not (0 <= args.initial_bots <= 7):
+            raise ValueError('Số Bot khởi đầu phải nằm trong khoảng 0..7')
         if args.command == 'verify':
             print('Gói khớp manifest bàn giao.')
             return
@@ -774,7 +815,10 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                       f3_pve_policy=args.f3_pve_policy,
                                       f6_events_policy=args.f6_events_policy,
                                       f5_social_policy=args.f5_social_policy,
-                                      f7_custom_map_policy=args.f7_custom_map_policy)
+                                      f7_custom_map_policy=args.f7_custom_map_policy,
+                                      bot_mode=args.bot_mode,
+                                      initial_bots=args.initial_bots,
+                                      bot_difficulty=args.bot_difficulty)
             payload = {'runtime': str(runtime), 'out': str(out)}
             ws = json.loads(runtime.read_bytes())['diagnostic_two_lobby']['account_admission'].get('web_shop')
             if ws is not None:
@@ -855,7 +899,10 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                          f7_custom_map_policy=args.f7_custom_map_policy,
                                          friends_sandbox_profile=sandbox_profile,
                                          friends_shop_ssi1_dir=friends_shop_dir,
-                                         fxdynmapinfo=friends_fxdyn)
+                                         fxdynmapinfo=friends_fxdyn,
+                                         bot_mode=args.bot_mode,
+                                         initial_bots=args.initial_bots,
+                                         bot_difficulty=args.bot_difficulty)
                 value = json.loads(config.read_bytes())
                 admission = value['diagnostic_two_lobby']['account_admission']
                 tls = admission['prelogin_tls']
@@ -881,7 +928,10 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                      f3_pve_policy=args.f3_pve_policy,
                                      f6_events_policy=args.f6_events_policy,
                                      f5_social_policy=args.f5_social_policy,
-                                     f7_custom_map_policy=args.f7_custom_map_policy)
+                                     f7_custom_map_policy=args.f7_custom_map_policy,
+                                     bot_mode=args.bot_mode,
+                                     initial_bots=args.initial_bots,
+                                     bot_difficulty=args.bot_difficulty)
             service = str(executable(root, 'kr-service', target))
             command = [service, '--config', str(config), '--out', str(out)]
             if os.name == 'nt':

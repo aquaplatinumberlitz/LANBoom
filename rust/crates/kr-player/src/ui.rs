@@ -1,7 +1,7 @@
 //! Views of the launcher state.
 use crate::guide::{self, Section};
 use crate::{
-    Copy, Files, Language, Message, Mode, PlayState, Player, Screen, Server, desktop, look,
+    Copy, Files, Language, Message, Mode, PlayState, Player, Screen, Server, desktop, friends, look,
 };
 use iced::{
     Alignment, Color, Element, Font, Length,
@@ -11,6 +11,24 @@ use iced::{
     },
 };
 use zeroize::Zeroizing;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct LocalizedBotMode(Language, friends::BotMode);
+
+impl std::fmt::Display for LocalizedBotMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0.get(self.1.copy()))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct LocalizedBotDifficulty(Language, friends::BotDifficulty);
+
+impl std::fmt::Display for LocalizedBotDifficulty {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0.get(self.1.copy()))
+    }
+}
 
 impl Player {
     fn t(&self, key: Copy) -> &'static str {
@@ -182,6 +200,89 @@ impl Player {
         .into()
     }
 
+    fn friends_bot_controls(&self, editable: bool) -> Element<'_, Message> {
+        let label = |key| text(self.t(key)).size(12).font(look::BOLD);
+        let mode_control: Element<'_, Message> = if editable {
+            let options = friends::BotMode::ALL.map(|m| LocalizedBotMode(self.language, m));
+            pick_list(
+                options,
+                Some(LocalizedBotMode(self.language, self.friends_bots.mode)),
+                |choice| Message::FriendsBotMode(choice.1),
+            )
+            .text_size(12)
+            .padding([5, 8])
+            .width(Length::Fill)
+            .style(look::dropdown)
+            .into()
+        } else {
+            button(text(self.t(self.friends_bots.mode.copy())).size(12))
+                .padding([5, 8])
+                .width(Length::Fill)
+                .style(look::secondary)
+                .into()
+        };
+        let mut rows = column![
+            row![label(Copy::BotAi).width(106), mode_control]
+                .spacing(6)
+                .align_y(Alignment::Center)
+        ]
+        .spacing(5);
+        if self.friends_bots.mode != friends::BotMode::Off {
+            let mut count_row = row![label(Copy::BotInitialCount).width(106)]
+                .spacing(4)
+                .align_y(Alignment::Center);
+            for preset in friends::InitialBots::ALL {
+                let selected = self.friends_bots.initial_bots == preset;
+                count_row = count_row.push(
+                    button(
+                        text(preset.as_cli())
+                            .size(12)
+                            .font(look::BOLD)
+                            .center()
+                            .width(Length::Fill),
+                    )
+                    .padding([4, 6])
+                    .width(Length::Fill)
+                    .style(look::guide_nav(selected))
+                    .on_press_maybe(editable.then_some(Message::FriendsInitialBots(preset))),
+                );
+            }
+            let diff_control: Element<'_, Message> = if editable {
+                let options =
+                    friends::BotDifficulty::ALL.map(|d| LocalizedBotDifficulty(self.language, d));
+                pick_list(
+                    options,
+                    Some(LocalizedBotDifficulty(
+                        self.language,
+                        self.friends_bots.difficulty,
+                    )),
+                    |choice| Message::FriendsBotDifficulty(choice.1),
+                )
+                .text_size(12)
+                .padding([5, 8])
+                .width(Length::Fill)
+                .style(look::dropdown)
+                .into()
+            } else {
+                button(text(self.t(self.friends_bots.difficulty.copy())).size(12))
+                    .padding([5, 8])
+                    .width(Length::Fill)
+                    .style(look::secondary)
+                    .into()
+            };
+            rows = rows.push(count_row).push(
+                row![label(Copy::BotDifficulty).width(106), diff_control]
+                    .spacing(6)
+                    .align_y(Alignment::Center),
+            );
+        }
+        container(rows)
+            .padding([6, 8])
+            .width(Length::Fill)
+            .style(look::inset)
+            .into()
+    }
+
     fn friends_panel(&self) -> Element<'_, Message> {
         let editable = self.friends_editable();
         let enabled = self.can_friends();
@@ -232,7 +333,11 @@ impl Player {
         } else {
             (enabled && hosting).then_some(Message::FriendsHost)
         });
-        let mut host = column![primary].spacing(6);
+        let mut host = column![].spacing(6);
+        if !running && hosting {
+            host = host.push(self.friends_bot_controls(editable));
+        }
+        host = host.push(primary);
         if let Some(room) = &self.friends_host {
             let mut copy = row![
                 label(Copy::FriendsCode),

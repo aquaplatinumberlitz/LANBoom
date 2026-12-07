@@ -597,6 +597,75 @@ impl Hub {
         let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
         Ok(state.rooms.entries().map(|entry| entry.key).collect())
     }
+    pub(crate) fn bot_room_snapshot_by_number(
+        &self,
+        room_number: u16,
+    ) -> io::Result<Option<crate::bot_ai::BotRoomSnapshot>> {
+        let (key, shared) = {
+            let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
+            let Some(entry) = state
+                .rooms
+                .entries()
+                .find(|entry| entry.key.session == room_number)
+            else {
+                return Ok(None);
+            };
+            (entry.key, entry.value.clone())
+        };
+        room_io::bot_room_snapshot(key, &shared).map(Some)
+    }
+    #[cfg(test)]
+    pub(crate) fn bot_all_room_snapshots(&self) -> io::Result<Vec<crate::bot_ai::BotRoomSnapshot>> {
+        let entries: Vec<(RoomKey, room_io::Shared)> = {
+            let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
+            state
+                .rooms
+                .entries()
+                .map(|entry| (entry.key, entry.value.clone()))
+                .collect()
+        };
+        let mut out = Vec::with_capacity(entries.len());
+        for (key, shared) in entries {
+            if let Ok(snap) = room_io::bot_room_snapshot(key, &shared) {
+                out.push(snap);
+            }
+        }
+        Ok(out)
+    }
+    pub(crate) fn bot_round_map_snapshot(
+        &self,
+        room_number: u16,
+        character_key: u16,
+    ) -> io::Result<Option<crate::bot_ai::BotRoomMapSnapshot>> {
+        let shared = {
+            let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
+            let Some(entry) = state
+                .rooms
+                .entries()
+                .find(|entry| entry.key.session == room_number)
+            else {
+                return Ok(None);
+            };
+            entry.value.clone()
+        };
+        room_io::bot_round_map_snapshot(&shared, character_key).map(Some)
+    }
+    pub(crate) fn bot_member_needs_ready(&self, room_number: u16, wire_id: u32) -> bool {
+        let shared = {
+            let Ok(state) = self.state.lock() else {
+                return false;
+            };
+            let Some(entry) = state
+                .rooms
+                .entries()
+                .find(|entry| entry.key.session == room_number)
+            else {
+                return false;
+            };
+            entry.value.clone()
+        };
+        room_io::bot_member_needs_ready(&shared, wire_id)
+    }
     pub(crate) fn admin_room_details(
         &self,
         instance: &str,

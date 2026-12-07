@@ -122,6 +122,9 @@ enum Message {
         Result<(std::sync::Arc<servers::Bridge>, Server), ()>,
     ),
     FriendsHost,
+    FriendsBotMode(friends::BotMode),
+    FriendsInitialBots(friends::InitialBots),
+    FriendsBotDifficulty(friends::BotDifficulty),
     FriendsHosted(Result<friends::Host, ()>),
     FriendsJoin,
     FriendsFind,
@@ -186,6 +189,7 @@ struct Player {
     launch_options: LaunchOptions,
     friends_name: String,
     friends_code: String,
+    friends_bots: friends::BotOptions,
     server_invite: String,
     server_notice: Option<Copy>,
     server_connecting: bool,
@@ -271,6 +275,7 @@ fn default_friends_name(name: &mut String) {
 const ACCOUNT_LOGIN: &str = "account-login";
 const DISPLAY_COMPAT_FILE: &str = "display_compat.json";
 const IME_GUARD_FILE: &str = "ime_guard.json";
+const FRIENDS_BOTS_FILE: &str = "friends-bots.json";
 const WINDOW_SIZE: iced::Size = iced::Size::new(1100.0, 820.0);
 const MINIMUM: iced::Size = iced::Size::new(805.0, 600.0);
 
@@ -365,6 +370,7 @@ impl Player {
         let mode = preference(state, "mode.json");
         let mut friends_name: String = preference(state, "friends-name.json");
         default_friends_name(&mut friends_name);
+        let friends_bots: friends::BotOptions = preference(state, FRIENDS_BOTS_FILE);
         let defaults = LaunchOptions::default();
         let launch_options = LaunchOptions {
             display_compat: read_preference(state, DISPLAY_COMPAT_FILE)
@@ -394,6 +400,7 @@ impl Player {
             launch_options,
             friends_name,
             friends_code: String::new(),
+            friends_bots,
             server_invite: String::new(),
             server_notice: None,
             server_connecting: false,
@@ -1007,6 +1014,18 @@ impl Player {
                 }
             }
             Message::FriendsName(name) if name.len() <= 96 => self.friends_name = name,
+            Message::FriendsBotMode(mode) if self.friends_editable() => {
+                self.friends_bots.mode = mode;
+                self.save_friends_bots();
+            }
+            Message::FriendsInitialBots(count) if self.friends_editable() => {
+                self.friends_bots.initial_bots = count;
+                self.save_friends_bots();
+            }
+            Message::FriendsBotDifficulty(difficulty) if self.friends_editable() => {
+                self.friends_bots.difficulty = difficulty;
+                self.save_friends_bots();
+            }
             Message::FriendsCode(code) if code.len() <= 128 => {
                 self.friends_notice = None;
                 if code.trim_start().starts_with("S1-") {
@@ -1057,6 +1076,7 @@ impl Player {
                     self.friends_notice = None;
                     let name = self.friends_name.clone();
                     let shop_lang = self.language.id();
+                    let bots = self.friends_bots;
                     #[cfg(windows)]
                     let firewall = if !config.state.join("firewall-asked").exists() {
                         let _ = fs::write(config.state.join("firewall-asked"), []);
@@ -1067,7 +1087,7 @@ impl Player {
                     let host = Task::perform(
                         async move {
                             let state = config.state.clone();
-                            friends::host(config, name, shop_lang)
+                            friends::host(config, name, shop_lang, bots)
                                 .await
                                 .inspect(|_| diag::record(&state, "o1_host_ok", "ready"))
                                 .inspect_err(|err| {
@@ -1323,6 +1343,14 @@ impl Player {
             && !self.closing
     }
 
+    fn save_friends_bots(&mut self) {
+        self.preference_error = !save_preference(
+            self.config.as_ref().map(|c| c.state.as_path()),
+            FRIENDS_BOTS_FILE,
+            self.friends_bots,
+        );
+    }
+
     fn remember_friends_name(&mut self) -> bool {
         if !kr_tunnel::prelogin::friends::valid_name(self.friends_name.trim()) {
             self.friends_notice = Some(Copy::FriendsNameBad);
@@ -1553,6 +1581,25 @@ mod tests {
         assert!(save_preference(root, "language.json", Language::Ko));
         assert_eq!(preference::<Mode>(root, "mode.json"), Mode::OfflineFriends);
         assert_eq!(preference::<Language>(root, "language.json"), Language::Ko);
+        let custom_bots = friends::BotOptions {
+            mode: friends::BotMode::RoomOnly,
+            initial_bots: friends::InitialBots::Seven,
+            difficulty: friends::BotDifficulty::Pro,
+        };
+        assert_eq!(
+            preference::<friends::BotOptions>(root, FRIENDS_BOTS_FILE),
+            friends::BotOptions::default()
+        );
+        assert!(save_preference(root, FRIENDS_BOTS_FILE, custom_bots));
+        assert_eq!(
+            preference::<friends::BotOptions>(root, FRIENDS_BOTS_FILE),
+            custom_bots
+        );
+        fs::write(path.join(FRIENDS_BOTS_FILE), b"{\"initial_bots\":99}").unwrap();
+        assert_eq!(
+            preference::<friends::BotOptions>(root, FRIENDS_BOTS_FILE),
+            friends::BotOptions::default()
+        );
         fs::write(path.join("mode.json"), b"bad JSON").unwrap();
         assert_eq!(preference::<Mode>(root, "mode.json"), Mode::Servers);
         fs::remove_dir_all(path).unwrap();

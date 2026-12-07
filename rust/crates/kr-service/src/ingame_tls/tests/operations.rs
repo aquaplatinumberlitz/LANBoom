@@ -105,6 +105,9 @@ fn loopback_profile(input: &ServerConfig) -> crate::Validated {
             login_error: pin.clone(),
             wcp_second: pin,
             diagnostic_local_lobby: None,
+            bot_mode: Default::default(),
+            initial_bots: 0,
+            bot_difficulty: Default::default(),
             diagnostic_two_lobby: Some(crate::TwoLobbyConfig {
                 wcp_ports: vec![],
                 login_port: input.tcp[0],

@@ -10,6 +10,7 @@ mod authenticated_peer;
 mod authenticated_room_relay;
 pub mod binding;
 mod bombs;
+pub mod bot_ai;
 mod characters;
 pub mod choco_chat;
 pub mod custom_map_store;
@@ -174,6 +175,12 @@ pub struct Config {
     pub diagnostic_local_lobby: Option<LocalLobbyConfig>,
     #[serde(default)]
     pub diagnostic_two_lobby: Option<TwoLobbyConfig>,
+    #[serde(default)]
+    pub bot_mode: bot_ai::BotMode,
+    #[serde(default)]
+    pub initial_bots: u8,
+    #[serde(default)]
+    pub bot_difficulty: bot_ai::BotDifficulty,
 }
 
 #[derive(Deserialize)]
@@ -250,6 +257,7 @@ pub fn load_config(path: &Path) -> io::Result<Validated> {
         || !network::admission_budget(config.max_connections, &config.allowed_peers)
         || !(1..=120).contains(&config.idle_timeout_seconds)
         || !(1..=10_000).contains(&config.write_timeout_ms)
+        || config.initial_bots > 7
     {
         return Err(io::Error::other("unsupported diagnostic configuration"));
     }

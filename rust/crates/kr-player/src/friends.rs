@@ -1,5 +1,5 @@
 //! Launcher ownership for the O1 service, room endpoint, and companion recipe.
-use crate::game;
+use crate::{game, strings::Copy};
 use kr_p2p::{
     Endpoint, Invite,
     directory::{self, DEFAULT_RELAYS, parse_room_or_direct},
@@ -9,7 +9,7 @@ use kr_tunnel::prelogin::{
     friends::{self, Gateway, Guest},
     heartbeat,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
     io,
@@ -20,6 +20,148 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub(crate) enum BotMode {
+    #[serde(rename = "off")]
+    Off,
+    #[default]
+    #[serde(rename = "full")]
+    Full,
+    #[serde(rename = "room-only")]
+    RoomOnly,
+}
+
+impl BotMode {
+    pub const ALL: [Self; 3] = [Self::Full, Self::RoomOnly, Self::Off];
+
+    pub const fn as_cli(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Full => "full",
+            Self::RoomOnly => "room-only",
+        }
+    }
+
+    pub const fn copy(self) -> Copy {
+        match self {
+            Self::Off => Copy::BotModeOff,
+            Self::Full => Copy::BotModeFull,
+            Self::RoomOnly => Copy::BotModeRoomOnly,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(try_from = "u8", into = "u8")]
+pub(crate) enum InitialBots {
+    #[default]
+    Zero,
+    One,
+    Three,
+    Seven,
+}
+
+impl InitialBots {
+    pub const ALL: [Self; 4] = [Self::Zero, Self::One, Self::Three, Self::Seven];
+
+    pub const fn count(self) -> u8 {
+        match self {
+            Self::Zero => 0,
+            Self::One => 1,
+            Self::Three => 3,
+            Self::Seven => 7,
+        }
+    }
+
+    pub const fn as_cli(self) -> &'static str {
+        match self {
+            Self::Zero => "0",
+            Self::One => "1",
+            Self::Three => "3",
+            Self::Seven => "7",
+        }
+    }
+}
+
+impl From<InitialBots> for u8 {
+    fn from(value: InitialBots) -> Self {
+        value.count()
+    }
+}
+
+impl TryFrom<u8> for InitialBots {
+    type Error = &'static str;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Zero),
+            1 => Ok(Self::One),
+            3 => Ok(Self::Three),
+            7 => Ok(Self::Seven),
+            _ => Err("unsupported initial bot count preset"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum BotDifficulty {
+    Easy,
+    #[default]
+    Normal,
+    Hard,
+    Pro,
+}
+
+impl BotDifficulty {
+    pub const ALL: [Self; 4] = [Self::Easy, Self::Normal, Self::Hard, Self::Pro];
+
+    pub const fn as_cli(self) -> &'static str {
+        match self {
+            Self::Easy => "easy",
+            Self::Normal => "normal",
+            Self::Hard => "hard",
+            Self::Pro => "pro",
+        }
+    }
+
+    pub const fn copy(self) -> Copy {
+        match self {
+            Self::Easy => Copy::BotDiffEasy,
+            Self::Normal => Copy::BotDiffNormal,
+            Self::Hard => Copy::BotDiffHard,
+            Self::Pro => Copy::BotDiffPro,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub(crate) struct BotOptions {
+    #[serde(default)]
+    pub mode: BotMode,
+    #[serde(default)]
+    pub initial_bots: InitialBots,
+    #[serde(default)]
+    pub difficulty: BotDifficulty,
+}
+
+impl BotOptions {
+    pub const fn cli_args(self) -> [&'static str; 6] {
+        [
+            "--bot-mode",
+            self.mode.as_cli(),
+            "--initial-bots",
+            if matches!(self.mode, BotMode::Off) {
+                "0"
+            } else {
+                self.initial_bots.as_cli()
+            },
+            "--bot-difficulty",
+            self.difficulty.as_cli(),
+        ]
+    }
+}
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -143,7 +285,11 @@ impl Drop for Service {
     }
 }
 
-fn prepare(cfg: &game::Config, shop_lang: &'static str) -> io::Result<(Service, Gateway)> {
+fn prepare(
+    cfg: &game::Config,
+    shop_lang: &'static str,
+    bots: BotOptions,
+) -> io::Result<(Service, Gateway)> {
     let spec = cfg
         .friends
         .as_ref()
@@ -172,6 +318,7 @@ fn prepare(cfg: &game::Config, shop_lang: &'static str) -> io::Result<(Service, 
             .arg(&cfg.manifest_sha256)
             .arg("--shop-lang")
             .arg(shop_lang)
+            .args(bots.cli_args())
             .stderr(Stdio::piped())
             .output()?;
         if !output.status.success() || output.stdout.len() > 16384 {
@@ -292,9 +439,10 @@ pub(crate) async fn host(
     cfg: game::Config,
     name: String,
     shop_lang: &'static str,
+    bots: BotOptions,
 ) -> io::Result<Host> {
     let relays = cfg.friends_directory.clone();
-    let (service, gateway) = tokio::task::spawn_blocking(move || prepare(&cfg, shop_lang))
+    let (service, gateway) = tokio::task::spawn_blocking(move || prepare(&cfg, shop_lang, bots))
         .await
         .map_err(io::Error::other)??;
     let endpoint = room::endpoint(!relays.is_empty()).await?;
@@ -528,5 +676,77 @@ mod tests {
             fs::remove_file(&ready).unwrap();
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn bot_options_default_serialize_and_emit_expected_prepare_friends_cli_args() {
+        let defaults = BotOptions::default();
+        assert_eq!(
+            defaults.cli_args(),
+            [
+                "--bot-mode",
+                "full",
+                "--initial-bots",
+                "0",
+                "--bot-difficulty",
+                "normal"
+            ]
+        );
+
+        let room_only = BotOptions {
+            mode: BotMode::RoomOnly,
+            initial_bots: InitialBots::Three,
+            difficulty: BotDifficulty::Hard,
+        };
+        assert_eq!(
+            room_only.cli_args(),
+            [
+                "--bot-mode",
+                "room-only",
+                "--initial-bots",
+                "3",
+                "--bot-difficulty",
+                "hard"
+            ]
+        );
+        let json = serde_json::to_string(&room_only).unwrap();
+        assert_eq!(
+            serde_json::from_str::<BotOptions>(&json).unwrap(),
+            room_only
+        );
+
+        // Turning Bot AI off forces --initial-bots 0 on the CLI even if a preset was previously saved.
+        let off = BotOptions {
+            mode: BotMode::Off,
+            initial_bots: InitialBots::Seven,
+            difficulty: BotDifficulty::Pro,
+        };
+        assert_eq!(
+            off.cli_args(),
+            [
+                "--bot-mode",
+                "off",
+                "--initial-bots",
+                "0",
+                "--bot-difficulty",
+                "pro"
+            ]
+        );
+    }
+
+    #[test]
+    fn bot_ai_strings_are_populated_across_vi_en_and_ko() {
+        use crate::strings::Language;
+        for lang in Language::ALL {
+            for key in [Copy::BotAi, Copy::BotInitialCount, Copy::BotDifficulty] {
+                assert!(!lang.get(key).trim().is_empty());
+            }
+            for mode in BotMode::ALL {
+                assert!(!lang.get(mode.copy()).trim().is_empty());
+            }
+            for diff in BotDifficulty::ALL {
+                assert!(!lang.get(diff.copy()).trim().is_empty());
+            }
+        }
     }
 }

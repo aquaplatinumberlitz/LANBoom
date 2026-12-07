@@ -1264,6 +1264,7 @@ fn resources(client: Client) -> Arc<Resources> {
         live_sessions: Arc::default(),
         live_registration: Mutex::new(None),
         full_game: None,
+        bot_manager: None,
         config: Config {
             friends_guest_only: false,
             bind: "127.0.0.1:50000".parse().unwrap(),
