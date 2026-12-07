@@ -666,6 +666,27 @@ impl Hub {
         };
         room_io::bot_member_needs_ready(&shared, wire_id)
     }
+    pub(crate) fn bot_host_ready_to_autostart(
+        &self,
+        room_number: u16,
+        host_wire_id: u32,
+        min_members: usize,
+    ) -> bool {
+        let shared = {
+            let Ok(state) = self.state.lock() else {
+                return false;
+            };
+            let Some(entry) = state
+                .rooms
+                .entries()
+                .find(|entry| entry.key.session == room_number)
+            else {
+                return false;
+            };
+            entry.value.clone()
+        };
+        room_io::bot_host_ready_to_autostart(&shared, host_wire_id, min_members)
+    }
     pub(crate) fn admin_room_details(
         &self,
         instance: &str,

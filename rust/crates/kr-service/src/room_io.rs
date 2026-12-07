@@ -428,6 +428,24 @@ pub(crate) fn bot_member_needs_ready(shared: &Shared, wire_id: u32) -> bool {
             .is_some_and(|m| m.setup && !m.ready)
 }
 
+pub(crate) fn bot_host_ready_to_autostart(
+    shared: &Shared,
+    host_wire_id: u32,
+    min_members: usize,
+) -> bool {
+    let Ok(runtime) = shared.lock() else {
+        return false;
+    };
+    runtime.model.phase == Phase::Idle
+        && runtime.model.host == Some(host_wire_id)
+        && runtime.model.members.len() >= min_members.max(2)
+        && runtime
+            .model
+            .members
+            .values()
+            .all(|m| m.setup && (runtime.model.host == Some(m.key.identity) || m.ready))
+}
+
 pub(crate) fn bot_round_map_snapshot(
     shared: &Shared,
     character_key: u16,

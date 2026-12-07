@@ -537,6 +537,53 @@ impl F6MatchmakingTournamentEngine {
         Ok(out)
     }
 
+    /// Settles an active launched queued match OR active tournament elimination round
+    /// for `player_id` when a room battle (`S->C 175`) finishes.
+    pub fn settle_active_player_outcome(
+        &mut self,
+        player_id: i64,
+        won: bool,
+        now_utc: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        if let Some(match_id) = self
+            .queue
+            .active_match_for_player(player_id)
+            .filter(|m| m.launched && !m.settled)
+            .map(|m| m.match_id)
+        {
+            let winner = if won {
+                Some(player_id)
+            } else {
+                self.queue
+                    .active_match(match_id)
+                    .and_then(|m| {
+                        m.humans
+                            .iter()
+                            .find(|(a, _)| a.player_id != player_id)
+                            .map(|(a, _)| a.player_id)
+                    })
+                    .or(Some(-1))
+            };
+            return self.settle_queued_match(match_id, winner, now_utc);
+        }
+        if won
+            && let Some(rec) = self.store.latest_active_tournament()?
+            && rec.state == 1
+            && let Ok(bracket) = tournament::EliminationBracket::from_stored_record(rec)
+            && bracket.find_active_opponent_for(player_id).is_some()
+        {
+            let (_updated, pkts) = self.tournaments.advance_round_for_winner(
+                &mut self.store,
+                self.bot_filler.as_ref(),
+                bracket.tournament_id,
+                player_id,
+                now_utc,
+            )?;
+            return Ok(pkts);
+        }
+        Ok(Vec::new())
+    }
+
     fn post_settlement_packets(
         &self,
         match_id: u64,
@@ -622,6 +669,12 @@ enum RuntimeCmd {
         now_utc: i64,
         reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
     },
+    SettlePlayerOutcome {
+        player_id: i64,
+        won: bool,
+        now_utc: i64,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
 }
 
 /// Async runtime handle backed by a dedicated bounded OS worker thread
@@ -701,6 +754,15 @@ impl F6MatchmakingTournamentRuntime {
                                 engine.settle_queued_match(match_id, winner_player_id, now_utc);
                             let _ = reply.send(res);
                         }
+                        RuntimeCmd::SettlePlayerOutcome {
+                            player_id,
+                            won,
+                            now_utc,
+                            reply,
+                        } => {
+                            let res = engine.settle_active_player_outcome(player_id, won, now_utc);
+                            let _ = reply.send(res);
+                        }
                     }
                 }
             })?;
@@ -773,6 +835,26 @@ impl F6MatchmakingTournamentRuntime {
             .send(RuntimeCmd::SettleMatch {
                 match_id,
                 winner_player_id,
+                now_utc,
+                reply,
+            })
+            .await
+            .map_err(|_| io::Error::other("f6 matchmaking runtime closed"))?;
+        rx.await
+            .map_err(|_| io::Error::other("f6 matchmaking runtime dropped"))?
+    }
+
+    pub async fn settle_player_outcome(
+        &self,
+        player_id: i64,
+        won: bool,
+        now_utc: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let (reply, rx) = oneshot::channel();
+        self.tx
+            .send(RuntimeCmd::SettlePlayerOutcome {
+                player_id,
+                won,
                 now_utc,
                 reply,
             })

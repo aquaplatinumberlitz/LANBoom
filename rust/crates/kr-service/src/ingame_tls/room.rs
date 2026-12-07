@@ -974,6 +974,24 @@ impl State {
                     super::emit_lucci_135(driver, lane, send, resources, "post_match_175")
                         .await
                         .map_err(|error| room_poll_failure(error, "write", Some(135)))?;
+                    if let (Some(fg), Some(owner)) =
+                        (&resources.full_game, driver.authorities().first())
+                        && let Some(first_sess) = self.sessions.first()
+                    {
+                        let mut own_slot = None;
+                        for candidate in 0..8u8 {
+                            if first_sess.owns_slot(candidate).unwrap_or(false) {
+                                own_slot = Some(candidate);
+                                break;
+                            }
+                        }
+                        if let Some(slot) = own_slot {
+                            let won = slot_won_in_rank175(&reply.payload, slot);
+                            let _ = fg
+                                .settle_player_match_outcome(owner.player().player_id, won)
+                                .await;
+                        }
+                    }
                 }
                 if reply.opcode == 153 && label == "peer153" && resources.enable_b4_live_probe {
                     super::emit_b4_f6_stage_553(driver, lane, send, resources)
@@ -1090,4 +1108,41 @@ impl State {
         }
         Ok(())
     }
+}
+
+fn slot_won_in_rank175(body: &[u8], target_slot: u8) -> bool {
+    if body.len() < 4 || target_slot >= 16 {
+        return false;
+    }
+    let Ok(stream) = kr_wire::kr00967::decode_bytes(&body[4..]) else {
+        return false;
+    };
+    if stream.len() < 22 || stream[0] != 24 || stream[5] != 0 {
+        return false;
+    }
+    let mut pos = 6 + 16;
+    for slot in 0..16u8 {
+        if pos >= stream.len() {
+            return false;
+        }
+        match stream[pos] {
+            1 => {
+                if pos + 131 > stream.len() {
+                    return false;
+                }
+                if slot == target_slot {
+                    return stream[pos + 5] == 1;
+                }
+                pos += 131;
+            }
+            0 => {
+                if slot == target_slot {
+                    return false;
+                }
+                pos += 1;
+            }
+            _ => return false,
+        }
+    }
+    false
 }

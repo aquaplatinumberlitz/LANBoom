@@ -2906,6 +2906,10 @@ pub(crate) async fn serve(
         if manager.bot_mode() != crate::bot_ai::BotMode::Off {
             _bot_watchdog = Some(AbortOnDrop(manager.spawn_watchdog(stop.clone())));
         }
+        if let Some(fg) = &full_game {
+            fg.attach_bot_manager(manager.clone(), tokio::runtime::Handle::current())
+                .await?;
+        }
         Some(manager)
     } else {
         None

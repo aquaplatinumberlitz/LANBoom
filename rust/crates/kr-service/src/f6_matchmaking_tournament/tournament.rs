@@ -106,6 +106,10 @@ impl EliminationBracket {
         })
     }
 
+    pub(crate) fn from_stored_record(rec: StoredTournamentRecord) -> io::Result<Self> {
+        Self::from_stored(rec)
+    }
+
     fn from_stored(rec: StoredTournamentRecord) -> io::Result<Self> {
         let contenders: Vec<BracketContender> = serde_json::from_str(&rec.slots_json)
             .map_err(|e| io::Error::other(format!("deserialize bracket: {e}")))?;
@@ -278,7 +282,17 @@ impl TournamentManager {
             }
         };
 
+        // Refresh human stats in bracket snapshot before encoding `S->C 527`.
+        for c in &mut bracket.contenders {
+            if c.player_id == Some(actor.player_id) {
+                c.elo = profile.elo;
+                c.wins = profile.wins;
+                c.level = profile.level;
+            }
+        }
+
         // If bracket is active and player faces a bot in the current round, notify `bot_filler`!
+        let mut hosted_room = None;
         if bracket.state == 1
             && can_fill_bots
             && let Some(opp) = bracket.find_active_opponent_for(actor.player_id)
@@ -300,19 +314,21 @@ impl TournamentManager {
                 map_id,
                 suggested_bot_names: vec![opp.display_name.clone()],
             };
-            let _ = bot_filler.spawn_bots_for_match(&fill_req);
+            hosted_room = bot_filler
+                .spawn_bots_for_match(&fill_req)
+                .ok()
+                .and_then(|o| o.hosted_room);
         }
 
-        // Refresh human stats in bracket snapshot before encoding `S->C 527`.
-        for c in &mut bracket.contenders {
-            if c.player_id == Some(actor.player_id) {
-                c.elo = profile.elo;
-                c.wins = profile.wins;
-                c.level = profile.level;
-            }
+        let mut packets = self.encode_bracket_packets(store, actor.player_id, &bracket, now_utc)?;
+        if req.tournament_id != TournamentElimReq695::GLOBAL_OPEN_ID
+            && let Some((session, room_id)) = hosted_room
+            && session > 0
+            && room_id > 0
+            && let Ok(target519) = kr_wire::kr00967::quick_join_target519(session, room_id)
+        {
+            packets.push(C4Delivery::packet(actor.player_id, 519, target519));
         }
-
-        let packets = self.encode_bracket_packets(store, actor.player_id, &bracket, now_utc)?;
         Ok((bracket, packets))
     }
 

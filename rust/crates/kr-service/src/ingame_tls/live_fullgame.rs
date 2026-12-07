@@ -90,6 +90,7 @@ pub(crate) struct LiveFullGameHub {
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
     matchmaking: Option<F6MatchmakingTournamentRuntime>,
+    bot_manager: Mutex<Option<Arc<crate::bot_ai::BotManager>>>,
     maps: Option<Mutex<CustomMapLobby>>,
 }
 
@@ -223,6 +224,7 @@ impl LiveFullGameHub {
             f4,
             f6,
             matchmaking,
+            bot_manager: Mutex::new(None),
             maps,
         });
         if hub.matchmaking.is_some() {
@@ -293,11 +295,36 @@ impl LiveFullGameHub {
     }
 
     pub(crate) fn online_player_count(&self) -> usize {
-        self.social().map(|s| s.primary.len()).unwrap_or(1).max(1)
+        let active_bots = self
+            .bot_manager
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|bm| bm.total_active_bots()))
+            .unwrap_or(0);
+        self.online_human_count(active_bots)
+    }
+
+    pub(crate) fn online_human_count(&self, active_bots: usize) -> usize {
+        self.social()
+            .map(|s| s.primary.len().saturating_sub(active_bots))
+            .unwrap_or(1)
+            .max(1)
+    }
+
+    /// Attach `BotManager` for both online human counting and matchmaking/tournament bot filling.
+    pub(crate) async fn attach_bot_manager(
+        &self,
+        manager: Arc<crate::bot_ai::BotManager>,
+        handle: tokio::runtime::Handle,
+    ) -> io::Result<()> {
+        if let Ok(mut guard) = self.bot_manager.lock() {
+            *guard = Some(manager.clone());
+        }
+        self.set_matchmaking_bot_filler(manager.into_match_bot_filler(handle))
+            .await
     }
 
     /// Plug in `BotManager` (or custom `MatchBotFiller`) for matchmaking/tournament bot filling.
-    #[allow(dead_code)]
     pub(crate) async fn set_matchmaking_bot_filler(
         &self,
         filler: Arc<dyn MatchBotFiller>,
@@ -320,6 +347,24 @@ impl LiveFullGameHub {
         };
         let deliveries = mm.settle_match(match_id, winner_player_id, utc()?).await?;
         self.deliver_c4_packets(deliveries);
+        Ok(())
+    }
+
+    /// Settle any active queued matchmaking or tournament round for `player_id` on `S->C 175`.
+    pub(crate) async fn settle_player_match_outcome(
+        &self,
+        player_id: i64,
+        won: bool,
+    ) -> io::Result<()> {
+        let Some(mm) = self.matchmaking.as_ref() else {
+            return Ok(());
+        };
+        if let Ok(now) = utc()
+            && let Ok(deliveries) = mm.settle_player_outcome(player_id, won, now).await
+            && !deliveries.is_empty()
+        {
+            self.deliver_c4_packets(deliveries);
+        }
         Ok(())
     }
 
@@ -650,8 +695,18 @@ impl LiveFullGameHub {
                     )
                     .await?;
                 let caller_id = p.player_id;
-                let (direct, remote): (Vec<_>, Vec<_>) =
+                let (mut direct, remote): (Vec<_>, Vec<_>) =
                     all.into_iter().partition(|d| d.recipient == caller_id);
+                if direct.iter().any(|d| d.opcode == 519) && !direct.iter().any(|d| d.opcode == 91)
+                {
+                    let guard = resources.lobby.lock().await;
+                    if let Some(lobby) = guard.as_ref()
+                        && let Ok(listing91) = lobby.listing91_snapshot()
+                        && let Some(pos) = direct.iter().position(|d| d.opcode == 519)
+                    {
+                        direct.insert(pos, C4Delivery::packet(caller_id, 91, listing91));
+                    }
+                }
                 if !remote.is_empty() {
                     self.deliver_c4_packets(remote);
                 }

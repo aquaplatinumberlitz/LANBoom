@@ -4,7 +4,7 @@
 
 use super::{
     brain::BotStats,
-    peer::{BotAuthMode, BotSpawnSpec, run_bot_peer},
+    peer::{BotAuthMode, BotHostCreateSpec, BotSpawnSpec, run_bot_peer},
     policy::{
         BOT_DISPLAY_NAMES, BotDifficulty, BotMode, BotPreferenceStore, MAX_BOT_ACCOUNTS,
         POPULAR_BOT_CHARACTERS, bot_cosmetics_for_index, bot_identity,
@@ -116,6 +116,7 @@ struct BotHandle {
 struct RoomBotGroup {
     difficulty_tx: watch::Sender<BotDifficulty>,
     bots: Vec<BotHandle>,
+    awaiting_human_join_until: Option<Instant>,
 }
 
 #[derive(Clone)]
@@ -487,6 +488,7 @@ impl BotManager {
                 auth,
                 room_session: snapshot.key.session,
                 room_id: snapshot.key.id.0,
+                host_create: None,
                 password_bytes: password_bytes.clone(),
                 player_choices: snapshot.player_choices,
                 initial_character: chosen_char,
@@ -510,6 +512,7 @@ impl BotManager {
                                 .or_insert_with(|| RoomBotGroup {
                                     difficulty_tx: difficulty_tx_seed.clone(),
                                     bots: Vec::new(),
+                                    awaiting_human_join_until: None,
                                 });
                         group.bots.push(BotHandle {
                             bot_index,
@@ -649,8 +652,26 @@ impl BotManager {
                         .member_teams
                         .iter()
                         .any(|&(_, wid, _)| !self.is_bot_wire_id(wid));
-                    if !has_human {
-                        to_clear.push(room_number);
+                    if has_human {
+                        if let Ok(mut state) = self.state.lock()
+                            && let Some(group) = state.rooms.get_mut(&room_number)
+                        {
+                            group.awaiting_human_join_until = None;
+                        }
+                    } else {
+                        let grace_active = self
+                            .state
+                            .lock()
+                            .ok()
+                            .and_then(|s| {
+                                s.rooms
+                                    .get(&room_number)
+                                    .and_then(|g| g.awaiting_human_join_until)
+                            })
+                            .is_some_and(|deadline| Instant::now() < deadline);
+                        if !grace_active {
+                            to_clear.push(room_number);
+                        }
                     }
                 }
                 Ok(None) => to_clear.push(room_number),
@@ -695,6 +716,162 @@ impl BotManager {
         if let Some(ep) = &self.endpoint {
             ep.close(0u32.into(), b"bot manager shutdown");
         }
+    }
+
+    /// Host a brand-new Waiting Room on behalf of Matchmaking / Tournament bot-fill
+    /// (`C->S 81` + optional extra guest bots `C->S 82`), returning `((room_session, room_id), bot_names)`.
+    pub async fn host_match_room_with_bots(
+        &self,
+        title: &str,
+        bot_count: usize,
+        difficulty: BotDifficulty,
+        expected_humans: usize,
+    ) -> io::Result<((u16, u32), Vec<String>)> {
+        if self.bot_mode != BotMode::Full {
+            return Err(io::Error::other(
+                "matchmaking bot room hosting requires BotMode::Full",
+            ));
+        }
+        let Some(endpoint) = self.endpoint.clone() else {
+            return Err(io::Error::other("bot manager QUIC endpoint not active"));
+        };
+        let total_bots = bot_count.clamp(1, 7);
+        let min_members_to_start = (expected_humans.max(1) + total_bots).clamp(2, 8);
+        let Some(host_bot_idx) = self.reserve_bot_index() else {
+            return Err(io::Error::other("no free bot accounts for match room"));
+        };
+        let auth = match self.auth_for_bot(host_bot_idx).await {
+            Ok(auth) => auth,
+            Err(err) => {
+                self.release_bot_index(host_bot_idx, None);
+                return Err(err);
+            }
+        };
+        let host_bot_name = auth.display_name().to_owned();
+        let chosen_char = POPULAR_BOT_CHARACTERS[host_bot_idx % POPULAR_BOT_CHARACTERS.len()];
+        let (difficulty_tx, difficulty_rx) = watch::channel(difficulty);
+        let (leave_tx, leave_rx) = watch::channel(false);
+        let spec = BotSpawnSpec {
+            bot_index: host_bot_idx,
+            endpoint,
+            server_addr: self.server_addr,
+            relay_addr: self.relay_addr,
+            login_port: self.login_port,
+            channel_port: self.channel_port,
+            auth,
+            room_session: 0,
+            room_id: 0,
+            host_create: Some(BotHostCreateSpec {
+                title: title.to_owned(),
+                min_members_to_start,
+            }),
+            password_bytes: Vec::new(),
+            player_choices: true,
+            initial_character: chosen_char,
+            initial_team: 3,
+            difficulty_rx,
+            leave_rx,
+            hub: self.hub.clone(),
+        };
+        let (joined_tx, joined_rx) = oneshot::channel();
+        let task = tokio::spawn(run_bot_peer(spec, joined_tx));
+        let info = match joined_rx.await {
+            Ok(Ok(info)) => info,
+            _ => {
+                let _ = leave_tx.send(true);
+                task.abort();
+                self.release_bot_index(host_bot_idx, None);
+                return Err(io::Error::other("host bot failed to create match room"));
+            }
+        };
+        if let Ok(mut state) = self.state.lock() {
+            state.bot_wire_ids.insert(info.wire_id);
+            let group = state
+                .rooms
+                .entry(info.room_session)
+                .or_insert_with(|| RoomBotGroup {
+                    difficulty_tx: difficulty_tx.clone(),
+                    bots: Vec::new(),
+                    awaiting_human_join_until: None,
+                });
+            group.awaiting_human_join_until = Some(Instant::now() + Duration::from_secs(25));
+            group.bots.push(BotHandle {
+                bot_index: host_bot_idx,
+                wire_id: info.wire_id,
+                leave_tx,
+                task,
+            });
+        }
+        let mut names = vec![host_bot_name];
+        if total_bots > 1 {
+            let _ = self
+                .spawn_bots_for_room(info.room_session, total_bots - 1, difficulty, None)
+                .await;
+            if let Ok(state) = self.state.lock()
+                && let Some(group) = state.rooms.get(&info.room_session)
+            {
+                names = group
+                    .bots
+                    .iter()
+                    .map(|b| BOT_DISPLAY_NAMES[b.bot_index].to_owned())
+                    .collect();
+            }
+        }
+        Ok(((info.room_session, info.room_id), names))
+    }
+
+    pub fn into_match_bot_filler(
+        self: Arc<Self>,
+        handle: tokio::runtime::Handle,
+    ) -> Arc<dyn crate::f6_matchmaking_tournament::MatchBotFiller> {
+        Arc::new(BotManagerMatchBotFiller {
+            manager: self,
+            handle,
+        })
+    }
+}
+
+struct BotManagerMatchBotFiller {
+    manager: Arc<BotManager>,
+    handle: tokio::runtime::Handle,
+}
+
+impl crate::f6_matchmaking_tournament::MatchBotFiller for BotManagerMatchBotFiller {
+    fn can_fill_bots(&self, account_id: i64, player_name: &str) -> bool {
+        self.manager
+            .player_allows_matchmaking_bots((account_id > 0).then_some(account_id), player_name)
+    }
+
+    fn spawn_bots_for_match(
+        &self,
+        req: &crate::f6_matchmaking_tournament::BotFillRequest,
+    ) -> io::Result<crate::f6_matchmaking_tournament::BotFillOutcome> {
+        use crate::f6_matchmaking_tournament::{
+            BotDifficulty as MmDiff, BotFillOutcome, QueueKind,
+        };
+        let diff = match req.difficulty {
+            MmDiff::Easy => BotDifficulty::Easy,
+            MmDiff::Normal => BotDifficulty::Normal,
+            MmDiff::Hard => BotDifficulty::Hard,
+            MmDiff::Pro => BotDifficulty::Pro,
+        };
+        let prefix = match req.queue_kind {
+            QueueKind::NormalQuick671 => "[Quick]",
+            QueueKind::RankedCaJjang672 => "[CAJjang]",
+            QueueKind::WeeklyLadder674 => "[Ladder]",
+            QueueKind::TournamentElim695 => "[Cup]",
+        };
+        let title = format!("{prefix} {}", req.map_name);
+        let (hosted_room, bot_names) =
+            self.handle
+                .block_on(
+                    self.manager
+                        .host_match_room_with_bots(&title, req.bot_count, diff, 1),
+                )?;
+        Ok(BotFillOutcome {
+            bot_names,
+            hosted_room: Some(hosted_room),
+        })
     }
 }
 

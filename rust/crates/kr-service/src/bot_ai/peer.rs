@@ -54,6 +54,11 @@ impl BotAuthMode {
     }
 }
 
+pub(crate) struct BotHostCreateSpec {
+    pub title: String,
+    pub min_members_to_start: usize,
+}
+
 pub(crate) struct BotSpawnSpec {
     pub bot_index: usize,
     pub endpoint: quinn::Endpoint,
@@ -64,6 +69,7 @@ pub(crate) struct BotSpawnSpec {
     pub auth: BotAuthMode,
     pub room_session: u16,
     pub room_id: u32,
+    pub host_create: Option<BotHostCreateSpec>,
     pub password_bytes: Vec<u8>,
     pub player_choices: bool,
     pub initial_character: u16,
@@ -77,6 +83,8 @@ pub(crate) struct BotSpawnSpec {
 pub struct JoinedBotInfo {
     pub wire_id: u32,
     pub slot: u8,
+    pub room_session: u16,
+    pub room_id: u32,
 }
 
 fn failure(msg: &'static str) -> io::Error {
@@ -413,6 +421,8 @@ async fn run_bot_peer_inner(
         udp,
         bot_profile_id,
         assigned_slot,
+        active_room_session,
+        active_room_id,
         initial_ready_sent,
     ) = timeout(CONNECT_DEADLINE, async {
         let conn = ConnGuard(prelogin::connect(&spec.endpoint, spec.server_addr.into()).await?);
@@ -470,24 +480,50 @@ async fn run_bot_peer_inner(
         let companion = open_companion(&conn.0, spec.relay_addr).await?;
         let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await?;
 
-        // Join waiting room via C->S 82 (supporting optional room password!).
-        let mut join_body = fields(&[
-            (u64::from(spec.room_session), U16),
-            (u64::from(spec.room_id), U32),
-            (spec.password_bytes.len() as u64, U16),
-        ]);
-        if !spec.password_bytes.is_empty() {
-            join_body.extend(
-                kr_wire::kr00967::encode_bytes(&spec.password_bytes).map_err(io::Error::other)?,
-            );
-        }
-        join_body.extend(fields(&[(1, U8), (5, U16)]));
-        wire.send(82, &join_body).await?;
-        let join_reply = wire.expect_until(87).await?;
-        if get(&join_reply.payload, 0, U8)? != 0 {
-            return Err(failure("bot room join82 rejected"));
-        }
-        let slot = get(&join_reply.payload, 1, U8)? as u8;
+        let (active_room_session, active_room_id, slot) =
+            if let Some(create) = spec.host_create.as_ref() {
+                let title_949x = kr_wire::kr00967::text949x::encode(&create.title)
+                    .unwrap_or_else(|_| b"Match".to_vec());
+                let mut body = fields(&[(title_949x.len() as u64, U16)]);
+                body.extend(kr_wire::kr00967::encode_bytes(&title_949x).map_err(io::Error::other)?);
+                body.extend(fields(&[(0, U16)]));
+                let values = [0, 0, 5, 8191, 0, 0, 0, u32::MAX, 0, 0, 0, 0];
+                body.extend(fields(&values.map(|v| (u64::from(v), U32))));
+                body.extend(fields(&[(0, U8); 4]));
+                wire.send(81, &body).await?;
+                let created = wire.expect_until(86).await?;
+                let created_session = get(&created.payload, 1, U16)? as u16;
+                if created_session == 0 {
+                    return Err(failure("bot create81 returned invalid session 0"));
+                }
+                let created_id = spec
+                    .hub
+                    .bot_room_snapshot_by_number(created_session)?
+                    .map(|s| s.key.id.0)
+                    .unwrap_or(u32::from(created_session));
+                (created_session, created_id, 0u8)
+            } else {
+                // Join waiting room via C->S 82 (supporting optional room password!).
+                let mut join_body = fields(&[
+                    (u64::from(spec.room_session), U16),
+                    (u64::from(spec.room_id), U32),
+                    (spec.password_bytes.len() as u64, U16),
+                ]);
+                if !spec.password_bytes.is_empty() {
+                    join_body.extend(
+                        kr_wire::kr00967::encode_bytes(&spec.password_bytes)
+                            .map_err(io::Error::other)?,
+                    );
+                }
+                join_body.extend(fields(&[(1, U8), (5, U16)]));
+                wire.send(82, &join_body).await?;
+                let join_reply = wire.expect_until(87).await?;
+                if get(&join_reply.payload, 0, U8)? != 0 {
+                    return Err(failure("bot room join82 rejected"));
+                }
+                let slot = get(&join_reply.payload, 1, U8)? as u8;
+                (spec.room_session, spec.room_id, slot)
+            };
 
         // Complete Waiting Room setup C->S 585 -> S->C 117.
         wire.send(585, &fields(&[(0, U32)])).await?;
@@ -509,12 +545,22 @@ async fn run_bot_peer_inner(
         let mut initial_ready = false;
         if spec
             .hub
-            .bot_member_needs_ready(spec.room_session, profile_id)
+            .bot_member_needs_ready(active_room_session, profile_id)
         {
             wire.send(95, &ready95_payload()).await?;
             initial_ready = true;
         }
-        Ok((conn, wire, companion, udp, profile_id, slot, initial_ready))
+        Ok((
+            conn,
+            wire,
+            companion,
+            udp,
+            profile_id,
+            slot,
+            active_room_session,
+            active_room_id,
+            initial_ready,
+        ))
     })
     .await??;
 
@@ -522,9 +568,14 @@ async fn run_bot_peer_inner(
         let _ = tx.send(Ok(JoinedBotInfo {
             wire_id: bot_profile_id,
             slot: assigned_slot,
+            room_session: active_room_session,
+            room_id: active_room_id,
         }));
     }
 
+    let host_autostart_min = spec.host_create.as_ref().map(|c| c.min_members_to_start);
+    let mut autostart_ready_since: Option<Instant> = None;
+    let mut last_start_sent: Option<Instant> = None;
     let mut current_difficulty = *spec.difficulty_rx.borrow_and_update();
     let mut difficulty_closed = false;
     let mut last_ready_sent: Option<Instant> = initial_ready_sent.then(Instant::now);
@@ -617,7 +668,9 @@ async fn run_bot_peer_inner(
                         if in_waiting_room
                             && !last_ready_sent
                                 .is_some_and(|t| t.elapsed() < Duration::from_millis(600))
-                            && spec.hub.bot_member_needs_ready(spec.room_session, bot_profile_id)
+                            && spec
+                                .hub
+                                .bot_member_needs_ready(active_room_session, bot_profile_id)
                         {
                             wire.send(95, &ready95_payload()).await?;
                             last_ready_sent = Some(Instant::now());
@@ -653,7 +706,7 @@ async fn run_bot_peer_inner(
                             });
                         let map_snap = spec
                             .hub
-                            .bot_round_map_snapshot(spec.room_session, own.character)?
+                            .bot_round_map_snapshot(active_room_session, own.character)?
                             .unwrap_or_else(super::manager::BotRoomMapSnapshot::fallback);
                         let mut world = BrainWorld::from_terrain_arrays(
                             map_snap.width,
@@ -872,10 +925,30 @@ async fn run_bot_peer_inner(
             _ = tick_timer.tick() => {
                 if in_waiting_room {
                     if !last_ready_sent.is_some_and(|t| t.elapsed() < Duration::from_millis(600))
-                        && spec.hub.bot_member_needs_ready(spec.room_session, bot_profile_id)
+                        && spec
+                            .hub
+                            .bot_member_needs_ready(active_room_session, bot_profile_id)
                     {
                         wire.send(95, &ready95_payload()).await?;
                         last_ready_sent = Some(Instant::now());
+                    }
+                    if let Some(min_members) = host_autostart_min {
+                        if spec.hub.bot_host_ready_to_autostart(
+                            active_room_session,
+                            bot_profile_id,
+                            min_members,
+                        ) {
+                            let since = *autostart_ready_since.get_or_insert_with(Instant::now);
+                            if since.elapsed() >= Duration::from_millis(450)
+                                && !last_start_sent
+                                    .is_some_and(|t| t.elapsed() < Duration::from_millis(1500))
+                            {
+                                wire.send(104, &[0; 20]).await?;
+                                last_start_sent = Some(Instant::now());
+                            }
+                        } else {
+                            autostart_ready_since = None;
+                        }
                     }
                     continue;
                 }
