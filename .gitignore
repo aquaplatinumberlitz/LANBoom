@@ -34,3 +34,4 @@ __pycache__/
 *.jpeg
 *.mp4
 !/assets/brand/*.png
+!/assets/screenshots/*.jpg
