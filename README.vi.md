@@ -9,110 +9,87 @@
   <a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.ko.md">한국어</a>
 </p>
 
-LANBoom là game đặt bom nước huyền thoại, dựng lại từ **bản client Hàn Quốc cuối cùng (build 00967)**
-trước ngày máy chủ Hàn đóng cửa. Luật chơi, bản đồ, vật phẩm và nhân vật được giữ nguyên như bản gốc,
-đồng thời có thêm **tiếng Việt và tiếng Anh**, **phòng riêng chơi qua LAN hoặc Internet** và **máy chủ tự dựng** —
-từ đấu thường, chế độ đặc biệt, đánh quái PvE cho tới Siêu thị, Thú cưng, Quảng trường, Bang hội và Tự tạo bản đồ.
+**LANBoom** hồi sinh trọn vẹn huyền thoại đặt bom nước tuổi thơ từ **bản client Hàn Quốc cuối cùng (build 00967)** trước ngày máy chủ gốc đóng cửa — giữ nguyên 100% cảm giác điều khiển, luật chơi, **333 bản đồ**, **31 nhân vật**, thú cưỡi, đánh Trùm PvE, Quảng trường, Siêu thị, Thú cưng, Bang hội và Tự vẽ map, nhưng **được nâng cấp vượt xa giới hạn của một game online phụ thuộc nhà phát hành**.
 
-LANBoom là **dự án cộng đồng miễn phí**: không thu phí, không bán tiền thật, không có chuyện "nạp tiền là thắng".
+> **Mở khóa 100% · Không nạp thẻ · Không Pay-to-Win · Chơi Offline với Bot AI hoặc nối máy trực tiếp qua Phòng riêng như game LAN ngày xưa — và không một ai có thể đóng cửa game của bạn lần thứ 2.**
 
-## Vì sao chọn LANBoom?
+## LANBoom nâng cấp gì so với bản gốc?
 
-- **Trọn vẹn chất game gốc.** Mở sẵn **333 bản đồ** có hình thu nhỏ trong phòng chờ, **31 nhân vật**, đủ bộ vật phẩm, xe cưỡi, chế độ đặc biệt, đánh quái PvE, Quảng trường và tự vẽ map.
-- **Phòng riêng mở khóa 100%.** Nhân vật, trang phục, thú cưng và cả **Siêu thị trong game** đều mở sẵn miễn phí ngay từ ván đầu, không cần tạo tài khoản.
-- **Không cần server, không mở cổng modem.** Tạo phòng trên máy mình, gửi mã cho bạn bè là vào chơi qua LAN hoặc Internet.
-- **Không ai đóng cửa game được nữa.** Game và máy chủ chạy trên máy của chính bạn, không ai tắt được.
-- **Server của bạn, luật của bạn.** Tự dựng máy chủ cho hội nhóm, tự quyết cách tính tài khoản, tiến trình, cửa hàng và sự kiện.
-- **Nói tiếng của bạn.** Hơn 33.000 dòng chữ và hơn 1.400 ảnh giao diện được dịch, vẽ lại tỉ mỉ sang tiếng Việt và tiếng Anh, không dùng dịch máy. Chữ có dấu chuẩn, chat tiếng Việt thoải mái.
+- **🏠 Chơi trực tiếp qua Phòng riêng như game Offline / LAN ngày xưa *(Tính năng đặc biệt nhất)*:** Không cần máy chủ trung tâm, không cần đăng ký tài khoản, không cần mở cổng modem. Một người bấm **Mở phòng riêng** ngay trên máy mình, gửi mã phòng (hoặc tự quét mạng LAN) là hội bạn nối thẳng vào máy nhau chiến ngay qua **LAN hoặc Internet** — hỗ trợ cả **2 người chơi chung 1 bàn phím** trên cùng một PC đúng chất tiệm nét tuổi thơ.
+- **🤖 Bot AI thông minh — Chơi Offline mọi lúc, Bật/Tắt tùy ý:** Bản gốc vắng người là ngồi nhìn sảnh trống; LANBoom tích hợp **Bot AI 4 mức độ khó** (*Tập sự → Cao thủ*) biết né bom dây chuyền, phá thùng nhặt đồ, **chạm cứu đồng đội**, **đạp bóng địch** và xài Kim/Khiên như người thật. Chơi Offline một mình vẫn đủ bàn 8 người, leo hạng **Cao thủ Boom** và đánh **Giải đấu 8 đội**; khi chơi riêng với bạn bè thì Bot **mặc định tắt (`0` Bot)**, thích mới gọi bằng lệnh `!bot` hoặc bật trên Launcher.
+- **🔓 Mở khóa 100% — Không nạp thẻ, Không Pay-to-Win:** Hoàn toàn miễn phí, không tiền thật, không VIP đè chỉ số, không vòng quay hút máu. Trong **Phòng riêng**, toàn bộ nhân vật, trang phục, xe cưỡi, thú cưng và cả **Siêu thị trong game** đều **mở sẵn miễn phí 100%** ngay từ ván đầu — thắng thua thuần kỹ năng đặt bom.
+- **🖥️ Tự dựng Server riêng (BoomServer) nếu muốn quản lý như game gốc:** Muốn vận hành một thế giới Boom lâu dài cho hội nhóm, quán nét hay cộng đồng? **BoomServer** cho phép tự mở server riêng trên PC hoặc VPS (Windows / Linux / Docker) với tài khoản, lưu cấp độ / EXP / VÀNG, bảng xếp hạng & Siêu thị Web, Bang hội, Kết đôi và quyền GM — bạn tự quyết định mở khóa hết hay cày cuốc.
+- **🛡️ Không ai có thể đóng cửa game của bạn lần thứ 2:** Toàn bộ trò chơi, kết nối phòng riêng và phần mềm máy chủ đều nằm trọn trên máy của chính bạn. Không phụ thuộc bất kỳ máy chủ tổng nào — chừng nào bạn còn muốn chơi, game còn sống mãi.
+- **🌏 Tiếng Việt & Tiếng Anh chỉn chu, tải về là chơi:** Hơn **33.000 dòng chữ** và **1.400+ ảnh giao diện** được dịch, vẽ lại thủ công sang **Tiếng Việt** và **English** (giữ nguyên **한국어** gốc), chat tiếng Việt có dấu mượt mà. Bộ cài Windows không cần quyền Admin, gói Linux kèm sẵn Wine.
 
 ## Ảnh chụp trong game
 
 <table>
   <tr>
-    <td align="center" valign="top"><strong>Launcher</strong><br><img src="assets/screenshots/launcher-vi.jpg" width="420" alt="Launcher LANBoom ở mục Phòng riêng"></td>
+    <td align="center" valign="top"><strong>Launcher (Phòng riêng &amp; Bot AI)</strong><br><img src="assets/screenshots/launcher-vi.jpg" width="420" alt="Launcher LANBoom ở mục Phòng riêng"></td>
     <td align="center" valign="top"><strong>Đăng nhập</strong><br><img src="assets/screenshots/vi-login.jpg" width="420" alt="Màn hình đăng nhập LANBoom bằng tiếng Việt"></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><strong>Sảnh chờ</strong><br><img src="assets/screenshots/vi-lobby.jpg" width="420" alt="Sảnh chờ tiếng Việt đầy đủ các mục Tạo phòng, Cao thủ Boom, Nhà sáng tạo và Boom Pass"></td>
+    <td align="center" valign="top"><strong>Sảnh chờ</strong><br><img src="assets/screenshots/vi-lobby.jpg" width="420" alt="Sảnh chờ tiếng Việt đầy đủ Bắt đầu nhanh, Cao thủ Boom, Danh sách phòng và Nhà sáng tạo"></td>
     <td align="center" valign="top"><strong>Phòng chơi</strong><br><img src="assets/screenshots/vi-room.jpg" width="420" alt="Phòng chờ tiếng Việt hiển thị hình thu nhỏ bản đồ Forest07 và nút Chọn bản đồ"></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><strong>Siêu thị &amp; Trang trí</strong><br><img src="assets/screenshots/vi-shop.jpg" width="420" alt="Siêu thị trong game kèm thú cưng, Cửa hàng thời gian, Chợ Ma Thuật và Boom Pass"></td>
-    <td align="center" valign="top"><strong>Trong trận</strong><br><img src="assets/screenshots/vi-arena.jpg" width="420" alt="Hai người chơi đang thi đấu với giao diện tiếng Việt"></td>
+    <td align="center" valign="top"><strong>Siêu thị &amp; Trang trí (Miễn phí)</strong><br><img src="assets/screenshots/vi-shop.jpg" width="420" alt="Siêu thị trong game kèm thú cưng, Cửa hàng thời gian, Chợ Ma Thuật và Boom Pass"></td>
+    <td align="center" valign="top"><strong>Trong trận</strong><br><img src="assets/screenshots/vi-arena.jpg" width="420" alt="Thi đấu đặt bom nước với giao diện tiếng Việt"></td>
   </tr>
 </table>
 
-## Tính năng
+## Điểm mới độc quyền & Kho tính năng bản gốc
 
 ✅ Đã có · 🚧 Sắp ra mắt
 
 | | Tính năng | Chi tiết |
 |---|---|---|
-| ✅ | **Kho bản đồ & Trận thường** | Mở sẵn **333** bản đồ có hình thu nhỏ trong phòng chờ, gồm đủ **214** map trận thường (băng chuyền, đường ray mỏ, map có kịch bản và map đại chiến 19×17) |
-| ✅ | **Nhân vật, Item & Phương tiện** | **31** nhân vật đúng chỉ số gốc; đủ bộ item kinh điển (Kim, Khiên, Cảm Biến, Giày, Găng, Bom điều khiển, Mũi khoan, Phi tiêu…); **5** xe cưỡi và **22** loại tàu |
-| ✅ | **Chế độ đặc biệt** | **18** chế độ trên **122** map (Tô màu, Bóng chày, Zombie, Đua kart, Siêu chiến binh, Popcade, Bắt thủ lĩnh…) cùng biến thể luật như Ném tuyết, Hồi sinh, Bom hẹn giờ, Nhím |
-| ✅ | **Phiêu lưu PvE & Đấu với máy** | Đánh Quái vật phối hợp hoặc chơi một mình, hạ Trùm (Boss), vượt chuỗi nhiều màn liên tiếp, Đấu với máy theo cấp sao, Hướng dẫn tân thủ và kênh **Tìm điểm khác** có máy xu |
-| ✅ | **Phòng chơi & Quyền chủ phòng** | Đấu đội hoặc đấu tự do tới **8 phe**, tối đa **8 người mỗi phòng**; chọn Map ngẫu nhiên, phòng Không item, khóa ô, mật khẩu phòng, nhường chủ phòng, đuổi/bỏ phiếu đuổi và bắt đầu 1 người |
-| ✅ | **Map tự tạo (Nhà sáng tạo)** | Tự vẽ bản đồ riêng ngay trong game, lưu vào máy, chia sẻ và mở phòng rủ bạn bè vào chơi |
-| ✅ | **Siêu thị, Trang cá nhân & Quà tặng** | Mua sắm và mặc đồ trực tiếp trong game (hoặc trên web của server): Trang cá nhân, Túi đồ, Kho tạm, giỏ hàng, trang trí avatar/nhân vật/bóng nước/cấp độ/ID, danh hiệu, Tặng quà và nhập Phiếu đổi quà |
-| ✅ | **Thú cưng** | Dẫn thú cưng theo ở phòng chờ, trong trận và Quảng trường; cho ăn tăng độ thân thiết, mở niêm phong và nâng cấp |
-| ✅ | **Quảng trường & Câu cá** | Đi dạo Quảng trường chung, ghé khu Quần áo, Trang sức, Thú cưng, Quán cà phê, trò chuyện trực tiếp và Câu cá bên hồ |
-| ✅ | **Cộng đồng, Bang hội & Cặp đôi** | Messenger kết bạn, Thì thầm hai chiều, Hộp thư, Loa phát thanh, cửa sổ Bang hội (lập bang, duyệt đơn, thông báo, bảng tin, huy hiệu), Kết đôi có nhẫn đôi cùng trang xếp hạng web |
-| ✅ | **Nhiệm vụ, Vé mùa & Sự kiện** | Nhiệm vụ tân thủ và sự kiện, **Boom Pass (CA Pass)**, Điểm danh 7 ngày, **Cửa hàng thời gian**, **Chợ Ma Thuật** (Tách, Chế tạo, Ghép đồ), Thẻ May Mắn cùng quà lên cấp và vé ưu đãi theo server |
-| ✅ | **Phòng riêng (LAN / Internet)** | Vào bằng mã phòng, mã LAN trực tiếp theo IP hoặc quét danh sách LAN. Không cần tài khoản, mở sẵn Siêu thị và đồ trang trí miễn phí, hai người chơi chung được một máy |
-| ✅ | **Launcher & Bộ cài sạch** | Bộ cài đồ họa Windows không cần quyền quản trị (có tùy chọn cài kèm BoomServer), gói Linux tự chứa kèm sẵn Wine, tự quét LAN, hỗ trợ mở Tường lửa và nút **Kiểm tra & sửa file** |
-| ✅ | **Tự dựng & Quản trị Server** | **BoomServer** cho Windows và Linux (Docker hoặc systemd), đã thử **50 người, 8 phòng** cùng lúc; có khay hệ thống, sao lưu/khôi phục một chạm, tạo mã mời S1, lệnh GM và nhật ký quản trị |
-| ✅ | **Tài khoản, Bảo mật & Ngôn ngữ** | Tài khoản theo server kèm mã khôi phục, đổi mật khẩu và **Mật khẩu cấp 2** trong game; lưu cấp độ, EXP, VÀNG. Đầy đủ **Tiếng Việt, English, 한국어** và chat tiếng Việt có dấu |
-| ✅ | **Bot AI thông minh (Bật/Tắt 3 tầng)** | **4** mức độ khó (Tập sự → Cao thủ) biết né bom dây chuyền, phá thùng nhặt đồ, cứu đồng đội và đạp bóng địch. Mặc định tắt khi lập bàn bạn bè; tùy ý bật/tắt trên Launcher, bằng lệnh `!bot` + Đuổi chuột phải trong phòng chờ hoặc theo cấu hình Server |
-| ✅ | **Ghép trận nhanh, Đấu hạng & Giải đấu** | **Bắt đầu nhanh**, Đấu hạng **Cao thủ Boom (CA Jjang)**, **Weekly Ladder** lưu điểm ELO/cấp hạng thật và **Giải đấu chia nhánh 8 đội** — ưu tiên ghép người thật, hỗ trợ tùy chọn tự bù Bot theo bậc hạng khi chơi Offline hoặc server ít người |
-| 🚧 | **Phụ bản RPG, Đấu loạn 12 người & Gộp hạn** | Chế độ **CA Hero** có kỹ năng và trang bị riêng, sự kiện **Đấu loạn 12 người**, một số sự kiện theo lịch cũ và tính năng gộp đồ có thời hạn để kéo dài hạn dùng |
+| ✅ | **Phòng riêng nối máy trực tiếp *(Mới)*** | Tạo phòng ngay trên máy cá nhân, vào bằng mã phòng, mã IP LAN trực tiếp hoặc tự quét mạng LAN. Không cần tài khoản, **mở khóa 100%** Siêu thị & đồ trang trí, hỗ trợ 2 người chung 1 máy |
+| ✅ | **Bot AI thông minh Offline *(Mới)*** | **4** mức độ khó (Tập sự → Cao thủ) biết né bom dây chuyền, phá thùng nhặt đồ, cứu đồng đội và đạp bóng địch. Mặc định tắt (`0` Bot) ở bàn bạn bè; bật/tắt 3 tầng trên Launcher, lệnh `!bot` + Đuổi chuột phải hoặc cấu hình Server |
+| ✅ | **Đấu hạng & Giải đấu Offline/Online** | **Bắt đầu nhanh**, Đấu hạng **Cao thủ Boom (CA Jjang)**, **Weekly Ladder** lưu ELO/bậc hạng thật và **Giải đấu chia nhánh 8 đội** — ưu tiên ghép người thật, tùy chọn tự bù Bot theo bậc hạng khi chơi một mình hoặc ít người |
+| ✅ | **Tự dựng & Quản trị Server *(Mới)*** | **BoomServer** cho Windows & Linux (Docker/systemd), chịu tải **50 người, 8 phòng** đồng thời; khay hệ thống, sao lưu/khôi phục 1 chạm, mã mời S1, Web Admin / lệnh GM và nhật ký kiểm toán |
+| ✅ | **Kho 333 bản đồ & Trận thường** | Mở sẵn **333** bản đồ có minimap trong phòng chờ, gồm trọn bộ **214** map trận thường (băng chuyền, đường ray mỏ, map kịch bản động và đại chiến 19×17) |
+| ✅ | **31 Nhân vật, Item & Phương tiện** | **31** nhân vật chuẩn chỉ số gốc; đủ bộ item kinh điển (Kim, Khiên, Cảm Biến, Giày, Găng, Bom điều khiển, Mũi khoan, Phi tiêu…); **5** xe cưỡi và **22** loại tàu |
+| ✅ | **18 Chế độ đặc biệt & PvE đánh Trùm** | **18** chế độ trên **122** map (Tô màu, Bóng chày, Zombie, Đua kart, Siêu chiến binh, Popcade, Bắt thủ lĩnh…), biến thể Ném tuyết / Hồi sinh / Nhím, Săn quái & Boss hợp sức hoặc solo, và kênh **Tìm điểm khác** |
+| ✅ | **Phòng chơi 8 người & Tự vẽ Map** | Đấu đội hoặc tự do tới **8 phe / 8 người**, Random Map, phòng Không item, khóa ô, mật khẩu, nhường chủ phòng, bỏ phiếu đuổi, bắt đầu 1 người và **Nhà sáng tạo** tự vẽ bản đồ ngay trong game |
+| ✅ | **Siêu thị, Thú cưng, Quảng trường & Bang hội** | Mua mặc đồ trực tiếp trong game & trên Web, Túi đồ, Kho tạm, Tặng quà, Coupon, **Thú cưng** nâng cấp, dạo **Quảng trường & Câu cá**, Messenger, Thì thầm, Loa, **Bang hội** và **Kết đôi** nhẫn đôi |
+| ✅ | **Nhiệm vụ, Boom Pass & Sự kiện** | Nhiệm vụ tân thủ/sự kiện, **Boom Pass**, Điểm danh 7 ngày, **Cửa hàng thời gian**, **Chợ Ma Thuật** (Tách, Chế tạo, Ghép đồ), Thẻ May Mắn và quà lên cấp |
+| ✅ | **Bộ cài sạch, Bảo mật & 3 Ngôn ngữ** | Bộ cài Windows không cần Admin (tùy chọn cài kèm BoomServer), gói Linux kèm sẵn Wine, sửa file 1 chạm, tài khoản có mã khôi phục & Mật khẩu cấp 2, đầy đủ **Tiếng Việt · English · 한국어** |
+| 🚧 | **Phụ bản RPG, Đấu loạn 12 người & Gộp hạn** | Chế độ **CA Hero** có kỹ năng/trang bị RPG riêng, sự kiện **Đấu loạn 12 người**, một số minigame mùa cũ và tính năng gộp đồ có thời hạn |
 
-## Hai cách chơi
+## Hai cách chơi linh hoạt
 
-| | 🏠 Phòng riêng | 🖥️ Server |
+| | 🏠 Phòng riêng (Như game Offline / LAN xưa) | 🖥️ Server riêng (Quản lý như game gốc) |
 |---|---|---|
-| **Ai làm chủ?** | Một người bạn tạo phòng trong launcher | Hội nhóm chạy BoomServer trên PC hoặc VPS |
-| **Tài khoản** | Không cần, chỉ cần đặt tên | Mỗi server một tài khoản |
-| **Item, trang phục, nhân vật** | **Mở khóa 100%** (có sẵn cả Siêu thị & Thú cưng trong game) | Do chủ server thiết lập |
-| **Tiến trình** | Không lưu | Server lưu lại |
-| **Kết nối** | Mã phòng qua LAN hoặc Internet | Mã mời S1, tự chuyển qua relay khi không nối thẳng được |
+| **Dành cho ai?** | Chơi một mình với Bot AI hoặc rủ nhóm bạn vào bắn liền | Hội nhóm, cộng đồng muốn cày cấp, lập Bang, đua Top lâu dài |
+| **Ai làm chủ?** | Bất kỳ ai bấm **Mở phòng riêng** trên Launcher | Chủ server chạy **BoomServer** trên PC hoặc VPS |
+| **Tài khoản & Tiến trình** | Không cần tài khoản, vào chơi ngay (không lưu cày cuốc) | Tài khoản riêng từng server, lưu cấp độ, EXP, VÀNG, đồ đạc & ELO |
+| **Nhân vật, Siêu thị, Đồ trang trí** | **Mở khóa miễn phí 100%** ngay lập tức | Chủ server toàn quyền chỉnh (mở sẵn 100% hoặc cày VÀNG mua) |
+| **Kết nối** | Mã phòng qua LAN / Internet hoặc quét LAN trực tiếp | Mã mời `S1-...`, tự động chuyển relay nếu mạng chặn kết nối thẳng |
 
-**Tự dựng server?** Bạn là chủ server và có toàn quyền: cho người chơi mở khóa hết từ đầu hay phải
-cày mới có, cửa hàng mở gì và server lưu những gì, đều do bạn quyết định.
+## Bắt đầu chơi trong 1 phút
 
-## Bắt đầu chơi
+1. **Tải gói cài đặt** tại [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases): **LANBoom-Windows-Setup.zip** (Windows), **LANBoom-Linux.tar.gz** (Linux, đã kèm sẵn Wine), hoặc **BoomServer-Linux.tar.gz** (dành cho VPS/Linux chạy Server S1 riêng).
+2. **Giải nén và mở ngay:** Trên Windows chạy `LANBoom-Setup.exe` (không đòi quyền Admin, có ô tích cài kèm **BoomServer** nếu muốn tự mở server). Trên Linux mở thẳng `LANBoom`. Chọn ngôn ngữ ngay trên trình cài hoặc Launcher.
+3. **Vào chiến:**
+   - **Chơi Offline / Phòng riêng cùng bạn bè:** Nhập tên nhân vật, tùy chọn bật/tắt **Bot AI**, bấm **Mở phòng riêng** (gửi mã phòng hoặc **Chép mã LAN (IP)** cho bạn bè).
+   - **Chơi trên Server cộng đồng:** Dán mã mời `S1-...`, tạo tài khoản rồi bấm **CHƠI**.
 
-1. **Tải** đúng gói trên trang [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases): **LANBoom-Windows-Setup.zip** cho Windows, **LANBoom-Linux.tar.gz** cho Linux (người tự mở Server S1 trên Linux/VPS tải thêm **BoomServer-Linux.tar.gz**).
-2. **Giải nén cả gói và mở.** Trên Windows, chạy `LANBoom-Setup.exe` để cài sạch không cần quyền quản trị (có thể tích thêm **BoomServer** ngay trong trình cài nếu muốn tự mở Server S1 trên Windows). Trên Linux, mở thẳng `LANBoom` trong thư mục vừa giải nén; đã kèm sẵn Wine. Chọn ngôn ngữ ngay trong trình cài hoặc launcher.
-3. **Chọn cách chơi:**
-   - **Phòng riêng:** nhập tên, bấm **Mở phòng riêng** rồi gửi mã cho bạn bè. Khi cùng mạng, bấm **Chép mã LAN (IP)** để gửi lời mời trực tiếp.
-   - **Server:** dán mã mời S1, tạo tài khoản rồi bấm **CHƠI**.
+Xem chi tiết cách chơi và hướng dẫn *Tự dựng Server (S1)* trên Windows / Linux / Docker tại [hướng dẫn người chơi](docs/player/guide.vi.md).
 
-Hướng dẫn chi tiết có trong [hướng dẫn người chơi](docs/player/guide.vi.md). Chủ server xem phần cài đặt cho Windows và Linux
-trong cùng hướng dẫn, mục *Tự dựng Server (S1)*.
+**Cấu hình:** Windows 10/11 hoặc Linux x86-64 (có Python 3 và X11/XWayland; gói Linux đã tích hợp sẵn Wine).
 
-**Cấu hình:** Windows 10 hoặc 11, hoặc máy Linux x86-64 có Python 3 và giao diện X11 hoặc XWayland. Gói Linux đã kèm Wine. BoomServer chạy trên Windows hoặc Linux, Linux dùng được cả Docker.
+## Hỏi đáp nhanh
 
-## Hỏi đáp
-
-**Có thật là miễn phí không?**
-Thật. LANBoom là dự án cộng đồng miễn phí. Trong game không có gì bán bằng tiền thật.
-
-**Có giống bản Hàn ngày xưa không?**
-Có. LANBoom dựng từ bản client Hàn cuối cùng trước khi đóng cửa. Map, item, nhân vật và luật chơi giữ đúng bản gốc.
-
-**Có phải mở cổng modem không?**
-Không. Phòng riêng và server S1 tự kết nối, và tự chuyển qua relay khi cần.
-
-**Dữ liệu có bị mất không?**
-Phòng riêng không lưu tiến trình. Trên server, chủ server giữ dữ liệu, và BoomServer có sẵn chức năng sao lưu.
-
-**Dấu 🚧 nghĩa là gì?**
-Tính năng có trong bản gốc và đang tiếp tục được hoàn thiện cho các bản cập nhật tới của LANBoom.
+- **Có thật sự miễn phí 100% và không nạp thẻ không?** Thật 100%. LANBoom là dự án phi lợi nhuận của cộng đồng — không thu phí, không nạp thẻ, không bán bất kỳ vật phẩm nào bằng tiền thật.
+- **Không có Internet hoặc chỉ có 1 mình có chơi được không?** Chơi thoải mái! Bạn mở **Phòng riêng** ngay trên máy mình, gọi **Bot AI** (hoặc đánh Quái/Trùm PvE, Cao thủ Boom, Giải đấu với Bot) hoàn toàn độc lập.
+- **Có phải mở cổng modem (port forwarding) hay cài VPN ảo không?** Không cần. Phòng riêng và BoomServer tự kết nối xuyên NAT và tự chuyển qua relay khi cần, vào mạng chung thì quét LAN thấy nhau ngay.
+- **Lỡ sau này dự án ngừng cập nhật thì game có chết nữa không?** Không bao giờ. Bộ cài và **BoomServer** nằm trên ổ cứng của bạn — không một ai có thể tắt máy chủ hay đóng cửa game của bạn lần thứ 2.
 
 ## Cộng đồng
 
 - 💬 Discord: [Tham gia Discord LANBoom](https://discord.gg/ag2eEsryNe)
-- 📦 Bản tải về: [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases)
-- 🐛 Báo lỗi và góp ý: [GitHub Issues](https://github.com/aquaplatinumberlitz/boom-kr-server/issues)
-- 🛠️ Nhà phát triển: xem [tài liệu kỹ thuật](docs/DEVELOPMENT.md)
+- 📦 Tải game: [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases)
+- 🐛 Báo lỗi & Góp ý: [GitHub Issues](https://github.com/aquaplatinumberlitz/boom-kr-server/issues)
+- 🛠️ Nhà phát triển: [Tài liệu kỹ thuật](docs/DEVELOPMENT.md)
