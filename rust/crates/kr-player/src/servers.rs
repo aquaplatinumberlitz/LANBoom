@@ -100,8 +100,25 @@ impl Bridge {
         &self.session.name
     }
 
-    pub async fn open(state: &Path, invite: &Invite) -> io::Result<Arc<Self>> {
-        Self::dial(state, invite, Network::Public, None).await
+    pub async fn open_with_hint(
+        state: &Path,
+        invite: &Invite,
+        mut hint: Option<SocketAddr>,
+    ) -> io::Result<Arc<Self>> {
+        if hint.is_none()
+            && let Some(sv) = invite.server_short()
+            && let Ok(discovery) = kr_p2p::room::Discovery::new()
+            && let Ok(Some((_, lan_hint))) = discovery
+                .find_server(&sv, std::time::Duration::from_millis(800))
+                .await
+        {
+            hint = lan_hint;
+        }
+        match Self::dial(state, invite, Network::Public, hint).await {
+            Ok(bridge) => Ok(bridge),
+            Err(_) if hint.is_some() => Self::dial(state, invite, Network::Local, hint).await,
+            Err(err) => Err(err),
+        }
     }
 
     async fn dial(

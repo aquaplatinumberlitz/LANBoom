@@ -1071,8 +1071,16 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(s1_cfg['bot_mode'], 'full')
         self.assertEqual(s1_cfg['initial_bots'], 0)
         self.assertEqual(s1_cfg['bot_difficulty'], 'normal')
-        self.assertGreaterEqual(s1_cfg['authenticated_relay']['max_peers'], 32)
-        self.assertGreaterEqual(s1_cfg['authenticated_relay']['route_capacity'], 256)
+        self.assertGreaterEqual(s1_cfg['authenticated_relay']['max_peers'], 96)
+        self.assertGreaterEqual(s1_cfg['authenticated_relay']['route_capacity'], 1024)
+        s1_tls = s1_cfg['diagnostic_two_lobby']['account_admission']['prelogin_tls']
+        self.assertGreaterEqual(s1_tls['max_connections'], 64)
+        self.assertEqual(s1_tls['max_per_ip'], s1_tls['max_connections'])
+        self.assertEqual(s1_tls['admissions_per_ip_per_minute'], 120)
+        self.assertEqual(
+            s1_cfg['diagnostic_two_lobby']['account_admission']['public_launcher']['max_connections'],
+            64,
+        )
 
         # S1 explicit overrides: room-only / off / custom difficulty & initial bots.
         s1_room_state = self.root / 'bot-s1-room-only'
@@ -1095,8 +1103,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(s1_off_cfg['bot_mode'], 'off')
         self.assertEqual(s1_off_cfg['initial_bots'], 0)
         self.assertEqual(s1_off_cfg['bot_difficulty'], 'normal')
-        self.assertEqual(s1_off_cfg['authenticated_relay']['max_peers'], 8)
-        self.assertEqual(s1_off_cfg['authenticated_relay']['route_capacity'], 16)
+        self.assertEqual(s1_off_cfg['authenticated_relay']['max_peers'], 96)
+        self.assertEqual(s1_off_cfg['authenticated_relay']['route_capacity'], 1024)
 
         # Friends (O1) prepare defaults to full / 0 / normal and accepts overrides.
         friends_out = self.root / 'bot-friends-pkg'

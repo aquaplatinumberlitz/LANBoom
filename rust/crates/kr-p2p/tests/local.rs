@@ -23,16 +23,25 @@ fn code_kinds_version_and_pins() {
             tls_sha256: pin
         }
     );
-    for (invite, prefix) in [(room, "O1-1-"), (server, "S1-1-")] {
+    for (invite, prefix, versioned) in [
+        (room, "PR-", false),
+        (Invite::room_legacy(node), "O1-1-", true),
+        (server, "S1-1-", true),
+    ] {
         let text = invite.to_string();
-        assert!(text.starts_with(prefix));
+        assert!(
+            text.starts_with(prefix),
+            "{text} did not start with {prefix}"
+        );
         assert_eq!(text.parse::<Invite>(), Ok(invite.clone()));
         assert!(invite.matches_node(node));
         assert!(!invite.matches_node(other));
-        assert_eq!(
-            text.replacen("-1-", "-2-", 1).parse::<Invite>(),
-            Err(CodeError::Version(2))
-        );
+        if versioned {
+            assert_eq!(
+                text.replacen("-1-", "-2-", 1).parse::<Invite>(),
+                Err(CodeError::Version(2))
+            );
+        }
     }
     let room = "O1-1-00ll-Iioo-k7m2-4qx8".parse::<Invite>().unwrap();
     assert_eq!(room.to_string(), "O1-1-0011-1100-K7M2-4QX8");

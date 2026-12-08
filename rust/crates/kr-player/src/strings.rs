@@ -55,7 +55,7 @@ strings! {
     FriendsHost => "Mở phòng riêng", "Host room", "방 만들기";
     FriendsJoin => "Vào phòng", "Join room", "방 참가";
     FriendsCode => "Mã phòng", "Room code", "방 코드";
-    FriendsCopyDirect => "Chép mã LAN (IP)", "Copy LAN IP code", "LAN 직접 코드 복사";
+    FriendsCopyDirect => "Chép mã LAN", "Copy LAN code", "LAN 코드 복사";
     FriendsCodeBad => "Mã phòng không hợp lệ.", "The room code is invalid.", "방 코드가 올바르지 않습니다.";
     FriendsFind => "Quét lại", "Scan again", "LAN 방 찾기";
     FriendsSearching => "Đang tìm phòng LAN…", "Searching for LAN rooms…", "LAN 방을 찾는 중…";
@@ -65,7 +65,7 @@ strings! {
     FriendsClosed => "Phòng đã đóng hoặc mất kết nối với chủ phòng.", "The room closed or the host disconnected.", "방이 닫혔거나 방장과의 연결이 끊겼습니다.";
     FriendsHostBad => "Không mở được phòng. Hãy thử lại.", "Couldn't start the local server.", "로컬 서버를 시작하지 못했습니다.";
     FriendsNoHost => "Gói này chưa có phần mở phòng riêng.", "This package has no local server.", "이 패키지에 로컬 서버가 없습니다.";
-    ServerInvite => "Mã mời Server (S1-…)", "Server invite", "서버 초대 코드";
+    ServerInvite => "Mã mời Server (SV-… / S1-…)", "Server invite (SV-… / S1-…)", "서버 초대 코드 (SV-… / S1-…)";
     ConnectionGuide => "Lỗi kết nối?", "Connection help", "연결 도움말";
     VersionGuide => "Phiên bản & file game", "Version & files", "버전 및 파일";
     Play => "CHƠI", "PLAY", "게임 시작";
@@ -159,4 +159,9 @@ strings! {
     BotDiffNormal => "Thường", "Normal", "보통";
     BotDiffHard => "Khó", "Hard", "어려움";
     BotDiffPro => "Cao thủ", "Pro", "고수";
+    PasteJoin => "Dán & Vào ngay", "Paste & Join", "붙여넣고 참가";
+    PasteEmpty => "Clipboard chưa có mã mời hợp lệ.", "No valid invite code in clipboard.", "클립보드에 유효한 초대 코드가 없습니다.";
+    ShowInvite => "Hiện mã", "Show", "표시";
+    HideInvite => "Ẩn mã", "Hide", "숨기기";
+    InvitePillPrefix => "Mã", "Code", "코드";
 }

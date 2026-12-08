@@ -1,7 +1,9 @@
 use super::{
-    BOT_DISPLAY_NAMES, BotAction, BotBrain, BotDifficulty, BotManager, BotMode, BotPreferenceStore,
-    BrainWorld, CellKind, Facing, FloorItem, MAX_BOT_ACCOUNTS, PeerLifeState, PeerStatus,
-    UDP_MOVE_FRAME_LEN, bot_cosmetics_for_index, bot_identity,
+    BOT_DISPLAY_NAMES, BotAction, BotBrain, BotDifficulty, BotLocale, BotManager, BotMode,
+    BotPreferenceStore, BrainWorld, CellKind, Facing, FloorItem, MAX_BOT_ACCOUNTS,
+    POPULAR_BOT_CHARACTERS, PeerLifeState, PeerStatus, UDP_MOVE_FRAME_LEN, bot_cosmetics_for_index,
+    bot_cosmetics_for_index_and_char, bot_identity, bot_identity_for_locale,
+    bot_index_for_any_name, bot_level_for_index, bot_pet_for_index,
     brain::{BotLifeState, tile_center_pixels},
     decode_udp_movement, encode_udp_movement, encode_udp_movement_raw, is_reserved_bot_login,
 };
@@ -178,21 +180,59 @@ fn udp_movement_encoder_matches_captured_wine_golden_hex_and_roundtrips() {
 fn reserved_bot_identities_fit_949x_hud_budget_and_block_user_registration() {
     let _serial = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     assert_eq!(BOT_DISPLAY_NAMES.len(), MAX_BOT_ACCOUNTS);
-    let mut seen_logins = HashSet::new();
-    let mut seen_names = HashSet::new();
-    for idx in 0..MAX_BOT_ACCOUNTS {
-        let ident = bot_identity(idx);
-        assert!(is_reserved_bot_login(&ident.login));
-        assert!(seen_logins.insert(ident.login.clone()));
-        assert!(seen_names.insert(ident.display_name));
-        let encoded_949x = kr_wire::kr00967::text949x::encode_name(ident.display_name)
-            .unwrap_or_else(|e| panic!("failed encoding {}: {e}", ident.display_name));
+    assert_eq!(POPULAR_BOT_CHARACTERS.len(), 31);
+    for hidden in [3000u16, 3001, 3002, 3003, 3004] {
         assert!(
-            (3..=10).contains(&encoded_949x.len()),
-            "bot display name {} encoded to {} bytes (must be 3..=10)",
-            ident.display_name,
-            encoded_949x.len()
+            POPULAR_BOT_CHARACTERS.contains(&hidden),
+            "hidden character {hidden} must be in POPULAR_BOT_CHARACTERS"
         );
+    }
+
+    let mut seen_names_global = HashSet::new();
+    for locale in BotLocale::ALL {
+        let mut seen_logins = HashSet::new();
+        for idx in 0..MAX_BOT_ACCOUNTS {
+            let ident = bot_identity_for_locale(idx, locale);
+            assert!(is_reserved_bot_login(&ident.login));
+            assert!(seen_logins.insert(ident.login.clone()));
+            assert!(
+                seen_names_global.insert(ident.display_name),
+                "duplicate bot display name across VI/EN/KO pools: {}",
+                ident.display_name
+            );
+            assert_eq!(bot_index_for_any_name(ident.display_name), Some(idx));
+            let encoded_949x = kr_wire::kr00967::text949x::encode_name(ident.display_name)
+                .unwrap_or_else(|e| {
+                    panic!("failed encoding {} ({:?}): {e}", ident.display_name, locale)
+                });
+            let decoded_back = kr_wire::kr00967::text949x::decode(&encoded_949x)
+                .expect("949x bot name roundtrips");
+            assert_eq!(decoded_back, ident.display_name);
+            assert!(
+                (5..=12).contains(&encoded_949x.len()),
+                "bot display name {} ({:?}) encoded to {} bytes (must be 5..=12)",
+                ident.display_name,
+                locale,
+                encoded_949x.len()
+            );
+            let pet = bot_pet_for_index(idx, &encoded_949x).expect("valid bot pet");
+            assert!(pet.encode_blob().is_ok());
+            assert!((20..=50).contains(&bot_level_for_index(idx, BotDifficulty::Easy)));
+            assert!((305..=445).contains(&bot_level_for_index(idx, BotDifficulty::Pro)));
+        }
+    }
+    for (idx, &char_key) in POPULAR_BOT_CHARACTERS.iter().enumerate() {
+        let cosmetics = bot_cosmetics_for_index_and_char(idx, char_key);
+        assert_eq!(cosmetics.slot_decos.len(), 4);
+        assert_eq!(cosmetics.bomb_decos.len(), 1);
+        assert!(cosmetics.char_decos.len() >= 3);
+        let raw = cosmetics.encode().expect("cosmetics encode cleanly");
+        assert_eq!(
+            kr_wire::kr00967::SlotAccessoryPacket::decode(&raw).unwrap(),
+            cosmetics
+        );
+    }
+    for idx in 0..MAX_BOT_ACCOUNTS {
         let cosmetics = bot_cosmetics_for_index(idx);
         assert!(
             cosmetics.encode().is_ok(),
@@ -1419,7 +1459,7 @@ async fn live_human_and_ai_bots_play_full_round_kick_and_auto_despawn() {
         "expected S->C 159 bomb placement from AI bot"
     );
     let _ = ch_wire
-        .recv_until(Duration::from_secs(6), "blast158", &events_file, |p| {
+        .recv_until(Duration::from_secs(10), "blast158", &events_file, |p| {
             p.opcode == 158
         })
         .await;

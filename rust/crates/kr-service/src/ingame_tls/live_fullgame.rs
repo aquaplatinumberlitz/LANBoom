@@ -47,7 +47,7 @@ use tokio::sync::{mpsc, oneshot};
 const FEATURE_BODY: usize = 4096;
 const MAP_BODY: usize = 65_536;
 const CONNECTION_FRAMES: usize = 4096;
-const DELIVERY_LIMIT: usize = 128;
+const DELIVERY_LIMIT: usize = 1024;
 
 fn denied() -> io::Error {
     io::Error::other("native full-game request denied")
@@ -627,13 +627,23 @@ impl LiveFullGameHub {
             return Ok(None);
         }
         let claim = claim.ok_or_else(denied)?;
+        owner.inspect().await.map_err(Driver::authority_error)?;
         let route_hub = Arc::downgrade(self);
         self.blocking(move |hub| {
             let mut social = hub.social()?;
             let mut store = hub.store()?;
             let player = owner.player().player_id;
-            if social.primary.contains_key(&player) {
-                return Err(denied());
+            let conn_id = owner.connection();
+            if let Some(&(old_session, ref old_box)) = social.primary.get(&player) {
+                if old_box.connection == conn_id {
+                    return Err(denied());
+                }
+                social.primary.remove(&player);
+                social.square.remove(&player);
+                social.plaza_visits.remove(&player);
+                if let Ok(packets) = social.bridge.disconnect_session(old_session) {
+                    social.deliver(packets);
+                }
             }
             let token = Arc::new(owner.item_use_token().map_err(Driver::authority_error)?);
             let now = utc()?;
@@ -641,7 +651,7 @@ impl LiveFullGameHub {
                 .bridge
                 .register_session(&mut store, player, token, ChocoChatPresence::default(), now)
                 .map_err(|_| denied())?;
-            let (sender, receiver) = mailbox();
+            let (sender, receiver) = mailbox(conn_id);
             social.primary.insert(player, (session, sender));
             if store
                 .social_couple_for_player(player, now)
@@ -1027,7 +1037,7 @@ impl LiveFullGameHub {
                 .bridge
                 .plaza_stage_ready(&mut store, session, utc()?)
                 .map_err(|_| denied())?;
-            let (sender, receiver) = mailbox();
+            let (sender, receiver) = mailbox(owner.connection());
             social.square.insert(player, (id, sender));
             let route = Route {
                 hub: route_hub,
@@ -1388,6 +1398,7 @@ impl Social {
 // The queue has one producer under the social lock and one consumer. Closing
 // a saturated route avoids an unbounded backlog or silently missing deltas.
 struct Mailbox {
+    connection: u64,
     sender: Option<mpsc::UnboundedSender<C4Delivery>>,
     pending: Arc<AtomicUsize>,
 }
@@ -1395,11 +1406,12 @@ struct Receiver {
     rx: mpsc::UnboundedReceiver<C4Delivery>,
     pending: Arc<AtomicUsize>,
 }
-fn mailbox() -> (Mailbox, Receiver) {
+fn mailbox(connection: u64) -> (Mailbox, Receiver) {
     let (sender, rx) = mpsc::unbounded_channel();
     let pending = Arc::new(AtomicUsize::new(0));
     (
         Mailbox {
+            connection,
             sender: Some(sender),
             pending: pending.clone(),
         },
@@ -2001,7 +2013,13 @@ impl ConnectionLive {
                                         &cat.fxstock_checksums(),
                                     )?
                                 } else {
-                                    super::catalog_ready_f4_shop20_payload(remain_lucci)?
+                                    let loc = super::fallback_shop_locale(resources);
+                                    super::catalog_ready_f4_shop20_payload_with(
+                                        remain_lucci,
+                                        0,
+                                        wire::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+                                        loc.fxstock_checksums(),
+                                    )?
                                 }
                             } else {
                                 super::minimal_f4_shop20_payload(remain_lucci)?
@@ -2220,9 +2238,9 @@ async fn handle_square_shop_catalog(
     opcode: u32,
 ) -> io::Result<()> {
     use wire::f4_shop_mypage::{
-        DEFAULT_KR00967_SHOP_CATEGORIES, SHOP_CATEGORIES_S2C_OPCODE, SHOP_PACKAGEMAP_S2C_OPCODE,
-        SHOP_PRODUCT_S2C_OPCODE, SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
-        encode_empty_shop_packagemap_65, encode_empty_shop_product_406, encode_empty_shop_stock_64,
+        SHOP_CATEGORIES_S2C_OPCODE, SHOP_PACKAGEMAP_S2C_OPCODE, SHOP_PRODUCT_S2C_OPCODE,
+        SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE, encode_empty_shop_packagemap_65,
+        encode_empty_shop_product_406, encode_empty_shop_stock_64,
         encode_empty_shop_stringtable_231, encode_shop_categories_675, encode_shop_packagemap_65,
         encode_shop_product_406, encode_shop_stock_part_64, encode_shop_stringtable_231,
     };
@@ -2290,7 +2308,9 @@ async fn handle_square_shop_catalog(
             .await?;
             let cat_payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
                 Some(wire) => wire.to_vec(),
-                None => encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?,
+                None => encode_shop_categories_675(
+                    super::fallback_shop_locale(resources).shop_categories(),
+                )?,
             };
             square_write(
                 owner,
@@ -2316,7 +2336,9 @@ async fn handle_square_shop_catalog(
         505 | 746 => {
             let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
                 Some(wire) => wire.to_vec(),
-                None => encode_shop_categories_675(DEFAULT_KR00967_SHOP_CATEGORIES)?,
+                None => encode_shop_categories_675(
+                    super::fallback_shop_locale(resources).shop_categories(),
+                )?,
             };
             square_write(
                 owner,

@@ -78,13 +78,32 @@ impl Player {
                 .name
                 .as_deref()
                 .unwrap_or_else(|| self.t(Copy::BundleServer));
-            let mut label = column![
+            let title_line: Element<'_, Message> = if let Some(inv) = &entry.invite {
+                row![
+                    text(name)
+                        .size(14)
+                        .font(look::BOLD)
+                        .wrapping(iced::widget::text::Wrapping::WordOrGlyph),
+                    text(format!(
+                        "• {}: {}",
+                        self.t(Copy::InvitePillPrefix),
+                        inv.masked_pill()
+                    ))
+                    .size(12)
+                    .font(Font::MONOSPACE)
+                    .color(look::MUTED),
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .into()
+            } else {
                 text(name)
                     .size(14)
                     .font(look::BOLD)
                     .wrapping(iced::widget::text::Wrapping::WordOrGlyph)
-            ]
-            .spacing(3);
+                    .into()
+            };
+            let mut label = column![title_line].spacing(3);
             if selected {
                 label = label.push(self.server_status(self.server));
             }
@@ -295,7 +314,7 @@ impl Player {
             .size(14)
             .style(look::field)
             .on_input_maybe(editable.then_some(Message::FriendsName));
-        let mut code = text_input("O1-… / O1D-…", &self.friends_code)
+        let mut code = text_input("PR-… / LAN-…", &self.friends_code)
             .padding(6)
             .size(14)
             .style(look::field)
@@ -339,9 +358,24 @@ impl Player {
         }
         host = host.push(primary);
         if let Some(room) = &self.friends_host {
+            let full_code = room.code();
+            let pill_text = if self.reveal_room_code {
+                full_code
+            } else {
+                let tail = full_code.rsplit('-').next().unwrap_or(&full_code);
+                format!("PR-••••-{tail}")
+            };
             let mut copy = row![
                 label(Copy::FriendsCode),
                 Space::new().width(Length::Fill),
+                action(
+                    if self.reveal_room_code {
+                        Copy::HideInvite
+                    } else {
+                        Copy::ShowInvite
+                    },
+                    Some(Message::ToggleRevealInvite),
+                ),
                 action(Copy::Clipboard, Some(Message::FriendsCopy)),
             ]
             .spacing(5)
@@ -356,7 +390,7 @@ impl Player {
                 container(
                     column![
                         copy,
-                        text(room.code())
+                        text(pill_text)
                             .size(13)
                             .font(Font::MONOSPACE)
                             .color(look::MINT)
@@ -375,7 +409,12 @@ impl Player {
             );
         }
         let mut join = column![
-            label(Copy::FriendsJoin),
+            row![
+                label(Copy::FriendsJoin).width(Length::Fill),
+                action(Copy::PasteJoin, enabled.then_some(Message::PasteInvite)),
+            ]
+            .spacing(6)
+            .align_y(Alignment::Center),
             row![
                 code,
                 action(Copy::FriendsJoin, enabled.then_some(Message::FriendsJoin))
@@ -533,9 +572,13 @@ impl Player {
                 button(text(self.t(Copy::AddServer)).size(13))
                     .padding([6, 8])
                     .style(look::secondary)
-                    .on_press_maybe(editable.then_some(Message::AddServer))
+                    .on_press_maybe(editable.then_some(Message::AddServer)),
+                button(text(self.t(Copy::PasteJoin)).size(13))
+                    .padding([6, 8])
+                    .style(look::secondary)
+                    .on_press_maybe(editable.then_some(Message::PasteInvite)),
             ]
-            .spacing(7)
+            .spacing(6)
             .align_y(Alignment::Center),
         ]
         .spacing(7);

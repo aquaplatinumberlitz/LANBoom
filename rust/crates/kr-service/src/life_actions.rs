@@ -102,6 +102,12 @@ impl State {
     }
 }
 impl Player {
+    /// Grant starting carried Needle (`Kim chích`) credit for an AI Bot with equipped items.
+    pub(crate) fn grant_carried_needle_credit(&mut self) {
+        self.actions.credit = true;
+        self.actions.credited = true;
+    }
+
     #[cfg(test)]
     pub(crate) fn stage_needle_credit(
         &mut self,

@@ -16,9 +16,9 @@
 | Account | A separate account for each server. | No account; just choose a name. |
 | Progress | Saved by the server, according to its settings. | Does not carry over to community servers. |
 | Content | Depends on the server's settings and supported features. | All supported items unlocked. |
-| Connection | Bundled server today; LAN/Internet invites in S1 with no manual port forwarding for P2P. | Room codes over LAN or Internet in O1; no manual port forwarding. |
+| Connection | A short `SV-XXXX-XXXX-XXXX` invite over the Internet or an offline LAN; no manual port forwarding. | A short `PR-XXXX-XXXX` code over the Internet, a `LAN-XXXX-XXXX-XXXX` code or the LAN list without Internet; no manual port forwarding. |
 | How long? | Can stay up long term. | The room closes when the host leaves. |
-| Players | Depends on the server and room limits. | Small groups; O1 limits will be published at launch. |
+| Players | Depends on the server and room limits. | Small groups; limits will be published at launch. |
 
 <!-- choose -->
 ## Which should I choose?
@@ -29,28 +29,28 @@
 
 ### Which package should I download?
 
-- **Windows:** Extract the entire **LANBoom-Windows-Setup.zip** archive and run **LANBoom-Setup.exe**. The GUI wizard installs for your Windows account without administrator rights (and lets you optionally install **BoomServer** in a separate folder to host an S1 server on Windows). Open **LANBoom** from your desktop or Start menu, or click **Play now** when setup finishes. To remove it, close the game and uninstall **LANBoom** from Windows **Installed apps**.
+- **Windows:** Extract the entire **LANBoom-Windows-Setup.zip** archive and run **LANBoom-Setup.exe**. The GUI wizard installs for your Windows account without administrator rights (and lets you optionally install **BoomServer** in a separate folder to host your own server on Windows). Open **LANBoom** from your desktop or Start menu, or click **Play now** when setup finishes. To remove it, close the game and uninstall **LANBoom** from Windows **Installed apps**.
 - **Linux:** Extract **LANBoom-Linux.tar.gz** to a folder you can write to and open **LANBoom** in your file manager. Wine is included; no separate Wine installation is needed. Use an x86-64 Linux desktop with Python 3 and X11 or XWayland. See **data/HUONG-DAN-LINUX.txt** for help enabling executable permission or adding the desktop shortcut (**data/LANBoom.desktop.template** and **data/icon.svg**).
 
-To host your own S1 server: on Windows, check **BoomServer** inside **LANBoom-Setup.exe**; on Linux, download **BoomServer-Linux.tar.gz**. See the server instructions at the end of this guide.
+To host your own server: on Windows, check **BoomServer** inside **LANBoom-Setup.exe**; on Linux, download **BoomServer-Linux.tar.gz**. See the server instructions at the end of this guide.
 
 <!-- servers -->
 ## Play on a server
 
-1. Open the launcher, choose **Server**, and select a server. To add one, paste the S1 invite and click **Add server** or press Enter.
+1. Open the launcher, choose **Server**, and select a server. To add one, copy the `SV-XXXX-XXXX-XXXX` invite and click **Paste & Join**, or paste it into **Server invite** and click **Add server** or press Enter. The launcher saves the server and selects it.
 2. Need an account? Choose **Create account** and keep the recovery code somewhere safe. The account belongs to the selected server.
 3. Press **PLAY**, then sign in on the game's login screen.
 4. To get a newer version, use **Download latest** if your bundle has the link. It opens Google Drive, where you can download the full bundle.
 
 The launcher remembers servers you add. Use **Remove** to clear a server from your list.
-An S1 invite connection can relay gameplay traffic when direct UDP is unavailable.
+A server invite works over the Internet and on an offline LAN, and can relay gameplay traffic when direct UDP is unavailable. Full `S1-…` invites from older builds still work.
 
 <!-- friends -->
 ## Play in a private room
 
 1. Open the launcher, choose **Private room**, and enter a **Character name**. The launcher remembers it for next time.
-2. The host clicks **Host a private room**. When the code appears, click **Copy code** and share it privately with friends. The host's game opens automatically.
-3. Friends paste the code and click **Join room**, or select the room from **Rooms on this LAN**. Keep the launcher open while playing.
+2. The host clicks **Host room**. When the `PR-XXXX-XXXX` code appears, click **Copy code** and share it privately with friends. To play over LAN or a VPN (Radmin, Tailscale, ZeroTier) without Internet, click **Copy LAN code** and share the `LAN-XXXX-XXXX-XXXX` code instead. The host's game opens automatically.
+3. Friends copy the code and click **Paste & Join**; it finds the code even inside a longer chat message and switches to the right tab. They can also paste it into **Room code** and click **Join room**, open a `lanboom://join/<code>` link, or select the room from **Rooms on this LAN**. Older `O1-…` / `O1D-…` codes still work. Keep the launcher open while playing.
 4. At the game's login screen, choose **Play trial 1P** for one player or **Play trial 2P** for two players on one PC. Leave the account and password fields blank. On separate PCs, choose 1P to chat under separate names. In the lobby, one player creates a game room and the others join it.
 5. If your package differs from the host's, use **Download latest** when the bundle provides a link. If the host closes the game or launcher, friends are told that the room closed.
 
@@ -81,21 +81,21 @@ Allow LAN access when Windows asks the first time you host a private room. To re
 
 <!-- Standalone guide appendix; the launcher embeds the sections above. -->
 
-Host your own server (S1)
---------------------------
+Host your own server
+--------------------
 
-An S1 server stores accounts and match results on your computer. Keep it running while people play. The server package already includes the game-rule data (maps, items, character stats), so you do not choose a game folder.
+BoomServer stores accounts and match results on your computer. Keep it running while people play. The server package already includes the game-rule data (maps, items, character stats), so you do not choose a game folder.
 
 **Windows**
 
 1. Run **LANBoom-Setup.exe** from **LANBoom-Windows-Setup.zip**, check **Also install BoomServer**, then open **BoomServer** from the desktop, Start menu, or its install folder.
 2. Enter a **Server name** and click **Run**. The message box lists each startup step; wait for the green light and **Running**.
-3. Click **Copy** next to **S1 invite** (it changes to **Copied ✓**) and send the code to players. They can use **Server → Add server** in LANBoom.
+3. When the server is ready, its short **Server invite** `SV-XXXX-XXXX-XXXX` appears. Click **Copy invite** (it changes to **Copied ✓**) and send the code to players; in LANBoom they click **Paste & Join**. The code works over the Internet and on an offline LAN. For isolated networks across different subnets with no Internet, use **Settings → Copy full offline code (S1-…)**; **Show full code (S1-…)** displays it in the window.
 4. Closing the window keeps the server running in the system tray. Click the BoomServer icon to reopen it, or right-click it to **Copy invite** or **Stop & Exit**. Click **Stop** before shutting down. **Back up** saves a database snapshot and shows its file name and time. **Settings** lets you choose the language (Tiếng Việt / English / 한국어), a folder for backup copies, **Open data folder**, and **New invite code** (the old code stops working and current players are disconnected). Errors appear in full in the message box, where you can read or copy them; **Open log** shows the log.
 
 If Windows Firewall asks to allow direct connections, you can allow them on **Private networks**. BoomServer still runs through the relay if you decline or your router cannot open a port. If players cannot join immediately, wait for **Relay connected** and try again.
 
-![BoomServer window on Windows 10 (Vietnamese UI) with four blocks: status (running and relay connected, 2 online, 1 room), server name, S1 invite code, and Stop/Back up/Settings/Open log buttons](images/boomserver-s1.png)
+![BoomServer window on Windows 10 (Vietnamese UI) with four blocks: status (running and relay connected, 2 online, 1 room), server name, server invite code, and Stop/Back up/Settings/Open log buttons](images/boomserver-s1.png)
 
 **Linux**
 
@@ -104,11 +104,11 @@ If Windows Firewall asks to allow direct connections, you can allow them on **Pr
    ```sh
    export BOOM_NAME="Boom Club"
    docker compose -f deploy/compose.yaml up -d
-   docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server invite
+   docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server short-invite
    ```
 
-2. On Linux with systemd, you can instead run `sudo ./deploy/install.sh "Boom Club"`. Once it starts, get the code with `sudo -u boom-server boom-server invite`.
-3. Send the S1 invite to your players. Keep the Docker state volume or the systemd data folder at `/var/lib/boom-server` to retain your server identity, accounts and results.
+2. On Linux with systemd, you can instead run `sudo ./deploy/install.sh "Boom Club"`. Once it starts, get the code with `sudo -u boom-server boom-server short-invite`.
+3. Send the `SV-XXXX-XXXX-XXXX` invite to your players. For isolated networks without Internet, `boom-server invite` prints the full offline `S1-…` code. Keep the Docker state volume or the systemd data folder at `/var/lib/boom-server` to retain your server identity, accounts and results.
 4. To open the loopback **GM Admin** panel: click **GM Admin** on Windows while the server is online, or run `boom-server admin-url` on Linux and tunnel the loopback port over SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) before opening it in your browser. Accounts granted GM status can also run `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` and `/gm grant` in game.
 
 Find the source and operations guide in the [GitHub repository](https://github.com/aquaplatinumberlitz/boom-kr-server).

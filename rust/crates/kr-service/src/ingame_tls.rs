@@ -1604,7 +1604,13 @@ async fn stream(
                                 &cat.fxstock_checksums(),
                             )?
                         } else {
-                            catalog_ready_f4_shop20_payload(remain_lucci)?
+                            let loc = fallback_shop_locale(&resources);
+                            catalog_ready_f4_shop20_payload_with(
+                                remain_lucci,
+                                0,
+                                kr_wire::kr00967::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM,
+                                loc.fxstock_checksums(),
+                            )?
                         }
                     } else {
                         minimal_f4_shop20_payload(remain_lucci)?
@@ -1767,7 +1773,7 @@ async fn stream(
                 }
                 if resources.allow_f4_shop_521_746 {
                     use kr_wire::kr00967::f4_shop_mypage::{
-                        DEFAULT_KR00967_SHOP_CATEGORIES, SHOP_CATEGORIES_S2C_OPCODE,
+                        SHOP_CATEGORIES_S2C_OPCODE,
                         SHOP_PACKAGEMAP_S2C_OPCODE, SHOP_PRODUCT_S2C_OPCODE,
                         SHOP_STOCK_S2C_OPCODE, SHOP_STRINGTABLE_S2C_OPCODE,
                         encode_empty_shop_packagemap_65, encode_empty_shop_product_406,
@@ -1875,7 +1881,7 @@ async fn stream(
                                     {
                                         Some(wire) => wire.to_vec(),
                                         None => encode_shop_categories_675(
-                                            DEFAULT_KR00967_SHOP_CATEGORIES,
+                                            fallback_shop_locale(&resources).shop_categories(),
                                         )?,
                                     };
                                     driver
@@ -1919,7 +1925,7 @@ async fn stream(
                                 let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
                                     Some(wire) => wire.to_vec(),
                                     None => encode_shop_categories_675(
-                                        DEFAULT_KR00967_SHOP_CATEGORIES,
+                                        fallback_shop_locale(&resources).shop_categories(),
                                     )?,
                                 };
                                 driver
@@ -2398,15 +2404,32 @@ async fn stream(
                 .await?;
                 room.set_last_lobby_users(initial_users);
                 room.admitted(&catalog, driver, &resources)?;
-                if primary.is_none() && let Some(live) = &live && live.hub.has_social() {
-                    primary = live.hub.register(driver.authorities()[0].clone(), live.claim()?).await?;
-                }
-                if resources.player_full_game_mode
-                    && let Some(live) = &live
-                    && let Some(owner) = driver.authorities().first().cloned()
-                {
-                    for delivery in live.hub.lobby_enter_f6(owner).await? {
-                        live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                let is_bot_peer = resources
+                    .bot_manager
+                    .as_ref()
+                    .zip(driver.authorities().first())
+                    .is_some_and(|(bm, owner)| {
+                        bm.is_bot_wire_id(owner.player().wire_id)
+                            || bm.is_active_bot_name(&owner.player().display_name)
+                    });
+                if !is_bot_peer {
+                    if primary.is_none()
+                        && let Some(live) = &live
+                        && live.hub.has_social()
+                    {
+                        primary = live
+                            .hub
+                            .register(driver.authorities()[0].clone(), live.claim()?)
+                            .await?;
+                    }
+                    if resources.player_full_game_mode
+                        && let Some(live) = &live
+                        && let Some(owner) = driver.authorities().first().cloned()
+                    {
+                        for delivery in live.hub.lobby_enter_f6(owner).await? {
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery)
+                                .await?;
+                        }
                     }
                 }
                 let _ = resources
@@ -3005,7 +3028,7 @@ pub(crate) async fn serve(
                 let bound = profile.bound.as_ref();
                 let player_full_game_mode = accounts.is_some_and(|a| a.player_full_game_mode);
                 let per_sec_bytes = if player_full_game_mode {
-                    256 * 1024
+                    1024 * 1024
                 } else {
                     64 * 1024
                 };
@@ -3227,6 +3250,22 @@ pub fn catalog_ready_f4_shop20_payload_with(
     )
 }
 
+pub(super) fn fallback_shop_locale(
+    resources: &Resources,
+) -> kr_wire::kr00967::f4_shop_mypage::ShopFallbackLocale {
+    use kr_wire::kr00967::f4_shop_mypage::ShopFallbackLocale;
+    if let Ok(raw) = std::env::var("BOOM_SHOP_LANG")
+        && let Some(locale) = ShopFallbackLocale::from_tag(&raw)
+    {
+        return locale;
+    }
+    if resources.player_full_game_mode {
+        ShopFallbackLocale::Vi
+    } else {
+        ShopFallbackLocale::Ko
+    }
+}
+
 pub(super) fn encode_f4_shop_exit_258(resources: &Resources) -> io::Result<Vec<u8>> {
     if let Some(cat) = &resources.shop_ssi1_catalog {
         kr_wire::kr00967::f4_shop_mypage::encode_shop_exit_258(
@@ -3236,10 +3275,11 @@ pub(super) fn encode_f4_shop_exit_258(resources: &Resources) -> io::Result<Vec<u
             &cat.fxstock_checksums(),
         )
     } else {
+        let loc = fallback_shop_locale(resources);
         kr_wire::kr00967::f4_shop_mypage::encode_shop_exit_258(
             0,
             kr_wire::kr00967::f4_shop_mypage::KR00967_PACKAGEMAP_STREAM_CHECKSUM,
-            &kr_wire::kr00967::f4_shop_mypage::KR00967_FXSTOCK_STREAM_CHECKSUMS,
+            loc.fxstock_checksums(),
         )
     }
 }
@@ -4624,6 +4664,12 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 )));
             }
             let Some(cat) = resources.shop_ssi1_catalog.as_deref() else {
+                if resources.player_full_game_mode {
+                    return Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                        serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"no_catalog","item_key":req.item_key,"count":count}),
+                    )));
+                }
                 return Ok(None);
             };
             let Some(price_lucci) = cat.lucci_price(req.item_key) else {

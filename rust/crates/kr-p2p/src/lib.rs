@@ -4,7 +4,10 @@ mod code;
 pub mod directory;
 pub mod room;
 
-pub use code::{CodeError, DirectRoomInvite, Invite, VERSION};
+pub use code::{
+    CodeError, DirectRoomInvite, Invite, LanRoomInvite, ParsedInvite, RoomCommitment,
+    ServerShortInvite, VERSION, extract_invite, lan_node_tag,
+};
 use iroh::endpoint::{Builder, PortmapperConfig, presets};
 pub use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey,

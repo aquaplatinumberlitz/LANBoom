@@ -646,11 +646,19 @@ def windows_gui_exe(path):
 
 
 def linux_exe(path):
+    path = Path(path)
     with path.open('rb') as f:
         header = f.read(20)
     if (len(header) != 20 or header[:7] != b'\x7fELF\x02\x01\x01'
             or struct.unpack_from('<H', header, 18)[0] != 0x3e):
         raise ValueError('Binary không phải ELF64 x86-64')
+    if path.stat().st_size > 20:
+        data = path.read_bytes()
+        too_new = sorted({int(m) for m in re.findall(rb'GLIBC_2\.(\d+)\x00', data) if int(m) >= 40})
+        if too_new:
+            raise ValueError(
+                f'Binary Linux liên kết GLIBC quá mới (2.{too_new[-1]} > 2.39): {path.name}'
+            )
 
 
 def _check_linux_mode(path):
@@ -864,8 +872,9 @@ def _runtime(recipe, output, manifest_sha256, *, linux):
             _stage_file(ROOT / 'assets' / 'brand' / asset, output / asset)
         (output / 'LANBoom.desktop.template').write_text(
             '[Desktop Entry]\nType=Application\nName=LANBoom\n'
-            'Exec="/absolute/path/to/LANBoom"\nIcon=/absolute/path/to/data/icon.svg\n'
-            'Terminal=false\nCategories=Game;\n', encoding='utf-8')
+            'Exec="/absolute/path/to/LANBoom" %u\nIcon=/absolute/path/to/data/icon.svg\n'
+            'Terminal=false\nCategories=Game;\nMimeType=x-scheme-handler/lanboom;\n',
+            encoding='utf-8')
         (output / 'HUONG-DAN-LINUX.txt').write_text(
             'Giải nén cả gói vào thư mục bạn có quyền ghi. Trong trình quản lý tệp, mở LANBoom.\n'
             'Nếu tệp chưa được phép chạy, mở Thuộc tính → Quyền và bật quyền thực thi.\n'

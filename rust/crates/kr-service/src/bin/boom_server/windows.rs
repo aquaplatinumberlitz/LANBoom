@@ -56,6 +56,8 @@ const BACKUP_FOLDER: i32 = 210;
 const BACKUP_FOLDER_CLEAR: i32 = 211;
 const DATA: i32 = 212;
 const ROTATE: i32 = 213;
+const COPY_FULL_INVITE: i32 = 214;
+const TOGGLE_FULL_INVITE: i32 = 215;
 const TRAY_OPEN: i32 = 220;
 const TRAY_COPY: i32 = 221;
 const TRAY_EXIT: i32 = 222;
@@ -120,8 +122,8 @@ const RELAY_WAIT: Text = [
     "릴레이 연결 중…",
 ];
 const NAME: Text = ["Tên Server", "Server name", "서버 이름"];
-const INVITE: Text = ["Mã mời S1", "S1 invite", "S1 초대 코드"];
-const COPY_TEXT: Text = ["Sao chép", "Copy", "복사"];
+const INVITE: Text = ["Mã mời Server", "Server invite", "서버 초대 코드"];
+const COPY_TEXT: Text = ["Sao chép mã", "Copy code", "코드 복사"];
 const COPIED: Text = ["Đã chép ✓", "Copied ✓", "복사됨 ✓"];
 const RUN: Text = ["Chạy", "Run", "실행"];
 const STOP: Text = ["Dừng", "Stop", "중지"];
@@ -130,14 +132,14 @@ const SETTINGS_TEXT: Text = ["Cài đặt", "Settings", "설정"];
 const ADMIN_TEXT: Text = ["Quản trị GM", "GM Admin", "GM 관리"];
 const LOG_TEXT: Text = ["Mở log", "Open log", "로그 열기"];
 const IDLE_HINT: Text = [
-    "Đặt tên Server rồi bấm Chạy. Mã mời S1 sẽ hiện ở trên khi Server sẵn sàng.",
-    "Name the server and press Run. The S1 invite appears above once the server is ready.",
-    "서버 이름을 정하고 실행을 누르세요. 서버가 준비되면 위에 S1 초대 코드가 나타납니다.",
+    "Đặt tên Server rồi bấm Chạy. Mã mời gọn (SV-…) sẽ hiện ở trên khi Server sẵn sàng.",
+    "Name the server and press Run. Your short SV-… invite appears above once ready.",
+    "서버 이름을 정하고 실행을 누르세요. 준비되면 위에 짧은 SV-… 초대 코드가 나타납니다.",
 ];
 const READY_HINT: Text = [
-    "Gửi mã mời S1 cho bạn bè. Đóng cửa sổ thì Server vẫn chạy nền ở khay hệ thống.",
-    "Send the S1 invite to your friends. Closing the window keeps the server running in the tray.",
-    "친구에게 S1 초대 코드를 보내세요. 창을 닫아도 서버는 트레이에서 계속 실행됩니다.",
+    "Gửi mã SV-… cho bạn bè (dùng Cài đặt → Sao chép mã đầy đủ S1-… nếu chơi Offline khác mạng LAN). Đóng cửa sổ vẫn chạy ở khay hệ thống.",
+    "Share the SV-… code with friends (use Settings → Copy full offline S1-… code if offline across subnets). Closing keeps running in tray.",
+    "친구에게 SV-… 코드를 보내세요 (오프라인 다른 서브넷은 설정 → 전체 S1-… 코드 복사 사용). 창을 닫아도 트레이에서 계속 실행됩니다.",
 ];
 const BACKED_UP: Text = ["Đã sao lưu lúc", "Backed up at", "백업 시각"];
 const BACKUP_FAILED: Text = ["Sao lưu lỗi", "Backup failed", "백업 실패"];
@@ -260,6 +262,7 @@ struct App {
     texts: HashMap<usize, Vec<u16>>,
     enabled: HashMap<usize, bool>,
     copied_at: Option<Instant>,
+    show_full_invite: bool,
     backup_seen: u64,
     backup_note: Option<(Result<PathBuf, String>, String)>,
     logged_phase: Phase,
@@ -353,6 +356,7 @@ impl App {
             texts: HashMap::new(),
             enabled: HashMap::new(),
             copied_at: None,
+            show_full_invite: false,
             backup_seen: 0,
             backup_note: None,
             logged_phase: Phase::Idle,
@@ -875,7 +879,14 @@ impl App {
             self.set(self.counts, &counts);
             self.set(self.name_label, self.tr(NAME));
             self.set(self.invite_label, self.tr(INVITE));
-            self.set(self.invite, &status.invite);
+            let displayed_invite = if !status.ready {
+                ""
+            } else if self.show_full_invite || status.short_invite.is_empty() {
+                status.invite.as_str()
+            } else {
+                status.short_invite.as_str()
+            };
+            self.set(self.invite, displayed_invite);
             self.set(self.copy, self.tr(if copied { COPIED } else { COPY_TEXT }));
             self.set(self.primary, self.tr(if running { STOP } else { RUN }));
             self.set(self.backup, self.tr(BACKUP_TEXT));
@@ -905,11 +916,17 @@ impl App {
         }
     }
 
-    unsafe fn copy_invite(&mut self, hwnd: HWND) {
+    unsafe fn copy_invite(&mut self, hwnd: HWND, force_full: bool) {
         if let Some(run) = &self.run {
             let status = run.status.borrow();
             if status.ready {
-                unsafe { clipboard(hwnd, &status.invite) };
+                let target =
+                    if force_full || self.show_full_invite || status.short_invite.is_empty() {
+                        &status.invite
+                    } else {
+                        &status.short_invite
+                    };
+                unsafe { clipboard(hwnd, target) };
                 drop(status);
                 self.copied_at = Some(Instant::now());
             }
@@ -996,6 +1013,28 @@ impl App {
                 .run
                 .as_ref()
                 .is_some_and(|run| run.status.borrow().ready);
+            let copy_full = self.tr([
+                "Sao chép mã đầy đủ Offline (S1-…)",
+                "Copy full offline code (S1-…)",
+                "오프라인 전체 코드 복사 (S1-…)",
+            ]);
+            AppendMenuW(
+                menu,
+                MF_STRING | if ready { 0 } else { MF_GRAYED },
+                COPY_FULL_INVITE as usize,
+                text(copy_full).as_ptr(),
+            );
+            let show_full = self.tr([
+                "Hiện mã đầy đủ (S1-…)",
+                "Show full code (S1-…)",
+                "전체 코드 표시 (S1-…)",
+            ]);
+            AppendMenuW(
+                menu,
+                MF_STRING | if self.show_full_invite { MF_CHECKED } else { 0 },
+                TOGGLE_FULL_INVITE as usize,
+                text(show_full).as_ptr(),
+            );
             let rotate = self.tr(["Tạo mã mời mới…", "New invite code…", "새 초대 코드…"]);
             AppendMenuW(
                 menu,
@@ -1112,7 +1151,12 @@ impl App {
                         self.log(&format!("error: {}", self.error));
                     }
                 }
-                COPY | TRAY_COPY => self.copy_invite(hwnd),
+                COPY | TRAY_COPY => self.copy_invite(hwnd, false),
+                COPY_FULL_INVITE => self.copy_invite(hwnd, true),
+                TOGGLE_FULL_INVITE => {
+                    self.show_full_invite = !self.show_full_invite;
+                    self.refresh(hwnd);
+                }
                 BACKUP => {
                     if let Some(run) = &self.run {
                         let folder = self.preferences.backup_folder.clone();

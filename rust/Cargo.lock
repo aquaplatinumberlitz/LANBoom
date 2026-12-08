@@ -2654,6 +2654,7 @@ name = "kr-p2p"
 version = "0.1.0"
 dependencies = [
  "data-encoding",
+ "if-addrs",
  "iroh",
  "iroh-relay",
  "mdns-sd",

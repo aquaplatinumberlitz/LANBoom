@@ -2,8 +2,8 @@
 use crate::{
     platform::{
         ShortcutSpec, UninstallEntrySpec, create_shortcuts, default_server_state_dir,
-        is_file_locked, remove_shortcuts, remove_uninstall_entry, schedule_self_delete,
-        write_uninstall_entry,
+        is_file_locked, register_uri_scheme, remove_shortcuts, remove_uninstall_entry,
+        remove_uri_scheme, schedule_self_delete, write_uninstall_entry,
     },
     strings::CopyKey,
 };
@@ -632,6 +632,7 @@ pub fn install_blocking(
             uninstall_flag: "--uninstall".into(),
             estimated_size_kb: ((client_bytes / 1024).max(1)).min(u64::from(u32::MAX)) as u32,
         })?;
+        register_uri_scheme("lanboom", &client_exe)?;
     }
 
     let (server_dir_out, server_exe_out) = if plan.install_server {
@@ -763,6 +764,7 @@ pub fn uninstall_client(
 
     if write_os_integration {
         let _ = remove_shortcuts("LANBoom");
+        let _ = remove_uri_scheme("lanboom");
         remove_uninstall_entry("LANBoom")?;
     }
 

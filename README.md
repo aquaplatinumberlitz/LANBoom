@@ -15,10 +15,10 @@
 
 ## What LANBoom Adds Beyond the Original
 
-- **🏠 Direct Peer-to-Peer Private Rooms — Just Like Classic Offline / LAN Games *(Signature Feature)*:** No central server dependency, no account signup, no router port forwarding. Click **Host room** on your own PC, share a short room code (or use instant LAN auto-discovery), and friends connect straight to you over **LAN or the Internet** — with **2-player shared-keyboard play** on a single PC just like the cybercafé days.
+- **🏠 Direct Peer-to-Peer Private Rooms — Just Like Classic Offline / LAN Games *(Signature Feature)*:** No central server dependency, no account signup, no router port forwarding. Click **Host room** on your own PC, share a short `PR-XXXX-XXXX` room code (or a `LAN-XXXX-XXXX-XXXX` code / instant LAN auto-discovery when there is no Internet), and friends click **Paste & Join** to connect straight to you over **LAN or the Internet** — with **2-player shared-keyboard play** on a single PC just like the cybercafé days.
 - **🤖 Human-Like AI Bots — Play Offline Anytime, Toggle Freely:** An empty lobby never stops a match again. LANBoom adds **4 tactical AI tiers** (*Easy → Pro*) that dodge chain blasts, farm soft blocks for items, **touch-rescue trapped teammates**, **pop enemy bubbles** and actively use Needles & Shields. Play solo offline in full 8-player battles, **CA Champ** ranked matches or **8-seed Tournaments**; when playing privately with friends, bots default to **`0` (OFF)** and can be summoned or kicked anytime via `!bot` or Launcher toggles.
 - **🔓 100% Unlocked — No Cash Shop, No Top-Ups, No Pay-to-Win:** Completely free forever. No real-money currency, no stat-boosting VIP passes, no predatory gacha. In **Private rooms**, every character, costume, mount, pet and the entire **in-game Shop** are **100% unlocked for free** from match one — skill alone decides who wins.
-- **🖥️ Host Your Own Persistent Server (BoomServer) Like the Official Game:** Want a full persistent world for your friend group, club or community? **BoomServer** lets anyone run an authentic server on a PC or VPS (Windows / Linux / Docker) with accounts, saved levels / EXP / Lucci, Web Rankings & Web Shop, Guilds, Couples and built-in GM tools — with full owner control over whether items start unlocked or are earned through play.
+- **🖥️ Host Your Own Persistent Server (BoomServer) Like the Official Game:** Want a full persistent world for your friend group, club or community? **BoomServer** lets anyone run an authentic server on a PC or VPS (Windows / Linux / Docker) with accounts, saved levels / EXP / Lucci, Web Rankings & Web Shop, Guilds, Couples and built-in GM tools — with full owner control over whether items start unlocked or are earned through play. Players join with one short `SV-XXXX-XXXX-XXXX` invite code that works over the Internet and on an offline LAN.
 - **🛡️ No One Can Ever Shut Down Your Game a Second Time:** The game client, P2P room host and dedicated server binary all live on your own hardware. No publisher can pull the plug — as long as your PC runs, the game lives on.
 - **🌏 Hand-Crafted Multilingual Localization & Clean Setup:** Over **33,000 text strings** and **1,400+ UI sprites** manually translated and redrawn in **English** and **Tiếng Việt** alongside original **한국어** (with full Vietnamese accented chat). Includes a non-admin Windows GUI installer and a portable Linux bundle with Wine built in.
 
@@ -45,10 +45,10 @@
 
 | | Feature | Details |
 |---|---|---|
-| ✅ | **Direct Private Rooms *(LANBoom Exclusive)*** | Host directly on your PC; join via room code, direct LAN IP code or automatic LAN scan. No account needed, **100% free Shop & cosmetics unlocked**, plus 2-player shared-PC support |
+| ✅ | **Direct Private Rooms *(LANBoom Exclusive)*** | Host directly on your PC; join with a short `PR-…` room code, a `LAN-…` code (LAN or Radmin / Tailscale / ZeroTier, no Internet needed), a `lanboom://join/…` link or automatic LAN scan; **Paste & Join** finds the code even inside a chat message. No account needed, **100% free Shop & cosmetics unlocked**, plus 2-player shared-PC support |
 | ✅ | **Smart Offline AI Bots *(LANBoom Exclusive)*** | **4** skill tiers (Easy → Pro) that dodge chain blasts, farm items, rescue teammates and pop enemy bubbles. Off (`0` bots) by default in friend rooms; 3-tier toggle in Launcher, `!bot` + right-click Kick, or server policy |
 | ✅ | **Quick Start, Ranked & Tournaments** | **Quick Start**, **CA Champ (CA Jjang)** 1v1 ranked seasons, **Weekly Ladder** with persistent ELO/tiers and **8-seed Elimination Tournaments** — prioritizes real humans with optional rank-matched AI bot fill for solo/offline play |
-| ✅ | **Self-Hosted Server *(LANBoom Exclusive)*** | **BoomServer** for Windows & Linux (Docker/systemd), stress-tested at **50 players across 8 rooms**; tray UI, one-click backup/restore, invite codes, Web Admin / GM commands and audit logs |
+| ✅ | **Self-Hosted Server *(LANBoom Exclusive)*** | **BoomServer** for Windows & Linux (Docker/systemd), stress-tested at **50 players across 8 rooms**; tray UI, one-click backup/restore, short `SV-…` invite codes (Internet + offline LAN), Web Admin / GM commands and audit logs |
 | ✅ | **333 Maps & Normal Battle** | **333** playable maps with room-selector minimaps, including all **214** normal-battle maps (conveyor belts, mine rails, dynamic scripted maps and 19×17 giant maps) |
 | ✅ | **31 Characters, Items & Vehicles** | **31** characters with original stats; full classic item roster (Needle, Shield, Sensor, shoes, gloves, remote bombs, drills, darts…); **5** rideable mounts and **22** ship types |
 | ✅ | **18 Special Modes & Co-op Boss PvE** | **18** modes across **122** maps (Coloring, Baseball, Zombie, Kart, Super Fighter, Popcade, Catch the Leader…), Snowball / Revival / Hedgehog rules, solo & co-op Monster/Boss campaigns, and **Hidden Catch** |
@@ -66,17 +66,20 @@
 | **Who hosts?** | Any player clicking **Host room** in the Launcher | Anyone running **BoomServer** on a PC or VPS |
 | **Account & Progress** | No account needed, jump straight in (session-only) | Per-server account saving levels, EXP, Lucci, inventory & ELO |
 | **Characters, Shop & Cosmetics** | **100% unlocked for free** from the start | Controlled by the server owner (unlock everything or earn via Lucci) |
-| **Connection** | Room code over LAN / Internet or direct LAN scan | `S1-...` invite code with automatic NAT relay fallback |
+| **Connection** | Short `PR-XXXX-XXXX` / `LAN-XXXX-XXXX-XXXX` code, 1-click **Paste & Join**, `lanboom://` link or automatic LAN scan | Short `SV-XXXX-XXXX-XXXX` invite code (Internet or offline LAN, remembered after the first join) with automatic NAT relay fallback |
 
 ## Get Started in 1 Minute
 
-1. **Download** your package from [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases): **LANBoom-Windows-Setup.zip** for Windows, **LANBoom-Linux.tar.gz** for Linux (Wine included), or **BoomServer-Linux.tar.gz** for dedicated Linux/VPS S1 hosting.
-2. **Extract and launch:** On Windows, run `LANBoom-Setup.exe` (no admin rights required; tick **BoomServer** if you also want to host an S1 server). On Linux, launch `LANBoom` directly. Choose your language in the installer or Launcher.
+1. **Download** your package from [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases): **LANBoom-Windows-Setup.zip** for Windows, **LANBoom-Linux.tar.gz** for Linux (Wine included), or **BoomServer-Linux.tar.gz** to host a dedicated server on Linux/VPS.
+2. **Extract and launch:** On Windows, run `LANBoom-Setup.exe` (no admin rights required; tick **BoomServer** if you also want to host your own server). On Linux, launch `LANBoom` directly. Choose your language in the installer or Launcher.
 3. **Jump in:**
-   - **Offline / Private Room with friends:** Enter a nickname, choose your **AI Bots** preference, click **Host room** and share the room code (or **Copy LAN IP code** on local networks).
-   - **Community Server:** Paste an `S1-...` invite code, register an account and press **PLAY**.
+   - **Offline / Private Room with friends:** Enter a nickname, choose your **AI Bots** preference, click **Host room** and share the short `PR-XXXX-XXXX` code (or `LAN-XXXX-XXXX-XXXX` to play over LAN / VPN without Internet) — friends just copy it and click **Paste & Join**.
+   - **Community Server:** Copy the `SV-XXXX-XXXX-XXXX` invite code, click **Paste & Join** (the Launcher switches to the Server tab by itself), register an account and press **PLAY**.
+   - **Links:** a `lanboom://join/<code>` link opens LANBoom and joins right away.
 
-Full walkthroughs and *Host your own server (S1)* setup for Windows, Linux and Docker are in the [player guide](docs/player/guide.en.md).
+> Codes from older builds (`O1-…`, `O1D-…`, `S1-…`) still work. For isolated networks across different subnets with no Internet, BoomServer also offers **Settings → Copy full offline code (S1-…)**.
+
+Full walkthroughs and *Host your own server* setup for Windows, Linux and Docker are in the [player guide](docs/player/guide.en.md).
 
 **System requirements:** Windows 10/11, or x86-64 Linux with Python 3 and X11/XWayland (Wine is bundled).
 

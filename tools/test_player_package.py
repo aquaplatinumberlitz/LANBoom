@@ -246,6 +246,8 @@ class PackageTests(unittest.TestCase):
         desktop = (output / 'data/LANBoom.desktop.template').read_text()
         self.assertIn('Terminal=false', desktop)
         self.assertIn('Icon=/absolute/path/to/data/icon.svg', desktop)
+        self.assertIn('MimeType=x-scheme-handler/lanboom;', desktop)
+        self.assertIn('%u', desktop)
         self.assertTrue((output / 'data/icon.svg').is_file())
         self.assertTrue((output / 'data/icon-256.png').is_file())
         self.assertIn('Giải nén', (output / 'data/HUONG-DAN-LINUX.txt').read_text(encoding='utf-8'))
@@ -383,6 +385,13 @@ class PackageTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'ELF64 x86-64'):
                 linux_runtime(recipe | {key: file_pin(bad)}, output, summary['manifest_sha256'])
             self.assertFalse((output / 'LANBoom').exists())
+        too_new = self.root / 'glibc243'
+        too_new.write_bytes(bytes(fake_elf()) + b'\x00GLIBC_2.43\x00')
+        with self.assertRaisesRegex(ValueError, 'GLIBC quá mới'):
+            linux_runtime(recipe | {'launcher': file_pin(too_new)}, output, summary['manifest_sha256'])
+        ok_glibc = self.root / 'glibc239'
+        ok_glibc.write_bytes(bytes(fake_elf()) + b'\x00GLIBC_2.39\x00')
+        linux_runtime(recipe | {'launcher': file_pin(ok_glibc)}, output, summary['manifest_sha256'])
 
     def test_full_game_friends_packages_standard_unlock_all_catalog_without_schema_changes(self):
         import kr_f4_catalog_export as f4
