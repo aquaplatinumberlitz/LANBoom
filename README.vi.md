@@ -9,7 +9,7 @@
   <a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.ko.md">한국어</a>
 </p>
 
-**LANBoom** hồi sinh trọn vẹn tựa game đặt bom nước huyền thoại tuổi thơ từ **client Hàn Quốc version sau cùng (build 00967)** trước ngày máy chủ Hàn quốc đóng cửa — giữ nguyên 100% cảm giác điều khiển, luật chơi, **333 bản đồ**, **31 nhân vật**, thú cưỡi, đánh Trùm PvE, Quảng trường, Siêu thị, Thú cưng, Bang hội và Tự vẽ map, nhưng **được nâng cấp vượt xa giới hạn của một game online phụ thuộc nhà phát hành**.
+**LANBoom** hồi sinh trọn vẹn tựa game đặt bom nước huyền thoại tuổi thơ từ **client Hàn Quốc version cuối cùng (build 00967)** trước ngày máy chủ Hàn quốc đóng cửa — giữ nguyên 100% cảm giác điều khiển, luật chơi, **333 bản đồ**, **31 nhân vật**, thú cưỡi, đánh Trùm PvE, Quảng trường, Siêu thị, Thú cưng, Bang hội và Tự vẽ map, nhưng **được nâng cấp vượt xa giới hạn của một game online phụ thuộc nhà phát hành**.
 
 > **Mở khóa 100% · Không nạp thẻ · Không Pay-to-Win · Chơi Offline với Bot AI hoặc nối máy trực tiếp qua Phòng riêng như game LAN ngày xưa — và không một ai có thể đóng cửa game của bạn lần thứ 2.**
 
