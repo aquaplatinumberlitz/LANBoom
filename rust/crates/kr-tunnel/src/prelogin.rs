@@ -33,8 +33,9 @@ const ALPN: &[u8] = b"kre-native/1";
 const NAME: &str = "kr-launch.local";
 const OPEN: &[u8; 8] = b"KRNAT001";
 pub const STREAM_LIMIT: u32 = 4;
-pub const STREAM_TOTAL: usize = 32;
+pub const STREAM_TOTAL: usize = 256;
 pub const BYTE_LIMIT: usize = 32 * 1024;
+pub const ACTIVE_BYTES_PER_SECOND: usize = 4 * 1024 * 1024;
 
 /// Login uses a lifetime allowance. Only a verified live owner may switch to
 /// the separate one-second allowance; active traffic cannot reset pre-login.
@@ -84,9 +85,9 @@ fn transport() -> Arc<TransportConfig> {
     let mut cfg = TransportConfig::default();
     cfg.max_concurrent_bidi_streams(STREAM_LIMIT.into());
     cfg.max_concurrent_uni_streams(1u8.into());
-    cfg.stream_receive_window((8 * 1024u32).into());
-    cfg.receive_window((32 * 1024u32).into());
-    cfg.send_window(32 * 1024);
+    cfg.stream_receive_window((256 * 1024u32).into());
+    cfg.receive_window((512 * 1024u32).into());
+    cfg.send_window(512 * 1024);
     cfg.datagram_receive_buffer_size(None);
     cfg.datagram_send_buffer_size(0);
     cfg.max_idle_timeout(Some(
@@ -139,7 +140,7 @@ pub fn client_config(certificate: Vec<u8>) -> io::Result<ClientConfig> {
 }
 /// No unpinned fallback, resumption API or 0-RTT path is exposed.
 pub async fn connect(endpoint: &Endpoint, address: SocketAddr) -> io::Result<Connection> {
-    tokio::time::timeout(Duration::from_secs(3), async {
+    tokio::time::timeout(Duration::from_secs(10), async {
         endpoint
             .connect(address, NAME)
             .map_err(io::Error::other)?
@@ -150,7 +151,7 @@ pub async fn connect(endpoint: &Endpoint, address: SocketAddr) -> io::Result<Con
     .map_err(|_| io::Error::other("native TLS handshake deadline"))?
 }
 pub async fn open(connection: &Connection, port: u16) -> io::Result<(SendStream, RecvStream)> {
-    tokio::time::timeout(Duration::from_secs(2), async {
+    tokio::time::timeout(Duration::from_secs(5), async {
         let (mut send, recv) = connection.open_bi().await.map_err(io::Error::other)?;
         send.write_all(OPEN).await.map_err(io::Error::other)?;
         send.write_all(&port.to_be_bytes())
@@ -164,7 +165,7 @@ pub async fn open(connection: &Connection, port: u16) -> io::Result<(SendStream,
 /// Port is an allowlisted protocol endpoint selector, never a server address,
 /// account ID, native echo, source address or transport ownership capability.
 pub async fn accept_header(recv: &mut RecvStream, ports: &[u16]) -> io::Result<u16> {
-    tokio::time::timeout(Duration::from_secs(2), async {
+    tokio::time::timeout(Duration::from_secs(5), async {
         let mut header = [0; 10];
         recv.read_exact(&mut header)
             .await
@@ -187,7 +188,7 @@ async fn copy_secret<R: tokio::io::AsyncRead + Unpin, W: tokio::io::AsyncWrite +
     end: &mut &'static str,
 ) -> io::Result<()> {
     let mut buffer = Zeroizing::new(vec![0; 1024]);
-    let mut budget = TrafficBudget::new(BYTE_LIMIT, 128 * 1024);
+    let mut budget = TrafficBudget::new(BYTE_LIMIT, ACTIVE_BYTES_PER_SECOND);
     loop {
         *end = "read";
         let size = reader.read(&mut buffer).await?;

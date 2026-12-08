@@ -127,6 +127,7 @@ pub struct Status {
     pub ready: bool,
     pub relay_online: bool,
     pub relay_expected: bool,
+    pub short_invite: String,
     pub invite: String,
     pub players: u64,
     pub rooms: u64,
@@ -288,6 +289,18 @@ pub fn invite(state: &Path) -> io::Result<String> {
         &cert(state)?,
     )
     .to_string())
+}
+
+pub fn short_invite(state: &Path) -> io::Result<String> {
+    platform::private_dir(state)?;
+    let full = Invite::server(
+        read_node(&state.join("s1-node.key"))?.public(),
+        &cert(state)?,
+    );
+    Ok(full
+        .server_short()
+        .ok_or_else(|| io::Error::other("expected server invite"))?
+        .to_string())
 }
 
 #[derive(Deserialize, Serialize)]
@@ -742,12 +755,44 @@ impl Host {
             }
         }
         let relay_expected = !matches!(self.network, Network::Local);
+        let full_invite = Invite::server(endpoint.id(), certificate);
+        let short_invite_str = full_invite
+            .server_short()
+            .map(|sv| sv.to_string())
+            .unwrap_or_else(|| full_invite.to_string());
+        let quic_port = endpoint
+            .bound_sockets()
+            .into_iter()
+            .find(|addr| addr.is_ipv4())
+            .map(|addr| addr.port())
+            .unwrap_or(self.bind.port());
+        let _mdns = if let Invite::Server { node, tls_sha256 } = &full_invite {
+            kr_p2p::room::Discovery::new()
+                .and_then(|d| {
+                    d.advertise_server(*node, tls_sha256, quic_port)?;
+                    Ok(d)
+                })
+                .ok()
+        } else {
+            None
+        };
+        let directory_task = matches!(self.network, Network::Public).then(|| {
+            let relays = kr_p2p::directory::DEFAULT_RELAYS
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect();
+            let inv = full_invite.clone();
+            tokio::spawn(async move {
+                let _ = kr_p2p::directory::publish_server(inv, relays).await;
+            })
+        });
         let mut backups = tokio::task::JoinSet::new();
         let mut timer = tokio::time::interval(Duration::from_secs(2));
         self.status.send_replace(Status {
             phase: Phase::Online,
             profile: Some(prepared_profile),
-            invite: Invite::server(endpoint.id(), certificate).to_string(),
+            short_invite: short_invite_str,
+            invite: full_invite.to_string(),
             ready: true,
             relay_expected,
             relay_online: p2p::relay_connected(&endpoint),
@@ -795,6 +840,9 @@ impl Host {
                 }
             }
         };
+        if let Some(task) = directory_task {
+            task.abort();
+        }
         self.status.send_replace(Status::default());
         let _ = stop.send(());
         let (stopped, ()) = tokio::join!(service, endpoint.close());

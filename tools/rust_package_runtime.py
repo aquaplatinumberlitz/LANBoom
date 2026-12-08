@@ -308,9 +308,15 @@ def configure_friends(config):
         peer.bind(('127.0.0.1', 0))
         tls.update(bind=f'127.0.0.1:{login.getsockname()[1]}', friends_guest_only=True,
                    prelogin_seconds=180, admissions_per_ip_per_minute=60,
-                   max_connections=8, max_unauthenticated=8, max_per_ip=8)
+                   max_connections=24, max_unauthenticated=16, max_per_ip=24)
         relay = f'127.0.0.1:{peer.getsockname()[1]}'
-        config['authenticated_relay'].update(bind=relay, advertise=relay)
+        relay_cfg = config['authenticated_relay']
+        relay_cfg.update(
+            bind=relay,
+            advertise=relay,
+            max_peers=max(32, relay_cfg.get('max_peers', 8)),
+            route_capacity=max(256, relay_cfg.get('route_capacity', 16)),
+        )
 
 
 def _concrete_ipv4(host):
@@ -552,7 +558,11 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             finally:
                 if spare is not None:
                     spare.close()
-        config.update(bind='127.0.0.1', network_scope='private_lab')
+        config.update(
+            bind='127.0.0.1',
+            network_scope='private_lab',
+            max_connections=max(96, config.get('max_connections', 16)),
+        )
         for actor in config['diagnostic_two_lobby']['actors']:
             actor.pop('reported_login_ipv4', None)
             actor['peer'] = f"127.0.0.{1 + actor['identity']}"
@@ -560,15 +570,29 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             '127.0.0.1', *(actor['peer'] for actor in config['diagnostic_two_lobby']['actors'])
         ]))
         primary = admission['prelogin_tls']
-        primary.update(bind=prelogin_addr, max_per_ip=primary['max_connections'])
+        s1_max_conn = max(64, primary.get('max_connections', 8))
+        primary.update(
+            bind=prelogin_addr,
+            max_connections=s1_max_conn,
+            max_unauthenticated=max(16, min(16, primary.get('max_unauthenticated', 8))),
+            max_per_ip=s1_max_conn,
+            admissions_per_ip_per_minute=max(120, primary.get('admissions_per_ip_per_minute', 5)),
+            prelogin_seconds=max(60, primary.get('prelogin_seconds', 10)),
+        )
         # Both HTTPS and prelogin use the single leaf pinned in the invite.
         admission['public_launcher'] = {
             'bind': launcher_addr, 'certificate': primary['certificate'], 'private_key': primary['private_key'],
-            'max_connections': 32, 'timeout_ms': 2000,
+            'max_connections': 64, 'timeout_ms': 2000,
             'session_ttl_seconds': primary['session_ttl_seconds'],
             'session_idle_seconds': primary['session_idle_seconds']
         }
-        config['authenticated_relay'].update(bind=relay_addr, advertise=relay_addr)
+        s1_relay = config['authenticated_relay']
+        s1_relay.update(
+            bind=relay_addr,
+            advertise=relay_addr,
+            max_peers=max(96, s1_relay.get('max_peers', 32)),
+            route_capacity=max(1024, s1_relay.get('route_capacity', 256)),
+        )
     run = state / 'runs' / str(time.time_ns())
     run.mkdir(mode=0o700, parents=True)
     if friends_sandbox_profile is not None:
@@ -639,7 +663,8 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
         if scope in _OPT_IN_ADAPTERS:
             maps = opt_in_maps
         if scope == 'full-game':
-            configure(config, root, cache, wire, full_maps, scope, unlock_all=unlock_all,
+            configure(config, root, cache, wire, full_maps, scope,
+                      unlock_all=bool(unlock_all or friends or s1),
                       allow_coop_single_team_start=allow_coop_single_team_start,
                       fxdynmapinfo=fxdynmapinfo)
         else:

@@ -12,7 +12,12 @@ use tokio::io::AsyncReadExt;
 use tokio::{net::UdpSocket, sync::watch, task::JoinSet, time::timeout};
 use zeroize::Zeroizing;
 
-const DEADLINE: Duration = Duration::from_secs(20);
+const DEADLINE: Duration = Duration::from_secs(30);
+const FULLGAME_AUX: &[u32] = &[
+    16, 20, 23, 28, 51, 69, 90, 91, 135, 170, 235, 238, 273, 277, 313, 336, 428, 548, 553, 661,
+    666, 671, 672, 673, 674, 676, 677, 678, 679, 684, 687, 689, 690, 693, 694, 695, 696, 697, 698,
+    700, 701, 702, 713, 719, 722, 725, 726, 727, 728, 730, 736, 747,
+];
 
 fn fields(items: &[(u64, Width)]) -> Vec<u8> {
     items
@@ -43,7 +48,8 @@ fn claims(auth: &[u8], expected_name: &str) -> io::Result<Vec<u8>> {
         .ok_or_else(|| failure("truncated account profile"))?;
     let name = kr_wire::kr00967::decode_bytes(name).map_err(io::Error::other)?;
     let id = get(auth, 25, U32)?;
-    let echo = get(auth, 86 + len, U32)?;
+    let id_str_len = get(auth, 32 + len, U16)? as usize;
+    let echo = get(auth, 86 + len + id_str_len, U32)?;
     if name != expected_name.as_bytes() || id == 0 || echo == 0 {
         return Err(failure("account profile mismatch"));
     }
@@ -71,7 +77,21 @@ struct Wire {
 impl Wire {
     async fn open(conn: &quinn::Connection, port: u16) -> io::Result<Self> {
         let (tx, mut rx) = prelogin::open(conn, port).await?;
-        rx.read_exact(&mut [0; 15])
+        let mut prefix = [0u8; 3];
+        rx.read_exact(&mut prefix).await.map_err(io::Error::other)?;
+        let hello_tail_len = if prefix[0] == 0x69 {
+            let len = u16::from_be_bytes([prefix[1], prefix[2]]) as usize;
+            if !(12..=512).contains(&len) {
+                return Err(failure("invalid KR hello length"));
+            }
+            len
+        } else if prefix == [0, 0, 0] {
+            12
+        } else {
+            return Err(failure("invalid KR hello tag"));
+        };
+        let mut hello_tail = vec![0u8; hello_tail_len];
+        rx.read_exact(&mut hello_tail)
             .await
             .map_err(io::Error::other)?;
         Ok(Self {
@@ -95,7 +115,7 @@ impl Wire {
 
     async fn expect(&mut self, expected: u32, skip: &[u32]) -> io::Result<Packet> {
         timeout(DEADLINE, async {
-            for _ in 0..256 {
+            for _ in 0..1024 {
                 let mut header = [0; 37];
                 self.rx
                     .read_exact(&mut header)
@@ -116,7 +136,7 @@ impl Wire {
                 if packet.opcode == expected {
                     return Ok(packet);
                 }
-                if !skip.contains(&packet.opcode) {
+                if !skip.contains(&packet.opcode) && !FULLGAME_AUX.contains(&packet.opcode) {
                     return Err(io::Error::other(format!(
                         "expected opcode {expected}, got {}",
                         packet.opcode
@@ -182,11 +202,10 @@ impl Client {
             login.tx.finish().map_err(io::Error::other)?;
             let mut wire = Wire::open(&conn.0, config.channel_port).await?;
             wire.send(6, &claim).await?;
-            wire.expect(17, &[]).await?;
+            wire.expect(17, &[14]).await?;
             wire.send(67, &fields(&[(0, U16)])).await?;
-            for op in [241, 91, 14, 291] {
-                wire.expect(op, &[23, 69, 90, 91, 135, 730]).await?;
-            }
+            wire.expect(241, &[14]).await?;
+            wire.expect(291, &[14]).await?;
             let (relay_endpoint, link) = companion(&conn.0, config, bridge.as_ref()).await?;
             companions.spawn(async move {
                 let result =
@@ -455,17 +474,17 @@ impl Client {
     }
 
     pub async fn finish(&mut self) -> io::Result<()> {
-        self.wire.expect(175, &[90, 91, 170, 553]).await?;
+        self.wire.expect(175, &[90, 91, 170, 291, 553]).await?;
         let mut tail = fields(&[(0, U8), (1, U8)]);
         tail.extend([0; 20]);
         self.wire.send(202, &tail).await
     }
 
     pub async fn returned(&mut self, roster: usize, expected: Option<[u16; 2]>) -> io::Result<()> {
-        self.wire.expect(180, &[90, 91, 135]).await?;
+        self.wire.expect(180, &[90, 91, 135, 291]).await?;
         self.wire.send(585, &fields(&[(0, U32)])).await?;
         for slot in 0..roster {
-            let update = self.wire.expect(110, &[90, 91]).await?;
+            let update = self.wire.expect(110, &[90, 91, 106, 117, 291]).await?;
             if get(&update.payload, 0, U8)? != slot as u64 || get(&update.payload, 1, U32)? & 4 != 0
             {
                 return Err(failure("roster did not reset"));
@@ -480,10 +499,10 @@ impl Client {
     }
 
     pub async fn leave(&mut self) -> io::Result<()> {
+        let mut ignore = FULLGAME_AUX.to_vec();
+        ignore.extend_from_slice(&[107, 110, 291]);
         self.wire.send(86, &[]).await?;
-        self.wire
-            .expect(241, &[23, 69, 90, 91, 107, 110, 135, 235, 730])
-            .await?;
+        self.wire.expect(241, &ignore).await?;
         Ok(())
     }
 }

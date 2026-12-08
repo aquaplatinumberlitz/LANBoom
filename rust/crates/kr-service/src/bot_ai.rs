@@ -19,7 +19,9 @@ pub use brain::{
 pub(crate) use manager::BotManagerConfig;
 pub use manager::{BotManager, BotRoomMapSnapshot, BotRoomSnapshot};
 pub use policy::{
-    BOT_DISPLAY_NAMES, BOT_LOGIN_PREFIX, BotDifficulty, BotIdentity, BotMode, BotPreferenceStore,
-    DifficultyProfile, MAX_BOT_ACCOUNTS, POPULAR_BOT_CHARACTERS, bot_cosmetics_for_index,
-    bot_identity, is_reserved_bot_login,
+    BOT_DISPLAY_NAMES, BOT_LOGIN_PREFIX, BOT_NAMES_EN, BOT_NAMES_KO, BOT_NAMES_VI, BotDifficulty,
+    BotIdentity, BotLocale, BotMode, BotPreferenceStore, DifficultyProfile, MAX_BOT_ACCOUNTS,
+    POPULAR_BOT_CHARACTERS, bot_cosmetics_for_index, bot_cosmetics_for_index_and_char,
+    bot_identity, bot_identity_for_locale, bot_index_for_any_name, bot_level_for_index,
+    bot_pet_for_index, is_reserved_bot_login,
 };

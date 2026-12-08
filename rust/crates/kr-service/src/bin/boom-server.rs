@@ -26,6 +26,10 @@ fn main() -> std::io::Result<()> {
             println!("{}", self_host::invite(&state)?);
             Ok(())
         }
+        [command] if command == "short-invite" => {
+            println!("{}", self_host::short_invite(&state)?);
+            Ok(())
+        }
         [command] if command == "admin-url" => {
             println!("{}", self_host::admin_url(&state)?);
             Ok(())
@@ -77,6 +81,9 @@ fn main() -> std::io::Result<()> {
                         }
                         if current.ready != was_ready {
                             eprintln!("Boom Server ready: {}", current.ready);
+                            if current.ready && !current.short_invite.is_empty() {
+                                eprintln!("Boom Server short invite: {}", current.short_invite);
+                            }
                             was_ready = current.ready;
                         }
                         if current.relay_online != relay {
@@ -101,7 +108,7 @@ fn main() -> std::io::Result<()> {
             })
         }
         _ => Err(io::Error::other(
-            "usage: boom-server [serve|invite|backup|admin-url]",
+            "usage: boom-server [serve|invite|short-invite|backup|admin-url]",
         )),
     }
 }

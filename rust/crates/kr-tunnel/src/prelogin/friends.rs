@@ -67,7 +67,7 @@ pub async fn serve(endpoint: Endpoint, gateway: Gateway) -> io::Result<()> {
                 let (local, ports, node) = (local.clone(), gateway.ports.clone(), endpoint.id());
                 guests.spawn(async move {
                     let _permit = permit;
-                    let Ok(Ok(connection)) = tokio::time::timeout(Duration::from_secs(5), incoming).await else { return; };
+                    let Ok(Ok(connection)) = tokio::time::timeout(Duration::from_secs(15), incoming).await else { return; };
                     if let Ok(name) = room::admit(&connection, node, gateway.package, valid_name).await {
                         let _ = host(&connection, local, gateway.server, ports, gateway.backend, name).await;
                     }

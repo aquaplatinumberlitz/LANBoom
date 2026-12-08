@@ -132,6 +132,9 @@ enum Message {
     FriendsSelect(kr_p2p::room::Route),
     FriendsCopy,
     FriendsCopyDirect,
+    ToggleRevealInvite,
+    PasteInvite,
+    ClipboardInvite(Option<String>),
     FriendsLaunch(Result<Session, StartError>),
     Started(Result<Session, StartError>),
     Desktop(desktop::Action),
@@ -201,6 +204,8 @@ struct Player {
     friends_list: Vec<kr_p2p::room::DiscoveredRoom>,
     friends_finding: bool,
     friends_notice: Option<Copy>,
+    reveal_room_code: bool,
+    pending_invite: Option<kr_p2p::ParsedInvite>,
     art: Option<image::Handle>,
     language: Language,
     mode: Mode,
@@ -365,9 +370,20 @@ impl Player {
                 ),
             );
         }
+        let cli_invite = std::env::args()
+            .skip(1)
+            .filter(|arg| arg != "--preview")
+            .find_map(|arg| kr_p2p::extract_invite(&arg));
         let state = config.as_ref().map(|c| c.state.as_path());
         let language = preference(state, "language.json");
-        let mode = preference(state, "mode.json");
+        let mut mode = preference(state, "mode.json");
+        if let Some(inv) = &cli_invite {
+            mode = if inv.is_server() {
+                Mode::Servers
+            } else {
+                Mode::OfflineFriends
+            };
+        }
         let mut friends_name: String = preference(state, "friends-name.json");
         default_friends_name(&mut friends_name);
         let friends_bots: friends::BotOptions = preference(state, FRIENDS_BOTS_FILE);
@@ -412,6 +428,8 @@ impl Player {
             friends_list: Vec::new(),
             friends_finding: false,
             friends_notice: None,
+            reveal_room_code: false,
+            pending_invite: cli_invite,
             art,
             language,
             mode,
@@ -481,7 +499,12 @@ impl Player {
         );
     }
 
-    fn connect_server(&mut self, invite: kr_p2p::Invite, add: bool) -> Task<Message> {
+    fn connect_server(
+        &mut self,
+        invite: kr_p2p::Invite,
+        hint: Option<std::net::SocketAddr>,
+        add: bool,
+    ) -> Task<Message> {
         let Some(config) = self.config.clone() else {
             return Task::none();
         };
@@ -492,7 +515,7 @@ impl Player {
         let state = config.state.clone();
         Task::perform(
             async move {
-                let bridge = servers::Bridge::open(&config.state, &invite)
+                let bridge = servers::Bridge::open_with_hint(&config.state, &invite, hint)
                     .await
                     .inspect_err(|err| diag::record(&state, "s1_connect_error", &err.to_string()))
                     .map_err(|_| ())?;
@@ -504,6 +527,69 @@ impl Player {
             },
             move |result| Message::ServerConnected(generation, id.clone(), add, result),
         )
+    }
+
+    fn resolve_and_connect_short_server(&mut self, input: String) -> Task<Message> {
+        let Some(config) = self.config.clone() else {
+            return Task::none();
+        };
+        self.server_connecting = true;
+        self.server_generation = self.server_generation.wrapping_add(1);
+        let generation = self.server_generation;
+        let relays = config.friends_directory.clone();
+        let state = config.state.clone();
+        Task::perform(
+            async move {
+                let (invite, hint) = kr_p2p::directory::resolve_server_any(&input, &relays)
+                    .await
+                    .inspect_err(|err| diag::record(&state, "sv_resolve_error", &err.to_string()))
+                    .map_err(|_| String::new())?;
+                let id = invite.to_string();
+                let bridge = servers::Bridge::open_with_hint(&config.state, &invite, hint)
+                    .await
+                    .inspect_err(|err| diag::record(&state, "s1_connect_error", &err.to_string()))
+                    .map_err(|_| id.clone())?;
+                let config = config.with_route(&bridge.route);
+                let status = tokio::task::spawn_blocking(move || probe(&config))
+                    .await
+                    .unwrap_or(Server::Offline);
+                Ok((id, bridge, status))
+            },
+            move |res| match res {
+                Ok((id, bridge, status)) => {
+                    Message::ServerConnected(generation, id, true, Ok((bridge, status)))
+                }
+                Err(id) => Message::ServerConnected(generation, id, true, Err(())),
+            },
+        )
+    }
+
+    fn dispatch_parsed_invite(&mut self, parsed: kr_p2p::ParsedInvite) -> Task<Message> {
+        let canonical = parsed.canonical_text();
+        if parsed.is_server() {
+            self.mode = Mode::Servers;
+            let _ = save_preference(
+                self.config.as_ref().map(|c| c.state.as_path()),
+                "mode.json",
+                self.mode,
+            );
+            self.server_invite = canonical;
+            self.server_notice = None;
+            return self.update(Message::AddServer);
+        }
+        self.mode = Mode::OfflineFriends;
+        let _ = save_preference(
+            self.config.as_ref().map(|c| c.state.as_path()),
+            "mode.json",
+            self.mode,
+        );
+        default_friends_name(&mut self.friends_name);
+        self.friends_code = canonical;
+        self.friends_notice = None;
+        if self.files == Files::Ready {
+            return self.update(Message::FriendsJoin);
+        }
+        Task::none()
     }
 
     fn select_server(&mut self, id: Option<servers::Id>) {
@@ -536,7 +622,7 @@ impl Player {
             && self.server_bridge.is_none()
             && let Some(invite) = self.selected().and_then(|entry| entry.invite.clone())
         {
-            return self.connect_server(invite, false);
+            return self.connect_server(invite, None, false);
         }
         if !self.probing
             && let Some((c, id)) = self
@@ -693,20 +779,35 @@ impl Player {
                 }
             }
             Message::AddServer if self.server_editable() => {
-                let Ok(invite @ kr_p2p::Invite::Server { .. }) = self.server_invite.trim().parse()
-                else {
+                let Some(parsed) = kr_p2p::extract_invite(&self.server_invite) else {
                     self.server_notice = Some(Copy::InviteBad);
                     return Task::none();
                 };
-                let id = invite.to_string();
-                if !self.catalog.iter().any(|entry| entry.id == id)
-                    && !self.server_prefs.has_space()
-                {
-                    self.server_notice = Some(Copy::ServerListFull);
-                    return Task::none();
+                if !parsed.is_server() {
+                    return self.dispatch_parsed_invite(parsed);
                 }
-                self.server_notice = None;
-                return self.connect_server(invite, true);
+                match parsed {
+                    kr_p2p::ParsedInvite::ServerFull(invite) => {
+                        let id = invite.to_string();
+                        if !self.catalog.iter().any(|entry| entry.id == id)
+                            && !self.server_prefs.has_space()
+                        {
+                            self.server_notice = Some(Copy::ServerListFull);
+                            return Task::none();
+                        }
+                        self.server_notice = None;
+                        return self.connect_server(invite, None, true);
+                    }
+                    kr_p2p::ParsedInvite::ServerShort(sv) => {
+                        if !self.server_prefs.has_space() {
+                            self.server_notice = Some(Copy::ServerListFull);
+                            return Task::none();
+                        }
+                        self.server_notice = None;
+                        return self.resolve_and_connect_short_server(sv.to_string());
+                    }
+                    _ => unreachable!(),
+                }
             }
             Message::RemoveServer(id) if self.server_editable() => {
                 if self
@@ -965,6 +1066,11 @@ impl Player {
                         Err(()) => (Copy::FilesBad, true),
                     });
                 }
+                if self.files == Files::Ready
+                    && let Some(pending) = self.pending_invite.take()
+                {
+                    return self.dispatch_parsed_invite(pending);
+                }
             }
             Message::Status(id, status) if self.server_prefs.selected.as_ref() == Some(&id) => {
                 self.server = status;
@@ -1026,22 +1132,65 @@ impl Player {
                 self.friends_bots.difficulty = difficulty;
                 self.save_friends_bots();
             }
-            Message::FriendsCode(code) if code.len() <= 128 => {
+            Message::FriendsCode(code) if code.len() <= 512 => {
                 self.friends_notice = None;
-                if code.trim_start().starts_with("S1-") {
+                let up = code.trim_start();
+                if up.starts_with("S1-")
+                    || up
+                        .get(..3)
+                        .is_some_and(|head| head.eq_ignore_ascii_case("sv-"))
+                {
                     self.server_invite = code.trim().to_owned();
                     return self.update(Message::Mode(Mode::Servers));
                 }
                 self.friends_code = code;
             }
-            Message::ServerInvite(code) if code.len() <= 128 => {
+            Message::ServerInvite(code) if code.len() <= 512 => {
                 let input = code.trim();
-                if input.starts_with("O1-") || input.starts_with("O1D-") {
+                if input.starts_with("O1-")
+                    || input.starts_with("O1D-")
+                    || input
+                        .get(..3)
+                        .is_some_and(|head| head.eq_ignore_ascii_case("pr-"))
+                    || input
+                        .get(..4)
+                        .is_some_and(|head| head.eq_ignore_ascii_case("lan-"))
+                {
                     self.friends_code = input.to_owned();
                     return self.update(Message::Mode(Mode::OfflineFriends));
                 }
                 self.server_notice = None;
                 self.server_invite = code;
+            }
+            Message::ToggleRevealInvite => {
+                self.reveal_room_code = !self.reveal_room_code;
+            }
+            Message::PasteInvite
+                if self.screen.is_none()
+                    && !self.starting
+                    && self.session.is_none()
+                    && !self.server_connecting =>
+            {
+                return iced::clipboard::read().map(Message::ClipboardInvite);
+            }
+            Message::ClipboardInvite(clip) => {
+                let Some(raw) = clip else {
+                    if self.mode == Mode::Servers {
+                        self.server_notice = Some(Copy::PasteEmpty);
+                    } else {
+                        self.friends_notice = Some(Copy::PasteEmpty);
+                    }
+                    return Task::none();
+                };
+                let Some(parsed) = kr_p2p::extract_invite(&raw) else {
+                    if self.mode == Mode::Servers {
+                        self.server_notice = Some(Copy::PasteEmpty);
+                    } else {
+                        self.friends_notice = Some(Copy::PasteEmpty);
+                    }
+                    return Task::none();
+                };
+                return self.dispatch_parsed_invite(parsed);
             }
             Message::FriendsFind
                 if !self.friends_finding && !self.starting && self.session.is_none() =>
@@ -1106,6 +1255,7 @@ impl Player {
             Message::FriendsHosted(result) => match result {
                 Ok(host) if !self.closing => {
                     let route = host.route();
+                    self.reveal_room_code = false;
                     self.friends_host = Some(host);
                     return self.launch_friends(route);
                 }
@@ -1115,7 +1265,12 @@ impl Player {
                 }
             },
             Message::FriendsJoin if self.can_friends() => {
-                let parsed = match kr_p2p::directory::parse_room_or_direct(&self.friends_code) {
+                if let Some(parsed) = kr_p2p::extract_invite(&self.friends_code)
+                    && parsed.is_server()
+                {
+                    return self.dispatch_parsed_invite(parsed);
+                }
+                let parsed = match kr_p2p::directory::parse_room_input(&self.friends_code) {
                     Ok(parsed) => parsed,
                     Err(kr_p2p::CodeError::Version(_)) => {
                         self.friends_notice = Some(Copy::FriendsVersion);
@@ -1129,20 +1284,22 @@ impl Player {
                 if !self.remember_friends_name() {
                     return Task::none();
                 }
-                let code = match parsed {
-                    Ok(code) => code,
-                    Err(direct) => {
+                match parsed {
+                    kr_p2p::directory::RoomInput::Direct(direct) => {
                         return self
                             .launch_friends(kr_p2p::room::Route::from_direct_invite(&direct));
                     }
-                };
-                if let Some(route) = self
-                    .friends_list
-                    .iter()
-                    .find(|room| code.matches_node(room.route.node))
-                    .map(|room| room.route.clone())
-                {
-                    return self.launch_friends(route);
+                    kr_p2p::directory::RoomInput::Room(code) => {
+                        if let Some(route) = self
+                            .friends_list
+                            .iter()
+                            .find(|room| code.matches_node(room.route.node))
+                            .map(|room| room.route.clone())
+                        {
+                            return self.launch_friends(route);
+                        }
+                    }
+                    kr_p2p::directory::RoomInput::Lan(_) => {}
                 }
                 self.starting = true;
                 self.friends_notice = None;

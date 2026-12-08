@@ -6,7 +6,7 @@
 
 use crate::{
     accounts::Player,
-    bot_ai::{BotDifficulty, BotManager, BotMode},
+    bot_ai::{BotDifficulty, BotLocale, BotManager, BotMode},
     room_registry::RoomKey,
     room_service::Hub,
 };
@@ -131,6 +131,19 @@ pub(crate) async fn execute_bot_command(
 
     match subcmd.as_str() {
         "help" | "?" => notice28(BOT_HELP_NOTICE),
+        "lang" => {
+            if args.len() != 1 {
+                return notice28("[Bot] !bot lang <vi|en|ko>");
+            }
+            let Some(loc) = BotLocale::from_tag(args[0]) else {
+                return notice28("[Bot] !bot lang <vi|en|ko>");
+            };
+            manager.set_locale(loc);
+            notice28(&format!(
+                "[Bot] Đã đổi ngôn ngữ nickname Bot sang: {}.",
+                loc.as_str().to_ascii_uppercase()
+            ))
+        }
         "match" => {
             if args.len() != 1 {
                 return notice28(BOT_HELP_NOTICE);

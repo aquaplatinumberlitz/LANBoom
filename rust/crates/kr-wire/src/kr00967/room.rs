@@ -747,6 +747,16 @@ const EMPTY_START121_PET_SECTION_13: [u8; 13] = [
 
 /// Patches the `0x646A70` outer pet list inside `S->C 121` (`0xDC7F30`), staying
 /// byte-identical when `pets` is empty.
+/// True iff `body` carries the measured 18-byte `Start121` tail containing
+/// `EMPTY_START121_PET_SECTION_13` (`0xE190B0` / `0x12456A0`) so `start121_pets`
+/// can project active battle `PetInfo` entries.
+pub fn start121_supports_pets(body: &[u8]) -> bool {
+    start_layout(body).is_ok_and(|StartLayout { size, .. }| {
+        let tail = &body[5 + size..];
+        tail.len() == 18 && tail[3..16] == EMPTY_START121_PET_SECTION_13
+    })
+}
+
 pub fn start121_pets(body: &[u8], pets: &[(u8, &super::PetInfo)]) -> io::Result<Vec<u8>> {
     if pets.is_empty() {
         return Ok(body.to_vec());

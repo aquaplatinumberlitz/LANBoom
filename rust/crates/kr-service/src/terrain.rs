@@ -130,7 +130,7 @@ impl Config {
         if self.map_sha256 != payload_sha256 {
             return Err(io::Error::other("terrain belongs to another pack map"));
         }
-        self.validate_measured(map_frame, start_frame, 9)
+        self.validate_measured(map_frame, start_frame, 10)
     }
     pub(crate) fn validate(&self, map_frame: &[u8], start_frame: &[u8]) -> io::Result<Terrain> {
         self.validate_limits(map_frame, start_frame, 2, 2)
@@ -182,7 +182,7 @@ impl Config {
         let error = || io::Error::other("unsupported pinned terrain profile");
         if self.kinds.len() != usize::from(self.width) * usize::from(self.height)
             || self.kinds.iter().any(|k| *k > 2)
-            || !(1..=9).contains(&maximum_power)
+            || !(1..=10).contains(&maximum_power)
             || !(1..=maximum_power).contains(&self.maximum_power)
             || sha(&self.kinds) != self.seed_sha256
             || self.map_sha256.len() != 64
@@ -254,7 +254,11 @@ impl Config {
             width: self.width,
             height: self.height,
             disable_bombs: self.disable_bombs,
-            max_power: self.maximum_power,
+            max_power: if maximum_power == 10 {
+                10
+            } else {
+                self.maximum_power
+            },
             owner_slots,
             pending: BTreeMap::new(),
             seen: BTreeSet::new(),
@@ -294,7 +298,7 @@ impl Terrain {
             width,
             height,
             disable_bombs: false,
-            max_power: 9,
+            max_power: 10,
             owner_slots: 8,
             pending: BTreeMap::new(),
             seen: BTreeSet::new(),

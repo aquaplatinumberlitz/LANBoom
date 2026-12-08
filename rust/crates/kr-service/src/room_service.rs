@@ -427,6 +427,12 @@ impl Hub {
         {
             return Err(err("local lobby roster has no common current transport"));
         }
+        let mut encoded_names = Vec::with_capacity(roster.len());
+        for owner in roster {
+            encoded_names.push(kr_wire::kr00967::text949x::encode_name(
+                &owner.player().display_name,
+            )?);
+        }
         let mut state = self
             .state
             .lock()
@@ -439,9 +445,9 @@ impl Hub {
         }
         // No await or fallible operation after the first insertion.
         let mut channels = Vec::with_capacity(roster.len());
-        for owner in roster {
+        for (owner, name_949x) in roster.iter().zip(encoded_names) {
             let identity = owner.player().wire_id;
-            let display_name = Some(owner.player().display_name.as_bytes().to_vec());
+            let display_name = Some(name_949x);
             let player_id = Some(owner.player().player_id);
             state.owners.insert(
                 identity,
@@ -649,6 +655,38 @@ impl Hub {
             entry.value.clone()
         };
         room_io::bot_round_map_snapshot(&shared, character_key).map(Some)
+    }
+    pub(crate) fn bot_member_is_setup(&self, room_number: u16, wire_id: u32) -> bool {
+        let shared = {
+            let Ok(state) = self.state.lock() else {
+                return false;
+            };
+            let Some(entry) = state
+                .rooms
+                .entries()
+                .find(|entry| entry.key.session == room_number)
+            else {
+                return false;
+            };
+            entry.value.clone()
+        };
+        room_io::bot_member_is_setup(&shared, wire_id)
+    }
+    pub(crate) fn bot_room_host_is_setup(&self, room_number: u16) -> bool {
+        let shared = {
+            let Ok(state) = self.state.lock() else {
+                return false;
+            };
+            let Some(entry) = state
+                .rooms
+                .entries()
+                .find(|entry| entry.key.session == room_number)
+            else {
+                return false;
+            };
+            entry.value.clone()
+        };
+        room_io::bot_room_host_is_setup(&shared)
     }
     pub(crate) fn bot_member_needs_ready(&self, room_number: u16, wire_id: u32) -> bool {
         let shared = {
@@ -1185,5 +1223,31 @@ mod local_tests {
             next.finish().await.unwrap();
             worker.shutdown().await.unwrap();
         });
+    }
+
+    #[test]
+    fn all_bot_and_vietnamese_display_names_encode_valid_949x_for_lobby_user_list69() {
+        for chunk in crate::bot_ai::BOT_DISPLAY_NAMES.chunks(11) {
+            let encoded: Vec<Vec<u8>> = chunk
+                .iter()
+                .map(|name| kr_wire::kr00967::text949x::encode_name(name).expect(name))
+                .collect();
+            let entries: Vec<kr_wire::kr00967::LobbyUserSimpleEntry<'_>> = encoded
+                .iter()
+                .map(|name| kr_wire::kr00967::LobbyUserSimpleEntry {
+                    name: name.as_slice(),
+                    level: 1,
+                    self_intro: b"",
+                    show_self_intro: 0,
+                })
+                .collect();
+            let body = kr_wire::kr00967::lobby_user_list69_with_intro(&entries)
+                .expect("S->C 69 must encode all 64 Vietnamese bot names cleanly");
+            assert!(!body.is_empty());
+        }
+        for sample in ["CuaĐỏ", "GióLốc", "Đạt01", "Quốc99", "Phương"] {
+            let wire_name = kr_wire::kr00967::text949x::encode_name(sample).expect(sample);
+            assert!(kr_wire::kr00967::user_simple_info_blob(&wire_name, 5).is_ok());
+        }
     }
 }

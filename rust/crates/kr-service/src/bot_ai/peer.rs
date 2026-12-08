@@ -30,7 +30,7 @@ use tokio::{
 };
 use zeroize::Zeroizing;
 
-const CONNECT_DEADLINE: Duration = Duration::from_secs(12);
+const CONNECT_DEADLINE: Duration = Duration::from_secs(15);
 const FRIENDS_GUEST_TAG: &[u8; 8] = b"KR-O1-01";
 
 #[derive(Clone)]
@@ -318,7 +318,7 @@ struct StartRow {
     team: u8,
 }
 
-fn parse_start121_rows(body: &[u8]) -> io::Result<Vec<StartRow>> {
+fn parse_start121_rows(body: &[u8]) -> io::Result<(Vec<StartRow>, u8)> {
     if body.len() < 6 {
         return Err(failure("short Start121"));
     }
@@ -354,7 +354,7 @@ fn parse_start121_rows(body: &[u8]) -> io::Result<Vec<StartRow>> {
             team: row[5],
         });
     }
-    Ok(out)
+    Ok((out, roomtype))
 }
 
 fn parse_routes153(body: &[u8], own_slot: u8) -> io::Result<(u32, Vec<(u8, SocketAddrV4)>)> {
@@ -396,6 +396,7 @@ struct ActiveRound {
     routes: Vec<(u8, SocketAddrV4)>,
     bomb_serial: u32,
     last_survivor_ms: u64,
+    is_hidden_catch: bool,
 }
 
 pub(crate) async fn run_bot_peer(
@@ -525,9 +526,23 @@ async fn run_bot_peer_inner(
                 (spec.room_session, spec.room_id, slot)
             };
 
-        // Complete Waiting Room setup C->S 585 -> S->C 117.
+        // Complete Waiting Room setup C->S 585 -> S->C 238 + S->C 117.
+        // Wait for `table238` first so an in-flight host `C->S 96 -> selected117`
+        // cannot be mistaken for our `4000ms` setup `final_batch`, then confirm
+        // `Hub` has committed `member.setup = true` before sending `92`/`97`/`95`.
         wire.send(585, &fields(&[(0, U32)])).await?;
+        wire.expect_until(238).await?;
         wire.expect_until(117).await?;
+        let setup_deadline = Instant::now() + Duration::from_secs(2);
+        while !spec
+            .hub
+            .bot_member_is_setup(active_room_session, profile_id)
+        {
+            if Instant::now() >= setup_deadline {
+                return Err(failure("bot setup commit deadline"));
+            }
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
 
         if spec.player_choices {
             if spec.initial_character != 0 {
@@ -693,7 +708,7 @@ async fn run_bot_peer_inner(
                     121 => {
                         in_waiting_room = false;
                         last_ready_sent = None;
-                        let rows = parse_start121_rows(&pkt.payload)?;
+                        let (rows, roomtype) = parse_start121_rows(&pkt.payload)?;
                         let own = rows
                             .iter()
                             .copied()
@@ -704,6 +719,8 @@ async fn run_bot_peer_inner(
                                 character: spec.initial_character,
                                 team: spec.initial_team,
                             });
+                        let is_hidden_catch =
+                            kr_wire::kr00967::hidden_catch::is_hidden_catch_room_mode(roomtype);
                         let map_snap = spec
                             .hub
                             .bot_round_map_snapshot(active_room_session, own.character)?
@@ -715,7 +732,7 @@ async fn run_bot_peer_inner(
                             &map_snap.hits,
                             &map_snap.ray_barriers,
                             &map_snap.ray_ports,
-                            map_snap.disable_bombs,
+                            map_snap.disable_bombs || is_hidden_catch,
                         );
                         if let Some(floor) = pending_floor.take() {
                             for (index, row, col, kind) in floor.visible_items() {
@@ -789,6 +806,10 @@ async fn run_bot_peer_inner(
                         brain.needle_supported = map_snap.needle_supported;
                         brain.rescue_supported = map_snap.rescue_supported;
                         brain.shield_supported = map_snap.shield_supported;
+                        if current_difficulty.profile().use_active_items {
+                            brain.has_needle = map_snap.needle_supported;
+                            brain.shield_charges = u8::from(map_snap.shield_supported);
+                        }
 
                         active_round = Some(ActiveRound {
                             brain,
@@ -797,6 +818,7 @@ async fn run_bot_peer_inner(
                             routes: Vec::new(),
                             bomb_serial: 1,
                             last_survivor_ms: 0,
+                            is_hidden_catch,
                         });
 
                         // Acknowledge map load & report local UDP socket port via C->S 99.
@@ -822,23 +844,31 @@ async fn run_bot_peer_inner(
                             round.round_key = Some(rkey);
                             round.routes = routes;
                             round.round_start = Instant::now();
-                            // Emit initial spawn UDP frame & survivor witness 21 immediately.
-                            if let Some(frame17) =
-                                round.brain.step_udp_movement(0, rkey, bot_profile_id)
-                            {
-                                for &(_, addr) in &round.routes {
-                                    let _ = udp.send_to(&frame17, addr).await;
+                            if round.is_hidden_catch {
+                                wire.send(
+                                    kr_wire::kr00967::hidden_catch::HC_C2S_READY_240,
+                                    &[0; 4],
+                                )
+                                .await?;
+                            } else {
+                                // Emit initial spawn UDP frame & survivor witness 21 immediately.
+                                if let Some(frame17) =
+                                    round.brain.step_udp_movement(0, rkey, bot_profile_id)
+                                {
+                                    for &(_, addr) in &round.routes {
+                                        let _ = udp.send_to(&frame17, addr).await;
+                                    }
                                 }
+                                life_tick = life_tick.wrapping_add(1);
+                                send_survivor21(
+                                    &mut wire,
+                                    round.brain.slot,
+                                    round.brain.pixel_x.max(0) as u16,
+                                    round.brain.pixel_y.max(0) as u16,
+                                    life_tick,
+                                )
+                                .await?;
                             }
-                            life_tick = life_tick.wrapping_add(1);
-                            send_survivor21(
-                                &mut wire,
-                                round.brain.slot,
-                                round.brain.pixel_x.max(0) as u16,
-                                round.brain.pixel_y.max(0) as u16,
-                                life_tick,
-                            )
-                            .await?;
                         }
                     }
                     159 => {
@@ -953,6 +983,7 @@ async fn run_bot_peer_inner(
                     continue;
                 }
                 if let Some(round) = active_round.as_mut()
+                    && !round.is_hidden_catch
                     && let Some(rkey) = round.round_key
                 {
                     let now_ms = round.round_start.elapsed().as_millis() as u64;

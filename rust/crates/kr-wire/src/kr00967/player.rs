@@ -344,12 +344,18 @@ impl PlayerTemplate {
         } else {
             body.len() == expected_len
         };
+        let tail98 = &stream[10 + length..];
+        let valid_profile_tail = if allow_variable_suffix {
+            tail98.len() == 98 && tail98[..11] == [0; 11] && tail98[13..] == [0; 85]
+        } else {
+            tail98 == [0; 98]
+        };
         if !(if account {
             (3..=15).contains(&length)
         } else {
             matches!(length, 5 | 7)
         }) || size != 108 + length
-            || stream[10 + length..] != [0; 98]
+            || !valid_profile_tail
             || !valid_total_len
         {
             return Err(io::Error::other("unsupported player106 zero-profile"));
@@ -379,14 +385,14 @@ impl PlayerTemplate {
         {
             return Err(io::Error::other("unsupported player106 identity/name"));
         }
-        self.project_name(identity, name, None, None)
+        self.project_name(identity, name, None, None, 0)
     }
     pub fn project_account(&self, identity: u32, name: &[u8]) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        self.project_name(identity, name, None, None)
+        self.project_name(identity, name, None, None, 0)
     }
     /// Project an account with optional `CSlotAccessoryPacket` cosmetics. When `accessories.is_empty()`,
     /// output is 100% byte-identical to `project_account`.
@@ -400,6 +406,14 @@ impl PlayerTemplate {
     }
     /// Project an account with optional `CSlotAccessoryPacket` cosmetics and optional `PetInfo`.
     /// Output is 100% byte-identical to `project_account` when both are empty/absent.
+    /// True iff this `S->C 106` template carries the measured 57-byte `0x5a` +
+    /// `DEFAULT_EMPTY_ACCESSORY_28` profile suffix capable of projecting `PetInfo`
+    /// and `CSlotAccessoryPacket` cosmetics.
+    pub fn supports_cosmetics(&self) -> bool {
+        self.suffix.len() == 57
+            && self.suffix[12] == 0x5a
+            && self.suffix[29..] == DEFAULT_EMPTY_ACCESSORY_28
+    }
     pub fn project_account_with_cosmetics(
         &self,
         identity: u32,
@@ -407,12 +421,25 @@ impl PlayerTemplate {
         accessories: &SlotAccessoryPacket,
         pet: Option<&super::PetInfo>,
     ) -> io::Result<Vec<u8>> {
+        self.project_account_with_cosmetics_and_level(identity, name, accessories, pet, 0)
+    }
+    /// Project an account with optional `CSlotAccessoryPacket` cosmetics, optional `PetInfo`,
+    /// and optional `UserSimpleInfo` level (`Lv.%3d` medal at `tail[11..13]`).
+    /// Output is 100% byte-identical to `project_account` when all three are empty/zero.
+    pub fn project_account_with_cosmetics_and_level(
+        &self,
+        identity: u32,
+        name: &[u8],
+        accessories: &SlotAccessoryPacket,
+        pet: Option<&super::PetInfo>,
+        level: u16,
+    ) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        if accessories.is_empty() && pet.is_none() {
-            return self.project_name(identity, name, None, None);
+        if accessories.is_empty() && pet.is_none() && level == 0 {
+            return self.project_name(identity, name, None, None, 0);
         }
         if self.suffix.len() != 57
             || self.suffix[12] != 0x5a
@@ -431,6 +458,7 @@ impl PlayerTemplate {
             name,
             pet_blob.as_deref(),
             encoded_accessories.as_deref(),
+            level,
         )
     }
     /// Validate an `S->C 106` body carrying a variable-length `PetInfo` and/or `CSlotAccessoryPacket` suffix.
@@ -457,10 +485,13 @@ impl PlayerTemplate {
         name: &[u8],
         pet_blob: Option<&[u8]>,
         accessories_tail: Option<&[u8]>,
+        level: u16,
     ) -> io::Result<Vec<u8>> {
         let mut inner = (name.len() as u32).to_le_bytes().to_vec();
         inner.extend_from_slice(name);
-        inner.extend_from_slice(&[0; 98]);
+        let mut tail98 = [0u8; 98];
+        tail98[11..13].copy_from_slice(&level.to_le_bytes());
+        inner.extend_from_slice(&tail98);
         let mut stream = vec![0x18];
         stream.extend_from_slice(&((inner.len() + 1) as u32).to_le_bytes());
         stream.push(0);
@@ -682,6 +713,25 @@ mod tests {
             .unwrap();
         assert_eq!(both.len(), pet_only.len() + 3 + 12);
         assert!(PlayerTemplate::is_valid_account_with_accessories(&both));
+
+        // Pet + accessories + veteran medal level + hidden character 3003 (Brown).
+        let with_level = template
+            .project_account_with_cosmetics_and_level(
+                70001,
+                b"CookieA",
+                &accessories,
+                Some(&pet),
+                388,
+            )
+            .unwrap();
+        assert!(PlayerTemplate::is_valid_account_with_accessories(
+            &with_level
+        ));
+        let p106 = super::super::player106(&with_level, 70001, 1, 3, true, false).unwrap();
+        let p106_brown = super::super::player106_character(&p106, 3003).unwrap();
+        assert!(PlayerTemplate::is_valid_account_with_accessories(
+            &p106_brown
+        ));
 
         // Non-zero pet branch fails validation if suffix[12] != 0x5a.
         let mut bad_base = example();

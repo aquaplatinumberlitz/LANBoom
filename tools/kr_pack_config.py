@@ -641,6 +641,14 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 choice['terrain']['fixtures'] = {k: new[k]['fixture']['sha256'] for k in ('map', 'start')}
         choices.append(choice)
 
+    if scope == 'full-game' and unlock_all and not alias_rows:
+        hc_short = b'HiddenCatchTest00'
+        hc_theme, hc_img, hc_gt, hc_tail = _infer_family_meta('HiddenCatchTest00')
+        alias_rows.append(_pack_table238_row(
+            len(maps),
+            399, hc_short, hc_short, hc_gt, hc_theme, hc_img,
+            b'\x00\x01', b'\xff\xff\xff\x00\x00\x00\x00', hc_tail, b4=9,
+        ))
     all_rows = rows + alias_rows
     table, crc = raw_blob(struct.pack('<H', len(all_rows)) + b''.join(all_rows))
     for i, actor in enumerate(two['actors']):
@@ -688,14 +696,22 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         # stats so a supported character plays with the same stats as the client.
         if full:
             chars = {key: stats for key, stats in chars.items() if int(key) in F1_CHARACTERS}
-        round_config['characters'] = enabled_characters(chars, uses_terrain=uses_terrain)
+        round_config['characters'] = (
+            sorted(int(key) for key in chars)
+            if scope == 'full-game'
+            else enabled_characters(chars, uses_terrain=uses_terrain)
+        )
     ordinary = round_config['characters']
     if full:
         ordinary = [key for key in ordinary if key not in _CLASS_C_KEYS]
         round_config['characters'] = ordinary
         if allow_class_c or scope == 'full-game':
             room['allow_class_c_characters'] = True
-            class_c = _CLASS_C_KEYS - _CLASS_C_POWER_TEN if uses_terrain else _CLASS_C_KEYS
+            class_c = (
+                _CLASS_C_KEYS
+                if (scope == 'full-game' and unlock_all) or not uses_terrain
+                else _CLASS_C_KEYS - _CLASS_C_POWER_TEN
+            )
             round_config['characters'] = ordinary + sorted(class_c)
     round_config['pack_stats'] = {str(key): chars[str(key)] for key in ordinary}
     if scope == 'full-game':

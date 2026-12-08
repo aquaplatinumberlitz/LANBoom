@@ -251,7 +251,7 @@ fn sanitize(detail: &str) -> String {
             marker = "<redacted>";
             (&rest[..prefix], prefix + end)
         } else if boundary
-            && ["O1D-", "S1-", "O1-"]
+            && ["lanboom://", "O1D-", "S1-", "O1-", "PR-", "LAN-", "SV-"]
                 .into_iter()
                 .any(|p| starts_ascii(rest, p))
         {
@@ -259,7 +259,7 @@ fn sanitize(detail: &str) -> String {
             (
                 "",
                 rest.bytes()
-                    .take_while(|b| word_byte(*b) || *b == b'-')
+                    .take_while(|b| word_byte(*b) || matches!(*b, b'-' | b':' | b'/'))
                     .count(),
             )
         } else {
@@ -333,11 +333,12 @@ mod tests {
 
     #[test]
     fn redacts_invites_and_flattens_newlines() {
-        let out =
-            sanitize("connect failed\nfor S1-secretcode and (O1-roomcode), room=O1D-other\tok");
+        let out = sanitize(
+            "connect failed\nfor S1-secretcode and (O1-roomcode), room=O1D-other pr=PR-7K9P-2M4X lan=LAN-1234-5678-9ABC sv=SV-ABCD-EFGH-JKLM uri=lanboom://join/PR-7K9P-2M4X\tok",
+        );
         assert_eq!(
             out,
-            "connect failed for <redacted-invite> and (<redacted-invite>), room=<redacted-invite> ok"
+            "connect failed for <redacted-invite> and (<redacted-invite>), room=<redacted-invite> pr=<redacted-invite> lan=<redacted-invite> sv=<redacted-invite> uri=<redacted-invite> ok"
         );
     }
 

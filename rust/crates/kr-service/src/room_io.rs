@@ -288,14 +288,14 @@ pub(crate) fn load_player_round(
             "player rounds require direct UDP and no terrain profile",
         ));
     }
-    if characters.maximum_power() > 9
+    if characters.maximum_power() > 10
         && (source.model.terrain.is_some()
             || source
                 .maps
                 .as_ref()
                 .is_some_and(|maps| maps.choices.iter().any(|choice| choice.terrain.is_some())))
     {
-        return Err(err("power 10 exceeds the measured terrain scope"));
+        return Err(err("power 11 exceeds the measured terrain scope"));
     }
     // Keep the measured source map/outer branch. Rows will be generated from
     // current choices rather than selected by slot in the retained fixture.
@@ -399,6 +399,20 @@ pub(crate) fn bot_room_snapshot(
         .and_then(|mr| mr.characters.as_ref())
         .map(|catalog| catalog.keys())
         .unwrap_or_else(|| vec![0, 1]);
+    let existing_characters: Vec<u16> = runtime
+        .model
+        .members
+        .values()
+        .filter_map(|m| m.character)
+        .collect();
+    let host_display_name = runtime
+        .model
+        .host
+        .and_then(|hid| runtime.channels.get(&hid))
+        .and_then(|ch| ch.relay_authority.as_ref())
+        .map(|auth| auth.player().display_name.clone());
+    let room_title = wire::text949x::decode(&runtime.title)
+        .unwrap_or_else(|_| String::from_utf8_lossy(&runtime.title).into_owned());
     Ok(crate::bot_ai::BotRoomSnapshot {
         key,
         in_waiting_room: runtime.model.phase == Phase::Idle,
@@ -412,7 +426,28 @@ pub(crate) fn bot_room_snapshot(
         player_choices: runtime.rules.player_choices,
         member_teams,
         admitted_characters,
+        existing_characters,
+        host_display_name,
+        room_title,
     })
+}
+
+pub(crate) fn bot_member_is_setup(shared: &Shared, wire_id: u32) -> bool {
+    let Ok(runtime) = shared.lock() else {
+        return false;
+    };
+    runtime.model.members.get(&wire_id).is_some_and(|m| m.setup)
+}
+
+pub(crate) fn bot_room_host_is_setup(shared: &Shared) -> bool {
+    let Ok(runtime) = shared.lock() else {
+        return false;
+    };
+    runtime
+        .model
+        .host
+        .and_then(|host_id| runtime.model.members.get(&host_id))
+        .is_some_and(|m| m.setup)
 }
 
 pub(crate) fn bot_member_needs_ready(shared: &Shared, wire_id: u32) -> bool {
@@ -1453,6 +1488,38 @@ pub(crate) fn configure_selected_room(
         {
             room.allow_coop_single_team_start = true;
         }
+        let start_tpl = room
+            .maps
+            .as_ref()
+            .and_then(|m| m.choices.first()?.bodies.get(&Template::Start121))
+            .or_else(|| {
+                room.managed_round
+                    .as_ref()
+                    .and_then(|p| p.bodies.get(&Template::Start121))
+            })
+            .or_else(|| room.bodies.get(&Template::Start121))
+            .cloned();
+        let play_tpl = room
+            .maps
+            .as_ref()
+            .and_then(|m| m.choices.first()?.bodies.get(&Template::Play196))
+            .or_else(|| room.bodies.get(&Template::Play196))
+            .cloned();
+        if let (Some(st), Some(pt)) = (start_tpl, play_tpl)
+            && let (Ok(m117), Ok(s121), Ok(p196), Ok(f582)) = (
+                wire::custom_map::encode_custom_map_117(399, 0),
+                wire::custom_map::project_custom_map_start121(&st, 399, b"HiddenCatchTest00", 0),
+                wire::custom_map::project_custom_map_play196(&pt, 399),
+                wire::empty_floor582(),
+            )
+        {
+            room.bodies.insert(Template::Map117, m117);
+            room.bodies.insert(Template::Start121, s121);
+            room.bodies.insert(Template::Play196, p196);
+            room.bodies.insert(Template::Floor582, f582);
+            room.selected_map = usize::MAX;
+            room.model.terrain = None;
+        }
     }
     if selected == Some(33) {
         room.model.set_allow_coop_single_team_start(true);
@@ -1772,10 +1839,9 @@ impl Runtime {
         }
         self.maps
             .as_ref()
-            .map_or(self.model.capacity(), |maps| {
-                self.model
-                    .capacity()
-                    .min(maps.choices[self.selected_map].spawn_count)
+            .and_then(|maps| maps.choices.get(self.selected_map))
+            .map_or(self.model.capacity(), |choice| {
+                self.model.capacity().min(choice.spawn_count)
             })
             .min(self.model.capacity() - usize::from(self.model.waiting.ai_slot.is_some()))
     }
@@ -1903,13 +1969,20 @@ impl Runtime {
             .ok_or_else(|| err("missing current player projection"))?
             .clone();
         let body = if let Some(authority) = owner {
-            crate::player_template::PlayerTemplate::parse(&reply.payload)?
-                .project_account_with_cosmetics(
+            let tpl = crate::player_template::PlayerTemplate::parse(&reply.payload)?;
+            let name_949x =
+                kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?;
+            if tpl.supports_cosmetics() {
+                tpl.project_account_with_cosmetics_and_level(
                     m.key.identity,
-                    &kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?,
+                    &name_949x,
                     &m.accessories,
                     m.pet.as_ref(),
+                    m.level,
                 )?
+            } else {
+                tpl.project_account(m.key.identity, &name_949x)?
+            }
         } else {
             reply.payload
         };
@@ -3775,6 +3848,34 @@ impl Session {
             .pet = pet;
         Ok(())
     }
+    pub(crate) fn set_level(&self, level: u16) -> io::Result<()> {
+        let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        let member = runtime.member(self.identity, self.connection)?;
+        if !runtime.model.current(member.key) || !matches!(runtime.model.phase, Phase::Idle) {
+            return Err(err("level requires idle room membership"));
+        }
+        runtime
+            .model
+            .members
+            .get_mut(&self.identity)
+            .expect("current member")
+            .level = level;
+        Ok(())
+    }
+    pub(crate) fn set_bot_carried_needle(&self, enabled: bool) -> io::Result<()> {
+        let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        let member = runtime.member(self.identity, self.connection)?;
+        if !runtime.model.current(member.key) || !matches!(runtime.model.phase, Phase::Idle) {
+            return Err(err("bot carried needle requires idle room membership"));
+        }
+        runtime
+            .model
+            .members
+            .get_mut(&self.identity)
+            .expect("current member")
+            .bot_carried_needle = enabled;
+        Ok(())
+    }
 
     pub(crate) fn select_custom_map(&self, sel: CustomMapRoomSelection<'_>) -> io::Result<()> {
         let CustomMapRoomSelection {
@@ -3925,6 +4026,11 @@ impl Session {
     }
     pub fn packet(&self, opcode: u32, body: &[u8]) -> io::Result<Observation> {
         self.packet_owned(opcode, body, None, None)
+    }
+    pub(crate) fn is_active_member(&self) -> bool {
+        self.shared
+            .lock()
+            .is_ok_and(|r| r.member(self.identity, self.connection).is_ok())
     }
     pub(crate) fn owns_slot(&self, slot: u8) -> io::Result<bool> {
         let runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
@@ -4553,6 +4659,11 @@ impl Session {
                         catalog.get(key).is_ok()
                             && crate::characters::class_c_loading79_matches(key, selected)
                     }))
+                    || member.character.is_some_and(|key| {
+                        matches!(key, 3000..=3004)
+                            && catalog.get(key).is_ok()
+                            && (selected == key.to_le_bytes()[0] || selected == 5 || selected == 0)
+                    })
                     || (r.room_mode() == Some(12)
                         && member.character.is_some_and(|key| {
                             catalog.get(key).is_ok()
@@ -5432,6 +5543,13 @@ impl Session {
                         });
                     }
                 }
+                if r.rules.life_actions.needle() {
+                    for member in next.members.values_mut() {
+                        if member.bot_carried_needle {
+                            member.life.grant_carried_needle_credit();
+                        }
+                    }
+                }
                 if !solo
                     && matches!(
                         r.rules.endpoint,
@@ -5492,16 +5610,21 @@ impl Session {
                 } else {
                     player_start
                 };
-                let slot_pets = next
-                    .members
-                    .values()
-                    .filter_map(|member| member.pet.as_ref().map(|pet| (member.slot, pet)))
-                    .collect::<Vec<_>>();
+                let slot_pets = if next.hidden_catch.is_some() {
+                    Vec::new()
+                } else {
+                    next.members
+                        .values()
+                        .filter_map(|member| member.pet.as_ref().map(|pet| (member.slot, pet)))
+                        .collect::<Vec<_>>()
+                };
                 if !slot_pets.is_empty() {
                     let source = start_payload
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
-                    start_payload = Some(wire::start121_pets(source, &slot_pets)?);
+                    if wire::start121_supports_pets(source) {
+                        start_payload = Some(wire::start121_pets(source, &slot_pets)?);
+                    }
                 }
                 for peer in Runtime::transport_representatives(next.members.values()) {
                     let mut start_packets = vec![("floor582".into(), r.round_floor_reply()?)];
@@ -6028,31 +6151,35 @@ impl Session {
                 if body.len() != 6 {
                     return Err(err("map choice96 shape"));
                 }
+                if r.selected_map == usize::MAX
+                    && (next.hidden_catch.is_some() || matches!(r.room_mode(), Some(28 | 29 | 31)))
+                {
+                    return Ok(Observation::default());
+                }
                 let code = read_uint(&body[..2], Width::U16).map_err(io::Error::other)? as u16;
                 let index = read_uint(&body[2..], Width::U32).map_err(io::Error::other)? as u32;
                 let catalog = r.maps.as_ref().expect("catalog");
                 let chosen = match catalog.select(code, index) {
                     Ok(chosen) => chosen,
                     Err(error) => {
-                        if matches!(r.room_mode(), Some(28 | 29 | 31)) {
-                            catalog
+                        if next.hidden_catch.is_some()
+                            || matches!(r.room_mode(), Some(28 | 29 | 31))
+                        {
+                            let Some(hc_idx) = catalog
                                 .choices
                                 .iter()
                                 .position(|c| c.code == 399)
                                 .or_else(|| catalog.choices.iter().position(|c| c.code == 384))
-                                .ok_or(error)?
+                            else {
+                                return Ok(Observation::default());
+                            };
+                            hc_idx
                         } else {
                             return Err(error);
                         }
                     }
                 };
-                if !member.setup
-                    && (matches!(r.room_mode(), Some(28 | 29 | 31))
-                        || (matches!(r.room_mode(), Some(14 | 16 | 33)) && chosen == 0))
-                {
-                    // CPrepareStage / CHiddenCatchWaitingRoomStage::OnEnter sends an initial
-                    // C->S 96 before the 1s room setup batch delivers Map117; preserve the
-                    // pending setup batch's map_revision so S->C 106 + Map117 + 618/615/634 fire.
+                if !member.setup && matches!(r.room_mode(), Some(14 | 16 | 33)) && chosen == 0 {
                     return Ok(Observation::default());
                 }
                 if next.members.len() > catalog.choices[chosen].spawn_count {
@@ -6968,7 +7095,7 @@ impl Session {
                     return Err(err("report observation size"));
                 }
                 let subtype = read_uint(&body[..1], Width::U8).map_err(io::Error::other)? as u8;
-                if next.hidden_catch.is_some() && matches!(subtype, 0 | 1) {
+                if next.hidden_catch.is_some() {
                     r.publish(next, effects)?;
                     return Ok(Observation::default());
                 }

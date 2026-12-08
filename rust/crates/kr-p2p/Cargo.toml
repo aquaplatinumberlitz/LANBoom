@@ -10,6 +10,7 @@ lab = ["iroh-relay/server", "dep:rcgen", "dep:rustls"]
 
 [dependencies]
 data-encoding = "=2.11.1"
+if-addrs = "=0.15.0"
 mdns-sd = { version = "=0.22.0", default-features = false, features = ["async"] }
 nostr-sdk = { version = "=0.44.1", default-features = false }
 ring = "=0.17.14"

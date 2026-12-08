@@ -1499,6 +1499,8 @@ def build_exes(pe, catalogs, scratch, result, approved):
 
 
 def release_base(kr, out):
+    import kr_pack_export
+
     # Source tree also contains host probes and previous runtime logs.
     excluded = {'krdump32.exe', 'krhook.dll', 'krhookmem.exe', 'krhookpro.exe', 'krlaunch.exe'}
     for path in sorted(kr.rglob('*')):
@@ -1507,6 +1509,14 @@ def release_base(kr, out):
         target = out / path.relative_to(kr)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.symlink_to(path)
+    ndadata = out / 'ndadata'
+    ndadata.mkdir(parents=True, exist_ok=True)
+    for pak in ('HCPuzzle01', 'HCPuzzle02'):
+        for ext in ('.pak', '.idx', '.idd'):
+            existing = ndadata / f'{pak}{ext}'
+            if existing.is_symlink() or existing.exists():
+                existing.unlink()
+        kr_pack_export.write_procedural_hiddencatch_pack(ndadata, pak)
     (out / 'CALog.log').touch(exist_ok=False)
 
 

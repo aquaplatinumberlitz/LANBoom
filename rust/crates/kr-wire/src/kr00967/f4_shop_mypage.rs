@@ -1269,6 +1269,161 @@ pub const KR00967_FXSTOCK_STREAM_CHECKSUMS: [u32; 4] =
     [0x0432_be8b, 0xf57e_9cc9, 0xa277_f5ea, 0x15f8_57d9];
 pub const KR00967_PACKAGEMAP_STREAM_CHECKSUM: u32 = 0xfb22_5c8c;
 
+/// `adler32(0, inner)` stream checksums for shipped `pha-d-l10n-pack-v9` 949x
+/// Vietnamese and English `fxstock0..3.ini` files, allowing standalone S1 servers
+/// (which carry zero client `.ini` files) to preserve local localized Shop stock.
+pub const VI949X_FXSTOCK_STREAM_CHECKSUMS: [u32; 4] =
+    [0xfd32_15eb, 0xbd37_2287, 0x6174_e9aa, 0x53ca_fe25];
+pub const EN949X_FXSTOCK_STREAM_CHECKSUMS: [u32; 4] =
+    [0x95db_1b24, 0xf03c_dd5d, 0xcfff_207c, 0xf7f7_3f31];
+
+/// Localized Vietnamese (`949x-vi`) 38-entry Shop category tree (`S->C 675`).
+pub const DEFAULT_VI949X_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
+    (
+        0,
+        0,
+        &[0xc7, 0x9d, 0xd2, 0x78, 0x20, 0x78, 0x75, 0xd2, 0x56, 0x74],
+    ),
+    (
+        0,
+        1,
+        &[0xc7, 0x9d, 0xd2, 0x78, 0x20, 0x78, 0x75, 0xd2, 0x56, 0x74],
+    ),
+    (0, 2, &[0x4d, 0xd2, 0x98, 0x69]),
+    (0, 3, &[0x48, 0x6f, 0x74]),
+    (0, 4, &[0x47, 0xc7, 0x83, 0x69]),
+    (0, 5, &[0x56, 0xc7, 0x4c, 0x4e, 0x47]),
+    (0, 6, &[0x51, 0x75, 0xc7, 0x6c]),
+    (0, 7, &[0x51, 0x75, 0x61, 0x79]),
+    (0, 8, &[0x42, 0x6f, 0x6f, 0x73, 0x74]),
+    (
+        1,
+        0,
+        &[0x54, 0x72, 0xc7, 0x82, 0x20, 0x63, 0x68, 0xc9, 0x6e, 0x69],
+    ),
+    (1, 1, &[0x54, 0xd2, 0x56, 0x74, 0x20, 0x63, 0xd2, 0x54]),
+    (1, 2, &[0x43, 0x68, 0xd3, 0x44]),
+    (1, 3, &[0x4b, 0x69, 0x6d]),
+    (
+        1,
+        4,
+        &[0x54, 0x69, 0xd2, 0x84, 0x6e, 0x20, 0xc7, 0x78, 0x63, 0x68],
+    ),
+    (1, 5, &[0x43, 0xc7, 0x6d]),
+    (1, 6, &[0xc7, 0x9d, 0xc7, 0x84, 0x69]),
+    (1, 7, &[0x50, 0x65, 0x74]),
+    (
+        2,
+        0,
+        &[0x4e, 0x68, 0xc7, 0x6e, 0x6e, 0x20, 0x76, 0xd2, 0x64, 0x74],
+    ),
+    (2, 1, &[0x54, 0xd2, 0x56, 0x74, 0x20, 0x63, 0xd2, 0x54]),
+    (2, 2, &[0x42, 0xc7, 0x83, 0x6e, 0x67]),
+    (2, 3, &[0x4e, 0x56]),
+    (2, 4, &[0x4d, 0xc8, 0x90]),
+    (2, 5, &[0xc7, 0x4d, 0x6f]),
+    (2, 6, &[0x4d, 0xd2, 0x6e, 0x74]),
+    (2, 7, &[0x43, 0xc7, 0x6d, 0x6e, 0x68]),
+    (2, 8, &[0x42, 0xd2, 0x96]),
+    (2, 9, &[0x48, 0x2e, 0xd3, 0x46, 0x6e, 0x67]),
+    (
+        3,
+        0,
+        &[0x54, 0x72, 0x61, 0x6e, 0x67, 0x20, 0x74, 0x72, 0xc7, 0x78],
+    ),
+    (3, 1, &[0x54, 0xd2, 0x56, 0x74, 0x20, 0x63, 0xd2, 0x54]),
+    (3, 2, &[0x4e, 0xd2, 0x78, 0x6e]),
+    (3, 3, &[0x43, 0xd2, 0x9a]),
+    (3, 4, &[0x53, 0xc7, 0x6c, 0x6e]),
+    (3, 5, &[0x48, 0x2e, 0xd3, 0x46, 0x6e, 0x67]),
+    (3, 6, &[0x49, 0x44]),
+    (3, 7, &[0x43, 0xd2, 0x56, 0x70]),
+    (3, 8, &[0x4b, 0x68, 0xc7, 0x6d, 0x63]),
+    (6, 0, &[0x42, 0xd2, 0x96, 0x20, 0xa9, 0xa2, 0xd2, 0x90]),
+    (6, 1, &[0x42, 0xd2, 0x96, 0x20, 0xa9, 0xa2, 0xd2, 0x90]),
+];
+
+/// Localized English (`949x-en`) 38-entry Shop category tree (`S->C 675`).
+pub const DEFAULT_EN949X_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
+    (0, 0, b"Featured"),
+    (0, 1, b"Featured"),
+    (0, 2, b"New"),
+    (0, 3, b"Hot"),
+    (0, 4, b"Pack"),
+    (0, 5, b"Lucci"),
+    (0, 6, b"Gift"),
+    (0, 7, b"Draw"),
+    (0, 8, b"Boost"),
+    (1, 0, b"Game"),
+    (1, 1, b"All"),
+    (1, 2, b"Host"),
+    (1, 3, b"Needle"),
+    (1, 4, b"Utility"),
+    (1, 5, b"Fish"),
+    (1, 6, b"Couple"),
+    (1, 7, b"Pet"),
+    (2, 0, b"Character"),
+    (2, 1, b"All"),
+    (2, 2, b"Bomb"),
+    (2, 3, b"Char"),
+    (2, 4, b"Hat"),
+    (2, 5, b"Top"),
+    (2, 6, b"Face"),
+    (2, 7, b"Wing"),
+    (2, 8, b"Set"),
+    (2, 9, b"FX"),
+    (3, 0, b"Decor"),
+    (3, 1, b"All"),
+    (3, 2, b"BG"),
+    (3, 3, b"Flag"),
+    (3, 4, b"Floor"),
+    (3, 5, b"FX"),
+    (3, 6, b"ID"),
+    (3, 7, b"Tier"),
+    (3, 8, b"Bonus"),
+    (6, 0, b"Set"),
+    (6, 1, b"Set"),
+];
+
+/// Locale selector for standalone servers without a mounted client `ssi1` directory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShopFallbackLocale {
+    Ko,
+    Vi,
+    En,
+}
+
+impl ShopFallbackLocale {
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        let trimmed = tag.trim();
+        if trimmed.eq_ignore_ascii_case("vi") || trimmed.eq_ignore_ascii_case("vn") {
+            Some(Self::Vi)
+        } else if trimmed.eq_ignore_ascii_case("en") {
+            Some(Self::En)
+        } else if trimmed.eq_ignore_ascii_case("ko") || trimmed.eq_ignore_ascii_case("kr") {
+            Some(Self::Ko)
+        } else {
+            None
+        }
+    }
+
+    pub const fn fxstock_checksums(self) -> &'static [u32; 4] {
+        match self {
+            Self::Ko => &KR00967_FXSTOCK_STREAM_CHECKSUMS,
+            Self::Vi => &VI949X_FXSTOCK_STREAM_CHECKSUMS,
+            Self::En => &EN949X_FXSTOCK_STREAM_CHECKSUMS,
+        }
+    }
+
+    pub const fn shop_categories(self) -> &'static [(u32, u32, &'static [u8])] {
+        match self {
+            Self::Ko => DEFAULT_KR00967_SHOP_CATEGORIES,
+            Self::Vi => DEFAULT_VI949X_SHOP_CATEGORIES,
+            Self::En => DEFAULT_EN949X_SHOP_CATEGORIES,
+        }
+    }
+}
+
 /// Adler-32 with initial seed `0` (`s1 = 0, s2 = 0`), matching `0x00405E70(0, buf, len)`
 /// used by `CA.exe` for `ssi1` file headers and `[CMemoryStream + 0x14]`.
 pub fn adler32_seed0(bytes: &[u8]) -> u32 {
@@ -2367,6 +2522,21 @@ mod tests {
             parsed.last().copied(),
             Some((6, 1, &[0xbc, 0xbc, 0xc6, 0xae][..]))
         );
+
+        for (tag, expected) in [
+            ("vi", ShopFallbackLocale::Vi),
+            ("EN", ShopFallbackLocale::En),
+            ("ko", ShopFallbackLocale::Ko),
+        ] {
+            let loc = ShopFallbackLocale::from_tag(tag).unwrap();
+            assert_eq!(loc, expected);
+            assert_eq!(loc.shop_categories().len(), 38);
+            assert_eq!(loc.fxstock_checksums().len(), 4);
+            let encoded = encode_shop_categories_675(loc.shop_categories()).unwrap();
+            let (_, _, _, loc_raw) = decode_memory_stream(&encoded);
+            assert_eq!(u16::from_le_bytes(loc_raw[..2].try_into().unwrap()), 38);
+        }
+        assert!(ShopFallbackLocale::from_tag("fr").is_none());
     }
 
     #[test]

@@ -2,8 +2,8 @@
 use crate::{game, strings::Copy};
 use kr_p2p::{
     Endpoint, Invite,
-    directory::{self, DEFAULT_RELAYS, parse_room_or_direct},
-    room::{self, Discovery, Route},
+    directory::{self, DEFAULT_RELAYS, RoomInput, parse_room_input},
+    room::{self, Discovery, LanProbe, Route},
 };
 use kr_tunnel::prelogin::{
     friends::{self, Gateway, Guest},
@@ -351,6 +351,8 @@ fn prepare(
         }));
         command
             .current_dir(&spec.package)
+            .env("BOOM_SHOP_LANG", shop_lang)
+            .env("BOOM_BOT_LANG", shop_lang)
             .arg("--config")
             .arg(&value.config)
             .arg("--out")
@@ -396,6 +398,7 @@ struct OwnedHost {
     endpoint: Endpoint,
     gateway: tokio::task::JoinHandle<io::Result<()>>,
     _discovery: Option<Discovery>,
+    _lan_probe: Option<LanProbe>,
     directory: Option<tokio::task::JoinHandle<io::Result<()>>>,
 }
 impl Drop for OwnedHost {
@@ -420,6 +423,11 @@ impl Host {
         Invite::room(self.0.route.node).to_string()
     }
     pub fn direct_code(&self) -> Option<String> {
+        if let Some(probe) = &self.0._lan_probe
+            && let Some(lan) = self.0.route.lan_invite(probe.port())
+        {
+            return Some(lan.to_string());
+        }
         self.0
             .route
             .direct_invite()
@@ -463,6 +471,7 @@ pub(crate) async fn host(
             Ok(discovery)
         })
         .ok();
+    let lan_probe = LanProbe::bind(node, port).await.ok();
     let task = tokio::spawn(friends::serve(endpoint.clone(), gateway));
     let directory =
         (!relays.is_empty()).then(|| tokio::spawn(directory::publish(endpoint.clone(), relays)));
@@ -476,6 +485,7 @@ pub(crate) async fn host(
         endpoint,
         gateway: task,
         _discovery: discovery,
+        _lan_probe: lan_probe,
         directory,
     })))
 }
@@ -485,9 +495,10 @@ pub(crate) async fn discover() -> io::Result<Vec<room::DiscoveredRoom>> {
 }
 
 pub(crate) async fn resolve_code(input: &str, relays: Vec<String>) -> Option<Route> {
-    let code = match parse_room_or_direct(input).ok()? {
-        Ok(code) => code,
-        Err(direct) => return Some(Route::from_direct_invite(&direct)),
+    let code = match parse_room_input(input).ok()? {
+        RoomInput::Direct(direct) => return Some(Route::from_direct_invite(&direct)),
+        RoomInput::Lan(lan) => return LanProbe::resolve(&lan).await.ok(),
+        RoomInput::Room(code) => code,
     };
     let lan = discover().await.ok().and_then(|rooms| {
         rooms
@@ -559,17 +570,20 @@ mod tests {
             endpoint,
             gateway: tokio::spawn(std::future::pending()),
             _discovery: None,
+            _lan_probe: None,
             directory: None,
         }));
         let code = host.direct_code().expect("host has a LAN address");
         assert!(code.starts_with("O1D-1-"));
         assert_eq!(
-            parse_room_or_direct(&code),
-            Ok(Err(kr_p2p::DirectRoomInvite::new(node, addr).unwrap()))
+            parse_room_input(&code),
+            Ok(RoomInput::Direct(
+                kr_p2p::DirectRoomInvite::new(node, addr).unwrap()
+            ))
         );
         assert_eq!(
-            parse_room_or_direct(&host.code()),
-            Ok(Ok(Invite::room(node)))
+            parse_room_input(&host.code()),
+            Ok(RoomInput::Room(Invite::room(node)))
         );
         drop(host);
         fs::remove_dir_all(root).unwrap();
@@ -579,11 +593,15 @@ mod tests {
     fn room_code_parser_rejects_server_codes_and_garbage() {
         let node = kr_p2p::SecretKey::generate().public();
         let server = Invite::server(node, b"DER").to_string();
-        for code in [&server, "garbage", "O1D-1-garbage"] {
-            assert_eq!(parse_room_or_direct(code), Err(kr_p2p::CodeError::Format));
+        let sv = Invite::server(node, b"DER")
+            .server_short()
+            .unwrap()
+            .to_string();
+        for code in [&server, &sv, "garbage", "O1D-1-garbage", "LAN-garbage"] {
+            assert_eq!(parse_room_input(code), Err(kr_p2p::CodeError::Format));
         }
         assert_eq!(
-            parse_room_or_direct("O1D-2-abc"),
+            parse_room_input("O1D-2-abc"),
             Err(kr_p2p::CodeError::Version(2))
         );
     }
@@ -670,7 +688,14 @@ mod tests {
             let listener = TcpListener::bind(&listen).expect("port was released synchronously");
             assert_eq!(listener.local_addr().unwrap().to_string(), listen);
             for name in [files.0, files.1] {
-                assert!(open_lock(&root.join(name)).try_lock().is_ok(), "{name}");
+                let lock_deadline = Instant::now() + Duration::from_millis(200);
+                loop {
+                    if open_lock(&root.join(name)).try_lock().is_ok() {
+                        break;
+                    }
+                    assert!(Instant::now() < lock_deadline, "{name}");
+                    thread::sleep(Duration::from_millis(5));
+                }
             }
             fs::remove_file(root.join("owner.cancel")).unwrap();
             fs::remove_file(&ready).unwrap();

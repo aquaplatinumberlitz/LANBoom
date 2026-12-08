@@ -6,12 +6,13 @@ use super::{
     brain::BotStats,
     peer::{BotAuthMode, BotHostCreateSpec, BotSpawnSpec, JoinedBotInfo, run_bot_peer},
     policy::{
-        BOT_DISPLAY_NAMES, BotDifficulty, BotMode, BotPreferenceStore, MAX_BOT_ACCOUNTS,
-        POPULAR_BOT_CHARACTERS, bot_cosmetics_for_index, bot_identity,
+        BotDifficulty, BotLocale, BotMode, BotPreferenceStore, MAX_BOT_ACCOUNTS,
+        POPULAR_BOT_CHARACTERS, bot_cosmetics_for_index_and_char, bot_identity_for_locale,
+        bot_index_for_any_name, bot_level_for_index, bot_pet_for_index,
     },
 };
 use crate::{accounts::Store, room_registry::RoomKey, room_service::Hub};
-use kr_wire::kr00967::SlotAccessoryPacket;
+use kr_wire::kr00967::{PetInfo, SlotAccessoryPacket};
 use std::{
     collections::{HashMap, HashSet},
     fmt::Write as _,
@@ -44,6 +45,17 @@ pub struct BotRoomSnapshot {
     /// `(slot, wire_id, team)` sorted by `slot`.
     pub member_teams: Vec<(u8, u32, u8)>,
     pub admitted_characters: Vec<u16>,
+    pub existing_characters: Vec<u16>,
+    pub host_display_name: Option<String>,
+    pub room_title: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct BotRoomLoadout {
+    pub accessories: SlotAccessoryPacket,
+    pub pet: Option<PetInfo>,
+    pub level: u16,
+    pub carried_needle: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -108,6 +120,7 @@ pub(crate) struct BotManagerConfig {
 
 struct BotHandle {
     bot_index: usize,
+    display_name: String,
     wire_id: u32,
     leave_tx: watch::Sender<bool>,
     task: JoinHandle<()>,
@@ -129,8 +142,13 @@ struct ProvisionedBotAccount {
 struct InnerState {
     rooms: HashMap<u16, RoomBotGroup>,
     allocated_indices: HashSet<usize>,
+    allocated_names: HashMap<usize, String>,
     bot_wire_ids: HashSet<u32>,
     bot_names_active: HashMap<String, usize>,
+    bot_index_loadouts: HashMap<usize, (u16, BotDifficulty)>,
+    bot_wire_loadouts: HashMap<u32, (usize, u16, BotDifficulty)>,
+    locale: BotLocale,
+    locale_manual_override: bool,
     next_cursor: usize,
 }
 
@@ -138,6 +156,7 @@ pub struct BotManager {
     bot_mode: BotMode,
     initial_bots: u8,
     default_difficulty: BotDifficulty,
+    env_locale_pinned: bool,
     friends_guest_only: bool,
     server_addr: SocketAddrV4,
     relay_addr: Option<SocketAddrV4>,
@@ -173,10 +192,12 @@ impl BotManager {
             *cfg.prelogin_bind.ip()
         };
         let server_addr = SocketAddrV4::new(server_ip, cfg.prelogin_bind.port());
+        let (initial_locale, env_locale_pinned) = BotLocale::from_env();
         Ok(Arc::new(Self {
             bot_mode: cfg.bot_mode,
             initial_bots: cfg.initial_bots.min(7),
             default_difficulty: cfg.default_difficulty,
+            env_locale_pinned,
             friends_guest_only: cfg.friends_guest_only,
             server_addr,
             relay_addr: cfg.relay_bind,
@@ -190,8 +211,13 @@ impl BotManager {
             state: Mutex::new(InnerState {
                 rooms: HashMap::new(),
                 allocated_indices: HashSet::new(),
+                allocated_names: HashMap::new(),
                 bot_wire_ids: HashSet::new(),
                 bot_names_active: HashMap::new(),
+                bot_index_loadouts: HashMap::new(),
+                bot_wire_loadouts: HashMap::new(),
+                locale: initial_locale,
+                locale_manual_override: false,
                 next_cursor: 0,
             }),
             provisioned_accounts: AsyncMutex::new(HashMap::new()),
@@ -274,14 +300,94 @@ impl BotManager {
             .is_ok_and(|s| s.bot_wire_ids.contains(&wire_id))
     }
 
-    pub fn cosmetics_for_bot_name(&self, display_name: &str) -> Option<SlotAccessoryPacket> {
-        let idx = self
+    pub fn is_active_bot_name(&self, display_name: &str) -> bool {
+        self.state
+            .lock()
+            .is_ok_and(|s| s.bot_names_active.contains_key(display_name))
+    }
+
+    pub fn locale(&self) -> BotLocale {
+        self.state.lock().map(|s| s.locale).unwrap_or(BotLocale::Vi)
+    }
+
+    pub fn set_locale(&self, locale: BotLocale) {
+        if let Ok(mut state) = self.state.lock() {
+            state.locale = locale;
+            state.locale_manual_override = true;
+        }
+    }
+
+    fn effective_locale_for_room(&self, snapshot: Option<&BotRoomSnapshot>) -> BotLocale {
+        let (base_locale, manual_override) = self
             .state
             .lock()
-            .ok()
-            .and_then(|s| s.bot_names_active.get(display_name).copied())
-            .or_else(|| BOT_DISPLAY_NAMES.iter().position(|&n| n == display_name))?;
-        Some(bot_cosmetics_for_index(idx))
+            .map(|s| (s.locale, s.locale_manual_override))
+            .unwrap_or((BotLocale::Vi, false));
+        if !self.env_locale_pinned
+            && !manual_override
+            && let Some(snap) = snapshot
+        {
+            if let Some(host_name) = snap.host_display_name.as_deref()
+                && let Some(detected) = BotLocale::detect_from_text(host_name)
+            {
+                return detected;
+            }
+            if let Some(detected) = BotLocale::detect_from_text(&snap.room_title) {
+                return detected;
+            }
+        }
+        base_locale
+    }
+
+    pub fn cosmetics_for_bot_name(&self, display_name: &str) -> Option<SlotAccessoryPacket> {
+        let (idx, char_key) = {
+            let state = self.state.lock().ok()?;
+            if let Some(&idx) = state.bot_names_active.get(display_name) {
+                let ch = state
+                    .bot_index_loadouts
+                    .get(&idx)
+                    .map(|&(c, _)| c)
+                    .unwrap_or_else(|| POPULAR_BOT_CHARACTERS[idx % POPULAR_BOT_CHARACTERS.len()]);
+                (idx, ch)
+            } else {
+                let idx = bot_index_for_any_name(display_name)?;
+                (
+                    idx,
+                    POPULAR_BOT_CHARACTERS[idx % POPULAR_BOT_CHARACTERS.len()],
+                )
+            }
+        };
+        Some(bot_cosmetics_for_index_and_char(idx, char_key))
+    }
+
+    /// Resolve full Waiting-Room & Battle VIP loadout (`accessories`, `pet`, `level`,
+    /// `carried_needle`) for an active bot during `C->S 81`/`82`/`83` room join.
+    pub fn loadout_for_bot_member(
+        &self,
+        wire_id: u32,
+        display_name: &str,
+        owner_name_949x: &[u8],
+    ) -> Option<BotRoomLoadout> {
+        let (idx, char_key, diff) = {
+            let state = self.state.lock().ok()?;
+            if let Some(&triple) = state.bot_wire_loadouts.get(&wire_id) {
+                triple
+            } else if let Some(&idx) = state.bot_names_active.get(display_name) {
+                let (ch, d) = state.bot_index_loadouts.get(&idx).copied().unwrap_or((
+                    POPULAR_BOT_CHARACTERS[idx % POPULAR_BOT_CHARACTERS.len()],
+                    self.default_difficulty,
+                ));
+                (idx, ch, d)
+            } else {
+                return None;
+            }
+        };
+        Some(BotRoomLoadout {
+            accessories: bot_cosmetics_for_index_and_char(idx, char_key),
+            pet: bot_pet_for_index(idx, owner_name_949x),
+            level: bot_level_for_index(idx, diff),
+            carried_needle: diff.profile().use_active_items,
+        })
     }
 
     pub fn active_bot_count_in_room(&self, room_number: u16) -> usize {
@@ -319,45 +425,63 @@ impl BotManager {
         state.rooms.retain(|_, group| !group.bots.is_empty());
         for (idx, wid) in freed {
             state.allocated_indices.remove(&idx);
+            if let Some(name) = state.allocated_names.remove(&idx) {
+                state.bot_names_active.remove(&name);
+            }
+            state.bot_index_loadouts.remove(&idx);
             state.bot_wire_ids.remove(&wid);
-            state.bot_names_active.remove(BOT_DISPLAY_NAMES[idx]);
+            state.bot_wire_loadouts.remove(&wid);
         }
     }
 
-    fn reserve_bot_index(&self) -> Option<usize> {
+    fn reserve_bot_index(&self, locale: BotLocale) -> Option<usize> {
         let mut state = self.state.lock().ok()?;
         for offset in 0..MAX_BOT_ACCOUNTS {
             let candidate = (state.next_cursor + offset) % MAX_BOT_ACCOUNTS;
             if state.allocated_indices.insert(candidate) {
                 state.next_cursor = (candidate + 1) % MAX_BOT_ACCOUNTS;
-                state
-                    .bot_names_active
-                    .insert(BOT_DISPLAY_NAMES[candidate].to_owned(), candidate);
+                let name = locale.names()[candidate].to_owned();
+                state.allocated_names.insert(candidate, name.clone());
+                state.bot_names_active.insert(name, candidate);
                 return Some(candidate);
             }
         }
         None
     }
 
+    fn set_pending_bot_loadout(&self, idx: usize, character_key: u16, difficulty: BotDifficulty) {
+        if let Ok(mut state) = self.state.lock() {
+            state
+                .bot_index_loadouts
+                .insert(idx, (character_key, difficulty));
+        }
+    }
+
     fn release_bot_index(&self, idx: usize, wire_id: Option<u32>) {
         if let Ok(mut state) = self.state.lock() {
             state.allocated_indices.remove(&idx);
-            state.bot_names_active.remove(BOT_DISPLAY_NAMES[idx]);
+            if let Some(name) = state.allocated_names.remove(&idx) {
+                state.bot_names_active.remove(&name);
+            }
+            state.bot_index_loadouts.remove(&idx);
             if let Some(wid) = wire_id {
                 state.bot_wire_ids.remove(&wid);
+                state.bot_wire_loadouts.remove(&wid);
             }
         }
     }
 
-    async fn auth_for_bot(&self, bot_index: usize) -> io::Result<BotAuthMode> {
-        let identity = bot_identity(bot_index);
+    async fn auth_for_bot(&self, bot_index: usize, locale: BotLocale) -> io::Result<BotAuthMode> {
+        let identity = bot_identity_for_locale(bot_index, locale);
         if self.friends_guest_only {
             return Ok(BotAuthMode::FriendsGuest {
                 display_name: identity.display_name.to_owned(),
             });
         }
         let mut guard = self.provisioned_accounts.lock().await;
-        if let Some(existing) = guard.get(&bot_index) {
+        if let Some(existing) = guard.get(&bot_index)
+            && existing.display_name == identity.display_name
+        {
             return Ok(BotAuthMode::RegisteredAccount {
                 login: existing.login.clone(),
                 display_name: existing.display_name.clone(),
@@ -446,6 +570,7 @@ impl BotManager {
             }
         };
 
+        let room_locale = self.effective_locale_for_room(Some(&snapshot));
         let mut simulated_teams: Vec<u8> = snapshot
             .member_teams
             .iter()
@@ -455,41 +580,61 @@ impl BotManager {
             .into_iter()
             .filter(|k| snapshot.admitted_characters.contains(k))
             .collect();
+        for &extra in &snapshot.admitted_characters {
+            if extra < 4000 && !char_pool.contains(&extra) {
+                char_pool.push(extra);
+            }
+        }
         if char_pool.is_empty() {
             char_pool.push(0);
         }
+        let mut used_chars: HashSet<u16> = snapshot.existing_characters.iter().copied().collect();
 
         struct PendingBotLaunch {
             bot_index: usize,
+            display_name: String,
+            chosen_char: u16,
             leave_tx: watch::Sender<bool>,
             task: JoinHandle<()>,
             joined_rx: oneshot::Receiver<io::Result<JoinedBotInfo>>,
         }
 
-        let mut pending_launches: Vec<PendingBotLaunch> = Vec::with_capacity(target_count);
-        for step in 0..target_count {
-            let Some(bot_index) = self.reserve_bot_index() else {
+        // Phase 1: Provision all bot accounts in SQLite BEFORE spawning QUIC peers so
+        // external account writes never contend with in-flight QUIC channel handshakes.
+        let mut prepared_auths = Vec::with_capacity(target_count);
+        for _ in 0..target_count {
+            let Some(bot_index) = self.reserve_bot_index(room_locale) else {
                 break;
             };
-            let auth = match self.auth_for_bot(bot_index).await {
-                Ok(auth) => auth,
+            match self.auth_for_bot(bot_index, room_locale).await {
+                Ok(auth) => prepared_auths.push((bot_index, auth)),
                 Err(err) => {
                     self.release_bot_index(bot_index, None);
-                    for p in pending_launches {
-                        let _ = p.leave_tx.send(true);
-                        p.task.abort();
-                        self.release_bot_index(p.bot_index, None);
+                    for (idx, _) in prepared_auths {
+                        self.release_bot_index(idx, None);
                     }
                     return Err(err);
                 }
-            };
+            }
+        }
+
+        // Phase 2: Spawn loopback QUIC BotPeers for all provisioned indices.
+        let mut pending_launches: Vec<PendingBotLaunch> = Vec::with_capacity(prepared_auths.len());
+        for (step, (bot_index, auth)) in prepared_auths.into_iter().enumerate() {
             let chosen_team = choose_balanced_bot_team(
                 snapshot.coop_single_team,
                 snapshot.team_mode,
                 &simulated_teams,
             );
             simulated_teams.push(chosen_team);
-            let chosen_char = char_pool[(bot_index + step) % char_pool.len()];
+            let start_pos = (bot_index + step) % char_pool.len();
+            let chosen_char = (0..char_pool.len())
+                .map(|off| char_pool[(start_pos + off) % char_pool.len()])
+                .find(|c| !used_chars.contains(c))
+                .unwrap_or(char_pool[start_pos]);
+            used_chars.insert(chosen_char);
+            self.set_pending_bot_loadout(bot_index, chosen_char, difficulty);
+            let display_name = auth.display_name().to_owned();
             let (leave_tx, leave_rx) = watch::channel(false);
             let spec = BotSpawnSpec {
                 bot_index,
@@ -514,6 +659,8 @@ impl BotManager {
             let task = tokio::spawn(run_bot_peer(spec, joined_tx));
             pending_launches.push(PendingBotLaunch {
                 bot_index,
+                display_name,
+                chosen_char,
                 leave_tx,
                 task,
                 joined_rx,
@@ -527,6 +674,9 @@ impl BotManager {
                     spawned_ids.push(info.wire_id);
                     if let Ok(mut state) = self.state.lock() {
                         state.bot_wire_ids.insert(info.wire_id);
+                        state
+                            .bot_wire_loadouts
+                            .insert(info.wire_id, (p.bot_index, p.chosen_char, difficulty));
                         let group =
                             state
                                 .rooms
@@ -538,6 +688,7 @@ impl BotManager {
                                 });
                         group.bots.push(BotHandle {
                             bot_index: p.bot_index,
+                            display_name: p.display_name,
                             wire_id: info.wire_id,
                             leave_tx: p.leave_tx,
                             task: p.task,
@@ -632,11 +783,23 @@ impl BotManager {
     }
 
     /// Spawn `--initial-bots 1..7` automatically when the local host creates their
-    /// first waiting room in Launcher Private Room.
+    /// first waiting room in Launcher Private Room, waiting until the host finishes
+    /// `C->S 585 -> table238 + map117` setup so initial host `C->S 96` map selection
+    /// never races guest setup.
     pub async fn maybe_spawn_initial_bots(&self, room_number: u16) -> io::Result<usize> {
         if self.initial_bots == 0 || !self.bot_mode.allows_room_bots() {
             return Ok(0);
         }
+        let host_setup_deadline = Instant::now() + Duration::from_secs(12);
+        while !self.hub.bot_room_host_is_setup(room_number) {
+            if self.hub.bot_room_snapshot_by_number(room_number)?.is_none()
+                || Instant::now() >= host_setup_deadline
+            {
+                return Ok(0);
+            }
+            tokio::time::sleep(Duration::from_millis(80)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(150)).await;
         if self.initial_bots_used.swap(true, Ordering::AcqRel) {
             return Ok(0);
         }
@@ -756,12 +919,19 @@ impl BotManager {
         let Some(endpoint) = self.endpoint.clone() else {
             return Err(io::Error::other("bot manager QUIC endpoint not active"));
         };
+        let room_locale = if !self.env_locale_pinned
+            && let Some(detected) = BotLocale::detect_from_text(title)
+        {
+            detected
+        } else {
+            self.locale()
+        };
         let total_bots = bot_count.clamp(1, 7);
         let min_members_to_start = (expected_humans.max(1) + total_bots).clamp(2, 8);
-        let Some(host_bot_idx) = self.reserve_bot_index() else {
+        let Some(host_bot_idx) = self.reserve_bot_index(room_locale) else {
             return Err(io::Error::other("no free bot accounts for match room"));
         };
-        let auth = match self.auth_for_bot(host_bot_idx).await {
+        let auth = match self.auth_for_bot(host_bot_idx, room_locale).await {
             Ok(auth) => auth,
             Err(err) => {
                 self.release_bot_index(host_bot_idx, None);
@@ -770,6 +940,7 @@ impl BotManager {
         };
         let host_bot_name = auth.display_name().to_owned();
         let chosen_char = POPULAR_BOT_CHARACTERS[host_bot_idx % POPULAR_BOT_CHARACTERS.len()];
+        self.set_pending_bot_loadout(host_bot_idx, chosen_char, difficulty);
         let (difficulty_tx, difficulty_rx) = watch::channel(difficulty);
         let (leave_tx, leave_rx) = watch::channel(false);
         let spec = BotSpawnSpec {
@@ -807,6 +978,9 @@ impl BotManager {
         };
         if let Ok(mut state) = self.state.lock() {
             state.bot_wire_ids.insert(info.wire_id);
+            state
+                .bot_wire_loadouts
+                .insert(info.wire_id, (host_bot_idx, chosen_char, difficulty));
             let group = state
                 .rooms
                 .entry(info.room_session)
@@ -818,6 +992,7 @@ impl BotManager {
             group.awaiting_human_join_until = Some(Instant::now() + Duration::from_secs(25));
             group.bots.push(BotHandle {
                 bot_index: host_bot_idx,
+                display_name: host_bot_name.clone(),
                 wire_id: info.wire_id,
                 leave_tx,
                 task,
@@ -831,11 +1006,7 @@ impl BotManager {
             if let Ok(state) = self.state.lock()
                 && let Some(group) = state.rooms.get(&info.room_session)
             {
-                names = group
-                    .bots
-                    .iter()
-                    .map(|b| BOT_DISPLAY_NAMES[b.bot_index].to_owned())
-                    .collect();
+                names = group.bots.iter().map(|b| b.display_name.clone()).collect();
             }
         }
         Ok(((info.room_session, info.room_id), names))

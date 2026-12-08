@@ -295,27 +295,66 @@ impl State {
                             session.restore_character(preference.character_key)?;
                         }
                     }
-                    if resources.emit_f4_profile_23
-                        && let Some(service) = resources.account_service.as_ref()
-                    {
-                        for (session, owner) in sessions.iter().zip(driver.authorities()) {
-                            let player_id = owner.player().player_id;
+                    for (session, owner) in sessions.iter().zip(driver.authorities()) {
+                        let player_id = owner.player().player_id;
+                        let display_name =
+                            kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)?;
+                        if let Some(bot_loadout) = resources.bot_manager.as_ref().and_then(|bm| {
+                            bm.loadout_for_bot_member(
+                                owner.player().wire_id,
+                                &owner.player().display_name,
+                                &display_name,
+                            )
+                        }) {
+                            if !bot_loadout.accessories.is_empty() {
+                                let slot_decos = bot_loadout.accessories.slot_decos.len();
+                                let char_decos = bot_loadout.accessories.char_decos.len();
+                                let bomb_decos = bot_loadout.accessories.bomb_decos.len();
+                                let avatar_decos = bot_loadout.accessories.avatar_decos.len();
+                                session.set_accessories(bot_loadout.accessories)?;
+                                emit_room_gate(
+                                    resources,
+                                    session,
+                                    stream_id,
+                                    serde_json::json!({
+                                        "event": "native_tls_b1_room_accessories_projected",
+                                        "player_id": player_id,
+                                        "slot_decos": slot_decos,
+                                        "char_decos": char_decos,
+                                        "bomb_decos": bomb_decos,
+                                        "avatar_decos": avatar_decos,
+                                    }),
+                                );
+                            }
+                            if let Some(pet) = bot_loadout.pet {
+                                let pet_type = pet.id;
+                                session.set_pet(Some(pet))?;
+                                emit_room_gate(
+                                    resources,
+                                    session,
+                                    stream_id,
+                                    serde_json::json!({
+                                        "event": "native_tls_c1_room_pet_projected",
+                                        "player_id": player_id,
+                                        "pet_type": pet_type,
+                                    }),
+                                );
+                            }
+                            if bot_loadout.level > 0 {
+                                session.set_level(bot_loadout.level)?;
+                            }
+                            if bot_loadout.carried_needle {
+                                session.set_bot_carried_needle(true)?;
+                            }
+                        } else if resources.emit_f4_profile_23
+                            && let Some(service) = resources.account_service.as_ref()
+                        {
                             let equipped =
                                 service.equipped_list(player_id).await.unwrap_or_default();
-                            let accessories = if equipped.is_empty()
-                                && let Some(bot_acc) = resources
-                                    .bot_manager
-                                    .as_ref()
-                                    .filter(|bm| bm.is_bot_wire_id(owner.player().wire_id))
-                                    .and_then(|bm| {
-                                        bm.cosmetics_for_bot_name(&owner.player().display_name)
-                                    }) {
-                                bot_acc
-                            } else {
+                            let accessories =
                                 kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(
                                     equipped.iter().map(|eq| eq.sku_id.as_str()),
-                                )
-                            };
+                                );
                             if !accessories.is_empty() {
                                 let slot_decos = accessories.slot_decos.len();
                                 let char_decos = accessories.char_decos.len();
@@ -336,9 +375,6 @@ impl State {
                                     }),
                                 );
                             }
-                            let display_name = kr_wire::kr00967::text949x::encode_name(
-                                &owner.player().display_name,
-                            )?;
                             if let Some(pet) = kr_wire::kr00967::PetInfo::from_equipped_skus(
                                 equipped.iter().map(|eq| eq.sku_id.as_str()),
                                 &display_name,
@@ -608,6 +644,15 @@ impl State {
                 "event": "native_tls_room_exit_notice_79_ignored",
                 "bytes": input.payload_len(),
             }));
+            return Ok(true);
+        }
+        if resources.player_full_game_mode
+            && opcode == 86
+            && input.body().is_empty()
+            && !primary.is_active_member()
+        {
+            // Ignore duplicate C->S 86 LeaveRoom sent before the 1000ms return241 timer fires.
+            driver.inspect().await?;
             return Ok(true);
         }
         if !primary.handles_room_packet(opcode) {

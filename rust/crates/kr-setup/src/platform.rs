@@ -297,6 +297,71 @@ mod imp {
     }
 
     #[allow(unsafe_code)]
+    pub fn register_uri_scheme(scheme: &str, target_exe: &Path) -> io::Result<()> {
+        let root_key = format!(r"Software\Classes\{scheme}");
+        let icon_key = format!(r"{root_key}\DefaultIcon");
+        let cmd_key = format!(r"{root_key}\shell\open\command");
+        let create_key = |subkey: &str| -> io::Result<HKEY> {
+            let subkey_w = to_wide_nul(OsStr::new(subkey));
+            let mut hkey: HKEY = std::ptr::null_mut();
+            let rc = unsafe {
+                RegCreateKeyExW(
+                    HKEY_CURRENT_USER,
+                    subkey_w.as_ptr(),
+                    0,
+                    std::ptr::null(),
+                    REG_OPTION_NON_VOLATILE,
+                    KEY_SET_VALUE,
+                    std::ptr::null(),
+                    &mut hkey,
+                    std::ptr::null_mut(),
+                )
+            };
+            if rc != ERROR_SUCCESS {
+                return Err(io::Error::from_raw_os_error(rc as i32));
+            }
+            Ok(hkey)
+        };
+
+        let hroot = create_key(&root_key)?;
+        let res_root = (|| {
+            set_reg_sz(hroot, "", OsStr::new("URL:LANBoom Invite Protocol"))?;
+            set_reg_sz(hroot, "URL Protocol", OsStr::new(""))
+        })();
+        unsafe {
+            RegCloseKey(hroot);
+        }
+        res_root?;
+
+        let hicon = create_key(&icon_key)?;
+        let icon_val = format!("{},0", target_exe.display());
+        let res_icon = set_reg_sz(hicon, "", OsStr::new(&icon_val));
+        unsafe {
+            RegCloseKey(hicon);
+        }
+        res_icon?;
+
+        let hcmd = create_key(&cmd_key)?;
+        let cmd_val = format!("\"{}\" \"%1\"", target_exe.display());
+        let res_cmd = set_reg_sz(hcmd, "", OsStr::new(&cmd_val));
+        unsafe {
+            RegCloseKey(hcmd);
+        }
+        res_cmd
+    }
+
+    #[allow(unsafe_code)]
+    pub fn remove_uri_scheme(scheme: &str) -> io::Result<()> {
+        let subkey = format!(r"Software\Classes\{scheme}");
+        let subkey_w = to_wide_nul(OsStr::new(&subkey));
+        let rc = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, subkey_w.as_ptr()) };
+        if rc != ERROR_SUCCESS && rc != ERROR_FILE_NOT_FOUND {
+            return Err(io::Error::from_raw_os_error(rc as i32));
+        }
+        Ok(())
+    }
+
+    #[allow(unsafe_code)]
     pub fn remove_uninstall_entry(key_name: &str) -> io::Result<()> {
         let subkey = format!("{UNINSTALL_ROOT}\\{key_name}");
         let subkey_w = to_wide_nul(OsStr::new(&subkey));
@@ -425,6 +490,14 @@ mod imp {
         Ok(())
     }
 
+    pub fn register_uri_scheme(_scheme: &str, _target_exe: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    pub fn remove_uri_scheme(_scheme: &str) -> io::Result<()> {
+        Ok(())
+    }
+
     pub fn launch_detached(exe: &Path) -> io::Result<()> {
         let dir = exe
             .parent()
@@ -438,8 +511,8 @@ mod imp {
 
 pub use imp::{
     create_shortcuts, default_client_dir, default_server_dir, default_server_state_dir,
-    is_file_locked, launch_detached, pick_folder, remove_shortcuts, remove_uninstall_entry,
-    schedule_self_delete, write_uninstall_entry,
+    is_file_locked, launch_detached, pick_folder, register_uri_scheme, remove_shortcuts,
+    remove_uninstall_entry, remove_uri_scheme, schedule_self_delete, write_uninstall_entry,
 };
 
 #[allow(dead_code)]
