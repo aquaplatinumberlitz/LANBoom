@@ -9,7 +9,7 @@
   <b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.ko.md">한국어</a>
 </p>
 
-**LANBoom** revives the legendary water-balloon battle game from the **final Korean client (build 00967)** preserved before the official Korean servers shut down — keeping 100% of the authentic controls, physics, **333 maps**, **31 characters**, vehicles, co-op Boss PvE, Plaza, Shop, Pets, Guilds and Custom Maps, while **upgrading it far beyond a publisher-locked online game**.
+**LANBoom** revives the legendary childhood water-balloon battle game from the **final version of the Korean client (build 00967)** before the Korean servers shut down — keeping 100% of the authentic controls, physics, **333 maps**, **31 characters**, vehicles, co-op Boss PvE, Plaza, Shop, Pets, Guilds and Custom Maps, while **upgrading it far beyond a publisher-locked online game**.
 
 > **100% Unlocked · Zero Microtransactions · Zero Pay-to-Win · Play Offline with smart AI Bots or connect directly in Private Rooms like classic LAN games — and no one can ever shut down your game a second time.**
 
@@ -48,7 +48,7 @@
 | ✅ | **Direct Private Rooms *(LANBoom Exclusive)*** | Host directly on your PC; join via room code, direct LAN IP code or automatic LAN scan. No account needed, **100% free Shop & cosmetics unlocked**, plus 2-player shared-PC support |
 | ✅ | **Smart Offline AI Bots *(LANBoom Exclusive)*** | **4** skill tiers (Easy → Pro) that dodge chain blasts, farm items, rescue teammates and pop enemy bubbles. Off (`0` bots) by default in friend rooms; 3-tier toggle in Launcher, `!bot` + right-click Kick, or server policy |
 | ✅ | **Quick Start, Ranked & Tournaments** | **Quick Start**, **CA Champ (CA Jjang)** 1v1 ranked seasons, **Weekly Ladder** with persistent ELO/tiers and **8-seed Elimination Tournaments** — prioritizes real humans with optional rank-matched AI bot fill for solo/offline play |
-| ✅ | **Self-Hosted Server *(LANBoom Exclusive)*** | **BoomServer** for Windows & Linux (Docker/systemd), stress-tested at **50 players across 8 rooms**; tray UI, one-click backup/restore, S1 invite codes, Web Admin / GM commands and audit logs |
+| ✅ | **Self-Hosted Server *(LANBoom Exclusive)*** | **BoomServer** for Windows & Linux (Docker/systemd), stress-tested at **50 players across 8 rooms**; tray UI, one-click backup/restore, invite codes, Web Admin / GM commands and audit logs |
 | ✅ | **333 Maps & Normal Battle** | **333** playable maps with room-selector minimaps, including all **214** normal-battle maps (conveyor belts, mine rails, dynamic scripted maps and 19×17 giant maps) |
 | ✅ | **31 Characters, Items & Vehicles** | **31** characters with original stats; full classic item roster (Needle, Shield, Sensor, shoes, gloves, remote bombs, drills, darts…); **5** rideable mounts and **22** ship types |
 | ✅ | **18 Special Modes & Co-op Boss PvE** | **18** modes across **122** maps (Coloring, Baseball, Zombie, Kart, Super Fighter, Popcade, Catch the Leader…), Snowball / Revival / Hedgehog rules, solo & co-op Monster/Boss campaigns, and **Hidden Catch** |
@@ -82,8 +82,8 @@ Full walkthroughs and *Host your own server (S1)* setup for Windows, Linux and D
 
 ## FAQ
 
-- **Is it truly 100% free with zero microtransactions?** Yes. LANBoom is a non-profit community project — no fees, no top-up cards, no real-money items, and zero pay-to-win.
-- **Can I play completely solo or offline?** Yes! Open a **Private room** on your own machine and battle smart **AI Bots**, run solo PvE Monster/Boss stages, or climb **CA Champ** & **8-seed Tournaments** against rank-calibrated bots anytime.
+- **Is it truly 100% free with zero microtransactions?** Yes. LANBoom is an open-source, non-profit community project — no fees, no top-up cards, no real-money items, and zero pay-to-win.
+- **Can I play completely solo or offline?** Yes, fully offline! Open a **Private room** on your own machine and battle smart **AI Bots**, run solo PvE Monster/Boss stages, or climb **CA Champ** & **8-seed Tournaments** against rank-calibrated bots anytime — or link PCs over LAN to play together at a cybercafé with no Internet at all.
 - **Do I need router port forwarding or a virtual LAN VPN?** No. Private rooms and BoomServer traverse NAT automatically with relay fallback, and local LAN rooms discover each other instantly.
 - **Can this game ever be shut down again?** Never. The client, P2P room host and **BoomServer** all run on your own computers — no company or third party can ever shut down your game a second time.
 
