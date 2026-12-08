@@ -9,7 +9,7 @@
   <a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.ko.md">한국어</a>
 </p>
 
-**LANBoom** hồi sinh trọn vẹn huyền thoại đặt bom nước tuổi thơ từ **bản client Hàn Quốc cuối cùng (build 00967)** trước ngày máy chủ gốc đóng cửa — giữ nguyên 100% cảm giác điều khiển, luật chơi, **333 bản đồ**, **31 nhân vật**, thú cưỡi, đánh Trùm PvE, Quảng trường, Siêu thị, Thú cưng, Bang hội và Tự vẽ map, nhưng **được nâng cấp vượt xa giới hạn của một game online phụ thuộc nhà phát hành**.
+**LANBoom** hồi sinh trọn vẹn tựa game đặt bom nước huyền thoại tuổi thơ từ **client Hàn Quốc version sau cùng (build 00967)** trước ngày máy chủ Hàn quốc đóng cửa — giữ nguyên 100% cảm giác điều khiển, luật chơi, **333 bản đồ**, **31 nhân vật**, thú cưỡi, đánh Trùm PvE, Quảng trường, Siêu thị, Thú cưng, Bang hội và Tự vẽ map, nhưng **được nâng cấp vượt xa giới hạn của một game online phụ thuộc nhà phát hành**.
 
 > **Mở khóa 100% · Không nạp thẻ · Không Pay-to-Win · Chơi Offline với Bot AI hoặc nối máy trực tiếp qua Phòng riêng như game LAN ngày xưa — và không một ai có thể đóng cửa game của bạn lần thứ 2.**
 
@@ -48,7 +48,7 @@
 | ✅ | **Phòng riêng nối máy trực tiếp *(Mới)*** | Tạo phòng ngay trên máy cá nhân, vào bằng mã phòng, mã IP LAN trực tiếp hoặc tự quét mạng LAN. Không cần tài khoản, **mở khóa 100%** Siêu thị & đồ trang trí, hỗ trợ 2 người chung 1 máy |
 | ✅ | **Bot AI thông minh Offline *(Mới)*** | **4** mức độ khó (Tập sự → Cao thủ) biết né bom dây chuyền, phá thùng nhặt đồ, cứu đồng đội và đạp bóng địch. Mặc định tắt (`0` Bot) ở bàn bạn bè; bật/tắt 3 tầng trên Launcher, lệnh `!bot` + Đuổi chuột phải hoặc cấu hình Server |
 | ✅ | **Đấu hạng & Giải đấu Offline/Online** | **Bắt đầu nhanh**, Đấu hạng **Cao thủ Boom (CA Jjang)**, **Weekly Ladder** lưu ELO/bậc hạng thật và **Giải đấu chia nhánh 8 đội** — ưu tiên ghép người thật, tùy chọn tự bù Bot theo bậc hạng khi chơi một mình hoặc ít người |
-| ✅ | **Tự dựng & Quản trị Server *(Mới)*** | **BoomServer** cho Windows & Linux (Docker/systemd), chịu tải **50 người, 8 phòng** đồng thời; khay hệ thống, sao lưu/khôi phục 1 chạm, mã mời S1, Web Admin / lệnh GM và nhật ký kiểm toán |
+| ✅ | **Tự dựng & Quản trị Server *(Mới)*** | **BoomServer** cho Windows & Linux (Docker/systemd), chịu tải **50 người, 8 phòng** đồng thời; khay hệ thống, sao lưu/khôi phục 1 chạm, mã mời, Web Admin / lệnh GM và nhật ký kiểm toán |
 | ✅ | **Kho 333 bản đồ & Trận thường** | Mở sẵn **333** bản đồ có minimap trong phòng chờ, gồm trọn bộ **214** map trận thường (băng chuyền, đường ray mỏ, map kịch bản động và đại chiến 19×17) |
 | ✅ | **31 Nhân vật, Item & Phương tiện** | **31** nhân vật chuẩn chỉ số gốc; đủ bộ item kinh điển (Kim, Khiên, Cảm Biến, Giày, Găng, Bom điều khiển, Mũi khoan, Phi tiêu…); **5** xe cưỡi và **22** loại tàu |
 | ✅ | **18 Chế độ đặc biệt & PvE đánh Trùm** | **18** chế độ trên **122** map (Tô màu, Bóng chày, Zombie, Đua kart, Siêu chiến binh, Popcade, Bắt thủ lĩnh…), biến thể Ném tuyết / Hồi sinh / Nhím, Săn quái & Boss hợp sức hoặc solo, và kênh **Tìm điểm khác** |
@@ -82,8 +82,8 @@ Xem chi tiết cách chơi và hướng dẫn *Tự dựng Server (S1)* trên Wi
 
 ## Hỏi đáp nhanh
 
-- **Có thật sự miễn phí 100% và không nạp thẻ không?** Thật 100%. LANBoom là dự án phi lợi nhuận của cộng đồng — không thu phí, không nạp thẻ, không bán bất kỳ vật phẩm nào bằng tiền thật.
-- **Không có Internet hoặc chỉ có 1 mình có chơi được không?** Chơi thoải mái! Bạn mở **Phòng riêng** ngay trên máy mình, gọi **Bot AI** (hoặc đánh Quái/Trùm PvE, Cao thủ Boom, Giải đấu với Bot) hoàn toàn độc lập.
+- **Có thật sự miễn phí 100% và không nạp thẻ không?** Thật 100%. LANBoom là dự án opensource, phi lợi nhuận của cộng đồng — không thu phí, không nạp thẻ, không bán bất kỳ vật phẩm nào bằng tiền thật.
+- **Không có Internet hoặc chỉ có 1 mình có chơi được không?** Chơi offline thoải mái! Bạn mở **Phòng riêng** ngay trên máy mình, gọi **Bot AI** (hoặc đánh Quái/Trùm PvE, Cao thủ Boom, Giải đấu với Bot) hoàn toàn độc lập, có thể nối LAN để chơi chung tiệm net không cần Internet.
 - **Có phải mở cổng modem (port forwarding) hay cài VPN ảo không?** Không cần. Phòng riêng và BoomServer tự kết nối xuyên NAT và tự chuyển qua relay khi cần, vào mạng chung thì quét LAN thấy nhau ngay.
 - **Lỡ sau này dự án ngừng cập nhật thì game có chết nữa không?** Không bao giờ. Bộ cài và **BoomServer** nằm trên ổ cứng của bạn — không một ai có thể tắt máy chủ hay đóng cửa game của bạn lần thứ 2.
 
