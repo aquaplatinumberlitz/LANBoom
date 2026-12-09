@@ -189,14 +189,14 @@ impl Templates {
         let vi_channels = account_cfg.is_some_and(|account| account.is_vietnamese_shop());
         let channel_list = if player_full_game_mode {
             use kr_wire::kr00967::f2_special::{
-                CHANNEL_KIND_CA_JJANG, CHANNEL_KIND_FREE, CHANNEL_KIND_HIDDEN_CATCH,
+                CHANNEL_KIND_FREE, CHANNEL_KIND_HIDDEN_CATCH, CHANNEL_KIND_RANKED_GROUP,
                 ChannelEntrySpec, DEFAULT_CHANNEL_GROUP_TYPE, LOBBY_TYPE_SQUARE_PLAZA,
                 LOBBY_TYPE_WITH_SQUARE_UI, encode_channel_list14,
             };
-            let (free_lbl, pond_lbl, hc_lbl, rank_lbl) = if vi_channels {
-                ("Tự do 1", "Hồ cá", "Soi 1", "Đấu hạng")
+            let (free_lbl, pond_lbl, hc_lbl, rank_lbl, noitem_lbl) = if vi_channels {
+                ("Tự do 1", "Hồ cá", "Soi 1", "Đấu hạng", "Không đồ")
             } else {
-                ("Free 1", "Pond 1", "HC 1", "Ranked")
+                ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item")
             };
             encode_channel_list14(&[
                 ChannelEntrySpec {
@@ -227,7 +227,19 @@ impl Templates {
                     name_949x: kr_wire::kr00967::text949x::encode(rank_lbl)
                         .unwrap_or_else(|_| b"Ranked".to_vec()),
                     capacity: 200,
-                    channel_kind: CHANNEL_KIND_CA_JJANG,
+                    channel_kind: CHANNEL_KIND_RANKED_GROUP,
+                    group_type: DEFAULT_CHANNEL_GROUP_TYPE,
+                    lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
+                },
+                ChannelEntrySpec {
+                    name_949x: kr_wire::kr00967::text949x::encode(noitem_lbl)
+                        .unwrap_or_else(|_| b"No-Item".to_vec()),
+                    capacity: 200,
+                    // Expose under CHANNEL_KIND_FREE so it appears directly in
+                    // the Lobby sub-channel dropdown in KR00967 (`ChannelMoveDlg`
+                    // has no 0x6C group button); `selected_channel_idx == 4` still
+                    // auto-enables No-Item mode on room creation!
+                    channel_kind: CHANNEL_KIND_FREE,
                     group_type: DEFAULT_CHANNEL_GROUP_TYPE,
                     lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
                 },
@@ -469,7 +481,7 @@ impl Driver {
         let own = kr_wire::kr00967::local_own291_with_progression(&triples)?;
         let mut replies = Vec::new();
         if self.templates.auto_identity_string {
-            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)?;
+            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)?;
             replies.push((14, lobby.channel_list.clone()));
             replies.push((16, status16.clone()));
             replies.push((241, lobby.ready));
@@ -510,6 +522,9 @@ impl Driver {
             .lock()
             .map_err(|_| io::Error::other("native owner"))?
             .login;
+        if templates.auto_identity_string {
+            session.enable_full_game_guild_channel();
+        }
         Ok(Self {
             session,
             templates,
@@ -533,7 +548,7 @@ impl Driver {
         } else {
             let idx = kr_wire::kr00967::f2_special::channel_bind6_sub_idx(body6)
                 .unwrap_or(0)
-                .min(3);
+                .min(4);
             self.selected_channel_idx = idx;
             self.authorities.clear();
             idx
@@ -555,11 +570,13 @@ impl Driver {
         let target_idx = if sel.sub_idx == u32::MAX {
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
-                kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_RANKED_GROUP
+                | kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_NO_ITEM => 4,
                 _ => 0,
             }
         } else {
-            sel.sub_idx.min(3)
+            sel.sub_idx.min(4)
         };
         self.session
             .prepare_hot_channel_rebind()
@@ -604,14 +621,17 @@ impl Driver {
         let sel = kr_wire::kr00967::f2_special::ChannelSelect5::decode(body)?;
         let target_idx = if sel.sub_idx == u32::MAX {
             // `ChannelMoveDlg` (`0x56B040` -> `0xD4DFF8`) sends `sub_idx = -1` and
-            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x50` -> Ranked `3`, `0x00` -> Free `0`).
+            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x33`/`0x50` -> Ranked `3`,
+            // `0x6C` -> No-Item `4`, `0x00` -> Free `0`).
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
-                kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_RANKED_GROUP
+                | kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_NO_ITEM => 4,
                 _ => 0,
             }
         } else {
-            sel.sub_idx.min(3)
+            sel.sub_idx.min(4)
         };
         let redirect_payload = kr_wire::kr00967::f2_special::redirect7_with_sub_idx(
             &self.templates.redirect,
@@ -754,33 +774,48 @@ impl Driver {
                     .iter()
                     .map(|(player, _)| format!("Player{}", player.player_id))
                     .collect::<Vec<_>>();
-                let mut reply = self
-                    .templates
-                    .account
-                    .project_local_auth_with_identities_and_nexon_sn(
-                        &roster,
-                        |index| {
-                            if opcode == 1
-                                && let Some(explicit) = self
-                                    .templates
-                                    .room_title_identities
-                                    .get(&rows[index].0.display_name)
-                            {
-                                return Some(explicit.as_bytes());
+                let fg_rows = if self.templates.auto_identity_string {
+                    Some(
+                        self.session
+                            .full_game_auth_rows()
+                            .await
+                            .map_err(Self::authority_error)?,
+                    )
+                } else {
+                    None
+                };
+                let mut reply = self.templates.account.project_local_auth_with_full_game(
+                    &roster,
+                    |index| {
+                        if opcode == 1
+                            && let Some(explicit) = self
+                                .templates
+                                .room_title_identities
+                                .get(&rows[index].0.display_name)
+                        {
+                            return Some(explicit.as_bytes());
+                        }
+                        self.templates
+                            .auto_identity_string
+                            .then(|| fallback_ids[index].as_bytes())
+                    },
+                    |index| {
+                        let player = &rows[index].0;
+                        let sn = u64::try_from(player.account_id)
+                            .ok()
+                            .filter(|&sn| sn > 0)
+                            .unwrap_or_else(|| u64::from(player.wire_id).max(1));
+                        Some(sn)
+                    },
+                    |index| {
+                        fg_rows.as_ref().and_then(|list| list.get(index)).map(|fg| {
+                            kr_wire::kr00967::AuthFullGameProjection {
+                                level: fg.level,
+                                guild: fg.guild.as_ref().map(|(k, n, r)| (*k, n.as_slice(), *r)),
                             }
-                            self.templates
-                                .auto_identity_string
-                                .then(|| fallback_ids[index].as_bytes())
-                        },
-                        |index| {
-                            let player = &rows[index].0;
-                            let sn = u64::try_from(player.account_id)
-                                .ok()
-                                .filter(|&sn| sn > 0)
-                                .unwrap_or_else(|| u64::from(player.wire_id).max(1));
-                            Some(sn)
-                        },
-                    )?;
+                        })
+                    },
+                )?;
                 if self.templates.auto_identity_string && reply.len() >= 19 {
                     // `S->C 4` 19B tail (`0x10FEA5F` -> `0x13B4010`): `tail[3..5]` (`reply[len-16..len-14]`)
                     // is `u16 channel_move_timeout_ms`. Zero causes `CChannelMoveWaitDlg` (`0x572390`)

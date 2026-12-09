@@ -940,11 +940,21 @@ async fn local_lobby_connection(
                     let active = profile.accounts.as_ref();
                     let empty_live = admin_ops::LiveSessionRegistry::default();
                     let empty_lobby = ingame_tls::lobby_chat::Directory::default();
+                    let shop_cat = active.and_then(|a| a.shop_ssi1_catalog());
+                    let fg = active.and_then(|a| {
+                        a.full_game_hub()
+                            .lock()
+                            .ok()
+                            .and_then(|guard| guard.clone())
+                    });
                     let env = ingame_tls::gm::GmEnv {
                         database: active.and_then(|a| a.database()),
                         catalog: active
                             .and_then(|a| a.account_service())
                             .map(|svc| svc.settings().catalog()),
+                        shop_ssi1_catalog: shop_cat.as_deref(),
+                        unlock_all_state: active.map(|a| a.unlock_all_state()),
+                        emit_economy_sync: active.is_some_and(|a| a.emit_lucci_135),
                         web_shop_auth: active.and_then(|a| a.web_shop.as_ref()),
                         bridge: active.map(|a| &a.bridge),
                         live_sessions: active
@@ -954,7 +964,7 @@ async fn local_lobby_connection(
                             .map(|a| a.lobby_chat().as_ref())
                             .unwrap_or(&empty_lobby),
                         hub: profile.bound.as_ref().and_then(|b| b.managed.as_ref()),
-                        full_game: None,
+                        full_game: fg.as_ref(),
                     };
                     let reply_28 = ingame_tls::gm::execute_gm_command(
                         env,
@@ -1803,7 +1813,7 @@ async fn serve_until_mode(
         hub.install_match_items(items)?;
     }
     let (log, events) = mpsc::channel::<Value>(256);
-    let mut writer = tokio::spawn(logging::write_events(file, events, Duration::from_secs(2)));
+    let mut writer = tokio::spawn(logging::write_events(file, events, Duration::from_secs(15)));
     let mut writer_result = None;
     let profile = Arc::new(profile);
     let (shutdown, stop) = watch::channel(false);

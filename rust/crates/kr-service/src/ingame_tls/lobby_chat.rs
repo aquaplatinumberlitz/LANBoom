@@ -45,13 +45,29 @@ enum MessageSource {
     System,
 }
 
-pub(super) struct Message {
+pub(crate) struct Message {
     source: MessageSource,
-    pub(super) opcode: u32,
-    pub(super) body: Arc<[u8]>,
+    pub(crate) opcode: u32,
+    pub(crate) body: Arc<[u8]>,
 }
 
 impl Directory {
+    #[cfg(test)]
+    pub(crate) fn register_test_listener(
+        &self,
+        conn_id: u64,
+        display_name: &str,
+    ) -> mpsc::Receiver<Message> {
+        let (outgoing, incoming) = mpsc::channel(QUEUE);
+        self.entries.lock().unwrap().insert(
+            conn_id,
+            Entry {
+                display_name: display_name.to_owned(),
+                sender: outgoing,
+            },
+        );
+        incoming
+    }
     /// Optional private operator preferences read once at listener startup.
     /// For `accounts.sqlite`, `accounts.sqlite.notice-locales.json` maps
     /// authenticated account IDs to locale codes, e.g. `{"42":"vi"}`.

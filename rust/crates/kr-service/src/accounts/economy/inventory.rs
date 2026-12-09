@@ -391,6 +391,7 @@ impl Store {
                  ON CONFLICT(player_id,slot) DO UPDATE SET sku_id=excluded.sku_id,equipped_at=excluded.equipped_at",
                 params![player_id, slot, sku_id, now],
             )?;
+            sync_pet_equipped_tx(tx, player_id, sku_id, now)?;
             Self::write_profile(tx, &Self::read_profile(tx, player_id)?)?;
             Ok(EquippedItem {
                 slot: slot.into(),
@@ -422,6 +423,7 @@ impl Store {
                  ON CONFLICT(player_id,slot) DO UPDATE SET sku_id=excluded.sku_id,equipped_at=excluded.equipped_at",
                 params![player_id, slot, sku_id, now],
             )?;
+            sync_pet_equipped_tx(tx, player_id, sku_id, now)?;
             Self::write_profile(tx, &Self::read_profile(tx, player_id)?)?;
             Ok(EquippedItem {
                 slot: slot.into(),
@@ -436,14 +438,41 @@ impl Store {
         equip_slot(slot)?;
         self.economy_tx(now, |tx| {
             Self::active_player(tx, player_id, now)?;
+            let prev_sku: Option<String> = tx
+                .query_row(
+                    "SELECT sku_id FROM player_equipped WHERE player_id=?1 AND slot=?2",
+                    params![player_id, slot],
+                    |r| r.get(0),
+                )
+                .optional()?;
             let removed = tx.execute(
                 "DELETE FROM player_equipped WHERE player_id=?1 AND slot=?2",
                 params![player_id, slot],
             )? == 1;
-            if removed {
+            let is_pet_slot = slot == "kr-slot-3"
+                || (slot.starts_with("kr-slot-") && slot.ends_with("-3"))
+                || prev_sku.as_deref().is_some_and(|s| {
+                    matches!(
+                        s,
+                        "kr-item-1600281" | "kr-item-600001" | "collection.fx.Pet.Pet_001"
+                    ) || s
+                        .strip_prefix("kr-sysitem-")
+                        .and_then(|rest| rest.parse::<u32>().ok())
+                        .is_some_and(|id| (600_001..=600_094).contains(&id))
+                });
+            let pets_cleared = if is_pet_slot {
+                tx.execute(
+                    "UPDATE player_pets SET equipped = 0, updated_at = ?2
+                     WHERE player_id = ?1 AND equipped != 0",
+                    params![player_id, now],
+                )? > 0
+            } else {
+                false
+            };
+            if removed || pets_cleared {
                 Self::write_profile(tx, &Self::read_profile(tx, player_id)?)?;
             }
-            Ok(removed)
+            Ok(removed || pets_cleared)
         })
     }
 
@@ -484,4 +513,49 @@ impl Store {
             })?
             .collect::<std::result::Result<_, _>>()?)
     }
+}
+
+fn sync_pet_equipped_tx(
+    tx: &rusqlite::Transaction<'_>,
+    player_id: i64,
+    sku_id: &str,
+    now: i64,
+) -> Result<()> {
+    let pet_type_opt = match sku_id {
+        "kr-item-1600281" | "kr-item-600001" | "collection.fx.Pet.Pet_001" => Some(1u32),
+        _ => sku_id
+            .strip_prefix("kr-sysitem-")
+            .and_then(|s| s.parse::<u32>().ok())
+            .filter(|id| (600_001..=600_094).contains(id))
+            .map(|id| id - 600_000),
+    };
+    if let Some(pet_type) = pet_type_opt {
+        let pet_sys_id = 600_000 + pet_type;
+        tx.execute(
+            "UPDATE player_pets SET equipped = 0, updated_at = ?2 WHERE player_id = ?1",
+            params![player_id, now],
+        )?;
+        let updated = tx.execute(
+            "UPDATE player_pets SET equipped = 1, updated_at = ?3
+             WHERE player_id = ?1 AND pet_type = ?2",
+            params![player_id, i64::from(pet_type), now],
+        )?;
+        if updated == 0 {
+            tx.execute(
+                "INSERT INTO player_pets(
+                    player_id, pet_type, pet_sys_id, custom_name, affection,
+                    upgrade_level, is_limitless_unsealed, pet_bag_id, equipped, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, 5, 0, 0, ?5, 1, ?6)",
+                params![
+                    player_id,
+                    i64::from(pet_type),
+                    i64::from(pet_sys_id),
+                    b"Mini Bunny".as_slice(),
+                    i64::from(u32::MAX),
+                    now,
+                ],
+            )?;
+        }
+    }
+    Ok(())
 }

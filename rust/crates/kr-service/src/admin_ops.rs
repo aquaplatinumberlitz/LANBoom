@@ -151,6 +151,108 @@ pub enum Command {
         lucci_delta: i64,
         idempotency_key: String,
     },
+    #[serde(rename = "admin-grant-cash")]
+    AdminGrantCash {
+        player_id: i64,
+        /// Positive grant or negative deduction (clamped at 0).
+        cash_delta: i64,
+        idempotency_key: String,
+    },
+    #[serde(rename = "cash-ledger-list")]
+    CashLedgerList { player_id: i64, limit: u8 },
+    #[serde(rename = "server-set-unlock-all")]
+    ServerSetUnlockAll { unlock_all: bool },
+    #[serde(rename = "voucher-list")]
+    VoucherList {},
+    #[serde(rename = "voucher-create")]
+    VoucherCreate {
+        coupon_code: String,
+        #[serde(default)]
+        lucci_reward: u64,
+        #[serde(default)]
+        cash_reward: u64,
+        #[serde(default)]
+        items: Vec<accounts::VoucherRewardItem>,
+        #[serde(default)]
+        max_uses: u64,
+        #[serde(default = "default_voucher_enabled")]
+        enabled: bool,
+        #[serde(default)]
+        note: String,
+    },
+    #[serde(rename = "voucher-toggle")]
+    VoucherToggle { coupon_code: String, enabled: bool },
+    #[serde(rename = "voucher-delete")]
+    VoucherDelete { coupon_code: String },
+    #[serde(rename = "shop-override-list")]
+    ShopOverrideList {},
+    #[serde(rename = "shop-override-upsert")]
+    ShopOverrideUpsert {
+        item_key: u32,
+        price: u32,
+        #[serde(default)]
+        ref_price: u32,
+        currency: u8,
+        #[serde(default = "default_voucher_enabled")]
+        enabled: bool,
+        #[serde(default)]
+        note: String,
+    },
+    #[serde(rename = "shop-override-delete")]
+    ShopOverrideDelete { item_key: u32 },
+    #[serde(rename = "shop-campaign-list")]
+    ShopCampaignList {},
+    #[serde(rename = "shop-campaign-create")]
+    ShopCampaignCreate {
+        name: String,
+        discount_percent: u8,
+        target_scope: String,
+        #[serde(default)]
+        item_keys: Vec<u32>,
+        start_utc: i64,
+        end_utc: i64,
+        #[serde(default = "default_voucher_enabled")]
+        enabled: bool,
+    },
+    #[serde(rename = "shop-campaign-toggle")]
+    ShopCampaignToggle { id: i64, enabled: bool },
+    #[serde(rename = "shop-campaign-delete")]
+    ShopCampaignDelete { id: i64 },
+    #[serde(rename = "tlshop-list")]
+    TlShopList {},
+    #[serde(rename = "tlshop-upsert")]
+    TlShopUpsert {
+        #[serde(default)]
+        tl_item_key: Option<u32>,
+        sys_item_id: u32,
+        title: String,
+        #[serde(default)]
+        desc_text: String,
+        #[serde(default = "default_one_u32")]
+        qty: u32,
+        #[serde(default = "default_thirty_u32")]
+        duration_days: u32,
+        #[serde(default = "default_one_u8")]
+        grade: u8,
+        #[serde(default)]
+        currency: u8,
+        #[serde(default)]
+        orig_price: u32,
+        #[serde(default)]
+        sale_price: u32,
+        #[serde(default)]
+        badge_text: String,
+        #[serde(default = "default_voucher_enabled")]
+        is_hot: bool,
+        #[serde(default)]
+        start_utc: i64,
+        #[serde(default)]
+        end_utc: i64,
+        #[serde(default = "default_voucher_enabled")]
+        enabled: bool,
+    },
+    #[serde(rename = "tlshop-delete")]
+    TlShopDelete { tl_item_key: u32 },
     #[serde(rename = "admin-grant-item")]
     AdminGrantItem {
         player_id: i64,
@@ -202,6 +304,22 @@ pub enum Command {
     F5PolicyCheck { policy_path: Option<PathBuf> },
 }
 
+fn default_voucher_enabled() -> bool {
+    true
+}
+
+fn default_one_u32() -> u32 {
+    1
+}
+
+fn default_thirty_u32() -> u32 {
+    30
+}
+
+fn default_one_u8() -> u8 {
+    1
+}
+
 impl Command {
     pub fn audit_context(&self) -> (&'static str, &'static str, String, bool) {
         use Command::*;
@@ -245,8 +363,90 @@ impl Command {
             AuditList { .. } => ("audit_list", "service", "audit".into(), false),
             ProfileGet { player_id } => player("profile_get", player_id, false),
             LedgerList { player_id, .. } => player("ledger_list", player_id, false),
+            CashLedgerList { player_id, .. } => player("cash_ledger_list", player_id, false),
             InventoryList { player_id } => player("inventory_list", player_id, false),
             AdminGrantLucci { player_id, .. } => player("admin_grant_lucci", player_id, true),
+            AdminGrantCash { player_id, .. } => player("admin_grant_cash", player_id, true),
+            ServerSetUnlockAll { .. } => {
+                ("server_set_unlock_all", "server", "unlock_all".into(), true)
+            }
+            VoucherList {} => ("voucher_list", "service", "vouchers".into(), false),
+            VoucherCreate { coupon_code, .. } => (
+                "voucher_create",
+                "voucher",
+                accounts::normalize_voucher_code(coupon_code)
+                    .unwrap_or_else(|| "invalid-voucher".into()),
+                true,
+            ),
+            VoucherToggle { coupon_code, .. } => (
+                "voucher_toggle",
+                "voucher",
+                accounts::normalize_voucher_code(coupon_code)
+                    .unwrap_or_else(|| "invalid-voucher".into()),
+                true,
+            ),
+            VoucherDelete { coupon_code } => (
+                "voucher_delete",
+                "voucher",
+                accounts::normalize_voucher_code(coupon_code)
+                    .unwrap_or_else(|| "invalid-voucher".into()),
+                true,
+            ),
+            ShopOverrideList {} => (
+                "shop_override_list",
+                "service",
+                "shop_overrides".into(),
+                false,
+            ),
+            ShopOverrideUpsert { item_key, .. } => (
+                "shop_item_override_upsert",
+                "shop_item",
+                item_key.to_string(),
+                true,
+            ),
+            ShopOverrideDelete { item_key } => (
+                "shop_item_override_delete",
+                "shop_item",
+                item_key.to_string(),
+                true,
+            ),
+            ShopCampaignList {} => (
+                "shop_campaign_list",
+                "service",
+                "shop_campaigns".into(),
+                false,
+            ),
+            ShopCampaignCreate { name, .. } => (
+                "shop_campaign_create",
+                "shop_campaign",
+                name.trim().chars().take(48).collect(),
+                true,
+            ),
+            ShopCampaignToggle { id, .. } => (
+                "shop_campaign_toggle",
+                "shop_campaign",
+                id.to_string(),
+                true,
+            ),
+            ShopCampaignDelete { id } => (
+                "shop_campaign_delete",
+                "shop_campaign",
+                id.to_string(),
+                true,
+            ),
+            TlShopList {} => ("tlshop_list", "service", "tlshop".into(), false),
+            TlShopUpsert { sys_item_id, .. } => (
+                "tlshop_flash_item_upsert",
+                "tlshop_item",
+                sys_item_id.to_string(),
+                true,
+            ),
+            TlShopDelete { tl_item_key } => (
+                "tlshop_flash_item_delete",
+                "tlshop_item",
+                tl_item_key.to_string(),
+                true,
+            ),
             AdminGrantItem { player_id, .. } => player("admin_grant_item", player_id, true),
             SocialFriendList { player_id } => player("social_friend_list", player_id, false),
             SocialBlockList { player_id } => player("social_block_list", player_id, false),
@@ -387,10 +587,14 @@ pub fn execute_command(
         }
         Command::ProfileGet { player_id } => json!({
             "profile": s.get_profile(player_id)?,
+            "cash": s.get_cash(player_id)?,
             "equipped": s.list_equipped(player_id)?,
         }),
         Command::LedgerList { player_id, limit } => {
             json!({"ledger": s.list_ledger(player_id, limit)?})
+        }
+        Command::CashLedgerList { player_id, limit } => {
+            json!({"cash_ledger": s.list_cash_ledger(player_id, limit)?})
         }
         Command::InventoryList { player_id } => {
             json!({"inventory": s.list_inventory(player_id, accounts::utc()?)?})
@@ -407,6 +611,171 @@ pub fn execute_command(
             None,
         )?)
         .map_err(|_| Error::Storage)?,
+        Command::AdminGrantCash {
+            player_id,
+            cash_delta,
+            idempotency_key,
+        } => serde_json::to_value(s.admin_grant_cash(
+            admin,
+            player_id,
+            cash_delta,
+            &idempotency_key,
+            None,
+        )?)
+        .map_err(|_| Error::Storage)?,
+        Command::ServerSetUnlockAll { unlock_all } => {
+            let applied = s.set_unlock_all_override(admin, unlock_all, None)?;
+            json!({"ok": true, "unlock_all": applied})
+        }
+        Command::VoucherList {} => {
+            json!({"vouchers": s.list_vouchers()?})
+        }
+        Command::VoucherCreate {
+            coupon_code,
+            lucci_reward,
+            cash_reward,
+            items,
+            max_uses,
+            enabled,
+            note,
+        } => {
+            let voucher = s.create_custom_voucher(
+                admin,
+                &accounts::CreateCustomVoucherParams {
+                    coupon_code,
+                    lucci_reward,
+                    cash_reward,
+                    items,
+                    max_uses,
+                    enabled,
+                    note,
+                },
+                None,
+            )?;
+            json!({"ok": true, "voucher": voucher})
+        }
+        Command::VoucherToggle {
+            coupon_code,
+            enabled,
+        } => {
+            let voucher = s.toggle_custom_voucher(admin, &coupon_code, enabled, None)?;
+            json!({"ok": true, "voucher": voucher})
+        }
+        Command::VoucherDelete { coupon_code } => {
+            let deleted = s.delete_custom_voucher(admin, &coupon_code, None)?;
+            json!({"ok": true, "deleted": deleted})
+        }
+        Command::ShopOverrideList {} => {
+            json!({"overrides": s.list_shop_item_overrides()?})
+        }
+        Command::ShopOverrideUpsert {
+            item_key,
+            price,
+            ref_price,
+            currency,
+            enabled,
+            note,
+        } => {
+            let override_row = s.upsert_shop_item_override(
+                admin,
+                &accounts::UpsertShopItemOverrideParams {
+                    item_key,
+                    price,
+                    ref_price,
+                    currency,
+                    enabled,
+                    note,
+                },
+                None,
+            )?;
+            json!({"ok": true, "override": override_row})
+        }
+        Command::ShopOverrideDelete { item_key } => {
+            let deleted = s.delete_shop_item_override(admin, item_key, None)?;
+            json!({"ok": true, "deleted": deleted})
+        }
+        Command::ShopCampaignList {} => {
+            json!({"campaigns": s.list_shop_sale_campaigns()?})
+        }
+        Command::ShopCampaignCreate {
+            name,
+            discount_percent,
+            target_scope,
+            item_keys,
+            start_utc,
+            end_utc,
+            enabled,
+        } => {
+            let campaign = s.create_shop_sale_campaign(
+                admin,
+                &accounts::CreateShopSaleCampaignParams {
+                    name,
+                    discount_percent,
+                    target_scope,
+                    item_keys,
+                    start_utc,
+                    end_utc,
+                    enabled,
+                },
+                None,
+            )?;
+            json!({"ok": true, "campaign": campaign})
+        }
+        Command::ShopCampaignToggle { id, enabled } => {
+            let campaign = s.toggle_shop_sale_campaign(admin, id, enabled, None)?;
+            json!({"ok": true, "campaign": campaign})
+        }
+        Command::ShopCampaignDelete { id } => {
+            let deleted = s.delete_shop_sale_campaign(admin, id, None)?;
+            json!({"ok": true, "deleted": deleted})
+        }
+        Command::TlShopList {} => {
+            json!({"items": s.list_tlshop_flash_items()?})
+        }
+        Command::TlShopUpsert {
+            tl_item_key,
+            sys_item_id,
+            title,
+            desc_text,
+            qty,
+            duration_days,
+            grade,
+            currency,
+            orig_price,
+            sale_price,
+            badge_text,
+            is_hot,
+            start_utc,
+            end_utc,
+            enabled,
+        } => {
+            let item = s.upsert_tlshop_flash_item(
+                admin,
+                &accounts::UpsertTlShopFlashItemParams {
+                    tl_item_key,
+                    sys_item_id,
+                    title,
+                    desc_text,
+                    qty,
+                    duration_days,
+                    grade,
+                    currency,
+                    orig_price,
+                    sale_price,
+                    badge_text,
+                    is_hot,
+                    start_utc,
+                    end_utc,
+                    enabled,
+                },
+                None,
+            )?;
+            json!({"ok": true, "item": item})
+        }
+        Command::TlShopDelete { tl_item_key } => {
+            let deleted = s.delete_tlshop_flash_item(admin, tl_item_key, None)?;
+            json!({"ok": true, "deleted": deleted})
+        }
         Command::AdminGrantItem {
             player_id,
             sku_id,
@@ -516,6 +885,174 @@ pub fn random_idempotency_key(prefix: &str) -> io::Result<String> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).map_err(io::Error::other)?;
     Ok(format!("{prefix}-{:032x}", u128::from_be_bytes(bytes)))
+}
+
+pub(crate) fn resolve_voucher_item_spec(
+    raw_sku: &str,
+    quantity: u32,
+    shop_ssi1: Option<&crate::account_serving::LoadedShopSsi1Catalog>,
+    _catalog: Option<&ShopCatalog>,
+) -> Result<accounts::VoucherRewardItem, Error> {
+    if quantity == 0 || quantity > 100_000 {
+        return Err(Error::InvalidInput);
+    }
+    let trimmed = raw_sku.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return Err(Error::InvalidInput);
+    }
+    if let Some(rest) = trimmed.strip_prefix("kr-item-") {
+        let key = rest.parse::<u32>().map_err(|_| Error::InvalidInput)?;
+        if key == 0 {
+            return Err(Error::InvalidInput);
+        }
+        if let Some(meta) = shop_ssi1.and_then(|c| c.stock_meta(key)) {
+            return Ok(accounts::VoucherRewardItem {
+                sku_id: format!("kr-item-{key}"),
+                shop_item_key: key,
+                sys_item_id: meta.sys_item_id,
+                quantity,
+                label: meta.name.clone(),
+            });
+        }
+        return Ok(accounts::VoucherRewardItem {
+            sku_id: format!("kr-item-{key}"),
+            shop_item_key: key,
+            sys_item_id: 0,
+            quantity,
+            label: String::new(),
+        });
+    }
+    if let Some(rest) = trimmed.strip_prefix("kr-sysitem-") {
+        let sys_id = rest.parse::<u32>().map_err(|_| Error::InvalidInput)?;
+        if sys_id == 0 {
+            return Err(Error::InvalidInput);
+        }
+        if let Some(meta) = shop_ssi1.and_then(|c| c.stock_meta_for_sys_item_id(sys_id)) {
+            return Ok(accounts::VoucherRewardItem {
+                sku_id: meta.sku_id.clone(),
+                shop_item_key: meta.item_key,
+                sys_item_id: sys_id,
+                quantity,
+                label: meta.name.clone(),
+            });
+        }
+        return Ok(accounts::VoucherRewardItem {
+            sku_id: format!("kr-sysitem-{sys_id}"),
+            shop_item_key: 0,
+            sys_item_id: sys_id,
+            quantity,
+            label: String::new(),
+        });
+    }
+    if trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        let num = trimmed.parse::<u32>().map_err(|_| Error::InvalidInput)?;
+        if num == 0 {
+            return Err(Error::InvalidInput);
+        }
+        if let Some(meta) = shop_ssi1.and_then(|c| c.stock_meta(num)) {
+            return Ok(accounts::VoucherRewardItem {
+                sku_id: meta.sku_id.clone(),
+                shop_item_key: meta.item_key,
+                sys_item_id: meta.sys_item_id,
+                quantity,
+                label: meta.name.clone(),
+            });
+        }
+        if let Some(meta) = shop_ssi1.and_then(|c| c.stock_meta_for_sys_item_id(num)) {
+            return Ok(accounts::VoucherRewardItem {
+                sku_id: meta.sku_id.clone(),
+                shop_item_key: meta.item_key,
+                sys_item_id: num,
+                quantity,
+                label: meta.name.clone(),
+            });
+        }
+        return Ok(accounts::VoucherRewardItem {
+            sku_id: format!("kr-item-{num}"),
+            shop_item_key: num,
+            sys_item_id: 0,
+            quantity,
+            label: String::new(),
+        });
+    }
+    accounts::sku(trimmed)?;
+    let (shop_item_key, sys_item_id) = if let Some(char_idx) = trimmed
+        .strip_prefix("character.")
+        .and_then(|s| s.parse::<u32>().ok())
+    {
+        let sys_id = shop_ssi1
+            .and_then(|c| {
+                c.bomber_unlock_sys_ids()
+                    .get(char_idx.saturating_sub(2) as usize)
+                    .copied()
+            })
+            .unwrap_or(0);
+        let key = if sys_id != 0 {
+            shop_ssi1
+                .and_then(|c| c.item_key_for_sys_item_id(sys_id))
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        (key, sys_id)
+    } else {
+        (0, 0)
+    };
+    Ok(accounts::VoucherRewardItem {
+        sku_id: trimmed.to_owned(),
+        shop_item_key,
+        sys_item_id,
+        quantity,
+        label: String::new(),
+    })
+}
+
+pub(crate) fn push_live_cash18(
+    player_id: i64,
+    display_name: &str,
+    cash: u64,
+    lobby_chat: &crate::ingame_tls::lobby_chat::Directory,
+    full_game: Option<&Arc<crate::ingame_tls::live_fullgame::LiveFullGameHub>>,
+) -> bool {
+    let Ok(wire_cash) = kr_wire::kr00967::wire_cash_u32(cash) else {
+        return false;
+    };
+    let Ok(body) = kr_wire::kr00967::cash18(0, wire_cash) else {
+        return false;
+    };
+    let packets = [(kr_wire::kr00967::CASH_SYNC_S2C_OPCODE, body)];
+    if let Some(fg) = full_game
+        && fg.deliver_packets_to_player(player_id, &packets)
+    {
+        return true;
+    }
+    lobby_chat
+        .deliver_packets_to_player(display_name, &packets)
+        .unwrap_or(false)
+}
+
+pub(crate) fn push_live_lucci135(
+    player_id: i64,
+    display_name: &str,
+    lucci: i64,
+    lobby_chat: &crate::ingame_tls::lobby_chat::Directory,
+    full_game: Option<&Arc<crate::ingame_tls::live_fullgame::LiveFullGameHub>>,
+) -> bool {
+    let Ok(wire_lucci) = kr_wire::kr00967::wire_lucci_u32(lucci) else {
+        return false;
+    };
+    let Ok(body) = kr_wire::kr00967::lucci135(0, wire_lucci) else {
+        return false;
+    };
+    let packets = [(135u32, body)];
+    if let Some(fg) = full_game
+        && fg.deliver_packets_to_player(player_id, &packets)
+    {
+        return true;
+    }
+    lobby_chat
+        .deliver_packets_to_player(display_name, &packets)
+        .unwrap_or(false)
 }
 
 pub fn validate_policy_path(path: &Path, policy_name: &str) -> io::Result<()> {

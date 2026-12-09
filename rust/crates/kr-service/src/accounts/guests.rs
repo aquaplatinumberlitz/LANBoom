@@ -139,6 +139,14 @@ mod tests {
             .db
             .execute_batch(
                 "PRAGMA foreign_keys=OFF;
+             DROP TABLE tlshop_flash_items;
+             DROP TABLE shop_sale_campaigns;
+             DROP TABLE shop_item_overrides;
+             DROP INDEX cash_ledger_player_history;
+             DROP TABLE cash_ledger_entries;
+             DROP TABLE player_cash;
+             DROP TABLE custom_vouchers;
+             DROP TABLE server_runtime_settings;
              DROP INDEX player_gifts_recipient_unread;
              DROP TABLE player_gifts;
              DROP TABLE player_coupon_redemptions;

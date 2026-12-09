@@ -38,7 +38,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -83,9 +83,10 @@ pub(super) enum Family {
 
 pub(crate) struct LiveFullGameHub {
     database: PathBuf,
+    player_full_game_mode: bool,
     has_plaza: bool,
     has_megaphone: bool,
-    unlock_all_catalog: bool,
+    unlock_all_state: Arc<AtomicBool>,
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
@@ -111,12 +112,16 @@ impl LiveFullGameHub {
         let mut social = None;
         let mut has_plaza = false;
         let mut has_megaphone = false;
+        let unlock_all_state = accounts
+            .map(|a| a.unlock_all_state().clone())
+            .unwrap_or_else(|| Arc::new(AtomicBool::new(config.unlock_all_catalog)));
+        let initial_unlock_all = unlock_all_state.load(Ordering::Relaxed);
         if config.f5_social_policy.is_some() {
             let policy = config.f5_social_policy()?;
             let square = policy.plaza_zones.contains_key(&F5PlazaZone::Square);
             has_megaphone = policy.megaphone.is_some();
-            let mut bridge = F5ChocoBridge::new(policy, false).map_err(|_| denied())?;
-            bridge.set_unlock_all(config.unlock_all_catalog);
+            let mut bridge = F5ChocoBridge::new(policy, true).map_err(|_| denied())?;
+            bridge.set_unlock_all(initial_unlock_all);
             if square {
                 if channel_port == 0 {
                     return Err(denied());
@@ -217,9 +222,10 @@ impl LiveFullGameHub {
         };
         let hub = Arc::new(Self {
             database: config.database.clone(),
+            player_full_game_mode: config.player_full_game_mode,
             has_plaza,
             has_megaphone,
-            unlock_all_catalog: config.unlock_all_catalog,
+            unlock_all_state,
             social,
             f4,
             f6,
@@ -256,8 +262,11 @@ impl LiveFullGameHub {
         self.social.is_some()
     }
 
-    pub(super) fn unlock_all_catalog(&self) -> bool {
-        self.unlock_all_catalog
+    pub(crate) fn set_unlock_all(&self, enabled: bool) {
+        self.unlock_all_state.store(enabled, Ordering::SeqCst);
+        if let Ok(mut social) = self.social() {
+            social.bridge.set_unlock_all(enabled);
+        }
     }
 
     /// True if `player_id` currently has a live primary session registered in `Social`.
@@ -370,7 +379,7 @@ impl LiveFullGameHub {
 
     /// Push ordered `(opcode, body)` frames to an online `player_id` via `Social::deliver`
     /// (automatically routing to Square if the player is in Plaza, else Primary).
-    pub(super) fn deliver_packets_to_player(
+    pub(crate) fn deliver_packets_to_player(
         &self,
         player_id: i64,
         packets: &[(u32, Vec<u8>)],
@@ -543,8 +552,8 @@ impl LiveFullGameHub {
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
         Some(match opcode {
             665 | 707 | 719 | 720 if self.f4.is_some() => Family::F4,
-            80 | 567 | 611 | 612 | 613 | 614 | 615 | 616 | 617 | 618 | 619 | 620 | 621 | 622
-            | 623 | 624 | 625 | 626 | 628 | 629 | 630 | 631 | 632 | 633 | 640 | 763
+            53 | 80 | 567 | 611 | 612 | 613 | 614 | 615 | 616 | 617 | 618 | 619 | 620 | 621
+            | 622 | 623 | 624 | 625 | 626 | 628 | 629 | 630 | 631 | 632 | 633 | 640 | 763
                 if self.social.is_some() =>
             {
                 Family::Guild
@@ -803,6 +812,18 @@ impl LiveFullGameHub {
                                     now,
                                 )
                                 .map_err(|_| denied())?,
+                            Family::Guild if input.opcode == 53 => (
+                                social
+                                    .bridge
+                                    .dispatch_classic_guild_chat_53(
+                                        &mut store,
+                                        session,
+                                        input.body(),
+                                        now,
+                                    )
+                                    .map_err(|_| denied())?,
+                                None,
+                            ),
                             Family::Guild if input.opcode == 763 => (
                                 social
                                     .bridge
@@ -845,7 +866,17 @@ impl LiveFullGameHub {
                             ),
                             Family::Plaza if input.opcode == wire::PlazaLeave::OPCODE => {
                                 let leave = wire::PlazaLeave::decode(input.body())?;
-                                if leave.selector > 1 || leave.local_key != echo {
+                                let live_guild_key = hub.player_full_game_mode.then(|| {
+                                    Self::current_guild_key_in_store(
+                                        &mut store,
+                                        player.player_id,
+                                        now,
+                                    )
+                                });
+                                if leave.selector > 1
+                                    || (leave.local_key != echo
+                                        && Some(leave.local_key) != live_guild_key)
+                                {
                                     return Err(denied());
                                 }
                                 if social.plaza_visits.get(&player.player_id)
@@ -875,6 +906,7 @@ impl LiveFullGameHub {
                                     player,
                                     session,
                                     echo,
+                                    hub.player_full_game_mode,
                                     input.body(),
                                     now,
                                 )?;
@@ -923,6 +955,7 @@ impl LiveFullGameHub {
                 player,
                 session,
                 echo,
+                hub.player_full_game_mode,
                 &[],
                 utc()?,
             )?;
@@ -932,18 +965,34 @@ impl LiveFullGameHub {
         .await
     }
 
+    fn current_guild_key_in_store(store: &mut Store, player_id: i64, now: i64) -> u32 {
+        store
+            .guild_for_player(player_id, now)
+            .ok()
+            .flatten()
+            .and_then(|(g, _)| u32::try_from(g.id).ok())
+            .unwrap_or(0)
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn enter_plaza_with_body(
         store: &mut Store,
         social: &mut Social,
         player: &crate::accounts::Player,
         session: ChocoChatSession,
         echo: u32,
+        use_live_guild_echo: bool,
         body: &[u8],
         now: i64,
     ) -> io::Result<C4Delivery> {
         if social.in_plaza(player.player_id) {
             return Err(denied());
         }
+        let effective_echo = if use_live_guild_echo {
+            Self::current_guild_key_in_store(store, player.player_id, now)
+        } else {
+            echo
+        };
         let equipped = store
             .list_equipped(player.player_id)
             .map_err(|_| denied())?;
@@ -963,7 +1012,7 @@ impl LiveFullGameHub {
             x: 960 + lane_offset,
             y: 940,
             lookup_key: u64::from(player.wire_id),
-            local_key: echo,
+            local_key: effective_echo,
             accessories: wire::SlotAccessoryPacket::from_equipped_skus(sku()),
             pet_gate: true,
             pet_extra_gate: false,
@@ -1187,6 +1236,57 @@ impl LiveFullGameHub {
         .await
     }
 
+    pub(super) async fn try_execute_social_chat_command(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        body18: &[u8],
+        resources: &Resources,
+    ) -> io::Result<bool> {
+        if self.social.is_none() {
+            return Ok(false);
+        }
+        let Ok(text) = wire::room_chat18(body18) else {
+            return Ok(false);
+        };
+        if !F5ChocoBridge::is_social_chat_text(&text) {
+            return Ok(false);
+        }
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        let actor_id = owner.player().player_id;
+        let op_and_count = self
+            .blocking(move |hub| {
+                if !owner.current() {
+                    return Err(denied());
+                }
+                let mut social = hub.social()?;
+                let Some(&(session, _)) = social.primary.get(&actor_id) else {
+                    return Ok(None);
+                };
+                let mut store = hub.store()?;
+                let (op, deliveries) = social
+                    .bridge
+                    .execute_social_chat_command(&mut store, session, &text, utc()?)
+                    .map_err(|_| denied())?;
+                let count = deliveries.len();
+                social.deliver(deliveries);
+                Ok(Some((op, count)))
+            })
+            .await?;
+        if let Some((op, count)) = op_and_count {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_social_command_executed",
+                "op": op,
+                "actor_id": actor_id,
+                "deliveries": count,
+            }));
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     async fn dispatch_social_on_square(
         self: &Arc<Self>,
         family: Family,
@@ -1227,6 +1327,13 @@ impl LiveFullGameHub {
                             now,
                         )
                         .map_err(|_| denied())?,
+                    Family::Guild if input.opcode == 53 => (
+                        social
+                            .bridge
+                            .dispatch_classic_guild_chat_53(&mut store, session, input.body(), now)
+                            .map_err(|_| denied())?,
+                        None,
+                    ),
                     Family::Guild if input.opcode == 763 => (
                         social
                             .bridge
@@ -1587,18 +1694,57 @@ impl ConnectionLive {
     ) -> io::Result<()> {
         self.take_frame_with_mode(resources.player_full_game_mode)?;
         super::charge_bytes(resources, &first, true)?;
-        let owner = {
+        let (owner, live_guild_echo_checks) = {
             let mut driver = resources.owner.lock().await;
             let driver = driver.as_mut().ok_or_else(denied)?;
             driver.inspect().await?;
             let claims = crate::account_bridge::wire::local_channel_identities(first.body())
                 .map_err(|_| denied())?;
             let issued = self.claims.lock().map_err(|_| denied())?;
-            if !issued.starts_with(&claims) {
+            if claims.is_empty()
+                || claims.len() > issued.len()
+                || claims.len() > driver.authorities().len()
+            {
                 return Err(denied());
             }
-            driver.authorities().first().ok_or_else(denied)?.clone()
+            let mut checks = Vec::new();
+            for ((claim, iss), auth) in claims
+                .iter()
+                .zip(issued.iter())
+                .zip(driver.authorities().iter())
+            {
+                if claim.wire_id != iss.wire_id || claim.name != iss.name {
+                    return Err(denied());
+                }
+                if claim.echo != iss.echo {
+                    if !resources.player_full_game_mode {
+                        return Err(denied());
+                    }
+                    checks.push((auth.player().player_id, claim.echo));
+                }
+            }
+            (
+                driver.authorities().first().ok_or_else(denied)?.clone(),
+                checks,
+            )
         };
+        if !live_guild_echo_checks.is_empty() {
+            let hub = self.hub.clone();
+            tokio::task::spawn_blocking(move || -> io::Result<()> {
+                let mut store = hub.store()?;
+                let now = utc()?;
+                for (pid, claimed_echo) in live_guild_echo_checks {
+                    if LiveFullGameHub::current_guild_key_in_store(&mut store, pid, now)
+                        != claimed_echo
+                    {
+                        return Err(denied());
+                    }
+                }
+                Ok(())
+            })
+            .await
+            .map_err(|_| denied())??;
+        }
         owner
             .authorize_activity()
             .await
@@ -1747,6 +1893,18 @@ impl ConnectionLive {
                     647 | 648 | 650 | 652 | 653 | 654 | 655 | 664 | 18 | 690 => {
                         let opcode = input.opcode;
                         if opcode == 18
+                            && self
+                                .hub
+                                .try_execute_social_chat_command(
+                                    owner.clone(),
+                                    input.body(),
+                                    resources,
+                                )
+                                .await?
+                        {
+                            continue;
+                        }
+                        if opcode == 18
                             && let Some(gm_text) = super::gm::try_decode_gm_command(input.body())?
                         {
                             owner
@@ -1847,6 +2005,17 @@ impl ConnectionLive {
                                     send,
                                     &mut outgoing,
                                     &C4Delivery::square(player_id, pet_op, pet_body),
+                                )
+                                .await?;
+                            }
+                            for (t_op, t_body) in
+                                super::build_mypage_title_sync_packets(&owner, resources).await?
+                            {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, t_op, t_body),
                                 )
                                 .await?;
                             }
@@ -2035,6 +2204,17 @@ impl ConnectionLive {
                                 ),
                             )
                             .await?;
+                            if resources.allow_f4_shop_521_746 {
+                                let remain_cash = square_account_cash(&owner, resources).await;
+                                let cash_body = wire::cash18(0, remain_cash)?;
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, wire::CASH_SYNC_S2C_OPCODE, cash_body),
+                                )
+                                .await?;
+                            }
                             let _ = resources.events.try_send(serde_json::json!({
                                 "event": "native_tls_c4_square_shop_20_emitted",
                                 "stream_id": id,
@@ -2052,14 +2232,53 @@ impl ConnectionLive {
                         )
                         .await?;
                     }
+                    512 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let player_id = owner.player().player_id;
+                        if let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+                            super::persist_f4_equip_512_for_player(
+                                player_id,
+                                resources,
+                                input.body(),
+                            )
+                            .await
+                        {
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_equip_770_persisted",
+                                "opcode": 512,
+                                "player_id": player_id,
+                                "sys_item_id": sys_item_id,
+                                "item_key": item_key,
+                                "slot_idx": slot_idx,
+                                "equip_flag": equip_flag,
+                                "persisted": persisted,
+                            }));
+                            self.hub
+                                .refresh_plaza_cosmetics(owner.clone(), id)
+                                .await?;
+                        }
+                    }
                     770 => {
                         owner.authorize_activity().await.map_err(Driver::authority_error)?;
-                        let _ = super::persist_f4_equip_770_for_player(
-                            owner.player().player_id,
-                            resources,
-                            input.body(),
-                        )
-                        .await;
+                        let player_id = owner.player().player_id;
+                        if let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+                            super::persist_f4_equip_770_for_player(
+                                player_id,
+                                resources,
+                                input.body(),
+                            )
+                            .await
+                        {
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_equip_770_persisted",
+                                "player_id": player_id,
+                                "sys_item_id": sys_item_id,
+                                "item_key": item_key,
+                                "slot_idx": slot_idx,
+                                "equip_flag": equip_flag,
+                                "persisted": persisted,
+                            }));
+                        }
                         self.hub
                             .refresh_plaza_cosmetics(owner.clone(), id)
                             .await?;
@@ -2175,6 +2394,17 @@ async fn square_account_lucci(owner: &LocalAuthority, resources: &Resources) -> 
     square_account_profile(owner, resources).await.1
 }
 
+async fn square_account_cash(owner: &LocalAuthority, resources: &Resources) -> u32 {
+    let Some(service) = resources.account_service.as_ref() else {
+        return 0;
+    };
+    let cash = service
+        .cash_get(owner.player().player_id)
+        .await
+        .unwrap_or(0);
+    wire::wire_cash_u32(cash).unwrap_or(0)
+}
+
 async fn emit_square_sys_item_51(
     owner: &LocalAuthority,
     send: &mut quinn::SendStream,
@@ -2250,10 +2480,11 @@ async fn handle_square_shop_catalog(
     match opcode {
         521 => {
             if let Some(cat) = cat {
-                let total_parts = u32::try_from(cat.fxstock_parts.len())
+                let parts = cat.effective_fxstock_parts();
+                let total_parts = u32::try_from(parts.len())
                     .map_err(|_| io::Error::other("fxstock parts overflow"))?;
                 let mut window_bytes = 0usize;
-                for (idx, part) in cat.fxstock_parts.iter().enumerate() {
+                for (idx, part) in parts.iter().enumerate() {
                     let payload =
                         encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
                     let frame_len = payload.len() + kr_wire::FRAME_OVERHEAD;
@@ -2334,6 +2565,17 @@ async fn handle_square_shop_catalog(
             .await?;
         }
         505 | 746 => {
+            if opcode == 505 {
+                let remain_cash = square_account_cash(owner, resources).await;
+                let cash_body = wire::cash18(0, remain_cash)?;
+                square_write(
+                    owner,
+                    send,
+                    sequence,
+                    &C4Delivery::square(player_id, wire::CASH_SYNC_S2C_OPCODE, cash_body),
+                )
+                .await?;
+            }
             let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
                 Some(wire) => wire.to_vec(),
                 None => encode_shop_categories_675(
@@ -2852,15 +3094,14 @@ fn is_square_aux_packet(opcode: u32, len: usize) -> bool {
             | (67, 2)
             | (79, 2)
             | (114, 2)
-            | (512, 6)
-            | (512, 10)
             | (771, 4)
             | (679, 2)
             | (680, 4)
             | (681, 5)
             | (691, 1)
             | (692, 1)
-    ) || (matches!(opcode, 544 | 683) && len <= 256)
+    ) || (opcode == 512 && (4..=400).contains(&len))
+        || (matches!(opcode, 544 | 683) && len <= 256)
 }
 
 #[cfg(test)]

@@ -161,6 +161,7 @@ impl EconomySettings {
 
 pub(super) enum EconomyRequest {
     Profile(i64),
+    Cash(i64),
     PeerProfile(String),
     Ledger(i64, u8),
     Inventory(i64),
@@ -246,6 +247,7 @@ pub(super) enum EconomyRequest {
         item_key: u32,
         bundle_quantity: u32,
         lucci_cost: u64,
+        cash_cost: u64,
         memo: Vec<u8>,
         key: String,
     },
@@ -296,6 +298,7 @@ pub(super) enum EconomyRequest {
 }
 pub(super) enum EconomyReply {
     Profile(PlayerProfile),
+    Cash(u64),
     PeerProfile(Option<PeerProfileSummary>),
     Ledger(Vec<LedgerEntry>),
     Inventory(Vec<InventoryItem>),
@@ -332,6 +335,7 @@ pub(super) fn execute(
     let catalog = &settings.catalog;
     Ok(match request {
         EconomyRequest::Profile(player) => EconomyReply::Profile(store.get_profile(player)?),
+        EconomyRequest::Cash(player) => EconomyReply::Cash(store.get_cash(player)?),
         EconomyRequest::PeerProfile(name) => {
             EconomyReply::PeerProfile(store.lookup_peer_profile(&name)?)
         }
@@ -501,6 +505,7 @@ pub(super) fn execute(
             item_key,
             bundle_quantity,
             lucci_cost,
+            cash_cost,
             memo,
             key,
         } => EconomyReply::NativeShopGift(Box::new(store.send_native_shop_gift(
@@ -509,6 +514,7 @@ pub(super) fn execute(
             item_key,
             bundle_quantity,
             lucci_cost,
+            cash_cost,
             &memo,
             &key,
             now,
@@ -520,6 +526,7 @@ pub(super) fn execute(
             player,
             &serial_code,
             &settings.gift_coupon,
+            catalog,
             now,
         )?)),
         EconomyRequest::NativeSellBack {
@@ -620,6 +627,15 @@ impl AccountService {
             .await?
         {
             EconomyReply::Profile(profile) => Ok(profile),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn cash_get(&self, player_id: i64) -> Result<u64> {
+        match self
+            .call(player_id, EconomyRequest::Cash(player_id))
+            .await?
+        {
+            EconomyReply::Cash(cash) => Ok(cash),
             _ => Err(Error::WorkerFault),
         }
     }
@@ -1038,6 +1054,7 @@ impl AccountService {
         item_key: u32,
         bundle_quantity: u32,
         lucci_cost: u64,
+        cash_cost: u64,
         memo: Vec<u8>,
         idempotency_key: &str,
     ) -> Result<NativeGiftOutcome> {
@@ -1050,6 +1067,7 @@ impl AccountService {
             item_key,
             bundle_quantity,
             lucci_cost,
+            cash_cost,
             memo,
             key: idempotency_key.into(),
         };
@@ -1219,6 +1237,30 @@ impl AccountService {
         }
         .wait()
         .await
+    }
+}
+
+impl Client {
+    pub(crate) async fn player_profile(&self, player_id: i64) -> Result<PlayerProfile> {
+        if player_id < 1 {
+            return Err(Error::InvalidInput);
+        }
+        let (reply, rx) = oneshot::channel();
+        self.submit(Command::Economy {
+            request: EconomyRequest::Profile(player_id),
+            deadline: Instant::now() + self.queue_ttl,
+            reply,
+        })?;
+        match (Pending {
+            reply: Some(rx),
+            handoff: None,
+        })
+        .wait()
+        .await?
+        {
+            EconomyReply::Profile(profile) => Ok(profile),
+            _ => Err(Error::WorkerFault),
+        }
     }
 }
 

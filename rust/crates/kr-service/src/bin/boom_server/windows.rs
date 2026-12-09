@@ -58,6 +58,7 @@ const DATA: i32 = 212;
 const ROTATE: i32 = 213;
 const COPY_FULL_INVITE: i32 = 214;
 const TOGGLE_FULL_INVITE: i32 = 215;
+const TOGGLE_UNLOCK_ALL: i32 = 216;
 const TRAY_OPEN: i32 = 220;
 const TRAY_COPY: i32 = 221;
 const TRAY_EXIT: i32 = 222;
@@ -972,6 +973,22 @@ impl App {
                 "언어 / Language",
             ]);
             AppendMenuW(menu, MF_POPUP, languages as usize, text(language).as_ptr());
+            let unlock_all_label = self.tr([
+                "Mở khóa 100% vật phẩm (Unlock All)",
+                "Unlock All 100% items",
+                "모든 아이템 100% 해금",
+            ]);
+            AppendMenuW(
+                menu,
+                MF_STRING
+                    | if self.preferences.unlock_all {
+                        MF_CHECKED
+                    } else {
+                        0
+                    },
+                TOGGLE_UNLOCK_ALL as usize,
+                text(unlock_all_label).as_ptr(),
+            );
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
             let folder = match &self.preferences.backup_folder {
                 Some(path) => format!(
@@ -1155,6 +1172,25 @@ impl App {
                 COPY_FULL_INVITE => self.copy_invite(hwnd, true),
                 TOGGLE_FULL_INVITE => {
                     self.show_full_invite = !self.show_full_invite;
+                    self.refresh(hwnd);
+                }
+                TOGGLE_UNLOCK_ALL => {
+                    self.preferences.unlock_all = !self.preferences.unlock_all;
+                    self.save_preferences();
+                    let db = self.state.join("accounts.sqlite");
+                    if db.is_file()
+                        && let Ok(mut store) = kr_service::accounts::Store::open_existing(&db)
+                    {
+                        let admin = kr_service::accounts::Admin {
+                            actor: "boom-server-ui",
+                            reason: "settings_menu:toggle_unlock_all",
+                        };
+                        let _ = store.set_unlock_all_override(
+                            &admin,
+                            self.preferences.unlock_all,
+                            None,
+                        );
+                    }
                     self.refresh(hwnd);
                 }
                 BACKUP => {

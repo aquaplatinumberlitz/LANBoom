@@ -96,6 +96,18 @@ impl AccountTemplate {
         identity_string: impl Fn(usize) -> Option<&'a [u8]>,
         nexon_sn: impl Fn(usize) -> Option<u64>,
     ) -> io::Result<Vec<u8>> {
+        self.project_local_auth_with_full_game(players, identity_string, nexon_sn, |_| None)
+    }
+
+    /// Project local login reply rows with optional identity strings, `nexon_sn`, and
+    /// full-game level/guild state (`0x10FDCFC` level + `0x10FDED4..0x10FE05A` guild fields).
+    pub fn project_local_auth_with_full_game<'a>(
+        &self,
+        players: &[(u32, &[u8], u32)],
+        identity_string: impl Fn(usize) -> Option<&'a [u8]>,
+        nexon_sn: impl Fn(usize) -> Option<u64>,
+        full_game: impl Fn(usize) -> Option<AuthFullGameProjection<'a>>,
+    ) -> io::Result<Vec<u8>> {
         if !(1..=2).contains(&players.len()) {
             return Err(io::Error::other("unsupported local account count"));
         }
@@ -111,6 +123,9 @@ impl AccountTemplate {
             };
             if let Some(sn) = nexon_sn(index) {
                 row = with_nexon_sn(&row, name.len(), sn)?;
+            }
+            if let Some(proj) = full_game(index) {
+                row = with_full_game_auth_projection(&row, name.len(), proj)?;
             }
             rows.push(row);
         }
@@ -181,6 +196,78 @@ pub fn with_nexon_sn(auth: &[u8], name_len: usize, nexon_sn: u64) -> io::Result<
     let mut out = auth.to_vec();
     out[sn_at..sn_at + 8].copy_from_slice(&put(nexon_sn, Width::U64)?);
     Ok(out)
+}
+
+/// Full-game per-player `S->C 4` (`0x10FD540`) level & guild state projection:
+/// - `level`: `u16` at `sn_at + 23..25` (`0x10FDCFC -> CSelfInfo::SetLevel`, checked by
+///   `CGuildNoGuildWnd::OnMakeGuild` `0x10DDA4A >= 51`).
+/// - `guild`: `None` -> `(has_name=0, guild_state=0, guild_role=0, guild_key=0)` so
+///   `CMyPageDialog` (`0x131C2B9`) opens `CGuildNoGuildWnd` (`TẠO HỘI` / `TÌM HỘI`);
+///   `Some((guild_key, guild_name_949x, guild_role))` -> `(has_name=1, str16 guild_name,
+///   guild_state=2, guild_role=0..=3, guild_key)` (`0x10FDED4..0x10FE05A`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AuthFullGameProjection<'a> {
+    pub level: u16,
+    pub guild: Option<(u32, &'a [u8], u16)>,
+}
+
+/// Project full-game `level` and real SQLite guild membership (`guild_key = 0` when guildless)
+/// into a single-player `S->C 4` auth packet.
+pub fn with_full_game_auth_projection(
+    auth: &[u8],
+    name_len: usize,
+    proj: AuthFullGameProjection<'_>,
+) -> io::Result<Vec<u8>> {
+    let id_at = 31usize
+        .checked_add(name_len)
+        .and_then(|v| v.checked_add(1))
+        .ok_or_else(|| io::Error::other("auth guild offset overflow"))?;
+    let id_len = uint(
+        auth.get(id_at..id_at + 2)
+            .ok_or_else(|| io::Error::other("short auth id_str length"))?,
+        Width::U16,
+    )? as usize;
+    let s2_at = id_at
+        .checked_add(2 + id_len)
+        .ok_or_else(|| io::Error::other("auth s2 offset overflow"))?;
+    let s2_len = uint(
+        auth.get(s2_at..s2_at + 2)
+            .ok_or_else(|| io::Error::other("short auth s2 length"))?,
+        Width::U16,
+    )? as usize;
+    let sn_at = s2_at
+        .checked_add(2 + s2_len + 1)
+        .ok_or_else(|| io::Error::other("auth sn offset overflow"))?;
+    if auth.len() < sn_at + 72 || uint(&auth[sn_at + 39..sn_at + 40], Width::U8)? != 0 {
+        return Err(io::Error::other("unsupported auth guild template branch"));
+    }
+    let mut base = auth.to_vec();
+    base[sn_at + 23..sn_at + 25].copy_from_slice(&put(u64::from(proj.level), Width::U16)?);
+    match proj.guild {
+        None => {
+            base[sn_at + 39..sn_at + 40].copy_from_slice(&put(0, Width::U8)?);
+            base[sn_at + 40..sn_at + 42].copy_from_slice(&put(0, Width::U16)?);
+            base[sn_at + 42..sn_at + 44].copy_from_slice(&put(0, Width::U16)?);
+            base[sn_at + 49..sn_at + 53].copy_from_slice(&put(0, Width::U32)?);
+            Ok(base)
+        }
+        Some((guild_key, guild_name, guild_role)) => {
+            if guild_key == 0 || guild_name.is_empty() || guild_name.len() > 32 || guild_role > 3 {
+                return Err(io::Error::other("invalid auth guild projection"));
+            }
+            let mut out = Vec::with_capacity(base.len() + 2 + guild_name.len());
+            out.extend_from_slice(&base[..sn_at + 39]);
+            out.extend(put(1, Width::U8)?);
+            out.extend(put(guild_name.len() as u64, Width::U16)?);
+            out.extend(encode_bytes(guild_name)?);
+            out.extend(put(2, Width::U16)?);
+            out.extend(put(u64::from(guild_role), Width::U16)?);
+            out.extend_from_slice(&base[sn_at + 44..sn_at + 49]);
+            out.extend(put(u64::from(guild_key), Width::U32)?);
+            out.extend_from_slice(&base[sn_at + 53..]);
+            Ok(out)
+        }
+    }
 }
 
 /// Read `u64 nexon_sn` from a projected `S->C 4` per-player row starting at `row_start`
@@ -421,6 +508,53 @@ pub fn decode_lucci135(payload: &[u8]) -> io::Result<(u8, u32)> {
     Ok((local_idx, remain_lucci))
 }
 
+/// Static-confirmed KR 00967 `CStage::OnPacket` (`0xD68C90` -> `0xD6B244` ->
+/// `vtable + 0x158` -> `CStage` `0xD764E0`, `CLobbyStage` `0xDA3810`, and
+/// `CShopStageNew` `0x10764C0` -> `CUserMan::SetRemainCash` `0x13E49E0`):
+/// wire S->C opcode `227` (`0xE3`).
+pub const CASH_SYNC_S2C_OPCODE: u32 = 227;
+
+/// Bounds `u64` Cash (`XU`) into the KR 00967 wire `u32` domain.
+pub fn wire_cash_u32(cash: u64) -> io::Result<u32> {
+    Ok(u32::try_from(cash).unwrap_or(u32::MAX))
+}
+
+/// Static-confirmed KR 00967 `S->C 227` (`0xD6B244` -> `0x10764C0` -> `0x13E49E0`):
+/// `{ u8 local_slot, u32 remain_cash }` encoded with standard `Width::U8` and
+/// `Width::U32` typed primitives.
+pub fn cash18(local_slot: u8, amount: u32) -> io::Result<Vec<u8>> {
+    if local_slot > 1 {
+        return Err(io::Error::other("unsupported local slot for cash18"));
+    }
+    let mut out = put(u64::from(local_slot), Width::U8)?;
+    out.extend(put(u64::from(amount), Width::U32)?);
+    Ok(out)
+}
+
+/// Alias of [`cash18`] named after the verified wire S->C opcode `227`.
+pub fn cash227(local_slot: u8, amount: u32) -> io::Result<Vec<u8>> {
+    cash18(local_slot, amount)
+}
+
+/// Decode `CStage` / `CShopStageNew` `S->C 227` `{ u8 local_slot, u32 remain_cash }`
+/// with strict 5-byte length and local slot validation.
+pub fn decode_cash18(body: &[u8]) -> io::Result<(u8, u32)> {
+    if body.len() != 5 {
+        return Err(io::Error::other("unsupported cash18 payload length"));
+    }
+    let local_slot = uint(&body[..1], Width::U8)? as u8;
+    if local_slot > 1 {
+        return Err(io::Error::other("unsupported local slot for cash18"));
+    }
+    let remain_cash = uint(&body[1..5], Width::U32)? as u32;
+    Ok((local_slot, remain_cash))
+}
+
+/// Alias of [`decode_cash18`] named after the verified wire S->C opcode `227`.
+pub fn decode_cash227(body: &[u8]) -> io::Result<(u8, u32)> {
+    decode_cash18(body)
+}
+
 /// Static-confirmed KR 00967 zero-record `S->C 23` profile payload.
 #[allow(dead_code)]
 pub const F4_PROFILE23_EMPTY_LEN: usize = 6;
@@ -516,6 +650,25 @@ mod identity_string_tests {
         let mut bad_slot = lucci135(1, 50).unwrap();
         bad_slot[0] = put(2, Width::U8).unwrap()[0];
         assert!(decode_lucci135(&bad_slot).is_err());
+    }
+
+    #[test]
+    fn cash18_round_trip_and_bounds() {
+        assert_eq!(wire_cash_u32(0).unwrap(), 0);
+        assert_eq!(wire_cash_u32(50_000).unwrap(), 50_000);
+        assert_eq!(wire_cash_u32(u64::from(u32::MAX) + 99).unwrap(), u32::MAX);
+
+        for (slot, amount) in [(0, 0), (0, 50_000), (1, u32::MAX)] {
+            let body = cash18(slot, amount).unwrap();
+            assert_eq!(body.len(), 5);
+            assert_eq!(decode_cash18(&body).unwrap(), (slot, amount));
+        }
+        assert!(cash18(2, 100).is_err());
+        assert!(decode_cash18(&[0x5a; 4]).is_err());
+        assert!(decode_cash18(&[0x5a; 6]).is_err());
+        let mut bad_slot = cash18(1, 50).unwrap();
+        bad_slot[0] = put(2, Width::U8).unwrap()[0];
+        assert!(decode_cash18(&bad_slot).is_err());
     }
 
     #[test]

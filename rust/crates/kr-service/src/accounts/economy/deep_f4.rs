@@ -8,6 +8,7 @@ pub struct NativeCartLine {
     pub item_key: u32,
     pub bundle_quantity: u32,
     pub lucci_cost: u64,
+    pub cash_cost: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,12 +21,14 @@ pub struct NativeCartGrantedItem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeCartPurchaseReceipt {
     pub profile: PlayerProfile,
+    pub cash_balance: u64,
     pub items: Vec<NativeCartGrantedItem>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeGiftReceipt {
     pub sender_profile: PlayerProfile,
+    pub sender_cash_balance: u64,
     pub recipient_player_id: i64,
     pub recipient_display_name: String,
     pub item_key: u32,
@@ -40,8 +43,133 @@ pub enum NativeGiftOutcome {
     CannotGiftSelf,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoucherRewardItem {
+    pub sku_id: String,
+    #[serde(default)]
+    pub shop_item_key: u32,
+    #[serde(default)]
+    pub sys_item_id: u32,
+    pub quantity: u32,
+    #[serde(default)]
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoucherSummary {
+    pub coupon_code: String,
+    pub builtin: bool,
+    pub lucci_reward: u64,
+    pub cash_reward: u64,
+    pub items: Vec<VoucherRewardItem>,
+    pub max_uses: u64,
+    pub used_count: u64,
+    pub enabled: bool,
+    pub note: String,
+    pub created_by: String,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreateCustomVoucherParams {
+    pub coupon_code: String,
+    pub lucci_reward: u64,
+    pub cash_reward: u64,
+    pub items: Vec<VoucherRewardItem>,
+    pub max_uses: u64,
+    pub enabled: bool,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopItemOverrideRecord {
+    pub item_key: u32,
+    pub price: u32,
+    pub ref_price: u32,
+    pub currency: u8,
+    pub enabled: bool,
+    pub note: String,
+    pub updated_by: String,
+    pub updated_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpsertShopItemOverrideParams {
+    pub item_key: u32,
+    pub price: u32,
+    pub ref_price: u32,
+    pub currency: u8,
+    pub enabled: bool,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopSaleCampaignRecord {
+    pub id: i64,
+    pub name: String,
+    pub discount_percent: u8,
+    pub target_scope: String,
+    pub item_keys: Vec<u32>,
+    pub start_utc: i64,
+    pub end_utc: i64,
+    pub enabled: bool,
+    pub created_by: String,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreateShopSaleCampaignParams {
+    pub name: String,
+    pub discount_percent: u8,
+    pub target_scope: String,
+    pub item_keys: Vec<u32>,
+    pub start_utc: i64,
+    pub end_utc: i64,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TlShopFlashItemRecord {
+    pub tl_item_key: u32,
+    pub sys_item_id: u32,
+    pub title: String,
+    pub desc_text: String,
+    pub qty: u32,
+    pub duration_days: u32,
+    pub grade: u8,
+    pub currency: u8,
+    pub orig_price: u32,
+    pub sale_price: u32,
+    pub badge_text: String,
+    pub is_hot: bool,
+    pub start_utc: i64,
+    pub end_utc: i64,
+    pub enabled: bool,
+    pub updated_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpsertTlShopFlashItemParams {
+    pub tl_item_key: Option<u32>,
+    pub sys_item_id: u32,
+    pub title: String,
+    pub desc_text: String,
+    pub qty: u32,
+    pub duration_days: u32,
+    pub grade: u8,
+    pub currency: u8,
+    pub orig_price: u32,
+    pub sale_price: u32,
+    pub badge_text: String,
+    pub is_hot: bool,
+    pub start_utc: i64,
+    pub end_utc: i64,
+    pub enabled: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeCouponGrantedItem {
+    pub sku_id: String,
     pub shop_item_key: u32,
     pub sys_item_id: u32,
     pub granted_quantity: u32,
@@ -52,7 +180,9 @@ pub struct NativeCouponGrantedItem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeCouponReceipt {
     pub profile: PlayerProfile,
+    pub cash_balance: u64,
     pub lucci_granted: u32,
+    pub cash_granted: u32,
     pub items: Vec<NativeCouponGrantedItem>,
 }
 
@@ -146,6 +276,12 @@ fn builtin_coupon_spec(code: &str) -> Option<BuiltinCouponSpec> {
         }),
         _ => None,
     }
+}
+
+const BUILTIN_COUPON_CODES: [&str; 3] = ["BOOMWELCOME", "BOOMVIP", "N7BOOM2026"];
+
+pub fn normalize_voucher_code(raw: &str) -> Option<String> {
+    normalize_coupon_code(raw)
 }
 
 fn normalize_coupon_code(raw: &str) -> Option<String> {
@@ -262,8 +398,9 @@ pub(super) fn read_profile_ext_db(db: &Connection, player_id: i64) -> Result<Pla
 }
 
 impl Store {
-    /// Atomic multi-item cart purchase (`C->S 535`). Validates total Lucci, grants
-    /// all items in one SQLite transaction, and records `shop_purchase` ledger rows.
+    /// Atomic single/multi-item cart purchase (`C->S 506`, `535`, `749`). Validates
+    /// total Lucci and Cash (`XU`), grants all items in one SQLite transaction, and
+    /// records `shop_purchase` ledger rows.
     pub fn purchase_native_lucci_cart(
         &self,
         player_id: i64,
@@ -276,26 +413,35 @@ impl Store {
             return Err(Error::InvalidInput);
         }
         let mut total_lucci_u64 = 0u64;
+        let mut total_cash_u64 = 0u64;
         for line in lines {
-            if line.item_key == 0 || line.lucci_cost > ECONOMY_AMOUNT_MAX {
+            if line.item_key == 0
+                || line.lucci_cost > ECONOMY_AMOUNT_MAX
+                || line.cash_cost > ECONOMY_AMOUNT_MAX
+            {
                 return Err(Error::InvalidInput);
             }
             total_lucci_u64 = total_lucci_u64
                 .checked_add(line.lucci_cost)
                 .ok_or(Error::InvalidInput)?;
+            total_cash_u64 = total_cash_u64
+                .checked_add(line.cash_cost)
+                .ok_or(Error::InvalidInput)?;
         }
-        if total_lucci_u64 > ECONOMY_AMOUNT_MAX {
+        if total_lucci_u64 > ECONOMY_AMOUNT_MAX || total_cash_u64 > ECONOMY_AMOUNT_MAX {
             return Err(Error::InvalidInput);
         }
         let total_cost = amount(total_lucci_u64)?;
+        let _total_cash_cost = amount(total_cash_u64)?;
 
         self.economy_tx(now, |tx| {
             Self::active_player(tx, player_id, now)?;
             let profile = Self::read_profile(tx, player_id)?;
+            let current_cash = Self::read_cash(tx, player_id)?;
 
             let line_hash = |idx: usize, line: &NativeCartLine| {
                 request_hash(&json!({
-                    "v": 1,
+                    "v": 2,
                     "op": "native_shop_cart_line",
                     "player_id": player_id,
                     "total_lines": lines.len(),
@@ -303,6 +449,7 @@ impl Store {
                     "item_key": line.item_key,
                     "qty": line.bundle_quantity.max(1),
                     "lucci_cost": line.lucci_cost,
+                    "cash_cost": line.cash_cost,
                 }))
             };
             let first_key = format!("{key}:0");
@@ -324,6 +471,7 @@ impl Store {
                 }
                 return Ok(NativeCartPurchaseReceipt {
                     profile,
+                    cash_balance: current_cash,
                     items: replayed_items,
                 });
             }
@@ -335,6 +483,10 @@ impl Store {
             if lucci < 0 {
                 return Err(Error::InsufficientFunds);
             }
+            if current_cash < total_cash_u64 {
+                return Err(Error::InsufficientFunds);
+            }
+            let mut running_cash = current_cash;
 
             let mut granted_items = Vec::with_capacity(lines.len());
             for (idx, line) in lines.iter().enumerate() {
@@ -366,6 +518,29 @@ impl Store {
                     Some(&sku_id),
                     now,
                 )?;
+                if line.cash_cost > 0 {
+                    running_cash = running_cash
+                        .checked_sub(line.cash_cost)
+                        .ok_or(Error::InsufficientFunds)?;
+                    let line_cash_delta = -amount(line.cash_cost)?;
+                    let cash_key = bounded_cash_key(&format!("cash_buy:{player_id}:{key}:{idx}"));
+                    let detail = json!({
+                        "sku_id": sku_id,
+                        "item_key": line.item_key,
+                        "qty": qty,
+                    })
+                    .to_string();
+                    Self::insert_cash_ledger(
+                        tx,
+                        player_id,
+                        "shop_purchase",
+                        line_cash_delta,
+                        running_cash,
+                        &cash_key,
+                        &detail,
+                        now,
+                    )?;
+                }
                 granted_items.push(NativeCartGrantedItem {
                     item_key: line.item_key,
                     was_new: !existed,
@@ -373,16 +548,20 @@ impl Store {
                 });
             }
 
+            if total_cash_u64 > 0 {
+                Self::write_cash(tx, player_id, running_cash, now)?;
+            }
             let updated_profile = Self::write_profile(tx, &PlayerProfile { lucci, ..profile })?;
             Ok(NativeCartPurchaseReceipt {
                 profile: updated_profile,
+                cash_balance: running_cash,
                 items: granted_items,
             })
         })
     }
 
-    /// Direct Shop gift (`C->S 524`): debits sender Lucci, grants item into recipient's
-    /// SQLite inventory (online or offline), and records an unread `player_gifts` row.
+    /// Direct Shop gift (`C->S 524`): debits sender Lucci and/or Cash (`XU`), grants
+    /// item into recipient's SQLite inventory (online or offline), and records an unread `player_gifts` row.
     #[allow(clippy::too_many_arguments)]
     pub fn send_native_shop_gift(
         &self,
@@ -391,12 +570,13 @@ impl Store {
         item_key: u32,
         bundle_quantity: u32,
         lucci_cost: u64,
+        cash_cost: u64,
         memo: &[u8],
         key: &str,
         now: i64,
     ) -> Result<NativeGiftOutcome> {
         idempotency_key(key)?;
-        if item_key == 0 || lucci_cost > ECONOMY_AMOUNT_MAX {
+        if item_key == 0 || lucci_cost > ECONOMY_AMOUNT_MAX || cash_cost > ECONOMY_AMOUNT_MAX {
             return Err(Error::InvalidInput);
         }
         let trimmed = recipient_name.trim();
@@ -404,6 +584,7 @@ impl Store {
             return Ok(NativeGiftOutcome::RecipientNotFound);
         }
         let cost = amount(lucci_cost)?;
+        let _cash_cost_i64 = amount(cash_cost)?;
         let sku_id = format!("kr-item-{item_key}");
         sku(&sku_id)?;
         let bounded_memo = &memo[..memo.len().min(256)];
@@ -439,6 +620,10 @@ impl Store {
             if lucci < 0 {
                 return Err(Error::InsufficientFunds);
             }
+            let current_cash = Self::read_cash(tx, sender_player_id)?;
+            let next_cash = current_cash
+                .checked_sub(cash_cost)
+                .ok_or(Error::InsufficientFunds)?;
 
             let qty = bundle_quantity.max(1);
             let granted = inventory::grant_item(
@@ -452,13 +637,14 @@ impl Store {
                 now,
             )?;
             let hash = request_hash(&json!({
-                "v": 1,
+                "v": 2,
                 "op": "native_shop_gift",
                 "sender": sender_player_id,
                 "recipient": recipient_player_id,
                 "item_key": item_key,
                 "qty": qty,
                 "lucci_cost": lucci_cost,
+                "cash_cost": cash_cost,
             }));
             Self::insert_ledger(
                 tx,
@@ -471,6 +657,27 @@ impl Store {
                 Some(&sku_id),
                 now,
             )?;
+            if cash_cost > 0 {
+                let cash_key = bounded_cash_key(&format!("cash_gift:{sender_player_id}:{key}"));
+                let detail = json!({
+                    "recipient_player_id": recipient_player_id,
+                    "sku_id": sku_id,
+                    "item_key": item_key,
+                    "qty": qty,
+                })
+                .to_string();
+                Self::insert_cash_ledger(
+                    tx,
+                    sender_player_id,
+                    "shop_gift",
+                    -amount(cash_cost)?,
+                    next_cash,
+                    &cash_key,
+                    &detail,
+                    now,
+                )?;
+                Self::write_cash(tx, sender_player_id, next_cash, now)?;
+            }
             let sender_profile =
                 Self::write_profile(tx, &PlayerProfile { lucci, ..sender_profile })?;
 
@@ -495,6 +702,7 @@ impl Store {
 
             Ok(NativeGiftOutcome::Sent(NativeGiftReceipt {
                 sender_profile,
+                sender_cash_balance: next_cash,
                 recipient_player_id,
                 recipient_display_name,
                 item_key,
@@ -505,41 +713,774 @@ impl Store {
         })
     }
 
-    /// Redeem an Event Coupon (`C->S 527` / `526`), enforcing single-use per account in SQLite.
+    /// List built-in and operator-created custom Event Coupons (`custom_vouchers`).
+    pub fn list_vouchers(&self) -> Result<Vec<VoucherSummary>> {
+        let mut out = Vec::new();
+        for &code in &BUILTIN_COUPON_CODES {
+            let Some(spec) = builtin_coupon_spec(code) else {
+                continue;
+            };
+            let used: i64 = self.db.query_row(
+                "SELECT count(*) FROM player_coupon_redemptions WHERE coupon_code = ?1",
+                [code],
+                |r| r.get(0),
+            )?;
+            let items = spec
+                .items
+                .iter()
+                .map(|&(shop_key, sys_id, qty)| VoucherRewardItem {
+                    sku_id: format!("kr-item-{shop_key}"),
+                    shop_item_key: shop_key,
+                    sys_item_id: sys_id,
+                    quantity: qty,
+                    label: String::new(),
+                })
+                .collect();
+            out.push(VoucherSummary {
+                coupon_code: code.to_owned(),
+                builtin: true,
+                lucci_reward: spec.lucci,
+                cash_reward: 0,
+                items,
+                max_uses: 0,
+                used_count: u64::try_from(used.max(0)).unwrap_or(0),
+                enabled: true,
+                note: "Mã mặc định hệ thống (1 lần / tài khoản)".to_owned(),
+                created_by: "system".to_owned(),
+                created_at: 0,
+            });
+        }
+
+        let mut stmt = self.db.prepare(
+            "SELECT coupon_code, lucci_reward, cash_reward, items_json, max_uses,
+                    used_count, enabled, note, created_by, created_at
+             FROM custom_vouchers
+             ORDER BY created_at DESC, coupon_code ASC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            let items_raw: String = r.get(3)?;
+            let items: Vec<VoucherRewardItem> =
+                serde_json::from_str(&items_raw).unwrap_or_default();
+            Ok(VoucherSummary {
+                coupon_code: r.get(0)?,
+                builtin: false,
+                lucci_reward: u64::try_from(r.get::<_, i64>(1)?.max(0)).unwrap_or(0),
+                cash_reward: u64::try_from(r.get::<_, i64>(2)?.max(0)).unwrap_or(0),
+                items,
+                max_uses: u64::try_from(r.get::<_, i64>(4)?.max(0)).unwrap_or(0),
+                used_count: u64::try_from(r.get::<_, i64>(5)?.max(0)).unwrap_or(0),
+                enabled: r.get::<_, i64>(6)? != 0,
+                note: r.get(7)?,
+                created_by: r.get(8)?,
+                created_at: r.get(9)?,
+            })
+        })?;
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn create_custom_voucher(
+        &mut self,
+        admin: &Admin<'_>,
+        params: &CreateCustomVoucherParams,
+        now: impl Into<Option<i64>>,
+    ) -> Result<VoucherSummary> {
+        admin.validate()?;
+        let code = normalize_coupon_code(&params.coupon_code).ok_or(Error::InvalidInput)?;
+        if builtin_coupon_spec(&code).is_some() {
+            return Err(Error::Conflict);
+        }
+        if params.lucci_reward > ECONOMY_AMOUNT_MAX
+            || params.cash_reward > ECONOMY_AMOUNT_MAX
+            || params.max_uses > ECONOMY_AMOUNT_MAX
+            || params.items.len() > 32
+            || params.note.len() > 256
+            || params.note.chars().any(char::is_control)
+        {
+            return Err(Error::InvalidInput);
+        }
+        if params.lucci_reward == 0 && params.cash_reward == 0 && params.items.is_empty() {
+            return Err(Error::InvalidInput);
+        }
+        for item in &params.items {
+            sku(&item.sku_id)?;
+            if item.quantity == 0 || item.quantity > 100_000 || item.label.len() > 128 {
+                return Err(Error::InvalidInput);
+            }
+        }
+        let lucci_i64 = amount(params.lucci_reward)?;
+        let cash_i64 = amount(params.cash_reward)?;
+        let max_uses_i64 = amount(params.max_uses)?;
+        let items_json = serde_json::to_string(&params.items).map_err(|_| Error::InvalidInput)?;
+        let request = hex(&self.random::<32>()?);
+        let mut created_ts = 0i64;
+        self.at_admin(now, |tx, now| {
+            created_ts = now;
+            tx.execute(
+                "INSERT INTO custom_vouchers(
+                   coupon_code, lucci_reward, cash_reward, items_json, max_uses,
+                   used_count, enabled, note, created_by, created_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?9)",
+                params![
+                    &code,
+                    lucci_i64,
+                    cash_i64,
+                    &items_json,
+                    max_uses_i64,
+                    i64::from(u8::from(params.enabled)),
+                    params.note.trim(),
+                    admin.actor,
+                    now,
+                ],
+            )?;
+            let details = json!({
+                "coupon_code": code,
+                "lucci_reward": params.lucci_reward,
+                "cash_reward": params.cash_reward,
+                "items_count": params.items.len(),
+                "max_uses": params.max_uses,
+                "enabled": params.enabled,
+            })
+            .to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'voucher_create',?3,?4,?5,'voucher',?6)",
+                params![request, admin.actor, admin.reason, now, details, &code],
+            )?;
+            Ok(())
+        })?;
+        Ok(VoucherSummary {
+            coupon_code: code,
+            builtin: false,
+            lucci_reward: params.lucci_reward,
+            cash_reward: params.cash_reward,
+            items: params.items.clone(),
+            max_uses: params.max_uses,
+            used_count: 0,
+            enabled: params.enabled,
+            note: params.note.trim().to_owned(),
+            created_by: admin.actor.to_owned(),
+            created_at: created_ts,
+        })
+    }
+
+    pub fn toggle_custom_voucher(
+        &mut self,
+        admin: &Admin<'_>,
+        coupon_code: &str,
+        enabled: bool,
+        now: impl Into<Option<i64>>,
+    ) -> Result<VoucherSummary> {
+        admin.validate()?;
+        let code = normalize_coupon_code(coupon_code).ok_or(Error::InvalidInput)?;
+        let request = hex(&self.random::<32>()?);
+        self.at_admin(now, |tx, now| {
+            if tx.execute(
+                "UPDATE custom_vouchers SET enabled = ?1 WHERE coupon_code = ?2",
+                params![i64::from(u8::from(enabled)), &code],
+            )? != 1
+            {
+                return Err(Error::InvalidInput);
+            }
+            let details = json!({"coupon_code": code, "enabled": enabled}).to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'voucher_toggle',?3,?4,?5,'voucher',?6)",
+                params![request, admin.actor, admin.reason, now, details, &code],
+            )?;
+            Ok(())
+        })?;
+        self.list_vouchers()?
+            .into_iter()
+            .find(|v| !v.builtin && v.coupon_code == code)
+            .ok_or(Error::InvalidInput)
+    }
+
+    pub fn delete_custom_voucher(
+        &mut self,
+        admin: &Admin<'_>,
+        coupon_code: &str,
+        now: impl Into<Option<i64>>,
+    ) -> Result<bool> {
+        admin.validate()?;
+        let code = normalize_coupon_code(coupon_code).ok_or(Error::InvalidInput)?;
+        let request = hex(&self.random::<32>()?);
+        let mut deleted = false;
+        self.at_admin(now, |tx, now| {
+            deleted = tx.execute(
+                "DELETE FROM custom_vouchers WHERE coupon_code = ?1",
+                [&code],
+            )? == 1;
+            if !deleted {
+                return Err(Error::InvalidInput);
+            }
+            let details = json!({"coupon_code": code}).to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'voucher_delete',?3,?4,?5,'voucher',?6)",
+                params![request, admin.actor, admin.reason, now, details, &code],
+            )?;
+            Ok(())
+        })?;
+        Ok(deleted)
+    }
+
+    pub fn list_shop_item_overrides(&self) -> Result<Vec<ShopItemOverrideRecord>> {
+        let mut stmt = self.db.prepare(
+            "SELECT item_key, price, ref_price, currency, enabled, note, updated_by, updated_at
+             FROM shop_item_overrides
+             ORDER BY updated_at DESC, item_key ASC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(ShopItemOverrideRecord {
+                item_key: u32::try_from(r.get::<_, i64>(0)?.max(0)).unwrap_or(0),
+                price: u32::try_from(r.get::<_, i64>(1)?.max(0)).unwrap_or(0),
+                ref_price: u32::try_from(r.get::<_, i64>(2)?.max(0)).unwrap_or(0),
+                currency: u8::try_from(r.get::<_, i64>(3)?.clamp(0, 1)).unwrap_or(1),
+                enabled: r.get::<_, i64>(4)? != 0,
+                note: r.get(5)?,
+                updated_by: r.get(6)?,
+                updated_at: r.get(7)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn upsert_shop_item_override(
+        &mut self,
+        admin: &Admin<'_>,
+        params: &UpsertShopItemOverrideParams,
+        now: impl Into<Option<i64>>,
+    ) -> Result<ShopItemOverrideRecord> {
+        admin.validate()?;
+        if params.item_key == 0
+            || params.currency > 1
+            || params.note.len() > 256
+            || params.note.chars().any(char::is_control)
+        {
+            return Err(Error::InvalidInput);
+        }
+        let note_clean = params.note.trim().to_owned();
+        let request = hex(&self.random::<32>()?);
+        let mut ts = 0i64;
+        self.at_admin(now, |tx, now| {
+            ts = now;
+            tx.execute(
+                "INSERT INTO shop_item_overrides(
+                   item_key, price, ref_price, currency, enabled, note, updated_by, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 ON CONFLICT(item_key) DO UPDATE SET
+                   price = excluded.price,
+                   ref_price = excluded.ref_price,
+                   currency = excluded.currency,
+                   enabled = excluded.enabled,
+                   note = excluded.note,
+                   updated_by = excluded.updated_by,
+                   updated_at = excluded.updated_at",
+                params![
+                    i64::from(params.item_key),
+                    i64::from(params.price),
+                    i64::from(params.ref_price),
+                    i64::from(params.currency),
+                    i64::from(u8::from(params.enabled)),
+                    &note_clean,
+                    admin.actor,
+                    now,
+                ],
+            )?;
+            let details = json!({
+                "item_key": params.item_key,
+                "price": params.price,
+                "ref_price": params.ref_price,
+                "currency": params.currency,
+                "enabled": params.enabled,
+                "note": note_clean,
+            })
+            .to_string();
+            let target_id = params.item_key.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'shop_item_override_upsert',?3,?4,?5,'shop_item',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(ShopItemOverrideRecord {
+            item_key: params.item_key,
+            price: params.price,
+            ref_price: params.ref_price,
+            currency: params.currency,
+            enabled: params.enabled,
+            note: note_clean,
+            updated_by: admin.actor.to_owned(),
+            updated_at: ts,
+        })
+    }
+
+    pub fn delete_shop_item_override(
+        &mut self,
+        admin: &Admin<'_>,
+        item_key: u32,
+        now: impl Into<Option<i64>>,
+    ) -> Result<bool> {
+        admin.validate()?;
+        if item_key == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let request = hex(&self.random::<32>()?);
+        let mut deleted = false;
+        self.at_admin(now, |tx, now| {
+            deleted = tx.execute(
+                "DELETE FROM shop_item_overrides WHERE item_key = ?1",
+                [i64::from(item_key)],
+            )? == 1;
+            let details = json!({"item_key": item_key, "deleted": deleted}).to_string();
+            let target_id = item_key.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'shop_item_override_delete',?3,?4,?5,'shop_item',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(deleted)
+    }
+
+    pub fn list_shop_sale_campaigns(&self) -> Result<Vec<ShopSaleCampaignRecord>> {
+        let mut stmt = self.db.prepare(
+            "SELECT id, name, discount_percent, target_scope, item_keys_json,
+                    start_utc, end_utc, enabled, created_by, created_at
+             FROM shop_sale_campaigns
+             ORDER BY start_utc DESC, id DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            let keys_raw: String = r.get(4)?;
+            let item_keys: Vec<u32> = serde_json::from_str(&keys_raw).unwrap_or_default();
+            Ok(ShopSaleCampaignRecord {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                discount_percent: u8::try_from(r.get::<_, i64>(2)?.clamp(1, 100)).unwrap_or(1),
+                target_scope: r.get(3)?,
+                item_keys,
+                start_utc: r.get(5)?,
+                end_utc: r.get(6)?,
+                enabled: r.get::<_, i64>(7)? != 0,
+                created_by: r.get(8)?,
+                created_at: r.get(9)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn create_shop_sale_campaign(
+        &mut self,
+        admin: &Admin<'_>,
+        params: &CreateShopSaleCampaignParams,
+        now: impl Into<Option<i64>>,
+    ) -> Result<ShopSaleCampaignRecord> {
+        admin.validate()?;
+        let name = params.name.trim().to_owned();
+        let scope = params.target_scope.trim().to_ascii_lowercase();
+        if name.is_empty()
+            || name.len() > 128
+            || name.chars().any(char::is_control)
+            || !(1..=100).contains(&params.discount_percent)
+            || !matches!(scope.as_str(), "all" | "lucci" | "cash" | "items")
+            || params.start_utc < 0
+            || params.end_utc <= params.start_utc
+            || params.item_keys.len() > 2_000
+        {
+            return Err(Error::InvalidInput);
+        }
+        let mut dedup_keys: Vec<u32> = params
+            .item_keys
+            .iter()
+            .copied()
+            .filter(|&k| k > 0)
+            .collect();
+        dedup_keys.sort_unstable();
+        dedup_keys.dedup();
+        if scope == "items" && dedup_keys.is_empty() {
+            return Err(Error::InvalidInput);
+        }
+        let item_keys_json = serde_json::to_string(&dedup_keys).map_err(|_| Error::InvalidInput)?;
+        let request = hex(&self.random::<32>()?);
+        let mut inserted_id = 0i64;
+        let mut created_ts = 0i64;
+        self.at_admin(now, |tx, now| {
+            created_ts = now;
+            tx.execute(
+                "INSERT INTO shop_sale_campaigns(
+                   name, discount_percent, target_scope, item_keys_json,
+                   start_utc, end_utc, enabled, created_by, created_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    &name,
+                    i64::from(params.discount_percent),
+                    &scope,
+                    &item_keys_json,
+                    params.start_utc,
+                    params.end_utc,
+                    i64::from(u8::from(params.enabled)),
+                    admin.actor,
+                    now,
+                ],
+            )?;
+            inserted_id = tx.last_insert_rowid();
+            let details = json!({
+                "id": inserted_id,
+                "name": name,
+                "discount_percent": params.discount_percent,
+                "target_scope": scope,
+                "item_keys_count": dedup_keys.len(),
+                "start_utc": params.start_utc,
+                "end_utc": params.end_utc,
+                "enabled": params.enabled,
+            })
+            .to_string();
+            let target_id = inserted_id.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'shop_campaign_create',?3,?4,?5,'shop_campaign',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(ShopSaleCampaignRecord {
+            id: inserted_id,
+            name,
+            discount_percent: params.discount_percent,
+            target_scope: scope,
+            item_keys: dedup_keys,
+            start_utc: params.start_utc,
+            end_utc: params.end_utc,
+            enabled: params.enabled,
+            created_by: admin.actor.to_owned(),
+            created_at: created_ts,
+        })
+    }
+
+    pub fn toggle_shop_sale_campaign(
+        &mut self,
+        admin: &Admin<'_>,
+        id: i64,
+        enabled: bool,
+        now: impl Into<Option<i64>>,
+    ) -> Result<ShopSaleCampaignRecord> {
+        admin.validate()?;
+        if id <= 0 {
+            return Err(Error::InvalidInput);
+        }
+        let request = hex(&self.random::<32>()?);
+        self.at_admin(now, |tx, now| {
+            if tx.execute(
+                "UPDATE shop_sale_campaigns SET enabled = ?1 WHERE id = ?2",
+                params![i64::from(u8::from(enabled)), id],
+            )? != 1
+            {
+                return Err(Error::InvalidInput);
+            }
+            let details = json!({"id": id, "enabled": enabled}).to_string();
+            let target_id = id.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'shop_campaign_toggle',?3,?4,?5,'shop_campaign',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        self.list_shop_sale_campaigns()?
+            .into_iter()
+            .find(|c| c.id == id)
+            .ok_or(Error::InvalidInput)
+    }
+
+    pub fn delete_shop_sale_campaign(
+        &mut self,
+        admin: &Admin<'_>,
+        id: i64,
+        now: impl Into<Option<i64>>,
+    ) -> Result<bool> {
+        admin.validate()?;
+        if id <= 0 {
+            return Err(Error::InvalidInput);
+        }
+        let request = hex(&self.random::<32>()?);
+        let mut deleted = false;
+        self.at_admin(now, |tx, now| {
+            deleted = tx.execute("DELETE FROM shop_sale_campaigns WHERE id = ?1", [id])? == 1;
+            if !deleted {
+                return Err(Error::InvalidInput);
+            }
+            let details = json!({"id": id}).to_string();
+            let target_id = id.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'shop_campaign_delete',?3,?4,?5,'shop_campaign',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(deleted)
+    }
+
+    pub fn list_tlshop_flash_items(&self) -> Result<Vec<TlShopFlashItemRecord>> {
+        let mut stmt = self.db.prepare(
+            "SELECT tl_item_key, sys_item_id, title, desc_text, qty, duration_days,
+                    grade, currency, orig_price, sale_price, badge_text, is_hot,
+                    start_utc, end_utc, enabled, updated_at
+             FROM tlshop_flash_items
+             ORDER BY tl_item_key ASC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TlShopFlashItemRecord {
+                tl_item_key: u32::try_from(r.get::<_, i64>(0)?.max(1)).unwrap_or(1),
+                sys_item_id: u32::try_from(r.get::<_, i64>(1)?.max(1)).unwrap_or(1),
+                title: r.get(2)?,
+                desc_text: r.get(3)?,
+                qty: u32::try_from(r.get::<_, i64>(4)?.max(1)).unwrap_or(1),
+                duration_days: u32::try_from(r.get::<_, i64>(5)?.max(0)).unwrap_or(30),
+                grade: u8::try_from(r.get::<_, i64>(6)?.clamp(1, 3)).unwrap_or(1),
+                currency: u8::try_from(r.get::<_, i64>(7)?.clamp(0, 1)).unwrap_or(0),
+                orig_price: u32::try_from(r.get::<_, i64>(8)?.max(0)).unwrap_or(0),
+                sale_price: u32::try_from(r.get::<_, i64>(9)?.max(0)).unwrap_or(0),
+                badge_text: r.get(10)?,
+                is_hot: r.get::<_, i64>(11)? != 0,
+                start_utc: r.get(12)?,
+                end_utc: r.get(13)?,
+                enabled: r.get::<_, i64>(14)? != 0,
+                updated_at: r.get(15)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn list_active_tlshop_flash_items(
+        &self,
+        now_utc: i64,
+    ) -> Result<Vec<TlShopFlashItemRecord>> {
+        let all = self.list_tlshop_flash_items()?;
+        Ok(all
+            .into_iter()
+            .filter(|item| {
+                item.enabled
+                    && now_utc >= item.start_utc
+                    && (item.end_utc == 0 || now_utc < item.end_utc)
+            })
+            .collect())
+    }
+
+    pub fn upsert_tlshop_flash_item(
+        &mut self,
+        admin: &Admin<'_>,
+        params: &UpsertTlShopFlashItemParams,
+        now: impl Into<Option<i64>>,
+    ) -> Result<TlShopFlashItemRecord> {
+        admin.validate()?;
+        let title = params.title.trim().to_owned();
+        let desc_text = params.desc_text.trim().to_owned();
+        let badge_text = if params.badge_text.trim().is_empty() {
+            "-50%".to_owned()
+        } else {
+            params.badge_text.trim().to_owned()
+        };
+        if params.sys_item_id == 0
+            || title.is_empty()
+            || title.len() > 128
+            || title.chars().any(char::is_control)
+            || desc_text.len() > 256
+            || desc_text.chars().any(char::is_control)
+            || badge_text.len() > 32
+            || badge_text.chars().any(char::is_control)
+            || params.qty == 0
+            || params.qty > 100_000
+            || !(1..=3).contains(&params.grade)
+            || params.currency > 1
+            || params.start_utc < 0
+            || params.end_utc < 0
+            || (params.end_utc > 0 && params.end_utc <= params.start_utc)
+        {
+            return Err(Error::InvalidInput);
+        }
+        if let Some(k) = params.tl_item_key
+            && k == 0
+        {
+            return Err(Error::InvalidInput);
+        }
+        let request = hex(&self.random::<32>()?);
+        let mut final_key = params.tl_item_key.unwrap_or(0);
+        let mut ts = 0i64;
+        self.at_admin(now, |tx, now| {
+            ts = now;
+            if let Some(existing_key) = params.tl_item_key {
+                tx.execute(
+                    "INSERT INTO tlshop_flash_items(
+                       tl_item_key, sys_item_id, title, desc_text, qty, duration_days,
+                       grade, currency, orig_price, sale_price, badge_text, is_hot,
+                       start_utc, end_utc, enabled, updated_at
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+                     ON CONFLICT(tl_item_key) DO UPDATE SET
+                       sys_item_id = excluded.sys_item_id,
+                       title = excluded.title,
+                       desc_text = excluded.desc_text,
+                       qty = excluded.qty,
+                       duration_days = excluded.duration_days,
+                       grade = excluded.grade,
+                       currency = excluded.currency,
+                       orig_price = excluded.orig_price,
+                       sale_price = excluded.sale_price,
+                       badge_text = excluded.badge_text,
+                       is_hot = excluded.is_hot,
+                       start_utc = excluded.start_utc,
+                       end_utc = excluded.end_utc,
+                       enabled = excluded.enabled,
+                       updated_at = excluded.updated_at",
+                    params![
+                        i64::from(existing_key),
+                        i64::from(params.sys_item_id),
+                        &title,
+                        &desc_text,
+                        i64::from(params.qty),
+                        i64::from(params.duration_days),
+                        i64::from(params.grade),
+                        i64::from(params.currency),
+                        i64::from(params.orig_price),
+                        i64::from(params.sale_price),
+                        &badge_text,
+                        i64::from(u8::from(params.is_hot)),
+                        params.start_utc,
+                        params.end_utc,
+                        i64::from(u8::from(params.enabled)),
+                        now,
+                    ],
+                )?;
+                final_key = existing_key;
+            } else {
+                tx.execute(
+                    "INSERT INTO tlshop_flash_items(
+                       sys_item_id, title, desc_text, qty, duration_days,
+                       grade, currency, orig_price, sale_price, badge_text, is_hot,
+                       start_utc, end_utc, enabled, updated_at
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                    params![
+                        i64::from(params.sys_item_id),
+                        &title,
+                        &desc_text,
+                        i64::from(params.qty),
+                        i64::from(params.duration_days),
+                        i64::from(params.grade),
+                        i64::from(params.currency),
+                        i64::from(params.orig_price),
+                        i64::from(params.sale_price),
+                        &badge_text,
+                        i64::from(u8::from(params.is_hot)),
+                        params.start_utc,
+                        params.end_utc,
+                        i64::from(u8::from(params.enabled)),
+                        now,
+                    ],
+                )?;
+                final_key = u32::try_from(tx.last_insert_rowid().max(1)).unwrap_or(1);
+            }
+            let details = json!({
+                "tl_item_key": final_key,
+                "sys_item_id": params.sys_item_id,
+                "title": title,
+                "currency": params.currency,
+                "orig_price": params.orig_price,
+                "sale_price": params.sale_price,
+                "badge_text": badge_text,
+                "enabled": params.enabled,
+            })
+            .to_string();
+            let target_id = final_key.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'tlshop_flash_item_upsert',?3,?4,?5,'tlshop_item',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(TlShopFlashItemRecord {
+            tl_item_key: final_key,
+            sys_item_id: params.sys_item_id,
+            title,
+            desc_text,
+            qty: params.qty,
+            duration_days: params.duration_days,
+            grade: params.grade,
+            currency: params.currency,
+            orig_price: params.orig_price,
+            sale_price: params.sale_price,
+            badge_text,
+            is_hot: params.is_hot,
+            start_utc: params.start_utc,
+            end_utc: params.end_utc,
+            enabled: params.enabled,
+            updated_at: ts,
+        })
+    }
+
+    pub fn delete_tlshop_flash_item(
+        &mut self,
+        admin: &Admin<'_>,
+        tl_item_key: u32,
+        now: impl Into<Option<i64>>,
+    ) -> Result<bool> {
+        admin.validate()?;
+        if tl_item_key == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let request = hex(&self.random::<32>()?);
+        let mut deleted = false;
+        self.at_admin(now, |tx, now| {
+            deleted = tx.execute(
+                "DELETE FROM tlshop_flash_items WHERE tl_item_key = ?1",
+                [i64::from(tl_item_key)],
+            )? == 1;
+            if !deleted {
+                return Err(Error::InvalidInput);
+            }
+            let details = json!({"tl_item_key": tl_item_key}).to_string();
+            let target_id = tl_item_key.to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'tlshop_flash_item_delete',?3,?4,?5,'tlshop_item',?6)",
+                params![request, admin.actor, admin.reason, now, details, target_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(deleted)
+    }
+
+    /// Redeem an Event Coupon (`C->S 527` / `526`), supporting both custom operator
+    /// vouchers (`custom_vouchers` with Lucci, Cash/`XU`, items, `max_uses`, and `enabled`)
+    /// and built-in/policy coupons, enforcing 1-time-per-account in SQLite.
     pub fn redeem_native_event_coupon(
         &self,
         player_id: i64,
         serial_code: &str,
         policy: &crate::f4_extended_policy::GiftCouponPolicy,
+        catalog: &ShopCatalog,
         now: i64,
     ) -> Result<NativeCouponOutcome> {
         let Some(code) = normalize_coupon_code(serial_code) else {
             return Ok(NativeCouponOutcome::InvalidCode);
         };
-        let (lucci_u64, spec_items, policy_sku) = if let Some(spec) = builtin_coupon_spec(&code) {
-            (spec.lucci, spec.items.to_vec(), None)
-        } else if policy.enabled
-            && let Some(offer) = policy
-                .coupon_offers
-                .iter()
-                .find(|row| row.offer.eq_ignore_ascii_case(&code))
-        {
-            let qty = offer.grant.quantity.max(1);
-            if let Some(rest) = offer.grant.sku.strip_prefix("kr-item-")
-                && let Ok(shop_key) = rest.parse::<u32>()
-            {
-                (0, vec![(shop_key, 0, qty)], None)
-            } else {
-                sku(&offer.grant.sku)?;
-                (0, Vec::new(), Some((offer.grant.sku.clone(), qty)))
-            }
-        } else {
-            return Ok(NativeCouponOutcome::InvalidCode);
-        };
-        if lucci_u64 > ECONOMY_AMOUNT_MAX {
-            return Err(Error::InvalidInput);
-        }
-        let lucci_delta = amount(lucci_u64)?;
 
         self.economy_tx(now, |tx| {
             let account_id = Self::active_player(tx, player_id, now)?;
@@ -548,60 +1489,153 @@ impl Store {
                 params![account_id, &code],
                 |r| r.get(0),
             )?;
-            if already {
-                return Ok(NativeCouponOutcome::AlreadyUsed);
+
+            let custom_row: Option<(i64, i64, String, i64, i64, i64)> = tx
+                .query_row(
+                    "SELECT lucci_reward, cash_reward, items_json, max_uses, used_count, enabled
+                     FROM custom_vouchers
+                     WHERE coupon_code = ?1",
+                    [&code],
+                    |r| {
+                        Ok((
+                            r.get(0)?,
+                            r.get(1)?,
+                            r.get(2)?,
+                            r.get(3)?,
+                            r.get(4)?,
+                            r.get(5)?,
+                        ))
+                    },
+                )
+                .optional()?;
+
+            let (lucci_u64, cash_u64, reward_items): (u64, u64, Vec<VoucherRewardItem>) =
+                if let Some((lucci_i64, cash_i64, items_json, max_uses, used_count, enabled)) =
+                    custom_row
+                {
+                    if already {
+                        return Ok(NativeCouponOutcome::AlreadyUsed);
+                    }
+                    if enabled == 0 || (max_uses > 0 && used_count >= max_uses) {
+                        return Ok(NativeCouponOutcome::InvalidCode);
+                    }
+                    if tx.execute(
+                        "UPDATE custom_vouchers
+                         SET used_count = used_count + 1
+                         WHERE coupon_code = ?1
+                           AND enabled = 1
+                           AND (max_uses = 0 OR used_count < max_uses)",
+                        [&code],
+                    )? != 1
+                    {
+                        return Ok(NativeCouponOutcome::InvalidCode);
+                    }
+                    let parsed_items: Vec<VoucherRewardItem> =
+                        serde_json::from_str(&items_json).map_err(|_| Error::Schema)?;
+                    (
+                        u64::try_from(lucci_i64.max(0)).unwrap_or(0),
+                        u64::try_from(cash_i64.max(0)).unwrap_or(0),
+                        parsed_items,
+                    )
+                } else if let Some(spec) = builtin_coupon_spec(&code) {
+                    if already {
+                        return Ok(NativeCouponOutcome::AlreadyUsed);
+                    }
+                    let items = spec
+                        .items
+                        .iter()
+                        .map(|&(shop_key, sys_id, qty)| VoucherRewardItem {
+                            sku_id: format!("kr-item-{shop_key}"),
+                            shop_item_key: shop_key,
+                            sys_item_id: sys_id,
+                            quantity: qty,
+                            label: String::new(),
+                        })
+                        .collect();
+                    (spec.lucci, 0, items)
+                } else if policy.enabled
+                    && let Some(offer) = policy
+                        .coupon_offers
+                        .iter()
+                        .find(|row| row.offer.eq_ignore_ascii_case(&code))
+                {
+                    if already {
+                        return Ok(NativeCouponOutcome::AlreadyUsed);
+                    }
+                    sku(&offer.grant.sku)?;
+                    let qty = offer.grant.quantity.max(1);
+                    let shop_key = offer
+                        .grant
+                        .sku
+                        .strip_prefix("kr-item-")
+                        .and_then(|s| s.parse::<u32>().ok())
+                        .unwrap_or(0);
+                    (
+                        0,
+                        0,
+                        vec![VoucherRewardItem {
+                            sku_id: offer.grant.sku.clone(),
+                            shop_item_key: shop_key,
+                            sys_item_id: 0,
+                            quantity: qty,
+                            label: String::new(),
+                        }],
+                    )
+                } else {
+                    return Ok(NativeCouponOutcome::InvalidCode);
+                };
+
+            if lucci_u64 > ECONOMY_AMOUNT_MAX || cash_u64 > ECONOMY_AMOUNT_MAX {
+                return Err(Error::InvalidInput);
             }
+            let lucci_delta = amount(lucci_u64)?;
+            let cash_delta = amount(cash_u64)?;
 
             tx.execute(
-                "INSERT INTO player_coupon_redemptions(account_id, coupon_code, player_id, lucci_granted, redeemed_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![account_id, &code, player_id, lucci_delta, now],
+                "INSERT INTO player_coupon_redemptions(
+                   account_id, coupon_code, player_id, lucci_granted, cash_granted, redeemed_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![account_id, &code, player_id, lucci_delta, cash_delta, now],
             )?;
 
-            let mut granted_items =
-                Vec::with_capacity(spec_items.len() + usize::from(policy_sku.is_some()));
-            if let Some((raw_sku, qty)) = policy_sku {
-                let granted = inventory::grant_item(
-                    tx,
-                    player_id,
-                    &raw_sku,
+            let mut granted_items = Vec::with_capacity(reward_items.len());
+            for item in reward_items {
+                sku(&item.sku_id)?;
+                let grant_rule = catalog.item(&item.sku_id).map_or(
                     ItemGrant::Stackable {
                         max_stack: u32::MAX,
                     },
-                    qty,
-                    now,
-                )?;
-                granted_items.push(NativeCouponGrantedItem {
-                    shop_item_key: 0,
-                    sys_item_id: 0,
-                    granted_quantity: qty,
-                    was_new: granted.quantity == i64::from(qty),
-                    total_quantity: u32::try_from(granted.quantity.max(1)).unwrap_or(u32::MAX),
-                });
-            }
-            for (shop_key, sys_item_id, qty) in spec_items {
-                let sku_id = format!("kr-item-{shop_key}");
-                sku(&sku_id)?;
-                let existed = inventory::read_item(tx, player_id, &sku_id, now)?.is_some();
-                let granted = inventory::grant_item(
-                    tx,
-                    player_id,
-                    &sku_id,
-                    ItemGrant::Stackable {
-                        max_stack: u32::MAX,
-                    },
-                    qty.max(1),
-                    now,
-                )?;
-                if sys_item_id == 600_001 && read_pets_db(tx, player_id)?.is_empty() {
+                    |ci| ci.grant,
+                );
+                let existed = inventory::read_item(tx, player_id, &item.sku_id, now)?.is_some();
+                let req_qty = if matches!(grant_rule, ItemGrant::Permanent) {
+                    1
+                } else {
+                    item.quantity.max(1)
+                };
+                let total_qty = if matches!(grant_rule, ItemGrant::Permanent) && existed {
+                    1
+                } else {
+                    let granted = inventory::grant_item(
+                        tx,
+                        player_id,
+                        &item.sku_id,
+                        grant_rule,
+                        req_qty,
+                        now,
+                    )?;
+                    u32::try_from(granted.quantity.max(1)).unwrap_or(u32::MAX)
+                };
+                if item.sys_item_id == 600_001 && read_pets_db(tx, player_id)?.is_empty() {
                     upsert_pet_tx(tx, player_id, &default_pet_001(), now)?;
                 }
                 granted_items.push(NativeCouponGrantedItem {
-                    shop_item_key: shop_key,
-                    sys_item_id,
-                    granted_quantity: qty.max(1),
+                    sku_id: item.sku_id,
+                    shop_item_key: item.shop_item_key,
+                    sys_item_id: item.sys_item_id,
+                    granted_quantity: req_qty,
                     was_new: !existed,
-                    total_quantity: u32::try_from(granted.quantity.max(1)).unwrap_or(u32::MAX),
+                    total_quantity: total_qty,
                 });
             }
 
@@ -634,9 +1668,39 @@ impl Store {
                 profile = Self::write_profile(tx, &PlayerProfile { lucci, ..profile })?;
             }
 
+            let mut cash_balance = Self::read_cash(tx, player_id)?;
+            if cash_u64 > 0 {
+                cash_balance = cash_balance
+                    .checked_add(cash_u64)
+                    .ok_or(Error::Exhausted)?;
+                if cash_balance > ECONOMY_AMOUNT_MAX {
+                    return Err(Error::Exhausted);
+                }
+                let cash_key = bounded_cash_key(&format!("cash_coupon:{account_id}:{code}"));
+                let detail = json!({
+                    "op": "event_coupon",
+                    "coupon_code": code,
+                    "cash_reward": cash_u64,
+                })
+                .to_string();
+                Self::insert_cash_ledger(
+                    tx,
+                    player_id,
+                    "event_coupon",
+                    cash_delta,
+                    cash_balance,
+                    &cash_key,
+                    &detail,
+                    now,
+                )?;
+                Self::write_cash(tx, player_id, cash_balance, now)?;
+            }
+
             Ok(NativeCouponOutcome::Redeemed(NativeCouponReceipt {
                 profile,
+                cash_balance,
                 lucci_granted: u32::try_from(lucci_u64).unwrap_or(u32::MAX),
+                cash_granted: u32::try_from(cash_u64).unwrap_or(u32::MAX),
                 items: granted_items,
             }))
         })
@@ -818,37 +1882,70 @@ impl Store {
             1
         };
         let pet_sys_id = 600_000 + pet_type;
-        let mat_sku = if material_shop_key != 0 {
+        let primary_mat_sku = if material_shop_key != 0 {
             format!("kr-item-{material_shop_key}")
         } else {
             format!("kr-sysitem-{material_sys_id}")
         };
-        sku(&mat_sku)?;
+        sku(&primary_mat_sku)?;
+
+        let mut candidate_skus = vec![primary_mat_sku.clone()];
+        let mut push_cand = |s: String| {
+            if sku(&s).is_ok() && !candidate_skus.contains(&s) {
+                candidate_skus.push(s);
+            }
+        };
+        if material_sys_id != 0 {
+            push_cand(format!("kr-sysitem-{material_sys_id}"));
+            push_cand(format!("kr-item-{material_sys_id}"));
+        }
+        let alias_shop_keys: &[u32] = match (mode, material_sys_id) {
+            (1, _) | (_, 610_001) => &[1_600_283, 1_443],
+            (2, _) | (_, 610_002) => &[1_600_284, 1_501_523, 1_444],
+            (3, _) | (_, 610_003) => &[1_600_285, 1_500_610, 1_441],
+            (4, _) | (_, 610_004) => &[1_600_286, 1_500_611, 1_442],
+            (5, _) | (_, 610_005) => &[1_600_287, 1_501_524],
+            (6, _) | (_, 151_419) => &[1_600_382, 1_501_674, 5_100_071],
+            _ => &[],
+        };
+        for &alias_key in alias_shop_keys {
+            push_cand(format!("kr-item-{alias_key}"));
+        }
 
         self.economy_tx(now, |tx| {
             Self::active_player(tx, player_id, now)?;
 
-            // Consume 1 material charge (or materialize seeded stack - 1 when unlock_all is active).
-            let current_mat: Option<i64> = tx
-                .query_row(
-                    "SELECT quantity FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
-                    params![player_id, &mat_sku],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            let mat_remaining: u32 = match current_mat {
-                Some(q) if q > 1 => {
+            // Consume 1 material charge across any owned SKU alias for this Pet Care material
+            // (or materialize seeded stack - 1 when unlock_all is active).
+            let mut matched_mat: Option<(String, i64)> = None;
+            for cand in &candidate_skus {
+                let qty_opt: Option<i64> = tx
+                    .query_row(
+                        "SELECT quantity FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
+                        params![player_id, cand],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(q) = qty_opt
+                    && q >= 1
+                {
+                    matched_mat = Some((cand.clone(), q));
+                    break;
+                }
+            }
+            let mat_remaining: u32 = match matched_mat {
+                Some((owned_sku, q)) if q > 1 => {
                     tx.execute(
                         "UPDATE player_inventory SET quantity = quantity - 1, updated_at = ?3
                          WHERE player_id = ?1 AND sku_id = ?2",
-                        params![player_id, &mat_sku, now],
+                        params![player_id, &owned_sku, now],
                     )?;
                     u32::try_from(q - 1).unwrap_or(u32::MAX)
                 }
-                Some(1) => {
+                Some((owned_sku, 1)) => {
                     tx.execute(
                         "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
-                        params![player_id, &mat_sku],
+                        params![player_id, &owned_sku],
                     )?;
                     0
                 }
@@ -857,7 +1954,7 @@ impl Store {
                     let granted = inventory::grant_item(
                         tx,
                         player_id,
-                        &mat_sku,
+                        &primary_mat_sku,
                         ItemGrant::Stackable {
                             max_stack: u32::MAX,
                         },
@@ -917,7 +2014,11 @@ impl Store {
                 params![player_id, now],
             )?;
             tx.execute(
-                "DELETE FROM player_equipped WHERE player_id = ?1 AND slot = 'pet'",
+                "DELETE FROM player_equipped
+                 WHERE player_id = ?1
+                   AND (slot = 'pet'
+                        OR sku_id IN ('kr-item-1600281', 'kr-item-600001', 'collection.fx.Pet.Pet_001')
+                        OR sku_id LIKE 'kr-sysitem-6000%')",
                 [player_id],
             )?;
             read_pets_db(tx, player_id)
@@ -1119,11 +2220,13 @@ mod tests {
                 item_key: 1_500_001,
                 bundle_quantity: 1,
                 lucci_cost: 5_000,
+                cash_cost: 0,
             },
             NativeCartLine {
                 item_key: 1_500_002,
                 bundle_quantity: 3,
                 lucci_cost: 7_500,
+                cash_cost: 0,
             },
         ];
         let cart = store
@@ -1146,6 +2249,7 @@ mod tests {
                     item_key: 1_500_003,
                     bundle_quantity: 1,
                     lucci_cost: 999_999,
+                    cash_cost: 0,
                 }],
                 "cart-535-over",
                 122,
@@ -1161,6 +2265,7 @@ mod tests {
                 1_500_010,
                 1,
                 4_000,
+                0,
                 b"Qua tang ban!",
                 "gift-524-1",
                 130,
@@ -1177,8 +2282,9 @@ mod tests {
 
         // 3. Event Coupon (527): built-in BOOMWELCOME + N7BOOM2026 + single-use check
         let policy = GiftCouponPolicy::default();
+        let catalog = ShopCatalog::default();
         let NativeCouponOutcome::Redeemed(welcome) = store
-            .redeem_native_event_coupon(sender.player_id, "boomwelcome", &policy, 140)
+            .redeem_native_event_coupon(sender.player_id, "boomwelcome", &policy, &catalog, 140)
             .unwrap()
         else {
             panic!("expected BOOMWELCOME redemption");
@@ -1188,12 +2294,18 @@ mod tests {
         assert_eq!(welcome.items.len(), 2);
         assert_eq!(
             store
-                .redeem_native_event_coupon(sender.player_id, "BOOMWELCOME", &policy, 141)
+                .redeem_native_event_coupon(
+                    sender.player_id,
+                    "BOOMWELCOME",
+                    &policy,
+                    &catalog,
+                    141,
+                )
                 .unwrap(),
             NativeCouponOutcome::AlreadyUsed
         );
         let NativeCouponOutcome::Redeemed(n7) = store
-            .redeem_native_event_coupon(sender.player_id, "N7BOOM2026", &policy, 142)
+            .redeem_native_event_coupon(sender.player_id, "N7BOOM2026", &policy, &catalog, 142)
             .unwrap()
         else {
             panic!("expected N7BOOM2026 redemption");
@@ -1202,7 +2314,7 @@ mod tests {
         assert_eq!(n7.profile.lucci, 170_500);
         assert_eq!(
             store
-                .redeem_native_event_coupon(sender.player_id, "NOTACOUPON", &policy, 143)
+                .redeem_native_event_coupon(sender.player_id, "NOTACOUPON", &policy, &catalog, 143,)
                 .unwrap(),
             NativeCouponOutcome::InvalidCode
         );
@@ -1254,6 +2366,50 @@ mod tests {
 
         let unequipped = store.unequip_player_pet_584(alice.player_id, 204).unwrap();
         assert!(!unequipped[0].equipped);
+
+        // Progression-mode (unlock_all=false) coupon-granted Pet Feed (kr-item-1600283)
+        // and Limitless Unseal (kr-item-1600382) consume cleanly even when C->S 583
+        // arrives with sys_item_id (610_001 / 151_419) or an alternate fxstock shop key.
+        let policy = GiftCouponPolicy::default();
+        let shop_catalog = ShopCatalog::default();
+        store
+            .redeem_native_event_coupon(_bob.player_id, "N7BOOM2026", &policy, &shop_catalog, 205)
+            .unwrap();
+        store
+            .redeem_native_event_coupon(_bob.player_id, "BOOMVIP", &policy, &shop_catalog, 206)
+            .unwrap();
+        let bob_fed = store
+            .apply_pet_care_583(_bob.player_id, 600_001, 0, 610_001, 1, false, 207)
+            .unwrap();
+        assert_eq!(bob_fed.updated_pet.affection, 7);
+        assert_eq!(bob_fed.material_remaining_quantity, 9);
+        let bob_unsealed = store
+            .apply_pet_care_583(_bob.player_id, 600_001, 5_100_071, 151_419, 6, false, 208)
+            .unwrap();
+        assert!(bob_unsealed.updated_pet.is_limitless_unsealed);
+        assert_eq!(bob_unsealed.material_remaining_quantity, 0);
+
+        // CAvatarEquip Slot 3 (`kr-slot-3`) unequip & re-equip syncs `player_pets.equipped`!
+        assert!(
+            store
+                .unequip_slot(_bob.player_id, "kr-slot-3", 209)
+                .unwrap()
+        );
+        assert!(
+            !store
+                .get_or_init_player_pets(_bob.player_id, false, 209)
+                .unwrap()[0]
+                .equipped
+        );
+        store
+            .equip_native_item(_bob.player_id, "kr-item-1600281", "kr-slot-3", 210)
+            .unwrap();
+        assert!(
+            store
+                .get_or_init_player_pets(_bob.player_id, false, 210)
+                .unwrap()[0]
+                .equipped
+        );
 
         // Title (593) + Self-Intro & In-Game 6..=8 char Password Change (68)
         let titled = store

@@ -119,7 +119,14 @@ fn admin_spa_html_enforces_strict_xss_csp_and_fragment_token_invariants() {
     assert!(html.contains("document.createElement"));
     assert!(html.contains("/api/admin/users"));
     assert!(html.contains("/api/admin/economy/grant-lucci"));
+    assert!(html.contains("/api/admin/economy/grant-cash"));
     assert!(html.contains("/api/admin/economy/grant-item"));
+    assert!(html.contains("/api/admin/vouchers"));
+    assert!(html.contains("/api/admin/server/unlock-all"));
+    assert!(html.contains("/api/admin/shop/items"));
+    assert!(html.contains("/api/admin/shop/override"));
+    assert!(html.contains("/api/admin/shop/campaigns"));
+    assert!(html.contains("/api/admin/shop/tlshop"));
     assert!(html.contains("/api/admin/liveops/policy-audit"));
     assert!(html.contains("/api/admin/moderation/mute-set"));
     assert!(html.contains("/api/admin/rooms"));
@@ -325,6 +332,9 @@ async fn web_admin_all_six_tabs_inner() {
     cfg.allowed_peers = vec![Ipv4Addr::LOCALHOST, Ipv4Addr::new(127, 0, 0, 2)];
 
     let auth = WebShopAuth::new(cfg.session_ttl_seconds).unwrap();
+    let lobby_chat = Arc::new(crate::ingame_tls::lobby_chat::Directory::default());
+    let unlock_all_state = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let full_game_hub = Arc::new(std::sync::Mutex::new(None));
     let shop = WebShop::new(cfg).with_admin(AdminContext {
         token_digest,
         database: db.clone(),
@@ -337,6 +347,10 @@ async fn web_admin_all_six_tabs_inner() {
         },
         bridge: Some(bridge.clone()),
         live_sessions: live_sessions.clone(),
+        lobby_chat,
+        full_game_hub,
+        unlock_all_state,
+        shop_ssi1_catalog: None,
         hub: Some(hub.clone()),
         epoch: Some(epoch),
         instance: Some(instance_hex.clone()),
@@ -1099,4 +1113,568 @@ async fn web_admin_all_six_tabs_inner() {
 
 fn token_digest_for_test(token: &str) -> TokenDigest {
     super::token_digest(token)
+}
+
+#[test]
+fn p521_unlock_all_toggle_custom_vouchers_grant_cash_and_cash_purchases_end_to_end() {
+    let _serial = TEST_SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(p521_end_to_end_inner());
+}
+
+async fn p521_end_to_end_inner() {
+    use crate::accounts::{NativeCartLine, NativeCouponOutcome};
+    use kr_wire::kr00967::decode_cash18;
+
+    let state = new_temp_state("p521");
+    let db = state.0.join("accounts.sqlite");
+
+    {
+        let boot_admin = Admin {
+            actor: "bootstrap",
+            reason: "init p521 test db",
+        };
+        let mut store = Store::open(&db).unwrap();
+        store.begin_instance(&boot_admin, 1_700_000_000).unwrap();
+    }
+
+    let catalog = ShopCatalog {
+        items: vec![
+            ShopItem {
+                sku_id: "character.0".into(),
+                category: ShopCategory::Character,
+                price_lucci: 500,
+                grant: ItemGrant::Permanent,
+                equip_slot: None,
+                enabled: true,
+            },
+            ShopItem {
+                sku_id: "eraser_wl".into(),
+                category: ShopCategory::Consumable,
+                price_lucci: 100,
+                grant: ItemGrant::Stackable { max_stack: 99 },
+                equip_slot: None,
+                enabled: true,
+            },
+        ],
+    };
+    let economy = EconomySettings::new(EconomyPolicy::default(), catalog).unwrap();
+    let worker = Worker::open_with_economy(db.clone(), 8, Duration::from_secs(3), economy)
+        .await
+        .unwrap();
+    let service = worker.service();
+    let bridge = Bridge::new(worker.client(), 8, Duration::from_secs(60)).unwrap();
+    let live_sessions = Arc::new(LiveSessionRegistry::default());
+    let lobby_chat = Arc::new(crate::ingame_tls::lobby_chat::Directory::default());
+    let unlock_all_state = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let full_game_hub = Arc::new(std::sync::Mutex::new(None));
+
+    let token_digest = crate::self_host::ensure_admin_token_digest(&state.0).unwrap();
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .unwrap();
+    let addr = listener.local_addr().unwrap();
+    let SocketAddr::V4(bind_v4) = addr else {
+        panic!("expected IPv4 listener");
+    };
+    crate::self_host::write_admin_endpoint(&state.0, bind_v4).unwrap();
+    let admin_url = crate::self_host::admin_url(&state.0).unwrap();
+    let admin_token = admin_url.split_once("#token=").unwrap().1.to_owned();
+
+    let mut cfg = super::tests::config();
+    cfg.bind = bind_v4;
+    cfg.max_body_bytes = 8192;
+
+    let auth = WebShopAuth::new(cfg.session_ttl_seconds).unwrap();
+    let shop = WebShop::new(cfg).with_admin(AdminContext {
+        token_digest,
+        database: db.clone(),
+        policy_paths: AdminPolicyPaths::default(),
+        bridge: Some(bridge),
+        live_sessions,
+        lobby_chat: lobby_chat.clone(),
+        full_game_hub,
+        unlock_all_state: unlock_all_state.clone(),
+        shop_ssi1_catalog: None,
+        hub: None,
+        epoch: None,
+        instance: None,
+    });
+    let (stop_tx, stop_rx) = watch::channel(false);
+    let server_auth = auth.clone();
+    let server_service = service.clone();
+    let server_task = tokio::spawn(async move {
+        serve_loop(listener, shop, server_service, server_auth, Some(stop_rx)).await
+    });
+
+    // Create two players: PlayerA and PlayerB.
+    let (status, _, _, created_a) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/users/create",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "p521 test player A",
+            "login": "PlayerA",
+            "display_name": "PlayerA",
+            "password": "StrongPassword123!"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{created_a}");
+    let player_a_id = created_a["player"]["player_id"].as_i64().unwrap();
+
+    let (status, _, _, created_b) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/users/create",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "p521 test player B",
+            "login": "PlayerB",
+            "display_name": "PlayerB",
+            "password": "StrongPassword123!"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{created_b}");
+    let player_b_id = created_b["player"]["player_id"].as_i64().unwrap();
+
+    // Register PlayerA as online in lobby_chat to verify live S->C 18 (`cash18`) push!
+    let mut rx_a = lobby_chat.register_test_listener(101, "PlayerA");
+
+    // 1. Grant +50,000 XU (Cash) via Web Admin -> verify SQLite balance, cash ledger, and live S->C 18!
+    let (status, _, _, grant_res) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/economy/grant-cash",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "Grant 50k XU",
+            "player_id": player_a_id,
+            "cash_delta": 50_000,
+            "idempotency_key": "p521-cash-1"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{grant_res}");
+    assert_eq!(grant_res["cash"], 50_000);
+    assert_eq!(grant_res["pushed_live"], true);
+
+    let pushed_msg = rx_a.try_recv().expect("expected live S->C 227 cash push");
+    assert_eq!(pushed_msg.opcode, kr_wire::kr00967::CASH_SYNC_S2C_OPCODE);
+    assert_eq!(decode_cash18(&pushed_msg.body).unwrap(), (0, 50_000));
+
+    // Purchase a Cash (`currency=0`) item (`kr-item-1101`, cost 150 XU) via AccountService!
+    let buy_receipt = service
+        .purchase_native_lucci_cart(
+            player_a_id,
+            vec![NativeCartLine {
+                item_key: 1101,
+                bundle_quantity: 3,
+                lucci_cost: 0,
+                cash_cost: 150,
+            }],
+            "p521-buy-1101",
+        )
+        .await
+        .unwrap();
+    assert_eq!(buy_receipt.cash_balance, 49_850);
+    assert_eq!(buy_receipt.items[0].total_quantity, 3);
+
+    // Verify /api/admin/economy/state reflects 49,850 XU and 2 cash_ledger entries.
+    let (status, _, _, econ_state) = http_call_from(
+        None,
+        addr,
+        "GET",
+        &format!("/api/admin/economy/state?player_id={player_a_id}"),
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{econ_state}");
+    assert_eq!(econ_state["cash"], 49_850);
+    assert_eq!(econ_state["cash_ledger"].as_array().unwrap().len(), 2);
+
+    // Verify negative deduction clamps cleanly at 0 without violating cash ledger invariant!
+    let (status, _, _, clamp_res) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/economy/grant-cash",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "Clamp test",
+            "player_id": player_b_id,
+            "cash_delta": -99_999
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{clamp_res}");
+    assert_eq!(clamp_res["cash"], 0);
+
+    // 2. Custom Voucher create / toggle / redeem / max_uses / delete!
+    let (status, _, _, create_voucher) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/vouchers/create",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "VIP Giftcode",
+            "coupon_code": "ADMINVIP2026",
+            "lucci_reward": 25_000,
+            "cash_reward": 15_000,
+            "items": [
+                {"sku_id": "kr-item-1600382", "quantity": 2},
+                {"sku_id": "character.0", "quantity": 1}
+            ],
+            "max_uses": 1,
+            "note": "VIP test voucher"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{create_voucher}");
+    assert_eq!(create_voucher["voucher"]["coupon_code"], "ADMINVIP2026");
+
+    // Toggle OFF -> redeem returns InvalidCode
+    let (status, _, _, toggle_off) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/vouchers/toggle",
+        Some(&admin_token),
+        Some(&json!({"coupon_code": "ADMINVIP2026", "enabled": false})),
+    )
+    .await;
+    assert_eq!(status, 200, "{toggle_off}");
+    assert_eq!(
+        service
+            .redeem_native_event_coupon(player_a_id, "adminvip2026")
+            .await
+            .unwrap(),
+        NativeCouponOutcome::InvalidCode
+    );
+
+    // Toggle ON -> PlayerA redeems and gets +25,000 Lucci, +15,000 XU, and both items!
+    let (status, _, _, toggle_on) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/vouchers/toggle",
+        Some(&admin_token),
+        Some(&json!({"coupon_code": "ADMINVIP2026", "enabled": true})),
+    )
+    .await;
+    assert_eq!(status, 200, "{toggle_on}");
+
+    let NativeCouponOutcome::Redeemed(redeemed) = service
+        .redeem_native_event_coupon(player_a_id, "adminvip2026")
+        .await
+        .unwrap()
+    else {
+        panic!("expected ADMINVIP2026 redemption");
+    };
+    assert_eq!(redeemed.lucci_granted, 25_000);
+    assert_eq!(redeemed.cash_granted, 15_000);
+    assert_eq!(redeemed.profile.lucci, 25_000);
+    assert_eq!(redeemed.cash_balance, 64_850);
+    assert_eq!(redeemed.items.len(), 2);
+
+    // Same account -> AlreadyUsed; second account -> InvalidCode (max_uses == 1 reached!)
+    assert_eq!(
+        service
+            .redeem_native_event_coupon(player_a_id, "ADMINVIP2026")
+            .await
+            .unwrap(),
+        NativeCouponOutcome::AlreadyUsed
+    );
+    assert_eq!(
+        service
+            .redeem_native_event_coupon(player_b_id, "ADMINVIP2026")
+            .await
+            .unwrap(),
+        NativeCouponOutcome::InvalidCode
+    );
+
+    let (status, _, _, v_list) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/admin/vouchers",
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{v_list}");
+    let custom_entry = v_list["vouchers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["coupon_code"] == "ADMINVIP2026")
+        .expect("ADMINVIP2026 in list");
+    assert_eq!(custom_entry["used_count"], 1);
+
+    // Delete custom voucher
+    let (status, _, _, del_res) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/vouchers/delete",
+        Some(&admin_token),
+        Some(&json!({"coupon_code": "ADMINVIP2026"})),
+    )
+    .await;
+    assert_eq!(status, 200, "{del_res}");
+    assert_eq!(del_res["deleted"], true);
+
+    // 3. Server-wide Unlock All 100% live toggle + persistence!
+    let (status, _, _, ov_before) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/admin/overview",
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(ov_before["unlock_all"], false);
+
+    let ws_token = auth.issue_token(player_a_id).unwrap();
+    let (status, _, _, cat_std) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/v1/catalog",
+        Some(ws_token.as_str()),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(cat_std["mode"], "standard");
+
+    let (status, _, _, set_unlock) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/server/unlock-all",
+        Some(&admin_token),
+        Some(&json!({"unlock_all": true})),
+    )
+    .await;
+    assert_eq!(status, 200, "{set_unlock}");
+    assert_eq!(set_unlock["unlock_all"], true);
+    assert!(unlock_all_state.load(std::sync::atomic::Ordering::Relaxed));
+
+    let (status, _, _, ov_after) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/admin/overview",
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(ov_after["unlock_all"], true);
+
+    // WebShop dynamically reflects unlock_all without restarting!
+    let (status, _, _, cat_unlock) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/v1/catalog",
+        Some(ws_token.as_str()),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(cat_unlock["mode"], "unlock_all");
+
+    // 4. Dynamic Shop Item Price & Currency Override + Scheduled % Sale Campaign + TLShop Flash Sale!
+    let (status, _, _, ov_set) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/override",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "Flip Vàng -> Xu at 2,000",
+            "item_key": 1_600_283,
+            "price": 2_000,
+            "ref_price": 0,
+            "currency": 0,
+            "enabled": true,
+            "note": "p522 override test"
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{ov_set}");
+    assert_eq!(ov_set["override"]["price"], 2_000);
+    assert_eq!(ov_set["override"]["currency"], 0);
+
+    let now_ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let (status, _, _, camp_res) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/campaigns/create",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "50% Xu Sale",
+            "name": "Siêu Sale Xu -50%",
+            "discount_percent": 50,
+            "target_scope": "cash",
+            "start_utc": now_ts - 60,
+            "end_utc": now_ts + 3600,
+            "enabled": true
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{camp_res}");
+    let camp_id = camp_res["campaign"]["id"].as_i64().unwrap();
+
+    // Verify /api/admin/shop/items reflects 50% active discount (`2,000 -> 1,000 Xu`)!
+    let (status, _, _, items_res) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/admin/shop/items?overridden_only=1",
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{items_res}");
+    let row = &items_res["items"][0];
+    assert_eq!(row["item_key"], 1_600_283);
+    assert_eq!(row["effective_currency"], 0);
+    assert_eq!(row["effective_price"], 1_000);
+    assert_eq!(row["active_discount_percent"], 50);
+
+    // Toggle campaign off -> effective_price reverts to 2,000 Xu; then delete campaign & override!
+    let (status, _, _, _) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/campaigns/toggle",
+        Some(&admin_token),
+        Some(&json!({"id": camp_id, "enabled": false})),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, _, _, items_after_tog) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/admin/shop/items?overridden_only=1",
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(items_after_tog["items"][0]["effective_price"], 2_000);
+
+    let (status, _, _, _) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/campaigns/delete",
+        Some(&admin_token),
+        Some(&json!({"id": camp_id})),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, _, _, _) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/override-delete",
+        Some(&admin_token),
+        Some(&json!({"item_key": 1_600_283})),
+    )
+    .await;
+    assert_eq!(status, 200);
+
+    // TLShop Flash Sale upsert + list + delete!
+    let (status, _, _, tl_up) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/tlshop/upsert",
+        Some(&admin_token),
+        Some(&json!({
+            "actor": "owner",
+            "reason": "TLShop Flash Sale",
+            "sys_item_id": 151_705,
+            "title": "Cần câu VIP Flash",
+            "desc_text": "Giảm 85% giờ vàng",
+            "qty": 1,
+            "duration_days": 30,
+            "grade": 3,
+            "currency": 0,
+            "orig_price": 10_000,
+            "sale_price": 1_500,
+            "badge_text": "-85%",
+            "is_hot": true,
+            "start_utc": now_ts - 60,
+            "end_utc": now_ts + 3600,
+            "enabled": true
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{tl_up}");
+    let tl_key = tl_up["item"]["tl_item_key"].as_u64().unwrap();
+
+    let (status, _, _, tl_list) = http_call_from(
+        None,
+        addr,
+        "GET",
+        "/api/admin/shop/tlshop",
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{tl_list}");
+    assert_eq!(tl_list["items"].as_array().unwrap().len(), 1);
+    assert_eq!(tl_list["items"][0]["badge_text"], "-85%");
+
+    let (status, _, _, tl_del) = http_call_from(
+        None,
+        addr,
+        "POST",
+        "/api/admin/shop/tlshop/delete",
+        Some(&admin_token),
+        Some(&json!({"tl_item_key": tl_key})),
+    )
+    .await;
+    assert_eq!(status, 200, "{tl_del}");
+    assert_eq!(tl_del["deleted"], true);
+
+    stop_tx.send_replace(true);
+    server_task.await.unwrap().unwrap();
+    worker.shutdown().await.unwrap();
+
+    // Reopen Store to verify schema 13 cash ledger invariants & persisted unlock_all_override!
+    let reopened = Store::open_existing(&db).unwrap();
+    assert_eq!(reopened.get_unlock_all_override().unwrap(), Some(true));
+    assert_eq!(reopened.get_cash(player_a_id).unwrap(), 64_850);
 }

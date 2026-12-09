@@ -214,6 +214,7 @@ pub(super) struct Resources {
     b4_probe_counts: Mutex<B4ProbeCounts>,
     pub(super) project_own291_level: bool,
     pub(super) player_full_game_mode: bool,
+    pub(super) unlock_all_state: Arc<std::sync::atomic::AtomicBool>,
     pub(super) database: Option<PathBuf>,
     pub(super) bridge: Option<crate::account_bridge::Bridge>,
     pub(super) web_shop_auth: Option<crate::web_shop::WebShopAuth>,
@@ -224,6 +225,11 @@ pub(super) struct Resources {
 }
 
 impl Resources {
+    pub(super) fn is_unlock_all(&self) -> bool {
+        self.unlock_all_state
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub(super) fn gm_env(&self) -> gm::GmEnv<'_> {
         gm::GmEnv {
             database: self.database.as_deref(),
@@ -231,6 +237,9 @@ impl Resources {
                 .account_service
                 .as_ref()
                 .map(|svc| svc.settings().catalog()),
+            shop_ssi1_catalog: self.shop_ssi1_catalog.as_deref(),
+            unlock_all_state: Some(&self.unlock_all_state),
+            emit_economy_sync: self.emit_lucci_135,
             web_shop_auth: self.web_shop_auth.as_ref(),
             bridge: self.bridge.as_ref(),
             live_sessions: &self.live_sessions,
@@ -539,6 +548,7 @@ fn native_failure(
         "native account owner stale" => "account_owner_stale",
         "native account roster mismatch" => "account_roster_mismatch",
         "native owner denied" => "account_authority",
+        "native login denied" => "login_denied",
         "native chat rate bound" => "chat_rate_bound",
         "native session ended" => "account_session_ended",
         "native lobby owner retired" | "native room channel retired" => "retired_membership",
@@ -882,6 +892,7 @@ async fn stream(
     };
     let mut pending = Some(first);
     let mut map_requests = 0u32;
+    let mut last_lobby_table238_sent: Option<Instant> = None;
     let mut f4_lobby_585_count = 0u32;
     let mut f4_shop_573_count = 0u32;
     let mut f4_shop_20_count = 0u8;
@@ -1057,7 +1068,7 @@ async fn stream(
                             )
                             .await?;
                         if let Ok(status16) =
-                            kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
+                            kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
                         {
                             driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                         }
@@ -1259,6 +1270,9 @@ async fn stream(
                     | live_fullgame::Family::Megaphone => {
                         lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
                     }
+                    live_fullgame::Family::Guild if matches!(opcode, 53 | 763) => {
+                        lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
+                    }
                     _ => lane.in_lobby() && !room.in_room(),
                 };
                 if !allowed {
@@ -1274,12 +1288,23 @@ async fn stream(
                     return Err(io::Error::other("native full-game request outside lobby"));
                 }
                 driver.inspect().await?;
+                if opcode == 594 {
+                    maybe_emit_f4_sys_item_51(
+                        driver,
+                        &mut lane,
+                        &mut send,
+                        &resources,
+                        &mut f4_sys_item_51_sent,
+                    )
+                    .await?;
+                }
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
                 let in_room = room.in_room();
                 let in_waiting_room = room.in_waiting_room();
                 let req_subtype = input.subtype();
                 let owner_player_id = owner.player().player_id;
+                let equip_512_body = (opcode == 512).then(|| input.body().to_vec());
                 match live
                     .hub
                     .dispatch(family, owner, primary.as_ref(), input, &resources)
@@ -1300,6 +1325,26 @@ async fn stream(
                                     .resolve_custom_map_for_room(owner_player_id, None, None)
                         {
                             let _ = room.select_loaded_custom_map(&res);
+                        }
+                        if let Some(body512) = equip_512_body.as_deref()
+                            && let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+                                persist_f4_equip_512_for_player(
+                                    owner_player_id,
+                                    &resources,
+                                    body512,
+                                )
+                                .await
+                        {
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_equip_770_persisted",
+                                "opcode": 512,
+                                "player_id": owner_player_id,
+                                "sys_item_id": sys_item_id,
+                                "item_key": item_key,
+                                "slot_idx": slot_idx,
+                                "equip_flag": equip_flag,
+                                "persisted": persisted,
+                            }));
                         }
                         let _ = resources.events.try_send(serde_json::json!({
                             "event": "native_tls_live_fullgame_dispatched",
@@ -1623,6 +1668,10 @@ async fn stream(
                             &payload,
                         )
                         .await?;
+                    if resources.allow_f4_shop_521_746 {
+                        emit_cash_18(driver, &mut lane, &mut send, &resources, "shop_enter_20")
+                            .await?;
+                    }
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": "native_tls_f4_shop_20_emitted",
                         "bytes": payload.len(),
@@ -1656,14 +1705,38 @@ async fn stream(
                         .await?;
                         continue;
                     }
-                    let payload = minimal_f4_mypage69_payload()?;
-                    // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
-                    driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
-                    let _ = resources.events.try_send(serde_json::json!({
-                        "event": "native_tls_f4_mypage_69_emitted",
-                        "bytes": payload.len(),
-                        "count": f4_mypage_69_count,
-                    }));
+                    if resources.enable_b4_live_probe && !room.in_room() {
+                        let lobby_users = {
+                            let mut lobby = resources.lobby.lock().await;
+                            match lobby.as_mut() {
+                                Some(lobby_ref) => lobby_ref.lobby_users().unwrap_or_default(),
+                                None => Vec::new(),
+                            }
+                        };
+                        let refreshed = emit_b4_lobby_user_list_69(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &lobby_users,
+                        )
+                        .await?;
+                        room.set_last_lobby_users(refreshed);
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_mypage_69_emitted",
+                            "bytes": 0,
+                            "count": f4_mypage_69_count,
+                        }));
+                    } else {
+                        let payload = minimal_f4_mypage69_payload()?;
+                        // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
+                        driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_mypage_69_emitted",
+                            "bytes": payload.len(),
+                            "count": f4_mypage_69_count,
+                        }));
+                    }
                     if resources.allow_f4_shop_521_746 {
                         maybe_emit_f4_sys_item_51(
                             driver,
@@ -1695,6 +1768,13 @@ async fn stream(
                             {
                                 driver
                                     .lobby_reply(&mut lane, &mut send, pet_op, &pet_body)
+                                    .await?;
+                            }
+                            for (t_op, t_body) in
+                                build_mypage_title_sync_packets(&owner, &resources).await?
+                            {
+                                driver
+                                    .lobby_reply(&mut lane, &mut send, t_op, &t_body)
                                     .await?;
                             }
                         }
@@ -1793,11 +1873,12 @@ async fn stream(
                         let event = match opcode {
                             521 => {
                                 if let Some(cat) = cat {
-                                    let total_parts = u32::try_from(cat.fxstock_parts.len())
+                                    let parts = cat.effective_fxstock_parts();
+                                    let total_parts = u32::try_from(parts.len())
                                         .map_err(|_| io::Error::other("fxstock parts overflow"))?;
                                     let mut total_bytes = 0usize;
                                     let mut window_bytes = 0usize;
-                                    for (idx, part) in cat.fxstock_parts.iter().enumerate() {
+                                    for (idx, part) in parts.iter().enumerate() {
                                         let payload = encode_shop_stock_part_64(
                                             total_parts,
                                             idx as u32,
@@ -1916,11 +1997,21 @@ async fn stream(
                                 "bytes": body.len(),
                                 "count": count,
                             }),
-                            505 => serde_json::json!({
-                                "event": "native_tls_f4_shop_505_observed",
-                                "bytes": body.len(),
-                                "count": count,
-                            }),
+                            505 => {
+                                emit_cash_18(
+                                    driver,
+                                    &mut lane,
+                                    &mut send,
+                                    &resources,
+                                    "shop_cash_505",
+                                )
+                                .await?;
+                                serde_json::json!({
+                                    "event": "native_tls_f4_shop_505_observed",
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
                             746 => {
                                 let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
                                     Some(wire) => wire.to_vec(),
@@ -1995,6 +2086,9 @@ async fn stream(
                                     })
                                 }
                             }
+                            512 => {
+                                handle_f4_equip_512(driver, &resources, body, count).await?
+                            }
                             770 => {
                                 handle_f4_equip_770(driver, &resources, body, count).await?
                             }
@@ -2042,9 +2136,16 @@ async fn stream(
                                     let mut guard = resources.shop_probe_counts.lock().map_err(
                                         |_| io::Error::other("native F4 shop probe budget unavailable"),
                                     )?;
-                                    if let Some(raw) = body.get(..4) {
-                                        guard.game_option_flags =
-                                            u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+                                    if let Ok((_user_name, parsed_flags)) =
+                                        kr_wire::kr00967::f4_shop_mypage::decode_game_options_save_776(
+                                            body,
+                                        )
+                                    {
+                                        guard.game_option_flags = parsed_flags;
+                                    } else if let Ok(v) = kr_wire::read_uint(body, kr_wire::Width::U32)
+                                        && let Ok(parsed_flags) = u32::try_from(v)
+                                    {
+                                        guard.game_option_flags = parsed_flags;
                                     }
                                     guard.game_option_flags
                                 };
@@ -2063,7 +2164,8 @@ async fn stream(
                                         io::Error::other("native F4 shop probe budget unavailable")
                                     })?
                                     .game_option_flags;
-                                let reply = flags.to_le_bytes();
+                                let reply =
+                                    kr_wire::kr00967::f4_shop_mypage::encode_game_options_746(flags)?;
                                 driver.lobby_reply(&mut lane, &mut send, 746, &reply).await?;
                                 serde_json::json!({
                                     "event": "native_tls_game_options_746_emitted",
@@ -2102,6 +2204,15 @@ async fn stream(
                 map_requests = map_requests.saturating_add(1);
                 if input.payload_len() != 0 || (!resources.player_full_game_mode && map_requests > 16) {
                     return Err(io::Error::other("native map request shape/budget"));
+                }
+                if resources.player_full_game_mode {
+                    let now = Instant::now();
+                    if last_lobby_table238_sent.is_some_and(|prev| {
+                        now.saturating_duration_since(prev) < Duration::from_secs(5)
+                    }) {
+                        continue;
+                    }
+                    last_lobby_table238_sent = Some(now);
                 }
                 let reply = resources
                     .lobby
@@ -2305,6 +2416,9 @@ async fn stream(
                 )
                 .await?;
                 emit_lucci_135(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
+                if resources.allow_f4_shop_521_746 {
+                    emit_cash_18(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
+                }
                 emit_f4_profile_23(driver, &mut lane, &mut send, &resources, "lobby_enter")
                     .await?;
                 emit_b4_choco_730_ready(driver, &mut lane, &mut send, &resources).await?;
@@ -2331,6 +2445,13 @@ async fn stream(
                         {
                             driver
                                 .lobby_reply(&mut lane, &mut send, pet_op, &pet_body)
+                                .await?;
+                        }
+                        for (t_op, t_body) in
+                            build_mypage_title_sync_packets(&owner, &resources).await?
+                        {
+                            driver
+                                .lobby_reply(&mut lane, &mut send, t_op, &t_body)
                                 .await?;
                         }
                     }
@@ -2385,7 +2506,7 @@ async fn stream(
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
                     }
                     if let Ok(status16) =
-                        kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
+                        kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
                     {
                         driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                     }
@@ -2697,9 +2818,9 @@ async fn connection_with_full_game(
                 if connection.close_reason().as_ref().is_some_and(peer_closed_normally) {
                     return Ok(());
                 }
-                if let Some(driver)=owner.as_mut(){
+                if let Some(driver)=owner.as_mut() && driver.has_roster(){
+                    unauthenticated.take();
                     driver.inspect().await?;
-                    if driver.has_roster(){unauthenticated.take();}
                 }
                 if resources.lobby.lock().await.as_ref().is_some_and(|lobby|!lobby.current()){
                     return Err(io::Error::other("native lobby owner retired"));
@@ -2920,7 +3041,9 @@ pub(crate) async fn serve(
         .accounts
         .as_ref()
         .is_some_and(|a| a.player_full_game_mode)
-        && config.bind.ip().is_loopback()
+        && (config.bind.ip().is_loopback()
+            || config.bind.ip().is_private()
+            || std::env::var_os("KR_ENABLE_WDA_HTTP").as_deref() == Some(std::ffi::OsStr::new("1")))
         && std::env::var_os("KR_ENABLE_WDA_HTTP").as_deref() != Some(std::ffi::OsStr::new("0"))
         && hello.len() == 15
         && hello[0] == 0x69
@@ -2955,6 +3078,11 @@ pub(crate) async fn serve(
             .await?;
             if let (Some(hub), Some(indices)) = (&hub, custom_map_table_indices) {
                 hub.set_custom_map_table_indices(indices);
+            }
+            if let (Some(active), Some(hub)) = (profile.accounts.as_ref(), &hub)
+                && let Ok(mut slot) = active.full_game_hub().lock()
+            {
+                *slot = Some(hub.clone());
             }
             hub
         }
@@ -3064,6 +3192,13 @@ pub(crate) async fn serve(
                     b4_probe_counts: Mutex::default(),
                     project_own291_level: accounts.is_some_and(|a| a.project_own291_level),
                     player_full_game_mode,
+                    unlock_all_state: accounts
+                        .map(|a| a.unlock_all_state().clone())
+                        .unwrap_or_else(|| {
+                            Arc::new(std::sync::atomic::AtomicBool::new(
+                                account_admission.is_some_and(|a| a.unlock_all_catalog),
+                            ))
+                        }),
                     database: accounts
                         .and_then(|a| a.database().map(PathBuf::from))
                         .or_else(|| account_admission.map(|a| a.database.clone())),
@@ -3181,6 +3316,47 @@ pub(super) async fn emit_lucci_135(
             "local_idx": local_idx,
             "player_id": player_id,
             "lucci": lucci,
+        }));
+    }
+    Ok(())
+}
+
+pub(super) async fn emit_cash_18(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    stage: &'static str,
+) -> io::Result<()> {
+    if !resources.emit_lucci_135
+        || (!resources.allow_f4_shop_521_746 && !resources.player_full_game_mode)
+    {
+        return Ok(());
+    }
+    let Some(service) = resources.account_service.as_ref() else {
+        return Ok(());
+    };
+    let players: Vec<i64> = driver
+        .authorities()
+        .iter()
+        .map(|auth| auth.player().player_id)
+        .collect();
+    for (local_idx, player_id) in players.into_iter().enumerate() {
+        let local_idx =
+            u8::try_from(local_idx).map_err(|_| io::Error::other("unsupported cash18 slot"))?;
+        let cash = service.cash_get(player_id).await.unwrap_or(0);
+        let remain_cash = kr_wire::kr00967::wire_cash_u32(cash)?;
+        let body = kr_wire::kr00967::cash18(local_idx, remain_cash)?;
+        driver
+            .lobby_reply(lane, send, kr_wire::kr00967::CASH_SYNC_S2C_OPCODE, &body)
+            .await?;
+        let _ = resources.events.try_send(serde_json::json!({
+            "event": "native_tls_economy_cash_18_sent",
+            "opcode": kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
+            "stage": stage,
+            "local_idx": local_idx,
+            "player_id": player_id,
+            "cash": remain_cash,
         }));
     }
     Ok(())
@@ -3397,6 +3573,33 @@ pub(super) async fn current_account_profile_fields(
     (level, lucci)
 }
 
+async fn current_account_local_profile_fields(
+    driver: &Driver,
+    resources: &Resources,
+) -> Vec<(u16, u32, u16)> {
+    let bag_pages = kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES;
+    let authorities = driver.authorities();
+    if authorities.is_empty() {
+        return vec![(1, 0, bag_pages)];
+    }
+    let Some(service) = resources.account_service.as_ref() else {
+        return vec![(1, 0, bag_pages); authorities.len()];
+    };
+    let mut rows = Vec::with_capacity(authorities.len());
+    for authority in authorities {
+        let player_id = authority.player().player_id;
+        let (level, lucci) = match service.profile_get(player_id).await {
+            Ok(profile) => (
+                u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
+                kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0),
+            ),
+            Err(_) => (1, 0),
+        };
+        rows.push((level, lucci, bag_pages));
+    }
+    rows
+}
+
 async fn current_account_lucci(driver: &Driver, resources: &Resources) -> u32 {
     current_account_profile_fields(driver, resources).await.1
 }
@@ -3412,20 +3615,22 @@ pub(super) async fn emit_f4_profile_23(
         return Ok(());
     }
     if resources.allow_f4_shop_521_746 || resources.player_full_game_mode {
-        let (level, lucci) = current_account_profile_fields(driver, resources).await;
-        let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-            level,
-            lucci,
+        let players = current_account_local_profile_fields(driver, resources).await;
+        let (level, lucci, bag_pages) = players.first().copied().unwrap_or((
+            1,
+            0,
             kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
-        )?;
+        ));
+        let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_local_players(&players)?;
         driver.lobby_reply(lane, send, 23, &body).await?;
         let _ = resources.events.try_send(serde_json::json!({
             "event": "native_tls_f4_profile_23_written",
             "stage": stage,
-            "single_player": true,
+            "single_player": players.len() == 1,
+            "local_players": players.len(),
             "level": level,
             "lucci": lucci,
-            "bag_pages": kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+            "bag_pages": bag_pages,
         }));
         return Ok(());
     }
@@ -3450,20 +3655,22 @@ async fn emit_f4_shop_profile_23(
     if !resources.emit_f4_profile_23 || !resources.allow_f4_shop_521_746 {
         return Ok(());
     }
-    let (level, lucci) = current_account_profile_fields(driver, resources).await;
-    let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-        level,
-        lucci,
+    let players = current_account_local_profile_fields(driver, resources).await;
+    let (level, lucci, bag_pages) = players.first().copied().unwrap_or((
+        1,
+        0,
         kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
-    )?;
+    ));
+    let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_local_players(&players)?;
     driver.lobby_reply(lane, send, 23, &body).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_profile_23_written",
         "stage": stage,
-        "single_player": true,
+        "single_player": players.len() == 1,
+        "local_players": players.len(),
         "level": level,
         "lucci": lucci,
-        "bag_pages": kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        "bag_pages": bag_pages,
     }));
     Ok(())
 }
@@ -3574,15 +3781,13 @@ pub(super) async fn build_f4_inventory_224_payload(
             let slot_idx = eq
                 .slot
                 .strip_prefix("kr-slot-")
+                .and_then(|s| s.rsplit('-').next())
                 .and_then(|s| s.parse::<u8>().ok())?;
             Some((eq.sku_id, slot_idx))
         })
         .collect();
+    let unlock_all = resources.is_unlock_all();
     let equipped_pet_sys_id = {
-        let unlock_all = resources
-            .full_game
-            .as_ref()
-            .is_some_and(|fg| fg.unlock_all_catalog());
         service
             .get_or_init_player_pets(player_id, unlock_all)
             .await
@@ -3615,6 +3820,14 @@ pub(super) async fn build_f4_inventory_224_payload(
                 1_600_382 | 151_419 | 1_501_674 | 5_100_071 => Some(151_419),
                 _ => None,
             })
+        } else if let Some(char_idx) = item
+            .sku_id
+            .strip_prefix("character.")
+            .and_then(|s| s.parse::<u32>().ok())
+        {
+            cat.bomber_unlock_sys_ids()
+                .get(char_idx.saturating_sub(2) as usize)
+                .copied()
         } else {
             item.sku_id
                 .strip_prefix("kr-sysitem-")
@@ -3624,10 +3837,12 @@ pub(super) async fn build_f4_inventory_224_payload(
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
-        let equip_slot = if equipped_pet_sys_id == Some(sys_item_id) {
+        let equip_slot: u8 = if equipped_pet_sys_id == Some(sys_item_id)
+            || equipped_by_sku.contains_key(&item.sku_id)
+        {
             0
         } else {
-            equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255)
+            255
         };
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
@@ -3639,10 +3854,11 @@ pub(super) async fn build_f4_inventory_224_payload(
             e: 0,
         });
     }
-    if let Some(fg) = resources.full_game.as_ref()
-        && fg.unlock_all_catalog()
-    {
-        let paired = fg.is_player_paired(player_id).await;
+    if unlock_all {
+        let paired = match resources.full_game.as_ref() {
+            Some(fg) => fg.is_player_paired(player_id).await,
+            None => false,
+        };
         for (sys_id, qty, skip) in [
             (
                 50_001u32,
@@ -3708,6 +3924,44 @@ pub(super) async fn build_f4_inventory_224_payload(
                 });
             }
         }
+        // Project 100% Bomber character unlock items (`cat = 16`), Pet items (`cat = 59`),
+        // and representative cosmetics across all categories so `CÁ NHÂN` is unlocked!
+        let mut present_sys: std::collections::HashSet<u32> = records.iter().map(|r| r.a).collect();
+        for &sys_id in cat
+            .bomber_unlock_sys_ids()
+            .iter()
+            .chain(cat.cosmetic_unlock_sys_ids().iter())
+        {
+            if present_sys.insert(sys_id) {
+                records.push(ItemRecord11CE930 {
+                    a: sys_id,
+                    b: 255,
+                    c: 1,
+                    text: String::new(),
+                    raw8: [0u8; 8],
+                    d: 2_400_000,
+                    e: 0,
+                });
+            }
+        }
+        for &(_, pet_sys_id, _) in cat.pet_unlock_entries().iter().take(24) {
+            if present_sys.insert(pet_sys_id) {
+                let equip_slot = if equipped_pet_sys_id == Some(pet_sys_id) {
+                    0
+                } else {
+                    255
+                };
+                records.push(ItemRecord11CE930 {
+                    a: pet_sys_id,
+                    b: equip_slot,
+                    c: 1,
+                    text: String::new(),
+                    raw8: [0u8; 8],
+                    d: 2_400_000,
+                    e: 0,
+                });
+            }
+        }
     }
     let emitted = records.len();
     let payload = Inventory224 {
@@ -3757,29 +4011,306 @@ pub(super) async fn persist_f4_equip_770_for_player(
     resources: &Resources,
     body: &[u8],
 ) -> Option<(u32, u32, u8, u8, bool)> {
-    if body.len() != 10 {
+    if body.len() < 6 {
         return None;
     }
     let cat = resources.shop_ssi1_catalog.as_deref()?;
     let service = resources.account_service.as_ref()?;
-    let slot_idx = body[3] ^ 0x5a;
-    let equip_flag = body[5] ^ 0x5a;
-    let sys_item_id = kr_wire::read_uint(&body[6..10], kr_wire::Width::U32)
-        .ok()
-        .and_then(|v| u32::try_from(v).ok())
-        .unwrap_or(0);
-    let item_key = cat.item_key_for_sys_item_id(sys_item_id)?;
-    let sku_id = format!("kr-item-{item_key}");
-    let slot = format!("kr-slot-{slot_idx}");
-    let persisted = if equip_flag != 0 {
-        service
-            .equip_native_item(player_id, &sku_id, &slot)
-            .await
-            .is_ok()
-    } else {
-        service.unequip_slot(player_id, &slot).await.is_ok()
-    };
-    Some((sys_item_id, item_key, slot_idx, equip_flag, persisted))
+    let group_count = usize::from(body[1] ^ 0x5a);
+    if group_count == 0 || group_count > 16 {
+        return None;
+    }
+    let mut off = 2usize;
+    let mut last_result: Option<(u32, u32, u8, u8, bool)> = None;
+    for _ in 0..group_count {
+        if off + 2 > body.len() {
+            return last_result;
+        }
+        let group_key = body[off] ^ 0x5a;
+        let slot_count = usize::from(body[off + 1] ^ 0x5a);
+        off += 2;
+        if slot_count > 32 {
+            return last_result;
+        }
+        for _ in 0..slot_count {
+            if off + 2 > body.len() {
+                return last_result;
+            }
+            let slot_idx = body[off] ^ 0x5a;
+            let item_count = body[off + 1] ^ 0x5a;
+            off += 2;
+            let slot = if group_key == 0 {
+                format!("kr-slot-{slot_idx}")
+            } else {
+                format!("kr-slot-{group_key}-{slot_idx}")
+            };
+            if item_count == 0 {
+                let removed = service.unequip_slot(player_id, &slot).await.is_ok();
+                if group_key != 0 {
+                    let _ = service
+                        .unequip_slot(player_id, &format!("kr-slot-{slot_idx}"))
+                        .await;
+                }
+                last_result = Some((0, 0, slot_idx, 0, removed));
+                continue;
+            }
+            if usize::from(item_count) > 16
+                || off.saturating_add(usize::from(item_count) * 4) > body.len()
+            {
+                return last_result;
+            }
+            for item_ord in 0..usize::from(item_count) {
+                let sys_item_id = kr_wire::read_uint(&body[off..off + 4], kr_wire::Width::U32)
+                    .ok()
+                    .and_then(|v| u32::try_from(v).ok())
+                    .unwrap_or(0);
+                off += 4;
+                let sub_slot = if item_ord == 0 {
+                    slot.clone()
+                } else {
+                    format!("{slot}-{item_ord}")
+                };
+                let mut candidate_keys = cat.all_item_keys_for_sys_item_id(sys_item_id);
+                let extra_keys: &[u32] = match sys_item_id {
+                    600_001 => &[1_600_281, 600_001],
+                    50_001 => &[3_500_003, 1_600_438],
+                    151_348 => &[1_600_377],
+                    _ => &[],
+                };
+                for &ek in extra_keys {
+                    if !candidate_keys.contains(&ek) {
+                        candidate_keys.push(ek);
+                    }
+                }
+                let mut persisted = false;
+                let mut chosen_key = candidate_keys.first().copied().unwrap_or(sys_item_id);
+                for cand_key in &candidate_keys {
+                    let sku_id = format!("kr-item-{cand_key}");
+                    if service
+                        .equip_native_item(player_id, &sku_id, &sub_slot)
+                        .await
+                        .is_ok()
+                    {
+                        persisted = true;
+                        chosen_key = *cand_key;
+                        break;
+                    }
+                }
+                if !persisted {
+                    let sys_sku = format!("kr-sysitem-{sys_item_id}");
+                    if service
+                        .equip_native_item(player_id, &sys_sku, &sub_slot)
+                        .await
+                        .is_ok()
+                    {
+                        persisted = true;
+                        chosen_key = sys_item_id;
+                    }
+                }
+                if !persisted && resources.is_unlock_all() {
+                    let idem = format!("unlock770-p{player_id}-k{chosen_key}");
+                    let _ = service
+                        .purchase_native_lucci_cart(
+                            player_id,
+                            vec![crate::accounts::NativeCartLine {
+                                item_key: chosen_key,
+                                bundle_quantity: 1,
+                                lucci_cost: 0,
+                                cash_cost: 0,
+                            }],
+                            &idem,
+                        )
+                        .await;
+                    let sku_id = format!("kr-item-{chosen_key}");
+                    if service
+                        .equip_native_item(player_id, &sku_id, &sub_slot)
+                        .await
+                        .is_ok()
+                    {
+                        persisted = true;
+                    }
+                }
+                if !candidate_keys.is_empty() || (600_001..=600_094).contains(&sys_item_id) {
+                    last_result = Some((sys_item_id, chosen_key, slot_idx, item_count, persisted));
+                }
+            }
+        }
+    }
+    last_result
+}
+
+/// Persist one native KR `CAvatarEquip::Serialize` commit (`C->S 512` / `0x200` @ `0x868683`,
+/// `0x1071E01`, `0x11755D2`, `0x1318588` -> `0x1183E60`):
+/// `(u8 stage_mode, u8 local_idx, u16 change_count, change_count × (u16 sub_slot, u32 sys_item_id), [u8, u8])`
+/// where `sub_slot == 255` (`0x00FF`) means unequip `sys_item_id` and `sub_slot < 255` means equip into `sub_slot`.
+pub(super) async fn persist_f4_equip_512_for_player(
+    player_id: i64,
+    resources: &Resources,
+    body: &[u8],
+) -> Option<(u32, u32, u8, u8, bool)> {
+    if body.len() < 4 {
+        return None;
+    }
+    let cat = resources.shop_ssi1_catalog.as_deref()?;
+    let service = resources.account_service.as_ref()?;
+    let _stage_mode = kr_wire::read_uint(&body[0..1], kr_wire::Width::U8).ok()?;
+    let _local_idx = kr_wire::read_uint(&body[1..2], kr_wire::Width::U8).ok()?;
+    let change_count =
+        usize::try_from(kr_wire::read_uint(&body[2..4], kr_wire::Width::U16).ok()?).ok()?;
+    if change_count == 0
+        || change_count > 64
+        || 4usize.saturating_add(change_count * 6) > body.len()
+    {
+        return None;
+    }
+    let mut last_result: Option<(u32, u32, u8, u8, bool)> = None;
+    for i in 0..change_count {
+        let off = 4 + i * 6;
+        let sub_slot =
+            u16::try_from(kr_wire::read_uint(&body[off..off + 2], kr_wire::Width::U16).ok()?)
+                .ok()?;
+        let sys_item_id =
+            u32::try_from(kr_wire::read_uint(&body[off + 2..off + 6], kr_wire::Width::U32).ok()?)
+                .ok()?;
+        let mut candidate_keys = cat.all_item_keys_for_sys_item_id(sys_item_id);
+        let extra_keys: &[u32] = match sys_item_id {
+            600_001 => &[1_600_281, 600_001],
+            50_001 => &[3_500_003, 1_600_438],
+            151_348 => &[1_600_377],
+            10_008 => &[94],
+            150_552 => &[700_135, 5_100_000],
+            150_512 => &[5_100_001],
+            76_000 => &[3_700_053, 1_600_451],
+            151_320 => &[1_600_376],
+            _ => &[],
+        };
+        for &ek in extra_keys {
+            if !candidate_keys.contains(&ek) {
+                candidate_keys.push(ek);
+            }
+        }
+        let is_pet = (600_001..=600_094).contains(&sys_item_id);
+        if sub_slot >= 255 {
+            let mut persisted = false;
+            if is_pet {
+                persisted |= service.unequip_player_pet_584(player_id).await.is_ok();
+            }
+            let mut cand_skus: Vec<String> = candidate_keys
+                .iter()
+                .map(|k| format!("kr-item-{k}"))
+                .collect();
+            cand_skus.push(format!("kr-sysitem-{sys_item_id}"));
+            if let Ok(eq_list) = service.equipped_list(player_id).await {
+                for eq in eq_list {
+                    if cand_skus.iter().any(|s| s == &eq.sku_id) {
+                        persisted |= service
+                            .unequip_slot(player_id, &eq.slot)
+                            .await
+                            .unwrap_or(false);
+                    }
+                }
+            }
+            last_result = Some((sys_item_id, 0, if is_pet { 3 } else { 0 }, 0, persisted));
+        } else {
+            let item_type = candidate_keys
+                .iter()
+                .find_map(|&k| lookup_fxstock_meta(cat, k).map(|m| u32::from(m.item_type)))
+                .unwrap_or(sys_item_id);
+            let slot_name = if is_pet {
+                "kr-slot-3".to_string()
+            } else {
+                format!("kr-slot-t{item_type}-{sub_slot}")
+            };
+            let mut persisted = false;
+            let mut chosen_key = candidate_keys.first().copied().unwrap_or(sys_item_id);
+            for cand_key in &candidate_keys {
+                let sku_id = format!("kr-item-{cand_key}");
+                if service
+                    .equip_native_item(player_id, &sku_id, &slot_name)
+                    .await
+                    .is_ok()
+                {
+                    persisted = true;
+                    chosen_key = *cand_key;
+                    break;
+                }
+            }
+            if !persisted {
+                let sys_sku = format!("kr-sysitem-{sys_item_id}");
+                if service
+                    .equip_native_item(player_id, &sys_sku, &slot_name)
+                    .await
+                    .is_ok()
+                {
+                    persisted = true;
+                    chosen_key = sys_item_id;
+                }
+            }
+            if !persisted && resources.is_unlock_all() {
+                let idem = format!("unlock512-p{player_id}-k{chosen_key}");
+                let _ = service
+                    .purchase_native_lucci_cart(
+                        player_id,
+                        vec![crate::accounts::NativeCartLine {
+                            item_key: chosen_key,
+                            bundle_quantity: 1,
+                            lucci_cost: 0,
+                            cash_cost: 0,
+                        }],
+                        &idem,
+                    )
+                    .await;
+                let sku_id = format!("kr-item-{chosen_key}");
+                if service
+                    .equip_native_item(player_id, &sku_id, &slot_name)
+                    .await
+                    .is_ok()
+                {
+                    persisted = true;
+                }
+            }
+            let reported_slot = if is_pet {
+                3
+            } else {
+                u8::try_from(sub_slot).unwrap_or(0)
+            };
+            last_result = Some((sys_item_id, chosen_key, reported_slot, 1, persisted));
+        }
+    }
+    last_result
+}
+
+async fn handle_f4_equip_512(
+    driver: &Driver,
+    resources: &Resources,
+    body: &[u8],
+    count: u8,
+) -> io::Result<serde_json::Value> {
+    if let Some(player_id) = driver
+        .authorities()
+        .first()
+        .map(|authority| authority.player().player_id)
+        && let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+            persist_f4_equip_512_for_player(player_id, resources, body).await
+    {
+        return Ok(serde_json::json!({
+            "event": "native_tls_f4_equip_770_persisted",
+            "opcode": 512,
+            "count": count,
+            "player_id": player_id,
+            "sys_item_id": sys_item_id,
+            "item_key": item_key,
+            "slot_idx": slot_idx,
+            "equip_flag": equip_flag,
+            "persisted": persisted,
+        }));
+    }
+    Ok(serde_json::json!({
+        "event": "native_tls_f4_shop_followup_observed",
+        "opcode": 512,
+        "bytes": body.len(),
+        "count": count,
+    }))
 }
 
 /// Persist one native KR MyPage equip commit (`C->S 770`, 10-byte payload:
@@ -4106,6 +4637,9 @@ async fn handle_f4_shop_506(
     let reply_bytes = send_shop_buy_229_ok(driver, lane, send, req.item_key, unix_secs).await?;
     if let Some(receipt) = receipt {
         emit_lucci_135(driver, lane, send, resources, "shop_buy_506").await?;
+        if resources.allow_f4_shop_521_746 {
+            emit_cash_18(driver, lane, send, resources, "shop_buy_506").await?;
+        }
         if let Some(sys_item_id) = resources
             .shop_ssi1_catalog
             .as_deref()
@@ -4344,7 +4878,8 @@ fn lookup_fxstock_meta(
     cat: &crate::account_serving::LoadedShopSsi1Catalog,
     item_key: u32,
 ) -> Option<kr_wire::kr00967::f4_shop_mypage::FxStockItemMeta> {
-    for part in &cat.fxstock_parts {
+    let parts = cat.effective_fxstock_parts();
+    for part in parts.iter() {
         if let Ok(metas) = kr_wire::kr00967::f4_shop_mypage::parse_fxstock_metas(&part.stream_bytes)
             && let Some(found) = metas.into_iter().find(|m| m.key == item_key)
         {
@@ -4354,25 +4889,32 @@ fn lookup_fxstock_meta(
     None
 }
 
-fn lookup_lucci_fxstock_meta_by_key_or_sys_id(
+fn lookup_all_lucci_fxstock_metas_by_key_or_sys_id(
     cat: &crate::account_serving::LoadedShopSsi1Catalog,
     key_or_sys_id: u32,
-) -> Option<kr_wire::kr00967::f4_shop_mypage::FxStockItemMeta> {
+) -> Vec<kr_wire::kr00967::f4_shop_mypage::FxStockItemMeta> {
+    let mut out = Vec::new();
     if let Some(direct) = lookup_fxstock_meta(cat, key_or_sys_id)
         && direct.currency == 1
     {
-        return Some(direct);
+        out.push(direct);
     }
-    for part in &cat.fxstock_parts {
+    let parts = cat.effective_fxstock_parts();
+    for part in parts.iter() {
         if let Ok(metas) = kr_wire::kr00967::f4_shop_mypage::parse_fxstock_metas(&part.stream_bytes)
-            && let Some(found) = metas
-                .into_iter()
-                .find(|m| m.item_id == key_or_sys_id && m.currency == 1 && m.price > 0)
         {
-            return Some(found);
+            for m in metas {
+                if m.item_id == key_or_sys_id
+                    && m.currency == 1
+                    && m.price > 0
+                    && !out.iter().any(|existing| existing.key == m.key)
+                {
+                    out.push(m);
+                }
+            }
         }
     }
-    None
+    out
 }
 
 fn encode_inventory_313_body(local_idx: u8, sys_item_id: u32, qty: u32) -> io::Result<Vec<u8>> {
@@ -4433,24 +4975,23 @@ pub(super) async fn build_mypage_pet_sync_packets(
     let Some(service) = resources.account_service.as_ref() else {
         return Ok(Vec::new());
     };
-    let unlock_all = resources
-        .full_game
-        .as_ref()
-        .is_some_and(|fg| fg.unlock_all_catalog());
+    let unlock_all = resources.is_unlock_all();
     let Ok(records) = service
         .get_or_init_player_pets(owner.player().player_id, unlock_all)
         .await
     else {
         return Ok(Vec::new());
     };
-    if records.is_empty() {
+    if records.is_empty() && !unlock_all {
         return Ok(Vec::new());
     }
     let owner_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
         .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
     let mut wire_pets = Vec::with_capacity(records.len());
+    let mut seen_pet_types = std::collections::BTreeSet::new();
     let mut equipped_wire: Option<PetInfo> = None;
     for rec in &records {
+        seen_pet_types.insert(rec.pet_type);
         let info = PetInfo::for_mypage_pet(
             rec.pet_type,
             rec.pet_sys_id,
@@ -4469,6 +5010,28 @@ pub(super) async fn build_mypage_pet_sync_packets(
             equipped_wire = Some(info.clone());
         }
         wire_pets.push(info);
+    }
+    if unlock_all && let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+        for &(pet_type, pet_sys_id, ref pet_name) in cat.pet_unlock_entries().iter().take(24) {
+            if !seen_pet_types.insert(pet_type) {
+                continue;
+            }
+            if let Ok(info) = PetInfo::for_mypage_pet(
+                pet_type,
+                pet_sys_id,
+                &owner_wire,
+                pet_name,
+                5,
+                0,
+                false,
+                0xFFFF_FFFF,
+            ) {
+                wire_pets.push(info);
+            }
+        }
+    }
+    if wire_pets.is_empty() {
+        return Ok(Vec::new());
     }
     let mut out = Vec::with_capacity(2);
     out.push((
@@ -4493,6 +5056,90 @@ pub(super) async fn build_mypage_pet_sync_packets(
     };
     out.push((Pet428Projection::OPCODE, p428.encode()?));
     Ok(out)
+}
+
+pub(super) async fn build_mypage_title_sync_packets(
+    owner: &LocalAuthority,
+    resources: &Resources,
+) -> io::Result<Vec<(u32, Vec<u8>)>> {
+    use kr_wire::kr00967::f4_shop_mypage::{
+        TITLE_DICT_S2C_OPCODE, TITLE_USER_LIST_S2C_OPCODE, TitleDictionaryEntry603,
+        TitleUnlockedEntry604, encode_title_dictionary_603, encode_user_titles_604,
+    };
+
+    let (w1, w2) = if let Some(service) = resources.account_service.as_ref() {
+        let ext = service
+            .profile_ext_get(owner.player().player_id)
+            .await
+            .unwrap_or_default();
+        (ext.title_w1, ext.title_w2)
+    } else {
+        (0, 0)
+    };
+    let dict = encode_title_dictionary_603(&[
+        TitleDictionaryEntry603 {
+            title_id: 1_001_000,
+            prefix_word: b"Cao thu",
+            suffix_word: b"Boom",
+            description: b"Thang 50 tran",
+        },
+        TitleDictionaryEntry603 {
+            title_id: 2_017_000,
+            prefix_word: b"Dai gia",
+            suffix_word: b"Vang",
+            description: b"Thu thap Vang",
+        },
+        TitleDictionaryEntry603 {
+            title_id: 3_002_000,
+            prefix_word: b"Ngoi sao",
+            suffix_word: b"Festa",
+            description: b"Su kien Festa",
+        },
+        TitleDictionaryEntry603 {
+            title_id: 4_001_000,
+            prefix_word: b"Huyen thoai",
+            suffix_word: b"Bong nuoc",
+            description: b"Danh hieu dac biet",
+        },
+    ])?;
+    let user_list = encode_user_titles_604(
+        &[
+            TitleUnlockedEntry604 {
+                title_id: 1_001_000,
+                progress: 50,
+                target: 50,
+                status: 2,
+                is_new: 0,
+            },
+            TitleUnlockedEntry604 {
+                title_id: 2_017_000,
+                progress: 1_000_000,
+                target: 1_000_000,
+                status: 2,
+                is_new: 0,
+            },
+            TitleUnlockedEntry604 {
+                title_id: 3_002_000,
+                progress: 10,
+                target: 10,
+                status: 2,
+                is_new: 0,
+            },
+            TitleUnlockedEntry604 {
+                title_id: 4_001_000,
+                progress: 1,
+                target: 1,
+                status: 2,
+                is_new: 0,
+            },
+        ],
+        w1,
+        w2,
+    )?;
+    Ok(vec![
+        (TITLE_DICT_S2C_OPCODE, dict),
+        (TITLE_USER_LIST_S2C_OPCODE, user_list),
+    ])
 }
 
 pub(super) async fn build_own_mypage_user_info_70_payload(
@@ -4612,10 +5259,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(1_735_689_600, |d| d.as_secs());
     let player_id = owner.player().player_id;
-    let unlock_all = resources
-        .full_game
-        .as_ref()
-        .is_some_and(|fg| fg.unlock_all_catalog());
+    let unlock_all = resources.is_unlock_all();
 
     let reject_229 = |code: u8| -> io::Result<Vec<u8>> {
         ShopBuy229 {
@@ -4657,10 +5301,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_shop_506_decode_failed","bytes":body.len(),"count":count}),
                 )));
             };
-            if req.currency != 1 {
+            if !matches!(req.currency, 0 | 1) {
                 return Ok(Some((
                     vec![(ShopBuy229::OPCODE, reject_229(1)?)],
-                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unsupported_currency","item_key":req.item_key,"count":count}),
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unsupported_currency","item_key":req.item_key,"currency":req.currency,"count":count}),
                 )));
             }
             let Some(cat) = resources.shop_ssi1_catalog.as_deref() else {
@@ -4672,11 +5316,30 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 }
                 return Ok(None);
             };
-            let Some(price_lucci) = cat.lucci_price(req.item_key) else {
-                return Ok(Some((
-                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
-                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unknown_item_key","item_key":req.item_key,"count":count}),
-                )));
+            let (lucci_cost, cash_cost) = if unlock_all {
+                if !cat.has_stock_key(req.item_key) {
+                    return Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                        serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unknown_item_key","item_key":req.item_key,"count":count}),
+                    )));
+                }
+                (0u64, 0u64)
+            } else if req.currency == 1 {
+                let Some(p) = cat.lucci_price(req.item_key) else {
+                    return Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                        serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unknown_item_key","item_key":req.item_key,"currency":req.currency,"count":count}),
+                    )));
+                };
+                (u64::from(p), 0u64)
+            } else {
+                let Some(p) = cat.cash_price(req.item_key) else {
+                    return Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                        serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"unknown_item_key","item_key":req.item_key,"currency":req.currency,"count":count}),
+                    )));
+                };
+                (0u64, u64::from(p))
             };
             let bundle_qty = lookup_fxstock_meta(cat, req.item_key).map_or(1, |m| m.bundle_count);
             let idem = format!(
@@ -4689,7 +5352,8 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             let lines = vec![NativeCartLine {
                 item_key: req.item_key,
                 bundle_quantity: bundle_qty,
-                lucci_cost: u64::from(price_lucci),
+                lucci_cost,
+                cash_cost,
             }];
             match service
                 .purchase_native_lucci_cart(player_id, lines, &idem)
@@ -4700,6 +5364,11 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     replies.push((ShopBuy229::OPCODE, ok_229_item(req.item_key, true)?));
                     let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
                     replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+                    let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?;
+                    replies.push((
+                        kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
+                        kr_wire::kr00967::cash18(0, rem_cash)?,
+                    ));
                     if let Some(sys_id) = cat.sys_item_id(req.item_key)
                         && let Some(granted) = receipt.items.first()
                     {
@@ -4720,15 +5389,19 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         serde_json::json!({
                             "event": "native_tls_f4_shop_506_replied",
                             "item_key": req.item_key,
-                            "lucci_spent": price_lucci,
+                            "currency": req.currency,
+                            "unlock_all": unlock_all,
+                            "lucci_spent": lucci_cost,
+                            "cash_spent": cash_cost,
                             "remain_lucci": receipt.profile.lucci,
+                            "remain_cash": receipt.cash_balance,
                             "count": count,
                         }),
                     )))
                 }
                 Err(_) => Ok(Some((
                     vec![(ShopBuy229::OPCODE, reject_229(1)?)],
-                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"insufficient_lucci","item_key":req.item_key,"count":count}),
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"insufficient_funds","item_key":req.item_key,"currency":req.currency,"count":count}),
                 ))),
             }
         }
@@ -4778,7 +5451,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_shop_535_decode_failed","opcode":opcode,"bytes":body.len(),"count":count}),
                 )));
             }
-            if parsed_lines.iter().any(|r| r.currency != 1) {
+            if parsed_lines.iter().any(|r| !matches!(r.currency, 0 | 1)) {
                 return Ok(Some((
                     vec![(ShopBuy229::OPCODE, reject_229(1)?)],
                     serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unsupported_currency","count":count}),
@@ -4787,34 +5460,63 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             let mut cart_lines = Vec::with_capacity(parsed_lines.len());
             let mut line_sys_ids = Vec::with_capacity(parsed_lines.len());
             let mut total_lucci = 0u64;
+            let mut total_cash = 0u64;
             if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
                 for rec in &parsed_lines {
-                    let Some(unit_price) = cat.lucci_price(rec.key) else {
-                        return Ok(Some((
-                            vec![(ShopBuy229::OPCODE, reject_229(1)?)],
-                            serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unknown_item_key","item_key":rec.key,"count":count}),
-                        )));
+                    let (lucci_cost, cash_cost) = if unlock_all {
+                        if !cat.has_stock_key(rec.key) {
+                            return Ok(Some((
+                                vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                                serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unknown_item_key","item_key":rec.key,"count":count}),
+                            )));
+                        }
+                        (0u64, 0u64)
+                    } else if rec.currency == 1 {
+                        let Some(unit_price) = cat.lucci_price(rec.key) else {
+                            return Ok(Some((
+                                vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                                serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unknown_item_key","item_key":rec.key,"count":count}),
+                            )));
+                        };
+                        (u64::from(unit_price), 0u64)
+                    } else {
+                        let Some(unit_price) = cat.cash_price(rec.key) else {
+                            return Ok(Some((
+                                vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                                serde_json::json!({"event":"native_tls_f4_shop_535_rejected","opcode":opcode,"reason":"unknown_item_key","item_key":rec.key,"count":count}),
+                            )));
+                        };
+                        (0u64, u64::from(unit_price))
                     };
                     let meta = lookup_fxstock_meta(cat, rec.key);
                     let bundle_qty = meta.as_ref().map_or(1, |m| m.bundle_count);
                     let req_mult = rec.quantity.max(1);
-                    let line_cost = u64::from(unit_price);
-                    total_lucci = total_lucci.saturating_add(line_cost);
+                    total_lucci = total_lucci.saturating_add(lucci_cost);
+                    total_cash = total_cash.saturating_add(cash_cost);
                     cart_lines.push(NativeCartLine {
                         item_key: rec.key,
                         bundle_quantity: bundle_qty.max(req_mult),
-                        lucci_cost: line_cost,
+                        lucci_cost,
+                        cash_cost,
                     });
                     line_sys_ids.push((cat.sys_item_id(rec.key), bundle_qty.max(req_mult)));
                 }
             } else {
                 for rec in &parsed_lines {
-                    let line_cost = u64::from(rec.fallback_price);
-                    total_lucci = total_lucci.saturating_add(line_cost);
+                    let (lucci_cost, cash_cost) = if unlock_all {
+                        (0, 0)
+                    } else if rec.currency == 1 {
+                        (u64::from(rec.fallback_price), 0)
+                    } else {
+                        (0, u64::from(rec.fallback_price))
+                    };
+                    total_lucci = total_lucci.saturating_add(lucci_cost);
+                    total_cash = total_cash.saturating_add(cash_cost);
                     cart_lines.push(NativeCartLine {
                         item_key: rec.key,
                         bundle_quantity: rec.quantity.max(1),
-                        lucci_cost: line_cost,
+                        lucci_cost,
+                        cash_cost,
                     });
                     line_sys_ids.push((None, rec.quantity.max(1)));
                 }
@@ -4854,6 +5556,11 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         }
                         let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
                         replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+                        let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?;
+                        replies.push((
+                            kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
+                            kr_wire::kr00967::cash18(0, rem_cash)?,
+                        ));
                         let multi_ok = ShopBuy229 {
                             result: 60,
                             fields: ShopBuy229Fields::MultipleBuy(true),
@@ -4866,8 +5573,11 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                                 "event": "native_tls_f4_shop_535_replied",
                                 "request_opcode": opcode,
                                 "records": parsed_lines.len(),
+                                "unlock_all": unlock_all,
                                 "lucci_spent": total_lucci,
+                                "cash_spent": total_cash,
                                 "remain_lucci": receipt.profile.lucci,
+                                "remain_cash": receipt.cash_balance,
                                 "result_code": 60,
                                 "count": count,
                             }),
@@ -4879,9 +5589,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             serde_json::json!({
                                 "event": "native_tls_f4_shop_535_rejected",
                                 "request_opcode": opcode,
-                                "reason": "insufficient_lucci",
+                                "reason": "insufficient_funds",
                                 "records": parsed_lines.len(),
                                 "total_lucci": total_lucci,
+                                "total_cash": total_cash,
                                 "count": count,
                             }),
                         )));
@@ -4935,10 +5646,22 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"no_catalog"}),
                 )));
             };
-            let Some(price_lucci) = cat.lucci_price(gift.item_key) else {
+            let (lucci_cost, cash_cost) = if unlock_all {
+                if !cat.has_stock_key(gift.item_key) {
+                    return Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                        serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"unknown_item_key","item_key":gift.item_key}),
+                    )));
+                }
+                (0u64, 0u64)
+            } else if let Some(price_lucci) = cat.lucci_price(gift.item_key) {
+                (u64::from(price_lucci), 0u64)
+            } else if let Some(price_cash) = cat.cash_price(gift.item_key) {
+                (0u64, u64::from(price_cash))
+            } else {
                 return Ok(Some((
                     vec![(ShopBuy229::OPCODE, reject_229(1)?)],
-                    serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"non_lucci_or_unknown","item_key":gift.item_key}),
+                    serde_json::json!({"event":"native_tls_f4_gift_524_rejected","reason":"unknown_item_key","item_key":gift.item_key}),
                 )));
             };
             let meta = lookup_fxstock_meta(cat, gift.item_key);
@@ -4959,7 +5682,8 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     &recipient_utf8,
                     gift.item_key,
                     bundle_qty,
-                    u64::from(price_lucci),
+                    lucci_cost,
+                    cash_cost,
                     gift.message,
                     &idem,
                 )
@@ -4970,6 +5694,11 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     sender_replies.push((ShopBuy229::OPCODE, ok_229_item(gift.item_key, false)?));
                     let rem = kr_wire::kr00967::wire_lucci_u32(receipt.sender_profile.lucci)?;
                     sender_replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
+                    let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.sender_cash_balance)?;
+                    sender_replies.push((
+                        kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
+                        kr_wire::kr00967::cash18(0, rem_cash)?,
+                    ));
 
                     if sys_item_id != 0 {
                         let mut push_packets = Vec::new();
@@ -5072,30 +5801,66 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             {
                 Ok(NativeCouponOutcome::Redeemed(receipt)) => {
                     let mut replies = Vec::new();
+                    let cat_opt = resources.shop_ssi1_catalog.as_deref();
+                    let mut granted_pet = false;
                     for item in &receipt.items {
-                        if item.was_new {
-                            replies.push((
-                                Inventory313::OPCODE,
-                                encode_inventory_313_body(
-                                    0,
-                                    item.sys_item_id,
-                                    item.granted_quantity,
-                                )?,
-                            ));
+                        let resolved_sys_id = if item.sys_item_id != 0 {
+                            item.sys_item_id
+                        } else if item.shop_item_key != 0 {
+                            cat_opt
+                                .and_then(|c| c.sys_item_id(item.shop_item_key))
+                                .unwrap_or(0)
+                        } else if let Some(char_idx) = item
+                            .sku_id
+                            .strip_prefix("character.")
+                            .and_then(|s| s.parse::<u32>().ok())
+                        {
+                            cat_opt
+                                .and_then(|c| {
+                                    c.bomber_unlock_sys_ids()
+                                        .get(char_idx.saturating_sub(2) as usize)
+                                        .copied()
+                                })
+                                .unwrap_or(0)
                         } else {
-                            replies.push((
-                                Inventory314::OPCODE,
-                                encode_inventory_314_body(
-                                    0,
-                                    item.sys_item_id,
-                                    item.granted_quantity,
-                                )?,
-                            ));
+                            item.sku_id
+                                .strip_prefix("kr-sysitem-")
+                                .and_then(|s| s.parse::<u32>().ok())
+                                .unwrap_or(0)
+                        };
+                        if (600_001..=600_094).contains(&resolved_sys_id) {
+                            granted_pet = true;
+                        }
+                        if resolved_sys_id != 0 {
+                            if item.was_new {
+                                replies.push((
+                                    Inventory313::OPCODE,
+                                    encode_inventory_313_body(
+                                        0,
+                                        resolved_sys_id,
+                                        item.granted_quantity,
+                                    )?,
+                                ));
+                            } else {
+                                replies.push((
+                                    Inventory314::OPCODE,
+                                    encode_inventory_314_body(
+                                        0,
+                                        resolved_sys_id,
+                                        item.granted_quantity,
+                                    )?,
+                                ));
+                            }
                         }
                     }
                     let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
                     replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
-                    if receipt.items.iter().any(|i| i.sys_item_id == 600_001) {
+                    let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?;
+                    replies.push((
+                        kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
+                        kr_wire::kr00967::cash18(0, rem_cash)?,
+                    ));
+                    if granted_pet {
                         replies.extend(build_mypage_pet_sync_packets(owner, resources).await?);
                     }
                     let reward_pairs: Vec<(u32, u32)> = receipt
@@ -5105,13 +5870,9 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             let candidate = if i.shop_item_key != 0 {
                                 Some(i.shop_item_key)
                             } else {
-                                resources
-                                    .shop_ssi1_catalog
-                                    .as_deref()
-                                    .and_then(|c| c.item_key_for_sys_item_id(i.sys_item_id))
+                                cat_opt.and_then(|c| c.item_key_for_sys_item_id(i.sys_item_id))
                             };
-                            let shop_key = match (candidate, resources.shop_ssi1_catalog.as_deref())
-                            {
+                            let shop_key = match (candidate, cat_opt) {
                                 (Some(k), Some(c)) => c
                                     .sys_item_id(k)
                                     .is_some()
@@ -5137,8 +5898,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             "event": "native_tls_f4_coupon_redeemed",
                             "opcode": opcode,
                             "lucci_granted": receipt.lucci_granted,
+                            "cash_granted": receipt.cash_granted,
                             "items": receipt.items.len(),
                             "remain_lucci": receipt.profile.lucci,
+                            "remain_cash": receipt.cash_balance,
                         }),
                     )))
                 }
@@ -5187,11 +5950,12 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"no_service"}),
                 )));
             };
-            let resolved_meta = resources
+            let resolved_metas = resources
                 .shop_ssi1_catalog
                 .as_deref()
-                .and_then(|cat| lookup_lucci_fxstock_meta_by_key_or_sys_id(cat, req.shop_item_key));
-            let Some(meta) = resolved_meta else {
+                .map(|cat| lookup_all_lucci_fxstock_metas_by_key_or_sys_id(cat, req.shop_item_key))
+                .unwrap_or_default();
+            let Some(first_meta) = resolved_metas.first().cloned() else {
                 return Ok(Some((
                     vec![(
                         ShopSellResult245::OPCODE,
@@ -5200,36 +5964,47 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"not_lucci_resellable","key":req.shop_item_key}),
                 )));
             };
-            if meta.currency != 1 || matches!(meta.item_type, 13 | 39 | 75 | 76) {
+            if first_meta.currency != 1 || matches!(first_meta.item_type, 13 | 39 | 75 | 76) {
                 return Ok(Some((
                     vec![(
                         ShopSellResult245::OPCODE,
                         ShopSellResult245::error(0, 4).encode()?,
                     )],
-                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"forbidden_category","cat":meta.item_type}),
+                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"forbidden_category","cat":first_meta.item_type}),
                 )));
             }
-            let refund = meta.price / 2;
-            let idem = format!(
-                "sell529-c{}-k{}-u{}-n{}-t{}",
-                owner.connection(),
-                meta.key,
-                req.slot_or_uid,
-                count,
-                unix_secs
-            );
-            match service
-                .sell_native_lucci_item(player_id, meta.key, u64::from(refund), unlock_all, &idem)
-                .await
-            {
-                Ok(receipt) => {
+            let mut sold_ok = None;
+            for cand_meta in &resolved_metas {
+                if cand_meta.currency != 1 || matches!(cand_meta.item_type, 13 | 39 | 75 | 76) {
+                    continue;
+                }
+                let refund = cand_meta.price / 2;
+                let idem = format!(
+                    "sell529-c{}-k{}-u{}-n{}-t{}",
+                    owner.connection(),
+                    cand_meta.key,
+                    req.slot_or_uid,
+                    count,
+                    unix_secs
+                );
+                if let Ok(receipt) = service
+                    .sell_native_lucci_item(
+                        player_id,
+                        cand_meta.key,
+                        u64::from(refund),
+                        unlock_all,
+                        &idem,
+                    )
+                    .await
+                {
+                    sold_ok = Some((cand_meta.clone(), receipt));
+                    break;
+                }
+            }
+            match sold_ok {
+                Some((meta, receipt)) => {
                     let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
                     let replies = vec![
-                        (
-                            Inventory316::OPCODE,
-                            encode_inventory_316_body(0, meta.item_id, 1)?,
-                        ),
-                        (135, kr_wire::kr00967::lucci135(0, rem)?),
                         (
                             ShopSellResult245::OPCODE,
                             ShopSellResult245::ok(
@@ -5240,6 +6015,11 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             )
                             .encode()?,
                         ),
+                        (
+                            Inventory316::OPCODE,
+                            encode_inventory_316_body(0, meta.item_id, 1)?,
+                        ),
+                        (135, kr_wire::kr00967::lucci135(0, rem)?),
                     ];
                     Ok(Some((
                         replies,
@@ -5252,12 +6032,12 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         }),
                     )))
                 }
-                Err(_) => Ok(Some((
+                None => Ok(Some((
                     vec![(
                         ShopSellResult245::OPCODE,
                         ShopSellResult245::error(0, 4).encode()?,
                     )],
-                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"not_owned","item_key":meta.key}),
+                    serde_json::json!({"event":"native_tls_f4_sell_529_rejected","reason":"not_owned","item_key":first_meta.key}),
                 ))),
             }
         }
@@ -5399,10 +6179,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             )))
         }
         584 => {
+            // `0x132D020` (`CPetWnd::RefreshEquippedPet`) sends `C->S 584` (`0x248`) when
+            // `CAvatarEquip` Slot 3 holds an equipped Pet whose `PetInfo` is not yet cached
+            // in `CPetMan`. Sync `PetList226` + `Pet428Projection` without clearing `equipped`.
             let local_idx = PetBag584::decode(body).map_or(0, |p| p.group.min(1));
-            if let Some(service) = resources.account_service.as_ref() {
-                let _ = service.unequip_player_pet_584(player_id).await;
-            }
             let mut replies = Vec::new();
             if let Some((inv224, _)) = build_f4_inventory_224_payload(player_id, resources).await? {
                 replies.push((Inventory224::OPCODE, inv224));
@@ -5421,7 +6201,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             }
             Ok(Some((
                 replies,
-                serde_json::json!({"event":"native_tls_f4_pet_584_unequipped","local_idx":local_idx}),
+                serde_json::json!({"event":"native_tls_f4_pet_584_synced","local_idx":local_idx}),
             )))
         }
         223 => {
@@ -5468,8 +6248,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 &wire_name,
             )
             .await?;
+            let mut replies = build_mypage_title_sync_packets(owner, resources).await?;
+            replies.push((MYPAGE_USER_INFO_S2C_OPCODE, info70));
             Ok(Some((
-                vec![(MYPAGE_USER_INFO_S2C_OPCODE, info70)],
+                replies,
                 serde_json::json!({"event":"native_tls_f4_title_593_persisted","w1":req.a,"w2":req.b}),
             )))
         }

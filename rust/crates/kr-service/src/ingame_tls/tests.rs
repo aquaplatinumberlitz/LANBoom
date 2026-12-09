@@ -1264,6 +1264,7 @@ fn resources(client: Client) -> Arc<Resources> {
         live_sessions: Arc::default(),
         live_registration: Mutex::new(None),
         full_game: None,
+        unlock_all_state: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         bot_manager: None,
         config: Config {
             friends_guest_only: false,

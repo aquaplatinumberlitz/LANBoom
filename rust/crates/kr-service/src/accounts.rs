@@ -48,7 +48,9 @@ const MIGRATION_SOCIAL_COUPLE_GUILD_EXT: &str =
     include_str!("../migrations/0011_social_couple_guild_ext.sql");
 const MIGRATION_DEEP_F4_PROFILE_EXT: &str =
     include_str!("../migrations/0012_deep_f4_profile_ext.sql");
-const SCRIPTS: [&str; 12] = [
+const MIGRATION_ADMIN_CASH_VOUCHERS_UNLOCK: &str =
+    include_str!("../migrations/0013_admin_cash_vouchers_unlock.sql");
+const SCRIPTS: [&str; 13] = [
     MIGRATION,
     MIGRATION_IDLE,
     MIGRATION_MATCHES,
@@ -61,6 +63,7 @@ const SCRIPTS: [&str; 12] = [
     MIGRATION_GM_ACCOUNTS,
     MIGRATION_SOCIAL_COUPLE_GUILD_EXT,
     MIGRATION_DEEP_F4_PROFILE_EXT,
+    MIGRATION_ADMIN_CASH_VOUCHERS_UNLOCK,
 ];
 pub const SCHEMA_VERSION: i32 = SCRIPTS.len() as i32;
 const APPLICATION_ID: i32 = 0x4b524143;
@@ -434,6 +437,9 @@ impl Store {
         if version >= 7 {
             // F4: every profile EXP/Lucci balance must equal its append-only ledger.
             Self::validate_economy(db)?;
+        }
+        if version >= 13 {
+            Self::validate_cash_economy(db)?;
         }
         Ok((version, expected))
     }
