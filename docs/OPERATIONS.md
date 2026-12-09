@@ -388,7 +388,7 @@ Kết quả gồm schema, `default_enabled`, hệ thống bị loại trừ, th�
 Khi dựng gói, `tools/player_package.py` lấy ảnh từ `local/assets/launcher/launch.png` theo mặc định.
 Dùng `--launcher-art ĐƯỜNG_DẪN` để chỉ định ảnh khác. Khi có ảnh nguồn, máy dựng gói cần Python Pillow
 (CI dùng `Pillow==13.0.0`).
-Tool giữ tỉ lệ khi thu ảnh vào khung 960×720, ghi JPEG chất lượng 92 vào `payload/launcher/backdrop.jpg`,
+Tool giữ tỉ lệ khi thu ảnh vào khung 1920×1080 (đủ nét cho cửa sổ 1100×820 ở màn hình scale 125%), ghi JPEG chất lượng 92 vào `payload/launcher/backdrop.jpg`,
 và pin kích thước byte cùng SHA-256 vào trường `launcher_art` của `manifest.json`.
 Khi phân phối gói có ảnh, dùng launcher dựng cùng phiên bản và giữ tệp JPEG tại vị trí trong payload.
 Ảnh nguồn và JPEG xuất ra đều ở `local/` trên máy dựng gói.
