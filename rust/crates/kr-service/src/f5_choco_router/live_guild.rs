@@ -68,7 +68,7 @@ impl GuildSessions {
             }
             Cmd::Create(req) => {
                 local_name_or_empty(actor, &req.local_name)?;
-                let result = self.create(store, id, req, now)?;
+                let result = self.create(store, actor, req, now)?;
                 Ok(vec![C4Delivery::packet(
                     id,
                     w::GuildCreateResult::OPCODE,
@@ -227,7 +227,7 @@ impl GuildSessions {
                     .iter()
                     .skip(offset as usize)
                     .take(req.page_size as usize)
-                    .map(member_detail_row)
+                    .map(member_view_row)
                     .collect();
                 Ok(vec![C4Delivery::packet(
                     id,
@@ -264,7 +264,7 @@ impl GuildSessions {
                     .member_details
                     .iter()
                     .filter(|d| d.display_name.to_lowercase().contains(&query))
-                    .map(member_detail_row)
+                    .map(member_view_row)
                     .collect();
                 Ok(vec![C4Delivery::packet(
                     id,
@@ -623,7 +623,10 @@ impl GuildSessions {
             Cmd::UpdateSettings(req) => {
                 let guild_id = resolve_own_guild_id(store, id, req.guild_key, now)?;
                 let safe_intro = if req.introduction.len() <= 600
-                    && !req.introduction.chars().any(char::is_control)
+                    && !req
+                        .introduction
+                        .chars()
+                        .any(|c| c.is_control() && c != '\n' && c != '\r')
                 {
                     clamp_utf8_box_text(&req.introduction, 215, 4, 160, false)
                 } else {
@@ -795,18 +798,6 @@ impl GuildSessions {
             }
             Cmd::Quit(req) => {
                 local_name_or_empty(actor, &req.local_name)?;
-                store.leave_guild_self_service(id, i64::from(req.guild_key), now)?;
-                self.disconnect(id);
-                Ok(vec![
-                    C4Delivery::packet(
-                        id,
-                        w::GuildQuitResult::OPCODE,
-                        w::GuildQuitResult { ok: 1 }.encode()?,
-                    ),
-                    self.overview(id, None)?,
-                ])
-            }
-            Cmd::EntryOrQuit632(req) => {
                 let guild_id = resolve_own_guild_id(store, id, req.guild_key, now)?;
                 let view = store
                     .social_guild_view(id, Some(guild_id), now)?
@@ -825,6 +816,18 @@ impl GuildSessions {
                     ),
                     self.overview(id, None)?,
                 ])
+            }
+            Cmd::EntryOrQuit632(req) => {
+                // `C->S 632` (`0x10C85FE` in `CGuildJoinAdminWnd::Init`) queries total pending
+                // guild applicants (`S->C 477` -> `0x10D8664 -> 0x10C84C0`, `u32 total_applicants`)
+                // every time a Guild Master opens `TRANG CÁ NHÂN`.
+                let guild_id = resolve_own_guild_id(store, id, req.guild_key, now)?;
+                let count = store
+                    .social_guild_list_applicants(id, guild_id, 0, 500, now)?
+                    .len() as u32;
+                let body = kr_wire::write_uint(u64::from(count), kr_wire::Width::U32)
+                    .map_err(std::io::Error::other)?;
+                Ok(vec![C4Delivery::packet(id, 477, body)])
             }
             Cmd::Cancel(req) => {
                 local_name_or_empty(actor, &req.local_name)?;
@@ -973,17 +976,24 @@ impl GuildSessions {
     fn create(
         &mut self,
         store: &mut Store,
-        player: i64,
+        actor: &Player,
         req: w::GuildCreate,
         now: i64,
     ) -> C4Result<w::GuildCreateResult> {
+        let player = actor.player_id;
         let Ok(minimum_level) = u16::try_from(req.minimum_level) else {
             return Ok(w::GuildCreateResult::Failed);
         };
-        if !req.reserved_empty.is_empty()
+        // `CGuildMakeDlg::OnOK` (`0x10C52D0..0x10C54AD`) serializes `CUserMan::GetLocalPlayerName`
+        // (`master_name`) into field 4 (`reserved_empty`), while synthetic wire tests pass `""`.
+        if (!req.reserved_empty.is_empty()
+            && !actor.display_name.eq_ignore_ascii_case(&req.reserved_empty))
             || req.password.len() > 128
             || req.introduction.len() > 600
-            || req.introduction.chars().any(char::is_control)
+            || req
+                .introduction
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\r')
         {
             return Ok(w::GuildCreateResult::Failed);
         }
@@ -1101,20 +1111,18 @@ fn wire_key(id: i64) -> C4Result<u32> {
     u32::try_from(id).map_err(|_| C4Error::InvalidTransition)
 }
 
-fn resolve_own_guild_id(store: &mut Store, player: i64, key: u32, now: i64) -> C4Result<i64> {
+fn resolve_own_guild_id(store: &mut Store, player: i64, _key: u32, now: i64) -> C4Result<i64> {
+    // `CGuildWnd::Init` (`0x10D821A`) seeds sub-tab guild keys from `CUserMan::GetLocalPlayerGuildKey`,
+    // which can carry a cached/uninitialized value before relogin; always project the actor's own guild.
     let view = store
         .social_guild_view(player, None, now)?
         .ok_or(C4Error::InvalidTransition)?;
-    if key != 0 && view.guild.id != i64::from(key) {
-        return Err(C4Error::InvalidTransition);
-    }
     Ok(view.guild.id)
 }
 
-fn own_guild(store: &mut Store, player: i64, key: u32, now: i64) -> C4Result<SocialGuildView> {
+fn own_guild(store: &mut Store, player: i64, _key: u32, now: i64) -> C4Result<SocialGuildView> {
     store
         .social_guild_view(player, None, now)?
-        .filter(|view| key == 0 || view.guild.id == i64::from(key))
         .ok_or(C4Error::InvalidTransition)
 }
 
@@ -1131,6 +1139,21 @@ fn directory_row(entry: SocialGuildDirectoryEntry) -> C4Result<w::GuildDirectory
         minimum_level: entry.min_level,
         member_capacity: GUILD_MEMBER_CAP as u16,
     })
+}
+
+/// `S->C 464` (`0x10D5B80` / `0x10D54CF`) and `S->C 460` (`0x10D5DB0`):
+/// `permission` (`+0x18`) is the role index (`0`=NormalUser, `1`=Operator, `2`=SubMaster, `3`=Master),
+/// `aux_flag` (`+0x38`) selects bright active font when non-zero, and `last_connection_text` (`+0x3C`)
+/// renders in the `Truy cập` column.
+fn member_view_row(detail: &SocialGuildMemberDetail) -> w::GuildMemberRow {
+    w::GuildMemberRow {
+        name: detail.display_name.clone(),
+        permission: u32::from(detail.wire_role),
+        aux_text: detail.join_date_text.clone(),
+        guild_points: 0,
+        aux_flag: 1,
+        last_connection_text: detail.join_date_text.clone(),
+    }
 }
 
 fn member_detail_row(detail: &SocialGuildMemberDetail) -> w::GuildMemberRow {

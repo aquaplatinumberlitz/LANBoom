@@ -548,6 +548,7 @@ fn native_failure(
         "native account owner stale" => "account_owner_stale",
         "native account roster mismatch" => "account_roster_mismatch",
         "native owner denied" => "account_authority",
+        "native login denied" => "login_denied",
         "native chat rate bound" => "chat_rate_bound",
         "native session ended" => "account_session_ended",
         "native lobby owner retired" | "native room channel retired" => "retired_membership",
@@ -1268,6 +1269,9 @@ async fn stream(
                     | live_fullgame::Family::Megaphone => {
                         lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
                     }
+                    live_fullgame::Family::Guild if matches!(opcode, 53 | 763) => {
+                        lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
+                    }
                     _ => lane.in_lobby() && !room.in_room(),
                 };
                 if !allowed {
@@ -1700,14 +1704,38 @@ async fn stream(
                         .await?;
                         continue;
                     }
-                    let payload = minimal_f4_mypage69_payload()?;
-                    // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
-                    driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
-                    let _ = resources.events.try_send(serde_json::json!({
-                        "event": "native_tls_f4_mypage_69_emitted",
-                        "bytes": payload.len(),
-                        "count": f4_mypage_69_count,
-                    }));
+                    if resources.enable_b4_live_probe && !room.in_room() {
+                        let lobby_users = {
+                            let mut lobby = resources.lobby.lock().await;
+                            match lobby.as_mut() {
+                                Some(lobby_ref) => lobby_ref.lobby_users().unwrap_or_default(),
+                                None => Vec::new(),
+                            }
+                        };
+                        let refreshed = emit_b4_lobby_user_list_69(
+                            driver,
+                            &mut lane,
+                            &mut send,
+                            &resources,
+                            &lobby_users,
+                        )
+                        .await?;
+                        room.set_last_lobby_users(refreshed);
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_mypage_69_emitted",
+                            "bytes": 0,
+                            "count": f4_mypage_69_count,
+                        }));
+                    } else {
+                        let payload = minimal_f4_mypage69_payload()?;
+                        // p352 proved S->C 69 feeds 0xD2F670 and does not by itself open CMyPageDialog.
+                        driver.lobby_reply(&mut lane, &mut send, 69, &payload).await?;
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f4_mypage_69_emitted",
+                            "bytes": payload.len(),
+                            "count": f4_mypage_69_count,
+                        }));
+                    }
                     if resources.allow_f4_shop_521_746 {
                         maybe_emit_f4_sys_item_51(
                             driver,
@@ -2780,9 +2808,9 @@ async fn connection_with_full_game(
                 if connection.close_reason().as_ref().is_some_and(peer_closed_normally) {
                     return Ok(());
                 }
-                if let Some(driver)=owner.as_mut(){
+                if let Some(driver)=owner.as_mut() && driver.has_roster(){
+                    unauthenticated.take();
                     driver.inspect().await?;
-                    if driver.has_roster(){unauthenticated.take();}
                 }
                 if resources.lobby.lock().await.as_ref().is_some_and(|lobby|!lobby.current()){
                     return Err(io::Error::other("native lobby owner retired"));
@@ -3003,7 +3031,9 @@ pub(crate) async fn serve(
         .accounts
         .as_ref()
         .is_some_and(|a| a.player_full_game_mode)
-        && config.bind.ip().is_loopback()
+        && (config.bind.ip().is_loopback()
+            || config.bind.ip().is_private()
+            || std::env::var_os("KR_ENABLE_WDA_HTTP").as_deref() == Some(std::ffi::OsStr::new("1")))
         && std::env::var_os("KR_ENABLE_WDA_HTTP").as_deref() != Some(std::ffi::OsStr::new("0"))
         && hello.len() == 15
         && hello[0] == 0x69

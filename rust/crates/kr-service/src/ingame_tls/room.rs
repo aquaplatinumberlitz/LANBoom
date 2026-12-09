@@ -456,6 +456,18 @@ impl State {
         }
         let count = self.sessions.len();
         if opcode == 18 && resources.patched_chat {
+            if let Some(fg) = resources.full_game.as_ref()
+                && crate::f5_choco_bridge::F5ChocoBridge::is_social_chat_body18(input.body())
+            {
+                driver.inspect().await?;
+                if let Some(owner) = driver.authorities().first().cloned()
+                    && fg
+                        .try_execute_social_chat_command(owner, input.body(), resources)
+                        .await?
+                {
+                    return Ok(true);
+                }
+            }
             if let Some(gm_text) = super::gm::try_decode_gm_command(input.body())? {
                 driver.inspect().await?;
                 let owner = driver
@@ -541,7 +553,7 @@ impl State {
                         .authorize_activity()
                         .await
                         .map_err(Driver::authority_error)?;
-                    session.room_chat(input.body())?;
+                    session.room_chat_with_mode(input.body(), resources.player_full_game_mode)?;
                 }
             }
             self.last_chat = Some(Instant::now());
@@ -941,6 +953,11 @@ impl State {
                     .await
                     .map_err(|error| room_poll_failure(error, "authority", None))?;
                 if !session.valid(&batch) {
+                    if resources.player_full_game_mode
+                        && matches!(batch.guard, room_io::Guard::RoomChat { .. })
+                    {
+                        break;
+                    }
                     return Err(room_poll_failure(
                         io::Error::other("native room batch retired"),
                         "membership",

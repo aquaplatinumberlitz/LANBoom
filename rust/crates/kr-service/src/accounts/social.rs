@@ -1557,7 +1557,9 @@ impl Store {
             || introduction.len() > 600
             || min_level > 999
             || password.chars().any(char::is_control)
-            || introduction.chars().any(char::is_control)
+            || introduction
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\r')
         {
             return Err(Error::InvalidInput);
         }
@@ -1699,7 +1701,9 @@ impl Store {
             || introduction.len() > 600
             || min_level > 999
             || password.chars().any(char::is_control)
-            || introduction.chars().any(char::is_control)
+            || introduction
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\r')
         {
             return Err(Error::InvalidInput);
         }
@@ -2750,4 +2754,126 @@ fn read_couple_view(tx: &Connection, player: i64, now: i64) -> Result<Option<Soc
         couple_days: elapsed_days,
         anniversary_ymd,
     }))
+}
+
+pub const SOCIAL_NOTE_ITEM_KEY: i64 = 999_001;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocialNoteRow {
+    pub id: i64,
+    pub sender_id: i64,
+    pub sender_name: String,
+    pub recipient_id: i64,
+    pub message: String,
+    pub unread: bool,
+    pub created_at: i64,
+}
+
+impl Store {
+    pub fn social_send_note(
+        &mut self,
+        sender: i64,
+        recipient: i64,
+        message: &str,
+        now: i64,
+    ) -> Result<i64> {
+        distinct_players(sender, recipient)?;
+        let trimmed = message.trim();
+        if trimmed.is_empty() || trimmed.len() > 240 || trimmed.chars().any(char::is_control) {
+            return Err(Error::InvalidInput);
+        }
+        self.at(now, |tx| {
+            active_player(tx, sender, now)?;
+            active_player(tx, recipient, now)?;
+            if blocked(tx, sender, recipient)? {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO player_gifts(sender_player_id,recipient_player_id,shop_item_key,quantity,memo,unread,created_at)
+                 VALUES(?1,?2,?3,1,?4,1,?5)",
+                params![sender, recipient, SOCIAL_NOTE_ITEM_KEY, trimmed.as_bytes(), now],
+            )?;
+            Ok(tx.last_insert_rowid())
+        })
+    }
+
+    pub fn social_list_notes(&mut self, recipient: i64, now: i64) -> Result<Vec<SocialNoteRow>> {
+        self.at(now, |tx| {
+            active_player(tx, recipient, now)?;
+            let mut stmt = tx.prepare(
+                "SELECT g.id,g.sender_player_id,p.display_name,g.recipient_player_id,g.memo,g.unread,g.created_at
+                 FROM player_gifts g JOIN players p ON p.id=g.sender_player_id
+                 WHERE g.recipient_player_id=?1 AND g.shop_item_key=?2
+                 ORDER BY g.id DESC LIMIT 30",
+            )?;
+            let rows = stmt
+                .query_map(params![recipient, SOCIAL_NOTE_ITEM_KEY], |r| {
+                    let raw: Vec<u8> = r.get(4)?;
+                    Ok(SocialNoteRow {
+                        id: r.get(0)?,
+                        sender_id: r.get(1)?,
+                        sender_name: r.get(2)?,
+                        recipient_id: r.get(3)?,
+                        message: String::from_utf8_lossy(&raw).into_owned(),
+                        unread: r.get::<_, i64>(5)? != 0,
+                        created_at: r.get(6)?,
+                    })
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn social_read_note(
+        &mut self,
+        recipient: i64,
+        note_id: Option<i64>,
+        now: i64,
+    ) -> Result<Option<SocialNoteRow>> {
+        self.at(now, |tx| {
+            active_player(tx, recipient, now)?;
+            let target_id: Option<i64> = match note_id {
+                Some(id) => Some(id),
+                None => tx
+                    .query_row(
+                        "SELECT id FROM player_gifts
+                         WHERE recipient_player_id=?1 AND shop_item_key=?2
+                         ORDER BY unread DESC, id DESC LIMIT 1",
+                        params![recipient, SOCIAL_NOTE_ITEM_KEY],
+                        |r| r.get(0),
+                    )
+                    .optional()?,
+            };
+            let Some(id) = target_id else {
+                return Ok(None);
+            };
+            let row = tx
+                .query_row(
+                    "SELECT g.id,g.sender_player_id,p.display_name,g.recipient_player_id,g.memo,g.unread,g.created_at
+                     FROM player_gifts g JOIN players p ON p.id=g.sender_player_id
+                     WHERE g.id=?1 AND g.recipient_player_id=?2 AND g.shop_item_key=?3",
+                    params![id, recipient, SOCIAL_NOTE_ITEM_KEY],
+                    |r| {
+                        let raw: Vec<u8> = r.get(4)?;
+                        Ok(SocialNoteRow {
+                            id: r.get(0)?,
+                            sender_id: r.get(1)?,
+                            sender_name: r.get(2)?,
+                            recipient_id: r.get(3)?,
+                            message: String::from_utf8_lossy(&raw).into_owned(),
+                            unread: false,
+                            created_at: r.get(6)?,
+                        })
+                    },
+                )
+                .optional()?;
+            if row.is_some() {
+                tx.execute(
+                    "UPDATE player_gifts SET unread=0 WHERE id=?1 AND recipient_player_id=?2 AND shop_item_key=?3",
+                    params![id, recipient, SOCIAL_NOTE_ITEM_KEY],
+                )?;
+            }
+            Ok(row)
+        })
+    }
 }

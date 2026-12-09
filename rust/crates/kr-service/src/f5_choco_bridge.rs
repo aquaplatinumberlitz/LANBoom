@@ -932,8 +932,8 @@ impl F5ChocoBridge {
         Ok(packet)
     }
 
-    /// Consume the matching echo once. Plain style-0 lines are this local
-    /// service's display policy; the RE does not establish a guild delivery ACK.
+    /// Consume the matching echo once, OR dispatch direct client Guild Chat
+    /// (`C->S 763` `mode=200` `subtype=1`: `(str message, u32 client_guild_key)`).
     pub fn dispatch_guild_chat_object(
         &mut self,
         store: &mut Store,
@@ -945,6 +945,14 @@ impl F5ChocoBridge {
     ) -> C4Result<Vec<C4Delivery>> {
         if !self.policy.guild_chat {
             return Err(C4Error::Disabled);
+        }
+        if mode == wire::OBJECT_PACKET_MODE && subtype == 1 {
+            if body.len() < 7 {
+                return Err(C4Error::InvalidTransition);
+            }
+            let message = wire::room_chat18(&body[..body.len() - 4])
+                .map_err(|_| C4Error::InvalidTransition)?;
+            return self.broadcast_live_guild_chat(store, session, &message, now);
         }
         let actor = self.actor(store, session, now, false)?;
         let dir = GuildChatObjectDirection::FromClient;
@@ -991,6 +999,410 @@ impl F5ChocoBridge {
                 )
             })
             .collect())
+    }
+
+    /// Classic Guild Chat (`C->S 53` / `0x35`, `0xD4B84A`: `(u32 client_guild_key, str message)`),
+    /// emitted by `CChatWnd` when `<Hội>` (`mode=2`) is selected and `CCHOCOMan::IsEnabled` is `0`.
+    pub fn dispatch_classic_guild_chat_53(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        body: &[u8],
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        if !self.policy.guild_chat {
+            return Err(C4Error::Disabled);
+        }
+        if body.len() < 7 {
+            return Err(C4Error::InvalidTransition);
+        }
+        let message = wire::room_chat18(&body[4..]).map_err(|_| C4Error::InvalidTransition)?;
+        self.broadcast_live_guild_chat(store, session, &message, now)
+    }
+
+    fn broadcast_live_guild_chat(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        message: &str,
+        now: i64,
+    ) -> C4Result<Vec<C4Delivery>> {
+        let actor = self.actor(store, session, now, false)?;
+        let trimmed = message.trim();
+        if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+            return Ok(Vec::new());
+        }
+        let Some((guild, members)) = store.guild_for_player(actor.player_id, now)? else {
+            let err_line = wire::room_chat28_literal("[Hội] Bạn hiện chưa tham gia Bang Hội nào.")?;
+            return Ok(vec![C4Delivery::packet(
+                actor.player_id,
+                wire::PlazaChatLine::OPCODE,
+                err_line,
+            )]);
+        };
+        // Native `S->C 420` (`CChatMgr::OnGuildChat` at `0x00D40340`):
+        // `(u32 guild_key, str "[Hội] <Sender> : <Message>", u8 is_master_gold, u8 0, u8 0)`
+        // renders in gold (`is_master=1`) / purple (`is_master=0`) in both `Tất cả` and `Hội` tabs.
+        let guild_key = u32::try_from(guild.id).map_err(|_| C4Error::InvalidTransition)?;
+        let encoded_line =
+            wire::text949x::encode(&format!("[Hội] {} : {trimmed}", actor.display_name))
+                .map_err(|_| C4Error::Wire)?;
+        let is_master = u8::from(guild.leader_player_id == actor.player_id);
+        let mut native_guild_chat_420 =
+            kr_wire::write_uint(u64::from(guild_key), kr_wire::Width::U32)
+                .map_err(std::io::Error::other)?;
+        native_guild_chat_420.extend(
+            kr_wire::write_uint(encoded_line.len() as u64, kr_wire::Width::U16)
+                .map_err(std::io::Error::other)?,
+        );
+        native_guild_chat_420.extend(wire::encode_bytes(&encoded_line)?);
+        for flag in [is_master, 0u8, 0u8] {
+            native_guild_chat_420.extend(
+                kr_wire::write_uint(u64::from(flag), kr_wire::Width::U8)
+                    .map_err(std::io::Error::other)?,
+            );
+        }
+        self.router
+            .update_guild_presence(session, Some(guild.id))
+            .map_err(F5BridgeError::from)?;
+        for member in &members {
+            if let Some(state) = self.sessions.get(&member.player_id) {
+                self.router
+                    .update_guild_presence(state.handle, Some(guild.id))
+                    .map_err(F5BridgeError::from)?;
+            }
+        }
+        let F5BridgeReply::ChatRecipients(recipients) = self.dispatch(
+            store,
+            session,
+            F5BridgeCommand::GuildChat { message: trimmed },
+            now,
+        )?
+        else {
+            unreachable!()
+        };
+        Ok(std::iter::once(session)
+            .chain(recipients)
+            .map(|recipient| {
+                C4Delivery::packet(recipient.player_id(), 420, native_guild_chat_420.clone())
+            })
+            .collect())
+    }
+
+    pub fn is_social_chat_body18(body18: &[u8]) -> bool {
+        wire::room_chat18(body18)
+            .map(|t| Self::is_social_chat_text(&t))
+            .unwrap_or(false)
+    }
+
+    pub fn is_social_chat_text(text: &str) -> bool {
+        let trimmed = text.trim();
+        let Some((&lead, tail)) = trimmed.as_bytes().split_first() else {
+            return false;
+        };
+        if !matches!(lead, b'/' | b'!' | b'.') {
+            return false;
+        }
+        for kw in [b"friend".as_slice(), b"note".as_slice(), b"mail".as_slice()] {
+            if tail.len() >= kw.len()
+                && tail[..kw.len()].eq_ignore_ascii_case(kw)
+                && (tail.len() == kw.len() || tail[kw.len()].is_ascii_whitespace())
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn execute_social_chat_command(
+        &mut self,
+        store: &mut Store,
+        session: ChocoChatSession,
+        raw_text: &str,
+        now: i64,
+    ) -> C4Result<(String, Vec<C4Delivery>)> {
+        let actor = self.actor(store, session, now, false)?;
+        let trimmed = raw_text.trim();
+        let (cmd_raw, rest) = match trimmed.find(char::is_whitespace) {
+            Some(idx) => (&trimmed[..idx], trimmed[idx..].trim()),
+            None => (trimmed, ""),
+        };
+        let cmd = cmd_raw
+            .trim_start_matches(['/', '!', '.'])
+            .to_ascii_lowercase();
+        let notice = |player_id: i64, msg: &str| -> C4Result<C4Delivery> {
+            Ok(C4Delivery::packet(
+                player_id,
+                wire::PlazaChatLine::OPCODE,
+                wire::room_chat28_literal(msg)?,
+            ))
+        };
+
+        if cmd == "friend" {
+            let (sub_raw, arg) = match rest.find(char::is_whitespace) {
+                Some(idx) => (&rest[..idx], rest[idx..].trim()),
+                None => (rest, ""),
+            };
+            let sub = sub_raw.to_ascii_lowercase();
+            match sub.as_str() {
+                "add" => {
+                    if arg.is_empty() {
+                        return Ok((
+                            "friend_usage".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Bạn bè] Cú pháp: /friend add <tên>",
+                            )?],
+                        ));
+                    }
+                    let Some(target) = store.social_player_named(arg, now)? else {
+                        return Ok((
+                            "friend_not_found".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Bạn bè] Không tìm thấy người chơi.",
+                            )?],
+                        ));
+                    };
+                    let F5BridgeReply::FriendChanged(changed) = self.dispatch(
+                        store,
+                        session,
+                        F5BridgeCommand::FriendRequest {
+                            target_id: target.player_id,
+                        },
+                        now,
+                    )?
+                    else {
+                        unreachable!()
+                    };
+                    let mut out = vec![notice(
+                        actor.player_id,
+                        &format!(
+                            "[Bạn bè] Đã gửi lời mời kết bạn tới {} (changed={changed}).",
+                            target.display_name
+                        ),
+                    )?];
+                    if self.live_peer(store, target.player_id, now)? {
+                        out.push(notice(
+                            target.player_id,
+                            &format!(
+                                "[Bạn bè] {} đã gửi lời mời kết bạn! Gõ /friend accept {}",
+                                actor.display_name, actor.display_name
+                            ),
+                        )?);
+                    }
+                    Ok(("friend_add".into(), out))
+                }
+                "accept" => {
+                    if arg.is_empty() {
+                        return Ok((
+                            "friend_usage".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Bạn bè] Cú pháp: /friend accept <tên>",
+                            )?],
+                        ));
+                    }
+                    let Some(requester) = store.social_player_named(arg, now)? else {
+                        return Ok((
+                            "friend_not_found".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Bạn bè] Không tìm thấy người chơi.",
+                            )?],
+                        ));
+                    };
+                    let F5BridgeReply::FriendChanged(changed) = self.dispatch(
+                        store,
+                        session,
+                        F5BridgeCommand::FriendAccept {
+                            sender_id: requester.player_id,
+                        },
+                        now,
+                    )?
+                    else {
+                        unreachable!()
+                    };
+                    let req_online = self.live_peer(store, requester.player_id, now)?;
+                    let status_tag = if req_online { "Online" } else { "Offline" };
+                    let mut out = vec![notice(
+                        actor.player_id,
+                        &format!(
+                            "[Bạn bè] Đã kết bạn với {} [{status_tag}] (changed={changed}).",
+                            requester.display_name
+                        ),
+                    )?];
+                    if req_online {
+                        out.push(notice(
+                            requester.player_id,
+                            &format!(
+                                "[Bạn bè] {} đã đồng ý kết bạn! [Online]",
+                                actor.display_name
+                            ),
+                        )?);
+                    }
+                    Ok(("friend_accept".into(), out))
+                }
+                _ => {
+                    let F5BridgeReply::Friends { accepted, pending } =
+                        self.dispatch(store, session, F5BridgeCommand::FriendList, now)?
+                    else {
+                        unreachable!()
+                    };
+                    let list_str = if accepted.is_empty() {
+                        "Trống".to_owned()
+                    } else {
+                        accepted
+                            .iter()
+                            .map(|f| {
+                                format!(
+                                    "{}({})",
+                                    f.player.display_name,
+                                    if f.online { "Online" } else { "Offline" }
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    };
+                    let out = vec![notice(
+                        actor.player_id,
+                        &format!(
+                            "[Bạn bè] Danh sách ({}, chờ={}): {list_str}",
+                            accepted.len(),
+                            pending.len()
+                        ),
+                    )?];
+                    Ok(("friend_list".into(), out))
+                }
+            }
+        } else {
+            let (sub_raw, arg) = match rest.find(char::is_whitespace) {
+                Some(idx) => (&rest[..idx], rest[idx..].trim()),
+                None => (rest, ""),
+            };
+            let sub = sub_raw.to_ascii_lowercase();
+            match sub.as_str() {
+                "send" => {
+                    let (target_name, msg_body) = match arg.find(char::is_whitespace) {
+                        Some(idx) => (&arg[..idx], arg[idx..].trim()),
+                        None => (arg, ""),
+                    };
+                    if target_name.is_empty() || msg_body.is_empty() {
+                        return Ok((
+                            "note_usage".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Tin nhắn] Cú pháp: /note send <tên> <nội dung>",
+                            )?],
+                        ));
+                    }
+                    let Some(target) = store.social_player_named(target_name, now)? else {
+                        return Ok((
+                            "note_not_found".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Tin nhắn] Không tìm thấy người nhận.",
+                            )?],
+                        ));
+                    };
+                    let db_note_id =
+                        store.social_send_note(actor.player_id, target.player_id, msg_body, now)?;
+                    let _ = self.dispatch(
+                        store,
+                        session,
+                        F5BridgeCommand::NoteEnqueue {
+                            recipient_id: target.player_id,
+                            message: msg_body,
+                        },
+                        now,
+                    );
+                    let mut out = vec![notice(
+                        actor.player_id,
+                        &format!(
+                            "[Tin nhắn] Đã gửi lời nhắn #{} tới {}.",
+                            db_note_id, target.display_name
+                        ),
+                    )?];
+                    if self.live_peer(store, target.player_id, now)? {
+                        out.push(notice(
+                            target.player_id,
+                            &format!(
+                                "[Tin nhắn] Lời nhắn mới #{} từ {}: {}",
+                                db_note_id, actor.display_name, msg_body
+                            ),
+                        )?);
+                    }
+                    Ok(("note_send".into(), out))
+                }
+                "read" => {
+                    let wanted_id = if arg.is_empty() {
+                        None
+                    } else {
+                        arg.parse::<i64>().ok()
+                    };
+                    match store.social_read_note(actor.player_id, wanted_id, now)? {
+                        Some(row) => {
+                            if let Ok(uid) = u64::try_from(row.id) {
+                                let _ = self.dispatch(
+                                    store,
+                                    session,
+                                    F5BridgeCommand::NoteRead { note_id: uid },
+                                    now,
+                                );
+                            }
+                            Ok((
+                                "note_read".into(),
+                                vec![notice(
+                                    actor.player_id,
+                                    &format!(
+                                        "[Tin nhắn #{}] Từ {}: {}",
+                                        row.id, row.sender_name, row.message
+                                    ),
+                                )?],
+                            ))
+                        }
+                        None => Ok((
+                            "note_empty".into(),
+                            vec![notice(
+                                actor.player_id,
+                                "[Tin nhắn] Không có lời nhắn nào.",
+                            )?],
+                        )),
+                    }
+                }
+                _ => {
+                    let rows = store.social_list_notes(actor.player_id, now)?;
+                    let unread_cnt = rows.iter().filter(|r| r.unread).count();
+                    let summary = if rows.is_empty() {
+                        "Hộp thư trống".to_owned()
+                    } else {
+                        rows.iter()
+                            .take(3)
+                            .map(|r| {
+                                format!(
+                                    "#{} từ {} ({})",
+                                    r.id,
+                                    r.sender_name,
+                                    if r.unread { "Mới" } else { "Đã đọc" }
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    };
+                    Ok((
+                        "note_list".into(),
+                        vec![notice(
+                            actor.player_id,
+                            &format!(
+                                "[Tin nhắn] Tổng={}, chưa đọc={}: {summary}",
+                                rows.len(),
+                                unread_cnt
+                            ),
+                        )?],
+                    ))
+                }
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -72,7 +72,9 @@ pub(crate) fn is_gm_chat_text(text: &str) -> bool {
         return false;
     }
     let bytes = trimmed.as_bytes();
-    bytes[..3].eq_ignore_ascii_case(b"/gm") && (bytes.len() == 3 || bytes[3].is_ascii_whitespace())
+    matches!(bytes[0], b'/' | b'!' | b'.')
+        && bytes[1..3].eq_ignore_ascii_case(b"gm")
+        && (bytes.len() == 3 || bytes[3].is_ascii_whitespace())
 }
 
 /// Decode `C->S 18` chat payload; returns `Ok(Some(text))` iff it is a `/gm` command.

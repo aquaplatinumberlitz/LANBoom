@@ -510,6 +510,9 @@ impl Driver {
             .lock()
             .map_err(|_| io::Error::other("native owner"))?
             .login;
+        if templates.auto_identity_string {
+            session.enable_full_game_guild_channel();
+        }
         Ok(Self {
             session,
             templates,
@@ -754,33 +757,48 @@ impl Driver {
                     .iter()
                     .map(|(player, _)| format!("Player{}", player.player_id))
                     .collect::<Vec<_>>();
-                let mut reply = self
-                    .templates
-                    .account
-                    .project_local_auth_with_identities_and_nexon_sn(
-                        &roster,
-                        |index| {
-                            if opcode == 1
-                                && let Some(explicit) = self
-                                    .templates
-                                    .room_title_identities
-                                    .get(&rows[index].0.display_name)
-                            {
-                                return Some(explicit.as_bytes());
+                let fg_rows = if self.templates.auto_identity_string {
+                    Some(
+                        self.session
+                            .full_game_auth_rows()
+                            .await
+                            .map_err(Self::authority_error)?,
+                    )
+                } else {
+                    None
+                };
+                let mut reply = self.templates.account.project_local_auth_with_full_game(
+                    &roster,
+                    |index| {
+                        if opcode == 1
+                            && let Some(explicit) = self
+                                .templates
+                                .room_title_identities
+                                .get(&rows[index].0.display_name)
+                        {
+                            return Some(explicit.as_bytes());
+                        }
+                        self.templates
+                            .auto_identity_string
+                            .then(|| fallback_ids[index].as_bytes())
+                    },
+                    |index| {
+                        let player = &rows[index].0;
+                        let sn = u64::try_from(player.account_id)
+                            .ok()
+                            .filter(|&sn| sn > 0)
+                            .unwrap_or_else(|| u64::from(player.wire_id).max(1));
+                        Some(sn)
+                    },
+                    |index| {
+                        fg_rows.as_ref().and_then(|list| list.get(index)).map(|fg| {
+                            kr_wire::kr00967::AuthFullGameProjection {
+                                level: fg.level,
+                                guild: fg.guild.as_ref().map(|(k, n, r)| (*k, n.as_slice(), *r)),
                             }
-                            self.templates
-                                .auto_identity_string
-                                .then(|| fallback_ids[index].as_bytes())
-                        },
-                        |index| {
-                            let player = &rows[index].0;
-                            let sn = u64::try_from(player.account_id)
-                                .ok()
-                                .filter(|&sn| sn > 0)
-                                .unwrap_or_else(|| u64::from(player.wire_id).max(1));
-                            Some(sn)
-                        },
-                    )?;
+                        })
+                    },
+                )?;
                 if self.templates.auto_identity_string && reply.len() >= 19 {
                     // `S->C 4` 19B tail (`0x10FEA5F` -> `0x13B4010`): `tail[3..5]` (`reply[len-16..len-14]`)
                     // is `u16 channel_move_timeout_ms`. Zero causes `CChannelMoveWaitDlg` (`0x572390`)

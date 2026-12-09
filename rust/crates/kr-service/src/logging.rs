@@ -46,7 +46,7 @@ pub(crate) async fn finish(
     let result = if let Some(result) = observed {
         result
     } else {
-        match timeout(Duration::from_secs(3), &mut writer).await {
+        match timeout(Duration::from_secs(15), &mut writer).await {
             Ok(result) => joined(result),
             Err(_) => {
                 writer.abort();
