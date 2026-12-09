@@ -83,6 +83,18 @@ Full walkthroughs and *Host your own server* setup for Windows, Linux and Docker
 
 **System requirements:** Windows 10/11, or x86-64 Linux with Python 3 and X11/XWayland (Wine is bundled).
 
+## Server Admin
+
+**BoomServer** owners manage their server from the 7-tab **GM Admin** page in a browser (Windows: the **GM Admin** button in the BoomServer window; Linux: `boom-server admin-url`) or with `/gm` commands typed in game chat:
+
+- **Rewards:** give Gold (Lucci), XU and any item, character, Pet or outfit to a player.
+- **Vouchers:** create your own Gift Coupon codes (Gold, XU, items, use limit, random code generator); players enter them with **ENTER EVENT COUPON** in the Shop.
+- **Shop Pricing & Sales (LiveOps):** change prices and switch **Gold ↔ XU** currency across 8,165 Shop items, schedule timed `%` discount campaigns, and post Flash Sale items to the **Time Shop** without updating clients.
+- **Unlock All:** toggle live in Web Admin or via `/gm unlockall on|off` (or check **Settings → Unlock All 100% items** on Windows / `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` on Linux) to unlock 100% of items server-wide, as in private rooms, while levels and results are still saved.
+- **Moderation:** grant GM, disable accounts, kick, mute chat, manage guilds; every action is logged.
+
+👉 Full guide: [BoomServer admin guide](docs/player/admin.en.md)
+
 ## FAQ
 
 - **Is it truly 100% free with zero microtransactions?** Yes. LANBoom is an open-source, non-profit community project — no fees, no top-up cards, no real-money items, and zero pay-to-win.
