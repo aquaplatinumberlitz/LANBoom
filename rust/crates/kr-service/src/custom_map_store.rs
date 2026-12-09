@@ -1006,7 +1006,9 @@ impl CustomMapStore {
                 let mut bytes = [0; 4];
                 let result = (|| -> Result<_, CustomMapStoreError> {
                     getrandom::fill(&mut bytes).map_err(io::Error::other)?;
-                    let key = u32::from_le_bytes(bytes);
+                    // `CA.exe` `0x00d7fd5f` (`cmp [ebp+0x8], 0; jge`) checks the wire `map_id`
+                    // as a signed 32-bit int and silently aborts `CHƠI` if bit 31 is set.
+                    let key = u32::from_le_bytes(bytes) & 0x7fff_ffff;
                     let map_id = native_map_id(key);
                     if key == 0 {
                         return Ok(None);

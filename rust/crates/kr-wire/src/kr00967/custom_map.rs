@@ -1978,9 +1978,12 @@ pub fn append_custom_map_table238(
 }
 
 /// Detects `C->S 81` (`CreateRoom` from `CCustomMapListDlg::OnPlay` at
-/// `0x009900F0`, where `title == ""`, `room_mode == 15`, `carrier[51] == 1`, and
+/// `0x009900F0`, where `room_mode == 15` (or `178`), `carrier[51] == 1`, and
 /// `carrier[16..20]` holds `table_index`), returning a normalized `Create81`
-/// body with a non-empty `"CustomMap"` title plus the requested `table_index`.
+/// body with a non-empty `"CustomMap"` title, `room_mode = 0` (Normal PvP so
+/// `S->C 86` opens a multi-player PvP room instead of `S02` Solo Practice and
+/// `waiting_projections` never emits a spurious `S->C 97` after `Map117`), plus
+/// the requested `table_index`.
 pub fn decode_custom_map_create81(mut body: &[u8]) -> io::Result<Option<(Vec<u8>, u32)>> {
     let orig = body;
     let Ok(title) = read_masked_str(&mut body) else {
@@ -2001,7 +2004,7 @@ pub fn decode_custom_map_create81(mut body: &[u8]) -> io::Result<Option<(Vec<u8>
     }
     let table_index =
         crate::read_uint(&body[16..20], crate::Width::U32).map_err(io::Error::other)? as u32;
-    if !title.is_empty() && room_mode != 178 {
+    if !title.is_empty() && room_mode == 0 {
         return Ok(Some((orig.to_vec(), table_index)));
     }
     let out_title = if title.is_empty() {
@@ -2012,8 +2015,8 @@ pub fn decode_custom_map_create81(mut body: &[u8]) -> io::Result<Option<(Vec<u8>
     let mut normalized = Vec::with_capacity(orig.len() + 9);
     write_masked_str(&mut normalized, out_title)?;
     write_masked_str(&mut normalized, &password)?;
-    if room_mode == 178 {
-        normalized.extend(crate::write_uint(15, crate::Width::U32).map_err(io::Error::other)?);
+    if matches!(room_mode, 15 | 178) {
+        normalized.extend(crate::write_uint(0, crate::Width::U32).map_err(io::Error::other)?);
         normalized.extend_from_slice(&body[4..]);
     } else {
         normalized.extend_from_slice(body);

@@ -171,7 +171,11 @@ pub fn player106_state(
     ready: bool,
     chief: bool,
 ) -> io::Result<Vec<u8>> {
-    if !supported_player_body(template) || slot >= 26 || !matches!(team, 0 | 1 | 3 | 5 | 6) {
+    // KR-00967 CReadyStage encodes player106 team in bits 5..9 (0x00d61853: `shr ax, 5; and ax, 0x1f`)
+    // and supports all 8 color swatches (0..=7) plus extended FreeMultiTeam buckets (0..=15).
+    // Previously restricting to `0 | 1 | 3 | 5 | 6` disconnected any player clicking Orange(2),
+    // Cyan(4), or Pink(7) in normal 8-color PvP rooms (DEF-7F-02).
+    if !supported_player_body(template) || slot >= 26 || team > 15 {
         return Err(io::Error::other("unsupported player106 slot/team"));
     }
     let mut body = template.to_vec();
@@ -1594,5 +1598,18 @@ mod tests {
         let list336 =
             encode_map_bookmarks336(&["Forest07".to_string(), "MonGolem01".to_string()]).unwrap();
         assert_eq!(uint(&list336[..4], Width::U32).unwrap(), 2);
+    }
+
+    #[test]
+    fn player106_state_accepts_all_8_color_swatches_and_rejects_out_of_range_team() {
+        let mut tpl = vec![0u8; 200];
+        tpl[1..5].copy_from_slice(&put(1001, Width::U32).unwrap());
+        for team in 0u8..=15 {
+            let encoded = player106_state(&tpl, 1, team, false, false)
+                .unwrap_or_else(|e| panic!("team {team} should be accepted (DEF-7F-02): {e}"));
+            let flags = uint(&encoded[12..16], Width::U32).unwrap();
+            assert_eq!((flags >> 5) & 0x1f, u64::from(team));
+        }
+        assert!(player106_state(&tpl, 1, 16, false, false).is_err());
     }
 }

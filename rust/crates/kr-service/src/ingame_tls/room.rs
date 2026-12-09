@@ -732,7 +732,6 @@ impl State {
                 block_cells: &res.block_cells,
                 broadcast_117: true,
             })?;
-            super::live_fullgame::primary_write(driver, lane, send, &res.load_delivery).await?;
             return Ok(true);
         }
         let observation = if opcode == 92 && resources.persist_character {
