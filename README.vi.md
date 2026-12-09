@@ -26,16 +26,19 @@
 
 <table>
   <tr>
-    <td align="center" valign="top"><strong>Launcher (Phòng riêng &amp; Bot AI)</strong><br><img src="assets/screenshots/launcher-vi.jpg" width="420" alt="Launcher LANBoom ở mục Phòng riêng"></td>
+    <td colspan="2" align="center" valign="top"><strong>Launcher LANBoom (Phòng riêng &amp; Bot AI)</strong><br><img src="assets/screenshots/launcher-vi.jpg" width="852" alt="Launcher LANBoom 16:9 mới với mục Phòng riêng, Bot AI, mã mời ngắn PR/LAN và nút Dán &amp; Vào ngay"></td>
+  </tr>
+  <tr>
     <td align="center" valign="top"><strong>Đăng nhập</strong><br><img src="assets/screenshots/vi-login.jpg" width="420" alt="Màn hình đăng nhập LANBoom bằng tiếng Việt"></td>
-  </tr>
-  <tr>
     <td align="center" valign="top"><strong>Sảnh chờ</strong><br><img src="assets/screenshots/vi-lobby.jpg" width="420" alt="Sảnh chờ tiếng Việt đầy đủ Bắt đầu nhanh, Cao thủ Boom, Danh sách phòng và Nhà sáng tạo"></td>
-    <td align="center" valign="top"><strong>Phòng chơi</strong><br><img src="assets/screenshots/vi-room.jpg" width="420" alt="Phòng chờ tiếng Việt hiển thị hình thu nhỏ bản đồ Forest07 và nút Chọn bản đồ"></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><strong>Siêu thị &amp; Trang trí (Miễn phí)</strong><br><img src="assets/screenshots/vi-shop.jpg" width="420" alt="Siêu thị trong game kèm thú cưng, Cửa hàng thời gian, Chợ Ma Thuật và Boom Pass"></td>
-    <td align="center" valign="top"><strong>Trong trận</strong><br><img src="assets/screenshots/vi-arena.jpg" width="420" alt="Thi đấu đặt bom nước với giao diện tiếng Việt"></td>
+    <td align="center" valign="top"><strong>Phòng chơi (8 người &amp; Bot AI VIP)</strong><br><img src="assets/screenshots/vi-room.jpg" width="420" alt="Phòng chờ 8 người đầy đủ Bot AI VIP, nhân vật ẩn, bản đồ Forest07 và nút Map sáng tạo"></td>
+    <td align="center" valign="top"><strong>Siêu thị &amp; Trang trí (Miễn phí)</strong><br><img src="assets/screenshots/vi-shop.jpg" width="420" alt="Siêu thị trong game kèm Cửa hàng thời gian, Chợ Ma Thuật, Boom Pass và Nhập Event Coupon"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><strong>Trong trận (Hỗ trợ 2P chung máy)</strong><br><img src="assets/screenshots/vi-arena.jpg" width="420" alt="Thi đấu đặt bom nước 2 người chơi chung một bàn phím trên bản đồ Forest07"></td>
+    <td align="center" valign="top"><strong>Map sáng tạo tự vẽ</strong><br><img src="assets/screenshots/vi-custommap.jpg" width="420" alt="Thi đấu trực tiếp trên bản đồ tự thiết kế trong Map sáng tạo"></td>
   </tr>
 </table>
 
