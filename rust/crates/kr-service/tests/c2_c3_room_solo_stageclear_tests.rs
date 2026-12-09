@@ -163,3 +163,39 @@ fn room_options_round_trip_both_forms_and_slot_and_bot_use_distinct_widths() {
     assert_eq!(read_uint(&bot[2..3], Width::U8).unwrap(), 1);
     assert_eq!(read_uint(&bot[5..7], Width::U16).unwrap(), 65535);
 }
+
+#[test]
+fn c2_utilities_accept_random_and_no_item_selectors_empty_title_fallback_and_no_item_channel() {
+    for raw_sel in [2u64, 3] {
+        let mut create = string(b"");
+        create.extend(string(b""));
+        for value in [0, raw_sel, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] {
+            create.extend(scalar(value, Width::U32));
+        }
+        create.extend([0x5a; 4]);
+        let (parsed, decoded_sel) = wire::create81_with_c2_utilities(&create).unwrap();
+        assert_eq!(decoded_sel, raw_sel as u8);
+        assert_eq!(parsed.team_selector, wire::RoomTeamSelector::Free);
+        assert!(parsed.title.is_empty());
+        assert!(wire::create81(&create).is_err());
+    }
+
+    let mut empty_opts = string(b"");
+    empty_opts.extend(string(b""));
+    empty_opts.extend(scalar(2, Width::U8));
+    empty_opts.extend(scalar(12, Width::U8));
+    let decoded = wire::RoomOptions90::decode_allow_empty_title(&empty_opts).unwrap();
+    assert!(decoded.title.is_empty());
+    assert_eq!(decoded.options, Some((2, 12)));
+    assert!(wire::RoomOptions90::decode(&empty_opts).is_err());
+
+    let ch = wire::f2_special::encode_channel_list14(&[wire::f2_special::ChannelEntrySpec {
+        name_949x: b"No-Item".to_vec(),
+        capacity: 200,
+        channel_kind: wire::f2_special::CHANNEL_KIND_NO_ITEM,
+        group_type: wire::f2_special::DEFAULT_CHANNEL_GROUP_TYPE,
+        lobby_type: wire::f2_special::LOBBY_TYPE_WITH_SQUARE_UI,
+    }])
+    .unwrap();
+    assert!(!ch.is_empty());
+}

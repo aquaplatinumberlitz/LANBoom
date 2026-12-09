@@ -828,6 +828,11 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
             else:
                 from kr_pack_export import export
                 cache, _ = export(args.game_dir, state / 'pack-cache', **export_options)
+            s1_fxdyn = None
+            if args.game_dir is not None:
+                cand_fxdyn = args.game_dir / 'fxdynmapinfo.ssd'
+                if os.path.lexists(cand_fxdyn) and not link_or_reparse(cand_fxdyn) and cand_fxdyn.is_file():
+                    s1_fxdyn = cand_fxdyn
             runtime, out, _ = prepare(root, state, cache, scope, s1=True, opt_in_maps=opt_in_maps,
                                       economy_profile=args.economy_profile,
                                       emit_lucci_135=args.emit_lucci_135,
@@ -841,6 +846,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                       f6_events_policy=args.f6_events_policy,
                                       f5_social_policy=args.f5_social_policy,
                                       f7_custom_map_policy=args.f7_custom_map_policy,
+                                      fxdynmapinfo=s1_fxdyn,
                                       bot_mode=args.bot_mode,
                                       initial_bots=args.initial_bots,
                                       bot_difficulty=args.bot_difficulty)

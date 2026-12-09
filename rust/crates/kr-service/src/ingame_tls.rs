@@ -892,6 +892,7 @@ async fn stream(
     };
     let mut pending = Some(first);
     let mut map_requests = 0u32;
+    let mut last_lobby_table238_sent: Option<Instant> = None;
     let mut f4_lobby_585_count = 0u32;
     let mut f4_shop_573_count = 0u32;
     let mut f4_shop_20_count = 0u8;
@@ -1067,7 +1068,7 @@ async fn stream(
                             )
                             .await?;
                         if let Ok(status16) =
-                            kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
+                            kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
                         {
                             driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                         }
@@ -2204,6 +2205,15 @@ async fn stream(
                 if input.payload_len() != 0 || (!resources.player_full_game_mode && map_requests > 16) {
                     return Err(io::Error::other("native map request shape/budget"));
                 }
+                if resources.player_full_game_mode {
+                    let now = Instant::now();
+                    if last_lobby_table238_sent.is_some_and(|prev| {
+                        now.saturating_duration_since(prev) < Duration::from_secs(5)
+                    }) {
+                        continue;
+                    }
+                    last_lobby_table238_sent = Some(now);
+                }
                 let reply = resources
                     .lobby
                     .lock()
@@ -2496,7 +2506,7 @@ async fn stream(
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
                     }
                     if let Ok(status16) =
-                        kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)
+                        kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
                     {
                         driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                     }
@@ -3563,6 +3573,33 @@ pub(super) async fn current_account_profile_fields(
     (level, lucci)
 }
 
+async fn current_account_local_profile_fields(
+    driver: &Driver,
+    resources: &Resources,
+) -> Vec<(u16, u32, u16)> {
+    let bag_pages = kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES;
+    let authorities = driver.authorities();
+    if authorities.is_empty() {
+        return vec![(1, 0, bag_pages)];
+    }
+    let Some(service) = resources.account_service.as_ref() else {
+        return vec![(1, 0, bag_pages); authorities.len()];
+    };
+    let mut rows = Vec::with_capacity(authorities.len());
+    for authority in authorities {
+        let player_id = authority.player().player_id;
+        let (level, lucci) = match service.profile_get(player_id).await {
+            Ok(profile) => (
+                u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
+                kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0),
+            ),
+            Err(_) => (1, 0),
+        };
+        rows.push((level, lucci, bag_pages));
+    }
+    rows
+}
+
 async fn current_account_lucci(driver: &Driver, resources: &Resources) -> u32 {
     current_account_profile_fields(driver, resources).await.1
 }
@@ -3578,20 +3615,22 @@ pub(super) async fn emit_f4_profile_23(
         return Ok(());
     }
     if resources.allow_f4_shop_521_746 || resources.player_full_game_mode {
-        let (level, lucci) = current_account_profile_fields(driver, resources).await;
-        let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-            level,
-            lucci,
+        let players = current_account_local_profile_fields(driver, resources).await;
+        let (level, lucci, bag_pages) = players.first().copied().unwrap_or((
+            1,
+            0,
             kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
-        )?;
+        ));
+        let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_local_players(&players)?;
         driver.lobby_reply(lane, send, 23, &body).await?;
         let _ = resources.events.try_send(serde_json::json!({
             "event": "native_tls_f4_profile_23_written",
             "stage": stage,
-            "single_player": true,
+            "single_player": players.len() == 1,
+            "local_players": players.len(),
             "level": level,
             "lucci": lucci,
-            "bag_pages": kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+            "bag_pages": bag_pages,
         }));
         return Ok(());
     }
@@ -3616,20 +3655,22 @@ async fn emit_f4_shop_profile_23(
     if !resources.emit_f4_profile_23 || !resources.allow_f4_shop_521_746 {
         return Ok(());
     }
-    let (level, lucci) = current_account_profile_fields(driver, resources).await;
-    let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-        level,
-        lucci,
+    let players = current_account_local_profile_fields(driver, resources).await;
+    let (level, lucci, bag_pages) = players.first().copied().unwrap_or((
+        1,
+        0,
         kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
-    )?;
+    ));
+    let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_local_players(&players)?;
     driver.lobby_reply(lane, send, 23, &body).await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_profile_23_written",
         "stage": stage,
-        "single_player": true,
+        "single_player": players.len() == 1,
+        "local_players": players.len(),
         "level": level,
         "lucci": lucci,
-        "bag_pages": kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        "bag_pages": bag_pages,
     }));
     Ok(())
 }

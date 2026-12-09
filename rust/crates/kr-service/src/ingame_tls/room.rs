@@ -21,15 +21,48 @@ fn local_command(opcode: u32, body: &[u8], count: usize) -> io::Result<(usize, O
             Ok((index, Some(body)))
         }
         97 => {
-            let (index, team) = wire::local_team97(body, count)?;
+            let (index, team) = wire::local_team97_extended(body, count)?;
             Ok((
                 index,
                 Some(write_uint(team.into(), Width::U8).map_err(io::Error::other)?),
             ))
         }
         // Room-wide control and bounded observations without an actor index.
-        44 | 59 | 86 | 90 | 96 | 99 | 101 | 102 | 103 | 104 | 105 | 122 | 123 | 142 | 147 | 167
-        | 172 | 190 | 202 | 266 | 528 | 585 => Ok((0, None)),
+        44
+        | 59
+        | 79
+        | 86
+        | 90
+        | 96
+        | 99
+        | 101
+        | 102
+        | 103
+        | 104
+        | 105
+        | 119
+        | 122
+        | 123
+        | 129
+        | 130
+        | 132
+        | 138
+        | 142
+        | 147
+        | 148
+        | 167
+        | 172
+        | 180
+        | 186..=188
+        | 190
+        | 199
+        | 202
+        | 203..=205
+        | 228
+        | 266
+        | 306
+        | 528
+        | 585 => Ok((0, None)),
         // The room verifies any reported slot against the whole local transport.
         opcode if crate::room::is_f2_inround_opcode(opcode) => Ok((0, None)),
         opcode if crate::hidden_catch::is_hidden_catch_opcode(opcode) => Ok((0, None)),
@@ -421,6 +454,22 @@ impl State {
                     }
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
+                        if opcode == 81
+                            && resources.player_full_game_mode
+                            && driver.selected_channel_idx() == 4
+                        {
+                            let _ = session.set_initial_no_items(true);
+                            emit_room_gate(
+                                resources,
+                                session,
+                                stream_id,
+                                serde_json::json!({
+                                    "event": "native_tls_c2_no_items_toggled",
+                                    "enabled": true,
+                                    "via": "no_item_channel_0x6c",
+                                }),
+                            );
+                        }
                         emit_room_gate(
                             resources,
                             session,
@@ -515,6 +564,81 @@ impl State {
                 .await?;
                 driver.lobby_reply(lane, send, 28, &reply_28).await?;
                 return Ok(true);
+            }
+            if resources.player_full_game_mode
+                && self.in_waiting_room()
+                && let Ok(chat_utf8) = kr_wire::kr00967::room_chat18(input.body())
+            {
+                let trimmed = chat_utf8.trim();
+                let lower = trimmed.to_ascii_lowercase();
+                if let Some(rest) = lower
+                    .strip_prefix("!map ")
+                    .or_else(|| lower.strip_prefix("/map "))
+                {
+                    let arg = trimmed[trimmed.len() - rest.len()..].trim();
+                    driver.inspect().await?;
+                    driver.authorities()[0]
+                        .authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                    let msg = match self.sessions[0].host_select_map_by_name(arg) {
+                        Ok((code, name, is_random)) => {
+                            emit_room_gate(
+                                resources,
+                                &self.sessions[0],
+                                stream_id,
+                                serde_json::json!({
+                                    "event": "native_tls_c2_host_map_selected",
+                                    "map_code": code,
+                                    "map_name": name,
+                                    "random": is_random,
+                                }),
+                            );
+                            format!("[Map] {name} (#{code})")
+                        }
+                        Err(e) => format!("[Map] {e}"),
+                    };
+                    let reply_28 = kr_wire::kr00967::room_chat28_literal(&msg)?;
+                    driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                    return Ok(true);
+                }
+                if lower == "!noitem"
+                    || lower == "/noitem"
+                    || lower.starts_with("!noitem ")
+                    || lower.starts_with("/noitem ")
+                {
+                    let explicit = if lower.ends_with(" on") || lower.ends_with(" 1") {
+                        Some(true)
+                    } else if lower.ends_with(" off") || lower.ends_with(" 0") {
+                        Some(false)
+                    } else {
+                        None
+                    };
+                    driver.inspect().await?;
+                    driver.authorities()[0]
+                        .authorize_activity()
+                        .await
+                        .map_err(Driver::authority_error)?;
+                    let msg = match self.sessions[0].host_set_no_items(explicit) {
+                        Ok(enabled) => {
+                            emit_room_gate(
+                                resources,
+                                &self.sessions[0],
+                                stream_id,
+                                serde_json::json!({
+                                    "event": "native_tls_c2_no_items_toggled",
+                                    "enabled": enabled,
+                                    "via": "chat_cmd",
+                                }),
+                            );
+                            format!("[Room] No-Item: {}", if enabled { "ON" } else { "OFF" })
+                        }
+                        Err(e) => format!("[Room] {e}"),
+                    };
+                    let reply_28 = kr_wire::kr00967::room_chat28_literal(&msg)?;
+                    driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                    return Ok(true);
+                }
             }
             if self
                 .last_chat
@@ -696,6 +820,28 @@ impl State {
             return Ok(false);
         }
         driver.inspect().await?;
+        if count == 2 && opcode == 79 {
+            if input.body().len() == 3
+                && kr_wire::read_uint(&input.body()[..1], kr_wire::Width::U8).ok() == Some(2)
+            {
+                let b0 = [0x5b, input.body()[1]];
+                let b1 = [0x5b, input.body()[2]];
+                let r0 = self.sessions[0].packet(79, &b0);
+                let r1 = self.sessions[1].packet(79, &b1);
+                if !resources.player_full_game_mode {
+                    r0?;
+                    r1?;
+                }
+            } else if !resources.player_full_game_mode {
+                return Err(io::Error::other("unsupported multi-local observed79 body"));
+            }
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_room_request",
+                "opcode": 79,
+                "players": 2,
+            }));
+            return Ok(true);
+        }
         let (index, normalized) = match (count, opcode) {
             // A short waiting-room envelope has no bomb owner slot. The room
             // still validates the opcode, phase and body before applying it.
@@ -715,6 +861,14 @@ impl State {
                 )
                 .map_err(io::Error::other)? as u8;
                 (self.owned_slot(slot)?, None)
+            }
+            (2, 126) => {
+                let trig = kr_wire::kr00967::trigger_item126(input.body())?;
+                (self.owned_slot(trig.slot)?, None)
+            }
+            (2, 139) => {
+                let place = kr_wire::kr00967::place_item139(input.body())?;
+                (self.owned_slot(place.slot)?, None)
             }
             _ => local_command(opcode, input.body(), count)?,
         };
@@ -842,9 +996,28 @@ impl State {
                 "y": click.y,
             }));
         }
-        let _ = resources
-            .events
-            .try_send(serde_json::json!({"event":"native_tls_room_request","opcode":opcode}));
+        if opcode == 127 && !body.is_empty() {
+            let subtype = kr_wire::read_uint(&body[..1], kr_wire::Width::U8)
+                .ok()
+                .map(|v| v as u8);
+            let item_kind = if subtype == Some(0) {
+                kr_wire::kr00967::item_use127(body)
+                    .ok()
+                    .map(|u| u.kind as u16)
+            } else {
+                None
+            };
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_room_request",
+                "opcode": 127,
+                "subtype": subtype,
+                "item_kind": item_kind,
+            }));
+        } else {
+            let _ = resources
+                .events
+                .try_send(serde_json::json!({"event":"native_tls_room_request","opcode":opcode}));
+        }
         Ok(true)
     }
 
@@ -1119,6 +1292,34 @@ impl State {
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": event,
                         "opcode": reply.opcode,
+                        "stream_id": stream_id,
+                    }));
+                } else if matches!(
+                    reply.opcode,
+                    159 | 165
+                        | 170
+                        | 172
+                        | 175
+                        | 180
+                        | 196
+                        | 198
+                        | 203
+                        | 204
+                        | 205
+                        | 212
+                        | 350
+                        | 351
+                        | 353
+                        | 600
+                        | 614
+                        | 617
+                        | 624
+                        | 659
+                ) {
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_room_s2c",
+                        "opcode": reply.opcode,
+                        "label": label,
                         "stream_id": stream_id,
                     }));
                 }

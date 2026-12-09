@@ -1552,6 +1552,24 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
             for path in shared.glob('*.idd'):
                 (stage / path.name).symlink_to(path)
         stages[lang] = stage
+    # Inject procedural HiddenCatch puzzles (HCPuzzle01/02) directly into the shared
+    # FxHiddenCatch.{idd,idx} chain for all languages (vi, en, ko) so CHiddenCatchGameStageNew
+    # renders the puzzle board and emits C->S 240 without failing on missing pack entries.
+    import kr_pack_export
+    hc_idd = stages['vi'] / 'FxHiddenCatch.idd'
+    if hc_idd.is_symlink() or hc_idd.is_file():
+        hc_src_idd = hc_idd.resolve()
+        hc_idd.unlink()
+        shutil.copyfile(hc_src_idd, hc_idd)
+        hc_idx_targets = []
+        for idx_candidate in [*(stages[lang] / 'FxHiddenCatch.idx' for lang in LANGS), base / 'FxHiddenCatch.idx']:
+            if idx_candidate.is_symlink() or idx_candidate.is_file():
+                src_idx = idx_candidate.resolve()
+                idx_candidate.unlink()
+                shutil.copyfile(src_idx, idx_candidate)
+                hc_idx_targets.append(idx_candidate)
+        if hc_idx_targets:
+            kr_pack_export.inject_procedural_hiddencatch_shared(hc_idd, hc_idx_targets)
     languages = {}
     for lang in counts:
         data = kr if lang == 'ko' else result / f'949x-{lang}'

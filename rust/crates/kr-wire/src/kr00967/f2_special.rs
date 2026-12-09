@@ -260,6 +260,7 @@ pub const CHANNEL_KIND_BEGINNER: u8 = 1;
 /// when `S->C 14` advertises `0x33` (or `0x2C..=0x46`); selecting it sends `C->S 5` `extra = 0x33`.
 pub const CHANNEL_KIND_RANKED_GROUP: u8 = 0x33;
 pub const CHANNEL_KIND_CA_JJANG: u8 = 0x50;
+pub const CHANNEL_KIND_NO_ITEM: u8 = 0x6C;
 pub const CHANNEL_KIND_HIDDEN_CATCH: u8 = 0xC8;
 pub const CHANNEL_KIND_HERO_FORBIDDEN: u8 = 0x82;
 pub const DEFAULT_CHANNEL_GROUP_TYPE: u8 = 10;
