@@ -281,8 +281,9 @@ const ACCOUNT_LOGIN: &str = "account-login";
 const DISPLAY_COMPAT_FILE: &str = "display_compat.json";
 const IME_GUARD_FILE: &str = "ime_guard.json";
 const FRIENDS_BOTS_FILE: &str = "friends-bots.json";
-const WINDOW_SIZE: iced::Size = iced::Size::new(1100.0, 820.0);
-const MINIMUM: iced::Size = iced::Size::new(805.0, 600.0);
+// 16:9, the aspect of the launcher key art (local/assets/launcher/launch.png).
+const WINDOW_SIZE: iced::Size = iced::Size::new(1456.0, 819.0);
+const MINIMUM: iced::Size = iced::Size::new(1067.0, 600.0);
 
 fn fitted_window(monitor: iced::Size) -> iced::Size {
     let scale = (monitor.width / WINDOW_SIZE.width)
@@ -1620,7 +1621,7 @@ mod tests {
     fn launcher_fits_short_monitors_without_changing_aspect() {
         assert_eq!(fitted_window(iced::Size::new(1600.0, 1000.0)), WINDOW_SIZE);
         let small = fitted_window(iced::Size::new(1024.0, 768.0));
-        assert_eq!(small.height, 662.0);
+        assert_eq!((small.width, small.height), (1024.0, 576.0));
         assert!(
             (small.width / small.height - WINDOW_SIZE.width / WINDOW_SIZE.height).abs() < 0.002
         );

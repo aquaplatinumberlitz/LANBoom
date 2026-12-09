@@ -246,8 +246,9 @@ fn cover_crop(width: u32, height: u32, view: Size) -> Rectangle<u32> {
     let crop_width = ((height as f32 * ratio).floor() as u32).clamp(1, width);
     let crop_height = ((width as f32 / ratio).floor() as u32).clamp(1, height);
     Rectangle {
-        // At narrow ratios trim mostly the left border; the logo spans the
-        // middle and right. At wide ratios keep the entire bottom edge.
+        // The window matches the 16:9 art, so this only trims after a resize.
+        // At narrow ratios trim mostly the left edge and keep the duel scene
+        // on the right; at wide ratios keep the entire bottom edge.
         x: (width - crop_width) * 9 / 10,
         y: height - crop_height,
         width: crop_width,

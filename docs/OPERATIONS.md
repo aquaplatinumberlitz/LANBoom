@@ -393,8 +393,8 @@ và pin kích thước byte cùng SHA-256 vào trường `launcher_art` của `m
 Khi phân phối gói có ảnh, dùng launcher dựng cùng phiên bản và giữ tệp JPEG tại vị trí trong payload.
 Ảnh nguồn và JPEG xuất ra đều ở `local/` trên máy dựng gói.
 
-Launcher phủ kín cửa sổ khi đổi kích thước, cắt ưu tiên mép trên và trái để giữ hàng logo phía dưới.
-Cửa sổ mở ở khoảng 1100×820, tối thiểu khoảng 880×660; màn hình thấp dùng khung nhỏ hơn cùng tỉ lệ.
+Cửa sổ launcher theo tỉ lệ 16:9 của tranh nền: mở ở 1456×819, tối thiểu 1067×600; màn hình nhỏ dùng khung nhỏ hơn cùng tỉ lệ.
+Khi người dùng kéo cửa sổ khác tỉ lệ, launcher vẫn phủ kín, cắt ưu tiên mép trên và trái để giữ cảnh bên phải và mép dưới.
 Launcher nhớ ngôn ngữ và chế độ. Mục Máy chủ hiện máy trong cấu hình gói; đặt `server_name` nếu cần tên riêng.
 Nút thêm máy chờ S1, chế độ Chơi với bạn bè chờ O1. Enter mở game khi máy đã chọn sẵn sàng; Esc đóng hộp thoại.
 Tạo, đổi, xoá và khôi phục tài khoản dùng TLS của máy đã chọn. ID dùng thành công trong các form launcher được
