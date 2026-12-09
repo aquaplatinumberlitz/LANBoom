@@ -35,7 +35,7 @@ import player_package as player
 TOOLS = Path(__file__).resolve().parent
 LANGS = ('vi', 'en')
 POLISH_REF = 'bf45c3afb2ec5ff7162972ffc12662b38c5be5cd'
-ART_REF = '9b9b068df555fcabea2d0692bd507cde9202ed36'
+ART_REF = '3eff75d0371cc4b39806981f6cade0b1396ee908'
 STRING = 'ClientData/ClientString'
 KNOWN_SKIPS = {
     'en': {('FxContents', 'RPG/RPG_IntroDlg_Hero_002', 'not I16 v2')},
