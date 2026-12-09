@@ -9008,6 +9008,7 @@ mod tests {
             inbox: ra,
             identity: 1,
             connection: 11,
+            last_table238_sent: std::sync::Mutex::new(None),
         };
         // Fixtures provide bytes, not authority to enable outcomes. Even with
         // a mature result and rank packets loaded, Disabled must stay Armed.
@@ -9042,6 +9043,7 @@ mod tests {
             inbox: rb,
             identity: 2,
             connection: 22,
+            last_table238_sent: std::sync::Mutex::new(None),
         };
         session.tick().unwrap();
         assert!(
@@ -9195,6 +9197,7 @@ mod tests {
             inbox: ra,
             identity: 1,
             connection: 11,
+            last_table238_sent: std::sync::Mutex::new(None),
         };
         let mut body = Vec::new();
         for (value, width) in [
@@ -9414,6 +9417,7 @@ mod four_abort_tests {
                 inbox,
                 identity: keys[i].identity,
                 connection: keys[i].connection,
+                last_table238_sent: std::sync::Mutex::new(None),
             })
             .collect();
         (shared, sessions, keys, round)
@@ -9747,6 +9751,7 @@ mod ninth_probe_tests {
             inbox,
             identity: 9,
             connection: 99,
+            last_table238_sent: std::sync::Mutex::new(None),
         }
     }
     fn join() -> Vec<u8> {
@@ -9845,6 +9850,7 @@ mod ninth_probe_tests {
             inbox,
             identity: 1,
             connection: key.connection,
+            last_table238_sent: std::sync::Mutex::new(None),
         };
         let mut old = Runtime::member_batch(key, None, 0, vec![]);
         old.origin = Some((shared.lock().unwrap().scope.clone(), 1, key.connection));

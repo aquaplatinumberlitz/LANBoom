@@ -120,6 +120,7 @@ fn case(count: usize) -> Case {
             inbox,
             identity: key.identity,
             connection: key.connection,
+            last_table238_sent: std::sync::Mutex::new(None),
         })
         .collect();
     Case {

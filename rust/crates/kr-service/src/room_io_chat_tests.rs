@@ -186,6 +186,7 @@ impl Case {
                 inbox,
                 identity: key.identity,
                 connection: key.connection,
+                last_table238_sent: std::sync::Mutex::new(None),
             })
             .collect();
         Self {
@@ -460,6 +461,7 @@ fn two_local_players_sharing_connection_receive_one_chat_copy_from_primary_owner
                 inbox,
                 identity: key.identity,
                 connection: key.connection,
+                last_table238_sent: std::sync::Mutex::new(None),
             })
             .collect();
 
