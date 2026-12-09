@@ -26,16 +26,19 @@
 
 <table>
   <tr>
-    <td align="center" valign="top"><strong>Launcher (Private Rooms &amp; AI Bots)</strong><br><img src="assets/screenshots/launcher-en.jpg" width="420" alt="LANBoom launcher showing Private room in English"></td>
+    <td colspan="2" align="center" valign="top"><strong>LANBoom Launcher (Private Rooms &amp; AI Bots)</strong><br><img src="assets/screenshots/launcher-en.jpg" width="852" alt="New 16:9 LANBoom launcher showing Private room, AI Bot controls, short PR/LAN codes and Paste &amp; Join"></td>
+  </tr>
+  <tr>
     <td align="center" valign="top"><strong>Login</strong><br><img src="assets/screenshots/en-login.jpg" width="420" alt="LANBoom login screen with English buttons"></td>
-  </tr>
-  <tr>
     <td align="center" valign="top"><strong>Lobby</strong><br><img src="assets/screenshots/en-lobby.jpg" width="420" alt="English lobby with Quick Start, CA Champ, Room List, Creator and CA Pass"></td>
-    <td align="center" valign="top"><strong>Game Room</strong><br><img src="assets/screenshots/en-room.jpg" width="420" alt="English waiting room showing the Forest07 minimap and Select Map button"></td>
   </tr>
   <tr>
+    <td align="center" valign="top"><strong>Game Room (8-Player VIP AI Bots)</strong><br><img src="assets/screenshots/en-room.jpg" width="420" alt="English 8-player waiting room with VIP AI bots, Forest07 minimap and Creator Map button"></td>
     <td align="center" valign="top"><strong>In-Game Shop (100% Free)</strong><br><img src="assets/screenshots/en-shop.jpg" width="420" alt="In-game shop with character preview, pet, Time Shop, Magic Market and CA Pass"></td>
-    <td align="center" valign="top"><strong>Battle</strong><br><img src="assets/screenshots/en-arena.jpg" width="420" alt="Water-balloon battle with the English interface"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><strong>Classic Battle</strong><br><img src="assets/screenshots/en-arena.jpg" width="420" alt="Water-balloon battle with the English interface"></td>
+    <td align="center" valign="top"><strong>8-Player AI Bot Match &amp; Guide</strong><br><img src="assets/screenshots/en-battle-bots.jpg" width="420" alt="8-player battle with AI bots and English on-screen control guide"></td>
   </tr>
 </table>
 

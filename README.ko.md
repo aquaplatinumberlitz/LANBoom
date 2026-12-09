@@ -26,12 +26,11 @@
 
 <table>
   <tr>
-    <td align="center" valign="top"><strong>런처 (비공개 방 &amp; AI 봇)</strong><br><img src="assets/screenshots/launcher-ko.jpg" width="420" alt="비공개 방 탭을 연 LANBoom 런처"></td>
-    <td align="center" valign="top"><strong>로그인</strong><br><img src="assets/screenshots/ko-login.jpg" width="420" alt="LANBoom 한국어 로그인 화면"></td>
+    <td colspan="2" align="center" valign="top"><strong>LANBoom 런처 (비공개 방 &amp; AI 봇)</strong><br><img src="assets/screenshots/launcher-ko.jpg" width="852" alt="새 16:9 LANBoom 런처 — 친구와 플레이, AI 봇 설정, PR/LAN 짧은 코드 및 붙여넣고 참가 버튼"></td>
   </tr>
   <tr>
     <td align="center" valign="top"><strong>대기실</strong><br><img src="assets/screenshots/ko-lobby.jpg" width="420" alt="방만들기와 바로시작 버튼이 있는 한국어 대기실"></td>
-    <td align="center" valign="top"><strong>게임 방</strong><br><img src="assets/screenshots/ko-room.jpg" width="420" alt="플레이어가 캐릭터를 고르는 한국어 게임 방"></td>
+    <td align="center" valign="top"><strong>게임 방 (VIP AI 봇)</strong><br><img src="assets/screenshots/ko-room.jpg" width="420" alt="VIP AI 봇과 캐릭터·크리에이터 맵이 표시된 한국어 게임 방"></td>
   </tr>
   <tr>
     <td align="center" valign="top"><strong>일반전</strong><br><img src="assets/screenshots/ko-arena.jpg" width="420" alt="PangLand03 맵에서 겨루는 물풍선 대전"></td>
