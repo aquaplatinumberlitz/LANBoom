@@ -544,7 +544,66 @@ impl QueueManager {
             );
         }
 
-        // 3. Expire stale unaccepted pending matches cleanly.
+        // 3. Auto-launch live KR-00967 CA.exe matches after the 5s Dig_Matching countdown
+        //    when neither client sends C->S 671/672/674 sub=3 Accept (KR-00967 Dig_Matching
+        //    has no user-clickable Accept button; 0x00a20960 only fires on re-entry; DEF-7F-03).
+        let auto_launch_ids: Vec<u64> = self
+            .active_matches
+            .iter()
+            .filter(|(_, m)| {
+                !m.launched
+                    && m.accepted_players.is_empty()
+                    && now_ms.saturating_sub(m.created_ms) >= 5_000
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        for id in auto_launch_ids {
+            if let Some(m) = self.active_matches.get_mut(&id) {
+                m.launched = true;
+                let hosted_tuple = match &m.opponent {
+                    MatchOpponent::Bots { outcome, .. } => outcome.hosted_room,
+                    MatchOpponent::Human => None,
+                };
+                for (human, _) in &m.humans {
+                    out.push(C4Delivery::packet(
+                        human.player_id,
+                        MatchWaitingDlg680::OPCODE,
+                        MatchWaitingDlg680::Closed.encode()?,
+                    ));
+                    // S->C 715 (silent_reset, reason=0) triggers 0x00a2089b -> CloseModal(2)
+                    // in Dig_Matching with zero penalty popup (0x00a23435 skips msgbox when != 2).
+                    out.push(C4Delivery::packet(
+                        human.player_id,
+                        MatchCancelOrPenalty715::OPCODE,
+                        MatchCancelOrPenalty715::silent_reset().encode()?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        human.player_id,
+                        MatchQueueFlag716::OPCODE,
+                        MatchQueueFlag716 { queue_flag: 0 }.encode()?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        human.player_id,
+                        MatchSessionBind685::OPCODE,
+                        MatchSessionBind685 {
+                            is_match_room: true,
+                            match_state: 3,
+                            match_id: id,
+                        }
+                        .encode()?,
+                    ));
+                    if let Some((session, room_id)) = hosted_tuple
+                        && session > 0
+                        && room_id > 0
+                        && let Ok(target519) = quick_join_target519(session, room_id)
+                    {
+                        out.push(C4Delivery::packet(human.player_id, 519, target519));
+                    }
+                }
+            }
+        }
+
+        // 4. Expire stale partially-accepted pending matches cleanly.
         let expired_ids: Vec<u64> = self
             .active_matches
             .iter()

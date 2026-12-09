@@ -603,7 +603,10 @@ impl F6MatchmakingTournamentEngine {
                     wins_or_points: p.wins,
                     tier_title: tier_title_for_grade(p.ca_jjang_grade).to_vec(),
                     season_desc: b"Season 1".to_vec(),
-                    show_promo_modal: sum.promoted_grade,
+                    // Keep `false` on post-settlement push (matching ladder.rs:192): sending `true`
+                    // while the player is transitioning out of a room opens CA.exe's 0x008C8950
+                    // promo modal + C->S 567 and crashes CA.exe at 0x006BC0CC on lobby entry (DEF-7F-04).
+                    show_promo_modal: false,
                 }
                 .encode()?,
             ),

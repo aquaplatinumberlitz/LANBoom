@@ -255,6 +255,10 @@ pub const CHANNEL_STATUS_OPCODE: u32 = 16;
 
 pub const CHANNEL_KIND_FREE: u8 = 0;
 pub const CHANNEL_KIND_BEGINNER: u8 = 1;
+/// KR-00967 `CChannelMoveDlg` (`0x0056BCD3` case 1, Row 1 Col 2 `Xếp hạng`) channel group kind.
+/// On KR builds (`0x0056B757`), `CChannelMoveDlg` omits `case 9` (`0x50`) and enables `Xếp hạng`
+/// when `S->C 14` advertises `0x33` (or `0x2C..=0x46`); selecting it sends `C->S 5` `extra = 0x33`.
+pub const CHANNEL_KIND_RANKED_GROUP: u8 = 0x33;
 pub const CHANNEL_KIND_CA_JJANG: u8 = 0x50;
 pub const CHANNEL_KIND_HIDDEN_CATCH: u8 = 0xC8;
 pub const CHANNEL_KIND_HERO_FORBIDDEN: u8 = 0x82;

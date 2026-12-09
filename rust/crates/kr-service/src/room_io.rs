@@ -1565,6 +1565,13 @@ pub(crate) fn install_custom_map_table238(
     let (updated_table, updated_ready, indices) =
         wire::custom_map::append_custom_map_table238(&current, ready241_body)?;
     runtime.bodies.insert(Template::Table238, updated_table);
+    // Keep prototype `return241` (`runtime.ready`) in sync with the updated `Table238` CRC!
+    // Otherwise leaving any room emits stale `return241`, overwriting CA.exe's expected
+    // `cMapTable` CRC at `0x00d6e7c9 -> 0x00dfe850` and triggering an infinite 40 Hz
+    // `C->S 528 <-> S->C 238` loop on the very next room entry (DEF-7F-05).
+    if let Some(ref ready_body) = updated_ready {
+        runtime.ready.payload = ready_body.clone();
+    }
     Ok((updated_ready, indices))
 }
 
@@ -1696,12 +1703,16 @@ impl Runtime {
     }
 
     /// Client-projected room mode for `S->C 86/87/121`:
-    /// - `15` (`LUYỆN TẬP` Practice) in selectable catalog rooms projects `22` (`(1, 1)` threshold
-    ///   with normal PvP map filter so Solo 1P can practice on `Forest07` / normal maps).
+    /// - `15` when a Custom Map (`custom_map_spawns.is_some()`) is selected projects `0` (Normal PvP)
+    ///   so `CA.exe` enables Teams A/B/C/D for 2P–8P Custom Map PvP battles instead of locking the
+    ///   room in `S02` Solo Practice mode (`22`) with disabled team buttons.
+    /// - `15` (`LUYỆN TẬP` Practice) in non-custom selectable catalog rooms projects `22` (`(1, 1)`
+    ///   threshold with normal PvP map filter so Solo 1P can practice on `Forest07` / normal maps).
     /// - `16` (`HỢP SỨC` GUI button) in selectable catalog rooms projects `14` (`filter_mode = 3`
     ///   Monster Co-op so `CHỌN BẢN ĐỒ` lists Monster Co-op maps and `MonGolem01` starts cleanly).
     fn wire_room_mode(&self) -> Option<u8> {
         match self.room_mode() {
+            Some(15) if self.model.custom_map_spawns.is_some() => Some(0),
             Some(15) if self.maps.is_some() => Some(22),
             Some(16) if self.maps.is_some() => Some(14),
             other => other,
@@ -3958,7 +3969,7 @@ impl Session {
             for peer in next
                 .members
                 .values()
-                .filter(|m| m.setup || r.requested.contains(&m.key))
+                .filter(|m| m.key == member.key || m.setup || r.requested.contains(&m.key))
             {
                 let mut packets = vec![("selected117".into(), map_pkt.clone())];
                 for subject in next.members.values().filter(|m| m.setup) {
@@ -5508,10 +5519,11 @@ impl Session {
                     {
                         Some(18)
                     } else if solo {
-                        Some(
-                            r.wire_room_mode()
-                                .ok_or_else(|| err("missing solo room mode"))?,
-                        )
+                        let solo_mode = match r.wire_room_mode() {
+                            Some(0) if r.model.custom_map_spawns.is_some() => Some(22),
+                            other => other,
+                        };
+                        Some(solo_mode.ok_or_else(|| err("missing solo room mode"))?)
                     } else {
                         r.wire_room_mode().filter(|&m| m != 0)
                     };
@@ -5650,6 +5662,11 @@ impl Session {
                             .is_some_and(wire::is_superfighter_start121_mode)
                     {
                         Some(18)
+                    } else if solo
+                        && r.wire_room_mode() == Some(0)
+                        && r.model.custom_map_spawns.is_some()
+                    {
+                        Some(22)
                     } else {
                         r.wire_room_mode()
                     }

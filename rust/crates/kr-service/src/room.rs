@@ -813,6 +813,8 @@ impl Room {
                 team: if self.player_round() {
                     if self.hidden_catch.is_some() && slot % 2 == 1 {
                         5
+                    } else if self.custom_map_spawns.is_some() && slot % 2 == 1 {
+                        3
                     } else {
                         0
                     }

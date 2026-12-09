@@ -189,7 +189,7 @@ impl Templates {
         let vi_channels = account_cfg.is_some_and(|account| account.is_vietnamese_shop());
         let channel_list = if player_full_game_mode {
             use kr_wire::kr00967::f2_special::{
-                CHANNEL_KIND_CA_JJANG, CHANNEL_KIND_FREE, CHANNEL_KIND_HIDDEN_CATCH,
+                CHANNEL_KIND_FREE, CHANNEL_KIND_HIDDEN_CATCH, CHANNEL_KIND_RANKED_GROUP,
                 ChannelEntrySpec, DEFAULT_CHANNEL_GROUP_TYPE, LOBBY_TYPE_SQUARE_PLAZA,
                 LOBBY_TYPE_WITH_SQUARE_UI, encode_channel_list14,
             };
@@ -227,7 +227,7 @@ impl Templates {
                     name_949x: kr_wire::kr00967::text949x::encode(rank_lbl)
                         .unwrap_or_else(|_| b"Ranked".to_vec()),
                     capacity: 200,
-                    channel_kind: CHANNEL_KIND_CA_JJANG,
+                    channel_kind: CHANNEL_KIND_RANKED_GROUP,
                     group_type: DEFAULT_CHANNEL_GROUP_TYPE,
                     lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
                 },
@@ -558,7 +558,8 @@ impl Driver {
         let target_idx = if sel.sub_idx == u32::MAX {
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
-                kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_RANKED_GROUP
+                | kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
                 _ => 0,
             }
         } else {
@@ -607,10 +608,11 @@ impl Driver {
         let sel = kr_wire::kr00967::f2_special::ChannelSelect5::decode(body)?;
         let target_idx = if sel.sub_idx == u32::MAX {
             // `ChannelMoveDlg` (`0x56B040` -> `0xD4DFF8`) sends `sub_idx = -1` and
-            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x50` -> Ranked `3`, `0x00` -> Free `0`).
+            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x33`/`0x50` -> Ranked `3`, `0x00` -> Free `0`).
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
-                kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_RANKED_GROUP
+                | kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
                 _ => 0,
             }
         } else {

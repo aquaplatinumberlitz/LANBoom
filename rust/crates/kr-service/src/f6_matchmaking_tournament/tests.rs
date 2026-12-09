@@ -726,3 +726,94 @@ async fn async_runtime_worker_dispatches_sets_bot_filler_and_settles_cleanly() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ranked_cajjang_auto_launches_after_5s_and_settles_without_promo_modal() {
+    use kr_wire::kr00967::matching_tournament::{CaJjangPlayerGrade678, MatchCancelOrPenalty715};
+
+    let db = temp_db_path("cajjang-autolaunch-def7f03");
+    let filler = Arc::new(ConfigurableMatchBotFiller::new(false));
+    let mut engine =
+        F6MatchmakingTournamentEngine::open_standalone(&db, QueueConfig::default(), filler)
+            .expect("open engine");
+    let a = actor(1, "CookieA", 55);
+    let b = actor(2, "CookieB", 55);
+
+    let start_672 = CaJjangMatchReq672::Start {
+        local_sns: vec![1],
+        banned_maps: None,
+    }
+    .encode()
+    .unwrap();
+    engine
+        .dispatch_packet_at(
+            &a,
+            672,
+            2,
+            0xFFFF_FFFF,
+            &start_672,
+            None,
+            1_000,
+            1_765_000_000,
+        )
+        .unwrap();
+    let pair_pkts = engine
+        .dispatch_packet_at(
+            &b,
+            672,
+            2,
+            0xFFFF_FFFF,
+            &start_672,
+            None,
+            1_200,
+            1_765_000_001,
+        )
+        .unwrap();
+    assert!(pair_pkts.iter().any(|d| d.opcode == 680));
+
+    // Before 5s elapsed: still waiting in Dig_Matching countdown.
+    assert!(engine.poll_timeouts_at(2, 5_000).unwrap().is_empty());
+
+    // At >= 5s elapsed without C->S 672 sub=3 Accept: auto-launch emits 680 Closed + 715 silent_reset + 716(0) + 685 state=3 (DEF-7F-03).
+    let launch_pkts = engine.poll_timeouts_at(2, 6_500).unwrap();
+    let mut match_id = None;
+    for pid in [a.player_id, b.player_id] {
+        assert!(launch_pkts.iter().any(|d| {
+            d.recipient == pid
+                && d.opcode == MatchWaitingDlg680::OPCODE
+                && MatchWaitingDlg680::decode(&d.body).unwrap() == MatchWaitingDlg680::Closed
+        }));
+        assert!(
+            launch_pkts
+                .iter()
+                .any(|d| d.recipient == pid && d.opcode == MatchCancelOrPenalty715::OPCODE)
+        );
+        assert!(
+            launch_pkts
+                .iter()
+                .any(|d| d.recipient == pid && d.opcode == 716)
+        );
+        let bind = launch_pkts
+            .iter()
+            .find(|d| d.recipient == pid && d.opcode == MatchSessionBind685::OPCODE)
+            .expect("685 bind emitted");
+        let parsed = MatchSessionBind685::decode(&bind.body).unwrap();
+        assert!(parsed.is_match_room);
+        assert_eq!(parsed.match_state, 3);
+        match_id = Some(parsed.match_id);
+    }
+
+    // Settlement updates Elo/RP and keeps S->C 678 show_promo_modal=false (DEF-7F-04).
+    let settle_pkts = engine
+        .settle_queued_match(match_id.unwrap(), Some(a.player_id), 1_765_000_030)
+        .unwrap();
+    let outcomes: Vec<_> = settle_pkts
+        .iter()
+        .filter(|d| d.opcode == CaJjangPlayerGrade678::OPCODE)
+        .map(|d| CaJjangPlayerGrade678::decode(&d.body).unwrap())
+        .collect();
+    assert_eq!(outcomes.len(), 2);
+    assert!(outcomes.iter().all(|o| !o.show_promo_modal));
+
+    let _ = std::fs::remove_dir_all(db.parent().unwrap());
+}
