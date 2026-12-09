@@ -258,6 +258,93 @@ impl Store {
         })
     }
 
+    /// Audited operator Xu / Cash (`XU`) grant (positive) or deduction (negative,
+    /// clamped at `0` so player Cash never becomes negative).
+    pub fn admin_grant_cash(
+        &self,
+        admin: &Admin<'_>,
+        player_id: i64,
+        cash_delta: i64,
+        key: &str,
+        now: impl Into<Option<i64>>,
+    ) -> Result<AdminGrantCashReceipt> {
+        admin.validate()?;
+        idempotency_key(key)?;
+        if cash_delta == 0 || cash_delta.unsigned_abs() > ECONOMY_AMOUNT_MAX {
+            return Err(Error::InvalidInput);
+        }
+        let detail = json!({
+            "v": 1,
+            "op": "admin_grant_cash",
+            "requested_delta": cash_delta,
+        })
+        .to_string();
+        let request = hex(&self.random::<32>()?);
+        let now = match now.into() {
+            Some(now) => now,
+            None => utc()?,
+        };
+        self.economy_tx(now, |tx| {
+            let account = Self::granted_player(tx, player_id)?;
+            if let Some(old) = Self::find_cash_ledger_by_key(tx, key)? {
+                if old.player_id != player_id || old.kind != "admin_grant" || old.detail != detail {
+                    return Err(Error::Conflict);
+                }
+                return Ok(AdminGrantCashReceipt {
+                    ledger_id: old.id,
+                    player_id,
+                    requested_delta: cash_delta,
+                    cash_delta: old.delta,
+                    cash: Self::read_cash(tx, player_id)?,
+                    replayed: true,
+                });
+            }
+            let current_u64 = Self::read_cash(tx, player_id)?;
+            let current_i64 = amount(current_u64)?;
+            let next_i64 = if cash_delta >= 0 {
+                let next = current_i64
+                    .checked_add(cash_delta)
+                    .ok_or(Error::Exhausted)?;
+                if next as u64 > ECONOMY_AMOUNT_MAX {
+                    return Err(Error::Exhausted);
+                }
+                next
+            } else {
+                current_i64.saturating_add(cash_delta).max(0)
+            };
+            let applied_delta = next_i64 - current_i64;
+            let next_u64 = u64::try_from(next_i64).unwrap_or(0);
+            let ledger_id = Self::insert_cash_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                applied_delta,
+                next_u64,
+                key,
+                &detail,
+                now,
+            )?;
+            Self::write_cash(tx, player_id, next_u64, now)?;
+            Self::economy_audit(
+                tx,
+                &request,
+                admin,
+                "admin_grant_cash",
+                account,
+                player_id,
+                now,
+            )?;
+            Ok(AdminGrantCashReceipt {
+                ledger_id,
+                player_id,
+                requested_delta: cash_delta,
+                cash_delta: applied_delta,
+                cash: next_u64,
+                replayed: false,
+            })
+        })
+    }
+
     /// Operator targets: any player whose account is not deleted.
     pub(super) fn granted_player(db: &Connection, player: i64) -> Result<i64> {
         let account = Self::player_exists(db, player)?;

@@ -19,7 +19,8 @@ use crate::{
         f4_redeem_coupon_in_store, f4_upgrade_item_in_store, f5_policy_check,
         f6_claim_event_in_store, f7_policy_check, kick_account_everywhere,
         list_live_rooms_in_process, load_f4_policy, load_f6_policy, policy_audit_paths,
-        random_idempotency_key, with_live_store,
+        push_live_cash18, push_live_lucci135, random_idempotency_key, resolve_voucher_item_spec,
+        with_live_store,
     },
     f6_runtime::F6Reward,
     operations::RoomTarget,
@@ -31,8 +32,8 @@ use std::{
     collections::HashMap,
     path::PathBuf,
     sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -56,9 +57,38 @@ pub struct AdminContext {
     pub policy_paths: AdminPolicyPaths,
     pub bridge: Option<Bridge>,
     pub live_sessions: Arc<LiveSessionRegistry>,
+    pub(crate) lobby_chat: Arc<crate::ingame_tls::lobby_chat::Directory>,
+    pub(crate) full_game_hub:
+        Arc<Mutex<Option<Arc<crate::ingame_tls::live_fullgame::LiveFullGameHub>>>>,
+    pub unlock_all_state: Arc<AtomicBool>,
+    pub(crate) shop_ssi1_catalog: Option<Arc<crate::account_serving::LoadedShopSsi1Catalog>>,
     pub(crate) hub: Option<Arc<Hub>>,
     pub epoch: Option<i64>,
     pub instance: Option<String>,
+}
+
+impl AdminContext {
+    pub fn is_unlock_all(&self) -> bool {
+        self.unlock_all_state.load(Ordering::Relaxed)
+    }
+
+    pub fn set_unlock_all(&self, unlock_all: bool) {
+        self.unlock_all_state.store(unlock_all, Ordering::SeqCst);
+        if let Ok(guard) = self.full_game_hub.lock()
+            && let Some(ref fg) = *guard
+        {
+            fg.set_unlock_all(unlock_all);
+        }
+    }
+
+    fn current_full_game_hub(
+        &self,
+    ) -> Option<Arc<crate::ingame_tls::live_fullgame::LiveFullGameHub>> {
+        self.full_game_hub
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
 }
 
 struct AdminError {
@@ -381,6 +411,210 @@ struct GrantLucciInput {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct GrantCashInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    player_id: i64,
+    cash_delta: i64,
+    #[serde(default)]
+    idempotency_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ServerUnlockAllInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    unlock_all: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoucherItemSpecInput {
+    sku_id: String,
+    #[serde(default = "default_voucher_item_qty")]
+    quantity: u32,
+}
+
+fn default_voucher_item_qty() -> u32 {
+    1
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoucherCreateInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    coupon_code: String,
+    #[serde(default)]
+    lucci_reward: u64,
+    #[serde(default)]
+    cash_reward: u64,
+    #[serde(default)]
+    items: Vec<VoucherItemSpecInput>,
+    #[serde(default)]
+    max_uses: u64,
+    #[serde(default = "default_true_flag")]
+    enabled: bool,
+    #[serde(default)]
+    note: String,
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoucherToggleInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    coupon_code: String,
+    enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoucherDeleteInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    coupon_code: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopOverrideInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    item_key: u32,
+    price: u32,
+    #[serde(default)]
+    ref_price: u32,
+    currency: u8,
+    #[serde(default = "default_true_flag")]
+    enabled: bool,
+    #[serde(default)]
+    note: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopOverrideDeleteInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    item_key: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopCampaignCreateInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    name: String,
+    discount_percent: u8,
+    target_scope: String,
+    #[serde(default)]
+    item_keys: Vec<u32>,
+    start_utc: i64,
+    end_utc: i64,
+    #[serde(default = "default_true_flag")]
+    enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopCampaignToggleInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    id: i64,
+    enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopCampaignDeleteInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    id: i64,
+}
+
+fn default_tl_duration() -> u32 {
+    30
+}
+
+fn default_tl_grade() -> u8 {
+    1
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TlShopUpsertInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    #[serde(default)]
+    tl_item_key: Option<u32>,
+    sys_item_id: u32,
+    title: String,
+    #[serde(default)]
+    desc_text: String,
+    #[serde(default = "default_voucher_item_qty")]
+    qty: u32,
+    #[serde(default = "default_tl_duration")]
+    duration_days: u32,
+    #[serde(default = "default_tl_grade")]
+    grade: u8,
+    #[serde(default)]
+    currency: u8,
+    #[serde(default)]
+    orig_price: u32,
+    #[serde(default)]
+    sale_price: u32,
+    #[serde(default)]
+    badge_text: String,
+    #[serde(default = "default_true_flag")]
+    is_hot: bool,
+    #[serde(default)]
+    start_utc: i64,
+    #[serde(default)]
+    end_utc: i64,
+    #[serde(default = "default_true_flag")]
+    enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TlShopDeleteInput {
+    #[serde(default)]
+    actor: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    tl_item_key: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct F6ClaimRewardInput {
     #[serde(default)]
     lucci: Option<i64>,
@@ -586,6 +820,10 @@ async fn dispatch_authed(
             }
             Ok(overview(ctx, service).await)
         }
+        "/api/admin/server/unlock-all" => {
+            require_method(request, "POST")?;
+            Ok(server_set_unlock_all(ctx, request).await)
+        }
         "/api/admin/users" => {
             require_method(request, "GET")?;
             Ok(users_list(ctx, request).await)
@@ -637,6 +875,66 @@ async fn dispatch_authed(
         "/api/admin/economy/grant-lucci" => {
             require_method(request, "POST")?;
             Ok(economy_grant_lucci(ctx, request).await)
+        }
+        "/api/admin/economy/grant-cash" => {
+            require_method(request, "POST")?;
+            Ok(economy_grant_cash(ctx, request).await)
+        }
+        "/api/admin/vouchers" => {
+            require_method(request, "GET")?;
+            Ok(vouchers_list(ctx, service, request).await)
+        }
+        "/api/admin/vouchers/create" => {
+            require_method(request, "POST")?;
+            Ok(vouchers_create(ctx, service, request).await)
+        }
+        "/api/admin/vouchers/toggle" => {
+            require_method(request, "POST")?;
+            Ok(vouchers_toggle(ctx, request).await)
+        }
+        "/api/admin/vouchers/delete" => {
+            require_method(request, "POST")?;
+            Ok(vouchers_delete(ctx, request).await)
+        }
+        "/api/admin/shop/items" => {
+            require_method(request, "GET")?;
+            Ok(shop_items_list(ctx, request).await)
+        }
+        "/api/admin/shop/override" => {
+            require_method(request, "POST")?;
+            Ok(shop_override_upsert(ctx, request).await)
+        }
+        "/api/admin/shop/override-delete" => {
+            require_method(request, "POST")?;
+            Ok(shop_override_delete(ctx, request).await)
+        }
+        "/api/admin/shop/campaigns" => {
+            require_method(request, "GET")?;
+            Ok(shop_campaigns_list(ctx, request).await)
+        }
+        "/api/admin/shop/campaigns/create" => {
+            require_method(request, "POST")?;
+            Ok(shop_campaigns_create(ctx, request).await)
+        }
+        "/api/admin/shop/campaigns/toggle" => {
+            require_method(request, "POST")?;
+            Ok(shop_campaigns_toggle(ctx, request).await)
+        }
+        "/api/admin/shop/campaigns/delete" => {
+            require_method(request, "POST")?;
+            Ok(shop_campaigns_delete(ctx, request).await)
+        }
+        "/api/admin/shop/tlshop" => {
+            require_method(request, "GET")?;
+            Ok(shop_tlshop_list(ctx, request).await)
+        }
+        "/api/admin/shop/tlshop/upsert" => {
+            require_method(request, "POST")?;
+            Ok(shop_tlshop_upsert(ctx, request).await)
+        }
+        "/api/admin/shop/tlshop/delete" => {
+            require_method(request, "POST")?;
+            Ok(shop_tlshop_delete(ctx, request).await)
         }
         "/api/admin/liveops/policy-audit" => {
             require_method(request, "GET")?;
@@ -719,14 +1017,102 @@ async fn overview(ctx: &AdminContext, service: &AccountService) -> RouteResult {
             .unwrap_or(0),
         _ => 0,
     };
-    let catalog_items = service.settings().catalog().items.len();
+    let catalog_items = service.settings().catalog().items.len()
+        + ctx
+            .shop_ssi1_catalog
+            .as_ref()
+            .map_or(0, |c| c.meta_by_key.len());
     Ok(Response::json(&json!({
         "ok": true,
         "schema_version": SCHEMA_VERSION,
         "online_accounts": online_count,
         "active_rooms": room_count,
         "catalog_items": catalog_items,
+        "unlock_all": ctx.is_unlock_all(),
         "live_rooms_wired": ctx.hub.is_some() && ctx.epoch.is_some() && ctx.instance.is_some(),
+    })))
+}
+
+fn resolve_optional_audit(
+    request: &Request,
+    actor: Option<&str>,
+    reason: Option<&str>,
+    default_reason: &'static str,
+) -> Result<(String, String), AdminError> {
+    let resolved_actor = match actor {
+        Some(explicit) => explicit.trim().to_owned(),
+        None => read_actor_from_request(request),
+    };
+    let resolved_reason = match reason {
+        Some(explicit) => explicit.trim().to_owned(),
+        None => default_reason.to_owned(),
+    };
+    validate_write_audit(&resolved_actor, &resolved_reason)?;
+    Ok((resolved_actor, resolved_reason))
+}
+
+fn build_combined_catalog_items(ctx: &AdminContext, service: &AccountService) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    if let Some(ssi1) = ctx.shop_ssi1_catalog.as_deref() {
+        for item in ssi1.admin_preview_items() {
+            if seen.insert(item.sku_id.clone()) {
+                let currency_label = if item.currency == 0 { "XU" } else { "Lucci" };
+                out.push(json!({
+                    "sku_id": item.sku_id,
+                    "item_key": item.item_key,
+                    "sys_item_id": item.sys_item_id,
+                    "category": if item.currency == 0 { "shop_cash" } else { "shop_lucci" },
+                    "price_lucci": if item.currency == 1 { u64::from(item.price) } else { 0 },
+                    "price_cash": if item.currency == 0 { u64::from(item.price) } else { 0 },
+                    "currency": currency_label,
+                    "bundle_count": item.bundle_count,
+                    "name": item.name,
+                }));
+            }
+        }
+    }
+    for item in service.settings().catalog().items.iter().take(200) {
+        if seen.insert(item.sku_id.clone()) {
+            out.push(json!({
+                "sku_id": item.sku_id,
+                "category": item.category,
+                "price_lucci": item.price_lucci,
+                "price_cash": 0,
+                "currency": "Lucci",
+                "grant": item.grant,
+            }));
+        }
+    }
+    out
+}
+
+async fn server_set_unlock_all(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: ServerUnlockAllInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:server-unlock-all",
+    )?;
+    let unlock_all = input.unlock_all;
+    run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        execute_with_audit(
+            store,
+            &admin,
+            Command::ServerSetUnlockAll { unlock_all },
+            None,
+        )
+    })
+    .await?;
+    ctx.set_unlock_all(unlock_all);
+    Ok(Response::json(&json!({
+        "ok": true,
+        "unlock_all": ctx.is_unlock_all(),
     })))
 }
 
@@ -775,21 +1161,7 @@ async fn user_detail(
     }
     let now = now_unix_secs()?;
     let online_set = ctx.live_sessions.online_account_ids();
-    let catalog_skus = service
-        .settings()
-        .catalog()
-        .items
-        .iter()
-        .take(200)
-        .map(|item| {
-            json!({
-                "sku_id": item.sku_id,
-                "category": item.category,
-                "price_lucci": item.price_lucci,
-                "grant": item.grant,
-            })
-        })
-        .collect::<Vec<_>>();
+    let catalog_skus = build_combined_catalog_items(ctx, service);
     let detail = run_db(ctx, move |store| {
         let resolved_account = if let Some(aid) = account_id {
             aid
@@ -814,6 +1186,7 @@ async fn user_detail(
             .find(|s| s.account_id == resolved_account)
             .ok_or(Error::InvalidInput)?;
         let profile = store.get_profile(player.player_id)?;
+        let cash = store.get_cash(player.player_id)?;
         let mute = store.social_mute_status(player.player_id, now)?;
         let guild_view = store.social_guild_view(player.player_id, None, now)?;
         let equipped = store.list_equipped(player.player_id)?;
@@ -824,6 +1197,7 @@ async fn user_detail(
                 summary,
             },
             "profile": profile,
+            "cash": cash,
             "mute": mute.map(|m| json!({"muted_until": m.mute_until, "reason": m.reason.as_str()})),
             "guild": guild_view.map(|gv| json!({"guild": gv.guild, "members": gv.members})),
             "equipped": equipped,
@@ -1063,21 +1437,7 @@ async fn economy_state(
         .ok_or_else(|| AdminError::bad_request("missing_player_id", "Missing player_id"))?;
     let ledger_limit = query_u8(&params, "ledger_limit", 30, 100)?;
     let actor = read_actor_from_request(request);
-    let catalog = service
-        .settings()
-        .catalog()
-        .items
-        .iter()
-        .take(200)
-        .map(|item| {
-            json!({
-                "sku_id": item.sku_id,
-                "category": item.category,
-                "price_lucci": item.price_lucci,
-                "grant": item.grant,
-            })
-        })
-        .collect::<Vec<_>>();
+    let catalog = build_combined_catalog_items(ctx, service);
     let payload = run_db(ctx, move |store| {
         let admin = Admin {
             actor: &actor,
@@ -1096,12 +1456,23 @@ async fn economy_state(
             },
             None,
         )?;
+        let cash_led_out = execute_with_audit(
+            store,
+            &admin,
+            Command::CashLedgerList {
+                player_id,
+                limit: ledger_limit,
+            },
+            None,
+        )?;
         Ok(json!({
             "ok": true,
             "profile": profile_out["profile"],
+            "cash": profile_out["cash"],
             "equipped": profile_out["equipped"],
             "inventory": inv_out["inventory"],
             "ledger": led_out["ledger"],
+            "cash_ledger": cash_led_out["cash_ledger"],
             "catalog_items": catalog,
         }))
     })
@@ -1161,18 +1532,193 @@ async fn economy_grant_lucci(ctx: &AdminContext, request: &Request) -> RouteResu
         None => random_idempotency_key("web-admin-lucci")
             .map_err(|e| AdminError::internal("entropy_error", e.to_string()))?,
     };
-    let entry = run_db(ctx, move |store| {
+    let player_id = input.player_id;
+    let (entry, display_name) = run_db(ctx, move |store| {
         let admin = Admin {
             actor: input.actor.trim(),
             reason: input.reason.trim(),
         };
-        execute_with_audit(
+        let entry = execute_with_audit(
             store,
             &admin,
             Command::AdminGrantLucci {
-                player_id: input.player_id,
+                player_id,
                 lucci_delta: input.lucci_delta,
                 idempotency_key: key,
+            },
+            None,
+        )?;
+        let name = store
+            .search_accounts(Some(&player_id.to_string()), 10)
+            .ok()
+            .and_then(|rows| {
+                rows.into_iter()
+                    .find(|r| r.player_id == player_id)
+                    .map(|r| r.display_name)
+            })
+            .unwrap_or_default();
+        Ok((entry, name))
+    })
+    .await?;
+    let new_lucci = entry["profile"]["lucci"].as_i64().unwrap_or(0);
+    let fg = ctx.current_full_game_hub();
+    let pushed_live = if !display_name.is_empty() {
+        push_live_lucci135(
+            player_id,
+            &display_name,
+            new_lucci,
+            &ctx.lobby_chat,
+            fg.as_ref(),
+        )
+    } else {
+        false
+    };
+    Ok(Response::json(&json!({
+        "ok": true,
+        "balance_after": entry["profile"]["lucci"],
+        "pushed_live": pushed_live,
+        "ledger": entry,
+    })))
+}
+
+async fn economy_grant_cash(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: GrantCashInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:grant-cash",
+    )?;
+    let key = match input
+        .idempotency_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(explicit) => explicit.to_owned(),
+        None => random_idempotency_key("web-admin-cash")
+            .map_err(|e| AdminError::internal("entropy_error", e.to_string()))?,
+    };
+    let player_id = input.player_id;
+    let (entry, display_name) = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        let entry = execute_with_audit(
+            store,
+            &admin,
+            Command::AdminGrantCash {
+                player_id,
+                cash_delta: input.cash_delta,
+                idempotency_key: key,
+            },
+            None,
+        )?;
+        let name = store
+            .search_accounts(Some(&player_id.to_string()), 10)
+            .ok()
+            .and_then(|rows| {
+                rows.into_iter()
+                    .find(|r| r.player_id == player_id)
+                    .map(|r| r.display_name)
+            })
+            .unwrap_or_default();
+        Ok((entry, name))
+    })
+    .await?;
+    let new_cash = entry["cash"].as_u64().unwrap_or(0);
+    let fg = ctx.current_full_game_hub();
+    let pushed_live = if !display_name.is_empty() {
+        push_live_cash18(
+            player_id,
+            &display_name,
+            new_cash,
+            &ctx.lobby_chat,
+            fg.as_ref(),
+        )
+    } else {
+        false
+    };
+    Ok(Response::json(&json!({
+        "ok": true,
+        "cash": new_cash,
+        "balance_after": new_cash,
+        "pushed_live": pushed_live,
+        "ledger": entry,
+    })))
+}
+
+async fn vouchers_list(
+    ctx: &AdminContext,
+    service: &AccountService,
+    request: &Request,
+) -> RouteResult {
+    if request.query().is_some() {
+        return Err(AdminError::bad_request(
+            "unexpected_query",
+            "Unexpected query string",
+        ));
+    }
+    let actor = read_actor_from_request(request);
+    let catalog_items = build_combined_catalog_items(ctx, service);
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: "web-admin:voucher-list",
+        };
+        execute_with_audit(store, &admin, Command::VoucherList {}, None)
+    })
+    .await?;
+    Ok(Response::json(&json!({
+        "ok": true,
+        "vouchers": out["vouchers"],
+        "catalog_items": catalog_items,
+    })))
+}
+
+async fn vouchers_create(
+    ctx: &AdminContext,
+    service: &AccountService,
+    request: &Request,
+) -> RouteResult {
+    let input: VoucherCreateInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:voucher-create",
+    )?;
+    if input.items.len() > 32 {
+        return Err(AdminError::bad_request(
+            "too_many_items",
+            "Tối đa 32 vật phẩm thưởng cho mỗi Voucher.",
+        ));
+    }
+    let shop_ssi1 = ctx.shop_ssi1_catalog.as_deref();
+    let catalog = service.settings().catalog();
+    let mut resolved_items = Vec::with_capacity(input.items.len());
+    for spec in &input.items {
+        let resolved =
+            resolve_voucher_item_spec(&spec.sku_id, spec.quantity, shop_ssi1, Some(catalog))?;
+        resolved_items.push(resolved);
+    }
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        execute_with_audit(
+            store,
+            &admin,
+            Command::VoucherCreate {
+                coupon_code: input.coupon_code,
+                lucci_reward: input.lucci_reward,
+                cash_reward: input.cash_reward,
+                items: resolved_items,
+                max_uses: input.max_uses,
+                enabled: input.enabled,
+                note: input.note,
             },
             None,
         )
@@ -1180,8 +1726,559 @@ async fn economy_grant_lucci(ctx: &AdminContext, request: &Request) -> RouteResu
     .await?;
     Ok(Response::json(&json!({
         "ok": true,
-        "balance_after": entry["profile"]["lucci"],
-        "ledger": entry,
+        "voucher": out["voucher"],
+    })))
+}
+
+async fn vouchers_toggle(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: VoucherToggleInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:voucher-toggle",
+    )?;
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        execute_with_audit(
+            store,
+            &admin,
+            Command::VoucherToggle {
+                coupon_code: input.coupon_code,
+                enabled: input.enabled,
+            },
+            None,
+        )
+    })
+    .await?;
+    Ok(Response::json(&json!({
+        "ok": true,
+        "voucher": out["voucher"],
+    })))
+}
+
+async fn vouchers_delete(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: VoucherDeleteInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:voucher-delete",
+    )?;
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        execute_with_audit(
+            store,
+            &admin,
+            Command::VoucherDelete {
+                coupon_code: input.coupon_code,
+            },
+            None,
+        )
+    })
+    .await?;
+    Ok(Response::json(&json!({
+        "ok": true,
+        "deleted": out["deleted"],
+    })))
+}
+
+async fn shop_items_list(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let params = parse_query(request.query())?;
+    for key in params.keys() {
+        if !matches!(key.as_str(), "q" | "currency" | "overridden_only" | "limit") {
+            return Err(AdminError::bad_request(
+                "unexpected_query",
+                "Unexpected query parameter",
+            ));
+        }
+    }
+    let q = params.get("q").cloned().unwrap_or_default();
+    let currency_filter = match params.get("currency").map(|s| s.trim()) {
+        None | Some("") | Some("all") => None,
+        Some("0") | Some("cash") | Some("xu") => Some(0u8),
+        Some("1") | Some("lucci") | Some("vang") => Some(1u8),
+        Some(_) => {
+            return Err(AdminError::bad_request(
+                "invalid_currency",
+                "currency phải là all, 0 (Xu) hoặc 1 (Vàng).",
+            ));
+        }
+    };
+    let overridden_only = matches!(
+        params.get("overridden_only").map(|s| s.trim()),
+        Some("1" | "true" | "yes")
+    );
+    let limit = match params.get("limit") {
+        Some(raw) => raw
+            .parse::<usize>()
+            .map_err(|_| AdminError::bad_request("invalid_limit", "limit không hợp lệ"))?
+            .clamp(1, 500),
+        None => 80,
+    };
+    let now = now_unix_secs()?;
+    let actor = read_actor_from_request(request);
+    let cat_opt = ctx.shop_ssi1_catalog.clone();
+
+    let (overrides, campaigns) = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: "web-admin:shop-items-list",
+        };
+        store.operator_event(&admin, "shop-items-list", ("service", "shop_items"), "ok")?;
+        if let Some(cat) = &cat_opt {
+            cat.sync_from_store(store, now);
+        }
+        Ok((
+            store.list_shop_item_overrides()?,
+            store.list_shop_sale_campaigns()?,
+        ))
+    })
+    .await?;
+
+    if let Some(cat) = &ctx.shop_ssi1_catalog {
+        let (total_catalog, total_matching, items) =
+            cat.search_admin_items(&q, currency_filter, overridden_only, limit, now);
+        return Ok(Response::json(&json!({
+            "ok": true,
+            "now_utc": now,
+            "total_catalog_items": total_catalog,
+            "total_matching": total_matching,
+            "overrides_count": overrides.len(),
+            "fxstock_checksums": cat.fxstock_checksums(),
+            "items": items,
+        })));
+    }
+
+    // Lightweight fallback when `shop_ssi1_catalog` is absent (e.g. unit test without fxstock files).
+    let q_low = q.trim().to_lowercase();
+    let active_camps: Vec<_> = campaigns
+        .iter()
+        .filter(|c| c.enabled && now >= c.start_utc && now < c.end_utc)
+        .collect();
+    let mut fallback_items = Vec::new();
+    for ov in &overrides {
+        if let Some(cf) = currency_filter
+            && ov.currency != cf
+        {
+            continue;
+        }
+        if !q_low.is_empty()
+            && !ov.item_key.to_string().contains(&q_low)
+            && !ov.note.to_lowercase().contains(&q_low)
+        {
+            continue;
+        }
+        let mut max_disc = 0u8;
+        if ov.enabled {
+            for c in &active_camps {
+                let m = match c.target_scope.as_str() {
+                    "all" => true,
+                    "lucci" => ov.currency == 1,
+                    "cash" => ov.currency == 0,
+                    "items" => c.item_keys.contains(&ov.item_key),
+                    _ => false,
+                };
+                if m && c.discount_percent > max_disc {
+                    max_disc = c.discount_percent;
+                }
+            }
+        }
+        let eff_price = if max_disc > 0 && ov.price > 0 {
+            u32::try_from((u64::from(ov.price) * u64::from(100 - max_disc)) / 100)
+                .unwrap_or(ov.price)
+        } else {
+            ov.price
+        };
+        let eff_ref = if max_disc > 0 && ov.price > 0 {
+            ov.ref_price.max(ov.price)
+        } else {
+            ov.ref_price
+        };
+        fallback_items.push(json!({
+            "sku_id": format!("kr-item-{}", ov.item_key),
+            "item_key": ov.item_key,
+            "sys_item_id": 0,
+            "item_type": 0,
+            "bundle_count": 1,
+            "name": format!("Item #{}", ov.item_key),
+            "base_price": ov.price,
+            "base_ref_price": ov.ref_price,
+            "base_currency": ov.currency,
+            "effective_price": eff_price,
+            "effective_ref_price": eff_ref,
+            "effective_currency": ov.currency,
+            "enabled": ov.enabled,
+            "has_override": true,
+            "override_note": ov.note,
+            "active_discount_percent": max_disc,
+        }));
+    }
+    let total_matching = fallback_items.len();
+    fallback_items.truncate(limit);
+    Ok(Response::json(&json!({
+        "ok": true,
+        "now_utc": now,
+        "total_catalog_items": overrides.len(),
+        "total_matching": total_matching,
+        "overrides_count": overrides.len(),
+        "fxstock_checksums": [],
+        "items": fallback_items,
+    })))
+}
+
+async fn shop_override_upsert(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: ShopOverrideInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-override",
+    )?;
+    if input.currency > 1 {
+        return Err(AdminError::bad_request(
+            "invalid_currency",
+            "Loại tiền tệ phải là 0 (Xu/Cash) hoặc 1 (Vàng/Lucci).",
+        ));
+    }
+    let now = now_unix_secs()?;
+    let cat_opt = ctx.shop_ssi1_catalog.clone();
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        let res = execute_with_audit(
+            store,
+            &admin,
+            Command::ShopOverrideUpsert {
+                item_key: input.item_key,
+                price: input.price,
+                ref_price: input.ref_price,
+                currency: input.currency,
+                enabled: input.enabled,
+                note: input.note,
+            },
+            None,
+        )?;
+        if let Some(cat) = &cat_opt {
+            cat.sync_from_store(store, now);
+        }
+        Ok(res)
+    })
+    .await?;
+    let checksums = ctx
+        .shop_ssi1_catalog
+        .as_ref()
+        .map(|c| c.fxstock_checksums())
+        .unwrap_or_default();
+    Ok(Response::json(&json!({
+        "ok": true,
+        "override": out["override"],
+        "fxstock_checksums": checksums,
+    })))
+}
+
+async fn shop_override_delete(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: ShopOverrideDeleteInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-override-delete",
+    )?;
+    let now = now_unix_secs()?;
+    let cat_opt = ctx.shop_ssi1_catalog.clone();
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        let res = execute_with_audit(
+            store,
+            &admin,
+            Command::ShopOverrideDelete {
+                item_key: input.item_key,
+            },
+            None,
+        )?;
+        if let Some(cat) = &cat_opt {
+            cat.sync_from_store(store, now);
+        }
+        Ok(res)
+    })
+    .await?;
+    let checksums = ctx
+        .shop_ssi1_catalog
+        .as_ref()
+        .map(|c| c.fxstock_checksums())
+        .unwrap_or_default();
+    Ok(Response::json(&json!({
+        "ok": true,
+        "deleted": out["deleted"],
+        "fxstock_checksums": checksums,
+    })))
+}
+
+async fn shop_campaigns_list(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let params = parse_query(request.query())?;
+    if !params.is_empty() {
+        return Err(AdminError::bad_request(
+            "unexpected_query",
+            "Unexpected query parameter",
+        ));
+    }
+    let now = now_unix_secs()?;
+    let actor = read_actor_from_request(request);
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: "web-admin:shop-campaigns-list",
+        };
+        execute_with_audit(store, &admin, Command::ShopCampaignList {}, None)
+    })
+    .await?;
+    Ok(Response::json(&json!({
+        "ok": true,
+        "now_utc": now,
+        "campaigns": out["campaigns"],
+    })))
+}
+
+async fn shop_campaigns_create(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: ShopCampaignCreateInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-campaign-create",
+    )?;
+    let now = now_unix_secs()?;
+    let cat_opt = ctx.shop_ssi1_catalog.clone();
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        let res = execute_with_audit(
+            store,
+            &admin,
+            Command::ShopCampaignCreate {
+                name: input.name,
+                discount_percent: input.discount_percent,
+                target_scope: input.target_scope,
+                item_keys: input.item_keys,
+                start_utc: input.start_utc,
+                end_utc: input.end_utc,
+                enabled: input.enabled,
+            },
+            None,
+        )?;
+        if let Some(cat) = &cat_opt {
+            cat.sync_from_store(store, now);
+        }
+        Ok(res)
+    })
+    .await?;
+    let checksums = ctx
+        .shop_ssi1_catalog
+        .as_ref()
+        .map(|c| c.fxstock_checksums())
+        .unwrap_or_default();
+    Ok(Response::json(&json!({
+        "ok": true,
+        "campaign": out["campaign"],
+        "fxstock_checksums": checksums,
+    })))
+}
+
+async fn shop_campaigns_toggle(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: ShopCampaignToggleInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-campaign-toggle",
+    )?;
+    let now = now_unix_secs()?;
+    let cat_opt = ctx.shop_ssi1_catalog.clone();
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        let res = execute_with_audit(
+            store,
+            &admin,
+            Command::ShopCampaignToggle {
+                id: input.id,
+                enabled: input.enabled,
+            },
+            None,
+        )?;
+        if let Some(cat) = &cat_opt {
+            cat.sync_from_store(store, now);
+        }
+        Ok(res)
+    })
+    .await?;
+    let checksums = ctx
+        .shop_ssi1_catalog
+        .as_ref()
+        .map(|c| c.fxstock_checksums())
+        .unwrap_or_default();
+    Ok(Response::json(&json!({
+        "ok": true,
+        "campaign": out["campaign"],
+        "fxstock_checksums": checksums,
+    })))
+}
+
+async fn shop_campaigns_delete(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: ShopCampaignDeleteInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-campaign-delete",
+    )?;
+    let now = now_unix_secs()?;
+    let cat_opt = ctx.shop_ssi1_catalog.clone();
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        let res = execute_with_audit(
+            store,
+            &admin,
+            Command::ShopCampaignDelete { id: input.id },
+            None,
+        )?;
+        if let Some(cat) = &cat_opt {
+            cat.sync_from_store(store, now);
+        }
+        Ok(res)
+    })
+    .await?;
+    let checksums = ctx
+        .shop_ssi1_catalog
+        .as_ref()
+        .map(|c| c.fxstock_checksums())
+        .unwrap_or_default();
+    Ok(Response::json(&json!({
+        "ok": true,
+        "deleted": out["deleted"],
+        "fxstock_checksums": checksums,
+    })))
+}
+
+async fn shop_tlshop_list(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let params = parse_query(request.query())?;
+    if !params.is_empty() {
+        return Err(AdminError::bad_request(
+            "unexpected_query",
+            "Unexpected query parameter",
+        ));
+    }
+    let now = now_unix_secs()?;
+    let actor = read_actor_from_request(request);
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: "web-admin:shop-tlshop-list",
+        };
+        execute_with_audit(store, &admin, Command::TlShopList {}, None)
+    })
+    .await?;
+    let preview_items = ctx
+        .shop_ssi1_catalog
+        .as_ref()
+        .map(|c| c.admin_preview_items().to_vec())
+        .unwrap_or_default();
+    Ok(Response::json(&json!({
+        "ok": true,
+        "now_utc": now,
+        "items": out["items"],
+        "catalog_preview": preview_items,
+    })))
+}
+
+async fn shop_tlshop_upsert(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: TlShopUpsertInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-tlshop-upsert",
+    )?;
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        execute_with_audit(
+            store,
+            &admin,
+            Command::TlShopUpsert {
+                tl_item_key: input.tl_item_key,
+                sys_item_id: input.sys_item_id,
+                title: input.title,
+                desc_text: input.desc_text,
+                qty: input.qty,
+                duration_days: input.duration_days,
+                grade: input.grade,
+                currency: input.currency,
+                orig_price: input.orig_price,
+                sale_price: input.sale_price,
+                badge_text: input.badge_text,
+                is_hot: input.is_hot,
+                start_utc: input.start_utc,
+                end_utc: input.end_utc,
+                enabled: input.enabled,
+            },
+            None,
+        )
+    })
+    .await?;
+    Ok(Response::json(&json!({
+        "ok": true,
+        "item": out["item"],
+    })))
+}
+
+async fn shop_tlshop_delete(ctx: &AdminContext, request: &Request) -> RouteResult {
+    let input: TlShopDeleteInput = parse_json(request)?;
+    let (actor, reason) = resolve_optional_audit(
+        request,
+        input.actor.as_deref(),
+        input.reason.as_deref(),
+        "web-admin:shop-tlshop-delete",
+    )?;
+    let out = run_db(ctx, move |store| {
+        let admin = Admin {
+            actor: &actor,
+            reason: &reason,
+        };
+        execute_with_audit(
+            store,
+            &admin,
+            Command::TlShopDelete {
+                tl_item_key: input.tl_item_key,
+            },
+            None,
+        )
+    })
+    .await?;
+    Ok(Response::json(&json!({
+        "ok": true,
+        "deleted": out["deleted"],
     })))
 }
 

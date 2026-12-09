@@ -45,7 +45,11 @@ use std::{
     fs, io,
     net::Ipv4Addr,
     path::{Component, Path, PathBuf},
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
     time::Duration,
 };
@@ -240,6 +244,61 @@ struct LoadedSettings {
     shop_ssi1_catalog: Option<Arc<LoadedShopSsi1Catalog>>,
 }
 
+#[derive(Clone, Debug, serde::Serialize)]
+pub(crate) struct AdminShopStockMeta {
+    pub sku_id: String,
+    pub item_key: u32,
+    pub sys_item_id: u32,
+    pub item_type: u8,
+    pub bundle_count: u32,
+    pub price: u32,
+    pub ref_price: u32,
+    /// `0` = `XU` (Cash), `1` = `VÀNG` (Lucci)
+    pub currency: u8,
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EffectiveShopItemState {
+    pub price: u32,
+    pub ref_price: u32,
+    pub currency: u8,
+    pub enabled: bool,
+    pub discount_percent: u8,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub(crate) struct AdminShopCatalogRow {
+    pub sku_id: String,
+    pub item_key: u32,
+    pub sys_item_id: u32,
+    pub item_type: u8,
+    pub bundle_count: u32,
+    pub name: String,
+    pub base_price: u32,
+    pub base_ref_price: u32,
+    pub base_currency: u8,
+    pub effective_price: u32,
+    pub effective_ref_price: u32,
+    pub effective_currency: u8,
+    pub enabled: bool,
+    pub has_override: bool,
+    pub override_note: String,
+    pub active_discount_percent: u8,
+}
+
+#[derive(Debug)]
+struct ShopPricingOverlay {
+    rules_revision: u64,
+    last_db_poll_unix: i64,
+    overrides: std::collections::BTreeMap<u32, crate::accounts::ShopItemOverrideRecord>,
+    campaigns: Vec<crate::accounts::ShopSaleCampaignRecord>,
+    cached_key: Option<(u64, Vec<(i64, u8)>)>,
+    effective_parts: Arc<Vec<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>>,
+    effective_checksums: Vec<u32>,
+    effective_by_key: std::collections::HashMap<u32, EffectiveShopItemState>,
+}
+
 /// Validated KR 00967 `ssi1` Shop cache bundle loaded from `f4_shop_ssi1_dir`.
 #[derive(Clone, Debug)]
 pub(crate) struct LoadedShopSsi1Catalog {
@@ -248,11 +307,19 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) stringtable: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) product: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) lucci_prices: std::collections::HashMap<u32, u32>,
+    pub(crate) cash_prices: std::collections::HashMap<u32, u32>,
     pub(crate) item_ids_by_key: std::collections::HashMap<u32, u32>,
     pub(crate) sys_items_by_id:
         std::collections::BTreeMap<u32, kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord>,
+    pub(crate) meta_by_key: std::collections::HashMap<u32, AdminShopStockMeta>,
+    pub(crate) admin_preview_items: Vec<AdminShopStockMeta>,
+    pub(crate) bomber_unlock_sys_ids: Vec<u32>,
+    pub(crate) pet_unlock_entries: Vec<(u32, u32, Vec<u8>)>,
+    pub(crate) cosmetic_unlock_sys_ids: Vec<u32>,
     pub(crate) sys_item_51_packets: Vec<Vec<u8>>,
     pub(crate) shop_categories_675_wire: Option<Vec<u8>>,
+    pricing_overlay: Arc<std::sync::RwLock<ShopPricingOverlay>>,
+    database_path: Arc<std::sync::OnceLock<PathBuf>>,
 }
 
 impl LoadedShopSsi1Catalog {
@@ -377,7 +444,9 @@ impl LoadedShopSsi1Catalog {
         let total_parts = u32::try_from(fxstock_parts.len())
             .map_err(|_| io::Error::other("fxstock part count out of range"))?;
         let mut lucci_prices = std::collections::HashMap::new();
+        let mut cash_prices = std::collections::HashMap::new();
         let mut item_ids_by_key = std::collections::HashMap::new();
+        let mut meta_by_key = std::collections::HashMap::new();
         let mut sys_items_by_id = std::collections::BTreeMap::new();
         for (idx, part) in fxstock_parts.iter().enumerate() {
             encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
@@ -386,6 +455,8 @@ impl LoadedShopSsi1Catalog {
             {
                 if entry.currency == 1 {
                     lucci_prices.insert(entry.key, entry.price);
+                } else if entry.currency == 0 {
+                    cash_prices.insert(entry.key, entry.price);
                 }
             }
             for (key, item_id) in
@@ -394,12 +465,129 @@ impl LoadedShopSsi1Catalog {
             {
                 item_ids_by_key.insert(key, item_id);
             }
+            for meta in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_metas(&part.stream_bytes)
+                .unwrap_or_default()
+            {
+                let decoded_name = kr_wire::kr00967::text949x::decode(&meta.name)
+                    .unwrap_or_else(|_| String::from_utf8_lossy(&meta.name).into_owned())
+                    .trim()
+                    .to_owned();
+                meta_by_key.entry(meta.key).or_insert(AdminShopStockMeta {
+                    sku_id: format!("kr-item-{}", meta.key),
+                    item_key: meta.key,
+                    sys_item_id: meta.item_id,
+                    item_type: meta.item_type,
+                    bundle_count: meta.bundle_count.max(1),
+                    price: meta.price,
+                    ref_price: meta.ref_price,
+                    currency: meta.currency,
+                    name: decoded_name,
+                });
+            }
             for rec in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems(&part.stream_bytes)
                 .unwrap_or_default()
             {
                 sys_items_by_id.entry(rec.item_id).or_insert(rec);
             }
         }
+
+        // Ensure every playable Bomber character ID (`2..=11`, `120..=131`, `150..=151`, `3000..=3004`)
+        // has a `cat = 16` `CSysItem` record (`+0x38 = char_id`) so `Unlock All 100%` unlocks every character.
+        if !sys_items_by_id.is_empty() {
+            let covered_chars: std::collections::HashSet<u32> = sys_items_by_id
+                .values()
+                .filter(|r| r.item_type == 16 && r.field_56 != 0)
+                .map(|r| r.field_56)
+                .collect();
+            for char_id in (2u32..=11)
+                .chain(120..=131)
+                .chain(150..=151)
+                .chain(3000..=3004)
+            {
+                if covered_chars.contains(&char_id) {
+                    continue;
+                }
+                let mut synth_id = 990_000u32.saturating_add(char_id);
+                while sys_items_by_id.contains_key(&synth_id) {
+                    synth_id = synth_id.saturating_add(1);
+                }
+                sys_items_by_id.insert(
+                    synth_id,
+                    kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                        item_id: synth_id,
+                        item_type: 16,
+                        icon: b"Item/Bomber2".to_vec(),
+                        field_56: char_id,
+                        field_68: 0,
+                        field_80: 0,
+                        name: format!("Bomber {char_id}").into_bytes(),
+                        rarity_grade: 0,
+                        field_128: 0,
+                        field_140: 0,
+                    },
+                );
+            }
+        }
+
+        let bomber_unlock_sys_ids: Vec<u32> = sys_items_by_id
+            .values()
+            .filter(|r| r.item_type == 16 && r.field_56 != 0)
+            .map(|r| r.item_id)
+            .collect();
+
+        let mut seen_pet_types = std::collections::BTreeSet::new();
+        let mut pet_unlock_entries = Vec::new();
+        for rec in sys_items_by_id.values() {
+            if rec.item_type == 59
+                && (1..=94).contains(&rec.field_56)
+                && seen_pet_types.insert(rec.field_56)
+            {
+                let mut pet_name = rec.name.clone();
+                if pet_name.is_empty() {
+                    pet_name = format!("Pet {}", rec.field_56).into_bytes();
+                } else if pet_name.len() > 24 {
+                    pet_name.truncate(24);
+                }
+                pet_unlock_entries.push((rec.field_56, rec.item_id, pet_name));
+            }
+        }
+
+        let mut cosmetic_unlock_sys_ids = Vec::new();
+        let mut per_cat_counts = std::collections::HashMap::<u8, usize>::new();
+        for rec in sys_items_by_id.values() {
+            // Cosmetic / visual categories (balloons, hats, outfits, wings, effects, backgrounds, flags)
+            if matches!(rec.item_type, 2..=15 | 17..=45) {
+                let cnt = per_cat_counts.entry(rec.item_type).or_insert(0);
+                if *cnt < 4 && cosmetic_unlock_sys_ids.len() < 96 {
+                    *cnt += 1;
+                    cosmetic_unlock_sys_ids.push(rec.item_id);
+                }
+            }
+        }
+
+        let mut preview_candidates: Vec<AdminShopStockMeta> = meta_by_key
+            .values()
+            .filter(|m| m.item_key != 0 && m.sys_item_id != 0 && !m.name.is_empty())
+            .cloned()
+            .collect();
+        preview_candidates.sort_by_key(|m| (m.currency == 0, m.item_key));
+        let mut admin_preview_items = Vec::with_capacity(240);
+        // Include up to 120 Lucci items + up to 120 Cash (XU) items so Admin dropdowns cover both currencies!
+        let mut lucci_cnt = 0usize;
+        let mut cash_cnt = 0usize;
+        for item in preview_candidates {
+            if item.currency == 1 && lucci_cnt < 120 {
+                lucci_cnt += 1;
+                admin_preview_items.push(item);
+            } else if item.currency == 0 && item.price > 0 && cash_cnt < 120 {
+                cash_cnt += 1;
+                admin_preview_items.push(item);
+            }
+            if lucci_cnt >= 120 && cash_cnt >= 120 {
+                break;
+            }
+        }
+
         let sys_item_51_packets = if sys_items_by_id.is_empty() {
             Vec::new()
         } else {
@@ -423,28 +611,443 @@ impl LoadedShopSsi1Catalog {
                 Some(wire) => Some(wire),
                 None => Self::read_shop_categories_675(&dir.join("shop_categories.tsv"))?,
             };
+        let base_checksums: Vec<u32> = fxstock_parts.iter().map(|p| p.stream_checksum).collect();
+        let initial_effective: std::collections::HashMap<u32, EffectiveShopItemState> = meta_by_key
+            .values()
+            .map(|m| {
+                (
+                    m.item_key,
+                    EffectiveShopItemState {
+                        price: m.price,
+                        ref_price: m.ref_price,
+                        currency: m.currency,
+                        enabled: true,
+                        discount_percent: 0,
+                    },
+                )
+            })
+            .collect();
+        let pricing_overlay = Arc::new(std::sync::RwLock::new(ShopPricingOverlay {
+            rules_revision: 0,
+            last_db_poll_unix: 0,
+            overrides: std::collections::BTreeMap::new(),
+            campaigns: Vec::new(),
+            cached_key: Some((0, Vec::new())),
+            effective_parts: Arc::new(fxstock_parts.clone()),
+            effective_checksums: base_checksums,
+            effective_by_key: initial_effective,
+        }));
         Ok(Self {
             fxstock_parts,
             packagemap,
             stringtable,
             product,
             lucci_prices,
+            cash_prices,
             item_ids_by_key,
             sys_items_by_id,
+            meta_by_key,
+            admin_preview_items,
+            bomber_unlock_sys_ids,
+            pet_unlock_entries,
+            cosmetic_unlock_sys_ids,
             sys_item_51_packets,
             shop_categories_675_wire,
+            pricing_overlay,
+            database_path: Arc::new(std::sync::OnceLock::new()),
         })
     }
 
-    pub(crate) fn fxstock_checksums(&self) -> Vec<u32> {
-        self.fxstock_parts
+    fn now_unix_secs() -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1_735_689_600, |d| {
+                i64::try_from(d.as_secs()).unwrap_or(1_735_689_600)
+            })
+    }
+
+    fn active_campaigns_at(
+        campaigns: &[crate::accounts::ShopSaleCampaignRecord],
+        now_unix: i64,
+    ) -> Vec<&crate::accounts::ShopSaleCampaignRecord> {
+        campaigns
             .iter()
-            .map(|part| part.stream_checksum)
+            .filter(|c| c.enabled && now_unix >= c.start_utc && now_unix < c.end_utc)
             .collect()
     }
 
+    fn active_campaign_sig(
+        campaigns: &[crate::accounts::ShopSaleCampaignRecord],
+        now_unix: i64,
+    ) -> Vec<(i64, u8)> {
+        let mut sig: Vec<(i64, u8)> = Self::active_campaigns_at(campaigns, now_unix)
+            .into_iter()
+            .map(|c| (c.id, c.discount_percent))
+            .collect();
+        sig.sort_unstable();
+        sig
+    }
+
+    fn compute_item_state(
+        item_key: u32,
+        orig_price: u32,
+        orig_ref_price: u32,
+        orig_currency: u8,
+        overrides: &std::collections::BTreeMap<u32, crate::accounts::ShopItemOverrideRecord>,
+        active_campaigns: &[&crate::accounts::ShopSaleCampaignRecord],
+    ) -> EffectiveShopItemState {
+        let (enabled, currency, base_price, mut ref_price) =
+            if let Some(ov) = overrides.get(&item_key) {
+                (ov.enabled, ov.currency.min(1), ov.price, ov.ref_price)
+            } else {
+                (true, orig_currency.min(1), orig_price, orig_ref_price)
+            };
+        if !enabled {
+            return EffectiveShopItemState {
+                price: base_price,
+                ref_price,
+                currency,
+                enabled: false,
+                discount_percent: 0,
+            };
+        }
+        let mut max_discount = 0u8;
+        for camp in active_campaigns {
+            let matches_scope = match camp.target_scope.as_str() {
+                "all" => true,
+                "lucci" => currency == 1,
+                "cash" => currency == 0,
+                "items" => {
+                    camp.item_keys.binary_search(&item_key).is_ok()
+                        || camp.item_keys.contains(&item_key)
+                }
+                _ => false,
+            };
+            if matches_scope && camp.discount_percent > max_discount {
+                max_discount = camp.discount_percent.min(100);
+            }
+        }
+        let price = if max_discount > 0 && base_price > 0 {
+            ref_price = ref_price.max(base_price);
+            u32::try_from(
+                (u64::from(base_price) * u64::from(100u8.saturating_sub(max_discount))) / 100,
+            )
+            .unwrap_or(base_price)
+        } else {
+            base_price
+        };
+        EffectiveShopItemState {
+            price,
+            ref_price,
+            currency,
+            enabled: true,
+            discount_percent: max_discount,
+        }
+    }
+
+    #[cfg_attr(test, allow(dead_code))]
+    pub(crate) fn attach_database(&self, db: PathBuf) {
+        let _ = self.database_path.set(db.clone());
+        if let Ok(store) = Store::open_existing(&db) {
+            self.sync_from_store(&store, Self::now_unix_secs());
+        }
+    }
+
+    pub(crate) fn sync_from_store(&self, store: &Store, now_unix: i64) {
+        let Ok(ov_list) = store.list_shop_item_overrides() else {
+            return;
+        };
+        let Ok(campaigns) = store.list_shop_sale_campaigns() else {
+            return;
+        };
+        let mut ov_map = std::collections::BTreeMap::new();
+        for ov in ov_list {
+            ov_map.insert(ov.item_key, ov);
+        }
+        if let Ok(mut guard) = self.pricing_overlay.write() {
+            guard.last_db_poll_unix = now_unix;
+            if guard.overrides != ov_map || guard.campaigns != campaigns {
+                guard.rules_revision = guard.rules_revision.wrapping_add(1).max(1);
+                guard.overrides = ov_map;
+                guard.campaigns = campaigns;
+                guard.cached_key = None;
+            }
+        }
+        let _ = self.ensure_overlay_at(now_unix);
+    }
+
+    fn ensure_overlay_at(
+        &self,
+        now_unix: i64,
+    ) -> Arc<Vec<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>> {
+        if let Some(db) = self.database_path.get() {
+            let need_poll = self
+                .pricing_overlay
+                .read()
+                .ok()
+                .is_some_and(|g| (now_unix - g.last_db_poll_unix).abs() >= 2);
+            if need_poll
+                && let Ok(store) = Store::open_existing(db)
+                && let (Ok(ov_list), Ok(campaigns)) = (
+                    store.list_shop_item_overrides(),
+                    store.list_shop_sale_campaigns(),
+                )
+            {
+                let mut ov_map = std::collections::BTreeMap::new();
+                for ov in ov_list {
+                    ov_map.insert(ov.item_key, ov);
+                }
+                if let Ok(mut guard) = self.pricing_overlay.write() {
+                    guard.last_db_poll_unix = now_unix;
+                    if guard.overrides != ov_map || guard.campaigns != campaigns {
+                        guard.rules_revision = guard.rules_revision.wrapping_add(1).max(1);
+                        guard.overrides = ov_map;
+                        guard.campaigns = campaigns;
+                        guard.cached_key = None;
+                    }
+                }
+            }
+        }
+
+        if let Ok(guard) = self.pricing_overlay.read() {
+            let sig = (
+                guard.rules_revision,
+                Self::active_campaign_sig(&guard.campaigns, now_unix),
+            );
+            if guard.cached_key.as_ref() == Some(&sig) {
+                return guard.effective_parts.clone();
+            }
+        }
+
+        let Ok(mut guard) = self.pricing_overlay.write() else {
+            return Arc::new(self.fxstock_parts.clone());
+        };
+        let sig = (
+            guard.rules_revision,
+            Self::active_campaign_sig(&guard.campaigns, now_unix),
+        );
+        if guard.cached_key.as_ref() == Some(&sig) {
+            return guard.effective_parts.clone();
+        }
+
+        let active = Self::active_campaigns_at(&guard.campaigns, now_unix);
+        let mut effective_by_key = std::collections::HashMap::with_capacity(self.meta_by_key.len());
+        for (&key, meta) in &self.meta_by_key {
+            effective_by_key.insert(
+                key,
+                Self::compute_item_state(
+                    key,
+                    meta.price,
+                    meta.ref_price,
+                    meta.currency,
+                    &guard.overrides,
+                    &active,
+                ),
+            );
+        }
+
+        let mut new_parts = Vec::with_capacity(self.fxstock_parts.len());
+        for part in &self.fxstock_parts {
+            let rewritten = kr_wire::kr00967::f4_shop_mypage::rewrite_fxstock_stream(
+                part,
+                |key, orig_p, orig_rp, orig_c| {
+                    let st = Self::compute_item_state(
+                        key,
+                        orig_p,
+                        orig_rp,
+                        orig_c,
+                        &guard.overrides,
+                        &active,
+                    );
+                    effective_by_key.entry(key).or_insert(st);
+                    kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
+                        price: st.price,
+                        ref_price: st.ref_price,
+                        currency: st.currency,
+                        enabled: st.enabled,
+                    }
+                },
+            )
+            .unwrap_or_else(|_| part.clone());
+            new_parts.push(rewritten);
+        }
+
+        let checksums: Vec<u32> = new_parts.iter().map(|p| p.stream_checksum).collect();
+        let parts_arc = Arc::new(new_parts);
+        guard.effective_parts = parts_arc.clone();
+        guard.effective_checksums = checksums;
+        guard.effective_by_key = effective_by_key;
+        guard.cached_key = Some(sig);
+        parts_arc
+    }
+
+    pub(crate) fn effective_fxstock_parts(
+        &self,
+    ) -> Arc<Vec<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>> {
+        self.ensure_overlay_at(Self::now_unix_secs())
+    }
+
+    pub(crate) fn fxstock_checksums(&self) -> Vec<u32> {
+        let parts = self.effective_fxstock_parts();
+        parts.iter().map(|part| part.stream_checksum).collect()
+    }
+
+    pub(crate) fn effective_item_state(&self, item_key: u32) -> Option<EffectiveShopItemState> {
+        let _ = self.ensure_overlay_at(Self::now_unix_secs());
+        if let Ok(guard) = self.pricing_overlay.read()
+            && let Some(&st) = guard.effective_by_key.get(&item_key)
+        {
+            return Some(st);
+        }
+        if let Some(&p) = self.lucci_prices.get(&item_key) {
+            return Some(EffectiveShopItemState {
+                price: p,
+                ref_price: 0,
+                currency: 1,
+                enabled: true,
+                discount_percent: 0,
+            });
+        }
+        if let Some(&p) = self.cash_prices.get(&item_key) {
+            return Some(EffectiveShopItemState {
+                price: p,
+                ref_price: 0,
+                currency: 0,
+                enabled: true,
+                discount_percent: 0,
+            });
+        }
+        None
+    }
+
     pub(crate) fn lucci_price(&self, item_key: u32) -> Option<u32> {
-        self.lucci_prices.get(&item_key).copied()
+        self.effective_item_state(item_key)
+            .filter(|st| st.enabled && st.currency == 1)
+            .map(|st| st.price)
+    }
+
+    pub(crate) fn cash_price(&self, item_key: u32) -> Option<u32> {
+        self.effective_item_state(item_key)
+            .filter(|st| st.enabled && st.currency == 0)
+            .map(|st| st.price)
+    }
+
+    pub(crate) fn has_stock_key(&self, item_key: u32) -> bool {
+        let exists = self.lucci_prices.contains_key(&item_key)
+            || self.cash_prices.contains_key(&item_key)
+            || self.item_ids_by_key.contains_key(&item_key);
+        if !exists {
+            return false;
+        }
+        self.effective_item_state(item_key)
+            .is_none_or(|st| st.enabled)
+    }
+
+    pub(crate) fn search_admin_items(
+        &self,
+        query: &str,
+        currency_filter: Option<u8>,
+        overridden_only: bool,
+        limit: usize,
+        now_unix: i64,
+    ) -> (usize, usize, Vec<AdminShopCatalogRow>) {
+        let _ = self.ensure_overlay_at(now_unix);
+        let q_lower = query.trim().to_lowercase();
+        let cap = limit.clamp(1, 500);
+        let total_catalog = self.meta_by_key.len();
+        let Ok(guard) = self.pricing_overlay.read() else {
+            return (total_catalog, 0, Vec::new());
+        };
+        let mut keys: Vec<u32> = self.meta_by_key.keys().copied().collect();
+        keys.sort_unstable();
+        let mut total_matching = 0usize;
+        let mut rows = Vec::with_capacity(cap.min(128));
+        for key in keys {
+            let Some(meta) = self.meta_by_key.get(&key) else {
+                continue;
+            };
+            let ov_opt = guard.overrides.get(&key);
+            if overridden_only && ov_opt.is_none() {
+                continue;
+            }
+            let eff = guard
+                .effective_by_key
+                .get(&key)
+                .copied()
+                .unwrap_or(EffectiveShopItemState {
+                    price: meta.price,
+                    ref_price: meta.ref_price,
+                    currency: meta.currency,
+                    enabled: true,
+                    discount_percent: 0,
+                });
+            if let Some(cf) = currency_filter
+                && eff.currency != cf
+            {
+                continue;
+            }
+            if !q_lower.is_empty() {
+                let key_str = key.to_string();
+                let sys_str = meta.sys_item_id.to_string();
+                let matches_q = meta.name.to_lowercase().contains(&q_lower)
+                    || key_str.contains(&q_lower)
+                    || sys_str.contains(&q_lower)
+                    || meta.sku_id.to_lowercase().contains(&q_lower);
+                if !matches_q {
+                    continue;
+                }
+            }
+            total_matching += 1;
+            if rows.len() < cap {
+                rows.push(AdminShopCatalogRow {
+                    sku_id: meta.sku_id.clone(),
+                    item_key: meta.item_key,
+                    sys_item_id: meta.sys_item_id,
+                    item_type: meta.item_type,
+                    bundle_count: meta.bundle_count,
+                    name: meta.name.clone(),
+                    base_price: meta.price,
+                    base_ref_price: meta.ref_price,
+                    base_currency: meta.currency,
+                    effective_price: eff.price,
+                    effective_ref_price: eff.ref_price,
+                    effective_currency: eff.currency,
+                    enabled: eff.enabled,
+                    has_override: ov_opt.is_some(),
+                    override_note: ov_opt.map(|o| o.note.clone()).unwrap_or_default(),
+                    active_discount_percent: eff.discount_percent,
+                });
+            }
+        }
+        (total_catalog, total_matching, rows)
+    }
+
+    pub(crate) fn stock_meta(&self, item_key: u32) -> Option<&AdminShopStockMeta> {
+        self.meta_by_key.get(&item_key)
+    }
+
+    pub(crate) fn stock_meta_for_sys_item_id(
+        &self,
+        sys_item_id: u32,
+    ) -> Option<&AdminShopStockMeta> {
+        self.item_key_for_sys_item_id(sys_item_id)
+            .and_then(|k| self.meta_by_key.get(&k))
+    }
+
+    pub(crate) fn admin_preview_items(&self) -> &[AdminShopStockMeta] {
+        &self.admin_preview_items
+    }
+
+    pub(crate) fn bomber_unlock_sys_ids(&self) -> &[u32] {
+        &self.bomber_unlock_sys_ids
+    }
+
+    pub(crate) fn pet_unlock_entries(&self) -> &[(u32, u32, Vec<u8>)] {
+        &self.pet_unlock_entries
+    }
+
+    pub(crate) fn cosmetic_unlock_sys_ids(&self) -> &[u32] {
+        &self.cosmetic_unlock_sys_ids
     }
 
     pub(crate) fn sys_item_id(&self, item_key: u32) -> Option<u32> {
@@ -1089,6 +1692,8 @@ struct ActiveSettings {
     database: Option<PathBuf>,
     live_sessions: Arc<crate::admin_ops::LiveSessionRegistry>,
     lobby_chat: Arc<crate::ingame_tls::lobby_chat::Directory>,
+    unlock_all_state: Arc<AtomicBool>,
+    full_game_hub: Arc<Mutex<Option<Arc<crate::ingame_tls::live_fullgame::LiveFullGameHub>>>>,
 }
 
 #[derive(Clone)]
@@ -1107,7 +1712,6 @@ pub(crate) struct Active {
     #[cfg(not(test))]
     shop_ssi1_catalog: Option<Arc<LoadedShopSsi1Catalog>>,
     pub(crate) project_own291_level: bool,
-    pub(crate) unlock_all_catalog: bool,
     pub(crate) player_full_game_mode: bool,
     pub(crate) web_shop: Option<crate::web_shop::WebShopAuth>,
     projections: Arc<ActiveSettings>,
@@ -1127,7 +1731,6 @@ impl Active {
             #[cfg(not(test))]
             emit_f4_shop_20_reply: false,
             project_own291_level: false,
-            unlock_all_catalog: false,
             player_full_game_mode: false,
             web_shop: None,
             projections: Arc::default(),
@@ -1142,6 +1745,17 @@ impl Active {
     }
     pub(crate) fn lobby_chat(&self) -> &Arc<crate::ingame_tls::lobby_chat::Directory> {
         &self.projections.lobby_chat
+    }
+    pub(crate) fn unlock_all_state(&self) -> &Arc<AtomicBool> {
+        &self.projections.unlock_all_state
+    }
+    pub(crate) fn is_unlock_all(&self) -> bool {
+        self.projections.unlock_all_state.load(Ordering::Relaxed)
+    }
+    pub(crate) fn full_game_hub(
+        &self,
+    ) -> &Arc<Mutex<Option<Arc<crate::ingame_tls::live_fullgame::LiveFullGameHub>>>> {
+        &self.projections.full_game_hub
     }
     pub(crate) fn bridge(&self) -> Bridge {
         self.bridge.clone()
@@ -1223,12 +1837,12 @@ impl Active {
     }
     pub(crate) fn catalog_access(&self) -> CatalogAccess {
         CatalogAccess {
-            unlock_all: self.unlock_all_catalog,
+            unlock_all: self.is_unlock_all(),
         }
     }
     pub(crate) fn match_items(&self, persist_matches: bool) -> Option<MatchItems> {
         let service = self.account_service()?;
-        if !self.unlock_all_catalog && !(persist_matches && service.settings().rewards_enabled()) {
+        if !self.is_unlock_all() && !(persist_matches && service.settings().rewards_enabled()) {
             return None;
         }
         Some(MatchItems {
@@ -1242,7 +1856,7 @@ impl Active {
         player: i64,
     ) -> Option<crate::web_shop::WebShopToken> {
         let auth = self.web_shop.as_ref()?;
-        if self.unlock_all_catalog {
+        if self.is_unlock_all() {
             let _operation = auth.launcher_operation().await;
             let (hard, idle) = self.client.session_deadlines(token, player).await.ok()?;
             let observed = std::time::Instant::now();
@@ -1268,7 +1882,7 @@ impl Active {
     }
 
     pub(crate) async fn logout_public(&self, token: Token, player: i64) -> io::Result<bool> {
-        if let Some(auth) = self.web_shop.as_ref().filter(|_| self.unlock_all_catalog) {
+        if let Some(auth) = self.web_shop.as_ref().filter(|_| self.is_unlock_all()) {
             let operation = auth.launcher_operation().await;
             let active = self.clone();
             // Finish revocation even if the RPC times out while SQLite is
@@ -1448,18 +2062,44 @@ impl Owner {
         } else {
             None
         };
+        let initial_unlock_all = if projection.is_some() {
+            Store::open_existing(&config.database)
+                .ok()
+                .and_then(|s| s.get_unlock_all_override().ok().flatten())
+                .unwrap_or(config.unlock_all_catalog)
+        } else {
+            config.unlock_all_catalog
+        };
+        let unlock_all_state = Arc::new(AtomicBool::new(initial_unlock_all));
+        let full_game_hub = Arc::new(Mutex::new(None));
         bridge = bridge
             .with_patched_949x_names(config.patched_949x_names)
-            .with_unlock_all(config.unlock_all_catalog);
+            .with_unlock_all_state(unlock_all_state.clone());
         let live_sessions = Arc::new(crate::admin_ops::LiveSessionRegistry::default());
         let lobby_chat = Arc::new(if config.patched_949x_names {
             crate::ingame_tls::lobby_chat::Directory::for_database(&config.database)?
         } else {
             crate::ingame_tls::lobby_chat::Directory::default()
         });
+        let admin_shop_catalog = {
+            #[cfg(not(test))]
+            {
+                if projection.is_some()
+                    && let Some(cat) = &settings.shop_ssi1_catalog
+                {
+                    cat.attach_database(config.database.clone());
+                }
+                settings.shop_ssi1_catalog.clone()
+            }
+            #[cfg(test)]
+            {
+                None
+            }
+        };
         let mut admin_endpoint = AdminEndpointGuard(None);
         let web_shop = match web_shop {
             Some(opened) => {
+                let opened = opened.with_unlock_all_state(unlock_all_state.clone());
                 if let std::net::SocketAddr::V4(bind_v4) = opened.local_addr()?
                     && *bind_v4.ip() == Ipv4Addr::LOCALHOST
                 {
@@ -1483,6 +2123,10 @@ impl Owner {
                         },
                         bridge: Some(bridge.clone()),
                         live_sessions: live_sessions.clone(),
+                        lobby_chat: lobby_chat.clone(),
+                        full_game_hub: full_game_hub.clone(),
+                        unlock_all_state: unlock_all_state.clone(),
+                        shop_ssi1_catalog: admin_shop_catalog,
                         hub: None,
                         epoch: boot_epoch,
                         instance: None,
@@ -1516,7 +2160,6 @@ impl Owner {
                 #[cfg(not(test))]
                 shop_ssi1_catalog: settings.shop_ssi1_catalog,
                 project_own291_level: config.project_own291_level,
-                unlock_all_catalog: config.unlock_all_catalog,
                 player_full_game_mode: config.player_full_game_mode,
                 web_shop: web_shop.as_ref().map(crate::web_shop::Opened::auth),
                 projections: Arc::new(ActiveSettings {
@@ -1530,6 +2173,8 @@ impl Owner {
                         .then(|| config.database.clone()),
                     live_sessions,
                     lobby_chat,
+                    unlock_all_state,
+                    full_game_hub,
                 }),
                 projection,
             },

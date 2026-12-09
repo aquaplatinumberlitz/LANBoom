@@ -378,6 +378,14 @@ impl Opened {
         self
     }
 
+    pub(crate) fn with_unlock_all_state(
+        mut self,
+        state: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        self.shop = self.shop.with_unlock_all_state(state);
+        self
+    }
+
     pub(crate) fn with_admin_rooms(
         mut self,
         hub: Option<Arc<crate::room_service::Hub>>,
@@ -431,6 +439,7 @@ pub(crate) async fn open(config: Config) -> io::Result<Opened> {
 /// A local portal with optional storage and status policies.
 pub struct WebShop {
     config: Config,
+    unlock_all_state: Arc<std::sync::atomic::AtomicBool>,
     custom_maps: Option<Arc<AsyncMutex<CustomMapStore>>>,
     f3_pve_registry: Arc<F3PveRegistry>,
     f4_security_kits: Arc<F4SecurityKitsRuntime>,
@@ -444,8 +453,10 @@ pub struct WebShop {
 
 impl WebShop {
     pub fn new(config: Config) -> Self {
+        let initial_unlock = config.unlock_all;
         Self {
             config,
+            unlock_all_state: Arc::new(std::sync::atomic::AtomicBool::new(initial_unlock)),
             custom_maps: None,
             f3_pve_registry: Arc::new(F3PveRegistry::default()),
             f4_security_kits: Arc::new(F4SecurityKitsRuntime::default()),
@@ -460,8 +471,22 @@ impl WebShop {
 
     /// Attach loopback-only Web Admin runtime state.
     pub fn with_admin(mut self, admin: AdminContext) -> Self {
+        self.unlock_all_state = admin.unlock_all_state.clone();
         self.admin = Some(admin);
         self
+    }
+
+    pub(crate) fn with_unlock_all_state(
+        mut self,
+        state: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        self.unlock_all_state = state;
+        self
+    }
+
+    pub(crate) fn is_unlock_all(&self) -> bool {
+        self.unlock_all_state
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Wire live `Hub` room listing/closing into an attached Web Admin context.
@@ -2032,7 +2057,9 @@ async fn route(
     peer_ip: IpAddr,
     request: &Request,
 ) -> Result<Response, Status> {
-    let config = &shop.config;
+    let mut effective_config = shop.config.clone();
+    effective_config.unlock_all = shop.is_unlock_all();
+    let config = &effective_config;
     let path = request.path();
     let query = request.query();
     if path == "/admin"

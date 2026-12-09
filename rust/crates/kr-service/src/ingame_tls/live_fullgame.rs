@@ -38,7 +38,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -85,7 +85,7 @@ pub(crate) struct LiveFullGameHub {
     database: PathBuf,
     has_plaza: bool,
     has_megaphone: bool,
-    unlock_all_catalog: bool,
+    unlock_all_state: Arc<AtomicBool>,
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
@@ -111,12 +111,16 @@ impl LiveFullGameHub {
         let mut social = None;
         let mut has_plaza = false;
         let mut has_megaphone = false;
+        let unlock_all_state = accounts
+            .map(|a| a.unlock_all_state().clone())
+            .unwrap_or_else(|| Arc::new(AtomicBool::new(config.unlock_all_catalog)));
+        let initial_unlock_all = unlock_all_state.load(Ordering::Relaxed);
         if config.f5_social_policy.is_some() {
             let policy = config.f5_social_policy()?;
             let square = policy.plaza_zones.contains_key(&F5PlazaZone::Square);
             has_megaphone = policy.megaphone.is_some();
             let mut bridge = F5ChocoBridge::new(policy, false).map_err(|_| denied())?;
-            bridge.set_unlock_all(config.unlock_all_catalog);
+            bridge.set_unlock_all(initial_unlock_all);
             if square {
                 if channel_port == 0 {
                     return Err(denied());
@@ -219,7 +223,7 @@ impl LiveFullGameHub {
             database: config.database.clone(),
             has_plaza,
             has_megaphone,
-            unlock_all_catalog: config.unlock_all_catalog,
+            unlock_all_state,
             social,
             f4,
             f6,
@@ -256,8 +260,11 @@ impl LiveFullGameHub {
         self.social.is_some()
     }
 
-    pub(super) fn unlock_all_catalog(&self) -> bool {
-        self.unlock_all_catalog
+    pub(crate) fn set_unlock_all(&self, enabled: bool) {
+        self.unlock_all_state.store(enabled, Ordering::SeqCst);
+        if let Ok(mut social) = self.social() {
+            social.bridge.set_unlock_all(enabled);
+        }
     }
 
     /// True if `player_id` currently has a live primary session registered in `Social`.
@@ -370,7 +377,7 @@ impl LiveFullGameHub {
 
     /// Push ordered `(opcode, body)` frames to an online `player_id` via `Social::deliver`
     /// (automatically routing to Square if the player is in Plaza, else Primary).
-    pub(super) fn deliver_packets_to_player(
+    pub(crate) fn deliver_packets_to_player(
         &self,
         player_id: i64,
         packets: &[(u32, Vec<u8>)],
@@ -2046,6 +2053,17 @@ impl ConnectionLive {
                                 ),
                             )
                             .await?;
+                            if resources.allow_f4_shop_521_746 {
+                                let remain_cash = square_account_cash(&owner, resources).await;
+                                let cash_body = wire::cash18(0, remain_cash)?;
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, wire::CASH_SYNC_S2C_OPCODE, cash_body),
+                                )
+                                .await?;
+                            }
                             let _ = resources.events.try_send(serde_json::json!({
                                 "event": "native_tls_c4_square_shop_20_emitted",
                                 "stream_id": id,
@@ -2225,6 +2243,17 @@ async fn square_account_lucci(owner: &LocalAuthority, resources: &Resources) -> 
     square_account_profile(owner, resources).await.1
 }
 
+async fn square_account_cash(owner: &LocalAuthority, resources: &Resources) -> u32 {
+    let Some(service) = resources.account_service.as_ref() else {
+        return 0;
+    };
+    let cash = service
+        .cash_get(owner.player().player_id)
+        .await
+        .unwrap_or(0);
+    wire::wire_cash_u32(cash).unwrap_or(0)
+}
+
 async fn emit_square_sys_item_51(
     owner: &LocalAuthority,
     send: &mut quinn::SendStream,
@@ -2300,10 +2329,11 @@ async fn handle_square_shop_catalog(
     match opcode {
         521 => {
             if let Some(cat) = cat {
-                let total_parts = u32::try_from(cat.fxstock_parts.len())
+                let parts = cat.effective_fxstock_parts();
+                let total_parts = u32::try_from(parts.len())
                     .map_err(|_| io::Error::other("fxstock parts overflow"))?;
                 let mut window_bytes = 0usize;
-                for (idx, part) in cat.fxstock_parts.iter().enumerate() {
+                for (idx, part) in parts.iter().enumerate() {
                     let payload =
                         encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
                     let frame_len = payload.len() + kr_wire::FRAME_OVERHEAD;
@@ -2384,6 +2414,17 @@ async fn handle_square_shop_catalog(
             .await?;
         }
         505 | 746 => {
+            if opcode == 505 {
+                let remain_cash = square_account_cash(owner, resources).await;
+                let cash_body = wire::cash18(0, remain_cash)?;
+                square_write(
+                    owner,
+                    send,
+                    sequence,
+                    &C4Delivery::square(player_id, wire::CASH_SYNC_S2C_OPCODE, cash_body),
+                )
+                .await?;
+            }
             let payload = match cat.and_then(|c| c.shop_categories_675_wire()) {
                 Some(wire) => wire.to_vec(),
                 None => encode_shop_categories_675(

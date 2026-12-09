@@ -263,6 +263,13 @@ pub(crate) fn equip_slot(value: &str) -> Result<()> {
 pub(crate) fn idempotency_key(value: &str) -> Result<()> {
     token(value, 128, b":")
 }
+pub(crate) fn bounded_cash_key(raw: &str) -> String {
+    if raw.len() <= 128 {
+        raw.to_owned()
+    } else {
+        format!("{}~{}", &raw[..55], hex(&Sha256::digest(raw.as_bytes())))
+    }
+}
 /// Deterministic SHA-256 over a canonical JSON request description.
 fn request_hash(value: &serde_json::Value) -> String {
     hex(&Sha256::digest(value.to_string().as_bytes()))
@@ -369,6 +376,26 @@ pub struct AdminGrantReceipt {
     pub replayed: bool,
     pub profile: PlayerProfile,
     pub item: Option<InventoryItem>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CashLedgerEntry {
+    pub id: i64,
+    pub player_id: i64,
+    pub kind: String,
+    pub delta: i64,
+    pub balance_after: i64,
+    pub idempotency_key: String,
+    pub detail: String,
+    pub created_at: i64,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AdminGrantCashReceipt {
+    pub ledger_id: i64,
+    pub player_id: i64,
+    pub requested_delta: i64,
+    pub cash_delta: i64,
+    pub cash: u64,
+    pub replayed: bool,
 }
 
 /// O1 `unlock_all` session access. With `unlock_all`, every enabled catalog
@@ -481,6 +508,86 @@ impl Store {
         )?;
         Ok(query
             .query_map(params![player_id, limit], ledger_row)?
+            .collect::<std::result::Result<_, _>>()?)
+    }
+    pub(super) fn read_cash(db: &Connection, player: i64) -> Result<u64> {
+        let raw: Option<i64> = db
+            .query_row(
+                "SELECT cash FROM player_cash WHERE player_id=?1",
+                [player],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match raw {
+            Some(c) if c >= 0 => Ok(c as u64),
+            Some(_) => Err(Error::Schema),
+            None => Ok(0),
+        }
+    }
+    pub(super) fn write_cash(tx: &Transaction<'_>, player: i64, cash: u64, now: i64) -> Result<()> {
+        let cash_i64 = amount(cash)?;
+        tx.execute(
+            "INSERT INTO player_cash(player_id, cash, updated_at)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(player_id) DO UPDATE SET
+               cash = excluded.cash,
+               updated_at = excluded.updated_at",
+            params![player, cash_i64, now],
+        )?;
+        Ok(())
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn insert_cash_ledger(
+        tx: &Transaction<'_>,
+        player: i64,
+        kind: &str,
+        delta: i64,
+        balance_after: u64,
+        key: &str,
+        detail: &str,
+        now: i64,
+    ) -> Result<i64> {
+        let bal_i64 = amount(balance_after)?;
+        tx.execute(
+            "INSERT INTO cash_ledger_entries(
+               player_id, kind, delta, balance_after, idempotency_key, detail, created_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![player, kind, delta, bal_i64, key, detail, now],
+        )?;
+        Ok(tx.last_insert_rowid())
+    }
+    pub(super) fn find_cash_ledger_by_key(
+        db: &Connection,
+        key: &str,
+    ) -> Result<Option<CashLedgerEntry>> {
+        Ok(db
+            .query_row(
+                "SELECT id, player_id, kind, delta, balance_after, idempotency_key, detail, created_at
+                 FROM cash_ledger_entries
+                 WHERE idempotency_key = ?1",
+                [key],
+                cash_ledger_row,
+            )
+            .optional()?)
+    }
+    pub fn get_cash(&self, player_id: i64) -> Result<u64> {
+        Self::player_exists(&self.db, player_id)?;
+        Self::read_cash(&self.db, player_id)
+    }
+    pub fn list_cash_ledger(&self, player_id: i64, limit: u8) -> Result<Vec<CashLedgerEntry>> {
+        if !(1..=100).contains(&limit) {
+            return Err(Error::InvalidInput);
+        }
+        Self::player_exists(&self.db, player_id)?;
+        let mut query = self.db.prepare(
+            "SELECT id, player_id, kind, delta, balance_after, idempotency_key, detail, created_at
+             FROM cash_ledger_entries
+             WHERE player_id = ?1
+             ORDER BY id DESC
+             LIMIT ?2",
+        )?;
+        Ok(query
+            .query_map(params![player_id, limit], cash_ledger_row)?
             .collect::<std::result::Result<_, _>>()?)
     }
     /// O1 helper. Never charges Lucci and, with `unlock_all`, never reads or
@@ -670,6 +777,24 @@ impl Store {
         }
         Ok(())
     }
+    /// Ledger invariant for schema 13: every `player_cash` balance equals its `cash_ledger_entries` sum.
+    pub(super) fn validate_cash_economy(db: &Connection) -> Result<()> {
+        let broken: bool = db.query_row(
+            "SELECT EXISTS(
+               SELECT 1 FROM (SELECT player_id, sum(delta) AS c
+                              FROM cash_ledger_entries GROUP BY player_id) s
+               LEFT JOIN player_cash pc ON pc.player_id = s.player_id
+               WHERE coalesce(pc.cash, 0) <> s.c)
+             OR EXISTS(SELECT 1 FROM player_cash pc WHERE pc.cash <> 0
+               AND NOT EXISTS(SELECT 1 FROM cash_ledger_entries cl WHERE cl.player_id = pc.player_id))",
+            [],
+            |r| r.get(0),
+        )?;
+        if broken {
+            return Err(Error::Schema);
+        }
+        Ok(())
+    }
     #[allow(clippy::too_many_arguments)]
     fn insert_ledger(
         tx: &Transaction<'_>,
@@ -717,5 +842,17 @@ fn ledger_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<LedgerEntry> {
         match_id: r.get(7)?,
         sku_id: r.get(8)?,
         created_at: r.get(9)?,
+    })
+}
+fn cash_ledger_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CashLedgerEntry> {
+    Ok(CashLedgerEntry {
+        id: r.get(0)?,
+        player_id: r.get(1)?,
+        kind: r.get(2)?,
+        delta: r.get(3)?,
+        balance_after: r.get(4)?,
+        idempotency_key: r.get(5)?,
+        detail: r.get(6)?,
+        created_at: r.get(7)?,
     })
 }

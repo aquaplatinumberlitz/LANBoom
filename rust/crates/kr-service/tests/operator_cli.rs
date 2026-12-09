@@ -167,7 +167,7 @@ fn f4_profile_ledger_inventory_and_audited_grants_over_stdin_json() {
     let profile = success(&db, json!({"op":"profile-get","player_id":player}));
     assert_eq!(
         profile,
-        json!({"profile":{"player_id":player,"exp":0,"level":1,"lucci":0,"version":1},"equipped":[]})
+        json!({"profile":{"player_id":player,"exp":0,"level":1,"lucci":0,"version":1},"cash":0,"equipped":[]})
     );
 
     let grant = json!({"op":"admin-grant-lucci","player_id":player,"lucci_delta":250,"idempotency_key":"ops-1"});

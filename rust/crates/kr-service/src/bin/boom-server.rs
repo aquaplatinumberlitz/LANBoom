@@ -18,23 +18,32 @@ fn main() -> std::io::Result<()> {
     use std::{io, path::PathBuf};
     use tokio::sync::{mpsc, watch};
 
-    let args = std::env::args_os().skip(1).collect::<Vec<_>>();
+    let mut args = std::env::args_os().skip(1).collect::<Vec<_>>();
+    let mut cli_unlock_all = false;
+    args.retain(|arg| {
+        if arg == "--unlock-all" {
+            cli_unlock_all = true;
+            false
+        } else {
+            true
+        }
+    });
     let state =
         PathBuf::from(std::env::var_os("BOOM_STATE").unwrap_or("/var/lib/boom-server".into()));
     match args.as_slice() {
-        [command] if command == "invite" => {
+        [command] if !cli_unlock_all && command == "invite" => {
             println!("{}", self_host::invite(&state)?);
             Ok(())
         }
-        [command] if command == "short-invite" => {
+        [command] if !cli_unlock_all && command == "short-invite" => {
             println!("{}", self_host::short_invite(&state)?);
             Ok(())
         }
-        [command] if command == "admin-url" => {
+        [command] if !cli_unlock_all && command == "admin-url" => {
             println!("{}", self_host::admin_url(&state)?);
             Ok(())
         }
-        [command] if command == "backup" => {
+        [command] if !cli_unlock_all && command == "backup" => {
             self_host::state_dir(&state)?;
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -43,6 +52,22 @@ fn main() -> std::io::Result<()> {
             Ok(())
         }
         [] | [_] if args.is_empty() || args[0] == "serve" => {
+            if cli_unlock_all {
+                self_host::state_dir(&state)?;
+                let mut prefs = self_host::preferences(&state).unwrap_or_default();
+                prefs.unlock_all = true;
+                self_host::save_preferences(&state, &prefs)?;
+                let db = state.join("accounts.sqlite");
+                if db.is_file()
+                    && let Ok(mut store) = kr_service::accounts::Store::open_existing(&db)
+                {
+                    let admin = kr_service::accounts::Admin {
+                        actor: "boom-server-cli",
+                        reason: "cli:--unlock-all",
+                    };
+                    let _ = store.set_unlock_all_override(&admin, true, None);
+                }
+            }
             // Prebuilt game-rule JSON ships in the bundle; BOOM_GAME only
             // re-exports from a KR 00967 folder for dev/build.
             let game = self_host::game_from_environment();
@@ -108,7 +133,7 @@ fn main() -> std::io::Result<()> {
             })
         }
         _ => Err(io::Error::other(
-            "usage: boom-server [serve|invite|short-invite|backup|admin-url]",
+            "usage: boom-server [serve|invite|short-invite|backup|admin-url] [--unlock-all]",
         )),
     }
 }
