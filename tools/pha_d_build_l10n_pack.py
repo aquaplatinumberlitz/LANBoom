@@ -1467,6 +1467,18 @@ def compatible_exe(source, lang, shared):
     )
     char_off = pe.FILE_HEADER.get_field_absolute_offset('Characteristics')
     replace_exe_bytes(image, char_off, '0301', '2301', 'R47-LAA')
+    # UI-BTN-NO-WHITE-FLASH: CUIButton::OnRender (0x01508238 / 0x01508551) replaces
+    # the entire button sprite (e.g. 193x57 PRE_Bt_Start) with an opaque solid-white
+    # silhouette ([0x01A8AB40] = RGB(255,255,255)) on phase-1 strobe ticks (tick % 4 == 0).
+    # Jump unconditionally to the normal sprite draw path while keeping phase-2 tooltips intact.
+    for btn_va, expected_off, old_hex, new_hex in (
+        (0x01508238, 0x1108238, '751d', 'eb1d'),
+        (0x01508551, 0x1108551, '0f85b3000000', 'e9b400000090'),
+    ):
+        btn_rva = btn_va - pe.OPTIONAL_HEADER.ImageBase
+        if pe.get_section_by_rva(btn_rva) is None or pe.get_offset_from_rva(btn_rva) != expected_off:
+            raise ValueError('UI-BTN-NO-WHITE-FLASH: ánh xạ PE không khớp')
+        replace_exe_bytes(image, expected_off, old_hex, new_hex, 'UI-BTN-NO-WHITE-FLASH')
     return bytes(image), receipt['result_sha256']
 
 
@@ -1524,7 +1536,7 @@ def player_images(lang, counts):
     return f'pha-d-{sum(counts.values())}' if lang in LANGS else 'kr'
 
 
-def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, cert):
+def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, cert, linux_bins=None):
     shared = result / 'shared'
     base = scratch / 'base'
     release_base(kr, base)
@@ -1555,7 +1567,7 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
                          oneclick_assets=approved, codec_dir=art_tools)
     shutil.copytree(linux, windows, copy_function=os.link)
     manifest_sha = build['manifest_sha256']
-    linux_bin = runtime / 'linux/debug'
+    linux_bin = linux_bins or (runtime / 'linux/debug')
     windows_bin = runtime / 'windows/x86_64-pc-windows-gnu/release'
     player.linux_runtime(dict(launcher=pin(linux_bin / 'kr-player'),
                               companion=pin(linux_bin / 'kr-prelogin'), ports=list(player.KR_PORTS)),
@@ -1584,7 +1596,7 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
                 guide_png_sha256={key: row['sha256'] for key, row in build['guide_images'].items()})
 
 
-def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None):
+def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None, linux_bins=None):
     out = out.resolve()
     runs = (local / 'runs').resolve(strict=True)
     if out.parent != runs or out.exists():
@@ -1701,7 +1713,8 @@ def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=Non
             (fonts / path.name).symlink_to(path.resolve(strict=True))
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
-                            local / 'research/codex/m8-internet-package/lab-r3/payload')
+                            local / 'research/codex/m8-internet-package/lab-r3/payload',
+                            linux_bins=linux_bins)
         summary = dict(schema='kre-pha-d-e10-l10n-pack-v9', task='p508', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
@@ -1729,6 +1742,7 @@ def main():
     parser.add_argument('--scratch', type=Path, help='Thư mục tạm tùy chọn để dựng pack')
     parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
     parser.add_argument('--v9-sprites', type=Path, help='Thư mục sprite studio v9 tùy chọn (vi/en)')
+    parser.add_argument('--linux-bins', type=Path, help='Thư mục binary Linux (kr-player, kr-prelogin) cho preflight')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
@@ -1742,7 +1756,7 @@ def main():
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
                         args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
                         boom / 'clients/vn-116', scratch_root=args.scratch,
-                        v9_sprites_dir=args.v9_sprites)
+                        v9_sprites_dir=args.v9_sprites, linux_bins=args.linux_bins)
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])
         parser.exit(1, f'{label}: mã thoát {error.returncode}\n'

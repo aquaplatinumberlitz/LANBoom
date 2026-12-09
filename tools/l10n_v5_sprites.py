@@ -872,16 +872,30 @@ def make_user_ctrl(reader: PackReader, entry: str, lang: str) -> Image.Image:
     return im
 
 
+def _is_yellow_korean_glyph_or_halo(p) -> bool:
+    # Matches brown Korean ink + AA onto yellow (G < 206, B < 145) and the 1px pale-cream
+    # Korean drop-highlight (R >= 235, G >= 232, 45 <= B < 215), while preserving both
+    # yellow-cyan diagonal triangle AA edges and glossy cyan-white bubble highlights (B >= 220).
+    return (p[1] < 206 and p[2] < 145) or (p[0] >= 235 and p[1] >= 232 and 45 <= p[2] < 215)
+
+
 def make_user_guide(reader: PackReader, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxStage', 'Game/UserGuide')[0].copy()
-    # 1. Erase headline + '이동키' (including '키' up to x=315 right before orange [↑] border at x=316, y<64)
+    # 1. Erase headline + '이동키' on the 19px cyan keyboard grid (keycap [↑] starts at x=318, y=41)
     _erase_noncyan_from_pitch(im, (136, 24, 258, 86), 19)
-    _erase_noncyan_from_pitch(im, (274, 51, 316, 64), 19)
-    # 2. Inside the 4 yellow directional arrows, replace ONLY dark Korean glyph ink (B < 135 avoids glossy top bar!)
-    yel_arrow = im.getpixel((323, 27))[:3]
-    for abox in ((308, 25, 341, 41), (268, 69, 297, 91), (364, 69, 396, 91), (308, 92, 341, 112)):
-        _clean_pill_mask(im, abox, yel_arrow,
-                         lambda p: p[2] < 135 and (p[0] < 230 or p[1] < 200))
+    _erase_noncyan_from_pitch(im, (274, 48, 317, 64), 19)
+    # 2. Clean ONLY inside keycap-safe yellow directional arrow polygons (wipes brown ink + pale cream halo)
+    yel_arrow = im.getpixel((329, 25))[:3]
+    for abox in (
+        (315, 23, 342, 41),   # Top arrow (above [↑] border at y=41)
+        (267, 65, 293, 90),   # Left arrow (left of [←] border at x=293)
+        (365, 65, 396, 90),   # Right arrow (right of [→] border at x=364)
+        (315, 89, 342, 112),  # Bottom arrow (below [↓] border at y=88)
+    ):
+        _clean_pill_mask(im, abox, yel_arrow, _is_yellow_korean_glyph_or_halo)
+    # 3. Clean ONLY inside the true [space bar] yellow pill (x=260..314, y=108..127; never touch x>=315!)
+    yel_pill = im.getpixel((287, 111))[:3]
+    _clean_pill_mask(im, (260, 108, 314, 127), yel_pill, _is_yellow_korean_glyph_or_halo)
 
     lines = ['Di chuyển', 'như thế này~'] if lang == 'vi' else ["Here's how", 'to move!']
     for i, ln in enumerate(lines):
@@ -894,19 +908,15 @@ def make_user_guide(reader: PackReader, lang: str) -> Image.Image:
         if lang == 'vi' else ('Up', 'Move', 'Left', 'Right', 'Down', 'Drop')
     )
     arrow_fg = (138, 36, 0)
-    draw_centered_rgb(im, (306, 22, 341, 40), u, fill=arrow_fg, max_size=8, min_size=7, font_path=FONT_BLACK)
-    draw_centered_rgb(im, (258, 50, 313, 64), mv, fill=(255, 245, 90), stroke_fill=(115, 28, 0),
+    draw_centered_rgb(im, (319, 25, 339, 40), u, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (256, 50, 315, 64), mv, fill=(255, 245, 90), stroke_fill=(115, 28, 0),
                       stroke_width=1, max_size=8, min_size=7, align='right')
-    draw_centered_rgb(im, (268, 71, 297, 89), lf, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (364, 71, 395, 89), rt, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (305, 93, 341, 110), dn, fill=arrow_fg, max_size=8, min_size=6, font_path=FONT_CONDENSED)
-
-    # 3. Bottom yellow pill right of [space bar]: (265, 108, 333, 128), sample pure yellow at (295, 111)!
-    yel_pill = im.getpixel((295, 111))[:3]
-    _clean_pill_mask(im, (265, 108, 333, 128), yel_pill,
-                     lambda p: (p[0] < 225 or p[1] < 195) and not _is_clean_cyan(p))
-    draw_centered_rgb(im, (266, 108, 331, 127), sp,
-                      fill=(145, 38, 0), max_size=9, min_size=7, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (271, 71, 292, 87), lf, fill=arrow_fg, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (365, 71, 391, 87), rt, fill=arrow_fg, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (318, 94, 339, 107), dn, fill=arrow_fg,
+                      max_size=6 if lang == 'vi' else 7, min_size=5, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (261, 108, 313, 127), sp,
+                      fill=(145, 38, 0), max_size=8, min_size=6, font_path=FONT_CONDENSED)
     return im
 
 
@@ -914,87 +924,63 @@ def make_user_guide_2p(reader: PackReader, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxStage', 'Game/UserGuide2P')[0].copy()
     px = im.load()
 
-    # 1. Headline sits in center-top (x=224..368, y=18..70):
-    #    - y=18..34 is the smooth horizontal glossy highlight -> copy from clean column x=366!
-    #    - y=34..70 is the 18px cyan keyboard grid -> erase all non-cyan glyph+outline pixels!
+    # 1. Headline sits in center-top (x=224..368, y=18..66):
+    #    - y=18..34 is the smooth horizontal glossy highlight -> copy from clean column x=366.
+    #    - y=34..66 is the 18px cyan keyboard grid -> sample from clean column/grid above 2P left arrow (y>=70).
     fill_hgrad_from_col(im, (224, 18, 368, 35), 366)
-    _erase_noncyan_from_pitch(im, (224, 34, 368, 70), 18)
+    _erase_noncyan_from_pitch(im, (224, 34, 344, 68), 18)
+    for y in range(35, 67):
+        for x in range(344, 368):
+            r, g, b, _ = px[x, y]
+            if not (r <= 30 and g >= 175 and b >= 225):
+                px[x, y] = px[x, y - 18] if (px[x, y - 18][0] <= 30 and px[x, y - 18][2] >= 225) else px[367, y]
 
-    # 2. 1P has 4 BLUE arrows around [R]/[D]/[F]/[G]:
-    #    White Korean text anti-aliases with arrow blue (8, 142, 224) into cyan-like RGBs, so wipe
-    #    every glyph/AA pixel strictly inside each arrow's blue body (keeping outer cyan sky & keycap borders intact!).
+    # 2. 1P blue arrows & blue [Shift] pill: erase ONLY white Korean glyph + AA pixels (R >= 16, B >= 185)
+    #    inside tight glyph boxes so all 4 blue triangle arrow silhouettes & keycap borders remain 100% intact.
     blue_arrow = (8, 142, 224)
-    for ax0, ay0, ax1, ay1 in (
-        (186, 29, 214, 51),   # '위' above [R] (keycap top border starts at y=52)
-        (144, 73, 164, 94),   # '왼쪽' left of [D] ([D] outer border starts at x=164!)
-        (236, 72, 270, 94),   # '오른쪽' right of [G] ([G] outer border ends at x=235)
-        (185, 100, 216, 124), # '아래' below [F] ([F] outer border ends at y=99)
-    ):
+    for ax0, ay0, ax1, ay1 in ((194, 36, 206, 47), (144, 78, 163, 91), (236, 78, 262, 91), (191, 100, 209, 111)):
         for y in range(ay0, ay1):
             for x in range(ax0, ax1):
                 r, g, b, a = px[x, y]
-                # Only touch pixels inside the arrow silhouette (arrow body has (8,142,224), white/AA glyph has r>=14 or g>=146;
-                # outer background sky outside triangle slant on '아래'/'오른쪽' has r==12, g==212, b==255 or grid r<=12, g>=188, b>=242)
-                is_outer_sky = (r <= 13 and g >= 188 and b >= 242 and (
-                    (ay0 >= 100 and (x - 185) + (y - 106) < 0) or
-                    (ay0 >= 100 and (215 - x) + (y - 106) < 0)
-                ))
-                if not is_outer_sky and not (r <= 10 and 138 <= g <= 146 and 220 <= b <= 228):
-                    # Preserve 1px outer bevel of [F]/[D]/[G] if dark navy (b < 180)
-                    if b >= 185:
-                        px[x, y] = (*blue_arrow, a)
-    # Extra clean pass on '아래' & '오른쪽' tips where glyph ink overlapped triangle tip:
-    for ax0, ay0, ax1, ay1 in ((188, 101, 213, 118), (237, 75, 266, 91), (146, 75, 164, 92), (190, 31, 211, 49)):
-        for y in range(ay0, ay1):
-            for x in range(ax0, ax1):
-                if px[x, y][2] >= 185:
-                    px[x, y] = (*blue_arrow, px[x, y][3])
+                if r >= 16 and b >= 185:
+                    px[x, y] = (*blue_arrow, a)
+    blue_pill = (8, 138, 222)
+    for y in range(134, 148):
+        for x in range(207, 253):
+            r, g, b, a = px[x, y]
+            if r >= 16 and b >= 185:
+                px[x, y] = (*blue_pill, a)
 
-    # 3. 2P has 4 YELLOW arrows around [↑]/[←]/[↓]/[→]: replace ONLY dark glyph ink inside yellow body (B < 135)!
-    yel_arrow = (255, 242, 0)
-    for abox in ((386, 26, 414, 49), (340, 71, 366, 95), (438, 71, 469, 95), (386, 97, 414, 120)):
-        _clean_pill_mask(im, abox, yel_arrow,
-                         lambda p: p[2] < 135 and (p[0] < 230 or p[1] < 200))
+    # 3. 2P yellow arrows & yellow [Shift] pill: sample true (237, 241, 17) body fill & preserve diagonal AA.
+    yel_arrow = im.getpixel((400, 29))[:3]
+    for abox in ((387, 26, 414, 48), (340, 70, 365, 96), (437, 70, 467, 96), (386, 96, 415, 119)):
+        _clean_pill_mask(im, abox, yel_arrow, _is_yellow_korean_glyph_or_halo)
+    yel_pill = im.getpixel((394, 134))[:3]
+    _clean_pill_mask(im, (348, 131, 397, 150), yel_pill, _is_yellow_korean_glyph_or_halo)
 
     lines = ['Di chuyển', 'như thế này~'] if lang == 'vi' else ["HERE'S HOW", 'TO MOVE!']
     for i, ln in enumerate(lines):
-        draw_grad_text_rgb(im, (226, 23 + i * 20, 368, 43 + i * 20), ln,
+        draw_grad_text_rgb(im, (222, 21 + i * 22, 372, 44 + i * 22), ln,
                            (255, 242, 48), (255, 186, 12), (118, 22, 0),
-                           stroke_width=2, max_size=13, min_size=9)
+                           stroke_width=2, max_size=14, min_size=9)
 
     u, lf, rt, dn, sp = (
         ('Lên', 'Trái', 'Phải', 'Xuống', 'Đặt bóng')
-        if lang == 'vi' else ('UP', 'LEFT', 'RIGHT', 'DOWN', 'BALLOON')
+        if lang == 'vi' else ('Up', 'Left', 'Right', 'Down', 'Drop')
     )
-    c1, s1 = (255, 255, 255), (8, 48, 118)
+    c1, sh1 = (255, 255, 255), (1, 1, (6, 72, 156, 220))
     c2 = (138, 36, 0)
-    # 1P blue arrows: keep LEFT compactly inside x=142..163 so zero letters clip and zero '쪽' remains!
-    draw_centered_rgb(im, (186, 30, 214, 48), u, fill=c1, stroke_fill=s1, stroke_width=1, max_size=8, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (142, 74, 163, 92), lf, fill=c1, stroke_fill=s1, stroke_width=1, max_size=6 if lang == 'en' else 7, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (237, 74, 266, 92), rt, fill=c1, stroke_fill=s1, stroke_width=1, max_size=7, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (184, 99, 216, 117), dn, fill=c1, stroke_fill=s1, stroke_width=1, max_size=7, min_size=6, font_path=FONT_CONDENSED)
-    # 2P yellow arrows (centered at x=400)
-    draw_centered_rgb(im, (384, 30, 416, 48), u, fill=c2, max_size=8, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (340, 74, 366, 92), lf, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (438, 74, 468, 92), rt, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
-    draw_centered_rgb(im, (383, 99, 417, 117), dn, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (189, 32, 211, 48), u, fill=c1, shadow=sh1, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (143, 76, 163, 92), lf, fill=c1, shadow=sh1, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (237, 76, 261, 92), rt, fill=c1, shadow=sh1, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (189, 98, 210, 112), dn, fill=c1, shadow=sh1, max_size=6 if lang == 'vi' else 7, min_size=5, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (390, 32, 411, 47), u, fill=c2, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (343, 76, 364, 92), lf, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (438, 76, 463, 92), rt, fill=c2, max_size=7, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (390, 98, 411, 113), dn, fill=c2, max_size=6 if lang == 'vi' else 7, min_size=5, font_path=FONT_CONDENSED)
 
-    # 4. Bottom 1P blue pill (207..259, 131..150) & 2P yellow pill (348..397, 131..150)
-    px = im.load()
-    for y in range(131, 151):
-        p1_xs = [x for x in range(207, 261) if px[x, y][1] < 175 or px[x, y][0] > 40]
-        if p1_xs:
-            x_end = min(253, max(p1_xs))
-            for x in range(207, x_end + 1):
-                px[x, y] = (8, 138, 222, px[x, y][3])
-    draw_centered_rgb(im, (207, 130, 257, 150), sp,
-                      fill=(255, 255, 255), stroke_fill=(8, 48, 118), stroke_width=1,
-                      max_size=8, min_size=6, font_path=FONT_CONDENSED)
-    yel_pill = im.getpixel((395, 134))[:3]
-    _clean_pill_mask(im, (348, 131, 398, 151), yel_pill,
-                     lambda p: p[2] < 130 and (p[0] < 235 or p[1] < 210 or p[2] > 45))
-    draw_centered_rgb(im, (349, 130, 396, 150), sp,
-                      fill=(145, 38, 0), max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (208, 132, 253, 150), sp, fill=c1, shadow=sh1, max_size=8, min_size=6, font_path=FONT_CONDENSED)
+    draw_centered_rgb(im, (349, 131, 396, 150), sp, fill=(145, 38, 0), max_size=8, min_size=6, font_path=FONT_CONDENSED)
     return im
 
 
@@ -4636,7 +4622,7 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_CustomMap',
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_CustomMap',
                                            'MAP SÁNG TẠO' if lang == 'vi' else 'CREATOR MAP',
-                                           (8, 116), 6, pad_y=(5, 5), max_size=12, min_size=8)])
+                                           (6, 118), 5, pad_y=(5, 5), max_size=12, min_size=8)])
         save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_OriginalMap',
                       [make_nrow_hgrad_btn(reader, 'fx', 'CustomMap/Btn_OriginalMap',
                                            'MAP GỐC' if lang == 'vi' else 'ORIGINAL MAP',
