@@ -1222,5 +1222,29 @@ impl AccountService {
     }
 }
 
+impl Client {
+    pub(crate) async fn player_profile(&self, player_id: i64) -> Result<PlayerProfile> {
+        if player_id < 1 {
+            return Err(Error::InvalidInput);
+        }
+        let (reply, rx) = oneshot::channel();
+        self.submit(Command::Economy {
+            request: EconomyRequest::Profile(player_id),
+            deadline: Instant::now() + self.queue_ttl,
+            reply,
+        })?;
+        match (Pending {
+            reply: Some(rx),
+            handoff: None,
+        })
+        .wait()
+        .await?
+        {
+            EconomyReply::Profile(profile) => Ok(profile),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

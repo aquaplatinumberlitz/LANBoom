@@ -654,6 +654,7 @@ pub enum Guard {
         recipient: Membership,
         source: Membership,
         round: u64,
+        in_battle: bool,
     },
     Departure {
         recipient: Membership,
@@ -3545,8 +3546,10 @@ impl Session {
                 recipient,
                 source,
                 round,
+                in_battle,
             } => {
-                r.model.phase == Phase::Idle
+                ((in_battle && r.model.phase != Phase::Idle)
+                    || (!in_battle && r.model.phase == Phase::Idle))
                     && r.model.round_generation() == round
                     && r.model.current(recipient)
                     && r.model.current(source)
@@ -4169,10 +4172,14 @@ impl Session {
     /// Opt-in patched949x room-waiting chat. Caller authorizes account and rate;
     /// sender identity comes only from its current DB-backed channel owner.
     pub(crate) fn room_chat(&self, body: &[u8]) -> io::Result<()> {
+        self.room_chat_with_mode(body, false)
+    }
+    pub(crate) fn room_chat_with_mode(&self, body: &[u8], allow_in_battle: bool) -> io::Result<()> {
         let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
-        if r.public_key.is_none() || r.model.phase != Phase::Idle {
+        if r.public_key.is_none() || (!allow_in_battle && r.model.phase != Phase::Idle) {
             return Err(err("room chat requires managed waiting room"));
         }
+        let in_battle = r.model.phase != Phase::Idle;
         let source = r.member(self.identity, self.connection)?;
         if !source.setup {
             return Err(err("room chat before setup"));
@@ -4202,6 +4209,7 @@ impl Session {
                 recipient: recipient.key,
                 source: source.key,
                 round: r.model.round_generation(),
+                in_battle,
             };
             effects.push((recipient.key.identity, batch));
         }

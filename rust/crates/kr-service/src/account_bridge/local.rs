@@ -26,11 +26,18 @@ struct State {
     phase: Phase,
     grants: Vec<Grant>,
     echoes: Vec<u32>,
+    allow_live_guild_key_in_channel: bool,
     login: u64,
     channel: Option<u64>,
     redirect_until: Option<Instant>,
     stopped: watch::Sender<bool>,
     end_reason: Option<Error>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct FullGameAuthRow {
+    pub level: u16,
+    pub guild: Option<(u32, Vec<u8>, u16)>,
 }
 type Shared = Arc<Mutex<State>>;
 
@@ -364,6 +371,7 @@ impl LocalSession {
                 phase: Phase::Empty,
                 grants: Vec::new(),
                 echoes: Vec::new(),
+                allow_live_guild_key_in_channel: false,
                 login: login_connection,
                 channel: None,
                 redirect_until: None,
@@ -376,6 +384,70 @@ impl LocalSession {
     pub(crate) fn with_guest_name(mut self, name: Option<String>) -> Self {
         self.guest_name = name;
         self
+    }
+
+    pub(crate) fn enable_full_game_guild_channel(&self) {
+        if let Ok(mut state) = self.shared.lock() {
+            state.allow_live_guild_key_in_channel = true;
+        }
+    }
+
+    /// Query each logged-in roster principal's real SQLite `level` and guild membership
+    /// (`guild_key`, `guild_name_949x`, `wire_role`) for `S->C 4` (`0x10FDCFC..0x10FE05A`).
+    pub(crate) async fn full_game_auth_rows(&self) -> Result<Vec<FullGameAuthRow>> {
+        let roster: Vec<(i64, Token)> = {
+            let state = self.shared.lock().map_err(|_| Error::Unavailable)?;
+            state
+                .grants
+                .iter()
+                .map(|g| Ok((g.player.player_id, copy_token(&g.token)?)))
+                .collect::<Result<Vec<_>>>()?
+        };
+        let mut out = Vec::with_capacity(roster.len());
+        for (player_id, token) in roster {
+            let level = self
+                .client
+                .player_profile(player_id)
+                .await
+                .ok()
+                .and_then(|p| kr_wire::kr00967::wire_level_u16(p.level).ok())
+                .unwrap_or(0);
+            let guild = match self.client.try_session_social(
+                player_id,
+                token,
+                crate::account_worker::SocialAction::GuildView(None),
+            ) {
+                Ok(pending) => match pending.wait().await {
+                    Ok(crate::account_worker::SocialReply::GuildView(Some(view))) => {
+                        let gkey = u32::try_from(view.guild.id).ok().filter(|&k| k > 0);
+                        let gname = kr_wire::kr00967::text949x::encode(&view.guild.name)
+                            .ok()
+                            .filter(|b| !b.is_empty() && b.len() <= 32);
+                        let grole = view
+                            .member_details
+                            .iter()
+                            .find(|m| m.member.player_id == player_id)
+                            .map(|m| u16::from(m.wire_role))
+                            .unwrap_or_else(|| {
+                                if view.guild.leader_player_id == player_id {
+                                    3
+                                } else {
+                                    0
+                                }
+                            })
+                            .min(3);
+                        match (gkey, gname) {
+                            (Some(k), Some(n)) => Some((k, n, grole)),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                },
+                Err(_) => None,
+            };
+            out.push(FullGameAuthRow { level, guild });
+        }
+        Ok(out)
     }
 
     /// The native trial button supplies only a local roster count. The DB
@@ -516,7 +588,7 @@ impl LocalSession {
 
     pub async fn channel(&mut self, body: &[u8], connection: u64) -> Result<Vec<LocalAuthority>> {
         let claims = wire::local_channel_identities(body)?;
-        {
+        let live_guild_check: Option<Vec<(i64, Token, u32)>> = {
             let mut state = self.shared.lock().map_err(|_| Error::Unavailable)?;
             if connection == 0
                 || connection == state.login
@@ -528,19 +600,54 @@ impl LocalSession {
             {
                 return Err(Error::Denied);
             }
+            let mut guild_checks = Vec::new();
             for ((claim, grant), echo) in claims.iter().zip(&state.grants).zip(&state.echoes) {
                 let name = kr_wire::kr00967::text949x::encode_name(&grant.player.display_name)
                     .map_err(|_| Error::UnsupportedWire)?;
-                if claim.wire_id != grant.player.wire_id
-                    || claim.name != name
-                    || claim.echo != *echo
-                {
+                if claim.wire_id != grant.player.wire_id || claim.name != name {
+                    return Err(Error::Denied);
+                }
+                if state.allow_live_guild_key_in_channel {
+                    guild_checks.push((
+                        grant.player.player_id,
+                        copy_token(&grant.token)?,
+                        claim.echo,
+                    ));
+                } else if claim.echo != *echo {
                     return Err(Error::Denied);
                 }
             }
             state.phase = Phase::CheckingChannel;
-        }
+            state
+                .allow_live_guild_key_in_channel
+                .then_some(guild_checks)
+        };
         let mut cancel = Cancel(self.shared.clone(), true);
+        if let Some(guild_checks) = live_guild_check {
+            for (player_id, token, claimed_guild_key) in guild_checks {
+                let actual_guild_key = match self
+                    .client
+                    .try_session_social(
+                        player_id,
+                        token,
+                        crate::account_worker::SocialAction::GuildForPlayer,
+                    )
+                    .map_err(Error::Backend)?
+                    .wait()
+                    .await
+                    .map_err(Error::Backend)?
+                {
+                    crate::account_worker::SocialReply::PlayerGuild(Some(g)) => {
+                        u32::try_from(g.0.id).unwrap_or(0)
+                    }
+                    crate::account_worker::SocialReply::PlayerGuild(None) => 0,
+                    _ => return Err(Error::Unavailable),
+                };
+                if claimed_guild_key != actual_guild_key {
+                    return Err(Error::Denied);
+                }
+            }
+        }
         inspect_roster(&self.client, &self.shared).await?;
         let mut state = self.shared.lock().map_err(|_| Error::Unavailable)?;
         if state.phase != Phase::CheckingChannel

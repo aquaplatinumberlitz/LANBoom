@@ -83,6 +83,7 @@ pub(super) enum Family {
 
 pub(crate) struct LiveFullGameHub {
     database: PathBuf,
+    player_full_game_mode: bool,
     has_plaza: bool,
     has_megaphone: bool,
     unlock_all_catalog: bool,
@@ -115,7 +116,7 @@ impl LiveFullGameHub {
             let policy = config.f5_social_policy()?;
             let square = policy.plaza_zones.contains_key(&F5PlazaZone::Square);
             has_megaphone = policy.megaphone.is_some();
-            let mut bridge = F5ChocoBridge::new(policy, false).map_err(|_| denied())?;
+            let mut bridge = F5ChocoBridge::new(policy, true).map_err(|_| denied())?;
             bridge.set_unlock_all(config.unlock_all_catalog);
             if square {
                 if channel_port == 0 {
@@ -217,6 +218,7 @@ impl LiveFullGameHub {
         };
         let hub = Arc::new(Self {
             database: config.database.clone(),
+            player_full_game_mode: config.player_full_game_mode,
             has_plaza,
             has_megaphone,
             unlock_all_catalog: config.unlock_all_catalog,
@@ -543,8 +545,8 @@ impl LiveFullGameHub {
     pub(super) fn family(&self, opcode: u32) -> Option<Family> {
         Some(match opcode {
             665 | 707 | 719 | 720 if self.f4.is_some() => Family::F4,
-            80 | 567 | 611 | 612 | 613 | 614 | 615 | 616 | 617 | 618 | 619 | 620 | 621 | 622
-            | 623 | 624 | 625 | 626 | 628 | 629 | 630 | 631 | 632 | 633 | 640 | 763
+            53 | 80 | 567 | 611 | 612 | 613 | 614 | 615 | 616 | 617 | 618 | 619 | 620 | 621
+            | 622 | 623 | 624 | 625 | 626 | 628 | 629 | 630 | 631 | 632 | 633 | 640 | 763
                 if self.social.is_some() =>
             {
                 Family::Guild
@@ -803,6 +805,18 @@ impl LiveFullGameHub {
                                     now,
                                 )
                                 .map_err(|_| denied())?,
+                            Family::Guild if input.opcode == 53 => (
+                                social
+                                    .bridge
+                                    .dispatch_classic_guild_chat_53(
+                                        &mut store,
+                                        session,
+                                        input.body(),
+                                        now,
+                                    )
+                                    .map_err(|_| denied())?,
+                                None,
+                            ),
                             Family::Guild if input.opcode == 763 => (
                                 social
                                     .bridge
@@ -845,7 +859,17 @@ impl LiveFullGameHub {
                             ),
                             Family::Plaza if input.opcode == wire::PlazaLeave::OPCODE => {
                                 let leave = wire::PlazaLeave::decode(input.body())?;
-                                if leave.selector > 1 || leave.local_key != echo {
+                                let live_guild_key = hub.player_full_game_mode.then(|| {
+                                    Self::current_guild_key_in_store(
+                                        &mut store,
+                                        player.player_id,
+                                        now,
+                                    )
+                                });
+                                if leave.selector > 1
+                                    || (leave.local_key != echo
+                                        && Some(leave.local_key) != live_guild_key)
+                                {
                                     return Err(denied());
                                 }
                                 if social.plaza_visits.get(&player.player_id)
@@ -875,6 +899,7 @@ impl LiveFullGameHub {
                                     player,
                                     session,
                                     echo,
+                                    hub.player_full_game_mode,
                                     input.body(),
                                     now,
                                 )?;
@@ -923,6 +948,7 @@ impl LiveFullGameHub {
                 player,
                 session,
                 echo,
+                hub.player_full_game_mode,
                 &[],
                 utc()?,
             )?;
@@ -932,18 +958,34 @@ impl LiveFullGameHub {
         .await
     }
 
+    fn current_guild_key_in_store(store: &mut Store, player_id: i64, now: i64) -> u32 {
+        store
+            .guild_for_player(player_id, now)
+            .ok()
+            .flatten()
+            .and_then(|(g, _)| u32::try_from(g.id).ok())
+            .unwrap_or(0)
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn enter_plaza_with_body(
         store: &mut Store,
         social: &mut Social,
         player: &crate::accounts::Player,
         session: ChocoChatSession,
         echo: u32,
+        use_live_guild_echo: bool,
         body: &[u8],
         now: i64,
     ) -> io::Result<C4Delivery> {
         if social.in_plaza(player.player_id) {
             return Err(denied());
         }
+        let effective_echo = if use_live_guild_echo {
+            Self::current_guild_key_in_store(store, player.player_id, now)
+        } else {
+            echo
+        };
         let equipped = store
             .list_equipped(player.player_id)
             .map_err(|_| denied())?;
@@ -963,7 +1005,7 @@ impl LiveFullGameHub {
             x: 960 + lane_offset,
             y: 940,
             lookup_key: u64::from(player.wire_id),
-            local_key: echo,
+            local_key: effective_echo,
             accessories: wire::SlotAccessoryPacket::from_equipped_skus(sku()),
             pet_gate: true,
             pet_extra_gate: false,
@@ -1187,6 +1229,57 @@ impl LiveFullGameHub {
         .await
     }
 
+    pub(super) async fn try_execute_social_chat_command(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        body18: &[u8],
+        resources: &Resources,
+    ) -> io::Result<bool> {
+        if self.social.is_none() {
+            return Ok(false);
+        }
+        let Ok(text) = wire::room_chat18(body18) else {
+            return Ok(false);
+        };
+        if !F5ChocoBridge::is_social_chat_text(&text) {
+            return Ok(false);
+        }
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        let actor_id = owner.player().player_id;
+        let op_and_count = self
+            .blocking(move |hub| {
+                if !owner.current() {
+                    return Err(denied());
+                }
+                let mut social = hub.social()?;
+                let Some(&(session, _)) = social.primary.get(&actor_id) else {
+                    return Ok(None);
+                };
+                let mut store = hub.store()?;
+                let (op, deliveries) = social
+                    .bridge
+                    .execute_social_chat_command(&mut store, session, &text, utc()?)
+                    .map_err(|_| denied())?;
+                let count = deliveries.len();
+                social.deliver(deliveries);
+                Ok(Some((op, count)))
+            })
+            .await?;
+        if let Some((op, count)) = op_and_count {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_social_command_executed",
+                "op": op,
+                "actor_id": actor_id,
+                "deliveries": count,
+            }));
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     async fn dispatch_social_on_square(
         self: &Arc<Self>,
         family: Family,
@@ -1227,6 +1320,13 @@ impl LiveFullGameHub {
                             now,
                         )
                         .map_err(|_| denied())?,
+                    Family::Guild if input.opcode == 53 => (
+                        social
+                            .bridge
+                            .dispatch_classic_guild_chat_53(&mut store, session, input.body(), now)
+                            .map_err(|_| denied())?,
+                        None,
+                    ),
                     Family::Guild if input.opcode == 763 => (
                         social
                             .bridge
@@ -1587,18 +1687,57 @@ impl ConnectionLive {
     ) -> io::Result<()> {
         self.take_frame_with_mode(resources.player_full_game_mode)?;
         super::charge_bytes(resources, &first, true)?;
-        let owner = {
+        let (owner, live_guild_echo_checks) = {
             let mut driver = resources.owner.lock().await;
             let driver = driver.as_mut().ok_or_else(denied)?;
             driver.inspect().await?;
             let claims = crate::account_bridge::wire::local_channel_identities(first.body())
                 .map_err(|_| denied())?;
             let issued = self.claims.lock().map_err(|_| denied())?;
-            if !issued.starts_with(&claims) {
+            if claims.is_empty()
+                || claims.len() > issued.len()
+                || claims.len() > driver.authorities().len()
+            {
                 return Err(denied());
             }
-            driver.authorities().first().ok_or_else(denied)?.clone()
+            let mut checks = Vec::new();
+            for ((claim, iss), auth) in claims
+                .iter()
+                .zip(issued.iter())
+                .zip(driver.authorities().iter())
+            {
+                if claim.wire_id != iss.wire_id || claim.name != iss.name {
+                    return Err(denied());
+                }
+                if claim.echo != iss.echo {
+                    if !resources.player_full_game_mode {
+                        return Err(denied());
+                    }
+                    checks.push((auth.player().player_id, claim.echo));
+                }
+            }
+            (
+                driver.authorities().first().ok_or_else(denied)?.clone(),
+                checks,
+            )
         };
+        if !live_guild_echo_checks.is_empty() {
+            let hub = self.hub.clone();
+            tokio::task::spawn_blocking(move || -> io::Result<()> {
+                let mut store = hub.store()?;
+                let now = utc()?;
+                for (pid, claimed_echo) in live_guild_echo_checks {
+                    if LiveFullGameHub::current_guild_key_in_store(&mut store, pid, now)
+                        != claimed_echo
+                    {
+                        return Err(denied());
+                    }
+                }
+                Ok(())
+            })
+            .await
+            .map_err(|_| denied())??;
+        }
         owner
             .authorize_activity()
             .await
@@ -1746,6 +1885,18 @@ impl ConnectionLive {
                     }
                     647 | 648 | 650 | 652 | 653 | 654 | 655 | 664 | 18 | 690 => {
                         let opcode = input.opcode;
+                        if opcode == 18
+                            && self
+                                .hub
+                                .try_execute_social_chat_command(
+                                    owner.clone(),
+                                    input.body(),
+                                    resources,
+                                )
+                                .await?
+                        {
+                            continue;
+                        }
                         if opcode == 18
                             && let Some(gm_text) = super::gm::try_decode_gm_command(input.body())?
                         {
