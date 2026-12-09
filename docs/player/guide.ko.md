@@ -89,7 +89,7 @@ BoomServer는 내 컴퓨터에 계정과 경기 결과를 저장합니다. 다�
 
 1. **LANBoom-Windows-Setup.zip**에서 **LANBoom-Setup.exe**를 실행할 때 **BoomServer 함께 설치**를 선택한 뒤, 바탕 화면·시작 메뉴 또는 서버 설치 폴더에서 **BoomServer**를 실행하세요.
 2. **서버 이름**을 입력하고 **실행**을 누르세요. 메시지 칸에 시작 단계가 하나씩 표시됩니다. 상태 표시등이 초록색이 되고 **실행 중**이 나타날 때까지 기다리세요.
-3. 서버가 준비되면 짧은 **서버 초대 코드** `SV-XXXX-XXXX-XXXX`가 나타납니다. **초대 코드 복사**를 눌러(버튼이 **복사됨 ✓**으로 바뀝니다) 플레이어에게 보내면, 플레이어는 LANBoom에서 **붙여넣고 참가**만 누르면 됩니다. 이 코드는 인터넷과 인터넷 없는 LAN 모두에서 동작합니다. 서브넷이 다르고 인터넷도 없는 격리된 네트워크에서는 **설정 → 오프라인 전체 코드 복사 (S1-…)**를 사용하고, **전체 코드 표시 (S1-…)**로 창에 표시할 수 있습니다.
+3. 서버가 준비되면 짧은 **서버 초대 코드** `SV-XXXX-XXXX-XXXX`가 나타납니다. **코드 복사**를 눌러(버튼이 **복사됨 ✓**으로 바뀝니다) 플레이어에게 보내면, 플레이어는 LANBoom에서 **붙여넣고 참가**만 누르면 됩니다. 이 코드는 인터넷과 인터넷 없는 LAN 모두에서 동작합니다. 서브넷이 다르고 인터넷도 없는 격리된 네트워크에서는 **설정 → 오프라인 전체 코드 복사 (S1-…)**를 사용하고, **전체 코드 표시 (S1-…)**로 창에 표시할 수 있습니다.
 4. 창을 닫아도 서버는 시스템 트레이에서 계속 실행됩니다. BoomServer 아이콘을 클릭하면 창이 다시 열리고, 오른쪽 클릭으로 **초대 코드 복사**나 **중지 후 종료**를 할 수 있습니다. 컴퓨터를 끄기 전에 **중지**를 누르세요. **백업**은 데이터베이스 사본을 만들고 파일 이름과 시각을 보여 줍니다. **설정**에서 언어(Tiếng Việt / English / 한국어), 백업 사본 폴더, **데이터 폴더 열기**, **새 초대 코드**(이전 코드는 무효가 되고 플레이어 연결이 끊김)를 선택할 수 있습니다. 오류는 메시지 칸에 전체 내용이 표시되어 읽거나 복사할 수 있고, **로그 열기**로 로그를 볼 수 있습니다.
 
 Windows Firewall이 직접 연결 허용 여부를 묻는 경우 **개인 네트워크**에서 허용할 수 있습니다. 거부하거나 공유기에서 Port를 열 수 없어도 BoomServer는 릴레이로 실행됩니다. 바로 접속할 수 없다면 **릴레이 연결됨**이 표시된 뒤 다시 시도하세요.
@@ -108,6 +108,6 @@ Windows Firewall이 직접 연결 허용 여부를 묻는 경우 **개인 네트
 
 2. systemd를 사용하는 Linux에서는 대신 `sudo ./deploy/install.sh "Boom Club"`을 실행해도 됩니다. 서버가 실행되면 `sudo -u boom-server boom-server short-invite`로 코드를 확인하세요.
 3. 플레이어에게 `SV-XXXX-XXXX-XXXX` 초대 코드를 보내세요. 인터넷 없는 격리된 네트워크에서는 `boom-server invite`로 오프라인 전체 `S1-…` 코드를 받을 수 있습니다. 서버의 식별 정보, 계정, 결과를 보존하려면 Docker 데이터 볼륨이나 systemd 데이터 폴더인 `/var/lib/boom-server`를 보관하세요.
-4. 로컬 **GM 관리** 페이지를 열려면 Windows에서는 서버 실행 중 **GM 관리** 버튼을 누르고, Linux에서는 `boom-server admin-url`로 주소를 확인한 뒤 SSH 포트 포워딩(`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`)으로 브라우저에서 접속하세요. GM 권한이 부여된 계정은 게임 안에서 `/gm notice`, `/gm kick`, `/gm mute`, `/gm close`, `/gm grant` 명령을 사용할 수 있습니다.
+4. 로컬 **GM 관리** 페이지를 열려면 Windows에서는 서버 실행 중 **GM 관리** 버튼을 누르고, Linux에서는 `boom-server admin-url`로 주소를 확인한 뒤 SSH 포트 포워딩(`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`)으로 브라우저에서 접속하세요. GM 권한이 부여된 계정은 게임 안에서 `/gm notice`, `/gm kick`, `/gm mute`, `/gm close`, `/gm grant` 명령을 사용할 수 있습니다. 골드, XU, 아이템 지급, 바우처 생성, 서버 전체 Unlock All 설정은 [BoomServer 관리자 가이드](https://github.com/aquaplatinumberlitz/boom-kr-server/blob/main/docs/player/admin.ko.md)를 참고하세요.
 
 소스와 운영 안내는 [GitHub 저장소](https://github.com/aquaplatinumberlitz/boom-kr-server)에서 볼 수 있습니다.
