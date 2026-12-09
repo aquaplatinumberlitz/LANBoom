@@ -478,7 +478,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(summary['payload_bytes'] - bare['payload_bytes'], pin['bytes'])
         with Image.open(staged) as art:
             self.assertEqual(art.format, 'JPEG')
-            self.assertEqual(art.size, (960, 718))
+            self.assertEqual(art.size, (1443, 1080))
 
     def test_release_assets_reject_missing_backdrop_before_staging(self):
         output = self.root / 'release'

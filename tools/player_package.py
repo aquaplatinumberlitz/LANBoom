@@ -292,7 +292,7 @@ def stage_launcher_art(source, out):
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with Image.open(source) as original:
         art = ImageOps.exif_transpose(original).convert('RGB')
-        art.thumbnail((960, 720), Image.Resampling.LANCZOS)
+        art.thumbnail((1920, 1080), Image.Resampling.LANCZOS)
         with target.open('xb') as stream:
             art.save(stream, 'JPEG', quality=92, subsampling=0, optimize=True)
     return dict(path=destination, bytes=target.stat().st_size, sha256=digest(target))

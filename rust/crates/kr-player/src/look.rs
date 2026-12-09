@@ -8,11 +8,16 @@ use iced::{
     mouse,
     widget::{button, canvas, container, image, pick_list, text_input},
 };
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 pub const INK: Color = Color::from_rgb(0.03, 0.10, 0.26);
 pub const DEEP: Color = Color::from_rgb(0.03, 0.17, 0.46);
 pub const SKY: Color = Color::from_rgb(0.09, 0.56, 0.94);
+/// Glass chrome over the key art: sky blue at the top of the panel, sea blue
+/// at the bottom; `CHROME` is the flat tone for small controls.
+pub const PANEL_TOP: Color = Color::from_rgba(0.08, 0.36, 0.70, 0.86);
+pub const PANEL_BOTTOM: Color = Color::from_rgba(0.03, 0.14, 0.36, 0.93);
+pub const CHROME: Color = Color::from_rgb(0.04, 0.20, 0.46);
 pub const MUTED: Color = Color::from_rgb(0.80, 0.90, 1.0);
 pub const ORANGE: Color = Color::from_rgb(1.0, 0.50, 0.12);
 pub const SUN: Color = Color::from_rgb(1.0, 0.82, 0.24);
@@ -72,14 +77,14 @@ pub fn surface(theme: &Theme, modal_open: bool, paint: u8) -> iced::theme::Style
 }
 
 pub fn shade(_: &Theme) -> container::Style {
-    container::Style::default().background(linear(FRAC_PI_2, alpha(INK, 0.51), alpha(INK, 0.0)))
+    container::Style::default().background(linear(FRAC_PI_2, alpha(INK, 0.22), alpha(INK, 0.0)))
 }
 
 pub fn panel(_: &Theme) -> container::Style {
     container::Style {
-        background: Some(alpha(INK, 0.91).into()),
+        background: Some(linear(PI, PANEL_TOP, PANEL_BOTTOM)),
         border: Border {
-            color: white(0.30),
+            color: white(0.42),
             width: 1.0,
             radius: 22.0.into(),
         },
@@ -90,7 +95,7 @@ pub fn panel(_: &Theme) -> container::Style {
 
 pub fn inset(_: &Theme) -> container::Style {
     container::Style {
-        background: Some(alpha(INK, 0.84).into()),
+        background: Some(alpha(INK, 0.42).into()),
         border: Border {
             radius: 12.0.into(),
             color: white(0.20),
@@ -152,7 +157,7 @@ pub fn dropdown(_: &Theme, status: pick_list::Status) -> pick_list::Style {
         text_color: Color::WHITE,
         placeholder_color: MUTED,
         handle_color: MUTED,
-        background: alpha(INK, 0.96).into(),
+        background: alpha(CHROME, 0.90).into(),
         border: Border {
             color: if status == pick_list::Status::Active {
                 white(0.25)
@@ -193,7 +198,7 @@ pub fn toolbar(theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: Some(
             alpha(
-                INK,
+                CHROME,
                 if status == button::Status::Hovered {
                     0.78
                 } else {
@@ -246,8 +251,9 @@ fn cover_crop(width: u32, height: u32, view: Size) -> Rectangle<u32> {
     let crop_width = ((height as f32 * ratio).floor() as u32).clamp(1, width);
     let crop_height = ((width as f32 / ratio).floor() as u32).clamp(1, height);
     Rectangle {
-        // At narrow ratios trim mostly the left border; the logo spans the
-        // middle and right. At wide ratios keep the entire bottom edge.
+        // The window matches the 16:9 art, so this only trims after a resize.
+        // At narrow ratios trim mostly the left edge and keep the duel scene
+        // on the right; at wide ratios keep the entire bottom edge.
         x: (width - crop_width) * 9 / 10,
         y: height - crop_height,
         width: crop_width,

@@ -388,13 +388,13 @@ Kết quả gồm schema, `default_enabled`, hệ thống bị loại trừ, th�
 Khi dựng gói, `tools/player_package.py` lấy ảnh từ `local/assets/launcher/launch.png` theo mặc định.
 Dùng `--launcher-art ĐƯỜNG_DẪN` để chỉ định ảnh khác. Khi có ảnh nguồn, máy dựng gói cần Python Pillow
 (CI dùng `Pillow==13.0.0`).
-Tool giữ tỉ lệ khi thu ảnh vào khung 960×720, ghi JPEG chất lượng 92 vào `payload/launcher/backdrop.jpg`,
+Tool giữ tỉ lệ khi thu ảnh vào khung 1920×1080 (đủ nét cho cửa sổ 1100×820 ở màn hình scale 125%), ghi JPEG chất lượng 92 vào `payload/launcher/backdrop.jpg`,
 và pin kích thước byte cùng SHA-256 vào trường `launcher_art` của `manifest.json`.
 Khi phân phối gói có ảnh, dùng launcher dựng cùng phiên bản và giữ tệp JPEG tại vị trí trong payload.
 Ảnh nguồn và JPEG xuất ra đều ở `local/` trên máy dựng gói.
 
-Launcher phủ kín cửa sổ khi đổi kích thước, cắt ưu tiên mép trên và trái để giữ hàng logo phía dưới.
-Cửa sổ mở ở khoảng 1100×820, tối thiểu khoảng 880×660; màn hình thấp dùng khung nhỏ hơn cùng tỉ lệ.
+Cửa sổ launcher theo tỉ lệ 16:9 của tranh nền: mở ở 1456×819, tối thiểu 1067×600; màn hình nhỏ dùng khung nhỏ hơn cùng tỉ lệ.
+Khi người dùng kéo cửa sổ khác tỉ lệ, launcher vẫn phủ kín, cắt ưu tiên mép trên và trái để giữ cảnh bên phải và mép dưới.
 Launcher nhớ ngôn ngữ và chế độ. Mục Máy chủ hiện máy trong cấu hình gói; đặt `server_name` nếu cần tên riêng.
 Nút thêm máy chờ S1, chế độ Chơi với bạn bè chờ O1. Enter mở game khi máy đã chọn sẵn sàng; Esc đóng hộp thoại.
 Tạo, đổi, xoá và khôi phục tài khoản dùng TLS của máy đã chọn. ID dùng thành công trong các form launcher được
