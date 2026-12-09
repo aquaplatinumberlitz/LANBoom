@@ -4521,10 +4521,7 @@ mod wave2a_deep_f4_wire_tests {
 
         let opt746 = encode_game_options_746(0).unwrap();
         assert_eq!(opt746, vec![0x96, 0xca, 0x53, 0x95]);
-        assert_eq!(
-            crate::read_uint(&opt746, crate::Width::U32).unwrap(),
-            0
-        );
+        assert_eq!(crate::read_uint(&opt746, crate::Width::U32).unwrap(), 0);
         let mut pkt776 = Writer::default();
         pkt776.string(b"CookieA").unwrap();
         pkt776.u32(1).unwrap();

@@ -386,10 +386,7 @@ impl State {
                                 &display_name,
                             );
                             if room_pet.is_none() {
-                                let unlock_all = resources
-                                    .full_game
-                                    .as_ref()
-                                    .is_some_and(|fg| fg.unlock_all_catalog());
+                                let unlock_all = resources.is_unlock_all();
                                 if let Ok(pets) =
                                     service.get_or_init_player_pets(player_id, unlock_all).await
                                     && let Some(active) = pets.into_iter().find(|p| p.equipped)

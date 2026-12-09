@@ -3796,13 +3796,13 @@ pub(super) async fn build_f4_inventory_224_payload(
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
-        let equip_slot: u8 =
-            if equipped_pet_sys_id == Some(sys_item_id) || equipped_by_sku.contains_key(&item.sku_id)
-            {
-                0
-            } else {
-                255
-            };
+        let equip_slot: u8 = if equipped_pet_sys_id == Some(sys_item_id)
+            || equipped_by_sku.contains_key(&item.sku_id)
+        {
+            0
+        } else {
+            255
+        };
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
             b: u16::from(equip_slot),

@@ -2371,11 +2371,12 @@ mod tests {
         // and Limitless Unseal (kr-item-1600382) consume cleanly even when C->S 583
         // arrives with sys_item_id (610_001 / 151_419) or an alternate fxstock shop key.
         let policy = GiftCouponPolicy::default();
+        let shop_catalog = ShopCatalog::default();
         store
-            .redeem_native_event_coupon(_bob.player_id, "N7BOOM2026", &policy, 205)
+            .redeem_native_event_coupon(_bob.player_id, "N7BOOM2026", &policy, &shop_catalog, 205)
             .unwrap();
         store
-            .redeem_native_event_coupon(_bob.player_id, "BOOMVIP", &policy, 206)
+            .redeem_native_event_coupon(_bob.player_id, "BOOMVIP", &policy, &shop_catalog, 206)
             .unwrap();
         let bob_fed = store
             .apply_pet_care_583(_bob.player_id, 600_001, 0, 610_001, 1, false, 207)
@@ -2389,7 +2390,11 @@ mod tests {
         assert_eq!(bob_unsealed.material_remaining_quantity, 0);
 
         // CAvatarEquip Slot 3 (`kr-slot-3`) unequip & re-equip syncs `player_pets.equipped`!
-        assert!(store.unequip_slot(_bob.player_id, "kr-slot-3", 209).unwrap());
+        assert!(
+            store
+                .unequip_slot(_bob.player_id, "kr-slot-3", 209)
+                .unwrap()
+        );
         assert!(
             !store
                 .get_or_init_player_pets(_bob.player_id, false, 209)

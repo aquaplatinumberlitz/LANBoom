@@ -1152,14 +1152,14 @@ impl LoadedShopSsi1Catalog {
                 }
                 // SlotDeco / Room Slot / Badge / IDDeco / Fanfare (`O do`: cat 4, 5, 6, 10, 18, 28, 29)
                 4 | 5 | 6 | 10 | 18 | 28 | 29 if out.slot_decos.len() < 9 => {
-                    if rec.item_type == 5 && out.key == 0xFF {
-                        if let Some(idx) = leaf
+                    if rec.item_type == 5
+                        && out.key == 0xFF
+                        && let Some(idx) = leaf
                             .strip_prefix("LevelIcon")
                             .and_then(|s| s.parse::<u8>().ok())
                             .filter(|&v| v < 0xFF)
-                        {
-                            out.key = idx;
-                        }
+                    {
+                        out.key = idx;
                     }
                     let pair = leaf
                         .strip_prefix("Slot")
