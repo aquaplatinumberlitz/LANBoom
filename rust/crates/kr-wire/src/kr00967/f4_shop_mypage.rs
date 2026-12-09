@@ -1516,6 +1516,7 @@ struct FxStockParsedRecord<'a> {
     bundle_count: u32,
     icon: &'a [u8],
     price: u32,
+    ref_price: u32,
     currency: u8,
 }
 
@@ -1527,8 +1528,19 @@ pub struct FxStockItemMeta {
     pub item_id: u32,
     pub bundle_count: u32,
     pub price: u32,
+    pub ref_price: u32,
     pub currency: u8,
     pub name: Vec<u8>,
+}
+
+/// Effective price, crossed-out reference price, currency (`0 = Xu/Cash`, `1 = Vàng/Lucci`),
+/// and visibility (`enabled`) applied when dynamically rewriting an `fxstock` `Ssi1Stream`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FxStockRecordPatch {
+    pub price: u32,
+    pub ref_price: u32,
+    pub currency: u8,
+    pub enabled: bool,
 }
 
 fn visit_fxstock_records(
@@ -1615,7 +1627,7 @@ fn visit_fxstock_records(
             .map_err(|_| invalid_data("fxstock icon len"))?;
         let icon = take_slice(&mut cur, icon_len)?;
         let price = read_le_u32(&mut cur)?;
-        let _ref_price = take_slice(&mut cur, 4)?;
+        let ref_price = read_le_u32(&mut cur)?;
         let _mid = take_slice(&mut cur, 12)?;
         let currency = take_slice(&mut cur, 1)?[0];
         let _tail = take_slice(&mut cur, 15 + 68)?;
@@ -1627,6 +1639,7 @@ fn visit_fxstock_records(
             bundle_count,
             icon,
             price,
+            ref_price,
             currency,
         });
     }
@@ -1672,6 +1685,7 @@ pub fn parse_fxstock_metas(stream_bytes: &[u8]) -> io::Result<Vec<FxStockItemMet
             item_id: rec.item_id,
             bundle_count: rec.bundle_count.max(1),
             price: rec.price,
+            ref_price: rec.ref_price,
             currency: rec.currency,
             name: rec.name.to_vec(),
         });
@@ -1679,11 +1693,215 @@ pub fn parse_fxstock_metas(stream_bytes: &[u8]) -> io::Result<Vec<FxStockItemMet
     Ok(metas)
 }
 
+/// Dynamically rewrite a KR 00967 `fxstock*.ini` `Ssi1Stream` with live price, `ref_price`
+/// (crossed-out original price for `% OFF` badges), `currency` (`0 = Xu/Cash`, `1 = Vàng/Lucci`),
+/// and `enabled` (`false` omits the record and decrements `count`), re-compressing and
+/// recomputing `stream_checksum` (`Stage20` / `258` CRC) and `file_crc`.
+///
+/// Returns `Ok(base.clone())` without zlib re-compression if no record in `base` changed.
+pub fn rewrite_fxstock_stream(
+    base: &Ssi1Stream,
+    mut resolve: impl FnMut(u32, u32, u32, u8) -> FxStockRecordPatch,
+) -> io::Result<Ssi1Stream> {
+    use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
+    use std::io::{Read, Write};
+
+    const MAX_FXSTOCK_RAW: usize = 4 * 1024 * 1024;
+    const NEWSHOP_RECORD_FIXED_MIN: usize = 5 + 4 + 12 + 4 + 8 + 13 + 15 + 68;
+
+    let stream_bytes = base.stream_bytes.as_slice();
+    if stream_bytes.len() <= 5 || stream_bytes[0] != 0x18 {
+        return Err(invalid_data("invalid fxstock CMemoryStream header"));
+    }
+    let inner_len = u32::from_le_bytes(
+        stream_bytes[1..5]
+            .try_into()
+            .map_err(|_| invalid_data("fxstock inner len"))?,
+    ) as usize;
+    if inner_len == 0 || 5usize.checked_add(inner_len) != Some(stream_bytes.len()) {
+        return Err(invalid_data("fxstock inner length mismatch"));
+    }
+    let payload = &stream_bytes[5..];
+    let decompressed: Vec<u8>;
+    let raw: &[u8] = match payload[0] {
+        0x00 => &payload[1..],
+        0x01 => {
+            if payload.len() < 5 {
+                return Err(invalid_data("fxstock zlib header truncated"));
+            }
+            let uncompressed_len = u32::from_le_bytes(
+                payload[1..5]
+                    .try_into()
+                    .map_err(|_| invalid_data("fxstock uncompressed len"))?,
+            ) as usize;
+            if uncompressed_len > MAX_FXSTOCK_RAW {
+                return Err(invalid_data("fxstock uncompressed payload exceeds limit"));
+            }
+            let mut decoder = ZlibDecoder::new(&payload[5..]).take(uncompressed_len as u64 + 1);
+            let mut buf = Vec::with_capacity(uncompressed_len);
+            decoder.read_to_end(&mut buf)?;
+            if buf.len() != uncompressed_len {
+                return Err(invalid_data("fxstock uncompressed length mismatch"));
+            }
+            decompressed = buf;
+            &decompressed
+        }
+        _ => return Err(invalid_data("unsupported fxstock CMemoryStream flag")),
+    };
+
+    fn take_at(buf: &[u8], off: &mut usize, len: usize) -> io::Result<(usize, usize)> {
+        let start = *off;
+        let end = start
+            .checked_add(len)
+            .filter(|&e| e <= buf.len())
+            .ok_or_else(|| invalid_data("fxstock record truncated"))?;
+        *off = end;
+        Ok((start, end))
+    }
+    fn u32_at(buf: &[u8], off: &mut usize) -> io::Result<u32> {
+        let (s, e) = take_at(buf, off, 4)?;
+        Ok(u32::from_le_bytes(
+            buf[s..e]
+                .try_into()
+                .map_err(|_| invalid_data("fxstock u32"))?,
+        ))
+    }
+
+    let mut off = 0usize;
+    let count = usize::try_from(u32_at(raw, &mut off)?)
+        .map_err(|_| invalid_data("fxstock count exceeds usize"))?;
+    if count > (raw.len() - off) / NEWSHOP_RECORD_FIXED_MIN {
+        return Err(invalid_data("fxstock record count exceeds buffer capacity"));
+    }
+
+    struct SlicedRecord {
+        prefix: (usize, usize),
+        mid: (usize, usize),
+        tail: (usize, usize),
+        patch: FxStockRecordPatch,
+    }
+    let mut records = Vec::with_capacity(count);
+    let mut any_changed = false;
+
+    for _ in 0..count {
+        let rec_start = off;
+        let key = u32_at(raw, &mut off)?;
+        let _ = take_at(raw, &mut off, 1)?; // item_type
+        let name_len = usize::try_from(u32_at(raw, &mut off)?)
+            .map_err(|_| invalid_data("fxstock name len"))?;
+        let _ = take_at(raw, &mut off, name_len)?;
+        let _ = take_at(raw, &mut off, 12)?; // _w1, item_id, bundle_count
+        let icon_len = usize::try_from(u32_at(raw, &mut off)?)
+            .map_err(|_| invalid_data("fxstock icon len"))?;
+        let _ = take_at(raw, &mut off, icon_len)?;
+        let prefix_end = off;
+
+        let orig_price = u32_at(raw, &mut off)?;
+        let orig_ref_price = u32_at(raw, &mut off)?;
+        let mid = take_at(raw, &mut off, 12)?;
+        let (cur_s, _) = take_at(raw, &mut off, 1)?;
+        let orig_currency = raw[cur_s];
+        let tail = take_at(raw, &mut off, 15 + 68)?;
+
+        let mut patch = resolve(key, orig_price, orig_ref_price, orig_currency);
+        if patch.currency > 1 {
+            patch.currency = 1;
+        }
+        if !patch.enabled
+            || patch.price != orig_price
+            || patch.ref_price != orig_ref_price
+            || patch.currency != orig_currency
+        {
+            any_changed = true;
+        }
+        records.push(SlicedRecord {
+            prefix: (rec_start, prefix_end),
+            mid,
+            tail,
+            patch,
+        });
+    }
+    if off != raw.len() {
+        return Err(invalid_data("trailing bytes in fxstock stream"));
+    }
+    if !any_changed {
+        return Ok(base.clone());
+    }
+
+    let mut new_raw = Vec::with_capacity(raw.len());
+    new_raw.extend_from_slice(&0u32.to_le_bytes());
+    let mut kept_count = 0u32;
+    for rec in records {
+        if !rec.patch.enabled {
+            continue;
+        }
+        kept_count = kept_count.saturating_add(1);
+        new_raw.extend_from_slice(&raw[rec.prefix.0..rec.prefix.1]);
+        new_raw.extend_from_slice(&rec.patch.price.to_le_bytes());
+        new_raw.extend_from_slice(&rec.patch.ref_price.to_le_bytes());
+        new_raw.extend_from_slice(&raw[rec.mid.0..rec.mid.1]);
+        new_raw.push(rec.patch.currency);
+        new_raw.extend_from_slice(&raw[rec.tail.0..rec.tail.1]);
+    }
+    new_raw[..4].copy_from_slice(&kept_count.to_le_bytes());
+
+    let raw_len_u32 =
+        u32::try_from(new_raw.len()).map_err(|_| invalid_input("fxstock raw exceeds u32"))?;
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(&new_raw)?;
+    let compressed = encoder.finish()?;
+    let new_inner_len = u32::try_from(
+        1usize
+            .checked_add(4)
+            .and_then(|n| n.checked_add(compressed.len()))
+            .ok_or_else(|| invalid_input("fxstock inner len overflow"))?,
+    )
+    .map_err(|_| invalid_input("fxstock inner len exceeds u32"))?;
+
+    let mut out_stream = Vec::with_capacity(5 + new_inner_len as usize);
+    out_stream.push(0x18);
+    out_stream.extend_from_slice(&new_inner_len.to_le_bytes());
+    out_stream.push(0x01);
+    out_stream.extend_from_slice(&raw_len_u32.to_le_bytes());
+    out_stream.extend_from_slice(&compressed);
+
+    let stream_checksum = adler32_seed0(&out_stream[5..]);
+    let file_crc = adler32_seed0(&out_stream);
+    Ok(Ssi1Stream {
+        file_crc,
+        stream_checksum,
+        stream_bytes: out_stream,
+    })
+}
+
 fn infer_sysitem_sub_type(item_type: u8, item_id: u32, icon: &[u8]) -> u32 {
     match item_type {
+        // Bomber character unlock items (`cat = 16`): `CSysItem +0x38` matches character ID
+        // (`0..=11`, `120..=131`, `150..=151`, `3000..=3004`; `0x00C6FD30` -> `0x007AEB00`).
+        16 => {
+            if item_id == 153_047 {
+                return 150;
+            }
+            if let Some(suffix) = icon
+                .strip_prefix(b"Item/Bomber")
+                .or_else(|| icon.strip_prefix(b"Item/bomber"))
+                && let Ok(s) = std::str::from_utf8(suffix)
+                && let Ok(raw_idx) = s.parse::<u32>()
+            {
+                if (0..=11).contains(&raw_idx) {
+                    return raw_idx;
+                }
+                if (20..=31).contains(&raw_idx) {
+                    return 100 + raw_idx;
+                }
+            }
+            0
+        }
         // Pet items (`cat = 59`): `CSysItem +0x38` indexes `CUserPetMan` (`1..=94`).
         59 => {
-            if let Some(suffix) = icon.strip_prefix(b"Item/Pet")
+            if let Some(suffix) = icon
+                .strip_prefix(b"Item/Pet")
+                .or_else(|| icon.strip_prefix(b"Item/ItemPet"))
                 && let Ok(s) = std::str::from_utf8(suffix)
                 && let Ok(pet_type) = s.parse::<u32>()
                 && (1..=94).contains(&pet_type)
@@ -1695,6 +1913,8 @@ fn infer_sysitem_sub_type(item_type: u8, item_id: u32, icon: &[u8]) -> u32 {
             }
             0
         }
+        // TLShop Sandglass (`cat = 34` / `0x22`, `0x008ECF40 -> 0x11E1020(0x22, 5)`): `151_248` (`Icon/Sandglass`).
+        34 if item_id == 151_248 || icon == b"Icon/Sandglass" => 5,
         // Pet care consumables (`cat = 60`): `0x11E1020(0x3C, mode)` matches `CSysItem +0x38` (`1..=6`).
         60 => match item_id {
             610_001 => 1,
@@ -4182,6 +4402,114 @@ mod wave2a_deep_f4_wire_tests {
                 host_key: None,
                 users: Vec::new()
             }
+        );
+    }
+
+    #[test]
+    fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid_crc() {
+        fn synth_record(
+            key: u32,
+            item_id: u32,
+            name: &[u8],
+            price: u32,
+            ref_price: u32,
+            currency: u8,
+        ) -> Vec<u8> {
+            let mut r = Vec::new();
+            r.extend_from_slice(&key.to_le_bytes());
+            r.push(18); // item_type
+            r.extend_from_slice(&(name.len() as u32).to_le_bytes());
+            r.extend_from_slice(name);
+            r.extend_from_slice(&0u32.to_le_bytes()); // _w1
+            r.extend_from_slice(&item_id.to_le_bytes());
+            r.extend_from_slice(&1u32.to_le_bytes()); // bundle_count
+            let icon = b"Item/Test";
+            r.extend_from_slice(&(icon.len() as u32).to_le_bytes());
+            r.extend_from_slice(icon);
+            r.extend_from_slice(&price.to_le_bytes());
+            r.extend_from_slice(&ref_price.to_le_bytes());
+            r.extend_from_slice(&[0u8; 12]); // _mid
+            r.push(currency);
+            r.extend_from_slice(&[0u8; 15 + 68]); // _tail
+            r
+        }
+
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&3u32.to_le_bytes());
+        raw.extend_from_slice(&synth_record(1001, 50001, b"LucciHat", 40_000, 0, 1));
+        raw.extend_from_slice(&synth_record(1002, 50002, b"CashWing", 1_200, 0, 0));
+        raw.extend_from_slice(&synth_record(1003, 50003, b"HiddenItem", 900, 0, 0));
+
+        let mut stream_bytes = Vec::with_capacity(6 + raw.len());
+        stream_bytes.push(0x18);
+        stream_bytes.extend_from_slice(&((1 + raw.len()) as u32).to_le_bytes());
+        stream_bytes.push(0x00); // uncompressed base
+        stream_bytes.extend_from_slice(&raw);
+        let mut ssi1_file = b"ssi1".to_vec();
+        ssi1_file.extend_from_slice(&adler32_seed0(&stream_bytes).to_le_bytes());
+        ssi1_file.extend_from_slice(&stream_bytes);
+        let base = parse_ssi1_stream(&ssi1_file).expect("valid base ssi1");
+
+        // No-op rewrite returns identical stream & checksum without re-encoding
+        let unchanged = rewrite_fxstock_stream(&base, |_, p, rp, c| FxStockRecordPatch {
+            price: p,
+            ref_price: rp,
+            currency: c,
+            enabled: true,
+        })
+        .expect("noop rewrite");
+        assert_eq!(unchanged, base);
+
+        // Rewrite: flip 1001 Vàng (1) -> Xu (0) at 500 with ref_price 1000, flip 1002 Xu (0) -> Vàng (1) at 25000, disable 1003!
+        let patched = rewrite_fxstock_stream(&base, |key, p, rp, c| match key {
+            1001 => FxStockRecordPatch {
+                price: 500,
+                ref_price: 1_000,
+                currency: 0,
+                enabled: true,
+            },
+            1002 => FxStockRecordPatch {
+                price: 25_000,
+                ref_price: 50_000,
+                currency: 1,
+                enabled: true,
+            },
+            1003 => FxStockRecordPatch {
+                price: p,
+                ref_price: rp,
+                currency: c,
+                enabled: false,
+            },
+            _ => unreachable!(),
+        })
+        .expect("patched rewrite");
+
+        assert_ne!(patched.stream_checksum, base.stream_checksum);
+        let mut patched_file = b"ssi1".to_vec();
+        patched_file.extend_from_slice(&patched.file_crc.to_le_bytes());
+        patched_file.extend_from_slice(&patched.stream_bytes);
+        let reparsed = parse_ssi1_stream(&patched_file).expect("valid patched ssi1");
+        assert_eq!(reparsed.stream_checksum, patched.stream_checksum);
+
+        let metas = parse_fxstock_metas(&reparsed.stream_bytes).expect("metas");
+        assert_eq!(metas.len(), 2);
+        assert_eq!(
+            (
+                metas[0].key,
+                metas[0].price,
+                metas[0].ref_price,
+                metas[0].currency
+            ),
+            (1001, 500, 1_000, 0)
+        );
+        assert_eq!(
+            (
+                metas[1].key,
+                metas[1].price,
+                metas[1].ref_price,
+                metas[1].currency
+            ),
+            (1002, 25_000, 50_000, 1)
         );
     }
 }

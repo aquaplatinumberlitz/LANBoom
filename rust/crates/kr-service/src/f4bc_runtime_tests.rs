@@ -118,7 +118,9 @@ async fn fixture(
     let mut active = Active::login_test_client(worker.client());
     assert!(active.match_items(!unlock_all).is_none());
     active.service = Some(worker.service());
-    active.unlock_all_catalog = unlock_all;
+    active
+        .unlock_all_state()
+        .store(unlock_all, std::sync::atomic::Ordering::SeqCst);
     active.bridge = active.bridge.with_unlock_all(unlock_all);
     assert_eq!(active.match_items(false).is_some(), unlock_all);
     let items = active.match_items(!unlock_all).unwrap();

@@ -236,12 +236,14 @@ async fn config_unlock_all_catalog_projects_enabled_items_without_db_mutation() 
         service: Some(service.clone()),
         emit_lucci_135: false,
         project_own291_level: false,
-        unlock_all_catalog: true,
         player_full_game_mode: false,
         web_shop: None,
         projections: Arc::new(Default::default()),
         projection: None,
     };
+    active
+        .unlock_all_state()
+        .store(true, std::sync::atomic::Ordering::SeqCst);
 
     assert_eq!(active.catalog_access(), CatalogAccess { unlock_all: true });
     let usable = service
@@ -449,7 +451,6 @@ async fn opt_in_emit_lucci_135_sends_valid_135_frame_with_settled_lucci_and_defa
         service: Some(worker.service()),
         emit_lucci_135: false,
         project_own291_level: false,
-        unlock_all_catalog: false,
         player_full_game_mode: false,
         web_shop: None,
         projections: Arc::new(Default::default()),
@@ -486,7 +487,6 @@ async fn opt_in_emit_lucci_135_sends_valid_135_frame_with_settled_lucci_and_defa
         service: Some(worker.service()),
         emit_lucci_135: true,
         project_own291_level: false,
-        unlock_all_catalog: false,
         player_full_game_mode: false,
         web_shop: None,
         projections: Arc::new(Default::default()),

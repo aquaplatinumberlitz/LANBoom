@@ -565,7 +565,7 @@ fn ranking_breaks_ties_deterministically_and_paginates() {
 
 #[test]
 fn migrations_from_each_old_schema_preserve_player_rows_and_enable_social() {
-    assert_eq!(SCHEMA_VERSION, 12);
+    assert_eq!(SCHEMA_VERSION, 13);
     for version in 1..SCHEMA_VERSION {
         let temp = Temp::new();
         let path = temp.0.join("accounts.sqlite");

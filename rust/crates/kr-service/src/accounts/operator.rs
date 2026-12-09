@@ -42,6 +42,7 @@ pub struct AccountSummary {
     pub has_active_session: bool,
     pub level: i64,
     pub lucci: i64,
+    pub cash: u64,
     pub exp: i64,
 }
 
@@ -330,10 +331,12 @@ impl Store {
                     ),
                     coalesce(pp.level, 1),
                     coalesce(pp.lucci, 0),
+                    coalesce(pc.cash, 0),
                     coalesce(pp.exp, 0)
              FROM accounts a
              JOIN players p ON p.account_id = a.id
              LEFT JOIN player_profiles pp ON pp.player_id = p.id
+             LEFT JOIN player_cash pc ON pc.player_id = p.id
              WHERE a.login NOT GLOB '~deleted_*'
                AND NOT EXISTS(SELECT 1 FROM guest_accounts g WHERE g.account_id = a.id)
                AND (
@@ -362,7 +365,8 @@ impl Store {
                     has_active_session: r.get(9)?,
                     level: r.get(10)?,
                     lucci: r.get(11)?,
-                    exp: r.get(12)?,
+                    cash: u64::try_from(r.get::<_, i64>(12)?.max(0)).unwrap_or(0),
+                    exp: r.get(13)?,
                 })
             },
         )?
@@ -440,5 +444,46 @@ impl Store {
             return Err(Error::Conflict);
         }
         Err(Error::InvalidCredentials)
+    }
+
+    pub fn get_unlock_all_override(&self) -> Result<Option<bool>> {
+        let raw: Option<Option<i64>> = self
+            .db
+            .query_row(
+                "SELECT unlock_all_override FROM server_runtime_settings WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(raw.flatten().map(|v| v != 0))
+    }
+
+    pub fn set_unlock_all_override(
+        &mut self,
+        admin: &Admin<'_>,
+        unlock_all: bool,
+        now: impl Into<Option<i64>>,
+    ) -> Result<bool> {
+        admin.validate()?;
+        let request = hex(&self.random::<32>()?);
+        self.at_admin(now, |tx, now| {
+            tx.execute(
+                "INSERT INTO server_runtime_settings(id, unlock_all_override, updated_at, updated_by)
+                 VALUES (1, ?1, ?2, ?3)
+                 ON CONFLICT(id) DO UPDATE SET
+                   unlock_all_override = excluded.unlock_all_override,
+                   updated_at = excluded.updated_at,
+                   updated_by = excluded.updated_by",
+                params![i64::from(u8::from(unlock_all)), now, admin.actor],
+            )?;
+            let details = serde_json::json!({"unlock_all": unlock_all}).to_string();
+            tx.execute(
+                "INSERT INTO admin_audit(request_id,actor,operation,reason,at_utc,details,target_kind,target_id)
+                 VALUES(?1,?2,'server_set_unlock_all',?3,?4,?5,'server','unlock_all')",
+                params![request, admin.actor, admin.reason, now, details],
+            )?;
+            Ok(())
+        })?;
+        Ok(unlock_all)
     }
 }

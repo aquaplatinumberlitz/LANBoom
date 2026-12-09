@@ -421,6 +421,53 @@ pub fn decode_lucci135(payload: &[u8]) -> io::Result<(u8, u32)> {
     Ok((local_idx, remain_lucci))
 }
 
+/// Static-confirmed KR 00967 `CStage::OnPacket` (`0xD68C90` -> `0xD6B244` ->
+/// `vtable + 0x158` -> `CStage` `0xD764E0`, `CLobbyStage` `0xDA3810`, and
+/// `CShopStageNew` `0x10764C0` -> `CUserMan::SetRemainCash` `0x13E49E0`):
+/// wire S->C opcode `227` (`0xE3`).
+pub const CASH_SYNC_S2C_OPCODE: u32 = 227;
+
+/// Bounds `u64` Cash (`XU`) into the KR 00967 wire `u32` domain.
+pub fn wire_cash_u32(cash: u64) -> io::Result<u32> {
+    Ok(u32::try_from(cash).unwrap_or(u32::MAX))
+}
+
+/// Static-confirmed KR 00967 `S->C 227` (`0xD6B244` -> `0x10764C0` -> `0x13E49E0`):
+/// `{ u8 local_slot, u32 remain_cash }` encoded with standard `Width::U8` and
+/// `Width::U32` typed primitives.
+pub fn cash18(local_slot: u8, amount: u32) -> io::Result<Vec<u8>> {
+    if local_slot > 1 {
+        return Err(io::Error::other("unsupported local slot for cash18"));
+    }
+    let mut out = put(u64::from(local_slot), Width::U8)?;
+    out.extend(put(u64::from(amount), Width::U32)?);
+    Ok(out)
+}
+
+/// Alias of [`cash18`] named after the verified wire S->C opcode `227`.
+pub fn cash227(local_slot: u8, amount: u32) -> io::Result<Vec<u8>> {
+    cash18(local_slot, amount)
+}
+
+/// Decode `CStage` / `CShopStageNew` `S->C 227` `{ u8 local_slot, u32 remain_cash }`
+/// with strict 5-byte length and local slot validation.
+pub fn decode_cash18(body: &[u8]) -> io::Result<(u8, u32)> {
+    if body.len() != 5 {
+        return Err(io::Error::other("unsupported cash18 payload length"));
+    }
+    let local_slot = uint(&body[..1], Width::U8)? as u8;
+    if local_slot > 1 {
+        return Err(io::Error::other("unsupported local slot for cash18"));
+    }
+    let remain_cash = uint(&body[1..5], Width::U32)? as u32;
+    Ok((local_slot, remain_cash))
+}
+
+/// Alias of [`decode_cash18`] named after the verified wire S->C opcode `227`.
+pub fn decode_cash227(body: &[u8]) -> io::Result<(u8, u32)> {
+    decode_cash18(body)
+}
+
 /// Static-confirmed KR 00967 zero-record `S->C 23` profile payload.
 #[allow(dead_code)]
 pub const F4_PROFILE23_EMPTY_LEN: usize = 6;
@@ -516,6 +563,25 @@ mod identity_string_tests {
         let mut bad_slot = lucci135(1, 50).unwrap();
         bad_slot[0] = put(2, Width::U8).unwrap()[0];
         assert!(decode_lucci135(&bad_slot).is_err());
+    }
+
+    #[test]
+    fn cash18_round_trip_and_bounds() {
+        assert_eq!(wire_cash_u32(0).unwrap(), 0);
+        assert_eq!(wire_cash_u32(50_000).unwrap(), 50_000);
+        assert_eq!(wire_cash_u32(u64::from(u32::MAX) + 99).unwrap(), u32::MAX);
+
+        for (slot, amount) in [(0, 0), (0, 50_000), (1, u32::MAX)] {
+            let body = cash18(slot, amount).unwrap();
+            assert_eq!(body.len(), 5);
+            assert_eq!(decode_cash18(&body).unwrap(), (slot, amount));
+        }
+        assert!(cash18(2, 100).is_err());
+        assert!(decode_cash18(&[0x5a; 4]).is_err());
+        assert!(decode_cash18(&[0x5a; 6]).is_err());
+        let mut bad_slot = cash18(1, 50).unwrap();
+        bad_slot[0] = put(2, Width::U8).unwrap()[0];
+        assert!(decode_cash18(&bad_slot).is_err());
     }
 
     #[test]

@@ -14,7 +14,7 @@ use std::{
     net::Ipv4Addr,
     sync::{
         Arc, Mutex, MutexGuard,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -458,7 +458,7 @@ pub struct Bridge {
     ttl: Duration,
     random: fn(&mut [u8]) -> Result<()>,
     patched_949x_names: bool,
-    unlock_all: bool,
+    unlock_all: Arc<AtomicBool>,
 }
 impl Bridge {
     /// After an exact-token DB logout, retire only a registry entry belonging
@@ -557,12 +557,20 @@ impl Bridge {
             ttl,
             random: entropy,
             patched_949x_names: false,
-            unlock_all: false,
+            unlock_all: Arc::new(AtomicBool::new(false)),
         })
     }
+    #[cfg(test)]
     pub(crate) fn with_unlock_all(mut self, enabled: bool) -> Self {
-        self.unlock_all = enabled;
+        self.unlock_all = Arc::new(AtomicBool::new(enabled));
         self
+    }
+    pub(crate) fn with_unlock_all_state(mut self, state: Arc<AtomicBool>) -> Self {
+        self.unlock_all = state;
+        self
+    }
+    pub(crate) fn is_unlock_all(&self) -> bool {
+        self.unlock_all.load(Ordering::Relaxed)
     }
     /// Only enable for a deployment whose clients all carry the owner's 949x
     /// patch. Defaults to the historical ASCII admission policy.
@@ -813,7 +821,7 @@ impl Bridge {
             }
         };
         let player = self.authorize(&guard).await?;
-        if self.unlock_all {
+        if self.is_unlock_all() {
             let token = copy_token(&guard.entry(&mut *lock(&self.shared)?)?.token)?;
             let (expiry, _) = self
                 .client

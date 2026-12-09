@@ -61,6 +61,16 @@ pub fn game_from_environment() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Optional `BOOM_UNLOCK_ALL=1` override for `BoomServer` (`S1`).
+pub fn unlock_all_from_environment() -> bool {
+    std::env::var("BOOM_UNLOCK_ALL").ok().is_some_and(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    })
+}
+
 /// Startup steps, reported separately so a failure names the step that failed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -154,6 +164,9 @@ pub struct Preferences {
     pub backup_folder: Option<PathBuf>,
     /// Whether the one-time tray hint was already shown.
     pub tray_hint_shown: bool,
+    /// Server-wide Unlock All 100% mode (`--unlock-all` passed to `prepare-s1`).
+    #[serde(default)]
+    pub unlock_all: bool,
 }
 
 pub fn preferences(state: &Path) -> io::Result<Preferences> {
@@ -526,6 +539,7 @@ async fn prepare(
     root: &Path,
     state: &Path,
     game: Option<&Path>,
+    unlock_all: bool,
 ) -> io::Result<(PackScope, Prepared)> {
     #[cfg(windows)]
     let python = root.join("python").join("python.exe");
@@ -542,6 +556,9 @@ async fn prepare(
         .args(["--manifest-sha256", expected.trim()])
         .arg("--state")
         .arg(state);
+    if unlock_all {
+        command.arg("--unlock-all");
+    }
     // The bundle's prebuilt JSON is the default; a game folder only re-exports.
     if let Some(game) = game {
         command.arg("--game-dir").arg(game);
@@ -631,9 +648,11 @@ pub async fn listen(
     settings.validate()?;
     let _lock = platform::lock_private_file(&state.join("service.lock"))?;
     status.send_modify(|s| s.phase = Phase::Package);
+    let unlock_all =
+        preferences(&state).map(|p| p.unlock_all).unwrap_or(false) || unlock_all_from_environment();
     let (mut pack_scope, mut prep) = step(
         Phase::Package,
-        prepare(&root, &state, settings.game.as_deref()).await,
+        prepare(&root, &state, settings.game.as_deref(), unlock_all).await,
     )?;
     let mut key = node_key(&state)?;
     let certificate = step(Phase::Package, cert(&state))?;
@@ -673,9 +692,19 @@ pub async fn listen(
         rotate_admin_token(&host.state)?;
         key = SecretKey::from_bytes(&bytes);
         host.status.send_modify(|s| s.phase = Phase::Package);
+        let next_unlock_all = preferences(&host.state)
+            .map(|p| p.unlock_all)
+            .unwrap_or(false)
+            || unlock_all_from_environment();
         (pack_scope, prep) = step(
             Phase::Package,
-            prepare(&root, &host.state, host.settings.game.as_deref()).await,
+            prepare(
+                &root,
+                &host.state,
+                host.settings.game.as_deref(),
+                next_unlock_all,
+            )
+            .await,
         )?;
     }
     Ok(())
@@ -984,6 +1013,7 @@ mod tests {
             language: Some("vi".into()),
             backup_folder: Some(state.0.clone()),
             tray_hint_shown: true,
+            unlock_all: true,
         };
         save_preferences(&state.0, &chosen).unwrap();
         assert_eq!(preferences(&state.0).unwrap(), chosen);

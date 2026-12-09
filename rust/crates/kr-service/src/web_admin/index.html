@@ -301,6 +301,7 @@ pre.json-box {
     </div>
     <div class="status-pills">
       <span id="pill-auth" class="pill warn">Chưa xác thực</span>
+      <span id="pill-unlock-all" class="pill">Chế độ: -</span>
       <span id="pill-online" class="pill">Online: -</span>
       <span id="pill-rooms" class="pill">Phòng: -</span>
       <button id="btn-theme" type="button">Sáng / Tối</button>
@@ -321,13 +322,25 @@ pre.json-box {
     </div>
   </section>
 
+  <section id="overview-unlock-card" class="card">
+    <h3>
+      <span>Tổng quan Chế độ Máy chủ — Unlock All 100% (`BoomServer` S1)</span>
+      <button id="btn-toggle-unlock-all" class="primary" type="button">Bật / Tắt Unlock All 100%</button>
+    </h3>
+    <div class="row" style="margin-bottom:0">
+      <span id="unlock-all-status" class="pill">Đang kiểm tra trạng thái máy chủ...</span>
+      <span class="sub" style="margin:0">Áp dụng tức thì không cần khởi động lại máy chủ và lưu bền vững vào SQLite.</span>
+    </div>
+  </section>
+
   <nav class="tabs" id="tab-nav">
     <button class="tab-btn active" data-tab="users" type="button">1. Người chơi (Users)</button>
-    <button class="tab-btn" data-tab="economy" type="button">2. Kho đồ &amp; Lucci</button>
+    <button class="tab-btn" data-tab="economy" type="button">2. Kho đồ, Lucci &amp; Xu</button>
     <button class="tab-btn" data-tab="liveops" type="button">3. Sự kiện &amp; LiveOps</button>
     <button class="tab-btn" data-tab="moderation" type="button">4. Kiểm duyệt &amp; Bang hội</button>
     <button class="tab-btn" data-tab="rooms" type="button">5. Phòng chơi (Rooms)</button>
     <button class="tab-btn" data-tab="audit" type="button">6. Nhật ký (Audit Log)</button>
+    <button class="tab-btn" data-tab="shop" type="button">7. Giá Shop &amp; Khuyến mãi</button>
   </nav>
 
   <section id="tab-users" class="panel active">
@@ -365,7 +378,7 @@ pre.json-box {
               <th>Player ID</th>
               <th>Login</th>
               <th>Tên hiển thị</th>
-              <th>Cấp / Lucci</th>
+              <th>Cấp / Lucci / Xu</th>
               <th>Quyền GM</th>
               <th>Trạng thái</th>
               <th>Phiên / Live</th>
@@ -381,7 +394,7 @@ pre.json-box {
       <h3>
         <span id="user-detail-title">Chi tiết Tài khoản</span>
         <div class="row" style="margin:0">
-          <button id="btn-jump-economy" type="button">Mở Kho đồ &amp; Lucci</button>
+          <button id="btn-jump-economy" type="button">Mở Kho đồ, Lucci &amp; Xu</button>
           <button id="btn-jump-moderation" type="button">Mở Kiểm duyệt</button>
         </div>
       </h3>
@@ -432,23 +445,23 @@ pre.json-box {
 
   <section id="tab-economy" class="panel">
     <div class="card">
-      <h3>Tra cứu Kho đồ &amp; Sổ cái Lucci theo Player ID</h3>
+      <h3>Tra cứu Kho đồ, Sổ cái Lucci &amp; Xu (Cash) theo Player ID</h3>
       <div class="row">
         <div class="field">
           <label>Player ID</label>
           <input id="econ-player-id" type="number" min="1" placeholder="VD: 1">
         </div>
-        <button id="btn-econ-load" class="primary" type="button">Tải Kho đồ &amp; Sổ cái</button>
+        <button id="btn-econ-load" class="primary" type="button">Tải Kho đồ, Lucci &amp; Xu</button>
         <span id="econ-summary" class="pill">Chưa tải dữ liệu</span>
       </div>
       <div class="grid-2">
         <div class="card" style="margin-bottom:0">
           <h3>Cộng / Trừ Lucci (admin-grant-lucci)</h3>
-          <div class="sub">Số dương để tặng, số âm để khấu trừ (không bao giờ âm dưới 0).</div>
+          <div class="sub">Số dương để tặng Vàng (Lucci), số âm để khấu trừ (không âm dưới 0).</div>
           <div class="row">
             <div class="field">
               <label>Lucci thay đổi (+/-)</label>
-              <input id="grant-lucci-delta" type="number" value="1000">
+              <input id="grant-lucci-delta" type="number" value="10000">
             </div>
             <div class="field">
               <label>Idempotency Key (tuỳ chọn)</label>
@@ -458,67 +471,83 @@ pre.json-box {
           </div>
         </div>
         <div class="card" style="margin-bottom:0">
-          <h3>Tặng Vật phẩm (admin-grant-item)</h3>
+          <h3>Cộng / Trừ Xu / Cash (admin-grant-cash)</h3>
+          <div class="sub">Tặng hoặc trừ XU (Nexon Cash) — tự động đẩy trực tiếp vào Siêu Thị nếu người chơi đang online!</div>
           <div class="row">
             <div class="field">
-              <label>SKU ID</label>
-              <input id="grant-item-sku" type="text" maxlength="64" placeholder="VD: balloon_red">
-            </div>
-            <div class="field">
-              <label>Chọn nhanh từ Shop Catalog</label>
-              <select id="grant-item-catalog-select">
-                <option value="">-- Nhập tay hoặc chọn SKU --</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Số lượng</label>
-              <input id="grant-item-qty" type="number" min="1" value="1" style="width:90px">
-            </div>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label>Loại hạn dùng (Grant Kind)</label>
-              <select id="grant-item-kind">
-                <option value="permanent">Vĩnh viễn (permanent)</option>
-                <option value="stackable">Cộng dồn (stackable)</option>
-                <option value="timed">Có thời hạn (timed)</option>
-              </select>
-            </div>
-            <div class="field hidden" id="grant-stack-wrap">
-              <label>Max Stack</label>
-              <input id="grant-item-stack" type="number" min="1" value="99" style="width:100px">
-            </div>
-            <div class="field hidden" id="grant-timed-wrap">
-              <label>Thời hạn (giây)</label>
-              <input id="grant-item-seconds" type="number" min="1" value="86400" style="width:120px">
+              <label>Xu (Cash) thay đổi (+/-)</label>
+              <input id="grant-cash-delta" type="number" value="50000">
             </div>
             <div class="field">
               <label>Idempotency Key (tuỳ chọn)</label>
-              <input id="grant-item-key" type="text" maxlength="120" placeholder="Tự sinh nếu để trống">
+              <input id="grant-cash-key" type="text" maxlength="120" placeholder="Tự sinh nếu để trống">
             </div>
-            <button id="btn-grant-item" class="primary" type="button">Tặng vật phẩm</button>
+            <button id="btn-grant-cash" class="primary" type="button">Thực hiện Xu (Cash)</button>
           </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;margin-bottom:0">
+        <h3>Tặng Vật phẩm (admin-grant-item)</h3>
+        <div class="row">
+          <div class="field">
+            <label>SKU ID</label>
+            <input id="grant-item-sku" type="text" maxlength="64" placeholder="VD: kr-item-1101">
+          </div>
+          <div class="field" style="min-width:260px;flex:1">
+            <label>Chọn nhanh từ Shop Catalog (Lucci &amp; XU)</label>
+            <select id="grant-item-catalog-select">
+              <option value="">-- Nhập tay hoặc chọn SKU --</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Số lượng</label>
+            <input id="grant-item-qty" type="number" min="1" value="1" style="width:90px">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Loại hạn dùng (Grant Kind)</label>
+            <select id="grant-item-kind">
+              <option value="stackable">Cộng dồn (stackable)</option>
+              <option value="permanent">Vĩnh viễn (permanent)</option>
+              <option value="timed">Có thời hạn (timed)</option>
+            </select>
+          </div>
+          <div class="field hidden" id="grant-stack-wrap">
+            <label>Max Stack</label>
+            <input id="grant-item-stack" type="number" min="1" value="999" style="width:100px">
+          </div>
+          <div class="field hidden" id="grant-timed-wrap">
+            <label>Thời hạn (giây)</label>
+            <input id="grant-item-seconds" type="number" min="1" value="86400" style="width:120px">
+          </div>
+          <div class="field">
+            <label>Idempotency Key (tuỳ chọn)</label>
+            <input id="grant-item-key" type="text" maxlength="120" placeholder="Tự sinh nếu để trống">
+          </div>
+          <button id="btn-grant-item" class="primary" type="button">Tặng vật phẩm</button>
         </div>
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3>Kho đồ hiện có (inventory-list)</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>SKU ID</th>
-                <th>Loại</th>
-                <th>Số lượng</th>
-                <th>Hết hạn UTC</th>
-              </tr>
-            </thead>
-            <tbody id="econ-inv-tbody"></tbody>
-          </table>
-        </div>
+    <div class="card">
+      <h3>Kho đồ hiện có (inventory-list)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU ID</th>
+              <th>Loại</th>
+              <th>Số lượng</th>
+              <th>Hết hạn UTC</th>
+            </tr>
+          </thead>
+          <tbody id="econ-inv-tbody"></tbody>
+        </table>
       </div>
+    </div>
+
+    <div class="grid-2">
       <div class="card">
         <h3>Sổ cái Lucci (ledger-list)</h3>
         <div class="table-wrap">
@@ -536,10 +565,104 @@ pre.json-box {
           </table>
         </div>
       </div>
+      <div class="card">
+        <h3>Sổ cái Xu / Cash (cash-ledger-list)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Loại</th>
+                <th>Thay đổi XU</th>
+                <th>Số dư sau</th>
+                <th>Thời gian UTC</th>
+              </tr>
+            </thead>
+            <tbody id="econ-cash-ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
 
   <section id="tab-liveops" class="panel">
+    <div class="card">
+      <h3>
+        <span>Chế độ Unlock All 100% Toàn Máy chủ (Live Toggle)</span>
+        <button id="btn-liveops-toggle-unlock-all" class="primary" type="button">Đổi chế độ Unlock All</button>
+      </h3>
+      <div class="row" style="margin-bottom:0">
+        <span id="liveops-unlock-status" class="pill">Đang kiểm tra...</span>
+        <span class="sub" style="margin:0">Khi BẬT: mở khóa 100% Nhân vật, Pet, Trang phục trong Cá Nhân và toàn bộ vật phẩm Siêu Thị giá 0 đồng.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>Tạo &amp; Quản lý Mã Voucher / Giftcode (Event Coupon)</span>
+        <button id="btn-vouchers-refresh" type="button">Làm mới danh sách</button>
+      </h3>
+      <div class="sub">Người chơi nhập trực tiếp tại <b>SIÊU THỊ &rarr; NHẬP EVENT COUPON</b> trong game để nhận ngay Vàng (Lucci), Xu (Cash) và Vật phẩm!</div>
+      <div class="row">
+        <div class="field" style="min-width:210px">
+          <label>Mã Voucher (A-Z, 0-9, -, _)</label>
+          <input id="voucher-code-input" type="text" maxlength="64" placeholder="VD: ADMINVIP2026">
+        </div>
+        <button id="btn-voucher-random" type="button" style="margin-top:18px">🎲 Sinh mã ngẫu nhiên</button>
+        <div class="field">
+          <label>Vàng (Lucci) thưởng</label>
+          <input id="voucher-lucci-input" type="number" min="0" value="25000">
+        </div>
+        <div class="field">
+          <label>Xu (Cash) thưởng</label>
+          <input id="voucher-cash-input" type="number" min="0" value="15000">
+        </div>
+        <div class="field">
+          <label>Giới hạn lượt nhập (0 = Vô hạn)</label>
+          <input id="voucher-max-uses-input" type="number" min="0" value="0">
+        </div>
+        <div class="field" style="flex:1;min-width:180px">
+          <label>Ghi chú sự kiện</label>
+          <input id="voucher-note-input" type="text" maxlength="200" placeholder="VD: Quà sự kiện cuối tuần">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;min-width:260px">
+          <label>Chọn Vật phẩm thưởng từ Shop Catalog</label>
+          <select id="voucher-item-catalog-select">
+            <option value="">-- Chọn vật phẩm từ Shop Catalog --</option>
+          </select>
+        </div>
+        <div class="field" style="min-width:190px">
+          <label>Hoặc nhập SKU / Mã món</label>
+          <input id="voucher-item-sku-input" type="text" maxlength="64" placeholder="VD: kr-item-1600382">
+        </div>
+        <div class="field" style="min-width:95px">
+          <label>Số lượng</label>
+          <input id="voucher-item-qty-input" type="number" min="1" value="1" style="width:95px">
+        </div>
+        <button id="btn-voucher-add-item" type="button" style="margin-top:18px">+ Thêm món</button>
+        <button id="btn-voucher-create" class="primary" type="button" style="margin-top:18px">Tạo Voucher mới</button>
+      </div>
+      <div id="voucher-staged-items" class="row"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã Voucher</th>
+              <th>Thưởng Lucci / Xu</th>
+              <th>Vật phẩm thưởng</th>
+              <th>Đã nhập / Giới hạn</th>
+              <th>Trạng thái</th>
+              <th>Ghi chú</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="vouchers-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="card">
       <h3>
         <span>Kiểm toán Chính sách F3..F7 (policy-audit)</span>
@@ -834,6 +957,216 @@ pre.json-box {
       </div>
     </div>
   </section>
+
+  <section id="tab-shop" class="panel">
+    <div class="card">
+      <h3>
+        <span>1. Bảng Chỉnh Giá &amp; Đổi Tiền Tệ Vật Phẩm SIÊU THỊ (Vàng ↔ Xu)</span>
+        <span id="shop-items-summary" class="pill">Đang tải danh mục SIÊU THỊ...</span>
+      </h3>
+      <p class="sub">Chỉnh trực tiếp giá bán, chuyển đổi tiền tệ giữa Vàng (Lucci) và Xu (Cash), hoặc ẩn/hiện từng món trong 8.165 vật phẩm SIÊU THỊ. Thay đổi tự động cập nhật gói S-&gt;C 64 (fxstock) ngay khi người chơi mở SIÊU THỊ mà không cần cập nhật client!</p>
+      <div class="row">
+        <div class="field" style="flex:1;min-width:220px">
+          <label>Tìm kiếm tên / Item Key / Sys Item ID</label>
+          <input id="shop-search-q" type="text" placeholder="Ví dụ: HH cấp bậc, Bậc ngụy trang, 1600283, 151348...">
+        </div>
+        <div class="field">
+          <label>Bộ lọc</label>
+          <select id="shop-filter-mode">
+            <option value="all">Tất cả (Vàng + Xu)</option>
+            <option value="lucci">Chỉ đồ Vàng (Lucci)</option>
+            <option value="cash">Chỉ đồ Xu (Cash)</option>
+            <option value="overridden">Đã sửa giá (Overrides)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Giới hạn dòng</label>
+          <select id="shop-filter-limit">
+            <option value="50">50 món</option>
+            <option value="100" selected>100 món</option>
+            <option value="250">250 món</option>
+          </select>
+        </div>
+        <button id="btn-shop-search" class="primary" type="button">Tìm kiếm &amp; Tải danh mục</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Item Key / SysID</th>
+              <th>Tên vật phẩm</th>
+              <th>Giá gốc</th>
+              <th>Giá hiệu lực</th>
+              <th>Chỉnh Giá bán mới</th>
+              <th>Tiền tệ (Vàng ↔ Xu)</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="shop-items-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:14px">
+      <div class="card">
+        <h3>
+          <span>2. Chiến dịch Giảm giá % Tự động theo Thời gian (Scheduled Sale)</span>
+          <button id="btn-campaigns-refresh" type="button">Làm mới</button>
+        </h3>
+        <p class="sub">Tự động giảm giá % và hiển thị giá gạch ngang (% OFF) trong SIÊU THỊ đúng khung giờ hẹn trước; tự động khôi phục giá chuẩn ngay khi hết hạn.</p>
+        <div class="row">
+          <div class="field" style="flex:1;min-width:180px">
+            <label>Tên chiến dịch</label>
+            <input id="camp-name" type="text" maxlength="128" placeholder="Siêu Sale Cuối Tuần -50%">
+          </div>
+          <div class="field">
+            <label>% Giảm (1–100%)</label>
+            <input id="camp-discount" type="number" min="1" max="100" value="50" style="width:95px">
+          </div>
+          <div class="field">
+            <label>Phạm vi áp dụng</label>
+            <select id="camp-scope">
+              <option value="all">Toàn bộ Shop (Vàng + Xu)</option>
+              <option value="lucci">Chỉ Đồ Vàng (Lucci)</option>
+              <option value="cash">Chỉ Đồ Xu (Cash)</option>
+              <option value="items">Danh sách Item Key chỉ định</option>
+            </select>
+          </div>
+        </div>
+        <div id="camp-items-row" class="row hidden">
+          <div class="field" style="flex:1">
+            <label>Danh sách Item Key (cách nhau dấu phẩy)</label>
+            <input id="camp-item-keys" type="text" placeholder="1600283, 1600377, 1101">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Bắt đầu</label>
+            <input id="camp-start-dt" type="datetime-local">
+          </div>
+          <div class="field">
+            <label>Kết thúc</label>
+            <input id="camp-end-dt" type="datetime-local">
+          </div>
+        </div>
+        <div class="row">
+          <button id="btn-camp-preset-1h" type="button">Ngay bây giờ + 1 giờ</button>
+          <button id="btn-camp-preset-24h" type="button">Ngay bây giờ + 24 giờ</button>
+          <button id="btn-camp-preset-7d" type="button">Ngay bây giờ + 7 ngày</button>
+          <button id="btn-camp-create" class="primary" type="button">Tạo Chiến dịch Sale</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Chiến dịch</th>
+                <th>Giảm % / Phạm vi</th>
+                <th>Khung giờ</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="shop-campaigns-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>3. Kệ hàng Flash Sale — Cửa Hàng Thời Gian (TLShop)</span>
+          <button id="btn-tlshop-refresh" type="button">Làm mới</button>
+        </h3>
+        <p class="sub">Đưa vật phẩm lên kệ Cửa Hàng Thời Gian (S-&gt;C 612) ngay tại Sảnh chờ với nhãn giảm giá, đánh dấu HOT và đồng hồ đếm ngược trực tiếp.</p>
+        <div class="row">
+          <div class="field" style="flex:1;min-width:220px">
+            <label>Chọn nhanh từ Shop Catalog</label>
+            <select id="tl-catalog-picker">
+              <option value="">-- Chọn nhanh vật phẩm từ Catalog --</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Sys Item ID</label>
+            <input id="tl-sys-id" type="number" min="1" value="151705" style="width:110px">
+          </div>
+          <div class="field">
+            <label>Số lượng</label>
+            <input id="tl-qty" type="number" min="1" max="9999" value="1" style="width:85px">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1;min-width:170px">
+            <label>Tên hiển thị trên kệ</label>
+            <input id="tl-title" type="text" maxlength="128" placeholder="Cần câu VIP Giờ Vàng">
+          </div>
+          <div class="field" style="flex:1;min-width:150px">
+            <label>Mô tả ngắn</label>
+            <input id="tl-desc" type="text" maxlength="200" placeholder="Ưu đãi Flash Sale đặc biệt">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Giá gốc</label>
+            <input id="tl-orig-price" type="number" min="0" value="10000" style="width:105px">
+          </div>
+          <div class="field">
+            <label>Giá Flash Sale</label>
+            <input id="tl-sale-price" type="number" min="0" value="2000" style="width:105px">
+          </div>
+          <div class="field">
+            <label>Nhãn Sale</label>
+            <input id="tl-badge" type="text" maxlength="24" value="-80%" style="width:85px">
+          </div>
+          <div class="field">
+            <label>Loại tiền (TLShop)</label>
+            <select id="tl-currency">
+              <option value="0">Vàng (Lucci)</option>
+              <option value="1">Xu (Cash)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Bậc</label>
+            <select id="tl-grade">
+              <option value="1">Bậc 1</option>
+              <option value="2">Bậc 2</option>
+              <option value="3" selected>Bậc 3</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Hẹn giờ kết thúc (tuỳ chọn)</label>
+            <input id="tl-end-dt" type="datetime-local">
+          </div>
+          <div class="field">
+            <label>Nhãn HOT</label>
+            <select id="tl-hot">
+              <option value="1" selected>HOT (Nổi bật)</option>
+              <option value="0">Thường</option>
+            </select>
+          </div>
+          <button id="btn-tl-end-1h" type="button">+1 giờ</button>
+          <button id="btn-tl-end-24h" type="button">+24 giờ</button>
+          <button id="btn-tl-end-clear" type="button">Không giới hạn</button>
+          <button id="btn-tlshop-upsert" class="primary" type="button">Đưa lên kệ Flash Sale</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã kệ / SysID</th>
+                <th>Tên món &amp; Nhãn</th>
+                <th>Giá Flash Sale</th>
+                <th>Kết thúc</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="shop-tlshop-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -844,7 +1177,10 @@ pre.json-box {
   var THEME_KEY = "boom_admin_theme";
   var state = {
     selectedUser: null,
-    auditNextBeforeId: null
+    auditNextBeforeId: null,
+    unlockAll: false,
+    stagedVoucherItems: [],
+    catalogItems: []
   };
 
   function byId(id) {
@@ -978,6 +1314,66 @@ pre.json-box {
     return data;
   }
 
+  function renderUnlockAllUi(enabled) {
+    state.unlockAll = Boolean(enabled);
+    var statusText = state.unlockAll
+      ? "ĐANG BẬT: Unlock All 100% Nhân vật/Pet/Trang phục/Siêu thị 0 đồng"
+      : "ĐANG TẮT: Chế độ Cày cấp & Kinh tế chuẩn";
+    var cls = state.unlockAll ? "pill ok" : "pill warn";
+    var topBadge = byId("unlock-all-status");
+    if (topBadge) {
+      topBadge.textContent = statusText;
+      topBadge.className = cls;
+    }
+    var liveBadge = byId("liveops-unlock-status");
+    if (liveBadge) {
+      liveBadge.textContent = statusText;
+      liveBadge.className = cls;
+    }
+    var topPill = byId("pill-unlock-all");
+    if (topPill) {
+      topPill.textContent = state.unlockAll ? "Unlock All: BẬT" : "Unlock All: TẮT";
+      topPill.className = cls;
+    }
+    var btnLabel = state.unlockAll ? "Tắt Unlock All (Về Kinh tế chuẩn)" : "Bật Unlock All 100% ngay";
+    var btnClass = state.unlockAll ? "warn" : "primary";
+    var b1 = byId("btn-toggle-unlock-all");
+    if (b1) {
+      b1.textContent = btnLabel;
+      b1.className = btnClass;
+    }
+    var b2 = byId("btn-liveops-toggle-unlock-all");
+    if (b2) {
+      b2.textContent = btnLabel;
+      b2.className = btnClass;
+    }
+  }
+
+  async function toggleUnlockAll() {
+    var actor = byId("actor-input").value.trim() || "owner";
+    var reason = byId("reason-input").value.trim() || "Đổi chế độ Unlock All 100% trên Web Admin";
+    var targetState = !state.unlockAll;
+    try {
+      var res = await api("/api/admin/server/unlock-all", {
+        method: "POST",
+        body: {
+          actor: actor,
+          reason: reason,
+          unlock_all: targetState
+        }
+      });
+      renderUnlockAllUi(res.unlock_all);
+      showBanner(
+        res.unlock_all
+          ? "Đã BẬT chế độ Unlock All 100% toàn máy chủ!"
+          : "Đã TẮT chế độ Unlock All 100% (chuyển về Cày cấp & Kinh tế chuẩn).",
+        false
+      );
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
   async function refreshOverview() {
     if (!isValidToken(getToken())) {
       setAuthUi(false);
@@ -987,6 +1383,7 @@ pre.json-box {
       var data = await api("/api/admin/overview");
       byId("pill-online").textContent = "Online: " + data.online_accounts;
       byId("pill-rooms").textContent = "Phòng: " + data.active_rooms;
+      renderUnlockAllUi(Boolean(data.unlock_all));
     } catch (err) {
       showBanner(err.message, true);
     }
@@ -1019,7 +1416,7 @@ pre.json-box {
         tr.appendChild(el("td", u.player_id));
         tr.appendChild(el("td", u.login));
         tr.appendChild(el("td", u.display_name));
-        tr.appendChild(el("td", "Lv." + u.level + " / " + u.lucci + " L"));
+        tr.appendChild(el("td", "Lv." + u.level + " / " + u.lucci + " L / " + (u.cash || 0) + " XU"));
         var gmTd = el("td");
         gmTd.appendChild(el("span", u.is_gm ? "GM" : "Thường", u.is_gm ? "pill ok" : "pill"));
         tr.appendChild(gmTd);
@@ -1070,7 +1467,7 @@ pre.json-box {
       var pairs = [
         ["Account / Player ID", u.account_id + " / " + u.player_id + " (wire " + u.wire_id + ")"],
         ["Tên hiển thị / Version", u.display_name + " (v" + u.profile_version + ")"],
-        ["Cấp / EXP / Lucci", "Lv." + data.profile.level + " · EXP " + data.profile.exp + " · " + data.profile.lucci + " Lucci"],
+        ["Cấp / EXP / Lucci / Xu", "Lv." + data.profile.level + " · EXP " + data.profile.exp + " · " + data.profile.lucci + " Lucci · " + (data.cash !== undefined ? data.cash : (u.cash || 0)) + " XU"],
         ["Ngày tạo", formatUtc(u.created_at)],
         ["Quyền GM (is_gm)", u.is_gm ? "Đang bật (GM)" : "Không"],
         ["Trạng thái khóa", u.disabled ? "Đang bị khóa (Disabled)" : "Đang hoạt động"],
@@ -1116,16 +1513,36 @@ pre.json-box {
     }
   }
 
+  function formatCatalogOptionLabel(item) {
+    var title = item.name ? (item.sku_id + " — " + item.name) : item.sku_id;
+    var priceInfo = "";
+    if (item.currency === "XU" || (item.price_cash && item.price_cash > 0)) {
+      priceInfo = " [" + (item.price_cash || 0) + " XU]";
+    } else if (item.price_lucci !== undefined) {
+      priceInfo = " [" + item.price_lucci + " Lucci]";
+    } else if (item.category) {
+      priceInfo = " (" + item.category + ")";
+    }
+    return title + priceInfo;
+  }
+
   function populateCatalogSelect(items) {
-    var sel = byId("grant-item-catalog-select");
-    clearNode(sel);
-    var first = el("option", "-- Nhập tay hoặc chọn SKU (" + items.length + ") --");
-    first.value = "";
-    sel.appendChild(first);
-    items.forEach(function (item) {
-      var opt = el("option", item.sku_id + " (" + item.category + ")");
-      opt.value = item.sku_id;
-      sel.appendChild(opt);
+    if (items && items.length > 0) {
+      state.catalogItems = items;
+    }
+    var list = state.catalogItems || [];
+    ["grant-item-catalog-select", "voucher-item-catalog-select"].forEach(function (selId) {
+      var sel = byId(selId);
+      if (!sel) { return; }
+      clearNode(sel);
+      var first = el("option", "-- Chọn vật phẩm từ Shop Catalog (" + list.length + ") --");
+      first.value = "";
+      sel.appendChild(first);
+      list.forEach(function (item) {
+        var opt = el("option", formatCatalogOptionLabel(item));
+        opt.value = item.sku_id;
+        sel.appendChild(opt);
+      });
     });
   }
 
@@ -1137,7 +1554,8 @@ pre.json-box {
     }
     try {
       var data = await api("/api/admin/economy/state?player_id=" + encodeURIComponent(pid) + "&ledger_limit=40");
-      byId("econ-summary").textContent = "Player #" + pid + " · Lv." + data.profile.level + " · EXP " + data.profile.exp + " · Số dư: " + data.profile.lucci + " Lucci";
+      var cashVal = data.cash !== undefined ? data.cash : 0;
+      byId("econ-summary").textContent = "Player #" + pid + " · Lv." + data.profile.level + " · EXP " + data.profile.exp + " · Lucci: " + data.profile.lucci + " · Xu: " + cashVal + " XU";
       byId("econ-summary").className = "pill ok";
       populateCatalogSelect(data.catalog_items || []);
 
@@ -1171,6 +1589,22 @@ pre.json-box {
           ledBody.appendChild(tr);
         });
       }
+
+      var cashBody = byId("econ-cash-ledger-tbody");
+      clearNode(cashBody);
+      if (!data.cash_ledger || data.cash_ledger.length === 0) {
+        renderEmptyRow(cashBody, 5, "Chưa có giao dịch Xu (Cash).");
+      } else {
+        data.cash_ledger.forEach(function (row) {
+          var tr = el("tr");
+          tr.appendChild(el("td", row.id));
+          tr.appendChild(el("td", row.kind || "-"));
+          tr.appendChild(el("td", (row.delta > 0 ? "+" : "") + row.delta + " XU"));
+          tr.appendChild(el("td", row.balance_after + " XU"));
+          tr.appendChild(el("td", formatUtc(row.created_at)));
+          cashBody.appendChild(tr);
+        });
+      }
     } catch (err) {
       showBanner(err.message, true);
     }
@@ -1185,6 +1619,160 @@ pre.json-box {
       return { kind: "timed", duration_seconds: Number(byId("grant-item-seconds").value) || 86400 };
     }
     return { kind: "permanent" };
+  }
+
+  function generateRandomVoucherCode() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var bytes = new Uint8Array(10);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (var i = 0; i < bytes.length; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    var out = "BOOM-";
+    for (var j = 0; j < bytes.length; j++) {
+      out += alphabet.charAt(bytes[j] % alphabet.length);
+    }
+    return out;
+  }
+
+  function renderStagedVoucherItems() {
+    var wrap = byId("voucher-staged-items");
+    clearNode(wrap);
+    if (state.stagedVoucherItems.length === 0) {
+      wrap.appendChild(el("span", "Chưa chọn vật phẩm kèm theo (có thể tạo Voucher chỉ tặng Lucci / Xu).", "sub"));
+      return;
+    }
+    state.stagedVoucherItems.forEach(function (it, idx) {
+      var pill = el("span", (it.label || it.sku_id) + " x" + it.quantity + " ", "pill ok");
+      var rm = el("button", "×");
+      rm.type = "button";
+      rm.style.padding = "1px 6px";
+      rm.style.marginLeft = "4px";
+      rm.addEventListener("click", function () {
+        state.stagedVoucherItems.splice(idx, 1);
+        renderStagedVoucherItems();
+      });
+      pill.appendChild(rm);
+      wrap.appendChild(pill);
+    });
+  }
+
+  async function loadVouchers() {
+    var tbody = byId("vouchers-tbody");
+    try {
+      var data = await api("/api/admin/vouchers");
+      if (data.catalog_items && data.catalog_items.length > 0) {
+        populateCatalogSelect(data.catalog_items);
+      }
+      clearNode(tbody);
+      var rows = data.vouchers || [];
+      if (rows.length === 0) {
+        renderEmptyRow(tbody, 7, "Chưa có Voucher nào.");
+        return;
+      }
+      rows.forEach(function (v) {
+        var tr = el("tr");
+        var codeTd = el("td");
+        var codeStrong = el("strong", v.coupon_code);
+        codeTd.appendChild(codeStrong);
+        if (v.builtin) {
+          var sysTag = el("span", "Mặc định", "pill");
+          sysTag.style.marginLeft = "6px";
+          codeTd.appendChild(sysTag);
+        }
+        tr.appendChild(codeTd);
+
+        var rewardParts = [];
+        if (v.lucci_reward > 0) { rewardParts.push("+" + v.lucci_reward + " Lucci"); }
+        if (v.cash_reward > 0) { rewardParts.push("+" + v.cash_reward + " XU"); }
+        tr.appendChild(el("td", rewardParts.length > 0 ? rewardParts.join(" · ") : "0"));
+
+        var itemParts = (v.items || []).map(function (it) {
+          var name = it.label ? (it.label + " (" + it.sku_id + ")") : it.sku_id;
+          return name + " x" + it.quantity;
+        });
+        tr.appendChild(el("td", itemParts.length > 0 ? itemParts.join(", ") : "-"));
+
+        var limitText = v.max_uses > 0 ? (v.used_count + " / " + v.max_uses) : (v.used_count + " / ∞");
+        tr.appendChild(el("td", limitText));
+
+        var stTd = el("td");
+        var exhausted = v.max_uses > 0 && v.used_count >= v.max_uses;
+        var stText = !v.enabled ? "Đã tắt" : (exhausted ? "Hết lượt" : "Đang bật");
+        var stClass = (!v.enabled || exhausted) ? "pill warn" : "pill ok";
+        stTd.appendChild(el("span", stText, stClass));
+        tr.appendChild(stTd);
+
+        tr.appendChild(el("td", v.note || "-"));
+
+        var actTd = el("td");
+        var copyBtn = el("button", "📋 Copy");
+        copyBtn.type = "button";
+        copyBtn.style.marginRight = "4px";
+        copyBtn.addEventListener("click", function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(v.coupon_code);
+          }
+          showBanner("Đã chép mã Voucher: " + v.coupon_code, false);
+        });
+        actTd.appendChild(copyBtn);
+
+        if (!v.builtin) {
+          var toggleBtn = el("button", v.enabled ? "Tắt" : "Bật", v.enabled ? "warn" : "primary");
+          toggleBtn.type = "button";
+          toggleBtn.style.marginRight = "4px";
+          toggleBtn.addEventListener("click", async function () {
+            var actor = byId("actor-input").value.trim() || "owner";
+            var reason = byId("reason-input").value.trim() || "Bật/tắt Voucher trên Web Admin";
+            try {
+              await api("/api/admin/vouchers/toggle", {
+                method: "POST",
+                body: {
+                  actor: actor,
+                  reason: reason,
+                  coupon_code: v.coupon_code,
+                  enabled: !v.enabled
+                }
+              });
+              showBanner("Đã cập nhật trạng thái Voucher " + v.coupon_code + ".", false);
+              await loadVouchers();
+            } catch (err) {
+              showBanner(err.message, true);
+            }
+          });
+          actTd.appendChild(toggleBtn);
+
+          var delBtn = el("button", "Xóa", "danger");
+          delBtn.type = "button";
+          delBtn.addEventListener("click", async function () {
+            var actor = byId("actor-input").value.trim() || "owner";
+            var reason = byId("reason-input").value.trim() || "Xóa Voucher trên Web Admin";
+            try {
+              await api("/api/admin/vouchers/delete", {
+                method: "POST",
+                body: {
+                  actor: actor,
+                  reason: reason,
+                  coupon_code: v.coupon_code
+                }
+              });
+              showBanner("Đã xóa Voucher " + v.coupon_code + ".", false);
+              await loadVouchers();
+            } catch (err) {
+              showBanner(err.message, true);
+            }
+          });
+          actTd.appendChild(delBtn);
+        }
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
   }
 
   async function loadPolicyAudit() {
@@ -1333,10 +1921,332 @@ pre.json-box {
     }
     if (tabName === "users") { loadUsers(); }
     if (tabName === "economy" && byId("econ-player-id").value) { loadEconomy(); }
-    if (tabName === "liveops") { loadPolicyAudit(); }
+    if (tabName === "liveops") { loadVouchers(); loadPolicyAudit(); }
     if (tabName === "moderation") { loadAbuseLog(); }
     if (tabName === "rooms") { loadRooms(); }
     if (tabName === "audit") { loadAudit(true); }
+    if (tabName === "shop") { initShopTabDefaults(); loadShopItems(); loadShopCampaigns(); loadTlShop(); }
+  }
+
+  function toLocalDatetimeInputValue(unixSec) {
+    var d = new Date(unixSec * 1000);
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  function parseDatetimeInputToUnix(val) {
+    if (!val) { return 0; }
+    var ms = Date.parse(val);
+    return isNaN(ms) ? 0 : Math.floor(ms / 1000);
+  }
+
+  function setCampaignPresetSeconds(durationSec) {
+    var nowSec = Math.floor(Date.now() / 1000);
+    byId("camp-start-dt").value = toLocalDatetimeInputValue(nowSec - 30);
+    byId("camp-end-dt").value = toLocalDatetimeInputValue(nowSec + durationSec);
+  }
+
+  function updateTlBadgeSuggestion() {
+    var orig = Number(byId("tl-orig-price").value) || 0;
+    var sale = Number(byId("tl-sale-price").value) || 0;
+    if (orig > 0 && sale >= 0 && sale < orig) {
+      var pct = Math.max(1, Math.min(99, Math.round(((orig - sale) * 100) / orig)));
+      byId("tl-badge").value = "-" + pct + "%";
+    }
+  }
+
+  function initShopTabDefaults() {
+    if (!byId("camp-start-dt").value || !byId("camp-end-dt").value) {
+      setCampaignPresetSeconds(3600);
+    }
+  }
+
+  async function loadShopItems() {
+    try {
+      var q = byId("shop-search-q").value.trim();
+      var mode = byId("shop-filter-mode").value;
+      var limit = byId("shop-filter-limit").value || "100";
+      var qs = "?limit=" + encodeURIComponent(limit);
+      if (q) { qs += "&q=" + encodeURIComponent(q); }
+      if (mode === "lucci") { qs += "&currency=1"; }
+      else if (mode === "cash") { qs += "&currency=0"; }
+      else if (mode === "overridden") { qs += "&overridden_only=1"; }
+
+      var res = await api("/api/admin/shop/items" + qs);
+      var cks = (res.fxstock_checksums || []).map(function (c) { return Number(c).toString(16); }).join(",");
+      byId("shop-items-summary").textContent =
+        "Tổng: " + (res.total_catalog_items || 0) + " món | Khớp lọc: " + (res.total_matching || 0) +
+        " | Đã sửa giá: " + (res.overrides_count || 0) + (cks ? (" | CRC: " + cks) : "");
+
+      var tbody = byId("shop-items-tbody");
+      clearNode(tbody);
+      var items = res.items || [];
+      if (!items.length) {
+        var trEmpty = el("tr");
+        var tdEmpty = el("td", "Không tìm thấy vật phẩm khớp bộ lọc.");
+        tdEmpty.colSpan = 8;
+        trEmpty.appendChild(tdEmpty);
+        tbody.appendChild(trEmpty);
+        return;
+      }
+      items.forEach(function (item) {
+        var tr = el("tr");
+        var tdKey = el("td", "#" + item.item_key + " (sys:" + item.sys_item_id + ")", "mono");
+        tr.appendChild(tdKey);
+
+        var tdName = el("td");
+        tdName.appendChild(el("strong", item.name || item.sku_id));
+        if (item.bundle_count > 1) {
+          tdName.appendChild(el("span", " x" + item.bundle_count, "pill"));
+        }
+        tr.appendChild(tdName);
+
+        var baseCurTxt = item.base_currency === 0 ? " Xu" : " Vàng";
+        tr.appendChild(el("td", item.base_price + baseCurTxt, "mono"));
+
+        var tdEff = el("td");
+        var effCurTxt = item.effective_currency === 0 ? " Xu" : " Vàng";
+        tdEff.appendChild(el("strong", item.effective_price + effCurTxt));
+        if (item.active_discount_percent > 0) {
+          tdEff.appendChild(el("span", " -" + item.active_discount_percent + "%", "pill ok"));
+        }
+        if (item.has_override) {
+          tdEff.appendChild(el("span", " Đã sửa", "pill warn"));
+        }
+        tr.appendChild(tdEff);
+
+        var tdPriceIn = el("td");
+        var inpPrice = el("input");
+        inpPrice.type = "number";
+        inpPrice.min = "0";
+        inpPrice.value = String(item.has_override ? item.effective_price : item.base_price);
+        inpPrice.style.width = "98px";
+        tdPriceIn.appendChild(inpPrice);
+        tr.appendChild(tdPriceIn);
+
+        var tdCurIn = el("td");
+        var selCur = el("select");
+        var optLucci = el("option", "Vàng (Lucci)");
+        optLucci.value = "1";
+        var optCash = el("option", "Xu (Cash)");
+        optCash.value = "0";
+        selCur.appendChild(optLucci);
+        selCur.appendChild(optCash);
+        selCur.value = String(item.effective_currency);
+        tdCurIn.appendChild(selCur);
+        tr.appendChild(tdCurIn);
+
+        var tdEn = el("td");
+        var selEn = el("select");
+        var optOn = el("option", "Đang bán");
+        optOn.value = "1";
+        var optOff = el("option", "Ẩn");
+        optOff.value = "0";
+        selEn.appendChild(optOn);
+        selEn.appendChild(optOff);
+        selEn.value = item.enabled ? "1" : "0";
+        tdEn.appendChild(selEn);
+        tr.appendChild(tdEn);
+
+        var tdAct = el("td");
+        var btnSave = el("button", "Lưu giá", "primary");
+        btnSave.type = "button";
+        btnSave.style.marginRight = "4px";
+        btnSave.addEventListener("click", async function () {
+          var audit = getOptionalAudit("web-admin:shop-override");
+          try {
+            await api("/api/admin/shop/override", {
+              method: "POST",
+              body: {
+                actor: audit.actor,
+                reason: audit.reason,
+                item_key: item.item_key,
+                price: Number(inpPrice.value) || 0,
+                ref_price: 0,
+                currency: Number(selCur.value),
+                enabled: selEn.value === "1",
+                note: "Web Admin override"
+              }
+            });
+            showBanner("Đã lưu giá & tiền tệ mới cho #" + item.item_key + " (" + item.name + ").", false);
+            await loadShopItems();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        });
+        tdAct.appendChild(btnSave);
+
+        if (item.has_override) {
+          var btnReset = el("button", "Khôi phục gốc");
+          btnReset.type = "button";
+          btnReset.addEventListener("click", async function () {
+            var audit = getOptionalAudit("web-admin:shop-override-delete");
+            try {
+              await api("/api/admin/shop/override-delete", {
+                method: "POST",
+                body: {
+                  actor: audit.actor,
+                  reason: audit.reason,
+                  item_key: item.item_key
+                }
+              });
+              showBanner("Đã khôi phục giá gốc cho #" + item.item_key + ".", false);
+              await loadShopItems();
+            } catch (err) {
+              showBanner(err.message, true);
+            }
+          });
+          tdAct.appendChild(btnReset);
+        }
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function loadShopCampaigns() {
+    try {
+      var res = await api("/api/admin/shop/campaigns");
+      var nowUtc = res.now_utc || Math.floor(Date.now() / 1000);
+      var tbody = byId("shop-campaigns-tbody");
+      clearNode(tbody);
+      var list = res.campaigns || [];
+      if (!list.length) {
+        var trE = el("tr");
+        var tdE = el("td", "Chưa có chiến dịch giảm giá theo lịch.");
+        tdE.colSpan = 5;
+        trE.appendChild(tdE);
+        tbody.appendChild(trE);
+        return;
+      }
+      list.forEach(function (c) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "#" + c.id + " " + c.name));
+        var scopeLabel = c.target_scope === "all" ? "Toàn bộ Shop"
+          : (c.target_scope === "lucci" ? "Đồ Vàng"
+          : (c.target_scope === "cash" ? "Đồ Xu" : ("Items (" + (c.item_keys || []).length + ")")));
+        tr.appendChild(el("td", "-" + c.discount_percent + "% / " + scopeLabel));
+        tr.appendChild(el("td", fmtTime(c.start_utc) + " → " + fmtTime(c.end_utc), "mono"));
+
+        var tdSt = el("td");
+        var statusTxt = !c.enabled ? "ĐÃ TẮT"
+          : (nowUtc < c.start_utc ? "SẮP TỚI"
+          : (nowUtc < c.end_utc ? "ĐANG CHẠY" : "ĐÃ HẾT HẠN"));
+        var statusCls = statusTxt === "ĐANG CHẠY" ? "pill ok" : (statusTxt === "SẮP TỚI" ? "pill warn" : "pill");
+        tdSt.appendChild(el("span", statusTxt, statusCls));
+        tr.appendChild(tdSt);
+
+        var tdAct = el("td");
+        var btnTog = el("button", c.enabled ? "Tắt" : "Bật");
+        btnTog.type = "button";
+        btnTog.style.marginRight = "4px";
+        btnTog.addEventListener("click", async function () {
+          var audit = getOptionalAudit("web-admin:shop-campaign-toggle");
+          try {
+            await api("/api/admin/shop/campaigns/toggle", {
+              method: "POST",
+              body: { actor: audit.actor, reason: audit.reason, id: c.id, enabled: !c.enabled }
+            });
+            await loadShopCampaigns();
+            await loadShopItems();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        });
+        var btnDel = el("button", "Xóa", "danger");
+        btnDel.type = "button";
+        btnDel.addEventListener("click", async function () {
+          var audit = getOptionalAudit("web-admin:shop-campaign-delete");
+          try {
+            await api("/api/admin/shop/campaigns/delete", {
+              method: "POST",
+              body: { actor: audit.actor, reason: audit.reason, id: c.id }
+            });
+            await loadShopCampaigns();
+            await loadShopItems();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        });
+        tdAct.appendChild(btnTog);
+        tdAct.appendChild(btnDel);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
+  }
+
+  async function loadTlShop() {
+    try {
+      var res = await api("/api/admin/shop/tlshop");
+      var picker = byId("tl-catalog-picker");
+      var preview = res.catalog_preview || [];
+      if (preview.length && picker.options.length <= 1) {
+        preview.forEach(function (p) {
+          var opt = el("option", p.name + " (SysID:" + p.sys_item_id + " | " + p.price + (p.currency === 0 ? " Xu)" : " Vàng)"));
+          opt.value = JSON.stringify({
+            sys_item_id: p.sys_item_id,
+            name: p.name,
+            price: p.price,
+            currency: p.currency === 0 ? 1 : 0,
+            bundle_count: p.bundle_count || 1
+          });
+          picker.appendChild(opt);
+        });
+      }
+
+      var tbody = byId("shop-tlshop-tbody");
+      clearNode(tbody);
+      var items = res.items || [];
+      if (!items.length) {
+        var trE = el("tr");
+        var tdE = el("td", "Đang dùng 6 món mặc định hệ thống (thêm món mới ở trên để tuỳ biến kệ Flash Sale).");
+        tdE.colSpan = 5;
+        trE.appendChild(tdE);
+        tbody.appendChild(trE);
+        return;
+      }
+      items.forEach(function (it) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "#" + it.tl_item_key + " / sys:" + it.sys_item_id, "mono"));
+        var tdTitle = el("td");
+        tdTitle.appendChild(el("strong", it.title + " x" + it.qty));
+        tdTitle.appendChild(el("span", " " + it.badge_text, "pill ok"));
+        if (it.is_hot) {
+          tdTitle.appendChild(el("span", " HOT", "pill warn"));
+        }
+        tr.appendChild(tdTitle);
+        var curTxt = it.currency === 1 ? " Xu" : " Vàng";
+        tr.appendChild(el("td", it.orig_price + " → " + it.sale_price + curTxt, "mono"));
+        tr.appendChild(el("td", it.end_utc > 0 ? fmtTime(it.end_utc) : "Không giới hạn", "mono"));
+        var tdAct = el("td");
+        var btnDel = el("button", "Xóa", "danger");
+        btnDel.type = "button";
+        btnDel.addEventListener("click", async function () {
+          var audit = getOptionalAudit("web-admin:shop-tlshop-delete");
+          try {
+            await api("/api/admin/shop/tlshop/delete", {
+              method: "POST",
+              body: { actor: audit.actor, reason: audit.reason, tl_item_key: it.tl_item_key }
+            });
+            showBanner("Đã xoá món Flash Sale #" + it.tl_item_key + ".", false);
+            await loadTlShop();
+          } catch (err) {
+            showBanner(err.message, true);
+          }
+        });
+        tdAct.appendChild(btnDel);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      showBanner(err.message, true);
+    }
   }
 
   function wireEvents() {
@@ -1563,6 +2473,100 @@ pre.json-box {
         showBanner(err.message, true);
       }
     });
+
+    byId("btn-grant-cash").addEventListener("click", async function () {
+      var audit = getWriteAudit();
+      if (!audit) { return; }
+      var pid = Number(byId("econ-player-id").value);
+      var delta = Number(byId("grant-cash-delta").value);
+      var key = byId("grant-cash-key").value.trim();
+      var body = {
+        actor: audit.actor,
+        reason: audit.reason,
+        player_id: pid,
+        cash_delta: delta
+      };
+      if (key) { body.idempotency_key = key; }
+      try {
+        var res = await api("/api/admin/economy/grant-cash", { method: "POST", body: body });
+        byId("grant-cash-key").value = "";
+        showBanner(
+          "Đã cập nhật Xu (Cash). Số dư mới: " + res.cash + " XU" + (res.pushed_live ? " (Đã đồng bộ trực tiếp vào game!)." : "."),
+          false
+        );
+        await loadEconomy();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("btn-toggle-unlock-all").addEventListener("click", toggleUnlockAll);
+    byId("btn-liveops-toggle-unlock-all").addEventListener("click", toggleUnlockAll);
+    byId("btn-vouchers-refresh").addEventListener("click", loadVouchers);
+    byId("btn-voucher-random").addEventListener("click", function () {
+      byId("voucher-code-input").value = generateRandomVoucherCode();
+    });
+    byId("voucher-item-catalog-select").addEventListener("change", function (ev) {
+      if (ev.target.value) {
+        byId("voucher-item-sku-input").value = ev.target.value;
+      }
+    });
+    byId("btn-voucher-add-item").addEventListener("click", function () {
+      var sku = byId("voucher-item-sku-input").value.trim();
+      var qty = Number(byId("voucher-item-qty-input").value) || 1;
+      if (!sku) {
+        showBanner("Vui lòng chọn hoặc nhập mã SKU vật phẩm trước khi thêm.", true);
+        return;
+      }
+      var sel = byId("voucher-item-catalog-select");
+      var label = (sel && sel.value === sku && sel.selectedIndex > 0)
+        ? sel.options[sel.selectedIndex].textContent
+        : sku;
+      state.stagedVoucherItems.push({ sku_id: sku, quantity: qty, label: label });
+      byId("voucher-item-sku-input").value = "";
+      renderStagedVoucherItems();
+    });
+    byId("btn-voucher-create").addEventListener("click", async function () {
+      var actor = byId("actor-input").value.trim() || "owner";
+      var reason = byId("reason-input").value.trim() || "Tạo Voucher sự kiện mới trên Web Admin";
+      var code = byId("voucher-code-input").value.trim();
+      if (!code) {
+        showBanner("Vui lòng nhập Mã Voucher hoặc nhấn 🎲 Sinh mã ngẫu nhiên.", true);
+        return;
+      }
+      var lucci = Number(byId("voucher-lucci-input").value) || 0;
+      var cash = Number(byId("voucher-cash-input").value) || 0;
+      var maxUses = Number(byId("voucher-max-uses-input").value) || 0;
+      var note = byId("voucher-note-input").value.trim();
+      var itemsPayload = state.stagedVoucherItems.map(function (it) {
+        return { sku_id: it.sku_id, quantity: it.quantity };
+      });
+      try {
+        var res = await api("/api/admin/vouchers/create", {
+          method: "POST",
+          body: {
+            actor: actor,
+            reason: reason,
+            coupon_code: code,
+            lucci_reward: lucci,
+            cash_reward: cash,
+            items: itemsPayload,
+            max_uses: maxUses,
+            enabled: true,
+            note: note
+          }
+        });
+        byId("voucher-code-input").value = "";
+        byId("voucher-note-input").value = "";
+        state.stagedVoucherItems = [];
+        renderStagedVoucherItems();
+        showBanner("Đã tạo Voucher " + res.voucher.coupon_code + " thành công!", false);
+        await loadVouchers();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+    renderStagedVoucherItems();
 
     byId("btn-grant-item").addEventListener("click", async function () {
       var audit = getWriteAudit();
@@ -1843,6 +2847,119 @@ pre.json-box {
     byId("btn-rooms-refresh").addEventListener("click", loadRooms);
     byId("btn-audit-search").addEventListener("click", function () { loadAudit(true); });
     byId("btn-audit-next").addEventListener("click", function () { loadAudit(false); });
+
+    byId("btn-shop-search").addEventListener("click", loadShopItems);
+    byId("shop-filter-mode").addEventListener("change", loadShopItems);
+    byId("shop-search-q").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { loadShopItems(); }
+    });
+
+    byId("camp-scope").addEventListener("change", function () {
+      byId("camp-items-row").classList.toggle("hidden", byId("camp-scope").value !== "items");
+    });
+    byId("btn-camp-preset-1h").addEventListener("click", function () { setCampaignPresetSeconds(3600); });
+    byId("btn-camp-preset-24h").addEventListener("click", function () { setCampaignPresetSeconds(86400); });
+    byId("btn-camp-preset-7d").addEventListener("click", function () { setCampaignPresetSeconds(7 * 86400); });
+    byId("btn-campaigns-refresh").addEventListener("click", loadShopCampaigns);
+
+    byId("btn-camp-create").addEventListener("click", async function () {
+      var audit = getOptionalAudit("web-admin:shop-campaign-create");
+      var scope = byId("camp-scope").value;
+      var keys = [];
+      if (scope === "items") {
+        byId("camp-item-keys").value.split(",").forEach(function (tok) {
+          var n = Number(tok.trim());
+          if (n > 0) { keys.push(n); }
+        });
+      }
+      var startUtc = parseDatetimeInputToUnix(byId("camp-start-dt").value);
+      var endUtc = parseDatetimeInputToUnix(byId("camp-end-dt").value);
+      if (!startUtc || !endUtc || endUtc <= startUtc) {
+        showBanner("Vui lòng chọn thời gian Bắt đầu và Kết thúc hợp lệ.", true);
+        return;
+      }
+      try {
+        await api("/api/admin/shop/campaigns/create", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            name: byId("camp-name").value.trim() || "Flash Sale Shop",
+            discount_percent: Number(byId("camp-discount").value) || 10,
+            target_scope: scope,
+            item_keys: keys,
+            start_utc: startUtc,
+            end_utc: endUtc,
+            enabled: true
+          }
+        });
+        showBanner("Đã tạo chiến dịch giảm giá tự động thành công!", false);
+        await loadShopCampaigns();
+        await loadShopItems();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    byId("tl-catalog-picker").addEventListener("change", function () {
+      var val = byId("tl-catalog-picker").value;
+      if (!val) { return; }
+      try {
+        var meta = JSON.parse(val);
+        byId("tl-sys-id").value = String(meta.sys_item_id);
+        byId("tl-title").value = meta.name;
+        byId("tl-qty").value = String(meta.bundle_count || 1);
+        var orig = meta.price > 0 ? meta.price : 10000;
+        byId("tl-orig-price").value = String(orig);
+        byId("tl-sale-price").value = String(Math.max(1, Math.floor(orig / 2)));
+        byId("tl-currency").value = String(meta.currency);
+        updateTlBadgeSuggestion();
+      } catch (_e) {}
+    });
+    byId("tl-orig-price").addEventListener("input", updateTlBadgeSuggestion);
+    byId("tl-sale-price").addEventListener("input", updateTlBadgeSuggestion);
+    byId("btn-tl-end-1h").addEventListener("click", function () {
+      byId("tl-end-dt").value = toLocalDatetimeInputValue(Math.floor(Date.now() / 1000) + 3600);
+    });
+    byId("btn-tl-end-24h").addEventListener("click", function () {
+      byId("tl-end-dt").value = toLocalDatetimeInputValue(Math.floor(Date.now() / 1000) + 86400);
+    });
+    byId("btn-tl-end-clear").addEventListener("click", function () {
+      byId("tl-end-dt").value = "";
+    });
+    byId("btn-tlshop-refresh").addEventListener("click", loadTlShop);
+    byId("btn-tlshop-upsert").addEventListener("click", async function () {
+      var audit = getOptionalAudit("web-admin:shop-tlshop-upsert");
+      var endUtc = parseDatetimeInputToUnix(byId("tl-end-dt").value);
+      var nowSec = Math.floor(Date.now() / 1000);
+      try {
+        await api("/api/admin/shop/tlshop/upsert", {
+          method: "POST",
+          body: {
+            actor: audit.actor,
+            reason: audit.reason,
+            sys_item_id: Number(byId("tl-sys-id").value) || 0,
+            title: byId("tl-title").value.trim(),
+            desc_text: byId("tl-desc").value.trim(),
+            qty: Number(byId("tl-qty").value) || 1,
+            duration_days: 30,
+            grade: Number(byId("tl-grade").value) || 1,
+            currency: Number(byId("tl-currency").value) || 0,
+            orig_price: Number(byId("tl-orig-price").value) || 0,
+            sale_price: Number(byId("tl-sale-price").value) || 0,
+            badge_text: byId("tl-badge").value.trim() || "-50%",
+            is_hot: byId("tl-hot").value === "1",
+            start_utc: endUtc > 0 ? (nowSec - 60) : 0,
+            end_utc: endUtc,
+            enabled: true
+          }
+        });
+        showBanner("Đã đưa vật phẩm lên kệ Cửa Hàng Thời Gian (TLShop)!", false);
+        await loadTlShop();
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
   }
 
   ingestHashToken();
