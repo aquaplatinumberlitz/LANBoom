@@ -58,26 +58,26 @@ _FAMILY_THEME_META = (
     ('MonWars', (b'MonWars', b'M_T_BossStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
     ('CAhero', (b'DarkHero', b'boss', b'\x00\x68', b'\x02\x00\x00\x00\x00')),
     ('Tutorial', (b'Forest', b'Forest', b'\x00\x6b', b'\x01\x00\x00\x00\x00')),
-    ('Fm_AIBtlDesert', (b'Desert', b'none', b'\x01\x8c', b'\x03\x00\x00\x00\x00')),
+    ('Fm_AIBtlDesert', (b'Desert', b'Desert', b'\x00\x8c', b'\x03\x00\x00\x00\x00')),
     ('Fm_AIBtlForest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
     ('Fm_AIBtlPatrit', (b'Patrit', b'Patrit', b'\x00\xdc', b'\x04\x00\x00\x00\x00')),
     ('Fm_AIBtlTomb', (b'Tomb', b'Tomb', b'\x00\xe6', b'\x04\x00\x00\x00\x00')),
     ('HiddenCatch', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
     ('Hdn_', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
     ('Hidden', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
-    ('BSBig', (b'BigBattle', b'none', b'\x01\x97', b'\x03\x00\x00\x00\x00')),
+    ('BSBig', (b'BigBattle', b'BigBattle', b'\x00\x97', b'\x03\x00\x00\x00\x00')),
     ('Aqua', (b'Aqua', b'Aqua', b'\x00\xee', b'\x01\x00\x00\x00\x00')),
     ('Space', (b'space', b'space', b'\x00\x94', b'\x02\x00\x00\x00\x00')),
-    ('PangLand', (b'PangLand', b'none', b'\x01\x64', b'\x02\x00\x00\x00\x00')),
-    ('Pangland', (b'PangLand', b'none', b'\x01\x64', b'\x02\x00\x00\x00\x00')),
+    ('PangLand', (b'PangLand', b'PangLand', b'\x00\x64', b'\x02\x00\x00\x00\x00')),
+    ('Pangland', (b'PangLand', b'PangLand', b'\x00\x64', b'\x02\x00\x00\x00\x00')),
     ('Wriggle', (b'Wriggle', b'Wriggle', b'\x00\xf2', b'\x02\x00\x00\x00\x00')),
-    ('Coloring', (b'Coloring', b'Coloring', b'\x01\x95', b'\x02\x00\x00\x00\x00')),
-    ('Clover', (b'Clover', b'none', b'\x01\x67', b'\x02\x00\x00\x00\x00')),
-    ('Rabbit', (b'Rabbit', b'none', b'\x01\xf5', b'\x02\x00\x00\x00\x00')),
-    ('SuperFighter', (b'SuperFighter', b'SuperFighter', b'\x01\x6d', b'\x03\x00\x00\x00\x00')),
+    ('Coloring', (b'Coloring', b'Coloring', b'\x00\x95', b'\x02\x00\x00\x00\x00')),
+    ('Clover', (b'Clover', b'Clover', b'\x00\x67', b'\x02\x00\x00\x00\x00')),
+    ('Rabbit', (b'Rabbit', b'Rabbit', b'\x00\xf5', b'\x02\x00\x00\x00\x00')),
+    ('SuperFighter', (b'SuperFighter', b'SuperFighter', b'\x00\x6d', b'\x03\x00\x00\x00\x00')),
     ('Zombie', (b'Zombie', b'Zombie', b'\x00\xf3', b'\x02\x00\x00\x00\x00')),
     ('ExBula', (b'ExBula', b'Bula', b'\x03\x6e', b'\x03\x00\x00\x00\x00')),
-    ('Bula', (b'Bula', b'none', b'\x01\x6e', b'\x02\x00\x00\x00\x00')),
+    ('Bula', (b'Bula', b'Bula', b'\x00\x6e', b'\x02\x00\x00\x00\x00')),
     ('ExCamp', (b'ExCamp', b'Camp', b'\x03\x78', b'\x03\x00\x00\x00\x00')),
     ('ExFactory', (b'ExFactory', b'Factory', b'\x03\x96', b'\x03\x00\x00\x00\x00')),
     ('ExForest', (b'ExForest', b'Forest', b'\x03\xa0', b'\x03\x00\x00\x00\x00')),
@@ -85,19 +85,19 @@ _FAMILY_THEME_META = (
     ('ExTomb', (b'ExTomb', b'Tomb', b'\x03\xe6', b'\x03\x00\x00\x00\x00')),
     ('ExVillage', (b'ExVillage', b'Village', b'\x03\xf0', b'\x03\x00\x00\x00\x00')),
     ('Camp', (b'Camp', b'Camp', b'\x00\x78', b'\x03\x00\x00\x00\x00')),
-    ('Cemetery', (b'Cemetery', b'none', b'\x01\x82', b'\x03\x00\x00\x00\x00')),
-    ('Cookie', (b'Cookie', b'none', b'\x01\x87', b'\x02\x00\x00\x00\x00')),
-    ('Desert', (b'Desert', b'none', b'\x01\x8c', b'\x03\x00\x00\x00\x00')),
+    ('Cemetery', (b'Cemetery', b'Cemetery', b'\x00\x82', b'\x03\x00\x00\x00\x00')),
+    ('Cookie', (b'Cookie', b'Cookie', b'\x00\x87', b'\x02\x00\x00\x00\x00')),
+    ('Desert', (b'Desert', b'Desert', b'\x00\x8c', b'\x03\x00\x00\x00\x00')),
     ('Factory', (b'Factory', b'Factory', b'\x00\x96', b'\x03\x00\x00\x00\x00')),
     ('Forest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
     ('forest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
-    ('Ice', (b'Ice', b'none', b'\x01\xaa', b'\x03\x00\x00\x00\x00')),
-    ('Snowy', (b'Ice', b'none', b'\x01\xaa', b'\x02\x00\x00\x00\x00')),
-    ('Xmas', (b'Ice', b'none', b'\x01\xaa', b'\x02\x00\x00\x00\x00')),
+    ('Ice', (b'Ice', b'Ice', b'\x00\xaa', b'\x03\x00\x00\x00\x00')),
+    ('Snowy', (b'Ice', b'Ice', b'\x00\xaa', b'\x02\x00\x00\x00\x00')),
+    ('Xmas', (b'Ice', b'Ice', b'\x00\xaa', b'\x02\x00\x00\x00\x00')),
     ('Island', (b'Ocean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
     ('Ocean', (b'Ocean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
-    ('Kfg', (b'KFG', b'none', b'\x01\xbe', b'\x03\x00\x00\x00\x00')),
-    ('kfg', (b'KFG', b'none', b'\x01\xbe', b'\x03\x00\x00\x00\x00')),
+    ('Kfg', (b'KFG', b'KFG', b'\x00\xbe', b'\x03\x00\x00\x00\x00')),
+    ('kfg', (b'KFG', b'KFG', b'\x00\xbe', b'\x03\x00\x00\x00\x00')),
     ('Mine', (b'Mine', b'Mine', b'\x00\xc8', b'\x03\x00\x00\x00\x00')),
     ('mine', (b'Mine', b'Mine', b'\x00\xc8', b'\x03\x00\x00\x00\x00')),
     ('Patrit', (b'Patrit', b'Patrit', b'\x00\xdc', b'\x04\x00\x00\x00\x00')),
@@ -173,7 +173,7 @@ def _infer_family_meta(name):
     for token, meta in _FAMILY_THEME_META:
         if token in name:
             return meta
-    return (b'Bonus', b'Bonus', b'\x01\x02', b'\x02\x00\x00\x00\x00')
+    return (b'Forest', b'Forest', b'\x00\xa0', b'\x02\x00\x00\x00\x00')
 
 # characters.rs::CLASS_C_ROWS supplies stats internally. Only these four
 # rows have maximum_power > 9 and must stay out of terrain rooms.
@@ -574,8 +574,15 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 s1 = short
                 f2 = b'\x00\x01'
                 mid = mid[:4] + b'\x00\x00' + mid[6:7]
-                if name != 'SuperFighter16':
-                    gt = b'\x01\x02'
+                gt = b'\x00\xa0'
+            else:
+                # Ensure every concrete catalog map stays selectable (f2[1]=1, required_grade<=1)
+                # and never carries a Random-group gt[0]==0x01 placeholder that triggers
+                # "Map này không chọn được" on host Start.
+                if gt[0] == 1:
+                    gt = bytes((0, gt[1]))
+                f2 = b'\x00\x01'
+                mid = mid[:4] + b'\x00\x00' + mid[6:7]
             rows.append(_pack_table238_row(
                 index, code, short, s1, gt, theme, img, f2, mid, tail
             ))

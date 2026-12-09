@@ -1894,6 +1894,67 @@ pub fn encode_shop_categories_675(entries: &[(u32, u32, &[u8])]) -> io::Result<V
 /// for S->C 23 (`0x13E4100`).
 pub const DEFAULT_PROFILE_23_BAG_PAGES: u16 = 5;
 
+/// S->C 23 (`0xD6F100` -> `0x13E4100`) local-player profile payload for 1P or 2P split-keyboard.
+///
+/// Populates `sub_13E4790(i, level)`, `sub_13E5070(i, 1)` (Lucci cap tier),
+/// `sub_13E4950(i, lucci)`, and `sub_13E4FD0(i, bag_pages)` for every local slot
+/// `i in 0..players.len()` so both `sub_1220360` channel-level checks (for 2P room
+/// create/join!) and `CShopBuyDlg` gates pass cleanly.
+pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Result<Vec<u8>> {
+    if !(1..=2).contains(&players.len()) {
+        return Err(io::Error::other("unsupported S->C 23 local player count"));
+    }
+    let mut out = Writer::default();
+    out.u8(0)?; // v34 = regular mode
+    out.u8(players.len() as u8)?; // v55 = local player count (1 or 2)
+
+    for &(level, lucci, bag_pages) in players {
+        // Per-player record i (exact reader order in 0x13E4100)
+        out.u16(level)?; // sub_13E4790(i, level)
+        out.u8(2)?; // sub_13E2380 (matches S->C 62 flags value 2; 0 blocks Lobby chat at 0x12753CC)
+        out.u32(0)?; // sub_13E2440
+        out.u8(0)?; // sub_13E25A0
+        out.u32(0)?; // sub_13E2600
+        out.u8(0)?; // sub_13E24A0
+        out.u8(1)?; // sub_13E5070 (lucci cap tier; 0 defaults to 1)
+        out.u32(lucci)?; // sub_13E4950 (remain lucci)
+        out.u32(0)?; // sub_13E3820
+        out.u8(0)?; // sub_13E3880
+        out.u32(0)?; // sub_13E3EB0
+        out.u8(0)?; // sub_13E52A0
+        out.u16(bag_pages)?; // sub_13E4FD0 (bag_pages; 8 * bag_pages slots)
+        out.u8(0)?; // sub_13E5020
+        out.string(b"")?; // sub_13E5490 (+76)
+        out.u8(0)?; // sub_13E5550
+        out.u8(0)?; // sub_13E5590
+        out.u32(0)?; // sub_13E5640
+        let v24 = encode_memory_stream_raw_blob(&[0u8; 17])?; // sub_5DD200 -> sub_5DD500 (u8 + 4*u32)
+        out.check_capacity(v24.len())?;
+        out.0.extend(v24);
+        out.u8(0)?; // sub_13E4C40
+        out.u8(0)?; // sub_13E4C70
+        out.u8(0)?; // sub_13E4CA0
+    }
+
+    // sub_703B30() == true (sub_456AD0(12) == 0): for j in 0..v55, sub_13E5690 reads 4 * u32
+    for _ in 0..(4 * players.len()) {
+        out.u32(0)?;
+    }
+
+    // Common CMemoryStream v26 (+92): v34 == 0 loops m in 0..v55, n in 0..2 calling sub_13E58C0 (u16 count = 0)
+    let v26_raw = vec![0u8; 4 * players.len()];
+    let v26 = encode_memory_stream_raw_blob(&v26_raw)?;
+    out.check_capacity(v26.len())?;
+    out.0.extend(v26);
+
+    // sub_703870() == true (sub_456AD0(377) == 0): for ii in 0..v55, 1 string (+76)
+    for _ in 0..players.len() {
+        out.string(b"")?;
+    }
+
+    Ok(out.0)
+}
+
 /// S->C 23 (`0xD6F100` -> `0x13E4100`) single local-player profile payload.
 ///
 /// Populates `sub_13E4790(0, level)`, `sub_13E5070(0, 1)` (Lucci cap tier),
@@ -1904,50 +1965,7 @@ pub fn encode_profile_23_single_player(
     lucci: u32,
     bag_pages: u16,
 ) -> io::Result<Vec<u8>> {
-    let mut out = Writer::default();
-    out.u8(0)?; // v34 = regular mode
-    out.u8(1)?; // v55 = 1 local player
-
-    // Per-player record i = 0 (exact reader order in 0x13E4100)
-    out.u16(level)?; // sub_13E4790(0, level)
-    out.u8(2)?; // sub_13E2380 (matches S->C 62 flags value 2; 0 blocks Lobby chat at 0x12753CC)
-    out.u32(0)?; // sub_13E2440
-    out.u8(0)?; // sub_13E25A0
-    out.u32(0)?; // sub_13E2600
-    out.u8(0)?; // sub_13E24A0
-    out.u8(1)?; // sub_13E5070 (lucci cap tier; 0 defaults to 1)
-    out.u32(lucci)?; // sub_13E4950 (remain lucci)
-    out.u32(0)?; // sub_13E3820
-    out.u8(0)?; // sub_13E3880
-    out.u32(0)?; // sub_13E3EB0
-    out.u8(0)?; // sub_13E52A0
-    out.u16(bag_pages)?; // sub_13E4FD0 (bag_pages; 8 * bag_pages slots)
-    out.u8(0)?; // sub_13E5020
-    out.string(b"")?; // sub_13E5490 (+76)
-    out.u8(0)?; // sub_13E5550
-    out.u8(0)?; // sub_13E5590
-    out.u32(0)?; // sub_13E5640
-    let v24 = encode_memory_stream_raw_blob(&[0u8; 17])?; // sub_5DD200 -> sub_5DD500 (u8 + 4*u32)
-    out.check_capacity(v24.len())?;
-    out.0.extend(v24);
-    out.u8(0)?; // sub_13E4C40
-    out.u8(0)?; // sub_13E4C70
-    out.u8(0)?; // sub_13E4CA0
-
-    // sub_703B30() == true (sub_456AD0(12) == 0): sub_13E5690 reads 4 * u32 per player
-    for _ in 0..4 {
-        out.u32(0)?;
-    }
-
-    // Common CMemoryStream v26 (+92): v34 == 0 reads 2 * u16 count = 0 via sub_13E58C0
-    let v26 = encode_memory_stream_raw_blob(&[0u8; 4])?;
-    out.check_capacity(v26.len())?;
-    out.0.extend(v26);
-
-    // sub_703870() == true (sub_456AD0(377) == 0): 1 string per player (+76)
-    out.string(b"")?;
-
-    Ok(out.0)
+    encode_profile_23_local_players(&[(level, lucci, bag_pages)])
 }
 
 /// Win32 `SYSTEMTIME` wire layout (`8 x u16` little-endian) for S->C 564 (`TimeMgr::SetServerTime`).
@@ -2893,6 +2911,55 @@ mod tests {
         assert_eq!(u32::from_le_bytes(v26[1..5].try_into().unwrap()), 5);
         assert_eq!(v26[5], 0x00);
         assert_eq!(v26[6..], [0u8; 4]);
+        assert!(r.string().unwrap().is_empty());
+        r.finish().unwrap();
+    }
+
+    #[test]
+    fn encode_profile_23_local_players_two_player_matches_13e4100_layout() {
+        let body = encode_profile_23_local_players(&[
+            (3, 50_000, DEFAULT_PROFILE_23_BAG_PAGES),
+            (5, 75_000, DEFAULT_PROFILE_23_BAG_PAGES),
+        ])
+        .expect("encode S->C 23 two local players");
+        let mut r = Reader::new(&body).unwrap();
+        assert_eq!(r.u8().unwrap(), 0); // v34
+        assert_eq!(r.u8().unwrap(), 2); // v55 = 2 local players
+        for (exp_level, exp_lucci) in [(3u16, 50_000u32), (5u16, 75_000u32)] {
+            assert_eq!(r.u16().unwrap(), exp_level);
+            assert_eq!(r.u8().unwrap(), 2);
+            assert_eq!(r.u32().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u32().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 1);
+            assert_eq!(r.u32().unwrap(), exp_lucci);
+            assert_eq!(r.u32().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u32().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u16().unwrap(), DEFAULT_PROFILE_23_BAG_PAGES);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert!(r.string().unwrap().is_empty());
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u32().unwrap(), 0);
+            let v24 = r.blob().unwrap();
+            assert_eq!(v24[0], 0x18);
+            assert_eq!(v24[6..], [0u8; 17]);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+            assert_eq!(r.u8().unwrap(), 0);
+        }
+        for _ in 0..8 {
+            assert_eq!(r.u32().unwrap(), 0);
+        }
+        let v26 = r.blob().unwrap();
+        assert_eq!(v26[0], 0x18);
+        assert_eq!(u32::from_le_bytes(v26[1..5].try_into().unwrap()), 9);
+        assert_eq!(v26[5], 0x00);
+        assert_eq!(v26[6..], [0u8; 8]);
+        assert!(r.string().unwrap().is_empty());
         assert!(r.string().unwrap().is_empty());
         r.finish().unwrap();
     }

@@ -2267,44 +2267,52 @@ def write_procedural_hiddencatch_pack(ndadata_dir, pak_name='HCPuzzle01'):
 
 def inject_procedural_hiddencatch_into_pack(idx_path, idd_path, pak_names=('HCPuzzle01', 'HCPuzzle02')):
     """Append procedural HiddenCatch entries into a scratch FxHiddenCatch.{idx,idd} copy."""
-    idx_file = Path(idx_path)
-    idd_file = Path(idd_path)
-    raw_idx = idx_file.read_bytes()
-    orig_key = struct.unpack_from('<I', raw_idx, 0)[0]
-    plain = decrypt_idx(raw_idx)
-    first, ver, count = struct.unpack_from('<3I', plain, 0)
-    if first != 0:
-        raise ValueError('expected v15 pack index header')
-    off = 12
-    records = {}
-    for _ in range(count):
-        nlen = struct.unpack_from('<i', plain, off)[0]
-        off += 4
-        nb = bytes(plain[off:off + nlen])
-        off += nlen
-        f4 = struct.unpack_from('<4I', plain, off)
-        off += 16
-        records[nb.lower()] = (nb, f4)
+    inject_procedural_hiddencatch_shared(idd_path, [idx_path], pak_names=pak_names)
 
+
+def inject_procedural_hiddencatch_shared(idd_path, idx_paths, pak_names=('HCPuzzle01', 'HCPuzzle02')):
+    """Append procedural HiddenCatch entries once to a shared FxHiddenCatch.idd and update all idx files."""
+    idd_file = Path(idd_path)
     idd_size = idd_file.stat().st_size
     extra_idd = bytearray()
+    added_records = []
     for pak_name in pak_names:
         _spots, entries = _build_procedural_hiddencatch_entries(pak_name)
         for name, blob in entries:
             nb = name.encode('ascii')
-            records[nb.lower()] = (nb, (idd_size + len(extra_idd), len(blob), 0, 0))
+            added_records.append((nb, (idd_size + len(extra_idd), len(blob), 0, 0)))
             extra_idd.extend(blob)
-
-    sorted_recs = [records[k] for k in sorted(records)]
-    new_plain = bytearray(struct.pack('<3I', 0, ver, len(sorted_recs)))
-    for nb, f4 in sorted_recs:
-        new_plain.extend(struct.pack('<i', len(nb)))
-        new_plain.extend(nb)
-        new_plain.extend(struct.pack('<4I', *f4))
 
     with idd_file.open('ab') as handle:
         handle.write(extra_idd)
-    idx_file.write_bytes(_encrypt_pack_idx(new_plain, key=orig_key))
+
+    for idx_path in idx_paths:
+        idx_file = Path(idx_path)
+        raw_idx = idx_file.read_bytes()
+        orig_key = struct.unpack_from('<I', raw_idx, 0)[0]
+        plain = decrypt_idx(raw_idx)
+        first, ver, count = struct.unpack_from('<3I', plain, 0)
+        if first != 0:
+            raise ValueError('expected v15 pack index header')
+        off = 12
+        records = {}
+        for _ in range(count):
+            nlen = struct.unpack_from('<i', plain, off)[0]
+            off += 4
+            nb = bytes(plain[off:off + nlen])
+            off += nlen
+            f4 = struct.unpack_from('<4I', plain, off)
+            off += 16
+            records[nb.lower()] = (nb, f4)
+        for nb, f4 in added_records:
+            records[nb.lower()] = (nb, f4)
+        sorted_recs = [records[k] for k in sorted(records)]
+        new_plain = bytearray(struct.pack('<3I', 0, ver, len(sorted_recs)))
+        for nb, f4 in sorted_recs:
+            new_plain.extend(struct.pack('<i', len(nb)))
+            new_plain.extend(nb)
+            new_plain.extend(struct.pack('<4I', *f4))
+        idx_file.write_bytes(_encrypt_pack_idx(new_plain, key=orig_key))
 
 
 def main():

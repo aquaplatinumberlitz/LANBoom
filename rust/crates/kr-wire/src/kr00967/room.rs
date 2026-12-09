@@ -287,6 +287,39 @@ pub fn create81_title(body: &[u8]) -> io::Result<Vec<u8>> {
     Ok(request.title)
 }
 
+/// Decodes `C->S 81` when `c2_c3.utilities` is opted in, preserving raw
+/// selector `0..=3` (`0 = Free`, `1 = Manner`, `2 = Random`, `3 = No-Item`)
+/// and allowing empty room titles to fall back in the room authority.
+pub fn create81_with_c2_utilities(mut body: &[u8]) -> io::Result<(Create81, u8)> {
+    let title = room_string(&mut body)?;
+    let password = room_string(&mut body)?;
+    if body.len() != 52 {
+        return Err(io::Error::other("create81 title or carrier size"));
+    }
+    let room_mode = uint(&body[..4], Width::U32)? as u32;
+    let raw_selector = uint(&body[4..8], Width::U32)?;
+    let team_selector = match raw_selector {
+        0 | 2 | 3 => RoomTeamSelector::Free,
+        1 => RoomTeamSelector::Manner,
+        _ => return Err(io::Error::other("unsupported fixed room selector")),
+    };
+    for field in body[8..48].as_chunks::<4>().0 {
+        uint(field, Width::U32)?;
+    }
+    for field in body[48..].as_chunks::<1>().0 {
+        uint(field, Width::U8)?;
+    }
+    Ok((
+        Create81 {
+            title,
+            password,
+            room_mode,
+            team_selector,
+        },
+        raw_selector as u8,
+    ))
+}
+
 /// C→S 101 and S→C 115 share their body, per KR 00967 DDF206/DC6FC0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SlotToggle {
@@ -403,6 +436,24 @@ impl RoomOptions90 {
         if title.is_empty() {
             return Err(io::Error::other("empty room options title"));
         }
+        Ok(Self {
+            title,
+            password,
+            options,
+        })
+    }
+
+    pub fn decode_allow_empty_title(mut body: &[u8]) -> io::Result<Self> {
+        let title = room_string(&mut body)?;
+        let password = room_string(&mut body)?;
+        let options = match body {
+            [] => None,
+            [selector, mode] => Some((
+                uint(&[*selector], Width::U8)? as u8,
+                uint(&[*mode], Width::U8)? as u8,
+            )),
+            _ => return Err(io::Error::other("invalid room options tail")),
+        };
         Ok(Self {
             title,
             password,

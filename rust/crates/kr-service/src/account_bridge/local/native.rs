@@ -193,10 +193,10 @@ impl Templates {
                 ChannelEntrySpec, DEFAULT_CHANNEL_GROUP_TYPE, LOBBY_TYPE_SQUARE_PLAZA,
                 LOBBY_TYPE_WITH_SQUARE_UI, encode_channel_list14,
             };
-            let (free_lbl, pond_lbl, hc_lbl, rank_lbl) = if vi_channels {
-                ("Tự do 1", "Hồ cá", "Soi 1", "Đấu hạng")
+            let (free_lbl, pond_lbl, hc_lbl, rank_lbl, noitem_lbl) = if vi_channels {
+                ("Tự do 1", "Hồ cá", "Soi 1", "Đấu hạng", "Không đồ")
             } else {
-                ("Free 1", "Pond 1", "HC 1", "Ranked")
+                ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item")
             };
             encode_channel_list14(&[
                 ChannelEntrySpec {
@@ -228,6 +228,18 @@ impl Templates {
                         .unwrap_or_else(|_| b"Ranked".to_vec()),
                     capacity: 200,
                     channel_kind: CHANNEL_KIND_CA_JJANG,
+                    group_type: DEFAULT_CHANNEL_GROUP_TYPE,
+                    lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
+                },
+                ChannelEntrySpec {
+                    name_949x: kr_wire::kr00967::text949x::encode(noitem_lbl)
+                        .unwrap_or_else(|_| b"No-Item".to_vec()),
+                    capacity: 200,
+                    // Expose under CHANNEL_KIND_FREE so it appears directly in
+                    // the Lobby sub-channel dropdown in KR00967 (`ChannelMoveDlg`
+                    // has no 0x6C group button); `selected_channel_idx == 4` still
+                    // auto-enables No-Item mode on room creation!
+                    channel_kind: CHANNEL_KIND_FREE,
                     group_type: DEFAULT_CHANNEL_GROUP_TYPE,
                     lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
                 },
@@ -469,7 +481,7 @@ impl Driver {
         let own = kr_wire::kr00967::local_own291_with_progression(&triples)?;
         let mut replies = Vec::new();
         if self.templates.auto_identity_string {
-            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(4, 2)?;
+            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)?;
             replies.push((14, lobby.channel_list.clone()));
             replies.push((16, status16.clone()));
             replies.push((241, lobby.ready));
@@ -533,7 +545,7 @@ impl Driver {
         } else {
             let idx = kr_wire::kr00967::f2_special::channel_bind6_sub_idx(body6)
                 .unwrap_or(0)
-                .min(3);
+                .min(4);
             self.selected_channel_idx = idx;
             self.authorities.clear();
             idx
@@ -556,10 +568,11 @@ impl Driver {
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_NO_ITEM => 4,
                 _ => 0,
             }
         } else {
-            sel.sub_idx.min(3)
+            sel.sub_idx.min(4)
         };
         self.session
             .prepare_hot_channel_rebind()
@@ -604,14 +617,16 @@ impl Driver {
         let sel = kr_wire::kr00967::f2_special::ChannelSelect5::decode(body)?;
         let target_idx = if sel.sub_idx == u32::MAX {
             // `ChannelMoveDlg` (`0x56B040` -> `0xD4DFF8`) sends `sub_idx = -1` and
-            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x50` -> Ranked `3`, `0x00` -> Free `0`).
+            // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x50` -> Ranked `3`,
+            // `0x6C` -> No-Item `4`, `0x00` -> Free `0`).
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_NO_ITEM => 4,
                 _ => 0,
             }
         } else {
-            sel.sub_idx.min(3)
+            sel.sub_idx.min(4)
         };
         let redirect_payload = kr_wire::kr00967::f2_special::redirect7_with_sub_idx(
             &self.templates.redirect,

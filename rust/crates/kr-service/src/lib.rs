@@ -1803,7 +1803,7 @@ async fn serve_until_mode(
         hub.install_match_items(items)?;
     }
     let (log, events) = mpsc::channel::<Value>(256);
-    let mut writer = tokio::spawn(logging::write_events(file, events, Duration::from_secs(2)));
+    let mut writer = tokio::spawn(logging::write_events(file, events, Duration::from_secs(15)));
     let mut writer_result = None;
     let profile = Arc::new(profile);
     let (shutdown, stop) = watch::channel(false);

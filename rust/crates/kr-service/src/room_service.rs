@@ -347,7 +347,11 @@ impl Hub {
     fn selection_key(&self, s: &mut State, opcode: u32, body: &[u8]) -> io::Result<RoomKey> {
         let create = opcode == 81;
         let key = if create {
-            let request = wire::create81(body)?;
+            let request = if room_io::has_c2_utilities(&self.prototype) {
+                wire::create81_with_c2_utilities(body)?.0
+            } else {
+                wire::create81(body)?
+            };
             let selected = room_io::create_policy(&self.prototype, &request)?;
             // Resolve the operator preset before reserving a public tuple.
             let f2 = room_io::preflight_create_mode(&self.prototype, request.team_selector)?;
