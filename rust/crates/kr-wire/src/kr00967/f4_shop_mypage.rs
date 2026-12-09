@@ -2370,6 +2370,25 @@ pub fn encode_peer_avatar_253(char_id: u16, equipped_sys_item_ids: &[u32]) -> io
     Ok(out.0)
 }
 
+/// S→C 746 (`0xD6B604` -> `0x122B7A0`): KR `Width::U32` server-backed game option flags.
+/// Must be `kr_wire::write_uint(..., Width::U32)` (NOT raw LE bytes: `[0, 0, 0, 0]` decodes to
+/// `0x96CA_5395`, setting bit 0 = 1 and preventing `0x122BC40` from emitting `C→S 776`).
+pub fn encode_game_options_746(flags: u32) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u32(flags)?;
+    Ok(out.0)
+}
+
+/// C→S 776 (`0x122BC40`): `(string user_name, u32 game_option_flags)` emitted on `CGameOptionDlg::OnOK`
+/// when server-backed option `0x19` (`OptionDlgRejectLucciPresent` on `Cộng đồng` tab) changes.
+pub fn decode_game_options_save_776(body: &[u8]) -> io::Result<(Vec<u8>, u32)> {
+    let mut input = Reader::new(body)?;
+    let user_name = input.string()?;
+    let flags = input.u32()?;
+    input.finish()?;
+    Ok((user_name, flags))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4017,6 +4036,79 @@ impl ChannelMovePreAck63 {
     }
 }
 
+/// S→C 603 (`0xD87F20 -> 0x48F500`): MyPage Title string dictionary (`CISmartStream` blob:
+/// `u32_le count` + `count × (u32_le title_id, str32 prefix_word, str32 suffix_word, str32 desc)`).
+pub const TITLE_DICT_S2C_OPCODE: u32 = 603;
+
+/// S→C 604 (`0xD87FA0`): MyPage unlocked Title roster & equipped `(title_w1, title_w2)` pair.
+pub const TITLE_USER_LIST_S2C_OPCODE: u32 = 604;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleDictionaryEntry603<'a> {
+    pub title_id: u32,
+    pub prefix_word: &'a [u8],
+    pub suffix_word: &'a [u8],
+    pub description: &'a [u8],
+}
+
+pub fn encode_title_dictionary_603(entries: &[TitleDictionaryEntry603<'_>]) -> io::Result<Vec<u8>> {
+    let count =
+        u32::try_from(entries.len()).map_err(|_| invalid_input("603 title count overflow"))?;
+    let mut raw = Vec::new();
+    raw.extend_from_slice(&count.to_le_bytes());
+    for entry in entries {
+        raw.extend_from_slice(&entry.title_id.to_le_bytes());
+        for s in [entry.prefix_word, entry.suffix_word, entry.description] {
+            let slen =
+                u32::try_from(s.len()).map_err(|_| invalid_input("603 string length overflow"))?;
+            raw.extend_from_slice(&slen.to_le_bytes());
+            raw.extend_from_slice(s);
+        }
+    }
+    encode_memory_stream_raw_blob(&raw)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TitleUnlockedEntry604 {
+    pub title_id: u32,
+    pub progress: u32,
+    pub target: u32,
+    pub status: u32,
+    pub is_new: u8,
+}
+
+pub fn encode_user_titles_604(
+    entries: &[TitleUnlockedEntry604],
+    equipped_w1: u32,
+    equipped_w2: u32,
+) -> io::Result<Vec<u8>> {
+    let count =
+        u32::try_from(entries.len()).map_err(|_| invalid_input("604 title count overflow"))?;
+    let mut out = Writer::default();
+    out.u8(1)?; // 1 local profile (index 0)
+    out.u32(count)?;
+    for entry in entries {
+        out.u32(entry.title_id)?;
+        out.u32(entry.progress)?;
+        out.u32(entry.target)?;
+        out.u32(entry.status)?;
+        out.u8(entry.is_new)?;
+        // Obtained TIMESTAMP_STRUCT (`0x14ED9C0`: 6 × u16 + 1 × u32)
+        for w in [2026u16, 1, 1, 0, 0, 0] {
+            out.u16(w)?;
+        }
+        out.u32(0)?;
+        // Expiry TIMESTAMP_STRUCT (`0x14ED9C0`: 6 × u16 + 1 × u32)
+        for w in [2099u16, 12, 31, 0, 0, 0] {
+            out.u16(w)?;
+        }
+        out.u32(0)?;
+    }
+    out.u32(equipped_w1)?;
+    out.u32(equipped_w2)?;
+    Ok(out.0)
+}
+
 #[cfg(test)]
 mod wave2a_deep_f4_wire_tests {
     use super::*;
@@ -4183,5 +4275,41 @@ mod wave2a_deep_f4_wire_tests {
                 users: Vec::new()
             }
         );
+
+        let dict603 = encode_title_dictionary_603(&[TitleDictionaryEntry603 {
+            title_id: 1_001_000,
+            prefix_word: b"Cao thu",
+            suffix_word: b"Boom",
+            description: b"Thang 50 tran",
+        }])
+        .unwrap();
+        assert!(!dict603.is_empty());
+        let list604 = encode_user_titles_604(
+            &[TitleUnlockedEntry604 {
+                title_id: 1_001_000,
+                progress: 50,
+                target: 50,
+                status: 2,
+                is_new: 0,
+            }],
+            1_001_000,
+            2_017_000,
+        )
+        .unwrap();
+        // 1 (u8) + 4 (u32) + 1 * (17 + 32) + 8 = 62 bytes
+        assert_eq!(list604.len(), 62);
+
+        let opt746 = encode_game_options_746(0).unwrap();
+        assert_eq!(opt746, vec![0x96, 0xca, 0x53, 0x95]);
+        assert_eq!(
+            crate::read_uint(&opt746, crate::Width::U32).unwrap(),
+            0
+        );
+        let mut pkt776 = Writer::default();
+        pkt776.string(b"CookieA").unwrap();
+        pkt776.u32(1).unwrap();
+        let (u776, f776) = decode_game_options_save_776(&pkt776.0).unwrap();
+        assert_eq!(u776, b"CookieA");
+        assert_eq!(f776, 1);
     }
 }

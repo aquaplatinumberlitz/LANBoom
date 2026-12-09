@@ -818,37 +818,70 @@ impl Store {
             1
         };
         let pet_sys_id = 600_000 + pet_type;
-        let mat_sku = if material_shop_key != 0 {
+        let primary_mat_sku = if material_shop_key != 0 {
             format!("kr-item-{material_shop_key}")
         } else {
             format!("kr-sysitem-{material_sys_id}")
         };
-        sku(&mat_sku)?;
+        sku(&primary_mat_sku)?;
+
+        let mut candidate_skus = vec![primary_mat_sku.clone()];
+        let mut push_cand = |s: String| {
+            if sku(&s).is_ok() && !candidate_skus.contains(&s) {
+                candidate_skus.push(s);
+            }
+        };
+        if material_sys_id != 0 {
+            push_cand(format!("kr-sysitem-{material_sys_id}"));
+            push_cand(format!("kr-item-{material_sys_id}"));
+        }
+        let alias_shop_keys: &[u32] = match (mode, material_sys_id) {
+            (1, _) | (_, 610_001) => &[1_600_283, 1_443],
+            (2, _) | (_, 610_002) => &[1_600_284, 1_501_523, 1_444],
+            (3, _) | (_, 610_003) => &[1_600_285, 1_500_610, 1_441],
+            (4, _) | (_, 610_004) => &[1_600_286, 1_500_611, 1_442],
+            (5, _) | (_, 610_005) => &[1_600_287, 1_501_524],
+            (6, _) | (_, 151_419) => &[1_600_382, 1_501_674, 5_100_071],
+            _ => &[],
+        };
+        for &alias_key in alias_shop_keys {
+            push_cand(format!("kr-item-{alias_key}"));
+        }
 
         self.economy_tx(now, |tx| {
             Self::active_player(tx, player_id, now)?;
 
-            // Consume 1 material charge (or materialize seeded stack - 1 when unlock_all is active).
-            let current_mat: Option<i64> = tx
-                .query_row(
-                    "SELECT quantity FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
-                    params![player_id, &mat_sku],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            let mat_remaining: u32 = match current_mat {
-                Some(q) if q > 1 => {
+            // Consume 1 material charge across any owned SKU alias for this Pet Care material
+            // (or materialize seeded stack - 1 when unlock_all is active).
+            let mut matched_mat: Option<(String, i64)> = None;
+            for cand in &candidate_skus {
+                let qty_opt: Option<i64> = tx
+                    .query_row(
+                        "SELECT quantity FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
+                        params![player_id, cand],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(q) = qty_opt
+                    && q >= 1
+                {
+                    matched_mat = Some((cand.clone(), q));
+                    break;
+                }
+            }
+            let mat_remaining: u32 = match matched_mat {
+                Some((owned_sku, q)) if q > 1 => {
                     tx.execute(
                         "UPDATE player_inventory SET quantity = quantity - 1, updated_at = ?3
                          WHERE player_id = ?1 AND sku_id = ?2",
-                        params![player_id, &mat_sku, now],
+                        params![player_id, &owned_sku, now],
                     )?;
                     u32::try_from(q - 1).unwrap_or(u32::MAX)
                 }
-                Some(1) => {
+                Some((owned_sku, 1)) => {
                     tx.execute(
                         "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
-                        params![player_id, &mat_sku],
+                        params![player_id, &owned_sku],
                     )?;
                     0
                 }
@@ -857,7 +890,7 @@ impl Store {
                     let granted = inventory::grant_item(
                         tx,
                         player_id,
-                        &mat_sku,
+                        &primary_mat_sku,
                         ItemGrant::Stackable {
                             max_stack: u32::MAX,
                         },
@@ -917,7 +950,11 @@ impl Store {
                 params![player_id, now],
             )?;
             tx.execute(
-                "DELETE FROM player_equipped WHERE player_id = ?1 AND slot = 'pet'",
+                "DELETE FROM player_equipped
+                 WHERE player_id = ?1
+                   AND (slot = 'pet'
+                        OR sku_id IN ('kr-item-1600281', 'kr-item-600001', 'collection.fx.Pet.Pet_001')
+                        OR sku_id LIKE 'kr-sysitem-6000%')",
                 [player_id],
             )?;
             read_pets_db(tx, player_id)
@@ -1254,6 +1291,45 @@ mod tests {
 
         let unequipped = store.unequip_player_pet_584(alice.player_id, 204).unwrap();
         assert!(!unequipped[0].equipped);
+
+        // Progression-mode (unlock_all=false) coupon-granted Pet Feed (kr-item-1600283)
+        // and Limitless Unseal (kr-item-1600382) consume cleanly even when C->S 583
+        // arrives with sys_item_id (610_001 / 151_419) or an alternate fxstock shop key.
+        let policy = GiftCouponPolicy::default();
+        store
+            .redeem_native_event_coupon(_bob.player_id, "N7BOOM2026", &policy, 205)
+            .unwrap();
+        store
+            .redeem_native_event_coupon(_bob.player_id, "BOOMVIP", &policy, 206)
+            .unwrap();
+        let bob_fed = store
+            .apply_pet_care_583(_bob.player_id, 600_001, 0, 610_001, 1, false, 207)
+            .unwrap();
+        assert_eq!(bob_fed.updated_pet.affection, 7);
+        assert_eq!(bob_fed.material_remaining_quantity, 9);
+        let bob_unsealed = store
+            .apply_pet_care_583(_bob.player_id, 600_001, 5_100_071, 151_419, 6, false, 208)
+            .unwrap();
+        assert!(bob_unsealed.updated_pet.is_limitless_unsealed);
+        assert_eq!(bob_unsealed.material_remaining_quantity, 0);
+
+        // CAvatarEquip Slot 3 (`kr-slot-3`) unequip & re-equip syncs `player_pets.equipped`!
+        assert!(store.unequip_slot(_bob.player_id, "kr-slot-3", 209).unwrap());
+        assert!(
+            !store
+                .get_or_init_player_pets(_bob.player_id, false, 209)
+                .unwrap()[0]
+                .equipped
+        );
+        store
+            .equip_native_item(_bob.player_id, "kr-item-1600281", "kr-slot-3", 210)
+            .unwrap();
+        assert!(
+            store
+                .get_or_init_player_pets(_bob.player_id, false, 210)
+                .unwrap()[0]
+                .equipped
+        );
 
         // Title (593) + Self-Intro & In-Game 6..=8 char Password Change (68)
         let titled = store

@@ -5178,7 +5178,11 @@ impl Session {
             105 if r.rules.c2_c3.utilities => {
                 let host = r.member(self.identity, self.connection)?;
                 next.host_utility(host.key)?;
-                let title = wire::room_title105(body)?;
+                let title = match wire::room_title105(body) {
+                    Ok(t) => t,
+                    Err(_) if next.player_round() => return Ok(Observation::default()),
+                    Err(e) => return Err(e),
+                };
                 let listing = wire::listing91_replace_title(r.body(Template::Listing91), &title)?;
                 effects.extend(r.waiting_effects(
                     &next,
@@ -5191,19 +5195,59 @@ impl Session {
             90 if r.rules.c2_c3.utilities => {
                 let host = r.member(self.identity, self.connection)?;
                 next.host_utility(host.key)?;
-                let options = wire::RoomOptions90::decode(body)?;
+                let options = match wire::RoomOptions90::decode(body) {
+                    Ok(opts) => opts,
+                    Err(_) if next.player_round() => return Ok(Observation::default()),
+                    Err(e) => return Err(e),
+                };
                 let mut team = r.selector;
                 if let Some((selector, mode)) = options.options {
                     let policy = r.rules.c2_c3;
                     if mode != r.room_mode().unwrap_or(0) && Some(mode) != r.wire_room_mode() {
-                        return Err(err("room options cannot change the configured room mode"));
+                        if next.player_round() && policy.selected_mode {
+                            if matches!(
+                                mode,
+                                0 | 6
+                                    | 8
+                                    | 10
+                                    | 11
+                                    | 12
+                                    | 13
+                                    | 17
+                                    | 18
+                                    | 19
+                                    | 20
+                                    | 21
+                                    | 22
+                                    | 25
+                                    | 27
+                                    | 32
+                                    | 36
+                                    | 39
+                                    | 43
+                            ) {
+                                next.waiting.mode = Some(mode);
+                            } else {
+                                return Ok(Observation::default());
+                            }
+                        } else {
+                            return Err(err("room options cannot change the configured room mode"));
+                        }
                     }
-                    next.waiting.random_map = Some(selector) == policy.random_map_selector;
+                    next.waiting.random_map = Some(selector) == policy.random_map_selector
+                        || (next.player_round() && (selector & 0x02) != 0);
                     next.waiting.no_items = Some(selector) == policy.no_item_selector;
                     team = match selector {
                         0 => wire::RoomTeamSelector::Free,
                         1 => wire::RoomTeamSelector::Manner,
                         _ if next.waiting.random_map || next.waiting.no_items => r.selector,
+                        _ if next.player_round() => {
+                            if (selector & 1) != 0 {
+                                wire::RoomTeamSelector::Manner
+                            } else {
+                                wire::RoomTeamSelector::Free
+                            }
+                        }
                         _ => return Err(err("unsupported room option selector")),
                     };
                     if team != r.selector || next.waiting.no_items != r.model.waiting.no_items {

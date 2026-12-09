@@ -352,9 +352,15 @@ impl State {
                             let equipped =
                                 service.equipped_list(player_id).await.unwrap_or_default();
                             let accessories =
-                                kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(
-                                    equipped.iter().map(|eq| eq.sku_id.as_str()),
-                                );
+                                if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+                                    cat.project_equipped_accessories(
+                                        equipped.iter().map(|eq| eq.sku_id.as_str()),
+                                    )
+                                } else {
+                                    kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(
+                                        equipped.iter().map(|eq| eq.sku_id.as_str()),
+                                    )
+                                };
                             if !accessories.is_empty() {
                                 let slot_decos = accessories.slot_decos.len();
                                 let char_decos = accessories.char_decos.len();
@@ -375,10 +381,32 @@ impl State {
                                     }),
                                 );
                             }
-                            if let Some(pet) = kr_wire::kr00967::PetInfo::from_equipped_skus(
+                            let mut room_pet = kr_wire::kr00967::PetInfo::from_equipped_skus(
                                 equipped.iter().map(|eq| eq.sku_id.as_str()),
                                 &display_name,
-                            ) {
+                            );
+                            if room_pet.is_none() {
+                                let unlock_all = resources
+                                    .full_game
+                                    .as_ref()
+                                    .is_some_and(|fg| fg.unlock_all_catalog());
+                                if let Ok(pets) =
+                                    service.get_or_init_player_pets(player_id, unlock_all).await
+                                    && let Some(active) = pets.into_iter().find(|p| p.equipped)
+                                {
+                                    let pet_label = if active.custom_name.is_empty() {
+                                        display_name.as_slice()
+                                    } else {
+                                        active.custom_name.as_slice()
+                                    };
+                                    room_pet = kr_wire::kr00967::PetInfo::for_pet_type(
+                                        active.pet_type,
+                                        pet_label,
+                                    )
+                                    .ok();
+                                }
+                            }
+                            if let Some(pet) = room_pet {
                                 let pet_type = pet.id;
                                 session.set_pet(Some(pet))?;
                                 emit_room_gate(

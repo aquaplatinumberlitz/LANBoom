@@ -1850,6 +1850,17 @@ impl ConnectionLive {
                                 )
                                 .await?;
                             }
+                            for (t_op, t_body) in
+                                super::build_mypage_title_sync_packets(&owner, resources).await?
+                            {
+                                square_write(
+                                    &owner,
+                                    send,
+                                    &mut outgoing,
+                                    &C4Delivery::square(player_id, t_op, t_body),
+                                )
+                                .await?;
+                            }
                         }
                         let info70 = super::build_own_mypage_user_info_70_payload(
                             &owner,
@@ -2052,14 +2063,53 @@ impl ConnectionLive {
                         )
                         .await?;
                     }
+                    512 => {
+                        owner.authorize_activity().await.map_err(Driver::authority_error)?;
+                        let player_id = owner.player().player_id;
+                        if let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+                            super::persist_f4_equip_512_for_player(
+                                player_id,
+                                resources,
+                                input.body(),
+                            )
+                            .await
+                        {
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_equip_770_persisted",
+                                "opcode": 512,
+                                "player_id": player_id,
+                                "sys_item_id": sys_item_id,
+                                "item_key": item_key,
+                                "slot_idx": slot_idx,
+                                "equip_flag": equip_flag,
+                                "persisted": persisted,
+                            }));
+                            self.hub
+                                .refresh_plaza_cosmetics(owner.clone(), id)
+                                .await?;
+                        }
+                    }
                     770 => {
                         owner.authorize_activity().await.map_err(Driver::authority_error)?;
-                        let _ = super::persist_f4_equip_770_for_player(
-                            owner.player().player_id,
-                            resources,
-                            input.body(),
-                        )
-                        .await;
+                        let player_id = owner.player().player_id;
+                        if let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
+                            super::persist_f4_equip_770_for_player(
+                                player_id,
+                                resources,
+                                input.body(),
+                            )
+                            .await
+                        {
+                            let _ = resources.events.try_send(serde_json::json!({
+                                "event": "native_tls_f4_equip_770_persisted",
+                                "player_id": player_id,
+                                "sys_item_id": sys_item_id,
+                                "item_key": item_key,
+                                "slot_idx": slot_idx,
+                                "equip_flag": equip_flag,
+                                "persisted": persisted,
+                            }));
+                        }
                         self.hub
                             .refresh_plaza_cosmetics(owner.clone(), id)
                             .await?;
@@ -2852,15 +2902,14 @@ fn is_square_aux_packet(opcode: u32, len: usize) -> bool {
             | (67, 2)
             | (79, 2)
             | (114, 2)
-            | (512, 6)
-            | (512, 10)
             | (771, 4)
             | (679, 2)
             | (680, 4)
             | (681, 5)
             | (691, 1)
             | (692, 1)
-    ) || (matches!(opcode, 544 | 683) && len <= 256)
+    ) || (opcode == 512 && (4..=400).contains(&len))
+        || (matches!(opcode, 544 | 683) && len <= 256)
 }
 
 #[cfg(test)]

@@ -249,6 +249,8 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) product: Option<kr_wire::kr00967::f4_shop_mypage::Ssi1Stream>,
     pub(crate) lucci_prices: std::collections::HashMap<u32, u32>,
     pub(crate) item_ids_by_key: std::collections::HashMap<u32, u32>,
+    pub(crate) sys_items_by_id:
+        std::collections::BTreeMap<u32, kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord>,
     pub(crate) sys_item_51_packets: Vec<Vec<u8>>,
     pub(crate) shop_categories_675_wire: Option<Vec<u8>>,
 }
@@ -401,7 +403,7 @@ impl LoadedShopSsi1Catalog {
         let sys_item_51_packets = if sys_items_by_id.is_empty() {
             Vec::new()
         } else {
-            let records: Vec<_> = sys_items_by_id.into_values().collect();
+            let records: Vec<_> = sys_items_by_id.values().cloned().collect();
             kr_wire::kr00967::f4_shop_mypage::encode_sys_item_catalog_51_packets(&records, 1500)?
         };
         let packagemap = Self::read_regular_ssi1(&dir.join("packagemap.ini"))?;
@@ -428,6 +430,7 @@ impl LoadedShopSsi1Catalog {
             product,
             lucci_prices,
             item_ids_by_key,
+            sys_items_by_id,
             sys_item_51_packets,
             shop_categories_675_wire,
         })
@@ -449,9 +452,145 @@ impl LoadedShopSsi1Catalog {
     }
 
     pub(crate) fn item_key_for_sys_item_id(&self, sys_item_id: u32) -> Option<u32> {
-        self.item_ids_by_key
+        self.all_item_keys_for_sys_item_id(sys_item_id)
+            .into_iter()
+            .next()
+    }
+
+    pub(crate) fn all_item_keys_for_sys_item_id(&self, sys_item_id: u32) -> Vec<u32> {
+        let mut keys: Vec<u32> = self
+            .item_ids_by_key
             .iter()
-            .find_map(|(&k, &v)| (v == sys_item_id).then_some(k))
+            .filter_map(|(&k, &v)| (v == sys_item_id).then_some(k))
+            .collect();
+        keys.sort_unstable();
+        keys
+    }
+
+    pub(crate) fn project_equipped_accessories<'a>(
+        &self,
+        skus: impl IntoIterator<Item = &'a str>,
+    ) -> kr_wire::kr00967::SlotAccessoryPacket {
+        let sku_list: Vec<&str> = skus.into_iter().collect();
+        let mut out =
+            kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(sku_list.iter().copied());
+        for sku in sku_list {
+            let sys_id = if let Some(item_key) = sku
+                .strip_prefix("kr-item-")
+                .and_then(|s| s.parse::<u32>().ok())
+            {
+                self.sys_item_id(item_key)
+            } else {
+                sku.strip_prefix("kr-sysitem-")
+                    .and_then(|s| s.parse::<u32>().ok())
+            };
+            let Some(sys_id) = sys_id else {
+                continue;
+            };
+            let Some(rec) = self.sys_items_by_id.get(&sys_id) else {
+                continue;
+            };
+            let icon_str = std::str::from_utf8(&rec.icon).unwrap_or("");
+            let leaf = icon_str.strip_prefix("Item/").unwrap_or(icon_str);
+            match rec.item_type {
+                // CharDeco / MotionBlur (`Item/CharDeco_A0126`, `Item/C0_CharDeco_A0001`, `Item/MotionBlur`)
+                12 | 20 if out.char_decos.len() < 9 => {
+                    let parsed = if let Some(tail) = leaf.strip_prefix("CharDeco_") {
+                        let mut bytes = tail.bytes();
+                        bytes
+                            .next()
+                            .filter(|b| (b'A'..=b'I').contains(b))
+                            .and_then(|b| {
+                                tail[1..]
+                                    .parse::<u32>()
+                                    .ok()
+                                    .filter(|&d| d > 0)
+                                    .map(|d| (u32::MAX, u32::from(b - b'A'), d))
+                            })
+                    } else if let Some(after_c) = leaf.strip_prefix('C')
+                        && let Some((var_s, tail)) = after_c.split_once("_CharDeco_")
+                        && let Ok(variant) = var_s.parse::<u32>()
+                        && variant < 8
+                    {
+                        let mut bytes = tail.bytes();
+                        bytes
+                            .next()
+                            .filter(|b| (b'A'..=b'I').contains(b))
+                            .and_then(|b| {
+                                tail[1..]
+                                    .parse::<u32>()
+                                    .ok()
+                                    .filter(|&d| d > 0)
+                                    .map(|d| (variant, u32::from(b - b'A'), d))
+                            })
+                    } else {
+                        None
+                    };
+                    let triple = parsed.unwrap_or((u32::MAX, 0, 126));
+                    if !out.char_decos.contains(&triple) {
+                        out.char_decos.push(triple);
+                    }
+                }
+                // BombDeco (`Item/Bomb` / `Item/Bomb037` / `sys_id = 20001..`)
+                14 if out.bomb_decos.len() < 9 => {
+                    let bomb_id = leaf
+                        .strip_prefix("Bomb")
+                        .and_then(|s| s.parse::<u32>().ok())
+                        .filter(|&id| id > 0)
+                        .or_else(|| {
+                            (20_001..=20_699)
+                                .contains(&sys_id)
+                                .then_some(sys_id - 20_000)
+                        })
+                        .unwrap_or(1);
+                    if !out.bomb_decos.iter().any(|&(b, _, _)| b == bomb_id) {
+                        out.bomb_decos.push((bomb_id, 0, 0));
+                    }
+                }
+                // SlotDeco / Room Slot / Badge / IDDeco / Fanfare (`O do`: cat 4, 5, 6, 10, 18, 28, 29)
+                4 | 5 | 6 | 10 | 18 | 28 | 29 if out.slot_decos.len() < 9 => {
+                    if rec.item_type == 5 && out.key == 0xFF {
+                        if let Some(idx) = leaf
+                            .strip_prefix("LevelIcon")
+                            .and_then(|s| s.parse::<u8>().ok())
+                            .filter(|&v| v < 0xFF)
+                        {
+                            out.key = idx;
+                        }
+                    }
+                    let pair = leaf
+                        .strip_prefix("Slot")
+                        .and_then(|s| s.split_once('_'))
+                        .and_then(|(sl, id)| {
+                            let sl = sl.parse::<u8>().ok().filter(|&v| v <= 8)?;
+                            let id = id.parse::<u16>().ok().filter(|&v| v > 0)?;
+                            Some((sl, id))
+                        })
+                        .unwrap_or((1, 1));
+                    if !out.slot_decos.contains(&pair) {
+                        out.slot_decos.push(pair);
+                    }
+                }
+                // AvatarDeco (`Item/A<char>_<slot>_<id>`)
+                19 if out.avatar_decos.len() < 9 => {
+                    if let Some(rest) = leaf.strip_prefix('A')
+                        && let Some((c_str, tail)) = rest.split_once('_')
+                        && let Some((s_str, d_str)) = tail.split_once('_')
+                        && let (Ok(c), Ok(s), Ok(d)) = (
+                            c_str.parse::<u32>(),
+                            s_str.parse::<u32>(),
+                            d_str.parse::<u32>(),
+                        )
+                        && d > 0
+                        && !out.avatar_decos.contains(&(c, s, d))
+                    {
+                        out.avatar_decos.push((c, s, d));
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
     }
 
     pub(crate) fn sys_item_51_packets(&self) -> &[Vec<u8>] {
