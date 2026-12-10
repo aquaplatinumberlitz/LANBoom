@@ -98,7 +98,8 @@ Windows Firewall이 직접 연결 허용 여부를 묻는 경우 **개인 네트
 
 **Linux**
 
-1. Linux 서버 패키지의 압축을 푸세요. Docker Compose를 사용하려면 압축을 푼 폴더에서 터미널을 열고 다음을 실행합니다.
+1. **Linux 데스크톱 (GUI):** **BoomServer-Linux.tar.gz**의 압축을 풀고 `./BoomServer`(또는 `bin/boom-server gui`)를 바로 실행하세요. Windows BoomServer와 동일한 데스크톱 제어 창을 제공합니다: **서버 이름**, **실행 / 중지**, **코드 복사**(`SV-…`), **GM 관리**, **백업**, **로그 열기**, **설정**(Tiếng Việt / English / 한국어 언어 전환, **모든 아이템 100% 해금**, 추가 백업 폴더, **데이터 폴더 열기**, 오프라인 전체 `S1-…` 코드, **새 초대 코드**). 메뉴 등록용 `BoomServer.desktop.template`도 함께 들어 있습니다.
+2. **헤드리스 서버 / VPS (Docker Compose):** 압축을 푼 폴더에서 터미널을 열고 다음을 실행합니다.
 
    ```sh
    export BOOM_NAME="Boom Club"
@@ -106,8 +107,8 @@ Windows Firewall이 직접 연결 허용 여부를 묻는 경우 **개인 네트
    docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server short-invite
    ```
 
-2. systemd를 사용하는 Linux에서는 대신 `sudo ./deploy/install.sh "Boom Club"`을 실행해도 됩니다. 서버가 실행되면 `sudo -u boom-server boom-server short-invite`로 코드를 확인하세요.
-3. 플레이어에게 `SV-XXXX-XXXX-XXXX` 초대 코드를 보내세요. 인터넷 없는 격리된 네트워크에서는 `boom-server invite`로 오프라인 전체 `S1-…` 코드를 받을 수 있습니다. 서버의 식별 정보, 계정, 결과를 보존하려면 Docker 데이터 볼륨이나 systemd 데이터 폴더인 `/var/lib/boom-server`를 보관하세요.
-4. 로컬 **GM 관리** 페이지를 열려면 Windows에서는 서버 실행 중 **GM 관리** 버튼을 누르고, Linux에서는 `boom-server admin-url`로 주소를 확인한 뒤 SSH 포트 포워딩(`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`)으로 브라우저에서 접속하세요. GM 권한이 부여된 계정은 게임 안에서 `/gm notice`, `/gm kick`, `/gm mute`, `/gm close`, `/gm grant` 명령을 사용할 수 있습니다. 골드, XU, 아이템 지급, 바우처 생성, 서버 전체 Unlock All 설정은 [BoomServer 관리자 가이드](https://github.com/aquaplatinumberlitz/LANBoom/blob/main/docs/player/admin.ko.md)를 참고하세요.
+3. **systemd Linux 서버:** `sudo ./deploy/install.sh "Boom Club"`을 실행하고, 서버가 켜지면 `sudo -u boom-server boom-server short-invite`로 코드를 확인하세요.
+4. 플레이어에게 `SV-XXXX-XXXX-XXXX` 초대 코드를 보내세요. 인터넷 없는 격리된 네트워크에서는 **설정 → 오프라인 전체 코드 복사 (S1-…)**(또는 `boom-server invite`)를 사용하세요. 서버 식별 정보·계정·전적을 보존하려면 `~/.local/share/BoomServer`(데스크톱 GUI), Docker 데이터 볼륨, 또는 `/var/lib/boom-server`(systemd)를 보관하세요.
+5. 로컬 **GM 관리** 페이지를 열려면 Windows나 Linux 데스크톱의 BoomServer 창에서 **GM 관리** 버튼을 누르거나, 헤드리스 서버에서 `boom-server admin-url`로 주소를 확인한 뒤 SSH 포트 포워딩(`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`)으로 브라우저에서 접속하세요. GM 권한이 부여된 계정은 게임 안에서 `/gm notice`, `/gm kick`, `/gm mute`, `/gm close`, `/gm grant` 명령을 사용할 수 있습니다. 골드, XU, 아이템 지급, 바우처 생성, 서버 전체 Unlock All 설정은 [BoomServer 관리자 가이드](https://github.com/aquaplatinumberlitz/LANBoom/blob/main/docs/player/admin.ko.md)를 참고하세요.
 
 소스와 운영 안내는 [GitHub 저장소](https://github.com/aquaplatinumberlitz/LANBoom)에서 볼 수 있습니다.

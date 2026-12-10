@@ -51,7 +51,7 @@
 | ✅ | **Direct Private Rooms *(LANBoom Exclusive)*** | Host directly on your PC; join with a short `PR-…` room code, a `LAN-…` code (LAN or Radmin / Tailscale / ZeroTier, no Internet needed), a `lanboom://join/…` link or automatic LAN scan; **Paste & Join** finds the code even inside a chat message. No account needed, **100% free Shop & cosmetics unlocked**, plus 2-player shared-PC support |
 | ✅ | **Smart Offline AI Bots *(LANBoom Exclusive)*** | **4** skill tiers (Easy → Pro) that dodge chain blasts, farm items, rescue teammates and pop enemy bubbles. Off (`0` bots) by default in friend rooms; 3-tier toggle in Launcher, `!bot` + right-click Kick, or server policy |
 | ✅ | **Quick Start, Ranked & Tournaments** | **Quick Start**, **CA Champ (CA Jjang)** 1v1 ranked seasons, **Weekly Ladder** with persistent ELO/tiers and **8-seed Elimination Tournaments** — prioritizes real humans with optional rank-matched AI bot fill for solo/offline play |
-| ✅ | **Self-Hosted Server *(LANBoom Exclusive)*** | **BoomServer** for Windows & Linux (Docker/systemd), stress-tested at **50 players across 8 rooms**; tray UI, one-click backup/restore, short `SV-…` invite codes (Internet + offline LAN), Web Admin / GM commands and audit logs |
+| ✅ | **Self-Hosted Server *(LANBoom Exclusive)*** | **BoomServer** desktop GUI for Windows & Linux plus headless Docker/systemd, stress-tested at **50 players across 8 rooms**; one-click backup/restore, short `SV-…` invite codes (Internet + offline LAN), Web Admin / GM commands and audit logs |
 | ✅ | **333 Maps & Normal Battle** | **333** playable maps with room-selector minimaps, including all **214** normal-battle maps (conveyor belts, mine rails, dynamic scripted maps and 19×17 giant maps) |
 | ✅ | **31 Characters, Items & Vehicles** | **31** characters with original stats; full classic item roster (Needle, Shield, Sensor, shoes, gloves, remote bombs, drills, darts…); **5** rideable mounts and **22** ship types |
 | ✅ | **18 Special Modes & Co-op Boss PvE** | **18** modes across **122** maps (Coloring, Baseball, Zombie, Kart, Super Fighter, Popcade, Catch the Leader…), Snowball / Revival / Hedgehog rules, solo & co-op Monster/Boss campaigns, and **Hidden Catch** |
@@ -88,12 +88,12 @@ Full walkthroughs and *Host your own server* setup for Windows, Linux and Docker
 
 ## Server Admin
 
-**BoomServer** owners manage their server from the 7-tab **GM Admin** page in a browser (Windows: the **GM Admin** button in the BoomServer window; Linux: `boom-server admin-url`) or with `/gm` commands typed in game chat:
+**BoomServer** owners manage their server from the 7-tab **GM Admin** page in a browser (click **GM Admin** in the Windows/Linux BoomServer window, or `boom-server admin-url` on headless VPS) or with `/gm` commands typed in game chat:
 
 - **Rewards:** give Gold (Lucci), XU and any item, character, Pet or outfit to a player.
 - **Vouchers:** create your own Gift Coupon codes (Gold, XU, items, use limit, random code generator); players enter them with **ENTER EVENT COUPON** in the Shop.
 - **Shop Pricing & Sales (LiveOps):** change prices and switch **Gold ↔ XU** currency across 8,165 Shop items, schedule timed `%` discount campaigns, and post Flash Sale items to the **Time Shop** without updating clients.
-- **Unlock All:** toggle live in Web Admin or via `/gm unlockall on|off` (or check **Settings → Unlock All 100% items** on Windows / `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` on Linux) to unlock 100% of items server-wide, as in private rooms, while levels and results are still saved.
+- **Unlock All:** toggle live in Web Admin or via `/gm unlockall on|off` (or check **Settings → Unlock All 100% items** in BoomServer on Windows/Linux, or `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` on headless Linux) to unlock 100% of items server-wide, as in private rooms, while levels and results are still saved.
 - **Moderation:** grant GM, disable accounts, kick, mute chat, manage guilds; every action is logged.
 
 👉 Full guide: [BoomServer admin guide](docs/player/admin.en.md)

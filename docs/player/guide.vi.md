@@ -98,7 +98,8 @@ Khi Windows Firewall hỏi quyền kết nối trực tiếp, bạn có thể ch
 
 **Linux**
 
-1. Giải nén gói server Linux. Với Docker Compose, mở terminal trong thư mục vừa giải nén rồi chạy:
+1. **Máy tính Linux có giao diện (Desktop GUI):** Giải nén **BoomServer-Linux.tar.gz** rồi mở thẳng `./BoomServer` (hoặc chạy `bin/boom-server gui`). Cửa sổ BoomServer có đầy đủ chức năng tương đương bản Windows: đặt **Tên Server**, bấm **Chạy / Dừng**, **Sao chép mã** `SV-…`, **Quản trị GM**, **Sao lưu**, **Mở log** và **Cài đặt** (đổi ngôn ngữ Tiếng Việt / English / 한국어, bật/tắt **Unlock All 100%**, thư mục sao lưu thêm, **Mở thư mục dữ liệu**, sao chép mã đầy đủ Offline `S1-…`, **Tạo mã mời mới**). Có kèm `BoomServer.desktop.template` để thêm vào menu ứng dụng.
+2. **Máy chủ không màn hình / VPS với Docker Compose:** Mở terminal trong thư mục vừa giải nén rồi chạy:
 
    ```sh
    export BOOM_NAME="Boom Club"
@@ -106,8 +107,8 @@ Khi Windows Firewall hỏi quyền kết nối trực tiếp, bạn có thể ch
    docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server short-invite
    ```
 
-2. Nếu dùng Linux có systemd và không muốn dùng Docker, chạy `sudo ./deploy/install.sh "Boom Club"`. Khi Server đã chạy, lấy mã bằng `sudo -u boom-server boom-server short-invite`.
-3. Gửi mã mời `SV-XXXX-XXXX-XXXX` cho người chơi. Mạng cách ly không có Internet thì dùng `boom-server invite` để lấy mã đầy đủ Offline `S1-…`. Giữ volume dữ liệu Docker hoặc thư mục `/var/lib/boom-server` nếu cài bằng systemd; đó là nơi lưu danh tính Server, tài khoản và kết quả.
-4. Để mở trang **Quản trị GM** cục bộ: trên Windows bấm nút **Quản trị GM** khi Server đang chạy; trên Linux lấy địa chỉ bằng `boom-server admin-url` rồi chuyển tiếp cổng cục bộ qua SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) trước khi mở trên trình duyệt. Trong game, tài khoản đã bật quyền GM có thể dùng `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` và `/gm grant`. Cách tặng Vàng, XU, vật phẩm, tạo voucher và bật Unlock All cho cả Server: xem [Hướng dẫn quản trị BoomServer](https://github.com/aquaplatinumberlitz/LANBoom/blob/main/docs/player/admin.vi.md).
+3. **Máy chủ Linux dùng systemd:** Chạy `sudo ./deploy/install.sh "Boom Club"`. Khi Server đã chạy, lấy mã bằng `sudo -u boom-server boom-server short-invite`.
+4. Gửi mã mời `SV-XXXX-XXXX-XXXX` cho người chơi. Mạng cách ly không có Internet thì dùng **Cài đặt → Sao chép mã đầy đủ Offline (S1-…)** (hoặc `boom-server invite`). Giữ dữ liệu ở `~/.local/share/BoomServer` (desktop GUI), volume dữ liệu Docker, hoặc `/var/lib/boom-server` (systemd); đó là nơi lưu danh tính Server, tài khoản và kết quả.
+5. Để mở trang **Quản trị GM** cục bộ: trên cửa sổ BoomServer (Windows hoặc Linux desktop) bấm thẳng nút **Quản trị GM** khi Server đang chạy; trên VPS/systemd lấy địa chỉ bằng `boom-server admin-url` rồi chuyển tiếp cổng cục bộ qua SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) trước khi mở trên trình duyệt. Trong game, tài khoản đã bật quyền GM có thể dùng `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` và `/gm grant`. Cách tặng Vàng, XU, vật phẩm, tạo voucher và bật Unlock All cho cả Server: xem [Hướng dẫn quản trị BoomServer](https://github.com/aquaplatinumberlitz/LANBoom/blob/main/docs/player/admin.vi.md).
 
 Xem thêm mã nguồn và tài liệu vận hành ở [repo GitHub](https://github.com/aquaplatinumberlitz/LANBoom).

@@ -144,6 +144,9 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
             binary_names += ['kr-load']
     if self_host:
         binary_names += ['boom-server']
+    has_linux_gui = self_host and not windows and (Path(binaries) / 'boom-server-gui').is_file()
+    if has_linux_gui:
+        binary_names += ['boom-server-gui']
     for name in binary_names:
         relative = executable(Path(), name, target)
         source = Path(binaries) / relative.name
@@ -166,7 +169,12 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
                 if machine not in [62, 183] or architecture not in [None, machine]:
                     raise ValueError('Các binary phải cùng kiến trúc Linux được hỗ trợ')
                 architecture = machine
-        dest = 'BoomServer.exe' if windows and name == 'boom-server' else relative.as_posix()
+        if windows and name == 'boom-server':
+            dest = 'BoomServer.exe'
+        elif not windows and name == 'boom-server-gui':
+            dest = 'BoomServer'
+        else:
+            dest = relative.as_posix()
         save(source, dest, mode=0o500)
     if (architecture == 62 and not target.startswith('x86_64-')) or (architecture == 183 and not target.startswith('aarch64-')):
         raise ValueError('Target khai báo không khớp ELF machine')
@@ -233,26 +241,48 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
                 save(ROOT / 'server' / 'self-host' / name, 'deploy/' + name,
                      mode=0o500 if name == 'install.sh' else 0o400)
         (out / 'player' / 'images').mkdir(mode=0o700, parents=True)
-        for name in ('guide.vi.md', 'guide.en.md', 'guide.ko.md', 'images/boomserver-s1.png'):
+        for name in ('guide.vi.md', 'guide.en.md', 'guide.ko.md',
+                     'admin.vi.md', 'admin.en.md', 'admin.ko.md',
+                     'images/boomserver-s1.png'):
             save(ROOT / 'docs' / 'player' / name, 'player/' + name)
         for name in ('server-icon.svg', 'server-icon-256.png'):
             save(ROOT / 'assets' / 'brand' / name, name)
+        if has_linux_gui:
+            desktop = out / 'BoomServer.desktop.template'
+            desktop.write_text(
+                '[Desktop Entry]\nType=Application\nName=BoomServer\n'
+                'Exec="/absolute/path/to/BoomServer"\n'
+                'Icon=/absolute/path/to/server-icon.svg\n'
+                'Terminal=false\nCategories=Game;Network;\n',
+                encoding='utf-8',
+            )
+            desktop.chmod(0o400)
+            save(desktop, desktop.name)
         readme = out / 'README-SERVER.txt'
+        linux_gui_header = (
+            'Giải nén cả gói. Trên Linux desktop, mở thẳng ./BoomServer để dùng cửa sổ điều khiển\n'
+            '(đặt tên Server, bấm Chạy, sao chép mã mời SV-…, mở Quản trị GM, bật/tắt Unlock All, Sao lưu).\n'
+            'Để thêm vào menu ứng dụng, sao chép BoomServer.desktop.template vào ~/.local/share/applications/BoomServer.desktop\n'
+            'rồi sửa Exec và Icon thành đường dẫn đầy đủ tới BoomServer và server-icon.svg.\n\n'
+            'Với máy chủ không màn hình / VPS, dùng Docker Compose trong thư mục gói:\n'
+            if has_linux_gui else
+            'Giải nén cả gói. Với Docker Compose, chạy các lệnh sau trong thư mục gói:\n'
+        )
         instructions = (
             'Giải nén cả gói, mở BoomServer.exe, đặt tên Server rồi bấm Chạy.\n'
-            'Khi Server đã chạy, sao chép mã mời S1 gửi cho người chơi và bấm Quản trị GM để mở trang điều hành cục bộ.\n'
+            'Khi Server đã chạy, sao chép mã mời SV-… gửi cho người chơi và bấm Quản trị GM để mở trang điều hành cục bộ.\n'
             'Dùng Sao lưu để lưu dữ liệu và Dừng trước khi tắt máy.\n'
             if windows else
-            'Giải nén cả gói. Với Docker Compose, chạy các lệnh sau trong thư mục gói:\n'
+            linux_gui_header +
             '  docker compose -f deploy/compose.yaml up -d\n'
-            '  docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server invite\n'
+            '  docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server short-invite\n'
             '  docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server admin-url\n'
             'Nếu dùng systemd, chạy sudo ./deploy/install.sh "Boom Club", rồi lấy mã mời hoặc URL quản trị\n'
-            'bằng sudo -u boom-server boom-server invite | admin-url (mở từ xa qua ssh -L <port>:127.0.0.1:<port> operator@example.invalid).\n'
+            'bằng sudo -u boom-server boom-server short-invite | admin-url (mở từ xa qua ssh -L <port>:127.0.0.1:<port> operator@example.invalid).\n'
             'Giữ và sao lưu dữ liệu Server.\n'
         )
-        readme.write_text('BoomServer — Tự mở Server (S1)\n\n' + instructions +
-                          '\nXem phần tự mở Server trong player/guide.vi.md để biết thêm.\n',
+        readme.write_text('BoomServer — Tự mở Server\n\n' + instructions +
+                          '\nXem player/guide.vi.md và player/admin.vi.md để biết thêm.\n',
                           encoding='utf-8-sig' if windows else 'utf-8')
         readme.chmod(0o400)
         save(readme, readme.name)

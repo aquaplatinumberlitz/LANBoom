@@ -17,5 +17,7 @@
 !manifest.json
 !manifest.sha256
 !README-SERVER.txt
+!BoomServer
+!BoomServer.desktop.template
 !server-icon.svg
 !server-icon-256.png
