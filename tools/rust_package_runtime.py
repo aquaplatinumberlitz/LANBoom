@@ -458,7 +458,7 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
             f7_custom_map_policy=None, friends_sandbox_profile=None,
-            friends_shop_ssi1_dir=None, fxdynmapinfo=None,
+            friends_shop_ssi1_dir=None, s1_shop_ssi1_dir=None, fxdynmapinfo=None,
             bot_mode=None, initial_bots=None, bot_difficulty=None):
     if friends and s1:
         raise ValueError('O1 và S1 dùng hai cấu hình phục vụ riêng')
@@ -628,6 +628,8 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             emit_f4_profile_23 = True
             admission['emit_f4_shop_20_reply'] = True
             admission['allow_f4_shop_521_746'] = True
+            if s1_shop_ssi1_dir is not None:
+                admission['f4_shop_ssi1_dir'] = str(Path(s1_shop_ssi1_dir).resolve())
         if any(p is None for p in (f3_pve_policy, f4_extended_policy, f5_social_policy,
                                    f6_events_policy, f7_custom_map_policy)):
             defaults = _default_full_game_policies(run / 'policies')
@@ -829,10 +831,19 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                 from kr_pack_export import export
                 cache, _ = export(args.game_dir, state / 'pack-cache', **export_options)
             s1_fxdyn = None
+            s1_shop_dir = None
             if args.game_dir is not None:
                 cand_fxdyn = args.game_dir / 'fxdynmapinfo.ssd'
                 if os.path.lexists(cand_fxdyn) and not link_or_reparse(cand_fxdyn) and cand_fxdyn.is_file():
                     s1_fxdyn = cand_fxdyn
+                cand_fx = args.game_dir / 'fxstock0.ini'
+                if (os.path.lexists(cand_fx) and not link_or_reparse(cand_fx) and cand_fx.is_file()
+                        and not any(link_or_reparse(p) for p in [args.game_dir, *args.game_dir.parents] if str(p))):
+                    s1_shop_dir = args.game_dir
+            if s1_shop_dir is None and manifest.get('shop_ssi1') == 'shop-ssi1':
+                cand_shop = member(root, 'shop-ssi1')
+                if (cand_shop / 'fxstock0.ini').is_file():
+                    s1_shop_dir = cand_shop
             runtime, out, _ = prepare(root, state, cache, scope, s1=True, opt_in_maps=opt_in_maps,
                                       economy_profile=args.economy_profile,
                                       emit_lucci_135=args.emit_lucci_135,
@@ -846,6 +857,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                       f6_events_policy=args.f6_events_policy,
                                       f5_social_policy=args.f5_social_policy,
                                       f7_custom_map_policy=args.f7_custom_map_policy,
+                                      s1_shop_ssi1_dir=s1_shop_dir,
                                       fxdynmapinfo=s1_fxdyn,
                                       bot_mode=args.bot_mode,
                                       initial_bots=args.initial_bots,

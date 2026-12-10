@@ -1965,3 +1965,53 @@ fn parse_auth_claims_accepts_full_game_zero_guild_key_and_populated_guild_key() 
         crate::account_bridge::wire::local_channel_identities(&claim2).expect("claim6");
     assert_eq!(parsed_claim2[0].echo, 4242);
 }
+
+#[test]
+fn manner_bot_team_assignment_stays_balanced_for_all_even_odd_and_incremental_counts() {
+    use super::manager::choose_balanced_bot_team_for_total;
+    use std::collections::HashMap;
+
+    let assert_manner_balanced = |teams: &[u8], label: &str| {
+        let mut counts: HashMap<u8, usize> = HashMap::new();
+        for &t in teams {
+            *counts.entry(t).or_insert(0) += 1;
+        }
+        assert!(
+            counts.len() >= 2,
+            "{label}: expected >= 2 teams, got {counts:?}"
+        );
+        let min = counts.values().copied().min().unwrap();
+        let max = counts.values().copied().max().unwrap();
+        assert_eq!(
+            min, max,
+            "{label}: Manner buckets must be equal-sized, got {counts:?}"
+        );
+    };
+
+    // 1. Batch spawns (`!bot add N` / `initial_bots = N`) for all N in 1..=7 (totals 2..=8).
+    for add in 1..=7usize {
+        let mut teams = vec![0u8];
+        let final_total = 1 + add;
+        for _ in 0..add {
+            let pick = choose_balanced_bot_team_for_total(false, true, &teams, final_total);
+            teams.push(pick);
+        }
+        assert_manner_balanced(&teams, &format!("batch 1+{add}"));
+        if final_total % 2 == 0 {
+            let distinct: HashSet<u8> = teams.iter().copied().collect();
+            assert_eq!(
+                distinct.len(),
+                2,
+                "even batch total {final_total} should form crisp 2-team Red vs Green"
+            );
+        }
+    }
+
+    // 2. Incremental `+1` spawns (`initial_bots = 1` then repeated `!bot add 1`) up to 8 players.
+    let mut inc = vec![0u8];
+    for step in 1..=7usize {
+        let pick = choose_balanced_bot_team_for_total(false, true, &inc, inc.len() + 1);
+        inc.push(pick);
+        assert_manner_balanced(&inc, &format!("incremental step {step}"));
+    }
+}

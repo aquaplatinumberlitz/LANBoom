@@ -227,6 +227,7 @@ pub struct Room {
     pub(crate) bomb_capacity: Vec<usize>,
     pub(crate) terrain: Option<crate::terrain::Terrain>,
     pub(crate) last_blast: Option<std::time::Instant>,
+    pub(crate) armed_at: Option<std::time::Instant>,
     pub(crate) participants: BTreeMap<Membership, Participant>,
 }
 impl Default for Room {
@@ -267,6 +268,7 @@ impl Default for Room {
             bomb_capacity: crate::rules::default_bomb_capacity(2),
             terrain: None,
             last_blast: None,
+            armed_at: None,
             participants: BTreeMap::new(),
         }
     }
@@ -343,6 +345,7 @@ impl Room {
         self.bombs.begin(round);
         self.set_f3_boss_hp(Some(boss_hp));
         self.last_blast = None;
+        self.armed_at = Some(std::time::Instant::now());
         self.script_events = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;
@@ -1038,6 +1041,7 @@ impl Room {
         self.aborted = None;
         self.round = round;
         self.last_blast = None;
+        self.armed_at = None;
         self.script_events = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;
@@ -1422,6 +1426,7 @@ impl Room {
         let complete = loaded.len() == roster.len();
         if complete {
             self.phase = Phase::Armed { round };
+            self.armed_at = Some(std::time::Instant::now());
         }
         Ok(complete)
     }
