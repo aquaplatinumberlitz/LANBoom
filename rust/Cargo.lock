@@ -2686,6 +2686,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kr-server-gui"
+version = "0.1.0"
+dependencies = [
+ "iced",
+ "image",
+ "kr-service",
+ "tokio",
+]
+
+[[package]]
 name = "kr-service"
 version = "0.1.0"
 dependencies = [

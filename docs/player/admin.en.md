@@ -10,8 +10,8 @@ The admin web page is in Vietnamese. Its labels are quoted below as they appear,
 
 Every BoomServer includes a **GM Admin** page that opens in a browser. It only listens on the server machine itself (`127.0.0.1`), so nobody else can reach it.
 
-- **Windows:** while the server is running, click **GM Admin** in the BoomServer window. The browser opens and signs in automatically.
-- **Linux (systemd):** run `sudo -u boom-server boom-server admin-url` to get a link like `http://127.0.0.1:<port>/admin#token=…`. If the server is on a VPS, open an SSH tunnel from your computer, then open that link in your browser:
+- **Windows & Linux desktop (`BoomServer`):** while the server is running, click **GM Admin** in the BoomServer window. The browser opens and signs in automatically.
+- **Linux headless (`systemd`):** run `sudo -u boom-server boom-server admin-url` to get a link like `http://127.0.0.1:<port>/admin#token=…`. If the server is on a VPS, open an SSH tunnel from your computer, then open that link in your browser:
 
   ```sh
   ssh -L <port>:127.0.0.1:<port> operator@example.invalid
@@ -19,7 +19,7 @@ Every BoomServer includes a **GM Admin** page that opens in a browser. It only l
 
 - **Linux (Docker):** get the link with `docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server admin-url`.
 
-The link contains the admin token: anyone who has it has full control of the server, so **never share it**. If the page asks for a token, paste the 64-character code from the `admin.token` file in the server's data folder (Windows: **Settings → Open data folder**; Linux: `/var/lib/boom-server`). **Đổi Token** (Change token) signs in with a different token.
+The link contains the admin token: anyone who has it has full control of the server, so **never share it**. If the page asks for a token, paste the 64-character code from the `admin.token` file in the server's data folder (BoomServer window: **Settings → Open data folder**; Linux `systemd`: `/var/lib/boom-server`). **Đổi Token** (Change token) signs in with a different token.
 
 The top bar has an **Actor** box (who is acting, `owner` by default) and a **Lý do (Reason)** box. Every change to data **requires a reason** and is recorded in the **Nhật ký (Audit Log)**.
 
@@ -103,8 +103,8 @@ Maps and modes are fully open in both: 333+ maps, every battle mode, Bosses, Hid
 **Turn Unlock All on or off for the whole server:**
 
 - **Live toggle without restarting:** Click **Bật / Tắt Unlock All 100%** in the top banner of GM Admin (or **Đổi chế độ Unlock All** in tab 3), or type `/gm unlockall on` / `/gm unlockall off` in game chat. The setting is saved straight to SQLite.
-- **Windows (`BoomServer`):** **Settings** → check **Unlock All 100% items**, then click **Stop** and **Run** again if toggling from the desktop app menu.
-- **Linux (`systemd` / CLI / Docker):** run `boom-server serve --unlock-all`, or set `BOOM_UNLOCK_ALL=1`:
+- **Desktop app (`BoomServer` on Windows & Linux):** **Settings** → check **Unlock All 100% items** (syncs to SQLite right away; click **Stop** and **Run** if needed).
+- **Linux headless (`systemd` / CLI / Docker):** run `boom-server serve --unlock-all`, or set `BOOM_UNLOCK_ALL=1`:
 
   ```sh
   echo 'BOOM_UNLOCK_ALL=1' | sudo tee -a /etc/boom-server.env

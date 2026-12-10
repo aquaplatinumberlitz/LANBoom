@@ -339,7 +339,7 @@ fn set_gm_search_accounts_and_boom_server_admin_url_cli_work_and_fail_closed() {
     assert!(!bad_arg.status.success());
     assert!(
         String::from_utf8_lossy(&bad_arg.stderr)
-            .contains("usage: boom-server [serve|invite|short-invite|backup|admin-url]")
+            .contains("usage: boom-server [serve|gui|invite|short-invite|backup|admin-url]")
     );
 
     // Write valid private admin.token + admin-endpoint.json and verify exact 1-line output.

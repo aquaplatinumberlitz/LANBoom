@@ -99,7 +99,8 @@ If Windows Firewall asks to allow direct connections, you can allow them on **Pr
 
 **Linux**
 
-1. Extract the Linux server package. For Docker Compose, open a terminal in the extracted directory and run:
+1. **Linux desktop (GUI):** Extract **BoomServer-Linux.tar.gz** and launch `./BoomServer` (or `bin/boom-server gui`). The desktop window matches Windows BoomServer feature-for-feature: set **Server name**, click **Run / Stop**, **Copy code** (`SV-…`), **GM Admin**, **Back up**, **Open log**, and **Settings** (language switcher Tiếng Việt / English / 한국어, **Unlock All 100% items**, extra backup folder, **Open data folder**, full offline `S1-…` invite, and **New invite code**). A `BoomServer.desktop.template` file is included for desktop menus.
+2. **Headless server / VPS with Docker Compose:** Open a terminal in the extracted directory and run:
 
    ```sh
    export BOOM_NAME="Boom Club"
@@ -107,8 +108,8 @@ If Windows Firewall asks to allow direct connections, you can allow them on **Pr
    docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server short-invite
    ```
 
-2. On Linux with systemd, you can instead run `sudo ./deploy/install.sh "Boom Club"`. Once it starts, get the code with `sudo -u boom-server boom-server short-invite`.
-3. Send the `SV-XXXX-XXXX-XXXX` invite to your players. For isolated networks without Internet, `boom-server invite` prints the full offline `S1-…` code. Keep the Docker state volume or the systemd data folder at `/var/lib/boom-server` to retain your server identity, accounts and results.
-4. To open the loopback **GM Admin** panel: click **GM Admin** on Windows while the server is online, or run `boom-server admin-url` on Linux and tunnel the loopback port over SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) before opening it in your browser. Accounts granted GM status can also run `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` and `/gm grant` in game. To give Gold, XU and items, create vouchers or turn on Unlock All server-wide, see the [BoomServer admin guide](https://github.com/aquaplatinumberlitz/LANBoom/blob/main/docs/player/admin.en.md).
+3. **Linux with systemd:** Run `sudo ./deploy/install.sh "Boom Club"`. Once it starts, get the code with `sudo -u boom-server boom-server short-invite`.
+4. Send the `SV-XXXX-XXXX-XXXX` invite to your players. For isolated networks without Internet, use **Settings → Copy full offline code (S1-…)** (or `boom-server invite`). Keep `~/.local/share/BoomServer` (desktop GUI), the Docker state volume, or `/var/lib/boom-server` (systemd) to retain your server identity, accounts and results.
+5. To open the loopback **GM Admin** panel: click **GM Admin** directly in the BoomServer window (Windows or Linux desktop) while the server is online, or run `boom-server admin-url` on a headless VPS and tunnel the loopback port over SSH (`ssh -L <port>:127.0.0.1:<port> operator@example.invalid`) before opening it in your browser. Accounts granted GM status can also run `/gm notice`, `/gm kick`, `/gm mute`, `/gm close` and `/gm grant` in game. To give Gold, XU and items, create vouchers or turn on Unlock All server-wide, see the [BoomServer admin guide](https://github.com/aquaplatinumberlitz/LANBoom/blob/main/docs/player/admin.en.md).
 
 Find the source and operations guide in the [GitHub repository](https://github.com/aquaplatinumberlitz/LANBoom).

@@ -8,8 +8,8 @@ Bài này dành cho **chủ Server tự dựng** (BoomServer, mã mời `SV-…`
 
 Mỗi BoomServer có sẵn trang **Quản trị GM** trên trình duyệt. Trang này chỉ mở trên chính máy chạy Server (`127.0.0.1`), người ngoài không truy cập được.
 
-- **Windows:** khi Server đang chạy, bấm nút **Quản trị GM** trên cửa sổ BoomServer. Trình duyệt tự mở và tự đăng nhập.
-- **Linux (systemd):** chạy `sudo -u boom-server boom-server admin-url` để lấy link dạng `http://127.0.0.1:<port>/admin#token=…`. Nếu Server đặt trên VPS, mở đường hầm SSH từ máy của bạn rồi mở link đó trên trình duyệt:
+- **Windows & Linux desktop (`BoomServer`):** khi Server đang chạy, bấm nút **Quản trị GM** ngay trên cửa sổ BoomServer. Trình duyệt tự mở và tự đăng nhập.
+- **Linux không màn hình (`systemd`):** chạy `sudo -u boom-server boom-server admin-url` để lấy link dạng `http://127.0.0.1:<port>/admin#token=…`. Nếu Server đặt trên VPS, mở đường hầm SSH từ máy của bạn rồi mở link đó trên trình duyệt:
 
   ```sh
   ssh -L <port>:127.0.0.1:<port> operator@example.invalid
@@ -17,7 +17,7 @@ Mỗi BoomServer có sẵn trang **Quản trị GM** trên trình duyệt. Trang
 
 - **Linux (Docker):** lấy link bằng `docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server admin-url`.
 
-Link có chứa mã quản trị (token), ai có link là có toàn quyền trên Server, nên **đừng gửi link cho người khác**. Nếu trang hỏi token, dán mã 64 ký tự trong tệp `admin.token` ở thư mục dữ liệu Server (Windows: **Cài đặt → Mở thư mục dữ liệu**; Linux: `/var/lib/boom-server`). Nút **Đổi Token** để đăng nhập lại bằng token khác.
+Link có chứa mã quản trị (token), ai có link là có toàn quyền trên Server, nên **đừng gửi link cho người khác**. Nếu trang hỏi token, dán mã 64 ký tự trong tệp `admin.token` ở thư mục dữ liệu Server (cửa sổ BoomServer: **Cài đặt → Mở thư mục dữ liệu**; Linux `systemd`: `/var/lib/boom-server`). Nút **Đổi Token** để đăng nhập lại bằng token khác.
 
 Trên thanh trên cùng có ô **Actor** (tên người thao tác, mặc định `owner`) và ô **Lý do (Reason)**. Mọi thao tác thay đổi dữ liệu đều **bắt buộc ghi lý do** và được lưu vào **Nhật ký (Audit Log)**.
 
@@ -101,8 +101,8 @@ Bản đồ và chế độ chơi thì cả hai đều mở đủ: hơn 333 bả
 **Bật / tắt Unlock All cho cả Server:**
 
 - **Đổi trực tiếp không cần khởi động lại Server:** Bấm **Bật / Tắt Unlock All 100%** ở thanh trên cùng của trang Quản trị GM (hoặc **Đổi chế độ Unlock All** ở Tab 3), hoặc gõ `/gm unlockall on` / `/gm unlockall off` trong chat game. Trạng thái được lưu ngay vào cơ sở dữ liệu.
-- **Windows (`BoomServer`):** **Cài đặt** → tích **Mở khóa 100% vật phẩm (Unlock All)**, rồi bấm **Dừng** và **Chạy** lại nếu muốn đổi từ khay ứng dụng.
-- **Linux (`systemd` / CLI / Docker):** chạy `boom-server serve --unlock-all`, hoặc đặt biến môi trường `BOOM_UNLOCK_ALL=1`:
+- **Ứng dụng desktop (`BoomServer` trên Windows & Linux):** **Cài đặt** → tích **Mở khóa 100% vật phẩm (Unlock All)** (tự đồng bộ ngay xuống cơ sở dữ liệu; có thể bấm **Dừng** rồi **Chạy** lại nếu đổi từ lúc tắt).
+- **Linux không màn hình (`systemd` / CLI / Docker):** chạy `boom-server serve --unlock-all`, hoặc đặt biến môi trường `BOOM_UNLOCK_ALL=1`:
 
   ```sh
   echo 'BOOM_UNLOCK_ALL=1' | sudo tee -a /etc/boom-server.env

@@ -10,8 +10,8 @@
 
 모든 BoomServer에는 브라우저로 여는 **GM 관리** 페이지가 들어 있습니다. 서버가 실행 중인 컴퓨터(`127.0.0.1`)에서만 열리므로 외부에서는 접속할 수 없습니다.
 
-- **Windows:** 서버가 실행 중일 때 BoomServer 창의 **GM 관리** 버튼을 누르면 브라우저가 열리고 자동으로 로그인됩니다.
-- **Linux (systemd):** `sudo -u boom-server boom-server admin-url`을 실행하면 `http://127.0.0.1:<port>/admin#token=…` 형식의 링크가 나옵니다. 서버가 VPS에 있다면 내 컴퓨터에서 SSH 터널을 연 뒤 브라우저에서 그 링크를 엽니다.
+- **Windows 및 Linux 데스크톱 (`BoomServer`):** 서버가 실행 중일 때 BoomServer 창의 **GM 관리** 버튼을 누르면 브라우저가 열리고 자동으로 로그인됩니다.
+- **Linux 헤드리스 (`systemd`):** `sudo -u boom-server boom-server admin-url`을 실행하면 `http://127.0.0.1:<port>/admin#token=…` 형식의 링크가 나옵니다. 서버가 VPS에 있다면 내 컴퓨터에서 SSH 터널을 연 뒤 브라우저에서 그 링크를 엽니다.
 
   ```sh
   ssh -L <port>:127.0.0.1:<port> operator@example.invalid
@@ -19,7 +19,7 @@
 
 - **Linux (Docker):** `docker compose -f deploy/compose.yaml exec boom /opt/boom/bin/boom-server admin-url`로 링크를 얻습니다.
 
-링크에는 관리자 토큰이 들어 있어서 링크를 가진 사람은 서버 전체 권한을 갖습니다. **절대 다른 사람에게 보내지 마세요.** 페이지가 토큰을 물으면 서버 데이터 폴더(Windows: **설정 → 데이터 폴더 열기**, Linux: `/var/lib/boom-server`)의 `admin.token` 파일에 있는 64자 코드를 붙여 넣습니다. **Đổi Token**(토큰 변경)으로 다른 토큰으로 다시 로그인할 수 있습니다.
+링크에는 관리자 토큰이 들어 있어서 링크를 가진 사람은 서버 전체 권한을 갖습니다. **절대 다른 사람에게 보내지 마세요.** 페이지가 토큰을 물으면 서버 데이터 폴더(BoomServer 창: **설정 → 데이터 폴더 열기**, Linux `systemd`: `/var/lib/boom-server`)의 `admin.token` 파일에 있는 64자 코드를 붙여 넣습니다. **Đổi Token**(토큰 변경)으로 다른 토큰으로 다시 로그인할 수 있습니다.
 
 상단 표시줄에는 **Actor**(작업자 이름, 기본값 `owner`)와 **Lý do (Reason)**(사유) 칸이 있습니다. 데이터를 바꾸는 모든 작업에는 **사유 입력이 필수**이며, **Nhật ký (Audit Log)**(감사 로그)에 기록됩니다.
 
@@ -103,8 +103,8 @@
 **서버 전체에 Unlock All 켜기 / 끄기:**
 
 - **재시작 없이 즉시 전환:** GM 관리 페이지 상단의 **Bật / Tắt Unlock All 100%** 버튼(또는 3번 탭 **Đổi chế độ Unlock All**)을 누르거나 게임 채팅에서 `/gm unlockall on` / `/gm unlockall off`를 입력합니다. 설정은 SQLite에 바로 저장됩니다.
-- **Windows (`BoomServer`):** **설정** → **모든 아이템 100% 해금**을 체크한 뒤 **중지**, **실행**을 다시 누릅니다.
-- **Linux (`systemd` / CLI / Docker):** `boom-server serve --unlock-all`로 실행하거나 `BOOM_UNLOCK_ALL=1` 환경 변수를 설정합니다.
+- **데스크톱 앱 (Windows & Linux `BoomServer`):** **설정** → **모든 아이템 100% 해금**을 체크합니다(데이터베이스에 즉시 동기화됩니다).
+- **Linux 헤드리스 (`systemd` / CLI / Docker):** `boom-server serve --unlock-all`로 실행하거나 `BOOM_UNLOCK_ALL=1` 환경 변수를 설정합니다.
 
   ```sh
   echo 'BOOM_UNLOCK_ALL=1' | sudo tee -a /etc/boom-server.env

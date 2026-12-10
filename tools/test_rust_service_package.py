@@ -309,6 +309,28 @@ class PackageTests(unittest.TestCase):
                     self.assertEqual((row['bytes'], row['sha256']), (readme.stat().st_size, digest(readme)))
                     self.assertIn('BoomServer.exe' if windows else 'docker compose', readme.read_text(encoding='utf-8-sig'))
 
+    def test_full_game_s1_linux_packages_desktop_gui_and_desktop_template_when_present(self):
+        from test_kr_pack_install import fake_recipe
+
+        (self.binaries / 'boom-server').write_bytes((self.binaries / 'kr-service').read_bytes())
+        (self.binaries / 'boom-server-gui').write_bytes((self.binaries / 'kr-service').read_bytes())
+        recipe = fake_recipe(self.root / 'wire')
+        expected = build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
+                         pack_scope='full-game', pack_data=PACK_DATA, self_host=True)
+        manifest = verify(self.out, expected)
+        rows = {row['path']: row for row in manifest['files']}
+        self.assertIn('BoomServer', rows)
+        self.assertEqual(rows['BoomServer']['mode'], 0o500)
+        self.assertIn('BoomServer.desktop.template', rows)
+        self.assertEqual(rows['BoomServer.desktop.template']['mode'], 0o400)
+        self.assertIn('player/admin.vi.md', rows)
+        desktop = (self.out / 'BoomServer.desktop.template').read_text(encoding='utf-8')
+        self.assertIn('Exec="/absolute/path/to/BoomServer"', desktop)
+        self.assertIn('Icon=/absolute/path/to/server-icon.svg', desktop)
+        readme = (self.out / 'README-SERVER.txt').read_text(encoding='utf-8')
+        self.assertIn('./BoomServer', readme)
+        self.assertIn('docker compose', readme)
+
     def test_full_game_s1_prepares_from_repository_pack_data_with_policy_flags(self):
         from kr_pack_export import G1
         from test_kr_pack_install import fake_recipe

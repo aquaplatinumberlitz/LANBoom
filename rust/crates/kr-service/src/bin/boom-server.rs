@@ -31,6 +31,29 @@ fn main() -> std::io::Result<()> {
     let state =
         PathBuf::from(std::env::var_os("BOOM_STATE").unwrap_or("/var/lib/boom-server".into()));
     match args.as_slice() {
+        [command] if !cli_unlock_all && command == "gui" => {
+            let exe = std::env::current_exe()?;
+            let bin_dir = exe.parent().ok_or_else(|| {
+                io::Error::other("boom-server must be inside the bundle's bin/ folder")
+            })?;
+            let root = bin_dir.parent().ok_or_else(|| {
+                io::Error::other("boom-server must be inside the bundle's bin/ folder")
+            })?;
+            let gui = [root.join("BoomServer"), bin_dir.join("boom-server-gui")]
+                .into_iter()
+                .find(|candidate| candidate.is_file())
+                .ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::NotFound,
+                        "BoomServer desktop GUI binary is not installed in this bundle",
+                    )
+                })?;
+            let status = std::process::Command::new(&gui).status()?;
+            if !status.success() {
+                std::process::exit(status.code().unwrap_or(1));
+            }
+            Ok(())
+        }
         [command] if !cli_unlock_all && command == "invite" => {
             println!("{}", self_host::invite(&state)?);
             Ok(())
@@ -133,7 +156,7 @@ fn main() -> std::io::Result<()> {
             })
         }
         _ => Err(io::Error::other(
-            "usage: boom-server [serve|invite|short-invite|backup|admin-url] [--unlock-all]",
+            "usage: boom-server [serve|gui|invite|short-invite|backup|admin-url] [--unlock-all]",
         )),
     }
 }

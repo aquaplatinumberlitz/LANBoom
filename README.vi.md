@@ -51,7 +51,7 @@
 | ✅ | **Phòng riêng nối máy trực tiếp *(Mới)*** | Tạo phòng ngay trên máy cá nhân, vào bằng mã phòng ngắn `PR-…`, mã `LAN-…` (mạng LAN hoặc Radmin / Tailscale / ZeroTier, không cần Internet), link `lanboom://join/…` hoặc tự quét mạng LAN; **Dán & Vào ngay** tự lấy mã ra kể cả khi nằm trong tin nhắn chat. Không cần tài khoản, **mở khóa 100%** Siêu thị & đồ trang trí, hỗ trợ 2 người chung 1 máy |
 | ✅ | **Bot AI thông minh Offline *(Mới)*** | **4** mức độ khó (Tập sự → Cao thủ) biết né bom dây chuyền, phá thùng nhặt đồ, cứu đồng đội và đạp bóng địch. Mặc định tắt (`0` Bot) ở bàn bạn bè; bật/tắt 3 tầng trên Launcher, lệnh `!bot` + Đuổi chuột phải hoặc cấu hình Server |
 | ✅ | **Đấu hạng & Giải đấu Offline/Online** | **Bắt đầu nhanh**, Đấu hạng **Cao thủ Boom (CA Jjang)**, **Weekly Ladder** lưu ELO/bậc hạng thật và **Giải đấu chia nhánh 8 đội** — ưu tiên ghép người thật, tùy chọn tự bù Bot theo bậc hạng khi chơi một mình hoặc ít người |
-| ✅ | **Tự dựng & Quản trị Server *(Mới)*** | **BoomServer** cho Windows & Linux (Docker/systemd), chịu tải **50 người, 8 phòng** đồng thời; khay hệ thống, sao lưu/khôi phục 1 chạm, mã mời ngắn `SV-…` (Internet + LAN offline), Web Admin / lệnh GM và nhật ký kiểm toán |
+| ✅ | **Tự dựng & Quản trị Server *(Mới)*** | **BoomServer** có cửa sổ GUI desktop cho cả Windows & Linux kèm bản không màn hình (Docker/systemd), chịu tải **50 người, 8 phòng** đồng thời; sao lưu/khôi phục 1 chạm, mã mời ngắn `SV-…` (Internet + LAN offline), Web Admin / lệnh GM và nhật ký kiểm toán |
 | ✅ | **Kho 333 bản đồ & Trận thường** | Mở sẵn **333** bản đồ có minimap trong phòng chờ, gồm trọn bộ **214** map trận thường (băng chuyền, đường ray mỏ, map kịch bản động và đại chiến 19×17) |
 | ✅ | **31 Nhân vật, Item & Phương tiện** | **31** nhân vật chuẩn chỉ số gốc; đủ bộ item kinh điển (Kim, Khiên, Cảm Biến, Giày, Găng, Bom điều khiển, Mũi khoan, Phi tiêu…); **5** xe cưỡi và **22** loại tàu |
 | ✅ | **18 Chế độ đặc biệt & PvE đánh Trùm** | **18** chế độ trên **122** map (Tô màu, Bóng chày, Zombie, Đua kart, Siêu chiến binh, Popcade, Bắt thủ lĩnh…), biến thể Ném tuyết / Hồi sinh / Nhím, Săn quái & Boss hợp sức hoặc solo, và kênh **Tìm điểm khác** |
@@ -88,12 +88,12 @@ Xem chi tiết cách chơi và hướng dẫn *Tự dựng Server* trên Windows
 
 ## Quản trị Server
 
-Chủ **BoomServer** quản lý Server qua trang **Quản trị GM** (7 tab) trên trình duyệt (Windows: nút **Quản trị GM** trên cửa sổ BoomServer; Linux: `boom-server admin-url`) hoặc gõ lệnh `/gm` ngay trong chat game:
+Chủ **BoomServer** quản lý Server qua trang **Quản trị GM** (7 tab) trên trình duyệt (bấm nút **Quản trị GM** ngay trên cửa sổ BoomServer Windows/Linux, hoặc chạy `boom-server admin-url` trên VPS) hoặc gõ lệnh `/gm` ngay trong chat game:
 
 - **Tặng quà:** Vàng (Lucci), XU và mọi vật phẩm, nhân vật, Pet, trang phục cho từng người chơi.
 - **Voucher:** tạo mã Gift Coupon riêng (Vàng, XU, vật phẩm, giới hạn lượt dùng, sinh mã ngẫu nhiên); người chơi nhập ở nút **NHẬP EVENT COUPON** trong Siêu thị.
 - **Giá Shop & Khuyến mãi (LiveOps):** chỉnh giá bán và đổi tiền tệ **Vàng ↔ Xu** cho 8.165 món Siêu thị, lên lịch giảm giá `%` theo khung giờ và đưa món lên kệ Flash Sale **Cửa Hàng Thời Gian** mà không cần cập nhật client.
-- **Unlock All:** bật/tắt trực tiếp trên Web Admin hoặc `/gm unlockall on|off` (hoặc tích **Cài đặt → Mở khóa 100% vật phẩm (Unlock All)** trên Windows / `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` trên Linux) để cả Server mở 100% đồ như Phòng riêng, vẫn lưu cấp độ và kết quả.
+- **Unlock All:** bật/tắt trực tiếp trên Web Admin hoặc `/gm unlockall on|off` (hoặc tích **Cài đặt → Mở khóa 100% vật phẩm (Unlock All)** trên cửa sổ BoomServer Windows/Linux, hoặc `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` trên VPS) để cả Server mở 100% đồ như Phòng riêng, vẫn lưu cấp độ và kết quả.
 - **Kiểm duyệt:** cấp quyền GM, khóa tài khoản, kick, cấm chat, quản lý Bang; mọi thao tác đều được ghi nhật ký.
 
 👉 Xem đầy đủ: [Hướng dẫn quản trị BoomServer](docs/player/admin.vi.md)
