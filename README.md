@@ -20,7 +20,7 @@
 - **🔓 100% Unlocked — No Cash Shop, No Top-Ups, No Pay-to-Win:** Completely free forever. No real-money currency, no stat-boosting VIP passes, no predatory gacha. In **Private rooms**, every character, costume, mount, pet and the entire **in-game Shop** are **100% unlocked for free** from match one — skill alone decides who wins.
 - **🖥️ Host Your Own Persistent Server (BoomServer) Like the Official Game:** Want a full persistent world for your friend group, club or community? **BoomServer** lets anyone run an authentic server on a PC or VPS (Windows / Linux / Docker) with accounts, saved levels / EXP / Lucci, Web Rankings & Web Shop, Guilds, Couples and built-in GM tools — with full owner control over whether items start unlocked or are earned through play. Players join with one short `SV-XXXX-XXXX-XXXX` invite code that works over the Internet and on an offline LAN.
 - **🛡️ No One Can Ever Shut Down Your Game a Second Time:** The game client, P2P room host and dedicated server binary all live on your own hardware. No publisher can pull the plug — as long as your PC runs, the game lives on.
-- **🌏 Hand-Crafted Multilingual Localization & Clean Setup:** Over **33,000 text strings** and **1,400+ UI sprites** manually translated and redrawn in **English** and **Tiếng Việt** alongside original **한국어** (with full Vietnamese accented chat). Includes a non-admin Windows GUI installer and a portable Linux bundle with Wine built in.
+- **🌏 High-Quality Multilingual Localization & Clean Setup:** Over **33,000 text strings** and **1,400+ UI sprites** localized, redrawn and pixel-fitted into **English** and **Tiếng Việt** alongside original **한국어** (with full Vietnamese accented chat) with the help of frontier AI models such as **Gemini 4 Carbon** and **Claude Fable 5.2**. Includes a non-admin Windows GUI installer and a portable Linux bundle with Wine built in.
 
 ## Screenshots
 
@@ -73,7 +73,7 @@
 
 ## Get Started in 1 Minute
 
-1. **Download** your package from [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases): **LANBoom-Windows-Setup.zip** for Windows, **LANBoom-Linux.tar.gz** for Linux (Wine included), or **BoomServer-Linux.tar.gz** to host a dedicated server on Linux/VPS.
+1. **Download** your package from [GitHub Releases](https://github.com/aquaplatinumberlitz/LANBoom/releases): **LANBoom-Windows-Setup.zip** for Windows, **LANBoom-Linux.tar.gz** for Linux (Wine included), or **BoomServer-Linux.tar.gz** to host a dedicated server on Linux/VPS.
 2. **Extract and launch:** On Windows, run `LANBoom-Setup.exe` (no admin rights required; tick **BoomServer** if you also want to host your own server). On Linux, launch `LANBoom` directly. Choose your language in the installer or Launcher.
 3. **Jump in:**
    - **Offline / Private Room with friends:** Enter a nickname, choose your **AI Bots** preference, click **Host room** and share the short `PR-XXXX-XXXX` code (or `LAN-XXXX-XXXX-XXXX` to play over LAN / VPN without Internet) — friends just copy it and click **Paste & Join**.
@@ -108,6 +108,6 @@ Full walkthroughs and *Host your own server* setup for Windows, Linux and Docker
 ## Community
 
 - 💬 Discord: [Join the LANBoom Discord](https://discord.gg/ag2eEsryNe)
-- 📦 Downloads: [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases)
-- 🐛 Bug reports & ideas: [GitHub Issues](https://github.com/aquaplatinumberlitz/boom-kr-server/issues)
+- 📦 Downloads: [GitHub Releases](https://github.com/aquaplatinumberlitz/LANBoom/releases)
+- 🐛 Bug reports & ideas: [GitHub Issues](https://github.com/aquaplatinumberlitz/LANBoom/issues)
 - 🛠️ Developers: [Technical documentation](docs/DEVELOPMENT.md)
