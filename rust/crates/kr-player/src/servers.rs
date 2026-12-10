@@ -103,21 +103,45 @@ impl Bridge {
     pub async fn open_with_hint(
         state: &Path,
         invite: &Invite,
-        mut hint: Option<SocketAddr>,
+        hint: Option<SocketAddr>,
     ) -> io::Result<Arc<Self>> {
-        if hint.is_none()
+        let hints: Vec<SocketAddr> = hint.into_iter().collect();
+        Self::open_with_route(state, invite, hints, None).await
+    }
+
+    pub async fn open_with_route(
+        state: &Path,
+        invite: &Invite,
+        mut hints: Vec<SocketAddr>,
+        relay: Option<kr_p2p::RelayUrl>,
+    ) -> io::Result<Arc<Self>> {
+        if hints.is_empty()
             && let Some(sv) = invite.server_short()
             && let Ok(discovery) = kr_p2p::room::Discovery::new()
-            && let Ok(Some((_, lan_hint))) = discovery
-                .find_server(&sv, std::time::Duration::from_millis(800))
+            && let Ok(Some((_, lan_hints))) = discovery
+                .find_server_addrs(&sv, std::time::Duration::from_millis(2500))
                 .await
         {
-            hint = lan_hint;
+            hints = lan_hints;
         }
-        match Self::dial(state, invite, Network::Public, hint).await {
+        match Self::dial(state, invite, Network::Public, &hints, relay.as_ref()).await {
             Ok(bridge) => Ok(bridge),
-            Err(_) if hint.is_some() => Self::dial(state, invite, Network::Local, hint).await,
-            Err(err) => Err(err),
+            Err(err) => {
+                if hints.is_empty()
+                    && let Some(sv) = invite.server_short()
+                    && let Ok(discovery) = kr_p2p::room::Discovery::new()
+                    && let Ok(Some((_, lan_hints))) = discovery
+                        .find_server_addrs(&sv, std::time::Duration::from_millis(2000))
+                        .await
+                {
+                    hints = lan_hints;
+                }
+                if !hints.is_empty() {
+                    Self::dial(state, invite, Network::Local, &hints, None).await
+                } else {
+                    Err(err)
+                }
+            }
         }
     }
 
@@ -125,12 +149,14 @@ impl Bridge {
         state: &Path,
         invite: &Invite,
         network: Network,
-        hint: Option<SocketAddr>,
+        hints: &[SocketAddr],
+        relay: Option<&kr_p2p::RelayUrl>,
     ) -> io::Result<Arc<Self>> {
         let endpoint = network
             .endpoint(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0), None)
             .await?;
-        let session = ClientSession::open(&endpoint, &network, invite, hint).await?;
+        let session =
+            ClientSession::open_with_route(&endpoint, &network, invite, hints, relay).await?;
         let account = session
             .launcher
             .ok_or_else(|| io::Error::other("S1 launcher service unavailable"))?;
@@ -258,13 +284,14 @@ mod tests {
         let hint = host.bound_sockets().into_iter().find(SocketAddr::is_ipv4);
         let path = std::env::temp_dir().join(format!("lanboom-s1-test-{}", std::process::id()));
         fs::create_dir(&path).unwrap();
+        let hints: Vec<SocketAddr> = hint.into_iter().collect();
         assert!(
-            Bridge::dial(&path, &wrong, Network::Local, hint)
+            Bridge::dial(&path, &wrong, Network::Local, &hints, None)
                 .await
                 .is_err()
         );
         assert_eq!(fs::read_dir(&path).unwrap().count(), 0);
-        let bridge = Bridge::dial(&path, &invite, Network::Local, hint)
+        let bridge = Bridge::dial(&path, &invite, Network::Local, &hints, None)
             .await
             .unwrap();
         assert_eq!(fs::read(&bridge.route.account_cert).unwrap(), certificate);

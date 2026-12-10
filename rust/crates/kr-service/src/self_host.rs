@@ -811,8 +811,10 @@ impl Host {
                 .map(|s| (*s).to_owned())
                 .collect();
             let inv = full_invite.clone();
+            let ep = endpoint.clone();
             tokio::spawn(async move {
-                let _ = kr_p2p::directory::publish_server(inv, relays).await;
+                let _ =
+                    kr_p2p::directory::publish_server_with_endpoint(inv, Some(ep), relays).await;
             })
         });
         let mut backups = tokio::task::JoinSet::new();

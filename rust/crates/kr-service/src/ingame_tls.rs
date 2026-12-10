@@ -2911,7 +2911,7 @@ async fn spawn_wda_http_listener(
         english,
     ));
     let empty_pak = Arc::new(crate::f6_live_events::build_empty_wda_pak_bytes());
-    let sem = Arc::new(Semaphore::new(16));
+    let sem = Arc::new(Semaphore::new(32));
     let handle = tokio::spawn(async move {
         loop {
             if *stop.borrow() {
@@ -2987,7 +2987,6 @@ async fn spawn_wda_http_listener(
                         sock.write_all(hdr.as_bytes()).await?;
                         sock.write_all(payload).await?;
                         sock.flush().await?;
-                        tokio::time::sleep(Duration::from_millis(150)).await;
                         sock.shutdown().await
                     })
                     .await;
@@ -3116,6 +3115,7 @@ pub(crate) async fn serve(
             channel_port: two.channel_port,
             database: db_path,
             hub,
+            events: Some(events.clone()),
         })?;
         if manager.bot_mode() != crate::bot_ai::BotMode::Off {
             _bot_watchdog = Some(AbortOnDrop(manager.spawn_watchdog(stop.clone())));
@@ -3685,10 +3685,49 @@ async fn maybe_emit_f4_sys_item_51(
     if !resources.allow_f4_shop_521_746 || *sent {
         return Ok(());
     }
-    let Some(cat) = &resources.shop_ssi1_catalog else {
-        return Ok(());
+    let fallback_packets;
+    let packets: &[Vec<u8>] = match &resources.shop_ssi1_catalog {
+        Some(cat) if !cat.sys_item_51_packets().is_empty() => cat.sys_item_51_packets(),
+        _ => {
+            // Standalone BoomServer (S1) has no local client `fxstock*.ini`,
+            // yet Time Shop (`TLShop` `S->C 612`) needs `CSysItem` metadata for
+            // its 6 built-in fishing rod/bait items to render icons and prices.
+            let default_items = [
+                (151_348u32, &b"Icon/Fishing01_Rod"[..], &b"Basic Rod"[..]),
+                (
+                    151_349u32,
+                    &b"Icon/Fishing02_Rod"[..],
+                    &b"Apprentice Rod"[..],
+                ),
+                (151_350u32, &b"Icon/Fishing01_Bait"[..], &b"Orange Bait"[..]),
+                (151_351u32, &b"Icon/Fishing02_Bait"[..], &b"Shrimp Bait"[..]),
+                (151_352u32, &b"Icon/Fishing03_Bait"[..], &b"Worm Bait"[..]),
+                (151_705u32, &b"Icon/Fishing03_Rod"[..], &b"Pro Rod"[..]),
+            ]
+            .into_iter()
+            .map(
+                |(item_id, icon, name)| kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                    item_id,
+                    item_type: 0x46,
+                    icon: icon.to_vec(),
+                    field_56: 0,
+                    field_68: 0,
+                    field_80: 0,
+                    name: name.to_vec(),
+                    rarity_grade: 0,
+                    field_128: 0,
+                    field_140: 0,
+                },
+            )
+            .collect::<Vec<_>>();
+            fallback_packets =
+                kr_wire::kr00967::f4_shop_mypage::encode_sys_item_catalog_51_packets(
+                    &default_items,
+                    1500,
+                )?;
+            &fallback_packets
+        }
     };
-    let packets = cat.sys_item_51_packets();
     if packets.is_empty() {
         return Ok(());
     }

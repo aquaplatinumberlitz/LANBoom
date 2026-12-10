@@ -114,17 +114,41 @@ fn get(body: &[u8], at: usize, width: Width) -> io::Result<u64> {
 }
 
 /// Extract `(wire_id, channel_claim_6_body)` from `S->C 4` (`auth`), supporting both
-/// empty `id_str` (diagnostic mode) and populated `id_str` (`player_full_game_mode`).
-fn parse_auth_claims(auth: &[u8], expected_name_949x: &[u8]) -> io::Result<(u32, Vec<u8>)> {
+/// legacy diagnostic mode (empty `id_str`, non-zero legacy `echo`) and
+/// `player_full_game_mode` (`id_str` populated + `with_full_game_auth_projection`,
+/// where the `u32` at `sn_at + 49` carries live `guild_key` which is `0` for guildless bots).
+pub(crate) fn parse_auth_claims(
+    auth: &[u8],
+    expected_name_949x: &[u8],
+) -> io::Result<(u32, Vec<u8>)> {
     let len = get(auth, 29, U16)? as usize;
     let raw_name = auth
         .get(31..31 + len)
         .ok_or_else(|| failure("truncated bot account profile"))?;
     let decoded_name = kr_wire::kr00967::decode_bytes(raw_name).map_err(io::Error::other)?;
     let id = get(auth, 25, U32)?;
-    let id_str_len = get(auth, 32 + len, U16)? as usize;
-    let echo = get(auth, 86 + len + id_str_len, U32)?;
-    if decoded_name != expected_name_949x || id == 0 || echo == 0 {
+    let id_at = 32usize
+        .checked_add(len)
+        .ok_or_else(|| failure("bot auth id offset overflow"))?;
+    let id_str_len = get(auth, id_at, U16)? as usize;
+    let s2_at = id_at
+        .checked_add(2)
+        .and_then(|v| v.checked_add(id_str_len))
+        .ok_or_else(|| failure("bot auth s2 offset overflow"))?;
+    let s2_len = get(auth, s2_at, U16)? as usize;
+    let sn_at = s2_at
+        .checked_add(2)
+        .and_then(|v| v.checked_add(s2_len))
+        .and_then(|v| v.checked_add(1))
+        .ok_or_else(|| failure("bot auth sn offset overflow"))?;
+    let has_guild_name = get(auth, sn_at + 39, U8)?;
+    let echo = if has_guild_name != 0 {
+        let guild_name_len = get(auth, sn_at + 40, U16)? as usize;
+        get(auth, sn_at + 42 + guild_name_len + 9, U32)?
+    } else {
+        get(auth, sn_at + 49, U32)?
+    };
+    if decoded_name != expected_name_949x || id == 0 || (id_str_len == 0 && echo == 0) {
         return Err(failure("bot account profile mismatch"));
     }
     let mut body = fields(&[(1, U8), (255, U8), (len as u64, U16)]);
@@ -196,7 +220,7 @@ impl Wire {
             return Ok(None);
         }
         let n = u32::from_le_bytes(self.buf[13..17].try_into().expect("4B len")) as usize;
-        if n > 65_536 {
+        if n > 262_144 {
             return Err(failure("oversize server frame to bot"));
         }
         let total = 38 + n;

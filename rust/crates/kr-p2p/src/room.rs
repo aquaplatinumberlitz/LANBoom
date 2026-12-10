@@ -306,6 +306,21 @@ impl Discovery {
         target: &ServerShortInvite,
         wait: Duration,
     ) -> io::Result<Option<(Invite, Option<SocketAddr>)>> {
+        Ok(self
+            .find_server_addrs(target, wait)
+            .await?
+            .map(|(inv, addrs)| (inv, addrs.into_iter().next())))
+    }
+
+    /// Resolve a `SV-...` server on LAN mDNS, returning ALL discovered IPv4
+    /// addresses (private RFC1918 LAN addresses first, then other non-loopback
+    /// IPv4s, falling back to loopback if present) so multi-NIC Windows PCs
+    /// (WSL/Docker/Hyper-V/Radmin) never get stuck on a dead virtual adapter.
+    pub async fn find_server_addrs(
+        &self,
+        target: &ServerShortInvite,
+        wait: Duration,
+    ) -> io::Result<Option<(Invite, Vec<SocketAddr>)>> {
         let receiver = self.0.browse(SERVER_SERVICE).map_err(io::Error::other)?;
         let mut found = None;
         let _ = tokio::time::timeout(wait, async {
@@ -325,18 +340,36 @@ impl Discovery {
                         continue;
                     };
                     if target.matches(node, &tls_bytes) {
-                        let hint = info
-                            .get_addresses_v4()
-                            .into_iter()
-                            .find(|ip| !ip.is_loopback() && !ip.is_unspecified())
-                            .filter(|_| info.get_port() != 0)
-                            .map(|ip| SocketAddr::from((ip, info.get_port())));
+                        let port = info.get_port();
+                        let mut private_addrs = Vec::new();
+                        let mut other_addrs = Vec::new();
+                        let mut loopback_addrs = Vec::new();
+                        if port != 0 {
+                            for ip in info.get_addresses_v4() {
+                                if ip.is_unspecified() || ip.is_multicast() {
+                                    continue;
+                                }
+                                let addr = SocketAddr::from((ip, port));
+                                if ip.is_private() {
+                                    private_addrs.push(addr);
+                                } else if ip.is_loopback() {
+                                    loopback_addrs.push(addr);
+                                } else {
+                                    other_addrs.push(addr);
+                                }
+                            }
+                        }
+                        private_addrs.extend(other_addrs);
+                        if private_addrs.is_empty() {
+                            private_addrs.extend(loopback_addrs);
+                        }
+                        private_addrs.truncate(16);
                         found = Some((
                             Invite::Server {
                                 node,
                                 tls_sha256: tls_bytes,
                             },
-                            hint,
+                            private_addrs,
                         ));
                         break;
                     }

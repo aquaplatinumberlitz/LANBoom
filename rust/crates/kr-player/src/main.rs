@@ -546,15 +546,20 @@ impl Player {
         let state = config.state.clone();
         Task::perform(
             async move {
-                let (invite, hint) = kr_p2p::directory::resolve_server_any(&input, &relays)
+                let route = kr_p2p::directory::resolve_server_route(&input, &relays)
                     .await
                     .inspect_err(|err| diag::record(&state, "sv_resolve_error", &err.to_string()))
                     .map_err(|_| String::new())?;
-                let id = invite.to_string();
-                let bridge = servers::Bridge::open_with_hint(&config.state, &invite, hint)
-                    .await
-                    .inspect_err(|err| diag::record(&state, "s1_connect_error", &err.to_string()))
-                    .map_err(|_| id.clone())?;
+                let id = route.invite.to_string();
+                let bridge = servers::Bridge::open_with_route(
+                    &config.state,
+                    &route.invite,
+                    route.hints,
+                    route.relay,
+                )
+                .await
+                .inspect_err(|err| diag::record(&state, "s1_connect_error", &err.to_string()))
+                .map_err(|_| id.clone())?;
                 let config = config.with_route(&bridge.route);
                 let status = tokio::task::spawn_blocking(move || probe(&config))
                     .await
