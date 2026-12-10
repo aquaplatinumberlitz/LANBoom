@@ -67,6 +67,7 @@ Playing across networks needs a bundle with a working room directory. If the roo
 
 - Select the right bundled server, check your connection, and press **Retry**. If it still fails, ask the server operator whether the service is running.
 - Start the game through the launcher so the connection is set up correctly.
+- **1080p / 2K / 4K displays:** The game automatically scales cleanly in **4:3** (`1200×900` on 1080p, crisp `1600×1200` 2× on 2K, `2400×1800` 3× on 4K). Change presets in **Settings → Game display size**, **drag any window corner to freely resize in 4:3** (automatically remembered), or press **`Alt+Enter` / `F11`** to toggle **Borderless 4:3 Fullscreen** with pure-black sidebars.
 
 <!-- version -->
 ## Different version or file errors
@@ -91,7 +92,7 @@ BoomServer stores accounts and match results on your computer. Keep it running w
 1. Run **LANBoom-Setup.exe** from **LANBoom-Windows-Setup.zip**, check **Also install BoomServer**, then open **BoomServer** from the desktop, Start menu, or its install folder.
 2. Enter a **Server name** and click **Run**. The message box lists each startup step; wait for the green light and **Running**.
 3. When the server is ready, its short **Server invite** `SV-XXXX-XXXX-XXXX` appears. Click **Copy code** (it changes to **Copied ✓**) and send the code to players; in LANBoom they click **Paste & Join**. The code works over the Internet and on an offline LAN. For isolated networks across different subnets with no Internet, use **Settings → Copy full offline code (S1-…)**; **Show full code (S1-…)** displays it in the window.
-4. Closing the window keeps the server running in the system tray. Click the BoomServer icon to reopen it, or right-click it to **Copy invite** or **Stop & Exit**. Click **Stop** before shutting down. **Back up** saves a database snapshot and shows its file name and time. **Settings** lets you choose the language (Tiếng Việt / English / 한국어), a folder for backup copies, **Open data folder**, and **New invite code** (the old code stops working and current players are disconnected). Errors appear in full in the message box, where you can read or copy them; **Open log** shows the log.
+4. **BoomServer** uses the same modern dark HiDPI window on both Windows and Linux (built-in Tiếng Việt / English / 한국어 switcher, **GM Admin**, **Back up**, **Open log**, and **Settings** with **Unlock All 100% items**, extra backup folder, **Open data folder**, full offline `S1-…` code, and **New invite code**). Click **Stop** before closing the window or shutting down; errors appear in full in the message box where you can copy them.
 
 If Windows Firewall asks to allow direct connections, you can allow them on **Private networks**. BoomServer still runs through the relay if you decline or your router cannot open a port. If players cannot join immediately, wait for **Relay connected** and try again.
 

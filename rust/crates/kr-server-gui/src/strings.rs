@@ -48,9 +48,9 @@ impl Language {
 
 pub const TITLE: Text = ["BoomServer", "BoomServer", "BoomServer"];
 pub const SUBTITLE: Text = [
-    "Quản trị & Tự dựng Server riêng (Linux)",
-    "Self-Hosted Dedicated Server (Linux)",
-    "직접 여는 전용 서버 (Linux)",
+    "Quản trị & Tự dựng Server riêng",
+    "Self-Hosted Dedicated Server",
+    "직접 여는 전용 서버",
 ];
 pub const RUNNING: Text = ["Đang chạy", "Running", "실행 중"];
 pub const STOPPED: Text = ["Đã dừng", "Stopped", "중지됨"];

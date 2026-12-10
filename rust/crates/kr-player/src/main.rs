@@ -82,6 +82,7 @@ fn should_auto_repair(requested_repair: bool, attempted: bool, success: bool) ->
 #[derive(Clone)]
 enum Message {
     Language(Language),
+    DisplayMode(game::DisplayMode),
     DisplayCompat(bool),
     ImeGuard(bool),
     Mode(Mode),
@@ -279,6 +280,8 @@ fn default_friends_name(name: &mut String) {
 
 const ACCOUNT_LOGIN: &str = "account-login";
 const DISPLAY_COMPAT_FILE: &str = "display_compat.json";
+const DISPLAY_MODE_FILE: &str = "display_mode.json";
+const WINDOW_SIZE_SAVE_FILE: &str = "window_size.txt";
 const IME_GUARD_FILE: &str = "ime_guard.json";
 const FRIENDS_BOTS_FILE: &str = "friends-bots.json";
 // 16:9, the aspect of the launcher key art (local/assets/launcher/launch.png).
@@ -393,6 +396,8 @@ impl Player {
             display_compat: read_preference(state, DISPLAY_COMPAT_FILE)
                 .unwrap_or(defaults.display_compat),
             ime_guard: read_preference(state, IME_GUARD_FILE).unwrap_or(defaults.ime_guard),
+            display_mode: read_preference(state, DISPLAY_MODE_FILE)
+                .unwrap_or(defaults.display_mode),
         };
         let mut catalog: Vec<_> = config
             .as_ref()
@@ -732,6 +737,17 @@ impl Player {
                     self.config.as_ref().map(|c| c.state.as_path()),
                     "language.json",
                     language,
+                );
+            }
+            Message::DisplayMode(display_mode) => {
+                self.launch_options.display_mode = display_mode;
+                if let Some(cfg) = &self.config {
+                    let _ = fs::remove_file(cfg.state.join(WINDOW_SIZE_SAVE_FILE));
+                }
+                self.preference_error = !save_preference(
+                    self.config.as_ref().map(|c| c.state.as_path()),
+                    DISPLAY_MODE_FILE,
+                    display_mode,
                 );
             }
             Message::DisplayCompat(enabled) => {

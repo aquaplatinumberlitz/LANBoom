@@ -409,8 +409,594 @@ __attribute__((stdcall)) struct hostent_v4 *hook_gethostbyname(const char *name)
     return res;
 }
 
+/* =========================================================================
+ * LANBoom Display Scaler: Auto HiDPI 4:3 + Free 4:3 Resize + Borderless 4:3
+ * Hooks CRenderD3D9 (vtable 0x17af840) which natively renders 800x600 and
+ * GPU-scales via StretchRect (POINT for integer 2x/3x, LINEAR for 1.5x)
+ * with built-in mouse scaling via CRenderD3D9::GetScaleFactor().
+ * ========================================================================= */
+typedef struct { long left, top, right, bottom; } rect_t;
+typedef struct { long x, y; } point_t;
+typedef struct { void *hwnd, *hwndInsertAfter; int x, y, cx, cy; unsigned flags; } windowpos_t;
+typedef struct { point_t reserved, max_size, max_pos, min_track, max_track; } minmaxinfo_t;
+typedef struct {
+    unsigned cbSize, style;
+    void *lpfnWndProc;
+    int cbClsExtra, cbWndExtra;
+    void *hInstance, *hIcon, *hCursor, *hbrBackground;
+    const char *lpszMenuName, *lpszClassName;
+    void *hIconSm;
+} wndclassexa_t;
+
+typedef int(__attribute__((thiscall)) * d3d9_init_t)(void *, void *, int, int, int, int, int);
+typedef u8(__attribute__((thiscall)) * d3d9_validate_t)(void *, const int *);
+typedef u8(__attribute__((thiscall)) * d3d9_changesize_t)(void *, const int *, int);
+typedef long(__attribute__((stdcall)) * disp_wndproc_t)(void *, unsigned, unsigned, long);
+
+typedef int(__attribute__((stdcall)) * vprotect_t)(void *, unsigned, unsigned, unsigned *);
+typedef unsigned(__attribute__((stdcall)) * getenv_t)(const char *, char *, unsigned);
+typedef void *(__attribute__((stdcall)) * createfilea_t)(const char *, unsigned, unsigned, void *, unsigned, unsigned, void *);
+typedef int(__attribute__((stdcall)) * readfile_t)(void *, void *, unsigned, unsigned *, void *);
+typedef int(__attribute__((stdcall)) * writefile_t)(void *, const void *, unsigned, unsigned *, void *);
+typedef int(__attribute__((stdcall)) * closehandle_t)(void *);
+
+typedef int(__attribute__((stdcall)) * getsysmetrics_t)(int);
+typedef int(__attribute__((stdcall)) * spi_t)(unsigned, unsigned, void *, unsigned);
+typedef long(__attribute__((stdcall)) * getwlong_t)(void *, int);
+typedef long(__attribute__((stdcall)) * setwlong_t)(void *, int, long);
+typedef long(__attribute__((stdcall)) * callwndproc_t)(disp_wndproc_t, void *, unsigned, unsigned, long);
+typedef int(__attribute__((stdcall)) * adjrect_t)(rect_t *, unsigned, int);
+typedef int(__attribute__((stdcall)) * setwinpos_t)(void *, void *, int, int, int, int, unsigned);
+typedef int(__attribute__((stdcall)) * getrect_t)(void *, rect_t *);
+typedef void *(__attribute__((stdcall)) * createwina_t)(unsigned, const char *, const char *, unsigned, int, int, int, int, void *, void *, void *, void *);
+typedef int(__attribute__((stdcall)) * destroywin_t)(void *);
+typedef int(__attribute__((stdcall)) * showwin_t)(void *, int);
+typedef int(__attribute__((stdcall)) * setfg_t)(void *);
+typedef int(__attribute__((stdcall)) * isiconic_t)(void *);
+typedef unsigned short(__attribute__((stdcall)) * regclsa_t)(const wndclassexa_t *);
+typedef long(__attribute__((stdcall)) * defwndproc_t)(void *, unsigned, unsigned, long);
+typedef void *(__attribute__((stdcall)) * getstockobj_t)(int);
+
+static d3d9_init_t orig_d3d9_init;
+static d3d9_validate_t orig_d3d9_validate;
+static d3d9_changesize_t orig_d3d9_changesize;
+
+static getenv_t d_getenv;
+static createfilea_t d_createfile;
+static readfile_t d_readfile;
+static writefile_t d_writefile;
+static closehandle_t d_closehandle;
+static getsysmetrics_t d_getmetrics;
+static spi_t d_spi;
+static getwlong_t d_getwlong;
+static setwlong_t d_setwlong;
+static callwndproc_t d_callwndproc;
+static adjrect_t d_adjrect;
+static setwinpos_t d_setwinpos;
+static getrect_t d_getwinrect;
+static getrect_t d_getclientrect;
+static createwina_t d_createwin;
+static destroywin_t d_destroywin;
+static showwin_t d_showwin;
+static setfg_t d_setfg;
+static isiconic_t d_isiconic;
+static regclsa_t d_regcls;
+static defwndproc_t d_defwndproc;
+static getstockobj_t d_getstockobj;
+
+static void *g_d3d9_renderer;
+static void *g_game_hwnd;
+static void *g_matte_hwnd;
+static disp_wndproc_t g_orig_game_wndproc;
+static int g_disp_w = 800;
+static int g_disp_h = 600;
+static int g_disp_win_w = 800;
+static int g_disp_win_h = 600;
+static int g_disp_borderless;
+static int g_disp_in_resize;
+static int g_user_sizing;
+static int g_matte_class_ok;
+static char g_disp_save_path[512];
+
+static int parse_wxh(const char *s, int *out_w, int *out_h) {
+    int w = 0, h = 0, i = 0;
+    if (!s) return 0;
+    while (s[i] == ' ' || s[i] == '\t') i++;
+    if (s[i] < '0' || s[i] > '9') return 0;
+    while (s[i] >= '0' && s[i] <= '9') {
+        w = w * 10 + (s[i] - '0');
+        if (w > 7680) return 0;
+        i++;
+    }
+    if (s[i] != 'x' && s[i] != 'X') return 0;
+    i++;
+    if (s[i] < '0' || s[i] > '9') return 0;
+    while (s[i] >= '0' && s[i] <= '9') {
+        h = h * 10 + (s[i] - '0');
+        if (h > 4320) return 0;
+        i++;
+    }
+    if (w < 800 || h < 600) return 0;
+    *out_w = w;
+    *out_h = h;
+    return 1;
+}
+
+static void get_work_area(rect_t *wa) {
+    if (d_spi && d_spi(0x30 /*SPI_GETWORKAREA*/, 0, wa, 0) &&
+        wa->right > wa->left && wa->bottom > wa->top) {
+        return;
+    }
+    wa->left = 0;
+    wa->top = 0;
+    wa->right = d_getmetrics ? d_getmetrics(0) : 1024;
+    wa->bottom = d_getmetrics ? d_getmetrics(1) : 768;
+    if (wa->right < 800) wa->right = 800;
+    if (wa->bottom < 600) wa->bottom = 600;
+}
+
+static void get_monitor_size(int *mw, int *mh) {
+    int w = d_getmetrics ? d_getmetrics(0) : 1024;
+    int h = d_getmetrics ? d_getmetrics(1) : 768;
+    if (w < 800) w = 800;
+    if (h < 600) h = 600;
+    *mw = w;
+    *mh = h;
+}
+
+static void clamp_4x3(int in_w, int max_w, int max_h, int *out_w, int *out_h) {
+    int limit_w = max_w;
+    int from_h = (max_h * 4) / 3;
+    if (from_h < limit_w) limit_w = from_h;
+    limit_w &= ~3;
+    if (limit_w < 800) limit_w = 800;
+    int w = (in_w + 2) & ~3;
+    if (w < 800) w = 800;
+    if (w > limit_w) w = limit_w;
+    *out_w = w;
+    *out_h = (w * 3) / 4;
+}
+
+static void compute_borderless_4x3(int *out_w, int *out_h) {
+    int mw, mh;
+    get_monitor_size(&mw, &mh);
+    clamp_4x3(mw, mw, mh, out_w, out_h);
+}
+
+static void compute_auto_window_4x3(int *out_w, int *out_h) {
+    static const int presets[5][2] = {
+        {2400, 1800},
+        {1600, 1200},
+        {1200, 900},
+        {1024, 768},
+        {800, 600},
+    };
+    rect_t wa;
+    get_work_area(&wa);
+    int max_w = (int)(wa.right - wa.left) - 32;
+    int max_h = (int)(wa.bottom - wa.top) - 60;
+    for (int i = 0; i < 5; i++) {
+        if (presets[i][0] <= max_w && presets[i][1] <= max_h) {
+            *out_w = presets[i][0];
+            *out_h = presets[i][1];
+            return;
+        }
+    }
+    *out_w = 800;
+    *out_h = 600;
+}
+
+static void load_saved_size(int *out_w, int *out_h, int *ok) {
+    char buf[64];
+    unsigned rd = 0;
+    *ok = 0;
+    if (!g_disp_save_path[0] || !d_createfile || !d_readfile || !d_closehandle) return;
+    void *f = d_createfile(g_disp_save_path, 0x80000000 /*GENERIC_READ*/, 1 /*FILE_SHARE_READ*/,
+                           0, 3 /*OPEN_EXISTING*/, 0x80, 0);
+    if (!f || f == (void *)-1) return;
+    if (d_readfile(f, buf, sizeof(buf) - 1, &rd, 0) && rd > 0) {
+        buf[rd] = 0;
+        int w = 0, h = 0;
+        if (parse_wxh(buf, &w, &h)) {
+            rect_t wa;
+            get_work_area(&wa);
+            clamp_4x3(w, (int)(wa.right - wa.left) - 24, (int)(wa.bottom - wa.top) - 48, out_w, out_h);
+            *ok = 1;
+        }
+    }
+    d_closehandle(f);
+}
+
+static void save_custom_size(int w, int h) {
+    char buf[32];
+    int pos = 0, tmp[10], n = 0, v;
+    unsigned wr = 0;
+    if (!g_disp_save_path[0] || !d_createfile || !d_writefile || !d_closehandle) return;
+    v = w;
+    do { tmp[n++] = v % 10; v /= 10; } while (v > 0 && n < 10);
+    while (n > 0) buf[pos++] = (char)('0' + tmp[--n]);
+    buf[pos++] = 'x';
+    v = h;
+    do { tmp[n++] = v % 10; v /= 10; } while (v > 0 && n < 10);
+    while (n > 0) buf[pos++] = (char)('0' + tmp[--n]);
+    buf[pos++] = '\n';
+    void *f = d_createfile(g_disp_save_path, 0x40000000 /*GENERIC_WRITE*/, 1,
+                           0, 2 /*CREATE_ALWAYS*/, 0x80, 0);
+    if (!f || f == (void *)-1) return;
+    d_writefile(f, buf, (unsigned)pos, &wr, 0);
+    d_closehandle(f);
+}
+
+static __attribute__((stdcall)) long matte_wndproc(void *hwnd, unsigned msg, unsigned wp, long lp) {
+    if (msg == 0x0201 /*WM_LBUTTONDOWN*/ || msg == 0x0204 /*WM_RBUTTONDOWN*/ ||
+        (msg == 0x0006 /*WM_ACTIVATE*/ && (wp & 0xFFFF) != 0)) {
+        if (g_game_hwnd && d_setfg) d_setfg(g_game_hwnd);
+        return 0;
+    }
+    return d_defwndproc ? d_defwndproc(hwnd, msg, wp, lp) : 0;
+}
+
+static void sync_matte(int show) {
+    if (!g_game_hwnd || !d_setwinpos || !d_showwin) return;
+    if (!show) {
+        if (g_matte_hwnd) d_showwin(g_matte_hwnd, 0 /*SW_HIDE*/);
+        return;
+    }
+    int mw, mh;
+    get_monitor_size(&mw, &mh);
+    if (!g_matte_hwnd && d_createwin && d_regcls) {
+        if (!g_matte_class_ok) {
+            wndclassexa_t wc;
+            u8 *p = (u8 *)&wc;
+            for (unsigned i = 0; i < sizeof(wc); i++) p[i] = 0;
+            wc.cbSize = sizeof(wc);
+            wc.lpfnWndProc = (void *)matte_wndproc;
+            wc.hbrBackground = d_getstockobj ? d_getstockobj(4 /*BLACK_BRUSH*/) : 0;
+            wc.lpszClassName = "LANBoomMatte4x3";
+            d_regcls(&wc);
+            g_matte_class_ok = 1;
+        }
+        g_matte_hwnd = d_createwin(
+            0x00000080 /*WS_EX_TOOLWINDOW*/,
+            "LANBoomMatte4x3", "",
+            0x80000000 /*WS_POPUP*/,
+            0, 0, mw, mh,
+            0, 0, 0, 0);
+    }
+    if (g_matte_hwnd) {
+        if (d_isiconic && d_isiconic(g_game_hwnd)) {
+            d_showwin(g_matte_hwnd, 0 /*SW_HIDE*/);
+        } else {
+            /* Show matte first, then explicitly place game HWND strictly ABOVE it. */
+            d_setwinpos(g_matte_hwnd, (void *)0 /*HWND_TOP*/, 0, 0, mw, mh,
+                        0x0010 /*SWP_NOACTIVATE*/ | 0x0040 /*SWP_SHOWWINDOW*/);
+            d_setwinpos(g_game_hwnd, (void *)0 /*HWND_TOP*/, 0, 0, 0, 0,
+                        0x0001 /*SWP_NOSIZE*/ | 0x0002 /*SWP_NOMOVE*/ | 0x0040 /*SWP_SHOWWINDOW*/);
+            if (d_setfg) d_setfg(g_game_hwnd);
+        }
+    }
+}
+
+static void apply_window_chrome(void *hwnd, int preserve_pos) {
+    if (!hwnd || !d_getwlong || !d_setwlong || !d_setwinpos || !d_adjrect) return;
+    if (g_disp_borderless) {
+        int mw, mh;
+        get_monitor_size(&mw, &mh);
+        int x = (mw - g_disp_w) / 2;
+        int y = (mh - g_disp_h) / 2;
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        long style = d_getwlong(hwnd, -16 /*GWL_STYLE*/);
+        style &= ~(long)0x00CF0000; /* strip WS_CAPTION|WS_THICKFRAME|WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU */
+        style |= (long)0x96000000;  /* WS_POPUP|WS_VISIBLE|WS_CLIPSIBLINGS|WS_CLIPCHILDREN */
+        d_setwlong(hwnd, -16, style);
+        /* Show matte BEFORE raising game HWND to HWND_TOP so game is guaranteed on top on Windows & Wine/X11. */
+        sync_matte(1);
+        d_setwinpos(hwnd, (void *)0 /*HWND_TOP*/, x, y, g_disp_w, g_disp_h,
+                    0x0020 /*SWP_FRAMECHANGED*/ | 0x0040 /*SWP_SHOWWINDOW*/);
+        if (d_setfg) d_setfg(hwnd);
+    } else {
+        sync_matte(0);
+        rect_t old_wr;
+        int have_old = preserve_pos && d_getwinrect && d_getwinrect(hwnd, &old_wr);
+        long style = d_getwlong(hwnd, -16);
+        style &= ~(long)0x80000000; /* strip WS_POPUP */
+        style |= (long)0x10CF0000;  /* WS_VISIBLE|WS_CAPTION|WS_SYSMENU|WS_THICKFRAME|WS_MINIMIZEBOX|WS_MAXIMIZEBOX */
+        d_setwlong(hwnd, -16, style);
+        rect_t rc = {0, 0, g_disp_w, g_disp_h};
+        d_adjrect(&rc, (unsigned)style, 0);
+        int ow = (int)(rc.right - rc.left);
+        int oh = (int)(rc.bottom - rc.top);
+        int x, y;
+        if (have_old) {
+            x = (int)old_wr.left;
+            y = (int)old_wr.top;
+        } else {
+            rect_t wa;
+            get_work_area(&wa);
+            x = (int)wa.left + ((int)(wa.right - wa.left) - ow) / 2;
+            y = (int)wa.top + ((int)(wa.bottom - wa.top) - oh) / 2;
+            if (x < (int)wa.left) x = (int)wa.left;
+            if (y < (int)wa.top) y = (int)wa.top;
+        }
+        d_setwinpos(hwnd, (void *)-2 /*HWND_NOTOPMOST*/, x, y, ow, oh,
+                    0x0020 /*SWP_FRAMECHANGED*/ | 0x0040 /*SWP_SHOWWINDOW*/);
+    }
+}
+
+static void apply_live_resize(int nw, int nh, int want_borderless, int preserve_pos, int save_pref) {
+    if (!g_d3d9_renderer || !g_game_hwnd || !orig_d3d9_changesize || g_disp_in_resize) return;
+    g_disp_in_resize = 1;
+    int prev_w = g_disp_w, prev_h = g_disp_h, prev_bl = g_disp_borderless;
+    if (want_borderless) {
+        if (!g_disp_borderless) {
+            g_disp_win_w = g_disp_w;
+            g_disp_win_h = g_disp_h;
+        }
+        compute_borderless_4x3(&nw, &nh);
+    } else {
+        rect_t wa;
+        get_work_area(&wa);
+        clamp_4x3(nw, (int)(wa.right - wa.left) - 16, (int)(wa.bottom - wa.top) - 40, &nw, &nh);
+    }
+    /* Resize/restyle HWND BEFORE D3D9 Reset so swapchain matches client rect immediately. */
+    g_disp_w = nw;
+    g_disp_h = nh;
+    g_disp_borderless = want_borderless;
+    apply_window_chrome(g_game_hwnd, preserve_pos);
+    int sz[2] = {nw, nh};
+    u8 ok = orig_d3d9_changesize(g_d3d9_renderer, sz, 0);
+    if (ok) {
+        if (!want_borderless) {
+            g_disp_win_w = nw;
+            g_disp_win_h = nh;
+            if (save_pref) save_custom_size(nw, nh);
+        }
+        apply_window_chrome(g_game_hwnd, preserve_pos);
+    } else {
+        g_disp_w = prev_w;
+        g_disp_h = prev_h;
+        g_disp_borderless = prev_bl;
+        apply_window_chrome(g_game_hwnd, preserve_pos);
+    }
+    g_disp_in_resize = 0;
+}
+
+static __attribute__((stdcall)) long hook_game_wndproc(void *hwnd, unsigned msg, unsigned wp, long lp) {
+    if (msg == 0x0024 /*WM_GETMINMAXINFO*/ && lp && d_getwlong && d_adjrect) {
+        minmaxinfo_t *mmi = (minmaxinfo_t *)lp;
+        long style = d_getwlong(hwnd, -16);
+        rect_t rc = {0, 0, 800, 600};
+        if (!g_disp_borderless) d_adjrect(&rc, (unsigned)style, 0);
+        mmi->min_track.x = rc.right - rc.left;
+        mmi->min_track.y = rc.bottom - rc.top;
+        int mw, mh;
+        get_monitor_size(&mw, &mh);
+        mmi->max_track.x = mw + 64;
+        mmi->max_track.y = mh + 64;
+        return 0;
+    }
+    if (msg == 0x0214 /*WM_SIZING*/ && lp && !g_disp_borderless && d_getwlong && d_adjrect) {
+        rect_t *r = (rect_t *)lp;
+        rect_t nc = {0, 0, 0, 0};
+        d_adjrect(&nc, (unsigned)d_getwlong(hwnd, -16), 0);
+        int nc_w = (int)(nc.right - nc.left);
+        int nc_h = (int)(nc.bottom - nc.top);
+        rect_t wa;
+        get_work_area(&wa);
+        int raw_cw = (int)(r->right - r->left) - nc_w;
+        int raw_ch = (int)(r->bottom - r->top) - nc_h;
+        int target_cw = (wp == 3 /*WMSZ_TOP*/ || wp == 6 /*WMSZ_BOTTOM*/) ? (raw_ch * 4) / 3 : raw_cw;
+        int cw, ch;
+        clamp_4x3(target_cw, (int)(wa.right - wa.left) - nc_w, (int)(wa.bottom - wa.top) - nc_h, &cw, &ch);
+        int ow = cw + nc_w;
+        int oh = ch + nc_h;
+        if (wp == 1 /*LEFT*/ || wp == 4 /*TOPLEFT*/ || wp == 7 /*BOTTOMLEFT*/) {
+            r->left = r->right - ow;
+        } else {
+            r->right = r->left + ow;
+        }
+        if (wp == 3 /*TOP*/ || wp == 4 /*TOPLEFT*/ || wp == 5 /*TOPRIGHT*/) {
+            r->top = r->bottom - oh;
+        } else {
+            r->bottom = r->top + oh;
+        }
+        return 1;
+    }
+    if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/ && lp) {
+        windowpos_t *wpos = (windowpos_t *)lp;
+        if (!g_disp_in_resize && !g_user_sizing && !(wpos->flags & 0x0001 /*SWP_NOSIZE*/) &&
+            g_disp_w >= 800 && g_disp_h >= 600 && d_getwlong && d_adjrect) {
+            int ow = g_disp_w, oh = g_disp_h;
+            if (!g_disp_borderless) {
+                rect_t rc = {0, 0, g_disp_w, g_disp_h};
+                d_adjrect(&rc, (unsigned)d_getwlong(hwnd, -16), 0);
+                ow = (int)(rc.right - rc.left);
+                oh = (int)(rc.bottom - rc.top);
+            }
+            wpos->cx = ow;
+            wpos->cy = oh;
+        }
+        /* Do NOT forward WM_WINDOWPOSCHANGING to CA.exe's original WndProc, which clamps size to 800x600. */
+        return 0;
+    }
+    if (msg == 0x0231 /*WM_ENTERSIZEMOVE*/) {
+        g_user_sizing = 1;
+    }
+    if (msg == 0x0232 /*WM_EXITSIZEMOVE*/) {
+        g_user_sizing = 0;
+        if (!g_disp_borderless && !g_disp_in_resize && d_getclientrect) {
+            rect_t cr;
+            if (d_getclientrect(hwnd, &cr)) {
+                int cw, ch;
+                rect_t wa;
+                get_work_area(&wa);
+                clamp_4x3((int)(cr.right - cr.left),
+                          (int)(wa.right - wa.left) - 16,
+                          (int)(wa.bottom - wa.top) - 40, &cw, &ch);
+                if (cw != g_disp_w || ch != g_disp_h) {
+                    apply_live_resize(cw, ch, 0, 1, 1);
+                }
+            }
+        }
+    }
+    if (msg == 0x0112 /*WM_SYSCOMMAND*/ && (wp & 0xFFF0) == 0xF030 /*SC_MAXIMIZE*/) {
+        /* Maximize button toggles crisp Borderless 4:3 Fullscreen instead of stretched 16:9. */
+        if (g_disp_borderless) {
+            apply_live_resize(g_disp_win_w, g_disp_win_h, 0, 0, 0);
+        } else {
+            apply_live_resize(0, 0, 1, 0, 0);
+        }
+        return 0;
+    }
+    if ((msg == 0x0104 /*WM_SYSKEYDOWN*/ && wp == 0x0D /*VK_RETURN*/ && (lp & 0x40000000) == 0) ||
+        (msg == 0x0100 /*WM_KEYDOWN*/ && wp == 0x7A /*VK_F11*/ && (lp & 0x40000000) == 0)) {
+        if (g_disp_borderless) {
+            apply_live_resize(g_disp_win_w, g_disp_win_h, 0, 0, 0);
+        } else {
+            apply_live_resize(0, 0, 1, 0, 0);
+        }
+        return 0;
+    }
+    if (msg == 0x0006 /*WM_ACTIVATE*/ || msg == 0x0005 /*WM_SIZE*/) {
+        if (g_disp_borderless && !g_disp_in_resize) {
+            sync_matte(1);
+        }
+    }
+    if (msg == 0x0002 /*WM_DESTROY*/ && g_matte_hwnd && d_destroywin) {
+        d_destroywin(g_matte_hwnd);
+        g_matte_hwnd = 0;
+    }
+    return d_callwndproc && g_orig_game_wndproc
+               ? d_callwndproc(g_orig_game_wndproc, hwnd, msg, wp, lp)
+               : 0;
+}
+
+static __attribute__((thiscall)) u8 hook_d3d9_validate(void *self, const int *sz) {
+    if (sz && sz[0] >= 800 && sz[0] <= 3840 && sz[1] >= 600 && sz[1] <= 2880) {
+        return 1;
+    }
+    return orig_d3d9_validate ? orig_d3d9_validate(self, sz) : 0;
+}
+
+static __attribute__((thiscall)) u8 hook_d3d9_changesize(void *self, const int *sz, int is_fs) {
+    if (g_disp_in_resize || !orig_d3d9_changesize) {
+        return orig_d3d9_changesize ? orig_d3d9_changesize(self, sz, is_fs) : 0;
+    }
+    if (is_fs) {
+        apply_live_resize(0, 0, 1, 0, 0);
+        return 1;
+    }
+    int nw = sz ? sz[0] : g_disp_win_w;
+    int nh = sz ? sz[1] : g_disp_win_h;
+    if (nw == 800 && nh == 600 && g_disp_win_w > 800) {
+        nw = g_disp_win_w;
+        nh = g_disp_win_h;
+    }
+    apply_live_resize(nw, nh, 0, 0, 0);
+    return 1;
+}
+
+static __attribute__((thiscall)) int hook_d3d9_init(void *self, void *hwnd_wrap, int w, int h, int bpp, int is_fs, int arg6) {
+    char mode[64];
+    int tw = w, th = h, want_borderless = 0;
+    g_d3d9_renderer = self;
+    mode[0] = 0;
+    g_disp_save_path[0] = 0;
+    if (d_getenv) {
+        d_getenv("LANBOOM_DISPLAY", mode, sizeof(mode));
+        d_getenv("LANBOOM_DISPLAY_SAVE", g_disp_save_path, sizeof(g_disp_save_path));
+    }
+    compute_auto_window_4x3(&g_disp_win_w, &g_disp_win_h);
+    if (eq_ascii_ci(mode, "borderless") || is_fs) {
+        want_borderless = 1;
+        compute_borderless_4x3(&tw, &th);
+    } else if (mode[0] && !eq_ascii_ci(mode, "auto")) {
+        int pw = 0, ph = 0;
+        if (parse_wxh(mode, &pw, &ph)) {
+            rect_t wa;
+            get_work_area(&wa);
+            clamp_4x3(pw, (int)(wa.right - wa.left) - 16, (int)(wa.bottom - wa.top) - 40, &tw, &th);
+            g_disp_win_w = tw;
+            g_disp_win_h = th;
+        } else {
+            tw = g_disp_win_w;
+            th = g_disp_win_h;
+        }
+    } else {
+        int saved_ok = 0;
+        load_saved_size(&tw, &th, &saved_ok);
+        if (saved_ok) {
+            g_disp_win_w = tw;
+            g_disp_win_h = th;
+        } else {
+            tw = g_disp_win_w;
+            th = g_disp_win_h;
+        }
+    }
+    g_disp_in_resize = 1;
+    int r = orig_d3d9_init(self, hwnd_wrap, tw, th, bpp, 0, arg6);
+    if (r >= 0) {
+        g_game_hwnd = *(void **)((char *)self + 0x10);
+        g_disp_w = tw;
+        g_disp_h = th;
+        g_disp_borderless = want_borderless;
+        if (g_game_hwnd && d_setwlong && !g_orig_game_wndproc) {
+            g_orig_game_wndproc = (disp_wndproc_t)d_setwlong(g_game_hwnd, -4 /*GWL_WNDPROC*/, (long)hook_game_wndproc);
+        }
+        apply_window_chrome(g_game_hwnd, 0);
+    }
+    g_disp_in_resize = 0;
+    return r;
+}
+
+static void init_display_scaler(void *k32, void *user32, gpa_t gpa, gmh_t gmh) {
+    vprotect_t vp;
+    void *gdi32;
+    unsigned old_prot = 0;
+    if (!k32 || !user32 || !gpa || !gmh) return;
+    vp = (vprotect_t)gpa(k32, "VirtualProtect");
+    if (!vp) return;
+    d_getenv = (getenv_t)gpa(k32, "GetEnvironmentVariableA");
+    d_createfile = (createfilea_t)gpa(k32, "CreateFileA");
+    d_readfile = (readfile_t)gpa(k32, "ReadFile");
+    d_writefile = (writefile_t)gpa(k32, "WriteFile");
+    d_closehandle = (closehandle_t)gpa(k32, "CloseHandle");
+    d_getmetrics = (getsysmetrics_t)gpa(user32, "GetSystemMetrics");
+    d_spi = (spi_t)gpa(user32, "SystemParametersInfoA");
+    d_getwlong = (getwlong_t)gpa(user32, "GetWindowLongA");
+    d_setwlong = (setwlong_t)gpa(user32, "SetWindowLongA");
+    d_callwndproc = (callwndproc_t)gpa(user32, "CallWindowProcA");
+    d_adjrect = (adjrect_t)gpa(user32, "AdjustWindowRect");
+    d_setwinpos = (setwinpos_t)gpa(user32, "SetWindowPos");
+    d_getwinrect = (getrect_t)gpa(user32, "GetWindowRect");
+    d_getclientrect = (getrect_t)gpa(user32, "GetClientRect");
+    d_createwin = (createwina_t)gpa(user32, "CreateWindowExA");
+    d_destroywin = (destroywin_t)gpa(user32, "DestroyWindow");
+    d_showwin = (showwin_t)gpa(user32, "ShowWindow");
+    d_setfg = (setfg_t)gpa(user32, "SetForegroundWindow");
+    d_isiconic = (isiconic_t)gpa(user32, "IsIconic");
+    d_regcls = (regclsa_t)gpa(user32, "RegisterClassExA");
+    d_defwndproc = (defwndproc_t)gpa(user32, "DefWindowProcA");
+    gdi32 = gmh("gdi32.dll");
+    d_getstockobj = gdi32 ? (getstockobj_t)gpa(gdi32, "GetStockObject") : 0;
+
+    if (vp((void *)VT_D3D9_BASE, 0x120, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+        orig_d3d9_init = (d3d9_init_t) * (void **)VT_D3D9_INIT;
+        orig_d3d9_validate = (d3d9_validate_t) * (void **)VT_D3D9_VALIDATE;
+        orig_d3d9_changesize = (d3d9_changesize_t) * (void **)VT_D3D9_CHANGESIZE;
+        *(void **)VT_D3D9_INIT = (void *)hook_d3d9_init;
+        *(void **)VT_D3D9_VALIDATE = (void *)hook_d3d9_validate;
+        *(void **)VT_D3D9_CHANGESIZE = (void *)hook_d3d9_changesize;
+        vp((void *)VT_D3D9_BASE, 0x120, old_prot, &old_prot);
+    }
+}
+
 void l10n_init(void) {
-    void *user32 = ((gmh_t) * (void **)IAT_GETMODULEHANDLEA)("user32.dll");
+    gmh_t gmh = (gmh_t) * (void **)IAT_GETMODULEHANDLEA;
+    gpa_t gpa = (gpa_t) * (void **)IAT_GETPROCADDRESS;
+    void *k32 = gmh("kernel32.dll");
+    void *user32 = gmh("user32.dll");
     orig_gethostbyname = (gethostbyname_t) * (void **)IAT_GETHOSTBYNAME;
     orig_mb2wc = (mb2wc_t)*SLOT_MB2WC;
     orig_wc2mb = (wc2mb_t)*SLOT_WC2MB;
@@ -422,7 +1008,7 @@ void l10n_init(void) {
     orig_msgboxa = (msgboxa_t) * (void **)IAT_MESSAGEBOXA;
     orig_msgboxw = (msgboxw_t) * (void **)IAT_MESSAGEBOXW;
 #endif
-    peekw = user32 ? (peek_t)((gpa_t) * (void **)IAT_GETPROCADDRESS)(user32, "PeekMessageW") : 0;
+    peekw = user32 ? (peek_t)gpa(user32, "PeekMessageW") : 0;
     *(void **)IAT_GETHOSTBYNAME = (void *)hook_gethostbyname;
     *SLOT_MB2WC = (void *)hook_mb2wc;
     *SLOT_WC2MB = (void *)hook_wc2mb;
@@ -432,6 +1018,7 @@ void l10n_init(void) {
 #ifdef L10N_MSGBOXW
     *(void **)IAT_MESSAGEBOXA = (void *)hook_messageboxa;
 #endif
+    init_display_scaler(k32, user32, gpa, gmh);
     l10n_stats[3] = 0x39343978; /* "x949": dấu đã cài */
 #ifdef L10N_TRACE
     {

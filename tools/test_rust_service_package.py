@@ -331,6 +331,26 @@ class PackageTests(unittest.TestCase):
         self.assertIn('./BoomServer', readme)
         self.assertIn('docker compose', readme)
 
+    def test_full_game_s1_windows_prefers_iced_boom_server_gui_exe_when_present(self):
+        from test_kr_pack_install import fake_recipe
+
+        for name in ('kr-service', 'kr-admin', 'kr-launch-identity', 'boom-server'):
+            (self.binaries / (name + '.exe')).write_bytes(fake_pe())
+        gui_bytes = fake_pe() + b'ICED-GUI-MARKER'
+        (self.binaries / 'boom-server-gui.exe').write_bytes(gui_bytes)
+        python = self.root / 'python.zip'
+        with zipfile.ZipFile(python, 'w') as zipped:
+            zipped.writestr('python.exe', fake_pe())
+        recipe = fake_recipe(self.root / 'wire')
+        with patch.object(builder, 'WINDOWS_PYTHON_SHA256', digest(python)):
+            expected = build(recipe, self.binaries, self.out, 'x86_64-pc-windows-gnu',
+                             pack_scope='full-game', pack_data=PACK_DATA, self_host=True,
+                             windows_python=python)
+        manifest = verify(self.out, expected, check_modes=False)
+        rows = {row['path']: row for row in manifest['files']}
+        self.assertIn('BoomServer.exe', rows)
+        self.assertEqual((self.out / 'BoomServer.exe').read_bytes(), gui_bytes)
+
     def test_full_game_s1_prepares_from_repository_pack_data_with_policy_flags(self):
         from kr_pack_export import G1
         from test_kr_pack_install import fake_recipe

@@ -1,8 +1,9 @@
-//! BoomServer Desktop GUI for Linux (`iced` + `kr_service::self_host`).
-//! Provides full feature parity with Windows `BoomServer.exe`: Run/Stop, Server Name,
-//! short `SV-…` / offline `S1-…` invites, 1-click Copy, GM Web Admin launch, manual
-//! backups, log & data folder access, trilingual VI/EN/KO UI, Unlock All toggle,
-//! and invite rotation with clean shutdown.
+//! Unified BoomServer Desktop GUI for Windows and Linux (`iced` + `kr_service::self_host`).
+//! Provides Run/Stop, Server Name, short `SV-…` / offline `S1-…` invites, 1-click Copy,
+//! GM Web Admin launch, manual backups, log & data folder access, trilingual VI/EN/KO UI,
+//! live Unlock All toggle, Per-Monitor V2 HiDPI crisp rendering, and invite rotation with
+//! clean shutdown.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 #![deny(unsafe_code)]
 
 mod look;
@@ -16,12 +17,13 @@ use iced::{
     window,
 };
 use kr_service::self_host::{self, Action, Phase, Preferences, Settings, Status};
+#[cfg(not(windows))]
+use std::process::{Command, Stdio};
 use std::{
     env,
     fs::{self, OpenOptions},
     io::{self, Write as _},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
     sync::{Arc, Mutex},
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -112,21 +114,42 @@ fn default_state_dir() -> io::Result<PathBuf> {
     if let Some(val) = env::var_os("BOOM_STATE").filter(|v| !v.is_empty()) {
         return Ok(PathBuf::from(val));
     }
-    if let Some(xdg) = env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-        let p = PathBuf::from(xdg);
-        if p.is_absolute() {
-            return Ok(p.join("BoomServer"));
+    #[cfg(windows)]
+    {
+        if let Some(local) = env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+            let p = PathBuf::from(local);
+            if p.is_absolute() {
+                return Ok(p.join("BoomServer"));
+            }
         }
-    }
-    if let Some(home) = env::var_os("HOME").filter(|v| !v.is_empty()) {
-        let p = PathBuf::from(home);
-        if p.is_absolute() {
-            return Ok(p.join(".local").join("share").join("BoomServer"));
+        if let Some(profile) = env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
+            let p = PathBuf::from(profile);
+            if p.is_absolute() {
+                return Ok(p.join("AppData").join("Local").join("BoomServer"));
+            }
         }
+        Err(io::Error::other(
+            "cannot determine BoomServer state directory (set BOOM_STATE or LOCALAPPDATA)",
+        ))
     }
-    Err(io::Error::other(
-        "cannot determine BoomServer state directory (set BOOM_STATE or HOME)",
-    ))
+    #[cfg(not(windows))]
+    {
+        if let Some(xdg) = env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+            let p = PathBuf::from(xdg);
+            if p.is_absolute() {
+                return Ok(p.join("BoomServer"));
+            }
+        }
+        if let Some(home) = env::var_os("HOME").filter(|v| !v.is_empty()) {
+            let p = PathBuf::from(home);
+            if p.is_absolute() {
+                return Ok(p.join(".local").join("share").join("BoomServer"));
+            }
+        }
+        Err(io::Error::other(
+            "cannot determine BoomServer state directory (set BOOM_STATE or HOME)",
+        ))
+    }
 }
 
 fn is_bundle_root(path: &Path) -> bool {
@@ -173,6 +196,7 @@ fn append_log(state: &Path, line: &str) {
     }
 }
 
+#[cfg(not(windows))]
 fn open_with_system(target: &str) -> io::Result<()> {
     Command::new("xdg-open")
         .arg(target)
@@ -181,6 +205,48 @@ fn open_with_system(target: &str) -> io::Result<()> {
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn open_with_system(target: &str) -> io::Result<()> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let verb: Vec<u16> = OsStr::new("open").encode_wide().chain([0]).collect();
+    let file: Vec<u16> = OsStr::new(target).encode_wide().chain([0]).collect();
+    // SAFETY: Null-terminated UTF-16 buffers outlive the Win32 call.
+    let rc = unsafe {
+        ShellExecuteW(
+            null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        ) as isize
+    };
+    if rc <= 32 {
+        Err(io::Error::other(format!("ShellExecuteW failed ({rc})")))
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+fn window_platform_settings() -> window::settings::PlatformSpecific {
+    window::settings::PlatformSpecific {
+        drag_and_drop: false,
+        ..Default::default()
+    }
+}
+
+#[cfg(not(windows))]
+fn window_platform_settings() -> window::settings::PlatformSpecific {
+    window::settings::PlatformSpecific::default()
 }
 
 fn sync_unlock_all_sqlite(state: &Path, enabled: bool) {
@@ -270,6 +336,7 @@ impl ServerGuiApp {
             position: window::Position::Centered,
             icon: look::window_icon(),
             exit_on_close_request: false,
+            platform_specific: window_platform_settings(),
             ..Default::default()
         });
         (app, open.map(|_| Message::WindowOpened))

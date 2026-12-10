@@ -114,6 +114,13 @@ strings! {
     Folder => "Mở thư mục game", "Game folder", "게임 폴더";
     Logs => "Mở thư mục log", "Open log folder", "로그 폴더 열기";
     DisplayCompat => "Tối ưu hiển thị trên màn hình DPI cao", "Improve display on high-DPI screens", "고해상도 화면 표시 최적화";
+    DisplayMode => "Kích thước màn hình game", "Game display size", "게임 화면 크기";
+    DisplayModeHint => "Có thể kéo góc cửa sổ để phóng 4:3 tự do; bấm Alt+Enter hoặc F11 để bật/tắt Toàn màn hình 4:3.", "Drag any corner to resize freely in 4:3; press Alt+Enter or F11 for Borderless 4:3 Fullscreen.", "창 모서리를 끌어 4:3 비율로 자유롭게 크기 조절; Alt+Enter 또는 F11로 테두리 없는 4:3 전체 화면 전환.";
+    DisplayAuto => "Tự động (theo màn hình)", "Auto (fit screen)", "자동 (화면 맞춤)";
+    Display1x => "800×600 (1× gốc)", "800×600 (1× classic)", "800×600 (1× 원본)";
+    Display1_5x => "1200×900 (1.5×)", "1200×900 (1.5×)", "1200×900 (1.5×)";
+    Display2x => "1600×1200 (2× 2K/4K)", "1600×1200 (2× 2K/4K)", "1600×1200 (2× 2K/4K)";
+    DisplayBorderless => "Toàn màn hình không viền 4:3", "Borderless 4:3 Fullscreen", "테두리 없는 4:3 전체 화면";
     ImeGuard => "Tránh kẹt bộ gõ IME/UniKey khi di chuyển", "Prevent IME/UniKey from interfering with movement", "이동 중 IME/UniKey 입력 간섭 방지";
     CheckRepair => "Kiểm tra & sửa file", "Check & repair files", "파일 확인 및 복구";
     #[cfg(windows)]

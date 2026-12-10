@@ -1,0 +1,30 @@
+// BoomServer.exe resources. Built by build.rs with x86_64-w64-mingw32-windres.
+#pragma code_page(65001)
+
+#define IDI_APP 1
+#define CREATEPROCESS_MANIFEST_RESOURCE_ID 1
+#define RT_MANIFEST 24
+
+IDI_APP ICON "server-icon.ico"
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "boom-server.manifest"
+
+1 VERSIONINFO
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "BoomServer"
+      VALUE "ProductName", "LANBoom BoomServer"
+      VALUE "OriginalFilename", "BoomServer.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END
