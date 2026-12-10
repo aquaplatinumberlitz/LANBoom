@@ -18,13 +18,14 @@ WINDOWS_PYTHON_SHA256 = '91d828c2da3a029b41699e918674a0cb379c02cf20dab9c50130688
 DEPLOY_FILES = ('Dockerfile', 'compose.yaml', 'install.sh', 'boom-server.service', 'Dockerfile.dockerignore')
 # Bản export mặc định đã commit theo docs/evidence/owner-directives/pack-data-rights.json.
 PACK_DATA = ROOT / 'server' / 'pack-data'
+SHOP_SSI1 = ROOT / 'server' / 'shop-ssi1'
 OPT_IN_CATALOGS = {'f2-optin': 'f2-mode-catalog.json', 'f3-optin': 'f3-pve-catalog.json'}
 PACK_SCOPES = ('g1', 'f1', 'f1-a', *OPT_IN_CATALOGS, 'full-game')
 
 
 def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
           external_tls=False, self_host=False, windows_python=None, pack_data=None,
-          f2_maps=None, f3_maps=None):
+          shop_ssi1=None, f2_maps=None, f3_maps=None):
     if pack_scope is not None and pack_scope not in PACK_SCOPES:
         raise ValueError('Phạm vi pack không hợp lệ')
     map_selection = {}
@@ -224,6 +225,17 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
                         files=[rows[key] for key in sorted(rows)],
                         limits='Kèm dữ liệu JSON xuất sẵn từ pack KR 00967 (pack-data/, kiểm hash hai lớp). '
                                'Không kèm file client; --game-dir chỉ để xuất lại khi dev/build.')
+    if shop_ssi1 is None and self_host and pack_scope == 'full-game' and (SHOP_SSI1 / 'fxstock0.ini').is_file():
+        shop_ssi1 = SHOP_SSI1
+    if shop_ssi1 is not None:
+        shop_src = Path(shop_ssi1)
+        if not (shop_src / 'fxstock0.ini').is_file():
+            raise ValueError('Thư mục shop-ssi1 thiếu fxstock0.ini')
+        (out / 'shop-ssi1').mkdir(mode=0o700)
+        for source in sorted(shop_src.iterdir()):
+            if source.is_file() and re.fullmatch(r'fxstock[0-9]\.ini', source.name):
+                save(source, 'shop-ssi1/' + source.name)
+        manifest.update(shop_ssi1='shop-ssi1', files=[rows[key] for key in sorted(rows)])
     if self_host:
         if windows:
             (out / 'python').mkdir(mode=0o700)

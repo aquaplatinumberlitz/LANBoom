@@ -623,12 +623,14 @@ impl BotManager {
         }
 
         // Phase 2: Spawn loopback QUIC BotPeers for all provisioned indices.
+        let final_total = simulated_teams.len() + prepared_auths.len();
         let mut pending_launches: Vec<PendingBotLaunch> = Vec::with_capacity(prepared_auths.len());
         for (step, (bot_index, auth)) in prepared_auths.into_iter().enumerate() {
-            let chosen_team = choose_balanced_bot_team(
+            let chosen_team = choose_balanced_bot_team_for_total(
                 snapshot.coop_single_team,
                 snapshot.team_mode,
                 &simulated_teams,
+                final_total,
             );
             simulated_teams.push(chosen_team);
             let start_pos = (bot_index + step) % char_pool.len();
@@ -1085,30 +1087,85 @@ impl crate::f6_matchmaking_tournament::MatchBotFiller for BotManagerMatchBotFill
     }
 }
 
-/// Assign balanced `Red (0)` / `Blue (3)` teams in Team/Manner mode, co-op `0` in
-/// single-team co-op modes, or varied opposing color buckets in Free mode.
+/// Assign balanced teams in Team/Manner mode (ensuring equal bucket sizes even for
+/// odd player totals such as `1v1v1`, `1v1v1v1v1`, `1x7` so `CA.exe`'s `BalancedManner`
+/// start gate `sub_DCAD80` never rejects with code `7`), co-op `0` in single-team
+/// co-op modes, or varied opposing color buckets in Free mode.
 pub fn choose_balanced_bot_team(
     coop_single_team: bool,
     team_mode: bool,
     existing_teams: &[u8],
 ) -> u8 {
+    choose_balanced_bot_team_for_total(
+        coop_single_team,
+        team_mode,
+        existing_teams,
+        existing_teams.len() + 1,
+    )
+}
+
+pub fn choose_balanced_bot_team_for_total(
+    coop_single_team: bool,
+    team_mode: bool,
+    existing_teams: &[u8],
+    final_total: usize,
+) -> u8 {
     if coop_single_team {
         return 0;
     }
+    const PALETTE: [u8; 8] = [3, 1, 5, 6, 7, 2, 4, 0];
     if team_mode {
-        let red_count = existing_teams.iter().filter(|&&t| t == 0).count();
+        let mut counts: HashMap<u8, usize> = HashMap::new();
+        for &t in existing_teams {
+            *counts.entry(t).or_insert(0) += 1;
+        }
+        if counts.is_empty() {
+            return 0;
+        }
+        let distinct = counts.len();
+        let min_count = counts.values().copied().min().unwrap_or(0);
+        let max_count = counts.values().copied().max().unwrap_or(0);
+        if distinct == 1 {
+            // Only one team exists so far (e.g. Host on Red 0): always open an opposing team.
+            return PALETTE
+                .into_iter()
+                .find(|t| !counts.contains_key(t))
+                .unwrap_or(3);
+        }
+        if min_count < max_count {
+            // Currently unbalanced (e.g. 2v1): always fill a smallest existing bucket first.
+            let mut order = vec![0u8];
+            order.extend(PALETTE);
+            for cand in order {
+                if counts.get(&cand).copied() == Some(min_count) {
+                    return cand;
+                }
+            }
+        }
+        // All existing teams currently have equal size `k == min_count == max_count`.
+        // If `k == 1` and adding to existing buckets cannot keep buckets equal for `final_total`
+        // (e.g. 1v1 + 1 bot -> 3 players -> 1v1v1; or 1v1v1 + 1 bot -> 4 players -> 1v1v1v1),
+        // open a fresh distinct color bucket so `BalancedManner` stays 100% startable!
+        let target_total = final_total.max(existing_teams.len() + 1);
+        if min_count == 1
+            && (distinct >= 3 || !target_total.is_multiple_of(distinct))
+            && let Some(fresh) = PALETTE.into_iter().find(|t| !counts.contains_key(t))
+        {
+            return fresh;
+        }
+        // Even batch or 2-team-divisible target (e.g. 2v2, 3v3, 4v4): grow Red/Blue evenly.
+        let red_count = counts.get(&0).copied().unwrap_or(0);
         let blue_id = existing_teams
             .iter()
             .copied()
-            .find(|&t| matches!(t, 1 | 3 | 5))
+            .find(|&t| t != 0)
             .unwrap_or(3);
-        let blue_count = existing_teams.iter().filter(|&&t| t == blue_id).count();
+        let blue_count = counts.get(&blue_id).copied().unwrap_or(0);
         if blue_count <= red_count { blue_id } else { 0 }
     } else {
-        // Free mode: pick distinct opposing color buckets first (`3, 1, 5, 6, 7, 0`)
+        // Free mode: pick distinct opposing color buckets first (`3, 1, 5, 6, 7, 2, 4, 0`)
         // so PvP victory (`four_results`) and `Start104` always see >= 2 teams!
-        let palette = [3u8, 1, 5, 6, 7, 0];
-        palette
+        PALETTE
             .into_iter()
             .min_by_key(|&cand| existing_teams.iter().filter(|&&t| t == cand).count())
             .unwrap_or(3)

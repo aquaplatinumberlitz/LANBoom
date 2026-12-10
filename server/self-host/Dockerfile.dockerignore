@@ -6,6 +6,8 @@
 !data/**
 !pack-data
 !pack-data/**
+!shop-ssi1
+!shop-ssi1/**
 !deploy
 !deploy/**
 !server

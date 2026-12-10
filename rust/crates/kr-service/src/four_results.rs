@@ -5,6 +5,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Maximum wall-clock duration of an armed PvP player round before the server
+/// settles a stalemate as a draw (`AllDead`), preventing rounds from hanging
+/// indefinitely after the client's 02:00 / 03:00 timer hits 00:00 with >= 2 teams alive.
+pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(185);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     Team(u8),
@@ -22,11 +27,29 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
     if (!room.player_round() && !matches!(room.round_size(), 4 | 8))
         || !room.valid_round_roster()
         || !matches!(room.phase, Phase::Armed { .. })
-        || room.bombs.pending()
         || room.departure_pending()
-        || room.members.values().any(|m| m.life.delivery_pending())
         || (!room.player_round() && !room.fixed_teams_match())
     {
+        return None;
+    }
+    if room.player_round()
+        && !room.coop_single_team_round_active()
+        && room.armed_at.is_some_and(|at| {
+            now.checked_duration_since(at)
+                .is_some_and(|elapsed| elapsed >= PVP_ROUND_TIMEOUT_DRAW)
+        })
+    {
+        let alive: BTreeSet<_> = room
+            .members
+            .values()
+            .filter(|m| m.life.death.is_none())
+            .map(|m| m.team)
+            .collect();
+        if alive.len() >= 2 {
+            return Some(Outcome::AllDead);
+        }
+    }
+    if room.bombs.pending() || room.members.values().any(|m| m.life.delivery_pending()) {
         return None;
     }
     if room.coop_single_team_round_active()
@@ -485,5 +508,39 @@ mod fixed_team_tests {
             Some(Outcome::CoopVictory)
         );
         assert_eq!(winner(&room, at + Duration::from_secs(3)), None);
+    }
+
+    #[test]
+    fn pvp_round_timeout_draw_settles_stalemate_even_with_multiple_teams_alive() {
+        let mut room = Room::with_capacity(8).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        let mut members = Vec::new();
+        for index in 0..3 {
+            let key = room
+                .enter(index as u32 + 1, index as u64 + 10, index == 0)
+                .unwrap();
+            room.setup(key).unwrap();
+            room.members.get_mut(&key.identity).unwrap().team = index as u8;
+            if index > 0 {
+                room.ready(key).unwrap();
+            }
+            members.push(key);
+        }
+        let round = room.begin(members[0]).unwrap();
+        for key in members {
+            room.ack(key, round).unwrap();
+        }
+        let armed = room.armed_at.expect("armed_at set on Phase::Armed");
+        assert_eq!(
+            outcome(
+                &room,
+                armed + PVP_ROUND_TIMEOUT_DRAW - Duration::from_secs(1)
+            ),
+            None
+        );
+        assert_eq!(
+            outcome(&room, armed + PVP_ROUND_TIMEOUT_DRAW),
+            Some(Outcome::AllDead)
+        );
     }
 }
