@@ -122,6 +122,7 @@ strings! {
     Display2x => "1600×1200 (2× 2K/4K)", "1600×1200 (2× 2K/4K)", "1600×1200 (2× 2K/4K)";
     DisplayBorderless => "Toàn màn hình không viền 4:3", "Borderless 4:3 Fullscreen", "테두리 없는 4:3 전체 화면";
     ImeGuard => "Tránh kẹt bộ gõ IME/UniKey khi di chuyển", "Prevent IME/UniKey from interfering with movement", "이동 중 IME/UniKey 입력 간섭 방지";
+    AutoMinimize => "Tự thu nhỏ Launcher khi vào game", "Minimize launcher when game starts", "게임 실행 시 런처 자동 최소화";
     CheckRepair => "Kiểm tra & sửa file", "Check & repair files", "파일 확인 및 복구";
     #[cfg(windows)]
     Shortcut => "Tạo lối tắt", "Create shortcut", "바로가기 만들기";
