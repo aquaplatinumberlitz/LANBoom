@@ -91,16 +91,29 @@ impl Network {
         builder.bind().await.map_err(io::Error::other)
     }
 
-    fn route(&self, invite: &Invite, hint: Option<SocketAddr>) -> io::Result<EndpointAddr> {
+    fn route(
+        &self,
+        invite: &Invite,
+        hints: &[SocketAddr],
+        relay_hint: Option<&RelayUrl>,
+    ) -> io::Result<EndpointAddr> {
         let Invite::Server { node, .. } = invite else {
             return Err(io::Error::other("expected an S1 invite"));
         };
         let mut addr = EndpointAddr::new(*node);
-        if let Some(hint) = hint {
+        for &hint in hints.iter().take(16) {
             addr = addr.with_ip_addr(hint);
         }
-        if let Self::Private { relay, .. } = self {
-            addr = addr.with_relay_url(relay.clone());
+        match self {
+            Self::Private { relay, .. } => {
+                addr = addr.with_relay_url(relay.clone());
+            }
+            Self::Public => {
+                if let Some(relay) = relay_hint {
+                    addr = addr.with_relay_url(relay.clone());
+                }
+            }
+            Self::Local => {}
         }
         Ok(addr)
     }
@@ -247,19 +260,35 @@ impl ClientSession {
         invite: &Invite,
         hint: Option<SocketAddr>,
     ) -> io::Result<Self> {
-        timeout(WAIT, Self::open_inner(endpoint, network, invite, hint)).await?
+        let hints: Vec<SocketAddr> = hint.into_iter().collect();
+        Self::open_with_route(endpoint, network, invite, &hints, None).await
+    }
+
+    pub async fn open_with_route(
+        endpoint: &Endpoint,
+        network: &Network,
+        invite: &Invite,
+        hints: &[SocketAddr],
+        relay_hint: Option<&RelayUrl>,
+    ) -> io::Result<Self> {
+        timeout(
+            WAIT,
+            Self::open_inner(endpoint, network, invite, hints, relay_hint),
+        )
+        .await?
     }
 
     async fn open_inner(
         endpoint: &Endpoint,
         network: &Network,
         invite: &Invite,
-        hint: Option<SocketAddr>,
+        hints: &[SocketAddr],
+        relay_hint: Option<&RelayUrl>,
     ) -> io::Result<Self> {
         let Invite::Server { tls_sha256, .. } = invite else {
             return Err(io::Error::other("expected an S1 invite"));
         };
-        let route = network.route(invite, hint)?;
+        let route = network.route(invite, hints, relay_hint)?;
         // Iroh authenticates route.id via its TLS handshake; the inner service
         // must also present exactly the certificate whose hash is in the invite.
         let conn = endpoint

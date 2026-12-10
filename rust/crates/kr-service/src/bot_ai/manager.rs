@@ -116,6 +116,7 @@ pub(crate) struct BotManagerConfig {
     pub channel_port: u16,
     pub database: Option<PathBuf>,
     pub hub: Arc<Hub>,
+    pub events: Option<tokio::sync::mpsc::Sender<serde_json::Value>>,
 }
 
 struct BotHandle {
@@ -164,6 +165,7 @@ pub struct BotManager {
     channel_port: u16,
     database: Option<PathBuf>,
     hub: Arc<Hub>,
+    events: Option<tokio::sync::mpsc::Sender<serde_json::Value>>,
     preferences: BotPreferenceStore,
     endpoint: Option<quinn::Endpoint>,
     endpoint_port: u16,
@@ -205,6 +207,7 @@ impl BotManager {
             channel_port: cfg.channel_port,
             database: cfg.database,
             hub: cfg.hub,
+            events: cfg.events,
             preferences,
             endpoint,
             endpoint_port,
@@ -246,6 +249,7 @@ impl BotManager {
             channel_port: 2,
             database: database.map(std::path::Path::to_path_buf),
             hub,
+            events: None,
         })
     }
 
@@ -695,7 +699,21 @@ impl BotManager {
                         });
                     }
                 }
-                _ => {
+                other => {
+                    let reason = match other {
+                        Ok(Err(err)) => err.to_string(),
+                        Err(_) => "joined channel dropped".to_owned(),
+                        Ok(Ok(_)) => unreachable!(),
+                    };
+                    if let Some(events) = &self.events {
+                        let _ = events.try_send(serde_json::json!({
+                            "event": "bot_spawn_failed",
+                            "room_number": room_number,
+                            "bot_index": p.bot_index,
+                            "display_name": p.display_name,
+                            "reason": reason,
+                        }));
+                    }
                     let _ = p.leave_tx.send(true);
                     p.task.abort();
                     self.release_bot_index(p.bot_index, None);

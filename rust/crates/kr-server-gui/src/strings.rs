@@ -159,6 +159,10 @@ pub const BACKUP_FOLDER_LABEL: Text = [
     "Extra manual backup folder (optional, absolute path)",
     "추가 백업 폴더 (선택, 절대 경로)",
 ];
+#[cfg(windows)]
+pub const BACKUP_FOLDER_PLACEHOLDER: Text =
+    [r"C:\BoomBackups", r"C:\BoomBackups", r"C:\BoomBackups"];
+#[cfg(not(windows))]
 pub const BACKUP_FOLDER_PLACEHOLDER: Text = [
     "/home/user/boom-backups",
     "/home/user/boom-backups",

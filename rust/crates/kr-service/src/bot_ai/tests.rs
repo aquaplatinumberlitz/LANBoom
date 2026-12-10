@@ -1546,3 +1546,422 @@ async fn live_human_and_ai_bots_play_full_round_kick_and_auto_despawn() {
     let _ = fs::write(out_dir.join("service.stop"), b"stop");
     server_task.abort();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn live_friends_guest_fullgame_vi_initial_bots_join_waiting_room() {
+    let _e2e_guard = LIVE_E2E_SERIAL.lock().await;
+    let temp = TempDir::new("friends-o1-fullgame");
+    let db_path = temp.0.join("accounts.sqlite3");
+    let out_dir = temp.0.join("out");
+    crate::platform::provision_private_dir(&out_dir).expect("out dir");
+    {
+        let mut store = Store::open(&db_path).expect("open db");
+        let admin = Admin {
+            actor: "o1-bot-test",
+            reason: "init instance",
+        };
+        store.begin_instance(&admin, 100).expect("begin instance");
+    }
+
+    let (cert_der, key_pk8) = kr_tunnel::launch_tls::generate_identity().expect("tls identity");
+    let cert_path = temp.0.join("cert.der");
+    fs::write(&cert_path, &cert_der).expect("write cert");
+    let key_path = temp.0.join("private.pk8");
+    OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&key_path)
+        .expect("open pk8")
+        .write_all(&key_pk8)
+        .expect("write pk8");
+
+    let tls_addr = free_udp_addr();
+    let relay_addr = free_udp_addr();
+    let login_port = 19111u16;
+    let channel_port = 19112u16;
+    let pin = FixturePin {
+        path: cert_path,
+        sha256: crate::sha256_hex(&cert_der),
+        bytes: cert_der.len(),
+    };
+    let prelogin_cfg = crate::ingame_tls::Config {
+        friends_guest_only: true,
+        bind: tls_addr,
+        certificate: pin.clone(),
+        private_key: key_path,
+        max_connections: 16,
+        max_unauthenticated: 8,
+        max_per_ip: 16,
+        prelogin_seconds: 15,
+        admissions_per_ip_per_minute: 60,
+        session_ttl_seconds: 300,
+        session_idle_seconds: 180,
+    };
+    let relay_cfg = crate::authenticated_peer::Config {
+        bind: relay_addr,
+        advertise: relay_addr,
+        max_peers: 32,
+        route_capacity: 128,
+        queue_messages: 32,
+        send_budget: 64,
+        pending_ms: 5000,
+        lease_seconds: 120,
+    };
+    let authenticated = crate::authenticated_peer::Hub::new(&relay_cfg).expect("relay hub");
+    let prototype = crate::room_io::registry_foundation_tests::player_round_prototype_8();
+    let hub = crate::room_service::Hub::new(
+        &crate::room_service::Config {
+            max_rooms: 8,
+            round_profile: None,
+            player_choices: true,
+            capacity: Some(8),
+            player_round: Some(crate::room_io::PlayerRoundConfig {
+                pack_stats: None,
+                characters: vec![0, 1],
+            }),
+        },
+        prototype,
+        None,
+        Some(authenticated.clone()),
+    )
+    .expect("room service hub");
+
+    let account_template = Arc::new(
+        kr_wire::kr00967::AccountTemplate::parse(
+            &hex_decode(fixtures::AUTH),
+            &hex_decode(fixtures::OWN),
+            &hex_decode(fixtures::PLAYER),
+        )
+        .expect("account template"),
+    );
+    let reply_stub = crate::Reply {
+        header: [0; 37],
+        opcode: 0,
+        payload: vec![0x5a],
+    };
+    let actor_packets = [
+        "ready",
+        "channel_list",
+        "auth_A",
+        "netinfo",
+        "flags",
+        "redirect",
+        "channel",
+    ]
+    .into_iter()
+    .map(|k| {
+        if k == "redirect" {
+            let mut body = vec![0u8; 14];
+            body[0] = 1;
+            (
+                k.to_owned(),
+                crate::Reply {
+                    header: [0; 37],
+                    opcode: 7,
+                    payload: body,
+                },
+            )
+        } else {
+            (k.to_owned(), reply_stub.clone())
+        }
+    })
+    .collect();
+
+    let validated = crate::Validated {
+        config: crate::Config {
+            udp_relay: None,
+            authenticated_relay: Some(relay_cfg),
+            schema: "kr-rust-diagnostic-v1".into(),
+            diagnostic_login_error_only: false,
+            bind: Ipv4Addr::LOCALHOST,
+            allowed_peers: vec![Ipv4Addr::LOCALHOST],
+            network_scope: Default::default(),
+            ports: vec![login_port, channel_port],
+            max_connections: 16,
+            idle_timeout_seconds: 20,
+            write_timeout_ms: 2000,
+            bootstrap: pin.clone(),
+            login_error: pin.clone(),
+            wcp_second: pin,
+            diagnostic_local_lobby: None,
+            bot_mode: BotMode::Full,
+            initial_bots: 1,
+            bot_difficulty: BotDifficulty::Hard,
+            diagnostic_two_lobby: Some(crate::TwoLobbyConfig {
+                wcp_ports: vec![],
+                login_port,
+                login_candidate_ports: vec![],
+                channel_port,
+                actors: vec![],
+                fixed_room: None,
+                managed_rooms: None,
+                account_admission: Some(crate::account_serving::Config {
+                    backup: None,
+                    prelogin_tls: Some(prelogin_cfg),
+                    public_launcher: None,
+                    persist_character: false,
+                    persist_matches: true,
+                    database: db_path.clone(),
+                    launch_socket: temp.0.join("launch.sock"),
+                    launch_ttl_seconds: 60,
+                    worker_queue_capacity: 32,
+                    profile_mode: crate::account_serving::ProfileMode::DatabaseZero,
+                    patched_949x_names: true,
+                    max_sessions: Some(32),
+                    diagnostic_identity_strings: Default::default(),
+                    economy_policy: Default::default(),
+                    shop_catalog: Default::default(),
+                    economy_profile_path: None,
+                    f6_events_policy: None,
+                    f4_extended_policy: None,
+                    f3_pve_policy: None,
+                    f7_custom_map_policy: None,
+                    f5_social_policy: None,
+                    emit_lucci_135: true,
+                    enable_b4_live_probe: true,
+                    project_own291_level: true,
+                    unlock_all_catalog: true,
+                    player_full_game_mode: false,
+                    web_shop: None,
+                }),
+            }),
+        },
+        bootstrap: {
+            let mut hello = vec![0u8; 15];
+            hello[0] = 0x69;
+            hello[2] = 12;
+            hello
+        },
+        error_header: [0; 37],
+        wcp_second: vec![1; 15],
+        lobby: None,
+        bound: Some(crate::BoundProfiles {
+            authenticated: Some(authenticated),
+            account_template: Some(account_template),
+            managed: Some(hub.clone()),
+            actors: [(
+                1,
+                crate::ActorProfile {
+                    identity: 1,
+                    name: b"Template".to_vec(),
+                    packets: actor_packets,
+                    reported_login_ipv4: None,
+                    configured_peer: Ipv4Addr::LOCALHOST,
+                },
+            )]
+            .into(),
+            legacy_peers: Default::default(),
+            registry: Default::default(),
+            rooms: None,
+        }),
+        accounts: None,
+    };
+
+    let beat_path = temp.0.join("owner.beat");
+    kr_tunnel::prelogin::heartbeat::publish(&beat_path, 1).expect("publish heartbeat");
+    let out_for_server = out_dir.clone();
+    let beat_for_server = beat_path.clone();
+    let server_task = tokio::spawn(async move {
+        if let Err(err) =
+            crate::serve_owned(validated, &out_for_server, Some(&beat_for_server)).await
+        {
+            eprintln!("O1 test server error: {err}");
+        }
+    });
+    timeout(Duration::from_secs(6), async {
+        loop {
+            if let Ok(bytes) = fs::read(out_dir.join("service-state.json"))
+                && let Ok(val) = serde_json::from_slice::<serde_json::Value>(&bytes)
+                && val["ready"] == true
+            {
+                break;
+            }
+            sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("O1 server ready");
+
+    let client_ep =
+        prelogin::endpoint(cert_der.clone(), kr_tunnel::UdpBackend::Native).expect("client ep");
+    let conn = prelogin::connect(&client_ep, tls_addr.into())
+        .await
+        .expect("human quic connect");
+    {
+        let mut uni = conn.open_uni().await.expect("open uni");
+        uni.write_all(b"KR-O1-01Player1")
+            .await
+            .expect("write guest");
+        uni.finish().expect("finish guest");
+    }
+
+    let mut login_wire = TestWire::open(&conn, login_port).await.expect("login wire");
+    let mut trial = fields(&[(1, U8)]);
+    trial.extend([0u8; 16]);
+    trial.extend(fields(&[(0, U32), (0x0100_007f, U32)]));
+    login_wire.send(62, &trial).await.expect("send trial 62");
+    let events_file = out_dir.join("rust-events.jsonl");
+    let auth4 = login_wire
+        .recv_until(Duration::from_secs(5), "auth4", &events_file, |p| {
+            p.opcode == 4
+        })
+        .await;
+    let human_id = get_u(&auth4.payload, 25, U32) as u32;
+    let name_len = get_u(&auth4.payload, 29, U16) as usize;
+    let id_str_len = get_u(&auth4.payload, 32 + name_len, U16) as usize;
+    let echo = get_u(&auth4.payload, 86 + name_len + id_str_len, U32) as u32;
+
+    login_wire.send(9, &[0u8; 8]).await.unwrap();
+    let _ = login_wire
+        .recv_until(Duration::from_secs(5), "login15", &events_file, |p| {
+            p.opcode == 15
+        })
+        .await;
+    let _ = login_wire
+        .recv_until(Duration::from_secs(5), "login62", &events_file, |p| {
+            p.opcode == 62
+        })
+        .await;
+    login_wire.send(5, &[0u8; 9]).await.unwrap();
+    let _ = login_wire
+        .recv_until(Duration::from_secs(5), "login7", &events_file, |p| {
+            p.opcode == 7
+        })
+        .await;
+    login_wire.tx.finish().unwrap();
+
+    let mut ch_wire = TestWire::open(&conn, channel_port)
+        .await
+        .expect("channel wire");
+    drop(login_wire);
+
+    let mut claim6 = fields(&[(1, U8), (255, U8), (name_len as u64, U16)]);
+    claim6.extend(kr_wire::kr00967::encode_bytes(b"Player1").unwrap());
+    claim6.extend(fields(&[
+        (u64::from(human_id), U32),
+        (u64::from(echo), U32),
+        (1, U64),
+        (0, U8),
+        (0, U8),
+        (1, U8),
+        (0, U32),
+        (0, U32),
+        (0, U8),
+        (0, U32),
+    ]));
+    ch_wire.send(6, &claim6).await.expect("send claim 6");
+    let _ = ch_wire
+        .recv_until(Duration::from_secs(5), "claim17", &events_file, |p| {
+            p.opcode == 17
+        })
+        .await;
+    ch_wire.send(67, &fields(&[(0, U16)])).await.unwrap();
+    let _ = ch_wire
+        .recv_until(Duration::from_secs(5), "own291", &events_file, |p| {
+            p.opcode == 291
+        })
+        .await;
+
+    let mut create81 = fields(&[(7, U16)]);
+    create81.extend(kr_wire::kr00967::encode_bytes(b"O1Room!").unwrap());
+    create81.extend(fields(&[(0, U16)]));
+    for v in [0u32, 0, 5, 8191, 0, 0, 0, u32::MAX, 0, 0, 0, 0] {
+        create81.extend(fields(&[(u64::from(v), U32)]));
+    }
+    create81.extend([0u8; 4]);
+    ch_wire.send(81, &create81).await.unwrap();
+    let _ = ch_wire
+        .recv_until(Duration::from_secs(5), "create86", &events_file, |p| {
+            p.opcode == 86
+        })
+        .await;
+    ch_wire.send(585, &fields(&[(0, U32)])).await.unwrap();
+    let _ = ch_wire
+        .recv_until(Duration::from_secs(5), "map117", &events_file, |p| {
+            p.opcode == 117
+        })
+        .await;
+
+    // Initial bot (`initial_bots = 1`) must auto-join slot 1 & Ready!
+    let _ = ch_wire
+        .recv_until(
+            Duration::from_secs(8),
+            "o1_initial_bot_ready110",
+            &events_file,
+            |p| {
+                p.opcode == 110
+                    && p.payload.len() >= 5
+                    && get_u(&p.payload, 0, U8) == 1
+                    && (get_u(&p.payload, 1, U32) & 4) != 0
+            },
+        )
+        .await;
+
+    let snap = hub.bot_room_snapshot_by_number(1).unwrap().unwrap();
+    assert_eq!(
+        snap.member_teams.len(),
+        2,
+        "O1 initial bot must join waiting room"
+    );
+
+    conn.close(0u32.into(), b"o1 bot test done");
+    client_ep.close(0u32.into(), b"o1 bot test done");
+    let _ = fs::write(out_dir.join("service.stop"), b"stop");
+    server_task.abort();
+}
+
+#[test]
+fn parse_auth_claims_accepts_full_game_zero_guild_key_and_populated_guild_key() {
+    let template = kr_wire::kr00967::AccountTemplate::parse(
+        &hex_decode(fixtures::AUTH),
+        &hex_decode(fixtures::OWN),
+        &hex_decode(fixtures::PLAYER),
+    )
+    .expect("account template");
+    let name_949x = kr_wire::kr00967::text949x::encode_name("PéKẹo9x").expect("949x");
+
+    // 1. Full-game guildless bot (`guild_key = 0` overwrites legacy echo at `sn_at + 49`)!
+    let full_guildless = template
+        .project_local_auth_with_full_game(
+            &[(77, &name_949x, 0x1234_5678)],
+            |_| Some(b"Player77".as_slice()),
+            |_| Some(77),
+            |_| {
+                Some(kr_wire::kr00967::AuthFullGameProjection {
+                    level: 45,
+                    guild: None,
+                })
+            },
+        )
+        .expect("project guildless full-game auth");
+    let (wire_id, claim) = super::peer::parse_auth_claims(&full_guildless, &name_949x)
+        .expect("guildless full-game auth must parse");
+    assert_eq!(wire_id, 77);
+    let parsed_claim =
+        crate::account_bridge::wire::local_channel_identities(&claim).expect("claim6");
+    assert_eq!(parsed_claim.len(), 1);
+    assert_eq!(parsed_claim[0].wire_id, 77);
+    assert_eq!(parsed_claim[0].echo, 0);
+
+    // 2. Full-game guilded account (`has_guild_name = 1`, `guild_key = 4242`)!
+    let full_guilded = template
+        .project_local_auth_with_full_game(
+            &[(88, &name_949x, 0x1234_5678)],
+            |_| Some(b"Player88".as_slice()),
+            |_| Some(88),
+            |_| {
+                Some(kr_wire::kr00967::AuthFullGameProjection {
+                    level: 99,
+                    guild: Some((4242, b"BoomVIP", 2)),
+                })
+            },
+        )
+        .expect("project guilded full-game auth");
+    let (wire_id2, claim2) = super::peer::parse_auth_claims(&full_guilded, &name_949x)
+        .expect("guilded full-game auth must parse");
+    assert_eq!(wire_id2, 88);
+    let parsed_claim2 =
+        crate::account_bridge::wire::local_channel_identities(&claim2).expect("claim6");
+    assert_eq!(parsed_claim2[0].echo, 4242);
+}

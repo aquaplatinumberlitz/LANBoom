@@ -51,6 +51,18 @@ struct ServerRecord {
     node: EndpointId,
     tls_sha256: [u8; 32],
     expires: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    relay: Option<RelayUrl>,
+}
+
+/// Resolved route for a `BoomServer` (`SV-...` or `S1-...`), carrying all
+/// discovered LAN IPv4 hints (for direct LAN/same-host dialing) and an optional
+/// verified iroh relay URL published in the server's encrypted Nostr record.
+#[derive(Clone, Debug)]
+pub struct ServerRoute {
+    pub invite: Invite,
+    pub hints: Vec<SocketAddr>,
+    pub relay: Option<RelayUrl>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -205,7 +217,7 @@ fn open_server(
     key: &aead::LessSafeKey,
     encrypted: &str,
     now: u64,
-) -> io::Result<Invite> {
+) -> io::Result<(Invite, Option<RelayUrl>)> {
     let record: ServerRecord = open_payload(idx, key, encrypted)?;
     if !code.matches(record.node, &record.tls_sha256)
         || !(now.saturating_add(1)..=now.saturating_add(SERVER_TTL + CLOCK_SKEW))
@@ -215,10 +227,16 @@ fn open_server(
             "server mailbox record expired or mismatched",
         ));
     }
-    Ok(Invite::Server {
-        node: record.node,
-        tls_sha256: record.tls_sha256,
-    })
+    let relay = record
+        .relay
+        .filter(|r| RelayMode::Default.relay_map().contains(r));
+    Ok((
+        Invite::Server {
+            node: record.node,
+            tls_sha256: record.tls_sha256,
+        },
+        relay,
+    ))
 }
 
 async fn client_with_relays_and_keys(relays: &[String], keys: Keys) -> io::Result<Client> {
@@ -379,17 +397,39 @@ pub async fn resolve(code: &Invite, relays: &[String]) -> io::Result<Route> {
         .ok_or_else(|| io::Error::other("directory has no current room"))
 }
 
-/// Continuously publish a `BoomServer`'s encrypted `{ node, tls_sha256 }` record
-/// under its short `SV-XXXX-XXXX-XXXX` invite so players only ever type 12 symbols
-/// once when adding the server.
+/// Continuously publish a `BoomServer`'s encrypted `{ node, tls_sha256, relay }`
+/// record under its short `SV-XXXX-XXXX-XXXX` invite so players only ever type
+/// 12 symbols once when adding the server.
 pub async fn publish_server(invite: Invite, relays: Vec<String>) -> io::Result<()> {
+    publish_server_with_endpoint(invite, None, relays).await
+}
+
+/// Same as [`publish_server`], also waiting briefly for the server's iroh
+/// endpoint to obtain its home relay URL and embedding it inside the encrypted
+/// record (so Internet clients can connect immediately without waiting on
+/// `n0_dns`). Retries quickly (`5s -> 15s -> 30s`) if initial publication fails
+/// before settling into a 5-minute refresh interval.
+pub async fn publish_server_with_endpoint(
+    invite: Invite,
+    endpoint: Option<Endpoint>,
+    relays: Vec<String>,
+) -> io::Result<()> {
     let Invite::Server { node, tls_sha256 } = invite else {
         return Err(io::Error::other("expected server invite"));
     };
     let short = ServerShortInvite::from_parts(node, &tls_sha256);
     let (idx, _) = derive_mailbox_material(b"boom-kr/SV/mailbox/v1", &short.to_string())?;
     let author = derive_nostr_keys(b"boom-kr/SV/author/v1", &idx)?;
+    let mut consecutive_failures: u32 = 0;
     loop {
+        if let Some(ep) = endpoint.as_ref() {
+            let _ = tokio::time::timeout(Duration::from_secs(5), ep.online()).await;
+        }
+        let relay = endpoint
+            .as_ref()
+            .and_then(|ep| ep.addr().relay_urls().next().cloned())
+            .filter(|r| RelayMode::Default.relay_map().contains(r));
+        let mut published = false;
         if let Ok(client) = client_with_keys(&relays, author.clone()).await {
             if let Ok(now) = clock() {
                 let expires = now.saturating_add(SERVER_TTL);
@@ -397,52 +437,61 @@ pub async fn publish_server(invite: Invite, relays: Vec<String>) -> io::Result<(
                     node,
                     tls_sha256,
                     expires,
+                    relay,
                 };
                 if let Ok((idx, ciphertext)) = seal_server(&short, &record) {
                     let event = EventBuilder::new(KIND, ciphertext).tags([
                         Tag::identifier(idx),
                         Tag::expiration(Timestamp::from(expires)),
                     ]);
-                    let _ = tokio::time::timeout(LOOKUP, client.send_event_builder(event)).await;
+                    if let Ok(Ok(out)) =
+                        tokio::time::timeout(LOOKUP, client.send_event_builder(event)).await
+                        && !out.success.is_empty()
+                    {
+                        published = true;
+                    }
                 }
             }
             client.disconnect().await;
         }
-        tokio::time::sleep(Duration::from_secs(600)).await;
+        if published {
+            consecutive_failures = 0;
+            tokio::time::sleep(Duration::from_secs(300)).await;
+        } else {
+            consecutive_failures = consecutive_failures.saturating_add(1);
+            let backoff = match consecutive_failures {
+                1 => 5,
+                2 => 15,
+                _ => 30,
+            };
+            tokio::time::sleep(Duration::from_secs(backoff)).await;
+        }
     }
 }
 
-/// Resolve either a short `SV-XXXX-XXXX-XXXX` server code (checking LAN mDNS
-/// first so offline LANs work without Internet, then Nostr `DEFAULT_RELAYS`) or
-/// a full self-contained `S1-1-...` server code (including from chat messages or
-/// `lanboom://join/...` links).
-pub async fn resolve_server_any(
-    input: &str,
-    relays: &[String],
-) -> io::Result<(Invite, Option<SocketAddr>)> {
-    let parsed = extract_invite(input)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid server invite code"))?;
-    let short = match parsed {
-        ParsedInvite::ServerFull(inv) => return Ok((inv, None)),
-        ParsedInvite::ServerShort(sv) => sv,
-        _ => {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "not a server invite code",
-            ));
+async fn lan_find_server_with_retry(short: ServerShortInvite) -> Option<(Invite, Vec<SocketAddr>)> {
+    // Two consecutive browse windows (2.5s + 3.5s) handle Windows mDNS cold
+    // starts and transient first-packet multicast drops while remaining fast.
+    for wait_ms in [2500u64, 3500u64] {
+        if let Ok(discovery) = Discovery::new()
+            && let Ok(Some(found)) = discovery
+                .find_server_addrs(&short, Duration::from_millis(wait_ms))
+                .await
+        {
+            return Some(found);
         }
-    };
-    if let Ok(discovery) = Discovery::new()
-        && let Ok(Some(found)) = discovery
-            .find_server(&short, Duration::from_millis(1500))
-            .await
-    {
-        return Ok(found);
     }
+    None
+}
+
+async fn nostr_resolve_server(
+    short: ServerShortInvite,
+    relays: Vec<String>,
+) -> io::Result<(Invite, Option<RelayUrl>)> {
     let effective: Vec<String> = if relays.is_empty() {
         DEFAULT_RELAYS.iter().map(|s| (*s).to_owned()).collect()
     } else {
-        relays.to_vec()
+        relays
     };
     let (idx, key) = derive_mailbox_material(b"boom-kr/SV/mailbox/v1", &short.to_string())?;
     let author = derive_nostr_keys(b"boom-kr/SV/author/v1", &idx)?;
@@ -460,14 +509,78 @@ pub async fn resolve_server_any(
     .await
     .map_err(io::Error::other)?;
     client.disconnect().await;
-    let invite = events
+    events
         .map_err(io::Error::other)?
         .iter()
         .take(16)
         .filter(|event| event.content.len() <= LIMIT && event.verify().is_ok())
         .find_map(|event| open_server(&short, &idx, &key, &event.content, now).ok())
-        .ok_or_else(|| io::Error::other("directory has no current server for SV code"))?;
-    Ok((invite, None))
+        .ok_or_else(|| io::Error::other("directory has no current server for SV code"))
+}
+
+/// Resolve either a short `SV-XXXX-XXXX-XXXX` server code (racing continuous
+/// LAN mDNS discovery in parallel with Nostr relays so neither slow Windows
+/// mDNS nor offline LANs cause spurious failures) or a full self-contained
+/// `S1-1-...` server code.
+pub async fn resolve_server_route(input: &str, relays: &[String]) -> io::Result<ServerRoute> {
+    let parsed = extract_invite(input)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid server invite code"))?;
+    let short = match parsed {
+        ParsedInvite::ServerFull(invite) => {
+            return Ok(ServerRoute {
+                invite,
+                hints: Vec::new(),
+                relay: None,
+            });
+        }
+        ParsedInvite::ServerShort(sv) => sv,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not a server invite code",
+            ));
+        }
+    };
+    let mut lan = std::pin::pin!(lan_find_server_with_retry(short));
+    let mut nostr = std::pin::pin!(nostr_resolve_server(short, relays.to_vec()));
+    let mut lan_done = false;
+    let mut nostr_err: Option<io::Error> = None;
+    loop {
+        tokio::select! {
+            res = &mut lan, if !lan_done => {
+                lan_done = true;
+                if let Some((invite, hints)) = res {
+                    return Ok(ServerRoute { invite, hints, relay: None });
+                }
+                if let Some(err) = nostr_err.take() {
+                    return Err(err);
+                }
+            }
+            res = &mut nostr, if nostr_err.is_none() => {
+                match res {
+                    Ok((invite, relay)) => {
+                        return Ok(ServerRoute { invite, hints: Vec::new(), relay });
+                    }
+                    Err(err) => {
+                        if lan_done {
+                            return Err(err);
+                        }
+                        nostr_err = Some(err);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Backwards-compatible wrapper around [`resolve_server_route`] returning the
+/// primary LAN hint (if any).
+pub async fn resolve_server_any(
+    input: &str,
+    relays: &[String],
+) -> io::Result<(Invite, Option<SocketAddr>)> {
+    let route = resolve_server_route(input, relays).await?;
+    Ok((route.invite, route.hints.into_iter().next()))
 }
 
 #[cfg(test)]
@@ -570,7 +683,7 @@ mod tests {
         raw[20] ^= 1;
         assert!(open_room(&code, &idx, &key, &BASE64URL_NOPAD.encode(&raw), 100).is_err());
 
-        // Server SV-... PBKDF2 mailbox round-trip
+        // Server SV-... PBKDF2 mailbox round-trip (with & without optional relay URL)
         let srv = Invite::server(host, b"SERVER-CERT");
         let sv = srv.server_short().unwrap();
         let Invite::Server { tls_sha256, .. } = srv else {
@@ -580,13 +693,26 @@ mod tests {
             node: host,
             tls_sha256,
             expires: 500 + SERVER_TTL,
+            relay: None,
         };
         let (s_idx, s_payload) = seal_server(&sv, &srv_rec).unwrap();
         let (_, s_key) =
             derive_mailbox_material(b"boom-kr/SV/mailbox/v1", &sv.to_string()).unwrap();
         assert_eq!(
             open_server(&sv, &s_idx, &s_key, &s_payload, 500).unwrap(),
-            srv
+            (srv.clone(), None)
+        );
+        let relay_url: RelayUrl = "https://use1-1.relay.n0.iroh.link.".parse().unwrap();
+        let srv_rec_relay = ServerRecord {
+            node: host,
+            tls_sha256,
+            expires: 500 + SERVER_TTL,
+            relay: Some(relay_url.clone()),
+        };
+        let (s_idx2, s_payload2) = seal_server(&sv, &srv_rec_relay).unwrap();
+        assert_eq!(
+            open_server(&sv, &s_idx2, &s_key, &s_payload2, 500).unwrap(),
+            (srv, Some(relay_url))
         );
 
         // Clock-skew tolerance: Host up to 15 min ahead of Guest still opens cleanly,
