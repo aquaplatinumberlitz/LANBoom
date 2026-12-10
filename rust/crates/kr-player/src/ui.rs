@@ -781,6 +781,10 @@ impl Player {
                         .label(self.t(Copy::ImeGuard))
                         .text_size(14)
                         .on_toggle(Message::ImeGuard),
+                    toggler(self.auto_minimize)
+                        .label(self.t(Copy::AutoMinimize))
+                        .text_size(14)
+                        .on_toggle(Message::AutoMinimize),
                     action(
                         Copy::Folder,
                         Message::Desktop(desktop::Action::Game),

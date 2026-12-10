@@ -79,12 +79,21 @@ fn should_auto_repair(requested_repair: bool, attempted: bool, success: bool) ->
     !requested_repair && !attempted && !success
 }
 
+fn should_minimize_for_game(auto_minimize: bool, closing: bool) -> bool {
+    auto_minimize && !closing
+}
+
+fn should_restore_after_game(auto_minimized: bool, closing: bool) -> bool {
+    auto_minimized && !closing
+}
+
 #[derive(Clone)]
 enum Message {
     Language(Language),
     DisplayMode(game::DisplayMode),
     DisplayCompat(bool),
     ImeGuard(bool),
+    AutoMinimize(bool),
     Mode(Mode),
     Select(servers::Id),
     Open(Screen),
@@ -191,6 +200,9 @@ impl Form {
 struct Player {
     config: Option<Config>,
     launch_options: LaunchOptions,
+    auto_minimize: bool,
+    auto_minimized: bool,
+    window_id: Option<window::Id>,
     friends_name: String,
     friends_code: String,
     friends_bots: friends::BotOptions,
@@ -283,6 +295,7 @@ const DISPLAY_COMPAT_FILE: &str = "display_compat.json";
 const DISPLAY_MODE_FILE: &str = "display_mode.json";
 const WINDOW_SIZE_SAVE_FILE: &str = "window_size.txt";
 const IME_GUARD_FILE: &str = "ime_guard.json";
+const AUTO_MINIMIZE_FILE: &str = "auto_minimize.json";
 const FRIENDS_BOTS_FILE: &str = "friends-bots.json";
 // 16:9, the aspect of the launcher key art (local/assets/launcher/launch.png).
 const WINDOW_SIZE: iced::Size = iced::Size::new(1456.0, 819.0);
@@ -399,6 +412,7 @@ impl Player {
             display_mode: read_preference(state, DISPLAY_MODE_FILE)
                 .unwrap_or(defaults.display_mode),
         };
+        let auto_minimize = read_preference(state, AUTO_MINIMIZE_FILE).unwrap_or(true);
         let mut catalog: Vec<_> = config
             .as_ref()
             .and_then(|cfg| servers::Entry::bundled(cfg).ok())
@@ -420,6 +434,9 @@ impl Player {
         let mut player = Self {
             config,
             launch_options,
+            auto_minimize,
+            auto_minimized: false,
+            window_id: None,
             friends_name,
             friends_code: String::new(),
             friends_bots,
@@ -721,7 +738,7 @@ impl Player {
         match message {
             Message::FitWindow(probe, size) => {
                 self.size = size;
-                let (_, opened) = window::open(window::Settings {
+                let (id, opened) = window::open(window::Settings {
                     size,
                     min_size: Some(iced::Size::new(
                         MINIMUM.width.min(size.width),
@@ -733,6 +750,7 @@ impl Player {
                     platform_specific: window_platform_settings(),
                     ..Default::default()
                 });
+                self.window_id = Some(id);
                 return opened.then(move |_| window::close(probe));
             }
             Message::Resize(size) => self.size = size,
@@ -768,6 +786,14 @@ impl Player {
                 self.preference_error = !save_preference(
                     self.config.as_ref().map(|c| c.state.as_path()),
                     IME_GUARD_FILE,
+                    enabled,
+                );
+            }
+            Message::AutoMinimize(enabled) => {
+                self.auto_minimize = enabled;
+                self.preference_error = !save_preference(
+                    self.config.as_ref().map(|c| c.state.as_path()),
+                    AUTO_MINIMIZE_FILE,
                     enabled,
                 );
             }
@@ -1129,6 +1155,8 @@ impl Player {
                         self.session = Some(session);
                         if self.closing {
                             self.stop_game();
+                        } else {
+                            return self.minimize_for_game();
                         }
                     }
                     Err(error) => {
@@ -1362,6 +1390,8 @@ impl Player {
                         self.session = Some(session);
                         if self.closing {
                             self.stop_game();
+                        } else {
+                            return self.minimize_for_game();
                         }
                     }
                     Err(error) => {
@@ -1449,12 +1479,14 @@ impl Player {
                 }
             }
             Message::Stop => {
+                self.auto_minimized = false;
                 self.stop_game();
                 self.friends_host = None;
                 self.friends_notice = None;
             }
             Message::Close => {
                 self.closing = true;
+                self.auto_minimized = false;
                 self.stop_game();
                 self.friends_host = None;
                 if !self.starting && self.session.is_none() && self.files != Files::Checking {
@@ -1473,6 +1505,7 @@ impl Player {
                     self.friends_notice = Some(Copy::FriendsHostBad);
                 }
                 let finished = self.session.as_ref().and_then(|s| s.0.lock().ok()?.poll());
+                let mut restore = Task::none();
                 if let Some(end) = finished {
                     self.session = None;
                     self.friends_host = None;
@@ -1492,6 +1525,7 @@ impl Player {
                             game::End::Stopped => None,
                         };
                     }
+                    restore = self.restore_after_game();
                 }
                 if self.closing
                     && self.session.is_none()
@@ -1501,8 +1535,9 @@ impl Player {
                     return iced::exit();
                 }
                 if self.tick.is_multiple_of(20) {
-                    return self.check_server();
+                    return Task::batch([restore, self.check_server()]);
                 }
+                return restore;
             }
             _ => {}
         }
@@ -1570,6 +1605,26 @@ impl Player {
         {
             owned.request_stop();
         }
+    }
+
+    fn minimize_for_game(&mut self) -> Task<Message> {
+        if should_minimize_for_game(self.auto_minimize, self.closing)
+            && let Some(id) = self.window_id
+        {
+            self.auto_minimized = true;
+            return window::minimize(id, true);
+        }
+        Task::none()
+    }
+
+    fn restore_after_game(&mut self) -> Task<Message> {
+        let was_minimized = std::mem::take(&mut self.auto_minimized);
+        if should_restore_after_game(was_minimized, self.closing)
+            && let Some(id) = self.window_id
+        {
+            return Task::batch([window::minimize(id, false), window::gain_focus(id)]);
+        }
+        Task::none()
     }
 }
 
@@ -1821,5 +1876,29 @@ mod tests {
         player.files = Files::Ready;
         assert!(player.friends_editable());
         assert!(player.can_friends());
+    }
+
+    #[test]
+    fn auto_minimize_defaults_on_persists_and_respects_closing() {
+        assert!(should_minimize_for_game(true, false));
+        assert!(!should_minimize_for_game(false, false));
+        assert!(!should_minimize_for_game(true, true));
+        assert!(should_restore_after_game(true, false));
+        assert!(!should_restore_after_game(false, false));
+        assert!(!should_restore_after_game(true, true));
+
+        let path = std::env::temp_dir().join(format!(
+            "kr-player-automin-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        fs::create_dir(&path).unwrap();
+        let root = Some(path.as_path());
+        assert!(read_preference::<bool>(root, AUTO_MINIMIZE_FILE).unwrap_or(true));
+        assert!(save_preference(root, AUTO_MINIMIZE_FILE, false));
+        assert!(!read_preference::<bool>(root, AUTO_MINIMIZE_FILE).unwrap_or(true));
+        assert!(save_preference(root, AUTO_MINIMIZE_FILE, true));
+        assert!(read_preference::<bool>(root, AUTO_MINIMIZE_FILE).unwrap_or(true));
+        fs::remove_dir_all(path).unwrap();
     }
 }
