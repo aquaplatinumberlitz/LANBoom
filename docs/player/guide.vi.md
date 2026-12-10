@@ -66,6 +66,7 @@ Khi chơi khác mạng, cần gói có dịch vụ tra mã đang hoạt động.
 
 - Kiểm tra mạng và chọn đúng Server, sau đó bấm **Thử lại**. Nếu vẫn lỗi, hỏi Admin xem Server còn mở không.
 - Luôn mở game từ Launcher **LANBoom**. Bấm **?** để xem hướng dẫn ngay trong Launcher.
+- **Màn hình 1080p / 2K / 4K:** Game tự phóng to sắc nét chuẩn **4:3** (`1200×900` trên 1080p, `1600×1200` 2× trên 2K, `2400×1800` 3× trên 4K). Bạn có thể chọn preset ở **Cài đặt → Kích thước màn hình game**, **kéo góc cửa sổ tự do giữ tỷ lệ 4:3** (tự nhớ kích thước), hoặc bấm **`Alt+Enter` / `F11`** để bật/tắt **Toàn màn hình 4:3 (viền đen hai bên)**.
 
 <!-- version -->
 ## Sai phiên bản hoặc lỗi file
@@ -90,7 +91,7 @@ BoomServer lưu tài khoản và kết quả trên máy bạn, nên máy cần b
 1. Chạy **LANBoom-Setup.exe** trong **LANBoom-Windows-Setup.zip** và tích chọn **Cài thêm BoomServer**, sau đó mở **BoomServer** từ màn hình nền, menu Start hoặc thư mục cài Server.
 2. Đặt **Tên Server**, bấm **Chạy**. Ô thông báo hiện từng bước chuẩn bị; chờ đèn trạng thái chuyển xanh và dòng **Đang chạy**.
 3. Khi Server sẵn sàng, **Mã mời Server** ngắn `SV-XXXX-XXXX-XXXX` hiện lên. Bấm **Sao chép mã** (nút đổi thành **Đã chép ✓**) rồi gửi mã cho người chơi; trong LANBoom họ chỉ cần bấm **Dán & Vào ngay**. Mã dùng được cả qua Internet lẫn LAN không có Internet. Mạng cách ly khác dải LAN và không có Internet thì dùng **Cài đặt → Sao chép mã đầy đủ Offline (S1-…)**; mục **Hiện mã đầy đủ (S1-…)** hiện mã này trên cửa sổ.
-4. Đóng cửa sổ thì Server vẫn chạy nền ở khay hệ thống. Bấm biểu tượng BoomServer để mở lại; chuột phải để **Sao chép mã mời** hoặc **Dừng & Thoát**. Bấm **Dừng** trước khi tắt máy. **Sao lưu** tạo bản sao dữ liệu và hiện tên File cùng giờ sao lưu. **Cài đặt** có chọn ngôn ngữ (Tiếng Việt / English / 한국어), thư mục nhận bản sao lưu, **Mở thư mục dữ liệu** và **Tạo mã mời mới** (mã cũ hết hiệu lực, người đang chơi bị ngắt). Khi có lỗi, nội dung đầy đủ hiện ở ô thông báo để đọc hoặc sao chép; bấm **Mở log** để xem Log.
+4. Giao diện **BoomServer** dùng cùng thiết kế tối hiện đại như trên Linux (chuyển nhanh ngôn ngữ Tiếng Việt / English / 한국어 ngay trên cửa sổ, có sẵn nút **Quản trị GM**, **Sao lưu**, **Mở log** và **Cài đặt** gồm bật/tắt **Unlock All 100%**, thư mục sao lưu thêm, **Mở thư mục dữ liệu**, sao chép mã Offline `S1-…` và **Tạo mã mời mới**). Bấm **Dừng** trước khi đóng cửa sổ hoặc tắt máy; khi có lỗi, nội dung đầy đủ hiện ở ô thông báo để đọc hoặc sao chép.
 
 Khi Windows Firewall hỏi quyền kết nối trực tiếp, bạn có thể cho phép trên mạng **Private**. Nếu từ chối hoặc router không mở được Port, BoomServer vẫn chạy qua relay. Nếu người chơi chưa vào được ngay, chờ dòng trạng thái báo **Đã kết nối relay** rồi thử lại.
 

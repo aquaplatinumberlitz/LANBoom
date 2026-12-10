@@ -142,8 +142,9 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         binary_names += ['kr-launch-identity']
         if not windows:
             binary_names += ['kr-load']
+    has_win_gui = self_host and windows and (Path(binaries) / 'boom-server-gui.exe').is_file()
     if self_host:
-        binary_names += ['boom-server']
+        binary_names += ['boom-server-gui'] if has_win_gui else ['boom-server']
     has_linux_gui = self_host and not windows and (Path(binaries) / 'boom-server-gui').is_file()
     if has_linux_gui:
         binary_names += ['boom-server-gui']
@@ -169,7 +170,7 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
                 if machine not in [62, 183] or architecture not in [None, machine]:
                     raise ValueError('Các binary phải cùng kiến trúc Linux được hỗ trợ')
                 architecture = machine
-        if windows and name == 'boom-server':
+        if windows and name in ('boom-server', 'boom-server-gui'):
             dest = 'BoomServer.exe'
         elif not windows and name == 'boom-server-gui':
             dest = 'BoomServer'

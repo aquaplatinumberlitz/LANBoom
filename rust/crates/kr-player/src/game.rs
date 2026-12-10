@@ -2,7 +2,7 @@
 use crate::Language;
 use crate::diag::PRELOGIN_SLOTS;
 use kr_tunnel::prelogin::{ACCOUNT_SESSION_ENDED_EXIT, heartbeat, trace::LOG_NAME};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs,
     io::{self, Write},
@@ -14,10 +14,42 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum DisplayMode {
+    #[default]
+    Auto,
+    Scale1x,
+    Scale1_5x,
+    Scale2x,
+    Borderless,
+}
+
+impl DisplayMode {
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Auto,
+        Self::Scale1x,
+        Self::Scale1_5x,
+        Self::Scale2x,
+        Self::Borderless,
+    ];
+
+    pub(crate) fn env_value(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Scale1x => "800x600",
+            Self::Scale1_5x => "1200x900",
+            Self::Scale2x => "1600x1200",
+            Self::Borderless => "borderless",
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct LaunchOptions {
     pub display_compat: bool,
     pub ime_guard: bool,
+    pub display_mode: DisplayMode,
 }
 
 impl Default for LaunchOptions {
@@ -25,6 +57,7 @@ impl Default for LaunchOptions {
         Self {
             display_compat: true,
             ime_guard: true,
+            display_mode: DisplayMode::Auto,
         }
     }
 }
@@ -688,6 +721,19 @@ fn start_inner(
             Command::new(&executable)
         }
     };
+    let save_path = config.state.join("window_size.txt");
+    game.env(
+        "LANBOOM_DISPLAY",
+        config.launch_options.display_mode.env_value(),
+    );
+    if wine_runtime.is_some() {
+        game.env(
+            "LANBOOM_DISPLAY_SAVE",
+            format!("Z:{}", save_path.display().to_string().replace('/', "\\")),
+        );
+    } else {
+        game.env("LANBOOM_DISPLAY_SAVE", &save_path);
+    }
     game.arg("multiserveridx:0")
         .current_dir(&directory)
         .stdin(Stdio::null())
@@ -809,6 +855,7 @@ mod tests {
             LaunchOptions {
                 display_compat: true,
                 ime_guard: false,
+                ..LaunchOptions::default()
             },
         );
         let values = command
@@ -831,6 +878,7 @@ mod tests {
             LaunchOptions {
                 display_compat: false,
                 ime_guard: false,
+                ..LaunchOptions::default()
             },
         );
         let values = command
@@ -839,6 +887,22 @@ mod tests {
             .collect::<std::collections::HashMap<_, _>>();
         assert_eq!(values.get("WINEDLLOVERRIDES"), Some(&"mscoree=d;mshtml=d"));
         assert!(!values.contains_key("MESA_EXTENSION_OVERRIDE"));
+    }
+
+    #[test]
+    fn display_mode_env_values_and_serde_roundtrip() {
+        for (mode, expected) in [
+            (DisplayMode::Auto, "auto"),
+            (DisplayMode::Scale1x, "800x600"),
+            (DisplayMode::Scale1_5x, "1200x900"),
+            (DisplayMode::Scale2x, "1600x1200"),
+            (DisplayMode::Borderless, "borderless"),
+        ] {
+            assert_eq!(mode.env_value(), expected);
+            let raw = serde_json::to_string(&mode).unwrap();
+            let parsed: DisplayMode = serde_json::from_str(&raw).unwrap();
+            assert_eq!(parsed, mode);
+        }
     }
 
     #[cfg(unix)]

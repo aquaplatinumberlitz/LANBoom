@@ -121,5 +121,5 @@ jobs:
           rustup target add x86_64-pc-windows-gnu
       - name: Build Windows BoomServer, setup, service, admin and TLS provisioning binaries
         run: >
-          cargo build --locked --target x86_64-pc-windows-gnu -p kr-setup -p kr-service -p kr-tunnel
-          --bin kr-setup --bin kr-service --bin kr-admin --bin kr-launch-identity --bin boom-server
+          cargo build --locked --target x86_64-pc-windows-gnu -p kr-setup -p kr-server-gui -p kr-service -p kr-tunnel
+          --bin kr-setup --bin boom-server-gui --bin kr-service --bin kr-admin --bin kr-launch-identity --bin boom-server

@@ -30,6 +30,22 @@ impl std::fmt::Display for LocalizedBotDifficulty {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DisplayModeChoice(crate::game::DisplayMode, Language);
+
+impl std::fmt::Display for DisplayModeChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let key = match self.0 {
+            crate::game::DisplayMode::Auto => Copy::DisplayAuto,
+            crate::game::DisplayMode::Scale1x => Copy::Display1x,
+            crate::game::DisplayMode::Scale1_5x => Copy::Display1_5x,
+            crate::game::DisplayMode::Scale2x => Copy::Display2x,
+            crate::game::DisplayMode::Borderless => Copy::DisplayBorderless,
+        };
+        f.write_str(self.1.get(key))
+    }
+}
+
 impl Player {
     fn t(&self, key: Copy) -> &'static str {
         self.language.get(key)
@@ -42,6 +58,24 @@ impl Player {
             .width(148)
             .style(look::dropdown)
             .into()
+    }
+
+    fn display_mode_menu(&self) -> Element<'_, Message> {
+        let lang = self.language;
+        let options: Vec<_> = crate::game::DisplayMode::ALL
+            .into_iter()
+            .map(|m| DisplayModeChoice(m, lang))
+            .collect();
+        pick_list(
+            options,
+            Some(DisplayModeChoice(self.launch_options.display_mode, lang)),
+            |choice| Message::DisplayMode(choice.0),
+        )
+        .text_size(13.5)
+        .padding([9, 12])
+        .width(260)
+        .style(look::dropdown)
+        .into()
     }
 
     fn link(&self, key: Copy, screen: Screen) -> Element<'_, Message> {
@@ -727,6 +761,18 @@ impl Player {
                         self.language_menu()
                     ]
                     .align_y(Alignment::Center),
+                    column![
+                        row![
+                            wrap(Copy::DisplayMode),
+                            Space::new().width(Length::Fill),
+                            self.display_mode_menu()
+                        ]
+                        .align_y(Alignment::Center),
+                        text(self.t(Copy::DisplayModeHint))
+                            .size(12)
+                            .color(look::MUTED),
+                    ]
+                    .spacing(6),
                     toggler(self.launch_options.display_compat)
                         .label(self.t(Copy::DisplayCompat))
                         .text_size(14)
@@ -966,13 +1012,11 @@ impl Player {
         }
         let dialog = container(column![titlebar, content].spacing(18))
             .max_height(height - 48.0)
-            .width(
-                (self.size.width - 48.0).min(if matches!(screen, Screen::Help(_)) {
-                    820.0
-                } else {
-                    480.0
-                }),
-            )
+            .width((self.size.width - 48.0).min(match screen {
+                Screen::Help(_) => 820.0,
+                Screen::Settings => 540.0,
+                _ => 480.0,
+            }))
             .padding(24)
             .style(look::modal);
         container(dialog)

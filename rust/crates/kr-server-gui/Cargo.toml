@@ -14,3 +14,6 @@ kr-service = { path = "../kr-service" }
 tokio.workspace = true
 iced = { version = "=0.14.0", default-features = false, features = ["tiny-skia", "x11", "tokio", "image-without-codecs", "advanced-shaping"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
