@@ -20,7 +20,7 @@
 - **🔓 100% 해금 — 현질 없음, 뽑기 없음, Pay-to-Win 없음:** 유료 캐시도, 능력치 VIP도, 과금 유도가 전혀 없는 순수 무료 게임입니다. **비공개 방**에서는 첫 판부터 모든 캐릭터, 치장, 탈것, 펫과 **게임 내 상점** 전체가 **100% 무료 해금**되어 오직 실력과 팀워크로만 승부합니다.
 - **🖥️ 원작 온라인처럼 직접 운영하고 관리하는 내 서버 (BoomServer):** 동아리, 학교, 스트리머나 커뮤니티를 위해 원작처럼 성장과 기록이 남는 서버를 열고 싶다면 **BoomServer**(Windows / Linux / Docker)로 PC나 VPS에 전용 서버를 구축할 수 있습니다. 계정, 레벨·경험치·루찌 저장, 웹 랭킹·웹 상점, 길드, 커플, GM 관리 도구를 모두 갖추며 처음부터 전부 해금할지 루찌로 모으게 할지도 서버 주인이 직접 정합니다. 플레이어는 짧은 초대 코드 `SV-XXXX-XXXX-XXXX` 하나로 인터넷과 인터넷 없는 LAN 모두에서 접속합니다.
 - **🛡️ 그 누구도 당신의 게임을 두 번 다시 닫을 수 없습니다:** 클라이언트, 비공개 방 호스트, 전용 서버 프로그램 모두 플레이어의 컴퓨터에서 직접 돌아갑니다. 어느 회사의 서버 종료 결정에도 영향받지 않고 언제든 영원히 플레이할 수 있습니다.
-- **🌏 3개 국어 완벽 지원 & 원클릭 간편 실행:** **한국어** 원작 감성은 그대로 유지하고, 33,000줄 이상의 텍스트와 1,400개 이상의 UI 이미지를 기계 번역 없이 **English**·**Tiếng Việt**로 정교하게 현지화했습니다. 관리자 권한이 필요 없는 Windows 설치기와 Wine이 내장된 Linux 포터블 패키지로 압축만 풀면 바로 시작됩니다.
+- **🌏 3개 국어 완벽 지원 & 원클릭 간편 실행:** **한국어** 원작 감성은 그대로 유지하고, **Gemini 4 Carbon**·**Claude Fable 5.2** 같은 최신 AI 모델의 도움으로 33,000줄 이상의 텍스트와 1,400개 이상의 UI 이미지를 **English**·**Tiếng Việt**로 정교하게 현지화·리터칭했습니다. 관리자 권한이 필요 없는 Windows 설치기와 Wine이 내장된 Linux 포터블 패키지로 압축만 풀면 바로 시작됩니다.
 
 ## 스크린샷
 
@@ -69,7 +69,7 @@
 
 ## 1분 만에 시작하기
 
-1. [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases)에서 패키지를 **다운로드**합니다: Windows는 **LANBoom-Windows-Setup.zip**, Linux는 **LANBoom-Linux.tar.gz**(Wine 내장), Linux/VPS 전용 서버는 **BoomServer-Linux.tar.gz**.
+1. [GitHub Releases](https://github.com/aquaplatinumberlitz/LANBoom/releases)에서 패키지를 **다운로드**합니다: Windows는 **LANBoom-Windows-Setup.zip**, Linux는 **LANBoom-Linux.tar.gz**(Wine 내장), Linux/VPS 전용 서버는 **BoomServer-Linux.tar.gz**.
 2. **압축을 풀고 실행합니다:** Windows는 `LANBoom-Setup.exe`를 실행해 관리자 권한 없이 설치하고(내 서버도 열려면 **BoomServer** 체크), Linux는 `LANBoom`을 바로 실행합니다. 설치기나 런처에서 언어를 선택하세요.
 3. **원하는 모드로 출발:**
    - **오프라인 / 친구와 비공개 방:** 이름을 적고 **AI 봇** 옵션을 고른 뒤 **방 만들기**를 눌러 짧은 `PR-XXXX-XXXX` 코드를 보냅니다(인터넷 없이 LAN / VPN으로 할 때는 **LAN 코드 복사**로 `LAN-XXXX-XXXX-XXXX`). 친구는 코드를 복사해 **붙여넣고 참가**만 누르면 됩니다.
@@ -104,6 +104,6 @@
 ## 커뮤니티
 
 - 💬 Discord: [LANBoom Discord 참여하기](https://discord.gg/ag2eEsryNe)
-- 📦 다운로드: [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases)
-- 🐛 버그 제보 & 제안: [GitHub Issues](https://github.com/aquaplatinumberlitz/boom-kr-server/issues)
+- 📦 다운로드: [GitHub Releases](https://github.com/aquaplatinumberlitz/LANBoom/releases)
+- 🐛 버그 제보 & 제안: [GitHub Issues](https://github.com/aquaplatinumberlitz/LANBoom/issues)
 - 🛠️ 개발자: [기술 문서](docs/DEVELOPMENT.md)

@@ -20,7 +20,7 @@
 - **🔓 Mở khóa 100% — Không nạp thẻ, Không Pay-to-Win:** Hoàn toàn miễn phí, không tiền thật, không VIP đè chỉ số, không vòng quay hút máu. Trong **Phòng riêng**, toàn bộ nhân vật, trang phục, xe cưỡi, thú cưng và cả **Siêu thị trong game** đều **mở sẵn miễn phí 100%** ngay từ ván đầu — thắng thua thuần kỹ năng đặt bom.
 - **🖥️ Tự dựng Server riêng (BoomServer) nếu muốn quản lý như game gốc:** Muốn vận hành một thế giới Boom lâu dài cho hội nhóm, quán nét hay cộng đồng? **BoomServer** cho phép tự mở server riêng trên PC hoặc VPS (Windows / Linux / Docker) với tài khoản, lưu cấp độ / EXP / VÀNG, bảng xếp hạng & Siêu thị Web, Bang hội, Kết đôi và quyền GM — bạn tự quyết định mở khóa hết hay cày cuốc. Người chơi vào Server chỉ bằng một mã mời ngắn `SV-XXXX-XXXX-XXXX`, dùng được cả qua Internet lẫn mạng LAN không có Internet.
 - **🛡️ Không ai có thể đóng cửa game của bạn lần thứ 2:** Toàn bộ trò chơi, kết nối phòng riêng và phần mềm máy chủ đều nằm trọn trên máy của chính bạn. Không phụ thuộc bất kỳ máy chủ tổng nào — chừng nào bạn còn muốn chơi, game còn sống mãi.
-- **🌏 Tiếng Việt & Tiếng Anh chỉn chu, tải về là chơi:** Hơn **33.000 dòng chữ** và **1.400+ ảnh giao diện** được dịch, vẽ lại thủ công sang **Tiếng Việt** và **English** (giữ nguyên **한국어** gốc), chat tiếng Việt có dấu mượt mà. Bộ cài Windows không cần quyền Admin, gói Linux kèm sẵn Wine.
+- **🌏 Tiếng Việt & Tiếng Anh chỉn chu, tải về là chơi:** Hơn **33.000 dòng chữ** và **1.400+ ảnh giao diện** được biên dịch, căn chỉnh hiển thị và vẽ lại sang **Tiếng Việt** & **English** (giữ nguyên **한국어** gốc) nhờ các mô hình AI tối tân như **Gemini 4 Carbon** và **Claude Fable 5.2**, hỗ trợ chat tiếng Việt có dấu mượt mà. Bộ cài Windows không cần quyền Admin, gói Linux kèm sẵn Wine.
 
 ## Ảnh chụp trong game
 
@@ -73,7 +73,7 @@
 
 ## Bắt đầu chơi trong 1 phút
 
-1. **Tải gói cài đặt** tại [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases): **LANBoom-Windows-Setup.zip** (Windows), **LANBoom-Linux.tar.gz** (Linux, đã kèm sẵn Wine), hoặc **BoomServer-Linux.tar.gz** (dành cho VPS/Linux chạy Server riêng).
+1. **Tải gói cài đặt** tại [GitHub Releases](https://github.com/aquaplatinumberlitz/LANBoom/releases): **LANBoom-Windows-Setup.zip** (Windows), **LANBoom-Linux.tar.gz** (Linux, đã kèm sẵn Wine), hoặc **BoomServer-Linux.tar.gz** (dành cho VPS/Linux chạy Server riêng).
 2. **Giải nén và mở ngay:** Trên Windows chạy `LANBoom-Setup.exe` (không đòi quyền Admin, có ô tích cài kèm **BoomServer** nếu muốn tự mở server). Trên Linux mở thẳng `LANBoom`. Chọn ngôn ngữ ngay trên trình cài hoặc Launcher.
 3. **Vào chiến:**
    - **Chơi Offline / Phòng riêng cùng bạn bè:** Nhập tên nhân vật, tùy chọn bật/tắt **Bot AI**, bấm **Mở phòng riêng** rồi gửi mã ngắn `PR-XXXX-XXXX` (hoặc **Chép mã LAN** `LAN-XXXX-XXXX-XXXX` để chơi qua LAN / VPN không cần Internet) — bạn bè chỉ cần chép mã và bấm **Dán & Vào ngay**.
@@ -108,6 +108,6 @@ Chủ **BoomServer** quản lý Server qua trang **Quản trị GM** (7 tab) tr�
 ## Cộng đồng
 
 - 💬 Discord: [Tham gia Discord LANBoom](https://discord.gg/ag2eEsryNe)
-- 📦 Tải game: [GitHub Releases](https://github.com/aquaplatinumberlitz/boom-kr-server/releases)
-- 🐛 Báo lỗi & Góp ý: [GitHub Issues](https://github.com/aquaplatinumberlitz/boom-kr-server/issues)
+- 📦 Tải game: [GitHub Releases](https://github.com/aquaplatinumberlitz/LANBoom/releases)
+- 🐛 Báo lỗi & Góp ý: [GitHub Issues](https://github.com/aquaplatinumberlitz/LANBoom/issues)
 - 🛠️ Nhà phát triển: [Tài liệu kỹ thuật](docs/DEVELOPMENT.md)
