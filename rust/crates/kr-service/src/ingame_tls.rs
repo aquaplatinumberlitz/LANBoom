@@ -996,7 +996,11 @@ async fn stream(
             last = (Some(input.opcode), subtype);
             charge_bytes(&resources, &input, lane.in_lobby())?;
             let mut owner = resources.owner.lock().await;
-            if owner.is_none() && matches!(input.opcode, 1 | 62) {
+            if matches!(input.opcode, 1 | 62)
+                && owner
+                    .as_ref()
+                    .is_none_or(|d| !d.has_roster() && d.login_connection() != id)
+            {
                 *owner = Some(Driver::new(
                     LocalSession::new(resources.client.clone(), id)
                         .map_err(|_| io::Error::other("native owner creation"))?
@@ -1265,15 +1269,8 @@ async fn stream(
             {
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
-                    live_fullgame::Family::F7
-                    | live_fullgame::Family::F6
-                    | live_fullgame::Family::Megaphone => {
-                        lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
-                    }
-                    live_fullgame::Family::Guild if matches!(opcode, 53 | 763) => {
-                        lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
-                    }
-                    _ => lane.in_lobby() && !room.in_room(),
+                    live_fullgame::Family::Plaza => lane.in_lobby() && !room.in_room(),
+                    _ => lane.in_lobby() && (!room.in_room() || room.in_waiting_room()),
                 };
                 if !allowed {
                     if resources.player_full_game_mode {
@@ -2677,6 +2674,13 @@ async fn stream(
                     Some(resources.config.session_idle_seconds),
                 )
                 .await?;
+            if let Some(reason) = driver.take_last_login_denied() {
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_login_denied_retry",
+                    "reason": reason,
+                    "stream_id": id,
+                }));
+            }
             if matches!(opcode, 1 | 6) && !driver.authorities().is_empty() {
                 resources.update_live_registration(driver.authorities(), &transport);
             }
@@ -3225,6 +3229,16 @@ pub(crate) async fn serve(
     if let Some(bm) = &bot_manager {
         bm.shutdown_all().await;
     }
+    if let Some(fg) = &full_game {
+        fg.detach_bot_manager();
+    }
+    if let Some(active) = profile.accounts.as_ref()
+        && let Ok(mut slot) = active.full_game_hub().lock()
+    {
+        *slot = None;
+    }
+    drop(_bot_watchdog);
+    drop(_wda_task);
     endpoint.close(0u8.into(), b"server stopping");
     if tokio::time::timeout(Duration::from_secs(7), async {
         while owners.join_next().await.is_some() {}
@@ -3235,6 +3249,8 @@ pub(crate) async fn serve(
         owners.abort_all();
         while owners.join_next().await.is_some() {}
     }
+    drop(bot_manager);
+    drop(full_game);
     result
 }
 pub(super) async fn enter_lobby_with_projection(

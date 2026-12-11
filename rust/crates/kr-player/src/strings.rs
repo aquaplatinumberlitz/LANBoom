@@ -81,6 +81,9 @@ strings! {
     Repair => "Sửa file", "Repair files", "파일 복구";
     FilesBad => "File game thiếu hoặc bị lỗi. Hãy bấm Sửa file.", "Game files could not be verified. Check or repair them from the bundle.", "게임 파일을 확인할 수 없습니다. 설치 패키지에서 파일을 확인하거나 복구해 주세요.";
     StartBad => "Không thể mở game. Hãy thử lại.", "The game could not start. Please try again.", "게임을 시작할 수 없습니다. 다시 시도해 주세요.";
+    GameClosedUnexpectedly => "Game đã đóng bất ngờ hoặc mất kết nối Server. Hãy thử vào lại.", "The game closed unexpectedly or lost connection to the server. Please try again.", "게임이 예기치 않게 종료되었거나 서버 연결이 끊겼습니다. 다시 시도해 주세요.";
+    TrayOpen => "Mở LANBoom", "Open LANBoom", "LANBoom 열기";
+    TrayQuit => "Thoát LANBoom", "Quit LANBoom", "LANBoom 종료";
     WriteBad => "Không ghi được file game. Hãy kiểm tra quyền ghi của thư mục.", "Game files could not be written. Check folder permissions.", "게임 파일에 쓸 수 없습니다. 폴더의 쓰기 권한을 확인해 주세요.";
     SessionEnded => "Phiên chơi đã kết thúc. Hãy mở game để đăng nhập lại.", "The game session ended. Open the game to sign in again.", "게임 세션이 종료되었습니다. 게임을 열고 다시 로그인해 주세요.";
     PrefBad => "Không thể lưu lựa chọn.", "Your choice could not be saved.", "선택 사항을 저장할 수 없습니다.";

@@ -456,10 +456,19 @@ typedef int(__attribute__((stdcall)) * isiconic_t)(void *);
 typedef unsigned short(__attribute__((stdcall)) * regclsa_t)(const wndclassexa_t *);
 typedef long(__attribute__((stdcall)) * defwndproc_t)(void *, unsigned, unsigned, long);
 typedef void *(__attribute__((stdcall)) * getstockobj_t)(int);
+typedef void *(__attribute__((stdcall)) * getdc_t)(void *);
+typedef int(__attribute__((stdcall)) * releasedc_t)(void *, void *);
+typedef int(__attribute__((stdcall)) * fillrect_t)(void *, const rect_t *, void *);
+typedef void *(__attribute__((stdcall)) * bink_buf_open_t)(void *, unsigned, unsigned, unsigned);
+typedef int(__attribute__((stdcall)) * bink_buf_set_scale_t)(void *, unsigned, unsigned);
+typedef void *(__attribute__((thiscall)) * loginstage_cmd_t)(void *, unsigned);
 
 static d3d9_init_t orig_d3d9_init;
 static d3d9_validate_t orig_d3d9_validate;
 static d3d9_changesize_t orig_d3d9_changesize;
+static bink_buf_open_t orig_bink_buf_open;
+static bink_buf_set_scale_t orig_bink_buf_set_scale;
+static loginstage_cmd_t orig_loginstage_cmd;
 
 static getenv_t d_getenv;
 static createfilea_t d_createfile;
@@ -483,6 +492,9 @@ static isiconic_t d_isiconic;
 static regclsa_t d_regcls;
 static defwndproc_t d_defwndproc;
 static getstockobj_t d_getstockobj;
+static getdc_t d_getdc;
+static releasedc_t d_releasedc;
+static fillrect_t d_fillrect;
 
 static void *g_d3d9_renderer;
 static void *g_game_hwnd;
@@ -497,6 +509,7 @@ static int g_disp_in_resize;
 static int g_user_sizing;
 static int g_matte_class_ok;
 static char g_disp_save_path[512];
+static char g_register_trigger_path[512];
 
 static int parse_wxh(const char *s, int *out_w, int *out_h) {
     int w = 0, h = 0, i = 0;
@@ -605,6 +618,49 @@ static void load_saved_size(int *out_w, int *out_h, int *ok) {
         }
     }
     d_closehandle(f);
+}
+
+static void trigger_launcher_register(void) {
+    unsigned wr = 0;
+    if (!g_register_trigger_path[0] || !d_createfile || !d_writefile || !d_closehandle) return;
+    void *f = d_createfile(g_register_trigger_path, 0x40000000 /*GENERIC_WRITE*/, 1,
+                           0, 2 /*CREATE_ALWAYS*/, 0x80, 0);
+    if (!f || f == (void *)-1) return;
+    d_writefile(f, "1\n", 2, &wr, 0);
+    d_closehandle(f);
+}
+
+static __attribute__((thiscall)) void *hook_loginstage_cmd(void *self, unsigned cmd_id) {
+    if (cmd_id == 1001 && g_register_trigger_path[0]) {
+        trigger_launcher_register();
+        return self;
+    }
+    return orig_loginstage_cmd ? orig_loginstage_cmd(self, cmd_id) : self;
+}
+
+static __attribute__((stdcall)) void *hook_bink_buf_open(void *hwnd, unsigned w, unsigned h, unsigned flags) {
+    /* Clear full scaled window to pure black before Bink draws intro frames so
+     * no uninitialized yellow/garbage border ever shows around nm.bik. */
+    if (hwnd && d_getdc && d_releasedc && d_getclientrect && d_fillrect && d_getstockobj) {
+        rect_t cr;
+        if (d_getclientrect(hwnd, &cr)) {
+            void *hdc = d_getdc(hwnd);
+            if (hdc) {
+                void *br = d_getstockobj(4 /*BLACK_BRUSH*/);
+                if (br) d_fillrect(hdc, &cr, br);
+                d_releasedc(hwnd, hdc);
+            }
+        }
+    }
+    return orig_bink_buf_open ? orig_bink_buf_open(hwnd, w, h, flags) : 0;
+}
+
+static __attribute__((stdcall)) int hook_bink_buf_set_scale(void *buf, unsigned w, unsigned h) {
+    if (g_disp_w >= 800 && g_disp_h >= 600) {
+        w = (unsigned)g_disp_w;
+        h = (unsigned)g_disp_h;
+    }
+    return orig_bink_buf_set_scale ? orig_bink_buf_set_scale(buf, w, h) : 0;
 }
 
 static void save_custom_size(int w, int h) {
@@ -806,16 +862,26 @@ static __attribute__((stdcall)) long hook_game_wndproc(void *hwnd, unsigned msg,
     if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/ && lp) {
         windowpos_t *wpos = (windowpos_t *)lp;
         if (!g_disp_in_resize && !g_user_sizing && !(wpos->flags & 0x0001 /*SWP_NOSIZE*/) &&
-            g_disp_w >= 800 && g_disp_h >= 600 && d_getwlong && d_adjrect) {
+            g_disp_w > 800 && g_disp_h > 600 && d_getwlong && d_adjrect) {
             int ow = g_disp_w, oh = g_disp_h;
+            int min_ow = 800, min_oh = 600;
             if (!g_disp_borderless) {
+                long style = d_getwlong(hwnd, -16);
                 rect_t rc = {0, 0, g_disp_w, g_disp_h};
-                d_adjrect(&rc, (unsigned)d_getwlong(hwnd, -16), 0);
+                d_adjrect(&rc, (unsigned)style, 0);
                 ow = (int)(rc.right - rc.left);
                 oh = (int)(rc.bottom - rc.top);
+                rect_t mrc = {0, 0, 800, 600};
+                d_adjrect(&mrc, (unsigned)style, 0);
+                min_ow = (int)(mrc.right - mrc.left);
+                min_oh = (int)(mrc.bottom - mrc.top);
             }
-            wpos->cx = ow;
-            wpos->cy = oh;
+            /* Only block CA.exe's internal 800x600 snap-back (e.g. CLogoMan/init);
+             * let Linux/Wine window managers (KWin/X11) drag-resize freely! */
+            if (g_disp_borderless || (wpos->cx <= min_ow + 2 && wpos->cy <= min_oh + 2)) {
+                wpos->cx = ow;
+                wpos->cy = oh;
+            }
         }
         /* Do NOT forward WM_WINDOWPOSCHANGING to CA.exe's original WndProc, which clamps size to 800x600. */
         return 0;
@@ -857,6 +923,35 @@ static __attribute__((stdcall)) long hook_game_wndproc(void *hwnd, unsigned msg,
             apply_live_resize(0, 0, 1, 0, 0);
         }
         return 0;
+    }
+    if ((msg == 0x0005 /*WM_SIZE*/ && wp == 0 /*SIZE_RESTORED*/) ||
+        (msg == 0x0047 /*WM_WINDOWPOSCHANGED*/ && lp &&
+         !(((windowpos_t *)lp)->flags & 0x0001 /*SWP_NOSIZE*/))) {
+        if (!g_disp_borderless && !g_disp_in_resize && !g_user_sizing && d_getclientrect) {
+            rect_t cr;
+            if (d_getclientrect(hwnd, &cr)) {
+                int nw = (int)(cr.right - cr.left);
+                int nh = (int)(cr.bottom - cr.top);
+                if (nw >= 320 && nh >= 240 && (nw != g_disp_w || nh != g_disp_h)) {
+                    int dw = nw > g_disp_w ? nw - g_disp_w : g_disp_w - nw;
+                    int dh = nh > g_disp_h ? nh - g_disp_h : g_disp_h - nh;
+                    int target_w = (dh * 4 > dw * 3) ? (nh * 4) / 3 : nw;
+                    int cw, ch;
+                    rect_t wa;
+                    get_work_area(&wa);
+                    clamp_4x3(target_w,
+                              (int)(wa.right - wa.left) - 16,
+                              (int)(wa.bottom - wa.top) - 40, &cw, &ch);
+                    if (cw != g_disp_w || ch != g_disp_h) {
+                        apply_live_resize(cw, ch, 0, 1, 1);
+                    } else {
+                        g_disp_in_resize = 1;
+                        apply_window_chrome(hwnd, 1);
+                        g_disp_in_resize = 0;
+                    }
+                }
+            }
+        }
     }
     if (msg == 0x0006 /*WM_ACTIVATE*/ || msg == 0x0005 /*WM_SIZE*/) {
         if (g_disp_borderless && !g_disp_in_resize) {
@@ -978,8 +1073,16 @@ static void init_display_scaler(void *k32, void *user32, gpa_t gpa, gmh_t gmh) {
     d_isiconic = (isiconic_t)gpa(user32, "IsIconic");
     d_regcls = (regclsa_t)gpa(user32, "RegisterClassExA");
     d_defwndproc = (defwndproc_t)gpa(user32, "DefWindowProcA");
+    d_getdc = (getdc_t)gpa(user32, "GetDC");
+    d_releasedc = (releasedc_t)gpa(user32, "ReleaseDC");
+    d_fillrect = (fillrect_t)gpa(user32, "FillRect");
     gdi32 = gmh("gdi32.dll");
     d_getstockobj = gdi32 ? (getstockobj_t)gpa(gdi32, "GetStockObject") : 0;
+
+    g_register_trigger_path[0] = 0;
+    if (d_getenv) {
+        d_getenv("LANBOOM_OPEN_REGISTER_FILE", g_register_trigger_path, sizeof(g_register_trigger_path));
+    }
 
     if (vp((void *)VT_D3D9_BASE, 0x120, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
         orig_d3d9_init = (d3d9_init_t) * (void **)VT_D3D9_INIT;
@@ -989,6 +1092,28 @@ static void init_display_scaler(void *k32, void *user32, gpa_t gpa, gmh_t gmh) {
         *(void **)VT_D3D9_VALIDATE = (void *)hook_d3d9_validate;
         *(void **)VT_D3D9_CHANGESIZE = (void *)hook_d3d9_changesize;
         vp((void *)VT_D3D9_BASE, 0x120, old_prot, &old_prot);
+    }
+    if (vp((void *)IAT_BINKBUFFEROPEN, 0x20, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+        orig_bink_buf_open = (bink_buf_open_t) * (void **)IAT_BINKBUFFEROPEN;
+        orig_bink_buf_set_scale = (bink_buf_set_scale_t) * (void **)IAT_BINKBUFFERSETSCALE;
+        *(void **)IAT_BINKBUFFEROPEN = (void *)hook_bink_buf_open;
+        *(void **)IAT_BINKBUFFERSETSCALE = (void *)hook_bink_buf_set_scale;
+        vp((void *)IAT_BINKBUFFEROPEN, 0x20, old_prot, &old_prot);
+    }
+    if (g_register_trigger_path[0]) {
+        /* Enable LoginStage Register button (BtNewID, 1001) and route clicks to LANBoom. */
+        if (vp((void *)PATCH_BTNEWID_DISABLE, 8, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+            u8 *p = (u8 *)PATCH_BTNEWID_DISABLE;
+            if (p[0] == 0x6a && p[1] == 0x00) {
+                p[1] = 0x01;
+            }
+            vp((void *)PATCH_BTNEWID_DISABLE, 8, old_prot, &old_prot);
+        }
+        if (vp((void *)VT_LOGINSTAGE_CMD, 8, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+            orig_loginstage_cmd = (loginstage_cmd_t) * (void **)VT_LOGINSTAGE_CMD;
+            *(void **)VT_LOGINSTAGE_CMD = (void *)hook_loginstage_cmd;
+            vp((void *)VT_LOGINSTAGE_CMD, 8, old_prot, &old_prot);
+        }
     }
 }
 

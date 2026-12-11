@@ -180,6 +180,28 @@ pub const ROTATE_CONFIRM_MSG: Text = [
 ];
 pub const CONFIRM: Text = ["Xác nhận", "Confirm", "확인"];
 pub const CANCEL: Text = ["Huỷ", "Cancel", "취소"];
+pub const CLOSE_WARN_TITLE: Text = [
+    "Server đang chạy — Bạn muốn tắt BoomServer?",
+    "Server is running — Stop BoomServer?",
+    "서버가 실행 중입니다 — BoomServer를 종료할까요?",
+];
+pub const CLOSE_WARN_BODY: Text = [
+    "Nếu tắt BoomServer, bạn và mọi người sẽ không thể đăng nhập hay chơi ở chế độ Server được nữa. Nếu muốn chơi tiếp chế độ Server sau này, bạn sẽ phải khởi động bật lại BoomServer.",
+    "If you stop BoomServer, nobody will be able to log in or play in Server mode until you start BoomServer again.",
+    "BoomServer를 종료하면 다시 시작할 때까지 서버 모드로 로그인하거나 플레이할 수 없습니다.",
+];
+pub const HIDE_TO_TRAY: Text = [
+    "Thu nhỏ xuống khay (Giữ Server chạy)",
+    "Hide to tray (Keep running)",
+    "트레이로 숨기기 (서버 유지)",
+];
+pub const STOP_AND_EXIT: Text = [
+    "Tắt Server & Thoát",
+    "Stop Server & Exit",
+    "서버 중지 및 종료",
+];
+pub const TRAY_OPEN: Text = ["Mở BoomServer", "Open BoomServer", "BoomServer 열기"];
+pub const TRAY_QUIT: Text = ["Thoát BoomServer", "Quit BoomServer", "BoomServer 종료"];
 pub const ROTATING_NOTICE: Text = [
     "Đang tạo mã mời mới và khởi động lại phiên kết nối…",
     "Rotating invite and restarting listeners…",

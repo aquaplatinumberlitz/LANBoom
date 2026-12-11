@@ -423,3 +423,71 @@ fn square_ui_lobby_type_emits_channel_list_14_before_channel_17() {
         worker.shutdown().await.unwrap();
     });
 }
+
+#[test]
+fn full_game_login_denial_keeps_stream_open_for_retry_and_guest_to_account_transition() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let (temp, _, _) = Temp::new();
+    rt().block_on(async {
+        let worker = worker(&temp).await;
+        // 1. Guest 1P trial login & clean disconnect.
+        let mut tmpl = templates();
+        tmpl.auto_identity_string = true;
+        {
+            let mut driver =
+                Driver::new(LocalSession::new(worker.client(), 1).unwrap(), tmpl.clone()).unwrap();
+            let mut lane = Lane::login(1).unwrap();
+            let (mut writer, mut peer) = tokio::io::duplex(8192);
+            driver
+                .packet(&mut lane, input(62, trial(1)), &mut writer, 60, None)
+                .await
+                .unwrap();
+            let mut seq = 43;
+            let reply = receive(&mut peer, &mut seq).await;
+            assert_eq!(reply.opcode, 4);
+            assert_eq!(
+                kr_wire::read_uint(&reply.payload[..1], kr_wire::Width::U8).unwrap(),
+                0
+            );
+            driver.finish().await.unwrap();
+        }
+        // 2. Registered account login: wrong password must NOT terminate the stream;
+        //    retrying with the valid password on the SAME stream succeeds cleanly!
+        let mut wrong = login(&["Alice"]);
+        let idx = wrong.len() - 26;
+        wrong[idx] ^= 1;
+        let mut driver = Driver::new(LocalSession::new(worker.client(), 2).unwrap(), tmpl).unwrap();
+        let mut lane = Lane::login(2).unwrap();
+        let (mut writer, mut peer) = tokio::io::duplex(8192);
+        driver
+            .packet(&mut lane, input(1, wrong), &mut writer, 60, None)
+            .await
+            .expect("full-game invalid credentials must return S->C 4 error without disconnecting");
+        let mut seq = 43;
+        let denied = receive(&mut peer, &mut seq).await;
+        assert_eq!(denied.opcode, 4);
+        assert_eq!(
+            kr_wire::read_uint(&denied.payload[..1], kr_wire::Width::U8).unwrap(),
+            1
+        );
+        // Retry with valid credentials on the exact same login stream.
+        driver
+            .packet(
+                &mut lane,
+                input(1, login(&["Alice"])),
+                &mut writer,
+                60,
+                None,
+            )
+            .await
+            .expect("retry on same login stream after wrong password must succeed");
+        let ok = receive(&mut peer, &mut seq).await;
+        assert_eq!(ok.opcode, 4);
+        assert_eq!(
+            kr_wire::read_uint(&ok.payload[..1], kr_wire::Width::U8).unwrap(),
+            0
+        );
+        driver.finish().await.unwrap();
+        worker.shutdown().await.unwrap();
+    });
+}

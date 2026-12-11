@@ -808,11 +808,11 @@ impl State {
             return Ok(true);
         }
         if resources.player_full_game_mode
-            && opcode == 86
-            && input.body().is_empty()
             && !primary.is_active_member()
+            && matches!(opcode, 79 | 86 | 118 | 127 | 142 | 167 | 190 | 202 | 585)
         {
-            // Ignore duplicate C->S 86 LeaveRoom sent before the 1000ms return241 timer fires.
+            // Ignore stray exit/in-round packets arriving after active departure
+            // while return241 is transitioning the client back to the lobby.
             driver.inspect().await?;
             return Ok(true);
         }

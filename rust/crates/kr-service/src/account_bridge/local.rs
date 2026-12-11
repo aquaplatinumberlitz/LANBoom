@@ -470,18 +470,23 @@ impl LocalSession {
             state.phase = Phase::CheckingLogin;
         }
         let mut cancel = Cancel(self.shared.clone(), true);
-        let pending = match &self.guest_name {
-            Some(name) => self.client.try_named_guest(count, name.clone(), ttl, idle),
-            None => self.client.try_trial_local_current(count, ttl, idle),
-        };
-        let received = pending
-            .map_err(Error::Backend)?
-            .receive()
-            .await
-            .map_err(Error::Backend)?;
-        let rows = self.accept_roster(received)?;
-        cancel.1 = false;
-        Ok(rows)
+        let result = async {
+            let pending = match &self.guest_name {
+                Some(name) => self.client.try_named_guest(count, name.clone(), ttl, idle),
+                None => self.client.try_trial_local_current(count, ttl, idle),
+            };
+            let received = pending
+                .map_err(Error::Backend)?
+                .receive()
+                .await
+                .map_err(Error::Backend)?;
+            self.accept_roster(received)
+        }
+        .await;
+        if result.is_ok() {
+            cancel.1 = false;
+        }
+        result
     }
 
     /// Native credentials produce DB principals, never fixture identities. The
@@ -492,10 +497,24 @@ impl LocalSession {
         ttl: i64,
         idle: Option<i64>,
     ) -> Result<Vec<(Player, u32)>> {
+        self.login_with_retry(body, ttl, idle, false).await
+    }
+
+    pub(crate) async fn login_with_retry(
+        &mut self,
+        body: &[u8],
+        ttl: i64,
+        idle: Option<i64>,
+        allow_retry: bool,
+    ) -> Result<Vec<(Player, u32)>> {
         if self.guest_name.is_some() {
             return Err(Error::Denied);
         }
-        let request = ingame_wire::parse(1, body)?;
+        let request = if allow_retry {
+            ingame_wire::parse_full_game(1, body)?
+        } else {
+            ingame_wire::parse(1, body)?
+        };
         let ingame_wire::Players::Accounts(credentials) = request.players else {
             return Err(Error::UnsupportedWire);
         };
@@ -511,18 +530,33 @@ impl LocalSession {
             .iter()
             .map(|c| (c.login(), c.password()))
             .collect();
-        let received = self
+        let received = match self
             .client
             .try_login_local_current(&borrowed, ttl, idle)
-            .map_err(Error::Backend)?
-            .receive()
-            .await
-            .map_err(Error::Backend)?;
+            .map_err(Error::Backend)
+        {
+            Ok(pending) => pending.receive().await.map_err(Error::Backend),
+            Err(err) => Err(err),
+        };
         drop(borrowed);
         drop(credentials);
-        let rows = self.accept_roster(received)?;
-        cancel.1 = false;
-        Ok(rows)
+        match received.and_then(|r| self.accept_roster(r)) {
+            Ok(rows) => {
+                cancel.1 = false;
+                Ok(rows)
+            }
+            Err(err) => {
+                if allow_retry {
+                    if let Ok(mut state) = self.shared.lock()
+                        && state.phase == Phase::CheckingLogin
+                    {
+                        state.phase = Phase::Empty;
+                    }
+                    cancel.1 = false;
+                }
+                Err(err)
+            }
+        }
     }
 
     fn accept_roster(
