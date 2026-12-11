@@ -1164,6 +1164,10 @@ pub fn load(
     floor_catalog.validate_needle(rules.life_actions.needle())?;
     floor_catalog.validate_stat_policy(rules.item_policy)?;
     let mut model = Room::with_allocation(count, rules.slot_allocation)?;
+    model.full_game_fast_timing = rules.c2_c3.utilities;
+    model
+        .bombs
+        .set_fuse_ms(if rules.c2_c3.utilities { 2900 } else { 6000 });
     if let Some(layout) = cfg.eight_team_layout {
         model.set_eight_layout(layout)?;
     }
@@ -1293,6 +1297,10 @@ pub(crate) fn fork(
     model.set_round_epochs(epochs)?;
     rules.player_choices = player_choices;
     model.free_multi_team = rules.teams == TeamPolicy::FreeMultiTeam;
+    model.full_game_fast_timing = rules.c2_c3.utilities;
+    model
+        .bombs
+        .set_fuse_ms(if rules.c2_c3.utilities { 2900 } else { 6000 });
     model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
         && !managed_round
@@ -3477,16 +3485,17 @@ impl Session {
                 .iter()
                 .filter_map(|m| m.life.death.map(|at| (m.slot, at)))
                 .collect();
+            let settle_window = r.model.settle_window();
             let alias = if dead.len() == 2 {
                 if dead
                     .iter()
-                    .any(|(_, at)| now.duration_since(*at) < Duration::from_secs(8))
+                    .any(|(_, at)| now.duration_since(*at) < settle_window)
                 {
                     return Ok(());
                 }
                 Template::AllDead175
             } else if let Some(&(slot, at)) = dead.first() {
-                if now.duration_since(at) < Duration::from_secs(8)
+                if now.duration_since(at) < settle_window
                     || r.model.bombs.pending()
                     || !members.iter().any(|m| {
                         m.slot != slot
@@ -7027,10 +7036,11 @@ impl Session {
                             immediate.subject = (!next.player_round()).then_some(member.key);
                             effects.push((peer.key.identity, immediate));
                             if let Some(blast) = &blast {
+                                let fuse_ms = if r.rules.c2_c3.utilities { 2900 } else { 6000 };
                                 let mut due = Runtime::member_batch(
                                     peer.key,
                                     Some(ticket.round),
-                                    6000,
+                                    fuse_ms,
                                     vec![("bomb158".into(), blast.clone())],
                                 );
                                 due.guard = Guard::Bomb {
@@ -10772,5 +10782,120 @@ mod p532_crash_hunter_tests {
         );
         assert!(!host.is_active_member());
         assert!(guest.is_active_member());
+    }
+
+    #[test]
+    fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
+        let mut room = Room::with_allocation(2, rules::SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = rules::RoundRoster::Players;
+        room.full_game_fast_timing = true;
+        room.bombs.set_fuse_ms(2900);
+        assert_eq!(room.settle_window(), Duration::from_millis(2500));
+
+        let a = room.enter(1, 11, true).unwrap();
+        let b = room.enter(2, 22, false).unwrap();
+        room.setup(a).unwrap();
+        room.setup(b).unwrap();
+        room.choose(a, None, Some(0)).unwrap();
+        room.choose(b, None, Some(3)).unwrap();
+        room.ready(b).unwrap();
+        let round = room.begin(a).unwrap();
+        room.ack(a, round).unwrap();
+        assert!(room.ack(b, round).unwrap());
+
+        let mut raw_118 = Vec::with_capacity(22);
+        for (val, width) in [
+            (
+                u64::from(crate::room::wire_key(round).unwrap()),
+                kr_wire::Width::U32,
+            ),
+            (0, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (1, kr_wire::Width::U32),
+            (6, kr_wire::Width::U8),
+            (4, kr_wire::Width::U8),
+            (1, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (2, kr_wire::Width::U8),
+            (1, kr_wire::Width::U32),
+            (0, kr_wire::Width::U8),
+        ] {
+            raw_118.extend_from_slice(&kr_wire::write_uint(val, width).unwrap());
+        }
+        let req = crate::bombs::Request::parse_with_remote(&raw_118, false).unwrap();
+        let ticket = room
+            .bombs
+            .place(round, a, 0, &req, &[a, b], 1)
+            .unwrap()
+            .unwrap();
+        let action = kr_wire::kr00967::BombAction119 {
+            motion: kr_wire::kr00967::BombMotion162 {
+                context: 0,
+                slot: 0,
+                selector: 6,
+                bomb_id: ticket.id,
+                source_row: 6,
+                source_column: 4,
+                target_row: 6,
+                target_column: 5,
+            },
+            opaque_tail: [1000, 3],
+        };
+        assert!(
+            room.bombs
+                .move_shoe(round, a, 0, action, Instant::now())
+                .is_ok(),
+            "shoe kick must remain allowed under authentic 2900ms full-game fuse"
+        );
+        room.bombs.finish();
+
+        let at = Instant::now();
+        let trap = crate::life::Report {
+            subtype: 17,
+            slot: 1,
+            tick: 99,
+            digest: "d17".into(),
+            forward: None,
+        };
+        let death = crate::life::Report {
+            subtype: 19,
+            slot: 1,
+            tick: 100,
+            digest: "d19".into(),
+            forward: None,
+        };
+        let surv = crate::life::Report {
+            subtype: 21,
+            slot: 0,
+            tick: 101,
+            digest: "s21".into(),
+            forward: None,
+        };
+        room.members
+            .get_mut(&2)
+            .unwrap()
+            .life
+            .apply(1, &trap, at, None);
+        room.members
+            .get_mut(&2)
+            .unwrap()
+            .life
+            .apply(1, &death, at, None);
+        room.members.get_mut(&1).unwrap().life.apply(
+            0,
+            &surv,
+            at + Duration::from_millis(500),
+            None,
+        );
+        assert_eq!(
+            crate::four_results::outcome(&room, at + Duration::from_millis(2499)),
+            None
+        );
+        assert_eq!(
+            crate::four_results::outcome(&room, at + Duration::from_millis(2500)),
+            Some(crate::four_results::Outcome::Team(0))
+        );
     }
 }

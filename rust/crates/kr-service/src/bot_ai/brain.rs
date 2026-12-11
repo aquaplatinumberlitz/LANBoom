@@ -10,8 +10,8 @@ use std::{
 pub const UDP_MOVE_FRAME_LEN: usize = 17;
 /// `12.5 packets/sec` (`80ms` interval), well within `CP377` (`<= 27 pkt/s`).
 pub const UDP_MOVE_INTERVAL: Duration = Duration::from_millis(80);
-/// Conservative fuse (`ms`) before server bomb detonation (`~3000..4000ms`).
-pub const DEFAULT_BOMB_FUSE_MS: u64 = 3000;
+/// Authentic full-game bomb fuse (`ms`) before server detonation (`2900ms`).
+pub const DEFAULT_BOMB_FUSE_MS: u64 = 2900;
 /// Bubble-trapped survival window before automatic pop-death (`~5000ms`).
 pub const BUBBLE_TRAP_DURATION_MS: u64 = 5000;
 const ALL_RAY_PORTS: u8 = 0b1111;

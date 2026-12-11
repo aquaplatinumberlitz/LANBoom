@@ -81,7 +81,7 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
     let latest = room
         .last_blast
         .map_or(latest_death, |b| b.max(latest_death));
-    if now.checked_duration_since(latest)? < Duration::from_secs(8) {
+    if now.checked_duration_since(latest)? < room.settle_window() {
         return None;
     }
     if all_dead {

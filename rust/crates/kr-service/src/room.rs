@@ -229,6 +229,7 @@ pub struct Room {
     pub(crate) last_blast: Option<std::time::Instant>,
     pub(crate) armed_at: Option<std::time::Instant>,
     pub(crate) participants: BTreeMap<Membership, Participant>,
+    pub(crate) full_game_fast_timing: bool,
 }
 impl Default for Room {
     fn default() -> Self {
@@ -270,6 +271,7 @@ impl Default for Room {
             last_blast: None,
             armed_at: None,
             participants: BTreeMap::new(),
+            full_game_fast_timing: false,
         }
     }
 }
@@ -302,6 +304,16 @@ impl Room {
     }
     pub(crate) fn capacity(&self) -> usize {
         self.capacity
+    }
+    /// Result settle window after the last player death / blast before emitting `S->C 175`.
+    /// Full-game mode uses authentic Crazy Arcade timing (`2.5s`); legacy diagnostic tests
+    /// retain the measured `8s` CP242 baseline.
+    pub(crate) fn settle_window(&self) -> std::time::Duration {
+        if self.full_game_fast_timing {
+            std::time::Duration::from_millis(2500)
+        } else {
+            std::time::Duration::from_secs(8)
+        }
     }
     /// Opt into an eligible solo mode on a pristine player room. Tutorial
     /// additionally requires the caller to supply a verified 1/1 map game type.
