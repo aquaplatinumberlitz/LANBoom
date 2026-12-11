@@ -3297,6 +3297,12 @@ pub(super) async fn enter_lobby_with_projection(
     Ok(())
 }
 
+/// Sandbox wire display balances projected when `unlock_all` is enabled.
+/// Real SQLite ledger balances remain untouched so turning Unlock All off
+/// restores each player's earned Lucci/Cash cleanly.
+const UNLOCK_ALL_DISPLAY_LUCCI: u32 = 9_999_999;
+const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
+
 pub(super) async fn emit_lucci_135(
     driver: &mut Driver,
     lane: &mut Lane,
@@ -3311,6 +3317,7 @@ pub(super) async fn emit_lucci_135(
         .account_service
         .as_ref()
         .ok_or_else(|| io::Error::other("native lucci135 service absent"))?;
+    let unlock_all = resources.is_unlock_all();
     let players: Vec<i64> = driver
         .authorities()
         .iter()
@@ -3323,7 +3330,12 @@ pub(super) async fn emit_lucci_135(
             .profile_get(player_id)
             .await
             .map_err(|error| io::Error::other(format!("native lucci135 profile: {error:?}")))?;
-        let lucci = kr_wire::kr00967::wire_lucci_u32(profile.lucci)?;
+        let raw_lucci = kr_wire::kr00967::wire_lucci_u32(profile.lucci)?;
+        let lucci = if unlock_all {
+            raw_lucci.max(UNLOCK_ALL_DISPLAY_LUCCI)
+        } else {
+            raw_lucci
+        };
         let body = kr_wire::kr00967::lucci135(local_idx, lucci)?;
         driver.lobby_reply(lane, send, 135, &body).await?;
         let _ = resources.events.try_send(serde_json::json!({
@@ -3352,6 +3364,7 @@ pub(super) async fn emit_cash_18(
     let Some(service) = resources.account_service.as_ref() else {
         return Ok(());
     };
+    let unlock_all = resources.is_unlock_all();
     let players: Vec<i64> = driver
         .authorities()
         .iter()
@@ -3361,7 +3374,12 @@ pub(super) async fn emit_cash_18(
         let local_idx =
             u8::try_from(local_idx).map_err(|_| io::Error::other("unsupported cash18 slot"))?;
         let cash = service.cash_get(player_id).await.unwrap_or(0);
-        let remain_cash = kr_wire::kr00967::wire_cash_u32(cash)?;
+        let raw_cash = kr_wire::kr00967::wire_cash_u32(cash)?;
+        let remain_cash = if unlock_all {
+            raw_cash.max(UNLOCK_ALL_DISPLAY_CASH)
+        } else {
+            raw_cash
+        };
         let body = kr_wire::kr00967::cash18(local_idx, remain_cash)?;
         driver
             .lobby_reply(lane, send, kr_wire::kr00967::CASH_SYNC_S2C_OPCODE, &body)
@@ -3585,7 +3603,12 @@ pub(super) async fn current_account_profile_fields(
         return (1, 0);
     };
     let level = u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX);
-    let lucci = kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0);
+    let raw_lucci = kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0);
+    let lucci = if resources.is_unlock_all() {
+        raw_lucci.max(UNLOCK_ALL_DISPLAY_LUCCI)
+    } else {
+        raw_lucci
+    };
     (level, lucci)
 }
 
@@ -3595,21 +3618,34 @@ async fn current_account_local_profile_fields(
 ) -> Vec<(u16, u32, u16)> {
     let bag_pages = kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES;
     let authorities = driver.authorities();
+    let unlock_all = resources.is_unlock_all();
+    let default_lucci = if unlock_all {
+        UNLOCK_ALL_DISPLAY_LUCCI
+    } else {
+        0
+    };
     if authorities.is_empty() {
-        return vec![(1, 0, bag_pages)];
+        return vec![(1, default_lucci, bag_pages)];
     }
     let Some(service) = resources.account_service.as_ref() else {
-        return vec![(1, 0, bag_pages); authorities.len()];
+        return vec![(1, default_lucci, bag_pages); authorities.len()];
     };
     let mut rows = Vec::with_capacity(authorities.len());
     for authority in authorities {
         let player_id = authority.player().player_id;
         let (level, lucci) = match service.profile_get(player_id).await {
-            Ok(profile) => (
-                u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
-                kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0),
-            ),
-            Err(_) => (1, 0),
+            Ok(profile) => {
+                let raw = kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0);
+                (
+                    u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
+                    if unlock_all {
+                        raw.max(UNLOCK_ALL_DISPLAY_LUCCI)
+                    } else {
+                        raw
+                    },
+                )
+            }
+            Err(_) => (1, default_lucci),
         };
         rows.push((level, lucci, bag_pages));
     }
@@ -6167,8 +6203,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             };
             let owner_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
                 .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
-            let mut wire_pets = Vec::with_capacity(receipt.all_pets.len());
+            let mut seen_pet_types = std::collections::BTreeSet::new();
+            let mut wire_pets = Vec::with_capacity(receipt.all_pets.len() + 24);
             for p in &receipt.all_pets {
+                seen_pet_types.insert(p.pet_type);
                 wire_pets.push(PetInfo::for_mypage_pet(
                     p.pet_type,
                     p.pet_sys_id,
@@ -6183,6 +6221,31 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     p.is_limitless_unsealed,
                     p.pet_bag_id,
                 )?);
+            }
+            // Keep all 24 unlock-all catalog pets present in `PetList226` so `CPetWnd`'s
+            // active selection index never goes out of bounds and crashes `CA.exe` in MyPage.
+            if unlock_all && let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+                for &(pet_type, pet_sys_id, ref pet_name) in
+                    cat.pet_unlock_entries().iter().take(24)
+                {
+                    if !seen_pet_types.insert(pet_type) {
+                        continue;
+                    }
+                    wire_pets.push(PetInfo::for_mypage_pet(
+                        pet_type,
+                        pet_sys_id,
+                        &owner_wire,
+                        if pet_name.is_empty() {
+                            b"Pet"
+                        } else {
+                            pet_name.as_slice()
+                        },
+                        50,
+                        1,
+                        true,
+                        0,
+                    )?);
+                }
             }
             let active_wire = PetInfo::for_mypage_pet(
                 receipt.updated_pet.pet_type,

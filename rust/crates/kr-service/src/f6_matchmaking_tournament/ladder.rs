@@ -166,7 +166,7 @@ pub fn build_cajjang_detail_672_replies(
         }],
     };
     let schedule695 = CaJjangSchedule695 {
-        open: true,
+        open: false,
         start,
         end,
         active: true,
@@ -383,7 +383,7 @@ pub fn handle_cajjang_rank_673(
             actor.player_id,
             CaJjangSchedule695::OPCODE,
             CaJjangSchedule695 {
-                open: true,
+                open: false,
                 start,
                 end,
                 active: true,

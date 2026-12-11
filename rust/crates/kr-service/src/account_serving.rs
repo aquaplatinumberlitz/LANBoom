@@ -201,7 +201,7 @@ pub enum ProfileMode {
     DatabaseZero,
 }
 fn default_worker_queue_capacity() -> usize {
-    4
+    32
 }
 const MAX_ECONOMY_PROFILE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_POLICY_BYTES: u64 = 4096;

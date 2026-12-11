@@ -489,8 +489,6 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
         full_maps = full_game_maps(cache)
     state = private_state(root, state)
     launch_socket = state / 'launch.sock'
-    if os.name != 'nt' and max(len(os.fsencode(p)) for p in [launch_socket, state / 'accounts.admin.sock']) > 100:
-        raise ValueError('Đường dẫn socket cục bộ quá dài')
     config = json.loads((root / 'config.template.json').read_text(encoding='utf-8'))
     two = config['diagnostic_two_lobby']
     room = two.get('fixed_room')

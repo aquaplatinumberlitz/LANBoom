@@ -186,6 +186,10 @@ impl Bridge {
             cert,
         }))
     }
+
+    pub fn is_alive(&self) -> bool {
+        self.session.is_alive()
+    }
 }
 
 impl Drop for Bridge {

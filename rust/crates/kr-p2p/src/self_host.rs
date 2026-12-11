@@ -363,6 +363,10 @@ impl ClientSession {
             task,
         })
     }
+
+    pub fn is_alive(&self) -> bool {
+        !self.task.is_finished()
+    }
 }
 
 impl Drop for ClientSession {
@@ -478,10 +482,20 @@ async fn datagrams(
                 if let Some((lane, packet)) = reassemble(&mut stash, &frame, Instant::now())
                     && let Some(peer) = peers[lane]
                 {
-                    if connected[lane] {
-                        sockets[lane].send(&packet).await?;
+                    let send_res = if connected[lane] {
+                        sockets[lane].send(&packet).await
                     } else {
-                        sockets[lane].send_to(&packet, peer).await?;
+                        sockets[lane].send_to(&packet, peer).await
+                    };
+                    if let Err(err) = send_res {
+                        let transient = matches!(
+                            err.kind(),
+                            io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionRefused
+                        ) || matches!(err.raw_os_error(), Some(10054));
+                        if !connected[lane] && transient {
+                            continue;
+                        }
+                        return Err(err);
                     }
                 }
                 continue;
@@ -489,13 +503,29 @@ async fn datagrams(
         };
         let (length, peer) = match recvd {
             Ok(received) => received,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionRefused
+                ) =>
+            {
+                continue;
+            }
             #[cfg(windows)]
-            Err(error) if error.raw_os_error() == Some(10040) => continue,
+            Err(error) if matches!(error.raw_os_error(), Some(10040 | 10054)) => continue,
             Err(error) => return Err(error),
         };
-        if peer.ip().is_loopback() && *peers[lane].get_or_insert(peer) == peer {
-            emit(conn, seq, lane, &data[..length])?;
-            seq = seq.wrapping_add(1);
+        if peer.ip().is_loopback() {
+            // Client-side bridge lanes (`!connected[lane]`) serve sequential `kr-prelogin`
+            // launches on fresh ephemeral loopback ports; re-latch on the active local peer
+            // so closing/crashing/stopping the game never locks out future launches.
+            if !connected[lane] {
+                peers[lane] = Some(peer);
+            }
+            if *peers[lane].get_or_insert(peer) == peer {
+                emit(conn, seq, lane, &data[..length])?;
+                seq = seq.wrapping_add(1);
+            }
         }
     }
 }
@@ -566,6 +596,17 @@ mod tests {
             let mut response = Vec::new();
             tunnel.read_to_end(&mut response).await.unwrap();
             assert_eq!(response, b"response");
+            assert!(session.is_alive());
+            // Re-latching check: a second local prelogin socket on a fresh ephemeral port
+            // must seamlessly replace the first without restarting the S1 server or bridge.
+            drop(first);
+            let relaunched = connected(session.prelogin).await.unwrap();
+            relaunched.send(b"relaunch-quic").await.unwrap();
+            let (count, remote) = prelogin.recv_from(&mut buf).await.unwrap();
+            assert_eq!(&buf[..count], b"relaunch-quic");
+            prelogin.send_to(b"relaunch-reply", remote).await.unwrap();
+            let count = relaunched.recv(&mut buf).await.unwrap();
+            assert_eq!(&buf[..count], b"relaunch-reply");
         };
         timeout(Duration::from_secs(10), test).await.unwrap();
         host.close().await;

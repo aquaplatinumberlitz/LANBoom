@@ -87,9 +87,10 @@ pub async fn bridge(connection: &Connection, udp: UdpSocket) -> io::Result<()> {
             size = udp.recv(&mut buf) => {
                 let size = match size {
                     Ok(size) => size,
-                    // Winsock can report WSAEMSGSIZE instead of returning a truncated prefix.
+                    // Winsock can report WSAEMSGSIZE or WSAECONNRESET on UDP sockets.
                     #[cfg(windows)]
-                    Err(err) if err.raw_os_error() == Some(10040) => continue,
+                    Err(err) if matches!(err.raw_os_error(), Some(10040 | 10054)) => continue,
+                    Err(err) if err.kind() == io::ErrorKind::ConnectionReset => continue,
                     Err(err) => return Err(err),
                 };
                 if size <= MAX_GAME_PACKET {

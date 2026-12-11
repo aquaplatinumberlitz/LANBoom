@@ -17,6 +17,7 @@ pub(crate) use windows::*;
 pub(crate) const CONTROL_IO: Duration = Duration::from_secs(2);
 pub(crate) const RESPONSE_IO: Duration = Duration::from_secs(15);
 
+#[derive(Debug)]
 pub(crate) enum ExchangeError {
     Unavailable,
     Unknown,
