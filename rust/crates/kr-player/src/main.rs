@@ -11,6 +11,8 @@ mod ime_guard;
 mod look;
 mod servers;
 mod strings;
+#[cfg_attr(windows, allow(unsafe_code))]
+mod tray;
 mod ui;
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -112,6 +114,7 @@ enum Message {
     WebShopDone(Result<(), ()>),
     CopyCode,
     Tick,
+    MinimizedState(Option<bool>),
     Resize(iced::Size),
     FitWindow(window::Id, iced::Size),
     Status(servers::Id, Server),
@@ -203,6 +206,9 @@ struct Player {
     auto_minimize: bool,
     auto_minimized: bool,
     window_id: Option<window::Id>,
+    tray: Option<tray::TrayHandle>,
+    hidden_to_tray: bool,
+    restore_grace_until: Option<Instant>,
     friends_name: String,
     friends_code: String,
     friends_bots: friends::BotOptions,
@@ -392,7 +398,7 @@ impl Player {
             .filter(|arg| arg != "--preview")
             .find_map(|arg| kr_p2p::extract_invite(&arg));
         let state = config.as_ref().map(|c| c.state.as_path());
-        let language = preference(state, "language.json");
+        let language: Language = preference(state, "language.json");
         let mut mode = preference(state, "mode.json");
         if let Some(inv) = &cli_invite {
             mode = if inv.is_server() {
@@ -431,12 +437,23 @@ impl Player {
                 .ok()
                 .flatten()
         }));
+        let tray = tray::TrayHandle::spawn(
+            look::icon_rgba(),
+            tray::TrayLabels {
+                title: language.get(Copy::Title).to_owned(),
+                open: language.get(Copy::TrayOpen).to_owned(),
+                quit: language.get(Copy::TrayQuit).to_owned(),
+            },
+        );
         let mut player = Self {
             config,
             launch_options,
             auto_minimize,
             auto_minimized: false,
             window_id: None,
+            tray,
+            hidden_to_tray: false,
+            restore_grace_until: None,
             friends_name,
             friends_code: String::new(),
             friends_bots,
@@ -646,8 +663,10 @@ impl Player {
             return Task::none();
         }
         if self.mode == Mode::Servers
-            && self.server == Server::Checking
+            && matches!(self.server, Server::Checking | Server::Offline)
             && self.server_bridge.is_none()
+            && self.session.is_none()
+            && !self.starting
             && let Some(invite) = self.selected().and_then(|entry| entry.invite.clone())
         {
             return self.connect_server(invite, None, false);
@@ -732,9 +751,11 @@ impl Player {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
-        // TinySkia needs a full-surface invalidation for every state change,
-        // including animation ticks. `look::surface` consumes this token.
-        self.paint = self.paint.wrapping_add(1);
+        // TinySkia needs a full-surface invalidation for state changes,
+        // but bumping on idle 250ms ticks causes visible flicker while hovering modals.
+        if !matches!(message, Message::Tick | Message::MinimizedState(_)) {
+            self.paint = self.paint.wrapping_add(1);
+        }
         match message {
             Message::FitWindow(probe, size) => {
                 self.size = size;
@@ -1086,7 +1107,17 @@ impl Player {
                 if self.files == Files::Error || matches!(self.launch_error, Some(Copy::FilesBad)) {
                     return self.check_files(false);
                 }
+                let crashed_in_server = self.mode == Mode::Servers
+                    && matches!(
+                        self.launch_error,
+                        Some(Copy::GameClosedUnexpectedly | Copy::StartBad)
+                    );
                 self.launch_error = None;
+                if crashed_in_server && self.server == Server::Offline {
+                    self.server_bridge = None;
+                    self.server = Server::Checking;
+                    return self.check_server();
+                }
                 return self.update(Message::Play);
             }
             Message::Prepared(result, requested_repair) => {
@@ -1123,6 +1154,14 @@ impl Player {
             Message::Status(id, status) if self.server_prefs.selected.as_ref() == Some(&id) => {
                 self.server = status;
                 self.probing = false;
+                if status == Server::Offline
+                    && self.session.is_none()
+                    && !self.starting
+                    && self.server_bridge.is_some()
+                {
+                    // Drop dead S1 tunnel bridge so the next periodic check or Play redials cleanly.
+                    self.server_bridge = None;
+                }
             }
             Message::Play
                 if self.screen.is_none()
@@ -1493,8 +1532,52 @@ impl Player {
                     return iced::exit();
                 }
             }
+            Message::MinimizedState(Some(true))
+                if !self.hidden_to_tray && !self.closing && self.tray.is_some() =>
+            {
+                return self.hide_to_tray();
+            }
+            Message::MinimizedState(_) => {}
             Message::Tick => {
                 self.tick = self.tick.wrapping_add(1);
+                let mut tasks = Vec::new();
+                if self.starting || self.files == Files::Checking || self.server_connecting {
+                    self.paint = self.paint.wrapping_add(1);
+                }
+                if let Some(tray) = self.tray.as_ref() {
+                    for action in tray.drain() {
+                        match action {
+                            tray::TrayAction::Show => {
+                                tasks.push(self.restore_window());
+                            }
+                            tray::TrayAction::Quit => {
+                                return self.update(Message::Close);
+                            }
+                        }
+                    }
+                    let in_grace = self
+                        .restore_grace_until
+                        .is_some_and(|until| Instant::now() < until);
+                    if !self.hidden_to_tray
+                        && !self.closing
+                        && !in_grace
+                        && let Some(id) = self.window_id
+                    {
+                        tasks.push(window::is_minimized(id).map(Message::MinimizedState));
+                    }
+                }
+                if !self.closing
+                    && let Some(cfg) = &self.config
+                {
+                    let trigger = cfg.state.join("open_register.trigger");
+                    if trigger.exists() {
+                        let _ = fs::remove_file(&trigger);
+                        self.mode = Mode::Servers;
+                        self.show(Some(Screen::Register));
+                        self.paint = self.paint.wrapping_add(1);
+                        tasks.push(self.restore_window());
+                    }
+                }
                 if self
                     .friends_host
                     .as_ref()
@@ -1503,29 +1586,36 @@ impl Player {
                     self.friends_host = None;
                     self.stop_game();
                     self.friends_notice = Some(Copy::FriendsHostBad);
+                    self.paint = self.paint.wrapping_add(1);
                 }
                 let finished = self.session.as_ref().and_then(|s| s.0.lock().ok()?.poll());
-                let mut restore = Task::none();
                 if let Some(end) = finished {
                     self.session = None;
                     self.friends_host = None;
+                    self.paint = self.paint.wrapping_add(1);
                     if !self.closing && self.mode == Mode::OfflineFriends {
                         match end {
                             game::End::RoomClosed | game::End::SessionEnded => {
                                 self.friends_notice = Some(Copy::FriendsClosed)
                             }
-                            game::End::Failed => self.friends_notice = Some(Copy::StartBad),
+                            game::End::Failed => {
+                                self.friends_notice = Some(Copy::GameClosedUnexpectedly)
+                            }
                             game::End::Stopped => {}
                         }
                     } else if !self.closing {
                         self.launch_error = match end {
                             game::End::SessionEnded => Some(Copy::SessionEnded),
                             game::End::RoomClosed => Some(Copy::FriendsClosed),
-                            game::End::Failed => Some(Copy::StartBad),
+                            game::End::Failed => Some(Copy::GameClosedUnexpectedly),
                             game::End::Stopped => None,
                         };
+                        if end == game::End::Failed {
+                            // Immediately verify server bridge health after an unexpected drop.
+                            tasks.push(self.check_server());
+                        }
                     }
-                    restore = self.restore_after_game();
+                    tasks.push(self.restore_after_game());
                 }
                 if self.closing
                     && self.session.is_none()
@@ -1535,9 +1625,9 @@ impl Player {
                     return iced::exit();
                 }
                 if self.tick.is_multiple_of(20) {
-                    return Task::batch([restore, self.check_server()]);
+                    tasks.push(self.check_server());
                 }
-                return restore;
+                return Task::batch(tasks);
             }
             _ => {}
         }
@@ -1607,22 +1697,48 @@ impl Player {
         }
     }
 
+    fn hide_to_tray(&mut self) -> Task<Message> {
+        let Some(id) = self.window_id else {
+            return Task::none();
+        };
+        if self.tray.is_some() {
+            self.hidden_to_tray = true;
+            Task::batch([
+                window::minimize(id, false),
+                window::set_mode(id, window::Mode::Hidden),
+            ])
+        } else {
+            window::minimize(id, true)
+        }
+    }
+
+    fn restore_window(&mut self) -> Task<Message> {
+        let Some(id) = self.window_id else {
+            return Task::none();
+        };
+        self.hidden_to_tray = false;
+        self.auto_minimized = false;
+        self.restore_grace_until = Some(Instant::now() + Duration::from_millis(600));
+        self.paint = self.paint.wrapping_add(1);
+        Task::batch([
+            window::set_mode(id, window::Mode::Windowed),
+            window::minimize(id, false),
+            window::gain_focus(id),
+        ])
+    }
+
     fn minimize_for_game(&mut self) -> Task<Message> {
-        if should_minimize_for_game(self.auto_minimize, self.closing)
-            && let Some(id) = self.window_id
-        {
+        if should_minimize_for_game(self.auto_minimize, self.closing) && self.window_id.is_some() {
             self.auto_minimized = true;
-            return window::minimize(id, true);
+            return self.hide_to_tray();
         }
         Task::none()
     }
 
     fn restore_after_game(&mut self) -> Task<Message> {
         let was_minimized = std::mem::take(&mut self.auto_minimized);
-        if should_restore_after_game(was_minimized, self.closing)
-            && let Some(id) = self.window_id
-        {
-            return Task::batch([window::minimize(id, false), window::gain_focus(id)]);
+        if should_restore_after_game(was_minimized, self.closing) && self.window_id.is_some() {
+            return self.restore_window();
         }
         Task::none()
     }
@@ -1876,6 +1992,17 @@ mod tests {
         player.files = Files::Ready;
         assert!(player.friends_editable());
         assert!(player.can_friends());
+    }
+
+    #[test]
+    fn tray_and_unexpected_exit_copy_exist_in_all_languages_and_modal_has_no_shadow() {
+        for lang in Language::ALL {
+            assert!(!lang.get(Copy::GameClosedUnexpectedly).is_empty());
+            assert!(!lang.get(Copy::TrayOpen).is_empty());
+            assert!(!lang.get(Copy::TrayQuit).is_empty());
+        }
+        let style = look::modal(&Theme::Dark);
+        assert_eq!(style.shadow.blur_radius, 0.0);
     }
 
     #[test]

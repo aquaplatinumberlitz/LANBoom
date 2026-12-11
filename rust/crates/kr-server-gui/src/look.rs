@@ -241,10 +241,30 @@ fn server_brand() -> &'static (image::Handle, Vec<u8>) {
     })
 }
 
+pub fn server_icon_rgba() -> &'static [u8] {
+    &server_brand().1
+}
+
 pub fn server_icon_handle() -> image::Handle {
     server_brand().0.clone()
 }
 
 pub fn window_icon() -> Option<window::Icon> {
     window::icon::from_rgba(server_brand().1.clone(), 256, 256).ok()
+}
+
+pub fn modal(_: &Theme) -> container::Style {
+    container::Style {
+        background: Some(Color::from_rgb8(13, 30, 62).into()),
+        border: Border {
+            color: alpha(AMBER, 0.72),
+            width: 1.5,
+            radius: 16.0.into(),
+        },
+        ..Default::default()
+    }
+}
+
+pub fn scrim(_: &Theme) -> container::Style {
+    container::Style::default().background(alpha(INK, 0.72))
 }

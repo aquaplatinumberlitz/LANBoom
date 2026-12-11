@@ -175,7 +175,9 @@ def build(src, out, lang=None, catalog=None, trace=False, vi_layout=True):
         f.write('#define VT_EDITORG 0x17b3b20\n#define VT_TEMPCHATEDITORG 0x17b416c\n'
                 '#define VT_EDITIME 0x17b3ee4\n#define VT_TEMPCHATEDITIME 0x17b4294\n#define VT_NAVI 0x170f524\n'
                 '#define VT_D3D9_BASE 0x17af840\n#define VT_D3D9_INIT 0x17af84c\n'
-                '#define VT_D3D9_VALIDATE 0x17af93c\n#define VT_D3D9_CHANGESIZE 0x17af948\n')
+                '#define VT_D3D9_VALIDATE 0x17af93c\n#define VT_D3D9_CHANGESIZE 0x17af948\n'
+                '#define IAT_BINKBUFFEROPEN 0x16ea7c0\n#define IAT_BINKBUFFERSETSCALE 0x16ea7d8\n'
+                '#define VT_LOGINSTAGE_CMD 0x1788f04\n#define PATCH_BTNEWID_DISABLE 0x1106fda\n')
     obj = work / 'hook.o'
     elf = work / 'hook.elf'
     blob = work / 'hook.bin'

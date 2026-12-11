@@ -1164,6 +1164,10 @@ pub fn load(
     floor_catalog.validate_needle(rules.life_actions.needle())?;
     floor_catalog.validate_stat_policy(rules.item_policy)?;
     let mut model = Room::with_allocation(count, rules.slot_allocation)?;
+    model.full_game_fast_timing = rules.c2_c3.utilities;
+    model
+        .bombs
+        .set_fuse_ms(if rules.c2_c3.utilities { 2900 } else { 6000 });
     if let Some(layout) = cfg.eight_team_layout {
         model.set_eight_layout(layout)?;
     }
@@ -1293,6 +1297,10 @@ pub(crate) fn fork(
     model.set_round_epochs(epochs)?;
     rules.player_choices = player_choices;
     model.free_multi_team = rules.teams == TeamPolicy::FreeMultiTeam;
+    model.full_game_fast_timing = rules.c2_c3.utilities;
+    model
+        .bombs
+        .set_fuse_ms(if rules.c2_c3.utilities { 2900 } else { 6000 });
     model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
         && !managed_round
@@ -3477,16 +3485,17 @@ impl Session {
                 .iter()
                 .filter_map(|m| m.life.death.map(|at| (m.slot, at)))
                 .collect();
+            let settle_window = r.model.settle_window();
             let alias = if dead.len() == 2 {
                 if dead
                     .iter()
-                    .any(|(_, at)| now.duration_since(*at) < Duration::from_secs(8))
+                    .any(|(_, at)| now.duration_since(*at) < settle_window)
                 {
                     return Ok(());
                 }
                 Template::AllDead175
             } else if let Some(&(slot, at)) = dead.first() {
-                if now.duration_since(at) < Duration::from_secs(8)
+                if now.duration_since(at) < settle_window
                     || r.model.bombs.pending()
                     || !members.iter().any(|m| {
                         m.slot != slot
@@ -4832,7 +4841,7 @@ impl Session {
         let mut map_choice = None;
         let mut character_rejection = None;
         let mut requested = None;
-        let mut remove_requested = None;
+        let mut remove_requested = Vec::new();
         let mut loaded_endpoints = Vec::new();
         let mut roster_pairs = Vec::new();
         let mut room_choice = None;
@@ -5175,18 +5184,99 @@ impl Session {
                 if r.requested.contains(&m.key) {
                     // Native180 sends585 again. The retained Python profile ignores
                     // this tail;110 refresh owns the return. Raw585 has no epoch.
+                    // In full-game mode, opening Shop/MyPage directly from the
+                    // waiting room (Stage 12 -> Stage 14 -> Stage 12) tears down
+                    // Stage 12 UI and emits a fresh zero585 while still seated in
+                    // Phase::Idle: re-emit the waiting-room snapshot to the caller
+                    // so all slots, avatar, pets, and map redraw cleanly.
                     if matches!(next.phase, Phase::Ending { .. }) {
                         next.observe_closed(m.key)?;
+                        r.publish(next, vec![])?;
+                        return Ok(Observation {
+                            dropped_after_abort: true,
+                            ..Observation::default()
+                        });
                     } else if next.phase == Phase::Idle {
-                        next.observe_after_abort(m.key)?;
+                        if r.rules.c2_c3.utilities {
+                            let _ = next.observe_after_abort(m.key);
+                            let mut resync_effects = Vec::new();
+                            let mut own_packets = vec![("own106".into(), r.player(&m, next.host)?)];
+                            if let Some(pet) = m.pet.as_ref() {
+                                own_packets.push((
+                                    "own428".into(),
+                                    packet(
+                                        wire::Pet428Projection::OPCODE,
+                                        wire::Pet428Projection {
+                                            room_slot: u16::from(m.slot),
+                                            present: 1,
+                                            pet: Some(pet.clone()),
+                                        }
+                                        .encode()?,
+                                    ),
+                                ));
+                            }
+                            resync_effects.push((
+                                self.identity,
+                                Runtime::member_batch(m.key, None, 0, own_packets),
+                            ));
+                            resync_effects.push((
+                                self.identity,
+                                Runtime::member_batch(
+                                    m.key,
+                                    None,
+                                    0,
+                                    vec![("own110".into(), r.slot(&m, next.host)?)],
+                                ),
+                            ));
+                            let mut peers: Vec<_> =
+                                next.members.values().filter(|p| p.key != m.key).collect();
+                            peers.sort_by_key(|p| p.slot);
+                            for peer in peers {
+                                let mut peer_packets =
+                                    vec![("peer106".into(), r.player(peer, next.host)?)];
+                                if let Some(pet) = peer.pet.as_ref() {
+                                    peer_packets.push((
+                                        "peer428".into(),
+                                        packet(
+                                            wire::Pet428Projection::OPCODE,
+                                            wire::Pet428Projection {
+                                                room_slot: u16::from(peer.slot),
+                                                present: 1,
+                                                pet: Some(pet.clone()),
+                                            }
+                                            .encode()?,
+                                        ),
+                                    ));
+                                }
+                                peer_packets.push(("peer110".into(), r.slot(peer, next.host)?));
+                                let mut batch = Runtime::member_batch(m.key, None, 0, peer_packets);
+                                batch.subject = Some(peer.key);
+                                resync_effects.push((self.identity, batch));
+                            }
+                            let mut final_batch = Runtime::member_batch(
+                                m.key,
+                                None,
+                                0,
+                                vec![
+                                    ("table238".into(), r.reply(Template::Table238, None)),
+                                    ("map117".into(), r.reply(Template::Map117, None)),
+                                ],
+                            );
+                            final_batch.packets.extend(r.waiting_projections(&m)?);
+                            resync_effects.push((self.identity, final_batch));
+                            r.publish(next, resync_effects)?;
+                            return Ok(Observation::default());
+                        } else {
+                            next.observe_after_abort(m.key)?;
+                            r.publish(next, vec![])?;
+                            return Ok(Observation {
+                                dropped_after_abort: true,
+                                ..Observation::default()
+                            });
+                        }
                     } else {
                         return Err(err("duplicate setup585"));
                     }
-                    r.publish(next, vec![])?;
-                    return Ok(Observation {
-                        dropped_after_abort: true,
-                        ..Observation::default()
-                    });
                 }
                 fn append_pet_428(
                     packets: &mut Vec<(String, Reply)>,
@@ -5267,13 +5357,14 @@ impl Session {
                     return Err(err("leave86 must be empty"));
                 }
                 let m = r.member(self.identity, self.connection)?;
-                if r.rules.departure == DeparturePolicy::ContinuePlayers
+                if !r.rules.c2_c3.utilities
+                    && r.rules.departure == DeparturePolicy::ContinuePlayers
                     && matches!(next.phase, Phase::Loading { .. } | Phase::Ending { .. })
                 {
                     return Err(err("player leave outside measured idle/playing phase"));
                 }
                 if r.rules.departure == DeparturePolicy::ContinuePlayers
-                    && matches!(next.phase, Phase::Armed { .. })
+                    && matches!(next.phase, Phase::Armed { .. } | Phase::Ending { .. })
                 {
                     let round = next.depart_player(m.key, Instant::now())?;
                     effects.extend(r.continuing_departure(m.key, &next, round)?);
@@ -5293,7 +5384,7 @@ impl Session {
                         ],
                     ),
                 ));
-                remove_requested = Some(m.key);
+                remove_requested.push(m.key);
             }
             101 if r.rules.c2_c3.utilities => {
                 let host = r.member(self.identity, self.connection)?;
@@ -5333,7 +5424,7 @@ impl Session {
                 };
                 if next.host == Some(self.identity) {
                     effects.extend(r.kick_guest(&mut next, target)?);
-                    remove_requested = Some(target);
+                    remove_requested.push(target);
                     listing_changed = true;
                 } else {
                     // Server policy: a non-host kick request opens a vote among
@@ -5398,7 +5489,7 @@ impl Session {
                 if vote.yes.len() > vote.electorate.len() / 2 {
                     let target = vote.target;
                     effects.extend(r.kick_guest(&mut next, target)?);
-                    remove_requested = Some(target);
+                    remove_requested.push(target);
                     listing_changed = true;
                 } else if vote.yes.len() + vote.electorate.len() - vote.answered.len()
                     <= vote.electorate.len() / 2
@@ -6515,7 +6606,8 @@ impl Session {
             202 => {
                 let member = r.member(self.identity, self.connection)?;
                 // C2S202 after rank has one opaque five-word row per
-                // authenticated local actor. It grants no result or exit authority.
+                // authenticated local actor. In full-game mode, pressing Exit
+                // mid-battle also emits C2S202 before leaving to the lobby.
                 let count = next
                     .members
                     .values()
@@ -6530,12 +6622,52 @@ impl Session {
                 }
                 if matches!(next.phase, Phase::Ending { .. }) {
                     next.observe_closed(member.key)?;
+                    dropped_after_abort = true;
                 } else if next.phase == Phase::Idle {
-                    next.observe_after_abort(member.key)?;
+                    if r.rules.c2_c3.utilities {
+                        let _ = next.observe_after_abort(member.key);
+                    } else {
+                        next.observe_after_abort(member.key)?;
+                    }
+                    dropped_after_abort = true;
+                } else if r.rules.c2_c3.utilities
+                    && matches!(next.phase, Phase::Armed { .. } | Phase::Loading { .. })
+                {
+                    let mut local_keys: Vec<_> = next
+                        .members
+                        .values()
+                        .filter(|peer| peer.key.connection == member.key.connection)
+                        .map(|peer| (peer.slot, peer.key))
+                        .collect();
+                    local_keys.sort_by_key(|(slot, _)| *slot);
+                    for (_, key) in local_keys {
+                        if r.rules.departure == DeparturePolicy::ContinuePlayers
+                            && matches!(next.phase, Phase::Armed { .. })
+                        {
+                            let round = next.depart_player(key, Instant::now())?;
+                            effects.extend(r.continuing_departure(key, &next, round)?);
+                        } else {
+                            next.leave(key)?;
+                            effects.extend(r.departure(key, &next)?);
+                        }
+                        remove_requested.push(key);
+                    }
+                    effects.push((
+                        self.identity,
+                        r.lobby_batch(
+                            self.identity,
+                            self.connection,
+                            0,
+                            vec![
+                                ("return241".into(), r.ready.clone()),
+                                ("return91".into(), r.reply(Template::Listing91, None)),
+                            ],
+                        ),
+                    ));
+                    listing_changed = true;
                 } else {
                     return Err(err("active battle exit202 not ported"));
                 }
-                dropped_after_abort = true;
             }
             59 if r.managed_round.is_some() => {
                 let member = r.member(self.identity, self.connection)?;
@@ -6904,10 +7036,11 @@ impl Session {
                             immediate.subject = (!next.player_round()).then_some(member.key);
                             effects.push((peer.key.identity, immediate));
                             if let Some(blast) = &blast {
+                                let fuse_ms = if r.rules.c2_c3.utilities { 2900 } else { 6000 };
                                 let mut due = Runtime::member_batch(
                                     peer.key,
                                     Some(ticket.round),
-                                    6000,
+                                    fuse_ms,
                                     vec![("bomb158".into(), blast.clone())],
                                 );
                                 due.guard = Guard::Bomb {
@@ -7802,7 +7935,7 @@ impl Session {
             }
             _ => return Err(err("unsupported room request")),
         }
-        if let Some(key) = remove_requested {
+        for &key in &remove_requested {
             r.journal_departed(key, crate::accounts::MatchExit::Left);
         }
         if let Err(error) = r.publish(next, effects) {
@@ -7835,7 +7968,7 @@ impl Session {
         if let Some(key) = requested {
             r.requested.insert(key);
         }
-        if let Some(key) = remove_requested {
+        for &key in &remove_requested {
             r.requested.remove(&key);
             r.ports.remove(&key);
         }
@@ -7850,7 +7983,7 @@ impl Session {
         for pair in roster_pairs {
             r.rostered.insert(pair);
         }
-        if let Some(key) = remove_requested {
+        for &key in &remove_requested {
             r.rostered
                 .retain(|(recipient, subject)| *recipient != key && *subject != key);
         }
@@ -10529,3 +10662,240 @@ mod item_policy_integration_tests;
 #[cfg(test)]
 #[path = "room_io_chat_tests.rs"]
 mod chat_integration_tests;
+
+#[cfg(test)]
+mod p532_crash_hunter_tests {
+    use super::*;
+
+    fn full_game_two_player_room() -> (Shared, Session, Session) {
+        let shared = registry_foundation_tests::empty(0x63);
+        {
+            let mut rt = shared.lock().unwrap();
+            rt.rules.c2_c3.utilities = true;
+            rt.rules.departure = DeparturePolicy::ContinuePlayers;
+            rt.model.set_player_round();
+            rt.bodies.insert(Template::Listing91, vec![0; 4]);
+            rt.bodies.insert(Template::Map117, vec![0x5a]);
+            let template = crate::account_bridge::local::native::fixtures::PLAYER;
+            let body: Vec<u8> = (0..template.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&template[i..i + 2], 16).unwrap())
+                .collect();
+            let mut body2 = body.clone();
+            body2[1..5].copy_from_slice(&kr_wire::write_uint(2, Width::U32).unwrap());
+            rt.players.insert(1, packet(106, body));
+            rt.players.insert(2, packet(106, body2));
+        }
+        let host = Session::open(&shared, 1, 11).unwrap();
+        let guest = Session::open(&shared, 2, 22).unwrap();
+        {
+            let mut rt = shared.lock().unwrap();
+            let a = rt.model.enter(1, 11, true).unwrap();
+            let b = rt.model.enter(2, 22, false).unwrap();
+            rt.model.setup(a).unwrap();
+            rt.model.setup(b).unwrap();
+            rt.requested.insert(a);
+            rt.requested.insert(b);
+        }
+        (shared, host, guest)
+    }
+
+    #[test]
+    fn full_game_waiting_room_duplicate_585_from_shop_does_not_disconnect() {
+        let (_shared, mut host, mut guest) = full_game_two_player_room();
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+        // Entering Shop from Waiting Room (Stage 12 -> Stage 14 -> Stage 12) sends zero585 again.
+        let setup585 = kr_wire::write_uint(0, Width::U32).unwrap();
+        for _ in 0..3 {
+            host.packet(585, &setup585)
+                .expect("waiting-room shop 585 must not disconnect client");
+            let mut saw_own106 = false;
+            let mut saw_peer106 = false;
+            let mut saw_map117 = false;
+            while let Ok(batch) = host.inbox.try_recv() {
+                for (lbl, _) in &batch.packets {
+                    if lbl == "own106" {
+                        saw_own106 = true;
+                    } else if lbl == "peer106" {
+                        saw_peer106 = true;
+                    } else if lbl == "map117" {
+                        saw_map117 = true;
+                    }
+                }
+            }
+            assert!(
+                saw_own106 && saw_peer106 && saw_map117,
+                "duplicate 585 from Shop must re-sync waiting room slots & map to caller"
+            );
+            assert!(
+                guest.inbox.try_recv().is_err(),
+                "re-sync must only target the returning caller"
+            );
+        }
+    }
+
+    #[test]
+    fn full_game_active_battle_exit_202_returns_to_lobby_and_notifies_peer() {
+        let (shared, mut host, mut guest) = full_game_two_player_room();
+        // Drain waiting setup batches.
+        while host.inbox.try_recv().is_ok() {}
+        while guest.inbox.try_recv().is_ok() {}
+        // Guest ready, host starts round -> Phase::Loading -> both ack 99 -> Phase::Armed.
+        {
+            let mut rt = shared.lock().unwrap();
+            let gkey = rt.model.members[&2].key;
+            let hkey = rt.model.members[&1].key;
+            rt.model.choose(gkey, None, Some(1)).unwrap();
+            rt.model.ready(gkey).unwrap();
+            let round = rt.model.begin(hkey).unwrap();
+            rt.model.ack(hkey, round).unwrap();
+            assert!(rt.model.ack(gkey, round).unwrap());
+            assert!(matches!(rt.model.phase, Phase::Armed { .. }));
+        }
+        // Build valid 1-actor C->S 202 exit packet and send mid-battle!
+        let mut exit202 = Vec::with_capacity(22);
+        exit202.extend(kr_wire::write_uint(0, Width::U8).unwrap());
+        exit202.extend(kr_wire::write_uint(1, Width::U8).unwrap());
+        exit202.extend([0u8; 20]);
+        host.packet(202, &exit202).expect(
+            "mid-battle C->S 202 exit must return to lobby cleanly instead of disconnecting",
+        );
+        let host_batch = host
+            .inbox
+            .try_recv()
+            .expect("departing host receives lobby return batch");
+        assert!(
+            host_batch.packets.iter().any(|(a, _)| a == "return241"),
+            "expected return241 in host batch"
+        );
+        let guest_batch = guest
+            .inbox
+            .try_recv()
+            .expect("remaining peer receives departure170");
+        assert!(
+            guest_batch
+                .packets
+                .iter()
+                .any(|(a, _)| a == "departure170-19"),
+            "expected departure170-19 for remaining peer"
+        );
+        assert!(!host.is_active_member());
+        assert!(guest.is_active_member());
+    }
+
+    #[test]
+    fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
+        let mut room = Room::with_allocation(2, rules::SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = rules::RoundRoster::Players;
+        room.full_game_fast_timing = true;
+        room.bombs.set_fuse_ms(2900);
+        assert_eq!(room.settle_window(), Duration::from_millis(2500));
+
+        let a = room.enter(1, 11, true).unwrap();
+        let b = room.enter(2, 22, false).unwrap();
+        room.setup(a).unwrap();
+        room.setup(b).unwrap();
+        room.choose(a, None, Some(0)).unwrap();
+        room.choose(b, None, Some(3)).unwrap();
+        room.ready(b).unwrap();
+        let round = room.begin(a).unwrap();
+        room.ack(a, round).unwrap();
+        assert!(room.ack(b, round).unwrap());
+
+        let mut raw_118 = Vec::with_capacity(22);
+        for (val, width) in [
+            (
+                u64::from(crate::room::wire_key(round).unwrap()),
+                kr_wire::Width::U32,
+            ),
+            (0, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (1, kr_wire::Width::U32),
+            (6, kr_wire::Width::U8),
+            (4, kr_wire::Width::U8),
+            (1, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (0, kr_wire::Width::U8),
+            (2, kr_wire::Width::U8),
+            (1, kr_wire::Width::U32),
+            (0, kr_wire::Width::U8),
+        ] {
+            raw_118.extend_from_slice(&kr_wire::write_uint(val, width).unwrap());
+        }
+        let req = crate::bombs::Request::parse_with_remote(&raw_118, false).unwrap();
+        let ticket = room
+            .bombs
+            .place(round, a, 0, &req, &[a, b], 1)
+            .unwrap()
+            .unwrap();
+        let action = kr_wire::kr00967::BombAction119 {
+            motion: kr_wire::kr00967::BombMotion162 {
+                context: 0,
+                slot: 0,
+                selector: 6,
+                bomb_id: ticket.id,
+                source_row: 6,
+                source_column: 4,
+                target_row: 6,
+                target_column: 5,
+            },
+            opaque_tail: [1000, 3],
+        };
+        assert!(
+            room.bombs
+                .move_shoe(round, a, 0, action, Instant::now())
+                .is_ok(),
+            "shoe kick must remain allowed under authentic 2900ms full-game fuse"
+        );
+        room.bombs.finish();
+
+        let at = Instant::now();
+        let trap = crate::life::Report {
+            subtype: 17,
+            slot: 1,
+            tick: 99,
+            digest: "d17".into(),
+            forward: None,
+        };
+        let death = crate::life::Report {
+            subtype: 19,
+            slot: 1,
+            tick: 100,
+            digest: "d19".into(),
+            forward: None,
+        };
+        let surv = crate::life::Report {
+            subtype: 21,
+            slot: 0,
+            tick: 101,
+            digest: "s21".into(),
+            forward: None,
+        };
+        room.members
+            .get_mut(&2)
+            .unwrap()
+            .life
+            .apply(1, &trap, at, None);
+        room.members
+            .get_mut(&2)
+            .unwrap()
+            .life
+            .apply(1, &death, at, None);
+        room.members.get_mut(&1).unwrap().life.apply(
+            0,
+            &surv,
+            at + Duration::from_millis(500),
+            None,
+        );
+        assert_eq!(
+            crate::four_results::outcome(&room, at + Duration::from_millis(2499)),
+            None
+        );
+        assert_eq!(
+            crate::four_results::outcome(&room, at + Duration::from_millis(2500)),
+            Some(crate::four_results::Outcome::Team(0))
+        );
+    }
+}

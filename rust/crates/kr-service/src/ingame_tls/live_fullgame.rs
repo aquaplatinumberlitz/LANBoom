@@ -333,6 +333,13 @@ impl LiveFullGameHub {
             .await
     }
 
+    /// Detach `BotManager` during service shutdown so its cloned event logger sender drops cleanly.
+    pub(crate) fn detach_bot_manager(&self) {
+        if let Ok(mut guard) = self.bot_manager.lock() {
+            *guard = None;
+        }
+    }
+
     /// Plug in `BotManager` (or custom `MatchBotFiller`) for matchmaking/tournament bot filling.
     pub(crate) async fn set_matchmaking_bot_filler(
         &self,

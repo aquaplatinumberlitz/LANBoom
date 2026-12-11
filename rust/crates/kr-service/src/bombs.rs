@@ -157,6 +157,7 @@ pub(crate) struct Ledger {
     next_allocation: u64,
     active: BTreeMap<u16, Active>,
     serials: BTreeMap<(Membership, u32), (Request, Option<u16>)>,
+    fuse_ms: u64,
 }
 impl Default for Ledger {
     fn default() -> Self {
@@ -168,6 +169,7 @@ impl Default for Ledger {
             next_allocation: 0,
             active: BTreeMap::new(),
             serials: BTreeMap::new(),
+            fuse_ms: 6000,
         }
     }
 }
@@ -189,6 +191,9 @@ impl Ledger {
     }
     pub(crate) fn set_grid(&mut self, grid: (u8, u8)) {
         self.grid = grid;
+    }
+    pub(crate) fn set_fuse_ms(&mut self, fuse_ms: u64) {
+        self.fuse_ms = fuse_ms.max(500);
     }
     /// Allocates the next non-reused bomb wire ID for an active script sprinkler spawn
     /// without touching player bomb capacity or client placement serials.
@@ -374,7 +379,12 @@ impl Ledger {
                 ticket: ticket.clone(),
                 request: request.clone(),
                 pending: recipients,
-                deadline: Instant::now() + Duration::from_secs(if request.remote { 60 } else { 6 }),
+                deadline: Instant::now()
+                    + if request.remote {
+                        Duration::from_secs(60)
+                    } else {
+                        Duration::from_millis(self.fuse_ms)
+                    },
                 motion: None,
                 preparing: BTreeSet::new(),
                 detonated: false,
@@ -494,9 +504,14 @@ impl Ledger {
         if active.motion.is_some() {
             return Err("bomb_already_moved");
         }
+        let motion_cutoff = if self.fuse_ms < 4000 {
+            Duration::from_millis(400)
+        } else {
+            Duration::from_secs(3)
+        };
         if !active.preparing.is_empty()
             || active.detonated
-            || active.deadline.saturating_duration_since(now) < Duration::from_secs(3)
+            || active.deadline.saturating_duration_since(now) < motion_cutoff
         {
             return Err("motion_deadline_closed");
         }

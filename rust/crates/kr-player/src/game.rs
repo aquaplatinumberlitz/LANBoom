@@ -584,6 +584,7 @@ fn start_inner(
     installation_lock: fs::File,
     friends: Option<kr_tunnel::prelogin::friends::Guest>,
 ) -> Result<Session, StartError> {
+    let is_server_mode = friends.is_none();
     let run = config.state.join(format!(
         "run-{}-{}",
         std::process::id(),
@@ -733,6 +734,21 @@ fn start_inner(
         );
     } else {
         game.env("LANBOOM_DISPLAY_SAVE", &save_path);
+    }
+    let register_trigger = config.state.join("open_register.trigger");
+    let _ = fs::remove_file(&register_trigger);
+    if is_server_mode {
+        if wine_runtime.is_some() {
+            game.env(
+                "LANBOOM_OPEN_REGISTER_FILE",
+                format!(
+                    "Z:{}",
+                    register_trigger.display().to_string().replace('/', "\\")
+                ),
+            );
+        } else {
+            game.env("LANBOOM_OPEN_REGISTER_FILE", &register_trigger);
+        }
     }
     game.arg("multiserveridx:0")
         .current_dir(&directory)

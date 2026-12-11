@@ -354,6 +354,8 @@ pub struct Driver {
     local_count: usize,
     authorities: Vec<LocalAuthority>,
     selected_channel_idx: u32,
+    login_failures: u8,
+    last_login_denied: Option<&'static str>,
 }
 impl Driver {
     async fn write_lobby_packet<S: AsyncWrite + Unpin>(
@@ -532,7 +534,12 @@ impl Driver {
             local_count: 0,
             authorities: Vec::new(),
             selected_channel_idx: 0,
+            login_failures: 0,
+            last_login_denied: None,
         })
+    }
+    pub fn take_last_login_denied(&mut self) -> Option<&'static str> {
+        self.last_login_denied.take()
     }
     pub(crate) fn selected_channel_idx(&self) -> u32 {
         self.selected_channel_idx
@@ -651,6 +658,9 @@ impl Driver {
     pub fn has_roster(&self) -> bool {
         self.local_count != 0
     }
+    pub(crate) fn login_connection(&self) -> u64 {
+        self.login_connection
+    }
     pub fn authorities(&self) -> &[LocalAuthority] {
         &self.authorities
     }
@@ -740,22 +750,57 @@ impl Driver {
         let body = &input.payload;
         match (lane.phase, input.opcode) {
             (Phase::Login, opcode @ (1 | 62)) if lane.connection == self.login_connection => {
+                let allow_retry = self.templates.auto_identity_string && self.login_failures < 10;
                 let admitted = if opcode == 1 {
-                    self.session.login(body, ttl, idle).await
+                    self.session
+                        .login_with_retry(body, ttl, idle, allow_retry)
+                        .await
                 } else {
                     self.session.trial(body, ttl, idle).await
                 };
                 let rows = match admitted {
                     Ok(rows) => rows,
-                    Err(_) => {
-                        lane.phase = Phase::Denied;
+                    Err(err) => {
+                        let reason = match err {
+                            super::Error::Backend(crate::account_worker::Error::Backend(
+                                crate::accounts::Error::ActiveSession,
+                            )) => "active_session",
+                            super::Error::Backend(crate::account_worker::Error::Backend(
+                                crate::accounts::Error::InvalidCredentials,
+                            )) => "invalid_credentials",
+                            super::Error::Backend(crate::account_worker::Error::Backend(
+                                crate::accounts::Error::InvalidInput,
+                            )) => "invalid_input",
+                            super::Error::UnsupportedWire => "unsupported_wire",
+                            super::Error::Stale => "stale",
+                            super::Error::Denied => "denied",
+                            super::Error::Unavailable => "unavailable",
+                            _ => "backend_other",
+                        };
+                        self.last_login_denied = Some(reason);
+                        let wire_code: u64 = match err {
+                            super::Error::Backend(crate::account_worker::Error::Backend(
+                                crate::accounts::Error::ActiveSession,
+                            )) => 2,
+                            super::Error::Backend(crate::account_worker::Error::Backend(
+                                crate::accounts::Error::InvalidCredentials
+                                | crate::accounts::Error::InvalidInput,
+                            )) => 1,
+                            _ if allow_retry => 1,
+                            _ => 1,
+                        };
                         self.write(
                             lane,
                             writer,
                             4,
-                            &write_uint(1, Width::U8).map_err(io::Error::other)?,
+                            &write_uint(wire_code, Width::U8).map_err(io::Error::other)?,
                         )
                         .await?;
+                        if allow_retry && opcode == 1 {
+                            self.login_failures = self.login_failures.saturating_add(1);
+                            return Ok(());
+                        }
+                        lane.phase = Phase::Denied;
                         return Err(io::Error::other("native login denied"));
                     }
                 };
@@ -928,6 +973,9 @@ impl Driver {
                     && input.opcode == 87
                     && body.as_slice() == write_uint(0, Width::U16).expect("zero u16"))
                     || (self.templates.auto_identity_string
+                        && lane.phase == Phase::Login
+                        && input.opcode == 11)
+                    || (self.templates.auto_identity_string
                         && lane.phase == Phase::Bound
                         && input.opcode == 585
                         && kr_wire::kr00967::zero585_setup(body).unwrap_or(false))
@@ -953,10 +1001,15 @@ impl Driver {
                 {
                     return Err(io::Error::other("native foreign lane"));
                 }
-                self.session
-                    .inspect()
-                    .await
-                    .map_err(Self::authority_error)?;
+                if !(self.templates.auto_identity_string
+                    && lane.phase == Phase::Login
+                    && !self.has_roster())
+                {
+                    self.session
+                        .inspect()
+                        .await
+                        .map_err(Self::authority_error)?;
+                }
             }
             _ => return Err(io::Error::other("native stage or shape denied")),
         }

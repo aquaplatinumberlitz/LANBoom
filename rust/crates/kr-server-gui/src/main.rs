@@ -8,11 +8,12 @@
 
 mod look;
 mod strings;
+mod tray;
 
 use iced::{
     Alignment, Element, Length, Size, Subscription, Task, Theme,
     widget::{
-        Space, button, checkbox, column, container, image, row, scrollable, text, text_input,
+        Space, button, checkbox, column, container, image, row, scrollable, stack, text, text_input,
     },
     window,
 };
@@ -44,8 +45,12 @@ enum Screen {
 
 #[derive(Clone, Debug)]
 enum Message {
-    WindowOpened,
+    WindowOpened(window::Id),
     Tick,
+    MinimizedState(Option<bool>),
+    HideToTray,
+    ConfirmCloseStop,
+    CancelClose,
     NameChanged(String),
     ToggleRun,
     CopyInvite,
@@ -107,6 +112,11 @@ struct ServerGuiApp {
     copied_until: Option<Instant>,
     copied_full_until: Option<Instant>,
     exit_after_stop: bool,
+    confirm_close: bool,
+    window_id: Option<window::Id>,
+    tray: Option<tray::TrayHandle>,
+    hidden_to_tray: bool,
+    restore_grace_until: Option<Instant>,
     paint: u8,
 }
 
@@ -301,6 +311,16 @@ fn build_app() -> ServerGuiApp {
         );
     }
 
+    let tray = tray::TrayHandle::spawn(
+        look::server_icon_rgba(),
+        tray::TrayLabels {
+            title: lang.tr(strings::TITLE).to_owned(),
+            open: lang.tr(strings::TRAY_OPEN).to_owned(),
+            copy_invite: lang.tr(strings::COPY_TEXT).to_owned(),
+            quit: lang.tr(strings::TRAY_QUIT).to_owned(),
+        },
+    );
+
     ServerGuiApp {
         root,
         state,
@@ -322,14 +342,19 @@ fn build_app() -> ServerGuiApp {
         copied_until: None,
         copied_full_until: None,
         exit_after_stop: false,
+        confirm_close: false,
+        window_id: None,
+        tray,
+        hidden_to_tray: false,
+        restore_grace_until: None,
         paint: 0,
     }
 }
 
 impl ServerGuiApp {
     fn boot() -> (Self, Task<Message>) {
-        let app = build_app();
-        let (_, open) = window::open(window::Settings {
+        let mut app = build_app();
+        let (id, open) = window::open(window::Settings {
             size: WINDOW_SIZE,
             min_size: Some(WINDOW_MIN),
             resizable: true,
@@ -339,7 +364,38 @@ impl ServerGuiApp {
             platform_specific: window_platform_settings(),
             ..Default::default()
         });
-        (app, open.map(|_| Message::WindowOpened))
+        app.window_id = Some(id);
+        (app, open.map(Message::WindowOpened))
+    }
+
+    fn hide_to_tray_task(&mut self) -> Task<Message> {
+        self.confirm_close = false;
+        let Some(id) = self.window_id else {
+            return Task::none();
+        };
+        if self.tray.is_some() {
+            self.hidden_to_tray = true;
+            Task::batch([
+                window::minimize(id, false),
+                window::set_mode(id, window::Mode::Hidden),
+            ])
+        } else {
+            window::minimize(id, true)
+        }
+    }
+
+    fn restore_from_tray_task(&mut self) -> Task<Message> {
+        let Some(id) = self.window_id else {
+            return Task::none();
+        };
+        self.hidden_to_tray = false;
+        self.restore_grace_until = Some(Instant::now() + Duration::from_millis(600));
+        self.paint = self.paint.wrapping_add(1);
+        Task::batch([
+            window::set_mode(id, window::Mode::Windowed),
+            window::minimize(id, false),
+            window::gain_focus(id),
+        ])
     }
 
     fn tr(&self, t: strings::Text) -> &'static str {
@@ -492,11 +548,14 @@ impl ServerGuiApp {
 
     fn poll_background(&mut self) -> Task<Message> {
         let now = Instant::now();
+        let mut changed = false;
         if self.copied_until.is_some_and(|until| now >= until) {
             self.copied_until = None;
+            changed = true;
         }
         if self.copied_full_until.is_some_and(|until| now >= until) {
             self.copied_full_until = None;
+            changed = true;
         }
 
         // Poll offline backup completion if active.
@@ -616,14 +675,81 @@ impl ServerGuiApp {
                 return iced::exit();
             }
         }
+        if self.running.is_some() || self.offline_backup.is_some() || changed {
+            self.paint = self.paint.wrapping_add(1);
+        }
         Task::none()
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
-        self.paint = self.paint.wrapping_add(1);
+        if !matches!(message, Message::Tick | Message::MinimizedState(_)) {
+            self.paint = self.paint.wrapping_add(1);
+        }
         match message {
-            Message::WindowOpened => Task::none(),
-            Message::Tick => self.poll_background(),
+            Message::WindowOpened(id) => {
+                self.window_id = Some(id);
+                Task::none()
+            }
+            Message::Tick => {
+                let mut tasks = vec![self.poll_background()];
+                if let Some(tray) = self.tray.as_ref() {
+                    for action in tray.drain() {
+                        match action {
+                            tray::TrayAction::Show => {
+                                tasks.push(self.restore_from_tray_task());
+                            }
+                            tray::TrayAction::CopyInvite => {
+                                let invite = self.active_invite().to_owned();
+                                if !invite.is_empty() {
+                                    self.copied_until = Some(Instant::now() + COPIED_FOR);
+                                    self.paint = self.paint.wrapping_add(1);
+                                    tasks.push(iced::clipboard::write(invite));
+                                }
+                            }
+                            tray::TrayAction::Quit => {
+                                if self.running.is_some() {
+                                    self.confirm_close = true;
+                                    tasks.push(self.restore_from_tray_task());
+                                } else {
+                                    return iced::exit();
+                                }
+                            }
+                        }
+                    }
+                    let in_grace = self
+                        .restore_grace_until
+                        .is_some_and(|until| Instant::now() < until);
+                    if !self.hidden_to_tray
+                        && !self.exit_after_stop
+                        && !in_grace
+                        && let Some(id) = self.window_id
+                    {
+                        tasks.push(window::is_minimized(id).map(Message::MinimizedState));
+                    }
+                }
+                Task::batch(tasks)
+            }
+            Message::MinimizedState(Some(true))
+                if !self.hidden_to_tray && !self.exit_after_stop =>
+            {
+                self.hide_to_tray_task()
+            }
+            Message::MinimizedState(_) => Task::none(),
+            Message::HideToTray => self.hide_to_tray_task(),
+            Message::ConfirmCloseStop => {
+                self.confirm_close = false;
+                if self.running.is_some() {
+                    self.exit_after_stop = true;
+                    self.request_stop();
+                    Task::none()
+                } else {
+                    iced::exit()
+                }
+            }
+            Message::CancelClose => {
+                self.confirm_close = false;
+                Task::none()
+            }
             Message::NameChanged(value) => {
                 if self.running.is_none() {
                     self.server_name = value.chars().take(128).collect();
@@ -834,9 +960,14 @@ impl ServerGuiApp {
                 Task::none()
             }
             Message::CloseRequested => {
-                if self.running.is_some() {
-                    self.exit_after_stop = true;
-                    self.request_stop();
+                if self.running.is_some() && !self.exit_after_stop {
+                    self.confirm_close = true;
+                    if self.hidden_to_tray {
+                        self.restore_from_tray_task()
+                    } else {
+                        Task::none()
+                    }
+                } else if self.running.is_some() {
                     Task::none()
                 } else {
                     iced::exit()
@@ -1036,31 +1167,60 @@ impl ServerGuiApp {
         if has_invite {
             copy_btn = copy_btn.on_press(Message::CopyInvite);
         }
+        let is_long_invite = self.show_full_invite || invite_text.len() > 36;
         let invite_display = if has_invite {
             text(invite_text)
-                .size(if self.show_full_invite { 12 } else { 15 })
+                .size(if is_long_invite { 12 } else { 15 })
                 .font(look::MONO)
                 .color(iced::Color::WHITE)
+                .wrapping(text::Wrapping::Glyph)
+                .width(Length::Fill)
         } else {
             text(self.tr(strings::INVITE_EMPTY))
                 .size(13)
                 .color(look::GRAY)
+                .width(Length::Fill)
         };
-        let invite_card = container(
-            column![
-                text(invite_label)
-                    .size(12)
-                    .font(look::BOLD)
-                    .color(look::MUTED),
-                row![container(invite_display).width(Length::Fill), copy_btn,]
+        let invite_card = if is_long_invite {
+            container(
+                column![
+                    row![
+                        text(invite_label)
+                            .size(12)
+                            .font(look::BOLD)
+                            .color(look::MUTED)
+                            .width(Length::Fill),
+                        copy_btn,
+                    ]
                     .spacing(10)
                     .align_y(Alignment::Center),
-            ]
-            .spacing(6),
-        )
-        .padding([12, 14])
-        .width(Length::Fill)
-        .style(look::inset);
+                    container(invite_display).width(Length::Fill).clip(true),
+                ]
+                .spacing(6),
+            )
+            .padding([12, 14])
+            .width(Length::Fill)
+            .style(look::inset)
+        } else {
+            container(
+                column![
+                    text(invite_label)
+                        .size(12)
+                        .font(look::BOLD)
+                        .color(look::MUTED),
+                    row![
+                        container(invite_display).width(Length::Fill).clip(true),
+                        copy_btn,
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+                ]
+                .spacing(6),
+            )
+            .padding([12, 14])
+            .width(Length::Fill)
+            .style(look::inset)
+        };
 
         // 4. Primary Action Row (Run/Stop, GM Admin, Back up, Open log)
         let mut primary_btn = button(
@@ -1286,6 +1446,54 @@ impl ServerGuiApp {
         scrollable(col).into()
     }
 
+    fn view_close_confirm(&self) -> Element<'_, Message> {
+        let dialog = container(
+            column![
+                text(self.tr(strings::CLOSE_WARN_TITLE))
+                    .size(17)
+                    .font(look::BOLD)
+                    .color(iced::Color::WHITE),
+                text(self.tr(strings::CLOSE_WARN_BODY))
+                    .size(13.5)
+                    .color(look::MUTED),
+                row![
+                    button(
+                        text(self.tr(strings::HIDE_TO_TRAY))
+                            .size(13)
+                            .font(look::BOLD)
+                    )
+                    .padding([9, 14])
+                    .style(look::primary)
+                    .on_press(Message::HideToTray),
+                    button(
+                        text(self.tr(strings::STOP_AND_EXIT))
+                            .size(13)
+                            .font(look::BOLD)
+                    )
+                    .padding([9, 14])
+                    .style(look::danger)
+                    .on_press(Message::ConfirmCloseStop),
+                    button(text(self.tr(strings::CANCEL)).size(13))
+                        .padding([9, 14])
+                        .style(look::secondary)
+                        .on_press(Message::CancelClose),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            ]
+            .spacing(14),
+        )
+        .padding(20)
+        .max_width(540.0)
+        .style(look::modal);
+
+        container(dialog)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .style(look::scrim)
+            .into()
+    }
+
     fn view(&self) -> Element<'_, Message> {
         let body = match self.screen {
             Screen::Main => self.view_main(),
@@ -1296,12 +1504,19 @@ impl ServerGuiApp {
             .width(Length::Fill)
             .height(Length::Fill)
             .style(look::panel);
-        container(card)
+        let base = container(card)
             .padding(14)
             .width(Length::Fill)
             .height(Length::Fill)
-            .style(look::backdrop)
-            .into()
+            .style(look::backdrop);
+        if self.confirm_close {
+            stack![base, self.view_close_confirm()]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+        } else {
+            base.into()
+        }
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -1310,8 +1525,14 @@ impl ServerGuiApp {
             || self.offline_backup.is_some()
             || self.copied_until.is_some()
             || self.copied_full_until.is_some()
+            || self.tray.is_some()
         {
-            subs.push(iced::time::every(Duration::from_millis(180)).map(|_| Message::Tick));
+            let ms = if self.running.is_some() || self.offline_backup.is_some() {
+                180
+            } else {
+                250
+            };
+            subs.push(iced::time::every(Duration::from_millis(ms)).map(|_| Message::Tick));
         }
         Subscription::batch(subs)
     }
@@ -1346,6 +1567,12 @@ mod tests {
             assert!(!lang.tr(strings::UNLOCK_ALL_LABEL).is_empty());
             assert!(!lang.tr(strings::COPY_FULL_INVITE).is_empty());
             assert!(!lang.tr(strings::ROTATE_INVITE).is_empty());
+            assert!(!lang.tr(strings::CLOSE_WARN_TITLE).is_empty());
+            assert!(!lang.tr(strings::CLOSE_WARN_BODY).is_empty());
+            assert!(!lang.tr(strings::HIDE_TO_TRAY).is_empty());
+            assert!(!lang.tr(strings::STOP_AND_EXIT).is_empty());
+            assert!(!lang.tr(strings::TRAY_OPEN).is_empty());
+            assert!(!lang.tr(strings::TRAY_QUIT).is_empty());
         }
     }
 

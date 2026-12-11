@@ -131,6 +131,10 @@ pub fn logo() -> image::Handle {
     brand().0.clone()
 }
 
+pub fn icon_rgba() -> &'static [u8] {
+    &brand().1
+}
+
 pub fn window_icon() -> Option<iced::window::Icon> {
     iced::window::icon::from_rgba(brand().1.clone(), 256, 256).ok()
 }
@@ -143,11 +147,12 @@ pub fn modal(_: &Theme) -> container::Style {
     container::Style {
         background: Some(Color::from_rgb8(15, 33, 67).into()),
         border: Border {
-            color: white(0.32),
-            width: 1.0,
+            color: white(0.38),
+            width: 1.5,
             radius: 22.0.into(),
         },
-        shadow: glow(alpha(INK, 0.58), 12.0, 36.0),
+        // Avoid blurred drop shadow over the semi-transparent scrim: TinySkia
+        // partial damage tracking flickers when hovering controls inside modals.
         ..Default::default()
     }
 }

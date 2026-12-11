@@ -67,6 +67,18 @@ fn string(
 /// Password policy/KDF, duplicate principals, rate limits and multi-account
 /// publication belong to the backend. A valid packet grants no authority.
 pub fn parse(opcode: u32, body: &[u8]) -> Result<Request> {
+    parse_inner(opcode, body, false)
+}
+
+/// Full-game manual/trial parser: preserves every credential, framing, and
+/// length invariant of [`parse`] while allowing non-zero client metadata in
+/// the trailing `u8` (`0x13ae476` / `0x122af90`, set after Guest/Trial login
+/// or server selection) and opaque `tail[16..20]` (`0x13ae3ce`).
+pub fn parse_full_game(opcode: u32, body: &[u8]) -> Result<Request> {
+    parse_inner(opcode, body, true)
+}
+
+fn parse_inner(opcode: u32, body: &[u8], allow_nonzero_client_tail: bool) -> Result<Request> {
     let (players, tail) = match opcode {
         1 => {
             // Two players, each at most two bounded strings, plus exact tail.
@@ -103,7 +115,9 @@ pub fn parse(opcode: u32, body: &[u8]) -> Result<Request> {
                 }
                 credentials.push(Credentials { login, password });
             }
-            if cursor != records.len() || field(&body[body.len() - 1..], Width::U8)? != 0 {
+            if cursor != records.len()
+                || (!allow_nonzero_client_tail && field(&body[body.len() - 1..], Width::U8)? != 0)
+            {
                 return Err(Error::UnsupportedWire);
             }
             (
@@ -120,8 +134,9 @@ pub fn parse(opcode: u32, body: &[u8]) -> Result<Request> {
         }
         _ => return Err(Error::UnsupportedWire),
     };
-    // First16 bytes remain opaque. The measured zero is a profile guard only.
-    if field(&tail[16..20], Width::U32)? != 0 {
+    // First 16 bytes remain opaque. In strict CP341 mode, tail[16..20] == 0 is a profile guard;
+    // in full-game mode after Guest/server selection CA.exe populates this client metadata dword.
+    if !allow_nonzero_client_tail && field(&tail[16..20], Width::U32)? != 0 {
         return Err(Error::UnsupportedWire);
     }
     let reported = field(&tail[20..24], Width::U32)? as u32;
@@ -240,5 +255,14 @@ mod tests {
         let n = changed.len();
         changed[n - 1] = write_uint(1, Width::U8).unwrap()[0];
         assert!(parse(1, &changed).is_err());
+        // Full-game mode accepts post-Guest/server-select non-zero trailing byte & tail[16..20].
+        let fg = parse_full_game(1, &changed).unwrap();
+        let Players::Accounts(players) = fg.players else {
+            panic!("manual route");
+        };
+        assert_eq!(players[0].login(), "M8ProbeA");
+        assert_eq!(players[0].password(), b"M8Pass01");
+        changed[n - 9..n - 5].copy_from_slice(&write_uint(0x2a, Width::U32).unwrap());
+        assert!(parse_full_game(1, &changed).is_ok());
     }
 }
