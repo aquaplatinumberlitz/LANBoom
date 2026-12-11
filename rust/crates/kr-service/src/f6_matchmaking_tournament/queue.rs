@@ -454,15 +454,45 @@ impl QueueManager {
             self.config.human_pair_window_ms
         };
 
+        const MAX_NO_BOT_SEARCH_MS: u64 = 45_000;
         let mut idx = 0usize;
         while idx < self.waiting.len() {
             let elapsed = now_ms.saturating_sub(self.waiting[idx].enqueued_ms);
-            if elapsed < fill_window
-                || !bot_filler.can_fill_bots(
-                    self.waiting[idx].actor.account_id,
-                    &self.waiting[idx].actor.display_name,
-                )
-            {
+            let can_fill = bot_filler.can_fill_bots(
+                self.waiting[idx].actor.account_id,
+                &self.waiting[idx].actor.display_name,
+            );
+            if !can_fill {
+                if elapsed >= MAX_NO_BOT_SEARCH_MS {
+                    let entry = self.waiting.remove(idx);
+                    let player_id = entry.actor.player_id;
+                    let queue_kind = entry.queue_kind;
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        failed_prompt_opcode(queue_kind),
+                        encode_empty_match_signal(),
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        MatchWaitingDlg680::OPCODE,
+                        MatchWaitingDlg680::Closed.encode()?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        MatchCancelOrPenalty715::OPCODE,
+                        MatchCancelOrPenalty715::silent_reset().encode()?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        MatchQueueFlag716::OPCODE,
+                        MatchQueueFlag716 { queue_flag: 0 }.encode()?,
+                    ));
+                    continue;
+                }
+                idx += 1;
+                continue;
+            }
+            if elapsed < fill_window {
                 idx += 1;
                 continue;
             }
@@ -489,7 +519,35 @@ impl QueueManager {
                 map_id,
                 suggested_bot_names: suggested_bot_names.clone(),
             };
-            let outcome = bot_filler.spawn_bots_for_match(&fill_req)?;
+            let outcome = match bot_filler.spawn_bots_for_match(&fill_req) {
+                Ok(outcome) => outcome,
+                Err(_) => {
+                    // Never leave the player trapped in `Dig_Matching` when bot spawn fails.
+                    let player_id = entry.actor.player_id;
+                    let queue_kind = entry.queue_kind;
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        failed_prompt_opcode(queue_kind),
+                        encode_empty_match_signal(),
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        MatchWaitingDlg680::OPCODE,
+                        MatchWaitingDlg680::Closed.encode()?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        MatchCancelOrPenalty715::OPCODE,
+                        MatchCancelOrPenalty715::silent_reset().encode()?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        MatchQueueFlag716::OPCODE,
+                        MatchQueueFlag716 { queue_flag: 0 }.encode()?,
+                    ));
+                    continue;
+                }
+            };
             let mut names = vec![entry.actor.display_name.clone()];
             if outcome.bot_names.is_empty() {
                 names.extend(suggested_bot_names);

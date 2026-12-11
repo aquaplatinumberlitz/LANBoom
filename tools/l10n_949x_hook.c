@@ -1045,6 +1045,23 @@ static __attribute__((thiscall)) int hook_d3d9_init(void *self, void *hwnd_wrap,
     return r;
 }
 
+typedef void (__stdcall *exitprocess_t)(unsigned);
+typedef void (__stdcall *postquit_t)(int);
+static exitprocess_t d_exitprocess = 0;
+static postquit_t orig_post_quit_message = 0;
+static void __stdcall hook_couninit_noop(void) {}
+
+static void __stdcall hook_post_quit_message(int exit_code) {
+    /* Terminate cleanly with ExitProcess(exit_code) so CA.exe never hits
+     * stripped .repair ud2 IAT traps during legacy CRT/COM teardown on Wine or Windows. */
+    if (d_exitprocess) {
+        d_exitprocess((unsigned)exit_code);
+    }
+    if (orig_post_quit_message) {
+        orig_post_quit_message(exit_code);
+    }
+}
+
 static void init_display_scaler(void *k32, void *user32, gpa_t gpa, gmh_t gmh) {
     vprotect_t vp;
     void *gdi32;
@@ -1099,6 +1116,33 @@ static void init_display_scaler(void *k32, void *user32, gpa_t gpa, gmh_t gmh) {
         *(void **)IAT_BINKBUFFEROPEN = (void *)hook_bink_buf_open;
         *(void **)IAT_BINKBUFFERSETSCALE = (void *)hook_bink_buf_set_scale;
         vp((void *)IAT_BINKBUFFEROPEN, 0x20, old_prot, &old_prot);
+    }
+    /* Repair win32u forwarded IAT slots (NtUserCallOneParam -> PostQuitMessage,
+     * NtUserCallHwndParamLockSafe -> EnableWindow) and ole32!CoUninitialize
+     * (0x16ea4ec, which pointed at a .repair ud2 trap during clean process exit)
+     * so all 35 in-game Exit paths (Login Exit, Lobby GameOut, MultiServer Exit)
+     * quit cleanly with exit code 0 on Wine & Windows. */
+    {
+        d_exitprocess = (exitprocess_t)gpa(k32, "ExitProcess");
+        orig_post_quit_message = (postquit_t)gpa(user32, "PostQuitMessage");
+        if (vp((void *)0x16ea59c, 8, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+            *(void **)0x16ea59c = (void *)hook_post_quit_message;
+            vp((void *)0x16ea59c, 8, old_prot, &old_prot);
+        }
+        void *enw = gpa(user32, "EnableWindow");
+        if (enw && vp((void *)0x16ea640, 8, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+            *(void **)0x16ea640 = enw;
+            vp((void *)0x16ea640, 8, old_prot, &old_prot);
+        }
+        void *ole32 = gmh("ole32.dll");
+        void *couninit = ole32 ? gpa(ole32, "CoUninitialize") : (void *)0;
+        if (!couninit) {
+            couninit = (void *)hook_couninit_noop;
+        }
+        if (vp((void *)0x16ea4ec, 8, 0x40 /*PAGE_EXECUTE_READWRITE*/, &old_prot)) {
+            *(void **)0x16ea4ec = couninit;
+            vp((void *)0x16ea4ec, 8, old_prot, &old_prot);
+        }
     }
     if (g_register_trigger_path[0]) {
         /* Enable LoginStage Register button (BtNewID, 1001) and route clicks to LANBoom. */

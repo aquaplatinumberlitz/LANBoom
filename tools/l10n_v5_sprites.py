@@ -4030,6 +4030,142 @@ def make_dtt_btn_season_shop(reader: PackReader, lang: str) -> Image.Image:
     return im
 
 
+def _draw_cap_centered_rgb(img: Image.Image, x0: int, x1: int, mid_y: float, text: str,
+                           font: ImageFont.FreeTypeFont, fill, stroke_fill=None, stroke_width: int = 0,
+                           glow_color=None, glow_radius: float = 0.0):
+    """Draw text horizontally centered in [x0, x1] and vertically aligned by uppercase cap-height
+    midpoint ('H') to `mid_y`, preventing tall Vietnamese diacritics from pulling baseline down."""
+    rgb = img.convert('RGB')
+    ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    sw = stroke_width if stroke_fill else 0
+    bb = dr.textbbox((0, 0), text, font=font, stroke_width=sw)
+    cap_bb = dr.textbbox((0, 0), 'H', font=font, stroke_width=sw)
+    tw = bb[2] - bb[0]
+    tx = round(x0 + ((x1 - x0) - tw) / 2.0 - bb[0])
+    ty = round(mid_y - (cap_bb[1] + cap_bb[3]) / 2.0)
+    if glow_color and glow_radius > 0:
+        glow = Image.new('RGBA', img.size, (0, 0, 0, 0))
+        gdr = ImageDraw.Draw(glow)
+        gdr.text((tx, ty), text, font=font, fill=glow_color, stroke_width=1, stroke_fill=glow_color)
+        glow = glow.filter(ImageFilter.GaussianBlur(glow_radius))
+        rgb = Image.alpha_composite(rgb.convert('RGBA'), glow).convert('RGB')
+    dr.text((tx, ty), text, font=font, fill=fill,
+            stroke_width=sw, stroke_fill=stroke_fill if sw else None)
+    comp = Image.alpha_composite(rgb.convert('RGBA'), ov)
+    r, g, b, _ = comp.split()
+    _, _, _, orig_a = img.split()
+    img.paste(Image.merge('RGBA', (r, g, b, orig_a)))
+
+
+def make_relogin_gameout_pair(reader: PackReader, lang: str) -> tuple[Image.Image, Image.Image]:
+    """Rebuild FxDesktop/UX/Dlg_LB-Relogin_Bt and Dlg_LB-GameOut_Bt as a matched pair with
+    identical condensed bold font, unified font size, stroke thickness, and cap-height baseline."""
+    relogin = reader.load_i16('kr', 'FxDesktop', 'UX/Dlg_LB-Relogin_Bt')[0].copy()
+    gameout = reader.load_i16('kr', 'FxDesktop', 'UX/Dlg_LB-GameOut_Bt')[0].copy()
+    lbl_relogin = 'ĐĂNG NHẬP LẠI' if lang == 'vi' else 'RE-LOGIN'
+    lbl_gameout = 'THOÁT GAME' if lang == 'vi' else 'QUIT GAME'
+
+    # Find the largest single font size that fits BOTH labels comfortably inside x=28..97 (w=69px).
+    probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    chosen_sz = 9
+    for sz in range(13, 8, -1):
+        f = get_font(FONT_CONDENSED, sz)
+        w1 = probe.textbbox((0, 0), lbl_relogin, font=f, stroke_width=1)
+        w2 = probe.textbbox((0, 0), lbl_gameout, font=f, stroke_width=1)
+        if (w1[2] - w1[0]) <= 68 and (w2[2] - w2[0]) <= 68:
+            chosen_sz = sz
+            break
+    font = get_font(FONT_CONDENSED, chosen_sz)
+
+    # Per-row (fill, stroke) sampled directly from KR 5-row button states (Normal, Down, Disabled, Hover, Focus).
+    relogin_styles = [
+        ((232, 255, 210), (4, 88, 56)),
+        ((46, 215, 148), (4, 72, 48)),
+        ((28, 168, 102), (10, 118, 70)),
+        ((238, 255, 215), (4, 88, 56)),
+        ((238, 255, 215), (4, 88, 56)),
+    ]
+    gameout_styles = [
+        ((255, 245, 198), (156, 36, 0)),
+        ((246, 134, 18), (132, 24, 0)),
+        ((222, 104, 12), (144, 34, 0)),
+        ((255, 248, 206), (156, 36, 0)),
+        ((255, 248, 206), (156, 36, 0)),
+    ]
+
+    for im, lbl, styles in (
+        (relogin, lbl_relogin, relogin_styles),
+        (gameout, lbl_gameout, gameout_styles),
+    ):
+        w, h = im.size
+        rh = h // 5
+        for row in range(5):
+            y0 = row * rh
+            # Wipe Korean text box (x=28..96) cleanly using untouched gradient column x=97.
+            fill_hgrad_from_col(im, (28, y0 + 5, 96, y0 + rh - 4), 97)
+            fill_c, stroke_c = styles[row]
+            dy = 1 if row == 1 else 0
+            _draw_cap_centered_rgb(
+                im, 27, 98, y0 + rh / 2.0 + dy, lbl, font,
+                fill=fill_c, stroke_fill=stroke_c, stroke_width=1,
+            )
+    return relogin, gameout
+
+
+def make_serteam_led_btn(reader: PackReader, entry: str, label: str) -> Image.Image:
+    """Rebuild FxContents/UXMatching/Bt_SerTeam* cleanly from KR originals, keeping the right-side
+    OFF/ON LED intact and aligning the label's cap-height dead-level with OFF/ON."""
+    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    w, h = im.size
+    nrows = 3 if entry.endswith('_Active_Ani') else (5 if (entry.endswith('_Active') or entry.endswith('_Inactive')) else 4)
+    rh = h // nrows
+    px = im.load()
+
+    # Fit condensed bold font cleanly in the left charcoal LED zone (x=13..82, w=69px).
+    probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    chosen_sz = 11
+    for sz in range(14, 9, -1):
+        f = get_font(FONT_CONDENSED, sz)
+        bb = probe.textbbox((0, 0), label, font=f)
+        if (bb[2] - bb[0]) <= 67:
+            chosen_sz = sz
+            break
+    font = get_font(FONT_CONDENSED, chosen_sz)
+
+    for row in range(nrows):
+        y0 = row * rh
+        bg = px[13, y0 + 11][:3]
+        # Measure right-side OFF/ON LED vertical midpoint & sample left KR text peak color.
+        rys = [
+            y - y0
+            for y in range(y0 + 9, y0 + rh - 9)
+            for x in range(86, w - 12)
+            if max(abs(px[x, y][c] - bg[c]) for c in range(3)) > 20
+        ]
+        mid_y = (min(rys) + max(rys)) / 2.0 if rys else (rh / 2.0 - 0.5)
+        peak_rgb = max(
+            ((sum(px[x, y][:3]), px[x, y][:3]) for y in range(y0 + 9, y0 + rh - 9) for x in range(14, 84)),
+            default=(0, (120, 112, 48)),
+        )[1]
+        # Wipe Korean left LED zone cleanly preserving the subtle 2x2 dot-matrix LED grid texture.
+        tile = [
+            [px[12 + (tx % 2), y0 + 10 + (ty % 2)][:3] for tx in range(2)]
+            for ty in range(2)
+        ]
+        for y in range(y0 + 10, y0 + rh - 10):
+            for x in range(12, 85):
+                px[x, y] = (*tile[y % 2][x % 2], px[x, y][3])
+        is_lit = peak_rgb[0] >= 220 and peak_rgb[1] >= 190
+        glow_c = (255, 200, 0, 130) if (is_lit and ('Active' in entry)) else None
+        glow_r = 2.0 if glow_c else 0.0
+        _draw_cap_centered_rgb(
+            im, 13, 84, y0 + mid_y, label, font,
+            fill=peak_rgb, glow_color=glow_c, glow_radius=glow_r,
+        )
+    return im
+
+
 def build_v8_additions(reader: PackReader, out_root: Path, lang: str):
     """Generate all V8 zero-defect sprite additions (21 partial fixes + 95 unlocalized groups)."""
     # --- PARTIAL FIXES (SPR-PART-004..021; 001..003 & 006 already run in Group A10/C) ---
@@ -4739,6 +4875,21 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
 
         # --- GROUP D & E: V8 Zero-Defect Additions ---
         build_v8_additions(reader, out_root, lang)
+
+        # --- GROUP F: P533 Matched Exit Dialog Buttons & Aligned UXMatching LED Team Buttons ---
+        relogin_im, gameout_im = make_relogin_gameout_pair(reader, lang)
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'UX/Dlg_LB-Relogin_Bt', [relogin_im])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'UX/Dlg_LB-GameOut_Bt', [gameout_im])
+        for base_ent, vi_lbl, en_lbl in (
+            ('UXMatching/Bt_SerTeam', 'TRỘN ĐỘI', 'MIX TEAM'),
+            ('UXMatching/Bt_SerTeam2', 'ĐỘI 2P', '2P TEAM'),
+            ('UXMatching/Bt_SerTeam3', 'ĐỘI 3P', '3P TEAM'),
+            ('UXMatching/Bt_SerTeam4', 'ĐỘI 4P', '4P TEAM'),
+        ):
+            lbl = vi_lbl if lang == 'vi' else en_lbl
+            for suffix in ('', '_Active', '_Active_Ani', '_Inactive'):
+                ent = f'{base_ent}{suffix}'
+                save_i16_imgs(out_root, lang, 'FxContents', ent, [make_serteam_led_btn(reader, ent, lbl)])
 
     # --- Language-specific backgrounds ---
     # VI: Lobby/CAStage*, LoginStage/CAStage (Prepare/CAStage VI uses verified-clean vn-116!)

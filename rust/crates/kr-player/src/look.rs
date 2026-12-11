@@ -2,10 +2,11 @@
 use iced::theme::Base;
 use iced::{
     Background, Border, Color, ContentFit, Font, Gradient, Length, Point, Radians, Rectangle,
-    Shadow, Size, Theme, Vector,
+    Shadow, Size, Theme,
     font::Weight,
     gradient::Linear,
     mouse,
+    overlay::menu,
     widget::{button, canvas, container, image, pick_list, text_input},
 };
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -45,13 +46,6 @@ fn linear(angle: f32, from: Color, to: Color) -> Background {
             .add_stop(0.0, from)
             .add_stop(1.0, to),
     ))
-}
-fn glow(color: Color, y: f32, blur: f32) -> Shadow {
-    Shadow {
-        color,
-        offset: Vector::new(0.0, y),
-        blur_radius: blur,
-    }
 }
 
 pub fn window(_: &Theme) -> container::Style {
@@ -286,8 +280,23 @@ pub fn dot(color: Color) -> impl Fn(&Theme) -> container::Style {
     move |_| container::Style {
         background: Some(color.into()),
         border: Border::default().rounded(999),
-        shadow: glow(alpha(color, 0.8), 0.0, 8.0),
+        shadow: Shadow::default(),
         ..Default::default()
+    }
+}
+
+pub fn dropdown_menu(_: &Theme) -> menu::Style {
+    menu::Style {
+        background: Color::from_rgb(0.05, 0.17, 0.38).into(),
+        border: Border {
+            color: white(0.24),
+            width: 1.0,
+            radius: 10.0.into(),
+        },
+        text_color: Color::WHITE,
+        selected_text_color: INK,
+        selected_background: SUN.into(),
+        shadow: Shadow::default(),
     }
 }
 
@@ -323,11 +332,7 @@ pub fn segment(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Sty
                 MUTED
             },
             border: Border::default().rounded(999),
-            shadow: if selected {
-                glow(Color::from_rgba(0.0, 0.0, 0.0, 0.35), 2.0, 10.0)
-            } else {
-                Shadow::default()
-            },
+            shadow: Shadow::default(),
             ..Default::default()
         }
     }
@@ -382,14 +387,20 @@ pub fn play(stop: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
                 let hovered = status == button::Status::Hovered;
                 let pressed = status == button::Status::Pressed;
                 button::Style {
-                    background: Some(linear(FRAC_PI_2, if hovered { SUN } else { from }, to)),
+                    background: Some(linear(
+                        FRAC_PI_2,
+                        if hovered { SUN } else { from },
+                        if pressed { from } else { to },
+                    )),
                     text_color: INK,
-                    border: Border::default().rounded(14),
-                    shadow: if pressed {
-                        Shadow::default()
-                    } else {
-                        glow(alpha(to, if hovered { 0.6 } else { 0.42 }), 10.0, 28.0)
+                    border: Border {
+                        color: if hovered { white(0.45) } else { white(0.20) },
+                        width: 1.0,
+                        radius: 14.0.into(),
                     },
+                    // Keep Shadow::default() so TinySkia partial-damage overlay redraws
+                    // (e.g. pick_list dropdowns above this button) never accumulate blur glow.
+                    shadow: Shadow::default(),
                     ..Default::default()
                 }
             }

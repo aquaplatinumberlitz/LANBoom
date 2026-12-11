@@ -262,7 +262,9 @@ UI_BOX_LIMITS = {
     'UXMatching_CAJJangGuideTitilePoint': 80,
     'UXMatching_CAJJangGuideTitileBalloon': 80,
     'UXMatching_CAJJangMyPage_Desc': 255,
-    'UXMatching_AutoStart': 50,
+    'UXMatching_AutoStart': 42,
+    'UXMatching_TeamMode': 38,
+    'UXMatching_BattleMode': 38,
     # Sub-navigation & inventory slot labels
     'SubMyInfo00': 78,
     'SubMyInfo01': 78,

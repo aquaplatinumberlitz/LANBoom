@@ -21,7 +21,10 @@ pub struct JoinSelection {
 /// Modes from the P465 + Wave 3B/4 solo scope (`AIBattleSeason2` `33`, `HiddenCatch` `28/29/31`).
 /// Tutorial additionally needs a solo map game type; the server must apply its explicit map policy.
 pub const fn is_solo_start_room_mode(mode: u8) -> bool {
-    matches!(mode, 14 | 15 | 16 | 19 | 22 | 28 | 29 | 31 | 32 | 33)
+    matches!(
+        mode,
+        14 | 15 | 16 | 17 | 19 | 22 | 28 | 29 | 31 | 32 | 33 | 39
+    )
 }
 
 pub const fn is_solo_game_type(game_type: u16) -> bool {

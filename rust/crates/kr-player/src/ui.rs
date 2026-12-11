@@ -57,6 +57,7 @@ impl Player {
             .padding([9, 12])
             .width(148)
             .style(look::dropdown)
+            .menu_style(look::dropdown_menu)
             .into()
     }
 
@@ -75,6 +76,7 @@ impl Player {
         .padding([9, 12])
         .width(260)
         .style(look::dropdown)
+        .menu_style(look::dropdown_menu)
         .into()
     }
 
@@ -266,6 +268,7 @@ impl Player {
             .padding([5, 8])
             .width(Length::Fill)
             .style(look::dropdown)
+            .menu_style(look::dropdown_menu)
             .into()
         } else {
             button(text(self.t(self.friends_bots.mode.copy())).size(12))
@@ -315,6 +318,7 @@ impl Player {
                 .padding([5, 8])
                 .width(Length::Fill)
                 .style(look::dropdown)
+                .menu_style(look::dropdown_menu)
                 .into()
             } else {
                 button(text(self.t(self.friends_bots.difficulty.copy())).size(12))

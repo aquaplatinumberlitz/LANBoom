@@ -240,16 +240,41 @@ impl State {
                     .authorize_activity()
                     .await
                     .map_err(Driver::authority_error)?;
-                self.preferences.push(if resources.persist_character {
-                    Some(
-                        owner
-                            .character_preference(None)
-                            .await
-                            .map_err(|_| io::Error::other("native preference denied"))?,
+                let is_bot_owner = resources.bot_manager.as_ref().is_some_and(|bm| {
+                    let wire_name =
+                        kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
+                            .unwrap_or_default();
+                    bm.loadout_for_bot_member(
+                        owner.player().wire_id,
+                        &owner.player().display_name,
+                        &wire_name,
                     )
-                } else {
-                    None
+                    .is_some()
                 });
+                self.preferences
+                    .push(if resources.persist_character && !is_bot_owner {
+                        let deadline = Instant::now() + Duration::from_secs(2);
+                        let pref = loop {
+                            match owner.character_preference(None).await {
+                                Ok(stored) => break stored,
+                                Err(crate::account_bridge::Error::Backend(
+                                    crate::account_worker::Error::Busy
+                                    | crate::account_worker::Error::QueueExpired
+                                    | crate::account_worker::Error::Backend(
+                                        crate::accounts::Error::Busy,
+                                    ),
+                                )) if Instant::now() < deadline => {
+                                    tokio::time::sleep(Duration::from_millis(20)).await
+                                }
+                                Err(_) => {
+                                    return Err(io::Error::other("native preference denied"));
+                                }
+                            }
+                        };
+                        Some(pref)
+                    } else {
+                        None
+                    });
             }
             let custom_create = if opcode == 81 {
                 kr_wire::kr00967::custom_map::decode_custom_map_create81(input.body())?
@@ -925,7 +950,10 @@ impl State {
             })?;
             return Ok(true);
         }
-        let observation = if opcode == 92 && resources.persist_character {
+        let observation = if opcode == 92
+            && resources.persist_character
+            && self.preferences.get(index).is_some_and(Option::is_some)
+        {
             if let Some((membership, character)) = session.prepare_character(body)? {
                 let expected = self.preferences[index]
                     .as_ref()

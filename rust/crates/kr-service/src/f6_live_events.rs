@@ -345,7 +345,15 @@ impl F6LiveEventsEngine {
 
     fn quest_sync_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
         let state = self.state_mut(player_id);
-        let table_rows: Vec<_> = QUEST_SPECS
+        // Only register quests backed by mounted WDA scripts (`AttendanceKing.luc`) in
+        // `S->C 277`/`273` so `CA.exe` never pops up missing-script dialogs referencing
+        // `Novice.luc` / `ZombieHuman.luc` when exiting or leaving the Lobby.
+        let mounted: Vec<_> = QUEST_SPECS
+            .iter()
+            .copied()
+            .filter(|&(qid, _, _, _, _)| qid == 103)
+            .collect();
+        let table_rows: Vec<_> = mounted
             .iter()
             .map(|&(quest_id, script, _, _, _)| QuestTableRow277 {
                 quest_id,
@@ -353,8 +361,11 @@ impl F6LiveEventsEngine {
                 flag: 1,
             })
             .collect();
-        let entries: Vec<_> = state.quests.values().copied().collect();
-        let scripts: Vec<_> = QUEST_SPECS
+        let entries: Vec<_> = mounted
+            .iter()
+            .filter_map(|&(qid, _, _, _, _)| state.quests.get(&qid).copied())
+            .collect();
+        let scripts: Vec<_> = mounted
             .iter()
             .map(|&(qid, script, _, _, _)| (qid, script))
             .collect();
@@ -363,62 +374,27 @@ impl F6LiveEventsEngine {
             C4Delivery::packet(
                 player_id,
                 273,
-                encode_quest_list_273(0, state.active_quest_id, &entries, &scripts)?,
+                encode_quest_list_273(0, 103, &entries, &scripts)?,
             ),
         ])
     }
 
     pub fn lobby_enter_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
         let mut out = self.quest_sync_packets(player_id)?;
-        let english = self.english;
-        let state = self.state_mut(player_id);
-        let start_ts = encode_ctimestamp_16(2026, 1, 1, 0);
-        let end_ts = encode_ctimestamp_16(2027, 12, 31, 23);
-        let pass_tiers: Vec<_> = (1u32..=10)
-            .map(|tier| CaPassTierEntry {
-                tier,
-                key: format!("Tier{tier:02}").into_bytes(),
-                req_pts: tier * 100,
-                free_sys_id: 151350,
-                free_qty: tier * 10,
-                free_c: 0,
-                free_d: 0,
-                prem_sys_id: 151348,
-                prem_qty: 1,
-                prem_c: 0,
-                free_desc: if english {
-                    format!("CA Pass Tier {tier} Reward").into_bytes()
-                } else {
-                    format!("Qua CA Pass cap {tier}").into_bytes()
-                },
-                prem_desc: if english {
-                    format!("Premium Tier {tier} Reward").into_bytes()
-                } else {
-                    format!("Qua Premium cap {tier}").into_bytes()
-                },
-            })
-            .collect();
-        out.extend([
-            C4Delivery::packet(
-                player_id,
-                661,
-                encode_capass_season_661_tag1(1, 10, start_ts, end_ts)?,
-            ),
-            C4Delivery::packet(player_id, 661, encode_capass_tiers_661_tag3(&pass_tiers)?),
-            C4Delivery::packet(
-                player_id,
-                661,
-                encode_capass_user_state_661_tag7(state.pass_points, state.has_premium_pass)?,
-            ),
-            C4Delivery::packet(
-                player_id,
-                719,
-                encode_global_ui_buttons_719_with_names(
-                    &[(0, 4, true), (1, 8, true), (1, 9, true), (2, 11, true)],
-                    &[b"AttendanceKing"],
-                )?,
-            ),
-        ]);
+        let _ = self.state_mut(player_id);
+        // Omit the inactive 2023 Nexon Birthday `CAPass` (`661`) season broadcast
+        // on lobby enter so the stub `BOOM PASS` toolbar button stays hidden;
+        // explicit `C->S 668` / `!capass` requests remain wired via `handle_capass`.
+        out.push(C4Delivery::packet(
+            player_id,
+            719,
+            encode_global_ui_buttons_719_with_names(
+                // Keep working live event buttons enabled (`BtTLShop`, `BtDailyCa`, `BtMagicMarket`)
+                // and hide the stub `CAPass` toolbar button (`(1, 9)`).
+                &[(0, 4, true), (1, 8, true), (1, 9, false), (2, 11, true)],
+                &[b"AttendanceKing"],
+            )?,
+        ));
         Ok(out)
     }
 
@@ -514,22 +490,13 @@ impl F6LiveEventsEngine {
                         "invalid 762 CAMission body",
                     ));
                 }
-                if player_id % 2 == 1 {
-                    let synth = AttendanceRequest549 {
-                        action: 0,
-                        tab: 0,
-                        day_or_flag: 0,
-                    }
-                    .encode()?;
-                    self.handle_attendance(store, player_id, &synth, now_utc)
-                } else {
-                    let cap_open = kr_wire::kr00967::f6_events::SeasonalBuffer {
-                        tag: 0,
-                        payload: kr_wire::kr00967::custom_map::encode_smart_stream_18_raw(&[0])?,
-                    }
-                    .encode(kr_wire::kr00967::f6_events::SeasonalBufferRoute::CAPassRequest)?;
-                    self.handle_capass(store, player_id, &cap_open, now_utc)
+                let synth = AttendanceRequest549 {
+                    action: 0,
+                    tab: 0,
+                    day_or_flag: 0,
                 }
+                .encode()?;
+                self.handle_attendance(store, player_id, &synth, now_utc)
             }
             594 => self.handle_tlshop(store, player_id, body, now_utc),
             595 => Ok(vec![C4Delivery::packet(
@@ -835,12 +802,13 @@ impl F6LiveEventsEngine {
             .collect();
         // `S->C 712` jump table (`0x009D34B0`):
         // - `sub_cmd == 0` (`0x009D3720 -> 0x009D2D80`) calls `CDailyMissionDlg::DoModal()` on ANY stage
-        //   when `show_ui == true` (explicit open `action == 0`, stamp `action == 2`, or day >= 2).
+        //   when `show_ui == true` (explicit open `action == 0`, stamp `action == 2`, or toolbar
+        //   `BtDailyCa` click `(1, tab, day_or_flag >= 1)`).
         // - `sub_cmd == 1` (`0x009D39E0`) with `show_ui == false` silently updates calendar state on
-        //   background Lobby polls (`(1, 0, 0)`) and `CQuestInner` (`(1, 0, 1)`).
+        //   background Lobby enter polls (`(1, 0, 0)`).
         let is_quest_inner_open = req.action == 1 && req.day_or_flag == 1;
         let show_ui =
-            req.action == 0 || req.action == 2 || (req.action == 1 && req.day_or_flag >= 2);
+            req.action == 0 || req.action == 2 || (req.action == 1 && req.day_or_flag >= 1);
         let sub_cmd = u16::from(!show_ui);
         let mut out = if is_quest_inner_open {
             self.quest_sync_packets(player_id)?
@@ -2012,7 +1980,7 @@ mod tests {
         let enter = engine.lobby_enter_packets(player_id).expect("lobby enter");
         assert_eq!(
             enter.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![277, 273, 661, 661, 661, 719]
+            vec![277, 273, 719]
         );
 
         // 1. Quest: accept (`46`) on 102 -> `276, 274`; claim (`764`) on 101 grants +2500 Lucci & emits `276, 674, 135`.

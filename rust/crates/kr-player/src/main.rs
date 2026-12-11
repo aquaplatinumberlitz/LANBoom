@@ -205,6 +205,7 @@ struct Player {
     launch_options: LaunchOptions,
     auto_minimize: bool,
     auto_minimized: bool,
+    minimize_at: Option<Instant>,
     window_id: Option<window::Id>,
     tray: Option<tray::TrayHandle>,
     hidden_to_tray: bool,
@@ -450,6 +451,7 @@ impl Player {
             launch_options,
             auto_minimize,
             auto_minimized: false,
+            minimize_at: None,
             window_id: None,
             tray,
             hidden_to_tray: false,
@@ -1107,18 +1109,22 @@ impl Player {
                 if self.files == Files::Error || matches!(self.launch_error, Some(Copy::FilesBad)) {
                     return self.check_files(false);
                 }
-                let crashed_in_server = self.mode == Mode::Servers
-                    && matches!(
-                        self.launch_error,
-                        Some(Copy::GameClosedUnexpectedly | Copy::StartBad)
-                    );
+                // Refresh right in place on the launcher UI instead of aggressively launching/hiding.
                 self.launch_error = None;
-                if crashed_in_server && self.server == Server::Offline {
-                    self.server_bridge = None;
-                    self.server = Server::Checking;
+                self.minimize_at = None;
+                self.paint = self.paint.wrapping_add(1);
+                if self.mode == Mode::Servers {
+                    if self.server == Server::Offline
+                        || self
+                            .server_bridge
+                            .as_ref()
+                            .is_some_and(|bridge| !bridge.is_alive())
+                    {
+                        self.server_bridge = None;
+                        self.server = Server::Checking;
+                    }
                     return self.check_server();
                 }
-                return self.update(Message::Play);
             }
             Message::Prepared(result, requested_repair) => {
                 if should_auto_repair(
@@ -1169,6 +1175,15 @@ impl Player {
                     && !self.closing
                     && self.play_state() == PlayState::Ready =>
             {
+                if self
+                    .server_bridge
+                    .as_ref()
+                    .is_some_and(|bridge| !bridge.is_alive())
+                {
+                    self.server_bridge = None;
+                    self.server = Server::Checking;
+                    return self.check_server();
+                }
                 if let Some(c) = self.selected_config() {
                     self.starting = true;
                     let c = c.with_launch_options(self.launch_options);
@@ -1588,11 +1603,31 @@ impl Player {
                     self.friends_notice = Some(Copy::FriendsHostBad);
                     self.paint = self.paint.wrapping_add(1);
                 }
+                if let Some(until) = self.minimize_at
+                    && Instant::now() >= until
+                {
+                    self.minimize_at = None;
+                    if self.session.is_some()
+                        && should_minimize_for_game(self.auto_minimize, self.closing)
+                        && self.window_id.is_some()
+                    {
+                        self.auto_minimized = true;
+                        tasks.push(self.hide_to_tray());
+                    }
+                }
                 let finished = self.session.as_ref().and_then(|s| s.0.lock().ok()?.poll());
                 if let Some(end) = finished {
                     self.session = None;
+                    self.minimize_at = None;
                     self.friends_host = None;
                     self.paint = self.paint.wrapping_add(1);
+                    if self
+                        .server_bridge
+                        .as_ref()
+                        .is_some_and(|bridge| !bridge.is_alive())
+                    {
+                        self.server_bridge = None;
+                    }
                     if !self.closing && self.mode == Mode::OfflineFriends {
                         match end {
                             game::End::RoomClosed | game::End::SessionEnded => {
@@ -1610,8 +1645,8 @@ impl Player {
                             game::End::Failed => Some(Copy::GameClosedUnexpectedly),
                             game::End::Stopped => None,
                         };
-                        if end == game::End::Failed {
-                            // Immediately verify server bridge health after an unexpected drop.
+                        if matches!(end, game::End::Failed | game::End::Stopped) {
+                            // Verify server bridge health after stop or unexpected drop.
                             tasks.push(self.check_server());
                         }
                     }
@@ -1718,7 +1753,8 @@ impl Player {
         };
         self.hidden_to_tray = false;
         self.auto_minimized = false;
-        self.restore_grace_until = Some(Instant::now() + Duration::from_millis(600));
+        self.minimize_at = None;
+        self.restore_grace_until = Some(Instant::now() + Duration::from_millis(1500));
         self.paint = self.paint.wrapping_add(1);
         Task::batch([
             window::set_mode(id, window::Mode::Windowed),
@@ -1729,8 +1765,8 @@ impl Player {
 
     fn minimize_for_game(&mut self) -> Task<Message> {
         if should_minimize_for_game(self.auto_minimize, self.closing) && self.window_id.is_some() {
-            self.auto_minimized = true;
-            return self.hide_to_tray();
+            // Wait 2.5s before tucking into tray so failed/aborted launches never vanish abruptly.
+            self.minimize_at = Some(Instant::now() + Duration::from_millis(2500));
         }
         Task::none()
     }

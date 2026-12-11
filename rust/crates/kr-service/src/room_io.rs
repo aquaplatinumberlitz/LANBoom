@@ -3884,10 +3884,20 @@ impl Session {
             let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
             if let Some(partner) = batch.setup_partner {
                 let mut next = r.model.clone();
-                next.setup(key)?;
-                next.setup(partner)?;
+                if !(r.rules.c2_c3.utilities
+                    && next.members.get(&key.identity).is_some_and(|m| m.setup))
+                {
+                    next.setup(key)?;
+                }
+                if !(r.rules.c2_c3.utilities
+                    && next.members.get(&partner.identity).is_some_and(|m| m.setup))
+                {
+                    next.setup(partner)?;
+                }
                 r.model = next;
-            } else {
+            } else if !(r.rules.c2_c3.utilities
+                && r.model.members.get(&key.identity).is_some_and(|m| m.setup))
+            {
                 r.model.setup(key)?;
             }
         }
@@ -3912,20 +3922,28 @@ impl Session {
         let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
         let member = runtime.member(self.identity, self.connection)?;
         Self::validate_character(&runtime, member.key, 0)?;
-        Self::validate_character(&runtime, member.key, character)?;
-        if runtime.rules.allow_class_c_characters && crate::characters::is_class_c(character) {
+        let effective = match Self::validate_character(&runtime, member.key, character) {
+            Ok(()) => character,
+            Err(_) if runtime.rules.c2_c3.utilities => 0,
+            Err(e) => return Err(e),
+        };
+        if effective == 0 || effective == 1 {
+            runtime.model.restore_character(member.key, effective)
+        } else if runtime.rules.c2_c3.utilities
+            || (runtime.rules.allow_class_c_characters && crate::characters::is_class_c(effective))
+        {
             // Use the baseline restore fence to validate pre-setup ownership
-            // and phase before installing the already validated Class C key.
+            // and phase before installing any catalog-admitted character key.
             runtime.model.restore_character(member.key, 0)?;
             runtime
                 .model
                 .members
                 .get_mut(&self.identity)
                 .expect("current member")
-                .character = Some(character);
+                .character = Some(effective);
             Ok(())
         } else {
-            runtime.model.restore_character(member.key, character)
+            runtime.model.restore_character(member.key, effective)
         }
     }
     pub(crate) fn set_accessories(
@@ -5554,6 +5572,19 @@ impl Session {
                                     | 43
                             ) {
                                 next.waiting.mode = Some(mode);
+                                if r.rules.c2_c3.solo_start {
+                                    let effective = if mode == 15 && r.maps.is_some() {
+                                        22
+                                    } else {
+                                        mode
+                                    };
+                                    if r.rules.c2_c3.solo_for(effective) {
+                                        let gt = (effective == 15)
+                                            .then_some(r.rules.c2_c3.tutorial_game_type)
+                                            .flatten();
+                                        let _ = next.set_solo_start_mode(effective, gt);
+                                    }
+                                }
                             } else {
                                 return Ok(Observation::default());
                             }
@@ -5774,7 +5805,44 @@ impl Session {
                         ..Observation::default()
                     });
                 };
+                if r.rules.c2_c3.utilities {
+                    // If `C->S 104` arrives immediately after `C->S 585` (e.g. `Chơi 1 mình`
+                    // auto-start or fast host click) before the queued `final_batch.setup`
+                    // has flushed, commit setup for any requested member so start succeeds
+                    // cleanly instead of disconnecting the player.
+                    let pending_setup: Vec<Membership> = next
+                        .members
+                        .values()
+                        .filter(|mem| !mem.setup && r.requested.contains(&mem.key))
+                        .map(|mem| mem.key)
+                        .collect();
+                    for key in pending_setup {
+                        let _ = next.setup(key);
+                    }
+                }
                 let solo = next.allows_solo_start() && next.members.len() == 1;
+                if r.rules.c2_c3.utilities {
+                    if next.members.len() == 1 && !solo {
+                        return Ok(Observation {
+                            start_rejection: Some("solo_not_allowed"),
+                            ..Observation::default()
+                        });
+                    }
+                    if next.phase != Phase::Idle
+                        || next.host != Some(m.key.identity)
+                        || !next.members.values().all(|mem| {
+                            mem.setup
+                                && (Some(mem.key.identity) == next.host
+                                    || local_partner.is_some_and(|p| p == mem.key)
+                                    || mem.ready)
+                        })
+                    {
+                        return Ok(Observation {
+                            start_rejection: Some("start_precondition_not_ready"),
+                            ..Observation::default()
+                        });
+                    }
+                }
                 if r.selector == wire::RoomTeamSelector::Manner
                     && !solo
                     && next.custom_map_spawns.is_none()
