@@ -443,23 +443,21 @@ impl State {
                                 equipped.iter().map(|eq| eq.sku_id.as_str()),
                                 &display_name,
                             );
-                            if room_pet.is_none() {
-                                let unlock_all = resources.is_unlock_all();
-                                if let Ok(pets) =
-                                    service.get_or_init_player_pets(player_id, unlock_all).await
-                                    && let Some(active) = pets.into_iter().find(|p| p.equipped)
-                                {
-                                    let pet_label = if active.custom_name.is_empty() {
-                                        display_name.as_slice()
-                                    } else {
-                                        active.custom_name.as_slice()
-                                    };
-                                    room_pet = kr_wire::kr00967::PetInfo::for_pet_type(
-                                        active.pet_type,
-                                        pet_label,
-                                    )
-                                    .ok();
-                                }
+                            if room_pet.is_none()
+                                && let Ok(pets) =
+                                    service.get_or_init_player_pets(player_id, false).await
+                                && let Some(active) = pets.into_iter().find(|p| p.equipped)
+                            {
+                                let pet_label = if active.custom_name.is_empty() {
+                                    display_name.as_slice()
+                                } else {
+                                    active.custom_name.as_slice()
+                                };
+                                room_pet = kr_wire::kr00967::PetInfo::for_pet_type(
+                                    active.pet_type,
+                                    pet_label,
+                                )
+                                .ok();
                             }
                             if let Some(pet) = room_pet {
                                 let pet_type = pet.id;

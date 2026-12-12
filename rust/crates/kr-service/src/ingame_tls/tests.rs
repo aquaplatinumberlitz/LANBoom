@@ -3045,20 +3045,85 @@ fn shop_probe_counts_allows_506_and_507_single_buy() {
     assert_eq!(counts.observe(507, &[0; 6]).unwrap(), Some(2));
 }
 
+fn wrap_ssi1(inner: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(13 + inner.len());
+    out.extend_from_slice(b"ssi1");
+    out.extend_from_slice(&[0; 4]);
+    out.push(0x18);
+    out.extend_from_slice(&(inner.len() as u32).to_le_bytes());
+    out.extend_from_slice(inner);
+    let file_crc = kr_wire::kr00967::f4_shop_mypage::adler32_seed0(&out[8..]);
+    out[4..8].copy_from_slice(&file_crc.to_le_bytes());
+    out
+}
+
+#[test]
+fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
+    use kr_wire::kr00967::inventory::Inventory224;
+
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let mut store = Store::open(&temp.db()).unwrap();
+    let admin = Admin {
+        actor: "test",
+        reason: "unlock all bag",
+    };
+    store.begin_instance(&admin, 100).unwrap();
+    let player = store
+        .create_account(&admin, "AlphaOne", "DBUserA", PASSWORD, 100)
+        .unwrap();
+    drop(store);
+
+    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 1, 0, 0, 0])).unwrap();
+    let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
+    cat.bomber_unlock_sys_ids.push(42);
+    cat.item_ids_by_key.insert(12345, 76_000);
+
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let service = worker.service();
+        let mut state = resources(worker.client());
+        let res = Arc::get_mut(&mut state).unwrap();
+        res.account_service = Some(service.clone());
+        res.shop_ssi1_catalog = Some(Arc::new(cat));
+        res.allow_f4_shop_521_746 = true;
+        for (unlocked, expected) in [(true, 0), (true, 1), (false, 1), (true, 1)] {
+            res.unlock_all_state
+                .store(unlocked, std::sync::atomic::Ordering::SeqCst);
+            let (payload, emitted) = build_f4_inventory_224_payload(player.player_id, res)
+                .await
+                .unwrap()
+                .unwrap();
+            let bag = Inventory224::decode(&payload).unwrap();
+            // An empty reset group must still clear stale items on the client.
+            assert_eq!(bag.groups.len(), 1);
+            let group = &bag.groups[0];
+            assert_eq!(group.selector, 0);
+            assert_eq!((emitted, group.items.len()), (expected, expected));
+            if expected == 0 {
+                assert!(
+                    service
+                        .get_or_init_player_pets(player.player_id, false)
+                        .await
+                        .unwrap()
+                        .is_empty()
+                );
+                service
+                    .purchase_native_lucci_item(player.player_id, 12345, 0, "bag-buy")
+                    .await
+                    .unwrap();
+            } else {
+                assert_eq!((group.items[0].a, group.items[0].c), (76_000, 1));
+            }
+        }
+        worker.shutdown().await.unwrap();
+    });
+}
+
 #[test]
 fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
-    let wrap_ssi1 = |inner: &[u8]| -> Vec<u8> {
-        let mut out = Vec::with_capacity(13 + inner.len());
-        out.extend_from_slice(b"ssi1");
-        out.extend_from_slice(&[0; 4]);
-        out.push(0x18);
-        out.extend_from_slice(&(inner.len() as u32).to_le_bytes());
-        out.extend_from_slice(inner);
-        let file_crc = kr_wire::kr00967::f4_shop_mypage::adler32_seed0(&out[8..]);
-        out[4..8].copy_from_slice(&file_crc.to_le_bytes());
-        out
-    };
-
     let root = std::env::temp_dir().join(format!("kr-loaded-shop-ssi1-51-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();

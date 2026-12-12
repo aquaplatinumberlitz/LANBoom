@@ -424,19 +424,6 @@ impl LiveFullGameHub {
             .await;
     }
 
-    pub(super) async fn is_player_paired(self: &Arc<Self>, player_id: i64) -> bool {
-        self.blocking(move |hub| {
-            let mut store = hub.store()?;
-            Ok(store
-                .social_couple_for_player(player_id, utc()?)
-                .ok()
-                .flatten()
-                .is_some())
-        })
-        .await
-        .unwrap_or(false)
-    }
-
     pub(super) fn is_plaza_chat_shortcut(&self, body: &[u8]) -> bool {
         self.has_plaza && is_plaza_chat_command(body)
     }
