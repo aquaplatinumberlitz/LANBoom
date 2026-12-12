@@ -211,9 +211,9 @@ class Report:
                     if stock["id"] == sku and stock["price"] == 9900 and stock["currency"] == 0:
                         passed("shop", k, row)
                         table["shop"][k]["scope"] = "inventory sprite; " + row["recipe"]
-                if sku == 1602075:
-                    passed("equipment", "boom", row)
-                    table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
+            if row["recipe"] == "boom-equip":
+                passed("equipment", "boom", row)
+                table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
             if row["recipe"] == "golem-miss" and "MonGolem01" in table["maps"]:
                 passed("maps", "MonGolem01", row, ("behavior",))
                 table["maps"]["MonGolem01"]["scope"] = "solo: two missed bombs, quit to lobby only"

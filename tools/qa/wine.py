@@ -28,6 +28,7 @@ from .model import (
     check_golem_misses,
     check_purchase,
     check_rewards,
+    check_single_grant,
     monkey,
     team_window,
     walk,
@@ -615,7 +616,7 @@ class Batch:
                     who.screen("match")
                 self.event(marker, "native_tls_room_s2c", 175, 91)
             else:
-                marker = guest.play(host, trap_host=trap_host)
+                marker = guest.play(host, trap_host=trap_host, stationary=repeat and i == 1)
             if maps:
                 op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
                 self.event(marker, "native_tls_room_s2c", op)
@@ -791,7 +792,7 @@ class Batch:
         other = self.client("B")
         other.profile()
         other.bag()
-        other.screen("received")
+        other.bag_item("received")
         other.close_bag()
         if state() != after:
             raise AssertionError("gift changed after login")
@@ -885,9 +886,20 @@ class Batch:
         who.leave_shop()
         who.profile()
         who.bag()
-        who.screen("purchased")
-        who.click(475, 410)
-        who.click(475, 410)
+        who.bag_item("purchased")
+        who.close_bag()
+
+    def equip_boom(self, who):
+        if not self.sql(
+            "SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id='kr-item-1602075' AND quantity=1",
+            self.cfg["players"][0],
+        ):
+            raise FileNotFoundError("requires owned boom 153198; run after RC3-18")
+        who.profile()
+        who.bag()
+        dx, dy = who.bag_item("purchased")
+        who.click(475 + dx, 410 + dy)
+        who.click(475 + dx, 410 + dy)
         who.screen("register")
         for remove in (False, True):
             who.boom(remove)
@@ -895,10 +907,10 @@ class Batch:
                 "SELECT sku_id FROM player_equipped WHERE player_id=? AND slot='kr-slot-t14-0'",
                 self.cfg["players"][0],
             )
-            if equipped != ([] if remove else [(spec["sku"],)]):
+            if equipped != ([] if remove else [("kr-item-1602075",)]):
                 raise AssertionError("wrong equipped slot after registration")
         who.click(400, 501)
-        who.screen("purchased")
+        who.bag_item("purchased")
         who.close_bag()
 
     def delete(self, who):
@@ -927,7 +939,7 @@ class Batch:
             raise AssertionError("cancel generated a delete or changed the account")
         pending = self.dest.parent / "pending"
         save(pending, {"delete": sku})
-        who.delete_boom(cancel=False)
+        offset = who.delete_boom(cancel=False)
         receipts = [e for e in self.events()[start:] if e["event"] == "native_tls_f4_delete_508_replied"]
         if len(receipts) != 1 or receipts[0]["db_removed"] != 1 or receipts[0]["sys_item_id"] != 153198:
             raise AssertionError("wrong delete receipt")
@@ -939,7 +951,7 @@ class Batch:
         who.close_bag()
         if who.trace.exists():
             shutil.copyfile(who.trace, self.dest / "before-logout.log")
-        return expected
+        return expected, offset
 
     def run(self, case, dest, seed):
         self.dest = dest
@@ -1012,7 +1024,7 @@ class Batch:
                 a.profile()
                 a.close_profile()
             elif case.recipe == "delete":
-                expected = self.delete(a)
+                expected, offset_item = self.delete(a)
                 audit(self.events()[offset:])
                 logout = len(self.events())
                 a.logout()
@@ -1024,7 +1036,7 @@ class Batch:
                 a = self.client("A", reopen=True)
                 a.profile()
                 a.bag()
-                a.screen("empty_boom")
+                a.screen("empty_boom", offset=offset_item)
                 a.close_bag()
             elif case.recipe == "gift":
                 self.gift(a)
@@ -1032,6 +1044,8 @@ class Batch:
                 expected = self.pet_swap(a, before)
             elif case.recipe == "purchase":
                 self.purchase(a)
+            elif case.recipe == "boom-equip":
+                self.equip_boom(a)
             else:
                 paths = (
                     list(browse_pairs())
@@ -1052,6 +1066,13 @@ class Batch:
                 who.screen("lobby")
             after = self.snapshot()
             save(dest / "after.json", after)
+            if case.recipe in {"gift", "purchase"}:
+                sender, recipient = self.cfg["players"]
+                if case.recipe == "gift":
+                    check_single_grant(before, after, sender, recipient, "kr-item-1602076", 9900)
+                else:
+                    spec = self.cfg["purchase"]
+                    check_single_grant(before, after, sender, sender, spec["sku"], spec["price"])
             if case.recipe == "xu" and (
                 before["cash"] != after["cash"] or before["players"] != after["players"]
             ):

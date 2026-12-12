@@ -819,6 +819,19 @@ static void apply_live_resize(int nw, int nh, int want_borderless, int preserve_
 }
 
 static __attribute__((stdcall)) long hook_game_wndproc(void *hwnd, unsigned msg, unsigned wp, long lp) {
+    /* Returning to a rebuilt room loses the hover on Ready/Start. With a
+     * stationary pointer there may be no move before the next press. Refresh
+     * hit testing only for a repeated left press, without moving the cursor
+     * or generating another click. Keep client coordinates (also when scaled). */
+    static int has_press;
+    static long last_press;
+    if (msg == 0x0201 /*WM_LBUTTONDOWN*/) {
+        if (has_press && last_press == lp && wp == 1 /*MK_LBUTTON*/ &&
+            d_callwndproc && g_orig_game_wndproc)
+            d_callwndproc(g_orig_game_wndproc, hwnd, 0x0200 /*WM_MOUSEMOVE*/, 0, lp);
+        last_press = lp;
+        has_press = 1;
+    }
     if (msg == 0x0024 /*WM_GETMINMAXINFO*/ && lp && d_getwlong && d_adjrect) {
         minmaxinfo_t *mmi = (minmaxinfo_t *)lp;
         long style = d_getwlong(hwnd, -16);

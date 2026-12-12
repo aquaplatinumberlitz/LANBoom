@@ -20,6 +20,7 @@ S1-INVITE|P0|A||Packaged offline S1 invite enables Play on first launch|invite
 RC3-3|P0|A|login shop leave_shop logout login|Launcher visible again, second login without server restart|cycle
 RC3-14|P0|B|shop offer buy leave_shop shop leave_shop|Unlock All Xu 999999 before, immediately after purchase and on re-entry|xu
 RC3-18|P0|B|shop offer buy leave_shop profile bag close_bag|Purchase accepted with free slots, exactly one debit and grant, item visible|purchase
+BOOM-EQUIP|P1|B|profile bag equip unequip close_bag|Register and remove owned boom 153198; verify both slot transitions and unchanged wallet|boom-equip
 RC3-13b|P0|B|profile bag cancel_delete delete close_bag logout login profile bag close_bag|Cancel unchanged; confirm removes exactly one owned item and stays removed|delete
 RC3-19b|P0|B|shop offer gift leave_shop logout login profile bag close_bag|Sender debited once; correct recipient sees one gift after fresh login|gift
 RC3-1|P1|C|profile close_profile|Inactive BoomPass and daily missions hidden in lobby|toolbar
@@ -85,7 +86,7 @@ GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
 LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
-READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI|repeat
+READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready and Start with unmoved cursors after previous round; check requests 95 and 104 and peer UI|repeat
 BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07|bot-replace
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
 BOMB-COLLIDE|P0|C|create map ready play quit_match|Same tile: one shared bomb, one cancellation and both players can replant|bomb-collide
