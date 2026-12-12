@@ -2432,7 +2432,7 @@ pub struct MyPageUserInfo70Profile {
     pub wins: u32,
     pub draws: u32,
     pub losses: u32,
-    pub level: u8,
+    pub level: u16,
     pub exp: u32,
     pub next_exp: u32,
     pub self_intro: Vec<u8>,
@@ -2495,7 +2495,7 @@ pub fn encode_mypage_user_info_70_with_profile(
     out.u8(0)?;
     out.u8(0)?;
     out.u32(0)?;
-    out.u8(profile.level)?; // +0xa4 level
+    out.u8(u8::try_from(profile.level).unwrap_or(u8::MAX))?; // +0xa4 level medal tier (u8)
     write_u32s(&mut out, 5)?;
     out.u8(0)?;
     out.u32(profile.exp)?; // +0x1a0 exp
@@ -2555,7 +2555,7 @@ pub struct PeerUserInfo70 {
     pub guild_role: u8,
     pub guild_name: Vec<u8>,
     pub guild_mark: u16,
-    pub level: u8,
+    pub level: u16,
     pub exp: u32,
     pub next_exp: u32,
     pub equipped_sys_item_ids: Vec<u32>,
@@ -2674,7 +2674,7 @@ pub fn encode_peer_user_info_70_ext(
     out.u8(0)?; // +0xa1
     out.u8(0)?; // +0xa2
     out.u32(0)?; // +0xa8
-    out.u8(peer.level.max(1))?; // +0xa4 level medal icon (sub_1274FB0)
+    out.u8(u8::try_from(peer.level.max(1)).unwrap_or(u8::MAX))?; // +0xa4 level medal icon (sub_1274FB0)
     write_u32s(&mut out, 5)?; // +0xac..+0xc4
     out.u8(0)?; // +0xc0
     out.u32(peer.exp)?; // +0x1a0 current EXP (level tooltip)

@@ -3307,8 +3307,9 @@ pub(super) async fn enter_lobby_with_projection(
 /// restores each player's earned progression cleanly.
 pub(crate) const UNLOCK_ALL_DISPLAY_LUCCI: u32 = 9_999_999;
 pub(crate) const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
-pub(crate) const UNLOCK_ALL_DISPLAY_LEVEL: u16 = 60;
-pub(crate) const UNLOCK_ALL_DISPLAY_EXP: u64 = 153_700;
+/// True KR 00967 max level ("만렙" Lv. 585 in `AgainMaxLevelUp` quests; 2,778,700 EXP).
+pub(crate) const UNLOCK_ALL_DISPLAY_LEVEL: u16 = 585;
+pub(crate) const UNLOCK_ALL_DISPLAY_EXP: u64 = 2_778_700;
 /// MyPage bag page capacity (`8 * bag_pages` slots in `CA.exe` `0x11CF490`):
 /// 40 pages (320 slots) in `unlock_all` comfortably holds ~154 injected items + new Shop buys;
 /// 20 pages (160 slots) in normal S1 gives generous inventory headroom.
@@ -5333,7 +5334,7 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
         let raw_exp = u64::try_from(summary.exp.max(0)).unwrap_or(0);
         let exp_u64 = display_exp_u64(raw_exp, unlock_all);
         let next_exp_u64 = service.settings().policy().next_level_exp_for(exp_u64);
-        let raw_level = u16::try_from(summary.level.clamp(1, 255)).unwrap_or(1);
+        let raw_level = u16::try_from(summary.level.clamp(1, i64::from(u16::MAX))).unwrap_or(1);
         let level_u16 = display_level_u16(raw_level, unlock_all);
         let raw_lucci = kr_wire::kr00967::wire_lucci_u32(summary.lucci).unwrap_or(0);
         let lucci = display_lucci_u32(raw_lucci, unlock_all);
@@ -5366,7 +5367,7 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
                 wins: summary.wins,
                 draws: summary.draws,
                 losses: summary.losses,
-                level: u8::try_from(level_u16.clamp(1, 255)).unwrap_or(255),
+                level: level_u16.max(1),
                 exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
                 next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
                 self_intro: ext.self_intro,
@@ -5392,7 +5393,7 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
             local_index,
             wire_name,
             &MyPageUserInfo70Profile {
-                level: u8::try_from(level_u16.clamp(1, 255)).unwrap_or(255),
+                level: level_u16.max(1),
                 exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
                 next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
                 lucci: display_lucci_u32(0, unlock_all),
@@ -6755,7 +6756,7 @@ async fn emit_peer_user_profile_response(
             || exp_u64.saturating_add(400),
             |svc| svc.settings().policy().next_level_exp_for(exp_u64),
         );
-        let raw_level = u16::try_from(summary.level.clamp(1, 255)).unwrap_or(1);
+        let raw_level = u16::try_from(summary.level.clamp(1, i64::from(u16::MAX))).unwrap_or(1);
         let level_u16 = display_level_u16(raw_level, unlock_all);
         let raw_lucci = kr_wire::kr00967::wire_lucci_u32(summary.lucci).unwrap_or(0);
         let lucci = display_lucci_u32(raw_lucci, unlock_all);
@@ -6817,7 +6818,7 @@ async fn emit_peer_user_profile_response(
                 guild_role: summary.guild_role,
                 guild_name,
                 guild_mark: summary.guild_mark,
-                level: u8::try_from(level_u16.clamp(1, 255)).unwrap_or(255),
+                level: level_u16.max(1),
                 exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
                 next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
                 equipped_sys_item_ids,
