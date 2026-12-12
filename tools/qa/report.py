@@ -181,6 +181,11 @@ class Report:
             if row["recipe"] == "golem-miss" and "MonGolem01" in table["maps"]:
                 passed("maps", "MonGolem01", row, ("behavior",))
                 table["maps"]["MonGolem01"]["scope"] = "solo: two missed bombs, quit to lobby only"
+            if row["recipe"] in {"bomb-hold", "bomb-collide"}:
+                for area, key in [("maps", "MonWarsBBR"), ("multiplayer", "coop")]:
+                    if key in table[area]:
+                        passed(area, key, row, ("behavior",))
+                        table[area][key]["scope"] = "MonWarsBBR: bomb placement and exit only"
             if row["recipe"] == "map":
                 passed("maps", "Forest12", row, ("display",))
             if row["recipe"] in {"early", "pvp"}:

@@ -4,7 +4,7 @@
 agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
 
 ```bash
-python3 -m tools.qa.status qa1129-green qa1129-roles --fail PVE-BOSS --fail PVE-MOBS --fail BOMB-HOLD
+python3 -m tools.qa.status qa1131-final qa1131-life qa1131-roles qa1131-recheck qa1131-hold qa1131-cycle qa1131-all qa1131-pet qa1131-bunny --fail ZOMBIE-CLOCK --fail GE-BUG-008
 ```
 
 Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Hai kết quả trái
@@ -127,7 +127,22 @@ mà client chỉ gửi một yêu cầu thì chưa kiểm được hai yêu cầ
 
 **Chuỗi PvP → Zombie → Gumiho:** dùng `rc5-mode-chain.json` cho sáu ván; `rc5-mode-base.json` thiếu ảnh EXP cấp 2.
 
-**Hợp sức:** chạy T2 với `--case GOLEM-MISS` trên fixture S1 thường. Đặt hai
+**Thanh công cụ:** fixture `rc5-pet.json`, dùng hai vùng `boompass` và
+`daily` từ `qa1123-rc3/RC3-1` (226,574–278,593 và 510,575–533,594), kiểm
+màn sảnh và sự vắng mặt của từng nút. Mốc trống RC4 không phù hợp khi đã
+có Chợ ma thuật và Cửa hàng thời gian. Chưa có đủ hai vùng thì chỉ kiểm
+bằng mẫu thanh cũ, cần chấm lại thủ công nếu khác.
+
+**Hợp sức:** T2, fixture S1 thường `rc5-mode-base.json`, hai tài khoản trống
+trang bị boom. Gom `--case BOMB-COLLIDE --case BOMB-HOLD --case GOLEM-MISS`.
+Trên MonWarsBBR, kiểm tranh ô (hai 118, một 159 mỗi máy, một 160 duy nhất)
+rồi tách ra và đặt lại. Kiểm riêng giữ Space 10,5 giây ở điểm xuất phát,
+đi trái, đối chiếu hai ảnh ô cũ và đặt lại. Vùng màu chỉ dành cho boom xanh
+mặc định trên nền vàng. Xem ảnh `old-cell` và `replant` của cả hai máy để
+chấm hình. Không suy rằng lượt giữ phím có chạm ngưỡng từ chối nếu không
+thấy 160. Xem [CP422](../protocol/bombs.md).
+
+Với `GOLEM-MISS`, đặt hai
 boom dọc biên trái, đối chiếu 118/159 với 129/130, 205, 600, 175 và DB. Nếu
 quái đi vào tia nổ thì không còn đối chứng âm. Kiểm riêng thanh máu, vị trí
 quái trên cả hai máy và thắng thật; xem [chương C3](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).

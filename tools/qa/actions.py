@@ -319,13 +319,17 @@ class Client:
         finally:
             self.xdo("keyup", key)
 
-    def solo_start(self):
+    def start_match(self, guest=None):
         self.screen("room")
-        start = self.batch.mark(self.name, "solo_start")
+        action = "start" if guest else "solo_start"
+        start = self.batch.mark(self.name, action)
         self.click(608, 520)
         self.batch.event(start, "native_tls_room_s2c", 196, 24)
         self.screen("match", 15)
-        self.state = advance(self.state, "solo_start")
+        if guest:
+            guest.screen("match")
+            guest.state = advance(guest.state, "play")
+        self.state = advance(self.state, action)
         time.sleep(3)
 
     def quit_match(self):
@@ -346,6 +350,16 @@ class Client:
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
+        if name == "MonWarsBBR":
+            time.sleep(0.65)
+            self.snap("coop-picker")
+            self.click(399, 268)
+            time.sleep(0.4)
+            self.click(340, 517)
+            if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:
+                raise AssertionError("wrong co-op map")
+            self.screen("room")
+            return
         self.screen("picker")
         self.click(559, 155)
         if name == "Forest12":
@@ -376,13 +390,18 @@ class Client:
         self.batch.event(start, "native_tls_room_setup_written")
         self.state = advance(self.state, "join")
 
-    def ready(self, host):
+    def ready(self, host, *, coop=False):
         self.screen("room")
         start = self.batch.mark(self.name, "ready")
         self.hover(460, 487)
         self.click(584, 519)
         self.batch.event(start, "native_tls_room_ready_written")
-        host.screen("ready")
+        if coop:
+            host.screen("room")
+            time.sleep(0.6)
+            host.snap("coop-ready")
+        else:
+            host.screen("ready")
         self.state = advance(self.state, "ready")
 
     def play(self, host, *, trap_host=False):
@@ -401,8 +420,14 @@ class Client:
 
     def result(self, host, start, *, winner, levels):
         self.batch.event(start, "native_tls_room_s2c", 175, 24)
-        self.screen("result", 9)
-        host.screen("result", 5)
+        # Both panels expire together. Do not block on saving the first PNG
+        # before sampling the other client or the final animated totals.
+        def panels():
+            frames = [who.frame() for who in (self, host)]
+            if all(who.visible("result", frame) for who, frame in zip((self, host), frames)):
+                return frames
+
+        initial = wait(panels, self.until(9), "both result panels")
         self.state = advance(self.state, "result")
 
         # The result panel counts upwards. Compare only completed totals.
@@ -425,8 +450,14 @@ class Client:
             if all(correct(who, frame) for who, frame in zip((self, host), frames)):
                 return frames
 
-        if "award_A_win" in self.batch.refs:
-            frames = wait(final_values, self.until(7), "rendered reward totals")
+        frames = None
+        try:
+            if "award_A_win" in self.batch.refs:
+                frames = wait(final_values, self.until(7), "rendered reward totals")
+        finally:
+            for who, frame in zip((self, host), initial):
+                who.snap("result", frame)
+        if frames:
             for who, frame in zip((self, host), frames):
                 who.snap("awards", frame)
         self.batch.event(start, "native_tls_room_return_refreshed", seconds=20)

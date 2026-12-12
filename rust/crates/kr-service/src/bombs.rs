@@ -88,6 +88,9 @@ impl Request {
             power: self.power,
         }
     }
+    pub(crate) fn cancel160(&self) -> io::Result<Vec<u8>> {
+        kr_wire::kr00967::cancel_bomb160(self.owner, self.serial)
+    }
     pub fn spawn159(&self, id: u16) -> io::Result<Vec<u8>> {
         kr_wire::kr00967::spawn159_with_flags(
             self.owner,

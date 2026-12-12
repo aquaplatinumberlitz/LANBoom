@@ -1395,7 +1395,8 @@ impl State {
                     }));
                 } else if matches!(
                     reply.opcode,
-                    159 | 165
+                    159 | 160
+                        | 165
                         | 170
                         | 172
                         | 175
