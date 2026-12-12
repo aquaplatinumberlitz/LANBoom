@@ -558,6 +558,30 @@ class Batch:
         guest.quit_match()
         host.quit_match()
 
+    def golem_sync(self, host, guest):
+        from .golem import compare
+
+        start = host.create(coop=True)
+        if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
+            raise AssertionError("expected MonGolem01")
+        guest.join()
+        guest.ready(host, coop=True)
+        start = self.mark(host.name, "golem-pair")
+        host.start_match(guest)
+        pairs = []
+        for i in range(6):
+            time.sleep(2)
+            a, b = host.frame(), guest.frame()
+            for who, frame in [(host, a), (guest, b)]:
+                who.snap(f"golem{i}", frame)
+                if not who.visible("match", frame):
+                    raise FileNotFoundError("match HUD missing during Golem sample")
+            pairs.append((a, b))
+        events = self.events()[start:]
+        guest.quit_match()
+        host.quit_match()
+        compare(pairs, events, self.dest)
+
     def golem_miss(self, who):
         start = who.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
@@ -1022,7 +1046,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"role-contact", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"role-contact", "golem-sync", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1056,6 +1080,8 @@ class Batch:
                 self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":
                 self.bomb_collision(a, b)
+            elif case.recipe == "golem-sync":
+                self.golem_sync(a, b)
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
             elif case.recipe == "role-contact":

@@ -390,11 +390,14 @@ impl Router {
         }
         round.last = now;
         let mut stats = Stats::default();
-        // At most one nonexpired message per directed edge in a pass, with a
-        // rotating cursor. Hot or blocked edges cannot monopolize every pump.
-        for _ in 0..round.order.len() {
-            let id = round.order[round.cursor];
-            round.cursor = (round.cursor + 1) % round.order.len();
+        // A co-op host can send one update per monster in a single tick.
+        // Serve each route once before revisiting successful, nonempty ones.
+        // Do not spin on backpressure or spend the next tick on the same peer.
+        let mut pending = VecDeque::new();
+        let start = round.cursor;
+        let mut first_pass = (0..round.order.len()).map(|i| (start + i) % round.order.len());
+        while let Some(index) = first_pass.next().or_else(|| pending.pop_front()) {
+            let id = round.order[index];
             let Some(edge) = self.edges.get_mut(&id) else {
                 continue;
             };
@@ -416,6 +419,10 @@ impl Router {
                 }
                 edge.pending.pop_front();
                 stats.sent += 1;
+                round.cursor = (index + 1) % round.order.len();
+                if !edge.pending.is_empty() {
+                    pending.push_back(index);
+                }
                 break;
             }
             if stats.sent == self.limits.sends {

@@ -92,6 +92,7 @@ BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provi
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
 BOMB-COLLIDE|P0|C|create map ready play quit_match|Same tile: one shared bomb, one cancellation and both players can replant|bomb-collide
 BOMB-HOLD|P0|C|create map ready play quit_match|Hold space at boss spawn then move and replant; compare 118/159 and lingering bombs on both views|bomb-hold
+GOLEM-SYNC|P0|C|create ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
 GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
 PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss
