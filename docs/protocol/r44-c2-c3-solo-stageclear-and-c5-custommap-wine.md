@@ -38,3 +38,13 @@ Lượt `r44c-c5-live-f7-v2` chạy hai client trên `Tomb12` trong 35 giây. Ba
 ## Provenance và giới hạn
 
 Đối chiếu `batch-summary.json` và `cleanup.json` cho mỗi mã lượt; dùng `tcp-decoded.jsonl` và `service.log` để kiểm chuỗi gói và kết thúc phiên. Batch r44 không có trường `unexpected_disconnects`: không thấy ngắt bất ngờ trước khi về phòng ở r44a/r44b; r44c có lỗi transport khi các phiên kết thúc, chưa đủ dữ liệu để phân loại số ngắt bất ngờ. Các lượt đo không xác lập luật của server KR gốc.
+
+## CP420 · Giới hạn bản S1 P535
+
+Hai máy Wine VI trên gói thật chuyển được MonWarsBBR → MonGolem01.
+Không suy HP từ cấu hình fallback: khi `stage_clear` hoạt động,
+`room_io` ưu tiên `stage_maps` mặc định theo catalog. Đồng hồ ở 00:00
+vẫn chấp nhận đòn dẫn tới đổi màn. Ở màn Golem còn quái nhìn thấy khi
+hiện PERFECT cả đội; chưa nhận diện từng object nào quyết định thắng.
+Xem [CP420](../evidence/checkpoints/records/CP420.json) và
+[#1129](https://github.com/aquaplatinumberlitz/LANBoom/issues/1129).
