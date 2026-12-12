@@ -416,18 +416,26 @@ impl State {
                         } else if resources.emit_f4_profile_23
                             && let Some(service) = resources.account_service.as_ref()
                         {
+                            let equipped =
+                                service.equipped_list(player_id).await.unwrap_or_default();
                             // Match the level shown by 291/MyPage in the room's 106.
                             // A missing profile must not break guest or trial room entry.
                             if let Ok(profile) = service.profile_get(player_id).await
                                 && let Ok(raw) = kr_wire::kr00967::wire_level_u16(profile.level)
                             {
-                                session.set_level(super::display_level_u16(
-                                    raw,
-                                    resources.is_unlock_all(),
-                                ))?;
+                                let level =
+                                    super::display_level_u16(raw, resources.is_unlock_all());
+                                let medal = resources
+                                    .shop_ssi1_catalog
+                                    .as_deref()
+                                    .and_then(|cat| cat.room_level_delta(&equipped))
+                                    .map_or(level, |delta| {
+                                        level
+                                            .saturating_add_signed(delta)
+                                            .clamp(1, super::UNLOCK_ALL_DISPLAY_LEVEL)
+                                    });
+                                session.set_level(medal)?;
                             }
-                            let equipped =
-                                service.equipped_list(player_id).await.unwrap_or_default();
                             let accessories =
                                 if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
                                     cat.project_equipped_accessories(
