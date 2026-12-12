@@ -139,6 +139,18 @@ SysItem thì mua được nhưng trang không tăng. R17–18 và R24 kiểm l�
   506 khi xác nhận (kể cả R23 tài khoản mới). Chưa kiểm 2P, hạn thuê,
   mọi biến thể hoặc mọi vật phẩm. Các mã chưa đối chiếu còn dùng hình thay thế.
 
+### Ô trang trí khi mở lại (CP410)
+
+R26, S1 1P VI: Bậc ngụy trang +15 (1600040, 300 Xu) vào Ẩn cấp,
+nhưng mở lại trang thì nhảy sang Pháo giấy. Cùng món được ghi đồng thời
+theo nhóm 770 và ô 512; 224 trả 0. R27–28 giữ ô 512 như với trang phục,
+bỏ qua bản nhóm cũ. Đã kiểm 216 Pháo giấy (1600276), 217 Huy hiệu
+(1600033) và 218 Ẩn cấp (1600040), kể cả mở lại cả hai tiến trình rồi
+tháo. Hai món mua bằng Vàng trừ 120.000 và 40.000. Chưa xác nhận hiệu ứng
+trên người khác, hạn dùng hay các loại 10/18/28/29 áp dụng cùng quy tắc.
+R25 kiểm riêng bộ gấu trúc trên gói Linux trước sửa; cuối phiên này mất
+kết nối khi mở hộp mua, không có giao dịch 1600040. R26 mua trên DB mới.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc
