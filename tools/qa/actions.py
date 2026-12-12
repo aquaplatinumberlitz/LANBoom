@@ -383,19 +383,44 @@ class Client:
         self.xdo("key", "Return")
         return start
 
-    def start_match(self, guest=None):
+    def wait_start(self, start, seconds, role):
+        if not role:
+            self.batch.event(start, "native_tls_room_s2c", 196, seconds)
+            return
+
+        # Original bundles use 196. A direct role launch uses 198 instead.
+        def signal():
+            return any(
+                row["event"] == "native_tls_room_s2c" and row["opcode"] in (196, 198)
+                for row in self.batch.events()[start:]
+            )
+
+        wait(signal, self.until(seconds), "role round start")
+
+    def start_match(self, guest=None, *, role=False):
         self.screen("room")
         action = "start" if guest else "solo_start"
         start = self.batch.mark(self.name, action)
         self.hover(460, 487)
         self.click(608, 520)
-        self.batch.event(start, "native_tls_room_s2c", 196, 24)
+        self.wait_start(start, 24, role)
         self.screen("match", 15)
         if guest:
             guest.screen("match")
             guest.state = advance(guest.state, "play")
         self.state = advance(self.state, action)
         time.sleep(3)
+
+    def carrier(self, name):
+        frame = self.frame()
+        self.snap("carrier", frame)
+        slots = [
+            slot for slot, dy in enumerate((-43, 0))
+            if self.visible("role_" + name, frame, offset=(0, dy))
+        ]
+        if len(slots) != 1:
+            raise AssertionError(f"{name}: expected one role portrait on {self.name}, saw {slots}")
+        return slots[0]
 
     def quit_match(self):
         start = self.batch.mark(self.name, "quit_match")

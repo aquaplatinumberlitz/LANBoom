@@ -156,3 +156,43 @@ diện chọn map sau trận; chưa xác nhận lây khi hai nhân vật đi và
 197, 198 và từng trường thời gian của 153 chưa đưa đồng hồ đầu trận về 90 giây.
 Trên Zombie04 vẫn thấy kết quả khi còn 00:30 trên cả hai máy. Tiếp tục giữ mở
 đồng hồ, chuyển vai, tiếp xúc và xử lý kết thúc theo luật riêng của mode.
+
+## CP430 · Khởi tạo trực tiếp và chuyển vai trong phòng hai người
+
+Giới hạn: chọn đúng cặp mã/tên 1143/Zombie04 và 344/Gumiho01 trong catalog,
+F2 bật, chọn phòng thường (wire 0), không phải solo. Phân tích tĩnh bản sao KR
+00967 kết hợp các đối chứng Wine VI; không suy ra chính sách server KR.
+
+* Reader 121 tại `DC7F30` đọc ba byte có dấu sau số người. `E59F30`
+  kiểm giá trị đầu qua `1244DE0`. Khác −1 đi nhánh thay thế; dùng bộ
+  (−1,−1,−1) như `E575B0`, giữ selector ngoài và toàn bộ roster. Qua
+  `AEC920`, 6 → 12 và 47 → 33 chọn actor Zombie và Hồ ly. `EEF020`
+  tạo component tương ứng. Không ép kiểu phòng sang 6/47 vì sẽ đổi bộ chọn map.
+* Đổi riêng 121 sửa đồng hồ nhưng mất nhân vật. Trên bản chẩn đoán,
+  danh sách component có một phần tử trước 197 và rỗng khi nhận 212.
+  `E751F0` (197), `E73760` (196/0) qua `E75A50` vào pha khôi phục
+  `E78620`, thay danh sách đang có bằng bản lưu chưa có ở lần vào trực tiếp.
+  Sau đủ 99, dùng 198 (90.000 ms, `E74410`) ngay trên màn hiện có,
+  rồi 153 và 212/357 kind 2. Không áp dụng suy luận này sang chuyển màn PvE.
+* Chính sách LAN: bốc một người lúc bắt đầu, loại người vừa giữ vai nếu
+  còn lựa chọn. Trong phòng hai người chơi lại thì đổi vai. Quan sát C→S
+  182/236 kind 2 và 4, không coi bảng, danh sách hoặc nhịp là tiếp xúc.
+  `FB2B70` và `65D540`: kind 0 báo (ô người thường cục bộ, ô mang vai).
+  Kiểm kết nối sở hữu, cả hai còn sống và chỉ nhận lần chuyển đầu. Phát
+  kind 1 cho cả hai trước 175, dùng cùng điều kiện giao kết quả vì phòng
+  đã chuyển sang Ending. Chưa kiểm cứu, hòa hoặc 3–8 người.
+* Khi đã bị loại, client còn gửi 127/19 nhiều lần trong lúc hiện kết quả,
+  vượt hạn mức 64 và ngắt phiên. Chỉ trong Ending của hai mode đã bắt đầu,
+  đếm riêng tối đa 512 lần mỗi ghế đã chết thuộc chính người gửi; không tính
+  lại chết, thưởng hay thay đổi kết quả. Không nới giới hạn cho lệnh khác.
+
+Đối chứng `qa1145-end` còn 30–31 giây, `qa1127-clock` đúng giờ nhưng mất
+mũi tên. `qa1127-contact` có tiếp xúc nhưng mất cập nhật Hồ ly và Zombie
+lặp tiếp xúc. Quy trình kiểm lại không cần sửa client: [runner](../qa/runner.md).
+
+Trên `qa1127-rc` (S1 `0471dd971212`, LANBoom `dd75a2caf9bf`), bốn trận
+tự loại ghi 681 lần 127/19 tổng cộng, hai trận hết giờ ghi 90 giây và cả hai
+HUD đều 87 → 73 → 1. Mỗi trận tiếp xúc có đúng một kind 0, hai lần gửi
+212/357 trên mỗi đường (khởi tạo, thay đổi), rồi 175. Mỗi map còn một
+kind 1 dài hai byte sau 175 bị bỏ qua; chưa xác định ý nghĩa, không mở
+guard. Tám trận, tám mã khác nhau, 16 dòng thưởng; còn chữ Hàn ở Hồ ly.

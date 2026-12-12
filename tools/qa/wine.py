@@ -575,7 +575,45 @@ class Batch:
         who.screen("match")
         who.quit_match()
 
-    def match(self, guest, host, rounds, early, maps=(), *, repeat=False, timed=False):
+    def contact(self, guest, host, human, name, start):
+        """Cross the top lane in Gumiho, or clear the lower lane on Zombie04."""
+        time.sleep(7)  # start_match already waited 3 s after both HUDs appeared
+        for who in (guest, host):
+            who.screen("match")
+        command, sync = (182, 212) if name == "Zombie04" else (236, 357)
+        window = self.events()[start:]
+        if any(e.get("opcode") == 175 or (
+            e.get("opcode") == command and e.get("subtype") == 0
+        ) for e in window):
+            raise AssertionError("contact or result while idle")
+        approach = self.mark(human.name, "approach")
+        if name == "Gumiho01":
+            host.hold("Right", 1.68)
+        else:
+            host.hold("Left", 2.6)
+            guest.hold("Down", 0.36)
+            for who in (guest, host):
+                who.snap("separated")
+            human.hold("space", 0.13)
+            if human is host:
+                host.hold("Right", 0.78)
+            else:
+                guest.hold("Up", 0.76)
+            self.event(approach, "native_tls_room_request", 118)
+            time.sleep(4)
+            if human is guest:
+                guest.hold("Down", 0.76)
+            guest.hold("Right", 1.6)
+            host.hold("Left", 0.9)
+            host.hold("Down", 0.37)
+        self.event(approach, "native_tls_room_s2c", 175, 7)
+        events = self.events()[approach:]
+        hits = [e for e in events if e.get("opcode") == command and e.get("subtype") == 0]
+        if len(hits) != 1:
+            raise AssertionError(f"expected one native contact, got {len(hits)}")
+        return sync
+
+    def match(self, guest, host, rounds, early, maps=(), *, repeat=False, timed=False, contact=False):
         start = host.create(early)
         selection = self.event(start, "native_tls_room_map_selected")
         if selection["map_name"] != "Forest07":
@@ -590,6 +628,7 @@ class Batch:
         guest.join()
         guest.screen("peer_blue")
         ids = self.cfg["players"]
+        previous = None
         for i in range(rounds):
 
             def balances():
@@ -605,24 +644,42 @@ class Batch:
             high = self.sql("SELECT coalesce(max(id),0) FROM ledger_entries")[0][0]
             if maps and i and maps[i] != maps[i - 1]:
                 host.map(maps[i])
-            trap_host = bool(maps) and not timed and i % 2 == 0
-            winner = guest.name if trap_host else host.name
             guest.ready(host, stationary=repeat and i == 1)
-            if timed:
-                marker = self.mark(host.name, "play until deadline")
-                host.start_match(guest)
-                time.sleep(10)
-                for who in (host, guest):
-                    who.screen("match")
-                self.event(marker, "native_tls_room_s2c", 175, 91)
-            else:
-                marker = guest.play(host, trap_host=trap_host, stationary=repeat and i == 1)
             if maps:
+                marker = self.mark(host.name, "play until deadline" if timed else "role elimination")
+                host.start_match(guest, role=True)
                 op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
                 self.event(marker, "native_tls_room_s2c", op)
-                if not timed:
-                    self.event(marker, "native_tls_room_request", 118)
+                carrier = host.carrier(maps[i])
+                if guest.carrier(maps[i]) != carrier or carrier == previous:
+                    raise AssertionError("role portraits disagree or previous player was chosen twice")
+                previous = carrier
+                human, infected = (guest, host) if carrier == 0 else (host, guest)
+                if contact:
+                    winner = infected.name
+                    sync = self.contact(guest, host, human, maps[i], marker)
+                elif timed:
+                    winner = human.name
+                    time.sleep(10)
+                    for who in (host, guest):
+                        who.screen("match")
+                    self.event(marker, "native_tls_room_s2c", 175, 91)
+                else:
+                    winner = infected.name
+                    trap = self.mark(human.name, "trap")
+                    human.hold("space", 0.16)
+                    self.event(trap, "native_tls_room_request", 118)
+            else:
+                winner = host.name
+                marker = guest.play(host, stationary=repeat and i == 1)
             guest.result(host, marker, winner=winner, levels=levels)
+            if contact:
+                streams = {}
+                for row in self.events()[marker:]:
+                    if row["event"] == "native_tls_room_s2c" and row["opcode"] in (sync, 175):
+                        streams.setdefault(row["stream_id"], []).append(row["opcode"])
+                if len(streams) != 2 or any(seq != [sync, sync, 175] for seq in streams.values()):
+                    raise AssertionError(f"seed, final role and rank expected on both views: {streams}")
             rows = self.sql(
                 "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE id>? AND kind='match_reward'",
                 high,
@@ -965,7 +1022,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"role-contact", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1001,6 +1058,8 @@ class Batch:
                 self.bomb_collision(a, b)
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
+            elif case.recipe == "role-contact":
+                self.match(a, b, 2, False, ("Gumiho01", "Zombie04"), contact=True)
             elif case.recipe == "role-timeout":
                 self.match(a, b, 2, False, ("Zombie04", "Gumiho01"), timed=True)
             elif case.recipe == "role-result":
@@ -1081,7 +1140,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe == "delete" and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            writes = {"role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -1089,7 +1148,7 @@ class Batch:
             audit(self.events()[audit_from:])
             if unlock:
                 return verdict
-            if case.recipe in {"pvp", "role-result", "role-timeout", "repeat"} and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

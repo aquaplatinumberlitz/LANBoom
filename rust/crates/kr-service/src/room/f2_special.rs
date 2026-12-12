@@ -44,6 +44,7 @@ pub(super) struct F2SpecialRound {
     bridge: F2InRoundBridge,
     settlement: F2ResultSettlementCoordinator,
     reports: usize,
+    ending_deaths: [u16; 8],
     started_at: Option<Instant>,
     infected_slots: BTreeSet<u8>,
     zombie_team: u8,
@@ -102,6 +103,7 @@ impl Room {
             bridge,
             settlement: F2ResultSettlementCoordinator::opt_in(settlement_mode),
             reports: 0,
+            ending_deaths: [0; 8],
             started_at: None,
             infected_slots: BTreeSet::new(),
             zombie_team,
@@ -110,6 +112,38 @@ impl Room {
             bula_scores: (0, 0),
         });
         Ok(())
+    }
+
+    /// KR may repeat its own death on every frame while the role result is
+    /// displayed. Keep these separate from the general late-report budget.
+    pub(crate) fn observe_role_death_tail(
+        &mut self,
+        key: super::Membership,
+        slot: u8,
+    ) -> io::Result<bool> {
+        if !matches!(self.phase, Phase::Ending { .. }) || !self.current(key) {
+            return Ok(false);
+        }
+        let member = &self.members[&key.identity];
+        let Some(session) = self.f2_special.as_mut() else {
+            return Ok(false);
+        };
+        if member.slot != slot
+            || member.life.death.is_none()
+            || session.started_at.is_none()
+            || !matches!(
+                session.bridge.mode(),
+                SpecialMode::Zombie | SpecialMode::Gumiho
+            )
+        {
+            return Ok(false);
+        }
+        let count = &mut session.ending_deaths[usize::from(slot)];
+        if *count >= 512 {
+            return Err(io::Error::other("role death tail budget"));
+        }
+        *count += 1;
+        Ok(true)
     }
 
     /// Arms the live round clock and returns initial S->C seed packets (`212`, `351`, `353`, `357`, `659`, `208`).
@@ -121,13 +155,32 @@ impl Room {
         if self.phase != (Phase::Armed { round }) {
             return Ok(Vec::new());
         }
-        let seed_member = self
-            .members
-            .values()
-            .max_by_key(|m| m.slot)
-            .map(|m| (m.slot, m.team));
         let Some(session) = self.f2_special.as_mut() else {
             return Ok(Vec::new());
+        };
+        if session.started_at.is_some() {
+            return Err(io::Error::other("special round already started"));
+        }
+        // LAN policy: draw once, excluding the last carrier when another
+        // player can take the role. In a rematch between two players they swap.
+        let seed_member = if matches!(
+            session.bridge.mode(),
+            SpecialMode::Zombie | SpecialMode::Gumiho
+        ) {
+            let candidates: Vec<_> = self
+                .members
+                .values()
+                .filter(|m| self.members.len() == 1 || Some(m.key) != self.previous_role_carrier)
+                .collect();
+            let draw = getrandom::u64().map_err(io::Error::other)?;
+            let index = (u128::from(draw) * candidates.len() as u128) >> 64;
+            let member = candidates
+                .get(index as usize)
+                .ok_or_else(|| io::Error::other("missing role roster"))?;
+            self.previous_role_carrier = Some(member.key);
+            Some((member.slot, member.team))
+        } else {
+            None
         };
         session.started_at = Some(now);
         let mut out = Vec::new();
@@ -306,20 +359,29 @@ impl Room {
                         .0
                 };
                 let slot = role_slot(&cmd);
-                // A table report (including initialization) is not a contact.
-                // Still route it through slot ownership and report accounting below.
-                let target = match cmd {
-                    RoleCommand::Kind2 { .. } => None,
-                    RoleCommand::Kind0 { b, .. } if zombie => Some(b),
-                    _ => Some(slot.unwrap_or(actor_member.slot)),
-                };
-                if let Some(target) = target
-                    && all_slots_teams.iter().any(|&(s, _)| s == target)
+                // KR FB2B70 / 65D540: an uninfected local actor reports
+                // (self, overlapping carrier). Initialization, drop lists and
+                // status ticks are not new contacts, even if they name a slot.
+                if let RoleCommand::Kind0 {
+                    a: target,
+                    b: carrier,
+                } = cmd
+                    && target != carrier
+                    && self.members.values().any(|peer| {
+                        peer.slot == target
+                            && peer.key.connection == member.connection
+                            && peer.life.death.is_none()
+                    })
+                    && self
+                        .members
+                        .values()
+                        .any(|peer| peer.slot == carrier && peer.life.death.is_none())
+                    && session.infected_slots.contains(&carrier)
+                    && session.infected_slots.insert(target)
                 {
-                    session.infected_slots.insert(target);
                     let sync = RoleSync::State1 {
                         slot_a: target,
-                        slot_b: actor_member.slot,
+                        slot_b: carrier,
                     };
                     replies.push(if zombie {
                         (
@@ -987,7 +1049,7 @@ fn pick_team_or_fallback(slots_teams: &[(u8, u8)], preferred: u8) -> Option<u8> 
 
 fn role_slot(command: &RoleCommand) -> Option<u8> {
     match command {
-        RoleCommand::Kind0 { .. } => None,
+        RoleCommand::Kind0 { a, .. } => Some(*a),
         RoleCommand::Kind2 { slot, .. }
         | RoleCommand::Kind3 { slot, .. }
         | RoleCommand::Kind4 { slot, .. }
@@ -1032,7 +1094,33 @@ mod tests {
         let round = room.begin(a).unwrap();
         room.ack(a, round).unwrap();
         assert!(room.ack(b, round).unwrap());
+        room.previous_role_carrier = Some(a);
         (room, round, a, b)
+    }
+
+    #[test]
+    fn role_death_tail_is_bounded_and_scoped_to_the_eliminated_member() {
+        for mode in [SpecialMode::Gumiho, SpecialMode::Zombie] {
+            let (mut room, round, a, b) = seeded_two_team_room();
+            room.arm_f2_special_mode(round, mode).unwrap();
+            let now = Instant::now();
+            room.arm_f2_special_live_packets(round, now).unwrap();
+            room.members.get_mut(&a.identity).unwrap().life.death = Some(now);
+            assert!(!room.observe_role_death_tail(a, 0).unwrap());
+            room.end(round).unwrap();
+            assert!(!room.observe_role_death_tail(a, 1).unwrap());
+            assert!(!room.observe_role_death_tail(b, 1).unwrap());
+            for _ in 0..512 {
+                assert!(room.observe_role_death_tail(a, 0).unwrap());
+            }
+            assert!(room.observe_role_death_tail(a, 0).is_err());
+            room.observe_closed(a).unwrap();
+            assert_eq!(room.members[&a.identity].life.death, Some(now));
+            assert!(room.members[&b.identity].life.death.is_none());
+            room.refreshed(a, round).unwrap();
+            room.refreshed(b, round).unwrap();
+            assert!(!room.observe_role_death_tail(a, 0).unwrap());
+        }
     }
 
     #[test]
@@ -1067,6 +1155,49 @@ mod tests {
                 .unwrap();
             assert!(decision.timed_out);
             assert_eq!(decision.winner, 0);
+        }
+    }
+
+    #[test]
+    fn role_contact_requires_local_human_and_live_carrier_once() {
+        for mode in [SpecialMode::Zombie, SpecialMode::Gumiho] {
+            let (mut room, round, human, seed) = seeded_two_team_room();
+            room.arm_f2_special_mode(round, mode).unwrap();
+            let now = Instant::now();
+            room.arm_f2_special_live_packets(round, now).unwrap();
+            let send = |room: &mut Room, actor, cmd| {
+                let (op, payload) = if mode == SpecialMode::Zombie {
+                    (182, ZombieCommand182(cmd).encode().unwrap())
+                } else {
+                    (236, GumihoCommand236(cmd).encode().unwrap())
+                };
+                room.observe_f2_inround_live(actor, op, &payload)
+            };
+            let hit = RoleCommand::Kind0 { a: 0, b: 1 };
+            for cmd in [
+                RoleCommand::Kind0 { a: 0, b: 0 },
+                RoleCommand::Kind0 { a: 0, b: 7 },
+                RoleCommand::Kind3 {
+                    slot: 0,
+                    table_a: 0,
+                    table_b: 1,
+                },
+                RoleCommand::Kind4 {
+                    slot: 0,
+                    entries: vec![],
+                },
+                RoleCommand::Kind5 { slot: 0 },
+            ] {
+                assert_eq!(send(&mut room, human, cmd).unwrap(), (vec![], None));
+            }
+            assert!(send(&mut room, seed, hit.clone()).is_err());
+            let mut dead = room.clone();
+            dead.members.get_mut(&seed.identity).unwrap().life.death = Some(now);
+            assert_eq!(send(&mut dead, human, hit.clone()).unwrap(), (vec![], None));
+            let (sync, winner) = send(&mut room, human, hit.clone()).unwrap();
+            assert_eq!(winner, Some(3));
+            assert_eq!(sync.len(), 1);
+            assert_eq!(send(&mut room, human, hit).unwrap(), (vec![], None));
         }
     }
 

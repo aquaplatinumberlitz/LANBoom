@@ -1,0 +1,117 @@
+"""Replay HUD digits and the local spawn arrow of each idle role round (KR 00967 VI)."""
+
+import json
+
+from .report import save
+
+# Row-major gold pixels, ten columns by eight. See docs/qa/runner.md.
+DIGITS = (
+    0x7FBFFC0F03C0F03FF800, 0x0C0300C0300C03008020, 0xFFBFF00DFFFFB00FFE00,
+    0xFFBFF00FFFFFC03FFA00, 0xC0F03C0F03FFFFE00802, 0xFFBFEC03FEFFC03FFA00,
+    0x7FBFEC03FEFFF03FF800, 0xFFFFF0381C0E06030100, 0x7FBFFC0FFFFFF03FF800,
+    0x7FBFFC0FFF7FC037F900,
+)
+
+
+def seconds(path):
+    from PIL import Image
+
+    with Image.open(path) as frame:
+        if frame.size != (800, 600):
+            return None
+        digits = []
+        for x in (712, 726, 744, 758):
+            tile = frame.crop((x, 79, x + 10, 87)).convert("RGB")
+            mask = 0
+            for y in range(8):
+                for col in range(10):
+                    r, g, b = tile.getpixel((col, y))
+                    mask = mask * 2 + (r > 180 and g > 115 and b < 100)
+            if mask not in DIGITS:
+                return None
+            digits.append(DIGITS.index(mask))
+    m, n, s, t = digits
+    return (10 * m + n) * 60 + 10 * s + t if s < 6 else None
+
+
+def arrow(path, x):
+    """Look for the cyan shaft at the expected seat, allowing vertical animation."""
+    from PIL import Image
+
+    colors = ((42, 176, 240), (109, 218, 251), (152, 242, 254), (217, 249, 255),
+              (240, 253, 255), (197, 248, 255), (135, 232, 255))
+    with Image.open(path) as frame:
+        if frame.size != (800, 600):
+            return None
+        strip = frame.crop((x - 5, 20, x + 6, 553)).convert("RGB")
+    for offset in range(5):
+        streak = 0
+        for y in range(strip.height):
+            # The Zombie vignette dims the arrow; compare its shape and
+            # color ratios against the bright center pixel of the shaft.
+            light = strip.getpixel((offset + 4, y))[2]
+            if light < 140:
+                streak = 0
+                continue
+            delta = sum(
+                abs(a * 255 - b * light) for i, color in enumerate(colors)
+                for a, b in zip(strip.getpixel((offset + i, y)), color)
+            )
+            streak = streak + 1 if delta < 10 * 21 * light else 0
+            if streak == 3:
+                return y + 18
+    return False
+
+
+def replay(source, dest, *, markers=False):
+    rows = {}
+    for name in ("A", "B"):
+        shots = sorted(
+            (p for p in source.glob(f"*-{name}-*.png") if p.stem.split("-")[-1] in ("match", "result")),
+            key=lambda p: int(p.name.split("-")[0]),
+        )
+        if [p.stem.split("-")[-1] for p in shots] != ["match", "match", "result"] * 2:
+            return "BLOCKED", "need two samples and one result per map per client"
+        if markers:
+            centers = (160, 320) if name == "A" else (560, 80)
+            rows[name] = {p.name: arrow(p, centers[i // 3]) for i, p in enumerate(shots) if i % 3 != 2}
+        else:
+            rows[name] = {p.name: seconds(p) for p in shots}
+    save(dest / ("markers.json" if markers else "clock.json"), {"source": str(source.relative_to(source.parents[1])), "frames": rows})
+    failures = []
+    unknown = []
+    for i, mode in enumerate(("Zombie04", "Gumiho01")):
+        history = json.loads((source / f"history-{i}.json").read_bytes())
+        if len(history) != 2 or any(
+            row[:3] != [mode, "complete", "timeout"] or not 89 <= row[3] <= 105 or row[4] != "present"
+            for row in history
+        ):
+            return "BLOCKED", f"missing idle deadline on {mode}"
+        views = []
+        for name, frames in rows.items():
+            if markers:
+                positions = list(frames.values())[2*i:2*i+2]
+                if None in positions:
+                    unknown.append(f"{mode}/{name}")
+                elif positions == [False, False]:
+                    failures.append(f"{mode}/{name}: no local arrow in either sample")
+                elif False in positions:
+                    unknown.append(f"{mode}/{name}")
+                continue
+            values = list(frames.values())[3*i:3*i+3]
+            if None in values:
+                unknown.append(f"{mode}/{name}")
+                continue
+            first, later, end = values
+            if not (80 <= first <= 90 and 9 <= first - later <= 20 and end <= 3):
+                failures.append(f"{mode}/{name}: {values}")
+            views.append(values)
+        if len(views) == 2 and any(abs(a - b) > 2 for a, b in zip(*views)):
+            failures.append(f"{mode}: clients disagree")
+    if failures:
+        return "FAIL", "; ".join(failures)
+    if unknown:
+        return "BLOCKED", "incomplete HUD samples: " + ", ".join(unknown)
+    if markers:
+        return "PASS", "local arrows at both expected spawns; no role or sprite claim"
+    return "PASS", "both HUD countdowns and deadline on Zombie04 and Gumiho01 only"
