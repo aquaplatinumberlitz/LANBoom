@@ -262,12 +262,17 @@ class Desktop(Batch):
             self.mark("A", "exit login")
             who.click(505, 573)
         else:
-            who.confirm_logout(relogin=tag == "relogin")
-        self.until(
-            lambda: not self.cmd("xdotool", "search", "--name", "Crazy Arcade"),
-            "game exit",
-            20,
-        )
+            who.confirm_logout(relogin=tag == "relogin", back=tag == "back")
+        try:
+            self.until(
+                lambda: not self.cmd("xdotool", "search", "--name", "Crazy Arcade"),
+                "game exit",
+                20,
+            )
+        except TimeoutError:
+            if "attendance_missing" in self.refs and who.compare("attendance_missing"):
+                raise AssertionError("AttendanceKing.luc on exit") from None
+            raise
         self.until(lambda: self.mapped(self.ui, True), "launcher restored", 16)
         self.anchor(self.ui, "play_ready")
         self.check_exit("game", 0)
@@ -326,6 +331,10 @@ class Desktop(Batch):
                     "PASS",
                     "Guest Shop and room, two clean exits, account verified on same S1",
                 )
+            if case.recipe == "back":
+                who, at = self.enter(False)
+                self.exit_game(who, at, "back")
+                return "PASS", "lobby Back, confirm re-login, clean launcher return"
             if case.recipe == "relogin":
                 who, at = self.enter(False)
                 self.exit_game(who, at, "relogin")

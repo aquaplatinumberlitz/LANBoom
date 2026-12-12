@@ -139,12 +139,13 @@ class Client:
             raise
         self.state = advance(self.state, "login")
 
-    def confirm_logout(self, *, relogin=False):
+    def confirm_logout(self, *, relogin=False, back=False):
         self.screen("lobby")
-        self.batch.mark(self.name, "relogin" if relogin else "logout")
-        self.click(764, 582)
-        self.screen("exit")
-        self.click(343 if relogin else 445, 395)
+        action = "relogin" if relogin else "logout"
+        self.batch.mark(self.name, "back" if back else action)
+        self.click(116 if back else 764, 582)
+        self.screen("back_prompt" if back else "exit")
+        self.click(343 if relogin or back else 445, 395)
 
     def logout(self):
         self.confirm_logout()
