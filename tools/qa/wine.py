@@ -791,7 +791,7 @@ class Batch:
         other = self.client("B")
         other.profile()
         other.bag()
-        other.screen("received")
+        other.bag_item("received")
         other.close_bag()
         if state() != after:
             raise AssertionError("gift changed after login")
@@ -851,7 +851,7 @@ class Batch:
         ]
         return expected
 
-    def purchase(self, who):
+    def purchase(self, who, *, equip=True):
         if not self.cfg.get("purchase"):
             raise FileNotFoundError("requires price, SKU and image of expected item")
         spec = self.cfg["purchase"]
@@ -885,9 +885,12 @@ class Batch:
         who.leave_shop()
         who.profile()
         who.bag()
-        who.screen("purchased")
-        who.click(475, 410)
-        who.click(475, 410)
+        dx, dy = who.bag_item("purchased")
+        if not equip:
+            who.close_bag()
+            return
+        who.click(475 + dx, 410 + dy)
+        who.click(475 + dx, 410 + dy)
         who.screen("register")
         for remove in (False, True):
             who.boom(remove)
@@ -898,7 +901,7 @@ class Batch:
             if equipped != ([] if remove else [(spec["sku"],)]):
                 raise AssertionError("wrong equipped slot after registration")
         who.click(400, 501)
-        who.screen("purchased")
+        who.bag_item("purchased")
         who.close_bag()
 
     def delete(self, who):
@@ -910,7 +913,7 @@ class Batch:
         player = self.cfg["players"][0]
         sku = "kr-item-1602075"
         if not self.sql("SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id=?", player, sku):
-            self.purchase(who)
+            self.purchase(who, equip=False)
         before = self.snapshot()
         target = (player, sku, 1, None)
         if target not in before["inventory"]:
@@ -927,7 +930,7 @@ class Batch:
             raise AssertionError("cancel generated a delete or changed the account")
         pending = self.dest.parent / "pending"
         save(pending, {"delete": sku})
-        who.delete_boom(cancel=False)
+        offset = who.delete_boom(cancel=False)
         receipts = [e for e in self.events()[start:] if e["event"] == "native_tls_f4_delete_508_replied"]
         if len(receipts) != 1 or receipts[0]["db_removed"] != 1 or receipts[0]["sys_item_id"] != 153198:
             raise AssertionError("wrong delete receipt")
@@ -939,7 +942,7 @@ class Batch:
         who.close_bag()
         if who.trace.exists():
             shutil.copyfile(who.trace, self.dest / "before-logout.log")
-        return expected
+        return expected, offset
 
     def run(self, case, dest, seed):
         self.dest = dest
@@ -1012,7 +1015,7 @@ class Batch:
                 a.profile()
                 a.close_profile()
             elif case.recipe == "delete":
-                expected = self.delete(a)
+                expected, offset_item = self.delete(a)
                 audit(self.events()[offset:])
                 logout = len(self.events())
                 a.logout()
@@ -1024,7 +1027,7 @@ class Batch:
                 a = self.client("A", reopen=True)
                 a.profile()
                 a.bag()
-                a.screen("empty_boom")
+                a.screen("empty_boom", offset=offset_item)
                 a.close_bag()
             elif case.recipe == "gift":
                 self.gift(a)

@@ -67,10 +67,12 @@ class Client:
         self.batch.shot += 1
         (frame or self.frame()).save(self.batch.dest / f"{self.batch.shot:03}-{self.name}-{label}.png")
 
-    def visible(self, name, frame=None):
+    def visible(self, name, frame=None, *, offset=(0, 0)):
         if name not in self.batch.refs:
             raise FileNotFoundError(f"missing UI reference: {name}")
         reference, roi, limit = self.batch.refs[name]
+        dx, dy = offset
+        roi = (roi[0] + dx, roi[1] + dy, roi[2] + dx, roi[3] + dy)
         delta = ImageChops.difference((frame or self.frame()).crop(roi), reference)
         return sum(ImageStat.Stat(delta).mean) / 3 < limit
 
@@ -79,10 +81,10 @@ class Client:
         self.snap(name, frame)
         return self.visible(name, frame)
 
-    def screen(self, name, seconds=10):
+    def screen(self, name, seconds=10, *, offset=(0, 0)):
         def detect():
             frame = self.frame()
-            return frame if self.visible(name, frame) else None
+            return frame if self.visible(name, frame, offset=offset) else None
 
         frame = wait(detect, self.until(seconds), f"{self.name}: expected {name}")
         self.snap(name, frame)
@@ -160,19 +162,40 @@ class Client:
             raise RuntimeError("unexpected exit status on logout")
         self.state = advance(self.state, "logout")
 
+    def bag_item(self, name):
+        """Require one matching sprite on the open page before acting on a slot."""
+        self.hover(407, 319)
+
+        def locate():
+            frame = self.frame()
+            matches = [
+                (dx, dy)
+                for dy in (0, 59)
+                for dx in (0, 72, 144, 216)
+                if self.visible(name, frame, offset=(dx, dy))
+            ]
+            if len(matches) > 1:
+                raise FileNotFoundError(f"ambiguous bag sprite: {name}")
+            if matches:
+                self.snap(name, frame)
+                return matches[0]
+
+        return wait(locate, self.until(5), f"{self.name}: expected {name} in bag")
+
     def delete_boom(self, cancel):
-        self.screen("purchased")
+        offset = self.bag_item("purchased")
+        dx, dy = offset
         action = "cancel_delete" if cancel else "delete"
         start = self.batch.mark(self.name, action)
-        self.click(475, 410, button=3)
-        self.hover(545, 441)
-        self.screen("delete_menu")
-        self.click(501, 441)
+        self.click(475 + dx, 410 + dy, button=3)
+        self.hover(545 + dx, 441 + dy)
+        self.screen("delete_menu", offset=offset)
+        self.click(501 + dx, 441 + dy)
         self.screen("delete_prompt")
         if cancel:
             self.click(456, 396)
             self.hover(390, 511)
-            self.screen("purchased")
+            self.screen("purchased", offset=offset)
         else:
             self.click(344, 396)
             self.hover(311, 255)
@@ -180,8 +203,9 @@ class Client:
             self.xdo("type", "--delay", "60", "--file", "-", text=self.batch.cfg["accounts"][self.name][1])
             self.click(419, 352)
             self.batch.event(start, "native_tls_f4_delete_508_replied")
-            self.screen("empty_boom")
+            self.screen("empty_boom", offset=offset)
         self.state = advance(self.state, action)
+        return offset
 
     def shop(self):
         self.step("shop", "lobby", (175, 582))
