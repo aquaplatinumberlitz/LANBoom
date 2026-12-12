@@ -257,13 +257,13 @@ class Desktop(Batch):
 
     def exit_game(self, who, offset, tag):
         audit(self.events()[offset:])
-        if tag == "login":
-            who.screen("login", 50)
-            self.mark("A", "exit login")
-            who.click(505, 573)
-        else:
-            who.confirm_logout(relogin=tag == "relogin", back=tag == "back")
         try:
+            if tag == "login":
+                who.screen("login", 50)
+                self.mark("A", "exit login")
+                who.click(505, 573)
+            else:
+                who.confirm_logout(relogin=tag == "relogin", back=tag == "back")
             self.until(
                 lambda: not self.cmd("xdotool", "search", "--name", "Crazy Arcade"),
                 "game exit",
