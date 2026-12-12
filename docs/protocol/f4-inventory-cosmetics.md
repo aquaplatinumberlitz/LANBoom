@@ -175,6 +175,21 @@ kết nối khi mở hộp mua, không có giao dịch 1600040. R26 mua trên DB
   R35 tái hiện khi hai nhịp cùng ngừng trên trình thử. R14/R25 không còn
   log prelogin để kết luận duy nhất. Không đổi timeout của sản phẩm.
 
+### Huy chương trong phòng (CP424)
+
+S1 VI P535 `1d707336b3cf`: hai tài khoản cấp 585 vẫn hiện huy chương đồng
+trong phòng. Với cấp 1, tháo/gắn từng ô 217 và 218, cả bốn tổ hợp có cùng
+ảnh cờ cấp. Stock thực chạy: 1600033 là loại 5, 1600040 loại 6, không phải
+28/29. Trên `cf53dbf612ff`, đặt cấp người chơi vào 106 làm ảnh khớp cấp
+16 và 51, nhưng gắn +15 vẫn hiện 16. `74cb450ea875`: tính mức hiển thị
+từ cấp hồ sơ (hoặc Unlock All), chỉ cộng/trừ nếu còn đeo LevelChanger
+loại 6 ô 218 còn hạn. Mã 95–102 theo tên stock: −15/30/45/90, +15/30/45/90.
+Giới hạn 1–585 là chính sách LANBoom. Không đổi cấp thật hay thưởng.
+
+Hai máy cùng thấy 16 đeo 1600040 như 31 thật, hết hạn lại thấy 16 và 31.
+Đối chiếu vùng 16×14 tâm (107,161), (213,161) với (337,256) trong hồ sơ.
+Chưa đo 217 độc lập với cấp cao, các mức khác hay đổi hiệu ứng giữa trận.
+
 ### Đối chiếu trang phục với ảnh KR (CP412)
 
 R25 khớp pixel của tệp đã chọn, nhưng không xác minh tệp đó ứng với đúng

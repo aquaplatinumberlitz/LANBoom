@@ -4,7 +4,7 @@
 agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
 
 ```bash
-python3 -m tools.qa.status qa1136-swap qa1136-swap2 qa1136-tooltip qa1136-regress qa1136-life
+python3 -m tools.qa.status qa1138-pair qa1138-exp qa1138-final qa1138-retest
 ```
 
 Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Hai kết quả trái
@@ -139,6 +139,13 @@ và 4100192, chưa có thức ăn. Dùng ảnh tên bên trái x=103 để trán
 Dragoni, mua 10 hộp giá 1.000 vàng, cho ăn, kiểm tooltip Bé Bông, gắn và cho ăn ngay
 trước 512. Kiểm hai 583, mở lại xem tim, so cả kho và tiền. Không tính là đã mua 4100192.
 Ảnh 006–037 trong `qa1136-swap2/PET-SWAP/1`, đối chứng lỗi `qa1136-fixed`.
+
+**Cấp trong phòng:** T2 `ROOM-MEDALS` với `rc5-equipped.json` (Unlock All).
+S1 thường: `GE-BUG-015` với `rc5-medals.json`, `LEVEL-EXPIRED` với
+`rc5-medals-expired.json`. A cấp 16 đeo 1600040 ở 218, B cấp 31. Bản hết hạn
+đặt expires_at=2 trên DB thử và giữ slot. Tạo dữ liệu với EXP khớp sổ giao dịch.
+Đọc `medals.json` và hai ảnh phòng: khi đang đeo, cả hai ô khớp B; hết hạn
+thì từng ô khớp chủ tài khoản. Xem [CP424](../evidence/checkpoints/records/CP424.json).
 
 **Hợp sức:** T2, fixture S1 thường `rc5-mode-base.json`, hai tài khoản trống
 trang bị boom. Gom `--case BOMB-COLLIDE --case BOMB-HOLD --case GOLEM-MISS`.
