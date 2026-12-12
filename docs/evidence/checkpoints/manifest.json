@@ -1,7 +1,7 @@
 {
   "schema": "kre-checkpoints-v2",
-  "last_id": "CP418",
-  "completed_count": 418,
+  "last_id": "CP419",
+  "completed_count": 419,
   "audit_interval": null,
   "last_periodic_audit": 256,
   "next_periodic_audit": null,
@@ -1324,6 +1324,12 @@
       "state": "open",
       "canonical": "docs/protocol/c4-plaza-movement-chat-guild469-couple-re.md",
       "reference": "PR #1053"
+    },
+    {
+      "id": "KRE-GE003",
+      "state": "open",
+      "canonical": "docs/protocol/f2-special-mode-inround-wire-re.md",
+      "reference": "docs/evidence/checkpoints/records/CP419.json"
     }
   ],
   "version": 2,
@@ -4671,6 +4677,14 @@
       "path": "docs/evidence/checkpoints/records/CP418.json",
       "bytes": 5233,
       "sha256": "544878316e5a141ed5e77092bdb9af1626a7f1819be96d52c24147029de2d834"
+    },
+    {
+      "id": "CP419",
+      "lifecycle": "complete",
+      "recorded_utc": "2026-12-12T13:44:13Z",
+      "path": "docs/evidence/checkpoints/records/CP419.json",
+      "bytes": 8050,
+      "sha256": "3d5056065e86d2043a982f844e2d13d3523d5c8eb5e5c3a8f64472c37804f247"
     }
   ],
   "audit_policy": {

@@ -1036,11 +1036,11 @@ impl State {
                 "y": click.y,
             }));
         }
-        if opcode == 127 && !body.is_empty() {
+        if matches!(opcode, 127 | 182 | 236) && !body.is_empty() {
             let subtype = kr_wire::read_uint(&body[..1], kr_wire::Width::U8)
                 .ok()
                 .map(|v| v as u8);
-            let item_kind = if subtype == Some(0) {
+            let item_kind = if opcode == 127 && subtype == Some(0) {
                 kr_wire::kr00967::item_use127(body)
                     .ok()
                     .map(|u| u.kind as u16)
@@ -1049,7 +1049,7 @@ impl State {
             };
             let _ = resources.events.try_send(serde_json::json!({
                 "event": "native_tls_room_request",
-                "opcode": 127,
+                "opcode": opcode,
                 "subtype": subtype,
                 "item_kind": item_kind,
             }));
@@ -1399,6 +1399,7 @@ impl State {
                         | 350
                         | 351
                         | 353
+                        | 357
                         | 600
                         | 614
                         | 617

@@ -130,7 +130,7 @@ class Report:
                 for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "guest", "gift", "host", "coop", "2P", "early-team"]
+                k: cell() for k in ["pvp", "role-elimination", "guest", "gift", "host", "coop", "2P", "early-team"]
             },
             "lifecycle": {
                 k: cell()
@@ -184,6 +184,11 @@ class Report:
                 passed("maps", "Forest07", row)
                 passed("modes", "Normal", row)
                 table["modes"]["Normal"]["scope"] = "Forest07 1P vs 1P self-trap"
+            if row["recipe"] == "role-result":
+                passed("multiplayer", "role-elimination", row)
+                table["multiplayer"]["role-elimination"]["scope"] = (
+                    "Zombie04, Gumiho01: self-trap in either seat, both award panels and ledger only"
+                )
             if row["id"] == "PVP-REWARDS":
                 passed("multiplayer", "pvp", row)
             if row["id"] == "ROOM-TEAM-EARLY":

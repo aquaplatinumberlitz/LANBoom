@@ -64,6 +64,7 @@ SHOP-FULL|P1|B|shop offer buy leave_shop|Real full bag or insufficient balance r
 SHOP-TEXT|P2|B|shop browse leave_shop|Names, descriptions, Vietnamese terminology and item tooltips fit
 GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and CaJJ
 GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score
+ROLE-RESULT|P0|C|create map team ready play result return_room ready play result return_room map ready play result return_room ready play result return_room leave|Zombie04 and Gumiho01: each seat loses once; verify both views and DB|role-result
 GE-BUG-003|P0|C|create map ready play result return_room leave|Zombie04 and Gumiho01: no win after 10s idle, contact and timeout
 GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Baseball objective distinct from Pong
 GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, score and win across Rabbit, Hamster, Wriggle and related modes
@@ -94,6 +95,8 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "ROLE-RESULT": "role_round_elimination_prefers_only_survivor",
+    "GE-BUG-003": "role_table_reports_do_not_infect",
     "ROOM-TEAM-EARLY": "early_team_waits_for_setup",
     "ROOM-BADGE-EXIT": "tls_room_entry_clears_badge_rows",
     "PVP-REWARDS": "enabled_economy_settles_once_then_shop_equip",

@@ -70,3 +70,27 @@ thì runner mua trước nếu chưa có. Cần đúng một boom vĩnh viễn 1
 153198, mất đúng một dòng, không hoàn tiền. Nút Đăng nhập lại kết thúc CA.exe;
 chạy lại client với cùng prefix, server và DB, kiểm ảnh ô trống cùng dữ liệu sau
 đăng nhập. Đây là kiểm S1 qua kr-prelogin, không thay ca khôi phục launcher.
+
+## Zombie04 và Gumiho01: đổi người bị loại
+
+Chạy T2 với `--fixture <local/runs/qa-fixtures/rc5-mode-chain.json> --case ROLE-RESULT`.
+Thêm `--case PVP-REWARDS` để kiểm cả Forest07 trên cùng cặp client. B làm chủ phòng,
+đội xanh; A vào sau, đội đỏ. Chọn Zombie04 rồi Gumiho01 từ cuối danh sách. Ở mỗi map
+B tự đặt boom đứng yên rồi đến lượt A. Cả hai màn hình phải hiện đúng kết quả, số
+vàng, EXP cá nhân. Mỗi trận có một mã giao dịch trận, hai dòng thưởng đúng người
+và đúng chênh lệch hồ sơ. Kiểm `round-0.json` đến `round-3.json` và ảnh `awards`.
+
+Mẫu ảnh VI: `room` lấy thanh lọc nhân vật (486,214,738,255), tránh nút thay đổi theo
+map. `role_bottom` lấy danh sách (340,324,479,428) trên ảnh 009 của qa1127-fixed,
+bỏ vùng con trỏ và dòng chọn. `award_A` dành cho người thua, `award_B` người thắng.
+Khi chủ phòng thua, bảng vẫn xếp theo ghế: dùng thêm `reverse_A_loss/win` và
+`reverse_B_loss/win` từ ảnh đã kiểm thủ công 027, 028 của lượt riêng qa1127-fixed.
+EXP cá nhân tính theo cấp trước trận. Cấp 1: 30/400 = 7,5%, 100/400 = 25%.
+Cấp 2: 30/600 = 5%, 100/600 hiển thị 16,6%. Dùng `award_A_xp_lv2` từ ảnh
+055-B-rank của qa1127-fixed và `award_B_xp_lv2` từ 047-A-g2rank của qa1123-modes
+(chỉ vùng XP; lượt cũ sai bên thắng). Cấp khác thiếu mẫu phải ghi BLOCKED.
+Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo cáo.
+
+Chỉ ghi đạt mục loại người và thưởng trong multiplayer. GE-BUG-003 (biến hình,
+lây, kết thúc theo vai trò và đồng hồ) cần bằng chứng riêng; xem
+[nhật ký giao thức](../protocol/f2-special-mode-inround-wire-re.md).
