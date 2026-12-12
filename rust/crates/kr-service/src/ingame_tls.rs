@@ -3311,8 +3311,7 @@ pub(crate) const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
 pub(crate) const UNLOCK_ALL_DISPLAY_LEVEL: u16 = 585;
 pub(crate) const UNLOCK_ALL_DISPLAY_EXP: u64 = 2_778_700;
 /// MyPage bag page capacity (`8 * bag_pages` slots in `CA.exe` `0x11CF490`):
-/// 40 pages (320 slots) in `unlock_all` comfortably holds ~154 injected items + new Shop buys;
-/// 20 pages (160 slots) in normal S1 gives generous inventory headroom.
+/// Unlock All expands capacity without granting any items.
 pub(crate) const UNLOCK_ALL_BAG_PAGES: u16 = 40;
 pub(crate) const STANDARD_BAG_PAGES: u16 = 20;
 
@@ -3931,15 +3930,15 @@ pub(super) async fn build_f4_inventory_224_payload(
             Some((eq.sku_id, slot_idx))
         })
         .collect();
-    let unlock_all = resources.is_unlock_all();
     let equipped_pet_sys_id = {
         service
-            .get_or_init_player_pets(player_id, unlock_all)
+            .get_or_init_player_pets(player_id, false)
             .await
             .ok()
             .and_then(|pets| pets.into_iter().find(|p| p.equipped).map(|p| p.pet_sys_id))
     };
-    let mut records = Vec::new();
+    // S→C 224 resets the bag, including when empty. Session entitlements are not ownership.
+    let mut records = Vec::with_capacity(items.len());
     for item in items {
         let sys_item_id = if let Some(item_key) = item
             .sku_id
@@ -3998,115 +3997,6 @@ pub(super) async fn build_f4_inventory_224_payload(
             d: 2_400_000,
             e: 0,
         });
-    }
-    if unlock_all {
-        let paired = match resources.full_game.as_ref() {
-            Some(fg) => fg.is_player_paired(player_id).await,
-            None => false,
-        };
-        for (sys_id, qty, skip) in [
-            (
-                50_001u32,
-                1u32,
-                paired || records.iter().any(|r| (50_001..=50_030).contains(&r.a)),
-            ),
-            (
-                10_008,
-                10,
-                records
-                    .iter()
-                    .any(|r| matches!(r.a, 10_008 | 150_512 | 150_552)),
-            ),
-            (76_000, 1, records.iter().any(|r| r.a == 76_000)),
-            (151_320, 1, records.iter().any(|r| r.a == 151_320)),
-            (
-                600_001,
-                1,
-                records.iter().any(|r| (600_001..=600_094).contains(&r.a)),
-            ),
-            (610_001, 10, records.iter().any(|r| r.a == 610_001)),
-            (610_002, 2, records.iter().any(|r| r.a == 610_002)),
-            (610_003, 2, records.iter().any(|r| r.a == 610_003)),
-            (610_004, 2, records.iter().any(|r| r.a == 610_004)),
-            (610_005, 2, records.iter().any(|r| r.a == 610_005)),
-            (151_419, 2, records.iter().any(|r| r.a == 151_419)),
-            (
-                kr_wire::kr00967::f2_special::FISHING_BASIC_ROD_SYS_ID,
-                1,
-                records
-                    .iter()
-                    .any(|r| r.a == kr_wire::kr00967::f2_special::FISHING_BASIC_ROD_SYS_ID),
-            ),
-            (
-                kr_wire::kr00967::f2_special::FISHING_PASTE_BAIT_SYS_ID,
-                200,
-                records
-                    .iter()
-                    .any(|r| r.a == kr_wire::kr00967::f2_special::FISHING_PASTE_BAIT_SYS_ID),
-            ),
-            (
-                kr_wire::kr00967::hidden_catch::HC_COIN_SYS_ID,
-                50,
-                records
-                    .iter()
-                    .any(|r| r.a == kr_wire::kr00967::hidden_catch::HC_COIN_SYS_ID),
-            ),
-        ] {
-            if !skip {
-                let equip_slot = if equipped_pet_sys_id == Some(sys_id) {
-                    0
-                } else {
-                    255
-                };
-                records.push(ItemRecord11CE930 {
-                    a: sys_id,
-                    b: equip_slot,
-                    c: qty,
-                    text: String::new(),
-                    raw8: [0u8; 8],
-                    d: 2_400_000,
-                    e: 0,
-                });
-            }
-        }
-        // Project 100% Bomber character unlock items (`cat = 16`), Pet items (`cat = 59`),
-        // and representative cosmetics across all categories so `CÁ NHÂN` is unlocked!
-        let mut present_sys: std::collections::HashSet<u32> = records.iter().map(|r| r.a).collect();
-        for &sys_id in cat
-            .bomber_unlock_sys_ids()
-            .iter()
-            .chain(cat.cosmetic_unlock_sys_ids().iter())
-        {
-            if present_sys.insert(sys_id) {
-                records.push(ItemRecord11CE930 {
-                    a: sys_id,
-                    b: 255,
-                    c: 1,
-                    text: String::new(),
-                    raw8: [0u8; 8],
-                    d: 2_400_000,
-                    e: 0,
-                });
-            }
-        }
-        for &(_, pet_sys_id, _) in cat.pet_unlock_entries().iter().take(24) {
-            if present_sys.insert(pet_sys_id) {
-                let equip_slot = if equipped_pet_sys_id == Some(pet_sys_id) {
-                    0
-                } else {
-                    255
-                };
-                records.push(ItemRecord11CE930 {
-                    a: pet_sys_id,
-                    b: equip_slot,
-                    c: 1,
-                    text: String::new(),
-                    raw8: [0u8; 8],
-                    d: 2_400_000,
-                    e: 0,
-                });
-            }
-        }
     }
     let emitted = records.len();
     let payload = Inventory224 {
@@ -5141,23 +5031,20 @@ pub(super) async fn build_mypage_pet_sync_packets(
     let Some(service) = resources.account_service.as_ref() else {
         return Ok(Vec::new());
     };
-    let unlock_all = resources.is_unlock_all();
     let Ok(records) = service
-        .get_or_init_player_pets(owner.player().player_id, unlock_all)
+        .get_or_init_player_pets(owner.player().player_id, false)
         .await
     else {
         return Ok(Vec::new());
     };
-    if records.is_empty() && !unlock_all {
+    if records.is_empty() {
         return Ok(Vec::new());
     }
     let owner_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
         .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
     let mut wire_pets = Vec::with_capacity(records.len());
-    let mut seen_pet_types = std::collections::BTreeSet::new();
     let mut equipped_wire: Option<PetInfo> = None;
     for rec in &records {
-        seen_pet_types.insert(rec.pet_type);
         let info = PetInfo::for_mypage_pet(
             rec.pet_type,
             rec.pet_sys_id,
@@ -5176,28 +5063,6 @@ pub(super) async fn build_mypage_pet_sync_packets(
             equipped_wire = Some(info.clone());
         }
         wire_pets.push(info);
-    }
-    if unlock_all && let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
-        for &(pet_type, pet_sys_id, ref pet_name) in cat.pet_unlock_entries().iter().take(24) {
-            if !seen_pet_types.insert(pet_type) {
-                continue;
-            }
-            if let Ok(info) = PetInfo::for_mypage_pet(
-                pet_type,
-                pet_sys_id,
-                &owner_wire,
-                pet_name,
-                5,
-                0,
-                false,
-                0xFFFF_FFFF,
-            ) {
-                wire_pets.push(info);
-            }
-        }
-    }
-    if wire_pets.is_empty() {
-        return Ok(Vec::new());
     }
     let mut out = Vec::with_capacity(2);
     out.push((
@@ -6374,10 +6239,9 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             };
             let owner_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
                 .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
-            let mut seen_pet_types = std::collections::BTreeSet::new();
-            let mut wire_pets = Vec::with_capacity(receipt.all_pets.len() + 24);
+            // Keep the same owned roster and order as the initial MyPage list.
+            let mut wire_pets = Vec::with_capacity(receipt.all_pets.len());
             for p in &receipt.all_pets {
-                seen_pet_types.insert(p.pet_type);
                 wire_pets.push(PetInfo::for_mypage_pet(
                     p.pet_type,
                     p.pet_sys_id,
@@ -6392,31 +6256,6 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     p.is_limitless_unsealed,
                     p.pet_bag_id,
                 )?);
-            }
-            // Keep all 24 unlock-all catalog pets present in `PetList226` so `CPetWnd`'s
-            // active selection index never goes out of bounds and crashes `CA.exe` in MyPage.
-            if unlock_all && let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
-                for &(pet_type, pet_sys_id, ref pet_name) in
-                    cat.pet_unlock_entries().iter().take(24)
-                {
-                    if !seen_pet_types.insert(pet_type) {
-                        continue;
-                    }
-                    wire_pets.push(PetInfo::for_mypage_pet(
-                        pet_type,
-                        pet_sys_id,
-                        &owner_wire,
-                        if pet_name.is_empty() {
-                            b"Pet"
-                        } else {
-                            pet_name.as_slice()
-                        },
-                        50,
-                        1,
-                        true,
-                        0,
-                    )?);
-                }
             }
             let active_wire = PetInfo::for_mypage_pet(
                 receipt.updated_pet.pet_type,

@@ -93,7 +93,7 @@ Chủ **BoomServer** quản lý Server qua trang **Quản trị GM** (7 tab) tr�
 - **Tặng quà:** Vàng (Lucci), XU và mọi vật phẩm, nhân vật, Pet, trang phục cho từng người chơi.
 - **Voucher:** tạo mã Gift Coupon riêng (Vàng, XU, vật phẩm, giới hạn lượt dùng, sinh mã ngẫu nhiên); người chơi nhập ở nút **NHẬP EVENT COUPON** trong Siêu thị.
 - **Giá Shop & Khuyến mãi (LiveOps):** chỉnh giá bán và đổi tiền tệ **Vàng ↔ Xu** cho 8.165 món Siêu thị, lên lịch giảm giá `%` theo khung giờ và đưa món lên kệ Flash Sale **Cửa Hàng Thời Gian** mà không cần cập nhật client.
-- **Unlock All:** bật/tắt trực tiếp trên Web Admin hoặc `/gm unlockall on|off` (hoặc tích **Cài đặt → Mở khóa 100% vật phẩm (Unlock All)** trên cửa sổ BoomServer Windows/Linux, hoặc `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` trên VPS) để cả Server mở 100% đồ như Phòng riêng, vẫn lưu cấp độ và kết quả.
+- **Unlock All:** bật/tắt trực tiếp trên Web Admin hoặc `/gm unlockall on|off` (hoặc tích **Cài đặt → Mở khóa 100% vật phẩm (Unlock All)** trên cửa sổ BoomServer Windows/Linux, hoặc `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` trên VPS) để cả Server mở 100% đồ như Phòng riêng, vẫn lưu cấp độ và kết quả. Túi đồ chỉ hiện vật phẩm bạn sở hữu. Muốn lấy thêm món nào, hãy chọn mua trong Siêu thị.
 - **Kiểm duyệt:** cấp quyền GM, khóa tài khoản, kick, cấm chat, quản lý Bang; mọi thao tác đều được ghi nhật ký.
 
 👉 Xem đầy đủ: [Hướng dẫn quản trị BoomServer](docs/player/admin.vi.md)

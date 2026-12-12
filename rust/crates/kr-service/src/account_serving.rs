@@ -314,8 +314,6 @@ pub(crate) struct LoadedShopSsi1Catalog {
     pub(crate) meta_by_key: std::collections::HashMap<u32, AdminShopStockMeta>,
     pub(crate) admin_preview_items: Vec<AdminShopStockMeta>,
     pub(crate) bomber_unlock_sys_ids: Vec<u32>,
-    pub(crate) pet_unlock_entries: Vec<(u32, u32, Vec<u8>)>,
-    pub(crate) cosmetic_unlock_sys_ids: Vec<u32>,
     pub(crate) sys_item_51_packets: Vec<Vec<u8>>,
     pub(crate) shop_categories_675_wire: Option<Vec<u8>>,
     pricing_overlay: Arc<std::sync::RwLock<ShopPricingOverlay>>,
@@ -540,36 +538,6 @@ impl LoadedShopSsi1Catalog {
             .map(|r| r.item_id)
             .collect();
 
-        let mut seen_pet_types = std::collections::BTreeSet::new();
-        let mut pet_unlock_entries = Vec::new();
-        for rec in sys_items_by_id.values() {
-            if rec.item_type == 59
-                && (1..=94).contains(&rec.field_56)
-                && seen_pet_types.insert(rec.field_56)
-            {
-                let mut pet_name = rec.name.clone();
-                if pet_name.is_empty() {
-                    pet_name = format!("Pet {}", rec.field_56).into_bytes();
-                } else if pet_name.len() > 24 {
-                    pet_name.truncate(24);
-                }
-                pet_unlock_entries.push((rec.field_56, rec.item_id, pet_name));
-            }
-        }
-
-        let mut cosmetic_unlock_sys_ids = Vec::new();
-        let mut per_cat_counts = std::collections::HashMap::<u8, usize>::new();
-        for rec in sys_items_by_id.values() {
-            // Cosmetic / visual categories (balloons, hats, outfits, wings, effects, backgrounds, flags)
-            if matches!(rec.item_type, 2..=15 | 17..=45) {
-                let cnt = per_cat_counts.entry(rec.item_type).or_insert(0);
-                if *cnt < 4 && cosmetic_unlock_sys_ids.len() < 96 {
-                    *cnt += 1;
-                    cosmetic_unlock_sys_ids.push(rec.item_id);
-                }
-            }
-        }
-
         let mut preview_candidates: Vec<AdminShopStockMeta> = meta_by_key
             .values()
             .filter(|m| m.item_key != 0 && m.sys_item_id != 0 && !m.name.is_empty())
@@ -654,8 +622,6 @@ impl LoadedShopSsi1Catalog {
             meta_by_key,
             admin_preview_items,
             bomber_unlock_sys_ids,
-            pet_unlock_entries,
-            cosmetic_unlock_sys_ids,
             sys_item_51_packets,
             shop_categories_675_wire,
             pricing_overlay,
@@ -1045,14 +1011,6 @@ impl LoadedShopSsi1Catalog {
 
     pub(crate) fn bomber_unlock_sys_ids(&self) -> &[u32] {
         &self.bomber_unlock_sys_ids
-    }
-
-    pub(crate) fn pet_unlock_entries(&self) -> &[(u32, u32, Vec<u8>)] {
-        &self.pet_unlock_entries
-    }
-
-    pub(crate) fn cosmetic_unlock_sys_ids(&self) -> &[u32] {
-        &self.cosmetic_unlock_sys_ids
     }
 
     pub(crate) fn sys_item_id(&self, item_key: u32) -> Option<u32> {

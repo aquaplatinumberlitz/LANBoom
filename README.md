@@ -93,7 +93,7 @@ Full walkthroughs and *Host your own server* setup for Windows, Linux and Docker
 - **Rewards:** give Gold (Lucci), XU and any item, character, Pet or outfit to a player.
 - **Vouchers:** create your own Gift Coupon codes (Gold, XU, items, use limit, random code generator); players enter them with **ENTER EVENT COUPON** in the Shop.
 - **Shop Pricing & Sales (LiveOps):** change prices and switch **Gold ↔ XU** currency across 8,165 Shop items, schedule timed `%` discount campaigns, and post Flash Sale items to the **Time Shop** without updating clients.
-- **Unlock All:** toggle live in Web Admin or via `/gm unlockall on|off` (or check **Settings → Unlock All 100% items** in BoomServer on Windows/Linux, or `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` on headless Linux) to unlock 100% of items server-wide, as in private rooms, while levels and results are still saved.
+- **Unlock All:** toggle live in Web Admin or via `/gm unlockall on|off` (or check **Settings → Unlock All 100% items** in BoomServer on Windows/Linux, or `BOOM_UNLOCK_ALL=1` / `boom-server serve --unlock-all` on headless Linux) to unlock 100% of items server-wide, as in private rooms, while levels and results are still saved. Your bag shows only items you own. Pick up the items you want in the Shop.
 - **Moderation:** grant GM, disable accounts, kick, mute chat, manage guilds; every action is logged.
 
 👉 Full guide: [BoomServer admin guide](docs/player/admin.en.md)
