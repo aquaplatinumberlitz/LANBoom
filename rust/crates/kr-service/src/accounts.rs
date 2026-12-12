@@ -268,7 +268,17 @@ fn display_name(name: &str) -> Result<()> {
         .map_err(|_| Error::InvalidInput)
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct PetIdentity {
+    pub kind: u32,
+    pub item: u32,
+    pub name: Vec<u8>,
+}
+
+pub(crate) type PetCatalog = std::sync::Arc<std::collections::HashMap<String, PetIdentity>>;
+
 pub struct Store {
+    pub(crate) pet_catalog: PetCatalog,
     db: Connection,
     random: fn(&mut [u8]) -> Result<()>,
     live_utc: i64,
@@ -338,6 +348,7 @@ impl Store {
             }
         }
         Ok(Self {
+            pet_catalog: Default::default(),
             live_utc: 0,
             db,
             random: entropy,

@@ -38,6 +38,7 @@ pub enum MatchItemConsumptionOutcome {
 /// behavior: rewards disabled and an empty catalog, so nothing can be bought.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EconomySettings {
+    pub(crate) pet_catalog: crate::accounts::PetCatalog,
     policy: EconomyPolicy,
     catalog: ShopCatalog,
     booster: BoosterTicketPolicy,
@@ -279,9 +280,6 @@ pub(super) enum EconomyRequest {
         material_sys_id: u32,
         mode: u32,
         unlock_all: bool,
-    },
-    PetUnequip584 {
-        player: i64,
     },
     PetBagEquip223 {
         player: i64,
@@ -585,9 +583,6 @@ pub(super) fn execute(
             unlock_all,
             now,
         )?)),
-        EconomyRequest::PetUnequip584 { player } => {
-            EconomyReply::PlayerPets(store.unequip_player_pet_584(player, now)?)
-        }
         EconomyRequest::PetBagEquip223 {
             player,
             bag_sub_type,
@@ -1194,13 +1189,6 @@ impl AccountService {
         };
         match self.call(player_id, request).await? {
             EconomyReply::PetCare(receipt) => Ok(*receipt),
-            _ => Err(Error::WorkerFault),
-        }
-    }
-    pub async fn unequip_player_pet_584(&self, player_id: i64) -> Result<Vec<PlayerPetRecord>> {
-        let request = EconomyRequest::PetUnequip584 { player: player_id };
-        match self.call(player_id, request).await? {
-            EconomyReply::PlayerPets(pets) => Ok(pets),
             _ => Err(Error::WorkerFault),
         }
     }

@@ -1933,6 +1933,51 @@ impl Store {
         })
     }
 
+    // 226 and care replies must contain the same owned roster, including species
+    // never equipped. The slot is committed separately by 512 on leaving MyPage.
+    fn owned_pets(
+        &self,
+        db: &Connection,
+        player_id: i64,
+        now: i64,
+    ) -> Result<Vec<PlayerPetRecord>> {
+        let saved = read_pets_db(db, player_id)?;
+        let mut pets = std::collections::BTreeMap::new();
+        let mut query = db.prepare(
+            "SELECT i.sku_id, e.slot IS NOT NULL FROM player_inventory i
+             LEFT JOIN player_equipped e ON e.player_id=i.player_id AND e.sku_id=i.sku_id
+                AND e.slot IN ('pet','kr-slot-3')
+             WHERE i.player_id=?1 AND (i.expires_at IS NULL OR i.expires_at>?2)
+             ORDER BY e.slot IS NULL, i.acquired_at, i.sku_id",
+        )?;
+        let mut rows = query.query(params![player_id, now])?;
+        while let Some(row) = rows.next()? {
+            let Some(id) = self.pet_catalog.get(&row.get::<_, String>(0)?) else {
+                continue;
+            };
+            let equipped = row.get::<_, bool>(1)?;
+            pets.entry(id.kind).or_insert_with(|| {
+                let mut pet = saved
+                    .iter()
+                    .find(|p| p.pet_type == id.kind)
+                    .cloned()
+                    .unwrap_or_else(default_pet_001);
+                // Older care replies persisted synthetic 600000 + type IDs and Bunny labels.
+                if pet.pet_sys_id != id.item
+                    || pet.custom_name.is_empty()
+                    || (id.kind != 1 && pet.custom_name == b"Mini Bunny")
+                {
+                    pet.custom_name.clone_from(&id.name);
+                }
+                pet.pet_type = id.kind;
+                pet.pet_sys_id = id.item;
+                pet.equipped = equipped;
+                pet
+            });
+        }
+        Ok(pets.into_values().collect())
+    }
+
     /// Load or initialize the player's Pet roster (`S->C 226` / `S->C 428`).
     pub fn get_or_init_player_pets(
         &self,
@@ -1941,6 +1986,9 @@ impl Store {
         now: i64,
     ) -> Result<Vec<PlayerPetRecord>> {
         Self::player_exists(&self.db, player_id)?;
+        if !self.pet_catalog.is_empty() && !unlock_all {
+            return self.owned_pets(&self.db, player_id, now);
+        }
         let existing = read_pets_db(&self.db, player_id)?;
         if !existing.is_empty() {
             return Ok(existing);
@@ -1983,14 +2031,6 @@ impl Store {
         if !(1..=6).contains(&mode) {
             return Err(Error::InvalidInput);
         }
-        let pet_type = if (600_001..=600_094).contains(&pet_key) {
-            pet_key - 600_000
-        } else if (1..=94).contains(&pet_key) {
-            pet_key
-        } else {
-            1
-        };
-        let pet_sys_id = 600_000 + pet_type;
         let primary_mat_sku = if material_shop_key != 0 {
             format!("kr-item-{material_shop_key}")
         } else {
@@ -2023,6 +2063,23 @@ impl Store {
 
         self.economy_tx(now, |tx| {
             Self::active_player(tx, player_id, now)?;
+
+            let native = !self.pet_catalog.is_empty();
+            let pets = if native {
+                self.owned_pets(tx, player_id, now)?
+            } else {
+                read_pets_db(tx, player_id)?
+            };
+            let mut target = if let Some(pet) = pets
+                .iter()
+                .find(|p| pet_key == p.pet_type || pet_key == p.pet_sys_id)
+            {
+                pet.clone()
+            } else if !native && (pet_key == 1 || pet_key == 600_001) {
+                default_pet_001()
+            } else {
+                return Err(Error::InvalidInput);
+            };
 
             // Consume 1 material charge across any owned SKU alias for this Pet Care material
             // (or materialize seeded stack - 1 when unlock_all is active).
@@ -2075,17 +2132,6 @@ impl Store {
                 _ => return Err(Error::InsufficientQuantity),
             };
 
-            let mut pets = read_pets_db(tx, player_id)?;
-            let mut target = pets
-                .iter()
-                .find(|p| p.pet_type == pet_type)
-                .cloned()
-                .unwrap_or(PlayerPetRecord {
-                    pet_type,
-                    pet_sys_id,
-                    ..default_pet_001()
-                });
-
             match mode {
                 1 => target.affection = target.affection.saturating_add(2).clamp(1, 10),
                 2 => target.affection = target.affection.max(5),
@@ -2098,39 +2144,26 @@ impl Store {
                 }
                 _ => return Err(Error::InvalidInput),
             }
-            target.equipped = true;
-
-            tx.execute(
-                "UPDATE player_pets SET equipped = 0, updated_at = ?2 WHERE player_id = ?1",
-                params![player_id, now],
-            )?;
+            // Feeding a just-selected Pet must not overwrite the previously
+            // committed slot until the client sends the equip batch.
+            if !native {
+                target.equipped = true;
+                tx.execute(
+                    "UPDATE player_pets SET equipped = 0, updated_at = ?2 WHERE player_id = ?1",
+                    params![player_id, now],
+                )?;
+            }
             upsert_pet_tx(tx, player_id, &target, now)?;
-            pets = read_pets_db(tx, player_id)?;
+            let pets = if native {
+                self.owned_pets(tx, player_id, now)?
+            } else {
+                read_pets_db(tx, player_id)?
+            };
             Ok(PetCareReceipt {
                 updated_pet: target,
                 all_pets: pets,
                 material_remaining_quantity: mat_remaining,
             })
-        })
-    }
-
-    /// Unequip active Pet (`C->S 584`).
-    pub fn unequip_player_pet_584(&self, player_id: i64, now: i64) -> Result<Vec<PlayerPetRecord>> {
-        self.economy_tx(now, |tx| {
-            Self::active_player(tx, player_id, now)?;
-            tx.execute(
-                "UPDATE player_pets SET equipped = 0, updated_at = ?2 WHERE player_id = ?1",
-                params![player_id, now],
-            )?;
-            tx.execute(
-                "DELETE FROM player_equipped
-                 WHERE player_id = ?1
-                   AND (slot = 'pet'
-                        OR sku_id IN ('kr-item-1600281', 'kr-item-600001', 'collection.fx.Pet.Pet_001')
-                        OR sku_id LIKE 'kr-sysitem-6000%')",
-                [player_id],
-            )?;
-            read_pets_db(tx, player_id)
         })
     }
 
@@ -2548,6 +2581,75 @@ mod tests {
     }
 
     #[test]
+    fn owned_pet_roster_survives_swaps_without_grants_or_stale_equipment() {
+        let _serial = TEST_SERIAL.lock().unwrap();
+        let (_temp, mut store, player) = fresh();
+        let id = player.player_id;
+        let index = std::sync::Arc::make_mut(&mut store.pet_catalog);
+        for (key, kind, item, name) in [
+            (1_600_282, 2, 600_002, "Mong"),
+            (1_600_334, 10, 150_549, "Bong"),
+            (4_100_192, 4, 150_151, "Dragoni"),
+        ] {
+            index.insert(
+                format!("kr-item-{key}"),
+                crate::accounts::PetIdentity {
+                    kind,
+                    item,
+                    name: name.as_bytes().to_vec(),
+                },
+            );
+        }
+        let roster = |now| store.get_or_init_player_pets(id, false, now).unwrap();
+        assert!(roster(110).is_empty());
+        let lines = [1_600_282, 1_600_334, 1_600_201, 1_600_283].map(|item_key| NativeCartLine {
+            rental_days: u16::from(item_key == 1_600_334),
+            item_key,
+            bundle_quantity: 1,
+            lucci_cost: 0,
+            cash_cost: 0,
+        });
+        store
+            .purchase_native_lucci_cart(id, &lines, "pet-cart", 120)
+            .unwrap();
+        let owned = roster(121);
+        assert_eq!(owned.len(), 2);
+        assert!(owned.iter().all(|p| !p.equipped));
+        assert_eq!(owned[1].custom_name, b"Bong");
+        // Unowned Dragoni cannot consume the sole food unit. Feed immediately
+        // after selecting Bong, before 512 commits the slot on profile close.
+        let feed = |pet| store.apply_pet_care_583(id, pet, 0, 610_001, 1, false, 121);
+        assert_eq!(feed(4), Err(Error::InvalidInput));
+        let fed = feed(10).unwrap();
+        assert_eq!(fed.material_remaining_quantity, 0);
+        assert_eq!(fed.all_pets.len(), 2);
+        assert_eq!(fed.updated_pet.pet_sys_id, 150_549);
+        assert_eq!(fed.updated_pet.custom_name, b"Bong");
+        assert_eq!(fed.updated_pet.affection, 7);
+        store
+            .equip_native_item(id, "kr-item-1600282", "kr-slot-3", 122)
+            .unwrap();
+        store
+            .equip_native_item(id, "kr-item-1600334", "kr-slot-3", 123)
+            .unwrap();
+        store
+            .equip_native_item(id, "kr-item-1600201", "kr-slot-t16-3", 124)
+            .unwrap();
+        store.unequip_slot(id, "kr-slot-t16-3", 125).unwrap();
+        let active = roster(126);
+        assert!(!active[0].equipped && active[1].equipped);
+        assert_eq!(
+            active[1],
+            PlayerPetRecord {
+                equipped: true,
+                ..fed.updated_pet
+            }
+        );
+        assert_eq!(roster(120 + 86_400).len(), 1);
+        assert!(!roster(120 + 86_400)[0].equipped);
+    }
+
+    #[test]
     fn wave2a_pet_care_title_self_intro_password_change_and_ranking_work() {
         let _serial = TEST_SERIAL.lock().unwrap();
         let (temp, mut store, alice) = fresh();
@@ -2579,7 +2681,14 @@ mod tests {
             .unwrap();
         assert_eq!(bagged.pet_bag_id, 2);
 
-        let unequipped = store.unequip_player_pet_584(alice.player_id, 204).unwrap();
+        assert!(
+            store
+                .unequip_slot(alice.player_id, "kr-slot-3", 204)
+                .unwrap()
+        );
+        let unequipped = store
+            .get_or_init_player_pets(alice.player_id, true, 204)
+            .unwrap();
         assert!(!unequipped[0].equipped);
 
         // Progression-mode (unlock_all=false) coupon-granted Pet Feed (kr-item-1600283)

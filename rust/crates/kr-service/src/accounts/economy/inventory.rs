@@ -393,7 +393,7 @@ impl Store {
                  ON CONFLICT(player_id,slot) DO UPDATE SET sku_id=excluded.sku_id,equipped_at=excluded.equipped_at",
                 params![player_id, slot, sku_id, now],
             )?;
-            sync_pet_equipped_tx(tx, player_id, sku_id, now)?;
+            sync_pet_equipped_tx(tx, player_id, sku_id, self.pet_catalog.get(sku_id), now)?;
             Self::write_profile(tx, &Self::read_profile(tx, player_id)?)?;
             Ok(EquippedItem {
                 slot: slot.into(),
@@ -425,7 +425,7 @@ impl Store {
                  ON CONFLICT(player_id,slot) DO UPDATE SET sku_id=excluded.sku_id,equipped_at=excluded.equipped_at",
                 params![player_id, slot, sku_id, now],
             )?;
-            sync_pet_equipped_tx(tx, player_id, sku_id, now)?;
+            sync_pet_equipped_tx(tx, player_id, sku_id, self.pet_catalog.get(sku_id), now)?;
             Self::write_profile(tx, &Self::read_profile(tx, player_id)?)?;
             Ok(EquippedItem {
                 slot: slot.into(),
@@ -452,7 +452,9 @@ impl Store {
                 params![player_id, slot],
             )? == 1;
             let is_pet_slot = slot == "kr-slot-3"
-                || (slot.starts_with("kr-slot-") && slot.ends_with("-3"))
+                || prev_sku
+                    .as_ref()
+                    .is_some_and(|sku| self.pet_catalog.contains_key(sku))
                 || prev_sku.as_deref().is_some_and(|s| {
                     matches!(
                         s,
@@ -529,6 +531,7 @@ fn sync_pet_equipped_tx(
     tx: &rusqlite::Transaction<'_>,
     player_id: i64,
     sku_id: &str,
+    identity: Option<&crate::accounts::PetIdentity>,
     now: i64,
 ) -> Result<()> {
     let pet_type_opt = match sku_id {
@@ -539,16 +542,16 @@ fn sync_pet_equipped_tx(
             .filter(|id| (600_001..=600_094).contains(id))
             .map(|id| id - 600_000),
     };
-    if let Some(pet_type) = pet_type_opt {
-        let pet_sys_id = 600_000 + pet_type;
+    if let Some(pet_type) = identity.map(|pet| pet.kind).or(pet_type_opt) {
+        let pet_sys_id = identity.map_or(600_000 + pet_type, |pet| pet.item);
         tx.execute(
             "UPDATE player_pets SET equipped = 0, updated_at = ?2 WHERE player_id = ?1",
             params![player_id, now],
         )?;
         let updated = tx.execute(
-            "UPDATE player_pets SET equipped = 1, updated_at = ?3
+            "UPDATE player_pets SET equipped = 1, updated_at = ?3, pet_sys_id = ?4
              WHERE player_id = ?1 AND pet_type = ?2",
-            params![player_id, i64::from(pet_type), now],
+            params![player_id, i64::from(pet_type), now, pet_sys_id],
         )?;
         if updated == 0 {
             tx.execute(
@@ -560,7 +563,7 @@ fn sync_pet_equipped_tx(
                     player_id,
                     i64::from(pet_type),
                     i64::from(pet_sys_id),
-                    b"Mini Bunny".as_slice(),
+                    identity.map_or(b"Mini Bunny".as_slice(), |pet| pet.name.as_slice()),
                     i64::from(u32::MAX),
                     now,
                 ],
