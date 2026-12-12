@@ -171,7 +171,10 @@ pub enum PersistenceJob {
     },
 }
 pub enum PersistenceResult {
-    Match(accounts::MatchRecord),
+    Match(
+        accounts::MatchRecord,
+        Option<Box<accounts::MatchRewardReceipt>>,
+    ),
     Character(accounts::CharacterPreference),
 }
 
@@ -1062,9 +1065,9 @@ fn run(
                     .ok_or(Error::Backend(accounts::Error::ClockRollback));
                 let result = now.and_then(|now| {
                     match job {
-                        PersistenceJob::BeginMatch(start) => {
-                            store.begin_match(&start, now).map(PersistenceResult::Match)
-                        }
+                        PersistenceJob::BeginMatch(start) => store
+                            .begin_match(&start, now)
+                            .map(|record| PersistenceResult::Match(record, None)),
                         // F4: with rewards enabled the finish and its
                         // idempotent settlement share one transaction. The
                         // default disabled policy keeps the M6 path: no
@@ -1072,11 +1075,13 @@ fn run(
                         PersistenceJob::FinishMatch(key, finish) if economy.rewards_enabled() => {
                             store
                                 .finish_match_settled(&key, &finish, economy.policy(), now)
-                                .map(|(record, _)| PersistenceResult::Match(record))
+                                .map(|(record, receipt)| {
+                                    PersistenceResult::Match(record, Some(Box::new(receipt)))
+                                })
                         }
                         PersistenceJob::FinishMatch(key, finish) => store
                             .finish_match(&key, &finish, now)
-                            .map(PersistenceResult::Match),
+                            .map(|record| PersistenceResult::Match(record, None)),
                         PersistenceJob::Character { token, player } => store
                             .character_preference(&token, player, now)
                             .map(PersistenceResult::Character),

@@ -69,6 +69,7 @@ impl Store {
             })?
             .collect::<std::result::Result<_, _>>()?;
         let mut players = Vec::with_capacity(participants.len());
+        let mut exp_before = std::collections::BTreeMap::new();
         for p in &participants {
             let outcome: MatchOutcome = parse(p.outcome.as_deref())?.ok_or(Error::Schema)?;
             let exit: MatchExit = parse(p.exit.as_deref())?.ok_or(Error::Schema)?;
@@ -120,6 +121,7 @@ impl Store {
                     replayed: true,
                     request_hash: Some(hash),
                     players,
+                    exp_before,
                 })
             } else {
                 Err(Error::Conflict)
@@ -133,6 +135,7 @@ impl Store {
                 replayed: false,
                 request_hash: None,
                 players,
+                exp_before,
             });
         }
         for p in &players {
@@ -151,6 +154,10 @@ impl Store {
                 continue;
             }
             let profile = Self::read_profile(tx, p.player_id)?;
+            exp_before.insert(
+                p.slot,
+                u64::try_from(profile.exp).map_err(|_| Error::Schema)?,
+            );
             let exp = profile
                 .exp
                 .checked_add(p.exp_delta)
@@ -175,6 +182,7 @@ impl Store {
             replayed: false,
             request_hash: Some(hash),
             players,
+            exp_before,
         })
     }
 
