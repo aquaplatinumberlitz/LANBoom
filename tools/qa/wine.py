@@ -23,6 +23,7 @@ from .catalog import digest
 from .model import (
     audit,
     browse_pairs,
+    check_golem_misses,
     check_purchase,
     check_rewards,
     monkey,
@@ -294,6 +295,23 @@ class Batch:
 
     def close(self):
         self.stack.close()
+
+    def golem_miss(self, who):
+        start = who.create(coop=True)
+        if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
+            raise AssertionError("expected MonGolem01")
+        who.solo_start()
+        marker = self.mark(who.name, "miss-pair")
+        for direction in ("Up", "Down"):
+            placement = self.mark(who.name, "place")
+            who.hold("space", 0.16)
+            who.hold(direction, 0.61)
+            self.event(placement, "native_tls_room_s2c", 159)
+            time.sleep(3.2)
+            who.snap("blast")
+        check_golem_misses(self.events()[marker:])
+        who.screen("match")
+        who.quit_match()
 
     def match(self, guest, host, rounds, early, maps=()):
         start = host.create(early)
@@ -569,6 +587,8 @@ class Batch:
                 verdict = self.unlock(a, case.recipe)
             elif case.recipe in {"early", "pvp"}:
                 self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early")
+            elif case.recipe == "golem-miss":
+                self.golem_miss(a)
             elif case.recipe == "role-result":
                 maps = ("Zombie04", "Zombie04", "Gumiho01", "Gumiho01")
                 self.match(a, b, len(maps), False, maps)

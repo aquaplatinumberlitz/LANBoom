@@ -855,11 +855,41 @@ fn f3_spawn_selector_and_key(map: Option<(u16, &[u8])>) -> (i16, u32) {
 
 fn f3_spawn_pos_and_boss_hp(map: Option<(u16, &[u8])>) -> ((i16, i16), Option<u8>) {
     match map {
-        Some((774, b"MonWarsBBR")) => ((6, 6), Some(5)),
-        Some((501, b"MonGolem01")) => ((4, 4), Some(2)),
+        Some((774, b"MonWarsBBR")) => ((6, 6), Some(crate::room::WARS_HP)),
+
         Some((_, name)) if name.starts_with(b"Fm_AIBtl") => ((4, 4), Some(2)),
         _ => ((4, 4), None),
     }
+}
+
+// These objects already exist on the client. Assign AI to the host, never
+// spawn an extra object on top of the map (also applies after StageClear).
+fn map_monsters(
+    room: &mut Room,
+    map: Option<(u16, &[u8])>,
+    host: u8,
+) -> io::Result<Option<Vec<Reply>>> {
+    use crate::room::{GOLEM_COUNT, MonsterObjective, WARS_HP};
+    if !room.coop_single_team_round_active() {
+        return Ok(None);
+    }
+    let count = match map {
+        Some((501, b"MonGolem01")) => {
+            room.set_f3_boss_hp(None);
+            room.monsters = Some(MonsterObjective::Golems { defeated: 0 });
+            GOLEM_COUNT
+        }
+        Some((774, b"MonWarsBBR")) => {
+            room.set_f3_boss_hp(Some(WARS_HP));
+            room.monsters = Some(MonsterObjective::Wars);
+            1
+        }
+        _ => return Ok(None),
+    };
+    (0..count)
+        .map(|id| f3_delegate_only_204(id, host))
+        .collect::<io::Result<Vec<_>>>()
+        .map(Some)
 }
 
 fn f3_delegate_only_204(object_id: u16, owner_slot: u8) -> io::Result<Reply> {
@@ -1211,12 +1241,12 @@ pub fn load(
             crate::f3_stage_progression::StageClearMap {
                 map_code: 774,
                 boss_object_id: 0,
-                boss_hp: 3,
+                boss_hp: crate::room::WARS_HP,
             },
             crate::f3_stage_progression::StageClearMap {
                 map_code: 501,
-                boss_object_id: 1,
-                boss_hp: 2,
+                boss_object_id: 0,
+                boss_hp: 1, // Per object; MonGolem01 uses its map roster.
             },
         ]
         .into();
@@ -2637,15 +2667,20 @@ impl Runtime {
                 packet(198, wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0)?),
             ),
         ];
-        let mut stage_post = if self.emit_f3_spawn_203_204()
+        let map_pair = map
+            .bodies
+            .get(&Template::Start121)
+            .and_then(|b| wire::start121_map(b).ok());
+        let map_ref = map_pair.as_ref().map(|(c, n)| (*c, n.as_slice()));
+        let mut stage_post = if let Some(packets) = map_monsters(next, map_ref, host_slot)? {
+            packets
+                .into_iter()
+                .map(|p| ("stage-monhost204".into(), p))
+                .collect()
+        } else if self.emit_f3_spawn_203_204()
             && self.maps.as_ref().is_some_and(|m| m.choices.len() >= 32)
             && destination.map_code != 774
         {
-            let map_pair = map
-                .bodies
-                .get(&Template::Start121)
-                .and_then(|b| wire::start121_map(b).ok());
-            let map_ref = map_pair.as_ref().map(|(c, n)| (*c, n.as_slice()));
             let (selector, def_key) = f3_spawn_selector_and_key(map_ref);
             let ((pos_x, pos_y), _) = f3_spawn_pos_and_boss_hp(map_ref);
             let [spawn, delegation] = f3_spawn_203_204_at(selector, def_key, pos_x, pos_y)?;
@@ -6253,7 +6288,15 @@ impl Session {
                             .host
                             .and_then(|host| next.members.get(&host))
                             .map_or(m.slot, |host| host.slot);
-                        let f3_start_packets = if next.stage_clear.is_some() {
+                        let map = r
+                            .body_opt(Template::Start121)
+                            .and_then(|body| wire::start121_map(body).ok());
+                        let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
+                        let f3_start_packets = if r.emit_f3_spawn_203_204()
+                            && let Some(packets) = map_monsters(&mut next, map_ref, host_slot)?
+                        {
+                            packets.into_iter().map(|p| ("monhost204", p)).collect()
+                        } else if next.stage_clear.is_some() {
                             let first = next.stage_maps[0];
                             next.set_f3_boss_hp(Some(first.boss_hp));
                             vec![(
@@ -6261,10 +6304,6 @@ impl Session {
                                 f3_delegate_only_204(first.boss_object_id, host_slot)?,
                             )]
                         } else if r.emit_f3_spawn_203_204() {
-                            let map = r
-                                .body_opt(Template::Start121)
-                                .and_then(|body| wire::start121_map(body).ok());
-                            let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
                             let should_spawn = r.maps.is_none()
                                 || matches!(r.room_mode(), Some(14 | 16 | 19 | 22 | 32 | 33))
                                 || is_f3_pve_map(map_ref);
@@ -6524,26 +6563,33 @@ impl Session {
                             }
                         }
                     }
-                    let boss_hit_object =
-                        if armed_round.is_some() && next.coop_single_team_round_active() {
-                            match opcode {
-                                129 => wire::f3_pve::MonStateReport129::decode(body)
-                                    .ok()
-                                    .map(|r| r.object_id),
-                                130 => wire::f3_pve::MonDamageReport130::decode(body)
-                                    .ok()
-                                    .map(|r| r.object_id),
-                                _ => None,
-                            }
-                        } else {
-                            None
-                        };
+                    let map_owned = next.monsters.is_some();
+                    let boss_hit_object = if armed_round.is_some()
+                        && next.coop_single_team_round_active()
+                        && ((!map_owned && next.stage_clear.is_none())
+                            || next.host == Some(member.key.identity))
+                    {
+                        match opcode {
+                            129 => wire::f3_pve::MonStateReport129::decode(body)
+                                .ok()
+                                .filter(|r| !map_owned || (r.state_a, r.state_b) == (1, 0))
+                                .map(|r| r.object_id),
+                            130 if !map_owned => wire::f3_pve::MonDamageReport130::decode(body)
+                                .ok()
+                                .map(|r| r.object_id),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
                     if let (Some(round), Some(object_id)) = (armed_round, boss_hit_object)
-                        && next.stage_clear.as_ref().is_none_or(|stage| {
-                            next.host == Some(member.key.identity)
-                                && next.stage_maps[stage.index].boss_object_id == object_id
-                        })
-                        && next.damage_f3_boss(1, Instant::now())
+                        && if map_owned {
+                            next.monster_hit(object_id, Instant::now())
+                        } else {
+                            next.stage_clear.as_ref().is_none_or(|stage| {
+                                next.stage_maps[stage.index].boss_object_id == object_id
+                            }) && next.damage_f3_boss(1, Instant::now())
+                        }
                     {
                         let remove205 = packet(
                             wire::f3_pve::RemoveSyncObject205::OPCODE,
@@ -6569,7 +6615,8 @@ impl Session {
                             payload_len: body.len(),
                             frame,
                         });
-                    } else if effects.is_empty() {
+                    // Non-lethal damage must persist even after the diagnostic frame budget.
+                    } else if effects.is_empty() && boss_hit_object.is_none() {
                         return Ok(Observation::default());
                     }
                 } else {
@@ -7098,19 +7145,9 @@ impl Session {
                             } else {
                                 Vec::new()
                             };
-                        let active_map_code = next
-                            .stage_clear
-                            .as_ref()
-                            .and_then(|stage| next.stage_maps.get(stage.index).map(|m| m.map_code))
-                            .or_else(|| {
-                                r.body_opt(Template::Start121)
-                                    .and_then(|b| wire::start121_map(b).ok().map(|(c, _)| c))
-                            });
-                        let is_fullgame_golem = active_map_code == Some(501)
-                            && r.maps.as_ref().is_some_and(|m| m.choices.len() >= 32);
-                        let ai_s2_defeat205: Option<Reply> = if ((r.room_mode() == Some(33)
-                            && b_row.abs_diff(4) + b_col.abs_diff(4) <= 6)
-                            || (is_fullgame_golem && b_row.abs_diff(4) + b_col.abs_diff(4) <= 12))
+                        let ai_s2_defeat205: Option<Reply> = if r.room_mode() == Some(33)
+                            && next.monsters.is_none()
+                            && b_row.abs_diff(4) + b_col.abs_diff(4) <= 6
                             && next.coop_single_team_round_active()
                             && next.damage_f3_boss(1, Instant::now())
                         {
@@ -8323,11 +8360,11 @@ mod tests {
         );
         assert_eq!(
             f3_spawn_pos_and_boss_hp(Some((774, b"MonWarsBBR"))),
-            ((6, 6), Some(5))
+            ((6, 6), Some(crate::room::WARS_HP))
         );
         assert_eq!(
             f3_spawn_pos_and_boss_hp(Some((501, b"MonGolem01"))),
-            ((4, 4), Some(2))
+            ((4, 4), None)
         );
         assert_eq!(
             f3_spawn_selector_and_key(Some((910, b"PopcadeB01"))),
@@ -8681,6 +8718,57 @@ mod tests {
         guest.packet(99, &loading).unwrap();
         while host.inbox.try_recv().is_ok() {}
         while guest.inbox.try_recv().is_ok() {}
+
+        // A live map accepts only the host's observed hit form. Exhausting
+        // the diagnostic budget must not discard non-lethal hits.
+        let hit = |id, state| {
+            wire::f3_pve::MonStateReport129 {
+                stage: 0,
+                object_id: id,
+                state_a: state,
+                state_b: 0,
+                tail: 0,
+                tile_x: 7,
+                tile_y: 5,
+                owner_slot: 0,
+            }
+            .encode()
+            .unwrap()
+        };
+        let original = shared.lock().unwrap().model.clone();
+        {
+            let mut r = shared.lock().unwrap();
+            let delegates = map_monsters(&mut r.model, Some((774, b"MonWarsBBR")), 0)
+                .unwrap()
+                .unwrap();
+            assert_eq!(delegates.len(), 1);
+            let key = r.model.members[&1].key;
+            r.model.observe_f3_spawn_frame(key, 4096).unwrap();
+        }
+        guest.packet(129, &hit(0, 1)).unwrap();
+        host.packet(129, &hit(1, 1)).unwrap();
+        host.packet(129, &hit(0, 0)).unwrap();
+        for hp in (1..10).rev() {
+            host.packet(129, &hit(0, 1)).unwrap();
+            assert_eq!(shared.lock().unwrap().model.f3_boss_hp(), Some(hp));
+        }
+        {
+            use crate::four_results::{Outcome, outcome};
+            let mut r = shared.lock().unwrap();
+            let start = r.model.armed_at.unwrap();
+            let deadline = start + Duration::from_secs(121);
+            let before = deadline - Duration::from_millis(1);
+            assert_eq!(outcome(&r.model, before), None);
+            assert!(!r.model.monster_hit(0, deadline));
+            assert_eq!(outcome(&r.model, deadline), Some(Outcome::AllDead));
+            assert!(r.model.monster_hit(0, before));
+            assert_eq!(outcome(&r.model, deadline), None);
+            assert_eq!(
+                outcome(&r.model, deadline + Duration::from_secs(2)),
+                Some(Outcome::CoopVictory)
+            );
+            r.model = original;
+        }
 
         shared.lock().unwrap().model.set_f3_boss_hp(Some(6));
         let dmg130 = wire::f3_pve::MonDamageReport130::new(0, 0, 4, 0)

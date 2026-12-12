@@ -296,11 +296,14 @@ class Client:
             self.screen("lobby", 15)
             self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")
 
-    def create(self, early=False):
+    def create(self, early=False, *, coop=False):
         self.screen("lobby")
         self.click(288, 89)
         self.screen("choose")
         start = self.batch.mark(self.name, "create")
+        if coop:
+            self.click(483, 266)
+            time.sleep(0.4)
         self.click(342, 479)
         self.screen("room")
         self.batch.event(start, "native_tls_room_request", 585)
@@ -308,6 +311,29 @@ class Client:
             self.batch.event(start, "native_tls_room_setup_written")
         self.state = advance(self.state, "create")
         return start
+
+    def hold(self, key, seconds):
+        self.xdo("keydown", key)
+        try:
+            time.sleep(seconds)
+        finally:
+            self.xdo("keyup", key)
+
+    def solo_start(self):
+        self.screen("room")
+        start = self.batch.mark(self.name, "solo_start")
+        self.click(608, 520)
+        self.batch.event(start, "native_tls_room_s2c", 196, 24)
+        self.screen("match", 15)
+        self.state = advance(self.state, "solo_start")
+        time.sleep(3)
+
+    def quit_match(self):
+        start = self.batch.mark(self.name, "quit_match")
+        self.click(715, 580)
+        self.screen("lobby", 15)
+        self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")
+        self.state = advance(self.state, "quit_match")
 
     def team(self):
         self.screen("room")
@@ -370,11 +396,7 @@ class Client:
         self.state = advance(self.state, "play")
         actor = host if trap_host else self
         actor.batch.mark(actor.name, "trap")
-        actor.xdo("keydown", "space")
-        try:
-            time.sleep(0.16)
-        finally:
-            actor.xdo("keyup", "space")
+        actor.hold("space", 0.16)
         return start
 
     def result(self, host, start, *, winner, levels):

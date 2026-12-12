@@ -80,6 +80,8 @@ GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|create leave|Compare item 1600040 in room from both clients
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI
+BOMB-HOLD|P0|C|create map ready play result return_room leave|Hold space at boss spawn then move and replant; compare 118/159 and lingering bombs on both views
+GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
 PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss
 PVE-HERO|P1|C|create map ready play result return_room leave|CAhero01 has actual RPG objective and targets
@@ -105,6 +107,8 @@ RUST = {
     "GEAR-RENT": "timed_items_extend_from_now",
     "GEAR-OWNER": "equip_requires_owned_active_item",
     "RC2-GUEST": "full_game_login_denial_keeps_stream_open",
+    "GOLEM-MISS": "golem_objective_counts_each_required_enemy_once",
+    "GE-BUG-008": "coop_boss_kill_130_emits_remove205",
     "PVE-BOSS": "boss_phase_and_bomb_thresholds_are_deterministic",
     "PVE-MOBS": "stage_clear_advances_with_visible_roster",
     "GEAR-RENT-PEER": "lookup_peer_profile_projects_stats_guild",

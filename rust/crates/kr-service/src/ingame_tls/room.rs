@@ -1036,6 +1036,16 @@ impl State {
                 "y": click.y,
             }));
         }
+        if opcode == 129
+            && let Ok(hit) = kr_wire::kr00967::f3_pve::MonStateReport129::decode(body)
+        {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_coop_hit",
+                "object": hit.object_id, "stage": hit.stage,
+                "a": hit.state_a, "b": hit.state_b,
+                "x": hit.tile_x, "y": hit.tile_y,
+            }));
+        }
         if matches!(opcode, 127 | 182 | 236) && !body.is_empty() {
             let subtype = kr_wire::read_uint(&body[..1], kr_wire::Width::U8)
                 .ok()

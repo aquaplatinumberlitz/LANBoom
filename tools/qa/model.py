@@ -22,6 +22,8 @@ EDGES = {
     "close_bag": ("bag", "lobby"),
     "close_profile": ("profile", "lobby"),
     "create": ("lobby", "room"),
+    "solo_start": ("room", "match"),
+    "quit_match": ("match", "lobby"),
     "join": ("lobby", "room"),
     "team": ("room", "room"),
     "map": ("room", "room"),
@@ -107,6 +109,19 @@ def audit(events, opcodes=(), stream=None):
             and stream is not None
         ):
             raise AssertionError(f"ignored request {event['opcode']}")
+
+
+def check_golem_misses(events):
+    """Replay just the action window, excluding room setup and quit."""
+    audit(events)
+    requests = [e["opcode"] for e in events if e["event"] == "native_tls_room_request"]
+    replies = [e["opcode"] for e in events if e["event"] == "native_tls_room_s2c"]
+    if requests.count(118) != 2 or replies.count(159) != 2:
+        raise AssertionError("expected two accepted placements")
+    if {129, 130} & set(requests):
+        raise FileNotFoundError("monster crossed blast path; no clean pair of misses")
+    if {205, 600, 175, 180} & set(replies):
+        raise AssertionError("missed bombs removed an object or ended the stage")
 
 
 def team_window(events):
