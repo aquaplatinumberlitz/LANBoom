@@ -3058,6 +3058,126 @@ fn wrap_ssi1(inner: &[u8]) -> Vec<u8> {
 }
 
 #[test]
+fn diy_bomb_requires_ownership_and_preserves_other_slots() {
+    use kr_wire::kr00967::inventory::Inventory224;
+
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let mut store = Store::open(&temp.db()).unwrap();
+    let admin = Admin {
+        actor: "test",
+        reason: "unlock all bag",
+    };
+    store.begin_instance(&admin, 100).unwrap();
+    let player = store
+        .create_account(&admin, "AlphaOne", "DBUserA", PASSWORD, 100)
+        .unwrap();
+    drop(store);
+
+    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 1, 0, 0, 0])).unwrap();
+    let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
+    use kr_wire::kr00967::f4_shop_mypage::{BombChange, SysItemCatalogRecord};
+    for (key, id) in [(12346, 153198), (12347, 153199)] {
+        cat.item_ids_by_key.insert(key, id);
+        cat.sys_items_by_id.insert(
+            id,
+            SysItemCatalogRecord {
+                item_id: id,
+                item_type: 14,
+                icon: b"Item/Bomb".to_vec(),
+                field_56: 0,
+                field_68: 0,
+                field_80: 1 + id % 60,
+                name: vec![],
+                rarity_grade: 0,
+                field_128: 0,
+                field_140: 0,
+            },
+        );
+    }
+    cat.item_ids_by_key.insert(12345, 76_000);
+
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let service = worker.service();
+        let mut state = resources(worker.client());
+        let res = Arc::get_mut(&mut state).unwrap();
+        res.account_service = Some(service.clone());
+        res.shop_ssi1_catalog = Some(Arc::new(cat));
+        res.allow_f4_shop_521_746 = true;
+        res.unlock_all_state
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let id = player.player_id;
+        let a = BombChange {
+            local: 0,
+            slot: 0,
+            item: 153198,
+            equip: true,
+        };
+        let b = BombChange {
+            slot: 1,
+            item: 153199,
+            ..a
+        };
+        assert!(!persist_bomb_change(id, res, a).await);
+        assert!(service.inventory_list(id).await.unwrap().is_empty());
+        for key in [12345, 12346, 12347] {
+            service
+                .purchase_native_lucci_item(id, key, 0, &format!("buy-{key}"))
+                .await
+                .unwrap();
+        }
+        for invalid in [
+            BombChange { slot: 2, ..a },
+            BombChange { local: 1, ..a },
+            BombChange { item: 76000, ..a },
+        ] {
+            assert!(!persist_bomb_change(id, res, invalid).await);
+        }
+        assert!(persist_bomb_change(id, res, a).await);
+        assert!(!persist_bomb_change(id, res, BombChange { slot: 1, ..a }).await);
+        assert!(persist_bomb_change(id, res, b).await);
+        let bag = build_f4_inventory_224_payload(id, res)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(bag.bombs, [a.item, b.item]);
+        let group = &Inventory224::decode(&bag.payload).unwrap().groups[0];
+        assert_eq!(group.items.len(), 3);
+        assert!(
+            group
+                .items
+                .iter()
+                .all(|item| item.b == if item.a == 76000 { 255 } else { 249 })
+        );
+        assert!(
+            !persist_bomb_change(
+                id,
+                res,
+                BombChange {
+                    slot: 1,
+                    equip: false,
+                    ..a
+                }
+            )
+            .await
+        );
+        assert!(persist_bomb_change(id, res, BombChange { equip: false, ..a }).await);
+        assert_eq!(
+            build_f4_inventory_224_payload(id, res)
+                .await
+                .unwrap()
+                .unwrap()
+                .bombs,
+            [0, b.item]
+        );
+        worker.shutdown().await.unwrap();
+    });
+}
+
+#[test]
 fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
     use kr_wire::kr00967::inventory::Inventory224;
 
@@ -3092,7 +3212,9 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
         for (unlocked, expected) in [(true, 0), (true, 1), (false, 1), (true, 1)] {
             res.unlock_all_state
                 .store(unlocked, std::sync::atomic::Ordering::SeqCst);
-            let (payload, emitted) = build_f4_inventory_224_payload(player.player_id, res)
+            let BagSnapshot {
+                payload, emitted, ..
+            } = build_f4_inventory_224_payload(player.player_id, res)
                 .await
                 .unwrap()
                 .unwrap();

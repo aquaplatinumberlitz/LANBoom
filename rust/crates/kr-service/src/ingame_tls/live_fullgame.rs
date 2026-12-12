@@ -1764,7 +1764,7 @@ impl ConnectionLive {
                     &mut square_sys_item_51_sent,
                 )
                 .await?;
-                if let Some((inv224, _)) =
+                if let Some(bag) =
                     super::build_f4_inventory_224_payload(player_id, resources).await?
                 {
                     square_write(
@@ -1774,7 +1774,7 @@ impl ConnectionLive {
                         &C4Delivery::square(
                             player_id,
                             wire::inventory::Inventory224::OPCODE,
-                            inv224,
+                            bag.payload,
                         ),
                     )
                     .await?;
@@ -1983,7 +1983,7 @@ impl ConnectionLive {
                             )
                             .await?;
                             emit_square_profile_23(&owner, send, &mut outgoing, resources).await?;
-                            if let Some((inv224, _)) =
+                            if let Some(bag) =
                                 super::build_f4_inventory_224_payload(player_id, resources).await?
                             {
                                 square_write(
@@ -1993,7 +1993,7 @@ impl ConnectionLive {
                                     &C4Delivery::square(
                                         player_id,
                                         wire::inventory::Inventory224::OPCODE,
-                                        inv224,
+                                        bag.payload,
                                     ),
                                 )
                                 .await?;

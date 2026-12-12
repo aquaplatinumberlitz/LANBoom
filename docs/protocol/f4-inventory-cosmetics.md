@@ -91,6 +91,26 @@ phát kết quả sau khi nhận thành công và có thể dùng biên nhận �
 không đọc hay trừ túi và không ghi biên nhận. Luật trận vẫn quản lý giới hạn dùng và replay của O1. Chưa nối
 API này vào đường xử lý gói KR; các yêu cầu về quyền phiên và luật trận thuộc phần nối đó.
 
+### Đăng ký boom nước (DIYBomb, CP408)
+
+KR 00967: hai dòng chữ vĩnh viễn trong hộp đăng ký không chứng minh có ô trống.
+Khi nhấp đúp, `0x9E40B0 → 0x117DBF0` tìm ô được mở và chưa có vật phẩm.
+
+* Gửi `S→C 224` trước. Trong nhóm 0, trường `b` bằng 255 cho món trong túi và
+  249 cho **từng** mẫu đang gắn. `0x117E750` phân loại theo trường này; lúc tháo,
+  `0x11862A0` tìm theo ID và 249 để trả món về túi ngay.
+* `S→C 654` qua `0xD6B4DC → 0xD8AC30 → 0x11D2D40` đọc trạng thái u32 (0)
+  và CMemoryStream. `0x518660` đọc u32 chỉ số người chơi, u32 số ô, rồi mỗi ô
+  gồm u32 chỉ số, u32 ID hệ thống (0 nếu trống), u8 bật và 16 byte thời gian.
+  LANBoom gửi sáu ô, mở hai ô đầu, để trống thời gian. Đây là lựa chọn của server mô phỏng.
+* `C→S 666` qua `0x117DD50 → 0x1187140` ghi u32 (0) và CMemoryStream
+  chứa ba u32 (người chơi, ô, ID hệ thống) và u8 gắn (1) hoặc tháo (0).
+  Khác hướng với `S→C 666` của bản đồ tự tạo. Chỉ ghi cho món loại 14 đang sở hữu.
+  Khi đóng trang, `C→S 512` báo 249 chung, không cho biết thứ tự hai ô.
+
+Đã kiểm 1P tại sảnh S1, client VI trên Wine. Không suy ra quy tắc cho thuê ô,
+thứ tự của server KR, đồng bộ giữa hai client hoặc độ chính xác toàn bộ hình trong Shop.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc
