@@ -157,6 +157,59 @@ fn spawn_choices(c: &mut Case, counts: &[usize]) {
 }
 
 #[test]
+fn early_team_waits_for_setup_and_broadcasts_only_the_last_valid_choice() {
+    let mut c = case(2);
+    let host = c.keys[0];
+    {
+        let mut r = c.shared.lock().unwrap();
+        r.model.phase = Phase::Idle;
+        r.rules.player_choices = true;
+        r.rules.c2_c3.utilities = true;
+        r.model.members.get_mut(&host.identity).unwrap().setup = false;
+        r.model.members.get_mut(&c.keys[1].identity).unwrap().ready = true;
+        for key in &c.keys {
+            let mut template = vec![0; 204];
+            template[1..5].copy_from_slice(&encoded(&[(u64::from(key.identity), Width::U32)]));
+            template[12..16].copy_from_slice(&encoded(&[(0, Width::U32)]));
+            r.players.insert(key.identity, packet(106, template));
+        }
+    }
+    let choose = |team| c.sessions[0].packet(97, &encoded(&[(team, Width::U8)]));
+    assert!(choose(1).is_err()); // no 585 yet
+    c.shared.lock().unwrap().requested.insert(host);
+    choose(1).unwrap();
+    choose(5).unwrap();
+    assert!(choose(0x15).is_err()); // wrong local slot
+    assert!(c.sessions[0].packet(97, &[]).is_err());
+    {
+        let r = c.shared.lock().unwrap();
+        assert!(!r.model.members[&host.identity].setup);
+        assert_eq!(r.model.members[&host.identity].team, 0);
+        assert!(r.model.members[&c.keys[1].identity].ready);
+    }
+    assert!(c.sessions.iter_mut().all(|s| s.inbox.try_recv().is_err()));
+    let mut setup = Runtime::member_batch(host, None, 0, vec![]);
+    setup.setup = Some(host);
+    c.sessions[0].finish(&setup).unwrap();
+    c.sessions[0].finish(&setup).unwrap();
+    for session in &mut c.sessions {
+        let update = session.inbox.try_recv().unwrap();
+        assert_eq!(update.subject, Some(host));
+        assert_eq!(update.packets.len(), 2);
+        assert!(update.packets.iter().all(|(_, reply)| reply.opcode == 110));
+        assert!(session.inbox.try_recv().is_err());
+    }
+    let r = c.shared.lock().unwrap();
+    assert_eq!(r.model.members[&host.identity].team, 5);
+    assert!(
+        r.model
+            .members
+            .values()
+            .all(|m| m.setup && !m.ready && m.pending_team.is_none())
+    );
+}
+
+#[test]
 fn unsupported_character_restores_current_slot_without_ready_or_membership_mutation() {
     let mut c = case(2);
     {

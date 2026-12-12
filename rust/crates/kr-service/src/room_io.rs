@@ -2330,6 +2330,34 @@ impl Runtime {
         }
         Ok(effects)
     }
+    fn choice_effects(
+        &self,
+        next: &Room,
+        key: Membership,
+        effects: &mut Vec<(u32, Batch)>,
+    ) -> io::Result<()> {
+        // Reserve all recipient queues before publishing any choice or
+        // Ready clear. Each batch carries the current subject fence.
+        for peer in
+            Runtime::transport_representatives(next.members.values().filter(|peer| peer.setup))
+        {
+            let slots = next
+                .members
+                .values()
+                .filter(|subject| subject.setup)
+                .map(|subject| {
+                    Ok((
+                        format!("choice110-{}", subject.slot),
+                        self.slot(subject, next.host)?,
+                    ))
+                })
+                .collect::<io::Result<Vec<_>>>()?;
+            let mut batch = Runtime::member_batch(peer.key, None, 0, slots);
+            batch.subject = Some(key);
+            effects.push((peer.key.identity, batch));
+        }
+        Ok(())
+    }
     fn waiting_effects(&self, next: &Room, label: &str, reply: Reply) -> Vec<(u32, Batch)> {
         Self::transport_representatives(
             next.members
@@ -3882,23 +3910,30 @@ impl Session {
 
         if let Some(key) = batch.setup {
             let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
-            if let Some(partner) = batch.setup_partner {
-                let mut next = r.model.clone();
-                if !(r.rules.c2_c3.utilities
-                    && next.members.get(&key.identity).is_some_and(|m| m.setup))
+            let mut next = r.model.clone();
+            let mut changed = None;
+            for member in [Some(key), batch.setup_partner].into_iter().flatten() {
+                if r.rules.c2_c3.utilities
+                    && next.current(member)
+                    && next.members[&member.identity].setup
                 {
-                    next.setup(key)?;
+                    continue;
                 }
-                if !(r.rules.c2_c3.utilities
-                    && next.members.get(&partner.identity).is_some_and(|m| m.setup))
+                if next
+                    .members
+                    .get(&member.identity)
+                    .is_some_and(|m| m.pending_team.is_some())
                 {
-                    next.setup(partner)?;
+                    changed = Some(member);
                 }
+                next.setup(member)?;
+            }
+            if let Some(subject) = changed {
+                let mut effects = Vec::new();
+                r.choice_effects(&next, subject, &mut effects)?;
+                r.publish(next, effects)?;
+            } else {
                 r.model = next;
-            } else if !(r.rules.c2_c3.utilities
-                && r.model.members.get(&key.identity).is_some_and(|m| m.setup))
-            {
-                r.model.setup(key)?;
             }
         }
         Ok(())
@@ -5678,6 +5713,22 @@ impl Session {
                     };
                     (None, Some(team))
                 };
+                // Room controls can be clickable before the final setup write.
+                // Keep just the last validated team on this membership, without
+                // allowing early Ready or overriding an in-flight 110.
+                if let Some(team) = team
+                    && r.rules.c2_c3.utilities
+                    && next.phase == Phase::Idle
+                    && !member.setup
+                    && r.requested.contains(&member.key)
+                {
+                    r.model
+                        .members
+                        .get_mut(&member.key.identity)
+                        .expect("current member")
+                        .pending_team = Some(team);
+                    return Ok(Observation::default());
+                }
                 if let Some(key) = character
                     && Self::is_class_c_auto_reset(&r.rules, &next.phase, &member, key)
                 {
@@ -5712,26 +5763,7 @@ impl Session {
                             catalog.get(character)?;
                         }
                         next.choose(member.key, character, team)?;
-                        // Reserve all recipient queues before publishing any choice or
-                        // Ready clear. Each batch carries the current subject fence.
-                        for peer in Runtime::transport_representatives(
-                            next.members.values().filter(|peer| peer.setup),
-                        ) {
-                            let slots = next
-                                .members
-                                .values()
-                                .filter(|subject| subject.setup)
-                                .map(|subject| {
-                                    Ok((
-                                        format!("choice110-{}", subject.slot),
-                                        r.slot(subject, next.host)?,
-                                    ))
-                                })
-                                .collect::<io::Result<Vec<_>>>()?;
-                            let mut batch = Runtime::member_batch(peer.key, None, 0, slots);
-                            batch.subject = Some(member.key);
-                            effects.push((peer.key.identity, batch));
-                        }
+                        r.choice_effects(&next, member.key, &mut effects)?;
                     }
                 }
             }

@@ -1493,3 +1493,20 @@ Policy không áp lên login hoặc lobby không có room. Semantics gốc vẫn
 đúng schema, rồi client tiếp tục hai kết quả/reset với terrain/item/stat đã đo. Capture, native getters/readers/flags
 xác minh continuation riêng; log server không là oracle. Lượt167/52, unknown59 và bộ lọc quá hẹp chỉ nhận101 đều giữ nguyên raw/failure; không relabel thành acceptance.
 M8 còn long-session budget, load và Internet của transport mới; không suy mọi diagnostic hoặc full game đã đạt.
+
+### Chọn đội khi phòng đang tải — CP415
+
+**KR 00967 VI P535, Wine S1, hai máy 1P** ([CP415](../evidence/checkpoints/records/CP415.json)).
+Nút chọn đội đã dùng được trước khi ghi xong dữ liệu phòng. Ở R61, sau C→S 585, 96 và 266,
+chủ phòng bấm xanh. Server từ chối C→S 97 vì thành viên chưa hoàn tất setup rồi đóng luồng.
+Client báo lỗi 10. Đây là một nguyên nhân riêng, không suy ra từ mã lỗi rằng mất heartbeat.
+
+**Chính sách LANBoom:** với utilities và chọn đội đã bật, trong phòng chờ chỉ giữ màu hợp lệ
+cuối cùng của đúng lượt thành viên đã yêu cầu 585. Không cho Ready sớm. Hoàn tất setup
+áp màu qua cùng luật chọn đội, xóa Ready và gửi lại 110 cho các máy đã sẵn sàng nhận dữ liệu.
+Nếu 104 hoàn tất setup trước, không áp lại lựa chọn khi lô ghi đến muộn.
+
+R62 ghi một yêu cầu 97 khi bấm vàng rồi xanh cách 150 ms, cả hai máy thấy vàng. Sau PvP,
+khách vào lại chọn xanh sớm và chủ phòng thấy đúng. R63 trên gói Linux bấm xanh một lần:
+97 ngay trước setup, hai máy thấy xanh, chơi Forest07, trở về phòng rồi ra sảnh.
+Nhiều yêu cầu liên tiếp được kiểm ở Rust. Chưa kiểm 2P, chọn nhân vật sớm hoặc Windows.
