@@ -93,9 +93,9 @@ unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --serve
 ## Xóa vật phẩm và kiểm lại sau đăng nhập
 
 Với S1 thường, dùng `local/runs/qa-fixtures/rc5-cycle-base.json` trên máy thử.
-Chọn `--case RC3-18 --case RC3-13b --case RC3-19b` để mua, gắn/tháo, hủy xóa,
+Chọn `--case RC3-18 --case BOOM-EQUIP --case RC3-13b --case RC3-19b` để mua, gắn/tháo, hủy xóa,
 xóa, đăng nhập lại rồi tặng món khác cho B đang offline. Chọn riêng RC3-13b
-thì runner mua trước nếu chưa có. Cần đúng một boom vĩnh viễn 1602075 ở ô đầu,
+thì runner mua trước nếu chưa có. Cần đúng một boom vĩnh viễn 1602075 trên trang đầu,
 ảnh `delete_menu`, `delete_prompt`, `delete_password`, `empty_boom` và `exit`.
 
 Đối chiếu túi và toàn bộ số dư trước/sau hủy. Yêu cầu đúng một biên nhận 508 cho
@@ -163,4 +163,11 @@ Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quy
   quay lại phải Ready từ đầu, chủ mới ở ghế 1.
 - READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
   phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
-  kiểm riêng luồng trận. Với Start, làm tương tự và kiểm 104.
+  kiểm riêng luồng trận. Với Start, kiểm 104. Trước mỗi lần bấm lặp, kiểm vị trí
+  con trỏ từ X11, không yêu cầu xdotool di chuyển kể cả đến cùng điểm.
+
+CP429: dùng `ui43-qa1143-room.json` và `ui43-qa1140-cycle-base.json`.
+Chỉ thao tác nếu khớp đúng một hình trên trang 4×2. Kiểm DB toàn bộ ví,
+túi, trang bị và hồ sơ sau giao dịch. Gắn/tháo cần ca BOOM-EQUIP riêng
+sau mua, trước xóa. Với RC3, ảnh hộp quà không phân biệt các món,
+phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP429.

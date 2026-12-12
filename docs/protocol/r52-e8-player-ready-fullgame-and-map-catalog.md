@@ -124,3 +124,41 @@ mã 10, companion kết thúc bình thường. Thử lại → Chơi → đăng 
 tài khoản → Shop thành công, không khởi động lại S1. Đối chứng dừng S1
 từ GUI cho `tls_close reason=timeout`, kết thúc mã 1. Không quy mọi
 lỗi 10 cho heartbeat hoặc cho thao tác thu nhỏ.
+
+## CP429 · Bấm lại sau trận, mua và gắn boom
+
+Wine 10, KR 00967 VI. [#1143](https://github.com/aquaplatinumberlitz/LANBoom/issues/1143)
+trên S1 `7496036381d1`. Trong `qa1143-stock` (LANBoom `4e2e38578894`), khách
+giữ nguyên chuột từ ván 1, bấm Ready sau khi về phòng nhưng thiếu 95.
+Cửa sổ game nay cập nhật vị trí trỏ tại đúng tọa độ cũ trước lần nhấn trái
+lặp lại. Không phát thêm lần bấm hoặc thay đổi tọa độ con trỏ.
+
+`qa1143-fixed` (LANBoom `dd75a2caf9bf`): hai màn hình đứng chuột trên
+Ready và Start, có đủ hai yêu cầu 95, bốn phản hồi 110 và hai yêu cầu
+104 qua hai ván, đủ bảng thưởng và trở về sảnh. Đếm 104 theo sự kiện
+yêu cầu phòng, không tính log thống kê nhân vật cùng mã. Hai lượt dựng
+VI/EN/KO khớp nhau; chỉ VI đã chơi trong đợt này.
+
+Lô `qa1143-slots` kiểm bấm đúp: mua 1602075, nhận một món, trừ 9.900 Xu,
+đăng ký và tháo 153198, DB về đúng trạng thái sau mua. Hủy không xóa,
+xác nhận xóa đúng một lần và vào lại túi trống ô đó. Quà 1602076 đến
+người nhận offline khi đăng nhập mới. Hai tài khoản thử cục bộ.
+
+Đối chứng RC3/4 dùng cùng bản sao DB ban đầu. Bộ nhận ảnh đầu tiên
+đòi boom ở ô 1 nên báo sai. RC4 ở ô 3: `qa1145-rc4slots` mua được,
+đăng ký báo hết ô trống dù hiện hai ô không giới hạn, vẫn xóa được.
+`qa1145-rc4` tặng được. RC3 ở ô 5, biểu tượng hộp quà giống ô 3 và 4,
+tooltip phân biệt đồng phục, nón và boom. `qa1145-scan` kiểm cả năm
+trang đầu, vào lại rồi tặng theo tên trong hộp mua. Đúng hai lần trừ
+9.900 cho hai giao dịch, một quà trong DB và một boom theo tooltip
+máy nhận. Không suy PASS cho sprite RC3.
+
+Trong `qa1145-delete`, khớp tên qua tooltip và kiểm ô 5. Sau hủy,
+xác nhận xóa với mật khẩu: server bỏ qua 508, ô vẫn có món. So ảnh sau
+giao dịch và DB: RC4 đổi các slot trang bị ngoài ý muốn trong hành trình
+mua và tặng (chưa cô lập thời điểm). Phát lại phép kiểm mới với snapshot
+bắt cả hai lần đổi, không báo trên `qa1143-slots`.
+
+`qa1143-life`: mời S1, Guest sang Account, Back, đăng nhập lại, thử lỗi
+10 và dừng server, tray SNI/X11 qua Fluxbox đạt. Khi ẩn 20 giây có
+80 nhịp, cách nhau tối đa 358 ms, vào Shop thành công.
