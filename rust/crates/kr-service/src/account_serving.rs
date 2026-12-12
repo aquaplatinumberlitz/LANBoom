@@ -1059,6 +1059,19 @@ impl LoadedShopSsi1Catalog {
             .is_some_and(|r| matches!(r.item_type, 4 | 5 | 6 | 10 | 12 | 18 | 19 | 28 | 29))
     }
 
+    /// Fanfare uses the 106 prefix, not a Slot backdrop. Match the native
+    /// subslot and icon; field_56 alone can be zero for an unknown icon.
+    pub(crate) fn room_fanfare(&self, equipped: &[crate::accounts::EquippedItem]) -> Option<u16> {
+        let eq = equipped.iter().find(|eq| eq.slot == "kr-slot-t4-216")?;
+        let rec = self.sys_items_by_id.get(&self.native_sys_id(&eq.sku_id)?)?;
+        let index = rec.icon.strip_prefix(b"Item/Fanfare")?;
+        if rec.item_type != 4 || index.len() != 3 || !index.iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        let id = std::str::from_utf8(index).ok()?.parse::<u16>().ok()?;
+        (id < 999 && u32::from(id) == rec.field_56).then_some(id)
+    }
+
     pub(crate) fn project_equipped_accessories<'a>(
         &self,
         skus: impl IntoIterator<Item = &'a str>,

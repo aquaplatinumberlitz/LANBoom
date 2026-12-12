@@ -202,6 +202,19 @@ không đổi. Đã kiểm trên Wine VI với hai client, kể cả tháo rồi
 và chơi PvP Forest07. Chưa xác định thời điểm giải phóng ảnh trong
 client hay hiệu ứng của Huy hiệu trên máy khác.
 
+### Kèn khi khách vào phòng (CP414)
+
+KR 00967: trong payload S→C 106, byte ở vị trí 5 bật mã hiệu ứng
+u32 ở vị trí 8 (tính từ 0). Khi cờ tắt, `0xAE3360` đặt trường
+`+0x24` thành −1. `0xD627F0 → 0xD65770 → 0xCCD140` chuyển mã đến
+ô người chơi. `0xCCD190 → 0xCCA0F0 → 0xB70070` dùng mã để nạp Kèn.
+Mã 0 hợp lệ, khác với tắt. Không dùng lớp nền của ô để thay thế.
+
+S1 lấy món còn hạn đang đeo ở ô 216, loại 4, đối chiếu số ở cuối
+`Item/FanfareNNN` với trường 56 của SysItem. Chủ phòng thấy tia đỏ
+vàng khi khách vào với Kèn 2 (1600276 hoặc 1600420), không còn khi
+tháo hoặc hết hạn. Chưa kiểm âm thanh hay các biến thể khác.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc
