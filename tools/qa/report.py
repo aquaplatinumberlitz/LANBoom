@@ -178,6 +178,9 @@ class Report:
                 if sku == 1602075:
                     passed("equipment", "boom", row)
                     table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
+            if row["recipe"] == "golem-miss" and "MonGolem01" in table["maps"]:
+                passed("maps", "MonGolem01", row, ("behavior",))
+                table["maps"]["MonGolem01"]["scope"] = "solo: two missed bombs, quit to lobby only"
             if row["recipe"] == "map":
                 passed("maps", "Forest12", row, ("display",))
             if row["recipe"] in {"early", "pvp"}:

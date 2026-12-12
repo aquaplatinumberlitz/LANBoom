@@ -11,6 +11,17 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io,
 };
+// KR 00967 FxMap MonGolem01: object order is significant. The first four
+// minigolems have noInfluenceGameEnd; each of the other 18 has one HP.
+pub(crate) const GOLEM_COUNT: u16 = 22;
+pub(crate) const WARS_HP: u8 = 10;
+
+#[derive(Clone, Debug)]
+pub(crate) enum MonsterObjective {
+    Golems { defeated: u32 },
+    Wars,
+}
+
 /// Backend/session player identity. Slot indexes are allocated separately.
 pub type PlayerId = u32;
 
@@ -220,6 +231,7 @@ pub struct Room {
     f3_observed_frames: usize,
     f3_spawn_payload_bytes: usize,
     f3_boss_hp: Option<u8>,
+    pub(crate) monsters: Option<MonsterObjective>,
     pub(crate) coop_victory: Option<std::time::Instant>,
     enable_f2_special_mode_authority: bool,
     f2_special: Option<f2_special::F2SpecialRound>,
@@ -262,6 +274,7 @@ impl Default for Room {
             f3_observed_frames: 0,
             f3_spawn_payload_bytes: 0,
             f3_boss_hp: None,
+            monsters: None,
             coop_victory: None,
             enable_f2_special_mode_authority: false,
             f2_special: None,
@@ -511,8 +524,46 @@ impl Room {
 
     /// Initialize opt-in co-op boss HP and clear any previous victory timestamp.
     pub(crate) fn set_f3_boss_hp(&mut self, hp: Option<u8>) {
+        self.monsters = None;
         self.f3_boss_hp = hp;
         self.coop_victory = None;
+    }
+
+    // The current client shows 02:00 from Play196 (queued 1s after arm)
+    // on both maps, even though MonWarsBBR's asset specifies 300s.
+    pub(crate) fn monster_timeout(&self, now: std::time::Instant) -> bool {
+        self.monsters.is_some()
+            && self.armed_at.is_some_and(|start| {
+                now.saturating_duration_since(start) >= std::time::Duration::from_secs(121)
+            })
+    }
+
+    /// Return true only when this report removes an actual map object.
+    pub(crate) fn monster_hit(&mut self, id: u16, now: std::time::Instant) -> bool {
+        if !self.coop_single_team_round_active()
+            || !matches!(self.phase, Phase::Armed { .. })
+            || self.coop_victory.is_some()
+            || self.monster_timeout(now)
+            || self.members.values().all(|m| m.life.death.is_some())
+        {
+            return false;
+        }
+        match &mut self.monsters {
+            Some(MonsterObjective::Golems { defeated }) if id < GOLEM_COUNT => {
+                let bit = 1 << id;
+                if *defeated & bit != 0 {
+                    return false;
+                }
+                *defeated |= bit;
+                const REQUIRED: u32 = (1 << GOLEM_COUNT) - (1 << 4);
+                if *defeated & REQUIRED == REQUIRED {
+                    self.coop_victory = Some(now);
+                }
+                true
+            }
+            Some(MonsterObjective::Wars) if id == 0 => self.damage_f3_boss(1, now),
+            _ => false,
+        }
     }
 
     /// Returns the remaining opt-in co-op boss HP for tests and diagnostics.
@@ -1066,8 +1117,7 @@ impl Room {
         self.script_events = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;
-        self.f3_boss_hp = None;
-        self.coop_victory = None;
+        self.set_f3_boss_hp(None);
         self.participants = if self.player_round() {
             self.members
                 .values()
@@ -1272,8 +1322,7 @@ impl Room {
         };
         self.bombs.finish();
         self.pickups.finish();
-        self.f3_boss_hp = None;
-        self.coop_victory = None;
+        self.set_f3_boss_hp(None);
         if let Some(terrain) = &mut self.terrain {
             terrain.finish();
         }
@@ -1981,6 +2030,35 @@ mod coop_single_team_start_tests {
         room.setup(guest).unwrap();
         room.ready(guest).unwrap();
         (room, host, guest)
+    }
+
+    #[test]
+    fn golem_objective_counts_each_required_enemy_once_and_resets() {
+        let (mut room, host, guest) = player_room(true);
+        room.set_emit_f3_spawn_203_204(true);
+        let round = room.begin(host).unwrap();
+        room.ack(host, round).unwrap();
+        room.ack(guest, round).unwrap();
+        room.monsters = Some(MonsterObjective::Golems { defeated: 0 });
+        let now = Instant::now();
+        assert!(!room.monster_hit(22, now));
+        for id in (5..22).rev() {
+            assert!(room.monster_hit(id, now));
+            assert!(!room.monster_hit(id, now));
+        }
+        let mut with_bonus = room.clone();
+        for id in 0..4 {
+            assert!(with_bonus.monster_hit(id, now));
+        }
+        for r in [&mut with_bonus, &mut room] {
+            assert!(r.coop_victory.is_none());
+            assert!(r.monster_hit(4, now));
+            assert_eq!(r.coop_victory, Some(now));
+            assert!(!r.monster_hit(4, now));
+            r.reset_for_next_stage(round, 10);
+            assert!(r.coop_victory.is_none());
+            assert!(r.monsters.is_none());
+        }
     }
 
     #[test]

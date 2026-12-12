@@ -58,6 +58,9 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
         return (now.checked_duration_since(won_at)? >= Duration::from_secs(2))
             .then_some(Outcome::CoopVictory);
     }
+    if room.coop_single_team_round_active() && room.monster_timeout(now) {
+        return Some(Outcome::AllDead);
+    }
     let alive: BTreeSet<_> = room
         .members
         .values()
