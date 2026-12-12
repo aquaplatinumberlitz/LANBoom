@@ -277,6 +277,33 @@ Từ [f4-w8-ida-exp-175-f2.json](../evidence/content/f4-w8-ida-exp-175-f2.json) 
 - **Bảng điểm & rời phòng (`S->C 175`, `kr_runtime/confirmed`)**: `CookieA` nhận `S->C 175` (`b46217df…`) với slot 0 `(old_exp_permille=0, new_exp_permille=166, level_hud=2, level_dialog=2)` kèm `S->C 135` `3500` (`48d4a942…`), `CookieB` nhận `S->C 175` (`22da513b…`) với slot 1 `(0, 75, 1, 1)` kèm `S->C 135` `30` (`bcc5d290…`). Ảnh `r1-score-A.png` hiện trực tiếp hiệu ứng `LEVEL UP` ở bảng kết quả, và `s1-lobby-after-leave-A.png` ngay khi vừa rời phòng đã đổi HUD sang **`Lv.  2`** (`00.0%`, xác nhận đúng giới hạn tĩnh rằng `S->C 175` ghi `+0x58` chứ chưa ghi `+0x208`).
 - **Tái đăng nhập (`own291` phần nghìn EXP, `kr_runtime/confirmed`)**: Khi `CookieA` tái đăng nhập qua `companion-A2`, `own291` (`1eff6320…`) mang `level=2, exp_permille=166` (`500` EXP trong ngưỡng `[400, 1000)` → `100/600 = 166‰`), và ảnh `s2-relogin-lobby-A.png` hiển thị trực tiếp **`Lv.  2`** cùng thanh vàng **`16.6%`** (`230` frame TCP CRC-verified, `2073` UDP, `final_room_count: 0`, dọn `4,63 GB` scratch).
 
+### Thưởng trên bảng kết quả PvP — CP416
+
+KR 00967 VI P535, S1 thường, Forest07 ([CP416](../evidence/checkpoints/records/CP416.json)).
+R63 hiện 0 vàng dù hồ sơ đã tăng. Các trường tiến độ +43…+50 không thay cho khoản được cộng.
+Offset sau tính từ cờ active của hàng 131 byte ở CP023, không phải offset bộ nhớ sau parse.
+
+| Raw | Kiểu | Ảnh R67 ở máy thắng |
+|---|---|---|
+| +67 | u16 | Cột EXP chuyển từ thanh tiến độ sang +67 |
+| +69 | u32 | Cột Vàng+ hiện 69 |
+| +74 | u16 | Tổng EXP+ của mình hiện 7,4% |
+| +80 | u32 | Tổng Vàng+ của mình hiện 80 |
+
+**Kiểm trên client.** R67 đánh dấu nhiều trường, có cả biểu tượng thưởng phụ. R68 chỉ đổi
+bốn trường trên: thắng +100, 25,0% và 100 vàng; thua 7,5% và 30 vàng. Không bật thưởng phụ.
+R69 dùng quyết toán thật, đúng vàng nhưng thanh EXP đối thủ còn 0%. Kiểm cả trận thắng đưa
+EXP từ 300 lên 400, cấp 1 lên 2. R70 gói Linux qua hai trận, thấy thanh của đối phương,
+hai cột vàng 100/30 và phần cá nhân khớp với biên nhận. Không suy giá trị thưởng KR gốc từ cấu hình LANBoom.
+
+**Chính sách LANBoom.** Khi chiếu tiến độ, chỉ dùng biên nhận quyết toán đã ghi của đúng trận,
+ghép theo ô, không tính từ thay đổi ví. Tỷ lệ cá nhân bằng EXP kiếm được chia cho khoảng EXP
+của cấp lúc bắt đầu, lấy phần nghìn, tối đa 999, tại cấp tối đa hoặc Unlock All giữ 0.
+Giới hạn hiển thị EXP 65.535 và vàng 999.999, không đổi số đã ghi. Lần quyết toán mới giữ
+tạm EXP trước cộng để hiện thanh của đối thủ, không công bố tổng EXP, không hồi dựng tiến độ
+đối thủ từ hồ sơ hiện tại khi phát lại giao dịch. Chưa kiểm thưởng đặc biệt, mức sát trần,
+2P hay chế độ khác trên client.
+
 <a id="round-result"></a>
 ### Event trap/death và bảng kết quả — CP023
 

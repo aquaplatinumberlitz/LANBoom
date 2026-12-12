@@ -1127,6 +1127,10 @@ fn exp_permille_for_tracks_fractional_thresholds_and_caps_at_top_threshold() {
     assert_eq!(pol.exp_permille_for(0), 0);
     assert_eq!(pol.exp_permille_for(30), 75);
     assert_eq!(pol.exp_permille_for(399), 997);
+    assert_eq!(pol.earned_permille(300, 100), 250);
+    assert_eq!(pol.earned_permille(400, 30), 50);
+    assert_eq!(pol.earned_permille(1000, 30), 0);
+    assert_eq!(pol.earned_permille(399, u64::MAX), 999);
     assert_eq!(pol.exp_permille_for(400), 0);
     assert_eq!(pol.exp_permille_for(500), 166);
     assert_eq!(pol.exp_permille_for(999), 998);

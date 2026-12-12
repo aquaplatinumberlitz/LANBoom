@@ -932,7 +932,7 @@ fn persistence_jobs_are_bounded_cancel_queued_work_retry_committed_events_and_ke
         .await
         .unwrap();
         drop(pending);
-        let PersistenceResult::Match(first) = c
+        let PersistenceResult::Match(first, None) = c
             .try_persist(PersistenceJob::BeginMatch(begun.clone()))
             .unwrap()
             .wait()
@@ -972,7 +972,7 @@ fn persistence_jobs_are_bounded_cancel_queued_work_retry_committed_events_and_ke
             Err(Error::Backend(accounts::Error::Busy))
         ));
         lock.rollback().unwrap();
-        let PersistenceResult::Match(ended) = c
+        let PersistenceResult::Match(ended, None) = c
             .try_persist(PersistenceJob::FinishMatch(
                 begun.key.clone(),
                 finish.clone(),
@@ -985,7 +985,7 @@ fn persistence_jobs_are_bounded_cancel_queued_work_retry_committed_events_and_ke
             panic!("wrong persistence result")
         };
         assert_eq!(ended.id, first.id);
-        let PersistenceResult::Match(duplicate) = c
+        let PersistenceResult::Match(duplicate, None) = c
             .try_persist(PersistenceJob::FinishMatch(begun.key.clone(), finish))
             .unwrap()
             .wait()

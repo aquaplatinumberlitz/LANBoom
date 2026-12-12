@@ -113,6 +113,20 @@ impl EconomyPolicy {
         let permille = (gained * 1000) / u128::from(span);
         permille.min(999) as u32
     }
+    /// Personal result panel: fraction earned against the level at
+    /// match start. Subtracting two progress bars would wrap on level-up.
+    pub(crate) fn earned_permille(&self, before: u64, delta: u64) -> u16 {
+        let n = self.level_thresholds.partition_point(|&t| t <= before);
+        let Some(&next) = self.level_thresholds.get(n) else {
+            return 0;
+        };
+        if n == 0 {
+            return 0;
+        }
+        let span = next - self.level_thresholds[n - 1];
+        ((u128::from(delta) * 1000 / u128::from(span)).min(999)) as u16
+    }
+
     /// Next total EXP threshold after `exp`, or `exp + 1` at max level so client
     /// progress bars (`sub_1275370`) never divide by zero.
     pub fn next_level_exp_for(&self, exp: u64) -> u64 {
@@ -356,6 +370,10 @@ pub struct MatchRewardReceipt {
     pub replayed: bool,
     pub request_hash: Option<String>,
     pub players: Vec<PlayerReward>,
+    /// Transient snapshot for the score panel. Not part of an admin receipt
+    /// or replay: the current profile may have changed since settlement.
+    #[serde(skip)]
+    pub(crate) exp_before: std::collections::BTreeMap<u8, u64>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PurchaseReceipt {

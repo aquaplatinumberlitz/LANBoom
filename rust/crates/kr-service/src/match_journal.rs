@@ -33,14 +33,30 @@ pub(crate) fn utc() -> io::Result<i64> {
         .map_err(io::Error::other)
 }
 #[derive(Clone)]
+struct Commit {
+    id: i64,
+    round: i64,
+    rewards: Option<Arc<accounts::MatchRewardReceipt>>,
+}
+#[derive(Clone)]
 enum State {
     Pending,
-    Committed(i64),
+    Committed(Commit),
     Failed(String),
 }
 #[derive(Clone)]
 pub(crate) struct Ticket(watch::Receiver<State>);
 impl Ticket {
+    /// The exact finish transaction, never the latest balance or a prior round.
+    pub(crate) fn rewards(&self, round: u64) -> Option<Arc<accounts::MatchRewardReceipt>> {
+        match &*self.0.borrow() {
+            State::Committed(commit) if u64::try_from(commit.round).ok() == Some(round) => {
+                commit.rewards.clone()
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn ready(&self) -> io::Result<bool> {
         match &*self.0.borrow() {
             State::Pending => Ok(false),
@@ -148,7 +164,7 @@ impl Manager {
                     persist(&client, &command.event).await
                 };
                 match result {
-                    Ok(id) => {
+                    Ok(commit) => {
                         let key = command.event.key();
                         match command.event {
                             Event::Start(start) => {
@@ -158,7 +174,7 @@ impl Manager {
                                 open.remove(&key);
                             }
                         };
-                        command.status.send_replace(State::Committed(id));
+                        command.status.send_replace(State::Committed(commit));
                     }
                     Err(e) => {
                         health.store(true, Ordering::Release);
@@ -194,7 +210,7 @@ impl Manager {
         self.task.await.map_err(io::Error::other)?
     }
 }
-async fn persist(client: &Client, event: &Event) -> io::Result<i64> {
+async fn persist(client: &Client, event: &Event) -> io::Result<Commit> {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
     loop {
         let attempt = match client.try_persist(event.job()) {
@@ -202,7 +218,7 @@ async fn persist(client: &Client, event: &Event) -> io::Result<i64> {
             Err(e) => Err(e),
         };
         match attempt {
-            Ok(PersistenceResult::Match(record)) => {
+            Ok(PersistenceResult::Match(record, receipt)) => {
                 let correct = match event {
                     Event::Start(start) => record.start == *start && record.finish.is_none(),
                     Event::Finish(key, finish) => {
@@ -210,7 +226,18 @@ async fn persist(client: &Client, event: &Event) -> io::Result<i64> {
                     }
                 };
                 return if correct && record.reward_per_player == 0 {
-                    Ok(record.id)
+                    let rewards = match receipt {
+                        Some(r) if r.match_id != record.id => {
+                            return Err(err("reward match differs"));
+                        }
+                        Some(r) if r.settled => Some(Arc::from(r)),
+                        _ => None,
+                    };
+                    Ok(Commit {
+                        id: record.id,
+                        round: record.start.key.round,
+                        rewards,
+                    })
                 } else {
                     Err(err("match journal readback differs"))
                 };
@@ -255,7 +282,7 @@ impl Owner {
             return None;
         }
         match *self.ticket.as_ref()?.0.borrow() {
-            State::Committed(id) => Some(id),
+            State::Committed(ref commit) => Some(commit.id),
             _ => None,
         }
     }

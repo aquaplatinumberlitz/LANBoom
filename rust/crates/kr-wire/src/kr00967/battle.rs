@@ -126,6 +126,24 @@ pub fn patch_rank175_progression(
     body: &[u8],
     updates: &[(u8, RowProgression175)],
 ) -> io::Result<Vec<u8>> {
+    patch_rank175_result(body, updates, &[])
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowReward175 {
+    pub peer_progress: Option<(u16, u16)>,
+    pub exp: u16,
+    pub lucci: u32,
+    pub exp_permille: u16,
+}
+
+/// KR 00967 case 1: the visible score row and the personal summary
+/// consume separate amounts. Never synthesize bonus flags or totals.
+pub fn patch_rank175_result(
+    body: &[u8],
+    updates: &[(u8, RowProgression175)],
+    rewards: &[(u8, RowReward175)],
+) -> io::Result<Vec<u8>> {
     if body.len() < 4 {
         return Err(io::Error::other("short rank175 payload"));
     }
@@ -174,6 +192,20 @@ pub fn patch_rank175_progression(
         stream[row + 45..row + 47].copy_from_slice(&prog.new_exp_permille.min(999).to_le_bytes());
         stream[row + 47..row + 49].copy_from_slice(&prog.level.to_le_bytes());
         stream[row + 49..row + 51].copy_from_slice(&prog.level.to_le_bytes());
+    }
+    for &(slot, reward) in rewards {
+        // A departed participant can be present only in the settlement.
+        let Some(&Some(row)) = slot_offsets.get(usize::from(slot)) else {
+            continue;
+        };
+        if let Some((old, new)) = reward.peer_progress {
+            stream[row + 43..row + 45].copy_from_slice(&old.min(999).to_le_bytes());
+            stream[row + 45..row + 47].copy_from_slice(&new.min(999).to_le_bytes());
+        }
+        stream[row + 67..row + 69].copy_from_slice(&reward.exp.to_le_bytes());
+        stream[row + 69..row + 73].copy_from_slice(&reward.lucci.to_le_bytes());
+        stream[row + 74..row + 76].copy_from_slice(&reward.exp_permille.min(999).to_le_bytes());
+        stream[row + 80..row + 84].copy_from_slice(&reward.lucci.to_le_bytes());
     }
     let mut out = crate::write_uint(stream.len() as u64, Width::U32).map_err(io::Error::other)?;
     out.extend(super::encode_bytes(&stream)?);
@@ -1487,6 +1519,35 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn result_awards_follow_sparse_slots_and_leave_rank_and_progress_intact() {
+        let base = rank175_players(&[(5, 3), (1, 0)], 3).unwrap();
+        let win = RowReward175 {
+            peer_progress: None,
+            exp: 150,
+            lucci: 500,
+            exp_permille: 250,
+        };
+        let loss = RowReward175 {
+            peer_progress: None,
+            exp: 50,
+            lucci: 100,
+            exp_permille: 75,
+        };
+        let result = patch_rank175_result(&base, &[], &[(5, win), (2, win), (1, loss)]).unwrap();
+        let mut stream = crate::kr00967::decode_bytes(&result[4..]).unwrap();
+        for (row, exp, gold, fraction) in [(23, 50u16, 100u32, 75u16), (157, 150, 500, 250)] {
+            assert_eq!(&stream[row + 67..row + 69], &exp.to_le_bytes());
+            assert_eq!(&stream[row + 69..row + 73], &gold.to_le_bytes());
+            assert_eq!(&stream[row + 74..row + 76], &fraction.to_le_bytes());
+            assert_eq!(&stream[row + 80..row + 84], &gold.to_le_bytes());
+            stream[row + 67..row + 73].fill(0);
+            stream[row + 74..row + 76].fill(0);
+            stream[row + 80..row + 84].fill(0);
+        }
+        assert_eq!(stream, crate::kr00967::decode_bytes(&base[4..]).unwrap());
     }
 
     #[test]

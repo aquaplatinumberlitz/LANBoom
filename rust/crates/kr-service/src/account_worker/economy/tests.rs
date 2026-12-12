@@ -328,12 +328,14 @@ async fn play(
     manager: &Manager,
     start: MatchStart,
     end: impl FnOnce(&mut crate::match_journal::Owner),
-) {
+) -> crate::match_journal::Ticket {
     let mut owner = manager.factory().owner();
     owner.begin(start).unwrap();
     owner.ticket().unwrap().wait().await.unwrap();
     end(&mut owner);
-    owner.ticket().unwrap().wait().await.unwrap();
+    let ticket = owner.ticket().unwrap();
+    ticket.wait().await.unwrap();
+    ticket
 }
 
 #[tokio::test]
@@ -409,7 +411,18 @@ async fn enabled_economy_settles_once_then_shop_equip_and_profile_read_back() {
 
     // Win/loss through the real journal settles in the finish transaction.
     let first = start(&fixture, 100);
-    play(&manager, first.clone(), |owner| owner.finish(0).unwrap()).await;
+    let ticket = play(&manager, first.clone(), |owner| owner.finish(0).unwrap()).await;
+    assert!(ticket.rewards(101).is_none());
+    let rewards = ticket.rewards(100).unwrap();
+    assert_eq!(rewards.players.len(), 2);
+    for (player, exp, lucci) in [(alice, 150, 500), (bob, 50, 100)] {
+        let r = rewards
+            .players
+            .iter()
+            .find(|r| r.player_id == player)
+            .unwrap();
+        assert_eq!((r.exp_delta, r.lucci_delta), (exp, lucci));
+    }
     let alice_profile = service.profile_get(alice).await.unwrap();
     assert_eq!(
         (alice_profile.exp, alice_profile.level, alice_profile.lucci),
@@ -439,7 +452,7 @@ async fn enabled_economy_settles_once_then_shop_equip_and_profile_read_back() {
             .unwrap();
         serde_json::from_str(&json).unwrap()
     };
-    let PersistenceResult::Match(replayed) = worker
+    let PersistenceResult::Match(replayed, Some(committed)) = worker
         .client()
         .try_persist(PersistenceJob::FinishMatch(first.key.clone(), finish))
         .unwrap()
@@ -458,6 +471,7 @@ async fn enabled_economy_settles_once_then_shop_equip_and_profile_read_back() {
             .settle_match_rewards(match_id, &policy(), utc().unwrap())
             .unwrap();
         assert!(receipt.settled && receipt.replayed);
+        assert_eq!(*committed, receipt);
     }
     assert_eq!(fixture.temp.count(LEDGER_ROWS), 2);
     assert_eq!(service.profile_get(alice).await.unwrap(), alice_profile);

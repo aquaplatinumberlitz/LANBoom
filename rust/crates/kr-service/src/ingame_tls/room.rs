@@ -95,7 +95,7 @@ pub(super) struct State {
     last_lobby_users: Vec<(Vec<u8>, u16)>,
     known: BTreeSet<(u16, u32)>,
     preferences: Vec<Option<CharacterPreference>>,
-    pre_match_exp_permille: Vec<u16>,
+    pre_match_exp: Vec<u64>,
     last_chat: Option<Instant>,
     lobby_chat: Option<lobby_chat::Visit>,
 }
@@ -1186,7 +1186,6 @@ impl State {
                     && resources.project_own291_level
                     && let Some(service) = &resources.account_service
                 {
-                    let policy = service.settings().policy();
                     let mut pre = Vec::with_capacity(driver.authorities().len());
                     for owner in driver.authorities() {
                         let profile = service
@@ -1206,17 +1205,23 @@ impl State {
                                 Some(121),
                             )
                         })?;
-                        pre.push(
-                            u16::try_from(policy.exp_permille_for(exp_u64).min(999)).unwrap_or(999),
-                        );
+                        pre.push(exp_u64);
                     }
-                    self.pre_match_exp_permille = pre;
+                    self.pre_match_exp = pre;
                 }
                 if reply.opcode == 175
                     && resources.project_own291_level
                     && let Some(service) = &resources.account_service
                 {
                     let policy = service.settings().policy();
+                    let settlement = match (&batch.guard, &batch.journal) {
+                        (room_io::Guard::Outcome(_, round), Some(ticket)) => ticket.rewards(*round),
+                        _ => None,
+                    };
+                    let settled = settlement
+                        .as_ref()
+                        .map_or(&[][..], |r| r.players.as_slice());
+                    let mut earned = std::collections::BTreeMap::new();
                     let mut updates = Vec::with_capacity(self.sessions.len());
                     for (idx, (member_session, owner)) in self
                         .sessions
@@ -1257,12 +1262,24 @@ impl State {
                                 Some(175),
                             )
                         })?;
+                        let before = self.pre_match_exp.get(idx).copied();
+                        if !unlock_all
+                            && let Some(before) = before
+                            && let Some(row) = settled
+                                .iter()
+                                .find(|r| r.slot == slot && r.player_id == owner.player().player_id)
+                        {
+                            earned.insert(
+                                slot,
+                                policy.earned_permille(before, row.exp_delta.max(0) as u64),
+                            );
+                        }
                         let level = super::display_level_u16(raw_level, unlock_all);
                         let exp_u64 = super::display_exp_u64(raw_exp, unlock_all);
                         let new_permille =
                             u16::try_from(policy.exp_permille_for(exp_u64).min(999)).unwrap_or(999);
                         let old_permille =
-                            self.pre_match_exp_permille.get(idx).copied().unwrap_or(0);
+                            before.map_or(0, |exp| policy.exp_permille_for(exp) as u16);
                         updates.push((
                             slot,
                             kr_wire::kr00967::RowProgression175 {
@@ -1272,10 +1289,39 @@ impl State {
                             },
                         ));
                     }
+                    let mut rewards = Vec::new();
+                    for row in settled {
+                        let peer_progress = settlement
+                            .as_ref()
+                            .filter(|_| {
+                                !resources.is_unlock_all() && !earned.contains_key(&row.slot)
+                            })
+                            .and_then(|r| r.exp_before.get(&row.slot))
+                            .map(|&before| {
+                                let after = before.saturating_add(row.exp_delta.max(0) as u64);
+                                (
+                                    policy.exp_permille_for(before) as u16,
+                                    policy.exp_permille_for(after) as u16,
+                                )
+                            });
+                        rewards.push((
+                            row.slot,
+                            kr_wire::kr00967::RowReward175 {
+                                exp: row.exp_delta.clamp(0, i64::from(u16::MAX)) as u16,
+                                // Six visible decimal digits in this client.
+                                lucci: row.lucci_delta.clamp(0, 999_999) as u32,
+                                peer_progress,
+                                exp_permille: earned.get(&row.slot).copied().unwrap_or_default(),
+                            },
+                        ));
+                    }
                     if !updates.is_empty() {
-                        reply.payload =
-                            kr_wire::kr00967::patch_rank175_progression(&reply.payload, &updates)
-                                .map_err(|e| room_poll_failure(e, "project", Some(175)))?;
+                        reply.payload = kr_wire::kr00967::patch_rank175_result(
+                            &reply.payload,
+                            &updates,
+                            &rewards,
+                        )
+                        .map_err(|e| room_poll_failure(e, "project", Some(175)))?;
                         let summary: Vec<_> = updates
                             .iter()
                             .map(|(slot, p)| {
