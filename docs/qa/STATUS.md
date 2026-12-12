@@ -1,21 +1,22 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI P535 · Wine 10 · `fix/repeat-click-1143` `c21510cc`.
-[CP429](../evidence/checkpoints/records/CP429.json) · Ready và Start nhận lần bấm đầu
-khi chuột đứng yên. P0 còn 20 ca chưa chạy trên cặp gói này.
+**Chưa đạt.** KR 00967 VI P535 · Wine 10 · `fix/role-selector-1127` trên `d9dc9104`.
+[CP430](../evidence/checkpoints/records/CP430.json) · Hai client chơi 8 trận cùng phiên,
+đổi vai, tự loại, chạm và hết giờ. 16 dòng thưởng đúng người, không rớt kết nối.
+T1 đạt 27 test Rust; workspace 1.374 đạt, 2 bỏ qua.
 
 <!-- counts -->
 
-S1 `7496036381d1` · LANBoom `dd75a2caf9bf` (SHA-256 gói Linux).
+S1 `0471dd971212` · LANBoom `dd75a2caf9bf` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 33 | 27 | 13 | 13 | 0 | 0 | 0 | 20 |
-| P1 | 48 | 16 | 7 | 7 | 0 | 0 | 0 | 41 |
+| P0 | 33 | 28 | 4 | 4 | 0 | 0 | 0 | 29 |
+| P1 | 49 | 18 | 4 | 4 | 0 | 0 | 0 | 45 |
 | P2 | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 88 | 44 | 20 | 20 | 0 | 0 | 0 | 68 |
+| Tổng | 89 | 47 | 8 | 8 | 0 | 0 | 0 | 81 |
 
-Lô: `qa1143-fixed`, `qa1143-slots`, `qa1143-life`.
+Lô: `qa1127-rc`, `qa1127-normal`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
@@ -25,14 +26,16 @@ RC3-3 và RC2-GUEST dùng chung hành trình. Không cộng Rust hay PASS cũ.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Mode, map | 373 hình học; hai ván Forest07. | Chơi trọn từng mode, quái, boss, lây và biến hình. |
-| Shop, trang bị | 8.165 dòng dữ liệu; mua, gắn/tháo và xóa boom, tặng offline. | Giá, sprite từng nhóm, túi, thuê, Pet, hiệu ứng 217. |
-| Multiplayer | Hai ghế, Ready/Start, thưởng và về sảnh. | Đồng bộ quái, đổi chủ, reconnect, restart DB. |
-| Lifecycle | Guest → Account, nhớ ID, Back, đăng nhập lại, tray, mất nhịp rồi thử lại, dừng S1. | Chiều ngược, resize, EN/KO và Windows. |
+| Mode, map | 373 hình học, Forest07 hai ván, Golem đặt hụt; Zombie04, Gumiho01: hai HUD 87 → 73 → 1, DB 90 giây. | Mọi mode công khai, 3–8 ghế, hòa, quái và boss. |
+| Shop, trang bị | 8.165 dòng dữ liệu; chưa kiểm hình hoặc mua trên gói này. | Giá, sprite từng nhóm, túi, thuê, Pet, hiệu ứng 217. |
+| Multiplayer | Đổi chủ, Ready/Start, hai máy cùng thấy vai, nhận đổi vai trước kết quả, về sảnh. | Đồng bộ quái, reconnect, restart DB. |
+| Lifecycle | Vào bằng công cụ prelogin, chưa nghiệm thu launcher. | Guest ⇄ Account, tray, resize, EN/KO, Windows. |
 
-**Sổ lỗi từ CP413:** 31 phát hiện, 22 đã sửa và kiểm lại (21 trước CP429 + #1143), 9 mở.
-Ngắt trong hộp Back, đồng hồ Zombie, giờ và HP boss, vị trí quái, giữ Space, thay bot,
-khóa mô tả Pet và menu tháo bị cắt. Chưa nghiệm thu lây và biến hình.
+**Sổ lỗi từ CP413:** 34 phát hiện, 25 đã sửa và kiểm lại, 9 mở.
+CP430 đóng đồng hồ và hai lỗi mới: lây sai khi chạm, ngắt do báo chết lặp.
+Còn hộp Back, giờ và HP boss, vị trí quái, giữ Space, thay bot, mô tả Pet,
+menu tháo bị cắt và chữ Hàn ở Hồ ly. Một lệnh muộn mỗi map sau kết quả
+bị bỏ qua, chưa kết luận là lỗi.
 
 **Baseline lịch sử:** RC2 đã chạy 5/5 (Solo rớt khi vào phòng, opcode 81).
 RC3 và RC4 đã thử 11/16 (1, 2a, 3, 4, 5, 6, 8, 13b, 14, 18, 19b).
@@ -43,10 +46,9 @@ Back báo lỗi sau thoát, ca 14 sai mốc. Không cộng vào gói mới.
 **Lịch sử agy + Codex:** [#1094](https://github.com/aquaplatinumberlitz/LANBoom/pull/1094)
 ảnh RC4; CP408–425 kiểm túi, thuê, Pet, huy chương, giao dịch, PvP, bot và launcher.
 CP426–427 S1 `74cb450ea875`: 40 PASS, 2 FAIL, 26/33 P0, 11/16 RC3.
-[CP428](../evidence/checkpoints/records/CP428.json) cùng S1 như bảng nhưng
-LANBoom `4e2e38578894`: 6 ván Zombie04 và Gumiho01 ghi đúng lý do kết thúc,
-đồng hồ còn 30–31 giây. T1 25 test Rust; workspace 1.372 đạt, 2 bỏ qua.
+CP428–429 S1 `7496036381d1`: kết quả sớm 30–31 giây; 20 PASS gồm Ready/Start,
+mua, gắn, xóa, tặng, Guest → Account, tray và đăng nhập lại.
 
-**Tiếp:** #1127 đồng hồ và đổi vai, #1129 quái/boss, #1133 bot, baseline còn lại.
+**Tiếp:** #1129 đo hai máy sau chuyển màn, #1133 bot, baseline còn lại.
 Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.
 [Quy trình](README.md).

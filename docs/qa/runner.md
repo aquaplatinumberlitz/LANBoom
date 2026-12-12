@@ -103,14 +103,34 @@ thì runner mua trước nếu chưa có. Cần đúng một boom vĩnh viễn 1
 chạy lại client với cùng prefix, server và DB, kiểm ảnh ô trống cùng dữ liệu sau
 đăng nhập. Đây là kiểm S1 qua kr-prelogin, không thay ca khôi phục launcher.
 
-## Zombie04 và Gumiho01: đổi người bị loại
+## Zombie04 và Gumiho01: loại người, hết giờ, lây
 
-Chạy T2 với `--fixture <local/runs/qa-fixtures/rc5-mode-chain.json> --case ROLE-RESULT`.
-Thêm `--case PVP-REWARDS` để kiểm cả Forest07 trên cùng cặp client. B làm chủ phòng,
-đội xanh; A vào sau, đội đỏ. Chọn Zombie04 rồi Gumiho01 từ cuối danh sách. Ở mỗi map
-B tự đặt boom đứng yên rồi đến lượt A. Cả hai màn hình phải hiện đúng kết quả, số
-vàng, EXP cá nhân. Mỗi trận có một mã giao dịch trận, hai dòng thưởng đúng người
-và đúng chênh lệch hồ sơ. Kiểm `round-0.json` đến `round-3.json` và ảnh `awards`.
+T2 S1 VI với `--fixture <local/runs/qa-fixtures/qa1127-alt.json> --case ROLE-RESULT --case GE-BUG-003`.
+Một cặp 1P cấp 1, B chủ phòng đội xanh ghế 0, A khách đỏ ghế 1. Mỗi ca tạo
+phòng mới. Cả hai phải thấy cùng một chân dung vai đặc biệt; không suy ra từ ghế.
+Trong cùng phòng không chọn lại người cũ ngay. Ghi từng trận: ảnh kết quả và
+thưởng cả hai, `history-*.json` (lý do, giờ, hai ghế), `round-*.json` (cấp, số
+dư, EXP và vàng đúng người, hai biên nhận cùng mã trận).
+
+* ROLE-RESULT: mỗi map hai ván. Chỉ người thường đặt boom (118), đứng yên,
+  bị loại. Đổi vai và kiểm lại chiều ngược.
+* GE-BUG-003 tự chọn ROLE-TIMEOUT: trên mỗi map cả hai đứng yên, kiểm người
+  thường thắng khi hết giờ, không ai rời trận. Hai ca chỉ đọc ảnh của lần
+  ROLE-TIMEOUT đã đạt: ZOMBIE-CLOCK đọc bốn ô số vàng 10×8 tại y=79,
+  x=712/726/744/758, yêu cầu đầu trận 80–90, giảm 9–20, khi hiện kết quả
+  còn 0–3 giây và hai bên lệch tối đa 2 giây. ROLE-MARKER kiểm mũi tên
+  tại điểm sinh hai lần. Ảnh thiếu, chữ số lạ hay mũi tên chập chờn: BLOCKED.
+  Đối chứng lưu sẵn: qa1145-end sai giờ, qa1127-clock mất mũi tên.
+* Sau đó GE-BUG-003 chơi thêm hai ván. Đứng riêng khoảng 10 giây, gặp
+  trên đường trên Gumiho01 hoặc mở lối bằng boom trên Zombie04. Kiểm đúng
+  một 236/0 hoặc 182/0 từ client; mỗi bên nhận 357 hoặc 212 hai lần trước
+  175, vai khởi đầu thắng. Kiểm ảnh nếu đi hụt; không gán lỗi game chỉ vì
+  không chạm được. Chưa chứng minh 3–8 ghế, hồi phục hay hoạt ảnh đầy đủ.
+
+Mẫu VI 800×600 trong `qa1127-alt` kế thừa `ui43-qa1143-room`. Vùng chân dung
+(668,146,698,173) ở ghế 1, dịch y −43 cho ghế 0: ảnh 041-B-idle (Zombie04)
+và 022-B-idle (Gumiho01) từ qa1127-both, ngưỡng 24. Tiêu đề bảng kết quả
+(389,119,496,138) từ qa1127-contact/026-A-after, ngưỡng 20.
 
 Mẫu ảnh VI: `room` lấy thanh lọc nhân vật (486,214,738,255), tránh nút thay đổi theo
 map. `role_bottom` lấy danh sách (340,324,479,428) trên ảnh 009 của qa1127-fixed,
@@ -122,17 +142,6 @@ Cấp 2: 30/600 = 5%, 100/600 hiển thị 16,6%. Dùng `award_A_xp_lv2` từ �
 055-B-rank của qa1127-fixed và `award_B_xp_lv2` từ 047-A-g2rank của qa1123-modes
 (chỉ vùng XP; lượt cũ sai bên thắng). Cấp khác thiếu mẫu phải ghi BLOCKED.
 Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo cáo.
-
-Chỉ ghi đạt mục loại người và thưởng trong multiplayer. GE-BUG-003 (biến hình,
-lây, kết thúc theo vai trò và đồng hồ) cần bằng chứng riêng; xem
-[nhật ký giao thức](../protocol/f2-special-mode-inround-wire-re.md).
-
-T2 `--fixture <local/runs/qa-fixtures/qa1143-room.json> --case ROOM-QUIT --case ROOM-HOST --case ROLE-RESULT --case ROLE-TIMEOUT`:
-cùng hai client. Hai ván hết giờ phải có hai ghế còn kết nối, người chơi ở
-ghế đầu thắng theo vai trò hiện tại của server. So mã trận và biên nhận với
-`history-*.json`: `timeout` sau khoảng 90 giây, `elimination` khi bị loại
-sớm và `forfeit` cho bỏ cuộc. Không dùng làm bằng chứng lây, biến hình
-hoặc đồng hồ chính xác trên client.
 
 ## Thay bot khi tạo tài khoản bot thất bại
 

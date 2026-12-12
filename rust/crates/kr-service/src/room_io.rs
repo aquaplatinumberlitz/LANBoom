@@ -1816,6 +1816,16 @@ impl Runtime {
                 == additional
     }
 
+    fn native_role_start(&self, solo: bool) -> io::Result<bool> {
+        Ok(self.maps.is_some()
+            && !solo
+            && self.wire_room_mode().unwrap_or(0) == 0
+            && matches!(
+                self.f2_special_mode_for_map()?,
+                Some(SpecialMode::Zombie | SpecialMode::Gumiho)
+            ))
+    }
+
     fn f2_special_mode_for_map(&self) -> io::Result<Option<SpecialMode>> {
         if !self.model.enable_f2_special_mode_authority() {
             return Ok(None);
@@ -4890,6 +4900,15 @@ impl Session {
                         result.rank175
                     };
                     let mut effects = live_effects;
+                    // Settlement already changed Armed -> Ending. Deliver the
+                    // final role change under the same round guard as rank175.
+                    if matches!(opcode, 182 | 236) {
+                        for (_, batch) in &mut effects {
+                            if let Guard::Member(key, Some(_)) = batch.guard {
+                                batch.guard = Guard::Outcome(key, round);
+                            }
+                        }
+                    }
                     effects.extend(r.outcome_batches(
                         &next,
                         round,
@@ -6150,6 +6169,12 @@ impl Session {
                 } else {
                     player_start
                 };
+                if r.native_role_start(solo)? {
+                    let source = start_payload
+                        .as_deref()
+                        .unwrap_or_else(|| r.body(Template::Start121));
+                    start_payload = Some(wire::start121_map_component(source)?);
+                }
                 let slot_pets = if next.hidden_catch.is_some() {
                     Vec::new()
                 } else {
@@ -6350,36 +6375,61 @@ impl Session {
                             } else {
                                 Vec::new()
                             };
+                        // 197 -> 196/0 restores the saved stage (KR E78620 phase 3).
+                        // On a direct role start there is no saved list. Start
+                        // the clock in place so 212/357 reach the active component.
+                        let role = r.native_role_start(solo)?;
                         for peer in Runtime::transport_representatives(next.members.values()) {
-                            effects.push((
-                                peer.key.identity,
-                                Runtime::member_batch(
-                                    peer.key,
-                                    Some(round),
-                                    0,
-                                    vec![("go197".into(), r.reply(Template::Go197, None))],
-                                ),
-                            ));
-                            effects.push((
-                                peer.key.identity,
-                                Runtime::member_batch(
-                                    peer.key,
-                                    Some(round),
-                                    if next.hidden_catch.is_some() {
-                                        400
-                                    } else {
-                                        1000
-                                    },
-                                    vec![(
-                                        "play196".into(),
+                            if role {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        1000,
+                                        vec![(
+                                            "role-clock198".into(),
+                                            packet(
+                                                198,
+                                                wire::f3_pve::stage_clear198(0, 90_000, 30_000, 0)?,
+                                            ),
+                                        )],
+                                    ),
+                                ));
+                            } else {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        0,
+                                        vec![("go197".into(), r.reply(Template::Go197, None))],
+                                    ),
+                                ));
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
                                         if next.hidden_catch.is_some() {
-                                            packet(196, wire::hidden_catch::encode_hc_play196()?)
+                                            400
                                         } else {
-                                            r.reply(Template::Play196, None)
+                                            1000
                                         },
-                                    )],
-                                ),
-                            ));
+                                        vec![(
+                                            "play196".into(),
+                                            if next.hidden_catch.is_some() {
+                                                packet(
+                                                    196,
+                                                    wire::hidden_catch::encode_hc_play196()?,
+                                                )
+                                            } else {
+                                                r.reply(Template::Play196, None)
+                                            },
+                                        )],
+                                    ),
+                                ));
+                            }
                             if !hc_start_replies.is_empty() {
                                 effects.push((
                                     peer.key.identity,
@@ -7923,7 +7973,16 @@ impl Session {
                     dropped_after_abort = true;
                 } else if matches!(next.phase, Phase::Ending { .. }) {
                     // Closed-round transport observation only; no cursor, world or result mutation.
-                    next.observe_closed(m.key)?;
+                    let repeated = if subtype == 19
+                        && let Ok(report) = wire::report127(body)
+                    {
+                        next.observe_role_death_tail(m.key, report.slot)?
+                    } else {
+                        false
+                    };
+                    if !repeated {
+                        next.observe_closed(m.key)?;
+                    }
                     dropped_after_abort = true;
                 } else if let Phase::Armed { round } = next.phase {
                     if r.rules.life.reports_enabled() {

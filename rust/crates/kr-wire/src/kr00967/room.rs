@@ -638,6 +638,17 @@ pub fn start121_map(body: &[u8]) -> io::Result<(u16, Vec<u8>)> {
     Ok((map.map_code, map.name))
 }
 
+/// KR 00967 DC86FF reads a signed triple immediately after the roster count.
+/// E59F30 selects the alternate stage factory when its first value is not -1.
+/// Use the E575B0 reset triple; keep the room selector, roster and outer tail.
+pub fn start121_map_component(body: &[u8]) -> io::Result<Vec<u8>> {
+    let mut layout = start_layout(body)?;
+    layout.stream[layout.count_offset + 1..layout.count_offset + 4].fill(u8::MAX);
+    let mut out = body.to_vec();
+    out[5..5 + layout.size].copy_from_slice(&encode_bytes(&layout.stream)?);
+    Ok(out)
+}
+
 /// Map code and dynamic index of the measured eight byte S→C117 branch.
 pub fn map117_selection(body: &[u8]) -> io::Result<(u16, u32)> {
     if body.len() != 8 {
@@ -1468,6 +1479,18 @@ mod tests {
             }
         );
         assert_eq!(start121_map(&body).unwrap(), (278, b"ExVillage01".to_vec()));
+        let ordinary = start121_map_component(&body).unwrap();
+        let restored = start_layout(&ordinary).unwrap();
+        assert_eq!(
+            &restored.stream[parsed.name_end + 7..parsed.name_end + 10],
+            &[0xff; 3]
+        );
+        assert_eq!(restored.stream[parsed.rows..], parsed.stream[parsed.rows..]);
+        assert_eq!(
+            start121_map_context(&ordinary).unwrap(),
+            start121_map_context(&body).unwrap()
+        );
+        assert_eq!(start121_map_component(&ordinary).unwrap(), ordinary);
         // Actual chosen characters/teams are not the retained diagnostic rows.
         assert!(start121_duel(&body).is_err());
         let mut stream = parsed.stream;

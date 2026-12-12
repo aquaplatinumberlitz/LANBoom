@@ -66,10 +66,11 @@ SHOP-FULL|P1|B|shop offer buy leave_shop|Real full bag or insufficient balance r
 SHOP-TEXT|P2|B|shop browse leave_shop|Names, descriptions, Vietnamese terminology and item tooltips fit
 GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and CaJJ
 GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score
-ZOMBIE-CLOCK|P1|C|create map ready play result return_room leave|Both Zombie04 timers reflect the 90 second round budget
-ROLE-RESULT|P0|C|create map team ready play result return_room ready play result return_room map ready play result return_room ready play result return_room leave|Zombie04 and Gumiho01: each seat loses once; verify both views and DB|role-result
-ROLE-TIMEOUT|P1|C|create map team ready play result return_room map ready play result return_room leave|Zombie04 and Gumiho01: two live seats at deadline, timeout in history and both rewards|role-timeout
-GE-BUG-003|P0|C|create map ready play result return_room leave|Zombie04 and Gumiho01: no win after 10s idle, contact and timeout
+ROLE-RESULT|P0|C|create map team ready play result return_room ready play result return_room map ready play result return_room ready play result return_room leave|Zombie04 and Gumiho01: each seat self-traps as human; verify both role portraits, awards and DB|role-result
+ROLE-TIMEOUT|P1|C|create map team ready play result return_room map ready play result return_room leave|Zombie04 and Gumiho01: both views agree on carrier, surviving human wins on timeout, verify history and both rewards|role-timeout
+ZOMBIE-CLOCK|P1|C|create map team ready play result return_room map ready play result return_room leave|Both Zombie04 and Gumiho01 countdowns reflect the 90 second deadline|role-clock
+ROLE-MARKER|P1|C|create map team ready play result return_room map ready play result return_room leave|Local arrow on each seat at both idle spawns on Zombie04 and Gumiho01|role-marker
+GE-BUG-003|P0|C|create map team ready play result return_room map ready play result return_room leave|Gumiho01 and Zombie04: 10s idle, contact, sync before rank and both receipts; also require human timeout wins|role-contact
 GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Baseball objective distinct from Pong
 GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, score and win across Rabbit, Hamster, Wriggle and related modes
 GE-BUG-006|P1|C|create map ready play result return_room leave|F2 per-player result, EXP and gold match settlement
@@ -111,7 +112,9 @@ VISUAL|P1|A||Owner visual review on this exact build
 RUST = {
     "ROLE-TIMEOUT": "timed_win_survives_history_reload",
     "ROLE-RESULT": "role_round_elimination_prefers_only_survivor",
-    "GE-BUG-003": "role_table_reports_do_not_infect",
+    "GE-BUG-003": "role_contact_requires_local_human_and_live_carrier_once",
+    "ROLE-INIT": "role_table_reports_do_not_infect",
+    "ROLE-DEATH-TAIL": "role_death_tail_is_bounded",
     "ROOM-TEAM-EARLY": "early_team_waits_for_setup",
     "ROOM-BADGE-EXIT": "tls_room_entry_clears_badge_rows",
     "PVP-REWARDS": "enabled_economy_settles_once_then_shop_equip",

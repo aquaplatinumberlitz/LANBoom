@@ -63,7 +63,12 @@ def select(args):
     if unknown:
         raise ValueError("unknown case for tier/lane: " + str(sorted(unknown)))
     if args.case:
-        core = [c for c in core if c.id == "CATALOG" or c.id in args.case]
+        selected = {"CATALOG", *args.case}
+        if "GE-BUG-003" in selected:
+            selected.update(("ZOMBIE-CLOCK", "ROLE-MARKER"))
+        if {"ZOMBIE-CLOCK", "ROLE-MARKER"} & selected:
+            selected.add("ROLE-TIMEOUT")
+        core = [c for c in core if c.id in selected]
     return sorted(core, key=lambda c: c.lane in ("B", "C"))
 
 
@@ -184,6 +189,16 @@ def main():
                     reason = f"{len(catalog['maps'])} map geometries, {len(catalog['shop'])} stock rows"
                 elif case.lane == "data":
                     reason = static(case, dest, deadline)
+                elif case.recipe in {"role-clock", "role-marker"}:
+                    from qa.role_clock import replay
+
+                    source = report.data["cases"]["ROLE-TIMEOUT"]
+                    if source["status"] != "PASS":
+                        raise FileNotFoundError("need completed ROLE-TIMEOUT evidence")
+                    status, reason = replay(
+                        run / source["attempts"][-1]["evidence"], dest, markers=case.recipe == "role-marker"
+                    )
+                    returned = True
                 elif not case.recipe:
                     raise FileNotFoundError(f"manual {case.lane}: {case.expect}; see plan.json")
                 else:
@@ -216,6 +231,11 @@ def main():
                         del unavailable[runtime]
                     status, reason = live.run(case, dest, args.seed)
                     returned = True
+                    if case.recipe == "role-contact" and status == "PASS":
+                        required = ("ROLE-TIMEOUT", "ZOMBIE-CLOCK", "ROLE-MARKER")
+                        missing = [k for k in required if report.data["cases"][k]["status"] != "PASS"]
+                        if missing:
+                            status, reason = "BLOCKED", "contact OK; also need " + ", ".join(missing)
             except (FileNotFoundError, ImportError, BlockingIOError) as exc:
                 status, reason = "BLOCKED", str(exc)
             except subprocess.TimeoutExpired:

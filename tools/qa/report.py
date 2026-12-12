@@ -130,7 +130,7 @@ class Report:
                 for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
+                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
             },
             "lifecycle": {
                 k: cell()
@@ -228,6 +228,15 @@ class Report:
                 passed("maps", "Forest07", row)
                 passed("modes", "Normal", row)
                 table["modes"]["Normal"]["scope"] = "Forest07 1P vs 1P self-trap"
+            if recipe in ("role-clock", "role-marker", "role-contact"):
+                layers = ("display", "behavior") if recipe == "role-contact" else ("display",)
+                passed("multiplayer", recipe, row, layers)
+                table["multiplayer"][recipe]["scope"] = row["expect"]
+                if recipe == "role-contact":
+                    for name in ("Zombie04", "Gumiho01"):
+                        if name in table["maps"]:
+                            passed("maps", name, row)
+                            table["maps"][name]["scope"] = "two clients: role portraits, contact and timed win"
             if recipe == "role-timeout":
                 passed("multiplayer", "role-timeout", row)
                 table["multiplayer"]["role-timeout"]["scope"] = (

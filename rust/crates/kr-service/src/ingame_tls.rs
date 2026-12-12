@@ -2679,8 +2679,15 @@ async fn stream(
                         .await
                         .map_err(Driver::authority_error)?;
                 }
+                let role_kind = if matches!(opcode, 182 | 236) && !input.body().is_empty() {
+                    kr_wire::read_uint(&input.body()[..1], kr_wire::Width::U8).ok()
+                } else {
+                    None
+                };
                 let _ = resources.events.try_send(serde_json::json!({
                     "event": "native_tls_soft_guard_ignored",
+                    "stream_id": id,
+                    "role_kind": role_kind,
                     "opcode": opcode,
                     "bytes": input.payload_len(),
                     "in_room": room.in_room(),
