@@ -151,6 +151,30 @@ trên người khác, hạn dùng hay các loại 10/18/28/29 áp dụng cùng q
 R25 kiểm riêng bộ gấu trúc trên gói Linux trước sửa; cuối phiên này mất
 kết nối khi mở hộp mua, không có giao dịch 1600040. R26 mua trên DB mới.
 
+### Thời hạn thuê, phòng hai máy và hàng ẩn (CP411)
+
+* KR 00967: sau giá gốc là khối 12 byte, byte 5–6 là số ngày little-endian.
+  Đối chiếu Shop VI: Bậc ngụy trang +15 (1), Kính Đội trưởng (7),
+  Rồng đen (7/30); Tia Chớp (0). Phân biệt với khoảng mở bán của dòng hàng.
+  R29–30 bổ sung CP409: mua được kính 1601031 sau khi mua Tia Chớp
+  1600201. Chưa có nhân vật thì client không gửi 506.
+* LANBoom lấy số ngày từ stock cho 506/535/524. Mỗi lần thuê kéo dài từ mốc
+  muộn hơn giữa hiện tại và hạn cũ. Không chuyển ngược đồ đã cấp không hạn.
+  Không bán lại đồ thuê. Khi đọc lại túi 224 hoặc trang bị phòng, bỏ qua món
+  hết hạn. Không suy ra giao diện tự cập nhật ở giữa trận hay đồng hồ đếm ngược.
+* R32 mua kính, gắn, chuyển hạn qua hiện tại trên DB thử. R34 hai client
+  Wine chơi MonGolem01 hai lần. Máy B thấy đủ bộ khi còn hạn, chỉ còn nón
+  và áo sau khi hết hạn. Khi gắn 216–218, giá trị thay thế (1,1) lại sinh
+  nền mây cam Slot01_0001 dù không sở hữu nền. R36 bỏ giá trị này.
+  Chưa xác minh đúng từng hiệu ứng Huy hiệu, Ẩn cấp và Kèn.
+* R31 dùng stock thường. R33 chỉ trên bản sao: bỏ bit 0x20 ở byte 6 của
+  phần 83 byte sau currency cho 22 dòng còn hạn tại tab 3/2–6. Cả năm tab
+  hiện hàng, mua được mỗi tab một món. Bảng tên hồng hiện đúng, bốn tab
+  còn lại hiện hộp quà chung. Không bật các dòng ẩn trong gói thật.
+* R31 dừng riêng nhịp chủ, prelogin báo heartbeat rồi client báo lỗi 10.
+  R35 tái hiện khi hai nhịp cùng ngừng trên trình thử. R14/R25 không còn
+  log prelogin để kết luận duy nhất. Không đổi timeout của sản phẩm.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc
