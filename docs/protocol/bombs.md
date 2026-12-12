@@ -755,3 +755,24 @@ fullservice/production. Pythongiữ reference/serving, [PLAN](../PLAN.md#current
 
 
 <!-- protocol-topic-content-end -->
+
+### Tranh ô và hủy dự đoán cục bộ — CP422 / S1
+
+KR 00967 VI, MonWarsBBR, hai máy. Với hai 118 cùng ô cách nhau 34 ms,
+B được nhận, A bị từ chối `occupied_cell`. Trước sửa chỉ A vẫn thấy boom
+ở ô cũ sau khi đã tách ra; A không còn gửi 118 khi bấm lại
+(`qa1131-probe`, lệnh 6, ảnh 056, 059/060). Đây là lỗi riêng có thể
+tái hiện, chưa xác định cùng nguyên nhân với giữ Space ở CP421.
+
+**Đọc tĩnh:** 0xE5EEC0 → 0xE14960 xử lý 160 với bốn trường u8, u16, u32,
+u8. **Thiết kế đã kiểm runtime:** dùng 0, ghế người đặt, serial dự đoán
+từ 118 (không phải ID server), 0 cho boom thường. Chỉ gửi riêng cho
+người bị từ chối trong trận đang chạy với luật đầy đủ. Sáu lượt tranh ô
+ở `qa1131-cancel` và đối chứng gói tối ưu `qa1131-final`: cả hai máy
+nhận cùng một 159, đúng một máy nhận 160; sau tách ra cả hai đặt lại
+được (hai 159 mỗi máy). Kiểm thêm ảnh trước/sau ở hai máy và về sảnh.
+
+Không hủy serial đã nhận khi gói lặp hay cũ. Rust kiểm người nhận, trường
+ghế, serial và gói lặp. Chưa ép được riêng từng nhánh giữ chỗ theo giới
+hạn số boom và đường di chuyển trên Wine. Chưa suy sang boom điều khiển,
+cờ khác 0 hoặc quy tắc server KR gốc. Cách chạy lại: [QA](../qa/README.md).

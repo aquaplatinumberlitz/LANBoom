@@ -23,6 +23,8 @@ from .catalog import digest
 from .model import (
     audit,
     browse_pairs,
+    check_bomb_collision,
+    check_bomb_hold,
     check_golem_misses,
     check_purchase,
     check_rewards,
@@ -296,11 +298,72 @@ class Batch:
     def close(self):
         self.stack.close()
 
+    def boss_start(self, host, guest):
+        host.create(coop=True)
+        host.map("MonWarsBBR")
+        guest.join()
+        guest.ready(host, coop=True)
+        host.start_match(guest)
+
+    def bomb_hold(self, host, guest):
+        self.boss_start(host, guest)
+        start = self.mark(host.name, "hold-space")
+        host.hold("space", 10.5)
+        host.hold("Left", 0.65)
+        time.sleep(4)
+        stuck = []
+        for who in (host, guest):
+            who.screen("match")
+            frame = who.frame()
+            who.snap("old-cell", frame)
+            # Default blue bomb on the gold floor at the host spawn, MonWarsBBR only.
+            pixels = frame.crop((220, 246, 259, 286)).getcolors(1600)
+            if sum(n for n, (r, g, b) in pixels if b > 190 and g > 140 and r < 115) > 200:
+                stuck.append(who.name)
+        retry = self.mark(host.name, "replant")
+        host.hold("space", 0.16)
+        time.sleep(0.7)
+        for who in (host, guest):
+            who.snap("replant")
+        events = self.events()
+        if stuck:
+            raise AssertionError(f"{stuck}: persistent blue bomb after release")
+        check_bomb_hold(events[start:retry], events[retry:])
+        time.sleep(4)
+        guest.quit_match()
+        host.quit_match()
+
+    def bomb_collision(self, host, guest):
+        self.boss_start(host, guest)
+        for who in (host, guest):
+            who.hold("Left", 1.6)
+            who.hold("Up", 1.8)
+            who.snap("corner")
+        start = self.mark(host.name, "contest")
+        host.xdo("key", "space")
+        guest.xdo("key", "space")
+        host.hold("Right", 0.9)
+        guest.hold("Down", 0.9)
+        time.sleep(2.5)
+        for who in (host, guest):
+            who.snap("after-contest")
+        retry = self.mark(host.name, "separate")
+        host.xdo("key", "space")
+        guest.xdo("key", "space")
+        time.sleep(0.7)
+        for who in (host, guest):
+            who.snap("replant")
+        events = self.events()
+        check_bomb_collision(events[start:retry], events[retry:])
+        time.sleep(4)
+        guest.quit_match()
+        host.quit_match()
+
     def golem_miss(self, who):
         start = who.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
             raise AssertionError("expected MonGolem01")
-        who.solo_start()
+        who.start_match()
         marker = self.mark(who.name, "miss-pair")
         for direction in ("Up", "Down"):
             placement = self.mark(who.name, "place")
@@ -375,7 +438,16 @@ class Batch:
         if recipe == "toolbar":
             who.profile()
             who.close_profile()
-            matched = who.compare("toolbar")
+            frame = who.frame()
+            who.snap("toolbar", frame)
+            # Other shortcuts can occupy these slots on later builds. Use
+            # known RC3 controls, not the absence of all toolbar content.
+            if {"boompass", "daily"} <= self.refs.keys():
+                matched = who.visible("lobby", frame) and not any(
+                    who.visible(button, frame) for button in ("boompass", "daily")
+                )
+            else:
+                matched = who.visible("toolbar", frame)
         elif recipe == "level":
             matched = who.compare("level_lobby")
             who.profile()
@@ -575,7 +647,8 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            b = self.client("B") if case.recipe in {"early", "pvp", "badge", "role-result"} else None
+            dual = {"early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
             before = self.snapshot()
@@ -587,6 +660,10 @@ class Batch:
                 verdict = self.unlock(a, case.recipe)
             elif case.recipe in {"early", "pvp"}:
                 self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early")
+            elif case.recipe == "bomb-hold":
+                self.bomb_hold(a, b)
+            elif case.recipe == "bomb-collide":
+                self.bomb_collision(a, b)
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
             elif case.recipe == "role-result":

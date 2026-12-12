@@ -1,6 +1,7 @@
 """State-based paths. Sequences consist of semantic actions, never raw random clicks."""
 
 import random
+from collections import Counter
 from itertools import combinations, product
 
 EDGES = {
@@ -23,6 +24,7 @@ EDGES = {
     "close_profile": ("profile", "lobby"),
     "create": ("lobby", "room"),
     "solo_start": ("room", "match"),
+    "start": ("room", "match"),
     "quit_match": ("match", "lobby"),
     "join": ("lobby", "room"),
     "team": ("room", "room"),
@@ -109,6 +111,41 @@ def audit(events, opcodes=(), stream=None):
             and stream is not None
         ):
             raise AssertionError(f"ignored request {event['opcode']}")
+
+
+def placements(events):
+    audit(events)
+    requests = sum(e.get("opcode") == 118 and e["event"] == "native_tls_room_request" for e in events)
+    replies = [e for e in events if e["event"] == "native_tls_room_s2c"]
+    return (
+        requests,
+        Counter(e["stream_id"] for e in replies if e["opcode"] == 159),
+        [e["stream_id"] for e in replies if e["opcode"] == 160],
+    )
+
+
+def check_bomb_hold(held, retry):
+    requested, spawned, cancelled = placements(held)
+    if requested < 2 or len(spawned) != 2 or min(spawned.values()) < 2:
+        raise AssertionError("holding Space did not produce repeated shared placements")
+    if set(spawned.values()) != {requested - len(cancelled)}:
+        raise AssertionError("unanswered placement or missing peer update")
+    if placements(retry) != (1, Counter({peer: 1 for peer in spawned}), []):
+        raise AssertionError("cannot replant after releasing Space")
+
+
+def check_bomb_collision(contest, retry):
+    """Two requests in the same cell; after separation BOTH must work."""
+    requested, spawned, cancelled = placements(contest)
+    if requested < 2:
+        raise FileNotFoundError("missed simultaneous placement window")
+    if requested != 2 or len(spawned) != 2 or sum(spawned.values()) != 2:
+        raise AssertionError("expected one shared bomb on both clients")
+    if len(cancelled) != 1 or cancelled[0] not in spawned:
+        raise AssertionError("expected one prediction cancellation")
+    requested, spawned_again, cancelled_again = placements(retry)
+    if requested != 2 or spawned_again != spawned + spawned or cancelled_again:
+        raise AssertionError("both clients must replant after separation")
 
 
 def check_golem_misses(events):

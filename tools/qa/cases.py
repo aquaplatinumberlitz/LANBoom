@@ -64,6 +64,7 @@ SHOP-FULL|P1|B|shop offer buy leave_shop|Real full bag or insufficient balance r
 SHOP-TEXT|P2|B|shop browse leave_shop|Names, descriptions, Vietnamese terminology and item tooltips fit
 GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and CaJJ
 GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score
+ZOMBIE-CLOCK|P1|C|create map ready play result return_room leave|Both Zombie04 timers reflect the 90 second round budget
 ROLE-RESULT|P0|C|create map team ready play result return_room ready play result return_room map ready play result return_room ready play result return_room leave|Zombie04 and Gumiho01: each seat loses once; verify both views and DB|role-result
 GE-BUG-003|P0|C|create map ready play result return_room leave|Zombie04 and Gumiho01: no win after 10s idle, contact and timeout
 GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Baseball objective distinct from Pong
@@ -80,7 +81,10 @@ GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|create leave|Compare item 1600040 in room from both clients
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI
-BOMB-HOLD|P0|C|create map ready play result return_room leave|Hold space at boss spawn then move and replant; compare 118/159 and lingering bombs on both views
+BOT-REPLACE|P0|C|create ready play result return_room leave|Kick then add or fill with a busy account DB; same host can retry and play
+BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
+BOMB-COLLIDE|P0|C|create map ready play quit_match|Same tile: one shared bomb, one cancellation and both players can replant|bomb-collide
+BOMB-HOLD|P0|C|create map ready play quit_match|Hold space at boss spawn then move and replant; compare 118/159 and lingering bombs on both views|bomb-hold
 GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
 PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss
