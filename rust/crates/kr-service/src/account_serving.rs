@@ -1070,6 +1070,23 @@ impl LoadedShopSsi1Catalog {
             .is_some_and(|r| matches!(r.item_type, 4 | 5 | 6 | 10 | 12 | 18 | 19 | 28 | 29))
     }
 
+    /// LevelChanger in slot 218 changes the room medal only. Both durations
+    /// of each stock item resolve to the same sysitem; 217 is a separate badge.
+    pub(crate) fn room_level_delta(
+        &self,
+        equipped: &[crate::accounts::EquippedItem],
+    ) -> Option<i16> {
+        let eq = equipped.iter().find(|eq| eq.slot == "kr-slot-t6-218")?;
+        let rec = self.sys_items_by_id.get(&self.native_sys_id(&eq.sku_id)?)?;
+        if rec.item_type != 6 || rec.icon != b"Shop/LevelChanger" {
+            return None;
+        }
+        let index = rec.item_id.checked_sub(95)?;
+        [-15, -30, -45, -90, 15, 30, 45, 90]
+            .get(index as usize)
+            .copied()
+    }
+
     /// Fanfare uses the 106 prefix, not a Slot backdrop. Match the native
     /// subslot and icon; field_56 alone can be zero for an unknown icon.
     pub(crate) fn room_fanfare(&self, equipped: &[crate::accounts::EquippedItem]) -> Option<u16> {

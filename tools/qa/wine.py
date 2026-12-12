@@ -16,7 +16,7 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 
 import release_bundle
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from .actions import Client, wait
 from .catalog import digest
@@ -433,6 +433,36 @@ class Batch:
         guest.leave()
         host.leave()
 
+    def room_medals(self, host, guest, recipe):
+        medals = []
+        for who in (host, guest):
+            who.profile()
+            if recipe == "room-medals":
+                who.screen("level_profile")
+            medals.append(who.frame().crop((329, 249, 345, 263)))
+            who.close_profile()
+        if recipe != "room-medals":
+            if ImageChops.difference(*medals).getbbox() is None:
+                raise FileNotFoundError("need distinct profile medals")
+            if recipe == "level-plus":
+                medals[0] = medals[1]
+        host.create()
+        guest.join()
+        guest.screen("room")
+        time.sleep(0.7)
+        diffs = {}
+        for who in (host, guest):
+            who.hover(420, 370)
+            frame = who.frame()
+            who.snap("medals", frame)
+            for slot, (x, medal) in enumerate(zip((107, 213), medals, strict=True)):
+                diff = ImageChops.difference(medal, frame.crop((x-8, 154, x+8, 168)))
+                diffs[f"{who.name}-{slot}"] = sum(ImageStat.Stat(diff).mean) / 3
+        save(self.dest / "medals.json", diffs)
+        guest.leave()
+        host.leave()
+        return all(value < 10 for value in diffs.values())
+
     def unlock(self, who, recipe):
         matched = True
         if recipe == "toolbar":
@@ -696,13 +726,13 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
-            unlock = case.recipe in {"level", "gold", "xu", "pet", "email", "toolbar"}
+            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -711,6 +741,19 @@ class Batch:
             save(dest / "startup.json", {"seconds": time.monotonic() - at, "clients": len(self.clients)})
             if case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
+            elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
+                if not unlock:
+                    ids = self.cfg["players"]
+                    levels = {p: level for p, _, _, level in before["players"]}
+                    equipped = (ids[0], "kr-slot-t6-218", "kr-item-1600040")
+                    rows = self.sql("SELECT expires_at FROM player_inventory WHERE player_id=? AND sku_id=?", ids[0], equipped[2])
+                    if ([levels.get(p) for p in ids] != [16, 31] or equipped not in before["equipped"]
+                            or not rows or rows[0][0] != (2 if case.recipe == "level-expired" else None)):
+                        raise FileNotFoundError("requires controlled level 16/31 and +15 expiry fixture")
+                ok = self.room_medals(a, b, case.recipe)
+                if not ok:
+                    raise AssertionError("room medals disagree with both profile references")
+                verdict = "PASS", "both room medals matched on both clients"
             elif unlock:
                 verdict = self.unlock(a, case.recipe)
             elif case.recipe in {"early", "pvp"}:

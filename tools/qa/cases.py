@@ -74,12 +74,14 @@ GE-BUG-007|P0|C|create map ready play result return_room leave|Compare visible, 
 GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script
 GE-BUG-009|P1|C|create map ready play result return_room leave|AI Battle and Monster opponents use their own rules
 GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255
+ROOM-MEDALS|P1|C|profile close_profile create leave|Both clients see both Lv585 medals matching MyPage|room-medals
 PET-SWAP|P1|B|profile close_profile shop browse offer buy leave_shop profile close_profile profile close_profile|Bunny to seeded Dragoni to Bong, feed both and reopen; UI, 583, inventory and balances agree|pet-swap
 GE-BUG-011|P1|B|shop browse leave_shop|Dragoni 4100192 pet type and use
 GE-BUG-012|P1|B|shop browse leave_shop|Bomb295 and Bomb310 icons and use
 GE-BUG-013|P1|B|profile bag close_bag|CharDeco layers for wings, MotionBlur and glasses
 GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
-GE-BUG-015|P1|C|create leave|Compare item 1600040 in room from both clients
+GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
+LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI
 BOT-REPLACE|P0|C|create ready play result return_room leave|Kick then add or fill with a busy account DB; same host can retry and play
