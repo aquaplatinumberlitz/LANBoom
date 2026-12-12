@@ -545,6 +545,61 @@ class Batch:
         if state() != after:
             raise AssertionError("gift changed after login")
 
+    def pet_swap(self, who, before):
+        pid = self.cfg["players"][0]
+        food = "kr-item-1600283"
+        owned = {sku for player, sku, _, _ in before["inventory"] if player == pid}
+        keys = {f"kr-item-{n}" for n in (1600281, 1600282, 1600334, 4100192)}
+        if not keys <= owned or food in owned or (pid, "kr-slot-3", "kr-item-1600281") not in before["equipped"]:
+            raise FileNotFoundError("requires rc5-owned-pets with Bunny equipped and no food")
+        who.profile()
+        who.screen("green_icon")
+        who.select_pet(65, 370, "dragoni")
+        who.close_profile()
+        who.shop()
+        who.pet_food_offer()
+        receipt = who.buy(confirm=False)
+        if (receipt["item_key"], receipt["lucci_spent"], receipt["cash_spent"]) != (1600283, 1000, 0):
+            raise AssertionError("wrong pet food receipt")
+        who.leave_shop()
+        who.profile()
+        who.screen("dragoni")
+        for kind, label in [(4, "dragoni"), (10, "bong")]:
+            if kind == 10:
+                who.hover(65, 370)
+                who.screen("bong_tip")
+                who.select_pet(65, 370, label)
+            start = self.mark(who.name, "feed-" + label)
+            who.click(65, 306)
+            event = self.event(start, "native_tls_f4_pet_583_applied")
+            if (event["mode"], event["pet_type"], event["affection"]) != (1, kind, 7):
+                raise AssertionError("wrong Pet fed or wrong affection")
+            who.hover(355, 451)
+            # The previous tooltip can cover hearts 6–10 until reopening.
+            who.screen(label)
+        who.close_profile()
+        who.profile()
+        who.screen("bong")
+        who.screen("seven_hearts")
+        who.close_profile()
+
+        rows = self.sql("SELECT pet_type,pet_sys_id,affection,equipped FROM player_pets "
+                        "WHERE player_id=? ORDER BY pet_type", pid)
+        save(self.dest / "pets.json", rows)
+        if rows != [(1, 600001, 5, 0), (4, 150151, 7, 0), (10, 150549, 7, 1)]:
+            raise AssertionError("Pet identity, affection or active slot differs")
+        expected = dict(before)
+        expected["inventory"] = sorted(before["inventory"] + [(pid, food, 8, None)])
+        expected["equipped"] = [
+            (p, slot, "kr-item-1600334" if (p, slot) == (pid, "kr-slot-3") else sku)
+            for p, slot, sku in before["equipped"]
+        ]
+        expected["players"] = [
+            (p, xp, gold - (1000 if p == pid else 0), level)
+            for p, xp, gold, level in before["players"]
+        ]
+        return expected
+
     def purchase(self, who):
         if not self.cfg.get("purchase"):
             raise FileNotFoundError("requires price, SKU and image of expected item")
@@ -703,6 +758,8 @@ class Batch:
                 a.close_bag()
             elif case.recipe == "gift":
                 self.gift(a)
+            elif case.recipe == "pet-swap":
+                expected = self.pet_swap(a, before)
             elif case.recipe == "purchase":
                 self.purchase(a)
             else:
@@ -729,9 +786,11 @@ class Batch:
                 before["cash"] != after["cash"] or before["players"] != after["players"]
             ):
                 raise AssertionError("Unlock All purchase changed wallet")
+            if case.recipe == "pet-swap" and expected != after:
+                raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe == "delete" and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            writes = {"pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

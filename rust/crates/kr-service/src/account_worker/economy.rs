@@ -281,9 +281,6 @@ pub(super) enum EconomyRequest {
         mode: u32,
         unlock_all: bool,
     },
-    PetUnequip584 {
-        player: i64,
-    },
     PetBagEquip223 {
         player: i64,
         bag_sub_type: u32,
@@ -586,9 +583,6 @@ pub(super) fn execute(
             unlock_all,
             now,
         )?)),
-        EconomyRequest::PetUnequip584 { player } => {
-            EconomyReply::PlayerPets(store.unequip_player_pet_584(player, now)?)
-        }
         EconomyRequest::PetBagEquip223 {
             player,
             bag_sub_type,
@@ -1195,13 +1189,6 @@ impl AccountService {
         };
         match self.call(player_id, request).await? {
             EconomyReply::PetCare(receipt) => Ok(*receipt),
-            _ => Err(Error::WorkerFault),
-        }
-    }
-    pub async fn unequip_player_pet_584(&self, player_id: i64) -> Result<Vec<PlayerPetRecord>> {
-        let request = EconomyRequest::PetUnequip584 { player: player_id };
-        match self.call(player_id, request).await? {
-            EconomyReply::PlayerPets(pets) => Ok(pets),
             _ => Err(Error::WorkerFault),
         }
     }

@@ -4365,12 +4365,15 @@ pub(super) async fn persist_f4_equip_512_for_player(
                 candidate_keys.push(ek);
             }
         }
-        let is_pet = cat.sys_items_by_id.get(&sys_item_id).is_some_and(|r| r.item_type == 59) || (600_001..=600_094).contains(&sys_item_id);
+        let is_pet = cat
+            .sys_items_by_id
+            .get(&sys_item_id)
+            .is_some_and(|r| r.item_type == 59)
+            || (600_001..=600_094).contains(&sys_item_id);
         if sub_slot >= 255 {
             let mut persisted = false;
-            if is_pet {
-                persisted |= service.unequip_player_pet_584(player_id).await.is_ok();
-            }
+            // 512 can equip the replacement before removing the previous Pet.
+            // As for clothes, only clear a slot still occupied by this exact item.
             let mut cand_skus: Vec<String> = candidate_keys
                 .iter()
                 .map(|k| format!("kr-item-{k}"))

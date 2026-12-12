@@ -452,7 +452,9 @@ impl Store {
                 params![player_id, slot],
             )? == 1;
             let is_pet_slot = slot == "kr-slot-3"
-                || prev_sku.as_ref().is_some_and(|sku| self.pet_catalog.contains_key(sku))
+                || prev_sku
+                    .as_ref()
+                    .is_some_and(|sku| self.pet_catalog.contains_key(sku))
                 || prev_sku.as_deref().is_some_and(|s| {
                     matches!(
                         s,
@@ -547,9 +549,9 @@ fn sync_pet_equipped_tx(
             params![player_id, now],
         )?;
         let updated = tx.execute(
-            "UPDATE player_pets SET equipped = 1, updated_at = ?3
+            "UPDATE player_pets SET equipped = 1, updated_at = ?3, pet_sys_id = ?4
              WHERE player_id = ?1 AND pet_type = ?2",
-            params![player_id, i64::from(pet_type), now],
+            params![player_id, i64::from(pet_type), now, pet_sys_id],
         )?;
         if updated == 0 {
             tx.execute(

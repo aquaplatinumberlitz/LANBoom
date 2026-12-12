@@ -199,12 +199,30 @@ class Client:
         self.screen("gift_item" if gift else "offer")
         self.state = advance(self.state, "offer")
 
-    def buy(self):
-        self.screen("offer")
-        self.click(270, 461)
-        self.screen("confirm")
+    def pet_food_offer(self):
+        self.step("browse", "shop", (107, 81), "games_tab")
+        self.click(296, 114)
+        self.screen("pet_food")
+        self.click(222, 516)
+        self.screen("food_offer")
+        self.state = advance(self.state, "offer")
+
+    def select_pet(self, x, y, label):
+        self.screen("profile")
+        self.batch.mark(self.name, "select-" + label)
+        self.click(x, y, button=3)
+        self.screen("pet_menu")
+        self.click(x + 51, y + 11)
+        self.hover(355, 451)
+        self.screen(label)
+
+    def buy(self, *, confirm=True):
+        self.screen("offer" if confirm else "food_offer")
         start = self.batch.mark(self.name, "buy")
-        self.click(342, 395)
+        self.click(270, 461)
+        if confirm:
+            self.screen("confirm")
+            self.click(342, 395)
         receipt = self.batch.event(start, "native_tls_f4_shop_506_replied")
         self.screen("success")
         self.click(400, 396)

@@ -445,7 +445,10 @@ impl LoadedShopSsi1Catalog {
         let mut cash_prices = std::collections::HashMap::new();
         let mut item_ids_by_key = std::collections::HashMap::new();
         let mut meta_by_key = std::collections::HashMap::new();
-        let mut sys_items_by_id = std::collections::BTreeMap::new();
+        let mut sys_items_by_id = std::collections::BTreeMap::<
+            u32,
+            kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord,
+        >::new();
         for (idx, part) in fxstock_parts.iter().enumerate() {
             encode_shop_stock_part_64(total_parts, idx as u32, &part.stream_bytes)?;
             for entry in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_prices(&part.stream_bytes)
@@ -487,7 +490,15 @@ impl LoadedShopSsi1Catalog {
             )
             .unwrap_or_default()
             {
-                if rec.item_type == 19 && matches!(tab, [2, 4..=7]) {
+                // A generic AvatarDeco alias can precede the actual Pet icon (150151).
+                // Prefer the decoded species over a placeholder, regardless of stock order.
+                if (rec.item_type == 19 && matches!(tab, [2, 4..=7]))
+                    || (rec.item_type == 59
+                        && rec.field_56 != 0
+                        && sys_items_by_id
+                            .get(&rec.item_id)
+                            .is_some_and(|old| old.item_type == 59 && old.field_56 == 0))
+                {
                     sys_items_by_id.insert(rec.item_id, rec);
                 } else {
                     sys_items_by_id.entry(rec.item_id).or_insert(rec);
@@ -1593,12 +1604,19 @@ impl Config {
                 let index = Arc::make_mut(&mut settings.pet_catalog);
                 for (key, id) in &cat.item_ids_by_key {
                     if let Some(record) = cat.sys_items_by_id.get(id)
-                        && record.item_type == 59 && (1..=94).contains(&record.field_56)
+                        && record.item_type == 59
+                        && (1..=94).contains(&record.field_56)
                     {
                         let pet = crate::accounts::PetIdentity {
-                            kind: record.field_56, item: *id, name: record.name.clone(),
+                            kind: record.field_56,
+                            item: *id,
+                            name: record.name.clone(),
                         };
                         index.insert(format!("kr-item-{key}"), pet.clone());
+                        if *id == 600_001 {
+                            index.insert("kr-item-600001".into(), pet.clone());
+                            index.insert("collection.fx.Pet.Pet_001".into(), pet.clone());
+                        }
                         index.insert(format!("kr-sysitem-{id}"), pet);
                     }
                 }

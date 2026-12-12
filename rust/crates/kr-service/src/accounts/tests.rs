@@ -801,6 +801,7 @@ fn schema1_upgrade_preserves_all_old_account_session_profile_audit_data_and_old_
         .unwrap();
     assert_eq!(idle, (None, None));
     let mut store = Store {
+        pet_catalog: Default::default(),
         live_utc: 0,
         db,
         random: entropy,
