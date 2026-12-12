@@ -4,7 +4,7 @@
 agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
 
 ```bash
-python3 -m tools.qa.status qa1131-final qa1131-life qa1131-roles qa1131-recheck qa1131-hold qa1131-cycle qa1131-all qa1131-pet qa1131-bunny --fail ZOMBIE-CLOCK --fail GE-BUG-008
+python3 -m tools.qa.status qa1136-swap qa1136-swap2 qa1136-tooltip qa1136-regress qa1136-life
 ```
 
 Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Hai kết quả trái
@@ -132,6 +132,13 @@ mà client chỉ gửi một yêu cầu thì chưa kiểm được hai yêu cầ
 màn sảnh và sự vắng mặt của từng nút. Mốc trống RC4 không phù hợp khi đã
 có Chợ ma thuật và Cửa hàng thời gian. Chưa có đủ hai vùng thì chỉ kiểm
 bằng mẫu thanh cũ, cần chấm lại thủ công nếu khác.
+
+**Pet:** T2 `RC2-PET` trên `rc5-equipped.json` (Kami mini, khớp cả kho, Pet và slot).
+`PET-SWAP` trên `rc5-pet-swap.json`: S1 thường, Bunny ở slot 3, đã có 1600282, 1600334
+và 4100192, chưa có thức ăn. Dùng ảnh tên bên trái x=103 để tránh tooltip. Đổi sang
+Dragoni, mua 10 hộp giá 1.000 vàng, cho ăn, kiểm tooltip Bé Bông, gắn và cho ăn ngay
+trước 512. Kiểm hai 583, mở lại xem tim, so cả kho và tiền. Không tính là đã mua 4100192.
+Ảnh 006–037 trong `qa1136-swap2/PET-SWAP/1`, đối chứng lỗi `qa1136-fixed`.
 
 **Hợp sức:** T2, fixture S1 thường `rc5-mode-base.json`, hai tài khoản trống
 trang bị boom. Gom `--case BOMB-COLLIDE --case BOMB-HOLD --case GOLEM-MISS`.
