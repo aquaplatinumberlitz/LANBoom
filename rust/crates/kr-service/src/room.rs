@@ -51,6 +51,7 @@ pub struct Member {
     pub(crate) life: crate::life::Player,
     pub(crate) accessories: kr_wire::kr00967::SlotAccessoryPacket,
     pub(crate) fanfare: Option<u16>,
+    pub(crate) pending_team: Option<u8>,
     pub(crate) pet: Option<kr_wire::kr00967::PetInfo>,
     pub(crate) level: u16,
     pub(crate) bot_carried_needle: bool,
@@ -853,6 +854,7 @@ impl Room {
                 life: crate::life::Player::default(),
                 accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
                 fanfare: None,
+                pending_team: None,
                 pet: None,
                 level: 0,
                 bot_carried_needle: false,
@@ -885,6 +887,11 @@ impl Room {
             return Err(io::Error::other("duplicate setup"));
         }
         m.setup = true;
+        // Start104 may complete setup before the writer. Consume the choice
+        // here so both paths use the same team and clear guest readiness.
+        if let Some(team) = m.pending_team.take() {
+            self.choose(key, None, Some(team))?;
+        }
         Ok(())
     }
     pub fn ready(&mut self, key: Membership) -> io::Result<()> {
