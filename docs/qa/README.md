@@ -1,5 +1,19 @@
 # LANBoom QA — tiếp quản, kiểm lỗi và bàn giao
 
+Đọc [STATUS.md](STATUS.md) trước khi test. Đây là báo cáo tổng hợp duy nhất cho
+agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
+
+```bash
+python3 -m tools.qa.status qa1127-chain qa1128-cycle qa1128-all qa1128-life --fail PVE-BOSS --fail PVE-MOBS
+```
+
+Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Hai kết quả trái
+nhau trên cùng ID thành FLAKY. Chỉ thêm FAIL trực tiếp có bằng chứng cùng bản;
+không chuyển FAIL chẩn đoán thành lỗi game. Khi đổi gói, client, oracle hoặc logic,
+loại lô bị ảnh hưởng và chạy lại. Lệnh chỉ thay bảng giữa hai mốc; cập nhật
+build, lỗi duy nhất, bằng chứng, giới hạn và bước tiếp theo trong phần chữ. Giữ
+lịch sử riêng, không lấy PASS từ checkpoint cũ.
+
 Dành cho Codex, agy và tester mới. Mục tiêu: mở lại được **đúng ca đang dở** mà
 không cần lịch sử chat. Đây là hướng dẫn vận hành, không phải báo cáo nghiệm thu.
 Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../PLAN.md#dashboard).

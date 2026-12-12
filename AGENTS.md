@@ -139,7 +139,8 @@ diff và nội dung bàn giao trước khi gửi. Báo kết quả/nghiệm thu 
 ## QA game: dùng lại phiên Wine theo lô
 
 **Bắt buộc trước khi test:** mọi agent (Codex, agy và phiên mới) đọc và áp dụng
-[quy trình QA chuẩn](docs/qa/README.md). Dùng bộ thao tác chung và khai báo dữ liệu ca;
+[quy trình QA chuẩn](docs/qa/README.md) và [trạng thái chung](docs/qa/STATUS.md).
+Cập nhật STATUS.md khi đổi nhóm QA hoặc xong đợt sửa lớn. Dùng bộ thao tác chung và khai báo dữ liệu ca;
 không nhân bản script điều khiển. Tiếp tục từ ca dở cùng build, giữ bằng chứng lần lỗi đầu.
 
 - Trước khi mở Wine, đối chiếu toàn bộ danh mục map và Shop của gói với nguồn KR cùng build.

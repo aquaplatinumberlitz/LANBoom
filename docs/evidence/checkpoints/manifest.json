@@ -1,7 +1,7 @@
 {
   "schema": "kre-checkpoints-v2",
-  "last_id": "CP419",
-  "completed_count": 419,
+  "last_id": "CP420",
+  "completed_count": 420,
   "audit_interval": null,
   "last_periodic_audit": 256,
   "next_periodic_audit": null,
@@ -1330,6 +1330,12 @@
       "state": "open",
       "canonical": "docs/protocol/f2-special-mode-inround-wire-re.md",
       "reference": "docs/evidence/checkpoints/records/CP419.json"
+    },
+    {
+      "id": "KRE-GE007",
+      "state": "open",
+      "canonical": "docs/protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md",
+      "reference": "docs/evidence/checkpoints/records/CP420.json"
     }
   ],
   "version": 2,
@@ -4685,6 +4691,14 @@
       "path": "docs/evidence/checkpoints/records/CP419.json",
       "bytes": 8050,
       "sha256": "3d5056065e86d2043a982f844e2d13d3523d5c8eb5e5c3a8f64472c37804f247"
+    },
+    {
+      "id": "CP420",
+      "lifecycle": "complete",
+      "recorded_utc": "2026-12-12T14:03:12Z",
+      "path": "docs/evidence/checkpoints/records/CP420.json",
+      "bytes": 7008,
+      "sha256": "4d50daf03aa5fafa66991ee5db7d0a3a3b68f567014b243d133928ef390facaf"
     }
   ],
   "audit_policy": {
