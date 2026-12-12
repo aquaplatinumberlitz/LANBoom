@@ -1206,6 +1206,7 @@ impl F6LiveEventsEngine {
                 match store.purchase_native_lucci_cart(
                     player_id,
                     &[crate::accounts::NativeCartLine {
+                        rental_days: 0,
                         item_key: entry.sys_item_id,
                         bundle_quantity: entry.qty.max(1),
                         lucci_cost,

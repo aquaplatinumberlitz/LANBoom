@@ -1139,6 +1139,8 @@ impl LoadedShopSsi1Catalog {
                     {
                         out.key = idx;
                     }
+                    // Slot01_0001 is an actual orange backdrop, not a placeholder.
+                    // A badge, fanfare or hidden rank does not grant that backdrop.
                     let pair = leaf
                         .strip_prefix("Slot")
                         .and_then(|s| s.split_once('_'))
@@ -1146,9 +1148,10 @@ impl LoadedShopSsi1Catalog {
                             let sl = sl.parse::<u8>().ok().filter(|&v| v <= 8)?;
                             let id = id.parse::<u16>().ok().filter(|&v| v > 0)?;
                             Some((sl, id))
-                        })
-                        .unwrap_or((1, 1));
-                    if !out.slot_decos.contains(&pair) {
+                        });
+                    if let Some(pair) = pair
+                        && !out.slot_decos.contains(&pair)
+                    {
                         out.slot_decos.push(pair);
                     }
                 }

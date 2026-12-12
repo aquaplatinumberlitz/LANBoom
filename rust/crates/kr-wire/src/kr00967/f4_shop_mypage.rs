@@ -1514,6 +1514,7 @@ struct FxStockParsedRecord<'a> {
     name: &'a [u8],
     item_id: u32,
     bundle_count: u32,
+    rental_days: u16,
     icon: &'a [u8],
     price: u32,
     ref_price: u32,
@@ -1525,6 +1526,8 @@ struct FxStockParsedRecord<'a> {
 /// Server-side Shop item metadata parsed from KR 00967 `fxstock*.ini` (`0x1198CE0`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FxStockItemMeta {
+    /// Nonzero for a rental. Duration is taken from stock, never the request.
+    pub rental_days: u16,
     pub key: u32,
     pub item_type: u8,
     pub item_id: u32,
@@ -1630,11 +1633,14 @@ fn visit_fxstock_records(
         let icon = take_slice(&mut cur, icon_len)?;
         let price = read_le_u32(&mut cur)?;
         let ref_price = read_le_u32(&mut cur)?;
-        let _mid = take_slice(&mut cur, 12)?;
+        let mid = take_slice(&mut cur, 12)?;
         let currency = take_slice(&mut cur, 1)?[0];
         let tail = take_slice(&mut cur, 15 + 68)?;
         let char_hint = u16::from_le_bytes([tail[4], tail[5]]);
+        // KR 00967: LevelChanger +15 = 1 day, captain set = 7,
+        // black dragon wings = 7/30, unlimited character = 0.
         visit(FxStockParsedRecord {
+            rental_days: u16::from_le_bytes([mid[5], mid[6]]),
             key,
             item_type,
             name,
@@ -1685,6 +1691,7 @@ pub fn parse_fxstock_metas(stream_bytes: &[u8]) -> io::Result<Vec<FxStockItemMet
     let mut metas = Vec::new();
     visit_fxstock_records(stream_bytes, |rec| {
         metas.push(FxStockItemMeta {
+            rental_days: rec.rental_days,
             key: rec.key,
             item_type: rec.item_type,
             item_id: rec.item_id,
@@ -4979,7 +4986,11 @@ mod wave2a_deep_f4_wire_tests {
             r.extend_from_slice(icon);
             r.extend_from_slice(&price.to_le_bytes());
             r.extend_from_slice(&ref_price.to_le_bytes());
-            r.extend_from_slice(&[0u8; 12]); // _mid
+            let mut mid = [0u8; 12];
+            if key == 1002 {
+                mid[5..7].copy_from_slice(&365u16.to_le_bytes());
+            }
+            r.extend_from_slice(&mid);
             r.push(currency);
             r.extend_from_slice(&[0u8; 15 + 68]); // _tail
             r
@@ -5044,6 +5055,7 @@ mod wave2a_deep_f4_wire_tests {
 
         let metas = parse_fxstock_metas(&reparsed.stream_bytes).expect("metas");
         assert_eq!(metas.len(), 2);
+        assert_eq!((metas[0].rental_days, metas[1].rental_days), (0, 365));
         assert_eq!(
             (
                 metas[0].key,

@@ -991,7 +991,7 @@ impl LiveFullGameHub {
             echo
         };
         let equipped = store
-            .list_equipped(player.player_id)
+            .list_equipped_at(player.player_id, now)
             .map_err(|_| denied())?;
         let sku = || equipped.iter().map(|eq| eq.sku_id.as_str());
         let name = wire::text949x::encode_name(&player.display_name)?;
@@ -1216,7 +1216,7 @@ impl LiveFullGameHub {
             let session = social.primary.get(&player.player_id).ok_or_else(denied)?.0;
             let mut store = hub.store()?;
             let equipped = store
-                .list_equipped(player.player_id)
+                .list_equipped_at(player.player_id, utc()?)
                 .map_err(|_| denied())?;
             let sku = || equipped.iter().map(|eq| eq.sku_id.as_str());
             let name = wire::text949x::encode_name(&player.display_name)?;

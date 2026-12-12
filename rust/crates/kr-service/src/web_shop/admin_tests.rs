@@ -1281,6 +1281,7 @@ async fn p521_end_to_end_inner() {
         .purchase_native_lucci_cart(
             player_a_id,
             vec![NativeCartLine {
+                rental_days: 0,
                 item_key: 1101,
                 bundle_quantity: 3,
                 lucci_cost: 0,
