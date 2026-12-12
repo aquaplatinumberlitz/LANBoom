@@ -316,19 +316,29 @@ class Client:
         self.batch.event(start, "native_tls_room_request", 97)
         self.screen("blue")
 
-    def map(self):
+    def map(self, name="Forest12"):
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
         self.screen("picker")
         self.click(559, 155)
-        self.screen("all")
-        self.click(387, 407)
-        self.screen("selected")
+        if name == "Forest12":
+            self.screen("all")
+            self.click(387, 407)
+            self.screen("selected")
+        else:
+            for _ in range(3):
+                self.click(638, 470)
+                time.sleep(0.3)
+            # Reopening the picker keeps the last scroll position.
+            self.screen("role_bottom")
+            self.click(389, {"Zombie04": 447, "Gumiho01": 390}[name])
+            time.sleep(0.4)
+            self.snap("selected-" + name)
         self.click(400, 558)
-        self.screen("forest12")
+        self.screen("forest12" if name == "Forest12" else "room")
         event = self.batch.event(start, "native_tls_room_map_selected")
-        if event.get("map_name") != "Forest12":
+        if event.get("map_name") != name:
             raise AssertionError("wrong map")
 
     def join(self):
@@ -349,7 +359,7 @@ class Client:
         host.screen("ready")
         self.state = advance(self.state, "ready")
 
-    def play(self, host):
+    def play(self, host, *, trap_host=False):
         host.screen("ready")
         start = self.batch.mark(host.name, "start")
         host.hover(460, 487)
@@ -358,29 +368,39 @@ class Client:
         self.screen("match", 20)
         host.screen("match")
         self.state = advance(self.state, "play")
-        self.batch.mark(self.name, "trap")
-        self.xdo("keydown", "space")
-        time.sleep(0.16)
-        self.xdo("keyup", "space")
+        actor = host if trap_host else self
+        actor.batch.mark(actor.name, "trap")
+        actor.xdo("keydown", "space")
+        try:
+            time.sleep(0.16)
+        finally:
+            actor.xdo("keyup", "space")
         return start
 
-    def result(self, host, start):
+    def result(self, host, start, *, winner, levels):
         self.batch.event(start, "native_tls_room_s2c", 175, 24)
         self.screen("result", 9)
         host.screen("result", 5)
         self.state = advance(self.state, "result")
 
         # The result panel counts upwards. Compare only completed totals.
+        def correct(who, frame):
+            # Rows stay in slot order. A/B in the original award references
+            # denote loser/winner; the highlighted row depends on the seat.
+            ref = "B" if who.name == winner else "A"
+            rows = "award" if host.name == winner else "reverse"
+            level = levels[who.name]
+            xp = f"award_{ref}_xp" + ("" if level == 1 else f"_lv{level}")
+            return (
+                who.visible("result", frame)
+                and all(who.visible(f"{rows}_{ref}_{field}", frame) for field in ("win", "loss"))
+                and who.visible(f"award_{ref}_gold", frame)
+                and who.visible(xp, frame)
+            )
+
         def final_values():
             frames = [who.frame() for who in (self, host)]
-            if all(
-                who.visible("result", frame)
-                and all(
-                    who.visible(f"award_{who.name}_{field}", frame)
-                    for field in ("win", "loss", "gold", "xp")
-                )
-                for who, frame in zip((self, host), frames)
-            ):
+            if all(correct(who, frame) for who, frame in zip((self, host), frames)):
                 return frames
 
         if "award_A_win" in self.batch.refs:

@@ -295,11 +295,13 @@ class Batch:
     def close(self):
         self.stack.close()
 
-    def match(self, guest, host, rounds, early):
+    def match(self, guest, host, rounds, early, maps=()):
         start = host.create(early)
         selection = self.event(start, "native_tls_room_map_selected")
         if selection["map_name"] != "Forest07":
             raise AssertionError("unexpected default map")
+        if maps:
+            host.map(maps[0])
         host.team()
         if early:
             self.event(start, "native_tls_room_setup_written")
@@ -318,18 +320,34 @@ class Batch:
                 }
 
             before = balances()
+            level_by_id = dict(self.sql("SELECT player_id,level FROM player_profiles"))
+            levels = dict(zip(("A", "B"), (level_by_id[p] for p in ids), strict=True))
             high = self.sql("SELECT coalesce(max(id),0) FROM ledger_entries")[0][0]
+            if maps and i and maps[i] != maps[i - 1]:
+                host.map(maps[i])
+            trap_host = bool(maps) and i % 2 == 0
+            winner = guest.name if trap_host else host.name
             guest.ready(host)
-            marker = guest.play(host)
-            guest.result(host, marker)
+            marker = guest.play(host, trap_host=trap_host)
+            if maps:
+                op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
+                self.event(marker, "native_tls_room_s2c", op)
+                self.event(marker, "native_tls_room_request", 118)
+            guest.result(host, marker, winner=winner, levels=levels)
             rows = self.sql(
                 "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE id>? AND kind='match_reward'",
                 high,
             )
             after = balances()
-            save(self.dest / f"round-{i}.json", {"before": before, "after": after, "ledger": rows})
+            save(
+                self.dest / f"round-{i}.json",
+                {"before": before, "levels": levels, "after": after, "ledger": rows},
+            )
             check_rewards(before, after, rows, ids)
-            if {p: [x, g] for _, p, x, g in rows} != dict(zip(ids, self.cfg["awards"], strict=True)):
+            awards = self.cfg["awards"]
+            if winner == "A":
+                awards = awards[::-1]
+            if {p: [x, g] for _, p, x, g in rows} != dict(zip(ids, awards, strict=True)):
                 raise AssertionError("win/loss awards do not match fixture")
         guest.leave()
         host.leave()
@@ -539,7 +557,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            b = self.client("B") if case.recipe in {"early", "pvp", "badge"} else None
+            b = self.client("B") if case.recipe in {"early", "pvp", "badge", "role-result"} else None
             for who in self.clients.values():
                 who.screen("lobby")
             before = self.snapshot()
@@ -551,6 +569,9 @@ class Batch:
                 verdict = self.unlock(a, case.recipe)
             elif case.recipe in {"early", "pvp"}:
                 self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early")
+            elif case.recipe == "role-result":
+                maps = ("Zombie04", "Zombie04", "Gumiho01", "Gumiho01")
+                self.match(a, b, len(maps), False, maps)
             elif case.recipe == "map":
                 a.create()
                 a.map()
@@ -613,14 +634,15 @@ class Batch:
                 raise AssertionError("Unlock All purchase changed wallet")
             if case.recipe == "delete" and expected != after:
                 raise AssertionError("account changed after relogin")
-            if case.recipe not in ("pvp", "early", "purchase", "gift", "xu", "delete") and before != after:
+            writes = {"pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
             if unlock:
                 return verdict
-            if case.recipe == "pvp" and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", "role-result"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

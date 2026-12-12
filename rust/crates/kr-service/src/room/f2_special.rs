@@ -287,30 +287,50 @@ impl Room {
         let mut replies = Vec::new();
         let mut winner = None;
         let reported_slot = match opcode {
-            ZombieCommand182::OPCODE => {
-                let cmd = ZombieCommand182::decode(body)
-                    .map_err(|_| io::Error::other("invalid ZombieCommand182"))?
-                    .0;
-                let slot = role_slot(&cmd);
-                let target_slot = match cmd {
-                    RoleCommand::Kind0 { b, .. } => b.min(7),
-                    RoleCommand::Kind2 { slot, .. }
-                    | RoleCommand::Kind3 { slot, .. }
-                    | RoleCommand::Kind4 { slot, .. }
-                    | RoleCommand::Kind5 { slot } => slot,
+            ZombieCommand182::OPCODE | GumihoCommand236::OPCODE => {
+                let zombie = opcode == ZombieCommand182::OPCODE;
+                let cmd = if zombie {
+                    ZombieCommand182::decode(body)
+                        .map_err(|_| io::Error::other("invalid ZombieCommand182"))?
+                        .0
+                } else {
+                    GumihoCommand236::decode(body)
+                        .map_err(|_| io::Error::other("invalid GumihoCommand236"))?
+                        .0
                 };
-                if all_slots_teams.iter().any(|&(s, _)| s == target_slot) {
-                    session.infected_slots.insert(target_slot);
-                    replies.push((
-                        "zombie212",
-                        ZombieSync212::OPCODE,
-                        ZombieSync212::Shared(RoleSync::State1 {
-                            slot_a: target_slot,
-                            slot_b: actor_member.slot,
-                        })
-                        .encode()
-                        .map_err(io::Error::other)?,
-                    ));
+                let slot = role_slot(&cmd);
+                // A table report (including initialization) is not a contact.
+                // Still route it through slot ownership and report accounting below.
+                let target = match cmd {
+                    RoleCommand::Kind2 { .. } => None,
+                    RoleCommand::Kind0 { b, .. } if zombie => Some(b),
+                    _ => Some(slot.unwrap_or(actor_member.slot)),
+                };
+                if let Some(target) = target
+                    && all_slots_teams.iter().any(|&(s, _)| s == target)
+                {
+                    session.infected_slots.insert(target);
+                    let sync = RoleSync::State1 {
+                        slot_a: target,
+                        slot_b: actor_member.slot,
+                    };
+                    replies.push(if zombie {
+                        (
+                            "zombie212",
+                            ZombieSync212::OPCODE,
+                            ZombieSync212::Shared(sync)
+                                .encode()
+                                .map_err(io::Error::other)?,
+                        )
+                    } else {
+                        (
+                            "gumiho357",
+                            GumihoSync357::OPCODE,
+                            GumihoSync357::Shared(sync)
+                                .encode()
+                                .map_err(io::Error::other)?,
+                        )
+                    });
                     if all_slots_teams.len() >= 2
                         && all_slots_teams
                             .iter()
@@ -318,32 +338,6 @@ impl Room {
                     {
                         winner = Some(session.zombie_team);
                     }
-                }
-                slot
-            }
-            GumihoCommand236::OPCODE => {
-                let cmd = GumihoCommand236::decode(body)
-                    .map_err(|_| io::Error::other("invalid GumihoCommand236"))?
-                    .0;
-                let slot = role_slot(&cmd);
-                let target_slot = slot.unwrap_or(actor_member.slot);
-                session.infected_slots.insert(target_slot);
-                replies.push((
-                    "gumiho357",
-                    GumihoSync357::OPCODE,
-                    GumihoSync357::Shared(RoleSync::State1 {
-                        slot_a: target_slot,
-                        slot_b: actor_member.slot,
-                    })
-                    .encode()
-                    .map_err(io::Error::other)?,
-                ));
-                if all_slots_teams.len() >= 2
-                    && all_slots_teams
-                        .iter()
-                        .all(|&(s, _)| session.infected_slots.contains(&s))
-                {
-                    winner = Some(session.zombie_team);
                 }
                 slot
             }
@@ -656,12 +650,13 @@ impl Room {
                 let (red, blue) = count_coloring_tiles(&session.tile_owners);
                 if blue > red { 1 } else { 0 }
             }
-            SpecialMode::Zombie => {
-                // Humans win if at least one human survived until timeout!
-                all_slots_teams
-                    .iter()
-                    .find(|&&(slot, _)| !session.infected_slots.contains(&slot))
-                    .map_or(session.zombie_team, |&(_, team)| team)
+            SpecialMode::Zombie | SpecialMode::Gumiho => {
+                // Only living humans count. A dead slot cannot take the
+                // surviving team's win just because it sorts first.
+                self.members
+                    .values()
+                    .find(|m| m.life.death.is_none() && !session.infected_slots.contains(&m.slot))
+                    .map_or(session.zombie_team, |m| m.team)
             }
             SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
                 if session.capong_scores.1 > session.capong_scores.0 {
@@ -1026,6 +1021,74 @@ mod tests {
         room.ack(a, round).unwrap();
         assert!(room.ack(b, round).unwrap());
         (room, round, a, b)
+    }
+
+    #[test]
+    fn role_round_elimination_prefers_only_survivor_and_timeout_prefers_human() {
+        for mode in [SpecialMode::Gumiho, SpecialMode::Zombie] {
+            let (mut room, round, _, _) = seeded_two_team_room();
+            room.arm_f2_special_mode(round, mode).unwrap();
+            let now = Instant::now();
+            room.arm_f2_special_live_packets(round, now).unwrap();
+            for (dead, winning_team) in [(0, 3), (1, 0)] {
+                let mut variant = room.clone();
+                variant
+                    .members
+                    .values_mut()
+                    .find(|m| m.slot == dead)
+                    .unwrap()
+                    .life
+                    .death = Some(now);
+                assert_eq!(
+                    variant.poll_f2_special_timeout(now).unwrap().2,
+                    winning_team,
+                    "{mode:?}: eliminated slot {dead}"
+                );
+            }
+            assert!(
+                room.poll_f2_special_timeout(now + Duration::from_secs(89))
+                    .is_none()
+            );
+            assert_eq!(
+                room.poll_f2_special_timeout(now + Duration::from_secs(90))
+                    .unwrap()
+                    .2,
+                0
+            );
+        }
+    }
+
+    #[test]
+    fn role_table_reports_do_not_infect_or_end_a_round() {
+        for mode in [SpecialMode::Zombie, SpecialMode::Gumiho] {
+            let (mut room, round, human, seed) = seeded_two_team_room();
+            room.arm_f2_special_mode(round, mode).unwrap();
+            let now = Instant::now();
+            room.arm_f2_special_live_packets(round, now).unwrap();
+            for (actor, slot) in [(human, 0), (seed, 1), (human, 0)] {
+                let cmd = RoleCommand::Kind2 {
+                    slot,
+                    table_a: 3,
+                    table_b: 4,
+                };
+                let (opcode, body) = if mode == SpecialMode::Zombie {
+                    (182, ZombieCommand182(cmd).encode().unwrap())
+                } else {
+                    (236, GumihoCommand236(cmd).encode().unwrap())
+                };
+                let (updates, winner) = room.observe_f2_inround_live(actor, opcode, &body).unwrap();
+                assert_eq!(winner, None, "{mode:?}: slot {slot}");
+                assert!(updates.is_empty(), "{mode:?}: unexpected role change");
+            }
+            assert!(
+                room.poll_f2_special_timeout(now + Duration::from_secs(10))
+                    .is_none()
+            );
+            assert_eq!(
+                room.f2_special.as_ref().unwrap().infected_slots,
+                BTreeSet::from([1])
+            );
+        }
     }
 
     #[test]

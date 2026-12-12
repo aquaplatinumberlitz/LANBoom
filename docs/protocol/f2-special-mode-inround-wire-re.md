@@ -134,3 +134,25 @@ hai đội; catch/escape; transform; KO/đổi round; CAPong bóng đi, hụt v�
 thắng và control, ghi opcode/bytes/cursor, actor/team/object trước–sau và kết quả 175/180 qua ván kế.
 Quyền server, mapping trường chưa đặt tên, ngưỡng thắng/hòa và reset vẫn `unknown`; capture với
 server cục bộ chỉ xác nhận tương thích client trong điều kiện đo được.
+
+## CP419 · Đối chứng hai người chơi trên Zombie04 và Gumiho01
+
+[KRE-GE003](https://github.com/aquaplatinumberlitz/LANBoom/issues/1127), KR 00967, VI, Wine 10.0, S1 nội bộ P535. Lỗi xác nhận trước sửa ở Gumiho01:
+chủ phòng đứng yên sau khi đặt boom, chỉ chủ phòng bị loại, cả hai màn hình
+vẫn ghi chủ phòng thắng 100 vàng. Đổi người đặt boom vẫn cùng người thắng.
+Server dùng đội đầu danh sách cho Hồ ly, còn Zombie tìm người chưa nhiễm
+kể cả đã chết. Khi còn người sống chưa nhiễm, chỉ chọn trong những người đó.
+Nếu người duy nhất còn lại là vai khởi đầu thì đội của vai đó thắng trong ca 2P.
+Chưa chứng minh kết quả hòa khi cùng chết hay chia đội 3–8 người.
+
+Test server riêng phát báo cáo bảng kind 2 hợp lệ của người chưa nhiễm:
+trước sửa tạo kết quả thắng ngay cho đội khởi đầu. Cả 182 và 236 nay giữ
+kiểm tra quyền sở hữu ô và hạn mức báo cáo, không đổi vai vì kind 2.
+Chưa quan sát client tự phát kind 2 trong các trận này. Không dùng việc thấy
+212/357 trong log gửi làm bằng chứng nhân vật đã biến hình trên máy người chơi.
+
+Các đối chứng riêng không đưa vào cấu hình chính: đặt 121 thành 6/47 đổi giao
+diện chọn map sau trận; chưa xác nhận lây khi hai nhân vật đi vào cùng ô. Thử
+197, 198 và từng trường thời gian của 153 chưa đưa đồng hồ đầu trận về 90 giây.
+Trên Zombie04 vẫn thấy kết quả khi còn 00:30 trên cả hai máy. Tiếp tục giữ mở
+đồng hồ, chuyển vai, tiếp xúc và xử lý kết thúc theo luật riêng của mode.
