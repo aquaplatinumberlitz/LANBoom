@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -142,11 +143,11 @@ class Desktop(Batch):
                 region = img.crop((x, y + dy, right, bottom + dy)).convert("RGB")
                 diff = ImageChops.difference(region, expected)
                 if sum(ImageStat.Stat(diff).mean) / 3 < limit:
-                    return True
+                    return (dy,)
             return False
 
         try:
-            self.until(match, name, seconds)
+            return self.until(match, name, seconds)[0]
         finally:
             if img is not None:
                 self.record(win, img, name)
@@ -217,6 +218,45 @@ class Desktop(Batch):
         who.shop()
         who.leave_shop()
 
+    def heartbeat_loss(self):
+        who, start = self.enter(False)
+        who.shop()
+        who.leave_shop()
+        audit(self.events()[start:])
+        beat = self.until(lambda: next(self.player_state.glob("run-*/beat"), None), "heartbeat")
+        first = int(beat.read_text().strip() or 0)
+        self.until(lambda: int(beat.read_text().strip() or 0) > first, "live heartbeat", 3)
+        self.mark("O1", "suspend launcher only")
+        if self.deadline - time.monotonic() < 20:
+            raise FileNotFoundError("insufficient time for heartbeat control")
+        client_log = self.data / "game/vi/CALog.log"
+        marker = b"NoticeDisconnected. errorcode=10"
+        count = client_log.read_bytes().count(marker)
+        at = time.monotonic()
+        try:
+            self.launcher.send_signal(signal.SIGSTOP)
+            time.sleep(11.5)
+            paused = time.monotonic() - at
+            who.snap("paused")
+        finally:
+            self.launcher.send_signal(signal.SIGCONT)
+        self.until(lambda: self.mapped(self.ui, True), "launcher after stale beat", 22)
+        shift = self.anchor(self.ui, "game_error")
+        trace = self.exit_trace()
+        shutil.copyfile(trace, self.dest / "paused.log")
+        self.check_exit("companion", 0)
+        if "event=stop_requested reason=heartbeat" not in trace.read_text():
+            raise AssertionError("missing explicit heartbeat expiry")
+        if client_log.read_bytes().count(marker) <= count:
+            raise AssertionError("missing client error 10")
+        save(self.dest / "loss.json", {"pause_seconds": paused, "reason": "heartbeat", "client_error": 10})
+        self.mark("O1", "heartbeat expiry; retry")
+        self.click(self.ui, 66, 430 + shift)
+        who, start = self.enter(False)
+        who.shop()
+        who.leave_shop()
+        self.exit_game(who, start, "recovered")
+
     def launch(self):
         self.cmd("xdotool", "windowactivate", "--sync", self.ui)
         self.anchor(self.ui, "play_ready")
@@ -281,12 +321,15 @@ class Desktop(Batch):
         self.mark("O1", tag + " exit and ready")
         self.after_account = tag not in ("guest", "login")
 
-    def check_exit(self, source, code):
+    def exit_trace(self):
         logs = [p for p in self.traces.glob("prelogin-*.log") if p.stat().st_mtime_ns != self.prior.get(p)]
         if len(logs) != 1:
             raise AssertionError("expected one new launcher exit log")
+        return logs[0]
+
+    def check_exit(self, source, code):
         expected = f"event=launcher_end first={source} exit_code=Some({code})"
-        if expected not in logs[0].read_text().splitlines():
+        if expected not in self.exit_trace().read_text().splitlines():
             raise AssertionError("unexpected launcher exit attribution")
 
     def server_close(self, confirm):
@@ -365,6 +408,9 @@ class Desktop(Batch):
                 self.heartbeat(who)
                 self.exit_game(who, at, "hidden")
                 return "PASS", "20s hidden, beat and final Shop action"
+            if case.recipe == "beat-loss":
+                self.heartbeat_loss()
+                return "PASS", "heartbeat expiry then relogin and Shop on same S1"
             if case.recipe == "stop-server":
                 who, at = self.enter(False)
                 who.screen("lobby")
@@ -379,6 +425,9 @@ class Desktop(Batch):
                 )
                 self.anchor(self.ui, "game_error")
                 self.check_exit("companion", 1)
+                trace = self.exit_trace().read_text()
+                if "reason=heartbeat" in trace or "event=tls_close reason=timeout" not in trace:
+                    raise AssertionError("unexpected transport close after S1 stop")
                 return "PASS", "S1 stop during play: visible launcher error"
             raise ValueError("unknown desktop recipe")
         except (AssertionError, TimeoutError, RuntimeError):

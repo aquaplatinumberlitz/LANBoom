@@ -174,6 +174,9 @@ class Report:
             if recipe == "heartbeat":
                 passed("lifecycle", "heartbeat", row, ("behavior",))
                 table["lifecycle"]["heartbeat"]["scope"] = "20 seconds hidden, final Shop interaction"
+            if recipe == "beat-loss":
+                passed("lifecycle", "account-relogin", row)
+                table["lifecycle"]["account-relogin"]["scope"] = "launcher paused; Retry and Shop on same S1"
             if recipe == "stop-server":
                 passed("lifecycle", "server", row)
                 table["lifecycle"]["server"]["scope"] = "stop S1 in lobby; no reconnect claim"

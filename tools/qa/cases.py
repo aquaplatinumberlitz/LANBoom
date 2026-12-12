@@ -48,7 +48,7 @@ MAP-SWITCH|P1|C|create map leave|Forest07 to Forest12 preview and selected map c
 MAP-EARLY|P1|C|create map leave|Coop picker works immediately and after setup
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
 ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready|host
-HEARTBEAT-10|P0|A|login logout|Classify heartbeat and transport separately with final action
+HEARTBEAT-10|P0|A|login shop leave_shop logout login shop leave_shop logout|Suspend launcher, identify heartbeat expiry and relaunch on the same server|beat-loss
 TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns|tray
 WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
 MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without flicker
