@@ -416,6 +416,16 @@ impl State {
                         } else if resources.emit_f4_profile_23
                             && let Some(service) = resources.account_service.as_ref()
                         {
+                            // Match the level shown by 291/MyPage in the room's 106.
+                            // A missing profile must not break guest or trial room entry.
+                            if let Ok(profile) = service.profile_get(player_id).await
+                                && let Ok(raw) = kr_wire::kr00967::wire_level_u16(profile.level)
+                            {
+                                session.set_level(super::display_level_u16(
+                                    raw,
+                                    resources.is_unlock_all(),
+                                ))?;
+                            }
                             let equipped =
                                 service.equipped_list(player_id).await.unwrap_or_default();
                             let accessories =
