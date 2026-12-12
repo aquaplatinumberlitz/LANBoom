@@ -57,3 +57,16 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   ảo Windows, Internet thật và chấm cảm quan vẫn cần nghiệm thu riêng. Các mục
   đó không thể xanh nhờ chạy test server, T3 chỉ là sổ kiểm và bộ chạy các ca có sẵn.
   Không suy từ nhãn PASS của một lô sang toàn bộ Open Beta.
+
+## Xóa vật phẩm và kiểm lại sau đăng nhập
+
+Với S1 thường, dùng `local/runs/qa-fixtures/rc5-cycle-base.json` trên máy thử.
+Chọn `--case RC3-18 --case RC3-13b --case RC3-19b` để mua, gắn/tháo, hủy xóa,
+xóa, đăng nhập lại rồi tặng món khác cho B đang offline. Chọn riêng RC3-13b
+thì runner mua trước nếu chưa có. Cần đúng một boom vĩnh viễn 1602075 ở ô đầu,
+ảnh `delete_menu`, `delete_prompt`, `delete_password`, `empty_boom` và `exit`.
+
+Đối chiếu túi và toàn bộ số dư trước/sau hủy. Yêu cầu đúng một biên nhận 508 cho
+153198, mất đúng một dòng, không hoàn tiền. Nút Đăng nhập lại kết thúc CA.exe;
+chạy lại client với cùng prefix, server và DB, kiểm ảnh ô trống cùng dữ liệu sau
+đăng nhập. Đây là kiểm S1 qua kr-prelogin, không thay ca khôi phục launcher.

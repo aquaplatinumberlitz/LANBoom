@@ -68,6 +68,8 @@ class Client:
         (frame or self.frame()).save(self.batch.dest / f"{self.batch.shot:03}-{self.name}-{label}.png")
 
     def visible(self, name, frame=None):
+        if name not in self.batch.refs:
+            raise FileNotFoundError(f"missing UI reference: {name}")
         reference, roi, limit = self.batch.refs[name]
         delta = ImageChops.difference((frame or self.frame()).crop(roi), reference)
         return sum(ImageStat.Stat(delta).mean) / 3 < limit
@@ -139,8 +141,33 @@ class Client:
         self.click(764, 582)
         self.screen("exit")
         self.click(343, 395)
-        self.screen("login", 18)
+        wait(lambda: self.proc.poll() is not None, self.until(18), "game did not exit")
+        if self.proc.returncode:
+            raise RuntimeError("unexpected exit status on logout")
         self.state = advance(self.state, "logout")
+
+    def delete_boom(self, cancel):
+        self.screen("purchased")
+        action = "cancel_delete" if cancel else "delete"
+        start = self.batch.mark(self.name, action)
+        self.click(475, 410, button=3)
+        self.hover(545, 441)
+        self.screen("delete_menu")
+        self.click(501, 441)
+        self.screen("delete_prompt")
+        if cancel:
+            self.click(456, 396)
+            self.hover(390, 511)
+            self.screen("purchased")
+        else:
+            self.click(344, 396)
+            self.hover(311, 255)
+            self.screen("delete_password")
+            self.xdo("type", "--delay", "60", "--file", "-", text=self.batch.cfg["accounts"][self.name][1])
+            self.click(419, 352)
+            self.batch.event(start, "native_tls_f4_delete_508_replied")
+            self.screen("empty_boom")
+        self.state = advance(self.state, action)
 
     def shop(self):
         self.step("shop", "lobby", (175, 582))

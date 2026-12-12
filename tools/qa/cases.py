@@ -17,9 +17,9 @@ def registry():
     # The RC3 denominator is immutable. The other groups are additive.
     rows = """
 RC3-3|P0|A|login shop leave_shop logout login|Launcher visible again, second login without server restart
-RC3-13b|P0|B|profile bag cancel_delete delete close_bag logout login profile bag close_bag|Cancel unchanged; confirm removes exactly one owned item and stays removed
 RC3-14|P0|B|shop offer buy leave_shop shop leave_shop|Unlock All Xu 999999 before, immediately after purchase and on re-entry|xu
 RC3-18|P0|B|shop offer buy leave_shop profile bag close_bag|Purchase accepted with free slots, exactly one debit and grant, item visible|purchase
+RC3-13b|P0|B|profile bag cancel_delete delete close_bag logout login profile bag close_bag|Cancel unchanged; confirm removes exactly one owned item and stays removed|delete
 RC3-19b|P0|B|shop offer gift leave_shop logout login profile bag close_bag|Sender debited once; correct recipient sees one gift after fresh login|gift
 RC3-1|P1|C|profile close_profile|Inactive BoomPass and daily missions hidden in lobby|toolbar
 RC3-2a|P1|A|login logout|Back returns cleanly without AttendanceKing.luc
