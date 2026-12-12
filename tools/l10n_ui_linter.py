@@ -179,8 +179,8 @@ DEFAULT_SHOP_CATEGORIES = {
         (0, 4, 'Gói'), (0, 5, 'VÀNG'), (0, 6, 'Quà'), (0, 7, 'Quay'), (0, 8, 'Boost'),
         (1, 0, 'Trò chơi'), (1, 1, 'Tất cả'), (1, 2, 'Chủ'), (1, 3, 'Kim'),
         (1, 4, 'Tiện ích'), (1, 5, 'Cá'), (1, 6, 'Đôi'), (1, 7, 'Pet'),
-        (2, 0, 'Nhân vật'), (2, 1, 'Tất cả'), (2, 2, 'Bóng'), (2, 3, 'NV'),
-        (2, 4, 'Mũ'), (2, 5, 'Áo'), (2, 6, 'Mặt'), (2, 7, 'Cánh'), (2, 8, 'Bộ'), (2, 9, 'H.ứng'),
+        (2, 0, 'Nhân vật'), (2, 1, 'T.cả'), (2, 2, 'Boom'), (2, 3, 'NV'),
+        (2, 4, 'Nón'), (2, 5, 'Áo'), (2, 6, 'Mặt'), (2, 7, 'Cánh'), (2, 8, 'Bộ'), (2, 9, 'H.ứng'),
         (3, 0, 'Trang trí'), (3, 1, 'Tất cả'), (3, 2, 'Nền'), (3, 3, 'Cờ'),
         (3, 4, 'Sàn'), (3, 5, 'H.ứng'), (3, 6, 'ID'), (3, 7, 'Cấp'), (3, 8, 'Khác'),
         (6, 0, 'Bộ đồ'), (6, 1, 'Bộ đồ'),
@@ -206,6 +206,13 @@ GUILD_TIM_HOI_LEVEL_MAX_PX = 44
 
 UI_BOX_LIMITS = {
     # Room Map Info & Map Select headers
+    'ItemRemainsOver365days': 72,
+    'Sell': 76,
+    'ShopNexonPassCheckDlgMsg': 250,
+    'ItemGiftTo': 76,
+    'ItemGiftPass': 160,
+    'ItemRemainCash': 108,
+    'ItemRemainCash@ClientString': 108,
     'CreateDlgPrivate': 44,
     'PRELEVEL': 34,
     'PREDIFFICULTY': 34,
@@ -596,8 +603,16 @@ def lint(polish_dir: Path, overrides_path: Path = OVERRIDES_DEFAULT, shop_catego
                 continue
             ko_fmt = FMT_RE.findall(rows[k].get('ko', ''))
             new_fmt = FMT_RE.findall(new_val)
-            if ko_fmt != new_fmt and new_val != '':
-                errors.append(f'[{lang}] format mismatch on {k}: ko={ko_fmt} new={new_fmt}')
+            # KR csysstr.ssd has a known upstream bug on Pet_InventoryToolTip_{Name,None}:
+            # KR template has 4 specifiers (`%s, %s, %d, %d`) but CA.exe `sub_116DB40` only
+            # passes 2 `%s` arguments, causing `sub_139C740` to dump raw `%s`/`%d`.
+            expected_fmt = (
+                ['%s', '%s']
+                if k in ('Pet_InventoryToolTip_Name', 'Pet_InventoryToolTip_None')
+                else ko_fmt
+            )
+            if expected_fmt != new_fmt and new_val != '':
+                errors.append(f'[{lang}] format mismatch on {k}: expected={expected_fmt} new={new_fmt}')
             rows[k][col] = new_val
             if st_col in rows[k]:
                 rows[k][st_col] = 'translated' if lang == 'vi' else 'manual'

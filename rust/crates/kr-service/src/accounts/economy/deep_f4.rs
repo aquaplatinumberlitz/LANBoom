@@ -1706,6 +1706,48 @@ impl Store {
         })
     }
 
+    /// Delete an owned item from MyPage (`C->S 508`), removing all matching SKU rows
+    /// (`kr-item-<key>` / `kr-sysitem-<id>`) from `player_inventory` and `player_equipped`.
+    /// Returns the total removed quantity (`0` if none matched in SQLite).
+    pub fn delete_native_item(
+        &self,
+        player_id: i64,
+        candidate_skus: &[String],
+        now: i64,
+    ) -> Result<u32> {
+        if candidate_skus.is_empty() || candidate_skus.len() > 64 {
+            return Err(Error::InvalidInput);
+        }
+        for s in candidate_skus {
+            sku(s)?;
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let mut removed: u32 = 0;
+            for sku_id in candidate_skus {
+                let qty: Option<i64> = tx
+                    .query_row(
+                        "SELECT quantity FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
+                        params![player_id, sku_id],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(q) = qty {
+                    tx.execute(
+                        "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, sku_id],
+                    )?;
+                    tx.execute(
+                        "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, sku_id],
+                    )?;
+                    removed = removed.saturating_add(u32::try_from(q.max(1)).unwrap_or(u32::MAX));
+                }
+            }
+            Ok(removed)
+        })
+    }
+
     /// Sell back one permanent Lucci item (`C->S 529`), removing 1 unit from inventory
     /// (or consuming a single-shot `unlock_all` fallback once) and crediting `refund_lucci`.
     pub fn sell_native_lucci_item(

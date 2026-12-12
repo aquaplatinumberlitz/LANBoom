@@ -380,22 +380,20 @@ impl F6LiveEventsEngine {
     }
 
     pub fn lobby_enter_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
-        let mut out = self.quest_sync_packets(player_id)?;
         let _ = self.state_mut(player_id);
-        // Omit the inactive 2023 Nexon Birthday `CAPass` (`661`) season broadcast
-        // on lobby enter so the stub `BOOM PASS` toolbar button stays hidden;
-        // explicit `C->S 668` / `!capass` requests remain wired via `handle_capass`.
-        out.push(C4Delivery::packet(
+        // Omit `277`/`273` (`AttendanceKing.luc`) and the inactive 2023 Nexon Birthday `CAPass`
+        // (`661`) season broadcast on Lobby enter so:
+        // - `CA.exe` never pops up `AttendanceKing.luc` dialogs when pressing Lobby Back;
+        // - Both `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) stay cleanly hidden on the
+        //   Lobby toolbar while working live events (`BtTLShop`, `BtMagicMarket`) remain active.
+        Ok(vec![C4Delivery::packet(
             player_id,
             719,
             encode_global_ui_buttons_719_with_names(
-                // Keep working live event buttons enabled (`BtTLShop`, `BtDailyCa`, `BtMagicMarket`)
-                // and hide the stub `CAPass` toolbar button (`(1, 9)`).
-                &[(0, 4, true), (1, 8, true), (1, 9, false), (2, 11, true)],
-                &[b"AttendanceKing"],
+                &[(0, 4, true), (1, 8, false), (1, 9, false), (2, 11, true)],
+                &[],
             )?,
-        ));
-        Ok(out)
+        )])
     }
 
     fn grant_lucci_and_item(
@@ -1980,7 +1978,7 @@ mod tests {
         let enter = engine.lobby_enter_packets(player_id).expect("lobby enter");
         assert_eq!(
             enter.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![277, 273, 719]
+            vec![719]
         );
 
         // 1. Quest: accept (`46`) on 102 -> `276, 274`; claim (`764`) on 101 grants +2500 Lucci & emits `276, 674, 135`.

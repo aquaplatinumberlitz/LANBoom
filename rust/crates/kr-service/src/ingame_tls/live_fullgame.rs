@@ -914,6 +914,7 @@ impl LiveFullGameHub {
                                     session,
                                     echo,
                                     hub.player_full_game_mode,
+                                    hub.unlock_all_state.load(Ordering::Relaxed),
                                     input.body(),
                                     now,
                                 )?;
@@ -963,6 +964,7 @@ impl LiveFullGameHub {
                 session,
                 echo,
                 hub.player_full_game_mode,
+                hub.unlock_all_state.load(Ordering::Relaxed),
                 &[],
                 utc()?,
             )?;
@@ -989,6 +991,7 @@ impl LiveFullGameHub {
         session: ChocoChatSession,
         echo: u32,
         use_live_guild_echo: bool,
+        unlock_all: bool,
         body: &[u8],
         now: i64,
     ) -> io::Result<C4Delivery> {
@@ -1005,11 +1008,12 @@ impl LiveFullGameHub {
             .map_err(|_| denied())?;
         let sku = || equipped.iter().map(|eq| eq.sku_id.as_str());
         let name = wire::text949x::encode_name(&player.display_name)?;
-        let level = store
+        let raw_level = store
             .get_profile(player.player_id)
             .ok()
             .and_then(|profile| wire::wire_level_u16(profile.level).ok())
             .unwrap_or(1);
+        let level = super::display_level_u16(raw_level, unlock_all);
         let pet = wire::PetInfo::from_equipped_skus(sku(), &name);
         let lane_offset = u16::try_from(player.wire_id % 2).unwrap_or(0) * 40;
         let projection = PlazaProjection {
@@ -1878,8 +1882,11 @@ impl ConnectionLive {
                             .await?;
                             if let Some(service) = resources.account_service.as_ref()
                                 && let Ok(profile) = service.profile_get(player_id).await
-                                && let Ok(lucci) = wire::wire_lucci_u32(profile.lucci)
-                                && let Ok(body135) = wire::lucci135(0, lucci)
+                                && let Ok(raw_lucci) = wire::wire_lucci_u32(profile.lucci)
+                                && let Ok(body135) = wire::lucci135(
+                                    0,
+                                    super::display_lucci_u32(raw_lucci, resources.is_unlock_all()),
+                                )
                             {
                                 square_write(
                                     &owner,
@@ -2290,8 +2297,8 @@ impl ConnectionLive {
                             .refresh_plaza_cosmetics(owner.clone(), id)
                             .await?;
                     }
-                    506 | 535 | 749 | 637 | 524 | 526 | 527 | 529 | 583 | 584 | 223 | 593 | 68 | 64
-                    | 215 | 639 | 12 | 65 | 66
+                    506 | 508 | 535 | 749 | 637 | 524 | 526 | 527 | 529 | 583 | 584 | 223 | 593
+                    | 68 | 64 | 215 | 639 | 12 | 65 | 66
                         if resources.allow_f4_shop_521_746 || resources.player_full_game_mode =>
                     {
                         owner.authorize_activity().await.map_err(Driver::authority_error)?;
@@ -2386,15 +2393,23 @@ async fn square_write(
 }
 
 async fn square_account_profile(owner: &LocalAuthority, resources: &Resources) -> (u16, u32) {
+    let unlock_all = resources.is_unlock_all();
+    let default_pair = (
+        super::display_level_u16(1, unlock_all),
+        super::display_lucci_u32(0, unlock_all),
+    );
     let Some(service) = resources.account_service.as_ref() else {
-        return (1, 0);
+        return default_pair;
     };
     let Ok(profile) = service.profile_get(owner.player().player_id).await else {
-        return (1, 0);
+        return default_pair;
     };
-    let level = u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX);
-    let lucci = wire::wire_lucci_u32(profile.lucci).unwrap_or(0);
-    (level, lucci)
+    let raw_level = u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX);
+    let raw_lucci = wire::wire_lucci_u32(profile.lucci).unwrap_or(0);
+    (
+        super::display_level_u16(raw_level, unlock_all),
+        super::display_lucci_u32(raw_lucci, unlock_all),
+    )
 }
 
 async fn square_account_lucci(owner: &LocalAuthority, resources: &Resources) -> u32 {
@@ -2402,14 +2417,15 @@ async fn square_account_lucci(owner: &LocalAuthority, resources: &Resources) -> 
 }
 
 async fn square_account_cash(owner: &LocalAuthority, resources: &Resources) -> u32 {
+    let unlock_all = resources.is_unlock_all();
     let Some(service) = resources.account_service.as_ref() else {
-        return 0;
+        return super::display_cash_u32(0, unlock_all);
     };
     let cash = service
         .cash_get(owner.player().player_id)
         .await
         .unwrap_or(0);
-    wire::wire_cash_u32(cash).unwrap_or(0)
+    super::display_cash_u32(wire::wire_cash_u32(cash).unwrap_or(0), unlock_all)
 }
 
 async fn emit_square_sys_item_51(
@@ -2456,7 +2472,7 @@ async fn emit_square_profile_23(
     let body = wire::f4_shop_mypage::encode_profile_23_single_player(
         level,
         lucci,
-        wire::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        super::effective_bag_pages(resources.is_unlock_all()),
     )?;
     square_write(
         owner,

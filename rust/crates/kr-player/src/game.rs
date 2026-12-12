@@ -291,7 +291,8 @@ pub(crate) struct OwnedSession {
     run: PathBuf,
     stopping: bool,
     exit: Option<(&'static str, Option<i32>)>,
-    generation: u64,
+    heartbeat_stop: Option<std::sync::mpsc::Sender<()>>,
+    heartbeat_thread: Option<thread::JoinHandle<()>>,
     game_ended_at: Option<Instant>,
 }
 
@@ -313,10 +314,8 @@ impl OwnedSession {
         let _ = fs::write(self.run.join("cancel"), []);
     }
     pub fn poll(&mut self) -> Option<End> {
-        self.generation = self.generation.saturating_add(1);
-        if heartbeat::publish(&self.run.join("beat"), self.generation).is_err() {
-            return Some(End::Failed);
-        }
+        // Heartbeat is driven continuously by the dedicated background OS thread
+        // spawned in `start_inner()`, so hidden-in-tray UI stalls never expire it.
         let game = self.game.as_mut()?.try_wait();
         let companion = self.companion.try_wait();
         if matches!(&companion, Ok(Some(status)) if status.code() == Some(ACCOUNT_SESSION_ENDED_EXIT))
@@ -375,6 +374,10 @@ impl OwnedSession {
 impl Drop for OwnedSession {
     fn drop(&mut self) {
         self.request_stop();
+        drop(self.heartbeat_stop.take());
+        if let Some(handle) = self.heartbeat_thread.take() {
+            let _ = handle.join();
+        }
         if let Some(game) = self.game.as_mut() {
             let _ = game.wait();
         }
@@ -640,7 +643,8 @@ fn start_inner(
             run: run.clone(),
             stopping: false,
             exit: None,
-            generation: 0,
+            heartbeat_stop: None,
+            heartbeat_thread: None,
             game_ended_at: None,
         })
     })()
@@ -676,11 +680,12 @@ fn start_inner(
         while done.recv_timeout(Duration::from_millis(250))
             == Err(std::sync::mpsc::RecvTimeoutError::Timeout)
         {
-            n += 1;
+            n = n.saturating_add(1);
             let _ = heartbeat::publish(&beat, n);
         }
-        n
     });
+    owned.heartbeat_stop = Some(complete);
+    owned.heartbeat_thread = Some(pulse);
     let wine_runtime = config
         .wine
         .map(|wine| (wine, config.state.join(format!("wine-{}", language.id()))));
@@ -694,8 +699,6 @@ fn start_inner(
         ) {
             Ok(executable) => executable,
             Err(error) => {
-                drop(complete);
-                let _ = pulse.join();
                 crate::diag::record(&config.state, "wine_prepare_error", &error.to_string());
                 return Err(StartError::Launch);
             }
@@ -763,8 +766,6 @@ fn start_inner(
         .spawn(&mut game);
     #[cfg(not(windows))]
     let child = game.spawn();
-    drop(complete);
-    owned.generation = pulse.join().unwrap_or_default();
     if let Err(error) = &child {
         crate::diag::record(
             &config.state,

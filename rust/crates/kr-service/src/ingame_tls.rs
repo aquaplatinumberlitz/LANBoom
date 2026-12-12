@@ -328,6 +328,7 @@ impl ShopProbeCounts {
             | 504
             | 506
             | 507
+            | 508
             | 512..=514
             | 516
             | 519
@@ -1004,7 +1005,8 @@ async fn stream(
                 *owner = Some(Driver::new(
                     LocalSession::new(resources.client.clone(), id)
                         .map_err(|_| io::Error::other("native owner creation"))?
-                        .with_guest_name(guest_name.clone()),
+                        .with_guest_name(guest_name.clone())
+                        .with_unlock_all_state(resources.unlock_all_state.clone()),
                     resources.templates.clone(),
                 )?);
             }
@@ -2031,8 +2033,8 @@ async fn stream(
                                     "count": count,
                                 })
                             }
-                            506 | 535 | 749 | 637 | 524 | 526 | 527 | 529 | 583 | 584 | 223 | 593
-                            | 68 | 64 | 71 | 215 | 639 | 12 | 65 | 66 => {
+                            506 | 508 | 535 | 749 | 637 | 524 | 526 | 527 | 529 | 583 | 584 | 223
+                            | 593 | 68 | 64 | 71 | 215 | 639 | 12 | 65 | 66 => {
                                 if matches!(opcode, 506 | 535 | 749 | 524 | 526 | 527 | 583) {
                                     maybe_emit_f4_sys_item_51(
                                         driver,
@@ -3274,14 +3276,17 @@ pub(super) async fn enter_lobby_with_projection(
         .collect();
     let mut progression = Vec::with_capacity(players.len());
     let policy = service.settings().policy();
+    let unlock_all = resources.is_unlock_all();
     for player_id in players {
         let profile = service
             .profile_get(player_id)
             .await
             .map_err(|error| io::Error::other(format!("native own291 profile: {error:?}")))?;
-        let level = kr_wire::kr00967::wire_level_u16(profile.level)?;
-        let exp_u64 =
+        let raw_level = kr_wire::kr00967::wire_level_u16(profile.level)?;
+        let raw_exp =
             u64::try_from(profile.exp).map_err(|_| io::Error::other("negative profile exp"))?;
+        let level = display_level_u16(raw_level, unlock_all);
+        let exp_u64 = display_exp_u64(raw_exp, unlock_all);
         progression.push((level, policy.exp_permille_for(exp_u64)));
     }
     driver
@@ -3297,11 +3302,64 @@ pub(super) async fn enter_lobby_with_projection(
     Ok(())
 }
 
-/// Sandbox wire display balances projected when `unlock_all` is enabled.
-/// Real SQLite ledger balances remain untouched so turning Unlock All off
-/// restores each player's earned Lucci/Cash cleanly.
-const UNLOCK_ALL_DISPLAY_LUCCI: u32 = 9_999_999;
-const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
+/// Sandbox wire display balances & max level projected when `unlock_all` is enabled.
+/// Real SQLite ledger balances/EXP remain untouched so turning Unlock All off
+/// restores each player's earned progression cleanly.
+pub(crate) const UNLOCK_ALL_DISPLAY_LUCCI: u32 = 9_999_999;
+pub(crate) const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
+/// True KR 00967 max level ("만렙" Lv. 585 in `AgainMaxLevelUp` quests; 2,778,700 EXP).
+pub(crate) const UNLOCK_ALL_DISPLAY_LEVEL: u16 = 585;
+pub(crate) const UNLOCK_ALL_DISPLAY_EXP: u64 = 2_778_700;
+/// MyPage bag page capacity (`8 * bag_pages` slots in `CA.exe` `0x11CF490`):
+/// 40 pages (320 slots) in `unlock_all` comfortably holds ~154 injected items + new Shop buys;
+/// 20 pages (160 slots) in normal S1 gives generous inventory headroom.
+pub(crate) const UNLOCK_ALL_BAG_PAGES: u16 = 40;
+pub(crate) const STANDARD_BAG_PAGES: u16 = 20;
+
+#[inline]
+pub(crate) fn display_lucci_u32(raw: u32, unlock_all: bool) -> u32 {
+    if unlock_all {
+        raw.max(UNLOCK_ALL_DISPLAY_LUCCI)
+    } else {
+        raw
+    }
+}
+
+#[inline]
+pub(crate) fn display_cash_u32(raw: u32, unlock_all: bool) -> u32 {
+    if unlock_all {
+        raw.max(UNLOCK_ALL_DISPLAY_CASH)
+    } else {
+        raw
+    }
+}
+
+#[inline]
+pub(crate) fn display_level_u16(raw: u16, unlock_all: bool) -> u16 {
+    if unlock_all {
+        raw.max(UNLOCK_ALL_DISPLAY_LEVEL)
+    } else {
+        raw.max(1)
+    }
+}
+
+#[inline]
+pub(crate) fn display_exp_u64(raw: u64, unlock_all: bool) -> u64 {
+    if unlock_all {
+        raw.max(UNLOCK_ALL_DISPLAY_EXP)
+    } else {
+        raw
+    }
+}
+
+#[inline]
+pub(crate) fn effective_bag_pages(unlock_all: bool) -> u16 {
+    if unlock_all {
+        UNLOCK_ALL_BAG_PAGES
+    } else {
+        STANDARD_BAG_PAGES
+    }
+}
 
 pub(super) async fn emit_lucci_135(
     driver: &mut Driver,
@@ -3602,13 +3660,13 @@ pub(super) async fn current_account_profile_fields(
     let Ok(profile) = service.profile_get(player_id).await else {
         return (1, 0);
     };
-    let level = u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX);
+    let unlock_all = resources.is_unlock_all();
+    let level = display_level_u16(
+        u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
+        unlock_all,
+    );
     let raw_lucci = kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0);
-    let lucci = if resources.is_unlock_all() {
-        raw_lucci.max(UNLOCK_ALL_DISPLAY_LUCCI)
-    } else {
-        raw_lucci
-    };
+    let lucci = display_lucci_u32(raw_lucci, unlock_all);
     (level, lucci)
 }
 
@@ -3616,19 +3674,16 @@ async fn current_account_local_profile_fields(
     driver: &Driver,
     resources: &Resources,
 ) -> Vec<(u16, u32, u16)> {
-    let bag_pages = kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES;
     let authorities = driver.authorities();
     let unlock_all = resources.is_unlock_all();
-    let default_lucci = if unlock_all {
-        UNLOCK_ALL_DISPLAY_LUCCI
-    } else {
-        0
-    };
+    let bag_pages = effective_bag_pages(unlock_all);
+    let default_level = display_level_u16(1, unlock_all);
+    let default_lucci = display_lucci_u32(0, unlock_all);
     if authorities.is_empty() {
-        return vec![(1, default_lucci, bag_pages)];
+        return vec![(default_level, default_lucci, bag_pages)];
     }
     let Some(service) = resources.account_service.as_ref() else {
-        return vec![(1, default_lucci, bag_pages); authorities.len()];
+        return vec![(default_level, default_lucci, bag_pages); authorities.len()];
     };
     let mut rows = Vec::with_capacity(authorities.len());
     for authority in authorities {
@@ -3637,15 +3692,14 @@ async fn current_account_local_profile_fields(
             Ok(profile) => {
                 let raw = kr_wire::kr00967::wire_lucci_u32(profile.lucci).unwrap_or(0);
                 (
-                    u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
-                    if unlock_all {
-                        raw.max(UNLOCK_ALL_DISPLAY_LUCCI)
-                    } else {
-                        raw
-                    },
+                    display_level_u16(
+                        u16::try_from(profile.level.max(1)).unwrap_or(u16::MAX),
+                        unlock_all,
+                    ),
+                    display_lucci_u32(raw, unlock_all),
                 )
             }
-            Err(_) => (1, default_lucci),
+            Err(_) => (default_level, default_lucci),
         };
         rows.push((level, lucci, bag_pages));
     }
@@ -4482,14 +4536,15 @@ pub(super) async fn emit_b4_lobby_user_list_69(
     }
     let mut resolved: Vec<(Vec<u8>, u16)> = Vec::with_capacity(lobby_users.len());
     let mut intros: Vec<(Vec<u8>, u8)> = Vec::with_capacity(lobby_users.len());
+    let unlock_all = resources.is_unlock_all();
     for user in lobby_users {
-        let mut level = 1u16;
+        let mut level = display_level_u16(1, unlock_all);
         let mut intro = (Vec::new(), 0u8);
         if let (Some(pid), Some(service)) = (user.player_id, resources.account_service.as_ref()) {
             if let Ok(profile) = service.profile_get(pid).await
                 && let Ok(wire_lv) = kr_wire::kr00967::wire_level_u16(profile.level)
             {
-                level = wire_lv.max(1);
+                level = display_level_u16(wire_lv, unlock_all);
             }
             if let Ok(ext) = service.profile_ext_get(pid).await
                 && !ext.self_intro.is_empty()
@@ -4922,18 +4977,19 @@ async fn emit_local_own291_refresh(
 ) -> io::Result<()> {
     let mut payload = Vec::new();
     let mut count = 0usize;
+    let unlock_all = resources.is_unlock_all();
     for owner in driver.authorities() {
         let name_wire = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)?;
-        let mut level = 1u16;
+        let mut level = display_level_u16(1, unlock_all);
         let mut permille = 0u32;
         let mut self_intro = Vec::new();
         let mut show_self_intro = 0u8;
         if let Some(service) = resources.account_service.as_ref() {
             if let Ok(profile) = service.profile_get(owner.player().player_id).await {
-                level = kr_wire::kr00967::wire_level_u16(profile.level)
-                    .unwrap_or(1)
-                    .max(1);
-                if let Ok(exp_u64) = u64::try_from(profile.exp) {
+                let raw_lv = kr_wire::kr00967::wire_level_u16(profile.level).unwrap_or(1);
+                level = display_level_u16(raw_lv, unlock_all);
+                if let Ok(raw_exp) = u64::try_from(profile.exp) {
+                    let exp_u64 = display_exp_u64(raw_exp, unlock_all);
                     permille = service.settings().policy().exp_permille_for(exp_u64);
                 }
             }
@@ -5006,6 +5062,25 @@ fn lookup_all_lucci_fxstock_metas_by_key_or_sys_id(
         }
     }
     out
+}
+
+fn lookup_all_item_keys_for_sys_id(
+    cat: &crate::account_serving::LoadedShopSsi1Catalog,
+    sys_item_id: u32,
+) -> Vec<u32> {
+    let mut keys = Vec::new();
+    let parts = cat.effective_fxstock_parts();
+    for part in parts.iter() {
+        if let Ok(metas) = kr_wire::kr00967::f4_shop_mypage::parse_fxstock_metas(&part.stream_bytes)
+        {
+            for m in metas {
+                if m.item_id == sys_item_id && !keys.contains(&m.key) {
+                    keys.push(m.key);
+                }
+            }
+        }
+    }
+    keys
 }
 
 fn encode_inventory_313_body(local_idx: u8, sys_item_id: u32, qty: u32) -> io::Result<Vec<u8>> {
@@ -5254,9 +5329,15 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
         .await
         .ok()
         .flatten();
+    let unlock_all = resources.is_unlock_all();
     if let Some(summary) = summary {
-        let exp_u64 = u64::try_from(summary.exp.max(0)).unwrap_or(0);
+        let raw_exp = u64::try_from(summary.exp.max(0)).unwrap_or(0);
+        let exp_u64 = display_exp_u64(raw_exp, unlock_all);
         let next_exp_u64 = service.settings().policy().next_level_exp_for(exp_u64);
+        let raw_level = u16::try_from(summary.level.clamp(1, i64::from(u16::MAX))).unwrap_or(1);
+        let level_u16 = display_level_u16(raw_level, unlock_all);
+        let raw_lucci = kr_wire::kr00967::wire_lucci_u32(summary.lucci).unwrap_or(0);
+        let lucci = display_lucci_u32(raw_lucci, unlock_all);
         let guild_name = summary
             .guild_name
             .as_deref()
@@ -5286,7 +5367,7 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
                 wins: summary.wins,
                 draws: summary.draws,
                 losses: summary.losses,
-                level: u8::try_from(summary.level.clamp(1, 255)).unwrap_or(1),
+                level: level_u16.max(1),
                 exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
                 next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
                 self_intro: ext.self_intro,
@@ -5299,15 +5380,23 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
                 couple_intro: ext.couple_intro,
                 couple_message,
                 couple_ring_name,
+                lucci,
                 title_w1: ext.title_w1,
                 title_w2: ext.title_w2,
             },
         )
-    } else if ext != crate::accounts::PlayerProfileExt::default() {
+    } else if unlock_all || ext != crate::accounts::PlayerProfileExt::default() {
+        let level_u16 = display_level_u16(1, unlock_all);
+        let exp_u64 = display_exp_u64(0, unlock_all);
+        let next_exp_u64 = service.settings().policy().next_level_exp_for(exp_u64);
         encode_mypage_user_info_70_with_profile(
             local_index,
             wire_name,
             &MyPageUserInfo70Profile {
+                level: level_u16.max(1),
+                exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
+                next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
+                lucci: display_lucci_u32(0, unlock_all),
                 self_intro: ext.self_intro,
                 show_self_intro: ext.show_self_intro,
                 couple_intro: ext.couple_intro,
@@ -5335,11 +5424,12 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
         Pet428Projection, PetInfo, PetList226,
         f4_shop_mypage::{
             ChannelMovePre65, ChannelMovePreAck63, ChannelMoveReq12, Coupon237, Coupon526,
-            Coupon527, DirectGift524, GiftCount230, MYPAGE_USER_INFO_S2C_OPCODE, ModifyUserInfo68,
-            MonsterRankReply362, MonsterRankReq639, PetBag584, PetBagEquip223, PetBagReply333Full,
-            PetCare583, RankList583, RankRequest215, SecondPassword64, SecondPasswordReply62,
-            ShopBuy229, ShopBuy229Fields, ShopBuy535, ShopBuySingle506, ShopSellBack529,
-            ShopSellResult245, ShopWishBuy749, SlashCommand637, TitleSelect593, WireSystemTime,
+            Coupon527, DirectGift524, GiftCount230, ItemDelete508, MYPAGE_USER_INFO_S2C_OPCODE,
+            ModifyUserInfo68, MonsterRankReply362, MonsterRankReq639, PetBag584, PetBagEquip223,
+            PetBagReply333Full, PetCare583, RankList583, RankRequest215, SecondPassword64,
+            SecondPasswordReply62, ShopBuy229, ShopBuy229Fields, ShopBuy535, ShopBuySingle506,
+            ShopSellBack529, ShopSellResult245, ShopWishBuy749, SlashCommand637, TitleSelect593,
+            WireSystemTime,
         },
         inventory::{
             Inventory224, Inventory313, Inventory314, Inventory315, Inventory316, InventoryTail,
@@ -5453,9 +5543,15 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 Ok(receipt) => {
                     let mut replies = Vec::new();
                     replies.push((ShopBuy229::OPCODE, ok_229_item(req.item_key, true)?));
-                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                    let rem = display_lucci_u32(
+                        kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?,
+                        unlock_all,
+                    );
                     replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
-                    let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?;
+                    let rem_cash = display_cash_u32(
+                        kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?,
+                        unlock_all,
+                    );
                     replies.push((
                         kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
                         kr_wire::kr00967::cash18(0, rem_cash)?,
@@ -5495,6 +5591,60 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"insufficient_funds","item_key":req.item_key,"currency":req.currency,"count":count}),
                 ))),
             }
+        }
+        508 => {
+            let Ok(req) = ItemDelete508::decode_kr00967(body) else {
+                return Ok(Some((
+                    Vec::new(),
+                    serde_json::json!({
+                        "event": "native_tls_f4_delete_508_decode_failed",
+                        "bytes": body.len(),
+                        "count": count,
+                    }),
+                )));
+            };
+            let mut candidate_skus = vec![format!("kr-sysitem-{}", req.sys_item_id)];
+            if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
+                for key in lookup_all_item_keys_for_sys_id(cat, req.sys_item_id) {
+                    let sku = format!("kr-item-{key}");
+                    if !candidate_skus.contains(&sku) && candidate_skus.len() < 64 {
+                        candidate_skus.push(sku);
+                    }
+                }
+            }
+            let db_removed = if let Some(service) = resources.account_service.as_ref() {
+                service
+                    .delete_native_item(player_id, candidate_skus)
+                    .await
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            let removed_qty = if db_removed > 0 {
+                db_removed
+            } else if unlock_all {
+                999
+            } else {
+                0
+            };
+            let mut replies = Vec::new();
+            if removed_qty > 0 {
+                replies.push((
+                    Inventory316::OPCODE,
+                    encode_inventory_316_body(0, req.sys_item_id, removed_qty)?,
+                ));
+            }
+            Ok(Some((
+                replies,
+                serde_json::json!({
+                    "event": "native_tls_f4_delete_508_replied",
+                    "sys_item_id": req.sys_item_id,
+                    "db_removed": db_removed,
+                    "removed_qty": removed_qty,
+                    "unlock_all": unlock_all,
+                    "count": count,
+                }),
+            )))
         }
         535 | 749 => {
             struct CartReqLine {
@@ -5645,9 +5795,15 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                                 }
                             }
                         }
-                        let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                        let rem = display_lucci_u32(
+                            kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?,
+                            unlock_all,
+                        );
                         replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
-                        let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?;
+                        let rem_cash = display_cash_u32(
+                            kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?,
+                            unlock_all,
+                        );
                         replies.push((
                             kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
                             kr_wire::kr00967::cash18(0, rem_cash)?,
@@ -5783,9 +5939,15 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 Ok(NativeGiftOutcome::Sent(receipt)) => {
                     let mut sender_replies = Vec::new();
                     sender_replies.push((ShopBuy229::OPCODE, ok_229_item(gift.item_key, false)?));
-                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.sender_profile.lucci)?;
+                    let rem = display_lucci_u32(
+                        kr_wire::kr00967::wire_lucci_u32(receipt.sender_profile.lucci)?,
+                        unlock_all,
+                    );
                     sender_replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
-                    let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.sender_cash_balance)?;
+                    let rem_cash = display_cash_u32(
+                        kr_wire::kr00967::wire_cash_u32(receipt.sender_cash_balance)?,
+                        unlock_all,
+                    );
                     sender_replies.push((
                         kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
                         kr_wire::kr00967::cash18(0, rem_cash)?,
@@ -5944,9 +6106,15 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             }
                         }
                     }
-                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                    let rem = display_lucci_u32(
+                        kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?,
+                        unlock_all,
+                    );
                     replies.push((135, kr_wire::kr00967::lucci135(0, rem)?));
-                    let rem_cash = kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?;
+                    let rem_cash = display_cash_u32(
+                        kr_wire::kr00967::wire_cash_u32(receipt.cash_balance)?,
+                        unlock_all,
+                    );
                     replies.push((
                         kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
                         kr_wire::kr00967::cash18(0, rem_cash)?,
@@ -6094,7 +6262,10 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             }
             match sold_ok {
                 Some((meta, receipt)) => {
-                    let rem = kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?;
+                    let rem = display_lucci_u32(
+                        kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?,
+                        unlock_all,
+                    );
                     let replies = vec![
                         (
                             ShopSellResult245::OPCODE,
@@ -6409,13 +6580,13 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 .unwrap_or_default();
             let wire_name = kr_wire::kr00967::text949x::encode_name(&owner.player().display_name)
                 .unwrap_or_else(|_| owner.player().display_name.as_bytes().to_vec());
-            let mut level = 1u16;
+            let mut level = display_level_u16(1, unlock_all);
             let mut permille = 0u32;
             if let Ok(profile) = service.profile_get(player_id).await {
-                level = kr_wire::kr00967::wire_level_u16(profile.level)
-                    .unwrap_or(1)
-                    .max(1);
-                if let Ok(exp_u64) = u64::try_from(profile.exp) {
+                let raw_lv = kr_wire::kr00967::wire_level_u16(profile.level).unwrap_or(1);
+                level = display_level_u16(raw_lv, unlock_all);
+                if let Ok(raw_exp) = u64::try_from(profile.exp) {
+                    let exp_u64 = display_exp_u64(raw_exp, unlock_all);
                     permille = service.settings().policy().exp_permille_for(exp_u64);
                 }
             }
@@ -6570,6 +6741,7 @@ async fn emit_peer_user_profile_response(
         None
     };
     let mut avatar_sys_items = Vec::new();
+    let unlock_all = resources.is_unlock_all();
     let payload = if let Some(summary) = summary {
         let name = kr_wire::kr00967::text949x::encode_name(&summary.display_name)
             .unwrap_or_else(|_| target_wire_name.to_vec());
@@ -6578,11 +6750,16 @@ async fn emit_peer_user_profile_response(
             .as_deref()
             .and_then(|g| kr_wire::kr00967::text949x::encode_name(g).ok())
             .unwrap_or_default();
-        let exp_u64 = u64::try_from(summary.exp.max(0)).unwrap_or(0);
+        let raw_exp = u64::try_from(summary.exp.max(0)).unwrap_or(0);
+        let exp_u64 = display_exp_u64(raw_exp, unlock_all);
         let next_exp_u64 = resources.account_service.as_ref().map_or_else(
             || exp_u64.saturating_add(400),
             |svc| svc.settings().policy().next_level_exp_for(exp_u64),
         );
+        let raw_level = u16::try_from(summary.level.clamp(1, i64::from(u16::MAX))).unwrap_or(1);
+        let level_u16 = display_level_u16(raw_level, unlock_all);
+        let raw_lucci = kr_wire::kr00967::wire_lucci_u32(summary.lucci).unwrap_or(0);
+        let lucci = display_lucci_u32(raw_lucci, unlock_all);
         let mut equipped_sys_item_ids = Vec::new();
         if let Some(cat) = resources.shop_ssi1_catalog.as_deref() {
             for sku in &summary.equipped_skus {
@@ -6641,7 +6818,7 @@ async fn emit_peer_user_profile_response(
                 guild_role: summary.guild_role,
                 guild_name,
                 guild_mark: summary.guild_mark,
-                level: u8::try_from(summary.level.clamp(1, 255)).unwrap_or(255),
+                level: level_u16.max(1),
                 exp: u32::try_from(exp_u64).unwrap_or(u32::MAX),
                 next_exp: u32::try_from(next_exp_u64).unwrap_or(u32::MAX),
                 equipped_sys_item_ids,
@@ -6662,6 +6839,7 @@ async fn emit_peer_user_profile_response(
                 couple_intro: summary.profile_ext.couple_intro,
                 couple_message,
                 couple_ring_name,
+                lucci,
                 title_w1: summary.profile_ext.title_w1,
                 title_w2: summary.profile_ext.title_w2,
             },

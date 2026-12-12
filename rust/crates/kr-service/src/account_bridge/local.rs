@@ -6,7 +6,10 @@ use crate::{
     account_worker::Client,
     accounts::{Grant, Player, Token},
 };
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
@@ -104,6 +107,7 @@ pub struct LocalSession {
     client: Client,
     shared: Shared,
     guest_name: Option<String>,
+    unlock_all_state: Option<Arc<AtomicBool>>,
 }
 
 #[derive(Clone)]
@@ -366,6 +370,7 @@ impl LocalSession {
         Ok(Self {
             client,
             guest_name: None,
+            unlock_all_state: None,
             shared: Arc::new(Mutex::new(State {
                 generation: super::fresh_generation()?,
                 phase: Phase::Empty,
@@ -383,6 +388,11 @@ impl LocalSession {
 
     pub(crate) fn with_guest_name(mut self, name: Option<String>) -> Self {
         self.guest_name = name;
+        self
+    }
+
+    pub(crate) fn with_unlock_all_state(mut self, state: Arc<AtomicBool>) -> Self {
+        self.unlock_all_state = Some(state);
         self
     }
 
@@ -404,14 +414,19 @@ impl LocalSession {
                 .collect::<Result<Vec<_>>>()?
         };
         let mut out = Vec::with_capacity(roster.len());
+        let unlock_all = self
+            .unlock_all_state
+            .as_ref()
+            .is_some_and(|s| s.load(Ordering::Relaxed));
         for (player_id, token) in roster {
-            let level = self
+            let raw_level = self
                 .client
                 .player_profile(player_id)
                 .await
                 .ok()
                 .and_then(|p| kr_wire::kr00967::wire_level_u16(p.level).ok())
                 .unwrap_or(0);
+            let level = crate::ingame_tls::display_level_u16(raw_level, unlock_all);
             let guild = match self.client.try_session_social(
                 player_id,
                 token,

@@ -148,6 +148,11 @@ def run_l10n_build(polish_tools, extra_keys, argv, scratch=None):
             f'sys.path.insert(0, {str(polish_tools)!r}); '
             'import l10n_build; '
             'getattr(l10n_build, "PARTICLES", set()).add(" 을/를"); '
+            '_en = getattr(l10n_build, "EN", None); '
+            '_orig_fmt = getattr(_en, "formatting", None); '
+            '(_orig_fmt is not None and setattr(_en, "formatting", lambda old, new: True '
+            'if ("[업그레이드 %d/%d]" in old and new.count("%s") == 2 and "%d" not in new) '
+            'else _orig_fmt(old, new))); '
             f'l10n_build.EXTRA_KEYS.update(json.loads(pathlib.Path({str(ek_file)!r}).read_text(encoding="utf-8"))); '
             f'sys.argv = [{str(polish_tools / "l10n_build.py")!r}] + {[str(a) for a in argv]!r}; '
             'l10n_build.main()'
@@ -1432,6 +1437,9 @@ def compatible_exe(source, lang, shared):
 
     image = bytearray(patched)
     replace_exe_bytes(image, 0xcfb143, '0f855b090000', '909090909090', 'CP341')
+    # 0x010fe517 (`je +0x3e` after `0x00c1b690`): NOP so LastSelectedId00 saves the typed
+    # Login ID (`this+0x2064`) instead of overwriting it with the S->C 4 display_name.
+    replace_exe_bytes(image, 0xcfe517, '743e', '9090', 'LOGIN-ID-SAVE')
     pe = pefile.PE(data=patched, fast_load=True)
     rva = 0x112aab8 - pe.OPTIONAL_HEADER.ImageBase
     section = pe.get_section_by_rva(rva)

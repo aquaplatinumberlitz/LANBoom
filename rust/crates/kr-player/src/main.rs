@@ -210,6 +210,7 @@ struct Player {
     tray: Option<tray::TrayHandle>,
     hidden_to_tray: bool,
     restore_grace_until: Option<Instant>,
+    pending_focus_ticks: u8,
     friends_name: String,
     friends_code: String,
     friends_bots: friends::BotOptions,
@@ -456,6 +457,7 @@ impl Player {
             tray,
             hidden_to_tray: false,
             restore_grace_until: None,
+            pending_focus_ticks: 0,
             friends_name,
             friends_code: String::new(),
             friends_bots,
@@ -1559,6 +1561,18 @@ impl Player {
                 if self.starting || self.files == Files::Checking || self.server_connecting {
                     self.paint = self.paint.wrapping_add(1);
                 }
+                if self.pending_focus_ticks > 0
+                    && !self.hidden_to_tray
+                    && !self.closing
+                    && let Some(id) = self.window_id
+                {
+                    self.pending_focus_ticks -= 1;
+                    // Deferred focus after `Mode::Windowed` lets X11 finish mapping
+                    // (`Visibility::YesWait` -> `Visibility::Yes`) so `_NET_ACTIVE_WINDOW`
+                    // actually raises the window instead of being silently dropped by winit.
+                    tasks.push(window::minimize(id, false));
+                    tasks.push(window::gain_focus(id));
+                }
                 if let Some(tray) = self.tray.as_ref() {
                     for action in tray.drain() {
                         match action {
@@ -1754,7 +1768,8 @@ impl Player {
         self.hidden_to_tray = false;
         self.auto_minimized = false;
         self.minimize_at = None;
-        self.restore_grace_until = Some(Instant::now() + Duration::from_millis(1500));
+        self.restore_grace_until = Some(Instant::now() + Duration::from_millis(2500));
+        self.pending_focus_ticks = 3;
         self.paint = self.paint.wrapping_add(1);
         Task::batch([
             window::set_mode(id, window::Mode::Windowed),
@@ -1772,8 +1787,8 @@ impl Player {
     }
 
     fn restore_after_game(&mut self) -> Task<Message> {
-        let was_minimized = std::mem::take(&mut self.auto_minimized);
-        if should_restore_after_game(was_minimized, self.closing) && self.window_id.is_some() {
+        let was_hidden = std::mem::take(&mut self.auto_minimized) || self.hidden_to_tray;
+        if should_restore_after_game(was_hidden, self.closing) && self.window_id.is_some() {
             return self.restore_window();
         }
         Task::none()

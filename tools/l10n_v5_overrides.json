@@ -4319,7 +4319,17 @@
     "stock:9501": "Nền Danjjang họa ti..",
     "stock:9502": "Nền Danjjang lấp lá..",
     "stock:9510": "Nền Danjjang tim xa..",
-    "stock:9511": "Phông nhóm tim hồn.."
+    "stock:9511": "Phông nhóm tim hồn..",
+    "ItemRemainsOver365days": "365+ ngày",
+    "Sell": "Bán đồ",
+    "ShopNexonPassCheckDlgMsg": "Nhập mật khẩu tài khoản Nexon/email.",
+    "ShopNexonPassCheckDlgNexonId": "tài khoản Nexon/email",
+    "ItemGiftTo": "Người nhận",
+    "ItemGiftPass": "Mật khẩu Nexon/email",
+    "ItemRemainCash": "Còn lại : ",
+    "ItemRemainCash@ClientString": "Còn lại : ",
+    "Pet_InventoryToolTip_Name": "%s\n\n%s\n\n<font color=0xffff00>※ Hết điểm thân mật là thú cưng bị phong ấn, không dùng được nữa!</font>\n",
+    "Pet_InventoryToolTip_None": "<font style=bold color=white>%s</font>\n\n%s\n\n<font color=0xffff00>※ Hết điểm thân mật là thú cưng bị phong ấn, không dùng được nữa!</font>\n"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8525,7 +8535,16 @@
     "stock:9502": "Sparkle Rank Badge..",
     "stock:9503": "Subtle Sparkle Rank..",
     "stock:9510": "Blue Heart Pop Rank..",
-    "stock:9511": "Pink Heart Pop Rank.."
+    "stock:9511": "Pink Heart Pop Rank..",
+    "ItemRemainsOver365days": "365+ days",
+    "ShopNexonPassCheckDlgMsg": "Enter Nexon/email password.",
+    "ShopNexonPassCheckDlgNexonId": "Nexon/email",
+    "ItemGiftTo": "Recipient",
+    "ItemGiftPass": "Nexon/Email Password",
+    "ItemRemainCash": "Remaining: ",
+    "ItemRemainCash@ClientString": "Remaining: ",
+    "Pet_InventoryToolTip_Name": "%s\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n",
+    "Pet_InventoryToolTip_None": "<font style=bold color=white>%s</font>\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n"
   },
   "exe_literal_rows": [
     {
@@ -8591,36 +8610,36 @@
   ],
   "extra_keys": {
     "1P_TooltpString_All": {
-      "vi": "Xem tất cả vật phẩm 1P",
-      "en": "View all 1P items"
+      "vi": "Tất cả (%s)",
+      "en": "All (%s)"
     },
     "1P_TooltpString_Luxury": {
-      "vi": "Vật phẩm sang trọng 1P",
-      "en": "1P Luxury items"
+      "vi": "Cao cấp (%s)",
+      "en": "Luxury (%s)"
     },
     "1P_TooltpString_Normal": {
-      "vi": "Vật phẩm thường 1P",
-      "en": "1P Normal items"
+      "vi": "Thường (%s)",
+      "en": "Normal (%s)"
     },
     "1P_TooltpString_Super": {
-      "vi": "Vật phẩm siêu cấp 1P",
-      "en": "1P Super items"
+      "vi": "Siêu cấp (%s)",
+      "en": "Super (%s)"
     },
     "1_2P_TooltpString_All": {
-      "vi": "Xem tất cả vật phẩm",
-      "en": "View all items"
+      "vi": "1P:%s | 2P:%s",
+      "en": "1P:%s | 2P:%s"
     },
     "1_2P_TooltpString_Luxury": {
-      "vi": "Vật phẩm sang trọng",
-      "en": "Luxury items"
+      "vi": "Cao cấp %s/%s",
+      "en": "Luxury %s/%s"
     },
     "1_2P_TooltpString_Normal": {
-      "vi": "Vật phẩm thường",
-      "en": "Normal items"
+      "vi": "Thường %s/%s",
+      "en": "Normal %s/%s"
     },
     "1_2P_TooltpString_Super": {
-      "vi": "Vật phẩm siêu cấp",
-      "en": "Super items"
+      "vi": "Siêu cấp %s/%s",
+      "en": "Super %s/%s"
     },
     "2PCannotPlay": {
       "vi": "Chế độ này không hỗ trợ 2P.",
@@ -26515,11 +26534,11 @@
       "en": "Obtained Angel's Heart!"
     },
     "NpcCaptain2_LucyLose": {
-      "vi": "Huhu, lần sau Lucy sẽ không thua đâu!",
+      "vi": "Huhu, lần sau Kiêu Sa sẽ không thua đâu!",
       "en": "Aww, Lucy won't lose next time!"
     },
     "NpcCaptain2_LucyStart01": {
-      "vi": "Cùng Lucy bảo vệ ngôi làng nha!",
+      "vi": "Cùng Kiêu Sa bảo vệ ngôi làng nha!",
       "en": "Help Lucy protect the village!"
     },
     "NpcCaptain2_LucyStart02": {
@@ -26527,7 +26546,7 @@
       "en": "Defeat Sue to win the battle!"
     },
     "NpcCaptain2_LucyWin": {
-      "vi": "Hoan hô! Đội của Lucy thắng rồi!",
+      "vi": "Hoan hô! Đội của Kiêu Sa thắng rồi!",
       "en": "Hooray! Team Lucy wins!"
     },
     "NpcCaptain2_SueLose": {
@@ -26539,7 +26558,7 @@
       "en": "Witness the power of Sue!"
     },
     "NpcCaptain2_SueStart02": {
-      "vi": "Hạ gục Lucy ngay nào!",
+      "vi": "Hạ gục Kiêu Sa ngay nào!",
       "en": "Take down Lucy!"
     },
     "NpcCaptain2_SueWin": {
@@ -27069,6 +27088,26 @@
     "OptionPCBangSensor": {
       "vi": "Hiệu ứng PC",
       "en": "PC FX"
+    },
+    "Lucy": {
+      "vi": "Kiêu Sa",
+      "en": "Lucy"
+    },
+    "SuperLucy": {
+      "vi": "Siêu Kiêu Sa",
+      "en": "Super Lucy"
+    },
+    "SuperLei": {
+      "vi": "Siêu Ánh Sao",
+      "en": "Super Ray"
+    },
+    "SuperLuxuryEthi": {
+      "vi": "Siêu Tí Tách",
+      "en": "Super Posh Melvin"
+    },
+    "SuperHooU": {
+      "vi": "Siêu Tí Điệu",
+      "en": "Super HooU"
     }
   }
 }

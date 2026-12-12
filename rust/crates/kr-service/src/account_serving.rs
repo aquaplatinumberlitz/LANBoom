@@ -511,6 +511,11 @@ impl LoadedShopSsi1Catalog {
                 while sys_items_by_id.contains_key(&synth_id) {
                     synth_id = synth_id.saturating_add(1);
                 }
+                let (field_68, field_80) = if (8..=11).contains(&char_id) {
+                    (char_id, 3)
+                } else {
+                    (0, 0)
+                };
                 sys_items_by_id.insert(
                     synth_id,
                     kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
@@ -518,8 +523,8 @@ impl LoadedShopSsi1Catalog {
                         item_type: 16,
                         icon: b"Item/Bomber2".to_vec(),
                         field_56: char_id,
-                        field_68: 0,
-                        field_80: 0,
+                        field_68,
+                        field_80,
                         name: format!("Bomber {char_id}").into_bytes(),
                         rarity_grade: 0,
                         field_128: 0,
@@ -2492,9 +2497,12 @@ pub(crate) async fn connection(
                         .profile_get(owned.player_id)
                         .await
                         .map_err(|_| io::Error::other("own291 level profile lookup"))?;
-                    let level = kr_wire::kr00967::wire_level_u16(profile.level)?;
-                    let exp_u64 = u64::try_from(profile.exp)
+                    let raw_level = kr_wire::kr00967::wire_level_u16(profile.level)?;
+                    let raw_exp = u64::try_from(profile.exp)
                         .map_err(|_| io::Error::other("negative profile exp"))?;
+                    let unlock_all = active.is_unlock_all();
+                    let level = crate::ingame_tls::display_level_u16(raw_level, unlock_all);
+                    let exp_u64 = crate::ingame_tls::display_exp_u64(raw_exp, unlock_all);
                     let exp_permille = svc.settings().policy().exp_permille_for(exp_u64);
                     kr_wire::kr00967::own291_with_progression(&owned_name, level, exp_permille)?
                 } else {
