@@ -1,0 +1,117 @@
+"""Stable regression IDs. A test of the server never closes a client case."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Case:
+    id: str
+    priority: str
+    lane: str
+    steps: str
+    expect: str
+    recipe: str = ""
+
+
+def registry():
+    # The RC3 denominator is immutable. The other groups are additive.
+    rows = """
+RC3-3|P0|A|login shop leave_shop logout login|Launcher visible again, second login without server restart
+RC3-13b|P0|B|profile bag cancel_delete delete close_bag logout login profile bag close_bag|Cancel unchanged; confirm removes exactly one owned item and stays removed
+RC3-14|P0|B|shop offer buy leave_shop shop leave_shop|Unlock All Xu 999999 before, immediately after purchase and on re-entry|xu
+RC3-18|P0|B|shop offer buy leave_shop profile bag close_bag|Purchase accepted with free slots, exactly one debit and grant, item visible|purchase
+RC3-19b|P0|B|shop offer gift leave_shop logout login profile bag close_bag|Sender debited once; correct recipient sees one gift after fresh login|gift
+RC3-1|P1|C|profile close_profile|Inactive BoomPass and daily missions hidden in lobby|toolbar
+RC3-2a|P1|A|login logout|Back returns cleanly without AttendanceKing.luc
+RC3-4|P1|B|profile close_profile shop leave_shop|Rendered profile and Shop gold equal wallet|gold
+RC3-5|P1|B|profile close_profile|Unlock All displays configured cap 585 on RC4|level
+RC3-6|P1|A|login logout login|Remember full login ID, not display name
+RC3-10|P1|C|create leave|Select and confirm characters 8,9,10,11
+RC3-7|P2|B|profile bag close_bag|Timed item shows correct remaining duration
+RC3-8|P2|B|profile close_profile|Three email buttons have consistent font and fit|email
+RC3-9|P2|B|profile bag close_bag|1P view all label fits
+RC3-12-13a-19a|P2|B|profile bag cancel_delete close_bag shop leave_shop|Sell, password and gift dialogs fit and read clearly
+RC3-16-17|P2|B|profile bag close_bag shop browse leave_shop|Pet tooltip has no format literals; Boom and hats match their own sprites
+O1-20|P0|A|login logout|Hidden for 20s, max gap below 2000ms, no disconnect and final interaction successful
+RC2-GUEST|P0|A|login shop leave_shop create leave logout login|Guest 1P or 2P then existing account, same server
+RC2-PET|P0|B|profile bag close_bag|Pet tooltip does not crash My Page|pet
+RC2-PRACTICE|P0|C|create ready play result return_room leave|Practice starts, client plays and exits to lobby without crash|practice
+RC2-SOLO|P0|C|create ready play result return_room leave|Solo loss after self-trap reaches result and returns|solo
+RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart
+ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
+ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
+PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
+SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
+BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
+MAP-SWITCH|P1|C|create map leave|Forest07 to Forest12 preview and selected map change|map
+MAP-EARLY|P1|C|create map leave|Coop picker works immediately and after setup
+ROOM-QUIT|P0|C|create ready play result return_room leave|Quit in match, remaining player sees forfeit; next match possible
+ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready
+HEARTBEAT-10|P0|A|login logout|Classify heartbeat and transport separately with final action
+TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns
+WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
+MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without flicker
+REGISTER|P2|A|login logout|Registration path follows configured policy
+BAG-EXPAND|P1|B|profile bag close_bag|Expand by 1/5/10 pages, cap 40, no item consumed at cap
+BAG-EMPTY|P1|B|profile bag close_bag|New Unlock All user has no injected inventory, max level retained
+GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable
+GEAR-OWNER|P1|B|shop offer cancel leave_shop|Compare character-exclusive suit before and after character ownership
+GEAR-RENT|P1|B|profile bag close_bag logout login|Expire during session, refresh open bag, profile and peer view
+GEAR-PEER|P1|B|profile bag equip unequip close_bag|217 and 218 independently visible to peer; compare four states
+GEAR-HORN|P1|C|create leave|Peer sees entry fanfare on/off/on and not after expiry
+SHOP-CATEGORIES|P1|B|shop browse leave_shop|Background, flag, floor, effects and ID gated according to verified availability
+SHOP-FULL|P1|B|shop offer buy leave_shop|Real full bag or insufficient balance rejects without mutation
+SHOP-TEXT|P2|B|shop browse leave_shop|Names, descriptions, Vietnamese terminology and item tooltips fit
+GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and CaJJ
+GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score
+GE-BUG-003|P0|C|create map ready play result return_room leave|Zombie04 and Gumiho01: no win after 10s idle, contact and timeout
+GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Baseball objective distinct from Pong
+GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, score and win across Rabbit, Hamster, Wriggle and related modes
+GE-BUG-006|P1|C|create map ready play result return_room leave|F2 per-player result, EXP and gold match settlement
+GE-BUG-007|P0|C|create map ready play result return_room leave|Compare visible, active and required monsters with map-specific roster and hits
+GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script
+GE-BUG-009|P1|C|create map ready play result return_room leave|AI Battle and Monster opponents use their own rules
+GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255
+GE-BUG-011|P1|B|shop browse leave_shop|Dragoni 4100192 pet type and use
+GE-BUG-012|P1|B|shop browse leave_shop|Bomb295 and Bomb310 icons and use
+GE-BUG-013|P1|B|profile bag close_bag|CharDeco layers for wings, MotionBlur and glasses
+GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
+GE-BUG-015|P1|C|create leave|Compare item 1600040 in room from both clients
+GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
+READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI
+PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
+PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss
+PVE-HERO|P1|C|create map ready play result return_room leave|CAhero01 has actual RPG objective and targets
+PAIRWISE-BROWSE|P1|B||Both orders of Shop and My Page, category and inventory tabs|pairs
+SMART-MONKEY|P1|B||Seeded legal bounded UI transitions and lobby reset|monkey
+EN-SMOKE|P1|A|login shop leave_shop logout|English packaged journey
+KO-SMOKE|P1|A|login shop leave_shop logout|Korean packaged journey
+WIN10-2K|P0|A|login logout|Real 2560x1440 and DPI, package hash, taskbar
+NET-M8|P0|A|login logout|Required release connectivity gates and reconnect
+VISUAL|P1|A||Owner visual review on this exact build
+"""
+    return [Case(*line.split("|")) for line in rows.strip().splitlines()]
+
+
+RUST = {
+    "ROOM-TEAM-EARLY": "early_team_waits_for_setup",
+    "ROOM-BADGE-EXIT": "tls_room_entry_clears_badge_rows",
+    "PVP-REWARDS": "enabled_economy_settles_once_then_shop_equip",
+    "RC3-18": "native_shop_buy_lucci_debits_balance",
+    "BAG-EMPTY": "unlock_all_bag_only_contains_owned_items",
+    "GEAR-RENT": "timed_items_extend_from_now",
+    "GEAR-OWNER": "equip_requires_owned_active_item",
+    "RC2-GUEST": "full_game_login_denial_keeps_stream_open",
+    "PVE-BOSS": "boss_phase_and_bomb_thresholds_are_deterministic",
+    "PVE-MOBS": "stage_clear_advances_with_visible_roster",
+    "GEAR-RENT-PEER": "lookup_peer_profile_projects_stats_guild",
+    "GEAR-PEER": "room_accessories_projection_emits_valid_106",
+    "NET-REPLAY": "idempotency_rejects_replays_for_buy_and_gift_keys",
+    "RC3-19b": "wave2a_cart_gift_coupon_and_sell_back_preserve_ledger_invariants",
+    "SHOP-FULL": "native_bag_capacity_rolls_back_whole_cart",
+    "RENT-RENEW": "native_rental_renews_from_expiry",
+    "GIFT-INVALID": "gift_rejects_self_and_invalid_recipient",
+    "RC3-14": "o1_unlock_all_uses_enabled_catalog_without_charging",
+    "RESULT-SLOTS": "result_awards_follow_sparse_slots",
+    "ROOM-HOST": "cp373_replays_two_rounds",
+}

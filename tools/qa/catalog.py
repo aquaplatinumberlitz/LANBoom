@@ -1,0 +1,109 @@
+"""Read actual packaged inputs. A successful comparison is data evidence only."""
+
+import hashlib
+import json
+import tarfile
+import zlib
+from collections import Counter
+from pathlib import Path
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def stock(data):
+    raw = memoryview(zlib.decompress(data[18:]) if data[13] == 1 else data[14:])
+    pos = 0
+
+    def take(n):
+        nonlocal pos
+        pos += n
+        if pos > len(raw):
+            raise ValueError("truncated stock")
+        return bytes(raw[pos - n : pos])
+
+    def number(n=4):
+        return int.from_bytes(take(n), "little")
+
+    for _ in range(number()):
+        key, kind = number(), number(1)
+        take(number())  # localized title
+        value, item, qty = number(), number(), number()
+        icon, price, ref = take(number()), number(), number()
+        meta, currency, tail = take(12), number(1), take(83)
+        yield key, kind, value, item, qty, icon, price, ref, meta, currency, tail
+    if pos != len(raw):
+        raise ValueError("unexpected trailing stock bytes")
+
+
+def inspect(server, kr):
+    maps, shop = {}, {}
+    with tarfile.open(server, "r:gz") as archive:
+        for entry in archive:
+            if not entry.isfile() or entry.size > 32_000_000:
+                continue
+            name = entry.name.removeprefix("BoomServer/")
+            if name.startswith("pack-data/") and name.endswith(".json"):
+                maps[Path(name).name] = archive.extractfile(entry).read()
+            if name.startswith("shop-ssi1/fxstock") and name.endswith(".ini"):
+                shop[Path(name).name] = archive.extractfile(entry).read()
+    pins = json.loads(maps.pop("manifest.json"))["files"]
+    census = {m["name"]: m for m in json.loads(Path("docs/content/census.json").read_bytes())["maps"]}
+    errors, rows = [], {}
+    for file, sha in pins.items():
+        if file.endswith(".json") and hashlib.sha256(maps.get(file, b"")).hexdigest() != sha:
+            errors.append(file)
+    for file, data in maps.items():
+        m = json.loads(data)
+        if "map_code" not in m or "spawns" not in m:
+            continue
+        name = m["name"]
+        src = census.get(name)
+        same = src and (src["width"], src["height"], src["spawns"]) == (
+            m["width"],
+            m["height"],
+            len(m["spawns"]),
+        )
+        if file not in pins or name in rows:
+            errors.append(file)
+        rows[name] = {"code": m["map_code"], "geometry": "PASS" if same else "FAIL" if src else "BLOCKED"}
+    if not rows or len(rows) != len({r["code"] for r in rows.values()}):
+        errors.append("missing maps or duplicate map codes")
+    expected = {f"fxstock{i}.ini" for i in range(4)}
+    if shop.keys() != expected:
+        errors.append("missing stock tables")
+    items = {}
+    for file, data in sorted(shop.items()):
+        actual = list(stock(data))
+        source = kr / file
+        oracle = Counter(stock(source.read_bytes())) if source.is_file() else None
+        if oracle is not None and Counter(actual) != oracle:
+            errors.append(file)
+        for i, record in enumerate(actual):
+            key, kind, _, item, qty, icon, price, _, _, currency, tail = record
+            status = "BLOCKED" if oracle is None else "PASS" if oracle[record] else "FAIL"
+            if status == "PASS":
+                oracle[record] -= 1
+            items[f"{file}:{i}"] = {
+                "id": key,
+                "item": item,
+                "kind": kind,
+                "category": list(tail[15:17]),
+                "price": price,
+                "currency": currency,
+                "qty": qty,
+                "icon": icon.hex(),
+                "data": status,
+            }
+    return {
+        "maps": rows,
+        "shop": items,
+        "errors": errors,
+        "not_packaged": sorted(census.keys() - rows.keys()),
+        "modes": [
+            m["mode"]
+            for m in json.loads(Path("docs/evidence/content/f2-mode-catalog.json").read_bytes())["modes"]
+        ],
+    }

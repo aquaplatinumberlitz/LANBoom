@@ -1,0 +1,596 @@
+"""One isolated Linux S1 batch. No launcher or O1 claims from prelogin."""
+
+import fcntl
+import json
+import os
+import select
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from contextlib import ExitStack, closing
+from pathlib import Path
+
+import release_bundle
+from PIL import Image
+
+from .actions import Client, wait
+from .catalog import digest
+from .model import (
+    audit,
+    browse_pairs,
+    check_purchase,
+    check_rewards,
+    monkey,
+    team_window,
+    walk,
+)
+from .report import save
+
+
+def bridge(dest, up, stop):
+    origin = None
+    while not stop.is_set():
+        for sock in select.select([dest, up], [], [], 0.2)[0]:
+            data, source = sock.recvfrom(65535)
+            if sock is up:
+                if origin:
+                    dest.sendto(data, origin)
+            else:
+                origin = source
+                up.send(data)
+
+
+def stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+class Batch:
+    def __init__(self, local, server, cfg, run, deadline):
+        self.stack = ExitStack()
+        self.cfg, self.deadline, self.shot = cfg, deadline, 0
+        self.clients = {}
+        self.root = run
+        self.refs = {}
+        if (
+            os.geteuid() != 0
+            or socket.if_nameindex() != [(1, "lo")]
+            or Path("/proc/self/uid_map").read_text().split()[-1] != "1"
+        ):
+            raise FileNotFoundError("use unshare -Urn for Wine")
+        if shutil.disk_usage(run).free < 150 * 1024**3:
+            raise FileNotFoundError("insufficient space under local retention rules")
+        try:
+            self.start(local, server)
+        except BaseException:
+            self.close()
+            raise
+
+    def spawn(self, args, **kw):
+        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, **kw)
+        self.stack.callback(stop, proc)
+        return proc
+
+    def tmp(self, parent):
+        return Path(self.stack.enter_context(tempfile.TemporaryDirectory(prefix="lq-", dir=parent)))
+
+    def start(self, local, server):
+        lock = local / "research/codex/.kr-wine-runtime.lock"
+        lock.parent.mkdir(exist_ok=True, parents=True)
+        fcntl.flock(self.stack.enter_context(lock.open("a")), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
+        self.stage = self.tmp(self.root)
+        self.state = self.tmp("/tmp")
+        self.db = self.state / "accounts.sqlite"
+        with (
+            closing(sqlite3.connect(Path(self.cfg["db"]).as_uri() + "?mode=ro", uri=True)) as source,
+            closing(sqlite3.connect(self.db)) as target,
+        ):
+            source.backup(target)
+        os.chmod(self.db, 0o600)
+        for name, (path, roi, limit) in json.loads(Path(self.cfg["refs"]).read_bytes()).items():
+            with Image.open(path) as image:
+                self.refs[name] = image.convert("RGB").resize((800, 600)).crop(roi), roi, limit
+        release_bundle.extract_archive(server, self.stage / "s1", windows=False)
+        release_bundle.extract_archive(Path(self.cfg["player"]), self.stage / "player", windows=False)
+        self.data = self.stage / "player/data"
+        self.game = self.data / "game/vi"
+        self.game.mkdir(parents=True)
+        manifest = json.loads((self.data / "manifest.json").read_bytes())
+        if (
+            digest(self.data / "manifest.json")
+            != json.loads((self.data / "launcher.json").read_bytes())["manifest_sha256"]
+        ):
+            raise ValueError("player manifest mismatch")
+
+        def child(parent, name):
+            path = (parent / name).resolve()
+            if not path.is_relative_to(parent):
+                raise ValueError("invalid manifest path")
+            return path
+
+        for item in manifest["common"] + manifest["languages"]["vi"]["files"] + manifest["packs"]:
+            out = child(self.game, item["path"])
+            out.parent.mkdir(exist_ok=True, parents=True)
+            with out.open("xb") as f:
+                for part in item["parts"] if "parts" in item else [item["payload"]]:
+                    with child(self.data, part["path"]).open("rb") as src:
+                        shutil.copyfileobj(src, f, 1024 * 1024)
+            if digest(out) != item.get("payload", item)["sha256"]:
+                raise ValueError("invalid client payload")
+        save(
+            self.root / "build.json",
+            {"client": digest(self.game / "CA.exe"), "pack": digest(self.data / "manifest.json")},
+        )
+        pkg = self.stage / "s1/BoomServer"
+        self.server = self.spawn(
+            [pkg / "bin/boom-server", "serve", *(["--unlock-all"] if self.cfg.get("unlock") else [])],
+            cwd=pkg,
+            env=dict(
+                os.environ,
+                BOOM_STATE=str(self.state),
+                BOOM_LOCAL_ONLY="1",
+                BOOM_BIND="127.0.0.1:41799",
+                BOOM_NAME="QA",
+            ),
+        )
+        self.log = wait(
+            lambda: next(self.state.glob("runs/*/service/rust-events.jsonl"), None),
+            min(self.deadline, time.monotonic() + 45),
+            "S1 startup",
+        )
+        self.event(0, "ready", seconds=30)
+        self.config = json.loads((self.log.parent.parent / "config.json").read_bytes())
+        pre = self.config["diagnostic_two_lobby"]["account_admission"]["prelogin_tls"]
+        cert = pre["certificate"]
+        self.link = {
+            "server": pre["bind"].replace("0.0.0.0:", "127.0.0.1:"),
+            "certificate": cert["path"] if isinstance(cert, dict) else cert,
+            "relay_bridge": self.config["authenticated_relay"]["bind"].replace("0.0.0.0:", "127.0.0.1:"),
+            "ports": self.config["ports"],
+            "friends": None,
+            "diagnostics": True,
+        }
+
+    def second_network(self):
+        ports = []
+        for target in (self.link["server"], self.link["relay_bridge"]):
+            port = int(target.rsplit(":", 1)[1])
+            upstream = self.stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+            upstream.connect(("127.0.0.1", port))
+            ports.append((port, upstream))
+        ns = os.open("/proc/self/ns/net", os.O_RDONLY)
+        self.stack.callback(os.close, ns)
+        os.unshare(os.CLONE_NEWNET)
+        self.stack.callback(os.setns, ns, os.CLONE_NEWNET)
+        subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
+        for port, up in ports:
+            dest = self.stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+            dest.bind(("127.0.0.1", port))
+            done = threading.Event()
+            worker = threading.Thread(target=bridge, args=(dest, up, done), daemon=True)
+            worker.start()
+            self.stack.callback(worker.join, 1)
+            self.stack.callback(done.set)
+
+    def client(self, key):
+        if key in self.clients:
+            return self.clients[key]
+        # -displayfd alone can reuse A's display after unshare (abstract X11
+        # sockets are namespace-local, while the paths in /tmp are shared).
+        used = {who.display for who in self.clients.values()}
+        num = next(
+            (
+                n
+                for n in range(140, 240)
+                if f":{n}" not in used
+                and not Path(f"/tmp/.X11-unix/X{n}").exists()
+                and not Path(f"/tmp/.X{n}-lock").exists()
+            ),
+            None,
+        )
+        if num is None:
+            raise FileNotFoundError("no free display")
+        if key == "B":
+            self.second_network()
+        display = f":{num}"
+        xvfb = self.spawn(
+            ["Xvfb", display, "-screen", "0", "2560x1440x24", "-nolisten", "tcp", "+extension", "GLX"]
+        )
+        wait(
+            lambda: xvfb.poll() is None and Path(f"/tmp/.X11-unix/X{num}").exists(),
+            min(self.deadline, time.monotonic() + 12),
+            "Xvfb",
+        )
+        folder = self.state / key
+        folder.mkdir()
+        beat, ready = folder / "beat", folder / "ready"
+        beat.write_text("1\n")
+        cfg = folder / "prelogin.json"
+        save(
+            cfg,
+            dict(
+                self.link,
+                owner_heartbeat=str(beat),
+                ready_file=str(ready),
+                cancel_file=str(folder / "cancel"),
+            ),
+        )
+        self.spawn([self.data / "bin/kr-prelogin", cfg])
+        wait(ready.exists, min(self.deadline, time.monotonic() + 16), "prelogin")
+        self.spawn([sys.executable, "-c", BEAT, beat, str(os.getpid())])
+        game = self.stage / key
+        subprocess.run(["cp", "-a", "--reflink=auto", self.data / "game/vi", game], check=True)
+        if any(p.is_symlink() for p in game.rglob("*")):
+            raise ValueError("unexpected game symlink")
+        prefix = self.stage / ("prefix-" + key)
+        prefix.mkdir()
+        env = dict(
+            os.environ,
+            DISPLAY=display,
+            WINEPREFIX=str(prefix),
+            WINEDEBUG="-all",
+            WINEDLLOVERRIDES="mscoree,mshtml=",
+            LANBOOM_DISPLAY="1600x1200",
+        )
+        wine = self.data / "wine/bin"
+        self.stack.callback(subprocess.run, [wine / "wineserver", "-k"], env=env, timeout=8, check=False)
+        proc = self.spawn([wine / "wine", game / "CA.exe", "multiserveridx:0"], cwd=game, env=env)
+        who = Client(self, key, display, proc)
+        self.clients[key] = who
+        start = self.mark(key, "boot")
+        who.login(self.cfg["accounts"][key])
+        self.event(start, "native_local_lobby_ready")
+        return who
+
+    def events(self):
+        with self.log.open("rb") as source:
+            return [json.loads(line) for line in source if line.endswith(b"\n")]
+
+    def mark(self, client, action):
+        n = len(self.events())
+        with (self.dest / "actions.jsonl").open("a") as f:
+            print(json.dumps({"at": time.time(), "client": client, "action": action, "event": n}), file=f)
+        return n
+
+    def event(self, start, name, opcode=None, seconds=12):
+        def find():
+            events = self.events()[start:]
+            audit(events)
+            return next(
+                (e for e in events if e["event"] == name and (opcode is None or e.get("opcode") == opcode)),
+                None,
+            )
+
+        return wait(find, min(self.deadline, time.monotonic() + seconds), f"{name} {opcode}")
+
+    def sql(self, query, *values):
+        with closing(sqlite3.connect(self.db.as_uri() + "?mode=ro", uri=True)) as db:
+            return db.execute(query, values).fetchall()
+
+    def snapshot(self):
+        return {
+            "cash": self.sql("SELECT player_id,cash FROM player_cash ORDER BY 1"),
+            "players": self.sql(
+                "SELECT player_id, exp,lucci,level FROM player_profiles ORDER BY player_id"
+            ),
+            "inventory": self.sql(
+                "SELECT player_id,sku_id,quantity,expires_at FROM player_inventory ORDER BY 1,2"
+            ),
+            "equipped": self.sql("SELECT player_id,slot,sku_id FROM player_equipped ORDER BY 1,2"),
+        }
+
+    def close(self):
+        self.stack.close()
+
+    def match(self, guest, host, rounds, early):
+        start = host.create(early)
+        selection = self.event(start, "native_tls_room_map_selected")
+        if selection["map_name"] != "Forest07":
+            raise AssertionError("unexpected default map")
+        host.team()
+        if early:
+            self.event(start, "native_tls_room_setup_written")
+            if not team_window(self.events()[start:]):
+                raise FileNotFoundError("missed early 97 window; repeat with clean room")
+        guest.join()
+        guest.screen("peer_blue")
+        ids = self.cfg["players"]
+        for i in range(rounds):
+
+            def balances():
+                return {
+                    p: (x, g)
+                    for p, x, g in self.sql("SELECT player_id,exp,lucci FROM player_profiles")
+                    if p in ids
+                }
+
+            before = balances()
+            high = self.sql("SELECT coalesce(max(id),0) FROM ledger_entries")[0][0]
+            guest.ready(host)
+            marker = guest.play(host)
+            guest.result(host, marker)
+            rows = self.sql(
+                "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE id>? AND kind='match_reward'",
+                high,
+            )
+            after = balances()
+            save(self.dest / f"round-{i}.json", {"before": before, "after": after, "ledger": rows})
+            check_rewards(before, after, rows, ids)
+            if {p: [x, g] for _, p, x, g in rows} != dict(zip(ids, self.cfg["awards"], strict=True)):
+                raise AssertionError("win/loss awards do not match fixture")
+        guest.leave()
+        host.leave()
+
+    def unlock(self, who, recipe):
+        matched = True
+        if recipe == "toolbar":
+            who.profile()
+            who.close_profile()
+            matched = who.compare("toolbar")
+        elif recipe == "level":
+            matched = who.compare("level_lobby")
+            who.profile()
+            matched &= who.compare("level_profile")
+            who.close_profile()
+        elif recipe == "gold":
+            who.profile()
+            matched = who.compare("gold_profile")
+            who.close_profile()
+            who.shop()
+            matched &= who.compare("gold_shop")
+            who.leave_shop()
+        elif recipe == "pet":
+            who.profile()
+            if not who.visible("pet_slot"):
+                who.close_profile()
+                raise FileNotFoundError("need pet in first slot")
+            who.hover(72, 385)
+            who.screen("pet")
+            who.hover(385, 500)
+            who.close_profile()
+        elif recipe == "email":
+            who.profile()
+            who.click(308, 480)
+            who.screen("email")
+            who.click(622, 355)
+            who.close_profile()
+        elif recipe == "xu":
+            who.shop()
+            who.screen("max_xu")
+            who.offer()
+            pending = self.dest.parent / "pending"
+            save(pending, {"key": 1602075})
+            receipt = who.buy()
+            who.screen("max_xu")
+            if not receipt["unlock_all"] or receipt["cash_spent"] or receipt["item_key"] != 1602075:
+                raise AssertionError("invalid Unlock All purchase")
+            pending.unlink()
+            who.leave_shop()
+            who.shop()
+            who.screen("max_xu")
+            who.leave_shop()
+            who.profile()
+            who.bag()
+            who.snap("inventory-after-buy")
+            who.close_bag()
+            player = self.cfg["players"][0]
+            if not self.sql(
+                "SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id='kr-item-1602075' AND quantity>0",
+                player,
+            ):
+                raise AssertionError("purchase missing from inventory")
+        if not matched:
+            return "FAIL", "render differs from " + recipe + " reference; review preserved frame"
+        return "PASS", "matched reference and returned to lobby"
+
+    def gift(self, who):
+        sender, recipient = self.cfg["players"]
+        if "B" in self.clients or "gift_form" not in self.refs:
+            raise FileNotFoundError("requires offline B and gift references")
+        nick = self.sql("SELECT display_name FROM players WHERE id=?", recipient)[0][0]
+
+        def state():
+            return self.sql(
+                """SELECT cash,
+              coalesce((SELECT quantity FROM player_inventory WHERE player_id=? AND sku_id='kr-item-1602076'),0),
+              (SELECT count(*) FROM player_gifts WHERE sender_player_id=? AND recipient_player_id=? AND shop_item_key=1602076)
+              FROM player_cash WHERE player_id=?""",
+                recipient,
+                sender,
+                recipient,
+                sender,
+            )[0]
+
+        before = state()
+        if before[1] or before[0] < 9900:
+            raise FileNotFoundError("need 9900 Xu and recipient without orange boom")
+        who.shop()
+        who.offer(gift=True)
+        pending = self.dest.parent / "pending"
+        save(pending, {"key": 1602076, "before": before})
+        receipt = who.gift(nick, self.cfg["accounts"]["A"][1])
+        after = state()
+        save(self.dest / "gift.json", {"before": before, "after": after})
+        check_purchase(before[:2], after[:2], 9900)
+        if after[2] != before[2] + 1 or receipt["recipient"] != nick or receipt["item_key"] != 1602076:
+            raise AssertionError("gift recipient, SKU or count mismatch")
+        pending.unlink()
+        who.leave_shop()
+        other = self.client("B")
+        other.profile()
+        other.bag()
+        other.screen("received")
+        other.close_bag()
+        if state() != after:
+            raise AssertionError("gift changed after login")
+
+    def purchase(self, who):
+        if not self.cfg.get("purchase"):
+            raise FileNotFoundError("requires price, SKU and image of expected item")
+        spec = self.cfg["purchase"]
+
+        def state():
+            return self.sql(
+                "SELECT cash,coalesce((SELECT quantity FROM player_inventory WHERE player_id=p.player_id AND sku_id=?),0) FROM player_cash p WHERE player_id=?",
+                spec["sku"],
+                self.cfg["players"][0],
+            )[0]
+
+        who.shop()
+        who.offer()
+        pending = self.dest.parent / "pending"
+        before = state()
+        if before[1] or before[0] < spec["price"]:
+            raise FileNotFoundError("requires unowned item and sufficient Xu")
+        save(pending, {"sku": spec["sku"], "before": before})
+        receipt = who.buy()
+        after = state()
+        save(self.dest / "purchase.json", {"before": before, "after": after})
+        check_purchase(before, after, spec["price"])
+        if (
+            receipt["cash_spent"] != spec["price"]
+            or receipt["remain_cash"] != after[0]
+            or f"kr-item-{receipt['item_key']}" != spec["sku"]
+            or receipt["lucci_spent"] != 0
+        ):
+            raise AssertionError("wrong purchase receipt")
+        pending.unlink()
+        who.leave_shop()
+        who.profile()
+        who.bag()
+        who.screen("purchased")
+        who.click(475, 410)
+        who.click(475, 410)
+        who.screen("register")
+        for remove in (False, True):
+            who.boom(remove)
+            equipped = self.sql(
+                "SELECT sku_id FROM player_equipped WHERE player_id=? AND slot='kr-slot-t14-0'",
+                self.cfg["players"][0],
+            )
+            if equipped != ([] if remove else [(spec["sku"],)]):
+                raise AssertionError("wrong equipped slot after registration")
+        who.click(400, 501)
+        who.screen("purchased")
+        who.close_bag()
+
+    def run(self, case, dest, seed):
+        self.dest = dest
+        at = time.monotonic()
+        offset = self.mark("-", "start")
+        try:
+            unlock = case.recipe in {"level", "gold", "xu", "pet", "email", "toolbar"}
+            if unlock != self.cfg.get("unlock", False):
+                raise FileNotFoundError(
+                    "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
+                )
+            a = self.client("A")
+            b = self.client("B") if case.recipe in {"early", "pvp", "badge"} else None
+            for who in self.clients.values():
+                who.screen("lobby")
+            before = self.snapshot()
+            save(dest / "before.json", before)
+            save(dest / "startup.json", {"seconds": time.monotonic() - at, "clients": len(self.clients)})
+            if case.recipe in ("practice", "solo"):
+                a.practice(case.recipe == "solo")
+            elif unlock:
+                verdict = self.unlock(a, case.recipe)
+            elif case.recipe in {"early", "pvp"}:
+                self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early")
+            elif case.recipe == "map":
+                a.create()
+                a.map()
+                a.leave()
+            elif case.recipe == "badge":
+                equipped = {sku for pid, _, sku in before["equipped"] if pid == self.cfg["players"][0]}
+                if not {"kr-item-1600033", "kr-item-1601029", "kr-item-1601030"} <= equipped:
+                    raise FileNotFoundError("requires captain and badge fixture")
+                b.create()
+                for _ in range(3):
+                    a.profile()
+                    a.close_profile()
+                    a.join()
+                    a.leave()
+                b.leave()
+                a.profile()
+                a.close_profile()
+            elif case.recipe == "gift":
+                self.gift(a)
+            elif case.recipe == "purchase":
+                self.purchase(a)
+            else:
+                paths = (
+                    list(browse_pairs())
+                    if case.recipe == "pairs"
+                    else [({}, monkey(seed) if case.recipe == "monkey" else case.steps.split())]
+                )
+                results = []
+                for row, path in paths:
+                    if walk(path) != "lobby":
+                        raise ValueError("unsafe walk: no lobby reset")
+                    for action in path:
+                        getattr(a, action)()
+                    if self.snapshot() != before:
+                        raise AssertionError("state leak across paths")
+                    results.append({"inputs": row, "actions": path})
+                    save(dest / "paths.json", results)
+            for who in self.clients.values():
+                who.screen("lobby")
+            after = self.snapshot()
+            save(dest / "after.json", after)
+            if case.recipe == "xu" and (
+                before["cash"] != after["cash"] or before["players"] != after["players"]
+            ):
+                raise AssertionError("Unlock All purchase changed wallet")
+            if case.recipe not in ("pvp", "early", "purchase", "gift", "xu") and before != after:
+                if unlock:
+                    return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
+                raise AssertionError("unexpected profile/inventory change")
+            audit(self.events()[offset:])
+            if unlock:
+                return verdict
+            if case.recipe == "pvp" and "award_A_win" not in self.refs:
+                return (
+                    "BLOCKED",
+                    "ledger and transitions OK; review rendered award digits against round-*.json",
+                )
+            return "PASS", "UI anchors, action window and DB"
+        except Exception:
+            for who in self.clients.values():
+                if who.state != "login":
+                    try:
+                        who.snap("interrupted")
+                    except (OSError, RuntimeError):
+                        pass
+            raise
+        finally:
+            save(dest / "events.json", self.events()[offset:])
+            for name in self.clients:
+                log = self.state / name / "prelogin.log"
+                if log.exists():
+                    shutil.copyfile(log, dest / f"{name}-prelogin.log")
+
+
+BEAT = """
+import os,sys,time
+from pathlib import Path
+beat = Path(sys.argv[1])
+tmp = beat.with_suffix('.next')
+n = 2
+while os.getppid() == int(sys.argv[2]):
+    tmp.write_text(str(n)+chr(10))
+    tmp.replace(beat)
+    n += 1
+    time.sleep(1)
+"""

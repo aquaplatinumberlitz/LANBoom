@@ -1,0 +1,155 @@
+"""State-based paths. Sequences consist of semantic actions, never raw random clicks."""
+
+import random
+from itertools import combinations, product
+
+EDGES = {
+    "login": ("login", "lobby"),
+    "logout": ("lobby", "login"),
+    "shop": ("lobby", "shop"),
+    "browse": ("shop", "shop"),
+    "offer": ("shop", "offer"),
+    "cancel": ("offer", "shop"),
+    "buy": ("offer", "shop"),
+    "gift": ("offer", "shop"),
+    "leave_shop": ("shop", "lobby"),
+    "profile": ("lobby", "profile"),
+    "bag": ("profile", "bag"),
+    "equip": ("bag", "bag"),
+    "unequip": ("bag", "bag"),
+    "delete": ("bag", "bag"),
+    "cancel_delete": ("bag", "bag"),
+    "close_bag": ("bag", "lobby"),
+    "close_profile": ("profile", "lobby"),
+    "create": ("lobby", "room"),
+    "join": ("lobby", "room"),
+    "team": ("room", "room"),
+    "map": ("room", "room"),
+    "ready": ("room", "ready"),
+    "play": ("ready", "match"),
+    "result": ("match", "result"),
+    "return_room": ("result", "room"),
+    "leave": ("room", "lobby"),
+}
+WRITES = {"buy", "gift", "delete"}
+SAFE = ("shop", "browse", "leave_shop", "profile", "bag", "close_profile", "close_bag")
+
+
+def advance(state, action):
+    expected, target = EDGES[action]
+    if state != expected:
+        raise ValueError(f"{action}: expected {expected}, got {state}")
+    return target
+
+
+def monkey(seed, limit=8):
+    """Bounded, replayable read-only walk, finishing at the lobby within the budget."""
+    if not 2 <= limit <= 30:
+        raise ValueError("monkey budget must be 2..30")
+    rng, state, path = random.Random(seed), "lobby", []
+    cost = {"lobby": 0, "shop": 1, "profile": 1, "bag": 1}
+    for remaining in range(limit - 1, -1, -1):
+        options = [a for a in SAFE if EDGES[a][0] == state and cost[EDGES[a][1]] <= remaining]
+        if not options:
+            break
+        action = rng.choice(options)
+        state = advance(state, action)
+        path.append(action)
+    return path
+
+
+def pairs(row):
+    return set(combinations(sorted(row.items()), 2))
+
+
+def pairwise(dimensions, valid=lambda row: True):
+    """Small fixture domains only. Compute pairs AFTER applying compatibility constraints."""
+    rows = [dict(zip(dimensions, v)) for v in product(*dimensions.values())]
+    remaining = [(r, pairs(r)) for r in rows if valid(r)]
+    uncovered = set().union(*(p for _, p in remaining))
+    chosen = []
+    while uncovered:
+        row, covered = max(remaining, key=lambda x: len(x[1] & uncovered))
+        uncovered -= covered
+        chosen.append(row)
+    return chosen
+
+
+def matrix():
+    domains = {
+        "account": ["guest", "account"],
+        "unlock": [False, True],
+        "mode": ["normal", "coop"],
+        "map": ["Forest07", "Forest12", "MonGolem01"],
+        "character": ["default", "owned"],
+        "gear": ["none", "boom", "hat"],
+    }
+    return pairwise(
+        domains,
+        lambda r: (
+            (r["mode"] == "coop") == (r["map"] == "MonGolem01")
+            and not (r["account"] == "guest" and r["character"] == "owned" and not r["unlock"])
+        ),
+    )
+
+
+def audit(events, opcodes=(), stream=None):
+    """Only pass the slice since the action began; unattributed soft guards are not proof."""
+    for event in events:
+        name = event.get("event", "")
+        if stream is not None and event.get("stream_id") != stream:
+            continue
+        if name == "native_tls_owned_stream_ended" and not event.get("ok", False):
+            raise AssertionError(f"connection closed: {event.get('guard')} op={event.get('opcode')}")
+        if (
+            name == "native_tls_soft_guard_ignored"
+            and event.get("opcode") in opcodes
+            and stream is not None
+        ):
+            raise AssertionError(f"ignored request {event['opcode']}")
+
+
+def team_window(events):
+    """A late success is not a regression test for early team selection."""
+    audit(events)
+    started = chosen = False
+    for e in events:
+        if e["event"] == "native_tls_room_request":
+            if e["opcode"] == 585:
+                started, chosen = True, False
+            if started and e["opcode"] == 97:
+                chosen = True
+        if e["event"] == "native_tls_room_setup_written":
+            return chosen
+    return False
+
+
+def check_rewards(before, after, ledger, slots):
+    if set(before) != set(after) or len(ledger) != len(slots):
+        raise AssertionError("missing player or duplicate payment")
+    if len({match for match, *_ in ledger}) != 1 or {p for _, p, *_ in ledger} != set(slots):
+        raise AssertionError("wrong match or player")
+    for _, player, xp, gold in ledger:
+        x, g = before[player]
+        if min(xp, gold) < 0 or after[player] != (x + xp, g + gold):
+            raise AssertionError("profile delta differs from transaction")
+
+
+def check_purchase(before, after, price, quantity=1):
+    balance, owned = before
+    if price < 0 or balance < price or after != (balance - price, owned + quantity):
+        raise AssertionError("purchase must debit and grant exactly once")
+
+
+def browse_pairs():
+    """Executable covering array within a single read-only S1 session."""
+    for row in pairwise({"first": ["shop", "profile"], "tab": [False, True], "inventory": [False, True]}):
+        shop = ["shop"] + ["browse"] * row["tab"] + ["leave_shop"]
+        profile = ["profile"] + (["bag", "close_bag"] if row["inventory"] else ["close_profile"])
+        yield row, shop + profile if row["first"] == "shop" else profile + shop
+
+
+def walk(path, state="lobby"):
+    for action in path:
+        state = advance(state, action)
+    return state

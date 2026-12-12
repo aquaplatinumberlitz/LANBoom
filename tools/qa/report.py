@@ -1,0 +1,200 @@
+"""Durable per-attempt report and coverage by evidence layer."""
+
+import fcntl
+import json
+import time
+
+from .cases import registry
+
+
+def write(path, text):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def save(path, value):
+    write(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+
+
+def verdict(attempts):
+    if not attempts:
+        return "NOT TESTED"
+    last = attempts[-1]["status"]
+    if last == "PASS" and any(a["status"] == "FAIL" for a in attempts):
+        return "FLAKY"
+    return last
+
+
+class Report:
+    def __init__(self, path, identity, resume, cases):
+        path.mkdir(exist_ok=True, parents=True)
+        self.lock = (path / ".lock").open("a")
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._load(path, identity, resume, cases)
+        except BaseException:
+            self.lock.close()
+            raise
+
+    def _load(self, path, identity, resume, cases):
+        self.path = path
+        self.file = path / "qa_report.json"
+        if resume:
+            self.data = json.loads(self.file.read_bytes())
+            if self.data["identity"] != identity:
+                raise ValueError("different build, fixture, plan or seed: choose a new run")
+        else:
+            if self.file.exists():
+                raise ValueError("existing run: use --resume or another --run")
+            self.data = {"identity": identity, "cases": {}, "sessions": [], "open_beta": False}
+        for case in cases:
+            self.data["cases"].setdefault(case.id, dict(**vars(case), attempts=[], status="NOT TESTED"))
+        self.flush()
+
+    def begin(self, case):
+        row = self.data["cases"][case.id]
+        num = len(row["attempts"]) + 1
+        dest = self.path / case.id / str(num)
+        while dest.exists():
+            num += 1
+            dest = self.path / case.id / str(num)
+        dest.mkdir(parents=True)
+        row["status"] = "NOT TESTED"
+        row["attempts"].append(
+            {
+                "start": time.time(),
+                "status": "NOT TESTED",
+                "reason": "interrupted",
+                "evidence": str(dest.relative_to(self.path)),
+            }
+        )
+        self.flush()
+        return dest
+
+    def end(self, case, status, reason):
+        row = self.data["cases"][case.id]
+        last = row["attempts"][-1]
+        last.update(status=status, reason=reason, seconds=round(time.time() - last["start"], 2))
+        row["status"] = verdict(row["attempts"])
+        self.flush()
+
+    def flush(self):
+        rows = list(self.data["cases"].values())
+        pending = [
+            c["id"]
+            for status in ("NOT TESTED", "BLOCKED", "FAIL", "FLAKY")
+            for c in rows
+            if c["status"] == status
+        ]
+        self.data["next"] = pending[0] if pending else None
+        self.data["p0_pending"] = [
+            c.id
+            for c in registry()
+            if c.priority == "P0" and self.data["cases"].get(c.id, {}).get("status") != "PASS"
+        ]
+        self.data["p0_pending"] += [
+            c["id"] for c in rows if c["lane"] == "data" and c["priority"] == "P0" and c["status"] != "PASS"
+        ]
+        self.data["rc3_pass"] = sum(c["status"] == "PASS" and c["id"].startswith("RC3-") for c in rows)
+        save(self.file, self.data)
+        lines = [
+            "# LANBoom QA",
+            "",
+            f"Open Beta: chưa nghiệm thu. RC3: {self.data['rc3_pass']}/16.",
+            "P0 chưa đạt: " + ", ".join(self.data["p0_pending"]),
+            "",
+            "Tiếp theo: " + str(self.data["next"]),
+            "",
+            "| Ca | Mức | Trạng thái | Lượt | Bằng chứng / lý do |",
+            "|---|---|---|---:|---|",
+        ]
+        for row in rows:
+            a = row["attempts"]
+            detail = (
+                (f"[{a[-1]['evidence']}]({a[-1]['evidence']}/) " + a[-1]["reason"]) if a else row["expect"]
+            )
+            lines.append(f"| {row['id']} | {row['priority']} | {row['status']} | {len(a)} | {detail} |")
+        write(self.path / "qa_summary.md", "\n".join(lines) + "\n")
+
+    def coverage(self, catalog):
+        def cell(data="NOT TESTED"):
+            return {"data": data, "display": "NOT TESTED", "behavior": "NOT TESTED"}
+
+        table = {
+            "modes": {m: cell() for m in ["Normal", "Boss", "Solo", *catalog.get("modes", [])]},
+            "maps": {k: cell(v["geometry"]) for k, v in catalog.get("maps", {}).items()},
+            "shop": {k: dict(id=v["id"], **cell(v["data"])) for k, v in catalog.get("shop", {}).items()},
+            "equipment": {
+                k: cell()
+                for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
+            },
+            "multiplayer": {
+                k: cell() for k in ["pvp", "guest", "gift", "host", "coop", "2P", "early-team"]
+            },
+            "lifecycle": {
+                k: cell() for k in ["launcher", "server", "tray", "relaunch", "heartbeat", "quit", "login"]
+            },
+        }
+
+        def passed(area, key, case, layers=("display", "behavior")):
+            if key in table[area]:
+                entry = table[area][key]
+                entry["proof"] = case["attempts"][-1]["evidence"]
+                for layer in layers:
+                    entry[layer] = "PASS"
+
+        for row in self.data["cases"].values():
+            if row["status"] != "PASS":
+                continue
+            if row["recipe"]:
+                passed("lifecycle", "login", row)
+            if row["recipe"] == "solo":
+                passed("modes", "Solo", row)
+                table["modes"]["Solo"]["scope"] = "practice loss and return only"
+            if row["recipe"] == "practice":
+                passed("lifecycle", "quit", row)
+                table["lifecycle"]["quit"]["scope"] = "practice only"
+            if row["recipe"] == "gift":
+                passed("multiplayer", "gift", row)
+            if row["recipe"] in ("gift", "purchase"):
+                sku = 1602076 if row["recipe"] == "gift" else 1602075
+                for k, stock in catalog.get("shop", {}).items():
+                    if stock["id"] == sku and stock["price"] == 9900 and stock["currency"] == 0:
+                        passed("shop", k, row)
+                        table["shop"][k]["scope"] = "inventory sprite; " + row["recipe"]
+                if sku == 1602075:
+                    passed("equipment", "boom", row)
+                    table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
+            if row["recipe"] == "map":
+                passed("maps", "Forest12", row, ("display",))
+            if row["recipe"] in {"early", "pvp"}:
+                passed("maps", "Forest07", row)
+                passed("modes", "Normal", row)
+                table["modes"]["Normal"]["scope"] = "Forest07 1P vs 1P self-trap"
+            if row["id"] == "PVP-REWARDS":
+                passed("multiplayer", "pvp", row)
+            if row["id"] == "ROOM-TEAM-EARLY":
+                passed("multiplayer", "early-team", row)
+        table["catalog_only_maps"] = {k: cell() for k in catalog.get("not_packaged", [])}
+        table["regressions"] = {
+            c.id: self.data["cases"].get(c.id, {}).get("status", "NOT TESTED") for c in registry()
+        }
+        save(self.path / "coverage.json", table)
+
+    def proof(self):
+        shots = sorted(self.path.glob("*/*/*.png"))
+        if not shots:
+            return
+        from PIL import Image, ImageDraw
+
+        shots = shots[-48:]
+        out = Image.new("RGB", (960, 270 * ((len(shots) + 2) // 3)), "#18212f")
+        for i, file in enumerate(shots):
+            with Image.open(file) as image:
+                x, y = 320 * (i % 3), 270 * (i // 3)
+                out.paste(image.convert("RGB").resize((320, 240)), (x, y))
+                ImageDraw.Draw(out).text(
+                    (x + 4, y + 245), str(file.relative_to(self.path))[:48], fill="white"
+                )
+        out.save(self.path / "proof_sheet.png")

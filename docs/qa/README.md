@@ -1,0 +1,180 @@
+# LANBoom QA — tiếp quản, kiểm lỗi và bàn giao
+
+Dành cho Codex, agy và tester mới. Mục tiêu: mở lại được **đúng ca đang dở** mà
+không cần lịch sử chat. Đây là hướng dẫn vận hành, không phải báo cáo nghiệm thu.
+Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../PLAN.md#dashboard).
+
+## Bắt đầu trong 5 phút
+
+1. Đọc hai nguồn trên. Khi bắt đầu và mỗi lần chuyển nhóm QA, đọc
+   `local/golden-evidence/CODEX-INBOX.md` tại checkout chính nếu có. agy phụ trách
+   tìm nguồn KR, video, Wiki và asset. Codex tiếp tục kiểm runtime song song;
+   xác minh sai lệch trên client trước khi sửa, không nghiên cứu trùng. Từ gốc repo chạy các lệnh chỉ đọc bên dưới. Nếu đang ở
+   worktree, đọc sổ bàn giao tại **checkout chính**. Không có sổ thì dùng
+   checkpoint, issue/PR và báo cáo gần nhất. Không mặc định một ca đã đạt.
+2. Xác định người đang chạy, worktree, nhánh, HEAD, thay đổi chưa commit, job
+   và khóa Wine. Không giành phiên, dừng job hay chỉnh nhánh của agent khác.
+3. Tìm ca chưa xong đầu tiên trong báo cáo cùng build. Thiếu build, lệnh hoặc
+   dữ liệu thử thì ghi rõ thứ thiếu và tiếp tục phần độc lập. Không dựng lại từ đầu.
+
+```bash
+git worktree list
+git status -sb
+git rev-parse HEAD
+tail -n 25 /home/admin/boom/repos/boom-kr-server/local/runs/codex-orchestrator/STATE.md
+python3 tools/checkpoints.py latest
+```
+
+Ví dụ tra ca chọn đội sớm và chạy lại kiểm tra server từ worktree chứa bản sửa:
+
+```bash
+python3 tools/checkpoints.py show CP415
+python3 tools/checkpoints.py evidence CP415 --limit 10
+cargo test --manifest-path rust/Cargo.toml --locked -p kr-service --lib early_team_waits_for_setup
+```
+
+Kiểm số test thực chạy, không chấp nhận bộ lọc khớp 0 test. Đây chỉ là kiểm server.
+Có thể tra các mẫu ở `local/runs/qa-early-1119/`, `qa-fanfare-1117/` và các
+lượt gốc trong `local/runs/qa-boom-1101/` trên máy giữ bằng chứng. Script thử
+có thể dùng đường dẫn cục bộ, DB đặc biệt hoặc số đánh dấu. Đọc trước khi dùng.
+Hai tài liệu lịch sử trên máy dự án: `/home/admin/boom/LANBoom-QA-FINAL-PROPOSAL.md`
+và `/home/admin/boom/LANBoom-QA-HANDOFF-TO-CODEX.md`. Dùng yêu cầu mới hơn khi mâu thuẫn.
+
+## Phân bổ và chọn phép kiểm
+
+Dành khoảng **75% chơi thật, tìm, sửa và kiểm lại lỗi; 20% công cụ; 5% bàn giao**.
+Vừa chơi vừa chuẩn hóa. Đọc [cách chạy](runner.md) để tiếp tục ca dở.
+
+- Theo rủi ro, ưu tiên văng, mất kết nối, sai giao dịch và chức năng nhiều phụ thuộc.
+  Chia nhóm theo cơ chế xử lý, không chỉ theo tên tab. Kiểm đúng ý nghĩa: thắng vì
+  hoàn thành mục tiêu; vật phẩm mua được phải gắn, dùng và tháo được.
+- Khi thiếu chuẩn KR, kiểm bất biến và quan hệ trước/sau: hủy không đổi tiền hay đồ,
+  gắn rồi tháo phục hồi trạng thái, vào lại giữ dữ liệu, hai bên thấy cùng kết quả.
+  So tối đa năm nguồn khi có: UI, packet, server, DB, client thứ hai.
+- Từ một lỗi phải tìm **cả họ lỗi**: 97 sớm → đổi nhân vật/map, Ready và Start sớm;
+  Huy hiệu → các ô cùng cơ chế; thưởng PvP → PvE, boss, hòa, bỏ cuộc, lên cấp,
+  nhiều ván; nón → cả nhóm ánh xạ; Guest → mọi hướng chuyển tài khoản.
+- Dùng lại ảnh/log/capture/DB cũ để thử bộ chấm offline. Ghi nguồn chuẩn, build,
+  vùng ảnh và độ lệch; tách chính sách LANBoom khỏi luật KR. Ưu tiên Rust và dữ liệu
+  trước Wine. Làm một baseline RC3 và RC2 trên bundle có sẵn, đối chiếu RC4 và bản sửa.
+  Sau đó chỉ chạy ngược hoặc gây sai có kiểm soát khi cần xác minh cảm biến, nghi
+  đạt sai, thay đổi lớn hoặc máy bỏ sót lỗi người chơi phát hiện. Không build lại hàng loạt.
+- Không soak dài, không crawler click tự do, OCR toàn màn hình liên tục hay dashboard riêng.
+  Ghi rõ mẫu đã đo và tổ hợp chưa chạy, không cam kết tỷ lệ bắt lỗi khi chưa đo.
+
+## Mỗi lỗi để lại một ca chạy lại được
+
+1. **Chốt kỳ vọng trước khi sửa.** Gán ID ổn định, mức độ, đầu vào, trạng thái
+   đầu/cuối, thao tác, tín hiệu chờ, thời hạn, điều kiện đạt và nguồn đối chiếu.
+   Ghi rõ luật KR đã xác minh hay lựa chọn của LANBoom.
+2. **Tái hiện.** Dùng cùng ca trên bản lỗi sạch và bản sửa. Lưu ảnh, mốc thao tác,
+   log hai phía và dữ liệu liên quan. Nếu bản cũ không lỗi, báo số lần quan sát
+   và điều kiện đã thử; không tính vào số lỗi đã chứng minh sửa được.
+3. **Khoanh vùng.** Phân biệt lỗi của game, bộ điều khiển test, dữ liệu thử và
+   máy chạy. Ví dụ mã 10: đối chiếu heartbeat, lý do đóng luồng và thao tác cuối.
+   Với `soft_guard_ignored`, chỉ kết luận khi đúng phiên, đúng thao tác và opcode.
+4. **Sửa và khóa hồi quy.** Thêm test nhỏ nhất bắt được nguyên nhân. Với lỗi
+   giao diện/tương tác, giữ cả kịch bản client và tiêu chí chấm. Dùng chung
+   thao tác đăng nhập, mua, vào phòng, chơi, về sảnh; tách dữ liệu ca khỏi mã
+   điều khiển. Không tạo bản sao toàn bộ script cho từng lượt.
+5. **Kiểm lại.** Chạy ca gốc, ca liền kề và đường thất bại trên gói thật.
+   Đóng ca khi đúng cả hành vi và dữ liệu. Ghi riêng tình trạng kiểm local,
+   CI, merge và nghiệm thu gói. Không suy ra gói đã đạt từ PR xanh.
+
+## Chọn lô ngắn nhất đủ phát hiện lỗi
+
+| Tầng | Khi nào | Phạm vi |
+|---|---|---|
+| T1 · 1–3 phút | Khi sửa | Rust đúng module, bất biến giao dịch, đối chiếu danh mục và dữ liệu gửi, linter chữ. Không mở Wine. |
+| T2 · 5–15 phút/lô | Khi có bản thử | Chạy ca liên quan trên client thật. Chọn A, B, C bên dưới và các luồng giao nhau. |
+| T3 · 30–45 phút, tối đa 60 phút/lô | Ứng viên Open Beta | T1 đầy đủ, A/B/C, PvP và tặng hai máy, EN/KO, đối chiếu các lô mode, Shop và môi trường phát hành. |
+
+Các mốc là mục tiêu, tách thời gian build, khởi động và chạy ca. Quá hạn thì ghi
+`NOT TESTED` cho phần còn lại và mở lô sau. Không chạy soak dài. Các kiểm tra
+workspace, CI, Windows và Internet của M8 vẫn theo [quy tắc repo](../../AGENTS.md).
+Lệnh và giới hạn tự động hóa: [runner](runner.md).
+
+| Làn | Phải quan sát trực tiếp |
+|---|---|
+| A · Launcher | Gói LANBoom/BoomServer thật. Guest → Shop → thoát → Account có ID khác tên hiển thị. Tray, khôi phục, cảnh báo đóng, mở lần hai không restart server. Không thay bằng kr-prelogin. |
+| B · Shop và túi | Giá và tiền trước/sau đúng một lần, kể cả lúc còn ở Shop. Mua → túi → đeo → dùng trong trận → máy bên kia thấy → tháo → đăng nhập lại. Thử thiếu tiền, hủy, xóa, tặng, hết hạn và túi đầy. |
+| C · Phòng và trận | Tạo/vào → đổi đội/map → Ready → chơi → bảng kết quả → về phòng → ván hai → ra sảnh. Thêm đổi chủ, người rời trận, ngắt và vào lại. So kết quả từng người với giao dịch đúng trận. |
+
+**Giảm tổ hợp:** giữ các ca từng gây lỗi. Sau đó chọn cặp hợp lệ giữa loại tài
+khoản, Unlock All, mode, map, nhân vật và trang bị. Ghi tổ hợp chưa kiểm. Với
+mỗi đường chuyển dễ lỗi thử bấm sớm, bấm lặp và thoát giữa chừng bằng chuỗi
+ngắn có thể phát lại. Không click ngẫu nhiên. Không thay mục tiêu kiểm từng mode
+bằng một số trận đại diện.
+
+**Ví dụ `ROOM-TEAM-EARLY`:** sau yêu cầu 585, chọn màu khi nút dùng được nhưng
+trước khi ghi xong setup. Xác nhận yêu cầu 97 đến trong khoảng này, cả hai máy
+thấy màu cuối server nhận, không văng, chơi được và trở về phòng. Bấm hai lần
+mà client chỉ gửi một yêu cầu thì chưa kiểm được hai yêu cầu liên tiếp.
+
+## Tận dụng phiên game và bằng chứng
+
+- Trước Wine, đối chiếu toàn bộ map và Shop với KR 00967 cùng build. Báo riêng
+  số mã đúng dữ liệu, đúng sprite, mua/dùng được. So theo ID, nhóm, giá, tiền,
+  ô mặc, nhân vật, thời hạn. Ảnh/clip có nguồn giúp đối chiếu mẫu; không ngoại
+  suy cả danh mục. Thiếu nguồn chuẩn thì chặn riêng phần so sánh đó.
+- Một worker giữ khóa Wine chung suốt lô; bản sao, prefix, màn hình, tài khoản
+  và DB thử riêng. Cô lập mạng theo AGENTS. Một client cho solo, hai khi kiểm
+  tương tác. Tái dùng phiên cùng build/cấu hình; giữa hai ca xác nhận lại sảnh,
+  tài khoản, tiền, túi, trang bị và phòng. Thử lưu dữ liệu thì giữ DB khi mở lại.
+- Chờ UI và sự kiện theo hành động, có timeout. Không dùng thời gian ngủ cố định
+  làm điều kiện đạt. Chụp vùng cần so, che con trỏ và hoạt ảnh không liên quan.
+  Không đọc được số thì ghi thiếu bằng chứng, không thay bằng 0. Nếu dừng giữa
+  giao dịch, kiểm tra trạng thái đã ghi trước khi thử lại.
+- Mỗi mode công khai phải được chơi đúng mục tiêu, thắng/thua, xét kết quả và
+  quay về. Quái/boss: xuất hiện, AI, sát thương hai chiều, HP, đổi pha, qua màn,
+  hồi sinh, solo và phối hợp khi hỗ trợ. Chấm riêng chạy được và đúng luật KR.
+- Giữ lần lỗi đầu, số lần thử và bằng chứng trước khi phục hồi. Dọn bản sao và
+  prefix sau lô theo AGENTS. Không commit raw, binary, mật khẩu hoặc cấu hình riêng.
+
+## Cổng Open Beta
+
+Giữ nguyên mẫu hồi quy RC3 **16 ca**. Mã dưới đây là mã trong đề RC3, không phải
+số issue. Lỗi mới và ca RC2 có danh sách riêng; không thay mẫu số để tăng tỷ lệ đạt.
+
+| Mức | Ca |
+|---|---|
+| P0 · 5 | 3 launcher trở lại và mở lại; 13b hủy rồi xóa thật và đăng nhập lại; 14 Xu Unlock All không tụt về 0; 18 mua không báo đầy sai; 19b quà đến đúng người sau đăng nhập lại. |
+| P1 · 6 | 1 ẩn tính năng chưa chạy; 2a Back không lỗi .luc; 4 vàng hồ sơ khớp Shop; 5 cấp tối đa theo cấu hình (RC4: 585); 6 nhớ ID đăng nhập; 10 chọn và xác nhận bốn nhân vật. |
+| P2 · 5 | 7 thời hạn; 8 nút Email; 9 nhãn 1P; nhóm 12/13a/19a bán, mật khẩu, quà; nhóm 16/17 tooltip Pet và icon Boom/Nón. |
+
+Riêng P0 #20: O1 ẩn 20 giây, nhịp liên tục, khoảng cách lớn nhất dưới 2.000 ms,
+không rớt và thao tác cuối thành công. Đây là phép kiểm ngắn, không chứng minh
+đã tái hiện sự cố dài. D-Bus có icon chưa chứng minh taskbar thật đã ẩn.
+
+Chỉ đề xuất mở khi **mọi P0 bắt buộc đều PASS**, không còn lỗi nghiêm trọng đã
+biết, đủ bằng chứng các tính năng công khai, cổng phát hành áp dụng và kiểm cảm
+quan **20–30 phút** của chủ dự án. Kiểm cả khởi động lại server, kết nối lại,
+bảo toàn giao dịch, bán/xóa/tặng, Pet, thuê, mở túi, nhân vật, sprite và giá.
+Wine dùng hằng ngày; trước Open Beta phải có Windows 10 VM 2K, DPI, D3D9,
+CEF, IME, gói cài sạch, M8 và Internet thật. Không tự công bố Open Beta hoặc
+tạo GitHub Release. Không dùng thành tích cũ thay cho gói đã đổi. Nếu còn thiếu,
+nêu rõ ca, chủ sở hữu, lý do và phép kiểm tiếp theo.
+
+## Bàn giao để không chạy lại từ đầu
+
+Lưu trong `local/runs/<run-id>/`: `qa_summary.md`, `qa_report.json` và
+`proof_sheet.png` khi cần ảnh. Đây là quy ước đầu ra; nếu công cụ chưa sinh
+được thì ghi rõ phần chấm tay. Mỗi ca có một trạng thái: `PASS`, `FAIL`,
+`BLOCKED` (thiếu điều kiện), `NOT TESTED` (chưa chạy), `FLAKY` (không ổn định).
+Không ghi đè lần lỗi bằng lần chạy lại thành công.
+
+```text
+Run / agent / thời điểm / job đang chạy:
+Worktree / nhánh / HEAD / diff chưa commit / issue và PR:
+SHA256 gói, client, server, pack / cấu hình / môi trường / DB thử:
+Case ID / mức / làn / trạng thái đầu / lệnh và đầu vào đã bỏ bí mật:
+Mong đợi / thực tế / trạng thái / số lỗi trên số lượt / thời gian:
+Ảnh, log theo thao tác, đối chiếu DB / chấm tay hay tự động:
+Ca cuối đã xác nhận / giao dịch cần đối soát / việc đã dọn:
+Ca tiếp theo / cách chạy / blocker / điều kiện để tiếp tục:
+```
+
+Cập nhật `local/runs/codex-orchestrator/STATE.md` ở checkout chính khi đổi mốc,
+trỏ đến báo cáo thay vì chép log. Khi tiếp quản, so hash và phạm vi thay đổi.
+Chỉ dùng lại kết quả còn hợp lệ; chạy lại phần bị ảnh hưởng và phần chưa xong.
+Khi có bằng chứng mới, làm theo [workflow checkpoint](../evidence/checkpoints/README.md).
