@@ -48,3 +48,23 @@ vẫn chấp nhận đòn dẫn tới đổi màn. Ở màn Golem còn quái nh�
 hiện PERFECT cả đội; chưa nhận diện từng object nào quyết định thắng.
 Xem [CP420](../evidence/checkpoints/records/CP420.json) và
 [#1129](https://github.com/aquaplatinumberlitz/LANBoom/issues/1129).
+
+## C3 — điều kiện kết thúc trên S1 ([CP421](../evidence/checkpoints/records/CP421.json))
+
+**KR 00967, Wine VI.** MonWarsBBR và MonGolem01 đã có object trên map. Trao
+quyền cho chủ phòng bằng 204, không thêm bản sao 203. Cả khi bắt đầu và
+sau StageClear, chỉ nhận dạng trúng đã quan sát: chủ phòng gửi 129 với
+`state_a=1, state_b=0`. Đây là báo cáo va chạm, không phải xác minh tia
+nổ độc lập. Không chuyển tiếp 129 như gói cùng số chiều ngược lại.
+
+**Lựa chọn server.** Mỗi báo cáo hợp lệ trên object 0 của MonWarsBBR trừ
+một trong 10 HP. Trên MonGolem01, ghi nhận từng ID một lần và gửi 205 cho
+hai bên khi hạ. Theo thứ tự FxMap, ID 4–21 quyết định thắng, 0–3 không bắt
+buộc. Làm mới khi đổi màn hoặc trận. Đặt boom không tính trúng. Dùng hạn
+121 giây từ khi arm (196 sau một giây, UI đếm 120); hết hạn khi chưa thắng
+thì xử thua. Đòn quyết định trước hạn vẫn được chờ trả kết quả.
+
+**Giới hạn.** Chưa xác nhận hết ID và thắng thật khi dọn sạch. Thanh máu
+boss chưa giảm theo server, pha giận chưa xác nhận, FxMap ghi 300 giây.
+Vị trí Golem khác nhau ở hai máy. Giữ phím đặt boom có thể làm kẹt boom
+đến hết trận. Chưa suy ra luật máy chủ KR hoặc các map khác.

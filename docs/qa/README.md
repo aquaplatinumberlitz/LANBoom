@@ -4,7 +4,7 @@
 agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
 
 ```bash
-python3 -m tools.qa.status qa1127-chain qa1128-cycle qa1128-all qa1128-life --fail PVE-BOSS --fail PVE-MOBS
+python3 -m tools.qa.status qa1129-green qa1129-roles --fail PVE-BOSS --fail PVE-MOBS --fail BOMB-HOLD
 ```
 
 Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Hai kết quả trái
@@ -124,6 +124,13 @@ bằng một số trận đại diện.
 trước khi ghi xong setup. Xác nhận yêu cầu 97 đến trong khoảng này, cả hai máy
 thấy màu cuối server nhận, không văng, chơi được và trở về phòng. Bấm hai lần
 mà client chỉ gửi một yêu cầu thì chưa kiểm được hai yêu cầu liên tiếp.
+
+**Chuỗi PvP → Zombie → Gumiho:** dùng `rc5-mode-chain.json` cho sáu ván; `rc5-mode-base.json` thiếu ảnh EXP cấp 2.
+
+**Hợp sức:** chạy T2 với `--case GOLEM-MISS` trên fixture S1 thường. Đặt hai
+boom dọc biên trái, đối chiếu 118/159 với 129/130, 205, 600, 175 và DB. Nếu
+quái đi vào tia nổ thì không còn đối chứng âm. Kiểm riêng thanh máu, vị trí
+quái trên cả hai máy và thắng thật; xem [chương C3](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 
 ## Tận dụng phiên game và bằng chứng
 
