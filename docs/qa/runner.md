@@ -53,10 +53,36 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   cũ trong khi chạy. Tách lô `unlock: true` cho RC3-1/4/5/8/14 và RC2-PET.
   S1 thường cần A chưa có boom 1602075, B chưa có 1602076 và offline khi nhận,
   A đủ Xu. Huy hiệu cần 1600033 + 1601029/30 đang đeo. Dùng DB sạch trước ca độc lập.
-- Luồng Wine này dùng kr-prelogin. Làn launcher thật, thao tác chưa có recipe, máy
+- B/C chạy thẳng kr-prelogin. Các thao tác chưa có recipe, máy
   ảo Windows, Internet thật và chấm cảm quan vẫn cần nghiệm thu riêng. Các mục
   đó không thể xanh nhờ chạy test server, T3 chỉ là sổ kiểm và bộ chạy các ca có sẵn.
   Không suy từ nhãn PASS của một lô sang toàn bộ Open Beta.
+
+## Làn A · Linux đóng gói
+
+Dùng Fluxbox trên PATH, wmctrl, xwininfo, dbus-run-session, python-dbus và
+PyGObject. Chạy bus riêng **bên trong** namespace mạng trống. Không dùng bus
+desktop thật. Tại máy QA có Fluxbox trong `local/runs/qa-boom-1101/flux/usr/bin`.
+`QA_DESK`: bản sao `local/runs/qa-fixtures/rc5-desk2.json` với gói LANBoom
+cần thử, S1 thường cùng bản ở `QA_SERVER`. Tên hiển thị phải khác ID tài khoản A.
+
+```bash
+unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --server "$QA_SERVER" --fixture "$QA_DESK" --case S1-INVITE --case RC3-3 --case RC2-GUEST --case RC3-6 --case O1-20 --case RC2-EXIT --case TRAY-SERVER --case LOBBY-RELOGIN --case S1-STOP
+```
+
+- S1-INVITE kiểm nút Chơi sáng ngay lần mở đầu. Mã mời lấy từ S1 thử chạy bằng GUI, truyền trực tiếp vào launcher. Giao diện
+  dùng mốc ảnh kích thước gốc `server_start/online/confirm`, `play_ready`,
+  `game_error` (hai vị trí cách nhau 24 px). Game dùng ảnh 800×600 như B/C,
+  thêm `account_name` và `login_saved`. Đối chiếu mốc trước khi quy lỗi gói cũ.
+- RC3-3 và RC2-GUEST dùng chung một chuỗi Guest 1P → Shop → phòng → thoát
+  → Account; chỉ một lần quan sát. RC3-6 đọc LastSelectedId00 và chỉ gõ mật khẩu.
+  Nút đỏ dùng để thoát. LOBBY-RELOGIN kiểm nút xanh, bấm Chơi thủ công;
+  không khẳng định tự chuyển về màn hình đăng nhập.
+  RC2-EXIT bấm Thoát trước khi đăng nhập. O1-20 đo nhịp rồi vào Shop.
+- TRAY-SERVER kiểm mock SNI, X11, danh sách cửa sổ Fluxbox và hủy đóng.
+  S1-STOP chạy cuối làn: tắt S1 thật khi ở sảnh, đòi launcher báo lỗi.
+  Không suy sang Windows, Internet hay kết nối lại. Xem `actions.jsonl`, ảnh,
+  `events.json`, `prelogin-*.log` từng ca, giữ riêng dữ liệu tài khoản và log.
 
 ## Xóa vật phẩm và kiểm lại sau đăng nhập
 

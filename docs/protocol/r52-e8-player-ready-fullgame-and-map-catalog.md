@@ -35,3 +35,18 @@ Tiếp nối [`r50`](r50-e6-gui-installer-3-archives.md) và [`r51`](r51-e7-l10n
 ## Giới hạn
 
 - Kết quả cài đặt/gỡ sạch trên Windows 10 VM / Debian 13 giữ theo [`r50`](r50-e6-gui-installer-3-archives.md), bộ hiển thị `pha-d-l10n-pack-v5` giữ theo [`r51`](r51-e7-l10n-pack-v5-ui-ux-polish.md) và phép đo mạng thật 4G/CGNAT qua VPS S1 giữ theo [`r48`](r48-e4-4g-cgnat-vps-cross-isp-match.md); các hộp thoại phụ chuyên sâu ít dùng khi nhận gói ngoài phạm vi hiện được `soft-guard` hấp thụ an toàn không làm đứt kết nối.
+
+## CP425 · vòng đời LANBoom trên S1 sau E8
+
+KR 00967 VI, Wine 10, hai gói Linux trong [CP425](../evidence/checkpoints/records/CP425.json).
+Trong `qa1139-ui2` cả Guest và Account chọn **Đăng nhập lại** ở sảnh:
+socket đóng, companion kết thúc mã 1 trước tiến trình game. Launcher hiển thị lỗi
+và khóa Chơi. RC3 cũng gặp ở Guest. Khi companion trả 1 trước, launcher tiếp tục
+kiểm game tối đa 2 giây; chỉ chấp nhận thành công khi game thoát mã 0. Giữ xử lý
+riêng cho phiên hết hạn, phòng đóng, dừng theo lệnh và lỗi thực.
+
+`qa1139-red`: nút đỏ **Thoát game** sau Guest → Shop → phòng rồi Account.
+`qa1139-all2`: nút xanh trả về launcher, bấm Chơi thủ công và nhập lại mật khẩu.
+Không xác nhận tự chuyển tới form. Dừng S1 khi đang ở sảnh vẫn báo lỗi.
+Một lượt `qa1139-all` không tìm thấy địa chỉ lúc khởi động (#1140), trước bước đăng nhập.
+Đây là hành vi sản phẩm trong mạng thử, không xác nhận Windows hay luật máy chủ KR.

@@ -108,7 +108,7 @@ class Client:
         self.screen(screen or next_state)
         self.state = next_state
 
-    def login(self, credentials):
+    def login(self, credentials, *, remember=False):
         def panel():
             if self.visible("login"):
                 return True
@@ -116,10 +116,14 @@ class Client:
             time.sleep(0.45)
 
         wait(panel, self.until(42), "login form")
+        if remember:
+            self.screen("login_saved")
         self.snap("form")
         self.batch.mark(self.name, "login")
         self.click(350, 435)
         for value, y in zip(credentials, (496, 520), strict=True):
+            if remember and y == 496:
+                continue
             if not value.isascii() or not value.isalnum():
                 raise ValueError("invalid fixture field")
             self.click(436, y)
@@ -135,12 +139,15 @@ class Client:
             raise
         self.state = advance(self.state, "login")
 
-    def logout(self):
+    def confirm_logout(self, *, relogin=False):
         self.screen("lobby")
-        self.batch.mark(self.name, "logout")
+        self.batch.mark(self.name, "relogin" if relogin else "logout")
         self.click(764, 582)
         self.screen("exit")
-        self.click(343, 395)
+        self.click(343 if relogin else 445, 395)
+
+    def logout(self):
+        self.confirm_logout()
         wait(lambda: self.proc.poll() is not None, self.until(18), "game did not exit")
         if self.proc.returncode:
             raise RuntimeError("unexpected exit status on logout")

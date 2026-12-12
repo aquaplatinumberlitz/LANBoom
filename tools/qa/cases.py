@@ -16,7 +16,8 @@ class Case:
 def registry():
     # The RC3 denominator is immutable. The other groups are additive.
     rows = """
-RC3-3|P0|A|login shop leave_shop logout login|Launcher visible again, second login without server restart
+S1-INVITE|P0|A||Packaged offline S1 invite enables Play on first launch|invite
+RC3-3|P0|A|login shop leave_shop logout login|Launcher visible again, second login without server restart|cycle
 RC3-14|P0|B|shop offer buy leave_shop shop leave_shop|Unlock All Xu 999999 before, immediately after purchase and on re-entry|xu
 RC3-18|P0|B|shop offer buy leave_shop profile bag close_bag|Purchase accepted with free slots, exactly one debit and grant, item visible|purchase
 RC3-13b|P0|B|profile bag cancel_delete delete close_bag logout login profile bag close_bag|Cancel unchanged; confirm removes exactly one owned item and stays removed|delete
@@ -25,19 +26,19 @@ RC3-1|P1|C|profile close_profile|Inactive BoomPass and daily missions hidden in 
 RC3-2a|P1|A|login logout|Back returns cleanly without AttendanceKing.luc
 RC3-4|P1|B|profile close_profile shop leave_shop|Rendered profile and Shop gold equal wallet|gold
 RC3-5|P1|B|profile close_profile|Unlock All displays configured cap 585 on RC4|level
-RC3-6|P1|A|login logout login|Remember full login ID, not display name
+RC3-6|P1|A|login logout login|Remember full login ID, not display name|remember
 RC3-10|P1|C|create leave|Select and confirm characters 8,9,10,11
 RC3-7|P2|B|profile bag close_bag|Timed item shows correct remaining duration
 RC3-8|P2|B|profile close_profile|Three email buttons have consistent font and fit|email
 RC3-9|P2|B|profile bag close_bag|1P view all label fits
 RC3-12-13a-19a|P2|B|profile bag cancel_delete close_bag shop leave_shop|Sell, password and gift dialogs fit and read clearly
 RC3-16-17|P2|B|profile bag close_bag shop browse leave_shop|Pet tooltip has no format literals; Boom and hats match their own sprites
-O1-20|P0|A|login logout|Hidden for 20s, max gap below 2000ms, no disconnect and final interaction successful
-RC2-GUEST|P0|A|login shop leave_shop create leave logout login|Guest 1P or 2P then existing account, same server
+O1-20|P0|A|login logout|Hidden for 20s, max gap below 2000ms, no disconnect and final interaction successful|heartbeat
+RC2-GUEST|P0|A|login shop leave_shop create leave logout login|Guest 1P or 2P then existing account, same server|cycle
 RC2-PET|P0|B|profile bag close_bag|Pet tooltip does not crash My Page|pet
 RC2-PRACTICE|P0|C|create ready play result return_room leave|Practice starts, client plays and exits to lobby without crash|practice
 RC2-SOLO|P0|C|create ready play result return_room leave|Solo loss after self-trap reaches result and returns|solo
-RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart
+RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart|login-exit
 ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
@@ -48,7 +49,7 @@ MAP-EARLY|P1|C|create map leave|Coop picker works immediately and after setup
 ROOM-QUIT|P0|C|create ready play result return_room leave|Quit in match, remaining player sees forfeit; next match possible
 ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready
 HEARTBEAT-10|P0|A|login logout|Classify heartbeat and transport separately with final action
-TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns
+TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns|tray
 WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
 MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without flicker
 REGISTER|P2|A|login logout|Registration path follows configured policy
@@ -96,6 +97,8 @@ PAIRWISE-BROWSE|P1|B||Both orders of Shop and My Page, category and inventory ta
 SMART-MONKEY|P1|B||Seeded legal bounded UI transitions and lobby reset|monkey
 EN-SMOKE|P1|A|login shop leave_shop logout|English packaged journey
 KO-SMOKE|P1|A|login shop leave_shop logout|Korean packaged journey
+LOBBY-RELOGIN|P0|A|login logout login|Green re-login permits manual Play and password-only login|relogin
+S1-STOP|P0|A|login|Stopping S1 while in lobby restores launcher with an error|stop-server
 WIN10-2K|P0|A|login logout|Real 2560x1440 and DPI, package hash, taskbar
 NET-M8|P0|A|login logout|Required release connectivity gates and reconnect
 VISUAL|P1|A||Owner visual review on this exact build

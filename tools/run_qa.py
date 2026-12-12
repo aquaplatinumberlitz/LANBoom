@@ -64,7 +64,7 @@ def select(args):
         raise ValueError("unknown case for tier/lane: " + str(sorted(unknown)))
     if args.case:
         core = [c for c in core if c.id == "CATALOG" or c.id in args.case]
-    return core
+    return sorted(core, key=lambda c: c.lane in ("B", "C"))
 
 
 def static(case, dest, deadline):
@@ -157,6 +157,7 @@ def main():
     deadline = time.monotonic() + min(args.seconds or limit, limit)
     catalog = json.loads((run / "catalog.json").read_bytes()) if (run / "catalog.json").exists() else {}
     live = None
+    unavailable = {}
     try:
         for case in cases:
             if time.monotonic() >= deadline:
@@ -192,10 +193,27 @@ def main():
                         raise FileNotFoundError("package failed preflight")
                     if (dest.parent / "pending").exists():
                         raise FileNotFoundError("reconcile pending transaction before retry")
-                    if live is None:
-                        from qa.wine import Batch
+                    from qa.wine import Batch
 
-                        live = Batch(local, args.server, fixture, run, deadline)
+                    runtime = Batch
+                    if case.lane == "A":
+                        from qa.launcher import Desktop
+
+                        runtime = Desktop
+                    if live is not None and type(live) is not runtime:
+                        live.close()
+                        live = None
+                    if live is None:
+                        if runtime in unavailable:
+                            raise FileNotFoundError("setup failed in " + unavailable[runtime])
+                        unavailable[runtime] = case.id
+                        try:
+                            live = runtime(local, args.server, fixture, run, deadline)
+                        except TimeoutError as exc:
+                            if case.lane == "A" and case.recipe != "invite":
+                                raise FileNotFoundError(f"desktop setup: {exc}") from exc
+                            raise
+                        del unavailable[runtime]
                     status, reason = live.run(case, dest, args.seed)
                     returned = True
             except (FileNotFoundError, ImportError, BlockingIOError) as exc:
