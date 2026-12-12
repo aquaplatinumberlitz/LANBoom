@@ -91,7 +91,12 @@ class Desktop(Batch):
         self.traces = self.player_state / "prelogin-logs"
         self.launcher = self.spawn([root / "LANBoom", config, invite], cwd=root, env=self.env)
         self.ui = self.window("^LANBoom$")
-        self.anchor(self.ui, "play_ready", 75)
+        try:
+            self.anchor(self.ui, "play_ready", 75)
+        finally:
+            log = self.traces / "launcher.log"
+            if log.is_file():
+                shutil.copyfile(log, self.desktop_dir / log.name)
         save(self.desktop_dir / "startup.json", {"seconds": time.monotonic() - started})
 
     def until(self, predicate, name, seconds=14):
@@ -183,10 +188,10 @@ class Desktop(Batch):
 
     def heartbeat(self, who):
         beat = self.until(lambda: next(self.player_state.glob("run-*/beat"), None), "heartbeat")
-        start = last = time.monotonic()
+        start = last = now = time.monotonic()
         prev = int(beat.read_text().strip() or 0)
         gaps = []
-        while time.monotonic() - start < 20:
+        while now - start < 20:
             if time.monotonic() >= self.deadline:
                 raise TimeoutError("heartbeat budget")
             time.sleep(0.1)
@@ -297,6 +302,10 @@ class Desktop(Batch):
             return "PASS", "shared Guest and account journey: " + self.results[case.recipe]
         offset = len(self.events())
         try:
+            if case.recipe == "invite":
+                self.anchor(self.ui, "play_ready")
+                self.mark("O1", "S1 ready on first launch")
+                return "PASS", "S1 GUI ready, invite and active Play"
             if case.recipe == "tray":
                 self.tray(self.s1, "lanboom-boomserver")
                 self.server_close(False)

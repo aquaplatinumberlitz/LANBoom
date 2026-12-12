@@ -207,7 +207,12 @@ def main():
                         if runtime in unavailable:
                             raise FileNotFoundError("setup failed in " + unavailable[runtime])
                         unavailable[runtime] = case.id
-                        live = runtime(local, args.server, fixture, run, deadline)
+                        try:
+                            live = runtime(local, args.server, fixture, run, deadline)
+                        except TimeoutError as exc:
+                            if case.lane == "A" and case.recipe != "invite":
+                                raise FileNotFoundError(f"desktop setup: {exc}") from exc
+                            raise
                         del unavailable[runtime]
                     status, reason = live.run(case, dest, args.seed)
                     returned = True

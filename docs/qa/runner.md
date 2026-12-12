@@ -67,10 +67,10 @@ desktop thật. Tại máy QA có Fluxbox trong `local/runs/qa-boom-1101/flux/us
 cần thử, S1 thường cùng bản ở `QA_SERVER`. Tên hiển thị phải khác ID tài khoản A.
 
 ```bash
-unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --server "$QA_SERVER" --fixture "$QA_DESK" --case RC3-3 --case RC2-GUEST --case RC3-6 --case O1-20 --case RC2-EXIT --case TRAY-SERVER --case LOBBY-RELOGIN --case S1-STOP
+unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --server "$QA_SERVER" --fixture "$QA_DESK" --case S1-INVITE --case RC3-3 --case RC2-GUEST --case RC3-6 --case O1-20 --case RC2-EXIT --case TRAY-SERVER --case LOBBY-RELOGIN --case S1-STOP
 ```
 
-- Mã mời lấy từ S1 thử chạy bằng GUI, truyền trực tiếp vào launcher. Giao diện
+- S1-INVITE kiểm nút Chơi sáng ngay lần mở đầu. Mã mời lấy từ S1 thử chạy bằng GUI, truyền trực tiếp vào launcher. Giao diện
   dùng mốc ảnh kích thước gốc `server_start/online/confirm`, `play_ready`,
   `game_error` (hai vị trí cách nhau 24 px). Game dùng ảnh 800×600 như B/C,
   thêm `account_name` và `login_saved`. Đối chiếu mốc trước khi quy lỗi gói cũ.

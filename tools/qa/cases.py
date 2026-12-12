@@ -16,6 +16,7 @@ class Case:
 def registry():
     # The RC3 denominator is immutable. The other groups are additive.
     rows = """
+S1-INVITE|P0|A||Packaged offline S1 invite enables Play on first launch|invite
 RC3-3|P0|A|login shop leave_shop logout login|Launcher visible again, second login without server restart|cycle
 RC3-14|P0|B|shop offer buy leave_shop shop leave_shop|Unlock All Xu 999999 before, immediately after purchase and on re-entry|xu
 RC3-18|P0|B|shop offer buy leave_shop profile bag close_bag|Purchase accepted with free slots, exactly one debit and grant, item visible|purchase
