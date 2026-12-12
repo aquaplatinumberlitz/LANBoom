@@ -307,6 +307,195 @@ class Batch:
     def close(self):
         self.stack.close()
 
+    def bot_replacement(self, who):
+        if "bot_twice" not in self.refs:
+            raise FileNotFoundError("need controlled bot fixture and UI references")
+        pid = self.cfg["players"][0]
+
+        def balances():
+            return self.sql("SELECT exp,lucci FROM player_profiles WHERE player_id=?", pid)[0]
+
+        def summon(host):
+            start = who.bot_command("add hard 1")
+            self.event(start, "native_tls_room_ready_written", 110, 18)
+            who.screen("bot_ready", 12)
+            who.screen("bot_host")
+            streams = {
+                e["stream_id"]
+                for e in self.events()[start:]
+                if e["event"] == "native_tls_room_ready_written"
+            }
+            if host not in streams or len(streams) != 2:
+                raise AssertionError("wrong ready pair after bot add")
+            return streams
+
+        start = who.create()
+        if self.event(start, "native_tls_room_map_selected")["map_name"] != "Forest07":
+            raise AssertionError("unexpected default bot map")
+        host = self.event(start, "native_tls_room_selected", 81)["stream_id"]
+        first = summon(host)
+        who.click(180, 142)
+        who.screen("bot_kick")
+        at = self.mark(who.name, "kick")
+        who.click(342, 395)
+        self.event(at, "native_tls_room_request", 102)
+        who.screen("bot_empty")
+        before = balances()
+        # Only the private DB copy. A DB-wide lock also blocks session validation.
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("""CREATE TRIGGER qa_bot_fail BEFORE INSERT ON accounts
+                          WHEN NEW.login GLOB '__bot_*'
+                          BEGIN SELECT RAISE(ABORT,'fixture bot unavailable'); END""")
+            try:
+                for cmd, expected in (("add hard 1", "bot_failed"), ("fill", "bot_twice")):
+                    who.bot_command(cmd)
+                    who.screen(expected)
+                    who.screen("bot_empty")
+                    who.screen("bot_host")
+            finally:
+                db.execute("DROP TRIGGER qa_bot_fail")
+        second = summon(host)
+        if first & second != {host} or before != balances():
+            raise AssertionError("failed replacement changed host or profile")
+        start = self.mark(who.name, "bot round")
+        who.start_match()
+        who.hold("space", 0.16)
+        self.event(start, "native_tls_room_request", 118)
+        self.event(start, "native_tls_room_s2c", 175, 28)
+        who.screen("bot_result", 8)
+
+        def final_panel():
+            frame = who.frame()
+            keys = ("bot_result", "reverse_A_win", "reverse_A_loss", "bot_gold", "bot_xp")
+            return frame if all(who.visible(k, frame) for k in keys) else None
+
+        who.snap("bot-awards", wait(final_panel, who.until(7), "bot reward values"))
+        self.event(start, "native_tls_room_return_refreshed", seconds=20)
+        who.screen("bot_ready", 12)
+        who.screen("bot_host")
+        who.state = "room"
+        who.leave()
+        after = balances()
+        events = self.events()[start:]
+        for opcode in (196, 175, 180):
+            streams = {
+                e["stream_id"]
+                for e in events
+                if e["event"] == "native_tls_room_s2c" and e["opcode"] == opcode
+            }
+            if streams != second:
+                raise AssertionError(f"missing bot or host response {opcode}")
+        save(
+            self.dest / "bot.json",
+            {
+                "host": host,
+                "first": sorted(first),
+                "second": sorted(second),
+                "before": before,
+                "after": after,
+            },
+        )
+        if after != (before[0] + 30, before[1] + 30):
+            raise AssertionError("wrong host reward")
+
+    def migration(self, guest, host, *, forfeit):
+        if "host1" not in self.refs:
+            raise FileNotFoundError("need two-seat room fixture")
+        start = host.create()
+        if self.event(start, "native_tls_room_map_selected")["map_name"] != "Forest07":
+            raise AssertionError("unexpected map")
+        host.team()
+        guest.join()
+        guest.ready(host)
+        if forfeit:
+            session = self.forfeit(host, guest, guest_leaves=True)
+            guest.join()
+            for who in (host, guest):
+                who.screen("host0")
+                who.screen("idle1")
+            guest.ready(host)
+            if self.forfeit(host, guest, guest_leaves=False) != session:
+                raise AssertionError("rejoin created a different room")
+        else:
+            host.leave()
+            guest.screen("empty0")
+            guest.screen("host1")
+            guest.state = "room"
+        host.join()
+        for who in (host, guest):
+            who.screen("host1")
+            who.screen("idle0")
+        host.ready(guest, first_slot=True)
+        host.leave()
+        guest.screen("empty0")
+        guest.leave()
+
+    def forfeit(self, host, guest, *, guest_leaves):
+        ids = self.cfg["players"]
+        survivor, quitter = (host, guest) if guest_leaves else (guest, host)
+        lost = int(guest_leaves)
+        players = dict(zip(("A", "B"), ids, strict=True))
+        win, loss = players[survivor.name], players[quitter.name]
+        before = self.snapshot()
+        levels = {p: level for p, _, _, level in before["players"]}
+        if levels.get(win) != 1:
+            raise FileNotFoundError("forfeit needs level 1 award reference")
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        host.start_match(guest)
+        start = self.mark(quitter.name, "forfeit")
+        quitter.quit_match()
+        self.event(start, "native_tls_room_request", 202)
+        stream = self.event(start, "native_tls_room_s2c", 170)["stream_id"]
+        self.event(start, "native_tls_room_s2c", 175)
+
+        def result():
+            frame = survivor.frame()
+            winner = "award_B_win" if guest_leaves else "reverse_B_win"
+            keys = ("result", winner, f"lost{lost}", "award_B_gold", "award_B_xp")
+            return frame if all(survivor.visible(k, frame) for k in keys) else None
+
+        survivor.snap("forfeit", wait(result, survivor.until(7), "forfeit result"))
+        self.event(start, "native_tls_room_return_refreshed", seconds=20)
+        events = self.events()[start:]
+        results = [
+            (e["opcode"], e["stream_id"])
+            for e in events
+            if e["event"] == "native_tls_room_s2c" and e["opcode"] in (175, 180)
+        ]
+        if results != [(175, stream), (180, stream)]:
+            raise AssertionError("forfeit sent to wrong client or repeated")
+        survivor.screen("room")
+        survivor.screen(f"empty{lost}")
+        survivor.screen(f"host{1 - lost}")
+        survivor.state = "room"
+        info = self.sql("SELECT id,room_session,state,reason FROM matches WHERE id>?", high)
+        if len(info) != 1 or info[0][2:] != ("complete", "forfeit"):
+            raise AssertionError("expected one completed forfeit")
+        match, session, *_ = info[0]
+        outcomes = self.sql("SELECT player_id,outcome,exit_kind FROM match_players WHERE match_id=?", match)
+        ledger = self.sql(
+            "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE match_id=? AND kind='match_reward'",
+            match,
+        )
+        after = self.snapshot()
+        save(
+            self.dest / f"forfeit-{lost}.json",
+            {
+                "match": info,
+                "outcomes": outcomes,
+                "ledger": ledger,
+                "before": before["players"],
+                "after": after["players"],
+            },
+        )
+        if set(outcomes) != {(win, "win", "present"), (loss, "loss", "left")}:
+            raise AssertionError("incorrect departure or outcome")
+        wallets = [{p: (x, g) for p, x, g, _ in snap["players"] if p in ids} for snap in (before, after)]
+        check_rewards(*wallets, ledger, ids)
+        if {p: (x, g) for _, p, x, g in ledger} != {win: (100, 100), loss: (0, 0)}:
+            raise AssertionError("unexpected forfeit reward")
+        return session
+
     def boss_start(self, host, guest):
         host.create(coop=True)
         host.map("MonWarsBBR")
@@ -385,7 +574,7 @@ class Batch:
         who.screen("match")
         who.quit_match()
 
-    def match(self, guest, host, rounds, early, maps=()):
+    def match(self, guest, host, rounds, early, maps=(), *, repeat=False):
         start = host.create(early)
         selection = self.event(start, "native_tls_room_map_selected")
         if selection["map_name"] != "Forest07":
@@ -417,7 +606,7 @@ class Batch:
                 host.map(maps[i])
             trap_host = bool(maps) and i % 2 == 0
             winner = guest.name if trap_host else host.name
-            guest.ready(host)
+            guest.ready(host, stationary=repeat and i == 1)
             marker = guest.play(host, trap_host=trap_host)
             if maps:
                 op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
@@ -741,14 +930,18 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
             before = self.snapshot()
             save(dest / "before.json", before)
             save(dest / "startup.json", {"seconds": time.monotonic() - at, "clients": len(self.clients)})
-            if case.recipe in ("practice", "solo"):
+            if case.recipe == "bot-replace":
+                self.bot_replacement(a)
+            elif case.recipe in {"host", "forfeit"}:
+                self.migration(a, b, forfeit=case.recipe == "forfeit")
+            elif case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
             elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
                 if not unlock:
@@ -765,8 +958,8 @@ class Batch:
                 verdict = "PASS", "both room medals matched on both clients"
             elif unlock:
                 verdict = self.unlock(a, case.recipe)
-            elif case.recipe in {"early", "pvp"}:
-                self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early")
+            elif case.recipe in {"early", "pvp", "repeat"}:
+                self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early", repeat=case.recipe == "repeat")
             elif case.recipe == "bomb-hold":
                 self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":
@@ -842,7 +1035,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe == "delete" and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            writes = {"repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -850,7 +1043,7 @@ class Batch:
             audit(self.events()[audit_from:])
             if unlock:
                 return verdict
-            if case.recipe in {"pvp", "role-result"} and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", "role-result", "repeat"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

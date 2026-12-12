@@ -87,6 +87,26 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 check_purchase((10, 0), bad, 9)
 
+    def test_desktop_coverage_requires_real_login(self):
+        cases = {c.id: c for c in registry()}
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            report = Report(root, {}, False, [cases[k] for k in ("TRAY-SERVER", "S1-INVITE", "O1-20")])
+            self.addCleanup(report.lock.close)
+            for key in ("TRAY-SERVER", "S1-INVITE"):
+                report.begin(cases[key])
+                report.end(cases[key], "PASS", "desktop only")
+            report.coverage({})
+            states = json.loads((root / "coverage.json").read_bytes())["lifecycle"]
+            self.assertEqual(states["login"]["behavior"], "NOT TESTED")
+            self.assertEqual(states["tray"]["behavior"], "PASS")
+            report.begin(cases["O1-20"])
+            report.end(cases["O1-20"], "PASS", "account")
+            report.coverage({})
+            states = json.loads((root / "coverage.json").read_bytes())["lifecycle"]
+            self.assertEqual(states["login"]["behavior"], "PASS")
+            self.assertEqual(states["heartbeat"]["display"], "NOT TESTED")
+
     def test_resume(self):
         cases = registry()[:2]
         with tempfile.TemporaryDirectory() as d:

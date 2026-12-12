@@ -68,3 +68,23 @@ về launcher và Chơi sáng. RC3 cũng có hộp lỗi sau khi Account chọn 
 RC2 trong đối chứng riêng: Guest bấm nút đỏ vẫn ở sảnh; Thoát từ form đăng nhập
 vẫn ở form sau 20 giây. RC4 qua Guest → Account và nhớ ID. Xem các bước
 trong [runner](../qa/runner.md); chỉ gói Linux riêng, Wine 10, VI.
+
+## CP427 · bỏ cuộc, đổi chủ và bấm lại sau trận
+
+[Hai client VI](../evidence/checkpoints/records/CP427.json) trên Wine 10, cùng gói CP426.
+Trong `qa1143-quit`, thoát giữa ván Forest07 gửi 202, về sảnh 69.
+Máy còn lại nhận 170, 175 và 180, rồi phòng bỏ ghế cũ. Khác với ngắt kết nối.
+Hai ván đầu người bỏ cuộc lần lượt ở ghế 1 và 0. DB ghi forfeit, loss/left
+0 EXP và 0 vàng, win/present 100 và 100. Ghế 1 thành chủ khi ghế 0 rời.
+Chủ cũ vào lại, đổi đội và Ready; ghế 1 mở ván ba và thắng khi ghế 0 bị loại.
+Sau khi đổi chủ trong phòng chờ, ván bốn ghế 0 thắng, ván năm ghế 1 bỏ cuộc.
+Cả năm chung phiên phòng, mỗi ván hai dòng thưởng.
+
+[Ready/Start](https://github.com/aquaplatinumberlitz/LANBoom/issues/1143):
+sau ván ba và bốn, giữ vị trí chuột trên Ready, bấm một lần không có 95,
+máy kia chưa đổi nhãn; lần hai thấy 95 và hai 110. Start cũng thiếu 104
+lần đầu. Di ra rồi vào trước khi bấm là đối chứng. Chưa tách được Wine
+và xử lý input của client. Xem ảnh 061–064, 083–089 và actions.jsonl.
+Riêng `qa1143-chain` kiểm 12 dòng thưởng qua sáu ván, không chứng minh
+đồng hồ hay lây nhiễm. `qa1133-bot` kiểm lỗi tạo bot có kiểm soát; chưa
+tái hiện nguyên nhân mất kết nối ban đầu.

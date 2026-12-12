@@ -121,3 +121,34 @@ Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo c�
 Chỉ ghi đạt mục loại người và thưởng trong multiplayer. GE-BUG-003 (biến hình,
 lây, kết thúc theo vai trò và đồng hồ) cần bằng chứng riêng; xem
 [nhật ký giao thức](../protocol/f2-special-mode-inround-wire-re.md).
+
+## Thay bot khi tạo tài khoản bot thất bại
+
+T2 S1 thường, chế độ bot đầy đủ, `--fixture <local/runs/qa-fixtures/bot43.json> --case BOT-REPLACE`.
+Gói như CP426. A cấp 1, không đeo boom. Dùng ảnh đã kiểm trong
+`qa1133-room`: s4 xác nhận đuổi bot, s5 ô trống, s6 hai dòng báo lỗi
+và nhãn chủ phòng, s8 bot mới sẵn sàng. Ảnh 028 cho kết quả thua, 7,5% và 30 vàng.
+
+Gọi một bot Khó trên Forest07, đuổi, từ chối riêng INSERT tài khoản bot
+trong **bản sao DB của lô**. Thử lần lượt thêm một bot và lấp phòng.
+Sau hai thông báo, bỏ trigger và gọi lại. Xem `bot.json`: hai cặp Ready 110
+chỉ chung phiên chủ phòng. Đối chiếu ảnh kết quả, thay đổi EXP/vàng, 196,
+175 và 180 trên đúng hai phiên sau thay bot. Không mô phỏng khóa toàn DB,
+không coi đây là bằng chứng nguyên nhân duy nhất của #1133.
+
+## Bỏ cuộc, đổi chủ và Ready lần hai
+
+T2 VI S1 thường với cặp cấp 1 trong `qa1143-room.json`, cùng gói CP426.
+Chạy `--case ROOM-QUIT --case ROOM-HOST --case READY-REPEAT`. Thứ tự do
+registry quyết định. Tham chiếu từ phiên điều khiển `qa1143-quit`: s1, s4,
+s7, s11 và s12 cho hai ghế, 023-B-q3 và 041-A-hostwin cho người bỏ cuộc.
+Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quyền từ ghế 0.
+
+- ROOM-QUIT: khách bỏ trước, vào lại cùng phòng, ván sau chủ bỏ. Mỗi lần
+  phải về sảnh, máy còn lại nhận 170/175/180, xem đúng bảng, nhận đúng thưởng,
+  phòng mất đúng ghế. Xem `forfeit-1.json` và `forfeit-0.json`.
+- ROOM-HOST: chủ rời phòng khi khách đã Ready nhưng chưa bắt đầu. Chủ cũ
+  quay lại phải Ready từ đầu, chủ mới ở ghế 1.
+- READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
+  phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
+  kiểm riêng luồng trận. Với Start, làm tương tự và kiểm 104.

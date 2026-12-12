@@ -130,7 +130,7 @@ class Report:
                 for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "role-elimination", "guest", "gift", "host", "coop", "2P", "early-team"]
+                k: cell() for k in ["pvp", "role-elimination", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
             },
             "lifecycle": {
                 k: cell()
@@ -157,8 +157,41 @@ class Report:
         for row in self.data["cases"].values():
             if row["status"] != "PASS":
                 continue
-            if row["recipe"]:
+            recipe = row["recipe"]
+            if recipe and recipe not in {"tray", "invite"}:
                 passed("lifecycle", "login", row)
+            if recipe == "invite":
+                passed("lifecycle", "launcher", row)
+                table["lifecycle"]["launcher"]["scope"] = "first offline S1 invite enables Play"
+            if recipe == "tray":
+                passed("lifecycle", "tray", row)
+                table["lifecycle"]["tray"]["scope"] = "Fluxbox and mock SNI watcher only"
+            if recipe in {"cycle", "remember", "login-exit", "relogin"}:
+                passed("lifecycle", "relaunch", row)
+            if recipe == "cycle":
+                passed("multiplayer", "guest", row)
+                table["multiplayer"]["guest"]["scope"] = "Guest 1P then account, same server"
+            if recipe == "heartbeat":
+                passed("lifecycle", "heartbeat", row, ("behavior",))
+                table["lifecycle"]["heartbeat"]["scope"] = "20 seconds hidden, final Shop interaction"
+            if recipe == "stop-server":
+                passed("lifecycle", "server", row)
+                table["lifecycle"]["server"]["scope"] = "stop S1 in lobby; no reconnect claim"
+            if recipe == "host":
+                passed("multiplayer", "host", row)
+                table["multiplayer"]["host"]["scope"] = "idle room, Ready reset and new host in second slot"
+            if recipe == "forfeit":
+                passed("lifecycle", "quit", row)
+                table["lifecycle"]["quit"]["scope"] = "Forest07, both seats quit in turn and rejoin"
+            if recipe == "bot-replace":
+                passed("multiplayer", "bot-replace", row)
+                table["multiplayer"]["bot-replace"]["scope"] = "Forest07, one Hard bot, host loses"
+            if recipe == "pet-swap":
+                passed("equipment", "pet", row)
+                table["equipment"]["pet"]["scope"] = "owned pets, swap and feed only"
+            if recipe in {"level-plus", "level-expired"}:
+                passed("equipment", "218", row)
+                table["equipment"]["218"]["scope"] = "room medals: " + recipe
             if row["recipe"] == "solo":
                 passed("modes", "Solo", row)
                 table["modes"]["Solo"]["scope"] = "practice loss and return only"
