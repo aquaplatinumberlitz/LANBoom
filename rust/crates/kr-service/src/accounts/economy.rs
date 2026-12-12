@@ -632,6 +632,14 @@ impl Store {
     }
     /// Read-only peer user inspection snapshot (`C->S 69` `flag=0` / `C->S 201`).
     pub fn lookup_peer_profile(&self, target_name: &str) -> Result<Option<PeerProfileSummary>> {
+        self.lookup_peer_profile_at(target_name, crate::accounts::utc()?)
+    }
+
+    fn lookup_peer_profile_at(
+        &self,
+        target_name: &str,
+        now: i64,
+    ) -> Result<Option<PeerProfileSummary>> {
         let trimmed = target_name.trim();
         if trimmed.is_empty() || trimmed.len() > 64 {
             return Ok(None);
@@ -735,11 +743,11 @@ impl Store {
                 None => (0, None, None, None, 0),
             };
         let profile_ext = deep_f4::read_profile_ext_db(&self.db, player_id)?;
-        let equipped_skus: Vec<String> = self
-            .db
-            .prepare("SELECT sku_id FROM player_equipped WHERE player_id = ?1 ORDER BY slot")?
-            .query_map([player_id], |row| row.get(0))?
-            .collect::<std::result::Result<_, _>>()?;
+        let equipped_skus = self
+            .list_equipped_at(player_id, now)?
+            .into_iter()
+            .map(|item| item.sku_id)
+            .collect();
         Ok(Some(PeerProfileSummary {
             player_id,
             display_name: resolved_name,

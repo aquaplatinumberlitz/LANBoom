@@ -1184,12 +1184,15 @@ fn lookup_peer_profile_projects_stats_guild_and_equipped_items_case_insensitivel
         .equip_item(alice.player_id, &shop, "hat.red", "head", 202)
         .unwrap();
 
-    let found = store.lookup_peer_profile("ALICE").unwrap().unwrap();
+    let found = store.lookup_peer_profile_at("ALICE", 300).unwrap().unwrap();
     assert_eq!(found.player_id, alice.player_id);
     assert_eq!(found.wins, 1);
     assert_eq!(found.losses, 0);
     assert_eq!(found.draws, 0);
     assert_eq!(found.equipped_skus, vec!["hat.red".to_string()]);
+    let expired = store.lookup_peer_profile_at("ALICE", 301).unwrap().unwrap();
+    assert!(expired.equipped_skus.is_empty());
+    assert_eq!(expired.player_id, alice.player_id);
     let exp_u64 = found.exp.max(0) as u64;
     assert!(pol.next_level_exp_for(exp_u64) >= exp_u64);
     assert!(store.lookup_peer_profile("NoSuchPlayer").unwrap().is_none());
