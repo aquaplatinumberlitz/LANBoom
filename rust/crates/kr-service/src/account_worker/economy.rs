@@ -38,6 +38,7 @@ pub enum MatchItemConsumptionOutcome {
 /// behavior: rewards disabled and an empty catalog, so nothing can be bought.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EconomySettings {
+    pub(crate) pet_catalog: crate::accounts::PetCatalog,
     policy: EconomyPolicy,
     catalog: ShopCatalog,
     booster: BoosterTicketPolicy,

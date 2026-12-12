@@ -354,6 +354,7 @@ impl Worker {
                         return Err(error);
                     }
                 };
+                store.pet_catalog = settings.pet_catalog.clone();
                 if startup.send(Ok(())).is_err() {
                     return Ok(());
                 }

@@ -1941,7 +1941,35 @@ impl Store {
         now: i64,
     ) -> Result<Vec<PlayerPetRecord>> {
         Self::player_exists(&self.db, player_id)?;
-        let existing = read_pets_db(&self.db, player_id)?;
+        let mut existing = read_pets_db(&self.db, player_id)?;
+        if !self.pet_catalog.is_empty() && !unlock_all {
+            // 226 needs one row per owned species even before it is equipped.
+            // Project missing pets without granting inventory or rewriting care data.
+            let mut pets = std::collections::BTreeMap::new();
+            let mut query = self.db.prepare(
+                "SELECT sku_id FROM player_inventory WHERE player_id=?1
+                 AND (expires_at IS NULL OR expires_at>?2) ORDER BY acquired_at,sku_id",
+            )?;
+            for sku in query.query_map(params![player_id, now], |r| r.get::<_, String>(0))? {
+                if let Some(id) = self.pet_catalog.get(&sku?) {
+                    pets.entry(id.kind).or_insert(id);
+                }
+            }
+            existing.retain(|row| pets.contains_key(&row.pet_type));
+            for (&kind, id) in &pets {
+                if !existing.iter().any(|row| row.pet_type == kind) {
+                    existing.push(PlayerPetRecord {
+                        pet_type: kind,
+                        pet_sys_id: id.item,
+                        custom_name: id.name.clone(),
+                        equipped: false,
+                        ..default_pet_001()
+                    });
+                }
+            }
+            existing.sort_by_key(|p| p.pet_type);
+            return Ok(existing);
+        }
         if !existing.is_empty() {
             return Ok(existing);
         }
@@ -2125,7 +2153,7 @@ impl Store {
             tx.execute(
                 "DELETE FROM player_equipped
                  WHERE player_id = ?1
-                   AND (slot = 'pet'
+                   AND (slot IN ('pet','kr-slot-3')
                         OR sku_id IN ('kr-item-1600281', 'kr-item-600001', 'collection.fx.Pet.Pet_001')
                         OR sku_id LIKE 'kr-sysitem-6000%')",
                 [player_id],

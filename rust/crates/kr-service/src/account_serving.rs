@@ -1586,6 +1586,25 @@ impl Config {
             .map(LoadedShopSsi1Catalog::load)
             .transpose()?
             .map(Arc::new);
+        #[cfg(not(test))]
+        let economy = {
+            let mut settings = economy;
+            if let Some(cat) = &shop_ssi1_catalog {
+                let index = Arc::make_mut(&mut settings.pet_catalog);
+                for (key, id) in &cat.item_ids_by_key {
+                    if let Some(record) = cat.sys_items_by_id.get(id)
+                        && record.item_type == 59 && (1..=94).contains(&record.field_56)
+                    {
+                        let pet = crate::accounts::PetIdentity {
+                            kind: record.field_56, item: *id, name: record.name.clone(),
+                        };
+                        index.insert(format!("kr-item-{key}"), pet.clone());
+                        index.insert(format!("kr-sysitem-{id}"), pet);
+                    }
+                }
+            }
+            settings
+        };
         platform::private_file(&self.database)?;
         Ok(LoadedSettings {
             economy,
