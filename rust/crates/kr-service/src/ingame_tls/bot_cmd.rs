@@ -21,6 +21,7 @@ pub(crate) const BOT_NOT_IN_WAITING_ROOM: &str =
     "[Bot] Lệnh này chỉ dùng khi đang ở trong Phòng chờ.";
 pub(crate) const BOT_HOST_ONLY_NOTICE: &str =
     "[Bot] Chỉ chủ phòng mới có quyền điều khiển Bot AI trong phòng.";
+const BOT_SPAWN_FAILED: &str = "[Bot] Không thể gọi Bot lúc này. Vui lòng thử lại.";
 pub(crate) const BOT_ROOM_FULL_NOTICE: &str = "[Bot] Phòng không còn ô mở để gọi thêm Bot AI.";
 pub(crate) const BOT_MATCH_ON_NOTICE: &str =
     "[Bot] Đã BẬT tự bù Bot AI khi Ghép trận / Đấu hạng / Giải đấu.";
@@ -154,7 +155,17 @@ pub(crate) async fn execute_bot_command(
                 _ => return notice28(BOT_HELP_NOTICE),
             };
             let account_opt = (sender.account_id > 0).then_some(sender.account_id);
-            manager.set_player_matchmaking_bots(account_opt, &sender.display_name, allow)?;
+            let store = Arc::clone(manager);
+            let name = sender.display_name.clone();
+            if tokio::task::spawn_blocking(move || {
+                store.set_player_matchmaking_bots(account_opt, &name, allow)
+            })
+            .await
+            .map_err(io::Error::other)?
+            .is_err()
+            {
+                return notice28("[Bot] Không thể lưu tùy chọn lúc này. Vui lòng thử lại.");
+            }
             if allow {
                 if manager.bot_mode() == BotMode::RoomOnly {
                     notice28(BOT_ROOM_ONLY_MATCH_NOTICE)
@@ -174,9 +185,12 @@ pub(crate) async fn execute_bot_command(
             else {
                 return notice28(BOT_HELP_NOTICE);
             };
-            let spawned = manager
+            let Ok(spawned) = manager
                 .spawn_bots_for_room(room_number, count, difficulty, None)
-                .await?;
+                .await
+            else {
+                return notice28(BOT_SPAWN_FAILED);
+            };
             if spawned == 0 {
                 notice28(BOT_ROOM_FULL_NOTICE)
             } else {
@@ -199,7 +213,9 @@ pub(crate) async fn execute_bot_command(
                 },
                 _ => return notice28(BOT_HELP_NOTICE),
             };
-            let spawned = manager.fill_bots_for_room(room_number, difficulty).await?;
+            let Ok(spawned) = manager.fill_bots_for_room(room_number, difficulty).await else {
+                return notice28(BOT_SPAWN_FAILED);
+            };
             if spawned == 0 {
                 notice28(BOT_ROOM_FULL_NOTICE)
             } else {

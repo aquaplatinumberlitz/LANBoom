@@ -697,6 +697,7 @@ struct PreferenceCache {
 /// passwordless trial/guest accounts.
 pub struct BotPreferenceStore {
     db_path: Option<PathBuf>,
+    writer: Mutex<()>,
     cache: Mutex<PreferenceCache>,
 }
 
@@ -704,6 +705,7 @@ impl Default for BotPreferenceStore {
     fn default() -> Self {
         Self {
             db_path: None,
+            writer: Mutex::new(()),
             cache: Mutex::new(PreferenceCache::default()),
         }
     }
@@ -771,6 +773,7 @@ impl BotPreferenceStore {
         }
         Ok(Self {
             db_path: Some(path),
+            writer: Mutex::new(()),
             cache: Mutex::new(PreferenceCache {
                 by_account,
                 by_name: HashMap::new(),
@@ -803,21 +806,12 @@ impl BotPreferenceStore {
         allow_matchmaking_bots: bool,
     ) -> io::Result<()> {
         let norm_name = player_name.trim().to_lowercase();
-        {
-            let mut guard = self
-                .cache
-                .lock()
-                .map_err(|_| io::Error::other("bot preference cache unavailable"))?;
-            if let Some(id) = account_id.filter(|&id| id > 0) {
-                guard.by_account.insert(id, allow_matchmaking_bots);
-            }
-            if !norm_name.is_empty() {
-                if guard.by_name.len() >= 4096 && !guard.by_name.contains_key(&norm_name) {
-                    guard.by_name.clear();
-                }
-                guard.by_name.insert(norm_name, allow_matchmaking_bots);
-            }
-        }
+        // Serialize writers through publication, but keep lookups available
+        // while SQLite is busy. A failed write must not affect matchmaking.
+        let _writer = self
+            .writer
+            .lock()
+            .map_err(|_| io::Error::other("preference writer unavailable"))?;
         if let (Some(path), Some(id)) = (&self.db_path, account_id.filter(|&id| id > 0)) {
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -839,6 +833,21 @@ impl BotPreferenceStore {
                 params![id, i64::from(allow_matchmaking_bots), now],
             )
             .map_err(io::Error::other)?;
+        }
+        {
+            let mut guard = self
+                .cache
+                .lock()
+                .map_err(|_| io::Error::other("bot preference cache unavailable"))?;
+            if let Some(id) = account_id.filter(|&id| id > 0) {
+                guard.by_account.insert(id, allow_matchmaking_bots);
+            }
+            if !norm_name.is_empty() {
+                if guard.by_name.len() >= 4096 && !guard.by_name.contains_key(&norm_name) {
+                    guard.by_name.clear();
+                }
+                guard.by_name.insert(norm_name, allow_matchmaking_bots);
+            }
         }
         Ok(())
     }
