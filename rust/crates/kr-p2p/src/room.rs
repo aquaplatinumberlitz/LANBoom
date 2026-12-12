@@ -251,6 +251,55 @@ pub struct DiscoveredRoom {
     pub host: Option<String>,
 }
 
+fn server_candidate(
+    target: &ServerShortInvite,
+    info: &mdns_sd::ResolvedService,
+) -> Option<(Invite, Vec<SocketAddr>)> {
+    let node = info
+        .get_property_val_str("node")?
+        .parse::<EndpointId>()
+        .ok()?;
+    let tls_sha256 = HEXLOWER
+        .decode(info.get_property_val_str("tls")?.as_bytes())
+        .ok()?
+        .try_into()
+        .ok()?;
+    if !target.matches(node, &tls_sha256) {
+        return None;
+    }
+    let port = info.get_port();
+    let mut private_addrs = Vec::new();
+    let mut other_addrs = Vec::new();
+    let mut loopback_addrs = Vec::new();
+    if port == 0 {
+        return None;
+    }
+    for ip in info.get_addresses_v4() {
+        if ip.is_unspecified() || ip.is_multicast() {
+            continue;
+        }
+        let addr = SocketAddr::from((ip, port));
+        if ip.is_private() {
+            private_addrs.push(addr);
+        } else if ip.is_loopback() {
+            loopback_addrs.push(addr);
+        } else {
+            other_addrs.push(addr);
+        }
+    }
+    private_addrs.extend(other_addrs);
+    if private_addrs.is_empty() {
+        private_addrs.extend(loopback_addrs);
+    }
+    // DNS-SD can resolve AAAA before A. Keep browsing in the same deadline
+    // until this matching server has a route our IPv4 dialer can use.
+    if private_addrs.is_empty() {
+        return None;
+    }
+    private_addrs.truncate(16);
+    Some((Invite::Server { node, tls_sha256 }, private_addrs))
+}
+
 pub struct Discovery(ServiceDaemon);
 impl Discovery {
     pub fn new() -> io::Result<Self> {
@@ -325,54 +374,11 @@ impl Discovery {
         let mut found = None;
         let _ = tokio::time::timeout(wait, async {
             while let Ok(event) = receiver.recv_async().await {
-                if let ServiceEvent::ServiceResolved(info) = event {
-                    let Some(node) = info
-                        .get_property_val_str("node")
-                        .and_then(|s| s.parse::<EndpointId>().ok())
-                    else {
-                        continue;
-                    };
-                    let Some(tls_bytes) = info
-                        .get_property_val_str("tls")
-                        .and_then(|s| HEXLOWER.decode(s.as_bytes()).ok())
-                        .and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok())
-                    else {
-                        continue;
-                    };
-                    if target.matches(node, &tls_bytes) {
-                        let port = info.get_port();
-                        let mut private_addrs = Vec::new();
-                        let mut other_addrs = Vec::new();
-                        let mut loopback_addrs = Vec::new();
-                        if port != 0 {
-                            for ip in info.get_addresses_v4() {
-                                if ip.is_unspecified() || ip.is_multicast() {
-                                    continue;
-                                }
-                                let addr = SocketAddr::from((ip, port));
-                                if ip.is_private() {
-                                    private_addrs.push(addr);
-                                } else if ip.is_loopback() {
-                                    loopback_addrs.push(addr);
-                                } else {
-                                    other_addrs.push(addr);
-                                }
-                            }
-                        }
-                        private_addrs.extend(other_addrs);
-                        if private_addrs.is_empty() {
-                            private_addrs.extend(loopback_addrs);
-                        }
-                        private_addrs.truncate(16);
-                        found = Some((
-                            Invite::Server {
-                                node,
-                                tls_sha256: tls_bytes,
-                            },
-                            private_addrs,
-                        ));
-                        break;
-                    }
+                if let ServiceEvent::ServiceResolved(info) = event
+                    && let Some(route) = server_candidate(target, &info)
+                {
+                    found = Some(route);
+                    break;
                 }
             }
         })
@@ -593,6 +599,45 @@ pub async fn admit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lan_server_waits_for_ipv4_after_ipv6_only_resolution() {
+        let node = crate::SecretKey::generate().public();
+        let tls = [7; 32];
+        let target = ServerShortInvite::from_parts(node, &tls);
+        let id = node.to_string();
+        let resolved = |ip: &str, port, pin: u8| {
+            let cert = HEXLOWER.encode(&[pin; 32]);
+            ServiceInfo::new(
+                SERVER_SERVICE,
+                "sample",
+                "sample.local.",
+                ip,
+                port,
+                &[("node", id.as_str()), ("tls", cert.as_str())][..],
+            )
+            .unwrap()
+            .as_resolved_service()
+        };
+        let events = [
+            resolved("::1", 4000, 7),
+            resolved("192.0.2.3", 4001, 6),
+            resolved("192.0.2.4", 0, 7),
+            resolved("192.0.2.5", 4000, 7),
+        ];
+        let (invite, addrs) = events
+            .iter()
+            .find_map(|info| server_candidate(&target, info))
+            .unwrap();
+        assert_eq!(
+            invite,
+            Invite::Server {
+                node,
+                tls_sha256: tls
+            }
+        );
+        assert_eq!(addrs, ["192.0.2.5:4000".parse::<SocketAddr>().unwrap()]);
+    }
 
     #[test]
     fn direct_invite_prefers_the_first_usable_ipv4() {

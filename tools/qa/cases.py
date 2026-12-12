@@ -23,7 +23,7 @@ RC3-18|P0|B|shop offer buy leave_shop profile bag close_bag|Purchase accepted wi
 RC3-13b|P0|B|profile bag cancel_delete delete close_bag logout login profile bag close_bag|Cancel unchanged; confirm removes exactly one owned item and stays removed|delete
 RC3-19b|P0|B|shop offer gift leave_shop logout login profile bag close_bag|Sender debited once; correct recipient sees one gift after fresh login|gift
 RC3-1|P1|C|profile close_profile|Inactive BoomPass and daily missions hidden in lobby|toolbar
-RC3-2a|P1|A|login logout|Back returns cleanly without AttendanceKing.luc
+RC3-2a|P1|A|login logout|Back returns cleanly without AttendanceKing.luc|back
 RC3-4|P1|B|profile close_profile shop leave_shop|Rendered profile and Shop gold equal wallet|gold
 RC3-5|P1|B|profile close_profile|Unlock All displays configured cap 585 on RC4|level
 RC3-6|P1|A|login logout login|Remember full login ID, not display name|remember
