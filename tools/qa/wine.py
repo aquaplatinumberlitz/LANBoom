@@ -87,7 +87,7 @@ class Batch:
     def tmp(self, parent):
         return Path(self.stack.enter_context(tempfile.TemporaryDirectory(prefix="lq-", dir=parent)))
 
-    def start(self, local, server):
+    def prepare(self, local, server):
         lock = local / "research/codex/.kr-wine-runtime.lock"
         lock.parent.mkdir(exist_ok=True, parents=True)
         fcntl.flock(self.stack.enter_context(lock.open("a")), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -103,10 +103,15 @@ class Batch:
         os.chmod(self.db, 0o600)
         for name, (path, roi, limit) in json.loads(Path(self.cfg["refs"]).read_bytes()).items():
             with Image.open(path) as image:
-                self.refs[name] = image.convert("RGB").resize((800, 600)).crop(roi), roi, limit
+                native = name.startswith(("server_", "play_", "game_error"))
+                frame = image.convert("RGB")
+                self.refs[name] = (frame if native else frame.resize((800, 600))).crop(roi), roi, limit
         release_bundle.extract_archive(server, self.stage / "s1", windows=False)
         release_bundle.extract_archive(Path(self.cfg["player"]), self.stage / "player", windows=False)
         self.data = self.stage / "player/data"
+
+    def start(self, local, server):
+        self.prepare(local, server)
         self.game = self.data / "game/vi"
         self.game.mkdir(parents=True)
         manifest = json.loads((self.data / "manifest.json").read_bytes())
@@ -186,9 +191,7 @@ class Batch:
             self.stack.callback(worker.join, 1)
             self.stack.callback(done.set)
 
-    def client(self, key, *, reopen=False):
-        if key in self.clients:
-            return self.clients[key]
+    def display(self):
         # -displayfd alone can reuse A's display after unshare (abstract X11
         # sockets are namespace-local, while the paths in /tmp are shared).
         used = {who.display for who in self.clients.values()}
@@ -204,8 +207,6 @@ class Batch:
         )
         if num is None:
             raise FileNotFoundError("no free display")
-        if key == "B":
-            self.second_network()
         display = f":{num}"
         xvfb = self.spawn(
             ["Xvfb", display, "-screen", "0", "2560x1440x24", "-nolisten", "tcp", "+extension", "GLX"]
@@ -215,6 +216,14 @@ class Batch:
             min(self.deadline, time.monotonic() + 12),
             "Xvfb",
         )
+        return display
+
+    def client(self, key, *, reopen=False):
+        if key in self.clients:
+            return self.clients[key]
+        if key == "B":
+            self.second_network()
+        display = self.display()
         folder = self.state / (key + "-again" if reopen else key)
         folder.mkdir()
         beat, ready = folder / "beat", folder / "ready"

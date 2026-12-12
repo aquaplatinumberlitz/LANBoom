@@ -294,6 +294,7 @@ pub(crate) struct OwnedSession {
     heartbeat_stop: Option<std::sync::mpsc::Sender<()>>,
     heartbeat_thread: Option<thread::JoinHandle<()>>,
     game_ended_at: Option<Instant>,
+    companion_ended_at: Option<Instant>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -357,6 +358,20 @@ impl OwnedSession {
                 Some(End::Failed)
             }
             Ok(None) => {
+                // On lobby exit the client closes its socket before exiting.
+                // The companion can therefore finish a few UI ticks earlier.
+                // Keep polling without blocking the UI; only a successful game
+                // exit can turn this race into a normal stop.
+                if !self.stopping
+                    && matches!(&companion, Ok(Some(status)) if status.code() == Some(1))
+                    && self
+                        .companion_ended_at
+                        .get_or_insert_with(Instant::now)
+                        .elapsed()
+                        < Duration::from_secs(2)
+                {
+                    return None;
+                }
                 self.exit = match companion {
                     Ok(None) => return None,
                     Ok(Some(status)) => Some(("companion", status.code())),
@@ -646,6 +661,7 @@ fn start_inner(
             heartbeat_stop: None,
             heartbeat_thread: None,
             game_ended_at: None,
+            companion_ended_at: None,
         })
     })()
     .inspect_err(|err| {
@@ -991,6 +1007,48 @@ mod tests {
         stop_wine(&root.join("wine"), &prefix);
         assert_eq!(fs::read_to_string(prefix.join("stopped")).unwrap(), "-k");
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn companion_failure_only_allows_a_clean_game_exit_within_grace() {
+        for (case, code, expected) in [
+            ("normal", 0, End::Stopped),
+            ("crash", 1, End::Failed),
+            ("stuck", 0, End::Failed),
+        ] {
+            let run =
+                std::env::temp_dir().join(format!("kr-player-exit-{case}-{}", std::process::id()));
+            fs::create_dir(&run).unwrap();
+            // Keep the game alive until the test closes stdin, regardless of
+            // scheduling order on CI. The companion has already exited.
+            let game = Command::new("sh")
+                .args(["-c", &format!("read line; exit {code}")])
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut session = OwnedSession {
+                _installation_lock: fs::File::open(&run).unwrap(),
+                companion: Command::new("false").spawn().unwrap(),
+                game: Some(game),
+                wine_runtime: None,
+                run,
+                stopping: false,
+                exit: None,
+                heartbeat_stop: None,
+                heartbeat_thread: None,
+                game_ended_at: None,
+                companion_ended_at: None,
+            };
+            session.companion.wait().unwrap();
+            assert!(session.poll().is_none());
+            if case == "stuck" {
+                session.companion_ended_at = Some(Instant::now() - Duration::from_secs(3));
+            } else {
+                session.game.as_mut().unwrap().wait().unwrap();
+            }
+            assert!(session.poll() == Some(expected), "{case}");
+        }
     }
 
     #[cfg(unix)]
