@@ -160,7 +160,7 @@ class PackageTests(unittest.TestCase):
         package = self.root / name
         with patch.object(server, 'WINDOWS_PYTHON_SHA256', digest(python_zip)):
             server.build(fake_recipe(self.root / f'{name}-wire'), bins, package, 'x86_64-pc-windows-gnu',
-                         pack_scope='full-game', self_host=True, pack_data=server.PACK_DATA,
+                         pack_scope='full-game', self_host=True, pack_data=server.FULL_GAME_DATA,
                          windows_python=python_zip)
         return package
 

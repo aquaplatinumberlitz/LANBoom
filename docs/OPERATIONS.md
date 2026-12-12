@@ -114,8 +114,12 @@ to the Windows packager. Use the [embeddable x64 ZIP from python.org](https://ww
 the packager verifies the pinned hash. Ship the full archive, without a game directory or any server state.
 Every g1/f1 bundle (and every S1 bundle) carries the prebuilt game-rule JSON from `server/pack-data/` as `pack-data/`,
 pinned twice (export manifest and bundle manifest); see the [owner directive](evidence/owner-directives/pack-data-rights.json).
-Regenerate it from a read-only KR 00967 folder with `python3 tools/kr_pack_export.py --game-dir "$GAME_DIR" --prebuilt-out server/pack-data`
-and check it with `--check-prebuilt server/pack-data`. `kr-package.py export|run|prepare-s1` use it by default; `--game-dir`
+Regenerate the full-game catalog from a read-only KR 00967 folder with
+`python3 tools/kr_pack_export.py --game-dir "$GAME_DIR" --full-game --prebuilt-out server/pack-data/full-game`
+and check it with `python3 tools/kr_pack_export.py --full-game --check-prebuilt server/pack-data/full-game`.
+For g1/f1, omit `--full-game` and use `server/pack-data/g1` instead. The builder selects the matching
+directory by scope. A full-game build rejects the six-map G1 catalog because it lacks PvE maps.
+`kr-package.py export|run|prepare-s1` use it by default; `--game-dir`
 remains an optional re-export for dev/build, and F1-a (`--f1-map`) and O1 still read the pack.
 
 - **Windows:** Open `BoomServer.exe`, enter a server name and press Run; there is no game folder step. It uses

@@ -66,7 +66,7 @@ def build_servers(args, paths, scratch, env):
                 (WINDOWS, args.windows_bins, win_server_stage, None),
             ):
                 server.build(json.loads(base.read_bytes()), binaries, package, target,
-                             pack_scope='full-game', self_host=True, pack_data=server.PACK_DATA,
+                             pack_scope='full-game', self_host=True, pack_data=server.FULL_GAME_DATA,
                              windows_python=python if target == WINDOWS else None)
                 if archive_out is not None:
                     server.write_server_archive(package, archive_out, windows=False, root_name='BoomServer')
@@ -74,10 +74,10 @@ def build_servers(args, paths, scratch, env):
         python = python or player.local_asset('local/cache/python-3.13.9-embed-amd64.zip')
         tool('rust_service_package', '--base', base, '--binary-dir', args.linux_bins, '--target', LINUX,
              '--out', scratch / 'server_linux', '--pack-scope', 'full-game', '--self-host',
-             '--pack-data', server.PACK_DATA, '--archive-out', paths['server_linux'], cwd=scratch, env=env)
+             '--pack-data', server.FULL_GAME_DATA, '--archive-out', paths['server_linux'], cwd=scratch, env=env)
         tool('rust_service_package', '--base', base, '--binary-dir', args.windows_bins, '--target', WINDOWS,
              '--out', win_server_stage, '--pack-scope', 'full-game', '--self-host',
-             '--pack-data', server.PACK_DATA, '--windows-python', python, cwd=scratch, env=env)
+             '--pack-data', server.FULL_GAME_DATA, '--windows-python', python, cwd=scratch, env=env)
     return file_info(python), win_server_stage
 
 

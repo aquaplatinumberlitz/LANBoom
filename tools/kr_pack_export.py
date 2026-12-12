@@ -2043,7 +2043,7 @@ def export(game, cache, *, pins=PACK_SHA256, maps=MAPS, measured=True, f1=False,
 def prebuilt(path, *, pins=None, maps=None, measured=True, full_game=False):
     """Kiểm bản JSON xuất sẵn đi kèm repo/gói, không cần thư mục game.
 
-    Bản này là đúng thư mục export mặc định (G1, F1 và ExVillage01), được phép
+    Mỗi phạm vi dùng thư mục export riêng (G1/F1 hoặc full-game), được phép
     commit theo docs/evidence/owner-directives/pack-data-rights.json. Hằng số
     được đọc lúc gọi để gói thử với pack giả vẫn kiểm theo pin của chính nó.
     """
@@ -2053,23 +2053,18 @@ def prebuilt(path, *, pins=None, maps=None, measured=True, full_game=False):
     if path.is_symlink():
         raise ValueError('Dữ liệu JSON đóng sẵn không được là symlink')
     if full_game:
-        full_game_maps(path, pins=pins, maps=maps, measured=measured)
+        full_game_maps(path, pins=pins, measured=measured)
     else:
         checked_cache(path, cache_identity(pins, maps, measured), pins, maps, measured)
     return path.resolve(strict=True)
 
 
-def full_game_maps(path, *, pins=None, maps=None, measured=True):
-    """Kiểm bản full-game hoặc dùng sáu map G1 từ bản đóng sẵn mặc định."""
+def full_game_maps(path, *, pins=None, measured=True):
+    """Chỉ nhận đúng catalog full-game; G1 không có map cho phòng PvE."""
     pins = PACK_SHA256 if pins is None else pins
-    maps = MAPS if maps is None else maps
     identity = cache_identity(pins, FULL_GAME_MAPS, measured, full_game=True)
-    # Kiểm tập file và hash đầy đủ trước khi dùng bất kỳ profile nào.
-    if any((path / (name + '.json')).exists() for name in _FULL_GAME_F1E_MAPS):
-        checked_cache(path, identity, pins, FULL_GAME_MAPS, measured, f1=True)
-        return FULL_GAME_MAPS
-    checked_cache(path, cache_identity(pins, maps, measured), pins, maps, measured)
-    return G1
+    checked_cache(path, identity, pins, FULL_GAME_MAPS, measured, f1=True)
+    return FULL_GAME_MAPS
 
 
 def refresh_prebuilt(game, out, *, full_game=False):
@@ -2321,7 +2316,7 @@ def main():
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument('--cache', type=Path, help='Cache theo identity của bản xuất')
     target.add_argument('--prebuilt-out', type=Path,
-                        help='Ghi đè thư mục dữ liệu JSON đóng sẵn, ví dụ server/pack-data')
+                        help='Ghi đè thư mục dữ liệu JSON đóng sẵn, server/pack-data/g1 hoặc server/pack-data/full-game với --full-game')
     target.add_argument('--check-prebuilt', type=Path, help='Chỉ kiểm dữ liệu JSON đóng sẵn')
     target.add_argument('--inspect-bula', action='append', metavar='MAP',
                         help='In JSON đuôi Bula đã kiểm; lặp lại cho nhiều map, không tạo cache phòng')

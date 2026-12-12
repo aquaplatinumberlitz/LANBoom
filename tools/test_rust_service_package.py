@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rust_package_runtime as runtime
 import rust_service_package as builder
 from rust_package_runtime import digest, prepare, verify
-from rust_service_package import PACK_DATA, build
+from rust_service_package import FULL_GAME_DATA, PACK_DATA, build
 from test_player_package import fake_pe
 
 
@@ -316,7 +316,7 @@ class PackageTests(unittest.TestCase):
         (self.binaries / 'boom-server-gui').write_bytes((self.binaries / 'kr-service').read_bytes())
         recipe = fake_recipe(self.root / 'wire')
         expected = build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
-                         pack_scope='full-game', pack_data=PACK_DATA, self_host=True)
+                         pack_scope='full-game', pack_data=FULL_GAME_DATA, self_host=True)
         manifest = verify(self.out, expected)
         rows = {row['path']: row for row in manifest['files']}
         self.assertIn('BoomServer', rows)
@@ -344,7 +344,7 @@ class PackageTests(unittest.TestCase):
         recipe = fake_recipe(self.root / 'wire')
         with patch.object(builder, 'WINDOWS_PYTHON_SHA256', digest(python)):
             expected = build(recipe, self.binaries, self.out, 'x86_64-pc-windows-gnu',
-                             pack_scope='full-game', pack_data=PACK_DATA, self_host=True,
+                             pack_scope='full-game', pack_data=FULL_GAME_DATA, self_host=True,
                              windows_python=python)
         manifest = verify(self.out, expected, check_modes=False)
         rows = {row['path']: row for row in manifest['files']}
@@ -352,13 +352,13 @@ class PackageTests(unittest.TestCase):
         self.assertEqual((self.out / 'BoomServer.exe').read_bytes(), gui_bytes)
 
     def test_full_game_s1_prepares_from_repository_pack_data_with_policy_flags(self):
-        from kr_pack_export import G1
+        from kr_pack_export import FULL_GAME_MAPS
         from test_kr_pack_install import fake_recipe
 
         (self.binaries / 'boom-server').write_bytes((self.binaries / 'kr-service').read_bytes())
         recipe = fake_recipe(self.root / 'wire')
         expected = build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
-                         pack_scope='full-game', pack_data=PACK_DATA, self_host=True)
+                         pack_scope='full-game', pack_data=FULL_GAME_DATA, self_host=True)
         manifest = verify(self.out, expected)
         self.assertEqual(manifest['pack_scope'], 'full-game')
         self.assertIs(manifest['self_host'], True)
@@ -381,7 +381,8 @@ class PackageTests(unittest.TestCase):
         room, admission = two['fixed_room'], two['account_admission']
         maps = [json.loads(Path(choice['map_profile']['path']).read_bytes())['name']
                 for choice in room['map_choices']]
-        self.assertEqual(maps, list(G1))
+        self.assertEqual(maps, list(FULL_GAME_MAPS))
+        self.assertTrue({'Forest12', 'MonGolem01', 'MonWarsBBR'} <= set(maps))
         self.assertIs(room['allow_f1e_dynamic_scripts'], True)
         self.assertIs(room['allow_class_c_characters'], True)
         self.assertEqual(room['c2_c3'], dict(selected_mode=True, utilities=True, solo_start=True,
@@ -465,7 +466,7 @@ class PackageTests(unittest.TestCase):
         self.provision_test_tls(state)
         (state / 'accounts.sqlite').touch()
         with (patch.object(runtime, 'friends_pack', return_value={}) as select,
-              patch('kr_pack_export.export', return_value=(PACK_DATA, False)) as export):
+              patch('kr_pack_export.export', return_value=(FULL_GAME_DATA, False)) as export):
             result = json.loads(self.invoke_pack_runtime(
                 None, 'prepare-friends', state, '--game-dir', str(game), '--player-manifest-sha256', 'b' * 64))
         select.assert_called_once()
@@ -781,6 +782,11 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'managed_rooms\.player_round'):
             prepare(self.out, self.root / 'coop-invalid', allow_coop_single_team_start=True)
 
+    def test_full_game_rejects_valid_but_incomplete_g1_export(self):
+        with self.assertRaisesRegex(ValueError, 'Manifest cache'):
+            build(self.config, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
+                  pack_scope='full-game', self_host=True, pack_data=PACK_DATA)
+
     def test_full_game_prepare_preserves_disabled_coop_in_template(self):
         from test_kr_pack_install import fake_recipe
 
@@ -789,7 +795,7 @@ class PackageTests(unittest.TestCase):
         recipe['diagnostic_two_lobby']['fixed_room'][key] = False
         build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu', pack_scope='full-game',
               external_tls=True)
-        config, _, _ = prepare(self.out, self.root / 'coop-disabled', PACK_DATA, 'full-game')
+        config, _, _ = prepare(self.out, self.root / 'coop-disabled', FULL_GAME_DATA, 'full-game')
         room = json.loads(config.read_bytes())['diagnostic_two_lobby']['fixed_room']
         self.assertIs(room[key], False)
 
@@ -797,7 +803,7 @@ class PackageTests(unittest.TestCase):
         self.package()
         state = self.root / 'full-game-invalid'
         with self.assertRaisesRegex(ValueError, r'managed_rooms\.player_round'):
-            prepare(self.out, state, PACK_DATA, 'full-game')
+            prepare(self.out, state, FULL_GAME_DATA, 'full-game')
         self.assertFalse((state / 'runs').exists())
 
     def test_runtime_cli_coop_single_team_start_is_opt_in(self):
@@ -1045,7 +1051,7 @@ class PackageTests(unittest.TestCase):
             },
         )
         build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
-              pack_scope='full-game', self_host=True, pack_data=PACK_DATA)
+              pack_scope='full-game', self_host=True, pack_data=FULL_GAME_DATA)
         state = self.root / 's1-default-state'
         self.provision_test_tls(state)
         result = json.loads(self.invoke_pack_runtime(None, 'prepare-s1', state))
@@ -1103,7 +1109,7 @@ class PackageTests(unittest.TestCase):
             },
         )
         build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu',
-              pack_scope='full-game', self_host=True, pack_data=PACK_DATA)
+              pack_scope='full-game', self_host=True, pack_data=FULL_GAME_DATA)
 
         # Default S1: bot_mode='full', initial_bots=0, bot_difficulty='normal', relay bumped.
         s1_default_state = self.root / 'bot-s1-default'
@@ -1153,7 +1159,7 @@ class PackageTests(unittest.TestCase):
         build(recipe, self.binaries, friends_out, 'x86_64-unknown-linux-gnu', pack_scope='full-game')
         friends_state = self.root / 'bot-friends-state'
         self.provision_test_tls(friends_state)
-        friends_cfg_path, _, _ = prepare(friends_out, friends_state, PACK_DATA, 'full-game', friends=True)
+        friends_cfg_path, _, _ = prepare(friends_out, friends_state, FULL_GAME_DATA, 'full-game', friends=True)
         friends_cfg = json.loads(friends_cfg_path.read_bytes())
         self.assertEqual(friends_cfg['bot_mode'], 'full')
         self.assertEqual(friends_cfg['initial_bots'], 0)
@@ -1162,7 +1168,7 @@ class PackageTests(unittest.TestCase):
         friends_pro_state = self.root / 'bot-friends-pro-state'
         self.provision_test_tls(friends_pro_state)
         friends_pro_path, _, _ = prepare(
-            friends_out, friends_pro_state, PACK_DATA, 'full-game',
+            friends_out, friends_pro_state, FULL_GAME_DATA, 'full-game',
             friends=True, bot_mode='room-only', initial_bots=7, bot_difficulty='pro',
         )
         friends_pro_cfg = json.loads(friends_pro_path.read_bytes())
@@ -1173,13 +1179,13 @@ class PackageTests(unittest.TestCase):
         # Reject out-of-range initial_bots and invalid values in both Python API and CLI.
         for bad_count in (-1, 8, True):
             with self.assertRaisesRegex(ValueError, '0..7'):
-                prepare(friends_out, self.root / f'bad-count-{bad_count}', PACK_DATA, 'full-game',
+                prepare(friends_out, self.root / f'bad-count-{bad_count}', FULL_GAME_DATA, 'full-game',
                         friends=True, initial_bots=bad_count)
         with self.assertRaisesRegex(ValueError, 'Chế độ Bot AI'):
-            prepare(friends_out, self.root / 'bad-mode', PACK_DATA, 'full-game',
+            prepare(friends_out, self.root / 'bad-mode', FULL_GAME_DATA, 'full-game',
                     friends=True, bot_mode='invalid')
         with self.assertRaisesRegex(ValueError, 'Độ khó Bot AI'):
-            prepare(friends_out, self.root / 'bad-diff', PACK_DATA, 'full-game',
+            prepare(friends_out, self.root / 'bad-diff', FULL_GAME_DATA, 'full-game',
                     friends=True, bot_difficulty='insane')
 
         for bad_cli in (('--initial-bots', '8'), ('--initial-bots', '-1')):

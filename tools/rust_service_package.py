@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_PYTHON_SHA256 = '91d828c2da3a029b41699e918674a0cb379c02cf20dab9c501306885f837402a'
 DEPLOY_FILES = ('Dockerfile', 'compose.yaml', 'install.sh', 'boom-server.service', 'Dockerfile.dockerignore')
 # Bản export mặc định đã commit theo docs/evidence/owner-directives/pack-data-rights.json.
-PACK_DATA = ROOT / 'server' / 'pack-data'
+PACK_DATA = ROOT / 'server' / 'pack-data' / 'g1'
+FULL_GAME_DATA = ROOT / 'server' / 'pack-data' / 'full-game'
 SHOP_SSI1 = ROOT / 'server' / 'shop-ssi1'
 OPT_IN_CATALOGS = {'f2-optin': 'f2-mode-catalog.json', 'f3-optin': 'f3-pve-catalog.json'}
 PACK_SCOPES = ('g1', 'f1', 'f1-a', *OPT_IN_CATALOGS, 'full-game')
@@ -343,7 +344,7 @@ def main():
     parser.add_argument('--archive-out', type=Path,
                         help='Tạo BoomServer-Windows.zip hoặc BoomServer-Linux.tar.gz tại đường dẫn chỉ định trong local/')
     parser.add_argument('--pack-data', type=Path,
-                        help='Thư mục JSON xuất sẵn cho g1/f1/full-game (mặc định server/pack-data); '
+                        help='Thư mục JSON xuất sẵn cho g1/f1/full-game (mặc định server/pack-data/g1 hoặc full-game); '
                              'tạo lại bằng kr_pack_export.py --prebuilt-out')
     parser.add_argument('--no-pack-data', action='store_true',
                         help='Không kèm JSON xuất sẵn; máy cài phải dùng --game-dir (không dùng cho S1)')
@@ -355,7 +356,7 @@ def main():
             parser.error('--pack-data chỉ dùng với g1 hoặc f1 hoặc full-game')
         if args.legacy_fixtures:
             parser.error(f'--legacy-fixtures không dùng với {args.pack_scope}')
-    pack_data = (args.pack_data or PACK_DATA
+    pack_data = (args.pack_data or (FULL_GAME_DATA if args.pack_scope == 'full-game' else PACK_DATA)
                  if args.pack_scope in PREBUILT_SCOPES and not (args.no_pack_data or args.legacy_fixtures)
                  else None)
     out = args.out.resolve()
