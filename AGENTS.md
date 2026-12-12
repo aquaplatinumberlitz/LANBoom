@@ -136,6 +136,33 @@ diff và nội dung bàn giao trước khi gửi. Báo kết quả/nghiệm thu 
 - Không chạy kiểm toàn kho nhiều lần trong một lượt. Sau khi sửa, chỉ chạy lại phép kiểm bị ảnh hưởng.
 - Claude cấp ngân sách chạy thật trong brief. Tiếp tục theo brief khi còn ngân sách, không dừng xin thêm.
 
+## QA game: dùng lại phiên Wine theo lô
+
+- Trước khi mở Wine, đối chiếu toàn bộ danh mục map và Shop của gói với nguồn KR cùng build.
+  Kiểm ID, nhóm, giá, loại tiền và ánh xạ sprite. Icon khác nhau chưa chứng minh đúng món.
+  Nếu thiếu dữ liệu, ghi rõ ca bị chặn và tiếp tục các ca độc lập.
+- Mặc định chạy một lô tại một thời điểm, giữ khóa `local/research/codex/.kr-wine-runtime.lock`
+  suốt lượt. Dùng bản sao riêng (ưu tiên reflink nếu hỗ trợ), prefix, màn hình, tài khoản và dữ liệu
+  thử cô lập. Dùng một client cho Shop, túi và solo; thêm client riêng khi cần kiểm hai phía
+  như PvP, hợp sức, tặng quà hoặc đồng bộ trang bị.
+- Gom ca cùng build, cấu hình và trạng thái tương thích vào một lần mở game và đăng nhập.
+  Giữa các ca, về sảnh và xác nhận đúng tài khoản, số dư, túi, trang bị và trạng thái phòng
+  cần cho ca tiếp theo. Nếu không khôi phục được, tách phiên sạch. Kiểm khởi động, tray,
+  đổi tài khoản và mở lại bằng launcher đóng gói thật, giữ đúng chuỗi chuyển phiên cần thử.
+  Khi kiểm lưu dữ liệu, mở lại client nhưng giữ DB thử. Không dùng `kr-prelogin` thay cho kiểm launcher.
+- Chờ tín hiệu đúng thao tác trong log và trạng thái UI với thời hạn cụ thể. Không bấm tiếp theo
+  tọa độ khi màn hình chưa đúng. Chụp vùng cửa sổ cần kiểm, lưu mốc thao tác, ảnh và đoạn log
+  liên quan. Khi văng hoặc quá hạn, giữ bằng chứng trước khi phục hồi, tiếp tục từ ca chưa hoàn tất.
+  Kiểm lại giao dịch trước khi thử lại để tránh mua hoặc tặng hai lần. Không xóa kết quả lỗi ban đầu.
+- Nghiệm thu từng mode bằng trận thật: thực hiện mục tiêu riêng, kiểm thắng/thua, kết quả và
+  trở về phòng. Với quái và boss, kiểm hành vi, sát thương, chuyển màn và đồng bộ khi hợp sức.
+  Với Shop, kiểm giá và số dư, mua → túi → trang bị → dùng trong trận → tháo → đăng nhập lại.
+  Tách kiểm dữ liệu, ảnh hiển thị và hành vi. Không suy PASS từ log server hoặc chỉ vào được phòng.
+- Sau bản sửa, chạy lại ca lỗi và nhóm bị ảnh hưởng. Trước phát hành, đối chiếu đủ các lô với
+  hash gói và cấu hình; giữ nguyên các yêu cầu M8 bên dưới. Ghi riêng thời gian khởi động và
+  thời gian chạy ca. Chia lô thay vì chạy soak dài. Báo từng ca `PASS`, `FAIL`, `BLOCKED`,
+  `NOT TESTED` hoặc `FLAKY`, nêu phần nào còn chấm ảnh thủ công.
+
 ## Kiểm và bàn giao
 
 CI GitHub Actions (`.github/workflows/docs.yml`, `rust.yml`) chạy trên mọi PR. CI phải đạt trước khi merge;
