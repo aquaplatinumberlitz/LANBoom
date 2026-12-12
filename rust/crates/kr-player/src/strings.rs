@@ -65,7 +65,7 @@ strings! {
     FriendsClosed => "Phòng đã đóng hoặc mất kết nối với chủ phòng.", "The room closed or the host disconnected.", "방이 닫혔거나 방장과의 연결이 끊겼습니다.";
     FriendsHostBad => "Không mở được phòng. Hãy thử lại.", "Couldn't start the local server.", "로컬 서버를 시작하지 못했습니다.";
     FriendsNoHost => "Gói này chưa có phần mở phòng riêng.", "This package has no local server.", "이 패키지에 로컬 서버가 없습니다.";
-    ServerInvite => "Mã mời Server (SV-… / S1-…)", "Server invite (SV-… / S1-…)", "서버 초대 코드 (SV-… / S1-…)";
+    ServerInvite => "Mã mời (SV / S1)", "Invite (SV / S1)", "초대 코드 (SV / S1)";
     ConnectionGuide => "Lỗi kết nối?", "Connection help", "연결 도움말";
     VersionGuide => "Phiên bản & file game", "Version & files", "버전 및 파일";
     Play => "CHƠI", "PLAY", "게임 시작";
@@ -129,7 +129,7 @@ strings! {
     CheckRepair => "Kiểm tra & sửa file", "Check & repair files", "파일 확인 및 복구";
     #[cfg(windows)]
     Shortcut => "Tạo lối tắt", "Create shortcut", "바로가기 만들기";
-    Unavailable => "Chưa có", "Unavailable", "사용 불가";
+    Unavailable => "Chưa thể chơi", "Unavailable", "사용 불가";
     FilesOk => "File game đầy đủ.", "Game files verified.", "게임 파일을 확인했습니다.";
     FilesRepaired => "Đã sửa file và dọn bản cũ. Chỉ giữ lại các log đủ điều kiện.", "Files repaired and the previous installation removed. Only eligible logs were kept.", "파일을 복구하고 이전 설치를 정리했습니다. 보관 조건을 충족한 로그만 남겼습니다.";
     OpenBad => "Không thể mở thư mục hoặc tạo lối tắt.", "Could not open the folder or create the shortcut.", "폴더를 열거나 바로가기를 만들 수 없습니다.";
