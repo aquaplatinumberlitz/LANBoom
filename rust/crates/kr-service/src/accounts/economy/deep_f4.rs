@@ -397,7 +397,50 @@ pub(super) fn read_profile_ext_db(db: &Connection, player_id: i64) -> Result<Pla
         .unwrap_or_default())
 }
 
+pub(crate) const STANDARD_BAG_PAGES: u16 = 20;
+use kr_wire::kr00967::f4_shop_mypage::{MAX_BAG_PAGES, bag_page_increment};
+
+// The ledger stores stock keys, not SysItem IDs. Include sale and gift aliases
+// from 00967 so an earlier purchase remains effective after a sale ends.
+pub(crate) fn bag_pages_for_key(key: u32) -> u16 {
+    bag_page_increment(match key {
+        1211 | 1_501_511 | 1_501_783 | 1_600_017 | 1_600_519 | 1_601_416 | 1_601_820
+        | 1_601_823 => 10_016,
+        1_601_690 | 1_601_821 | 1_601_824 | 1_601_844 | 1_601_846 | 1_700_026 => 152_703,
+        1_601_684 | 1_601_822 | 1_601_825 | 1_601_845 | 1_601_847 => 152_689,
+        _ => return 0,
+    })
+}
+
+fn read_bag_pages(db: &Connection, player: i64, now: i64) -> Result<u16> {
+    let mut query=db.prepare("SELECT sku_id,quantity FROM player_inventory WHERE player_id=?1 AND (expires_at IS NULL OR expires_at>?2)")?;
+    let mut rows = query.query(params![player, now])?;
+    let mut pages = STANDARD_BAG_PAGES;
+    while let Some(row) = rows.next()? {
+        let sku: String = row.get(0)?;
+        if let Some(key) = sku.strip_prefix("kr-item-").and_then(|s| s.parse().ok()) {
+            let qty = u16::try_from(row.get::<_, u32>(1)?).unwrap_or(u16::MAX);
+            pages = pages.saturating_add(bag_pages_for_key(key).saturating_mul(qty));
+        }
+    }
+    Ok(pages.min(MAX_BAG_PAGES))
+}
+
+fn check_bag_grant(db: &Connection, player: i64, key: u32, qty: u32, now: i64) -> Result<()> {
+    let delta = bag_pages_for_key(key);
+    if delta != 0
+        && u32::from(delta).saturating_mul(qty)
+            > u32::from(MAX_BAG_PAGES - read_bag_pages(db, player, now)?)
+    {
+        return Err(Error::InvalidInput);
+    }
+    Ok(())
+}
+
 impl Store {
+    pub(crate) fn native_bag_pages(&self, player: i64, now: i64) -> Result<u16> {
+        read_bag_pages(&self.db, player, now)
+    }
     /// Atomic single/multi-item cart purchase (`C->S 506`, `535`, `749`). Validates
     /// total Lucci and Cash (`XU`), grants all items in one SQLite transaction, and
     /// records `shop_purchase` ledger rows.
@@ -494,6 +537,7 @@ impl Store {
                 sku(&sku_id)?;
                 let existed = inventory::read_item(tx, player_id, &sku_id, now)?.is_some();
                 let qty = line.bundle_quantity.max(1);
+                check_bag_grant(tx, player_id, line.item_key, qty, now)?;
                 let granted = inventory::grant_item(
                     tx,
                     player_id,
@@ -626,6 +670,7 @@ impl Store {
                 .ok_or(Error::InsufficientFunds)?;
 
             let qty = bundle_quantity.max(1);
+            check_bag_grant(tx,recipient_player_id,item_key,qty,now)?;
             let granted = inventory::grant_item(
                 tx,
                 recipient_player_id,
@@ -2245,6 +2290,40 @@ mod tests {
         store
             .create_account(&test_admin(), login, display, b"peer-initial-password", 100)
             .unwrap()
+    }
+
+    #[test]
+    fn native_bag_capacity_rolls_back_whole_cart_and_ignores_replay() {
+        let _serial = TEST_SERIAL.lock().unwrap();
+        let (_temp, store, player) = fresh();
+        let id = player.player_id;
+        store
+            .admin_grant_lucci(&test_admin(), id, 10_000, "seed-bag", 110)
+            .unwrap();
+        let line = |item_key, bundle_quantity| NativeCartLine {
+            item_key,
+            bundle_quantity,
+            lucci_cost: 100,
+            cash_cost: 0,
+        };
+        let buy = |lines: &[NativeCartLine], key: &str| {
+            store.purchase_native_lucci_cart(id, lines, key, 120)
+        };
+        let first = [line(1_601_684, 1), line(1_601_690, 1)];
+        buy(&first, "initial").unwrap();
+        assert_eq!(store.native_bag_pages(id, 121).unwrap(), 35);
+        assert_eq!(
+            buy(&[line(1_600_017, 1), line(1_601_824, 1)], "overflow"),
+            Err(Error::InvalidInput)
+        );
+        assert_eq!(store.native_bag_pages(id, 121).unwrap(), 35);
+        assert_eq!(
+            buy(&[line(1_600_017, 5)], "fill").unwrap().profile.lucci,
+            9700
+        );
+        assert_eq!(buy(&first, "initial").unwrap().profile.lucci, 9700);
+        assert_eq!(store.native_bag_pages(id, 122).unwrap(), 40);
+        assert_eq!(buy(&[line(1_601_823, 1)], "full"), Err(Error::InvalidInput));
     }
 
     #[test]

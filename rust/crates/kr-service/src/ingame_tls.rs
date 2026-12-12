@@ -901,6 +901,7 @@ async fn stream(
     let mut f4_ui_request_count = 0u32;
     let mut f4_sys_item_51_sent = false;
     let mut f4_shop_exit_pending_return = false;
+    let mut room_character_change = false;
     let mut session_map_bookmarks: Vec<String> = Vec::new();
     let mut stage_exit_103_sent = false;
     let mut room = room::State::default();
@@ -1014,6 +1015,12 @@ async fn stream(
                 .as_mut()
                 .ok_or_else(|| io::Error::other("native owner absent"))?;
             let opcode = input.opcode;
+            // In-room character selection (92) can bracket a transient 512
+            // removal. Keep dispatching it, but do not erase MyPage gear.
+            let character_refresh = opcode == 512 && room_character_change && room.in_room();
+            if opcode != 15 {
+                room_character_change = opcode == 92 && room.in_room();
+            }
             if lane.is_closing_after_channel_move() && resources.player_full_game_mode {
                 continue;
             }
@@ -1321,7 +1328,7 @@ async fn stream(
                 let in_waiting_room = room.in_waiting_room();
                 let req_subtype = input.subtype();
                 let owner_player_id = owner.player().player_id;
-                let equip_512_body = (opcode == 512).then(|| input.body().to_vec());
+                let equip_512_body = (opcode == 512 && !character_refresh).then(|| input.body().to_vec());
                 match live
                     .hub
                     .dispatch(family, owner, primary.as_ref(), input, &resources)
@@ -3328,10 +3335,10 @@ pub(crate) const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
 /// True KR 00967 max level ("만렙" Lv. 585 in `AgainMaxLevelUp` quests; 2,778,700 EXP).
 pub(crate) const UNLOCK_ALL_DISPLAY_LEVEL: u16 = 585;
 pub(crate) const UNLOCK_ALL_DISPLAY_EXP: u64 = 2_778_700;
+use crate::accounts::{STANDARD_BAG_PAGES, bag_pages_for_key};
 /// MyPage bag page capacity (`8 * bag_pages` slots in `CA.exe` `0x11CF490`):
 /// Unlock All expands capacity without granting any items.
-pub(crate) const UNLOCK_ALL_BAG_PAGES: u16 = 40;
-pub(crate) const STANDARD_BAG_PAGES: u16 = 20;
+use kr_wire::kr00967::f4_shop_mypage::{MAX_BAG_PAGES as UNLOCK_ALL_BAG_PAGES, bag_page_increment};
 
 #[inline]
 pub(crate) fn display_lucci_u32(raw: u32, unlock_all: bool) -> u32 {
@@ -3687,6 +3694,18 @@ pub(super) async fn current_account_profile_fields(
     (level, lucci)
 }
 
+async fn player_bag_pages(resources: &Resources, player: i64) -> u16 {
+    if !resources.is_unlock_all()
+        && let Some(service) = resources.account_service.as_ref()
+    {
+        return service
+            .bag_pages(player)
+            .await
+            .unwrap_or(STANDARD_BAG_PAGES);
+    }
+    effective_bag_pages(resources.is_unlock_all())
+}
+
 async fn current_account_local_profile_fields(
     driver: &Driver,
     resources: &Resources,
@@ -3718,7 +3737,7 @@ async fn current_account_local_profile_fields(
             }
             Err(_) => (default_level, default_lucci),
         };
-        rows.push((level, lucci, bag_pages));
+        rows.push((level, lucci, player_bag_pages(resources, player_id).await));
     }
     rows
 }
@@ -4003,6 +4022,13 @@ async fn build_f4_inventory_224_payload(
                 }
                 return None;
             }
+            if cat
+                .native_sys_id(&eq.sku_id)
+                .is_some_and(|id| cat.uses_cosmetic_subslot(id))
+                && !eq.slot.starts_with("kr-slot-t")
+            {
+                return None;
+            }
             let slot_idx = eq
                 .slot
                 .strip_prefix("kr-slot-")
@@ -4061,10 +4087,15 @@ async fn build_f4_inventory_224_payload(
         let Some(sys_item_id) = sys_item_id else {
             continue;
         };
+        if bag_page_increment(sys_item_id) != 0 {
+            continue;
+        }
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
         // 0x11862A0 only returns registered items marked 249 to the bag on removal.
         let equip_slot: u8 = if sys_item_id != 0 && bombs.contains(&sys_item_id) {
             249
+        } else if cat.uses_cosmetic_subslot(sys_item_id) {
+            equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255)
         } else if equipped_pet_sys_id == Some(sys_item_id)
             || equipped_by_sku.contains_key(&item.sku_id)
         {
@@ -4201,7 +4232,8 @@ pub(super) async fn persist_f4_equip_770_for_player(
                     .and_then(|v| u32::try_from(v).ok())
                     .unwrap_or(0);
                 off += 4;
-                if cat.is_bomb(sys_item_id) {
+                // 770 groups several cosmetics together; only 512 has their native slots.
+                if cat.is_bomb(sys_item_id) || cat.uses_cosmetic_subslot(sys_item_id) {
                     continue;
                 }
                 let sub_slot = if item_ord == 0 {
@@ -5383,6 +5415,15 @@ pub(super) async fn build_own_mypage_user_info_70_payload(
     }
 }
 
+fn purchase_rejection(error: crate::account_worker::Error, expands: bool) -> &'static str {
+    use crate::{account_worker::Error::Backend, accounts::Error};
+    match error {
+        Backend(Error::InvalidInput) if expands => "bag_limit",
+        Backend(Error::InsufficientFunds) => "insufficient_funds",
+        _ => "purchase_failed",
+    }
+}
+
 pub(super) async fn execute_wave2a_deep_f4_packet(
     owner: &LocalAuthority,
     resources: &Resources,
@@ -5495,6 +5536,13 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 };
                 (0u64, u64::from(p))
             };
+            let expands = bag_pages_for_key(req.item_key) != 0;
+            if expands && unlock_all {
+                return Ok(Some((
+                    vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"bag_limit","count":count}),
+                )));
+            }
             let bundle_qty = lookup_fxstock_meta(cat, req.item_key).map_or(1, |m| m.bundle_count);
             let idem = format!(
                 "native506-c{}-k{}-n{}-t{}",
@@ -5529,7 +5577,17 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
                         kr_wire::kr00967::cash18(0, rem_cash)?,
                     ));
-                    if let Some(sys_id) = cat.sys_item_id(req.item_key)
+                    if expands {
+                        let level = u16::try_from(receipt.profile.level.max(1)).unwrap_or(u16::MAX);
+                        replies.push((
+                            23,
+                            kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
+                                level,
+                                rem,
+                                player_bag_pages(resources, player_id).await,
+                            )?,
+                        ));
+                    } else if let Some(sys_id) = cat.sys_item_id(req.item_key)
                         && let Some(granted) = receipt.items.first()
                     {
                         if granted.was_new {
@@ -5559,9 +5617,9 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         }),
                     )))
                 }
-                Err(_) => Ok(Some((
+                Err(err) => Ok(Some((
                     vec![(ShopBuy229::OPCODE, reject_229(1)?)],
-                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"insufficient_funds","item_key":req.item_key,"currency":req.currency,"count":count}),
+                    serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":purchase_rejection(err, expands),"item_key":req.item_key,"currency":req.currency,"count":count}),
                 ))),
             }
         }
@@ -5738,6 +5796,15 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
 
             let mut replies = Vec::new();
             if let Some(service) = resources.account_service.as_ref() {
+                let expands = cart_lines
+                    .iter()
+                    .any(|l| bag_pages_for_key(l.item_key) != 0);
+                if expands && unlock_all {
+                    return Ok(Some((
+                        vec![(ShopBuy229::OPCODE, reject_229(1)?)],
+                        serde_json::json!({"event":"native_tls_f4_shop_535_rejected","reason":"bag_limit","count":count}),
+                    )));
+                }
                 let idem = format!(
                     "native{}-c{}-n{}-t{}-r{}",
                     opcode,
@@ -5754,7 +5821,9 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         for (granted, (sys_id_opt, added_qty)) in
                             receipt.items.iter().zip(line_sys_ids.iter())
                         {
-                            if let Some(sys_id) = *sys_id_opt {
+                            if let Some(sys_id) = *sys_id_opt
+                                && bag_page_increment(sys_id) == 0
+                            {
                                 if granted.was_new {
                                     replies.push((
                                         Inventory313::OPCODE,
@@ -5781,6 +5850,18 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             kr_wire::kr00967::CASH_SYNC_S2C_OPCODE,
                             kr_wire::kr00967::cash18(0, rem_cash)?,
                         ));
+                        if expands {
+                            let level =
+                                u16::try_from(receipt.profile.level.max(1)).unwrap_or(u16::MAX);
+                            replies.push((
+                                23,
+                                kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
+                                    level,
+                                    rem,
+                                    player_bag_pages(resources, player_id).await,
+                                )?,
+                            ));
+                        }
                         let multi_ok = ShopBuy229 {
                             result: 60,
                             fields: ShopBuy229Fields::MultipleBuy(true),
@@ -5803,13 +5884,13 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                             }),
                         )));
                     }
-                    Err(_) => {
+                    Err(err) => {
                         return Ok(Some((
                             vec![(ShopBuy229::OPCODE, reject_229(1)?)],
                             serde_json::json!({
                                 "event": "native_tls_f4_shop_535_rejected",
                                 "request_opcode": opcode,
-                                "reason": "insufficient_funds",
+                                "reason": purchase_rejection(err, expands),
                                 "records": parsed_lines.len(),
                                 "total_lucci": total_lucci,
                                 "total_cash": total_cash,

@@ -1519,6 +1519,7 @@ struct FxStockParsedRecord<'a> {
     ref_price: u32,
     currency: u8,
     char_hint: u16,
+    shop_tab: [u8; 2],
 }
 
 /// Server-side Shop item metadata parsed from KR 00967 `fxstock*.ini` (`0x1198CE0`).
@@ -1644,6 +1645,7 @@ fn visit_fxstock_records(
             ref_price,
             currency,
             char_hint,
+            shop_tab: [tail[15], tail[16]],
         });
     }
     if !cur.is_empty() {
@@ -1894,7 +1896,7 @@ fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
-    // `sub_B34600`: 1 -> 10 (Face), 5 -> 50 (Wing/Accessory), 10 -> 21 (Hat/Hair), 11 -> 41 (Outfit).
+    // Fallback for uncategorized rows only. 10 -> 21 (outfit), 11 -> 41 (hat).
     let lower: Vec<u8> = name.iter().map(|b| b.to_ascii_lowercase()).collect();
     if contains_bytes(&lower, b"wing")
         || contains_bytes(&lower, b"scarf")
@@ -1930,9 +1932,47 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
         || contains_bytes(name, &[0xbf, 0xf8, 0xc7, 0xc7, 0xbd, 0xba])
     // 원피스
     {
-        return 11;
+        return 10;
     }
-    10
+    11
+}
+
+/// LANBoom page limit. Native type 13 also includes unrelated currency bags.
+pub const MAX_BAG_PAGES: u16 = 40;
+pub fn bag_page_increment(sys_id: u32) -> u16 {
+    match sys_id {
+        10_016 => 1,
+        152_703 => 5,
+        152_689 => 10,
+        _ => 0,
+    }
+}
+
+fn avatar_set_fields(item_id: u32) -> Option<(u32, u32, u32)> {
+    // (hat, outfit, expression, character, hat index, outfit index, face index).
+    // Some sets do not include a face. Indices are independent per layer.
+    const SETS: [[u32; 7]; 7] = [
+        [153201, 153202, 153203, 10, 3016, 3016, 3018],
+        [152385, 152387, 152386, 9, 3011, 3011, 3009],
+        [150154, 150155, 150156, 6, 3009, 3009, 3009],
+        [151560, 151561, 0, 9, 3, 3, 0],
+        [36196, 36195, 36194, 121, 5, 1, 3],
+        [150361, 150360, 0, 123, 3008, 3008, 0],
+        [35586, 35585, 0, 6, 29, 30, 0],
+    ];
+    for [hat, shirt, face, c, h, s, f] in SETS {
+        if item_id == hat {
+            return Some((c, 11, h));
+        }
+        if item_id == shirt {
+            return Some((c, 10, s));
+        }
+        if face != 0 && item_id == face {
+            return Some((c, 1, f));
+        }
+    }
+    // Captain sunglasses live in the eyewear layer, despite the Shop face tab.
+    (item_id == 150362).then_some((123, 5, 3003))
 }
 
 fn infer_sysitem_fields(
@@ -1941,6 +1981,7 @@ fn infer_sysitem_fields(
     icon: &[u8],
     name: &[u8],
     char_hint: u16,
+    shop_tab: [u8; 2],
 ) -> (u32, u32, u32) {
     match item_type {
         // Bomber character unlock items (`cat = 16`): `CSysItem +0x38` matches character ID
@@ -1972,6 +2013,12 @@ fn infer_sysitem_fields(
                 (char_id, 0, 0)
             }
         }
+        // 0x11A95F0: limit, increment, counter (1 = inventory pages).
+        13 if bag_page_increment(item_id) != 0 => (
+            u32::from(MAX_BAG_PAGES),
+            u32::from(bag_page_increment(item_id)),
+            1,
+        ),
         // Bomb skins (`cat = 14`): `sub_1168A90(field_80)` formats `"Icon/Bomb%03dIcon"`.
         // `CharTE` has contiguous `Bomb001icon..Bomb060icon` (zero gaps).
         14 => {
@@ -1991,27 +2038,44 @@ fn infer_sysitem_fields(
         // Avatar cosmetics (`cat = 19`): `sub_1168F80(dst, field_68, field_80, field_56)`
         // -> `sub_1168FF0` permutes to `sub_B340B0(dst, char_id=field_56, slot=field_68, seq=field_80)`
         // -> `"Icon/A%02d_%2d_%04dIcon"`.
-        // `CharTE` contains contiguous icon sets for `A02`, `A06`, `A08` across all 4 slots
-        // (`10` face, `21` hat/hair, `41` top/outfit, `50` wing/back), while `A00/01/03/04/05`
-        // do not exist in `CharTE` and fall back to the generic gift box (`Icon/Slot000`).
         19 => {
-            const VALID_AVATAR_CHARS: [u32; 3] = [2, 6, 8];
-            const MAIN_SEQS: [u32; 8] = [1, 3, 4, 5, 6, 7, 8, 9];
-            let slot_kind = infer_avatar_slot_kind(name);
-            let safe_char = if matches!(char_hint, 2 | 6 | 8) {
-                u32::from(char_hint)
-            } else {
-                VALID_AVATAR_CHARS[(item_id as usize) % VALID_AVATAR_CHARS.len()]
+            // KR 00967 stock has a generic Item/AvatarDeco, not an asset index.
+            // Visual matches to CharTE (not authoritative Nexon SysItem data).
+            // The same SysItem can appear in an unlisted row before its Shop row.
+            if let Some(fields) = avatar_set_fields(item_id) {
+                return fields;
+            }
+            let slot = match shop_tab {
+                [2, 4] => 11,
+                [2, 5] => 10,
+                [2, 6] => 1,
+                [2, 7] => 5,
+                _ => infer_avatar_slot_kind(name),
             };
-            let seq = if slot_kind == 5 {
-                1 + (item_id % 4)
-            } else {
-                MAIN_SEQS[(item_id as usize) % MAIN_SEQS.len()]
+            // 0xB34030 resolves the character through Attr/BomberAttr before
+            // formatting Axx. For missing sets use a real asset in the same slot.
+            let character = match char_hint {
+                5 | 6 | 8 | 9 | 10 => u32::from(char_hint),
+                20 | 21 | 23 => 100 + u32::from(char_hint),
+                26 => 126,
+                _ => 6,
             };
-            (safe_char, slot_kind, seq)
+            let character = if slot == 5 { 6 } else { character };
+            let seq = if slot == 5 {
+                1 + item_id % 4
+            } else {
+                [3, 4, 5, 6][item_id as usize % 4]
+            };
+            (character, slot, seq)
         }
         // Character decorations (`cat = 12`): `sub_1168E40` -> `"Icon/CharDeco_%c%04dIcon"`.
         12 => {
+            if item_id == 299_999 {
+                return (0, 4, 124);
+            }
+            if item_id == 679 {
+                return (0, 4, 9);
+            }
             if let Some(rest) = icon
                 .strip_prefix(b"Icon/CharDeco_")
                 .or_else(|| icon.strip_prefix(b"Item/CharDeco_"))
@@ -2070,6 +2134,16 @@ fn infer_sysitem_fields(
 /// Parse `CSysItem` catalog records from a KR 00967 `fxstock*.ini` `CMemoryStream`,
 /// skipping records with `item_id == 0`.
 pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCatalogRecord>> {
+    Ok(parse_fxstock_sysitems_with_tabs(stream_bytes)?
+        .into_iter()
+        .map(|(record, _)| record)
+        .collect())
+}
+
+/// Keep the category for resolving unlisted duplicates across stock parts.
+pub fn parse_fxstock_sysitems_with_tabs(
+    stream_bytes: &[u8],
+) -> io::Result<Vec<(SysItemCatalogRecord, [u8; 2])>> {
     let mut records = Vec::new();
     visit_fxstock_records(stream_bytes, |rec| {
         if rec.item_id != 0 {
@@ -2079,19 +2153,23 @@ pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCata
                 rec.icon,
                 rec.name,
                 rec.char_hint,
+                rec.shop_tab,
             );
-            records.push(SysItemCatalogRecord {
-                item_id: rec.item_id,
-                item_type: rec.item_type,
-                icon: rec.icon.to_vec(),
-                field_56,
-                field_68,
-                field_80,
-                name: rec.name.to_vec(),
-                rarity_grade: 0,
-                field_128: 0,
-                field_140: 0,
-            });
+            records.push((
+                SysItemCatalogRecord {
+                    item_id: rec.item_id,
+                    item_type: rec.item_type,
+                    icon: rec.icon.to_vec(),
+                    field_56,
+                    field_68,
+                    field_80,
+                    name: rec.name.to_vec(),
+                    rarity_grade: 0,
+                    field_128: 0,
+                    field_140: 0,
+                },
+                rec.shop_tab,
+            ));
         }
     })?;
     Ok(records)

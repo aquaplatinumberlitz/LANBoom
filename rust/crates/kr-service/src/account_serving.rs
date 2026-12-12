@@ -482,10 +482,16 @@ impl LoadedShopSsi1Catalog {
                     name: decoded_name,
                 });
             }
-            for rec in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems(&part.stream_bytes)
-                .unwrap_or_default()
+            for (rec, tab) in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems_with_tabs(
+                &part.stream_bytes,
+            )
+            .unwrap_or_default()
             {
-                sys_items_by_id.entry(rec.item_id).or_insert(rec);
+                if rec.item_type == 19 && matches!(tab, [2, 4..=7]) {
+                    sys_items_by_id.insert(rec.item_id, rec);
+                } else {
+                    sys_items_by_id.entry(rec.item_id).or_insert(rec);
+                }
             }
         }
 
@@ -1047,6 +1053,12 @@ impl LoadedShopSsi1Catalog {
             .is_some_and(|r| r.item_type == 14)
     }
 
+    pub(crate) fn uses_cosmetic_subslot(&self, id: u32) -> bool {
+        self.sys_items_by_id
+            .get(&id)
+            .is_some_and(|r| matches!(r.item_type, 12 | 19))
+    }
+
     pub(crate) fn project_equipped_accessories<'a>(
         &self,
         skus: impl IntoIterator<Item = &'a str>,
@@ -1097,7 +1109,13 @@ impl LoadedShopSsi1Catalog {
                     } else {
                         None
                     };
-                    let triple = parsed.unwrap_or((u32::MAX, 0, 126));
+                    let triple = parsed.unwrap_or({
+                        if rec.item_type == 12 && rec.field_68 <= 8 && rec.field_80 != 0 {
+                            (u32::MAX, rec.field_68, rec.field_80)
+                        } else {
+                            (u32::MAX, 0, 126)
+                        }
+                    });
                     if !out.char_decos.contains(&triple) {
                         out.char_decos.push(triple);
                     }
@@ -1148,6 +1166,11 @@ impl LoadedShopSsi1Catalog {
                         && !out.avatar_decos.contains(&(c, s, d))
                     {
                         out.avatar_decos.push((c, s, d));
+                    } else if leaf == "AvatarDeco" && rec.field_80 != 0 {
+                        let triple = (rec.field_56, rec.field_68, rec.field_80);
+                        if !out.avatar_decos.contains(&triple) {
+                            out.avatar_decos.push(triple);
+                        }
                     }
                 }
                 _ => {}

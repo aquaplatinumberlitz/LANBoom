@@ -111,6 +111,34 @@ Khi nhấp đúp, `0x9E40B0 → 0x117DBF0` tìm ô được mở và chưa có v
 Đã kiểm 1P tại sảnh S1, client VI trên Wine. Không suy ra quy tắc cho thuê ô,
 thứ tự của server KR, đồng bộ giữa hai client hoặc độ chính xác toàn bộ hình trong Shop.
 
+### Mở rộng túi và trang phục (CP409)
+
+KR 00967, S1 1P VI trên Wine. Không thay dữ liệu client. Trong `0x11A95F0`,
+vật phẩm loại 13 dùng các trường SysItem +56, +68 và +80 làm giới hạn, bước
+tăng và bộ đếm. Giá trị 1 chọn số trang (`0x13E4FB0`), không phải túi Lucci.
+LANBoom chọn 20 trang ban đầu, trần 40, 8 ô/trang; Unlock All ở trần. Các mã
+hệ thống 10016, 152703 và 152689 cộng lần lượt 1, 5, 10 trang. Tính từ số
+lượng đã cấp của 19 mã bán KR, kiểm trần trong giao dịch. Trả dung lượng
+qua hồ sơ 23, không thêm vật phẩm chiếm ô trong 224/313/314. R16 chỉ điền
+SysItem thì mua được nhưng trang không tăng. R17–18 và R24 kiểm lại cả ba cỡ.
+
+* `0xB34030` dùng mã nhân vật tra `Attr/BomberAttr` qua `0x1350840`.
+  Ví dụ 6 → A02, 123 → A13. `0xB34600` đổi loại lớp 11 → 41 (đầu),
+  10 → 21 (áo), 1 → 10 (mặt), 5 → 50 (phụ kiện). Ưu tiên hàng đúng
+  tab của Shop trong fxstock so với hàng ẩn trùng ID. Tên chung
+  `Item/AvatarDeco` không đủ để xác nhận số thứ tự hình. Bảng bảy bộ
+  là đối chiếu hình CharTE với tên KR, không phải bảng của server gốc.
+* Dùng ô cụ thể từ 512 trong 224 cho loại 12/19. Mẫu Hải cẩu:
+  121 biểu cảm, 130 áo, 131 đầu; cánh 244. Tháo về 255. Không dùng
+  thứ tự nhóm 770 làm ô. Khi chọn nhân vật trong phòng, 512 ngay sau 92
+  có thể báo tháo tạm; chuyển tiếp nhưng không ghi đè trang bị cá nhân.
+* Khi vào phòng, dùng cả ba trường của AvatarDeco và lớp/hình của CharDeco.
+  R20 chỉ thấy cánh. R21/R24 thấy bộ Hải cẩu và cánh trên Bé Bỏng trong
+  MonGolem01; R22 tháo rồi mở lại không còn trang bị. R24 kiểm cả lần
+  đầu mở trang sau khi về sảnh. Kính 1601031 hiện hình nhưng chưa thấy
+  506 khi xác nhận (kể cả R23 tài khoản mới). Chưa kiểm 2P, hạn thuê,
+  mọi biến thể hoặc mọi vật phẩm. Các mã chưa đối chiếu còn dùng hình thay thế.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc

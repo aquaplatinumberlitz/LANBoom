@@ -2459,7 +2459,7 @@ async fn emit_square_profile_23(
     let body = wire::f4_shop_mypage::encode_profile_23_single_player(
         level,
         lucci,
-        super::effective_bag_pages(resources.is_unlock_all()),
+        super::player_bag_pages(resources, owner.player().player_id).await,
     )?;
     square_write(
         owner,
