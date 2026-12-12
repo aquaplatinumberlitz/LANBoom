@@ -1,0 +1,385 @@
+"""UI actions for the 800x600 KR canvas. Every transition waits for a visible target."""
+
+import os
+import subprocess
+import time
+
+from PIL import ImageChops, ImageGrab, ImageStat
+
+from .model import advance
+
+
+def wait(predicate, deadline, label):
+    while time.monotonic() < deadline:
+        result = predicate()
+        if result:
+            return result
+        time.sleep(0.12)
+    raise TimeoutError(label)
+
+
+class Client:
+    def __init__(self, batch, name, display, proc):
+        self.batch, self.name, self.display, self.proc = batch, name, display, proc
+        self.state = "login"
+        self.window = wait(
+            lambda: (
+                self.xdo("search", "--onlyvisible", "--name", "Crazy Arcade", optional=True).splitlines()
+                or None
+            ),
+            self.until(48),
+            "no game window",
+        )[0]
+        self.xdo("windowfocus", self.window)
+
+    def until(self, seconds):
+        return min(self.batch.deadline, time.monotonic() + seconds)
+
+    def xdo(self, *args, optional=False, text=None):
+        result = subprocess.run(
+            ["xdotool", *map(str, args)],
+            check=False,
+            capture_output=True,
+            input=text,
+            env=dict(os.environ, DISPLAY=self.display),
+            text=True,
+            timeout=4,
+        )
+        if not optional and result.returncode:
+            raise RuntimeError(f"xdotool {args[0]} failed")
+        return result.stdout
+
+    def box(self):
+        if self.proc.poll() is not None:
+            raise RuntimeError("client exited")
+        geom = dict(
+            row.split("=", 1)
+            for row in self.xdo("getwindowgeometry", "--shell", self.window).splitlines()
+            if "=" in row
+        )
+        return tuple(int(geom[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+
+    def frame(self):
+        x, y, w, h = self.box()
+        return ImageGrab.grab((x, y, x + w, y + h), xdisplay=self.display).convert("RGB").resize((800, 600))
+
+    def snap(self, label, frame=None):
+        self.batch.shot += 1
+        (frame or self.frame()).save(self.batch.dest / f"{self.batch.shot:03}-{self.name}-{label}.png")
+
+    def visible(self, name, frame=None):
+        reference, roi, limit = self.batch.refs[name]
+        delta = ImageChops.difference((frame or self.frame()).crop(roi), reference)
+        return sum(ImageStat.Stat(delta).mean) / 3 < limit
+
+    def compare(self, name):
+        frame = self.frame()
+        self.snap(name, frame)
+        return self.visible(name, frame)
+
+    def screen(self, name, seconds=10):
+        def detect():
+            frame = self.frame()
+            return frame if self.visible(name, frame) else None
+
+        frame = wait(detect, self.until(seconds), f"{self.name}: expected {name}")
+        self.snap(name, frame)
+
+    def hover(self, x, y):
+        a, b, w, h = self.box()
+        self.xdo("mousemove", a + round(x * w / 800), b + round(y * h / 600))
+        time.sleep(0.06)
+
+    def click(self, x, y, button=1):
+        self.hover(x, y)
+        self.xdo("mousedown", button)
+        try:
+            time.sleep(0.12)
+        finally:
+            self.xdo("mouseup", button)
+
+    def step(self, action, target, xy, screen=None, button=1):
+        next_state = advance(self.state, action)
+        self.screen(target)
+        self.batch.mark(self.name, action)
+        self.click(*xy, button=button)
+        self.screen(screen or next_state)
+        self.state = next_state
+
+    def login(self, credentials):
+        def panel():
+            if self.visible("login"):
+                return True
+            self.xdo("key", "Escape")
+            time.sleep(0.45)
+
+        wait(panel, self.until(42), "login form")
+        self.snap("form")
+        self.batch.mark(self.name, "login")
+        self.click(350, 435)
+        for value, y in zip(credentials, (496, 520), strict=True):
+            if not value.isascii() or not value.isalnum():
+                raise ValueError("invalid fixture field")
+            self.click(436, y)
+            self.xdo("key", "End", "key", "--repeat", "20", "--delay", "18", "BackSpace")
+            self.xdo("type", "--delay", "45", "--file", "-", text=value)
+        self.click(400, 567)
+        try:
+            self.screen("lobby", 24)
+        except TimeoutError:
+            frame = self.frame()
+            frame.paste((0, 0, 0), (300, 475, 520, 540))
+            self.snap("login-error", frame)
+            raise
+        self.state = advance(self.state, "login")
+
+    def logout(self):
+        self.screen("lobby")
+        self.batch.mark(self.name, "logout")
+        self.click(764, 582)
+        self.screen("exit")
+        self.click(343, 395)
+        self.screen("login", 18)
+        self.state = advance(self.state, "logout")
+
+    def shop(self):
+        self.step("shop", "lobby", (175, 582))
+
+    def browse(self):
+        self.step("browse", "shop", (175, 80), "characters")
+
+    def leave_shop(self):
+        self.step("leave_shop", "shop", (103, 582))
+
+    def profile(self):
+        self.step("profile", "lobby", (654, 582))
+
+    def bag(self):
+        self.step("bag", "profile", (715, 70))
+
+    def close_bag(self):
+        self.step("close_bag", "bag", (306, 521))
+
+    def close_profile(self):
+        self.step("close_profile", "profile", (306, 521))
+
+    def offer(self, gift=False):
+        self.browse()
+        self.click(86, 114)
+        self.screen("boom_row")
+        self.snap("boom-icon")
+        self.click(453 if gift else 224, 225)
+        self.screen("gift_item" if gift else "offer")
+        self.state = advance(self.state, "offer")
+
+    def buy(self):
+        self.screen("offer")
+        self.click(270, 461)
+        self.screen("confirm")
+        start = self.batch.mark(self.name, "buy")
+        self.click(342, 395)
+        receipt = self.batch.event(start, "native_tls_f4_shop_506_replied")
+        self.screen("success")
+        self.click(400, 396)
+        self.screen("shop")
+        self.state = advance(self.state, "buy")
+        return receipt
+
+    def gift(self, nick, password):
+        self.screen("gift_item")
+        self.click(386, 461)
+        self.screen("gift_prompt")
+        self.click(340, 395)
+        self.screen("gift_form")
+        for x, y, value in ((410, 255, nick), (415, 297, "QA"), (465, 354, password)):
+            if not value.isascii() or not value.isalnum():
+                raise ValueError("invalid gift field")
+            self.click(x, y)
+            self.xdo("type", "--delay", "65", "--file", "-", text=value)
+        self.click(340, 488)
+        self.screen("gift_check")
+        start = self.batch.mark(self.name, "gift")
+        self.click(342, 431)
+        self.screen("gift_done")
+        receipt = self.batch.event(start, "native_tls_f4_gift_524_sent")
+        self.click(400, 396)
+        self.screen("shop")
+        self.state = advance(self.state, "gift")
+        return receipt
+
+    def equip(self, xy, expected, remove=False):
+        action = "unequip" if remove else "equip"
+        self.screen("bag")
+        self.batch.mark(self.name, action)
+        self.click(*xy)
+        self.click(*xy)
+        self.screen(expected)
+        self.state = advance(self.state, action)
+
+    def boom(self, remove=False):
+        action = "unequip" if remove else "equip"
+        self.screen("registered" if remove else "unregistered")
+        start = self.batch.mark(self.name, action)
+        xy = (122, 218) if remove else (135, 345)
+        self.click(*xy)
+        self.click(*xy)
+        change = self.batch.event(start, "native_tls_f4_bomb_registration")
+        if (
+            change["player_id"] != self.batch.cfg["players"][0]
+            or not change["persisted"]
+            or change["equip"] == remove
+            or change["slot"] != 0
+            or change["sys_item_id"] != 153198
+        ):
+            raise AssertionError("unexpected registration")
+        self.screen("unregistered" if remove else "registered")
+        self.state = advance(self.state, action)
+
+    def practice(self, finish):
+        self.screen("lobby")
+        start = self.batch.mark(self.name, "practice")
+        self.click(730, 88)
+        self.batch.event(start, "native_tls_room_setup_written", seconds=18)
+        self.screen("practice")
+        self.click(638, 520)
+        self.batch.event(start, "native_tls_room_request", 104)
+        self.batch.event(start, "native_tls_room_s2c", 196, seconds=24)
+        self.batch.event(start, "native_tls_room_request", 190, seconds=15)
+        self.screen("practice_play", 18)
+        if finish:
+            self.xdo("keydown", "space")
+            time.sleep(0.16)
+            self.xdo("keyup", "space")
+            self.batch.event(start, "native_tls_room_s2c", 159, seconds=8)
+            self.snap("practice-action")
+            self.batch.event(start, "native_tls_room_s2c", 175, seconds=24)
+            self.screen("result", 8)
+            self.screen("practice_loss")
+            self.batch.event(start, "native_tls_room_s2c", 180, seconds=24)
+            self.screen("practice", 18)
+            self.state = "room"
+            self.step("leave", "practice", (103, 582))
+        else:
+            self.xdo("keydown", "Right")
+            time.sleep(0.48)
+            self.xdo("keyup", "Right")
+            self.snap("practice-move")
+            start = self.batch.mark(self.name, "quit")
+            self.click(715, 580)
+            self.screen("lobby", 15)
+            self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")
+
+    def create(self, early=False):
+        self.screen("lobby")
+        self.click(288, 89)
+        self.screen("choose")
+        start = self.batch.mark(self.name, "create")
+        self.click(342, 479)
+        self.screen("room")
+        self.batch.event(start, "native_tls_room_request", 585)
+        if not early:
+            self.batch.event(start, "native_tls_room_setup_written")
+        self.state = advance(self.state, "create")
+        return start
+
+    def team(self):
+        self.screen("room")
+        start = self.batch.mark(self.name, "team")
+        self.click(682, 301)
+        self.batch.event(start, "native_tls_room_request", 97)
+        self.screen("blue")
+
+    def map(self):
+        self.screen("room")
+        start = self.batch.mark(self.name, "map")
+        self.click(709, 457)
+        self.screen("picker")
+        self.click(559, 155)
+        self.screen("all")
+        self.click(387, 407)
+        self.screen("selected")
+        self.click(400, 558)
+        self.screen("forest12")
+        event = self.batch.event(start, "native_tls_room_map_selected")
+        if event.get("map_name") != "Forest12":
+            raise AssertionError("wrong map")
+
+    def join(self):
+        self.screen("find")
+        start = self.batch.mark(self.name, "join")
+        self.click(343, 182)
+        self.click(343, 182)
+        self.screen("room")
+        self.batch.event(start, "native_tls_room_setup_written")
+        self.state = advance(self.state, "join")
+
+    def ready(self, host):
+        self.screen("room")
+        start = self.batch.mark(self.name, "ready")
+        self.hover(460, 487)
+        self.click(584, 519)
+        self.batch.event(start, "native_tls_room_ready_written")
+        host.screen("ready")
+        self.state = advance(self.state, "ready")
+
+    def play(self, host):
+        host.screen("ready")
+        start = self.batch.mark(host.name, "start")
+        host.hover(460, 487)
+        host.click(589, 521)
+        self.batch.event(start, "native_tls_room_s2c", 196, 30)
+        self.screen("match", 20)
+        host.screen("match")
+        self.state = advance(self.state, "play")
+        self.batch.mark(self.name, "trap")
+        self.xdo("keydown", "space")
+        time.sleep(0.16)
+        self.xdo("keyup", "space")
+        return start
+
+    def result(self, host, start):
+        self.batch.event(start, "native_tls_room_s2c", 175, 24)
+        self.screen("result", 9)
+        host.screen("result", 5)
+        self.state = advance(self.state, "result")
+
+        # The result panel counts upwards. Compare only completed totals.
+        def final_values():
+            frames = [who.frame() for who in (self, host)]
+            if all(
+                who.visible("result", frame)
+                and all(
+                    who.visible(f"award_{who.name}_{field}", frame)
+                    for field in ("win", "loss", "gold", "xp")
+                )
+                for who, frame in zip((self, host), frames)
+            ):
+                return frames
+
+        if "award_A_win" in self.batch.refs:
+            frames = wait(final_values, self.until(7), "rendered reward totals")
+            for who, frame in zip((self, host), frames):
+                who.snap("awards", frame)
+        self.batch.event(start, "native_tls_room_return_refreshed", seconds=20)
+        wait(
+            lambda: (
+                len(
+                    {
+                        e["stream_id"]
+                        for e in self.batch.events()[start:]
+                        if e["event"] == "native_tls_room_return_refreshed"
+                    }
+                )
+                == 2
+            ),
+            self.until(8),
+            "both room returns",
+        )
+        # KR ignores clicks during the re-entry transition even with the room visible.
+        time.sleep(1.6)
+        self.screen("room")
+        host.screen("room")
+        self.state = advance(self.state, "return_room")
+
+    def leave(self):
+        self.step("leave", "room", (103, 582))

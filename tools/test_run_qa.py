@@ -1,0 +1,110 @@
+"""Offline checks for coverage, negative controls and recovery; no Wine imports."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from qa.cases import registry
+from qa.model import (
+    WRITES,
+    audit,
+    browse_pairs,
+    check_purchase,
+    check_rewards,
+    monkey,
+    pairs,
+    pairwise,
+    team_window,
+    walk,
+)
+from qa.report import Report
+
+
+class RunnerTests(unittest.TestCase):
+    def test_plan(self):
+        cases = registry()
+        self.assertEqual(len(cases), len({c.id for c in cases}))
+        self.assertEqual(
+            [
+                sum(c.id.startswith("RC3-") and c.priority == level for c in cases)
+                for level in ["P0", "P1", "P2"]
+            ],
+            [5, 6, 5],
+        )
+        for c in cases:
+            self.assertIn(
+                walk(c.steps.split(), "login" if c.steps.startswith("login") else "lobby"),
+                ["lobby", "login"],
+                c.id,
+            )
+
+    def test_replay(self):
+        for seed in range(75):
+            path = monkey(seed)
+            self.assertEqual(path, monkey(seed))
+            self.assertFalse(set(path) & WRITES)
+            self.assertLessEqual(len(path), 8)
+            self.assertEqual(walk(path), "lobby")
+        with self.assertRaises(ValueError):
+            walk(["profile", "buy"])
+
+    def test_pairwise(self):
+        rows = list(browse_pairs())
+        self.assertTrue(all(walk(path) == "lobby" for _, path in rows))
+        self.assertEqual(len(set().union(*(pairs(row) for row, _ in rows))), 12)
+        covered = pairwise({"a": [0, 1], "b": [0, 1]}, lambda row: row["a"] != row["b"])
+        self.assertEqual(len(covered), 2)
+        self.assertTrue(all(row["a"] != row["b"] for row in covered))
+
+    def test_window(self):
+        create, team = [{"event": "native_tls_room_request", "opcode": op} for op in [585, 97]]
+        ready = {"event": "native_tls_room_setup_written"}
+        self.assertTrue(team_window([create, team, ready]))
+        self.assertFalse(team_window([team, create, ready, team]))
+        with self.assertRaisesRegex(AssertionError, "97"):
+            team_window(
+                [
+                    create,
+                    team,
+                    {"event": "native_tls_owned_stream_ended", "guard": "room_request", "opcode": 97},
+                ]
+            )
+        guard = {"event": "native_tls_soft_guard_ignored", "opcode": 97, "stream_id": 4}
+        audit([guard], [97], 8)
+        audit([guard], [585], 4)
+        with self.assertRaises(AssertionError):
+            audit([guard], [97], 4)
+
+    def test_transactions(self):
+        before, after = {2: (0, 0), 3: (50, 50)}, {2: (30, 30), 3: (150, 150)}
+        win, loss = ("a", 3, 100, 100), ("a", 2, 30, 30)
+        check_rewards(before, after, [win, loss], [2, 3])
+        for bad in [[win, win], [loss], [win, ("b", 2, 30, 30)], [win, ("a", 2, 0, 0)]]:
+            with self.assertRaises(AssertionError):
+                check_rewards(before, after, bad, [2, 3])
+        for bad in [(1, 2), (0, 1), (10, 1)]:
+            with self.assertRaises(AssertionError):
+                check_purchase((10, 0), bad, 9)
+
+    def test_resume(self):
+        cases = registry()[:2]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            report = Report(root, {"build": 1}, False, cases)
+            report.begin(cases[0])
+            report.end(cases[0], "FAIL", "crash")
+            report.begin(cases[1])
+            report.lock.close()
+            recovered = Report(root, {"build": 1}, True, cases)
+            self.assertEqual(recovered.data["next"], cases[1].id)
+            self.assertEqual(recovered.begin(cases[1]).name, "2")
+            recovered.end(cases[1], "PASS", "ok")
+            recovered.begin(cases[0])
+            recovered.end(cases[0], "PASS", "retry")
+            recovered.lock.close()
+            row = json.loads(recovered.file.read_bytes())["cases"][cases[0].id]
+            self.assertEqual(row["status"], "FLAKY")
+            self.assertEqual(row["attempts"][0]["reason"], "crash")
+            with self.assertRaises(ValueError):
+                Report(root, {"build": 2}, True, cases)
