@@ -183,7 +183,7 @@ class Batch:
             self.stack.callback(worker.join, 1)
             self.stack.callback(done.set)
 
-    def client(self, key):
+    def client(self, key, *, reopen=False):
         if key in self.clients:
             return self.clients[key]
         # -displayfd alone can reuse A's display after unshare (abstract X11
@@ -212,7 +212,7 @@ class Batch:
             min(self.deadline, time.monotonic() + 12),
             "Xvfb",
         )
-        folder = self.state / key
+        folder = self.state / (key + "-again" if reopen else key)
         folder.mkdir()
         beat, ready = folder / "beat", folder / "ready"
         beat.write_text("1\n")
@@ -230,11 +230,12 @@ class Batch:
         wait(ready.exists, min(self.deadline, time.monotonic() + 16), "prelogin")
         self.spawn([sys.executable, "-c", BEAT, beat, str(os.getpid())])
         game = self.stage / key
-        subprocess.run(["cp", "-a", "--reflink=auto", self.data / "game/vi", game], check=True)
+        if not reopen:
+            subprocess.run(["cp", "-a", "--reflink=auto", self.data / "game/vi", game], check=True)
         if any(p.is_symlink() for p in game.rglob("*")):
             raise ValueError("unexpected game symlink")
         prefix = self.stage / ("prefix-" + key)
-        prefix.mkdir()
+        prefix.mkdir(exist_ok=reopen)
         env = dict(
             os.environ,
             DISPLAY=display,
@@ -247,6 +248,7 @@ class Batch:
         self.stack.callback(subprocess.run, [wine / "wineserver", "-k"], env=env, timeout=8, check=False)
         proc = self.spawn([wine / "wine", game / "CA.exe", "multiserveridx:0"], cwd=game, env=env)
         who = Client(self, key, display, proc)
+        who.trace = folder / "prelogin.log"
         self.clients[key] = who
         start = self.mark(key, "boot")
         who.login(self.cfg["accounts"][key])
@@ -485,10 +487,51 @@ class Batch:
         who.screen("purchased")
         who.close_bag()
 
+    def delete(self, who):
+        if (
+            not {"delete_menu", "delete_password", "delete_prompt", "empty_boom", "exit"}
+            <= self.refs.keys()
+        ):
+            raise FileNotFoundError("need delete and exit references before buying")
+        player = self.cfg["players"][0]
+        sku = "kr-item-1602075"
+        if not self.sql("SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id=?", player, sku):
+            self.purchase(who)
+        before = self.snapshot()
+        target = (player, sku, 1, None)
+        if target not in before["inventory"]:
+            raise FileNotFoundError("requires a single permanent test boom")
+        who.profile()
+        who.bag()
+        start = len(self.events())
+        who.delete_boom(cancel=True)
+        cancelled = self.snapshot()
+        save(self.dest / "cancelled.json", cancelled)
+        if before != cancelled or any(
+            e["event"].startswith("native_tls_f4_delete_508") for e in self.events()[start:]
+        ):
+            raise AssertionError("cancel generated a delete or changed the account")
+        pending = self.dest.parent / "pending"
+        save(pending, {"delete": sku})
+        who.delete_boom(cancel=False)
+        receipts = [e for e in self.events()[start:] if e["event"] == "native_tls_f4_delete_508_replied"]
+        if len(receipts) != 1 or receipts[0]["db_removed"] != 1 or receipts[0]["sys_item_id"] != 153198:
+            raise AssertionError("wrong delete receipt")
+        expected = dict(before)
+        expected["inventory"] = [i for i in before["inventory"] if i != target]
+        if self.snapshot() != expected:
+            raise AssertionError("delete changed more than one item")
+        pending.unlink()
+        who.close_bag()
+        if who.trace.exists():
+            shutil.copyfile(who.trace, self.dest / "before-logout.log")
+        return expected
+
     def run(self, case, dest, seed):
         self.dest = dest
         at = time.monotonic()
         offset = self.mark("-", "start")
+        audit_from = offset
         try:
             unlock = case.recipe in {"level", "gold", "xu", "pet", "email", "toolbar"}
             if unlock != self.cfg.get("unlock", False):
@@ -525,6 +568,21 @@ class Batch:
                 b.leave()
                 a.profile()
                 a.close_profile()
+            elif case.recipe == "delete":
+                expected = self.delete(a)
+                audit(self.events()[offset:])
+                logout = len(self.events())
+                a.logout()
+                # Closing the only client intentionally ends its TLS stream.
+                closing_events = self.events()[logout:]
+                audit([e for e in closing_events if e.get("guard") != "native_stream_eof"])
+                audit_from = len(self.events())
+                del self.clients["A"]
+                a = self.client("A", reopen=True)
+                a.profile()
+                a.bag()
+                a.screen("empty_boom")
+                a.close_bag()
             elif case.recipe == "gift":
                 self.gift(a)
             elif case.recipe == "purchase":
@@ -553,11 +611,13 @@ class Batch:
                 before["cash"] != after["cash"] or before["players"] != after["players"]
             ):
                 raise AssertionError("Unlock All purchase changed wallet")
-            if case.recipe not in ("pvp", "early", "purchase", "gift", "xu") and before != after:
+            if case.recipe == "delete" and expected != after:
+                raise AssertionError("account changed after relogin")
+            if case.recipe not in ("pvp", "early", "purchase", "gift", "xu", "delete") and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
-            audit(self.events()[offset:])
+            audit(self.events()[audit_from:])
             if unlock:
                 return verdict
             if case.recipe == "pvp" and "award_A_win" not in self.refs:
@@ -577,7 +637,7 @@ class Batch:
         finally:
             save(dest / "events.json", self.events()[offset:])
             for name in self.clients:
-                log = self.state / name / "prelogin.log"
+                log = self.clients[name].trace
                 if log.exists():
                     shutil.copyfile(log, dest / f"{name}-prelogin.log")
 

@@ -133,7 +133,17 @@ class Report:
                 k: cell() for k in ["pvp", "guest", "gift", "host", "coop", "2P", "early-team"]
             },
             "lifecycle": {
-                k: cell() for k in ["launcher", "server", "tray", "relaunch", "heartbeat", "quit", "login"]
+                k: cell()
+                for k in [
+                    "launcher",
+                    "server",
+                    "tray",
+                    "relaunch",
+                    "account-relogin",
+                    "heartbeat",
+                    "quit",
+                    "login",
+                ]
             },
         }
 
@@ -155,6 +165,8 @@ class Report:
             if row["recipe"] == "practice":
                 passed("lifecycle", "quit", row)
                 table["lifecycle"]["quit"]["scope"] = "practice only"
+            if row["recipe"] == "delete":
+                passed("lifecycle", "account-relogin", row)
             if row["recipe"] == "gift":
                 passed("multiplayer", "gift", row)
             if row["recipe"] in ("gift", "purchase"):
