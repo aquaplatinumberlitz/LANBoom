@@ -50,3 +50,21 @@ riêng cho phiên hết hạn, phòng đóng, dừng theo lệnh và lỗi thự
 Không xác nhận tự chuyển tới form. Dừng S1 khi đang ở sảnh vẫn báo lỗi.
 Một lượt `qa1139-all` không tìm thấy địa chỉ lúc khởi động (#1140), trước bước đăng nhập.
 Đây là hành vi sản phẩm trong mạng thử, không xác nhận Windows hay luật máy chủ KR.
+
+## CP426 · tìm máy chủ LAN và mũi tên Back
+
+Với [CP426](../evidence/checkpoints/records/CP426.json), kết quả DNS-SD khớp mã
+nhưng chỉ có IPv6 hoặc cổng 0 không được kết thúc lượt tìm IPv4. Vẫn dùng cùng
+hạn chờ, kiểm danh tính, ưu tiên địa chỉ LAN và dự phòng loopback. Ca Rust
+`lan_server_waits_for_ipv4_after_ipv6_only_resolution` nhận danh sách rỗng trước
+sửa, sau sửa chọn đúng IPv4 đến sau. Trong lab, 8/8 lần thử UDP cùng máy nhận được
+dữ liệu (4 loopback, 4 card ảo); một lượt dò phụ trước đó không thấy bản tin
+trong 2,5 giây. Đây là lỗi có thể gây mất địa chỉ, chưa chứng minh là nguyên nhân
+duy nhất của lần lỗi CP425. Không ngoại suy sang hai mạng thật.
+
+Mũi tên Back ở sảnh khác nút nguồn: RC3 hiện `AttendanceKing.luc` ngay khi bấm,
+RC4 xác nhận đăng nhập lại rồi khóa Chơi (companion mã 1). Bản mới `qa1140-arrow`
+về launcher và Chơi sáng. RC3 cũng có hộp lỗi sau khi Account chọn nút đỏ.
+RC2 trong đối chứng riêng: Guest bấm nút đỏ vẫn ở sảnh; Thoát từ form đăng nhập
+vẫn ở form sau 20 giây. RC4 qua Guest → Account và nhớ ID. Xem các bước
+trong [runner](../qa/runner.md); chỉ gói Linux riêng, Wine 10, VI.
