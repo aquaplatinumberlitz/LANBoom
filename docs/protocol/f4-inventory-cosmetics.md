@@ -175,6 +175,21 @@ kết nối khi mở hộp mua, không có giao dịch 1600040. R26 mua trên DB
   R35 tái hiện khi hai nhịp cùng ngừng trên trình thử. R14/R25 không còn
   log prelogin để kết luận duy nhất. Không đổi timeout của sản phẩm.
 
+### Đối chiếu trang phục với ảnh KR (CP412)
+
+R25 khớp pixel của tệp đã chọn, nhưng không xác minh tệp đó ứng với đúng
+món. So tên stock KR với ảnh **cộng đồng** (Naver, 크아쇼핑), rồi so riêng
+hình render R37. Đây là ánh xạ ứng viên, không phải bảng SysItem chính thức.
+
+* [Ánh Sao số 9](https://blog.naver.com/wndeld0252/224260196772) và
+  [ảnh tháng 1](https://blog.naver.com/wndeld0252/224130860584):
+  패션왕레이 153201/2/3 dùng A22 đầu 4, áo 4, mặt 2 (tóc hồng, áo sọc, hai màu mắt).
+* [Tí Điệu số 7](https://blog.naver.com/wndeld0252/224157690473):
+  빨간모자곰 152385/7/6 dùng A09 đầu 14, áo 14, mặt 11. Phân biệt
+  với bộ xanh 꼬물이 cùng bài. Không ghép thêm hiệu ứng lấp lánh từ ảnh mẫu.
+* R37 so lại 7 Nón, 7 Áo, 5 Mặt, 3 Cánh. Đã mua 1600387 và 1601975,
+  mua và lần lượt mặc hai bộ trong phòng và trận. Không suy rộng cho các bộ khác.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc

@@ -1959,8 +1959,8 @@ fn avatar_set_fields(item_id: u32) -> Option<(u32, u32, u32)> {
     // (hat, outfit, expression, character, hat index, outfit index, face index).
     // Some sets do not include a face. Indices are independent per layer.
     const SETS: [[u32; 7]; 7] = [
-        [153201, 153202, 153203, 10, 3016, 3016, 3018],
-        [152385, 152387, 152386, 9, 3011, 3011, 3009],
+        [153201, 153202, 153203, 10, 4, 4, 2],
+        [152385, 152387, 152386, 9, 14, 14, 11],
         [150154, 150155, 150156, 6, 3009, 3009, 3009],
         [151560, 151561, 0, 9, 3, 3, 0],
         [36196, 36195, 36194, 121, 5, 1, 3],
