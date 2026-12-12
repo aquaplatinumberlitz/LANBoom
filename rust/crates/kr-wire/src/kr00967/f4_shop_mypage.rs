@@ -1317,10 +1317,10 @@ pub const DEFAULT_VI949X_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
         0,
         &[0x4e, 0x68, 0xc7, 0x6e, 0x6e, 0x20, 0x76, 0xd2, 0x64, 0x74],
     ),
-    (2, 1, &[0x54, 0xd2, 0x56, 0x74, 0x20, 0x63, 0xd2, 0x54]),
-    (2, 2, &[0x42, 0xc7, 0x83, 0x6e, 0x67]),
+    (2, 1, &[0x54, 0x2e, 0x63, 0xd2, 0x54]),
+    (2, 2, b"Boom"),
     (2, 3, &[0x4e, 0x56]),
-    (2, 4, &[0x4d, 0xc8, 0x90]),
+    (2, 4, &[0x4e, 0xc7, 0x83, 0x6e]),
     (2, 5, &[0xc7, 0x4d, 0x6f]),
     (2, 6, &[0x4d, 0xd2, 0x6e, 0x74]),
     (2, 7, &[0x43, 0xc7, 0x6d, 0x6e, 0x68]),
@@ -1518,6 +1518,7 @@ struct FxStockParsedRecord<'a> {
     price: u32,
     ref_price: u32,
     currency: u8,
+    char_hint: u16,
 }
 
 /// Server-side Shop item metadata parsed from KR 00967 `fxstock*.ini` (`0x1198CE0`).
@@ -1630,7 +1631,8 @@ fn visit_fxstock_records(
         let ref_price = read_le_u32(&mut cur)?;
         let _mid = take_slice(&mut cur, 12)?;
         let currency = take_slice(&mut cur, 1)?[0];
-        let _tail = take_slice(&mut cur, 15 + 68)?;
+        let tail = take_slice(&mut cur, 15 + 68)?;
+        let char_hint = u16::from_le_bytes([tail[4], tail[5]]);
         visit(FxStockParsedRecord {
             key,
             item_type,
@@ -1641,6 +1643,7 @@ fn visit_fxstock_records(
             price,
             ref_price,
             currency,
+            char_hint,
         });
     }
     if !cur.is_empty() {
@@ -1874,58 +1877,193 @@ pub fn rewrite_fxstock_stream(
     })
 }
 
-fn infer_sysitem_sub_type(item_type: u8, item_id: u32, icon: &[u8]) -> u32 {
+fn parse_trailing_digits(bytes: &[u8]) -> Option<u32> {
+    let end = bytes.len();
+    let mut start = end;
+    while start > 0 && bytes[start - 1].is_ascii_digit() {
+        start -= 1;
+    }
+    if start == end {
+        return None;
+    }
+    std::str::from_utf8(&bytes[start..end]).ok()?.parse().ok()
+}
+
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && haystack.windows(needle.len()).any(|w| w == needle)
+}
+
+fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
+    // `sub_B34600`: 1 -> 10 (Face), 5 -> 50 (Wing/Accessory), 10 -> 21 (Hat/Hair), 11 -> 41 (Outfit).
+    let lower: Vec<u8> = name.iter().map(|b| b.to_ascii_lowercase()).collect();
+    if contains_bytes(&lower, b"wing")
+        || contains_bytes(&lower, b"scarf")
+        || contains_bytes(&lower, b"bag")
+        || contains_bytes(&lower, b"c\xc7\x6dnh")
+        || contains_bytes(name, &[0xb3, 0xaf, 0xb0, 0xb3]) // 날개
+        || contains_bytes(name, &[0xbd, 0xba, 0xc4, 0xab, 0xc7, 0xc1])
+    // 스카프
+    {
+        return 5;
+    }
+    if contains_bytes(&lower, b"glass")
+        || contains_bytes(&lower, b"face")
+        || contains_bytes(&lower, b"eye")
+        || contains_bytes(&lower, b"mask")
+        || contains_bytes(name, &[0xbe, 0xc8, 0xb0, 0xe6]) // 안경
+        || contains_bytes(name, &[0xbe, 0xf3, 0xb1, 0xbc]) // 얼굴
+        || contains_bytes(name, &[0xc7, 0xa5, 0xc1, 0xa4]) // 표정
+        || contains_bytes(name, &[0xbf, 0xad, 0xb9, 0xde, 0xbe, 0xc6])
+    // 열받아
+    {
+        return 1;
+    }
+    if contains_bytes(&lower, b"shirt")
+        || contains_bytes(&lower, b"suit")
+        || contains_bytes(&lower, b"dress")
+        || contains_bytes(&lower, b"outfit")
+        || contains_bytes(&lower, b"coat")
+        || contains_bytes(&lower, b"\xc7\x4do") // Áo (949x)
+        || contains_bytes(name, &[0xbf, 0xca]) // 옷
+        || contains_bytes(name, &[0xb1, 0xb3, 0xba, 0xb9]) // 교복
+        || contains_bytes(name, &[0xb8, 0xe9, 0x54]) // 면T
+        || contains_bytes(name, &[0xbf, 0xf8, 0xc7, 0xc7, 0xbd, 0xba])
+    // 원피스
+    {
+        return 11;
+    }
+    10
+}
+
+fn infer_sysitem_fields(
+    item_type: u8,
+    item_id: u32,
+    icon: &[u8],
+    name: &[u8],
+    char_hint: u16,
+) -> (u32, u32, u32) {
     match item_type {
         // Bomber character unlock items (`cat = 16`): `CSysItem +0x38` matches character ID
         // (`0..=11`, `120..=131`, `150..=151`, `3000..=3004`; `0x00C6FD30` -> `0x007AEB00`).
+        // Characters `8..=11` (`Sue`, `HooU`, `Lei`, `Lucy`) additionally require
+        // `field_68 == char_id` and `field_80 == 3` in `sub_1181B20` (`0x1181B20`).
         16 => {
-            if item_id == 153_047 {
-                return 150;
-            }
-            if let Some(suffix) = icon
+            let char_id = if item_id == 153_047 {
+                10
+            } else if let Some(suffix) = icon
                 .strip_prefix(b"Item/Bomber")
                 .or_else(|| icon.strip_prefix(b"Item/bomber"))
                 && let Ok(s) = std::str::from_utf8(suffix)
                 && let Ok(raw_idx) = s.parse::<u32>()
             {
                 if (0..=11).contains(&raw_idx) {
-                    return raw_idx;
+                    raw_idx
+                } else if (20..=31).contains(&raw_idx) {
+                    100 + raw_idx
+                } else {
+                    0
                 }
-                if (20..=31).contains(&raw_idx) {
-                    return 100 + raw_idx;
-                }
+            } else {
+                0
+            };
+            if (8..=11).contains(&char_id) {
+                (char_id, char_id, 3)
+            } else {
+                (char_id, 0, 0)
             }
-            0
         }
+        // Bomb skins (`cat = 14`): `sub_1168A90(field_80)` formats `"Icon/Bomb%03dIcon"`.
+        // `CharTE` has contiguous `Bomb001icon..Bomb060icon` (zero gaps).
+        14 => {
+            let bomb_idx = icon
+                .strip_prefix(b"Item/Bomb")
+                .or_else(|| icon.strip_prefix(b"Icon/Bomb"))
+                .and_then(parse_trailing_digits)
+                .filter(|&n| (1..=200).contains(&n))
+                .or_else(|| {
+                    (20_001..=20_060)
+                        .contains(&item_id)
+                        .then_some(item_id - 20_000)
+                })
+                .unwrap_or_else(|| 1 + (item_id % 60));
+            (0, 0, bomb_idx)
+        }
+        // Avatar cosmetics (`cat = 19`): `sub_1168F80(dst, field_68, field_80, field_56)`
+        // -> `sub_1168FF0` permutes to `sub_B340B0(dst, char_id=field_56, slot=field_68, seq=field_80)`
+        // -> `"Icon/A%02d_%2d_%04dIcon"`.
+        // `CharTE` contains contiguous icon sets for `A02`, `A06`, `A08` across all 4 slots
+        // (`10` face, `21` hat/hair, `41` top/outfit, `50` wing/back), while `A00/01/03/04/05`
+        // do not exist in `CharTE` and fall back to the generic gift box (`Icon/Slot000`).
+        19 => {
+            const VALID_AVATAR_CHARS: [u32; 3] = [2, 6, 8];
+            const MAIN_SEQS: [u32; 8] = [1, 3, 4, 5, 6, 7, 8, 9];
+            let slot_kind = infer_avatar_slot_kind(name);
+            let safe_char = if matches!(char_hint, 2 | 6 | 8) {
+                u32::from(char_hint)
+            } else {
+                VALID_AVATAR_CHARS[(item_id as usize) % VALID_AVATAR_CHARS.len()]
+            };
+            let seq = if slot_kind == 5 {
+                1 + (item_id % 4)
+            } else {
+                MAIN_SEQS[(item_id as usize) % MAIN_SEQS.len()]
+            };
+            (safe_char, slot_kind, seq)
+        }
+        // Character decorations (`cat = 12`): `sub_1168E40` -> `"Icon/CharDeco_%c%04dIcon"`.
+        12 => {
+            if let Some(rest) = icon
+                .strip_prefix(b"Icon/CharDeco_")
+                .or_else(|| icon.strip_prefix(b"Item/CharDeco_"))
+                && let Some(&letter) = rest.first()
+                && letter.is_ascii_uppercase()
+                && let Some(num) = parse_trailing_digits(&rest[1..])
+            {
+                return (0, u32::from(letter - b'A'), num);
+            }
+            let letter_idx = if item_id.is_multiple_of(2) { 6 } else { 4 };
+            (0, letter_idx, 1 + (item_id % 6))
+        }
+        // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"` (`Emotion_H000..079`).
+        3 => (0, 7, item_id % 80),
+        // Fanfare (`cat = 4`): `sub_1169310(field_56)`.
+        4 => (parse_trailing_digits(icon).unwrap_or(0), 0, 0),
+        // ID Deco (`cat = 18`): `sub_1169180(field_56)` -> `"Icon/ItemIDDeco_C%04d"`.
+        18 => (parse_trailing_digits(icon).unwrap_or(1), 0, 0),
         // Pet items (`cat = 59`): `CSysItem +0x38` indexes `CUserPetMan` (`1..=94`).
         59 => {
-            if let Some(suffix) = icon
+            let pet_type = if let Some(suffix) = icon
                 .strip_prefix(b"Item/Pet")
                 .or_else(|| icon.strip_prefix(b"Item/ItemPet"))
                 && let Ok(s) = std::str::from_utf8(suffix)
-                && let Ok(pet_type) = s.parse::<u32>()
-                && (1..=94).contains(&pet_type)
+                && let Ok(pt) = s.parse::<u32>()
+                && (1..=94).contains(&pt)
             {
-                return pet_type;
-            }
-            if (600_001..=600_094).contains(&item_id) {
-                return item_id - 600_000;
-            }
-            0
+                pt
+            } else if (600_001..=600_094).contains(&item_id) {
+                item_id - 600_000
+            } else {
+                0
+            };
+            (pet_type, 0, 0)
         }
         // TLShop Sandglass (`cat = 34` / `0x22`, `0x008ECF40 -> 0x11E1020(0x22, 5)`): `151_248` (`Icon/Sandglass`).
-        34 if item_id == 151_248 || icon == b"Icon/Sandglass" => 5,
+        34 if item_id == 151_248 || icon == b"Icon/Sandglass" => (5, 0, 0),
         // Pet care consumables (`cat = 60`): `0x11E1020(0x3C, mode)` matches `CSysItem +0x38` (`1..=6`).
-        60 => match item_id {
-            610_001 => 1,
-            610_002 => 2,
-            610_003 => 3,
-            610_004 => 4,
-            610_005 => 5,
-            151_419 => 6,
-            _ => 0,
-        },
-        _ => 0,
+        60 => (
+            match item_id {
+                610_001 => 1,
+                610_002 => 2,
+                610_003 => 3,
+                610_004 => 4,
+                610_005 => 5,
+                151_419 => 6,
+                _ => 0,
+            },
+            0,
+            0,
+        ),
+        _ => (0, 0, 0),
     }
 }
 
@@ -1935,13 +2073,20 @@ pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCata
     let mut records = Vec::new();
     visit_fxstock_records(stream_bytes, |rec| {
         if rec.item_id != 0 {
+            let (field_56, field_68, field_80) = infer_sysitem_fields(
+                rec.item_type,
+                rec.item_id,
+                rec.icon,
+                rec.name,
+                rec.char_hint,
+            );
             records.push(SysItemCatalogRecord {
                 item_id: rec.item_id,
                 item_type: rec.item_type,
                 icon: rec.icon.to_vec(),
-                field_56: infer_sysitem_sub_type(rec.item_type, rec.item_id, rec.icon),
-                field_68: 0,
-                field_80: 0,
+                field_56,
+                field_68,
+                field_80,
                 name: rec.name.to_vec(),
                 rarity_grade: 0,
                 field_128: 0,
@@ -2136,7 +2281,8 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
         out.u8(0)?; // sub_13E25A0
         out.u32(0)?; // sub_13E2600
         out.u8(0)?; // sub_13E24A0
-        out.u8(1)?; // sub_13E5070 (lucci cap tier; 0 defaults to 1)
+        let lucci_cap_tier: u8 = if lucci > 3_000_000 { 4 } else { 1 };
+        out.u8(lucci_cap_tier)?; // sub_13E5070 (lucci cap tier; 3_000_000 * tier)
         out.u32(lucci)?; // sub_13E4950 (remain lucci)
         out.u32(0)?; // sub_13E3820
         out.u8(0)?; // sub_13E3880
@@ -2301,6 +2447,7 @@ pub struct MyPageUserInfo70Profile {
     pub couple_ring_name: Vec<u8>,
     pub title_w1: u32,
     pub title_w2: u32,
+    pub lucci: u32,
 }
 
 /// S->C 70 (`PUserInfoResult::Deserialize` at `0x00ADF740`): opens `CMyPageDialog` via `0x00D6BFF0`
@@ -2368,7 +2515,8 @@ pub fn encode_mypage_user_info_70_with_profile(
     out.string(name)?; // +0x2c display name
     out.string(&profile.guild_name)?; // +0x5c left-panel guild name
     out.u32(u32::from(profile.level))?; // +0x98 left-panel level
-    write_u32s(&mut out, 3)?;
+    out.u32(profile.lucci)?; // +0x9c left-panel Lucci (CUserPageDlg::Render)
+    write_u32s(&mut out, 2)?; // +0x1c4, +0x1c8
     out.u8(0)?;
     out.u32(0)?; // +0x28
     out.u32(profile.couple_ring_id)?; // +0x260 couple ring
@@ -2447,6 +2595,7 @@ pub struct PeerUserInfo70Ext {
     pub couple_ring_name: Vec<u8>,
     pub title_w1: u32,
     pub title_w2: u32,
+    pub lucci: u32,
 }
 
 impl Default for PeerUserInfo70Ext {
@@ -2475,6 +2624,7 @@ impl PeerUserInfo70Ext {
             couple_ring_name: Vec::new(),
             title_w1: 0,
             title_w2: 0,
+            lucci: 0,
         }
     }
 }
@@ -2551,7 +2701,8 @@ pub fn encode_peer_user_info_70_ext(
     out.string(&peer.name)?; // +0x2c display name
     out.string(&peer.guild_name)?; // +0x5c left-panel Guild ("Hội") string (@ 0x1331E04 -> 0x1332BE7)
     out.u32(u32::from(peer.level.max(1)))?; // +0x98 left-panel Level ("Cấp") number (@ 0x13320E8 -> 0x1332166)
-    write_u32s(&mut out, 3)?; // +0x9c, +0x1c4, +0x1c8
+    out.u32(ext.lucci)?; // +0x9c left-panel Lucci ("VÀNG" @ 0x1331BF0 -> 0x1332540)
+    write_u32s(&mut out, 2)?; // +0x1c4, +0x1c8
     out.u8(peer.guild_role)?; // +0x1cc guild role
     out.u32(0)?; // +0x28
     out.u32(ext.couple_ring_id)?; // +0x260 Couple tab ring (@ 0x108AF2D)
@@ -3238,6 +3389,40 @@ fixed_f4_body!(TitleSelect593, 593, profile: u8, a: u32, b: u32);
 fixed_f4_body!(LevelUpChest707, 707, group: u8, item_key: u32);
 fixed_f4_body!(PowerUpKit719, 719, group: u8, item_key: u32);
 fixed_f4_body!(InstanceReward720, 720, group: u8, item_key: u32);
+
+/// C->S 508 (`0x1174160` / `0x1177B40`): MyPage right-click "Delete item" with password confirmation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemDelete508 {
+    pub sys_item_id: u32,
+    pub password: Vec<u8>,
+    pub ekey_a: Vec<u8>,
+    pub ekey_b: Vec<u8>,
+}
+
+impl ItemDelete508 {
+    pub fn decode_kr00967(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let sys_item_id = r.u32()?;
+        let password = r.string()?;
+        let ekey_a = if !r.0.is_empty() {
+            r.string()?
+        } else {
+            Vec::new()
+        };
+        let ekey_b = if !r.0.is_empty() {
+            r.string()?
+        } else {
+            Vec::new()
+        };
+        r.finish()?;
+        Ok(Self {
+            sys_item_id,
+            password,
+            ekey_a,
+            ekey_b,
+        })
+    }
+}
 
 /// Guard decisions belong to the client build and shop context. Guessing a
 /// layout by parsing until one fits can change the meaning of later fields.

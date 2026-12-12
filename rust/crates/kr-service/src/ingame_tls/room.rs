@@ -1235,15 +1235,18 @@ impl State {
                                     Some(175),
                                 )
                             })?;
-                        let level = kr_wire::kr00967::wire_level_u16(profile.level)
+                        let unlock_all = resources.is_unlock_all();
+                        let raw_level = kr_wire::kr00967::wire_level_u16(profile.level)
                             .map_err(|e| room_poll_failure(e, "project", Some(175)))?;
-                        let exp_u64 = u64::try_from(profile.exp).map_err(|_| {
+                        let raw_exp = u64::try_from(profile.exp).map_err(|_| {
                             room_poll_failure(
                                 io::Error::other("negative profile exp"),
                                 "project",
                                 Some(175),
                             )
                         })?;
+                        let level = super::display_level_u16(raw_level, unlock_all);
+                        let exp_u64 = super::display_exp_u64(raw_exp, unlock_all);
                         let new_permille =
                             u16::try_from(policy.exp_permille_for(exp_u64).min(999)).unwrap_or(999);
                         let old_permille =

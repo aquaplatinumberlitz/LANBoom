@@ -262,6 +262,10 @@ pub(super) enum EconomyRequest {
         allow_unlock_all_once: bool,
         key: String,
     },
+    NativeDeleteItem {
+        player: i64,
+        candidate_skus: Vec<String>,
+    },
     PlayerPetsGetOrInit {
         player: i64,
         unlock_all: bool,
@@ -318,6 +322,7 @@ pub(super) enum EconomyReply {
     NativeShopGift(Box<NativeGiftOutcome>),
     NativeEventCoupon(Box<NativeCouponOutcome>),
     NativeSellBack(Box<NativeSellBackReceipt>),
+    NativeDeleteItem(u32),
     PlayerPets(Vec<PlayerPetRecord>),
     PetCare(Box<PetCareReceipt>),
     PetBag(Option<PlayerPetRecord>),
@@ -543,6 +548,14 @@ pub(super) fn execute(
             &key,
             now,
         )?)),
+        EconomyRequest::NativeDeleteItem {
+            player,
+            candidate_skus,
+        } => EconomyReply::NativeDeleteItem(store.delete_native_item(
+            player,
+            &candidate_skus,
+            now,
+        )?),
         EconomyRequest::PlayerPetsGetOrInit { player, unlock_all } => {
             EconomyReply::PlayerPets(store.get_or_init_player_pets(player, unlock_all, now)?)
         }
@@ -1110,6 +1123,20 @@ impl AccountService {
         };
         match self.call(player_id, request).await? {
             EconomyReply::NativeSellBack(receipt) => Ok(*receipt),
+            _ => Err(Error::WorkerFault),
+        }
+    }
+    pub async fn delete_native_item(
+        &self,
+        player_id: i64,
+        candidate_skus: Vec<String>,
+    ) -> Result<u32> {
+        let request = EconomyRequest::NativeDeleteItem {
+            player: player_id,
+            candidate_skus,
+        };
+        match self.call(player_id, request).await? {
+            EconomyReply::NativeDeleteItem(removed) => Ok(removed),
             _ => Err(Error::WorkerFault),
         }
     }

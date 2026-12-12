@@ -4683,6 +4683,10 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                       [make_nrow_hgrad_btn(reader, 'fx', 'Dialog/DlgEmailIDBt_Make',
                                            'TẠO ID EMAIL' if lang == 'vi' else 'CREATE EMAIL ID',
                                            (8, 123), 7, pad_y=(5, 5), max_size=12, min_size=8)])
+        save_i16_imgs(out_root, lang, 'fx', 'Dialog/DlgEmailIDBt_IDMapping',
+                      [make_nrow_hgrad_btn(reader, 'fx', 'Dialog/DlgEmailIDBt_IDMapping',
+                                           'GỘP ID GAME' if lang == 'vi' else 'LINK GAME ID',
+                                           (8, 123), 7, pad_y=(4, 4), max_size=12, min_size=8)])
         save_i16_imgs(out_root, lang, 'fx', 'Dialog/BtMyPage',
                       [make_nrow_hgrad_btn(reader, 'fx', 'Dialog/BtMyPage',
                                            'TRANG CÁ NHÂN' if lang == 'vi' else 'GO TO MY PAGE',

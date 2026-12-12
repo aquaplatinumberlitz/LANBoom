@@ -232,7 +232,8 @@ struct Service {
     #[cfg(windows)]
     job: Option<crate::windows_game::JobObject>,
     beat: PathBuf,
-    tick: u64,
+    heartbeat_stop: Option<std::sync::mpsc::Sender<()>>,
+    heartbeat_thread: Option<thread::JoinHandle<()>>,
 }
 impl Service {
     fn spawn(command: &mut Command, lock: File, beat: PathBuf) -> io::Result<Self> {
@@ -244,13 +245,25 @@ impl Service {
         };
         #[cfg(not(windows))]
         let child = command.spawn()?;
+        let (stop_tx, stop_rx) = std::sync::mpsc::channel::<()>();
+        let beat_path = beat.clone();
+        let heartbeat_thread = thread::spawn(move || {
+            let mut tick = 0u64;
+            while stop_rx.recv_timeout(Duration::from_millis(250))
+                == Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            {
+                tick = tick.saturating_add(1);
+                let _ = heartbeat::publish(&beat_path, tick);
+            }
+        });
         Ok(Self {
             child: Some(child),
             lock: Some(lock),
             #[cfg(windows)]
             job,
             beat,
-            tick: 0,
+            heartbeat_stop: Some(stop_tx),
+            heartbeat_thread: Some(heartbeat_thread),
         })
     }
 
@@ -259,12 +272,15 @@ impl Service {
         if child.try_wait()?.is_some() {
             return Err(io::Error::other("friends server exited"));
         }
-        self.tick += 1;
-        heartbeat::publish(&self.beat, self.tick)
+        Ok(())
     }
 }
 impl Drop for Service {
     fn drop(&mut self) {
+        drop(self.heartbeat_stop.take());
+        if let Some(handle) = self.heartbeat_thread.take() {
+            let _ = handle.join();
+        }
         let _ = fs::write(self.beat.with_extension("cancel"), []);
         if let Some(mut child) = self.child.take() {
             let grace = Duration::from_millis(500);
@@ -565,7 +581,8 @@ mod tests {
                 #[cfg(windows)]
                 job: None,
                 beat: root.join("owner.beat"),
-                tick: 0,
+                heartbeat_stop: None,
+                heartbeat_thread: None,
             }),
             endpoint,
             gateway: tokio::spawn(std::future::pending()),

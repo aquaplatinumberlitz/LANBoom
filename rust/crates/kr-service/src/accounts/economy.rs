@@ -323,6 +323,7 @@ pub struct PeerProfileSummary {
     pub display_name: String,
     pub exp: i64,
     pub level: i64,
+    pub lucci: i64,
     pub wins: u32,
     pub draws: u32,
     pub losses: u32,
@@ -635,10 +636,10 @@ impl Store {
         if trimmed.is_empty() || trimmed.len() > 64 {
             return Ok(None);
         }
-        let Some((player_id, resolved_name, exp, level)) = self
+        let Some((player_id, resolved_name, exp, level, lucci)) = self
             .db
             .query_row(
-                "SELECT p.id, p.display_name, coalesce(pr.exp, 0), coalesce(pr.level, 1)
+                "SELECT p.id, p.display_name, coalesce(pr.exp, 0), coalesce(pr.level, 1), coalesce(pr.lucci, 0)
                  FROM players p
                  JOIN accounts a ON a.id = p.account_id
                  LEFT JOIN player_profiles pr ON pr.player_id = p.id
@@ -648,7 +649,7 @@ impl Store {
                  ORDER BY p.display_name = ?1 DESC, p.id ASC
                  LIMIT 1",
                 [trimmed],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
             )
             .optional()?
         else {
@@ -744,6 +745,7 @@ impl Store {
             display_name: resolved_name,
             exp,
             level,
+            lucci,
             wins: u32::try_from(wins.max(0)).unwrap_or(u32::MAX),
             draws: u32::try_from(draws.max(0)).unwrap_or(u32::MAX),
             losses: u32::try_from(losses.max(0)).unwrap_or(u32::MAX),

@@ -254,10 +254,10 @@ impl Templates {
             // `S->C 17` (`0x00840470` -> `0x00D82020`):
             // - `ch[24]` (`[+0x19] == 1` -> `0x012446D0(2)`) unlocks `CAO THỦ BOOM` (`CA Jjang`).
             // - `ch[28]` (`[+0x1d] == 1` -> `0x012416F0(1)`) shows `GIẢI ĐẤU` (`Tournament`) bar button.
-            // - `ch[35]` (`[+0x21] == 1` -> `0x01248720` `[CGameApp + 0xbb0] = 1`) shows `CAPass`.
+            // - Leave `ch[35]` (`[+0x21]` / `CGameApp + 0xbb0`) at 0 so the inactive 2023 Nexon
+            //   Birthday `BOOM PASS` shell stays cleanly hidden on the Lobby toolbar.
             ch[24] = u8_one;
             ch[28] = u8_one;
-            ch[35] = u8_one;
             ch
         } else {
             raw_channel
