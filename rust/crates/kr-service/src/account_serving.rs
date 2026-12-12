@@ -1056,7 +1056,7 @@ impl LoadedShopSsi1Catalog {
     pub(crate) fn uses_cosmetic_subslot(&self, id: u32) -> bool {
         self.sys_items_by_id
             .get(&id)
-            .is_some_and(|r| matches!(r.item_type, 12 | 19))
+            .is_some_and(|r| matches!(r.item_type, 4 | 5 | 6 | 10 | 12 | 18 | 19 | 28 | 29))
     }
 
     pub(crate) fn project_equipped_accessories<'a>(
