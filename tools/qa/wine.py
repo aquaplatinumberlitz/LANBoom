@@ -851,7 +851,7 @@ class Batch:
         ]
         return expected
 
-    def purchase(self, who, *, equip=True):
+    def purchase(self, who):
         if not self.cfg.get("purchase"):
             raise FileNotFoundError("requires price, SKU and image of expected item")
         spec = self.cfg["purchase"]
@@ -885,10 +885,18 @@ class Batch:
         who.leave_shop()
         who.profile()
         who.bag()
+        who.bag_item("purchased")
+        who.close_bag()
+
+    def equip_boom(self, who):
+        if not self.sql(
+            "SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id='kr-item-1602075' AND quantity=1",
+            self.cfg["players"][0],
+        ):
+            raise FileNotFoundError("requires owned boom 153198; run after RC3-18")
+        who.profile()
+        who.bag()
         dx, dy = who.bag_item("purchased")
-        if not equip:
-            who.close_bag()
-            return
         who.click(475 + dx, 410 + dy)
         who.click(475 + dx, 410 + dy)
         who.screen("register")
@@ -898,7 +906,7 @@ class Batch:
                 "SELECT sku_id FROM player_equipped WHERE player_id=? AND slot='kr-slot-t14-0'",
                 self.cfg["players"][0],
             )
-            if equipped != ([] if remove else [(spec["sku"],)]):
+            if equipped != ([] if remove else [("kr-item-1602075",)]):
                 raise AssertionError("wrong equipped slot after registration")
         who.click(400, 501)
         who.bag_item("purchased")
@@ -913,7 +921,7 @@ class Batch:
         player = self.cfg["players"][0]
         sku = "kr-item-1602075"
         if not self.sql("SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id=?", player, sku):
-            self.purchase(who, equip=False)
+            self.purchase(who)
         before = self.snapshot()
         target = (player, sku, 1, None)
         if target not in before["inventory"]:
@@ -1035,6 +1043,8 @@ class Batch:
                 expected = self.pet_swap(a, before)
             elif case.recipe == "purchase":
                 self.purchase(a)
+            elif case.recipe == "boom-equip":
+                self.equip_boom(a)
             else:
                 paths = (
                     list(browse_pairs())
