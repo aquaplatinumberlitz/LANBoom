@@ -1,0 +1,53 @@
+{
+  "schema": "lanboom.golden_evidence.ui.v1",
+  "generated_utc": "2026-12-12T12:45:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "items": [
+    {
+      "id": "GE-UI-LEGACY-HIDDEN",
+      "feature": "Ẩn tính năng phụ thuộc máy chủ Nexon cũ (BoomPass, Điểm danh / AttendanceKing.luc)",
+      "evidence_type": "LANBoom Policy",
+      "kr_expected": "Bản KR gốc hiện nút BoomPass (`S->C 17 ch[35]=1`) và hộp điểm danh (`AttendanceKing.luc`) nối tới máy chủ web sự kiện Nexon.",
+      "lanboom_state": "Chủ dự án chốt tắt/ẩn hoàn toàn vì không có backend sự kiện Nexon (PR #1094): bỏ `ch[35]=1`, bỏ `277`/`273`, tắt `(1,8)`/`(1,9)` trong `719`, 0 popup `.luc` khi bấm Back Lobby.",
+      "status": "LANBOOM_POLICY",
+      "confidence": "A",
+      "codex_test": "Chụp ảnh Sảnh và bấm Back Lobby: xác nhận không có nút BoomPass/Daily và 0 popup `.luc`.",
+      "pass_fail": "FAIL nếu xuất hiện popup `AttendanceKing.luc`/`novice.luc` hoặc nút BoomPass chết."
+    },
+    {
+      "id": "GE-UI-NV-CLAN-SPRITE",
+      "feature": "Đồng bộ sprite nút `N.VỤ CLAN` (`fx/CAMission/Bt_CaMission_Quest*`) với bản EN `CA MISSION`",
+      "evidence_type": "Golden Baseline",
+      "kr_expected": "Bản KR `크아미션` và bản EN `CA MISSION` cùng tông gradient vàng–cam ấm, viền mảnh, cỡ chữ đều, chấm đỏ sạch trên `_NoticeAdd`.",
+      "lanboom_state": "Đã vá trên nhánh riêng `fix/p535-sync-nv-clan-sprite` (PR #1121, chưa merge main để tránh xung đột Codex). Sau khi merge và build lại pack L10n cần chụp đối chiếu lại GlobalBar VI vs EN.",
+      "status": "CANDIDATE",
+      "confidence": "A",
+      "codex_test": "Sau khi merge PR #1121 và dựng pack L10n mới, chụp thanh GlobalBar Sảnh VI & EN kiểm tra đồng bộ màu/font/cỡ.",
+      "pass_fail": "PASS nếu `N.VỤ CLAN` khớp tông vàng–cam, cỡ và style của `CA MISSION`."
+    },
+    {
+      "id": "GE-UI-LOGIN-ID-SAVE",
+      "feature": "Lưu đúng ID đăng nhập (không cắt thành tên hiển thị)",
+      "evidence_type": "Golden Reference",
+      "kr_expected": "Registry `LastSelectedId00` phải lưu đúng tài khoản đăng nhập (VD `pipizich`), không bị ghi đè bởi display name ngắn hơn (`pipiz`).",
+      "lanboom_state": "Đã vá PE tại `0xcfe517` (`74 3e -> 90 90`) trong PR #1094.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Đăng nhập tài khoản có login_id != display_name, thoát và mở lại kiểm tra ô ID & Registry.",
+      "pass_fail": "PASS nếu giữ nguyên đúng `login_id`."
+    },
+    {
+      "id": "GE-UI-SCALING-2K-TRAY",
+      "feature": "Tự phóng to 4:3 trên màn 2K/4K, intro `nm.bik` toàn khung, Tray icon & tự khôi phục Launcher",
+      "evidence_type": "LANBoom Policy",
+      "kr_expected": "Client KR 00967 gốc khóa cứng 800x600 và không có launcher P2P/tray.",
+      "lanboom_state": "Hook D3D9/Bink/IAT trong `l10n_949x_hook.c` + `kr-player`/`kr-server-gui` (PR #1088, #1092, #1094): 1600x1200 trên 2K, Borderless 4:3, intro full-frame, ẩn tray & tự hiện lại khi CA.exe thoát kể cả Back Lobby.",
+      "status": "LANBOOM_POLICY",
+      "confidence": "A",
+      "codex_test": "Chạy Làn A trên Linux (SNI mock + xwininfo) và Win10 2K VM (DPI 100%/125%/150%) trước khi cắt Open Beta.",
+      "pass_fail": "PASS nếu intro kín khung, game sắc nét 4:3, thoát game launcher tự hiện và mở lượt 2 không cần restart BoomServer."
+    }
+  ]
+}

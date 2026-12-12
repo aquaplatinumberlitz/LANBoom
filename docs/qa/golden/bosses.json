@@ -1,0 +1,1990 @@
+{
+  "schema": "lanboom.golden_evidence.bosses.v1",
+  "generated_utc": "2026-12-12T12:28:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "raw_reference_path": "local/golden-evidence/reference-data/kr00967-monsters-bosses-extracted.json",
+  "summary": {
+    "total_real_boss_definitions": 106,
+    "total_boss_theme_families": 35,
+    "season2_boss_maps_shipped_in_lanboom": 0,
+    "monwarsbbr_hp_mismatch": "KR HPMax=10 HPAnger=5 vs LANBoom hardcoded boss_hp=5"
+  },
+  "boss_themes": [
+    {
+      "id": "GE-BOSS-FM_MONGOLEM",
+      "theme_family": "Fm_MonGolem",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        30
+      ],
+      "hp_anger_values": [
+        10
+      ],
+      "sample_stages": [
+        {
+          "map": "Fm_MonGolem03",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/Fm_MonGolem* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-FM_MONSNOWBEAR",
+      "theme_family": "Fm_MonSnowBear",
+      "boss_map_count": 1,
+      "boss_types": [
+        "snowbear"
+      ],
+      "hp_max_values": [
+        95
+      ],
+      "hp_anger_values": [
+        45
+      ],
+      "sample_stages": [
+        {
+          "map": "Fm_MonSnowBear03",
+          "type": "snowbear",
+          "class": "1001",
+          "image": "Game/MonSnowBear",
+          "pos": "7,2",
+          "from_start": true,
+          "hp_max": 95,
+          "hp_anger": 45,
+          "play_time_ms": 180000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/Fm_MonSnowBear* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-FM_MONSTER",
+      "theme_family": "Fm_Monster",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        20
+      ],
+      "hp_anger_values": [
+        6
+      ],
+      "sample_stages": [
+        {
+          "map": "Fm_Monster03",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "2,11",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/Fm_Monster* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONCITY",
+      "theme_family": "MonCity",
+      "boss_map_count": 3,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        20
+      ],
+      "hp_anger_values": [
+        6
+      ],
+      "sample_stages": [
+        {
+          "map": "MonCity03",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "2,11",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonCity06",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "7,5",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonCity09",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "2,4",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonCity* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONGOLEM",
+      "theme_family": "MonGolem",
+      "boss_map_count": 9,
+      "boss_types": [
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        25,
+        30
+      ],
+      "hp_anger_values": [
+        10,
+        15
+      ],
+      "sample_stages": [
+        {
+          "map": "MonGolem03",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonGolem06",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonGolem09",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonGolem12",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 25,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonGolem15",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 25,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonGolem* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONNOVICEGOLEM",
+      "theme_family": "MonNoviceGolem",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        13
+      ],
+      "hp_anger_values": [
+        5
+      ],
+      "sample_stages": [
+        {
+          "map": "MonNoviceGolem02",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 13,
+          "hp_anger": 5,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonNoviceGolem* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONNOVICESNOW",
+      "theme_family": "MonNoviceSnow",
+      "boss_map_count": 1,
+      "boss_types": [
+        "snowbear"
+      ],
+      "hp_max_values": [
+        55
+      ],
+      "hp_anger_values": [
+        20
+      ],
+      "sample_stages": [
+        {
+          "map": "MonNoviceSnow02",
+          "type": "snowbear",
+          "class": "1001",
+          "image": "Game/MonSnowBear",
+          "pos": "7,2",
+          "from_start": true,
+          "hp_max": 55,
+          "hp_anger": 20,
+          "play_time_ms": 180000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonNoviceSnow* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONNOVICETAKO",
+      "theme_family": "MonNoviceTako",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        12
+      ],
+      "hp_anger_values": [
+        3
+      ],
+      "sample_stages": [
+        {
+          "map": "MonNoviceTako02",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,4",
+          "from_start": true,
+          "hp_max": 12,
+          "hp_anger": 3,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonNoviceTako* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONPEN",
+      "theme_family": "MonPen",
+      "boss_map_count": 12,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        12,
+        15,
+        20
+      ],
+      "hp_anger_values": [
+        3,
+        4,
+        6
+      ],
+      "sample_stages": [
+        {
+          "map": "MonPen03",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/PenguinMon",
+          "pos": "6,5",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonPen06",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/PenguinMon",
+          "pos": "6,5",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 4,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonPen09",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/PenguinMon",
+          "pos": "6,4",
+          "from_start": true,
+          "hp_max": 15,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonPen12",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/PenguinMon",
+          "pos": "2,3",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonPen15",
+          "type": "bossMon1",
+          "class": "",
+          "image": "Game/PenguinMon",
+          "pos": "6,11",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonPen* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONROBOT",
+      "theme_family": "MonRobot",
+      "boss_map_count": 9,
+      "boss_types": [
+        "bossRobot"
+      ],
+      "hp_max_values": [
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        24
+      ],
+      "hp_anger_values": [
+        4,
+        5,
+        6,
+        8,
+        10
+      ],
+      "sample_stages": [
+        {
+          "map": "MonRobot03",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonRobot06",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 16,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonRobot09",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 18,
+          "hp_anger": 6,
+          "play_time_ms": 300000,
+          "default_speed": null
+        },
+        {
+          "map": "MonRobot12",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 8,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonRobot15",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 24,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonRobot* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2FIRE",
+      "theme_family": "MonS2Fire",
+      "boss_map_count": 7,
+      "boss_types": [
+        "Mon2ndFireMon"
+      ],
+      "hp_max_values": [
+        300,
+        450,
+        500
+      ],
+      "hp_anger_values": [
+        100,
+        150,
+        180
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Fire03",
+          "type": "Mon2ndFireMon",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_Fire",
+          "pos": "30,5",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        },
+        {
+          "map": "MonS2Fire05",
+          "type": "Mon2ndFireMon",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_Fire",
+          "pos": "29,4",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        },
+        {
+          "map": "MonS2Fire07",
+          "type": "Mon2ndFireMon",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_Fire",
+          "pos": "30,4",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        },
+        {
+          "map": "MonS2Fire09",
+          "type": "Mon2ndFireMon",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_Fire",
+          "pos": "30,4",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        },
+        {
+          "map": "MonS2Fire11",
+          "type": "Mon2ndFireMon",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_Fire",
+          "pos": "30,5",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Fire* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2SAND01BOSS",
+      "theme_family": "MonS2Sand01Boss",
+      "boss_map_count": 1,
+      "boss_types": [
+        "Mon2ndSandKing"
+      ],
+      "hp_max_values": [
+        450
+      ],
+      "hp_anger_values": [
+        150
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Sand01Boss",
+          "type": "Mon2ndSandKing",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_SandKing",
+          "pos": "30,5",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Sand01Boss* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2SAND02BOSS",
+      "theme_family": "MonS2Sand02Boss",
+      "boss_map_count": 1,
+      "boss_types": [
+        "Mon2ndSandKing"
+      ],
+      "hp_max_values": [
+        450
+      ],
+      "hp_anger_values": [
+        150
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Sand02Boss",
+          "type": "Mon2ndSandKing",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_SandKing",
+          "pos": "29,4",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Sand02Boss* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2SAND03BOSS",
+      "theme_family": "MonS2Sand03Boss",
+      "boss_map_count": 1,
+      "boss_types": [
+        "Mon2ndSandKing"
+      ],
+      "hp_max_values": [
+        450
+      ],
+      "hp_anger_values": [
+        150
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Sand03Boss",
+          "type": "Mon2ndSandKing",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_SandKing",
+          "pos": "30,5",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Sand03Boss* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2SAND04BOSS",
+      "theme_family": "MonS2Sand04Boss",
+      "boss_map_count": 1,
+      "boss_types": [
+        "Mon2ndSandKing"
+      ],
+      "hp_max_values": [
+        450
+      ],
+      "hp_anger_values": [
+        150
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Sand04Boss",
+          "type": "Mon2ndSandKing",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_SandKing",
+          "pos": "29,5",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Sand04Boss* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2SAND05BOSS",
+      "theme_family": "MonS2Sand05Boss",
+      "boss_map_count": 1,
+      "boss_types": [
+        "Mon2ndSandKing"
+      ],
+      "hp_max_values": [
+        500
+      ],
+      "hp_anger_values": [
+        180
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Sand05Boss",
+          "type": "Mon2ndSandKing",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_SandKing",
+          "pos": "29,5",
+          "from_start": false,
+          "hp_max": 500,
+          "hp_anger": 180,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Sand05Boss* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONS2SAND06BOSS",
+      "theme_family": "MonS2Sand06Boss",
+      "boss_map_count": 2,
+      "boss_types": [
+        "Mon2ndFireMon",
+        "Mon2ndSandKing"
+      ],
+      "hp_max_values": [
+        300,
+        450
+      ],
+      "hp_anger_values": [
+        100,
+        150
+      ],
+      "sample_stages": [
+        {
+          "map": "MonS2Sand06Boss",
+          "type": "Mon2ndFireMon",
+          "class": "20000",
+          "image": "Monster2nd/BossMon_Fire",
+          "pos": "13,5",
+          "from_start": true,
+          "hp_max": 300,
+          "hp_anger": 100,
+          "play_time_ms": 360000,
+          "default_speed": null
+        },
+        {
+          "map": "MonS2Sand06Boss",
+          "type": "Mon2ndSandKing",
+          "class": "30000",
+          "image": "Monster2nd/BossMon_SandKing",
+          "pos": "35,5",
+          "from_start": false,
+          "hp_max": 450,
+          "hp_anger": 150,
+          "play_time_ms": 360000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonS2Sand06Boss* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONSEAL",
+      "theme_family": "MonSeal",
+      "boss_map_count": 3,
+      "boss_types": [
+        "BossMon2",
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        15,
+        30
+      ],
+      "hp_anger_values": [
+        5,
+        10
+      ],
+      "sample_stages": [
+        {
+          "map": "MonSeal21",
+          "type": "BossMon2",
+          "class": "300",
+          "image": "Game/Monseal",
+          "pos": "6,4",
+          "from_start": true,
+          "hp_max": 15,
+          "hp_anger": 5,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonSeal31",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "3,9",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonSeal33",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "3,9",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonSeal* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONSNOWBEAR",
+      "theme_family": "MonSnowBear",
+      "boss_map_count": 11,
+      "boss_types": [
+        "basicMon",
+        "snowbear"
+      ],
+      "hp_max_values": [
+        1,
+        90,
+        95,
+        100
+      ],
+      "hp_anger_values": [
+        0,
+        45,
+        50
+      ],
+      "sample_stages": [
+        {
+          "map": "MonSnowBear03",
+          "type": "snowbear",
+          "class": "1001",
+          "image": "Game/MonSnowBear",
+          "pos": "7,2",
+          "from_start": true,
+          "hp_max": 95,
+          "hp_anger": 45,
+          "play_time_ms": 180000,
+          "default_speed": null
+        },
+        {
+          "map": "MonSnowBear06",
+          "type": "snowbear",
+          "class": "1000",
+          "image": "Game/MonSnowBear",
+          "pos": "11,2",
+          "from_start": true,
+          "hp_max": 90,
+          "hp_anger": 50,
+          "play_time_ms": 180000,
+          "default_speed": null
+        },
+        {
+          "map": "MonSnowBear09",
+          "type": "snowbear",
+          "class": "1",
+          "image": "Game/MonSnowBear",
+          "pos": "7,6",
+          "from_start": true,
+          "hp_max": 100,
+          "hp_anger": 50,
+          "play_time_ms": 180000,
+          "default_speed": null
+        },
+        {
+          "map": "MonSnowBear12",
+          "type": "snowbear",
+          "class": "1001",
+          "image": "Game/MonSnowBear",
+          "pos": "6,4",
+          "from_start": true,
+          "hp_max": 100,
+          "hp_anger": 50,
+          "play_time_ms": 180000,
+          "default_speed": null
+        },
+        {
+          "map": "MonSnowBear15",
+          "type": "snowbear",
+          "class": "1001",
+          "image": "Game/MonSnowBear",
+          "pos": "7,6",
+          "from_start": true,
+          "hp_max": 100,
+          "hp_anger": 50,
+          "play_time_ms": 180000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonSnowBear* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONUNLIMITED",
+      "theme_family": "MonUnlimited",
+      "boss_map_count": 9,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        20,
+        30
+      ],
+      "hp_anger_values": [
+        4,
+        6
+      ],
+      "sample_stages": [
+        {
+          "map": "MonUnlimited01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonUnlimited01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonUnlimited01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonUnlimited02",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "MonUnlimited03",
+          "type": "bossMon1",
+          "class": "",
+          "image": "Game/PenguinMon",
+          "pos": "6,11",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonUnlimited* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSBBR",
+      "theme_family": "MonWarsBBR",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        10
+      ],
+      "hp_anger_values": [
+        5
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsBBR",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 10,
+          "hp_anger": 5,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBBR* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSBGB",
+      "theme_family": "MonWarsBGB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        25
+      ],
+      "hp_anger_values": [
+        10
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsBGB01",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 25,
+          "hp_anger": 10,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBGB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSBLB",
+      "theme_family": "MonWarsBLB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossRobot"
+      ],
+      "hp_max_values": [
+        35
+      ],
+      "hp_anger_values": [
+        7
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsBLB01",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 35,
+          "hp_anger": 7,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBLB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSBOB",
+      "theme_family": "MonWarsBOB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        50
+      ],
+      "hp_anger_values": [
+        15
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsBOB01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 50,
+          "hp_anger": 15,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBOB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSBPB",
+      "theme_family": "MonWarsBPB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        40
+      ],
+      "hp_anger_values": [
+        12
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsBPB01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/PenguinMon",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 40,
+          "hp_anger": 12,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBPB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSBSB",
+      "theme_family": "MonWarsBSB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "BossMon2"
+      ],
+      "hp_max_values": [
+        30
+      ],
+      "hp_anger_values": [
+        9
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsBSB01",
+          "type": "BossMon2",
+          "class": "300",
+          "image": "Game/Monseal",
+          "pos": "6,4",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 9,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBSB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSHGB",
+      "theme_family": "MonWarsHGB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        45
+      ],
+      "hp_anger_values": [
+        13
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsHGB01",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 45,
+          "hp_anger": 13,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsHGB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSHLB",
+      "theme_family": "MonWarsHLB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossRobot"
+      ],
+      "hp_max_values": [
+        50
+      ],
+      "hp_anger_values": [
+        20
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsHLB01",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 50,
+          "hp_anger": 20,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsHLB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSHOB",
+      "theme_family": "MonWarsHOB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        55
+      ],
+      "hp_anger_values": [
+        27
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsHOB01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,6",
+          "from_start": true,
+          "hp_max": 55,
+          "hp_anger": 27,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsHOB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSHPB",
+      "theme_family": "MonWarsHPB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        100
+      ],
+      "hp_anger_values": [
+        30
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsHPB01",
+          "type": "bossMon1",
+          "class": "",
+          "image": "Game/PenguinMon",
+          "pos": "7,5",
+          "from_start": true,
+          "hp_max": 100,
+          "hp_anger": 30,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsHPB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSNGB",
+      "theme_family": "MonWarsNGB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossgolem2"
+      ],
+      "hp_max_values": [
+        30
+      ],
+      "hp_anger_values": [
+        10
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsNGB01",
+          "type": "bossgolem2",
+          "class": "1001",
+          "image": "Game/MonGolem",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 30,
+          "hp_anger": 10,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsNGB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSNLB",
+      "theme_family": "MonWarsNLB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossRobot"
+      ],
+      "hp_max_values": [
+        55
+      ],
+      "hp_anger_values": [
+        22
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsNLB01",
+          "type": "bossRobot",
+          "class": "3",
+          "image": "Game/MonRobot",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 55,
+          "hp_anger": 22,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsNLB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSNOB",
+      "theme_family": "MonWarsNOB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        45
+      ],
+      "hp_anger_values": [
+        15
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsNOB01",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,7",
+          "from_start": true,
+          "hp_max": 45,
+          "hp_anger": 15,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsNOB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONWARSNPB",
+      "theme_family": "MonWarsNPB",
+      "boss_map_count": 1,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        35
+      ],
+      "hp_anger_values": [
+        12
+      ],
+      "sample_stages": [
+        {
+          "map": "MonWarsNPB01",
+          "type": "bossMon1",
+          "class": "",
+          "image": "Game/PenguinMon",
+          "pos": "6,11",
+          "from_start": true,
+          "hp_max": 35,
+          "hp_anger": 12,
+          "play_time_ms": 300000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsNPB* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    },
+    {
+      "id": "GE-BOSS-MONSTER",
+      "theme_family": "Monster",
+      "boss_map_count": 16,
+      "boss_types": [
+        "bossMon1"
+      ],
+      "hp_max_values": [
+        10,
+        12,
+        20
+      ],
+      "hp_anger_values": [
+        3,
+        6,
+        10
+      ],
+      "sample_stages": [
+        {
+          "map": "Monster03",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "2,11",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "Monster06",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,4",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "Monster09",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,12",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "Monster12",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "2,4",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        },
+        {
+          "map": "Monster15",
+          "type": "bossMon1",
+          "class": "1",
+          "image": "Game/BigMonster",
+          "pos": "6,3",
+          "from_start": true,
+          "hp_max": 20,
+          "hp_anger": 6,
+          "play_time_ms": 120000,
+          "default_speed": null
+        }
+      ],
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/Monster* XML (<InitInfo boss='true'>)"
+        },
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f3-pve-monster-table-and-stage-progression-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 보스 (광폭화/분노 페이즈)"
+        }
+      ]
+    }
+  ]
+}

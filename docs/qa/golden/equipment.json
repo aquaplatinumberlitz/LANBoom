@@ -1,0 +1,108 @@
+{
+  "schema": "lanboom.golden_evidence.equipment.v1",
+  "generated_utc": "2026-12-12T12:40:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "slots": [
+    {
+      "id": "GE-EQ-AVATAR-HAT",
+      "kr_item_type": 19,
+      "kr_subslot_512": 131,
+      "kr_layer_B34600": "11 -> 41 (Hat/Hair)",
+      "peer_projection": "SlotAccessoryPacket.avatar_decos (char, 11, seq)",
+      "expiry_rule": "Hết hạn phải bị lọc khỏi túi 224, hồ sơ peer và trang bị phòng (CP411/PR #1113 đã xanh).",
+      "lanboom_divergence": "85 món Áo Tab 0 đang bị nhận nhầm thành Hat (GE-BUG-010); 73 món char_hint 4/27/28 bị ép về char 6 (GE-BUG-014).",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-AVATAR-OUTFIT",
+      "kr_item_type": 19,
+      "kr_subslot_512": 130,
+      "kr_layer_B34600": "10 -> 21 (Outfit/Top)",
+      "peer_projection": "SlotAccessoryPacket.avatar_decos (char, 10, seq)",
+      "expiry_rule": "Giống Hat.",
+      "lanboom_divergence": "Đúng lớp ở Tab 2 (CP409/CP412); Tab 0 bị rơi 85 món sang Hat (GE-BUG-010).",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-AVATAR-FACE",
+      "kr_item_type": 19,
+      "kr_subslot_512": 121,
+      "kr_layer_B34600": "1 -> 10 (Face/Expression)",
+      "peer_projection": "SlotAccessoryPacket.avatar_decos (char, 1, seq)",
+      "expiry_rule": "Giống Hat.",
+      "lanboom_divergence": "Đã đối chiếu 2 bộ Ánh Sao & Tí Điệu (CP412); các bộ khác chưa đối chiếu dùng fallback 4 mẫu.",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-CHARDECO-WING-FX",
+      "kr_item_type": 12,
+      "kr_subslot_512": 244,
+      "kr_layer_B34600": "CharDeco_%c%04dIcon (E=Wing, I=MotionBlur, G=Follow/Fx, A/B/D=Head/Eyewear)",
+      "peer_projection": "SlotAccessoryPacket.char_decos (variant, letter_idx, seq)",
+      "expiry_rule": "Hết hạn bị loại khỏi phòng & hồ sơ peer (CP411/PR #1113).",
+      "lanboom_divergence": "223/229 món hiển thị đang chia E/G theo item_id % 2 (GE-BUG-013).",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-BOMB-SKIN",
+      "kr_item_type": 14,
+      "kr_subslot_512": 249,
+      "kr_layer_B34600": "DIYBomb 6 ô qua S->C 654 / C->S 666; đặt bom trong trận dùng skin đã đăng ký (CP408).",
+      "peer_projection": "SlotAccessoryPacket.bomb_decos (bomb_id, 0, 0)",
+      "expiry_rule": "Hết hạn/tháo trả về túi (b=255).",
+      "lanboom_divergence": "Bomb295/310 bị cắt lọc <=200 (GE-BUG-012); 91/136 món dùng item_id % 60.",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-FANFARE-216",
+      "kr_item_type": 4,
+      "kr_subslot_512": 216,
+      "kr_layer_B34600": "Item/FanfareNNN -> player106 prefix (PR #1117 / CP414 đã xanh).",
+      "peer_projection": "room_fanfare() -> 106 prefix",
+      "expiry_rule": "Hết hạn không còn phát Kèn khi vào phòng (CP414).",
+      "lanboom_divergence": "Đã khớp ở PR #1117 (#1118).",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-BADGE-217",
+      "kr_item_type": 28,
+      "kr_subslot_512": 217,
+      "kr_layer_B34600": "Huy hiệu (Badge) hiển thị trên hồ sơ & ô phòng cho máy khác thấy.",
+      "peer_projection": "CHƯA CÓ projection cho máy khác trong account_serving.rs:1145-1169!",
+      "expiry_rule": "Hết hạn ẩn Huy hiệu.",
+      "lanboom_divergence": "PR #1116 sửa crash rời phòng khi đeo Huy hiệu, nhưng `account_serving.rs:1145-1169` không đưa `cat=28` vào bất kỳ trường nào của `SlotAccessoryPacket` -> máy khác không thấy hiệu ứng Huy hiệu 217.",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-LEVELHIDE-218",
+      "kr_item_type": 29,
+      "kr_subslot_512": 218,
+      "kr_layer_B34600": "Ẩn cấp / Bậc ngụy trang (LevelChanger, cat=29, icon Item/LevelIcon000).",
+      "peer_projection": "SlotAccessoryPacket.key (LevelIcon index) -> peer thấy biểu tượng bậc ngụy trang thay vì cấp thật.",
+      "expiry_rule": "Hết hạn (1 ngày cho 1600040) trả lại cấp thật.",
+      "lanboom_divergence": "LỖI RÕ RÀNG TẠI account_serving.rs:1146: code kiểm `if rec.item_type == 5` để gán `out.key` từ `LevelIconNNN`, nhưng trong KR `fxstock` các món `Item/LevelIcon000` có `item_type == 29` (KHÔNG PHẢI 5)! Nên `out.key` luôn bị bỏ trống `0xFF` trên máy khác!",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    },
+    {
+      "id": "GE-EQ-IDDECO-18",
+      "kr_item_type": 18,
+      "kr_subslot_512": "cosmetic.id",
+      "kr_layer_B34600": "Trang trí tên ID (EmoTE:IDDeco/ItemIDDeco_C%04d, 39 dòng hiển thị trong Shop).",
+      "peer_projection": "Chưa chiếu `IDDeco_C%04d` sang `SlotAccessoryPacket` trong `account_serving.rs:1145-1169`.",
+      "expiry_rule": "Hết hạn mất màu/khung tên.",
+      "lanboom_divergence": "account_serving.rs:1157 chỉ đọc `Slot<n>_<id>`, bỏ qua `IDDeco_C001..` -> máy khác không thấy trang trí ID.",
+      "status": "CONFIRMED",
+      "confidence": "A"
+    }
+  ]
+}

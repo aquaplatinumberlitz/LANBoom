@@ -1,0 +1,64 @@
+{
+  "schema": "lanboom.golden_evidence.economy.v1",
+  "generated_utc": "2026-12-12T12:45:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "rules": [
+    {
+      "id": "GE-ECON-LEVEL-CAP",
+      "feature": "Cấp độ tối đa & đường cong EXP",
+      "evidence_type": "Golden Reference + LANBoom Policy",
+      "kr_expected": "Trần cấp thật của client KR 00967 là Lv. 585 ('만렙' trong nhiệm vụ AgainMaxLevelUp); bảng EXP 1..60 khớp ngưỡng gốc KR.",
+      "lanboom_state": "Trần cấp đặt đúng Lv. 585 (2.778.700 EXP; +5.000 EXP/cấp từ 61..585 là LANBoom Policy); S->C 70 +0x98 gửi u32 level & +0x9C gửi Lucci; CP416 (PR #1122) đã xác nhận thưởng PvP & lên cấp 2P.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Xác nhận hiển thị Lv. 585 ở Unlock All; kiểm tra lên cấp và EXP ở S1 thường sau 2 trận PvP.",
+      "pass_fail": "PASS nếu số EXP/cấp/Vàng khớp giữa S->C 175, Hồ sơ, Shop và SQLite."
+    },
+    {
+      "id": "GE-ECON-UNLOCK-ALL-POLICY",
+      "feature": "Chế độ Unlock All (mặc định BẬT ở O1 Phòng riêng, TẮT ở S1 BoomServer)",
+      "evidence_type": "LANBoom Policy",
+      "kr_expected": "Không có ở Nexon KR gốc — chính sách chủ dự án LANBoom.",
+      "lanboom_state": "Lv. 585, sàn 9.999.999 Vàng / 999.999 Xu không tụt về 0 khi mua, mở khóa toàn bộ 31 nhân vật + 24 Pet, KHÔNG bơm đồ rác vào túi SQLite người chơi (PR #1096), bật/tắt không làm mất tài sản thật.",
+      "status": "LANBOOM_POLICY",
+      "confidence": "A",
+      "codex_test": "Metamorphic test: bật -> tắt Unlock All kiểm tra tài sản thật bảo toàn; mua đồ ở Unlock All kiểm tra Xu không tụt về 0 ngay tại Shop.",
+      "pass_fail": "PASS nếu 0 đồ rác bơm vào túi trống và Xu giữ 999.999 ngay sau mua."
+    },
+    {
+      "id": "GE-ECON-RENTAL-EXPIRY",
+      "feature": "Thời hạn thuê vật phẩm từ fxstock",
+      "evidence_type": "Golden Reference",
+      "kr_expected": "Byte mid[5..7] LE trong fxstock là số ngày thuê (0 = vĩnh viễn; 1 ngày = Bậc ngụy trang +15; 7 ngày = bộ Đội trưởng; 7/30 ngày = Cánh Rồng đen). Đồ thuê không bán lại được; hết hạn mất hiệu lực ở túi, hồ sơ và phòng.",
+      "lanboom_state": "Đã khớp và xác minh ở CP411 (PR #1109) & PR #1113.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Mua đồ có hạn -> chỉnh hạn quá hiện tại -> xác nhận biến mất khỏi túi 224, hồ sơ peer và phòng.",
+      "pass_fail": "PASS nếu đồng nhất ranh giới hết hạn trên cả 3 bề mặt."
+    },
+    {
+      "id": "GE-ECON-BAG-LIMIT",
+      "feature": "Dung lượng túi đồ & mở rộng túi",
+      "evidence_type": "LANBoom Policy + Golden Reference",
+      "kr_expected": "Item type 13 mở rộng túi dùng SysItem +56/+68/+80 (`0x11A95F0`), counter=1 là số trang (8 ô/trang). Mã 10016 (+1), 152703 (+5), 152689 (+10).",
+      "lanboom_state": "S1 mặc định 20 trang (160 ô), trần 40 trang (320 ô), Unlock All mở trần 40 trang (CP409).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Mua 10016/152703/152689 kiểm tra tăng đúng 1/5/10 trang và không tạo rác trong túi.",
+      "pass_fail": "PASS nếu số trang tăng chính xác và kẹp đúng trần 40."
+    },
+    {
+      "id": "GE-ECON-NO-REAL-MONEY",
+      "feature": "Không nạp thẻ / Không Pay-to-Win + Web Admin 7 tab",
+      "evidence_type": "LANBoom Policy",
+      "kr_expected": "Nexon KR dùng cổng nạp Cash tiền thật.",
+      "lanboom_state": "LANBoom loại bỏ hoàn toàn nạp tiền thật; Admin tự quản lý Vàng/Xu/Vật phẩm/Voucher/Giá Shop/Flash Sale qua Web Admin 7 tab (`/admin`) hoặc lệnh `/gm`.",
+      "status": "LANBOOM_POLICY",
+      "confidence": "A",
+      "codex_test": "Kiểm tra tặng Vàng/Xu/đồ, tạo Voucher và đổi Event Coupon `527->237` trong Shop.",
+      "pass_fail": "PASS nếu số dư & vật phẩm cộng đúng 1 lần và bền sau relogin."
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schema": "lanboom.golden_evidence.shop_items.v1",
+  "generated_utc": "2026-12-12T12:35:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "raw_reference_path": "local/golden-evidence/reference-data/kr00967-shop-audit.json",
+  "summary": {
+    "total_fxstock_rows": 8165,
+    "visible_rows": 1973,
+    "hidden_0x20_rows": 6192,
+    "charte_bomb_icons_available": 594,
+    "charte_bomb_icon_max_index": 737,
+    "charte_avatar_axx_groups": 14,
+    "charte_chardeco_prefixes": {
+      "A": 455,
+      "B": 44,
+      "D": 153,
+      "E": 274,
+      "G": 587,
+      "I": 48
+    }
+  },
+  "category_audits": [
+    {
+      "id": "GE-SHOP-CAT14-BOMBS",
+      "item_type": 14,
+      "name": "Boom nước (Water Bomb skins)",
+      "visible_rows": 136,
+      "kr_rule": "CA.exe sub_1168A90(field_80) -> CharTE 'Icon/Bomb%03dIcon'. CharTE có 594 icon từ 001 đến 737.",
+      "lanboom_divergence": "f4_shop_mypage.rs:2036 lọc cứng `(1..=200)` nên loại bỏ 2 món đang bán có sẵn `Item/Bomb295` (153457, 153624) và 1 món ẩn `Item/Bomb310` (153552) dù CharTE có sẵn `Icon/Bomb295Icon` & `Icon/Bomb310Icon`; 91/136 món đang bán chỉ ghi `Item/Bomb` chung và rơi vào `1 + (item_id % 60)` (chưa có bảng ánh xạ chuẩn từ server Nexon).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Kiểm tra `153457` (초코뽀시래기 물풍선) & `153624` (개굴쟁이 물풍선) trên Shop + mua/đặt bom trong trận.",
+      "pass_fail": "FAIL nếu `field_80` không bằng 295 hoặc rơi về `item_id % 60`."
+    },
+    {
+      "id": "GE-SHOP-CAT19-AVATARS",
+      "item_type": 19,
+      "name": "Trang phục Avatar (Nón=11/41, Áo=10/21, Mặt=1/10, Phụ kiện=5/50)",
+      "visible_rows": 534,
+      "kr_rule": "CA.exe sub_1168F80 -> sub_B340B0 -> 'Icon/A%02d_%2d_%04dIcon'; 0xB34600: 11->41 (Nón), 10->21 (Áo), 1->10 (Mặt), 5->50 (Phụ kiện). Tab Shop [2,4]=Nón, [2,5]=Áo, [2,6]=Mặt, [2,7]=Phụ kiện; Tab 0 ([0,5..8]) chứa 245 món trưng bày/set/event.",
+      "lanboom_divergence": "3 sai lệch: (1) 85 món Áo hiển thị trên Tab 0/6/255 có tên KR chứa `의상`, `드레스`, `패딩`, `사또복`... bị `infer_avatar_slot_kind` xếp nhầm thành Nón (`slot=11`) vì hàm chỉ kiểm 4 từ KR (`옷`,`교복`,`면T`,`원피스`); (2) 73 món có `char_hint` là `4` (45 món), `27` (18 món), `28` (10 món) bị rơi về fallback `character=6` trong `f4_shop_mypage.rs:2064-2069`; (3) chỉ 18/405 mã duy nhất (4.4%) có trong `avatar_set_fields`, 387 mã còn lại xoay vòng 4 icon `[3,4,5,6][item_id % 4]`.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Mở Tab 0/Sự kiện/Mới trên Shop VI/KR, kiểm tra các món `35779` (배찌도깨비 가죽의상), `36059` (좀비신부드레스), `152201` (인어수 의상), `153028` (럭마 롱패딩) có hiện đúng icon Áo và mặc vào ô Áo (slot 130) thay vì ô Nón (slot 131).",
+      "pass_fail": "FAIL nếu món có tên `의상/드레스/패딩/복` trả `field_68 = 11` (Nón) hoặc mặc nhầm vào ô Nón."
+    },
+    {
+      "id": "GE-SHOP-CAT12-CHARDECO",
+      "item_type": 12,
+      "name": "Trang trí nhân vật (Cánh, Hiệu ứng, 샤샤샥 MotionBlur, Kính, Vật theo sau)",
+      "visible_rows": 229,
+      "kr_rule": "CA.exe sub_1168E40 -> CharTE 'Icon/CharDeco_%c%04dIcon'. Các tiền tố ứng với lớp riêng: `I` (8) = MotionBlur (`샤샤샥`, như `10040 Icon/CharDeco_I0003`), `E` (4) = Cánh/Lưng (`679`, `299999`), `G` (6) = Phụ kiện/Theo sau (`Item/CharDeco_G0023`), `A`/`B`/`D` = Kính/Đầu/Lớp khác.",
+      "lanboom_divergence": "223/229 món hiển thị (97.4%) rơi vào `f4_shop_mypage.rs:2095`: `letter_idx = if item_id % 2 == 0 { 6 ('G') } else { 4 ('E') }`. Toàn bộ 19 món `Item/MotionBlur` (`tab [2,9]`) không dùng lớp `I` (8), một nửa số Cánh (`tab [2,7]`, VD `702 천사날개`, `35096 상급천사 날개`) bị gán sang `G` thay vì `E`, và 24 món Kính/Đầu ở `tab [2,4]` (`150383..150385` 선글라스) bị gán bừa `E`/`G`.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Kiểm tra `10007` (샤샤샥), `702` (천사날개), `703` (악마날개), `150383` (블랙포스 선글라스) trên Shop & Trang cá nhân.",
+      "pass_fail": "FAIL nếu MotionBlur/Cánh chẵn lẻ bị nhảy sang lớp sai hoặc icon không khớp loại."
+    },
+    {
+      "id": "GE-SHOP-CAT59-PETS",
+      "item_type": 59,
+      "name": "Thú cưng (Pet, PetTable 1..94)",
+      "visible_rows": 10,
+      "kr_rule": "fx:Pet/PetTable có 94 loài (1..94). `드라고니` (Dragoni, item_id=150151, key=4100192, giá 5000 Xu) là `PetType = 4` (`GreenDragon`, `Pet/Pet_004`).",
+      "lanboom_divergence": "f4_shop_mypage.rs:2105-2119 chỉ đọc `Item/PetNN` hoặc `600001..=600094`, còn `150151` ghi `icon = Item/AvatarDeco` -> trả `pet_type = 0` (Pet lỗi không tồn tại khi mua!).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Mua `key=4100192` (`item_id=150151`, Dragoni) trên Shop S1, mở Trang cá nhân -> Pet xác nhận xuất hiện Pet 4 (GreenDragon) không crash.",
+      "pass_fail": "FAIL nếu `field_56 == 0` hoặc mua xong không hiện Pet trong danh sách Pet."
+    },
+    {
+      "id": "GE-SHOP-CAT10-SLOTDECO",
+      "item_type": 10,
+      "name": "Trang trí ô phòng / Nền / Cờ / Sàn (SlotDeco)",
+      "visible_rows": 394,
+      "kr_rule": "394 dòng hiển thị (356 item_id duy nhất) dùng `Icon/SlotDeco`, `Item/SlotDeco`, `Item/ShopDeco` trên tab `[3,2]`, `[3,3]`, `[0,7]`.",
+      "lanboom_divergence": "`cat=10` chưa có nhánh xử lý trong `infer_sysitem_fields` (`f4_shop_mypage.rs:2137` rơi vào `_ => (0, 0, 0)`), khiến toàn bộ 394 món Nền/Cờ/Sàn không có ánh xạ chỉ số sprite riêng trong `CSysItem`.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Mở tab Trang trí phòng (`[3,2]`/`[3,3]`) trong Shop, kiểm tra icon hiển thị và thử mua/đeo 1 món nền/cờ/sàn xem có hiển thị khác nhau trong phòng chờ.",
+      "pass_fail": "FAIL nếu tất cả món `cat=10` hiển thị chung 1 hộp quà hoặc đeo không đổi nền/cờ/sàn."
+    },
+    {
+      "id": "GE-SHOP-CAT16-CHARS",
+      "item_type": 16,
+      "name": "Nhân vật Bomber (Characters)",
+      "visible_rows": 37,
+      "kr_rule": "63 dòng tổng (37 hiển thị). `0..11`, `120..131` (Luxury/Super), `150..151`, `3000..3004`. Riêng `8..11` cần `field_68=char_id, field_80=3`.",
+      "lanboom_divergence": "0 lỗi fallback sai về Bazzi (0) trên cả 63 dòng trong `fxstock0..3.ini`.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Xác nhận mua nhân vật trên S1 thường mở khóa đúng nhân vật tương ứng và mở được đồ riêng nhân vật đó.",
+      "pass_fail": "PASS nếu mọi nhân vật mua được mở đúng ID."
+    },
+    {
+      "id": "GE-SHOP-CAT13-BAGS",
+      "item_type": 13,
+      "name": "Mở rộng túi đồ & Túi Lucci",
+      "visible_rows": 15,
+      "kr_rule": "Chỉ 3 mã `10016` (+1 trang), `152703` (+5 trang), `152689` (+10 trang) tăng trang túi đồ; `LucciBagX5` là túi chứa Lucci riêng không phải mở trang túi.",
+      "lanboom_divergence": "Đã khớp ở CP409 (PR #1104/#1105); trần 40 trang là LANBoom Policy.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Đã nghiệm thu CP409; giữ regression test tránh `LucciBag` bị nhầm thành tăng trang túi.",
+      "pass_fail": "PASS nếu chỉ 3 mã bag tăng số trang và không vượt trần 40."
+    }
+  ]
+}
