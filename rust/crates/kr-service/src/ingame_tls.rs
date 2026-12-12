@@ -4046,7 +4046,7 @@ async fn build_f4_inventory_224_payload(
     };
     // S→C 224 resets the bag, including when empty. Session entitlements are not ownership.
     let mut records = Vec::with_capacity(items.len());
-    for item in items {
+    for item in items.into_iter().filter(|i| i.active) {
         let sys_item_id = if let Some(item_key) = item
             .sku_id
             .strip_prefix("kr-item-")
@@ -4284,6 +4284,7 @@ pub(super) async fn persist_f4_equip_770_for_player(
                         .purchase_native_lucci_cart(
                             player_id,
                             vec![crate::accounts::NativeCartLine {
+                                rental_days: 0,
                                 item_key: chosen_key,
                                 bundle_quantity: 1,
                                 lucci_cost: 0,
@@ -4427,6 +4428,7 @@ pub(super) async fn persist_f4_equip_512_for_player(
                     .purchase_native_lucci_cart(
                         player_id,
                         vec![crate::accounts::NativeCartLine {
+                            rental_days: 0,
                             item_key: chosen_key,
                             bundle_quantity: 1,
                             lucci_cost: 0,
@@ -5543,7 +5545,8 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     serde_json::json!({"event":"native_tls_f4_shop_506_rejected","reason":"bag_limit","count":count}),
                 )));
             }
-            let bundle_qty = lookup_fxstock_meta(cat, req.item_key).map_or(1, |m| m.bundle_count);
+            let meta = lookup_fxstock_meta(cat, req.item_key);
+            let bundle_qty = meta.as_ref().map_or(1, |m| m.bundle_count);
             let idem = format!(
                 "native506-c{}-k{}-n{}-t{}",
                 owner.connection(),
@@ -5552,6 +5555,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                 unix_secs
             );
             let lines = vec![NativeCartLine {
+                rental_days: meta.as_ref().map_or(0, |m| m.rental_days),
                 item_key: req.item_key,
                 bundle_quantity: bundle_qty,
                 lucci_cost,
@@ -5766,6 +5770,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     total_lucci = total_lucci.saturating_add(lucci_cost);
                     total_cash = total_cash.saturating_add(cash_cost);
                     cart_lines.push(NativeCartLine {
+                        rental_days: meta.as_ref().map_or(0, |m| m.rental_days),
                         item_key: rec.key,
                         bundle_quantity: bundle_qty.max(req_mult),
                         lucci_cost,
@@ -5785,6 +5790,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     total_lucci = total_lucci.saturating_add(lucci_cost);
                     total_cash = total_cash.saturating_add(cash_cost);
                     cart_lines.push(NativeCartLine {
+                        rental_days: 0,
                         item_key: rec.key,
                         bundle_quantity: rec.quantity.max(1),
                         lucci_cost,
@@ -5983,6 +5989,7 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                     &recipient_utf8,
                     gift.item_key,
                     bundle_qty,
+                    meta.as_ref().map_or(0, |m| m.rental_days),
                     lucci_cost,
                     cash_cost,
                     gift.message,

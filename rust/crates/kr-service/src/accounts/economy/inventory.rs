@@ -17,7 +17,9 @@ pub(super) fn read_item(
         )
         .optional()?;
     item.map(|mut item| {
-        item.equipped_slots = equipped_slots(db, player, &item.sku_id)?;
+        if item.active {
+            item.equipped_slots = equipped_slots(db, player, &item.sku_id)?;
+        }
         Ok(item)
     })
     .transpose()
@@ -491,20 +493,28 @@ impl Store {
         items
             .into_iter()
             .map(|mut item| {
-                item.equipped_slots = equipped_slots(&self.db, player_id, &item.sku_id)?;
+                if item.active {
+                    item.equipped_slots = equipped_slots(&self.db, player_id, &item.sku_id)?;
+                }
                 Ok(item)
             })
             .collect()
     }
 
     pub fn list_equipped(&self, player_id: i64) -> Result<Vec<EquippedItem>> {
+        self.list_equipped_at(player_id, crate::accounts::utc()?)
+    }
+
+    pub fn list_equipped_at(&self, player_id: i64, now: i64) -> Result<Vec<EquippedItem>> {
         Self::player_exists(&self.db, player_id)?;
         Ok(self
             .db
             .prepare(
-                "SELECT slot,sku_id,equipped_at FROM player_equipped WHERE player_id=?1 ORDER BY slot",
+                "SELECT e.slot,e.sku_id,e.equipped_at FROM player_equipped e
+                 JOIN player_inventory i USING(player_id,sku_id)
+                 WHERE e.player_id=?1 AND (i.expires_at IS NULL OR i.expires_at>?2) ORDER BY e.slot",
             )?
-            .query_map([player_id], |r| {
+            .query_map(params![player_id,now], |r| {
                 Ok(EquippedItem {
                     slot: r.get(0)?,
                     sku_id: r.get(1)?,

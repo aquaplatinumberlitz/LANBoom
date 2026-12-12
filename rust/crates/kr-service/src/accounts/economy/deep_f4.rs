@@ -5,6 +5,7 @@ use serde_json::json;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeCartLine {
+    pub rental_days: u16,
     pub item_key: u32,
     pub bundle_quantity: u32,
     pub lucci_cost: u64,
@@ -426,6 +427,37 @@ fn read_bag_pages(db: &Connection, player: i64, now: i64) -> Result<u16> {
     Ok(pages.min(MAX_BAG_PAGES))
 }
 
+// Preserve existing non-expiring grants from older builds. Never charge for
+// a rental on top of a legacy permanent/stackable copy of the same SKU.
+fn grant_native_stock(
+    tx: &rusqlite::Transaction<'_>,
+    player: i64,
+    sku: &str,
+    quantity: u32,
+    days: u16,
+    now: i64,
+) -> Result<InventoryItem> {
+    let grant = if days == 0 {
+        ItemGrant::Stackable {
+            max_stack: u32::MAX,
+        }
+    } else {
+        if quantity != 1 {
+            return Err(Error::InvalidInput);
+        }
+        // Repurchasing after expiry must not re-equip an old outfit.
+        tx.execute(
+            "DELETE FROM player_equipped WHERE player_id=?1 AND sku_id=?2 AND EXISTS
+          (SELECT 1 FROM player_inventory WHERE player_id=?1 AND sku_id=?2 AND expires_at<=?3)",
+            params![player, sku, now],
+        )?;
+        ItemGrant::Timed {
+            duration_seconds: u64::from(days) * 86_400,
+        }
+    };
+    inventory::grant_item(tx, player, sku, grant, quantity, now)
+}
+
 fn check_bag_grant(db: &Connection, player: i64, key: u32, qty: u32, now: i64) -> Result<()> {
     let delta = bag_pages_for_key(key);
     if delta != 0
@@ -483,7 +515,7 @@ impl Store {
             let current_cash = Self::read_cash(tx, player_id)?;
 
             let line_hash = |idx: usize, line: &NativeCartLine| {
-                request_hash(&json!({
+                let mut request = json!({
                     "v": 2,
                     "op": "native_shop_cart_line",
                     "player_id": player_id,
@@ -493,7 +525,11 @@ impl Store {
                     "qty": line.bundle_quantity.max(1),
                     "lucci_cost": line.lucci_cost,
                     "cash_cost": line.cash_cost,
-                }))
+                });
+                if line.rental_days != 0 {
+                    request["rental_days"] = json!(line.rental_days);
+                }
+                request_hash(&request)
             };
             let first_key = format!("{key}:0");
             if let Some(existing) = Self::find_ledger(tx, player_id, "shop_purchase", &first_key)? {
@@ -535,19 +571,12 @@ impl Store {
             for (idx, line) in lines.iter().enumerate() {
                 let sku_id = format!("kr-item-{}", line.item_key);
                 sku(&sku_id)?;
-                let existed = inventory::read_item(tx, player_id, &sku_id, now)?.is_some();
+                let existed =
+                    inventory::read_item(tx, player_id, &sku_id, now)?.is_some_and(|i| i.active);
                 let qty = line.bundle_quantity.max(1);
                 check_bag_grant(tx, player_id, line.item_key, qty, now)?;
-                let granted = inventory::grant_item(
-                    tx,
-                    player_id,
-                    &sku_id,
-                    ItemGrant::Stackable {
-                        max_stack: u32::MAX,
-                    },
-                    qty,
-                    now,
-                )?;
+                let granted =
+                    grant_native_stock(tx, player_id, &sku_id, qty, line.rental_days, now)?;
                 let line_key = format!("{key}:{idx}");
                 let line_cost = amount(line.lucci_cost)?;
                 let hash = line_hash(idx, line);
@@ -613,6 +642,7 @@ impl Store {
         recipient_name: &str,
         item_key: u32,
         bundle_quantity: u32,
+        rental_days: u16,
         lucci_cost: u64,
         cash_cost: u64,
         memo: &[u8],
@@ -671,16 +701,7 @@ impl Store {
 
             let qty = bundle_quantity.max(1);
             check_bag_grant(tx,recipient_player_id,item_key,qty,now)?;
-            let granted = inventory::grant_item(
-                tx,
-                recipient_player_id,
-                &sku_id,
-                ItemGrant::Stackable {
-                    max_stack: u32::MAX,
-                },
-                qty,
-                now,
-            )?;
+            let granted = grant_native_stock(tx,recipient_player_id,&sku_id,qty,rental_days,now)?;
             let hash = request_hash(&json!({
                 "v": 2,
                 "op": "native_shop_gift",
@@ -1816,7 +1837,7 @@ impl Store {
             Self::active_player(tx, player_id, now)?;
             let current_qty: Option<i64> = tx
                 .query_row(
-                    "SELECT quantity FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
+                    "SELECT CASE WHEN expires_at IS NULL THEN quantity ELSE 0 END FROM player_inventory WHERE player_id=?1 AND sku_id=?2",
                     params![player_id, &sku_id],
                     |r| r.get(0),
                 )
@@ -1842,6 +1863,7 @@ impl Store {
                     )?;
                     0
                 }
+                Some(0) => return Err(Error::InsufficientQuantity),
                 _ if allow_unlock_all_once => {
                     let once_key = format!("sell-unlock-once:{item_key}");
                     if Self::find_ledger(tx, player_id, "admin_grant", &once_key)?.is_some() {
@@ -2301,6 +2323,7 @@ mod tests {
             .admin_grant_lucci(&test_admin(), id, 10_000, "seed-bag", 110)
             .unwrap();
         let line = |item_key, bundle_quantity| NativeCartLine {
+            rental_days: 0,
             item_key,
             bundle_quantity,
             lucci_cost: 100,
@@ -2327,6 +2350,73 @@ mod tests {
     }
 
     #[test]
+    fn native_rental_renews_from_expiry_and_does_not_revive_expired_slots() {
+        let _serial = TEST_SERIAL.lock().unwrap();
+        let (_temp, mut store, buyer) = fresh();
+        let peer = register_peer(&mut store, "cookieb", "CookieB");
+        let id = buyer.player_id;
+        let sku = "kr-item-1601031";
+        let slot = "kr-slot-t19-125";
+        let line = NativeCartLine {
+            item_key: 1_601_031,
+            bundle_quantity: 1,
+            rental_days: 7,
+            lucci_cost: 0,
+            cash_cost: 0,
+        };
+        let lines = std::slice::from_ref(&line);
+        store
+            .purchase_native_lucci_cart(id, lines, "first", 120)
+            .unwrap();
+        store.equip_native_item(id, sku, slot, 121).unwrap();
+        store
+            .purchase_native_lucci_cart(id, lines, "first", 122)
+            .unwrap();
+        store
+            .purchase_native_lucci_cart(id, lines, "renew", 123)
+            .unwrap();
+        let expiry = 120 + 14 * 86_400;
+        assert_eq!(store.list_equipped_at(id, expiry - 1).unwrap().len(), 1);
+        assert!(store.list_equipped_at(id, expiry).unwrap().is_empty());
+        let item = store.list_inventory(id, expiry).unwrap().remove(0);
+        assert_eq!(
+            (item.quantity, item.expires_at, item.active),
+            (1, Some(expiry), false)
+        );
+        assert!(item.equipped_slots.is_empty());
+        assert!(store.equip_native_item(id, sku, slot, expiry).is_err());
+        assert!(
+            store
+                .sell_native_lucci_item(id, line.item_key, 200, true, "sell", expiry)
+                .is_err()
+        );
+        let buy = store
+            .purchase_native_lucci_cart(id, lines, "next", expiry + 3)
+            .unwrap();
+        assert!(buy.items[0].was_new);
+        assert!(store.list_equipped_at(id, expiry + 4).unwrap().is_empty());
+        store
+            .send_native_shop_gift(
+                id,
+                "CookieB",
+                line.item_key,
+                1,
+                7,
+                0,
+                0,
+                b"",
+                "gift",
+                expiry + 5,
+            )
+            .unwrap();
+        let gift = store
+            .list_inventory(peer.player_id, expiry + 5)
+            .unwrap()
+            .remove(0);
+        assert_eq!(gift.expires_at, Some(expiry + 5 + 7 * 86_400));
+    }
+
+    #[test]
     fn wave2a_cart_gift_coupon_and_sell_back_preserve_ledger_invariants() {
         let _serial = TEST_SERIAL.lock().unwrap();
         let (temp, mut store, sender) = fresh();
@@ -2338,12 +2428,14 @@ mod tests {
         // 1. Multi-item Cart Buy (535): atomic commit + idempotent replay
         let lines = vec![
             NativeCartLine {
+                rental_days: 0,
                 item_key: 1_500_001,
                 bundle_quantity: 1,
                 lucci_cost: 5_000,
                 cash_cost: 0,
             },
             NativeCartLine {
+                rental_days: 0,
                 item_key: 1_500_002,
                 bundle_quantity: 3,
                 lucci_cost: 7_500,
@@ -2367,6 +2459,7 @@ mod tests {
             store.purchase_native_lucci_cart(
                 sender.player_id,
                 &[NativeCartLine {
+                    rental_days: 0,
                     item_key: 1_500_003,
                     bundle_quantity: 1,
                     lucci_cost: 999_999,
@@ -2385,6 +2478,7 @@ mod tests {
                 "CookieB",
                 1_500_010,
                 1,
+                0,
                 4_000,
                 0,
                 b"Qua tang ban!",

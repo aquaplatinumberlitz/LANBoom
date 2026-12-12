@@ -247,6 +247,7 @@ pub(super) enum EconomyRequest {
         recipient_name: String,
         item_key: u32,
         bundle_quantity: u32,
+        rental_days: u16,
         lucci_cost: u64,
         cash_cost: u64,
         memo: Vec<u8>,
@@ -355,7 +356,9 @@ pub(super) fn execute(
         EconomyRequest::Inventory(player) => {
             EconomyReply::Inventory(store.list_inventory(player, now)?)
         }
-        EconomyRequest::Equipped(player) => EconomyReply::Equipped(store.list_equipped(player)?),
+        EconomyRequest::Equipped(player) => {
+            EconomyReply::Equipped(store.list_equipped_at(player, now)?)
+        }
         EconomyRequest::Usable(player) => EconomyReply::Usable(store.usable_items(
             player,
             catalog,
@@ -514,6 +517,7 @@ pub(super) fn execute(
             recipient_name,
             item_key,
             bundle_quantity,
+            rental_days,
             lucci_cost,
             cash_cost,
             memo,
@@ -523,6 +527,7 @@ pub(super) fn execute(
             &recipient_name,
             item_key,
             bundle_quantity,
+            rental_days,
             lucci_cost,
             cash_cost,
             &memo,
@@ -1080,6 +1085,7 @@ impl AccountService {
         recipient_name: &str,
         item_key: u32,
         bundle_quantity: u32,
+        rental_days: u16,
         lucci_cost: u64,
         cash_cost: u64,
         memo: Vec<u8>,
@@ -1093,6 +1099,7 @@ impl AccountService {
             recipient_name: recipient_name.into(),
             item_key,
             bundle_quantity,
+            rental_days,
             lucci_cost,
             cash_cost,
             memo,
