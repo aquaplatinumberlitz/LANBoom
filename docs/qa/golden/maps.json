@@ -1,0 +1,83 @@
+{
+  "schema": "lanboom.golden_evidence.maps.v1",
+  "generated_utc": "2026-12-12T12:45:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "summary": {
+    "kr_total_maps": 1151,
+    "lanboom_full_game_maps": 373,
+    "kr_by_category": {
+      "other": 108,
+      "battle_theme": 169,
+      "mission": 122,
+      "bonus": 43,
+      "battle_variant": 144,
+      "rpg": 124,
+      "lobby": 36,
+      "monster": 368,
+      "hidden": 37
+    },
+    "lanboom_by_category": {
+      "battle_theme": 169,
+      "mission": 17,
+      "battle_variant": 144,
+      "rpg": 1,
+      "hidden": 35,
+      "monster": 6,
+      "lobby": 1
+    },
+    "f1a_terrain_parity": "214/214 (100%)",
+    "missing_hidden_catch_maps": [
+      "Hdn_Alche_Kart",
+      "Hdn_SuperFight"
+    ]
+  },
+  "oracles": [
+    {
+      "id": "GE-MAP-001",
+      "scope": "Battle PvP maps (battle_theme + battle_variant)",
+      "expected": "Đủ 169/169 battle_theme và 144/144 battle_variant = 313 map PvP chuẩn, lưới 15x13 hoặc 19x17 (F1-e), không rơi về 6 map G1.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "docs/content/census.json, tools/kr_pack_export.py"
+        }
+      ],
+      "codex_test": "Kiểm tra số map trả về khi tạo phòng S1/O1 và xác nhận chọn/chơi map ngoài 6 map G1 (CP407/PR #1100).",
+      "pass_fail": "FAIL nếu danh mục map rơi về 6 map G1 hoặc minimap lệch layout trận."
+    },
+    {
+      "id": "GE-MAP-002",
+      "scope": "Monster & Mission maps coverage gap",
+      "expected": "KR có 368 map Monster & 122 map Mission; LANBoom full-game hiện chỉ đóng gói 6/368 Monster & 17/122 Mission (và 0/43 Bonus, 1/124 RPG).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "docs/content/census.json, tools/kr_pack_export.py"
+        }
+      ],
+      "codex_test": "Đối chiếu bảng chọn map trên UI với danh sách thực tế; mọi map có trên UI phải tải đúng và không rơi về luật PvP thường sai lệch.",
+      "pass_fail": "FAIL nếu UI liệt kê map không có dữ liệu hoặc map F2/F3 rơi về luật thường."
+    },
+    {
+      "id": "GE-MAP-003",
+      "scope": "Plaza LobbySquare01",
+      "expected": "Quảng trường LobbySquare01 (y=940 trước quán CAFE & hồ câu cá Pond 1); giới hạn minimap C4-PLAZA-ASSETS đã ghi ở CP406.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "docs/content/c4-plaza-minimap-audit.md, CP406"
+        }
+      ],
+      "codex_test": "Vào Quảng trường 2P, di chuyển, chat, câu cá Pond 1 và quay về sảnh.",
+      "pass_fail": "PASS nếu di chuyển/chat/câu cá đồng bộ và không crash."
+    }
+  ]
+}

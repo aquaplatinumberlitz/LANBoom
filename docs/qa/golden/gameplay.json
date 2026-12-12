@@ -1,0 +1,53 @@
+{
+  "schema": "lanboom.golden_evidence.gameplay.v1",
+  "generated_utc": "2026-12-12T12:45:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "mechanics": [
+    {
+      "id": "GE-GP-BOMB-TIMING",
+      "feature": "Thời gian nổ bom & chốt bảng điểm",
+      "kr_expected": "Bom nổ sau 2.800–3.000 ms; phản ứng nổ dây chuyền tức thì theo tia nổ bị chặn bởi tường cứng/khối phá được; chốt bảng điểm Thắng/Thua ~2.5s.",
+      "lanboom_state": "full-game đặt fuse_ms = 2900 ms (cutoff đá/đấm 400 ms trước nổ), result settle 2500 ms (PR #1092), timeout hòa PvP 185s (PR #1090).",
+      "evidence_type": "Golden Reference",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "codex_test": "Đo thời gian đặt bom -> nổ và nổ dây chuyền trên trận thật; xác nhận hết 3 phút hòa sạch không treo ở 00:00.",
+      "pass_fail": "PASS nếu bom nổ trong khoảng 2.7–3.2s, dây chuyền kích nổ tức thì, hết giờ hòa sạch."
+    },
+    {
+      "id": "GE-GP-TRAP-NEEDLE-RESCUE",
+      "feature": "Kẹt bóng nước, Kim chích, Cứu đồng đội & Khiên",
+      "kr_expected": "Trúng tia nổ -> kẹt bóng (trapped); đồng đội chạm -> cứu sống; đối thủ chạm hoặc hết thời gian kẹt -> nổ bóng (dead); dùng Kim (Ctrl) tự thoát bóng; Khiên bảo vệ 2 lần (F1-b).",
+      "lanboom_state": "Đã cài đặt đầy đủ trong room.rs/bombs.rs/room_io.rs (CP394/PR #624/#634).",
+      "evidence_type": "Golden Reference",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Thử 2v2: kẹt bóng -> đồng đội cứu, kẹt bóng -> dùng Kim tự cứu, kẹt bóng -> đối thủ chạm hạ gục.",
+      "pass_fail": "PASS nếu cả 3 nhánh khớp trên cả hai máy."
+    },
+    {
+      "id": "GE-GP-VEHICLES-F1D",
+      "feature": "Thú cưỡi / Xe (5 xe lõi F1-d 40..44 + 22 Ship/*)",
+      "kr_expected": "Nhặt xe lên cưỡi (tăng tốc/khiên 1 đòn khi bị nổ mất xe thay vì kẹt bóng); hỗ trợ nâng cấp 53->54 (KR 1370710).",
+      "lanboom_state": "Đã cài đặt qua 127/sub16 -> 170/sub16 (CP397/PR #619/#625/#627).",
+      "evidence_type": "Golden Reference",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Nhặt xe trong trận 2P, trúng 1 tia nổ xác nhận mất xe không chết ngay.",
+      "pass_fail": "PASS nếu trúng 1 đòn chỉ rơi khỏi xe trên cả hai client."
+    },
+    {
+      "id": "GE-GP-EARLY-TEAM-SELECT",
+      "feature": "Chọn đội sớm trước khi setup phòng xong (C->S 97 sau 585)",
+      "kr_expected": "Không được gây ngắt kết nối lỗi 10; màu đội cuối người chơi chọn phải giữ nguyên sau khi setup xong.",
+      "lanboom_state": "Đã sửa và xác nhận ở CP415 (PR #1119/#1120).",
+      "evidence_type": "Golden Baseline",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "codex_test": "Giữ regression ca ROOM-TEAM-EARLY (Timing Variation 0ms/100ms sau 585).",
+      "pass_fail": "PASS nếu 0 disconnect và màu đội đồng bộ 2 máy."
+    }
+  ]
+}

@@ -1,0 +1,521 @@
+{
+  "schema": "lanboom.golden_evidence.game_modes.v1",
+  "generated_utc": "2026-12-12T12:25:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "kr_exe_sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b",
+  "lanboom_baseline_commit": "1b14be10",
+  "summary": {
+    "kr_component_factory_entries": 37,
+    "full_game_maps_shipped": 373,
+    "f2_special_probe_maps_wired": 19,
+    "critical_discrepancies_found": 6
+  },
+  "modes": [
+    {
+      "id": "GE-MODE-000",
+      "room_mode_id": 0,
+      "component": "CDefaultComponent (0x1012810)",
+      "name_ko": "일반전 (기본)",
+      "name_vi": "Đấu thường (PvP)",
+      "category": "pvp",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "Tự do (Free, 2–8 đội) hoặc Cân đội (Manner, 2v2/3v3/4v4/1v1v1). Chọn nút 0->0, 1->3, 2->5, 3->6.",
+      "round_duration_sec": 180,
+      "win_condition": "Hạ hết thành viên mọi đội đối phương trước khi hết giờ; hết giờ còn >=2 đội sống thì Hòa.",
+      "respawn": false,
+      "lanboom_status": "implemented_verified",
+      "lanboom_divergence": "Khớp luật cơ bản; thời gian nổ bom 2900ms, hòa hết giờ 185s (CP415/CP416 xanh).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x00EEF020 / docs/evidence/content/f2f3f7-mode-gametype-and-team97-re.json",
+          "sha256": "cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 일반전 (2026-12-12)"
+        }
+      ],
+      "codex_test": "Chơi 2P & 4P PvP (Manner & Free), xác nhận Thắng/Thua/Hòa, Lucci/EXP và quay về phòng.",
+      "pass_fail": "PASS nếu đủ 3 kết quả Thắng/Thua/Hòa, cộng đúng Lucci/EXP ở cả 2 máy và bắt đầu ván kế không lỗi."
+    },
+    {
+      "id": "GE-MODE-012",
+      "room_mode_id": 12,
+      "component": "CCaptainComponent (0xF05ED0)",
+      "name_ko": "대장잡기",
+      "name_vi": "Hạ đội trưởng (Captain)",
+      "category": "pvp_special",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "Chia đội (2+ đội). Mỗi đội có 1 Đội trưởng (có cờ trên đầu). Ở KR gốc Đội trưởng được chọn ngẫu nhiên ván đầu, ai hạ đội trưởng đối phương làm đội trưởng ván sau; khi đội trưởng bị hạ thì cả đội thua ngay lập tức.",
+      "round_duration_sec": 180,
+      "win_condition": "Đội trưởng đối phương bị tiêu diệt (0 HP / nổ bóng) -> thắng ngay lập tức, toàn đội đối phương xử thua.",
+      "respawn": "Thành viên thường hồi sinh/chơi tiếp cho đến khi Đội trưởng bị hạ (cần xác minh thêm trên Wine KR).",
+      "lanboom_status": "partial_divergence",
+      "lanboom_divergence": "room/f2_special.rs:827-861 luôn chọn slot nhỏ nhất mỗi đội làm Đội trưởng (không random/không chuyển sang người hạ ván trước) và hardcode CAPTAIN_INITIAL_HP=3; chưa kiểm chứng respawn thành viên thường trong trận.",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x00EEF020 (room_mode=12 CCaptainComponent), CGOCaptainBomber C->S 219"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 대장잡기: 대장이 잡히면 팀원 전체 전멸, 처치한 유저가 다음 판 대장"
+        }
+      ],
+      "codex_test": "Tạo phòng Captain (room_mode=12) 2v2, kiểm tra cờ Đội trưởng trên đầu, hạ thành viên thường (trận chưa kết thúc), hạ Đội trưởng (trận thắng ngay).",
+      "pass_fail": "PASS nếu hạ thành viên thường không kết thúc trận và hạ Đội trưởng kết thúc thắng ngay trên cả 2 máy."
+    },
+    {
+      "id": "GE-MODE-036",
+      "room_mode_id": 36,
+      "component": "CColoringComponent (0x637910, game_type=149)",
+      "name_ko": "색칠하기",
+      "name_vi": "Tô màu (Coloring)",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 4,
+      "team_rules": "2 đội (Đỏ team=0 vs Xanh team=5 qua 0x1389C80). Bấm nút chọn đội gửi C->S 97 team 0 hoặc 5.",
+      "round_duration_sec": 180,
+      "win_condition": "Hết giờ đội tô nhiều ô màu hơn thắng; bằng ô thì Hòa. Phá khối số/mũi tên tô theo hướng chỉ định; người chơi bị nổ bóng được hồi sinh chứ không kết thúc ván sớm.",
+      "respawn": true,
+      "lanboom_status": "buggy_divergence",
+      "lanboom_divergence": "3 sai lệch nghiêm trọng: (1) room_io.rs:1802 chỉ khớp đúng 1 map (213, Coloring01), bỏ sót Fm_Coloring03 (có trong FULL_GAME_MAPS) và Coloring02..05 khiến các map đó rơi về PvP thường; (2) room/f2_special.rs:645 kết thúc ván NGAY khi 1 đội bị nổ bóng (eliminated=true) thay vì cho hồi sinh; (3) room/f2_special.rs:572 tô hình dấu cộng xuyên tường quanh mọi quả bom thay vì theo khối sơn & chướng ngại, thời gian hardcode 90s và hòa điểm (red==blue) luôn xử Đội 0 thắng (line 657) + thưởng 0 EXP/0 Lucci (line 779-781).",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x637910 CColoringComponent, 0x1389C80 (game_type=149), docs/protocol/f2-core-modes-win-rules-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Tistory/Namuwiki 크레이지 아케이드 색칠하기: 물감 블록(숫자/화살표)으로 바닥 색칠, 제한 시간 내 넓게 칠한 팀 승리"
+        }
+      ],
+      "codex_test": "Chơi Coloring01 & Fm_Coloring03 2P: thử 1 người tự nổ bóng (phải hồi sinh, không kết thúc trận), phá khối sơn, kiểm đếm ô 351, hết giờ kiểm hòa/thắng và thưởng.",
+      "pass_fail": "FAIL nếu nổ bóng làm kết thúc ván sớm, nếu Fm_Coloring03 rơi về PvP thường, hoặc hòa ô vẫn xử Đỏ thắng."
+    },
+    {
+      "id": "GE-MODE-006",
+      "room_mode_id": 6,
+      "component": "CZombieComponent (0xFB0DE0)",
+      "name_ko": "좀비전",
+      "name_vi": "Chế độ Zombie",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "1+ Zombie khởi đầu (ngẫu nhiên) vs Người. Zombie chạm/lây nhiễm Người thành Zombie; Người sống sót tới hết giờ (90s — CZombieComponent init đặt timer 90000ms) hoặc tiêu diệt hết Zombie thì Người thắng; lây hết thì Zombie thắng.",
+      "round_duration_sec": 90,
+      "win_condition": "Toàn bộ Người bị lây -> Zombie thắng; hết 90s còn >=1 Người sống -> Người thắng.",
+      "respawn": "Zombie/Người chuyển trạng thái lây nhiễm qua S->C 212 & Rebirth 185.",
+      "lanboom_status": "buggy_divergence",
+      "lanboom_divergence": "3 sai lệch: (1) room_io.rs:1812 chỉ khớp duy nhất Zombie04 (Zombie01..03, 05..06 rơi về PvP thường); (2) room/f2_special.rs:290-321 bất kỳ gói C->S 182 nào (kể cả Kind2 init mà client CZombieComponent 0xFB14F0 gửi ngay đầu trận) đều insert target_slot vào infected_slots -> trong trận 2P, ngay khi Người gửi 182 init thì Zombie thắng lập tức!; (3) room/f2_special.rs:117-121 luôn chọn slot lớn nhất làm Seed Zombie thay vì ngẫu nhiên, và line 645 kết thúc trận khi chết bom thường.",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0xFB0DE0/0xFB14F0 CZombieComponent (timer=90000, C->S 182 kind=2), docs/protocol/f2-core-modes-win-rules-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 좀비전"
+        }
+      ],
+      "codex_test": "Chơi Zombie04 2P/4P: xác nhận đầu trận không bị kết thúc ngay khi client gửi 182 init, chạm lây nhiễm đổi sang Zombie, sống hết 90s Người thắng.",
+      "pass_fail": "FAIL nếu trận kết thúc ngay sau start do C->S 182 kind=2, hoặc chết bom thường làm kết thúc trận sai luật."
+    },
+    {
+      "id": "GE-MODE-047",
+      "room_mode_id": 47,
+      "component": "CGumihoComponent (0x65CE70)",
+      "name_ko": "구미호전",
+      "name_vi": "Hồ ly (Gumiho)",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "1 Hồ ly (CSeedGumihoState) vs Người (CHumanState), tương tự nhánh lây nhiễm/biến hình qua C->S 236 & S->C 357 (subtype 0–9), có thưởng Lucci GumihoLucciBonusMsg (subtype 8) và banner ResultTeamGumiho/ResultTeamHuman.",
+      "round_duration_sec": 90,
+      "win_condition": "Biến hình toàn bộ Người -> Hồ ly thắng; Người sống sót hết giờ -> Người thắng.",
+      "respawn": "Chuyển đổi trạng thái qua S->C 357.",
+      "lanboom_status": "buggy_divergence",
+      "lanboom_divergence": "room_io.rs:1803 chỉ khớp Gumiho01 (1/11 map); room/f2_special.rs:324-348 đánh dấu infected ngay với mọi C->S 236 (dễ auto-win như Zombie), không xử lý subtype 3/4/8 của 357, và poll_f2_special_timeout (line 680) rơi vào nhánh `_ => all_slots_teams[0].1` thay vì kiểm tra Người sống sót!",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x16FB9DC CGumihoComponent, 0x65CE70..0x65EFC0, docs/protocol/f2-core-modes-win-rules-re.md"
+        }
+      ],
+      "codex_test": "Chơi Gumiho01 2P: kiểm tra không auto-win đầu trận, kiểm tra biến hình & kết quả khi hết giờ.",
+      "pass_fail": "FAIL nếu auto-win ngay sau gói 236 đầu hoặc hết giờ luôn xử slot 0 thắng dù bị biến hình."
+    },
+    {
+      "id": "GE-MODE-001",
+      "room_mode_id": 1,
+      "component": "CKartComponent (0xF09C70) + CGOTileLap (0xEB48E0)",
+      "name_ko": "카트 모드 (카트 맵)",
+      "name_vi": "Đua Kart / Xe tăng Kart",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "Người chơi lái Kart/Xe trên map Kart01..08; có ô đích/vòng đua CGOTileLap hoặc đấu xe đặc biệt.",
+      "round_duration_sec": 180,
+      "win_condition": "Hoàn thành số vòng đua qua CGOTileLap trước hoặc hạ đối thủ theo từng map Kart (chưa chốt wire checkpoint 100%).",
+      "respawn": "unknown",
+      "lanboom_status": "wrong_mode_wired",
+      "lanboom_divergence": "SAI LUẬT HOÀN TOÀN: room/f2_special.rs:164,216,389,666 ghép Kart chung với CapongCommand231 / CapongSync353 (tính điểm ghi bàn Pong x<=48 / x>=552 tới 3 điểm)! CKartComponent không hề dùng giao thức Pong 231/353.",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0xF0AA50 CKartComponent, 0xEB48E0 CGOTileLap, docs/protocol/f2-bula-kart-baseball-win-rules-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 카트 맵"
+        }
+      ],
+      "codex_test": "Vào map Kart thật trên Wine 2P, quan sát thực tế gói client gửi khi chạy qua ô Lap/đích và khi bắn nhau.",
+      "pass_fail": "FAIL nếu server gửi CapongSync353 hoặc dùng luật ghi bàn Pong thay cho luật Kart."
+    },
+    {
+      "id": "GE-MODE-BASEBALL",
+      "room_mode_id": null,
+      "component": "Baseball map script (Baseball01..10, Game/BaseballTip)",
+      "name_ko": "프로야구 (야구 맵)",
+      "name_vi": "Bóng chày (Baseball)",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "2 đội trên map Baseball01..10 (script map).",
+      "round_duration_sec": 180,
+      "win_condition": "Ghi điểm bóng chày / căn cứ theo map script Baseball (wire cụ thể đang UNKNOWN cần capture Wine).",
+      "respawn": "unknown",
+      "lanboom_status": "wrong_mode_wired",
+      "lanboom_divergence": "SAI LUẬT HOÀN TOÀN: room_io.rs:1797 chỉ khớp Baseball03 (1/10 map) và room/f2_special.rs:164,216,389 ghép Baseball vào CapongCommand231 / CapongSync353 (luật Pong x<=48/x>=552 tới 3 điểm).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "docs/protocol/f2-bula-kart-baseball-win-rules-re.md, room/f2_special.rs:164,216,389"
+        }
+      ],
+      "codex_test": "Vào Baseball03 trên Wine 2P, capture opcode thực tế khi tương tác bóng/gậy và chốt điểm.",
+      "pass_fail": "FAIL nếu server ép dùng CapongSync353 hoặc fallback về PvP thường."
+    },
+    {
+      "id": "GE-MODE-038",
+      "room_mode_id": 38,
+      "component": "CPongComponent (0x6A3670)",
+      "name_ko": "크아퐁",
+      "name_vi": "Boom Pong (CAPong)",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 4,
+      "team_rules": "2 đội (2v2 hoặc 1v1). Đẩy bóng vàng giữa sân vào khung thành đối phương (đỏ/xanh); khung thành ngôi sao thưởng +3 điểm.",
+      "round_duration_sec": 90,
+      "win_condition": "Đội ghi nhiều điểm hơn khi hết giờ hoặc chạm mốc thắng; có cơ chế goal thường (+1) và goal sao (+3).",
+      "respawn": true,
+      "lanboom_status": "partial_divergence",
+      "lanboom_divergence": "room_io.rs:1800 chỉ khớp CAPong01 (bỏ sót 5 map CaJJ_CAPong01..05 và 3 map Fm_CAPong01..03 đang có sẵn trong FULL_GAME_MAPS!); room/f2_special.rs:406-455 chỉ cộng +1 theo ngưỡng x<=48/x>=552 và dừng ở CAPONG_TARGET_SCORE=3 (chưa xử lý sao +3 điểm, hòa điểm vẫn xử Đội 0 thắng tại line 667).",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x6A3670 CPongComponent, docs/protocol/f2-bula-kart-baseball-win-rules-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 크아퐁 (별 골대 3점)"
+        }
+      ],
+      "codex_test": "Chơi CAPong01 và Fm_CAPong01 2P: đẩy bóng ghi bàn, kiểm tra bảng tỷ số 353, hòa điểm và kết thúc trận.",
+      "pass_fail": "FAIL nếu Fm_CAPong01/CaJJ_CAPong01 rơi về PvP thường hoặc hòa tỷ số vẫn xử Đỏ thắng."
+    },
+    {
+      "id": "GE-MODE-002",
+      "room_mode_id": 2,
+      "component": "CBulaComponent (0xEFB280) + CGOBula (0xF00FC0)",
+      "name_ko": "불라 (영혼 쟁탈)",
+      "name_vi": "Bula (Tranh linh hồn)",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "2–4 đội trên map Bula00..16, ExBula01..02.",
+      "round_duration_sec": 180,
+      "win_condition": "Thu thập / giữ Bula (linh hồn) đạt mục tiêu hoặc nhiều điểm hơn khi hết giờ.",
+      "respawn": "unknown",
+      "lanboom_status": "partial_divergence",
+      "lanboom_divergence": "room_io.rs:1798 chỉ khớp Bula00 (bỏ sót ExBula01, ExBula02 có trong FULL_GAME_MAPS và Bula01..16); room/f2_special.rs:462-478 cộng điểm trên mọi CatchTick159 và hòa điểm xử Đội 0 thắng.",
+      "status": "CANDIDATE",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0xEFDD30 CBulaComponent, docs/protocol/f2-bula-kart-baseball-win-rules-re.md"
+        }
+      ],
+      "codex_test": "Chơi Bula00 và ExBula01 2P: kiểm tra capture Bula, điểm 208 và kết thúc trận.",
+      "pass_fail": "FAIL nếu ExBula01 rơi về PvP thường hoặc điểm không khớp hành động."
+    },
+    {
+      "id": "GE-MODE-004-048",
+      "room_mode_id": 4,
+      "component": "CRabbitCatchComponent (0xF5F730, mode 4) & CHamsterFarmComponent (0x6619D0, mode 48)",
+      "name_ko": "바니팜 / 햄스터팜",
+      "name_vi": "Bắt Thỏ (Rabbit) / Nông trại Hamster",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "Đội hoặc cá nhân trên map Rabbit01..06 / Hamster01..08. Timer init 90000ms (90s).",
+      "round_duration_sec": 90,
+      "win_condition": "Đạt 20 điểm trước ('20점을 올려라!' ghi trực tiếp trên sprite DlgMissionHamsterCatch & DlgMissionRabbitCatch của KR 00967) hoặc điểm cao hơn khi hết 90s.",
+      "respawn": true,
+      "lanboom_status": "unimplemented_scoring",
+      "lanboom_divergence": "room/f2_special.rs:480-498 KHÔNG đếm điểm bắt thỏ/hamster và KHÔNG có ngưỡng 20 điểm! Chỉ echo ComponentEvent186 {1, slot, 1}, rồi hết 90s luôn xử `all_slots_teams[0].1` (slot 0) thắng tại line 680! Ngoài ra chỉ khớp Rabbit01 & Hamster01.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "fx/Dialog/DlgMissionHamsterCatch & DlgMissionRabbitCatch ('20점을 올려라!'), CA.exe@0x6617B0 (timer=90000), docs/protocol/f2-core-modes-win-rules-re.md"
+        }
+      ],
+      "codex_test": "Chơi Rabbit01 / Hamster01 2P: để Người chơi 2 (slot 1) bắt nhiều hơn Người chơi 1 (slot 0), kiểm tra HUD đếm điểm và bên thắng.",
+      "pass_fail": "FAIL nếu slot 0 vẫn thắng dù slot 1 ghi nhiều điểm hơn, hoặc đạt 20 điểm không kết thúc trận."
+    },
+    {
+      "id": "GE-MODE-005-043",
+      "room_mode_id": 5,
+      "component": "CWriggleComponent (0xFA4FC0, mode 5) & CIamWriggleComponent (0x16FD7D4, mode 43)",
+      "name_ko": "꼬물이전",
+      "name_vi": "Săn Sâu (Wriggle)",
+      "category": "pvp_mission",
+      "players_min": 2,
+      "players_max": 4,
+      "team_rules": "2–4 người. Sâu (Wriggle) sinh liên tục quanh map; giai đoạn cuối sinh dày đặc. Timer 150000ms (150s theo 0x67B9C0).",
+      "round_duration_sec": 150,
+      "win_condition": "Hạ nhiều Sâu hơn khi hết 150s thì thắng.",
+      "respawn": true,
+      "lanboom_status": "unimplemented_scoring",
+      "lanboom_divergence": "room_io.rs:1811 chỉ khớp Wriggle01 (bỏ sót 14 map CaJJ_Wriggle01..07, Fm_Wriggle02/04, RetroWriggleN01..05 đang có sẵn trong FULL_GAME_MAPS!); room/f2_special.rs không đếm số Sâu hạ được, timer bị ép 90s thay vì 150s, không xử lý C->S 262 / S->C 93, và hết giờ luôn xử slot 0 thắng!",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x67B9C0 (timer=150000, C->S 262, S->C 93), docs/protocol/f2-core-modes-win-rules-re.md"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 꼬물이전"
+        }
+      ],
+      "codex_test": "Chơi Wriggle01 & CaJJ_Wriggle01 2P: kiểm tra Sâu xuất hiện, đếm điểm hạ Sâu, thời lượng 150s và người nhiều điểm hơn thắng.",
+      "pass_fail": "FAIL nếu CaJJ_Wriggle01 rơi về PvP thường, hoặc hết giờ luôn xử slot 0 thắng bất kể điểm."
+    },
+    {
+      "id": "GE-MODE-014",
+      "room_mode_id": 14,
+      "component": "CStageClearComponent (0xF1AD20)",
+      "name_ko": "몬스터모드 (시즌1 협동)",
+      "name_vi": "Săn Quái / Hợp Sức (Monster Stage Clear)",
+      "category": "pve_coop",
+      "players_min": 1,
+      "players_max": 4,
+      "team_rules": "1–4 người chơi chung 1 đội (Co-op) chống quái AI và Boss qua nhiều màn (Stage 1 -> ... -> Boss Stage) thuộc 6 chủ đề: Văn phòng/Bạch tuộc (Monster), Golem (MonGolem), Rùa (MonTurtle), Hải cẩu (MonSeal), Chim cánh cụt (MonPen), Robot (MonRobot) + Tuyết (MonSnowBear).",
+      "round_duration_sec": "Theo TotalTime từng stage trong XML map (thường 120–180s/màn)",
+      "win_condition": "Hạ hết quái mỗi màn để chuyển màn kế tiếp qua S->C 600/196, hạ Boss màn cuối -> Clear (Thắng). Toàn đội chết hết không hồi sinh -> Thua.",
+      "respawn": "Có thể cứu đồng đội bị nhốt bóng hoặc dùng Xu hồi sinh / Angel Coin (KR).",
+      "lanboom_status": "severely_incomplete",
+      "lanboom_divergence": "SAI LỆCH RẤT LỚN (P0/P1): (1) FULL_GAME_MAPS chỉ đóng gói 6 map lẻ (MonGolem01, MonPen01, MonSeal01, MonSnowBear07, MonTurtle01, MonWarsBBR) trong tổng số 368 map Monster KR — thiếu toàn bộ chuỗi chuyển màn (Stage 2..Boss), thiếu hoàn toàn chủ đề Robot, Bạch tuộc và Season 2 (MonS2Fire/MonS2Sand); (2) full-game KHÔNG hề bật `stage_clear_maps`, nên không có chuyển màn liên hoàn; (3) room_io.rs:843-863 chỉ spawn ĐÚNG 1 con quái tại (4,4) (và 4/6 map không phải MonGolem01/MonWarsBBR chỉ spawn 1 con BasicMon mặc định selector=4, key=201, boss_hp=None thay vì quái/boss thật từ FxMap!).",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0xF1AD20 CStageClearComponent, FxMap Monster XML (368 maps), room_io.rs:833-899, kr_pack_export.py"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 (6 themes + Season 2)"
+        }
+      ],
+      "codex_test": "Vào MonGolem01, MonSeal01, MonTurtle01, MonPen01 trên S1 1P & 2P: kiểm tra số lượng/loại quái thực tế, sát thương hai chiều, HP Boss, chuyển màn và đồng bộ 2P.",
+      "pass_fail": "FAIL nếu các map MonSeal01/MonTurtle01/MonPen01 chỉ spawn 1 con BasicMon sai loại ở (4,4) hoặc không có boss/chuyển màn."
+    },
+    {
+      "id": "GE-MODE-022",
+      "room_mode_id": 22,
+      "component": "CMonSeason2Component (0x10087B0, game_type=113/115)",
+      "name_ko": "몬스터모드 시즌2 (불의 제왕 / 샌드킹)",
+      "name_vi": "Monster Mùa 2 (Vua Lửa / Vua Cát)",
+      "category": "pve_coop",
+      "players_min": 1,
+      "players_max": 4,
+      "team_rules": "1–4 người Co-op bắn súng nước / dùng mạng sống (Life) đấu Boss MonS2Fire (15 map) và MonS2Sand (11 map gồm 6 Boss).",
+      "round_duration_sec": "Theo TotalTime từng map MonS2*",
+      "win_condition": "Hạ Boss Mùa 2 qua các pha trước khi hết mạng/hết giờ.",
+      "respawn": "Hệ thống mạng sống (Life).",
+      "lanboom_status": "repurposed_not_shipped",
+      "lanboom_divergence": "26 map MonS2Fire/MonS2Sand KHÔNG có trong FULL_GAME_MAPS; đồng thời room_io.rs:1750 đang mượn wire room_mode=22 để giả lập chế độ Luyện tập 1P (Solo Practice) trên map PvP thường!",
+      "status": "CONFIRMED",
+      "confidence": "A+D",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x10087B0 CMonSeason2Component, docs/content/f3-pve-catalog.md (MonS2Fire 15, MonS2Sand 11), room_io.rs:1750"
+        },
+        {
+          "tier": "D",
+          "ref": "Namuwiki 크레이지 아케이드 몬스터모드 시즌2"
+        }
+      ],
+      "codex_test": "Kiểm tra phân biệt giữa Luyện tập 1P (wire 22 trên map thường — LANBoom Policy) và thiếu hỗ trợ Monster Season 2 (MonS2Fire/MonS2Sand).",
+      "pass_fail": "Ghi rõ Monster Season 2 là chưa hỗ trợ (không báo nhầm là đã đạt)."
+    },
+    {
+      "id": "GE-MODE-028-031",
+      "room_mode_id": 28,
+      "component": "HiddenCatch (room_mode 28/29/31, channel_kind=0xC8)",
+      "name_ko": "히든 캐치",
+      "name_vi": "Soi ảnh / Tìm điểm khác biệt (Hidden Catch)",
+      "category": "pve_puzzle",
+      "players_min": 1,
+      "players_max": 8,
+      "team_rules": "Kênh riêng Hidden Catch (0xC8); tìm các điểm khác biệt trên ảnh qua các vòng trước khi hết giờ.",
+      "round_duration_sec": "Theo vòng ảnh",
+      "win_condition": "Tìm đủ điểm khác biệt nhanh hơn / ghi điểm cao nhất qua các vòng.",
+      "respawn": false,
+      "lanboom_status": "implemented_check_details",
+      "lanboom_divergence": "Đã cài `hidden_catch.rs` với 37 map `Hdn_*`/`Hidden*` trong `FULL_GAME_MAPS`; cần Codex xác minh đúng tọa độ điểm khác biệt thật trên ảnh KR so với server sinh ra.",
+      "status": "CANDIDATE",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/hidden_catch.rs, docs/content/f3-pve-catalog.md (37 Hidden Catch maps)"
+        }
+      ],
+      "codex_test": "Chuyển sang kênh Soi 1, vào trận Hidden Catch 1P & 2P, click điểm khác biệt đúng/sai, qua vòng và kết thúc.",
+      "pass_fail": "PASS nếu click đúng vị trí khác biệt thật tăng điểm, click sai bị phạt/không cộng, kết thúc và thưởng sạch."
+    },
+    {
+      "id": "GE-MODE-016-033",
+      "room_mode_id": 16,
+      "component": "CAIBattleComponent (room_mode 16/32) & AIBattleSeason2 (mode 33)",
+      "name_ko": "AI 배틀 / 협공배틀",
+      "name_vi": "Đấu với máy (AI Battle / Hợp sức)",
+      "category": "pve_coop",
+      "players_min": 1,
+      "players_max": 4,
+      "team_rules": "Người chơi đấu đội Bot AI máy tính trên 4 map Fm_AIBtl* (Fm_AIBtlDesert05, Forest24, Patrit14, Tomb22).",
+      "round_duration_sec": 180,
+      "win_condition": "Hạ hết đội AI đối phương.",
+      "respawn": false,
+      "lanboom_status": "reprojected_to_monster",
+      "lanboom_divergence": "room_io.rs:1751 đang chiếu ngược room_mode 16 -> 14 (Monster Co-op) khi chọn map! Và trên Fm_AIBtl*, room_io.rs:852,860 chỉ spawn 1 BasicMon HP=2 ở (4,4) thay vì đội AI Bomber đối thủ.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x00EEF020 (mode 16/32 CAIBattleComponent), room_io.rs:852,860,1751"
+        }
+      ],
+      "codex_test": "Tạo phòng nút HỢP SỨC (mode 16) và AI Battle Season 2 (mode 33), kiểm tra xem đối thủ là đội AI Bomber hay bị biến thành 1 con BasicMon.",
+      "pass_fail": "Ghi nhận sai lệch nếu Fm_AIBtl* chỉ spawn 1 quái BasicMon thay vì đội AI Bomber."
+    },
+    {
+      "id": "GE-MODE-018-021",
+      "room_mode_id": 18,
+      "component": "CGOSuperFighterFantastic (mode 18/21, game_type=109)",
+      "name_ko": "슈퍼파이터",
+      "name_vi": "Siêu đấu sĩ (Super Fighter)",
+      "category": "pvp_special",
+      "players_min": 2,
+      "players_max": 8,
+      "team_rules": "Đấu nhiều hiệp (round) có thanh máu HP / điểm hiệp qua gói 256 / 659 (payload 21100/21200/21400/21500).",
+      "round_duration_sec": 180,
+      "win_condition": "Thắng đủ số hiệp hoặc hạ hết HP đối phương.",
+      "respawn": "Theo từng hiệp.",
+      "lanboom_status": "stub_only",
+      "lanboom_divergence": "room/f2_special.rs:531-541 chỉ nhận SuperFighterReport256 rồi trả cố định `Command2 { entity: 2 }`, KHÔNG theo dõi HP/hiệp/điểm và hết 90s luôn xử slot 0 thắng!",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x177B56C CSuperFighterComponent (659: 21100/21200/21400/21500), room/f2_special.rs:531-541"
+        }
+      ],
+      "codex_test": "Vào SuperFighter16 2P: kiểm tra thanh HP, đổi hiệp, và kết quả thắng/thua.",
+      "pass_fail": "FAIL nếu không trừ HP/không chuyển hiệp hoặc hết giờ luôn xử slot 0 thắng."
+    },
+    {
+      "id": "GE-MODE-049",
+      "room_mode_id": 49,
+      "component": "CCustomMapComponent (0x646BC0, game_type=178)",
+      "name_ko": "크아 공작소 (커스텀 맵)",
+      "name_vi": "Map Sáng Tạo (Custom Map)",
+      "category": "pvp_ugc",
+      "players_min": 1,
+      "players_max": 8,
+      "team_rules": "Tạo/upload map qua Xưởng vẽ Stage 23 (CEF + buf32), chọn map qua nút Map Sáng Tạo trong phòng và đấu PvP 2P–8P.",
+      "round_duration_sec": 180,
+      "win_condition": "Theo luật đấu thường trên bản đồ tự vẽ.",
+      "respawn": false,
+      "lanboom_status": "implemented_verified",
+      "lanboom_divergence": "Đã cài đặt đầy đủ (Stage 23, buf32, room_io.rs:1749 chiếu mode 15 có custom_map_spawns -> 0 để mở chọn đội 2P–8P).",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x646BC0 CCustomMapComponent, docs/content/f7-custom-map-spec.md"
+        }
+      ],
+      "codex_test": "Vẽ + lưu + upload map mới ở Stage 23, mở phòng chọn map đó và đấu trọn ván 2P.",
+      "pass_fail": "PASS nếu cả 2 máy hiển thị đúng bố cục gạch tự vẽ và kết thúc trận sạch."
+    },
+    {
+      "id": "GE-MODE-MISSING-KR",
+      "room_mode_id": null,
+      "component": "Multiple KR components in 0x00EEF020 (7 GoldFlag, 10 Survival, 11 Hedgehog, 13 Timebomb, 17 RPG, 23 ConfusedFight, 27 IamBoss, 34 Larva, 37 BigBattle, 42 EscapeMaze)",
+      "name_ko": "미구현/차단 KR 모드군 (RPG, 대난투, 시한폭탄, 고슴도치, 황금깃발, 부활대전, 라바, 미로탈출)",
+      "name_vi": "Nhóm mode KR chưa triển khai live authority",
+      "category": "unimplemented_or_legacy",
+      "players_min": 1,
+      "players_max": 12,
+      "team_rules": "Có mặt trong CA.exe 0x00EEF020 nhưng chưa có server live authority trong LANBoom.",
+      "round_duration_sec": null,
+      "win_condition": "Riêng từng mode (chưa triển khai).",
+      "respawn": "Tùy mode",
+      "lanboom_status": "not_implemented",
+      "lanboom_divergence": "Các mode RPG (71 map), ConfusedFight 12P (3 map), BigBattle (6 map), Timebomb, Hedgehog, GoldFlag, Survival, Larva, EscapeMaze chưa có trong FULL_GAME_MAPS hoặc chỉ có metadata `rules.json` chưa nối live.",
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "CA.exe@0x00EEF020, docs/content/f2-extended-modes-matrix.md, docs/content/f3-pve-catalog.md"
+        }
+      ],
+      "codex_test": "Xác nhận danh sách mode công khai của LANBoom không quảng cáo sai các mode chưa nối live; nếu UI client cho chọn thì phải báo rõ hoặc không crash.",
+      "pass_fail": "PASS nếu không có mode chưa hỗ trợ nào giả dạng chạy bằng luật PvP thường mà không cảnh báo."
+    }
+  ]
+}

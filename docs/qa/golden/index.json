@@ -1,0 +1,82 @@
+{
+  "schema": "lanboom.golden_evidence.index.v1",
+  "generated_utc": "2026-12-12T12:48:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "codex_inbox_local": "local/golden-evidence/CODEX-INBOX.md",
+  "research_state_local": "local/golden-evidence/RESEARCH-STATE.md",
+  "total_discrepancies_filed": 16,
+  "files": [
+    {
+      "file": "game-modes.json",
+      "priority": "P0-A",
+      "description": "Tất cả chế độ chơi KR 00967 vs LANBoom (18 nhóm mode)",
+      "bytes": 30979,
+      "sha256": "909a555994b3fcde03c21ed111698ab77cbcec35ca3c6737054eda4e4e814219"
+    },
+    {
+      "file": "monsters.json",
+      "priority": "P0-B",
+      "description": "368 map Monster, 30 loại quái & đối chiếu 6 map shipped",
+      "bytes": 9741,
+      "sha256": "058b5f1a5ff8b31fadd9de42d404414072ab380cda68e7065d0e6a2d8c127a29"
+    },
+    {
+      "file": "bosses.json",
+      "priority": "P0-B",
+      "description": "106 định nghĩa Boss thật (HPMax/HPAnger/playTime) trên 35 họ",
+      "bytes": 49683,
+      "sha256": "623ecea4e310eb10c1da47b3794aef4a171aec2615c5678e81210386e616b90e"
+    },
+    {
+      "file": "shop-items.json",
+      "priority": "P0-C",
+      "description": "Kiểm toán tự động 8.165 dòng fxstock0..3.ini vs CharTE/EmoTE",
+      "bytes": 7818,
+      "sha256": "cfe6c8fb872abc15351c2e00b13cac55d84b813b72a76bdc2a3799e5ef2c6827"
+    },
+    {
+      "file": "characters.json",
+      "priority": "P0-D",
+      "description": "Đủ 67 dòng Attr/BomberAttr (31 playable + 36 Class-C)",
+      "bytes": 33130,
+      "sha256": "1bfedbf279e199722e24cd1cbdb544fe3957ad4a0a893399dea1e368dc4c448c"
+    },
+    {
+      "file": "equipment.json",
+      "priority": "P0-D",
+      "description": "Các lớp trang bị, ô 512, projection peer & hạn thuê",
+      "bytes": 5308,
+      "sha256": "ef93ec8f9ebfe6e61e041c97bd7e76c0c141f12bf640ff643bc5ce7098c12bf5"
+    },
+    {
+      "file": "maps.json",
+      "priority": "P1",
+      "description": "1.151 map KR 00967 vs 373 FULL_GAME_MAPS",
+      "bytes": 2917,
+      "sha256": "340e725e2e5c91364783041160e506436cbc070aef69a25f92861d0ce3e9f989"
+    },
+    {
+      "file": "gameplay.json",
+      "priority": "P1",
+      "description": "Bom 2900ms, kim/khiên/xe F1-d, chọn đội sớm",
+      "bytes": 3243,
+      "sha256": "0812dc74b0c2d6c94e62d0e95670cb01a42a73ef0497c152572ad7caaf88ce51"
+    },
+    {
+      "file": "economy.json",
+      "priority": "P1",
+      "description": "Lv. 585, Unlock All policy, túi đồ 20->40 trang, thuê/mua",
+      "bytes": 4283,
+      "sha256": "eb701a6e32dc61d7f8ea5e1d03bfb4343220f4e85fbdecbac891855b5c3ce4e1"
+    },
+    {
+      "file": "ui.json",
+      "priority": "P2",
+      "description": "UI L10n, ẩn tính năng Nexon cũ, scaling 2K, tray/launcher",
+      "bytes": 3679,
+      "sha256": "06eba4b0546178dd0f0ac7e38573bbfb1638e722c35372001e4ac2e56403b2ff"
+    }
+  ]
+}

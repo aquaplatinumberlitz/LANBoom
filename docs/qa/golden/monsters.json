@@ -1,0 +1,299 @@
+{
+  "schema": "lanboom.golden_evidence.monsters.v1",
+  "generated_utc": "2026-12-12T12:28:00Z",
+  "owner": "agy",
+  "kr_build": "KR 00967",
+  "lanboom_baseline_commit": "1b14be10",
+  "raw_reference_path": "local/golden-evidence/reference-data/kr00967-monsters-bosses-extracted.json",
+  "summary": {
+    "kr_total_monster_maps": 368,
+    "kr_distinct_monster_types": 30,
+    "lanboom_full_game_monster_maps": 6,
+    "stage_clear_chains_enabled_in_full_game": false
+  },
+  "kr_type_selector_table_4355D0": {
+    "bossMon1": 3,
+    "basicmon": 4,
+    "bossgolem": 24,
+    "minigolem": 26,
+    "aibasicmon": 29,
+    "aizzolman": 30,
+    "zzolman": 33,
+    "mon2ndfiremon": 40,
+    "mon2ndsandking": 43
+  },
+  "kr_monster_type_counts": {
+    "basicMon": 1848,
+    "StarFishMon": 629,
+    "pebblesnow": 469,
+    "iceMon": 434,
+    "SmallRobot": 299,
+    "PebbleGolem": 218,
+    "PudadakMon": 215,
+    "pebblesnow1": 175,
+    "BasicMon": 170,
+    "minigolem": 140,
+    "Mon2ndKuo": 127,
+    "BossTurtle": 94,
+    "bombmissile": 91,
+    "eggMon": 73,
+    "Mon2ndSFlower": 68,
+    "Mon2ndRKuo": 61,
+    "bossMon1": 60,
+    "Mon2ndRiguner": 49,
+    "bossRobot": 38,
+    "Mon2ndMKuo": 38,
+    "BossMon2": 26,
+    "bossgolem2": 16,
+    "snowbear": 14,
+    "bombmissile2": 8,
+    "Mon2ndFireMon": 8,
+    "Mon2ndSandKing": 6,
+    "basicmon": 6,
+    "bossgolem": 4,
+    "Mon2ndMonkey": 2,
+    "Mon2ndSancho": 1
+  },
+  "shipped_monster_maps_audit": [
+    {
+      "id": "GE-MON-MAP-MONGOLEM01",
+      "map": "MonGolem01",
+      "kr_play_time_ms": 120000,
+      "kr_total_objects": 22,
+      "kr_start_objects": 22,
+      "kr_boss_count": 0,
+      "kr_object_summary": {
+        "minigolem(cls=1,boss=False,hp=1,noEnd=True)": 1,
+        "minigolem(cls=2,boss=False,hp=1,noEnd=True)": 1,
+        "minigolem(cls=3,boss=False,hp=1,noEnd=True)": 1,
+        "minigolem(cls=4,boss=False,hp=1,noEnd=True)": 1,
+        "basicMon(cls=101,boss=False,hp=1,noEnd=False)": 5,
+        "basicMon(cls=102,boss=False,hp=1,noEnd=False)": 7,
+        "basicMon(cls=103,boss=False,hp=1,noEnd=False)": 6
+      },
+      "lanboom_current_spawn": {
+        "selector": 26,
+        "def_key": 1,
+        "pos": "4,4",
+        "count": 1,
+        "boss_hp": 2
+      },
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonGolem01 XML (<StageClearScript>/<InitInfo>)"
+        },
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/room_io.rs:833-899,6256-6286"
+        }
+      ]
+    },
+    {
+      "id": "GE-MON-MAP-MONSEAL01",
+      "map": "MonSeal01",
+      "kr_play_time_ms": null,
+      "kr_total_objects": 8,
+      "kr_start_objects": 8,
+      "kr_boss_count": 0,
+      "kr_object_summary": {
+        "PudadakMon(cls=101,boss=False,hp=1,noEnd=False)": 1,
+        "PudadakMon(cls=102,boss=False,hp=1,noEnd=False)": 1,
+        "BasicMon(cls=201,boss=False,hp=1,noEnd=False)": 1,
+        "BasicMon(cls=202,boss=False,hp=1,noEnd=False)": 1,
+        "BasicMon(cls=203,boss=False,hp=1,noEnd=False)": 1,
+        "BasicMon(cls=204,boss=False,hp=1,noEnd=False)": 1,
+        "BasicMon(cls=205,boss=False,hp=1,noEnd=False)": 1,
+        "BasicMon(cls=206,boss=False,hp=1,noEnd=False)": 1
+      },
+      "lanboom_current_spawn": {
+        "selector": 4,
+        "def_key": 201,
+        "pos": "4,4",
+        "count": 1,
+        "boss_hp": null
+      },
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonSeal01 XML (<StageClearScript>/<InitInfo>)"
+        },
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/room_io.rs:833-899,6256-6286"
+        }
+      ]
+    },
+    {
+      "id": "GE-MON-MAP-MONTURTLE01",
+      "map": "MonTurtle01",
+      "kr_play_time_ms": null,
+      "kr_total_objects": 32,
+      "kr_start_objects": 28,
+      "kr_boss_count": 0,
+      "kr_object_summary": {
+        "StarFishMon(cls=1,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=2,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=3,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=4,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=11,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=12,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=13,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=14,boss=False,hp=1,noEnd=True)": 1,
+        "StarFishMon(cls=1001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=1002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=1003,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=2001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=2002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=3001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=3002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=3003,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=4001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=4002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=5001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=5002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=5003,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=6001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=6002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=7001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=7002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=7003,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=8001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=8002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=8003,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=9001,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=9002,boss=False,hp=1,noEnd=False)": 1,
+        "StarFishMon(cls=9003,boss=False,hp=1,noEnd=False)": 1
+      },
+      "lanboom_current_spawn": {
+        "selector": 4,
+        "def_key": 201,
+        "pos": "4,4",
+        "count": 1,
+        "boss_hp": null
+      },
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonTurtle01 XML (<StageClearScript>/<InitInfo>)"
+        },
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/room_io.rs:833-899,6256-6286"
+        }
+      ]
+    },
+    {
+      "id": "GE-MON-MAP-MONPEN01",
+      "map": "MonPen01",
+      "kr_play_time_ms": null,
+      "kr_total_objects": 10,
+      "kr_start_objects": 10,
+      "kr_boss_count": 0,
+      "kr_object_summary": {
+        "basicMon(cls=-1,boss=False,hp=1,noEnd=False)": 6,
+        "iceMon(cls=-1,boss=False,hp=1,noEnd=False)": 4
+      },
+      "lanboom_current_spawn": {
+        "selector": 4,
+        "def_key": 201,
+        "pos": "4,4",
+        "count": 1,
+        "boss_hp": null
+      },
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonPen01 XML (<StageClearScript>/<InitInfo>)"
+        },
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/room_io.rs:833-899,6256-6286"
+        }
+      ]
+    },
+    {
+      "id": "GE-MON-MAP-MONSNOWBEAR07",
+      "map": "MonSnowBear07",
+      "kr_play_time_ms": 180000,
+      "kr_total_objects": 27,
+      "kr_start_objects": 21,
+      "kr_boss_count": 0,
+      "kr_object_summary": {
+        "pebblesnow(cls=101,boss=False,hp=3,noEnd=False)": 5,
+        "basicMon(cls=1,boss=True,hp=1,noEnd=True)": 1,
+        "pebblesnow(cls=102,boss=False,hp=3,noEnd=False)": 1,
+        "basicMon(cls=10,boss=True,hp=1,noEnd=True)": 1,
+        "pebblesnow1(cls=103,boss=False,hp=3,noEnd=False)": 1,
+        "pebblesnow(cls=201,boss=False,hp=3,noEnd=False)": 5,
+        "basicMon(cls=2,boss=True,hp=1,noEnd=True)": 1,
+        "pebblesnow(cls=202,boss=False,hp=3,noEnd=False)": 1,
+        "basicMon(cls=20,boss=True,hp=1,noEnd=True)": 1,
+        "pebblesnow1(cls=203,boss=False,hp=3,noEnd=False)": 1,
+        "pebblesnow(cls=301,boss=False,hp=3,noEnd=False)": 5,
+        "basicMon(cls=3,boss=True,hp=1,noEnd=True)": 1,
+        "pebblesnow(cls=302,boss=False,hp=3,noEnd=False)": 1,
+        "basicMon(cls=30,boss=True,hp=1,noEnd=True)": 1,
+        "pebblesnow1(cls=303,boss=False,hp=3,noEnd=False)": 1
+      },
+      "lanboom_current_spawn": {
+        "selector": 4,
+        "def_key": 201,
+        "pos": "4,4",
+        "count": 1,
+        "boss_hp": null
+      },
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonSnowBear07 XML (<StageClearScript>/<InitInfo>)"
+        },
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/room_io.rs:833-899,6256-6286"
+        }
+      ]
+    },
+    {
+      "id": "GE-MON-MAP-MONWARSBBR",
+      "map": "MonWarsBBR",
+      "kr_play_time_ms": 300000,
+      "kr_total_objects": 1,
+      "kr_start_objects": 1,
+      "kr_boss_count": 1,
+      "kr_object_summary": {
+        "bossMon1(cls=1,boss=True,hp=10,noEnd=False)": 1
+      },
+      "lanboom_current_spawn": {
+        "selector": 3,
+        "def_key": 1,
+        "pos": "6,6",
+        "count": 1,
+        "boss_hp": 5,
+        "delegate_only": true
+      },
+      "status": "CONFIRMED",
+      "confidence": "A",
+      "sources": [
+        {
+          "tier": "A",
+          "ref": "kr-00967/FxMap:Map/MonWarsBBR XML (<StageClearScript>/<InitInfo>)"
+        },
+        {
+          "tier": "A",
+          "ref": "rust/crates/kr-service/src/room_io.rs:833-899,6256-6286"
+        }
+      ]
+    }
+  ]
+}
