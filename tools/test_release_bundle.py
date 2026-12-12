@@ -55,7 +55,7 @@ class ReleaseTests(unittest.TestCase):
             package = cls.local / f'server-{platform}'
             with patch.object(server, 'WINDOWS_PYTHON_SHA256', player.digest(python) if python else None):
                 server.build(fake_recipe(cls.local / f'wire-{platform}'), binaries, package, target,
-                             pack_scope='full-game', self_host=True, pack_data=server.PACK_DATA, windows_python=python)
+                             pack_scope='full-game', self_host=True, pack_data=server.FULL_GAME_DATA, windows_python=python)
             if not windows:
                 server.write_server_archive(package, cls.inputs['server_linux'], windows=False, root_name='BoomServer')
 
