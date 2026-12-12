@@ -88,3 +88,39 @@ và xử lý input của client. Xem ảnh 061–064, 083–089 và actions.json
 Riêng `qa1143-chain` kiểm 12 dòng thưởng qua sáu ván, không chứng minh
 đồng hồ hay lây nhiễm. `qa1133-bot` kiểm lỗi tạo bot có kiểm soát; chưa
 tái hiện nguyên nhân mất kết nối ban đầu.
+
+## CP428 · Hết giờ F2 và mất nhịp launcher
+
+KR 00967, Wine VI, LANBoom Linux `4e2e38578894`. Trong `qa1145-roles`
+(S1 `74cb450ea875`), Zombie04 và Gumiho01 kết thúc sau 90 giây. Cả hai
+người còn ở trong trận, DB lại ghi `elimination`. Hai nhân vật đi qua nhau
+và đứng chồng lên nhau nhưng không thấy đổi vai (ảnh 028–029 và 051–052).
+Có 212/357 ở log gửi, chưa thấy 182/236. Sau đó, trên MonWarsBBR, bấm
+đặt boom mười lần, thấy 118 và 129, hai máy chuyển sang MonGolem01.
+Thanh máu còn đầy ở ảnh 093–094. Ở màn kế, cùng thời điểm trên đồng hồ
+hai màn hình nhưng Golem ở các vị trí khác nhau (103–106). Chưa xác nhận
+mười lần trúng boss, hành vi lây hoặc đồng bộ quái.
+
+[#1145](https://github.com/aquaplatinumberlitz/LANBoom/issues/1145):
+quyết định F2 mang theo nguyên nhân. Nếu chỉ do hết giờ, vẫn trả thưởng
+cho đội thắng nhưng lưu `complete/timeout`. Nếu đã loại hết đối thủ thì
+giữ `elimination`, kể cả khi kiểm đúng hạn. Không đổi 175, mức thưởng
+hoặc ghi lại trận cũ. Đọc lịch sử có `timeout` cần bản hỗ trợ giá trị này.
+`qa1145-final` (S1 `7496036381d1`): hai lần bỏ cuộc, đổi chủ và bốn
+ván loại người đạt. Sau Zombie04 công cụ quên đưa chủ phòng về trạng
+thái phòng nên tự dừng ở lần Start tiếp theo; giữ log này riêng.
+
+Sau khi sửa mô hình hai ghế, `qa1145-end` chạy liên tục sáu ván:
+bốn ván đổi người bị loại đều `elimination`, hai ván còn đủ người đều
+`complete/timeout`, hai dòng `present`. Hiệu hai mốc giây trong DB là 91.
+Cả hai màn hình và biên nhận khớp 100/30 vàng và EXP. Ảnh 095–096 và
+113–114 vẫn hiện 01:44 trong trận; ở bảng thưởng Zombie04 (099–100)
+còn 00:31 và 00:30, Gumiho01 (117–118) cùng còn 00:31. Không dùng
+kết quả thanh toán để xác nhận đồng hồ.
+
+`qa1145-retry` trên S1 cũ: giữ LANBoom ngừng hoạt động 11,5 giây sau
+khi vào Shop. Prelogin ghi `stop_requested reason=heartbeat`, game báo
+mã 10, companion kết thúc bình thường. Thử lại → Chơi → đăng nhập cùng
+tài khoản → Shop thành công, không khởi động lại S1. Đối chứng dừng S1
+từ GUI cho `tls_close reason=timeout`, kết thúc mã 1. Không quy mọi
+lỗi 10 cho heartbeat hoặc cho thao tác thu nhỏ.
