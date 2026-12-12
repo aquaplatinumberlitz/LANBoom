@@ -304,6 +304,15 @@ impl State {
                         .await?;
                 }
                 room_service::LocalSelection::Joined(sessions) => {
+                    // KR 00967 can crash drawing a My Page badge on return.
+                    // Clear the old rows while the lobby is still active, before
+                    // room entry (86). The next lobby poll restores even the
+                    // same names; waiting until return (241) is too late.
+                    if !self.last_lobby_users.is_empty() {
+                        self.last_lobby_users =
+                            super::emit_b4_lobby_user_list_69(driver, lane, send, resources, &[])
+                                .await?;
+                    }
                     self.lobby_chat = None;
                     if let Some((_, table_idx)) = custom_create
                         && let Some(hub) = resources.full_game.as_ref()

@@ -2012,6 +2012,15 @@ fn tls_group_handoff_cannot_be_claimed_by_a_second_connection_and_revoke_closes_
 
 #[test]
 fn tls_single_account_can_select_return_and_select_fresh_room_then_revoke_cleans_membership() {
+    exercise_room_returns(false);
+}
+
+#[test]
+fn tls_room_entry_clears_badge_rows_and_return_restores_unchanged_roster() {
+    exercise_room_returns(true);
+}
+
+fn exercise_room_returns(live_roster: bool) {
     let _serial = TEST_SERIAL.lock().unwrap();
     let temp = Temp::new();
     let admin = Admin {
@@ -2041,7 +2050,9 @@ fn tls_single_account_can_select_return_and_select_fresh_room_then_revoke_cleans
         )
         .unwrap();
         let mut authority = resources(worker.client());
-        Arc::get_mut(&mut authority).unwrap().hub = Some(hub.clone());
+        let cfg = Arc::get_mut(&mut authority).unwrap();
+        cfg.hub = Some(hub.clone());
+        cfg.enable_b4_live_probe = live_roster;
         let observed = authority.clone();
         let (cert, key) = kr_tunnel::launch_tls::generate_identity().unwrap();
         let server = quinn::Endpoint::server(
@@ -2090,9 +2101,20 @@ fn tls_single_account_can_select_return_and_select_fresh_room_then_revoke_cleans
         for opcode in [241, 91, 14, 291] {
             assert_eq!(receive(&mut replies, &mut rx).await.opcode, opcode);
         }
+        let roster = kr_wire::kr00967::lobby_user_list69(&[(b"DBUserA", 1)]).unwrap();
+        let empty = kr_wire::kr00967::lobby_user_list69(&[]).unwrap();
+        if live_roster {
+            assert_eq!(receive(&mut replies, &mut rx).await.opcode, 730);
+            let initial = receive(&mut replies, &mut rx).await;
+            assert_eq!((initial.opcode, initial.payload), (69, roster.clone()));
+        }
         let create = create_room();
         for room in 1..=2 {
             send(&mut channel, &mut tx, 81, &create).await;
+            if live_roster {
+                let clear = receive(&mut replies, &mut rx).await;
+                assert_eq!((clear.opcode, &clear.payload), (69, &empty));
+            }
             let reply = receive(&mut replies, &mut rx).await;
             assert_eq!(reply.opcode, 86);
             assert_eq!(read_uint(&reply.payload[1..3], Width::U16).unwrap(), room);
@@ -2106,11 +2128,18 @@ fn tls_single_account_can_select_return_and_select_fresh_room_then_revoke_cleans
                     .unwrap()
                     .is_empty()
             );
+            if live_roster {
+                let restored = receive(&mut replies, &mut rx).await;
+                assert_eq!((restored.opcode, &restored.payload), (69, &roster));
+            }
             assert_eq!(temp.active(), 1);
         }
         // Keep a third room owned when the DB session is revoked: dropping the
         // TLS owner must remove both room membership and account lobby owner.
         send(&mut channel, &mut tx, 81, &create).await;
+        if live_roster {
+            assert_eq!(receive(&mut replies, &mut rx).await.opcode, 69);
+        }
         assert_eq!(receive(&mut replies, &mut rx).await.opcode, 86);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

@@ -190,6 +190,18 @@ hình render R37. Đây là ánh xạ ứng viên, không phải bảng SysItem 
 * R37 so lại 7 Nón, 7 Áo, 5 Mặt, 3 Cánh. Đã mua 1600387 và 1601975,
   mua và lần lượt mặc hai bộ trong phòng và trận. Không suy rộng cho các bộ khác.
 
+### Huy hiệu khi rời phòng (CP413)
+
+Trên S1 với KR 00967, sau khi mở Trang cá nhân rồi vào phòng, người
+đeo Huy hiệu 1600033 với bộ Đội trưởng có thể văng lúc vẽ cấp trong danh
+sách sảnh khi rời phòng. Làm mới danh sách lúc về không đủ.
+
+Khi chọn phòng thành công, gửi danh sách S→C 69 rỗng trước S→C 86 để
+bỏ các dòng cũ khi còn ở sảnh. Khi về, gửi lại danh sách kể cả khi tên
+không đổi. Đã kiểm trên Wine VI với hai client, kể cả tháo rồi đeo lại
+và chơi PvP Forest07. Chưa xác định thời điểm giải phóng ảnh trong
+client hay hiệu ứng của Huy hiệu trên máy khác.
+
 ### Phép đo tối thiểu cho F4-b
 
 1. Mở túi với một tài khoản trống, rồi với một SKU đã biết; thay từng biến một: SKU, số lượng `1/2`, hạn hoặc
