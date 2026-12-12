@@ -764,6 +764,29 @@ async fn tier3_tier2_tier1_bot_commands_and_sqlite_preferences_enforce_host_and_
     let reopened = BotPreferenceStore::open(Some(&db_path)).unwrap();
     assert!(!reopened.get(Some(101), "HostOne"));
 
+    // A failed SQLite write must not change live matchmaking preferences.
+    {
+        let lock = rusqlite::Connection::open(BotPreferenceStore::sidecar_path(&db_path)).unwrap();
+        lock.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let denied = execute_bot_command(
+            Some(&mgr_full),
+            Some(&hub),
+            &host_player,
+            None,
+            "/bot match on",
+        )
+        .await;
+        assert!(!mgr_full.player_allows_matchmaking_bots(Some(101), "HostOne"));
+        assert!(!mgr_full.player_allows_matchmaking_bots(None, "HostOne"));
+        assert_eq!(
+            decode_notice(&denied.unwrap()),
+            "[Bot] Không thể lưu tùy chọn lúc này. Vui lòng thử lại."
+        );
+        lock.execute_batch("ROLLBACK").unwrap();
+        let reopened = BotPreferenceStore::open(Some(&db_path)).unwrap();
+        assert!(!reopened.get(Some(101), "HostOne"));
+    }
+
     let on_reply = execute_bot_command(
         Some(&mgr_full),
         Some(&hub),
@@ -1356,6 +1379,37 @@ async fn live_human_and_ai_bots_play_full_round_kick_and_auto_despawn() {
         1,
         "kicked bot must exit cleanly and never auto-rejoin"
     );
+
+    // Fail provisioning only. A database-wide lock also prevents normal
+    // session checks and would not exercise the command handler.
+    {
+        let writer = rusqlite::Connection::open(&db_path).unwrap();
+        writer
+            .execute_batch(
+                "CREATE TRIGGER fail_bot_insert BEFORE INSERT ON accounts
+             WHEN NEW.login GLOB '__bot_*'
+             BEGIN SELECT RAISE(ABORT, 'fixture bot unavailable'); END;",
+            )
+            .unwrap();
+        let busy = kr_wire::kr00967::room_chat28_literal(
+            "[Bot] Không thể gọi Bot lúc này. Vui lòng thử lại.",
+        )
+        .unwrap();
+        for cmd in ["/bot add hard 1", "/bot fill"] {
+            send_chat18(&mut ch_wire, cmd).await;
+            ch_wire
+                .recv_until(Duration::from_secs(8), "busy28", &events_file, |p| {
+                    p.opcode == 28 && p.payload == busy
+                })
+                .await;
+            let room = hub.bot_room_snapshot_by_number(1).unwrap().unwrap();
+            assert_eq!(room.host_identity, snap_after_kick.host_identity);
+            assert_eq!(room.member_teams, snap_after_kick.member_teams);
+        }
+        writer
+            .execute_batch("DROP TRIGGER fail_bot_insert")
+            .unwrap();
+    }
 
     // 6. Summon 1 Hard AI bot (`/bot add hard 1`) and start a real round (`C->S 104`)!
     send_chat18(&mut ch_wire, "/bot add hard 1").await;
