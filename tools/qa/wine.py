@@ -28,6 +28,7 @@ from .model import (
     check_golem_misses,
     check_purchase,
     check_rewards,
+    check_single_grant,
     monkey,
     team_window,
     walk,
@@ -1065,6 +1066,13 @@ class Batch:
                 who.screen("lobby")
             after = self.snapshot()
             save(dest / "after.json", after)
+            if case.recipe in {"gift", "purchase"}:
+                sender, recipient = self.cfg["players"]
+                if case.recipe == "gift":
+                    check_single_grant(before, after, sender, recipient, "kr-item-1602076", 9900)
+                else:
+                    spec = self.cfg["purchase"]
+                    check_single_grant(before, after, sender, sender, spec["sku"], spec["price"])
             if case.recipe == "xu" and (
                 before["cash"] != after["cash"] or before["players"] != after["players"]
             ):

@@ -188,6 +188,21 @@ def check_rewards(before, after, ledger, slots):
             raise AssertionError("profile delta differs from transaction")
 
 
+def check_single_grant(before, after, sender, recipient, sku, price):
+    """A permanent, previously unowned Shop item must be the only grant."""
+    cash = dict(before["cash"])
+    cash[sender] -= price
+    if sorted(cash.items()) != [tuple(row) for row in after["cash"]]:
+        raise AssertionError("unexpected wallet delta outside Shop receipt")
+    inventory = [tuple(row) for row in before["inventory"]]
+    inventory.append((recipient, sku, 1, None))
+    if sorted(inventory) != [tuple(row) for row in after["inventory"]]:
+        raise AssertionError("unexpected inventory delta outside Shop receipt")
+    for key in ("players", "equipped"):
+        if before[key] != after[key]:
+            raise AssertionError(f"{key} changed during Shop cycle")
+
+
 def check_purchase(before, after, price, quantity=1):
     balance, owned = before
     if price < 0 or balance < price or after != (balance - price, owned + quantity):
