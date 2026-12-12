@@ -574,7 +574,7 @@ class Batch:
         who.screen("match")
         who.quit_match()
 
-    def match(self, guest, host, rounds, early, maps=(), *, repeat=False):
+    def match(self, guest, host, rounds, early, maps=(), *, repeat=False, timed=False):
         start = host.create(early)
         selection = self.event(start, "native_tls_room_map_selected")
         if selection["map_name"] != "Forest07":
@@ -604,20 +604,43 @@ class Batch:
             high = self.sql("SELECT coalesce(max(id),0) FROM ledger_entries")[0][0]
             if maps and i and maps[i] != maps[i - 1]:
                 host.map(maps[i])
-            trap_host = bool(maps) and i % 2 == 0
+            trap_host = bool(maps) and not timed and i % 2 == 0
             winner = guest.name if trap_host else host.name
             guest.ready(host, stationary=repeat and i == 1)
-            marker = guest.play(host, trap_host=trap_host)
+            if timed:
+                marker = self.mark(host.name, "play until deadline")
+                host.start_match(guest)
+                time.sleep(10)
+                for who in (host, guest):
+                    who.screen("match")
+                self.event(marker, "native_tls_room_s2c", 175, 91)
+            else:
+                marker = guest.play(host, trap_host=trap_host)
             if maps:
                 op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
                 self.event(marker, "native_tls_room_s2c", op)
-                self.event(marker, "native_tls_room_request", 118)
+                if not timed:
+                    self.event(marker, "native_tls_room_request", 118)
             guest.result(host, marker, winner=winner, levels=levels)
             rows = self.sql(
                 "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE id>? AND kind='match_reward'",
                 high,
             )
             after = balances()
+            if maps and rows:
+                history = self.sql(
+                    """SELECT m.map_name,m.state,m.reason,m.ended_at-m.started_at,p.exit_kind
+                       FROM matches m JOIN match_players p ON m.id=p.match_id WHERE m.id=?""",
+                    rows[0][0],
+                )
+                save(self.dest / f"history-{i}.json", history)
+                reason = "timeout" if timed else "elimination"
+                if len(history) != 2 or any(
+                    (name, state, end, exit_kind) != (maps[i], "complete", reason, "present")
+                    or (timed and not 89 <= seconds <= 105)
+                    for name, state, end, seconds, exit_kind in history
+                ):
+                    raise AssertionError("wrong role round cause, map, duration or player exit")
             save(
                 self.dest / f"round-{i}.json",
                 {"before": before, "levels": levels, "after": after, "ledger": rows},
@@ -930,7 +953,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -966,6 +989,8 @@ class Batch:
                 self.bomb_collision(a, b)
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
+            elif case.recipe == "role-timeout":
+                self.match(a, b, 2, False, ("Zombie04", "Gumiho01"), timed=True)
             elif case.recipe == "role-result":
                 maps = ("Zombie04", "Zombie04", "Gumiho01", "Gumiho01")
                 self.match(a, b, len(maps), False, maps)
@@ -1035,7 +1060,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe == "delete" and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            writes = {"role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -1043,7 +1068,7 @@ class Batch:
             audit(self.events()[audit_from:])
             if unlock:
                 return verdict
-            if case.recipe in {"pvp", "role-result", "repeat"} and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", "role-result", "role-timeout", "repeat"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

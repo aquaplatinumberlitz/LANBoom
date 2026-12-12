@@ -67,6 +67,7 @@ GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and 
 GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score
 ZOMBIE-CLOCK|P1|C|create map ready play result return_room leave|Both Zombie04 timers reflect the 90 second round budget
 ROLE-RESULT|P0|C|create map team ready play result return_room ready play result return_room map ready play result return_room ready play result return_room leave|Zombie04 and Gumiho01: each seat loses once; verify both views and DB|role-result
+ROLE-TIMEOUT|P1|C|create map team ready play result return_room map ready play result return_room leave|Zombie04 and Gumiho01: two live seats at deadline, timeout in history and both rewards|role-timeout
 GE-BUG-003|P0|C|create map ready play result return_room leave|Zombie04 and Gumiho01: no win after 10s idle, contact and timeout
 GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Baseball objective distinct from Pong
 GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, score and win across Rabbit, Hamster, Wriggle and related modes
@@ -107,6 +108,7 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "ROLE-TIMEOUT": "timed_win_survives_history_reload",
     "ROLE-RESULT": "role_round_elimination_prefers_only_survivor",
     "GE-BUG-003": "role_table_reports_do_not_infect",
     "ROOM-TEAM-EARLY": "early_team_waits_for_setup",

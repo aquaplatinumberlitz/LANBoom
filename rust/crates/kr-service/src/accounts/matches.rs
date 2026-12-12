@@ -50,6 +50,7 @@ pub enum MatchExit {
 #[serde(rename_all = "snake_case")]
 pub enum MatchEndReason {
     Elimination,
+    Timeout,
     AllDead,
     Forfeit,
     LoadingAborted,
@@ -60,7 +61,10 @@ pub enum MatchEndReason {
 }
 impl MatchEndReason {
     fn cancelled(self) -> bool {
-        !matches!(self, Self::Elimination | Self::AllDead | Self::Forfeit)
+        !matches!(
+            self,
+            Self::Elimination | Self::Timeout | Self::AllDead | Self::Forfeit
+        )
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -168,7 +172,7 @@ impl MatchFinish {
             .is_some_and(|first| start.players.iter().all(|p| p.team == first.team));
         if matches!(
             value.reason,
-            MatchEndReason::Elimination | MatchEndReason::Forfeit
+            MatchEndReason::Elimination | MatchEndReason::Timeout | MatchEndReason::Forfeit
         ) && (!value.players.iter().any(|p| p.outcome == MatchOutcome::Win)
             || (!single_team_coop
                 && !value

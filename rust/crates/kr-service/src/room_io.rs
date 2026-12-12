@@ -2310,6 +2310,7 @@ impl Runtime {
             if let Some(result) = outcome {
                 match result {
                     crate::four_results::Outcome::Team(team) => journal.finish(team)?,
+                    crate::four_results::Outcome::TimedWin(team) => journal.timed_win(team)?,
                     crate::four_results::Outcome::AllDead => journal.all_dead()?,
                     crate::four_results::Outcome::CoopVictory => {
                         let coop_team = self
@@ -3381,9 +3382,11 @@ impl Session {
             return Ok(());
         }
         if r.model.f2_special_mode().is_some() {
-            if let Some((round, sequence, winner)) = r.model.poll_f2_special_timeout(Instant::now())
-                && r.validate_f2_command_roster(round).is_ok()
+            if let Some(decision) = r.model.poll_f2_special_timeout(Instant::now())
+                && r.validate_f2_command_roster(decision.round).is_ok()
             {
+                let (round, sequence, winner) =
+                    (decision.round, decision.sequence, decision.winner);
                 let mut next = r.model.clone();
                 let result = next.settle_f2_special_mode(round, sequence, winner, r.selector)?;
                 let rank175_body = if r.maps.is_some() {
@@ -3405,7 +3408,11 @@ impl Session {
                 r.publish_outcome(
                     next,
                     effects,
-                    Some(crate::four_results::Outcome::Team(winner)),
+                    Some(if decision.timed_out {
+                        crate::four_results::Outcome::TimedWin(winner)
+                    } else {
+                        crate::four_results::Outcome::Team(winner)
+                    }),
                 )?;
             }
             return Ok(());
@@ -3522,7 +3529,8 @@ impl Session {
                     .map(|p| (p.member.slot, p.member.team))
                     .collect::<Vec<_>>();
                 match outcome {
-                    crate::four_results::Outcome::Team(team) => {
+                    crate::four_results::Outcome::Team(team)
+                    | crate::four_results::Outcome::TimedWin(team) => {
                         wire::rank175_players(&roster, team)?
                     }
                     crate::four_results::Outcome::AllDead => {
@@ -3536,7 +3544,9 @@ impl Session {
                         wire::f3_pve::rank175_coop_victory_players(&roster)?
                     }
                 }
-            } else if let crate::four_results::Outcome::Team(team) = outcome {
+            } else if let crate::four_results::Outcome::Team(team)
+            | crate::four_results::Outcome::TimedWin(team) = outcome
+            {
                 crate::four_results::rank_body(r.model.round_teams(), team)?
             } else {
                 return Err(err("all-dead outside managed player result policy"));

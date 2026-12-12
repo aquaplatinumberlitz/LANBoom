@@ -316,25 +316,26 @@ impl Owner {
         }
     }
     pub(crate) fn finish(&mut self, winner: u8) -> io::Result<()> {
-        self.finish_result(Some(winner))
+        self.finish_result(Some(winner), MatchEndReason::Elimination)
+    }
+    pub(crate) fn timed_win(&mut self, winner: u8) -> io::Result<()> {
+        self.finish_result(Some(winner), MatchEndReason::Timeout)
     }
     /// Backend Draw is the explicit no-winner policy; KR wire still uses rank2.
     pub(crate) fn all_dead(&mut self) -> io::Result<()> {
-        self.finish_result(None)
+        self.finish_result(None, MatchEndReason::AllDead)
     }
-    fn finish_result(&mut self, winner: Option<u8>) -> io::Result<()> {
+    fn finish_result(&mut self, winner: Option<u8>, reason: MatchEndReason) -> io::Result<()> {
         let Some(round) = &self.current else {
             return Err(err("match journal has no start"));
         };
         if round.finished {
             return Err(err("match journal duplicate transition"));
         }
-        let reason = if winner.is_none() {
-            MatchEndReason::AllDead
-        } else if round.exits.is_empty() {
-            MatchEndReason::Elimination
-        } else {
+        let reason = if winner.is_some() && !round.exits.is_empty() {
             MatchEndReason::Forfeit
+        } else {
+            reason
         };
         let finish = MatchFinish {
             ended_at: utc()?.max(round.start.started_at),
@@ -568,6 +569,26 @@ mod tests {
         manager.shutdown().await.unwrap();
         worker.shutdown().await.unwrap();
     }
+    #[tokio::test]
+    async fn timed_win_survives_history_reload_without_a_departure_or_duplicate() {
+        let (temp, worker, manager, start) = setup().await;
+        let mut owner = manager.factory().owner();
+        owner.begin(start).unwrap();
+        owner.ticket().unwrap().wait().await.unwrap();
+        owner.timed_win(0).unwrap();
+        owner.ticket().unwrap().wait().await.unwrap();
+        assert!(owner.finish(0).is_err());
+        let rows = history(&temp);
+        assert_eq!(rows.len(), 1);
+        let finish = rows[0].finish.as_ref().unwrap();
+        assert_eq!(finish.reason, MatchEndReason::Timeout);
+        assert!(finish.players.iter().all(|p| p.exit == MatchExit::Present));
+        assert_eq!(finish.players[0].outcome, MatchOutcome::Win);
+        assert_eq!(finish.players[1].outcome, MatchOutcome::Loss);
+        manager.shutdown().await.unwrap();
+        worker.shutdown().await.unwrap();
+    }
+
     #[tokio::test]
     async fn all_dead_persists_only_draws_and_zero_reward_with_original_sparse_roster_and_exits() {
         let (temp, worker, manager, start) = setup().await;
