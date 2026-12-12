@@ -345,10 +345,19 @@ class Client:
         finally:
             self.xdo("keyup", key)
 
+    def bot_command(self, command):
+        self.screen("bot_host")
+        start = self.batch.mark(self.name, command)
+        self.click(247, 534)
+        self.xdo("type", "--delay", "75", "--file", "-", text="!bot " + command)
+        self.xdo("key", "Return")
+        return start
+
     def start_match(self, guest=None):
         self.screen("room")
         action = "start" if guest else "solo_start"
         start = self.batch.mark(self.name, action)
+        self.hover(460, 487)
         self.click(608, 520)
         self.batch.event(start, "native_tls_room_s2c", 196, 24)
         self.screen("match", 15)
@@ -416,18 +425,24 @@ class Client:
         self.batch.event(start, "native_tls_room_setup_written")
         self.state = advance(self.state, "join")
 
-    def ready(self, host, *, coop=False):
+    def ready(self, host, *, coop=False, first_slot=False, stationary=False):
         self.screen("room")
         start = self.batch.mark(self.name, "ready")
-        self.hover(460, 487)
+        if stationary:
+            time.sleep(3)
+            self.snap("stationary")
+        else:
+            self.hover(460, 487)
         self.click(584, 519)
+        if stationary:
+            self.batch.event(start, "native_tls_room_request", 95, 4)
         self.batch.event(start, "native_tls_room_ready_written")
         if coop:
             host.screen("room")
             time.sleep(0.6)
             host.snap("coop-ready")
         else:
-            host.screen("ready")
+            host.screen("ready0" if first_slot else "ready")
         self.state = advance(self.state, "ready")
 
     def play(self, host, *, trap_host=False):
@@ -508,4 +523,4 @@ class Client:
         self.state = advance(self.state, "return_room")
 
     def leave(self):
-        self.step("leave", "room", (103, 582))
+        self.step("leave_ready" if self.state == "ready" else "leave", "room", (103, 582))

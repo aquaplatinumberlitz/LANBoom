@@ -46,8 +46,8 @@ SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby with
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
 MAP-SWITCH|P1|C|create map leave|Forest07 to Forest12 preview and selected map change|map
 MAP-EARLY|P1|C|create map leave|Coop picker works immediately and after setup
-ROOM-QUIT|P0|C|create ready play result return_room leave|Quit in match, remaining player sees forfeit; next match possible
-ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready
+ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
+ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready|host
 HEARTBEAT-10|P0|A|login logout|Classify heartbeat and transport separately with final action
 TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns|tray
 WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
@@ -84,8 +84,8 @@ GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
 LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
-READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI
-BOT-REPLACE|P0|C|create ready play result return_room leave|Kick then add or fill with a busy account DB; same host can retry and play
+READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI|repeat
+BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07|bot-replace
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
 BOMB-COLLIDE|P0|C|create map ready play quit_match|Same tile: one shared bomb, one cancellation and both players can replant|bomb-collide
 BOMB-HOLD|P0|C|create map ready play quit_match|Hold space at boss spawn then move and replant; compare 118/159 and lingering bombs on both views|bomb-hold

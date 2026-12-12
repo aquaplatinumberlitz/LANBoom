@@ -34,6 +34,7 @@ EDGES = {
     "result": ("match", "result"),
     "return_room": ("result", "room"),
     "leave": ("room", "lobby"),
+    "leave_ready": ("ready", "lobby"),
 }
 WRITES = {"buy", "gift", "delete"}
 SAFE = ("shop", "browse", "leave_shop", "profile", "bag", "close_profile", "close_bag")

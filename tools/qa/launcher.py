@@ -304,6 +304,7 @@ class Desktop(Batch):
     def run(self, case, dest, seed):
         self.dest = dest
         if case.recipe in self.results:
+            save(dest / "shared.json", {"evidence": self.results[case.recipe]})
             return "PASS", "shared Guest and account journey: " + self.results[case.recipe]
         offset = len(self.events())
         try:
