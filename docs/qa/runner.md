@@ -67,7 +67,7 @@ desktop thật. Tại máy QA có Fluxbox trong `local/runs/qa-boom-1101/flux/us
 cần thử, S1 thường cùng bản ở `QA_SERVER`. Tên hiển thị phải khác ID tài khoản A.
 
 ```bash
-unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --server "$QA_SERVER" --fixture "$QA_DESK" --case S1-INVITE --case RC3-3 --case RC2-GUEST --case RC3-2a --case RC3-6 --case O1-20 --case RC2-EXIT --case TRAY-SERVER --case LOBBY-RELOGIN --case S1-STOP
+unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --server "$QA_SERVER" --fixture "$QA_DESK" --case S1-INVITE --case RC3-3 --case RC2-GUEST --case RC3-2a --case RC3-6 --case O1-20 --case HEARTBEAT-10 --case RC2-EXIT --case TRAY-SERVER --case LOBBY-RELOGIN --case S1-STOP
 ```
 
 - S1-INVITE kiểm nút Chơi sáng ngay lần mở đầu. Mã mời lấy từ S1 thử chạy bằng GUI, truyền trực tiếp vào launcher. Giao diện
@@ -81,7 +81,12 @@ unshare -Urn dbus-run-session -- python3 tools/run_qa.py T2 --run desk-a --serve
   không khẳng định tự chuyển về màn hình đăng nhập.
   RC2-EXIT bấm Thoát trước khi đăng nhập. O1-20 đo nhịp rồi vào Shop.
 - TRAY-SERVER kiểm mock SNI, X11, danh sách cửa sổ Fluxbox và hủy đóng.
-  S1-STOP chạy cuối làn: tắt S1 thật khi ở sảnh, đòi launcher báo lỗi.
+  HEARTBEAT-10 phải chạy trước S1-STOP. Chỉ dừng tiến trình LANBoom thử 11,5
+  giây sau khi vào Shop rồi về sảnh, không dừng game, companion hay S1. Phải có
+  mã 10 mới trong CALog, `stop_requested reason=heartbeat`, companion mã 0,
+  launcher hiện lỗi. Bấm Thử lại rồi Chơi, đăng nhập, mở lại Shop và thoát sạch.
+  S1-STOP chạy cuối làn: tắt S1 thật khi ở sảnh, đòi launcher báo lỗi,
+  timeout trên TLS, companion mã 1 và không có heartbeat expiry.
   Không suy sang Windows, Internet hay kết nối lại. Xem `actions.jsonl`, ảnh,
   `events.json`, `prelogin-*.log` từng ca, giữ riêng dữ liệu tài khoản và log.
 
@@ -121,6 +126,13 @@ Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo c�
 Chỉ ghi đạt mục loại người và thưởng trong multiplayer. GE-BUG-003 (biến hình,
 lây, kết thúc theo vai trò và đồng hồ) cần bằng chứng riêng; xem
 [nhật ký giao thức](../protocol/f2-special-mode-inround-wire-re.md).
+
+T2 `--fixture <local/runs/qa-fixtures/qa1143-room.json> --case ROOM-QUIT --case ROOM-HOST --case ROLE-RESULT --case ROLE-TIMEOUT`:
+cùng hai client. Hai ván hết giờ phải có hai ghế còn kết nối, người chơi ở
+ghế đầu thắng theo vai trò hiện tại của server. So mã trận và biên nhận với
+`history-*.json`: `timeout` sau khoảng 90 giây, `elimination` khi bị loại
+sớm và `forfeit` cho bỏ cuộc. Không dùng làm bằng chứng lây, biến hình
+hoặc đồng hồ chính xác trên client.
 
 ## Thay bot khi tạo tài khoản bot thất bại
 

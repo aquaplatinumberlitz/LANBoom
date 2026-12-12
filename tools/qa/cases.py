@@ -48,7 +48,7 @@ MAP-SWITCH|P1|C|create map leave|Forest07 to Forest12 preview and selected map c
 MAP-EARLY|P1|C|create map leave|Coop picker works immediately and after setup
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
 ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready|host
-HEARTBEAT-10|P0|A|login logout|Classify heartbeat and transport separately with final action
+HEARTBEAT-10|P0|A|login shop leave_shop logout login shop leave_shop logout|Suspend launcher, identify heartbeat expiry and relaunch on the same server|beat-loss
 TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns|tray
 WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
 MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without flicker
@@ -67,6 +67,7 @@ GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and 
 GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score
 ZOMBIE-CLOCK|P1|C|create map ready play result return_room leave|Both Zombie04 timers reflect the 90 second round budget
 ROLE-RESULT|P0|C|create map team ready play result return_room ready play result return_room map ready play result return_room ready play result return_room leave|Zombie04 and Gumiho01: each seat loses once; verify both views and DB|role-result
+ROLE-TIMEOUT|P1|C|create map team ready play result return_room map ready play result return_room leave|Zombie04 and Gumiho01: two live seats at deadline, timeout in history and both rewards|role-timeout
 GE-BUG-003|P0|C|create map ready play result return_room leave|Zombie04 and Gumiho01: no win after 10s idle, contact and timeout
 GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Baseball objective distinct from Pong
 GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, score and win across Rabbit, Hamster, Wriggle and related modes
@@ -107,6 +108,7 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "ROLE-TIMEOUT": "timed_win_survives_history_reload",
     "ROLE-RESULT": "role_round_elimination_prefers_only_survivor",
     "GE-BUG-003": "role_table_reports_do_not_infect",
     "ROOM-TEAM-EARLY": "early_team_waits_for_setup",

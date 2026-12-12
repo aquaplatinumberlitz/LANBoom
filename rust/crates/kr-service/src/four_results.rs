@@ -13,13 +13,14 @@ pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(185);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     Team(u8),
+    TimedWin(u8),
     AllDead,
     CoopVictory,
 }
 #[cfg(test)]
 pub(crate) fn winner(room: &Room, now: Instant) -> Option<u8> {
     match outcome(room, now)? {
-        Outcome::Team(team) => Some(team),
+        Outcome::Team(team) | Outcome::TimedWin(team) => Some(team),
         Outcome::AllDead | Outcome::CoopVictory => None,
     }
 }

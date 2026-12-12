@@ -130,7 +130,7 @@ class Report:
                 for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "role-elimination", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
+                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
             },
             "lifecycle": {
                 k: cell()
@@ -174,6 +174,9 @@ class Report:
             if recipe == "heartbeat":
                 passed("lifecycle", "heartbeat", row, ("behavior",))
                 table["lifecycle"]["heartbeat"]["scope"] = "20 seconds hidden, final Shop interaction"
+            if recipe == "beat-loss":
+                passed("lifecycle", "account-relogin", row)
+                table["lifecycle"]["account-relogin"]["scope"] = "launcher paused; Retry and Shop on same S1"
             if recipe == "stop-server":
                 passed("lifecycle", "server", row)
                 table["lifecycle"]["server"]["scope"] = "stop S1 in lobby; no reconnect claim"
@@ -225,6 +228,11 @@ class Report:
                 passed("maps", "Forest07", row)
                 passed("modes", "Normal", row)
                 table["modes"]["Normal"]["scope"] = "Forest07 1P vs 1P self-trap"
+            if recipe == "role-timeout":
+                passed("multiplayer", "role-timeout", row)
+                table["multiplayer"]["role-timeout"]["scope"] = (
+                    "Zombie04, Gumiho01: two live players at server deadline, receipts and history only"
+                )
             if row["recipe"] == "role-result":
                 passed("multiplayer", "role-elimination", row)
                 table["multiplayer"]["role-elimination"]["scope"] = (

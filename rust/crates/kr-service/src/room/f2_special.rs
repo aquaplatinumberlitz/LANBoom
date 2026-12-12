@@ -64,6 +64,13 @@ pub struct F2SpecialResult {
     pub return180: Vec<u8>,
 }
 
+pub(crate) struct F2Decision {
+    pub round: u64,
+    pub sequence: u64,
+    pub winner: u8,
+    pub timed_out: bool,
+}
+
 impl Room {
     pub fn arm_f2_special_mode(&mut self, round: u64, mode: SpecialMode) -> io::Result<()> {
         self.validate_enable_f2_special_mode_authority()?;
@@ -622,8 +629,8 @@ impl Room {
     }
 
     /// Checks whether a live B2 round has reached its timer deadline (or full
-    /// opponent-team elimination) and returns `(round, next_sequence, winning_team)`.
-    pub(crate) fn poll_f2_special_timeout(&self, now: Instant) -> Option<(u64, u64, u8)> {
+    /// opponent-team elimination). Preserve which condition settled the round.
+    pub(crate) fn poll_f2_special_timeout(&self, now: Instant) -> Option<F2Decision> {
         let Phase::Armed { round } = self.phase else {
             return None;
         };
@@ -675,7 +682,12 @@ impl Room {
             _ => all_slots_teams[0].1,
         };
         let winner = pick_team_or_fallback(&all_slots_teams, preferred_team)?;
-        Some((round, session.bridge.next_sequence(), winner))
+        Some(F2Decision {
+            round,
+            sequence: session.bridge.next_sequence(),
+            winner,
+            timed_out: !eliminated,
+        })
     }
 
     /// Apply an explicitly authorized or live-earned winner.
@@ -1039,9 +1051,10 @@ mod tests {
                     .unwrap()
                     .life
                     .death = Some(now);
+                let decision = variant.poll_f2_special_timeout(now).unwrap();
+                assert!(!decision.timed_out);
                 assert_eq!(
-                    variant.poll_f2_special_timeout(now).unwrap().2,
-                    winning_team,
+                    decision.winner, winning_team,
                     "{mode:?}: eliminated slot {dead}"
                 );
             }
@@ -1049,12 +1062,11 @@ mod tests {
                 room.poll_f2_special_timeout(now + Duration::from_secs(89))
                     .is_none()
             );
-            assert_eq!(
-                room.poll_f2_special_timeout(now + Duration::from_secs(90))
-                    .unwrap()
-                    .2,
-                0
-            );
+            let decision = room
+                .poll_f2_special_timeout(now + Duration::from_secs(90))
+                .unwrap();
+            assert!(decision.timed_out);
+            assert_eq!(decision.winner, 0);
         }
     }
 
@@ -1143,9 +1155,11 @@ mod tests {
                 .iter()
                 .all(|(_, op, _)| *op == ColoringSync351::OPCODE)
         );
-        let (r_id, seq, win) = room
+        let decision = room
             .poll_f2_special_timeout(now + Duration::from_secs(121))
             .unwrap();
+        assert!(decision.timed_out);
+        let (r_id, seq, win) = (decision.round, decision.sequence, decision.winner);
         assert_eq!(win, 0);
         // Verify multi-swatch team IDs (e.g. Green swatch team == 3) never panic team_scores
         if let Some(m) = room.members.values_mut().find(|m| m.slot == 1) {

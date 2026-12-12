@@ -453,6 +453,7 @@ class Client:
         self.batch.event(start, "native_tls_room_s2c", 196, 30)
         self.screen("match", 20)
         host.screen("match")
+        host.state = advance(host.state, "start")
         self.state = advance(self.state, "play")
         actor = host if trap_host else self
         actor.batch.mark(actor.name, "trap")
@@ -470,6 +471,7 @@ class Client:
 
         initial = wait(panels, self.until(9), "both result panels")
         self.state = advance(self.state, "result")
+        host.state = advance(host.state, "result")
 
         # The result panel counts upwards. Compare only completed totals.
         def correct(who, frame):
@@ -521,6 +523,7 @@ class Client:
         self.screen("room")
         host.screen("room")
         self.state = advance(self.state, "return_room")
+        host.state = advance(host.state, "return_room")
 
     def leave(self):
         self.step("leave_ready" if self.state == "ready" else "leave", "room", (103, 582))
