@@ -268,6 +268,21 @@ pub fn spawn159_with_flags(
     }
     Ok(out)
 }
+/// KR 00967 E5EEC0 -> E14960. Cancel a predicted basic bomb by
+/// local actor and placement serial, not by the server's allocated ID.
+pub fn cancel_bomb160(slot: u8, serial: u32) -> io::Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(8);
+    for (v, w) in [
+        (0, Width::U8),
+        (u64::from(slot), Width::U16),
+        (u64::from(serial), Width::U32),
+        (0, Width::U8),
+    ] {
+        out.extend(write_uint(v, w).map_err(io::Error::other)?);
+    }
+    Ok(out)
+}
+
 pub fn explode158(id: u16) -> io::Result<Vec<u8>> {
     let mut out = Vec::with_capacity(13);
     for (v, w) in [

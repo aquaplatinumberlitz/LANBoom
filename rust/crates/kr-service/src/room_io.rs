@@ -7089,6 +7089,29 @@ impl Session {
                 };
                 match result {
                     Err(reason) => {
+                        // KR predicts locally before 159. A rejected placement can
+                        // otherwise occupy the owner's slot until the round ends.
+                        // Never undo an accepted serial on a duplicate or stale request.
+                        if let Phase::Armed { round } = next.phase
+                            && r.rules.c2_c3.utilities
+                            && !request.remote()
+                            && matches!(
+                                reason,
+                                "occupied_cell"
+                                    | "owner_capacity_reserved"
+                                    | "motion_path_reserved"
+                            )
+                        {
+                            effects.push((
+                                member.key.identity,
+                                Runtime::member_batch(
+                                    member.key,
+                                    Some(round),
+                                    0,
+                                    vec![("cancel160".into(), packet(160, request.cancel160()?))],
+                                ),
+                            ));
+                        }
                         bomb = Some(BombObservation {
                             accepted: false,
                             id: None,
@@ -9047,12 +9070,42 @@ mod tests {
             bomb_body.extend(kr_wire::write_uint(value, width).unwrap());
         }
         assert!(host.packet(118, &bomb_body).unwrap().bomb.unwrap().accepted);
-        while let Ok(batch) = host.inbox.try_recv() {
-            host.finish(&batch).unwrap();
+        // Simultaneous placement on the same cell: only the losing
+        // client must discard its prediction. A replay of the winner's
+        // accepted serial must never cancel the live object.
+        shared.lock().unwrap().rules.c2_c3.utilities = true;
+        let mut other = bomb_body.clone();
+        other[5] = kr_wire::write_uint(1, Width::U8).unwrap()[0];
+        other[6..10].copy_from_slice(&kr_wire::write_uint(42, Width::U32).unwrap());
+        assert_eq!(
+            guest.packet(118, &other).unwrap().bomb.unwrap().reason,
+            "occupied_cell"
+        );
+        assert_eq!(
+            host.packet(118, &bomb_body).unwrap().bomb.unwrap().reason,
+            "duplicate_serial"
+        );
+        let mut outputs = [vec![], vec![]];
+        for (index, session) in [&mut host, &mut guest].into_iter().enumerate() {
+            while let Ok(batch) = session.inbox.try_recv() {
+                for (_, reply) in &batch.packets {
+                    outputs[index].push(reply.opcode);
+                    if reply.opcode == 160 {
+                        assert_eq!(reply.payload.len(), 8);
+                        assert_eq!(
+                            kr_wire::read_uint(&reply.payload[1..3], Width::U16).unwrap(),
+                            1
+                        );
+                        assert_eq!(
+                            kr_wire::read_uint(&reply.payload[3..7], Width::U32).unwrap(),
+                            42
+                        );
+                    }
+                }
+                session.finish(&batch).unwrap();
+            }
         }
-        while let Ok(batch) = guest.inbox.try_recv() {
-            guest.finish(&batch).unwrap();
-        }
+        assert_eq!(outputs, [vec![159, 158], vec![159, 158, 160]]);
 
         // Defeat Stage 1 boss (boss_hp = 2) -> advance_stage_clear emits 600 + 196.
         let hit129 = wire::f3_pve::MonStateReport129 {
