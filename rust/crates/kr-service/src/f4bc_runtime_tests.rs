@@ -503,7 +503,9 @@ async fn room_accessories_projection_emits_valid_106_without_changing_empty_base
 
     // Set accessories on player A before setup (585) broadcasts 106 to A and B.
     let setup_585 = kr_wire::write_uint(0, kr_wire::Width::U32).unwrap();
-    session_a.set_accessories(expected.clone()).unwrap();
+    session_a
+        .set_accessories(expected.clone(), Some(1))
+        .unwrap();
     session_a.packet(585, &setup_585).unwrap();
     session_b.packet(585, &setup_585).unwrap();
 
@@ -521,6 +523,14 @@ async fn room_accessories_projection_emits_valid_106_without_changing_empty_base
                             &reply.payload
                         )
                     );
+                    let field = |range: std::ops::Range<usize>, width| {
+                        kr_wire::read_uint(&reply.payload[range], width).unwrap()
+                    };
+                    let alice = field(1..5, kr_wire::Width::U32) == u64::from(session_a.identity);
+                    assert_eq!(field(5..6, kr_wire::Width::U8), u64::from(alice));
+                    if alice {
+                        assert_eq!(field(8..12, kr_wire::Width::U32), 1);
+                    }
                     observed_106_sizes.push((recipient, reply.payload.len()));
                 } else if reply.opcode == 110 {
                     assert_eq!(reply.payload.len(), 6);
@@ -671,7 +681,9 @@ async fn b1_room_projects_pet_and_cosmetics_into_106_428_and_start121() {
     let pet =
         wire::PetInfo::from_equipped_skus(["collection.fx.Pet.Pet_001"], &alice_name).unwrap();
     assert_eq!((pet.kind, pet.id), (1, 1));
-    session_a.set_accessories(accessories.clone()).unwrap();
+    session_a
+        .set_accessories(accessories.clone(), None)
+        .unwrap();
     session_a.set_pet(Some(pet.clone())).unwrap();
 
     let setup_585 = write_uint(0, Width::U32).unwrap();

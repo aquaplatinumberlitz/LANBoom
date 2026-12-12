@@ -164,6 +164,17 @@ pub fn player106(
     player106_state(template, slot, team, ready, chief)
 }
 
+/// CSetPlayerPacket (0xAE3360) reads a flag at +5 gating the effect
+/// at +8. Zero is a real Fanfare index, distinct from a disabled flag.
+pub fn set_player106_fanfare(body: &mut [u8], index: u16) -> io::Result<()> {
+    if !supported_player_body(body) || index >= 999 {
+        return Err(io::Error::other("unsupported player106 fanfare"));
+    }
+    body[5] = put(1, Width::U8)?[0];
+    body[8..12].copy_from_slice(&put(u64::from(index), Width::U32)?);
+    Ok(())
+}
+
 pub fn player106_state(
     template: &[u8],
     slot: u8,
@@ -1649,6 +1660,20 @@ mod tests {
         let list336 =
             encode_map_bookmarks336(&["Forest07".to_string(), "MonGolem01".to_string()]).unwrap();
         assert_eq!(uint(&list336[..4], Width::U32).unwrap(), 2);
+    }
+
+    #[test]
+    fn fanfare_zero_is_enabled_without_touching_identity_or_packed_state() {
+        let mut body = vec![0x5a; 204];
+        let baseline = body.clone();
+        assert!(set_player106_fanfare(&mut body, 999).is_err());
+        assert_eq!(body, baseline);
+        set_player106_fanfare(&mut body, 0).unwrap();
+        assert_eq!(uint(&body[5..6], Width::U8).unwrap(), 1);
+        assert_eq!(uint(&body[8..12], Width::U32).unwrap(), 0);
+        assert_eq!(body[..5], baseline[..5]);
+        assert_eq!(body[6..8], baseline[6..8]);
+        assert_eq!(body[12..], baseline[12..]);
     }
 
     #[test]

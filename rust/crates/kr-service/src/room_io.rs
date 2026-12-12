@@ -3949,18 +3949,20 @@ impl Session {
     pub(crate) fn set_accessories(
         &self,
         accessories: kr_wire::kr00967::SlotAccessoryPacket,
+        fanfare: Option<u16>,
     ) -> io::Result<()> {
         let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
         let member = runtime.member(self.identity, self.connection)?;
         if !runtime.model.current(member.key) || !matches!(runtime.model.phase, Phase::Idle) {
             return Err(err("accessories require idle room membership"));
         }
-        runtime
+        let current = runtime
             .model
             .members
             .get_mut(&self.identity)
-            .expect("current member")
-            .accessories = accessories;
+            .expect("current member");
+        current.accessories = accessories;
+        current.fanfare = fanfare;
         Ok(())
     }
     pub(crate) fn set_pet(&self, pet: Option<kr_wire::kr00967::PetInfo>) -> io::Result<()> {

@@ -378,7 +378,7 @@ impl State {
                                 let char_decos = bot_loadout.accessories.char_decos.len();
                                 let bomb_decos = bot_loadout.accessories.bomb_decos.len();
                                 let avatar_decos = bot_loadout.accessories.avatar_decos.len();
-                                session.set_accessories(bot_loadout.accessories)?;
+                                session.set_accessories(bot_loadout.accessories, None)?;
                                 emit_room_gate(
                                     resources,
                                     session,
@@ -428,18 +428,23 @@ impl State {
                                         equipped.iter().map(|eq| eq.sku_id.as_str()),
                                     )
                                 };
-                            if !accessories.is_empty() {
+                            let fanfare = resources
+                                .shop_ssi1_catalog
+                                .as_deref()
+                                .and_then(|cat| cat.room_fanfare(&equipped));
+                            if !accessories.is_empty() || fanfare.is_some() {
                                 let slot_decos = accessories.slot_decos.len();
                                 let char_decos = accessories.char_decos.len();
                                 let bomb_decos = accessories.bomb_decos.len();
                                 let avatar_decos = accessories.avatar_decos.len();
-                                session.set_accessories(accessories)?;
+                                session.set_accessories(accessories, fanfare)?;
                                 emit_room_gate(
                                     resources,
                                     session,
                                     stream_id,
                                     serde_json::json!({
                                         "event": "native_tls_b1_room_accessories_projected",
+                                        "fanfare": fanfare,
                                         "player_id": player_id,
                                         "slot_decos": slot_decos,
                                         "char_decos": char_decos,

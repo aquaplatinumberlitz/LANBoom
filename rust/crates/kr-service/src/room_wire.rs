@@ -3,7 +3,7 @@ use crate::room::Member;
 use kr_wire::{Width, kr00967 as wire, read_uint};
 use std::io;
 pub fn player(template: &[u8], member: &Member, chief: bool) -> io::Result<Vec<u8>> {
-    let body = wire::player106(
+    let mut body = wire::player106(
         template,
         member.key.identity,
         member.slot,
@@ -11,6 +11,9 @@ pub fn player(template: &[u8], member: &Member, chief: bool) -> io::Result<Vec<u
         member.ready,
         chief,
     )?;
+    if let Some(index) = member.fanfare {
+        wire::set_player106_fanfare(&mut body, index)?;
+    }
     if let Some(character) = member.character {
         wire::player106_character(&body, character)
     } else {
