@@ -85,7 +85,7 @@ GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
 LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
-READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready with unmoved cursor after previous round; check request 95 and peer UI|repeat
+READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready and Start with unmoved cursors after previous round; check requests 95 and 104 and peer UI|repeat
 BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07|bot-replace
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
 BOMB-COLLIDE|P0|C|create map ready play quit_match|Same tile: one shared bomb, one cancellation and both players can replant|bomb-collide

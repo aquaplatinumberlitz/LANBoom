@@ -615,7 +615,7 @@ class Batch:
                     who.screen("match")
                 self.event(marker, "native_tls_room_s2c", 175, 91)
             else:
-                marker = guest.play(host, trap_host=trap_host)
+                marker = guest.play(host, trap_host=trap_host, stationary=repeat and i == 1)
             if maps:
                 op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
                 self.event(marker, "native_tls_room_s2c", op)

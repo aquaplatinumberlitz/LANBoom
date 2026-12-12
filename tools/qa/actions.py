@@ -92,8 +92,14 @@ class Client:
         self.xdo("mousemove", a + round(x * w / 800), b + round(y * h / 600))
         time.sleep(0.06)
 
-    def click(self, x, y, button=1):
-        self.hover(x, y)
+    def click(self, x, y, button=1, *, stationary=False):
+        if stationary:
+            pos = dict(line.split("=", 1) for line in self.xdo("getmouselocation", "--shell").splitlines())
+            a, b, w, h = self.box()
+            if (int(pos["X"]), int(pos["Y"])) != (a + round(x * w / 800), b + round(y * h / 600)):
+                raise FileNotFoundError("cursor moved before repeat click")
+        else:
+            self.hover(x, y)
         self.xdo("mousedown", button)
         try:
             time.sleep(0.12)
@@ -433,7 +439,7 @@ class Client:
             self.snap("stationary")
         else:
             self.hover(460, 487)
-        self.click(584, 519)
+        self.click(584, 519, stationary=stationary)
         if stationary:
             self.batch.event(start, "native_tls_room_request", 95, 4)
         self.batch.event(start, "native_tls_room_ready_written")
@@ -445,11 +451,16 @@ class Client:
             host.screen("ready0" if first_slot else "ready")
         self.state = advance(self.state, "ready")
 
-    def play(self, host, *, trap_host=False):
+    def play(self, host, *, trap_host=False, stationary=False):
         host.screen("ready")
         start = self.batch.mark(host.name, "start")
-        host.hover(460, 487)
-        host.click(589, 521)
+        if stationary:
+            host.snap("stationary")
+        else:
+            host.hover(460, 487)
+        host.click(589, 521, stationary=stationary)
+        if stationary:
+            self.batch.event(start, "native_tls_room_request", 104, 4)
         self.batch.event(start, "native_tls_room_s2c", 196, 30)
         self.screen("match", 20)
         host.screen("match")
