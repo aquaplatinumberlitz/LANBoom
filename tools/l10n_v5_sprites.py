@@ -29,6 +29,7 @@ FONT_BOLD = '/usr/share/fonts/noto/NotoSans-Bold.ttf'
 FONT_BLACK = '/usr/share/fonts/noto/NotoSans-Black.ttf'
 FONT_DEJAVU = '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf'
 FONT_CONDENSED = '/usr/share/fonts/TTF/DejaVuSansCondensed-Bold.ttf'
+FONT_OPENSANS_COND_BOLD = '/usr/share/fonts/TTF/OpenSans-CondensedBold.ttf'
 
 PET_LIMITLESS_UNSEAL_VI = 'GỠ ẤN\nVÔ HẠN'
 PET_LIMITLESS_UNSEAL_EN = 'UNSEAL\nFOREVER'
@@ -3900,6 +3901,114 @@ def make_camission_stamp(reader: PackReader, entry: str, lang: str):
     return [s0, s1]
 
 
+_CAMISSION_BTN_STYLES = (
+    # (top_rgb, mid_rgb, bot_rgb, stroke_rgb) — matched to EN GlobalBar CA MISSION palette
+    ((255, 228, 72), (252, 176, 34), (248, 138, 12), (20, 32, 62)),
+    ((253, 188, 56), (246, 132, 26), (228, 94, 12),  (20, 32, 62)),
+    ((58, 156, 224), (36, 118, 182), (26, 90, 148),  (10, 32, 74)),
+    ((255, 228, 72), (252, 176, 34), (248, 138, 12), (20, 32, 62)),
+    ((253, 188, 56), (246, 132, 26), (228, 94, 12),  (20, 32, 62)),
+)
+
+
+def make_camission_quest_btn(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    """Render fx/CAMission/Bt_CaMission_Quest* (Quest, Quest2, and _NoticeAdd variants)
+    so VI ('N.VỤ CLAN') and EN ('CA MISSION') share identical font, cap-height, color
+    gradient, outline style, and clean red notification dot across all 5 button states."""
+    is_notice = entry.endswith('_NoticeAdd')
+    base_entry = entry[:-len('_NoticeAdd')] if is_notice else entry
+    kr_base = reader.load_i16('kr', 'fx', base_entry)[0]
+    w, h = kr_base.size
+    rh = h // 5
+    bg = kr_base.getpixel((0, 0))
+    bg_rgba = (bg[0], bg[1], bg[2], 255)
+
+    # Extract exact red notification dot pixels from KR row 0 only (avoids row-3 Korean glyph diffs)
+    dot_pixels = []
+    if is_notice:
+        kr_notice = reader.load_i16('kr', 'fx', entry)[0]
+        bpx, npx = kr_base.load(), kr_notice.load()
+        for yy in range(rh):
+            for xx in range(w):
+                if bpx[xx, yy] != npx[xx, yy]:
+                    dot_pixels.append((xx, yy, npx[xx, yy]))
+
+    text = 'N.VỤ CLAN' if lang == 'vi' else 'CA MISSION'
+    font_path = FONT_OPENSANS_COND_BOLD if Path(FONT_OPENSANS_COND_BOLD).is_file() else FONT_CONDENSED
+    cap_h = 11.5 if rh <= 19 else 12.5
+    x_left, x_right = (2, 58) if is_notice else (3, w - 4)
+    max_w = x_right - x_left
+    cx_target = (x_left + x_right) / 2.0
+
+    scale = 4
+    probe = ImageDraw.Draw(Image.new('RGBA', (10, 10)))
+    best_sz = int(cap_h * scale * 1.4)
+    for sz in range(int(cap_h * scale * 1.6), 16, -1):
+        f_cand = get_font(font_path, sz)
+        cap_bb = probe.textbbox((0, 0), 'A', font=f_cand)
+        if (cap_bb[3] - cap_bb[1]) <= cap_h * scale:
+            best_sz = sz
+            break
+    font = get_font(font_path, best_sz)
+    bb_cap = probe.textbbox((0, 0), 'NVUCLAN', font=font)
+    bb_txt = probe.textbbox((0, 0), text, font=font)
+    tw = bb_txt[2] - bb_txt[0]
+    th = bb_txt[3] - bb_txt[1]
+    cap_top, cap_bot = bb_cap[1], bb_cap[3]
+
+    pad = 16
+    cw, ch = tw + pad * 2, th + pad * 2
+    ox, oy = pad - bb_txt[0], pad - bb_txt[1]
+    sw = max(1, int(round(0.85 * scale)))
+
+    m_stroke = Image.new('L', (cw, ch), 0)
+    ImageDraw.Draw(m_stroke).text((ox, oy), text, font=font, fill=255, stroke_width=sw, stroke_fill=255)
+    m_fill = Image.new('L', (cw, ch), 0)
+    ImageDraw.Draw(m_fill).text((ox, oy), text, font=font, fill=255)
+
+    eff_w = tw / scale
+    scale_x = min(1.0, max_w / max(1.0, eff_w))
+    new_w = max(1, int(round((cw / scale) * scale_x)))
+    new_h = max(1, int(round(ch / scale)))
+
+    cap_mid_1x = ((oy + cap_top) + (oy + cap_bot)) / (2.0 * scale)
+    txt_mid_x_1x = ((ox + bb_txt[0] + ox + bb_txt[2]) / 2.0) / scale * scale_x
+    under_extra = (bb_txt[3] - cap_bot) / scale
+    target_cy = (rh - 1) / 2.0 - (0.7 if under_extra > 1.0 and rh <= 19 else 0.3 if under_extra > 1.0 else 0.0)
+    dx = int(round(cx_target - txt_mid_x_1x))
+    dy = int(round(target_cy - cap_mid_1x))
+
+    g_y0, g_y1 = oy + cap_top, oy + cap_bot
+    out = Image.new('RGBA', (w, h), bg_rgba)
+
+    for r in range(5):
+        top_c, mid_c, bot_c, st_c = _CAMISSION_BTN_STYLES[r]
+        grad = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+        gpx = grad.load()
+        for yy in range(ch):
+            t = max(0.0, min(1.0, (yy - g_y0) / max(1, (g_y1 - g_y0))))
+            if t < 0.5:
+                u = t * 2.0
+                c = tuple(int(round(top_c[i] + (mid_c[i] - top_c[i]) * u)) for i in range(3))
+            else:
+                u = (t - 0.5) * 2.0
+                c = tuple(int(round(mid_c[i] + (bot_c[i] - mid_c[i]) * u)) for i in range(3))
+            for xx in range(cw):
+                gpx[xx, yy] = (*c, 255)
+        layer = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+        layer.paste(Image.new('RGBA', (cw, ch), (*st_c, 255)), (0, 0), m_stroke)
+        layer.paste(grad, (0, 0), m_fill)
+        small = layer.resize((new_w, new_h), Image.Resampling.LANCZOS)
+        row = Image.new('RGBA', (w, rh), bg_rgba)
+        row.alpha_composite(small, (dx, dy))
+        if dot_pixels:
+            rpx = row.load()
+            for x, y, col in dot_pixels:
+                rpx[x, y] = col
+        out.paste(row, (0, r * rh))
+    return out
+
+
 def make_dtt_in_possession(reader: PackReader, lang: str) -> Image.Image:
     lbl = 'ĐÃ SỞ HỮU' if lang == 'vi' else 'OWNED'
     vis = draw_tilted_stamp((178, 75), lbl, 10, (215, 252, 255, 255), (52, 218, 255, 245),
@@ -4424,6 +4533,13 @@ def build_v8_additions(reader: PackReader, out_root: Path, lang: str):
                 make_camission_stamp(reader, 'CAMission/Stamp_Completion', lang))
     save_v8_i16(reader, out_root, lang, 'fx', 'CAMission/Stamp_Completion_Effect',
                 make_camission_stamp(reader, 'CAMission/Stamp_Completion_Effect', lang))
+    for cam_bt in (
+        'CAMission/Bt_CaMission_Quest',
+        'CAMission/Bt_CaMission_Quest2',
+        'CAMission/Bt_CaMission_Quest_NoticeAdd',
+        'CAMission/Bt_CaMission_Quest2_NoticeAdd',
+    ):
+        save_v8_i16(reader, out_root, lang, 'fx', cam_bt, [make_camission_quest_btn(reader, cam_bt, lang)])
     save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_ImgLimited',
                 [make_small_pill_tag((45, 13), 'GIỚI HẠN' if lang == 'vi' else 'LIMITED', (24, 98, 188), (165, 228, 255), max_size=8)])
     save_v8_i16(reader, out_root, lang, 'fx', 'DTT/DTT_ImgPointRewardComplet',
