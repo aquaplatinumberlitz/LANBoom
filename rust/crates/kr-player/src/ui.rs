@@ -143,23 +143,21 @@ impl Player {
             if selected {
                 label = label.push(self.server_status(self.server));
             }
-            let item = button(
-                row![
-                    text(if selected { "●" } else { "○" })
-                        .size(12)
-                        .color(if selected { look::SUN } else { look::MUTED }),
-                    label
-                ]
-                .spacing(9)
-                .align_y(Alignment::Center),
-            )
-            .padding([6, 9])
-            .width(Length::Fill)
-            .style(look::secondary)
-            .on_press_maybe(
-                self.server_editable()
-                    .then(|| Message::Select(entry.id.clone())),
-            );
+            let item = button(label)
+                .padding([6, 9])
+                .width(Length::Fill)
+                .style(move |theme, status| {
+                    let mut style = look::secondary(theme, status);
+                    if selected {
+                        style.border.color = look::MUTED;
+                        style.border.width = 1.5;
+                    }
+                    style
+                })
+                .on_press_maybe(
+                    self.server_editable()
+                        .then(|| Message::Select(entry.id.clone())),
+                );
             let mut line = row![item].spacing(5).align_y(Alignment::Center);
             if entry.invite.is_some() {
                 line = line.push(

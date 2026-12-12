@@ -1266,6 +1266,24 @@ async fn stream(
                 native_failure(e, "room_request", last.0, last.1))? {
                 continue;
             }
+            if opcode == kr_wire::kr00967::f4_shop_mypage::BOMB_CHANGE_C2S
+                && resources.allow_f4_shop_521_746
+                && lane.in_lobby() && (!room.in_room() || room.in_waiting_room())
+                && let Ok(change) = kr_wire::kr00967::f4_shop_mypage::BombChange::decode(input.body())
+            {
+                driver.inspect().await?;
+                // MyPage inventory 224 currently projects only the primary authority.
+                if change.local == 0 && let Some(owner) = driver.authorities().first() {
+                    let player_id = owner.player().player_id;
+                    let persisted = persist_bomb_change(player_id, &resources, change).await;
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event":"native_tls_f4_bomb_registration", "player_id":player_id,
+                        "slot":change.slot, "sys_item_id":change.item, "equip":change.equip,
+                        "persisted":persisted
+                    }));
+                }
+                continue;
+            }
             if let Some(live) = &live
                 && let Some(family) = live.hub.family_for_input(&input)
             {
@@ -3898,10 +3916,61 @@ async fn emit_f4_inventory_313(
     Ok(())
 }
 
-pub(super) async fn build_f4_inventory_224_payload(
+const BOMB_SLOTS: [&str; kr_wire::kr00967::f4_shop_mypage::PERMANENT_BOMB_SLOTS] =
+    ["kr-slot-t14-0", "kr-slot-t14-1"];
+
+async fn persist_bomb_change(
     player_id: i64,
     resources: &Resources,
-) -> io::Result<Option<(Vec<u8>, usize)>> {
+    change: kr_wire::kr00967::f4_shop_mypage::BombChange,
+) -> bool {
+    let (Some(cat), Some(service), Some(&slot)) = (
+        resources.shop_ssi1_catalog.as_deref(),
+        resources.account_service.as_ref(),
+        BOMB_SLOTS.get(change.slot as usize),
+    ) else {
+        return false;
+    };
+    if change.local != 0 || !cat.is_bomb(change.item) {
+        return false;
+    }
+    let Ok(equipped) = service.equipped_list(player_id).await else {
+        return false;
+    };
+    for eq in equipped {
+        if cat.native_sys_id(&eq.sku_id) == Some(change.item) {
+            return eq.slot == slot
+                && (change.equip || service.unequip_slot(player_id, slot).await == Ok(true));
+        }
+    }
+    if !change.equip {
+        return false;
+    }
+    let Ok(items) = service.inventory_list(player_id).await else {
+        return false;
+    };
+    let Some(item) = items
+        .iter()
+        .find(|i| i.active && cat.native_sys_id(&i.sku_id) == Some(change.item))
+    else {
+        return false;
+    };
+    service
+        .equip_native_item(player_id, &item.sku_id, slot)
+        .await
+        .is_ok()
+}
+
+struct BagSnapshot {
+    payload: Vec<u8>,
+    emitted: usize,
+    bombs: [u32; BOMB_SLOTS.len()],
+}
+
+async fn build_f4_inventory_224_payload(
+    player_id: i64,
+    resources: &Resources,
+) -> io::Result<Option<BagSnapshot>> {
     use kr_wire::kr00967::inventory::{Inventory224, InventoryItemGroup, ItemRecord11CE930};
 
     if !resources.allow_f4_shop_521_746 {
@@ -3916,12 +3985,24 @@ pub(super) async fn build_f4_inventory_224_payload(
     let Ok(items) = service.inventory_list(player_id).await else {
         return Ok(None);
     };
+    let mut bombs = [0; BOMB_SLOTS.len()];
     let equipped_by_sku: std::collections::HashMap<String, u8> = service
         .equipped_list(player_id)
         .await
         .unwrap_or_default()
         .into_iter()
         .filter_map(|eq| {
+            // 654 supplies the order; 224 must also set the native DIYBomb marker.
+            if let Some(id) = cat.native_sys_id(&eq.sku_id)
+                && cat.is_bomb(id)
+            {
+                if let Some(idx) = BOMB_SLOTS.iter().position(|&s| s == eq.slot)
+                    && items.iter().any(|i| i.active && i.sku_id == eq.sku_id)
+                {
+                    bombs[idx] = id;
+                }
+                return None;
+            }
             let slot_idx = eq
                 .slot
                 .strip_prefix("kr-slot-")
@@ -3981,7 +4062,10 @@ pub(super) async fn build_f4_inventory_224_payload(
             continue;
         };
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
-        let equip_slot: u8 = if equipped_pet_sys_id == Some(sys_item_id)
+        // 0x11862A0 only returns registered items marked 249 to the bag on removal.
+        let equip_slot: u8 = if sys_item_id != 0 && bombs.contains(&sys_item_id) {
+            249
+        } else if equipped_pet_sys_id == Some(sys_item_id)
             || equipped_by_sku.contains_key(&item.sku_id)
         {
             0
@@ -4006,7 +4090,11 @@ pub(super) async fn build_f4_inventory_224_payload(
         }],
     }
     .encode()?;
-    Ok(Some((payload, emitted)))
+    Ok(Some(BagSnapshot {
+        payload,
+        emitted,
+        bombs,
+    }))
 }
 
 async fn sync_f4_owned_inventory_313(
@@ -4025,12 +4113,25 @@ async fn sync_f4_owned_inventory_313(
     else {
         return Ok(());
     };
-    let Some((payload, emitted)) = build_f4_inventory_224_payload(player_id, resources).await?
+    let Some(BagSnapshot {
+        payload,
+        emitted,
+        bombs,
+    }) = build_f4_inventory_224_payload(player_id, resources).await?
     else {
         return Ok(());
     };
     driver
         .lobby_reply(lane, send, Inventory224::OPCODE, &payload)
+        .await?;
+    let slots = kr_wire::kr00967::f4_shop_mypage::bomb_slots_654(0, bombs)?;
+    driver
+        .lobby_reply(
+            lane,
+            send,
+            kr_wire::kr00967::f4_shop_mypage::BOMB_SLOTS_S2C,
+            &slots,
+        )
         .await?;
     let _ = resources.events.try_send(serde_json::json!({
         "event": "native_tls_f4_inventory_synced",
@@ -4100,6 +4201,9 @@ pub(super) async fn persist_f4_equip_770_for_player(
                     .and_then(|v| u32::try_from(v).ok())
                     .unwrap_or(0);
                 off += 4;
+                if cat.is_bomb(sys_item_id) {
+                    continue;
+                }
                 let sub_slot = if item_ord == 0 {
                     slot.clone()
                 } else {
@@ -4207,6 +4311,10 @@ pub(super) async fn persist_f4_equip_512_for_player(
         let sys_item_id =
             u32::try_from(kr_wire::read_uint(&body[off + 2..off + 6], kr_wire::Width::U32).ok()?)
                 .ok()?;
+        // The closing 512 reports a generic bomb sub-slot (249), not the DIYBomb index.
+        if cat.is_bomb(sys_item_id) {
+            continue;
+        }
         let mut candidate_keys = cat.all_item_keys_for_sys_item_id(sys_item_id);
         let extra_keys: &[u32] = match sys_item_id {
             600_001 => &[1_600_281, 600_001],
@@ -6312,8 +6420,12 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
             // in `CPetMan`. Sync `PetList226` + `Pet428Projection` without clearing `equipped`.
             let local_idx = PetBag584::decode(body).map_or(0, |p| p.group.min(1));
             let mut replies = Vec::new();
-            if let Some((inv224, _)) = build_f4_inventory_224_payload(player_id, resources).await? {
-                replies.push((Inventory224::OPCODE, inv224));
+            if let Some(bag) = build_f4_inventory_224_payload(player_id, resources).await? {
+                replies.push((Inventory224::OPCODE, bag.payload));
+                replies.push((
+                    kr_wire::kr00967::f4_shop_mypage::BOMB_SLOTS_S2C,
+                    kr_wire::kr00967::f4_shop_mypage::bomb_slots_654(0, bag.bombs)?,
+                ));
             }
             replies.extend(build_mypage_pet_sync_packets(owner, resources).await?);
             if replies.is_empty() {

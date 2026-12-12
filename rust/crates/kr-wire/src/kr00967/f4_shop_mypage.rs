@@ -2097,6 +2097,62 @@ pub fn parse_fxstock_sysitems(stream_bytes: &[u8]) -> io::Result<Vec<SysItemCata
     Ok(records)
 }
 
+pub const BOMB_SLOTS_S2C: u32 = 654;
+pub const BOMB_CHANGE_C2S: u32 = 666;
+pub const PERMANENT_BOMB_SLOTS: usize = 2;
+
+/// DIYBomb writer 0x117DD50, distinct from S→C 666 (custom map).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BombChange {
+    pub local: u32,
+    pub slot: u32,
+    pub item: u32,
+    pub equip: bool,
+}
+
+impl BombChange {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut input = Reader::new(body)?;
+        if body.len() != 27 || input.u32()? != 0 {
+            return Err(invalid_data("invalid DIYBomb request"));
+        }
+        let stream = input.blob()?;
+        input.finish()?;
+        // Raw CMemoryStream: magic, inner length, compression flag, 3 LE words + bool.
+        let Some(raw) = stream.strip_prefix(&[0x18, 14, 0, 0, 0, 0]) else {
+            return Err(invalid_data("invalid DIYBomb stream"));
+        };
+        if raw[12] > 1 {
+            return Err(invalid_data("invalid DIYBomb action"));
+        }
+        let word = |i: usize| u32::from_le_bytes(raw[i..i + 4].try_into().expect("fixed length"));
+        Ok(Self {
+            local: word(0),
+            slot: word(4),
+            item: word(8),
+            equip: raw[12] == 1,
+        })
+    }
+}
+
+/// KR 00967 DIYBomb slots: 0xD8AC30 reads status + stream, 0x518660 reads
+/// the local player and vector. Only the first two slots are permanent.
+pub fn bomb_slots_654(local: u32, items: [u32; PERMANENT_BOMB_SLOTS]) -> io::Result<Vec<u8>> {
+    let mut raw = local.to_le_bytes().to_vec();
+    raw.extend_from_slice(&6u32.to_le_bytes());
+    for index in 0..6u32 {
+        raw.extend_from_slice(&index.to_le_bytes());
+        let item = items.get(index as usize);
+        raw.extend_from_slice(&item.copied().unwrap_or_default().to_le_bytes());
+        raw.push(u8::from(item.is_some()));
+        raw.extend_from_slice(&[0; 16]);
+    }
+    let mut out = Writer::default();
+    out.u32(0)?;
+    out.0.extend(encode_memory_stream_raw_blob(&raw)?);
+    Ok(out.0)
+}
+
 /// Encode a pre-framed `CMemoryStream` buffer (`0x18` + `u32 inner_len` + `inner`)
 /// matching `CRecvPacket +0x5c`.
 pub fn encode_memory_stream_blob(stream_bytes: &[u8]) -> io::Result<Vec<u8>> {
@@ -2781,6 +2837,46 @@ pub fn decode_game_options_save_776(body: &[u8]) -> io::Result<(Vec<u8>, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diy_bomb_registration_and_permanent_slots() {
+        let mut body = [
+            150, 202, 83, 149, 150, 202, 83, 134, 150, 202, 93, 141, 150, 202, 83, 149, 150, 202,
+            83, 149, 192, 164, 83, 149, 165, 107, 91,
+        ];
+        let change = BombChange {
+            local: 0,
+            slot: 0,
+            item: 153198,
+            equip: true,
+        };
+        assert_eq!(BombChange::decode(&body).unwrap(), change);
+        body[26] = 90;
+        assert_eq!(
+            BombChange::decode(&body).unwrap(),
+            BombChange {
+                equip: false,
+                ..change
+            }
+        );
+        body[26] = 88;
+        assert!(BombChange::decode(&body).is_err());
+        assert!(BombChange::decode(&body[..26]).is_err());
+        let slots = bomb_slots_654(0, [153198, 0]).unwrap();
+        let (_, _, _, raw) = decode_memory_stream(&slots[4..]);
+        assert_eq!(raw.len(), 8 + 6 * 25);
+        assert_eq!(raw[4], 6);
+        assert_eq!(raw[12..16], 153198u32.to_le_bytes());
+        assert_eq!(
+            raw[8..]
+                .as_chunks::<25>()
+                .0
+                .iter()
+                .map(|r| r[8])
+                .collect::<Vec<_>>(),
+            [1, 1, 0, 0, 0, 0]
+        );
+    }
 
     fn decode_memory_stream(wire: &[u8]) -> (u8, u32, u8, Vec<u8>) {
         let mut r = Reader::new(wire).unwrap();

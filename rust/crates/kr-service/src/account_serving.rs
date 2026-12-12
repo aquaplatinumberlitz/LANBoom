@@ -1033,6 +1033,20 @@ impl LoadedShopSsi1Catalog {
         keys
     }
 
+    pub(crate) fn native_sys_id(&self, sku: &str) -> Option<u32> {
+        if let Some(key) = sku.strip_prefix("kr-item-") {
+            self.sys_item_id(key.parse().ok()?)
+        } else {
+            sku.strip_prefix("kr-sysitem-")?.parse().ok()
+        }
+    }
+
+    pub(crate) fn is_bomb(&self, id: u32) -> bool {
+        self.sys_items_by_id
+            .get(&id)
+            .is_some_and(|r| r.item_type == 14)
+    }
+
     pub(crate) fn project_equipped_accessories<'a>(
         &self,
         skus: impl IntoIterator<Item = &'a str>,
@@ -1041,16 +1055,7 @@ impl LoadedShopSsi1Catalog {
         let mut out =
             kr_wire::kr00967::SlotAccessoryPacket::from_equipped_skus(sku_list.iter().copied());
         for sku in sku_list {
-            let sys_id = if let Some(item_key) = sku
-                .strip_prefix("kr-item-")
-                .and_then(|s| s.parse::<u32>().ok())
-            {
-                self.sys_item_id(item_key)
-            } else {
-                sku.strip_prefix("kr-sysitem-")
-                    .and_then(|s| s.parse::<u32>().ok())
-            };
-            let Some(sys_id) = sys_id else {
+            let Some(sys_id) = self.native_sys_id(sku) else {
                 continue;
             };
             let Some(rec) = self.sys_items_by_id.get(&sys_id) else {
@@ -1099,16 +1104,8 @@ impl LoadedShopSsi1Catalog {
                 }
                 // BombDeco (`Item/Bomb` / `Item/Bomb037` / `sys_id = 20001..`)
                 14 if out.bomb_decos.len() < 9 => {
-                    let bomb_id = leaf
-                        .strip_prefix("Bomb")
-                        .and_then(|s| s.parse::<u32>().ok())
-                        .filter(|&id| id > 0)
-                        .or_else(|| {
-                            (20_001..=20_699)
-                                .contains(&sys_id)
-                                .then_some(sys_id - 20_000)
-                        })
-                        .unwrap_or(1);
+                    // Use the same sprite index as S→C 51, including generic Item/Bomb icons.
+                    let bomb_id = rec.field_80;
                     if !out.bomb_decos.iter().any(|&(b, _, _)| b == bomb_id) {
                         out.bomb_decos.push((bomb_id, 0, 0));
                     }
