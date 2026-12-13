@@ -2123,14 +2123,18 @@ class Batch:
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
-            dual = {"peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"pvp-draw", "pvp-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
             before = self.snapshot()
             save(dest / "before.json", before)
             save(dest / "startup.json", {"seconds": time.monotonic() - at, "clients": len(self.clients)})
-            if case.recipe == "peer-gear":
+            if case.recipe in {"pvp-draw", "pvp-stalemate"}:
+                from .pvp_draw import check_draw
+
+                check_draw(self, a, b, before, timed=case.recipe == "pvp-stalemate")
+            elif case.recipe == "peer-gear":
                 from .room_gear import check_peer_gear
 
                 verdict = check_peer_gear(self, a, b, before)
@@ -2346,7 +2350,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"pvp-draw", "pvp-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

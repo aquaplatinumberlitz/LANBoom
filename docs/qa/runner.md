@@ -420,6 +420,17 @@ phiên bot đóng sạch, sau đó mẫu S1 khỏe với 0 phòng và đúng s�
 người còn mở. Kiểm cả lỗi luồng phát sinh sau khi đã hiện sảnh.
 Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 
+## Hòa PvP, Forest07
+
+S1 thường, hai tài khoản fixture `qa1129-shared378.json`. Chạy
+`--case PVP-DRAW --case PVP-STALEMATE` cùng phiên. Ở PVP-DRAW cả hai tự
+đặt boom, đủ hai lần chết và lý do `all_dead`. Ở PVP-STALEMATE chờ đúng
+một trận hết giờ, không ai đặt boom hoặc bị loại, lý do `timeout`.
+Kiểm hai luồng 196 → 175 → 180, cả hai `draw/present`, một giao dịch
++50 EXP/+50 vàng mỗi người và số dư sau khi rời phòng. Xem
+`settlement.json`. Chỉ chấm hành vi. Đọc hai ảnh `*-draw.png` riêng để
+kiểm nhãn trên bảng kết quả, không suy chữ HÒA từ mức thưởng.
+
 ## Bỏ cuộc, đổi chủ và Ready lần hai
 
 T2 VI S1 thường với cặp cấp 1 trong `qa1143-room.json`, cùng gói CP426.

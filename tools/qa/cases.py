@@ -59,6 +59,8 @@ RC2-SOLO|P0|C|create ready play result return_room leave|Solo loss after self-tr
 RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart|login-exit
 ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
+PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead and one payment each; panel text separate|pvp-draw
+PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 both survive until zero: two draws, timeout and one payment each; panel text separate|pvp-stalemate
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
