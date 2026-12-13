@@ -77,7 +77,7 @@ GEAR-RENT|P1|B|profile bag close_bag logout login|Expire during session, refresh
 GEAR-PEER|P1|B|profile bag equip unequip close_bag|217 and 218 independently visible to peer; compare four states
 GEAR-HORN|P1|C|create leave|Peer sees entry fanfare on/off/on and not after expiry
 SHOP-CATEGORIES|P1|B|shop browse leave_shop|Background, flag, floor, effects and ID gated according to verified availability
-SHOP-FULL|P1|B|shop offer buy leave_shop|Real full bag or insufficient balance rejects without mutation
+SHOP-FULL|P1|B|shop offer buy leave_shop|Full inventory or one Xu short: correct VI denial without purchase or mutation|denied
 SHOP-TEXT|P2|B|shop browse leave_shop|Names, descriptions, Vietnamese terminology and item tooltips fit
 GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and CaJJ
 GE-BUG-002|P1|C|create map ready play result return_room leave|Coloring respawn, paint, obstacles and score

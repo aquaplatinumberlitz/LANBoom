@@ -365,13 +365,17 @@ class Client:
         self.hover(355, 451)
         self.screen(label)
 
-    def buy(self, *, confirm=True):
+    def confirm_purchase(self, *, confirm=True):
         self.screen("offer" if confirm else "food_offer")
         start = self.batch.mark(self.name, "buy")
         self.click(270, 461)
         if confirm:
             self.screen("confirm")
             self.click(342, 395)
+        return start
+
+    def buy(self, *, confirm=True):
+        start = self.confirm_purchase(confirm=confirm)
         receipt = self.batch.event(start, "native_tls_f4_shop_506_replied")
         self.screen("success")
         self.click(400, 396)

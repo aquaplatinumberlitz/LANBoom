@@ -61,6 +61,17 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   đó không thể xanh nhờ chạy test server, T3 chỉ là sổ kiểm và bộ chạy các ca có sẵn.
   Không suy từ nhãn PASS của một lô sang toàn bộ Open Beta.
 
+## Shop · biên số dư và sức chứa
+
+S1 VI thường, mua boom 1602075 (9.900 Xu), mỗi lượt một bản sao DB chưa có món.
+Chạy riêng hai lần `--case SHOP-FULL`: `short433.json` (9.899 Xu, còn ô) và
+`full433.json` (đủ tiền, mở túi trước để xác nhận trạng thái 160 ô đã dùng).
+Giữ số dư khớp sổ giao dịch khi tạo dữ liệu thử. Sau xác nhận, kiểm vùng chữ
+`short_cash` hoặc `bag_full` theo ảnh 015-A-low-3 của short427 và 022-A-low-3
+của bag426. Đóng hoặc hủy, về sảnh, không có 506 và không đổi ví hay đồ.
+Chạy đối chứng `exact428.json` (9.900 Xu) với `--case RC3-18 --case BOOM-EQUIP`.
+Hai lượt từ chối tính một ID; không suy đã kiểm đường từ chối phía server.
+
 ## Trang cá nhân · VI 800×600
 
 - S1 thường, `dialog76-fix.json` + `regions76.json` trong `local/runs/qa-fixtures/`.
