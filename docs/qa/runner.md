@@ -277,7 +277,11 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   (79,151,142,167) và `perfect_second` (79,176,142,192), ngưỡng 7 để cho phép
   đổi nền dòng được chọn. `perfect_xp` (279,363,322,375) và `perfect_gold`
   (474,364,493,374) dùng ngưỡng 4. Cả hai máy phải có đủ bốn vùng khớp trong
-  cùng một ảnh của từng máy. Đổi cấp hoặc nhân vật cần kiểm lại mẫu và tốc độ.
+  cùng một ảnh của từng máy. Dùng cấp **trước trận** theo tài khoản A/B,
+  không theo ghế. Cấp 2 thay riêng EXP bằng `award_B_xp_lv2` khi thắng
+  hoặc `award_A_xp_lv2` khi thua (cùng vùng EXP đã kiểm ở Zombie04).
+  Nếu thiếu mẫu, vẫn kiểm DB và ghi BLOCKED; xem `award-check.json`.
+  Khi đổi nhân vật cần kiểm lại tốc độ.
   Hai đường vào dùng chung tối đa 12 lượt theo hàng trên và dưới. Chỉ dò
   lại nhóm còn thiếu; không dọn đủ thì BLOCKED. Nếu cả hai đường còn
   quái và đã có cả 127/19 lẫn 170 life170-19 trong màn Golem, dừng

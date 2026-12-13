@@ -18,7 +18,7 @@ from pathlib import Path
 import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
-from .actions import Client, paired_frames, wait
+from .actions import Client, award_xp, paired_frames, wait
 from .cases import DEFEAT_MAPS
 from .catalog import digest
 from .model import (
@@ -63,6 +63,18 @@ def stop(proc):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def coop_award_labels(before, players, victory, check_loss_rows):
+    """Match the local award by client identity, irrespective of host or room slot."""
+    labels = ("perfect_first", "perfect_second", "perfect_gold") if victory else ("boss_lose", "award_A_gold")
+    if check_loss_rows:
+        labels = ("award_A_gold",)
+    levels = {pid: level for pid, _, _, level in before["players"]}
+    return {
+        seat: (*labels, award_xp(victory, levels[pid], first="perfect_xp" if victory else None))
+        for seat, pid in zip("AB", players, strict=True)
+    }
 
 
 class Batch:
@@ -504,8 +516,9 @@ class Batch:
         win, loss = players[survivor.name], players[quitter.name]
         before = self.snapshot()
         levels = {p: level for p, _, _, level in before["players"]}
-        if levels.get(win) != 1:
-            raise FileNotFoundError("forfeit needs level 1 award reference")
+        xp = award_xp(True, levels[win])
+        if xp not in self.refs:
+            raise FileNotFoundError(f"missing forfeit reference: {xp}")
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         host.start_match(guest)
         start = self.mark(quitter.name, "forfeit")
@@ -517,7 +530,7 @@ class Batch:
         def result():
             frame = survivor.frame()
             winner = "award_B_win" if guest_leaves else "reverse_B_win"
-            keys = ("result", winner, f"lost{lost}", "award_B_gold", "award_B_xp")
+            keys = ("result", winner, f"lost{lost}", "award_B_gold", xp)
             return frame if all(survivor.visible(k, frame) for k in keys) else None
 
         survivor.snap("forfeit", wait(result, survivor.until(7), "forfeit result"))
@@ -610,11 +623,8 @@ class Batch:
     def coop_result(self, host, guest, start, high, before, reason, *, victory=False, check_loss_rows=False):
         from .role_clock import loss_rows
 
-        labels = (("perfect_first", "perfect_second", "perfect_xp", "perfect_gold") if victory
-                  else ("boss_lose", "award_A_gold", "award_A_xp"))
-        if check_loss_rows:
-            labels = ("award_A_gold", "award_A_xp")
-        references = all(name in self.refs for name in labels)
+        labels = coop_award_labels(before, self.cfg["players"], victory, check_loss_rows)
+        missing = {key for keys in labels.values() for key in keys if key not in self.refs}
         pair = (host, guest)
         rank = time.monotonic()
         # PvE may use a different panel from PvP. Retain both views even
@@ -631,7 +641,8 @@ class Batch:
                 for who in pair:
                     frame = who.frame()
                     captured.append((who, i, time.monotonic() - rank, frame))
-                    if references and all(who.visible(name, frame) for name in labels) and (not check_loss_rows or loss_rows(frame)):
+                    if (not missing and all(who.visible(name, frame) for name in labels[who.name])
+                            and (not check_loss_rows or loss_rows(frame))):
                         seen.add(who.name)
         finally:
             save(self.dest / "panel-times.json", [(w.name, n, t) for w, n, t, _ in captured])
@@ -667,12 +678,13 @@ class Batch:
             raise AssertionError("expected two matching PvE outcomes and payments")
         if any(before[k] != after[k] for k in ("inventory", "equipped", "cash")):
             raise AssertionError("PvE settlement changed gear or cash")
-        if not references:
-            raise FileNotFoundError(f"need verified PvE {outcome} references")
+        save(self.dest / "award-check.json", {"labels": labels, "seen": sorted(seen), "missing": sorted(missing)})
+        if missing:
+            raise FileNotFoundError(f"need verified PvE {outcome} references: {sorted(missing)}")
         if len(seen) != 2 and any(t > n + 1 for _, n, t, _ in captured):
             raise FileNotFoundError("late sampling missed PvE result; inspect panel-times.json")
         if len(seen) != 2:
-            raise AssertionError(f"missing PvE {outcome} result text or incorrect level 1 award on either screen")
+            raise AssertionError(f"missing PvE {outcome} result text or incorrect award on either screen")
 
     @staticmethod
     def space_down(host):
