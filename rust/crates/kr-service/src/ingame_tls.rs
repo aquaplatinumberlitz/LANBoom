@@ -671,6 +671,35 @@ fn charge_bytes(resources: &Resources, input: &native::Input, active: bool) -> i
     Ok(())
 }
 
+/// A MyPage character change temporarily removes the previous avatar's
+/// cosmetics on exit; reopening sends the inverse 512. Ordinary equipment
+/// commits omit the second 79. Match only this close sequence per stream.
+#[derive(Default)]
+enum ProfileExit {
+    #[default]
+    Idle,
+    Equipment,
+    Character,
+    Closing,
+}
+
+impl ProfileExit {
+    fn observe(&mut self, opcode: u32) -> bool {
+        use ProfileExit::*;
+        if opcode == 15 {
+            return false;
+        }
+        let refresh = matches!(self, Closing) && opcode == 512;
+        *self = match (&*self, opcode) {
+            (_, 771) | (Equipment, 770) => Equipment,
+            (Equipment, 79) => Character,
+            (Character, 114) => Closing,
+            _ => Idle,
+        };
+        refresh
+    }
+}
+
 async fn stream(
     mut send: quinn::SendStream,
     mut recv: quinn::RecvStream,
@@ -902,6 +931,7 @@ async fn stream(
     let mut f4_sys_item_51_sent = false;
     let mut f4_shop_exit_pending_return = false;
     let mut room_character_change = false;
+    let mut profile_exit = ProfileExit::default();
     let mut session_map_bookmarks: Vec<String> = Vec::new();
     let mut stage_exit_103_sent = false;
     let mut room = room::State::default();
@@ -1017,7 +1047,9 @@ async fn stream(
             let opcode = input.opcode;
             // In-room character selection (92) can bracket a transient 512
             // removal. Keep dispatching it, but do not erase MyPage gear.
-            let character_refresh = opcode == 512 && room_character_change && room.in_room();
+            let profile_refresh = profile_exit.observe(opcode);
+            let character_refresh = (opcode == 512 && room_character_change && room.in_room())
+                || (profile_refresh && !room.in_room() && input.body().get(..1).is_some_and(|b| kr_wire::read_uint(b, kr_wire::Width::U8).ok() == Some(3)));
             if opcode != 15 {
                 room_character_change = opcode == 92 && room.in_room();
             }
@@ -3993,6 +4025,20 @@ struct BagSnapshot {
     bombs: [u32; BOMB_SLOTS.len()],
 }
 
+// 00967 uses an OLE DATE for the permanent flag (year >= 2100,
+// 11CB740) and an independent whole-hour countdown (11CB780).
+fn inventory_expiry(end: Option<i64>, now: i64) -> ([u8; 8], u32) {
+    const PERMANENT: f64 = 73_051.0; // 2100-01-01
+    match end {
+        None => (PERMANENT.to_le_bytes(), 2_400_000),
+        Some(end) => {
+            let date = 25_569.0 + end as f64 / 86_400.0;
+            let hours = (end.saturating_sub(now).max(0) as u64).div_ceil(3600);
+            (date.to_le_bytes(), hours.min(i32::MAX as u64) as u32)
+        }
+    }
+}
+
 async fn build_f4_inventory_224_payload(
     player_id: i64,
     resources: &Resources,
@@ -4052,6 +4098,7 @@ async fn build_f4_inventory_224_payload(
             .and_then(|pets| pets.into_iter().find(|p| p.equipped).map(|p| p.pet_sys_id))
     };
     // S→C 224 resets the bag, including when empty. Session entitlements are not ownership.
+    let now = crate::account_serving::LoadedShopSsi1Catalog::now_unix_secs();
     let mut records = Vec::with_capacity(items.len());
     for item in items.into_iter().filter(|i| i.active) {
         let sys_item_id = if let Some(item_key) = item
@@ -4110,15 +4157,49 @@ async fn build_f4_inventory_224_payload(
         } else {
             255
         };
+        let (raw8, d) = inventory_expiry(item.expires_at, now);
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
             b: u16::from(equip_slot),
             c: qty,
             text: String::new(),
-            raw8: [0u8; 8],
-            d: 2_400_000,
+            raw8,
+            d,
             e: 0,
         });
+    }
+    if resources.is_unlock_all() {
+        // 224 also feeds the character picker. Only advertise missing
+        // character rights in avatar slots (never 255, the bag). Several
+        // stock rows can refer to one character. Keep owned items intact.
+        let (raw8, d) = inventory_expiry(None, now);
+        let mut seen: std::collections::HashSet<_> = records
+            .iter()
+            .filter_map(|item| cat.sys_items_by_id.get(&item.a))
+            .filter(|rec| rec.item_type == 16)
+            .map(|rec| rec.field_56)
+            .collect();
+        for id in cat.bomber_unlock_sys_ids() {
+            let Some(rec) = cat.sys_items_by_id.get(id) else {
+                continue;
+            };
+            if rec.field_56 < 8 || !seen.insert(rec.field_56) {
+                continue;
+            }
+            records.push(ItemRecord11CE930 {
+                a: *id,
+                b: if rec.field_56 <= 11 {
+                    144 + rec.field_56 as u16
+                } else {
+                    144
+                },
+                c: 1,
+                text: String::new(),
+                raw8,
+                d,
+                e: 0,
+            });
+        }
     }
     let emitted = records.len();
     let payload = Inventory224 {
@@ -4240,7 +4321,12 @@ pub(super) async fn persist_f4_equip_770_for_player(
                     .unwrap_or(0);
                 off += 4;
                 // 770 groups several cosmetics together; only 512 has their native slots.
-                if cat.is_bomb(sys_item_id) || cat.uses_cosmetic_subslot(sys_item_id) {
+                // Both can echo session characters; never auto-buy them on close.
+                if cat.is_bomb(sys_item_id)
+                    || cat.uses_cosmetic_subslot(sys_item_id)
+                    || (resources.is_unlock_all()
+                        && cat.bomber_unlock_sys_ids().contains(&sys_item_id))
+                {
                     continue;
                 }
                 let sub_slot = if item_ord == 0 {
@@ -4352,7 +4438,9 @@ pub(super) async fn persist_f4_equip_512_for_player(
             u32::try_from(kr_wire::read_uint(&body[off + 2..off + 6], kr_wire::Width::U32).ok()?)
                 .ok()?;
         // The closing 512 reports a generic bomb sub-slot (249), not the DIYBomb index.
-        if cat.is_bomb(sys_item_id) {
+        if cat.is_bomb(sys_item_id)
+            || (resources.is_unlock_all() && cat.bomber_unlock_sys_ids().contains(&sys_item_id))
+        {
             continue;
         }
         let mut candidate_keys = cat.all_item_keys_for_sys_item_id(sys_item_id);

@@ -3207,7 +3207,38 @@ fn diy_bomb_requires_ownership_and_preserves_other_slots() {
 }
 
 #[test]
+fn profile_exit_distinguishes_switch_from_manual_removal() {
+    let mut exit = ProfileExit::default();
+    for (ops, refresh) in [
+        (&[771, 770, 79, 114][..], true),
+        (&[771, 79, 114], true),
+        (&[771, 770, 114], false),
+        (&[771, 79, 80, 114], false),
+        (&[79, 114], false),
+    ] {
+        for &op in ops {
+            assert!(!exit.observe(op));
+        }
+        assert_eq!(exit.observe(512), refresh);
+        assert!(!exit.observe(512));
+    }
+}
+
+#[test]
+fn inventory_expiry_matches_date_and_countdown() {
+    let now = 1_704_067_200; // 2024-01-01 UTC
+    for (seconds, expected) in [(0, 0), (1, 1), (3600, 1), (3601, 2), (190800, 53)] {
+        let (date, hours) = inventory_expiry(Some(now + seconds), now);
+        assert_eq!(hours, expected);
+        let elapsed = (f64::from_le_bytes(date) - 45_292.0) * 86_400.0;
+        assert_eq!(elapsed.round() as i64, seconds);
+    }
+    assert_eq!(inventory_expiry(None, now).0, 73_051.0f64.to_le_bytes());
+}
+
+#[test]
 fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
+    use kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord;
     use kr_wire::kr00967::inventory::Inventory224;
 
     let _serial = TEST_SERIAL.lock().unwrap();
@@ -3225,7 +3256,24 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
 
     fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 1, 0, 0, 0])).unwrap();
     let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
-    cat.bomber_unlock_sys_ids.push(42);
+    for id in [42, 43] {
+        cat.bomber_unlock_sys_ids.push(id);
+        cat.sys_items_by_id.insert(
+            id,
+            SysItemCatalogRecord {
+                item_id: id,
+                item_type: 16,
+                icon: b"Item/Bomber8".to_vec(),
+                field_56: 8,
+                field_68: 8,
+                field_80: 3,
+                name: vec![],
+                rarity_grade: 0,
+                field_128: 0,
+                field_140: 0,
+            },
+        );
+    }
     cat.item_ids_by_key.insert(12345, 76_000);
 
     runtime().block_on(async {
@@ -3252,7 +3300,33 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             assert_eq!(bag.groups.len(), 1);
             let group = &bag.groups[0];
             assert_eq!(group.selector, 0);
-            assert_eq!((emitted, group.items.len()), (expected, expected));
+            let total = expected + usize::from(unlocked);
+            assert_eq!((emitted, group.items.len()), (total, total));
+            assert_eq!(group.items.iter().filter(|r| r.b == 255).count(), expected);
+            if unlocked {
+                let avatar = group.items.last().unwrap();
+                assert_eq!((avatar.a, avatar.b), (42, 152));
+                let body = fields(&[
+                    (3, Width::U8),
+                    (0, Width::U8),
+                    (1, Width::U16),
+                    (152, Width::U16),
+                    (42, Width::U32),
+                ]);
+                assert!(
+                    persist_f4_equip_512_for_player(player.player_id, res, &body)
+                        .await
+                        .is_none()
+                );
+            }
+            assert_eq!(
+                service
+                    .inventory_list(player.player_id)
+                    .await
+                    .unwrap()
+                    .len(),
+                expected
+            );
             if expected == 0 {
                 assert!(
                     service

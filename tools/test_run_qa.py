@@ -39,6 +39,15 @@ class RunnerTests(unittest.TestCase):
                 c.id,
             )
 
+    def test_unlock_bag_before_purchase(self):
+        from types import SimpleNamespace
+
+        from run_qa import select
+
+        # CLI argument order must not cause a write before the clean-bag assertion.
+        suite = select(SimpleNamespace(tier="T2", case=["RC3-14", "BAG-EMPTY"], lane=None))
+        self.assertEqual([case.id for case in suite], ["CATALOG", "BAG-EMPTY", "RC3-14"])
+
     def test_replay(self):
         for seed in range(75):
             path = monkey(seed)

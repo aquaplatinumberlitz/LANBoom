@@ -50,13 +50,36 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
 - Máy dự án: `local/runs/qa-fixtures/rc5-s1-base.json` và `rc5-all-base.json`
   dùng gói thử nội bộ `qa-rewards-1115/linux` (tên fixture không phải số phiên bản).
   Có các cặp tương ứng rc2/rc3/rc4. Tạo fixture mới khi đổi gói; không sửa dữ liệu
-  cũ trong khi chạy. Tách lô `unlock: true` cho RC3-1/4/5/8/14 và RC2-PET.
+  cũ trong khi chạy. Tách lô `unlock: true` cho RC3-1/4/5/8/9/10/14 và RC2-PET.
   S1 thường cần A chưa có boom 1602075, B chưa có 1602076 và offline khi nhận,
   A đủ Xu. Huy hiệu cần 1600033 + 1601029/30 đang đeo. Dùng DB sạch trước ca độc lập.
 - B/C chạy thẳng kr-prelogin. Các thao tác chưa có recipe, máy
   ảo Windows, Internet thật và chấm cảm quan vẫn cần nghiệm thu riêng. Các mục
   đó không thể xanh nhờ chạy test server, T3 chỉ là sổ kiểm và bộ chạy các ca có sẵn.
   Không suy từ nhãn PASS của một lô sang toàn bộ Open Beta.
+
+## Trang cá nhân · VI 800×600
+
+- Unlock All, `now-picker56-63.json`: RC3-10 mở Chọn nhân vật từ Trang cá nhân,
+  chọn 8–11, bấm Xác nhận và mở lại sau từng lần. So banner, dấu chọn và tên
+  không kèm số ngày với ảnh đã đọc thủ công (`qa1123-rc4diag56` cho banner,
+  `qa1123-char61-pick` cho tên). RC3-9 kiểm tooltip Tất cả (26/26) ngay tại
+  đây. Không suy ra lưu nhân vật mặc định khi tạo phòng. PROFILE-218 tháo
+  và gắn lại 1600040, kiểm ô 217, ô 218 và DB sau mỗi lượt đóng.
+- Unlock All, `clean63.json`: BAG-EMPTY trước khi mua, RC3-10, RC3-9. So lưới 8 ô
+  với ảnh `p535-unlock-bag/patched/screens/03_empty_items.png`, cấp 585
+  và kho SQLite rỗng. Không dùng fixture có đồ sẵn cho BAG-EMPTY.
+  RC3-1 dùng hai vùng đối chứng có nút ở `qa1123-rc3/RC3-1`, vì
+  Chợ ma thuật và Nhiệm vụ clan hiện dùng cùng vị trí.
+- S1 thường, `rent63.json`: RC3-7 dùng hai món 1602075 thuê và 1602076
+  vĩnh viễn. `rental_53h: true` đặt lại hạn 53 giờ trong bản sao DB tạm
+  trước khi chạy server. So dòng 2 ngày 5 giờ và phần tên không có dòng
+  thời hạn với mẫu đã đọc từ `qa1123-rent58` và `qa1123-rent61`.
+  Chưa kiểm đồng hồ giảm khi giữ mở túi. Kiểm tra đổi gói và hash khi chạy lại.
+
+- PET-SWAP, `pet65.json`: `permanent_pet: true` dịch ROI tên Bé Bông
+  xuống 28 px khi không còn dòng thời hạn. Vẫn dùng ảnh cũ và cùng ngưỡng;
+  không xác nhận mô tả kỹ năng từ tên.
 
 ## Làn A · Linux đóng gói
 
@@ -171,8 +194,11 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
 * BOMB-COLLIDE dùng cùng fixture, hai người tranh ô rồi tách ra và đặt lại.
   Sau hai báo chết 127/19 cần cùng bảng thua, cả đội all_dead, hai khoản
   thưởng thua và cùng về phòng. BOMB-HOLD giữ Space trong lúc né tới
-  tường trái, thả sau lần đặt thứ hai rồi né và đặt lại. Đứng yên trên
-  boom bị loại ở StageClear nên không dùng để kết luận kẹt phím.
+  tường trái, thả sau lần đặt thứ hai hoặc sau 7 giây. Đợi tan, kiểm ô cũ,
+  trở về đúng hàng xuất phát và bấm lại. Ảnh hai bên + `release.json`
+  tách giữ không lặp, dự đoán không hủy và không đặt lại được. Vẫn FAIL
+  nếu thiếu lần đặt thứ hai trong lúc giữ. Tránh hàng của khách để không
+  nhốt khách bằng lần đặt cuối.
 * Cả hai đường đo sáu cặp ảnh cách khoảng 2 giây, sau đó thoát về sảnh.
   Từ lượt chụp song song, xem cửa sổ chụp mỗi máy trong `capture-ms.json`.
   Xem `golem.json`: 22 lệnh 204 mỗi máy. Trên server so chênh lệch

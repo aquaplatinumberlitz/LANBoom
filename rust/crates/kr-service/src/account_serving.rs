@@ -646,7 +646,7 @@ impl LoadedShopSsi1Catalog {
         })
     }
 
-    fn now_unix_secs() -> i64 {
+    pub(crate) fn now_unix_secs() -> i64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(1_735_689_600, |d| {
