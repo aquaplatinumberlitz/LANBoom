@@ -13,6 +13,25 @@ DIGITS = (
 )
 
 
+def help_outlines(frame, name):
+    """Count dark red HELP! outline pixels at the two scripted blast sites."""
+    import numpy as np
+
+    sites = {
+        "MonSnowBear07": ((200, 480), (440, 480)),
+        "MonPen01": ((240, 120), (240, 360)),
+        "MonSeal01": ((40, 0), (600, 0)),
+        "MonTurtle01": ((40, 80), (40, 200)),
+        "MonGolem01": ((40, 440), (40, 40)),
+    }
+    counts = []
+    for x, y in sites[name]:
+        roi = frame.crop((max(x - 85, 0), max(y - 40, 0), min(x + 85, 625), y + 40))
+        rgb = np.asarray(roi.convert("RGB"), dtype=np.int16)
+        counts.append(int((abs(rgb - [90, 23, 20]) <= 2).all(axis=2).sum()))
+    return counts
+
+
 # VI 800x600: white strokes of THUA!! in the two score rows. The
 # background changes with the map and with which row is selected.
 def loss_rows(frame):

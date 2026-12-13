@@ -13,6 +13,15 @@ class Case:
     recipe: str = ""
 
 
+DEFEAT_MAPS = {
+    "snow-defeat": "MonSnowBear07",
+    "pen-defeat": "MonPen01",
+    "seal-defeat": "MonSeal01",
+    "turtle-defeat": "MonTurtle01",
+    "golem-defeat": "MonGolem01",
+}
+
+
 def registry():
     # The RC3 denominator is immutable. The other groups are additive.
     rows = """
@@ -110,6 +119,10 @@ BOSS-GAUGE|P1|C|create map ready play quit_match|Verify HP fill, orange at hit f
 BOSS-CLOCK|P1|C|create map ready play quit_match|Check both HUDs count down from 120s on current MonWarsBBR variant and reset to 120s on MonGolem01|boss-clock
 SNOW-TIMEOUT|P0|C|create map ready play result return_room leave|MonSnowBear07 idle: both clocks expire, both lose once and return to the lobby|snow-timeout
 SNOW-DEFEAT|P0|C|create map ready play result return_room leave|MonSnowBear07: both plant apart and die to their own blasts and lose, no draw or duplicate reward|snow-defeat
+PEN-DEFEAT|P0|C|create map ready play result return_room leave|MonPen01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|pen-defeat
+SEAL-DEFEAT|P0|C|create map ready play result return_room leave|MonSeal01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|seal-defeat
+TURTLE-DEFEAT|P0|C|create map ready play result return_room leave|MonTurtle01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|turtle-defeat
+GOLEM-DEFEAT|P0|C|create map ready play result return_room leave|MonGolem01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|golem-defeat
 BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
 GOLEM-HOLD|P0|C|create solo_start quit_match|MonGolem01 solo: hold Space while dodging and replant after releasing|golem-hold
 GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
@@ -130,6 +143,7 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "SNOW-DEFEAT": "f3_direct_monster_clock_reaches_both_seats",
     "BOSS-TIMEOUT": "coop_defeat_records_losses",
     "PVP-DRAW": "all_dead_persists_only_draws",
     "ROLE-TIMEOUT": "timed_win_survives_history_reload",

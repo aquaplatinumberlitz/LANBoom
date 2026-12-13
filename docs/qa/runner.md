@@ -214,8 +214,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   trong `tools/qa/golem.py`. Mỗi ô cần có ít nhất một ảnh dưới 200 pixel
   tím. Nếu cả bốn luôn có từ 600 pixel trên một máy thì FAIL; ở giữa
   là BLOCKED. Không suy ra đồng bộ hay nhận dạng từng quái từ ô trống.
-* PEN-HIT dùng cùng fixture, chỉ điều khiển chủ phòng. Tối đa năm lần
-  đặt và rút ở lối giữa. Cần báo 129 hợp lệ, 205 tương ứng mỗi phía,
+* PEN-HIT dùng cùng fixture, hai người phối hợp tối đa năm lượt
+  đặt và rút ở hai phía lối giữa. Cần báo 129 hợp lệ, 205 tương ứng mỗi phía,
   không ai chết, về sảnh và số dư giữ nguyên. Chết hoặc không trúng
   là BLOCKED nếu không có lỗi khác. Không chấm số quái trên ảnh.
   Phân biệt số lần bấm (`presses`) với số 118 (`placed`) và số 159
@@ -258,10 +258,21 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   PNG sau cửa sổ đo. `panel-times.json` ghi thời gian tính từ lúc bắt đầu
   chụp. Thiếu bảng khi trễ hơn lịch trên một giây là BLOCKED, cần đọc
   lại ảnh. Vẫn kiểm chuỗi trả kết quả, DB, sổ và số dư trước khi chấm hình.
-* SNOW-TIMEOUT và SNOW-DEFEAT kiểm MonSnowBear07 hai máy cấp 1
-  (`qa1129-win106.json`). Đợi hết giờ hoặc tách hai người, mỗi người
-  đặt tối đa bốn lần. Ca thứ hai cần hai báo chết; nếu không có báo chết
-  hay kết quả thì lưu ảnh hai bên, kiểm sảnh và số dư, ghi BLOCKED. Cả hai cần 175 → 180
+* SNOW-TIMEOUT đợi hết giờ. SNOW/PEN/SEAL/TURTLE/GOLEM-DEFEAT
+  dùng hai máy cấp 1 (`qa1129-win106.json`). Đứng tách nhau trên hai
+  ô riêng, đặt tại chỗ tối đa hai lượt. Chụp hai máy trước và sau nổ,
+  chờ tối đa 8 giây sau ảnh bẫy để không đặt tiếp khi đang mắc kẹt.
+  Mỗi bên phải nhận đủ 159, không có 160. Đợi 175 rồi đếm đúng hai
+  127/19 và ít nhất hai báo mắc bẫy 127/17. Không có báo chết lẫn bảng:
+  giữ ảnh, về sảnh và kiểm số dư. Nếu đã có ít nhất bốn lần đặt và bốn
+  127/17 trên đường đứng riêng không cứu nhau thì FAIL, còn thiếu bằng
+  chứng thì BLOCKED. Chỉ áp quy tắc này cho kịch bản trên.
+  Kiểm hai chữ HELP! trên mỗi màn bằng số điểm viền RGB (90,23,20)
+  ±2 mỗi kênh, ít nhất 100 điểm tại mỗi vị trí trong cùng cặp ảnh.
+  ROI theo tọa độ trong `role_clock.help_outlines`, chỉ đúng cho
+  đường đi trên, VI 800×600. Thiếu ảnh rõ: BLOCKED sau khi kiểm sổ.
+  Replay snow135 025/026 thu [0,0] và [462,0], probe148 025/026
+  thu [413,682] và [457,443]. Các ca thua cần 175 → 180
   trên mỗi máy, hai dòng THUA!! trên từng bảng, 7,5% và 30 Vàng,
   DB timeout hoặc all_dead, hai loss và sổ +30/+30 mỗi người đúng một
   lần. Nhận chữ bằng nét sáng ít màu (min RGB > 145, max−min < 45)

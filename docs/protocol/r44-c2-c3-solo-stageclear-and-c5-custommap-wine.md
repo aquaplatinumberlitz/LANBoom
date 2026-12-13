@@ -192,3 +192,44 @@ thường, B thấy A trong bóng HELP! Chưa biết nguyên nhân hay tần su�
 `repeat140` đặt bốn cặp, 8 yêu cầu, đủ 8 cập nhật mỗi máy, 8 báo 127/17,
 8 lượt chuyển 170/21, vẫn không có 127/19. Về sảnh không thay số dư.
 Không suy ra tự cứu, miễn nhiễm hay thua đúng khi cả đội bị loại.
+
+
+### CP443 — Hợp sức: tự mắc bẫy, đồng bộ HELP! và kết thúc trận
+
+Wine 10, VI 00967, hai client, fixture qa1129-win106. Các tên lô dưới
+đây có tiền tố `qa1129-`. Đối chiếu đúng đường vào thẳng từng map:
+hai nhân vật đứng ở hai ô cách xa, không ai cứu, tự đặt boom. Không
+sửa quy tắc sống/chết, sát thương hay thanh toán.
+
+* Đối chứng SnowBear trên S1 `c5f6d0ddaae4`: xem CP442. Ảnh 025/026
+  snow135 chỉ máy B thấy A mắc kẹt. Cùng bản, pair141 đạt 5/5 gồm
+  khởi tạo Pen, Seal, Turtle, thắng trực tiếp Golem và thắng sau boss.
+* stage143 đổi cả selector 121 và khởi động đồng hồ 198: đủ 21 lệnh
+  204 mỗi máy, hai HELP! ở 053/054, hai bảng thua 059/060, all_dead.
+  Runner hụt bảng do thử đặt tiếp, giữ nguyên FAIL. probe146 chỉ đổi
+  121, giữ khôi phục 197 → 196: 8 lần đặt, 0 báo chết. probe148 chỉ
+  dùng 198, giữ 121: hai HELP! ở 025/026, hai THUA!! mỗi bảng ở
+  029/030, mỗi người +30 EXP và +30 Vàng. traps.json ghi sớm 1,
+  events.json đủ 2 báo chết. Runner mới chờ 175 trước khi chốt.
+* Trên S1 cũ, fam152 kiểm Pen, Seal, Turtle và Golem: mỗi map 4
+  yêu cầu 118, 4 lần 159 từng máy, 5 báo 127/17 và không có 127/19.
+  Báo cáo gốc BLOCKED. Replay từ 118 đầu bằng check_separate_traps
+  nhận ra lỗi lặp ở cả bốn và ở probe146. Không thay báo cáo gốc.
+* Bản thử `f7a76bd26fbf` dùng 198 cho các mục tiêu quái đã khởi tạo.
+  family154 qua cả bốn: mỗi map 2 lần đặt, 2 báo bẫy, 2 báo chết,
+  cả hai máy thấy hai HELP!, nhận 175 → 180, mỗi người một khoản
+  +30/+30. win157 đạt cả hai đường thắng Golem; Pen chưa hạ được
+  quái trước khi chết. Không suy ra đồng bộ vị trí, AI hay điều kiện
+  thắng các map khác. Chuyển màn sau boss vẫn dùng luồng riêng.
+* Bản tối ưu SnowBear `43ec79e9b3cb` (6aff3b2d): verify155 qua
+  SNOW-ROSTER, SNOW-TIMEOUT (114/114 → 7/6, bảng sau 113,24 giây)
+  và SNOW-DEFEAT (2 lần đặt, 2 báo chết và hai bóng trên mỗi máy).
+* Bản tối ưu `68dfddb4f357` (e6a87717, cùng cây 1954d1e5), LANBoom
+  `c973d3cb0938`: full164 9/9 cùng hai máy trong 7 phút. Khởi tạo
+  hai client và về sảnh mất 27,8 giây, tái sử dụng 0,2–0,4 giây mỗi
+  ca sau. Pen/Seal/Turtle/SnowBear: 10/8/28/21 lệnh 204 mỗi bên,
+  không thêm 203. Turtle còn xác nhận bốn ô sao tím đã trống.
+  Tiếp theo SnowBear, Pen, Seal, Turtle, Golem: mỗi máy thấy hai
+  HELP!, hai THUA!!, nhận 175 → 180 và về sảnh. DB trận 7–11
+  complete/all_dead, 10 bút toán, mỗi người 200 → 350 EXP và +150 Vàng.
+  Chỉ xác nhận bị loại ở các vị trí đã thử, không suy ra toàn bộ map.
