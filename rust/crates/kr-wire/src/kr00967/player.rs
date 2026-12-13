@@ -293,6 +293,13 @@ pub struct PlayerTemplate {
     suffix: Vec<u8>,
 }
 impl PlayerTemplate {
+    /// Live rooms without a paired seat must not inherit the capture's partner.
+    /// KR 00967 AE3536 → D5F810: values below 16 select an occupied seat.
+    pub fn without_room_partner(mut self) -> Self {
+        self.before_outer_name[0] = 0xa5; // encoded u8(255)
+        self
+    }
+
     pub fn parse(body: &[u8]) -> io::Result<Self> {
         Self::parse_name_branch(body, false)
     }
@@ -553,6 +560,25 @@ mod tests {
         body
     }
     #[test]
+    fn account_does_not_inherit_room_partner_from_capture() {
+        let mut base = example();
+        let field = 20 + uint(&base[16..20], Width::U32).unwrap() as usize;
+        for seat in [0, 1, 7, 15, 255] {
+            base[field] = put(seat, Width::U8).unwrap()[0];
+            let template = PlayerTemplate::parse(&base).unwrap();
+            assert_eq!(template.project(1, b"KRLocal").unwrap(), base);
+            let template = template.without_room_partner();
+            for name in [b"New".as_slice(), b"CookieA", b"LongPlayerName"] {
+                let row = template.project_account(70001, name).unwrap();
+                let after = 20 + uint(&row[16..20], Width::U32).unwrap() as usize;
+                assert_eq!(uint(&row[after..after + 1], Width::U8).unwrap(), 255);
+                assert_eq!(&row[after + 1..after + 3], &base[field + 1..field + 3]);
+                PlayerTemplate::parse_account(&row).unwrap();
+            }
+        }
+    }
+
+    #[test]
     fn shorter_name_and_unrelated_identity_keep_opaque_fields_and_both_names() {
         let base = example();
         let template = PlayerTemplate::parse(&base).unwrap();
@@ -716,6 +742,7 @@ mod tests {
 
         // Pet + accessories + veteran medal level + hidden character 3003 (Brown).
         let with_level = template
+            .without_room_partner()
             .project_account_with_cosmetics_and_level(
                 70001,
                 b"CookieA",
@@ -727,6 +754,8 @@ mod tests {
         assert!(PlayerTemplate::is_valid_account_with_accessories(
             &with_level
         ));
+        let after = 20 + uint(&with_level[16..20], Width::U32).unwrap() as usize;
+        assert_eq!(uint(&with_level[after..after + 1], Width::U8).unwrap(), 255);
         let p106 = super::super::player106(&with_level, 70001, 1, 3, true, false).unwrap();
         let p106_brown = super::super::player106_character(&p106, 3003).unwrap();
         assert!(PlayerTemplate::is_valid_account_with_accessories(

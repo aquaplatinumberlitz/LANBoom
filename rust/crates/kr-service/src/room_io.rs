@@ -1949,7 +1949,8 @@ impl Runtime {
             .ok_or_else(|| err("missing current player projection"))?
             .clone();
         let body = if let Some(authority) = owner {
-            let tpl = crate::player_template::PlayerTemplate::parse(&reply.payload)?;
+            let tpl = crate::player_template::PlayerTemplate::parse(&reply.payload)?
+                .without_room_partner();
             let name_949x =
                 kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?;
             if tpl.supports_cosmetics() {
