@@ -1,0 +1,135 @@
+"""MonGolem01: catch large visual divergence and sustained loss, not exact NPC identity."""
+
+import json
+from collections import Counter
+from itertools import pairwise
+from statistics import median
+
+from .report import save
+
+
+def stones(frame):
+    """Isolate brown stones, excluding the floor and spawns. Four pixels per cell."""
+    from PIL import Image, ImageChops
+
+    red, green, blue = frame.crop((115, 85, 555, 525)).split()
+    rg = ImageChops.subtract(red, green).point(lambda x: 255 if 13 < x < 50 else 0)
+    gb = ImageChops.subtract(green, blue).point(lambda x: 255 if 14 < x < 56 else 0)
+    brown = ImageChops.darker(ImageChops.darker(rg, gb), blue.point(lambda x: 255 if x > 63 else 0))
+    return brown.resize((110, 110), Image.Resampling.BOX).point(lambda x: 255 if x > 70 else 0)
+
+
+def displacement(a, b):
+    """Fraction outside the other view's silhouette plus 12px in either direction."""
+    from PIL import ImageChops, ImageFilter
+
+    def outside(x, y):
+        count = x.histogram()[255]
+        if count < 500:
+            raise FileNotFoundError("not enough visible Golems")
+        missed = ImageChops.subtract(x, y.filter(ImageFilter.MaxFilter(7)))
+        return round(missed.histogram()[255] / count, 4)
+
+    return max(outside(a, b), outside(b, a))
+
+
+def compare(pairs, events, dest):
+    from PIL import ImageChops
+
+    samples = [r["relay"] for r in events if r["event"] == "health_sample" and r.get("relay")]
+    if len(samples) < 2 or len(pairs) != 6:
+        raise FileNotFoundError("need relay counters and paired frames")
+
+    def changed(a, b):
+        # Exclude both spawn lanes, animated flowers, chat and timer.
+        box = (115, 85, 558, 525)
+        red, green, blue = ImageChops.difference(a.crop(box), b.crop(box)).split()
+        return sum(ImageChops.lighter(red, ImageChops.lighter(green, blue)).histogram()[46:])
+
+    delta = {k: samples[-1][k] - samples[0][k] for k in (
+        "received", "rejected", "expired_in_pump", "submitted_to_quic"
+    )}
+    delegates = Counter(
+        r["stream_id"] for r in events if r["event"] == "native_tls_room_s2c" and r["opcode"] == 204
+    )
+    motion = [[changed(a, b) for a, b in pairwise(view)] for view in zip(*pairs)]
+    apart = [changed(a, b) for a, b in pairs]
+    offset = [displacement(stones(a), stones(b)) for a, b in pairs]
+    control = [displacement(stones(a), stones(b)) for (a, _), (_, b) in pairwise(pairs)]
+    save(dest / "golem.json", {"relay": delta, "delegates": delegates, "motion": motion,
+                               "apart": apart, "outside": offset, "wrong_time": control})
+    if sorted(delegates.values()) != [22, 22]:
+        raise AssertionError("expected 22 authority messages per client")
+    if delta["received"] < 100 or min(delta.values()) < 0:
+        raise FileNotFoundError("missing sustained relay traffic")
+    if delta["rejected"] + delta["expired_in_pump"] > delta["received"] * 0.05:
+        raise AssertionError("more than 5% relay loss during co-op")
+    if median(offset) > 0.15 or max(offset) > 0.25:
+        raise AssertionError("Golem positions diverge; inspect paired frames")
+    if min(map(median, motion)) < 10000 or median(control) < 0.20:
+        raise FileNotFoundError("motion or wrong-time control inconclusive")
+    if median(offset) > 0.08 or max(offset) > 0.20 or median(apart) > 15000:
+        raise FileNotFoundError("borderline Golem disagreement; inspect paired frames")
+
+
+def gauge(source, dest):
+    from PIL import Image
+
+    events = json.loads((source / "events.json").read_bytes())
+    hits = [r for r in events if r["event"] == "native_tls_coop_hit"]
+    requests = sum(r["event"] == "native_tls_room_request" and r["opcode"] == 129 for r in events)
+    if requests != 10 or [(r["stage"], r["object"], r["a"], r["b"]) for r in hits] != [(0, 0, 1, 0)] * 10:
+        return "BLOCKED", "need ten stage-zero boss hits"
+    streams = {}
+    for row in events:
+        if row["event"] == "native_tls_room_s2c" and row["opcode"] in (176, 205):
+            streams.setdefault(row["stream_id"], []).append(row["label"])
+    pixels = {}
+    for seat in ("A", "B"):
+        bars = []
+        for n in range(1, 10):
+            shots = list(source.glob(f"*-{seat}-hp{n}.png"))
+            if len(shots) != 1:
+                return "BLOCKED", "missing paired HP screenshots"
+            with Image.open(shots[0]) as frame:
+                bar = frame.convert("RGB").crop((281, 144, 363, 145))
+                colors = {rgb: count for count, rgb in bar.getcolors(82)}
+                bars.append([colors.get(rgb, 0) for rgb in ((0, 153, 251), (249, 100, 0), (180,) * 3)])
+        pixels[seat] = bars
+    save(dest / "gauge.json", {"source": str(source.relative_to(source.parents[1])),
+                               "blue_orange_gray": pixels, "streams": streams})
+    for seat, bars in pixels.items():
+        for n, (blue, orange, gray) in enumerate(bars, 1):
+            if blue + orange + gray < 70:
+                return "BLOCKED", f"{seat} unreadable HP bar at hit {n}"
+            # 82px centre stripe, excluding four blended pixels at each end of a segment.
+            fill, other = (blue, orange) if n < 5 else (orange, blue)
+            if other or abs(fill - (82 * (10 - n) // 10 - 4)) > 2 or abs(gray + fill - 74) > 2:
+                return "FAIL", f"{seat} incorrect HP length or color at hit {n}; see gauge.json"
+    if list(streams.values()) != [["wars_hit176"] * 9 + ["boss_defeat205"]] * 2:
+        return "FAIL", "expected nine health updates then one defeat per stream"
+    return "PASS", "both bars track 9 hits, turn orange at 5, defeat on 10; no AI claim"
+
+
+def clock(source, dest):
+    from .role_clock import seconds
+
+    readings = {}
+    for label in ("match", "hp1", "hp9", "golem0", "golem5"):
+        pair = []
+        for seat in ("A", "B"):
+            shots = list(source.glob(f"*-{seat}-{label}.png"))
+            pair.append(seconds(shots[0]) if len(shots) == 1 else None)
+        readings[label] = pair
+    save(dest / "clock.json", {"source": str(source.relative_to(source.parents[1])), "hud": readings})
+    for label, (a, b) in readings.items():
+        if a is None or b is None:
+            return "BLOCKED", f"missing frame or unreadable digits at {label}"
+        if abs(a - b) > 2:
+            return "FAIL", f"clocks disagree at {label}: {a}, {b}"
+    for start, hit, late, first, last in zip(*readings.values()):
+        if not (110 <= start <= 120 and start > hit > late and 25 <= hit - late <= 60):
+            return "FAIL", "expected active 120s on MonWarsBBR and countdown through hit 9"
+        if not (110 <= first <= 120 and 8 <= first - last <= 18):
+            return "FAIL", "expected fresh 120s clock on MonGolem01"
+    return "PASS", "both clocks count down and reset on transition; no timeout claim"

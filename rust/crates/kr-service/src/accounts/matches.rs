@@ -157,28 +157,44 @@ impl MatchFinish {
         {
             return Err(Error::InvalidInput);
         }
-        for (finish, begun) in value.players.iter().zip(&start.players) {
-            if finish.slot != begun.slot
-                || (!recovery && finish.exit == MatchExit::Unknown)
-                || (value.reason.cancelled() != (finish.outcome == MatchOutcome::Cancelled))
-                || (value.reason == MatchEndReason::AllDead && finish.outcome != MatchOutcome::Draw)
-            {
-                return Err(Error::InvalidInput);
-            }
-        }
+        // The original roster, not just the survivors, must have one team.
+        // A failed co-op objective has no winning player. Preserve previous
+        // all-dead draws for journal replays.
         let single_team_coop = start
             .players
             .first()
             .is_some_and(|first| start.players.iter().all(|p| p.team == first.team));
-        if matches!(
-            value.reason,
-            MatchEndReason::Elimination | MatchEndReason::Timeout | MatchEndReason::Forfeit
-        ) && (!value.players.iter().any(|p| p.outcome == MatchOutcome::Win)
-            || (!single_team_coop
-                && !value
-                    .players
-                    .iter()
-                    .any(|p| p.outcome == MatchOutcome::Loss)))
+        let coop_defeat = single_team_coop
+            && matches!(
+                value.reason,
+                MatchEndReason::AllDead | MatchEndReason::Timeout
+            )
+            && value
+                .players
+                .iter()
+                .all(|p| p.outcome == MatchOutcome::Loss);
+        for (finish, begun) in value.players.iter().zip(&start.players) {
+            if finish.slot != begun.slot
+                || (!recovery && finish.exit == MatchExit::Unknown)
+                || (value.reason.cancelled() != (finish.outcome == MatchOutcome::Cancelled))
+                || (value.reason == MatchEndReason::AllDead
+                    && !coop_defeat
+                    && finish.outcome != MatchOutcome::Draw)
+            {
+                return Err(Error::InvalidInput);
+            }
+        }
+        if !coop_defeat
+            && matches!(
+                value.reason,
+                MatchEndReason::Elimination | MatchEndReason::Timeout | MatchEndReason::Forfeit
+            )
+            && (!value.players.iter().any(|p| p.outcome == MatchOutcome::Win)
+                || (!single_team_coop
+                    && !value
+                        .players
+                        .iter()
+                        .any(|p| p.outcome == MatchOutcome::Loss)))
         {
             return Err(Error::InvalidInput);
         }
@@ -749,6 +765,25 @@ mod tests {
             .unwrap();
         store.finish_match(&begun.key, &finish(), 103).unwrap();
     }
+    #[test]
+    fn reject_all_loss_for_pvp_and_mixed_all_dead_for_coop() {
+        let _serial = TEST_SERIAL.lock().unwrap();
+        let (_temp, _store, mut start) = setup();
+        let mut end = finish();
+        for player in &mut end.players {
+            player.outcome = MatchOutcome::Loss;
+        }
+        for reason in [MatchEndReason::Timeout, MatchEndReason::AllDead] {
+            end.reason = reason;
+            assert!(end.normalize(&start, 103, false).is_err());
+        }
+        start.players[1].team = start.players[0].team;
+        end.players[0].outcome = MatchOutcome::Draw;
+        assert!(end.normalize(&start, 103, false).is_err());
+        end.players[1].outcome = MatchOutcome::Draw;
+        assert!(end.normalize(&start, 103, false).is_ok());
+    }
+
     #[test]
     fn single_team_coop_victory_accepts_all_win_while_two_team_pvp_requires_loss() {
         let _serial = TEST_SERIAL.lock().unwrap();

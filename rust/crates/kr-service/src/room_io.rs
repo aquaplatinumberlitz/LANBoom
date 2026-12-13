@@ -2321,7 +2321,14 @@ impl Runtime {
                 match result {
                     crate::four_results::Outcome::Team(team) => journal.finish(team)?,
                     crate::four_results::Outcome::TimedWin(team) => journal.timed_win(team)?,
+                    crate::four_results::Outcome::AllDead
+                        if self.model.monsters.is_some()
+                            && self.model.coop_single_team_round_active() =>
+                    {
+                        journal.coop_defeat(false)?
+                    }
                     crate::four_results::Outcome::AllDead => journal.all_dead()?,
+                    crate::four_results::Outcome::CoopTimeout => journal.coop_defeat(true)?,
                     crate::four_results::Outcome::CoopVictory => {
                         let coop_team = self
                             .model
@@ -2675,7 +2682,10 @@ impl Runtime {
             ),
             (
                 "stage-clock198".into(),
-                packet(198, wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0)?),
+                packet(
+                    198,
+                    wire::f3_pve::stage_clear198(0, crate::room::MONSTER_CLOCK_MS, 30_000, 0)?,
+                ),
             ),
         ];
         let map_pair = map
@@ -3543,7 +3553,8 @@ impl Session {
                     | crate::four_results::Outcome::TimedWin(team) => {
                         wire::rank175_players(&roster, team)?
                     }
-                    crate::four_results::Outcome::AllDead => {
+                    crate::four_results::Outcome::AllDead
+                    | crate::four_results::Outcome::CoopTimeout => {
                         if r.model.coop_single_team_round_active() {
                             wire::f3_pve::rank175_coop_all_dead_players(&roster)?
                         } else {
@@ -6169,7 +6180,14 @@ impl Session {
                 } else {
                     player_start
                 };
-                if r.native_role_start(solo)? {
+                // MonWarsBBR also needs the map component: 176 dispatches
+                // the boss hit to StageClear (14), not the generic variant.
+                let wars = r.emit_f3_spawn_203_204()
+                    && r.wire_room_mode() == Some(14)
+                    && r.body_opt(Template::Start121)
+                        .and_then(|body| wire::start121_map(body).ok())
+                        .is_some_and(|(code, name)| code == 774 && name == b"MonWarsBBR");
+                if wars || r.native_role_start(solo)? {
                     let source = start_payload
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
@@ -6378,9 +6396,16 @@ impl Session {
                         // 197 -> 196/0 restores the saved stage (KR E78620 phase 3).
                         // On a direct role start there is no saved list. Start
                         // the clock in place so 212/357 reach the active component.
-                        let role = r.native_role_start(solo)?;
+                        let clock = if r.native_role_start(solo)? {
+                            Some(("role-clock198", 90_000))
+                        } else if matches!(next.monsters, Some(crate::room::MonsterObjective::Wars))
+                        {
+                            Some(("monster-clock198", crate::room::MONSTER_CLOCK_MS))
+                        } else {
+                            None
+                        };
                         for peer in Runtime::transport_representatives(next.members.values()) {
-                            if role {
+                            if let Some((label, limit_ms)) = clock {
                                 effects.push((
                                     peer.key.identity,
                                     Runtime::member_batch(
@@ -6388,10 +6413,12 @@ impl Session {
                                         Some(round),
                                         1000,
                                         vec![(
-                                            "role-clock198".into(),
+                                            label.into(),
                                             packet(
                                                 198,
-                                                wire::f3_pve::stage_clear198(0, 90_000, 30_000, 0)?,
+                                                wire::f3_pve::stage_clear198(
+                                                    0, limit_ms, 30_000, 0,
+                                                )?,
                                             ),
                                         )],
                                     ),
@@ -6642,31 +6669,44 @@ impl Session {
                     } else {
                         None
                     };
-                    if let (Some(round), Some(object_id)) = (armed_round, boss_hit_object)
-                        && if map_owned {
+                    if let (Some(round), Some(object_id)) = (armed_round, boss_hit_object) {
+                        let before = next.f3_boss_hp();
+                        let removed = if map_owned {
                             next.monster_hit(object_id, Instant::now())
                         } else {
                             next.stage_clear.as_ref().is_none_or(|stage| {
                                 next.stage_maps[stage.index].boss_object_id == object_id
                             }) && next.damage_f3_boss(1, Instant::now())
-                        }
-                    {
-                        let remove205 = packet(
-                            wire::f3_pve::RemoveSyncObject205::OPCODE,
-                            wire::f3_pve::RemoveSyncObject205::new(object_id, 0, 0)
+                        };
+                        let update = if removed {
+                            let body = wire::f3_pve::RemoveSyncObject205::new(object_id, 0, 0)
                                 .encode()
-                                .map_err(io::Error::other)?,
-                        );
-                        for peer in Runtime::transport_representatives(next.members.values()) {
-                            effects.push((
-                                peer.key.identity,
-                                Runtime::member_batch(
-                                    peer.key,
-                                    Some(round),
-                                    0,
-                                    vec![("boss_defeat205".into(), remove205.clone())],
-                                ),
-                            ));
+                                .map_err(io::Error::other)?;
+                            Some((
+                                "boss_defeat205",
+                                packet(wire::f3_pve::RemoveSyncObject205::OPCODE, body),
+                            ))
+                        } else if matches!(next.monsters, Some(crate::room::MonsterObjective::Wars))
+                            && let (Some(old), Some(hp)) = (before, next.f3_boss_hp())
+                            && hp < old
+                        {
+                            let body = wire::f3_pve::wars_hit176(hp).map_err(io::Error::other)?;
+                            Some(("wars_hit176", packet(176, body)))
+                        } else {
+                            None
+                        };
+                        if let Some((label, reply)) = update {
+                            for peer in Runtime::transport_representatives(next.members.values()) {
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        0,
+                                        vec![(label.into(), reply.clone())],
+                                    ),
+                                ));
+                            }
                         }
                     }
                     if let Some(frame) = maybe_frame {
@@ -8840,9 +8880,25 @@ mod tests {
         guest.packet(129, &hit(0, 1)).unwrap();
         host.packet(129, &hit(1, 1)).unwrap();
         host.packet(129, &hit(0, 0)).unwrap();
+        assert!(host.inbox.try_recv().is_err());
+        assert!(guest.inbox.try_recv().is_err());
         for hp in (1..10).rev() {
             host.packet(129, &hit(0, 1)).unwrap();
             assert_eq!(shared.lock().unwrap().model.f3_boss_hp(), Some(hp));
+            for inbox in [&mut host.inbox, &mut guest.inbox] {
+                let batch = inbox.try_recv().unwrap();
+                assert_eq!(batch.packets.len(), 1);
+                let reply = &batch.packets[0].1;
+                assert_eq!(reply.opcode, 176);
+                let body = &reply.payload;
+                assert_eq!(read_uint(&body[..2], Width::U16).unwrap(), 14);
+                assert_eq!(read_uint(&body[2..4], Width::U16).unwrap(), 0);
+                assert_eq!(read_uint(&body[4..5], Width::U8).unwrap(), 2);
+                assert_eq!(read_uint(&body[5..9], Width::U32).unwrap(), u64::from(hp));
+                assert_eq!(read_uint(&body[9..13], Width::U32).unwrap(), 1);
+                assert_eq!(read_uint(&body[13..], Width::U8).unwrap(), 0);
+                assert!(inbox.try_recv().is_err());
+            }
         }
         {
             use crate::four_results::{Outcome, outcome};
@@ -8852,7 +8908,7 @@ mod tests {
             let before = deadline - Duration::from_millis(1);
             assert_eq!(outcome(&r.model, before), None);
             assert!(!r.model.monster_hit(0, deadline));
-            assert_eq!(outcome(&r.model, deadline), Some(Outcome::AllDead));
+            assert_eq!(outcome(&r.model, deadline), Some(Outcome::CoopTimeout));
             assert!(r.model.monster_hit(0, before));
             assert_eq!(outcome(&r.model, deadline), None);
             assert_eq!(

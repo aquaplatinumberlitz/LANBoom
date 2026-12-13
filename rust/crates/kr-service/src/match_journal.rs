@@ -321,22 +321,42 @@ impl Owner {
     pub(crate) fn timed_win(&mut self, winner: u8) -> io::Result<()> {
         self.finish_result(Some(winner), MatchEndReason::Timeout)
     }
-    /// Backend Draw is the explicit no-winner policy; KR wire still uses rank2.
+    /// PvP has no winner. KR wire uses rank 2 even for a draw.
     pub(crate) fn all_dead(&mut self) -> io::Result<()> {
         self.finish_result(None, MatchEndReason::AllDead)
     }
+    pub(crate) fn coop_defeat(&mut self, timed_out: bool) -> io::Result<()> {
+        let reason = if timed_out {
+            MatchEndReason::Timeout
+        } else {
+            MatchEndReason::AllDead
+        };
+        self.finish_with(reason, |_| MatchOutcome::Loss)
+    }
     fn finish_result(&mut self, winner: Option<u8>, reason: MatchEndReason) -> io::Result<()> {
+        let reason =
+            if winner.is_some() && self.current.as_ref().is_some_and(|r| !r.exits.is_empty()) {
+                MatchEndReason::Forfeit
+            } else {
+                reason
+            };
+        self.finish_with(reason, |team| match winner {
+            None => MatchOutcome::Draw,
+            Some(w) if w == team => MatchOutcome::Win,
+            Some(_) => MatchOutcome::Loss,
+        })
+    }
+    fn finish_with(
+        &mut self,
+        reason: MatchEndReason,
+        outcome: impl Fn(u8) -> MatchOutcome,
+    ) -> io::Result<()> {
         let Some(round) = &self.current else {
             return Err(err("match journal has no start"));
         };
         if round.finished {
             return Err(err("match journal duplicate transition"));
         }
-        let reason = if winner.is_some() && !round.exits.is_empty() {
-            MatchEndReason::Forfeit
-        } else {
-            reason
-        };
         let finish = MatchFinish {
             ended_at: utc()?.max(round.start.started_at),
             reason,
@@ -346,11 +366,7 @@ impl Owner {
                 .iter()
                 .map(|p| MatchPlayerFinish {
                     slot: p.slot,
-                    outcome: match winner {
-                        None => MatchOutcome::Draw,
-                        Some(team) if p.team == team => MatchOutcome::Win,
-                        Some(_) => MatchOutcome::Loss,
-                    },
+                    outcome: outcome(p.team),
                     exit: *round.exits.get(&p.slot).unwrap_or(&MatchExit::Present),
                 })
                 .collect(),
@@ -585,6 +601,41 @@ mod tests {
         assert!(finish.players.iter().all(|p| p.exit == MatchExit::Present));
         assert_eq!(finish.players[0].outcome, MatchOutcome::Win);
         assert_eq!(finish.players[1].outcome, MatchOutcome::Loss);
+        manager.shutdown().await.unwrap();
+        worker.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn coop_defeat_records_losses_with_timeout_or_elimination_and_no_second_finish() {
+        let (temp, worker, manager, mut start) = setup().await;
+        start.players[1].team = start.players[0].team;
+        let mut owner = manager.factory().owner();
+        for timed_out in [false, true] {
+            start.key.round += 1;
+            owner.begin(start.clone()).unwrap();
+            owner.ticket().unwrap().wait().await.unwrap();
+            owner.coop_defeat(timed_out).unwrap();
+            owner.ticket().unwrap().wait().await.unwrap();
+            assert!(owner.finish(0).is_err());
+            let records = history(&temp);
+            let row = records
+                .iter()
+                .find(|row| row.start.key == start.key)
+                .unwrap();
+            let finish = row.finish.as_ref().unwrap();
+            let reason = if timed_out {
+                MatchEndReason::Timeout
+            } else {
+                MatchEndReason::AllDead
+            };
+            assert_eq!(finish.reason, reason);
+            assert!(
+                finish
+                    .players
+                    .iter()
+                    .all(|p| p.outcome == MatchOutcome::Loss)
+            );
+        }
         manager.shutdown().await.unwrap();
         worker.shutdown().await.unwrap();
     }

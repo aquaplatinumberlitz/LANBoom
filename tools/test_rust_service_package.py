@@ -1121,6 +1121,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(s1_cfg['bot_difficulty'], 'normal')
         self.assertGreaterEqual(s1_cfg['authenticated_relay']['max_peers'], 96)
         self.assertGreaterEqual(s1_cfg['authenticated_relay']['route_capacity'], 1024)
+        self.assertEqual(s1_cfg['authenticated_relay']['queue_messages'], 64)
+        self.assertEqual(recipe['authenticated_relay']['queue_messages'], 32)
         s1_tls = s1_cfg['diagnostic_two_lobby']['account_admission']['prelogin_tls']
         self.assertGreaterEqual(s1_tls['max_connections'], 64)
         self.assertEqual(s1_tls['max_per_ip'], s1_tls['max_connections'])

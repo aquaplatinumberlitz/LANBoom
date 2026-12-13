@@ -11,7 +11,7 @@ unshare -Urn python3 tools/run_qa.py T2 --run shop-a --server "$QA_SERVER" --fix
 python3 tools/run_qa.py T3 --run candidate-plan --plan
 ```
 
-- T1: Rust theo ca (`kr-service`, `kr-wire`), linter và dữ liệu KR 00967. Chỉ chấp nhận
+- T1: Rust theo ca (`kr-service`, `kr-wire`, `kr-tunnel`), linter và dữ liệu KR 00967. Chỉ chấp nhận
   test Rust khớp và đạt. `QA_SERVER` là đường dẫn tuyệt đối tới BoomServer-Linux.tar.gz;
   chỉ định thư mục fxstock gốc bằng `--kr` khi cần. Geometry chỉ kiểm mã duy nhất,
   hash manifest, kích thước và số điểm sinh; stock bỏ qua tên dịch. Không chứng minh sprite.
@@ -142,6 +142,48 @@ Cấp 2: 30/600 = 5%, 100/600 hiển thị 16,6%. Dùng `award_A_xp_lv2` từ �
 055-B-rank của qa1127-fixed và `award_B_xp_lv2` từ 047-A-g2rank của qa1123-modes
 (chỉ vùng XP; lượt cũ sai bên thắng). Cấp khác thiếu mẫu phải ghi BLOCKED.
 Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo cáo.
+
+## Đồng bộ Golem và thanh máu MonWarsBBR
+
+T2 S1 thường VI 800×600 với `qa1129-pair48.json`, hai người không gắn boom,
+`--case GOLEM-SYNC --case BOSS-GAUGE --case BOSS-CLOCK`. Hai ca HUD cùng chọn BOSS-GOLEM, đọc
+ảnh gốc và sự kiện từ lượt đó kể cả khi phần Golem sau chuyển màn bị lỗi.
+Không thay được bài thắng/thua trọn trận. Không ghép số liệu từ các gói chẩn đoán.
+
+* GOLEM-SYNC vào thẳng MonGolem01. BOSS-GOLEM bắt đầu từ MonWarsBBR,
+  đặt boom rồi né trái, chờ 118 và báo trúng đối tượng 0, màn 0. Sau mười lần,
+  cả hai cần 205, 600 và 198 theo thứ tự, không có 175. BOSS-GAUGE kiểm
+  dải 82 px (x=281..362, y=144) trên cả hai máy sau từng đòn 1–9.
+  Phần có màu phải tương ứng số HP còn lại trên 10, trừ 4 px biên, sai số
+  2 px; xanh chuyển sang cam ở đòn 5, phần xám tăng tương ứng. Đối chiếu
+  9 lần 176 trước 205 mỗi luồng. Không dùng màu để suy ra AI đổi pha.
+* BOSS-CLOCK đọc số trên hai máy lúc vào, sau đòn 1, 9 và ở Golem đầu/cuối.
+  Hai máy sai khác tối đa hai giây. Cần 110–120 giây lúc vào và sau chuyển
+  màn, giảm ở cả hai màn. Đây là đồng hồ hiện hành, không phải 300 giây trong
+  FxMap (xem [C3](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md)).
+* BOSS-TIMEOUT chơi riêng đến hết giờ. Dùng fixture S1 cấp 1
+  `qa1129-bars55.json`: thêm `boss_lose` từ chữ LOSE ở ảnh
+  `qa1129-end54/BOSS-TIMEOUT/1/060-A-settle3.png`, ROI (182,53,497,94),
+  ngưỡng 14. Không lấy số thưởng từ ảnh lỗi. Dùng hai ROI thưởng thua PvP
+  (30 vàng, 7,5%) tại đáy bảng. Đối chiếu hai HUD cách 107 giây, thời điểm
+  175, hai ảnh có đúng số, 180, về phòng, DB timeout/loss và đúng một lần
+  +30 EXP, +30 vàng mỗi người. Kiểm sổ sau khi cả hai nhận refresh.
+* BOMB-COLLIDE dùng cùng fixture, hai người tranh ô rồi tách ra và đặt lại.
+  Sau hai báo chết 127/19 cần cùng bảng thua, cả đội all_dead, hai khoản
+  thưởng thua và cùng về phòng. BOMB-HOLD giữ Space trong lúc né tới
+  tường trái, thả sau lần đặt thứ hai rồi né và đặt lại. Đứng yên trên
+  boom bị loại ở StageClear nên không dùng để kết luận kẹt phím.
+* Cả hai đường đo sáu cặp ảnh cách khoảng 2 giây, sau đó thoát về sảnh.
+  Từ lượt chụp song song, xem cửa sổ chụp mỗi máy trong `capture-ms.json`.
+  Xem `golem.json`: 22 lệnh 204 mỗi máy. Trên server so chênh lệch
+  hai mẫu health đầu/cuối trong cửa sổ đo, không nhận trên 5% tổng gói bị
+  từ chối hoặc hết hạn. Số gửi tới QUIC không chứng minh client đã nhận.
+* Đo chuyển động và chênh lệch RGB giữa hai ảnh trên sân (115,85,558,525).
+  Để kiểm **vị trí**, tách màu đá nâu trên lưới 4 px, tính phần nằm ngoài
+  vùng quái bên kia với dung sai 12 px, lấy chiều xấu hơn. Trung vị tối đa
+  8%, không ảnh nào quá 20% cho PASS. Đối chứng ghép lệch thời điểm phải
+  sai ít nhất 20% theo trung vị. Biên không rõ hoặc chuyển động yếu thì
+  BLOCKED, kiểm lại ảnh. Không suy ra từng ID, toàn bộ AI hay hành vi mạng thật.
 
 ## Thay bot khi tạo tài khoản bot thất bại
 

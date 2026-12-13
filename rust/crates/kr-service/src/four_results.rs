@@ -16,12 +16,13 @@ pub(crate) enum Outcome {
     TimedWin(u8),
     AllDead,
     CoopVictory,
+    CoopTimeout,
 }
 #[cfg(test)]
 pub(crate) fn winner(room: &Room, now: Instant) -> Option<u8> {
     match outcome(room, now)? {
         Outcome::Team(team) | Outcome::TimedWin(team) => Some(team),
-        Outcome::AllDead | Outcome::CoopVictory => None,
+        Outcome::AllDead | Outcome::CoopVictory | Outcome::CoopTimeout => None,
     }
 }
 pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
@@ -60,7 +61,7 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
             .then_some(Outcome::CoopVictory);
     }
     if room.coop_single_team_round_active() && room.monster_timeout(now) {
-        return Some(Outcome::AllDead);
+        return Some(Outcome::CoopTimeout);
     }
     let alive: BTreeSet<_> = room
         .members

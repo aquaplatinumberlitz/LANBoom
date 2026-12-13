@@ -238,3 +238,65 @@ fn expired_queued_data_and_restart_identity_cannot_influence_new_routes() {
         .is_err()
     );
 }
+
+#[test]
+fn monster_bursts_share_the_budget_and_do_not_retry_a_blocked_peer() {
+    let now = Instant::now();
+    let m = [member(1, 0), member(2, 1)];
+    let mut r = router(2);
+    r.limits.queue = 32;
+    r.limits.sends = 5;
+    let a = start(&mut r, scope(1), &m, now);
+    for (owner, rows) in a {
+        for sequence in 1..=22 {
+            r.ingest(
+                owner,
+                Packet {
+                    route: rows[0].route,
+                    sequence,
+                    native: vec![3],
+                },
+                now,
+            )
+            .unwrap();
+        }
+    }
+    let mut seen = Vec::new();
+    r.drain(scope(1), &m, now, |owner, packet| {
+        seen.push((owner, packet.sequence));
+        Ok(true)
+    })
+    .unwrap();
+    assert_eq!(seen.len(), 5);
+    assert!(seen.windows(2).all(|w| w[0].0 != w[1].0));
+    let blocked = seen[0].0;
+    let mut attempts = 0;
+    let stats = r
+        .drain(scope(1), &m, now, |owner, packet| {
+            if owner == blocked {
+                attempts += 1;
+                assert_eq!(packet.sequence, 4);
+                return Ok(false);
+            }
+            seen.push((owner, packet.sequence));
+            Ok(true)
+        })
+        .unwrap();
+    assert_eq!((stats.sent, attempts), (5, 1));
+    r.limits.sends = 64;
+    let stats = r
+        .drain(scope(1), &m, now, |owner, packet| {
+            seen.push((owner, packet.sequence));
+            Ok(true)
+        })
+        .unwrap();
+    assert_eq!(stats.sent, 34);
+    for member in m {
+        assert!(
+            seen.iter()
+                .filter(|(owner, _)| *owner == member.owner)
+                .map(|(_, sequence)| *sequence)
+                .eq(1..=22)
+        );
+    }
+}

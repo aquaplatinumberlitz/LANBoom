@@ -113,7 +113,9 @@ impl Proxy {
         let mut tasks = JoinSet::new();
         let mut stats = Stats::default();
         for edge in self.edges {
-            let (send, recv) = mpsc::channel(16);
+            // A single relay drain may deliver a full 64-packet route
+            // before this socket task runs (22 Golems per update).
+            let (send, recv) = mpsc::channel(64);
             routes.insert(edge.route, (send, ReplayWindow::default()));
             tasks.spawn(pump(
                 edge,

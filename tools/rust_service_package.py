@@ -109,6 +109,12 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
             or not value.get('authenticated_relay')
             or value['diagnostic_two_lobby']['fixed_room'].get('endpoint_policy') != 'authenticated_relay'):
         raise ValueError('Gói yêu cầu account database và relay xác thực hiện hành')
+    if pack_scope == 'full-game':
+        # MonGolem01 publishes 22 object positions together, often two
+        # updates in one burst. Match the per-route receiver capacity.
+        relay = value['authenticated_relay']
+        if relay.get('queue_messages') == 32:
+            relay['queue_messages'] = 64
     if self_host and not admission.get('prelogin_tls'):
         raise ValueError('Gói S1 yêu cầu prelogin_tls')
     if pack_scope is not None:

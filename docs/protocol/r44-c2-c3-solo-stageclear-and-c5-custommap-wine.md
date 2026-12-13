@@ -64,7 +64,49 @@ buộc. Làm mới khi đổi màn hoặc trận. Đặt boom không tính trún
 121 giây từ khi arm (196 sau một giây, UI đếm 120); hết hạn khi chưa thắng
 thì xử thua. Đòn quyết định trước hạn vẫn được chờ trả kết quả.
 
-**Giới hạn.** Chưa xác nhận hết ID và thắng thật khi dọn sạch. Thanh máu
+**Giới hạn ở CP421.** Chưa xác nhận hết ID và thắng thật khi dọn sạch. Thanh máu
 boss chưa giảm theo server, pha giận chưa xác nhận, FxMap ghi 300 giây.
 Vị trí Golem khác nhau ở hai máy. Giữ phím đặt boom có thể làm kẹt boom
 đến hết trận. Chưa suy ra luật máy chủ KR hoặc các map khác.
+
+## C3 — cập nhật HP của MonWarsBBR
+
+**KR 00967 tĩnh.** Image và definition như [BasicMon](f3-basicmon-115e090-coords-and-mode-re.md).
+Nhánh 176 tại `E5D807` gọi `E77D20`, đọc component `u16`, so với trường
++16 rồi gọi hàm ảo +196. `F1AD20 → FC74D0 → EEC850` đặt giá trị 14 của
+StageClear vào trường đó. `EEBEB0` chuyển tới add-on +28. Với
+`CComponentAddOnMonster` (`177CB00`), `FDA340` đọc `u16` ID rồi tra qua
+`E94D50` và chuyển packet cho script object +40. `F2B760` đọc loại `u8`;
+loại 2 đọc hai `u32` và một `u8`. Giá trị đầu cập nhật HP hiện tại
+(object +1080), hai giá trị sau đi vào nhánh hiển thị khi HP giảm.
+`F2DB60` lấy tỷ lệ với HP tối đa (+1092), so ngưỡng +1132 để chọn màu.
+
+**Lựa chọn server.** Chỉ phát 176 cho hai phía khi model MonWarsBBR thật sự
+giảm HP và chưa chết. Dùng component 14, object 0, loại 2, HP còn lại,
+sát thương 1 và cờ 0. Không nhân đôi báo cáo 129 và không dùng gói này cho
+các map có quái một HP. Giữ 205 cho đòn kết thúc.
+
+**Đối chứng CP431.** Trên Wine VI, gửi riêng 176 vẫn thấy đầy máu sau
+chín lần trúng. Với 198 trực tiếp, đường chọn biến thể cũ vẫn cho 14/1/0
+trên cả hai máy trong lượt chẩn đoán. Nay riêng MonWarsBBR dùng bộ chọn
+component từ map ở 121 và 198 sau một giây, không khôi phục bằng 197
+khi chưa có màn lưu. Hai máy đều thấy thanh chuyển từ xanh sang cam ở
+5/10, sau đó 205 ở đòn 10 và chuyển 600 sang MonGolem01. Màu không chứng
+minh AI đã đổi pha.
+
+**Thời gian.** FxMap ghi 300000 ms, nhưng cả khi truyền giá trị đó qua
+198 hai máy chỉ hiện 117 giây ở ảnh đầu. 00967: E74410 lưu hai trường
+của 198; F1AEA0 đặt mặc định 120000 rồi gọi E13180. Nhánh 300000 cần
+E02A60 trả 152 **và** 73C6C0 trả 1. Chưa thấy nhánh này trong cấu hình
+đo. Dùng 120000 ở 198 cho cả hai map và hạn server tính từ arm như CP421.
+Đây là lựa chọn tương thích với HUD đã đo, không phải kết luận về mọi
+biến thể KR hoặc thời lượng trên dịch vụ KR.
+
+**Thua PvE khác hòa PvP.** Trong `qa1129-end54`, hai người còn sống đến
+hết giờ, thấy LOSE và hai dòng THUA, nhưng DB lưu all_dead và sổ ghi
++50 EXP/+50 vàng mỗi người theo mức hòa. 175 vẫn dùng rank 2 cho cả hai.
+Trên LANBoom, với mục tiêu quái đang theo dõi, journal phân biệt timeout
+và all_dead, ghi loss cho cả đội. Chỉ chấp nhận thua đồng loạt nếu danh sách
+ban đầu cùng đội. Giữ khả năng đọc và phát lại kết quả hòa cũ. Thưởng theo
+chính sách S1: thua +30/+30 khi còn trong trận, giữ luật bỏ cuộc riêng.
+Không áp dụng thay đổi này cho hòa PvP hoặc suy ra số thưởng KR gốc.

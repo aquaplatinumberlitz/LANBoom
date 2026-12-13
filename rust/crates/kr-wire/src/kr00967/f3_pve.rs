@@ -1100,6 +1100,19 @@ impl RemoveSyncObject205 {
     }
 }
 
+/// KR 00967 E77D20 → EEBEB0 → FDA340 → F2B760, component 14, kind 2.
+/// One normal MonWarsBBR hit. Keep the lethal transition on 205.
+pub fn wars_hit176(remaining: u8) -> Result<Vec<u8>, F3WireError> {
+    let mut body = Vec::with_capacity(14);
+    body.extend(write_uint(14, Width::U16)?);
+    body.extend(write_uint(0, Width::U16)?); // fromStart boss
+    body.extend(write_uint(2, Width::U8)?);
+    body.extend(write_uint(remaining.into(), Width::U32)?);
+    body.extend(write_uint(1, Width::U32)?); // damage
+    body.extend(write_uint(0, Width::U8)?); // normal display
+    Ok(body)
+}
+
 /// P465 selector-2 roster row, without the unpinned optional auxiliary object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StageClearRow {
