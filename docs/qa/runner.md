@@ -215,7 +215,9 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   tím. Nếu cả bốn luôn có từ 600 pixel trên một máy thì FAIL; ở giữa
   là BLOCKED. Không suy ra đồng bộ hay nhận dạng từng quái từ ô trống.
 * PEN-HIT dùng cùng fixture, hai người phối hợp tối đa năm lượt
-  đặt và rút ở hai phía lối giữa. Cần báo 129 hợp lệ, 205 tương ứng mỗi phía,
+  đặt và rút ở hai phía lối giữa. Phá băng cùng cột, sau đó luân phiên
+  vào giữa. Lùi sát băng trên hàng ngoài nên lần tiếp theo đi ngang
+  ngắn hơn, đi dọc xa hơn. So `finish165` (hụt) với `pen166`. Cần báo 129 hợp lệ, 205 tương ứng mỗi phía,
   không ai chết, về sảnh và số dư giữ nguyên. Chết hoặc không trúng
   là BLOCKED nếu không có lỗi khác. Không chấm số quái trên ảnh.
   Phân biệt số lần bấm (`presses`) với số 118 (`placed`) và số 159

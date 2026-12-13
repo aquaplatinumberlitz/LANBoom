@@ -822,13 +822,21 @@ class Batch:
             return any(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows)
 
         def strike(who, forward, retreat, index):
-            # Open the ice first, then alternate who covers the middle.
-            centre = index % 2 == 1 if who is host else index % 2 == 0
-            depth = .30 if index == 0 else .53 if centre else .36
-            who.hold("Right", .265 if index == 0 else .49)
+            # Open x6 on both sides, then alternate the centre bomb.
+            # Retreat against the ice on the outer row: the stop is x5
+            # there, one tile right and one further from the centre.
+            if index == 0:
+                right, depth = .265, .30
+            else:
+                centre = (index % 2 == 1) == (who is host)
+                right = .49 if index == 1 else .165
+                depth = (.53 if centre else .36) + (.17 if index > 1 else 0)
+                if not centre:
+                    time.sleep(.45)
+            who.hold("Right", right)
             who.hold(forward, depth)
             who.hold("space", .12)
-            who.hold(retreat, depth - (.04 if index == 0 else .02))
+            who.hold(retreat, depth + (.15 if index == 1 else 0))
             who.hold("Left", .80)
 
         for i in range(5):

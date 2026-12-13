@@ -233,3 +233,17 @@ sửa quy tắc sống/chết, sát thương hay thanh toán.
   HELP!, hai THUA!!, nhận 175 → 180 và về sảnh. DB trận 7–11
   complete/all_dead, 10 bút toán, mỗi người 200 → 350 EXP và +150 Vàng.
   Chỉ xác nhận bị loại ở các vị trí đã thử, không suy ra toàn bộ map.
+
+### CP444 — Hồi quy hai đường thắng và phối hợp ở Pen
+
+* Cùng gói, finish165: thắng Golem trực tiếp và sau boss, cả hai lần
+  ghi elimination và đúng +100/+100 mỗi người. Hai thanh máu đổi
+  cam ở đòn 5, boss bị hạ ở đòn 10, hai đồng hồ đặt lại. Solo đặt
+  hụt không hạ quái. Đồng bộ Golem trực tiếp FAIL (trung vị 12,86%,
+  đỉnh 28,35%), sau boss BLOCKED (6,87%, đỉnh 20,11%). Không ghi
+  nhận relay từ chối hay hết hạn trong hai cửa sổ đo.
+* Pen: finish165 đặt 10 lần không trúng. pen166 sau khi chỉnh theo
+  vị trí lùi sau khi phá băng, người trên và dưới thay phiên đặt
+  giữa lối. Sáu lần 118, sáu 159 mỗi phía, trúng ID 1,3 ở (6,6)
+  và 2,0 ở (5,6); bốn 205 mỗi bên, không báo chết, không thưởng.
+  Cũng đạt tranh ô trên boss. Không kết luận số quái hiện trên ảnh.
