@@ -183,6 +183,11 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
+            if recipe == "ai-room":
+                entry = table["modes"].setdefault("AI room", cell())
+                entry.update(display=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
             if recipe in {"ready-early", "repeat", "map-first", "map-early", "monster-first"}:
                 entry = cell()
                 entry.update(behavior=row["status"], scope=row["expect"])

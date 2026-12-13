@@ -2136,6 +2136,15 @@ class Batch:
                       first_list="monster_list" if monster else "coop_list")
                 a.map("MonSeal01", preview=True)
                 a.leave()
+            elif case.recipe == "ai-room":
+                a.create(coop=True)
+                a.screen("room")
+                if a.compare("preview_MonGolem01"):
+                    raise AssertionError("Hợp Sức opened Monster Golem instead of AI Battle")
+                a.screen("ai_opponents")
+                if not a.compare("ai_forest"):
+                    raise FileNotFoundError("review AI map; only Forest24 has a reference")
+                a.leave()
             elif case.recipe == "map":
                 a.create()
                 a.map()
