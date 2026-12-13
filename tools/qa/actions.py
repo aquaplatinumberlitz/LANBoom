@@ -25,6 +25,22 @@ def award_xp(won, level, *, first=None):
     return (first or key) if level == 1 else f"{key}_lv{level}"
 
 
+def gift_margins(frame):
+    """VI 800x600 empty form: the cyan strips must separate labels from inputs."""
+    if frame.size != (800, 600):
+        raise FileNotFoundError("expected 800x600 gift form")
+    checks = {}
+    for key, x, y in (("recipient_gap", 309, 248), ("password_gap", 394, 346)):
+        # Compare along each column, not across differently shaded borders.
+        # A matching text reference can itself include an overhanging glyph.
+        checks[key] = all(
+            high - low <= 30
+            for col in (x, x + 1)
+            for low, high in frame.crop((col, y, col + 1, y + 16)).getextrema()
+        )
+    return checks
+
+
 def sale_name(source, dest):
     """Compare VI badge text after 'Bán' and 'Đã bán' in the same sale."""
     def frame(label):

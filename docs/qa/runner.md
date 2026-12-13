@@ -67,6 +67,12 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   Mỗi lượt dùng bản sao của `visual65.sqlite3`: 1600033 và 1600040 ở hai ô
   đầu, Bunny đang đeo và Bé Bỏng ở ô Pet trái trên. Theo thứ tự:
   `--case RC3-12-13a-19a --case RC3-16-17 --case SHOP-SELL`.
+  Trên gói có «Tặng cho», dùng `dialog408.json` + `regions408.json`;
+  thay riêng ảnh chuẩn `recipient_label`, giữ ROI và ngưỡng. Mẫu cũ
+  `qa1123-vnow69/CHOICE56/1/029-A-gift_form.png` cũng lấn ô nhập.
+  Trước khi gõ chữ, kiểm hai khe màu giữa nhãn và ô trắng ở x=309–310
+  và 394–395. Trên mỗi cột 16 px, chênh từng kênh tối đa 30. Phép này
+  độc lập với so chữ. Đọc `gift-labels.png` và `visual.json` nếu lệch.
   Mở quà không gửi, hủy trước khi điền mật khẩu. Phải vào Shop trước khi
   bán để client có danh mục; xác nhận **ba dòng** rồi mới chọn, vì dòng 2
   có thể là Xóa. Hủy xóa khi mật khẩu còn trống. Bán thử: hủy một lần,
