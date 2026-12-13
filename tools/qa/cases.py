@@ -28,10 +28,10 @@ RC3-2a|P1|A|login logout|Back returns cleanly without AttendanceKing.luc|back
 RC3-4|P1|B|profile close_profile shop leave_shop|Rendered profile and Shop gold equal wallet|gold
 RC3-5|P1|B|profile close_profile|Unlock All displays configured cap 585 on RC4|level
 RC3-6|P1|A|login logout login|Remember full login ID, not display name|remember
-RC3-10|P1|C|create leave|Select and confirm characters 8,9,10,11
-RC3-7|P2|B|profile bag close_bag|Timed item shows correct remaining duration
+RC3-10|P1|C|profile close_profile|Confirm characters 8,9,10,11 and reopen the picker after each selection|choices
+RC3-7|P2|B|profile bag close_bag|Timed and permanent boom tooltips show distinct correct durations|rental
 RC3-8|P2|B|profile close_profile|Three email buttons have consistent font and fit|email
-RC3-9|P2|B|profile bag close_bag|1P view all label fits
+RC3-9|P2|B|profile close_profile|View all tooltip fits in character picker|all-label
 RC3-12-13a-19a|P2|B|profile bag cancel_delete close_bag shop leave_shop|Sell, password and gift dialogs fit and read clearly
 RC3-16-17|P2|B|profile bag close_bag shop browse leave_shop|Pet tooltip has no format literals; Boom and hats match their own sprites
 O1-20|P0|A|login logout|Hidden for 20s, max gap below 2000ms, no disconnect and final interaction successful|heartbeat
@@ -55,7 +55,8 @@ WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no b
 MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without flicker
 REGISTER|P2|A|login logout|Registration path follows configured policy
 BAG-EXPAND|P1|B|profile bag close_bag|Expand by 1/5/10 pages, cap 40, no item consumed at cap
-BAG-EMPTY|P1|B|profile bag close_bag|New Unlock All user has no injected inventory, max level retained
+BAG-EMPTY|P1|B|profile bag close_bag|New Unlock All user has no injected inventory, max level retained|empty-bag
+PROFILE-218|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag close_bag|Remove and restore slot 218 without modifying 217 or other gear across profile visits|profile-218
 GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable
 GEAR-OWNER|P1|B|shop offer cancel leave_shop|Compare character-exclusive suit before and after character ownership
 GEAR-RENT|P1|B|profile bag close_bag logout login|Expire during session, refresh open bag, profile and peer view
@@ -127,6 +128,8 @@ RUST = {
     "PVP-REWARDS": "enabled_economy_settles_once_then_shop_equip",
     "RC3-18": "native_shop_buy_lucci_debits_balance",
     "BAG-EMPTY": "unlock_all_bag_only_contains_owned_items",
+    "RC3-7": "inventory_expiry_matches_date",
+    "RC3-10": "profile_exit_distinguishes_switch",
     "GEAR-RENT": "timed_items_extend_from_now",
     "GEAR-OWNER": "equip_requires_owned_active_item",
     "RC2-GUEST": "full_game_login_denial_keeps_stream_open",

@@ -31,6 +31,7 @@ from .model import (
     check_rewards,
     check_single_grant,
     monkey,
+    placements,
     team_window,
     walk,
 )
@@ -102,6 +103,17 @@ class Batch:
             closing(sqlite3.connect(self.db)) as target,
         ):
             source.backup(target)
+            # Rebase only the clock of the controlled rental in the disposable
+            # copy. Never touch the source DB or silently turn a grant into a rental.
+            if self.cfg.get("rental_53h"):
+                with target:
+                    changed = target.execute(
+                        "UPDATE player_inventory SET expires_at=unixepoch()+190800 "
+                        "WHERE player_id=? AND sku_id='kr-item-1602075' AND grant_kind='timed'",
+                        (self.cfg["players"][0],),
+                    ).rowcount
+                    if changed != 1:
+                        raise FileNotFoundError("missing rental in fixture")
         os.chmod(self.db, 0o600)
         for name, (path, roi, limit) in json.loads(Path(self.cfg["refs"]).read_bytes()).items():
             with Image.open(path) as image:
@@ -597,11 +609,15 @@ class Batch:
                     raise FileNotFoundError("host trapped during held placement")
                 return sum(r.get("opcode") == 118 for r in rows) >= 2
 
-            wait(repeated, host.until(7), "no repeated placement while moving")
+            try:
+                wait(repeated, host.until(7), "no repeated placement while moving")
+            except TimeoutError:
+                # Still probe a fresh key press. No auto-repeat and a stuck
+                # cell are different failures; check both after recording.
+                for who in (host, guest):
+                    who.snap("held")
         finally:
             host.xdo("keyup", "space")
-        host.hold("Right", 0.96)
-        host.hold("Down", 0.6)
         time.sleep(2.4)
         stuck = []
         for who in (host, guest):
@@ -612,17 +628,25 @@ class Batch:
             pixels = frame.crop((220, 246, 259, 286)).getcolors(1600)
             if sum(n for n, (r, g, b) in pixels if b > 190 and g > 140 and r < 115) > 200:
                 stuck.append(who.name)
+        # Return to the spawn row as in boss_to_golem. Moving down
+        # instead would trap the stationary guest in the second blast.
+        host.hold("Right", 0.96)
+        time.sleep(0.18)
         retry = self.mark(host.name, "replant")
-        host.hold("space", 0.16)
-        time.sleep(0.7)
+        host.hold("space", 0.18)
+        host.hold("Left", 1.15)
         for who in (host, guest):
             who.snap("replant")
+        time.sleep(2.5)
         events = self.events()
+        save(self.dest / "release.json", {
+            "held": placements(events[start:retry]),
+            "replant": placements(events[retry:]),
+            "persistent": stuck,
+        })
         if stuck:
             raise AssertionError(f"{stuck}: persistent blue bomb after release")
         check_bomb_hold(events[start:retry], events[retry:])
-        host.hold("Left", 1.15)
-        time.sleep(2.5)
         guest.quit_match()
         host.quit_match()
 
@@ -928,7 +952,83 @@ class Batch:
 
     def unlock(self, who, recipe):
         matched = True
-        if recipe == "toolbar":
+        if recipe in {"choices", "all-label"}:
+            who.profile()
+
+            def picker():
+                who.screen("profile")
+                who.click(305, 106)
+                who.screen("picker")
+
+            picker()
+            if recipe == "all-label":
+                who.hover(244, 495)
+                time.sleep(1)
+                matched = who.compare("all_label")
+            else:
+                results = {}
+                for key, xy in enumerate(((491, 303), (582, 303), (202, 368), (301, 368)), 8):
+                    self.mark(who.name, f"select-{key}")
+                    who.click(*xy)
+                    who.hover(351, 545)
+                    time.sleep(0.5)
+                    selected = who.frame()
+                    who.snap(f"selected-{key}", selected)
+                    who.click(351, 545)
+                    picker()
+                    who.hover(351, 545)
+                    time.sleep(0.3)
+                    reopened = who.frame()
+                    who.snap(f"reopened-{key}", reopened)
+                    results[key] = [
+                        who.visible(f"choice{key}", frame)
+                        and who.visible(f"tick{key}", frame)
+                        and who.visible(f"title{key}", frame)
+                        for frame in (selected, reopened)
+                    ]
+                    matched &= all(results[key])
+                    save(self.dest / "choices.json", results)
+            who.click(454, 545)
+            who.close_profile()
+        elif recipe == "profile-218":
+            initial = self.snapshot()
+            slot = (self.cfg["players"][0], "kr-slot-t6-218", "kr-item-1600040")
+            if slot not in initial["equipped"]:
+                raise FileNotFoundError("requires +15 in slot 218")
+            removed = dict(initial, equipped=[row for row in initial["equipped"] if row != slot])
+            for step, (anchor, xy, target) in enumerate((
+                ("on218", (586, 296), "stored218"),
+                ("off218", (475, 410), "on218"),
+                ("on218", None, None),
+            )):
+                who.profile()
+                who.bag()
+                who.click(641, 106)
+                who.screen(anchor)
+                who.screen("on217")
+                if step == 1:
+                    who.screen("stored218")
+                if xy:
+                    who.equip(xy, target, remove=step == 0)
+                    who.hover(410, 320)
+                    who.screen("on217")
+                who.close_bag()
+                state = self.snapshot()
+                save(self.dest / f"gear-{step}.json", state)
+                if state != (removed if step == 0 else initial):
+                    raise AssertionError(f"unexpected gear or wallet at step {step}")
+        elif recipe == "empty-bag":
+            player = self.cfg["players"][0]
+            if self.sql("SELECT 1 FROM player_inventory WHERE player_id=?", player):
+                raise FileNotFoundError("requires empty inventory")
+            who.profile()
+            matched = who.compare("level_profile")
+            who.bag()
+            who.screen("bag")
+            who.hover(407, 319)
+            matched &= who.compare("empty_grid")
+            who.close_bag()
+        elif recipe == "toolbar":
             who.profile()
             who.close_profile()
             frame = who.frame()
@@ -1060,7 +1160,10 @@ class Batch:
         for kind, label in [(4, "dragoni"), (10, "bong")]:
             if kind == 10:
                 who.hover(65, 370)
-                who.screen("bong_tip")
+                # The permanent date removes a 28 px countdown row. Keep the
+                # original name crop and threshold from the pre-fix client.
+                dy = 28 if self.cfg.get("permanent_pet") else 0
+                who.screen("bong_tip", offset=(0, dy))
                 who.select_pet(65, 370, label)
             start = self.mark(who.name, "feed-" + label)
             who.click(65, 306)
@@ -1200,7 +1303,7 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
-            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar"}
+            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
@@ -1236,6 +1339,26 @@ class Batch:
                 verdict = self.unlock(a, case.recipe)
             elif case.recipe in {"early", "pvp", "repeat"}:
                 self.match(a, b, 1 if case.recipe == "early" else 2, case.recipe == "early", repeat=case.recipe == "repeat")
+            elif case.recipe == "rental":
+                player = self.cfg["players"][0]
+                items = [(sku, end) for pid, sku, _, end in before["inventory"] if pid == player]
+                if ([sku for sku, _ in items] != ["kr-item-1602075", "kr-item-1602076"]
+                        or items[0][1] is None or items[1][1] is not None):
+                    raise FileNotFoundError("requires rental 1602075 and permanent 1602076")
+                a.profile()
+                a.bag()
+                a.screen("bag")
+                remaining = items[0][1] - time.time()
+                if not 52 * 3600 + 10 < remaining <= 53 * 3600:
+                    raise FileNotFoundError("need 53 hours left in the test copy")
+                matched = True
+                for x, label in ((475, "rent53"), (548, "permanent")):
+                    a.hover(x, 410)
+                    time.sleep(0.8)
+                    matched &= a.compare(label)
+                a.close_bag()
+                if not matched:
+                    raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
             elif case.recipe == "bomb-hold":
                 self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":

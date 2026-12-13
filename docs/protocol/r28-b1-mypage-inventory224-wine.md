@@ -32,3 +32,22 @@ Record JSON ở [r28-b1-mypage-inventory224-wine.json](../evidence/content/r28-b
 ## 3. Bước kế tiếp (`r29`)
 
 * Thử thao tác trang bị/tháo (`double-click` thật / `right-click` → `C→S 519`/`566` → `S→C 235`), đồng thời chuyển trọng tâm sang các cụm còn lại của Pha B: **B4** (F5 CHOCO `730`/`763` + CustomMap vào phòng + F6 event), **B3** (F3 PvE `C→S 180` / boss / kết thúc màn) và **B2** (`Baseball01`/`Kart02`/`Bula00`).
+
+## 4. Đối chứng CP432 · Kho và quyền nhân vật
+
+Ở 00967, `11CE930 → 11CB9B0` đọc tám byte trước số giờ. `11CB740`
+kiểm năm từ 2100, còn `11CB780` đọc số giờ riêng. Thử thay riêng giờ
+bằng 0 hoặc −1 vẫn thấy số giờ sai trong tiêu đề. Mã ngày OLE dạng
+double LE (73.051 ngày từ 30/12/1899 cho 01/01/2100) bỏ được thời hạn
+trên tên nhân vật và tooltip món vĩnh viễn. Với món thuê, gửi ngày hết hạn
+từ DB và số giờ làm tròn lên. Đã thấy 2 ngày 5 giờ cho 53 giờ còn lại,
+không suy cách đếm dưới một giờ từ mẫu đó.
+
+224 phục vụ cả lưới túi lẫn chọn nhân vật. Chỉ ở Unlock All, bổ sung quyền
+nhân vật còn thiếu trong ô avatar (144, riêng 8–11 tại 152–155), không
+đặt ở ô 255. Chặn việc 512/770 ghi ngược quyền tạm thành mua miễn phí.
+Trên Wine VI, khi đổi nhân vật từ Trang cá nhân, chuỗi 771 → [770] → 79
+→ 114 → 512 (mode 3) có thể tạm tháo toàn bộ đồ. Mở lại thấy 512 mode 9
+đảo ngược. Bỏ qua lưu thay đổi tạm của đúng chuỗi này; thao tác tháo ô
+218 thật không có 79 ở giữa. Không suy ra quy tắc cho các mode khác,
+việc đổi nhân vật cùng lúc tháo đồ hay cơ chế lưu khi thoát game.

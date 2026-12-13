@@ -71,7 +71,9 @@ def select(args):
         if {"ZOMBIE-CLOCK", "ROLE-MARKER"} & selected:
             selected.add("ROLE-TIMEOUT")
         core = [c for c in core if c.id in selected]
-    return sorted(core, key=lambda c: c.lane in ("B", "C"))
+    # Check the clean Unlock All bag before the first purchase (RC3-14).
+    # Preserve registry order for dependent Shop and multiplayer sequences.
+    return sorted(core, key=lambda c: (c.lane in ("B", "C"), c.recipe != "empty-bag"))
 
 
 def static(case, dest, deadline):

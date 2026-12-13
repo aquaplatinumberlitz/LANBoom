@@ -127,7 +127,8 @@ class Report:
             "shop": {k: dict(id=v["id"], **cell(v["data"])) for k, v in catalog.get("shop", {}).items()},
             "equipment": {
                 k: cell()
-                for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
+                for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental",
+                          "profile-218", "choices", "empty-bag", "all-label"]
             },
             "multiplayer": {
                 k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-sync", "boss-golem", "boss-timeout", "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
@@ -172,6 +173,10 @@ class Report:
                 continue
             if recipe and recipe not in {"tray", "invite"}:
                 passed("lifecycle", "login", row)
+            if recipe in {"profile-218", "choices", "empty-bag", "all-label", "rental"}:
+                layers = ("display",) if recipe in {"all-label", "rental"} else ("display", "behavior")
+                passed("equipment", recipe, row, layers)
+                table["equipment"][recipe]["scope"] = row["expect"]
             if recipe == "invite":
                 passed("lifecycle", "launcher", row)
                 table["lifecycle"]["launcher"]["scope"] = "first offline S1 invite enables Play"
