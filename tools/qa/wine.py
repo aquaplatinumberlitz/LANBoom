@@ -1133,6 +1133,9 @@ class Batch:
         # not require a fresh login. The caller still audits DB and logs.
         try:
             compare(pairs, events, self.dest)
+        except FileNotFoundError as exc:
+            # Inconclusive images still require the post-match DB and log checks.
+            return "BLOCKED", str(exc)
         except AssertionError as exc:
             return "FAIL", str(exc)
         return "PASS", "paired Golem motion, relay, lobby and DB"
