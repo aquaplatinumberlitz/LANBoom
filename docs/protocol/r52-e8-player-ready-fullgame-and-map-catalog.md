@@ -261,3 +261,60 @@ T2 qua kr-prelogin; ID lô trong [QA](../qa/STATUS.md).
   (ngưỡng 15.000), BLOCKED. Sau boss 14,87%, đỉnh 25,68% vượt 25%,
   FAIL dù chuyển 2.137/2.137 gói theo bộ đếm. Chưa kết luận nguyên
   nhân hoặc xác nhận AI đổi pha.
+
+## CP451 · đóng phiên khi thu hồi bot
+
+KR 00967 VI, Wine 10, S1 `746f1473817c` (bad4681c), LANBoom
+`c973d3cb0938`. #1186 áp lại cùng patch trên main sau tách Shop.
+Không chuyển điểm sang gói build khác.
+
+- CP450: ở bot309, lỗi đọc luồng 8 sau khi về phòng, chủ luồng 4
+  vẫn về sảnh và nhận +30 EXP/+30 Vàng. retry319 cùng hash đạt.
+  Chưa có mã đóng gốc của lượt đó. Test QUIC hai đầu cho thấy nếu
+  tác vụ quản lý đóng lại trước khi luồng đọc hoàn tất, Quinn ghi đè
+  mã đóng 0 thành LocallyClosed. Giữ nguyên lý do khi đã đóng:
+  test giữ đúng cả 0 và 7. Không bỏ qua lỗi đọc trong trình kiểm.
+- retest324 và bot328: đuổi bot 6, từ chối tạo tài khoản cho add/fill,
+  thêm lại được bot 8. Mỗi lượt chủ 4 về sảnh sau thua, 200 → 230 EXP
+  và +30 Vàng, hai sự kiện đóng thành công. Lần lấy mẫu cuối trước
+  khi dừng chưa xác nhận phòng đã bị xóa. Không suy đây là nguyên
+  nhân duy nhất của #1133 hay lỗi 10.
+- cart325: mua, gắn/tháo, hủy rồi xóa, đăng nhập lại, tặng quà.
+  room327: đổi chủ, hai ván, bấm Ready lần hai. desk326: lần đầu thiếu
+  Fluxbox, resume 7/7. Guest và RC3-3 dùng chung chuỗi Shop → phòng →
+  thoát → Account. Thoát từ form, nhớ đủ ID, tray, đăng nhập lại và
+  cảnh báo khi dừng S1 đều đạt. Không chấm Back hoặc Windows.
+- Ngoài điểm: badge332 gắn/tháo/gắn 217, slot333 và name334 trước/
+  đeo/tháo 220, 231. DB chỉ đổi đúng món; máy thứ hai không thấy
+  Nền 1600140 hoặc Bảng tên 1600053 đổi trên ô chủ phòng. Chưa xác
+  định bề mặt của 1600033; chưa gán ID đồ họa từ số thứ tự trong kho.
+
+- drain337 (#1189) chờ thêm sau khi hiện sảnh. Phiên bot đóng sạch,
+  mẫu sau đó có 1 người, 0 phòng, 0 ván. auth338: khách gọi add và fill,
+  không thêm tài khoản hay người trong phòng. 014-B và 018-B có thông
+  báo chỉ dành cho khách, dấu chấm rơi xuống dòng riêng. Gói #1188
+  `452e977dba0d`, auth343: cùng hai lệnh, mỗi thông báo gọn một dòng.
+  Đọc ảnh thủ công, không tính PASS tự động. Dòng gợi ý F10 của chủ
+  phòng (017-A) còn ngắt giữa từ.
+- Chẩn đoán id340 (`ae3896f9ba75`): ghi thử 1 tại tail98[17] cho riêng
+  1600053 không làm vùng tên đổi trên hai máy. Không nhập vào bản chính.
+- Ngoài điểm, gói CP450 với companion đo riêng: focus329 và reverse336
+  mỗi lượt 144 cặp ảnh cách 41 ms, đổi máy tạo phòng. Chuyển đủ 2.745
+  gói mỗi chiều thử, trung vị 4,18 và 3,30 ms. Lệch hình Golem cùng lúc
+  13,07 và 10,26%; lấy ảnh khách sau chủ 82 ms còn 2,19 và 1,61%.
+  Độ lệch đảo theo vai; không chấm bằng ảnh lệch thời gian.
+
+Trên S1 `452e977dba0d` (build341, e5467056), runner ebde257c:
+
+- bot345: thay 6 → 8, chủ 4 từ 200 lên 230 EXP, +30 Vàng.
+  Sau khi chủ về sảnh còn 1 người, 0 phòng và 0 trận. journey346 qua
+  7 ca launcher. shop347 qua mua, gắn/tháo, xóa và tặng. room348 qua
+  chọn đội, Ready sớm, thưởng PvP, đổi chủ và Ready lặp.
+- pair349: cả hai đường thắng Golem, mỗi người +100 EXP và +100 Vàng
+  mỗi trận. Thanh máu và đồng hồ đạt. Sáu cặp ảnh mỗi đường: lệch
+  trung vị 14,10% và 10,45%, đỉnh 27,01% và 25,93%, đều trượt.
+  space350: tranh cùng ô và solo đặt hụt đạt, giữ Space chỉ đặt một
+  lần trên cả hai map, nhả rồi đặt lại được.
+- Ngoài điểm: ảnh room348/ROOM-TEAM-EARLY/016-B và pair349/GOLEM-WIN/014-A
+  báo kết đôi sai, kể cả với chính mình. Bảng couples của hai fixture
+  đều trống. Đối chiếu lại khi đổi bên tạo phòng.
