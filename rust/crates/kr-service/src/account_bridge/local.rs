@@ -104,6 +104,7 @@ impl Drop for Cancel {
 /// reported address or the small legacy echo. A fresh object has fresh state;
 /// old handles cannot become valid again when the numeric socket ID is reused.
 pub struct LocalSession {
+    relay_wake: Arc<tokio::sync::Notify>,
     client: Client,
     shared: Shared,
     guest_name: Option<String>,
@@ -112,6 +113,7 @@ pub struct LocalSession {
 
 #[derive(Clone)]
 pub struct LocalAuthority {
+    pub(crate) relay_wake: Arc<tokio::sync::Notify>,
     shared: Shared,
     client: Client,
     slot: usize,
@@ -370,6 +372,7 @@ impl LocalSession {
         Ok(Self {
             client,
             guest_name: None,
+            relay_wake: Arc::default(),
             unlock_all_state: None,
             shared: Arc::new(Mutex::new(State {
                 generation: super::fresh_generation()?,
@@ -714,6 +717,7 @@ impl LocalSession {
             .iter()
             .enumerate()
             .map(|(slot, grant)| LocalAuthority {
+                relay_wake: self.relay_wake.clone(),
                 shared: self.shared.clone(),
                 client: self.client.clone(),
                 slot,

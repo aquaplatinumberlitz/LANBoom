@@ -90,6 +90,8 @@ fn emit_room_gate(
 
 #[derive(Default)]
 pub(super) struct State {
+    relay_wake: Option<Arc<tokio::sync::Notify>>,
+    next_pump: Option<tokio::time::Instant>,
     sessions: Vec<room_io::Session>,
     pending: Vec<(usize, room_io::Batch)>,
     last_lobby_users: Vec<(Vec<u8>, u16)>,
@@ -507,6 +509,7 @@ impl State {
                             }
                         }
                     }
+                    self.relay_wake = driver.authorities().first().map(|a| a.relay_wake.clone());
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
                         if opcode == 81
@@ -1089,6 +1092,33 @@ impl State {
         Ok(true)
     }
 
+    // Coalesce bursts without ticking room rules or advancing the periodic clock.
+    // Wait for the cooldown first so a cancelled read cannot consume our wake.
+    pub(super) async fn relay_ready(&self) {
+        let Some(wake) = &self.relay_wake else {
+            return std::future::pending().await;
+        };
+        if let Some(deadline) = self.next_pump {
+            tokio::time::sleep_until(deadline).await;
+        }
+        wake.notified().await;
+    }
+
+    pub(super) async fn relay_only(&mut self, driver: &mut Driver) -> io::Result<()> {
+        self.next_pump = Some(tokio::time::Instant::now() + Duration::from_millis(8));
+        if let Some(primary) = self.sessions.first() {
+            driver
+                .inspect()
+                .await
+                .map_err(|e| room_poll_failure(e, "authority", None))?;
+            primary
+                .pump_relay()
+                .await
+                .map_err(|e| room_poll_failure(e, "relay", None))?;
+        }
+        Ok(())
+    }
+
     pub(super) async fn poll(
         &mut self,
         driver: &mut Driver,
@@ -1467,6 +1497,8 @@ impl State {
             }
             if batch.packets.iter().any(|(alias, _)| alias == "return241") {
                 self.sessions.clear();
+                self.relay_wake = None;
+                self.next_pump = None;
                 self.pending.clear();
                 resources
                     .lobby
