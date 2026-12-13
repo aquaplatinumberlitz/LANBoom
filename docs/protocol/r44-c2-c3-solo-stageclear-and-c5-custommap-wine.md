@@ -438,3 +438,72 @@ Wine VI, KR 00967. S1 e89a945772a8 (fff1405c, #1218) và LANBoom
   Cả ba có kết quả và về phòng nhưng người chơi tự đặt, không suy PASS.
   Bộ Rust 169 đạt với hai luồng, đã thấy hai lần Ready quá hạn khi chạy
   bốn luồng. Chưa có bằng chứng kết luận do tải.
+
+## CP459
+
+KR 00967 VI, Wine 10, LANBoom 700793f0bc10. Lượt qa1129-*, S1 tách theo gói.
+Chạy lại theo [hướng dẫn](../qa/runner.md), không gộp điểm giữa các lô.
+
+* ai512: xét đường thoát trước khi chọn nhóm thùng. Trên Desert05
+  số yêu cầu 118 tăng từ 1 lên 9 so với ai505. Patrit14 vẫn 1. ai514
+  đo riêng: nhân vật 3000 ở cột 13, hàng 5, sức nổ 3. Đường thẳng
+  từ hàng 3 tới 6 không có điểm đặt an toàn. Chỉ với Hợp Sức đủ tám
+  điểm, giữ vị trí người thật, ưu tiên điểm trống phía bot rồi mới đổi
+  chỗ hai bot nếu cả hai đều thoát được. Không đổi chỉ số nhân vật.
+* ai518 (9ff910e32f01): một phiên chọn Desert05 → Patrit14 → Tomb22,
+  mỗi trận chín yêu cầu 118 (một lần người chơi bấm sau sáu ảnh), 18
+  lần gửi 159, hai 175 và về phòng. 033/036/039-A trên Patrit14 thấy
+  bot di chuyển và phá thùng. Đây là dò thủ công, không cộng điểm.
+* ai519 (e89a945772a8) để người chơi đứng yên: Desert05 và Patrit14
+  đều có hai luồng 196 nhưng không 118; Tomb22 có hai lần đặt, cả
+  hai bên nhận đủ. ai521 (ad989fbc80c0, 8b49f5d2) 8/8 gồm chọn map
+  Quái Vật và Hợp Sức, phòng AI, 2v2, hai ván đơn Forest24 và ba lần
+  khai trận. Cả ba map có hai 118, mỗi bên hai 159 trước khi thoát.
+  Yêu cầu thứ ba của Patrit14 tới sau mốc thoát, không tính. Đấu 2v2
+  mỗi người nhận 30 EXP và 30 vàng, máy A qua hai lượt đơn tăng tiếp
+  từ 230 lên 260 rồi 290 EXP. Chưa kiểm thắng máy hay đủ tám người.
+* ai521 chỉ đăng nhập A rồi bổ sung B khi cần. Mốc vào ca của runner
+  từ 11,22 giây cho A và 15,19 cho lần thêm B còn 0,07–0,20 cho
+  sáu ca còn lại. Đây không phải thời gian trọn ca. ai504 ở CP458
+  có setup chủ phòng trước thao tác; không lấy MAP-FIRST thay MAP-EARLY.
+* ai525 (96dd4e6b977c, c8d0c597): sau tách xử lý đặt và di chuyển
+  boom, 5/5 AI. Đối chiếu từng lượt với ai521: hai bên nhận đúng
+  hai lần đặt trước thoát trên mỗi map hẹp, đủ 196/159/175/180 và
+  +30/+30 cho mỗi người qua từng trận Forest24. Rust ai516 và ai522
+  trùng 137 tên đạt, gồm tranh ô, di chuyển và hoàn tác khi đầy hàng đợi.
+* T1 qa1129-t1528 cùng mã Rust: biên dịch 112 giây, hết ngân sách
+  180 giây. Chạy tiếp qua t1531: 39 Rust, 373 map, 8.165 dòng Shop
+  và linter đạt. bot527 thay bot Forest07, lấy lại phòng và kết thúc với
+  một người trực tuyến, không còn phòng. hold526 dùng mẫu cũ thiếu
+  ảnh boss; BOMB-COLLIDE và BOMB-HOLD BLOCKED, không gộp khi thay
+  fixture. GOLEM-MISS đạt còn GOLEM-HOLD chỉ gửi một yêu cầu trong
+  lúc giữ; nhả và bấm lại thành công.
+* win530 dò riêng: ván đầu hai bên nhận 21 lần đặt, người thua +30/+30.
+  Ván hai hết cửa sổ chờ thử nghiệm khi đồng hồ còn 02:02, hai bên nhận
+  đủ 27 lần đặt. Không dùng timeout của kịch bản làm lỗi trả kết quả.
+* hold532 dùng `monster456.json`: tranh ô, đặt lại, kết quả hai máy đạt.
+  BOMB-HOLD cũng chỉ có một 118, cả hai nhận một 159, không có 160,
+  ô cũ trống và đặt lại được. Hai ca giữ Space vẫn FAIL tiêu chí tự
+  lặp, chưa xác minh client KR phải tự lặp. Không tự phát sinh 118.
+* win534: người chơi đặt và chạy vòng, giữ mỗi hướng 0,94 giây rồi
+  1,25 giây ở ván kế tiếp. Hai luồng cùng nhận 16 rồi 87 lần đặt,
+  không có 160, mỗi ván một 175 và một 180 trên từng luồng. 019-A
+  thua +30/+30. 069-A còn hai người khi hết giờ. 070-A hiện THUA
+  cả hai hàng nhưng thưởng +50/+50; hồ sơ người chơi 230 → 280 EXP,
+  1.840.230 → 1.840.280 vàng. Nhánh PvP không có đội thắng dùng
+  rank 2 cho cả hai. Đây là sai khác cần kiểm riêng với PvP, không
+  kết luận đã thắng máy hoặc chuyển lượt dò sang PASS.
+* qa1123-peer533: S1 thường hai người cấp 1, lần lượt 217+218,
+  chỉ 218, tháo cả hai, chỉ 217, gắn lại cả hai. Kiểm túi, mỗi lần
+  đóng có đổi đều đợi 512, đối chiếu DB và mở lại phòng. Mỗi phía
+  chụp bốn ảnh mỗi trạng thái. Trên vùng ổn định ở ô chủ, số điểm
+  đổi qua các cặp kề (kể cả cuối → đầu) đều 0/71/0/71/0.
+  Chỉ 218 đổi huy chương. Không thấy hiệu ứng riêng của 217 tại đây;
+  GEAR-PEER BLOCKED. ai523 ở cấp trần và peer529 dùng cách chấm thử
+  nên không tính. qa1123-medal535 và exp536: cấp thật 16, đối chứng
+  31. +15 còn hạn hiện như 31, hết hạn hiện như 16. Bốn vùng so
+  ảnh mỗi lượt đều sai khác trung bình 0. Không đổi cấp thật.
+  max537: Unlock All, huy chương ở hai ghế khớp cấp tối đa trên cả
+  hai máy, DB vẫn ghi cấp 1. Không dùng cấp trần để kết luận về +15.
+  room538: Huy hiệu kèm bộ Đội trưởng, ba lần vào và rời phòng
+  rồi mở lại Trang cá nhân, về sảnh không văng, DB không đổi.
