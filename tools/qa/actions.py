@@ -90,18 +90,22 @@ def paired_frames(screens, host, guest):
 
 
 class Client:
-    def __init__(self, batch, name, display, proc):
+    def __init__(self, batch, name, display, proc, *, process_name="game"):
         self.batch, self.name, self.display, self.proc = batch, name, display, proc
+        self.process_name = process_name
         self.state = "login"
-        self.window = wait(
-            lambda: (
-                self.xdo("search", "--onlyvisible", "--name", "Crazy Arcade", optional=True).splitlines()
-                or None
-            ),
-            self.until(48),
-            "no game window",
-        )[0]
+
+        def find_window():
+            self.check_running("window search")
+            return self.xdo("search", "--onlyvisible", "--name", "Crazy Arcade", optional=True).splitlines()
+
+        self.window = wait(find_window, self.until(48), "no game window")[0]
         self.xdo("windowfocus", self.window)
+
+    def check_running(self, phase):
+        code = self.proc.poll()
+        if code is not None:
+            raise RuntimeError(f"{self.name}: {self.process_name} exited during {phase} (code {code})")
 
     def until(self, seconds):
         return min(self.batch.deadline, time.monotonic() + seconds)
@@ -121,8 +125,7 @@ class Client:
         return result.stdout
 
     def box(self):
-        if self.proc.poll() is not None:
-            raise RuntimeError("client exited")
+        self.check_running(self.state)
         geom = dict(
             row.split("=", 1)
             for row in self.xdo("getwindowgeometry", "--shell", self.window).splitlines()
