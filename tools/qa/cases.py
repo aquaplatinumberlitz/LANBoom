@@ -62,7 +62,7 @@ ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale R
 HEARTBEAT-10|P0|A|login shop leave_shop logout login shop leave_shop logout|Suspend launcher, identify heartbeat expiry and relaunch on the same server|beat-loss
 TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns|tray
 WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
-MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without flicker
+MODAL-HOVER|P1|A||Register, settings and help: stable VI modal header and backdrop while hovering Close|modal-hover
 REGISTER|P2|A|login logout|Registration path follows configured policy
 BAG-EXPAND|P1|B|profile bag close_bag|Expand by 1/5/10 pages, cap 40, no item consumed at cap
 BAG-EMPTY|P1|B|profile bag close_bag|New Unlock All user has no injected inventory, max level retained|empty-bag

@@ -134,6 +134,16 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
 
 ## Làn A · Linux đóng gói
 
+`MODAL-HOVER` chạy với cùng fixture desktop VI 1456×819. Mở Tạo tài khoản,
+Cài đặt và Hướng dẫn từ launcher thật. Mỗi hộp rê vào/ra nút Đóng hai lượt,
+lấy 5 ảnh mỗi lần, kiểm màu nút ở ảnh cuối để tránh PASS khi chuột trượt.
+`hover.json` ghi [trỏ vào, số pixel thay đổi ngoài nút, chênh màu trung bình
+trên nút]. Chỉ so tiêu đề và nền ở mép trên, tránh con trỏ nhập liệu.
+Trên 80 pixel lệch từ 12 mức sáng là FAIL; không xác nhận được đổi màu
+nút thì BLOCKED. Không chứng minh không có nhấp nháy giữa hai ảnh, không
+tính đăng nhập hoặc tạo tài khoản. Đóng bằng Escape và chờ nút Chơi.
+
+
 Làn này dùng mẫu VI và chọn `LC_MESSAGES=vi_VN.UTF-8` cho tiến trình
 con (không đổi locale máy chủ). Không tính là kiểm EN/KO. Dùng Fluxbox trên PATH, wmctrl, xwininfo, dbus-run-session, python-dbus và
 PyGObject. Chạy bus riêng **bên trong** namespace mạng trống. Không dùng bus

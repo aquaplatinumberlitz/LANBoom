@@ -233,11 +233,11 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(states["login"]["behavior"], "PASS")
             self.assertEqual(states["heartbeat"]["display"], "NOT TESTED")
 
-    def test_replay_does_not_claim_login_or_gameplay(self):
+    def test_replay_and_launcher_modals_do_not_claim_login_or_gameplay(self):
         cases = {c.id: c for c in registry()}
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            selected = [cases[k] for k in ("SHOP-SELL-NAME", "ZOMBIE-CLOCK", "ROLE-MARKER")]
+            selected = [cases[k] for k in ("SHOP-SELL-NAME", "ZOMBIE-CLOCK", "ROLE-MARKER", "MODAL-HOVER")]
             report = Report(root, {}, False, selected)
             self.addCleanup(report.lock.close)
             for case in selected:
@@ -246,6 +246,8 @@ class RunnerTests(unittest.TestCase):
             report.coverage({})
             result = json.loads((root / "coverage.json").read_bytes())
             self.assertEqual(result["lifecycle"]["login"]["behavior"], "NOT TESTED")
+            self.assertEqual(result["lifecycle"]["modal-hover"]["display"], "PASS")
+            self.assertEqual(result["lifecycle"]["modal-hover"]["behavior"], "NOT TESTED")
             self.assertEqual(result["equipment"]["sell-name"]["display"], "PASS")
             self.assertEqual(result["equipment"]["sell"]["behavior"], "NOT TESTED")
             self.assertEqual(result["multiplayer"]["role-marker"]["behavior"], "NOT TESTED")
