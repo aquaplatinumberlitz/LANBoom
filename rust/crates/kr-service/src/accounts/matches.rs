@@ -184,7 +184,16 @@ impl MatchFinish {
                 return Err(Error::InvalidInput);
             }
         }
+        // A live PvP clock can expire with several teams still standing.
+        // This differs from a timed win, a failed co-op objective and a forfeit.
+        let timed_draw = !single_team_coop
+            && value.reason == MatchEndReason::Timeout
+            && value
+                .players
+                .iter()
+                .all(|p| p.outcome == MatchOutcome::Draw);
         if !coop_defeat
+            && !timed_draw
             && matches!(
                 value.reason,
                 MatchEndReason::Elimination | MatchEndReason::Timeout | MatchEndReason::Forfeit
@@ -765,6 +774,23 @@ mod tests {
             .unwrap();
         store.finish_match(&begun.key, &finish(), 103).unwrap();
     }
+    #[test]
+    fn timed_draw_requires_distinct_teams_and_unanimous_draw() {
+        let _serial = TEST_SERIAL.lock().unwrap();
+        let (_temp, _store, mut start) = setup();
+        let mut end = finish();
+        end.reason = MatchEndReason::Timeout;
+        end.players[0].outcome = MatchOutcome::Draw;
+        assert!(end.normalize(&start, 103, false).is_err());
+        end.players[1].outcome = MatchOutcome::Draw;
+        assert!(end.normalize(&start, 103, false).is_ok());
+        end.reason = MatchEndReason::Elimination;
+        assert!(end.normalize(&start, 103, false).is_err());
+        end.reason = MatchEndReason::Timeout;
+        start.players[1].team = start.players[0].team;
+        assert!(end.normalize(&start, 103, false).is_err());
+    }
+
     #[test]
     fn reject_all_loss_for_pvp_and_mixed_all_dead_for_coop() {
         let _serial = TEST_SERIAL.lock().unwrap();

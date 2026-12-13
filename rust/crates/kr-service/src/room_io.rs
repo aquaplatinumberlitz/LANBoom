@@ -2231,6 +2231,7 @@ impl Runtime {
                 match result {
                     crate::four_results::Outcome::Team(team) => journal.finish(team)?,
                     crate::four_results::Outcome::TimedWin(team) => journal.timed_win(team)?,
+                    crate::four_results::Outcome::TimedDraw => journal.timed_draw()?,
                     crate::four_results::Outcome::AllDead
                         if self.model.monsters.is_some()
                             && self.model.coop_single_team_round_active() =>
@@ -3472,6 +3473,7 @@ impl Session {
                         wire::rank175_players(&roster, team)?
                     }
                     crate::four_results::Outcome::AllDead
+                    | crate::four_results::Outcome::TimedDraw
                     | crate::four_results::Outcome::CoopTimeout => {
                         if r.model.coop_single_team_round_active() {
                             wire::f3_pve::rank175_coop_all_dead_players(&roster)?
