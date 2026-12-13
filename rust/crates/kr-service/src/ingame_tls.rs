@@ -615,7 +615,13 @@ fn room_poll_stream(error: io::Error, id: u64) -> io::Error {
     error
 }
 
-fn close_for_session_end(connection: &quinn::Connection, result: &io::Result<()>) {
+fn close_owner_transport(connection: &quinn::Connection, result: &io::Result<()>) {
+    // Quinn replaces even a received application close with LocallyClosed
+    // on close(). A channel read may still be completing on another worker
+    // until abort_all + join below; preserve its original disposition.
+    if connection.close_reason().is_some() {
+        return;
+    }
     if matches!(result, Err(error) if error.get_ref()
         .and_then(|e| e.downcast_ref::<NativeFailure>())
         .is_some_and(|f| f.guard == "account_session_ended"))
@@ -624,6 +630,8 @@ fn close_for_session_end(connection: &quinn::Connection, result: &io::Result<()>
             prelogin::ACCOUNT_SESSION_ENDED.into(),
             b"account session ended",
         );
+    } else {
+        connection.close(0u8.into(), b"native owner ended");
     }
 }
 
@@ -2977,8 +2985,7 @@ async fn connection_with_full_game(
     {
         mark_expected_peer_close(&mut outcome);
     }
-    close_for_session_end(&connection, &outcome);
-    connection.close(0u8.into(), b"native owner ended");
+    close_owner_transport(&connection, &outcome);
     streams.abort_all();
     while streams.join_next().await.is_some() {}
     if let Ok(mut reg) = resources.live_registration.lock() {

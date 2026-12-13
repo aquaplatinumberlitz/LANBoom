@@ -2312,6 +2312,42 @@ fn owner_end_event_keeps_safe_guard_and_opcode_without_underlying_error_text() {
 }
 
 #[test]
+fn owner_teardown_preserves_peer_reason_for_a_pending_channel_read() {
+    runtime().block_on(async {
+        let (cert, key) = kr_tunnel::launch_tls::generate_identity().unwrap();
+        let server = quinn::Endpoint::server(
+            prelogin::server_config(cert.clone(), key.to_vec()).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let mut client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+        client.set_default_client_config(prelogin::client_config(cert).unwrap());
+        for code in [0u32, 7] {
+            let (peer, owner) = tokio::join!(
+                prelogin::connect(&client, server.local_addr().unwrap()),
+                async { server.accept().await.unwrap().await.unwrap() }
+            );
+            let peer = peer.unwrap();
+            let (mut send, _recv) = peer.open_bi().await.unwrap();
+            send.write_all(&[1]).await.unwrap();
+            let (_tx, mut rx) = owner.accept_bi().await.unwrap();
+            rx.read_exact(&mut [0]).await.unwrap();
+
+            // Let the owner win the race with the next frame read.
+            peer.close(code.into(), b"finished");
+            let original = tokio::time::timeout(Duration::from_secs(3), owner.closed())
+                .await
+                .unwrap();
+            assert_eq!(peer_closed_normally(&original), code == 0);
+            close_owner_transport(&owner, &Ok(()));
+            let err = rx.read(&mut [0]).await.unwrap_err();
+            assert_eq!(err, quinn::ReadError::ConnectionLost(original.clone()));
+            assert_eq!(owner.close_reason(), Some(original));
+        }
+    });
+}
+
+#[test]
 fn orderly_peer_close_is_classified_without_becoming_an_owner_error() {
     let mut result = Err(native_failure(
         io::Error::other("native stream task ended"),
