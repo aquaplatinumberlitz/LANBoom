@@ -127,6 +127,21 @@ def placements(events):
     )
 
 
+def check_separate_traps(events):
+    """Only for two stationary players on separate tiles with no rescue."""
+    placed, peers, cancelled = placements(events)
+    if placed < 2 or len(peers) != 2 or set(peers.values()) != {placed} or cancelled:
+        raise AssertionError("missing shared placement before co-op defeat")
+    life = Counter(e.get("subtype") for e in events
+                   if e["event"] == "native_tls_room_request" and e.get("opcode") == 127)
+    if not life[19] and not any(e.get("opcode") == 175 for e in events):
+        if placed >= 4 and life[17] >= 4:
+            raise AssertionError("repeated traps without death on separate tiles")
+        raise FileNotFoundError("both players survived; review trap and peer views")
+    if life[17] < 2 or life[19] != 2:
+        raise AssertionError("expected two trapped players and two deaths")
+
+
 def check_bomb_hold(held, retry, *, seats=2):
     requested, spawned, cancelled = placements(held)
     if len(spawned) != seats:

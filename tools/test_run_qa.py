@@ -13,6 +13,7 @@ from qa.model import (
     check_bomb_hold,
     check_purchase,
     check_rewards,
+    check_separate_traps,
     monkey,
     pairs,
     pairwise,
@@ -23,6 +24,21 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_separate_traps_distinguish_misses_survival_and_missing_peer(self):
+        def request(op, subtype=None):
+            return {"event": "native_tls_room_request", "opcode": op, "subtype": subtype}
+
+        shared = [request(118), *({"event": "native_tls_room_s2c", "opcode": 159, "stream_id": n}
+                                  for n in (4, 8))]
+        pair = shared * 2 + [request(127, 17)] * 2
+        check_separate_traps(pair + [request(127, 19)] * 2)
+        with self.assertRaises(FileNotFoundError):
+            check_separate_traps(shared * 2)
+        with self.assertRaisesRegex(AssertionError, "repeated traps"):
+            check_separate_traps((pair + [request(127, 21)]) * 2)
+        with self.assertRaisesRegex(AssertionError, "shared placement"):
+            check_separate_traps(shared + shared[:-1] + [request(127, 17), request(127, 19)] * 2)
+
     def test_plan(self):
         cases = registry()
         self.assertEqual(len(cases), len({c.id for c in cases}))

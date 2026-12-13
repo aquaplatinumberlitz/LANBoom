@@ -1,36 +1,36 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/snow-runtime-1129` trên `b879bff1`.
-[CP442](../evidence/checkpoints/records/CP442.json) · Sửa kẹt 00:00 SnowBear. T1 đạt 33 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/coop-runtime-1129` trên `1954d1e5`.
+[CP443](../evidence/checkpoints/records/CP443.json) · Kiểm HELP! và kết quả trận Hợp sức hai máy. T1: 33 Rust, danh mục và giới hạn chữ.
 
 <!-- counts -->
 
-S1 `c5f6d0ddaae4` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
+S1 `68dfddb4f357` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 46 | 41 | 3 | 3 | 0 | 0 | 1 | 42 |
-| P1 | 56 | 27 | 1 | 1 | 0 | 0 | 0 | 55 |
+| P0 | 50 | 45 | 9 | 9 | 0 | 0 | 0 | 41 |
+| P1 | 56 | 27 | 0 | 0 | 0 | 0 | 0 | 56 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 109 | 73 | 4 | 4 | 0 | 0 | 1 | 104 |
+| Tổng | 113 | 77 | 9 | 9 | 0 | 0 | 0 | 104 |
 
-Lô: `qa1129-clock130:BOSS-TIMEOUT`, `qa1129-snow134:BOMB-COLLIDE`, `qa1129-snow134:SNOW-ROSTER`, `qa1129-snow134:SNOW-TIMEOUT`, `qa1129-repeat140`.
+Lô: `qa1129-full164`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Gói tối ưu `qa1129-opt129` (Rust `9d774227`). Không cộng lượt dò và gói cũ.
+Gói tối ưu `qa1129-next160` (Rust `e6a87717`, cùng cây với `1954d1e5`). Không cộng lượt dò và gói cũ.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay | 373 map kiểm hình học. SnowBear đủ 21 lệnh mỗi máy; hết giờ cả SnowBear và boss đều thua. | Loại cả đội trên SnowBear, máu, đợt sau, thắng trọn từng map, AI, mọi mode công khai. |
-| Multiplayer | Tranh ô, thua và về sảnh. DB, UI hai máy và sổ +30 EXP/+30 Vàng mỗi người. | Lệch HELP!, đồng bộ quái, hiệu ứng, đổi chủ, reconnect. |
+| Gameplay | 373 map kiểm hình học. Khởi tạo Pen/Seal/Turtle/SnowBear: 10/8/28/21 đối tượng mỗi máy, bốn ô sao tím đã trống. | Máu, đợt sau, thắng trọn từng map, AI, mọi mode công khai. |
+| Multiplayer | HELP!, THUA, sổ và về phòng hai máy. Mỗi người một khoản +30 EXP và +30 Vàng/trận. | Đồng bộ vị trí quái, hiệu ứng, đổi chủ, reconnect. |
 | Shop và trang bị | 8.165 dòng kiểm dữ liệu. | Kiểm lại hình và giao dịch trên gói mới. |
-| Lifecycle | Đăng nhập và đổi map liên tiếp bằng hai client. | Restart, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
+| Lifecycle | 9 ca nối tiếp hai client trong 7 phút. | Restart, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
 
-**Sổ lỗi từ CP413:** 46 phát hiện, 35 đã sửa và kiểm lại, 11 mở.
-Đã sửa kẹt giờ SnowBear. Mới: lệch HELP! trên hai máy, chưa rõ nguyên nhân. Họ quái: đã sửa khởi tạo cả bốn map, chưa khép phần đợt sau. Còn tên món sau bán, Back, giờ theo biến thể,
+**Sổ lỗi từ CP413:** 46 phát hiện, 36 đã sửa và kiểm lại, 10 mở.
+Đã sửa kẹt giờ SnowBear. Đã sửa lệch HELP! khi khôi phục màn; tính chung năm map là một lỗi. Họ quái: đã sửa khởi tạo cả bốn map, chưa khép phần đợt sau. Còn tên món sau bán, Back, giờ theo biến thể,
 vị trí quái, giữ Space, thay bot, menu tháo, chữ Hàn Hồ ly và một lần đứng
 ở kết quả Zombie.
 
@@ -50,11 +50,11 @@ CP438 S1 `0c86c6941fa2`: 5 đạt, 2 lỗi khởi tạo. CP439–441 S1
 `2a9d4f84c715`: 8 đạt, 2 FAIL giữ Space (nhả bấm lại được), Pen bị
 chặn. SnowBear hết giờ không trả kết quả ở `snow128` trên cùng gói.
 
-**Lượt chẩn đoán trên gói mới:** clock130 dùng nhầm chữ LOSE!! của boss
-trên SnowBear; snow134 kiểm lại bằng hai dòng THUA!! đạt. Ca loại cả đội
-ở snow134/135/139 chờ bảng khi chưa ai chết; repeat140 xác nhận 8 lượt
-đặt, 0 báo chết, BLOCKED. Ảnh snow135 025/026 lệch HELP! sau nổ.
-Không cộng lỗi runner vào lỗi game.
+CP442 S1 `c5f6d0ddaae4` (kể cả pair141): 9 đạt, 1 BLOCKED.
+Sửa kẹt 00:00, nhưng SnowBear lệch HELP! và không chết. Đối chứng
+CP443: giữ 121, đổi 197 → 196 thành 198 đã sửa nhánh này trên bản
+thử; bốn map cùng lỗi ở fam152. Bản thử family154 qua 4/4; win157
+thắng Golem hai đường, Pen chưa đánh trúng khi còn sống. Bản trung gian `43ec79e9b3cb` đạt 3 ca SnowBear.
 
 **Tiếp:** #1129 vị trí Golem, AI và các map quái còn lại, #1131 giữ Space, #1133 bot, tên món và đổi đồ.
 Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.
