@@ -1,40 +1,45 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · [CP459](../evidence/checkpoints/records/CP459.json).
-Bot đã phá thùng ở hai map từng kẹt. Hết giờ Forest24: thưởng hòa nhưng cả hai hiện THUA.
+**Chưa đạt.** KR 00967 VI · Wine 10. Lượt hiện tại là gói `qa1129-drawui554`
+(manifest `e4bb55595f3783cfb`, server archive `5cd072d67fa7`). Ca hòa PvP hết giờ
+đã được sửa và kiểm lại: DB ghi `timeout`, cả hai người nhận `draw`, và hai client
+hiển thị **HÒA!!**. Open Beta vẫn bị chặn bởi các nhóm chưa chạy và các blocker lịch sử.
 
 <!-- counts -->
 
-S1 `96dd4e6b977c` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
+S1 `5cd072d67fa7` · LANBoom `e39517a4dd1c` (12 ký tự đầu của các artifact trong
+`qa1129-stalemate555/build.json`; archive đầy đủ nằm trong local/runs).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 56 | 51 | 8 | 6 | 2 | 0 | 0 | 48 |
-| P1 | 67 | 42 | 6 | 6 | 0 | 0 | 1 | 60 |
+| P0 | 58 | 53 | 0 | 0 | 0 | 0 | 1 | 57 |
+| P1 | 68 | 43 | 1 | 1 | 0 | 0 | 0 | 67 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 130 | 98 | 14 | 12 | 2 | 0 | 1 | 115 |
+| Tổng | 133 | 101 | 1 | 1 | 0 | 0 | 1 | 131 |
 
-Lô: `qa1129-ai525`, `qa1129-bot527`, `qa1129-hold526:GOLEM-HOLD`, `qa1129-hold526:GOLEM-MISS`, `qa1129-hold532`, `qa1123-peer533`, `qa1123-medal535`, `qa1123-exp536`, `qa1123-max537`, `qa1123-room538`.
+Lô hiện tại: `qa1129-drawui554:PVP-DRAW`, `qa1129-stalemate555:PVP-STALEMATE`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
-S1 `qa1129-ai524` (refactor/room-bomb-1129, c8d0c597 → ac83e4fa, cùng cây nguồn).
-[Đối chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md#cp459).
+S1 `qa1129-drawui554` trên nhánh `fix/draw-ui-1129`, commit `8a304604` sau rebase
+trên `origin/main`; bản sửa UI đang chờ PR #1229. [Bằng chứng hòa](../../local/runs/qa1129-stalemate555/PVP-STALEMATE/1/settlement.json).
 Tự động = kịch bản client. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 | Nhóm | Trên gói này | Còn thiếu |
 |---|---|---|
-| Gameplay, map | Dữ liệu 373 map. Forest24 hai ván đơn, mỗi ván thua +30 EXP và +30 vàng. Desert05, Patrit14, Tomb22 tự đặt boom. | Thắng máy, các mode/map còn lại. |
-| Multiplayer | Forest24 2v2 cùng kết quả và thưởng. Forest07 thay bot và trả phòng. | Chuyển chủ, reconnect, lệch quái và boss. |
-| Shop, đồ | 8.165 dòng dữ liệu. +15 cấp 16 → 31, hết hạn về 16, cả hai máy. Cấp trần và 3 lượt ra phòng có Huy hiệu. | Giao dịch, giá, hình, thuê, mở túi, GE016 máy khác. |
-| Lifecycle | Về phòng, chơi lại và thoát sớm về sảnh. Sau thay bot: 1 người, 0 phòng. | Launcher, hai lỗi 10 cũ, resize, EN/KO, restart. |
+| Gameplay, map | Gói hiện tại mới chạy CATALOG (8.165 dòng) và không có ca gameplay ngoài PvP hòa. Kết quả lịch sử giữ riêng bên dưới. | Tất cả mode/map và trận thắng/thua thật. |
+| Multiplayer | `PVP-STALEMATE` Forest07: hai phía cùng `196→175→180`, `timeout` 186 giây, +50/+50 và **HÒA!!**. | PVP-DRAW đồng thời, chuyển chủ, reconnect, đồng bộ quái/boss. |
+| Shop, đồ | Chưa chạy trên bundle UI mới. | Giao dịch, giá, hình, thuê, mở túi, gắn/tháo và máy thứ hai. |
+| Lifecycle | Phiên Wine mới khởi động và kết thúc sạch sau ca hòa. | Launcher, hai lỗi 10 cũ, resize, EN/KO, restart. |
 
 **Hai FAIL:** giữ Space ở boss và Golem chỉ đặt một lần, bấm lại được.
 Chưa có chuẩn KR tự lặp. hold532 thay hai ca boss thiếu ảnh ở hold526.
 GEAR-PEER BLOCKED: riêng 217 không đổi điểm ảnh ổn định, 218 đổi 71 trên cả hai máy.
 
-**Sổ lỗi game từ CP413:** 63 phát hiện, 52 sửa và kiểm lại, 11 mở.
+**Sổ lỗi game từ CP413:** 63 phát hiện, 52 sửa và kiểm lại, 11 mở; PR #1229
+đã kiểm lại nhãn hòa PvP trên bundle mới nhưng chưa merge nên không kế thừa PASS
+cho các ca khác.
 Đã kiểm bot kẹt lối hẹp. Mở: rớt chủ, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie đợt quái sau và nhãn hòa AI.
 
