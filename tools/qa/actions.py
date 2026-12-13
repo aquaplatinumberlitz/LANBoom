@@ -439,10 +439,14 @@ class Client:
         self.state = advance(self.state, action)
 
     def boom(self, remove=False):
-        action = "unequip" if remove else "equip"
         self.screen("registered" if remove else "unregistered")
+        self.change_boom(153198, remove)
+        self.screen("unregistered" if remove else "registered")
+
+    def change_boom(self, item, remove, column=0):
+        action = "unequip" if remove else "equip"
         start = self.batch.mark(self.name, action)
-        xy = (122, 218) if remove else (135, 345)
+        xy = (122, 218) if remove else (135 + 66 * column, 345)
         self.click(*xy)
         self.click(*xy)
         change = self.batch.event(start, "native_tls_f4_bomb_registration")
@@ -451,10 +455,9 @@ class Client:
             or not change["persisted"]
             or change["equip"] == remove
             or change["slot"] != 0
-            or change["sys_item_id"] != 153198
+            or change["sys_item_id"] != item
         ):
             raise AssertionError("unexpected registration")
-        self.screen("unregistered" if remove else "registered")
         self.state = advance(self.state, action)
 
     def practice(self, finish):

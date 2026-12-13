@@ -303,6 +303,13 @@ class Report:
             if row["recipe"] == "boom-equip":
                 passed("equipment", "boom", row)
                 table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
+            if row["recipe"] == "boom-art":
+                passed("equipment", "boom", row)
+                table["equipment"]["boom"]["scope"] = row["expect"]
+                for key, stock in catalog.get("shop", {}).items():
+                    if stock["id"] in (4100342, 5310033):
+                        passed("shop", key, row)
+                        table["shop"][key]["scope"] = "seeded: bag, register, place, remove; no purchase"
             if recipe in ("golem-win", "boss-win", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS):
                 passed("multiplayer", recipe, row)
             if recipe in ("golem-win", "boss-win"):

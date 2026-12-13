@@ -2356,6 +2356,10 @@ class Batch:
                 expected = self.slot_decor(a, before, case.recipe)
             elif case.recipe == "boom-equip":
                 self.equip_boom(a)
+            elif case.recipe == "boom-art":
+                from .bomb_art import play
+
+                play(self, a, before, self.cfg["kr"])
             else:
                 paths = (
                     list(browse_pairs())

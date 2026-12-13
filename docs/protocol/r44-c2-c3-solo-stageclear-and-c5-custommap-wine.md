@@ -508,7 +508,9 @@ Chạy lại theo [hướng dẫn](../qa/runner.md), không gộp điểm giữa
   room538: Huy hiệu kèm bộ Đội trưởng, ba lần vào và rời phòng
   rồi mở lại Trang cá nhân, về sảnh không văng, DB không đổi.
 
-## CP460
+## CP460 — Shop, Hợp sức và vòng đời
+
+### Đối chứng cũ: PvP
 
 Wine 10 VI, server bundle `qa1129-drawui554` (manifest
 `e4bb55595f3783cfb`, archive `5cd072d67fa7`) và fixture
@@ -516,9 +518,9 @@ Wine 10 VI, server bundle `qa1129-drawui554` (manifest
 PASS từ CP459. `PVP-DRAW` bị BLOCKED bởi runner không tạo được hai lần tự
 loại đồng thời, nên không dùng để kết luận server hay UI.
 
-## CP461
+### Nhãn hòa PvP
 
-PR #1229 (`fix/draw-ui-1129`, commit `f54996fe`) tách rank của PvP hòa hết
+PR #1229 (`fix/draw-ui-1129`, merge `24ae24d4`) tách rank của PvP hòa hết
 giờ khỏi rank all-dead. Lượt `qa1129-stalemate555` chạy trên cùng bundle:
 Forest07 kết thúc `timeout` sau 186 giây; hai người đều `draw/present`, mỗi
 phía nhận đúng `196 → 175 → 180`, ledger +50 EXP/+50 vàng. Ảnh
@@ -526,3 +528,27 @@ phía nhận đúng `196 → 175 → 180`, ledger +50 EXP/+50 vàng. Ảnh
 packet và hiển thị của chính ca PVP-STALEMATE; các ca PvP/PvE khác vẫn phải
 chạy lại khi bundle thay đổi. PR #1229 đã merge sau khi CI Rust, package-install
 và Windows xanh; chưa nghiệm thu Open Beta.
+
+### S1 đầy đủ trên Wine VI
+
+Gói Linux `qa1123-build559` (mã Rust #1230, archive `b584633e84cb`,
+LANBoom `e39517a4dd1c`) có 373 map và 8.165 dòng stock. Trước sửa, ảnh túi
+`qa1123-shop558` cho thấy hai mã 153457, 153624 trỏ Bomb295 nhưng hiện
+Bomb038 và Bomb025. Trong `qa1123-visual560` cả hai khớp Bomb295; ba mẫu
+áo đã chuyển lớp. Không xác nhận đúng từng hình thay thế. Trong
+`qa1123-bomb567` thử riêng 153457 và 153552 có sẵn, đo cả hình tại chỗ
+đặt trên MonGolem01, tháo qua Nhân vật rồi kiểm lại DB. Không mua hàng ẩn.
+
+Hai máy ở `qa1129-wave563` cùng thắng trực tiếp và qua boss, mỗi người
+nhận 100 EXP và 100 vàng mỗi trận. Trong `qa1129-sync561` thanh máu đổi
+màu ở đòn thứ năm, hạ boss ở đòn thứ mười và đặt lại đồng hồ. Không có
+gói bị từ chối hoặc quá hạn trong hai cửa sổ đo 3.222 và 2.650 gói.
+Trung vị phần hình quái ngoài vùng dung sai 12 px vẫn là 12,98% và
+8,20%, vượt 8%. Không suy đồng bộ chỉ từ bộ đếm relay. Ba lần đổi đường
+thử Seal ở sync561, wave563, seal566 không đạt điều kiện trúng khi cả hai
+sống. Đối chứng gói 21 map: thiếu map là BLOCKED trước khi mở Wine.
+
+Ở `qa1123-launch569` kiểm riêng ngắt nhịp, báo lỗi 10 và mở lại trên
+cùng S1. Ở `qa1123-desk571`, launcher ẩn 20 giây vẫn có 80 cập nhật,
+khoảng ngắt tối đa 347 ms và vào được Shop. Không quy nguyên nhân
+cho hai lần rớt cũ. Xem [báo cáo chung](../qa/STATUS.md).

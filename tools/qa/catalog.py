@@ -7,6 +7,33 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
+from .cases import DEFEAT_MAPS, WAVE_HITS
+
+
+def require_maps(recipe, catalog):
+    """Check the actual stage sequence, including transitions after a boss."""
+    if recipe.startswith("roster-"):
+        stages = (recipe.removeprefix("roster-"),)
+    elif recipe in WAVE_HITS:
+        stages = (WAVE_HITS[recipe][0],)
+    elif recipe in DEFEAT_MAPS:
+        stages = (DEFEAT_MAPS[recipe],)
+    elif recipe in {"snow-hit", "snow-timeout"}:
+        stages = ("MonSnowBear07",)
+    elif recipe == "monster-first":
+        stages = ("MonPen01", "MonSeal01")
+    elif recipe in {"boss-golem", "boss-win"}:
+        stages = ("MonWarsBBR", "MonGolem01")
+    elif recipe in {"boss-timeout", "bomb-hold", "bomb-collide"}:
+        stages = ("MonWarsBBR",)
+    elif recipe in {"golem-win", "golem-hold", "golem-miss", "golem-lane", "golem-sync", "boom-art"}:
+        stages = ("MonGolem01",)
+    else:
+        return
+    missing = [stage for stage in stages if stage not in catalog.get("maps", {})]
+    if missing:
+        raise FileNotFoundError("S1 package missing map(s): " + ", ".join(missing))
+
 
 def digest(path):
     with path.open("rb") as f:
@@ -40,11 +67,15 @@ def stock(data):
 
 def inspect(server, kr):
     maps, shop = {}, {}
+    queue_messages = None
     with tarfile.open(server, "r:gz") as archive:
         for entry in archive:
             if not entry.isfile() or entry.size > 32_000_000:
                 continue
             name = entry.name.removeprefix("BoomServer/")
+            if name == "config.template.json":
+                config = json.load(archive.extractfile(entry))
+                queue_messages = (config.get("authenticated_relay") or {}).get("queue_messages")
             if name.startswith("pack-data/") and name.endswith(".json"):
                 maps[Path(name).name] = archive.extractfile(entry).read()
             if name.startswith("shop-ssi1/fxstock") and name.endswith(".ini"):
@@ -99,6 +130,7 @@ def inspect(server, kr):
             }
     return {
         "maps": rows,
+        "relay_queue_messages": queue_messages,
         "shop": items,
         "errors": errors,
         "not_packaged": sorted(census.keys() - rows.keys()),
