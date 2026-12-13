@@ -2117,6 +2117,11 @@ class Batch:
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
+            # Older fixtures predate the native Monster tab. Avoid booting
+            # both clients for each case when its mandatory preview is absent.
+            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout"}
+                    and "preview_MonWarsBBR" not in self.refs):
+                raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
             dual = {"ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
