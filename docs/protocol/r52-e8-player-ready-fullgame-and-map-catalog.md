@@ -162,3 +162,24 @@ bắt cả hai lần đổi, không báo trên `qa1143-slots`.
 `qa1143-life`: mời S1, Guest sang Account, Back, đăng nhập lại, thử lỗi
 10 và dừng server, tray SNI/X11 qua Fluxbox đạt. Khi ẩn 20 giây có
 80 nhịp, cách nhau tối đa 358 ms, vào Shop thành công.
+
+
+## CP445 · hồi quy launcher VI và heartbeat
+
+Wine 10, Linux Fluxbox và D-Bus riêng. S1 `68dfddb4f357`, LANBoom
+`c973d3cb0938`, fixture `qa1129-desk172.json`, lệnh Làn A trong
+[runner](../qa/runner.md). desk172 chọn tiếng Anh theo máy thử, nút
+Run khác ảnh Chạy. Không kết luận server không khởi động. desk173
+chọn tiếng Việt khi gọi runner: 11 ID PASS, trong đó RC2-GUEST
+và RC3-3 dùng chung đường Guest → Shop → phòng → thoát → Account.
+locale174 không đặt ngôn ngữ bên ngoài, runner chọn VI cho tiến trình
+con, xác nhận S1-INVITE và TRAY-SERVER. Có kiểm danh sách cửa sổ,
+ẩn thật, đăng ký và kích hoạt SNI, hủy xác nhận đóng.
+
+Back, nhớ đủ ID, đăng nhập lại bằng mật khẩu, thoát từ form, nút xanh
+rồi bấm Chơi và cảnh báo khi tắt S1 đều đạt. Trong 20,09 giây ẩn,
+80 lần tăng beat, khoảng dài nhất 351 ms, sau đó mở Shop. Dừng riêng
+launcher 11,5 giây: log companion chỉ ra hết heartbeat, client báo
+lỗi 10, launcher hiện lỗi rồi cho thử lại và vào Shop trên cùng S1.
+Đây là đối chứng có chủ đích, không xác định nguyên nhân duy nhất của
+lần rớt tự nhiên. Không thay Windows hay Internet thật.

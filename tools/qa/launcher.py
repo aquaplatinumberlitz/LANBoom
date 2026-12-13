@@ -41,6 +41,10 @@ class Desktop(Batch):
         self.screen = self.display()
         self.env = dict(
             os.environ,
+            # This lane uses VI anchors, game/vi and wine-vi. The host's
+            # locale can otherwise select the English or Korean Run button.
+            LC_ALL="",
+            LC_MESSAGES="vi_VN.UTF-8",
             DISPLAY=self.screen,
             BOOM_STATE=str(self.state),
             BOOM_BIND="0.0.0.0:41799",
