@@ -3872,6 +3872,7 @@ impl Session {
             let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
             let mut next = r.model.clone();
             let mut changed = None;
+            let mut ready = None;
             for member in [Some(key), batch.setup_partner].into_iter().flatten() {
                 if r.rules.c2_c3.utilities
                     && next.current(member)
@@ -3886,11 +3887,40 @@ impl Session {
                 {
                     changed = Some(member);
                 }
+                // Only the writer may commit Ready. The fast 104 setup path
+                // must still reject a start before this roster has flushed.
+                let requested_ready = next
+                    .members
+                    .get(&member.identity)
+                    .is_some_and(|m| m.pending_ready);
                 next.setup(member)?;
+                if requested_ready && next.host != Some(member.identity) {
+                    next.ready(member)?;
+                    ready = Some(member);
+                }
             }
             if let Some(subject) = changed {
+                // The team update already includes every final slot.
                 let mut effects = Vec::new();
                 r.choice_effects(&next, subject, &mut effects)?;
+                r.publish(next, effects)?;
+            } else if let Some(subject) = ready {
+                let mut effects = Vec::new();
+                for peer in
+                    Runtime::transport_representatives(next.members.values().filter(|p| p.setup))
+                {
+                    let mut notify = Runtime::member_batch(
+                        peer.key,
+                        None,
+                        0,
+                        vec![(
+                            "ready110".into(),
+                            r.slot(&next.members[&subject.identity], next.host)?,
+                        )],
+                    );
+                    notify.subject = Some(subject);
+                    effects.push((peer.key.identity, notify));
+                }
                 r.publish(next, effects)?;
             } else {
                 r.model = next;
@@ -5691,11 +5721,13 @@ impl Session {
                     && !member.setup
                     && r.requested.contains(&member.key)
                 {
-                    r.model
+                    let current = r
+                        .model
                         .members
                         .get_mut(&member.key.identity)
-                        .expect("current member")
-                        .pending_team = Some(team);
+                        .expect("current member");
+                    current.pending_team = Some(team);
+                    current.pending_ready = false;
                     return Ok(Observation::default());
                 }
                 if let Some(key) = character
@@ -5756,6 +5788,21 @@ impl Session {
                         != 0
                 {
                     return Err(err("Ready95 shape"));
+                }
+                // Ready is clickable after 585, before the final roster write.
+                // Retain the last valid intent on this guest membership only.
+                if r.rules.c2_c3.utilities
+                    && next.phase == Phase::Idle
+                    && next.host != Some(self.identity)
+                    && !m.setup
+                    && r.requested.contains(&m.key)
+                {
+                    r.model
+                        .members
+                        .get_mut(&self.identity)
+                        .expect("current guest")
+                        .pending_ready = ready_flag == 1;
+                    return Ok(Observation::default());
                 }
                 if ready_flag == 0 {
                     if let Some(member) = next.members.get_mut(&self.identity) {

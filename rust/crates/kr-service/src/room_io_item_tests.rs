@@ -157,6 +157,59 @@ fn spawn_choices(c: &mut Case, counts: &[usize]) {
 }
 
 #[test]
+fn ready_during_setup_is_published_only_after_final_write() {
+    let mut c = case(2);
+    let guest = c.keys[1];
+    {
+        let mut r = c.shared.lock().unwrap();
+        r.model.phase = Phase::Idle;
+        r.rules.c2_c3.utilities = true;
+        let m = r.model.members.get_mut(&guest.identity).unwrap();
+        m.setup = false;
+        m.ready = false;
+        let mut template = vec![0; 204];
+        template[1..5].copy_from_slice(&encoded(&[(u64::from(guest.identity), Width::U32)]));
+        template[12..16].copy_from_slice(&encoded(&[(0, Width::U32)]));
+        r.players.insert(guest.identity, packet(106, template));
+    }
+    let ready = |flag| {
+        let mut body = encoded(&[(6, Width::U32)]);
+        body.extend([0; 6]);
+        body.extend(encoded(&[(flag, Width::U8), (0, Width::U32)]));
+        c.sessions[1].packet(95, &body)
+    };
+    assert!(ready(1).is_err());
+    c.shared.lock().unwrap().requested.insert(guest);
+    assert!(ready(2).is_err());
+    ready(1).unwrap();
+    ready(0).unwrap();
+    assert!(!c.shared.lock().unwrap().model.members[&guest.identity].pending_ready);
+    ready(1).unwrap();
+    {
+        let mut r = c.shared.lock().unwrap();
+        let mut fast_start = r.model.clone();
+        fast_start.setup(guest).unwrap();
+        assert!(!fast_start.members[&guest.identity].ready);
+        r.model.choose_map(c.keys[0]).unwrap();
+        assert!(!r.model.members[&guest.identity].pending_ready);
+    }
+    ready(1).unwrap();
+    assert!(!c.shared.lock().unwrap().model.members[&guest.identity].ready);
+    assert!(c.sessions.iter_mut().all(|s| s.inbox.try_recv().is_err()));
+    let mut setup = Runtime::member_batch(guest, None, 0, vec![]);
+    setup.setup = Some(guest);
+    c.sessions[1].finish(&setup).unwrap();
+    c.sessions[1].finish(&setup).unwrap();
+    assert!(c.shared.lock().unwrap().model.members[&guest.identity].ready);
+    for s in &mut c.sessions {
+        let batch = s.inbox.try_recv().unwrap();
+        assert_eq!(batch.subject, Some(guest));
+        assert_eq!(batch.packets[0].0, "ready110");
+        assert!(s.inbox.try_recv().is_err());
+    }
+}
+
+#[test]
 fn early_team_waits_for_setup_and_broadcasts_only_the_last_valid_choice() {
     let mut c = case(2);
     let host = c.keys[0];
