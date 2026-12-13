@@ -397,7 +397,7 @@ impl LoadedShopSsi1Catalog {
     pub(crate) fn load(dir: &Path) -> io::Result<Self> {
         use kr_wire::kr00967::f4_shop_mypage::{
             encode_shop_packagemap_65, encode_shop_product_406, encode_shop_stock_part_64,
-            encode_shop_stringtable_231,
+            encode_shop_stringtable_231, stock_bomb_index,
         };
         if dir.as_os_str().is_empty()
             || dir
@@ -502,9 +502,17 @@ impl LoadedShopSsi1Catalog {
                     sys_items_by_id.insert(rec.item_id, rec);
                     continue;
                 }
+                // 36296 occurs with a generic icon both before and after Bomb059.
+                // Keep the first numbered row for both catalog and worn gear.
+                let numbered_bomb = rec.item_type == 14
+                    && stock_bomb_index(&rec.icon).is_some()
+                    && sys_items_by_id.get(&rec.item_id).is_some_and(|old| {
+                        old.item_type == 14 && stock_bomb_index(&old.icon).is_none()
+                    });
                 // A generic AvatarDeco alias can precede the actual Pet icon (150151).
                 // Prefer the decoded species over a placeholder, regardless of stock order.
-                if (rec.item_type == 19 && matches!(tab, [2, 4..=7]))
+                if numbered_bomb
+                    || (rec.item_type == 19 && matches!(tab, [2, 4..=7]))
                     || (rec.item_type == 59
                         && rec.field_56 != 0
                         && sys_items_by_id

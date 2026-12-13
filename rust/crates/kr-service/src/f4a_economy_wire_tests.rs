@@ -17,6 +17,44 @@ use tokio::io::AsyncReadExt;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+#[test]
+fn localized_stock_preserves_kr_cosmetic_layers_across_aliases() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../server/shop-ssi1")
+        .canonicalize()
+        .unwrap();
+    let shop = LoadedShopSsi1Catalog::load(&root).unwrap();
+    let items = &shop.sys_items_by_id;
+    // Actual localized stock, including earlier generic aliases and later listed rows.
+    assert_eq!(shop.sys_item_id(4100192), Some(150151));
+    assert_eq!(items[&150151].field_56, 4);
+    assert_eq!(items[&150151].icon, b"Item/ItemPet004");
+    for (id, index) in [(36296, 59), (153457, 295), (153624, 295), (153552, 310)] {
+        assert_eq!(items[&id].field_80, index, "bomb {id}");
+    }
+    for id in [35779, 36059, 152201, 153028, 31042] {
+        assert_eq!(items[&id].field_68, 10, "outfit {id}");
+    }
+    assert_eq!(items[&153007].field_68, 11); // hair in a hanbok set
+    for id in [702, 703, 35096] {
+        assert_eq!(items[&id].field_68, 4, "wing {id}");
+    }
+    assert_eq!(items[&10007].field_68, 8);
+    assert_eq!((items[&10040].field_68, items[&10040].field_80), (8, 3));
+    assert_eq!((items[&31072].field_68, items[&31072].field_80), (6, 23));
+    let gear = shop.project_equipped_accessories([
+        "kr-item-4100342",
+        "kr-item-4100343",
+        "kr-item-1600161",
+        "kr-item-1600014",
+    ]);
+    assert_eq!(gear.bomb_decos, [(295, 0, 0)]);
+    assert_eq!(
+        gear.char_decos.iter().map(|row| row.1).collect::<Vec<_>>(),
+        [4, 8]
+    );
+}
+
 struct TempDir(PathBuf);
 impl Drop for TempDir {
     fn drop(&mut self) {
