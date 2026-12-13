@@ -4331,7 +4331,7 @@
     "ResellItemSuccess": "Đã bán %s\nNhận: %d Vàng.\nSố dư: %d Vàng.",
     "ShopNexonPassCheckDlgMsg": "Nhập mật khẩu tài khoản Nexon/email.",
     "ShopNexonPassCheckDlgNexonId": "tài khoản Nexon/email",
-    "ItemGiftTo": "Người nhận",
+    "ItemGiftTo": "Tặng cho",
     "ItemGiftPass": "Mật khẩu Nexon/email",
     "ItemRemainCash": "Còn lại : ",
     "ItemRemainCash@ClientString": "Còn lại : ",

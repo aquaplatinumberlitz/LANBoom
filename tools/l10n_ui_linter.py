@@ -215,7 +215,9 @@ UI_BOX_LIMITS = {
     'ItemRemainsOver365days': 72,
     'Sell': 76,
     'ShopNexonPassCheckDlgMsg': 250,
-    'ItemGiftTo': 76,
+    # The 75px gift label includes both margins. The VI render uses 74px
+    # for 65px of normal CxUni advances; reserve space for the bold face.
+    'ItemGiftTo': 55,
     'ItemGiftPass': 160,
     'ItemRemainCash': 108,
     'ItemRemainCash@ClientString': 108,
