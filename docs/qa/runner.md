@@ -459,6 +459,12 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   `ai_perfect` (51,248,150,268) ảnh 013-A-panel ở
   `qa1129-bot481/AI-PROBE/1`, ngưỡng 8/7/7. Dùng lại `bot_gold`, `bot_xp`
   của BOT-REPLACE. Không suy ra thắng, phối hợp hay thưởng chuẩn KR.
+- AI-REPEAT, AI-DUO và BOT-REPLACE: chờ đúng nét vàng của **30** và
+  **07.5%** trên cùng khung hình. Không so trung bình cả ô vì bộ đếm
+  còn chạy cũng có thể khớp. Đối chứng âm `qa1129-ai502/AI-DUO/1`:
+  ảnh 082-A (28 và 06.3%), 083-B (30 và 07.0%); đối chứng dương
+  `qa1129-ai501/AI-DUO/1` ảnh 025-A và 026-B. Mẫu chỉ dành cho hồ sơ
+  thử có đúng mức thưởng này. Số EXP trong DB kiểm riêng.
 - AI-DUO (`ai501.json`) dùng chung kiểm tra với AI-REPEAT; hai máy, hai
   bot tự vào khi đủ người, một trận. Dùng `qa1129-ai491/AI-PROBE/1`:
   `ai_pair_ready` ảnh 016 (31,359,224,379), `ai_pair_winners` ảnh 023

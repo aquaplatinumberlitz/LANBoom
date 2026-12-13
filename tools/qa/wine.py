@@ -370,11 +370,12 @@ class Batch:
 
         def panel(who):
             frame = who.frame()
-            keys = ("bot_gold", "bot_xp")
+            if not who.award_digits(frame):
+                return None
             if guest:
-                keys += ("ai_duo_" + who.name, "ai_pair_winners")
+                keys = ("ai_duo_" + who.name, "ai_pair_winners")
             else:
-                keys += ("ai_lost", "ai_perfect")
+                keys = ("ai_lost", "ai_perfect")
             return frame if all(who.visible(k, frame) for k in keys) else None
 
         before = balances()
@@ -479,7 +480,9 @@ class Batch:
 
         def final_panel():
             frame = who.frame()
-            keys = ("bot_result", "reverse_A_win", "reverse_A_loss", "bot_gold", "bot_xp")
+            if not who.award_digits(frame):
+                return None
+            keys = ("bot_result", "reverse_A_win", "reverse_A_loss")
             return frame if all(who.visible(k, frame) for k in keys) else None
 
         who.snap("bot-awards", wait(final_panel, who.until(7), "bot reward values"))
@@ -529,7 +532,7 @@ class Batch:
                 "after": after,
             },
         )
-        if after != [(xp + 30, gold + 30) for xp, gold in before]:
+        if after != (before[0] + 30, before[1] + 30):
             raise AssertionError("wrong host reward")
 
     def migration(self, guest, host, *, forfeit):
