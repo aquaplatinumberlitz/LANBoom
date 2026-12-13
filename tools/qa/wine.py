@@ -257,7 +257,7 @@ class Batch:
     def client(self, key, *, reopen=False):
         if key in self.clients:
             return self.clients[key]
-        if key == "B":
+        if key == "B" and not reopen:
             self.second_network()
         display = self.display()
         folder = self.state / (key + "-again" if reopen else key)
@@ -562,7 +562,7 @@ class Batch:
         if after != (before[0] + 30, before[1] + 30):
             raise AssertionError("wrong host reward")
 
-    def migration(self, guest, host, *, forfeit):
+    def migration(self, guest, host, *, forfeit, drop=False):
         if "host1" not in self.refs:
             raise FileNotFoundError("need two-seat room fixture")
         start = host.create()
@@ -571,6 +571,7 @@ class Batch:
         host.team()
         guest.join()
         guest.ready(host)
+        room = self.event(start, "native_tls_room_selected", 81)
         if forfeit:
             session = self.forfeit(host, guest, guest_leaves=True)
             guest.join()
@@ -581,11 +582,36 @@ class Batch:
             if self.forfeit(host, guest, guest_leaves=False) != session:
                 raise AssertionError("rejoin created a different room")
         else:
-            host.leave()
+            if drop:
+                cutoff = self.mark(host.name, "drop_host")
+                host.check_running("before deliberate exit")
+                host.proc.kill()
+                host.proc.wait(timeout=5)
+                host.state = advance(host.state, "drop_host")
+            else:
+                host.leave()
             guest.screen("empty0")
             guest.screen("host1")
             guest.state = "room"
-        host.join()
+        if drop:
+            host.trace.with_name("cancel").touch()
+            host.companion.wait(timeout=5)
+            if host.trace.exists():
+                shutil.copyfile(host.trace, self.dest / "before-drop.log")
+            # A killed Wine process can leave the old desktop alive. Drain
+            # only this test seat's prefix, keeping the other game and S1.
+            env = dict(os.environ, WINEPREFIX=str(self.stage / ("prefix-" + host.name)), DISPLAY=host.display)
+            subprocess.run([self.data / "wine/bin/wineserver", "-k"], env=env, timeout=8, check=False)
+            subprocess.run([self.data / "wine/bin/wineserver", "-w"], env=env, timeout=8, check=True)
+            del self.clients[host.name]
+            end = len(self.events())
+            host = self.client(host.name, reopen=True)
+        joining = host.join()
+        rejoined = self.event(joining, "native_tls_room_selected", 82)
+        if rejoined["room_session"] != room["room_session"]:
+            raise AssertionError("host joined a replacement room")
+        if drop and rejoined["stream_id"] == room["stream_id"]:
+            raise AssertionError("expected a new login stream")
         for who in (host, guest):
             who.screen("host1")
             who.screen("idle0")
@@ -593,6 +619,8 @@ class Batch:
         host.leave()
         guest.screen("empty0")
         guest.leave()
+        if drop:
+            return cutoff, end, room["stream_id"]
 
     def forfeit(self, host, guest, *, guest_leaves):
         ids = self.cfg["players"]
@@ -2123,7 +2151,7 @@ class Batch:
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
-            dual = {"pvp-draw", "pvp-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"pvp-draw", "pvp-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2140,8 +2168,8 @@ class Batch:
                 verdict = check_peer_gear(self, a, b, before)
             elif case.recipe == "bot-replace":
                 self.bot_replacement(a)
-            elif case.recipe in {"host", "forfeit"}:
-                self.migration(a, b, forfeit=case.recipe == "forfeit")
+            elif case.recipe in {"host", "forfeit", "host-drop"}:
+                self.migration(a, b, forfeit=case.recipe == "forfeit", drop=case.recipe == "host-drop")
             elif case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
             elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
@@ -2350,7 +2378,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"pvp-draw", "pvp-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"pvp-draw", "pvp-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "host-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -2358,7 +2386,7 @@ class Batch:
             audit(self.events()[audit_from:])
             if unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
-            if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", "pvp-draw", "pvp-stalemate", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

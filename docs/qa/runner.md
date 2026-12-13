@@ -444,6 +444,12 @@ Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quy
   phòng mất đúng ghế. Xem `forfeit-1.json` và `forfeit-0.json`.
 - ROOM-HOST: chủ rời phòng khi khách đã Ready nhưng chưa bắt đầu. Chủ cũ
   quay lại phải Ready từ đầu, chủ mới ở ghế 1.
+- ROOM-HOST-DROP: cùng phòng Forest07 trên S1 thường, dùng fixture
+  `qa1129-shared378.json`. Đóng đột ngột riêng game B khi A đã Ready.
+  A phải thấy ghế trống và huy hiệu chủ phòng. Mở lại B trên cùng S1,
+  đăng nhập mới, vẫn vào đúng phòng cũ. Hai máy cùng thấy B chưa Ready,
+  kiểm Ready lại, rời từng người và so DB. Không suy ra nối lại trận đang
+  chơi, đứt Internet hoặc khởi động lại server.
 - READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
   phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
   kiểm riêng luồng trận. Với Start, kiểm 104. Trước mỗi lần bấm lặp, kiểm vị trí
