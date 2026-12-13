@@ -80,6 +80,7 @@ pub struct Member {
     pub(crate) accessories: kr_wire::kr00967::SlotAccessoryPacket,
     pub(crate) fanfare: Option<u16>,
     pub(crate) pending_team: Option<u8>,
+    pub(crate) pending_ready: bool,
     pub(crate) pet: Option<kr_wire::kr00967::PetInfo>,
     pub(crate) level: u16,
     pub(crate) bot_carried_needle: bool,
@@ -926,6 +927,7 @@ impl Room {
                 accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
                 fanfare: None,
                 pending_team: None,
+                pending_ready: false,
                 pet: None,
                 level: 0,
                 bot_carried_needle: false,
@@ -958,6 +960,7 @@ impl Room {
             return Err(io::Error::other("duplicate setup"));
         }
         m.setup = true;
+        m.pending_ready = false;
         // Start104 may complete setup before the writer. Consume the choice
         // here so both paths use the same team and clear guest readiness.
         if let Some(team) = m.pending_team.take() {
@@ -1006,6 +1009,7 @@ impl Room {
         for member in self.members.values_mut() {
             if Some(member.key.identity) != self.host {
                 member.ready = false;
+                member.pending_ready = false;
             }
         }
         Ok(())
@@ -1040,6 +1044,7 @@ impl Room {
         }
         for member in self.members.values_mut() {
             member.ready = false;
+            member.pending_ready = false;
         }
         Ok(())
     }
@@ -1080,6 +1085,7 @@ impl Room {
         self.phase = Phase::Idle;
         for m in self.members.values_mut() {
             m.ready = false;
+            m.pending_ready = false;
         }
         Ok(self.members.values().cloned().collect())
     }
@@ -1348,6 +1354,7 @@ impl Room {
         }
         for member in self.members.values_mut() {
             member.ready = false;
+            member.pending_ready = false;
         }
         Ok(())
     }
