@@ -23,11 +23,18 @@ pub(crate) const MONSTER_CLOCK_MS: u32 = 120_000;
 pub(crate) enum MonsterObjective {
     SingleWave { remaining: u32, required: u32 },
     Wars,
-    // Track defeat and time, without treating three-HP enemies as one-hit.
-    SnowBear,
+    SnowBear { hp: [u8; 21] },
 }
 
 impl MonsterObjective {
+    pub(crate) fn snow_bear() -> Self {
+        // MonSnowBear07 packs three columns in start order: five enemies
+        // with three HP each, then two listeners that cannot take damage.
+        Self::SnowBear {
+            hp: std::array::from_fn(|id| if id % 7 < 5 { 3 } else { 0 }),
+        }
+    }
+
     // One HP per object, IDs in FxMap order. Optional objects can still be removed.
     pub(crate) fn single_wave(count: u16, optional_prefix: u16) -> Self {
         assert!(optional_prefix < count && count <= 32);
@@ -582,6 +589,14 @@ impl Room {
                     self.coop_victory = Some(now);
                 }
                 true
+            }
+            Some(MonsterObjective::SnowBear { hp }) => {
+                let Some(life) = hp.get_mut(usize::from(id)).filter(|hp| **hp > 0) else {
+                    return false;
+                };
+                *life -= 1;
+                // Removing a starting enemy does not resolve the delayed waves.
+                *life == 0
             }
             Some(MonsterObjective::Wars) if id == 0 => self.damage_f3_boss(1, now),
             _ => false,

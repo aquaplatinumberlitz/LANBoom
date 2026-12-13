@@ -44,8 +44,23 @@ fn monster_active_roster_and_required_objects() {
         );
         assert!(!room.monster_hit(count, now));
         if code == 666 {
-            assert!(!room.monster_hit(0, now));
+            // Interleave hits in all three lanes; listeners never take damage.
+            for hit in 1..=4 {
+                for id in 0..count {
+                    let enemy = id % 7 < 5;
+                    assert_eq!(
+                        room.monster_hit(id, now),
+                        enemy && hit == 3,
+                        "id {id}, hit {hit}"
+                    );
+                }
+            }
+            // Clearing the starting rows does not clear delayed enemies.
             assert!(room.coop_victory.is_none());
+            map_monsters(&mut room, Some((code, map)), 1).unwrap();
+            assert!(!room.monster_hit(9, now));
+            assert!(!room.monster_hit(9, now));
+            assert!(room.monster_hit(9, now));
             continue;
         }
         for id in (first_required..count).rev() {

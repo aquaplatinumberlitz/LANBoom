@@ -71,11 +71,9 @@ pub(super) fn map_monsters(
         // optional bridge stars start before the 24 required purple stars.
         Some((737, b"MonTurtle01")) => (28, 4),
         // The snow columns have 15 initial enemies and six listeners.
-        // This only assigns control. Never use the one-hit victory rule
-        // for the three-HP enemies or count listeners as required kills.
         Some((666, b"MonSnowBear07")) => {
             room.set_f3_boss_hp(None);
-            room.monsters = Some(MonsterObjective::SnowBear);
+            room.monsters = Some(MonsterObjective::snow_bear());
             return (0..21)
                 .map(|id| f3_delegate_only_204(id, host))
                 .collect::<io::Result<Vec<_>>>()
