@@ -11,6 +11,43 @@ from .model import placements
 from .report import save
 
 
+def turtle_stars(source):
+    """Four mandatory stars after the delayed XML rows; verify they leave their tiles."""
+    from PIL import Image, ImageChops
+
+    cells = [(7, 1), (7, 6), (7, 11), (8, 2)]
+    areas = {}
+    for seat in "AB":
+        samples = []
+        for index in range(4):
+            shots = list(source.glob(f"*-{seat}-spawn{index}.png"))
+            if len(shots) != 1:
+                raise FileNotFoundError("missing or ambiguous Turtle frame")
+            with Image.open(shots[0]) as im:
+                r, g, b = im.convert("RGB").split()
+            blue = b.point(lambda v: 255 if v > 150 else 0)
+            br = ImageChops.subtract(b, r).point(lambda v: 255 if v > 20 else 0)
+            rg = ImageChops.subtract(r, g).point(lambda v: 255 if v > 40 else 0)
+            purple = ImageChops.darker(blue, ImageChops.darker(br, rg))
+            if purple.histogram()[255] < 7000:
+                raise FileNotFoundError("cannot identify Turtle arena")
+            samples.append([purple.crop((20 + x*40, 40 + y*40, 60 + x*40, 80 + y*40)).histogram()[255]
+                            for x, y in cells])
+        areas[seat] = samples
+    return areas
+
+
+def check_stars(areas):
+    # Idle sprites cover 681–772 pixels across animation phases. One tile
+    # can be occupied by a different passing star, hence the separate gray zone.
+    lows = [min(col) for seat in "AB" for col in zip(*areas[seat], strict=True)]
+    if any(all(v >= 600 for v in row) for row in (lows[:4], lows[4:])):
+        return "FAIL", "all four initial purple cells stayed occupied on at least one seat"
+    if max(lows) >= 200:
+        return "BLOCKED", "inconclusive Turtle movement; inspect paired frames"
+    return "PASS", "four initial purple cells vacated on both seats; no wave or victory claim"
+
+
 def roster_motion(source):
     """Replay paired Pen/Seal screenshots. Pixel differences are not AI or sync proof."""
     from PIL import Image, ImageChops

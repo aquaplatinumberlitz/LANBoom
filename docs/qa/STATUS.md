@@ -1,37 +1,36 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/coop-roster-1129` trên `b2ddfdd9`.
-[CP438](../evidence/checkpoints/records/CP438.json) · Khởi tạo quái. T1 đạt 33 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/coop-wave-1129` trên `6edc1551`.
+[CP439](../evidence/checkpoints/records/CP439.json) · Khởi tạo quái. T1 đạt 33 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
 
 <!-- counts -->
 
-S1 `0c86c6941fa2` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
+S1 `2a9d4f84c715` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 42 | 37 | 7 | 5 | 2 | 0 | 0 | 35 |
+| P0 | 43 | 38 | 5 | 5 | 0 | 0 | 2 | 36 |
 | P1 | 56 | 27 | 0 | 0 | 0 | 0 | 0 | 56 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 105 | 69 | 7 | 5 | 2 | 0 | 0 | 98 |
+| Tổng | 106 | 70 | 5 | 5 | 0 | 0 | 2 | 99 |
 
-Lô: `qa1129-direct111`.
+Lô: `qa1129-ready116`, `qa1129-panel119`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Gói tối ưu `qa1129-release110` (Rust `5895cce9`). Không cộng lượt dò và gói cũ.
+Gói tối ưu `qa1129-wave-opt116` (Rust `4031ebe8`). Không cộng lượt dò và gói cũ.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay | 373 map kiểm hình học. Pen và Seal đủ 10/8 lệnh điều khiển trên mỗi máy; ảnh thấy chuyển động. | Turtle, SnowBear, thắng Pen/Seal, AI, các mode công khai và hạng SS. |
-| Multiplayer | Hai máy thắng Golem trực tiếp và sau boss; bốn khoản thưởng, về sảnh. | Độ lệch quái, hiệu ứng, đổi chủ, reconnect. |
+| Gameplay | 373 map kiểm hình học. Pen/Seal/Turtle/SnowBear đủ 10/8/28/21 lệnh mỗi máy. Bốn ô sao tím đã trống trên cả hai máy. | Đợt sau, máu SnowBear, thắng cả bốn map, AI, các mode công khai và hạng SS. |
+| Multiplayer | Tranh ô, thua và thưởng đúng khi kiểm lại. Hai ca BLOCKED: Pen có người chết; qua boss còn quái. | Độ lệch quái, hiệu ứng, đổi chủ, reconnect. |
 | Shop và trang bị | 8.165 dòng kiểm dữ liệu. | Kiểm lại hình và giao dịch trên gói mới. |
 | Lifecycle | Đăng nhập và đổi map liên tiếp bằng hai client. | Restart, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
 
 **Sổ lỗi từ CP413:** 44 phát hiện, 34 đã sửa và kiểm lại, 10 mở.
-Tính một họ lỗi giao quái: Pen và Seal đã sửa khởi tạo; Turtle và SnowBear
-vẫn chỉ giao 1 thay vì 28/21. Còn tên món sau bán, Back, giờ theo biến thể,
+Một họ lỗi quái: đã sửa khởi tạo cả bốn map, chưa khép phần đợt sau. Còn tên món sau bán, Back, giờ theo biến thể,
 vị trí quái, giữ Space, thay bot, menu tháo, chữ Hàn Hồ ly và một lần đứng
 ở kết quả Zombie. Không tính lỗi thao tác runner vào lỗi game.
 
@@ -46,6 +45,10 @@ còn hiệu ứng 217 chưa xác minh. CP435–437 S1 `905fc09179cc`: 28 PASS, 1
 1 BLOCKED. Mua, tặng, xóa, bán, thuê, gắn/tháo 217/218 và đổi nhân vật,
 7 Nón, 2 boom, thắng Golem trực tiếp và sau boss, thua khi tranh ô.
 Vị trí Golem lệch 16,69% trực tiếp và 13,68% sau boss. Không kế thừa PASS.
+
+CP438 S1 `0c86c6941fa2`: 5 đạt, 2 lỗi khởi tạo Turtle và SnowBear; xác nhận
+hai đường thắng Golem. Trên gói mới, lô pen118 bỏ lỡ bảng thua, khoảng
+ngắt ghi ảnh 57 giây; DB đúng, giữ ảnh lỗi. Lô panel119 đã đổi cách chụp.
 
 **Tiếp:** #1129 vị trí Golem, AI và các map quái còn lại, #1131 giữ Space, #1133 bot, tên món và đổi đồ.
 Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.

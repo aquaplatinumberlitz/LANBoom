@@ -141,3 +141,16 @@ Chưa xác nhận tất cả ID trúng đòn, AI, đồng bộ vị trí hay th�
 Không áp dụng quy tắc một đợt cho Turtle và SnowBear. Cả hai vẫn thiếu
 điều khiển quái. Số `fromStart` không cho biết client có dành sẵn ID
 cho các đối tượng xuất hiện trễ hay không.
+
+## C3 — ID khi có đối tượng trễ ([CP439](../evidence/checkpoints/records/CP439.json))
+
+Trên MonTurtle01, giữ chỗ cho hàng 4–7 chưa xuất hiện trong FxMap
+cho đúng số 204 nhưng bốn sao tím ở đầu nhóm không rời ô. Đánh số liền
+nhóm có mặt ngay khi vào trận cho thấy cả bốn ô trống ở cả hai máy.
+Lựa chọn S1: giao 0–27, bốn sao cầu không bắt buộc và 24 sao tím là
+mục tiêu. Trên MonSnowBear07 giao 0–20 cho nhóm ban đầu, không tính
+quái ba máu như quái một máu. Chưa xác nhận sinh theo đợt, sát thương
+SnowBear, ID phát sinh sau khi vào trận hoặc điều kiện thắng trên KR.
+
+Trên Pen, lượt dò gói CP438 có báo trúng ID 4 và mỗi phía một 205 sau
+khi người đặt đã bị loại. Không dùng lượt đó làm bằng chứng sống sót.

@@ -209,6 +209,15 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   giữa hai ảnh trong từng vùng. Pen dùng màu tối hai biên và hàng giữa;
   Seal dùng màu cam ở sáu vùng. Cả nhấp nháy khi đứng yên cũng làm đổi
   pixel nên đọc cùng ảnh, không tự chấm PASS chuyển động.
+* TURTLE-ROSTER từ CP439 kiểm thêm bốn vị trí tím (7,1), (7,6),
+  (7,11), (8,2) ở mỗi máy. Đọc lại ảnh bằng `check_stars(turtle_stars(path))`
+  trong `tools/qa/golem.py`. Mỗi ô cần có ít nhất một ảnh dưới 200 pixel
+  tím. Nếu cả bốn luôn có từ 600 pixel trên một máy thì FAIL; ở giữa
+  là BLOCKED. Không suy ra đồng bộ hay nhận dạng từng quái từ ô trống.
+* PEN-HIT dùng cùng fixture, chỉ điều khiển chủ phòng. Tối đa năm lần
+  đặt và rút ở lối giữa. Cần báo 129 hợp lệ, 205 tương ứng mỗi phía,
+  không ai chết, về sảnh và số dư giữ nguyên. Chết hoặc không trúng
+  là BLOCKED nếu không có lỗi khác. Không chấm số quái trên ảnh.
 * GOLEM-LANE (`qa1129-hit93.json`, S1 thường) thử hạ quái ở góc dưới
   trái MonGolem01. Giữ người thứ hai ở trên, người thứ nhất đặt tối đa
   8 lần rồi né trái và xuống, dừng sau đòn trúng. So số lệnh đặt 118 với
@@ -243,6 +252,10 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   205 → 600 → 198 trên cả hai máy, không dựa vào trường stage trong 129.
   Đối chiếu 18 ID, 18 lần loại trên mỗi máy, 175 → 180, hai màn hình phòng,
   sảnh, sổ và số dư. Không dùng kết quả này để chấm độ trễ hay AI.
+* Khi chấm kết quả hợp sức, lấy năm ảnh mỗi máy trong bộ nhớ rồi ghi
+  PNG sau cửa sổ đo. `panel-times.json` ghi thời gian tính từ lúc bắt đầu
+  chụp. Thiếu bảng khi trễ hơn lịch trên một giây là BLOCKED, cần đọc
+  lại ảnh. Vẫn kiểm chuỗi trả kết quả, DB, sổ và số dư trước khi chấm hình.
 * BOSS-TIMEOUT chơi riêng đến hết giờ. Dùng fixture S1 cấp 1
   `qa1129-bars55.json`: thêm `boss_lose` từ chữ LOSE ở ảnh
   `qa1129-end54/BOSS-TIMEOUT/1/060-A-settle3.png`, ROI (182,53,497,94),
