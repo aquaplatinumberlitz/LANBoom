@@ -205,6 +205,11 @@ PET_BUBBLE_MAX_PX = 76
 GUILD_TIM_HOI_LEVEL_MAX_PX = 44
 
 UI_BOX_LIMITS = {
+    # Room chat breaks Vietnamese words at ~360 px. Keep room for glyph spacing.
+    'SuperChiefCanStartDetail': 340,
+    'csysfxmg.ssd:24': 340,
+    'csysfxmg.ssd:29': 340,
+    'csysfxmg.ssd:30': 340,
     # Room Map Info & Map Select headers
     'ItemRemainsOver365days': 72,
     'Sell': 76,
