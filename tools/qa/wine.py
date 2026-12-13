@@ -352,6 +352,62 @@ class Batch:
     def close(self):
         self.stack.close()
 
+    def ai_battle(self, host, guest, created):
+        # Neither human presses movement or bomb keys.
+        players = [host, guest] if guest else [host]
+
+        def balances():
+            return [self.sql("SELECT exp,lucci FROM player_profiles WHERE player_id=?", pid)[0]
+                    for pid in self.cfg["players"][:len(players)]]
+
+        self.event(created, "native_tls_room_ready_written", 110, 18)
+        host.screen("ai_ready")
+        if guest:
+            guest.join()
+            guest.ready(host, coop=True)
+            for who in players:
+                who.screen("ai_pair_ready", 18)
+
+        def panel(who):
+            frame = who.frame()
+            keys = ("bot_gold", "bot_xp")
+            if guest:
+                keys += ("ai_duo_" + who.name, "ai_pair_winners")
+            else:
+                keys += ("ai_lost", "ai_perfect")
+            return frame if all(who.visible(k, frame) for k in keys) else None
+
+        before = balances()
+        for number in range(1, 2 if guest else 3):
+            start = self.mark(host.name, "idle-vs-ai")
+            host.start_match(guest)
+            self.event(start, "native_tls_room_request", 118, 18)
+            self.event(start, "native_tls_room_s2c", 175, 36)
+            for who in players:
+                who.state = advance(who.state, "result")
+                frame = wait(lambda client=who: panel(client), who.until(7), "AI result panel")
+                who.snap("ai-result", frame)
+            self.event(start, "native_tls_room_return_refreshed", seconds=20)
+            for who in players:
+                who.screen("room")
+                who.screen("ai_pair_ready" if guest else "ai_ready")
+                who.state = advance(who.state, "return_room")
+            after = balances()
+            rows = self.events()[start:]
+            streams = {
+                op: sorted({r["stream_id"] for r in rows
+                            if r["event"] == "native_tls_room_s2c" and r["opcode"] == op})
+                for op in (196, 159, 175, 180)
+            }
+            save(self.dest / f"ai-{number}.json", {"before": before, "after": after, "streams": streams})
+            if len(streams[196]) != 2 * len(players) or any(ids != streams[196] for ids in streams.values()):
+                raise AssertionError("AI and host did not share bomb, result and return")
+            if after != [(xp + 30, gold + 30) for xp, gold in before]:
+                raise AssertionError("unexpected AI defeat award")
+            before = after
+        if guest:
+            guest.leave()
+
     def bot_replacement(self, who):
         if "bot_twice" not in self.refs:
             raise FileNotFoundError("need controlled bot fixture and UI references")
@@ -473,7 +529,7 @@ class Batch:
                 "after": after,
             },
         )
-        if after != (before[0] + 30, before[1] + 30):
+        if after != [(xp + 30, gold + 30) for xp, gold in before]:
             raise AssertionError("wrong host reward")
 
     def migration(self, guest, host, *, forfeit):
@@ -2032,7 +2088,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2126,21 +2182,28 @@ class Batch:
                 a.leave()
                 b.screen("empty1")
                 b.leave()
-            elif case.recipe in {"map-early", "map-first", "monster-first"}:
-                monster = case.recipe == "monster-first"
-                start = a.create(early=True, coop=not monster, monster=monster)
-                a.map("MonPen01", early_from=start, preview=True, require_early=case.recipe == "map-early",
-                      first_list="monster_list" if monster else "coop_list")
+            elif case.recipe == "monster-first":
+                start = a.create(early=True, monster=True)
+                a.map("MonPen01", early_from=start, preview=True, require_early=False, first_list="monster_list")
                 a.map("MonSeal01", preview=True)
                 a.leave()
-            elif case.recipe == "ai-room":
-                a.create(coop=True)
+            elif case.recipe in {"map-early", "map-first"}:
+                start = a.create(early=True, coop=True)
+                a.map("Fm_AIBtlDesert05", early_from=start, require_early=case.recipe == "map-early")
+                for target in ("Fm_AIBtlPatrit14", "Fm_AIBtlTomb22", "Fm_AIBtlForest24",
+                               "Tutorial01", "HiddenCatchTest00"):
+                    a.map(target)
+                a.leave()
+            elif case.recipe in {"ai-room", "ai-repeat", "ai-duo"}:
+                created = a.create(coop=True)
                 a.screen("room")
                 if a.compare("preview_MonGolem01"):
                     raise AssertionError("Hợp Sức opened Monster Golem instead of AI Battle")
                 a.screen("ai_opponents")
                 if not a.compare("ai_forest"):
                     raise FileNotFoundError("review AI map; only Forest24 has a reference")
+                if case.recipe != "ai-room":
+                    self.ai_battle(a, b, created)
                 a.leave()
             elif case.recipe == "map":
                 a.create()
@@ -2242,7 +2305,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

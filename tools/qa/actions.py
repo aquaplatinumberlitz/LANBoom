@@ -570,6 +570,32 @@ class Client:
             if require_early and any(e["event"] == "native_tls_room_setup_written"
                                      for e in self.batch.events()[early_from:end]):
                 raise FileNotFoundError("missed early picker window")
+        ai_rows = {"Fm_AIBtlDesert05": 199, "Fm_AIBtlForest24": 213,
+                   "Fm_AIBtlPatrit14": 227, "Fm_AIBtlTomb22": 241,
+                   "Tutorial01": 185, "HiddenCatchTest00": 255}
+        if name in ai_rows:
+            # One click only. The first list must already contain the correct map family.
+            self.screen("ai_list")
+            if early_from is not None:
+                self.screen("ai_four")
+                self.batch.event(early_from, "native_tls_room_setup_written")
+            self.click(398, ai_rows[name])
+            time.sleep(0.45)
+            self.snap("selected-" + name)
+            at = self.batch.mark(self.name, "confirm-" + name)
+            self.click(340, 517)
+            self.batch.event(at, "native_tls_room_request", 96)
+            if name.startswith("Fm_AIBtl"):
+                if self.batch.event(at, "native_tls_room_map_selected")["map_name"] != name:
+                    raise AssertionError("wrong AI map")
+                self.screen("preview_" + name)
+            else:
+                self.screen("ai_controls")
+                self.screen("ai_forest")
+                if any(r["event"] == "native_tls_room_map_selected" for r in self.batch.events()[at:]):
+                    raise AssertionError("non-AI map selected in AI Battle")
+            self.screen("room")
+            return
         coop_rows = {"MonGolem01": 199, "MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
                      "MonTurtle01": 255, "MonWarsBBR": 268}
         if name in coop_rows:

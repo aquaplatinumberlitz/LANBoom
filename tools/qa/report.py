@@ -183,6 +183,16 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
+            if recipe in {"ai-repeat", "ai-duo"}:
+                entry = table["modes"].setdefault("AI Battle: " + recipe, cell())
+                entry.update(behavior=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                if row["status"] == "PASS":
+                    entry["display"] = "PASS"
+                if "Fm_AIBtlForest24" in table["maps"]:
+                    table["maps"]["Fm_AIBtlForest24"][recipe] = entry.copy()
+                continue
             if recipe == "ai-room":
                 entry = table["modes"].setdefault("AI room", cell())
                 entry.update(display=row["status"], scope=row["expect"])
@@ -197,7 +207,9 @@ class Report:
                     entry["display"] = "PASS"
                 if recipe.startswith("map-") or recipe == "monster-first":
                     # A preview and selection do not prove a playable match.
-                    for name in ("MonPen01", "MonSeal01"):
+                    names = (("MonPen01", "MonSeal01") if recipe == "monster-first" else
+                             ("Fm_AIBtlDesert05", "Fm_AIBtlPatrit14", "Fm_AIBtlTomb22", "Fm_AIBtlForest24"))
+                    for name in names:
                         if name in table["maps"]:
                             table["maps"][name][recipe] = entry.copy()
                 else:

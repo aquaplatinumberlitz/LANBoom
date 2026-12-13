@@ -432,26 +432,38 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
 
 ## Thời điểm thao tác phòng và tên Pet
 
-- S1 thường, `qa1129-window210.json`. MAP-FIRST bấm một lần khi phòng
-  Hợp sức hiện, không đợi mốc ghi xong. MAP-EARLY phải mở danh sách ngay
-  sau 585, thả chuột trước mốc ghi xong setup. Không tự bấm lại nếu lần
-  đầu không mở. Sau setup chọn MonPen01 rồi MonSeal01, so sự kiện chỉ
-  sau mỗi Xác nhận (bỏ tự chọn MonGolem01), ảnh nhỏ phải đổi theo.
-  Mẫu VI từ `qa1129-full164`, danh sách Seal 039-A và ảnh nhỏ Pen 016-A,
-  Seal 044-A, ROI (341,209,464,275) và (490,350,635,474), ngưỡng 10.
-  Lần mở thứ hai có vạch chọn ở Pen. Dùng cùng ảnh 039-A với ROI
-  (341,222,464,275) cho `coop_list_after_pen`, giữ ngưỡng 10. Nếu phòng
-  gửi xong trước khi bấm, MAP-EARLY là BLOCKED dù MAP-FIRST đạt.
-- S1 dựng sẵn với nhãn VI gọn (CP454): dùng `qa1129-picker391.json`.
-  Cả hai ROI danh sách lấy từ `qa1129-map389/PEN-ROSTER/1/011-A-coop-picker.png`
-  đã đọc đủ sáu tên. Giữ nguyên vùng, ngưỡng và mẫu ảnh nhỏ. Chỉ dùng mẫu
-  cũ cho danh sách còn tên khóa. Chủ phòng Hợp sức có thể nhận toàn bộ
-  thiết lập ngay sau 585; MAP-FIRST không thay cho MAP-EARLY.
+- MAP-FIRST và MAP-EARLY trên Hợp Sức (16) dùng S1 thường, VI,
+  `ai501.json`. Bấm chọn map một lần ngay khi phòng hiện; riêng MAP-EARLY
+  phải thả chuột trước ghi xong setup, nếu trễ ghi BLOCKED. Chọn lần lượt
+  Desert05, Patrit14, Tomb22, Forest24. Kiểm sự kiện và ảnh nhỏ từng lần.
+  Chọn tiếp Tutorial và Hidden Catch: cả hai phải giữ Forest24 và trả nút
+  Chọn bản đồ. Các bản trước khi tách Hợp Sức từng kiểm Pen → Seal ở đây;
+  không cộng kết quả đó cho map AI.
+- Mẫu `ai_list` lấy từ `qa1129-ai491/AI-PROBE/1/027-A-picker.png`
+  (341,151,478,175), ngưỡng 8. Còn lại từ `qa1129-ai494/AI-PROBE/1`:
+  `ai_four` ảnh 011 (340,192,474,247), `ai_controls` ảnh 025
+  (649,431,763,473), ngưỡng 9; ảnh nhỏ 013/017/021/025
+  (490,350,635,474), ngưỡng 10. Mẫu Seal khi mở lại tab Quái Vật
+  `coop_list_after_pen` vẫn lấy từ `qa1129-map389/PEN-ROSTER/1/011-A-coop-picker.png`
+  (341,222,464,275), ngưỡng 10.
 - AI-ROOM (`ai446.json`) chỉ kiểm phòng Hợp Sức từ nút bên phải. Dùng mẫu
   Golem để phát hiện sai chế độ, so hàng Đối thủ (29,360,439,380) và bản
   đồ Forest24 (490,350,635,474) với `qa1129-ai437/AI-PROBE/1/008-A-room.png`,
   ngưỡng 10. Đây là ảnh thử nội bộ, không phải chuẩn hành vi KR. Bản đồ AI
   khác phải xem lại. Dù đạt vẫn cần GE-BUG-009 vào trận và đấu máy thật.
+- AI-REPEAT (S1 thường, VI, `ai485.json`): trong cùng phòng, đứng yên hai
+  trận liên tiếp, không gõ lệnh bot. So hàng Đối thủ, Forest24, Sẵn sàng ở ô 5;
+  chờ bot đặt boom, hai phía cùng nhận 196/159/175/180, bảng Thua/Perfect và
+  +30 EXP, +30 vàng đúng từng lượt trong DB. Mẫu `ai_ready` lấy vùng
+  (31,360,116,379) ảnh 009-A-autobot; `ai_lost` (54,148,141,166) và
+  `ai_perfect` (51,248,150,268) ảnh 013-A-panel ở
+  `qa1129-bot481/AI-PROBE/1`, ngưỡng 8/7/7. Dùng lại `bot_gold`, `bot_xp`
+  của BOT-REPLACE. Không suy ra thắng, phối hợp hay thưởng chuẩn KR.
+- AI-DUO (`ai501.json`) dùng chung kiểm tra với AI-REPEAT; hai máy, hai
+  bot tự vào khi đủ người, một trận. Dùng `qa1129-ai491/AI-PROBE/1`:
+  `ai_pair_ready` ảnh 016 (31,359,224,379), `ai_pair_winners` ảnh 023
+  (55,247,142,293), `ai_duo_A/B` ảnh 023/024 (56,146,142,194), ngưỡng 8.
+  Ảnh tham chiếu là nội bộ, không dùng làm chuẩn gốc KR.
 - MONSTER-FIRST vào trực tiếp từ tab Quái Vật (14). Dùng `monster440.json`,
   `monster_list` lấy cùng vùng và ngưỡng trên từ ảnh
   `qa1129-mon435/PEN-HIT/1/011-A-coop-picker.png` (Đấu Quái đang được chọn).
