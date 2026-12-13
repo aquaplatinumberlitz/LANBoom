@@ -15,7 +15,7 @@ use std::{
 // minigolems have noInfluenceGameEnd; each of the other 18 has one HP.
 pub(crate) const GOLEM_COUNT: u16 = 22;
 pub(crate) const WARS_HP: u8 = 10;
-// KR 00967 F1AEA0: default HUD on both supported maps. FxMap playTime
+// KR 00967 F1AEA0: default HUD on the supported maps. FxMap playTime
 // alone does not select the conditional five-minute clock.
 pub(crate) const MONSTER_CLOCK_MS: u32 = 120_000;
 
@@ -23,6 +23,8 @@ pub(crate) const MONSTER_CLOCK_MS: u32 = 120_000;
 pub(crate) enum MonsterObjective {
     SingleWave { remaining: u32, required: u32 },
     Wars,
+    // Track defeat and time, without treating three-HP enemies as one-hit.
+    SnowBear,
 }
 
 impl MonsterObjective {

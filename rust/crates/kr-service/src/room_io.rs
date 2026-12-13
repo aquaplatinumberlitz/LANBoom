@@ -884,6 +884,7 @@ fn map_monsters(
         // for the three-HP enemies or count listeners as required kills.
         Some((666, b"MonSnowBear07")) => {
             room.set_f3_boss_hp(None);
+            room.monsters = Some(MonsterObjective::SnowBear);
             return (0..21)
                 .map(|id| f3_delegate_only_204(id, host))
                 .collect::<io::Result<Vec<_>>>()
@@ -8854,6 +8855,18 @@ mod tests {
                 assert_eq!(actual.payload, f3_delegate_only_204(id, 1).unwrap().payload);
             }
             let now = Instant::now();
+            // A live team must lose at the HUD deadline, even if the
+            // enemies need multiple hits and no removal was reported.
+            let armed = room.armed_at.unwrap();
+            let outcome = |seconds| {
+                crate::four_results::outcome(&room, armed + std::time::Duration::from_secs(seconds))
+            };
+            assert_eq!(outcome(120), None);
+            assert_eq!(
+                outcome(121),
+                Some(crate::four_results::Outcome::CoopTimeout),
+                "map {code}"
+            );
             assert!(!room.monster_hit(count, now));
             if code == 666 {
                 assert!(!room.monster_hit(0, now));
