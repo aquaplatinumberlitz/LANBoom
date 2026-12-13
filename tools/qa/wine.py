@@ -18,7 +18,7 @@ from pathlib import Path
 import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
-from .actions import Client, award_xp, paired_frames, wait
+from .actions import Client, award_xp, gift_margins, paired_frames, wait
 from .cases import DEFEAT_MAPS
 from .catalog import digest
 from .model import (
@@ -1734,7 +1734,10 @@ class Batch:
         who.shop()
         who.offer(gift=True, dialog=True)
         who.open_gift_form()
-        checks = {k: who.compare(k) for k in ("recipient_label", "gift_password_label")}
+        form = who.frame()
+        who.snap("gift-labels", form)
+        checks = {k: who.visible(k, form) for k in ("recipient_label", "gift_password_label")}
+        checks.update(gift_margins(form))
         who.click(452, 489)
         who.screen("shop")
         who.state = advance(who.state, "cancel")
