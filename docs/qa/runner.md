@@ -239,6 +239,20 @@ Cấp 2: 30/600 = 5%, 100/600 hiển thị 16,6%. Dùng `award_A_xp_lv2` từ �
 (chỉ vùng XP; lượt cũ sai bên thắng). Cấp khác thiếu mẫu phải ghi BLOCKED.
 Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo cáo.
 
+## GEAR-PEER · Tách Huy hiệu và tăng cấp
+
+T2 VI, S1 thường, `peer529.json`, hai máy cấp 1, B không đeo 217/218.
+A đeo 1600033 và 1600040 → chỉ +15 → tháo cả hai → chỉ Huy hiệu → khôi phục.
+Mỗi bước mở lại phòng, so toàn bộ DB và ghi bốn khung mỗi phía.
+Không dùng Unlock All: trần 585 làm phép đối chứng +15 mất ý nghĩa.
+
+Ở ảnh 800×600 so huy chương A và B (16×14, x=99/205, y=154). Hai hình
+phải trùng khi không tăng cấp; khi có +15 cần ít nhất 50 điểm khác trên
+30 đơn vị một kênh. Ảnh thử `qa1129-peer529` cho 71 trên cả hai máy.
+`room-gear.json` ghi số điểm ổn định và thay đổi trên ô A cho từng cặp
+liên tiếp, kể cả khôi phục → đầu. Thiếu mẫu độc lập của Huy hiệu thì
+giữ BLOCKED, không coi thay đổi do +15 là hiệu ứng 217.
+
 ## Đồng bộ Golem và thanh máu MonWarsBBR
 
 T2 S1 thường VI 800×600 với `monster456.json`, hai người không gắn boom,
