@@ -1,7 +1,7 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/desktop-locale-1129` trên `8babd8cd`.
-[CP443](../evidence/checkpoints/records/CP443.json), [CP444](../evidence/checkpoints/records/CP444.json), [CP445](../evidence/checkpoints/records/CP445.json) · Hợp sức, Shop và launcher. T1: 33 Rust, danh mục và giới hạn chữ. Workspace 1.381 đạt, 2 bỏ qua.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/multiplayer-1129` trên `9f1102b9`.
+CP443–445, [CP446](../evidence/checkpoints/records/CP446.json) · Hợp sức, Shop, launcher và phòng. T1: 34 Rust, danh mục và giới hạn chữ. Workspace 1.381 đạt, 2 bỏ qua.
 
 <!-- counts -->
 
@@ -9,13 +9,13 @@ S1 `68dfddb4f357` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 50 | 45 | 28 | 27 | 1 | 0 | 1 | 21 |
-| P1 | 56 | 27 | 16 | 16 | 0 | 0 | 0 | 40 |
+| P0 | 51 | 46 | 45 | 41 | 4 | 0 | 1 | 5 |
+| P1 | 57 | 29 | 29 | 27 | 2 | 0 | 0 | 28 |
 | P2 | 7 | 5 | 5 | 5 | 0 | 0 | 0 | 2 |
-| Tổng | 113 | 77 | 49 | 48 | 1 | 0 | 1 | 63 |
+| Tổng | 115 | 80 | 79 | 73 | 6 | 0 | 1 | 35 |
 
-Lô: `qa1129-full164`, `qa1129-pen166`, `qa1129-finish165:GOLEM-WIN`, `qa1129-finish165:BOSS-WIN`, `qa1129-finish165:GOLEM-SYNC`, `qa1129-finish165:BOSS-GOLEM`, `qa1129-finish165:BOSS-GAUGE`, `qa1129-finish165:BOSS-CLOCK`, `qa1129-finish165:GOLEM-MISS`, `qa1123-switch171`, `qa1123-suite171`, `qa1123-review171`, `qa1123-shop171`, `qa1123-visual171`, `qa1123-pet171`, `qa1123-rent171`, `qa1129-desk173`, `qa1129-locale174`.
-FAIL bổ sung: không.
+Lô: `qa1129-full164`, `qa1129-pen166`, `qa1129-finish165:GOLEM-WIN`, `qa1129-finish165:BOSS-WIN`, `qa1129-finish165:GOLEM-SYNC`, `qa1129-finish165:BOSS-GOLEM`, `qa1129-finish165:BOSS-GAUGE`, `qa1129-finish165:BOSS-CLOCK`, `qa1129-finish165:GOLEM-MISS`, `qa1123-switch171`, `qa1123-suite171`, `qa1123-review171`, `qa1123-shop171`, `qa1123-visual171`, `qa1123-pet171`, `qa1123-rent171`, `qa1129-desk173`, `qa1129-locale174`, `qa1129-room175`, `qa1129-mode176`, `qa1129-pvp177`, `qa1129-gear178:ROOM-MEDALS`, `qa1129-level179`, `qa1129-expired180`, `qa1129-bot181`, `qa1129-hold182`, `qa1129-lane183`, `qa1129-time184`, `qa1129-role185`, `qa1129-pet187`, `qa1129-window186:READY-EARLY`, `qa1129-map193`.
+FAIL bổ sung: SHOP-SELL-NAME.
 
 <!-- end counts -->
 
@@ -24,10 +24,22 @@ Gói tối ưu `qa1129-next160` (Rust `e6a87717`, cùng cây với `1daf9b30`). 
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay | 373 map kiểm hình học. Khởi tạo Pen/Seal/Turtle/SnowBear: 10/8/28/21 đối tượng mỗi máy, bốn ô sao tím đã trống. Pen hạ 4 quái. Thắng Golem trực tiếp và sau boss, đúng HP, đồng hồ; solo đặt hụt đạt. | Máu, đợt sau, thắng trọn từng map, AI, mọi mode công khai. |
-| Multiplayer | HELP!, THUA, sổ và về phòng hai máy. Mỗi người một khoản +30 EXP và +30 Vàng/trận. | Đồng bộ vị trí quái, hiệu ứng, đổi chủ, reconnect. |
-| Shop và trang bị | 8.165 dòng kiểm dữ liệu. Mua, gắn/tháo, bán, xóa, tặng, đổi Pet, ô 217/218, túi trống, mẫu Nón và Boom. | Toàn bộ sprite và giá KR, hiệu ứng từ phía người khác, hết hạn giữa trận. |
+| Gameplay | 373 map kiểm hình học. Luyện tập, solo thua rồi về phòng, Forest07 → Forest12. Khởi tạo Pen/Seal/Turtle/SnowBear: 10/8/28/21 đối tượng mỗi máy, bốn ô sao tím đã trống. Pen hạ 4 quái. Thắng Golem trực tiếp và sau boss, đúng HP, đồng hồ; solo đặt hụt đạt. SnowBear và boss thua hết giờ. | Máu, đợt sau, thắng trọn từng map, AI, mọi mode công khai. |
+| Multiplayer | Đổi chủ, bỏ trận hai phía, chọn đội sớm, Ready lặp, ba trận PvP, thay bot sau lỗi. Zombie/Hồ ly: loại người, hết giờ, đổi vai. HELP!, THUA, sổ và về phòng hai máy. Mỗi người một khoản +30 EXP và +30 Vàng/trận. | Đồng bộ vị trí quái, hiệu ứng, Ready sớm, reconnect. |
+| Shop và trang bị | 8.165 dòng kiểm dữ liệu. Mua, gắn/tháo, bán, xóa, tặng, đổi Pet, ô 217/218, ra phòng ba lần, cấp 585, +15 còn và hết hạn trên hai máy, túi trống, mẫu Nón và Boom. | Toàn bộ sprite và giá KR, hiệu ứng từ phía người khác, hết hạn giữa trận. |
 | Lifecycle | Guest → Account, Back, nhớ ID, tray, heartbeat, dừng S1. | Restart, Account → Guest, resize, EN/KO. |
+
+Hai dòng Hồ ly cùng ghi 1 và các cột điểm 0 sau tiếp xúc. Cần xác minh cách tính trước khi chấm GE-BUG-006.
+
+**P0** window186: khách bấm Ready sau 585 trước setup bị đóng kết nối ở 95.
+**P1** map193: một lần bấm sớm không mở danh sách dù chờ 8 giây
+(thay phép đo 3 giây ở window186). visual171 ảnh 067/068 bán Huy hiệu:
+thiếu tên dù tiền đúng; SHOP-SELL-NAME chấm lại từ ảnh.
+
+**FAIL** giữ Space không lặp trên hai map; nhả rồi bấm lại được.
+Chưa có chuẩn KR về tự lặp. Ba Golem bị loại ở góc trái trên cả hai máy.
+gear178: chỉ tính ROOM-MEDALS. RC2-PET không khớp mẫu cũ vì
+tên Kami mini dịch xuống 28 px khi bỏ hạn; pet187 đạt sau khi chọn đúng vị trí.
 
 **FAIL** Golem trực tiếp: phần hình lệch trung vị 12,86%, đỉnh 28,35%.
 **BLOCKED** sau boss: 6,87%, đỉnh 20,11%. Không từ chối hay hết hạn
@@ -40,7 +52,7 @@ vào lỗi game. desk173 đạt 11 ID (Guest dùng chung phiên); locale174
 xác nhận sửa. Ẩn 20 giây: 80 nhịp, cách tối đa 351 ms. Dừng 11,5 giây
 gây lỗi 10 có log heartbeat, vào lại được. Chưa rõ hai lần rớt cũ.
 
-**Sổ lỗi từ CP413:** 46 phát hiện, 36 đã sửa và kiểm lại, 10 mở.
+**Sổ lỗi từ CP413:** 48 phát hiện, 36 đã sửa và kiểm lại, 12 mở (thêm Ready và mở map sớm).
 Đã sửa kẹt giờ SnowBear. Đã sửa lệch HELP! khi khôi phục màn; tính chung năm map là một lỗi. Họ quái: đã sửa khởi tạo cả bốn map, chưa khép phần đợt sau. Còn tên món sau bán, Back, giờ theo biến thể,
 vị trí quái, giữ Space, thay bot, menu tháo, chữ Hàn Hồ ly và một lần đứng
 ở kết quả Zombie.
@@ -67,6 +79,6 @@ CP443: giữ 121, đổi 197 → 196 thành 198 đã sửa nhánh này trên b�
 thử; bốn map cùng lỗi ở fam152. Bản thử family154 qua 4/4; win157
 thắng Golem hai đường, Pen chưa đánh trúng khi còn sống. Bản trung gian `43ec79e9b3cb` đạt 3 ca SnowBear.
 
-**Tiếp:** #1129 vị trí Golem, AI và các map quái còn lại, #1131 giữ Space, #1133 bot, tên món và đổi đồ.
+**Tiếp:** sửa Ready 95 và chọn map, #1129 vị trí Golem, AI và các map quái còn lại, #1131 giữ Space, #1133 bot, tên món và đổi đồ.
 Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.
 [Quy trình](README.md).

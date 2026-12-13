@@ -34,7 +34,7 @@ from .model import (
     check_single_grant,
     monkey,
     placements,
-    team_window,
+    setup_window,
     walk,
 )
 from .report import save
@@ -1132,7 +1132,7 @@ class Batch:
         host.team()
         if early:
             self.event(start, "native_tls_room_setup_written")
-            if not team_window(self.events()[start:]):
+            if not setup_window(self.events()[start:], 97):
                 raise FileNotFoundError("missed early 97 window; repeat with clean room")
         guest.join()
         guest.screen("peer_blue")
@@ -1443,7 +1443,7 @@ class Batch:
                 who.close_profile()
                 raise FileNotFoundError("need pet in first slot")
             who.hover(72, 385)
-            who.screen("pet")
+            self.pet_name(who, "pet")
             who.hover(385, 500)
             who.close_profile()
         elif recipe == "email":
@@ -1522,6 +1522,12 @@ class Batch:
         if state() != after:
             raise AssertionError("gift changed after login")
 
+    def pet_name(self, who, label):
+        # A permanent Pet has no countdown row. Keep the original header
+        # and threshold, and select the expected layout before the run.
+        dy = 28 if self.cfg.get("permanent_pet") else 0
+        who.screen(label, offset=(0, dy))
+
     def pet_swap(self, who, before):
         pid = self.cfg["players"][0]
         food = "kr-item-1600283"
@@ -1544,10 +1550,7 @@ class Batch:
         for kind, label in [(4, "dragoni"), (10, "bong")]:
             if kind == 10:
                 who.hover(65, 370)
-                # The permanent date removes a 28 px countdown row. Keep the
-                # original name crop and threshold from the pre-fix client.
-                dy = 28 if self.cfg.get("permanent_pet") else 0
-                who.screen("bong_tip", offset=(0, dy))
+                self.pet_name(who, "bong_tip")
                 who.select_pet(65, 370, label)
             start = self.mark(who.name, "feed-" + label)
             who.click(65, 306)
@@ -1801,7 +1804,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"pen-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"ready-early", "pen-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1882,6 +1885,22 @@ class Batch:
             elif case.recipe == "role-result":
                 maps = ("Zombie04", "Zombie04", "Gumiho01", "Gumiho01")
                 self.match(a, b, len(maps), False, maps)
+            elif case.recipe == "ready-early":
+                b.create()
+                b.team()
+                start = a.join(early=True)
+                a.ready(b)
+                self.event(start, "native_tls_room_setup_written")
+                if not setup_window(self.events()[start:], 95):
+                    raise FileNotFoundError("missed early Ready window")
+                a.leave()
+                b.screen("empty1")
+                b.leave()
+            elif case.recipe == "map-early":
+                start = a.create(early=True, coop=True)
+                a.map("MonPen01", early_from=start, preview=True)
+                a.map("MonSeal01", preview=True)
+                a.leave()
             elif case.recipe == "map":
                 a.create()
                 a.map()

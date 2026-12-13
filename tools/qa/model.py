@@ -181,15 +181,15 @@ def check_golem_misses(events):
         raise AssertionError("missed bombs removed an object or ended the stage")
 
 
-def team_window(events):
-    """A late success is not a regression test for early team selection."""
+def setup_window(events, opcode):
+    """A late success is not a regression test for an early room action."""
     audit(events)
     started = chosen = False
     for e in events:
         if e["event"] == "native_tls_room_request":
             if e["opcode"] == 585:
                 started, chosen = True, False
-            if started and e["opcode"] == 97:
+            if started and e["opcode"] == opcode:
                 chosen = True
         if e["event"] == "native_tls_room_setup_written":
             return chosen
