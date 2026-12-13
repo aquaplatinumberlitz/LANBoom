@@ -518,7 +518,7 @@ loại đồng thời, nên không dùng để kết luận server hay UI.
 
 ## CP461
 
-PR #1229 (`fix/draw-ui-1129`, commit `8a304604`) tách rank của PvP hòa hết
+PR #1229 (`fix/draw-ui-1129`, commit `f54996fe`) tách rank của PvP hòa hết
 giờ khỏi rank all-dead. Lượt `qa1129-stalemate555` chạy trên cùng bundle:
 Forest07 kết thúc `timeout` sau 186 giây; hai người đều `draw/present`, mỗi
 phía nhận đúng `196 → 175 → 180`, ledger +50 EXP/+50 vàng. Ảnh

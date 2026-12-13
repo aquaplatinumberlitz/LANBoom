@@ -22,7 +22,7 @@ FAIL bổ sung: không.
 
 <!-- end counts -->
 
-S1 `qa1129-drawui554` trên nhánh `fix/draw-ui-1129`, commit `8a304604` sau rebase
+S1 `qa1129-drawui554` trên nhánh `fix/draw-ui-1129`, commit `f54996fe` sau rebase
 trên `origin/main`; bản sửa UI đang chờ PR #1229. [Bằng chứng hòa](../../local/runs/qa1129-stalemate555/PVP-STALEMATE/1/settlement.json).
 Tự động = kịch bản client. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
