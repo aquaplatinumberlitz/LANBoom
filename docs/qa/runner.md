@@ -447,6 +447,11 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   đã đọc đủ sáu tên. Giữ nguyên vùng, ngưỡng và mẫu ảnh nhỏ. Chỉ dùng mẫu
   cũ cho danh sách còn tên khóa. Chủ phòng Hợp sức có thể nhận toàn bộ
   thiết lập ngay sau 585; MAP-FIRST không thay cho MAP-EARLY.
+- AI-ROOM (`ai446.json`) chỉ kiểm phòng Hợp Sức từ nút bên phải. Dùng mẫu
+  Golem để phát hiện sai chế độ, so hàng Đối thủ (29,360,439,380) và bản
+  đồ Forest24 (490,350,635,474) với `qa1129-ai437/AI-PROBE/1/008-A-room.png`,
+  ngưỡng 10. Đây là ảnh thử nội bộ, không phải chuẩn hành vi KR. Bản đồ AI
+  khác phải xem lại. Dù đạt vẫn cần GE-BUG-009 vào trận và đấu máy thật.
 - MONSTER-FIRST vào trực tiếp từ tab Quái Vật (14). Dùng `monster440.json`,
   `monster_list` lấy cùng vùng và ngưỡng trên từ ảnh
   `qa1129-mon435/PEN-HIT/1/011-A-coop-picker.png` (Đấu Quái đang được chọn).

@@ -94,6 +94,7 @@ GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, sco
 GE-BUG-006|P1|C|create map ready play result return_room leave|F2 per-player result, EXP and gold match settlement
 GE-BUG-007|P0|C|create map ready play result return_room leave|Compare visible, active and required monsters with map-specific roster and hits
 GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script
+AI-ROOM|P1|C|create leave|Hợp Sức: opposing slot row and Forest24 preview, not Golem; room only|ai-room
 GE-BUG-009|P1|C|create map ready play result return_room leave|AI Battle and Monster opponents use their own rules
 GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255
 ROOM-MEDALS|P1|C|profile close_profile create leave|Both clients see both Lv585 medals matching MyPage|room-medals
