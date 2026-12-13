@@ -110,3 +110,17 @@ và all_dead, ghi loss cho cả đội. Chỉ chấp nhận thua đồng loạt 
 ban đầu cùng đội. Giữ khả năng đọc và phát lại kết quả hòa cũ. Thưởng theo
 chính sách S1: thua +30/+30 khi còn trong trận, giữ luật bỏ cuộc riêng.
 Không áp dụng thay đổi này cho hòa PvP hoặc suy ra số thưởng KR gốc.
+
+## C3 — thắng hợp sức trên S1 ([CP437](../evidence/checkpoints/records/CP437.json))
+
+Trên gói CP435, KR 00967 Wine VI, hai người vào thẳng MonGolem01 rồi
+tạo phòng mới, hạ MonWarsBBR và cùng dọn MonGolem01. Cả hai đường
+đều ghi nhận đủ các ID 4–21. Sau chuyển màn, 129 vẫn có trường stage
+bằng 0; phân biệt màn bằng thứ tự loại boss, chuyển và khởi động màn mới.
+Mỗi máy thấy cả hai dòng PERFECT và thưởng cá nhân 25% EXP, 100 Vàng.
+Mỗi trận lưu complete/elimination, cả hai win/present và mỗi người
+nhận đúng một lần +100 EXP, +100 Vàng. EXP tăng 200 → 300 → 400;
+DB cả hai lên cấp 2 sau trận sau. Đồ, trang bị và Xu giữ nguyên.
+
+Đây là kiểm điều kiện thắng của LANBoom. Không kết luận AI đã đổi pha,
+vị trí quái trùng nhau, hạng SS, hay mức thưởng của dịch vụ KR.

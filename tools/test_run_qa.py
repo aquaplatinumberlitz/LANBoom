@@ -80,6 +80,19 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             check_lane(events, images)
 
+    def test_golem_victory_roster_excludes_boss_and_duplicates(self):
+        from qa.golem import defeated
+
+        hits = [{"event": "native_tls_coop_hit", "stage": 0, "object": i, "a": 1, "b": 0}
+                for i in range(4, 22)]
+        self.assertEqual(defeated(hits[::-1]), set(range(4, 22)))
+        with self.assertRaises(AssertionError):
+            defeated([*hits[:-1], hits[0]])
+        with self.assertRaises(AssertionError):
+            defeated([dict(hits[0], object=0), *hits[1:]])
+        with self.assertRaises(AssertionError):
+            defeated([*hits[:-1], dict(hits[-1], a=0)])
+
     def test_pairwise(self):
         rows = list(browse_pairs())
         self.assertTrue(all(walk(path) == "lobby" for _, path in rows))

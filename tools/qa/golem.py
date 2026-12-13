@@ -1,7 +1,9 @@
 """MonGolem01: catch large visual divergence and sustained loss, not exact NPC identity."""
 
 import json
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from statistics import median
 
@@ -54,6 +56,68 @@ def check_lane(events, samples):
         if max(view) < low:
             raise FileNotFoundError("inconclusive Golem area after removal")
     return len(ids)
+
+
+# Lower and upper spawn routes, west to east. The two fixture characters
+# have different speeds. Return to the wall after each attempt to reset drift.
+ROUTES = (
+    ("Up", "Down", (({4, 5, 19}, .305), ({8, 9, 20}, 1.086), ({12, 13, 21}, 1.87))),
+    ("Down", "Up", (({6, 7, 16}, .405), ({10, 11, 17}, 1.34), ({14, 15, 18}, 2.28))),
+)
+
+
+def strike(who, route, removed, depth):
+    approach, retreat, targets = route
+    for ids, forward in targets:
+        if ids - removed:
+            who.hold(approach, depth)
+            who.hold("Right", forward)
+            who.hold("space", .09)
+            who.hold("Left", forward + .17)
+            who.hold(retreat, .8)
+            return
+
+
+def defeated(events):
+    hits = [e for e in events if e["event"] == "native_tls_coop_hit"]
+    if any((e["stage"], e["a"], e["b"]) != (0, 1, 0) or e["object"] not in range(4, 22)
+           for e in hits):
+        raise AssertionError("invalid Golem hit or wrong stage")
+    ids = {e["object"] for e in hits}
+    if len(ids) != len(hits):
+        raise AssertionError("duplicate Golem hit")
+    return ids
+
+
+def clear_arena(batch, host, guest, via_boss):
+    # 129 reports stage zero even after 600/198. Scope IDs to the new arena.
+    time.sleep(5 if via_boss else 2)
+    start = batch.mark(host.name, "golem-clear")
+    with ThreadPoolExecutor(2) as pool:
+        for i in range(12):
+            events = batch.events()[start:]
+            removed = defeated(events)
+            if len(removed) == 18 or any(e.get("opcode") == 175 for e in events):
+                break
+            for who in (host, guest):
+                if not who.compare("match"):
+                    raise FileNotFoundError("lost Golem HUD before clear")
+            mark = batch.mark(host.name, f"strike-{i}")
+            tasks = [pool.submit(strike, who, route, removed, .43 if i % 3 == 1 else .63)
+                     for who, route in zip((host, guest), ROUTES, strict=True)]
+            for task in tasks:
+                task.result()
+            time.sleep(2.18)
+            if not any(e.get("opcode") == 159 for e in batch.events()[mark:]):
+                break
+    events = batch.events()[start:]
+    placed, peers, cancelled = placements(events)
+    if len(defeated(events)) != 18:
+        raise FileNotFoundError("did not clear all 18 Golems within the attempt")
+    if not placed or cancelled or len(peers) != 2 or set(peers.values()) != {placed}:
+        raise AssertionError("Golem placements did not reach both clients")
+    batch.event(start, "native_tls_room_s2c", 175, 12)
+    return start
 
 
 def displacement(a, b):

@@ -542,14 +542,17 @@ class Batch:
         self.event(start, "native_tls_room_s2c", 175, 16)
         elapsed = time.monotonic() - begin
         save(self.dest / "timeout.json", {"hud": readings, "seconds_to_rank": elapsed})
-        self.boss_loss(host, guest, start, high, before, "timeout")
+        self.coop_result(host, guest, start, high, before, "timeout")
         if any(None in pair for pair in readings):
             raise FileNotFoundError("unreadable boss digits")
         for first, last in zip(*readings):
             if not (110 <= first <= 120 and abs(first - last - 107) <= 2 and abs(first - elapsed) <= 3):
                 raise AssertionError("boss clock and rank disagree")
 
-    def boss_loss(self, host, guest, start, high, before, reason):
+    def coop_result(self, host, guest, start, high, before, reason, *, victory=False):
+        labels = (("perfect_first", "perfect_second", "perfect_xp", "perfect_gold") if victory
+                  else ("boss_lose", "award_A_gold", "award_A_xp"))
+        references = all(name in self.refs for name in labels)
         pair = (host, guest)
         rank = time.monotonic()
         # PvE may use a different panel from PvP. Retain both views even
@@ -562,8 +565,7 @@ class Batch:
             for who in pair:
                 frame = who.frame()
                 who.snap(f"settle{i}", frame)
-                if ("boss_lose" in self.refs and who.visible("boss_lose", frame)
-                        and who.visible("award_A_gold", frame) and who.visible("award_A_xp", frame)):
+                if references and all(who.visible(name, frame) for name in labels):
                     seen.add(who.name)
         for who in pair:
             who.state = advance(who.state, "result")
@@ -581,22 +583,24 @@ class Batch:
         save(self.dest / "settlement.json", {"match": info, "players": players, "ledger": rewards, "streams": streams})
         guest.leave()
         host.leave()
-        if list(streams.values()) != [[175, 180]] * 2:
-            raise AssertionError("expected one rank and room return on both seats without victory")
+        expected = [205] * (18 if victory else 0) + [175, 180]
+        if list(streams.values()) != [expected] * 2:
+            raise AssertionError("wrong removal, rank or room return sequence on either seat")
+        outcome, amount = ("win", 100) if victory else ("loss", 30)
         after = self.snapshot()
         ids = self.cfg["players"]
         wallets = [{p: (x, g) for p, x, g, _ in db["players"]} for db in (before, after)]
         check_rewards(*wallets, rewards, ids)
         if (len(info) != 1 or info[0][1:] != ("complete", reason)
-                or sorted(players) != sorted((p, "loss", "present") for p in ids)
-                or any((m, x, g) != (info[0][0], 30, 30) for m, _, x, g in rewards)):
-            raise AssertionError("expected boss defeat with two loss rewards")
+                or sorted(players) != sorted((p, outcome, "present") for p in ids)
+                or any((m, x, g) != (info[0][0], amount, amount) for m, _, x, g in rewards)):
+            raise AssertionError("expected two matching PvE outcomes and payments")
         if any(before[k] != after[k] for k in ("inventory", "equipped", "cash")):
-            raise AssertionError("boss defeat changed gear or cash")
-        if "boss_lose" not in self.refs:
-            raise FileNotFoundError("need a verified PvE loss title reference")
+            raise AssertionError("PvE settlement changed gear or cash")
+        if not references:
+            raise FileNotFoundError(f"need verified PvE {outcome} references")
         if len(seen) != 2:
-            raise AssertionError("both views must show LOSE, 30 gold and 7.5% at level 1")
+            raise AssertionError(f"missing PvE {outcome} title or incorrect level 1 award on either screen")
 
     def bomb_hold(self, host, guest):
         self.boss_start(host, guest)
@@ -688,9 +692,9 @@ class Batch:
                   and r["opcode"] == 127 and r.get("subtype") == 19]
         if len(deaths) != 2:
             raise AssertionError("expected both players eliminated after replant")
-        self.boss_loss(host, guest, start, high, before, "all_dead")
+        self.coop_result(host, guest, start, high, before, "all_dead")
 
-    def golem_sync(self, host, guest, *, lane=False):
+    def golem_start(self, host, guest):
         start = host.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
             raise AssertionError("expected MonGolem01")
@@ -698,9 +702,18 @@ class Batch:
         guest.ready(host, coop=True)
         start = self.mark(host.name, "golem-pair")
         host.start_match(guest, direct_clock=True)
-        if lane:
-            return self.golem_lane(host, guest)
-        return self.golem_views(host, guest, start)
+        return start
+
+    def golem_win(self, host, guest, before, *, via_boss):
+        from .golem import clear_arena
+
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        if via_boss:
+            self.boss_to_golem(host, guest)
+        else:
+            self.golem_start(host, guest)
+        start = clear_arena(self, host, guest, via_boss)
+        self.coop_result(host, guest, start, high, before, "elimination", victory=True)
 
     def golem_lane(self, host, guest):
         from .golem import check_lane, lane_area
@@ -771,7 +784,7 @@ class Batch:
                 streams.setdefault(row["stream_id"], []).append(row["opcode"])
         if len(hits) != 10 or list(streams.values()) != [[205, 600, 198]] * 2:
             raise AssertionError(f"expected boss removal then stage change on both clients: {streams}")
-        return self.golem_views(host, guest, start)
+        return start
 
     def golem_views(self, host, guest, start):
         from Xlib import display
@@ -1536,7 +1549,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1590,10 +1603,14 @@ class Batch:
                 self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":
                 self.bomb_collision(a, b)
-            elif case.recipe in {"golem-sync", "golem-lane"}:
-                verdict = self.golem_sync(a, b, lane=case.recipe == "golem-lane")
-            elif case.recipe == "boss-golem":
-                verdict = self.boss_to_golem(a, b)
+            elif case.recipe in {"golem-win", "boss-win"}:
+                self.golem_win(a, b, before, via_boss=case.recipe == "boss-win")
+            elif case.recipe == "golem-lane":
+                self.golem_start(a, b)
+                verdict = self.golem_lane(a, b)
+            elif case.recipe in {"golem-sync", "boss-golem"}:
+                start = self.boss_to_golem(a, b) if case.recipe == "boss-golem" else self.golem_start(a, b)
+                verdict = self.golem_views(a, b, start)
             elif case.recipe == "boss-timeout":
                 self.boss_timeout(a, b)
             elif case.recipe == "golem-miss":
@@ -1696,7 +1713,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"bomb-collide", "boss-timeout", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"golem-win", "boss-win", "bomb-collide", "boss-timeout", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

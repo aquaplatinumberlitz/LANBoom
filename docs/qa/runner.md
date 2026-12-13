@@ -220,6 +220,18 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   Hai máy sai khác tối đa hai giây. Cần 110–120 giây lúc vào và sau chuyển
   màn, giảm ở cả hai màn. Đây là đồng hồ hiện hành, không phải 300 giây trong
   FxMap (xem [C3](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md)).
+* GOLEM-WIN và BOSS-WIN dùng chung hai người chơi S1 cấp 1, xuất phát với
+  200 EXP mỗi người (`qa1129-win106.json`, từ `qa1129-hit93.json`). Trên ảnh
+  đã đọc tay `qa1129-duo104/DUO99/1/038-A-settle2.png`, lấy `perfect_first`
+  (79,151,142,167) và `perfect_second` (79,176,142,192), ngưỡng 7 để cho phép
+  đổi nền dòng được chọn. `perfect_xp` (279,363,322,375) và `perfect_gold`
+  (474,364,493,374) dùng ngưỡng 4. Cả hai máy phải có đủ bốn vùng khớp trong
+  cùng một ảnh của từng máy. Đổi cấp hoặc nhân vật cần kiểm lại mẫu và tốc độ.
+  Hai đường vào dùng chung tối đa 12 lượt theo hàng trên và dưới. Chỉ dò
+  lại nhóm còn thiếu; không dọn đủ thì BLOCKED. Sau boss, tách lượt bằng
+  205 → 600 → 198 trên cả hai máy, không dựa vào trường stage trong 129.
+  Đối chiếu 18 ID, 18 lần loại trên mỗi máy, 175 → 180, hai màn hình phòng,
+  sảnh, sổ và số dư. Không dùng kết quả này để chấm độ trễ hay AI.
 * BOSS-TIMEOUT chơi riêng đến hết giờ. Dùng fixture S1 cấp 1
   `qa1129-bars55.json`: thêm `boss_lose` từ chữ LOSE ở ảnh
   `qa1129-end54/BOSS-TIMEOUT/1/060-A-settle3.png`, ROI (182,53,497,94),
