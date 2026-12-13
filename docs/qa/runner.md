@@ -241,7 +241,7 @@ Không đổi mẫu sau khi bắt đầu lượt. Hash ảnh nằm trong báo c�
 
 ## Đồng bộ Golem và thanh máu MonWarsBBR
 
-T2 S1 thường VI 800×600 với `qa1129-pair48.json`, hai người không gắn boom,
+T2 S1 thường VI 800×600 với `monster456.json`, hai người không gắn boom,
 `--case GOLEM-SYNC --case BOSS-GAUGE --case BOSS-CLOCK`. Hai ca HUD cùng chọn BOSS-GOLEM, đọc
 ảnh gốc và sự kiện từ lượt đó kể cả khi phần Golem sau chuyển màn bị lỗi.
 Không thay được bài thắng/thua trọn trận. Không ghép số liệu từ các gói chẩn đoán.
@@ -458,12 +458,13 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   Không bấm lại lần đầu. Chọn Cánh Cụt rồi Hải Cẩu; kiểm hai sự kiện chọn
   và hai ảnh nhỏ. Chạy kèm MAP-FIRST và MAP-SWITCH để kiểm Hợp Sức và
   phòng thường. Không tính là đã kiểm đúng đối thủ ở chế độ AI.
-- Golem mặc định: `qa1129-win212.json` thêm `preview_MonGolem01` từ
-  `qa1129-full164/GOLEM-DEFEAT/1/285-A-room.png`, ROI ảnh nhỏ và ngưỡng
-  như trên. Không cần thao tác đổi map nếu đã đúng; vẫn kiểm mọi
-  sự kiện chọn map trong lúc tạo. Fixture cũ cần sự kiện chọn Golem.
-  Nếu không có cả ảnh mẫu lẫn sự kiện, ghi BLOCKED, kể cả khi có yêu cầu
-  96. Ưu tiên fixture có ảnh cho cả GOLEM-HOLD và GOLEM-MISS.
+- Các ca đấu quái dùng tab Quái Vật (14) với `monster456.json`. Kiểm
+  `preview_MonWarsBBR` ở phòng mặc định; ảnh mẫu từ mon435/MAP-FIRST,
+  008-A-interrupted sau khi phòng tải xong. Golem phải mở danh sách,
+  chọn hàng y=199, kiểm sự kiện chọn sau Xác nhận, rồi so ảnh nhỏ nếu có.
+  Mẫu `preview_MonGolem01` từ `qa1129-full164/GOLEM-DEFEAT/1/285-A-room.png`,
+  cùng vùng và ngưỡng trên. Các fixture cũ thiếu mẫu boss cần bổ sung
+  trước khi chạy. Không dùng điểm từ lối Hợp Sức cũ để chấm lại lối mới.
 - READY-EARLY dùng phòng thường và hai máy. Khách vào, bấm Ready khi
   thấy phòng và 585, đòi 95 trước setup, phía chủ thấy sẵn sàng, khách
   rời, ô trống, chủ rời. Lỡ cửa sổ không được tính đạt.

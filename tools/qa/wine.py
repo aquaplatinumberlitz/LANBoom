@@ -576,8 +576,11 @@ class Batch:
         return session
 
     def coop_start(self, host, guest, name="MonWarsBBR"):
-        host.create(coop=True)
-        host.map(name)
+        host.create(monster=True)
+        if name == "MonWarsBBR":
+            host.screen("preview_MonWarsBBR")
+        else:
+            host.map(name)
         guest.join()
         guest.ready(host, coop=True)
         start = self.mark(host.name, "roster")
@@ -1042,18 +1045,12 @@ class Batch:
         return "PASS", f"{name}: {count} delegations per seat; both HUDs, not an AI or victory check"
 
     def golem_room(self, host):
-        start = host.create(coop=True)
+        host.create(monster=True)
+        start = self.mark(host.name, "pick-golem")
+        host.map("MonGolem01")
         preview = "preview_MonGolem01" in self.refs
         if preview:
             host.screen("preview_MonGolem01")
-        else:
-            # Legacy fixtures only have packet evidence. A same-map 96
-            # can leave the default unchanged without a selection event.
-            try:
-                self.event(start, "native_tls_room_map_selected")
-            except TimeoutError:
-                if time.monotonic() >= self.deadline:
-                    raise
         check_golem_room(self.events()[start:], preview=preview)
 
     def golem_start(self, host, guest):

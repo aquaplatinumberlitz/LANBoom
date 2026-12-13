@@ -154,7 +154,7 @@ S1 thường: `GE-BUG-015` với `rc5-medals.json`, `LEVEL-EXPIRED` với
 Đọc `medals.json` và hai ảnh phòng: khi đang đeo, cả hai ô khớp B; hết hạn
 thì từng ô khớp chủ tài khoản. Xem [CP424](../evidence/checkpoints/records/CP424.json).
 
-**Hợp sức:** T2, fixture S1 thường `rc5-mode-base.json`, hai tài khoản trống
+**Quái Vật:** T2, fixture S1 thường `monster456.json`, hai tài khoản trống
 trang bị boom. Gom `--case BOMB-COLLIDE --case BOMB-HOLD --case GOLEM-MISS`.
 Trên MonWarsBBR, kiểm tranh ô (hai 118, một 159 mỗi máy, một 160 duy nhất)
 rồi tách ra và đặt lại. Kiểm riêng giữ Space khi đi trái rồi lên,
