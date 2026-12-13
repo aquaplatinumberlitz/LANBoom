@@ -94,8 +94,8 @@ GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, sco
 GE-BUG-006|P1|C|create map ready play result return_room leave|F2 per-player result, EXP and gold match settlement
 GE-BUG-007|P0|C|create map ready play result return_room leave|Compare visible, active and required monsters with map-specific roster and hits
 GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script
-AI-DUO|P0|C|create start result return_room leave|Forest24 two humans against two bots; both idle losses and both rewards|ai-duo
-AI-REPEAT|P0|C|create solo_start result return_room solo_start result return_room leave|AI opponent defeats idle player twice on Forest24; check both settlements and +30 each round|ai-repeat
+AI-DUO|P0|C|create start result return_room leave|Forest24 two humans against two bots; both idle losses and both rewards; final 30 gold and 07.5% digits|ai-duo
+AI-REPEAT|P0|C|create solo_start result return_room solo_start result return_room leave|AI opponent defeats idle player twice on Forest24; check both settlements and +30 each round; final 30 gold and 07.5% digits|ai-repeat
 AI-ROOM|P1|C|create leave|Hợp Sức: opposing slot row and Forest24 preview, not Golem; room only|ai-room
 GE-BUG-009|P1|C|create map ready play result return_room leave|AI Battle and Monster opponents use their own rules
 GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255
@@ -114,7 +114,7 @@ LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer 
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
 READY-EARLY|P0|C|join ready leave_ready|Guest Ready 95 after 585 but before setup; host sees Ready and both return to lobby|ready-early
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready and Start with unmoved cursors after previous round; check requests 95 and 104 and peer UI|repeat
-BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07|bot-replace
+BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07; final 30 gold and 07.5% digits|bot-replace
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
 BOMB-COLLIDE|P0|C|create map ready play result return_room leave|Same tile: one shared bomb, one cancellation, both replant and lose with two receipts|bomb-collide
 BOMB-HOLD|P0|C|create map ready play quit_match|Hold space while escaping the first blast then release and replant; compare 118/159 and lingering bombs on both views|bomb-hold

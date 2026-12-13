@@ -172,6 +172,25 @@ class Client:
         delta = ImageChops.difference((frame or self.frame()).crop(roi), reference)
         return sum(ImageStat.Stat(delta).mean) / 3 < limit
 
+    def award_digits(self, frame):
+        # Scores count up. A region mean can accept 28 as 30 or 06.3 as 07.5.
+        # Compare the yellow strokes themselves, not the surrounding dark pixels.
+        def strokes(image):
+            red, green, blue = image.convert("RGB").split()
+            yellow = ImageChops.subtract(ImageChops.darker(red, green), blue)
+            return yellow.point(lambda v: 255 if v > 110 else 0)
+
+        for key in ("bot_gold", "bot_xp"):
+            if key not in self.batch.refs:
+                raise FileNotFoundError(f"missing UI reference: {key}")
+            reference, roi, _ = self.batch.refs[key]
+            expected = strokes(reference)
+            if not expected.getbbox():
+                raise ValueError(f"blank award digits: {key}")
+            if ImageChops.difference(strokes(frame.crop(roi)), expected).getbbox():
+                return False
+        return True
+
     def compare(self, name):
         frame = self.frame()
         self.snap(name, frame)
