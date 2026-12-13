@@ -139,6 +139,7 @@ class Report:
                     "launcher",
                     "server",
                     "tray",
+                    "modal-hover",
                     "relaunch",
                     "account-relogin",
                     "heartbeat",
@@ -206,7 +207,10 @@ class Report:
                     table["maps"][name][recipe.split("-")[1]] = table["multiplayer"][recipe]
             if row["status"] != "PASS":
                 continue
-            if recipe and recipe not in {"tray", "invite"}:
+            if recipe == "modal-hover":
+                passed("lifecycle", recipe, row, ("display",))
+                table["lifecycle"][recipe]["scope"] = row["expect"]
+            elif recipe and recipe not in {"tray", "invite"}:
                 passed("lifecycle", "login", row)
             if recipe in {"backdrop", "backdrop-legacy", "decor-set", "decor-switch", "shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label", "rental"}:
                 layers = ("display",) if recipe in {"all-label", "rental", "dialogs", "shop-visual"} else ("display", "behavior")

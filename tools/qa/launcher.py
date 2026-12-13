@@ -348,6 +348,57 @@ class Desktop(Batch):
             time.sleep(0.5)
             self.anchor(self.s1, "server_online")
 
+    def modal_hover(self):
+        # Native Fluxbox fixture. The opaque panel is rgb(15, 33, 67);
+        # locate its top from the left padding, independent of form height.
+        samples = {}
+        for name, x, y, width in (
+            ("register", 74, 388, 480),
+            ("settings", 1395, 36, 540),
+            ("help", 369, 173, 820),
+        ):
+            self.anchor(self.ui, "play_ready")
+            if self.frame(self.ui).size != (1456, 819):
+                raise FileNotFoundError("need the 1456x819 VI launcher")
+            self.click(self.ui, x, y)
+            left = (1456 - width) // 2
+
+            def panel(left=left, width=width):
+                img = self.frame(self.ui)
+                pixels = img.load()
+                rows = [i for i in range(410) if pixels[left + 12, i] == (15, 33, 67)]
+                if len(rows) >= 60 and pixels[left + width - 12, rows[0] + 12] == (15, 33, 67):
+                    return img, rows[0] - 4
+
+            base, top = self.until(panel, name + " panel", 5)
+            right = left + width
+            button = (right - 78, top + 28, right - 29, top + 52)
+            # Exclude text fields (caret), sample the static header and the
+            # dimmed background across both rounded upper corners.
+            header = (left - 16, top - 12, right + 16, top + 62)
+            samples[name] = []
+            for inside in (True, False, True, False):
+                self.cmd("xdotool", "mousemove", "--window", self.ui,
+                         str(right - 50 if inside else left - 40), str(top + 39))
+                for i in range(5):
+                    time.sleep(0.06)
+                    img = self.frame(self.ui)
+                    diff = ImageChops.difference(img.crop(header), base.crop(header))
+                    diff.paste((0, 0, 0), (width - 80, 22, width + 16, 74))
+                    changed = sum(diff.convert("L").histogram()[12:])
+                    delta = ImageChops.difference(img.crop(button), base.crop(button))
+                    hover = round(sum(ImageStat.Stat(delta).mean) / 3, 2)
+                    samples[name].append([inside, changed, hover])
+                    if changed > 80 or i == 4:
+                        self.record(self.ui, img, name + ("-on" if inside else "-off"))
+                        save(self.dest / "hover.json", samples)
+                    if changed > 80:
+                        raise AssertionError(name + ": unexpected repaint outside Close")
+                if (inside and hover < 6) or (not inside and hover > 2):
+                    raise FileNotFoundError(name + ": hover transition not verified")
+            self.cmd("xdotool", "key", "Escape")
+        self.anchor(self.ui, "play_ready")
+
     def run(self, case, dest, seed):
         self.dest = dest
         if case.recipe in self.results:
@@ -359,6 +410,9 @@ class Desktop(Batch):
                 self.anchor(self.ui, "play_ready")
                 self.mark("O1", "S1 ready on first launch")
                 return "PASS", "S1 GUI ready, invite and active Play"
+            if case.recipe == "modal-hover":
+                self.modal_hover()
+                return "PASS", "VI modal headers stable over two Close hover cycles; sampled frames only"
             if case.recipe == "tray":
                 self.tray(self.s1, "lanboom-boomserver")
                 self.server_close(False)
