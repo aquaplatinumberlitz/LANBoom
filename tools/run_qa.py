@@ -64,6 +64,8 @@ def select(args):
         raise ValueError("unknown case for tier/lane: " + str(sorted(unknown)))
     if args.case:
         selected = {"CATALOG", *args.case}
+        if {"BOSS-GAUGE", "BOSS-CLOCK"}.intersection(selected):
+            selected.add("BOSS-GOLEM")
         if "GE-BUG-003" in selected:
             selected.update(("ZOMBIE-CLOCK", "ROLE-MARKER"))
         if {"ZOMBIE-CLOCK", "ROLE-MARKER"} & selected:
@@ -86,6 +88,8 @@ def static(case, dest, deadline):
             "kr-service",
             "-p",
             "kr-wire",
+            "-p",
+            "kr-tunnel",
             "--lib",
             "--",
             *RUST.values(),
@@ -189,6 +193,15 @@ def main():
                     reason = f"{len(catalog['maps'])} map geometries, {len(catalog['shop'])} stock rows"
                 elif case.lane == "data":
                     reason = static(case, dest, deadline)
+                elif case.recipe in {"boss-gauge", "boss-clock"}:
+                    from qa.golem import clock, gauge
+
+                    attempts = report.data["cases"]["BOSS-GOLEM"]["attempts"]
+                    if not attempts:
+                        raise FileNotFoundError("missing boss round")
+                    check = clock if case.recipe == "boss-clock" else gauge
+                    status, reason = check(run / attempts[-1]["evidence"], dest)
+                    returned = True
                 elif case.recipe in {"role-clock", "role-marker"}:
                     from qa.role_clock import replay
 

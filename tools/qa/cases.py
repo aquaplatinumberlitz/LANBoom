@@ -90,9 +90,13 @@ GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration o
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready and Start with unmoved cursors after previous round; check requests 95 and 104 and peer UI|repeat
 BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07|bot-replace
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
-BOMB-COLLIDE|P0|C|create map ready play quit_match|Same tile: one shared bomb, one cancellation and both players can replant|bomb-collide
-BOMB-HOLD|P0|C|create map ready play quit_match|Hold space at boss spawn then move and replant; compare 118/159 and lingering bombs on both views|bomb-hold
+BOMB-COLLIDE|P0|C|create map ready play result return_room leave|Same tile: one shared bomb, one cancellation, both replant and lose with two receipts|bomb-collide
+BOMB-HOLD|P0|C|create map ready play quit_match|Hold space while escaping the first blast then release and replant; compare 118/159 and lingering bombs on both views|bomb-hold
 GOLEM-SYNC|P0|C|create ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
+BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem
+BOSS-GAUGE|P1|C|create map ready play quit_match|Verify HP fill, orange at hit five and nine updates on both views of MonWarsBBR|boss-gauge
+BOSS-CLOCK|P1|C|create map ready play quit_match|Check both HUDs count down from 120s on current MonWarsBBR variant and reset to 120s on MonGolem01|boss-clock
+BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
 GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
 PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss
@@ -111,6 +115,8 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "BOSS-TIMEOUT": "coop_defeat_records_losses",
+    "PVP-DRAW": "all_dead_persists_only_draws",
     "ROLE-TIMEOUT": "timed_win_survives_history_reload",
     "ROLE-RESULT": "role_round_elimination_prefers_only_survivor",
     "GE-BUG-003": "role_contact_requires_local_human_and_live_carrier_once",
@@ -124,6 +130,7 @@ RUST = {
     "GEAR-RENT": "timed_items_extend_from_now",
     "GEAR-OWNER": "equip_requires_owned_active_item",
     "RC2-GUEST": "full_game_login_denial_keeps_stream_open",
+    "GOLEM-SYNC": "monster_bursts_share_the_budget_and_do_not_retry_a_blocked_peer",
     "GOLEM-MISS": "golem_objective_counts_each_required_enemy_once",
     "GE-BUG-008": "coop_boss_kill_130_emits_remove205",
     "PVE-BOSS": "boss_phase_and_bomb_thresholds_are_deterministic",

@@ -130,7 +130,7 @@ class Report:
                 for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-sync", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
+                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-sync", "boss-golem", "boss-timeout", "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
             },
             "lifecycle": {
                 k: cell()
@@ -155,9 +155,21 @@ class Report:
                     entry[layer] = "PASS"
 
         for row in self.data["cases"].values():
+            recipe = row["recipe"]
+            if recipe in {"boss-gauge", "boss-clock"}:
+                # Offline replay verifies a HUD, never login or a completed match.
+                entry = table["multiplayer"][recipe]
+                entry.update(display=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                continue
+            if recipe in ("golem-sync", "boss-golem", "boss-timeout"):
+                entry = table["multiplayer"][recipe]
+                entry.update(behavior=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
             if row["status"] != "PASS":
                 continue
-            recipe = row["recipe"]
             if recipe and recipe not in {"tray", "invite"}:
                 passed("lifecycle", "login", row)
             if recipe == "invite":
@@ -214,9 +226,8 @@ class Report:
             if row["recipe"] == "boom-equip":
                 passed("equipment", "boom", row)
                 table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
-            if recipe == "golem-sync":
-                passed("multiplayer", "golem-sync", row)
-                table["multiplayer"]["golem-sync"]["scope"] = row["expect"]
+            if recipe in ("golem-sync", "boss-golem", "boss-timeout"):
+                passed("multiplayer", recipe, row)
             if row["recipe"] == "golem-miss" and "MonGolem01" in table["maps"]:
                 passed("maps", "MonGolem01", row, ("behavior",))
                 table["maps"]["MonGolem01"]["scope"] = "solo: two missed bombs, quit to lobby only"

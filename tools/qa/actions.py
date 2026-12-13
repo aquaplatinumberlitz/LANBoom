@@ -59,8 +59,8 @@ class Client:
         )
         return tuple(int(geom[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
 
-    def frame(self):
-        x, y, w, h = self.box()
+    def frame(self, box=None):
+        x, y, w, h = box or self.box()
         return ImageGrab.grab((x, y, x + w, y + h), xdisplay=self.display).convert("RGB").resize((800, 600))
 
     def snap(self, label, frame=None):
@@ -383,27 +383,27 @@ class Client:
         self.xdo("key", "Return")
         return start
 
-    def wait_start(self, start, seconds, role):
-        if not role:
+    def wait_start(self, start, seconds, direct_clock):
+        if not direct_clock:
             self.batch.event(start, "native_tls_room_s2c", 196, seconds)
             return
 
-        # Original bundles use 196. A direct role launch uses 198 instead.
+        # Original bundles use 196. A direct role or boss launch uses 198 instead.
         def signal():
             return any(
                 row["event"] == "native_tls_room_s2c" and row["opcode"] in (196, 198)
                 for row in self.batch.events()[start:]
             )
 
-        wait(signal, self.until(seconds), "role round start")
+        wait(signal, self.until(seconds), "round start")
 
-    def start_match(self, guest=None, *, role=False):
+    def start_match(self, guest=None, *, direct_clock=False):
         self.screen("room")
         action = "start" if guest else "solo_start"
         start = self.batch.mark(self.name, action)
         self.hover(460, 487)
         self.click(608, 520)
-        self.wait_start(start, 24, role)
+        self.wait_start(start, 24, direct_clock)
         self.screen("match", 15)
         if guest:
             guest.screen("match")
@@ -548,21 +548,35 @@ class Client:
                 and who.visible(xp, frame)
             )
 
+        advanced = set()
+
         def final_values():
             frames = [who.frame() for who in (self, host)]
+            for who, first, current in zip((self, host), initial, frames):
+                if who.name not in advanced and ImageChops.difference(first, current).getbbox():
+                    advanced.add(who.name)
             if all(correct(who, frame) for who, frame in zip((self, host), frames)):
                 return frames
 
         frames = None
         try:
             if "award_A_win" in self.batch.refs:
-                frames = wait(final_values, self.until(7), "rendered reward totals")
+                try:
+                    frames = wait(final_values, self.until(7), "rendered reward totals")
+                except TimeoutError as error:
+                    still = sorted({self.name, host.name} - advanced)
+                    if still:
+                        raise TimeoutError(f"result image unchanged on {still}") from error
+                    raise
         finally:
             for who, frame in zip((self, host), initial):
                 who.snap("result", frame)
         if frames:
             for who, frame in zip((self, host), frames):
                 who.snap("awards", frame)
+        self.return_pair(host, start)
+
+    def return_pair(self, host, start):
         self.batch.event(start, "native_tls_room_return_refreshed", seconds=20)
         wait(
             lambda: (

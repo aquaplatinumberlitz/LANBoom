@@ -15,6 +15,9 @@ use std::{
 // minigolems have noInfluenceGameEnd; each of the other 18 has one HP.
 pub(crate) const GOLEM_COUNT: u16 = 22;
 pub(crate) const WARS_HP: u8 = 10;
+// KR 00967 F1AEA0: default HUD on both supported maps. FxMap playTime
+// alone does not select the conditional five-minute clock.
+pub(crate) const MONSTER_CLOCK_MS: u32 = 120_000;
 
 #[derive(Clone, Debug)]
 pub(crate) enum MonsterObjective {
@@ -531,12 +534,12 @@ impl Room {
         self.coop_victory = None;
     }
 
-    // The current client shows 02:00 from Play196 (queued 1s after arm)
-    // on both maps, even though MonWarsBBR's asset specifies 300s.
     pub(crate) fn monster_timeout(&self, now: std::time::Instant) -> bool {
+        // Initial play is queued one second after arm.
         self.monsters.is_some()
             && self.armed_at.is_some_and(|start| {
-                now.saturating_duration_since(start) >= std::time::Duration::from_secs(121)
+                now.saturating_duration_since(start)
+                    >= std::time::Duration::from_millis(u64::from(MONSTER_CLOCK_MS) + 1000)
             })
     }
 
@@ -568,8 +571,7 @@ impl Room {
         }
     }
 
-    /// Returns the remaining opt-in co-op boss HP for tests and diagnostics.
-    #[cfg(test)]
+    /// Remaining HP for a tracked co-op boss.
     pub(crate) fn f3_boss_hp(&self) -> Option<u8> {
         self.f3_boss_hp
     }
@@ -2043,6 +2045,9 @@ mod coop_single_team_start_tests {
         room.ack(guest, round).unwrap();
         room.monsters = Some(MonsterObjective::Golems { defeated: 0 });
         let now = Instant::now();
+        let start = room.armed_at.unwrap();
+        assert!(!room.monster_timeout(start + std::time::Duration::from_secs(120)));
+        assert!(room.monster_timeout(start + std::time::Duration::from_secs(121)));
         assert!(!room.monster_hit(22, now));
         for id in (5..22).rev() {
             assert!(room.monster_hit(id, now));

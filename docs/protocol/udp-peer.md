@@ -950,4 +950,28 @@ Tải/soak/PMTU/mọi loại UDP, packaging, session budget và operational reco
 probe/export/verifier giữ nguyên; nguyên nhân59 unknown, hai lượt sau không lặp không là đã sửa. Source phục vụ
 không đổi trong các phép bổ sung; code mới chỉ là tests, preset cấu hình và tài liệu vận hành.
 
+### MonGolem01: độ trễ khác với mất cập nhật
+
+KR 00967, cùng image như [F3](f3-basicmon-115e090-coords-and-mode-re.md).
+Ở `0x115D9B0`, bên giữ object gửi từng cập nhật UDP loại 3. Bên nhận đi qua
+`E66680 → 115CAD0 → 115D000`, kiểm khóa trận, tra ID, so số thứ tự rồi
+gọi method +156. Phân quyền 204 khác với truyền vị trí; không quy vị trí cho
+132 qua TLS. Đây là đường đọc tĩnh, không chứng minh máy nhận áp đủ từng gói.
+
+Trên S1, một lượt chuyển một gói mỗi hướng không theo kịp các đợt cập nhật.
+Router phục vụ mỗi hướng một lần rồi quay lại các hướng đã gửi được và còn
+dữ liệu, giữ trần tổng mỗi lượt. Hướng bị nghẽn phải đợi lượt sau.
+Gói full-game đổi hàng đợi mặc định mỗi hướng từ 32 lên 64; companion có
+64 chỗ giữa luồng nhận và socket game, không đổi giới hạn trước khi biết
+địa chỉ nhận. Đây là lựa chọn của LANBoom. Trong phép đo hai máy, đối chiếu
+bộ đếm server, companion chẩn đoán riêng và ảnh chuyển động. Ngay cả khi
+server chuyển đủ tới QUIC vẫn có thể thấy máy khách chậm hơn chủ phòng.
+
+CP431: ở hai lần chụp theo đợt ngắn, phần hình lệch giảm khi ghép ảnh
+khách muộn hơn khoảng 120–135 ms. Thử nhịp chuyển 20 ms hoặc chọn component
+map ở 121 cho Golem không giải quyết được; không giữ hai thay đổi đó.
+Với `qa1129-coop55` chụp song song, cả vào trực tiếp và qua boss vẫn
+lệch dù không ghi nhận từ chối hay hết hạn trong cửa sổ đo. Không dùng
+một cặp ảnh chụp tuần tự làm bằng chứng hết trễ.
+
 <!-- protocol-topic-content-end -->

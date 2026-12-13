@@ -16,11 +16,12 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 
 import release_bundle
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, wait
 from .catalog import digest
 from .model import (
+    advance,
     audit,
     browse_pairs,
     check_bomb_collision,
@@ -502,14 +503,106 @@ class Batch:
         host.map("MonWarsBBR")
         guest.join()
         guest.ready(host, coop=True)
-        host.start_match(guest)
+        host.start_match(guest, direct_clock=True)
+
+    def boss_timeout(self, host, guest):
+        from .role_clock import seconds
+
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        before = self.snapshot()
+        self.boss_start(host, guest)
+        start = self.mark(host.name, "boss-idle")
+        begin = time.monotonic()
+        pair = (host, guest)
+        readings = []
+        for delay in (0, 107):
+            wait(lambda target=begin + delay: time.monotonic() >= target, host.until(delay + 2), "clock sample")
+            for who in pair:
+                who.snap(f"idle{delay}")
+            readings.append([seconds(next(self.dest.glob(f"*-{who.name}-idle{delay}.png"))) for who in pair])
+        self.event(start, "native_tls_room_s2c", 175, 16)
+        elapsed = time.monotonic() - begin
+        save(self.dest / "timeout.json", {"hud": readings, "seconds_to_rank": elapsed})
+        self.boss_loss(host, guest, start, high, before, "timeout")
+        if any(None in pair for pair in readings):
+            raise FileNotFoundError("unreadable boss digits")
+        for first, last in zip(*readings):
+            if not (110 <= first <= 120 and abs(first - last - 107) <= 2 and abs(first - elapsed) <= 3):
+                raise AssertionError("boss clock and rank disagree")
+
+    def boss_loss(self, host, guest, start, high, before, reason):
+        pair = (host, guest)
+        rank = time.monotonic()
+        # PvE may use a different panel from PvP. Retain both views even
+        # when the reference is absent or the animation expires.
+        seen = set()
+        for i, delay in enumerate((0, 1, 2, 3, 4)):
+            target = rank + delay
+            if target > time.monotonic():
+                time.sleep(target - time.monotonic())
+            for who in pair:
+                frame = who.frame()
+                who.snap(f"settle{i}", frame)
+                if ("boss_lose" in self.refs and who.visible("boss_lose", frame)
+                        and who.visible("award_A_gold", frame) and who.visible("award_A_xp", frame)):
+                    seen.add(who.name)
+        for who in pair:
+            who.state = advance(who.state, "result")
+        guest.return_pair(host, start)
+        streams = {}
+        for row in self.events()[start:]:
+            if row["event"] == "native_tls_room_s2c" and row["opcode"] in (175, 180, 205, 600):
+                streams.setdefault(row["stream_id"], []).append(row["opcode"])
+        info = self.sql("SELECT id,state,reason FROM matches WHERE id>?", high)
+        rewards = self.sql(
+            "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE match_id>? AND kind='match_reward'",
+            high,
+        )
+        players = self.sql("SELECT player_id,outcome,exit_kind FROM match_players WHERE match_id>?", high)
+        save(self.dest / "settlement.json", {"match": info, "players": players, "ledger": rewards, "streams": streams})
+        guest.leave()
+        host.leave()
+        if list(streams.values()) != [[175, 180]] * 2:
+            raise AssertionError("expected one rank and room return on both seats without victory")
+        after = self.snapshot()
+        ids = self.cfg["players"]
+        wallets = [{p: (x, g) for p, x, g, _ in db["players"]} for db in (before, after)]
+        check_rewards(*wallets, rewards, ids)
+        if (len(info) != 1 or info[0][1:] != ("complete", reason)
+                or sorted(players) != sorted((p, "loss", "present") for p in ids)
+                or any((m, x, g) != (info[0][0], 30, 30) for m, _, x, g in rewards)):
+            raise AssertionError("expected boss defeat with two loss rewards")
+        if any(before[k] != after[k] for k in ("inventory", "equipped", "cash")):
+            raise AssertionError("boss defeat changed gear or cash")
+        if "boss_lose" not in self.refs:
+            raise FileNotFoundError("need a verified PvE loss title reference")
+        if len(seen) != 2:
+            raise AssertionError("both views must show LOSE, 30 gold and 7.5% at level 1")
 
     def bomb_hold(self, host, guest):
         self.boss_start(host, guest)
         start = self.mark(host.name, "hold-space")
-        host.hold("space", 10.5)
-        host.hold("Left", 0.65)
-        time.sleep(4)
+        # In StageClear, standing still through the first blast kills A.
+        # Keep Space down but move to the west wall, then dodge back after
+        # the second request. Do not confuse self-elimination with a stuck cell.
+        host.xdo("keydown", "space")
+        try:
+            self.event(start, "native_tls_room_request", 118, 3)
+            host.hold("Left", 1.15)
+
+            def repeated():
+                rows = self.events()[start:]
+                audit(rows)
+                if any(r.get("opcode") == 127 and r.get("subtype") in (17, 19) for r in rows):
+                    raise FileNotFoundError("host trapped during held placement")
+                return sum(r.get("opcode") == 118 for r in rows) >= 2
+
+            wait(repeated, host.until(7), "no repeated placement while moving")
+        finally:
+            host.xdo("keyup", "space")
+        host.hold("Right", 0.96)
+        host.hold("Down", 0.6)
+        time.sleep(2.4)
         stuck = []
         for who in (host, guest):
             who.screen("match")
@@ -528,11 +621,14 @@ class Batch:
         if stuck:
             raise AssertionError(f"{stuck}: persistent blue bomb after release")
         check_bomb_hold(events[start:retry], events[retry:])
-        time.sleep(4)
+        host.hold("Left", 1.15)
+        time.sleep(2.5)
         guest.quit_match()
         host.quit_match()
 
     def bomb_collision(self, host, guest):
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        before = self.snapshot()
         self.boss_start(host, guest)
         for who in (host, guest):
             who.hold("Left", 1.6)
@@ -554,39 +650,99 @@ class Batch:
             who.snap("replant")
         events = self.events()
         check_bomb_collision(events[start:retry], events[retry:])
-        time.sleep(4)
-        guest.quit_match()
-        host.quit_match()
+        # Both stay above the second placements. StageClear traps them,
+        # then automatically returns them to the room after the two deaths.
+        self.event(retry, "native_tls_room_s2c", 175, 24)
+        deaths = [r for r in self.events()[retry:] if r["event"] == "native_tls_room_request"
+                  and r["opcode"] == 127 and r.get("subtype") == 19]
+        if len(deaths) != 2:
+            raise AssertionError("expected both players eliminated after replant")
+        self.boss_loss(host, guest, start, high, before, "all_dead")
 
     def golem_sync(self, host, guest):
-        from .golem import compare
-
         start = host.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
             raise AssertionError("expected MonGolem01")
         guest.join()
         guest.ready(host, coop=True)
         start = self.mark(host.name, "golem-pair")
-        host.start_match(guest)
-        pairs = []
-        for i in range(6):
-            time.sleep(2)
-            a, b = host.frame(), guest.frame()
-            for who, frame in [(host, a), (guest, b)]:
-                who.snap(f"golem{i}", frame)
-                if not who.visible("match", frame):
-                    raise FileNotFoundError("match HUD missing during Golem sample")
-            pairs.append((a, b))
+        host.start_match(guest, direct_clock=True)
+        return self.golem_views(host, guest, start)
+
+    def boss_to_golem(self, host, guest):
+        self.boss_start(host, guest)
+        first = self.mark(host.name, "boss-attack")
+        for i in range(10):
+            start = self.mark(host.name, f"hit-{i+1}")
+            host.hold("space", 0.18)
+            # Retreat to the west wall before the explosion. Re-anchor on
+            # each hit so timing error cannot accumulate across ten throws.
+            host.hold("Left", 1.15)
+            self.event(start, "native_tls_room_request", 118)
+            hit = self.event(start, "native_tls_coop_hit", seconds=6)
+            if (hit["object"], hit["stage"]) != (0, 0):
+                raise AssertionError("unexpected hit target")
+            if i != 9:
+                time.sleep(1.35)
+                for who in (host, guest):
+                    frame = who.frame()
+                    who.snap(f"hp{i+1}", frame)
+                    if not who.visible("match", frame):
+                        raise FileNotFoundError("missing boss HUD")
+                host.hold("Right", 0.96)
+                time.sleep(0.18)
+        self.event(start, "native_tls_room_s2c", 198, 20)
+        self.event(start, "native_tls_room_s2c", 204)
+        events = self.events()[first:]
+        hits = [r for r in events if r["event"] == "native_tls_coop_hit"]
+        streams = {}
+        for row in events:
+            if row["event"] == "native_tls_room_s2c" and row["opcode"] in (205, 600, 198, 175):
+                streams.setdefault(row["stream_id"], []).append(row["opcode"])
+        if len(hits) != 10 or list(streams.values()) != [[205, 600, 198]] * 2:
+            raise AssertionError(f"expected boss removal then stage change on both clients: {streams}")
+        return self.golem_views(host, guest, start)
+
+    def golem_views(self, host, guest, start):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from .golem import compare
+
+        def capture(who, box):
+            before = time.monotonic()
+            frame = who.frame(box)
+            return frame, before, time.monotonic()
+
+        pairs, windows = [], []
+        with ThreadPoolExecutor(2) as pool:
+            for i in range(6):
+                time.sleep(2)
+                # Resolve both X11 geometries before either capture.
+                boxes = host.box(), guest.box()
+                a, b = pool.map(capture, (host, guest), boxes)
+                windows.append([round((t - a[1]) * 1000, 1) for t in (*a[1:], *b[1:])])
+                for who, frame in [(host, a[0]), (guest, b[0])]:
+                    who.snap(f"golem{i}", frame)
+                    if not who.visible("match", frame):
+                        raise FileNotFoundError("match HUD missing during Golem sample")
+                pairs.append((a[0], b[0]))
+        save(self.dest / "capture-ms.json", {"a_start_end_b_start_end": windows})
         events = self.events()[start:]
         guest.quit_match()
         host.quit_match()
-        compare(pairs, events, self.dest)
+        # Once both clients are safely back, an image mismatch alone does
+        # not require a fresh login. The caller still audits DB and logs.
+        try:
+            compare(pairs, events, self.dest)
+        except AssertionError as exc:
+            return "FAIL", str(exc)
+        return "PASS", "paired Golem motion, relay, lobby and DB"
 
     def golem_miss(self, who):
         start = who.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
             raise AssertionError("expected MonGolem01")
-        who.start_match()
+        who.start_match(direct_clock=True)
         marker = self.mark(who.name, "miss-pair")
         for direction in ("Up", "Down"):
             placement = self.mark(who.name, "place")
@@ -671,7 +827,7 @@ class Batch:
             guest.ready(host, stationary=repeat and i == 1)
             if maps:
                 marker = self.mark(host.name, "play until deadline" if timed else "role elimination")
-                host.start_match(guest, role=True)
+                host.start_match(guest, direct_clock=True)
                 op = {"Zombie04": 212, "Gumiho01": 357}[maps[i]]
                 self.event(marker, "native_tls_room_s2c", op)
                 carrier = host.carrier(maps[i])
@@ -696,7 +852,20 @@ class Batch:
             else:
                 winner = host.name
                 marker = guest.play(host, stationary=repeat and i == 1)
-            guest.result(host, marker, winner=winner, levels=levels)
+            try:
+                guest.result(host, marker, winner=winner, levels=levels)
+            finally:
+                # Retain the ledger even when one result panel stops animating.
+                rows = self.sql(
+                    "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries "
+                    "WHERE id>? AND kind='match_reward'",
+                    high,
+                )
+                after = balances()
+                save(
+                    self.dest / f"round-{i}.json",
+                    {"before": before, "levels": levels, "after": after, "ledger": rows},
+                )
             if contact:
                 streams = {}
                 for row in self.events()[marker:]:
@@ -704,11 +873,6 @@ class Batch:
                         streams.setdefault(row["stream_id"], []).append(row["opcode"])
                 if len(streams) != 2 or any(seq != [sync, sync, 175] for seq in streams.values()):
                     raise AssertionError(f"seed, final role and rank expected on both views: {streams}")
-            rows = self.sql(
-                "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE id>? AND kind='match_reward'",
-                high,
-            )
-            after = balances()
             if maps and rows:
                 history = self.sql(
                     """SELECT m.map_name,m.state,m.reason,m.ended_at-m.started_at,p.exit_kind
@@ -723,10 +887,6 @@ class Batch:
                     for name, state, end, seconds, exit_kind in history
                 ):
                     raise AssertionError("wrong role round cause, map, duration or player exit")
-            save(
-                self.dest / f"round-{i}.json",
-                {"before": before, "levels": levels, "after": after, "ledger": rows},
-            )
             check_rewards(before, after, rows, ids)
             awards = self.cfg["awards"]
             if winner == "A":
@@ -1046,7 +1206,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"role-contact", "golem-sync", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"role-contact", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1081,7 +1241,11 @@ class Batch:
             elif case.recipe == "bomb-collide":
                 self.bomb_collision(a, b)
             elif case.recipe == "golem-sync":
-                self.golem_sync(a, b)
+                verdict = self.golem_sync(a, b)
+            elif case.recipe == "boss-golem":
+                verdict = self.boss_to_golem(a, b)
+            elif case.recipe == "boss-timeout":
+                self.boss_timeout(a, b)
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
             elif case.recipe == "role-contact":
@@ -1166,13 +1330,13 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe == "delete" and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            writes = {"bomb-collide", "boss-timeout", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock:
+            if unlock or case.recipe in {"golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
@@ -1184,8 +1348,15 @@ class Batch:
             for who in self.clients.values():
                 if who.state != "login":
                     try:
-                        who.snap("interrupted")
+                        # A Wine dialog may be outside the game rectangle. Each
+                        # client owns a dedicated Xvfb display, never the desktop.
+                        if who.display:
+                            ImageGrab.grab(xdisplay=who.display).save(dest / f"{who.name}-display.png")
                     except (OSError, RuntimeError):
+                        pass
+                    try:
+                        who.snap("interrupted")
+                    except (OSError, RuntimeError, subprocess.TimeoutExpired):
                         pass
             raise
         finally:
