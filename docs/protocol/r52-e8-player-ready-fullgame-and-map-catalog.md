@@ -220,3 +220,18 @@ T2 qua kr-prelogin; ID lô trong [QA](../qa/STATUS.md).
   khiến server đóng luồng tại 95. Cùng lô, mở chọn map Hợp sức
   trước setup không có danh sách sau 3 giây. map193 kéo dài
   quan sát tới 8 giây vẫn không mở dù đã nhận MonGolem01.
+
+### CP447 · Ready khi vào phòng
+
+- CP446, `window186`: khách gửi 95 sau 585 trước khi ghi xong setup,
+  bị đóng luồng. Giữ ý định cuối trên đúng lượt vào phòng của khách
+  ở Idle, chỉ trong full-game sau khi kiểm hình dạng gói. Không sửa
+  trạng thái Ready cho tới khi ghi xong. Start nhanh không áp dụng
+  ý định chờ. Hủy, đổi map hoặc đổi đội không giữ Ready cũ.
+- Wine 10, KR 00967 VI, `qa1129-verify196`, gói thử `1e480cf8dcf4`:
+  585 → 95 → setup → 110 ở hai luồng. 080-B-ready và 083-B-empty1
+  ghi nhận trạng thái và ô trống sau khi rời. Hai máy về sảnh.
+  Cùng phiên: chọn đội sớm, đối soát hai trận và Ready/Start lặp
+  không di chuột. Không nới ngưỡng phát hiện thời điểm.
+- Bán Huy hiệu: [F4](f4-inventory-cosmetics.md), kịch bản và giới hạn
+  ở [runner](../qa/runner.md).
