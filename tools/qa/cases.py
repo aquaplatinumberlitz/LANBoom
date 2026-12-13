@@ -98,6 +98,10 @@ BOMB-COLLIDE|P0|C|create map ready play result return_room leave|Same tile: one 
 BOMB-HOLD|P0|C|create map ready play quit_match|Hold space while escaping the first blast then release and replant; compare 118/159 and lingering bombs on both views|bomb-hold
 GOLEM-WIN|P0|C|create ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
 BOSS-WIN|P0|C|create map ready play result return_room leave|MonWarsBBR to MonGolem01: defeat boss, clear all 18, verify both victories and payouts|boss-win
+PEN-ROSTER|P0|C|create map ready play quit_match|MonPen01: check initial map monster delegations and both HUDs only|roster-MonPen01
+SEAL-ROSTER|P0|C|create map ready play quit_match|MonSeal01: check initial map monster delegations and both HUDs only|roster-MonSeal01
+TURTLE-ROSTER|P0|C|create map ready play quit_match|MonTurtle01: check initial map monster delegations and both HUDs only|roster-MonTurtle01
+SNOW-ROSTER|P0|C|create map ready play quit_match|MonSnowBear07: check initial map monster delegations and both HUDs only|roster-MonSnowBear07
 GOLEM-LANE|P0|C|create ready play quit_match|Hit in the lower left lane of MonGolem01; count removals on both clients, quit to lobby|golem-lane
 GOLEM-SYNC|P0|C|create ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
 BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem

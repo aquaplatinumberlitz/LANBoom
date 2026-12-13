@@ -506,10 +506,12 @@ class Client:
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
-        if name == "MonWarsBBR":
+        coop_rows = {"MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
+                     "MonTurtle01": 255, "MonWarsBBR": 268}
+        if name in coop_rows:
             time.sleep(0.65)
             self.snap("coop-picker")
-            self.click(399, 268)
+            self.click(399, coop_rows[name])
             time.sleep(0.4)
             self.click(340, 517)
             if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:
