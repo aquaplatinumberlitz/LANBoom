@@ -19,6 +19,12 @@ def wait(predicate, deadline, label):
     raise TimeoutError(label)
 
 
+def award_xp(won, level, *, first=None):
+    """The local EXP percentage uses the recipient's level before the round."""
+    key = "award_B_xp" if won else "award_A_xp"
+    return (first or key) if level == 1 else f"{key}_lv{level}"
+
+
 def sale_name(source, dest):
     """Compare VI badge text after 'Bán' and 'Đã bán' in the same sale."""
     def frame(label):
@@ -678,7 +684,7 @@ class Client:
             ref = "B" if who.name == winner else "A"
             rows = "award" if host.name == winner else "reverse"
             level = levels[who.name]
-            xp = f"award_{ref}_xp" + ("" if level == 1 else f"_lv{level}")
+            xp = award_xp(who.name == winner, level)
             return (
                 who.visible("result", frame)
                 and all(who.visible(f"{rows}_{ref}_{field}", frame) for field in ("win", "loss"))
