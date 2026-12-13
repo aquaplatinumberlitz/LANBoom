@@ -406,8 +406,28 @@ class Batch:
         who.screen("bot_ready", 12)
         who.screen("bot_host")
         who.state = "room"
+        leave = self.mark(who.name, "bot-owner-leave")
         who.leave()
         after = balances()
+
+        def drained():
+            rows = self.events()[leave:]
+            audit(rows)
+            # The lobby UI can return before the bot session is retired.
+            ended = False
+            lobby = {}
+            for row in rows:
+                if row["event"] == "native_tls_owner_ended":
+                    if not row.get("ok"):
+                        raise AssertionError("bot owner teardown failed")
+                    ended = True
+                elif ended and row["event"] == "health_sample":
+                    lobby = (row.get("lobby") or {}) if row.get("healthy") else {}
+            if lobby.get("room_count") == 0 and lobby.get("online_players") == len(self.clients):
+                return lobby
+            return None
+
+        lobby = wait(drained, who.until(12), "bot owner and empty room registry")
         events = self.events()[start:]
         for opcode in (196, 175, 180):
             streams = {
@@ -421,6 +441,7 @@ class Batch:
             self.dest / "bot.json",
             {
                 "host": host,
+                "lobby": lobby,
                 "first": sorted(first),
                 "second": sorted(second),
                 "before": before,

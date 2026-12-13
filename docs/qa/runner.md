@@ -355,6 +355,10 @@ Sau hai thông báo, bỏ trigger và gọi lại. Xem `bot.json`: hai cặp Rea
 chỉ chung phiên chủ phòng. Đối chiếu ảnh kết quả, thay đổi EXP/vàng, 196,
 175 và 180 trên đúng hai phiên sau thay bot. Không mô phỏng khóa toàn DB,
 không coi đây là bằng chứng nguyên nhân duy nhất của #1133.
+Sau khi chủ rời, đợi tối đa 12 giây (hai nhịp 5 giây và biên) để thấy
+phiên bot đóng sạch, sau đó mẫu S1 khỏe với 0 phòng và đúng số client
+người còn mở. Kiểm cả lỗi luồng phát sinh sau khi đã hiện sảnh.
+Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 
 ## Bỏ cuộc, đổi chủ và Ready lần hai
 
