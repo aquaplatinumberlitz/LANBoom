@@ -252,8 +252,14 @@ class Batch:
                 cancel_file=str(folder / "cancel"),
             ),
         )
-        self.spawn([self.data / "bin/kr-prelogin", cfg])
-        wait(ready.exists, min(self.deadline, time.monotonic() + 16), "prelogin")
+        companion = self.spawn([self.data / "bin/kr-prelogin", cfg])
+        wait(lambda: ready.exists() or companion.poll() is not None,
+             min(self.deadline, time.monotonic() + 16), "prelogin")
+        if companion.poll() is not None:
+            trace = folder / "prelogin.log"
+            if trace.exists():
+                shutil.copyfile(trace, self.dest / f"{key}-startup-failed.log")
+            raise RuntimeError(f"prelogin exited before login: {companion.returncode}")
         self.spawn([sys.executable, "-c", BEAT, beat, str(os.getpid())])
         game = self.stage / key
         if not reopen:
@@ -275,6 +281,7 @@ class Batch:
         proc = self.spawn([wine / "wine", game / "CA.exe", "multiserveridx:0"], cwd=game, env=env)
         who = Client(self, key, display, proc)
         who.trace = folder / "prelogin.log"
+        who.companion = companion
         self.clients[key] = who
         start = self.mark(key, "boot")
         who.login(self.cfg["accounts"][key])
@@ -950,6 +957,51 @@ class Batch:
         host.leave()
         return all(value < 10 for value in diffs.values())
 
+    def remove_before_switch(self, who):
+        initial = self.snapshot()
+        player = self.cfg["players"][0]
+        slots = {217: ("kr-slot-t5-217", "kr-item-1600033"), 218: ("kr-slot-t6-218", "kr-item-1600040")}
+        if any((player, *row) not in initial["equipped"] for row in slots.values()):
+            raise FileNotFoundError("requires medal and +15 equipped")
+        for remove in ((218,), (217,), (218, 217)):
+            label = "-".join(map(str, remove))
+            who.profile()
+            who.bag()
+            who.click(641, 106)
+            for slot in slots:
+                who.screen(f"on{slot}")
+            for slot in remove:
+                who.equip((586 if slot == 218 else 522, 294), f"off{slot}", remove=True, clear_cursor=True)
+            who.step("info", "bag", (628, 70))
+            who.change_avatar()
+            start = self.mark(who.name, "remove-" + label)
+            who.close_profile()
+            self.event(start, "native_tls_live_fullgame_dispatched", 512)
+            closed = self.snapshot()
+            save(self.dest / f"closed-{label}.json", closed)
+            who.profile()
+            who.bag()
+            who.click(641, 106)
+            time.sleep(0.5)
+            who.snap(f"reopened-{label}")
+            expected = dict(initial, equipped=[
+                row for row in initial["equipped"] if row not in {(player, *slots[k]) for k in remove}
+            ])
+            if closed != expected or self.snapshot() != expected:
+                raise AssertionError("wrong gear after removing " + label + " before switch")
+            for slot in slots:
+                who.screen(("off" if slot in remove else "on") + str(slot))
+            for slot in remove:
+                dx, dy = who.bag_item(f"stored{slot}")
+                who.equip((475 + dx, 410 + dy), f"on{slot}")
+            start = self.mark(who.name, "restore-" + label)
+            who.close_bag()
+            self.event(start, "native_tls_live_fullgame_dispatched", 512)
+            restored = self.snapshot()
+            save(self.dest / f"restored-{label}.json", restored)
+            if restored != initial:
+                raise AssertionError("restore failed for " + label)
+
     def unlock(self, who, recipe):
         matched = True
         if recipe in {"choices", "all-label"}:
@@ -990,19 +1042,15 @@ class Batch:
                     save(self.dest / "choices.json", results)
             who.click(454, 545)
             who.close_profile()
+        elif recipe == "profile-remove":
+            self.remove_before_switch(who)
         elif recipe == "profile-switch":
             slot = (self.cfg["players"][0], "kr-slot-t6-218", "kr-item-1600040")
             initial = self.snapshot()
             if slot in initial["equipped"] or (slot[0], slot[2], 1, None) not in initial["inventory"]:
                 raise FileNotFoundError("requires +15 in the bag")
             who.profile()
-            who.click(305, 106)
-            who.screen("picker")
-            who.click(491, 303)
-            who.hover(351, 545)
-            who.screen("choice8")
-            who.screen("tick8")
-            who.click(351, 545)
+            who.change_avatar()
             who.bag()
             who.click(641, 106)
             who.screen("stored218")
@@ -1449,7 +1497,7 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
-            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch"}
+            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch", "profile-remove"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
@@ -1549,6 +1597,12 @@ class Batch:
                 audit(self.events()[offset:])
                 logout = len(self.events())
                 a.logout()
+                # Like the launcher, release the previous companion's listeners
+                # before starting a new one in the same network namespace.
+                a.trace.with_name("cancel").touch()
+                a.companion.wait(timeout=3)
+                if a.trace.exists():
+                    shutil.copyfile(a.trace, dest / "logout.log")
                 # Closing the only client intentionally ends its TLS stream.
                 closing_events = self.events()[logout:]
                 audit([e for e in closing_events if e.get("guard") != "native_stream_eof"])

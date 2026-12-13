@@ -700,6 +700,28 @@ impl ProfileExit {
     }
 }
 
+// Only this full, non-empty group was observed for the MyPage decoration
+// strip. Partial or unfamiliar reports must not authorize a removal.
+fn profile_items_770(body: &[u8]) -> Option<Vec<u32>> {
+    let (header, entries) = body.split_at_checked(6)?;
+    let count = usize::from(header[5] ^ 0x5a);
+    if header[..5] != [0, 1, 0, 1, 0].map(|b| b ^ 0x5a)
+        || !(1..=16).contains(&count)
+        || entries.len() != 4 * count
+    {
+        return None;
+    }
+    entries
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|v| {
+            let id = kr_wire::read_uint(v, kr_wire::Width::U32).ok()? as u32;
+            (id != 0).then_some(id)
+        })
+        .collect()
+}
+
 async fn stream(
     mut send: quinn::SendStream,
     mut recv: quinn::RecvStream,
@@ -932,6 +954,7 @@ async fn stream(
     let mut f4_shop_exit_pending_return = false;
     let mut room_character_change = false;
     let mut profile_exit = ProfileExit::default();
+    let mut profile_items = None;
     let mut awaiting_preview_reset = false;
     let mut session_map_bookmarks: Vec<String> = Vec::new();
     let mut stage_exit_103_sent = false;
@@ -1048,6 +1071,11 @@ async fn stream(
             let opcode = input.opcode;
             // In-room character selection (92) can bracket a transient 512
             // removal. Keep dispatching it, but do not erase MyPage gear.
+            if opcode == 771 {
+                profile_items = None;
+            } else if opcode == 770 && matches!(profile_exit, ProfileExit::Equipment) {
+                profile_items = profile_items_770(input.body());
+            }
             let profile_refresh = profile_exit.observe(opcode);
             let mode = if opcode == 512 {
                 input.body().get(..1).and_then(|b| kr_wire::read_uint(b, kr_wire::Width::U8).ok())
@@ -1405,7 +1433,7 @@ async fn stream(
                                     owner_player_id,
                                     &resources,
                                     body512,
-                                    profile_switch,
+                                    profile_switch.then_some(profile_items.as_deref().unwrap_or_default()),
                                 )
                                 .await
                         {
@@ -4431,14 +4459,14 @@ pub(super) async fn persist_f4_equip_512_for_player(
     resources: &Resources,
     body: &[u8],
 ) -> Option<(u32, u32, u8, u8, bool)> {
-    persist_f4_changes(player_id, resources, body, false).await
+    persist_f4_changes(player_id, resources, body, None).await
 }
 
 async fn persist_f4_changes(
     player_id: i64,
     resources: &Resources,
     body: &[u8],
-    profile_switch: bool,
+    profile_switch: Option<&[u32]>,
 ) -> Option<(u32, u32, u8, u8, bool)> {
     if body.len() < 4 {
         return None;
@@ -4455,6 +4483,20 @@ async fn persist_f4_changes(
     {
         return None;
     }
+    // Require a shared, known cosmetic in both reports of the same close.
+    // A stale/unrelated list is not evidence of an intentional removal.
+    let correlated = profile_switch.is_some_and(|retained| {
+        body[4..4 + change_count * 6]
+            .as_chunks::<6>()
+            .0
+            .iter()
+            .any(|change| {
+                kr_wire::read_uint(&change[2..], kr_wire::Width::U32).is_ok_and(|id| {
+                    let id = id as u32;
+                    cat.uses_cosmetic_subslot(id) && retained.contains(&id)
+                })
+            })
+    });
     let mut last_result: Option<(u32, u32, u8, u8, bool)> = None;
     for i in 0..change_count {
         let off = 4 + i * 6;
@@ -4466,8 +4508,22 @@ async fn persist_f4_changes(
                 .ok()?;
         // Switching avatars clears gear in the preview. Ignore those removals
         // and temporary rights but keep explicit equips from the same visit.
-        if profile_switch && (sub_slot >= 255 || !cat.uses_cosmetic_subslot(sys_item_id)) {
-            continue;
+        if let Some(retained) = profile_switch {
+            if !cat.uses_cosmetic_subslot(sys_item_id) {
+                continue;
+            }
+            if sub_slot >= 255 {
+                // 512 alone cannot distinguish the preview reset from a
+                // deliberate removal made before opening the character picker.
+                let decoration = cat
+                    .sys_items_by_id
+                    .get(&sys_item_id)
+                    .is_some_and(|r| matches!(r.item_type, 5 | 6));
+                if sub_slot != 255 || !decoration || !correlated || retained.contains(&sys_item_id)
+                {
+                    continue;
+                }
+            }
         }
         // The closing 512 reports a generic bomb sub-slot (249), not the DIYBomb index.
         if cat.is_bomb(sys_item_id)
@@ -4552,7 +4608,7 @@ async fn persist_f4_changes(
                     chosen_key = sys_item_id;
                 }
             }
-            if !persisted && !profile_switch && resources.is_unlock_all() {
+            if !persisted && profile_switch.is_none() && resources.is_unlock_all() {
                 let idem = format!("unlock512-p{player_id}-k{chosen_key}");
                 let _ = service
                     .purchase_native_lucci_cart(

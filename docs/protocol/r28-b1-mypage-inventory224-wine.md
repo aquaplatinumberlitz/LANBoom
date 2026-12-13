@@ -60,3 +60,19 @@ sảnh. Vẫn chuyển gói cho xử lý gameplay. Sau khi mở lại, tháo th�
 vẫn lưu, 217 còn nguyên. Thứ tự ngược (tháo trước, đổi sau) trên bản
 chẩn đoán vẫn gắn lại 218, cần phân biệt với tháo tạm. Chưa xác minh lưu
 lựa chọn nhân vật sang phòng hoặc mọi loại trang bị.
+
+**CP435, tháo trước khi đổi.** Ở chuỗi đóng trên, gói 512 vẫn liệt kê
+tháo cả khi chỉ đổi nhân vật. Cùng thao tác đổi, 770 trước 79 giữ các mã
+12, 16, 150360, 99, 150361 khi không tháo; mất 99 khi tháo +15, mất 16
+khi tháo huy hiệu, mất cả hai khi tháo cả hai. Chỉ ghi tháo loại 5/6
+nếu 512 báo ô 255, mã vắng trong 770 và hai danh sách có chung ít nhất
+một mã trang bị nhận diện được. Chỉ nhận đúng một nhóm 0, một ô 0,
+1–16 mã với chiều dài khớp. Gói thiếu, rỗng hoặc khác cấu trúc không
+cho phép suy ra tháo. Chưa khẳng định trường hợp tháo sạch mọi ô.
+
+Đo riêng GE-BUG-016, S1 thử `3cd51b8bd8b9`: giữ +15 và Kèn, mở
+phòng mới sau mỗi lần đeo → tháo → đeo 217 ở cấp 585. Kho vẫn 7 món;
+chỉ ô 217 đổi. Cả hai máy cho cùng ảnh 16×14 ở (107,161) trong 4
+khung cuối mỗi lượt. 1600033 là `Item/LevelIcon000` loại 5. Không
+suy từ `slot_decos=0` rằng thiếu mọi hiệu ứng: loại này dùng trường
+`key` riêng. Chưa xác minh hiệu ứng mong đợi, không chấm PASS.
