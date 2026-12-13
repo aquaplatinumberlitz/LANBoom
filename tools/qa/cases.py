@@ -171,6 +171,7 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "GE-BUG-012": "localized_stock_preserves_kr_cosmetic_layers_across_aliases",
     "SNOW-DEFEAT": "f3_direct_monster_clock_reaches_both_seats",
     "BOSS-TIMEOUT": "coop_defeat_records_losses",
     "PVP-DRAW": "all_dead_persists_only_draws",

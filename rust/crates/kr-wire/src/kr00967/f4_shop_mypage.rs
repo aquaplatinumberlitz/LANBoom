@@ -1955,6 +1955,24 @@ pub fn bag_page_increment(sys_id: u32) -> u16 {
     }
 }
 
+// KR 00967 fxstock: outfit names ending in 의상, 드레스, 패딩, 예복 or 연미복
+// outside avatar tabs 2/4..7, plus 사또복. IDs survive localization and
+// hidden aliases. This identifies the layer only, not the exact artwork.
+fn event_outfit(item_id: u32) -> bool {
+    const OUTFITS: &[u32] = &[
+        31042, 35102, 35537, 35575, 35580, 35592, 35779, 35902, 36007, 36014, 36056, 36059, 36066,
+        36164, 36263, 36369, 150026, 150029, 150791, 150794, 150862, 150864, 150927, 151050,
+        151087, 151091, 151162, 151166, 151293, 151298, 151458, 151462, 151523, 151549, 151719,
+        151759, 151765, 151832, 151870, 151954, 151958, 152061, 152116, 152120, 152167, 152172,
+        152188, 152201, 152214, 152233, 152289, 152299, 152315, 152322, 152339, 152376, 152435,
+        152449, 152494, 152540, 152549, 152586, 152608, 152611, 152692, 152697, 152713, 152717,
+        152851, 152863, 152899, 152907, 152964, 153004, 153008, 153028, 153029, 153068, 153072,
+        153082, 153160, 153167, 153186, 153318, 153322, 153399, 153403, 153431, 153486, 153489,
+        153518, 153556, 153567, 153595, 153597, 153619, 153677, 700003, 700009,
+    ];
+    OUTFITS.binary_search(&item_id).is_ok()
+}
+
 fn avatar_set_fields(item_id: u32) -> Option<(u32, u32, u32)> {
     // (hat, outfit, expression, character, hat index, outfit index, face index).
     // Some sets do not include a face. Indices are independent per layer.
@@ -1980,6 +1998,18 @@ fn avatar_set_fields(item_id: u32) -> Option<(u32, u32, u32)> {
     }
     // Captain sunglasses live in the eyewear layer, despite the Shop face tab.
     (item_id == 150362).then_some((123, 5, 3003))
+}
+
+/// A numbered stock icon takes precedence over a generic alias. Above the
+/// legacy range, only 295 and 310 have verified stock, Icon and BombDeco rows.
+pub fn stock_bomb_index(icon: &[u8]) -> Option<u32> {
+    let digits = icon
+        .strip_prefix(b"Item/Bomb")
+        .or_else(|| icon.strip_prefix(b"Icon/Bomb"))?;
+    if !digits.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    parse_trailing_digits(digits).filter(|&n| matches!(n, 1..=200 | 295 | 310))
 }
 
 fn infer_sysitem_fields(
@@ -2029,15 +2059,11 @@ fn infer_sysitem_fields(
         // Bomb skins (`cat = 14`): `sub_1168A90(field_80)` formats `"Icon/Bomb%03dIcon"`.
         // `CharTE` has contiguous `Bomb001icon..Bomb060icon` (zero gaps).
         14 => {
-            let bomb_idx = icon
-                .strip_prefix(b"Item/Bomb")
-                .or_else(|| icon.strip_prefix(b"Icon/Bomb"))
-                .and_then(parse_trailing_digits)
-                .filter(|&n| (1..=200).contains(&n))
+            let bomb_idx = stock_bomb_index(icon)
                 .or_else(|| {
                     (20_001..=20_060)
                         .contains(&item_id)
-                        .then_some(item_id - 20_000)
+                        .then(|| item_id - 20_000)
                 })
                 .unwrap_or_else(|| 1 + (item_id % 60));
             (0, 0, bomb_idx)
@@ -2057,6 +2083,7 @@ fn infer_sysitem_fields(
                 [2, 5] => 10,
                 [2, 6] => 1,
                 [2, 7] => 5,
+                _ if event_outfit(item_id) => 10,
                 _ => infer_avatar_slot_kind(name),
             };
             // 0xB34030 resolves the character through Attr/BomberAttr before
@@ -2092,7 +2119,19 @@ fn infer_sysitem_fields(
             {
                 return (0, u32::from(letter - b'A'), num);
             }
-            let letter_idx = if item_id.is_multiple_of(2) { 6 } else { 4 };
+            // Explicit art above wins. Tab 2/9 mixes trails and other effects;
+            // 2/7 also contains vehicles. Do not infer either layer by tab alone.
+            if matches!(icon, b"Item/MotionBlur" | b"Icon/MotionBlur") {
+                // I0001 has no icon. Keep the placeholder in the verified I range.
+                return (0, 8, 2 + item_id % 5);
+            }
+            // KR 날개 rows in 2/7, including their generic 255/0 aliases.
+            let letter_idx = match item_id {
+                702 | 703 | 35077 | 35096 | 35397 | 35819 | 35910 | 36032 | 150325 | 150585
+                | 150810 => 4,
+                _ if item_id.is_multiple_of(2) => 6,
+                _ => 4,
+            };
             (0, letter_idx, 1 + (item_id % 6))
         }
         // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"` (`Emotion_H000..079`).
