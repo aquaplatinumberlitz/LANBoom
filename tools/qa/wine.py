@@ -922,10 +922,21 @@ class Batch:
             return check_stars(areas)
         return "PASS", f"{name}: {count} delegations per seat; both HUDs, not an AI or victory check"
 
-    def golem_start(self, host, guest):
+    def golem_room(self, host):
         start = host.create(coop=True)
-        if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
-            raise AssertionError("expected MonGolem01")
+        if "preview_MonGolem01" not in self.refs:
+            # Older fixtures depend on a real 96 map change.
+            if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
+                raise AssertionError("expected MonGolem01")
+            return
+        # A new room can already be on the default map without changing it.
+        host.screen("preview_MonGolem01")
+        if any(e["event"] == "native_tls_room_map_selected" and e["map_name"] != "MonGolem01"
+               for e in self.events()[start:]):
+            raise AssertionError("unexpected map change before Golem")
+
+    def golem_start(self, host, guest):
+        self.golem_room(host)
         guest.join()
         guest.ready(host, coop=True)
         start = self.mark(host.name, "golem-pair")
@@ -1044,9 +1055,7 @@ class Batch:
         return "PASS", "paired Golem motion, relay, lobby and DB"
 
     def golem_miss(self, who, *, hold=False):
-        start = who.create(coop=True)
-        if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
-            raise AssertionError("expected MonGolem01")
+        self.golem_room(who)
         who.start_match(direct_clock=True)
         if hold:
             start = self.mark(who.name, "hold-space")
@@ -1896,9 +1905,9 @@ class Batch:
                 a.leave()
                 b.screen("empty1")
                 b.leave()
-            elif case.recipe == "map-early":
+            elif case.recipe in {"map-early", "map-first"}:
                 start = a.create(early=True, coop=True)
-                a.map("MonPen01", early_from=start, preview=True)
+                a.map("MonPen01", early_from=start, preview=True, require_early=case.recipe == "map-early")
                 a.map("MonSeal01", preview=True)
                 a.leave()
             elif case.recipe == "map":

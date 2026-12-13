@@ -366,12 +366,20 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
 
 ## Thời điểm thao tác phòng và tên Pet
 
-- S1 thường, `qa1129-window186.json`. MAP-EARLY phải mở danh sách ngay
+- S1 thường, `qa1129-window210.json`. MAP-FIRST bấm một lần khi phòng
+  Hợp sức hiện, không đợi mốc ghi xong. MAP-EARLY phải mở danh sách ngay
   sau 585, thả chuột trước mốc ghi xong setup. Không tự bấm lại nếu lần
   đầu không mở. Sau setup chọn MonPen01 rồi MonSeal01, so sự kiện chỉ
   sau mỗi Xác nhận (bỏ tự chọn MonGolem01), ảnh nhỏ phải đổi theo.
   Mẫu VI từ `qa1129-full164`, danh sách Seal 039-A và ảnh nhỏ Pen 016-A,
   Seal 044-A, ROI (341,209,464,275) và (490,350,635,474), ngưỡng 10.
+  Lần mở thứ hai có vạch chọn ở Pen. Dùng cùng ảnh 039-A với ROI
+  (341,222,464,275) cho `coop_list_after_pen`, giữ ngưỡng 10. Nếu phòng
+  gửi xong trước khi bấm, MAP-EARLY là BLOCKED dù MAP-FIRST đạt.
+- Golem mặc định: `qa1129-win212.json` thêm `preview_MonGolem01` từ
+  `qa1129-full164/GOLEM-DEFEAT/1/285-A-room.png`, ROI ảnh nhỏ và ngưỡng
+  như trên. Không cần thao tác đổi map nếu đã đúng; vẫn kiểm mọi
+  sự kiện chọn map trong lúc tạo. Fixture cũ cần sự kiện chọn Golem.
 - READY-EARLY dùng phòng thường và hai máy. Khách vào, bấm Ready khi
   thấy phòng và 585, đòi 95 trước setup, phía chủ thấy sẵn sàng, khách
   rời, ô trống, chủ rời. Lỡ cửa sổ không được tính đạt.

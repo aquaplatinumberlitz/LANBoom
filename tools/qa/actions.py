@@ -531,15 +531,15 @@ class Client:
         self.batch.event(start, "native_tls_room_request", 97)
         self.screen("blue")
 
-    def map(self, name="Forest12", *, early_from=None, preview=False):
+    def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True):
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
         if early_from is not None:
             # Require the first click to finish before the setup marker.
             end = self.batch.mark(self.name, "picker-clicked")
-            if any(e["event"] == "native_tls_room_setup_written"
-                   for e in self.batch.events()[early_from:end]):
+            if require_early and any(e["event"] == "native_tls_room_setup_written"
+                                     for e in self.batch.events()[early_from:end]):
                 raise FileNotFoundError("missed early picker window")
         coop_rows = {"MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
                      "MonTurtle01": 255, "MonWarsBBR": 268}
@@ -565,7 +565,9 @@ class Client:
                 picker = wait(opened, self.until(5), "co-op map list")
             self.snap("coop-picker", picker)
             if preview:
-                self.screen("coop_list")
+                # Pen is highlighted on the second open. Check the stable
+                # rows from Seal down, then verify the selected preview.
+                self.screen("coop_list" if early_from is not None else "coop_list_after_pen")
                 if early_from is not None:
                     self.batch.event(early_from, "native_tls_room_setup_written")
             self.click(399, coop_rows[name])
