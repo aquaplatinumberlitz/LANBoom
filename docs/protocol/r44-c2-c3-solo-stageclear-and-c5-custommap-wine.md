@@ -410,3 +410,31 @@ qa1123-gift404 qa1127-roles407 qa1129-xp409 qa1123-dialog408 qa1129-launch411 qa
   024 biến mất, nhận 127/17 và 19 nhưng không có 175/180 trước khi rời.
   Các lượt này không tính điểm, chưa xác nhận bot tự chơi, không đưa
   cấu hình chẩn đoán lên bản chính.
+
+## CP458
+
+Wine VI, KR 00967. S1 e89a945772a8 (fff1405c, #1218) và LANBoom
+700793f0bc10. Lượt qa1129-*; xem [hướng dẫn](../qa/runner.md).
+
+* Đối chứng riêng bot468: 20 mẫu ô 4 cùng (280,519), bot475 có di chuyển
+  sau sửa tính điểm #1217. bot479, bot481 thua hai lần, mỗi lượt +30/+30.
+  ai485 rời sớm khi bot vào dẫn đến đóng luồng 82; ai486 client không cho
+  bắt đầu 2v1. ai491 cả hai thấy cùng vụ nổ và hai bot thắng. ai492 đóng
+  luồng bình thường dù bot không vào được phòng đã dẹp. ai494 chọn Tutorial
+  làm khóa hai nút, ai497 trả lại bản đồ hiện tại. Hai dòng lạc vẫn hiển thị.
+* Gói chính ai502: MONSTER-FIRST, MAP-FIRST, AI-ROOM đạt. Chỉ bốn
+  lựa chọn hợp lệ đổi map. ai504 MAP-EARLY không bắt kịp cửa sổ. Không
+  tính AI-DUO và AI-REPEAT của ai502: ảnh 082-A còn ở 28 vàng và 06.3%,
+  083-B ở 30 và 07.0%, ảnh 106/111 cũng chưa đúng 07.5%. So nét chữ số
+  loại cả bốn ảnh, khớp mẫu xong ai501. ai503 lỗi runner so một số dư
+  với danh sách, không phải lỗi giao dịch.
+* ai506 đấu đơn hai lượt đạt, ai507 thay bot đạt. ai506 máy B chưa
+  tới sảnh trong thời hạn, ai509 chạy lại riêng 2v2 đạt nên FLAKY.
+  Mỗi ván thua trên Forest24 có 196/159/175/180 đủ các bên, mỗi người
+  +30 EXP và +30 vàng trong DB. Không suy ra thắng, thưởng chuẩn KR,
+  2P cùng máy, mode 33, bot tắt hoặc đủ mọi mức khó.
+* ai505 dò riêng ba map trong một phiên: Desert05, Patrit14 mỗi trận
+  chỉ một yêu cầu đặt boom sau khi người chơi bấm. Tomb22 chín yêu cầu.
+  Cả ba có kết quả và về phòng nhưng người chơi tự đặt, không suy PASS.
+  Bộ Rust 169 đạt với hai luồng, đã thấy hai lần Ready quá hạn khi chạy
+  bốn luồng. Chưa có bằng chứng kết luận do tải.

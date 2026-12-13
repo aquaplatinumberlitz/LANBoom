@@ -1,41 +1,44 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · [CP457](../evidence/checkpoints/records/CP457.json).
-Đã sửa lần bấm mở map đầu tiên ở Quái Vật. Hợp Sức còn vào nhầm Golem.
+**Chưa đạt.** KR 00967 VI · Wine 10 · [CP458](../evidence/checkpoints/records/CP458.json).
+Hợp Sức đã vào trận AI. Còn bot đứng nơi hẹp và một lần máy B trễ đăng nhập.
 
 <!-- counts -->
 
-S1 `28268e63b0fc` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
+S1 `e89a945772a8` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 54 | 49 | 7 | 7 | 0 | 0 | 3 | 44 |
-| P1 | 64 | 38 | 6 | 5 | 1 | 0 | 0 | 58 |
+| P0 | 56 | 51 | 3 | 2 | 0 | 1 | 0 | 53 |
+| P1 | 64 | 38 | 3 | 3 | 0 | 0 | 1 | 60 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 125 | 92 | 13 | 12 | 1 | 0 | 3 | 109 |
+| Tổng | 127 | 94 | 6 | 5 | 0 | 1 | 1 | 120 |
 
-Lô: `qa1129-first440`, `qa1129-gate446`, `qa1129-mons451`, `qa1129-dungeon456:BOSS-WIN`, `qa1129-dungeon456:GOLEM-DEFEAT`, `qa1129-tab459`.
+Lô: `qa1129-ai502:MONSTER-FIRST`, `qa1129-ai502:MAP-FIRST`, `qa1129-ai502:AI-ROOM`, `qa1129-ai504`, `qa1129-ai506`, `qa1129-ai507`, `qa1129-ai509`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
-Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-S1 `qa1129-picker439` (`fix/monster-picker-1129`, 3e611833, đã gộp #1212).
-[Ảnh, đối chứng và giới hạn](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md#cp457).
+S1 `qa1129-ai500` (fix/ai-battle-1129, fff1405c, #1218 → 749c205a).
+[Đối chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md#cp458).
+Tự động = kịch bản client. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 | Nhóm | Trên gói này | Còn thiếu |
 |---|---|---|
-| Gameplay, map | Dữ liệu 373 map. Ba đường chọn map đạt. Thắng Golem trực tiếp và sau boss, thua Golem, solo đặt hụt. | Hợp Sức ra Golem (AI-ROOM FAIL), đợt sau, các mode/map còn lại. |
-| Multiplayer | Boss 10 đòn, hai đồng hồ, +100 EXP và vàng mỗi máy. Pen/Turtle trúng; SnowBear khởi tạo. | BLOCKED: Seal chết người, Golem lệch trung vị 9,54% và 9,77% sau boss. Rớt chủ, reconnect. |
-| Shop, đồ | Dữ liệu 8.165 dòng, chưa chấm giao dịch trên gói này. | Giá, hình, thuê, mở túi, GE016 máy khác. |
-| Lifecycle | Đăng nhập, thoát trận và quay lại phòng/sảnh trong các ca trên. | Launcher, hai lỗi 10 cũ, resize, EN/KO, restart. |
+| Gameplay, map | Dữ liệu 373 map. Quái Vật chọn Pen/Seal; Hợp Sức chọn 4 map AI. Forest24 thua 2 trận đơn, về phòng và +30 EXP/+30 vàng từng lượt. | Thắng, map khác. Desert05, Patrit14 bot đứng yên. Tomb22 có đặt boom. MAP-EARLY trễ cửa sổ. |
+| Multiplayer | Forest07 thay bot đạt. Forest24 2v2 cùng kết quả và thưởng, FLAKY vì máy B trễ đăng nhập ở lượt trước. | Chuyển chủ, reconnect, Seal và lệch Golem. |
+| Shop, đồ | 8.165 dòng dữ liệu. | Giao dịch, giá, hình, thuê, mở túi, GE016 máy khác. |
+| Lifecycle | Đăng nhập, về phòng/sảnh, thoát nhanh Hợp Sức. | Launcher, hai lỗi 10 cũ, resize, EN/KO, restart. |
 
-**Sổ lỗi từ CP413:** 60 phát hiện, 49 sửa và kiểm lại, 11 mở.
-Còn GE009, rớt chủ (#1133), mở lại sau xóa, Back, giờ theo biến thể,
-lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie và đợt quái sau.
-GE016: chưa thấy thay đổi đảo ngược ở máy khác; chưa kết luận cho cả nhóm.
+**Sổ lỗi game từ CP413:** 62 phát hiện, 51 sửa và kiểm lại, 11 mở.
+Đã đóng GE009 sai mode và bot đứng sân trống. Mở: bot nơi hẹp, rớt chủ,
+mở lại sau xóa, Back, giờ theo biến thể, lệch quái, giữ Space, menu tháo,
+chữ Hàn Hồ ly, đứng ở kết quả Zombie và đợt quái sau.
+Lỗi runner #1220 không tính vào lỗi game; đã bỏ điểm ảnh thưởng còn chạy.
 
-**Lịch sử, không chuyển điểm:** [CP456](../evidence/checkpoints/records/CP456.json):
+**Lịch sử, không chuyển điểm:** [CP457](../evidence/checkpoints/records/CP457.json)
+`28268e63b0fc` thắng boss/Golem, lệch Golem 9,54% và 9,77% vượt 8%.
+[CP456](../evidence/checkpoints/records/CP456.json):
 `e672ee20ab5d` đổi và chăm Pet 2/2; `8588ba0f0f58` 41 PASS, 1 FAIL, 2 BLOCKED.
 Đã kiểm Zombie/Hồ ly, PvP, mẫu Nón và boom, mua thiếu 1 Xu hoặc đầy 160 ô, gắn/tháo,
 bán, xóa, tặng, 11 ca launcher và di chuột ba hộp thoại. CP446–454: Luyện tập,
