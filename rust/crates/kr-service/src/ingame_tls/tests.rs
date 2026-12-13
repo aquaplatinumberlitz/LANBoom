@@ -3208,6 +3208,18 @@ fn diy_bomb_requires_ownership_and_preserves_other_slots() {
 
 #[test]
 fn profile_exit_distinguishes_switch_from_manual_removal() {
+    let mut report = [0, 1, 0, 1, 0, 2].map(|b| b ^ 0x5a).to_vec();
+    report.extend(fields(&[(16, Width::U32), (99, Width::U32)]));
+    assert_eq!(profile_items_770(&report), Some(vec![16, 99]));
+    for len in 0..report.len() {
+        assert_eq!(profile_items_770(&report[..len]), None);
+    }
+    report[4] ^= 1;
+    assert_eq!(profile_items_770(&report), None);
+    report[4] ^= 1;
+    report.push(0);
+    assert_eq!(profile_items_770(&report), None);
+
     let mut exit = ProfileExit::default();
     for (ops, refresh) in [
         (&[771, 770, 79, 114][..], true),
@@ -3379,11 +3391,19 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             (216, Width::U16),
             (12, Width::U32),
         ]);
-        persist_f4_changes(pid, res, &changes, true).await;
+        persist_f4_changes(pid, res, &changes, Some(&[16, 99])).await;
         let gear = service.equipped_list(pid).await.unwrap();
         assert_eq!(gear.len(), 2);
         for sku in ["kr-item-12346", "kr-item-12347"] {
             assert!(gear.iter().any(|e| e.sku_id == sku));
+        }
+        // Same 512 with an absent, unrelated, then matching strip. Only the
+        // last pair establishes removal of the badge, not of the medal.
+        for retained in [&[][..], &[12_345], &[99]] {
+            persist_f4_changes(pid, res, &changes, Some(retained)).await;
+            let gear = service.equipped_list(pid).await.unwrap();
+            assert_eq!(gear.len(), if retained == [99] { 1 } else { 2 });
+            assert!(gear.iter().any(|e| e.sku_id == "kr-item-12347"));
         }
         assert_eq!(service.inventory_list(pid).await.unwrap().len(), 3);
         worker.shutdown().await.unwrap();

@@ -74,6 +74,12 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   Tooltip Pet010 so với ảnh đã đọc từ `qa1123-new75`; thiếu tooltip vẫn
   kiểm hình Shop. Ảnh cũ theo RC dùng `icons76-rc3.json`, `icons76-rc4.json`
   cho điểm nhận diện tab; không thay các vùng chuẩn chấm icon.
+- Unlock All, `reverse87.json`: PROFILE-REMOVE. Mở hồ sơ với 1600033 và
+  1600040 đang đeo, tháo lần lượt 218, 217, cả hai (gắn lại giữa các lượt).
+  Mỗi lượt chọn nhân vật 8 **sau khi tháo**, đợi xử lý 512, so SQLite và
+  ảnh khi mở lại. Dùng chung phiên với RC3-10, RC3-9 và PROFILE-218.
+  Xóa/bán ở S1 thường cần đăng nhập lại: chờ companion cũ nhả cổng như
+  launcher. Xem `logout.log` và log khởi động nếu lỗi trước khi vào game.
 - Unlock All, `off81.json`: PROFILE-SWITCH, dùng bản sao dữ liệu của
   `now-picker56-63-77.json` nhưng 1600040 ban đầu trong túi thay vì đeo ở
   218. Đổi sang nhân vật 8, gắn +15 trước khi đóng, kiểm SQLite lúc đóng

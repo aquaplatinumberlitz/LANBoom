@@ -226,6 +226,17 @@ class Client:
     def bag(self):
         self.step("bag", "profile", (715, 70))
 
+    def change_avatar(self):
+        self.screen("profile")
+        self.click(305, 106)
+        self.screen("picker")
+        self.click(491, 303)
+        self.hover(351, 545)
+        self.screen("choice8")
+        self.screen("tick8")
+        self.click(351, 545)
+        self.screen("profile")
+
     def close_bag(self):
         self.step("close_bag", "bag", (306, 521))
 
@@ -297,12 +308,14 @@ class Client:
         self.state = advance(self.state, "gift")
         return receipt
 
-    def equip(self, xy, expected, remove=False):
+    def equip(self, xy, expected, remove=False, *, clear_cursor=False):
         action = "unequip" if remove else "equip"
         self.screen("bag")
         self.batch.mark(self.name, action)
         self.click(*xy)
         self.click(*xy)
+        if clear_cursor:
+            self.hover(420, 330)
         self.screen(expected)
         self.state = advance(self.state, action)
 

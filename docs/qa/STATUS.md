@@ -1,21 +1,21 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/mixed-1123` trên `f336d5d8`.
-[CP434](../evidence/checkpoints/records/CP434.json) · Giữ +15 gắn sau khi
+**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/profile-removal-1123` trên `0e0f7b05`.
+[CP435](../evidence/checkpoints/records/CP435.json) · Tháo 217/218 trước khi
 đổi nhân vật. T1 đạt 32 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
 
 <!-- counts -->
 
-S1 `0a51404278c8` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
+S1 `905fc09179cc` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 35 | 30 | 5 | 5 | 0 | 0 | 0 | 30 |
-| P1 | 55 | 26 | 10 | 10 | 0 | 0 | 0 | 45 |
+| P1 | 56 | 27 | 11 | 11 | 0 | 0 | 0 | 45 |
 | P2 | 7 | 5 | 5 | 5 | 0 | 0 | 0 | 2 |
-| Tổng | 97 | 61 | 20 | 20 | 0 | 0 | 0 | 77 |
+| Tổng | 98 | 62 | 21 | 21 | 0 | 0 | 0 | 77 |
 
-Lô: `qa1123-switch85`, `qa1123-suite85`, `qa1123-review85`, `qa1123-shop85`, `qa1123-visual85`, `qa1123-pet85`, `qa1123-rent85`.
+Lô: `qa1123-switch92`, `qa1123-suite92`, `qa1123-review92`, `qa1123-shop92`, `qa1123-visual92`, `qa1123-pet92`, `qa1123-rent92`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
@@ -27,13 +27,12 @@ Không cộng lần dò hoặc lặp lại trên cùng build.
 |---|---|---|
 | Gameplay | 373 map kiểm hình học; chưa chơi trận trên gói này. | Mọi mode công khai, thắng Golem, AI và hạng SS. |
 | Shop | 8.165 dòng dữ liệu. 7 Nón khớp R37, 2 boom khớp ảnh chuẩn. Mua, hủy/xóa, quà, bán 1600033 +20.000 Vàng. | Tên trống ở kết quả bán, danh mục còn lại, giá và alias. |
-| Trang bị | Túi trống, 26/26, ô 217/218, đổi nhân vật rồi gắn +15, boom thuê 53 giờ và vĩnh viễn, Pet010, đổi và cho Pet ăn. | Pet khác, hạn giữa phiên, tháo rồi đổi nhân vật. |
+| Trang bị | Túi trống, 26/26, tháo 217/218 rồi đổi nhân vật, chiều gắn +15, boom thuê 53 giờ và vĩnh viễn, Pet010, đổi và cho Pet ăn. | Pet khác, hạn giữa phiên, tháo sạch. |
 | Multiplayer | B thấy quà lúc đăng nhập. | Hiệu ứng phía khác, đồng bộ quái, đổi chủ, reconnect. |
 | Lifecycle | Prelogin, đăng nhập lại sau xóa và bán, kiểm DB. | Restart server, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
 
-**Sổ lỗi từ CP413:** 43 phát hiện, 33 đã sửa và kiểm lại, 10 mở.
-Đã sửa gắn +15 sau khi đổi nhân vật. Trên bản chẩn đoán, tháo trước
-khi đổi khiến món tự gắn lại. Còn tên món sau bán,
+**Sổ lỗi từ CP413:** 43 phát hiện, 34 đã sửa và kiểm lại, 9 mở.
+Đã sửa cả gắn +15 sau đổi và tháo trước đổi. Còn tên món sau bán,
 Back, giờ theo biến thể, vị trí quái, giữ Space, thay bot, menu tháo, chữ Hàn
 Hồ ly và một lần đứng ở kết quả Zombie. Không tính báo sai do script.
 
@@ -58,6 +57,10 @@ CP432 S1 `a20cc585e6b6` + LANBoom `678ca54812c8`: 16 PASS gồm túi trống
 CP433 S1 `a20cc585e6b6` + LANBoom `c973d3cb0938`: 8 PASS. Thêm
 PROFILE-SWITCH sau đó: lỗi cả hình và DB trên S1 cũ; bản thử 83 chỉ
 đúng hình. Không tính các lô này vào số đạt trên bản mới.
+
+CP434 S1 `0a51404278c8`: 20 PASS, nhưng ca bổ sung tháo rồi đổi bị
+gắn lại 218. Riêng gói dò `3cd51b8bd8b9`: hai máy không thấy cờ cấp 585
+đổi theo ô 217. Chưa đủ căn cứ chấm hiệu ứng (GE016).
 
 **Tiếp:** #1129 vị trí Golem, AI và thắng thật, #1131 giữ Space, #1133 bot, tên món và đổi đồ.
 Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.
