@@ -549,6 +549,42 @@ fn layer2_and_layer3_priority_ordering_rescue_over_pop_over_item_farming() {
 }
 
 #[test]
+fn bot_farms_from_a_safe_end_instead_of_stalling_at_unsafe_spawn() {
+    // Desert05 T-junction, Patrit14 short corridor, sealed control.
+    for (branch, power, can_escape) in [(true, 2, true), (false, 2, true), (false, 3, false)] {
+        let mut world = BrainWorld::new(7, 7);
+        for r in 0..7 {
+            for c in 0..7 {
+                world.set_cell(r, c, CellKind::SoftBox { hits: 1 });
+            }
+        }
+        for (r, c) in [(3, 3), (3, 2), (3, 4), if branch { (2, 3) } else { (3, 1) }] {
+            world.set_cell(r, c, CellKind::Empty);
+        }
+        let mut bot = BotBrain::new(4, 3, BotDifficulty::Hard, 3, 3, world, 42);
+        bot.stats.power = power;
+        assert!(bot.verify_escape_after_bomb(0, 3, 3, power).is_none());
+        let mut placed = false;
+        for t in (0..4000).step_by(40) {
+            if bot
+                .poll_actions(t)
+                .iter()
+                .any(|a| matches!(a, BotAction::PlaceBomb118 { .. }))
+            {
+                assert!(
+                    bot.verify_escape_after_bomb(t, bot.row, bot.col, power)
+                        .is_some()
+                );
+                placed = true;
+                break;
+            }
+            bot.step_udp_movement(t, 1, 1);
+        }
+        assert_eq!(placed, can_escape, "branch={branch}, power={power}");
+    }
+}
+
+#[test]
 fn bot_crosses_open_ground_to_engage_a_distant_opponent() {
     for (team, gap, expected_attack) in [(3, 15, true), (3, 2, true), (3, 0, false), (0, 15, false)]
     {

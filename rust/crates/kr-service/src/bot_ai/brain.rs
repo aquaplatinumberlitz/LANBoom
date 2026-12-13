@@ -1358,6 +1358,10 @@ impl BotBrain {
             if score > 0
                 && (boxes > 0 || !living_enemies.is_empty())
                 && best_goal.is_none_or(|(best_s, _, _)| score > best_s)
+                // In a short corridor the highest scoring box cluster may leave
+                // no escape. Only evaluate routes for candidates that can win.
+                && (boxes == 0
+                    || self.verify_escape_after_bomb(now_ms,tr,tc,self.stats.power).is_some())
             {
                 best_goal = Some((score, (tr, tc), first_step));
             }
