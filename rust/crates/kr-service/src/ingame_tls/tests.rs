@@ -3446,6 +3446,39 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     assert_eq!(real_cat.sys_item_51_packets().len(), 2);
     assert_eq!(real_cat.sys_item_51_packets()[0], 1u16.to_le_bytes());
 
+    // Hidden aliases in either order; unrelated tabs must not acquire a tile.
+    let mut stock = vec![0, 7, 0, 0, 0];
+    for (key, id, tab) in [
+        (3377u32, 758u32, [255, 0]),
+        (1600140, 758, [3, 2]),
+        (1600141, 761, [3, 3]),
+        (1600136, 271, [3, 4]),
+        (1600138, 374, [3, 5]),
+        (3378, 374, [255, 0]),
+        (700018, 900, [0, 5]),
+    ] {
+        stock.extend(key.to_le_bytes());
+        stock.push(10);
+        stock.extend(3u32.to_le_bytes());
+        stock.extend(b"art");
+        for n in [key, id, 1, 13] {
+            stock.extend(n.to_le_bytes());
+        }
+        stock.extend(b"Icon/SlotDeco");
+        stock.extend([0; 21]);
+        let mut tail = [0; 83];
+        tail[15..17].copy_from_slice(&tab);
+        stock.extend(tail);
+    }
+    std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&stock)).unwrap();
+    let decor = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
+    let bg = &decor.sys_items_by_id[&758];
+    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (0, 1, 0));
+    assert_eq!(decor.sys_items_by_id[&761].field_68, 4);
+    assert_eq!(decor.sys_items_by_id[&271].field_68, 6);
+    assert_eq!(decor.sys_items_by_id[&374].field_68, 7);
+    assert_eq!(decor.sys_items_by_id[&900].field_68, 0);
+
     let _ = std::fs::remove_dir_all(&root);
 }
 

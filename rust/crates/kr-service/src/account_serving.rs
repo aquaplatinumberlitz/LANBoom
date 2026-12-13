@@ -485,11 +485,23 @@ impl LoadedShopSsi1Catalog {
                     name: decoded_name,
                 });
             }
-            for (rec, tab) in kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems_with_tabs(
-                &part.stream_bytes,
-            )
-            .unwrap_or_default()
+            for (mut rec, tab) in
+                kr_wire::kr00967::f4_shop_mypage::parse_fxstock_sysitems_with_tabs(
+                    &part.stream_bytes,
+                )
+                .unwrap_or_default()
             {
+                // KR 00967 My Page: SlotDeco selector 0 lands outside the panel
+                // (219). The four clickable tiles are not contiguous. Prefer
+                // the listed row over a hidden alias; art remains unknown.
+                if rec.item_type == 10
+                    && matches!(tab, [3, 2..=5])
+                    && matches!(rec.icon.as_slice(), b"Icon/SlotDeco" | b"Item/SlotDeco")
+                {
+                    rec.field_68 = [1, 4, 6, 7][usize::from(tab[1] - 2)];
+                    sys_items_by_id.insert(rec.item_id, rec);
+                    continue;
+                }
                 // A generic AvatarDeco alias can precede the actual Pet icon (150151).
                 // Prefer the decoded species over a placeholder, regardless of stock order.
                 if (rec.item_type == 19 && matches!(tab, [2, 4..=7]))

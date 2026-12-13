@@ -128,7 +128,7 @@ class Report:
             "equipment": {
                 k: cell()
                 for k in ["boom", "hat", "shirt", "glasses", "wings", "216", "217", "218", "pet", "rental",
-                          "shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label"]
+                          "backdrop", "backdrop-legacy", "decor-set", "shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label"]
             },
             "multiplayer": {
                 k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-win", "boss-win", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
@@ -207,7 +207,7 @@ class Report:
                 continue
             if recipe and recipe not in {"tray", "invite"}:
                 passed("lifecycle", "login", row)
-            if recipe in {"shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label", "rental"}:
+            if recipe in {"backdrop", "backdrop-legacy", "decor-set", "shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label", "rental"}:
                 layers = ("display",) if recipe in {"all-label", "rental", "dialogs", "shop-visual"} else ("display", "behavior")
                 passed("equipment", recipe, row, layers)
                 table["equipment"][recipe]["scope"] = row["expect"]

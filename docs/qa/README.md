@@ -31,6 +31,10 @@ Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../
    checkpoint, issue/PR và báo cáo gần nhất. Không mặc định một ca đã đạt.
 2. Xác định người đang chạy, worktree, nhánh, HEAD, thay đổi chưa commit, job
    và khóa Wine. Không giành phiên, dừng job hay chỉnh nhánh của agent khác.
+   Nếu còn `cargo test`, chờ kết thúc hoặc dùng `CARGO_TARGET_DIR` riêng khi
+   build bản sửa. Cargo nhả khóa trước khi chạy hết test; thay tệp chạy lúc
+   đó có thể làm ca tự khởi động lại qua `current_exe()` lỗi ENOENT, rồi nhiều
+   ca dùng chung khóa báo `PoisonError`. Kiểm lỗi đầu trước khi đếm lỗi game.
 3. Tìm ca chưa xong đầu tiên trong báo cáo cùng build. Thiếu build, lệnh hoặc
    dữ liệu thử thì ghi rõ thứ thiếu và tiếp tục phần độc lập. Không dựng lại từ đầu.
 

@@ -82,6 +82,13 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   Tooltip Pet010 so với ảnh đã đọc từ `qa1123-new75`; thiếu tooltip vẫn
   kiểm hình Shop. Ảnh cũ theo RC dùng `icons76-rc3.json`, `icons76-rc4.json`
   cho điểm nhận diện tab; không thay các vùng chuẩn chấm icon.
+- S1 thường, Vật phẩm → Ô đồ: `bg243.json` (BAG-BACKDROP, 1600140 trong túi),
+  `bg244.json` (BAG-BACKDROP-OLD, cùng món kẹt ở 219), `siblings248.json`
+  (BAG-DECOR-SET, bốn món trong túi). Dùng `bg243-refs.json` từ
+  `qa1123-field239`. Gắn Hàng rào gỗ, Thần hộ mệnh, Nền, Lá phong;
+  tháo theo thứ tự 226, 223, 225, 220. So từng ô, tiêu đề, túi,
+  sự kiện 512 và trạng thái DB sau mỗi lần đóng. Hình hộp quà là mốc
+  vị trí, không xác nhận đúng sprite KR, mở bán hoặc hiệu ứng ở phòng.
 - Unlock All, `reverse87.json`: PROFILE-REMOVE. Mở hồ sơ với 1600033 và
   1600040 đang đeo, tháo lần lượt 218, 217, cả hai (gắn lại giữa các lượt).
   Mỗi lượt chọn nhân vật 8 **sau khi tháo**, đợi xử lý 512, so SQLite và
