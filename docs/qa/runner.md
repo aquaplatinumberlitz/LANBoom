@@ -404,6 +404,11 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   Lần mở thứ hai có vạch chọn ở Pen. Dùng cùng ảnh 039-A với ROI
   (341,222,464,275) cho `coop_list_after_pen`, giữ ngưỡng 10. Nếu phòng
   gửi xong trước khi bấm, MAP-EARLY là BLOCKED dù MAP-FIRST đạt.
+- S1 dựng sẵn với nhãn VI gọn (CP454): dùng `qa1129-picker391.json`.
+  Cả hai ROI danh sách lấy từ `qa1129-map389/PEN-ROSTER/1/011-A-coop-picker.png`
+  đã đọc đủ sáu tên. Giữ nguyên vùng, ngưỡng và mẫu ảnh nhỏ. Chỉ dùng mẫu
+  cũ cho danh sách còn tên khóa. Chủ phòng Hợp sức có thể nhận toàn bộ
+  thiết lập ngay sau 585; MAP-FIRST không thay cho MAP-EARLY.
 - Golem mặc định: `qa1129-win212.json` thêm `preview_MonGolem01` từ
   `qa1129-full164/GOLEM-DEFEAT/1/285-A-room.png`, ROI ảnh nhỏ và ngưỡng
   như trên. Không cần thao tác đổi map nếu đã đúng; vẫn kiểm mọi

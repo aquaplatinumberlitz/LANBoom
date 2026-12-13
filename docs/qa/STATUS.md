@@ -1,48 +1,51 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/snow-enemies-1129` · `886e616f`.
-[CP453](../evidence/checkpoints/records/CP453.json): quái SnowBear đầu màn
-bị loại sau ba đòn. Hai máy thấy cột giữa giảm 5 → 4 → 3. Chưa thắng cả màn.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/coop-map-labels-1129` · `90d9a4e4`.
+[CP454](../evidence/checkpoints/records/CP454.json): sáu tên map Hợp sức
+và câu GM hiện đủ. Còn lỗi P0 lệch Golem trên hai máy sau boss.
 
 <!-- counts -->
 
-S1 `23f31bddb09a` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
+S1 `8588ba0f0f58` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 52 | 47 | 14 | 13 | 1 | 0 | 0 | 38 |
-| P1 | 62 | 34 | 3 | 3 | 0 | 0 | 0 | 59 |
-| P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 121 | 86 | 17 | 16 | 1 | 0 | 0 | 104 |
+| P0 | 52 | 47 | 19 | 18 | 1 | 0 | 2 | 31 |
+| P1 | 62 | 34 | 6 | 6 | 0 | 0 | 1 | 55 |
+| P2 | 7 | 5 | 1 | 0 | 1 | 0 | 0 | 6 |
+| Tổng | 121 | 86 | 26 | 24 | 2 | 0 | 3 | 92 |
 
-Lô: `qa1129-next378`, `qa1129-verify379`.
-FAIL bổ sung: không.
+Lô: `qa1129-map389`, `qa1129-post390`, `qa1129-picker391`, `qa1129-launch392`, `qa1129-buy393`, `qa1129-bot394`.
+FAIL bổ sung: RC3-12-13a-19a.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Gói `qa1129-build375` và `qa1133-player372`, runner `886e616f` và `73996aa9`.
+Gói `qa1129-label388` và `qa1133-player372`, runner `90d9a4e4` và `57293b33`.
 Các phép đo riêng không cộng vào số ca.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay, mode, map | 373 map kiểm hình học. Forest07 PvP, thắng Golem, thua SnowBear, boss chuyển màn, HP và đồng hồ. Đội hình đầu Pen, Seal, Turtle, SnowBear; hạ 2 Pen và 2 SnowBear trên cả hai luồng. | Các màn Hợp sức còn lại, pha giận, đợt sau, solo, Zombie, Hồ ly và các mode còn lại. |
-| Multiplayer | Chọn đội và Ready sớm, Ready lặp, đổi chủ, thưởng PvP. | Thay bot, dọn phòng, lệch Golem, bỏ cuộc, reconnect. |
-| Shop và trang bị | 8.165 dòng dữ liệu. | Mua, bán, gắn/tháo, xóa, tặng, hình, giá, Pet, thuê, mở túi và hiệu ứng trên máy khác. |
-| Lifecycle | Vào trận và về sảnh. | Guest → Account, mở lại, Back, tray, resize, EN/KO, restart, hai lần lỗi 10 cũ. |
+| Gameplay, mode, map | 373 map kiểm hình học. Sáu tên và màn Hợp sức, hai preview, hạ 3 Pen và 1 SnowBear theo hai luồng, thua SnowBear, thắng Golem trực tiếp, HP và đồng hồ boss. | Thắng qua boss, pha giận, đợt sau, solo, Zombie, Hồ ly và các mode khác. |
+| Multiplayer | Hai máy +100 EXP/+100 Vàng khi thắng Golem. Thay bot và dọn phòng. | Lệch quái, PvP, chọn đội, Ready, đổi chủ, bỏ cuộc, reconnect. |
+| Shop và trang bị | 8.165 dòng dữ liệu. Mua, gắn/tháo, hủy xóa, xóa và tặng boom. | Bán, hình, giá, Pet, thuê, mở túi và hiệu ứng trên máy khác. |
+| Lifecycle | Guest → Account, nhớ ID, mở lại, tray Fluxbox, dừng S1. | Back, resize, EN/KO, restart, hai lần lỗi 10 cũ. |
 
-**P0 FAIL:** sau boss, lệch hình Golem trung vị 18,85%, đỉnh 22,31%.
-CP451 chưa kiểm lại: lệch trực tiếp đỉnh 27,01%.
-Giữ Space chỉ đặt một lần trên MonWarsBBR và MonGolem01; nhả bấm lại được.
-Chưa xác nhận KR có tự lặp.
+**P0 FAIL:** sau boss, lệch hình Golem trung vị 15,115%, đỉnh 16,22%.
+**BLOCKED:** trực tiếp lệch 10,10% (chưa kết luận); khi thử thắng sau
+boss bị loại ở 5/18; bấm map sau mốc thiết lập nên chưa chấm bấm sớm.
 
-**Sổ lỗi từ CP413:** 57 phát hiện, 45 sửa và kiểm lại, 12 mở.
-Còn tên SnowBear bị cắt ở phòng, câu GM chờ ảnh, host rớt (#1133), mở lại sau xóa, Back, giờ theo biến thể, lệch quái,
-giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie và đợt quái sau.
+**Sổ lỗi từ CP413:** 58 phát hiện, 47 sửa và kiểm lại, 11 mở.
+P2: «Người nhận» lấn ô nhập ở buy393/RC3-19b/1/078-A-gift_form.png.
+Còn host rớt (#1133), mở lại sau xóa, Back, giờ theo biến thể, lệch quái,
+giữ Space (chưa xác nhận KR tự lặp), menu tháo, chữ Hàn Hồ ly, đứng ở
+kết quả Zombie và đợt quái sau.
 GE016: đúng ô DB, chưa thấy thay đổi có thể đảo ngược trên máy khác
 với 1600033/1600140/1600053. Chưa quy kết cả nhóm.
 
-**Lịch sử, không chuyển điểm:** [CP452](../evidence/checkpoints/records/CP452.json)
+**Lịch sử, không chuyển điểm:** [CP453](../evidence/checkpoints/records/CP453.json)
+`23f31bddb09a` 16 PASS, 1 FAIL P0. SnowBear ba đòn, cột giữa 5 → 4 → 3.
+[CP452](../evidence/checkpoints/records/CP452.json)
 `6fc0e95094ea` 11 PASS, sửa báo kết đôi sai và mẹo phòng. T1 37 Rust.
 [CP451](../evidence/checkpoints/records/CP451.json) `452e977dba0d` 23 PASS,
 4 FAIL P0. Qua launcher, mua, gắn/tháo, xóa, tặng, thắng Golem cả

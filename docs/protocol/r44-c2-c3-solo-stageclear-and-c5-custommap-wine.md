@@ -292,3 +292,28 @@ sửa quy tắc sống/chết, sát thương hay thanh toán.
   Đọc lại focus329/reverse336: 61 đợt × 45 gói mỗi lượt, trung vị
   khoảng cách đầu đợt gửi 210,7/213,6 ms. Độ lệch ảnh không tăng đều
   theo thời gian từ lần nhận gần nhất, chưa xác định nguyên nhân.
+
+### CP454 — Tên map Hợp sức trên gói dựng sẵn
+
+Wine 10 VI, KR 00967, S1 `8588ba0f0f58`, LANBoom `e39517a4dd1c`.
+
+* Khi thiếu bảng tên cục bộ, S1 dùng nhãn gọn thay vì hiện khóa map.
+  Không đổi khóa, chỉ số hay tên có sẵn từ bảng. map389: PEN-ROSTER
+  011-A hiện danh sách; bốn ảnh trước Start hiện Cánh cụt 1, Hải cẩu 01,
+  Đấu Rùa, Tuyết 03. post390: GOLEM-SYNC 142-A hiện Golem 01,
+  BOSS-GOLEM 174-A hiện Đấu Quái. Cả sáu vào đúng màn. Đây là tên
+  theo ngôn ngữ gói S1, chưa đo phòng nhiều ngôn ngữ.
+* picker391: MAP-FIRST mở một lần, ảnh 011-A và 016-A cùng sự kiện
+  xác nhận Pen rồi Seal. MAP-EARLY lỡ cửa sổ trước khi ghi xong.
+  GOLEM-WIN: 009-A hiện trọn một dòng «GM không hỏi mật khẩu, ID Nexon
+  hay thông tin cá nhân.»; hai người thắng, mỗi người +100 EXP/+100 Vàng.
+  BOSS-WIN dừng ở 5/18 sau khi một người bị loại.
+* post390: vào trực tiếp, 3.221/3.221 gói tới QUIC, sáu cặp ảnh lệch
+  trung vị 10,10%, đỉnh 16,71% (BLOCKED). Qua boss, 2.056/2.056,
+  trung vị 15,115%, đỉnh 16,22% (FAIL). Không ghi nhận gói bị từ chối
+  hoặc hết hạn trong hai cửa sổ. Thanh máu, đồng hồ và thua SnowBear đạt.
+* Cùng gói, launch392: 7 ca đạt, Guest và chuyển tài khoản chung một
+  chuỗi. bot394 thay bot, chủ +30/+30, về sảnh 1 người 0 phòng 0 ván.
+  buy393 đạt bốn ca giao dịch. 078-A-gift_form: «Người nhận» chạm ô
+  nhập; tính FAIL riêng cho hình hộp thoại. Số dư 477.300 → 467.400 Xu,
+  một quà 1602076 và một bản ghi; B thấy quà sau khi đăng nhập.
