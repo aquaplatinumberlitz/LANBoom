@@ -80,12 +80,16 @@ fn synthetic_start() -> Vec<u8> {
     synthetic_start_for(b"ExVillage01", 0, 0)
 }
 fn synthetic_start_for(name: &[u8], index: u32, roomtype: u8) -> Vec<u8> {
+    synthetic_map_start(0, name, index, roomtype)
+}
+pub(super) fn synthetic_map_start(code: u16, name: &[u8], index: u32, roomtype: u8) -> Vec<u8> {
     let name_end = 32 + name.len();
     let rows = name_end + 11;
     let mut stream = vec![0; rows + 26 * 8];
     stream[0] = 24;
     let size = stream.len();
     stream[1..5].copy_from_slice(&((size - 5) as u32).to_le_bytes());
+    stream[26..28].copy_from_slice(&code.to_le_bytes());
     stream[28..32].copy_from_slice(&(name.len() as u32).to_le_bytes());
     stream[32..name_end].copy_from_slice(name);
     stream[name_end..name_end + 4].copy_from_slice(&index.to_le_bytes());

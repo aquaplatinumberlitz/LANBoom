@@ -74,6 +74,68 @@ fn f3_spawn_config_defaults_off_and_requires_a_player_round_profile() {
 }
 
 #[test]
+fn f3_direct_monster_clock_reaches_both_seats_without_stage_restore() {
+    for (code, name, objects) in [
+        (666, b"MonSnowBear07".as_slice(), 21),
+        (774, b"MonWarsBBR", 1),
+    ] {
+        let shared = registry_foundation_tests::empty(0x63);
+        {
+            let mut runtime = shared.lock().unwrap();
+            runtime.model.set_player_round();
+            runtime.model.set_allow_coop_single_team_start(true);
+            runtime.model.set_emit_f3_spawn_203_204(true);
+            runtime.model.waiting.mode = Some(14);
+            let start = registry_foundation_tests::synthetic_map_start(code, name, 0, 14);
+            runtime.bodies.insert(Template::Start121, start);
+            runtime.bodies.extend([
+                (Template::Go197, vec![0; 14]),
+                (Template::Play196, vec![0; 7]),
+                (Template::Peer153, vec![0; 35]),
+            ]);
+        }
+        let peer = Some(std::net::Ipv4Addr::LOCALHOST);
+        let mut host = Session::open_with_peer(&shared, 1, 11, peer).unwrap();
+        let mut guest = Session::open_with_peer(&shared, 2, 22, peer).unwrap();
+        {
+            let mut r = shared.lock().unwrap();
+            let a = r.model.enter(1, 11, true).unwrap();
+            let b = r.model.enter(2, 22, false).unwrap();
+            r.model.setup(a).unwrap();
+            r.model.setup(b).unwrap();
+            r.model.ready(b).unwrap();
+            r.model.begin(a).unwrap();
+        }
+        let mut loading = [0; 23];
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9001, Width::U16).unwrap());
+        host.packet(99, &loading).unwrap();
+        assert!(host.inbox.try_recv().is_err() && guest.inbox.try_recv().is_err());
+        loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
+        guest.packet(99, &loading).unwrap();
+
+        for seat in [&mut host, &mut guest] {
+            let clock = seat.inbox.try_recv().unwrap();
+            assert_eq!(clock.packets.len(), 1);
+            assert_eq!(clock.packets[0].1.opcode, 198, "map {code}");
+            assert_eq!(
+                clock.packets[0].1.payload,
+                wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0).unwrap()
+            );
+            let batch = seat.inbox.try_recv().unwrap();
+            assert_eq!(
+                batch
+                    .packets
+                    .iter()
+                    .filter(|(_, p)| p.opcode == 204)
+                    .count(),
+                objects
+            );
+        }
+        shared.lock().unwrap().channels.clear();
+    }
+}
+
+#[test]
 fn f3_round_armed_batch_keeps_spawn_and_monhost_emissions_independent() {
     let mut raw = [0u8; 28];
     raw[0..2].copy_from_slice(&4_i16.to_le_bytes());
