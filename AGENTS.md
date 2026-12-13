@@ -136,6 +136,20 @@ diff và nội dung bàn giao trước khi gửi. Báo kết quả/nghiệm thu 
 - Không chạy kiểm toàn kho nhiều lần trong một lượt. Sau khi sửa, chỉ chạy lại phép kiểm bị ảnh hưởng.
 - Claude cấp ngân sách chạy thật trong brief. Tiếp tục theo brief khi còn ngân sách, không dừng xin thêm.
 
+## Modular hóa Rust song song với QA
+
+- Phân bổ khoảng 70% cho QA và sửa lỗi, 15% tự động hóa, 10% refactor, 5% báo cáo.
+  Ưu tiên Open Beta, không trì hoãn kiểm thử hoặc bản sửa đang dở để đạt số dòng.
+- Khi nhóm chức năng đã ổn định, tách theo trách nhiệm nghiệp vụ, ưu tiên test và
+  nhóm có hồi quy. Ưu tiên `room_io.rs` (`packet_owned()`), `ingame_tls.rs`
+  (`stream()`, `execute_wave2a_deep_f4_packet()`) và `f4_shop_mypage.rs`.
+  File mới hướng tới 300–800 dòng; trên 2.000 xem xét tách, trên 3.000 ưu tiên
+  refactor. Không chia cơ học hay thêm crate, lớp trừu tượng hoặc dependency nếu không cần.
+- PR refactor riêng với PR sửa lỗi. So cùng bộ hồi quy trước/sau theo phạm vi ảnh hưởng.
+  Giữ nguyên gameplay, protocol, schema DB, thứ tự xử lý packet, phạm vi giữ lock và
+  hành vi runtime. Để nguyên việc nhận, kiểm quyền và chuyển packet tại nơi điều phối
+  nếu di chuyển có thể đổi thứ tự, thời điểm nhả lock hoặc đường trả lỗi.
+
 ## QA game: dùng lại phiên Wine theo lô
 
 **Bắt buộc trước khi test:** mọi agent (Codex, agy và phiên mới) đọc và áp dụng
