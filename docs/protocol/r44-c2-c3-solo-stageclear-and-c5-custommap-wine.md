@@ -317,3 +317,36 @@ Wine 10 VI, KR 00967, S1 `8588ba0f0f58`, LANBoom `e39517a4dd1c`.
   buy393 đạt bốn ca giao dịch. 078-A-gift_form: «Người nhận» chạm ô
   nhập; tính FAIL riêng cho hình hộp thoại. Số dư 477.300 → 467.400 Xu,
   một quà 1602076 và một bản ghi; B thấy quà sau khi đăng nhập.
+
+### CP455 — Quà VI, hai cấp EXP và đổi vai
+
+* Cùng S1 `8588ba0f0f58`. LANBoom cũ `e39517a4dd1c`: room395
+  5/5 (đội, Ready, đổi chủ, bỏ cuộc), life401 4/4 (mã mời, Back,
+  ẩn 20,108 giây với 80 nhịp, cách tối đa 350 ms; dừng riêng launcher
+  11,5 giây cho lỗi 10 do mất nhịp, vào lại được). Không gán nguyên nhân
+  này cho hai lần rớt cũ. return400 đạt PVP-REWARDS, MAP-SWITCH và
+  GOLEM-LANE. Bỏ kết quả BOSS-WIN cũ vì dùng mẫu EXP cấp 1 cho cả hai.
+* LANBoom `700793f0bc10`: gift404 4/4, ảnh 078-A-gift_form: «Tặng cho»
+  không chạm ô nhập; cùng phép đo phát hiện 37 ảnh cũ tràn bên nhận,
+  hai ảnh RC3 tràn cả hai ô. Kiểm giao dịch tặng riêng với ảnh.
+* roles407: Zombie04, Gumiho01 mỗi map tự loại đổi vai hai lượt,
+  một lượt hết giờ (91 giây), một lượt lây (27 và 17 giây). Hai người
+  cùng từ 200 lên 720 EXP, 16 dòng thưởng. Ở Hồ ly, sau tự loại và sau
+  lây thấy hai dòng hạng 1 và các cột điểm 00; chưa kết luận chuẩn KR.
+* xp409: hai ván PvP rồi thắng Golem trực tiếp. 077/078, cấp 1 +25%,
+  cấp 2 +16,6%, cùng +100 EXP/+100 vàng. Hai luồng đều 18 × 205 rồi
+  175, 180. Khi phát lại return400, đảo hai cấp làm mất cả hai kết quả
+  khớp; thiếu mẫu cấp 3 là BLOCKED. Không sửa ngưỡng hay mức thưởng.
+  Sau boss, hai máy đổi màn nhưng không chấm thắng:
+  một người bị loại khi mới hạ 11/18. SnowBear trên phiên mới
+  ghi all_dead, hai kết quả thua +30 EXP/+30 vàng. Không cộng kết quả
+  cấp 1 của hai ghế này vào bằng chứng cấp 2.
+* Lượt dò Seal trên gói cũ: seal396 vướng cọc; seal406 phá hai
+  thùng xanh nhưng người chơi bị loại khi vượt qua lối mở. Chưa hạ quái.
+  Trên ảnh focus329 và reverse336, sáu vùng Golem lệch ít hơn khi
+  đối chiếu ảnh khách muộn hơn 41–123 ms tùy cột. Không dịch thời gian
+  để chấm PASS hoặc suy nguyên nhân từ độ lệch.
+* dialog408: 4/4. Ảnh 012 kiểm lại hai khe chữ, 045 kiểm bảy hình
+  Nón cùng hai hình boom ở tab khác. Hủy bán rồi bán 1600033, ảnh
+  066/067 trùng tên, kho 5 → 4, vàng 1.840.200 → 1.860.200, không
+  đổi khi đăng nhập lại. Không ngoại suy sang toàn danh mục.
