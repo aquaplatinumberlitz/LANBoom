@@ -276,6 +276,13 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   là BLOCKED nếu không có lỗi khác. Không chấm số quái trên ảnh.
   Phân biệt số lần bấm (`presses`) với số 118 (`placed`) và số 159
   từng máy (`peers`) trong `pen.json`; ảnh ghi ngay sau khi lùi và sau nổ.
+* TURTLE-HIT và SEAL-HIT dùng cùng kiểm tra với PEN-HIT (hai máy,
+  bản S1 thường, `qa1129-xp409.json`). Turtle phá vật cản rồi đặt ở đầu
+  cầu; Seal mở hàng cây rồi đón quái từ hai mép trên. Tối đa năm lượt.
+  Kiểm ID trong phạm vi 28/8, không trùng, đợt 0, trừ 1 còn 0, đủ 205
+  mỗi máy. Nếu cả hai chết, đối soát kết quả thua riêng, không tính đạt.
+  Xem `turtle.json` hoặc `seal.json`. Chỉ tính hành vi đòn trúng, không
+  suy số lượng trên ảnh, đợt tiếp theo hay thắng toàn bản đồ.
 * GOLEM-LANE (`qa1129-hit93.json`, S1 thường) thử hạ quái ở góc dưới
   trái MonGolem01. Giữ người thứ hai ở trên, người thứ nhất đặt tối đa
   8 lần rồi né trái và xuống, dừng sau đòn trúng. So số lệnh đặt 118 với

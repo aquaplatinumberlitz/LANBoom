@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import DEFEAT_MAPS, registry
+from .cases import DEFEAT_MAPS, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -156,7 +156,8 @@ class Report:
                 for layer in layers:
                     entry[layer] = "PASS"
 
-        hit_maps = {"pen-hit": "MonPen01", "snow-hit": "MonSnowBear07"}
+        hit_maps = {recipe: info[0] for recipe, info in WAVE_HITS.items()}
+        hit_maps["snow-hit"] = "MonSnowBear07"
         for row in self.data["cases"].values():
             recipe = row["recipe"]
             if recipe.startswith("roster-") or recipe in hit_maps:
