@@ -385,3 +385,28 @@ qa1123-gift404 qa1127-roles407 qa1129-xp409 qa1123-dialog408 qa1129-launch411 qa
   swap418/pet418 so với swap425/pet425 trên S1 e672ee20ab5d:
   đổi và chăm hai Pet loại 4/10, chế độ 1, tình cảm 7. Dữ liệu trước,
   sau và kết quả Pet khớp; chỉ hai ca này được tính trên gói sau tách.
+
+## CP457
+
+* Wine 10 VI 00967, LANBoom 700793f0bc10. Trước sửa trên S1 e672ee20ab5d,
+  before445/MONSTER-FIRST: lần bấm đầu xong trước setup và dialog không mở.
+  #1212 gửi ngay thiết lập cho chủ phòng Quái Vật như đường đã dịch sang 14
+  và bỏ Forest07 sai mode. S1 28268e63b0fc, first440: setup xong trước
+  lần bấm, một phiên đạt MONSTER-FIRST, MAP-FIRST, MAP-SWITCH. Chọn Pen
+  và Seal khớp sự kiện và ảnh nhỏ. Không suy đạt MAP-EARLY.
+* Cùng gói, mons451: đi qua tab Quái Vật, hai máy nhận 21 lần 204 ở Snow,
+  ba đòn hạ Pen và hai sao ở Turtle. Seal hạ hai nhưng có người chết,
+  tab459 cũng chết nên BLOCKED. hits442 trước sửa trên 8588ba0f0f58 qua
+  Hợp Sức đạt cả ba; không chuyển điểm. dungeon456 qua boss 18/18,
+  mỗi người +100 EXP và +100 vàng, thua ván Golem khác. Chỉ lấy GOLEM-MISS
+  của tab459 vì đã thêm bước chọn map. tab459 thắng trực tiếp, qua HP và giờ.
+  Golem trực tiếp: lệch trung vị/đỉnh 9,535/18,49%, sau boss 9,765/18,57%;
+  server nhận và chuyển 3957/3957 và 3048/3048. Cả hai vượt trung vị 8%.
+* gate446: Hợp Sức ra Golem, FAIL AI-ROOM. Dò riêng mode 16, mã map 288:
+  ai444 thêm 111, thấy Dummy trong phòng. ai448 gửi lại trong trận vẫn trống.
+  ai450 dùng component bản đồ thì giờ đầu ảnh 174 thay 114. ai453 thêm
+  ô đối thủ trong 121 thì hiện Computer4, ai455 kết hợp cả hai. ai458,
+  ai460: sau 16 giây vẫn cùng vị trí. closer463: đặt sát, ảnh 016 nhốt,
+  024 biến mất, nhận 127/17 và 19 nhưng không có 175/180 trước khi rời.
+  Các lượt này không tính điểm, chưa xác nhận bot tự chơi, không đưa
+  cấu hình chẩn đoán lên bản chính.
