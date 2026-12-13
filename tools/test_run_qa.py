@@ -110,6 +110,19 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             defeated([*hits[:-1], dict(hits[-1], a=0)])
 
+    def test_golem_loss_needs_both_unfinished_routes_and_confirmed_elimination(self):
+        from qa.golem import lost_lane
+
+        death = {"event": "native_tls_room_request", "opcode": 127, "subtype": 19}
+        reply = {"event": "native_tls_room_s2c", "opcode": 170, "label": "life170-19"}
+        both = [death, reply]
+        self.assertTrue(lost_lane(both, {4, 8, 10}))
+        self.assertFalse(lost_lane([death], set()))
+        self.assertFalse(lost_lane([reply], set()))
+        self.assertFalse(lost_lane([dict(death, subtype=17), reply], set()))
+        self.assertFalse(lost_lane(both, {4, 5, 8, 9, 12, 13, 19, 20, 21}))
+        self.assertFalse(lost_lane(both, {6, 7, 10, 11, 14, 15, 16, 17, 18}))
+
     def test_hold_separates_replant_from_repeat_and_missing_peer(self):
         request = {"event": "native_tls_room_request", "opcode": 118}
         a, b = ({"event": "native_tls_room_s2c", "opcode": 159, "stream_id": i} for i in (4, 8))

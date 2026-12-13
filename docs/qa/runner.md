@@ -273,7 +273,11 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   (474,364,493,374) dùng ngưỡng 4. Cả hai máy phải có đủ bốn vùng khớp trong
   cùng một ảnh của từng máy. Đổi cấp hoặc nhân vật cần kiểm lại mẫu và tốc độ.
   Hai đường vào dùng chung tối đa 12 lượt theo hàng trên và dưới. Chỉ dò
-  lại nhóm còn thiếu; không dọn đủ thì BLOCKED. Sau boss, tách lượt bằng
+  lại nhóm còn thiếu; không dọn đủ thì BLOCKED. Nếu cả hai đường còn
+  quái và đã có cả 127/19 lẫn 170 life170-19 trong màn Golem, dừng
+  trước lượt đặt tiếp theo: kịch bản không thể sang đường bên kia.
+  Nếu một đường đã sạch vẫn tiếp tục vì chưa biết ai bị loại.
+  Sau boss, tách lượt bằng
   205 → 600 → 198 trên cả hai máy, không dựa vào trường stage trong 129.
   Đối chiếu 18 ID, 18 lần loại trên mỗi máy, 175 → 180, hai màn hình phòng,
   sảnh, sổ và số dư. Không dùng kết quả này để chấm độ trễ hay AI.
