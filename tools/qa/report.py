@@ -157,6 +157,14 @@ class Report:
 
         for row in self.data["cases"].values():
             recipe = row["recipe"]
+            if recipe.startswith("roster-"):
+                name = recipe.split("-", 1)[1]
+                entry = table["multiplayer"].setdefault(recipe, cell())
+                entry.update(behavior=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                if name in table["maps"]:
+                    table["maps"][name]["roster"] = entry.copy()
             if recipe in {"boss-gauge", "boss-clock"}:
                 # Offline replay verifies a HUD, never login or a completed match.
                 entry = table["multiplayer"][recipe]

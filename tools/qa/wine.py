@@ -723,6 +723,12 @@ class Batch:
         save(self.dest / "roster.json", {"map": name, "expected": count, "delegated": counts, "added": spawns})
         guest.quit_match()
         host.quit_match()
+        if name in ("MonPen01", "MonSeal01"):
+            from .golem import roster_motion
+
+            # Animation and displacement both contribute. Preserve the metric
+            # separately; the roster case only certifies delegations and HUDs.
+            save(self.dest / "motion.json", roster_motion(self.dest))
         if spawns or sorted(counts.values()) != [count, count]:
             return "FAIL", f"{name}: expected {count} map objects per seat; got {dict(counts)}, added {spawns}"
         return "PASS", f"{name}: {count} delegations per seat; both HUDs, not an AI or victory check"

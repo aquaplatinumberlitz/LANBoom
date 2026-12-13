@@ -96,12 +96,12 @@ BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provi
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
 BOMB-COLLIDE|P0|C|create map ready play result return_room leave|Same tile: one shared bomb, one cancellation, both replant and lose with two receipts|bomb-collide
 BOMB-HOLD|P0|C|create map ready play quit_match|Hold space while escaping the first blast then release and replant; compare 118/159 and lingering bombs on both views|bomb-hold
-GOLEM-WIN|P0|C|create ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
-BOSS-WIN|P0|C|create map ready play result return_room leave|MonWarsBBR to MonGolem01: defeat boss, clear all 18, verify both victories and payouts|boss-win
 PEN-ROSTER|P0|C|create map ready play quit_match|MonPen01: check initial map monster delegations and both HUDs only|roster-MonPen01
 SEAL-ROSTER|P0|C|create map ready play quit_match|MonSeal01: check initial map monster delegations and both HUDs only|roster-MonSeal01
 TURTLE-ROSTER|P0|C|create map ready play quit_match|MonTurtle01: check initial map monster delegations and both HUDs only|roster-MonTurtle01
 SNOW-ROSTER|P0|C|create map ready play quit_match|MonSnowBear07: check initial map monster delegations and both HUDs only|roster-MonSnowBear07
+GOLEM-WIN|P0|C|create ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
+BOSS-WIN|P0|C|create map ready play result return_room leave|MonWarsBBR to MonGolem01: defeat boss, clear all 18, verify both victories and payouts|boss-win
 GOLEM-LANE|P0|C|create ready play quit_match|Hit in the lower left lane of MonGolem01; count removals on both clients, quit to lobby|golem-lane
 GOLEM-SYNC|P0|C|create ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
 BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem
@@ -143,6 +143,7 @@ RUST = {
     "GEAR-RENT": "timed_items_extend_from_now",
     "GEAR-OWNER": "equip_requires_owned_active_item",
     "RC2-GUEST": "full_game_login_denial_keeps_stream_open",
+    "PEN-ROSTER": "monster_single_wave_requires_all_pen_and_seal_objects",
     "GOLEM-SYNC": "monster_bursts_share_the_budget_and_do_not_retry_a_blocked_peer",
     "GOLEM-MISS": "golem_objective_counts_each_required_enemy_once",
     "GE-BUG-008": "coop_boss_kill_130_emits_remove205",
