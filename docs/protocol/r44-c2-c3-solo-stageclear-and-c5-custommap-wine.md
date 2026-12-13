@@ -350,3 +350,38 @@ Wine 10 VI, KR 00967, S1 `8588ba0f0f58`, LANBoom `e39517a4dd1c`.
   Nón cùng hai hình boom ở tab khác. Hủy bán rồi bán 1600033, ảnh
   066/067 trùng tên, kho 5 → 4, vàng 1.840.200 → 1.860.200, không
   đổi khi đăng nhập lại. Không ngoại suy sang toàn danh mục.
+
+## CP456
+
+Wine 10 VI 00967, gói S1 8588ba0f0f58 và LANBoom 700793f0bc10.
+Lô cho `tools.qa.status` (cùng mã ca chỉ tính một lần):
+
+```text
+qa1123-gift404 qa1127-roles407 qa1129-xp409 qa1123-dialog408 qa1129-launch411 qa1129-sync412 qa1123-swap418 qa1123-pet418 qa1129-boss420 qa1123-hover422 qa1123-exact428 qa1123-short433 qa1123-full433 qa1123-ok433 --fail GE-BUG-009
+```
+
+* qa1129-ai415: nhấn Hợp Sức Mùa 2, gợi ý đấu AI nhưng vào Golem,
+  22 lần 204, thua solo. Đánh FAIL thủ công GE009 từ ảnh 006/008/011/016,
+  không đổi trạng thái BLOCKED của công cụ dò. Bản đo 72b4ec0f6925
+  (select434) nhận 16 cả hai vị trí Hợp Sức, 14 cả hai vị trí Quái Vật
+  và 0 cho Thường. mon435: bấm sớm từ Quái Vật không mở danh sách,
+  đợi xong mở được, chọn Pen, cả hai chết +30 mỗi ví. Kịch bản đánh trúng
+  báo thay đổi DB, không kết luận trả sai. GOLEM-DEFEAT thiếu cửa sổ.
+  Thử riêng c37488be4b43 (ai437): giữ 16, map 288 và bỏ quái thay thế;
+  vào sân trống, không phải bản sửa AI.
+* qa1129-launch411: ẩn 20,003 giây, 80 cập nhật, khoảng dài nhất 357 ms.
+  Resume riêng HEARTBEAT-10 sau hết giờ xdotool. Tạm dừng launcher 11,5 giây
+  gây mất nhịp và lỗi 10, vào lại Shop trên cùng S1. Không suy nguyên nhân
+  hai lần rớt cũ. hover422: 60 mẫu, ba hộp thoại có phản hồi nút,
+  không thấy nháy vùng nền và tiêu đề.
+* sync412: Golem trực tiếp 3199/3199, chênh trung vị 5,185%, đỉnh 19,37%.
+  Sau boss 2221/2221, trung vị 7,42%, đỉnh 20,18% vượt trần 20%
+  (ảnh 342/343 cách nhau 1,79 ms). boss420 đạt 18/18, mỗi người +100/+100;
+  giữ BLOCKED của xp409 (11/18). SnowBear ID 8 trúng ở lần 4/8/12,
+  một lần 205 mỗi máy. Dò riêng seal431: ID 5, một người chết;
+  turtle432: ID 0/1, hai lần 205 mỗi máy, không chết. Chưa thắng hai map.
+* short433 và full433: đúng hai thông báo riêng, không gửi 506, DB không đổi;
+  ok433 mua boom 9.900 Xu còn 0, thêm một món, gắn và tháo được.
+  swap418/pet418 so với swap425/pet425 trên S1 e672ee20ab5d:
+  đổi và chăm hai Pet loại 4/10, chế độ 1, tình cảm 7. Dữ liệu trước,
+  sau và kết quả Pet khớp; chỉ hai ca này được tính trên gói sau tách.
