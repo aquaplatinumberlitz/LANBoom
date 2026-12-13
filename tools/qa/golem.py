@@ -163,6 +163,18 @@ def defeated(events):
     return ids
 
 
+def lost_lane(events, removed):
+    # The two routes never cross the center wall. The log does not identify
+    # the fallen player, so keep trying if either half is already clear.
+    return (
+        any(e["event"] == "native_tls_room_request" and e.get("opcode") == 127
+            and e.get("subtype") == 19 for e in events)
+        and any(e["event"] == "native_tls_room_s2c" and e.get("opcode") == 170
+                and e.get("label") == "life170-19" for e in events)
+        and all(any(ids - removed for ids, _ in targets) for _, _, targets in ROUTES)
+    )
+
+
 def clear_arena(batch, host, guest, via_boss):
     # 129 reports stage zero even after 600/198. Scope IDs to the new arena.
     time.sleep(5 if via_boss else 2)
@@ -176,6 +188,10 @@ def clear_arena(batch, host, guest, via_boss):
             for who in (host, guest):
                 if not who.compare("match"):
                     raise FileNotFoundError("lost Golem HUD before clear")
+            if lost_lane(events, removed):
+                raise FileNotFoundError(
+                    f"player eliminated with both lanes unfinished ({len(removed)}/18 Golems)"
+                )
             mark = batch.mark(host.name, f"strike-{i}")
             tasks = [pool.submit(strike, who, route, removed, .43 if i % 3 == 1 else .63)
                      for who, route in zip((host, guest), ROUTES, strict=True)]
