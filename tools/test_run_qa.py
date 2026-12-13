@@ -185,6 +185,23 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(states["login"]["behavior"], "PASS")
             self.assertEqual(states["heartbeat"]["display"], "NOT TESTED")
 
+    def test_replay_does_not_claim_login_or_gameplay(self):
+        cases = {c.id: c for c in registry()}
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            selected = [cases[k] for k in ("SHOP-SELL-NAME", "ZOMBIE-CLOCK", "ROLE-MARKER")]
+            report = Report(root, {}, False, selected)
+            self.addCleanup(report.lock.close)
+            for case in selected:
+                report.begin(case)
+                report.end(case, "PASS", "offline")
+            report.coverage({})
+            result = json.loads((root / "coverage.json").read_bytes())
+            self.assertEqual(result["lifecycle"]["login"]["behavior"], "NOT TESTED")
+            self.assertEqual(result["equipment"]["sell-name"]["display"], "PASS")
+            self.assertEqual(result["equipment"]["sell"]["behavior"], "NOT TESTED")
+            self.assertEqual(result["multiplayer"]["role-marker"]["behavior"], "NOT TESTED")
+
     def test_resume(self):
         cases = registry()[:2]
         with tempfile.TemporaryDirectory() as d:

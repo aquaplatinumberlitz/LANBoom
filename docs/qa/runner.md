@@ -24,6 +24,9 @@ python3 tools/run_qa.py T3 --run candidate-plan --plan
   48 ảnh cuối theo thứ tự đường dẫn; đọc ảnh gốc trong từng ca. `plan.json` liệt kê ca
   và tổ hợp **dự kiến**, không phải thành tích. `PAIRWISE-BROWSE` thực chạy cặp thứ tự,
   tab Shop và túi; `SMART-MONKEY` đi tối đa 8 bước chỉ đọc, phát lại bằng `--seed`.
+  Các ca đọc lại ảnh hóa đơn, HUD và dấu người chơi chỉ chấm hiển thị. Lấy bằng chứng
+  đăng nhập, mua bán và thi đấu từ ca chạy client. Trong `maps`, `map-first` và
+  `map-early` chỉ chấm chọn và xem trước Pen/Seal, không chấm kết quả trận.
 - Tiếp tục với cùng HEAD, diff, công cụ, gói, ảnh, fixture, seed và danh sách ca;
   bỏ qua PASS, FLAKY và FAIL đã ghi. Muốn thử lại FAIL thì thêm `--retry-failed`.
   PASS sau FAIL là FLAKY. Có `pending`: kiểm biên nhận, ảnh, số dư và túi trước,

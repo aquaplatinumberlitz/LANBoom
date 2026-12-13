@@ -172,13 +172,28 @@ class Report:
                     entry.update(behavior=row["status"], scope=row["expect"])
                     if row["attempts"]:
                         entry["proof"] = row["attempts"][-1]["evidence"]
-            if recipe in {"boss-gauge", "boss-clock"}:
-                # Offline replay verifies a HUD, never login or a completed match.
-                entry = table["multiplayer"][recipe]
+            if recipe in {"boss-gauge", "boss-clock", "role-clock", "role-marker", "sell-name"}:
+                # Replays can verify a frame, never a login, transaction or round.
+                area = "equipment" if recipe == "sell-name" else "multiplayer"
+                entry = table[area].setdefault(recipe, cell())
                 entry.update(display=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
+            if recipe in {"ready-early", "repeat", "map-first", "map-early"}:
+                entry = cell()
+                entry.update(behavior=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                if row["status"] == "PASS":
+                    entry["display"] = "PASS"
+                if recipe.startswith("map-"):
+                    # A preview and selection do not prove a playable match.
+                    for name in ("MonPen01", "MonSeal01"):
+                        if name in table["maps"]:
+                            table["maps"][name][recipe] = entry.copy()
+                else:
+                    table["multiplayer"][recipe] = entry
             if recipe in ("golem-win", "boss-win", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS):
                 entry = table["multiplayer"][recipe]
                 entry.update(behavior=row["status"], scope=row["expect"])
@@ -272,15 +287,13 @@ class Report:
                 passed("maps", "Forest07", row)
                 passed("modes", "Normal", row)
                 table["modes"]["Normal"]["scope"] = "Forest07 1P vs 1P self-trap"
-            if recipe in ("role-clock", "role-marker", "role-contact"):
-                layers = ("display", "behavior") if recipe == "role-contact" else ("display",)
-                passed("multiplayer", recipe, row, layers)
+            if recipe == "role-contact":
+                passed("multiplayer", recipe, row)
                 table["multiplayer"][recipe]["scope"] = row["expect"]
-                if recipe == "role-contact":
-                    for name in ("Zombie04", "Gumiho01"):
-                        if name in table["maps"]:
-                            passed("maps", name, row)
-                            table["maps"][name]["scope"] = "two clients: role portraits, contact and timed win"
+                for name in ("Zombie04", "Gumiho01"):
+                    if name in table["maps"]:
+                        passed("maps", name, row)
+                        table["maps"][name]["scope"] = "two clients: role portraits, contact and timed win"
             if recipe == "role-timeout":
                 passed("multiplayer", "role-timeout", row)
                 table["multiplayer"]["role-timeout"]["scope"] = (
