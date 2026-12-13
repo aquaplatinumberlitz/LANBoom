@@ -4197,7 +4197,8 @@ async fn persist_f4_changes(
                 let decoration = cat
                     .sys_items_by_id
                     .get(&sys_item_id)
-                    .is_some_and(|r| matches!(r.item_type, 5 | 6));
+                    .is_some_and(|r| matches!(r.item_type, 5 | 6))
+                    || cat.decor_tile(sys_item_id).is_some();
                 if sub_slot != 255 || !decoration || !correlated || retained.contains(&sys_item_id)
                 {
                     continue;

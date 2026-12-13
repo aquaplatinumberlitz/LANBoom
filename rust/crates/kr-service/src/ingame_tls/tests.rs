@@ -3286,13 +3286,19 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             },
         );
     }
-    for (key, id, kind) in [(12346, 16, 5), (12347, 99, 6), (12348, 12, 4)] {
+    for (key, id, kind) in [
+        (12346, 16, 5),
+        (12347, 99, 6),
+        (12348, 12, 4),
+        (12349, 758, 10),
+    ] {
         cat.item_ids_by_key.insert(key, id);
         cat.sys_items_by_id.insert(
             id,
             SysItemCatalogRecord {
                 item_id: id,
                 item_type: kind,
+                field_68: if kind == 10 { 1 } else { 8 },
                 icon: vec![],
                 ..cat.sys_items_by_id[&42].clone()
             },
@@ -3406,6 +3412,34 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             assert!(gear.iter().any(|e| e.sku_id == "kr-item-12347"));
         }
         assert_eq!(service.inventory_list(pid).await.unwrap().len(), 3);
+        // Switching a character can reset the backdrop preview even if it
+        // was not removed. Only the corroborated omission should persist.
+        service
+            .purchase_native_lucci_item(pid, 12349, 0, "decor")
+            .await
+            .unwrap();
+        service
+            .equip_native_item(pid, "kr-item-12349", "kr-slot-t10-220")
+            .await
+            .unwrap();
+        let decor_reset = fields(&[
+            (3, Width::U8),
+            (0, Width::U8),
+            (2, Width::U16),
+            (255, Width::U16),
+            (758, Width::U32),
+            (255, Width::U16),
+            (99, Width::U32),
+        ]);
+        for retained in [&[758, 99][..], &[], &[12_345], &[99]] {
+            persist_f4_changes(pid, res, &decor_reset, Some(retained)).await;
+            let gear = service.equipped_list(pid).await.unwrap();
+            assert!(gear.iter().any(|e| e.sku_id == "kr-item-12347"));
+            assert_eq!(
+                gear.iter().any(|e| e.sku_id == "kr-item-12349"),
+                retained != [99]
+            );
+        }
         worker.shutdown().await.unwrap();
     });
 }
@@ -3445,6 +3479,39 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     assert_eq!(real_cat.sys_item_id(1_600_377), Some(151_348));
     assert_eq!(real_cat.sys_item_51_packets().len(), 2);
     assert_eq!(real_cat.sys_item_51_packets()[0], 1u16.to_le_bytes());
+
+    // Hidden aliases in either order; unrelated tabs must not acquire a tile.
+    let mut stock = vec![0, 7, 0, 0, 0];
+    for (key, id, tab) in [
+        (3377u32, 758u32, [255, 0]),
+        (1600140, 758, [3, 2]),
+        (1600141, 761, [3, 3]),
+        (1600136, 271, [3, 4]),
+        (1600138, 374, [3, 5]),
+        (3378, 374, [255, 0]),
+        (700018, 900, [0, 5]),
+    ] {
+        stock.extend(key.to_le_bytes());
+        stock.push(10);
+        stock.extend(3u32.to_le_bytes());
+        stock.extend(b"art");
+        for n in [key, id, 1, 13] {
+            stock.extend(n.to_le_bytes());
+        }
+        stock.extend(b"Icon/SlotDeco");
+        stock.extend([0; 21]);
+        let mut tail = [0; 83];
+        tail[15..17].copy_from_slice(&tab);
+        stock.extend(tail);
+    }
+    std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&stock)).unwrap();
+    let decor = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
+    let bg = &decor.sys_items_by_id[&758];
+    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (0, 1, 0));
+    assert_eq!(decor.sys_items_by_id[&761].field_68, 4);
+    assert_eq!(decor.sys_items_by_id[&271].field_68, 6);
+    assert_eq!(decor.sys_items_by_id[&374].field_68, 7);
+    assert_eq!(decor.sys_items_by_id[&900].field_68, 0);
 
     let _ = std::fs::remove_dir_all(&root);
 }

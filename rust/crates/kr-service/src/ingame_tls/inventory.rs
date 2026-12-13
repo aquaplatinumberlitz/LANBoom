@@ -127,10 +127,19 @@ pub(super) async fn build_f4_inventory_224_payload(
         return Ok(None);
     };
     let mut bombs = [0; BOMB_SLOTS.len()];
-    let equipped_by_sku: std::collections::HashMap<String, u8> = service
-        .equipped_list(player_id)
-        .await
-        .unwrap_or_default()
+    let equipped = service.equipped_list(player_id).await.unwrap_or_default();
+    // A legacy SlotDeco may still use the shared, inaccessible key. Keep
+    // that key for 512 removal. Never project over a newer item in the tile.
+    let legacy_tile = equipped
+        .iter()
+        .find(|eq| eq.slot == "kr-slot-t10-219")
+        .and_then(|eq| cat.native_sys_id(&eq.sku_id))
+        .and_then(|id| cat.decor_tile(id));
+    let occupied_tile = legacy_tile.is_some_and(|tile| {
+        let key = format!("kr-slot-t10-{tile}");
+        equipped.iter().any(|eq| eq.slot == key)
+    });
+    let equipped_by_sku: std::collections::HashMap<String, u8> = equipped
         .into_iter()
         .filter_map(|eq| {
             // 654 supplies the order; 224 must also set the native DIYBomb marker.
@@ -156,6 +165,14 @@ pub(super) async fn build_f4_inventory_224_payload(
                 .strip_prefix("kr-slot-")
                 .and_then(|s| s.rsplit('-').next())
                 .and_then(|s| s.parse::<u8>().ok())?;
+            let slot_idx = if eq.slot == "kr-slot-t10-219" {
+                if occupied_tile {
+                    return None;
+                }
+                legacy_tile.unwrap_or(slot_idx)
+            } else {
+                slot_idx
+            };
             Some((eq.sku_id, slot_idx))
         })
         .collect();

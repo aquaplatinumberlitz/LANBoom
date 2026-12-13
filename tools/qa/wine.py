@@ -1357,6 +1357,8 @@ class Batch:
                     save(self.dest / "choices.json", results)
             who.click(454, 545)
             who.close_profile()
+        elif recipe == "decor-switch":
+            self.slot_decor(who, self.snapshot(), recipe)
         elif recipe == "profile-remove":
             self.remove_before_switch(who)
         elif recipe == "profile-switch":
@@ -1745,6 +1747,70 @@ class Batch:
             return "FAIL", "visual mismatch: " + ", ".join(errors)
         return "PASS", "reviewed VI regions and unchanged account"
 
+    def slot_decor(self, who, before, recipe):
+        player = self.cfg["players"][0]
+        # Tile order is not bag order. The bag compacts and sorts by item key.
+        items = (1600140, 1600141, 1600136, 1600138) if recipe in {"decor-set", "decor-switch"} else (1600140,)
+        slots = (220, 223, 225, 226)
+        tiles = [(player, f"kr-slot-t10-{slots[i]}", f"kr-item-{key}") for i, key in enumerate(items)]
+        old = (player, "kr-slot-t10-219", tiles[0][2])
+        legacy = recipe == "backdrop-legacy"
+        if not {"bg_empty", "bg_stored", "bg_occupied", "bg_header"} <= self.refs.keys():
+            raise FileNotFoundError("need reviewed decor regions")
+        gear = before["equipped"]
+        keys = {key for _, _, key in tiles}
+        occupied = [r for r in gear if r[0] == player and (r[2] in keys or r[1].startswith("kr-slot-t10-"))]
+        other = {key for pid, _, key in gear if pid == player and key not in keys}
+        bag = [r for r in before["inventory"] if r[0] == player and r[1] not in other]
+        switch = recipe == "decor-switch"
+        expected_slots = tiles if switch else ([old] if legacy else [])
+        if occupied != expected_slots or bag != sorted((player, k, 1, None) for k in keys):
+            raise FileNotFoundError("need isolated permanent decor set with matching legacy state")
+
+        fixed = [r for r in gear if r not in expected_slots]
+        worn = set(range(4)) if switch else ({0} if legacy else set())
+
+        def check_tiles():
+            for i in range(len(items)):
+                who.screen("bg_occupied" if i in worn else "bg_empty", offset=(62 * i, 0))
+            for i in range(len(items) - len(worn)):
+                who.screen("bg_stored", offset=(72 * i, 0))
+            who.screen("bg_header")
+
+        order = [2, 3, 0, 1, 3, 1, 2, 0] if len(items) == 4 else [0, 0]
+        if switch:
+            # First close without removing anything, then remove each tile
+            # before switching. Re-equip the only stored item between trials.
+            order = [None, 0, 0, 1, 1, 2, 2, 3, 3]
+        for i in ([0] if legacy else []) + order:
+            who.profile()
+            who.bag()
+            who.click(641, 106)
+            who.hover(420, 330)
+            check_tiles()
+            remove = i in worn
+            if i is not None:
+                who.equip((462 + i * 62, 180) if remove else (475, 410), "bag",
+                          remove=remove, clear_cursor=True)
+                worn.symmetric_difference_update({i})
+                check_tiles()
+            if switch and (i is None or remove):
+                who.step("info", "bag", (628, 70))
+                who.change_avatar()
+                start = self.mark(who.name, "switch-decor")
+                who.close_profile()
+            else:
+                start = self.mark(who.name, "save-decor")
+                who.close_bag()
+            self.event(start, "native_tls_live_fullgame_dispatched", 512)
+            expected = dict(before, equipped=sorted(fixed + [tiles[n] for n in worn]))
+            actual = self.snapshot()
+            if actual != expected:
+                save(self.dest / "wrong-decor.json", actual)
+                label = items[i] if i is not None else "switch only"
+                raise AssertionError(f"wrong decor slot, inventory or balance after 512 for {label}")
+        return expected
+
     def equip_boom(self, who):
         if not self.sql(
             "SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id='kr-item-1602075' AND quantity=1",
@@ -1815,7 +1881,7 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
-            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch", "profile-remove"}
+            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch", "profile-remove", "decor-switch"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
@@ -1972,6 +2038,8 @@ class Batch:
                 verdict = self.dialogs(a)
             elif case.recipe == "shop-visual":
                 verdict = self.shop_visual(a)
+            elif case.recipe in {"backdrop", "backdrop-legacy", "decor-set"}:
+                expected = self.slot_decor(a, before, case.recipe)
             elif case.recipe == "boom-equip":
                 self.equip_boom(a)
             else:
@@ -2005,11 +2073,13 @@ class Batch:
                 before["cash"] != after["cash"] or before["players"] != after["players"]
             ):
                 raise AssertionError("Unlock All purchase changed wallet")
+            if case.recipe in {"backdrop", "backdrop-legacy", "decor-set"} and expected != after:
+                raise AssertionError("unexpected backdrop, inventory or wallet delta")
             if case.recipe == "pet-swap" and expected != after:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

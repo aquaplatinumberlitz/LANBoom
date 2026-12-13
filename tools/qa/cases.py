@@ -98,6 +98,10 @@ PET-SWAP|P1|B|profile close_profile shop browse offer buy leave_shop profile clo
 GE-BUG-011|P1|B|shop browse leave_shop|Dragoni 4100192 pet type and use
 GE-BUG-012|P1|B|shop browse leave_shop|Bomb295 and Bomb310 icons and use
 GE-BUG-013|P1|B|profile bag close_bag|CharDeco layers for wings, MotionBlur and glasses
+BAG-BACKDROP|P1|B|profile bag equip close_bag profile bag unequip close_bag|1600140 goes into tile 220, can be removed, title intact, balances unchanged; no art claim|backdrop
+BAG-BACKDROP-OLD|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag unequip close_bag|Recover legacy 219 via tile 220 then equip and remove 1600140; no art claim|backdrop-legacy
+BAG-DECOR-SET|P1|B|profile bag equip close_bag profile bag equip close_bag profile bag equip close_bag profile bag equip close_bag profile bag unequip close_bag profile bag unequip close_bag profile bag unequip close_bag profile bag unequip close_bag|Four SlotDeco tiles 220, 223, 225, 226 coexist and clear independently, no art claim|decor-set
+PROFILE-DECOR-SWITCH|P1|B|profile bag unequip info close_profile profile bag equip close_bag|Switch alone retains all four tiles; explicit removals before switching persist individually|decor-switch
 GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
 LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
@@ -161,6 +165,7 @@ RUST = {
     "PVP-REWARDS": "enabled_economy_settles_once_then_shop_equip",
     "RC3-18": "native_shop_buy_lucci_debits_balance",
     "BAG-EMPTY": "unlock_all_bag_only_contains_owned_items",
+    "BAG-BACKDROP": "loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs",
     "RC3-7": "inventory_expiry_matches_date",
     "RC3-10": "profile_exit_distinguishes_switch",
     "GEAR-RENT": "timed_items_extend_from_now",
