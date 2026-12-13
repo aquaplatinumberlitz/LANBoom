@@ -536,9 +536,9 @@ impl State {
                                 "event": "native_tls_room_selected", "opcode": opcode, "players": self.sessions.len()
                             }),
                         );
-                        if opcode == 81
-                            && let Some(bm) = resources.bot_manager.as_ref()
-                            && bm.initial_bots() > 0
+                        let ai_battle = session.ai_battle_player();
+                        if let Some(bm) = resources.bot_manager.as_ref()
+                            && (ai_battle || (opcode == 81 && bm.initial_bots() > 0))
                             && driver
                                 .authorities()
                                 .first()
@@ -550,7 +550,7 @@ impl State {
                             tokio::spawn(async move {
                                 // Brief yield so host sends C->S 585 setup before guests enter.
                                 tokio::time::sleep(Duration::from_millis(60)).await;
-                                let _ = bm.maybe_spawn_initial_bots(room_num).await;
+                                let _ = bm.spawn_opening_bots(room_num, ai_battle).await;
                             });
                         }
                     }

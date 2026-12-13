@@ -395,9 +395,11 @@ pub(crate) fn bot_room_snapshot(
         .admission_capacity()
         .saturating_sub(runtime.model.members.len());
     let available_slots = (0..runtime.model.capacity())
-        .filter(|&slot| runtime.model.slot_available(slot as u8))
+        .filter(|&slot| {
+            runtime.model.slot_available(slot as u8) && runtime.model.allows_side(slot as u8, true)
+        })
         .count();
-    let open_slots = max_add.min(available_slots);
+    let mut open_slots = max_add.min(available_slots);
     let mut member_teams: Vec<(u8, u32, u8)> = runtime
         .model
         .members
@@ -405,6 +407,10 @@ pub(crate) fn bot_room_snapshot(
         .map(|m| (m.slot, m.key.identity, m.team))
         .collect();
     member_teams.sort_by_key(|&(slot, _, _)| slot);
+    if runtime.model.waiting.ai_battle {
+        let humans = member_teams.partition_point(|&(slot, _, _)| slot < 4);
+        open_slots = open_slots.min(humans.saturating_sub(member_teams.len() - humans));
+    }
     let admitted_characters = runtime
         .managed_round
         .as_ref()
@@ -432,6 +438,7 @@ pub(crate) fn bot_room_snapshot(
         open_slots,
         password: runtime.model.waiting.password.clone(),
         team_mode: runtime.selector == wire::RoomTeamSelector::Manner,
+        ai_battle: runtime.model.waiting.ai_battle,
         coop_single_team: runtime
             .wire_room_mode()
             .is_some_and(wire::is_coop_diagnostic_room_mode),
@@ -1439,6 +1446,7 @@ pub(crate) fn configure_selected_room(
         room.model.set_solo_start_mode(mode, game_type)?;
     }
     room.model.waiting.mode = selected;
+    room.model.waiting.ai_battle = selected == Some(16) && room.maps.is_some();
     if let Some(mode) = selected
         && wire::hidden_catch::is_hidden_catch_room_mode(mode)
     {
@@ -1509,8 +1517,11 @@ pub(crate) fn full_idle(shared: &Shared) -> io::Result<bool> {
     full_idle_roster(shared, 1)
 }
 pub(crate) fn full_idle_roster(shared: &Shared, local_count: usize) -> io::Result<bool> {
+    full_idle_side(shared, local_count, false)
+}
+pub(crate) fn full_idle_side(shared: &Shared, local_count: usize, bot: bool) -> io::Result<bool> {
     let runtime = shared.lock().map_err(|_| err("room unavailable"))?;
-    Ok(runtime.model.phase == Phase::Idle && !runtime.has_vacancy(local_count))
+    Ok(runtime.model.phase == Phase::Idle && !runtime.has_vacancy_on_side(local_count, bot))
 }
 pub(crate) type CustomMapReadyAndIndices =
     (Option<Vec<u8>>, wire::custom_map::CustomMapTableIndices);
@@ -1667,13 +1678,10 @@ impl Runtime {
     ///   room in `S02` Solo Practice mode (`22`) with disabled team buttons.
     /// - `15` (`LUYỆN TẬP` Practice) in non-custom selectable catalog rooms projects `22` (`(1, 1)`
     ///   threshold with normal PvP map filter so Solo 1P can practice on `Forest07` / normal maps).
-    /// - `16` (`HỢP SỨC` GUI button) in selectable catalog rooms projects `14` (`filter_mode = 3`
-    ///   Monster Co-op so `CHỌN BẢN ĐỒ` lists Monster Co-op maps and `MonGolem01` starts cleanly).
     fn wire_room_mode(&self) -> Option<u8> {
         match self.room_mode() {
             Some(15) if self.model.custom_map_spawns.is_some() => Some(0),
             Some(15) if self.maps.is_some() => Some(22),
-            Some(16) if self.maps.is_some() => Some(14),
             other => other,
         }
     }
@@ -1703,9 +1711,14 @@ impl Runtime {
     }
 
     fn has_vacancy(&self, additional: usize) -> bool {
+        self.has_vacancy_on_side(additional, false)
+    }
+    fn has_vacancy_on_side(&self, additional: usize, bot: bool) -> bool {
         self.model.members.len().saturating_add(additional) <= self.admission_capacity()
             && (0..self.model.capacity())
-                .filter(|&slot| self.model.slot_available(slot as u8))
+                .filter(|&slot| {
+                    self.model.slot_available(slot as u8) && self.model.allows_side(slot as u8, bot)
+                })
                 .take(additional)
                 .count()
                 == additional
@@ -3047,6 +3060,14 @@ impl Runtime {
     }
 }
 impl Session {
+    pub(crate) fn ai_battle_player(&self) -> bool {
+        self.shared.lock().is_ok_and(|r| {
+            r.model.waiting.ai_battle
+                && r.member(self.identity, self.connection)
+                    .is_ok_and(|m| m.slot < 4)
+        })
+    }
+
     pub(crate) fn public_room_key(&self) -> Option<crate::room_registry::RoomKey> {
         self.shared.lock().ok()?.public_key
     }
@@ -4295,6 +4316,7 @@ impl Session {
         opcode: u32,
         body: &[u8],
         roster: &[u32],
+        bot: bool,
     ) -> io::Result<Observation> {
         if !matches!(opcode, 81 | 82)
             || !(1..=2).contains(&roster.len())
@@ -4302,7 +4324,7 @@ impl Session {
         {
             return Err(err("invalid local room selection"));
         }
-        self.packet_owned(opcode, body, None, Some(roster))
+        self.packet_owned(opcode, body, None, Some((roster, bot)))
     }
     /// Room-wide native commands on the waiting-room transport. The two
     /// accounts are checked and mutated together before any batch is visible.
@@ -4491,7 +4513,7 @@ impl Session {
         opcode: u32,
         body: &[u8],
         expected: Option<Membership>,
-        selection_roster: Option<&[u32]>,
+        selection_roster: Option<(&[u32], bool)>,
     ) -> io::Result<Observation> {
         let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
         if r.channels
@@ -5036,7 +5058,7 @@ impl Session {
                                 .iter()
                                 .position(|c| c.code == 307)
                                 .or_else(|| catalog.choices.iter().position(|c| c.code == 1126)),
-                            Some(16) => catalog.choices.iter().position(|c| c.code == 501),
+                            Some(16) => catalog.choices.iter().position(|c| c.code == 288),
                             Some(33) => catalog
                                 .choices
                                 .iter()
@@ -5102,8 +5124,9 @@ impl Session {
                         ..Observation::default()
                     });
                 }
-                let roster = selection_roster.unwrap_or(std::slice::from_ref(&self.identity));
-                if !r.has_vacancy(roster.len()) {
+                let (roster, bot) =
+                    selection_roster.unwrap_or((std::slice::from_ref(&self.identity), false));
+                if !r.has_vacancy_on_side(roster.len(), bot) {
                     return Err(err("selected map admission capacity exhausted"));
                 }
                 let key = if selection_roster.is_some() {
@@ -5118,7 +5141,8 @@ impl Session {
                             return Err(err("local room roster has no current account owner"));
                         }
                     }
-                    new_keys = next.enter_local_roster(roster, self.connection, opcode == 81)?;
+                    new_keys =
+                        next.enter_roster_on_side(roster, self.connection, opcode == 81, bot)?;
                     new_keys[0]
                 } else {
                     let key = next.enter(self.identity, self.connection, opcode == 81)?;
@@ -5157,7 +5181,6 @@ impl Session {
                 };
                 let projected_mode = match next.waiting.mode.or_else(|| r.configured_room_mode()) {
                     Some(15) if r.maps.is_some() => Some(22),
-                    Some(16) if r.maps.is_some() => Some(14),
                     other => other,
                 };
                 let reply = if let Some(mode) = projected_mode {
@@ -5580,6 +5603,9 @@ impl Session {
                     (None, Some(team))
                 };
                 // Room controls can be clickable before the final setup write.
+                if next.waiting.ai_battle && team.is_some_and(|t| t != member.team) {
+                    return Ok(Observation::default());
+                }
                 // Keep just the last validated team on this membership, without
                 // allowing early Ready or overriding an in-flight 110.
                 if let Some(team) = team
@@ -5736,6 +5762,12 @@ impl Session {
                     for key in pending_setup {
                         let _ = next.setup(key);
                     }
+                }
+                if next.waiting.ai_battle && !next.ai_sides_ready() {
+                    return Ok(Observation {
+                        start_rejection: Some("missing_ai_opponent"),
+                        ..Observation::default()
+                    });
                 }
                 let solo = next.allows_solo_start() && next.members.len() == 1;
                 if r.rules.c2_c3.utilities {
@@ -5995,7 +6027,7 @@ impl Session {
                     && r.body_opt(Template::Start121)
                         .and_then(|body| wire::start121_map(body).ok())
                         .is_some_and(|(code, name)| code == 774 && name == b"MonWarsBBR");
-                if wars || r.native_role_start(solo)? {
+                if wars || next.waiting.ai_battle || r.native_role_start(solo)? {
                     let source = start_payload
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
@@ -6489,6 +6521,22 @@ impl Session {
                 let code = read_uint(&body[..2], Width::U16).map_err(io::Error::other)? as u16;
                 let index = read_uint(&body[2..], Width::U32).map_err(io::Error::other)? as u32;
                 let catalog = r.maps.as_ref().expect("catalog");
+                // The native AI picker also lists Tutorial and Hidden Catch.
+                // Keeping silent after Confirm leaves both room controls disabled.
+                if next.waiting.ai_battle && !matches!(code, 287..=290) {
+                    if member.setup && next.phase == Phase::Idle && next.host == Some(self.identity)
+                    {
+                        let mut batch = Runtime::member_batch(
+                            member.key,
+                            None,
+                            0,
+                            vec![("map117".into(), r.reply(Template::Map117, None))],
+                        );
+                        batch.map_revision = Some(r.map_revision);
+                        r.publish(next, vec![(self.identity, batch)])?;
+                    }
+                    return Ok(Observation::default());
+                }
                 let chosen = match catalog.select(code, index) {
                     Ok(chosen) => chosen,
                     Err(error) => {

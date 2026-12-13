@@ -42,7 +42,7 @@ impl Session {
             && next.members.len() == 1
             && next.host == Some(self.identity)
             && r.maps.is_some()
-            && r.wire_room_mode() == Some(14);
+            && matches!(r.wire_room_mode(), Some(14 | 16));
         let mut own_packets = vec![("own106".into(), r.player(m, next.host)?)];
         append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
         effects.push((

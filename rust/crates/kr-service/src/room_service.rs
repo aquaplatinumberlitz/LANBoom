@@ -52,6 +52,7 @@ pub(crate) struct LobbyUser {
 struct Owner {
     connection: u64,
     selected: Option<RoomKey>,
+    bot_target: Option<RoomKey>,
     display_name: Option<Vec<u8>>,
     player_id: Option<i64>,
 }
@@ -147,9 +148,21 @@ impl LocalLobby {
             Some(b) => (82, b),
             None => (opcode, body),
         };
+        let bot_target = self.channels[0].owner(&state)?.bot_target;
+        if let Some(target) = bot_target
+            && opcode == 82
+            && !state
+                .rooms
+                .get(target)
+                .is_ok_and(room_io::bot_room_host_is_setup)
+        {
+            // The host may have left while the opponent entered the lobby.
+            return Ok(LocalSelection::Full);
+        }
         let key = hub.selection_key(&mut state, opcode, body)?;
+        let bot = opcode == 82 && self.channels.len() == 1 && bot_target == Some(key);
         if (opcode == 82 && !room_io::join_access(state.rooms.get(key)?, body)?.1)
-            || room_io::full_idle_roster(state.rooms.get(key)?, self.channels.len())?
+            || room_io::full_idle_side(state.rooms.get(key)?, self.channels.len(), bot)?
         {
             if opcode == 81 {
                 let _ = state.rooms.remove_if(key, room_io::removable);
@@ -176,7 +189,7 @@ impl LocalLobby {
                 .iter()
                 .map(|channel| channel.identity)
                 .collect();
-            sessions[0].select_local_roster(opcode, body, &identities)?;
+            sessions[0].select_local_roster(opcode, body, &identities, bot)?;
             Ok(sessions)
         })();
         match attempt {
@@ -458,6 +471,7 @@ impl Hub {
                 Owner {
                     connection,
                     selected: None,
+                    bot_target: None,
                     display_name,
                     player_id,
                 },
@@ -607,6 +621,19 @@ impl Hub {
         let state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
         Ok(state.rooms.entries().map(|entry| entry.key).collect())
     }
+    // BotPeer calls this after lobby admission, before joining. The marker
+    // belongs to this connection and exact room, never to a displayed name.
+    pub(crate) fn mark_bot_target(&self, identity: u32, session: u16, id: u32) -> io::Result<()> {
+        let mut state = self.state.lock().map_err(|_| err("room hub unavailable"))?;
+        let key = state.rooms.selection(session, RoomId(id))?;
+        let owner = state
+            .owners
+            .get_mut(&identity)
+            .ok_or_else(|| err("missing bot lobby owner"))?;
+        owner.bot_target = Some(key);
+        Ok(())
+    }
+
     pub(crate) fn bot_room_snapshot_by_number(
         &self,
         room_number: u16,
@@ -834,6 +861,7 @@ impl Hub {
             Owner {
                 connection,
                 selected: None,
+                bot_target: None,
                 display_name: None,
                 player_id: None,
             },

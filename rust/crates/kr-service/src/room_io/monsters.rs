@@ -150,7 +150,7 @@ pub(super) fn start_packets(
                 "monhost204",
                 f3_delegate_only_204(first.boss_object_id, host_slot)?,
             )]
-        } else if r.emit_f3_spawn_203_204() {
+        } else if r.emit_f3_spawn_203_204() && !next.waiting.ai_battle {
             let should_spawn = r.maps.is_none()
                 || matches!(r.room_mode(), Some(14 | 16 | 19 | 22 | 32 | 33))
                 || is_f3_pve_map(map_ref);

@@ -41,6 +41,7 @@ pub struct BotRoomSnapshot {
     pub password: Vec<u8>,
     pub team_mode: bool,
     pub coop_single_team: bool,
+    pub ai_battle: bool,
     pub player_choices: bool,
     /// `(slot, wire_id, team)` sorted by `slot`.
     pub member_teams: Vec<(u8, u32, u8)>,
@@ -626,12 +627,16 @@ impl BotManager {
         let final_total = simulated_teams.len() + prepared_auths.len();
         let mut pending_launches: Vec<PendingBotLaunch> = Vec::with_capacity(prepared_auths.len());
         for (step, (bot_index, auth)) in prepared_auths.into_iter().enumerate() {
-            let chosen_team = choose_balanced_bot_team_for_total(
-                snapshot.coop_single_team,
-                snapshot.team_mode,
-                &simulated_teams,
-                final_total,
-            );
+            let chosen_team = if snapshot.ai_battle {
+                3
+            } else {
+                choose_balanced_bot_team_for_total(
+                    snapshot.coop_single_team,
+                    snapshot.team_mode,
+                    &simulated_teams,
+                    final_total,
+                )
+            };
             simulated_teams.push(chosen_team);
             let start_pos = (bot_index + step) % char_pool.len();
             let chosen_char = (0..char_pool.len())
@@ -652,6 +657,7 @@ impl BotManager {
                 auth,
                 room_session: snapshot.key.session,
                 room_id: snapshot.key.id.0,
+                ai_battle: snapshot.ai_battle,
                 host_create: None,
                 password_bytes: password_bytes.clone(),
                 player_choices: snapshot.player_choices,
@@ -807,7 +813,15 @@ impl BotManager {
     /// `C->S 585 -> table238 + map117` setup so initial host `C->S 96` map selection
     /// never races guest setup.
     pub async fn maybe_spawn_initial_bots(&self, room_number: u16) -> io::Result<usize> {
-        if self.initial_bots == 0 || !self.bot_mode.allows_room_bots() {
+        self.spawn_opening_bots(room_number, false).await
+    }
+
+    pub(crate) async fn spawn_opening_bots(
+        &self,
+        room_number: u16,
+        ai_battle: bool,
+    ) -> io::Result<usize> {
+        if (!ai_battle && self.initial_bots == 0) || !self.bot_mode.allows_room_bots() {
             return Ok(0);
         }
         let host_setup_deadline = Instant::now() + Duration::from_secs(12);
@@ -820,6 +834,22 @@ impl BotManager {
             tokio::time::sleep(Duration::from_millis(80)).await;
         }
         tokio::time::sleep(Duration::from_millis(150)).await;
+        if ai_battle {
+            let Some(snapshot) = self.hub.bot_room_snapshot_by_number(room_number)? else {
+                return Ok(0);
+            };
+            if !snapshot.ai_battle || snapshot.open_slots == 0 {
+                return Ok(0);
+            }
+            return self
+                .spawn_bots_for_room(
+                    room_number,
+                    snapshot.open_slots,
+                    self.default_difficulty,
+                    None,
+                )
+                .await;
+        }
         if self.initial_bots_used.swap(true, Ordering::AcqRel) {
             return Ok(0);
         }
@@ -861,6 +891,19 @@ impl BotManager {
                             && let Some(group) = state.rooms.get_mut(&room_number)
                         {
                             group.awaiting_human_join_until = None;
+                            if snap.ai_battle && snap.in_waiting_room {
+                                // A human left. Retire surplus opponents from the last slots
+                                // without releasing their identities until their peers exit.
+                                let humans =
+                                    snap.member_teams.partition_point(|&(slot, _, _)| slot < 4);
+                                for (_, wid, _) in snap.member_teams.iter().skip(2 * humans) {
+                                    if let Some(bot) =
+                                        group.bots.iter().find(|bot| bot.wire_id == *wid)
+                                    {
+                                        let _ = bot.leave_tx.send(true);
+                                    }
+                                }
+                            }
                         }
                     } else {
                         let grace_active = self
@@ -973,6 +1016,7 @@ impl BotManager {
             auth,
             room_session: 0,
             room_id: 0,
+            ai_battle: false,
             host_create: Some(BotHostCreateSpec {
                 title: title.to_owned(),
                 min_members_to_start,
