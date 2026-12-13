@@ -1,8 +1,7 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/profile-removal-1123` trên `0e0f7b05`.
-[CP435](../evidence/checkpoints/records/CP435.json) · Tháo 217/218 trước khi
-đổi nhân vật. T1 đạt 32 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/golem-lane-1129` trên `8ec09346`.
+[CP436](../evidence/checkpoints/records/CP436.json) · Hạ quái hai máy. T1 đạt 32 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
 
 <!-- counts -->
 
@@ -10,25 +9,25 @@ S1 `905fc09179cc` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 35 | 30 | 5 | 5 | 0 | 0 | 0 | 30 |
-| P1 | 56 | 27 | 11 | 11 | 0 | 0 | 0 | 45 |
+| P0 | 36 | 31 | 8 | 7 | 1 | 0 | 1 | 27 |
+| P1 | 56 | 27 | 13 | 13 | 0 | 0 | 0 | 43 |
 | P2 | 7 | 5 | 5 | 5 | 0 | 0 | 0 | 2 |
-| Tổng | 98 | 62 | 21 | 21 | 0 | 0 | 0 | 77 |
+| Tổng | 99 | 63 | 26 | 25 | 1 | 0 | 1 | 72 |
 
-Lô: `qa1123-switch92`, `qa1123-suite92`, `qa1123-review92`, `qa1123-shop92`, `qa1123-visual92`, `qa1123-pet92`, `qa1123-rent92`.
+Lô: `qa1123-switch92`, `qa1123-suite92`, `qa1123-review92`, `qa1123-shop92`, `qa1123-visual92`, `qa1123-pet92`, `qa1123-rent92`, `qa1129-lane95`, `qa1129-pair96`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Không cộng lần dò hoặc lặp lại trên cùng build.
+Gói CP435 trước tách module kho; không gán PASS cho gói đóng lại từ main.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay | 373 map kiểm hình học; chưa chơi trận trên gói này. | Mọi mode công khai, thắng Golem, AI và hạng SS. |
+| Gameplay | 373 map kiểm hình học. MonWarsBBR 10 đòn, HP và giờ đúng; MonGolem01 trượt 2 lần solo, hạ 3 quái khi phối hợp. | Mọi mode công khai, thắng Golem, AI và hạng SS. |
 | Shop | 8.165 dòng dữ liệu. 7 Nón khớp R37, 2 boom khớp ảnh chuẩn. Mua, hủy/xóa, quà, bán 1600033 +20.000 Vàng. | Tên trống ở kết quả bán, danh mục còn lại, giá và alias. |
 | Trang bị | Túi trống, 26/26, tháo 217/218 rồi đổi nhân vật, chiều gắn +15, boom thuê 53 giờ và vĩnh viễn, Pet010, đổi và cho Pet ăn. | Pet khác, hạn giữa phiên, tháo sạch. |
-| Multiplayer | B thấy quà lúc đăng nhập. | Hiệu ứng phía khác, đồng bộ quái, đổi chủ, reconnect. |
+| Multiplayer | B nhận quà. Cả hai mất 3 Golem, nhưng vị trí lệch 16,69% khi vào thẳng (FAIL), 13,68% sau boss (BLOCKED). | Hiệu ứng, đổi chủ, reconnect. |
 | Lifecycle | Prelogin, đăng nhập lại sau xóa và bán, kiểm DB. | Restart server, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
 
 **Sổ lỗi từ CP413:** 43 phát hiện, 34 đã sửa và kiểm lại, 9 mở.

@@ -198,6 +198,17 @@ T2 S1 thường VI 800×600 với `qa1129-pair48.json`, hai người không gắ
 ảnh gốc và sự kiện từ lượt đó kể cả khi phần Golem sau chuyển màn bị lỗi.
 Không thay được bài thắng/thua trọn trận. Không ghép số liệu từ các gói chẩn đoán.
 
+* GOLEM-LANE (`qa1129-hit93.json`, S1 thường) thử hạ quái ở góc dưới
+  trái MonGolem01. Giữ người thứ hai ở trên, người thứ nhất đặt tối đa
+  8 lần rồi né trái và xuống, dừng sau đòn trúng. So số lệnh đặt 118 với
+  159 hai bên, báo trúng 129 với 205 trên mỗi luồng. Mỗi máy đo 6 ảnh
+  trước và 6 ảnh sau, xem `lane.json`. Trên mặt nạ màu đá bên dưới,
+  lấy diện tích lớn nhất trong vùng (0,65,28,108) vì quái có thể chồng
+  lên nhau. Ba con lúc đầu cần 90–120 ô; còn hai, một hoặc hết cần
+  60–80, 28–44 hoặc 0–6. Không trúng hoặc ảnh không đủ rõ: BLOCKED.
+  Kiểm kho, điểm và về sảnh. Không chứng nhận cả màn, AI hay độ trễ.
+  Nếu đã mất HUD, không dùng tọa độ thoát trong trận: cùng vị trí ở phòng
+  sẽ mở tin nhắn. Kiểm 175 và 180 trước khi quy lỗi cho game.
 * GOLEM-SYNC vào thẳng MonGolem01. BOSS-GOLEM bắt đầu từ MonWarsBBR,
   đặt boom rồi né trái, chờ 118 và báo trúng đối tượng 0, màn 0. Sau mười lần,
   cả hai cần 205, 600 và 198 theo thứ tự, không có 175. BOSS-GAUGE kiểm
@@ -225,7 +236,10 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   nếu thiếu lần đặt thứ hai trong lúc giữ. Tránh hàng của khách để không
   nhốt khách bằng lần đặt cuối.
 * Cả hai đường đo sáu cặp ảnh cách khoảng 2 giây, sau đó thoát về sảnh.
-  Từ lượt chụp song song, xem cửa sổ chụp mỗi máy trong `capture-ms.json`.
+  Với `python-xlib` trên Xvfb 24 bit, gửi cả hai yêu cầu lấy ảnh trước khi
+  chờ trả về. `capture-ms.json` từ CP436 ghi thời điểm gửi và bắt đầu đọc
+  được dữ liệu (ms, gốc ở lần gửi A); không phải timestamp render trong game.
+  Thiếu Xlib không chấm đồng bộ. File trước đó tính cả đổi màu và co ảnh.
   Xem `golem.json`: 22 lệnh 204 mỗi máy. Trên server so chênh lệch
   hai mẫu health đầu/cuối trong cửa sổ đo, không nhận trên 5% tổng gói bị
   từ chối hoặc hết hạn. Số gửi tới QUIC không chứng minh client đã nhận.

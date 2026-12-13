@@ -58,6 +58,28 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             walk(["profile", "buy"])
 
+    def test_golem_removal_needs_both_views_and_both_streams(self):
+        from qa.golem import check_lane
+
+        def reply(op, stream):
+            return {"event": "native_tls_room_s2c", "opcode": op, "stream_id": stream}
+
+        events = [
+            {"event": "native_tls_room_request", "opcode": 118},
+            reply(159, 4), reply(159, 8),
+            {"event": "native_tls_coop_hit", "stage": 0, "object": 4, "a": 1, "b": 0},
+            reply(205, 4), reply(205, 8),
+        ]
+        # Two clients after the first hit of hit94; moving stones overlap in some frames.
+        images = {"before": [[107, 79, 98, 101], [70, 102, 102, 103]],
+                  "after": [[70, 70, 73, 74], [67, 69, 71, 69]]}
+        self.assertEqual(check_lane(events, images), 1)
+        with self.assertRaises(AssertionError):
+            check_lane(events[:-1] + [reply(205, 4)], images)
+        images["after"][1] = images["before"][1]
+        with self.assertRaises(AssertionError):
+            check_lane(events, images)
+
     def test_pairwise(self):
         rows = list(browse_pairs())
         self.assertTrue(all(walk(path) == "lobby" for _, path in rows))

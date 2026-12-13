@@ -131,7 +131,7 @@ class Report:
                           "shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-sync", "boss-golem", "boss-timeout", "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
+                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
             },
             "lifecycle": {
                 k: cell()
@@ -164,7 +164,7 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in ("golem-sync", "boss-golem", "boss-timeout"):
+            if recipe in ("golem-sync", "golem-lane", "boss-golem", "boss-timeout"):
                 entry = table["multiplayer"][recipe]
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
@@ -231,7 +231,7 @@ class Report:
             if row["recipe"] == "boom-equip":
                 passed("equipment", "boom", row)
                 table["equipment"]["boom"]["scope"] = "register/remove 153198 only"
-            if recipe in ("golem-sync", "boss-golem", "boss-timeout"):
+            if recipe in ("golem-sync", "golem-lane", "boss-golem", "boss-timeout"):
                 passed("multiplayer", recipe, row)
             if row["recipe"] == "golem-miss" and "MonGolem01" in table["maps"]:
                 passed("maps", "MonGolem01", row, ("behavior",))
