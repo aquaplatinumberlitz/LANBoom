@@ -888,6 +888,15 @@ impl BotBrain {
         }
     }
 
+    /// Fresh map only: no live bombs or pending blasts.
+    pub(super) fn has_safe_opening(&self) -> bool {
+        let clear = vec![None; self.world.cells.len()];
+        self.reachable_safe_tiles(&clear).keys().any(|&(r, c)| {
+            self.verify_escape_after_bomb(0, r, c, self.stats.power)
+                .is_some()
+        })
+    }
+
     /// Layer 1 Never-Self-Trap verification: simulate adding `(bomb_row, bomb_col, power)` to
     /// the full chain-detonation danger grid and verify via time-aware BFS that at least one
     /// completely safe (`danger == None`) tile is reachable before any blast arrives!

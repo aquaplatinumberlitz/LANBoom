@@ -8,6 +8,7 @@ pub mod brain;
 pub mod manager;
 pub mod peer;
 pub mod policy;
+pub(crate) mod spawns;
 #[cfg(test)]
 mod tests;
 

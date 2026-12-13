@@ -5826,7 +5826,7 @@ impl Session {
                     let spawns = r.player_spawns(&next)?;
                     let captain_slots = (r.room_mode() == Some(12))
                         .then(|| next.captain_slots_for_current_roster());
-                    let players =
+                    let mut players =
                         next.members
                             .values()
                             .map(|member| {
@@ -5849,6 +5849,18 @@ impl Session {
                                 })
                             })
                             .collect::<io::Result<Vec<_>>>()?;
+                    if next.waiting.ai_battle
+                        && let Some(map) =
+                            r.maps.as_ref().and_then(|m| m.choices.get(r.selected_map))
+                        && let Some(terrain) = next.terrain.as_ref()
+                    {
+                        crate::bot_ai::spawns::place_ai_side(
+                            &mut players,
+                            &map.spawns,
+                            terrain,
+                            catalog,
+                        );
+                    }
                     let template = r.body(Template::Start121);
                     let map_is_superfighter = wire::start121_map(template)
                         .is_ok_and(|(_, name)| name.starts_with(b"SuperFighter"));
