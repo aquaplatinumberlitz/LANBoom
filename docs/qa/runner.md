@@ -108,7 +108,8 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
 
 ## Làn A · Linux đóng gói
 
-Dùng Fluxbox trên PATH, wmctrl, xwininfo, dbus-run-session, python-dbus và
+Làn này dùng mẫu VI và chọn `LC_MESSAGES=vi_VN.UTF-8` cho tiến trình
+con (không đổi locale máy chủ). Không tính là kiểm EN/KO. Dùng Fluxbox trên PATH, wmctrl, xwininfo, dbus-run-session, python-dbus và
 PyGObject. Chạy bus riêng **bên trong** namespace mạng trống. Không dùng bus
 desktop thật. Tại máy QA có Fluxbox trong `local/runs/qa-boom-1101/flux/usr/bin`.
 `QA_DESK`: bản sao `local/runs/qa-fixtures/rc5-back41.json` với gói LANBoom
