@@ -2129,9 +2129,11 @@ class Batch:
                 a.leave()
                 b.screen("empty1")
                 b.leave()
-            elif case.recipe in {"map-early", "map-first"}:
-                start = a.create(early=True, coop=True)
-                a.map("MonPen01", early_from=start, preview=True, require_early=case.recipe == "map-early")
+            elif case.recipe in {"map-early", "map-first", "monster-first"}:
+                monster = case.recipe == "monster-first"
+                start = a.create(early=True, coop=not monster, monster=monster)
+                a.map("MonPen01", early_from=start, preview=True, require_early=case.recipe == "map-early",
+                      first_list="monster_list" if monster else "coop_list")
                 a.map("MonSeal01", preview=True)
                 a.leave()
             elif case.recipe == "map":

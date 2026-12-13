@@ -6512,7 +6512,7 @@ impl Session {
                 // With instant setup the creator's automatic Forest07
                 // fallback can arrive after map117. It is not a co-op map.
                 if r.rules.c2_c3.utilities
-                    && r.room_mode() == Some(16)
+                    && r.wire_room_mode() == Some(14)
                     && next.host == Some(self.identity)
                     && code == 328
                 {

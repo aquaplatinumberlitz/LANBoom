@@ -41,7 +41,7 @@ impl Session {
         let coop_creator = r.rules.c2_c3.utilities
             && next.members.len() == 1
             && next.host == Some(self.identity)
-            && r.room_mode() == Some(16)
+            && r.maps.is_some()
             && r.wire_room_mode() == Some(14);
         let mut own_packets = vec![("own106".into(), r.player(m, next.host)?)];
         append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;

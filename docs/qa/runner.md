@@ -447,6 +447,12 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   đã đọc đủ sáu tên. Giữ nguyên vùng, ngưỡng và mẫu ảnh nhỏ. Chỉ dùng mẫu
   cũ cho danh sách còn tên khóa. Chủ phòng Hợp sức có thể nhận toàn bộ
   thiết lập ngay sau 585; MAP-FIRST không thay cho MAP-EARLY.
+- MONSTER-FIRST vào trực tiếp từ tab Quái Vật (14). Dùng `monster440.json`,
+  `monster_list` lấy cùng vùng và ngưỡng trên từ ảnh
+  `qa1129-mon435/PEN-HIT/1/011-A-coop-picker.png` (Đấu Quái đang được chọn).
+  Không bấm lại lần đầu. Chọn Cánh Cụt rồi Hải Cẩu; kiểm hai sự kiện chọn
+  và hai ảnh nhỏ. Chạy kèm MAP-FIRST và MAP-SWITCH để kiểm Hợp Sức và
+  phòng thường. Không tính là đã kiểm đúng đối thủ ở chế độ AI.
 - Golem mặc định: `qa1129-win212.json` thêm `preview_MonGolem01` từ
   `qa1129-full164/GOLEM-DEFEAT/1/285-A-room.png`, ROI ảnh nhỏ và ngưỡng
   như trên. Không cần thao tác đổi map nếu đã đúng; vẫn kiểm mọi

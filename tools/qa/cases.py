@@ -57,6 +57,7 @@ PVP-REWARDS|P0|C|create team ready play result return_room ready play result ret
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
 MAP-SWITCH|P1|C|create map leave|Forest07 to Forest12 preview and selected map change|map
+MONSTER-FIRST|P1|C|create map map leave|Monster tab: first click opens map list, Pen and Seal both selected and displayed|monster-first
 MAP-FIRST|P1|C|create map map leave|Click co-op picker once as soon as the room appears; select Pen then Seal and verify both previews|map-first
 MAP-EARLY|P1|C|create map map leave|Open co-op picker before setup, select Pen then Seal after setup, check both previews|map-early
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
