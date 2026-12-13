@@ -19,8 +19,7 @@ pub(crate) const BOT_ROOM_ONLY_MATCH_NOTICE: &str =
     "[Bot] Máy chủ chỉ cho gọi Bot trong phòng thường (Ghép trận chỉ người đấu người).";
 pub(crate) const BOT_NOT_IN_WAITING_ROOM: &str =
     "[Bot] Lệnh này chỉ dùng khi đang ở trong Phòng chờ.";
-pub(crate) const BOT_HOST_ONLY_NOTICE: &str =
-    "[Bot] Chỉ chủ phòng mới có quyền điều khiển Bot AI trong phòng.";
+pub(crate) const BOT_HOST_ONLY_NOTICE: &str = "[Bot] Chỉ chủ phòng mới được điều khiển bot.";
 const BOT_SPAWN_FAILED: &str = "[Bot] Không thể gọi Bot lúc này. Vui lòng thử lại.";
 pub(crate) const BOT_ROOM_FULL_NOTICE: &str = "[Bot] Phòng không còn ô mở để gọi thêm Bot AI.";
 pub(crate) const BOT_MATCH_ON_NOTICE: &str =
