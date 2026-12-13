@@ -81,7 +81,7 @@ class Desktop(Batch):
         self.anchor(self.s1, "server_start")
         self.click(self.s1, 70, 325)
         self.log = self.until(
-            lambda: next(self.state.glob("runs/*/service/rust-events.jsonl"), None),
+            self.startup_log,
             "S1 startup",
             45,
         )

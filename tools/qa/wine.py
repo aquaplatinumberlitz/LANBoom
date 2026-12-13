@@ -168,11 +168,7 @@ class Batch:
                 BOOM_NAME="QA",
             ),
         )
-        self.log = wait(
-            lambda: next(self.state.glob("runs/*/service/rust-events.jsonl"), None),
-            min(self.deadline, time.monotonic() + 45),
-            "S1 startup",
-        )
+        self.log = wait(self.startup_log, min(self.deadline, time.monotonic() + 45), "S1 startup")
         self.event(0, "ready", seconds=30)
         self.config = json.loads((self.log.parent.parent / "config.json").read_bytes())
         pre = self.config["diagnostic_two_lobby"]["account_admission"]["prelogin_tls"]
@@ -185,6 +181,16 @@ class Batch:
             "friends": None,
             "diagnostics": True,
         }
+
+    def check_startup(self):
+        code = self.server.poll()
+        if code is not None:
+            # Keep the failure on the attempt without copying private launch arguments.
+            raise RuntimeError(f"S1 exited before ready (code {code})")
+
+    def startup_log(self):
+        self.check_startup()
+        return next(self.state.glob("runs/*/service/rust-events.jsonl"), None)
 
     def second_network(self):
         ports = []
@@ -302,6 +308,8 @@ class Batch:
 
     def event(self, start, name, opcode=None, seconds=12):
         def find():
+            if name == "ready":
+                self.check_startup()
             events = self.events()[start:]
             audit(events)
             return next(
