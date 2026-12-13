@@ -17,7 +17,7 @@ from qa.model import (
     monkey,
     pairs,
     pairwise,
-    team_window,
+    setup_window,
     walk,
 )
 from qa.report import Report
@@ -134,15 +134,19 @@ class RunnerTests(unittest.TestCase):
     def test_window(self):
         create, team = [{"event": "native_tls_room_request", "opcode": op} for op in [585, 97]]
         ready = {"event": "native_tls_room_setup_written"}
-        self.assertTrue(team_window([create, team, ready]))
-        self.assertFalse(team_window([team, create, ready, team]))
+        self.assertTrue(setup_window([create, team, ready], 97))
+        self.assertFalse(setup_window([team, create, ready, team], 97))
+        guest = dict(team, opcode=95)
+        self.assertFalse(setup_window([create, team, ready, guest], 95))
+        self.assertTrue(setup_window([create, guest, ready], 95))
         with self.assertRaisesRegex(AssertionError, "97"):
-            team_window(
+            setup_window(
                 [
                     create,
                     team,
                     {"event": "native_tls_owned_stream_ended", "guard": "room_request", "opcode": 97},
-                ]
+                ],
+                97,
             )
         guard = {"event": "native_tls_soft_guard_ignored", "opcode": 97, "stream_id": 4}
         audit([guard], [97], 8)

@@ -66,6 +66,8 @@ def select(args):
         selected = {"CATALOG", *args.case}
         if {"BOSS-GAUGE", "BOSS-CLOCK"}.intersection(selected):
             selected.add("BOSS-GOLEM")
+        if "SHOP-SELL-NAME" in selected:
+            selected.add("SHOP-SELL")
         if "GE-BUG-003" in selected:
             selected.update(("ZOMBIE-CLOCK", "ROLE-MARKER"))
         if {"ZOMBIE-CLOCK", "ROLE-MARKER"} & selected:
@@ -203,6 +205,14 @@ def main():
                         raise FileNotFoundError("missing boss round")
                     check = clock if case.recipe == "boss-clock" else gauge
                     status, reason = check(run / attempts[-1]["evidence"], dest)
+                    returned = True
+                elif case.recipe == "sell-name":
+                    from qa.actions import sale_name
+
+                    source = report.data["cases"]["SHOP-SELL"]
+                    if source["status"] != "PASS":
+                        raise FileNotFoundError("need completed SHOP-SELL evidence")
+                    reason = sale_name(run / source["attempts"][-1]["evidence"], dest)
                     returned = True
                 elif case.recipe in {"role-clock", "role-marker"}:
                     from qa.role_clock import replay

@@ -19,6 +19,35 @@ def wait(predicate, deadline, label):
     raise TimeoutError(label)
 
 
+def sale_name(source, dest):
+    """Compare VI badge text after 'Bán' and 'Đã bán' in the same sale."""
+    def frame(label):
+        paths = sorted(source.glob(f"*-A-sell_{label}.png"))
+        if not paths:
+            raise FileNotFoundError("missing sale " + label)
+        with Image.open(paths[-1]) as im:
+            if im.size != (800, 600):
+                raise FileNotFoundError("expected 800x600 sale frames")
+            return im.convert("RGB")
+
+    # SHOP-SELL already verified the two confirmation dialogs and their text.
+    prompt = frame("prompt").crop((296, 282, 377, 296))
+    result = frame("result")
+    if ImageStat.Stat(prompt).stddev[0] < 25:
+        raise FileNotFoundError("missing sale name in confirmation")
+    prompt.save(dest / "expected.png")
+    # The first line may move by a few pixels with font spacing.
+    samples = [result.crop((x, 282, x + 81, 296)) for x in range(311, 325)]
+    def error(im):
+        return sum(ImageStat.Stat(ImageChops.difference(im, prompt)).mean) / 3
+
+    best = min(samples, key=error)
+    best.save(dest / "observed.png")
+    if error(best) >= 6:
+        raise AssertionError("receipt missing or changing badge name")
+    return "same badge name in confirmation and receipt"
+
+
 def paired_frames(screens, host, guest):
     """Read both isolated Xvfb game rectangles before converting either frame."""
     from Xlib import X
@@ -502,10 +531,16 @@ class Client:
         self.batch.event(start, "native_tls_room_request", 97)
         self.screen("blue")
 
-    def map(self, name="Forest12"):
+    def map(self, name="Forest12", *, early_from=None, preview=False):
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
+        if early_from is not None:
+            # Require the first click to finish before the setup marker.
+            end = self.batch.mark(self.name, "picker-clicked")
+            if any(e["event"] == "native_tls_room_setup_written"
+                   for e in self.batch.events()[early_from:end]):
+                raise FileNotFoundError("missed early picker window")
         coop_rows = {"MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
                      "MonTurtle01": 255, "MonWarsBBR": 268}
         if name in coop_rows:
@@ -519,20 +554,30 @@ class Client:
                     return frame
 
             try:
-                picker = wait(opened, self.until(3), "co-op map list")
+                # The initial setup itself can take four seconds. For the
+                # one-click check allow it to finish, without clicking twice.
+                picker = wait(opened, self.until(8 if early_from is not None else 3), "co-op map list")
             except TimeoutError:
-                if not self.visible("room"):
+                if early_from is not None or not self.visible("room"):
                     raise
                 self.batch.mark(self.name, "map-reopen")
                 self.click(709, 457)
                 picker = wait(opened, self.until(5), "co-op map list")
             self.snap("coop-picker", picker)
+            if preview:
+                self.screen("coop_list")
+                if early_from is not None:
+                    self.batch.event(early_from, "native_tls_room_setup_written")
             self.click(399, coop_rows[name])
             time.sleep(0.4)
+            # Ignore the automatic Golem selection emitted during setup.
+            start = self.batch.mark(self.name, "confirm-" + name)
             self.click(340, 517)
             if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:
                 raise AssertionError("wrong co-op map")
             self.screen("room")
+            if preview:
+                self.screen("preview_" + name)
             return
         self.screen("picker")
         self.click(559, 155)
@@ -555,14 +600,18 @@ class Client:
         if event.get("map_name") != name:
             raise AssertionError("wrong map")
 
-    def join(self):
+    def join(self, *, early=False):
         self.screen("find")
         start = self.batch.mark(self.name, "join")
         self.click(343, 182)
         self.click(343, 182)
         self.screen("room")
-        self.batch.event(start, "native_tls_room_setup_written")
+        if early:
+            self.batch.event(start, "native_tls_room_request", 585)
+        else:
+            self.batch.event(start, "native_tls_room_setup_written")
         self.state = advance(self.state, "join")
+        return start
 
     def ready(self, host, *, coop=False, first_slot=False, stationary=False):
         self.screen("room")

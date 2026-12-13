@@ -183,3 +183,40 @@ launcher 11,5 giây: log companion chỉ ra hết heartbeat, client báo
 lỗi 10, launcher hiện lỗi rồi cho thử lại và vào Shop trên cùng S1.
 Đây là đối chứng có chủ đích, không xác định nguyên nhân duy nhất của
 lần rớt tự nhiên. Không thay Windows hay Internet thật.
+
+## CP446 · phòng, trang bị và trận sau sửa Hợp sức
+
+S1 `68dfddb4f357`, LANBoom `c973d3cb0938`, KR 00967 VI, Wine 10.
+T2 qua kr-prelogin; ID lô trong [QA](../qa/STATUS.md).
+
+- room175, mode176, pvp177: hai lượt bỏ cuộc Forest07 đảo vai,
+  mỗi lần người rời nhận 0, người ở lại +100 EXP và +100 Vàng.
+  Đổi chủ, vào lại, Ready không di chuột, chọn đội 585 → 97 trước
+  setup, ba lượt chơi thường và rời phòng ba lần khi đeo Huy hiệu
+  với bộ Đội trưởng. Người thắng +100/+100, thua +30/+30, kể cả
+  khi người thắng lên cấp 2. Luyện tập, solo thua, Forest07 →
+  Forest12, bốn đường duyệt theo cặp và bảy thao tác Shop đều về sảnh.
+- gear178, level179, expired180: huy chương 585, 16 + 15 so với
+  31 thật và sau hết hạn về 16 đều khớp hai máy. Ảnh 006 của RC2-PET
+  có tên Kami mini, thấp hơn vùng mẫu 28 px. Không chấm đạt khi
+  chưa xác nhận thoát tooltip rồi về sảnh.
+- bot181: sau lỗi tạo bot, cặp phiên 4/6 thành 4/8, kết quả thua
+  +30/+30. Chưa tái hiện nguyên nhân ban đầu của #1133.
+- hold182: hai ca chỉ đặt một lần khi giữ Space, nhả bấm lại
+  được. Không kết luận game gốc phải lặp. lane183: ba quái bị
+  loại ở góc trái trên cả hai màn, không chấm vị trí khi đang chạy.
+- time184: SnowBear và boss cùng bắt đầu đo ở 114/114 giây,
+  sau 107 giây còn 7/6 và 7/7. Nhận 175 sau 113,16 và 113,23 giây,
+  hai kết quả thua +30/+30 mỗi người mỗi trận, 180 và về phòng.
+- role185: Zombie04 và Gumiho01 mỗi map hai lượt đổi vai khi
+  người thường bị loại. Sau bốn trận mỗi người từ 200 lên 460 EXP.
+  Hết giờ cả hai map sau 91 giây: người thường thắng. Khi tiếp xúc
+  vai đặc biệt thắng. Tám ván, 16 khoản thưởng. Hai dòng cùng ghi
+  số 1 và số điểm 0 sau tiếp xúc; chưa chấm cách tính điểm.
+- pet187 đạt sau khi chọn trước vùng tên vĩnh viễn, giữ nguyên
+  ngưỡng. visual171 ảnh 067 và 068 có tên ở xác nhận nhưng thiếu
+  ở kết quả, chấm lại qua SHOP-SELL-NAME.
+- window186: sau yêu cầu 585 của khách, trước setup, bấm Ready
+  khiến server đóng luồng tại 95. Cùng lô, mở chọn map Hợp sức
+  trước setup không có danh sách sau 3 giây. map193 kéo dài
+  quan sát tới 8 giây vẫn không mở dù đã nhận MonGolem01.

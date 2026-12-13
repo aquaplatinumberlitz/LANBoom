@@ -55,7 +55,7 @@ PVP-REWARDS|P0|C|create team ready play result return_room ready play result ret
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
 MAP-SWITCH|P1|C|create map leave|Forest07 to Forest12 preview and selected map change|map
-MAP-EARLY|P1|C|create map leave|Coop picker works immediately and after setup
+MAP-EARLY|P1|C|create map map leave|Open co-op picker before setup, select Pen then Seal after setup, check both previews|map-early
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
 ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready|host
 HEARTBEAT-10|P0|A|login shop leave_shop logout login shop leave_shop logout|Suspend launcher, identify heartbeat expiry and relaunch on the same server|beat-loss
@@ -69,6 +69,7 @@ PROFILE-REMOVE|P1|B|profile bag unequip info close_profile profile bag equip clo
 PROFILE-SWITCH|P1|B|profile bag equip close_bag profile bag unequip close_bag profile bag close_bag|Choose character 8 then equip 218 before closing; preserve 217, restore and reopen|profile-switch
 PROFILE-218|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag close_bag|Remove and restore slot 218 without modifying 217 or other gear across profile visits|profile-218
 SHOP-SELL|P1|B|shop leave_shop profile bag sell close_bag logout login profile bag close_bag|Cancel then sell medal 1600033 once, +20000 Lucci and no other delta after login|sell
+SHOP-SELL-NAME|P1|B|shop leave_shop profile bag sell close_bag logout login profile bag close_bag|VI receipt repeats the same badge name as the confirmation, using the completed SHOP-SELL frames|sell-name
 GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable
 GEAR-OWNER|P1|B|shop offer cancel leave_shop|Compare character-exclusive suit before and after character ownership
 GEAR-RENT|P1|B|profile bag close_bag logout login|Expire during session, refresh open bag, profile and peer view
@@ -100,6 +101,7 @@ GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
 GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
 LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
+READY-EARLY|P0|C|join ready leave_ready|Guest Ready 95 after 585 but before setup; host sees Ready and both return to lobby|ready-early
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready and Start with unmoved cursors after previous round; check requests 95 and 104 and peer UI|repeat
 BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07|bot-replace
 BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin

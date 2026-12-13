@@ -69,7 +69,12 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   có thể là Xóa. Hủy xóa khi mật khẩu còn trống. Bán thử: hủy một lần,
   xác nhận một lần, đối chiếu sự kiện 529, +20.000 Vàng, kho, trang bị và
   đăng nhập lại. Chỉ kiểm số tiền trong biên nhận và DB, chưa chấm tên
-  trong thông báo. Vùng ảnh Nón lấy bảy ô R37 (CP412); hai boom từ ảnh
+  trong thông báo. Chọn thêm SHOP-SELL-NAME để chấm riêng dòng tên.
+  Ca này tự chọn SHOP-SELL, dùng lại ảnh xác nhận cuối và ảnh sau bán:
+  ở 800×600 VI, so tên Huy hiệu sau “Bán” với cùng tên sau “Đã bán”.
+  Không bán lại nếu giao dịch đã PASS; thiếu ảnh là BLOCKED. Đối chứng
+  âm: qa1123-visual171, 067-A-sell_prompt và 068-A-sell_result.
+  Vùng ảnh Nón lấy bảy ô R37 (CP412); hai boom từ ảnh
   `qa1123-vnow69` là mẫu hồi quy, không phải đối chứng toàn Shop KR.
   Tooltip Pet010 so với ảnh đã đọc từ `qa1123-new75`; thiếu tooltip vẫn
   kiểm hình Shop. Ảnh cũ theo RC dùng `icons76-rc3.json`, `icons76-rc4.json`
@@ -355,3 +360,18 @@ Chỉ thao tác nếu khớp đúng một hình trên trang 4×2. Kiểm DB toà
 túi, trang bị và hồ sơ sau giao dịch. Gắn/tháo cần ca BOOM-EQUIP riêng
 sau mua, trước xóa. Với RC3, ảnh hộp quà không phân biệt các món,
 phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP429.
+
+## Thời điểm thao tác phòng và tên Pet
+
+- S1 thường, `qa1129-window186.json`. MAP-EARLY phải mở danh sách ngay
+  sau 585, thả chuột trước mốc ghi xong setup. Không tự bấm lại nếu lần
+  đầu không mở. Sau setup chọn MonPen01 rồi MonSeal01, so sự kiện chỉ
+  sau mỗi Xác nhận (bỏ tự chọn MonGolem01), ảnh nhỏ phải đổi theo.
+  Mẫu VI từ `qa1129-full164`, danh sách Seal 039-A và ảnh nhỏ Pen 016-A,
+  Seal 044-A, ROI (341,209,464,275) và (490,350,635,474), ngưỡng 10.
+- READY-EARLY dùng phòng thường và hai máy. Khách vào, bấm Ready khi
+  thấy phòng và 585, đòi 95 trước setup, phía chủ thấy sẵn sàng, khách
+  rời, ô trống, chủ rời. Lỡ cửa sổ không được tính đạt.
+- RC2-PET: với `qa1129-pet187.json` (Unlock All, Kami mini ở ô đầu)
+  dùng cùng `permanent_pet: true` như PET-SWAP. Chỉ dịch khung tên
+  +28 px khi biết trước không có dòng hạn. Giữ nguyên ngưỡng và ảnh mẫu.
