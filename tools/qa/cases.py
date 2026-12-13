@@ -116,6 +116,7 @@ PEN-ROSTER|P0|C|create map ready play quit_match|MonPen01: check initial map mon
 SEAL-ROSTER|P0|C|create map ready play quit_match|MonSeal01: check initial map monster delegations and both HUDs only|roster-MonSeal01
 TURTLE-ROSTER|P0|C|create map ready play quit_match|MonTurtle01: 28 delegations and four initial purple cells vacated on both seats|roster-MonTurtle01
 SNOW-ROSTER|P0|C|create map ready play quit_match|MonSnowBear07: check initial map monster delegations and both HUDs only|roster-MonSnowBear07
+SNOW-HIT|P0|C|create map ready play quit_match|MonSnowBear07: three separate hits per enemy; count removals on both streams, no victory claim|snow-hit
 PEN-HIT|P0|C|create map ready play quit_match|MonPen01: hit a penguin while alive and remove it on both streams|pen-hit
 GOLEM-WIN|P0|C|create ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
 BOSS-WIN|P0|C|create map ready play result return_room leave|MonWarsBBR to MonGolem01: defeat boss, clear all 18, verify both victories and payouts|boss-win

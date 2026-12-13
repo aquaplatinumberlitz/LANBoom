@@ -127,6 +127,52 @@ def placements(events):
     )
 
 
+def snow_strikes(events, *, final=True):
+    """One host planting at a time. A 205 logs its stream, not the object ID."""
+    placed, peers, cancelled = placements(events)
+    windows = {}
+    removed = Counter()
+    planted = lethal = 0
+    third = None
+    trapped = False
+    for event in events:
+        kind, op = event["event"], event.get("opcode")
+        if kind == "native_tls_room_request":
+            if op == 118:
+                planted += 1
+            elif op == 127 and event.get("subtype") in (17, 19):
+                trapped = True
+        elif kind == "native_tls_coop_hit":
+            obj = event["object"]
+            if (not planted or not 0 <= obj < 21 or obj % 7 >= 5
+                    or (event["a"], event["b"]) != (1, 0)):
+                raise AssertionError("unexpected SnowBear hit")
+            strikes = windows.setdefault(obj, [])
+            strikes.append(planted)
+            if len(strikes) == 3:
+                lethal += 1
+                third = third or planted
+        elif kind == "native_tls_room_s2c":
+            if op in (175, 180, 600):
+                raise AssertionError("unexpected SnowBear result")
+            if op == 205:
+                peer = event["stream_id"]
+                removed[peer] += 1
+                if removed[peer] > lethal:
+                    raise AssertionError("early or duplicate SnowBear removal")
+    if cancelled or not placed or len(peers) != 2 or set(peers.values()) != {placed}:
+        raise AssertionError("SnowBear placement mismatch")
+    # While playing, the log can end between the two peer writes.
+    if final and removed != {peer: lethal for peer in peers if lethal}:
+        raise AssertionError("missing SnowBear removal on either stream")
+    ambiguous = any(len(set(v)) != len(v) for v in windows.values())
+    if any(len(set(v)) > 3 for v in windows.values()):
+        raise AssertionError("SnowBear hit again after removal")
+    return {"placed": placed, "peers": peers, "windows": windows, "removed": removed,
+            "lethal": lethal, "followup": third is not None and planted > third,
+            "blocked": trapped or ambiguous}
+
+
 def check_separate_traps(events):
     """Only for two stationary players on separate tiles with no rescue."""
     placed, peers, cancelled = placements(events)

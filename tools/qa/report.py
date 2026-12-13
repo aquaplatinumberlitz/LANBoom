@@ -155,16 +155,17 @@ class Report:
                 for layer in layers:
                     entry[layer] = "PASS"
 
+        hit_maps = {"pen-hit": "MonPen01", "snow-hit": "MonSnowBear07"}
         for row in self.data["cases"].values():
             recipe = row["recipe"]
-            if recipe.startswith("roster-") or recipe == "pen-hit":
-                name = "MonPen01" if recipe == "pen-hit" else recipe.split("-", 1)[1]
+            if recipe.startswith("roster-") or recipe in hit_maps:
+                name = hit_maps[recipe] if recipe in hit_maps else recipe.split("-", 1)[1]
                 entry = table["multiplayer"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 if name in table["maps"]:
-                    table["maps"][name]["hit" if recipe == "pen-hit" else "roster"] = entry.copy()
+                    table["maps"][name]["hit" if recipe in hit_maps else "roster"] = entry.copy()
             if recipe in {"bomb-hold", "golem-hold"}:
                 name = "MonWarsBBR" if recipe == "bomb-hold" else "MonGolem01"
                 if name in table["maps"]:
