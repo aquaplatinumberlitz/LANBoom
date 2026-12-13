@@ -21,8 +21,20 @@ pub(crate) const MONSTER_CLOCK_MS: u32 = 120_000;
 
 #[derive(Clone, Debug)]
 pub(crate) enum MonsterObjective {
-    Golems { defeated: u32 },
+    SingleWave { remaining: u32, required: u32 },
     Wars,
+}
+
+impl MonsterObjective {
+    // One HP per object, IDs in FxMap order. Optional objects can still be removed.
+    pub(crate) fn single_wave(count: u16, optional_prefix: u16) -> Self {
+        assert!(optional_prefix < count && count <= 32);
+        let remaining = u32::MAX >> (32 - count);
+        Self::SingleWave {
+            remaining,
+            required: remaining & (u32::MAX << optional_prefix),
+        }
+    }
 }
 
 /// Backend/session player identity. Slot indexes are allocated separately.
@@ -554,14 +566,16 @@ impl Room {
             return false;
         }
         match &mut self.monsters {
-            Some(MonsterObjective::Golems { defeated }) if id < GOLEM_COUNT => {
+            Some(MonsterObjective::SingleWave {
+                remaining,
+                required,
+            }) if id < 32 => {
                 let bit = 1 << id;
-                if *defeated & bit != 0 {
+                if *remaining & bit == 0 {
                     return false;
                 }
-                *defeated |= bit;
-                const REQUIRED: u32 = (1 << GOLEM_COUNT) - (1 << 4);
-                if *defeated & REQUIRED == REQUIRED {
+                *remaining &= !bit;
+                if *remaining & *required == 0 {
                     self.coop_victory = Some(now);
                 }
                 true
@@ -2043,7 +2057,7 @@ mod coop_single_team_start_tests {
         let round = room.begin(host).unwrap();
         room.ack(host, round).unwrap();
         room.ack(guest, round).unwrap();
-        room.monsters = Some(MonsterObjective::Golems { defeated: 0 });
+        room.monsters = Some(MonsterObjective::single_wave(GOLEM_COUNT, 4));
         let now = Instant::now();
         let start = room.armed_at.unwrap();
         assert!(!room.monster_timeout(start + std::time::Duration::from_secs(120)));

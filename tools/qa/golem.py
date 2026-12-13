@@ -4,11 +4,48 @@ import json
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from itertools import pairwise
+from itertools import combinations, pairwise
 from statistics import median
 
 from .model import placements
 from .report import save
+
+
+def roster_motion(source):
+    """Replay paired Pen/Seal screenshots. Pixel differences are not AI or sync proof."""
+    from PIL import Image, ImageChops
+
+    name = json.loads((source / "roster.json").read_bytes())["map"]
+    pen = name == "MonPen01"
+    if name not in ("MonPen01", "MonSeal01"):
+        raise ValueError("no motion reference for this map")
+    boxes = ([(20, 45, 60, 545), (580, 45, 620, 545), (100, 272, 540, 325)] if pen else
+             [(x, y, x + 95, y + 135) for x in (190, 355) for y in (40, 235, 413)])
+
+    def mask(crop):
+        r, g, b = crop.split()
+        if pen:
+            dark = ImageChops.lighter(ImageChops.lighter(r, g), b)
+            return dark.point(lambda c: 255 if c < 90 else 0)
+        orange = ImageChops.darker(r.point(lambda c: 255 if c > 200 else 0),
+                                   g.point(lambda c: 255 if 80 < c < 165 else 0))
+        return ImageChops.darker(orange, b.point(lambda c: 255 if c < 40 else 0))
+
+    motion = {}
+    for seat in "AB":
+        frames = []
+        for i in range(4):
+            shots = list(source.glob(f"*-{seat}-spawn{i}.png"))
+            if len(shots) != 1:
+                raise FileNotFoundError(f"missing or ambiguous frame: {seat} spawn{i}")
+            with Image.open(shots[0]) as im:
+                frames.append(im.convert("RGB"))
+        motion[seat] = []
+        for box in boxes:
+            shapes = [mask(frame.crop(box)) for frame in frames]
+            motion[seat].append(max(ImageChops.difference(a, b).histogram()[255]
+                                    for a, b in combinations(shapes, 2)))
+    return motion
 
 
 def stones(frame):

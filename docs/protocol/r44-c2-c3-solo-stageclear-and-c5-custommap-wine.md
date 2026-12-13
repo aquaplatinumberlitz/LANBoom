@@ -124,3 +124,20 @@ DB cả hai lên cấp 2 sau trận sau. Đồ, trang bị và Xu giữ nguyên.
 
 Đây là kiểm điều kiện thắng của LANBoom. Không kết luận AI đã đổi pha,
 vị trí quái trùng nhau, hạng SS, hay mức thưởng của dịch vụ KR.
+
+## C3 — quái có sẵn khi bắt đầu ([CP438](../evidence/checkpoints/records/CP438.json))
+
+Trên bản CP435 mỗi máy chỉ nhận một 204 kèm 203 ở MonPen01, MonSeal01,
+MonTurtle01 và MonSnowBear07. Ảnh đã có đội hình trên map. Ở Pen và
+Seal, phần lớn quái đứng tại chỗ dù vẫn đổi hoạt ảnh.
+
+Theo [FxMap KR 00967](../qa/golden/monsters.json), Pen và Seal có một
+đợt, mỗi quái một HP và đều bắt buộc. Nay S1 giao các đối tượng theo thứ tự
+map cho chủ phòng bằng 204, không thêm 203. Dùng cùng dạng 129 và cách loại
+205 như Golem; mỗi ID chỉ tính một lần. Hai máy thấy chim hai biên và nhóm
+ở giữa di chuyển trên Pen, cả hai quái lớn và sáu quái nhỏ di chuyển trên Seal.
+Chưa xác nhận tất cả ID trúng đòn, AI, đồng bộ vị trí hay thắng thật hai map.
+
+Không áp dụng quy tắc một đợt cho Turtle và SnowBear. Cả hai vẫn thiếu
+điều khiển quái. Số `fromStart` không cho biết client có dành sẵn ID
+cho các đối tượng xuất hiện trễ hay không.

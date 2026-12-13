@@ -873,19 +873,20 @@ fn map_monsters(
     if !room.coop_single_team_round_active() {
         return Ok(None);
     }
-    let count = match map {
-        Some((501, b"MonGolem01")) => {
-            room.set_f3_boss_hp(None);
-            room.monsters = Some(MonsterObjective::Golems { defeated: 0 });
-            GOLEM_COUNT
-        }
+    // KR 00967 FxMap: Pen and Seal have no optional or delayed objects.
+    let (count, optional) = match map {
+        Some((501, b"MonGolem01")) => (GOLEM_COUNT, 4),
+        Some((536, b"MonPen01")) => (10, 0),
+        Some((623, b"MonSeal01")) => (8, 0),
         Some((774, b"MonWarsBBR")) => {
             room.set_f3_boss_hp(Some(WARS_HP));
             room.monsters = Some(MonsterObjective::Wars);
-            1
+            return Ok(Some(vec![f3_delegate_only_204(0, host)?]));
         }
         _ => return Ok(None),
     };
+    room.set_f3_boss_hp(None);
+    room.monsters = Some(MonsterObjective::single_wave(count, optional));
     (0..count)
         .map(|id| f3_delegate_only_204(id, host))
         .collect::<io::Result<Vec<_>>>()
@@ -8807,6 +8808,45 @@ mod tests {
         assert!(ops.contains(&180), "expected 180 in {ops:?}");
         assert!(ops.contains(&110), "expected 110 in {ops:?}");
         shared.lock().unwrap().channels.clear();
+    }
+
+    #[test]
+    fn monster_single_wave_requires_all_pen_and_seal_objects() {
+        for (code, map, count) in [(536, b"MonPen01".as_slice(), 10), (623, b"MonSeal01", 8)] {
+            let mut room =
+                Room::with_allocation(2, crate::rules::SlotAllocation::FirstVacant).unwrap();
+            room.set_player_round();
+            room.set_allow_coop_single_team_start(true);
+            room.set_emit_f3_spawn_203_204(true);
+            let host = room.enter(1, 11, true).unwrap();
+            let guest = room.enter(2, 22, false).unwrap();
+            room.setup(host).unwrap();
+            room.setup(guest).unwrap();
+            room.ready(guest).unwrap();
+            let round = room.begin(host).unwrap();
+            room.ack(host, round).unwrap();
+            room.ack(guest, round).unwrap();
+            let replies = map_monsters(&mut room, Some((code, map)), 1)
+                .unwrap()
+                .unwrap();
+            assert_eq!(replies.len(), usize::from(count));
+            for id in 0..count {
+                let actual = &replies[usize::from(id)];
+                assert_eq!(actual.opcode, 204);
+                assert_eq!(actual.payload, f3_delegate_only_204(id, 1).unwrap().payload);
+            }
+            let now = Instant::now();
+            assert!(!room.monster_hit(count, now));
+            for id in (0..count).rev() {
+                assert!(room.coop_victory.is_none());
+                assert!(room.monster_hit(id, now));
+                assert!(!room.monster_hit(id, now));
+            }
+            assert_eq!(room.coop_victory, Some(now));
+            room.reset_for_next_stage(round, 10);
+            assert!(room.monsters.is_none());
+            assert!(room.coop_victory.is_none());
+        }
     }
 
     #[test]

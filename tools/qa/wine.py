@@ -694,6 +694,45 @@ class Batch:
             raise AssertionError("expected both players eliminated after replant")
         self.coop_result(host, guest, start, high, before, "all_dead")
 
+    def coop_roster(self, host, guest, name):
+        from collections import Counter
+
+        from Xlib import display
+
+        golden = Path(__file__).resolve().parents[2] / "docs/qa/golden/monsters.json"
+        rows = json.loads(golden.read_bytes())["shipped_monster_maps_audit"]
+        count = next(r["kr_start_objects"] for r in rows if r["map"] == name)
+        host.create(coop=True)
+        host.map(name)
+        guest.join()
+        guest.ready(host, coop=True)
+        start = self.mark(host.name, "roster")
+        host.start_match(guest, direct_clock=True)
+        with ExitStack() as stack:
+            screens = [stack.enter_context(closing(display.Display(w.display))) for w in (host, guest)]
+            for i in range(4):
+                time.sleep(1.4)
+                frames, _ = paired_frames(screens, host, guest)
+                for who, frame in zip((host, guest), frames, strict=True):
+                    who.snap(f"spawn{i}", frame)
+                    if not who.visible("match", frame):
+                        raise FileNotFoundError("lost co-op HUD")
+        replies = [r for r in self.events()[start:] if r["event"] == "native_tls_room_s2c"]
+        counts = Counter(r["stream_id"] for r in replies if r["opcode"] == 204)
+        spawns = sum(r["opcode"] == 203 for r in replies)
+        save(self.dest / "roster.json", {"map": name, "expected": count, "delegated": counts, "added": spawns})
+        guest.quit_match()
+        host.quit_match()
+        if name in ("MonPen01", "MonSeal01"):
+            from .golem import roster_motion
+
+            # Animation and displacement both contribute. Preserve the metric
+            # separately; the roster case only certifies delegations and HUDs.
+            save(self.dest / "motion.json", roster_motion(self.dest))
+        if spawns or sorted(counts.values()) != [count, count]:
+            return "FAIL", f"{name}: expected {count} map objects per seat; got {dict(counts)}, added {spawns}"
+        return "PASS", f"{name}: {count} delegations per seat; both HUDs, not an AI or victory check"
+
     def golem_start(self, host, guest):
         start = host.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
@@ -1550,7 +1589,7 @@ class Batch:
                 )
             a = self.client("A")
             dual = {"golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
-            b = self.client("B") if case.recipe in dual else None
+            b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
             before = self.snapshot()
@@ -1599,6 +1638,8 @@ class Batch:
                 a.close_bag()
                 if not matched:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
+            elif case.recipe.startswith("roster-"):
+                verdict = self.coop_roster(a, b, case.recipe.split("-", 1)[1])
             elif case.recipe == "bomb-hold":
                 self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":
@@ -1719,7 +1760,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe in {"dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if unlock or case.recipe.startswith("roster-") or case.recipe in {"dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (

@@ -506,10 +506,28 @@ class Client:
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
-        if name == "MonWarsBBR":
-            time.sleep(0.65)
-            self.snap("coop-picker")
-            self.click(399, 268)
+        coop_rows = {"MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
+                     "MonTurtle01": 255, "MonWarsBBR": 268}
+        if name in coop_rows:
+            # Fresh rooms can ignore the first click while the buttons animate.
+            # Check both cyan rails and the navy list, not a fixed sleep.
+            def opened():
+                frame = self.frame()
+                rail = ((315, 83), (615, 99), (250, 513), (540, 511))
+                if (all(frame.getpixel(pt) == (12, 223, 255) for pt in rail)
+                        and frame.getpixel((400, 310)) == (1, 68, 141)):
+                    return frame
+
+            try:
+                picker = wait(opened, self.until(3), "co-op map list")
+            except TimeoutError:
+                if not self.visible("room"):
+                    raise
+                self.batch.mark(self.name, "map-reopen")
+                self.click(709, 457)
+                picker = wait(opened, self.until(5), "co-op map list")
+            self.snap("coop-picker", picker)
+            self.click(399, coop_rows[name])
             time.sleep(0.4)
             self.click(340, 517)
             if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:

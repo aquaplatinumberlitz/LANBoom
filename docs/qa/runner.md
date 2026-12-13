@@ -198,6 +198,17 @@ T2 S1 thường VI 800×600 với `qa1129-pair48.json`, hai người không gắ
 ảnh gốc và sự kiện từ lượt đó kể cả khi phần Golem sau chuyển màn bị lỗi.
 Không thay được bài thắng/thua trọn trận. Không ghép số liệu từ các gói chẩn đoán.
 
+* PEN-ROSTER, SEAL-ROSTER, TURTLE-ROSTER, SNOW-ROSTER: S1, hai
+  máy, cùng fixture với GOLEM-WIN. Chọn map từ danh sách hợp sức, đợi
+  đúng khung và xác nhận tên trong log. Đối chiếu số 204 mỗi bên với
+  `kr_start_objects` của [bảng KR](golden/monsters.json), không chấp nhận
+  203 thêm ngoài map. Chụp bốn cặp ảnh, kiểm HUD, thoát về sảnh. Kết quả
+  chỉ dành cho khởi tạo: chưa kiểm đúng từng ID, AI, đợt sau hay thắng.
+  Với Pen và Seal, `roster_motion(Path(...))` trong `tools/qa/golem.py`
+  đọc lại bốn cặp ảnh gốc. `motion.json` ghi số pixel thay đổi lớn nhất
+  giữa hai ảnh trong từng vùng. Pen dùng màu tối hai biên và hàng giữa;
+  Seal dùng màu cam ở sáu vùng. Cả nhấp nháy khi đứng yên cũng làm đổi
+  pixel nên đọc cùng ảnh, không tự chấm PASS chuyển động.
 * GOLEM-LANE (`qa1129-hit93.json`, S1 thường) thử hạ quái ở góc dưới
   trái MonGolem01. Giữ người thứ hai ở trên, người thứ nhất đặt tối đa
   8 lần rồi né trái và xuống, dừng sau đòn trúng. So số lệnh đặt 118 với
