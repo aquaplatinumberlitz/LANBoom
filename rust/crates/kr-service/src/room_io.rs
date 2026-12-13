@@ -6258,10 +6258,17 @@ impl Session {
                         // 197 -> 196/0 restores the saved stage (KR E78620 phase 3).
                         // On a direct role start there is no saved list. Start
                         // the clock in place so 212/357 reach the active component.
+                        // Restoring a stage on a direct SnowBear start lets both
+                        // clients survive their own blasts instead of dying.
                         let clock = if r.native_role_start(solo)? {
                             Some(("role-clock198", 90_000))
-                        } else if matches!(next.monsters, Some(crate::room::MonsterObjective::Wars))
-                        {
+                        } else if matches!(
+                            next.monsters,
+                            Some(
+                                crate::room::MonsterObjective::Wars
+                                    | crate::room::MonsterObjective::SnowBear
+                            )
+                        ) {
                             Some(("monster-clock198", crate::room::MONSTER_CLOCK_MS))
                         } else {
                             None
