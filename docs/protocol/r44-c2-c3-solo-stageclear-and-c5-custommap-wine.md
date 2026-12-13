@@ -265,3 +265,30 @@ sửa quy tắc sống/chết, sát thương hay thanh toán.
   Hai máy nhận 205 → 600 → 198, kịch bản thoát trước khi HUD ổn định.
   forest311: bật/tắt tự lặp X11 vẫn chỉ đặt một lần khi giữ, nhả rồi
   bấm lại được. Không suy ra chuẩn KR cho phím hoặc pha giận từ ảnh.
+
+### CP453 — MonSnowBear07: ba đòn trên cùng mục tiêu
+
+* Wine VI, S1 cũ: snow373, ID 9 trúng bốn lần, không có 205.
+  S1 `23f31bddb09a` (#1196), cùng LANBoom `88c367569cf3`: snow377,
+  ID 10 trúng lần đặt 3/7/11, mỗi phía một 205. Hai ảnh 081/082 so
+  với 109/110 cho thấy 5 → 4 ở cột giữa. Không cộng lượt dò vào bảng.
+* LANBoom `e39517a4dd1c`, verify379, SNOW-HIT (#1197): ID 9 ở 3/7/11,
+  ID 8 ở 4/8/12. Mỗi máy 12 lần đặt, 2 lần xóa, không mắc bẫy, không
+  thắng sớm. Đọc tay các cặp 077/078, 098/099, 103/104: 5 → 4 → 3.
+  Không đếm ảnh quái chồng lên nhau. Log 205 ghi luồng, không ghi ID;
+  phải đợi cả hai lần ghi. Hai máy về sảnh, DB không đổi.
+* Test Rust xen kẽ 15 mục tiêu, 6 đối tượng điều khiển, đòn thứ tư,
+  khởi tạo lại. Không suy ra cách sinh 6 quái sau hoặc thắng cả màn.
+  next378: Pen 2 mục tiêu, khởi tạo Pen/Seal/Turtle/SnowBear, Forest07
+  PvP, Ready, chọn đội và đổi chủ đạt. Tên map bị cắt ở khung phòng
+  (SNOW-ROSTER 254-A), đủ mã trong danh sách.
+* verify379: Golem trực tiếp 18 lần loại mỗi phía rồi 175 → 180,
+  hai PERFECT, mỗi người +100 EXP/+100 Vàng. SnowBear cả hai bị loại,
+  hai kết quả thua chứ không hòa, mỗi người +30/+30 đúng một lần.
+* MonWarsBBR: hai thanh HP giảm đến đòn 9, đổi cam ở đòn 5, hạ boss
+  ở đòn 10, đồng hồ đặt lại. Sau chuyển màn, hai phía có 22 lần giao
+  mỗi bên, 2.561/2.561 gói chuyển tới QUIC, 0 từ chối và 0 hết hạn.
+  Sáu cặp ảnh: sai khác trung vị 18,85%, đỉnh 22,31% (FAIL).
+  Đọc lại focus329/reverse336: 61 đợt × 45 gói mỗi lượt, trung vị
+  khoảng cách đầu đợt gửi 210,7/213,6 ms. Độ lệch ảnh không tăng đều
+  theo thời gian từ lần nhận gần nhất, chưa xác định nguyên nhân.
