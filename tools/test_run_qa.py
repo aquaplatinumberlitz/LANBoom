@@ -11,6 +11,7 @@ from qa.model import (
     audit,
     browse_pairs,
     check_bomb_hold,
+    check_golem_room,
     check_purchase,
     check_rewards,
     check_separate_traps,
@@ -74,6 +75,19 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(walk(path), "lobby")
         with self.assertRaises(ValueError):
             walk(["profile", "buy"])
+
+    def test_default_golem_needs_a_preview_or_selection_not_just_request_96(self):
+        request = {"event": "native_tls_room_request", "opcode": 96}
+        selected = {"event": "native_tls_room_map_selected", "map_name": "MonGolem01"}
+        with self.assertRaisesRegex(FileNotFoundError, "preview_MonGolem01"):
+            check_golem_room([request], preview=False)
+        check_golem_room([request], preview=True)
+        check_golem_room([request, selected], preview=False)
+        for preview in (False, True):
+            with self.assertRaises(AssertionError):
+                check_golem_room([selected, dict(selected, map_name="MonPen01")], preview=preview)
+            with self.assertRaisesRegex(AssertionError, "connection closed"):
+                check_golem_room([request, {"event": "native_tls_owned_stream_ended"}], preview=preview)
 
     def test_golem_removal_needs_both_views_and_both_streams(self):
         from qa.golem import check_lane

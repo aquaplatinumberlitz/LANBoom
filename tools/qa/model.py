@@ -168,6 +168,16 @@ def check_bomb_collision(contest, retry):
         raise AssertionError("both clients must replant after separation")
 
 
+def check_golem_room(events, *, preview):
+    """A request for the default map need not change the room's map."""
+    audit(events)
+    maps = [e["map_name"] for e in events if e["event"] == "native_tls_room_map_selected"]
+    if any(name != "MonGolem01" for name in maps):
+        raise AssertionError("unexpected map change before Golem")
+    if not preview and not maps:
+        raise FileNotFoundError("no map change; need preview_MonGolem01 in fixture")
+
+
 def check_golem_misses(events):
     """Replay just the action window, excluding room setup and quit."""
     audit(events)
