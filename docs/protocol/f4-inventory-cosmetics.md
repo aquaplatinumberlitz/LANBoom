@@ -31,6 +31,7 @@ Thứ tự bên dưới tính từ lần đọc đầu của handler, sau dispat
 | `224` | `0xD68FA9` → `0xD6D370` → `0x11CE4C0` | Cùng accessor `0x52A4E0`; sau khi giao packet còn gọi `0x11CDE80` và `0xD80C20`. Không thấy thứ tự trường của callee. |
 | `225` | `0xD68FBB` → `0xD6D410` → `0x11CE6A0` | Cùng accessor, sau đó gọi `0x11CE080`. Không thấy thứ tự trường của callee. |
 | `228` | `0xD6917C` → `0xD85F80` | Handler có `CantUseLucciBox` và không có lệnh đọc packet trực tiếp trong đoạn dump; chưa chứng minh toàn case có payload rỗng. |
+| `244` | `0x1321111` → `0x1322460` | Bán dòng thường cuối, tên trong phản hồi. Xem CP447. |
 | `245` | `0xD6AC9C` → `0xD7AC20` | Kết quả bán lại, xem CP433 bên dưới. Chưa kiểm khóa vật phẩm. |
 | `313` | `0xD6AB2D` → `0xD779C0` | `u8 a, u32 b, u32 c`. Nếu `0x11E0E40(b)` trả khác 0: đọc tiếp `u32 d, u16 e, u8 f`. Consumer dùng `24 * (d == 0 ? 100000 : d)`; chưa biết đơn vị và ý nghĩa của `d`. |
 | `314` | `0xD6AB3F` → `0xD77BD0` | `u8 a, u32 b, u32 c, u32 d`; tra `0x11CFF80(a,b)`. Các nhánh đã thấy phân biệt `d == 0` hoặc `d == 100000` với giá trị khác. Dump bị cắt; chưa chốt phần đuôi hay nghĩa của `c/d`. |
@@ -204,6 +205,19 @@ xác nhận có tên. Hộp kết quả hiện đúng tiền, thiếu tên sau �
 0xD7AC20 tra khóa 64 bit bằng 0x11F28C0 trước khi lấy tên. Chưa xác minh
 khóa tương ứng với món trong 224. Không suy rộng cho alias, đồ thuê,
 đồ đang đeo hay mọi mức giá.
+
+**CP447 · bán dòng thường cuối.** KR 00967, nhánh 244 của 0x1321020:
+0x1322460 đọc `u8 0, str tên, u32 sys_id, u32 chưa rõ, u32 tiền hoàn`.
+0x117E990 gỡ cả dòng theo sys_id, client cộng tiền. Gửi 0 ở trường
+chưa rõ và 135 xác nhận số dư, không gửi thêm 316. Đường 245 tra
+UID 64 bit của túi RPG. Giữ 245/316/135 cho chồng còn số lượng, thiếu tên,
+Unlock All và loại 47/48/49/51/53/54/57 (phân loại 0x11E8F70).
+Đây là lựa chọn tương thích, chưa xác nhận hộp kết quả của nhóm đó.
+
+Wine VI, `qa1129-sale191` và `qa1129-sale202`: cùng Huy hiệu 1600033,
+so chữ trên xác nhận và kết quả của chính lần bán đó (067/068).
+Hủy giữ nguyên; bán cộng đúng 20.000 Vàng, vào lại còn bốn dòng.
+Đối chứng ảnh thiếu tên của CP446 ở `qa1123-visual171`.
 
 Năm icon Pet001/002/003/005/010 có dòng hàng nhưng thiếu khóa
 `Pet_AbilityDesc_PetNNN` trong catalog. Thêm thông báo chưa có mô tả

@@ -375,3 +375,10 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
 - RC2-PET: với `qa1129-pet187.json` (Unlock All, Kami mini ở ô đầu)
   dùng cùng `permanent_pet: true` như PET-SWAP. Chỉ dịch khung tên
   +28 px khi biết trước không có dòng hạn. Giữ nguyên ngưỡng và ảnh mẫu.
+
+**CP447.** T1 có kiểm Rust bổ trợ READY-EARLY và SHOP-SELL-NAME;
+vẫn phải kiểm giao diện ở T2. Tách `CARGO_TARGET_DIR` theo worktree
+khi chạy song song. Cargo nhả khóa sau biên dịch: biên dịch nhánh
+khác có thể thay tệp mà test đang chạy dùng để tạo tiến trình con.
+Khi T1 hết thời gian trong lần build đầu, dùng `--resume` với cùng
+đầu vào sau khi máy giảm tải. Không dùng kết quả T1 để chấm Wine.

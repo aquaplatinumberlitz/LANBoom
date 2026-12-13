@@ -98,10 +98,20 @@ def static(case, dest, deadline):
             "--",
             *RUST.values(),
         ]
-    with (dest / "check.log").open("w") as log:
-        proc = subprocess.run(
-            cmd, check=False, stdout=log, stderr=subprocess.STDOUT, timeout=max(1, deadline - time.monotonic())
-        )
+    # Cargo may exit on timeout while its test binaries keep running.
+    # Give this check its own group so a resume cannot overlap orphans.
+    with (
+        (dest / "check.log").open("w") as log,
+        subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True) as proc,
+    ):
+        try:
+            proc.wait(timeout=max(1, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
     if proc.returncode:
         raise AssertionError(f"exit {proc.returncode}; see check.log")
     if case.id == "RUST":
@@ -263,8 +273,11 @@ def main():
                             status, reason = "BLOCKED", "contact OK; also need " + ", ".join(missing)
             except (FileNotFoundError, ImportError, BlockingIOError) as exc:
                 status, reason = "BLOCKED", str(exc)
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as exc:
                 status, reason = "NOT TESTED", "budget expired"
+                if time.monotonic() < deadline:
+                    # Do not include arguments: inputs may be private.
+                    reason = f"{Path(exc.cmd[0]).name} timed out after {exc.timeout:g}s"
             except TimeoutError as exc:
                 if time.monotonic() >= deadline:
                     status, reason = "NOT TESTED", "budget expired"
