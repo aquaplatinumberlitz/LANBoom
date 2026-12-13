@@ -321,7 +321,10 @@ impl Owner {
     pub(crate) fn timed_win(&mut self, winner: u8) -> io::Result<()> {
         self.finish_result(Some(winner), MatchEndReason::Timeout)
     }
-    /// PvP has no winner. KR wire uses rank 2 even for a draw.
+    pub(crate) fn timed_draw(&mut self) -> io::Result<()> {
+        self.finish_result(None, MatchEndReason::Timeout)
+    }
+    /// Every player was eliminated in PvP.
     pub(crate) fn all_dead(&mut self) -> io::Result<()> {
         self.finish_result(None, MatchEndReason::AllDead)
     }
@@ -585,6 +588,30 @@ mod tests {
         manager.shutdown().await.unwrap();
         worker.shutdown().await.unwrap();
     }
+    #[tokio::test]
+    async fn timed_draw_records_timeout_and_draws_without_a_second_finish() {
+        let (temp, worker, manager, start) = setup().await;
+        let mut owner = manager.factory().owner();
+        owner.begin(start).unwrap();
+        owner.ticket().unwrap().wait().await.unwrap();
+        owner.timed_draw().unwrap();
+        owner.ticket().unwrap().wait().await.unwrap();
+        assert!(owner.all_dead().is_err());
+        let rows = history(&temp);
+        assert_eq!(rows.len(), 1);
+        let finish = rows[0].finish.as_ref().unwrap();
+        assert_eq!(finish.reason, MatchEndReason::Timeout);
+        assert_eq!(finish.players.len(), 2);
+        assert!(
+            finish
+                .players
+                .iter()
+                .all(|p| { p.outcome == MatchOutcome::Draw && p.exit == MatchExit::Present })
+        );
+        manager.shutdown().await.unwrap();
+        worker.shutdown().await.unwrap();
+    }
+
     #[tokio::test]
     async fn timed_win_survives_history_reload_without_a_departure_or_duplicate() {
         let (temp, worker, manager, start) = setup().await;

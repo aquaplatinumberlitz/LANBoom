@@ -6,7 +6,7 @@ use std::{
 };
 
 /// Maximum wall-clock duration of an armed PvP player round before the server
-/// settles a stalemate as a draw (`AllDead`), preventing rounds from hanging
+/// settles a stalemate as a draw (`TimedDraw`), preventing rounds from hanging
 /// indefinitely after the client's 02:00 / 03:00 timer hits 00:00 with >= 2 teams alive.
 pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(185);
 
@@ -14,6 +14,7 @@ pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(185);
 pub(crate) enum Outcome {
     Team(u8),
     TimedWin(u8),
+    TimedDraw,
     AllDead,
     CoopVictory,
     CoopTimeout,
@@ -22,7 +23,7 @@ pub(crate) enum Outcome {
 pub(crate) fn winner(room: &Room, now: Instant) -> Option<u8> {
     match outcome(room, now)? {
         Outcome::Team(team) | Outcome::TimedWin(team) => Some(team),
-        Outcome::AllDead | Outcome::CoopVictory | Outcome::CoopTimeout => None,
+        Outcome::TimedDraw | Outcome::AllDead | Outcome::CoopVictory | Outcome::CoopTimeout => None,
     }
 }
 pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
@@ -48,7 +49,7 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
             .map(|m| m.team)
             .collect();
         if alive.len() >= 2 {
-            return Some(Outcome::AllDead);
+            return Some(Outcome::TimedDraw);
         }
     }
     if room.bombs.pending() || room.members.values().any(|m| m.life.delivery_pending()) {
@@ -545,7 +546,7 @@ mod fixed_team_tests {
         );
         assert_eq!(
             outcome(&room, armed + PVP_ROUND_TIMEOUT_DRAW),
-            Some(Outcome::AllDead)
+            Some(Outcome::TimedDraw)
         );
     }
 }
