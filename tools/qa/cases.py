@@ -124,10 +124,10 @@ SNOW-HIT|P0|C|create map ready play quit_match|MonSnowBear07: three separate hit
 TURTLE-HIT|P0|C|create map ready play quit_match|MonTurtle01: paired removal on initial wave with both players alive, no win claim|turtle-hit
 SEAL-HIT|P0|C|create map ready play quit_match|MonSeal01: paired removal on initial wave with both players alive, no win claim|seal-hit
 PEN-HIT|P0|C|create map ready play quit_match|MonPen01: hit a penguin while alive and remove it on both streams|pen-hit
-GOLEM-WIN|P0|C|create ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
+GOLEM-WIN|P0|C|create map ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
 BOSS-WIN|P0|C|create map ready play result return_room leave|MonWarsBBR to MonGolem01: defeat boss, clear all 18, verify both victories and payouts|boss-win
-GOLEM-LANE|P0|C|create ready play quit_match|Hit in the lower left lane of MonGolem01; count removals on both clients, quit to lobby|golem-lane
-GOLEM-SYNC|P0|C|create ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
+GOLEM-LANE|P0|C|create map ready play quit_match|Hit in the lower left lane of MonGolem01; count removals on both clients, quit to lobby|golem-lane
+GOLEM-SYNC|P0|C|create map ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
 BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem
 BOSS-GAUGE|P1|C|create map ready play quit_match|Verify HP fill, orange at hit five and nine updates on both views of MonWarsBBR|boss-gauge
 BOSS-CLOCK|P1|C|create map ready play quit_match|Check both HUDs count down from 120s on current MonWarsBBR variant and reset to 120s on MonGolem01|boss-clock
@@ -138,8 +138,8 @@ SEAL-DEFEAT|P0|C|create map ready play result return_room leave|MonSeal01: both 
 TURTLE-DEFEAT|P0|C|create map ready play result return_room leave|MonTurtle01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|turtle-defeat
 GOLEM-DEFEAT|P0|C|create map ready play result return_room leave|MonGolem01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|golem-defeat
 BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
-GOLEM-HOLD|P0|C|create solo_start quit_match|MonGolem01 solo: hold Space while dodging and replant after releasing|golem-hold
-GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
+GOLEM-HOLD|P0|C|create map solo_start quit_match|MonGolem01 solo: hold Space while dodging and replant after releasing|golem-hold
+GOLEM-MISS|P0|C|create map solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
 PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss
 PVE-HERO|P1|C|create map ready play result return_room leave|CAhero01 has actual RPG objective and targets

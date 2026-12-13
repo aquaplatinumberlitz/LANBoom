@@ -570,7 +570,7 @@ class Client:
             if require_early and any(e["event"] == "native_tls_room_setup_written"
                                      for e in self.batch.events()[early_from:end]):
                 raise FileNotFoundError("missed early picker window")
-        coop_rows = {"MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
+        coop_rows = {"MonGolem01": 199, "MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
                      "MonTurtle01": 255, "MonWarsBBR": 268}
         if name in coop_rows:
             # Fresh rooms can ignore the first click while the buttons animate.
