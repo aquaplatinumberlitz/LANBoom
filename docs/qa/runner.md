@@ -396,6 +396,8 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   `qa1129-full164/GOLEM-DEFEAT/1/285-A-room.png`, ROI ảnh nhỏ và ngưỡng
   như trên. Không cần thao tác đổi map nếu đã đúng; vẫn kiểm mọi
   sự kiện chọn map trong lúc tạo. Fixture cũ cần sự kiện chọn Golem.
+  Nếu không có cả ảnh mẫu lẫn sự kiện, ghi BLOCKED, kể cả khi có yêu cầu
+  96. Ưu tiên fixture có ảnh cho cả GOLEM-HOLD và GOLEM-MISS.
 - READY-EARLY dùng phòng thường và hai máy. Khách vào, bấm Ready khi
   thấy phòng và 585, đòi 95 trước setup, phía chủ thấy sẵn sàng, khách
   rời, ô trống, chủ rời. Lỡ cửa sổ không được tính đạt.

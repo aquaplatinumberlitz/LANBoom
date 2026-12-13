@@ -28,6 +28,7 @@ from .model import (
     check_bomb_collision,
     check_bomb_hold,
     check_golem_misses,
+    check_golem_room,
     check_purchase,
     check_rewards,
     check_separate_traps,
@@ -932,16 +933,18 @@ class Batch:
 
     def golem_room(self, host):
         start = host.create(coop=True)
-        if "preview_MonGolem01" not in self.refs:
-            # Older fixtures depend on a real 96 map change.
-            if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
-                raise AssertionError("expected MonGolem01")
-            return
-        # A new room can already be on the default map without changing it.
-        host.screen("preview_MonGolem01")
-        if any(e["event"] == "native_tls_room_map_selected" and e["map_name"] != "MonGolem01"
-               for e in self.events()[start:]):
-            raise AssertionError("unexpected map change before Golem")
+        preview = "preview_MonGolem01" in self.refs
+        if preview:
+            host.screen("preview_MonGolem01")
+        else:
+            # Legacy fixtures only have packet evidence. A same-map 96
+            # can leave the default unchanged without a selection event.
+            try:
+                self.event(start, "native_tls_room_map_selected")
+            except TimeoutError:
+                if time.monotonic() >= self.deadline:
+                    raise
+        check_golem_room(self.events()[start:], preview=preview)
 
     def golem_start(self, host, guest):
         self.golem_room(host)
