@@ -150,8 +150,9 @@ thì từng ô khớp chủ tài khoản. Xem [CP424](../evidence/checkpoints/re
 **Hợp sức:** T2, fixture S1 thường `rc5-mode-base.json`, hai tài khoản trống
 trang bị boom. Gom `--case BOMB-COLLIDE --case BOMB-HOLD --case GOLEM-MISS`.
 Trên MonWarsBBR, kiểm tranh ô (hai 118, một 159 mỗi máy, một 160 duy nhất)
-rồi tách ra và đặt lại. Kiểm riêng giữ Space 10,5 giây ở điểm xuất phát,
-đi trái, đối chiếu hai ảnh ô cũ và đặt lại. Vùng màu chỉ dành cho boom xanh
+rồi tách ra và đặt lại. Kiểm riêng giữ Space khi đi trái rồi lên,
+đối chiếu hai ảnh ô cũ và đặt lại. Xem quy trình giữ phím và đối chứng
+solo trong [runner](runner.md). Vùng màu chỉ dành cho boom xanh
 mặc định trên nền vàng. Xem ảnh `old-cell` và `replant` của cả hai máy để
 chấm hình. Không suy rằng lượt giữ phím có chạm ngưỡng từ chối nếu không
 thấy 160. Xem [CP422](../protocol/bombs.md).

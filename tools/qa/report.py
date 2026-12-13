@@ -165,6 +165,13 @@ class Report:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 if name in table["maps"]:
                     table["maps"][name]["hit" if recipe == "pen-hit" else "roster"] = entry.copy()
+            if recipe in {"bomb-hold", "golem-hold"}:
+                name = "MonWarsBBR" if recipe == "bomb-hold" else "MonGolem01"
+                if name in table["maps"]:
+                    entry = table["maps"][name]["hold"] = cell()
+                    entry.update(behavior=row["status"], scope=row["expect"])
+                    if row["attempts"]:
+                        entry["proof"] = row["attempts"][-1]["evidence"]
             if recipe in {"boss-gauge", "boss-clock"}:
                 # Offline replay verifies a HUD, never login or a completed match.
                 entry = table["multiplayer"][recipe]

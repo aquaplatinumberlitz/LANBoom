@@ -10,6 +10,7 @@ from qa.model import (
     WRITES,
     audit,
     browse_pairs,
+    check_bomb_hold,
     check_purchase,
     check_rewards,
     monkey,
@@ -92,6 +93,19 @@ class RunnerTests(unittest.TestCase):
             defeated([dict(hits[0], object=0), *hits[1:]])
         with self.assertRaises(AssertionError):
             defeated([*hits[:-1], dict(hits[-1], a=0)])
+
+    def test_hold_separates_replant_from_repeat_and_missing_peer(self):
+        request = {"event": "native_tls_room_request", "opcode": 118}
+        a, b = ({"event": "native_tls_room_s2c", "opcode": 159, "stream_id": i} for i in (4, 8))
+        for group in ([request, a], [request, a, b]):
+            seats = len(group) - 1
+            check_bomb_hold(group * 2, group, seats=seats)
+            with self.assertRaisesRegex(AssertionError, "did not produce repeated"):
+                check_bomb_hold(group, group, seats=seats)
+            with self.assertRaisesRegex(AssertionError, "cannot replant"):
+                check_bomb_hold(group, [], seats=seats)
+        with self.assertRaisesRegex(AssertionError, "missing recipient"):
+            check_bomb_hold([request, a] * 2, [request, a])
 
     def test_pairwise(self):
         rows = list(browse_pairs())
