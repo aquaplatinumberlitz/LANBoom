@@ -3494,7 +3494,7 @@ impl Session {
             };
             packet(175, body)
         } else {
-            let rank = if matches!(
+            if matches!(
                 crate::four_results::outcome(&r.model, now),
                 Some(crate::four_results::Outcome::TimedDraw)
             ) {
@@ -3541,8 +3541,7 @@ impl Session {
                     return Ok(());
                 };
                 r.reply(alias, None)
-            };
-            rank
+            }
         };
         let mut next = r.model.clone();
         next.end(round)?;
