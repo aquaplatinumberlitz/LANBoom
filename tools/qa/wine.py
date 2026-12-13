@@ -18,7 +18,7 @@ from pathlib import Path
 import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
-from .actions import Client, wait
+from .actions import Client, paired_frames, wait
 from .catalog import digest
 from .model import (
     advance,
@@ -690,7 +690,7 @@ class Batch:
             raise AssertionError("expected both players eliminated after replant")
         self.boss_loss(host, guest, start, high, before, "all_dead")
 
-    def golem_sync(self, host, guest):
+    def golem_sync(self, host, guest, *, lane=False):
         start = host.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
             raise AssertionError("expected MonGolem01")
@@ -698,7 +698,46 @@ class Batch:
         guest.ready(host, coop=True)
         start = self.mark(host.name, "golem-pair")
         host.start_match(guest, direct_clock=True)
+        if lane:
+            return self.golem_lane(host, guest)
         return self.golem_views(host, guest, start)
+
+    def golem_lane(self, host, guest):
+        from .golem import check_lane, lane_area
+
+        def measure(label):
+            areas = [[], []]
+            for i in range(6):
+                time.sleep(0.22)
+                for who, view in zip((host, guest), areas, strict=True):
+                    frame = who.frame()
+                    if not who.visible("match", frame):
+                        raise FileNotFoundError("lost Golem HUD")
+                    who.snap(f"{label}-{i}", frame)
+                    view.append(lane_area(frame))
+            return areas
+
+        samples = {"before": measure("before")}
+        start = self.mark(host.name, "golem-lane")
+        for i in range(8):
+            place = self.mark(host.name, f"lane-{i}")
+            host.hold("Up", 0.63 if i % 2 == 0 else 0.43)
+            host.hold("Right", 0.205 if i < 5 else 0.38)
+            host.hold("space", 0.13)
+            host.hold("Left", 0.52)
+            host.hold("Down", 0.80)
+            self.event(place, "native_tls_room_s2c", 159)
+            time.sleep(2.85)
+            host.snap(f"lane-{i}")
+            if any(e["event"] == "native_tls_coop_hit" for e in self.events()[place:]):
+                break
+        samples["after"] = measure("after")
+        save(self.dest / "lane.json", samples)
+        events = self.events()[start:]
+        guest.quit_match()
+        host.quit_match()
+        removed = check_lane(events, samples)
+        return "PASS", f"{removed} Golem removals observed on both clients"
 
     def boss_to_golem(self, host, guest):
         self.boss_start(host, guest)
@@ -735,28 +774,22 @@ class Batch:
         return self.golem_views(host, guest, start)
 
     def golem_views(self, host, guest, start):
-        from concurrent.futures import ThreadPoolExecutor
+        from Xlib import display
 
         from .golem import compare
 
-        def capture(who, box):
-            before = time.monotonic()
-            frame = who.frame(box)
-            return frame, before, time.monotonic()
-
         pairs, windows = [], []
-        with ThreadPoolExecutor(2) as pool:
+        with ExitStack() as stack:
+            screens = [stack.enter_context(closing(display.Display(w.display))) for w in (host, guest)]
             for i in range(6):
                 time.sleep(2)
-                # Resolve both X11 geometries before either capture.
-                boxes = host.box(), guest.box()
-                a, b = pool.map(capture, (host, guest), boxes)
-                windows.append([round((t - a[1]) * 1000, 1) for t in (*a[1:], *b[1:])])
-                for who, frame in [(host, a[0]), (guest, b[0])]:
+                frames, window = paired_frames(screens, host, guest)
+                windows.append(window)
+                for who, frame in zip((host, guest), frames, strict=True):
                     who.snap(f"golem{i}", frame)
                     if not who.visible("match", frame):
                         raise FileNotFoundError("match HUD missing during Golem sample")
-                pairs.append((a[0], b[0]))
+                pairs.append(tuple(frames))
         save(self.dest / "capture-ms.json", {"a_start_end_b_start_end": windows})
         events = self.events()[start:]
         guest.quit_match()
@@ -1503,7 +1536,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"role-contact", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1557,8 +1590,8 @@ class Batch:
                 self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":
                 self.bomb_collision(a, b)
-            elif case.recipe == "golem-sync":
-                verdict = self.golem_sync(a, b)
+            elif case.recipe in {"golem-sync", "golem-lane"}:
+                verdict = self.golem_sync(a, b, lane=case.recipe == "golem-lane")
             elif case.recipe == "boss-golem":
                 verdict = self.boss_to_golem(a, b)
             elif case.recipe == "boss-timeout":
@@ -1669,7 +1702,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe in {"dialogs", "shop-visual", "golem-sync", "boss-golem"}:
+            if unlock or case.recipe in {"dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (

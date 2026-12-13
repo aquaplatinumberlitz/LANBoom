@@ -1,10 +1,11 @@
 """UI actions for the 800x600 KR canvas. Every transition waits for a visible target."""
 
 import os
+import select
 import subprocess
 import time
 
-from PIL import ImageChops, ImageGrab, ImageStat
+from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .model import advance
 
@@ -16,6 +17,47 @@ def wait(predicate, deadline, label):
             return result
         time.sleep(0.12)
     raise TimeoutError(label)
+
+
+def paired_frames(screens, host, guest):
+    """Read both isolated Xvfb game rectangles before converting either frame."""
+    from Xlib import X
+    from Xlib.protocol import request
+
+    boxes = host.box(), guest.box()
+    jobs = []
+    # Flush both requests before waiting on either reply. The first
+    # readable bytes are a timing proxy, not the game render timestamp.
+    starts = []
+    for screen, (x, y, w, h) in zip(screens, boxes, strict=True):
+        root = screen.screen().root
+        starts.append(time.monotonic())
+        jobs.append(request.GetImage(
+            display=root.display, defer=True, format=X.ZPixmap, drawable=root.id,
+            x=x, y=y, width=w, height=h, plane_mask=0xFFFFFFFF,
+        ))
+        screen.flush()
+    pending = set(screens)
+    ends = {}
+    while pending:
+        readable = select.select(list(pending), [], [], 3)[0]
+        if not readable:
+            raise TimeoutError("X11 capture")
+        for screen in readable:
+            ends[screen] = time.monotonic()
+            pending.remove(screen)
+    window = [
+        round(1000 * (t - starts[0]), 2)
+        for s, screen in zip(starts, screens, strict=True)
+        for t in (s, ends[screen])
+    ]
+    frames = []
+    for job, (_, _, w, h) in zip(jobs, boxes, strict=True):
+        job.reply()
+        if job.depth != 24 or len(job.data) != w * h * 4:
+            raise FileNotFoundError("expected a 24-bit Xvfb display")
+        frames.append(Image.frombytes("RGB", (w, h), job.data, "raw", "BGRX").resize((800, 600)))
+    return frames, window
 
 
 class Client:
@@ -444,6 +486,10 @@ class Client:
 
     def quit_match(self):
         start = self.batch.mark(self.name, "quit_match")
+        # A delayed frame write can span the end of the round. The same
+        # coordinates in the room open the messenger instead of quitting.
+        if not self.visible("match", self.frame()):
+            raise FileNotFoundError("match HUD gone before quit")
         self.click(715, 580)
         self.screen("lobby", 15)
         self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")

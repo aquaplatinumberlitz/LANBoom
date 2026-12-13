@@ -5,6 +5,7 @@ from collections import Counter
 from itertools import pairwise
 from statistics import median
 
+from .model import placements
 from .report import save
 
 
@@ -17,6 +18,42 @@ def stones(frame):
     gb = ImageChops.subtract(green, blue).point(lambda x: 255 if 14 < x < 56 else 0)
     brown = ImageChops.darker(ImageChops.darker(rg, gb), blue.point(lambda x: 255 if x > 63 else 0))
     return brown.resize((110, 110), Image.Resampling.BOX).point(lambda x: 255 if x > 70 else 0)
+
+
+def lane_area(frame):
+    """Area of the three stones patrolling the lower left, in 4x4 cells."""
+    return stones(frame).crop((0, 65, 28, 108)).histogram()[255]
+
+
+def check_lane(events, samples):
+    """One or more real hits, reflected in both rosters and both views."""
+    if any(len(samples[k]) != 2 or any(len(v) < 4 for v in samples[k]) for k in ("before", "after")):
+        raise FileNotFoundError("missing lane samples")
+    hits = [e for e in events if e["event"] == "native_tls_coop_hit"]
+    replies = [e for e in events if e["event"] == "native_tls_room_s2c"]
+    if any(e["opcode"] in {175, 180, 600} for e in replies):
+        raise AssertionError("unexpected result or transition during Golem lane")
+    if any((e["stage"], e["a"], e["b"]) != (0, 1, 0) for e in hits):
+        raise FileNotFoundError("unclassified monster report")
+    ids = {e["object"] for e in hits}
+    placed, peers, cancelled = placements(events)
+    removed = Counter(e["stream_id"] for e in replies if e["opcode"] == 205)
+    if cancelled or len(peers) != 2 or set(peers.values()) != {placed}:
+        raise AssertionError("placements did not reach both clients")
+    if removed != {peer: len(ids) for peer in peers if ids}:
+        raise AssertionError("expected one removal per hit object and client")
+    if not ids:
+        raise FileNotFoundError("no stone hit on this attempt")
+    # Count at peak separation: overlapping moving stones can look like one.
+    if len(ids) > 3 or any(not 90 <= max(v) <= 120 for v in samples["before"]):
+        raise FileNotFoundError("not a three-stone start")
+    low, high = [(0, 6), (28, 44), (60, 80)][3 - len(ids)]
+    for view in samples["after"]:
+        if max(view) > high:
+            raise AssertionError("excess Golem area after removal")
+        if max(view) < low:
+            raise FileNotFoundError("inconclusive Golem area after removal")
+    return len(ids)
 
 
 def displacement(a, b):

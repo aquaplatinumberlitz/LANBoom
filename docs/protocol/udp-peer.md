@@ -974,4 +974,27 @@ Với `qa1129-coop55` chụp song song, cả vào trực tiếp và qua boss v�
 lệch dù không ghi nhận từ chối hay hết hạn trong cửa sổ đo. Không dùng
 một cặp ảnh chụp tuần tự làm bằng chứng hết trễ.
 
+CP436: S1 `905fc09179cc`, Wine VI. `qa1129-lane95` vào MonGolem01
+với hai người, sáu lần đặt ở góc dưới trái. Máy A báo 129 cho 4, 19, 5;
+mỗi luồng nhận ba 205. Diện tích màu đá lớn nhất theo [runner](../qa/runner.md)
+là 104/103 trước và bằng 0 trong sáu ảnh sau mỗi máy. Cả hai về sảnh.
+Ca solo đặt hụt hai lần không mất quái. Không suy ra thắng màn.
+
+`qa1129-pair96` gửi yêu cầu X11 cho hai phía trước khi đọc ảnh. Sáu
+cặp khi vào thẳng cách nhau tối đa 0,11 ms theo giờ gửi; vẫn lệch
+16,69% trung vị, tối đa 29,4% (FAIL). Qua boss sau 10 đòn: 13,68% và
+21,36% (BLOCKED), hai thanh HP và đồng hồ đúng. Số chuyển tới QUIC
+lần lượt 4.186 và 1.982, không từ chối hay hết hạn trong hai cửa sổ đo.
+Đủ số gói không chứng minh trùng vị trí hay loại trừ trễ ở client.
+
+Gói đo riêng `91575fe920d5` tính thời gian từ khi router nhận đến
+lúc rút gói, theo nhóm 5 ms. Khi vào thẳng, nhịp phòng 100/10/3 ms
+lần lượt có 3.912/3.865/3.358 gói trong cửa sổ hai mẫu health, trung
+vị chờ 40–45/<5/<5 ms, phân vị 95 là 80–85/5–10/<5 ms. Trung vị lệch
+hình 19,12/10,43/14,75%. Mỗi cấu hình chỉ một lượt, không đủ tách
+ảnh hưởng của chuyển động khác nhau, nhịp render và tải máy. Giảm
+thời gian đợi một mình chưa đạt, không đổi nhịp sản phẩm. Cùng nhịp
+3 ms nhưng qua boss đạt 4,97% (tối đa 10,12%); không suy từ một đường
+vào sang đường khác hay tính kết quả gói đo vào gói nghiệm thu.
+
 <!-- protocol-topic-content-end -->
