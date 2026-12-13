@@ -3963,6 +3963,17 @@ impl ShopSellBack529 {
     }
 }
 
+/// S→C 244: My Page result for a normal inventory entry (0x1322460).
+pub fn sell_result_244(name: &[u8], item_id: u32, refund: u32) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(0)?;
+    out.string(name)?;
+    out.u32(item_id)?;
+    out.u32(0)?;
+    out.u32(refund)?;
+    Ok(out.0)
+}
+
 /// S→C 245 MyPage item sell-back reply (`0xD7AC20`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShopSellResult245 {

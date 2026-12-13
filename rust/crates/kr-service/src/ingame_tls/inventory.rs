@@ -329,3 +329,38 @@ pub(super) async fn sync_f4_owned_inventory_313(
     }));
     Ok(())
 }
+
+pub(super) fn sell_packets(
+    item: &kr_wire::kr00967::f4_shop_mypage::FxStockItemMeta,
+    slot_or_uid: u32,
+    remaining: u32,
+    refund: u32,
+    balance: u32,
+    unlock_all: bool,
+) -> io::Result<Vec<(u32, Vec<u8>)>> {
+    use kr_wire::kr00967::{
+        f4_shop_mypage::{ShopSellResult245, sell_result_244},
+        inventory::Inventory316,
+    };
+
+    // 244 removes the entire entry by sys ID and credits the refund locally.
+    // Keep the existing delta path for stacks, virtual ownership and the
+    // separate RPG inventory (type dispatch at 0x11E8F70).
+    let rpg = matches!(item.item_type, 47 | 48 | 49 | 51 | 53 | 54 | 57);
+    let mut replies = if !unlock_all && !rpg && remaining == 0 && !item.name.is_empty() {
+        vec![(244, sell_result_244(&item.name, item.item_id, refund)?)]
+    } else {
+        vec![
+            (
+                ShopSellResult245::OPCODE,
+                ShopSellResult245::ok(0, u64::from(slot_or_uid), refund, balance).encode()?,
+            ),
+            (
+                Inventory316::OPCODE,
+                super::encode_inventory_316_body(0, item.item_id, 1)?,
+            ),
+        ]
+    };
+    replies.push((135, kr_wire::kr00967::lucci135(0, balance)?));
+    Ok(replies)
+}
