@@ -682,6 +682,33 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I', encoded, 0)[0], 7)
         self.assertEqual(struct.unpack_from('<H', encoded, len(encoded) - 7)[0], 501)
 
+    def test_coop_fallback_table_separates_load_keys_from_room_labels(self):
+        from l10n_949x import decode
+        maps = ['MonSnowBear07', 'MonPen01', 'MonSeal01', 'MonTurtle01', 'MonGolem01', 'MonWarsBBR']
+        for i, name in enumerate(maps):
+            self.write_map(name, code=666 + i)
+        room, _ = self.configure(maps, 'full-game')
+        table, _, _ = blob(self.read_packet(room['packets']['table']))
+        at = 2
+        for i, name in enumerate(maps):
+            key = name.encode('ascii')
+            self.assertEqual(table[at:at + 9], struct.pack('<IBI', i, 0, len(key)))
+            at += 9
+            self.assertEqual(table[at:at + len(key)], key)
+            at += len(key)
+            length, = struct.unpack_from('<I', table, at)
+            raw = table[at + 4:at + 4 + length]
+            self.assertLessEqual(len(raw.removesuffix(b'-1')), 12)
+            label = decode(raw)
+            self.assertNotEqual(label, name)
+            if name == 'MonSnowBear07':
+                self.assertEqual(label, 'Tuyết 03-1')
+            at += 4 + length + 2
+            for _ in range(2):
+                at += 4 + struct.unpack_from('<I', table, at)[0]
+            self.assertEqual(struct.unpack_from('<H', table, at + 9)[0], 666 + i)
+            at += 16
+
     def test_monster_coop_synthetic_and_pack_rows_enable_cMapTable_filter_mode_3(self):
         from kr_pack_config import _FAMILY_THEME_META, _PVE_MONSTER_COOP_MAPS
         hero_rows = [meta for prefix, meta in _FAMILY_THEME_META if prefix == 'CAhero']

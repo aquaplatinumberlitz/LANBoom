@@ -461,7 +461,7 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
             f3_pve_policy=None, f6_events_policy=None, f5_social_policy=None,
             f7_custom_map_policy=None, friends_sandbox_profile=None,
-            friends_shop_ssi1_dir=None, s1_shop_ssi1_dir=None, fxdynmapinfo=None,
+            friends_shop_ssi1_dir=None, s1_shop_ssi1_dir=None, fxdynmapinfo=None, map_lang='vi',
             bot_mode=None, initial_bots=None, bot_difficulty=None):
     if friends and s1:
         raise ValueError('O1 và S1 dùng hai cấu hình phục vụ riêng')
@@ -669,7 +669,7 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
             configure(config, root, cache, wire, full_maps, scope,
                       unlock_all=bool(unlock_all or friends or s1),
                       allow_coop_single_team_start=allow_coop_single_team_start,
-                      fxdynmapinfo=fxdynmapinfo)
+                      fxdynmapinfo=fxdynmapinfo, map_lang=map_lang)
         else:
             configure(config, root, cache, wire, maps, scope, unlock_all=friends)
     runtime = run / 'config.json'
@@ -859,7 +859,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                       f5_social_policy=args.f5_social_policy,
                                       f7_custom_map_policy=args.f7_custom_map_policy,
                                       s1_shop_ssi1_dir=s1_shop_dir,
-                                      fxdynmapinfo=s1_fxdyn,
+                                      fxdynmapinfo=s1_fxdyn, map_lang=os.environ.get('BOOM_SHOP_LANG', args.shop_lang),
                                       bot_mode=args.bot_mode,
                                       initial_bots=args.initial_bots,
                                       bot_difficulty=args.bot_difficulty)
@@ -943,7 +943,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                          f7_custom_map_policy=args.f7_custom_map_policy,
                                          friends_sandbox_profile=sandbox_profile,
                                          friends_shop_ssi1_dir=friends_shop_dir,
-                                         fxdynmapinfo=friends_fxdyn,
+                                         fxdynmapinfo=friends_fxdyn, map_lang=args.shop_lang,
                                          bot_mode=args.bot_mode,
                                          initial_bots=args.initial_bots,
                                          bot_difficulty=args.bot_difficulty)
