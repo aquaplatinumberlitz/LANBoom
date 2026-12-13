@@ -507,3 +507,21 @@ Chạy lại theo [hướng dẫn](../qa/runner.md), không gộp điểm giữa
   hai máy, DB vẫn ghi cấp 1. Không dùng cấp trần để kết luận về +15.
   room538: Huy hiệu kèm bộ Đội trưởng, ba lần vào và rời phòng
   rồi mở lại Trang cá nhân, về sảnh không văng, DB không đổi.
+
+## CP460
+
+Wine 10 VI, server bundle `qa1129-drawui554` (manifest
+`e4bb55595f3783cfb`, archive `5cd072d67fa7`) và fixture
+`qa1129-shared378.json`. Đây là lượt chạy mới sau PR #1228; không kế thừa
+PASS từ CP459. `PVP-DRAW` bị BLOCKED bởi runner không tạo được hai lần tự
+loại đồng thời, nên không dùng để kết luận server hay UI.
+
+## CP461
+
+PR #1229 (`fix/draw-ui-1129`, commit `8a304604`) tách rank của PvP hòa hết
+giờ khỏi rank all-dead. Lượt `qa1129-stalemate555` chạy trên cùng bundle:
+Forest07 kết thúc `timeout` sau 186 giây; hai người đều `draw/present`, mỗi
+phía nhận đúng `196 → 175 → 180`, ledger +50 EXP/+50 vàng. Ảnh
+`023-A-draw.png` và `024-B-draw.png` đều hiện **HÒA!!**. Đây là PASS dữ liệu,
+packet và hiển thị của chính ca PVP-STALEMATE; các ca PvP/PvE khác vẫn phải
+chạy lại khi bundle thay đổi. PR đang chờ CI/merge, chưa nghiệm thu Open Beta.
