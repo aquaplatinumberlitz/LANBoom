@@ -420,3 +420,22 @@ Từ [f4-w4-ida-gates.json](../evidence/content/f4-w4-ida-gates.json) (`kr_stati
 `0x14A5AD0`; với 8 byte, nó giải mã hai nhóm `u32` riêng rồi ghi hai giá trị theo thứ tự little-endian
 vào buffer. `kr-wire` giữ tám byte đã giải mã mà chưa gán nghĩa; bốn byte đầu và bốn byte sau không
 được đọc như một `u64`. Phép kiểm dùng reader biệt lập, chưa có frame túi đồ native hoặc nghiệm thu Wine.
+
+### CP448 · Bảng tên và nền khi đeo
+
+S1 `57f096bc77d2`, LANBoom `c973d3cb0938`, 00967 VI, Wine 10.
+Đo chẩn đoán ngoài điểm GE-BUG-014/016. Trên hai bản sao của fixture
+`qa1129-first213`, cấp riêng cho A một món vĩnh viễn trong túi. Không
+sửa stock, không chứng minh món đang bán. Trong Vật phẩm → Ô đồ, bấm
+đúp món đầu (475,410), đóng, kiểm DB rồi tạo phòng với B. Lặp lại sau
+khi bấm đúp Bảng tên (462,294) hoặc Nền (462,180).
+
+- `qa1123-id218`: SKU 1600053, sysitem 10011, loại 18. 037-A hiện
+  hình Bảng tên và hiệu ứng quanh tên. DB thêm ô 231 rồi trở về trạng
+  thái ban đầu. Mỗi trạng thái trước/đeo/tháo có 4 ảnh mỗi máy. Vùng
+  (30,196)–(118,216) trên ô chủ phòng không đổi. Chưa kết luận có
+  phải hiện ở phòng thường hay không.
+- `qa1123-slot219`: SKU 1600140, sysitem 758, loại 10, tab 3/2.
+  010-A là hộp quà chung. 037-A thêm ô xanh che tiêu đề, ô Nền
+  vẫn trống. 061-A và 064-A: bấm tháo không đổi; kiểm DB vẫn có
+  đồ và ô 219. Không suy từ một mẫu rằng mọi nền, cờ và sàn đều lỗi.

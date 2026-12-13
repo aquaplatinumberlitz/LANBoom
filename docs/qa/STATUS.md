@@ -1,40 +1,46 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
 **Chưa đạt.** KR 00967 VI · Wine 10 · `qa/ready-sale-1129`.
-[CP447](../evidence/checkpoints/records/CP447.json): ghép Ready sớm và tên sau bán.
-T1: 36 Rust sau resume, danh mục và giới hạn chữ.
+[CP448](../evidence/checkpoints/records/CP448.json): mở map ngay lần đầu đã sửa;
+P0 còn lệch Golem sau boss. T1: 36 Rust, danh mục và giới hạn chữ.
 
 <!-- counts -->
 
-S1 `4d8c431ab6b4` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
+S1 `57f096bc77d2` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 51 | 46 | 4 | 4 | 0 | 0 | 0 | 47 |
-| P1 | 57 | 29 | 4 | 4 | 0 | 0 | 0 | 53 |
+| P0 | 51 | 46 | 13 | 12 | 1 | 0 | 1 | 37 |
+| P1 | 58 | 30 | 7 | 7 | 0 | 0 | 0 | 51 |
 | P2 | 7 | 5 | 2 | 2 | 0 | 0 | 0 | 5 |
-| Tổng | 115 | 80 | 10 | 10 | 0 | 0 | 0 | 105 |
+| Tổng | 116 | 81 | 22 | 21 | 1 | 0 | 1 | 93 |
 
-Lô: `qa1129-sale202`, `qa1129-mix201`.
+Lô: `qa1129-first213`, `qa1129-room214`, `qa1129-sale215`, `qa1129-boss216`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Gói `qa1129-joined197`: `4bdf7b89` + Rust `591de44a`, `2e2cf907`. Chỉ tính lượt đúng cặp gói.
+Gói `qa1129-final213`: Ready, tên sau bán và sửa chọn map (#1174).
+Dùng kết quả cấp ca; bằng chứng login trong coverage cũ có thể trỏ tới ca đọc ảnh (#1176).
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay | Dữ liệu 373 map. Wine: đổi Forest07 → Forest12, kiểm ảnh và map thực chọn. | Các mode khác, PvE, boss, chọn map Hợp sức ngay khi vào. |
-| Multiplayer | Chủ thấy Ready sớm, khách rời và hai máy về sảnh. Chọn đội sớm (resume sau timeout khởi động), đổi chủ, Ready lặp, 5 ván PvP. Giao diện và sổ thưởng khớp. | Lệch quái, hiệu ứng 217, thoát trận, reconnect. |
-| Shop và trang bị | Dữ liệu 8.165 dòng. Ảnh VI Nón/Boom, Pet. Bán Huy hiệu 1600033: hủy không đổi, bán đúng tên và +20.000 Vàng, vào lại còn 4 dòng. | Chồng nhiều món, bộ đồ, hết hạn giữa trận, giá và hình toàn bộ còn thiếu. |
+| Mode và map | 373 map kiểm hình học. Chọn Pen rồi Seal, Forest07 → Forest12. Thua 5 map Hợp sức. Thắng Golem trực tiếp và sau boss; thanh máu, đồng hồ khớp. | AI, pha giận, đợt sau, thắng 4 map khác, solo và các mode còn lại. |
+| Multiplayer | Chọn đội, Ready sớm, đổi chủ, Ready lặp. Thưởng PvP 2 ván đạt sau resume. Golem trực tiếp BLOCKED, sau boss FAIL (đỉnh 25,68%). | Lệch quái, thoát trận, reconnect. |
+| Shop và trang bị | 8.165 dòng dữ liệu. Mẫu ảnh Nón/Boom, Pet, hộp thoại VI. Huy hiệu bán +20.000 Vàng, đúng tên, kiểm lại khi vào. | Hiệu ứng 217, bảng tên, nền, chồng nhiều món, hết hạn giữa trận, giá và hình toàn bộ. |
 | Lifecycle | Vào lại sau bán. | Launcher, tray, lỗi 10, resize, EN/KO, restart, chuyển tài khoản. |
 
-**Sổ lỗi từ CP413:** 48 phát hiện, 38 đã sửa và kiểm lại, 10 mở.
-Còn mở map sớm, Back, giờ theo biến thể, vị trí quái, giữ Space,
-thay bot, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie và các đợt quái sau.
+**Sổ lỗi từ CP413:** 49 phát hiện, 39 đã sửa và kiểm lại, 10 mở.
+Đã kiểm lần bấm đầu, không tính PASS cho cửa sổ trước setup đã mất.
+Còn Back, giờ theo biến thể, vị trí quái, giữ Space, thay bot, menu tháo,
+chữ Hàn Hồ ly, đứng ở kết quả Zombie, các đợt quái sau và nền 1600140.
 
-**Lịch sử gần nhất:** [CP446](../evidence/checkpoints/records/CP446.json),
+Ngoài điểm: 1600140 đeo vào ô 219, che tiêu đề, không tháo ở ô Nền.
+1600053 đeo/tháo được nhưng tên trong phòng không đổi, chưa chốt chuẩn KR.
+
+**Lịch sử:** CP447 `4d8c431ab6b4` 10/10, gồm Ready sớm và biên nhận.
+[CP446](../evidence/checkpoints/records/CP446.json),
 S1 `68dfddb4f357`: 73 PASS, 6 FAIL, 1 BLOCKED, không chuyển điểm.
 Đã chơi Luyện tập, solo, PvP, Zombie, Hồ ly, thắng Golem trực tiếp và
 sau boss, thua trên 5 map Hợp sức, hết giờ SnowBear và boss.
@@ -48,24 +54,10 @@ Giữ Space không tự lặp trên hai map, chưa rõ chuẩn KR. Hai dòng H�
 RC2 Solo rớt khi vào phòng; RC3 lỗi 4 nhãn bán/xóa/quà và 9 hình, RC4
 qua nhãn nhưng sai 7 Nón; cả hai còn lỗi Pet, Back và thời hạn thuê.
 
-**Lịch sử agy + Codex:** [#1094](https://github.com/aquaplatinumberlitz/LANBoom/pull/1094)
-ảnh RC4; CP408–425 kiểm túi, thuê, Pet, huy chương, giao dịch, PvP, bot và launcher.
-CP426–434 kiểm bot, PvP, Zombie, Hồ ly, boss, Guest, túi và Pet qua nhiều gói;
-còn hiệu ứng 217 chưa xác minh. CP435–437 S1 `905fc09179cc`: 28 PASS, 1 FAIL,
-1 BLOCKED. Mua, tặng, xóa, bán, thuê, gắn/tháo 217/218 và đổi nhân vật,
-7 Nón, 2 boom, thắng Golem trực tiếp và sau boss, thua khi tranh ô.
-Vị trí Golem lệch 16,69% trực tiếp và 13,68% sau boss. Không kế thừa PASS.
+**Các đợt trước:** agy và Codex từ #1094, CP408–445: Shop, Pet, trang bị,
+hết hạn, PvP, đổi vai, bot, launcher và PvE. Xem các checkpoint theo build.
+Giữ hai ca HOLD trên hai map và đồng bộ Golem trong nhóm chặn.
 
-CP438 S1 `0c86c6941fa2`: 5 đạt, 2 lỗi khởi tạo. CP439–441 S1
-`2a9d4f84c715`: 8 đạt, 2 FAIL giữ Space (nhả bấm lại được), Pen bị
-chặn. SnowBear hết giờ không trả kết quả ở `snow128` trên cùng gói.
-
-CP442 S1 `c5f6d0ddaae4` (kể cả pair141): 9 đạt, 1 BLOCKED.
-Sửa kẹt 00:00, nhưng SnowBear lệch HELP! và không chết. Đối chứng
-CP443: giữ 121, đổi 197 → 196 thành 198 đã sửa nhánh này trên bản
-thử; bốn map cùng lỗi ở fam152. Bản thử family154 qua 4/4; win157
-thắng Golem hai đường, Pen chưa đánh trúng khi còn sống. Bản trung gian `43ec79e9b3cb` đạt 3 ca SnowBear.
-
-**Tiếp:** chọn map ngay khi phòng hiện, #1129 vị trí Golem, AI và các map quái còn lại, #1131 giữ Space, #1133 bot và đổi đồ.
-Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.
-[Quy trình](README.md).
+**Tiếp:** đo lệch quái (#1129), AI và các map còn lại, giữ Space (#1131),
+thay bot (#1133), trang bị trên máy khác. Chưa nghiệm thu Windows 10 sạch
+2K/DPI/D3D9/CEF/IME, M8 và Internet thật. Chưa phát hành. [Quy trình](README.md).
