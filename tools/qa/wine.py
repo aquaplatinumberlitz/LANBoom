@@ -526,13 +526,13 @@ class Batch:
         host.start_match(guest, direct_clock=True)
         return start
 
-    def boss_timeout(self, host, guest):
+    def coop_timeout(self, host, guest, name):
         from .role_clock import seconds
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         before = self.snapshot()
-        self.coop_start(host, guest)
-        start = self.mark(host.name, "boss-idle")
+        self.coop_start(host, guest, name)
+        start = self.mark(host.name, "coop-idle")
         begin = time.monotonic()
         pair = (host, guest)
         readings = []
@@ -541,19 +541,34 @@ class Batch:
             for who in pair:
                 who.snap(f"idle{delay}")
             readings.append([seconds(next(self.dest.glob(f"*-{who.name}-idle{delay}.png"))) for who in pair])
-        self.event(start, "native_tls_room_s2c", 175, 16)
+        save(self.dest / "timeout.json", {"hud": readings})
+        try:
+            self.event(start, "native_tls_room_s2c", 175, 16)
+        except TimeoutError:
+            last = []
+            for who in pair:
+                who.snap("overdue")
+                last.append(seconds(next(self.dest.glob(f"*-{who.name}-overdue.png"))))
+            save(self.dest / "timeout.json", {"hud": readings, "overdue": last})
+            if last == [0, 0]:
+                raise AssertionError(f"{name}: both HUDs at zero without result") from None
+            raise
         elapsed = time.monotonic() - begin
         save(self.dest / "timeout.json", {"hud": readings, "seconds_to_rank": elapsed})
-        self.coop_result(host, guest, start, high, before, "timeout")
+        self.coop_result(host, guest, start, high, before, "timeout", snow=name == "MonSnowBear07")
         if any(None in pair for pair in readings):
-            raise FileNotFoundError("unreadable boss digits")
+            raise FileNotFoundError("unreadable co-op digits")
         for first, last in zip(*readings):
             if not (110 <= first <= 120 and abs(first - last - 107) <= 2 and abs(first - elapsed) <= 3):
-                raise AssertionError("boss clock and rank disagree")
+                raise AssertionError("co-op clock and rank disagree")
 
-    def coop_result(self, host, guest, start, high, before, reason, *, victory=False):
+    def coop_result(self, host, guest, start, high, before, reason, *, victory=False, snow=False):
+        from .role_clock import loss_rows
+
         labels = (("perfect_first", "perfect_second", "perfect_xp", "perfect_gold") if victory
                   else ("boss_lose", "award_A_gold", "award_A_xp"))
+        if snow:
+            labels = ("award_A_gold", "award_A_xp")
         references = all(name in self.refs for name in labels)
         pair = (host, guest)
         rank = time.monotonic()
@@ -571,7 +586,7 @@ class Batch:
                 for who in pair:
                     frame = who.frame()
                     captured.append((who, i, time.monotonic() - rank, frame))
-                    if references and all(who.visible(name, frame) for name in labels):
+                    if references and all(who.visible(name, frame) for name in labels) and (not snow or loss_rows(frame)):
                         seen.add(who.name)
         finally:
             save(self.dest / "panel-times.json", [(w.name, n, t) for w, n, t, _ in captured])
@@ -612,7 +627,7 @@ class Batch:
         if len(seen) != 2 and any(t > n + 1 for _, n, t, _ in captured):
             raise FileNotFoundError("late sampling missed PvE result; inspect panel-times.json")
         if len(seen) != 2:
-            raise AssertionError(f"missing PvE {outcome} title or incorrect level 1 award on either screen")
+            raise AssertionError(f"missing PvE {outcome} result text or incorrect level 1 award on either screen")
 
     @staticmethod
     def space_down(host):
@@ -724,12 +739,56 @@ class Batch:
         check_bomb_collision(events[start:retry], events[retry:])
         # Both stay above the second placements. StageClear traps them,
         # then automatically returns them to the room after the two deaths.
+        self.coop_elimination(host, guest, start, high, before, retry)
+
+    def coop_elimination(self, host, guest, start, high, before, retry, *, snow=False):
         self.event(retry, "native_tls_room_s2c", 175, 24)
         deaths = [r for r in self.events()[retry:] if r["event"] == "native_tls_room_request"
                   and r["opcode"] == 127 and r.get("subtype") == 19]
         if len(deaths) != 2:
-            raise AssertionError("expected both players eliminated after replant")
-        self.coop_result(host, guest, start, high, before, "all_dead")
+            raise AssertionError("expected both players eliminated after placement")
+        self.coop_result(host, guest, start, high, before, "all_dead", snow=snow)
+
+    def snow_defeat(self, host, guest, before):
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        self.coop_start(host, guest, "MonSnowBear07")
+        host.hold("Left", .76)
+        guest.hold("Right", .88)
+        start = self.mark(host.name, "separate-traps")
+        pair = (host, guest)
+        for index in range(4):
+            for who in pair:
+                who.screen("match")
+            step = self.mark(host.name, f"plant-pair{index}")
+            for who in pair:
+                who.hold("space", .16)
+            time.sleep(1)
+            for who in pair:
+                who.snap(f"separate{index}")
+            time.sleep(3)
+            for who in pair:
+                who.snap(f"trap{index}")
+            rows = self.events()[start:]
+            if any(e.get("opcode") == 175 or (e.get("opcode") == 127 and e.get("subtype") == 19)
+                   for e in rows):
+                break
+            if not placements(self.events()[step:])[0]:
+                break
+        time.sleep(3)
+        rows = self.events()[start:]
+        placed, peers, cancelled = placements(rows)
+        deaths = sum(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows)
+        save(self.dest / "traps.json", {"placed": placed, "peers": peers, "deaths": deaths,
+                                       "cancelled": cancelled})
+        if not placed or len(peers) != 2 or set(peers.values()) != {placed} or cancelled:
+            raise AssertionError("missing shared placement before SnowBear defeat")
+        if not deaths and not any(e.get("opcode") == 175 for e in rows):
+            guest.quit_match()
+            host.quit_match()
+            if before != self.snapshot():
+                raise AssertionError("unexpected balance change without SnowBear result")
+            raise FileNotFoundError("both players survived; review trap and peer views")
+        self.coop_elimination(host, guest, start, high, before, start, snow=True)
 
     def pen_hit(self, host, guest):
         from collections import Counter
@@ -1706,7 +1765,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"pen-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"pen-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", "snow-defeat", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1772,10 +1831,12 @@ class Batch:
             elif case.recipe in {"golem-sync", "boss-golem"}:
                 start = self.boss_to_golem(a, b) if case.recipe == "boss-golem" else self.golem_start(a, b)
                 verdict = self.golem_views(a, b, start)
-            elif case.recipe == "boss-timeout":
-                self.boss_timeout(a, b)
             elif case.recipe == "golem-hold":
                 verdict = self.golem_miss(a, hold=True)
+            elif case.recipe == "snow-defeat":
+                self.snow_defeat(a, b, before)
+            elif case.recipe in {"boss-timeout", "snow-timeout"}:
+                self.coop_timeout(a, b, "MonWarsBBR" if case.recipe == "boss-timeout" else "MonSnowBear07")
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
             elif case.recipe == "role-contact":
@@ -1876,7 +1937,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"golem-win", "boss-win", "bomb-collide", "boss-timeout", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", "snow-defeat", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

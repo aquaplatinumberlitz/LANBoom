@@ -13,6 +13,24 @@ DIGITS = (
 )
 
 
+# VI 800x600: white strokes of THUA!! in the two score rows. The
+# background changes with the map and with which row is selected.
+def loss_rows(frame):
+    label = (435535871359998, 435535871359486, 435535871359024, 435660425410608,
+             435626065786928, 435626065786928, 271000680496, 141872336896)
+    pixels = frame.load()
+    for top in (154, 179):
+        for y, expected in enumerate(label, top):
+            bits = 0
+            for i in range(50):
+                color = pixels[86 + i, y]
+                if min(color) > 145 and max(color) - min(color) < 45:
+                    bits |= 1 << i
+            if bits != expected:
+                return False
+    return True
+
+
 def seconds(path):
     from PIL import Image
 

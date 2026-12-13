@@ -108,6 +108,8 @@ GOLEM-SYNC|P0|C|create ready play quit_match|MonGolem01: compare moving arena an
 BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem
 BOSS-GAUGE|P1|C|create map ready play quit_match|Verify HP fill, orange at hit five and nine updates on both views of MonWarsBBR|boss-gauge
 BOSS-CLOCK|P1|C|create map ready play quit_match|Check both HUDs count down from 120s on current MonWarsBBR variant and reset to 120s on MonGolem01|boss-clock
+SNOW-TIMEOUT|P0|C|create map ready play result return_room leave|MonSnowBear07 idle: both clocks expire, both lose once and return to the lobby|snow-timeout
+SNOW-DEFEAT|P0|C|create map ready play result return_room leave|MonSnowBear07: both plant apart and die to their own blasts and lose, no draw or duplicate reward|snow-defeat
 BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
 GOLEM-HOLD|P0|C|create solo_start quit_match|MonGolem01 solo: hold Space while dodging and replant after releasing|golem-hold
 GOLEM-MISS|P0|C|create solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss

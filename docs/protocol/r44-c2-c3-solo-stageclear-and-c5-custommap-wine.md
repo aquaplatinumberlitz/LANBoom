@@ -168,3 +168,27 @@ chơi MonPen01. Cùng với bốn lượt dò `pen122`–`pen125`, lần lượt
 4, 2, 5, 4, 2 yêu cầu đặt, mỗi máy nhận đủ từng lượt, không có báo trúng.
 Hai lượt có người bị loại. Không đồng nhất số lần nhấn Space với số 118.
 Chưa xác nhận hạ được chim khi còn sống.
+
+## C3 — hết giờ SnowBear ([CP442](../evidence/checkpoints/records/CP442.json))
+
+S1 `2a9d4f84c715`, MonSnowBear07, Wine VI: hai máy còn sống, HUD
+114 → 7 → 0, không có 175 sau hạn đo (`qa1129-snow128`). Khi giao 21
+đối tượng, server chưa lưu mục tiêu trận nên không xét hạn cho map này.
+Gói `c5f6d0ddaae4` theo dõi hạn như các map quái khác, không loại
+quái ba máu sau một đòn. HUD thực tế khoảng hai phút, không suy ra
+đã đạt biến thể 180000 ms theo FxMap.
+
+`qa1129-clock130` và `qa1129-snow134`: cả hai phía nhận 175 → 180,
+DB complete/timeout, cả hai loss/present, mỗi người đúng một lần
++30 EXP và +30 Vàng. Lần đầu chấm sai vì đòi banner LOSE!! như
+MonWarsBBR. SnowBear dùng hai dòng THUA!! như bố cục bảng Golem,
+không có cột RANK của boss. Đối chiếu nét chữ với mẫu trận tranh ô,
+kiểm lại bằng lần chơi mới; đối chứng 20 ảnh thắng không nhận nhầm.
+
+Đặt khi đứng cạnh nhau hoặc tách nhau: `snow134`, `snow135`, `snow139`
+không có báo chết 127/19, nên chờ bảng 175 ở ba lượt dò này là sai điều
+kiện. Ảnh 025/026 của `snow135` cùng mốc 01:26: A thấy mình đứng bình
+thường, B thấy A trong bóng HELP! Chưa biết nguyên nhân hay tần suất.
+`repeat140` đặt bốn cặp, 8 yêu cầu, đủ 8 cập nhật mỗi máy, 8 báo 127/17,
+8 lượt chuyển 170/21, vẫn không có 127/19. Về sảnh không thay số dư.
+Không suy ra tự cứu, miễn nhiễm hay thua đúng khi cả đội bị loại.

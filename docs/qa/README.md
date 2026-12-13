@@ -7,7 +7,10 @@ agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa l
 python3 -m tools.qa.status qa1138-pair qa1138-exp qa1138-final qa1138-retest
 ```
 
-Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Hai kết quả trái
+Thay danh sách bằng các lô đã rà đúng build và còn hiệu lực. Có thể
+dùng `run:case` (ví dụ `qa1129-clock130:BOSS-TIMEOUT`) khi đổi cách
+chấm một ca khác cùng phiên. Ghi lý do và giữ kết quả bị thay thế bên
+dưới bảng. Không dùng lọc ca để bỏ qua lỗi hợp lệ. Hai kết quả trái
 nhau trên cùng ID thành FLAKY. Chỉ thêm FAIL trực tiếp có bằng chứng cùng bản;
 không chuyển FAIL chẩn đoán thành lỗi game. Khi đổi gói, client, oracle hoặc logic,
 loại lô bị ảnh hưởng và chạy lại. Lệnh chỉ thay bảng giữa hai mốc; cập nhật
