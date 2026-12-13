@@ -54,9 +54,23 @@ def counts(reports, failures):
 
 
 
+def reviewed(root, selector):
+    # A new oracle can invalidate one case without invalidating the
+    # other cases in the same client session. Keep selections visible.
+    run, sep, key = selector.partition(":")
+    if not run or Path(run).name != run or run in (".", ".."):
+        raise ValueError("expected local run ID")
+    report = json.loads((root / run / "qa_report.json").read_bytes())
+    if sep:
+        if key not in report["cases"] or not any(c.id == key for c in registry()):
+            raise ValueError(f"unknown case in {run}: {key}")
+        report["cases"] = {key: report["cases"][key]}
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runs", nargs="+", help="reviewed runs on the same build")
+    parser.add_argument("runs", nargs="+", help="reviewed runs on the same build (run or run:case)")
     parser.add_argument("--fail", action="append", default=[], help="observed failure documented below table")
     args = parser.parse_args()
     common = subprocess.check_output(
@@ -64,11 +78,10 @@ def main():
     )
     root = Path(common.strip()).parent / "local/runs"
     runs = list(dict.fromkeys(args.runs))
-    if any(Path(run).name != run or run == ".." for run in runs):
-        parser.error("expected local run IDs")
-    build, rows = counts(
-        [json.loads((root / run / "qa_report.json").read_bytes()) for run in runs], args.fail
-    )
+    try:
+        build, rows = counts([reviewed(root, run) for run in runs], args.fail)
+    except ValueError as exc:
+        parser.error(str(exc))
     path = Path("docs/qa/STATUS.md")
     first, rest = path.read_text().split("<!-- counts -->")
     _, last = rest.split("<!-- end counts -->")

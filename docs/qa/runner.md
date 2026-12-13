@@ -258,6 +258,16 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   PNG sau cửa sổ đo. `panel-times.json` ghi thời gian tính từ lúc bắt đầu
   chụp. Thiếu bảng khi trễ hơn lịch trên một giây là BLOCKED, cần đọc
   lại ảnh. Vẫn kiểm chuỗi trả kết quả, DB, sổ và số dư trước khi chấm hình.
+* SNOW-TIMEOUT và SNOW-DEFEAT kiểm MonSnowBear07 hai máy cấp 1
+  (`qa1129-win106.json`). Đợi hết giờ hoặc tách hai người, mỗi người
+  đặt tối đa bốn lần. Ca thứ hai cần hai báo chết; nếu không có báo chết
+  hay kết quả thì lưu ảnh hai bên, kiểm sảnh và số dư, ghi BLOCKED. Cả hai cần 175 → 180
+  trên mỗi máy, hai dòng THUA!! trên từng bảng, 7,5% và 30 Vàng,
+  DB timeout hoặc all_dead, hai loss và sổ +30/+30 mỗi người đúng một
+  lần. Nhận chữ bằng nét sáng ít màu (min RGB > 145, max−min < 45)
+  tại x=86..135, y=154..161 và 179..186. Mẫu độc lập từ
+  `qa1129-duo126/BOMB-COLLIDE/1/033-A-settle3.png`. Không yêu cầu
+  banner LOSE!! của boss trên map thường.
 * BOSS-TIMEOUT chơi riêng đến hết giờ. Dùng fixture S1 cấp 1
   `qa1129-bars55.json`: thêm `boss_lose` từ chữ LOSE ở ảnh
   `qa1129-end54/BOSS-TIMEOUT/1/060-A-settle3.png`, ROI (182,53,497,94),
