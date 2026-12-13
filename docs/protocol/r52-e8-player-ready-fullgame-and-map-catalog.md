@@ -318,3 +318,48 @@ Trên S1 `452e977dba0d` (build341, e5467056), runner ebde257c:
 - Ngoài điểm: ảnh room348/ROOM-TEAM-EARLY/016-B và pair349/GOLEM-WIN/014-A
   báo kết đôi sai, kể cả với chính mình. Bảng couples của hai fixture
   đều trống. Đối chiếu lại khi đổi bên tạo phòng.
+
+## CP452 · ghế đối tác trong phòng chờ
+
+KR 00967, SHA-256 `660447c293ce92270cb9b5815331bca976e8f156366e1fe50b217b6c12e60ce3`.
+Tài liệu VN cũ (boom-re, docs/lobby.md, CoupleEntrance) chỉ ghi giả thuyết
+về 103, không dùng làm layout KR. Trên KR, gói 106 đọc byte đầu tiên
+sau blob hồ sơ vào +0x2C (AE3536). 704530 trả về trường đó; D5F810
+đi vào nhánh CoupleEntrance nếu giá trị dưới 16 và ghế tương ứng có
+người. Ghế 0 có nghĩa, không phải giá trị rỗng. Khi chưa ghép ghế, S1
+dùng 255 cho tài khoản thật. Giữ nguyên đường phát lại mẫu thu sẵn.
+Chưa kiểm người chơi đã kết đôi thật cùng vào phòng.
+
+LANBoom Linux `88c367569cf3`. Trên S1 `452e977dba0d`, ảnh ở
+qa1129-snow353 sau Ready cho thấy cùng một người bị ghép với chính
+mình. Hai thời điểm trên Pen, Seal, Turtle và SnowBear: cùng tên và
+hình thu nhỏ ở hai máy. Không dùng ảnh trước khi tải xong làm chuẩn.
+Bốn dòng VI kiểm bằng ảnh: SuperChiefCanStartDetail (Pen), csysfxmg
+24 (Pen-Hit), 29 (Turtle), 30 (SnowBear). EN chỉ kiểm byte và font.
+
+S1 thử `8f13aa761a9b`: duo358 đổi chủ, không còn CoupleEntrance sai,
+roster360 cũng vậy. bot359 trượt vì thông báo đầu cao hơn mẫu 13 px,
+replay ảnh 013 nhận đúng. retry362 qua cả hai lần từ chối và thay bot.
+Không cộng hai lượt thành hai ca. Bản này còn đổi một byte khi chiếu
+mẫu tài khoản CP283. S1 `6fc0e95094ea` chỉ thay ghế trên đường tạo
+người chơi thật trong phòng. Kiểm native_account_profiles qua cả 7 ca.
+Ảnh shared367/ROOM-TEAM-EARLY/016-B: cùng vai với CP451, chỉ còn báo
+người chơi vừa vào.
+
+SnowBear, ngoài điểm: snow353 đồng đội mắc kẹt sau lần đặt đầu.
+snow361 tách hai phía, chưa trúng. snow363 trúng 10 và 4 ở hai cột
+khác nhau; snow364 trúng 8, 9, 10 sau khi có 127/19. Không cộng đòn
+của các đối tượng khác nhau hoặc giữa các ván. Chưa chấm thắng.
+
+Gói build366: shared367 qua 10 ca cùng phiên, gồm 4 lần loại Pen ở
+mỗi luồng trong PEN-HIT. 170-A ở PEN-ROSTER còn ngắt chữ “nhân” trong
+lời nhắc GM (csysfxmg 27). bot368 thay 6 → 8, thưởng +30 EXP, +30 Vàng,
+sảnh còn 1 người và 0 phòng. T1 t1370 qua sau resume khi hết giờ build.
+
+snow369, cùng gói, 14 lần đặt được gửi cho cả hai máy. Không có
+127/17 hoặc 127/19 trong lần này. Mỗi ID 7, 8, 9 và 11 có hai báo
+129 tại cột 7, hàng 10 rồi 9. Không có 205; chưa đủ ba đòn trên một ID.
+
+Ở nhịp nhanh snow373, 18 lần đặt tới cả hai máy, ID 9 báo trúng
+ở bốn lượt riêng, không có 205, không có 127/17 hoặc 127/19.
+Khác mức 3 HP trong dữ liệu KR. Lượt chẩn đoán không cộng điểm.
