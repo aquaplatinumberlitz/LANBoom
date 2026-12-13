@@ -877,12 +877,14 @@ class Batch:
             time.sleep(2.65 if i < 2 else 1.68)
             for who in (host, guest):
                 who.snap(f"clear{i}")
-            result = snow_strikes(self.events()[start:])
+            result = snow_strikes(self.events()[start:], final=False)
             save(self.dest / "strikes.json", result)
             if result["blocked"] or result["followup"]:
                 break
         for who in (host, guest):
             who.screen("match")
+        result = snow_strikes(self.events()[start:])
+        save(self.dest / "strikes.json", result)
         guest.quit_match()
         host.quit_match()
         if result["blocked"] or not result["lethal"]:

@@ -52,6 +52,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(snow_strikes(spread)["lethal"], 0)
         with self.assertRaisesRegex(AssertionError, "early"):
             snow_strikes(spread + both(205))
+        self.assertEqual(snow_strikes(strike * 3 + both(205)[:1], final=False)["lethal"], 1)
         with self.assertRaisesRegex(AssertionError, "missing"):
             snow_strikes(strike * 3 + both(205)[:1])
         removed = strike * 3 + both(205)

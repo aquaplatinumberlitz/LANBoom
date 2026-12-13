@@ -127,7 +127,7 @@ def placements(events):
     )
 
 
-def snow_strikes(events):
+def snow_strikes(events, *, final=True):
     """One host planting at a time. A 205 logs its stream, not the object ID."""
     placed, peers, cancelled = placements(events)
     windows = {}
@@ -162,7 +162,8 @@ def snow_strikes(events):
                     raise AssertionError("early or duplicate SnowBear removal")
     if cancelled or not placed or len(peers) != 2 or set(peers.values()) != {placed}:
         raise AssertionError("SnowBear placement mismatch")
-    if removed != {peer: lethal for peer in peers if lethal}:
+    # While playing, the log can end between the two peer writes.
+    if final and removed != {peer: lethal for peer in peers if lethal}:
         raise AssertionError("missing SnowBear removal on either stream")
     ambiguous = any(len(set(v)) != len(v) for v in windows.values())
     if any(len(set(v)) > 3 for v in windows.values()):
