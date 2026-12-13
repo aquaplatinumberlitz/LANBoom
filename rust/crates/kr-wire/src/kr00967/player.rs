@@ -11,10 +11,6 @@ fn put(value: u64, width: Width) -> io::Result<Vec<u8>> {
     write_uint(value, width).map_err(io::Error::other)
 }
 
-// KR 00967 AE3536 → D5F810: seats 0..15 trigger CoupleEntrance.
-// Live accounts have no paired seat. Encoded u8(255) stays outside the room.
-const NO_ROOM_PARTNER: u8 = 0xa5;
-
 const DEFAULT_EMPTY_ACCESSORY_28: [u8; 28] = [
     0xa5, 0x69, // u16(0) skipped
     0x5a, // u8 vec_a_count = 0
@@ -297,6 +293,13 @@ pub struct PlayerTemplate {
     suffix: Vec<u8>,
 }
 impl PlayerTemplate {
+    /// Live rooms without a paired seat must not inherit the capture's partner.
+    /// KR 00967 AE3536 → D5F810: values below 16 select an occupied seat.
+    pub fn without_room_partner(mut self) -> Self {
+        self.before_outer_name[0] = 0xa5; // encoded u8(255)
+        self
+    }
+
     pub fn parse(body: &[u8]) -> io::Result<Self> {
         Self::parse_name_branch(body, false)
     }
@@ -389,14 +392,14 @@ impl PlayerTemplate {
         {
             return Err(io::Error::other("unsupported player106 identity/name"));
         }
-        self.project_name(identity, name, None, None, 0, self.before_outer_name[0])
+        self.project_name(identity, name, None, None, 0)
     }
     pub fn project_account(&self, identity: u32, name: &[u8]) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        self.project_name(identity, name, None, None, 0, NO_ROOM_PARTNER)
+        self.project_name(identity, name, None, None, 0)
     }
     /// Project an account with optional `CSlotAccessoryPacket` cosmetics. When `accessories.is_empty()`,
     /// output is 100% byte-identical to `project_account`.
@@ -438,12 +441,12 @@ impl PlayerTemplate {
         pet: Option<&super::PetInfo>,
         level: u16,
     ) -> io::Result<Vec<u8>> {
-        if accessories.is_empty() && pet.is_none() && level == 0 {
-            return self.project_account(identity, name);
-        }
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
+        }
+        if accessories.is_empty() && pet.is_none() && level == 0 {
+            return self.project_name(identity, name, None, None, 0);
         }
         if self.suffix.len() != 57
             || self.suffix[12] != 0x5a
@@ -463,7 +466,6 @@ impl PlayerTemplate {
             pet_blob.as_deref(),
             encoded_accessories.as_deref(),
             level,
-            NO_ROOM_PARTNER,
         )
     }
     /// Validate an `S->C 106` body carrying a variable-length `PetInfo` and/or `CSlotAccessoryPacket` suffix.
@@ -491,7 +493,6 @@ impl PlayerTemplate {
         pet_blob: Option<&[u8]>,
         accessories_tail: Option<&[u8]>,
         level: u16,
-        encoded_partner: u8,
     ) -> io::Result<Vec<u8>> {
         let mut inner = (name.len() as u32).to_le_bytes().to_vec();
         inner.extend_from_slice(name);
@@ -506,8 +507,7 @@ impl PlayerTemplate {
         body[1..5].copy_from_slice(&put(u64::from(identity), Width::U32)?);
         body.extend(put(stream.len() as u64, Width::U32)?);
         body.extend(encode_bytes(&stream)?);
-        body.push(encoded_partner);
-        body.extend_from_slice(&self.before_outer_name[1..]);
+        body.extend_from_slice(&self.before_outer_name);
         body.extend(put(name.len() as u64, Width::U16)?);
         body.extend(encode_bytes(name)?);
         match (pet_blob, accessories_tail) {
@@ -567,6 +567,7 @@ mod tests {
             base[field] = put(seat, Width::U8).unwrap()[0];
             let template = PlayerTemplate::parse(&base).unwrap();
             assert_eq!(template.project(1, b"KRLocal").unwrap(), base);
+            let template = template.without_room_partner();
             for name in [b"New".as_slice(), b"CookieA", b"LongPlayerName"] {
                 let row = template.project_account(70001, name).unwrap();
                 let after = 20 + uint(&row[16..20], Width::U32).unwrap() as usize;
@@ -741,6 +742,7 @@ mod tests {
 
         // Pet + accessories + veteran medal level + hidden character 3003 (Brown).
         let with_level = template
+            .without_room_partner()
             .project_account_with_cosmetics_and_level(
                 70001,
                 b"CookieA",
