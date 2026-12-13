@@ -218,6 +218,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   đặt và rút ở lối giữa. Cần báo 129 hợp lệ, 205 tương ứng mỗi phía,
   không ai chết, về sảnh và số dư giữ nguyên. Chết hoặc không trúng
   là BLOCKED nếu không có lỗi khác. Không chấm số quái trên ảnh.
+  Phân biệt số lần bấm (`presses`) với số 118 (`placed`) và số 159
+  từng máy (`peers`) trong `pen.json`; ảnh ghi ngay sau khi lùi và sau nổ.
 * GOLEM-LANE (`qa1129-hit93.json`, S1 thường) thử hạ quái ở góc dưới
   trái MonGolem01. Giữ người thứ hai ở trên, người thứ nhất đặt tối đa
   8 lần rồi né trái và xuống, dừng sau đòn trúng. So số lệnh đặt 118 với

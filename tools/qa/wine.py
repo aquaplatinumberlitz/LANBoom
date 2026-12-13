@@ -711,6 +711,8 @@ class Batch:
 
         self.coop_start(host, guest, "MonPen01")
         start = self.mark(host.name, "pen-attack")
+        presses = 0
+
         def dead(rows):
             return any(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows)
 
@@ -722,17 +724,18 @@ class Batch:
             if dead(rows):
                 break
             self.mark(host.name, f"strike{i}")
+            presses += 1
             # Reach the open column beside the log and retreat to x4, not
             # the approach to the gap where penguins turn after the first blast.
-            depth = .265
+            depth = .30 if i < 2 else .53
             host.hold("Right", .265 if i == 0 else .49)
             host.hold("Down", depth)
             host.hold("space", .12)
-            host.hold("Up", depth)
-            host.hold("Left", .49)
+            host.hold("Up", .26 if i < 2 else .51)
+            host.hold("Left", .80)
             for who in (host, guest):
                 who.snap(f"plant{i}")
-            time.sleep(2.65)
+            time.sleep(2.45)
             for who in (host, guest):
                 who.snap(f"clear{i}")
             rows = self.events()[start:]
@@ -744,7 +747,7 @@ class Batch:
         removed = Counter(e["stream_id"] for e in rows
                           if e["event"] == "native_tls_room_s2c" and e["opcode"] == 205)
         died = dead(rows)
-        save(self.dest / "pen.json", {"hits": hits, "placed": placed, "peers": peers,
+        save(self.dest / "pen.json", {"hits": hits, "presses": presses, "placed": placed, "peers": peers,
                                      "removed": removed, "death": died})
         guest.quit_match()
         host.quit_match()
