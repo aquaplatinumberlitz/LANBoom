@@ -876,6 +876,19 @@ fn map_monsters(
     // KR 00967 FxMap: Pen and Seal have no optional or delayed objects.
     let (count, optional) = match map {
         Some((501, b"MonGolem01")) => (GOLEM_COUNT, 4),
+        // IDs cover the active objects, not every XML entry. The four
+        // optional bridge stars start before the 24 required purple stars.
+        Some((737, b"MonTurtle01")) => (28, 4),
+        // The snow columns have 15 initial enemies and six listeners.
+        // This only assigns control. Never use the one-hit victory rule
+        // for the three-HP enemies or count listeners as required kills.
+        Some((666, b"MonSnowBear07")) => {
+            room.set_f3_boss_hp(None);
+            return (0..21)
+                .map(|id| f3_delegate_only_204(id, host))
+                .collect::<io::Result<Vec<_>>>()
+                .map(Some);
+        }
         Some((536, b"MonPen01")) => (10, 0),
         Some((623, b"MonSeal01")) => (8, 0),
         Some((774, b"MonWarsBBR")) => {
@@ -8811,8 +8824,13 @@ mod tests {
     }
 
     #[test]
-    fn monster_single_wave_requires_all_pen_and_seal_objects() {
-        for (code, map, count) in [(536, b"MonPen01".as_slice(), 10), (623, b"MonSeal01", 8)] {
+    fn monster_active_roster_and_required_objects() {
+        for (code, map, count, first_required) in [
+            (536, b"MonPen01".as_slice(), 10, 0),
+            (623, b"MonSeal01", 8, 0),
+            (737, b"MonTurtle01", 28, 4),
+            (666, b"MonSnowBear07", 21, 21),
+        ] {
             let mut room =
                 Room::with_allocation(2, crate::rules::SlotAllocation::FirstVacant).unwrap();
             room.set_player_round();
@@ -8837,7 +8855,12 @@ mod tests {
             }
             let now = Instant::now();
             assert!(!room.monster_hit(count, now));
-            for id in (0..count).rev() {
+            if code == 666 {
+                assert!(!room.monster_hit(0, now));
+                assert!(room.coop_victory.is_none());
+                continue;
+            }
+            for id in (first_required..count).rev() {
                 assert!(room.coop_victory.is_none());
                 assert!(room.monster_hit(id, now));
                 assert!(!room.monster_hit(id, now));

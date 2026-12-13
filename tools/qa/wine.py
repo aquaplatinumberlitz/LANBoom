@@ -517,19 +517,21 @@ class Batch:
             raise AssertionError("unexpected forfeit reward")
         return session
 
-    def boss_start(self, host, guest):
+    def coop_start(self, host, guest, name="MonWarsBBR"):
         host.create(coop=True)
-        host.map("MonWarsBBR")
+        host.map(name)
         guest.join()
         guest.ready(host, coop=True)
+        start = self.mark(host.name, "roster")
         host.start_match(guest, direct_clock=True)
+        return start
 
     def boss_timeout(self, host, guest):
         from .role_clock import seconds
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         before = self.snapshot()
-        self.boss_start(host, guest)
+        self.coop_start(host, guest)
         start = self.mark(host.name, "boss-idle")
         begin = time.monotonic()
         pair = (host, guest)
@@ -603,7 +605,7 @@ class Batch:
             raise AssertionError(f"missing PvE {outcome} title or incorrect level 1 award on either screen")
 
     def bomb_hold(self, host, guest):
-        self.boss_start(host, guest)
+        self.coop_start(host, guest)
         start = self.mark(host.name, "hold-space")
         # In StageClear, standing still through the first blast kills A.
         # Keep Space down but move to the west wall, then dodge back after
@@ -664,7 +666,7 @@ class Batch:
     def bomb_collision(self, host, guest):
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         before = self.snapshot()
-        self.boss_start(host, guest)
+        self.coop_start(host, guest)
         for who in (host, guest):
             who.hold("Left", 1.6)
             who.hold("Up", 1.8)
@@ -694,6 +696,57 @@ class Batch:
             raise AssertionError("expected both players eliminated after replant")
         self.coop_result(host, guest, start, high, before, "all_dead")
 
+    def pen_hit(self, host, guest):
+        from collections import Counter
+
+        self.coop_start(host, guest, "MonPen01")
+        start = self.mark(host.name, "pen-attack")
+        def dead(rows):
+            return any(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows)
+
+        for i in range(5):
+            for who in (host, guest):
+                if not who.compare("match"):
+                    raise FileNotFoundError("lost Pen HUD")
+            rows = self.events()[start:]
+            if dead(rows):
+                break
+            self.mark(host.name, f"strike{i}")
+            depth = .29 if i % 2 == 0 else .42
+            host.hold("Right", .265)
+            host.hold("Down", depth)
+            host.hold("space", .12)
+            host.hold("Up", depth)
+            host.hold("Left", .265)
+            for who in (host, guest):
+                who.snap(f"plant{i}")
+            time.sleep(2.65)
+            for who in (host, guest):
+                who.snap(f"clear{i}")
+            rows = self.events()[start:]
+            if any(e["event"] == "native_tls_coop_hit" for e in rows):
+                break
+        rows = self.events()[start:]
+        hits = [e for e in rows if e["event"] == "native_tls_coop_hit"]
+        placed, peers, cancelled = placements(rows)
+        removed = Counter(e["stream_id"] for e in rows
+                          if e["event"] == "native_tls_room_s2c" and e["opcode"] == 205)
+        died = dead(rows)
+        save(self.dest / "pen.json", {"hits": hits, "placed": placed, "peers": peers,
+                                     "removed": removed, "death": died})
+        guest.quit_match()
+        host.quit_match()
+        if cancelled or not placed or len(peers) != 2 or set(peers.values()) != {placed}:
+            raise AssertionError("Pen placements did not reach both seats")
+        ids = {e["object"] for e in hits}
+        if (not ids <= set(range(10)) or len(ids) != len(hits)
+                or any((e["a"], e["b"]) != (1, 0) for e in hits)
+                or removed != {peer: len(ids) for peer in peers if ids}):
+            raise AssertionError("wrong Pen removal on either seat")
+        if not hits or died:
+            return "BLOCKED", "need a Pen hit without player death"
+        return "PASS", f"{len(ids)} Pen removals on both streams; no visual count or win claim"
+
     def coop_roster(self, host, guest, name):
         from collections import Counter
 
@@ -702,12 +755,7 @@ class Batch:
         golden = Path(__file__).resolve().parents[2] / "docs/qa/golden/monsters.json"
         rows = json.loads(golden.read_bytes())["shipped_monster_maps_audit"]
         count = next(r["kr_start_objects"] for r in rows if r["map"] == name)
-        host.create(coop=True)
-        host.map(name)
-        guest.join()
-        guest.ready(host, coop=True)
-        start = self.mark(host.name, "roster")
-        host.start_match(guest, direct_clock=True)
+        start = self.coop_start(host, guest, name)
         with ExitStack() as stack:
             screens = [stack.enter_context(closing(display.Display(w.display))) for w in (host, guest)]
             for i in range(4):
@@ -731,6 +779,12 @@ class Batch:
             save(self.dest / "motion.json", roster_motion(self.dest))
         if spawns or sorted(counts.values()) != [count, count]:
             return "FAIL", f"{name}: expected {count} map objects per seat; got {dict(counts)}, added {spawns}"
+        if name == "MonTurtle01":
+            from .golem import check_stars, turtle_stars
+
+            areas = turtle_stars(self.dest)
+            save(self.dest / "stars.json", areas)
+            return check_stars(areas)
         return "PASS", f"{name}: {count} delegations per seat; both HUDs, not an AI or victory check"
 
     def golem_start(self, host, guest):
@@ -792,7 +846,7 @@ class Batch:
         return "PASS", f"{removed} Golem removals observed on both clients"
 
     def boss_to_golem(self, host, guest):
-        self.boss_start(host, guest)
+        self.coop_start(host, guest)
         first = self.mark(host.name, "boss-attack")
         for i in range(10):
             start = self.mark(host.name, f"hit-{i+1}")
@@ -1588,7 +1642,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"pen-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1638,6 +1692,8 @@ class Batch:
                 a.close_bag()
                 if not matched:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
+            elif case.recipe == "pen-hit":
+                verdict = self.pen_hit(a, b)
             elif case.recipe.startswith("roster-"):
                 verdict = self.coop_roster(a, b, case.recipe.split("-", 1)[1])
             elif case.recipe == "bomb-hold":
@@ -1760,7 +1816,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe.startswith("roster-") or case.recipe in {"dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if unlock or case.recipe.startswith("roster-") or case.recipe in {"pen-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
