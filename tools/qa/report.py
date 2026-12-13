@@ -183,6 +183,14 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
+            if recipe in {"pvp-draw", "pvp-stalemate"}:
+                entry = table["multiplayer"].setdefault(recipe, cell())
+                entry.update(behavior=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                if "Forest07" in table["maps"]:
+                    table["maps"]["Forest07"][recipe] = entry.copy()
+                continue
             if recipe == "peer-gear":
                 entry = table["equipment"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], display=row["status"], scope=row["expect"])
@@ -205,7 +213,7 @@ class Report:
                 entry.update(display=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
-            if recipe in {"ready-early", "repeat", "map-first", "map-early", "monster-first"}:
+            if recipe in {"ready-early", "host-drop", "repeat", "map-first", "map-early", "monster-first"}:
                 entry = cell()
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:

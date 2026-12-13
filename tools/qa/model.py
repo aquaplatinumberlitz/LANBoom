@@ -36,6 +36,7 @@ EDGES = {
     "result": ("match", "result"),
     "return_room": ("result", "room"),
     "leave": ("room", "lobby"),
+    "drop_host": ("room", "login"),
     "leave_ready": ("ready", "lobby"),
 }
 WRITES = {"buy", "gift", "delete", "sell"}

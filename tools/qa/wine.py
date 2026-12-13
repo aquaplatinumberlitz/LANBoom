@@ -257,7 +257,7 @@ class Batch:
     def client(self, key, *, reopen=False):
         if key in self.clients:
             return self.clients[key]
-        if key == "B":
+        if key == "B" and not reopen:
             self.second_network()
         display = self.display()
         folder = self.state / (key + "-again" if reopen else key)
@@ -562,7 +562,7 @@ class Batch:
         if after != (before[0] + 30, before[1] + 30):
             raise AssertionError("wrong host reward")
 
-    def migration(self, guest, host, *, forfeit):
+    def migration(self, guest, host, *, forfeit, drop=False):
         if "host1" not in self.refs:
             raise FileNotFoundError("need two-seat room fixture")
         start = host.create()
@@ -571,6 +571,7 @@ class Batch:
         host.team()
         guest.join()
         guest.ready(host)
+        room = self.event(start, "native_tls_room_selected", 81)
         if forfeit:
             session = self.forfeit(host, guest, guest_leaves=True)
             guest.join()
@@ -581,11 +582,36 @@ class Batch:
             if self.forfeit(host, guest, guest_leaves=False) != session:
                 raise AssertionError("rejoin created a different room")
         else:
-            host.leave()
+            if drop:
+                cutoff = self.mark(host.name, "drop_host")
+                host.check_running("before deliberate exit")
+                host.proc.kill()
+                host.proc.wait(timeout=5)
+                host.state = advance(host.state, "drop_host")
+            else:
+                host.leave()
             guest.screen("empty0")
             guest.screen("host1")
             guest.state = "room"
-        host.join()
+        if drop:
+            host.trace.with_name("cancel").touch()
+            host.companion.wait(timeout=5)
+            if host.trace.exists():
+                shutil.copyfile(host.trace, self.dest / "before-drop.log")
+            # A killed Wine process can leave the old desktop alive. Drain
+            # only this test seat's prefix, keeping the other game and S1.
+            env = dict(os.environ, WINEPREFIX=str(self.stage / ("prefix-" + host.name)), DISPLAY=host.display)
+            subprocess.run([self.data / "wine/bin/wineserver", "-k"], env=env, timeout=8, check=False)
+            subprocess.run([self.data / "wine/bin/wineserver", "-w"], env=env, timeout=8, check=True)
+            del self.clients[host.name]
+            end = len(self.events())
+            host = self.client(host.name, reopen=True)
+        joining = host.join()
+        rejoined = self.event(joining, "native_tls_room_selected", 82)
+        if rejoined["room_session"] != room["room_session"]:
+            raise AssertionError("host joined a replacement room")
+        if drop and rejoined["stream_id"] == room["stream_id"]:
+            raise AssertionError("expected a new login stream")
         for who in (host, guest):
             who.screen("host1")
             who.screen("idle0")
@@ -593,6 +619,8 @@ class Batch:
         host.leave()
         guest.screen("empty0")
         guest.leave()
+        if drop:
+            return cutoff, end, room["stream_id"]
 
     def forfeit(self, host, guest, *, guest_leaves):
         ids = self.cfg["players"]
@@ -716,6 +744,10 @@ class Batch:
         missing = {key for keys in labels.values() for key in keys if key not in self.refs}
         pair = (host, guest)
         rank = time.monotonic()
+        # Reading a buffered 175 is not a timestamp: the runner may have
+        # stalled during trap capture while the clients already returned.
+        returned = sorted({e["stream_id"] for e in self.events()[start:]
+                           if e["event"] == "native_tls_room_s2c" and e.get("opcode") == 180})
         # PvE may use a different panel from PvP. Retain both views even
         # when the reference is absent or the animation expires.
         seen = set()
@@ -767,10 +799,11 @@ class Batch:
             raise AssertionError("expected two matching PvE outcomes and payments")
         if any(before[k] != after[k] for k in ("inventory", "equipped", "cash")):
             raise AssertionError("PvE settlement changed gear or cash")
-        save(self.dest / "award-check.json", {"labels": labels, "seen": sorted(seen), "missing": sorted(missing)})
+        save(self.dest / "award-check.json", {"labels": labels, "seen": sorted(seen), "missing": sorted(missing),
+                                              "return_before_sample": returned})
         if missing:
             raise FileNotFoundError(f"need verified PvE {outcome} references: {sorted(missing)}")
-        if len(seen) != 2 and any(t > n + 1 for _, n, t, _ in captured):
+        if len(seen) != 2 and (returned or any(t > n + 1 for _, n, t, _ in captured)):
             raise FileNotFoundError("late sampling missed PvE result; inspect panel-times.json")
         if len(seen) != 2:
             raise AssertionError(f"missing PvE {outcome} result text or incorrect award on either screen")
@@ -896,6 +929,16 @@ class Batch:
         self.coop_result(host, guest, start, high, before, "all_dead", check_loss_rows=check_loss_rows)
 
     def coop_defeat(self, host, guest, before, name):
+        # Never write trap PNGs during the short window before the results.
+        # Keep up to eight frames and preserve them even on an exception.
+        samples = []
+        try:
+            self._play_defeat(host, guest, before, name, samples)
+        finally:
+            for who, label, frame in samples:
+                who.snap(label, frame)
+
+    def _play_defeat(self, host, guest, before, name, samples):
         from .role_clock import help_outlines
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -917,12 +960,12 @@ class Batch:
                 who.hold("space", .16)
             time.sleep(1)
             for who in pair:
-                who.snap(f"separate{index}")
+                samples.append((who, f"separate{index}", who.frame()))
             time.sleep(3)
             frames = [who.frame() for who in pair]
             outlines.append([help_outlines(frame, name) for frame in frames])
             for who, frame in zip(pair, frames, strict=True):
-                who.snap(f"trap{index}", frame)
+                samples.append((who, f"trap{index}", frame))
             # Both 17 reports may precede the actual deaths by several
             # seconds. Do not replant while trapped or miss the result panel.
             def ended():
@@ -2123,21 +2166,25 @@ class Batch:
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
-            dual = {"peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"pvp-draw", "pvp-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
             before = self.snapshot()
             save(dest / "before.json", before)
             save(dest / "startup.json", {"seconds": time.monotonic() - at, "clients": len(self.clients)})
-            if case.recipe == "peer-gear":
+            if case.recipe in {"pvp-draw", "pvp-stalemate"}:
+                from .pvp_draw import check_draw
+
+                check_draw(self, a, b, before, timed=case.recipe == "pvp-stalemate")
+            elif case.recipe == "peer-gear":
                 from .room_gear import check_peer_gear
 
                 verdict = check_peer_gear(self, a, b, before)
             elif case.recipe == "bot-replace":
                 self.bot_replacement(a)
-            elif case.recipe in {"host", "forfeit"}:
-                self.migration(a, b, forfeit=case.recipe == "forfeit")
+            elif case.recipe in {"host", "forfeit", "host-drop"}:
+                self.migration(a, b, forfeit=case.recipe == "forfeit", drop=case.recipe == "host-drop")
             elif case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
             elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
@@ -2346,7 +2393,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"pvp-draw", "pvp-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "host-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -2354,7 +2401,7 @@ class Batch:
             audit(self.events()[audit_from:])
             if unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
-            if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", "pvp-draw", "pvp-stalemate", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

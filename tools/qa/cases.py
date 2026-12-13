@@ -59,6 +59,8 @@ RC2-SOLO|P0|C|create ready play result return_room leave|Solo loss after self-tr
 RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart|login-exit
 ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
+PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead and one payment each; panel text separate|pvp-draw
+PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 both survive until zero: two draws, timeout and one payment each; panel text separate|pvp-stalemate
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
@@ -67,6 +69,7 @@ MONSTER-FIRST|P1|C|create map map leave|Monster tab: first click opens map list,
 MAP-FIRST|P1|C|create map map map map map map leave|Open AI picker once on entry, select four AI maps and reject two unrelated rows|map-first
 MAP-EARLY|P1|C|create map map map map map map leave|Open AI picker before setup; verify four map previews and two rejected choices|map-early
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
+ROOM-HOST-DROP|P0|C|create team drop_host login join ready leave_ready|Close host game after guest Ready; same S1, new login, same room and new host|host-drop
 ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready|host
 HEARTBEAT-10|P0|A|login shop leave_shop logout login shop leave_shop logout|Suspend launcher, identify heartbeat expiry and relaunch on the same server|beat-loss
 TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clear status, close warns|tray

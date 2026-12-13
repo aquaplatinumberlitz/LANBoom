@@ -420,6 +420,17 @@ phiên bot đóng sạch, sau đó mẫu S1 khỏe với 0 phòng và đúng s�
 người còn mở. Kiểm cả lỗi luồng phát sinh sau khi đã hiện sảnh.
 Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 
+## Hòa PvP, Forest07
+
+S1 thường, hai tài khoản fixture `qa1129-shared378.json`. Chạy
+`--case PVP-DRAW --case PVP-STALEMATE` cùng phiên. Ở PVP-DRAW cả hai tự
+đặt boom, đủ hai lần chết và lý do `all_dead`. Ở PVP-STALEMATE chờ đúng
+một trận hết giờ, không ai đặt boom hoặc bị loại, lý do `timeout`.
+Kiểm hai luồng 196 → 175 → 180, cả hai `draw/present`, một giao dịch
++50 EXP/+50 vàng mỗi người và số dư sau khi rời phòng. Xem
+`settlement.json`. Chỉ chấm hành vi. Đọc hai ảnh `*-draw.png` riêng để
+kiểm nhãn trên bảng kết quả, không suy chữ HÒA từ mức thưởng.
+
 ## Bỏ cuộc, đổi chủ và Ready lần hai
 
 T2 VI S1 thường với cặp cấp 1 trong `qa1143-room.json`, cùng gói CP426.
@@ -433,6 +444,12 @@ Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quy
   phòng mất đúng ghế. Xem `forfeit-1.json` và `forfeit-0.json`.
 - ROOM-HOST: chủ rời phòng khi khách đã Ready nhưng chưa bắt đầu. Chủ cũ
   quay lại phải Ready từ đầu, chủ mới ở ghế 1.
+- ROOM-HOST-DROP: cùng phòng Forest07 trên S1 thường, dùng fixture
+  `qa1129-shared378.json`. Đóng đột ngột riêng game B khi A đã Ready.
+  A phải thấy ghế trống và huy hiệu chủ phòng. Mở lại B trên cùng S1,
+  đăng nhập mới, vẫn vào đúng phòng cũ. Hai máy cùng thấy B chưa Ready,
+  kiểm Ready lại, rời từng người và so DB. Không suy ra nối lại trận đang
+  chơi, đứt Internet hoặc khởi động lại server.
 - READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
   phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
   kiểm riêng luồng trận. Với Start, kiểm 104. Trước mỗi lần bấm lặp, kiểm vị trí
