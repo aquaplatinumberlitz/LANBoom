@@ -3512,3 +3512,40 @@ fn player_full_game_mode_lifts_shop_mypage_and_b4_probe_caps() {
 }
 
 mod operations;
+
+#[test]
+fn sale_receipt_preserves_stack_and_special_inventory_paths() {
+    use kr_wire::kr00967::f4_shop_mypage::{FxStockItemMeta, ShopSellResult245};
+
+    let mut badge = FxStockItemMeta {
+        rental_days: 0,
+        key: 1600033,
+        item_type: 5,
+        item_id: 16,
+        bundle_count: 1,
+        price: 40000,
+        ref_price: 40000,
+        currency: 1,
+        name: b"Badge".to_vec(),
+    };
+    let sale = |item: &FxStockItemMeta, remaining, unlock| {
+        super::inventory::sell_packets(item, 7, remaining, 20000, 82000, unlock).unwrap()
+    };
+    let balance = (135, kr_wire::kr00967::lucci135(0, 82000).unwrap());
+    let fallback = vec![
+        (
+            245,
+            ShopSellResult245::ok(0, 7, 20000, 82000).encode().unwrap(),
+        ),
+        (316, super::encode_inventory_316_body(0, 16, 1).unwrap()),
+        balance.clone(),
+    ];
+    let last = sale(&badge, 0, false);
+    assert_eq!(last.len(), 2);
+    assert_eq!(last[0].0, 244);
+    assert_eq!(last[1], balance);
+    assert_eq!(sale(&badge, 1, false), fallback);
+    assert_eq!(sale(&badge, 0, true), fallback);
+    badge.item_type = 47;
+    assert_eq!(sale(&badge, 0, false), fallback);
+}

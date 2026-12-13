@@ -6192,23 +6192,14 @@ pub(super) async fn execute_wave2a_deep_f4_packet(
                         kr_wire::kr00967::wire_lucci_u32(receipt.profile.lucci)?,
                         unlock_all,
                     );
-                    let replies = vec![
-                        (
-                            ShopSellResult245::OPCODE,
-                            ShopSellResult245::ok(
-                                0,
-                                u64::from(req.slot_or_uid),
-                                receipt.refund_lucci,
-                                rem,
-                            )
-                            .encode()?,
-                        ),
-                        (
-                            Inventory316::OPCODE,
-                            encode_inventory_316_body(0, meta.item_id, 1)?,
-                        ),
-                        (135, kr_wire::kr00967::lucci135(0, rem)?),
-                    ];
+                    let replies = inventory::sell_packets(
+                        &meta,
+                        req.slot_or_uid,
+                        receipt.remaining_quantity,
+                        receipt.refund_lucci,
+                        rem,
+                        unlock_all,
+                    )?;
                     Ok(Some((
                         replies,
                         serde_json::json!({
