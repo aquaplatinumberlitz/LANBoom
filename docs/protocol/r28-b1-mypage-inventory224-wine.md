@@ -76,3 +76,16 @@ chỉ ô 217 đổi. Cả hai máy cho cùng ảnh 16×14 ở (107,161) trong 4
 khung cuối mỗi lượt. 1600033 là `Item/LevelIcon000` loại 5. Không
 suy từ `slot_decos=0` rằng thiếu mọi hiệu ứng: loại này dùng trường
 `key` riêng. Chưa xác minh hiệu ứng mong đợi, không chấm PASS.
+
+
+**CP444, hồi quy trên gói sửa Hợp sức.** S1 `68dfddb4f357`,
+LANBoom `c973d3cb0938`, Wine VI. Các lô `qa1123-…171` dùng tài khoản
+và dữ liệu riêng theo ca. switch và suite đổi nhân vật, bỏ và gắn lại
+217/218, đóng mở lại trang cá nhân. review kiểm Unlock All không bơm
+đồ, cấp tối đa, Xu trong cửa hàng và Vàng trang cá nhân. shop kiểm
+mua, dùng lại món boom 153198, hủy rồi xóa, tặng quà và đăng nhập lại
+để xem ở bên nhận. visual kiểm hộp thoại, bán và các mẫu ảnh đã ghim;
+không suy rộng toàn bộ danh mục. pet đổi Bunny → Dragoni → Bong,
+cho ăn và kiểm UI, 583, đồ và số dư. rent phân biệt thời hạn boom
+thuê với vĩnh viễn. Bảy lô đạt 21 ID riêng; RC3-9 và RC3-10 được
+kiểm ở hai cấu hình. Xem các lô tại [STATUS](../qa/STATUS.md).

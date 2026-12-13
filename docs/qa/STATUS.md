@@ -1,7 +1,7 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/coop-runtime-1129` trên `1954d1e5`.
-[CP443](../evidence/checkpoints/records/CP443.json) · Kiểm HELP! và kết quả trận Hợp sức hai máy. T1: 33 Rust, danh mục và giới hạn chữ.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/coop-followup-1129` trên `411a224d`.
+[CP443](../evidence/checkpoints/records/CP443.json) và [CP444](../evidence/checkpoints/records/CP444.json) · Hợp sức, Shop và trang bị. T1: 33 Rust, danh mục và giới hạn chữ. Workspace 1.381 đạt, 2 bỏ qua.
 
 <!-- counts -->
 
@@ -9,25 +9,31 @@ S1 `68dfddb4f357` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 50 | 45 | 9 | 9 | 0 | 0 | 0 | 41 |
-| P1 | 56 | 27 | 0 | 0 | 0 | 0 | 0 | 56 |
-| P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 113 | 77 | 9 | 9 | 0 | 0 | 0 | 104 |
+| P0 | 50 | 45 | 20 | 19 | 1 | 0 | 1 | 29 |
+| P1 | 56 | 27 | 13 | 13 | 0 | 0 | 0 | 43 |
+| P2 | 7 | 5 | 5 | 5 | 0 | 0 | 0 | 2 |
+| Tổng | 113 | 77 | 38 | 37 | 1 | 0 | 1 | 74 |
 
-Lô: `qa1129-full164`.
+Lô: `qa1129-full164`, `qa1129-pen166`, `qa1129-finish165:GOLEM-WIN`, `qa1129-finish165:BOSS-WIN`, `qa1129-finish165:GOLEM-SYNC`, `qa1129-finish165:BOSS-GOLEM`, `qa1129-finish165:BOSS-GAUGE`, `qa1129-finish165:BOSS-CLOCK`, `qa1129-finish165:GOLEM-MISS`, `qa1123-switch171`, `qa1123-suite171`, `qa1123-review171`, `qa1123-shop171`, `qa1123-visual171`, `qa1123-pet171`, `qa1123-rent171`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Gói tối ưu `qa1129-next160` (Rust `e6a87717`, cùng cây với `1954d1e5`). Không cộng lượt dò và gói cũ.
+Gói tối ưu `qa1129-next160` (Rust `e6a87717`, cùng cây với `1daf9b30`). Không cộng lượt dò và gói cũ.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay | 373 map kiểm hình học. Khởi tạo Pen/Seal/Turtle/SnowBear: 10/8/28/21 đối tượng mỗi máy, bốn ô sao tím đã trống. | Máu, đợt sau, thắng trọn từng map, AI, mọi mode công khai. |
+| Gameplay | 373 map kiểm hình học. Khởi tạo Pen/Seal/Turtle/SnowBear: 10/8/28/21 đối tượng mỗi máy, bốn ô sao tím đã trống. Pen hạ 4 quái. Thắng Golem trực tiếp và sau boss, đúng HP, đồng hồ; solo đặt hụt đạt. | Máu, đợt sau, thắng trọn từng map, AI, mọi mode công khai. |
 | Multiplayer | HELP!, THUA, sổ và về phòng hai máy. Mỗi người một khoản +30 EXP và +30 Vàng/trận. | Đồng bộ vị trí quái, hiệu ứng, đổi chủ, reconnect. |
-| Shop và trang bị | 8.165 dòng kiểm dữ liệu. | Kiểm lại hình và giao dịch trên gói mới. |
-| Lifecycle | 9 ca nối tiếp hai client trong 7 phút. | Restart, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
+| Shop và trang bị | 8.165 dòng kiểm dữ liệu. Mua, gắn/tháo, bán, xóa, tặng, đổi Pet, ô 217/218, túi trống, mẫu Nón và Boom. | Toàn bộ sprite và giá KR, hiệu ứng từ phía người khác, hết hạn giữa trận. |
+| Lifecycle | Lô 9 ca nối tiếp hai client trong 7 phút. | Restart, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
+
+**FAIL** Golem trực tiếp: phần hình lệch trung vị 12,86%, đỉnh 28,35%.
+**BLOCKED** sau boss: 6,87%, đỉnh 20,11%. Không từ chối hay hết hạn
+ở relay trong hai cửa sổ. PEN-HIT bị chặn ở finish165 (10 lần đặt hụt),
+đổi đường đi ở pen166, nhận 4 lệnh loại quái mỗi bên, cả hai sống.
+Chỉ thay kết quả ca này; chưa xác nhận thắng Pen.
 
 **Sổ lỗi từ CP413:** 46 phát hiện, 36 đã sửa và kiểm lại, 10 mở.
 Đã sửa kẹt giờ SnowBear. Đã sửa lệch HELP! khi khôi phục màn; tính chung năm map là một lỗi. Họ quái: đã sửa khởi tạo cả bốn map, chưa khép phần đợt sau. Còn tên món sau bán, Back, giờ theo biến thể,
