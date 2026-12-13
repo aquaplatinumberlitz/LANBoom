@@ -235,3 +235,29 @@ T2 qua kr-prelogin; ID lô trong [QA](../qa/STATUS.md).
   không di chuột. Không nới ngưỡng phát hiện thời điểm.
 - Bán Huy hiệu: [F4](f4-inventory-cosmetics.md), kịch bản và giới hạn
   ở [runner](../qa/runner.md).
+
+### CP448 · Lần mở đầu của phòng Hợp sức
+
+- Lô `qa1129-map193` trên S1 `68dfddb4f357`: bấm trước khi ghi xong
+  thiết lập, đợi 8 giây vẫn không mở. Bản thử map199 gửi 110 sớm mở
+  được hộp rỗng. map204 gửi cả bộ lọc sớm vẫn trống: 96 sau thiết lập
+  chọn Forest07 (328), không phải bản đồ Hợp sức.
+- S1 `57f096bc77d2`, KR 00967 VI, Wine 10. Chỉ lúc chủ vừa tạo phòng
+  mode 16 của full-game, gửi ngay người và bộ lọc, bỏ yêu cầu chọn
+  Forest07 sai mode. `first213/MAP-FIRST`: sau 585, ghi xong trước
+  lần bấm đầu. 009-A có danh sách, 011-A và 016-A khớp sự kiện
+  536 (Pen) và 623 (Seal). Không chấm MAP-EARLY. Giữ trượt ở map208
+  do vùng so lần hai chạm vạch chọn và play211 do chờ đổi map dù
+  Golem đã mặc định. Xem [mẫu ảnh](../qa/runner.md).
+- Cùng gói: hai người thua trên cả năm map, một người đặt hụt Golem.
+  `room214` qua đổi map thường, đổi chủ, chọn đội và Ready sớm,
+  Ready lặp. Lần đầu PVP-REWARDS hết giờ xdotool khi còn ở phòng;
+  resume cùng gói đạt hai ván. `sale215`: bán đúng Huy hiệu 1600033, +20.000 Vàng,
+  túi giảm 5 → 4 sau vào lại. Tên trên hai hộp khớp.
+- `boss216`: 18 Golem trực tiếp, rồi 10 lần trúng boss và 18 Golem.
+  Cả hai trận mỗi người nhận đúng 100 EXP và 100 Vàng. Thanh máu và
+  đồng hồ đạt trong ca chuyển màn riêng. Sáu cặp ảnh mỗi đường:
+  trực tiếp trung vị 6,89%, đỉnh 13,23%, nhưng 17.233 pixel khác
+  (ngưỡng 15.000), BLOCKED. Sau boss 14,87%, đỉnh 25,68% vượt 25%,
+  FAIL dù chuyển 2.137/2.137 gói theo bộ đếm. Chưa kết luận nguyên
+  nhân hoặc xác nhận AI đổi pha.

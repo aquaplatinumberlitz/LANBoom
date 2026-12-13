@@ -1,7 +1,7 @@
 {
   "schema": "kre-checkpoints-v2",
-  "last_id": "CP447",
-  "completed_count": 447,
+  "last_id": "CP448",
+  "completed_count": 448,
   "audit_interval": null,
   "last_periodic_audit": 256,
   "next_periodic_audit": null,
@@ -4915,6 +4915,14 @@
       "path": "docs/evidence/checkpoints/records/CP447.json",
       "bytes": 19098,
       "sha256": "c69bdff3f4ff59940c0d666348470573818576f3748dd3b8b8dc324bd6ee778c"
+    },
+    {
+      "id": "CP448",
+      "lifecycle": "complete",
+      "recorded_utc": "2026-12-13T07:14:28Z",
+      "path": "docs/evidence/checkpoints/records/CP448.json",
+      "bytes": 23504,
+      "sha256": "2778a137853388519f469af1eabd4854a492a8098e085363670db8ab85a90c32"
     }
   ],
   "audit_policy": {
