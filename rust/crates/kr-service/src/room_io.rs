@@ -5354,6 +5354,15 @@ impl Session {
                     }
                     Ok(())
                 }
+                // The creator can click as soon as 110 arrives. The picker
+                // snapshots 238/117 and the mode filter; later updates leave
+                // an already open dialog empty. Publish the whole solo
+                // co-op roster without the legacy fixture timers.
+                let coop_creator = r.rules.c2_c3.utilities
+                    && next.members.len() == 1
+                    && next.host == Some(self.identity)
+                    && r.room_mode() == Some(16)
+                    && r.wire_room_mode() == Some(14);
                 let mut own_packets = vec![("own106".into(), r.player(&m, next.host)?)];
                 append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
                 effects.push((
@@ -5365,7 +5374,7 @@ impl Session {
                     Runtime::member_batch(
                         m.key,
                         None,
-                        2000,
+                        if coop_creator { 0 } else { 2000 },
                         vec![("own110".into(), r.slot(&m, next.host)?)],
                     ),
                 ));
@@ -5395,7 +5404,7 @@ impl Session {
                 let mut final_batch = Runtime::member_batch(
                     m.key,
                     None,
-                    4000,
+                    if coop_creator { 0 } else { 4000 },
                     vec![
                         ("table238".into(), r.reply(Template::Table238, None)),
                         ("map117".into(), r.reply(Template::Map117, None)),
@@ -6642,6 +6651,15 @@ impl Session {
                         }
                     }
                 };
+                // With instant setup the creator's automatic Forest07
+                // fallback can arrive after map117. It is not a co-op map.
+                if r.rules.c2_c3.utilities
+                    && r.room_mode() == Some(16)
+                    && next.host == Some(self.identity)
+                    && code == 328
+                {
+                    return Ok(Observation::default());
+                }
                 if !member.setup && matches!(r.room_mode(), Some(14 | 16 | 33)) && chosen == 0 {
                     return Ok(Observation::default());
                 }
@@ -9184,6 +9202,58 @@ mod p532_crash_hunter_tests {
             rt.requested.insert(b);
         }
         (shared, host, guest)
+    }
+
+    #[test]
+    fn coop_creator_gets_map_filter_with_initial_roster_only() {
+        for (mode, immediate) in [(16, true), (14, false), (0, false)] {
+            let (shared, mut host, _guest) = full_game_two_player_room();
+            {
+                let mut r = shared.lock().unwrap();
+                r.requested.clear();
+                r.model.members.remove(&2);
+                r.model.members.get_mut(&1).unwrap().setup = false;
+                r.model.waiting.mode = Some(mode);
+                r.maps = Some(Arc::new(crate::map_profile::Catalog {
+                    choices: [501, 328]
+                        .into_iter()
+                        .map(|code| crate::map_profile::Choice {
+                            code,
+                            index: 0,
+                            spawn_count: 4,
+                            spawns: Vec::new(),
+                            bodies: HashMap::from([(Template::Map117, vec![0; 8])]),
+                            floor: pickups::Catalog::default(),
+                            terrain: None,
+                            bomb_cancellation: None,
+                        })
+                        .collect(),
+                }));
+                r.title = b"Coop".to_vec();
+            }
+            host.packet(585, &kr_wire::write_uint(0, Width::U32).unwrap())
+                .unwrap();
+            let roster = host.inbox.try_recv().unwrap();
+            let slot = host.inbox.try_recv().unwrap();
+            let maps = host.inbox.try_recv().unwrap();
+            assert_eq!(roster.packets[0].1.opcode, 106);
+            assert_eq!(slot.packets[0].1.opcode, 110);
+            assert_eq!(maps.packets[0].1.opcode, 238);
+            assert_eq!(maps.packets[1].1.opcode, 117);
+            assert!(roster.due <= slot.due && slot.due <= maps.due);
+            if immediate {
+                assert_eq!(maps.packets[2].1.opcode, 97);
+                assert!(maps.due <= Instant::now());
+            } else {
+                assert!(slot.due.duration_since(roster.due) >= Duration::from_secs(2));
+                assert!(maps.due.duration_since(roster.due) >= Duration::from_secs(4));
+            }
+            host.finish(&maps).unwrap();
+            let mut forest = kr_wire::write_uint(328, Width::U16).unwrap();
+            forest.extend(kr_wire::write_uint(0, Width::U32).unwrap());
+            host.packet(96, &forest).unwrap();
+            assert_eq!(shared.lock().unwrap().selected_map, usize::from(!immediate));
+        }
     }
 
     #[test]
