@@ -9,6 +9,7 @@ from qa.cases import registry
 from qa.model import (
     WRITES,
     audit,
+    audit_host_drop,
     browse_pairs,
     check_bomb_hold,
     check_golem_room,
@@ -26,6 +27,16 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_deliberate_host_exit_does_not_hide_another_disconnect(self):
+        eof = dict(event="native_tls_owned_stream_ended", stream_id=8, ok=False,
+                   guard="native_stream_eof", opcode=None)
+        audit_host_drop([{}, eof, {}], 1, 2, 8)
+        for rows in ([eof, {}, {}], [{}, {}, eof], [{}, dict(eof, stream_id=4), {}],
+                     [{}, dict(eof, guard="unexpected"), {}], [{}, eof, eof],
+                     [{}, eof, dict(eof, stream_id=12)]):
+            with self.assertRaises(AssertionError):
+                audit_host_drop(rows, 1, 2, 8)
+
     def test_coop_requires_packaged_stages_before_wine(self):
         from qa.catalog import require_maps
 

@@ -24,6 +24,7 @@ from .catalog import digest
 from .model import (
     advance,
     audit,
+    audit_host_drop,
     browse_pairs,
     check_bomb_collision,
     check_bomb_hold,
@@ -2184,7 +2185,7 @@ class Batch:
             elif case.recipe == "bot-replace":
                 self.bot_replacement(a)
             elif case.recipe in {"host", "forfeit", "host-drop"}:
-                self.migration(a, b, forfeit=case.recipe == "forfeit", drop=case.recipe == "host-drop")
+                drop_window = self.migration(a, b, forfeit=case.recipe == "forfeit", drop=case.recipe == "host-drop")
             elif case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
             elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
@@ -2397,12 +2398,17 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"pvp-draw", "pvp-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "host-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"pvp-draw", "pvp-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
-            audit(self.events()[audit_from:])
+            events = self.events()[audit_from:]
+            if case.recipe == "host-drop":
+                cut, end, host = drop_window
+                audit_host_drop(events, cut - audit_from, end - audit_from, host)
+            else:
+                audit(events)
             if unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "pvp-draw", "pvp-stalemate", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
