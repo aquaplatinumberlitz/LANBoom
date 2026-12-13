@@ -3286,13 +3286,19 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             },
         );
     }
-    for (key, id, kind) in [(12346, 16, 5), (12347, 99, 6), (12348, 12, 4)] {
+    for (key, id, kind) in [
+        (12346, 16, 5),
+        (12347, 99, 6),
+        (12348, 12, 4),
+        (12349, 758, 10),
+    ] {
         cat.item_ids_by_key.insert(key, id);
         cat.sys_items_by_id.insert(
             id,
             SysItemCatalogRecord {
                 item_id: id,
                 item_type: kind,
+                field_68: if kind == 10 { 1 } else { 8 },
                 icon: vec![],
                 ..cat.sys_items_by_id[&42].clone()
             },
@@ -3406,6 +3412,34 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             assert!(gear.iter().any(|e| e.sku_id == "kr-item-12347"));
         }
         assert_eq!(service.inventory_list(pid).await.unwrap().len(), 3);
+        // Switching a character can reset the backdrop preview even if it
+        // was not removed. Only the corroborated omission should persist.
+        service
+            .purchase_native_lucci_item(pid, 12349, 0, "decor")
+            .await
+            .unwrap();
+        service
+            .equip_native_item(pid, "kr-item-12349", "kr-slot-t10-220")
+            .await
+            .unwrap();
+        let decor_reset = fields(&[
+            (3, Width::U8),
+            (0, Width::U8),
+            (2, Width::U16),
+            (255, Width::U16),
+            (758, Width::U32),
+            (255, Width::U16),
+            (99, Width::U32),
+        ]);
+        for retained in [&[758, 99][..], &[], &[12_345], &[99]] {
+            persist_f4_changes(pid, res, &decor_reset, Some(retained)).await;
+            let gear = service.equipped_list(pid).await.unwrap();
+            assert!(gear.iter().any(|e| e.sku_id == "kr-item-12347"));
+            assert_eq!(
+                gear.iter().any(|e| e.sku_id == "kr-item-12349"),
+                retained != [99]
+            );
+        }
         worker.shutdown().await.unwrap();
     });
 }

@@ -1076,6 +1076,14 @@ impl LoadedShopSsi1Catalog {
             .is_some_and(|r| r.item_type == 14)
     }
 
+    /// Only SlotDeco selectors with an observed, clickable My Page tile.
+    pub(crate) fn decor_tile(&self, id: u32) -> Option<u8> {
+        self.sys_items_by_id
+            .get(&id)
+            .filter(|rec| rec.item_type == 10 && matches!(rec.field_68, 1 | 4 | 6 | 7))
+            .map(|rec| 219 + rec.field_68 as u8)
+    }
+
     pub(crate) fn uses_cosmetic_subslot(&self, id: u32) -> bool {
         self.sys_items_by_id
             .get(&id)

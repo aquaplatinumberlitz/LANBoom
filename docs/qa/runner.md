@@ -89,6 +89,11 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   tháo theo thứ tự 226, 223, 225, 220. So từng ô, tiêu đề, túi,
   sự kiện 512 và trạng thái DB sau mỗi lần đóng. Hình hộp quà là mốc
   vị trí, không xác nhận đúng sprite KR, mở bán hoặc hiệu ứng ở phòng.
+- Unlock All, `switch281.json` + `refs278.json`: PROFILE-DECOR-SWITCH,
+  bốn ô đã gắn và 217/218 còn nguyên. Đổi sang nhân vật 8 trước,
+  kiểm không mất món nào. Tháo một ô, đổi nhân vật rồi đóng, kiểm DB và mở
+  lại để gắn lại. Lặp từng ô, kiểm số dư và toàn bộ đồ còn lại. Đối chứng
+  `qa1123-red281`: xem ảnh, 512 và `wrong-decor.json` lúc đóng.
 - Unlock All, `reverse87.json`: PROFILE-REMOVE. Mở hồ sơ với 1600033 và
   1600040 đang đeo, tháo lần lượt 218, 217, cả hai (gắn lại giữa các lượt).
   Mỗi lượt chọn nhân vật 8 **sau khi tháo**, đợi xử lý 512, so SQLite và

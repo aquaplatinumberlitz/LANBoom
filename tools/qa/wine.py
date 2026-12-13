@@ -1357,6 +1357,8 @@ class Batch:
                     save(self.dest / "choices.json", results)
             who.click(454, 545)
             who.close_profile()
+        elif recipe == "decor-switch":
+            self.slot_decor(who, self.snapshot(), recipe)
         elif recipe == "profile-remove":
             self.remove_before_switch(who)
         elif recipe == "profile-switch":
@@ -1748,7 +1750,7 @@ class Batch:
     def slot_decor(self, who, before, recipe):
         player = self.cfg["players"][0]
         # Tile order is not bag order. The bag compacts and sorts by item key.
-        items = (1600140, 1600141, 1600136, 1600138) if recipe == "decor-set" else (1600140,)
+        items = (1600140, 1600141, 1600136, 1600138) if recipe in {"decor-set", "decor-switch"} else (1600140,)
         slots = (220, 223, 225, 226)
         tiles = [(player, f"kr-slot-t10-{slots[i]}", f"kr-item-{key}") for i, key in enumerate(items)]
         old = (player, "kr-slot-t10-219", tiles[0][2])
@@ -1760,11 +1762,13 @@ class Batch:
         occupied = [r for r in gear if r[0] == player and (r[2] in keys or r[1].startswith("kr-slot-t10-"))]
         other = {key for pid, _, key in gear if pid == player and key not in keys}
         bag = [r for r in before["inventory"] if r[0] == player and r[1] not in other]
-        if occupied != ([old] if legacy else []) or bag != sorted((player, k, 1, None) for k in keys):
+        switch = recipe == "decor-switch"
+        expected_slots = tiles if switch else ([old] if legacy else [])
+        if occupied != expected_slots or bag != sorted((player, k, 1, None) for k in keys):
             raise FileNotFoundError("need isolated permanent decor set with matching legacy state")
 
-        fixed = [r for r in gear if r != old]
-        worn = {0} if legacy else set()
+        fixed = [r for r in gear if r not in expected_slots]
+        worn = set(range(4)) if switch else ({0} if legacy else set())
 
         def check_tiles():
             for i in range(len(items)):
@@ -1774,6 +1778,10 @@ class Batch:
             who.screen("bg_header")
 
         order = [2, 3, 0, 1, 3, 1, 2, 0] if len(items) == 4 else [0, 0]
+        if switch:
+            # First close without removing anything, then remove each tile
+            # before switching. Re-equip the only stored item between trials.
+            order = [None, 0, 0, 1, 1, 2, 2, 3, 3]
         for i in ([0] if legacy else []) + order:
             who.profile()
             who.bag()
@@ -1781,17 +1789,27 @@ class Batch:
             who.hover(420, 330)
             check_tiles()
             remove = i in worn
-            who.equip((462 + i * 62, 180) if remove else (475, 410), "bag",
-                      remove=remove, clear_cursor=True)
-            worn.symmetric_difference_update({i})
-            check_tiles()
-            start = self.mark(who.name, "save-decor")
-            who.close_bag()
+            if i is not None:
+                who.equip((462 + i * 62, 180) if remove else (475, 410), "bag",
+                          remove=remove, clear_cursor=True)
+                worn.symmetric_difference_update({i})
+                check_tiles()
+            if switch and (i is None or remove):
+                who.step("info", "bag", (628, 70))
+                who.change_avatar()
+                start = self.mark(who.name, "switch-decor")
+                who.close_profile()
+            else:
+                start = self.mark(who.name, "save-decor")
+                who.close_bag()
             self.event(start, "native_tls_live_fullgame_dispatched", 512)
             expected = dict(before, equipped=sorted(fixed + [tiles[n] for n in worn]))
-            if self.snapshot() != expected:
-                raise AssertionError(f"wrong decor slot, inventory or balance after 512 for {items[i]}")
-        return dict(before, equipped=fixed)
+            actual = self.snapshot()
+            if actual != expected:
+                save(self.dest / "wrong-decor.json", actual)
+                label = items[i] if i is not None else "switch only"
+                raise AssertionError(f"wrong decor slot, inventory or balance after 512 for {label}")
+        return expected
 
     def equip_boom(self, who):
         if not self.sql(
@@ -1863,7 +1881,7 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
-            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch", "profile-remove"}
+            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch", "profile-remove", "decor-switch"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"

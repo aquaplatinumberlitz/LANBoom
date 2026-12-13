@@ -134,9 +134,7 @@ pub(super) async fn build_f4_inventory_224_payload(
         .iter()
         .find(|eq| eq.slot == "kr-slot-t10-219")
         .and_then(|eq| cat.native_sys_id(&eq.sku_id))
-        .and_then(|id| cat.sys_items_by_id.get(&id))
-        .filter(|rec| rec.item_type == 10 && matches!(rec.field_68, 1 | 4 | 6 | 7))
-        .map(|rec| 219 + rec.field_68 as u8);
+        .and_then(|id| cat.decor_tile(id));
     let occupied_tile = legacy_tile.is_some_and(|tile| {
         let key = format!("kr-slot-t10-{tile}");
         equipped.iter().any(|eq| eq.slot == key)
