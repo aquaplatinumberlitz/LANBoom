@@ -379,9 +379,21 @@ class Batch:
                           WHEN NEW.login GLOB '__bot_*'
                           BEGIN SELECT RAISE(ABORT,'fixture bot unavailable'); END""")
             try:
+                # A one-line hint leaves space below the first denial.
+                # Fill must still produce two consecutive lines at the bottom.
+                def first_denial():
+                    frame = who.frame()
+                    if any(who.visible("bot_failed", frame, offset=(0, dy)) for dy in (0, -13)):
+                        return frame
+
+                if first_denial():
+                    raise FileNotFoundError("previous bot denial still visible")
                 for cmd, expected in (("add hard 1", "bot_failed"), ("fill", "bot_twice")):
                     who.bot_command(cmd)
-                    who.screen(expected)
+                    if expected == "bot_failed":
+                        who.snap(expected, wait(first_denial, who.until(10), "missing first bot denial"))
+                    else:
+                        who.screen(expected)
                     who.screen("bot_empty")
                     who.screen("bot_host")
             finally:

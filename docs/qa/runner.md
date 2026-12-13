@@ -345,6 +345,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
 ## Thay bot khi tạo tài khoản bot thất bại
 
 T2 S1 thường, chế độ bot đầy đủ, `--fixture <local/runs/qa-fixtures/bot43.json> --case BOT-REPLACE`.
+Kiểm không có thông báo từ chối cũ. Khi mẹo phòng ngắn, thông báo đầu
+có thể cao hơn một dòng (13 px). Vẫn cần cả hai dòng ở đáy sau lệnh fill.
 Gói như CP426. A cấp 1, không đeo boom. Dùng ảnh đã kiểm trong
 `qa1133-room`: s4 xác nhận đuổi bot, s5 ô trống, s6 hai dòng báo lỗi
 và nhãn chủ phòng, s8 bot mới sẵn sàng. Ảnh 028 cho kết quả thua, 7,5% và 30 vàng.
