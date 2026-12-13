@@ -3473,7 +3473,6 @@ impl Session {
                         wire::rank175_players(&roster, team)?
                     }
                     crate::four_results::Outcome::AllDead
-                    | crate::four_results::Outcome::TimedDraw
                     | crate::four_results::Outcome::CoopTimeout => {
                         if r.model.coop_single_team_round_active() {
                             wire::f3_pve::rank175_coop_all_dead_players(&roster)?
@@ -3481,6 +3480,7 @@ impl Session {
                             wire::rank175_all_dead_players(&roster)?
                         }
                     }
+                    crate::four_results::Outcome::TimedDraw => wire::rank175_draw_players(&roster)?,
                     crate::four_results::Outcome::CoopVictory => {
                         wire::f3_pve::rank175_coop_victory_players(&roster)?
                     }
@@ -3494,41 +3494,55 @@ impl Session {
             };
             packet(175, body)
         } else {
-            let members: Vec<_> = r.model.members.values().collect();
-            let dead: Vec<_> = members
-                .iter()
-                .filter_map(|m| m.life.death.map(|at| (m.slot, at)))
-                .collect();
-            let settle_window = r.model.settle_window();
-            let alias = if dead.len() == 2 {
-                if dead
-                    .iter()
-                    .any(|(_, at)| now.duration_since(*at) < settle_window)
-                {
-                    return Ok(());
-                }
-                Template::AllDead175
-            } else if let Some(&(slot, at)) = dead.first() {
-                if now.duration_since(at) < settle_window
-                    || r.model.bombs.pending()
-                    || !members.iter().any(|m| {
-                        m.slot != slot
-                            && m.life.survivor.is_some_and(|s| {
-                                s > at && m.life.current_survivor(s, r.model.last_blast)
-                            })
-                    })
-                {
-                    return Ok(());
-                }
-                if slot == 0 {
-                    Template::SlotOneWins175
-                } else {
-                    Template::SlotZeroWins175
-                }
+            let rank = if matches!(
+                crate::four_results::outcome(&r.model, now),
+                Some(crate::four_results::Outcome::TimedDraw)
+            ) {
+                let roster = r
+                    .model
+                    .members
+                    .values()
+                    .map(|m| (m.slot, m.team))
+                    .collect::<Vec<_>>();
+                packet(175, wire::rank175_draw_players(&roster)?)
             } else {
-                return Ok(());
+                let members: Vec<_> = r.model.members.values().collect();
+                let dead: Vec<_> = members
+                    .iter()
+                    .filter_map(|m| m.life.death.map(|at| (m.slot, at)))
+                    .collect();
+                let settle_window = r.model.settle_window();
+                let alias = if dead.len() == 2 {
+                    if dead
+                        .iter()
+                        .any(|(_, at)| now.duration_since(*at) < settle_window)
+                    {
+                        return Ok(());
+                    }
+                    Template::AllDead175
+                } else if let Some(&(slot, at)) = dead.first() {
+                    if now.duration_since(at) < settle_window
+                        || r.model.bombs.pending()
+                        || !members.iter().any(|m| {
+                            m.slot != slot
+                                && m.life.survivor.is_some_and(|s| {
+                                    s > at && m.life.current_survivor(s, r.model.last_blast)
+                                })
+                        })
+                    {
+                        return Ok(());
+                    }
+                    if slot == 0 {
+                        Template::SlotOneWins175
+                    } else {
+                        Template::SlotZeroWins175
+                    }
+                } else {
+                    return Ok(());
+                };
+                r.reply(alias, None)
             };
-            r.reply(alias, None)
+            rank
         };
         let mut next = r.model.clone();
         next.end(round)?;
