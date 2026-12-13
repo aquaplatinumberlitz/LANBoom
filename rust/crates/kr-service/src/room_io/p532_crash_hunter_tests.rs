@@ -1,0 +1,283 @@
+use super::*;
+
+fn full_game_two_player_room() -> (Shared, Session, Session) {
+    let shared = registry_foundation_tests::empty(0x63);
+    {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.c2_c3.utilities = true;
+        rt.rules.departure = DeparturePolicy::ContinuePlayers;
+        rt.model.set_player_round();
+        rt.bodies.insert(Template::Listing91, vec![0; 4]);
+        rt.bodies.insert(Template::Map117, vec![0x5a]);
+        let template = crate::account_bridge::local::native::fixtures::PLAYER;
+        let body: Vec<u8> = (0..template.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&template[i..i + 2], 16).unwrap())
+            .collect();
+        let mut body2 = body.clone();
+        body2[1..5].copy_from_slice(&kr_wire::write_uint(2, Width::U32).unwrap());
+        rt.players.insert(1, packet(106, body));
+        rt.players.insert(2, packet(106, body2));
+    }
+    let host = Session::open(&shared, 1, 11).unwrap();
+    let guest = Session::open(&shared, 2, 22).unwrap();
+    {
+        let mut rt = shared.lock().unwrap();
+        let a = rt.model.enter(1, 11, true).unwrap();
+        let b = rt.model.enter(2, 22, false).unwrap();
+        rt.model.setup(a).unwrap();
+        rt.model.setup(b).unwrap();
+        rt.requested.insert(a);
+        rt.requested.insert(b);
+    }
+    (shared, host, guest)
+}
+
+#[test]
+fn coop_creator_gets_map_filter_with_initial_roster_only() {
+    for (mode, immediate) in [(16, true), (14, false), (0, false)] {
+        let (shared, mut host, _guest) = full_game_two_player_room();
+        {
+            let mut r = shared.lock().unwrap();
+            r.requested.clear();
+            r.model.members.remove(&2);
+            r.model.members.get_mut(&1).unwrap().setup = false;
+            r.model.waiting.mode = Some(mode);
+            r.maps = Some(Arc::new(crate::map_profile::Catalog {
+                choices: [501, 328]
+                    .into_iter()
+                    .map(|code| crate::map_profile::Choice {
+                        code,
+                        index: 0,
+                        spawn_count: 4,
+                        spawns: Vec::new(),
+                        bodies: HashMap::from([(Template::Map117, vec![0; 8])]),
+                        floor: pickups::Catalog::default(),
+                        terrain: None,
+                        bomb_cancellation: None,
+                    })
+                    .collect(),
+            }));
+            r.title = b"Coop".to_vec();
+        }
+        host.packet(585, &kr_wire::write_uint(0, Width::U32).unwrap())
+            .unwrap();
+        let roster = host.inbox.try_recv().unwrap();
+        let slot = host.inbox.try_recv().unwrap();
+        let maps = host.inbox.try_recv().unwrap();
+        assert_eq!(roster.packets[0].1.opcode, 106);
+        assert_eq!(slot.packets[0].1.opcode, 110);
+        assert_eq!(maps.packets[0].1.opcode, 238);
+        assert_eq!(maps.packets[1].1.opcode, 117);
+        assert!(roster.due <= slot.due && slot.due <= maps.due);
+        if immediate {
+            assert_eq!(maps.packets[2].1.opcode, 97);
+            assert!(maps.due <= Instant::now());
+        } else {
+            assert!(slot.due.duration_since(roster.due) >= Duration::from_secs(2));
+            assert!(maps.due.duration_since(roster.due) >= Duration::from_secs(4));
+        }
+        host.finish(&maps).unwrap();
+        let mut forest = kr_wire::write_uint(328, Width::U16).unwrap();
+        forest.extend(kr_wire::write_uint(0, Width::U32).unwrap());
+        host.packet(96, &forest).unwrap();
+        assert_eq!(shared.lock().unwrap().selected_map, usize::from(!immediate));
+    }
+}
+
+#[test]
+fn full_game_waiting_room_duplicate_585_from_shop_does_not_disconnect() {
+    let (_shared, mut host, mut guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    while guest.inbox.try_recv().is_ok() {}
+    // Entering Shop from Waiting Room (Stage 12 -> Stage 14 -> Stage 12) sends zero585 again.
+    let setup585 = kr_wire::write_uint(0, Width::U32).unwrap();
+    for _ in 0..3 {
+        host.packet(585, &setup585)
+            .expect("waiting-room shop 585 must not disconnect client");
+        let mut saw_own106 = false;
+        let mut saw_peer106 = false;
+        let mut saw_map117 = false;
+        while let Ok(batch) = host.inbox.try_recv() {
+            for (lbl, _) in &batch.packets {
+                if lbl == "own106" {
+                    saw_own106 = true;
+                } else if lbl == "peer106" {
+                    saw_peer106 = true;
+                } else if lbl == "map117" {
+                    saw_map117 = true;
+                }
+            }
+        }
+        assert!(
+            saw_own106 && saw_peer106 && saw_map117,
+            "duplicate 585 from Shop must re-sync waiting room slots & map to caller"
+        );
+        assert!(
+            guest.inbox.try_recv().is_err(),
+            "re-sync must only target the returning caller"
+        );
+    }
+}
+
+#[test]
+fn full_game_active_battle_exit_202_returns_to_lobby_and_notifies_peer() {
+    let (shared, mut host, mut guest) = full_game_two_player_room();
+    // Drain waiting setup batches.
+    while host.inbox.try_recv().is_ok() {}
+    while guest.inbox.try_recv().is_ok() {}
+    // Guest ready, host starts round -> Phase::Loading -> both ack 99 -> Phase::Armed.
+    {
+        let mut rt = shared.lock().unwrap();
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+        assert!(matches!(rt.model.phase, Phase::Armed { .. }));
+    }
+    // Build valid 1-actor C->S 202 exit packet and send mid-battle!
+    let mut exit202 = Vec::with_capacity(22);
+    exit202.extend(kr_wire::write_uint(0, Width::U8).unwrap());
+    exit202.extend(kr_wire::write_uint(1, Width::U8).unwrap());
+    exit202.extend([0u8; 20]);
+    host.packet(202, &exit202)
+        .expect("mid-battle C->S 202 exit must return to lobby cleanly instead of disconnecting");
+    let host_batch = host
+        .inbox
+        .try_recv()
+        .expect("departing host receives lobby return batch");
+    assert!(
+        host_batch.packets.iter().any(|(a, _)| a == "return241"),
+        "expected return241 in host batch"
+    );
+    let guest_batch = guest
+        .inbox
+        .try_recv()
+        .expect("remaining peer receives departure170");
+    assert!(
+        guest_batch
+            .packets
+            .iter()
+            .any(|(a, _)| a == "departure170-19"),
+        "expected departure170-19 for remaining peer"
+    );
+    assert!(!host.is_active_member());
+    assert!(guest.is_active_member());
+}
+
+#[test]
+fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
+    let mut room = Room::with_allocation(2, rules::SlotAllocation::FirstVacant).unwrap();
+    room.round_roster = rules::RoundRoster::Players;
+    room.full_game_fast_timing = true;
+    room.bombs.set_fuse_ms(2900);
+    assert_eq!(room.settle_window(), Duration::from_millis(2500));
+
+    let a = room.enter(1, 11, true).unwrap();
+    let b = room.enter(2, 22, false).unwrap();
+    room.setup(a).unwrap();
+    room.setup(b).unwrap();
+    room.choose(a, None, Some(0)).unwrap();
+    room.choose(b, None, Some(3)).unwrap();
+    room.ready(b).unwrap();
+    let round = room.begin(a).unwrap();
+    room.ack(a, round).unwrap();
+    assert!(room.ack(b, round).unwrap());
+
+    let mut raw_118 = Vec::with_capacity(22);
+    for (val, width) in [
+        (
+            u64::from(crate::room::wire_key(round).unwrap()),
+            kr_wire::Width::U32,
+        ),
+        (0, kr_wire::Width::U8),
+        (0, kr_wire::Width::U8),
+        (1, kr_wire::Width::U32),
+        (6, kr_wire::Width::U8),
+        (4, kr_wire::Width::U8),
+        (1, kr_wire::Width::U8),
+        (0, kr_wire::Width::U8),
+        (0, kr_wire::Width::U8),
+        (0, kr_wire::Width::U8),
+        (2, kr_wire::Width::U8),
+        (1, kr_wire::Width::U32),
+        (0, kr_wire::Width::U8),
+    ] {
+        raw_118.extend_from_slice(&kr_wire::write_uint(val, width).unwrap());
+    }
+    let req = crate::bombs::Request::parse_with_remote(&raw_118, false).unwrap();
+    let ticket = room
+        .bombs
+        .place(round, a, 0, &req, &[a, b], 1)
+        .unwrap()
+        .unwrap();
+    let action = kr_wire::kr00967::BombAction119 {
+        motion: kr_wire::kr00967::BombMotion162 {
+            context: 0,
+            slot: 0,
+            selector: 6,
+            bomb_id: ticket.id,
+            source_row: 6,
+            source_column: 4,
+            target_row: 6,
+            target_column: 5,
+        },
+        opaque_tail: [1000, 3],
+    };
+    assert!(
+        room.bombs
+            .move_shoe(round, a, 0, action, Instant::now())
+            .is_ok(),
+        "shoe kick must remain allowed under authentic 2900ms full-game fuse"
+    );
+    room.bombs.finish();
+
+    let at = Instant::now();
+    let trap = crate::life::Report {
+        subtype: 17,
+        slot: 1,
+        tick: 99,
+        digest: "d17".into(),
+        forward: None,
+    };
+    let death = crate::life::Report {
+        subtype: 19,
+        slot: 1,
+        tick: 100,
+        digest: "d19".into(),
+        forward: None,
+    };
+    let surv = crate::life::Report {
+        subtype: 21,
+        slot: 0,
+        tick: 101,
+        digest: "s21".into(),
+        forward: None,
+    };
+    room.members
+        .get_mut(&2)
+        .unwrap()
+        .life
+        .apply(1, &trap, at, None);
+    room.members
+        .get_mut(&2)
+        .unwrap()
+        .life
+        .apply(1, &death, at, None);
+    room.members
+        .get_mut(&1)
+        .unwrap()
+        .life
+        .apply(0, &surv, at + Duration::from_millis(500), None);
+    assert_eq!(
+        crate::four_results::outcome(&room, at + Duration::from_millis(2499)),
+        None
+    );
+    assert_eq!(
+        crate::four_results::outcome(&room, at + Duration::from_millis(2500)),
+        Some(crate::four_results::Outcome::Team(0))
+    );
+}
