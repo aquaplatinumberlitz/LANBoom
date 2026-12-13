@@ -247,3 +247,21 @@ sửa quy tắc sống/chết, sát thương hay thanh toán.
   giữa lối. Sáu lần 118, sáu 159 mỗi phía, trúng ID 1,3 ở (6,6)
   và 2,0 ở (5,6); bốn 205 mỗi bên, không báo chết, không thưởng.
   Cũng đạt tranh ô trên boss. Không kết luận số quái hiện trên ảnh.
+
+### CP450 — Độ trễ chuyển gói và vị trí Golem
+
+* S1 #1184 đánh thức relay khi nhận dữ liệu hợp lệ, cách lần bơm ít nhất
+  8 ms trên nhánh mới, giữ nhịp chơi 100 ms. Wine VI pair304 thắng cả hai
+  đường, mỗi người +100 EXP/+100 Vàng. Khi đo riêng: trực tiếp chuyển
+  5.337/5.337, sai khác trung vị/đỉnh 8,17/28,30% (FAIL); sau boss
+  2.238/2.238, 9,25/17,74% (BLOCKED). Không đổi ngưỡng.
+* Ngoài điểm: với companion đo riêng, before302 → after303, control307 →
+  repeat308: trung vị từ gửi A đến nhận B 44,09 → 3,90 và 27,35 → 4,27 ms.
+  Ở before302 thiếu 25 gói, ba lượt sau đủ. Tải máy khác nhau.
+  fine316 chuyển 4.838/4.838; 128 cặp ảnh cùng lúc lệch trung vị 5,65%;
+  so B muộn một ảnh (trung vị 127 ms thực thay vì mục tiêu 41) còn 3,55%.
+  Chưa quy phần lệch còn lại cho AI hay giao thức.
+* phase315: bốn nhóm 35 cặp trước đòn 1/5/6/8, đổi màu khi còn 5 HP.
+  Hai máy nhận 205 → 600 → 198, kịch bản thoát trước khi HUD ổn định.
+  forest311: bật/tắt tự lặp X11 vẫn chỉ đặt một lần khi giữ, nhả rồi
+  bấm lại được. Không suy ra chuẩn KR cho phím hoặc pha giận từ ảnh.

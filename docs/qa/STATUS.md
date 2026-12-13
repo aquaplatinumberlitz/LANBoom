@@ -1,44 +1,46 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/backdrop-slot-1123` · `bfe1f67e`.
-[CP449](../evidence/checkpoints/records/CP449.json): gắn và tháo riêng bốn ô
-trang trí. T1: 37 Rust, danh mục, giới hạn chữ. P0 lệch Golem vẫn mở.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `fix/relay-wake-1129` · `56a32bd4`.
+[CP450](../evidence/checkpoints/records/CP450.json): chuyển gói nhanh hơn,
+hai đường thắng Golem đạt, vị trí vẫn lệch. T1: 37 Rust, danh mục, giới hạn chữ.
 
 <!-- counts -->
 
-S1 `f378796e5a0a` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
+S1 `74232af9ac6e` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 51 | 46 | 18 | 15 | 2 | 1 | 1 | 32 |
-| P1 | 62 | 34 | 18 | 18 | 0 | 0 | 0 | 44 |
-| P2 | 7 | 5 | 4 | 4 | 0 | 0 | 0 | 3 |
-| Tổng | 120 | 85 | 40 | 37 | 2 | 1 | 1 | 79 |
+| P0 | 51 | 46 | 12 | 8 | 3 | 1 | 1 | 38 |
+| P1 | 62 | 34 | 4 | 4 | 0 | 0 | 0 | 58 |
+| P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
+| Tổng | 120 | 85 | 16 | 12 | 3 | 1 | 1 | 103 |
 
-Lô: `qa1123-green282`, `qa1123-set283`, `qa1123-bg284`, `qa1123-old285`, `qa1123-sale286`, `qa1123-cart289`, `qa1123-badge287`, `qa1123-switch288`, `qa1123-rent290`, `qa1123-peer291`, `qa1123-expired292`, `qa1129-room294`, `qa1129-boss295`, `qa1129-coop296`, `qa1123-reopen297`, `qa1123-diagnostic298`, `qa1129-boss299`.
+Lô: `qa1129-pair304`, `qa1129-room305`, `qa1133-bot309`, `qa1133-retry319`, `qa1131-hold310:BOMB-COLLIDE`, `qa1131-hold310:BOMB-HOLD`, `qa1131-hold321`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Gói `qa1123-build280` (#1179). BOSS-WIN: lượt 295 hạ boss nhưng mất người (10/18 Golem);
-299 thắng đủ 18, mỗi người +100 EXP, +100 Vàng. Giữ BLOCKED khi tổng hợp.
+Gói `qa1129-build300` (#1184). Lô 310 thiếu mẫu: giữ hai lỗi chờ đổi
+map trong báo cáo gốc, dùng 321 để chấm hành vi Golem. 309 + 319 = FLAKY.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Gameplay, mode, map | 373 map kiểm hình học. Forest07 → Forest12. Mở map lần đầu. Thua Pen, Seal, Golem, Turtle, SnowBear. Golem: trượt và thắng trực tiếp. Boss: máu và giờ khớp. | AI, pha giận, gói 133 bị bỏ qua, đợt sau, thắng từng map và các mode còn lại. |
-| Multiplayer | Đổi chủ, chọn đội sớm, Ready sớm/lặp, 2 trận PvP, thưởng và lên cấp. +15 và hết hạn đúng cả hai máy. | Golem lệch trung vị/đỉnh 24,25/35,26%; sau boss 22,54/30,65%. Thoát và kết nối lại. |
-| Shop | 8.165 dòng dữ liệu; mẫu ảnh 7 Nón, 2 boom, tooltip Pet. Mua, tặng, xóa, bán +20.000 Vàng đúng tên. | Giá và hình toàn bộ, hiệu ứng lúc chơi. |
-| Trang bị | Gắn/tháo boom, 217/218. Bốn món cùng gắn 220/223/225/226, tháo trước khi đổi nhân vật và cứu Nền cũ. | Vẫn là hình hộp quà. Chưa chấm hiệu ứng 217, bảng tên, trang trí trong phòng hay hết hạn giữa trận. |
-| Lifecycle | Vào lại sau bán, nhận quà. RC3-13b FLAKY: 508 và DB đúng; lần 289 thoát trước login, 297 và 298 vào lại được. | Launcher, tray, lỗi 10, resize, EN/KO, restart, chuyển tài khoản. |
+| Gameplay, mode, map | 373 map kiểm hình học. Forest07 → Forest12. Tranh ô, đặt hụt; thắng Golem trực tiếp và sau boss, +100 EXP/+100 Vàng mỗi người. Thanh máu và giờ đúng. | Giữ Space không lặp trên 2 map. AI, pha giận, các đợt sau, thắng các map và mode còn lại. |
+| Multiplayer | Đổi chủ, chọn đội, Ready sớm/lặp, thưởng PvP. | Golem lệch trung vị/đỉnh 8,17/28,30%; sau boss 9,25/17,74% BLOCKED. Thoát, kết nối lại. |
+| Shop, trang bị | 8.165 dòng dữ liệu. Chưa kiểm hình và hành vi trên gói này. | Giá, hình toàn bộ; hiệu ứng 217, bảng tên, trang trí phòng, hết hạn giữa trận. |
+| Lifecycle | Thay bot: một lỗi đọc luồng bot sau khi chủ về sảnh, một lượt đạt. | Xác minh #1186, launcher, tray, lỗi 10, resize, EN/KO, restart và chuyển tài khoản. |
 
-**Sổ lỗi từ CP413:** 51 phát hiện, 41 đã sửa và kiểm lại, 10 mở.
-Đếm lỗi kẹt ô 219 một lần; tách lỗi tháo trước đổi nhân vật. Còn lỗi mở lại sau xóa, Back, giờ theo biến thể, vị trí quái,
-giữ Space, thay bot, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie và
-các đợt quái sau.
+**Sổ lỗi từ CP413:** 51 phát hiện, 41 sửa và kiểm lại, 10 mở.
+Vẫn tính thay bot một lần, chưa kết luận host rớt. Còn mở lại sau xóa,
+Back, giờ theo biến thể, vị trí quái, giữ Space, menu tháo, chữ Hàn Hồ ly,
+đứng ở kết quả Zombie và đợt quái sau.
 
-**Lịch sử:** `f7510d86fc0c` đạt 21 ca đầu nhưng lỗi ở ca thứ 22
-vừa bổ sung: tháo Nền rồi đổi nhân vật. [CP448](../evidence/checkpoints/records/CP448.json)
+**Lịch sử:** [CP449](../evidence/checkpoints/records/CP449.json)
+`f378796e5a0a`: 37 PASS, 2 FAIL, 1 FLAKY (mở lại sau xóa), 1 BLOCKED.
+Đã kiểm hình mẫu Nón, boom, Pet; mua, tặng, xóa, bán; gắn/tháo bốn ô,
+đổi nhân vật, cứu Nền cũ; cấp +15 và hết hạn trên hai máy.
+[CP448](../evidence/checkpoints/records/CP448.json)
 `57f096bc77d2`: 21 PASS, 1 FAIL, 1 BLOCKED. Mở map lần đầu đã sửa;
 Golem sau boss lệch đỉnh 25,68%. Bản thử `19bee81c6a53`: 20 PASS,
 1 FAIL khi dùng các ô liên tiếp (Hàng rào gỗ che tiêu đề).
