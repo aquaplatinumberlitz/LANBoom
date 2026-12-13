@@ -41,6 +41,27 @@ _PVE_MONSTER_COOP_MAPS = frozenset((
     'HiddenCatchTest00',
 ))
 
+# Without a local map table, the room picker otherwise displays the pack
+# key and clips the stage number. In the room the client strips the -1
+# stage suffix before clipping to 12 bytes (949x), not 12 characters.
+_COOP_LABELS = {
+    'MonGolem01': ('Golem 01-1', 'Golem 01-1'),
+    'MonPen01': ('Cánh cụt 1-1', 'Penguin 01-1'),
+    'MonSeal01': ('Hải cẩu 01-1', 'Seal 01-1'),
+    'MonSnowBear07': ('Tuyết 03-1', 'Snow Bear 03-1'),
+    'MonTurtle01': ('Đấu Rùa', 'Turtle Clash'),
+    'MonWarsBBR': ('Đấu Quái', 'Monster Wars'),
+}
+
+
+def _coop_label(name, short, language):
+    if name not in _COOP_LABELS:
+        return short
+    from l10n_949x import encode as encode_label
+    vi, fallback = _COOP_LABELS[name]
+    return encode_label(vi if language == 'vi' else fallback)
+
+
 _B2_SPECIAL_MAPS = frozenset((
     'Baseball03', 'Bula00', 'CAPong01', 'Clover01', 'Coloring01', 'Gumiho01', 'Hamster01',
     'Kart02', 'PopcadeB01', 'PopcadeC01', 'Rabbit01', 'RescueET01', 'SnowyFields01',
@@ -420,7 +441,7 @@ def _f3_inputs(cache, maps):
 def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False,
               coop_room_mode: int | None = None,
               allow_coop_single_team_start: bool | None = None,
-              fxdynmapinfo: Path | None = None):
+              fxdynmapinfo: Path | None = None, map_lang='vi'):
     """Gắn fixture map; F2 dùng preset từ template, còn F3 chỉ dùng địa hình tĩnh."""
     if scope == 'full-game' and (not 1 <= len(maps) <= 1024 or len(set(maps)) != len(maps)):
         raise ValueError('full-game cần 1–1024 map khác nhau')
@@ -543,7 +564,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 mid = meta['mid']
             else:
                 theme, img, gt, tail = _infer_family_meta(name)
-                s1 = short
+                s1 = _coop_label(name, short, map_lang)
                 f2 = b'\x01\x01'
                 mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
             if 10 <= mid[4] <= 19:

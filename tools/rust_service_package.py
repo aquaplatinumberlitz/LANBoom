@@ -200,7 +200,7 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         support = ('kr_pack_export.py', 'kr_pack_config.py', 'content_census.py',
                    'export_map_profile.py', 'rust_map_profile.py')
         if pack_scope == 'full-game':
-            support += ('kr_f1e_script_audit.py',)
+            support += ('kr_f1e_script_audit.py', 'l10n_949x.py')
         catalog = OPT_IN_CATALOGS.get(pack_scope)
         if catalog is not None:
             # Đặt exporter sâu một cấp để phép tra Path(__file__).parents[1] trỏ vào gốc gói.
