@@ -22,8 +22,8 @@ FAIL bổ sung: không.
 
 <!-- end counts -->
 
-S1 `qa1129-drawui554` trên nhánh `fix/draw-ui-1129`, commit `f54996fe` sau rebase
-trên `origin/main`; bản sửa UI đang chờ PR #1229. Bằng chứng runtime giữ tại
+S1 `qa1129-drawui554` trên `main` commit `24ae24d4` (PR #1229 đã merge); bản sửa UI
+đã tích hợp. Bằng chứng runtime giữ tại
 `local/runs/qa1129-stalemate555/PVP-STALEMATE/1/settlement.json`.
 Tự động = kịch bản client. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
@@ -38,9 +38,9 @@ Tự động = kịch bản client. Đã chạy = PASS + FAIL + FLAKY, mỗi ID 
 Chưa có chuẩn KR tự lặp. hold532 thay hai ca boss thiếu ảnh ở hold526.
 GEAR-PEER BLOCKED: riêng 217 không đổi điểm ảnh ổn định, 218 đổi 71 trên cả hai máy.
 
-**Sổ lỗi game từ CP413:** 63 phát hiện, 52 sửa và kiểm lại, 11 mở; PR #1229
-đã kiểm lại nhãn hòa PvP trên bundle mới nhưng chưa merge nên không kế thừa PASS
-cho các ca khác.
+**Sổ lỗi game từ CP413:** 63 phát hiện, 53 sửa và kiểm lại, 11 mở; PR #1229
+đã kiểm lại và tích hợp nhãn hòa PvP. Các ca khác vẫn không kế thừa PASS nếu
+bundle, client hoặc logic ảnh hưởng đến chúng thay đổi.
 Đã kiểm bot kẹt lối hẹp. Mở: rớt chủ, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie đợt quái sau và nhãn hòa AI.
 

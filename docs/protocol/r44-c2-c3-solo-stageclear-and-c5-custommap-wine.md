@@ -524,4 +524,5 @@ Forest07 kết thúc `timeout` sau 186 giây; hai người đều `draw/present`
 phía nhận đúng `196 → 175 → 180`, ledger +50 EXP/+50 vàng. Ảnh
 `023-A-draw.png` và `024-B-draw.png` đều hiện **HÒA!!**. Đây là PASS dữ liệu,
 packet và hiển thị của chính ca PVP-STALEMATE; các ca PvP/PvE khác vẫn phải
-chạy lại khi bundle thay đổi. PR đang chờ CI/merge, chưa nghiệm thu Open Beta.
+chạy lại khi bundle thay đổi. PR #1229 đã merge sau khi CI Rust, package-install
+và Windows xanh; chưa nghiệm thu Open Beta.
