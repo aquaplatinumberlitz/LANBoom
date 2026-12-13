@@ -154,3 +154,17 @@ SnowBear, ID phát sinh sau khi vào trận hoặc điều kiện thắng trên 
 
 Trên Pen, lượt dò gói CP438 có báo trúng ID 4 và mỗi phía một 205 sau
 khi người đặt đã bị loại. Không dùng lượt đó làm bằng chứng sống sót.
+
+## C3 — kiểm lại trên gói CP439 ([CP440](../evidence/checkpoints/records/CP440.json))
+
+Hai máy Wine VI ở cùng phiên sạch `qa1129-fast121` thắng MonGolem01
+trực tiếp rồi thắng lại qua MonWarsBBR. Mỗi trận mỗi người nhận đúng
+một lần +100 EXP và +100 Vàng, 200 → 300 → 400 EXP; thấy cả hai bảng
+PERFECT, ảnh muộn nhất dưới 153 ms so với lịch chụp. Khác với hai lượt
+trước có người bị loại khi qua boss, chưa suy ra nguyên nhân từ thứ tự ca.
+
+`qa1129-duo126` tranh ô, cả hai thua và nhận +30/+30 mỗi người, rồi
+chơi MonPen01. Cùng với bốn lượt dò `pen122`–`pen125`, lần lượt ghi
+4, 2, 5, 4, 2 yêu cầu đặt, mỗi máy nhận đủ từng lượt, không có báo trúng.
+Hai lượt có người bị loại. Không đồng nhất số lần nhấn Space với số 118.
+Chưa xác nhận hạ được chim khi còn sống.
