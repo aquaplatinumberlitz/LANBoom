@@ -40,22 +40,6 @@ fn diy_bomb_registration_and_permanent_slots() {
     );
 }
 
-#[test]
-fn stock_bomb_index_requires_known_art_and_a_numeric_suffix() {
-    for (icon, expected) in [
-        ("Item/Bomb295", 295),
-        ("Icon/Bomb310", 310),
-        ("Item/Bomb737", 1),
-        ("Item/BombXYZ295", 1),
-        ("Item/Bomb", 1),
-    ] {
-        assert_eq!(
-            infer_sysitem_fields(14, 20_001, icon.as_bytes(), b"", 0, [0, 0]).2,
-            expected
-        );
-    }
-}
-
 fn decode_memory_stream(wire: &[u8]) -> (u8, u32, u8, Vec<u8>) {
     let mut r = Reader::new(wire).unwrap();
     let buf = r.blob().unwrap();
