@@ -990,6 +990,44 @@ class Batch:
                     save(self.dest / "choices.json", results)
             who.click(454, 545)
             who.close_profile()
+        elif recipe == "profile-switch":
+            slot = (self.cfg["players"][0], "kr-slot-t6-218", "kr-item-1600040")
+            initial = self.snapshot()
+            if slot in initial["equipped"] or (slot[0], slot[2], 1, None) not in initial["inventory"]:
+                raise FileNotFoundError("requires +15 in the bag")
+            who.profile()
+            who.click(305, 106)
+            who.screen("picker")
+            who.click(491, 303)
+            who.hover(351, 545)
+            who.screen("choice8")
+            who.screen("tick8")
+            who.click(351, 545)
+            who.bag()
+            who.click(641, 106)
+            who.screen("stored218")
+            who.equip((475, 410), "on218")
+            who.hover(410, 320)
+            who.close_bag()
+            closed = self.snapshot()
+            save(self.dest / "closed.json", closed)
+            who.profile()
+            who.bag()
+            who.click(641, 106)
+            who.screen("on217")
+            who.snap("reopened")
+            expected = dict(initial, equipped=sorted([*initial["equipped"], slot]))
+            if closed != expected or self.snapshot() != expected:
+                raise AssertionError("character switch lost an explicit equip or modified unrelated gear")
+            who.screen("on218")
+            who.equip((586, 296), "stored218", remove=True)
+            who.close_bag()
+            who.profile()
+            who.bag()
+            who.click(641, 106)
+            who.screen("on217")
+            who.screen("off218")
+            who.close_bag()
         elif recipe == "profile-218":
             initial = self.snapshot()
             slot = (self.cfg["players"][0], "kr-slot-t6-218", "kr-item-1600040")
@@ -1411,7 +1449,7 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
-            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218"}
+            unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"

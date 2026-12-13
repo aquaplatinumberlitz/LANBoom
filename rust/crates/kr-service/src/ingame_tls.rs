@@ -932,6 +932,7 @@ async fn stream(
     let mut f4_shop_exit_pending_return = false;
     let mut room_character_change = false;
     let mut profile_exit = ProfileExit::default();
+    let mut awaiting_preview_reset = false;
     let mut session_map_bookmarks: Vec<String> = Vec::new();
     let mut stage_exit_103_sent = false;
     let mut room = room::State::default();
@@ -1048,8 +1049,24 @@ async fn stream(
             // In-room character selection (92) can bracket a transient 512
             // removal. Keep dispatching it, but do not erase MyPage gear.
             let profile_refresh = profile_exit.observe(opcode);
-            let character_refresh = (opcode == 512 && room_character_change && room.in_room())
-                || (profile_refresh && !room.in_room() && input.body().get(..1).is_some_and(|b| kr_wire::read_uint(b, kr_wire::Width::U8).ok() == Some(3)));
+            let mode = if opcode == 512 {
+                input.body().get(..1).and_then(|b| kr_wire::read_uint(b, kr_wire::Width::U8).ok())
+            } else {
+                None
+            };
+            // The next MyPage open can report the inverse of the preview,
+            // even though the new 224 already shows the committed equipment.
+            let profile_switch = profile_refresh && !room.in_room() && mode == Some(3);
+            let character_refresh = if room.in_room() {
+                awaiting_preview_reset = false;
+                opcode == 512 && room_character_change
+            } else if opcode == 512 {
+                let reset = awaiting_preview_reset && mode == Some(9);
+                awaiting_preview_reset = profile_switch;
+                reset
+            } else {
+                false
+            };
             if opcode != 15 {
                 room_character_change = opcode == 92 && room.in_room();
             }
@@ -1384,10 +1401,11 @@ async fn stream(
                         }
                         if let Some(body512) = equip_512_body.as_deref()
                             && let Some((sys_item_id, item_key, slot_idx, equip_flag, persisted)) =
-                                persist_f4_equip_512_for_player(
+                                persist_f4_changes(
                                     owner_player_id,
                                     &resources,
                                     body512,
+                                    profile_switch,
                                 )
                                 .await
                         {
@@ -4413,6 +4431,15 @@ pub(super) async fn persist_f4_equip_512_for_player(
     resources: &Resources,
     body: &[u8],
 ) -> Option<(u32, u32, u8, u8, bool)> {
+    persist_f4_changes(player_id, resources, body, false).await
+}
+
+async fn persist_f4_changes(
+    player_id: i64,
+    resources: &Resources,
+    body: &[u8],
+    profile_switch: bool,
+) -> Option<(u32, u32, u8, u8, bool)> {
     if body.len() < 4 {
         return None;
     }
@@ -4437,6 +4464,11 @@ pub(super) async fn persist_f4_equip_512_for_player(
         let sys_item_id =
             u32::try_from(kr_wire::read_uint(&body[off + 2..off + 6], kr_wire::Width::U32).ok()?)
                 .ok()?;
+        // Switching avatars clears gear in the preview. Ignore those removals
+        // and temporary rights but keep explicit equips from the same visit.
+        if profile_switch && (sub_slot >= 255 || !cat.uses_cosmetic_subslot(sys_item_id)) {
+            continue;
+        }
         // The closing 512 reports a generic bomb sub-slot (249), not the DIYBomb index.
         if cat.is_bomb(sys_item_id)
             || (resources.is_unlock_all() && cat.bomber_unlock_sys_ids().contains(&sys_item_id))
@@ -4520,7 +4552,7 @@ pub(super) async fn persist_f4_equip_512_for_player(
                     chosen_key = sys_item_id;
                 }
             }
-            if !persisted && resources.is_unlock_all() {
+            if !persisted && !profile_switch && resources.is_unlock_all() {
                 let idem = format!("unlock512-p{player_id}-k{chosen_key}");
                 let _ = service
                     .purchase_native_lucci_cart(
