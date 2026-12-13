@@ -1692,6 +1692,35 @@ class Batch:
         ]
         return expected
 
+    def denied_purchase(self, who, before):
+        # 00967 VI: the client rejects both at confirmation, before sending 506.
+        pid = self.cfg["players"][0]
+        cash = dict(before["cash"]).get(pid)
+        owned = {sku for player, sku, _, _ in before["inventory"] if player == pid}
+        if cash is None or "kr-item-1602075" in owned:
+            raise FileNotFoundError("requires Xu wallet and unowned 1602075")
+        if cash == 9899 and len(owned) < 160:
+            label, dismiss = "short_cash", 400
+        elif cash >= 9900 and len(owned) == 160:
+            label, dismiss = "bag_full", 455
+            who.profile()
+            who.bag()
+            who.close_bag()
+        else:
+            raise FileNotFoundError("requires short433 or full433 fixture")
+        if label not in self.refs:
+            raise FileNotFoundError("need reviewed VI denial reference")
+        who.shop()
+        who.offer()
+        start = who.confirm_purchase()
+        who.screen(label)
+        who.click(dismiss, 395)
+        who.screen("shop")
+        who.state = advance(who.state, "buy")
+        who.leave_shop()
+        if any("shop_506" in row["event"] or row.get("opcode") == 506 for row in self.events()[start:]):
+            raise AssertionError("expected client-side denial before order submission")
+
     def purchase(self, who):
         if not self.cfg.get("purchase"):
             raise FileNotFoundError("requires price, SKU and image of expected item")
@@ -2130,6 +2159,8 @@ class Batch:
                 self.gift(a)
             elif case.recipe == "pet-swap":
                 expected = self.pet_swap(a, before)
+            elif case.recipe == "denied":
+                self.denied_purchase(a, before)
             elif case.recipe == "purchase":
                 self.purchase(a)
             elif case.recipe == "dialogs":
