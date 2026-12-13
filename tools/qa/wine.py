@@ -1233,6 +1233,114 @@ class Batch:
         who.bag_item("purchased")
         who.close_bag()
 
+    def dialogs(self, who):
+        # Shop initializes the resale lookup. Before that, Delete is row 2!
+        who.shop()
+        who.offer(gift=True, dialog=True)
+        who.open_gift_form()
+        checks = {k: who.compare(k) for k in ("recipient_label", "gift_password_label")}
+        who.click(452, 489)
+        who.screen("shop")
+        who.state = advance(who.state, "cancel")
+        who.leave_shop()
+        who.profile()
+        who.bag()
+        dx, dy = who.bag_menu("medal", "third_row")
+        checks["sell"] = who.visible("sell_label", offset=(dx, dy))
+        who.click(501 + dx, 462 + dy)
+        who.screen("delete_medal")
+        who.click(344, 396)
+        who.hover(311, 255)
+        who.screen("delete_password")
+        checks["password"] = who.compare("password_label")
+        who.click(540, 352)
+        who.screen("medal", offset=(dx, dy))
+        who.close_bag()
+        return self.visual_checks(checks)
+
+    def sell(self, who, before):
+        player = self.cfg["players"][0]
+        item = (player, "kr-item-1600033", 1, None)
+        if item not in before["inventory"] or any(
+            pid == player and sku == item[1] for pid, _, sku in before["equipped"]
+        ):
+            raise FileNotFoundError("requires unequipped permanent medal 1600033")
+        expected = dict(before)
+        expected["inventory"] = [row for row in before["inventory"] if row != item]
+        expected["players"] = [
+            (pid, xp, gold + (20000 if pid == player else 0), level)
+            for pid, xp, gold, level in before["players"]
+        ]
+        gold = next(row[2] for row in expected["players"] if row[0] == player)
+        who.shop()
+        who.leave_shop()
+        who.profile()
+        who.bag()
+        start = self.mark(who.name, "sell")
+        for cancel in (True, False):
+            dx, dy = who.bag_menu("medal", "third_row")
+            who.screen("sell_label", offset=(dx, dy))
+            who.click(501 + dx, 441 + dy)
+            who.screen("sell_prompt")
+            if cancel:
+                who.click(456, 396)
+                who.hover(391, 310)
+                who.screen("medal", offset=(dx, dy))
+                if self.snapshot() != before or any(
+                    e["event"].startswith("native_tls_f4_sell_529") for e in self.events()[start:]
+                ):
+                    raise AssertionError("cancel changed account or sent resale")
+        pending = self.dest.parent / "pending"
+        save(pending, {"sell": item[1]})
+        who.click(344, 395)
+        event = "native_tls_f4_sell_529_replied"
+        receipt = self.event(start, event)
+        who.screen("sell_result")
+        if (receipt["item_key"], receipt["refund_lucci"], receipt["remain_lucci"]) != (1600033, 20000, gold):
+            raise AssertionError("wrong sale receipt")
+        who.click(400, 395)
+        who.screen("sold_slot", offset=(-72, 0))
+        if self.snapshot() != expected or sum(e["event"] == event for e in self.events()[start:]) != 1:
+            raise AssertionError("sale did not settle exactly once")
+        pending.unlink()
+        who.close_bag()
+        return expected
+
+    def shop_visual(self, who):
+        who.profile()
+        who.screen("pet_target")
+        who.hover(65, 370)
+        try:
+            who.screen("pet_header", seconds=4)
+        except TimeoutError:
+            # A missing tooltip is a failure, but does not block the icon checks.
+            who.snap("missing-pet-tooltip")
+            checks = {"tooltip": False}
+        else:
+            checks = {"description": who.compare("pet_description")}
+        who.hover(315, 320)
+        who.close_profile()
+        who.shop()
+        who.browse()
+        for tab, x, count in (("boom", 86, 2), ("hat", 158, 7)):
+            who.click(x, 114)
+            who.screen(tab + "_tab")
+            who.hover(550, 121)
+            frame = who.frame()
+            who.snap(tab + "-sample", frame)
+            for i in range(1, count + 1):
+                name = f"{tab}_icon_{i}"
+                checks[name] = who.visible(name, frame)
+        who.leave_shop()
+        return self.visual_checks(checks)
+
+    def visual_checks(self, checks):
+        save(self.dest / "visual.json", checks)
+        errors = [key for key, ok in checks.items() if not ok]
+        if errors:
+            return "FAIL", "visual mismatch: " + ", ".join(errors)
+        return "PASS", "reviewed VI regions and unchanged account"
+
     def equip_boom(self, who):
         if not self.sql(
             "SELECT 1 FROM player_inventory WHERE player_id=? AND sku_id='kr-item-1602075' AND quantity=1",
@@ -1395,8 +1503,11 @@ class Batch:
                 b.leave()
                 a.profile()
                 a.close_profile()
-            elif case.recipe == "delete":
-                expected, offset_item = self.delete(a)
+            elif case.recipe in {"delete", "sell"}:
+                if case.recipe == "sell":
+                    expected = self.sell(a, before)
+                else:
+                    expected, offset_item = self.delete(a)
                 audit(self.events()[offset:])
                 logout = len(self.events())
                 a.logout()
@@ -1408,7 +1519,10 @@ class Batch:
                 a = self.client("A", reopen=True)
                 a.profile()
                 a.bag()
-                a.screen("empty_boom", offset=offset_item)
+                if case.recipe == "sell":
+                    a.screen("sold_slot", offset=(-72, 0))
+                else:
+                    a.screen("empty_boom", offset=offset_item)
                 a.close_bag()
             elif case.recipe == "gift":
                 self.gift(a)
@@ -1416,6 +1530,10 @@ class Batch:
                 expected = self.pet_swap(a, before)
             elif case.recipe == "purchase":
                 self.purchase(a)
+            elif case.recipe == "dialogs":
+                verdict = self.dialogs(a)
+            elif case.recipe == "shop-visual":
+                verdict = self.shop_visual(a)
             elif case.recipe == "boom-equip":
                 self.equip_boom(a)
             else:
@@ -1451,15 +1569,15 @@ class Batch:
                 raise AssertionError("Unlock All purchase changed wallet")
             if case.recipe == "pet-swap" and expected != after:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
-            if case.recipe == "delete" and expected != after:
+            if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"bomb-collide", "boss-timeout", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete"}
+            writes = {"bomb-collide", "boss-timeout", "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe in {"golem-sync", "boss-golem"}:
+            if unlock or case.recipe in {"dialogs", "shop-visual", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (

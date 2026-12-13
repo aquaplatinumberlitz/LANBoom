@@ -31,7 +31,7 @@ Thứ tự bên dưới tính từ lần đọc đầu của handler, sau dispat
 | `224` | `0xD68FA9` → `0xD6D370` → `0x11CE4C0` | Cùng accessor `0x52A4E0`; sau khi giao packet còn gọi `0x11CDE80` và `0xD80C20`. Không thấy thứ tự trường của callee. |
 | `225` | `0xD68FBB` → `0xD6D410` → `0x11CE6A0` | Cùng accessor, sau đó gọi `0x11CE080`. Không thấy thứ tự trường của callee. |
 | `228` | `0xD6917C` → `0xD85F80` | Handler có `CantUseLucciBox` và không có lệnh đọc packet trực tiếp trong đoạn dump; chưa chứng minh toàn case có payload rỗng. |
-| `245` | `0xD6AC9C` → `0xD7AC20` | Không có thân reader. Chuỗi `ItemLockErrWrongPassword`, `ResellItemClose/Fail/Success` gợi ý bán lại và khóa vật phẩm (`candidate`). |
+| `245` | `0xD6AC9C` → `0xD7AC20` | Kết quả bán lại, xem CP433 bên dưới. Chưa kiểm khóa vật phẩm. |
 | `313` | `0xD6AB2D` → `0xD779C0` | `u8 a, u32 b, u32 c`. Nếu `0x11E0E40(b)` trả khác 0: đọc tiếp `u32 d, u16 e, u8 f`. Consumer dùng `24 * (d == 0 ? 100000 : d)`; chưa biết đơn vị và ý nghĩa của `d`. |
 | `314` | `0xD6AB3F` → `0xD77BD0` | `u8 a, u32 b, u32 c, u32 d`; tra `0x11CFF80(a,b)`. Các nhánh đã thấy phân biệt `d == 0` hoặc `d == 100000` với giá trị khác. Dump bị cắt; chưa chốt phần đuôi hay nghĩa của `c/d`. |
 | `315` | `0xD6AB51` → `0xD77D60` | `u8 a, u8 b, u32 c, u32 d, u32 e, r48 f` trước lookup `0x11E0E40(c)`. Nếu lookup thành công, nhánh thấy được chuyển `c,d,e` cho `0x119A960` cùng các đối số nội bộ, rồi gọi `0x11AECE0(a, 27, ..., &f, 0, b)`. |
@@ -189,6 +189,26 @@ Giới hạn 1–585 là chính sách LANBoom. Không đổi cấp thật hay th
 Hai máy cùng thấy 16 đeo 1600040 như 31 thật, hết hạn lại thấy 16 và 31.
 Đối chiếu vùng 16×14 tâm (107,161), (213,161) với (337,256) trong hồ sơ.
 Chưa đo 217 độc lập với cấp cao, các mức khác hay đổi hiệu ứng giữa trận.
+
+### Bán huy hiệu và tooltip Pet (CP433)
+
+Trên S1 thường, KR 00967 VI, 1600033 chưa đeo: mở hồ sơ trước Shop chỉ
+có Trang bị và Xóa. Vào Shop, quay về, bấm phải cùng món thì có thêm
+Bán đồ ở giữa. Phù hợp điều kiện tra stock, tiền tệ và hạn ở 0x1176920;
+0xC9F000 lấy nhãn Sell. Không coi việc thiếu menu trước khi nạp Shop là
+bằng chứng client không hỗ trợ bán.
+
+Hủy không phát sinh giao dịch. Đồng ý: một 529, trả 20.000 trên giá
+40.000 Vàng, bỏ 1600033, còn 1600040 và các món khác khi vào lại. Hộp
+xác nhận có tên. Hộp kết quả hiện đúng tiền, thiếu tên sau “Đã bán”:
+0xD7AC20 tra khóa 64 bit bằng 0x11F28C0 trước khi lấy tên. Chưa xác minh
+khóa tương ứng với món trong 224. Không suy rộng cho alias, đồ thuê,
+đồ đang đeo hay mọi mức giá.
+
+Năm icon Pet001/002/003/005/010 có dòng hàng nhưng thiếu khóa
+`Pet_AbilityDesc_PetNNN` trong catalog. Thêm thông báo chưa có mô tả
+VI/EN, không suy diễn kỹ năng. Wine VI xác nhận Pet010. Không thay
+chuỗi Pet012 và Pet013 có sẵn.
 
 ### Đối chiếu trang phục với ảnh KR (CP412)
 

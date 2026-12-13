@@ -182,14 +182,18 @@ class Client:
 
         return wait(locate, self.until(5), f"{self.name}: expected {name} in bag")
 
+    def bag_menu(self, name, label):
+        dx, dy = self.bag_item(name)
+        self.click(475 + dx, 410 + dy, button=3)
+        self.hover(535 + dx, 443 + dy)
+        self.screen(label, offset=(dx, dy))
+        return dx, dy
+
     def delete_boom(self, cancel):
-        offset = self.bag_item("purchased")
-        dx, dy = offset
         action = "cancel_delete" if cancel else "delete"
         start = self.batch.mark(self.name, action)
-        self.click(475 + dx, 410 + dy, button=3)
-        self.hover(545 + dx, 441 + dy)
-        self.screen("delete_menu", offset=offset)
+        offset = self.bag_menu("purchased", "delete_menu")
+        dx, dy = offset
         self.click(501 + dx, 441 + dy)
         self.screen("delete_prompt")
         if cancel:
@@ -228,13 +232,13 @@ class Client:
     def close_profile(self):
         self.step("close_profile", "profile", (306, 521))
 
-    def offer(self, gift=False):
+    def offer(self, gift=False, *, dialog=False):
         self.browse()
         self.click(86, 114)
         self.screen("boom_row")
         self.snap("boom-icon")
         self.click(453 if gift else 224, 225)
-        self.screen("gift_item" if gift else "offer")
+        self.screen("gift_title" if dialog else "gift_item" if gift else "offer")
         self.state = advance(self.state, "offer")
 
     def pet_food_offer(self):
@@ -268,12 +272,15 @@ class Client:
         self.state = advance(self.state, "buy")
         return receipt
 
-    def gift(self, nick, password):
-        self.screen("gift_item")
+    def open_gift_form(self):
         self.click(386, 461)
         self.screen("gift_prompt")
         self.click(340, 395)
         self.screen("gift_form")
+
+    def gift(self, nick, password):
+        self.screen("gift_item")
+        self.open_gift_form()
         for x, y, value in ((410, 255, nick), (415, 297, "QA"), (465, 354, password)):
             if not value.isascii() or not value.isalnum():
                 raise ValueError("invalid gift field")

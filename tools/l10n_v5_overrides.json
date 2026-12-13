@@ -4322,6 +4322,8 @@
     "stock:9511": "Phông nhóm tim hồn..",
     "ItemRemainsOver365days": "365+ ngày",
     "Sell": "Bán đồ",
+    "SureToSellThis": "Bán %s?\nNhận lại %d Vàng.",
+    "ResellItemSuccess": "Đã bán %s\nNhận: %d Vàng.\nSố dư: %d Vàng.",
     "ShopNexonPassCheckDlgMsg": "Nhập mật khẩu tài khoản Nexon/email.",
     "ShopNexonPassCheckDlgNexonId": "tài khoản Nexon/email",
     "ItemGiftTo": "Người nhận",
@@ -10136,6 +10138,26 @@
     "Pet_DontHaveUpdateAbility": {
       "vi": "Thú cưng này không có kỹ năng nâng cấp.",
       "en": "This pet has no upgradeable ability."
+    },
+    "Pet_AbilityDesc_Pet001": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet002": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet003": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet005": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet010": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
     },
     "Pet_InventoryToolTip_AbltNeedle": {
       "vi": "Kỹ năng Kim Châm giải cứu",
