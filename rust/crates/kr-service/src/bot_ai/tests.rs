@@ -549,6 +549,54 @@ fn layer2_and_layer3_priority_ordering_rescue_over_pop_over_item_farming() {
 }
 
 #[test]
+fn bot_crosses_open_ground_to_engage_a_distant_opponent() {
+    for (team, gap, expected_attack) in [(3, 15, true), (3, 2, true), (3, 0, false), (0, 15, false)]
+    {
+        let mut world = BrainWorld::new(15, 13);
+        // A partial wall requires moving away from the opponent first.
+        for col in gap..15 {
+            world.set_cell(6, col, CellKind::Solid);
+        }
+        let (x, y) = tile_center_pixels(0, 14);
+        world.peers.insert(
+            1,
+            PeerStatus {
+                slot: 1,
+                team,
+                pixel_x: x,
+                pixel_y: y,
+                row: 0,
+                col: 14,
+                prev_tile: None,
+                life: PeerLifeState::Alive,
+                last_seen_ms: 0,
+            },
+        );
+        let mut bot = BotBrain::new(4, 0, BotDifficulty::Hard, 12, 7, world, 42);
+        let mut attacked = false;
+        for tick in (0..15000).step_by(40) {
+            if bot
+                .poll_actions(tick)
+                .iter()
+                .any(|a| matches!(a, BotAction::PlaceBomb118 { .. }))
+            {
+                attacked = true;
+                break;
+            }
+            bot.step_udp_movement(tick, 1, 1);
+        }
+        assert_eq!(
+            attacked, expected_attack,
+            "stopped at {},{}",
+            bot.row, bot.col
+        );
+        if !expected_attack {
+            assert_eq!((bot.row, bot.col), (12, 7));
+        }
+    }
+}
+
+#[test]
 fn layer4_difficulty_profiles_enforce_cadence_bomb_caps_and_corridor_prediction() {
     assert_eq!(BotDifficulty::Easy.profile().decision_tick_ms, 360);
     assert_eq!(BotDifficulty::Normal.profile().decision_tick_ms, 230);

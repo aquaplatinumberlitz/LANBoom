@@ -1363,6 +1363,25 @@ impl BotBrain {
             }
         }
 
+        // On open ground the travel penalty can outweigh every distant attack tile.
+        // Pursue instead of standing still only when there is nothing here to farm.
+        if best_goal.is_none_or(|(_, _, step)| step.is_none())
+            && self.adjacent_soft_boxes(self.row, self.col) == 0
+            && let Some(&(distance, Some(step))) = living_enemies
+                .iter()
+                .filter_map(|p| {
+                    let path = reachable.get(&(p.row, p.col))?;
+                    danger[self.world.idx(p.row, p.col)]
+                        .is_none()
+                        .then_some(path)
+                })
+                .min_by_key(|(distance, _)| *distance)
+            && distance > 1
+        {
+            self.set_move_target(step);
+            return actions;
+        }
+
         if let Some((_, goal_tile, step)) = best_goal {
             if goal_tile == (self.row, self.col) {
                 if self.can_place_more_bombs(&profile)
