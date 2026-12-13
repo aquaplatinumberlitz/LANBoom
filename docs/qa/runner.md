@@ -37,6 +37,20 @@ python3 tools/run_qa.py T3 --run candidate-plan --plan
 
 ## Dữ liệu thử cục bộ
 
+Trong `catalog.json`, `relay_queue_messages` là sức chứa theo mẫu cấu hình
+của archive, không phải số gói đã giao. Các ca Hợp sức kiểm map cần dùng
+trước khi mở Wine, kể cả MonGolem01 sau MonWarsBBR. Thiếu map là BLOCKED
+cho đúng ca phụ thuộc, không suy lỗi gameplay từ một gói rút gọn.
+
+T2 `--case GE-BUG-012` dùng `bomb562.json` trên S1 thường (như monster456,
+túi thử chỉ có một món 4100342 và một món 5310033 không hết hạn, không
+trang bị sẵn). Cần NumPy, codec i16 dùng khi đóng gói và CharTE gốc ở
+`--kr`. Mỗi mẫu: gắn → đặt tại vị trí xuất phát MonGolem01 → về sảnh →
+Nhân vật → Bom nước → tháo. Kiểm DB sau từng lần và đối chiếu icon KR.
+Trong trận, so cả hai mẫu trong cùng vùng ảnh: điểm mẫu đúng >0,25 và
+mẫu kia <0,10, vì ảnh động bị che một phần. Xem `icons.json` và ảnh
+`placed` nếu không phân biệt được. Không tính là mua được hàng ẩn.
+
 Linux, Python 3.12+, Pillow có XCB, Xvfb, xdotool, iproute2, user/network namespaces,
 Cargo theo pin repo. Một worker, loopback riêng, một DB sao lưu bằng SQLite, hai
 prefix và màn hình khi cần. Không trỏ đến DB vận hành. `QA_FIXTURE` là JSON riêng

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from qa.cases import RUST, Case, registry
-from qa.catalog import digest, inspect
+from qa.catalog import digest, inspect, require_maps
 from qa.model import matrix, monkey, pairs
 from qa.report import Report, save
 
@@ -145,6 +145,9 @@ def main():
         **{k: Path(fixture[k]) for k in ("player", "db", "refs") if k in fixture},
     }
     pins.update({f"kr{i}": args.kr / f"fxstock{i}.ini" for i in range(4)})
+    if fixture and any(case.recipe == "boom-art" for case in cases):
+        fixture["kr"] = args.kr
+        pins.update({name: args.kr / name for name in ("CharTE.idx", "CharTE.idd")})
     if fixture.get("refs"):
         pins.update(
             {"image:" + key: Path(ref[0]) for key, ref in json.loads(pins["refs"].read_bytes()).items()}
@@ -241,6 +244,7 @@ def main():
                         raise FileNotFoundError("need --fixture and --server")
                     if report.data["cases"]["CATALOG"]["status"] == "FAIL":
                         raise FileNotFoundError("package failed preflight")
+                    require_maps(case.recipe, catalog)
                     if (dest.parent / "pending").exists():
                         raise FileNotFoundError("reconcile pending transaction before retry")
                     from qa.wine import Batch

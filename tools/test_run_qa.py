@@ -26,6 +26,20 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_coop_requires_packaged_stages_before_wine(self):
+        from qa.catalog import require_maps
+
+        partial = {"maps": {"MonWarsBBR": {}, "Fm_MonSeal01": {}}}
+        require_maps("boss-timeout", partial)
+        require_maps("purchase", partial)
+        for recipe in ("roster-MonSeal01", "seal-hit", "seal-defeat"):
+            with self.assertRaisesRegex(FileNotFoundError, "MonSeal01"):
+                require_maps(recipe, partial)
+        with self.assertRaisesRegex(FileNotFoundError, "MonGolem01"):
+            require_maps("boss-win", partial)
+        partial["maps"]["MonGolem01"] = {}
+        require_maps("boss-win", partial)
+
     def test_separate_traps_distinguish_misses_survival_and_missing_peer(self):
         def request(op, subtype=None):
             return {"event": "native_tls_room_request", "opcode": op, "subtype": subtype}
