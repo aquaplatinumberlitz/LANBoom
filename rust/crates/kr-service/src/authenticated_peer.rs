@@ -386,7 +386,15 @@ impl Hub {
                     self.received.fetch_add(1,Ordering::Relaxed);
                     let mut state=self.lock()?;
                     if state.peers.get(&owner).is_none_or(|p|p.id!=id){break Err(io::Error::other("stale authenticated peer owner"));}
-                    if state.router.ingest(owner,packet,Instant::now()).is_ok(){self.accepted.fetch_add(1,Ordering::Relaxed);}else{self.dropped.fetch_add(1,Ordering::Relaxed);}
+                    if state.router.ingest(owner,packet,Instant::now()).is_ok() {
+                        self.accepted.fetch_add(1,Ordering::Relaxed);
+                        // A hint only. The room still checks every lease before forwarding.
+                        if let Some(RelayAuthority::InGame(local)) = &registration.local {
+                            local.relay_wake.notify_one();
+                        }
+                    } else {
+                        self.dropped.fetch_add(1,Ordering::Relaxed);
+                    }
                 }
             }
         }}.await;

@@ -1022,6 +1022,11 @@ async fn stream(
                                     native_failure(e, "native_frame_read", None, None))?,
                             }
                         }
+                        _ = room.relay_ready(), if lane.in_lobby() && room.in_room() => {
+                            let mut owner = resources.owner.lock().await;
+                            let driver = owner.as_mut().ok_or_else(|| io::Error::other("native owner absent"))?;
+                            room.relay_only(driver).await.map_err(|error| room_poll_stream(error, id))?;
+                        }
                         _ = clock.tick(), if lane.in_lobby() => {
                             let mut owner = resources.owner.lock().await;
                             let driver = owner.as_mut().ok_or_else(|| io::Error::other("native owner absent"))?;
