@@ -27,16 +27,20 @@ pub fn rank175(teams: &[u8], winner: u8) -> io::Result<Vec<u8>> {
 /// Slot-indexed rank rows for an explicit current roster. Service decides the
 /// outcome. Sparse/variable native acceptance is independent of serialization.
 pub fn rank175_players(players: &[(u8, u8)], winner: u8) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, Some(winner), false)
+    player_rank_rows(players, Some(winner), false, false)
 }
 /// CP083 measured rank2 for each eliminated player, without a new tie enum.
 /// The general roster service policy and native acceptance are separate.
 pub fn rank175_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, None, false)
+    player_rank_rows(players, None, false, false)
+}
+/// PvP stalemate: both teams remain alive when the clock expires.
+pub fn rank175_draw_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
+    player_rank_rows(players, None, false, true)
 }
 /// Opt-in co-op single-team all-dead rank175 (every participant receives rank 2).
 pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, None, true)
+    player_rank_rows(players, None, true, false)
 }
 /// Opt-in co-op single-team victory rank175 (every participant receives rank 1).
 pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
@@ -49,12 +53,13 @@ pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>>
     if players.iter().any(|&(_, team)| team != first_team) {
         return Err(io::Error::other("co-op victory rank requires one team"));
     }
-    player_rank_rows(players, Some(first_team), true)
+    player_rank_rows(players, Some(first_team), true, false)
 }
 fn player_rank_rows(
     players: &[(u8, u8)],
     winner: Option<u8>,
     allow_single_team: bool,
+    draw: bool,
 ) -> io::Result<Vec<u8>> {
     if !(2..=8).contains(&players.len()) || winner.is_some_and(|team| team > 31) {
         return Err(io::Error::other("invalid player rank roster"));
@@ -79,7 +84,13 @@ fn player_rank_rows(
         if let Some(team) = slots.get(&slot) {
             let mut row = vec![0; 131];
             row[0] = 1;
-            row[5] = if Some(*team) == winner { 1 } else { 2 };
+            row[5] = if draw {
+                3
+            } else if Some(*team) == winner {
+                1
+            } else {
+                2
+            };
             inner.extend(row);
         } else {
             inner.push(0);
@@ -1563,6 +1574,15 @@ mod tests {
             stream[row + 80..row + 84].fill(0);
         }
         assert_eq!(stream, crate::kr00967::decode_bytes(&base[4..]).unwrap());
+    }
+
+    #[test]
+    fn timed_draw_uses_draw_rank_without_changing_all_dead_rank() {
+        let roster = [(0, 0), (1, 1)];
+        let draw = rank175_draw_players(&roster).unwrap();
+        let all_dead = rank175_all_dead_players(&roster).unwrap();
+        assert_eq!(draw.len(), all_dead.len());
+        assert_ne!(draw, all_dead);
     }
 
     #[test]
