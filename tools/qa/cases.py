@@ -13,6 +13,12 @@ class Case:
     recipe: str = ""
 
 
+AI_OPENINGS = {
+    "ai-desert": "Fm_AIBtlDesert05",
+    "ai-patrit": "Fm_AIBtlPatrit14",
+    "ai-tomb": "Fm_AIBtlTomb22",
+}
+
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
 
 DEFEAT_MAPS = {
@@ -96,6 +102,9 @@ GE-BUG-007|P0|C|create map ready play result return_room leave|Compare visible, 
 GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script
 AI-DUO|P0|C|create start result return_room leave|Forest24 two humans against two bots; both idle losses and both rewards; final 30 gold and 07.5% digits|ai-duo
 AI-REPEAT|P0|C|create solo_start result return_room solo_start result return_room leave|AI opponent defeats idle player twice on Forest24; check both settlements and +30 each round; final 30 gold and 07.5% digits|ai-repeat
+AI-DESERT|P1|C|create map solo_start quit_match|Desert05: two bot bombs received by both peers with idle human; exit without reward|ai-desert
+AI-PATRIT|P1|C|create map solo_start quit_match|Patrit14: two bot bombs received by both peers with idle human; exit without reward|ai-patrit
+AI-TOMB|P1|C|create map solo_start quit_match|Tomb22: two bot bombs received by both peers with idle human; exit without reward|ai-tomb
 AI-ROOM|P1|C|create leave|Hợp Sức: opposing slot row and Forest24 preview, not Golem; room only|ai-room
 GE-BUG-009|P1|C|create map ready play result return_room leave|AI Battle and Monster opponents use their own rules
 GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255
@@ -182,6 +191,8 @@ RUST = {
     "RC2-GUEST": "full_game_login_denial_keeps_stream_open",
     "PEN-ROSTER": "monster_active_roster_and_required_objects",
     "GOLEM-SYNC": "monster_bursts_share_the_budget_and_do_not_retry_a_blocked_peer",
+    "AI-DESERT": "bot_farms_from_a_safe_end",
+    "AI-PATRIT": "ai_spawns_avoid_trapped_corridors",
     "GOLEM-MISS": "golem_objective_counts_each_required_enemy_once",
     "GE-BUG-008": "coop_boss_kill_130_emits_remove205",
     "PVE-BOSS": "boss_phase_and_bomb_thresholds_are_deterministic",

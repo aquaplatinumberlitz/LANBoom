@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import DEFEAT_MAPS, WAVE_HITS
+from .cases import AI_OPENINGS, DEFEAT_MAPS, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -351,6 +351,33 @@ class Batch:
 
     def close(self):
         self.stack.close()
+
+    def ai_opening(self, host, name):
+        created = host.create(coop=True)
+        self.event(created, "native_tls_room_ready_written", 110, 18)
+        host.screen("ai_ready")
+        host.map(name)
+        host.screen("ai_ready", 15)
+        start = self.mark(host.name, "idle-" + name)
+        host.start_match()
+        host.snap("opening")
+
+        def planted():
+            # No human input until after this window. A late human bomb must
+            # never satisfy a stalled bot's request count.
+            rows = self.events()[start:]
+            count, peers, cancelled = placements(rows)
+            streams = {e["stream_id"] for e in rows
+                       if e["event"] == "native_tls_room_s2c" and e["opcode"] == 196}
+            if cancelled:
+                raise AssertionError(f"{name}: cancelled AI placement")
+            if count >= 2 and len(streams) == 2 and peers == dict.fromkeys(streams, count):
+                return {"map": name, "requests": count, "deliveries": dict(peers)}
+
+        proof = wait(planted, host.until(12), name + ": two AI bombs on both streams")
+        save(self.dest / "opening.json", proof)
+        host.snap("planted")
+        host.quit_match()
 
     def ai_battle(self, host, guest, created):
         # Neither human presses movement or bomb keys.
@@ -2090,6 +2117,11 @@ class Batch:
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
+            # Older fixtures predate the native Monster tab. Avoid booting
+            # both clients for each case when its mandatory preview is absent.
+            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout"}
+                    and "preview_MonWarsBBR" not in self.refs):
+                raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
             dual = {"ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
@@ -2197,6 +2229,8 @@ class Batch:
                                "Tutorial01", "HiddenCatchTest00"):
                     a.map(target)
                 a.leave()
+            elif case.recipe in AI_OPENINGS:
+                self.ai_opening(a, AI_OPENINGS[case.recipe])
             elif case.recipe in {"ai-room", "ai-repeat", "ai-duo"}:
                 created = a.create(coop=True)
                 a.screen("room")

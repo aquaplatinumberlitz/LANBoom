@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import DEFEAT_MAPS, WAVE_HITS, registry
+from .cases import AI_OPENINGS, DEFEAT_MAPS, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -183,15 +183,16 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in {"ai-repeat", "ai-duo"}:
+            if recipe in {"ai-repeat", "ai-duo", *AI_OPENINGS}:
                 entry = table["modes"].setdefault("AI Battle: " + recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 if row["status"] == "PASS":
                     entry["display"] = "PASS"
-                if "Fm_AIBtlForest24" in table["maps"]:
-                    table["maps"]["Fm_AIBtlForest24"][recipe] = entry.copy()
+                name = AI_OPENINGS.get(recipe, "Fm_AIBtlForest24")
+                if name in table["maps"]:
+                    table["maps"][name][recipe] = entry.copy()
                 continue
             if recipe == "ai-room":
                 entry = table["modes"].setdefault("AI room", cell())
