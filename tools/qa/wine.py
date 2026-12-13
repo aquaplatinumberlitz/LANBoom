@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import DEFEAT_MAPS
+from .cases import DEFEAT_MAPS, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -620,7 +620,7 @@ class Batch:
             if not (110 <= first <= 120 and abs(first - last - 107) <= 2 and abs(first - elapsed) <= 3):
                 raise AssertionError("co-op clock and rank disagree")
 
-    def coop_result(self, host, guest, start, high, before, reason, *, victory=False, check_loss_rows=False):
+    def coop_result(self, host, guest, start, high, before, reason, *, victory=False, check_loss_rows=False, prior_removals=0):
         from .role_clock import loss_rows
 
         labels = coop_award_labels(before, self.cfg["players"], victory, check_loss_rows)
@@ -664,7 +664,7 @@ class Batch:
         save(self.dest / "settlement.json", {"match": info, "players": players, "ledger": rewards, "streams": streams})
         guest.leave()
         host.leave()
-        expected = [205] * (18 if victory else 0) + [175, 180]
+        expected = [205] * (18 if victory else prior_removals) + [175, 180]
         if list(streams.values()) != [expected] * 2:
             raise AssertionError("wrong removal, rank or room return sequence on either seat")
         outcome, amount = ("win", 100) if victory else ("loss", 30)
@@ -903,18 +903,39 @@ class Batch:
             return "BLOCKED", "need three separate hits without a trap"
         return "PASS", f"{result['lethal']} third hits; matched 205 counts only, no win or visual count"
 
-    def pen_hit(self, host, guest):
+    def wave_hit(self, host, guest, recipe, before):
         from collections import Counter
         from concurrent.futures import ThreadPoolExecutor
 
-        self.coop_start(host, guest, "MonPen01")
-        start = self.mark(host.name, "pen-attack")
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        name, count = WAVE_HITS[recipe]
+        self.coop_start(host, guest, name)
+        start = self.mark(host.name, recipe)
         presses = 0
 
         def dead(rows):
             return any(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows)
 
         def strike(who, forward, retreat, index):
+            if name == "MonTurtle01":
+                back = .24 if who is host else .30
+                if index == 1:
+                    who.hold(forward, back)
+                depth = (.66 if who is host else .86) if index else .32
+                who.hold("Right", depth)
+                who.hold("space", .12)
+                who.hold("Left", depth + .28)
+                if not index:
+                    who.hold(retreat, back)
+                return
+            if name == "MonSeal01":
+                depth = (.48 if who is host else .58) if index else .62
+                who.hold("Down", .32 if who is host else .37)
+                who.hold("Right" if who is host else "Left", depth)
+                who.hold("space", .13)
+                who.hold("Left" if who is host else "Right", depth + .21)
+                who.hold("Up", .53)
+                return
             # Open x6 on both sides, then alternate the centre bomb.
             # Retreat against the ice on the outer row: the stop is x5
             # there, one tile right and one further from the centre.
@@ -935,7 +956,7 @@ class Batch:
         for i in range(5):
             for who in (host, guest):
                 if not who.compare("match"):
-                    raise FileNotFoundError("lost Pen HUD")
+                    raise FileNotFoundError("lost wave HUD")
             rows = self.events()[start:]
             if dead(rows):
                 break
@@ -948,7 +969,8 @@ class Batch:
                     task.result()
             for who in (host, guest):
                 who.snap(f"plant{i}")
-            time.sleep(2.45)
+            wait_after = {"MonTurtle01": (3.1, 2.25), "MonSeal01": (3.25, 1.48)}
+            time.sleep(wait_after.get(name, (2.45, 2.45))[int(i > 0)])
             for who in (host, guest):
                 who.snap(f"clear{i}")
             rows = self.events()[start:]
@@ -960,20 +982,24 @@ class Batch:
         removed = Counter(e["stream_id"] for e in rows
                           if e["event"] == "native_tls_room_s2c" and e["opcode"] == 205)
         died = dead(rows)
-        save(self.dest / "pen.json", {"hits": hits, "presses": presses, "placed": placed, "peers": peers,
+        save(self.dest / (recipe.removesuffix("-hit") + ".json"), {"hits": hits, "presses": presses, "placed": placed, "peers": peers,
                                      "removed": removed, "death": died})
+        if cancelled or not placed or len(peers) != 2 or set(peers.values()) != {placed}:
+            raise AssertionError(f"{name} placements did not reach both seats")
+        ids = {e["object"] for e in hits}
+        if (not ids <= set(range(count)) or len(ids) != len(hits)
+                or any((e["stage"], e["a"], e["b"]) != (0, 1, 0) for e in hits)
+                or removed != {peer: len(ids) for peer in peers if ids}):
+            raise AssertionError(f"wrong {name} removal on either seat")
+        if sum(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows) == 2:
+            self.event(start, "native_tls_room_s2c", 175, 24)
+            self.coop_result(host, guest, start, high, before, "all_dead", prior_removals=len(ids))
+            raise FileNotFoundError("loss settled before a surviving hit; rerun")
         guest.quit_match()
         host.quit_match()
-        if cancelled or not placed or len(peers) != 2 or set(peers.values()) != {placed}:
-            raise AssertionError("Pen placements did not reach both seats")
-        ids = {e["object"] for e in hits}
-        if (not ids <= set(range(10)) or len(ids) != len(hits)
-                or any((e["a"], e["b"]) != (1, 0) for e in hits)
-                or removed != {peer: len(ids) for peer in peers if ids}):
-            raise AssertionError("wrong Pen removal on either seat")
         if not hits or died:
-            return "BLOCKED", "need a Pen hit without player death"
-        return "PASS", f"{len(ids)} Pen removals on both streams; no visual count or win claim"
+            return "BLOCKED", f"need a {name} hit without player death"
+        return "PASS", f"{len(ids)} {name} removals on both streams; no visual count or win claim"
 
     def coop_roster(self, host, guest, name):
         from collections import Counter
@@ -2009,7 +2035,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"ready-early", "pen-hit", "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2061,8 +2087,8 @@ class Batch:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
             elif case.recipe == "snow-hit":
                 verdict = self.snow_hit(a, b)
-            elif case.recipe == "pen-hit":
-                verdict = self.pen_hit(a, b)
+            elif case.recipe in WAVE_HITS:
+                verdict = self.wave_hit(a, b, case.recipe, before)
             elif case.recipe.startswith("roster-"):
                 verdict = self.coop_roster(a, b, case.recipe.split("-", 1)[1])
             elif case.recipe == "bomb-hold":
@@ -2214,7 +2240,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe.startswith("roster-") or case.recipe in {"bomb-hold", "golem-hold", "pen-hit", "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if unlock or case.recipe.startswith("roster-") or case.recipe in {"bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
