@@ -235,6 +235,12 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   trong `tools/qa/golem.py`. Mỗi ô cần có ít nhất một ảnh dưới 200 pixel
   tím. Nếu cả bốn luôn có từ 600 pixel trên một máy thì FAIL; ở giữa
   là BLOCKED. Không suy ra đồng bộ hay nhận dạng từng quái từ ô trống.
+* SNOW-HIT: chủ phòng đặt tối đa 20 lần ở cột giữa MonSnowBear07,
+  lùi né, đối chiếu 118/159, đếm 129 theo ID và lần đặt. Cần ba lần
+  riêng biệt trúng cùng quái, không mắc bẫy, không kết thúc sớm, số 205
+  mỗi luồng bằng số quái nhận đủ ba đòn. Ghi `strikes.json`, ảnh hai bên,
+  thoát về sảnh và so DB. Không xác nhận ID trong 205, số quái trên ảnh,
+  đợt sau hoặc chiến thắng. Thiếu ba đòn riêng biệt là BLOCKED.
 * PEN-HIT dùng cùng fixture, hai người phối hợp tối đa năm lượt
   đặt và rút ở hai phía lối giữa. Phá băng cùng cột, sau đó luân phiên
   vào giữa. Lùi sát băng trên hàng ngoài nên lần tiếp theo đi ngang

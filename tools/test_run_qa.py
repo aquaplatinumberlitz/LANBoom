@@ -19,6 +19,7 @@ from qa.model import (
     pairs,
     pairwise,
     setup_window,
+    snow_strikes,
     walk,
 )
 from qa.report import Report
@@ -39,6 +40,25 @@ class RunnerTests(unittest.TestCase):
             check_separate_traps((pair + [request(127, 21)]) * 2)
         with self.assertRaisesRegex(AssertionError, "shared placement"):
             check_separate_traps(shared + shared[:-1] + [request(127, 17), request(127, 19)] * 2)
+
+    def test_snow_hits_must_be_separate_and_broadcast_after_three_on_one_id(self):
+        def both(op):
+            return [{"event": "native_tls_room_s2c", "opcode": op, "stream_id": n} for n in (4, 8)]
+
+        plant = [{"event": "native_tls_room_request", "opcode": 118}, *both(159)]
+        hit = {"event": "native_tls_coop_hit", "object": 9, "a": 1, "b": 0}
+        strike = [*plant, hit]
+        spread = strike * 2 + plant + [dict(hit, object=8)]
+        self.assertEqual(snow_strikes(spread)["lethal"], 0)
+        with self.assertRaisesRegex(AssertionError, "early"):
+            snow_strikes(spread + both(205))
+        with self.assertRaisesRegex(AssertionError, "missing"):
+            snow_strikes(strike * 3 + both(205)[:1])
+        removed = strike * 3 + both(205)
+        self.assertTrue(snow_strikes(removed + plant)["followup"])
+        self.assertTrue(snow_strikes(plant + [hit] * 3 + both(205))["blocked"])
+        with self.assertRaisesRegex(AssertionError, "duplicate"):
+            snow_strikes(removed + strike + both(205))
 
     def test_plan(self):
         cases = registry()

@@ -36,6 +36,7 @@ from .model import (
     monkey,
     placements,
     setup_window,
+    snow_strikes,
     walk,
 )
 from .report import save
@@ -851,6 +852,42 @@ class Batch:
         self.coop_elimination(host, guest, start, high, before, start, check_loss_rows=True)
         if not any(all(min(seat) >= 100 for seat in pair_counts) for pair_counts in outlines):
             raise FileNotFoundError("review both HELP! markers on each seat; incomplete visual evidence")
+
+    def snow_hit(self, host, guest):
+        self.coop_start(host, guest, "MonSnowBear07")
+        start = self.mark(host.name, "ice-column")
+        guest.hold("Right", 1.85)
+        host.hold("Left", 1.85)
+        for i in range(20):
+            for who in (host, guest):
+                who.screen("match")
+            self.mark(host.name, f"strike{i}")
+            # Open the ice first. From the third plant, step just into
+            # the middle column, then shelter left before the blast.
+            host.hold("Right", 0.397)
+            if i:
+                host.hold("Up", 0.59 if i == 1 else 0.34)
+            host.snap(f"aim{i}")
+            host.hold("space", 0.12)
+            if i:
+                host.hold("Down", 0.84 if i == 1 else 0.58)
+            host.hold("Left", 0.72 if i < 2 else 0.53)
+            for who in (host, guest):
+                who.snap(f"plant{i}")
+            time.sleep(2.65 if i < 2 else 1.68)
+            for who in (host, guest):
+                who.snap(f"clear{i}")
+            result = snow_strikes(self.events()[start:])
+            save(self.dest / "strikes.json", result)
+            if result["blocked"] or result["followup"]:
+                break
+        for who in (host, guest):
+            who.screen("match")
+        guest.quit_match()
+        host.quit_match()
+        if result["blocked"] or not result["lethal"]:
+            return "BLOCKED", "need three separate hits without a trap"
+        return "PASS", f"{result['lethal']} third hits; matched 205 counts only, no win or visual count"
 
     def pen_hit(self, host, guest):
         from collections import Counter
@@ -1923,7 +1960,7 @@ class Batch:
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
             a = self.client("A")
-            dual = {"ready-early", "pen-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"ready-early", "pen-hit", "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -1973,6 +2010,8 @@ class Batch:
                 a.close_bag()
                 if not matched:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
+            elif case.recipe == "snow-hit":
+                verdict = self.snow_hit(a, b)
             elif case.recipe == "pen-hit":
                 verdict = self.pen_hit(a, b)
             elif case.recipe.startswith("roster-"):
@@ -2124,7 +2163,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe.startswith("roster-") or case.recipe in {"bomb-hold", "golem-hold", "pen-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if unlock or case.recipe.startswith("roster-") or case.recipe in {"bomb-hold", "golem-hold", "pen-hit", "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
