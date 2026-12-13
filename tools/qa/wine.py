@@ -744,6 +744,10 @@ class Batch:
         missing = {key for keys in labels.values() for key in keys if key not in self.refs}
         pair = (host, guest)
         rank = time.monotonic()
+        # Reading a buffered 175 is not a timestamp: the runner may have
+        # stalled during trap capture while the clients already returned.
+        returned = sorted({e["stream_id"] for e in self.events()[start:]
+                           if e["event"] == "native_tls_room_s2c" and e.get("opcode") == 180})
         # PvE may use a different panel from PvP. Retain both views even
         # when the reference is absent or the animation expires.
         seen = set()
@@ -795,10 +799,11 @@ class Batch:
             raise AssertionError("expected two matching PvE outcomes and payments")
         if any(before[k] != after[k] for k in ("inventory", "equipped", "cash")):
             raise AssertionError("PvE settlement changed gear or cash")
-        save(self.dest / "award-check.json", {"labels": labels, "seen": sorted(seen), "missing": sorted(missing)})
+        save(self.dest / "award-check.json", {"labels": labels, "seen": sorted(seen), "missing": sorted(missing),
+                                              "return_before_sample": returned})
         if missing:
             raise FileNotFoundError(f"need verified PvE {outcome} references: {sorted(missing)}")
-        if len(seen) != 2 and any(t > n + 1 for _, n, t, _ in captured):
+        if len(seen) != 2 and (returned or any(t > n + 1 for _, n, t, _ in captured)):
             raise FileNotFoundError("late sampling missed PvE result; inspect panel-times.json")
         if len(seen) != 2:
             raise AssertionError(f"missing PvE {outcome} result text or incorrect award on either screen")
@@ -924,6 +929,16 @@ class Batch:
         self.coop_result(host, guest, start, high, before, "all_dead", check_loss_rows=check_loss_rows)
 
     def coop_defeat(self, host, guest, before, name):
+        # Never write trap PNGs during the short window before the results.
+        # Keep up to eight frames and preserve them even on an exception.
+        samples = []
+        try:
+            self._play_defeat(host, guest, before, name, samples)
+        finally:
+            for who, label, frame in samples:
+                who.snap(label, frame)
+
+    def _play_defeat(self, host, guest, before, name, samples):
         from .role_clock import help_outlines
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -945,12 +960,12 @@ class Batch:
                 who.hold("space", .16)
             time.sleep(1)
             for who in pair:
-                who.snap(f"separate{index}")
+                samples.append((who, f"separate{index}", who.frame()))
             time.sleep(3)
             frames = [who.frame() for who in pair]
             outlines.append([help_outlines(frame, name) for frame in frames])
             for who, frame in zip(pair, frames, strict=True):
-                who.snap(f"trap{index}", frame)
+                samples.append((who, f"trap{index}", frame))
             # Both 17 reports may precede the actual deaths by several
             # seconds. Do not replant while trapped or miss the result panel.
             def ended():
