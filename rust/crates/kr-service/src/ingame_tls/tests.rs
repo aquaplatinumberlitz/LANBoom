@@ -3274,6 +3274,18 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             },
         );
     }
+    for (key, id, kind) in [(12346, 16, 5), (12347, 99, 6), (12348, 12, 4)] {
+        cat.item_ids_by_key.insert(key, id);
+        cat.sys_items_by_id.insert(
+            id,
+            SysItemCatalogRecord {
+                item_id: id,
+                item_type: kind,
+                icon: vec![],
+                ..cat.sys_items_by_id[&42].clone()
+            },
+        );
+    }
     cat.item_ids_by_key.insert(12345, 76_000);
 
     runtime().block_on(async {
@@ -3343,6 +3355,37 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
                 assert_eq!((group.items[0].a, group.items[0].c), (76_000, 1));
             }
         }
+        // Same close as a character switch: one owned equip, one temporary
+        // removal, one unowned item. Never grant the latter under Unlock All.
+        let pid = player.player_id;
+        for (key, token) in [(12346, "badge"), (12347, "level")] {
+            service
+                .purchase_native_lucci_item(pid, key, 0, token)
+                .await
+                .unwrap();
+        }
+        service
+            .equip_native_item(pid, "kr-item-12346", "kr-slot-t5-217")
+            .await
+            .unwrap();
+        let changes = fields(&[
+            (3, Width::U8),
+            (0, Width::U8),
+            (3, Width::U16),
+            (218, Width::U16),
+            (99, Width::U32),
+            (255, Width::U16),
+            (16, Width::U32),
+            (216, Width::U16),
+            (12, Width::U32),
+        ]);
+        persist_f4_changes(pid, res, &changes, true).await;
+        let gear = service.equipped_list(pid).await.unwrap();
+        assert_eq!(gear.len(), 2);
+        for sku in ["kr-item-12346", "kr-item-12347"] {
+            assert!(gear.iter().any(|e| e.sku_id == sku));
+        }
+        assert_eq!(service.inventory_list(pid).await.unwrap().len(), 3);
         worker.shutdown().await.unwrap();
     });
 }

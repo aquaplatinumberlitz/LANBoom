@@ -48,6 +48,15 @@ nhân vật còn thiếu trong ô avatar (144, riêng 8–11 tại 152–155), k
 đặt ở ô 255. Chặn việc 512/770 ghi ngược quyền tạm thành mua miễn phí.
 Trên Wine VI, khi đổi nhân vật từ Trang cá nhân, chuỗi 771 → [770] → 79
 → 114 → 512 (mode 3) có thể tạm tháo toàn bộ đồ. Mở lại thấy 512 mode 9
-đảo ngược. Bỏ qua lưu thay đổi tạm của đúng chuỗi này; thao tác tháo ô
-218 thật không có 79 ở giữa. Không suy ra quy tắc cho các mode khác,
-việc đổi nhân vật cùng lúc tháo đồ hay cơ chế lưu khi thoát game.
+đảo ngược. Thao tác tháo ô 218 thông thường không có 79 ở giữa.
+
+**CP434, gắn đồ trong cùng lần đổi nhân vật.** Gắn +15 từ túi sau khi chọn
+nhân vật 8: gói mode 3 chứa (218,99) cùng bốn lần tháo tạm và các ô
+quyền. CP432 bỏ cả gói nên lần mở sau mất +15. Chỉ lưu các ô trang bị
+mỹ phẩm có mặt trong danh mục, còn sở hữu và đang gắn; bỏ qua tháo tạm,
+không cấp món mới. Lần mở tiếp, 224 đã hiện đúng nhưng mode 9 còn gửi
+(255,99). Không lưu gói đảo nếu đó là 512 kế tiếp sau chuỗi trên trong
+sảnh. Vẫn chuyển gói cho xử lý gameplay. Sau khi mở lại, tháo thật 218
+vẫn lưu, 217 còn nguyên. Thứ tự ngược (tháo trước, đổi sau) trên bản
+chẩn đoán vẫn gắn lại 218, cần phân biệt với tháo tạm. Chưa xác minh lưu
+lựa chọn nhân vật sang phòng hoặc mọi loại trang bị.

@@ -74,6 +74,11 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
   Tooltip Pet010 so với ảnh đã đọc từ `qa1123-new75`; thiếu tooltip vẫn
   kiểm hình Shop. Ảnh cũ theo RC dùng `icons76-rc3.json`, `icons76-rc4.json`
   cho điểm nhận diện tab; không thay các vùng chuẩn chấm icon.
+- Unlock All, `off81.json`: PROFILE-SWITCH, dùng bản sao dữ liệu của
+  `now-picker56-63-77.json` nhưng 1600040 ban đầu trong túi thay vì đeo ở
+  218. Đổi sang nhân vật 8, gắn +15 trước khi đóng, kiểm SQLite lúc đóng
+  và khi mở lại cùng với hình 217/218, tháo và mở lại. Ảnh đúng mà DB
+  sai vẫn là FAIL (đối chứng `qa1123-try83-pick`).
 - Unlock All, `now-picker56-63.json`: RC3-10 mở Chọn nhân vật từ Trang cá nhân,
   chọn 8–11, bấm Xác nhận và mở lại sau từng lần. So banner, dấu chọn và tên
   không kèm số ngày với ảnh đã đọc thủ công (`qa1123-rc4diag56` cho banner,

@@ -56,6 +56,7 @@ MODAL-HOVER|P1|A|login logout|Account, settings, guide: stable hover without fli
 REGISTER|P2|A|login logout|Registration path follows configured policy
 BAG-EXPAND|P1|B|profile bag close_bag|Expand by 1/5/10 pages, cap 40, no item consumed at cap
 BAG-EMPTY|P1|B|profile bag close_bag|New Unlock All user has no injected inventory, max level retained|empty-bag
+PROFILE-SWITCH|P1|B|profile bag equip close_bag profile bag unequip close_bag profile bag close_bag|Choose character 8 then equip 218 before closing; preserve 217, restore and reopen|profile-switch
 PROFILE-218|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag close_bag|Remove and restore slot 218 without modifying 217 or other gear across profile visits|profile-218
 SHOP-SELL|P1|B|shop leave_shop profile bag sell close_bag logout login profile bag close_bag|Cancel then sell medal 1600033 once, +20000 Lucci and no other delta after login|sell
 GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable
