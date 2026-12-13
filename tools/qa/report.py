@@ -182,14 +182,14 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in {"ready-early", "repeat", "map-first", "map-early"}:
+            if recipe in {"ready-early", "repeat", "map-first", "map-early", "monster-first"}:
                 entry = cell()
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 if row["status"] == "PASS":
                     entry["display"] = "PASS"
-                if recipe.startswith("map-"):
+                if recipe.startswith("map-") or recipe == "monster-first":
                     # A preview and selection do not prove a playable match.
                     for name in ("MonPen01", "MonSeal01"):
                         if name in table["maps"]:

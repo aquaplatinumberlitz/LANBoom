@@ -472,13 +472,13 @@ class Client:
             self.screen("lobby", 15)
             self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")
 
-    def create(self, early=False, *, coop=False):
+    def create(self, early=False, *, coop=False, monster=False):
         self.screen("lobby")
         self.click(288, 89)
         self.screen("choose")
         start = self.batch.mark(self.name, "create")
-        if coop:
-            self.click(483, 266)
+        if coop or monster:
+            self.click(*((306, 226) if monster else (483, 266)))
             time.sleep(0.4)
         self.click(342, 479)
         self.screen("room")
@@ -560,7 +560,7 @@ class Client:
         self.batch.event(start, "native_tls_room_request", 97)
         self.screen("blue")
 
-    def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True):
+    def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True, first_list="coop_list"):
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
@@ -596,7 +596,7 @@ class Client:
             if preview:
                 # Pen is highlighted on the second open. Check the stable
                 # rows from Seal down, then verify the selected preview.
-                self.screen("coop_list" if early_from is not None else "coop_list_after_pen")
+                self.screen(first_list if early_from is not None else "coop_list_after_pen")
                 if early_from is not None:
                     self.batch.event(early_from, "native_tls_room_setup_written")
             self.click(399, coop_rows[name])

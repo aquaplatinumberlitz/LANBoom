@@ -35,7 +35,7 @@ fn full_game_two_player_room() -> (Shared, Session, Session) {
 
 #[test]
 fn coop_creator_gets_map_filter_with_initial_roster_only() {
-    for (mode, immediate) in [(16, true), (14, false), (0, false)] {
+    for (mode, immediate) in [(16, true), (14, true), (0, false)] {
         let (shared, mut host, _guest) = full_game_two_player_room();
         {
             let mut r = shared.lock().unwrap();
@@ -71,7 +71,8 @@ fn coop_creator_gets_map_filter_with_initial_roster_only() {
         assert_eq!(maps.packets[1].1.opcode, 117);
         assert!(roster.due <= slot.due && slot.due <= maps.due);
         if immediate {
-            assert_eq!(maps.packets[2].1.opcode, 97);
+            // Only the translated mode needs an explicit filter correction.
+            assert_eq!(maps.packets.iter().any(|(_, p)| p.opcode == 97), mode == 16);
             assert!(maps.due <= Instant::now());
         } else {
             assert!(slot.due.duration_since(roster.due) >= Duration::from_secs(2));
