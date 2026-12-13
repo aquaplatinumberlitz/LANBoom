@@ -183,6 +183,12 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
+            if recipe == "peer-gear":
+                entry = table["equipment"].setdefault(recipe, cell())
+                entry.update(behavior=row["status"], display=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                continue
             if recipe in {"ai-repeat", "ai-duo", *AI_OPENINGS}:
                 entry = table["modes"].setdefault("AI Battle: " + recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
