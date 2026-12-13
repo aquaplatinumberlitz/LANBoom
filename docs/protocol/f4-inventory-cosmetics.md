@@ -439,3 +439,49 @@ khi bấm đúp Bảng tên (462,294) hoặc Nền (462,180).
   010-A là hộp quà chung. 037-A thêm ô xanh che tiêu đề, ô Nền
   vẫn trống. 061-A và 064-A: bấm tháo không đổi; kiểm DB vẫn có
   đồ và ô 219. Không suy từ một mẫu rằng mọi nền, cờ và sàn đều lỗi.
+
+### CP449 · Bốn ô trang trí và đồ cũ bị kẹt
+
+KR 00967 VI, Wine 10, S1 `f7510d86fc0c`. Đối chứng CP448:
+`qa1123-control246` ảnh 011 thấy ô xanh che tiêu đề, Nền trống.
+`qa1123-field239` tách riêng trường +68 của sysitem 758; thay +56 hoặc
++80 riêng không cho cùng hiệu quả. Không suy mã từ thứ tự các ô:
+`qa1123-set253` thử liên tiếp từ 220, Hàng rào gỗ vẫn che tiêu đề.
+`qa1123-tiles264` nạp mười món vào 220–229 trong DB thử, bấm tháo
+ở x=524,586,648 và y=180. Đối chiếu thay đổi mỗi lần đóng với 512.
+Đây là phép đo thủ công ngoài điểm, không phải PASS của runner.
+
+| Ô | Tab stock | +68 | Ô lưu | SKU đã gắn |
+|---|---|---:|---:|---:|
+| Nền | 3/2 | 1 | 220 | 1600140 |
+| Cờ | 3/3 | 4 | 223 | 1600141 |
+| Phụ cảnh | 3/4 | 6 | 225 | 1600136 |
+| Hiệu ứng | 3/5 | 7 | 226 | 1600138 |
+
+Chỉ xét type 10, `Icon/SlotDeco` và `Item/SlotDeco` của bốn tab trên.
+Ưu tiên dòng có tab khi gặp alias ẩn cùng sysitem. 177 sysitem có
+một tab phù hợp, không phải 177 món đã kiểm hành vi. Không suy chuẩn
+sprite từ hộp quà, trạng thái mở bán, hay hiệu ứng khi vào phòng.
+
+`qa1123-set266` ảnh 016, 100, 177: gắn đủ bốn, đóng và mở lại,
+tháo khác thứ tự. So DB sau từng lần đóng vì sự kiện tóm tắt 512
+chỉ cho biết một thay đổi khi client gửi cả bộ. `qa1123-old269`:
+224 hiển thị Nền cũ ở 220, khi tháo thì 512 gỡ theo khóa 219 ban đầu.
+Gắn lại dùng 220, tháo lần hai trả món về túi. Không di trú DB.
+
+Ngoài điểm: `qa1123-replace277`, ảnh 011 và 025 đổi từ «Trăng tròn…»
+sang «Phòng em bé…» khi thay thẳng Nền cũ bằng 1600146. So state0,
+state1: chỉ còn Nền mới ở 220, tháo nó trả cả hai món về túi.
+
+**Tháo trước khi đổi nhân vật.** Trên cùng gói, `qa1123-switch278`
+(ảnh 023, 049) và `qa1123-red281` tái hiện Nền tự đeo lại. Dù khác biệt
+rõ ở 770 (42 → 38 byte), nhánh 512 mode 3 mới chỉ chấp nhận thao tác tháo
+tường minh cho hai loại 5/6. Trên S1 `f378796e5a0a`, mở rộng điều kiện
+CP435 cho đúng bốn loại ô vừa đo, vẫn yêu cầu danh sách liên quan và
+mã món bị thiếu; không suy từ 512 đơn lẻ.
+
+`qa1123-green282`: lần đầu chỉ đổi nhân vật, giữ cả bốn. Tháo riêng
+Nền, Cờ, Phụ cảnh, Hiệu ứng rồi đổi nhân vật trước khi đóng. Ảnh mở
+lại 052, 098, 144, 190 và DB xác nhận từng lần. Sau khi gắn lại,
+ảnh chụp dữ liệu cuối bằng dữ liệu đầu. Chưa suy ra tháo hết khi
+không còn món chung để đối chiếu.
