@@ -982,6 +982,9 @@ async fn live_human_and_ai_bots_play_full_round_kick_and_auto_despawn() {
 
     // 1. Initialize SQLite DB with 1 human account (`HumanOne` / `HumanHost`).
     {
+        // Share the account fixture gate with the other tests creating users.
+        // LIVE_E2E_SERIAL only coordinates the two bot servers.
+        let _account_setup = TEST_SERIAL.lock().unwrap();
         let mut store = Store::open(&db_path).expect("init store");
         let admin = Admin {
             actor: "bot-e2e-test",
