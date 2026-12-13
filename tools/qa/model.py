@@ -18,6 +18,7 @@ EDGES = {
     "bag": ("profile", "bag"),
     "equip": ("bag", "bag"),
     "unequip": ("bag", "bag"),
+    "sell": ("bag", "bag"),
     "delete": ("bag", "bag"),
     "cancel_delete": ("bag", "bag"),
     "close_bag": ("bag", "lobby"),
@@ -36,7 +37,7 @@ EDGES = {
     "leave": ("room", "lobby"),
     "leave_ready": ("ready", "lobby"),
 }
-WRITES = {"buy", "gift", "delete"}
+WRITES = {"buy", "gift", "delete", "sell"}
 SAFE = ("shop", "browse", "leave_shop", "profile", "bag", "close_profile", "close_bag")
 
 

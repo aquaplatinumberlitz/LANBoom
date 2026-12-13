@@ -60,6 +60,20 @@ quyền 0600, đường dẫn tuyệt đối, không commit hoặc in ra console
 
 ## Trang cá nhân · VI 800×600
 
+- S1 thường, `dialog76-fix.json` + `regions76.json` trong `local/runs/qa-fixtures/`.
+  Mỗi lượt dùng bản sao của `visual65.sqlite3`: 1600033 và 1600040 ở hai ô
+  đầu, Bunny đang đeo và Bé Bỏng ở ô Pet trái trên. Theo thứ tự:
+  `--case RC3-12-13a-19a --case RC3-16-17 --case SHOP-SELL`.
+  Mở quà không gửi, hủy trước khi điền mật khẩu. Phải vào Shop trước khi
+  bán để client có danh mục; xác nhận **ba dòng** rồi mới chọn, vì dòng 2
+  có thể là Xóa. Hủy xóa khi mật khẩu còn trống. Bán thử: hủy một lần,
+  xác nhận một lần, đối chiếu sự kiện 529, +20.000 Vàng, kho, trang bị và
+  đăng nhập lại. Chỉ kiểm số tiền trong biên nhận và DB, chưa chấm tên
+  trong thông báo. Vùng ảnh Nón lấy bảy ô R37 (CP412); hai boom từ ảnh
+  `qa1123-vnow69` là mẫu hồi quy, không phải đối chứng toàn Shop KR.
+  Tooltip Pet010 so với ảnh đã đọc từ `qa1123-new75`; thiếu tooltip vẫn
+  kiểm hình Shop. Ảnh cũ theo RC dùng `icons76-rc3.json`, `icons76-rc4.json`
+  cho điểm nhận diện tab; không thay các vùng chuẩn chấm icon.
 - Unlock All, `now-picker56-63.json`: RC3-10 mở Chọn nhân vật từ Trang cá nhân,
   chọn 8–11, bấm Xác nhận và mở lại sau từng lần. So banner, dấu chọn và tên
   không kèm số ngày với ảnh đã đọc thủ công (`qa1123-rc4diag56` cho banner,

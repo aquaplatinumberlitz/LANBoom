@@ -495,6 +495,12 @@ REQUIRED_EXTRA_KEYS = (
 )
 
 FULL_CATALOG_EXTRA_KEYS = (
+    # KR 00967 derives the tooltip key from the Pet icon, not the stock ID.
+    'Pet_AbilityDesc_Pet001',
+    'Pet_AbilityDesc_Pet002',
+    'Pet_AbilityDesc_Pet003',
+    'Pet_AbilityDesc_Pet005',
+    'Pet_AbilityDesc_Pet010',
     'GuildGrade99',
     'PRERANK',
     'CAPass_PointShop_ToolTIp',

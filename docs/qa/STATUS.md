@@ -1,47 +1,44 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI P535 · Wine 10 · `qa/choice-1123` trên `40f5c410`.
-[CP432](../evidence/checkpoints/records/CP432.json) · Khôi phục quyền chọn nhân vật
-Unlock All, giữ trang bị khi đổi nhân vật, sửa thời hạn trong túi. T1 đạt 32 Rust,
-hình học và dữ liệu Shop, kiểm giới hạn chữ.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/visual-1123` trên `e7d4a76b`.
+[CP433](../evidence/checkpoints/records/CP433.json) · Sửa khóa mô tả Pet và chữ
+khi bán. T1 đạt 32 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
 
 <!-- counts -->
 
-S1 `a20cc585e6b6` · LANBoom `678ca54812c8` (SHA-256 gói Linux).
+S1 `a20cc585e6b6` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 35 | 30 | 5 | 5 | 0 | 0 | 0 | 30 |
-| P1 | 53 | 24 | 8 | 8 | 0 | 0 | 0 | 45 |
-| P2 | 7 | 3 | 3 | 3 | 0 | 0 | 0 | 4 |
-| Tổng | 95 | 57 | 16 | 16 | 0 | 0 | 0 | 79 |
+| P0 | 35 | 30 | 4 | 4 | 0 | 0 | 0 | 31 |
+| P1 | 54 | 25 | 2 | 2 | 0 | 0 | 0 | 52 |
+| P2 | 7 | 5 | 2 | 2 | 0 | 0 | 0 | 5 |
+| Tổng | 96 | 60 | 8 | 8 | 0 | 0 | 0 | 88 |
 
-Lô: `qa1123-gear63`, `qa1123-shop63`, `qa1123-clear63`, `qa1123-rent63`, `qa1123-pet64`.
+Lô: `qa1123-shop77`, `qa1123-visual78`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 Mỗi ID một lần. Tự động = kịch bản client; đã chạy = PASS + FAIL + FLAKY.
-Thay hai lô lỗi công cụ: `empty63` sai thứ tự mua và ảnh thanh công cụ,
-`pet63` sai vị trí tên do bỏ dòng hạn. Giữ bằng chứng cũ trong CP432.
+Không cộng lần dò hoặc lặp lại trên cùng build.
 
 | Nhóm | Bản này | Còn thiếu |
 |---|---|---|
-| Mode, map | 373 hình học; chưa chơi trận trên gói này. | Mọi mode công khai, thắng Golem, AI và hạng SS. |
-| Shop | 8.165 dòng dữ liệu. Mua, hủy/xóa, tặng hai mẫu boom, số dư và đăng nhập lại. | Đúng giá, hình từng nhóm, bán lại. |
-| Trang bị | Túi sạch cấp 585, 26/26, chọn lại 8–11, ô 218 tháo/gắn giữ 217. Boom thuê 53 giờ và vĩnh viễn; đổi và cho Pet ăn. | Hết hạn giữa phiên, đổi nhân vật cùng tháo đồ, hiệu ứng phía khác. |
-| Multiplayer | B thấy quà khi đăng nhập. | Trận hai máy, vị trí Golem, reconnect, restart DB. |
-| Lifecycle | Prelogin, đổi phiên và vào lại sau xóa. | Launcher/tray, Guest ⇄ Account, resize, EN/KO, Windows. |
+| Gameplay | 373 map kiểm hình học; chưa chơi trận trên gói này. | Mọi mode công khai, thắng Golem, AI và hạng SS. |
+| Shop | 8.165 dòng dữ liệu. 7 Nón khớp R37, 2 boom khớp ảnh chuẩn. Mua, hủy/xóa, quà, bán 1600033 +20.000 Vàng. | Tên trống ở kết quả bán, danh mục còn lại, giá và alias. |
+| Trang bị | Gắn/tháo boom, mở túi, tooltip Pet010 hết lộ khóa. | Pet khác, hạn giữa phiên, đổi nhân vật cùng tháo đồ. |
+| Multiplayer | B thấy quà lúc đăng nhập. | Hiệu ứng phía khác, đồng bộ quái, đổi chủ, reconnect. |
+| Lifecycle | Prelogin, đăng nhập lại sau xóa và bán, kiểm DB. | Restart server, launcher/tray, Guest ⇄ Account, resize, EN/KO. |
 
-**Sổ lỗi từ CP413:** 39 phát hiện, 30 đã sửa và kiểm lại, 9 mở. Thêm ba lỗi
-quyền nhân vật, tự tháo đồ và hạn giả. Còn Back, giờ theo biến thể, vị trí quái,
-giữ Space, thay bot, mô tả Pet, menu tháo, chữ Hàn Hồ ly và một lần đứng ở
-kết quả Zombie. Không tính báo sai do script vào lỗi game.
+**Sổ lỗi từ CP413:** 41 phát hiện, 32 đã sửa và kiểm lại, 9 mở.
+Đã kiểm lại khóa Pet trên Bé Bỏng và ngắt chữ lúc bán. Còn tên món sau bán,
+Back, giờ theo biến thể, vị trí quái, giữ Space, thay bot, menu tháo, chữ Hàn
+Hồ ly và một lần đứng ở kết quả Zombie. Không tính báo sai do script.
 
-**Baseline lịch sử:** RC2 đã chạy 5/5 (Solo rớt khi vào phòng, opcode 81).
-RC3 và RC4 đã thử 14/16; thiếu trọn bộ 12/13a/19a và 16/17. RC3 Back lỗi
-AttendanceKing.luc, lưu 5/8 ký tự, bỏ qua xóa 508, bốn ô tối. RC4 chọn được
-nhưng mở hồ sơ tăng kho; còn lỗi Back, gắn, mua/quà. Cả hai sai hạn thuê.
+**Baseline lịch sử:** đã thử RC2 5/5, RC3 và RC4 mỗi bản 16/16 (không phải số PASS).
+RC2 Solo rớt khi vào phòng; RC3 lỗi 4 nhãn bán/xóa/quà và 9 hình, RC4
+qua nhãn nhưng sai 7 Nón; cả hai còn lỗi Pet, Back và thời hạn thuê.
 
 **Lịch sử agy + Codex:** [#1094](https://github.com/aquaplatinumberlitz/LANBoom/pull/1094)
 ảnh RC4; CP408–425 kiểm túi, thuê, Pet, huy chương, giao dịch, PvP, bot và launcher.
@@ -54,6 +51,9 @@ CP431 S1 `146db0ef8635`: 10 đạt, 3 lỗi. Tám ván vai có 16 dòng thưởn
 HP boss và thua PvE đúng; Golem lệch 13,5%/25,4%, giữ Space không lặp
 nhưng bấm lại được. Không kế thừa PASS, chưa loại trừ Zombie kẹt ván 5.
 
-**Tiếp:** #1129 vị trí Golem, AI và thắng thật, #1131 giữ Space, #1133 bot, baseline còn lại.
+CP432 S1 `a20cc585e6b6` + LANBoom `678ca54812c8`: 16 PASS gồm túi trống
+26/26, chọn nhân vật, giữ ô 217/218, hạn thuê và Pet. Khác gói hiện tại.
+
+**Tiếp:** #1129 vị trí Golem, AI và thắng thật, #1131 giữ Space, #1133 bot, tên món và đổi đồ.
 Chặn Windows 10 sạch 2K/DPI/D3D9/CEF/IME, M8, Internet thật. Chưa phát hành.
 [Quy trình](README.md).
