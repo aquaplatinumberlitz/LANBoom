@@ -451,6 +451,12 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   đồ Forest24 (490,350,635,474) với `qa1129-ai437/AI-PROBE/1/008-A-room.png`,
   ngưỡng 10. Đây là ảnh thử nội bộ, không phải chuẩn hành vi KR. Bản đồ AI
   khác phải xem lại. Dù đạt vẫn cần GE-BUG-009 vào trận và đấu máy thật.
+- AI-DESERT, AI-PATRIT, AI-TOMB (VI, `ai501.json`): mở đúng map trong
+  Hợp Sức, giữ người chơi đứng yên tới khi nhận ít nhất hai lần đặt boom
+  của bot. Trong cửa sổ từ Start tới trước thao tác thoát, phải có đúng hai
+  luồng 196, mỗi luồng nhận đủ 159 tương ứng số 118, không có 160.
+  Lưu `opening.json`, ảnh và kiểm thoát về sảnh không đổi hồ sơ. Chỉ chấm
+  khai trận, không suy ra thắng/thua, vị trí chính xác hay thưởng cuối ván.
 - AI-REPEAT (S1 thường, VI, `ai485.json`): trong cùng phòng, đứng yên hai
   trận liên tiếp, không gõ lệnh bot. So hàng Đối thủ, Forest24, Sẵn sàng ở ô 5;
   chờ bot đặt boom, hai phía cùng nhận 196/159/175/180, bảng Thua/Perfect và
