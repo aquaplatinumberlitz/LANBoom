@@ -1,7 +1,7 @@
 # LANBoom · QA trước Open Beta · 13/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/penguin-1129` trên `0bc2d0af`.
-[CP440](../evidence/checkpoints/records/CP440.json) · Hợp sức hai máy. T1 đạt 33 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
+**Chưa đạt.** KR 00967 VI · Wine 10 · `qa/space-1131` trên `399e440d`.
+[CP441](../evidence/checkpoints/records/CP441.json) · Giữ Space: solo và hai máy. T1 đạt 33 Rust, dữ liệu Shop/map và kiểm giới hạn chữ.
 
 <!-- counts -->
 
@@ -9,12 +9,12 @@ S1 `2a9d4f84c715` · LANBoom `c973d3cb0938` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 43 | 38 | 7 | 7 | 0 | 0 | 1 | 35 |
+| P0 | 44 | 39 | 10 | 8 | 2 | 0 | 1 | 33 |
 | P1 | 56 | 27 | 0 | 0 | 0 | 0 | 0 | 56 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 106 | 70 | 7 | 7 | 0 | 0 | 1 | 98 |
+| Tổng | 107 | 71 | 10 | 8 | 2 | 0 | 1 | 96 |
 
-Lô: `qa1129-ready116`, `qa1129-fast121`, `qa1129-duo126`.
+Lô: `qa1129-ready116`, `qa1129-fast121`, `qa1129-duo126`, `qa1131-hold127`, `qa1131-solo131`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
@@ -32,7 +32,7 @@ Gói tối ưu `qa1129-wave-opt116` (Rust `4031ebe8`). Không cộng lượt dò
 **Sổ lỗi từ CP413:** 44 phát hiện, 34 đã sửa và kiểm lại, 10 mở.
 Một họ lỗi quái: đã sửa khởi tạo cả bốn map, chưa khép phần đợt sau. Còn tên món sau bán, Back, giờ theo biến thể,
 vị trí quái, giữ Space, thay bot, menu tháo, chữ Hàn Hồ ly và một lần đứng
-ở kết quả Zombie. Không tính lỗi thao tác runner vào lỗi game.
+ở kết quả Zombie. Hai FAIL cùng #1131: giữ Space không tự lặp, nhả rồi đặt lại được; chưa xác nhận luật tự lặp KR.
 
 **Baseline lịch sử:** đã thử RC2 5/5, RC3 và RC4 mỗi bản 16/16 (không phải số PASS).
 RC2 Solo rớt khi vào phòng; RC3 lỗi 4 nhãn bán/xóa/quà và 9 hình, RC4

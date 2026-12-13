@@ -614,6 +614,15 @@ class Batch:
         if len(seen) != 2:
             raise AssertionError(f"missing PvE {outcome} title or incorrect level 1 award on either screen")
 
+    @staticmethod
+    def space_down(host):
+        from Xlib import XK, display
+
+        with closing(display.Display(host.display)) as screen:
+            code = screen.keysym_to_keycode(XK.string_to_keysym("space"))
+            if not code or not screen.query_keymap()[code // 8] & (1 << (code % 8)):
+                raise FileNotFoundError("Space no longer held on test display")
+
     def bomb_hold(self, host, guest):
         self.coop_start(host, guest)
         start = self.mark(host.name, "hold-space")
@@ -632,8 +641,15 @@ class Batch:
                     raise FileNotFoundError("host trapped during held placement")
                 return sum(r.get("opcode") == 118 for r in rows) >= 2
 
+            # Move again after the first blast. Reaching the wall before
+            # it explodes did not exercise a held key while changing tiles.
+            time.sleep(1.7)
+            self.space_down(host)
+            move = self.mark(host.name, "held-move")
+            repeated()
+            host.hold("Up", .85)
             try:
-                wait(repeated, host.until(7), "no repeated placement while moving")
+                wait(repeated, host.until(4), "no repeated placement while moving")
             except TimeoutError:
                 # Still probe a fresh key press. No auto-repeat and a stuck
                 # cell are different failures; check both after recording.
@@ -651,8 +667,8 @@ class Batch:
             pixels = frame.crop((220, 246, 259, 286)).getcolors(1600)
             if sum(n for n, (r, g, b) in pixels if b > 190 and g > 140 and r < 115) > 200:
                 stuck.append(who.name)
-        # Return to the spawn row as in boss_to_golem. Moving down
-        # instead would trap the stationary guest in the second blast.
+        # Undo the extra movement before returning to the spawn row.
+        host.hold("Down", .85)
         host.hold("Right", 0.96)
         time.sleep(0.18)
         retry = self.mark(host.name, "replant")
@@ -663,15 +679,24 @@ class Batch:
         time.sleep(2.5)
         events = self.events()
         save(self.dest / "release.json", {
+            "before_move": placements(events[start:move]),
             "held": placements(events[start:retry]),
             "replant": placements(events[retry:]),
             "persistent": stuck,
         })
-        if stuck:
-            raise AssertionError(f"{stuck}: persistent blue bomb after release")
-        check_bomb_hold(events[start:retry], events[retry:])
         guest.quit_match()
         host.quit_match()
+        if stuck:
+            return "FAIL", f"{stuck}: persistent blue bomb after release"
+        return self.hold_result(events[start:retry], events[retry:], seats=2)
+
+    @staticmethod
+    def hold_result(held, retry, *, seats):
+        try:
+            check_bomb_hold(held, retry, seats=seats)
+        except AssertionError as exc:
+            return "FAIL", str(exc)
+        return "PASS", "repeated placement and replant"
 
     def bomb_collision(self, host, guest):
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -923,11 +948,35 @@ class Batch:
             return "FAIL", str(exc)
         return "PASS", "paired Golem motion, relay, lobby and DB"
 
-    def golem_miss(self, who):
+    def golem_miss(self, who, *, hold=False):
         start = who.create(coop=True)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "MonGolem01":
             raise AssertionError("expected MonGolem01")
         who.start_match(direct_clock=True)
+        if hold:
+            start = self.mark(who.name, "hold-space")
+            who.xdo("keydown", "space")
+            try:
+                self.event(start, "native_tls_room_request", 118, 3)
+                who.hold("Up", .61)
+                time.sleep(3.2)
+                self.space_down(who)
+                who.snap("held")
+                who.hold("Down", .61)
+                time.sleep(.35)
+            finally:
+                who.xdo("keyup", "space")
+            time.sleep(3.2)
+            who.screen("match")
+            retry = self.mark(who.name, "replant")
+            who.hold("space", .16)
+            who.hold("Up", .61)
+            who.snap("replant")
+            time.sleep(3.2)
+            rows = self.events()
+            save(self.dest / "release.json", {"held": placements(rows[start:retry]), "replant": placements(rows[retry:])})
+            who.quit_match()
+            return self.hold_result(rows[start:retry], rows[retry:], seats=1)
         marker = self.mark(who.name, "miss-pair")
         for direction in ("Up", "Down"):
             placement = self.mark(who.name, "place")
@@ -1712,7 +1761,7 @@ class Batch:
             elif case.recipe.startswith("roster-"):
                 verdict = self.coop_roster(a, b, case.recipe.split("-", 1)[1])
             elif case.recipe == "bomb-hold":
-                self.bomb_hold(a, b)
+                verdict = self.bomb_hold(a, b)
             elif case.recipe == "bomb-collide":
                 self.bomb_collision(a, b)
             elif case.recipe in {"golem-win", "boss-win"}:
@@ -1725,6 +1774,8 @@ class Batch:
                 verdict = self.golem_views(a, b, start)
             elif case.recipe == "boss-timeout":
                 self.boss_timeout(a, b)
+            elif case.recipe == "golem-hold":
+                verdict = self.golem_miss(a, hold=True)
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
             elif case.recipe == "role-contact":
@@ -1831,7 +1882,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             audit(self.events()[audit_from:])
-            if unlock or case.recipe.startswith("roster-") or case.recipe in {"pen-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if unlock or case.recipe.startswith("roster-") or case.recipe in {"bomb-hold", "golem-hold", "pen-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (

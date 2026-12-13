@@ -776,3 +776,18 @@ Không hủy serial đã nhận khi gói lặp hay cũ. Rust kiểm người nh�
 ghế, serial và gói lặp. Chưa ép được riêng từng nhánh giữ chỗ theo giới
 hạn số boom và đường di chuyển trên Wine. Chưa suy sang boom điều khiển,
 cờ khác 0 hoặc quy tắc server KR gốc. Cách chạy lại: [QA](../qa/README.md).
+
+### Giữ Space và đặt lại — [CP441](../evidence/checkpoints/records/CP441.json)
+
+KR 00967 VI, Wine, S1 gói CP439. Trên MonWarsBBR hai người
+(`qa1131-hold127`) và MonGolem01 solo (`qa1131-solo131`), Xvfb còn
+ghi nhận Space đang xuống khi bắt đầu bước né tiếp theo. Trong thời
+gian giữ chỉ có một 118. Mỗi máy nhận một 159, không có 160. Thả và
+bấm lại có 118 mới và một 159 nữa trên từng máy, ảnh thấy boom mới.
+Ở lượt hai máy, cả hai ảnh ô cũ đều trống trước khi đặt lại. Trong
+cùng phiên solo, hai lần bấm ngắn tách rời đều đặt được.
+
+Không tái hiện ô kẹt như khi tranh ô trước CP422. Cả hai ca giữ phím
+vẫn FAIL tiêu chí tự lặp. Chưa kết luận client KR hỗ trợ tự lặp hoặc
+quy lỗi cho server. Lượt hai máy dừng khi chấm thiếu tự lặp; chỉ lượt
+solo kiểm về sảnh. Runner mới kiểm cả sau khi về sảnh.

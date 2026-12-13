@@ -127,14 +127,16 @@ def placements(events):
     )
 
 
-def check_bomb_hold(held, retry):
+def check_bomb_hold(held, retry, *, seats=2):
     requested, spawned, cancelled = placements(held)
-    if requested < 2 or len(spawned) != 2 or min(spawned.values()) < 2:
-        raise AssertionError("holding Space did not produce repeated shared placements")
+    if len(spawned) != seats:
+        raise AssertionError("missing recipient during held placement")
     if set(spawned.values()) != {requested - len(cancelled)}:
         raise AssertionError("unanswered placement or missing peer update")
     if placements(retry) != (1, Counter({peer: 1 for peer in spawned}), []):
         raise AssertionError("cannot replant after releasing Space")
+    if min(spawned.values()) < 2:
+        raise AssertionError("holding Space did not produce repeated shared placements")
 
 
 def check_bomb_collision(contest, retry):

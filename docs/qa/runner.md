@@ -268,11 +268,17 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
 * BOMB-COLLIDE dùng cùng fixture, hai người tranh ô rồi tách ra và đặt lại.
   Sau hai báo chết 127/19 cần cùng bảng thua, cả đội all_dead, hai khoản
   thưởng thua và cùng về phòng. BOMB-HOLD giữ Space trong lúc né tới
-  tường trái, thả sau lần đặt thứ hai hoặc sau 7 giây. Đợi tan, kiểm ô cũ,
+  tường trái, kiểm Space còn xuống trên Xvfb, đi lên và chờ thêm
+  tối đa 4 giây nếu chưa có lần đặt thứ hai. Đợi tan, kiểm ô cũ,
   trở về đúng hàng xuất phát và bấm lại. Ảnh hai bên + `release.json`
   tách giữ không lặp, dự đoán không hủy và không đặt lại được. Vẫn FAIL
   nếu thiếu lần đặt thứ hai trong lúc giữ. Tránh hàng của khách để không
   nhốt khách bằng lần đặt cuối.
+* GOLEM-HOLD dùng cùng đường vào solo như GOLEM-MISS. Giữ Space khi
+  đi lên, sau 3,2 giây kiểm phím trên Xvfb và đi xuống, nhả rồi bấm lại.
+  Chạy cả hai ca cùng phiên để đối chứng bấm rời. Với cả hai map, thiếu
+  lần đặt lại là lỗi riêng, ưu tiên báo trước lỗi không tự lặp. Không
+  kết luận client KR phải tự lặp chỉ từ việc phím còn xuống trên Xvfb.
 * Cả hai đường đo sáu cặp ảnh cách khoảng 2 giây, sau đó thoát về sảnh.
   Với `python-xlib` trên Xvfb 24 bit, gửi cả hai yêu cầu lấy ảnh trước khi
   chờ trả về. `capture-ms.json` từ CP436 ghi thời điểm gửi và bắt đầu đọc
