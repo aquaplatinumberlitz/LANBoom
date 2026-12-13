@@ -269,7 +269,7 @@ class Desktop(Batch):
         self.prior = {p: p.stat().st_mtime_ns for p in self.traces.glob("prelogin-*.log")}
         self.active = None
         self.click(self.ui, 202, 318)
-        who = Client(self, "A", self.screen, self.launcher)
+        who = Client(self, "A", self.screen, self.launcher, process_name="launcher")
         self.active = who
         return who, offset, last
 

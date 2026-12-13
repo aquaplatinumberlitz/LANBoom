@@ -287,7 +287,7 @@ class Batch:
         wine = self.data / "wine/bin"
         self.stack.callback(subprocess.run, [wine / "wineserver", "-k"], env=env, timeout=8, check=False)
         proc = self.spawn([wine / "wine", game / "CA.exe", "multiserveridx:0"], cwd=game, env=env)
-        who = Client(self, key, display, proc)
+        who = Client(self, key, display, proc, process_name="reopened game" if reopen else "game")
         who.trace = folder / "prelogin.log"
         who.companion = companion
         self.clients[key] = who
@@ -2006,6 +2006,9 @@ class Batch:
                     expected = self.sell(a, before)
                 else:
                     expected, offset_item = self.delete(a)
+                # Keep the verified transaction even if the next client exits
+                # before it can log in. Only a fresh read after login can pass.
+                save(dest / "before-logout.json", self.snapshot())
                 audit(self.events()[offset:])
                 logout = len(self.events())
                 a.logout()
