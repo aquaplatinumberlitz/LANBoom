@@ -1,23 +1,22 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt.** KR 00967 VI · Wine 10. Lượt hiện tại là gói `qa1129-drawui554`
-(manifest `e4bb55595f3783cfb`, server archive `5cd072d67fa7`). Ca hòa PvP hết giờ
+**Chưa đạt.** KR 00967 VI · Wine 10. Lượt hiện tại là gói `qa1123-build559`
+(server archive `b584633e84cb`, relay queue 64). Ca hòa PvP hết giờ
 đã được sửa và kiểm lại: DB ghi `timeout`, cả hai người nhận `draw`, và hai client
 hiển thị **HÒA!!**. Open Beta vẫn bị chặn bởi các nhóm chưa chạy và các blocker lịch sử.
 
 <!-- counts -->
 
-S1 `5cd072d67fa7` · LANBoom `e39517a4dd1c` (12 ký tự đầu của các artifact trong
-`qa1129-stalemate555/build.json`; archive đầy đủ nằm trong local/runs).
+S1 `b584633e84cb` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 58 | 53 | 0 | 0 | 0 | 0 | 1 | 57 |
-| P1 | 68 | 43 | 1 | 1 | 0 | 0 | 0 | 67 |
+| P0 | 58 | 53 | 6 | 6 | 0 | 0 | 1 | 51 |
+| P1 | 68 | 44 | 2 | 2 | 0 | 0 | 0 | 66 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 133 | 101 | 1 | 1 | 0 | 0 | 1 | 131 |
+| Tổng | 133 | 102 | 8 | 8 | 0 | 0 | 1 | 124 |
 
-Lô hiện tại: `qa1129-drawui554:PVP-DRAW`, `qa1129-stalemate555:PVP-STALEMATE`.
+Lô: `qa1123-visual560`, `qa1123-bomb567`, `qa1129-wave563`, `qa1129-seal566`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
@@ -29,8 +28,9 @@ Tự động = kịch bản client. Đã chạy = PASS + FAIL + FLAKY, mỗi ID 
 
 | Nhóm | Trên gói này | Còn thiếu |
 |---|---|---|
-| Gameplay, map | Gói hiện tại mới chạy CATALOG (8.165 dòng) và không có ca gameplay ngoài PvP hòa. Kết quả lịch sử giữ riêng bên dưới. | Tất cả mode/map và trận thắng/thua thật. |
-| Multiplayer | `PVP-STALEMATE` Forest07: hai phía cùng `196→175→180`, `timeout` 186 giây, +50/+50 và **HÒA!!**. | PVP-DRAW đồng thời, chuyển chủ, reconnect, đồng bộ quái/boss. |
+| Gameplay, map | CATALOG 373 map/8.165 dòng; MonGolem01 thắng trực tiếp và qua boss, mỗi người +100/+100; Pen có 3 đòn trúng hai stream. | Seal không có đòn trúng khi cả hai còn sống; đồng bộ hình Golem vẫn BLOCKED; các mode/map còn lại. |
+| Shop, đồ | Shop và túi PASS; mua thật, Bomb295/Bomb310 gắn–đặt–tháo PASS, đối chiếu icon KR. | Toàn bộ danh mục, giá, thuê và nhóm trang trí khác. |
+| Multiplayer | Hai máy cùng kết quả Golem/Boss và relay không mất gói; PvP hòa giữ bằng chứng bundle cũ. | PVP-DRAW đồng thời, chuyển chủ, reconnect, đồng bộ vị trí Golem. |
 | Shop, đồ | Chưa chạy trên bundle UI mới. | Giao dịch, giá, hình, thuê, mở túi, gắn/tháo và máy thứ hai. |
 | Lifecycle | Phiên Wine mới khởi động và kết thúc sạch sau ca hòa. | Launcher, hai lỗi 10 cũ, resize, EN/KO, restart. |
 
