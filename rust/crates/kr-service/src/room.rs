@@ -204,6 +204,7 @@ pub(crate) struct WaitingRoom {
     pub password: Vec<u8>,
     pub closed: u16,
     pub ai_slot: Option<u8>,
+    pub ai_battle: bool,
     pub vote: Option<KickVote>,
     pub random_map: bool,
     pub no_items: bool,
@@ -408,6 +409,20 @@ impl Room {
             member.punch = false;
             member.shoe = false;
         }
+    }
+
+    pub(crate) fn ai_sides_ready(&self) -> bool {
+        let humans = self.members.values().filter(|m| m.slot < 4).count();
+        humans > 0
+            && humans * 2 == self.members.len()
+            && self
+                .members
+                .values()
+                .all(|m| m.team == if m.slot < 4 { 0 } else { 3 })
+    }
+
+    pub(crate) fn allows_side(&self, slot: u8, bot: bool) -> bool {
+        !self.waiting.ai_battle || (slot >= 4) == bot
     }
 
     pub(crate) fn slot_available(&self, slot: u8) -> bool {
@@ -817,7 +832,7 @@ impl Room {
         connection: u64,
         create: bool,
     ) -> io::Result<Membership> {
-        self.enter_member(identity, connection, create, false)
+        self.enter_member(identity, connection, create, false, false)
     }
     /// Atomic admission of the already authenticated principals on one native
     /// transport. Their account IDs and room slots remain independent. Ordinary
@@ -827,6 +842,16 @@ impl Room {
         identities: &[PlayerId],
         connection: u64,
         create: bool,
+    ) -> io::Result<Vec<Membership>> {
+        self.enter_roster_on_side(identities, connection, create, false)
+    }
+
+    pub(crate) fn enter_roster_on_side(
+        &mut self,
+        identities: &[PlayerId],
+        connection: u64,
+        create: bool,
+        bot: bool,
     ) -> io::Result<Vec<Membership>> {
         if !(1..=2).contains(&identities.len())
             || connection == 0
@@ -849,6 +874,7 @@ impl Room {
                 connection,
                 create && index == 0,
                 index != 0,
+                bot,
             )?);
         }
         *self = next;
@@ -860,6 +886,7 @@ impl Room {
         connection: u64,
         create: bool,
         shared_transport: bool,
+        bot: bool,
     ) -> io::Result<Membership> {
         if self.sealed_abort
             || identity == 0
@@ -891,7 +918,7 @@ impl Room {
                 .filter(|slot| (*slot as usize) < self.capacity)
                 .map(|slot| slot as u8),
             SlotAllocation::FirstVacant => (0..self.capacity)
-                .find(|&slot| self.slot_available(slot as u8))
+                .find(|&slot| self.slot_available(slot as u8) && self.allows_side(slot as u8, bot))
                 .map(|slot| slot as u8),
         }
         .ok_or_else(|| io::Error::other("no eligible room slot"))?;
@@ -914,7 +941,9 @@ impl Room {
             Member {
                 key,
                 slot,
-                team: if self.player_round() {
+                team: if self.waiting.ai_battle && bot {
+                    3
+                } else if self.player_round() {
                     if self.hidden_catch.is_some() && slot % 2 == 1 {
                         5
                     } else if self.custom_map_spawns.is_some() && slot % 2 == 1 {
@@ -1056,6 +1085,11 @@ impl Room {
         }
         if let Some(value) = team {
             member.team = value;
+        }
+        // A newly joined AI opponent chooses its character after other humans
+        // can already click Ready. It must not undo those choices.
+        if self.waiting.ai_battle && member.slot >= 4 {
+            return Ok(());
         }
         for member in self.members.values_mut() {
             member.ready = false;
@@ -1649,6 +1683,34 @@ mod tests {
         assert!(!room.ack(replacement, round).unwrap());
         assert!(room.ack(guest, round).unwrap());
     }
+    #[test]
+    fn ai_battle_reserves_opposing_slots_and_admits_local_pairs_atomically() {
+        let mut room = Room::with_allocation(8, SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.waiting.ai_battle = true;
+        let host = room.enter(10, 1, true).unwrap();
+        assert!(!room.ai_sides_ready());
+        let bot = room.enter_roster_on_side(&[20], 2, false, true).unwrap()[0];
+        assert_eq!((room.members[&20].slot, room.members[&20].team), (4, 3));
+        assert!(room.ai_sides_ready());
+        room.enter_local_roster(&[30, 31], 3, false).unwrap();
+        assert!(room.enter_local_roster(&[40, 41], 4, false).is_err());
+        room.enter(40, 4, false).unwrap();
+        assert_eq!(room.members[&40].slot, 3);
+        assert!(!room.ai_sides_ready());
+        for id in 50..53 {
+            room.enter_roster_on_side(&[id], id as u64, false, true)
+                .unwrap();
+        }
+        assert!(room.ai_sides_ready());
+        assert!(room.enter(60, 5, false).is_err());
+        room.leave(host).unwrap();
+        assert_eq!(room.host, Some(30));
+        assert!(!room.ai_sides_ready());
+        room.leave(bot).unwrap();
+        assert!(room.ai_sides_ready());
+    }
+
     #[test]
     fn local_roster_admission_is_atomic_and_never_aliases_accounts_or_streams() {
         let mut room = Room::with_allocation(4, SlotAllocation::FirstVacant).unwrap();

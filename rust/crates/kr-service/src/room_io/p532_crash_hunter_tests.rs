@@ -43,8 +43,9 @@ fn coop_creator_gets_map_filter_with_initial_roster_only() {
             r.model.members.remove(&2);
             r.model.members.get_mut(&1).unwrap().setup = false;
             r.model.waiting.mode = Some(mode);
+            r.model.waiting.ai_battle = mode == 16;
             r.maps = Some(Arc::new(crate::map_profile::Catalog {
-                choices: [501, 328]
+                choices: [if mode == 16 { 288 } else { 501 }, 328]
                     .into_iter()
                     .map(|code| crate::map_profile::Choice {
                         code,
@@ -71,8 +72,9 @@ fn coop_creator_gets_map_filter_with_initial_roster_only() {
         assert_eq!(maps.packets[1].1.opcode, 117);
         assert!(roster.due <= slot.due && slot.due <= maps.due);
         if immediate {
-            // Only the translated mode needs an explicit filter correction.
-            assert_eq!(maps.packets.iter().any(|(_, p)| p.opcode == 97), mode == 16);
+            // Neither native filter should be overwritten by a mode translation.
+            assert_eq!(shared.lock().unwrap().wire_room_mode(), Some(mode));
+            assert!(!maps.packets.iter().any(|(_, p)| p.opcode == 97));
             assert!(maps.due <= Instant::now());
         } else {
             assert!(slot.due.duration_since(roster.due) >= Duration::from_secs(2));
@@ -83,6 +85,15 @@ fn coop_creator_gets_map_filter_with_initial_roster_only() {
         forest.extend(kr_wire::write_uint(0, Width::U32).unwrap());
         host.packet(96, &forest).unwrap();
         assert_eq!(shared.lock().unwrap().selected_map, usize::from(!immediate));
+        if mode == 16 {
+            let response = host
+                .inbox
+                .try_recv()
+                .expect("AI map denial restores host controls");
+            assert!(host.valid(&response));
+            assert_eq!(response.packets.len(), 1);
+            assert_eq!(response.packets[0].1.opcode, 117);
+        }
     }
 }
 

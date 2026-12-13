@@ -69,6 +69,7 @@ pub(crate) struct BotSpawnSpec {
     pub auth: BotAuthMode,
     pub room_session: u16,
     pub room_id: u32,
+    pub ai_battle: bool,
     pub host_create: Option<BotHostCreateSpec>,
     pub password_bytes: Vec<u8>,
     pub player_choices: bool,
@@ -541,6 +542,10 @@ async fn run_bot_peer_inner(
                     );
                 }
                 join_body.extend(fields(&[(1, U8), (5, U16)]));
+                if spec.ai_battle {
+                    spec.hub
+                        .mark_bot_target(profile_id, spec.room_session, spec.room_id)?;
+                }
                 wire.send(82, &join_body).await?;
                 let join_reply = wire.expect_until(87).await?;
                 if get(&join_reply.payload, 0, U8)? != 0 {
