@@ -78,6 +78,10 @@ fn f3_direct_monster_clock_reaches_both_seats_without_stage_restore() {
     for (code, name, objects) in [
         (666, b"MonSnowBear07".as_slice(), 21),
         (774, b"MonWarsBBR", 1),
+        (536, b"MonPen01", 10),
+        (623, b"MonSeal01", 8),
+        (737, b"MonTurtle01", 28),
+        (501, b"MonGolem01", 22), // Four optional objects and 18 required enemies.
     ] {
         let shared = registry_foundation_tests::empty(0x63);
         {
