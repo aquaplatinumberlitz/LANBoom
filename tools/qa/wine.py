@@ -560,15 +560,23 @@ class Batch:
         # PvE may use a different panel from PvP. Retain both views even
         # when the reference is absent or the animation expires.
         seen = set()
-        for i, delay in enumerate((0, 1, 2, 3, 4)):
-            target = rank + delay
-            if target > time.monotonic():
-                time.sleep(target - time.monotonic())
-            for who in pair:
-                frame = who.frame()
+        captured = []
+        # A stall writing the first PNG can outlast the entire result panel.
+        # Keep the ten small frames in memory until both seats are sampled.
+        try:
+            for i in range(5):
+                delay = rank + i - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+                for who in pair:
+                    frame = who.frame()
+                    captured.append((who, i, time.monotonic() - rank, frame))
+                    if references and all(who.visible(name, frame) for name in labels):
+                        seen.add(who.name)
+        finally:
+            save(self.dest / "panel-times.json", [(w.name, n, t) for w, n, t, _ in captured])
+            for who, i, _, frame in captured:
                 who.snap(f"settle{i}", frame)
-                if references and all(who.visible(name, frame) for name in labels):
-                    seen.add(who.name)
         for who in pair:
             who.state = advance(who.state, "result")
         guest.return_pair(host, start)
@@ -601,6 +609,8 @@ class Batch:
             raise AssertionError("PvE settlement changed gear or cash")
         if not references:
             raise FileNotFoundError(f"need verified PvE {outcome} references")
+        if len(seen) != 2 and any(t > n + 1 for _, n, t, _ in captured):
+            raise FileNotFoundError("late sampling missed PvE result; inspect panel-times.json")
         if len(seen) != 2:
             raise AssertionError(f"missing PvE {outcome} title or incorrect level 1 award on either screen")
 
@@ -712,12 +722,14 @@ class Batch:
             if dead(rows):
                 break
             self.mark(host.name, f"strike{i}")
-            depth = .29 if i % 2 == 0 else .42
-            host.hold("Right", .265)
+            # Reach the open column beside the log and retreat to x4, not
+            # the approach to the gap where penguins turn after the first blast.
+            depth = .265
+            host.hold("Right", .265 if i == 0 else .49)
             host.hold("Down", depth)
             host.hold("space", .12)
             host.hold("Up", depth)
-            host.hold("Left", .265)
+            host.hold("Left", .49)
             for who in (host, guest):
                 who.snap(f"plant{i}")
             time.sleep(2.65)
