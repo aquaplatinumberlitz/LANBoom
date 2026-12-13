@@ -56,7 +56,7 @@ và `/home/admin/boom/LANBoom-QA-HANDOFF-TO-CODEX.md`. Dùng yêu cầu mới h�
 
 ## Phân bổ và chọn phép kiểm
 
-Dành khoảng **75% chơi thật, tìm, sửa và kiểm lại lỗi; 20% công cụ; 5% bàn giao**.
+Dành khoảng **70% QA và sửa lỗi; 15% tự động hóa; 10% refactor Rust; 5% báo cáo và bàn giao**.
 Vừa chơi vừa chuẩn hóa. Đọc [cách chạy](runner.md) để tiếp tục ca dở.
 
 - Theo rủi ro, ưu tiên văng, mất kết nối, sai giao dịch và chức năng nhiều phụ thuộc.
