@@ -43,6 +43,15 @@ impl Session {
             && next.host == Some(self.identity)
             && r.maps.is_some()
             && matches!(r.wire_room_mode(), Some(14 | 16));
+        // A joining PvP client shows the default Forest07 until 117.
+        // Keep the roster order and final write fence, without pausing
+        // between snapshots while the player can already click Ready.
+        let pvp_guest = r.rules.c2_c3.utilities
+            && r.maps.is_some()
+            && next.host.is_some_and(|id| id != self.identity)
+            && matches!(r.room_mode(), Some(0 | 12));
+        let immediate = coop_creator || pvp_guest;
+        let peer_delay = if pvp_guest { 0 } else { 3000 };
         let mut own_packets = vec![("own106".into(), r.player(m, next.host)?)];
         append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
         effects.push((
@@ -54,7 +63,7 @@ impl Session {
             Runtime::member_batch(
                 m.key,
                 None,
-                if coop_creator { 0 } else { 2000 },
+                if immediate { 0 } else { 2000 },
                 vec![("own110".into(), r.slot(m, next.host)?)],
             ),
         ));
@@ -62,7 +71,7 @@ impl Session {
             if peer.key != m.key && !r.rostered.contains(&(m.key, peer.key)) {
                 let mut peer_packets = vec![("peer106".into(), r.player(peer, next.host)?)];
                 append_pet_428(&mut peer_packets, "peer428", peer.slot, peer.pet.as_ref())?;
-                let mut batch = Runtime::member_batch(m.key, None, 3000, peer_packets);
+                let mut batch = Runtime::member_batch(m.key, None, peer_delay, peer_packets);
                 batch.subject = Some(peer.key);
                 effects.push((self.identity, batch));
                 roster_pairs.push((m.key, peer.key));
@@ -75,7 +84,7 @@ impl Session {
             {
                 let mut peer_packets = vec![("peer106".into(), r.player(m, next.host)?)];
                 append_pet_428(&mut peer_packets, "peer428", m.slot, m.pet.as_ref())?;
-                let mut batch = Runtime::member_batch(peer.key, None, 3000, peer_packets);
+                let mut batch = Runtime::member_batch(peer.key, None, peer_delay, peer_packets);
                 batch.subject = Some(m.key);
                 roster_pairs.push((peer.key, m.key));
                 effects.push((peer.key.identity, batch));
@@ -84,7 +93,7 @@ impl Session {
         let mut final_batch = Runtime::member_batch(
             m.key,
             None,
-            if coop_creator { 0 } else { 4000 },
+            if immediate { 0 } else { 4000 },
             vec![
                 ("table238".into(), r.reply(Template::Table238, None)),
                 ("map117".into(), r.reply(Template::Map117, None)),
