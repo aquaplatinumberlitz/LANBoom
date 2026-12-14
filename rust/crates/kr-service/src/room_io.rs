@@ -2638,6 +2638,14 @@ impl Runtime {
         if self.emit_f3_monhost_132() {
             stage_post.push(("stage-monhost132".into(), f3_monhost_132()?));
         }
+        // KR rebuilds actors from the original roster on stage load even
+        // when the departing slot was omitted from the new spawn list.
+        for participant in next.participants.values().filter(|p| p.departed.is_some()) {
+            stage_post.push((
+                "stage-departure170-19".into(),
+                packet(170, wire::departure170(participant.member.slot)?),
+            ));
+        }
         for peer in Self::transport_representatives(next.members.values()) {
             effects.push((
                 peer.key.identity,
