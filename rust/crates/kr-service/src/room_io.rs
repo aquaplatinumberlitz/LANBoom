@@ -6229,12 +6229,12 @@ impl Session {
                             .body_opt(Template::Start121)
                             .and_then(|body| wire::start121_map(body).ok());
                         let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
-                        // CP461: KR 00967 displays two minutes in both modes.
+                        // The two Forest arenas use a two-minute HUD.
                         // Play196 is due one second after the loading barrier.
                         if !solo
                             && next.player_round()
                             && matches!(r.wire_room_mode(), Some(0 | 12))
-                            && map_ref == Some((328, b"Forest07".as_slice()))
+                            && matches!(map_ref, Some((328, b"Forest07") | (329, b"Forest12")))
                         {
                             next.pvp_draw_after = Duration::from_secs(121);
                         }

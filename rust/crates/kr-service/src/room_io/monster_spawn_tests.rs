@@ -116,11 +116,14 @@ fn loaded_pair(mode: u8, code: u16, name: &[u8]) -> (Shared, Session, Session) {
 }
 
 #[test]
-fn forest07_timeout_follows_hud_only_in_normal_and_captain() {
+fn forest_timeout_follows_hud_only_for_verified_map_pairs_in_normal_and_captain() {
     use crate::four_results::{Outcome, outcome};
     for (mode, code, name, deadline) in [
         (0, 328, b"Forest07".as_slice(), 121),
         (12, 328, b"Forest07", 121),
+        (0, 329, b"Forest12", 121),
+        (12, 329, b"Forest12", 121),
+        (12, 328, b"Forest12", 185),
         (0, 329, b"Forest07", 185),
         (0, 328, b"OtherMap", 185),
     ] {
@@ -133,7 +136,8 @@ fn forest07_timeout_follows_hud_only_in_normal_and_captain() {
         );
         assert_eq!(
             outcome(&r.model, at + Duration::from_secs(deadline)),
-            Some(Outcome::TimedDraw)
+            Some(Outcome::TimedDraw),
+            "mode {mode}, map {code}, deadline {deadline}"
         );
         r.channels.clear();
     }
