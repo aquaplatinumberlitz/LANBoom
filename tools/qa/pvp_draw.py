@@ -11,10 +11,10 @@ class MissedTie(FileNotFoundError):
     """A real winner was observed; the simultaneous-death trigger was missed."""
 
 
-def check_draw(batch, guest, host, before, *, timed, captain=False):
+def check_draw(batch, guest, host, before, *, timed, captain=False, map_name="Forest07"):
     for attempt in range(3):
         try:
-            return _play(batch, guest, host, before, timed=timed, captain=captain, attempt=attempt)
+            return _play(batch, guest, host, before, timed=timed, captain=captain, attempt=attempt, map_name=map_name)
         except MissedTie:
             # Reuse the same lobby only after the previous round settled.
             if attempt == 2:
@@ -23,11 +23,13 @@ def check_draw(batch, guest, host, before, *, timed, captain=False):
             save(batch.dest / f"before-retry-{attempt + 1}.json", before)
 
 
-def _play(batch, guest, host, before, *, timed, captain, attempt):
+def _play(batch, guest, host, before, *, timed, captain, attempt, map_name):
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = host.create(captain=True) if captain else host.create()
     if batch.event(opened, "native_tls_room_map_selected")["map_name"] != "Forest07":
         raise FileNotFoundError("need standard Forest07")
+    if map_name != "Forest07":
+        host.map(map_name, captain=captain)
     host.team()
     guest.join()
     guest.ready(host)
@@ -50,7 +52,16 @@ def _play(batch, guest, host, before, *, timed, captain, attempt):
             jobs = [pool.submit(who.hold, "space", 0.16) for who in pair]
             for job in jobs:
                 job.result()
-    batch.event(start, "native_tls_room_s2c", 175, 18 if timed else 27)
+    try:
+        batch.event(start, "native_tls_room_s2c", 175, 18 if timed else 27)
+    except TimeoutError:
+        if not timed:
+            raise
+        # Preserve evidence if the default three-minute server deadline
+        # outlasts a two-minute map. Still check the eventual settlement.
+        for who in pair:
+            who.snap("late-clock")
+        batch.event(start, "native_tls_room_s2c", 175, 70)
     time.sleep(2)
     frames = [who.frame() for who in pair]
     for who, frame in zip(pair, frames, strict=True):
@@ -84,7 +95,7 @@ def _play(batch, guest, host, before, *, timed, captain, attempt):
         save(batch.dest / f"miss-{attempt}.json", data)
         ids = set(batch.cfg["players"])
         amounts = {p: 100 if outcome == "win" else 30 for p, outcome, _ in players}
-        if (len(info) != 1 or info[0][1:4] != ("Forest07", "complete", "elimination")
+        if (len(info) != 1 or info[0][1:4] != (map_name, "complete", "elimination")
                 or sorted((out, state) for _, out, state in players) != [("loss", "present"), ("win", "present")]
                 or set(amounts) != ids or peers != dict.fromkeys(streams, 2)
                 or sorted(ledger) != sorted((info[0][0], p, n, n) for p, n in amounts.items())):
@@ -97,8 +108,8 @@ def _play(batch, guest, host, before, *, timed, captain, attempt):
     ids = batch.cfg["players"]
     if sorted(players) != sorted((p, "draw", "present") for p in ids):
         raise AssertionError("both players must finish with a draw")
-    if len(info) != 1 or info[0][1:3] != ("Forest07", "complete"):
-        raise AssertionError("expected one completed Forest07 match")
+    if len(info) != 1 or info[0][1:3] != (map_name, "complete"):
+        raise AssertionError(f"expected one completed {map_name} match")
 
     check_rewards(balances(before), balances(batch.snapshot()), ledger, ids)
     if any((match, xp, gold) != (info[0][0], 50, 50) for match, _, xp, gold in ledger):

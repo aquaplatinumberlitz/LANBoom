@@ -462,9 +462,20 @@ phiên bot đóng sạch, sau đó mẫu S1 khỏe với 0 phòng và đúng s�
 người còn mở. Kiểm cả lỗi luồng phát sinh sau khi đã hiện sảnh.
 Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 
-## Bốn máy, Forest07
+## PvP và Săn thủ lĩnh, Forest07 và Forest12
 
 S1 thường, fixture VI `four606.json` (mở rộng `draw590.json`).
+
+`PVP-FOREST12` và `CAPTAIN-FOREST12`: cùng luật loại người 2v2
+như Forest07 bên dưới. Từ Forest07 đổi sang Forest12 (329) trước khi
+chọn đội. Chế độ thường dùng danh sách lớn, Săn thủ lĩnh dùng hộp nhỏ
+(dòng y=381). Kiểm preview, lựa chọn phía server và tên bản đồ trong DB.
+Không dùng danh sách Forest12 cho các lượt cứu hoặc chuyển vai trên Forest07.
+
+`PVP-TIME-FOREST12` và `CAPTAIN-TIME-FOREST12`: hai máy không loại nhau
+đến hết giờ. Kiểm HUD, thời gian ghi DB 120–126 giây, bốn nhãn HÒA và
+thưởng 50 EXP + 50 vàng mỗi người. Khi trễ, giữ ảnh late-clock và chờ
+thêm tối đa 70 giây để lưu kết quả thực, không nới ngưỡng đạt.
 
 Với `--case PVP-QUIT --case CAPTAIN-QUIT`, B là chủ phòng và rời khi
 C cùng đội còn sống. PvP phải tiếp tục ít nhất 10 giây cho tới khi C

@@ -521,7 +521,7 @@ class Client:
         if captain:
             self.snap("captain-selected")
         self.click(342, 479)
-        self.screen("room")
+        self.screen("room", 10 if early else 16)
         self.batch.event(start, "native_tls_room_request", 585)
         if not early:
             self.batch.event(start, "native_tls_room_setup_written")
@@ -600,7 +600,8 @@ class Client:
         self.batch.event(start, "native_tls_room_request", 97)
         self.screen("blue")
 
-    def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True, first_list="coop_list"):
+    def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True, first_list="coop_list",
+            captain=False):
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
@@ -638,6 +639,11 @@ class Client:
             return
         coop_rows = {"MonGolem01": 199, "MonPen01": 213, "MonSeal01": 227, "MonSnowBear07": 241,
                      "MonTurtle01": 255, "MonWarsBBR": 268}
+        # Captain uses the compact dialog, but has its own map list.
+        if captain:
+            if name != "Forest12":
+                raise FileNotFoundError("unverified Captain map row")
+            coop_rows = {"Forest12": 381}
         if name in coop_rows:
             # Fresh rooms can ignore the first click while the buttons animate.
             # Check both cyan rails and the navy list, not a fixed sleep.
@@ -645,7 +651,7 @@ class Client:
                 frame = self.frame()
                 rail = ((315, 83), (615, 99), (250, 513), (540, 511))
                 if (all(frame.getpixel(pt) == (12, 223, 255) for pt in rail)
-                        and frame.getpixel((400, 310)) == (1, 68, 141)):
+                        and frame.getpixel((475 if captain else 400, 310)) == (1, 68, 141)):
                     return frame
 
             try:
@@ -658,7 +664,7 @@ class Client:
                 self.batch.mark(self.name, "map-reopen")
                 self.click(709, 457)
                 picker = wait(opened, self.until(5), "co-op map list")
-            self.snap("coop-picker", picker)
+            self.snap("captain-picker" if captain else "coop-picker", picker)
             if preview:
                 # Pen is highlighted on the second open. Check the stable
                 # rows from Seal down, then verify the selected preview.
@@ -671,8 +677,10 @@ class Client:
             start = self.batch.mark(self.name, "confirm-" + name)
             self.click(340, 517)
             if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:
-                raise AssertionError("wrong co-op map")
+                raise AssertionError("wrong map: expected " + name)
             self.screen("room")
+            if captain:
+                self.screen("forest12")
             if preview:
                 self.screen("preview_" + name)
             return

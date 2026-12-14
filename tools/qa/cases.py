@@ -19,10 +19,19 @@ AI_OPENINGS = {
     "ai-tomb": "Fm_AIBtlTomb22",
 }
 
+DRAW_CASES = {
+    "pvp-draw", "pvp-stalemate", "captain-stalemate",
+    "pvp-time-forest12", "captain-time-forest12",
+}
+
 FOUR_SEATS = {
+    "pvp-forest12", "captain-forest12",
     "captain-duo", "captain-transfer", "captain-quit",
     "pvp-quit", "pvp-four", "pvp-contact", "pvp-rescue",
 }
+
+PVP_MAPS = {recipe: "Forest12" if recipe.endswith("-forest12") else "Forest07"
+            for recipe in FOUR_SEATS | DRAW_CASES}
 
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
 
@@ -71,10 +80,14 @@ ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
 PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead, one payment each and four HÒA labels|pvp-draw
 PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
+PVP-TIME-FOREST12|P1|C|create map team start result return_room leave|Forest12 two-minute HUD and draw on both clients, one reward per player|pvp-time-forest12
+CAPTAIN-TIME-FOREST12|P1|C|create map team start result return_room leave|Captain Forest12 two-minute HUD and draw on both clients, one reward per player|captain-time-forest12
 CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
 CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|
 PVP-QUIT|P0|C|create team ready play result return_room leave|Forest07 2v2: host exits; only the last elimination ends the round|pvp-quit
 CAPTAIN-QUIT|P0|C|create team ready play result return_room leave|Captain 2v2: host captain leaves with a surviving teammate; three results and payments|captain-quit
+PVP-FOREST12|P0|C|create map team ready play result return_room leave|Forest12 2v2: both red players eliminated, four matching results and rewards|pvp-forest12
+CAPTAIN-FOREST12|P0|C|create map team ready play result return_room leave|Forest12 2v2: ordinary death does not end the round, captain loss does|captain-forest12
 CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: regular member elimination does not finish the match; captain loss ends it on four seats|captain-duo
 CAPTAIN-TRANSFER|P0|C|create team ready play result return_room ready play result return_room leave|Captain 2v2: D pops red captain for KILL 01; losing D alone ends the rematch with counters reset|captain-transfer
 PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four
