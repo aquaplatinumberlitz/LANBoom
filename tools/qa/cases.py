@@ -53,6 +53,8 @@ STAGE_EXIT = {"boss-host-stage", "boss-guest-stage", *STAGE_LOSS}
 EXIT_BOSS = {"boss-host-quit", "boss-guest-quit", *STAGE_EXIT}
 
 DEFEAT_MAPS = {
+    "golem-lane-host": "MonGolem01",
+    "golem-lane-guest": "MonGolem01",
     "golem-host-quit": "MonGolem01",
     "golem-guest-quit": "MonGolem01",
     "snow-defeat": "MonSnowBear07",
@@ -207,6 +209,8 @@ PEN-HIT|P0|C|create map ready play quit_match|MonPen01: hit a penguin while aliv
 GOLEM-WIN|P0|C|create map ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
 BOSS-WIN|P0|C|create map ready play result return_room leave|MonWarsBBR to MonGolem01: defeat boss, clear all 18, verify both victories and payouts|boss-win
 GOLEM-LANE|P0|C|create map ready play quit_match|Hit in the lower left lane of MonGolem01; count removals on both clients, quit to lobby|golem-lane
+GOLEM-LANE-HOST|P0|C|create map ready play result return_room leave|After lower lane removals, transfer only live Golems to B; B can plant and lose|golem-lane-host
+GOLEM-LANE-GUEST|P0|C|create map ready play result return_room leave|After lower lane removals, B quits without re-delegation; A can plant and lose|golem-lane-guest
 GOLEM-SYNC|P0|C|create map ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
 BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem
 BOSS-GAUGE|P1|C|create map ready play quit_match|Verify HP fill, orange at hit five and nine updates on both views of MonWarsBBR|boss-gauge

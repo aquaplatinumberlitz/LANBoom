@@ -1,40 +1,47 @@
-# LANBoom · QA trước Open Beta · 14/12/2026
+# LANBoom · QA trước Open Beta · 15/12/2026
 
-**Chưa đạt Open Beta.** [CP481](../evidence/checkpoints/records/CP481.json) · Wine 10 VI, KR 00967.
-S1 fast829 + player403: thắng Golem trực tiếp và sau boss, kiểm cả
-bốn hướng rời trận. **FAIL đồng bộ Golem**, 5 ca BLOCKED. Đang kiểm
-PvP và Săn thủ lĩnh bốn máy với player813 trên cùng S1.
+**Chưa đạt Open Beta.** [CP482](../evidence/checkpoints/records/CP482.json) · Wine 10 VI, KR 00967.
+S1 fast829 + player813: chín trận Forest07 bốn máy, đủ 36 khoản
+và 170 ô vàng đúng trên 34 ảnh. **P0 đồng bộ Golem vẫn FAIL** trên
+player403. Tách kết quả theo gói; chưa nghiệm thu bản sau refactor #1275.
 [Chi tiết](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `d26cb6f39918` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
+S1 `d26cb6f39918` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 94 | 88 | 18 | 17 | 1 | 0 | 4 | 72 |
-| P1 | 78 | 54 | 2 | 2 | 0 | 0 | 1 | 75 |
-| P2 | 9 | 7 | 0 | 0 | 0 | 0 | 0 | 9 |
-| Tổng | 181 | 149 | 20 | 19 | 1 | 0 | 5 | 156 |
+| P0 | 97 | 91 | 6 | 6 | 0 | 0 | 1 | 90 |
+| P1 | 78 | 54 | 2 | 2 | 0 | 0 | 0 | 76 |
+| P2 | 9 | 7 | 2 | 2 | 0 | 0 | 0 | 7 |
+| Tổng | 184 | 152 | 10 | 10 | 0 | 0 | 1 | 173 |
 
-Lô: `qa1129-play832`, `qa1129-win839`, `qa1129-ice842`.
+Lô: `qa1129-group836`, `qa1129-save846`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| Monster, AI | 7/7 ảnh phòng đúng. Hai đường thắng Golem, năm màn thua, máu và giờ boss, Pen hạ 4. | Lệch Golem trực tiếp 17,86% trung vị, sau boss đỉnh 24,55%. Snow tối đa 4/5 cột; Rùa, Seal chưa đạt còn sống; Seal thua thiếu ảnh HELP. |
-| Multiplayer, lifecycle | Rời Golem và boss cả hai chiều, kiểm giao quyền và 8 khoản. | Ready sớm, reconnect, Internet, tray, DPI, EN/KO. |
-| PvP, Săn thủ lĩnh | Xem player813 bên dưới. | Cờ, hồi sinh, luật mất thủ lĩnh khi còn đồng đội. |
+| PvP | 2v2, ba đội 2–2–2, chạm đối thủ và cứu đồng đội; chặn 2–1–1. | Map khác và hòa. |
+| Săn thủ lĩnh | 2v2, chuyển vai qua ván, cứu A, D có SAVE 01. Chặn 2–1–1. | Cờ, hồi sinh. Ba đội: D vẫn đặt sau khi mất A, chưa rõ luật KR. |
+| Multiplayer, lifecycle | Rớt chủ và vào lại cả hai mode, cả sau đổi vai. | Ready sớm, Internet, tray, DPI, EN/KO. |
+| Monster, AI | Xem player403 bên dưới. | Lệch quái, đợt sau và thắng đủ map. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
-**Cùng S1, player813** `c84a77cc3c69`: [CP480](../evidence/checkpoints/records/CP480.json)
-group836 3 PASS, 1 BLOCKED. Forest07 ba đội 2–2–2 đủ 36 nhãn và
-sáu khoản mỗi mode. Săn thủ lĩnh: D vẫn đặt sau khi A bị loại, chưa rõ
-luật KR. Chặn lệch đội 2–1–1 cả hai mode, cảnh báo một dòng. Không cộng vào bảng.
+**Cùng S1, player403** `700793f0bc10`, không cộng vào bảng:
+[CP481](../evidence/checkpoints/records/CP481.json) 7/7 phòng đúng,
+thắng Golem cả hai đường, máu và giờ boss, bốn hướng rời. Lệch Golem
+17,86% trung vị khi vào thẳng, đỉnh 24,55% sau boss. marker853 thua đủ
+sáu map với ảnh HELP đồng thời (win839 thiếu ảnh Hải cẩu). Sau khi
+hạ một Golem, chủ rời (repeat868) và khách rời (guest873) đều đạt;
+migrate859 lỗi truy vấn của bộ kiểm, repeat868 thiếu ảnh đầu hướng khách.
+aim856
+hạ sao cầu và sao bắt buộc khi cả hai sống; ice842 có tử vong.
+Snow tối đa 4/5 cột, Seal chưa hạ khi còn sống, Pen mới hạ 4/10.
 
 **Lịch sử, không chuyển điểm.** [CP479](../evidence/checkpoints/records/CP479.json)
 S1 dash794 `a12ddb89f675`, player813: Forest12 2v2 đúng 6/6 ảnh đầu;

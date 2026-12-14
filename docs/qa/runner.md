@@ -422,6 +422,12 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   người ở lại, kiểm số 204 chuyển quyền trên đúng luồng: 22 hoặc 1
   khi chủ rời và 0 khi khách rời. Tách riêng 204 đầu màn sau 600.
   Log không có ID từng quái, chỉ kiểm được số lượng và luồng nhận.
+* `GOLEM-LANE-HOST` và `GOLEM-LANE-GUEST` dùng cùng phép kiểm sau
+  khi đã hạ quái ở góc dưới trái. Lấy mốc ID trước khi tạo trận.
+  Kiểm số 204 khi chủ rời bằng 22 trừ số quái đã hạ. Đối chiếu thêm
+  sáu ảnh góc dưới trái của người ở lại trước lần đặt tiếp theo.
+  Trước khi đánh, lấy 6–12 ảnh mỗi máy nếu ba con còn chồng lên nhau;
+  giữ ngưỡng đỉnh diện tích 90–120 ô trên mỗi máy.
 * SNOW-TIMEOUT đợi hết giờ. SNOW/PEN/SEAL/TURTLE/GOLEM-DEFEAT
   dùng hai máy cấp 1 (`qa1129-win106.json`). Đứng tách nhau trên hai
   ô riêng, đặt tại chỗ tối đa hai lượt. Chụp hai máy trước và sau nổ,
@@ -433,6 +439,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   chứng thì BLOCKED. Chỉ áp quy tắc này cho kịch bản trên.
   Kiểm hai chữ HELP! trên mỗi màn bằng số điểm viền RGB (90,23,20)
   ±2 mỗi kênh, ít nhất 100 điểm tại mỗi vị trí trong cùng cặp ảnh.
+  Lấy đồng thời, tối đa bốn cặp cách nhau 250 ms khi chưa thấy đủ
+  dấu và chưa có báo chết. Không ghép hai thời điểm khác nhau.
   ROI theo tọa độ trong `role_clock.help_outlines`, chỉ đúng cho
   đường đi trên, VI 800×600. Thiếu ảnh rõ: BLOCKED sau khi kiểm sổ.
   Replay snow135 025/026 thu [0,0] và [462,0], probe148 025/026
@@ -625,6 +633,9 @@ và lưu `scores.json`. Chạm đối thủ: D 01/00, cứu đồng đội: D 00
 ô khác, tự vỡ và ván mới tự loại: 00/00. Chỉ thử chụp lại nếu chưa đọc
 được (ví dụ LEVEL UP che bảng); không chọn lại ảnh nếu đã đọc sai điểm.
 Không dùng điểm để suy ra vàng, EXP hoặc danh tính người đặt boom.
+Trong trận bốn và sáu máy, đọc riêng số vàng từng dòng và tổng cá nhân
+ở chân bảng, so với sổ giao dịch. Giữ dòng đầu của B nếu B rời.
+Không đọc được thì BLOCKED, đọc được nhưng sai thì FAIL.
 
 Thử mất kết nối sau khi cả bốn máy đã có HUD đúng mode. Dùng cùng
 `four606.json` cho ba ca sau, không tắt S1 hoặc A/C/D giữa các ca:
