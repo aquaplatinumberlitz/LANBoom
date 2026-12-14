@@ -27,6 +27,18 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_wave_hit_after_both_confirmed_deaths_is_not_a_removal(self):
+        from qa.model import wave_hits
+
+        death = dict(event="native_tls_room_request", opcode=127, subtype=19)
+        peer = dict(event="native_tls_room_s2c", opcode=170, label="life170-19", stream_id=4)
+        hit = dict(event="native_tls_coop_hit", object=0)
+        other = dict(peer, stream_id=8)
+        self.assertEqual(wave_hits([death, peer, death, other, hit]), ([], [hit]))
+        for rows in ([death, peer, hit, death, other], [death, peer, death, peer, hit],
+                     [death, peer, other, hit]):
+            self.assertEqual(wave_hits(rows), ([hit], []))
+
     def test_four_seats_reject_captain_retained_in_normal_rematch(self):
         from qa.four import check_round
 

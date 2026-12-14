@@ -101,6 +101,21 @@ def matrix():
     )
 
 
+def wave_hits(events):
+    """129 logs a report, not a removal. The server ignores hits after both deaths."""
+    deaths = 0
+    confirmed = set()
+    live, late = [], []
+    for row in events:
+        if row["event"] == "native_tls_room_request" and row.get("opcode") == 127 and row.get("subtype") == 19:
+            deaths += 1
+        if row["event"] == "native_tls_room_s2c" and row.get("label") == "life170-19":
+            confirmed.add(row["stream_id"])
+        if row["event"] == "native_tls_coop_hit":
+            (late if deaths == 2 and len(confirmed) == 2 else live).append(row)
+    return live, late
+
+
 def audit(events, opcodes=(), stream=None):
     """Only pass the slice since the action began; unattributed soft guards are not proof."""
     for event in events:
