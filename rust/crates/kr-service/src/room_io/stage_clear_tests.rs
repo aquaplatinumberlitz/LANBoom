@@ -1,6 +1,61 @@
 use super::*;
 
 #[test]
+fn monster_departure_transfers_only_live_objects_without_resetting_damage() {
+    let shared = registry_foundation_tests::empty(0x68);
+    let mut runtime = shared.lock().unwrap();
+    let room = &mut runtime.model;
+    room.set_player_round();
+    room.set_allow_coop_single_team_start(true);
+    room.set_emit_f3_spawn_203_204(true);
+    let a = room.enter(1, 11, true).unwrap();
+    let b = room.enter(2, 22, false).unwrap();
+    room.setup(a).unwrap();
+    room.setup(b).unwrap();
+    room.ready(b).unwrap();
+    let round = room.begin(a).unwrap();
+    room.ack(a, round).unwrap();
+    room.ack(b, round).unwrap();
+    let now = Instant::now();
+    for (code, map, count, hits) in [
+        (774, b"MonWarsBBR".as_slice(), 1u16, 1),
+        (501, b"MonGolem01", 22, 1),
+        (666, b"MonSnowBear07", 21, 3),
+    ] {
+        let mut active = runtime.model.clone();
+        map_monsters(&mut active, Some((code, map)), 0)
+            .unwrap()
+            .unwrap();
+        for _ in 0..hits {
+            active.monster_hit(0, now);
+        }
+        for leaving in [a, b] {
+            let mut next = active.clone();
+            next.depart_player(leaving, now).unwrap();
+            let batches = runtime.continuing_departure(leaving, &next, round).unwrap();
+            assert_eq!(batches.len(), 1);
+            let packets = &batches[0].1.packets;
+            assert_eq!(packets[0].1.opcode, 170);
+            if leaving == b {
+                assert_eq!(packets.len(), 1);
+                continue;
+            }
+            let first = u16::from(code != 774);
+            assert_eq!(packets.len(), usize::from(count - first) + 1);
+            for ((_, packet), id) in packets[1..].iter().zip(first..count) {
+                assert_eq!(packet.opcode, 204);
+                assert_eq!(packet.payload, f3_delegate_only_204(id, 1).unwrap().payload);
+            }
+            if code == 774 {
+                assert_eq!(next.f3_boss_hp(), Some(crate::room::WARS_HP - 1));
+            }
+            next.coop_victory = Some(now);
+            assert!(monsters::transfer_packets(&next).unwrap().is_empty());
+        }
+    }
+}
+
+#[test]
 fn monster_active_roster_and_required_objects() {
     for (code, map, count, first_required) in [
         (536, b"MonPen01".as_slice(), 10, 0),
