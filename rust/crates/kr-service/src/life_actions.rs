@@ -79,7 +79,8 @@ struct Clear {
     trap: String,
     report: Report,
     targets: BTreeSet<Membership>,
-    consume: bool,
+    // No teammate means the player consumed their own needle.
+    rescuer: Option<u8>,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -88,6 +89,7 @@ pub(crate) struct State {
     grant: Option<Grant>,
     stage: Option<Stage>,
     clear: Option<Clear>,
+    pub(crate) saved_by: [u8; 8],
 }
 impl State {
     pub(crate) fn interrupt(&mut self) {
@@ -232,19 +234,19 @@ impl Player {
         let result = match &action {
             Action::Stage(_) | Action::Consume(_) if policy.needle() => {
                 match self.apply_needle_action(report, trap.clone(), &action) {
-                    Ok(Some(prefix)) => (prefix, true),
+                    Ok(Some(prefix)) => (prefix, None),
                     Ok(None) => return (report.decision("accepted", false), None),
                     Err(reason) => return (report.decision(reason, false), None),
                 }
             }
-            Action::Rescue(_, forward) if policy.rescue() => {
-                if !rescuer_eligible {
+            Action::Rescue(aux, forward) if policy.rescue() => {
+                if !rescuer_eligible || *aux >= 8 {
                     return (
                         report.decision("rescuer_not_current_friendly_eligible", false),
                         None,
                     );
                 }
-                (forward.clone(), false)
+                (forward.clone(), Some(*aux))
             }
             _ => return (report.decision("life_action_disabled", false), None),
         };
@@ -256,7 +258,7 @@ impl Player {
             trap,
             report: report.clone(),
             targets: unique,
-            consume: result.1,
+            rescuer: result.1,
         });
         (report.decision("accepted", true), Some(result.0))
     }
@@ -282,7 +284,7 @@ impl Player {
                     trap,
                     report: report.clone(),
                     targets: BTreeSet::new(),
-                    consume: true,
+                    rescuer: None,
                 });
                 self.complete_action();
                 report.decision("accepted", false)
@@ -306,7 +308,10 @@ impl Player {
     }
     fn complete_action(&mut self) {
         if let Some(clear) = self.actions.clear.take() {
-            if clear.consume {
+            if let Some(slot) = clear.rescuer {
+                let count = &mut self.actions.saved_by[usize::from(slot)];
+                *count = count.saturating_add(1);
+            } else {
                 self.actions.credit = false;
             }
             self.actions.stage = None;
@@ -520,12 +525,21 @@ mod tests {
         let digest = Report::parse(&bytes(RESCUE)).unwrap().digest;
         p.action_delivered(&digest, keys()[1]);
         assert!(p.trap.is_some());
+        assert_eq!(p.actions.saved_by, [0; 8]);
+        let mut interrupted = p.clone();
+        interrupted.actions.interrupt();
+        interrupted.action_delivered(&digest, keys()[2]);
+        assert_eq!(interrupted.actions.saved_by, [0; 8]);
         p.action_forget_recipient(keys()[2]);
         assert!(p.trap.is_none() && p.actions.credit);
+        p.action_delivered(&digest, keys()[2]);
+        assert_eq!(p.actions.saved_by, [0, 1, 0, 0, 0, 0, 0, 0]);
         assert_eq!(
             act(&mut p, &bytes(RESCUE), true).0.reason,
             "duplicate_report_body"
         );
+        p.begin();
+        assert_eq!(p.actions.saved_by, [0; 8]);
     }
     #[test]
     fn solo_needle_credit_and_escape_complete_immediately_without_peers() {

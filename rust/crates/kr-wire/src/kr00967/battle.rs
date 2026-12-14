@@ -155,13 +155,14 @@ pub fn patch_rank175_result(
     updates: &[(u8, RowProgression175)],
     rewards: &[(u8, RowReward175)],
 ) -> io::Result<Vec<u8>> {
-    patch_rank175_rows(body, updates, rewards, &[])
+    patch_rank175_rows(body, updates, rewards, &[], &[0; 8])
 }
 
 /// One slot per opposing player eliminated by direct bubble contact.
 /// Repeated slots are distinct eliminations, not cumulative counter values.
-pub fn patch_rank175_kills(body: &[u8], contacts: &[u8]) -> io::Result<Vec<u8>> {
-    patch_rank175_rows(body, &[], &[], contacts)
+/// Saves are totals per rescuer slot, after completed delivery.
+pub fn patch_rank175_scores(body: &[u8], contacts: &[u8], saves: &[u8; 8]) -> io::Result<Vec<u8>> {
+    patch_rank175_rows(body, &[], &[], contacts, saves)
 }
 
 fn patch_rank175_rows(
@@ -169,6 +170,7 @@ fn patch_rank175_rows(
     updates: &[(u8, RowProgression175)],
     rewards: &[(u8, RowReward175)],
     contacts: &[u8],
+    saves: &[u8; 8],
 ) -> io::Result<Vec<u8>> {
     if body.len() < 4 {
         return Err(io::Error::other("short rank175 payload"));
@@ -216,8 +218,13 @@ fn patch_rank175_rows(
             counts[i] = counts[i]
                 .checked_add(1)
                 .ok_or_else(|| io::Error::other("rank175 kill overflow"))?;
-            // KR 00967: +6 KILL, +7 SAVE. Leave the latter untouched.
             stream[row + 6] = counts[i];
+        }
+    }
+    for (&offset, &count) in slot_offsets.iter().zip(saves) {
+        if count != 0 {
+            let row = offset.ok_or_else(|| io::Error::other("rank175 rescue slot missing"))?;
+            stream[row + 7] = count;
         }
     }
     for &(slot, prog) in updates {
@@ -1625,7 +1632,8 @@ mod tests {
     #[test]
     fn contact_kills_follow_sparse_slots_through_payout() {
         let base = rank175_players(&[(5, 3), (1, 0), (3, 0)], 3).unwrap();
-        let result = patch_rank175_kills(&base, &[5, 5]).unwrap();
+        let saves = [0, 0, 0, 1, 0, 0, 0, 0];
+        let result = patch_rank175_scores(&base, &[5, 5], &saves).unwrap();
         let paid = patch_rank175_result(
             &result,
             &[],
@@ -1641,13 +1649,13 @@ mod tests {
         )
         .unwrap();
         let stream = crate::kr00967::decode_bytes(&paid[4..]).unwrap();
-        for row in [23, 155] {
-            assert_eq!(&stream[row + 5..row + 8], &[2, 0, 0]);
-        }
+        assert_eq!(&stream[23 + 5..23 + 8], &[2, 0, 0]);
+        assert_eq!(&stream[155 + 5..155 + 8], &[2, 0, 1]);
         assert_eq!(&stream[287 + 5..287 + 8], &[1, 2, 0]);
         assert_eq!(stream[287 + 69], 100);
-        assert!(patch_rank175_kills(&base, &[2]).is_err());
-        assert!(patch_rank175_kills(&base, &[255]).is_err());
+        assert!(patch_rank175_scores(&base, &[2], &saves).is_err());
+        assert!(patch_rank175_scores(&base, &[255], &saves).is_err());
+        assert!(patch_rank175_scores(&base, &[], &[1; 8]).is_err());
     }
 
     #[test]
