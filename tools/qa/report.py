@@ -215,7 +215,7 @@ class Report:
                 entry.update(display=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
-            if recipe in {"ready-early", "host-drop", "repeat", "map-first", "map-early", "monster-first"}:
+            if recipe in {"ready-early", "host-drop", "battle-drop", "repeat", "map-first", "map-early", "monster-first"}:
                 entry = cell()
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:

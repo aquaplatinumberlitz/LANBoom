@@ -516,6 +516,14 @@ Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quy
   kiểm Ready lại, rời từng người và so DB. Không suy ra nối lại trận đang
   chơi, đứt Internet hoặc khởi động lại server. Chỉ chấp nhận EOF có chủ ý
   trên luồng cũ của B trong khoảng từ thao tác đóng tới trước khi mở lại.
+- PVP-HOST-DROP: cùng quy tắc nhưng đóng B sau khi vào trận. Với fixture
+  `four606.json`, ghép `ROOM-QUIT`, `ROOM-HOST-DROP`, `PVP-HOST-DROP` để
+  mở lại B hai lần trong cùng một lô. Không dùng lại dấu hiệu ready/cancel
+  của tiến trình cũ. A nhận đúng một 175 → 180 trên luồng đã vào phòng,
+  còn quyền chủ và được cộng 100 EXP, 100 vàng. B không gửi yêu cầu thoát
+  202 trước kết quả, phải ghi disconnected thay vì left và nhận 0.
+  Máy còn lại gửi 202 sau 175 cả khi chủ rớt. Kiểm B vào lại đúng
+  phòng với luồng mới, chưa Ready. Không chấm nối lại trận đang chơi.
 - READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
   phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
   kiểm riêng luồng trận. Với Start, kiểm 104. Trước mỗi lần bấm lặp, kiểm vị trí

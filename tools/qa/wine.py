@@ -271,8 +271,13 @@ class Batch:
             self.networks[key] = os.open("/proc/self/ns/net", os.O_RDONLY)
             self.stack.callback(os.close, self.networks[key])
         display = self.display()
-        folder = self.state / (key + "-again" if reopen else key)
-        folder.mkdir()
+        # Repeated relaunches share Wine and network state, but never a
+        # previous companion's cancel signal or ready marker.
+        if reopen:
+            folder = Path(tempfile.mkdtemp(prefix=f"{key}-again-", dir=self.state))
+        else:
+            folder = self.state / key
+            folder.mkdir()
         beat, ready = folder / "beat", folder / "ready"
         beat.write_text("1\n")
         cfg = folder / "prelogin.json"
@@ -586,7 +591,12 @@ class Batch:
         guest.join()
         guest.ready(host)
         room = self.event(start, "native_tls_room_selected", 81)
-        if forfeit:
+        if forfeit and drop:
+            joined = self.event(start, "native_tls_room_selected", 82)
+            if joined["room_session"] != room["room_session"] or joined["stream_id"] == room["stream_id"]:
+                raise AssertionError("expected distinct streams in the same room")
+            cutoff = self.forfeit(host, guest, guest_leaves=False, surviving_stream=joined["stream_id"])
+        elif forfeit:
             session = self.forfeit(host, guest, guest_leaves=True)
             guest.join()
             for who in (host, guest):
@@ -598,10 +608,7 @@ class Batch:
         else:
             if drop:
                 cutoff = self.mark(host.name, "drop_host")
-                host.check_running("before deliberate exit")
-                host.proc.kill()
-                host.proc.wait(timeout=5)
-                host.state = advance(host.state, "drop_host")
+                self.stop_host(host, "drop_host")
             else:
                 host.leave()
             guest.screen("empty0")
@@ -636,7 +643,15 @@ class Batch:
         if drop:
             return cutoff, end, room["stream_id"]
 
-    def forfeit(self, host, guest, *, guest_leaves):
+    @staticmethod
+    def stop_host(host, transition):
+        host.check_running("before deliberate exit")
+        host.proc.kill()
+        host.proc.wait(timeout=5)
+        host.state = advance(host.state, transition)
+
+    def forfeit(self, host, guest, *, guest_leaves, surviving_stream=None):
+        disconnect = surviving_stream is not None
         ids = self.cfg["players"]
         survivor, quitter = (host, guest) if guest_leaves else (guest, host)
         lost = int(guest_leaves)
@@ -649,11 +664,19 @@ class Batch:
             raise FileNotFoundError(f"missing forfeit reference: {xp}")
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         host.start_match(guest)
-        start = self.mark(quitter.name, "forfeit")
-        quitter.quit_match()
-        self.event(start, "native_tls_room_request", 202)
-        stream = self.event(start, "native_tls_room_s2c", 170)["stream_id"]
-        self.event(start, "native_tls_room_s2c", 175)
+        if not disconnect:
+            start = self.mark(quitter.name, "forfeit")
+            quitter.quit_match()
+            self.event(start, "native_tls_room_request", 202)
+            stream = self.event(start, "native_tls_room_s2c", 170)["stream_id"]
+            self.event(start, "native_tls_room_s2c", 175)
+        else:
+            start = self.mark(host.name, "drop_battle")
+            self.stop_host(host, "drop_battle")
+            stream = surviving_stream
+            wait(lambda: any(e["event"] == "native_tls_room_s2c" and e["opcode"] == 175
+                             and e["stream_id"] == stream for e in self.events()[start:]),
+                 survivor.until(15), "guest result after host disconnect")
 
         def result():
             frame = survivor.frame()
@@ -662,7 +685,8 @@ class Batch:
             return frame if all(survivor.visible(k, frame) for k in keys) else None
 
         survivor.snap("forfeit", wait(result, survivor.until(7), "forfeit result"))
-        self.event(start, "native_tls_room_return_refreshed", seconds=20)
+        wait(lambda: any(e["event"] == "native_tls_room_return_refreshed" and e["stream_id"] == stream
+                         for e in self.events()[start:]), survivor.until(20), "survivor return")
         events = self.events()[start:]
         results = [
             (e["opcode"], e["stream_id"])
@@ -671,6 +695,14 @@ class Batch:
         ]
         if results != [(175, stream), (180, stream)]:
             raise AssertionError("forfeit sent to wrong client or repeated")
+        # 202 is also emitted by the survivor after rank175, on both
+        # disconnect and voluntary quit. Only the pre-result window differs.
+        rank = next(i for i, e in enumerate(events)
+                    if e["event"] == "native_tls_room_s2c" and e["opcode"] == 175)
+        quits = sum(e["event"] == "native_tls_room_request" and e.get("opcode") == 202
+                    for e in events[:rank])
+        if quits != int(not disconnect):
+            raise AssertionError("unexpected pre-result quit count")
         survivor.screen("room")
         survivor.screen(f"empty{lost}")
         survivor.screen(f"host{1 - lost}")
@@ -695,13 +727,14 @@ class Batch:
                 "after": after["players"],
             },
         )
-        if set(outcomes) != {(win, "win", "present"), (loss, "loss", "left")}:
+        exit_kind = "disconnected" if disconnect else "left"
+        if set(outcomes) != {(win, "win", "present"), (loss, "loss", exit_kind)}:
             raise AssertionError("incorrect departure or outcome")
         wallets = [{p: (x, g) for p, x, g, _ in snap["players"] if p in ids} for snap in (before, after)]
         check_rewards(*wallets, ledger, ids)
         if {p: (x, g) for _, p, x, g in ledger} != {win: (100, 100), loss: (0, 0)}:
             raise AssertionError("unexpected forfeit reward")
-        return session
+        return start if disconnect else session
 
     def coop_start(self, host, guest, name="MonWarsBBR"):
         host.create(monster=True)
@@ -1153,7 +1186,10 @@ class Batch:
             raise AssertionError(f"wrong {name} removal on either seat")
         if sum(e.get("opcode") == 127 and e.get("subtype") == 19 for e in rows) == 2:
             self.event(start, "native_tls_room_s2c", 175, 24)
-            self.coop_result(host, guest, start, high, before, "all_dead", prior_removals=len(ids))
+            # The translucent LOSE banner depends on map brightness. Use
+            # the same two THUA rows and exact awards as coop_elimination.
+            self.coop_result(host, guest, start, high, before, "all_dead",
+                             check_loss_rows=True, prior_removals=len(ids))
             raise FileNotFoundError("loss settled before a surviving hit; rerun")
         guest.quit_match()
         host.quit_match()
@@ -2199,7 +2235,7 @@ class Batch:
                 self.client("B")
                 for key in ("C", "D"):
                     self.client(key, guest=True)
-            dual = {"pvp-draw", "pvp-stalemate", "captain-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {"pvp-draw", "pvp-stalemate", "captain-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "battle-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2222,8 +2258,9 @@ class Batch:
                 verdict = check_peer_gear(self, a, b, before)
             elif case.recipe == "bot-replace":
                 self.bot_replacement(a)
-            elif case.recipe in {"host", "forfeit", "host-drop"}:
-                drop_window = self.migration(a, b, forfeit=case.recipe == "forfeit", drop=case.recipe == "host-drop")
+            elif case.recipe in {"host", "forfeit", "host-drop", "battle-drop"}:
+                drop_window = self.migration(a, b, forfeit=case.recipe in {"forfeit", "battle-drop"},
+                                             drop=case.recipe in {"host-drop", "battle-drop"})
             elif case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
             elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
@@ -2436,13 +2473,13 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"pvp-draw", "pvp-stalemate", "captain-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {"pvp-draw", "pvp-stalemate", "captain-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "battle-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if not four and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe == "host-drop":
+            if case.recipe in {"host-drop", "battle-drop"}:
                 cut, end, host = drop_window
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:
