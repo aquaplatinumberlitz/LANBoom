@@ -1135,6 +1135,8 @@ class Batch:
                 if index == 1:
                     who.hold(forward, back)
                 depth = (.66 if who is host else .86) if index else .32
+                if recipe == "turtle-bridge" and index > 1:
+                    depth = 1.135 if who is host else 1.43
                 who.hold("Right", depth)
                 who.hold("space", .12)
                 who.hold("Left", depth + .28)
@@ -1145,17 +1147,13 @@ class Batch:
                 # Keep the right barrier intact. Plant in the gap without
                 # crossing the vertical patrol at x=200.
                 depth = .565 if index else .62
-                if index >= 3:
-                    who.hold("Up", .16)
-                else:
-                    who.hold("Down", .32)
+                # Reset against the upper wall before every approach. Mixing
+                # retreat directions could put the next bomb in the top row.
+                who.hold("Down", .32)
                 who.hold("Right", depth)
                 who.hold("space", .09)
                 who.hold("Left", depth + .12)
-                if index >= 2:
-                    who.hold("Down", .25)
-                else:
-                    who.hold("Up", .43)
+                who.hold("Up", .43)
                 return
             # Open x6 on both sides, then alternate the centre bomb.
             # Retreat against the ice on the outer row: the stop is x5
@@ -1174,13 +1172,16 @@ class Batch:
             who.hold(retreat, depth + (.15 if index == 1 else 0))
             who.hold("Left", .80)
 
-        for i in range(5):
-            for who in (host, guest):
-                if not who.compare("match"):
-                    raise FileNotFoundError("lost wave HUD")
+        def trapped(rows):
+            return any(e.get("opcode") == 127 and e.get("subtype") == 17 for e in rows)
+
+        for i in range(6 if recipe == "turtle-bridge" else 5):
+            ready = all(who.compare("match") for who in (host, guest))
             rows = self.events()[start:]
-            if dead(rows):
+            if dead(rows) or trapped(rows):
                 break
+            if not ready:
+                raise FileNotFoundError("lost wave HUD")
             self.mark(host.name, f"strike{i}")
             actors = [(host, "Down", "Up")]
             if name != "MonSeal01":
@@ -1197,6 +1198,10 @@ class Batch:
             for who in (host, guest):
                 who.snap(f"clear{i}")
             rows = self.events()[start:]
+            if recipe == "turtle-bridge" and not any(
+                e["event"] == "native_tls_coop_hit" and e["object"] >= 4 for e in rows
+            ):
+                continue
             if any(e["event"] == "native_tls_coop_hit" for e in rows):
                 break
         if any(e["event"] == "native_tls_coop_hit" for e in rows) and not dead(rows):
@@ -1204,6 +1209,16 @@ class Batch:
             for who in (host, guest):
                 who.snap("after-hit")
         rows = self.events()[start:]
+        # A bubble dims the Exit button used as the match anchor. Never
+        # act on that frame or claim a surviving hit before resolution.
+        if trapped(rows) and not dead(rows):
+            for who in (host, guest):
+                who.snap("wave-trap")
+            try:
+                wait(lambda: dead(self.events()[start:]), host.until(10), "unassisted bubble")
+            except TimeoutError as exc:
+                raise FileNotFoundError("trapped during wave; death not confirmed") from exc
+            rows = self.events()[start:]
         hits, late = wave_hits(rows)
         placed, peers, cancelled = placements(rows)
         removed = Counter(e["stream_id"] for e in rows
@@ -1225,10 +1240,15 @@ class Batch:
             self.coop_result(host, guest, start, high, before, "all_dead",
                              check_loss_rows=True, prior_removals=len(ids))
             raise FileNotFoundError("loss settled before a surviving hit; rerun")
+        if died:
+            for who in (host, guest):
+                who.screen("match", 4)
         guest.quit_match()
         host.quit_match()
         if not hits or died:
             return "BLOCKED", f"need a {name} hit without player death"
+        if recipe == "turtle-bridge" and not min(ids) < 4 <= max(ids):
+            return "BLOCKED", f"need bridge and field removals, got {sorted(ids)}"
         return "PASS", f"{len(ids)} {name} removals on both streams; no visual count or win claim"
 
     def coop_roster(self, host, guest, name):

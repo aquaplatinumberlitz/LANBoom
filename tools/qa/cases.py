@@ -35,7 +35,8 @@ FOUR_SEATS = {
 PVP_MAPS = {recipe: "Forest12" if recipe.endswith("-forest12") else "Forest07"
             for recipe in FOUR_SEATS | DRAW_CASES}
 
-WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
+WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8),
+             "turtle-hit": ("MonTurtle01", 28), "turtle-bridge": ("MonTurtle01", 28)}
 
 BATTLE_DROPS = {"battle-drop", "captain-drop"}
 
@@ -179,6 +180,7 @@ TURTLE-ROSTER|P0|C|create map ready play quit_match|MonTurtle01: 28 delegations 
 SNOW-ROSTER|P0|C|create map ready play quit_match|MonSnowBear07: check initial map monster delegations and both HUDs only|roster-MonSnowBear07
 SNOW-HIT|P0|C|create map ready play quit_match|MonSnowBear07: three separate hits per enemy; count removals on both streams, no victory claim|snow-hit
 TURTLE-HIT|P0|C|create map ready play quit_match|MonTurtle01: paired removal on initial wave with both players alive, no win claim|turtle-hit
+TURTLE-BRIDGE|P1|C|create map ready play quit_match|MonTurtle01: remove an optional bridge star and a required star on both streams while alive|turtle-bridge
 SEAL-HIT|P0|C|create map ready play quit_match|MonSeal01: paired removal on initial wave with both players alive, no win claim|seal-hit
 PEN-HIT|P0|C|create map ready play quit_match|MonPen01: hit a penguin while alive and remove it on both streams|pen-hit
 GOLEM-WIN|P0|C|create map ready play result return_room leave|MonGolem01: eliminate all 18, verify both PERFECT panels, payouts and lobby return|golem-win
