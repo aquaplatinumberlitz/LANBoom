@@ -39,6 +39,7 @@ from .model import (
     setup_window,
     snow_strikes,
     walk,
+    wave_hits,
 )
 from .report import save
 
@@ -1074,12 +1075,14 @@ class Batch:
                     who.hold(retreat, back)
                 return
             if name == "MonSeal01":
-                depth = (.48 if who is host else .58) if index else .62
-                who.hold("Down", .32 if who is host else .37)
-                who.hold("Right" if who is host else "Left", depth)
-                who.hold("space", .13)
-                who.hold("Left" if who is host else "Right", depth + .21)
-                who.hold("Up", .53)
+                # Keep the right barrier intact. Plant in the gap without
+                # crossing the vertical patrol at x=200.
+                depth = .565 if index else .62
+                who.hold("Down", .32)
+                who.hold("Right", depth)
+                who.hold("space", .09)
+                who.hold("Left", depth + .12)
+                who.hold("Up", .43)
                 return
             # Open x6 on both sides, then alternate the centre bomb.
             # Retreat against the ice on the outer row: the stop is x5
@@ -1106,28 +1109,34 @@ class Batch:
             if dead(rows):
                 break
             self.mark(host.name, f"strike{i}")
-            presses += 2
-            with ThreadPoolExecutor(2) as pool:
-                tasks = [pool.submit(strike, host, "Down", "Up", i),
-                         pool.submit(strike, guest, "Up", "Down", i)]
+            actors = [(host, "Down", "Up")]
+            if name != "MonSeal01":
+                actors.append((guest, "Up", "Down"))
+            presses += len(actors)
+            with ThreadPoolExecutor(len(actors)) as pool:
+                tasks = [pool.submit(strike, *actor, i) for actor in actors]
                 for task in tasks:
                     task.result()
             for who in (host, guest):
                 who.snap(f"plant{i}")
-            wait_after = {"MonTurtle01": (3.1, 2.25), "MonSeal01": (3.25, 1.48)}
+            wait_after = {"MonTurtle01": (3.1, 2.25), "MonSeal01": (1.65, 1.48)}
             time.sleep(wait_after.get(name, (2.45, 2.45))[int(i > 0)])
             for who in (host, guest):
                 who.snap(f"clear{i}")
             rows = self.events()[start:]
             if any(e["event"] == "native_tls_coop_hit" for e in rows):
                 break
+        if any(e["event"] == "native_tls_coop_hit" for e in rows) and not dead(rows):
+            time.sleep(.9)
+            for who in (host, guest):
+                who.snap("after-hit")
         rows = self.events()[start:]
-        hits = [e for e in rows if e["event"] == "native_tls_coop_hit"]
+        hits, late = wave_hits(rows)
         placed, peers, cancelled = placements(rows)
         removed = Counter(e["stream_id"] for e in rows
                           if e["event"] == "native_tls_room_s2c" and e["opcode"] == 205)
         died = dead(rows)
-        save(self.dest / (recipe.removesuffix("-hit") + ".json"), {"hits": hits, "presses": presses, "placed": placed, "peers": peers,
+        save(self.dest / (recipe.removesuffix("-hit") + ".json"), {"hits": hits, "late": late, "presses": presses, "placed": placed, "peers": peers,
                                      "removed": removed, "death": died})
         if cancelled or not placed or len(peers) != 2 or set(peers.values()) != {placed}:
             raise AssertionError(f"{name} placements did not reach both seats")
