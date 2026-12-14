@@ -540,6 +540,23 @@ và lưu `scores.json`. Chạm đối thủ: D 01/00, cứu đồng đội: D 00
 được (ví dụ LEVEL UP che bảng); không chọn lại ảnh nếu đã đọc sai điểm.
 Không dùng điểm để suy ra vàng, EXP hoặc danh tính người đặt boom.
 
+Thử mất kết nối sau khi cả bốn máy đã có HUD đúng mode. Dùng cùng
+`four606.json` cho ba ca sau, không tắt S1 hoặc A/C/D giữa các ca:
+
+- `CAPTAIN-FOUR-DROP`: ngắt B khi B là đội trưởng. Kết thúc ngay dù
+  C vẫn sống. `PVP-FOUR-DROP`: cùng đội hình, sau 10 giây vẫn đang
+  chơi, chỉ chốt khi C bị loại.
+- `CAPTAIN-TRANSFER-DROP`: ván một như CAPTAIN-TRANSFER, kiểm KILL 01
+  của D trên bốn máy. Ván hai B vẫn là chủ nhưng D làm đội trưởng.
+  Ngắt B, kiểm ba HUD sau 10 giây rồi mới loại D.
+
+Ba máy còn lại phải nhận 170 → 175 → 180 và thấy đúng bốn nhãn.
+Đối chiếu `settlement.json` với ví: B disconnected +0, đồng đội +30,
+hai người thắng +100. Mở lại đúng B, kiểm cùng phòng, kết nối mới,
+Ready lại. Chỉ cho phép đúng một EOF của B trong khoảng đã đánh dấu.
+Không dùng `Batch.event` để chờ 175 trong khoảng này vì sẽ chặn ngay
+EOF có chủ ý trước khi `audit_host_drop` kiểm cả lô.
+
 ## Hòa PvP, Forest07
 
 S1 thường, hai tài khoản fixture `four606.json` (từ `qa1129-shared378.json`). Chạy

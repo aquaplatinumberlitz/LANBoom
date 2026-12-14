@@ -1,8 +1,8 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP472](../evidence/checkpoints/records/CP472.json) · Wine 10 VI, KR 00967.
+**Chưa đạt Open Beta.** [CP473](../evidence/checkpoints/records/CP473.json) · Wine 10 VI, KR 00967.
 S1 `qa1129-combo732` (mã Rust trùng `6fe3c669`, PR #1259), LANBoom `player372`.
-**Đã sửa tự thoát bóng sau boss. Forest07 đạt kiểm rớt chủ và vào lại phòng.**
+**Forest07 2v2: xử đúng khi chủ rớt, kể cả sau chuyển vai đội trưởng.**
 Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
@@ -13,33 +13,36 @@ S1 `67db7a41972a` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 77 | 71 | 4 | 4 | 0 | 0 | 0 | 73 |
+| P0 | 80 | 74 | 9 | 9 | 0 | 0 | 0 | 71 |
 | P1 | 73 | 49 | 0 | 0 | 0 | 0 | 0 | 73 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 157 | 125 | 4 | 4 | 0 | 0 | 0 | 153 |
+| Tổng | 160 | 128 | 9 | 9 | 0 | 0 | 0 | 151 |
 
-Lô: `qa1129-cut735`, `qa1129-cap740`.
+Lô: `qa1129-cut735`, `qa1129-cap740`, `qa1129-four743:PVP-FOUR-DROP`, `qa1129-roles745`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
-Hai chiều rời, bốn lần mất kết nối. Năm bản ghi trận, mỗi trận đúng
-một người nhận thưởng. PVP-HOST-DROP đạt hai lần, tính một ID.
-Vào lại phòng sau trận, chưa nối lại ván đang chơi.
+ID lặp chỉ tính một lần. four743: bỏ kết quả công cụ báo sai khi ngắt
+đúng chủ Săn thủ lĩnh (EOF); giữ log, chấm lại ở roles745. Vào lại
+phòng sau trận, chưa nối lại ván đang chơi.
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Forest07: chủ hoặc khách bỏ trận. | 2v2 và đồng hồ. |
-| Săn thủ lĩnh | Forest07 1v1: chủ rớt, khách thắng. | 2v2, cờ, chọn vai, hồi sinh. |
+| PvP thường | Forest07: rời 1v1; 2v2 rớt chủ, chơi tiếp. | Đồng hồ, map khác. |
+| Săn thủ lĩnh | 1v1, 2v2 rớt chủ, KILL và chuyển vai. | Cờ, chọn vai đầu, hồi sinh. |
 | Multiplayer | Chủ rớt ở phòng và giữa trận. | Internet, nối lại ván. |
 | Monster | Dùng player403, xem dưới. | Đồng bộ, đợt sau. |
 | Shop và trang bị | Kiểm dữ liệu 8.165 dòng, 373 map. | Chưa chấm ảnh và hành vi trên gói này. |
-| Lifecycle | Hai Account, mở lại đúng phòng bốn lần. | Guest, resize, tray, EN/KO. |
+| Lifecycle | Hai Account và hai Guest, mở lại đúng phòng. | Guest → Account, resize, tray, EN/KO. |
 
-**Cùng S1, player403 `700793f0bc10` (tách bảng): 5 P0 đạt.**
+**Cùng S1, player403 `700793f0bc10` (tách bảng): 10 P0 đạt, 1 BLOCKED.**
 test736 thắng sau boss, thua hai người và thua khi chủ hoặc khách rời:
 4 trận, 8 khoản đúng. reverse739: GOLEM-SYNC đạt. Đảo vai ngoài bộ đề
 BLOCKED: đỉnh lệch 21,25%, khách trễ ở cả hai chiều. Chưa rõ nguyên nhân.
+lane744: Golem thắng trực tiếp, lối dưới 3 → 2 quái trên cả hai máy.
+SnowBear cột giữa 5 → 4. Pen và hai sao phụ Turtle đã kiểm đòn trúng
+và cập nhật hai luồng. Seal bị loại trước khi trúng, chưa chấm thắng.
 
 **Lịch sử, không chuyển điểm.** [CP471](../evidence/checkpoints/records/CP471.json)
 S1 `7d915346d7ac`, player403: 6/9 P0. Ba FAIL cùng lỗi #82: tự thoát

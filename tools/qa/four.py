@@ -51,7 +51,7 @@ def check_balances(before, after, players, ledger, ids):
         raise AssertionError("unexpected inventory, gear or cash delta")
 
 
-def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False, map_name="Forest07"):
+def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False, drop_host=False, map_name="Forest07"):
     a, b, c, d = seats = tuple(batch.clients[k] for k in "ABCD")
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = b.create(captain=captain)
@@ -70,8 +70,11 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
         stages = (3,)
     for stage in stages:
         start = start_round(batch, seats, captain)
-        if quit_host:
-            return host_exit(batch, seats, start, high, captain, before)
+        if quit_host or (drop_host and stage != 1):
+            if transfer:
+                check_scores(batch.dest, (1,))
+            room = batch.event(opened, "native_tls_room_selected", 81) if drop_host else None
+            return host_exit(batch, seats, start, high, captain, before, room, initial if transfer else None)
         if stage == 1:
             touch_bubble(batch, a, d)
             if not captain:
@@ -99,6 +102,7 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
                 wait(lambda: death(batch, mark), who.until(20), "missing blue death")
         else:
             eliminate_pair(batch, seats, start, captain)
+        batch.event(start, "native_tls_room_s2c", 175, 12)
         return_to_room(batch, seats, start)
         receipt = settlement(batch, high)
         save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
@@ -270,8 +274,6 @@ def eliminate_pair(batch, seats, start, captain):
 
 
 def return_to_room(batch, seats, start):
-    a, b, c, d = seats
-    batch.event(start, "native_tls_room_s2c", 175, 12)
     time.sleep(2)
     # A LEVEL UP animation can obscure one client's rows despite a valid
     # result header. Capture everyone first; retry only unreadable frames,
@@ -284,7 +286,7 @@ def return_to_room(batch, seats, start):
         else:
             who.snap("overlay", frame)
             obscured.append(who)
-    deadline = b.until(2.6)
+    deadline = seats[0].until(2.6)
     while obscured and time.monotonic() < deadline:
         time.sleep(.15)
         for who in obscured.copy():
@@ -297,10 +299,10 @@ def return_to_room(batch, seats, start):
     for who in seats:
         who.state = advance(who.state, "result")
     wait(lambda: len({e["stream_id"] for e in batch.events()[start:]
-                      if e["event"] == "native_tls_room_return_refreshed"}) == 4,
-         b.until(22), "four room returns")
+                      if e["event"] == "native_tls_room_return_refreshed"}) == len(seats),
+         seats[0].until(22), "all remaining players return")
     time.sleep(1.6)
-    for who in (d, c, a, b):
+    for who in seats:
         who.screen("room")
         who.state = advance(who.state, "return_room")
 
@@ -321,40 +323,40 @@ def settlement(batch, high):
     )
 
 
-def host_exit(batch, seats, start, high, captain, before):
+def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_roster):
     a, b, c, d = seats
     remaining = (a, c, d)
-    mark = batch.mark("B", "host-exit")
-    b.quit_match()
+    mark = batch.mark("B", "drop_battle" if dropped_room else "host-exit")
+    if dropped_room:
+        cutoff = mark
+        batch.stop_host(b, "drop_battle")
+    else:
+        b.quit_match()
     wait(lambda: sum(e.get("label") == "departure170-19" for e in batch.events()[mark:]) >= 3,
          a.until(5), "three departure notices")
-    if not captain:
+    if not captain or prior_roster:
         time.sleep(10)
+        if any(e.get("opcode") == 175 for e in batch.events()[mark:]):
+            raise AssertionError("early result despite surviving teammate or new captain")
         for who in remaining:
             who.screen("match", 2)
-        if any(e.get("opcode") == 175 for e in batch.events()[mark:]):
-            raise AssertionError("PvP settled despite a surviving teammate")
-        mark = batch.mark("C", "last-blue")
-        c.hold("space", .16)
-        wait(lambda: death(batch, mark), c.until(20), "missing C death")
+        last = d if prior_roster else c
+        mark = batch.mark(last.name, "last-blue")
+        last.hold("space", .16)
+        wait(lambda: death(batch, mark), last.until(20), "missing last blue death")
     try:
-        batch.event(mark, "native_tls_room_s2c", 175, 15)
+        # Batch.event audits every EOF immediately, including the deliberately
+        # disconnected host. Check all three recipients here; audit_host_drop
+        # verifies exactly one EOF for that host and audits every other event.
+        wait(lambda: len({e["stream_id"] for e in batch.events()[mark:]
+                          if e["event"] == "native_tls_room_s2c" and e["opcode"] == 175}) == 3,
+             a.until(15), "three result packets after host exit")
     except TimeoutError as exc:
         save(batch.dest / "unsettled.json", settlement(batch, high))
         for who in remaining:
             who.snap("unsettled")
         raise AssertionError("no settlement after losing the captain or last teammate") from exc
-    time.sleep(2)
-    for who in remaining:
-        who.screen("result", 3)
-        who.state = advance(who.state, "result")
-    wait(lambda: len({e["stream_id"] for e in batch.events()[start:]
-                      if e["event"] == "native_tls_room_return_refreshed"}) == 3,
-         a.until(22), "three room returns")
-    time.sleep(1.6)
-    for who in remaining:
-        who.screen("room")
-        who.state = advance(who.state, "return_room")
+    return_to_room(batch, remaining, start)
     receipt = settlement(batch, high)
     save(batch.dest / "settlement.json", receipt)
     starts, streams, seeds = set(), {}, {}
@@ -372,20 +374,31 @@ def host_exit(batch, seats, start, high, captain, before):
         raise AssertionError("incorrect mode or start after host exit")
     if len(streams) != 3 or not streams.keys() < starts or any(seq != [170, 175, 180] for seq in streams.values()):
         raise AssertionError(f"wrong departure or result delivery: {streams}")
+    if dropped_room:
+        if starts - streams.keys() != {dropped_room["stream_id"]}:
+            raise AssertionError("wrong recipient after host disconnect")
+        b, end = batch.reopen_host(b)
+        batch.rejoin_host(b, a, dropped_room, True)
     for who in (d, c, a):
         who.leave()
     if len(receipt["matches"]) != 1 or receipt["matches"][0][1:] != ("Forest07", "complete", "forfeit"):
         raise AssertionError("expected one completed Forest07 forfeit")
-    if [(slot, team, outcome, exit_kind) for slot, team, _, outcome, exit_kind in receipt["players"]] != [
-        (0, 5, "loss", "left"), (1, 0, "win", "present"),
-        (2, 5, "loss", "present"), (3, 0, "win", "present")
-    ]:
+    if prior_roster and [p[:3] for p in receipt["players"]] != prior_roster:
+        raise AssertionError("roster changed between Captain matches")
+    teams = (5, 0, 0, 5) if prior_roster else (5, 0, 5, 0)
+    exit_kind = "disconnected" if dropped_room else "left"
+    expected_rows = [(i, team, "win" if team == 0 else "loss", exit_kind if i == 0 else "present")
+                     for i, team in enumerate(teams)]
+    if [(slot, team, outcome, state) for slot, team, _, outcome, state in receipt["players"]] != expected_rows:
         raise AssertionError("unexpected outcome after host exit")
     match = receipt["matches"][0][0]
+    awards = (0, 100, 100, 30) if prior_roster else (0, 100, 30, 100)
     expected = [(match, p[2], amount, amount)
-                for p, amount in zip(receipt["players"], (0, 100, 30, 100), strict=True)]
+                for p, amount in zip(receipt["players"], awards, strict=True)]
     if sorted(receipt["ledger"]) != sorted(expected):
         raise AssertionError("wrong payments after host exit")
-    check_labels(batch.dest, receipt["players"], "ACD", 0)
+    check_labels(batch.dest, receipt["players"], "ACD", int(bool(prior_roster)))
     check_balances(before, batch.snapshot(), receipt["players"], receipt["ledger"],
                    {p[2] for p in receipt["players"]})
+    if dropped_room:
+        return cutoff, end, dropped_room["stream_id"]

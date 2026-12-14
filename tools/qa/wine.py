@@ -629,18 +629,27 @@ class Batch:
             guest.screen("host1")
             guest.state = "room"
         if drop:
-            host.trace.with_name("cancel").touch()
-            host.companion.wait(timeout=5)
-            if host.trace.exists():
-                shutil.copyfile(host.trace, self.dest / "before-drop.log")
-            # A killed Wine process can leave the old desktop alive. Drain
-            # only this test seat's prefix, keeping the other game and S1.
-            env = dict(os.environ, WINEPREFIX=str(self.stage / ("prefix-" + host.name)), DISPLAY=host.display)
-            subprocess.run([self.data / "wine/bin/wineserver", "-k"], env=env, timeout=8, check=False)
-            subprocess.run([self.data / "wine/bin/wineserver", "-w"], env=env, timeout=8, check=True)
-            del self.clients[host.name]
-            end = len(self.events())
-            host = self.client(host.name, reopen=True)
+            host, end = self.reopen_host(host)
+        self.rejoin_host(host, guest, room, drop)
+        guest.leave()
+        if drop:
+            return cutoff, end, room["stream_id"]
+
+    def reopen_host(self, host):
+        host.trace.with_name("cancel").touch()
+        host.companion.wait(timeout=5)
+        if host.trace.exists():
+            shutil.copyfile(host.trace, self.dest / "before-drop.log")
+        # A killed Wine process can leave the old desktop alive. Drain
+        # only this test seat's prefix, keeping the other game and S1.
+        env = dict(os.environ, WINEPREFIX=str(self.stage / ("prefix-" + host.name)), DISPLAY=host.display)
+        subprocess.run([self.data / "wine/bin/wineserver", "-k"], env=env, timeout=8, check=False)
+        subprocess.run([self.data / "wine/bin/wineserver", "-w"], env=env, timeout=8, check=True)
+        del self.clients[host.name]
+        end = len(self.events())
+        return self.client(host.name, reopen=True), end
+
+    def rejoin_host(self, host, guest, room, drop):
         joining = host.join()
         rejoined = self.event(joining, "native_tls_room_selected", 82)
         if rejoined["room_session"] != room["room_session"]:
@@ -653,9 +662,6 @@ class Batch:
         host.ready(guest, first_slot=True)
         host.leave()
         guest.screen("empty0")
-        guest.leave()
-        if drop:
-            return cutoff, end, room["stream_id"]
 
     @staticmethod
     def stop_host(host, transition):
@@ -2325,9 +2331,12 @@ class Batch:
             if four:
                 from .four import play
 
-                play(self, before, captain=case.recipe.startswith("captain-"), quit_host=case.recipe.endswith("-quit"),
+                drop_window = play(
+                     self, before, captain=case.recipe.startswith("captain-"),
+                     quit_host=case.recipe.endswith("-quit"), drop_host=case.recipe.endswith("-four-drop"),
                      map_name=PVP_MAPS[case.recipe],
-                     transfer=case.recipe in {"captain-transfer", "pvp-contact"}, rescue=case.recipe == "pvp-rescue")
+                     transfer=case.recipe in {"captain-transfer", "captain-transfer-four-drop", "pvp-contact"},
+                     rescue=case.recipe == "pvp-rescue")
             elif case.recipe in DRAW_CASES:
                 from .pvp_draw import check_draw
 
@@ -2574,7 +2583,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe in {"host-drop", *BATTLE_DROPS}:
+            if case.recipe in {"host-drop", *BATTLE_DROPS} or (four and case.recipe.endswith("-four-drop")):
                 cut, end, host = drop_window
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:
