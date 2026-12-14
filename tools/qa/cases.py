@@ -27,6 +27,8 @@ FOUR_SEATS = {
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
 
 DEFEAT_MAPS = {
+    "golem-host-quit": "MonGolem01",
+    "golem-guest-quit": "MonGolem01",
     "snow-defeat": "MonSnowBear07",
     "pen-defeat": "MonPen01",
     "seal-defeat": "MonSeal01",
@@ -165,6 +167,8 @@ SNOW-DEFEAT|P0|C|create map ready play result return_room leave|MonSnowBear07: b
 PEN-DEFEAT|P0|C|create map ready play result return_room leave|MonPen01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|pen-defeat
 SEAL-DEFEAT|P0|C|create map ready play result return_room leave|MonSeal01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|seal-defeat
 TURTLE-DEFEAT|P0|C|create map ready play result return_room leave|MonTurtle01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|turtle-defeat
+GOLEM-HOST-QUIT|P0|C|create map ready play result return_room leave|MonGolem01: host leaves, guest can still plant and lose, no PvP victory|golem-host-quit
+GOLEM-GUEST-QUIT|P0|C|create map ready play result return_room leave|MonGolem01: guest leaves, host can still plant and lose, no PvP victory|golem-guest-quit
 GOLEM-DEFEAT|P0|C|create map ready play result return_room leave|MonGolem01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|golem-defeat
 BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
 GOLEM-HOLD|P0|C|create map solo_start quit_match|MonGolem01 solo: hold Space while dodging and replant after releasing|golem-hold
@@ -186,6 +190,8 @@ VISUAL|P1|A||Owner visual review on this exact build
 
 
 RUST = {
+    "CAPTAIN-QUIT": "captain_departure_waits_for_notifications_and_does_not_eliminate_normal_teams",
+    "GOLEM-HOST-QUIT": "single_bomb_recipient_after_either_coop_exit_keeps_multiplayer_journal",
     "GE-BUG-012": "localized_stock_preserves_kr_cosmetic_layers_across_aliases",
     "SNOW-DEFEAT": "f3_direct_monster_clock_reaches_both_seats",
     "BOSS-TIMEOUT": "coop_defeat_records_losses",
