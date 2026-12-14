@@ -363,6 +363,14 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   PNG sau cửa sổ đo. `panel-times.json` ghi thời gian tính từ lúc bắt đầu
   chụp. Thiếu bảng khi trễ hơn lịch trên một giây là BLOCKED, cần đọc
   lại ảnh. Vẫn kiểm chuỗi trả kết quả, DB, sổ và số dư trước khi chấm hình.
+* `BOSS-EXIT-HOST` / `BOSS-EXIT-ROSTER` (monster456): chủ / khách rời sau
+  đòn đầu. Người còn lại đánh thêm chín lần tới Golem. Ngoài kiểm máu,
+  205 → 600 → 198 và 22 quyền quái, kiểm bốn ảnh từ giây 116 đến 112.
+  Nhìn sân, không chấm theo danh sách bên phải. Nhận diện riêng viền mũ
+  của A sau lưng B và B ở góc trên trái. Thiếu ảnh, mũi tên, màu không
+  rõ hay đồng hồ đứng → BLOCKED. Replay `qa.golem.check_stage_actors`
+  với thư mục ảnh sao chép và tên máy còn lại. Đối chứng lỗi: solo698 (B),
+  ghost700 (A). Không dùng ngưỡng này cho nhân vật / trang bị khác.
 * `BOSS-HOST-QUIT` / `BOSS-GUEST-QUIT` (monster456) kiểm sát thương sau
   khi đồng đội rời MonWarsBBR. Người ở lại đánh một lần trước khi rời,
   rồi đánh hai lần nữa từ cùng ô. Đọc mũi tên trên đầu để hiệu chỉnh

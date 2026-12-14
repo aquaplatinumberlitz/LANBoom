@@ -319,7 +319,43 @@ def check_exit_bars(source, survivor):
             raise AssertionError(f"{seat}: wrong {label} HP: {blue}/{orange}/{gray}")
 
 
-def boss_exit(batch, host, guest, host_leaves):
+def check_stage_actors(source, survivor):
+    """VI monster456: the only survivor spawns at bottom left in either direction."""
+    from PIL import Image
+    from .role_clock import arrow, seconds
+
+    rows = []
+    for label in ("second-stage", "stage-follow0", "stage-follow1", "stage-follow2"):
+        shots = list(source.glob(f"*-{survivor}-{label}.png"))
+        if len(shots) != 1:
+            raise FileNotFoundError(f"missing or ambiguous {label}")
+        shot = shots[0]
+        clock = seconds(shot)
+        if clock is None or not 100 <= clock <= 120 or not 415 <= (arrow(shot, 40) or 0) <= 440:
+            raise FileNotFoundError(f"missing Golem HUD or survivor marker: {shot.name}")
+        with Image.open(shot) as frame:
+            def ink(rect, palette):
+                colors = frame.crop(rect).convert("RGB").getcolors(4096)
+                return sum(n for n, color in colors if color in palette)
+
+            # The absent host can be almost completely behind B; check the
+            # exposed rim of A's cap as well as both guest spawn positions.
+            red = {(215, 0, 0), (235, 0, 0), (255, 31, 31)}
+            hat = ink((8, 444, 72, 466), {(74, 77, 74), (90, 89, 90)})
+            top = ink((22, 60, 58, 109), red)
+            bottom = ink((22, 460, 58, 509), red)
+        rows.append((clock, hat, top, bottom))
+    save(source / "stage-actors.json", rows)
+    if rows[0][0] - rows[-1][0] < 2:
+        raise FileNotFoundError("stage clock did not progress")
+    if any(top >= 120 or (hat >= 20 and bottom >= 120) for _, hat, top, bottom in rows):
+        raise AssertionError("departed player visible on Golem field")
+    for _, hat, top, bottom in rows:
+        if top > 5 or not (hat >= 20 and bottom <= 5 if survivor == "A" else hat <= 5 and bottom >= 120):
+            raise FileNotFoundError("uncertain player colors after stage change")
+
+
+def boss_exit(batch, host, guest, host_leaves, *, transition=False):
     import numpy as np
 
     def position():
@@ -355,12 +391,13 @@ def boss_exit(batch, host, guest, host_leaves):
     quitter.quit_match()
     departure = batch.event(cut, "native_tls_room_s2c", 170)
     last.snap("boss-before")
-    for n in range(2):
-        for _ in range(3):
+    strikes = 9 if transition else 2
+    for n in range(strikes):
+        for _ in range(6):
             u, v = position()
             if abs(u - x) < 10:
                 break
-            last.hold("Right" if u < x else "Left", abs(x - u) / 180)
+            last.hold("Right" if u < x else "Left", max(.022, abs(x - u) / 190 - .032))
             time.sleep(.22)
         u, v = position()
         coords.append((u, v))
@@ -374,9 +411,21 @@ def boss_exit(batch, host, guest, host_leaves):
         batch.event(start, "native_tls_room_s2c", 159, 5)
         time.sleep(3.9)
         last.snap(f"boss-{n}")
-        if n == 0:
+        if n + 1 < strikes:
+            if transition:
+                batch.event(start, "native_tls_room_s2c", 176, 3)
             last.hold("Right", 1.16 if host_leaves else .96)
             time.sleep(.18)
+    if transition:
+        batch.event(start, "native_tls_room_s2c", 205, 4)
+        batch.event(start, "native_tls_room_s2c", 198, 20)
+        batch.event(start, "native_tls_room_s2c", 204, 7)
+        time.sleep(2.1)
+        last.screen("match")
+        last.snap("second-stage")
+        for i in range(3):
+            time.sleep(1.25)
+            last.snap(f"stage-follow{i}")
     events = batch.events()[cut:]
     last.quit_match()
     labels = [e["label"] for e in events if e["event"] == "native_tls_room_s2c"
@@ -384,9 +433,14 @@ def boss_exit(batch, host, guest, host_leaves):
     save(batch.dest / "boss-exit.json", labels)
     if departure["stream_id"] not in control or labels[:1] != ["departure170-19"]:
         raise AssertionError("missing survivor notification")
-    if [v for v in labels if v in ("bomb159", "bomb160", "wars_hit176")] != ["bomb159", "wars_hit176"] * 2:
+    expected = ["bomb159", "wars_hit176"] * strikes
+    if transition:
+        expected[-1:] = ["boss_defeat205", "stage600", "stage-clock198"] + ["stage-monhost204"] * 22
+    if [v for v in labels if v in {*expected, "bomb160", "rank175"}] != expected:
         raise AssertionError("missing post-exit hits")
     check_exit_bars(batch.dest, last.name)
+    if transition:
+        check_stage_actors(batch.dest, last.name)
 
 
 def gauge(source, dest):
