@@ -299,6 +299,10 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   Khi thao tác bị gián đoạn, nếu cả hai đồng hồ còn tối đa 6 giây sau
   100 giây chơi, dừng đặt và kiểm riêng xử thua hết giờ. Không lấy kết
   quả này thay cho ca ba đòn.
+* SNOW-COLUMN dùng cùng đường đi nhưng đánh tới khi đủ ba đòn riêng
+  cho từng ID 7–11, tối đa 26 lần đặt và dừng vòng đặt sau 96 giây.
+  Ghi sáu cặp ảnh tiếp theo nếu đã loại cả năm. Tách kết quả cột khỏi
+  SNOW-HIT; ảnh và ID mới cần duyệt riêng trước khi kết luận đợt sau.
 * PEN-HIT dùng cùng fixture, hai người phối hợp tối đa năm lượt
   đặt và rút ở hai phía lối giữa. Phá băng cùng cột, sau đó luân phiên
   vào giữa. Lùi sát băng trên hàng ngoài nên lần tiếp theo đi ngang
@@ -740,6 +744,11 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   ảnh 082-A (28 và 06.3%), 083-B (30 và 07.0%); đối chứng dương
   `qa1129-ai501/AI-DUO/1` ảnh 025-A và 026-B. Mẫu chỉ dành cho hồ sơ
   thử có đúng mức thưởng này. Số EXP trong DB kiểm riêng.
+- Với AI-DUO và các ca Monster hai máy, sau khi về sảnh kiểm thêm
+  `tools.qa.golem.check_pair_preview(path)` trên thư mục lượt chạy.
+  So tên, số chỗ và hình của B lúc vừa vào và trước Ready với A sau
+  Ready. Sai khác là FAIL, thiếu khung là BLOCKED. Hai bên giống nhau
+  chưa chứng minh map đúng với KR. Không dùng kết quả để chấm thắng.
 - AI-DUO (`ai501.json`) dùng chung kiểm tra với AI-REPEAT; hai máy, hai
   bot tự vào khi đủ người, một trận. Dùng `qa1129-ai491/AI-PROBE/1`:
   `ai_pair_ready` ảnh 016 (31,359,224,379), `ai_pair_winners` ảnh 023

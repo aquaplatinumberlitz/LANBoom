@@ -198,6 +198,7 @@ SEAL-ROSTER|P0|C|create map ready play quit_match|MonSeal01: check initial map m
 TURTLE-ROSTER|P0|C|create map ready play quit_match|MonTurtle01: 28 delegations and four initial purple cells vacated on both seats|roster-MonTurtle01
 SNOW-ROSTER|P0|C|create map ready play quit_match|MonSnowBear07: check initial map monster delegations and both HUDs only|roster-MonSnowBear07
 SNOW-HIT|P0|C|create map ready play quit_match|MonSnowBear07: three separate hits per enemy; count removals on both streams, no victory claim|snow-hit
+SNOW-COLUMN|P0|C|create map ready play quit_match|MonSnowBear07: remove all five initial middle enemies, inspect next wave separately|snow-hit
 TURTLE-HIT|P0|C|create map ready play quit_match|MonTurtle01: paired removal on initial wave with both players alive, no win claim|turtle-hit
 TURTLE-BRIDGE|P1|C|create map ready play quit_match|MonTurtle01: remove an optional bridge star and a required star on both streams while alive|turtle-bridge
 SEAL-HIT|P0|C|create map ready play quit_match|MonSeal01: paired removal on initial wave with both players alive, no win claim|seal-hit
