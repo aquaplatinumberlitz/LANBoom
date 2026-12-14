@@ -793,3 +793,25 @@ loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
   hàng dưới nhưng không có 129 hoặc 176, thanh máu vẫn 78 pixel. B rời
   thì A ở hàng trên nhận đủ hai lần giảm, 78 → 69 → 61. Đây mới là
   nghi vấn vì vị trí khác nhau; cần cùng người đánh trước/sau khi A rời.
+
+### CP468 — Đổi chủ khi boss đã mất máu
+
+* Wine 10 VI KR 00967, player403, monster456. shift684 / owner686:
+  B lên hàng A và đánh trúng nhưng sau đổi chủ đứng lệch gần một ô,
+  không dùng hai lần đánh hụt để kết luận. Khống chế vị trí bằng mũi
+  tên xanh, giữ nguyên người đánh. aim690 (S1 bomb677) x=239 → 239,
+  244: cả hai máy có 176 và máu xuống 69 trước khi A rời. Sau 170 có
+  hai 118, hai 159 nhưng không có 129 hoặc 176, thanh máu vẫn 69.
+* S1 owner685 (#1251, 82075680): khi chủ rời, chuyển quyền các đối
+  tượng còn sống sang chủ mới bằng 204 sau 170, không tạo lại quái.
+  aim691 và proof694: nhận đủ 118 → 159 → 129 → 176 hai lần trên máy
+  còn lại. Cả hai chiều giữ 69 rồi giảm 61, 53. Không thưởng khi thoát.
+  Phát lại bằng check_exit_bars phát hiện aim690, đạt cả hai ca aim691.
+* Mở rộng MonGolem01. stone692 trước sửa, A rời: B không xác nhận
+  được lần loại nào (BLOCKED vì mục tiêu di chuyển). stone693 sau
+  sửa: có 22 lệnh 204, B hạ ID 16, nhận 205. Cả hai bản khi B rời,
+  A hạ ID 4, 5, 19, không gửi lại 204. Không suy đồng bộ vị trí.
+* stage695: B rời, A đánh tiếp 9 đòn, 205 → 600 → 198, 22 lệnh 204,
+  sang Golem. Ảnh 044-A-second-stage vẫn có B trên sân dù đã rời:
+  đạt luồng chuyển màn nhưng lỗi hiển thị, chưa khẳng định tương tác.
+  Chiều A rời, thử B lệch ngang 11 pixel nên không chấm.
