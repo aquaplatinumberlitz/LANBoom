@@ -985,3 +985,38 @@ Wine VI KR 00967, S1 combo732 như CP472. Các lô có tiền tố qa1129-.
   A/B/C/D là 530/100/250/530. Không đổi Xu, túi hoặc trang bị. Giữ
   A/C/D, chỉ khởi động lại B khi chủ ý ngắt, phiên đầu sẵn sàng sau
   61,05 giây, bốn ca sau mỗi lần dưới 0,47 giây ở bước kiểm sảnh.
+
+### CP474 — Đấu Rùa qua cầu và đồng bộ sau boss
+
+Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
+
+* pen746: thua SnowBear, Pen, Seal, Turtle ở trận 4–7. Mỗi trận
+  all_dead, hai khoản +30 EXP và vàng. Thử dọn sáu chim giữa sân
+  Pen: hạ ID 0–4 nhưng có người bị loại. retreat751 hạ 0–3,
+  anchor754 cả hai chết trước hai báo trúng, không loại quái, chốt
+  thua; ba lượt dò PEN-CENTER đều BLOCKED, không tính thắng.
+* bridge748: hai chiều thoát Golem trực tiếp đạt, người rời +0,
+  người ở lại thua +30. Turtle cả hai còn sống, 10 lần đặt chỉ
+  trúng hai sao cầu; 035/041 đặt ở x5. far753 tiến thêm tới x6:
+  6 lần đặt, ID 0/1 rồi 4/5, bốn lần loại mỗi bên. 029/035/039/040
+  cho thấy hai sao đỏ ở hai cầu đầu biến mất. Không đếm sao tím
+  chồng lên nhau. Chưa xác nhận đợt sau hoặc thắng.
+* retreat751: hai thanh máu đổi cam ở đòn 5, hạ boss đòn 10, hai
+  đồng hồ reset. Sau chuyển màn, đủ 22 giao quyền mỗi bên, relay
+  chuyển 2.340/2.340, không từ chối hoặc hết hạn. BOSS-GOLEM FAIL:
+  trung vị 10,655%, đỉnh 27,34% trên sáu cặp ảnh. 095/096 lúc
+  01:56 cùng vị trí, 097/098 đã khác rõ (đọc X11 trong 2,69 ms).
+  Chưa rõ nguyên nhân. Không chấm lại bằng dịch thời gian.
+* anchor754: Golem vào thẳng thua đúng (+30 mỗi người). Sau đòn đầu
+  trên WarsBBR, thử khách rời rồi thử chủ rời ở ván khác. Người còn
+  lại hạ boss sau chín đòn nữa, sang Golem. Cả hai tệp stage-actors
+  đều có bốn mẫu (116, 115, 114, 112 giây): không vẽ lại người rời.
+* Hải cẩu: bridge748 ảnh 097/099, đang mắc bóng (127 loại 17), nút
+  Thoát mờ. Dừng điều khiển khi mắc, chờ xác nhận bị loại. far753
+  đủ 5 lần đặt nhưng không trúng, về sảnh được. gap755 lùi lên sát
+  tường mỗi lượt; 3 lần đặt, loại ID 4, cả hai máy nhận 205 nhưng
+  một người bị loại. SEAL-HIT vẫn BLOCKED.
+* gap755: hai chiều rời sau đòn thứ nhất đều giữ nguyên thanh máu
+  WarsBBR (69 pixel xanh trước và sau khi rời, hai đòn sau còn 61
+  rồi 53). Chỉ khi chủ rời mới giao quyền lại bằng mon-transfer204.
+  Cả hai về sảnh, không thưởng.

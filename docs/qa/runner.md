@@ -310,13 +310,20 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   Kiểm ID trong phạm vi 28/8, không trùng, đợt 0, trừ 1 còn 0, đủ 205
   mỗi máy. Nếu cả hai chết, đối soát kết quả thua riêng, không tính đạt.
   Trên Seal, giữ rào bên phải, phá một ô bên trái, đặt ở khe hở rồi
-  rút về để tránh đường tuần tra. Hai lần đầu rút lên, từ lần thứ ba
-  rút xuống và trở lên trước lần đặt tiếp. Giữ ảnh `after-hit` của hai máy.
+  rút lên sát tường trên để tránh lệch hàng. Giữ ảnh `after-hit` của hai máy.
+  Khi mắc bóng, nút Thoát ra có thể mờ dù vẫn có HUD. Nếu gặp 127/17
+  dừng đặt, đợi báo chết và kiểm lại nút trước khi rời. Không chấm đạt
+  khi chưa rõ kết quả mắc bóng hoặc chỉ có báo trúng sau khi chết.
   Với cả ba map, chỉ tách báo 129 đến sau hai yêu cầu chết 127/19
   và hai thông báo 170/19 ở hai luồng khác nhau vào `late`. Không cho
   qua nếu thiếu 205 cho đòn trúng trước đó hoặc dư lượt loại sau khi chết.
   Xem `turtle.json` hoặc `seal.json`. Chỉ tính hành vi đòn trúng, không
   suy số lượng trên ảnh, đợt tiếp theo hay thắng toàn bản đồ.
+* TURTLE-BRIDGE cùng fixture. Sau hai lượt đầu, tiến thêm tới ô cuối
+  cầu ở hai hàng trên (tối đa sáu lượt). Cần ít nhất một ID 0–3 và
+  một ID 4–27, đủ 205 mỗi phía, cả hai còn sống. Xem `turtle-bridge.json`.
+  Dải ID theo nhóm có mặt lúc Start, không chừa chỗ cho hàng trễ trong
+  FxMap. Không suy thắng hoặc sinh đủ đợt từ đòn trúng.
 * GOLEM-LANE (`qa1129-hit93.json`, S1 thường) thử hạ quái ở góc dưới
   trái MonGolem01. Giữ người thứ hai ở trên, người thứ nhất đặt tối đa
   8 lần rồi né trái và xuống, dừng sau đòn trúng. So số lệnh đặt 118 với
