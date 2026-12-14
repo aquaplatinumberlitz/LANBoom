@@ -554,6 +554,31 @@ fn stage_clear_advances_with_visible_roster_stage2_play196_bomb_reset_and_death_
     assert_eq!(outputs, [vec![159, 158], vec![159, 158, 160]]);
 
     // Defeat Stage 1 boss (boss_hp = 2) -> advance_stage_clear emits 600 + 196.
+    // A load rebuilds the original actors. Only replay departures for absent
+    // slots, on the surviving connection, after stage initialization.
+    {
+        let runtime = shared.lock().unwrap();
+        for slot in [0, 1] {
+            let mut next = runtime.model.clone();
+            let departed = next.members.values().find(|m| m.slot == slot).unwrap().key;
+            next.depart_player(departed, Instant::now()).unwrap();
+            let destination = next.stage_maps[1];
+            let mut effects = Vec::new();
+            runtime
+                .finish_stage_clear(&mut next, round, destination, &mut effects)
+                .unwrap();
+            assert_eq!(effects.len(), 3);
+            assert!(effects.iter().all(|(id, _)| Some(*id) == next.host));
+            let notices: Vec<_> = effects
+                .iter()
+                .flat_map(|(_, batch)| &batch.packets)
+                .filter(|(_, packet)| packet.opcode == 170)
+                .collect();
+            assert_eq!(notices.len(), 1);
+            assert_eq!(notices[0].1.payload, wire::departure170(slot).unwrap());
+            assert_eq!(effects[2].1.packets.last().unwrap().1.opcode, 170);
+        }
+    }
     let hit129 = wire::f3_pve::MonStateReport129 {
         stage: 0,
         object_id: 0,
@@ -650,6 +675,12 @@ fn stage_clear_advances_with_visible_roster_stage2_play196_bomb_reset_and_death_
     );
     assert!(stage2_batches[1].due.duration_since(due0) >= Duration::from_millis(900));
     assert_eq!(stage2_batches[2].packets[0].1.opcode, 204);
+    assert!(
+        stage2_batches
+            .iter()
+            .flat_map(|b| &b.packets)
+            .all(|(_, p)| p.opcode != 170)
+    );
     assert!(stage2_batches[2].due.duration_since(due0) >= Duration::from_millis(1900));
     while guest.inbox.try_recv().is_ok() {}
 
