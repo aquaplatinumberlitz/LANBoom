@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, PVP_MAPS, STAGE_EXIT, WAVE_HITS, registry
+from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, PVP_MAPS, SIX_SEATS, STAGE_EXIT, UNEVEN, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -183,13 +183,15 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in PVP_MAPS:
+            if recipe in PVP_MAPS or recipe in UNEVEN:
                 entry = table["multiplayer"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
-                if row["status"] == "PASS" and recipe in DRAW_CASES:
+                if row["status"] == "PASS" and recipe in DRAW_CASES | SIX_SEATS | UNEVEN:
                     entry["display"] = "PASS"
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
+                if recipe in UNEVEN:
+                    continue  # Start was refused; there was no map gameplay.
                 arena = PVP_MAPS[recipe]
                 if arena in table["maps"]:
                     table["maps"][arena][recipe] = entry.copy()

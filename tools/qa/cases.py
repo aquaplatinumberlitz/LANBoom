@@ -26,6 +26,9 @@ DRAW_CASES = {
     *(f"{mode}-time-{name.lower()}" for name in FOREST_ROWS for mode in ("pvp", "captain")),
 }
 
+UNEVEN = {"pvp-uneven", "captain-uneven"}
+SIX_SEATS = {"pvp-six", "captain-six"}
+
 FOUR_SEATS = {
     "pvp-reteam-colors", "captain-reteam-colors",
     "captain-colors-first-quit", "captain-colors-last-quit", "pvp-colors-first-quit",
@@ -38,7 +41,7 @@ FOUR_SEATS = {
 }
 
 PVP_MAPS = {recipe: next((name for name in FOREST_ROWS if recipe.endswith("-" + name.lower())), "Forest07")
-            for recipe in FOUR_SEATS | DRAW_CASES}
+            for recipe in FOUR_SEATS | SIX_SEATS | DRAW_CASES}
 
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8),
              "turtle-hit": ("MonTurtle01", 28), "turtle-bridge": ("MonTurtle01", 28)}
@@ -109,6 +112,10 @@ CAPTAIN-FOREST12|P0|C|create map team ready play result return_room leave|Forest
 CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: regular member elimination does not finish the match; captain loss ends it on four seats|captain-duo
 CAPTAIN-TRANSFER|P0|C|create team ready play result return_room ready play result return_room leave|Captain 2v2: D pops red captain for KILL 01; losing D alone ends the rematch with counters reset|captain-transfer
 PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four
+PVP-UNEVEN|P2|C|create team leave|Reject a 2-1-1 room without starting PvP; fit the notice and return to lobby|pvp-uneven
+CAPTAIN-UNEVEN|P2|C|create team leave|Reject a 2-1-1 room without starting Captain; fit the notice and return to lobby|captain-uneven
+PVP-SIX|P0|C|create team ready play result return_room leave|Forest07 2v2v2: eliminate red and yellow, verify all six payouts and panels|pvp-six
+CAPTAIN-SIX|P0|C|create team ready play result return_room leave|Forest07 2v2v2: red captain then yellow captain fall, blue team wins|captain-six
 PVP-COLORS|P0|C|create team ready play result return_room leave|Forest07 four teams: green wins only after red, blue and yellow are eliminated|pvp-colors
 PVP-RETEAM|P0|C|create team ready reset_ready ready play result return_room leave|PvP host swaps color with three guests ready, confirm reset then play to completion|pvp-reteam-colors
 CAPTAIN-RETEAM|P0|C|create team ready reset_ready ready play result return_room leave|Captain host swaps color with three guests ready, confirm reset then play to completion|captain-reteam-colors

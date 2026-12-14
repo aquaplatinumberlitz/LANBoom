@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, STAGE_EXIT, STAGE_LOSS, WAVE_HITS
+from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, SIX_SEATS, STAGE_EXIT, STAGE_LOSS, UNEVEN, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -2362,9 +2362,13 @@ class Batch:
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
             four = case.recipe in FOUR_SEATS
-            if four:
+            six = case.recipe in SIX_SEATS
+            uneven_room = case.recipe in UNEVEN
+            if uneven_room and "uneven_dialog" not in self.refs:
+                raise FileNotFoundError("requires the uneven team dialog reference")
+            if four or six or uneven_room:
                 self.client("B")
-                for key in ("C", "D"):
+                for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
             dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
@@ -2373,7 +2377,15 @@ class Batch:
             before = self.snapshot()
             save(dest / "before.json", before)
             save(dest / "startup.json", {"seconds": time.monotonic() - at, "clients": len(self.clients)})
-            if four:
+            if uneven_room:
+                from .four import uneven
+
+                uneven(self, before, captain=case.recipe == "captain-uneven")
+            elif six:
+                from .four import three_teams
+
+                verdict = three_teams(self, before, captain=case.recipe == "captain-six")
+            elif four:
                 from .four import play
 
                 drop_window = play(
@@ -2625,7 +2637,7 @@ class Batch:
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
             writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
-            if not four and case.recipe not in writes and before != after:
+            if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
@@ -2635,7 +2647,7 @@ class Batch:
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:
                 audit(events)
-            if unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if six or unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", *DRAW_CASES, "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (

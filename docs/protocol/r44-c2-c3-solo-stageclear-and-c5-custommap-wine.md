@@ -1195,3 +1195,49 @@ Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
   snapshot liền nhau giữa ba ca. READY-EARLY BLOCKED: 585 ở sự
   kiện 34, setup_written ở 36, 95 ở 38, hai 110 ở 39/40 (đếm từ
   0). 281-B-ready có Ready nhưng không thử được khi đang tải.
+
+### CP479 — Ba đội, cảnh báo và phòng Monster
+
+* Wine 10 VI, KR 00967, cùng S1 dash794 (CP478). six810, player372
+  (c77e9505 + six810.diff): hai Account A/B và bốn Guest C–F,
+  139,61 giây chuẩn bị, ván sau dùng lại cả sáu (1,15 giây).
+  Forest07, B/E xanh, A/D đỏ, C/F vàng. PvP trận 3, A → D → C → F
+  tự loại. Mỗi máy một 196, bốn 159, một 175, một 180. Kiểm sáu
+  nhãn trên từng máy, B/E mỗi người +100, A/C/D/F mỗi người +30
+  cho cả EXP và vàng. Cả sáu về sảnh.
+* Trận 4 Săn thủ lĩnh: mỗi máy thêm ba cặp 204/205 lúc bắt đầu.
+  A bị loại, D vẫn đặt được boom (118 và sáu 159, ảnh 160–165).
+  D bị loại, sau đó C bị loại thì chốt, F vẫn còn. Cùng kết quả
+  và số tiền như trận 3. Chưa rõ quyền của D theo luật KR nên
+  BLOCKED. Bản thử kiểm số dư trước khi dừng, không lưu after.json.
+  Bản chung vẫn kiểm luồng, DB, ảnh và ghi snapshot khi BLOCKED.
+* snow806, player403 (8604289e + snow806.diff). Gấu tuyết: hai máy
+  nhận 20 lần đặt, loại 7/9/10 sau ba đòn riêng mỗi con. ID 8 hai
+  đòn, 11 một đòn; chưa dọn hết cột, chưa kết luận đợt sau. Golem
+  hạ ba con ở góc. Vào thẳng: trung vị 15.188 pixel khác, vượt
+  15.000, đỉnh lệch hình 17,86%, BLOCKED. Bộ đếm trong cửa sổ:
+  3.204 nhận, 3.237 chuyển, không từ chối hoặc hết hạn; không suy
+  số gói đầu cuối. Sau boss: 2.187/2.187, đỉnh 11,84% đạt riêng
+  lượt này. Cả hai máy đổi máu cam ở đòn 5, hạ ở 10; đồng hồ
+  117 → 109 → 62 → 116 → 105 giây.
+* Kiểm lại ảnh bằng preview830.py: khách B lúc mới vào
+  thấy Forest07 thay cho map của A trong 4/4 lượt snow806,
+  7/7 mon768 và AI-DUO của ai525. Ảnh thứ hai có khi vẫn sai.
+  So riêng chữ, ảnh và số chỗ với khung chủ sau Ready, bù độ sáng
+  trong lúc chuyển cảnh. Không suy lỗi chọn map trong trận.
+* fit814 (c77e9505 + uneven814.diff), player813 (769c76bd).
+  PVP-UNEVEN FAIL ở khởi động C: không thấy cửa sổ trong 48 giây;
+  prelogin ghi mở luồng ở ms=48079 tính từ lúc chạy prelogin,
+  khác mốc đo của Wine. Màn hình đen, chưa có sự kiện phòng.
+  CAPTAIN-UNEVEN: 2–1–1 hiện cảnh báo 220×12 thay vì 236×25
+  ở trio791, không có 104/196/175 hay thay đổi DB; cả bốn về sảnh.
+  Chỉ kiểm cảnh báo VI. verify816.py đối chiếu dữ liệu VI/EN:
+  tách tám thay đổi VI đã có ở c77e9505 khỏi TeamDoesntMatch.
+* scope820 (c77e9505 + quick792.diff, team819.diff, entry819.diff),
+  player813. Forest12 PvP và Săn thủ lĩnh, 6/6 ảnh đầu đúng cả
+  chữ và hình, 1,80–1,85 giây từ Join đến lệnh sau. Forest07
+  chuyển vai hai ván: KILL của D 01 → 00, bị loại ở ván sau
+  chốt ngay. PvP thường D hạ A (KILL 01), còn C nên chưa chốt.
+  Cứu cùng đội: D cứu A (SAVE 01, KILL 00), B/C bị loại. Đối soát
+  tools.qa.rounds qua sáu trận: đủ 24 khoản, tổng EXP và vàng từng
+  người 390/390/320/460 theo ID tăng dần, tiền mặt và đồ giữ nguyên.

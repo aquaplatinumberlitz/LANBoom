@@ -523,6 +523,20 @@ chọn đội. Chế độ thường dùng danh sách lớn, Săn thủ lĩnh d�
 (dòng y=381). Kiểm preview, lựa chọn phía server và tên bản đồ trong DB.
 Không dùng danh sách Forest12 cho các lượt cứu hoặc chuyển vai trên Forest07.
 
+Trên Forest07, dùng cùng cấu hình bốn máy để chạy riêng `PVP-SIX`
+và `CAPTAIN-SIX` cùng phiên. Runner mở thêm hai Guest (sáu desktop):
+chủ B và E xanh, A và D đỏ, C và F vàng. Sau khi A bị loại, D thử đặt
+boom. Đối chiếu sáu ảnh `red-after-captain`, yêu cầu 118 và các 159,
+36 nhãn kết quả, sáu khoản thưởng. Ở Săn thủ lĩnh, kiểm thêm ba cặp
+204/205 mỗi máy. Vẫn BLOCKED về quyền hành động của D cho tới khi rõ
+luật KR. Không gộp vào lô bốn máy để đối soát sổ.
+
+`PVP-UNEVEN` và `CAPTAIN-UNEVEN` thử 2–1–1. Thêm mốc `uneven_dialog`
+cho tiêu đề bảng thông báo (x=272..518, y=190..228, ngưỡng 6,
+ảnh 037-B-interrupted của trio791/PVP-TRIO). Kiểm riêng phần nội dung
+không ngắt dòng, không Start, không tạo trận, cả bốn về sảnh, DB giữ
+nguyên. Không chấm chữ theo ảnh tiêu đề.
+
 Đối soát lại một hay nhiều lô bốn máy độc lập sau khi kết thúc:
 `python3 -m tools.qa.rounds local/runs/qa1129-qa762 local/runs/qa1129-next766`.
 Mỗi lô cần cùng một DB, toàn bộ ca bốn máy đạt trong một lần thử.

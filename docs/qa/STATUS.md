@@ -1,38 +1,46 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP478](../evidence/checkpoints/records/CP478.json) · Wine 10 VI, KR 00967.
-S1 `qa1129-dash794` (Rust `d1a84ec0`, [#1268](https://github.com/aquaplatinumberlitz/LANBoom/pull/1268)), LANBoom `player372`.
-**Forest02/14: 12/12 ảnh khách đầu tiên đúng map**, trước sửa 0/12.
-Trung vị từ bấm vào đến lệnh tiếp theo giảm 5,20 → 1,77 giây.
-Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
+**Chưa đạt Open Beta.** [CP479](../evidence/checkpoints/records/CP479.json) · Wine 10 VI, KR 00967.
+S1 `dash794` (#1268) + LANBoom `player813` (769c76bd). Forest12:
+6/6 ảnh đầu đúng. Forest07: chuyển vai giữa hai trận và KILL đạt.
+Cảnh báo lệch đội gọn một dòng trong Săn thủ lĩnh; PvP thường lỗi
+khởi động trước khi vào phòng. [Chi tiết](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `a12ddb89f675` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
+S1 `a12ddb89f675` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 91 | 85 | 10 | 10 | 0 | 0 | 1 | 80 |
-| P1 | 78 | 54 | 0 | 0 | 0 | 0 | 0 | 78 |
-| P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 176 | 144 | 10 | 10 | 0 | 0 | 1 | 165 |
+| P0 | 93 | 87 | 3 | 3 | 0 | 0 | 0 | 90 |
+| P1 | 78 | 54 | 2 | 2 | 0 | 0 | 0 | 76 |
+| P2 | 9 | 7 | 2 | 1 | 1 | 0 | 0 | 7 |
+| Tổng | 180 | 148 | 7 | 6 | 1 | 0 | 0 | 173 |
 
-Lô: `qa1129-gain795`, `qa1129-switch802`.
+Lô: `qa1129-fit814`, `qa1129-scope820`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Forest02/14 2v2; Forest07 đổi đội xóa Ready, chọn đội sớm đạt. | Hòa trên gói mới, map khác. |
-| Săn thủ lĩnh | 02/14 2v2; 07 đổi đội, chuyển vai rồi mất chủ vẫn chơi tới khi thủ lĩnh bị loại. | Ba màu, cờ, chọn vai đầu, hồi sinh. |
-| Multiplayer, lifecycle | 2 Account + 2 Guest, 24 khoản khớp qua 6 ván. Mất chủ 3 lần, vào lại đúng phòng. | Ready sớm BLOCKED (phòng tải xong trước khi bấm), Internet, tray, DPI, EN/KO. |
-| Monster | Chưa chơi trên cặp gói này. | Lệch quái, đợt sau, thắng đủ map. |
+| PvP thường | Forest12 2v2; Forest07 hạ và cứu, KILL hoặc SAVE 01. | Cảnh báo lệch đội; hòa, map khác. |
+| Săn thủ lĩnh | Forest12 2v2; Forest07 đổi vai, KILL 01 → 00. Chặn 2–1–1 ở phòng. | Quyền đồng đội sau khi mất thủ lĩnh, cờ, hồi sinh. |
+| Multiplayer, lifecycle | 2 Account + 2 Guest, 24 khoản khớp qua 6 trận. Máy C không thấy cửa sổ trong 48 giây ở fit814. | Khởi động, Ready sớm, Internet, tray, DPI, EN/KO. |
+| Monster | Chưa chơi trên cặp gói này. | Ảnh phòng, lệch quái, đợt sau, thắng đủ map. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
-**Lịch sử, không chuyển điểm.** S1 pine780 `30830168353d`, player372:
+**Lịch sử, không chuyển điểm.** Cùng S1, player372 `e39517a4dd1c`:
+six810 PvP Forest07 2–2–2 đủ 36 nhãn, sáu khoản. Săn thủ lĩnh cùng
+kết quả nhưng D vẫn đặt được khi A bị loại, chưa rõ luật KR (BLOCKED).
+[CP478](../evidence/checkpoints/records/CP478.json) 02/14 đúng 12/12 ảnh
+đầu, đổi đội xóa Ready, mất chủ và vào lại đạt. Player403 `700793f0bc10`:
+snow806 Golem sau boss, HP và giờ đạt; vào thẳng lệch 15.188 pixel
+(BLOCKED), Gấu tuyết hạ 3/5. Ảnh đầu 4/4 sai map, cùng lỗi #85.
+
+S1 pine780 `30830168353d`, player372:
 new790 và redraw798 đạt 8/8 trận Forest02/14 (2v2 và hòa ở 121/122 giây,
 16 nhãn HÒA, tám khoản +50). Giữ hai FAIL đọc nhãn cũ của new789.
 Lỗi ảnh đầu phát hiện riêng: 12/12 ảnh khách hiện Forest07 trên new790.
@@ -65,8 +73,8 @@ có ca đạt cho Snow, Pen, Seal, Turtle, Golem, 2v2, KILL/SAVE, lên cấp,
 tray, Guest → Account, tặng/bán/xóa, hai boom, Pet và thuê. Chưa xác
 nhận hết map, danh mục hay hiệu ứng hai phía.
 
-**Sổ lỗi từ CP413:** 85 phát hiện, 71 có sửa, 69 kiểm lại đạt, 16 còn mở.
-#85 ảnh bản đồ ban đầu sai đã sửa và kiểm lại trên 02/14. Cần kiểm thêm 12.
+**Sổ lỗi từ CP413:** 85 phát hiện, 71 có sửa, 68 kiểm lại đạt, 17 còn mở.
+#85 đã sửa trên 02/12/14, mở lại do còn sai ở Monster và AI.
 Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,
