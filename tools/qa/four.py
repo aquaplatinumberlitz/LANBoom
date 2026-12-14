@@ -144,6 +144,44 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
     for who in (d, c, a, b):
         who.leave()
     check_scores(batch.dest, stages)
+    if map_name != "Forest07":
+        check_map_panels(batch.dest)
+
+
+def check_map_panels(folder):
+    """Compare the settled title and thumbnail before play and on return."""
+    from PIL import Image, ImageChops, ImageStat
+
+    def read(path):
+        with Image.open(path) as frame:
+            return frame.crop((644, 350, 770, 366)), frame.crop((488, 349, 637, 475))
+
+    def delta(a, b):
+        return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+
+    def number(path):
+        return int(path.name.split("-", 1)[0])
+
+    anchor = next(folder.glob("*-B-*_hud.png"), None)
+    rooms = sorted(folder.glob("*-?-room.png"), key=number)
+    if anchor is None:
+        raise FileNotFoundError("missing battle HUD")
+    pre = [f for f in rooms if number(f) < number(anchor)]
+    post = [f for f in rooms if number(f) > number(anchor)]
+    host = [f for f in pre if "-B-" in f.name]
+    if len(host) < 2:
+        raise FileNotFoundError("missing map change frames")
+    title, preview = read(host[-1])
+    if delta(preview, read(host[0])[1]) < 30:
+        raise AssertionError("host still shows the opening map")
+    for seat in "ABCD":
+        for group in (reversed(pre), iter(post)):
+            path = next((p for p in group if f"-{seat}-" in p.name), None)
+            if not path:
+                raise FileNotFoundError(f"{seat}: missing room frame")
+            name, thumb = read(path)
+            if delta(title, name) > 1 or delta(preview, thumb) > 5:
+                raise AssertionError(f"{path.name}: map differs from the host")
 
 
 def check_labels(folder, players, viewers, index):

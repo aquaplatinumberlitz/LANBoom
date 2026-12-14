@@ -19,9 +19,11 @@ AI_OPENINGS = {
     "ai-tomb": "Fm_AIBtlTomb22",
 }
 
+FOREST_ROWS = {"Forest02": 367, "Forest12": 381, "Forest14": 395}
+
 DRAW_CASES = {
     "pvp-draw", "pvp-stalemate", "captain-stalemate",
-    "pvp-time-forest12", "captain-time-forest12",
+    *(f"{mode}-time-{name.lower()}" for name in FOREST_ROWS for mode in ("pvp", "captain")),
 }
 
 FOUR_SEATS = {
@@ -30,12 +32,12 @@ FOUR_SEATS = {
     "pvp-colors", "captain-colors",
     "captain-four-drop", "pvp-four-drop",
     "captain-transfer-four-drop",
-    "pvp-forest12", "captain-forest12",
+    *(f"{mode}-{name.lower()}" for name in FOREST_ROWS for mode in ("pvp", "captain")),
     "captain-duo", "captain-transfer", "captain-quit",
     "pvp-quit", "pvp-four", "pvp-contact", "pvp-rescue",
 }
 
-PVP_MAPS = {recipe: "Forest12" if recipe.endswith("-forest12") else "Forest07"
+PVP_MAPS = {recipe: next((name for name in FOREST_ROWS if recipe.endswith("-" + name.lower())), "Forest07")
             for recipe in FOUR_SEATS | DRAW_CASES}
 
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8),
@@ -231,7 +233,17 @@ WIN10-2K|P0|A|login logout|Real 2560x1440 and DPI, package hash, taskbar
 NET-M8|P0|A|login logout|Required release connectivity gates and reconnect
 VISUAL|P1|A||Owner visual review on this exact build
 """
-    return [Case(*line.split("|")) for line in rows.strip().splitlines()]
+    cases = [Case(*line.split("|")) for line in rows.strip().splitlines()]
+    for name in ("Forest02", "Forest14"):
+        for mode in ("pvp", "captain"):
+            recipe = f"{mode}-{name.lower()}"
+            cases.append(Case(recipe.upper(), "P0", "C", "create map team ready play result return_room leave",
+                              f"{mode} {name} 2v2: eliminate the losing team or its captain, four payments and results",
+                              recipe))
+            recipe = f"{mode}-time-{name.lower()}"
+            cases.append(Case(recipe.upper(), "P1", "C", "create map team start result return_room leave",
+                              f"{mode} {name}: two-minute HUD and on-time draw with two matching awards", recipe))
+    return cases
 
 
 RUST = {

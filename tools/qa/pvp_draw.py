@@ -121,7 +121,7 @@ def _play(batch, guest, host, before, *, timed, captain, attempt, map_name):
     # Score only a confirmed draw. A missed simultaneous death can legitimately
     # show winner/loser rows and is classified above before looking at labels.
     labels = {
-        f"{who.name}:{row}": who.visible(f"draw_{who.name}_{row}", frame)
+        f"{who.name}:{row}": draw_label(batch.refs, f"draw_{who.name}_{row}", frame)
         for who, frame in zip(pair, frames, strict=True)
         for row in range(2)
     }
@@ -130,6 +130,23 @@ def _play(batch, guest, host, before, *, timed, captain, attempt, map_name):
         raise AssertionError(f"expected two HÒA labels per client: {labels}")
     if timed:
         check_clocks(batch.dest)
+
+
+def draw_label(refs, name, frame):
+    """Compare HÒA!! ink only: the translucent panel shows the map behind it."""
+    import numpy as np
+
+    if name not in refs:
+        raise FileNotFoundError(f"missing UI reference: {name}")
+    reference, roi, _ = refs[name]
+    expected = np.asarray(reference.convert("RGB"), dtype=np.int16)
+    r, g, b = expected.transpose(2, 0, 1)
+    ink = (g > 160) & (g - r > 36) & (g - b > 25) & (b > 70) & (r > 40)
+    # 120–122 stroke pixels in the four VI reference labels at 800×600.
+    if reference.size != (37, 14) or not 120 <= ink.sum() <= 122:
+        raise FileNotFoundError(f"invalid VI draw reference: {name}")
+    actual = np.asarray(frame.crop(roi).convert("RGB"), dtype=np.int16)
+    return bool(np.abs(actual[ink] - expected[ink]).max() <= 8)
 
 
 def check_clocks(dest):
