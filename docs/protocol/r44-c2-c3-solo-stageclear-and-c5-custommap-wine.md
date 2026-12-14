@@ -1305,3 +1305,33 @@ của 3af90a65, #1272). Đối chứng dash794 của CP479.
   nhưng có người bị loại. Hải cẩu: hai 118 rồi bị loại, chưa rõ nguyên
   nhân. Snow hạ 3/5 cột giữa, chưa kiểm đợt sau. Không cộng trùng
   SNOW-COLUMN với play832. Xem giới hạn CP480.
+
+### CP482 — Cứu thủ lĩnh, bảng vàng và rời trận sau khi hạ quái
+
+* Wine 10 VI, fast829 như CP481, trước refactor #1275. Với player813
+  trên Forest07 (fit814), save846 đạt cả bảy ca. D cứu A ở PvP và
+  Săn thủ lĩnh: 127/17 → 18, rồi hai lần mắc bóng và bị loại trước
+  175 đầu tiên. C bị loại trước B. D có KILL 00, SAVE 01 cả bốn máy.
+  Chạm đối thủ, đổi vai thủ lĩnh, 2v2 và ngắt chủ rồi vào lại đạt.
+  Đối soát chín trận, 36 khoản; EXP và vàng tăng lần lượt 690, 420,
+  410, 760 theo ID 2–5. 34 ảnh, 170 ô vàng kể cả dòng người đã rời
+  và tổng cá nhân khớp. group836 (CP480) kiểm thêm 84 ô trên 12 ảnh,
+  không đổi trạng thái luật Săn thủ lĩnh ba đội.
+* Cùng S1 với player403 và ai501, marker853 đạt sáu ca thua. Hai HELP
+  trên mỗi máy trong cùng cặp ảnh, hai khoản +30 mỗi trận. Tổng +180
+  mỗi người. Hải cẩu 266/187 và 277/180 điểm viền ngay cặp đầu.
+  win839 thiếu ảnh vẫn giữ BLOCKED. Chưa kiểm nhánh chụp bổ sung
+  bằng một lượt cần đủ bốn cặp.
+* aim856: Đấu Rùa đủ ID 0, 1, 4, 5, bốn lần 205 mỗi bên, không có
+  người bị loại. Gấu tuyết hạ 7, 8, 9, 11; Hải cẩu chưa trúng.
+  edge854: bốn ca rời boss đạt theo bộ kiểm lúc chạy; Pen ngoài
+  rìa có 205 sau khi đã mất một người, không tính đạt.
+* migrate859: hai FAIL do bộ kiểm lấy ID sau Start nên truy vấn
+  không thấy trận vừa chơi. Trong repeat868 lấy ID trước Start:
+  khi chủ rời sau một lần loại, 21 lần chuyển quyền, góc dưới trái
+  vẫn thấy hai con. Trận 3, người rời +0, người ở lại +30. Khi khách
+  rời, chưa đủ bằng chứng ban đầu (đỉnh 81/81, cần ít nhất 90).
+  guest873 chạy riêng hướng khách rời: đỉnh ban đầu 103/100, sau
+  khi loại một con 72/72, sau khi B rời còn 73 trên A. Không giao
+  lại quyền, chủ đặt được, thua +30, khách +0. Cả hai hướng đạt
+  trên các lượt có đủ bằng chứng, không cộng hai DB khác nhau.

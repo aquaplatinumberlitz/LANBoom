@@ -1010,15 +1010,17 @@ class Batch:
 
     def coop_defeat(self, host, guest, before, name):
         # Never write trap PNGs during the short window before the results.
-        # Keep up to eight frames and preserve them even on an exception.
+        # Keep the bounded samples even on an exception.
         samples = []
         try:
-            self._play_defeat(host, guest, before, name, samples)
+            return self._play_defeat(host, guest, before, name, samples)
         finally:
             for who, label, frame in samples:
                 who.snap(label, frame)
 
     def _play_defeat(self, host, guest, before, name, samples):
+        from Xlib import display
+
         from .role_clock import help_outlines
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -1036,6 +1038,11 @@ class Batch:
         start = self.mark(host.name, "separate-traps")
         pair = (host, guest)
         outlines = []
+
+        def ended():
+            return any(e.get("opcode") == 175 or (e.get("opcode") == 127 and e.get("subtype") == 19)
+                       for e in self.events()[start:])
+
         for index in range(2):
             for who in pair:
                 who.screen("match")
@@ -1046,16 +1053,25 @@ class Batch:
             for who in pair:
                 samples.append((who, f"separate{index}", who.frame()))
             time.sleep(3)
-            frames = [who.frame() for who in pair]
-            outlines.append([help_outlines(frame, name) for frame in frames])
-            for who, frame in zip(pair, frames, strict=True):
-                samples.append((who, f"trap{index}", frame))
+            # One client may still show the unexploded bomb on the first
+            # sample. Never combine HELP markers from different frames.
+            with ExitStack() as stack:
+                screens = [stack.enter_context(closing(display.Display(w.display))) for w in pair]
+                for attempt in range(4):
+                    if attempt:
+                        if ended():
+                            break
+                        time.sleep(.25)
+                    frames, _ = paired_frames(screens, *pair)
+                    counts = [help_outlines(frame, name) for frame in frames]
+                    outlines.append(counts)
+                    label = f"trap{index}" + (f"-{attempt}" if attempt else "")
+                    for who, frame in zip(pair, frames, strict=True):
+                        samples.append((who, label, frame))
+                    if all(min(seat) >= 100 for seat in counts):
+                        break
             # Both 17 reports may precede the actual deaths by several
             # seconds. Do not replant while trapped or miss the result panel.
-            def ended():
-                return any(e.get("opcode") == 175 or (e.get("opcode") == 127 and e.get("subtype") == 19)
-                           for e in self.events()[start:])
-
             try:
                 wait(ended, host.until(8), "no player eliminated")
                 break
@@ -1079,7 +1095,8 @@ class Batch:
         check_separate_traps(rows)
         self.coop_elimination(host, guest, start, high, before, start, check_loss_rows=True)
         if not any(all(min(seat) >= 100 for seat in pair_counts) for pair_counts in outlines):
-            raise FileNotFoundError("review both HELP! markers on each seat; incomplete visual evidence")
+            return "BLOCKED", "review both HELP! markers on each seat; incomplete visual evidence"
+        return "PASS", "paired HELP markers, loss panels and settlement"
 
     def snow_hit(self, host, guest, before, *, column=False):
         from .role_clock import seconds
@@ -1421,21 +1438,27 @@ class Batch:
         if max(outlines) < 100 or not loss_rows(frame):
             raise FileNotFoundError("review remaining player's HELP and two loss labels")
 
-    def golem_lane(self, host, guest):
-        from .golem import check_lane, lane_area
+    def golem_lane(self, host, guest, before, *, host_leaves=None):
+        from .golem import check_handover, check_lane, check_lane_remaining, lane_area
 
-        def measure(label):
-            areas = [[], []]
-            for i in range(6):
+        def measure(label, clients=(host, guest)):
+            areas = [[] for _ in clients]
+            # Moving Golems can overlap for the entire first burst. Keep
+            # the original area bounds and all samples, including misses.
+            for i in range(12 if label == "before" else 6):
                 time.sleep(0.22)
-                for who, view in zip((host, guest), areas, strict=True):
+                for who, view in zip(clients, areas, strict=True):
                     frame = who.frame()
                     if not who.visible("match", frame):
                         raise FileNotFoundError("lost Golem HUD")
                     who.snap(f"{label}-{i}", frame)
                     view.append(lane_area(frame))
+                if i >= 5 and all(max(view) >= 90 for view in areas):
+                    break
             return areas
 
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        self.golem_start(host, guest)
         samples = {"before": measure("before")}
         start = self.mark(host.name, "golem-lane")
         for i in range(8):
@@ -1453,6 +1476,20 @@ class Batch:
         samples["after"] = measure("after")
         save(self.dest / "lane.json", samples)
         events = self.events()[start:]
+        if host_leaves is not None:
+            removed = check_lane(events, samples)
+            quitter, last = (host, guest) if host_leaves else (guest, host)
+            cut = self.mark(quitter.name, "lane-exit")
+            quitter.quit_match()
+            departure = self.event(cut, "native_tls_room_s2c", 170)
+            if departure.get("label") != "departure170-19":
+                raise AssertionError("missing teammate departure")
+            samples["resident"] = measure("resident", (last,))
+            save(self.dest / "lane.json", samples)
+            self.last_golem_loss(last, departure, cut, before, high, host_leaves)
+            check_handover(self.events()[cut:], departure["stream_id"], 22 - removed if host_leaves else 0)
+            check_lane_remaining(removed, samples["resident"])
+            return "PASS", f"{removed} removed; survivor lane, handover and settlement checked"
         guest.quit_match()
         host.quit_match()
         removed = check_lane(events, samples)
@@ -2490,9 +2527,10 @@ class Batch:
                 self.bomb_collision(a, b)
             elif case.recipe in {"golem-win", "boss-win"}:
                 self.golem_win(a, b, before, via_boss=case.recipe == "boss-win")
+            elif case.recipe in ("golem-lane-host", "golem-lane-guest"):
+                verdict = self.golem_lane(a, b, before, host_leaves=case.recipe.endswith("-host"))
             elif case.recipe == "golem-lane":
-                self.golem_start(a, b)
-                verdict = self.golem_lane(a, b)
+                verdict = self.golem_lane(a, b, before)
             elif case.recipe in {"golem-sync", "boss-golem"}:
                 start = self.boss_to_golem(a, b) if case.recipe == "boss-golem" else self.golem_start(a, b)
                 verdict = self.golem_views(a, b, start)
@@ -2511,7 +2549,7 @@ class Batch:
             elif case.recipe in {"golem-host-quit", "golem-guest-quit"}:
                 self.golem_exit(a, b, before, case.recipe == "golem-host-quit")
             elif case.recipe in DEFEAT_MAPS:
-                self.coop_defeat(a, b, before, DEFEAT_MAPS[case.recipe])
+                verdict = self.coop_defeat(a, b, before, DEFEAT_MAPS[case.recipe])
             elif case.recipe in {"boss-timeout", "snow-timeout"}:
                 self.coop_timeout(a, b, "MonWarsBBR" if case.recipe == "boss-timeout" else "MonSnowBear07")
             elif case.recipe == "golem-miss":
@@ -2683,7 +2721,7 @@ class Batch:
                     detail = f"{verdict[1]}; {exc}" if verdict and verdict[0] != "PASS" else str(exc)
                     failed = isinstance(exc, AssertionError) or (verdict and verdict[0] == "FAIL")
                     return ("FAIL" if failed else "BLOCKED"), detail
-            if six or unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
+            if verdict is not None:
                 return verdict
             if case.recipe in {"pvp", *DRAW_CASES, "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (

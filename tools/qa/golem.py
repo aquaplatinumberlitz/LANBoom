@@ -161,13 +161,17 @@ def check_lane(events, samples):
     # Count at peak separation: overlapping moving stones can look like one.
     if len(ids) > 3 or any(not 90 <= max(v) <= 120 for v in samples["before"]):
         raise FileNotFoundError("not a three-stone start")
-    low, high = [(0, 6), (28, 44), (60, 80)][3 - len(ids)]
-    for view in samples["after"]:
+    check_lane_remaining(len(ids), samples["after"])
+    return len(ids)
+
+
+def check_lane_remaining(removed, views):
+    low, high = [(0, 6), (28, 44), (60, 80)][3 - removed]
+    for view in views:
         if max(view) > high:
             raise AssertionError("excess Golem area after removal")
         if max(view) < low:
             raise FileNotFoundError("inconclusive Golem area after removal")
-    return len(ids)
 
 
 # Lower and upper spawn routes, west to east. The two fixture characters
