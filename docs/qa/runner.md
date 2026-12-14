@@ -495,6 +495,16 @@ chọn đội. Chế độ thường dùng danh sách lớn, Săn thủ lĩnh d�
 (dòng y=381). Kiểm preview, lựa chọn phía server và tên bản đồ trong DB.
 Không dùng danh sách Forest12 cho các lượt cứu hoặc chuyển vai trên Forest07.
 
+`PVP-COLORS` và `CAPTAIN-COLORS`: cùng bốn máy Forest07, mỗi người
+một màu. B chủ phòng xanh dương, A đỏ, C vàng, D xanh lá. Lần lượt
+cho A, B rồi C tự loại. Giữ kết quả nếu trận chốt sớm để đối chiếu
+với số người chết. Chỉ D được thắng và nhận 100 EXP/vàng; ba người
+còn lại mỗi người 30. Kiểm ba lần đặt trên bốn luồng, bốn cặp
+204/205 mỗi máy ở Săn thủ lĩnh, nhãn, KILL/SAVE và sổ giao dịch.
+Với `CAPTAIN-COLORS-FIRST` và `PVP-COLORS-FIRST`, B rời đầu ván
+rồi D và C tự loại. `CAPTAIN-COLORS-LAST`: B rời sau khi D và C
+bị loại. Cả ba ca kiểm A thắng, B nhận 0, D/C mỗi người 30.
+
 `PVP-TIME-FOREST12` và `CAPTAIN-TIME-FOREST12`: hai máy không loại nhau
 đến hết giờ. Kiểm HUD, thời gian ghi DB 120–126 giây, bốn nhãn HÒA và
 thưởng 50 EXP + 50 vàng mỗi người. Khi trễ, giữ ảnh late-clock và chờ
