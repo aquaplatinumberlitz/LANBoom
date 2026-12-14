@@ -98,6 +98,8 @@ pub struct Member {
 pub(crate) struct Participant {
     pub member: Member,
     pub departed: Option<std::time::Instant>,
+    // One credit per victim, retained through departures and reset at Start.
+    eliminated_by: Option<u8>,
     pending: BTreeSet<Membership>,
 }
 
@@ -1208,6 +1210,7 @@ impl Room {
                         Participant {
                             member: member.clone(),
                             departed: None,
+                            eliminated_by: None,
                             pending: BTreeSet::new(),
                         },
                     )
@@ -1393,6 +1396,30 @@ impl Room {
         self.current(key)
             && matches!(self.phase, Phase::Ending { round: current, .. } if current == round)
     }
+    /// Display only: an accepted elimination may identify the opponent
+    /// touching the bubble. Never infer a kill from the last bomb owner.
+    pub(crate) fn record_contact(&mut self, victim: u8, contact: u8) {
+        let Some(actor) = self
+            .members
+            .values()
+            .find(|m| m.slot == contact && !m.life.blocked_pickup())
+        else {
+            return;
+        };
+        if let Some(target) = self.participants.values_mut().find(|p| {
+            p.member.slot == victim && p.departed.is_none() && p.member.team != actor.team
+        }) {
+            target.eliminated_by.get_or_insert(contact);
+        }
+    }
+
+    pub(crate) fn elimination_contacts(&self) -> Vec<u8> {
+        self.participants
+            .values()
+            .filter_map(|p| p.eliminated_by)
+            .collect()
+    }
+
     pub fn end(&mut self, round: u64) -> io::Result<()> {
         if self.phase != (Phase::Armed { round }) {
             return Err(io::Error::other("outcome requires active round"));

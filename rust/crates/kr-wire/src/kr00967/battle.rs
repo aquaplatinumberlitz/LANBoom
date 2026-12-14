@@ -155,6 +155,21 @@ pub fn patch_rank175_result(
     updates: &[(u8, RowProgression175)],
     rewards: &[(u8, RowReward175)],
 ) -> io::Result<Vec<u8>> {
+    patch_rank175_rows(body, updates, rewards, &[])
+}
+
+/// One slot per opposing player eliminated by direct bubble contact.
+/// Repeated slots are distinct eliminations, not cumulative counter values.
+pub fn patch_rank175_kills(body: &[u8], contacts: &[u8]) -> io::Result<Vec<u8>> {
+    patch_rank175_rows(body, &[], &[], contacts)
+}
+
+fn patch_rank175_rows(
+    body: &[u8],
+    updates: &[(u8, RowProgression175)],
+    rewards: &[(u8, RowReward175)],
+    contacts: &[u8],
+) -> io::Result<Vec<u8>> {
     if body.len() < 4 {
         return Err(io::Error::other("short rank175 payload"));
     }
@@ -190,6 +205,20 @@ pub fn patch_rank175_result(
     }
     if pos != stream.len() {
         return Err(io::Error::other("trailing bytes in rank175 stream"));
+    }
+    if !contacts.is_empty() {
+        let mut counts = [0u8; 16];
+        for &slot in contacts {
+            let i = usize::from(slot);
+            let Some(&Some(row)) = slot_offsets.get(i) else {
+                return Err(io::Error::other("rank175 contact slot missing"));
+            };
+            counts[i] = counts[i]
+                .checked_add(1)
+                .ok_or_else(|| io::Error::other("rank175 kill overflow"))?;
+            // KR 00967: +6 KILL, +7 SAVE. Leave the latter untouched.
+            stream[row + 6] = counts[i];
+        }
     }
     for &(slot, prog) in updates {
         let Some(row) = usize::from(slot)
@@ -1591,6 +1620,34 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn contact_kills_follow_sparse_slots_through_payout() {
+        let base = rank175_players(&[(5, 3), (1, 0), (3, 0)], 3).unwrap();
+        let result = patch_rank175_kills(&base, &[5, 5]).unwrap();
+        let paid = patch_rank175_result(
+            &result,
+            &[],
+            &[(
+                5,
+                RowReward175 {
+                    peer_progress: None,
+                    exp: 100,
+                    lucci: 100,
+                    exp_permille: 50,
+                },
+            )],
+        )
+        .unwrap();
+        let stream = crate::kr00967::decode_bytes(&paid[4..]).unwrap();
+        for row in [23, 155] {
+            assert_eq!(&stream[row + 5..row + 8], &[2, 0, 0]);
+        }
+        assert_eq!(&stream[287 + 5..287 + 8], &[1, 2, 0]);
+        assert_eq!(stream[287 + 69], 100);
+        assert!(patch_rank175_kills(&base, &[2]).is_err());
+        assert!(patch_rank175_kills(&base, &[255]).is_err());
     }
 
     #[test]

@@ -1044,7 +1044,19 @@ impl Room {
                 }
             }
         }
-        if let (Some(team), CaptainEvent219::Kill { killer_slot, .. }) = (winner, evt) {
+        if let (
+            Some(team),
+            CaptainEvent219::Kill {
+                killer_slot,
+                victim_slot,
+                ..
+            },
+        ) = (winner, evt)
+        {
+            if let (Ok(victim), Ok(killer)) = (u8::try_from(victim_slot), u8::try_from(killer_slot))
+            {
+                self.record_contact(victim, killer);
+            }
             self.nominate_captain(team, u8::try_from(killer_slot).ok());
         }
         Ok((out, winner))
@@ -1257,6 +1269,27 @@ mod tests {
                 BTreeSet::from([1])
             );
         }
+    }
+
+    #[test]
+    fn contact_credit_is_per_opponent_and_per_round() {
+        let (mut room, round, a, b) = seeded_two_team_room();
+        room.record_contact(0, 0);
+        room.record_contact(0, 4);
+        room.members.get_mut(&b.identity).unwrap().life.death = Some(Instant::now());
+        room.record_contact(0, 1);
+        assert!(room.elimination_contacts().is_empty());
+        room.members.get_mut(&b.identity).unwrap().life.death = None;
+        room.record_contact(0, 1);
+        room.record_contact(0, 1);
+        assert_eq!(room.elimination_contacts(), [1]);
+        room.end(round).unwrap();
+        for key in [a, b] {
+            room.refreshed(key, round).unwrap();
+        }
+        room.ready(b).unwrap();
+        room.begin(a).unwrap();
+        assert!(room.elimination_contacts().is_empty());
     }
 
     #[test]
