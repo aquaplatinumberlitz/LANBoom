@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, WAVE_HITS, registry
+from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, STAGE_EXIT, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -240,6 +240,8 @@ class Report:
                 name = DEFEAT_MAPS.get(recipe, "MonWarsBBR" if recipe != "snow-timeout" else "MonSnowBear07")
                 if name in table["maps"]:
                     table["maps"][name][recipe.split("-", 1)[1]] = table["multiplayer"][recipe]
+                if recipe in STAGE_EXIT and "MonGolem01" in table["maps"]:
+                    table["maps"]["MonGolem01"][recipe] = table["multiplayer"][recipe]
             if row["status"] != "PASS":
                 continue
             if recipe == "modal-hover":

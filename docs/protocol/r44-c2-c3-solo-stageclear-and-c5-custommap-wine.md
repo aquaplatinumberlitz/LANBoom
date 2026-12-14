@@ -815,3 +815,23 @@ loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
   sang Golem. Ảnh 044-A-second-stage vẫn có B trên sân dù đã rời:
   đạt luồng chuyển màn nhưng lỗi hiển thị, chưa khẳng định tương tác.
   Chiều A rời, thử B lệch ngang 11 pixel nên không chấm.
+
+### CP469 — Người rời trận hiện lại sau khi qua boss
+
+* Wine 10 VI KR 00967, player403, monster456. Trước sửa (owner685):
+  solo698 A rời, B sang Golem nhưng thấy A đứng chồng lên mình.
+  ghost700 B rời, A thấy B ở góc trên trái. Bốn ảnh mỗi chiều,
+  từ 01:56 tới 01:52. Cả hai probe chuyển màn đều trả PASS, nhưng
+  kiểm ảnh sân cho kết quả FAIL. Bảng tên bên phải không xác nhận
+  nhân vật còn trên sân.
+* clean701 (stale699): cùng đường đánh, 10 đòn kể cả đòn đối chứng,
+  205 → 600 → 198, 22 quyền quái, rồi thông báo lại 170/19 đúng ô
+  đã rời. Trên cả tám ảnh, nhân vật còn lại đứng một mình phía dưới
+  bên trái. Cả hai về sảnh, không đổi ví. Không khẳng định đã kiểm
+  điều khiển ở màn hai khi chỉ còn một người.
+* Đọc lại ảnh bằng check_stage_actors: viền mũ A ở lượt B còn lại
+  giảm từ 41 pixel xuống 0, vẫn có B; màu đỏ B ô trên ở lượt A còn
+  lại giảm từ 277 xuống 0, vẫn có A. control705 đủ người, ảnh 037 và
+  038 đều có A và B. Cả hai thắng sau 18 lần loại, nhận một lần
+  100 EXP và 100 vàng mỗi người, về phòng rồi về sảnh. Chưa xác nhận
+  đồng bộ vị trí quái hoặc mọi đường chuyển màn.

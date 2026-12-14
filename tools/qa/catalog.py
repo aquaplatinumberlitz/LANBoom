@@ -7,7 +7,7 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
-from .cases import DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, WAVE_HITS
+from .cases import DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, STAGE_EXIT, WAVE_HITS
 
 
 def require_maps(recipe, catalog):
@@ -24,7 +24,7 @@ def require_maps(recipe, catalog):
         stages = ("MonSnowBear07",)
     elif recipe == "monster-first":
         stages = ("MonPen01", "MonSeal01")
-    elif recipe in {"boss-golem", "boss-win"}:
+    elif recipe in {"boss-golem", "boss-win", *STAGE_EXIT}:
         stages = ("MonWarsBBR", "MonGolem01")
     elif recipe in {*EXIT_BOSS, "boss-timeout", "bomb-hold", "bomb-collide"}:
         stages = ("MonWarsBBR",)

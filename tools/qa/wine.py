@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, WAVE_HITS
+from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, STAGE_EXIT, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -2378,7 +2378,7 @@ class Batch:
                 verdict = self.golem_miss(a, hold=True)
             elif case.recipe in EXIT_BOSS:
                 from .golem import boss_exit
-                boss_exit(self, a, b, case.recipe == "boss-host-quit")
+                boss_exit(self, a, b, case.recipe.startswith("boss-host-"), transition=case.recipe in STAGE_EXIT)
             elif case.recipe in {"golem-host-quit", "golem-guest-quit"}:
                 self.golem_exit(a, b, before, case.recipe == "golem-host-quit")
             elif case.recipe in DEFEAT_MAPS:
