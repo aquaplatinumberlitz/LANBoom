@@ -1140,3 +1140,58 @@ Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
   snow787: ID 8 trúng ở lần 4/8/12, mỗi máy 13 lượt đặt và một
   lần loại. Kiểm riêng hết giờ 114 → 7, nhận 175 sau 113,18 giây
   đo từ trong trận, cả hai thua +30 EXP và vàng.
+
+### CP478 — So bản đồ lúc vào phòng và lúc sẵn sàng
+
+* Wine 10 VI, KR 00967. S1 pine780, player372 như CP477.
+  trio791 (4f3f2591 + trio791.diff): PvP và Săn thủ lĩnh, 2 đỏ,
+  1 xanh, 1 vàng. Cả hai báo FAIL khi chờ bắt đầu. Ảnh 037-B và
+  038-B: thông báo yêu cầu cân đội cắt giữa chữ “số”. Mỗi ván
+  3 yêu cầu 95, không có 104, 196 hoặc 175. Client chặn trước khi
+  gửi Start. BLOCKED cho hành vi đồng đội sau khi mất thủ lĩnh.
+* Phát lại 10 ván 2v2 (map770, replay788, next766 và new790):
+  30/30 ảnh khách đầu tiên vẫn ghi Forest07; trước Start và sau về
+  phòng khớp chủ. plate816.py so nét khác 19/46/51 điểm cho các
+  bản 02/12/14 so với 07. entry816.py bắt đúng cả 30 ảnh. mask817.py
+  trên bản sao ảnh new790: chấp nhận ảnh đúng giảm 6% độ sáng,
+  bắt đủ tám lần tráo riêng tên và bốn lần tráo riêng hình thu nhỏ.
+  Các biến đổi chỉ kiểm bộ đọc ảnh, không tính thêm ván.
+* redraw798: cùng pine780 và player372, runner 2468229e + draw797.diff.
+  Bốn ván 3–6, Forest02 rồi 14, mỗi map PvP 121 giây và Săn thủ
+  lĩnh 122 giây. Cả hai luồng nhận 196 → 175 → 180, 16/16 nhãn HÒA
+  đúng trên bảng kết quả, tám khoản mỗi khoản +50 EXP và vàng.
+  Không thay hai kết quả FAIL đọc nhãn của new789 ở CP477.
+* S1 dash794 `a12ddb89f675` (46904a8f + quick792.diff, cây Rust
+  trùng d1a84ec0), player372 `e39517a4dd1c`. gain795 và switch802
+  dùng cùng runner với redraw798. Đã bỏ chờ 2/3/4 giây khi gửi
+  ghế, danh sách và bản đồ cho người vào phòng mode 0/12.
+  gain795: hai ván đổi đội khi ba khách đã Ready trên Forest07,
+  sau đó bốn ván 2v2 trên 02/14. Cùng bốn máy, trận 3–8, 24 khoản.
+  A/B/C mỗi người +320, D +460 cho cả EXP và vàng; không đổi Xu,
+  đồ hoặc trang bị. Kiểm thêm qua `python3 -m tools.qa.rounds`.
+* So đúng bốn ván 02/14 trên mỗi gói: từ thao tác vào đến thao tác
+  kế tiếp, trung vị 5,20 giây (5,04–5,57, new790) → 1,77 giây
+  (1,57–1,98, gain795). Đây là thời gian cả thao tác QA, không phải
+  độ trễ mạng. Phát lại ảnh gain795 với check_map_panels mới:
+  12/12 đúng tên và hình thu nhỏ ngay ảnh khách đầu tiên, khớp cả
+  lúc Ready và khi về phòng. Không bảo đảm mọi khung hình giữa
+  hai lần chụp, chưa kiểm lại Forest12 trên cặp gói này.
+* T1 t1819: c77e9505 + quick792, team819, entry819 (diff). Lần đầu
+  biên dịch chiếm gần hết 180 giây, Rust NOT TESTED. Resume cùng
+  đầu vào đạt 46 bài Rust gồm gửi bản đồ ngay, chọn đội và Ready
+  trong lúc tạo phòng. Linter 226 khung, dữ liệu 373 bản đồ và
+  8.165 dòng Shop. Không tính vào số ca Wine.
+* switch802: chọn đội sớm, 585 → 97 → ghi xong phòng, trận 3
+  kết thúc +30/+100. Hai Account giữ lại, thêm hai Guest. Trận 4,
+  D chạm hạ A. Trận 5, ngắt chủ B sau khi chuyển vai cho D: ba máy
+  vẫn trong trận sau 10 giây; loại D mới chốt. Trận 6 ngắt B khi
+  chính B là thủ lĩnh: chốt ngay cả khi C cùng đội vẫn còn.
+  B vào lại đúng phòng 2 rồi 3 (kết nối 8 → 20 → 24). Mỗi lần
+  về lại, hai phía thấy A giữ chủ và ô B chưa Ready; B Ready lại được.
+  PvP thường trận 7: ngắt B, C vẫn chơi sau 10 giây, loại C mới
+  chốt. B lại vào đúng phòng 4 (24 → 28), Ready được. Cả ba lần
+  ngắt: 4/12/16 đều nhận thông báo 170-19 → 175 → 180; B +0,
+  đồng đội +30, hai đối thủ +100 mỗi người. drop824.py kiểm cả
+  snapshot liền nhau giữa ba ca. READY-EARLY BLOCKED: 585 ở sự
+  kiện 34, setup_written ở 36, 95 ở 38, hai 110 ở 39/40 (đếm từ
+  0). 281-B-ready có Ready nhưng không thử được khi đang tải.

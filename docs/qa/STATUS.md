@@ -1,41 +1,42 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP477](../evidence/checkpoints/records/CP477.json) · Wine 10 VI, KR 00967.
-S1 `qa1129-pine780` (Rust `f72180d6`, [#1267](https://github.com/aquaplatinumberlitz/LANBoom/pull/1267)), LANBoom `player372`.
-**Forest02 và Forest14 đã hết chờ thêm một phút khi hòa.**
+**Chưa đạt Open Beta.** [CP478](../evidence/checkpoints/records/CP478.json) · Wine 10 VI, KR 00967.
+S1 `qa1129-dash794` (Rust `d1a84ec0`, [#1268](https://github.com/aquaplatinumberlitz/LANBoom/pull/1268)), LANBoom `player372`.
+**Forest02/14: 12/12 ảnh khách đầu tiên đúng map**, trước sửa 0/12.
+Trung vị từ bấm vào đến lệnh tiếp theo giảm 5,20 → 1,77 giây.
 Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `30830168353d` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
+S1 `a12ddb89f675` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 91 | 85 | 4 | 4 | 0 | 0 | 0 | 87 |
-| P1 | 78 | 54 | 2 | 2 | 0 | 0 | 0 | 76 |
+| P0 | 91 | 85 | 10 | 10 | 0 | 0 | 1 | 80 |
+| P1 | 78 | 54 | 0 | 0 | 0 | 0 | 0 | 78 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 176 | 144 | 6 | 6 | 0 | 0 | 0 | 170 |
+| Tổng | 176 | 144 | 10 | 10 | 0 | 0 | 1 | 165 |
 
-Lô: `qa1129-new790`, `qa1129-new789:PVP-TIME-FOREST14`, `qa1129-new789:CAPTAIN-TIME-FOREST14`.
+Lô: `qa1129-gain795`, `qa1129-switch802`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
-new789: Forest14 đạt ở 121/122 giây. Forest02 122 giây cả hai mode,
-đủ hai khoản +50 nhưng báo FAIL ở chữ HÒA máy A do nền xuyên bảng.
-Giữ ảnh và kết quả gốc; cần chấm lại trên Wine sau khi đổi cách so nét chữ.
-
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Forest02 và 14: 2v2 đạt, hòa đúng giờ, +50 mỗi người. | Bản đồ khác. |
-| Săn thủ lĩnh | Hai bản đồ cùng chốt đúng giờ, 2v2 đúng đội thắng. | Ba màu, cờ, chọn vai đầu, hồi sinh. |
-| Multiplayer, lifecycle | 2 Account + 2 Guest, 16 khoản khớp qua 4 ván. 12/12 ảnh khách mới vào sai map, đúng trước trận. | Kiểm #1268, nối lại, Internet, tray, DPI, EN/KO. |
+| PvP thường | Forest02/14 2v2; Forest07 đổi đội xóa Ready, chọn đội sớm đạt. | Hòa trên gói mới, map khác. |
+| Săn thủ lĩnh | 02/14 2v2; 07 đổi đội, chuyển vai rồi mất chủ vẫn chơi tới khi thủ lĩnh bị loại. | Ba màu, cờ, chọn vai đầu, hồi sinh. |
+| Multiplayer, lifecycle | 2 Account + 2 Guest, 24 khoản khớp qua 6 ván. Mất chủ 3 lần, vào lại đúng phòng. | Ready sớm BLOCKED (phòng tải xong trước khi bấm), Internet, tray, DPI, EN/KO. |
 | Monster | Chưa chơi trên cặp gói này. | Lệch quái, đợt sau, thắng đủ map. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
-**Lịch sử, không chuyển điểm.** S1 strong760 `9919b6edc9c3`:
+**Lịch sử, không chuyển điểm.** S1 pine780 `30830168353d`, player372:
+new790 và redraw798 đạt 8/8 trận Forest02/14 (2v2 và hòa ở 121/122 giây,
+16 nhãn HÒA, tám khoản +50). Giữ hai FAIL đọc nhãn cũ của new789.
+Lỗi ảnh đầu phát hiện riêng: 12/12 ảnh khách hiện Forest07 trên new790.
+S1 strong760 `9919b6edc9c3`:
 player372, [CP476](../evidence/checkpoints/records/CP476.json) 20 ván Forest07/12,
 80 khoản đúng sau sửa #83 (chốt sớm khi còn ba đội). Forest02/14:
 2v2 đạt cả hai mode, khách thấy Forest07 lúc mới vào; PvP 02 và
@@ -64,8 +65,8 @@ có ca đạt cho Snow, Pen, Seal, Turtle, Golem, 2v2, KILL/SAVE, lên cấp,
 tray, Guest → Account, tặng/bán/xóa, hai boom, Pet và thuê. Chưa xác
 nhận hết map, danh mục hay hiệu ứng hai phía.
 
-**Sổ lỗi từ CP413:** 85 phát hiện, 70 có sửa, 68 kiểm lại đạt, 17 còn mở.
-#84 trễ hòa 02/14 đã sửa; #85 ảnh bản đồ ban đầu sai đang thử bản vá.
+**Sổ lỗi từ CP413:** 85 phát hiện, 71 có sửa, 69 kiểm lại đạt, 16 còn mở.
+#85 ảnh bản đồ ban đầu sai đã sửa và kiểm lại trên 02/14. Cần kiểm thêm 12.
 Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,
