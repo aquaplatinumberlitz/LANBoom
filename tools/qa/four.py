@@ -7,7 +7,7 @@ from .model import advance, audit, check_rewards
 from .report import save
 
 
-def check_round(events, receipt, before, after, captain, transfer_round=0, map_name="Forest07"):
+def check_round(events, receipt, before, after, captain, transfer_round=0, map_name="Forest07", *, colors=False):
     audit(events)
     streams = {}
     seeds = {}
@@ -17,18 +17,30 @@ def check_round(events, receipt, before, after, captain, transfer_round=0, map_n
         if e.get("label") in ("captain204-init", "captain205-init"):
             seeds.setdefault(e["stream_id"], []).append(e["opcode"])
     placements = {0: 2, 1: 3 if captain else 4, 2: 1, 3: 5}[transfer_round]
+    if colors:
+        placements = 3
+        # Request logs have no seat ID. The action windows enforce one
+        # elimination at a time; the final roster identifies the winner.
+        deaths = sum(e["event"] == "native_tls_room_request" and e.get("opcode") == 127
+                     and e.get("subtype") == 19 for e in events)
+        if deaths != 3:
+            raise AssertionError(f"four teams settled after {deaths} death reports")
     expected = [196, *([159] * placements), 175, 180]
     if len(streams) != 4 or any(seq != expected for seq in streams.values()):
         raise AssertionError(f"unexpected start, placements or settlement: {streams}")
-    if seeds != (dict.fromkeys(streams, [204, 205] * 2) if captain else {}):
+    if seeds != (dict.fromkeys(streams, [204, 205] * (4 if colors else 2)) if captain else {}):
         raise AssertionError(f"wrong mode or missing Captain initialization: {seeds}")
     matches, players, ledger = receipt["matches"], receipt["players"], receipt["ledger"]
     if len(matches) != 1 or matches[0][1:] != (map_name, "complete", "elimination"):
         raise AssertionError(f"expected one {map_name} elimination")
     teams = (5, 0, 0, 5) if transfer_round in (1, 2) else (5, 0, 5, 0)
+    if colors:
+        teams = (5, 0, 1, 3)
     if [(slot, team) for slot, team, *_ in players] != list(enumerate(teams)):
         raise AssertionError("unexpected teams or seat order")
     winner = 0 if (captain and transfer_round != 1) or transfer_round == 3 else 5
+    if colors:
+        winner = 3
     for slot, team, pid, outcome, state in players:
         win = team == winner
         amount = 100 if win else 30
@@ -51,7 +63,8 @@ def check_balances(before, after, players, ledger, ids):
         raise AssertionError("unexpected inventory, gear or cash delta")
 
 
-def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False, drop_host=False, map_name="Forest07"):
+def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False, drop_host=False,
+         map_name="Forest07", colors=False, exit_last=False):
     a, b, c, d = seats = tuple(batch.clients[k] for k in "ABCD")
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = b.create(captain=captain)
@@ -62,7 +75,16 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
     b.team()
     for who in (a, c, d):
         who.join()
-    (d if transfer else c).team()
+    if colors:
+        for who, x in ((c, 540), (d, 612)):
+            who.screen("room")
+            marker = batch.mark(who.name, "team")
+            who.click(x, 301)
+            batch.event(marker, "native_tls_room_request", 97)
+            time.sleep(.4)
+            who.snap("color")
+    else:
+        (d if transfer else c).team()
     stages = (0,)
     if transfer:
         stages = (1, 2) if captain else (1,)
@@ -74,7 +96,8 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
             if transfer:
                 check_scores(batch.dest, (1,))
             room = batch.event(opened, "native_tls_room_selected", 81) if drop_host else None
-            return host_exit(batch, seats, start, high, captain, before, room, initial if transfer else None)
+            return host_exit(batch, seats, start, high, captain, before, room, initial if transfer else None,
+                             colors=colors, exit_last=exit_last)
         if stage == 1:
             touch_bubble(batch, a, d)
             if not captain:
@@ -101,13 +124,13 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
                 who.hold("space", .16)
                 wait(lambda: death(batch, mark), who.until(20), "missing blue death")
         else:
-            eliminate_pair(batch, seats, start, captain)
+            eliminate_teams(batch, seats, start, captain, colors)
         batch.event(start, "native_tls_room_s2c", 175, 12)
         return_to_room(batch, seats, start)
         receipt = settlement(batch, high)
         save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
         after = batch.snapshot()
-        check_round(batch.events()[start:], receipt, before, after, captain, stage, map_name)
+        check_round(batch.events()[start:], receipt, before, after, captain, stage, map_name, colors=colors)
         check_labels(batch.dest, receipt["players"], "ABCD", stages.index(stage))
         if stage == 1:
             initial = [p[:3] for p in receipt["players"]]
@@ -257,20 +280,24 @@ def touch_bubble(batch, a, d, rescue=False):
         raise FileNotFoundError("no prompt contact death; expiry cannot test transfer")
 
 
-def eliminate_pair(batch, seats, start, captain):
-    a, b, _, d = seats
+def eliminate_teams(batch, seats, start, captain, colors):
+    a, b, c, d = seats
     # Losing B ends Captain despite C surviving. In normal PvP, A (first
     # red slot) must die first without ending the round while D lives.
-    for index, who in enumerate((d, b) if captain else (a, d)):
+    order = (d, b) if captain else (a, d)
+    if colors:
+        order = (a, b, c)
+    for who in order:
         marker = batch.mark(who.name, "self-trap")
         who.hold("space", .16)
         wait(lambda: death(batch, marker), who.until(20), f"missing death: {who.name}")
-        if index == 0:
+        if who is not order[-1]:
             time.sleep(2)
+            if any(e.get("opcode") == 175 for e in batch.events()[start:]):
+                # Collect all four receipts and pictures before failing check_round.
+                return
             for seat in seats:
                 seat.screen("match")
-            if any(e.get("opcode") == 175 for e in batch.events()[start:]):
-                raise AssertionError("first elimination ended the round too soon")
 
 
 def return_to_room(batch, seats, start):
@@ -323,9 +350,25 @@ def settlement(batch, high):
     )
 
 
-def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_roster):
+def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_roster,
+              *, colors=False, exit_last=False):
     a, b, c, d = seats
     remaining = (a, c, d)
+    def clear_colors():
+        for who in (d, c):
+            time.sleep(2)
+            if any(e.get("opcode") == 175 for e in batch.events()[start:]):
+                raise AssertionError("settled with multiple colors alive")
+            who.screen("match", 2)
+            marker = batch.mark(who.name, "self-trap")
+            who.hold("space", .16)
+            wait(lambda: death(batch, marker), who.until(20), "color death")
+        if exit_last:
+            time.sleep(2)
+            b.screen("match", 2)
+
+    if colors and exit_last:
+        clear_colors()
     mark = batch.mark("B", "drop_battle" if dropped_room else "host-exit")
     if dropped_room:
         cutoff = mark
@@ -334,7 +377,9 @@ def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_ro
         b.quit_match()
     wait(lambda: sum(e.get("label") == "departure170-19" for e in batch.events()[mark:]) >= 3,
          a.until(5), "three departure notices")
-    if not captain or prior_roster:
+    if colors and not exit_last:
+        clear_colors()
+    elif not colors and (not captain or prior_roster):
         time.sleep(10)
         if any(e.get("opcode") == 175 for e in batch.events()[mark:]):
             raise AssertionError("early result despite surviving teammate or new captain")
@@ -370,7 +415,7 @@ def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_ro
             seeds.setdefault(key, []).append(e["opcode"])
         if e["label"] == "departure170-19" or e["opcode"] in (175, 180):
             streams.setdefault(key, []).append(e["opcode"])
-    if len(starts) != 4 or seeds != (dict.fromkeys(starts, [204, 205] * 2) if captain else {}):
+    if len(starts) != 4 or seeds != (dict.fromkeys(starts, [204, 205] * (4 if colors else 2)) if captain else {}):
         raise AssertionError("incorrect mode or start after host exit")
     if len(streams) != 3 or not streams.keys() < starts or any(seq != [170, 175, 180] for seq in streams.values()):
         raise AssertionError(f"wrong departure or result delivery: {streams}")
@@ -386,6 +431,8 @@ def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_ro
     if prior_roster and [p[:3] for p in receipt["players"]] != prior_roster:
         raise AssertionError("roster changed between Captain matches")
     teams = (5, 0, 0, 5) if prior_roster else (5, 0, 5, 0)
+    if colors:
+        teams = (5, 0, 1, 3)
     exit_kind = "disconnected" if dropped_room else "left"
     expected_rows = [(i, team, "win" if team == 0 else "loss", exit_kind if i == 0 else "present")
                      for i, team in enumerate(teams)]
@@ -393,6 +440,8 @@ def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_ro
         raise AssertionError("unexpected outcome after host exit")
     match = receipt["matches"][0][0]
     awards = (0, 100, 100, 30) if prior_roster else (0, 100, 30, 100)
+    if colors:
+        awards = (0, 100, 30, 30)
     expected = [(match, p[2], amount, amount)
                 for p, amount in zip(receipt["players"], awards, strict=True)]
     if sorted(receipt["ledger"]) != sorted(expected):

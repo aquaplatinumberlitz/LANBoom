@@ -1020,3 +1020,42 @@ Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
   WarsBBR (69 pixel xanh trước và sau khi rời, hai đòn sau còn 61
   rồi 53). Chỉ khi chủ rời mới giao quyền lại bằng mon-transfer204.
   Cả hai về sảnh, không thưởng.
+
+### CP475 — Forest07 bốn đội và nhịp đầu của Golem
+
+* Wine 10 VI KR 00967, combo732 + player403 (CP472), early757:
+  GOLEM-SYNC BLOCKED; BOSS-GOLEM FAIL 0 → 0,9 → 2,12 → 6,8 →
+  16,32 → 27,59%, 2.295/2.295 chuyển, 22 lần giao quyền mỗi máy.
+  HP và đồng hồ đạt. Tách khỏi sáu cặp chấm điểm: thêm 66 cặp
+  mặt nạ trực tiếp và 56 cặp qua boss trong khoảng tám giây đầu.
+  Sau boss, ở mẫu 2.506 ms hai hình còn khớp. Mẫu 2.676 ms chủ
+  đổi 719 ô, khách chưa đổi; 2.829 ms cả hai đã đổi. Thời điểm
+  lấy mẫu gồm cả truy vấn hình học cửa sổ, không phải giờ render.
+  first759.py chỉ phân tích: khi so với khách muộn một mẫu, trung
+  vị trực tiếp giảm 12,91 → 3,56% (120 ms), sau boss 8,04 → 3,39%
+  (140 ms), nhưng đỉnh đều tăng. Không kết luận đường truyền hay
+  dịch mẫu để tính PASS.
+
+* combo732 + player372, three758 (e37b71b7 + teams758.diff):
+  khởi động bốn máy 77,23 giây; kiểm sảnh ván sau 0,40 giây.
+  037 và 103: cùng B xanh dương, A đỏ, C vàng, D xanh lá trên
+  Forest07. PvP thường ván 3: A, B rồi C bị loại; D thắng, các
+  khoản theo slot 30/30/30/100 EXP và vàng. 054–057 khớp sổ.
+  Săn thủ lĩnh ván 4: chỉ A tự loại. Trận kết thúc với cả B, C,
+  D còn sống. 112–115 hiện B PERFECT, A/C/D THUA, sổ giao dịch
+  100/30/30/30. Không có snapshot sau lỗi, không suy số dư.
+  replay758.py dùng lại ảnh và log: bắt đúng lỗi sau một báo chết
+  127 loại 19, nhận đúng ván PvP và hai ván 2v2 cũ ở fours632.
+* Sau #1263, strong760 9919b6edc9c3 (Rust 58653ef2 = c1a391a2),
+  cùng player372. qa762: chín ván 3–11. Hai trận cuối cùng
+  bốn đội: A, B, C lần lượt bị loại. D thắng đúng lúc ở cả
+  hai mode, 436–439 và 502/503/505/506 khớp 30/30/30/100.
+  Hồi quy 2v2 chuyển vai, rớt chủ trước/sau chuyển và chơi tiếp
+  ở PvP đạt. Tổng EXP và vàng theo A/B/C/D: 620/320/410/760.
+* exit764: B thoát, D rồi C bị loại (hai mode); đảo B thoát sau
+  hai người kia (Săn thủ lĩnh). Cả ba: A thắng, ba máy đều có
+  170, 175, 180; tổng A/B/C/D 300/0/90/90. ledger765.py kiểm
+  hai lô, 48 khoản đúng, không đổi Xu, trang bị hay túi. flags763.py:
+  góc mode khác trên cả bốn máy, vùng đầu không cho thấy cờ
+  phân biệt ổn định. Không khẳng định luật gốc hoặc gói 219 từ
+  các ván dùng 127 loại 19. Đường 219 kiểm riêng bằng Rust.
