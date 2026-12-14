@@ -96,6 +96,42 @@ pub(super) fn map_monsters(
         .map(Some)
 }
 
+// Moving ownership must not rerun map_monsters: it resets boss HP and
+// reintroduces enemies that were removed before the previous host left.
+pub(super) fn transfer_packets(room: &Room) -> io::Result<Vec<(String, Reply)>> {
+    use crate::room::MonsterObjective;
+    let Some(host) = room.host.and_then(|id| room.members.get(&id)) else {
+        return Ok(Vec::new());
+    };
+    if room.coop_victory.is_some() || !room.coop_single_team_round_active() {
+        return Ok(Vec::new());
+    }
+    let live = match &room.monsters {
+        None => return Ok(Vec::new()),
+        Some(MonsterObjective::Wars) => 1,
+        Some(MonsterObjective::SingleWave { remaining, .. }) => *remaining,
+        Some(MonsterObjective::SnowBear { hp }) => {
+            let mut mask = 0;
+            for (id, &life) in hp.iter().enumerate() {
+                // Each column ends with two live, non-damageable listeners.
+                if life > 0 || id % 7 >= 5 {
+                    mask |= 1 << id;
+                }
+            }
+            mask
+        }
+    };
+    (0..32)
+        .filter(|&id| live & (1 << id) != 0)
+        .map(|id| {
+            Ok((
+                "mon-transfer204".into(),
+                f3_delegate_only_204(id, host.slot)?,
+            ))
+        })
+        .collect()
+}
+
 pub(super) fn f3_delegate_only_204(object_id: u16, owner_slot: u8) -> io::Result<Reply> {
     use wire::f3_monaction::MonActionDelegationCandidate;
 

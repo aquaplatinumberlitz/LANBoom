@@ -3049,16 +3049,15 @@ impl Runtime {
         // Forfeit places only the dead departed actor at the neutral origin;
         // it never depends on receiving a gameplay report before the loss.
         let notice = packet(170, wire::departure170(participant.member.slot)?);
+        let mut packets = vec![("departure170-19".into(), notice)];
+        if self.model.host == Some(source.identity) {
+            packets.extend(monsters::transfer_packets(next)?);
+        }
         Ok(next
             .members
             .values()
             .map(|member| {
-                let mut batch = Self::member_batch(
-                    member.key,
-                    Some(round),
-                    0,
-                    vec![("departure170-19".into(), notice.clone())],
-                );
+                let mut batch = Self::member_batch(member.key, Some(round), 0, packets.clone());
                 batch.guard = Guard::Departure {
                     recipient: member.key,
                     source,
