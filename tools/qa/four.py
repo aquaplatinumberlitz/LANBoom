@@ -7,8 +7,27 @@ from .model import advance, audit, check_rewards
 from .report import save
 
 
+def check_rescue_order(events):
+    # Requests don't carry a seat ID. The action windows in play() establish
+    # the order D, C, B; check what actually reached the server before rank.
+    steps = []
+    for e in events:
+        if e["event"] == "native_tls_room_request":
+            if e.get("opcode") == 118:
+                steps.append(118)
+            if e.get("opcode") == 127 and e.get("subtype") in (17, 18, 19):
+                steps.append(e["subtype"])
+        elif e["event"] == "native_tls_room_s2c" and e.get("opcode") == 175:
+            steps.append(175)
+            break
+    if steps != [118, 118, 118, 17, 18, 118, 17, 19, 118, 17, 19, 175]:
+        raise AssertionError(f"unexpected rescue or settlement order: {steps}")
+
+
 def check_round(events, receipt, before, after, captain, transfer_round=0, map_name="Forest07", *, colors=False):
     audit(events)
+    if transfer_round == 3:
+        check_rescue_order(events)
     streams = {}
     seeds = {}
     for e in events:

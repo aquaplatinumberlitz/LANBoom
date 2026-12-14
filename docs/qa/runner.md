@@ -616,7 +616,10 @@ so cùng bốn người, hai lần về phòng và tám giao dịch.
 
 Trên cùng fixture, thêm `PVP-CONTACT` để kiểm D chạm A nhưng chỉ thắng
 khi C cũng bị loại. `PVP-RESCUE` giữ A và D cùng đội, kiểm báo 18 và
-cả hai còn sống sau ba giây rồi loại C và B. Bốn máy phải về phòng.
+cả hai còn sống sau ba giây rồi loại C và B. `CAPTAIN-RESCUE` lặp
+cùng đường đi trong Săn thủ lĩnh: D cứu A, trận tiếp tục sau khi C bị
+loại. Cả hai ca phải có báo mắc bóng → cứu, rồi hai lượt mắc bóng →
+bị loại, trước 175 đầu tiên. Bốn máy phải về phòng.
 Đọc KILL/SAVE theo bảy đoạn của từng chữ số từ bốn hàng ảnh VI 800×600
 và lưu `scores.json`. Chạm đối thủ: D 01/00, cứu đồng đội: D 00/01;
 ô khác, tự vỡ và ván mới tự loại: 00/00. Chỉ thử chụp lại nếu chưa đọc

@@ -2422,7 +2422,7 @@ class Batch:
                      colors="-colors" in case.recipe, exit_last=case.recipe.endswith("-last-quit"),
                      reteam="-reteam-" in case.recipe,
                      transfer=case.recipe in {"captain-transfer", "captain-transfer-four-drop", "pvp-contact"},
-                     rescue=case.recipe == "pvp-rescue")
+                     rescue=case.recipe in {"pvp-rescue", "captain-rescue"})
             elif case.recipe in DRAW_CASES:
                 from .pvp_draw import check_draw
 
