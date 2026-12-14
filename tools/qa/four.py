@@ -1,4 +1,4 @@
-"""Two registered players and two guests, one real Wine client per seat."""
+"""Two registered players and two or four guests, one real Wine client per seat."""
 
 import time
 
@@ -30,17 +30,21 @@ def check_round(events, receipt, before, after, captain, transfer_round=0, map_n
         raise AssertionError(f"unexpected start, placements or settlement: {streams}")
     if seeds != (dict.fromkeys(streams, [204, 205] * (4 if colors else 2)) if captain else {}):
         raise AssertionError(f"wrong mode or missing Captain initialization: {seeds}")
-    matches, players, ledger = receipt["matches"], receipt["players"], receipt["ledger"]
-    if len(matches) != 1 or matches[0][1:] != (map_name, "complete", "elimination"):
-        raise AssertionError(f"expected one {map_name} elimination")
     teams = (5, 0, 0, 5) if transfer_round in (1, 2) else (5, 0, 5, 0)
     if colors:
         teams = (5, 0, 1, 3)
-    if [(slot, team) for slot, team, *_ in players] != list(enumerate(teams)):
-        raise AssertionError("unexpected teams or seat order")
     winner = 0 if (captain and transfer_round != 1) or transfer_round == 3 else 5
     if colors:
         winner = 3
+    check_payments(receipt, before, after, map_name, teams, winner)
+
+
+def check_payments(receipt, before, after, map_name, teams, winner):
+    matches, players, ledger = receipt["matches"], receipt["players"], receipt["ledger"]
+    if len(matches) != 1 or matches[0][1:] != (map_name, "complete", "elimination"):
+        raise AssertionError(f"expected one {map_name} elimination")
+    if [(slot, team) for slot, team, *_ in players] != list(enumerate(teams)):
+        raise AssertionError("unexpected teams or seat order")
     for slot, team, pid, outcome, state in players:
         win = team == winner
         amount = 100 if win else 30
@@ -48,7 +52,7 @@ def check_round(events, receipt, before, after, captain, transfer_round=0, map_n
                 or (matches[0][0], pid, amount, amount) not in ledger):
             raise AssertionError(f"wrong outcome or payment on seat {slot}")
     ids = {row[2] for row in players}
-    if len(ids) != 4:
+    if len(ids) != len(teams):
         raise AssertionError("expected distinct players")
     check_balances(before, after, players, ledger, ids)
 
@@ -148,6 +152,120 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
         check_map_panels(batch.dest)
 
 
+def yellow(batch, who):
+    who.screen("room")
+    mark = batch.mark(who.name, "team")
+    who.click(540, 301)
+    batch.event(mark, "native_tls_room_request", 97)
+    time.sleep(.4)
+    who.snap("yellow")
+
+
+def uneven(batch, before, *, captain):
+    import numpy as np
+
+    a, b, c, d = (batch.clients[k] for k in "ABCD")
+    high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+    b.create(captain=captain)
+    b.team()
+    for who in (a, c, d):
+        who.join()
+    yellow(batch, c)
+    for who in (c, d, a):
+        who.ready(b, coop=True)
+    start = batch.mark("B", "try-uneven")
+    b.click(608, 520)
+    b.screen("uneven_dialog", 5)
+    frame = b.frame()
+    b.snap("warning", frame)
+    ink = np.asarray(frame.crop((260, 260, 526, 333))).min(axis=2) > 155
+    y, x = ink.nonzero()
+    b.click(401, 394)
+    b.screen("room")
+    for who in (d, c, a, b):
+        who.leave()
+    if any(e.get("opcode") in (104, 196, 175) for e in batch.events()[start:]):
+        raise AssertionError("unexpected start or settlement for uneven teams")
+    if before != batch.snapshot() or any(settlement(batch, high).values()):
+        raise AssertionError("uneven attempt changed match or player state")
+    if len(x) < 230:
+        raise FileNotFoundError("uneven message missing or unreadable")
+    if int(y.max() - y.min()) >= 16 or int(x.max() - x.min()) >= 230:
+        raise AssertionError("uneven message wraps or overflows")
+
+
+def three_teams(batch, before, *, captain):
+    seats = tuple(batch.clients[k] for k in "ABCDEF")
+    a, b, c, d, e, f = seats
+    high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+    opened = b.create(captain=captain)
+    if batch.event(opened, "native_tls_room_map_selected")["map_name"] != "Forest07":
+        raise FileNotFoundError("need default Forest07")
+    b.team()
+    for who in (a, c, d, e, f):
+        who.join()
+    e.team()
+    for who in (c, f):
+        yellow(batch, who)
+    start = start_round(batch, seats, captain)
+    probes = []
+    for who in ((a, d, c) if captain else (a, d, c, f)):
+        marker = batch.mark(who.name, "self-trap")
+        who.hold("space", .16)
+        if who is d:
+            time.sleep(1)
+            for peer in seats:
+                peer.snap("red-after-captain")
+            probes = [r for r in batch.events()[marker:] if r.get("opcode") in (118, 159)]
+            save(batch.dest / "red-action.json", probes)
+            if captain and not probes:
+                continue
+            delivered = {r["stream_id"] for r in probes if r["event"] == "native_tls_room_s2c"
+                         and r["opcode"] == 159}
+            if len(probes) != 7 or probes[0]["opcode"] != 118 or len(delivered) != 6:
+                raise AssertionError("expected one red placement followed by six deliveries")
+        wait(lambda: death(batch, marker), who.until(20), f"missing death: {who.name}")
+        time.sleep(2)
+        if any(r.get("opcode") == 175 for r in batch.events()[start:]):
+            break
+    batch.event(start, "native_tls_room_s2c", 175, 12)
+    return_to_room(batch, seats, start)
+    receipt = settlement(batch, high)
+    save(batch.dest / "settlement.json", receipt)
+    for who in (f, e, d, c, a, b):
+        who.leave()
+    check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain, bool(probes))
+    check_labels(batch.dest, receipt["players"], "ABCDEF", 0)
+    if captain:
+        # The client lets D plant even after A has died. A valid receipt
+        # cannot tell us whether that action was legal in the original mode.
+        return "BLOCKED", f"verify KR rule after captain death; red action observed: {bool(probes)}"
+    return "PASS", "three teams, six results, matching labels and payments"
+
+
+def check_three_teams(events, receipt, before, after, captain, planted):
+    streams, roles = {}, {}
+    for row in events:
+        if row["event"] != "native_tls_room_s2c":
+            continue
+        key, op = row["stream_id"], row["opcode"]
+        if op in (196, 159, 175, 180):
+            streams.setdefault(key, []).append(op)
+        if row.get("label") in ("captain204-init", "captain205-init"):
+            roles.setdefault(key, []).append(op)
+    plants = 2 + int(planted) if captain else 4
+    requests = [row for row in events if row["event"] == "native_tls_room_request"]
+    if (sum(row.get("opcode") == 118 for row in requests) != plants
+            or sum((row.get("opcode"), row.get("subtype")) == (127, 19) for row in requests) != plants):
+        raise AssertionError("unexpected placement or death count for three teams")
+    expected = [196, *([159] * plants), 175, 180]
+    if len(streams) != 6 or any(seq != expected for seq in streams.values()):
+        raise AssertionError(f"unexpected deliveries: {streams}")
+    if roles != (dict.fromkeys(streams, [204, 205] * 3) if captain else {}):
+        raise AssertionError("wrong captain initialization for three teams")
+    check_payments(receipt, before, after, "Forest07", (5, 0, 1, 0, 5, 1), 5)
+
+
 def check_map_panels(folder):
     """Check guest entry separately from the settled lobby and rematch."""
     import numpy as np
@@ -222,7 +340,7 @@ def check_labels(folder, players, viewers, index):
             raise FileNotFoundError(f"missing result for {seat} in round {index + 1}")
         with Image.open(shots[index]) as im:
             frame = im.convert("RGB")
-        actual = [result_label(frame, slot) for slot in range(4)]
+        actual = [result_label(frame, slot) for slot in range(len(players))]
         if any(label and label != wanted for label, wanted in zip(actual, expected, strict=True)):
             raise AssertionError(f"{shots[index].name}: labels {actual} expected {expected}")
         if None in actual:
@@ -334,12 +452,12 @@ def reset_ready(batch, seats):
 
 
 def start_round(batch, seats, captain):
-    a, b, c, d = seats
-    for who in (c, d, a):
+    a, b, *others = seats
+    for who in (*others, a):
         who.ready(b, coop=True)
-    start = batch.mark("B", "start-four")
+    start = batch.mark("B", "start-four" if len(seats) == 4 else "start-six")
     b.start_match(a, direct_clock=True)
-    for who in (c, d):
+    for who in others:
         who.screen("match")
         who.state = advance(who.state, "play")
     for who in seats:
