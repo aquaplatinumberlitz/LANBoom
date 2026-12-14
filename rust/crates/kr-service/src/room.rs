@@ -1413,6 +1413,21 @@ impl Room {
         }
     }
 
+    pub(crate) fn rescue_counts(&self) -> [u8; 8] {
+        let mut counts = [0u8; 8];
+        for (key, participant) in &self.participants {
+            let member = self
+                .members
+                .get(&key.identity)
+                .filter(|m| m.key == *key)
+                .unwrap_or(&participant.member);
+            for (count, saved) in counts.iter_mut().zip(member.life.actions.saved_by) {
+                *count = count.saturating_add(saved);
+            }
+        }
+        counts
+    }
+
     pub(crate) fn elimination_contacts(&self) -> Vec<u8> {
         self.participants
             .values()

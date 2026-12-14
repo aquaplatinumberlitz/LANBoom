@@ -2143,8 +2143,13 @@ impl Runtime {
         returning: Reply,
     ) -> io::Result<Vec<(u32, Batch)>> {
         let contacts = next.elimination_contacts();
-        if !contacts.is_empty() {
-            rank.payload = wire::patch_rank175_kills(&rank.payload, &contacts)?;
+        let saves = if matches!(self.room_mode(), Some(0 | 12)) {
+            next.rescue_counts()
+        } else {
+            [0; 8]
+        };
+        if !contacts.is_empty() || saves != [0; 8] {
+            rank.payload = wire::patch_rank175_scores(&rank.payload, &contacts, &saves)?;
         }
         let mut effects = Vec::new();
         // Native return snapshots were observed in room slot order. Account
