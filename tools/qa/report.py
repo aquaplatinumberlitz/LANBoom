@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import AI_OPENINGS, DEFEAT_MAPS, WAVE_HITS, registry
+from .cases import AI_OPENINGS, DEFEAT_MAPS, FOUR_SEATS, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -183,7 +183,7 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate", "captain-duo", "captain-transfer", "pvp-contact", "pvp-rescue", "pvp-four"}:
+            if recipe in {*FOUR_SEATS, "pvp-draw", "pvp-stalemate", "captain-stalemate"}:
                 entry = table["multiplayer"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["status"] == "PASS" and recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate"}:

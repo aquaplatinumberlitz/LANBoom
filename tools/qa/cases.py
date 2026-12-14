@@ -19,6 +19,11 @@ AI_OPENINGS = {
     "ai-tomb": "Fm_AIBtlTomb22",
 }
 
+FOUR_SEATS = {
+    "captain-duo", "captain-transfer", "captain-quit",
+    "pvp-quit", "pvp-four", "pvp-contact", "pvp-rescue",
+}
+
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
 
 DEFEAT_MAPS = {
@@ -63,6 +68,8 @@ PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminate
 PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
 CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
 CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|
+PVP-QUIT|P0|C|create team ready play result return_room leave|Forest07 2v2: host exits; only the last elimination ends the round|pvp-quit
+CAPTAIN-QUIT|P0|C|create team ready play result return_room leave|Captain 2v2: host captain leaves with a surviving teammate; three results and payments|captain-quit
 CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: regular member elimination does not finish the match; captain loss ends it on four seats|captain-duo
 CAPTAIN-TRANSFER|P0|C|create team ready play result return_room ready play result return_room leave|Captain 2v2: D pops red captain for KILL 01; losing D alone ends the rematch with counters reset|captain-transfer
 PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four
@@ -183,6 +190,9 @@ RUST = {
     "SNOW-DEFEAT": "f3_direct_monster_clock_reaches_both_seats",
     "BOSS-TIMEOUT": "coop_defeat_records_losses",
     "PVP-DRAW": "all_dead_persists_only_draws",
+    "PVP-CONTACT": "contact_credit_is_per_opponent_and_per_round",
+    "PVP-RESCUE": "friendly_rescue_clears_current_trap_after_delivery_without_consuming_needle",
+    "CAPTAIN-TRANSFER": "captain_contact_transfers_only_to_the_same_winning_member_for_one_rematch",
     "ROLE-TIMEOUT": "timed_win_survives_history_reload",
     "ROLE-RESULT": "role_round_elimination_prefers_only_survivor",
     "GE-BUG-003": "role_contact_requires_local_human_and_live_carrier_once",

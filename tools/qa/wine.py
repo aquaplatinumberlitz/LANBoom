@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, DEFEAT_MAPS, WAVE_HITS
+from .cases import AI_OPENINGS, DEFEAT_MAPS, FOUR_SEATS, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -2230,7 +2230,7 @@ class Batch:
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
-            four = case.recipe in {"captain-duo", "captain-transfer", "pvp-four", "pvp-contact", "pvp-rescue"}
+            four = case.recipe in FOUR_SEATS
             if four:
                 self.client("B")
                 for key in ("C", "D"):
@@ -2245,7 +2245,7 @@ class Batch:
             if four:
                 from .four import play
 
-                play(self, before, captain=case.recipe.startswith("captain-"),
+                play(self, before, captain=case.recipe.startswith("captain-"), quit_host=case.recipe.endswith("-quit"),
                      transfer=case.recipe in {"captain-transfer", "pvp-contact"}, rescue=case.recipe == "pvp-rescue")
             elif case.recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate"}:
                 from .pvp_draw import check_draw
