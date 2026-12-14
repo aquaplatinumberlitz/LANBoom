@@ -52,8 +52,8 @@ fn room_maps(first: u16) -> Arc<crate::map_profile::Catalog> {
 }
 
 #[test]
-fn pvp_guest_receives_map_with_roster_before_first_ready() {
-    for mode in [0, 12] {
+fn catalog_guest_receives_map_with_roster_before_first_ready() {
+    for (mode, map) in [(0, 327), (12, 327), (14, 666), (16, 288)] {
         let (shared, mut host, mut guest) = full_game_two_player_room();
         {
             let mut r = shared.lock().unwrap();
@@ -61,8 +61,9 @@ fn pvp_guest_receives_map_with_roster_before_first_ready() {
             r.requested.remove(&guest_key);
             r.model.members.get_mut(&2).unwrap().setup = false;
             r.model.waiting.mode = Some(mode);
-            r.maps = Some(room_maps(327));
-            r.title = b"Forest".to_vec();
+            r.model.waiting.ai_battle = mode == 16;
+            r.maps = Some(room_maps(map));
+            r.title = b"Room".to_vec();
         }
         guest
             .packet(585, &kr_wire::write_uint(0, Width::U32).unwrap())
@@ -79,7 +80,10 @@ fn pvp_guest_receives_map_with_roster_before_first_ready() {
         assert_eq!(maps.packets[1].1.opcode, 117);
         assert_eq!(seen.packets[0].1.opcode, 106);
         assert!(own.due <= slot.due && slot.due <= peer.due && peer.due <= maps.due);
-        assert!(maps.due <= Instant::now() && seen.due <= Instant::now());
+        assert!(
+            maps.due <= Instant::now() && seen.due <= Instant::now(),
+            "mode {mode}"
+        );
         assert!(!shared.lock().unwrap().model.members[&2].setup);
         guest.finish(&maps).unwrap();
         assert!(shared.lock().unwrap().model.members[&2].setup);
