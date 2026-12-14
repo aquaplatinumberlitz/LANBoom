@@ -3473,12 +3473,15 @@ impl Session {
                         wire::rank175_players(&roster, team)?
                     }
                     crate::four_results::Outcome::AllDead
+                        if !r.model.coop_single_team_round_active() =>
+                    {
+                        // The journal settles simultaneous PvP deaths as draws.
+                        // KR renders the all-dead template as two losses.
+                        wire::rank175_draw_players(&roster)?
+                    }
+                    crate::four_results::Outcome::AllDead
                     | crate::four_results::Outcome::CoopTimeout => {
-                        if r.model.coop_single_team_round_active() {
-                            wire::f3_pve::rank175_coop_all_dead_players(&roster)?
-                        } else {
-                            wire::rank175_all_dead_players(&roster)?
-                        }
+                        wire::f3_pve::rank175_coop_all_dead_players(&roster)?
                     }
                     crate::four_results::Outcome::TimedDraw => wire::rank175_draw_players(&roster)?,
                     crate::four_results::Outcome::CoopVictory => {
@@ -3496,7 +3499,9 @@ impl Session {
         } else {
             if matches!(
                 crate::four_results::outcome(&r.model, now),
-                Some(crate::four_results::Outcome::TimedDraw)
+                Some(
+                    crate::four_results::Outcome::TimedDraw | crate::four_results::Outcome::AllDead
+                )
             ) {
                 let roster = r
                     .model
