@@ -443,6 +443,22 @@ Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 ## Bốn máy, Forest07
 
 S1 thường, fixture VI `four606.json` (mở rộng `draw590.json`).
+
+Với `--case PVP-QUIT --case CAPTAIN-QUIT`, B là chủ phòng và rời khi
+C cùng đội còn sống. PvP phải tiếp tục ít nhất 10 giây cho tới khi C
+tự đặt boom và chết. Săn thủ lĩnh phải trả kết quả khi mất đội trưởng
+B dù C còn sống. Kiểm HUD mode trước khi rời, ba thông báo rời, ba
+kết quả và ba lượt về phòng. B về sảnh, thưởng 0; C thua +30, A và D
+thắng +100 mỗi người, kiểm cả EXP và vàng. Chỉ áp dụng cho Forest07
+2v2 với vai ván đầu hiện tại. Không dùng để khẳng định luật KR khi
+cả hai đội trưởng cùng thoát hoặc có hơn hai đội.
+
+VI 800×600: `four.check_labels` kiểm theo slot trên từng ảnh, gồm cả
+hàng người rời. Dùng nét trắng THUA!! và PERFECT!! ở x=86..135, y=154..161
+dịch 25 px mỗi hàng. Mẫu thắng: `qa1129-fours632/CAPTAIN-DUO/1/049-A-result.png`
+hàng 2, mẫu thua chung với `role_clock.loss_rows`. Hàng không đọc được
+là BLOCKED, ngược với kết quả đã kiểm là FAIL.
+
 Chạy liên tiếp `--case CAPTAIN-DUO --case PVP-FOUR --case ROOM-HOST-DROP`.
 B tạo phòng; A, C, D vào lần lượt, C và D là hai Guest riêng.
 Chọn lại chế độ thường vì client nhớ loại phòng trước. Đối chiếu cả bốn

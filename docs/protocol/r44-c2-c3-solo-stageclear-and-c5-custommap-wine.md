@@ -724,3 +724,34 @@ Hai ảnh 061/062 đúng THUA cả hai hàng và đúng thưởng, nhưng so n�
 banner LOSE trên map băng với boss lệch 30,5 (ngưỡng 14). Dùng hai
 hàng THUA cùng kiểm thưởng như ca thua thông thường. Phát lại cũng
 loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
+
+### CP466 — Rời trận khi đồng đội vẫn sống và kiểm chéo Monster
+
+* S1 save655, player372, four606, Forest07. exit664: B chủ phòng rời.
+  PvP thường tiếp tục tới khi C cùng đội bị loại. Săn thủ lĩnh: ba thông
+  báo departure170-19, sau 15 giây vẫn không có 175, trận 4 running,
+  chưa thưởng, A/C/D còn ở sân, B đã về sảnh. Rust trước sửa không
+  chọn được đội thắng dù đã gửi đủ thông báo.
+* S1 caps668 (#1246, 24b17e3c), cùng player372 và fixture. check669:
+  PVP-QUIT giữ đúng đối chứng. CAPTAIN-QUIT chốt dù C còn sống.
+  Mỗi trận ba chuỗi 170 → 175 → 180, ba người về phòng. B bỏ cuộc
+  nhận 0, C nhận 30, A và D mỗi người nhận 100, cả EXP lẫn vàng.
+  Đây là quy tắc xử lý bỏ trận hai đội của LANBoom. Không khẳng định
+  KR xử lý giống vậy, không suy luật nhiều đội hoặc mất hai đội trưởng.
+* Tách riêng save655, player403, monster456. coop662: hai máy cùng
+  nhận 19 lượt đặt và hai lần hạ ở đòn thứ ba trên SnowBear; Turtle
+  2, Seal 1, Pen 2 lần hạ. Đây là số lần loại trên hai luồng, chưa
+  phải thắng màn. Golem trực tiếp và sau boss: mỗi đường hạ đủ 18,
+  hai bảng PERFECT, mỗi người +100/+100. Thua Pen và Golem khi cả hai
+  bị loại, mỗi người +30/+30. Dùng một phiên cho tám ca: mở hai máy
+  25,69 giây, dùng lại 0,18–0,24 giây mỗi ca.
+* pair666: boss chuyển màu máu sau 5 đòn, hạ ở đòn 10; HUD 117/117 →
+  62/62 → 116/116 khi chuyển → 106/105. Golem trực tiếp và qua boss
+  BLOCKED, trung vị/đỉnh ngoài dung sai 12 px: 8,06/11,65% và
+  10,115/15,78%; relay chuyển 3.796/3.796 và 2.474/2.474. Không
+  quy nguyên nhân từ số gói, không đổi ngưỡng.
+* check669 còn đạt CAPTAIN-DUO, CAPTAIN-TRANSFER và PVP-FOUR.
+  labels671 phát lại 22 ảnh từ 6 trận, 88/88 nhãn THUA/PERFECT
+  khớp từng hàng, phát hiện 6/6 lần đảo kết quả. Đối chứng riêng
+  fours632, rescue656, exit664: 124 hàng khớp, 8/8 lần đảo bị bắt.
+  Đây là đọc lại ảnh sau khi chạy; từ CP466 runner kiểm ngay mỗi ván.

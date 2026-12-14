@@ -1,39 +1,46 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP465](../evidence/checkpoints/records/CP465.json) · Wine 10 VI, KR 00967.
-S1 `qa1129-save655` (#1244, `16b544c5` trước khi tách test trên main), LANBoom `player372`.
-Bốn máy: kết quả và thưởng 2v2 đúng. KILL và SAVE đúng trên 80 hàng.
+**Chưa đạt Open Beta.** [CP466](../evidence/checkpoints/records/CP466.json) · Wine 10 VI, KR 00967.
+S1 `qa1129-caps668` (#1246, `24b17e3c`), LANBoom `player372`.
+Đã sửa #77: đội trưởng rời trận 2v2, đội kia thắng ngay.
+PvP thường vẫn tiếp tục. Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `b1301402459e` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
+S1 `eb29c94a5b78` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 63 | 57 | 2 | 2 | 0 | 0 | 0 | 61 |
-| P1 | 71 | 47 | 2 | 2 | 0 | 0 | 0 | 69 |
+| P0 | 65 | 59 | 5 | 5 | 0 | 0 | 0 | 60 |
+| P1 | 71 | 47 | 0 | 0 | 0 | 0 | 0 | 71 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 141 | 109 | 4 | 4 | 0 | 0 | 0 | 137 |
+| Tổng | 143 | 111 | 5 | 5 | 0 | 0 | 0 | 138 |
 
-Lô: `qa1129-rescue656`.
+Lô: `qa1129-check669`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Forest07 2v2: D hạ A, C còn sống nên trận tiếp tục. D hạ A: 01/00; cứu A: 00/01. | Hòa, ngắt kết nối và map khác chưa thử lại. |
-| Săn thủ lĩnh | D hạ A, nhận vai, ván sau D bị loại thì thua dù B còn sống. KILL 01 → 00. | Cờ, chọn ngẫu nhiên, hồi sinh. |
-| Multiplayer | Bốn ca, năm trận, 20 khoản thưởng đúng. | Rớt chủ trong trận, đăng nhập lại. |
-| Monster | Ngoài bảng: client 403, pen659 thua cả hai, thưởng đúng; so nền chữ LOSE báo sai. | Đồng bộ, đợt sau, thắng ngoài Golem. |
+| PvP thường | Forest07 2v2: B bỏ cuộc, chỉ chốt khi C bị loại. | Hòa, rớt kết nối, map khác. |
+| Săn thủ lĩnh | B bỏ cuộc hoặc bị hạ thì thua. D hạ A, nhận vai ván sau. | Cờ, chọn ngẫu nhiên, hồi sinh. |
+| Multiplayer | B về sảnh, ba người còn lại nhận kết quả, thưởng và về phòng. | Rớt chủ giữa trận 2v2, đăng nhập lại. |
+| Monster | Chưa chạy lại trên gói này. | Đồng bộ, đợt sau, thắng ngoài Golem. |
 | Shop và trang bị | Kiểm dữ liệu 8.165 dòng, 373 map. | Chưa chấm ảnh và hành vi trên gói này. |
 | Lifecycle | Account và Guest cùng phòng. | Chuyển tài khoản, resize, tray, EN/KO. |
 
-Bốn client cùng phiên, mở 62,38 giây, dùng lại 0,42–0,57 giây mỗi ca.
+check669: 5/5 ca chơi, 6 trận, 24 bút toán, 88 nhãn đúng trên 22 ảnh.
+Mở 4 máy mất 62,21 giây, dùng lại 0,38–0,43 giây mỗi ca.
 
-**Lịch sử, không chuyển điểm.** [CP464](../evidence/checkpoints/records/CP464.json)
+**Lịch sử, không chuyển điểm.** [CP465](../evidence/checkpoints/records/CP465.json)
+S1 `b1301402459e`, player372: 4/4, 80 hàng KILL/SAVE đúng. exit664 tái hiện #77.
+Cùng S1, player403: coop662 đạt 8/8 runtime, gồm đòn trúng Snow/Turtle/Seal/Pen,
+thắng Golem trực tiếp và sau boss, thua Pen/Golem. pair666: máu và đồng hồ
+đạt; đồng bộ BLOCKED 8,06%/10,115% (ngưỡng 8%).
+[CP464](../evidence/checkpoints/records/CP464.json)
 S1 `fa1804d1a9b8`, player372: 3/4 đạt, SAVE 00 dù cứu được đồng đội.
 cut660: rời trận, rớt chủ phòng chờ và giữa trận; khách tiếp quản,
 chủ vào lại phòng cũ. Không suy ra nối lại trận hoặc Internet thật.
@@ -51,7 +58,7 @@ hoặc qua boss. sync625 FAIL cả hai đường: lệch 17,75% và 13,45% (ngư
 60 đã chạy, 56 PASS, 4 FAIL và 3 BLOCKED riêng. Đã thử tray, Guest → Account,
 tặng, bán, xóa, gắn/tháo hai boom, Pet và thuê.
 
-**Sổ lỗi từ CP413:** 76 phát hiện, 62 có sửa, 60 kiểm lại đạt, 16 còn mở.
+**Sổ lỗi từ CP413:** 77 phát hiện, 63 có sửa, 61 kiểm lại đạt, 16 còn mở.
 Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,

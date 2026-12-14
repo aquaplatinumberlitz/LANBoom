@@ -38,6 +38,10 @@ def check_round(events, receipt, before, after, captain, transfer_round=0):
     ids = {row[2] for row in players}
     if len(ids) != 4:
         raise AssertionError("expected distinct players")
+    check_balances(before, after, players, ledger, ids)
+
+
+def check_balances(before, after, players, ledger, ids):
     balances = [{p: (x, g) for p, x, g, _ in snap["players"]} for snap in (before, after)]
     # First-time guests have no profile until their first settlement.
     for _, _, pid, _, _ in players[2:]:
@@ -47,7 +51,7 @@ def check_round(events, receipt, before, after, captain, transfer_round=0):
         raise AssertionError("unexpected inventory, gear or cash delta")
 
 
-def play(batch, before, *, captain, transfer=False, rescue=False):
+def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False):
     a, b, c, d = seats = tuple(batch.clients[k] for k in "ABCD")
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = b.create(captain=captain)
@@ -64,6 +68,8 @@ def play(batch, before, *, captain, transfer=False, rescue=False):
         stages = (3,)
     for stage in stages:
         start = start_round(batch, seats, captain)
+        if quit_host:
+            return host_exit(batch, seats, start, high, captain, before)
         if stage == 1:
             touch_bubble(batch, a, d)
             if not captain:
@@ -96,6 +102,7 @@ def play(batch, before, *, captain, transfer=False, rescue=False):
         save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
         after = batch.snapshot()
         check_round(batch.events()[start:], receipt, before, after, captain, stage)
+        check_labels(batch.dest, receipt["players"], "ABCD", stages.index(stage))
         if stage == 1:
             initial = [p[:3] for p in receipt["players"]]
         elif stage == 2 and initial != [p[:3] for p in receipt["players"]]:
@@ -104,6 +111,25 @@ def play(batch, before, *, captain, transfer=False, rescue=False):
     for who in (d, c, a, b):
         who.leave()
     check_scores(batch.dest, stages)
+
+
+def check_labels(folder, players, viewers, index):
+    """Compare the four ordered VI labels with the independently checked receipt."""
+    from PIL import Image
+    from .role_clock import result_label
+
+    expected = [row[3] for row in players]
+    for seat in viewers:
+        shots = sorted(folder.glob(f"*-{seat}-result.png"))
+        if len(shots) <= index:
+            raise FileNotFoundError(f"missing result for {seat} in round {index + 1}")
+        with Image.open(shots[index]) as im:
+            frame = im.convert("RGB")
+        actual = [result_label(frame, slot) for slot in range(4)]
+        if any(label and label != wanted for label, wanted in zip(actual, expected, strict=True)):
+            raise AssertionError(f"{shots[index].name}: labels {actual} expected {expected}")
+        if None in actual:
+            raise FileNotFoundError(f"{shots[index].name}: unreadable labels {actual}")
 
 
 def scores(frame):
@@ -291,3 +317,73 @@ def settlement(batch, high):
         ledger=batch.sql("SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries "
                          "WHERE kind='match_reward' AND match_id>?", high),
     )
+
+
+def host_exit(batch, seats, start, high, captain, before):
+    a, b, c, d = seats
+    remaining = (a, c, d)
+    mark = batch.mark("B", "host-exit")
+    b.quit_match()
+    wait(lambda: sum(e.get("label") == "departure170-19" for e in batch.events()[mark:]) >= 3,
+         a.until(5), "three departure notices")
+    if not captain:
+        time.sleep(10)
+        for who in remaining:
+            who.screen("match", 2)
+        if any(e.get("opcode") == 175 for e in batch.events()[mark:]):
+            raise AssertionError("PvP settled despite a surviving teammate")
+        mark = batch.mark("C", "last-blue")
+        c.hold("space", .16)
+        wait(lambda: death(batch, mark), c.until(20), "missing C death")
+    try:
+        batch.event(mark, "native_tls_room_s2c", 175, 15)
+    except TimeoutError as exc:
+        save(batch.dest / "unsettled.json", settlement(batch, high))
+        for who in remaining:
+            who.snap("unsettled")
+        raise AssertionError("no settlement after losing the captain or last teammate") from exc
+    time.sleep(2)
+    for who in remaining:
+        who.screen("result", 3)
+        who.state = advance(who.state, "result")
+    wait(lambda: len({e["stream_id"] for e in batch.events()[start:]
+                      if e["event"] == "native_tls_room_return_refreshed"}) == 3,
+         a.until(22), "three room returns")
+    time.sleep(1.6)
+    for who in remaining:
+        who.screen("room")
+        who.state = advance(who.state, "return_room")
+    receipt = settlement(batch, high)
+    save(batch.dest / "settlement.json", receipt)
+    starts, streams, seeds = set(), {}, {}
+    for e in batch.events()[start:]:
+        if e["event"] != "native_tls_room_s2c":
+            continue
+        key = e["stream_id"]
+        if e["opcode"] == 196:
+            starts.add(key)
+        if e["label"] in ("captain204-init", "captain205-init"):
+            seeds.setdefault(key, []).append(e["opcode"])
+        if e["label"] == "departure170-19" or e["opcode"] in (175, 180):
+            streams.setdefault(key, []).append(e["opcode"])
+    if len(starts) != 4 or seeds != (dict.fromkeys(starts, [204, 205] * 2) if captain else {}):
+        raise AssertionError("incorrect mode or start after host exit")
+    if len(streams) != 3 or not streams.keys() < starts or any(seq != [170, 175, 180] for seq in streams.values()):
+        raise AssertionError(f"wrong departure or result delivery: {streams}")
+    for who in (d, c, a):
+        who.leave()
+    if len(receipt["matches"]) != 1 or receipt["matches"][0][1:] != ("Forest07", "complete", "forfeit"):
+        raise AssertionError("expected one completed Forest07 forfeit")
+    if [(slot, team, outcome, exit_kind) for slot, team, _, outcome, exit_kind in receipt["players"]] != [
+        (0, 5, "loss", "left"), (1, 0, "win", "present"),
+        (2, 5, "loss", "present"), (3, 0, "win", "present")
+    ]:
+        raise AssertionError("unexpected outcome after host exit")
+    match = receipt["matches"][0][0]
+    expected = [(match, p[2], amount, amount)
+                for p, amount in zip(receipt["players"], (0, 100, 30, 100), strict=True)]
+    if sorted(receipt["ledger"]) != sorted(expected):
+        raise AssertionError("wrong payments after host exit")
+    check_labels(batch.dest, receipt["players"], "ACD", 0)
+    check_balances(before, batch.snapshot(), receipt["players"], receipt["ledger"],
+                   {p[2] for p in receipt["players"]})
