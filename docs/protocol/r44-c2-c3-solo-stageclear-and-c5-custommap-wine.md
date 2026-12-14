@@ -944,3 +944,44 @@ Wine 10 VI, KR 00967, các lô dưới có tiền tố qa1129-.
   B vào lại đúng phòng 1 (8 → 12), rồi đúng phòng 2 (12 → 16),
   chưa Ready, có thể Ready lại và về sảnh. Đối chứng PVP-HOST-DROP
   trùng ID với cut735, chỉ tính một lần.
+
+### CP473 — Bốn máy mất chủ và đối chiếu quái
+
+Wine VI KR 00967, S1 combo732 như CP472. Các lô có tiền tố qa1129-.
+
+* Player372, four743, Forest07 2v2. PVP-FOUR-DROP: ngắt B sau Start.
+  A/C/D còn chơi sau 10 giây. Chỉ khi C chết mới chốt, B mất kết nối
+  nhận 0, A và D +100, C +30 EXP và vàng. A giữ phòng 1, B vào lại
+  từ 8 sang 20. CAPTAIN-FOUR-DROP bị công cụ báo FAIL nhầm: chỉ
+  luồng 8 đóng như yêu cầu, 4/12/16 nhận 170 và 175. Bước chờ gặp
+  EOF trước khi kiểm cửa sổ ngắt. Không có bằng chứng thưởng ở lượt
+  này, không cộng vào bảng; sửa để chờ ba luồng và kiểm đúng một EOF.
+* Player403, lane744, một phiên hai máy. 13 lần đặt trên SnowBear,
+  ID 8 trúng lần 4, 8, 12, mỗi máy một 205. Ảnh 033/034 và 110/111:
+  cột giữa từ năm còn bốn. Turtle chỉ hạ hai sao cầu 0 và 1, Pen hạ
+  hai ID 2 và 0, không có người chết. Seal bị chặn: ba lần đặt, có
+  người bị loại trước khi trúng. Ảnh 182 quái đã vào khe.
+* Golem trực tiếp: ID 4–21 mỗi con một lần, trận 7 chốt elimination,
+  ảnh 275/276 hai PERFECT, hai khoản +100. Ván kế trúng số 4 ở (3,9),
+  ảnh 310/311 → 330/331 ba còn hai ở lối dưới trái, không tính là
+  thắng. Không sử dụng phép kiểm này để kết luận đồng bộ vị trí.
+* Player372, roles745, CAPTAIN-TRANSFER-DROP. Forest07 phòng 1,
+  D chạm A, ảnh 051–054: cả bốn máy ghi D KILL 01. Cùng bốn người
+  vào ván kế. Khi B mất kết nối, A/C/D vẫn chơi sau 10 giây,
+  loại D mới chốt. 080–082: A và C thắng, KILL về 00. Theo thứ
+  tự ghế B/A/C/D, hai ván lần lượt +100/30/30/100 và +0/100/100/30
+  EXP và vàng. B vào lại phòng 1 qua 20 thay vì 8, có thể Ready.
+  Kiểm hành vi sau chuyển vai, không chứng minh có cờ.
+* Cùng phiên, phòng 2, CAPTAIN-FOUR-DROP. B rớt lúc vẫn là đội
+  trưởng, C chưa chết nhưng bị xử thua cùng B. Sau thông báo rời,
+  ba máy nhận 175 rồi 180. Ảnh 145 bị LEVEL UP che, chụp lại 148,
+  khớp 146/147: B/C thua, A/D thắng, B/A/C/D nhận 0/100/30/100.
+  B vào lại từ 20 sang 24. Phát lại four743: đúng cửa sổ chấp nhận
+  EOF của 8, thử gán cho 4,12,16 thì cả ba bị từ chối.
+* Cùng phiên, B rớt ở PvP phòng 3, trở lại từ 24 sang 28. Sau đó
+  B rời bằng nút thoát ở PvP rồi Captain. PvP chờ C bị loại, Captain
+  chốt khi B rời; ghi đúng disconnected hoặc left. Sáu ván 3–8,
+  ledger750.py đối chiếu 24 khoản, tổng tăng EXP và vàng theo người
+  A/B/C/D là 530/100/250/530. Không đổi Xu, túi hoặc trang bị. Giữ
+  A/C/D, chỉ khởi động lại B khi chủ ý ngắt, phiên đầu sẵn sàng sau
+  61,05 giây, bốn ca sau mỗi lần dưới 0,47 giây ở bước kiểm sảnh.
