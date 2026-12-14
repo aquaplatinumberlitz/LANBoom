@@ -1284,3 +1284,24 @@ của 3af90a65, #1272). Đối chứng dash794 của CP479.
   Rust lần đầu hết 180 giây lúc biên dịch, NOT TESTED. Biên dịch
   trước bằng cargo test --no-run rồi --resume cùng lô: 46 test đạt.
   Bản Rust của #1272 cũng qua fmt, Clippy và workspace (gate831).
+
+### CP481 — Hai đường thắng và giao quyền khi rời Monster
+
+* Wine 10 VI, fast829/player403 như CP480. win839: vào thẳng và sau
+  mười đòn boss, đủ ID 4–21, 18 lần 205 rồi 175 và 180 mỗi luồng.
+  Cả hai thấy PERFECT và nhận 100 EXP, 100 vàng mỗi ván. Thua do
+  all_dead trên năm map đạt (+30 mỗi người). Hải cẩu có hai khoản +30
+  nhưng ảnh 265-A còn boom, 266-B chỉ có một HELP, thiếu after.json:
+  BLOCKED, không nối số dư qua khoảng trống.
+* GOLEM-SYNC **FAIL**: sáu cặp lệch 22,24/11,84/21,40/14,39/21,32/6,10%,
+  trung vị 17,855% vượt 15%. Cửa sổ lấy ảnh dài nhất 5,23 ms, không đo
+  thời điểm render. Relay nhận và chuyển sang QUIC 3.174, không từ chối
+  hoặc hết hạn, chưa chứng minh máy B nhận đủ. Xem align858.png.
+* ice842: bốn trận 7–10, người rời nhận 0, người ở lại +30 sau khi
+  thua. Trước lần đặt tiếp theo, chuyển quyền đúng luồng còn lại
+  22/0 lần ở Golem và 1/0 lần ở boss (chủ/khách rời). Sau boss, 22
+  thông báo đầu màn Golem tính riêng. Kiểm lại offline bằng handover860.py.
+* Pen hạ 1, 3, 2, 0 trên log đòn, mỗi luồng bốn 205. Rùa hạ 1 và 4
+  nhưng có người bị loại. Hải cẩu: hai 118 rồi bị loại, chưa rõ nguyên
+  nhân. Snow hạ 3/5 cột giữa, chưa kiểm đợt sau. Không cộng trùng
+  SNOW-COLUMN với play832. Xem giới hạn CP480.

@@ -213,6 +213,22 @@ def lost_lane(events, removed):
     )
 
 
+def check_handover(events, stream, expected):
+    """Check the departing player's handover, not the next stage's initial roster."""
+    sequence = []
+    for e in events:
+        if e["event"] != "native_tls_room_s2c":
+            continue
+        if e["opcode"] == 600:
+            break
+        if e["opcode"] in (203, 204, 159) or e.get("label") == "departure170-19":
+            sequence.append((e["opcode"], e["label"], e["stream_id"]))
+    wanted = [(170, "departure170-19", stream)] + [(204, "mon-transfer204", stream)] * expected
+    remaining = sequence[len(wanted):]
+    if sequence[:len(wanted)] != wanted or set(remaining) != {(159, "bomb159", stream)}:
+        raise AssertionError(f"expected {expected} transfers before survivor placement: {sequence}")
+
+
 def check_last_player(rows, stream, receipt, ids, host_leaves, before, after, arena="MonGolem01"):
     # TLS logs 159 but not 158. Check the actual trap and death instead.
     sequence = []
@@ -483,6 +499,7 @@ def boss_exit(batch, host, guest, host_leaves, *, transition=False, play_on=Fals
     labels = [e["label"] for e in events if e["event"] == "native_tls_room_s2c"
               and e["stream_id"] == departure["stream_id"]]
     save(batch.dest / "boss-exit.json", labels)
+    check_handover(events, departure["stream_id"], 1 if host_leaves else 0)
     if departure["stream_id"] not in control or labels[:1] != ["departure170-19"]:
         raise AssertionError("missing survivor notification")
     expected = ["bomb159", "wars_hit176"] * strikes
