@@ -952,33 +952,30 @@ impl Room {
         Ok(packets)
     }
 
-    // Only a two-team match has an unambiguous opponent. Use the roles
-    // assigned at Start (including any transfer), not the current host.
-    pub(crate) fn winner_on_captain_departure(&self) -> Option<u8> {
-        let roles = &self.captain_round.as_ref()?.captain_by_team;
-        if roles.len() != 2 {
+    // A colour wins only when its assigned captain is the sole survivor.
+    // A remaining teammate, the host and the killer do not inherit that role.
+    pub(crate) fn winner_on_captain_death(&self, eliminated: u8) -> Option<u8> {
+        let cap = self.captain_round.as_ref()?;
+        if !cap.hp_by_slot.contains_key(&eliminated) {
             return None;
         }
+        let mut alive = self.members.values().filter(|m| {
+            m.slot != eliminated
+                && cap.captain_by_team.get(&m.team) == Some(&m.slot)
+                && m.life.death.is_none()
+                && cap.hp_by_slot.get(&m.slot).is_some_and(|&hp| hp > 0)
+        });
+        let winner = alive.next()?.team;
+        alive.next().is_none().then_some(winner)
+    }
+
+    pub(crate) fn winner_on_captain_departure(&self) -> Option<u8> {
+        let roles = &self.captain_round.as_ref()?.captain_by_team;
         let departed = self
             .participants
             .values()
             .find(|p| p.departed.is_some() && roles.get(&p.member.team) == Some(&p.member.slot))?;
-        self.members.values().find_map(|m| {
-            (m.team != departed.member.team && roles.get(&m.team) == Some(&m.slot))
-                .then_some(m.team)
-        })
-    }
-
-    pub(crate) fn winner_on_captain_death(&self, dead_slot: u8) -> Option<u8> {
-        let cap = self.captain_round.as_ref()?;
-        let (&dead_team, _) = cap
-            .captain_by_team
-            .iter()
-            .find(|&(_, &slot)| slot == dead_slot)?;
-        self.members
-            .values()
-            .map(|m| m.team)
-            .find(|&team| team != dead_team)
+        self.winner_on_captain_death(departed.member.slot)
     }
 
     pub(crate) fn observe_captain_219(
@@ -990,8 +987,6 @@ impl Room {
             return Err(io::Error::other("CaptainEvent219 outside current roster"));
         }
         let evt = CaptainEvent219::decode(body)?;
-        let all_slots_teams: Vec<(u8, u8)> =
-            self.members.values().map(|m| (m.slot, m.team)).collect();
         let Some(cap) = self.captain_round.as_mut() else {
             return Ok((Vec::new(), None));
         };
@@ -1008,6 +1003,9 @@ impl Room {
                 if let std::collections::btree_map::Entry::Occupied(mut entry) =
                     cap.hp_by_slot.entry(slot)
                 {
+                    if *entry.get() == 0 {
+                        return Ok((out, None));
+                    }
                     entry.insert(hp);
                     out.push((
                         "captain205-hit",
@@ -1020,44 +1018,20 @@ impl Room {
                             204,
                             encode_entity_state204(u16::from(slot), 2)?,
                         ));
-                        if let Some((&dead_team, _)) =
-                            cap.captain_by_team.iter().find(|&(_, &s)| s == slot)
-                        {
-                            winner = all_slots_teams
-                                .iter()
-                                .map(|&(_, t)| t)
-                                .find(|&t| t != dead_team);
-                        }
+                        winner = self.winner_on_captain_death(slot);
                     }
                 }
             }
-            CaptainEvent219::Kill {
-                victim_slot,
-                killer_slot,
-                ..
-            } => {
+            CaptainEvent219::Kill { victim_slot, .. } => {
                 let vslot = (victim_slot.min(255)) as u8;
-                let kslot = (killer_slot.min(255)) as u8;
                 out.push((
                     "captain204-kill",
                     204,
                     encode_entity_state204(u16::from(vslot), 2)?,
                 ));
-                if let Some((&dead_team, _)) =
-                    cap.captain_by_team.iter().find(|&(_, &s)| s == vslot)
-                {
-                    cap.hp_by_slot.insert(vslot, 0);
-                    winner = all_slots_teams
-                        .iter()
-                        .find(|&&(s, _)| s == kslot)
-                        .map(|&(_, t)| t)
-                        .filter(|&t| t != dead_team)
-                        .or_else(|| {
-                            all_slots_teams
-                                .iter()
-                                .map(|&(_, t)| t)
-                                .find(|&t| t != dead_team)
-                        });
+                if let Some(hp) = cap.hp_by_slot.get_mut(&vslot) {
+                    *hp = 0;
+                    winner = self.winner_on_captain_death(vslot);
                 }
             }
         }
@@ -1375,6 +1349,74 @@ mod tests {
         finish(&mut room, round);
         play(&mut room, d);
         assert_eq!(room.winner_on_captain_death(0), Some(3));
+    }
+
+    #[test]
+    fn captain_four_colors_wait_for_one_surviving_leader_across_exit_paths() {
+        let mut room = Room::with_allocation(8, SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.free_multi_team = true;
+        room.set_enable_f2_special_mode_authority(true);
+        let mut keys = Vec::new();
+        for (id, team) in [(1, 5), (2, 0), (3, 1), (4, 3)] {
+            let key = room.enter(id, u64::from(id) * 10, id == 1).unwrap();
+            room.setup(key).unwrap();
+            room.choose(key, Some(0), None).unwrap();
+            room.choose(key, None, Some(team)).unwrap();
+            keys.push(key);
+        }
+        for &key in &keys[1..] {
+            room.ready(key).unwrap();
+        }
+        let round = room.begin(keys[0]).unwrap();
+        for &key in &keys {
+            room.ack(key, round).unwrap();
+        }
+        assert_eq!(room.arm_captain_mode(round).unwrap().len(), 8);
+        for path in ["life", "kill", "hit", "departure"] {
+            let mut game = room.clone();
+            for slot in [1u8, 0, 2] {
+                let key = keys[usize::from(slot)];
+                let winner = match path {
+                    "life" => {
+                        game.members.get_mut(&key.identity).unwrap().life.death =
+                            Some(Instant::now());
+                        game.winner_on_captain_death(slot)
+                    }
+                    "departure" => {
+                        game.depart_player(key, Instant::now()).unwrap();
+                        for &target in &keys {
+                            if game.current(target) {
+                                game.departure_delivered(key, target, round).unwrap();
+                            }
+                        }
+                        game.winner_on_captain_departure()
+                    }
+                    _ => {
+                        let event = if path == "hit" {
+                            CaptainEvent219::Hit {
+                                sub: 0,
+                                victim_slot: slot.into(),
+                                attacker_slot: 3,
+                                hp_remain: 0,
+                                tick: 100,
+                            }
+                        } else {
+                            CaptainEvent219::Kill {
+                                sub: 1,
+                                victim_slot: slot.into(),
+                                killer_slot: 3,
+                                tick: 100,
+                            }
+                        };
+                        game.observe_captain_219(keys[3], &event.encode().unwrap())
+                            .unwrap()
+                            .1
+                    }
+                };
+                assert_eq!(winner, (slot == 2).then_some(3), "{path}: lost slot {slot}");
+            }
+        }
     }
 
     #[test]
