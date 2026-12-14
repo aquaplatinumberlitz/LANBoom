@@ -263,6 +263,7 @@ pub struct Room {
     f2_special: Option<f2_special::F2SpecialRound>,
     previous_role_carrier: Option<Membership>,
     captain_round: Option<f2_special::CaptainRound>,
+    captain_successor: Option<(Membership, u8)>,
     pub(crate) hidden_catch: Option<crate::hidden_catch::HiddenCatchRoomState>,
     sealed_abort: bool,
     pub(crate) bomb_capacity: Vec<usize>,
@@ -308,6 +309,7 @@ impl Default for Room {
             f2_special: None,
             previous_role_carrier: None,
             captain_round: None,
+            captain_successor: None,
             hidden_catch: None,
             sealed_abort: false,
             bomb_capacity: crate::rules::default_bomb_capacity(2),
@@ -654,6 +656,7 @@ impl Room {
         if !enabled {
             self.f2_special = None;
             self.captain_round = None;
+            self.captain_successor = None;
         }
     }
     pub fn enable_f2_special_mode_authority(&self) -> bool {

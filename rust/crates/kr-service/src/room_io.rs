@@ -6168,6 +6168,8 @@ impl Session {
                             for (lbl, op, b) in next.arm_captain_mode(round)? {
                                 f2_live_seed_packets.push((lbl.into(), packet(op, b)));
                             }
+                        } else {
+                            next.clear_captain_successor();
                         }
                         let mut endpoint_rows = Vec::with_capacity(next.round_size());
                         for peer in next.members.values() {
@@ -7447,7 +7449,7 @@ impl Session {
                     if r.rules.life.reports_enabled() {
                         // The wire parser validates the whole report and builds
                         // the peer's 170 layout before life or cursor mutation.
-                        let report = crate::life::Report::parse(body)?;
+                        let (report, contact) = crate::life::Report::parse_with_contact(body)?;
                         let now = Instant::now();
                         let last_blast = next.last_blast;
                         let action_enabled = (matches!(report.subtype, 0 | 1)
@@ -7594,10 +7596,14 @@ impl Session {
                                 effects.push((recipient.identity, batch));
                             }
                         }
+                        let accepted_death = decision.accepted && report.subtype == 19;
                         life = Some(decision);
                         if next.members[&self.identity].life.death.is_some()
                             && let Some(winner) = next.winner_on_captain_death(m.slot)
                         {
+                            if accepted_death {
+                                next.nominate_captain(winner, contact);
+                            }
                             let roster = next
                                 .participants
                                 .values()
