@@ -505,8 +505,15 @@ riêng (chmod 600), chỉ đổi vùng của `normal_hud` và `captain_hud` thà
 chọn dòng y=367/395 trong hộp nhỏ, +23 ở danh sách lớn. Bốn máy 2v2,
 kiểm cùng đường loại và sổ thưởng như Forest12. `four.check_map_panels`
 so tên và hình thu nhỏ của từng máy trước Start và sau khi về phòng với
-ảnh chủ phòng đã chọn, đối chứng ảnh ban đầu phải khác. Khung đầu khi
-khách mới vào còn có thể hiện Forest07. Kiểm tên thực qua log và DB.
+ảnh chủ phòng đã chọn, đối chứng ảnh ban đầu phải khác. Với từng khách
+kiểm thêm ảnh `room` đầu tiên lúc vào (trước ảnh Ready). So nét chữ
+trên kênh xanh lá ở (644,350,770,366): Forest07 và Forest02 có thể
+chỉ lệch 0,91 trên toàn vùng nhưng khác 19 điểm nét. Khi cửa sổ còn
+đang sáng dần, chỉ chuẩn hóa độ sáng hình thu nhỏ ở lần vào. Giữ
+ngưỡng tuyệt đối cho ảnh đã ổn định. Kiểm tên thực qua log và DB.
+Phát lại từ gốc checkout có dữ liệu:
+`python3 -c 'from pathlib import Path; from tools.qa.four import check_map_panels; check_map_panels(Path("local/runs/qa1129-new790/PVP-FOREST02/1"))'`
+phải bắt ba ảnh sai trên gói trước sửa.
 Thêm `-TIME` sau PVP hoặc CAPTAIN để chạy hai người tới hòa hết giờ
 (ví dụ `PVP-TIME-FOREST02`); dùng cùng ngưỡng như Forest12.
 

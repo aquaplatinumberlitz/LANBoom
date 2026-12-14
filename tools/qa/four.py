@@ -149,7 +149,8 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
 
 
 def check_map_panels(folder):
-    """Compare the settled title and thumbnail before play and on return."""
+    """Check guest entry separately from the settled lobby and rematch."""
+    import numpy as np
     from PIL import Image, ImageChops, ImageStat
 
     def read(path):
@@ -158,6 +159,15 @@ def check_map_panels(folder):
 
     def delta(a, b):
         return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+
+    def lettering(image):
+        # A region mean can accept Forest07 in place of Forest02. Isolate
+        # the bright strokes even while the room is still fading in.
+        green = np.asarray(image.getchannel("G"))
+        ink = green > .77 * green.max()
+        if not 100 <= ink.sum() <= 170:
+            raise FileNotFoundError("unreadable Forest room label")
+        return ink
 
     def number(path):
         return int(path.name.split("-", 1)[0])
@@ -172,16 +182,32 @@ def check_map_panels(folder):
     if len(host) < 2:
         raise FileNotFoundError("missing map change frames")
     title, preview = read(host[-1])
+    expected = lettering(title)
     if delta(preview, read(host[0])[1]) < 30:
         raise AssertionError("host still shows the opening map")
+    stale = []
     for seat in "ABCD":
+        if seat != "B":
+            entries = [f for f in pre if f"-{seat}-" in f.name]
+            if len(entries) < 2:
+                raise FileNotFoundError(f"{seat}: missing distinct join and ready frames")
+            label, thumb = read(entries[0])
+            # Normalize brightness for entry only. Keep the absolute check
+            # on the stable images both before and after the match.
+            source, target = (np.asarray(im, dtype=float) for im in (thumb, preview))
+            diff = np.abs(source - target * source.mean() / max(1, target.mean())).mean()
+            if source.mean() < 1 or diff > 5 or not np.array_equal(lettering(label), expected):
+                stale.append(entries[0].name)
         for group in (reversed(pre), iter(post)):
             path = next((p for p in group if f"-{seat}-" in p.name), None)
             if not path:
                 raise FileNotFoundError(f"{seat}: missing room frame")
             name, thumb = read(path)
-            if delta(title, name) > 1 or delta(preview, thumb) > 5:
+            if (delta(title, name) > 1 or delta(preview, thumb) > 5
+                    or not np.array_equal(lettering(name), expected)):
                 raise AssertionError(f"{path.name}: map differs from the host")
+    if stale:
+        raise AssertionError(f"wrong map on entry: {', '.join(stale)}")
 
 
 def check_labels(folder, players, viewers, index):
