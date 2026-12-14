@@ -70,7 +70,7 @@ RESULT_LABELS = {
              'VÀNG', 'VIP', 'VIP', 'PHÒNG VIP', 'PHÒNG VIP', 'HỖ TRỢ', 'HỖ TRỢ', 'BB', 'BB'),
         9: (None, '+100% NET', '2X VÀNG TIỆM', 'ĐẤU', 'SỰ KIỆN', 'EXP', 'VÀNG',
             'VÉ VIP', 'PHÒNG VIP', 'QUÀ VIP', 'BB', 'ĐIỂM G', 'TÂN THỦ',
-            'HẠ ĐỘI TR.', 'NHIỆM VỤ+', 'THÚ', 'GÀ CON', None),
+            'HẠ THỦ LĨNH', 'NHIỆM VỤ+', 'THÚ', 'GÀ CON', None),
     },
     'en': {
         12: (None, None, 'BATTLE', 'BATTLE', 'EVENT', 'EXP', 'LUCCI', 'VIP', 'VIP',

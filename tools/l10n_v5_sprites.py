@@ -1801,32 +1801,32 @@ def make_sandbox_bg(reader: PackReader, lang: str) -> Image.Image:
 
 S_CHA_SPECS = (
     ('S_Cha00', 'NHANH NHẨU', 'Chàng trai nghĩa hiệp!', 'DAO', 'A just and loyal hero!'),
-    ('S_Cha01', 'MẬT NGỌT', 'Cô nàng nhút nhát đáng yêu!', 'DIZ', 'A shy little cutie!'),
-    ('S_Cha02', 'ĐẦU ĐINH', 'Chàng trai sành điệu!', 'MOSS', 'A stylish city guy!'),
-    ('S_Cha03', 'MỌT SÁCH', 'Cậu bé mê sách thông minh!', 'MELVIN', 'A clever bookworm!'),
-    ('S_Cha04', 'MẮT XANH', 'Cô gái nghĩa tình!', 'EVIE', 'A loyal friend!'),
+    ('S_Cha01', 'MẬT NGỌT', 'Bé ngoan hay thẹn!', 'DIZ', 'A shy little cutie!'),
+    ('S_Cha02', 'ĐẦU ĐINH', 'Trai phố sành điệu!', 'MOSS', 'A stylish city guy!'),
+    ('S_Cha03', 'MỌT SÁCH', 'Cậu nhóc mê sách!', 'MELVIN', 'A clever bookworm!'),
+    ('S_Cha04', 'MẮT XANH', 'Cô nàng nghĩa tình!', 'EVIE', 'A loyal friend!'),
     ('S_Cha05', 'KHÒ KHÒ', 'Bé cưng lạc quan!', 'BOZ', 'An upbeat cutie!'),
     ('S_Cha06', 'BÉ BỎNG', 'Em út đáng yêu!', 'IKE', 'The adorable youngest!'),
-    ('S_Cha07', 'THỊT MỠ', 'Anh chàng mập nhưng dũng cảm!', 'PLUNK', 'A big guy with big courage!'),
+    ('S_Cha07', 'THỊT MỠ', 'Bé bự dũng cảm!', 'PLUNK', 'A big guy with big courage!'),
     ('S_Cha08', 'THIÊN SỨ', 'Nữ thần huyền bí!', 'SUE', 'A mysterious goddess!'),
-    ('S_Cha09', 'TÍ ĐIỆU', 'Chàng trai thông minh, cuốn hút!', 'HOOU', 'A clever charmer!'),
-    ('S_Cha10', 'MẮT BIẾC', 'Quý cô sành điệu, lộng lẫy!', 'POSH EVIE', 'A stylish, glamorous lady!'),
-    ('S_Cha11', 'TÍ BẢNH', 'Cậu ấm ngầu hết cỡ!', 'POSH PLUNK', 'Cool kid with it all!'),
-    ('S_Cha13', 'TIA CHỚP', 'Chàng trai nhanh nhẹn, rực lửa!', 'POSH DAO', 'A quick, fiery hero!'),
-    ('S_Cha14', 'TÍ TÁCH', 'Cô nàng siêu đáng yêu!', 'POSH MELVIN', 'An extra-cute firecracker!'),
+    ('S_Cha09', 'TÍ ĐIỆU', 'Anh chàng cuốn hút!', 'HOOU', 'A clever charmer!'),
+    ('S_Cha10', 'MẮT BIẾC', 'Tiểu thư sang chảnh!', 'POSH EVIE', 'A stylish, glamorous lady!'),
+    ('S_Cha11', 'TÍ BẢNH', 'Cậu ấm cực ngầu!', 'POSH PLUNK', 'Cool kid with it all!'),
+    ('S_Cha13', 'TIA CHỚP', 'Soái ca rực lửa!', 'POSH DAO', 'A quick, fiery hero!'),
+    ('S_Cha14', 'TÍ TÁCH', 'Cô bé nhí nhảnh!', 'POSH MELVIN', 'An extra-cute firecracker!'),
     ('S_Cha15', 'ĐINH ỐC', 'Kỹ sư đáng yêu!', 'POSH MOSS', 'An adorable engineer!'),
-    ('S_Cha16', 'TAI THÍNH', 'Cô nàng lanh lợi, tai vểnh!', 'POSH DIZ', 'A lively girl with perked-up ears!'),
-    ('S_Cha17', 'SIÊU MẮT BIẾC', 'Siêu nữ hoàng lộng lẫy hơn!', 'SUPER POSH EVIE', 'An even flashier superwoman!'),
-    ('S_Cha18', 'SIÊU THIÊN SỨ', 'Nữ thần siêu phàm, sức mạnh Pha lê!', 'SUPER SUE', 'Powered by Sue Crystal!'),
-    ('S_Cha19', 'SIÊU BÉ BỎNG', 'Siêu em út oai phong!', 'SUPER IKE', 'Noble Super rookie!'),
-    ('S_Cha20', 'SIÊU KHÒ KHÒ', 'Siêu bé cưng nhanh nhẹn!', 'SUPER BOZ', 'Swift Super cutie!'),
+    ('S_Cha16', 'TAI THÍNH', 'Nàng mèo lanh lợi!', 'POSH DIZ', 'A lively girl with perked-up ears!'),
+    ('S_Cha17', 'SIÊU MẮT BIẾC', 'Nữ hoàng lộng lẫy!', 'SUPER POSH EVIE', 'An even flashier superwoman!'),
+    ('S_Cha18', 'SIÊU THIÊN SỨ', 'Nữ thần pha lê!', 'SUPER SUE', 'Powered by Sue Crystal!'),
+    ('S_Cha19', 'SIÊU BÉ BỎNG', 'Em út oai phong!', 'SUPER IKE', 'Noble Super rookie!'),
+    ('S_Cha20', 'SIÊU KHÒ KHÒ', 'Bé cưng siêu tốc!', 'SUPER BOZ', 'Swift Super cutie!'),
     ('S_Cha23', 'ÁNH SAO', 'Mỹ nam huyền bí!', 'RAY', 'Mysterious pretty boy!'),
-    ('S_Cha24', 'SIÊU TÍ ĐIỆU', 'Mang sức mạnh anh hùng bóng tối!', 'SUPER HOOU', 'Powered by a dark hero!'),
-    ('S_Cha26', 'KIÊU SA', 'Cô nàng quyến rũ kiêu kỳ!', 'LUCY', 'Chic and charming!'),
-    ('S_Cha27', 'SIÊU ÁNH SAO', 'Siêu sao hoàn hảo như đá quý!', 'SUPER RAY', 'A Super Star, perfect as a gem!'),
-    ('S_Cha28', 'SIÊU KIÊU SA', 'Nàng thời trang đầy bí ẩn!', 'SUPER LUCY', 'A fashionista full of mystery!'),
-    ('S_Cha29', 'SIÊU TÍ TÁCH', 'Hôm nay cũng đáng yêu quá!', 'SUPER POSH MELVIN', 'So cute today!'),
-    ('S_ChaRandom', 'NGẪU NHIÊN', 'Chọn ngẫu nhiên!', 'RANDOM', 'Choose at random!'),
+    ('S_Cha24', 'SIÊU TÍ ĐIỆU', 'Anh hùng bóng tối!', 'SUPER HOOU', 'Powered by a dark hero!'),
+    ('S_Cha26', 'KIÊU SA', 'Cô nàng kiêu kỳ!', 'LUCY', 'Chic and charming!'),
+    ('S_Cha27', 'SIÊU ÁNH SAO', 'Siêu sao hoàn mỹ!', 'SUPER RAY', 'A Super Star, perfect as a gem!'),
+    ('S_Cha28', 'SIÊU KIÊU SA', 'Mỹ nữ bí ẩn!', 'SUPER LUCY', 'A fashionista full of mystery!'),
+    ('S_Cha29', 'SIÊU TÍ TÁCH', 'Siêu cấp đáng yêu!', 'SUPER POSH MELVIN', 'So cute today!'),
+    ('S_ChaRandom', 'NGẪU NHIÊN', 'Thử vận may nào!', 'RANDOM', 'Choose at random!'),
 )
 
 
@@ -1850,119 +1850,131 @@ def make_btn_guide(reader: PackReader, lang: str) -> Image.Image:
     return im
 
 
+# Per-character KOR-matched typography palettes for all 27 S_Cha* banners:
+# (title_top_rgb, title_bot_rgb, title_stroke_rgb, sub_fill_rgb, sub_stroke_rgb)
+S_CHA_PALETTE = {
+    'S_Cha00': ((255, 248, 92),  (255, 206, 12), (0, 62, 138),   (255, 248, 150), (0, 52, 118)),
+    'S_Cha01': ((255, 248, 92),  (255, 206, 12), (76, 14, 110),  (255, 244, 160), (62, 10, 92)),
+    'S_Cha02': ((255, 248, 92),  (255, 206, 12), (42, 86, 0),    (255, 250, 170), (34, 72, 0)),
+    'S_Cha03': ((255, 248, 92),  (255, 206, 12), (120, 34, 0),   (255, 244, 150), (102, 26, 0)),
+    'S_Cha04': ((255, 248, 92),  (255, 206, 12), (132, 22, 86),  (255, 242, 248), (112, 16, 72)),
+    'S_Cha05': ((255, 248, 92),  (255, 206, 12), (118, 18, 0),   (255, 238, 138), (98, 14, 0)),
+    'S_Cha06': ((255, 248, 92),  (255, 206, 12), (122, 48, 0),   (255, 244, 155), (104, 38, 0)),
+    'S_Cha07': ((255, 248, 92),  (255, 206, 12), (32, 88, 0),    (246, 255, 160), (24, 72, 0)),
+    'S_Cha08': ((255, 248, 92),  (255, 206, 12), (0, 50, 118),   (222, 248, 255), (0, 42, 102)),
+    'S_Cha09': ((255, 248, 92),  (255, 206, 12), (110, 4, 4),    (255, 238, 138), (92, 0, 0)),
+    'S_Cha10': ((255, 246, 165), (255, 202, 46), (112, 16, 74),  (255, 242, 175), (96, 12, 62)),
+    'S_Cha11': ((246, 255, 130), (210, 240, 28), (12, 66, 10),   (234, 255, 168), (8, 52, 8)),
+    'S_Cha13': ((255, 250, 140), (255, 204, 28), (0, 32, 92),    (228, 248, 255), (0, 26, 78)),
+    'S_Cha14': ((255, 246, 125), (255, 188, 22), (112, 36, 0),   (255, 244, 185), (94, 28, 0)),
+    'S_Cha15': ((255, 248, 118), (255, 204, 18), (46, 76, 0),    (244, 255, 165), (36, 62, 0)),
+    'S_Cha16': ((255, 248, 132), (255, 204, 30), (78, 8, 112),   (255, 234, 252), (62, 6, 92)),
+    'S_Cha17': ((255, 218, 244), (255, 96, 204), (78, 8, 58),    (255, 222, 246), (62, 6, 46)),
+    'S_Cha18': ((220, 255, 255), (56, 216, 255), (4, 38, 92),    (210, 246, 255), (4, 30, 74)),
+    'S_Cha19': ((242, 255, 138), (156, 234, 34), (44, 62, 0),    (242, 255, 180), (34, 50, 0)),
+    'S_Cha20': ((255, 234, 152), (255, 108, 48), (82, 10, 0),    (255, 228, 155), (68, 8, 0)),
+    'S_Cha23': ((255, 248, 136), (255, 202, 30), (36, 16, 92),   (232, 240, 255), (28, 12, 74)),
+    'S_Cha24': ((255, 226, 162), (255, 94, 42),  (72, 6, 0),     (255, 214, 174), (58, 4, 0)),
+    'S_Cha26': ((255, 228, 255), (242, 128, 255),(64, 10, 98),   (250, 226, 255), (52, 6, 82)),
+    'S_Cha27': ((220, 246, 255), (88, 186, 255), (20, 16, 78),   (232, 246, 255), (16, 12, 64)),
+    'S_Cha28': ((246, 222, 255), (202, 114, 255),(50, 6, 82),    (244, 228, 255), (40, 4, 66)),
+    'S_Cha29': ((255, 248, 172), (255, 174, 34), (104, 34, 0),   (255, 244, 188), (88, 28, 0)),
+    'S_ChaRandom': ((255, 248, 92), (255, 206, 12), (0, 66, 138),(255, 246, 155), (0, 54, 116)),
+}
+S_CHA_CLEANPLATE_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'l10n' / 's_cha_cleanplates'
+
+
 def make_s_cha_banner(reader: PackReader, name: str, title: str, subtitle: str) -> Image.Image:
-    """Rebuild 279x51 character banner cleanly from KR across all 27 S_Cha* banners."""
-    im = reader.load_i16('kr', 'FxContents', f'CharacterSelect/{name}')[0].copy()
-    orig = im.copy()
-    px = im.load()
-    opx = orig.load()
+    """Rebuild 279x51 character banner from Nano Banana 3 clean plates + KOR-standardized typography."""
+    clean_path = S_CHA_CLEANPLATE_DIR / f'{name}.png'
+    if clean_path.is_file():
+        im = Image.open(clean_path).convert('RGBA')
+    else:
+        im = reader.load_i16('kr', 'FxContents', f'CharacterSelect/{name}')[0].convert('RGBA').copy()
 
-    # 1. On Super banners whose Korean subtitle reaches x=78..148 over the portrait hair/shoulder/dark strip
-    # (S_Cha18 '크리스탈의...' starts at x=80; S_Cha28 '신비로움...' starts at x=80; S_Cha24, S_Cha27),
-    # surgically remove ALL bright/tinted subtitle ink + dark outline in x=76..150, y=31..46 via vertical interpolation!
-    if name in ('S_Cha18', 'S_Cha24', 'S_Cha27', 'S_Cha28'):
-        ink_pts = set()
-        for y in range(32, 46):
-            for x in range(77, 150):
-                r, g, b, _ = opx[x, y]
-                # Subtitle fill can be white, lime-yellow (198,242,0) with royal-blue outline on S_Cha18,
-                # light cyan-mint (S_Cha27), or light lavender (S_Cha28)
-                is_lime_kw = (name == 'S_Cha18' and g >= 175 and r >= 130 and b < 70)
-                is_bright_glyph = is_lime_kw or (max(r, g, b) >= 175 and (r + g + b) >= 430)
-                if is_bright_glyph:
-                    has_dark_outline = is_lime_kw or any(
-                        opx[x + dx, y + dy][0] < 68 and opx[x + dx, y + dy][1] < 68 and opx[x + dx, y + dy][2] < 92
-                        for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)
-                    )
-                    if has_dark_outline:
-                        for dy2 in (-2, -1, 0, 1, 2):
-                            for dx2 in (-2, -1, 0, 1, 2):
-                                nx, ny = x + dx2, y + dy2
-                                if 75 <= nx < 152 and 31 <= ny <= 46:
-                                    ink_pts.add((nx, ny))
-        for x, y in sorted(ink_pts):
-            yu = y - 1
-            while yu > 26 and (x, yu) in ink_pts:
-                yu -= 1
-            yd = y + 1
-            while yd < 48 and (x, yd) in ink_pts:
-                yd += 1
-            t = (y - yu) / max(1, yd - yu)
-            cu, cd = opx[x, yu][:3], opx[x, yd][:3]
-            c = tuple(int(round(cu[i] * (1 - t) + cd[i] * t)) for i in range(3))
-            px[x, y] = (*c, px[x, y][3])
+    t_top, t_bot, t_st, s_fill, s_st = S_CHA_PALETTE.get(
+        name,
+        ((255, 248, 92), (255, 206, 12), (24, 32, 64), (255, 255, 255), (18, 24, 48)),
+    )
 
-    # 2. Choose clean untouched background donor window for each banner (avoiding wings, wrenches & '럭셔리'!)
-    donor_map = {
-        'S_Cha08': (196, 214, 6, 27),   # Right of Sue's wing (wing ends at x=158, '수' starts at x=232)
-        'S_Cha10': (120, 138, 6, 27),   # Left of '럭셔리마리드' (starts at x=140)
-        'S_Cha11': (122, 152, 30, 45),  # Clean dark-green below star & left of '멋있는 엄친아!' (starts at x=162)
-        'S_Cha13': (120, 148, 6, 27),   # Left of '럭셔리다오' (starts at x=152)
-        'S_Cha15': (100, 114, 6, 17),   # Pure yellow-green above Moss's wrench & left of speed lines
-    }
-    donor_x0, donor_x1, dy0, dy1 = donor_map.get(name, (147, 166, 6, 27))
-    max_p = max(6, min(18, donor_x1 - donor_x0 - 2))
-    best_p = min(12, max_p)
-    best_err = 1e9
-    for p in range(6, max_p + 1):
-        diffs = [
-            max(abs(opx[x, y][c] - opx[x + p, y][c]) for c in range(3))
-            for y in range(dy0, dy1) for x in range(donor_x0, donor_x1 - p)
-        ]
-        if diffs:
-            avg = sum(diffs) / len(diffs)
-            if avg < best_err:
-                best_err = avg
-                best_p = p
+    probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    x_right = 268
 
-    title_start_map = {
-        'S_Cha10': 138,
-        'S_Cha11': 150,
-        'S_Cha13': 150,
-        'S_Cha15': 156,
-        'S_Cha16': 156,
-    }
-    sub_start_map = {
-        'S_Cha07': 112,  # '뚱뚱하지만...' starts at x=114
-        'S_Cha10': 136,
-        'S_Cha14': 113,  # '귀여움이...' starts at x=115
-        'S_Cha16': 112,  # '귀를 쫑긋...' starts at x=114
-        'S_Cha17': 120,
-        'S_Cha18': 116,
-        'S_Cha24': 120,
-        'S_Cha27': 116,
-        'S_Cha28': 126,
-    }
-    title_start_x = title_start_map.get(name, 164)
-    sub_start_x = sub_start_map.get(name, 146)
-    src_h = max(1, dy1 - dy0)
-    for y in range(5, 48):
-        start_x = sub_start_x if y >= 30 else title_start_x
-        for x in range(start_x, 274):
-            if y <= 13 and x >= 264:
-                continue
-            sx = donor_x0 + ((x - donor_x0) % best_p)
-            sy = y if (y < 29 and dy1 >= 27) else (dy0 + ((y - dy0) % src_h))
-            src_c = opx[sx, sy][:3]
-            edge_c = opx[275, min(46, max(5, y))][:3]
-            t = max(0.0, min(1.0, (x - 154) / 120.0)) * 0.32
-            c = tuple(max(0, min(255, int(round(src_c[i] * (1 - t) + edge_c[i] * t)))) for i in range(3))
-            if x < start_x + 5:
-                w_s = (x - start_x + 1) / 5.0
-                c = tuple(int(round(px[x, y][i] * (1 - w_s) + c[i] * w_s)) for i in range(3))
-            px[x, y] = (*c, px[x, y][3])
+    # Standardized Title: target 16px NotoSans-Black (graceful step down to 13px only for long Super names)
+    t_size = 13
+    for sz in (16, 15, 14, 13):
+        f_cand = get_font(FONT_BLACK, sz)
+        bb = probe.textbbox((0, 0), title, font=f_cand, stroke_width=2)
+        if (bb[2] - bb[0]) <= 160 and (bb[3] - bb[1]) <= 23:
+            t_size = sz
+            break
 
-    theme = opx[donor_x0 + 2, dy0 + 4][:3]
-    st_col = (max(0, theme[0] // 3), max(0, theme[1] // 3), max(0, theme[2] // 3))
-    draw_grad_text_rgb(im, (140, 5, 270, 29), title,
-                       (255, 250, 125), (255, 198, 28), st_col,
-                       stroke_width=2, max_size=17, min_size=11, align='right',
-                       shadow=(1, 1, (15, 15, 25, 200)))
-    # Keep subtitle strictly in x=136..271 so it stays clean of portraits!
-    draw_centered_rgb(im, (136, 29, 271, 47), subtitle,
-                      fill=(255, 255, 255), stroke_fill=st_col, stroke_width=1,
-                      max_size=10, min_size=7, font_path=FONT_CONDENSED, align='right')
-    return im
+    f_t = get_font(FONT_BLACK, t_size)
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    bb_ref = dr.textbbox((0, 0), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', font=f_t, stroke_width=2)
+    bb_t = dr.textbbox((0, 0), title, font=f_t, stroke_width=2)
+    tw = bb_t[2] - bb_t[0]
+    tx = x_right - tw - bb_t[0]
+    ty = 24 - bb_ref[3]
+    if ty + bb_t[1] < 2:
+        ty += 2 - (ty + bb_t[1])
+
+    dr.text((tx + 1, ty + 2), title, font=f_t, fill=(8, 10, 18, 170),
+            stroke_width=2, stroke_fill=(8, 10, 18, 170))
+    dr.text((tx, ty), title, font=f_t, fill=t_top, stroke_width=2, stroke_fill=t_st)
+
+    mask = Image.new('L', im.size, 0)
+    ImageDraw.Draw(mask).text((tx, ty), title, font=f_t, fill=255)
+    mbb = mask.getbbox()
+    if mbb:
+        grad = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        gpx = grad.load()
+        mpx = mask.load()
+        y0g, y1g = mbb[1], mbb[3]
+        span = max(1, y1g - y0g - 1)
+        for y in range(y0g, y1g):
+            frac = (y - y0g) / span
+            r = int(round(t_top[0] * (1 - frac) + t_bot[0] * frac))
+            g = int(round(t_top[1] * (1 - frac) + t_bot[1] * frac))
+            b = int(round(t_top[2] * (1 - frac) + t_bot[2] * frac))
+            for x in range(mbb[0], mbb[2]):
+                a = mpx[x, y]
+                if a:
+                    gpx[x, y] = (r, g, b, a)
+        ov = Image.alpha_composite(ov, grad)
+
+    # Standardized Subtitle: target 10px NotoSans-Bold, step to 9px only if long (allow 182px on wide Super banners)
+    s_max_w = 182 if name in ('S_Cha18', 'S_Cha24', 'S_Cha27', 'S_Cha28') else 168
+    s_font_path, s_size = FONT_CONDENSED, 8
+    for fp, sz in ((FONT_BOLD, 10), (FONT_BOLD, 9), (FONT_CONDENSED, 9), (FONT_CONDENSED, 8)):
+        f_cand = get_font(fp, sz)
+        bb = probe.textbbox((0, 0), subtitle, font=f_cand, stroke_width=1)
+        if (bb[2] - bb[0]) <= s_max_w:
+            s_font_path, s_size = fp, sz
+            break
+
+    f_s = get_font(s_font_path, s_size)
+    dr_s = ImageDraw.Draw(ov)
+    bb_sref = dr_s.textbbox((0, 0), 'Agjpqy', font=f_s, stroke_width=1)
+    bb_s = dr_s.textbbox((0, 0), subtitle, font=f_s, stroke_width=1)
+    sw = bb_s[2] - bb_s[0]
+    sx = x_right - sw - bb_s[0]
+    sy = 44 - bb_sref[3]
+    if sy + bb_s[1] < 29:
+        sy = 29 - bb_s[1]
+    if sy + bb_s[3] > 47:
+        sy = 47 - bb_s[3]
+
+    dr_s.text((sx + 1, sy + 1), subtitle, font=f_s, fill=(6, 8, 16, 165),
+              stroke_width=1, stroke_fill=(6, 8, 16, 165))
+    dr_s.text((sx, sy), subtitle, font=f_s, fill=s_fill,
+              stroke_width=1, stroke_fill=s_st)
+
+    merged = Image.alpha_composite(im.convert('RGB').convert('RGBA'), ov)
+    r, g, b, _ = merged.split()
+    a = im.split()[3]
+    return Image.merge('RGBA', (r, g, b, a))
 
 
 # ==============================================================================
