@@ -238,6 +238,8 @@ UI_BOX_LIMITS = {
     'PRERANK': 46,
     'MapLevelAtRank': 46,
     'MapPlayer': 62,
+    # 800x600 room warning: keep clear of the scroll rail on the right.
+    'TeamDoesntMatch': 230,
     'BookMark': 46,
     # MyPage / UserPage top tabs & profile pills
     'MPProfileSlot00': 74,
