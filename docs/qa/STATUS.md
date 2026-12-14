@@ -1,44 +1,52 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP479](../evidence/checkpoints/records/CP479.json) · Wine 10 VI, KR 00967.
-S1 `dash794` (#1268) + LANBoom `player813` (769c76bd). Forest12:
-6/6 ảnh đầu đúng. Forest07: chuyển vai giữa hai trận và KILL đạt.
-Cảnh báo lệch đội gọn một dòng trong Săn thủ lĩnh; PvP thường lỗi
-khởi động trước khi vào phòng. [Chi tiết](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
+**Chưa đạt Open Beta.** [CP480](../evidence/checkpoints/records/CP480.json) · Wine 10 VI, KR 00967.
+S1 `fast829` (#1272) + LANBoom `player813` (#1270): PvP ba đội đạt,
+cảnh báo lệch đội một dòng ở cả hai mode. Cùng S1 với player403:
+7/7 phòng Monster và AI hiện đúng map ngay khi vào, trước sửa sai
+12/12. Vị trí Golem sau boss còn lệch. [Chi tiết](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `a12ddb89f675` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
+S1 `d26cb6f39918` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 93 | 87 | 3 | 3 | 0 | 0 | 0 | 90 |
-| P1 | 78 | 54 | 2 | 2 | 0 | 0 | 0 | 76 |
-| P2 | 9 | 7 | 2 | 1 | 1 | 0 | 0 | 7 |
-| Tổng | 180 | 148 | 7 | 6 | 1 | 0 | 0 | 173 |
+| P0 | 94 | 88 | 1 | 1 | 0 | 0 | 1 | 92 |
+| P1 | 78 | 54 | 0 | 0 | 0 | 0 | 0 | 78 |
+| P2 | 9 | 7 | 2 | 2 | 0 | 0 | 0 | 7 |
+| Tổng | 181 | 149 | 3 | 3 | 0 | 0 | 1 | 177 |
 
-Lô: `qa1129-fit814`, `qa1129-scope820`.
+Lô: `qa1129-group836`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Forest12 2v2; Forest07 hạ và cứu, KILL hoặc SAVE 01. | Cảnh báo lệch đội; hòa, map khác. |
-| Săn thủ lĩnh | Forest12 2v2; Forest07 đổi vai, KILL 01 → 00. Chặn 2–1–1 ở phòng. | Quyền đồng đội sau khi mất thủ lĩnh, cờ, hồi sinh. |
-| Multiplayer, lifecycle | 2 Account + 2 Guest, 24 khoản khớp qua 6 trận. Máy C không thấy cửa sổ trong 48 giây ở fit814. | Khởi động, Ready sớm, Internet, tray, DPI, EN/KO. |
-| Monster | Chưa chơi trên cặp gói này. | Ảnh phòng, lệch quái, đợt sau, thắng đủ map. |
+| PvP thường | Forest07 2–2–2 đủ 36 nhãn, sáu khoản. Chặn 2–1–1. | Hòa, đổi đội, map khác. |
+| Săn thủ lĩnh | Chặn 2–1–1; 2–2–2 đủ tiền và nhãn, D vẫn đặt sau khi A bị loại. | Quyền đồng đội sau khi mất thủ lĩnh, cờ, hồi sinh. |
+| Multiplayer, lifecycle | 2 Account + 4 Guest. | Ready sớm, rớt chủ, Internet, tray, DPI, EN/KO. |
+| Monster | Xem cặp gói riêng bên dưới. | Lệch quái, đợt sau, thắng đủ map. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
-**Lịch sử, không chuyển điểm.** Cùng S1, player372 `e39517a4dd1c`:
+**Cùng S1, player403** `700793f0bc10`: play832 7 PASS (AI hai người,
+ba đội hình quái, hạ Golem, máu và giờ boss), 2 BLOCKED (Gấu tuyết
+4/5 cột giữa, lệch Golem sau boss đỉnh 24,55%). Không cộng vào bảng.
+
+**Lịch sử, không chuyển điểm.** [CP479](../evidence/checkpoints/records/CP479.json)
+S1 dash794 `a12ddb89f675`, player813: Forest12 2v2 đúng 6/6 ảnh đầu;
+Forest07 đổi vai, hạ và cứu đúng KILL/SAVE, 24 khoản qua sáu trận.
+Cảnh báo PvP FLAKY (fit814 máy C không lên cửa sổ, refit834 đạt).
+Cùng S1, player372 `e39517a4dd1c`:
 six810 PvP Forest07 2–2–2 đủ 36 nhãn, sáu khoản. Săn thủ lĩnh cùng
 kết quả nhưng D vẫn đặt được khi A bị loại, chưa rõ luật KR (BLOCKED).
 [CP478](../evidence/checkpoints/records/CP478.json) 02/14 đúng 12/12 ảnh
 đầu, đổi đội xóa Ready, mất chủ và vào lại đạt. Player403 `700793f0bc10`:
 snow806 Golem sau boss, HP và giờ đạt; vào thẳng lệch 15.188 pixel
-(BLOCKED), Gấu tuyết hạ 3/5. Ảnh đầu 4/4 sai map, cùng lỗi #85.
+(BLOCKED), Gấu tuyết hạ 3/5. Ảnh đầu 4/4 sai map trước #1272.
 
 S1 pine780 `30830168353d`, player372:
 new790 và redraw798 đạt 8/8 trận Forest02/14 (2v2 và hòa ở 121/122 giây,
@@ -73,12 +81,12 @@ có ca đạt cho Snow, Pen, Seal, Turtle, Golem, 2v2, KILL/SAVE, lên cấp,
 tray, Guest → Account, tặng/bán/xóa, hai boom, Pet và thuê. Chưa xác
 nhận hết map, danh mục hay hiệu ứng hai phía.
 
-**Sổ lỗi từ CP413:** 85 phát hiện, 71 có sửa, 68 kiểm lại đạt, 17 còn mở.
-#85 đã sửa trên 02/12/14, mở lại do còn sai ở Monster và AI.
+**Sổ lỗi từ CP413:** 85 phát hiện, 72 có sửa, 70 kiểm lại đạt, 15 còn mở.
+#85 đã kiểm lại cả PvP, Monster và AI; cảnh báo lệch đội đã gọn.
 Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,
-ngắt chữ ở mô tả cờ và cảnh báo lệch đội.
+ngắt chữ ở mô tả cờ.
 
 **Baseline lịch sử:** đã thử RC2 5/5, RC3 và RC4 mỗi bản 16/16 (không phải số PASS).
 RC2 Solo rớt khi vào phòng; RC3 lỗi 4 nhãn bán/xóa/quà và 9 hình, RC4

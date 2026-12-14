@@ -333,6 +333,23 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 check_purchase((10, 0), bad, 9)
 
+    def test_single_hit_does_not_resolve_column_or_bridge(self):
+        cases = {c.id: c for c in registry()}
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            names = ("SNOW-COLUMN", "SNOW-HIT", "TURTLE-BRIDGE", "TURTLE-HIT")
+            report = Report(root, {}, False, [cases[k] for k in names])
+            self.addCleanup(report.lock.close)
+            for key in names:
+                report.begin(cases[key])
+                report.end(cases[key], "PASS" if key.endswith("-HIT") else "BLOCKED", key)
+            report.coverage({"maps": {m: {"geometry": "PASS"} for m in ("MonSnowBear07", "MonTurtle01")}})
+            data = json.loads((root / "coverage.json").read_bytes())
+            for arena, goal in (("MonSnowBear07", "column"), ("MonTurtle01", "bridge")):
+                self.assertEqual(data["maps"][arena][goal]["behavior"], "BLOCKED")
+                self.assertEqual(data["maps"][arena]["hit"]["behavior"], "PASS")
+            self.assertEqual(data["multiplayer"]["snow-column"]["behavior"], "BLOCKED")
+
     def test_desktop_coverage_requires_real_login(self):
         cases = {c.id: c for c in registry()}
         with tempfile.TemporaryDirectory() as d:
