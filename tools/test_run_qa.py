@@ -27,6 +27,23 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_handover_before_play_excludes_next_stage(self):
+        from qa.golem import check_handover
+
+        def packet(opcode, label):
+            return dict(event="native_tls_room_s2c", opcode=opcode, label=label, stream_id=8)
+
+        leave = packet(170, "departure170-19")
+        transfer = packet(204, "mon-transfer204")
+        plant = packet(159, "bomb159")
+        stage = [packet(600, "stage600"), packet(204, "stage-monhost204")]
+        check_handover([leave, transfer, plant, *stage], 8, 1)
+        check_handover([leave, plant, *stage], 8, 0)
+        for sequence in ([leave, plant, *stage], [leave, plant, transfer],
+                         [leave, dict(transfer, stream_id=4), plant], [leave, transfer, transfer, plant]):
+            with self.assertRaisesRegex(AssertionError, "transfers"):
+                check_handover(sequence, 8, 1)
+
     def test_last_coop_player_needs_real_trap_and_correct_recipient(self):
         from qa.golem import check_last_player
 

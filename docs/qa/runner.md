@@ -418,6 +418,10 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   hai hàng THUA, về phòng rồi về sảnh. Bộ ghi TLS không lấy 158.
   DB phải là một trận all_dead, cả hai thua; người rời nhận 0, người
   còn lại nhận 30 EXP và 30 vàng. Quái hạ trước khi thử: BLOCKED.
+  Trên Golem và boss, sau thông báo rời và trước 159 đầu tiên của
+  người ở lại, kiểm số 204 chuyển quyền trên đúng luồng: 22 hoặc 1
+  khi chủ rời và 0 khi khách rời. Tách riêng 204 đầu màn sau 600.
+  Log không có ID từng quái, chỉ kiểm được số lượng và luồng nhận.
 * SNOW-TIMEOUT đợi hết giờ. SNOW/PEN/SEAL/TURTLE/GOLEM-DEFEAT
   dùng hai máy cấp 1 (`qa1129-win106.json`). Đứng tách nhau trên hai
   ô riêng, đặt tại chỗ tối đa hai lượt. Chụp hai máy trước và sau nổ,

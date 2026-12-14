@@ -1367,6 +1367,8 @@ class Batch:
         self.coop_result(host, guest, start, high, before, "elimination", victory=True)
 
     def golem_exit(self, host, guest, before, host_leaves):
+        from .golem import check_handover
+
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         # Leave before the first roaming Golem reaches the spawn.
         self.golem_start(host, guest, settle=1)
@@ -1377,6 +1379,7 @@ class Batch:
         if departure.get("label") != "departure170-19":
             raise AssertionError("expected teammate departure")
         self.last_golem_loss(last, departure, start, before, high, host_leaves)
+        check_handover(self.events()[start:], departure["stream_id"], 22 if host_leaves else 0)
 
     def last_golem_loss(self, last, departure, start, before, high, host_leaves, *, via_boss=False):
         from .four import settlement
