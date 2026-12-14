@@ -295,6 +295,100 @@ def compare(pairs, events, dest):
         raise FileNotFoundError("borderline Golem disagreement; inspect paired frames")
 
 
+def gauge_pixels(frame):
+    bar = frame.convert("RGB").crop((281, 144, 363, 145))
+    colors = {rgb: count for count, rgb in bar.getcolors(82)}
+    return [colors.get(rgb, 0) for rgb in ((0, 153, 251), (249, 100, 0), (180,) * 3)]
+
+
+def check_exit_bars(source, survivor):
+    from PIL import Image
+
+    samples = [(seat, "control-hit", 69) for seat in "AB"]
+    samples.extend((survivor, label, fill) for label, fill in
+                   (("boss-before", 69), ("boss-0", 61), ("boss-1", 53)))
+    for seat, label, expected in samples:
+        shots = list(source.glob(f"*-{seat}-{label}.png"))
+        if len(shots) != 1:
+            raise FileNotFoundError(f"{seat}: missing or ambiguous {label}")
+        with Image.open(shots[0]) as frame:
+            blue, orange, gray = gauge_pixels(frame)
+        if blue + orange + gray < 70:
+            raise FileNotFoundError(f"{seat}: unreadable {label} HP")
+        if orange or abs(blue - expected) > 2 or abs(blue + gray - 74) > 2:
+            raise AssertionError(f"{seat}: wrong {label} HP: {blue}/{orange}/{gray}")
+
+
+def boss_exit(batch, host, guest, host_leaves):
+    import numpy as np
+
+    def position():
+        a = np.asarray(last.frame().convert("RGB").crop((125, 175, 275, 255)))
+        y, x = np.where((a[:, :, 2] > 213) & (a[:, :, 1] > 139) & (a[:, :, 0] < 147))
+        if len(x) < 48:
+            raise FileNotFoundError("missing blue player arrow")
+        return int(np.median(x) + 125), int(np.median(y) + 175)
+
+    batch.coop_start(host, guest)
+    quitter, last = (host, guest) if host_leaves else (guest, host)
+    # Both attack from the upper lane. B is slower than A.
+    quitter.hold("Left", 1.15)
+    if host_leaves:
+        guest.hold("Up", .38)
+        time.sleep(.25)
+    for who in (host, guest):
+        who.snap("control")
+    x, y = position()
+    coords = [(x, y)]
+    mark = batch.mark(last.name, "control")
+    last.hold("space", .18)
+    last.hold("Left", 1.15)
+    time.sleep(3.9)
+    for who in (host, guest):
+        who.snap("control-hit")
+    control = {e["stream_id"] for e in batch.events()[mark:] if e.get("label") == "wars_hit176"}
+    if len(control) != 2:
+        raise FileNotFoundError("no control hit")
+    last.hold("Right", 1.16 if host_leaves else .96)
+    time.sleep(.2)
+    cut = batch.mark(quitter.name, "boss-quit")
+    quitter.quit_match()
+    departure = batch.event(cut, "native_tls_room_s2c", 170)
+    last.snap("boss-before")
+    for n in range(2):
+        for _ in range(3):
+            u, v = position()
+            if abs(u - x) < 10:
+                break
+            last.hold("Right" if u < x else "Left", abs(x - u) / 180)
+            time.sleep(.22)
+        u, v = position()
+        coords.append((u, v))
+        save(batch.dest / "aim.json", coords)
+        if abs(u - x) >= 10 or abs(v - y) >= 16:
+            raise FileNotFoundError("failed to return to control position")
+        last.snap(f"position{n}")
+        start = batch.mark(last.name, "boss-strike")
+        last.hold("space", .18)
+        last.hold("Left", 1.15)
+        batch.event(start, "native_tls_room_s2c", 159, 5)
+        time.sleep(3.9)
+        last.snap(f"boss-{n}")
+        if n == 0:
+            last.hold("Right", 1.16 if host_leaves else .96)
+            time.sleep(.18)
+    events = batch.events()[cut:]
+    last.quit_match()
+    labels = [e["label"] for e in events if e["event"] == "native_tls_room_s2c"
+              and e["stream_id"] == departure["stream_id"]]
+    save(batch.dest / "boss-exit.json", labels)
+    if departure["stream_id"] not in control or labels[:1] != ["departure170-19"]:
+        raise AssertionError("missing survivor notification")
+    if [v for v in labels if v in ("bomb159", "bomb160", "wars_hit176")] != ["bomb159", "wars_hit176"] * 2:
+        raise AssertionError("missing post-exit hits")
+    check_exit_bars(batch.dest, last.name)
+
+
 def gauge(source, dest):
     from PIL import Image
 
@@ -315,9 +409,7 @@ def gauge(source, dest):
             if len(shots) != 1:
                 return "BLOCKED", "missing paired HP screenshots"
             with Image.open(shots[0]) as frame:
-                bar = frame.convert("RGB").crop((281, 144, 363, 145))
-                colors = {rgb: count for count, rgb in bar.getcolors(82)}
-                bars.append([colors.get(rgb, 0) for rgb in ((0, 153, 251), (249, 100, 0), (180,) * 3)])
+                bars.append(gauge_pixels(frame))
         pixels[seat] = bars
     save(dest / "gauge.json", {"source": str(source.relative_to(source.parents[1])),
                                "blue_orange_gray": pixels, "streams": streams})

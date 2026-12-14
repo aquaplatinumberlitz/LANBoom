@@ -363,6 +363,13 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   PNG sau cửa sổ đo. `panel-times.json` ghi thời gian tính từ lúc bắt đầu
   chụp. Thiếu bảng khi trễ hơn lịch trên một giây là BLOCKED, cần đọc
   lại ảnh. Vẫn kiểm chuỗi trả kết quả, DB, sổ và số dư trước khi chấm hình.
+* `BOSS-HOST-QUIT` / `BOSS-GUEST-QUIT` (monster456) kiểm sát thương sau
+  khi đồng đội rời MonWarsBBR. Người ở lại đánh một lần trước khi rời,
+  rồi đánh hai lần nữa từ cùng ô. Đọc mũi tên trên đầu để hiệu chỉnh
+  bước đi. Lệch ngang ≥10 hoặc dọc ≥16 pixel: BLOCKED, không chấm hụt.
+  Hai màn hình phải cùng giảm thanh máu lần đầu, máy còn lại giữ mức
+  đó khi đổi chủ rồi giảm tiếp hai lần (69 → 61 → 53). Kiểm hai cặp
+  159 → 176 và số dư sau khi cả hai về sảnh. Không tính thắng màn.
 * `GOLEM-HOST-QUIT` / `GOLEM-GUEST-QUIT` (monster456): sau khi có HUD
   cả hai máy, cho một người rời sớm. Chờ departure170-19 và sảnh rồi
   người còn lại đặt một boom. Đòi 118 → 159 → 127/17 → 127/19 → 175

@@ -1,48 +1,48 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP467](../evidence/checkpoints/records/CP467.json) · Wine 10 VI, KR 00967.
-S1 `qa1129-bomb677` (#1248, `854afed7`), LANBoom `player403`.
-Đã sửa #78: người còn lại đặt được boom sau khi chủ hoặc khách rời MonGolem01.
+**Chưa đạt Open Beta.** [CP468](../evidence/checkpoints/records/CP468.json) · Wine 10 VI, KR 00967.
+S1 `qa1129-owner685` (#1251, `82075680`), LANBoom `player403`.
+Đã sửa #79: boss nhận sát thương sau đổi chủ. **#80 còn mở: khách
+đã thoát xuất hiện lại trên sân Golem sau chuyển màn.**
 Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `7e2d5a87da89` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
+S1 `86df4772bc8a` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 67 | 61 | 6 | 6 | 0 | 0 | 0 | 61 |
+| P0 | 70 | 63 | 9 | 8 | 1 | 0 | 0 | 61 |
 | P1 | 71 | 47 | 0 | 0 | 0 | 0 | 0 | 71 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 145 | 113 | 6 | 6 | 0 | 0 | 0 | 139 |
+| Tổng | 148 | 115 | 9 | 8 | 1 | 0 | 0 | 139 |
 
-Lô: `qa1129-coop678:GOLEM-DEFEAT`, `qa1129-coop678:GOLEM-MISS`, `qa1129-verify683`.
-FAIL bổ sung: không.
+Lô: `qa1129-proof694:BOSS-HOST-QUIT`, `qa1129-proof694:BOSS-GUEST-QUIT`, `qa1129-proof694:BOSS-WIN`, `qa1129-proof694:GOLEM-HOST-QUIT`, `qa1129-proof694:GOLEM-GUEST-QUIT`, `qa1129-recover696`.
+FAIL bổ sung: BOSS-EXIT-ROSTER.
 
 <!-- end counts -->
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Tách lượt bốn máy player372 bên dưới. | Hòa, rớt kết nối, map khác. |
-| Săn thủ lĩnh | Cùng lượt bốn máy. | Cờ, chọn ngẫu nhiên, hồi sinh. |
-| Multiplayer | Rời trận Hợp sức hai chiều. | Mất kết nối, chuyển quyền đánh boss. |
+| PvP thường | Chưa chấm trên cặp gói này. | Hòa, rớt kết nối, map khác. |
+| Săn thủ lĩnh | Chưa chấm trên cặp gói này. | Cờ, chọn ngẫu nhiên, hồi sinh. |
+| Multiplayer | Đổi chủ giữ máu boss, đánh tiếp được. | Mất kết nối, người đã rời hiện lại. |
 | Monster | Thắng Golem trực tiếp và qua boss, thua cả đội, solo đặt hụt. | Đồng bộ, đợt sau, thắng ngoài Golem. |
 | Shop và trang bị | Kiểm dữ liệu 8.165 dòng, 373 map. | Chưa chấm ảnh và hành vi trên gói này. |
 | Lifecycle | Hai Account và về sảnh. | Guest, chuyển tài khoản, resize, tray, EN/KO. |
 
-**Cùng S1, player372 `e39517a4dd1c`**, four682: 5/5 P0 Forest07 qua sáu ván,
-24 bút toán. Hai mode xử đúng khi chủ rời. Đạt chuyển vai, KILL, SAVE và
-lên cấp. Khởi động bốn máy 62,16 giây, dùng lại 0,44–0,51 giây mỗi ca.
+proof694: 5 ca đạt. Thắng Golem trực tiếp bị hạ ở 10/18, thay bằng
+lượt hoàn tất ở recover696. stage695: A đánh tiếp chín lần, chuyển được
+màn nhưng ảnh 044 vẫn có B trên sân, tính FAIL riêng. Không suy đồng
+bộ vị trí từ số quái bị loại.
 
-coop678: ca chủ rời bị hạ trước thao tác; ca khách rời không có cửa sổ B.
-retry680 báo sai vì log không thu 158. Thay hai ca bằng verify683:
-đạt cả hai chiều, người rời nhận 0, người ở lại +30 EXP và +30 vàng.
-boss681: chủ rời, hai lần đặt nhưng máu không giảm; đổi chiều có giảm.
-Đang kiểm vị trí đánh và bàn giao quái.
-
-**Lịch sử, không chuyển điểm.** [CP466](../evidence/checkpoints/records/CP466.json)
+**Lịch sử, không chuyển điểm.** [CP467](../evidence/checkpoints/records/CP467.json)
+S1 `7e2d5a87da89`. player403: 6 P0 đạt, #78 đặt được boom khi chỉ
+còn một người; aim690 tái hiện #79. player372: four682 5/5 P0 qua
+sáu ván 2v2. Rời trận, KILL, SAVE, chuyển vai và lên cấp đạt.
+[CP466](../evidence/checkpoints/records/CP466.json)
 S1 `eb29c94a5b78`, player372: check669 5/5 qua 6 trận, 24 khoản, 88 nhãn.
 #77 đội trưởng rời chốt trận ngay; thường chờ loại đồng đội. Chưa thấy
 hồi sinh sau 22 giây. Cùng S1, player403: lone675 tái hiện #78 hai chiều.
@@ -69,8 +69,8 @@ hoặc qua boss. sync625 FAIL cả hai đường: lệch 17,75% và 13,45% (ngư
 60 đã chạy, 56 PASS, 4 FAIL và 3 BLOCKED riêng. Đã thử tray, Guest → Account,
 tặng, bán, xóa, gắn/tháo hai boom, Pet và thuê.
 
-**Sổ lỗi từ CP413:** 78 phát hiện, 64 có sửa, 62 kiểm lại đạt, 16 còn mở.
-Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
+**Sổ lỗi từ CP413:** 80 phát hiện, 65 có sửa, 63 kiểm lại đạt, 17 còn mở.
+Còn #80, cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,
 ngắt chữ ở mô tả cờ và cảnh báo lệch đội.

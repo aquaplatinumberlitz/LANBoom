@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, DEFEAT_MAPS, FOUR_SEATS, WAVE_HITS
+from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -2282,7 +2282,7 @@ class Batch:
                 )
             # Older fixtures predate the native Monster tab. Avoid booting
             # both clients for each case when its mandatory preview is absent.
-            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout"}
+            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout", *EXIT_BOSS}
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
@@ -2291,7 +2291,7 @@ class Batch:
                 self.client("B")
                 for key in ("C", "D"):
                     self.client(key, guest=True)
-            dual = {"pvp-draw", "pvp-stalemate", "captain-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "battle-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {*EXIT_BOSS, "pvp-draw", "pvp-stalemate", "captain-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "battle-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2376,6 +2376,9 @@ class Batch:
                 verdict = self.golem_views(a, b, start)
             elif case.recipe == "golem-hold":
                 verdict = self.golem_miss(a, hold=True)
+            elif case.recipe in EXIT_BOSS:
+                from .golem import boss_exit
+                boss_exit(self, a, b, case.recipe == "boss-host-quit")
             elif case.recipe in {"golem-host-quit", "golem-guest-quit"}:
                 self.golem_exit(a, b, before, case.recipe == "golem-host-quit")
             elif case.recipe in DEFEAT_MAPS:
