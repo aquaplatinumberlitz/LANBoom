@@ -1,6 +1,6 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP475](../evidence/checkpoints/records/CP475.json) · Wine 10 VI, KR 00967.
+**Chưa đạt Open Beta.** [CP476](../evidence/checkpoints/records/CP476.json) · Wine 10 VI, KR 00967.
 S1 `qa1129-strong760` (Rust `c1a391a2`, PR #1263), LANBoom `player372`.
 **Đã sửa #83: Săn thủ lĩnh không còn trao thắng khi vẫn còn ba đội.**
 Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
@@ -13,26 +13,30 @@ S1 `9919b6edc9c3` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 85 | 79 | 10 | 10 | 0 | 0 | 0 | 75 |
-| P1 | 74 | 50 | 0 | 0 | 0 | 0 | 0 | 74 |
+| P0 | 87 | 81 | 16 | 16 | 0 | 0 | 0 | 71 |
+| P1 | 74 | 50 | 2 | 2 | 0 | 0 | 0 | 72 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 166 | 134 | 10 | 10 | 0 | 0 | 0 | 156 |
+| Tổng | 168 | 136 | 18 | 18 | 0 | 0 | 0 | 150 |
 
-Lô: `qa1129-qa762`, `qa1129-exit764`.
+Lô: `qa1129-qa762`, `qa1129-exit764`, `qa1129-next766`, `qa1129-reteam769`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
-12 ván Forest07 với 48 khoản khớp số dư. Mỗi lô dùng bốn client,
+20 ván Forest07/12 với 80 khoản khớp số dư. Mỗi lô dùng bốn client,
 chỉ mở lại chủ khi chủ ý ngắt. Lô trước sửa không tính vào bảng.
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Bốn màu: xanh lá thắng; chủ rời sớm, đỏ thắng. 2v2 rớt chủ. | Cứu, tiếp xúc, map khác. |
-| Săn thủ lĩnh | Bốn màu: đúng đội, đúng lúc, kể cả chủ rời đầu/cuối. 2v2 chuyển vai, rớt chủ trước/sau chuyển. | Cờ, chọn vai đầu, hồi sinh. |
-| Multiplayer, lifecycle | Hai Account, hai Guest, mở lại vào đúng phòng. | Nối lại ván, Internet, tray, DPI, EN/KO. |
+| PvP thường | Bốn màu: xanh lá thắng; chủ rời sớm, đỏ thắng. 2v2 rớt chủ, KILL/SAVE; Forest12 thắng. | Map khác, giờ hòa. |
+| Săn thủ lĩnh | Bốn màu: đúng đội, đúng lúc, kể cả chủ rời đầu/cuối. 2v2 chuyển vai, rớt chủ trước/sau chuyển, Forest12 thắng. | Cờ, chọn vai đầu, hồi sinh. |
+| Multiplayer, lifecycle | Hai Account, hai Guest. Đổi đội xóa Sẵn sàng ở cả hai mode. Vào lại đúng phòng. | Nối lại ván, Internet, tray, DPI, EN/KO. |
 | Monster | Chưa chơi trên gói này. | Lệch quái, đợt sau, thắng đủ map. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
+
+**Cùng S1, client khác** (player403 `700793f0bc10`, mon768, ngoài bảng):
+5 PASS (Rùa, Pen, thắng Golem, HP và giờ boss), 4 BLOCKED (Seal,
+thắng sau boss, đồng bộ hai đường). Đỉnh lệch 22,92% và 16,49%.
 
 **Lịch sử, không chuyển điểm.** S1 `67db7a41972a`, player372:
 three758 xử sai cả thắng thua và thưởng sau một báo chết (#83).
@@ -43,12 +47,6 @@ trực tiếp lẫn sau boss, HP và giờ đúng. Snow 5 → 4, Pen trúng, Tur
 hạ sao phụ và bắt buộc ở far753, Seal chưa đạt khi cả hai sống.
 early757: vào thẳng Golem BLOCKED, sau boss vẫn FAIL 27,59% (ngưỡng 25%).
 
-[CP471](../evidence/checkpoints/records/CP471.json)
-S1 `7d915346d7ac`, player403: 6/9 P0. Ba FAIL cùng lỗi #82: tự thoát
-bóng sau boss khi cả hai ở lại hoặc một người rời. clock726 `5c47035e39d8`
-cùng client: play727 thua đúng khi còn cả hai và khi khách rời; chủ rời
-hết giờ trước chuyển màn, đường thắng bị loại sớm. lag733 vào thẳng Golem
-đạt, qua boss BLOCKED (lệch trung vị 10,63%).
 [CP470](../evidence/checkpoints/records/CP470.json)
 S1 `16f4f8ebe3e1`, player372: #81 Forest12 đã sửa (#1255), PvP 185 → 121 giây,
 Săn thủ lĩnh 186 → 122, hai ván hòa đúng thưởng. Trên S1 `86df4772bc8a`

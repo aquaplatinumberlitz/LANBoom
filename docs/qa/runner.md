@@ -495,6 +495,22 @@ chọn đội. Chế độ thường dùng danh sách lớn, Săn thủ lĩnh d�
 (dòng y=381). Kiểm preview, lựa chọn phía server và tên bản đồ trong DB.
 Không dùng danh sách Forest12 cho các lượt cứu hoặc chuyển vai trên Forest07.
 
+Đối soát lại một hay nhiều lô bốn máy độc lập sau khi kết thúc:
+`python3 -m tools.qa.rounds local/runs/qa1129-qa762 local/runs/qa1129-next766`.
+Mỗi lô cần cùng một DB, toàn bộ ca bốn máy đạt trong một lần thử.
+So từng biên trước/sau, cộng thưởng cả ván chuyển vai, kiểm đủ bốn người,
+không lặp trận, không đổi Xu, đồ và trang bị. Công cụ không chấm ảnh
+hoặc quyết định lại đội thắng. Chạy từ checkout có dữ liệu local.
+
+`PVP-RETEAM` và `CAPTAIN-RETEAM`: như bốn màu bên dưới nhưng sau khi
+ba khách Sẵn sàng, chủ đổi sang hồng rồi trở lại xanh dương. Kiểm trên
+cả bốn máy, 3 ô mỗi máy: số pixel vàng của nhãn phải từ ít nhất 50
+xuống tối đa 25 và không sáng lại trước khi khách xác nhận lần nữa.
+Mốc VI 800×600: qa762 CAPTAIN-COLORS ảnh 475/478/481/484, lần lượt
+0/1/2/3 nhãn, mỗi nhãn sáng 269 pixel. Đối chiếu thêm màu nhân vật B
+ở ô đầu trên 4 máy (reteam769, 038/042/047) và thứ tự yêu cầu đổi đội,
+Sẵn sàng và Bắt đầu: 97×3 → 95×3 → 97×2 → 95×3 → 104.
+
 `PVP-COLORS` và `CAPTAIN-COLORS`: cùng bốn máy Forest07, mỗi người
 một màu. B chủ phòng xanh dương, A đỏ, C vàng, D xanh lá. Lần lượt
 cho A, B rồi C tự loại. Giữ kết quả nếu trận chốt sớm để đối chiếu

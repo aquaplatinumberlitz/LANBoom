@@ -25,6 +25,7 @@ DRAW_CASES = {
 }
 
 FOUR_SEATS = {
+    "pvp-reteam-colors", "captain-reteam-colors",
     "captain-colors-first-quit", "captain-colors-last-quit", "pvp-colors-first-quit",
     "pvp-colors", "captain-colors",
     "captain-four-drop", "pvp-four-drop",
@@ -107,6 +108,8 @@ CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: re
 CAPTAIN-TRANSFER|P0|C|create team ready play result return_room ready play result return_room leave|Captain 2v2: D pops red captain for KILL 01; losing D alone ends the rematch with counters reset|captain-transfer
 PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four
 PVP-COLORS|P0|C|create team ready play result return_room leave|Forest07 four teams: green wins only after red, blue and yellow are eliminated|pvp-colors
+PVP-RETEAM|P0|C|create team ready reset_ready ready play result return_room leave|PvP host swaps color with three guests ready, confirm reset then play to completion|pvp-reteam-colors
+CAPTAIN-RETEAM|P0|C|create team ready reset_ready ready play result return_room leave|Captain host swaps color with three guests ready, confirm reset then play to completion|captain-reteam-colors
 CAPTAIN-COLORS|P0|C|create team ready play result return_room leave|Forest07 Captain four teams: green wins only after red, blue and yellow are eliminated|captain-colors
 PVP-CONTACT|P1|C|create team ready play result return_room leave|Forest07: D pops A for KILL 01 without ending PvP until C also dies, verify four returns and payments|pvp-contact
 PVP-RESCUE|P1|C|create team ready play result return_room leave|Forest07: D saves A for SAVE 01 and no kill, both survive while C and B die|pvp-rescue

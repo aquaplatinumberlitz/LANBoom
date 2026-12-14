@@ -64,7 +64,7 @@ def check_balances(before, after, players, ledger, ids):
 
 
 def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False, drop_host=False,
-         map_name="Forest07", colors=False, exit_last=False):
+         map_name="Forest07", colors=False, exit_last=False, reteam=False):
     a, b, c, d = seats = tuple(batch.clients[k] for k in "ABCD")
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = b.create(captain=captain)
@@ -85,6 +85,8 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
             who.snap("color")
     else:
         (d if transfer else c).team()
+    if reteam:
+        reset_ready(batch, seats)
     stages = (0,)
     if transfer:
         stages = (1, 2) if captain else (1,)
@@ -92,6 +94,8 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
         stages = (3,)
     for stage in stages:
         start = start_round(batch, seats, captain)
+        if reteam:
+            check_reteam(batch.events()[opened:])
         if quit_host or (drop_host and stage != 1):
             if transfer:
                 check_scores(batch.dest, (1,))
@@ -202,6 +206,67 @@ def check_scores(folder, stages):
         raise FileNotFoundError("unreadable KILL/SAVE digits; inspect result frames")
     if errors:
         raise AssertionError(errors[0])
+
+
+def check_reteam(events):
+    requests = [e["opcode"] for e in events
+                if e["event"] == "native_tls_room_request" and e["opcode"] in (95, 97, 104)]
+    if requests != [97] * 3 + [95] * 3 + [97] * 2 + [95] * 3 + [104]:
+        raise AssertionError(f"unexpected team/Ready/Start sequence: {requests}")
+
+
+def team_panel(frame):
+    import numpy as np
+
+    # B occupies the first slot in four606. Check the sprite itself on
+    # each client, not just the checkmark on the host's color picker.
+    r, g, blue = np.asarray(frame.crop((31, 120, 85, 178))).T
+    cyan = ((r < 60) & (g > 75) & (g < 177) & (blue > 190)).sum()
+    pink = ((r > 170) & (g < 96) & (blue > 80)).sum()
+    color = None
+    if cyan > 500 and pink < 100:
+        color = "blue"
+    if pink > 500 and cyan < 100:
+        color = "pink"
+    counts = []
+    for x in (127, 233, 339):
+        r, g, blue = np.asarray(frame.crop((x, 217, x + 80, 234))).T
+        counts.append(int(((r > 200) & (g > 110) & (blue < 90)).sum()))
+    return color, counts
+
+
+def reset_ready(batch, seats):
+    a, b, c, d = seats
+    for who in (c, d, a):
+        who.ready(b, coop=True)
+
+    def sample(label):
+        counts = {}
+        for who in seats:
+            frame = who.frame()
+            who.snap(label, frame)
+            color, counts[who.name] = team_panel(frame)
+            if not color:
+                raise FileNotFoundError(f"{who.name}: unreadable team sprite at {label}")
+            if color != ("pink" if label == "reteam" else "blue"):
+                raise AssertionError(f"{who.name}: wrong team sprite at {label}")
+        save(batch.dest / f"{label}.json", counts)
+        return [v for row in counts.values() for v in row]
+
+    if min(sample("armed")) < 50:
+        raise FileNotFoundError("missing initial ready labels")
+    marker = batch.mark("B", "reteam")
+    b.click(754, 301)
+    batch.event(marker, "native_tls_room_request", 97, 5)
+    time.sleep(1)
+    if max(sample("reteam")) > 25:
+        raise AssertionError("ready labels retained after host changed team")
+    b.team()
+    time.sleep(.6)
+    if max(sample("restored")) > 25:
+        raise AssertionError("old ready labels returned with team")
+    for who in (a, c, d):
+        who.state = advance(who.state, "reset_ready")
 
 
 def start_round(batch, seats, captain):
