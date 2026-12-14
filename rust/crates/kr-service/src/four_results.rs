@@ -33,6 +33,13 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
     {
         return None;
     }
+    // The departure notification must reach every remaining seat first.
+    // A surviving teammate does not replace a captain mid-round.
+    if room.player_round()
+        && let Some(team) = room.winner_on_captain_departure()
+    {
+        return Some(Outcome::Team(team));
+    }
     if room.player_round()
         && !room.coop_single_team_round_active()
         && room.armed_at.is_some_and(|at| {
@@ -160,6 +167,37 @@ mod tests {
         }
         (room, members)
     }
+    #[test]
+    fn captain_departure_waits_for_notifications_and_does_not_eliminate_normal_teams() {
+        for (captain, transfer, leaving, expected) in [
+            (false, false, 0, None),
+            (true, false, 2, None),
+            (true, false, 0, Some(Outcome::Team(3))),
+            (true, false, 1, Some(Outcome::Team(0))),
+            (true, true, 0, None),
+            (true, true, 2, Some(Outcome::Team(3))),
+        ] {
+            let (mut room, keys) = managed_armed(4);
+            let Phase::Armed { round } = room.phase else {
+                unreachable!()
+            };
+            if transfer {
+                room.nominate_captain(0, Some(2));
+            }
+            if captain {
+                room.arm_captain_mode(round).unwrap();
+            }
+            let now = Instant::now();
+            let source = keys[leaving];
+            room.depart_player(source, now).unwrap();
+            for target in keys.into_iter().filter(|key| *key != source) {
+                assert_eq!(outcome(&room, now), None);
+                room.departure_delivered(source, target, round).unwrap();
+            }
+            assert_eq!(outcome(&room, now), expected);
+        }
+    }
+
     #[test]
     fn managed_all_dead_waits_latest_blast_grace_and_every_forwarded_life_receipt_without_witness()
     {
