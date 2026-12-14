@@ -793,6 +793,8 @@ pub struct LifeReport127 {
     pub subtype: u8,
     pub slot: u8,
     pub tick: u32,
+    /// Death19 contact reported by the victim, not a verified kill.
+    pub contact_slot: Option<u8>,
     pub forward: Option<Vec<u8>>,
 }
 /// Candidate disconnect policy using the measured death19/empty serialized
@@ -830,7 +832,7 @@ fn death_entries_match(inner: &[u8]) -> bool {
         .is_some_and(|count| inner.len() == DEATH_HEADER + usize::from(*count) * DEATH_ENTRY)
 }
 
-fn death_peer_tail(raw: &[u8], encoded: &[u8]) -> io::Result<Vec<u8>> {
+fn death_peer_tail(raw: &[u8], encoded: &[u8]) -> io::Result<(Vec<u8>, Option<u8>)> {
     use flate2::{Decompress, FlushDecompress, Status};
 
     let error = || io::Error::other("report127 death blob layout");
@@ -862,8 +864,12 @@ fn death_peer_tail(raw: &[u8], encoded: &[u8]) -> io::Result<Vec<u8>> {
     if !death_entries_match(inner) {
         return Err(error());
     }
+    // CP037/038: slot of the opponent who touched the bubble. Expiry
+    // reports u32::MAX. Never truncate an unknown value into a valid slot.
+    let contact = u32::from_le_bytes(inner[..4].try_into().expect("death header"));
+    let slot = (contact < 8).then_some(contact as u8);
     if inner[4] == 0 {
-        return Ok(encoded.to_vec());
+        return Ok((encoded.to_vec(), slot));
     }
 
     // The client writes index/kind/row/column in 127, but the 170 consumer
@@ -879,7 +885,7 @@ fn death_peer_tail(raw: &[u8], encoded: &[u8]) -> io::Result<Vec<u8>> {
     }
     let mut tail = super::put(stream.len() as u64, Width::U32)?;
     tail.extend(super::encode_bytes(&stream)?);
-    Ok(tail)
+    Ok((tail, slot))
 }
 
 pub fn report127(body: &[u8]) -> io::Result<LifeReport127> {
@@ -887,6 +893,7 @@ pub fn report127(body: &[u8]) -> io::Result<LifeReport127> {
         return Err(io::Error::other("report127 bounded prefix"));
     }
     let subtype = uint(&body[..1], Width::U8)? as u8;
+    let mut contact_slot = None;
     let forward = if matches!(subtype, 17 | 19) {
         let size = body.len().saturating_sub(18);
         if size < 6
@@ -912,7 +919,9 @@ pub fn report127(body: &[u8]) -> io::Result<LifeReport127> {
                 .map_err(io::Error::other)?,
             );
         } else {
-            out.extend(death_peer_tail(&raw, &body[14..])?);
+            let (tail, slot) = death_peer_tail(&raw, &body[14..])?;
+            contact_slot = slot;
+            out.extend(tail);
         }
         Some(out)
     } else if subtype == 21 {
@@ -925,6 +934,7 @@ pub fn report127(body: &[u8]) -> io::Result<LifeReport127> {
     };
     Ok(LifeReport127 {
         subtype,
+        contact_slot,
         slot: uint(&body[1..2], Width::U8)? as u8,
         tick: uint(&body[6..10], Width::U32)? as u32,
         forward,
@@ -1101,6 +1111,42 @@ pub fn sprinkler_spawn159(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn captain_contact_distinguishes_opponents_from_expiry() {
+        // CP037 race-order, CP038 swapped-fixed, CP036 enemy-no-touch.
+        for (payload, expected) in [
+            (
+                "495aa511a5f696ca5ce396ca539596ca539e96ca558d96c85395a5695a",
+                Some(2),
+            ),
+            (
+                "495aa511a5f696ca5cf996ca539596ca539e96ca558d96cb5395a5695a",
+                Some(1),
+            ),
+            (
+                "495aa511a5f696ca589c96ca539596ca539e96ca558d693553955a965a",
+                None,
+            ),
+        ] {
+            let body: Vec<_> = (0..payload.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&payload[i..i + 2], 16).unwrap())
+                .collect();
+            let report = report127(&body).unwrap();
+            assert_eq!(report.contact_slot, expected);
+            assert_eq!(report.forward.unwrap(), [&body[..6], &body[14..]].concat());
+        }
+        for contact in [0, 7, 8, 256, u32::MAX] {
+            let mut raw = vec![24, 6, 0, 0, 0, 0];
+            raw.extend(contact.to_le_bytes());
+            raw.push(0);
+            assert_eq!(
+                death_peer_tail(&raw, &[]).unwrap().1,
+                (contact <= 7).then_some(contact as u8)
+            );
+        }
+    }
 
     // p97b Cookie07, docs/evidence/item-families/f1d-vehicles-wine.json.
     const DISMOUNT_HOLD: [u8; 14] = [

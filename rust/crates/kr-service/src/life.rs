@@ -18,14 +18,20 @@ pub(crate) struct Report {
 
 impl Report {
     pub fn parse(body: &[u8]) -> io::Result<Self> {
+        Self::parse_with_contact(body).map(|(report, _)| report)
+    }
+    pub fn parse_with_contact(body: &[u8]) -> io::Result<(Self, Option<u8>)> {
         let parsed = kr_wire::kr00967::report127(body)?;
-        Ok(Self {
-            subtype: parsed.subtype,
-            slot: parsed.slot,
-            tick: parsed.tick,
-            digest: crate::sha256_hex(body),
-            forward: parsed.forward,
-        })
+        Ok((
+            Self {
+                subtype: parsed.subtype,
+                slot: parsed.slot,
+                tick: parsed.tick,
+                digest: crate::sha256_hex(body),
+                forward: parsed.forward,
+            },
+            parsed.contact_slot,
+        ))
     }
 }
 #[derive(Clone, Debug)]

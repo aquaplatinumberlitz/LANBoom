@@ -903,11 +903,33 @@ impl Room {
         by_team
     }
 
+    pub(crate) fn clear_captain_successor(&mut self) {
+        self.captain_successor = None;
+    }
+
+    // A contact hint may affect the next round's role only. It cannot
+    // decide the outcome or change payments for the current round.
+    pub(crate) fn nominate_captain(&mut self, winner: u8, contact: Option<u8>) {
+        self.captain_successor = self
+            .members
+            .values()
+            .find(|m| Some(m.slot) == contact && m.team == winner && !m.life.blocked_pickup())
+            .map(|m| (m.key, winner));
+    }
+
     pub(crate) fn arm_captain_mode(&mut self, round: u64) -> io::Result<Vec<OutgoingPacket>> {
         if self.phase != (Phase::Armed { round }) {
             return Ok(Vec::new());
         }
-        let captain_by_team = self.captain_slots_for_current_roster();
+        let mut captain_by_team = self.captain_slots_for_current_roster();
+        // A seat may have been reused or its occupant changed teams.
+        if let Some((key, team)) = self.captain_successor.take()
+            && let Some(member) = self.members.get(&key.identity)
+            && member.key == key
+            && member.team == team
+        {
+            captain_by_team.insert(team, member.slot);
+        }
         let mut hp_by_slot = BTreeMap::new();
         let mut packets = Vec::new();
         for &slot in captain_by_team.values() {
@@ -1021,6 +1043,9 @@ impl Room {
                         });
                 }
             }
+        }
+        if let (Some(team), CaptainEvent219::Kill { killer_slot, .. }) = (winner, evt) {
+            self.nominate_captain(team, u8::try_from(killer_slot).ok());
         }
         Ok((out, winner))
     }
@@ -1232,6 +1257,74 @@ mod tests {
                 BTreeSet::from([1])
             );
         }
+    }
+
+    #[test]
+    fn captain_contact_transfers_only_to_the_same_winning_member_for_one_rematch() {
+        let (mut room, round, a, b) = seeded_two_team_room();
+        room.end(round).unwrap();
+        for key in [a, b] {
+            room.refreshed(key, round).unwrap();
+        }
+        let c = room.enter(3, 30, false).unwrap();
+        let d = room.enter(4, 40, false).unwrap();
+        for (key, team) in [(c, 3), (d, 0)] {
+            room.setup(key).unwrap();
+            room.choose(key, Some(0), None).unwrap();
+            room.choose(key, None, Some(team)).unwrap();
+        }
+        let play = |room: &mut Room, last| {
+            for key in [b, c, last] {
+                room.ready(key).unwrap();
+            }
+            let round = room.begin(a).unwrap();
+            for key in [a, b, c, last] {
+                room.ack(key, round).unwrap();
+            }
+            room.arm_captain_mode(round).unwrap();
+            round
+        };
+        let finish = |room: &mut Room, round| {
+            room.end(round).unwrap();
+            for key in [a, b, c, d] {
+                room.refreshed(key, round).unwrap();
+            }
+        };
+        let round = play(&mut room, d);
+        assert_eq!(room.winner_on_captain_death(3), None);
+        let team = room.winner_on_captain_death(1).unwrap();
+        for invalid in [None, Some(1), Some(2), Some(7)] {
+            room.nominate_captain(team, invalid);
+            assert_eq!(room.captain_successor, None);
+        }
+        let mut dead = room.clone();
+        dead.members.get_mut(&d.identity).unwrap().life.death = Some(Instant::now());
+        dead.nominate_captain(team, Some(3));
+        assert_eq!(dead.captain_successor, None);
+        room.nominate_captain(team, Some(3));
+        finish(&mut room, round);
+
+        let mut changed = room.clone();
+        changed.choose(d, None, Some(3)).unwrap();
+        changed.choose(c, None, Some(0)).unwrap();
+        play(&mut changed, d);
+        assert_eq!(changed.winner_on_captain_death(3), None);
+
+        let mut rejoined = room.clone();
+        rejoined.leave(d).unwrap();
+        let again = rejoined.enter(d.identity, 41, false).unwrap();
+        rejoined.setup(again).unwrap();
+        rejoined.choose(again, Some(0), None).unwrap();
+        rejoined.choose(again, None, Some(0)).unwrap();
+        play(&mut rejoined, again);
+        assert_eq!(rejoined.winner_on_captain_death(3), None);
+
+        let round = play(&mut room, d);
+        assert_eq!(room.winner_on_captain_death(0), None);
+        assert_eq!(room.winner_on_captain_death(3), Some(3));
+        finish(&mut room, round);
+        play(&mut room, d);
+        assert_eq!(room.winner_on_captain_death(0), Some(3));
     }
 
     #[test]
