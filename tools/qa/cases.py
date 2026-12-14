@@ -262,7 +262,7 @@ RUST = {
     "ROLE-INIT": "role_table_reports_do_not_infect",
     "ROLE-DEATH-TAIL": "role_death_tail_is_bounded",
     "READY-EARLY": "ready_during_setup_is_published_only_after_final_write",
-    "PVP-FOREST02": "pvp_guest_receives_map_with_roster_before_first_ready",
+    "PVP-FOREST02": "catalog_guest_receives_map_with_roster_before_first_ready",
     "SHOP-SELL-NAME": "sale_receipt_preserves_stack_and_special_inventory_paths",
     "ROOM-TEAM-EARLY": "early_team_waits_for_setup",
     "ROOM-BADGE-EXIT": "tls_room_entry_clears_badge_rows",

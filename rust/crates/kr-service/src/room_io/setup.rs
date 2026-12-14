@@ -43,15 +43,15 @@ impl Session {
             && next.host == Some(self.identity)
             && r.maps.is_some()
             && matches!(r.wire_room_mode(), Some(14 | 16));
-        // A joining PvP client shows the default Forest07 until 117.
+        // Even Monster and AI guests show Forest07 (8 seats) until 117.
         // Keep the roster order and final write fence, without pausing
         // between snapshots while the player can already click Ready.
-        let pvp_guest = r.rules.c2_c3.utilities
+        let catalog_guest = r.rules.c2_c3.utilities
             && r.maps.is_some()
             && next.host.is_some_and(|id| id != self.identity)
-            && matches!(r.room_mode(), Some(0 | 12));
-        let immediate = coop_creator || pvp_guest;
-        let peer_delay = if pvp_guest { 0 } else { 3000 };
+            && matches!(r.room_mode(), Some(0 | 12 | 14 | 16));
+        let immediate = coop_creator || catalog_guest;
+        let peer_delay = if catalog_guest { 0 } else { 3000 };
         let mut own_packets = vec![("own106".into(), r.player(m, next.host)?)];
         append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
         effects.push((
