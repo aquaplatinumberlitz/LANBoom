@@ -402,6 +402,12 @@ impl Room {
         self.allows_solo_start() && self.participants.len() == 1
     }
 
+    // Admission uses the current recipients. The match journal must still
+    // settle both original participants when a co-op teammate has left.
+    pub(crate) fn single_bomb_recipient(&self) -> bool {
+        self.solo_round() || (self.members.len() == 1 && self.coop_single_team_round_active())
+    }
+
     pub(crate) fn reset_for_next_stage(&mut self, round: u64, boss_hp: u8) {
         self.bombs.begin(round);
         self.set_f3_boss_hp(Some(boss_hp));
@@ -2182,6 +2188,30 @@ mod coop_single_team_start_tests {
         room.setup(guest).unwrap();
         room.ready(guest).unwrap();
         (room, host, guest)
+    }
+
+    #[test]
+    fn single_bomb_recipient_after_either_coop_exit_keeps_multiplayer_journal() {
+        for coop in [true, false] {
+            let (mut room, host, guest) = player_room(coop);
+            if !coop {
+                room.choose(guest, None, Some(3)).unwrap();
+                if !room.members[&guest.identity].ready {
+                    room.ready(guest).unwrap();
+                }
+            }
+            let round = room.begin(host).unwrap();
+            room.ack(host, round).unwrap();
+            room.ack(guest, round).unwrap();
+            assert!(!room.single_bomb_recipient());
+            for leaving in [host, guest] {
+                let mut remaining = room.clone();
+                remaining.depart_player(leaving, Instant::now()).unwrap();
+                assert_eq!(remaining.single_bomb_recipient(), coop);
+                assert!(!remaining.solo_round());
+                assert_eq!(remaining.participants.len(), 2);
+            }
+        }
     }
 
     #[test]
