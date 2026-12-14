@@ -32,6 +32,7 @@ EDGES = {
     "team": ("room", "room"),
     "map": ("room", "room"),
     "ready": ("room", "ready"),
+    "reset_ready": ("ready", "room"),
     "play": ("ready", "match"),
     "result": ("match", "result"),
     "return_room": ("result", "room"),

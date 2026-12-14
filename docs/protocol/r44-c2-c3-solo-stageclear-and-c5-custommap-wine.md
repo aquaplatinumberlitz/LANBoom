@@ -1059,3 +1059,30 @@ Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
   góc mode khác trên cả bốn máy, vùng đầu không cho thấy cờ
   phân biệt ổn định. Không khẳng định luật gốc hoặc gói 219 từ
   các ván dùng 127 loại 19. Đường 219 kiểm riêng bằng Rust.
+
+### CP476 — Sẵn sàng, đối soát xuyên ván và Hợp sức
+
+* Wine 10 VI KR 00967, S1 strong760 như CP475, LANBoom player372.
+  next766: bốn máy, sáu ván 3–8: chủ rời 2v2 và chọn Forest12 ở
+  cả hai mode; trên Forest07 thường, bốn bảng cùng thấy D hạ A
+  (KILL 01) rồi cứu A ở ván sau (SAVE 01, ảnh 355–358).
+  Tổng EXP và vàng A/B/C/D +460/260/250/530. Mở 60,15 giây;
+  dùng lại phiên 0,38–0,44 giây. `tools.qa.rounds` đối soát riêng
+  qa762, exit764, next766: 18 ván, 72 khoản khớp số dư.
+* reteam769 (d8dc8791 + reteam769b.diff), player372, Forest07:
+  khởi động 82,79 giây, dùng lại 0,42 giây. PvP và Săn thủ lĩnh
+  đều thấy 12 nhãn Sẵn sàng từ 269 → 0 → 0 pixel vàng khi B đổi
+  xanh dương → hồng → xanh dương. panels777.py kiểm lại 24 ảnh
+  bằng team_panel và thứ tự 97×3 → 95×3 → 97×2 → 95×3 → 104.
+  Cả hai: A/B/C lần lượt bị loại, D thắng. Tám khoản đúng,
+  A/B/C/D tổng +60/60/60/200 EXP và vàng.
+* Tách riêng player403, mon768. Rùa loại ID 0/1 và 4/5, Pen hai
+  lượt loại trên hai máy. Seal đủ ba lần đặt mỗi máy, không trúng,
+  có người bị loại (075). Golem trực tiếp: trận 6, 18 mục tiêu, hai
+  bảng PERFECT và +100 EXP/vàng mỗi người. Sau boss, một người bị
+  loại ở 10/18, chưa kiểm được thắng. BOSS-GOLEM: máu cam ở đòn 5,
+  hạ ở 10; cả hai đồng hồ 117 → 109 → 62 → 116 → 105 giây.
+  GOLEM-SYNC và BOSS-GOLEM: 22 lần giao quyền mỗi bên, relay
+  4.140/4.140 và 2.597/2.597, đỉnh lệch 22,92% và 16,49%.
+  Sau boss, trung vị số pixel khác 16.574 vượt 15.000. Cả hai
+  BLOCKED; không phủ nhận hai lần FAIL trên gói trước.

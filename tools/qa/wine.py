@@ -2356,6 +2356,7 @@ class Batch:
                      quit_host=case.recipe.endswith("-quit"), drop_host=case.recipe.endswith("-four-drop"),
                      map_name=PVP_MAPS[case.recipe],
                      colors="-colors" in case.recipe, exit_last=case.recipe.endswith("-last-quit"),
+                     reteam="-reteam-" in case.recipe,
                      transfer=case.recipe in {"captain-transfer", "captain-transfer-four-drop", "pvp-contact"},
                      rescue=case.recipe == "pvp-rescue")
             elif case.recipe in DRAW_CASES:
