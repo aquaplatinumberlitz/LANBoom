@@ -91,7 +91,7 @@ impl Session {
                             maximum_power: stats.maximum_power,
                         },
                         cancel_on_map,
-                        solo: next.solo_round(),
+                        solo: next.single_bomb_recipient(),
                     },
                 )?
             } else {
@@ -107,7 +107,7 @@ impl Session {
                             maximum_power: 2,
                         },
                         cancel_on_map,
-                        solo: next.solo_round(),
+                        solo: next.single_bomb_recipient(),
                     },
                 )?
             }
