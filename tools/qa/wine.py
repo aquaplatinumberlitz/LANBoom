@@ -1078,11 +1078,17 @@ class Batch:
                 # Keep the right barrier intact. Plant in the gap without
                 # crossing the vertical patrol at x=200.
                 depth = .565 if index else .62
-                who.hold("Down", .32)
+                if index >= 3:
+                    who.hold("Up", .16)
+                else:
+                    who.hold("Down", .32)
                 who.hold("Right", depth)
                 who.hold("space", .09)
                 who.hold("Left", depth + .12)
-                who.hold("Up", .43)
+                if index >= 2:
+                    who.hold("Down", .25)
+                else:
+                    who.hold("Up", .43)
                 return
             # Open x6 on both sides, then alternate the centre bomb.
             # Retreat against the ice on the outer row: the stop is x5

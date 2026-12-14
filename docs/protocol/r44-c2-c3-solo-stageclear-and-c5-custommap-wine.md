@@ -578,3 +578,38 @@ Golem trực tiếp và qua boss, thua Snow và Golem. mon587 trên bản trư�
 sửa kiểm thua cả năm map; seal604 chưa có đòn trúng khi cả hai sống.
 kotest595 (thường) và clock605 (Bắt trùm) đều hiển thị 00:00 ở mốc hai
 phút nhưng chốt hòa sau 186 giây. Không coi đồng hồ đạt theo ledger.
+
+## CP462 — thời gian trên Forest07 và các đòn trúng Monster
+
+**Phạm vi.** Wine 10 VI, KR 00967, LANBoom `e39517a4dd1c`. Với
+Forest07 mã 328 ở chế độ thường và Bắt trùm, HUD thực tế đếm từ hai phút.
+Không coi 180 giây trong GE-MODE-000/012 là thời gian đã đo của bản này.
+tie608 gửi thêm 198 sau 196 vẫn thấy hai phút. vs612 dùng 198 riêng
+cũng vậy; ván thường còn thiếu 127 loại 21 và 175. Không dùng hai bản thử.
+
+**Bản sửa.** S1 `b98b57f689c9` giữ 197 và 196, xử hòa từ giây 121 sau
+khi đủ ACK (một giây chờ 196). Trên rematch616 cả hai lần hết giờ:
+HUD A/B 114/113 → 8/8 → 0/0, DB chốt sau 122 giây. Hòa do cùng bị
+loại và hòa hết giờ có tiêu chí riêng. Ván đầu hụt thời điểm cùng chết,
+ván kế tiếp đạt `all_dead`. Mỗi người nhận 50 EXP và 50 vàng mỗi ván hòa.
+quad618 qua cả hai mode 2v2 với hai đội thắng khác nhau. rows621 so
+32 nhãn trên tám ảnh kết quả với team609: sai khác RGB trung bình tối
+đa 0,6 trên thang 255, tối thiểu 75,25 khi đối chiếu nhầm đội thắng.
+flags613 so cùng vị trí hai đội trưởng từ C/D trên team609: không có
+pixel khác trên 25 mức giữa hai mode ở vùng đầu trong bốn cặp ảnh.
+Đây là lỗi thiếu chỉ dấu ở thời điểm lấy mẫu, không phải kiểm mọi khung hình.
+
+**Đối chứng Monster.** Trên gói cũ `b584633e84cb`, seal610 loại quái số
+4 qua khe rào khi cả hai còn sống. Cùng lô, Pen có báo 129 sau khi
+cả đội chết; server không gửi 205 theo đúng luật. confirm614 có một
+đòn trúng Pen khi cả hai sống. Phân biệt với trường hợp chỉ một người
+chết, vẫn có thể nhận 205 nhưng không đạt ca sống sót.
+
+**Monster dùng LANBoom riêng** `700793f0bc10` cho cả hai gói S1. Trên
+`b98b57f689c9`, reseal619 kiểm đòn trúng Snow, Turtle và Pen, thua Golem,
+thắng khi loại 18 quái (4–21) cả trực tiếp lẫn sau 10 đòn vào boss 0
+và 600 ở hai máy. Mỗi người nhận đúng một lần 100 EXP và 100 vàng mỗi
+ván thắng. Seal bị chặn vì người chơi chết. south622 rút xuống từ lần
+đặt thứ ba, hai máy nhận ba lần đặt và một lần loại quái 5 tại (4,3).
+Hai người sống, ảnh sau nổ cùng còn năm quả cam và hai cá sấu. Chưa
+kiểm thắng Seal hay suy đồng bộ vị trí từ số lượng.

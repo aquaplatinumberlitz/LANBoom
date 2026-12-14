@@ -310,7 +310,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   Kiểm ID trong phạm vi 28/8, không trùng, đợt 0, trừ 1 còn 0, đủ 205
   mỗi máy. Nếu cả hai chết, đối soát kết quả thua riêng, không tính đạt.
   Trên Seal, giữ rào bên phải, phá một ô bên trái, đặt ở khe hở rồi
-  rút về để tránh đường tuần tra. Giữ ảnh `after-hit` riêng cho hai máy.
+  rút về để tránh đường tuần tra. Hai lần đầu rút lên, từ lần thứ ba
+  rút xuống và trở lên trước lần đặt tiếp. Giữ ảnh `after-hit` của hai máy.
   Với cả ba map, chỉ tách báo 129 đến sau hai yêu cầu chết 127/19
   và hai thông báo 170/19 ở hai luồng khác nhau vào `late`. Không cho
   qua nếu thiếu 205 cho đòn trúng trước đó hoặc dư lượt loại sau khi chết.
