@@ -64,6 +64,7 @@ PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 120s HUD 
 CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
 CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|
 CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: regular member elimination does not finish the match; captain loss ends it on four seats|captain-duo
+CAPTAIN-TRANSFER|P0|C|create team ready play result return_room ready play result return_room leave|Captain 2v2: blue guest pops red captain; losing this guest alone ends the rematch|captain-transfer
 PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk

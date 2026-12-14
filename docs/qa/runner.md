@@ -457,6 +457,15 @@ thì trận tiếp tục; D bị loại thì đội đỏ thua. Mỗi máy phả
 196 → 159 → 159 → 175 → 180 và về phòng. Đối chiếu bốn giao dịch với
 số dư thực. Không chấm cờ trên đầu, hồi sinh hoặc chuyển đội trưởng bằng ca này.
 
+Thêm `--case CAPTAIN-TRANSFER` để đánh hai ván cùng phòng. D thay C
+vào đội xanh của B. Ở góc trái dưới, D mở đường, nhốt A rồi đi xuống
+chọc vỡ bóng. Phải thấy 127/17 trước khi chạm và 127/19 trong cửa sổ
+ba giây, không chấm chuyển vai nếu chỉ thấy bóng tự vỡ. Đối chứng
+touch627: báo 19 của A ghi đúng ô 3, tự vỡ ở ván kế tiếp ghi 0xffffffff.
+Ván đầu xanh thắng, ván sau chỉ D tự loại thì xanh phải thua trong
+năm giây sau báo chết, dù B vẫn sống. Ghi `first.json`, `settlement.json`,
+so cùng bốn người, hai lần về phòng và tám giao dịch. Không chấm cột KILL.
+
 ## Hòa PvP, Forest07
 
 S1 thường, hai tài khoản fixture `four606.json` (từ `qa1129-shared378.json`). Chạy
