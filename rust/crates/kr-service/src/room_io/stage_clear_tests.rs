@@ -400,7 +400,7 @@ fn coop_single_team_accepts_direct_monster_death_19_without_trap() {
 }
 
 #[test]
-fn stage_clear_advances_with_visible_roster_stage2_play196_bomb_reset_and_death_175() {
+fn stage_clear_advances_with_visible_roster_stage2_clock198_bomb_reset_and_death_175() {
     let shared = registry_foundation_tests::empty(0x69);
     {
         let mut runtime = shared.lock().unwrap();
@@ -655,7 +655,7 @@ fn stage_clear_advances_with_visible_roster_stage2_play196_bomb_reset_and_death_
             .iter()
             .map(|(l, p)| (l.as_str(), p.opcode))
             .collect::<Vec<_>>(),
-        vec![("stage-floor582", 582), ("stage-go197", 197)]
+        vec![("stage-floor582", 582)]
     );
     assert_eq!(
         stage2_batches[1]
@@ -663,14 +663,10 @@ fn stage_clear_advances_with_visible_roster_stage2_play196_bomb_reset_and_death_
             .iter()
             .map(|(l, p)| (l.as_str(), p.opcode))
             .collect::<Vec<_>>(),
-        vec![("stage-play196", 196), ("stage-clock198", 198)]
+        vec![("stage-clock198", 198)]
     );
     assert_eq!(
         stage2_batches[1].packets[0].1.payload,
-        wire::f3_pve::stage_clear196(key, 501).unwrap()
-    );
-    assert_eq!(
-        stage2_batches[1].packets[1].1.payload,
         wire::f3_pve::stage_clear198(0, 120_000, 30_000, 0).unwrap()
     );
     assert!(stage2_batches[1].due.duration_since(due0) >= Duration::from_millis(900));

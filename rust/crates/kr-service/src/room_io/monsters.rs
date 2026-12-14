@@ -419,27 +419,28 @@ impl Runtime {
         } else {
             map.bodies[&Template::Floor582].clone()
         };
-        let token = crate::room::wire_key(host_round)?;
-        let stage_pre = vec![
-            ("stage-floor582".into(), packet(582, floor)),
-            ("stage-go197".into(), self.reply(Template::Go197, None)),
-        ];
-        let stage_play = vec![
-            (
+        let mut stage_pre = vec![("stage-floor582".into(), packet(582, floor))];
+        let mut stage_play = Vec::new();
+        // 600/196 already loaded the destination before ACK 147. On Golem,
+        // restoring again with 197/196 lets trapped players escape unaided.
+        if destination.map_code != 501 {
+            let token = crate::room::wire_key(host_round)?;
+            stage_pre.push(("stage-go197".into(), self.reply(Template::Go197, None)));
+            stage_play.push((
                 "stage-play196".into(),
                 packet(
                     196,
                     wire::f3_pve::stage_clear196(token, destination.map_code)?,
                 ),
+            ));
+        }
+        stage_play.push((
+            "stage-clock198".into(),
+            packet(
+                198,
+                wire::f3_pve::stage_clear198(0, crate::room::MONSTER_CLOCK_MS, 30_000, 0)?,
             ),
-            (
-                "stage-clock198".into(),
-                packet(
-                    198,
-                    wire::f3_pve::stage_clear198(0, crate::room::MONSTER_CLOCK_MS, 30_000, 0)?,
-                ),
-            ),
-        ];
+        ));
         let map_pair = map
             .bodies
             .get(&Template::Start121)
