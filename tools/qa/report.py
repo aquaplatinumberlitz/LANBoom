@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, STAGE_EXIT, WAVE_HITS, registry
+from .cases import AI_OPENINGS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, PVP_MAPS, STAGE_EXIT, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -183,15 +183,16 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in {*FOUR_SEATS, "pvp-draw", "pvp-stalemate", "captain-stalemate"}:
+            if recipe in PVP_MAPS:
                 entry = table["multiplayer"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
-                if row["status"] == "PASS" and recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate"}:
+                if row["status"] == "PASS" and recipe in DRAW_CASES:
                     entry["display"] = "PASS"
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
-                if "Forest07" in table["maps"]:
-                    table["maps"]["Forest07"][recipe] = entry.copy()
+                arena = PVP_MAPS[recipe]
+                if arena in table["maps"]:
+                    table["maps"][arena][recipe] = entry.copy()
                 continue
             if recipe == "peer-gear":
                 entry = table["equipment"].setdefault(recipe, cell())

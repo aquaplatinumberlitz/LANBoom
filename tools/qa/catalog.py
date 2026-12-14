@@ -7,13 +7,13 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
-from .cases import DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, STAGE_EXIT, WAVE_HITS
+from .cases import DEFEAT_MAPS, EXIT_BOSS, PVP_MAPS, STAGE_EXIT, WAVE_HITS
 
 
 def require_maps(recipe, catalog):
     """Check the actual stage sequence, including transitions after a boss."""
-    if recipe in {*FOUR_SEATS, "pvp-draw", "pvp-stalemate", "captain-stalemate"}:
-        stages = ("Forest07",)
+    if recipe in PVP_MAPS:
+        stages = ("Forest07", PVP_MAPS[recipe]) if PVP_MAPS[recipe] != "Forest07" else ("Forest07",)
     elif recipe.startswith("roster-"):
         stages = (recipe.removeprefix("roster-"),)
     elif recipe in WAVE_HITS:

@@ -835,3 +835,27 @@ loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
   038 đều có A và B. Cả hai thắng sau 18 lần loại, nhận một lần
   100 EXP và 100 vàng mỗi người, về phòng rồi về sảnh. Chưa xác nhận
   đồng bộ vị trí quái hoặc mọi đường chuyển màn.
+
+### CP470 — Forest12, thường và Săn thủ lĩnh
+
+* Wine 10 VI KR 00967, player372, four606. S1 owner685. forest697:
+  rời trận Forest07 hai mode, cứu đồng đội (D có SAVE 01 trên cả
+  bốn máy), loại cả đội đỏ Forest12 đạt. Hai lần dừng trước trận:
+  hộp chọn map Săn thủ lĩnh nhỏ hơn hộp thường, và phòng hiện muộn.
+  Dùng lại nhận diện hộp nhỏ từ Hợp sức, chọn dòng Forest12 (381),
+  kiểm preview và đối chiếu bản ghi. captain706: D bị loại không chốt
+  trận, B bị loại kết thúc dù C còn sống. Forest12 cả hai mode đều có
+  bốn kết quả đồng nhất, bên thắng +100 và thua +30 mỗi người.
+* So ảnh bốn máy cùng vị trí xuất phát: hai người đầu không có cờ
+  đội trưởng riêng trên đầu. Mũi tên xanh chỉ người chơi cục bộ, không
+  tính là cờ. Không suy ra cơ chế chọn vai từ biểu tượng chế độ.
+* clocks707: cả hai HUD mỗi ván 114 → 8 → 0 giây. Ảnh late-clock
+  vẫn ở trận; DB ghi hết giờ sau 185 giây (thường) và 186 giây (Săn
+  thủ lĩnh), HÒA, +50 EXP và vàng một lần mỗi người. Mốc mặc định
+  185 giây không khớp màn hình Forest12 (329). Chỉ kiểm trên cặp
+  mã/tên khớp, không đổi đồng hồ các map chưa đo.
+* confirm713, S1 timer712: hai ván dùng cùng hai phiên. Thường 114/114
+  → 8/8 → 0/0 giây, DB 121 giây. Săn thủ lĩnh 114/113 → 8/8 → 0/0,
+  DB 122 giây. Mỗi phiên mỗi ván có 196 → 175 → 180, hai nhãn HÒA và
+  một khoản +50 EXP, +50 vàng. four708 trên owner685 bị ngắt khi mở
+  máy D sau 48 giây; không dùng để chấm chuyển vai.

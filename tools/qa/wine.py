@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, DEFEAT_MAPS, EXIT_BOSS, FOUR_SEATS, STAGE_EXIT, WAVE_HITS
+from .cases import AI_OPENINGS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, STAGE_EXIT, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -316,12 +316,16 @@ class Batch:
         )
         wine = self.data / "wine/bin"
         self.stack.callback(subprocess.run, [wine / "wineserver", "-k"], env=env, timeout=8, check=False)
+        self.mark(key, "launch-wine")
         proc = self.spawn([wine / "wine", game / "CA.exe", "multiserveridx:0"], cwd=game, env=env)
         try:
             who = Client(self, key, display, proc, process_name="reopened game" if reopen else "game")
-        except TimeoutError:
+        except (TimeoutError, RuntimeError):
             # The new seat is not in self.clients yet. Keep its private
             # display too (e.g. a Wine dialog before the login window).
+            trace = folder / "prelogin.log"
+            if trace.exists():
+                shutil.copyfile(trace, self.dest / f"{key}-startup-failed.log")
             try:
                 ImageGrab.grab(xdisplay=display).save(self.dest / f"{key}-startup.png")
             except (OSError, RuntimeError):
@@ -2291,7 +2295,7 @@ class Batch:
                 self.client("B")
                 for key in ("C", "D"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, "pvp-draw", "pvp-stalemate", "captain-stalemate", "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "battle-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "battle-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2302,12 +2306,14 @@ class Batch:
                 from .four import play
 
                 play(self, before, captain=case.recipe.startswith("captain-"), quit_host=case.recipe.endswith("-quit"),
+                     map_name=PVP_MAPS[case.recipe],
                      transfer=case.recipe in {"captain-transfer", "pvp-contact"}, rescue=case.recipe == "pvp-rescue")
-            elif case.recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate"}:
+            elif case.recipe in DRAW_CASES:
                 from .pvp_draw import check_draw
 
                 check_draw(self, a, b, before, timed=case.recipe != "pvp-draw",
-                           captain=case.recipe == "captain-stalemate")
+                           captain=case.recipe.startswith("captain-"),
+                           map_name=PVP_MAPS[case.recipe])
             elif case.recipe == "peer-gear":
                 from .room_gear import check_peer_gear
 
@@ -2534,7 +2540,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {"pvp-draw", "pvp-stalemate", "captain-stalemate", "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "battle-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {*DRAW_CASES, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "battle-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if not four and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -2547,7 +2553,7 @@ class Batch:
                 audit(events)
             if unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
-            if case.recipe in {"pvp", "pvp-draw", "pvp-stalemate", "captain-stalemate", "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
+            if case.recipe in {"pvp", *DRAW_CASES, "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
                 return (
                     "BLOCKED",
                     "ledger and transitions OK; review rendered award digits against round-*.json",

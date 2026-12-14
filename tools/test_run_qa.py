@@ -78,6 +78,9 @@ class RunnerTests(unittest.TestCase):
         before = dict(cash=[], equipped=[], inventory=[], players=[(20, 0, 0, 1), (21, 0, 0, 1)])
         after = dict(before, players=[(pid, x, g, 1) for _, pid, x, g in receipt["ledger"]])
         check_round(events, receipt, before, after, False)
+        # Four correct results on the default map do not prove selection.
+        with self.assertRaisesRegex(AssertionError, "Forest12"):
+            check_round(events, receipt, before, after, False, map_name="Forest12")
         stale = [dict(e, opcode=op, label=f"captain{op}-init")
                  for e in events if e["opcode"] == 196 for op in (204, 205, 204, 205)]
         with self.assertRaisesRegex(AssertionError, "wrong mode"):
@@ -114,6 +117,14 @@ class RunnerTests(unittest.TestCase):
                      [{}, eof, dict(eof, stream_id=12)]):
             with self.assertRaises(AssertionError):
                 audit_host_drop(rows, 1, 2, 8)
+
+    def test_forest12_requires_both_initial_and_selected_maps(self):
+        from qa.catalog import require_maps
+
+        for recipe in ("pvp-forest12", "captain-forest12", "pvp-time-forest12", "captain-time-forest12"):
+            for missing in ("Forest07", "Forest12"):
+                with self.assertRaisesRegex(FileNotFoundError, missing):
+                    require_maps(recipe, {"maps": {"Forest07", "Forest12"} - {missing}})
 
     def test_coop_requires_packaged_stages_before_wine(self):
         from qa.catalog import require_maps

@@ -7,7 +7,7 @@ from .model import advance, audit, check_rewards
 from .report import save
 
 
-def check_round(events, receipt, before, after, captain, transfer_round=0):
+def check_round(events, receipt, before, after, captain, transfer_round=0, map_name="Forest07"):
     audit(events)
     streams = {}
     seeds = {}
@@ -23,8 +23,8 @@ def check_round(events, receipt, before, after, captain, transfer_round=0):
     if seeds != (dict.fromkeys(streams, [204, 205] * 2) if captain else {}):
         raise AssertionError(f"wrong mode or missing Captain initialization: {seeds}")
     matches, players, ledger = receipt["matches"], receipt["players"], receipt["ledger"]
-    if len(matches) != 1 or matches[0][1:] != ("Forest07", "complete", "elimination"):
-        raise AssertionError("expected one Forest07 elimination")
+    if len(matches) != 1 or matches[0][1:] != (map_name, "complete", "elimination"):
+        raise AssertionError(f"expected one {map_name} elimination")
     teams = (5, 0, 0, 5) if transfer_round in (1, 2) else (5, 0, 5, 0)
     if [(slot, team) for slot, team, *_ in players] != list(enumerate(teams)):
         raise AssertionError("unexpected teams or seat order")
@@ -51,12 +51,14 @@ def check_balances(before, after, players, ledger, ids):
         raise AssertionError("unexpected inventory, gear or cash delta")
 
 
-def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False):
+def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=False, map_name="Forest07"):
     a, b, c, d = seats = tuple(batch.clients[k] for k in "ABCD")
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = b.create(captain=captain)
     if batch.event(opened, "native_tls_room_map_selected")["map_name"] != "Forest07":
         raise FileNotFoundError("need default Forest07")
+    if map_name != "Forest07":
+        b.map(map_name, captain=captain)
     b.team()
     for who in (a, c, d):
         who.join()
@@ -101,7 +103,7 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
         receipt = settlement(batch, high)
         save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
         after = batch.snapshot()
-        check_round(batch.events()[start:], receipt, before, after, captain, stage)
+        check_round(batch.events()[start:], receipt, before, after, captain, stage, map_name)
         check_labels(batch.dest, receipt["players"], "ABCD", stages.index(stage))
         if stage == 1:
             initial = [p[:3] for p in receipt["players"]]
