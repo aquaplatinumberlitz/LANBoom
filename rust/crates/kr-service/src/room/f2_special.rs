@@ -952,6 +952,23 @@ impl Room {
         Ok(packets)
     }
 
+    // Only a two-team match has an unambiguous opponent. Use the roles
+    // assigned at Start (including any transfer), not the current host.
+    pub(crate) fn winner_on_captain_departure(&self) -> Option<u8> {
+        let roles = &self.captain_round.as_ref()?.captain_by_team;
+        if roles.len() != 2 {
+            return None;
+        }
+        let departed = self
+            .participants
+            .values()
+            .find(|p| p.departed.is_some() && roles.get(&p.member.team) == Some(&p.member.slot))?;
+        self.members.values().find_map(|m| {
+            (m.team != departed.member.team && roles.get(&m.team) == Some(&m.slot))
+                .then_some(m.team)
+        })
+    }
+
     pub(crate) fn winner_on_captain_death(&self, dead_slot: u8) -> Option<u8> {
         let cap = self.captain_round.as_ref()?;
         let (&dead_team, _) = cap
