@@ -12,7 +12,7 @@ from .cases import DEFEAT_MAPS, WAVE_HITS
 
 def require_maps(recipe, catalog):
     """Check the actual stage sequence, including transitions after a boss."""
-    if recipe in {"captain-duo", "captain-transfer", "pvp-four", "pvp-stalemate", "captain-stalemate", "pvp-draw"}:
+    if recipe in {"captain-duo", "captain-transfer", "pvp-contact", "pvp-rescue", "pvp-four", "pvp-stalemate", "captain-stalemate", "pvp-draw"}:
         stages = ("Forest07",)
     elif recipe.startswith("roster-"):
         stages = (recipe.removeprefix("roster-"),)

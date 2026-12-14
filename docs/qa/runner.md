@@ -464,7 +464,16 @@ ba giây, không chấm chuyển vai nếu chỉ thấy bóng tự vỡ. Đối 
 touch627: báo 19 của A ghi đúng ô 3, tự vỡ ở ván kế tiếp ghi 0xffffffff.
 Ván đầu xanh thắng, ván sau chỉ D tự loại thì xanh phải thua trong
 năm giây sau báo chết, dù B vẫn sống. Ghi `first.json`, `settlement.json`,
-so cùng bốn người, hai lần về phòng và tám giao dịch. Không chấm cột KILL.
+so cùng bốn người, hai lần về phòng và tám giao dịch.
+
+Trên cùng fixture, thêm `PVP-CONTACT` để kiểm D chạm A nhưng chỉ thắng
+khi C cũng bị loại. `PVP-RESCUE` giữ A và D cùng đội, kiểm báo 18 và
+cả hai còn sống sau ba giây rồi loại C và B. Bốn máy phải về phòng.
+Đọc KILL/SAVE theo bảy đoạn của từng chữ số từ bốn hàng ảnh VI 800×600
+và lưu `scores.json`. Chạm đối thủ: D 01/00, cứu đồng đội: D 00/01;
+ô khác, tự vỡ và ván mới tự loại: 00/00. Chỉ thử chụp lại nếu chưa đọc
+được (ví dụ LEVEL UP che bảng); không chọn lại ảnh nếu đã đọc sai điểm.
+Không dùng điểm để suy ra vàng, EXP hoặc danh tính người đặt boom.
 
 ## Hòa PvP, Forest07
 

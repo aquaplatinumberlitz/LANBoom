@@ -665,3 +665,29 @@ thắng (18 quái trực tiếp hoặc sau 10 đòn boss, 205 → 600 → 198) �
 chưa chứng minh AI. Vị trí Golem vẫn lệch 11,675%/15,87% trực tiếp
 (BLOCKED) và 11,555%/25,66% sau boss (FAIL), 4.140 và 2.061 gói đều
 chuyển tiếp. Các số lần lượt là trung vị và đỉnh, không điều chỉnh ngưỡng.
+
+## CP464 — KILL và SAVE trên bốn máy
+
+Wine VI, Forest07, LANBoom `e39517a4dd1c`. scores638 dùng gói chẩn đoán
+riêng, ghi 1..6 ở hàng đầu (+6..11) và dãy khác cho các hàng sau.
+Cả hai mode hiện KILL 01, SAVE 02 hàng đầu nhưng các hàng khác trống,
+không đủ bốn lần trở về phòng. Không dùng gói này để chấm.
+replay651 đọc lại ảnh CP463: bắt được KILL 00 sai khi D hạ A ở retry635,
+hai trận đối chứng tự loại ở fours632 chỉ có 00.
+
+S1 `fa1804d1a9b8` (#1242): live649 và touch652, D hạ A, bốn máy đều thấy
+01 ở hàng D. Chỉ Săn thủ lĩnh kết thúc ngay. D tự loại ván kế thì xanh
+thua, điểm cả bốn về 00. PvP thường chỉ kết khi C cũng bị loại. live649
+FAIL vì LEVEL UP che bảng máy B. touch652 lưu 143-B-overlay rồi đọc lại
+146-B-result, 01/00 đúng. Cả ba trận của touch652 đủ bốn giao dịch mỗi
+trận và trở về phòng. Mỗi ca dùng cùng phiên đăng nhập của cả bốn máy.
+
+save650 cùng cặp gói: PvP thường tự loại đủ bốn hàng 00/00 mỗi máy.
+Khi D và A cùng đội, D chạm A: có một báo 127/18, ảnh 109 hiện thông báo
+cứu, cả hai sống; C và B tự loại, đỏ thắng, đủ thưởng và trở về. SAVE
+hàng D vẫn 00 trên cả bốn ảnh 111–114, phải là 01 (FAIL).
+
+Ngoài bảng: soft642 trên S1 `9b2f88c53099`, LANBoom `700793f0bc10`,
+LP_NUM_THREADS=2. Golem trực tiếp lệch trung vị/đỉnh 14,935/24,04%,
+sau boss 13,255/17,15%, tương ứng 3.174 và 2.472 gói chuyển tiếp đủ.
+Cả hai BLOCKED. Không dùng tải máy khác nhau để kết luận quan hệ nhân quả.

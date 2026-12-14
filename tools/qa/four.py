@@ -16,7 +16,7 @@ def check_round(events, receipt, before, after, captain, transfer_round=0):
             streams.setdefault(e["stream_id"], []).append(e["opcode"])
         if e.get("label") in ("captain204-init", "captain205-init"):
             seeds.setdefault(e["stream_id"], []).append(e["opcode"])
-    placements = {0: 2, 1: 3, 2: 1}[transfer_round]
+    placements = {0: 2, 1: 3 if captain else 4, 2: 1, 3: 5}[transfer_round]
     expected = [196, *([159] * placements), 175, 180]
     if len(streams) != 4 or any(seq != expected for seq in streams.values()):
         raise AssertionError(f"unexpected start, placements or settlement: {streams}")
@@ -25,10 +25,10 @@ def check_round(events, receipt, before, after, captain, transfer_round=0):
     matches, players, ledger = receipt["matches"], receipt["players"], receipt["ledger"]
     if len(matches) != 1 or matches[0][1:] != ("Forest07", "complete", "elimination"):
         raise AssertionError("expected one Forest07 elimination")
-    teams = (5, 0, 0, 5) if transfer_round else (5, 0, 5, 0)
+    teams = (5, 0, 0, 5) if transfer_round in (1, 2) else (5, 0, 5, 0)
     if [(slot, team) for slot, team, *_ in players] != list(enumerate(teams)):
         raise AssertionError("unexpected teams or seat order")
-    winner = 0 if captain and transfer_round != 1 else 5
+    winner = 0 if (captain and transfer_round != 1) or transfer_round == 3 else 5
     for slot, team, pid, outcome, state in players:
         win = team == winner
         amount = 100 if win else 30
@@ -47,7 +47,7 @@ def check_round(events, receipt, before, after, captain, transfer_round=0):
         raise AssertionError("unexpected inventory, gear or cash delta")
 
 
-def play(batch, before, *, captain, transfer=False):
+def play(batch, before, *, captain, transfer=False, rescue=False):
     a, b, c, d = seats = tuple(batch.clients[k] for k in "ABCD")
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
     opened = b.create(captain=captain)
@@ -57,11 +57,22 @@ def play(batch, before, *, captain, transfer=False):
     for who in (a, c, d):
         who.join()
     (d if transfer else c).team()
-    stages = (1, 2) if transfer else (0,)
+    stages = (0,)
+    if transfer:
+        stages = (1, 2) if captain else (1,)
+    elif rescue:
+        stages = (3,)
     for stage in stages:
         start = start_round(batch, seats, captain)
         if stage == 1:
-            pop_captain(batch, a, d)
+            touch_bubble(batch, a, d)
+            if not captain:
+                # C still lives: A's death must not settle a normal round.
+                for seat in seats:
+                    seat.screen("match", 3)
+                mark = batch.mark("C", "last-red")
+                c.hold("space", .16)
+                wait(lambda: death(batch, mark), c.until(20), "missing last red death")
         elif stage == 2:
             mark = batch.mark("D", "test-transfer")
             d.hold("space", .16)
@@ -72,11 +83,17 @@ def play(batch, before, *, captain, transfer=False):
                 for who in seats:
                     who.snap("late-result")
                 raise AssertionError("new captain eliminated without ending rematch") from exc
+        elif stage == 3:
+            touch_bubble(batch, a, d, rescue=True)
+            for who in (c, b):
+                mark = batch.mark(who.name, "self-trap")
+                who.hold("space", .16)
+                wait(lambda: death(batch, mark), who.until(20), "missing blue death")
         else:
             eliminate_pair(batch, seats, start, captain)
         return_to_room(batch, seats, start)
         receipt = settlement(batch, high)
-        save(batch.dest / ("first.json" if stage == 1 else "settlement.json"), receipt)
+        save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
         after = batch.snapshot()
         check_round(batch.events()[start:], receipt, before, after, captain, stage)
         if stage == 1:
@@ -86,6 +103,50 @@ def play(batch, before, *, captain, transfer=False):
         high, before = receipt["matches"][0][0], after
     for who in (d, c, a, b):
         who.leave()
+    check_scores(batch.dest, stages)
+
+
+def scores(frame):
+    """VI Forest07, fixed 800x600. Sample all seven segments in both digits.
+
+    White peer rows and the yellow local row share the same segment centers.
+    Refuse partial/unknown digits instead of guessing the nearest expected score.
+    """
+    def digit(x, y):
+        points = ((2, 0), (0, 2), (5, 2), (2, 4), (0, 6), (5, 6), (2, 8))
+        bits = "".join("1" if min(frame.getpixel((x + i, y + j))[:2]) > 123 else "0"
+                       for i, j in points)
+        return {"1110111": "0", "0010010": "1", "1011101": "2"}.get(bits, "?")
+
+    return [[digit(x, y) + digit(x + 9, y) for x in (269, 330)]
+            for y in range(154, 250, 25)]
+
+
+def check_scores(folder, stages):
+    from PIL import Image
+
+    rows = {}
+    errors = []
+    for seat in "ABCD":
+        shots = sorted(folder.glob(f"*-{seat}-result.png"))
+        if len(shots) != len(stages):
+            raise FileNotFoundError("incomplete result frames")
+        for stage, shot in zip(stages, shots, strict=True):
+            with Image.open(shot) as im:
+                actual = scores(im.convert("RGB"))
+            rows[shot.name] = actual
+            expected = [["00", "00"] for _ in range(4)]
+            if stage == 1:
+                expected[3][0] = "01"
+            if stage == 3:
+                expected[3][1] = "01"
+            if actual != expected:
+                errors.append(f"{shot.name}: KILL/SAVE {actual} expected {expected}")
+    save(folder / "scores.json", rows)
+    if any("?" in value for shot in rows.values() for pair in shot for value in pair):
+        raise FileNotFoundError("unreadable KILL/SAVE digits; inspect result frames")
+    if errors:
+        raise AssertionError(errors[0])
 
 
 def start_round(batch, seats, captain):
@@ -108,7 +169,7 @@ def death(batch, marker):
                and e.get("subtype") == 19 for e in batch.events()[marker:])
 
 
-def pop_captain(batch, a, d):
+def touch_bubble(batch, a, d, rescue=False):
     # Forest07 lower left. Clear the horizontal lane before opening
     # the route to A: the stone to the right of A blocks a short escape.
     def blast(turn, step, escape):
@@ -148,6 +209,16 @@ def pop_captain(batch, a, d):
         raise FileNotFoundError("missed touch window")
     d.hold("Down", 1.04)
     d.snap("touch")
+    if rescue:
+        if time.monotonic() >= deadline:
+            raise FileNotFoundError("missed friendly contact window")
+        time.sleep(3)
+        for who in (a, d):
+            who.snap("rescue")
+        if death(batch, mark) or not any(e.get("opcode") == 127 and e.get("subtype") == 18
+                                        for e in batch.events()[touch:]):
+            raise AssertionError("missing friendly rescue or death after contact")
+        return
     # Expiry also wins this round but must never nominate the last planter.
     if time.monotonic() >= deadline or not death(batch, touch) or any(
             e.get("opcode") == 127 and e.get("subtype") == 17 for e in batch.events()[touch:]):
@@ -174,8 +245,28 @@ def return_to_room(batch, seats, start):
     a, b, c, d = seats
     batch.event(start, "native_tls_room_s2c", 175, 12)
     time.sleep(2)
+    # A LEVEL UP animation can obscure one client's rows despite a valid
+    # result header. Capture everyone first; retry only unreadable frames,
+    # never a readable score that disagrees with the expected value.
+    obscured = []
     for who in seats:
-        who.screen("result", 5)
+        frame = who.frame()
+        if readable_result(who, frame):
+            who.snap("result", frame)
+        else:
+            who.snap("overlay", frame)
+            obscured.append(who)
+    deadline = b.until(2.6)
+    while obscured and time.monotonic() < deadline:
+        time.sleep(.15)
+        for who in obscured.copy():
+            frame = who.frame()
+            if readable_result(who, frame):
+                who.snap("result", frame)
+                obscured.remove(who)
+    if obscured:
+        raise FileNotFoundError("obscured result: " + ", ".join(who.name for who in obscured))
+    for who in seats:
         who.state = advance(who.state, "result")
     wait(lambda: len({e["stream_id"] for e in batch.events()[start:]
                       if e["event"] == "native_tls_room_return_refreshed"}) == 4,
@@ -184,6 +275,12 @@ def return_to_room(batch, seats, start):
     for who in (d, c, a, b):
         who.screen("room")
         who.state = advance(who.state, "return_room")
+
+
+def readable_result(who, frame):
+    return who.visible("result", frame) and all(
+        "?" not in value for pair in scores(frame) for value in pair
+    )
 
 
 def settlement(batch, high):
