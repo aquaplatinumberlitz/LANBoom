@@ -63,6 +63,23 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             check_round(events, receipt, before, after, False)
 
+    def test_transfer_rejects_rematch_that_needed_a_second_elimination(self):
+        from qa.four import check_round
+
+        events = [dict(event="native_tls_room_s2c", stream_id=i, opcode=op,
+                       label={204: "captain204-init", 205: "captain205-init"}.get(op))
+                  for i in range(4) for op in (204, 205, 204, 205, 196, 159, 175, 180)]
+        receipt = dict(matches=[(8, "Forest07", "complete", "elimination")],
+                       players=[(i, t, i, "loss" if t else "win", "present")
+                                for i, t in enumerate((5, 0, 0, 5))],
+                       ledger=[(8, i, n, n) for i, n in enumerate((30, 100, 100, 30))])
+        before = dict(players=[(i, 0, 0, 1) for i in range(4)], cash=[], equipped=[], inventory=[])
+        after = dict(before, players=[(i, n, n, 1) for _, i, n, _ in receipt["ledger"]])
+        check_round(events, receipt, before, after, True, 2)
+        late = [e for row in events for e in ([row, row] if row["opcode"] == 159 else [row])]
+        with self.assertRaisesRegex(AssertionError, "placements"):
+            check_round(late, receipt, before, after, True, 2)
+
     def test_deliberate_host_exit_does_not_hide_another_disconnect(self):
         eof = dict(event="native_tls_owned_stream_ended", stream_id=8, ok=False,
                    guard="native_stream_eof", opcode=None)

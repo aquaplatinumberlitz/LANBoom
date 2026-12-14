@@ -613,3 +613,55 @@ ván thắng. Seal bị chặn vì người chơi chết. south622 rút xuống 
 đặt thứ ba, hai máy nhận ba lần đặt và một lần loại quái 5 tại (4,3).
 Hai người sống, ảnh sau nổ cùng còn năm quả cam và hai cá sấu. Chưa
 kiểm thắng Seal hay suy đồng bộ vị trí từ số lượng.
+
+## CP463 — Săn thủ lĩnh, hai ván trong cùng phòng
+
+**Phân biệt nhốt và chạm.** Forest07, bốn máy Wine VI, LANBoom
+`e39517a4dd1c`. B (ô 0) và D (3) xanh; A (1) và C (2) đỏ. lead620,
+flip623 tự trúng, không kiểm được chuyển vai. clear624 trên S1
+`b98b57f689c9`: D mở đường góc trái dưới, nhốt A, thắng; ván sau
+D bị loại vẫn chưa kết. Lần này chưa phân biệt chạm với tự vỡ.
+touch627 trên gói chẩn đoán `60a895a95634` ghi trực tiếp 127/17 của A
+ở tick 3555, 127/19 ở 3584, u32 đầu phần dữ liệu sau giải mã bằng 3.
+Ở ván sau báo chết của D ghi 0xffffffff, đội xanh chỉ thua sau khi
+B chết. Cột KILL của D hiển thị 00 cả khi A báo chạm bởi D.
+
+**Phạm vi áp dụng.** Đối chiếu lại các báo 19 của CP036 (không chạm),
+CP037 (ô 2) và CP038 (ô 1). Chỉ dùng số ô bên thắng đủ điều kiện để
+chọn vai ván tới, kiểm lại lượt vào phòng và đội. Báo cáo của người
+bị loại không xác thực vị trí, không dùng làm căn cứ thưởng. Chưa thấy
+219 Kill ở đây. GE-MODE-012 còn thiếu cờ và kiểm hồi sinh.
+
+**S1 `9b2f88c53099`.** role636 không cho D chạm, giữ đội trưởng B
+ở ván sau. fours632 kiểm đội trưởng và PvP 2v2: rows634 so 32 nhãn
+với team609, sai khác lớn nhất 0,64, đảo đội thấp nhất 75,25.
+Ca chuyển vai bị chặn vì D đi xuống sớm và bị nhốt cùng A.
+
+**Đối chứng bản cũ.** Chờ thêm 0,75 giây cho tia nước tan. back639
+trên `b98b57f689c9` thấy một lần nhốt và một lần chết ngay sau chạm.
+Ván sau chỉ D tự loại: không có 175 trong 5 giây, bốn ảnh late-result
+vẫn trong trận. Không gộp với bản sửa.
+
+**Kiểm lại #1239.** retry635 trên `9b2f88c53099` với cùng thời điểm
+chạm như back639: xanh thắng ván đầu. Ván hai chỉ D bị loại, B còn
+sống nhưng đỏ thắng trong cửa sổ 5 giây. Cả bốn về phòng hai lần,
+tám giao dịch đúng. labels646 gộp hai trận này với hai trận 2v2 của
+fours632, so 64/64 nhãn trên 16 ảnh, sai khác tối đa 0,64 so với
+ít nhất 75,25 khi đảo đội. Cột KILL vẫn không khác mẫu 00.
+
+**Đồng bộ Monster.** LANBoom `700793f0bc10`, S1 `b98b57f689c9`.
+sync625 trực tiếp và qua boss FAIL, phần hình ngoài dung sai 12 px
+trung vị 17,75% và 13,445%, đỉnh 28,4% và 25,13%. Relay không báo bỏ
+hoặc hết hạn trong 3.773 và 2.651 gói. Không suy nguyên nhân từ số gói.
+hud641 phát lại ảnh và sự kiện của BOSS-GOLEM/1 bằng gauge và clock:
+hai thanh đổi màu ở đòn 5, hạ ở đòn 10, đồng hồ từ 62/61 lên 116/117
+rồi 105/106. Không chấm thời điểm hết giờ từ các ảnh này.
+
+low633 trên S1 `9b2f88c53099`, cùng player403. Một phiên năm ca:
+khởi động 26,33 giây rồi dùng lại trong 0,18–0,21 giây mỗi lần. Hai ván
+thắng (18 quái trực tiếp hoặc sau 10 đòn boss, 205 → 600 → 198) đều
++100 EXP và +100 vàng mỗi người đúng một lần. Thua khi cả hai bị loại
++30/+30. hud645 phát lại BOSS-GOLEM/1: thanh máu và đặt lại giờ đạt,
+chưa chứng minh AI. Vị trí Golem vẫn lệch 11,675%/15,87% trực tiếp
+(BLOCKED) và 11,555%/25,66% sau boss (FAIL), 4.140 và 2.061 gói đều
+chuyển tiếp. Các số lần lượt là trung vị và đỉnh, không điều chỉnh ngưỡng.

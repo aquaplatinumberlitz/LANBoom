@@ -2194,7 +2194,7 @@ class Batch:
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
-            four = case.recipe in {"captain-duo", "pvp-four"}
+            four = case.recipe in {"captain-duo", "captain-transfer", "pvp-four"}
             if four:
                 self.client("B")
                 for key in ("C", "D"):
@@ -2209,7 +2209,8 @@ class Batch:
             if four:
                 from .four import play
 
-                play(self, before, captain=case.recipe == "captain-duo")
+                play(self, before, captain=case.recipe != "pvp-four",
+                     transfer=case.recipe == "captain-transfer")
             elif case.recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate"}:
                 from .pvp_draw import check_draw
 
