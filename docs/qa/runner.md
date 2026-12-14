@@ -371,6 +371,19 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   rõ hay đồng hồ đứng → BLOCKED. Replay `qa.golem.check_stage_actors`
   với thư mục ảnh sao chép và tên máy còn lại. Đối chứng lỗi: solo698 (B),
   ghost700 (A). Không dùng ngưỡng này cho nhân vật / trang bị khác.
+* `BOSS-LOSS-HOST` / `BOSS-LOSS-GUEST`: cùng đường chuyển màn trên,
+  nhưng chơi tiếp ở Golem. Người còn lại đặt boom tại ô xuất phát.
+  Kiểm HELP, báo mắc và chết, bảng thua, về phòng và sảnh như
+  GOLEM-HOST-QUIT. DB phải giữ **một** trận MonWarsBBR, all_dead,
+  người rời +0, người ở lại +30 EXP và vàng. Nếu thiếu bảng, giữ
+  unsettled.json. Xem cả chuỗi ảnh placed, không suy nhân vật chết từ HELP.
+* `BOSS-DEFEAT`: cả hai hạ boss rồi đặt boom ở hai đầu sân Golem.
+  So với `GOLEM-DEFEAT` vào thẳng. Bắt đầu đếm bẫy sau 205 → 600 → 198
+  trên cả hai máy. Hai lượt liên tiếp đủ bốn báo mắc nhưng không có
+  127/19 và không có bảng kết quả là FAIL. Khi cả hai chết phải thấy
+  hai HELP trên mỗi máy, hai bảng thua và đúng hai khoản +30.
+  Khi replay, trừ số `event` của dòng đầu `actions.jsonl` khỏi mốc thao tác:
+  mốc tính từ đầu phiên, còn `events.json` chỉ chứa sự kiện của ca đó.
 * `BOSS-HOST-QUIT` / `BOSS-GUEST-QUIT` (monster456) kiểm sát thương sau
   khi đồng đội rời MonWarsBBR. Người ở lại đánh một lần trước khi rời,
   rồi đánh hai lần nữa từ cùng ô. Đọc mũi tên trên đầu để hiệu chỉnh

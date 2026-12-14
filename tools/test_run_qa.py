@@ -44,6 +44,12 @@ class RunnerTests(unittest.TestCase):
         before = dict(players=[(2, 5, 7, 1), (3, 9, 6, 1)])
         after = dict(players=[(2, 5, 7, 1), (3, 39, 36, 1)])
         check_last_player(rows, 8, receipt, [2, 3], True, before, after)
+        staged = dict(receipt, matches=[(3, "MonWarsBBR", "complete", "all_dead")])
+        check_last_player(rows, 8, staged, [2, 3], True, before, after, "MonWarsBBR")
+        for invalid in (receipt, dict(staged, matches=[*staged["matches"], *receipt["matches"]]),
+                        dict(staged, ledger=[(3, 2, 30, 30), (3, 3, 30, 30)])):
+            with self.assertRaises(AssertionError):
+                check_last_player(rows, 8, invalid, [2, 3], True, before, after, "MonWarsBBR")
         for bad in (rows[:1] + rows[2:], rows[:2] + rows[3:], [*rows, rows[-1]]):
             with self.assertRaises(AssertionError):
                 check_last_player(bad, 8, receipt, [2, 3], True, before, after)

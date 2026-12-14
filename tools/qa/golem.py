@@ -175,7 +175,7 @@ def lost_lane(events, removed):
     )
 
 
-def check_last_player(rows, stream, receipt, ids, host_leaves, before, after):
+def check_last_player(rows, stream, receipt, ids, host_leaves, before, after, arena="MonGolem01"):
     # TLS logs 159 but not 158. Check the actual trap and death instead.
     sequence = []
     for row in rows:
@@ -189,7 +189,7 @@ def check_last_player(rows, stream, receipt, ids, host_leaves, before, after):
                 sequence.append((op, row["subtype"]))
     if sequence != [(118, None), (159, stream), (127, 17), (127, 19), (175, stream), (180, stream)]:
         raise AssertionError(f"expected placement, trap, death, loss and return: {sequence}")
-    if len(receipt["matches"]) != 1 or receipt["matches"][0][1:] != ("MonGolem01", "complete", "all_dead"):
+    if len(receipt["matches"]) != 1 or receipt["matches"][0][1:] != (arena, "complete", "all_dead"):
         raise AssertionError("wrong co-op loss")
     match = receipt["matches"][0][0]
     expected = []
@@ -355,7 +355,7 @@ def check_stage_actors(source, survivor):
             raise FileNotFoundError("uncertain player colors after stage change")
 
 
-def boss_exit(batch, host, guest, host_leaves, *, transition=False):
+def boss_exit(batch, host, guest, host_leaves, *, transition=False, play_on=False):
     import numpy as np
 
     def position():
@@ -427,7 +427,8 @@ def boss_exit(batch, host, guest, host_leaves, *, transition=False):
             time.sleep(1.25)
             last.snap(f"stage-follow{i}")
     events = batch.events()[cut:]
-    last.quit_match()
+    if not play_on:
+        last.quit_match()
     labels = [e["label"] for e in events if e["event"] == "native_tls_room_s2c"
               and e["stream_id"] == departure["stream_id"]]
     save(batch.dest / "boss-exit.json", labels)
@@ -441,6 +442,7 @@ def boss_exit(batch, host, guest, host_leaves, *, transition=False):
     check_exit_bars(batch.dest, last.name)
     if transition:
         check_stage_actors(batch.dest, last.name)
+    return last, departure
 
 
 def gauge(source, dest):

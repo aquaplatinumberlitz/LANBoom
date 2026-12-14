@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, STAGE_EXIT, WAVE_HITS
+from .cases import AI_OPENINGS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, STAGE_EXIT, STAGE_LOSS, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -1002,7 +1002,11 @@ class Batch:
         from .role_clock import help_outlines
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
-        if name == "MonGolem01":
+        if name == "MonWarsBBR":
+            self.boss_to_golem(host, guest)
+            time.sleep(5)
+            name = "MonGolem01"
+        elif name == "MonGolem01":
             self.golem_start(host, guest)
         else:
             self.coop_start(host, guest, name)
@@ -1279,10 +1283,6 @@ class Batch:
         self.coop_result(host, guest, start, high, before, "elimination", victory=True)
 
     def golem_exit(self, host, guest, before, host_leaves):
-        from .four import settlement
-        from .golem import check_last_player
-        from .role_clock import help_outlines, loss_rows
-
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         # Leave before the first roaming Golem reaches the spawn.
         self.golem_start(host, guest, settle=1)
@@ -1292,6 +1292,13 @@ class Batch:
         departure = self.event(start, "native_tls_room_s2c", 170)
         if departure.get("label") != "departure170-19":
             raise AssertionError("expected teammate departure")
+        self.last_golem_loss(last, departure, start, before, high, host_leaves)
+
+    def last_golem_loss(self, last, departure, start, before, high, host_leaves, *, via_boss=False):
+        from .four import settlement
+        from .golem import check_last_player
+        from .role_clock import help_outlines, loss_rows
+
         last.snap("survivor")
         if any(e.get("opcode") == 175 or e.get("subtype") == 19 for e in self.events()[start:]):
             raise FileNotFoundError("player eliminated before input")
@@ -1301,7 +1308,8 @@ class Batch:
         for i in range(5):
             time.sleep(.92)
             frame = last.frame()
-            outlines.append(help_outlines(frame, "MonGolem01")[int(host_leaves)])
+            # After changing stages, the sole remaining slot always spawns below.
+            outlines.append(help_outlines(frame, "MonGolem01")[int(host_leaves and not via_boss)])
             last.snap(f"placed{i}", frame)
         try:
             self.event(retry, "native_tls_room_s2c", 175, 18)
@@ -1321,7 +1329,8 @@ class Batch:
         save(self.dest / "settlement.json", receipt)
         last.leave()
         check_last_player(self.events()[retry:], departure["stream_id"], receipt,
-                          self.cfg["players"], host_leaves, before, self.snapshot())
+                          self.cfg["players"], host_leaves, before, self.snapshot(),
+                          "MonWarsBBR" if via_boss else "MonGolem01")
         if max(outlines) < 100 or not loss_rows(frame):
             raise FileNotFoundError("review remaining player's HELP and two loss labels")
 
@@ -2286,7 +2295,7 @@ class Batch:
                 )
             # Older fixtures predate the native Monster tab. Avoid booting
             # both clients for each case when its mandatory preview is absent.
-            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout", *EXIT_BOSS}
+            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout", "boss-defeat", *EXIT_BOSS}
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             a = self.client("A")
@@ -2382,6 +2391,13 @@ class Batch:
                 verdict = self.golem_views(a, b, start)
             elif case.recipe == "golem-hold":
                 verdict = self.golem_miss(a, hold=True)
+            elif case.recipe in STAGE_LOSS:
+                from .golem import boss_exit
+                high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+                left = case.recipe == "boss-host-loss"
+                start = self.mark("AB", "boss-stage-loss")
+                last, departure = boss_exit(self, a, b, left, transition=True, play_on=True)
+                self.last_golem_loss(last, departure, start, before, high, left, via_boss=True)
             elif case.recipe in EXIT_BOSS:
                 from .golem import boss_exit
                 boss_exit(self, a, b, case.recipe.startswith("boss-host-"), transition=case.recipe in STAGE_EXIT)
@@ -2540,7 +2556,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "battle-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "battle-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if not four and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

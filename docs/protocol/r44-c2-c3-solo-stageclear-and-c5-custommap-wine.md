@@ -859,3 +859,30 @@ loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
   DB 122 giây. Mỗi phiên mỗi ván có 196 → 175 → 180, hai nhãn HÒA và
   một khoản +50 EXP, +50 vàng. four708 trên owner685 bị ngắt khi mở
   máy D sau 48 giây; không dùng để chấm chuyển vai.
+
+### CP471 — Săn thủ lĩnh hai ván và mắc bóng sau khi hạ boss
+
+Wine 10 VI, KR 00967, các lô dưới có tiền tố qa1129-.
+
+* four721, S1 owner685, player372. Forest07: hai Account, hai Guest.
+  D chạm bóng của A. B và D thắng, KILL của D là 01 ở cả bốn máy.
+  Ván sau D tự mắc bóng và bị loại, đội thua dù B còn sống. Bốn bảng
+  ghi D 00/00. Hai bản ghi complete/elimination, tám khoản đúng
+  +100 EXP và vàng bên thắng, +30 bên thua. Xác nhận chuyển vai bằng
+  kết quả trận, không suy ra biểu tượng hoặc lựa chọn ngẫu nhiên.
+* S1 stale699, player403. actors715: khách rời, chủ qua Golem một mình.
+  Chiều chủ rời bị chặn do lệch ô 10 pixel; retry722 qua đúng ô.
+  Bốn ảnh mỗi chiều, không thấy người đã rời ở 01:56 → 01:52.
+* late720: tiếp tục chơi sau cùng đường chuyển màn 205 → 600 → 198,
+  22 quyền quái, nhắc rời đúng ô. Hai hướng đều có 118 → 159, báo
+  mắc 127/17 và HELP ở ảnh 051. Đến 053 nhân vật đứng lại dù không
+  còn đồng đội trên sân. Không có 127/19 hay 175, DB sau cửa sổ chờ
+  vẫn running, không bút toán. Không kết luận kẹt vô hạn từ 23 giây.
+* both724: giữ cùng hai phiên. Vào thẳng Golem, hai người tự đặt,
+  cả hai máy thấy hai HELP, hai báo chết 127/19, hai bảng thua,
+  all_dead, mỗi người một khoản +30 EXP và vàng. Ván sau cả hai
+  hạ boss. Tại Golem vẫn đứng hai đầu sân, đặt hai lần mỗi người:
+  mỗi máy nhận bốn 159, tổng năm 127/17, bốn life170-21, không có
+  127/19 hay 175 trước khi rời. Mốc tính sau stage-clock198 thứ hai.
+  Ba FAIL ở late720 và both724 cùng triệu chứng #82. Không ngoại suy
+  luật hồi sinh hay nguyên nhân chỉ từ log.
