@@ -8,9 +8,10 @@ mod setup;
 #[cfg(test)]
 mod stage_clear_tests;
 
+use monsters::{F3_MONHOST_MAX_PAYLOAD, f3_monhost_132, is_f3_probe_opcode, is_f3_pve_map};
+#[cfg(test)]
 use monsters::{
-    F3_MONHOST_MAX_PAYLOAD, f3_delegate_only_204, f3_monhost_132, f3_spawn_203_204_at,
-    f3_spawn_pos_and_boss_hp, f3_spawn_selector_and_key, is_f3_probe_opcode, is_f3_pve_map,
+    f3_delegate_only_204, f3_spawn_203_204_at, f3_spawn_pos_and_boss_hp, f3_spawn_selector_and_key,
     map_monsters,
 };
 
@@ -19,7 +20,7 @@ use crate::bombs;
 use crate::room_packets::{Template, normalize_legacy, packet};
 use crate::{
     f2_inround_bridge::SpecialMode,
-    f3_stage_progression::{StageClearBarrier, StageClearRun},
+    f3_stage_progression::StageClearRun,
     hidden_catch::{HiddenCatchRoomState, is_hidden_catch_opcode, is_hidden_catch_start_trigger},
     pickups,
     room::{KickVote, Member, Membership, Phase, PlayerId, Room, is_f2_inround_opcode},
@@ -2484,183 +2485,6 @@ impl Runtime {
         } else {
             Ok(self.reply(Template::Floor582, None))
         }
-    }
-
-    fn stage_map_choice(&self, code: u16) -> io::Result<&crate::map_profile::Choice> {
-        self.maps
-            .as_ref()
-            .and_then(|maps| maps.choices.iter().find(|choice| choice.code == code))
-            .ok_or_else(|| err("missing StageClear map choice"))
-    }
-
-    fn advance_stage_clear(&mut self, round: u64, now: Instant) -> io::Result<()> {
-        let mut next = self.model.clone();
-        let stage = next
-            .stage_clear
-            .as_mut()
-            .ok_or_else(|| err("missing current StageClear sequence"))?;
-        if stage.round != round || stage.pending.is_some() {
-            return Err(err("stale StageClear transition"));
-        }
-        let index = stage.index + 1;
-        let destination = next.stage_maps[index];
-        let map = self.stage_map_choice(destination.map_code)?;
-        let mode = self
-            .wire_room_mode()
-            .or_else(|| self.room_mode())
-            .ok_or_else(|| err("missing StageClear room mode"))?;
-        let mut peers: Vec<_> = next.members.values().collect();
-        peers.sort_by_key(|m| m.slot);
-        if peers.len() > map.spawn_count {
-            return Err(err("StageClear destination has insufficient spawns"));
-        }
-        let rows = peers
-            .iter()
-            .enumerate()
-            .map(|(spawn, m)| wire::f3_pve::StageClearRow {
-                slot: m.slot,
-                visibility: 0,
-                spawn: spawn as u8,
-                position: m.character.unwrap_or(0),
-                team: m.team,
-                option_a: 0,
-                option_b: 0,
-                words: [u32::MAX, 0, 0],
-            })
-            .collect::<Vec<_>>();
-        let token = crate::room::wire_key(round)?;
-        let batch = vec![
-            (
-                "stage600".into(),
-                packet(
-                    600,
-                    wire::f3_pve::stage_clear600(mode, token, destination.map_code, &rows)?,
-                ),
-            ),
-            (
-                "stage196".into(),
-                packet(
-                    196,
-                    wire::f3_pve::stage_clear196(token, destination.map_code)?,
-                ),
-            ),
-        ];
-        let effects = peers
-            .iter()
-            .map(|peer| {
-                let mut effect = Self::member_batch(peer.key, Some(round), 0, batch.clone());
-                effect.guard = Guard::StageClear {
-                    member: peer.key,
-                    round,
-                    index,
-                };
-                (peer.key.identity, effect)
-            })
-            .collect();
-        stage.index = index;
-        stage.pending = Some(StageClearBarrier::new(peers.iter().map(|m| m.key), now));
-        self.publish(next, effects)
-    }
-
-    fn finish_stage_clear(
-        &self,
-        next: &mut Room,
-        host_round: u64,
-        destination: crate::f3_stage_progression::StageClearMap,
-        effects: &mut Vec<(u32, Batch)>,
-    ) -> io::Result<()> {
-        let map = self.stage_map_choice(destination.map_code)?;
-        next.reset_for_next_stage(host_round, destination.boss_hp);
-        next.terrain = map.terrain.clone();
-        if let Some(terrain) = &mut next.terrain {
-            terrain.begin(host_round);
-            next.bombs.set_grid(terrain.grid_size());
-        }
-        next.pickups = self.begin_pickups(host_round, &map.floor)?;
-        let host_slot = next
-            .host
-            .and_then(|host| next.members.get(&host))
-            .ok_or_else(|| err("missing StageClear host"))?
-            .slot;
-        let floor = if next.waiting.no_items {
-            wire::empty_floor582()?
-        } else {
-            map.bodies[&Template::Floor582].clone()
-        };
-        let token = crate::room::wire_key(host_round)?;
-        let stage_pre = vec![
-            ("stage-floor582".into(), packet(582, floor)),
-            ("stage-go197".into(), self.reply(Template::Go197, None)),
-        ];
-        let stage_play = vec![
-            (
-                "stage-play196".into(),
-                packet(
-                    196,
-                    wire::f3_pve::stage_clear196(token, destination.map_code)?,
-                ),
-            ),
-            (
-                "stage-clock198".into(),
-                packet(
-                    198,
-                    wire::f3_pve::stage_clear198(0, crate::room::MONSTER_CLOCK_MS, 30_000, 0)?,
-                ),
-            ),
-        ];
-        let map_pair = map
-            .bodies
-            .get(&Template::Start121)
-            .and_then(|b| wire::start121_map(b).ok());
-        let map_ref = map_pair.as_ref().map(|(c, n)| (*c, n.as_slice()));
-        let mut stage_post = if let Some(packets) = map_monsters(next, map_ref, host_slot)? {
-            packets
-                .into_iter()
-                .map(|p| ("stage-monhost204".into(), p))
-                .collect()
-        } else if self.emit_f3_spawn_203_204()
-            && self.maps.as_ref().is_some_and(|m| m.choices.len() >= 32)
-            && destination.map_code != 774
-        {
-            let (selector, def_key) = f3_spawn_selector_and_key(map_ref);
-            let ((pos_x, pos_y), _) = f3_spawn_pos_and_boss_hp(map_ref);
-            let [spawn, delegation] = f3_spawn_203_204_at(selector, def_key, pos_x, pos_y)?;
-            vec![
-                ("stage-spawn203".into(), spawn),
-                ("stage-monhost204".into(), delegation),
-            ]
-        } else {
-            vec![(
-                "stage-monhost204".into(),
-                f3_delegate_only_204(destination.boss_object_id, host_slot)?,
-            )]
-        };
-        if self.emit_f3_monhost_132() {
-            stage_post.push(("stage-monhost132".into(), f3_monhost_132()?));
-        }
-        // KR rebuilds actors from the original roster on stage load even
-        // when the departing slot was omitted from the new spawn list.
-        for participant in next.participants.values().filter(|p| p.departed.is_some()) {
-            stage_post.push((
-                "stage-departure170-19".into(),
-                packet(170, wire::departure170(participant.member.slot)?),
-            ));
-        }
-        for peer in Self::transport_representatives(next.members.values()) {
-            effects.push((
-                peer.key.identity,
-                Self::member_batch(peer.key, Some(host_round), 0, stage_pre.clone()),
-            ));
-            effects.push((
-                peer.key.identity,
-                Self::member_batch(peer.key, Some(host_round), 1000, stage_play.clone()),
-            ));
-            effects.push((
-                peer.key.identity,
-                Self::member_batch(peer.key, Some(host_round), 2000, stage_post.clone()),
-            ));
-        }
-        Ok(())
     }
 
     fn random_waiting_map(&self, players: usize) -> io::Result<usize> {
