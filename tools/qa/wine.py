@@ -317,7 +317,16 @@ class Batch:
         wine = self.data / "wine/bin"
         self.stack.callback(subprocess.run, [wine / "wineserver", "-k"], env=env, timeout=8, check=False)
         proc = self.spawn([wine / "wine", game / "CA.exe", "multiserveridx:0"], cwd=game, env=env)
-        who = Client(self, key, display, proc, process_name="reopened game" if reopen else "game")
+        try:
+            who = Client(self, key, display, proc, process_name="reopened game" if reopen else "game")
+        except TimeoutError:
+            # The new seat is not in self.clients yet. Keep its private
+            # display too (e.g. a Wine dialog before the login window).
+            try:
+                ImageGrab.grab(xdisplay=display).save(self.dest / f"{key}-startup.png")
+            except (OSError, RuntimeError):
+                pass
+            raise
         who.trace = folder / "prelogin.log"
         who.companion = companion
         self.clients[key] = who
@@ -1246,12 +1255,12 @@ class Batch:
             host.screen("preview_MonGolem01")
         check_golem_room(self.events()[start:], preview=preview)
 
-    def golem_start(self, host, guest):
+    def golem_start(self, host, guest, *, settle=3):
         self.golem_room(host)
         guest.join()
         guest.ready(host, coop=True)
         start = self.mark(host.name, "golem-pair")
-        host.start_match(guest, direct_clock=True)
+        host.start_match(guest, direct_clock=True, settle=settle)
         return start
 
     def golem_win(self, host, guest, before, *, via_boss):
@@ -1264,6 +1273,53 @@ class Batch:
             self.golem_start(host, guest)
         start = clear_arena(self, host, guest, via_boss)
         self.coop_result(host, guest, start, high, before, "elimination", victory=True)
+
+    def golem_exit(self, host, guest, before, host_leaves):
+        from .four import settlement
+        from .golem import check_last_player
+        from .role_clock import help_outlines, loss_rows
+
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        # Leave before the first roaming Golem reaches the spawn.
+        self.golem_start(host, guest, settle=1)
+        quitter, last = (host, guest) if host_leaves else (guest, host)
+        start = self.mark(quitter.name, "monster-exit")
+        quitter.quit_match()
+        departure = self.event(start, "native_tls_room_s2c", 170)
+        if departure.get("label") != "departure170-19":
+            raise AssertionError("expected teammate departure")
+        last.snap("survivor")
+        if any(e.get("opcode") == 175 or e.get("subtype") == 19 for e in self.events()[start:]):
+            raise FileNotFoundError("player eliminated before input")
+        retry = self.mark(last.name, "last-player")
+        last.hold("space", .16)
+        outlines = []
+        for i in range(5):
+            time.sleep(.92)
+            frame = last.frame()
+            outlines.append(help_outlines(frame, "MonGolem01")[int(host_leaves)])
+            last.snap(f"placed{i}", frame)
+        try:
+            self.event(retry, "native_tls_room_s2c", 175, 18)
+        except TimeoutError as exc:
+            save(self.dest / "unsettled.json", settlement(self, high))
+            if not any(e.get("opcode") == 118 for e in self.events()[retry:]):
+                raise FileNotFoundError("no placement requested before timeout") from exc
+            raise AssertionError("last player never reached the loss panel after placement") from exc
+        time.sleep(2)
+        frame = last.frame()
+        last.snap("result", frame)
+        last.state = advance(last.state, "result")
+        self.event(retry, "native_tls_room_return_refreshed", seconds=20)
+        last.screen("room")
+        last.state = advance(last.state, "return_room")
+        receipt = settlement(self, high)
+        save(self.dest / "settlement.json", receipt)
+        last.leave()
+        check_last_player(self.events()[retry:], departure["stream_id"], receipt,
+                          self.cfg["players"], host_leaves, before, self.snapshot())
+        if max(outlines) < 100 or not loss_rows(frame):
+            raise FileNotFoundError("review remaining player's HELP and two loss labels")
 
     def golem_lane(self, host, guest):
         from .golem import check_lane, lane_area
@@ -2320,6 +2376,8 @@ class Batch:
                 verdict = self.golem_views(a, b, start)
             elif case.recipe == "golem-hold":
                 verdict = self.golem_miss(a, hold=True)
+            elif case.recipe in {"golem-host-quit", "golem-guest-quit"}:
+                self.golem_exit(a, b, before, case.recipe == "golem-host-quit")
             elif case.recipe in DEFEAT_MAPS:
                 self.coop_defeat(a, b, before, DEFEAT_MAPS[case.recipe])
             elif case.recipe in {"boss-timeout", "snow-timeout"}:

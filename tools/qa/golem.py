@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations, pairwise
 from statistics import median
 
-from .model import placements
+from .model import check_rewards, placements
 from .report import save
 
 
@@ -173,6 +173,38 @@ def lost_lane(events, removed):
                 and e.get("label") == "life170-19" for e in events)
         and all(any(ids - removed for ids, _ in targets) for _, _, targets in ROUTES)
     )
+
+
+def check_last_player(rows, stream, receipt, ids, host_leaves, before, after):
+    # TLS logs 159 but not 158. Check the actual trap and death instead.
+    sequence = []
+    for row in rows:
+        op = row.get("opcode")
+        if row["event"] == "native_tls_room_s2c" and op in (159, 160, 175, 180):
+            sequence.append((op, row["stream_id"]))
+        elif row["event"] == "native_tls_room_request":
+            if op == 118:
+                sequence.append((op, None))
+            elif op == 127 and row.get("subtype") in (17, 19):
+                sequence.append((op, row["subtype"]))
+    if sequence != [(118, None), (159, stream), (127, 17), (127, 19), (175, stream), (180, stream)]:
+        raise AssertionError(f"expected placement, trap, death, loss and return: {sequence}")
+    if len(receipt["matches"]) != 1 or receipt["matches"][0][1:] != ("MonGolem01", "complete", "all_dead"):
+        raise AssertionError("wrong co-op loss")
+    match = receipt["matches"][0][0]
+    expected = []
+    left = 0 if host_leaves else 1
+    for i, pid in enumerate(ids):
+        amount = 0 if i == left else 30
+        expected.append((match, pid, amount, amount))
+    if receipt["players"] != [(i, 0, pid, "loss", "left" if i == left else "present")
+                              for i, pid in enumerate(ids)]:
+        raise AssertionError("wrong co-op participation or result")
+    if sorted(receipt["ledger"]) != sorted(expected):
+        raise AssertionError("wrong co-op exit rewards")
+    wallets = [{p: (x, g) for p, x, g, _ in snap["players"] if p in ids}
+               for snap in (before, after)]
+    check_rewards(*wallets, receipt["ledger"], ids)
 
 
 def clear_arena(batch, host, guest, via_boss):

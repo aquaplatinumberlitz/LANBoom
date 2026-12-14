@@ -363,6 +363,13 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   PNG sau cửa sổ đo. `panel-times.json` ghi thời gian tính từ lúc bắt đầu
   chụp. Thiếu bảng khi trễ hơn lịch trên một giây là BLOCKED, cần đọc
   lại ảnh. Vẫn kiểm chuỗi trả kết quả, DB, sổ và số dư trước khi chấm hình.
+* `GOLEM-HOST-QUIT` / `GOLEM-GUEST-QUIT` (monster456): sau khi có HUD
+  cả hai máy, cho một người rời sớm. Chờ departure170-19 và sảnh rồi
+  người còn lại đặt một boom. Đòi 118 → 159 → 127/17 → 127/19 → 175
+  → 180 đúng thứ tự, phản hồi về đúng máy, có HELP ở vị trí tương ứng,
+  hai hàng THUA, về phòng rồi về sảnh. Bộ ghi TLS không lấy 158.
+  DB phải là một trận all_dead, cả hai thua; người rời nhận 0, người
+  còn lại nhận 30 EXP và 30 vàng. Quái hạ trước khi thử: BLOCKED.
 * SNOW-TIMEOUT đợi hết giờ. SNOW/PEN/SEAL/TURTLE/GOLEM-DEFEAT
   dùng hai máy cấp 1 (`qa1129-win106.json`). Đứng tách nhau trên hai
   ô riêng, đặt tại chỗ tối đa hai lượt. Chụp hai máy trước và sau nổ,

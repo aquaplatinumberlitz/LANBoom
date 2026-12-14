@@ -27,6 +27,31 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_last_coop_player_needs_real_trap_and_correct_recipient(self):
+        from qa.golem import check_last_player
+
+        rows = [
+            dict(event="native_tls_room_request", opcode=118),
+            dict(event="native_tls_room_s2c", opcode=159, stream_id=8),
+            dict(event="native_tls_room_request", opcode=127, subtype=17),
+            dict(event="native_tls_room_request", opcode=127, subtype=19),
+            dict(event="native_tls_room_s2c", opcode=175, stream_id=8),
+            dict(event="native_tls_room_s2c", opcode=180, stream_id=8),
+        ]
+        receipt = dict(matches=[(3, "MonGolem01", "complete", "all_dead")],
+                       players=[(0, 0, 2, "loss", "left"), (1, 0, 3, "loss", "present")],
+                       ledger=[(3, 2, 0, 0), (3, 3, 30, 30)])
+        before = dict(players=[(2, 5, 7, 1), (3, 9, 6, 1)])
+        after = dict(players=[(2, 5, 7, 1), (3, 39, 36, 1)])
+        check_last_player(rows, 8, receipt, [2, 3], True, before, after)
+        for bad in (rows[:1] + rows[2:], rows[:2] + rows[3:], [*rows, rows[-1]]):
+            with self.assertRaises(AssertionError):
+                check_last_player(bad, 8, receipt, [2, 3], True, before, after)
+        with self.assertRaises(AssertionError):
+            check_last_player(rows, 4, receipt, [2, 3], True, before, after)
+        with self.assertRaises(AssertionError):
+            check_last_player(rows, 8, receipt, [2, 3], True, before, before)
+
     def test_wave_hit_after_both_confirmed_deaths_is_not_a_removal(self):
         from qa.model import wave_hits
 

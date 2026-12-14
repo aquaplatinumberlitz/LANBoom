@@ -557,7 +557,7 @@ class Client:
 
         wait(signal, self.until(seconds), "round start")
 
-    def start_match(self, guest=None, *, direct_clock=False):
+    def start_match(self, guest=None, *, direct_clock=False, settle=3):
         self.screen("room")
         action = "start" if guest else "solo_start"
         start = self.batch.mark(self.name, action)
@@ -569,7 +569,7 @@ class Client:
             guest.screen("match")
             guest.state = advance(guest.state, "play")
         self.state = advance(self.state, action)
-        time.sleep(3)
+        time.sleep(settle)
 
     def carrier(self, name):
         frame = self.frame()

@@ -755,3 +755,41 @@ loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
   khớp từng hàng, phát hiện 6/6 lần đảo kết quả. Đối chứng riêng
   fours632, rescue656, exit664: 124 hàng khớp, 8/8 lần đảo bị bắt.
   Đây là đọc lại ảnh sau khi chạy; từ CP466 runner kiểm ngay mỗi ván.
+
+### CP467 — Người cuối cùng sau khi đồng đội rời MonGolem01
+
+* VI, Wine 10, monster456, player403. S1 caps668: lone675, cả hai chiều
+  có departure170-19 rồi 118 nhưng không có 159. Client vẽ boom tại chỗ,
+  trận vẫn running, sổ trống. Điều kiện số người nhận khi đặt boom đã
+  loại luôn người cuối cùng trong Hợp sức. #1248 cho phép một người
+  nhận trong trường hợp này; sổ trận vẫn dựa trên danh sách lúc Start.
+* S1 bomb677 (854afed7), cùng client. coop678 đạt GOLEM-DEFEAT và
+  GOLEM-MISS; ca chủ rời bị quái hạ trước thao tác, ca khách rời không
+  thấy cửa sổ thứ hai sau 48 giây. retry680 cho rời sớm hơn. Hai FAIL
+  của bộ chấm vì đòi gói 158 ngoài danh sách log TLS. Phát lại thấy
+  118 → 159 → 127/17 → 127/19 → 175 → 180 ở cả hai chiều, HELP ở
+  ô còn người (489 và 604 điểm viền), hai nhãn THUA. Sổ 0 và 30,
+  nhưng dừng trước kiểm ví nên phải chạy lại.
+* Dò riêng respawn672, S1 caps668, player372, four606: sau khi D
+  thường bị loại ở Săn thủ lĩnh và A ở PvP, thử di chuyển và đặt boom.
+  Trong 22,48 và 22,43 giây không thấy tái xuất, 118, 159 hoặc 175.
+  Không suy luật hồi sinh KR từ quan sát này.
+* S1 bomb677, player372, four606: four682 đạt PVP-QUIT, CAPTAIN-QUIT,
+  CAPTAIN-TRANSFER, PVP-CONTACT và PVP-RESCUE trong một phiên. Sáu ván
+  Forest07, 24 bút toán. B rời: PvP chỉ chốt khi C bị loại, Captain
+  chốt ngay. D hạ A, KILL 01, sang ván sau mất D thì thua dù B sống;
+  KILL/SAVE về 00/00. PvP: B và D lên cấp 2 khi thắng, đo sau hiệu ứng.
+  Ván cuối D cứu A, hiện 00/01 trên cả bốn máy. Không chấm cờ từ kết quả.
+* Cùng S1, player403: verify683 thắng Golem trực tiếp và sau boss.
+  Hai máy thấy thanh máu giảm cùng độ dài (69/61/53/45/37/28/20/12/4
+  pixel màu ở hàng y=144, x=281..362). Đòn thứ mười rồi 205, 600,
+  198. Cả hai đường đều hạ đủ 18 mục tiêu Golem, mỗi người +100 EXP
+  và +100 vàng đúng một lần mỗi trận. Không suy đồng bộ di chuyển.
+  Cùng phiên verify683, trận 5 chủ rời và trận 6 khách rời: cùng đạt
+  chuỗi đặt → bẫy → chết → kết quả → về phòng, HELP và THUA, cả hai
+  ghi all_dead, ví và sổ khớp. Người rời nhận 0, người ở lại +30 EXP
+  và +30 vàng. Không chuyển thành ván solo hoặc thắng do bỏ cuộc.
+* boss681 dò riêng: A rời thì B có 2 lần 118 và 159 từ vị trí xuất phát
+  hàng dưới nhưng không có 129 hoặc 176, thanh máu vẫn 78 pixel. B rời
+  thì A ở hàng trên nhận đủ hai lần giảm, 78 → 69 → 61. Đây mới là
+  nghi vấn vì vị trí khác nhau; cần cùng người đánh trước/sau khi A rời.
