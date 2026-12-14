@@ -59,8 +59,12 @@ RC2-SOLO|P0|C|create ready play result return_room leave|Solo loss after self-tr
 RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart|login-exit
 ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
-PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead and one payment each; panel text separate|pvp-draw
-PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 both survive until zero: two draws, timeout and one payment each; panel text separate|pvp-stalemate
+PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead, one payment each and four HÒA labels|pvp-draw
+PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 180s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
+CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 180s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
+CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|
+CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: regular member elimination does not finish the match; captain loss ends it on four seats|captain-duo
+PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk

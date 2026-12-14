@@ -183,9 +183,11 @@ class Report:
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 continue
-            if recipe in {"pvp-draw", "pvp-stalemate"}:
+            if recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate", "captain-duo", "pvp-four"}:
                 entry = table["multiplayer"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
+                if row["status"] == "PASS" and recipe in {"pvp-draw", "pvp-stalemate", "captain-stalemate"}:
+                    entry["display"] = "PASS"
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 if "Forest07" in table["maps"]:

@@ -117,6 +117,22 @@ def audit(events, opcodes=(), stream=None):
             raise AssertionError(f"ignored request {event['opcode']}")
 
 
+def audit_host_drop(events, start, end, host):
+    """Only the deliberately stopped game may close during this window."""
+    if host is None or not 0 <= start < end <= len(events):
+        raise AssertionError("missing host-drop window")
+    expected = [
+        i for i in range(start, end)
+        if events[i].get("event") == "native_tls_owned_stream_ended"
+        and events[i].get("stream_id") == host
+        and events[i].get("guard") == "native_stream_eof"
+        and events[i].get("opcode") is None
+    ]
+    if len(expected) != 1:
+        raise AssertionError("expected one deliberate host EOF")
+    audit(row for i, row in enumerate(events) if i != expected[0])
+
+
 def placements(events):
     audit(events)
     requests = sum(e.get("opcode") == 118 and e["event"] == "native_tls_room_request" for e in events)
