@@ -207,9 +207,10 @@ def check_last_player(rows, stream, receipt, ids, host_leaves, before, after, ar
     check_rewards(*wallets, receipt["ledger"], ids)
 
 
-def clear_arena(batch, host, guest, via_boss):
+def clear_arena(batch, host, guest):
     # 129 reports stage zero even after 600/198. Scope IDs to the new arena.
-    time.sleep(5 if via_boss else 2)
+    # The lower patrol can reach A before the first plant if we wait 5s.
+    time.sleep(2)
     start = batch.mark(host.name, "golem-clear")
     with ThreadPoolExecutor(2) as pool:
         for i in range(12):
@@ -355,6 +356,16 @@ def check_stage_actors(source, survivor):
             raise FileNotFoundError("uncertain player colors after stage change")
 
 
+def check_boss_active(events, stream, shot):
+    from .role_clock import seconds
+
+    if any(e.get("opcode") == 175 and e.get("event") == "native_tls_room_s2c"
+           and e.get("stream_id") == stream for e in events):
+        if seconds(shot) == 0:
+            raise FileNotFoundError("boss timer expired before stage change")
+        raise AssertionError("unexpected result before clearing boss")
+
+
 def boss_exit(batch, host, guest, host_leaves, *, transition=False, play_on=False):
     import numpy as np
 
@@ -410,8 +421,10 @@ def boss_exit(batch, host, guest, host_leaves, *, transition=False, play_on=Fals
         last.hold("Left", 1.15)
         batch.event(start, "native_tls_room_s2c", 159, 5)
         time.sleep(3.9)
-        last.snap(f"boss-{n}")
+        shot = last.snap(f"boss-{n}")
         if n + 1 < strikes:
+            # Result text can look like an arrow. Do not move on the score panel.
+            check_boss_active(batch.events()[start:], departure["stream_id"], shot)
             if transition:
                 batch.event(start, "native_tls_room_s2c", 176, 3)
             last.hold("Right", 1.16 if host_leaves else .96)

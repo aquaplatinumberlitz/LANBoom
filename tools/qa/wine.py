@@ -19,7 +19,7 @@ import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
-from .cases import AI_OPENINGS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, STAGE_EXIT, STAGE_LOSS, WAVE_HITS
+from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, STAGE_EXIT, STAGE_LOSS, WAVE_HITS
 from .catalog import digest
 from .model import (
     advance,
@@ -594,10 +594,10 @@ class Batch:
         if after != (before[0] + 30, before[1] + 30):
             raise AssertionError("wrong host reward")
 
-    def migration(self, guest, host, *, forfeit, drop=False):
+    def migration(self, guest, host, *, forfeit, drop=False, captain=False):
         if "host1" not in self.refs:
             raise FileNotFoundError("need two-seat room fixture")
-        start = host.create()
+        start = host.create(captain=captain)
         if self.event(start, "native_tls_room_map_selected")["map_name"] != "Forest07":
             raise AssertionError("unexpected map")
         host.team()
@@ -608,7 +608,8 @@ class Batch:
             joined = self.event(start, "native_tls_room_selected", 82)
             if joined["room_session"] != room["room_session"] or joined["stream_id"] == room["stream_id"]:
                 raise AssertionError("expected distinct streams in the same room")
-            cutoff = self.forfeit(host, guest, guest_leaves=False, surviving_stream=joined["stream_id"])
+            cutoff = self.forfeit(host, guest, guest_leaves=False, surviving_stream=joined["stream_id"],
+                                  captain=captain)
         elif forfeit:
             session = self.forfeit(host, guest, guest_leaves=True)
             guest.join()
@@ -663,7 +664,7 @@ class Batch:
         host.proc.wait(timeout=5)
         host.state = advance(host.state, transition)
 
-    def forfeit(self, host, guest, *, guest_leaves, surviving_stream=None):
+    def forfeit(self, host, guest, *, guest_leaves, surviving_stream=None, captain=False):
         disconnect = surviving_stream is not None
         ids = self.cfg["players"]
         survivor, quitter = (host, guest) if guest_leaves else (guest, host)
@@ -676,7 +677,17 @@ class Batch:
         if xp not in self.refs:
             raise FileNotFoundError(f"missing forfeit reference: {xp}")
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        armed = len(self.events())
         host.start_match(guest)
+        if captain:
+            for who in (host, guest):
+                who.screen("captain_hud", 2)
+            seeds = {}
+            for row in self.events()[armed:]:
+                if row.get("label") in ("captain204-init", "captain205-init"):
+                    seeds.setdefault(row["stream_id"], []).append(row["opcode"])
+            if len(seeds) != 2 or any(seq != [204, 205] * 2 for seq in seeds.values()):
+                raise AssertionError("missing Captain setup on either client")
         if not disconnect:
             start = self.mark(quitter.name, "forfeit")
             quitter.quit_match()
@@ -1279,7 +1290,7 @@ class Batch:
             self.boss_to_golem(host, guest)
         else:
             self.golem_start(host, guest)
-        start = clear_arena(self, host, guest, via_boss)
+        start = clear_arena(self, host, guest)
         self.coop_result(host, guest, start, high, before, "elimination", victory=True)
 
     def golem_exit(self, host, guest, before, host_leaves):
@@ -2304,7 +2315,7 @@ class Batch:
                 self.client("B")
                 for key in ("C", "D"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", "battle-drop", "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2329,9 +2340,10 @@ class Batch:
                 verdict = check_peer_gear(self, a, b, before)
             elif case.recipe == "bot-replace":
                 self.bot_replacement(a)
-            elif case.recipe in {"host", "forfeit", "host-drop", "battle-drop"}:
-                drop_window = self.migration(a, b, forfeit=case.recipe in {"forfeit", "battle-drop"},
-                                             drop=case.recipe in {"host-drop", "battle-drop"})
+            elif case.recipe in {"host", "forfeit", "host-drop", *BATTLE_DROPS}:
+                drop_window = self.migration(a, b, forfeit=case.recipe in {"forfeit", *BATTLE_DROPS},
+                                             drop=case.recipe in {"host-drop", *BATTLE_DROPS},
+                                             captain=case.recipe == "captain-drop")
             elif case.recipe in ("practice", "solo"):
                 a.practice(case.recipe == "solo")
             elif case.recipe in {"room-medals", "level-plus", "level-expired"}:
@@ -2556,13 +2568,13 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", "battle-drop", "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if not four and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe in {"host-drop", "battle-drop"}:
+            if case.recipe in {"host-drop", *BATTLE_DROPS}:
                 cut, end, host = drop_window
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:

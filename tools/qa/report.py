@@ -4,7 +4,7 @@ import fcntl
 import json
 import time
 
-from .cases import AI_OPENINGS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, PVP_MAPS, STAGE_EXIT, WAVE_HITS, registry
+from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, PVP_MAPS, STAGE_EXIT, WAVE_HITS, registry
 
 
 def write(path, text):
@@ -216,7 +216,7 @@ class Report:
                 entry.update(display=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
-            if recipe in {"ready-early", "host-drop", "battle-drop", "repeat", "map-first", "map-early", "monster-first"}:
+            if recipe in {"ready-early", "host-drop", *BATTLE_DROPS, "repeat", "map-first", "map-early", "monster-first"}:
                 entry = cell()
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:

@@ -371,6 +371,9 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   rõ hay đồng hồ đứng → BLOCKED. Replay `qa.golem.check_stage_actors`
   với thư mục ảnh sao chép và tên máy còn lại. Đối chứng lỗi: solo698 (B),
   ghost700 (A). Không dùng ngưỡng này cho nhân vật / trang bị khác.
+  Khi đánh boss, nếu đã nhận 175 trước đòn cuối, dừng di chuyển.
+  Có ảnh đồng hồ 00:00 → BLOCKED vì hết giờ. Có kết quả sớm với
+  đồng hồ khác 0 → FAIL, đọc lại màn hình và sự kiện cùng cửa sổ.
 * `BOSS-LOSS-HOST` / `BOSS-LOSS-GUEST`: cùng đường chuyển màn trên,
   nhưng chơi tiếp ở Golem. Người còn lại đặt boom tại ô xuất phát.
   Kiểm HELP, báo mắc và chết, bảng thua, về phòng và sảnh như
@@ -586,6 +589,10 @@ Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quy
   202 trước kết quả, phải ghi disconnected thay vì left và nhận 0.
   Máy còn lại gửi 202 sau 175 cả khi chủ rớt. Kiểm B vào lại đúng
   phòng với luồng mới, chưa Ready. Không chấm nối lại trận đang chơi.
+- `CAPTAIN-HOST-DROP`: cùng đường ngắt chủ giữa trận trên Forest07,
+  1v1 Săn thủ lĩnh. Trước khi ngắt phải có HUD đúng chế độ ở cả hai
+  máy và hai cặp khởi tạo 204/205 trên mỗi luồng. Sau trận kiểm lại
+  quyền chủ và vào lại phòng như `PVP-HOST-DROP`. Không suy ra 2v2.
 - READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
   phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
   kiểm riêng luồng trận. Với Start, kiểm 104. Trước mỗi lần bấm lặp, kiểm vị trí

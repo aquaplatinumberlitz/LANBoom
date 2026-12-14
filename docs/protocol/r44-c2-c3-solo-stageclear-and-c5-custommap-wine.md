@@ -886,3 +886,61 @@ Wine 10 VI, KR 00967, các lô dưới có tiền tố qa1129-.
   127/19 hay 175 trước khi rời. Mốc tính sau stage-clock198 thứ hai.
   Ba FAIL ở late720 và both724 cùng triệu chứng #82. Không ngoại suy
   luật hồi sinh hay nguyên nhân chỉ từ log.
+
+### CP472 — Thử sửa mắc bóng sau boss và đo lệch chuyển động
+
+* Wine 10 VI, 00967. S1 clock726, player403, play727: giữ 600/196
+  khi tải màn, sau 147 chỉ gửi 582 rồi 198 thay vì khôi phục 197/196
+  lần nữa trước 198. Tách biệt với gói giới hạn ở Golem. Hai máy
+  đặt tách biệt: mỗi máy thấy hai HELP, hai báo chết, 175 → 180,
+  complete/all_dead, mỗi người +30 EXP và vàng. B rời từ boss, A hạ
+  boss rồi thua trên Golem: một MonWarsBBR, A +30, B +0.
+* A rời: bị chặn trước khi đổi màn. Khoảng từ Start tới thao tác
+  điều khiển đầu là 66 giây; ảnh 094 ở 00:00 đã hiện bảng kết quả,
+  không còn là mũi tên trên sân. Replay kiểm 175 và ảnh: sáu mốc
+  trước vẫn chơi, mốc cuối hết giờ. Ca thắng bị chặn riêng: khi
+  cả hai phía còn quái, một người bị loại trước 159 đầu ở Golem.
+* lag733, cùng cặp gói. Sáu cặp ảnh đúng thời điểm: vào thẳng đạt
+  (trung vị 7,035%, đỉnh 10,89%); sau boss BLOCKED (10,63%, đỉnh
+  17,56%). Relay báo nhận 5.336 / 3.522, không thấy rejected hoặc
+  expired. Sau cửa sổ chấm, ghi thêm 40 cặp mặt nạ quái, so 28 mốc
+  giữa với phía kia sớm/muộn 0–6 mẫu. Dùng thời gian đo, không dùng
+  chu kỳ yêu cầu. Độ lệch cùng lúc 12,71% / 11,45%; đối chiếu với khách
+  muộn một mẫu (+139 / +133 ms) còn 6,22% / 4,72%. Khoảng đọc X11 lớn
+  nhất 7,44 / 7,12 ms. Cả hai nửa cùng hướng. Chỉ là dấu hiệu lệch thời
+  gian, không chuyển thành PASS hoặc suy ra độ trễ mạng.
+* S1 combo732, mã Rust trùng b4d6522b. Player372, cut735. Forest07:
+  ROOM-QUIT hai ván liên tiếp cùng phiên phòng 1, khách rồi chủ rời
+  tự nguyện, mỗi ván chỉ người còn lại +100 EXP và vàng. Sau Ready,
+  đóng client chủ B ở phòng 2: A giữ kết nối 4, B mở lại từ 8 sang
+  12. Ngắt B giữa trận phòng 3: một kết quả forfeit, B disconnected
+  +0, A từ 300 lên 400 EXP (cấp 2), +100 vàng. B vào lại phòng 3
+  từ 12 sang 16, thấy A là chủ và Ready lại. Cả hai về sảnh.
+  Không kiểm nối lại ván đang chơi hoặc đường Internet.
+* Cùng S1 combo732, player403, test736. #82: chỉ bỏ lần khôi phục
+  thừa ở đích 501. Bắt đầu thao tác Golem sau boss ở giây thứ hai.
+  Trận 3: mười đòn boss, cả hai thấy PERFECT sau 18 Golem, mỗi người
+  +100 EXP và vàng. Trận 4: hai HELP trên cả hai máy, hai người bị
+  loại, cùng +30. Trận 5 chủ rời, trận 6 khách rời: như ảnh
+  qa-boom-1101/golem-82.png so với late720, nhân vật còn lại mắc bóng
+  khi không có người cứu, mỗi trận một complete/all_dead trên MonWarsBBR.
+  Người còn lại +30, người rời +0. Bốn trận liền cùng hai client, đủ
+  tám khoản, ba cặp snapshot giữa các trận trùng nhau, cuối cùng cả hai
+  360 EXP. Chưa suy ra các đích khác.
+* Cùng gói test736, reverse739. A chủ: GOLEM-SYNC đạt 7,87%/18,33%;
+  đổi B làm chủ trong cùng phiên: lượt chẩn đoán REVERSE-SYNC BLOCKED
+  5,60%/21,25%. Ảnh 061–062 đều 01:45 nhưng quái ở các cột lệch vị
+  trí. Trung vị và đỉnh tính trên sáu cặp, không dịch ảnh. Relay
+  5.224/5.224 và 5.427/5.427, không từ chối hoặc hết hạn tại bơm.
+  Sau sáu cặp, lấy thêm 80 cặp mỗi chiều, cùng phép đo lag733 trên
+  68 mốc giữa, luôn sắp theo chủ rồi khách. Đọc X11 tối đa 6,94 và
+  7,33 ms. So với khách muộn 104 ms thay vì cùng lúc: 3,16 → 1,61%
+  và 12,45 → 3,70%. Cả hai nửa mỗi lượt cùng hướng. Khách trễ ở
+  cả hai chiều; không kết luận do relay hoặc chấm lại theo ảnh muộn.
+* Player372, cap740: Forest07 1v1 Săn thủ lĩnh, rồi thường. Kiểm HUD
+  và hai cặp 204/205 mỗi máy trước khi ngắt B ở Săn thủ lĩnh. Cả
+  hai trận A thắng, ảnh 022 và 057 có PERFECT, B thua, một forfeit
+  mỗi trận, A +100 EXP và vàng, B disconnected +0. A giữ kết nối 4.
+  B vào lại đúng phòng 1 (8 → 12), rồi đúng phòng 2 (12 → 16),
+  chưa Ready, có thể Ready lại và về sảnh. Đối chứng PVP-HOST-DROP
+  trùng ID với cut735, chỉ tính một lần.

@@ -35,6 +35,8 @@ PVP_MAPS = {recipe: "Forest12" if recipe.endswith("-forest12") else "Forest07"
 
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
 
+BATTLE_DROPS = {"battle-drop", "captain-drop"}
+
 STAGE_LOSS = {"boss-host-loss", "boss-guest-loss"}
 STAGE_EXIT = {"boss-host-stage", "boss-guest-stage", *STAGE_LOSS}
 EXIT_BOSS = {"boss-host-quit", "boss-guest-quit", *STAGE_EXIT}
@@ -104,6 +106,7 @@ MAP-FIRST|P1|C|create map map map map map map leave|Open AI picker once on entry
 MAP-EARLY|P1|C|create map map map map map map leave|Open AI picker before setup; verify four map previews and two rejected choices|map-early
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
 ROOM-HOST-DROP|P0|C|create team drop_host login join ready leave_ready|Close host game after guest Ready; same S1, new login, same room and new host|host-drop
+CAPTAIN-HOST-DROP|P0|C|create team start drop_battle login join ready leave_ready|Forest07 Captain 1v1: host disconnects, guest wins once, host logs in and rejoins without Ready or reward|captain-drop
 PVP-HOST-DROP|P0|C|create team start drop_battle login join ready leave_ready|Host disconnect during PvP: guest wins once, host rejoins the same room without Ready or reward|battle-drop
 ROOM-HOST|P0|C|create leave join leave|Host migration and rejoin without stale Ready|host
 HEARTBEAT-10|P0|A|login shop leave_shop logout login shop leave_shop logout|Suspend launcher, identify heartbeat expiry and relaunch on the same server|beat-loss
