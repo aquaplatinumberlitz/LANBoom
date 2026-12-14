@@ -158,7 +158,7 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
         save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
         after = batch.snapshot()
         check_round(batch.events()[start:], receipt, before, after, captain, stage, map_name, colors=colors)
-        check_labels(batch.dest, receipt["players"], "ABCD", stages.index(stage))
+        check_labels(batch.dest, receipt, "ABCD", stages.index(stage))
         if stage == 1:
             initial = [p[:3] for p in receipt["players"]]
         elif stage == 2 and initial != [p[:3] for p in receipt["players"]]:
@@ -254,7 +254,7 @@ def three_teams(batch, before, *, captain):
     for who in (f, e, d, c, a, b):
         who.leave()
     check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain, bool(probes))
-    check_labels(batch.dest, receipt["players"], "ABCDEF", 0)
+    check_labels(batch.dest, receipt, "ABCDEF", 0)
     if captain:
         # The client lets D plant even after A has died. A valid receipt
         # cannot tell us whether that action was legal in the original mode.
@@ -347,12 +347,15 @@ def check_map_panels(folder):
         raise AssertionError(f"wrong map on entry: {', '.join(stale)}")
 
 
-def check_labels(folder, players, viewers, index):
-    """Compare the four ordered VI labels with the independently checked receipt."""
+def check_labels(folder, receipt, viewers, index):
+    """Compare ordered VI rows and each viewer's total with the checked receipt."""
     from PIL import Image
     from .role_clock import result_label
 
+    players = receipt["players"]
     expected = [row[3] for row in players]
+    gold = {pid: str(value) for _, pid, _, value in receipt["ledger"]}
+    awards = [gold[row[2]] for row in players]
     for seat in viewers:
         shots = sorted(folder.glob(f"*-{seat}-result.png"))
         if len(shots) <= index:
@@ -364,21 +367,31 @@ def check_labels(folder, players, viewers, index):
             raise AssertionError(f"{shots[index].name}: labels {actual} expected {expected}")
         if None in actual:
             raise FileNotFoundError(f"{shots[index].name}: unreadable labels {actual}")
+        # B creates the room; A joins first. A departed host keeps row 0.
+        wanted = awards + [awards["BACDEF".index(seat)]]
+        amounts = [gold_text(frame, 493, 154 + 25 * i) for i in range(len(players))]
+        amounts.append(gold_text(frame, 486, 365))
+        if any(text.isdecimal() and text != value for text, value in zip(amounts, wanted, strict=True)):
+            raise AssertionError(f"{shots[index].name}: gold {amounts} expected {wanted}")
+        if amounts != wanted:
+            raise FileNotFoundError(f"{shots[index].name}: unreadable gold {amounts}")
+
+
+def digit(frame, x, y):
+    """VI 800×600. White peer rows and yellow local digits share segment centers."""
+    points = ((2, 0), (0, 2), (5, 2), (2, 4), (0, 6), (5, 6), (2, 8))
+    bits = "".join("1" if min(frame.getpixel((x + i, y + j))[:2]) > 123 else "0"
+                   for i, j in points)
+    return {"0000000": " ", "1110111": "0", "0010010": "1",
+            "1011101": "2", "1011011": "3"}.get(bits, "?")
+
+
+def gold_text(frame, units, y):
+    return "".join(digit(frame, units - i * 8, y) for i in range(5, -1, -1)).lstrip()
 
 
 def scores(frame):
-    """VI Forest07, fixed 800x600. Sample all seven segments in both digits.
-
-    White peer rows and the yellow local row share the same segment centers.
-    Refuse partial/unknown digits instead of guessing the nearest expected score.
-    """
-    def digit(x, y):
-        points = ((2, 0), (0, 2), (5, 2), (2, 4), (0, 6), (5, 6), (2, 8))
-        bits = "".join("1" if min(frame.getpixel((x + i, y + j))[:2]) > 123 else "0"
-                       for i, j in points)
-        return {"1110111": "0", "0010010": "1", "1011101": "2"}.get(bits, "?")
-
-    return [[digit(x, y) + digit(x + 9, y) for x in (269, 330)]
+    return [[(digit(frame, x, y) + digit(frame, x + 9, y)).replace(" ", "?") for x in (269, 330)]
             for y in range(154, 250, 25)]
 
 
@@ -712,7 +725,7 @@ def host_exit(batch, seats, start, high, captain, before, dropped_room, prior_ro
                 for p, amount in zip(receipt["players"], awards, strict=True)]
     if sorted(receipt["ledger"]) != sorted(expected):
         raise AssertionError("wrong payments after host exit")
-    check_labels(batch.dest, receipt["players"], "ACD", int(bool(prior_roster)))
+    check_labels(batch.dest, receipt, "ACD", int(bool(prior_roster)))
     check_balances(before, batch.snapshot(), receipt["players"], receipt["ledger"],
                    {p[2] for p in receipt["players"]})
     if dropped_room:
