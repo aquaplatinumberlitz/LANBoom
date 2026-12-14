@@ -2139,9 +2139,13 @@ impl Runtime {
         &self,
         next: &Room,
         round: u64,
-        rank: Reply,
+        mut rank: Reply,
         returning: Reply,
     ) -> io::Result<Vec<(u32, Batch)>> {
+        let contacts = next.elimination_contacts();
+        if !contacts.is_empty() {
+            rank.payload = wire::patch_rank175_kills(&rank.payload, &contacts)?;
+        }
         let mut effects = Vec::new();
         // Native return snapshots were observed in room slot order. Account
         // IDs can be allocated in a different order than room admission.
@@ -7597,6 +7601,13 @@ impl Session {
                             }
                         }
                         let accepted_death = decision.accepted && report.subtype == 19;
+                        if accepted_death
+                            && matches!(r.room_mode(), Some(0 | 12))
+                            && let Some(slot) = contact
+                            && m.life.trap.as_ref().is_some_and(|t| t.subtype == 17)
+                        {
+                            next.record_contact(m.slot, slot);
+                        }
                         life = Some(decision);
                         if next.members[&self.identity].life.death.is_some()
                             && let Some(winner) = next.winner_on_captain_death(m.slot)
