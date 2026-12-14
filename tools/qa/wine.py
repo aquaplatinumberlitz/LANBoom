@@ -1078,14 +1078,28 @@ class Batch:
         if not any(all(min(seat) >= 100 for seat in pair_counts) for pair_counts in outlines):
             raise FileNotFoundError("review both HELP! markers on each seat; incomplete visual evidence")
 
-    def snow_hit(self, host, guest):
+    def snow_hit(self, host, guest, before):
+        from .role_clock import seconds
+
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         self.coop_start(host, guest, "MonSnowBear07")
         start = self.mark(host.name, "ice-column")
+        begin = time.monotonic()
         guest.hold("Right", 1.85)
         host.hold("Left", 1.85)
         for i in range(20):
             for who in (host, guest):
                 who.screen("match")
+            # A delayed screenshot can consume the remaining time. Don't
+            # plant through zero or mistake a normal timeout for a hit.
+            if time.monotonic() - begin >= 100:
+                clocks = [seconds(who.snap(f"time-left{i}")) for who in (host, guest)]
+                if all(t is not None and t <= 6 for t in clocks):
+                    state = snow_strikes(self.events()[start:])
+                    self.event(start, "native_tls_room_s2c", 175, 10)
+                    self.coop_result(host, guest, start, high, before, "timeout",
+                                     check_loss_rows=True, prior_removals=state["lethal"])
+                    raise FileNotFoundError("SnowBear timed out before completing hit sequence")
             self.mark(host.name, f"strike{i}")
             # Open the ice first. From the third plant, step just into
             # the middle column, then shelter left before the blast.
@@ -1146,6 +1160,17 @@ class Batch:
             if name == "MonSeal01":
                 # Keep the right barrier intact. Plant in the gap without
                 # crossing the vertical patrol at x=200.
+                if index:
+                    # Let the preceding blast clear, then avoid an orange
+                    # patrol already entering the opening from the right.
+                    import numpy as np
+                    for _ in range(12):
+                        frame = who.frame()
+                        r, g, b = np.asarray(frame.crop((103, 80, 221, 144))).T
+                        if ((r > 200) & (g > 80) & (g < 165) & (b < 40)).sum() < 60:
+                            break
+                        time.sleep(.12)
+                    who.snap(f"approach{index}", frame)
                 depth = .565 if index else .62
                 # Reset against the upper wall before every approach. Mixing
                 # retreat directions could put the next bomb in the top row.
@@ -1193,7 +1218,7 @@ class Batch:
                     task.result()
             for who in (host, guest):
                 who.snap(f"plant{i}")
-            wait_after = {"MonTurtle01": (3.1, 2.25), "MonSeal01": (1.65, 1.48)}
+            wait_after = {"MonTurtle01": (3.1, 2.25), "MonSeal01": (2.15, 2.15)}
             time.sleep(wait_after.get(name, (2.45, 2.45))[int(i > 0)])
             for who in (host, guest):
                 who.snap(f"clear{i}")
@@ -2415,7 +2440,7 @@ class Batch:
                 if not matched:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
             elif case.recipe == "snow-hit":
-                verdict = self.snow_hit(a, b)
+                verdict = self.snow_hit(a, b, before)
             elif case.recipe in WAVE_HITS:
                 verdict = self.wave_hit(a, b, case.recipe, before)
             elif case.recipe.startswith("roster-"):

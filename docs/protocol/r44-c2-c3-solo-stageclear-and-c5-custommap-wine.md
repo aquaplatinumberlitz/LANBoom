@@ -1086,3 +1086,57 @@ Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
   4.140/4.140 và 2.597/2.597, đỉnh lệch 22,92% và 16,49%.
   Sau boss, trung vị số pixel khác 16.574 vượt 15.000. Cả hai
   BLOCKED; không phủ nhận hai lần FAIL trên gói trước.
+
+### CP477 — Forest02/14, giờ chốt hòa và Hợp sức
+
+* Wine 10 VI KR 00967, S1 strong760 + player372. map770, time771
+  và replay788 (d8dc8791 + map770.diff). 2v2 Forest02 (327) và
+  Forest14 (330) ở cả hai mode: loại đúng đội, thưởng cả bốn và về
+  phòng. Khách vừa vào có thể thấy Forest07, nhưng trước khi bắt
+  đầu và sau khi về, tên và hình thu nhỏ đều khớp chủ. preview783.py
+  kiểm thêm Forest12 (next766); thay lần lượt 037-A và 059-C của
+  PvP Forest02 bằng ảnh Forest07 đều bị bắt.
+* map770 dừng hai lượt Forest14 ở bước nhận diện HUD. Cây che góc
+  trên, không suy lỗi game. icon782.py đối chiếu 80 ảnh 07/12 và
+  8 ảnh 14; four782 chỉ đổi vùng nhận diện mode, xem runner. Không
+  dùng hai lượt bị dừng để chấm trận. time771, PvP Forest02: hai
+  máy 114 → 8 → 0, chưa nhận 175 ở 00:00, DB 186 giây, hòa
+  +50 EXP và vàng mỗi người. Rust trước sửa: cả hai tổ hợp mode/mã
+  0/327 và 12/330 chưa có kết quả ở giây 121. replay788 Săn thủ lĩnh
+  Forest14: 114/113 → 8/8 → 0/0, cũng chốt hòa sau 186 giây.
+* first800.py, first801.py: sáu ván 2v2 trên Forest02/12/14 (map770,
+  next766, replay788). Trên ảnh phòng đầu tiên của cả 18 khách đều
+  là Forest07, tên và hình đều khớp bản đồ mặc định khi chuẩn hóa
+  độ sáng lúc hiện cửa sổ. Mất 4,98–5,27 giây từ khi bấm vào phòng
+  đến lệnh kế tiếp của runner (gồm chờ setup, không phải độ trễ mạng).
+  Không ghi nhận sai bản đồ lúc chơi.
+* Đổi S1 sang pine780 (#1267, f72180d6), giữ player372 và four782.
+  new789: hai ca Forest02 đều chốt ở giây 122, mỗi luồng 196 → 175
+  → 180, hai khoản +50 EXP và vàng. Cả hai báo FAIL ở nhãn đầu A:
+  bảng trong suốt làm sai số toàn vùng vượt 15. Không có ảnh chụp DB
+  sau ca lỗi. Đọc lại bốn nhãn và hai đồng hồ từ ảnh gốc. replay793.py
+  đối chứng từng nét với các ván hòa, nhãn thắng/thua và xóa một
+  điểm trên nét. Không nâng điểm hai ca bằng việc chấm lại ảnh.
+  Hai ca Forest14 đạt trực tiếp (PvP 121 giây, Săn thủ lĩnh 122),
+  mỗi người +50. Với dữ liệu tới hết new789, chấm lại 56 nhãn
+  (bao gồm bốn mẫu), phát hiện đủ 56 vùng mất một điểm nét và
+  loại 174 nhãn thua, 142 nhãn thắng. Tập âm: qa762, next766,
+  reteam769, map770, replay788. Không cộng ảnh vào số trận.
+  Chạy lại cả bốn ca với draw797.diff ở lô riêng, không sửa raw.
+* new790: bốn ván 2v2 cùng phiên, Forest02 rồi 14; trên mỗi bản đồ
+  chơi thường rồi Săn thủ lĩnh. 12/12 ảnh đầu vẫn hiện Forest07,
+  từ join đến lệnh tiếp 5,04–5,57 giây. Cả bốn xem đúng bản đồ
+  trước trận và sau khi về. `python3 -m tools.qa.rounds` trên lô này:
+  trận 3–6, 16 khoản, mỗi người tổng +260 EXP và vàng, không đổi
+  Xu, đồ và trang bị. Runner new789/790: 2468229e + joined789.diff.
+* Riêng strong760 + player403, seal776: Seal loại ID 4 sau hai lần
+  đặt, một 205 mỗi máy, không ai chết. Thắng sau boss, mỗi người
+  +100 EXP và vàng. Cả hai tự loại ở Snow, Pen, Seal, Rùa, Golem
+  và boss (trận 5–10), mỗi người +30 mỗi trận. Không coi các lượt
+  đạt là bằng chứng hết lệch quái hoặc chắc chắn thắng.
+* seal776 SNOW-HIT báo FAIL: giữa hai lần thao tác 6 và 7 cách
+  77,67 giây, ảnh 068-A còn 76 giây nhưng 070-A còn 2. Hai máy
+  nhận 175 ở 0 giây, không có DB cuối lượt. Chưa quy lỗi game.
+  snow787: ID 8 trúng ở lần 4/8/12, mỗi máy 13 lượt đặt và một
+  lần loại. Kiểm riêng hết giờ 114 → 7, nhận 175 sau 113,18 giây
+  đo từ trong trận, cả hai thua +30 EXP và vàng.

@@ -296,6 +296,9 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   mỗi luồng bằng số quái nhận đủ ba đòn. Ghi `strikes.json`, ảnh hai bên,
   thoát về sảnh và so DB. Không xác nhận ID trong 205, số quái trên ảnh,
   đợt sau hoặc chiến thắng. Thiếu ba đòn riêng biệt là BLOCKED.
+  Khi thao tác bị gián đoạn, nếu cả hai đồng hồ còn tối đa 6 giây sau
+  100 giây chơi, dừng đặt và kiểm riêng xử thua hết giờ. Không lấy kết
+  quả này thay cho ca ba đòn.
 * PEN-HIT dùng cùng fixture, hai người phối hợp tối đa năm lượt
   đặt và rút ở hai phía lối giữa. Phá băng cùng cột, sau đó luân phiên
   vào giữa. Lùi sát băng trên hàng ngoài nên lần tiếp theo đi ngang
@@ -311,6 +314,9 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   mỗi máy. Nếu cả hai chết, đối soát kết quả thua riêng, không tính đạt.
   Trên Seal, giữ rào bên phải, phá một ô bên trái, đặt ở khe hở rồi
   rút lên sát tường trên để tránh lệch hàng. Giữ ảnh `after-hit` của hai máy.
+  Từ lần thứ hai, quan sát vùng (103,80,221,144) tối đa 12 mẫu,
+  đợi quái cam rời lối vào trước khi di chuyển nếu kịp. Không chấm
+  trúng từ tín hiệu màu này.
   Khi mắc bóng, nút Thoát ra có thể mờ dù vẫn có HUD. Nếu gặp 127/17
   dừng đặt, đợi báo chết và kiểm lại nút trước khi rời. Không chấm đạt
   khi chưa rõ kết quả mắc bóng hoặc chỉ có báo trúng sau khi chết.
@@ -485,9 +491,24 @@ phiên bot đóng sạch, sau đó mẫu S1 khỏe với 0 phòng và đúng s�
 người còn mở. Kiểm cả lỗi luồng phát sinh sau khi đã hiện sảnh.
 Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 
-## PvP và Săn thủ lĩnh, Forest07 và Forest12
+## PvP và Săn thủ lĩnh, Forest02/07/12/14
 
 S1 thường, fixture VI `four606.json` (mở rộng `draw590.json`).
+
+Với Forest14 dùng `four782.json`: sao chép fixture four606 và bảng refs
+riêng (chmod 600), chỉ đổi vùng của `normal_hud` và `captain_hud` thành
+(21,4,34,21), giữ ngưỡng 12. Cây che mép phải vùng cũ trên cả hai mode.
+Đối chứng 88 ảnh CP477: sai khác so với mode đúng tối đa 2,54; mode sai
+ít nhất 45,84. Dùng được cả cho 02/07/12.
+
+`PVP-FOREST02`, `CAPTAIN-FOREST02`, `PVP-FOREST14`, `CAPTAIN-FOREST14`:
+chọn dòng y=367/395 trong hộp nhỏ, +23 ở danh sách lớn. Bốn máy 2v2,
+kiểm cùng đường loại và sổ thưởng như Forest12. `four.check_map_panels`
+so tên và hình thu nhỏ của từng máy trước Start và sau khi về phòng với
+ảnh chủ phòng đã chọn, đối chứng ảnh ban đầu phải khác. Khung đầu khi
+khách mới vào còn có thể hiện Forest07. Kiểm tên thực qua log và DB.
+Thêm `-TIME` sau PVP hoặc CAPTAIN để chạy hai người tới hòa hết giờ
+(ví dụ `PVP-TIME-FOREST02`); dùng cùng ngưỡng như Forest12.
 
 `PVP-FOREST12` và `CAPTAIN-FOREST12`: cùng luật loại người 2v2
 như Forest07 bên dưới. Từ Forest07 đổi sang Forest12 (329) trước khi
@@ -607,9 +628,12 @@ rồi mới thử lại, tối đa ba ván. Giữ `miss-*.json`; không thử l�
 Kiểm hai luồng 196 → 175 → 180, cả hai `draw/present`, một giao dịch
 +50 EXP/+50 vàng mỗi người và số dư sau khi rời phòng. Xem
 `settlement.json` và `draw-labels.json`. Bốn vùng `draw_{A,B}_{0,1}` lấy từ
-ảnh 023/024 của stalemate555, x=92..128, y=152..165 và 177..190, ngưỡng
-15. Đối chứng âm rejoin584: cả bốn vùng THUA lệch hơn 55. Đọc ảnh `*-draw.png` để
-kiểm nhãn trên bảng kết quả, không suy chữ HÒA từ mức thưởng.
+ảnh 023/024 của stalemate555, x=92..128, y=152..165 và 177..190.
+Nền bảng trong suốt: trên Forest02 sai số cả vùng có thể vượt 15 dù
+chữ đúng. `draw_label` yêu cầu đủ 120–122 điểm nét xanh của mẫu VI,
+mỗi kênh lệch tối đa 8 tại **từng điểm**. Mẫu trống hoặc sai kích thước
+thì BLOCKED. Kiểm âm với cả THUA, PERFECT và xóa một điểm trên nét.
+Giữ ảnh `*-draw.png`, không suy chữ HÒA từ mức thưởng.
 
 ## Bỏ cuộc, đổi chủ và Ready lần hai
 

@@ -604,6 +604,8 @@ class Client:
 
     def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True, first_list="coop_list",
             captain=False):
+        from .cases import FOREST_ROWS
+
         self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
@@ -643,9 +645,9 @@ class Client:
                      "MonTurtle01": 255, "MonWarsBBR": 268}
         # Captain uses the compact dialog, but has its own map list.
         if captain:
-            if name != "Forest12":
+            if name not in FOREST_ROWS:
                 raise FileNotFoundError("unverified Captain map row")
-            coop_rows = {"Forest12": 381}
+            coop_rows = FOREST_ROWS
         if name in coop_rows:
             # Fresh rooms can ignore the first click while the buttons animate.
             # Check both cyan rails and the navy list, not a fixed sleep.
@@ -681,17 +683,21 @@ class Client:
             if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:
                 raise AssertionError("wrong map: expected " + name)
             self.screen("room")
-            if captain:
+            if captain and name == "Forest12":
                 self.screen("forest12")
             if preview:
                 self.screen("preview_" + name)
             return
         self.screen("picker")
         self.click(559, 155)
-        if name == "Forest12":
+        if name in FOREST_ROWS:
             self.screen("all")
-            self.click(387, 407)
-            self.screen("selected")
+            self.click(387, FOREST_ROWS[name] + 23)
+            if name == "Forest12":
+                self.screen("selected")
+            else:
+                time.sleep(.4)
+                self.snap("selected-" + name)
         else:
             for _ in range(3):
                 self.click(638, 470)

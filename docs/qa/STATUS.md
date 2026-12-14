@@ -1,45 +1,50 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP476](../evidence/checkpoints/records/CP476.json) · Wine 10 VI, KR 00967.
-S1 `qa1129-strong760` (Rust `c1a391a2`, PR #1263), LANBoom `player372`.
-**Đã sửa #83: Săn thủ lĩnh không còn trao thắng khi vẫn còn ba đội.**
+**Chưa đạt Open Beta.** [CP477](../evidence/checkpoints/records/CP477.json) · Wine 10 VI, KR 00967.
+S1 `qa1129-pine780` (Rust `f72180d6`, [#1267](https://github.com/aquaplatinumberlitz/LANBoom/pull/1267)), LANBoom `player372`.
+**Forest02 và Forest14 đã hết chờ thêm một phút khi hòa.**
 Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `9919b6edc9c3` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
+S1 `30830168353d` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 87 | 81 | 16 | 16 | 0 | 0 | 0 | 71 |
-| P1 | 74 | 50 | 2 | 2 | 0 | 0 | 0 | 72 |
+| P0 | 91 | 85 | 4 | 4 | 0 | 0 | 0 | 87 |
+| P1 | 78 | 54 | 2 | 2 | 0 | 0 | 0 | 76 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 168 | 136 | 18 | 18 | 0 | 0 | 0 | 150 |
+| Tổng | 176 | 144 | 6 | 6 | 0 | 0 | 0 | 170 |
 
-Lô: `qa1129-qa762`, `qa1129-exit764`, `qa1129-next766`, `qa1129-reteam769`.
+Lô: `qa1129-new790`, `qa1129-new789:PVP-TIME-FOREST14`, `qa1129-new789:CAPTAIN-TIME-FOREST14`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
-20 ván Forest07/12 với 80 khoản khớp số dư. Mỗi lô dùng bốn client,
-chỉ mở lại chủ khi chủ ý ngắt. Lô trước sửa không tính vào bảng.
+new789: Forest14 đạt ở 121/122 giây. Forest02 122 giây cả hai mode,
+đủ hai khoản +50 nhưng báo FAIL ở chữ HÒA máy A do nền xuyên bảng.
+Giữ ảnh và kết quả gốc; cần chấm lại trên Wine sau khi đổi cách so nét chữ.
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Bốn màu: xanh lá thắng; chủ rời sớm, đỏ thắng. 2v2 rớt chủ, KILL/SAVE; Forest12 thắng. | Map khác, giờ hòa. |
-| Săn thủ lĩnh | Bốn màu: đúng đội, đúng lúc, kể cả chủ rời đầu/cuối. 2v2 chuyển vai, rớt chủ trước/sau chuyển, Forest12 thắng. | Cờ, chọn vai đầu, hồi sinh. |
-| Multiplayer, lifecycle | Hai Account, hai Guest. Đổi đội xóa Sẵn sàng ở cả hai mode. Vào lại đúng phòng. | Nối lại ván, Internet, tray, DPI, EN/KO. |
-| Monster | Chưa chơi trên gói này. | Lệch quái, đợt sau, thắng đủ map. |
+| PvP thường | Forest02 và 14: 2v2 đạt, hòa đúng giờ, +50 mỗi người. | Bản đồ khác. |
+| Săn thủ lĩnh | Hai bản đồ cùng chốt đúng giờ, 2v2 đúng đội thắng. | Ba màu, cờ, chọn vai đầu, hồi sinh. |
+| Multiplayer, lifecycle | 2 Account + 2 Guest, 16 khoản khớp qua 4 ván. 12/12 ảnh khách mới vào sai map, đúng trước trận. | Kiểm #1268, nối lại, Internet, tray, DPI, EN/KO. |
+| Monster | Chưa chơi trên cặp gói này. | Lệch quái, đợt sau, thắng đủ map. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
-**Cùng S1, client khác** (player403 `700793f0bc10`, mon768, ngoài bảng):
-5 PASS (Rùa, Pen, thắng Golem, HP và giờ boss), 4 BLOCKED (Seal,
-thắng sau boss, đồng bộ hai đường). Đỉnh lệch 22,92% và 16,49%.
+**Lịch sử, không chuyển điểm.** S1 strong760 `9919b6edc9c3`:
+player372, [CP476](../evidence/checkpoints/records/CP476.json) 20 ván Forest07/12,
+80 khoản đúng sau sửa #83 (chốt sớm khi còn ba đội). Forest02/14:
+2v2 đạt cả hai mode, khách thấy Forest07 lúc mới vào; PvP 02 và
+Săn thủ lĩnh 14 chốt trễ 186 giây. Cùng S1, player403 `700793f0bc10`:
+seal776 đạt Seal, thắng sau boss và sáu ca thua. Snow bị gián đoạn 77,67 giây;
+snow787 trúng ID 8 ba lần, hết giờ cả hai nhận +30. mon768 lệch Golem
+22,92% trực tiếp, 16,49% sau boss (cả hai BLOCKED).
 
-**Lịch sử, không chuyển điểm.** S1 `67db7a41972a`, player372:
-three758 xử sai cả thắng thua và thưởng sau một báo chết (#83).
+S1 `67db7a41972a`, player372:
 [CP473](../evidence/checkpoints/records/CP473.json) đã kiểm 9 P0 rời trận và mất chủ.
 Cùng S1, player403 `700793f0bc10`:
 [CP474](../evidence/checkpoints/records/CP474.json) Golem thắng và thua cả
@@ -59,7 +64,8 @@ có ca đạt cho Snow, Pen, Seal, Turtle, Golem, 2v2, KILL/SAVE, lên cấp,
 tray, Guest → Account, tặng/bán/xóa, hai boom, Pet và thuê. Chưa xác
 nhận hết map, danh mục hay hiệu ứng hai phía.
 
-**Sổ lỗi từ CP413:** 83 phát hiện, 69 có sửa, 67 kiểm lại đạt, 16 còn mở.
+**Sổ lỗi từ CP413:** 85 phát hiện, 70 có sửa, 68 kiểm lại đạt, 17 còn mở.
+#84 trễ hòa 02/14 đã sửa; #85 ảnh bản đồ ban đầu sai đang thử bản vá.
 Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,
