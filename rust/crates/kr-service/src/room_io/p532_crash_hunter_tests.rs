@@ -33,6 +33,59 @@ fn full_game_two_player_room() -> (Shared, Session, Session) {
     (shared, host, guest)
 }
 
+fn room_maps(first: u16) -> Arc<crate::map_profile::Catalog> {
+    Arc::new(crate::map_profile::Catalog {
+        choices: [first, 328]
+            .into_iter()
+            .map(|code| crate::map_profile::Choice {
+                code,
+                index: 0,
+                spawn_count: 4,
+                spawns: Vec::new(),
+                bodies: HashMap::from([(Template::Map117, vec![0; 8])]),
+                floor: pickups::Catalog::default(),
+                terrain: None,
+                bomb_cancellation: None,
+            })
+            .collect(),
+    })
+}
+
+#[test]
+fn pvp_guest_receives_map_with_roster_before_first_ready() {
+    for mode in [0, 12] {
+        let (shared, mut host, mut guest) = full_game_two_player_room();
+        {
+            let mut r = shared.lock().unwrap();
+            let guest_key = r.model.members[&2].key;
+            r.requested.remove(&guest_key);
+            r.model.members.get_mut(&2).unwrap().setup = false;
+            r.model.waiting.mode = Some(mode);
+            r.maps = Some(room_maps(327));
+            r.title = b"Forest".to_vec();
+        }
+        guest
+            .packet(585, &kr_wire::write_uint(0, Width::U32).unwrap())
+            .unwrap();
+        let own = guest.inbox.try_recv().unwrap();
+        let slot = guest.inbox.try_recv().unwrap();
+        let peer = guest.inbox.try_recv().unwrap();
+        let maps = guest.inbox.try_recv().unwrap();
+        let seen = host.inbox.try_recv().unwrap();
+        assert_eq!(
+            [&own, &slot, &peer, &maps].map(|b| b.packets[0].1.opcode),
+            [106, 110, 106, 238]
+        );
+        assert_eq!(maps.packets[1].1.opcode, 117);
+        assert_eq!(seen.packets[0].1.opcode, 106);
+        assert!(own.due <= slot.due && slot.due <= peer.due && peer.due <= maps.due);
+        assert!(maps.due <= Instant::now() && seen.due <= Instant::now());
+        assert!(!shared.lock().unwrap().model.members[&2].setup);
+        guest.finish(&maps).unwrap();
+        assert!(shared.lock().unwrap().model.members[&2].setup);
+    }
+}
+
 #[test]
 fn coop_creator_gets_map_filter_with_initial_roster_only() {
     for (mode, immediate) in [(16, true), (14, true), (0, false)] {
@@ -44,21 +97,7 @@ fn coop_creator_gets_map_filter_with_initial_roster_only() {
             r.model.members.get_mut(&1).unwrap().setup = false;
             r.model.waiting.mode = Some(mode);
             r.model.waiting.ai_battle = mode == 16;
-            r.maps = Some(Arc::new(crate::map_profile::Catalog {
-                choices: [if mode == 16 { 288 } else { 501 }, 328]
-                    .into_iter()
-                    .map(|code| crate::map_profile::Choice {
-                        code,
-                        index: 0,
-                        spawn_count: 4,
-                        spawns: Vec::new(),
-                        bodies: HashMap::from([(Template::Map117, vec![0; 8])]),
-                        floor: pickups::Catalog::default(),
-                        terrain: None,
-                        bomb_cancellation: None,
-                    })
-                    .collect(),
-            }));
+            r.maps = Some(room_maps(if mode == 16 { 288 } else { 501 }));
             r.title = b"Coop".to_vec();
         }
         host.packet(585, &kr_wire::write_uint(0, Width::U32).unwrap())
