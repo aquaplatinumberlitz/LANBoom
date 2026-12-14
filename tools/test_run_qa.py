@@ -114,6 +114,19 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             check_round(events, receipt, before, after, False)
 
+    def test_rescue_cannot_settle_before_second_blue_death(self):
+        from qa.four import check_rescue_order
+
+        place = dict(event="native_tls_room_request", opcode=118)
+        trap = dict(event="native_tls_room_request", opcode=127, subtype=17)
+        save, death = (dict(trap, subtype=n) for n in (18, 19))
+        rank = dict(event="native_tls_room_s2c", opcode=175)
+        start = [place] * 3 + [trap, save, place, trap, death, place, trap]
+        check_rescue_order(start + [death, rank])
+        for rows in (start + [rank, death], start[:4] + start[5:] + [death, rank]):
+            with self.assertRaisesRegex(AssertionError, "rescue"):
+                check_rescue_order(rows)
+
     def test_transfer_rejects_rematch_that_needed_a_second_elimination(self):
         from qa.four import check_round
 

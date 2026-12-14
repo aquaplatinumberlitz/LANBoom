@@ -36,7 +36,7 @@ FOUR_SEATS = {
     "captain-four-drop", "pvp-four-drop",
     "captain-transfer-four-drop",
     *(f"{mode}-{name.lower()}" for name in FOREST_ROWS for mode in ("pvp", "captain")),
-    "captain-duo", "captain-transfer", "captain-quit",
+    "captain-duo", "captain-transfer", "captain-quit", "captain-rescue",
     "pvp-quit", "pvp-four", "pvp-contact", "pvp-rescue",
 }
 
@@ -122,6 +122,7 @@ CAPTAIN-RETEAM|P0|C|create team ready reset_ready ready play result return_room 
 CAPTAIN-COLORS|P0|C|create team ready play result return_room leave|Forest07 Captain four teams: green wins only after red, blue and yellow are eliminated|captain-colors
 PVP-CONTACT|P1|C|create team ready play result return_room leave|Forest07: D pops A for KILL 01 without ending PvP until C also dies, verify four returns and payments|pvp-contact
 PVP-RESCUE|P1|C|create team ready play result return_room leave|Forest07: D saves A for SAVE 01 and no kill, both survive while C and B die|pvp-rescue
+CAPTAIN-RESCUE|P0|C|create team ready play result return_room leave|Forest07: D rescues captain A for SAVE 01; red wins only when captain B falls|captain-rescue
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 SHOP-OPEN|P0|B|shop browse leave_shop|Shop visible and return to same lobby without disconnect|walk
 BAG-OPEN|P0|B|profile bag close_bag|Open inventory and return with same wallet and equipment|walk
