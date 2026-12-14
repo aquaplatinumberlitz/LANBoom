@@ -1,4 +1,4 @@
-"""Distinguish a PvP tie on time from two actual deaths. UI text is reviewed separately."""
+"""Distinguish a PvP tie on time from two actual deaths, including both panels."""
 
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -7,9 +7,25 @@ from .model import advance, check_rewards, placements
 from .report import save
 
 
-def check_draw(batch, guest, host, before, *, timed):
+class MissedTie(FileNotFoundError):
+    """A real winner was observed; the simultaneous-death trigger was missed."""
+
+
+def check_draw(batch, guest, host, before, *, timed, captain=False):
+    for attempt in range(3):
+        try:
+            return _play(batch, guest, host, before, timed=timed, captain=captain, attempt=attempt)
+        except MissedTie:
+            # Reuse the same lobby only after the previous round settled.
+            if attempt == 2:
+                raise
+            before = batch.snapshot()
+            save(batch.dest / f"before-retry-{attempt + 1}.json", before)
+
+
+def _play(batch, guest, host, before, *, timed, captain, attempt):
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
-    opened = host.create()
+    opened = host.create(captain=True) if captain else host.create()
     if batch.event(opened, "native_tls_room_map_selected")["map_name"] != "Forest07":
         raise FileNotFoundError("need standard Forest07")
     host.team()
@@ -21,6 +37,7 @@ def check_draw(batch, guest, host, before, *, timed):
     if timed:
         # Retain the actual map clocks: not every variant uses three minutes.
         for who in pair:
+            who.screen("captain_hud" if captain else "normal_hud", 2)
             who.snap("clock-start")
         try:
             batch.event(start, "native_tls_room_s2c", 175, 124)
@@ -51,7 +68,8 @@ def check_draw(batch, guest, host, before, *, timed):
         "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE match_id>? AND kind='match_reward'",
         high,
     )
-    save(batch.dest / "settlement.json", {"match": info, "players": players, "ledger": ledger, "streams": streams})
+    data = {"match": info, "players": players, "ledger": ledger, "streams": streams}
+    save(batch.dest / "settlement.json", data)
     guest.leave()
     host.leave()
     if list(streams.values()) != [[196, 175, 180]] * 2:
@@ -63,7 +81,16 @@ def check_draw(batch, guest, host, before, *, timed):
     if not timed and count == 2 and not rejected and deaths == 1 and any(
         e.get("opcode") == 127 and e.get("subtype") == 21 for e in events
     ):
-        raise FileNotFoundError("one player survived; no simultaneous elimination to score")
+        save(batch.dest / f"miss-{attempt}.json", data)
+        ids = set(batch.cfg["players"])
+        amounts = {p: 100 if outcome == "win" else 30 for p, outcome, _ in players}
+        if (len(info) != 1 or info[0][1:4] != ("Forest07", "complete", "elimination")
+                or sorted((out, state) for _, out, state in players) != [("loss", "present"), ("win", "present")]
+                or set(amounts) != ids or peers != dict.fromkeys(streams, 2)
+                or sorted(ledger) != sorted((info[0][0], p, n, n) for p, n in amounts.items())):
+            raise AssertionError("unexpected outcome while attempting simultaneous elimination")
+        check_rewards(balances(before), balances(batch.snapshot()), ledger, ids)
+        raise MissedTie("one player survived; no simultaneous elimination to score")
     if (count != expected or deaths != expected or rejected
             or peers != (dict.fromkeys(streams, 2) if expected else {})):
         raise AssertionError(f"unexpected placements or deaths: {count}, {peers}, {deaths}")
@@ -73,9 +100,6 @@ def check_draw(batch, guest, host, before, *, timed):
     if len(info) != 1 or info[0][1:3] != ("Forest07", "complete"):
         raise AssertionError("expected one completed Forest07 match")
 
-    def balances(state):
-        return {p: (xp, gold) for p, xp, gold, _ in state["players"]}
-
     check_rewards(balances(before), balances(batch.snapshot()), ledger, ids)
     if any((match, xp, gold) != (info[0][0], 50, 50) for match, _, xp, gold in ledger):
         raise AssertionError("wrong draw reward")
@@ -83,3 +107,33 @@ def check_draw(batch, guest, host, before, *, timed):
         raise AssertionError(f"wrong reason for draw: {info[0][3]}")
     if timed and not 184 <= info[0][4] <= 205:
         raise AssertionError("unexpected stalemate duration")
+    # Score only a confirmed draw. A missed simultaneous death can legitimately
+    # show winner/loser rows and is classified above before looking at labels.
+    labels = {
+        f"{who.name}:{row}": who.visible(f"draw_{who.name}_{row}", frame)
+        for who, frame in zip(pair, frames, strict=True)
+        for row in range(2)
+    }
+    save(batch.dest / "draw-labels.json", labels)
+    if not all(labels.values()):
+        raise AssertionError(f"expected two HÒA labels per client: {labels}")
+    if timed:
+        check_clocks(batch.dest)
+
+
+def check_clocks(dest):
+    from .role_clock import seconds
+
+    for label, low, high in (("clock-start", 162, 180), ("clock-after-two", 35, 56)):
+        shots = [next(dest.glob(f"*-{seat}-{label}.png"), None) for seat in "AB"]
+        if None in shots:
+            raise FileNotFoundError(f"missing {label} pair")
+        values = [seconds(path) for path in shots]
+        if None in values:
+            raise FileNotFoundError(f"unreadable {label} pair")
+        if not all(low <= n <= high for n in values) or abs(values[0] - values[1]) > 2:
+            raise AssertionError(f"expected synchronized 3-minute HUD, {label}: {values}")
+
+
+def balances(state):
+    return {p: (xp, gold) for p, xp, gold, _ in state["players"]}

@@ -552,3 +552,29 @@ sống. Đối chứng gói 21 map: thiếu map là BLOCKED trước khi mở Wi
 cùng S1. Ở `qa1123-desk571`, launcher ẩn 20 giây vẫn có 80 cập nhật,
 khoảng ngắt tối đa 347 ms và vào được Shop. Không quy nguyên nhân
 cho hai lần rớt cũ. Xem [báo cáo chung](../qa/STATUS.md).
+
+## CP461 — Forest07 nhiều máy và đối chứng Monster
+
+Wine 10 VI, KR 00967, LANBoom `e39517a4dd1c`. Trên S1 `b584633e84cb`,
+capt581 và capt585 văng sau Start ở Bắt trùm 1v1 và 2v2. Bỏ riêng
+khởi tạo 204/205 (compare589) không khắc phục. Khi giữ nhân vật người
+chơi trong 121 thay vì thay bằng mã 4000+, base594 và team597 trên
+`726b0f9b7e6e` vào trận và về phòng. Đây là bằng chứng trên bản sửa
+#1233, không chứng minh cơ chế chọn đội trưởng gốc.
+
+Ở team609, D bị loại nhưng trận tiếp tục; B bị loại thì C còn sống vẫn
+thua cùng B. Ván thường kế tiếp, A bị loại chưa kết thúc; D bị loại thì
+B và C thắng. Cả bốn luồng có 196, hai 159, 175 và 180; thưởng 100 hoặc
+30 EXP và vàng theo kết quả. Khi đóng B trong phòng chờ và mở lại, B
+trở về đúng phòng 3 trên luồng 20 thay vì 8. Loại ván thường team603:
+ảnh 100–103 và hai cặp 204/205 mỗi luồng cho thấy vẫn là Bắt trùm.
+Chưa xác minh cờ trên đầu, chuyển vai, hồi sinh và 219. Lượt này ghi
+nhận 127 loại 19 khi chết.
+
+rejoin584: cùng bị loại, hai người nhận 50 EXP và 50 vàng nhưng ảnh 019
+và 020 hiện THUA. ko598 trên `98219cf26b96` (#1234) xác nhận bốn nhãn
+HÒA khi cùng chết sau một ván hụt thời điểm. mob602 trên cùng gói thắng
+Golem trực tiếp và qua boss, thua Snow và Golem. mon587 trên bản trước
+sửa kiểm thua cả năm map; seal604 chưa có đòn trúng khi cả hai sống.
+kotest595 (thường) và clock605 (Bắt trùm) đều hiển thị 00:00 ở mốc hai
+phút nhưng chốt hòa sau 186 giây. Không coi đồng hồ đạt theo ledger.

@@ -27,6 +27,30 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_four_seats_reject_captain_retained_in_normal_rematch(self):
+        from qa.four import check_round
+
+        events = [
+            dict(event="native_tls_room_s2c", stream_id=i, opcode=op)
+            for i in range(4) for op in (196, 159, 159, 175, 180)
+        ]
+        receipt = dict(matches=[(7, "Forest07", "complete", "elimination")],
+                       players=[(i, team, 20 + i, "win" if team else "loss", "present")
+                                for i, team in enumerate((5, 0, 5, 0))],
+                       ledger=[(7, 20 + i, n, n) for i, n in enumerate((100, 30, 100, 30))])
+        before = dict(cash=[], equipped=[], inventory=[], players=[(20, 0, 0, 1), (21, 0, 0, 1)])
+        after = dict(before, players=[(pid, x, g, 1) for _, pid, x, g in receipt["ledger"]])
+        check_round(events, receipt, before, after, False)
+        stale = [dict(e, opcode=op, label=f"captain{op}-init")
+                 for e in events if e["opcode"] == 196 for op in (204, 205, 204, 205)]
+        with self.assertRaisesRegex(AssertionError, "wrong mode"):
+            check_round(events + stale, receipt, before, after, False)
+        with self.assertRaises(AssertionError):
+            check_round(events[:-1], receipt, before, after, False)
+        receipt["ledger"].append(receipt["ledger"][0])
+        with self.assertRaises(AssertionError):
+            check_round(events, receipt, before, after, False)
+
     def test_deliberate_host_exit_does_not_hide_another_disconnect(self):
         eof = dict(event="native_tls_owned_stream_ended", stream_id=8, ok=False,
                    guard="native_stream_eof", opcode=None)

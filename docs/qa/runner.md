@@ -434,15 +434,38 @@ phiên bot đóng sạch, sau đó mẫu S1 khỏe với 0 phòng và đúng s�
 người còn mở. Kiểm cả lỗi luồng phát sinh sau khi đã hiện sảnh.
 Dùng `qa1129-bot181.json` cho gói VI hiện tại.
 
+## Bốn máy, Forest07
+
+S1 thường, fixture VI `four606.json` (mở rộng `draw590.json`).
+Chạy liên tiếp `--case CAPTAIN-DUO --case PVP-FOUR --case ROOM-HOST-DROP`.
+B tạo phòng; A, C, D vào lần lượt, C và D là hai Guest riêng.
+Chọn lại chế độ thường vì client nhớ loại phòng trước. Đối chiếu cả bốn
+biểu tượng HUD (21,4,42,23), ngưỡng 12. Lấy `normal_hud` từ duo591 ảnh
+041-A và `captain_hud` từ team597 ảnh 042-A. Ván thứ hai team603 từng
+báo đạt sai: cả bốn vẫn hiện khiên, lệch mẫu thường ít nhất 36,9.
+Kiểm thêm hai cặp 204/205 khởi tạo mỗi luồng ở Săn thủ lĩnh, không có ở PvP.
+
+Săn thủ lĩnh: D tự loại trước, cả bốn còn trong trận. B tự loại sau,
+đội xanh thua dù C còn sống. PvP thường: A tự loại trước, D còn sống
+thì trận tiếp tục; D bị loại thì đội đỏ thua. Mỗi máy phải nhận
+196 → 159 → 159 → 175 → 180 và về phòng. Đối chiếu bốn giao dịch với
+số dư thực. Không chấm cờ trên đầu, hồi sinh hoặc chuyển đội trưởng bằng ca này.
+
 ## Hòa PvP, Forest07
 
-S1 thường, hai tài khoản fixture `qa1129-shared378.json`. Chạy
-`--case PVP-DRAW --case PVP-STALEMATE` cùng phiên. Ở PVP-DRAW cả hai tự
+S1 thường, hai tài khoản fixture `four606.json` (từ `qa1129-shared378.json`). Chạy
+`--case PVP-DRAW --case PVP-STALEMATE --case CAPTAIN-STALEMATE` cùng phiên. Ở PVP-DRAW cả hai tự
 đặt boom, đủ hai lần chết và lý do `all_dead`. Ở PVP-STALEMATE chờ đúng
 một trận hết giờ, không ai đặt boom hoặc bị loại, lý do `timeout`.
+Ca CAPTAIN-STALEMATE làm tương tự với Bắt trùm. Đọc số trên cả hai HUD
+lúc đầu và sau hai phút: nếu đồng hồ đã về 0 ở mốc hai phút thì không đạt.
+Khi hai người đã đặt mà chỉ một người chết, kiểm cả biên lai thắng/thua
+rồi mới thử lại, tối đa ba ván. Giữ `miss-*.json`; không thử lại lỗi dữ liệu.
 Kiểm hai luồng 196 → 175 → 180, cả hai `draw/present`, một giao dịch
 +50 EXP/+50 vàng mỗi người và số dư sau khi rời phòng. Xem
-`settlement.json`. Chỉ chấm hành vi. Đọc hai ảnh `*-draw.png` riêng để
+`settlement.json` và `draw-labels.json`. Bốn vùng `draw_{A,B}_{0,1}` lấy từ
+ảnh 023/024 của stalemate555, x=92..128, y=152..165 và 177..190, ngưỡng
+15. Đối chứng âm rejoin584: cả bốn vùng THUA lệch hơn 55. Đọc ảnh `*-draw.png` để
 kiểm nhãn trên bảng kết quả, không suy chữ HÒA từ mức thưởng.
 
 ## Bỏ cuộc, đổi chủ và Ready lần hai
@@ -463,7 +486,8 @@ Kiểm cả nhãn **Chủ phòng** và trạng thái Sẵn sàng, không suy quy
   A phải thấy ghế trống và huy hiệu chủ phòng. Mở lại B trên cùng S1,
   đăng nhập mới, vẫn vào đúng phòng cũ. Hai máy cùng thấy B chưa Ready,
   kiểm Ready lại, rời từng người và so DB. Không suy ra nối lại trận đang
-  chơi, đứt Internet hoặc khởi động lại server.
+  chơi, đứt Internet hoặc khởi động lại server. Chỉ chấp nhận EOF có chủ ý
+  trên luồng cũ của B trong khoảng từ thao tác đóng tới trước khi mở lại.
 - READY-REPEAT: giữ chuột trên nút sau trận. Chỉ một lần bấm. Xem yêu cầu 95,
   phản hồi 110 và nhãn ở máy kia. Ca thông thường di chuột ra rồi vào để
   kiểm riêng luồng trận. Với Start, kiểm 104. Trước mỗi lần bấm lặp, kiểm vị trí

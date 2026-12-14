@@ -1,8 +1,9 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP460](../evidence/checkpoints/records/CP460.json) · Wine 10 VI, KR 00967.
+**Chưa đạt Open Beta.** [CP461](../evidence/checkpoints/records/CP461.json) · Wine 10 VI, KR 00967.
 S1 đầy đủ `qa1123-build559` (#1230, `abb79821`), LANBoom `player372`.
-**Đề RC3: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
+**Bảng dưới là mốc trước sửa.** Hai lỗi P0 đã sửa trên main `b72f1caa`; xem kết quả từng gói bên dưới.
+**Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
@@ -11,29 +12,43 @@ S1 `b584633e84cb` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 58 | 53 | 24 | 24 | 0 | 0 | 3 | 31 |
-| P1 | 68 | 44 | 15 | 15 | 0 | 0 | 0 | 53 |
+| P0 | 61 | 55 | 38 | 35 | 3 | 0 | 3 | 20 |
+| P1 | 69 | 45 | 17 | 17 | 0 | 0 | 0 | 52 |
 | P2 | 7 | 5 | 5 | 4 | 1 | 0 | 0 | 2 |
-| Tổng | 133 | 102 | 44 | 43 | 1 | 0 | 3 | 86 |
+| Tổng | 137 | 105 | 60 | 56 | 4 | 0 | 3 | 74 |
 
-Lô: `qa1123-visual560`, `qa1129-sync561`, `qa1129-wave563`, `qa1129-seal566`, `qa1123-bomb567`, `qa1123-shop568`, `qa1123-launch569`, `qa1123-unlock570`, `qa1123-desk571`, `qa1123-pet572`, `qa1123-swap573`, `qa1123-rent574`, `qa1123-visual575`, `qa1129-hits576`.
-FAIL bổ sung: không.
+Lô: `qa1123-visual560`, `qa1129-sync561`, `qa1129-wave563`, `qa1129-seal566`, `qa1123-bomb567`, `qa1123-shop568`, `qa1123-launch569`, `qa1123-unlock570`, `qa1123-desk571`, `qa1123-pet572`, `qa1123-swap573`, `qa1123-rent574`, `qa1123-visual575`, `qa1129-hits576`, `qa1129-room577:ROOM-TEAM-EARLY`, `qa1129-room577:ROOM-QUIT`, `qa1129-room577:ROOM-HOST`, `qa1129-room577:READY-EARLY`, `qa1129-room577:READY-REPEAT`, `qa1129-pvp580`, `qa1129-rejoin584:ROOM-HOST-DROP`, `qa1129-mon587`.
+FAIL bổ sung: CAPTAIN-DUO, CAPTAIN-START, PVP-DRAW.
 
 <!-- end counts -->
 
 | Nhóm | Đã kiểm trên cặp gói trên | Chưa đạt hoặc chưa kiểm |
 |---|---|---|
 | Gameplay, map | Dữ liệu 373 map. Hai máy thấy đội hình Pen, Seal, Turtle, Snow. Pen có 3 đòn trúng; Turtle và Snow cùng ghi nhận 2 quái bị loại mỗi map. Golem thắng trực tiếp và qua boss, mỗi người +100 EXP/+100 vàng mỗi trận. Thanh máu và đồng hồ chuyển màn đạt. | Seal chưa trúng khi cả hai cùng sống. Chưa xác nhận thắng cả bốn map. Còn các đợt sau, AI và các mode/map công khai. |
-| Multiplayer | Hai máy khớp kết quả và thưởng. Relay không từ chối hoặc để quá hạn gói trong hai cửa sổ đo. | Vị trí Golem lệch 12,98% và 8,20% (ngưỡng 8%); cả hai BLOCKED. Đổi chủ, nối lại và PvP cần kiểm riêng. |
+| Monster | Cả hai cùng thua đúng trên Snow, Pen, Seal, Turtle, Golem. | Vị trí Golem lệch 12,98% và 8,20% (ngưỡng 8%); cả hai BLOCKED. |
+| PvP và phòng | Hai ván Forest07, bỏ cuộc hai chiều, đổi chủ, đăng nhập lại sau đóng chủ phòng, Ready sớm/lặp. | rejoin584: cả hai +50/+50 nhưng ảnh 019/020 đều THUA. Không suy nối lại giữa trận. |
+| Săn thủ lĩnh | capt581 và capt585: chọn Bắt trùm, vào phòng, Ready, Start. | CA.exe văng sau Start trên cả hai và cả bốn máy. Không có bằng chứng đã chơi được. |
 | Shop | 8.165 dòng dữ liệu; mua 9.900 Xu, bán, hủy/xóa, đăng nhập lại và tặng đúng người. Túi Unlock All trống trước mua, Xu giữ 999.999. | FAIL `visual575`: «Người nhận» chạm ô; bản VI mới có «Tặng cho» (#1204), cần chạy riêng. Không ngoại suy hình toàn Shop. |
 | Trang bị | Hai mẫu boom 295/310 cấp sẵn gắn, đặt trong trận, tháo. Đổi Pet, cho ăn, kiểm nhãn thuê. | Mua Dragoni, hết hạn thật, tác dụng 217 trên máy khác, mở túi và hình chi tiết áo/cánh. |
 | Lifecycle | Guest → Account, Back, mở lại, tray, dừng S1. Ẩn 20 giây: tối đa 347 ms. Cố ý ngắt nhịp gây lỗi 10, thử lại được. | Chưa xác lập nguyên nhân hai lần rớt cũ. Thiếu restart, resize, EN/KO. |
 
-**Sổ lỗi từ CP413:** 67 phát hiện, 56 có sửa, 54 đã kiểm lại đạt, 13 còn mở
-(gồm 2 sửa một phần). So CP459 thêm nhãn hòa PvP (#1229), boom, áo và lớp
-phụ kiện (#1230). Không đếm lại nhãn quà cũ. Còn rớt chủ, mở lại sau xóa,
+room577 báo sai khi cố tình đóng chủ; chỉ thay ca đó bằng rejoin584. PVP-DRAW
+cũ chỉ kiểm DB và luồng; dùng ảnh để chấm FAIL. Giữ riêng bản thử sửa lỗi.
+
+**Bản sửa, không cộng vào bảng:** nhánh QA `qa/multiplayer-1129-583`.
+
+- #1233 `726b0f9b7e6e`: base594 qua 1v1, team609 Săn thủ lĩnh → PvP thường
+  2v2 đúng hai biểu tượng, hai đội thắng khác nhau, bốn lượt về và thưởng mỗi ván.
+  Loại kết quả PvP của team603 vì client nhớ Bắt trùm. Còn thiếu cờ, chuyển vai và hồi sinh.
+- #1234 `98219cf26b96`: ko598 và kotest595 hiện HÒA cả hai máy,
+  trả đúng +50/+50. mob602 qua hai đường thắng Golem, thua Snow và Golem.
+  **Lỗi mới:** kotest595 và clock605 về 00:00 sau hai phút nhưng chốt hòa ở giây 186.
+
+**Sổ lỗi từ CP413:** 72 phát hiện, 58 có sửa, 56 đã kiểm lại đạt, 16 còn mở
+(gồm 2 sửa một phần). Còn rớt chủ, mở lại sau xóa,
 Back, giờ theo biến thể, lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly,
-đứng ở kết quả Zombie, đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện.
+đứng ở kết quả Zombie, đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện,
+đồng hồ PvP/Săn thủ lĩnh, ngắt chữ ở mô tả cờ và cảnh báo lệch đội.
 
 **Lịch sử, không chuyển điểm:** stalemate555 `5cd072d67fa7`: hai phía
 Forest07 hiện HÒA và nhận +50/+50 khi hết giờ. ai521 `ad989fbc80c0` 8/8 gồm chọn map,

@@ -231,6 +231,13 @@ class Client:
         self.screen(screen or next_state)
         self.state = next_state
 
+    def guest_login(self):
+        self.screen("login", 50)
+        self.batch.mark(self.name, "guest login")
+        self.click(676, 108)
+        self.screen("lobby", 24)
+        self.state = advance(self.state, "login")
+
     def login(self, credentials, *, remember=False):
         def panel():
             if self.visible("login"):
@@ -494,14 +501,25 @@ class Client:
             self.screen("lobby", 15)
             self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")
 
-    def create(self, early=False, *, coop=False, monster=False):
+    def create(self, early=False, *, coop=False, monster=False, captain=False):
+        if sum((coop, monster, captain)) > 1:
+            raise ValueError("select a single room type")
         self.screen("lobby")
         self.click(288, 89)
         self.screen("choose")
         start = self.batch.mark(self.name, "create")
-        if coop or monster:
-            self.click(*((306, 226) if monster else (483, 266)))
-            time.sleep(0.4)
+        # KR remembers the last mode even after the room is destroyed.
+        if captain:
+            self.click(610, 280)
+        elif monster:
+            self.click(306, 226)
+        elif coop:
+            self.click(483, 266)
+        else:
+            self.click(189, 258)
+        time.sleep(0.4)
+        if captain:
+            self.snap("captain-selected")
         self.click(342, 479)
         self.screen("room")
         self.batch.event(start, "native_tls_room_request", 585)
