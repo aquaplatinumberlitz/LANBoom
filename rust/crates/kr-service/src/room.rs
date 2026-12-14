@@ -269,6 +269,7 @@ pub struct Room {
     pub(crate) terrain: Option<crate::terrain::Terrain>,
     pub(crate) last_blast: Option<std::time::Instant>,
     pub(crate) armed_at: Option<std::time::Instant>,
+    pub(crate) pvp_draw_after: std::time::Duration,
     pub(crate) participants: BTreeMap<Membership, Participant>,
     pub(crate) full_game_fast_timing: bool,
 }
@@ -313,6 +314,7 @@ impl Default for Room {
             terrain: None,
             last_blast: None,
             armed_at: None,
+            pvp_draw_after: crate::four_results::PVP_ROUND_TIMEOUT_DRAW,
             participants: BTreeMap::new(),
             full_game_fast_timing: false,
         }
@@ -1189,6 +1191,7 @@ impl Room {
         self.round = round;
         self.last_blast = None;
         self.armed_at = None;
+        self.pvp_draw_after = crate::four_results::PVP_ROUND_TIMEOUT_DRAW;
         self.script_events = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;

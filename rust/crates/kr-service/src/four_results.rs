@@ -5,9 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Maximum wall-clock duration of an armed PvP player round before the server
-/// settles a stalemate as a draw (`TimedDraw`), preventing rounds from hanging
-/// indefinitely after the client's 02:00 / 03:00 timer hits 00:00 with >= 2 teams alive.
+/// Fallback for PvP rounds without a measured client clock.
 pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(185);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +37,7 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
         && !room.coop_single_team_round_active()
         && room.armed_at.is_some_and(|at| {
             now.checked_duration_since(at)
-                .is_some_and(|elapsed| elapsed >= PVP_ROUND_TIMEOUT_DRAW)
+                .is_some_and(|elapsed| elapsed >= room.pvp_draw_after)
         })
     {
         let alive: BTreeSet<_> = room

@@ -60,8 +60,8 @@ RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart|login-e
 ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
 PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead, one payment each and four HÒA labels|pvp-draw
-PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 180s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
-CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 180s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
+PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
+CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
 CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|
 CAPTAIN-DUO|P0|C|create team ready play result return_room leave|Captain 2v2: regular member elimination does not finish the match; captain loss ends it on four seats|captain-duo
 PVP-FOUR|P0|C|create team ready play result return_room leave|Forest07 2v2: eliminate both red players, verify four returns and payments|pvp-four

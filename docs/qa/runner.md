@@ -457,8 +457,12 @@ S1 thường, hai tài khoản fixture `four606.json` (từ `qa1129-shared378.js
 `--case PVP-DRAW --case PVP-STALEMATE --case CAPTAIN-STALEMATE` cùng phiên. Ở PVP-DRAW cả hai tự
 đặt boom, đủ hai lần chết và lý do `all_dead`. Ở PVP-STALEMATE chờ đúng
 một trận hết giờ, không ai đặt boom hoặc bị loại, lý do `timeout`.
-Ca CAPTAIN-STALEMATE làm tương tự với Bắt trùm. Đọc số trên cả hai HUD
-lúc đầu và sau hai phút: nếu đồng hồ đã về 0 ở mốc hai phút thì không đạt.
+Ca CAPTAIN-STALEMATE làm tương tự với Bắt trùm. KR 00967 trên Forest07
+thực tế đếm từ hai phút ở cả hai mode, khác mốc ba phút trong tài liệu
+tham khảo. Đọc đồng thời hai HUD khi bắt đầu, sau 105 giây và khi hiện
+kết quả: còn 108–120, 1–15 rồi 0 giây, lệch tối đa 2 giây giữa hai máy.
+Kiểm thêm DB: từ bắt đầu đến khi xử hòa 120–126 giây. Không dùng ảnh đã
+về 0 để bỏ qua một phút chờ như trên gói CP461.
 Khi hai người đã đặt mà chỉ một người chết, kiểm cả biên lai thắng/thua
 rồi mới thử lại, tối đa ba ván. Giữ `miss-*.json`; không thử lại lỗi dữ liệu.
 Kiểm hai luồng 196 → 175 → 180, cả hai `draw/present`, một giao dịch
