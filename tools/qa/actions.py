@@ -161,7 +161,9 @@ class Client:
 
     def snap(self, label, frame=None):
         self.batch.shot += 1
-        (frame or self.frame()).save(self.batch.dest / f"{self.batch.shot:03}-{self.name}-{label}.png")
+        path = self.batch.dest / f"{self.batch.shot:03}-{self.name}-{label}.png"
+        (frame or self.frame()).save(path)
+        return path
 
     def visible(self, name, frame=None, *, offset=(0, 0)):
         if name not in self.batch.refs:
