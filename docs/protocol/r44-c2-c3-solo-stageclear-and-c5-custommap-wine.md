@@ -1241,3 +1241,46 @@ Wine 10 VI, KR 00967. S1 combo732, player403 (CP472). Lô qa1129-.
   Cứu cùng đội: D cứu A (SAVE 01, KILL 00), B/C bị loại. Đối soát
   tools.qa.rounds qua sáu trận: đủ 24 khoản, tổng EXP và vàng từng
   người 390/390/320/460 theo ID tăng dần, tiền mặt và đồ giữ nguyên.
+
+### CP480 — Ảnh khách Monster và AI, kết quả Hợp sức
+
+Wine 10 VI, KR 00967. S1 fast829 (d605709f + coop828.diff, mã Rust
+của 3af90a65, #1272). Đối chứng dash794 của CP479.
+
+* play832 (c77e9505 + phase823.diff), player403. So B vừa Join và
+  trước Ready với A sau Ready bằng review838.py và ảnh ghép. Tách
+  nét chữ, số chỗ và bù độ sáng lúc chuyển cảnh cho ảnh map. Trước
+  sửa sai ngay ảnh đầu ở 12/12 lượt (CP479). Sau sửa 7/7 cặp khớp:
+  AI và Đấu Quái 8 chỗ, Cánh cụt, Hải cẩu, Đấu Rùa, Tuyết và Golem
+  4 chỗ. Join → Ready 1,31–1,49 giây. Không chấm đúng nội dung map
+  chỉ vì hai máy cùng hình.
+* Trận AI hai người đạt. Cánh cụt/Hải cẩu 10/8 giao quyền mỗi máy;
+  Đấu Rùa rời bốn ô tím, không chấm thắng từ giao quyền. Gấu tuyết:
+  20 lượt đặt; loại ID 7, 9, 10, 11 (ba đòn riêng mỗi con), ID 8
+  chỉ nhận ở lượt 4 và 8. Ảnh 272-A còn quái đầu cột. Chưa chấm
+  đợt sau. Golem vào thẳng: một lần loại trên cả hai luồng.
+* Sau 10 đòn ở MonWarsBBR, hai bên đổi thanh máu chín lần, cam
+  ở đòn 5. Đồng hồ 117 → 109 → 62 → 116 → 105 ở cả hai bên. Sang
+  Golem: 22 giao quyền mỗi máy. Bộ đếm relay tăng cùng 2.911 nhận và
+  gửi tới QUIC, không từ chối hoặc hết hạn. Không đo nhận ở đầu cuối.
+  Lệch hình sáu cặp: 0 / 24,55 / 21,29 / 6,66 / 10,70 / 9,68%.
+  Cặp thứ hai: hai yêu cầu X11 cách nhau 0,13 ms, có dữ liệu trong
+  2,82 ms, không phải timestamp render. BLOCKED theo ngưỡng CP450.
+* refit834 chạy lại PVP-UNEVEN trên dash794/player813 với cùng
+  uneven814.diff: ảnh 035-B cảnh báo 220×12 như CAPTAIN-UNEVEN,
+  không 104/196/175, DB không đổi, cả bốn về sảnh. Cùng fit814
+  là FLAKY do lần đầu lỗi mở máy C. Không xác định nguyên nhân chỉ
+  từ thời gian kết nối. Chỉ xác nhận hiển thị VI (#1270).
+* group836 (d605709f + group836.diff), fast829/player813, một phiên.
+  Bốn máy sẵn sàng sau 61,30 giây; dùng lại 0,42 giây, thêm E/F mất
+  40,18 giây, dùng lại cả sáu mất 0,80 giây. Cả hai mode chặn 2–1–1
+  đúng, không ghi trận, không đổi ví. Sau đó chơi 2–2–2 Forest07:
+  trận 3 thường, trận 4 Săn thủ lĩnh. Mỗi ván đủ 36 nhãn, B/E mỗi
+  người +100, bốn người còn lại +30 EXP và vàng. Snapshot sau từng
+  ca trùng snapshot trước ca kế. Cả hai ván D vẫn đặt được sau khi A
+  bị loại (118 → 159 trên sáu luồng). Lần này đủ after.json cả hai
+  ván. Chưa xác minh quyền của D trong Săn thủ lĩnh nên vẫn BLOCKED.
+* T1 t1844 (8b047704), 373 map, 8.165 dòng Shop, giới hạn chữ đạt.
+  Rust lần đầu hết 180 giây lúc biên dịch, NOT TESTED. Biên dịch
+  trước bằng cargo test --no-run rồi --resume cùng lô: 46 test đạt.
+  Bản Rust của #1272 cũng qua fmt, Clippy và workspace (gate831).

@@ -162,12 +162,15 @@ class Report:
             recipe = row["recipe"]
             if recipe.startswith("roster-") or recipe in hit_maps:
                 name = hit_maps[recipe] if recipe in hit_maps else recipe.split("-", 1)[1]
-                entry = table["multiplayer"].setdefault(recipe, cell())
+                # A single kill does not certify a whole column or a bridge.
+                key = row["id"].lower() if recipe in hit_maps else recipe
+                entry = table["multiplayer"].setdefault(key, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
                 if name in table["maps"]:
-                    table["maps"][name]["hit" if recipe in hit_maps else "roster"] = entry.copy()
+                    layer = key.split("-", 1)[1] if recipe in hit_maps else "roster"
+                    table["maps"][name][layer] = entry.copy()
             if recipe in {"bomb-hold", "golem-hold"}:
                 name = "MonWarsBBR" if recipe == "bomb-hold" else "MonGolem01"
                 if name in table["maps"]:

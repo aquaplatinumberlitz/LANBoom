@@ -11,6 +11,44 @@ from .model import check_rewards, placements
 from .report import save
 
 
+def check_pair_preview(folder):
+    """Compare B at join and before Ready with A after Ready, before play."""
+    import numpy as np
+    from PIL import Image
+
+    def number(path):
+        return int(path.name.split("-", 1)[0])
+
+    def read(path):
+        with Image.open(path) as source:
+            frame = source.convert("RGB")
+        fields = []
+        for box in ((644, 349, 770, 365), (688, 369, 703, 385)):
+            green = np.asarray(frame.crop(box).getchannel("G"))
+            ink = green > .77 * green.max()
+            if green.max() < 50 or not 10 <= ink.sum() < ink.size // 2:
+                raise FileNotFoundError(f"{path.name}: unreadable map title or seat count")
+            fields.append(ink)
+        return fields, np.asarray(frame.crop((488, 349, 637, 475)), dtype=float)
+
+    ready = sorted(folder.glob("*-A-coop-ready.png"), key=number)
+    if len(ready) != 1:
+        raise FileNotFoundError("need one paired Ready frame")
+    rooms = sorted((p for p in folder.glob("*-?-room.png") if number(p) < number(ready[0])), key=number)
+    guest = [p for p in rooms if "-B-" in p.name]
+    if len(guest) != 2 or "-A-" not in rooms[-1].name:
+        raise FileNotFoundError("need B join and ready frames followed by A's room")
+    expected, target = read(rooms[-1])
+    for shot in guest:
+        actual, thumb = read(shot)
+        # Normalize only the brightness of the transition, not its content.
+        if min(thumb.mean(), target.mean()) < 1:
+            raise FileNotFoundError(f"{shot.name}: blank preview")
+        delta = np.abs(thumb - target * thumb.mean() / target.mean()).mean()
+        if delta > 5 or any(not np.array_equal(x, y) for x, y in zip(actual, expected, strict=True)):
+            raise AssertionError(f"{shot.name}: map title, seats or thumbnail differ from {rooms[-1].name}")
+
+
 def turtle_stars(source):
     """Four mandatory stars after the delayed XML rows; verify they leave their tiles."""
     from PIL import Image, ImageChops

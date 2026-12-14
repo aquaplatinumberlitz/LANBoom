@@ -422,8 +422,7 @@ class Batch:
         self.event(created, "native_tls_room_ready_written", 110, 18)
         host.screen("ai_ready")
         if guest:
-            guest.join()
-            guest.ready(host, coop=True)
+            self.join_pair(host, guest)
             for who in players:
                 who.screen("ai_pair_ready", 18)
 
@@ -766,14 +765,18 @@ class Batch:
             raise AssertionError("unexpected forfeit reward")
         return start if disconnect else session
 
+    def join_pair(self, host, guest):
+        guest.join()
+        guest.ready(host, coop=True)
+        self.paired_preview = True
+
     def coop_start(self, host, guest, name="MonWarsBBR"):
         host.create(monster=True)
         if name == "MonWarsBBR":
             host.screen("preview_MonWarsBBR")
         else:
             host.map(name)
-        guest.join()
-        guest.ready(host, coop=True)
+        self.join_pair(host, guest)
         start = self.mark(host.name, "roster")
         host.start_match(guest, direct_clock=True)
         return start
@@ -1078,7 +1081,7 @@ class Batch:
         if not any(all(min(seat) >= 100 for seat in pair_counts) for pair_counts in outlines):
             raise FileNotFoundError("review both HELP! markers on each seat; incomplete visual evidence")
 
-    def snow_hit(self, host, guest, before):
+    def snow_hit(self, host, guest, before, *, column=False):
         from .role_clock import seconds
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -1087,7 +1090,10 @@ class Batch:
         begin = time.monotonic()
         guest.hold("Right", 1.85)
         host.hold("Left", 1.85)
-        for i in range(20):
+        first = time.monotonic()
+        for i in range(26 if column else 20):
+            if column and time.monotonic() - begin >= 96:
+                break
             for who in (host, guest):
                 who.screen("match")
             # A delayed screenshot can consume the remaining time. Don't
@@ -1100,6 +1106,15 @@ class Batch:
                     self.coop_result(host, guest, start, high, before, "timeout",
                                      check_loss_rows=True, prior_removals=state["lethal"])
                     raise FileNotFoundError("SnowBear timed out before completing hit sequence")
+            if column and i >= 2:
+                # Replay the observed cadence of verify379. Never compress
+                # movement after a slow frame, and never play through a menu.
+                target = first + 11.02 + (i - 2) * 4.615
+                if target > time.monotonic():
+                    time.sleep(max(0, min(.5, target - time.monotonic())))
+                    for who in (host, guest):
+                        if not who.visible("match", who.frame()):
+                            raise FileNotFoundError("SnowBear HUD lost before strike")
             self.mark(host.name, f"strike{i}")
             # Open the ice first. From the third plant, step just into
             # the middle column, then shelter left before the blast.
@@ -1118,7 +1133,13 @@ class Batch:
                 who.snap(f"clear{i}")
             result = snow_strikes(self.events()[start:], final=False)
             save(self.dest / "strikes.json", result)
-            if result["blocked"] or result["followup"]:
+            if result["blocked"] or (not column and result["followup"]):
+                break
+            if column and result["lethal"] == 5:
+                for j in range(6):
+                    for who in (host, guest):
+                        who.snap(f"next-wave-{j}")
+                    time.sleep(.5)
                 break
         for who in (host, guest):
             who.screen("match")
@@ -1128,6 +1149,8 @@ class Batch:
         host.quit_match()
         if result["blocked"] or not result["lethal"]:
             return "BLOCKED", "need three separate hits without a trap"
+        if column and (result["lethal"] != 5 or set(result["windows"]) != set(range(7, 12))):
+            return "BLOCKED", f"middle column incomplete: {result['lethal']} removals"
         return "PASS", f"{result['lethal']} third hits; matched 205 counts only, no win or visual count"
 
     def wave_hit(self, host, guest, recipe, before):
@@ -1327,8 +1350,7 @@ class Batch:
 
     def golem_start(self, host, guest, *, settle=3):
         self.golem_room(host)
-        guest.join()
-        guest.ready(host, coop=True)
+        self.join_pair(host, guest)
         start = self.mark(host.name, "golem-pair")
         host.start_match(guest, direct_clock=True, settle=settle)
         return start
@@ -2346,6 +2368,8 @@ class Batch:
 
     def run(self, case, dest, seed):
         self.dest = dest
+        self.paired_preview = False
+        verdict = None
         at = time.monotonic()
         offset = self.mark("-", "start")
         audit_from = offset
@@ -2452,7 +2476,7 @@ class Batch:
                 if not matched:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
             elif case.recipe == "snow-hit":
-                verdict = self.snow_hit(a, b, before)
+                verdict = self.snow_hit(a, b, before, column=case.id == "SNOW-COLUMN")
             elif case.recipe in WAVE_HITS:
                 verdict = self.wave_hit(a, b, case.recipe, before)
             elif case.recipe.startswith("roster-"):
@@ -2647,6 +2671,15 @@ class Batch:
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:
                 audit(events)
+            if self.paired_preview:
+                from .golem import check_pair_preview
+
+                try:
+                    check_pair_preview(dest)
+                except (AssertionError, FileNotFoundError) as exc:
+                    detail = f"{verdict[1]}; {exc}" if verdict and verdict[0] != "PASS" else str(exc)
+                    failed = isinstance(exc, AssertionError) or (verdict and verdict[0] == "FAIL")
+                    return ("FAIL" if failed else "BLOCKED"), detail
             if six or unlock or case.recipe.startswith("roster-") or case.recipe in {"peer-gear", "bomb-hold", "golem-hold", *WAVE_HITS, "snow-hit", "dialogs", "shop-visual", "golem-lane", "golem-sync", "boss-golem"}:
                 return verdict
             if case.recipe in {"pvp", *DRAW_CASES, "role-result", "role-timeout", "role-contact", "repeat"} and "award_A_win" not in self.refs:
