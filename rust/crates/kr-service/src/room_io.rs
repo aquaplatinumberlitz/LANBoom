@@ -5840,31 +5840,24 @@ impl Session {
                         });
                     }
                     let spawns = r.player_spawns(&next)?;
-                    let captain_slots = (r.room_mode() == Some(12))
-                        .then(|| next.captain_slots_for_current_roster());
-                    let mut players =
-                        next.members
-                            .values()
-                            .map(|member| {
-                                let base_character = member
-                                    .character
-                                    .ok_or_else(|| err("missing chosen character"))?;
-                                catalog.get(base_character)?;
-                                let character = if captain_slots.as_ref().is_some_and(|caps| {
-                                    caps.get(&member.team) == Some(&member.slot)
-                                }) {
-                                    wire::f2_special::captain_character_for_base(base_character)
-                                } else {
-                                    base_character
-                                };
-                                Ok(wire::StartPlayer {
-                                    slot: member.slot,
-                                    spawn: spawns[&member.slot],
-                                    character,
-                                    team: member.team,
-                                })
+                    let mut players = next
+                        .members
+                        .values()
+                        .map(|member| {
+                            // Captain is a round role. Substituting 4000-series NPC
+                            // keys in Start121 crashes every KR 00967 client at load.
+                            let character = member
+                                .character
+                                .ok_or_else(|| err("missing chosen character"))?;
+                            catalog.get(character)?;
+                            Ok(wire::StartPlayer {
+                                slot: member.slot,
+                                spawn: spawns[&member.slot],
+                                character,
+                                team: member.team,
                             })
-                            .collect::<io::Result<Vec<_>>>()?;
+                        })
+                        .collect::<io::Result<Vec<_>>>()?;
                     if next.waiting.ai_battle
                         && let Some(map) =
                             r.maps.as_ref().and_then(|m| m.choices.get(r.selected_map))

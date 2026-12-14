@@ -172,6 +172,19 @@ fn start(players: &mut [Session; 2], chars: [u16; 2]) {
 }
 
 #[test]
+fn captain_start_preserves_both_player_characters_instead_of_npc_keys() {
+    let (shared, mut players, keys) = room(OFF, &[0, 1]);
+    players[0].restore_character(1).unwrap();
+    setup(&shared, keys);
+    {
+        let mut r = shared.lock().unwrap();
+        r.model.waiting.mode = Some(wire::f2_special::CAPTAIN_ROOM_MODE);
+        r.model.ready(keys[1]).unwrap();
+    }
+    start(&mut players, [1, 0]);
+}
+
+#[test]
 fn class_c_selection_retains_full_start121_key_and_observes_loading79_once() {
     let available = [vec![0, 1], class_c_keys()].concat();
     for key in class_c_keys() {
