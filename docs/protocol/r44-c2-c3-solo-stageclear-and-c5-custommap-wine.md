@@ -691,3 +691,36 @@ Ngoài bảng: soft642 trên S1 `9b2f88c53099`, LANBoom `700793f0bc10`,
 LP_NUM_THREADS=2. Golem trực tiếp lệch trung vị/đỉnh 14,935/24,04%,
 sau boss 13,255/17,15%, tương ứng 3.174 và 2.472 gói chuyển tiếp đủ.
 Cả hai BLOCKED. Không dùng tải máy khác nhau để kết luận quan hệ nhân quả.
+
+## CP465 — Cứu đồng đội và rớt chủ giữa trận
+
+Wine VI, Forest07, LANBoom `e39517a4dd1c`. Trên S1 `b1301402459e`,
+rescue656: khi D cứu A thành công, bốn máy hiện KILL 00, SAVE 01 ở
+hàng D (trước sửa: save650 hiện 00/00). Điểm chỉ tính sau khi hoàn tất
+cứu. Cùng phiên, D hạ A là 01/00 trên cả hai mode. Kiểm chuyển vai,
+đặt lại điểm, hai người tự loại, trở về phòng và sảnh: năm trận,
+20 ảnh với 80 hàng đúng, 20 giao dịch. Chưa chấm hồi sinh hoặc cờ.
+
+Trên S1 `fa1804d1a9b8`, cut653 kiểm thoát hai chiều, đóng game của chủ
+phòng B sau khi A Ready, rồi đóng B giữa trận. Khi chủ rớt giữa trận,
+A nhận kết quả, B ghi disconnected, nhưng công cụ không mở lại B lần
+thứ hai vì trùng thư mục. recut658 tạo riêng dấu hiệu ready, cancel
+và log cho mỗi lần mở, nhưng chấm nhầm 202 sau kết quả thành yêu cầu
+thoát. Cả cut653 và recut658: EOF → 170 → 175 → 202 → 180. Khi thoát
+chủ động, có thêm một 202 trước 170. cut660 chỉ đếm yêu cầu 202 trước
+kết quả. Ba ca trên cùng S1, mỗi lần mở lại phải có
+luồng mới, vào đúng phòng cũ, thấy A là chủ và B chưa Ready. Chỉ cho
+phép một EOF đúng luồng B trong cửa sổ cố tình ngắt.
+
+cut660 đạt cả ba ca. Trận cuối phòng 3: B rớt trên luồng 12. A nhận
+175 và 180 trên luồng 4, nhận 100 EXP và 100 vàng, B nhận 0, đăng
+nhập lại trên luồng 16. B vào lại đúng phòng 3 do A làm chủ, phải
+Ready lại. Không khôi phục trận đã kết thúc.
+
+Đối chứng Monster, gói riêng `700793f0bc10` trên S1 `b1301402459e`.
+pen659 là lượt dò, không tính PASS. Sau khi cả hai bị loại, có thêm
+báo trúng ID 4 nhưng mỗi máy chỉ nhận ba 205 cho ba mục tiêu trước đó.
+Hai ảnh 061/062 đúng THUA cả hai hàng và đúng thưởng, nhưng so nền
+banner LOSE trên map băng với boss lệch 30,5 (ngưỡng 14). Dùng hai
+hàng THUA cùng kiểm thưởng như ca thua thông thường. Phát lại cũng
+loại đúng 10 ảnh thắng Golem low633 và 4 ảnh PVP-FOUR rescue656.
