@@ -241,7 +241,7 @@ class Report:
                 name = DEFEAT_MAPS.get(recipe, "MonWarsBBR" if recipe != "snow-timeout" else "MonSnowBear07")
                 if name in table["maps"]:
                     table["maps"][name][recipe.split("-", 1)[1]] = table["multiplayer"][recipe]
-                if recipe in STAGE_EXIT and "MonGolem01" in table["maps"]:
+                if (recipe in STAGE_EXIT or recipe == "boss-defeat") and "MonGolem01" in table["maps"]:
                     table["maps"]["MonGolem01"][recipe] = table["multiplayer"][recipe]
             if row["status"] != "PASS":
                 continue

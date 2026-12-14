@@ -1,39 +1,47 @@
 # LANBoom · QA trước Open Beta · 14/12/2026
 
-**Chưa đạt Open Beta.** [CP470](../evidence/checkpoints/records/CP470.json) · Wine 10 VI, KR 00967.
-S1 `qa1129-timer712` (PR #1255, `a6a4018b`), LANBoom `player372`.
-**#81: Forest12 hết giờ đúng trên gói thử.** PvP 185 → 121 giây,
-Săn thủ lĩnh 186 → 122 giây. Không suy ra các map khác.
+**Chưa đạt Open Beta.** [CP471](../evidence/checkpoints/records/CP471.json) · Wine 10 VI, KR 00967.
+S1 `qa1129-stale699` (#1253), LANBoom `player403`.
+**Monster: sau boss, người chơi mắc bóng rồi tự thoát khi không ai cứu.**
 Xem [bằng chứng](../protocol/r44-c2-c3-solo-stageclear-and-c5-custommap-wine.md).
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
 <!-- counts -->
 
-S1 `16f4f8ebe3e1` · LANBoom `e39517a4dd1c` (SHA-256 gói Linux).
+S1 `7d915346d7ac` · LANBoom `700793f0bc10` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 73 | 67 | 0 | 0 | 0 | 0 | 0 | 73 |
-| P1 | 73 | 49 | 2 | 2 | 0 | 0 | 0 | 71 |
+| P0 | 76 | 70 | 9 | 6 | 3 | 0 | 0 | 67 |
+| P1 | 73 | 49 | 0 | 0 | 0 | 0 | 0 | 73 |
 | P2 | 7 | 5 | 0 | 0 | 0 | 0 | 0 | 7 |
-| Tổng | 153 | 121 | 2 | 2 | 0 | 0 | 0 | 151 |
+| Tổng | 156 | 124 | 9 | 6 | 3 | 0 | 0 | 147 |
 
-Lô: `qa1129-confirm713`.
+Lô: `qa1129-control705`, `qa1129-actors715:BOSS-EXIT-ROSTER`, `qa1129-retry722`, `qa1129-late720`, `qa1129-both724`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
 
+Ba FAIL cùng lỗi #82: tự thoát bóng sau boss khi còn hai người hoặc
+một người (cả hai hướng rời). Vào thẳng Golem thua đúng.
+actors715 chủ rời bị BLOCKED do lệch ô, thay bằng retry722 đúng vị trí.
+
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP thường | Forest12 hết giờ, hòa, thưởng đúng. | Loại người, rời trận, map khác. |
-| Săn thủ lĩnh | Forest12 hết giờ, hòa, thưởng đúng. | Cờ, chọn ngẫu nhiên, hồi sinh, chuyển vai. |
-| Multiplayer | Hai ván, bốn khoản thưởng, hai máy. | 2v2, mất kết nối. |
-| Monster | Chưa chấm trên cặp gói này. | Đồng bộ, đợt sau, thắng ngoài Golem. |
+| PvP thường | Chưa chấm trên cặp gói này. | 2v2, rời trận, hết giờ. |
+| Săn thủ lĩnh | Xem lịch sử riêng bên dưới. | Cờ, chọn vai, hồi sinh. |
+| Multiplayer | Hai máy, hai hướng rời khi đánh boss. | Mất kết nối, đổi chủ. |
+| Monster | MonWarsBBR → MonGolem01. | Đồng bộ, đợt sau, thắng ngoài Golem. |
 | Shop và trang bị | Kiểm dữ liệu 8.165 dòng, 373 map. | Chưa chấm ảnh và hành vi trên gói này. |
 | Lifecycle | Hai Account và về sảnh. | Guest, chuyển tài khoản, resize, tray, EN/KO. |
 
-**Lịch sử, không chuyển điểm.** [CP469](../evidence/checkpoints/records/CP469.json)
+**Lịch sử, không chuyển điểm.** [CP470](../evidence/checkpoints/records/CP470.json)
+S1 `16f4f8ebe3e1`, player372: #81 Forest12 đã sửa (#1255), PvP 185 → 121 giây,
+Săn thủ lĩnh 186 → 122, hai ván hòa đúng thưởng. Trên S1 `86df4772bc8a`
+cùng player372, four721 đã kiểm lại chuyển vai Forest07, đủ 8 khoản,
+KILL của D 01 → 00 trên bốn máy. Chưa có cờ riêng.
+[CP469](../evidence/checkpoints/records/CP469.json)
 S1 `7d915346d7ac`, player403: #80 hết hiện người đã rời khi chuyển màn
 hai chiều (clean701, tám ảnh). control705 đạt 3/3 P0, thắng Golem sau
 boss, thua khi rời một người. PR #1253 đã gộp. Gói timer712 tách riêng.
@@ -75,7 +83,8 @@ hoặc qua boss. sync625 FAIL cả hai đường: lệch 17,75% và 13,45% (ngư
 60 đã chạy, 56 PASS, 4 FAIL và 3 BLOCKED riêng. Đã thử tray, Guest → Account,
 tặng, bán, xóa, gắn/tháo hai boom, Pet và thuê.
 
-**Sổ lỗi từ CP413:** 81 phát hiện, 67 có sửa, 65 kiểm lại đạt, 16 còn mở.
+**Sổ lỗi từ CP413:** 82 phát hiện, 67 có sửa, 65 kiểm lại đạt, 17 còn mở.
+Cần kiểm lại #82 sau khi sửa đường chuyển màn.
 Còn cờ, rớt chủ khi thay bot, mở lại sau xóa, Back, giờ theo biến thể,
 lệch quái, giữ Space, menu tháo, chữ Hàn Hồ ly, đứng ở kết quả Zombie,
 đợt quái sau, nhãn hòa AI, áo và lớp phụ kiện, nhãn nhận quà,

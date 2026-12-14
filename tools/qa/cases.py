@@ -35,7 +35,8 @@ PVP_MAPS = {recipe: "Forest12" if recipe.endswith("-forest12") else "Forest07"
 
 WAVE_HITS = {"pen-hit": ("MonPen01", 10), "seal-hit": ("MonSeal01", 8), "turtle-hit": ("MonTurtle01", 28)}
 
-STAGE_EXIT = {"boss-host-stage", "boss-guest-stage"}
+STAGE_LOSS = {"boss-host-loss", "boss-guest-loss"}
+STAGE_EXIT = {"boss-host-stage", "boss-guest-stage", *STAGE_LOSS}
 EXIT_BOSS = {"boss-host-quit", "boss-guest-quit", *STAGE_EXIT}
 
 DEFEAT_MAPS = {
@@ -46,6 +47,7 @@ DEFEAT_MAPS = {
     "seal-defeat": "MonSeal01",
     "turtle-defeat": "MonTurtle01",
     "golem-defeat": "MonGolem01",
+    "boss-defeat": "MonWarsBBR",
 }
 
 
@@ -186,8 +188,11 @@ TURTLE-DEFEAT|P0|C|create map ready play result return_room leave|MonTurtle01: b
 GOLEM-HOST-QUIT|P0|C|create map ready play result return_room leave|MonGolem01: host leaves, guest can still plant and lose, no PvP victory|golem-host-quit
 GOLEM-GUEST-QUIT|P0|C|create map ready play result return_room leave|MonGolem01: guest leaves, host can still plant and lose, no PvP victory|golem-guest-quit
 GOLEM-DEFEAT|P0|C|create map ready play result return_room leave|MonGolem01: both plant apart and die to their own blasts and lose, no draw or duplicate reward|golem-defeat
+BOSS-DEFEAT|P0|C|create map ready play result return_room leave|MonWarsBBR: both clear boss, plant apart on Golem, see both traps and lose once|boss-defeat
 BOSS-EXIT-ROSTER|P0|C|create map ready play quit_match|MonWarsBBR: guest must not reappear on MonGolem01 after leaving|boss-guest-stage
 BOSS-EXIT-HOST|P0|C|create map ready play quit_match|MonWarsBBR: host must not overlap surviving guest on MonGolem01 after leaving|boss-host-stage
+BOSS-LOSS-HOST|P0|C|create map ready play result return_room leave|MonWarsBBR: host leaves, guest clears boss, plants on Golem and loses; 0/30 rewards|boss-host-loss
+BOSS-LOSS-GUEST|P0|C|create map ready play result return_room leave|MonWarsBBR: guest leaves, host clears boss, plants on Golem and loses; 30/0 rewards|boss-guest-loss
 BOSS-HOST-QUIT|P0|C|create map ready play quit_match|MonWarsBBR: guest lands one hit before host leaves, then two from the same tile, HP preserved, no reward|boss-host-quit
 BOSS-GUEST-QUIT|P0|C|create map ready play quit_match|MonWarsBBR: host lands one hit before guest leaves, then two from the same tile, HP preserved, no reward|boss-guest-quit
 BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
