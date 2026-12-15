@@ -205,8 +205,8 @@ fn infer_sysitem_fields(
             // 0xB34030 resolves the character through Attr/BomberAttr before
             // formatting Axx. For missing sets use a real asset in the same slot.
             let character = match char_hint {
-                5 | 6 | 8 | 9 | 10 => u32::from(char_hint),
-                20 | 21 | 23 => 100 + u32::from(char_hint),
+                4 | 5 | 6 | 8 | 9 | 10 => u32::from(char_hint),
+                20 | 21 | 23 | 27 | 28 => 100 + u32::from(char_hint),
                 26 => 126,
                 _ => 6,
             };
@@ -242,11 +242,19 @@ fn infer_sysitem_fields(
                 return (0, 8, 2 + item_id % 5);
             }
             // KR 날개 rows in 2/7, including their generic 255/0 aliases.
-            let letter_idx = match item_id {
-                702 | 703 | 35077 | 35096 | 35397 | 35819 | 35910 | 36032 | 150325 | 150585
-                | 150810 => 4,
-                _ if item_id.is_multiple_of(2) => 6,
-                _ => 4,
+            // Generic rows have no CharDeco letter in the icon. Their Shop
+            // tab is the stable discriminator: 2/7 is the E (wing) layer and
+            // 2/9 is the I (MotionBlur) layer. Keep the legacy fallback only
+            // for other tabs whose generic aliases still need a best effort.
+            let letter_idx = match shop_tab {
+                [2, 7] => 4,
+                [2, 9] => 8,
+                _ => match item_id {
+                    702 | 703 | 35077 | 35096 | 35397 | 35819 | 35910 | 36032 | 150325 | 150585
+                    | 150810 => 4,
+                    _ if item_id.is_multiple_of(2) => 6,
+                    _ => 4,
+                },
             };
             (0, letter_idx, 1 + (item_id % 6))
         }
@@ -365,4 +373,30 @@ fn legacy_dragoni_sku_maps_to_green_dragon_pet_type() {
         infer_sysitem_fields(59, 150_151, b"Item/AvatarDeco", b"", 0, [0, 0]).0,
         4
     );
+}
+
+#[test]
+fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
+    assert_eq!(
+        infer_sysitem_fields(12, 70_002, b"Item/CharDeco", b"", 0, [2, 7]),
+        (0, 4, 1 + 70_002 % 6)
+    );
+    assert_eq!(
+        infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
+        (0, 8, 1 + 70_003 % 6)
+    );
+    for (hint, expected) in [(4u16, 4u32), (27, 127), (28, 128)] {
+        assert_eq!(
+            infer_sysitem_fields(
+                19,
+                70_100 + u32::from(hint),
+                b"Item/AvatarDeco",
+                b"",
+                hint,
+                [2, 5]
+            )
+            .0,
+            expected
+        );
+    }
 }

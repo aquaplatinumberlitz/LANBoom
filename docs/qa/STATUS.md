@@ -1,4 +1,4 @@
-# LANBoom · QA trước Open Beta · 15/12/2026
+# LANBoom · QA trước Open Beta · 16/12/2026
 
 **Chưa đạt Open Beta.** [CP483](../evidence/checkpoints/records/CP483.json) · Wine 10 VI, KR 00967.
 S1 checked881 sau #1275: sáu trận Forest07 bốn máy, đủ 24 khoản,
@@ -13,21 +13,31 @@ Lô tiếp theo trên cùng S1 `44ac0c…` + LANBoom `c84a77…`: roster Pen/Sea
 hit khi người chơi còn sống); Golem thắng đạt, chuỗi Boss → Golem **BLOCKED** vì
 thiếu ảnh preview `MonWarsBBR`. Lượt role RC4 bị loại khỏi bảng do fixture ảnh
 không khớp gói client. Đã sửa ánh xạ Pet Dragoni `150151 → GreenDragon type 4`
-trong commit `f20b67f9`, Rust/kr-wire 143/143 đạt.
+trong commit `f20b67f9`, Rust/kr-wire 143/143 đạt. Đợt Shop tiếp theo đã sửa
+ánh xạ lớp CharDeco generic theo tab, char_hint 4/27/28, ưu tiên bản ghi Pet
+Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện tại
+đạt `kr-wire 144/144` và `f4a_economy_wire_tests 5/5`.
 
 <!-- counts -->
 
-S1 `44ac0c9bf4f2` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
+S1 `44ac0c9bf4f2` · LANBoom `c84a77cc3c69` (lô runtime multiplayer cũ).
+Gói Shop static/runtime mới: BoomServer `343ed75f7704…`, LANBoom client giữ
+`07835188b191…`; không cộng PASS lịch sử vào build mới.
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 97 | 91 | 18 | 18 | 0 | 0 | 2 | 77 |
-| P1 | 78 | 54 | 5 | 5 | 0 | 0 | 0 | 73 |
+| P0 | 97 | 91 | 19 | 19 | 0 | 0 | 2 | 76 |
+| P1 | 78 | 54 | 12 | 5 | 0 | 0 | 7 | 66 |
 | P2 | 9 | 7 | 0 | 0 | 0 | 0 | 0 | 9 |
-| Tổng | 184 | 152 | 23 | 23 | 0 | 0 | 2 | 159 |
+| Tổng | 184 | 152 | 30 | 24 | 0 | 0 | 9 | 142 |
 
-Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa1215-roster-c84`, `qa1215-hit-c84`, `qa1215-win-c84`, `qa1215-ai-c84`, `qa1215-ai-repeat-c84`.
+Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa1215-roster-c84`, `qa1215-hit-c84`, `qa1215-win-c84`, `qa1215-ai-c84`, `qa1215-ai-repeat-c84`, `qa1216-shop-runtime2`.
 FAIL bổ sung: không.
+
+`qa1216-shop-runtime2`: CATALOG static PASS với 21 map và 8.165 dòng stock.
+GE-BUG-010…016 đều BLOCKED ở runtime vì cần thao tác Wine/2 client hoặc fixture
+map/namespace; BLOCKED không được tính là PASS hành vi. Bản sửa mới chưa có
+PASS runtime Shop.
 
 <!-- end counts -->
 
@@ -37,7 +47,7 @@ FAIL bổ sung: không.
 | Săn thủ lĩnh | Forest07, ngắt chủ chốt trận, đổi đội và cứu A trước khi hạ C rồi B. | Cờ, hồi sinh, luật khi mất thủ lĩnh ở ba đội. |
 | Multiplayer, lifecycle | Cả hai chế độ: ngắt B, vào lại cùng phòng. | Ready sớm, Internet, tray, DPI, EN/KO. |
 | Monster, AI | Roster Pen/Seal/Turtle/Snow, hit Pen/Turtle/Snow, Golem thắng; AI Battle 6/6 gồm hai trận lặp. | Hit Seal, Boss → Golem, lệch vị trí quái, đợt sau, AI đồng bộ sâu hơn. |
-| Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
+| Shop và trang bị | Dữ liệu 8.165 dòng, 373 map; static catalog và wire regression đạt. | Ảnh và hành vi; GE-BUG-010…016 runtime còn BLOCKED. |
 
 **Cùng S1, player403** `700793f0bc10`, mon883, không cộng vào bảng:
 hai người hạ đủ 18 Golem trực tiếp và sau boss, cả hai thấy PERFECT,

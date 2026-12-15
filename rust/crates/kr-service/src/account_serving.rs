@@ -515,9 +515,16 @@ impl LoadedShopSsi1Catalog {
                     || (rec.item_type == 19 && matches!(tab, [2, 4..=7]))
                     || (rec.item_type == 59
                         && rec.field_56 != 0
-                        && sys_items_by_id
-                            .get(&rec.item_id)
-                            .is_some_and(|old| old.item_type == 59 && old.field_56 == 0))
+                        // Dragoni (150151) is listed first as a generic
+                        // AvatarDeco row and later as the real Pet row.
+                        // Prefer the decoded species regardless of the
+                        // placeholder row's category.
+                        && sys_items_by_id.get(&rec.item_id).is_some_and(|old| {
+                            old.item_type != 59
+                                || old.field_56 == 0
+                                || (rec.icon.starts_with(b"Item/ItemPet")
+                                    && !old.icon.starts_with(b"Item/ItemPet"))
+                        }))
                 {
                     sys_items_by_id.insert(rec.item_id, rec);
                 } else {
@@ -1199,7 +1206,11 @@ impl LoadedShopSsi1Catalog {
                 }
                 // SlotDeco / Room Slot / Badge / IDDeco / Fanfare (`O do`: cat 4, 5, 6, 10, 18, 28, 29)
                 4 | 5 | 6 | 10 | 18 | 28 | 29 if out.slot_decos.len() < 9 => {
-                    if rec.item_type == 5
+                    // LevelChanger stock rows are category 29 in KR 00967
+                    // (`Item/LevelIconNNN`), not category 5.  The latter is
+                    // an older local alias and left the peer projection at
+                    // the default 0xFF for real level-hide items.
+                    if matches!(rec.item_type, 5 | 29)
                         && out.key == 0xFF
                         && let Some(idx) = leaf
                             .strip_prefix("LevelIcon")

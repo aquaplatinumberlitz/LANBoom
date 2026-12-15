@@ -53,6 +53,16 @@ fn localized_stock_preserves_kr_cosmetic_layers_across_aliases() {
         gear.char_decos.iter().map(|row| row.1).collect::<Vec<_>>(),
         [4, 8]
     );
+
+    // LevelChanger is a real category-29 row.  It must project its
+    // LevelIcon index to peers instead of remaining at the 0xFF sentinel.
+    let level = items
+        .values()
+        .find(|rec| rec.item_type == 29 && rec.icon.starts_with(b"Item/LevelIcon"))
+        .expect("KR catalog contains a LevelIcon row");
+    let level_sku = format!("kr-sysitem-{}", level.item_id);
+    let projected = shop.project_equipped_accessories([level_sku.as_str()]);
+    assert_ne!(projected.key, 0xFF);
 }
 
 struct TempDir(PathBuf);
