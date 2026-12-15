@@ -35,6 +35,8 @@ Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa
 FAIL bổ sung: không.
 
 `qa1216-shop-runtime2`: CATALOG static PASS với 21 map và 8.165 dòng stock.
+`qa1216-shop-monster` dùng đúng gói Monster 373 map cũng PASS CATALOG với
+8.165 dòng; vì vậy việc thiếu map không còn là blocker cho nhóm Shop.
 GE-BUG-010…016 đều BLOCKED ở runtime vì cần thao tác Wine/2 client hoặc fixture
 map/namespace; BLOCKED không được tính là PASS hành vi. Bản sửa mới chưa có
 PASS runtime Shop.
