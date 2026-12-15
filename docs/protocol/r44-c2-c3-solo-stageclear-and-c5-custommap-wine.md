@@ -1335,3 +1335,40 @@ của 3af90a65, #1272). Đối chứng dash794 của CP479.
   khi loại một con 72/72, sau khi B rời còn 73 trên A. Không giao
   lại quyền, chủ đặt được, thua +30, khách +0. Cả hai hướng đạt
   trên các lượt có đủ bằng chứng, không cộng hai DB khác nhau.
+
+### CP483 — Forest07 và Golem sau khi tách điều khiển phòng
+
+* Wine 10 VI trên KR 00967, S1 checked881 `32a6e109ffc7`, 6b7acf8a
+  sau #1275. pvp882 (fit814, player813 `c84a77cc3c69`), bốn máy trên
+  Forest07. Chủ B ngắt rồi vào lại: Săn thủ lĩnh chốt dù C còn,
+  PvP chờ C bị loại. Cả hai chế độ đổi đội xóa Ready của ba khách,
+  thử riêng D cứu A trước khi C rồi B bị loại. SAVE 01, KILL 00 trên
+  cả bốn máy. Kiểm lại bằng tools.qa.rounds và panels865.py: sáu trận,
+  24 khoản, ID 2–5 tăng lần lượt 460, 120, 180, 600 cho cả vàng và EXP.
+  110 ô vàng đúng trên 22 ảnh. Chưa kiểm cờ hay hồi sinh.
+* mon883 (ai501, player403 `700793f0bc10`): vào thẳng MonGolem01
+  rồi qua MonWarsBBR, hạ 18 Golem mỗi lượt, cả hai thấy PERFECT,
+  trận 3 và 4 mỗi người +100 EXP và +100 vàng mỗi trận. GOLEM-SYNC
+  BLOCKED: lệch trung vị 12,855%, đỉnh 23,62%, 16.754 pixel khác
+  ở trung vị. 135-A và 136-B cùng 01:43 nhưng quái dưới trái đi
+  khác vị trí. Cửa sổ đọc X11 tối đa 4,26 ms, relay chuyển vào QUIC
+  3.266/3.266. Không chấm đạt đồng bộ từ kết quả trận hay bộ đếm.
+  Sau boss cũng BLOCKED: 9,38/16,22%, trung vị 15.726,5 pixel,
+  cửa sổ 3,66 ms, chuyển 1.936/1.936. Cả hai thấy thanh máu đổi cam
+  ở đòn 5, hạ ở đòn 10; đồng hồ giảm và đặt lại khi chuyển màn.
+  BOSS-GAUGE và BOSS-CLOCK dùng cùng lượt chơi, không thêm trận thắng.
+* Ngoài điểm: pulse850 trên fast829, thay companion để đo (fine316.py
+  và burst221.py, như CP450). A gửi và B nhận đủ 4.141/4.141, trung vị
+  3,91 ms, p95 11,97 ms, đỉnh 17,71 ms. compare302.py: 128 cặp đọc
+  đồng thời lệch trung vị 14,14%, đọc B muộn một ảnh (100,6 ms)
+  còn 3,36% trên 127 cặp. Đây không phải ảnh tại thời điểm render.
+* Ngoài điểm: trên 9291ae5b, trace863/ab871/check880 lần lượt dùng
+  step862.diff (ghi mốc), slice870.diff (thử gửi khi relay thức),
+  flush879.diff (thử 5 ms). timing878.py đo từ hạn của lô 132 tới
+  ghi xong, không phải thời gian qua mạng. Vào thẳng, trung vị
+  38,241 → 28,955 → 4,476 ms; lệch ảnh trung vị 16,215 → 17,64 →
+  14,45%. Sau boss, 48,087 → 24,368 → 5,392 ms; lệch 12,505 →
+  8,435 → 10,66%. Sau 600, cả ba có 42 đầu vào 132 nhưng 38 lần
+  ghi cho khách. Bốn yêu cầu cuối (ID 0–3) đều nằm **giữa** hai
+  yêu cầu 202 rời trận, không phải mất bốn gói khi còn đủ hai máy.
+  Chưa đủ căn cứ đổi nhịp server; giữ nguyên cả ba thử nghiệm ở local.
