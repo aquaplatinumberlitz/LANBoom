@@ -268,6 +268,12 @@ fn infer_sysitem_fields(
                 pt
             } else if (600_001..=600_094).contains(&item_id) {
                 item_id - 600_000
+            // `드라고니` is a legacy AvatarDeco SKU rather than an Item/PetNN
+            // icon.  The KR PetTable still identifies it as GreenDragon (type 4).
+            // Keep this explicit mapping ahead of the zero fallback so buying
+            // key=4100192 cannot create an unusable pet_type=0 record.
+            } else if item_id == 150_151 {
+                4
             } else {
                 0
             };
@@ -351,4 +357,12 @@ fn stock_bomb_index_requires_known_art_and_a_numeric_suffix() {
             expected
         );
     }
+}
+
+#[test]
+fn legacy_dragoni_sku_maps_to_green_dragon_pet_type() {
+    assert_eq!(
+        infer_sysitem_fields(59, 150_151, b"Item/AvatarDeco", b"", 0, [0, 0]).0,
+        4
+    );
 }
