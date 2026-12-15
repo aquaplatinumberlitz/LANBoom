@@ -8,18 +8,25 @@ S1 checked881 sau #1275: sáu trận Forest07 bốn máy, đủ 24 khoản,
 **Đề RC3 riêng: 15/16 PASS**, gồm 5/5 P0. P2 còn nhãn người nhận lấn ô nhập.
 Không lấy điểm bản khác để bù. Đã chạy = PASS + FAIL + FLAKY, mỗi ID một lần.
 
+Lô tiếp theo trên cùng S1 `44ac0c…` + LANBoom `c84a77…`: roster Pen/Seal/Turtle/Snow
+đạt 4/4; hit Snow/Turtle/Pen đạt 3/4 (Seal **BLOCKED** vì kịch bản không tạo được
+hit khi người chơi còn sống); Golem thắng đạt, chuỗi Boss → Golem **BLOCKED** vì
+thiếu ảnh preview `MonWarsBBR`. Lượt role RC4 bị loại khỏi bảng do fixture ảnh
+không khớp gói client. Đã sửa ánh xạ Pet Dragoni `150151 → GreenDragon type 4`
+trong commit `f20b67f9`, Rust/kr-wire 143/143 đạt.
+
 <!-- counts -->
 
-S1 `32a6e109ffc7` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
+S1 `44ac0c9bf4f2` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 97 | 91 | 5 | 5 | 0 | 0 | 0 | 92 |
+| P0 | 97 | 91 | 16 | 16 | 0 | 0 | 2 | 79 |
 | P1 | 78 | 54 | 1 | 1 | 0 | 0 | 0 | 77 |
 | P2 | 9 | 7 | 0 | 0 | 0 | 0 | 0 | 9 |
-| Tổng | 184 | 152 | 6 | 6 | 0 | 0 | 0 | 178 |
+| Tổng | 184 | 152 | 17 | 17 | 0 | 0 | 2 | 165 |
 
-Lô: `qa1129-pvp882`.
+Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa1215-roster-c84`, `qa1215-hit-c84`, `qa1215-win-c84`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
@@ -29,7 +36,7 @@ FAIL bổ sung: không.
 | PvP | Forest07, 2v2 ngắt chủ, đổi đội xóa Ready, cứu đồng đội. | Hòa, map khác. |
 | Săn thủ lĩnh | Forest07, ngắt chủ chốt trận, đổi đội và cứu A trước khi hạ C rồi B. | Cờ, hồi sinh, luật khi mất thủ lĩnh ở ba đội. |
 | Multiplayer, lifecycle | Cả hai chế độ: ngắt B, vào lại cùng phòng. | Ready sớm, Internet, tray, DPI, EN/KO. |
-| Monster, AI | Xem player403 bên dưới. | Lệch quái, đợt sau, thắng đủ map và AI. |
+| Monster, AI | Roster Pen/Seal/Turtle/Snow, hit Pen/Turtle/Snow, Golem thắng trên player813. | Hit Seal, Boss → Golem, lệch vị trí quái, đợt sau, AI Battle. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
 **Cùng S1, player403** `700793f0bc10`, mon883, không cộng vào bảng:
