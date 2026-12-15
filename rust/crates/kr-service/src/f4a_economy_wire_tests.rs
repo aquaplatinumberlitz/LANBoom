@@ -63,6 +63,8 @@ fn localized_stock_preserves_kr_cosmetic_layers_across_aliases() {
     let level_sku = format!("kr-sysitem-{}", level.item_id);
     let projected = shop.project_equipped_accessories([level_sku.as_str()]);
     assert_ne!(projected.key, 0xFF);
+    let legacy_level = shop.project_equipped_accessories(["kr-sysitem-16"]);
+    assert_ne!(legacy_level.key, 0xFF);
 }
 
 struct TempDir(PathBuf);
