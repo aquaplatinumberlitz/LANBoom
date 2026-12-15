@@ -3366,7 +3366,7 @@ impl Session {
                 if next
                     .members
                     .get(&member.identity)
-                    .is_some_and(|m| m.pending_team.is_some())
+                    .is_some_and(|m| m.pending_team.is_some() || m.pending_character.is_some())
                 {
                     changed = Some(member);
                 }
@@ -3383,7 +3383,7 @@ impl Session {
                 }
             }
             if let Some(subject) = changed {
-                // The team update already includes every final slot.
+                // The choice update already includes every final slot.
                 let mut effects = Vec::new();
                 r.choice_effects(&next, subject, &mut effects)?;
                 r.publish(next, effects)?;

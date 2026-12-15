@@ -87,6 +87,7 @@ pub struct Member {
     pub(crate) accessories: kr_wire::kr00967::SlotAccessoryPacket,
     pub(crate) fanfare: Option<u16>,
     pub(crate) pending_team: Option<u8>,
+    pub(crate) pending_character: Option<u16>,
     pub(crate) pending_ready: bool,
     pub(crate) pet: Option<kr_wire::kr00967::PetInfo>,
     pub(crate) level: u16,
@@ -984,6 +985,7 @@ impl Room {
                 accessories: kr_wire::kr00967::SlotAccessoryPacket::default(),
                 fanfare: None,
                 pending_team: None,
+                pending_character: None,
                 pending_ready: false,
                 pet: None,
                 level: 0,
@@ -1018,9 +1020,14 @@ impl Room {
         }
         m.setup = true;
         m.pending_ready = false;
-        // Start104 may complete setup before the writer. Consume the choice
-        // here so both paths use the same team and clear guest readiness.
-        if let Some(team) = m.pending_team.take() {
+        // Both the final write and a fast Start104 can finish setup.
+        // Each choose call accepts exactly one field; publish only the final roster.
+        let character = m.pending_character.take();
+        let team = m.pending_team.take();
+        if let Some(character) = character {
+            self.choose(key, Some(character), None)?;
+        }
+        if let Some(team) = team {
             self.choose(key, None, Some(team))?;
         }
         Ok(())

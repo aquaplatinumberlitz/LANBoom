@@ -3,6 +3,13 @@ use super::*;
 use std::ops::ControlFlow;
 
 impl Runtime {
+    fn awaiting_roster(&self, member: &Member) -> bool {
+        self.rules.c2_c3.utilities
+            && self.model.phase == Phase::Idle
+            && !member.setup
+            && self.requested.contains(&member.key)
+    }
+
     pub(super) fn choice_effects(
         &self,
         next: &Room,
@@ -86,7 +93,10 @@ impl Session {
     ) -> bool {
         rules.allow_class_c_characters
             && matches!(*phase, Phase::Idle | Phase::Ending { .. })
-            && member.character.is_some_and(crate::characters::is_class_c)
+            && member
+                .pending_character
+                .or(member.character)
+                .is_some_and(crate::characters::is_class_c)
             && character == 0
     }
     pub(crate) fn prepare_character(&self, body: &[u8]) -> io::Result<Option<(Membership, u16)>> {
@@ -105,6 +115,9 @@ impl Session {
         // Validate phase/setup/current membership before a soft rejection. This
         // preview never clears Ready in the published room or touches the DB.
         let mut preview = runtime.model.clone();
+        if runtime.awaiting_roster(&member) {
+            preview.setup(member.key)?;
+        }
         preview.choose(member.key, member.character, None)?;
         let catalog = runtime
             .managed_round
@@ -163,23 +176,6 @@ impl Session {
                 if next.waiting.ai_battle && team.is_some_and(|t| t != member.team) {
                     return Ok(ControlFlow::Break(()));
                 }
-                // Keep just the last validated team on this membership, without
-                // allowing early Ready or overriding an in-flight 110.
-                if let Some(team) = team
-                    && r.rules.c2_c3.utilities
-                    && next.phase == Phase::Idle
-                    && !member.setup
-                    && r.requested.contains(&member.key)
-                {
-                    let current = r
-                        .model
-                        .members
-                        .get_mut(&member.key.identity)
-                        .expect("current member");
-                    current.pending_team = Some(team);
-                    current.pending_ready = false;
-                    return Ok(ControlFlow::Break(()));
-                }
                 if let Some(key) = character
                     && Self::is_class_c_auto_reset(&r.rules, &next.phase, &member, key)
                 {
@@ -191,6 +187,25 @@ impl Session {
                             .and_then(|p| p.characters.as_ref())
                             .map_or(!matches!(key, 0 | 1), |catalog| catalog.get(key).is_err())
                     });
+                    if r.awaiting_roster(&member) {
+                        // A queued roster already restores an unsupported choice.
+                        // Do not send a competing 110 or replace a valid pending pick.
+                        let mut preview = next.clone();
+                        preview.setup(member.key)?;
+                        if unsupported {
+                            return Ok(ControlFlow::Continue(Some("unmeasured_character")));
+                        }
+                        preview.choose(member.key, character, team)?;
+                        let current = r
+                            .model
+                            .members
+                            .get_mut(&member.key.identity)
+                            .expect("current member");
+                        current.pending_character = character.or(current.pending_character);
+                        current.pending_team = team.or(current.pending_team);
+                        current.pending_ready = false;
+                        return Ok(ControlFlow::Break(()));
+                    }
                     if unsupported {
                         let mut preview = next.clone();
                         preview.choose(member.key, member.character, None)?;
