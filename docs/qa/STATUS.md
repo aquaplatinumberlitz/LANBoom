@@ -21,12 +21,12 @@ S1 `44ac0c9bf4f2` · LANBoom `c84a77cc3c69` (SHA-256 gói Linux).
 
 | Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 97 | 91 | 16 | 16 | 0 | 0 | 2 | 79 |
-| P1 | 78 | 54 | 1 | 1 | 0 | 0 | 0 | 77 |
+| P0 | 97 | 91 | 18 | 18 | 0 | 0 | 2 | 77 |
+| P1 | 78 | 54 | 5 | 5 | 0 | 0 | 0 | 73 |
 | P2 | 9 | 7 | 0 | 0 | 0 | 0 | 0 | 9 |
-| Tổng | 184 | 152 | 17 | 17 | 0 | 0 | 2 | 165 |
+| Tổng | 184 | 152 | 23 | 23 | 0 | 0 | 2 | 159 |
 
-Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa1215-roster-c84`, `qa1215-hit-c84`, `qa1215-win-c84`.
+Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa1215-roster-c84`, `qa1215-hit-c84`, `qa1215-win-c84`, `qa1215-ai-c84`, `qa1215-ai-repeat-c84`.
 FAIL bổ sung: không.
 
 <!-- end counts -->
@@ -36,7 +36,7 @@ FAIL bổ sung: không.
 | PvP | Forest07, 2v2 ngắt chủ, đổi đội xóa Ready, cứu đồng đội. | Hòa, map khác. |
 | Săn thủ lĩnh | Forest07, ngắt chủ chốt trận, đổi đội và cứu A trước khi hạ C rồi B. | Cờ, hồi sinh, luật khi mất thủ lĩnh ở ba đội. |
 | Multiplayer, lifecycle | Cả hai chế độ: ngắt B, vào lại cùng phòng. | Ready sớm, Internet, tray, DPI, EN/KO. |
-| Monster, AI | Roster Pen/Seal/Turtle/Snow, hit Pen/Turtle/Snow, Golem thắng trên player813. | Hit Seal, Boss → Golem, lệch vị trí quái, đợt sau, AI Battle. |
+| Monster, AI | Roster Pen/Seal/Turtle/Snow, hit Pen/Turtle/Snow, Golem thắng; AI Battle 6/6 gồm hai trận lặp. | Hit Seal, Boss → Golem, lệch vị trí quái, đợt sau, AI đồng bộ sâu hơn. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map. | Ảnh và hành vi sau multiplayer. |
 
 **Cùng S1, player403** `700793f0bc10`, mon883, không cộng vào bảng:
