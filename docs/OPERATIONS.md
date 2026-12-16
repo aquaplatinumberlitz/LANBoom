@@ -389,6 +389,14 @@ Kết quả gồm schema, `default_enabled`, hệ thống bị loại trừ, th�
 <a id="launcher-art"></a>
 ### Ảnh nền tùy chọn của launcher
 
+Để dựng riêng gói thử Golem từ bộ v13, đặt `"golem_interval_ms": 100` ở cấp ngoài cùng
+của recipe người chơi. Builder chỉ đổi byte tại `0xA2D333` trên bản sao CA.exe của từng
+ngôn ngữ trước khi tính hash và đóng gói. Kiểm phát hành yêu cầu đủ ba hash VI/EN/KO
+cùng chu kỳ. Để quay lại 200 ms, dùng lại gói chuẩn hoặc bỏ trường này và dựng lại từ
+ba tệp nguồn v13 chưa sửa. Không thay CA.exe bên trong archive đã có manifest.
+Với `tools/pha_d_build_l10n_pack.py`, dùng `--golem-interval-ms 100` khi cần chạy
+preflight cả hai hệ điều hành trên candidate; mặc định vẫn là 200.
+
 Khi dựng gói, `tools/player_package.py` lấy ảnh từ `local/assets/launcher/launch.png` theo mặc định.
 Dùng `--launcher-art ĐƯỜNG_DẪN` để chỉ định ảnh khác. Khi có ảnh nguồn, máy dựng gói cần Python Pillow
 (CI dùng `Pillow==13.0.0`).

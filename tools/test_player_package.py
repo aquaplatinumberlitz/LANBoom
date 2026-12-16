@@ -1,5 +1,6 @@
 """Kiểm prefix/idx/hash của gói; dữ liệu nhỏ tự dựng không là oracle native."""
 import io
+import hashlib
 import json
 from pathlib import Path
 import os
@@ -18,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from player_package import (KR_PORTS, ROOT, TRIAL_EXE_PINS, build, digest, linux_runtime, preflight,
                             windows_runtime, write_linux_archive, write_windows_installer)
 from rust_package_runtime import friends_pack
+import player_package as package
 import rust_service_package as server
 import stage_portable_wine as portable_wine
 from test_kr_pack_install import fake_recipe
@@ -459,6 +461,42 @@ class PackageTests(unittest.TestCase):
             exe = next(row for row in rows if row['path'] == 'CA.exe')
             self.assertIn(b'patched-949x', (output / exe['payload']['path']).read_bytes())
         self.assertNotIn('original-must-not', (output / 'manifest.json').read_text())
+
+    @patch('player_package.GOLEM_INTERVAL_OFFSET', 2)
+    def test_golem_candidate_and_rollback_from_same_inputs(self):
+        originals, candidates = {}, {}
+        for lang, entry in self.recipe['languages'].items():
+            path = self.root / lang / 'CA.exe'
+            path.write_bytes(lang.encode() + struct.pack('<I', 200) + b'end')
+            entry['executable'] = file_pin(path)
+            originals[lang] = digest(path)
+            candidates[lang] = hashlib.sha256(lang.encode() + struct.pack('<I', 100) + b'end').hexdigest()
+        with patch.dict(TRIAL_EXE_PINS, originals), patch.dict(package.GOLEM_100_PINS, candidates):
+            manifests = []
+            for label, option, expected in [('trial', {'golem_interval_ms': 100}, candidates),
+                                            ('rollback', {}, originals)]:
+                output = self.root / label
+                build({**self.recipe, **option}, output, self.no_art)
+                langs = json.loads((output / 'manifest.json').read_bytes())['languages']
+                package.verify_client_set(langs)
+                manifests.append(langs)
+                for lang, data in langs.items():
+                    pin = next(row['payload'] for row in data['files'] if row['path'] == 'CA.exe')
+                    self.assertEqual(pin['sha256'], expected[lang])
+                    self.assertEqual(digest(output / pin['path']), expected[lang])
+                    self.assertEqual(digest(self.root / lang / 'CA.exe'), originals[lang])
+            with self.assertRaisesRegex(ValueError, 'cùng chu kỳ'):
+                package.verify_client_set(dict(manifests[0], ko=manifests[1]['ko']))
+            with patch.dict(package.GOLEM_100_PINS, vi='wrong'):
+                with self.assertRaisesRegex(ValueError, 'đầu ra'):
+                    build(dict(self.recipe, golem_interval_ms=100), self.root / 'bad', self.no_art)
+
+    def test_golem_invalid_selection_or_unknown_input(self):
+        for interval in (None, True, 100.0, 150, '100'):
+            with self.assertRaisesRegex(ValueError, 'golem_interval_ms'):
+                build(dict(self.recipe, golem_interval_ms=interval), self.root / 'bad', self.no_art)
+        with self.assertRaisesRegex(ValueError, 'đầu vào'):
+            build(dict(self.recipe, golem_interval_ms=100), self.root / 'bad', self.no_art)
 
     def test_launcher_art_is_optional_and_pins_resized_jpeg(self):
         from PIL import Image
