@@ -1771,6 +1771,20 @@ class Batch:
         for who in (host, guest):
             who.hover(420, 370)
             frame = who.frame()
+            # CP414: the joining client may still see a fanfare covering the
+            # host. Wait only on the identical LEVEL headers above the medals.
+            until = who.until(5)
+            covered = False
+            while ImageChops.difference(frame.crop((99, 146, 115, 153)),
+                                        frame.crop((205, 146, 221, 153))).getbbox():
+                if not covered:
+                    who.snap("medals-covered", frame)
+                    covered = True
+                if time.monotonic() >= until:
+                    who.snap("medals-obscured", frame)
+                    raise FileNotFoundError(f"{who.name}: LEVEL headers remain obscured")
+                time.sleep(0.15)
+                frame = who.frame()
             who.snap("medals", frame)
             for slot, (x, medal) in enumerate(zip((107, 213), medals, strict=True)):
                 diff = ImageChops.difference(medal, frame.crop((x-8, 154, x+8, 168)))
