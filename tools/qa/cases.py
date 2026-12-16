@@ -27,7 +27,7 @@ DRAW_CASES = {
 }
 
 UNEVEN = {"pvp-uneven", "captain-uneven"}
-SIX_SEATS = {"pvp-six", "captain-six", "captain-six-idle"}
+SIX_SEATS = {"pvp-six", "captain-six", "captain-six-idle", "captain-six-contact"}
 
 FOUR_SEATS = {
     "pvp-reteam-colors", "captain-reteam-colors",
@@ -119,6 +119,7 @@ CAPTAIN-UNEVEN|P2|C|create team leave|Reject a 2-1-1 room without starting Capta
 PVP-SIX|P0|C|create team ready play result return_room leave|Forest07 2v2v2: eliminate red and yellow, verify all six payouts and panels|pvp-six
 CAPTAIN-SIX|P0|C|create team ready play result return_room leave|Forest07 2v2v2: red captain then yellow captain fall, blue team wins|captain-six
 CAPTAIN-SIX-IDLE|P0|C|create team ready play result return_room leave|Forest07 2v2v2: only A and C fall, D and F remain idle, blue wins on all six screens and receipts|captain-six-idle
+CAPTAIN-SIX-CONTACT|P0|C|create team ready play result return_room leave|Forest07 2v2v2: D captures red captain A, probe red teammate E before yellow C falls; verify six receipts|captain-six-contact
 PVP-COLORS|P0|C|create team ready play result return_room leave|Forest07 four teams: green wins only after red, blue and yellow are eliminated|pvp-colors
 PVP-RETEAM|P0|C|create team ready reset_ready ready play result return_room leave|PvP host swaps color with three guests ready, confirm reset then play to completion|pvp-reteam-colors
 CAPTAIN-RETEAM|P0|C|create team ready reset_ready ready play result return_room leave|Captain host swaps color with three guests ready, confirm reset then play to completion|captain-reteam-colors

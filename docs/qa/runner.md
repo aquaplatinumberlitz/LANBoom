@@ -555,6 +555,14 @@ D và F đứng yên. Cần đúng hai lần đặt và hai báo chết, không 
 A, cả sáu máy thấy đội xanh thắng sau C, đủ nhãn và tiền từng người.
 Không dùng ca này để chấm quyền hành động của D ở `CAPTAIN-SIX`.
 
+`CAPTAIN-SIX-CONTACT` đảo màu D và E. D xanh mở đường và chạm A đỏ
+trong hạn 3 giây như ca chuyển vai. Khi A bị loại, E đỏ thử đặt boom
+trước khi C vàng tự loại. Kiểm 118 → sáu 159, ảnh, thứ tự, nhãn và
+thưởng cả sáu máy. Nếu tiếp xúc trễ thì BLOCKED, không coi tự chết là bị bắt.
+Đối chiếu [Namu §2.4.3](https://namu.moe/w/크레이지%20아케이드/게임%20모드)
+(bản lưu 06/11/2026, đọc 17/12/2026, dòng 212–214): cả đội bị loại ngay
+khi mất thủ lĩnh. Đây là nguồn tham khảo, không tự suy PASS từ tiền thưởng.
+
 `PVP-UNEVEN` và `CAPTAIN-UNEVEN` thử 2–1–1. Thêm mốc `uneven_dialog`
 cho tiêu đề bảng thông báo (x=272..518, y=190..228, ngưỡng 6,
 ảnh 037-B-interrupted của trio791/PVP-TRIO). Kiểm riêng phần nội dung

@@ -2479,7 +2479,8 @@ class Batch:
                 from .four import three_teams
 
                 verdict = three_teams(self, before, captain=case.recipe.startswith("captain-"),
-                                      idle=case.recipe == "captain-six-idle")
+                                      idle=case.recipe == "captain-six-idle",
+                                      contact=case.recipe == "captain-six-contact")
             elif four:
                 from .four import play
 

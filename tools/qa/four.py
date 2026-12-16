@@ -213,7 +213,7 @@ def uneven(batch, before, *, captain):
         raise AssertionError("uneven message wraps or overflows")
 
 
-def three_teams(batch, before, *, captain, idle=False):
+def three_teams(batch, before, *, captain, idle=False, contact=False):
     seats = tuple(batch.clients[k] for k in "ABCDEF")
     a, b, c, d, e, f = seats
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -223,18 +223,29 @@ def three_teams(batch, before, *, captain, idle=False):
     b.team()
     for who in (a, c, d, e, f):
         who.join()
-    e.team()
+    # Slot 3 is next to A on Forest07. Put D on blue for an enemy
+    # capture, leaving E on red to probe the defeated team's controls.
+    (d if contact else e).team()
     for who in (c, f):
         yellow(batch, who)
     start = start_round(batch, seats, captain)
     probes = []
+    teammate = e if contact else d
     order = (a, d, c) if captain else (a, d, c, f)
+    if contact:
+        touch_bubble(batch, a, d)
+        time.sleep(2)
+        if any(r.get("opcode") == 175 for r in batch.events()[start:]):
+            raise AssertionError("settled with two surviving captains")
+        for peer in seats:
+            peer.screen("match")
+        order = (e, c)
     if idle:
         order = (a, c)
     for who in order:
         marker = batch.mark(who.name, "self-trap")
         who.hold("space", .16)
-        if who is d:
+        if who is teammate:
             time.sleep(1)
             for peer in seats:
                 peer.snap("red-after-captain")
@@ -256,7 +267,8 @@ def three_teams(batch, before, *, captain, idle=False):
     save(batch.dest / "settlement.json", receipt)
     for who in (f, e, d, c, a, b):
         who.leave()
-    check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain, bool(probes))
+    check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain, bool(probes),
+                      contact=contact)
     check_labels(batch.dest, receipt, "ABCDEF", 0)
     if idle:
         return "PASS", "only two captains eliminated; six labels per screen and all payments checked"
@@ -267,7 +279,7 @@ def three_teams(batch, before, *, captain, idle=False):
     return "PASS", "three teams, six results, matching labels and payments"
 
 
-def check_three_teams(events, receipt, before, after, captain, planted):
+def check_three_teams(events, receipt, before, after, captain, planted, *, contact=False):
     streams, roles = {}, {}
     for row in events:
         if row["event"] != "native_tls_room_s2c":
@@ -289,14 +301,16 @@ def check_three_teams(events, receipt, before, after, captain, planted):
                 steps.append(row["subtype"])
         elif row["event"] == "native_tls_room_s2c" and op == 175:
             steps.append(op)
-    if steps != [118, 17, 19] * plants + [175] * 6:
+    prefix = [118, 118] if contact else []
+    if steps != prefix + [118, 17, 19] * plants + [175] * 6:
         raise AssertionError(f"unexpected three-team elimination or settlement order: {steps}")
-    expected = [196, *([159] * plants), 175, 180]
+    expected = [196, *([159] * (plants + len(prefix))), 175, 180]
     if len(streams) != 6 or any(seq != expected for seq in streams.values()):
         raise AssertionError(f"unexpected deliveries: {streams}")
     if roles != (dict.fromkeys(streams, [204, 205] * 3) if captain else {}):
         raise AssertionError("wrong captain initialization for three teams")
-    check_payments(receipt, before, after, "Forest07", (5, 0, 1, 0, 5, 1), 5)
+    teams = (5, 0, 1, 5, 0, 1) if contact else (5, 0, 1, 0, 5, 1)
+    check_payments(receipt, before, after, "Forest07", teams, 5)
 
 
 def check_map_panels(folder):
