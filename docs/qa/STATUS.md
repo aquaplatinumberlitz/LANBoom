@@ -164,3 +164,11 @@ dry-run đã tạo tại
 `local/retention/qa-capacity-20261216/plan-20261216T020502Z.json` với hash
 `d5b034486deb0267d9186f854867f2d0c155658ba9d999ae1dfd3c7606576781`; thao tác
 xoá chưa thực hiện, chờ phê duyệt theo quy định retention.
+
+### Q01 static/unit evidence
+
+`bot_ai` unit regression: **14/14 PASS**, gồm nhận dạng lệnh `!bot`/`/bot`,
+quyền host, tuỳ chọn SQLite và vòng đời bot. Hai chat integration test cũng
+**PASS** (prefix chủ đã xác thực, hàng đợi chat bị chặn đúng khi revoke/expiry/
+disconnect). Đây là bằng chứng server/packet; Q01 vẫn **chưa nghiệm thu runtime**
+vì chưa kiểm `!help`, trả lời trên client và khả năng hiển thị theo locale.
