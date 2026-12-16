@@ -550,6 +550,11 @@ boom. Đối chiếu sáu ảnh `red-after-captain`, yêu cầu 118 và các 159
 204/205 mỗi máy. Vẫn BLOCKED về quyền hành động của D cho tới khi rõ
 luật KR. Không gộp vào lô bốn máy để đối soát sổ.
 
+`CAPTAIN-SIX-IDLE` dùng cùng phòng ba đội nhưng chỉ A và C tự loại.
+D và F đứng yên. Cần đúng hai lần đặt và hai báo chết, không chốt sau
+A, cả sáu máy thấy đội xanh thắng sau C, đủ nhãn và tiền từng người.
+Không dùng ca này để chấm quyền hành động của D ở `CAPTAIN-SIX`.
+
 `PVP-UNEVEN` và `CAPTAIN-UNEVEN` thử 2–1–1. Thêm mốc `uneven_dialog`
 cho tiêu đề bảng thông báo (x=272..518, y=190..228, ngưỡng 6,
 ảnh 037-B-interrupted của trio791/PVP-TRIO). Kiểm riêng phần nội dung
@@ -791,7 +796,8 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
 - READY-EARLY dùng phòng thường và hai máy. Khách vào, bấm Ready khi
   thấy phòng và 585, đòi 95 trước setup, phía chủ thấy sẵn sàng, khách
   rời, ô trống, chủ rời. Chụp phòng trước bấm và lưu PNG sau bấm để tránh
-  bỏ lỡ cửa sổ do ghi ảnh. Lỡ cửa sổ không được tính đạt.
+  bỏ lỡ cửa sổ do ghi ảnh. Nếu 95 đến muộn nhưng chủ đã thấy Ready,
+  về sảnh cả hai, đối soát DB và vẫn báo BLOCKED để dùng lại phiên.
 - RC2-PET: với `qa1129-pet187.json` (Unlock All, Kami mini ở ô đầu)
   dùng cùng `permanent_pet: true` như PET-SWAP. Chỉ dịch khung tên
   +28 px khi biết trước không có dòng hạn. Giữ nguyên ngưỡng và ảnh mẫu.

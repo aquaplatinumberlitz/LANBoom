@@ -213,7 +213,7 @@ def uneven(batch, before, *, captain):
         raise AssertionError("uneven message wraps or overflows")
 
 
-def three_teams(batch, before, *, captain):
+def three_teams(batch, before, *, captain, idle=False):
     seats = tuple(batch.clients[k] for k in "ABCDEF")
     a, b, c, d, e, f = seats
     high = batch.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
@@ -228,7 +228,10 @@ def three_teams(batch, before, *, captain):
         yellow(batch, who)
     start = start_round(batch, seats, captain)
     probes = []
-    for who in ((a, d, c) if captain else (a, d, c, f)):
+    order = (a, d, c) if captain else (a, d, c, f)
+    if idle:
+        order = (a, c)
+    for who in order:
         marker = batch.mark(who.name, "self-trap")
         who.hold("space", .16)
         if who is d:
@@ -255,6 +258,8 @@ def three_teams(batch, before, *, captain):
         who.leave()
     check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain, bool(probes))
     check_labels(batch.dest, receipt, "ABCDEF", 0)
+    if idle:
+        return "PASS", "only two captains eliminated; six labels per screen and all payments checked"
     if captain:
         # The client lets D plant even after A has died. A valid receipt
         # cannot tell us whether that action was legal in the original mode.
@@ -273,10 +278,19 @@ def check_three_teams(events, receipt, before, after, captain, planted):
         if row.get("label") in ("captain204-init", "captain205-init"):
             roles.setdefault(key, []).append(op)
     plants = 2 + int(planted) if captain else 4
-    requests = [row for row in events if row["event"] == "native_tls_room_request"]
-    if (sum(row.get("opcode") == 118 for row in requests) != plants
-            or sum((row.get("opcode"), row.get("subtype")) == (127, 19) for row in requests) != plants):
-        raise AssertionError("unexpected placement or death count for three teams")
+    # Totals alone cannot detect a premature rank followed by a late death.
+    steps = []
+    for row in events:
+        op = row.get("opcode")
+        if row["event"] == "native_tls_room_request":
+            if op == 118:
+                steps.append(op)
+            elif op == 127 and row.get("subtype") in (17, 19):
+                steps.append(row["subtype"])
+        elif row["event"] == "native_tls_room_s2c" and op == 175:
+            steps.append(op)
+    if steps != [118, 17, 19] * plants + [175] * 6:
+        raise AssertionError(f"unexpected three-team elimination or settlement order: {steps}")
     expected = [196, *([159] * plants), 175, 180]
     if len(streams) != 6 or any(seq != expected for seq in streams.values()):
         raise AssertionError(f"unexpected deliveries: {streams}")

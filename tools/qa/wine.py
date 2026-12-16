@@ -2478,7 +2478,8 @@ class Batch:
             elif six:
                 from .four import three_teams
 
-                verdict = three_teams(self, before, captain=case.recipe == "captain-six")
+                verdict = three_teams(self, before, captain=case.recipe.startswith("captain-"),
+                                      idle=case.recipe == "captain-six-idle")
             elif four:
                 from .four import play
 
@@ -2598,7 +2599,9 @@ class Batch:
                 a.ready(b, joined_frame=frame)
                 self.event(start, "native_tls_room_setup_written")
                 if not setup_window(self.events()[start:], 95):
-                    raise FileNotFoundError("missed early Ready window")
+                    # Both clients are in a known ready room. Leave normally so
+                    # a timing miss doesn't force a second Wine startup.
+                    verdict = "BLOCKED", "missed early Ready window"
                 a.leave()
                 b.screen("empty1")
                 b.leave()
