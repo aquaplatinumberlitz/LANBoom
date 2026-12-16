@@ -183,3 +183,7 @@ gần nhất theo mode; Q05 chỉ có store tuỳ chọn bot theo tài khoản v
 `tier3_tier2_tier1_bot_commands...` **PASS**. Vì vậy Q03/Q04 giữ
 `NOT TESTED`, còn Q05 mới là bằng chứng static một phần, không tự nâng trạng
 thái nghiệm thu QOL.
+
+Rerun `cargo test --lib preferences` đạt **4/4 PASS** (bot preference,
+settings persistence và stale-write guards). Phạm vi vẫn là persistence nội
+bộ; chưa chứng minh client nhớ preset phòng/map sau relogin.
