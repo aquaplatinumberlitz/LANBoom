@@ -108,3 +108,14 @@ Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng v
 - Bước tiếp theo: hoàn tất lô multiplayer P0 đang dở (đặc biệt BOSS-GOLEM,
   GOLEM-SYNC, mất chủ và kết quả thua), sau đó dùng cùng phiên Wine tương thích
   để chấm Q01–Q05 theo nhóm chat/sảnh/phòng. QOL vẫn chưa có PASS runtime.
+
+### Kết quả runtime vừa thu được
+
+- `qa1129-pvp905` **PASS**: bốn ca rơi chủ/đổi đội và hai ca cứu đồng đội;
+  dữ liệu tiền và trạng thái phòng khớp bằng chứng của lượt chạy.
+- `qa1129-check908` **PASS**: chuyển chủ, Forest12 ở cả hai mode, chọn nhân vật
+  sớm và muộn; hai phía và DB đều khớp trong phạm vi ca.
+- `qa1129-coop906` **FAIL** `GOLEM-SYNC`; `BOSS-GOLEM` **BLOCKED** vì lệch
+  vị trí Golem. Thanh máu và đồng hồ boss đạt, nhưng không đóng P0 đồng bộ.
+- `qa1129-snow907` **BLOCKED**: cột giữa mới dọn được 4/5; phía chủ còn giữ
+  mask đá sau khi rời. Giữ nguyên bằng chứng, không đổi thành FAIL hay PASS.
