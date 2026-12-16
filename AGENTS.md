@@ -182,6 +182,22 @@ không nhân bản script điều khiển. Tiếp tục từ ca dở cùng build
   thời gian chạy ca. Chia lô thay vì chạy soak dài. Báo từng ca `PASS`, `FAIL`, `BLOCKED`,
   `NOT TESTED` hoặc `FLAKY`, nêu phần nào còn chấm ảnh thủ công.
 
+### Vệ sinh dung lượng và khóa build
+
+- `rust/target` là cache tái tạo, không phải bằng chứng. Trên máy này nó được đặt tại
+  `/mnt/m2sata/boom-kr-server-target` và symlink từ `rust/target`; giữ cách đặt này khi
+  tạo checkout mới nếu phân vùng phụ còn chỗ. Không chép target vào `local/` hoặc từng run Wine.
+- Trước T1/T2/T3, chạy `df -h /home /mnt/m2sata` và bảo đảm `/home` còn ít nhất 150 GiB
+  (khuyến nghị 180 GiB trước lô Wine). Dưới ngưỡng thì dừng trước khi tạo archive/prefix;
+  dùng `tools/local_retention.py` để tạo dry-run và chỉ `--apply` với đúng plan hash đã
+  được chủ dự án duyệt. Không tự xóa `local/runs`, `local/research`, cache hoặc evidence.
+- Chỉ cho phép một lệnh Cargo build/test lớn tại một thời điểm. Kiểm tra `ps` trước khi
+  chạy; nếu cần song song, đặt `CARGO_TARGET_DIR` riêng trên `/mnt/m2sata`. Không khởi
+  chạy lại cùng một test khi lệnh trước còn đang link.
+- Sau lượt build lỗi hoặc bị hủy, kiểm tra process còn sót và dung lượng trước khi tiếp tục.
+  Dọn bản sao Wine/prefix theo retention sau mỗi lượt; không dùng `cargo clean` nếu chưa
+  chắc target hiện tại chỉ là cache của mình.
+
 ## Kiểm và bàn giao
 
 CI GitHub Actions (`.github/workflows/docs.yml`, `rust.yml`) chạy trên mọi PR. CI phải đạt trước khi merge;

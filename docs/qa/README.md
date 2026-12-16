@@ -35,6 +35,11 @@ Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../
    build bản sửa. Cargo nhả khóa trước khi chạy hết test; thay tệp chạy lúc
    đó có thể làm ca tự khởi động lại qua `current_exe()` lỗi ENOENT, rồi nhiều
    ca dùng chung khóa báo `PoisonError`. Kiểm lỗi đầu trước khi đếm lỗi game.
+   Trước lô mới, kiểm tra `df -h /home /mnt/m2sata`; giữ ít nhất 150 GiB trống
+   trên `/home` (khuyến nghị 180 GiB trước Wine). `rust/target` nên dùng cache
+   chung trên `/mnt/m2sata` qua symlink, không tạo target đầy đủ cho mỗi worktree.
+   Không chạy hai cargo build/test lớn cùng lúc; nếu cần song song, đặt
+   `CARGO_TARGET_DIR` riêng trên phân vùng phụ và ghi rõ trong run.
 3. Tìm ca chưa xong đầu tiên trong báo cáo cùng build. Thiếu build, lệnh hoặc
    dữ liệu thử thì ghi rõ thứ thiếu và tiếp tục phần độc lập. Không dựng lại từ đầu.
 
