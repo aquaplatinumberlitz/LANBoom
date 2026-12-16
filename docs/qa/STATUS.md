@@ -94,3 +94,17 @@ rớt chủ khi thay bot (#1133), giữ Space (#1131). Chưa nghiệm thu Window
 Q05 (đã lưu tùy chọn ghép bot, chưa xác minh nhớ cấu hình phòng), Q08 (log
 launcher đã lọc), Q11 (server có lý do, nhiều lỗi cùng mã 229). Q03–04,
 Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng vào bảng hồi quy.
+
+## Cập nhật phiên QA 16/12/2026
+
+- T1 `qa1216-t1-qol` trên HEAD `889034c7`: `RUST` **PASS** 46 hồi quy Rust;
+  `L10N` **PASS** (giới hạn UI, không phải bằng chứng runtime); `CATALOG`
+  **BLOCKED** vì lượt này không được cấp archive BoomServer. Không suy PASS
+  Shop hoặc gameplay từ lượt T1.
+- Các kiểm gần nhất trên build runtime trước đó vẫn giữ nguyên provenance:
+  PvP/Monster đã có nhiều lượt PASS, nhưng đồng bộ vị trí Golem và các ca
+  Boss → Golem còn mở; xem các run được ghim trong CP483 và mục GOLEM-SYNC.
+  Không chạy lại hoặc cộng điểm khi hash gói thay đổi.
+- Bước tiếp theo: hoàn tất lô multiplayer P0 đang dở (đặc biệt BOSS-GOLEM,
+  GOLEM-SYNC, mất chủ và kết quả thua), sau đó dùng cùng phiên Wine tương thích
+  để chấm Q01–Q05 theo nhóm chat/sảnh/phòng. QOL vẫn chưa có PASS runtime.
