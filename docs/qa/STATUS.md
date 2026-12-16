@@ -177,3 +177,9 @@ vì chưa kiểm `!help`, trả lời trên client và khả năng hiển thị 
 cho health lifecycle: hai người online, room/round counters cập nhật, rồi
 drain về 0 sau shutdown/relogin. Đây là unit/integration evidence cho Q02,
 chưa phải kiểm lệnh `!online`/`!room` trên client Wine.
+
+Rà mã Q03–Q05: chưa có route runtime riêng cho `!ping`, chưa có store nhớ map
+gần nhất theo mode; Q05 chỉ có store tuỳ chọn bot theo tài khoản và kiểm unit
+`tier3_tier2_tier1_bot_commands...` **PASS**. Vì vậy Q03/Q04 giữ
+`NOT TESTED`, còn Q05 mới là bằng chứng static một phần, không tự nâng trạng
+thái nghiệm thu QOL.
