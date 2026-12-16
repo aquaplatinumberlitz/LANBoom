@@ -154,3 +154,13 @@ ghi tài liệu QOL; phần code gameplay không đổi giữa hai HEAD.
 - Shop: catalog hiện tại **PASS** 373 map và 8.165 dòng stock. Các ca hành vi
   GE-BUG-010…016 vẫn `BLOCKED` vì cần hai client/fixture đúng map; không suy
   sprite, giá hoặc khả năng mua từ catalog tĩnh.
+
+### Điều kiện chạy Wine
+
+Lượt `qa1216-captain-followup-wine` (CAPTAIN-SIX, CAPTAIN-RESCUE) bị
+**BLOCKED trước khi mở client** vì `/home` còn 149 GB, thấp hơn ngưỡng 150 GB
+của quy trình dọn local. Không có kết luận gameplay từ lượt này. Kế hoạch dọn
+dry-run đã tạo tại
+`local/retention/qa-capacity-20261216/plan-20261216T020502Z.json` với hash
+`d5b034486deb0267d9186f854867f2d0c155658ba9d999ae1dfd3c7606576781`; thao tác
+xoá chưa thực hiện, chờ phê duyệt theo quy định retention.
