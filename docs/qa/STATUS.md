@@ -172,3 +172,8 @@ quyền host, tuỳ chọn SQLite và vòng đời bot. Hai chat integration tes
 **PASS** (prefix chủ đã xác thực, hàng đợi chat bị chặn đúng khi revoke/expiry/
 disconnect). Đây là bằng chứng server/packet; Q01 vẫn **chưa nghiệm thu runtime**
 vì chưa kiểm `!help`, trả lời trên client và khả năng hiển thị theo locale.
+
+`live_writer_backup_restore_two_tls_players_and_shutdown_recovery` **PASS**
+cho health lifecycle: hai người online, room/round counters cập nhật, rồi
+drain về 0 sau shutdown/relogin. Đây là unit/integration evidence cho Q02,
+chưa phải kiểm lệnh `!online`/`!room` trên client Wine.
