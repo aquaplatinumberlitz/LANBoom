@@ -250,3 +250,10 @@ Lô `qa1216-shop-q64-basic` đạt `SHOP-OPEN`, `BAG-OPEN`, `RC3-18` (mua
 boom, giao dịch và số dư) và `BOOM-EQUIP` **PASS**; catalog 373 map/8.165
 stock. `BAG-EMPTY` **BLOCKED** vì fixture không bật Unlock All, nên chưa dùng
 làm bằng chứng túi rỗng của người dùng mới.
+
+### BAG-EMPTY Unlock All queue64 — 16/12
+
+Lô `qa1216-shop-q64-empty` dùng fixture Unlock All `clean63.json` và archive
+queue64 mới đạt **PASS**: túi người dùng mới rỗng, level tối đa/reference khớp
+và về lobby không lỗi. Lượt BLOCKED trước do fixture thường được đóng riêng,
+không cộng trùng.
