@@ -88,3 +88,9 @@ qua nhãn nhưng sai 7 Nón; cả hai còn lỗi Pet, Back và thời hạn thu�
 **Ưu tiên:** PvP thường, Monster (#1129), cờ và hồi sinh Săn thủ lĩnh,
 rớt chủ khi thay bot (#1133), giữ Space (#1131). Chưa nghiệm thu Windows 10 sạch
 2K/DPI/D3D9/CEF/IME, M8 và Internet thật. Chưa phát hành. [Quy trình](README.md).
+
+**[QOL đã duyệt](README.md#qol-đã-duyệt-trước-open-beta) · 0/12 nghiệm thu**, tối đa 15% sau P0.
+Đã rà mã, chưa chấm runtime: Q01–02 (chat bot, map, No-Item, bộ đếm sảnh),
+Q05 (đã lưu tùy chọn ghép bot, chưa xác minh nhớ cấu hình phòng), Q08 (log
+launcher đã lọc), Q11 (server có lý do, nhiều lỗi cùng mã 229). Q03–04,
+Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng vào bảng hồi quy.

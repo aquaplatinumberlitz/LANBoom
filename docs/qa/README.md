@@ -83,6 +83,29 @@ Vừa chơi vừa chuẩn hóa. Đọc [cách chạy](runner.md) để tiếp t�
 - Không soak dài, không crawler click tự do, OCR toàn màn hình liên tục hay dashboard riêng.
   Ghi rõ mẫu đã đo và tổ hợp chưa chạy, không cam kết tỷ lệ bắt lỗi khi chưa đo.
 
+## QOL đã duyệt trước Open Beta
+
+Ưu tiên P0 và ổn định gameplay. QOL chiếm tối đa 15% tổng công sức, nằm trong
+ngân sách hiện có. Khi tới nhóm tương ứng, đọc mã và thử tính năng hiện tại
+trước khi sửa. Dùng lại thao tác và phiên Wine tương thích, không đổi build
+giữa lô. Tách PR QOL khỏi sửa lỗi và refactor. Kiểm ca gốc và ca liền kề,
+ghi tiến độ cùng bằng chứng ở [STATUS](STATUS.md), không tự phát hành.
+
+| ID | Nhóm và tính năng | Kiểm hồi quy trong lô tương ứng |
+|---|---|---|
+| Q01 | Chat: `!help`, lệnh và tính năng ẩn | Chỉ gợi ý lệnh khả dụng theo phòng, quyền và chế độ bot. Kiểm trả riêng, chat thường và `!bot help`. |
+| Q02 | Sảnh: `!online`, `!room` | Đối chiếu số người và phòng trước/sau vào, rời, đổi chủ và ngắt kết nối. Tách người với bot. |
+| Q03 | Multiplayer: `!ping` cá nhân | Kiểm riêng từng máy, đơn vị ms, thiếu mẫu và kết nối lại. Không lấy độ trễ loopback thay RTT tới server. |
+| Q04 | Phòng: nhớ map gần nhất theo mode | Đổi mode rồi quay lại, map bị gỡ và đổi tài khoản. Không chọn map ngoài mode. |
+| Q05 | Phòng: nhớ cấu hình và bot | Tạo lại phòng, đổi chủ, tắt bot hoặc giảm số ô. Tôn trọng chính sách server và lựa chọn cá nhân. |
+| Q06 | Lifecycle: thông báo khi Alt+Tab | Kiểm mất/lấy lại tiêu điểm, không báo trùng hay giành focus; đối chiếu Wine và Windows. |
+| Q07 | Launcher và game: lỗi có hướng xử lý | Kiểm lỗi kết nối, phiên và giao dịch bằng VI/EN/KO. Không gợi ý mua lại khi chưa biết giao dịch đã ghi chưa. |
+| Q08 | Hỗ trợ: nút xuất báo cáo lỗi tự động | Kiểm file xuất với dữ liệu mồi, chỉ cho phép trường an toàn; loại tài khoản, bí mật, địa chỉ và đường dẫn riêng. |
+| Q09 | Launcher/BoomServer: đơn giản hóa trạng thái | Một chỉ báo nhất quán khi mở, sẵn sàng, mất kết nối, thu về tray và hiện lại. |
+| Q10 | UI: sprite lỗi rõ rệt | So từng vùng với bằng chứng KR của agy và ảnh render; rà các biến thể dùng chung ánh xạ. |
+| Q11 | Shop: thông báo đúng lý do không mua được | Thử thiếu tiền, hết ô, chưa sở hữu nhân vật, món trùng và mua hợp lệ. Kiểm thông báo, tiền và kho sau đăng nhập lại. |
+| Q12 | Kết quả: `!stats`, `!last` | Đối chiếu sổ trận sau thắng, thua, hòa, thoát, đăng nhập lại và khi chưa chơi. |
+
 ## Mỗi lỗi để lại một ca chạy lại được
 
 1. **Chốt kỳ vọng trước khi sửa.** Gán ID ổn định, mức độ, đầu vào, trạng thái
