@@ -135,3 +135,18 @@ Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng v
   client nguồn. Vì client nguồn 200 ms vẫn `GOLEM-SYNC BLOCKED` ở
   `qa-golem-ab200f`, P0 đồng bộ vẫn là blocker Open Beta. Không cộng PASS của
   bản copy vào tổng hợp build phát hành và không có binary phát hành.
+
+### Lô runtime cùng ngày trên server hiện tại
+
+Các run `qa1216-pvp-mp` và `qa1216-monster-current` dùng HEAD trước khi chỉ
+ghi tài liệu QOL; phần code gameplay không đổi giữa hai HEAD.
+
+- PvP: `PVP-DRAW`, `PVP-FOUR`, `PVP-SIX` **PASS**; thưởng và nhãn sáu người
+  khớp trong `qa1216-pvp-mp`. Một lượt `PVP-DRAW` khác **BLOCKED** do thiếu
+  ảnh UI tham chiếu, không được tính là FAIL.
+- Monster: `GOLEM-WIN`, `BOSS-WIN`, `BOSS-GAUGE`, `BOSS-CLOCK` **PASS**;
+  `GOLEM-SYNC` **BLOCKED** và `BOSS-GOLEM` **FAIL** ở relay/motion trên client
+  nguồn 200 ms. Đây là blocker P0 còn mở dù client copy 100 ms có probe PASS.
+- Shop: catalog hiện tại **PASS** 373 map và 8.165 dòng stock. Các ca hành vi
+  GE-BUG-010…016 vẫn `BLOCKED` vì cần hai client/fixture đúng map; không suy
+  sprite, giá hoặc khả năng mua từ catalog tĩnh.
