@@ -226,3 +226,12 @@ client nguồn 200 ms và fixture `qa1216-monster-current` đạt 4/4 ca khởi 
 `PEN-ROSTER`, `SEAL-ROSTER`, `TURTLE-ROSTER`, `SNOW-ROSTER` đều **PASS** trên
 hai phía. Bằng chứng chỉ xác nhận roster/HUD và relay của ca khởi tạo; chưa
 suy ra AI, hit, đợt sau hoặc thắng. Catalog cùng lô: 373 map, 8.165 stock.
+
+### Monster hit queue64 — 16/12
+
+Lô `qa1216-monster-q64-hit` trên cùng archive/client nguồn đạt:
+`SNOW-HIT` **PASS** (2 hit lần ba, 205 khớp), `SNOW-COLUMN` **PASS**
+(5 hit lần ba, 205 khớp), `TURTLE-HIT` **PASS** (1 loại ở hai luồng),
+`PEN-HIT` **PASS** (3 loại ở hai luồng). `SEAL-HIT` **BLOCKED** vì người
+chơi chết trước khi có một hit MonSeal01 hợp lệ. Các ca chỉ xác nhận hit/
+removal và đồng bộ packet, không suy AI, hình đếm hoặc thắng toàn màn.
