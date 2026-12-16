@@ -39,7 +39,9 @@ Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../
    trên `/home` (khuyến nghị 180 GiB trước Wine). `rust/target` nên dùng cache
    chung trên `/mnt/m2sata` qua symlink, không tạo target đầy đủ cho mỗi worktree.
    Không chạy hai cargo build/test lớn cùng lúc; nếu cần song song, đặt
-   `CARGO_TARGET_DIR` riêng trên phân vùng phụ và ghi rõ trong run.
+   `CARGO_TARGET_DIR` riêng trên phân vùng phụ và ghi rõ trong run. Khi chạy lô
+   chung, dùng `flock local/runs/codex-orchestrator/.cargo-build.lock` trước
+   lệnh Cargo để lượt sau tự chờ thay vì link trùng.
 3. Tìm ca chưa xong đầu tiên trong báo cáo cùng build. Thiếu build, lệnh hoặc
    dữ liệu thử thì ghi rõ thứ thiếu và tiếp tục phần độc lập. Không dựng lại từ đầu.
 

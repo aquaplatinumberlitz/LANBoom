@@ -193,7 +193,8 @@ không nhân bản script điều khiển. Tiếp tục từ ca dở cùng build
   được chủ dự án duyệt. Không tự xóa `local/runs`, `local/research`, cache hoặc evidence.
 - Chỉ cho phép một lệnh Cargo build/test lớn tại một thời điểm. Kiểm tra `ps` trước khi
   chạy; nếu cần song song, đặt `CARGO_TARGET_DIR` riêng trên `/mnt/m2sata`. Không khởi
-  chạy lại cùng một test khi lệnh trước còn đang link.
+  chạy lại cùng một test khi lệnh trước còn đang link. Có thể dùng khóa chung:
+  `flock local/runs/codex-orchestrator/.cargo-build.lock cargo test ...`.
 - Sau lượt build lỗi hoặc bị hủy, kiểm tra process còn sót và dung lượng trước khi tiếp tục.
   Dọn bản sao Wine/prefix theo retention sau mỗi lượt; không dùng `cargo clean` nếu chưa
   chắc target hiện tại chỉ là cache của mình.
