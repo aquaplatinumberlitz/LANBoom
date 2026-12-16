@@ -235,3 +235,11 @@ Lô `qa1216-monster-q64-hit` trên cùng archive/client nguồn đạt:
 `PEN-HIT` **PASS** (3 loại ở hai luồng). `SEAL-HIT` **BLOCKED** vì người
 chơi chết trước khi có một hit MonSeal01 hợp lệ. Các ca chỉ xác nhận hit/
 removal và đồng bộ packet, không suy AI, hình đếm hoặc thắng toàn màn.
+
+### Monster defeat/lifecycle queue64 — 16/12
+
+Lô `qa1216-monster-q64-defeat` đạt **PASS 6/6** cho
+`SNOW-DEFEAT`, `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT`, `GOLEM-DEFEAT`
+và `BOSS-DEFEAT`: HELP, bảng thua, settlement và trạng thái hai phía khớp.
+`BOSS-EXIT-ROSTER` **BLOCKED** vì ảnh sau chuyển màn không xác định chắc màu
+nhân vật; không suy đây là lỗi gameplay. Cùng lô catalog 373 map/8.165 stock.
