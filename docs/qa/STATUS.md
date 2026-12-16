@@ -175,6 +175,17 @@ evidence, cache hoặc retention plan. Từ đây chỉ chạy một Cargo build
 kiểm tra process và `df` trước mỗi lô; quy tắc đã ghi trong `AGENTS.md` và
 `docs/qa/README.md`. Việc này không thay đổi trạng thái ca QA nào.
 
+### Retention cache Cargo đã được duyệt và áp dụng
+
+Kế hoạch `local/retention/qa-cargo-1216/plan-20261216T052943Z.json` có
+SHA-256 `53e0a6da70b27e70bbe790c829b8945dfdf2d0c5fc1067a1a4b26ea712dcea35`
+đã được chủ dự án duyệt. Công cụ retention xóa đúng 12 thư mục `debug/deps`
+và `debug/incremental` của bảy target Cargo cũ; không chạm log, ảnh, DB,
+binary chính hoặc hai target perf314. Kiểm sau dọn xác nhận các đường dẫn đã
+biến mất và test retention 37/37 đạt. `/home` còn khoảng 203 GiB trống.
+Cache mới tiếp tục dùng ổ phụ và symlink `rust/target`; trước mỗi lượt Wine
+phải kiểm `df`, chỉ chạy một build lớn và dọn theo plan có hash được duyệt.
+
 ### Chẩn đoán relay BOSS-GOLEM và bản sửa chuẩn bị runtime
 
 Lượt `qa1216-monster-current` và `qa1216-boss-golem-retry` **FAIL** trên
@@ -257,3 +268,19 @@ Lô `qa1216-shop-q64-empty` dùng fixture Unlock All `clean63.json` và archive
 queue64 mới đạt **PASS**: túi người dùng mới rỗng, level tối đa/reference khớp
 và về lobby không lỗi. Lượt BLOCKED trước do fixture thường được đóng riêng,
 không cộng trùng.
+
+### Decor/profile queue64 tiếp nối — 16/12
+
+Các fixture được tách theo đúng trạng thái dữ liệu, không dùng BAG-EMPTY để
+đánh giá đồ đã sở hữu. Trên cùng archive queue64: `BAG-DECOR-SET` **PASS**
+(bốn ô SlotDeco cùng tồn tại và tháo độc lập), `PROFILE-DECOR-SWITCH`
+**PASS**, `PROFILE-REMOVE` **PASS**, `BAG-BACKDROP` **PASS**. `BAG-BACKDROP-OLD`
+vẫn **BLOCKED** vì thiếu bộ decor legacy cố định tương ứng; đây là giới hạn
+fixture, không phải lỗi gameplay. Các lượt này xác nhận DB/action/UI anchors,
+chưa phải bằng chứng toàn bộ sprite hoặc hiệu ứng nhìn từ máy thứ hai.
+
+Kiểm hồi quy dữ liệu sau lô Shop: `f4a_economy_wire_tests` 5/5 PASS,
+`test_rust_service_package.py` 38/38 PASS. Các assertion mới bao phủ alias
+boom `153457`, `153552`, đồng thời giữ kiểm Dragoni/Pet và lớp cosmetic.
+GE-BUG-010…016 vẫn chỉ được đóng khi có ca runtime đúng danh mục; không suy
+PASS từ catalog tĩnh hoặc từ một vài sprite mẫu.
