@@ -165,6 +165,16 @@ dry-run đã tạo tại
 `d5b034486deb0267d9186f854867f2d0c155658ba9d999ae1dfd3c7606576781`; thao tác
 xoá chưa thực hiện, chờ phê duyệt theo quy định retention.
 
+### Vệ sinh dung lượng phiên 16/12
+
+Hai lượt Cargo test trùng nhau đã bị dừng trước khi chạy ca mới; nguyên nhân là
+link toàn workspace đồng thời, không phải dữ liệu gameplay. Cache `rust/target`
+(khoảng 37 GiB) đã chuyển nguyên vẹn sang `/mnt/m2sata/boom-kr-server-target`
+và giữ symlink tại checkout, nâng `/home` từ 140 lên 157 GiB. Không xóa run,
+evidence, cache hoặc retention plan. Từ đây chỉ chạy một Cargo build/test lớn,
+kiểm tra process và `df` trước mỗi lô; quy tắc đã ghi trong `AGENTS.md` và
+`docs/qa/README.md`. Việc này không thay đổi trạng thái ca QA nào.
+
 ### Chẩn đoán relay BOSS-GOLEM và bản sửa chuẩn bị runtime
 
 Lượt `qa1216-monster-current` và `qa1216-boss-golem-retry` **FAIL** trên
