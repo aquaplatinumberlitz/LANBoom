@@ -101,6 +101,10 @@ Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng v
   `L10N` **PASS** (giới hạn UI, không phải bằng chứng runtime); `CATALOG`
   **BLOCKED** vì lượt này không được cấp archive BoomServer. Không suy PASS
   Shop hoặc gameplay từ lượt T1.
+- Lượt T1 tiếp theo `qa1216-t1-qol-catalog` đã cấp đúng gói
+  `BoomServer-Monster-current.tar.gz`: `CATALOG` **PASS** (373 map, 8.165
+  stock), `L10N` **PASS**, `RUST` **PASS** 46 test. Đây là kiểm dữ liệu/static;
+  chưa thay thế các ca Shop runtime GE-BUG-010…016.
 - Các kiểm gần nhất trên build runtime trước đó vẫn giữ nguyên provenance:
   PvP/Monster đã có nhiều lượt PASS, nhưng đồng bộ vị trí Golem và các ca
   Boss → Golem còn mở; xem các run được ghim trong CP483 và mục GOLEM-SYNC.
