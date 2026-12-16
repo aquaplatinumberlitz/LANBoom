@@ -243,3 +243,10 @@ Lô `qa1216-monster-q64-defeat` đạt **PASS 6/6** cho
 và `BOSS-DEFEAT`: HELP, bảng thua, settlement và trạng thái hai phía khớp.
 `BOSS-EXIT-ROSTER` **BLOCKED** vì ảnh sau chuyển màn không xác định chắc màu
 nhân vật; không suy đây là lỗi gameplay. Cùng lô catalog 373 map/8.165 stock.
+
+### Shop cơ bản queue64 — 16/12
+
+Lô `qa1216-shop-q64-basic` đạt `SHOP-OPEN`, `BAG-OPEN`, `RC3-18` (mua
+boom, giao dịch và số dư) và `BOOM-EQUIP` **PASS**; catalog 373 map/8.165
+stock. `BAG-EMPTY` **BLOCKED** vì fixture không bật Unlock All, nên chưa dùng
+làm bằng chứng túi rỗng của người dùng mới.
