@@ -119,3 +119,19 @@ Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng v
   vị trí Golem. Thanh máu và đồng hồ boss đạt, nhưng không đóng P0 đồng bộ.
 - `qa1129-snow907` **BLOCKED**: cột giữa mới dọn được 4/5; phía chủ còn giữ
   mask đá sau khi rời. Giữ nguyên bằng chứng, không đổi thành FAIL hay PASS.
+
+### GOLEM-SYNC client-copy probe
+
+`qa-golem-ab100g` (16/12) chạy riêng `BOSS-GOLEM`, `BOSS-GAUGE` và
+`BOSS-CLOCK` trên gói queue 64, client copy đã giảm chu kỳ 200 → 100 ms:
+
+- client copy SHA-256 `38939114cd7591c93ee5e9fa9595e5bd73112cde30e8f2e5702db32f1f5fe9a4`;
+  client gốc điều khiển `72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790`;
+  companion `c4d77fdea63103e844637f7125d49424ca781aefecbf93d50b85e7e8d43bc416`.
+- `BOSS-GOLEM`, `BOSS-GAUGE`, `BOSS-CLOCK`: **PASS**; relay, hai phía,
+  lobby và DB settlement đều được kiểm trong cùng lượt. Catalog: 373 map,
+  8.165 dòng stock **PASS**.
+- Đây là bản copy offline để chẩn đoán, không thay oracle, protocol, DB hay
+  client nguồn. Vì client nguồn 200 ms vẫn `GOLEM-SYNC BLOCKED` ở
+  `qa-golem-ab200f`, P0 đồng bộ vẫn là blocker Open Beta. Không cộng PASS của
+  bản copy vào tổng hợp build phát hành và không có binary phát hành.
