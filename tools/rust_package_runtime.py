@@ -495,6 +495,14 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
     config = json.loads((root / 'config.template.json').read_text(encoding='utf-8'))
     two = config['diagnostic_two_lobby']
     room = two.get('fixed_room')
+    if scope == 'full-game':
+        # MonGolem01 publishes 22 object positions together and can emit two
+        # updates in one burst. Keep the runtime S1/O1 config in step with the
+        # full-game package builder; leaving the recipe's 32-message default
+        # here drops valid co-op state before it reaches QUIC.
+        relay = config.get('authenticated_relay')
+        if isinstance(relay, dict) and relay.get('queue_messages') == 32:
+            relay['queue_messages'] = 64
     if scope == 'full-game' or allow_coop_single_team_start:
         managed = two.get('managed_rooms')
         if (not isinstance(room, dict) or not isinstance(managed, dict)

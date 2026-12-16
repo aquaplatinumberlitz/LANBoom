@@ -165,6 +165,23 @@ dry-run đã tạo tại
 `d5b034486deb0267d9186f854867f2d0c155658ba9d999ae1dfd3c7606576781`; thao tác
 xoá chưa thực hiện, chờ phê duyệt theo quy định retention.
 
+### Chẩn đoán relay BOSS-GOLEM và bản sửa chuẩn bị runtime
+
+Lượt `qa1216-monster-current` và `qa1216-boss-golem-retry` **FAIL** trên
+archive cũ có `authenticated_relay.queue_messages = 32`: lần lượt ghi
+`2932/252` và `2711/222` nhận/từ chối. Đây là lỗi cấu hình của runtime
+full-game, không phải bằng chứng tách riêng chu kỳ client 200 ms, vì burst
+MonGolem01 có thể chứa 22 cập nhật mỗi nhịp. Probe `qa-golem-ab100g` dùng
+queue 64 và client copy 100 ms đạt `3724/0`.
+
+Đã sửa `tools/rust_package_runtime.py` để `prepare(..., scope="full-game")`
+đồng bộ queue 32 lên 64 như builder, đồng thời thêm regression assertion vào
+`tools/test_rust_service_package.py`. Kiểm đã chạy: package tests `38/38`,
+test riêng full-game `1/1`, và `kr-tunnel` router `4/4` PASS. Chưa nâng
+`BOSS-GOLEM`/`GOLEM-SYNC` thành PASS: cần chạy lại trên archive full-game mới
+và client nguồn 200 ms sau khi đủ dung lượng Wine; các FAIL/BLOCKED lịch sử
+được giữ nguyên.
+
 ### Q01 static/unit evidence
 
 `bot_ai` unit regression: **14/14 PASS**, gồm nhận dạng lệnh `!bot`/`/bot`,

@@ -796,8 +796,10 @@ class PackageTests(unittest.TestCase):
         build(recipe, self.binaries, self.out, 'x86_64-unknown-linux-gnu', pack_scope='full-game',
               external_tls=True)
         config, _, _ = prepare(self.out, self.root / 'coop-disabled', FULL_GAME_DATA, 'full-game')
-        room = json.loads(config.read_bytes())['diagnostic_two_lobby']['fixed_room']
+        value = json.loads(config.read_bytes())
+        room = value['diagnostic_two_lobby']['fixed_room']
         self.assertIs(room[key], False)
+        self.assertEqual(value['authenticated_relay']['queue_messages'], 64)
 
     def test_full_game_prepare_requires_managed_player_round(self):
         self.package()
