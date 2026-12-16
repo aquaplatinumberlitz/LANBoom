@@ -214,3 +214,7 @@ thái nghiệm thu QOL.
 Rerun `cargo test --lib preferences` đạt **4/4 PASS** (bot preference,
 settings persistence và stale-write guards). Phạm vi vẫn là persistence nội
 bộ; chưa chứng minh client nhớ preset phòng/map sau relogin.
+
+### Rerun full-game queue64 trên client nguồn — 16/12
+
+Archive mới sau sửa cấu hình relay có manifest `db0fc2480f07968d8632e327469dd13bd1d51f4ccb25615b8813447ae8aaf5c5` và tarball `eb49b0b7dd207f61e7749a42ee1daa94d0a632c6133619faa640eebdde1c4007`; `queue_messages=64`. Lô `qa1216-golem-q64-source` giữ client nguồn 200 ms và oracle cũ: `GOLEM-SYNC` **FAIL** (relay 3.680/0, lệch tới 24.357 pixel, sai thời điểm tới 0,4833), `BOSS-GOLEM` **FAIL** (2.214/0, lệch tới 24.810 pixel, sai thời điểm tới 0,625), `BOSS-GAUGE` và `BOSS-CLOCK` **PASS**. Queue mới loại bỏ reject cấu hình cũ nhưng chưa sửa đồng bộ Golem của client nguồn; giữ blocker P0 và không dùng probe client copy 100 ms thay thế. /home còn khoảng 203 GiB trống.
