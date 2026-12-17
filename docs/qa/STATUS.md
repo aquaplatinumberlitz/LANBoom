@@ -283,6 +283,16 @@ Lô `qa1216-monster-q64-hit` trên cùng archive/client nguồn đạt:
 chơi chết trước khi có một hit MonSeal01 hợp lệ. Các ca chỉ xác nhận hit/
 removal và đồng bộ packet, không suy AI, hình đếm hoặc thắng toàn màn.
 
+### Seal hit follow-up — 17/12
+
+Lượt `qa1217-seal-hit-v13-r3` trên đúng archive candidate/server/player và
+fixture đã ghim, sau khi giới hạn còn ba lần thử để tránh roaming path làm chết
+người chơi, vẫn **BLOCKED**: không quan sát được hit MonSeal01 hợp lệ trong khi
+hai người còn sống. `CATALOG` vẫn **PASS** (373 map geometries, 8.165 stock).
+Đây là giới hạn chiến lược di chuyển/fixture, chưa phải bằng chứng luật Seal
+sai; giữ raw screenshots/logs và không sửa relay hoặc nâng PASS từ packet đặt
+bom đơn lẻ.
+
 ### Monster defeat/lifecycle queue64 — 16/12
 
 Lô `qa1216-monster-q64-defeat` đạt **PASS 6/6** cho
