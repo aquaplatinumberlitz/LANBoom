@@ -3,10 +3,10 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (65 ca,
-không cộng trùng giữa các lượt): **51 PASS, 1 FAIL, 13 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **36/42 PASS, 1 FAIL, 5 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
-P2 **2/2 PASS**. FAIL hiện tại là `PVP-SIX` (harness/chuỗi sáu ghế, không có cửa
-sổ game ở một lượt); `CAPTAIN-SIX` đã chuyển sang **BLOCKED** sau khi sửa oracle.
+không cộng trùng giữa các lượt): **52 PASS, 0 FAIL, 13 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **37/42 PASS, 0 FAIL, 5 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
+**BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
@@ -92,6 +92,13 @@ trưởng trong kịch bản tổng quát. Lượt `qa1218-captain-six-contact-1
 không phát `159`, hai captain còn lại bị loại và sáu receipt/DB khớp (**PASS**).
 Evidence tương ứng nằm tại `local/runs/qa1218-captain-six-oracle-r2/` và
 `local/runs/qa1218-captain-six-contact-100-current-r1/`; raw FAIL cũ vẫn giữ nguyên.
+
+Lượt `qa1218-pvp-six-current-r2` retry bằng `unshare -Urn` trên cùng candidate đã
+khởi động đủ sáu client và đạt **PVP-SIX PASS**: ba đội, bốn lượt tự loại, sáu
+panel/khoản thanh toán, DB settlement một lần và toàn bộ client về sảnh. Evidence
+ở `local/runs/qa1218-pvp-six-current-r2/PVP-SIX/1/`. Lượt r1 `no game window` vẫn
+giữ raw FAIL lịch sử; retry này thay thế trạng thái hiện hành của cùng ID, không
+được hiểu là thay đổi gameplay ngoài bằng chứng đã quan sát.
 
 Lượt kế tiếp `qa1218-pvp-four-current-r1` đã đạt **PVP-FOUR PASS** trên cùng
 server/client candidate: bốn client vào trận, UI/action anchors, kết quả và DB
@@ -437,7 +444,7 @@ Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ v
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP | Forest07, 2v2 ngắt chủ, đổi đội xóa Ready, cứu đồng đội; P0 four-seat and captain regressions. | Hòa, map khác; six-seat general regression. |
+| PvP | Forest07, 2v2 ngắt chủ, đổi đội xóa Ready, cứu đồng đội; P0 four-seat và six-seat `PVP-SIX` trên candidate 100 ms. | Hòa, map khác; lifecycle sáu ghế còn lại. |
 | Săn thủ lĩnh | Forest07, ngắt chủ chốt trận, đổi đội và cứu A trước khi hạ C rồi B; contact sáu ghế đã chứng minh `118→160` sau khi captain mất, settlement một lần. | CAPTAIN-SIX tổng quát, cờ, hồi sinh, luật ở các biến thể và đa ngôn ngữ. |
 | Multiplayer, lifecycle | Ngắt chủ/khách, đổi chủ, kết quả và trở lại phòng trên VI candidate. | Ready sớm, Internet, tray/DPI, EN/KO hành vi đầy đủ. |
 | Monster, AI | Roster và hit mẫu; Golem/Boss outcomes; BOMB-COLLIDE, GOLEM-LANE host/guest và GOLEM-MISS PASS; AI Battle 6/6. | BOMB-HOLD FAIL theo oracle tự lặp; hit Seal, lệch vị trí, đợt sau và full mode coverage. |
