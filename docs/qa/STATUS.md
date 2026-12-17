@@ -524,3 +524,9 @@ không thay thế kiểm reconnect Internet thật.
 trận, forfeit/return-room và phần thưởng được ghi đúng một lần; người còn lại
 không nhận kết quả kép. Đây là coverage khác với rớt kết nối host; reconnect
 Internet thật và các tổ hợp đội khác vẫn mở.
+
+### PvP contact credit candidate 100 ms — 17/12
+
+`qa1217-pvp-contact-100` đạt `CATALOG PASS`, `PVP-CONTACT PASS`: va chạm ghi đúng
+người hạ đối thủ, trận không kết thúc sớm trước khi người còn lại bị loại,
+và UI/action window/DB settlement khớp. Ca rescue và các đội/mode khác vẫn mở.
