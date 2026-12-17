@@ -32,6 +32,12 @@ sang 100 ms; rollback vẫn tường minh bằng `--golem-interval-ms 200`. Bộ
 docs checker đạt. Đây là thay đổi pipeline/candidate, chưa phải phát hành hay
 GitHub Release; các ca nguồn 200 ms FAIL/BLOCKED vẫn được giữ nguyên lịch sử.
 
+Lượt `qa1218-boss-defeat-100-current-r1` bổ sung `BOSS-DEFEAT PASS` trên
+cùng cặp 100 ms/server hiện tại: chuỗi Boss → Golem, HELP/loss panels và
+settlement khớp hai phía. Candidate 100 ms hiện đã có bằng chứng đồng bộ,
+Boss outcome và PvP reward trên server hiện tại; các mode sáu ghế và EN/KO
+vẫn giữ coverage riêng.
+
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
 Lượt `qa1218-shop-l10n-v13-r7` đã chạy lại đầy đủ trên Wine với client VI
