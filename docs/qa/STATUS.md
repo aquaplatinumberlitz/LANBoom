@@ -565,3 +565,10 @@ vẫn chưa đóng trên candidate.
 quan sát được hành động đội đỏ sau khi đội trưởng bị loại, song chưa có golden
 KR được duyệt cho luật tiếp tục/dừng của đội đó. Không nâng PASS hay FAIL từ
 quan sát này; raw ảnh/log được giữ để đối chiếu nguồn luật trước khi chạy lại.
+
+### PvP Forest14 candidate 100 ms — 17/12
+
+`qa1217-pvp-forest14-100` đạt `CATALOG PASS`, `PVP-FOREST14 PASS`: bốn client
+chọn đúng Forest14, vào trận, hoàn tất loại đội và settlement; UI map preview,
+action window và DB khớp. Đây là map PvP mới ngoài Forest07/12; Captain Forest14,
+timeout và EN/KO vẫn cần kiểm.
