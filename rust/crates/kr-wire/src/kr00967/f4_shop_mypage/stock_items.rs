@@ -379,11 +379,11 @@ fn legacy_dragoni_sku_maps_to_green_dragon_pet_type() {
 fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
     assert_eq!(
         infer_sysitem_fields(12, 70_002, b"Item/CharDeco", b"", 0, [2, 7]),
-        (0, 4, 1 + 70_002 % 6)
+        (0, 4, 1)
     );
     assert_eq!(
         infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
-        (0, 8, 1 + 70_003 % 6)
+        (0, 8, 2)
     );
     for (hint, expected) in [(4u16, 4u32), (27, 127), (28, 128)] {
         assert_eq!(
