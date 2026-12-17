@@ -572,3 +572,10 @@ quan sát này; raw ảnh/log được giữ để đối chiếu nguồn luật
 chọn đúng Forest14, vào trận, hoàn tất loại đội và settlement; UI map preview,
 action window và DB khớp. Đây là map PvP mới ngoài Forest07/12; Captain Forest14,
 timeout và EN/KO vẫn cần kiểm.
+
+### Captain Forest14 candidate 100 ms — 17/12
+
+`qa1217-captain-forest14-100` đạt `CATALOG PASS`, `CAPTAIN-FOREST14 PASS`: chế độ
+Săn thủ lĩnh chọn đúng Forest14, xử lý loại đội và settlement khớp UI/action
+window/DB. Đây là bằng chứng map-specific độc lập với PvP thường; Captain timeout,
+Forest02 và EN/KO vẫn mở.
