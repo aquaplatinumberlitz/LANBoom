@@ -409,6 +409,8 @@ Lượt `qa1217-level-plus-100` trên candidate server `3ae2e3de…` đạt `CAT
 
 Lượt `qa1217-level-plus-controlled-run` thử tái tạo fixture CP414 bằng bản sao `exact414.db` và điều chỉnh cấp 16/31; bản copy cũ khiến S1 thoát trước ready trên candidate (`FAIL`, không có phiên gameplay). Lượt r2 giữ raw evidence, không nâng thành lỗi gameplay. Cần DB fixture được migrate bằng cùng schema/package trước khi chạy lại.
 
+Lượt `qa1218-shop-fixed-regression-r3` dùng candidate server package sau bản sửa Captain (`85bf4f4a…`), fixture VI đã ghim refs tuyệt đối cùng package và DB `r34`: `CATALOG PASS` (373 map, 8.165 stock), `RC3-18 PASS` (mở Shop, mua đúng một lần, trừ đúng Xu, cấp item và kiểm UI/DB). Lượt `qa1218-shop-fixed-regression-r2` giữ nguyên `BLOCKED` vì runner còn đọc refs tương đối của run cũ; r3 chỉ sửa fixture, không thay thế lịch sử. Đây là bằng chứng hành vi mua Shop cơ bản trên VI; các ca sprite/category, thuê/hết hạn, tặng quà và peer projection vẫn chưa đóng.
+
 Lượt `qa1217-gear-rent-100` dùng fixture thuê `rent574` đạt `CATALOG PASS` nhưng `GEAR-RENT BLOCKED`: ca hiện chỉ là manual B trong registry, chưa có recipe tự động để đợi hết hạn rồi kiểm lại túi/trang cá nhân/góc nhìn peer. Không suy từ thời gian fixture thành PASS.
 
 ### Shop smoke trên candidate 100 ms EN — 17/12
