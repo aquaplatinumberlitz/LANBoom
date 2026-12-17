@@ -537,3 +537,10 @@ và UI/action window/DB settlement khớp. Ca rescue và các đội/mode khác 
 đúng trạng thái bẫy, không ghi kill sai; đội tiếp tục đến kết quả và UI/action
 window/DB settlement khớp. Coverage PvP contact/rescue hiện có trên candidate;
 đổi đội, captain và các map khác vẫn mở.
+
+### Captain reteam candidate 100 ms — 17/12
+
+`qa1217-captain-reteam-100` đạt `CATALOG PASS`, `CAPTAIN-RETEAM PASS`: chủ đổi
+màu/đội trưởng trong phòng Săn thủ lĩnh, Ready cũ được reset đúng và sau đó
+phòng bắt đầu với đội hình mới; UI/action window/DB khớp. Các ca captain thắng,
+đổi map và mất đội trưởng trong trận vẫn cần mở rộng.
