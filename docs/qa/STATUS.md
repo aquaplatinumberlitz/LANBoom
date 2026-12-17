@@ -510,3 +510,10 @@ Forest07/Forest14 và reconnect Internet vẫn còn mở.
 ngắt kết nối, khách giữ đúng phòng/trạng thái, chủ đăng nhập lại cùng S1 mà không
 nhận Ready hoặc phần thưởng trùng; UI/action window/DB khớp. Đây là lifecycle
 ngoài trận bổ sung cho `PVP-FOUR-DROP`; reconnect Internet thật vẫn chưa nghiệm thu.
+
+### Room host migration candidate 100 ms — 17/12
+
+`qa1217-room-host-migration-100` đạt `CATALOG PASS`, `ROOM-HOST PASS`: chuyển chủ
+phòng trước trận và khách vào lại không giữ Ready cũ hoặc trạng thái phòng lỗi;
+UI/action window/DB khớp. Đây là coverage lobby lifecycle bổ sung cho host-drop,
+không thay thế kiểm reconnect Internet thật.
