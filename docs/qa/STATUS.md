@@ -1,4 +1,23 @@
-# LANBoom · QA trước Open Beta · 17/12/2026
+# LANBoom · QA trước Open Beta · 18/12/2026
+
+### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
+
+Lượt `qa1218-shop-l10n-v13-r7` đã chạy lại đầy đủ trên Wine với client VI
+candidate `local/runs/qa1218-shop-l10n-v13-r4/LANBoom-Linux.tar.gz` (archive
+SHA-256 `533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`,
+manifest pack `8d1592357d6f050ce8d0e1cb55da0c72a54602dabbdfb15826857ce4e699c9c5`).
+Server là candidate build từ main sau `dbd19ad8`, binary SHA-256
+`8ced94b6f47bb1f45f1903d8be5f913a0a211cd5a4bddbe4758989f669afba7d`, archive
+`local/runs/qa1218-shop-l10n-v13-r4/BoomServer-current.tar.gz` SHA-256
+`a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`.
+`CATALOG PASS` (373 map geometries, 8.165 stock rows) và `RC3-16-17 PASS`:
+tooltip Pet không còn literal, hai boom và bảy nón đều khớp sprite tham chiếu;
+tài khoản, số dư và kho không đổi ngoài giao dịch kiểm soát. Evidence nằm tại
+`local/runs/qa1218-shop-l10n-v13-r7/RC3-16-17/1/`.
+
+Các lượt r2–r6 chỉ là lỗi đóng gói/layout hoặc server candidate cũ, giữ nguyên
+raw evidence và không cộng vào kết quả. PASS này chỉ áp dụng cho cặp hash candidate
+trên; không nâng các FAIL/BLOCKED lịch sử của RC2/RC3/RC4.
 
 ### Captain six-seat idle regression · 18/12/2026
 
@@ -19,9 +38,9 @@ BLOCKED lịch sử.
 Đã xác định `RC3-16-17` FAIL literal là do gói `pha-d-l10n-pack-v9` cũ được dựng
 trước khi thêm `Pet_AbilityDesc_Pet010` vào `tools/l10n_v5_overrides.json`. Bản
 `pha-d-l10n-pack-v13` hiện đã có khóa này trong cả VI (`Chưa có mô tả kỹ năng.`)
-và EN (`Skill info unavailable.`); linter đạt 4.630 extra keys. Việc này mới là
-bằng chứng tĩnh của pack, chưa nâng ca runtime cho đến khi đóng gói candidate client
-đúng bundle và chạy lại `RC3-16-17`.
+và EN (`Skill info unavailable.`); linter đạt 4.630 extra keys. Đây ban đầu chỉ là
+bằng chứng tĩnh của pack; runtime đã được kiểm chứng sau đó trong
+`qa1218-shop-l10n-v13-r7` (xem mục regression ở đầu báo cáo).
 
 ### Shop equipment follow-up · 18/12/2026
 
