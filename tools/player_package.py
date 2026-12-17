@@ -39,6 +39,42 @@ TRIAL_EXE_PINS = {
 }
 
 
+GOLEM_100_PINS = {
+    'vi': 'a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3',
+    'en': '33dbcb39dea0c427ff709056d04287e3e75939346a8753f68904a3d20d2a39b1',
+    'ko': '4b8288365e83db982cfde22ca94e6daa85e533581053671c104501eb44814015',
+}
+
+
+GOLEM_INTERVAL_OFFSET = 0xA2D333
+
+
+def stage_golem_interval(path, language):
+    """Only the staged v13 copy, before manifest and launcher pins are computed."""
+    if digest(path) != TRIAL_EXE_PINS[language]:
+        raise ValueError(f'CA.exe đầu vào 200 ms sai: {language}')
+    with path.open('r+b') as stream:
+        stream.seek(GOLEM_INTERVAL_OFFSET)
+        if stream.read(4) != struct.pack('<I', 200):
+            raise ValueError('Sai chu kỳ Golem nguồn')
+        stream.seek(GOLEM_INTERVAL_OFFSET)
+        stream.write(bytes([100]))
+    if digest(path) != GOLEM_100_PINS[language]:
+        raise ValueError(f'CA.exe đầu ra 100 ms sai: {language}')
+
+
+def verify_client_set(languages):
+    exe_pins = {}
+    for language in LANGUAGES:
+        files = languages.get(language, {}).get('files', [])
+        clients = [row['payload'] for row in files if row['path'].casefold() == 'ca.exe']
+        if len(clients) != 1:
+            raise ValueError(f'Gói thiếu CA.exe 949x đã pin: {language}')
+        exe_pins[language] = clients[0]['sha256']
+    if exe_pins not in (TRIAL_EXE_PINS, GOLEM_100_PINS):
+        raise ValueError('Gói cần đủ ba CA.exe 949x đã pin cùng chu kỳ Golem')
+
+
 def common_checkout():
     result = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                             cwd=ROOT, check=True, capture_output=True, text=True)
@@ -136,11 +172,7 @@ def preflight(package, require_release_assets=False):
             if (row.get('path'), row.get('bytes'), row.get('sha256')) != (
                     f'player/{name}', pin['bytes'], pin['sha256']):
                 raise ValueError(f'Gói phát hành thiếu ảnh hướng dẫn đã pin: {name}')
-        for language, exe_sha in TRIAL_EXE_PINS.items():
-            files = manifest.get('languages', {}).get(language, {}).get('files', [])
-            client_executable = next((row['payload'] for row in files if row['path'] == 'CA.exe'), {})
-            if client_executable.get('sha256') != exe_sha:
-                raise ValueError(f'Gói thiếu CA.exe 949x đã pin: {language}')
+        verify_client_set(manifest.get('languages', {}))
         desktop = next((pack for pack in manifest.get('packs', [])
                         if pack['path'] == 'FxDesktop.idd'), {})
         if not any(part['path'] == 'payload/oneclick/FxDesktop.idd.tail'
@@ -383,6 +415,9 @@ def patch_oneclick(codec, idd, tail, index, destination, png):
 
 def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets=False,
           oneclick_assets=None, codec_dir=None):
+    interval = recipe.get('golem_interval_ms', 200)
+    if type(interval) is not int or interval not in (100, 200):
+        raise ValueError('golem_interval_ms phải là 100 hoặc 200')
     if set(recipe['languages']) != set(LANGUAGES):
         raise ValueError('Gói phải khai đủ vi/en/ko đã vá')
     _check_language_images(recipe['languages'])
@@ -406,7 +441,7 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
     payload = {}
 
-    def save(source, destination, offset=0):
+    def save(source, destination, offset=0, *, client_language=None):
         relative(destination)
         source = Path(source)
         target = out / destination
@@ -414,6 +449,8 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
         with source.open('rb') as src, target.open('xb') as dst:
             src.seek(offset)
             shutil.copyfileobj(src, dst, length=1024 * 1024)
+        if interval == 100 and client_language is not None:
+            stage_golem_interval(target, client_language)
         row = dict(path=destination, bytes=target.stat().st_size, sha256=digest(target))
         payload[destination] = row
         return row
@@ -506,7 +543,9 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
         rows = []
         for name, source in sorted(overrides.items()):
             relative(name)
-            rows.append(dict(path=name, payload=save(source, 'payload/languages/' + language + '/' + name)))
+            payload_row = save(source, 'payload/languages/' + language + '/' + name,
+                               client_language=language if name == 'CA.exe' else None)
+            rows.append(dict(path=name, payload=payload_row))
         languages[language] = dict(encoding='949x', images=entry['images'], files=rows)
         if codec and language in ONECLICK_PINS:
             (out / 'payload/oneclick' / f'FxDesktop.{language}.idx').unlink()

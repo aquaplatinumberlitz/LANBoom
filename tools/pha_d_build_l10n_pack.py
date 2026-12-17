@@ -1544,7 +1544,7 @@ def player_images(lang, counts):
     return f'pha-d-{sum(counts.values())}' if lang in LANGS else 'kr'
 
 
-def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, cert, linux_bins=None):
+def release_recipe(kr, scratch, result, fonts, counts):
     shared = result / 'shared'
     base = scratch / 'base'
     release_base(kr, base)
@@ -1585,8 +1585,14 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
                                executable=pin(result / 'exe' / lang / 'CA.exe'),
                                video=pin(data / 'nm.bik'), index_stage='base' if lang == 'ko' else lang,
                                images=player_images(lang, counts[lang]))
-    recipe = dict(base=str(base), languages=languages,
+    return dict(base=str(base), languages=languages,
                   pack_stages=[dict(language=lang, root=str(stages[lang])) for lang in LANGS])
+
+
+def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, cert,
+              linux_bins=None, golem_interval_ms=200):
+    recipe = release_recipe(kr, scratch, result, fonts, counts)
+    recipe['golem_interval_ms'] = golem_interval_ms
     linux = scratch / 'preflight-linux'
     windows = scratch / 'preflight-windows'
     build = player.build(recipe, linux, require_release_assets=True,
@@ -1618,11 +1624,13 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
         layouts[name] = dict(files=receipt['files'], ports=receipt['ports'],
                              archive_sha256=player.digest(archive))
     return dict(status='pass', require_release_assets=True, layouts=layouts, manifest_sha256=manifest_sha,
+                golem_interval_ms=golem_interval_ms,
                 oneclick_release_png_sha256=player.ONECLICK_PINS,
                 guide_png_sha256={key: row['sha256'] for key, row in build['guide_images'].items()})
 
 
-def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None, linux_bins=None):
+def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None, linux_bins=None,
+          golem_interval_ms=200):
     out = out.resolve()
     runs = (local / 'runs').resolve(strict=True)
     if out.parent != runs or out.exists():
@@ -1740,7 +1748,7 @@ def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=Non
         release = preflight(kr, scratch, result, fonts, proof / 'cp364-offline/build',
                             art / 'tools', approved, counts,
                             local / 'research/codex/m8-internet-package/lab-r3/payload',
-                            linux_bins=linux_bins)
+                            linux_bins=linux_bins, golem_interval_ms=golem_interval_ms)
         summary = dict(schema='kre-pha-d-e10-l10n-pack-v9', task='p508', source='emu_choice',
                        status='confirmed', scope='D1 and static D2; Wine acceptance recorded separately',
                        provenance=dict(build='KR 00967', l10n_polish_95=POLISH_REF,
@@ -1769,6 +1777,8 @@ def main():
     parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
     parser.add_argument('--v9-sprites', type=Path, help='Thư mục sprite studio v9 tùy chọn (vi/en)')
     parser.add_argument('--linux-bins', type=Path, help='Thư mục binary Linux (kr-player, kr-prelogin) cho preflight')
+    parser.add_argument('--golem-interval-ms', type=int, choices=(100, 200), default=200,
+                        help='Chu kỳ Golem cho gói preflight, giữ nguyên CA.exe nguồn')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
@@ -1782,7 +1792,8 @@ def main():
         summary = build(args.out, checkout / 'local', boom / 'clients/kr-00967',
                         args.polish or boom / 'work/l10n-polish-95', checkout.parent / 'boom-re-l10n',
                         boom / 'clients/vn-116', scratch_root=args.scratch,
-                        v9_sprites_dir=args.v9_sprites, linux_bins=args.linux_bins)
+                        v9_sprites_dir=args.v9_sprites, linux_bins=args.linux_bins,
+                        golem_interval_ms=args.golem_interval_ms)
     except subprocess.CalledProcessError as error:
         label = next((Path(arg).name for arg in error.cmd if arg.endswith('.py')), error.cmd[0])
         parser.exit(1, f'{label}: mã thoát {error.returncode}\n'
