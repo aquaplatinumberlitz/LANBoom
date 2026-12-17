@@ -405,3 +405,24 @@ fixture cần thay refs theo package, không kết luận client hỏng. `BOOM-E
 được `BLOCKED` đúng vì lô không chạy dependency mua `RC3-18`. Ca Shop 200 ms
 đã PASS trước đó vẫn giữ riêng; chưa nâng coverage Shop 100 ms cho đến khi có
 refs EN/KO cùng package và chuỗi mua–đeo hoàn chỉnh.
+
+### Multiplayer/PvE candidate 100 ms — 17/12
+
+Đã chạy lại các ca P0 trên candidate server
+`3ae2e3de99af7dce738f30b0ba1039e247230f085b40e09009223228d9ebe752` và player archive
+`95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3` (VI, relay queue 64):
+
+- `qa1217-monster-100-outcomes`: `CATALOG PASS`, `GOLEM-WIN PASS`, `BOSS-WIN PASS`.
+  Cả hai ca kiểm đủ UI anchors, action window và DB settlement/lobby return; đây là
+  bằng chứng candidate 100 ms, không thay thế các FAIL/BLOCKED 200 ms lịch sử.
+- `qa1217-ai-100-v2`: `CATALOG PASS`, `AI-DUO PASS` với fixture/oracle `ai501`;
+  hai người đấu bot, kết quả và settlement khớp. Lượt `qa1217-ai-100` trước đó
+  bị `BLOCKED` vì refs thiếu `ai_ready`, được giữ riêng và không tính lỗi runtime.
+- `qa1217-mp-100-followup-r2`: `GOLEM-WIN FAIL` ở `expected room` trước khi vào
+  trận; bằng chứng cho thấy runner dừng tại bước chọn phòng, không có trận để
+  kết luận gameplay. `BOSS-WIN`, `PVE-BOSS`, `PVE-MOBS` bị kéo theo `BLOCKED`.
+  Lượt `qa1217-mp-100-followup` ban đầu bị `BLOCKED` do gọi thiếu `unshare -Urn`.
+
+Coverage candidate hiện đã có trận thắng Monster/Boss và AI Battle hai người trên
+VI. Còn phải kiểm các ca mất kết nối, chuyển chủ, thua/hòa, các map Monster khác,
+`GE-BUG-007/008/009` sâu hơn và hai phía EN/KO trước khi đóng P0 multiplayer.
