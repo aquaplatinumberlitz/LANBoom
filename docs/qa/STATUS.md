@@ -148,6 +148,12 @@ mẫu nón khớp sprite refs VI, tài khoản/số dư/kho không đổi ngoài
 ở `local/runs/qa1218-shop-visual-100-current-r1/RC3-16-17/1/`; kết quả chỉ bao phủ
 những SKU/mẫu đã đối chiếu, không suy rộng cho toàn bộ 8.165 dòng Shop.
 
+`qa1218-ready-early-100-current-r1` đã thử đúng một lượt trên candidate 100 ms;
+catalog PASS nhưng thao tác Ready không rơi vào cửa sổ timing được yêu cầu nên
+giữ **READY-EARLY BLOCKED** (`local/runs/qa1218-ready-early-100-current-r1/`).
+Đây là thiếu bằng chứng timing, không phải kết luận server sai luật và không lặp
+thêm khi chưa có fixture điều khiển thời điểm tốt hơn.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
