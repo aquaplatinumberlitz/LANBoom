@@ -327,3 +327,23 @@ với 373 map và 8.165 dòng stock. Lượt này dùng riêng ảnh màn chọn
 đã có trong `qa1217-v13-ko/GOLEM-SYNC/1/008-A-choose.png` để tránh lỗi fixture
 `expected choose`; không thay đổi logic gameplay. Các lượt KO FAIL/BLOCKED cũ
 vẫn giữ nguyên lịch sử và không cộng trùng.
+
+### Golem 100 ms candidate — 17/12
+
+Candidate client 100 ms đã được kiểm chứng theo từng ngôn ngữ và tích hợp
+pipeline đóng gói tại merge `1e30e7a6` (giữ mặc định 200 ms để rollback). Hash
+`CA.exe` đã pin: VI `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+EN `33dbcb39dea0c427ff709056d04287e3e75939346a8753f68904a3d20d2a39b1`, KO
+`4b8288365e83db982cfde22ca94e6daa85e533581053671c104501eb44814015`. Bộ đóng
+gói `tools/test_player_package.py` đạt 24/24.
+
+Runtime trên server queue64/mapfix archive `3ae2e3de99af7dce738f30b0ba1039e247230f085b40e09009223228d9ebe752`:
+VI `qa1217-v13-golem` đạt `GOLEM-SYNC`, `BOSS-GOLEM`, `BOSS-GAUGE`,
+`BOSS-CLOCK`, `BOMB-COLLIDE`; EN `qa1217-boss-100-en-final` đạt
+`BOSS-GOLEM`; KO `qa1217-boss-100-ko-final` đạt `BOSS-GOLEM`, còn
+`qa1217-map-locale-ko-mapfix` đạt `GOLEM-SYNC`. Đây là bằng chứng runtime
+100 ms cho các ca đã chạy, không phải nghiệm thu toàn bộ mode. Các FAIL/BLOCKED
+200 ms lịch sử vẫn giữ nguyên; không dùng candidate 100 ms để thay thế chúng.
+Candidate chưa được phát hành. Lô tiếp theo dùng 100 ms làm nền QA, đồng thời
+phải chạy lại các nhóm multiplayer/mode chịu ảnh hưởng và giữ đường quay về
+200 ms nếu phát hiện sai lệch.
