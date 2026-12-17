@@ -426,3 +426,11 @@ refs EN/KO cùng package và chuỗi mua–đeo hoàn chỉnh.
 Coverage candidate hiện đã có trận thắng Monster/Boss và AI Battle hai người trên
 VI. Còn phải kiểm các ca mất kết nối, chuyển chủ, thua/hòa, các map Monster khác,
 `GE-BUG-007/008/009` sâu hơn và hai phía EN/KO trước khi đóng P0 multiplayer.
+
+### PvP host-drop candidate 100 ms — 17/12
+
+`qa1217-pvp-drop-100` trên cùng candidate server/player, fixture `four606` và VI refs:
+`CATALOG PASS`, `PVP-FOUR-DROP PASS`. Ca đã kiểm 2v2 rớt chủ trong trận, khách
+hoàn tất ván một lần, chủ đăng nhập lại vào cùng phòng mà không nhận Ready/phần
+thưởng trùng; UI anchors, action window và DB đều khớp. Đây là coverage lifecycle
+candidate mới, không cộng thay cho các lượt host-drop lịch sử ở build khác.
