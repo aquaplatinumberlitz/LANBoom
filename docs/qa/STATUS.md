@@ -661,3 +661,37 @@ Hai lượt EN `qa1217-pvp-forest02-100-en` và `qa1217-pvp-forest02-100-en-r2` 
 `BLOCKED`/`FAIL` do bộ refs thiếu `normal_hud` hoặc anchor `choose` không khớp.
 Không quy lỗi gameplay và chưa nâng coverage EN Forest02 cho đến khi có bộ ảnh
 tham chiếu thống nhất cùng package.
+
+### Tiếp nhận nhóm Shop/item sau candidate 100 ms — 17/12
+
+Bộ ánh xạ F4 hiện tại đã có regression tĩnh cho các họ đang mở: `GE-BUG-010`
+(áo/nón theo tab), `GE-BUG-011` (Dragoni `150151 → pet_type=4`),
+`GE-BUG-012` (Bomb295/310), `GE-BUG-013` (CharDeco theo icon/tab) và
+`GE-BUG-014` (character/SlotDeco). Lệnh `cargo test --locked -p kr-wire --lib
+f4_shop_mypage` đạt **17/17**, còn nhóm gate Shop của `kr-service` đạt **7/7**;
+đây chỉ là bằng chứng static/wire, không đóng kiểm ảnh hoặc hành vi runtime.
+
+Lượt `qa1217-shop-static-current2` chạy lại qua `tools/run_qa.py T1` trên
+candidate server `3ae2e3de…`: `CATALOG PASS` (373 map, 8.165 stock), `RUST
+PASS` (46 test). `L10N` giữ `FAIL` hạ tầng vì thiếu nguồn host-local
+`/home/admin/boom/work/l10n-polish-95/l10n/catalog.csv`; không quy thành lỗi
+gameplay và không thay thế các ca runtime. Không có fixture package-matched
+để mở lại `GE-BUG-010/011/013/014`; các ca này vẫn `BLOCKED` theo raw run cũ.
+`GE-BUG-012` vẫn là runtime PASS riêng của `qa1217-bomb-art-100` (VI, candidate
+100 ms). `GE-BUG-015/016` và `GEAR-RENT` tiếp tục BLOCKED vì thiếu fixture cấp,
+thuê/hết hạn và hai client; không suy PASS từ static mapping.
+
+Lượt `qa1217-pet-swap-100-r3` chạy đúng trong `unshare -Urn` trên cùng candidate
+server/player, dùng fixture `swap573` và refs đã ghim: `CATALOG PASS`,
+`PET-SWAP PASS` (đổi Bunny → Dragoni → Bé Bông, thao tác Pet 583, UI/action
+window và DB khớp). Đây xác nhận hành vi Pet/Dragoni đã sở hữu trên candidate;
+chưa xác nhận giao dịch mua riêng SKU `4100192`, nên `GE-BUG-011` vẫn mở cho
+ca Shop purchase và không được nâng từ PASS này.
+
+Hai ca đồ trang trí dùng fixture `siblings248` và `switch281`, thay client bằng
+candidate 100 ms và chạy trong `unshare -Urn`: `qa1217-decor-set-100-r2`
+`BAG-DECOR-SET PASS` (bốn SlotDeco 220/223/225/226 gắn, tháo độc lập, UI/action
+window/DB khớp) và `qa1217-decor-switch-100` `PROFILE-DECOR-SWITCH PASS`
+(đổi nhân vật, giữ các ô, tháo–gắn lại và về sảnh đúng). Đây là kiểm hành vi
+đồ đã sở hữu; chưa xác minh sprite Shop `cat=10`, giá/mua hoặc projection sang
+peer, nên `GE-BUG-014` và `GE-BUG-016` vẫn còn phần runtime tương ứng mở.
