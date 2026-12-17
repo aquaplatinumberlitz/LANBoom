@@ -110,6 +110,13 @@ Với fixture Unlock All đúng chế độ, `qa1218-unlock-profile-current-r1` 
 vẫn giữ cấp cấu hình. Đây là runtime evidence cho candidate hiện tại; mở rộng
 thêm ca xóa/đổi nhân vật vẫn theo dõi riêng.
 
+Multiplayer lifecycle trên candidate tiếp tục đạt `PVP-QUIT PASS` trong
+`qa1218-pvp-quit-current-r1` và `CAPTAIN-HOST-DROP PASS` trong
+`qa1218-captain-host-drop-current-r2`: thoát/mất host kết thúc đúng luật,
+khách nhận kết quả một lần và host vào lại cùng phòng không nhận Ready/reward
+sai. Lượt đầu Captain bị lỗi do đường dẫn fixture sai được giữ riêng, không
+tính vào kết quả runtime.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
