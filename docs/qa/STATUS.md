@@ -1,5 +1,23 @@
 # LANBoom · QA trước Open Beta · 17/12/2026
 
+### Shop equipment follow-up · 18/12/2026
+
+Trên candidate server archive `qa1217-captain-fixed-package.tar.gz` (manifest
+`85bf4f4a1303755ba2592267d03fc4c2177e12c327c554c9494740d29a67f4a9`) với client VI
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, lượt
+`qa1218-bomb-art-r3` đạt **CATALOG PASS** và **GE-BUG-012 PASS**. Hai boom
+Bomb295/Bomb310 được kiểm icon, đăng ký, đặt trong MonGolem01, tháo ra; số dư,
+trạng thái túi và DB khớp sau khi hoàn tất. Bằng chứng runtime nằm tại
+`local/runs/qa1218-bomb-art-r3/GE-BUG-012/1/`.
+Đây là lần kiểm trên candidate mới và không cộng trùng vào aggregate 100 ms lịch sử.
+
+`GEAR-CYCLE` vẫn **BLOCKED/manual** vì runner chưa có recipe cho chuỗi đầy đủ
+boom–nón–áo–kính–cánh; hai lượt trước chỉ xác nhận giới hạn harness/thiếu thao tác,
+không phải lỗi game. Không tự nâng PASS. Ca tiếp theo là mở runtime cho các danh mục
+Shop còn lại (`GE-BUG-010/011/013/014/016`) bằng fixture và ảnh tham chiếu tương ứng,
+sau đó kiểm chu kỳ trang bị đầy đủ khi có recipe hoặc phiên thao tác thủ công được ghi
+bằng chứng.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
