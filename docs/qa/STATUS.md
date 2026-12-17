@@ -142,6 +142,12 @@ Evidence nằm tại `local/runs/qa1218-pet-swap-100-current-r1/PET-SWAP/1/`.
 Đây là kiểm hành vi Pet đã sở hữu và không thay thế các ca mua SKU Pet mới,
 Sprite/category Shop hoặc giao dịch quà tặng còn mở.
 
+Lượt `qa1218-shop-visual-100-current-r1` trên cùng candidate đạt
+`RC3-16-17 PASS`: vùng tooltip Pet không còn literal định dạng, hai Boom và bảy
+mẫu nón khớp sprite refs VI, tài khoản/số dư/kho không đổi ngoài kiểm tra. Evidence
+ở `local/runs/qa1218-shop-visual-100-current-r1/RC3-16-17/1/`; kết quả chỉ bao phủ
+những SKU/mẫu đã đối chiếu, không suy rộng cho toàn bộ 8.165 dòng Shop.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
