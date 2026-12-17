@@ -393,6 +393,8 @@ Lượt `qa1217-level-plus-100` trên candidate server `3ae2e3de…` đạt `CAT
 
 Lượt `qa1217-level-plus-controlled-run` thử tái tạo fixture CP414 bằng bản sao `exact414.db` và điều chỉnh cấp 16/31; bản copy cũ khiến S1 thoát trước ready trên candidate (`FAIL`, không có phiên gameplay). Lượt r2 giữ raw evidence, không nâng thành lỗi gameplay. Cần DB fixture được migrate bằng cùng schema/package trước khi chạy lại.
 
+Lượt `qa1217-gear-rent-100` dùng fixture thuê `rent574` đạt `CATALOG PASS` nhưng `GEAR-RENT BLOCKED`: ca hiện chỉ là manual B trong registry, chưa có recipe tự động để đợi hết hạn rồi kiểm lại túi/trang cá nhân/góc nhìn peer. Không suy từ thời gian fixture thành PASS.
+
 ### Shop smoke trên candidate 100 ms EN — 17/12
 
 Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
