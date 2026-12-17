@@ -695,3 +695,19 @@ window/DB khớp) và `qa1217-decor-switch-100` `PROFILE-DECOR-SWITCH PASS`
 (đổi nhân vật, giữ các ô, tháo–gắn lại và về sảnh đúng). Đây là kiểm hành vi
 đồ đã sở hữu; chưa xác minh sprite Shop `cat=10`, giá/mua hoặc projection sang
 peer, nên `GE-BUG-014` và `GE-BUG-016` vẫn còn phần runtime tương ứng mở.
+
+**Bảng candidate 100 ms (không cộng chéo vào baseline RC2/RC3/RC4):** trên server
+archive `3ae2e3de…`, đã quan sát 60 ID ca khác nhau; giữ nguyên bằng chứng theo
+ngôn ngữ/fixture có 47 PASS, 5 FAIL và 8 BLOCKED. Phân theo mức:
+
+| Mức | ID đã chạy | PASS | FAIL | BLOCKED |
+|---|---:|---:|---:|---:|
+| P0 | 37 | 31 | 2 | 4 |
+| P1 | 16 | 11 | 1 | 4 |
+| P2 | 0 | 0 | 0 | 0 |
+
+Các FAIL/BLOCKED gồm lỗi anchor/ref EN, thiếu fixture và ca chưa đủ golden;
+không diễn giải thành lỗi gameplay nếu chưa vào trận. Coverage runtime candidate
+hiện có PvP/Monster/Boss/AI/Captain, Pet và SlotDeco; Shop sprite theo danh mục,
+thuê/hết hạn, ID/Cờ/Nền/Sàn phía peer và Windows 10 VM vẫn chưa đủ bằng chứng
+Open Beta.
