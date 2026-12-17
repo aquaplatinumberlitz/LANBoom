@@ -159,6 +159,11 @@ viễn phân biệt đúng, thời hạn fixture 53 giờ được kiểm, accou
 delta ngoài kiểm tra. Evidence ở `local/runs/qa1218-rent-100-current-r1/RC3-7/1/`;
 ca hết hạn thực tế (`GEAR-RENT`) vẫn cần một fixture chờ hết hạn và kiểm lại peer.
 
+Lượt `qa1218-bomb-art-100-current-r1` đạt `GE-BUG-012 PASS`: hai Boom đã sở hữu
+được đối chiếu icon, gắn/tháo, đặt trong `MonGolem01`, kiểm lại số dư và DB trên
+candidate 100 ms. Evidence ở `local/runs/qa1218-bomb-art-100-current-r1/GE-BUG-012/1/`;
+đây chưa đóng các nhóm áo/nón/CharDeco/SlotDeco hoặc mua SKU mới.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
