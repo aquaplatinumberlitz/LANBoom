@@ -2159,89 +2159,91 @@ def make_mp_back_casn(reader: PackReader, lang: str, is_2p: bool = False) -> Ima
     return im
 
 
+LADDER_CLEANPLATE_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'l10n' / 'ladder_cleanplates'
+
+
+def _row_rgb_ratios(kr_row0: Image.Image, kr_rowi: Image.Image, sample_boxes):
+    """Compute per-channel RGB modulation ratio of state row i relative to row 0 from untouched side wings."""
+    r0 = g0 = b0 = ri = gi = bi = n = 0
+    p0, pi = kr_row0.load(), kr_rowi.load()
+    for x0, y0, x1, y1 in sample_boxes:
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c0, ci = p0[x, y], pi[x, y]
+                if c0[3] > 200 and ci[3] > 200:
+                    r0 += c0[0]; g0 += c0[1]; b0 += c0[2]
+                    ri += ci[0]; gi += ci[1]; bi += ci[2]
+                    n += 1
+    if n == 0:
+        return (1.0, 1.0, 1.0)
+    return (
+        min(1.35, (ri / n) / max(1.0, r0 / n)),
+        min(1.35, (gi / n) / max(1.0, g0 / n)),
+        min(1.35, (bi / n) / max(1.0, b0 / n)),
+    )
+
+
+def _apply_nb3_button_row(im: Image.Image, y0: int, row_h: int, clean_f0: Image.Image,
+                          kr_row0: Image.Image, inset: int, sample_boxes):
+    """Paste NB3 clean button interior into row at y0 while preserving KR outer border, alpha mask, and row tint."""
+    w = im.width
+    kr_rowi = im.crop((0, y0, w, y0 + row_h))
+    rr, rg, rb = _row_rgb_ratios(kr_row0, kr_rowi, sample_boxes)
+    cpx = clean_f0.load()
+    ipx = im.load()
+    for ry in range(inset, row_h - inset):
+        for rx in range(inset, w - inset):
+            r, g, b, _ = cpx[rx, ry]
+            a = ipx[rx, y0 + ry][3]
+            ipx[rx, y0 + ry] = (
+                max(0, min(255, int(round(r * rr)))),
+                max(0, min(255, int(round(g * rg)))),
+                max(0, min(255, int(round(b * rb)))),
+                a,
+            )
+    return (rr, rg, rb)
+
+
 def make_mp_back_ladder_sn(reader: PackReader, lang: str, no_season: bool = False) -> Image.Image:
-    """Rebuild 'MP_BackLadderSnKorea' or 'MP_BackLadderSnKoreaNoSeason' cleanly from KR."""
+    """Rebuild 'MP_BackLadderSnKorea' or 'MP_BackLadderSnKoreaNoSeason' from NB3 cleanplate + KOR-matched typography."""
     entry = 'MyInfo/MP_BackLadderSnKoreaNoSeason' if no_season else 'MyInfo/MP_BackLadderSnKorea'
-    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
-    orig = im.copy()
-    px, opx = im.load(), orig.load()
-
-    for y in range(36, 104):
-        org_xs = [x for x in range(88, 246) if opx[x, y][0] >= 165 and 45 <= opx[x, y][1] <= 185 and opx[x, y][2] < 45]
-        if len(org_xs) < 20:
-            continue
-        lx, rx = min(org_xs) + 3, max(org_xs) - 3
-        fill_samples = [opx[sx, y][:3] for sx in org_xs if opx[sx, y][0] >= 195 and 72 <= opx[sx, y][1] <= 165 and opx[sx, y][2] < 32]
-        fill_c = fill_samples[len(fill_samples) // 2] if fill_samples else (228, 108, 8)
-        for x in range(lx, rx + 1):
-            if y <= 50 and x >= 188:
-                continue
-            r, g, b, a = opx[x, y]
-            if not (r >= 195 and 70 <= g <= 168 and b < 32):
-                px[x, y] = (*fill_c, a)
-
-    # Surgically erase bottom '래더짱' shadow + '시즌오픈 / 12월22일~1월25일' (y=92..138, x=98..232)
-    # preserving Dao's blue hood on the left (B > R) and Bazzi's red hood on the right!
-    bot_ink = set()
-    bot_y_end = 144 if no_season else 138
-    for y in range(92, bot_y_end):
-        for x in range(98, 234):
-            r, g, b, _ = opx[x, y]
-            # Protect Dao's blue helmet/hood on left (x <= 114 and b > r + 20) & Bazzi's hood/face on right
-            if x <= 114 and b > r + 20:
-                continue
-            if not no_season and x >= 220 and y >= 100:
-                continue
-            if no_season and x >= 232 and y >= 100:
-                continue
-            # Untouched dark-red radial background has 52 <= R <= 178, G < 38, B < 35, R > G + 35
-            is_dark_red = (52 <= r <= 178 and g < 38 and b < 35 and (r - g) >= 35)
-            if not is_dark_red:
-                for dy in (-1, 0, 1):
-                    for dx in (-1, 0, 1):
-                        nx, ny = x + dx, y + dy
-                        if 98 <= nx <= 233 and 92 <= ny < bot_y_end:
-                            if not (nx <= 114 and opx[nx, ny][2] > opx[nx, ny][0] + 20):
-                                bot_ink.add((nx, ny))
-    red_donors = [
-        (x, y, opx[x, y][:3])
-        for y in range(88, bot_y_end + 2) for x in range(96, 236)
-        if (x, y) not in bot_ink and 52 <= opx[x, y][0] <= 178 and opx[x, y][1] < 38 and opx[x, y][2] < 35
-    ]
-    for x, y in sorted(bot_ink):
-        w_s = 0.0
-        acc = [0.0, 0.0, 0.0]
-        for rx0, ry0, col in red_donors:
-            dd = (rx0 - x) ** 2 + (ry0 - y) ** 2
-            if dd <= 400:
-                w = 1.0 / (dd + 12.0)
-                w_s += w
-                acc[0] += col[0] * w
-                acc[1] += col[1] * w
-                acc[2] += col[2] * w
-        c = tuple(int(round(acc[i] / w_s)) for i in range(3)) if w_s > 0 else (112, 12, 10)
-        px[x, y] = (*c, opx[x, y][3])
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].convert('RGBA').copy()
+    clean_path = LADDER_CLEANPLATE_DIR / 'MP_BackLadderSnKorea.png'
+    if clean_path.is_file():
+        plate = Image.open(clean_path).convert('RGBA')
+        im.paste(plate, (9, 9))
 
     top_lbl = 'MÙA GIẢI' if lang == 'vi' else 'SEASON'
     main_lbl = 'VUA SIÊU CẤP' if lang == 'vi' else 'LADDER CHAMP'
-    draw_centered_rgb(im, (98, 39, 186, 56), top_lbl,
-                      fill=(155, 255, 70), stroke_fill=(85, 32, 0), stroke_width=2,
-                      max_size=11, min_size=8, font_path=FONT_BLACK)
-    draw_grad_text_rgb(im, (96, 56, 234, 96), main_lbl,
-                       top_col=(255, 255, 255), bot_col=(212, 222, 232), stroke_col=(92, 28, 0),
-                       stroke_width=2, max_size=16, min_size=11, font_path=FONT_BLACK,
-                       shadow=(0, 1, (60, 16, 0, 210)))
+    # Strict interior boxes inside the golden-orange plaque (plaque bevel: x=99..226, y=40..86; crown: x>=182, y<=46)
+    # Match KR 'BNB 시즌' / '2016 겨울' vertical yellow-to-mint-green gradient & metallic silver-white title!
+    draw_grad_text_rgb(im, (105, 42, 180, 56), top_lbl,
+                       top_col=(255, 255, 64), bot_col=(36, 255, 168), stroke_col=(72, 20, 0),
+                       stroke_width=2, max_size=11, min_size=8, font_path=FONT_BLACK,
+                       shadow=(0, 1, (48, 12, 0, 210)))
+    draw_grad_text_rgb(im, (106, 56, 220, 81), main_lbl,
+                       top_col=(255, 255, 255), bot_col=(196, 204, 212), stroke_col=(78, 18, 0),
+                       stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK,
+                       shadow=(0, 2, (48, 10, 0, 225)))
     if no_season:
-        sub_lbl = ('Chưa tới mùa Vua siêu cấp.\nHẹn bạn mùa sau nha!'
-                   if lang == 'vi' else 'Ladder Champ season is off.\nSee you next season!')
-        draw_centered_rgb(im, (98, 98, 230, 134), sub_lbl,
-                          fill=(255, 238, 172), stroke_fill=(48, 12, 8), stroke_width=2,
-                          max_size=10, min_size=7, font_path=FONT_BOLD)
+        # Exact 2-line KOR style: Line 1 golden-yellow (255,210,0), Line 2 neon lime-green (152,255,58),
+        # placed strictly inside the red gap between Dao and Bazzi (y=114..128: x=107..227, y=129..144: x=98..232).
+        l1, l2 = (('Mùa Vua siêu cấp chưa mở', 'Hẹn mùa sau nhé!')
+                  if lang == 'vi' else ('Ladder Champ season is off.', 'See you next season!'))
+        draw_grad_text_rgb(im, (107, 113, 227, 127), l1,
+                           top_col=(255, 238, 48), bot_col=(236, 174, 0), stroke_col=(44, 6, 4),
+                           stroke_width=1, max_size=10, min_size=8, font_path=FONT_BOLD,
+                           shadow=(0, 1, (32, 4, 4, 220)))
+        draw_grad_text_rgb(im, (98, 129, 232, 144), l2,
+                           top_col=(196, 255, 86), bot_col=(104, 236, 32), stroke_col=(22, 34, 4),
+                           stroke_width=1, max_size=11, min_size=8, font_path=FONT_BOLD,
+                           shadow=(0, 1, (20, 8, 4, 220)))
     else:
         sub_lbl = 'ĐANG MỞ' if lang == 'vi' else 'NOW OPEN'
-        draw_grad_text_rgb(im, (102, 102, 222, 128), sub_lbl,
-                           top_col=(230, 252, 255), bot_col=(90, 210, 250), stroke_col=(45, 8, 8),
-                           stroke_width=2, max_size=12, min_size=9, font_path=FONT_BLACK)
+        draw_grad_text_rgb(im, (112, 110, 222, 138), sub_lbl,
+                           top_col=(255, 255, 255), bot_col=(72, 224, 255), stroke_col=(44, 6, 6),
+                           stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK,
+                           shadow=(0, 1, (38, 4, 4, 215)))
     return im
 
 
@@ -3473,134 +3475,179 @@ def make_horiz_mode_card(reader: PackReader, pack: str, entry: str, label: str, 
     return imgs
 
 
-def make_weekly_ladder_btn(reader: PackReader, entry: str, lang: str) -> Image.Image:
-    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+def make_weekly_ladder_btn(reader: PackReader, entry: str, lang: str, is_weekly_label: bool = False) -> Image.Image:
+    """Rebuild red chevron WeeklyLadder buttons from NB3 cleanplate + KOR-matched typography (VI & EN)."""
+    im = reader.load_i16('kr', 'FxContents', entry)[0].convert('RGBA').copy()
+    clean_path = LADDER_CLEANPLATE_DIR / 'WeeklyLadder_red_f0.png'
+    clean_f0 = Image.open(clean_path).convert('RGBA') if clean_path.is_file() else None
+    kr_row0 = im.crop((0, 0, im.width, 48))
     n = im.height // 48
-    lbl = 'SIÊU\nCẤP' if lang == 'vi' else 'RANK\nMATCH'
+    if is_weekly_label:
+        lbl = 'SIÊU CẤP\nTUẦN' if lang == 'vi' else 'WEEKLY\nLADDER'
+        max_sz = 9
+    else:
+        lbl = 'SIÊU\nCẤP' if lang == 'vi' else 'LADDER\nMATCH'
+        max_sz = 10
+    is_5row = (n == 5)
     for i in range(n):
         y0 = i * 48
-        fill_hgrad_from_col(im, (14, y0 + 6, 52, y0 + 42), 13)
-        s = im.getpixel((15, y0 + 20))[:3]
-        is_dim = (s[0] < 150)
-        fg = (218, 175, 175) if is_dim else (255, 252, 235)
-        st = (82, 18, 18) if is_dim else (128, 12, 12)
-        draw_centered_rgb(im, (12, y0 + 5, 54, y0 + 43), lbl,
-                          fill=fg, stroke_fill=st, stroke_width=1,
-                          max_size=10, min_size=7, font_path=FONT_BLACK)
+        if clean_f0 is not None:
+            rr, rg, rb = _apply_nb3_button_row(im, y0, 48, clean_f0, kr_row0, 5, [(7, 12, 13, 36), (53, 12, 59, 36)])
+            is_dim = (rr < 0.88) or (is_5row and i in (1, 2))
+        else:
+            fill_hgrad_from_col(im, (14, y0 + 6, 52, y0 + 42), 13)
+            s = im.getpixel((15, y0 + 20))[:3]
+            is_dim = (s[0] < 150) or (is_5row and i in (1, 2))
+        if is_dim:
+            draw_centered_rgb(im, (6, y0 + 6, 60, y0 + 42), lbl,
+                              fill=(188, 122, 122) if i == 2 else (178, 96, 86),
+                              stroke_fill=(72, 12, 12), stroke_width=1,
+                              max_size=max_sz, min_size=7, font_path=FONT_BLACK)
+        else:
+            draw_centered_rgb(im, (6, y0 + 6, 60, y0 + 42), lbl,
+                              fill=(255, 250, 248), stroke_fill=(116, 8, 8), stroke_width=1,
+                              max_size=max_sz, min_size=7, font_path=FONT_BLACK,
+                              shadow=(0, 1, (76, 4, 4, 210)))
     return im
 
 
 def make_weekly_ladder_bg(reader: PackReader, entry: str, lang: str) -> Image.Image:
-    im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
+    """Rebuild 'MP_BackLadderSn2' / 'MP_BackCASnKorea_2P' from NB3 cleanplate + KOR-matched typography (VI & EN)."""
+    im = reader.load_i16('kr', 'FxContents', entry)[0].convert('RGBA').copy()
     is_2p = entry.endswith('2P')
-    # Replace Chinese '段位赛季' on purple halftone top-left (14..186, 20..78) completely!
-    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
-    dr = ImageDraw.Draw(ov)
-    dr.rounded_rectangle([14, 20, 186, 76], radius=10, fill=(96, 28, 198, 250), outline=(185, 145, 255, 255), width=2)
-    orig_a = im.split()[3]
-    merged = Image.alpha_composite(im.convert('RGBA'), ov)
-    r, g, b, _ = merged.split()
-    im = Image.merge('RGBA', (r, g, b, orig_a))
-    title = 'MÙA SIÊU CẤP' if lang == 'vi' else 'RANKED SEASON'
-    draw_grad_text_rgb(im, (20, 24, 180, 72), title,
-                       (255, 255, 255), (185, 228, 255), (32, 8, 92),
-                       stroke_width=2, max_size=16, min_size=10)
+    clean_name = 'MP_BackCASnKorea_2P.png' if is_2p else 'MP_BackLadderSn2.png'
+    clean_path = LADDER_CLEANPLATE_DIR / clean_name
+    if clean_path.is_file():
+        plate = Image.open(clean_path).convert('RGBA')
+        im.paste(plate, (2, 1) if is_2p else (2, 2))
+    # Draw crisp 2-line KOR-style title strictly clear of Bazzi (Sn2 Bazzi_left=181, 2P Bazzi_left=200)
+    # Render each line in its own box so Vietnamese diacritics on line 2 never touch line 1.
+    line1, line2 = ('MÙA GIẢI', 'SIÊU CẤP') if lang == 'vi' else ('LADDER', 'SEASON')
+    rx = 174 if is_2p else 166
+    y_top = 15 if is_2p else 18
+    draw_grad_text_rgb(im, (12, y_top, rx, y_top + 24), line1,
+                       top_col=(255, 255, 255), bot_col=(176, 236, 255), stroke_col=(36, 8, 108),
+                       stroke_width=2, max_size=18, min_size=12, font_path=FONT_BLACK,
+                       shadow=(1, 2, (18, 4, 62, 230)))
+    draw_grad_text_rgb(im, (12, y_top + 27, rx, y_top + 53), line2,
+                       top_col=(255, 255, 255), bot_col=(176, 236, 255), stroke_col=(36, 8, 108),
+                       stroke_width=2, max_size=18, min_size=12, font_path=FONT_BLACK,
+                       shadow=(1, 2, (18, 4, 62, 230)))
     if is_2p:
-        fill_hgrad_from_col(im, (36, 218, 202, 264), (30, 32, 34))
+        # Erase KR '2P不可查询信息。' with the exact uniform dark-blue oval bubble interior (0, 76, 156),
+        # keeping the oval edge & purple cat ears at x>=203, y>=260 100% untouched!
+        bub_col = im.getpixel((120, 215))[:3]
+        fill_solid_keep_alpha(im, (42, 230, 202, 260), bub_col)
         msg = 'Chế độ 2P không\nxem được thông tin.' if lang == 'vi' else "Player info isn't\navailable in 2P."
-        draw_centered_rgb(im, (34, 216, 204, 264), msg,
-                          fill=(235, 248, 255), stroke_fill=(6, 42, 108), stroke_width=1,
+        draw_centered_rgb(im, (36, 216, 198, 264), msg,
+                          fill=(238, 250, 255), stroke_fill=(6, 42, 108), stroke_width=1,
                           max_size=12, min_size=9, font_path=FONT_BOLD)
     return im
 
 
-def make_channel_popup_btn_vi(reader: PackReader, entry: str, label: str):
-    """Rebuild 2-frame channel group popup button (e.g. Bt_PopUp02/06) cleanly from KR."""
-    frames = [im.copy() for im in reader.load_i16('kr', 'FxDesktop', entry)]
-    # Frame 0: 119x129 (3 rows x 43px: active cyan, normal blue, pressed/disabled blue)
+def make_channel_popup_btn(reader: PackReader, entry: str, label: str):
+    """Rebuild 2-frame channel group popup button (e.g. Bt_PopUp02/06) cleanly from KR (VI & EN synced)."""
+    frames = [im.convert('RGBA').copy() for im in reader.load_i16('kr', 'FxDesktop', entry)]
+    # Frame 0: 119x129 (3 rows x 43px: active cyan, normal blue, pressed blue)
     f0 = frames[0]
     for i in range(3):
         y0 = i * 43
-        fill_hgrad_from_col(f0, (12, y0 + 7, 107, y0 + 36), 10)
+        fill_hgrad_from_col(f0, (12, y0 + 8, 107, y0 + 35), 10)
         if i == 0:
-            fg, st = (255, 255, 255), (10, 48, 128)
+            draw_grad_text_rgb(f0, (8, y0 + 7, 111, y0 + 36), label,
+                               top_col=(255, 255, 255), bot_col=(220, 248, 255), stroke_col=(10, 52, 142),
+                               stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK)
         else:
-            fg, st = (130, 198, 255), (12, 46, 120)
-        draw_centered_rgb(f0, (10, y0 + 6, 109, y0 + 37), label,
-                          fill=fg, stroke_fill=st, stroke_width=2,
-                          max_size=14, min_size=9, font_path=FONT_BLACK)
+            draw_centered_rgb(f0, (8, y0 + 7, 111, y0 + 36), label,
+                              fill=(14, 58, 148), stroke_fill=(102, 182, 255), stroke_width=1,
+                              max_size=14, min_size=10, font_path=FONT_BLACK)
     # Frame 1: 125x49 (yellow-framed highlight state)
     f1 = frames[1]
-    fill_hgrad_from_col(f1, (14, 9, 111, 40), 12)
-    draw_centered_rgb(f1, (12, 8, 113, 41), label,
-                      fill=(255, 255, 255), stroke_fill=(10, 48, 128), stroke_width=2,
-                      max_size=14, min_size=9, font_path=FONT_BLACK)
+    fill_hgrad_from_col(f1, (14, 10, 111, 39), 12)
+    draw_grad_text_rgb(f1, (10, 9, 115, 40), label,
+                       top_col=(255, 255, 255), bot_col=(220, 248, 255), stroke_col=(10, 52, 142),
+                       stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK)
     return frames
 
 
-def make_move_ladder_btn_vi(reader: PackReader) -> Image.Image:
-    """Rebuild 6-row orange chevron 'UXMatching/RoomUI_Bt_MoveLadder' from KR."""
-    im = reader.load_i16('kr', 'FxContents', 'UXMatching/RoomUI_Bt_MoveLadder')[0].copy()
+def make_move_ladder_btn(reader: PackReader, lang: str) -> Image.Image:
+    """Rebuild 6-row orange chevron 'UXMatching/RoomUI_Bt_MoveLadder' from NB3 cleanplate (VI & EN synced)."""
+    im = reader.load_i16('kr', 'FxContents', 'UXMatching/RoomUI_Bt_MoveLadder')[0].convert('RGBA').copy()
+    clean_path = LADDER_CLEANPLATE_DIR / 'RoomUI_Bt_MoveLadder_f0.png'
+    clean_f0 = Image.open(clean_path).convert('RGBA') if clean_path.is_file() else None
+    kr_row0 = im.crop((0, 0, im.width, 48))
+    lbl = 'SIÊU CẤP' if lang == 'vi' else 'LADDER'
     n = im.height // 48
     for i in range(n):
         y0 = i * 48
-        fill_hgrad_from_col(im, (36, y0 + 8, 104, y0 + 39), 34)
-        s = im.getpixel((35, y0 + 22))[:3]
-        is_dim = (s[0] < 190)
-        fg = (232, 206, 178) if is_dim else (255, 252, 232)
-        st = (112, 48, 10) if is_dim else (142, 46, 0)
-        draw_centered_rgb(im, (34, y0 + 7, 106, y0 + 40), 'SIÊU CẤP',
-                          fill=fg, stroke_fill=st, stroke_width=2,
-                          max_size=13, min_size=9, font_path=FONT_BLACK)
+        if clean_f0 is not None:
+            rr, _, _ = _apply_nb3_button_row(im, y0, 48, clean_f0, kr_row0, 5, [(10, 12, 24, 36), (116, 12, 130, 36)])
+            is_dim = (rr < 0.85)
+        else:
+            fill_hgrad_from_col(im, (36, y0 + 8, 104, y0 + 39), 34)
+            is_dim = (im.getpixel((35, y0 + 22))[0] < 190)
+        if is_dim:
+            draw_centered_rgb(im, (22, y0 + 8, 118, y0 + 39), lbl,
+                              fill=(232, 206, 178), stroke_fill=(112, 48, 10), stroke_width=2,
+                              max_size=15, min_size=10, font_path=FONT_BLACK)
+        else:
+            draw_grad_text_rgb(im, (22, y0 + 8, 118, y0 + 39), lbl,
+                               top_col=(255, 255, 255), bot_col=(255, 236, 148), stroke_col=(136, 42, 0),
+                               stroke_width=2, max_size=15, min_size=10, font_path=FONT_BLACK,
+                               shadow=(0, 1, (108, 30, 0, 210)))
     return im
 
 
-def make_roomui_weekly_ladder_btn_vi(reader: PackReader) -> Image.Image:
-    """Rebuild 5-row red 'WeeklyLadder/RoomUI_Bt_WeeklyLadder' from KR."""
-    im = reader.load_i16('kr', 'FxContents', 'WeeklyLadder/RoomUI_Bt_WeeklyLadder')[0].copy()
-    n = im.height // 48
-    for i in range(n):
-        y0 = i * 48
-        fill_hgrad_from_col(im, (11, y0 + 6, 55, y0 + 42), 10)
-        s = im.getpixel((10, y0 + 20))[:3]
-        is_dim = (s[0] < 150)
-        fg = (218, 175, 175) if is_dim else (255, 252, 235)
-        st = (82, 18, 18) if is_dim else (128, 12, 12)
-        draw_centered_rgb(im, (8, y0 + 5, 58, y0 + 43), 'SIÊU CẤP\nTUẦN',
-                          fill=fg, stroke_fill=st, stroke_width=1,
-                          max_size=9, min_size=7, font_path=FONT_BLACK)
-    return im
-
-
-def make_custommap_ladder_btn_vi(reader: PackReader) -> Image.Image:
-    """Rebuild 6-row purple 'fx/CustomMap/Btn_ladder' from KR."""
-    im = reader.load_i16('kr', 'fx', 'CustomMap/Btn_ladder')[0].copy()
+def make_custommap_ladder_btn(reader: PackReader, lang: str) -> Image.Image:
+    """Rebuild 6-row purple chevron 'fx/CustomMap/Btn_ladder' from NB3 cleanplate (VI & EN synced)."""
+    im = reader.load_i16('kr', 'fx', 'CustomMap/Btn_ladder')[0].convert('RGBA').copy()
+    clean_path = LADDER_CLEANPLATE_DIR / 'Btn_ladder_f0.png'
+    clean_f0 = Image.open(clean_path).convert('RGBA') if clean_path.is_file() else None
+    kr_row0 = im.crop((0, 0, im.width, 50))
+    lbl = 'VUA SIÊU CẤP' if lang == 'vi' else 'LADDER CHAMP'
     n = im.height // 50
     for i in range(n):
         y0 = i * 50
-        fill_hgrad_from_col(im, (14, y0 + 8, 112, y0 + 42), 12)
-        s = im.getpixel((12, y0 + 24))[:3]
-        is_dim = (s[2] < 210 and s[0] < 150)
-        fg = (206, 198, 224) if is_dim else (255, 255, 255)
-        st = (64, 48, 96) if is_dim else (62, 14, 132)
-        draw_centered_rgb(im, (12, y0 + 7, 114, y0 + 43), 'VUA SIÊU CẤP',
-                          fill=fg, stroke_fill=st, stroke_width=2,
-                          max_size=13, min_size=9, font_path=FONT_BLACK)
+        if clean_f0 is not None:
+            _apply_nb3_button_row(im, y0, 50, clean_f0, kr_row0, 5, [(10, 14, 18, 36), (108, 14, 116, 36)])
+        else:
+            fill_hgrad_from_col(im, (14, y0 + 8, 112, y0 + 42), 12)
+        if i == 1:
+            # Row 1 in KR: darker royal blue-violet hover/unselected label
+            draw_centered_rgb(im, (12, y0 + 8, 114, y0 + 42), lbl,
+                              fill=(166, 178, 255), stroke_fill=(32, 16, 128), stroke_width=2,
+                              max_size=14, min_size=9, font_path=FONT_BLACK)
+        elif i == 2:
+            # Row 2 in KR: muted disabled gray-violet
+            draw_centered_rgb(im, (12, y0 + 8, 114, y0 + 42), lbl,
+                              fill=(176, 168, 206), stroke_fill=(68, 52, 108), stroke_width=2,
+                              max_size=14, min_size=9, font_path=FONT_BLACK)
+        else:
+            draw_grad_text_rgb(im, (12, y0 + 8, 114, y0 + 42), lbl,
+                               top_col=(255, 255, 255), bot_col=(236, 214, 255), stroke_col=(58, 12, 138),
+                               stroke_width=2, max_size=14, min_size=9, font_path=FONT_BLACK,
+                               shadow=(0, 1, (42, 6, 102, 210)))
     return im
 
 
-def make_ladder_result_bg_vi(reader: PackReader) -> Image.Image:
-    """Rebuild 2-row brown reward header 'FxStage/Game/LadderResultBg01' from KR."""
-    orig = reader.load_i16('kr', 'FxStage', 'Game/LadderResultBg01')[0].copy()
+def make_ladder_result_bg(reader: PackReader, lang: str) -> Image.Image:
+    """Rebuild 2-row brown reward header 'FxStage/Game/LadderResultBg01' cleanly from KR (VI & EN synced)."""
+    orig = reader.load_i16('kr', 'FxStage', 'Game/LadderResultBg01')[0].convert('RGBA').copy()
     star = orig.crop((198, 4, 211, 17))
     im = orig.copy()
+    lbl = 'VUA SIÊU CẤP! QUÀ THƯỞNG' if lang == 'vi' else 'LADDER CHAMP! BONUS GIFT'
+    probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    f = fit_font(lbl, 220, 16, max_size=11, min_size=9, font_path=FONT_BLACK, stroke_width=1)
+    bb = probe.textbbox((0, 0), lbl, font=f, stroke_width=1)
+    tw = bb[2] - bb[0]
+    cx = im.width // 2
     for y0 in (0, 148):
-        fill_hgrad_from_col(im, (150, y0 + 2, 384, y0 + 21), 140)
-        draw_centered_rgb(im, (176, y0 + 2, 356, y0 + 20), 'VUA SIÊU CẤP! QUÀ THƯỞNG',
-                          fill=(255, 226, 98), stroke_fill=(72, 34, 6), stroke_width=1,
+        fill_hgrad_from_col(im, (130, y0 + 2, 402, y0 + 21), 120)
+        draw_centered_rgb(im, (cx - tw // 2 - 4, y0 + 2, cx + tw // 2 + 4, y0 + 20), lbl,
+                          fill=(255, 232, 104), stroke_fill=(72, 34, 6), stroke_width=1,
                           max_size=11, min_size=9, font_path=FONT_BLACK)
-        im.paste(star, (162, y0 + 4))
-        im.paste(star, (358, y0 + 4))
+        im.paste(star, (cx - tw // 2 - 19, y0 + 4), star)
+        im.paste(star, (cx + tw // 2 + 6, y0 + 4), star)
     return im
 
 
@@ -5086,18 +5133,20 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                       [make_mp_back_ladder_sn(reader, lang)])
         save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackLadderSnKoreaNoSeason',
                       [make_mp_back_ladder_sn(reader, lang, no_season=True)])
-        if lang == 'vi':
-            for pop_ent, pop_lbl in (('UX/Bt_PopUp02', 'Siêu cấp'), ('UX/Bt_PopUp06', 'Vua siêu cấp')):
-                save_i16_imgs(out_root, lang, 'FxDesktop', pop_ent,
-                              make_channel_popup_btn_vi(reader, pop_ent, pop_lbl))
-            save_i16_imgs(out_root, lang, 'FxContents', 'UXMatching/RoomUI_Bt_MoveLadder',
-                          [make_move_ladder_btn_vi(reader)])
-            save_i16_imgs(out_root, lang, 'FxContents', 'WeeklyLadder/RoomUI_Bt_WeeklyLadder',
-                          [make_roomui_weekly_ladder_btn_vi(reader)])
-            save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ladder',
-                          [make_custommap_ladder_btn_vi(reader)])
-            save_i16_imgs(out_root, lang, 'FxStage', 'Game/LadderResultBg01',
-                          [make_ladder_result_bg_vi(reader)])
+        for pop_ent, vi_lbl, en_lbl in (
+            ('UX/Bt_PopUp02', 'Siêu cấp', 'Ladder'),
+            ('UX/Bt_PopUp06', 'Vua siêu cấp', 'Ladder Champ'),
+        ):
+            save_i16_imgs(out_root, lang, 'FxDesktop', pop_ent,
+                          make_channel_popup_btn(reader, pop_ent, vi_lbl if lang == 'vi' else en_lbl))
+        save_i16_imgs(out_root, lang, 'FxContents', 'UXMatching/RoomUI_Bt_MoveLadder',
+                      [make_move_ladder_btn(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxContents', 'WeeklyLadder/RoomUI_Bt_WeeklyLadder',
+                      [make_weekly_ladder_btn(reader, 'WeeklyLadder/RoomUI_Bt_WeeklyLadder', lang, is_weekly_label=True)])
+        save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ladder',
+                      [make_custommap_ladder_btn(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxStage', 'Game/LadderResultBg01',
+                      [make_ladder_result_bg(reader, lang)])
         save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackWinnigSeason',
                       [make_mp_back_winning_sn(reader, lang)])
 
