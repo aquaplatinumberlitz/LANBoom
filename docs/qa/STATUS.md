@@ -461,3 +461,10 @@ chuyển màn, mất kết nối trước khi đóng nhóm P0.
 chủ rời trận, khách tiếp tục đúng lifecycle, kết quả/DB không ghi PvP victory và
 không tạo settlement trùng. Đây là bằng chứng candidate cho nhánh host quit;
 chưa đóng các biến thể guest quit, Boss-stage quit hoặc reconnect Internet.
+
+### Monster guest quit candidate 100 ms — 17/12
+
+`qa1217-golem-guest-quit-100` đạt `CATALOG PASS`, `GOLEM-GUEST-QUIT PASS`: khách
+rời trận đúng lifecycle, chủ còn lại tiếp tục và kết quả/DB không ghi thắng PvP
+hay thưởng trùng. Cặp host/guest quit của MonGolem01 hiện đều PASS trên candidate;
+Boss-stage quit và reconnect vẫn còn mở.
