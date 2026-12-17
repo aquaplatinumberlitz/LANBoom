@@ -79,6 +79,17 @@ Lô `qa1218-boss-outcomes-current-r1` đạt **PASS** cho `BOSS-DEFEAT`: hai ph�
 ở 5/18 Golem, chưa đủ điều kiện thắng; đây là ca chưa hoàn tất, không kết luận
 lỗi luật hay kế thừa PASS lịch sử.
 
+### Shop/item runtime follow-up · 18/12/2026
+
+Trên candidate server/client cùng hash, `qa1218-bomb-current-r1` đạt
+`GE-BUG-012 PASS`: hai boom được kiểm qua icon, equip, đặt trong MonGolem01,
+tháo và đối chiếu DB/balance. `qa1218-decor-current-r1` đạt
+`BAG-DECOR-SET PASS` cho bốn SlotDeco gắn/tháo độc lập; `PROFILE-DECOR-SWITCH`
+giữ `BLOCKED` vì fixture này không phải Unlock All. `qa1218-pet-current-r1`
+đạt `PET-SWAP PASS` (Bunny → Dragoni → Bé Bông, thao tác Pet và DB). Đây là
+kiểm hành vi món đã sở hữu; `GE-BUG-010/013/014`, sprite Shop, giá/mua và
+projection peer vẫn chưa được đóng bởi các ca manual/static tương ứng.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
