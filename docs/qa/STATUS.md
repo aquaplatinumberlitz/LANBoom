@@ -3,13 +3,15 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (65 ca,
-không cộng trùng giữa các lượt): **51 PASS, 2 FAIL, 12 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **36/42 PASS, 2 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
-P2 **2/2 PASS**. FAIL hiện tại là `PVP-SIX` và `CAPTAIN-SIX` (harness/chuỗi
-sáu ghế, không có cửa sổ game ở một lượt); blocker đồng bộ `GOLEM-SYNC` của
-client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate 100 ms đã PASS.
+không cộng trùng giữa các lượt): **51 PASS, 1 FAIL, 13 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **36/42 PASS, 1 FAIL, 5 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+P2 **2/2 PASS**. FAIL hiện tại là `PVP-SIX` (harness/chuỗi sáu ghế, không có cửa
+sổ game ở một lượt); `CAPTAIN-SIX` đã chuyển sang **BLOCKED** sau khi sửa oracle.
+Blocker đồng bộ
+`GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
+100 ms đã PASS.
 BLOCKED còn gồm
-`BOSS-GOLEM`, `GOLEM-WIN`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
+`CAPTAIN-SIX`, `BOSS-GOLEM`, `GOLEM-WIN`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
 Shop/gear manual và fixture phụ thuộc Unlock All. Các số này chỉ áp dụng cho
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
@@ -81,6 +83,15 @@ oracle (fixture chỉ thực hiện hai self-trap, chưa tạo đủ thao tác g
 đủ bằng chứng kết luận luật Captain hoặc lỗi 100 ms. Không cộng thêm một ID mới,
 không thay thế `CAPTAIN-SIX-IDLE` PASS và không lặp sáu ghế vô hạn; lượt tiếp theo
 cần fixture thao tác giao bom được kiểm chứng hoặc đánh dấu manual trước khi chạy.
+
+Sau khi cập nhật harness, `qa1218-captain-six-oracle-r2` chạy cùng cặp hash với
+đủ sáu client vào trận, hai đội trưởng bị loại, settlement và về phòng hoàn tất;
+ca được ghi **BLOCKED** (không còn FAIL) vì không thực hiện probe placement hậu đội
+trưởng trong kịch bản tổng quát. Lượt `qa1218-captain-six-contact-100-current-r1`
+đã kiểm đúng probe này trên candidate hiện tại: request `118` bị hủy bằng `160`,
+không phát `159`, hai captain còn lại bị loại và sáu receipt/DB khớp (**PASS**).
+Evidence tương ứng nằm tại `local/runs/qa1218-captain-six-oracle-r2/` và
+`local/runs/qa1218-captain-six-contact-100-current-r1/`; raw FAIL cũ vẫn giữ nguyên.
 
 Lượt kế tiếp `qa1218-pvp-four-current-r1` đã đạt **PVP-FOUR PASS** trên cùng
 server/client candidate: bốn client vào trận, UI/action anchors, kết quả và DB
