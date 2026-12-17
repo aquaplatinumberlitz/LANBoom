@@ -73,6 +73,12 @@ hai stream, không có kết quả sớm; Snow xác nhận một mục tiêu đ�
 Turtle xác nhận hai removal. Đây là bằng chứng packet/hành vi hit với người
 chơi còn sống, chưa đóng AI đầy đủ, sprite, wave sau hoặc điều kiện thắng/thua.
 
+Lô `qa1218-boss-outcomes-current-r1` đạt **PASS** cho `BOSS-DEFEAT`: hai phía
+đi qua chuỗi Boss rồi Golem, nhận HELP/loss panel và settlement đúng một lần.
+`GOLEM-WIN` giữ **BLOCKED** vì lượt điều khiển kết thúc khi người chơi bị loại
+ở 5/18 Golem, chưa đủ điều kiện thắng; đây là ca chưa hoàn tất, không kết luận
+lỗi luật hay kế thừa PASS lịch sử.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
