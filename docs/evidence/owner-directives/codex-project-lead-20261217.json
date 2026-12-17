@@ -4,5 +4,17 @@
   "by": "project_owner",
   "source": "Direct user instruction in the current conversation, 2026-12-17 JST",
   "instruction": "Codex là trưởng dự án, toàn quyền tối cao, trừ khi user can thiệp, còn lại hãy tự xử lý hết công việc.",
-  "application": "Codex owns project decisions and execution end-to-end, including QA, code, packaging, regression, PR and merge. Continue autonomously until the user changes direction. Do not publish or release Open Beta without explicit user approval; preserve historical evidence and report FAIL/BLOCKED honestly."
+  "application": "Codex owns project decisions and execution end-to-end, including QA, golden research/creation/approval, code, packaging, regression, PR and merge. Continue autonomously until the user changes direction. Do not publish or release Open Beta without explicit user approval; preserve historical evidence and report FAIL/BLOCKED honestly.",
+  "golden_authority": {
+    "owner": "Codex",
+    "scope": [
+      "UI/L10n",
+      "reference images",
+      "KR gameplay rules",
+      "DB fixtures"
+    ],
+    "agy_dependency": false,
+    "inbox_wait_required": false,
+    "blocked_policy": "Resolve with recorded source/hash/mask/locator or valid fixture; never force PASS; preserve historical FAIL/BLOCKED."
+  }
 }

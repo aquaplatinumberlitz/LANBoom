@@ -1,7 +1,7 @@
 # LANBoom QA — tiếp quản, kiểm lỗi và bàn giao
 
 Đọc [STATUS.md](STATUS.md) trước khi test. Đây là báo cáo tổng hợp duy nhất cho
-agy và Codex, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
+Codex và các agent/tester, cập nhật khi chuyển nhóm hoặc kết thúc đợt sửa lớn. Chạy từ gốc repo:
 
 ```bash
 python3 -m tools.qa.status qa1138-pair qa1138-exp qa1138-final qa1138-retest
@@ -17,16 +17,18 @@ loại lô bị ảnh hưởng và chạy lại. Lệnh chỉ thay bảng giữa
 build, lỗi duy nhất, bằng chứng, giới hạn và bước tiếp theo trong phần chữ. Giữ
 lịch sử riêng, không lấy PASS từ checkpoint cũ.
 
-Dành cho Codex, agy và tester mới. Mục tiêu: mở lại được **đúng ca đang dở** mà
+Dành cho Codex và tester mới. Mục tiêu: mở lại được **đúng ca đang dở** mà
 không cần lịch sử chat. Đây là hướng dẫn vận hành, không phải báo cáo nghiệm thu.
 Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../PLAN.md#dashboard).
 
 ## Bắt đầu trong 5 phút
 
 1. Đọc hai nguồn trên. Khi bắt đầu và mỗi lần chuyển nhóm QA, đọc
-   `local/golden-evidence/CODEX-INBOX.md` tại checkout chính nếu có. agy phụ trách
-   tìm nguồn KR, video, Wiki và asset. Codex tiếp tục kiểm runtime song song;
-   xác minh sai lệch trên client trước khi sửa, không nghiên cứu trùng. Từ gốc repo chạy các lệnh chỉ đọc bên dưới. Nếu đang ở
+   `local/golden-evidence/CODEX-INBOX.md` chỉ để tiếp nhận bằng chứng bổ sung nếu có; không
+   chờ file này để chạy QA. Codex sở hữu toàn bộ việc tìm kiếm, tạo, đối chiếu và tự duyệt
+   golden UI/L10n, ảnh, luật KR, video/Wiki/asset và DB fixture. Mọi golden mới phải ghi
+   nguồn, URL hoặc locator, ngày/hash, phạm vi và giới hạn; không tự chấm mù. Xác minh sai
+   lệch trên client trước khi sửa. Từ gốc repo chạy các lệnh chỉ đọc bên dưới. Nếu đang ở
    worktree, đọc sổ bàn giao tại **checkout chính**. Không có sổ thì dùng
    checkpoint, issue/PR và báo cáo gần nhất. Không mặc định một ca đã đạt.
 2. Xác định người đang chạy, worktree, nhánh, HEAD, thay đổi chưa commit, job
@@ -90,6 +92,19 @@ Vừa chơi vừa chuẩn hóa. Đọc [cách chạy](runner.md) để tiếp t�
 - Không soak dài, không crawler click tự do, OCR toàn màn hình liên tục hay dashboard riêng.
   Ghi rõ mẫu đã đo và tổ hợp chưa chạy, không cam kết tỷ lệ bắt lỗi khi chưa đo.
 
+
+### Quyền tự duyệt golden và tháo gỡ BLOCKED
+
+Codex là chủ sở hữu golden trong toàn bộ QA: tự tìm kiếm, tạo mới, đối chiếu và phê duyệt
+golden UI/L10n, ảnh tham chiếu, luật chơi KR và DB fixture; không phụ thuộc agy hoặc chờ
+`CODEX-INBOX.md`. Golden phải có nguồn độc lập, hash/mask hoặc locator, ngày kiểm tra và
+phạm vi áp dụng. Với UI/L10n, mở ảnh render thực tế đối chiếu `clients/kr-00967` hoặc
+bảng L10n đã duyệt trước khi ghim vào runner. Với luật chơi, ưu tiên kiểm client qua IDA;
+chấp nhận từ hai nguồn độc lập khớp nhau hoặc một nguồn uy tín rõ ràng không mâu thuẫn,
+đồng thời ghi mức tin cậy. Với ca thiếu fixture, tạo DB mới đúng schema bằng seed/GM API
+hoặc `boom-server`, không giữ BLOCKED chỉ vì fixture cũ lệch schema. Không nâng ca thành
+PASS nếu bằng chứng chưa đủ; giữ nguyên mọi FAIL/BLOCKED lịch sử và ghi lý do thay đổi.
+
 ## QOL đã duyệt trước Open Beta
 
 Ưu tiên P0 và ổn định gameplay. QOL chiếm tối đa 15% tổng công sức, nằm trong
@@ -109,7 +124,7 @@ ghi tiến độ cùng bằng chứng ở [STATUS](STATUS.md), không tự phát
 | Q07 | Launcher và game: lỗi có hướng xử lý | Kiểm lỗi kết nối, phiên và giao dịch bằng VI/EN/KO. Không gợi ý mua lại khi chưa biết giao dịch đã ghi chưa. |
 | Q08 | Hỗ trợ: nút xuất báo cáo lỗi tự động | Kiểm file xuất với dữ liệu mồi, chỉ cho phép trường an toàn; loại tài khoản, bí mật, địa chỉ và đường dẫn riêng. |
 | Q09 | Launcher/BoomServer: đơn giản hóa trạng thái | Một chỉ báo nhất quán khi mở, sẵn sàng, mất kết nối, thu về tray và hiện lại. |
-| Q10 | UI: sprite lỗi rõ rệt | So từng vùng với bằng chứng KR của agy và ảnh render; rà các biến thể dùng chung ánh xạ. |
+| Q10 | UI: sprite lỗi rõ rệt | So từng vùng với nguồn KR do Codex tự thu thập, ảnh render và hash golden; rà các biến thể dùng chung ánh xạ. |
 | Q11 | Shop: thông báo đúng lý do không mua được | Thử thiếu tiền, hết ô, chưa sở hữu nhân vật, món trùng và mua hợp lệ. Kiểm thông báo, tiền và kho sau đăng nhập lại. |
 | Q12 | Kết quả: `!stats`, `!last` | Đối chiếu sổ trận sau thắng, thua, hòa, thoát, đăng nhập lại và khi chưa chơi. |
 
