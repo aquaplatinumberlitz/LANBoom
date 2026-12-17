@@ -8,6 +8,10 @@ hành Open Beta; mọi FAIL/BLOCKED lịch sử vẫn giữ nguyên và không �
 Chỉ thị được ghi bền vững tại
 [`codex-project-lead-20261217.json`](../evidence/owner-directives/codex-project-lead-20261217.json).
 
+### Tự duyệt golden MAP-LOCALE · 17/12
+
+Đối chiếu trực tiếp ảnh picker EN và KO với client KR local: năm hàng map đều khớp hash golden đã ghi trong `tools/qa/golem.py`. Offline replay `qa1217-map-locale-en-golden-replay` đạt `MAP-LOCALE PASS`; raw BLOCKED cũ vẫn giữ nguyên lịch sử.
+
 ### Cập nhật map locale S1 · 17/12/2026
 
 Lỗi `MAP-LOCALE` trên `qa1217-map-locale-en-final3` được truy nguyên thành hai
