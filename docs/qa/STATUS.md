@@ -2,9 +2,9 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (69 ca,
-không cộng trùng giữa các lượt): **57 PASS, 0 FAIL, 12 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **42/46 PASS, 0 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (71 ca,
+không cộng trùng giữa các lượt): **59 PASS, 0 FAIL, 12 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **44/48 PASS, 0 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -63,6 +63,11 @@ cả hai phía nhận, sau đó đặt lại thành công khi nhả. Sau khi s�
 đụng gameplay), `qa1218-bomb-hold-100-oracle-r2` đạt **PASS** với cùng hash
 client/server; evidence ở `local/runs/qa1218-bomb-hold-100-oracle-r2/` và raw
 FAIL vẫn được giữ nguyên.
+
+Lượt `qa1218-shop-bag-open-100-current-r1` đạt `SHOP-OPEN PASS` và
+`BAG-OPEN PASS`: mở Shop rồi quay lại đúng lobby, mở túi rồi đóng lại, UI/action
+window, số dư, trang bị và DB đều không đổi ngoài thao tác kiểm soát. Evidence
+nằm tại `local/runs/qa1218-shop-bag-open-100-current-r1/`.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
