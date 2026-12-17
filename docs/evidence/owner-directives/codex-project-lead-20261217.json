@@ -1,0 +1,8 @@
+{
+  "schema": "kre-owner-directive-v1",
+  "recorded_utc": "2026-12-17T08:10:00+09:00",
+  "by": "project_owner",
+  "source": "Direct user instruction in the current conversation, 2026-12-17 JST",
+  "instruction": "Codex là trưởng dự án, toàn quyền tối cao, trừ khi user can thiệp, còn lại hãy tự xử lý hết công việc.",
+  "application": "Codex owns project decisions and execution end-to-end, including QA, code, packaging, regression, PR and merge. Continue autonomously until the user changes direction. Do not publish or release Open Beta without explicit user approval; preserve historical evidence and report FAIL/BLOCKED honestly."
+}

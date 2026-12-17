@@ -83,6 +83,9 @@ class Batch:
     def __init__(self, local, server, cfg, run, deadline):
         self.stack = ExitStack()
         self.cfg, self.deadline, self.shot = cfg, deadline, 0
+        self.language = cfg.get("language", "vi")
+        if self.language not in ("vi", "en", "ko"):
+            raise ValueError("unsupported QA language")
         self.clients = {}
         self.networks = {}
         self.root = run
@@ -145,7 +148,7 @@ class Batch:
 
     def start(self, local, server):
         self.prepare(local, server)
-        self.game = self.data / "game/vi"
+        self.game = self.data / "game" / self.language
         self.game.mkdir(parents=True)
         manifest = json.loads((self.data / "manifest.json").read_bytes())
         if (
@@ -160,7 +163,7 @@ class Batch:
                 raise ValueError("invalid manifest path")
             return path
 
-        for item in manifest["common"] + manifest["languages"]["vi"]["files"] + manifest["packs"]:
+        for item in manifest["common"] + manifest["languages"][self.language]["files"] + manifest["packs"]:
             out = child(self.game, item["path"])
             out.parent.mkdir(exist_ok=True, parents=True)
             with out.open("xb") as f:
@@ -171,7 +174,8 @@ class Batch:
                 raise ValueError("invalid client payload")
         save(
             self.root / "build.json",
-            {"client": digest(self.game / "CA.exe"), "pack": digest(self.data / "manifest.json")},
+            {"client": digest(self.game / "CA.exe"), "pack": digest(self.data / "manifest.json"),
+             "language": self.language},
         )
         pkg = self.stage / "s1/BoomServer"
         self.server = self.spawn(
@@ -183,6 +187,7 @@ class Batch:
                 BOOM_LOCAL_ONLY="1",
                 BOOM_BIND="127.0.0.1:41799",
                 BOOM_NAME="QA",
+                BOOM_SHOP_LANG=self.language,
             ),
         )
         self.log = wait(self.startup_log, min(self.deadline, time.monotonic() + 45), "S1 startup")
@@ -301,7 +306,11 @@ class Batch:
         self.spawn([sys.executable, "-c", BEAT, beat, str(os.getpid())])
         game = self.stage / key
         if not reopen:
-            subprocess.run(["cp", "-a", "--reflink=auto", self.data / "game/vi", game], check=True)
+            # `start()` materializes the selected language under self.game.
+            # Copying the old VI path here silently made EN/KO runs execute
+            # the Vietnamese map catalog, even though build.json and S1 were
+            # configured for the requested locale.
+            subprocess.run(["cp", "-a", "--reflink=auto", self.game, game], check=True)
         if any(p.is_symlink() for p in game.rglob("*")):
             raise ValueError("unexpected game symlink")
         prefix = self.stage / ("prefix-" + key)
