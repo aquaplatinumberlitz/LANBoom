@@ -37,6 +37,12 @@ def help_outlines(frame, name):
 RESULT_LABELS = {
     (435535871359998, 435535871359486, 435535871359024, 435660425410608,
      435626065786928, 435626065786928, 271000680496, 141872336896): "loss",
+    # EN 949x uses LOSE!! in the same 50x8 result-row region. Keep the
+    # language-specific mask alongside the KR/Vietnamese mask so the result
+    # checker does not turn a completed multiplayer match into a fixture
+    # blocker. This does not infer KO until a reviewed KO golden is available.
+    (494746138050048, 494763183701760, 422332737521408, 422264034821888,
+     457383948846848, 457388231231232, 57982846720, 140778291332608): "loss",
     (702571704742115, 870839183618102, 580542139465744, 17592186044416,
      0, 0, 0, 0): "win",
 }
