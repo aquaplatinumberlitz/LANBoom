@@ -370,6 +370,12 @@ candidate 100 ms: bốn client KO vào phòng, chia đội, Ready, đặt bom, k
 và phần thưởng khớp UI/action window/DB. Vì vậy blocker KO của PvP bốn chỗ đã
 được đóng; blocker golden KO còn lại chỉ áp dụng cho `MAP-LOCALE`.
 
+### Recheck Shop candidate 100 ms — 17/12
+
+Lượt `qa1217-shop-100-en-open-recheck` dùng archive `3ae2e3de99af7dce738f30b0ba1039e247230f085b40e09009223228d9ebe752`, client EN 100 ms và oracle ảnh được chụp trong cùng package: `CATALOG PASS` (373 map, 8.165 stock), `SHOP-OPEN PASS`. Lượt `qa1217-shop-100-en-bag2-recheck` tiếp tục với ảnh My Items cùng package và đạt `BAG-OPEN PASS`; đây là bằng chứng UI/action/DB, chưa phải kiểm mua.
+
+Các lượt `qa1217-shop-100-en-recheck-r2` và `qa1217-shop-100-en-purchase*` dừng ở `expected characters`, `expected boom_row` hoặc `expected offer` vì các anchor/tọa độ Shop EN hiện vẫn theo bố cục VI; giữ raw FAIL để sửa runner, không quy thành lỗi gameplay. Lượt VI `qa1217-shop-100-vi-proper` đạt `CATALOG PASS`, `SHOP-OPEN PASS`, `BAG-OPEN PASS`; chuỗi mua/trang bị vẫn chưa có oracle package-matched đủ để chấm. Không cộng các ca này vào PASS Shop hành vi GE-BUG-010…016.
+
 ### Shop smoke trên candidate 100 ms EN — 17/12
 
 Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
