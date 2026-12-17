@@ -558,3 +558,10 @@ map, timeout và mất đội trưởng giữa trận vẫn còn mở.
 trưởng được loại theo đúng thứ tự, đội xanh chỉ thắng sau khi các đội còn lại
 bị hạ; UI/action window/DB settlement khớp. Captain-SIX và các map ngoài Forest07
 vẫn chưa đóng trên candidate.
+
+### Captain six-seat candidate 100 ms — 17/12
+
+`qa1217-captain-six-100` đạt `CATALOG PASS` nhưng `CAPTAIN-SIX BLOCKED`: runner
+quan sát được hành động đội đỏ sau khi đội trưởng bị loại, song chưa có golden
+KR được duyệt cho luật tiếp tục/dừng của đội đó. Không nâng PASS hay FAIL từ
+quan sát này; raw ảnh/log được giữ để đối chiếu nguồn luật trước khi chạy lại.
