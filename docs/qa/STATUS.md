@@ -347,3 +347,14 @@ VI `qa1217-v13-golem` đạt `GOLEM-SYNC`, `BOSS-GOLEM`, `BOSS-GAUGE`,
 Candidate chưa được phát hành. Lô tiếp theo dùng 100 ms làm nền QA, đồng thời
 phải chạy lại các nhóm multiplayer/mode chịu ảnh hưởng và giữ đường quay về
 200 ms nếu phát hiện sai lệch.
+
+### PvP four-seat regression trên candidate 100 ms — 17/12
+
+Lượt `qa1217-pvp-four-100-en-final2` đã khởi động đủ bốn client EN 100 ms,
+vào phòng, chia đội, Ready, bắt đầu Forest07, đặt bom và đi tới bảng kết quả.
+Ca bị `BLOCKED` ở bước đọc nhãn thắng/thua (`048-A-result.png` nhận
+`['win', None, 'win', None]`): bộ chấm hiện mã hóa mẫu chữ VI, không phải lỗi
+đồng bộ trận. Hai lượt trước được giữ riêng: một lượt FAIL do Wine prefix chưa
+khởi tạo, một lượt dùng ROI refs cũ và FAIL ở `expected match`. Không tính các
+lượt đó là lỗi gameplay hoặc PASS; cần bổ sung golden result EN/KO trước khi
+đóng coverage PvP đa ngôn ngữ.
