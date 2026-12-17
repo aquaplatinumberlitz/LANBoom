@@ -50,7 +50,7 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 
 <!-- counts -->
 
-**Candidate aggregate (100 ms, exact archive pair):** 61 IDs were observed across VI/EN/KO; 48 PASS, 5 FAIL and 8 BLOCKED. The new P0 follow-up is listed separately and is not double-counted.
+**Candidate aggregate (100 ms, exact archive pair):** 54 priority gameplay IDs were reviewed across VI/EN/KO: 42 PASS, 4 FAIL and 8 BLOCKED. Seven additional catalog/diagnostic IDs remain outside this priority table. The new P0 follow-up is listed separately and is not double-counted.
 
 | Mức | ID đã chạy | PASS | FAIL | FLAKY | BLOCKED |
 |---|---:|---:|---:|---:|---:|
