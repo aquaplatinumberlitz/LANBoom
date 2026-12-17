@@ -600,3 +600,10 @@ Captain-SIX và EN/KO vẫn mở.
 Săn thủ lĩnh Forest07 hết 120 giây, hai phía cùng hiển thị hòa, bốn nhãn HÒA,
 return-room và mỗi người nhận đúng một settlement. Đây là timeout Captain đầu
 tiên trên candidate; Forest12/14 và EN/KO vẫn mở.
+
+### Captain timeout Forest12 candidate 100 ms — 17/12
+
+`qa1217-captain-time-forest12-100` đạt `CATALOG PASS`, `CAPTAIN-TIME-FOREST12 PASS`:
+Săn thủ lĩnh Forest12 hết giờ, hai phía cùng nhận kết quả hòa/settlement đúng
+một lần; UI/action window/DB khớp. Timeout Captain hiện đã có Forest07 và 12;
+Forest14 và EN/KO vẫn mở.
