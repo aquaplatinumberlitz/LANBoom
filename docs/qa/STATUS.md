@@ -593,3 +593,10 @@ timeout và EN/KO vẫn mở.
 thủ lĩnh chọn đúng Forest02, xử lý đội trưởng/loại đội và settlement khớp
 UI/action window/DB. Coverage map-specific hiện có Forest02 và Forest14; timeout,
 Captain-SIX và EN/KO vẫn mở.
+
+### Captain stalemate candidate 100 ms — 17/12
+
+`qa1217-captain-stalemate-100` đạt `CATALOG PASS`, `CAPTAIN-STALEMATE PASS`:
+Săn thủ lĩnh Forest07 hết 120 giây, hai phía cùng hiển thị hòa, bốn nhãn HÒA,
+return-room và mỗi người nhận đúng một settlement. Đây là timeout Captain đầu
+tiên trên candidate; Forest12/14 và EN/KO vẫn mở.
