@@ -544,3 +544,10 @@ window/DB settlement khớp. Coverage PvP contact/rescue hiện có trên candid
 màu/đội trưởng trong phòng Săn thủ lĩnh, Ready cũ được reset đúng và sau đó
 phòng bắt đầu với đội hình mới; UI/action window/DB khớp. Các ca captain thắng,
 đổi map và mất đội trưởng trong trận vẫn cần mở rộng.
+
+### Captain rescue candidate 100 ms — 17/12
+
+`qa1217-captain-rescue-100` đạt `CATALOG PASS`, `CAPTAIN-RESCUE PASS`: cứu đội
+trưởng không ghi kill sớm, điều kiện thắng của Săn thủ lĩnh được giữ đến khi
+đội trưởng đối phương bị hạ; UI/action window/DB settlement khớp. Captain đổi
+map, timeout và mất đội trưởng giữa trận vẫn còn mở.
