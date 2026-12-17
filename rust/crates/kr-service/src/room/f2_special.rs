@@ -952,6 +952,22 @@ impl Room {
         Ok(packets)
     }
 
+    // In a three-way round the defeated team can still have connected,
+    // locally alive members. The assigned role stays fixed through departure.
+    pub(crate) fn captain_team_eliminated(&self, team: u8) -> bool {
+        let Some(cap) = &self.captain_round else {
+            return false;
+        };
+        let Some(slot) = cap.captain_by_team.get(&team) else {
+            return false;
+        };
+        cap.hp_by_slot.get(slot) == Some(&0)
+            || !self
+                .members
+                .values()
+                .any(|m| m.team == team && m.slot == *slot && m.life.death.is_none())
+    }
+
     // A colour wins only when its assigned captain is the sole survivor.
     // A remaining teammate, the host and the killer do not inherit that role.
     pub(crate) fn winner_on_captain_death(&self, eliminated: u8) -> Option<u8> {
@@ -1316,6 +1332,33 @@ mod tests {
         };
         let round = play(&mut room, d);
         assert_eq!(room.winner_on_captain_death(3), None);
+        let mut eliminated = room.clone();
+        let (&dead_team, &dead_slot) = eliminated
+            .captain_slots_for_current_roster()
+            .iter()
+            .next()
+            .unwrap();
+        let dead_identity = eliminated
+            .members
+            .values()
+            .find(|member| member.slot == dead_slot)
+            .unwrap()
+            .key
+            .identity;
+        eliminated
+            .members
+            .get_mut(&dead_identity)
+            .unwrap()
+            .life
+            .death = Some(Instant::now());
+        assert!(eliminated.captain_team_eliminated(dead_team));
+        assert!(
+            eliminated
+                .captain_slots_for_current_roster()
+                .iter()
+                .filter(|(team, _)| **team != dead_team)
+                .all(|(team, _)| !eliminated.captain_team_eliminated(*team))
+        );
         let team = room.winner_on_captain_death(1).unwrap();
         for invalid in [None, Some(1), Some(2), Some(7)] {
             room.nominate_captain(team, invalid);

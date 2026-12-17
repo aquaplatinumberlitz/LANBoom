@@ -64,6 +64,7 @@ impl Session {
         } else if let Phase::Armed { round } = next.phase {
             let roster: Vec<_> = next.members.values().map(|m| m.key).collect();
             let capacity = next.bomb_capacity[usize::from(member.slot)];
+            let captain_team_eliminated = next.captain_team_eliminated(member.team);
             let cancel_on_map = r.bomb_cancellation_cells().is_some_and(|cells| {
                 let (row, column) = request.cell();
                 cells.contains(row, column)
@@ -91,6 +92,7 @@ impl Session {
                             maximum_power: stats.maximum_power,
                         },
                         cancel_on_map,
+                        captain_team_eliminated,
                         solo: next.single_bomb_recipient(),
                     },
                 )?
@@ -107,6 +109,7 @@ impl Session {
                             maximum_power: 2,
                         },
                         cancel_on_map,
+                        captain_team_eliminated,
                         solo: next.single_bomb_recipient(),
                     },
                 )?
@@ -124,7 +127,10 @@ impl Session {
                     && !request.remote()
                     && matches!(
                         reason,
-                        "occupied_cell" | "owner_capacity_reserved" | "motion_path_reserved"
+                        "occupied_cell"
+                            | "owner_capacity_reserved"
+                            | "motion_path_reserved"
+                            | "captain_team_eliminated"
                     )
                 {
                     effects.push((

@@ -183,6 +183,7 @@ pub(crate) enum Placement {
 pub(crate) struct Admission {
     pub limits: Limits,
     pub cancel_on_map: bool,
+    pub captain_team_eliminated: bool,
     pub solo: bool,
 }
 impl Ledger {
@@ -271,6 +272,7 @@ impl Ledger {
             Admission {
                 limits,
                 cancel_on_map: false,
+                captain_team_eliminated: false,
                 solo: false,
             },
         )? {
@@ -313,6 +315,8 @@ impl Ledger {
             } else {
                 "conflicting_serial"
             })
+        } else if admission.captain_team_eliminated {
+            Some("captain_team_eliminated")
         } else if admission.cancel_on_map
             && self
                 .serials
@@ -1354,6 +1358,7 @@ mod tests {
                 maximum_power: 2,
             },
             cancel_on_map: true,
+            captain_team_eliminated: false,
             solo: false,
         };
         for serial in 1..=64 {
@@ -1626,6 +1631,7 @@ mod tests {
                 Admission {
                     limits,
                     cancel_on_map: false,
+                    captain_team_eliminated: false,
                     solo: true,
                 },
             )
