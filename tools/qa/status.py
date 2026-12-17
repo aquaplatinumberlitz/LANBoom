@@ -23,7 +23,12 @@ def counts(reports, failures):
     cases = {c.id: c for c in registry()}
     seen = defaultdict(set)
     build = None
+    language = None
     for report in reports:
+        current_language = report["identity"].get("language", "vi")
+        if language and language != current_language:
+            raise ValueError("mixed QA languages")
+        language = current_language
         pins = report["identity"]["inputs"]
         current = pins["server"], pins["player"]
         if not all(current) or (build and current != build):
@@ -61,6 +66,16 @@ def reviewed(root, selector):
     if not run or Path(run).name != run or run in (".", ".."):
         raise ValueError("expected local run ID")
     report = json.loads((root / run / "qa_report.json").read_bytes())
+    # A diagnostic can modify the extracted CA.exe without changing either
+    # input archive. Only stock runs belong in the release counts.
+    build_path = root / run / "build.json"
+    build = json.loads(build_path.read_bytes()) if build_path.exists() else {}
+    if build.get("language", "vi") != report["identity"].get("language", "vi"):
+        raise ValueError(f"{run}: unverified runtime language")
+    if "experiment" in report["identity"] or (
+        "original" in build and build.get("client") != build["original"]
+    ):
+        raise ValueError(f"{run}: diagnostic client; keep outside the release table")
     if sep:
         if key not in report["cases"] or not any(c.id == key for c in registry()):
             raise ValueError(f"unknown case in {run}: {key}")
@@ -79,21 +94,27 @@ def main():
     root = Path(common.strip()).parent / "local/runs"
     runs = list(dict.fromkeys(args.runs))
     try:
-        build, rows = counts([reviewed(root, run) for run in runs], args.fail)
+        reports = [reviewed(root, run) for run in runs]
+        build, rows = counts(reports, args.fail)
+        language = reports[0]["identity"].get("language", "vi").upper()
     except ValueError as exc:
         parser.error(str(exc))
     path = Path("docs/qa/STATUS.md")
     first, rest = path.read_text().split("<!-- counts -->")
     _, last = rest.split("<!-- end counts -->")
     table = [
-        f"S1 `{build[0][:12]}` · LANBoom `{build[1][:12]}` (SHA-256 gói Linux).",
+        f"S1 `{build[0][:12]}` · LANBoom `{build[1][:12]}` · {language} (SHA-256 gói Linux).",
         "",
         "| Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         *rows,
         "",
+        "<details><summary>Lô đã đối chiếu</summary>",
+        "",
         "Lô: " + ", ".join(f"`{run}`" for run in runs) + ".",
         "FAIL bổ sung: " + (", ".join(sorted(set(args.fail))) or "không") + ".",
+        "",
+        "</details>",
     ]
     path.write_text(first + "<!-- counts -->\n\n" + "\n".join(table) + "\n\n<!-- end counts -->" + last)
 

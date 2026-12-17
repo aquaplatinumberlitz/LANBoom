@@ -419,6 +419,48 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(result["equipment"]["sell"]["behavior"], "NOT TESTED")
             self.assertEqual(result["multiplayer"]["role-marker"]["behavior"], "NOT TESTED")
 
+    def test_release_counts_exclude_diagnostic_on_same_archive(self):
+        from qa.status import reviewed
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run = root / "probe"
+            run.mkdir()
+            case = next(c for c in registry() if c.id == "GOLEM-SYNC")
+            identity = {"inputs": {"player": "archive", "server": "s1"}}
+            report = Report(run, identity, False, [case])
+            self.addCleanup(report.lock.close)
+            report.begin(case)
+            report.end(case, "PASS", "test")
+            selector = "probe:GOLEM-SYNC"
+            self.assertEqual(reviewed(root, selector)["cases"][case.id]["status"], "PASS")
+            (run / "build.json").write_text(json.dumps(dict(original="stock", client="changed")))
+            with self.assertRaisesRegex(ValueError, "diagnostic"):
+                reviewed(root, selector)
+            (run / "build.json").unlink()
+            identity["experiment"] = "modified client"
+            report.flush()
+            with self.assertRaisesRegex(ValueError, "diagnostic"):
+                reviewed(root, "probe")
+
+    def test_language_isolation(self):
+        from qa.status import counts, reviewed
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "ko"
+            run.mkdir()
+            cases = registry()[:1]
+            identity = {"inputs": {"server": "s", "player": "p"}, "language": "ko"}
+            report = Report(run, identity, False, cases)
+            report.lock.close()
+            with self.assertRaisesRegex(ValueError, "unverified runtime language"):
+                reviewed(root, "ko")
+            (run / "build.json").write_text(json.dumps({"language": "ko"}))
+            legacy = {"identity": {"inputs": identity["inputs"]}, "cases": {}}
+            with self.assertRaisesRegex(ValueError, "mixed QA languages"):
+                counts([legacy, reviewed(root, "ko")], [])
+
     def test_resume(self):
         cases = registry()[:2]
         with tempfile.TemporaryDirectory() as d:
