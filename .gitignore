@@ -35,4 +35,5 @@ __pycache__/
 *.mp4
 !/assets/brand/*.png
 !/assets/l10n/s_cha_cleanplates/*.png
+!/assets/l10n/ladder_cleanplates/*.png
 !/assets/screenshots/*.jpg
