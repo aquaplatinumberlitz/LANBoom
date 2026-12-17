@@ -1,4 +1,34 @@
-# LANBoom · QA trước Open Beta · 16/12/2026
+# LANBoom · QA trước Open Beta · 17/12/2026
+
+**Quyền điều hành:** theo chỉ đạo chủ dự án ngày 17/12/2026, Codex là trưởng dự án
+và được toàn quyền quyết định, triển khai, sửa lỗi, tạo PR và merge trong repo. Chỉ
+chủ dự án có thể thay đổi hoặc thu hồi chỉ đạo này. Quyền này không bao gồm tự phát
+hành Open Beta; mọi FAIL/BLOCKED lịch sử vẫn giữ nguyên và không được cộng điểm chéo build.
+
+Chỉ thị được ghi bền vững tại
+[`codex-project-lead-20261217.json`](../evidence/owner-directives/codex-project-lead-20261217.json).
+
+### Cập nhật map locale S1 · 17/12/2026
+
+Lỗi `MAP-LOCALE` trên `qa1217-map-locale-en-final3` được truy nguyên thành hai
+đường chạy độc lập: S1 cũ không chuyển `BOOM_SHOP_LANG` vào `prepare-s1`, và
+runner Wine luôn sao chép `data/game/vi` cho mọi ngôn ngữ. Đã sửa self-host để
+chấp nhận `vi|en|ko` và truyền `--shop-lang`, đồng thời runner sao chép
+`data/game/<language>`. Không sửa client nguồn.
+
+Gói candidate mới: `qa1217-map-locale-server-mapfix-r2.tar.gz`, manifest
+`64d644765bf5abb6b0de979ba2f15f62e531bd51845efd15eb2c1f9d728a07d4`, archive
+SHA-256 `3ae2e3de99af7dce738f30b0ba1039e247230f085b40e09009223228d9ebe752`.
+Gói tự xác minh khớp manifest; `kr-service` là
+`89c4a61e347a5bcba4629ddaea07f6b045e88703cb253092cca40b630792a6b3`.
+
+Runtime candidate với biến locale rõ ràng: EN `GOLEM-SYNC PASS`,
+`MAP-LOCALE BLOCKED` (không còn hàng VI đã biết); lượt KO đầu bị
+`GOLEM-SYNC FAIL` ở anchor `choose` do fixture dùng ảnh tham chiếu cũ. Đã
+chạy lại bằng ảnh `choose` KO đã có, đạt `GOLEM-SYNC PASS` và
+`MAP-LOCALE BLOCKED` vì chưa có golden KO được duyệt. Các FAIL/BLOCKED lịch sử
+của `qa1217-map-locale-en-final3` và các lượt 200 ms vẫn giữ nguyên, không cộng
+điểm chéo build. Ca P1 vẫn mở cho đến khi có nguồn golden KO được duyệt.
 
 **Chưa đạt Open Beta.** [CP483](../evidence/checkpoints/records/CP483.json) · Wine 10 VI, KR 00967.
 S1 checked881 sau #1275: sáu trận Forest07 bốn máy, đủ 24 khoản,
@@ -284,3 +314,16 @@ Kiểm hồi quy dữ liệu sau lô Shop: `f4a_economy_wire_tests` 5/5 PASS,
 boom `153457`, `153552`, đồng thời giữ kiểm Dragoni/Pet và lớp cosmetic.
 GE-BUG-010…016 vẫn chỉ được đóng khi có ca runtime đúng danh mục; không suy
 PASS từ catalog tĩnh hoặc từ một vài sprite mẫu.
+
+### Map locale candidate `mapfix-r2` — 17/12
+
+Candidate server `qa1217-map-locale-server-mapfix-r2.tar.gz` (SHA-256
+`3ae2e3de99af7dce738f30b0ba1039e247230f085b40e09009223228d9ebe752`) đã được
+chạy lại cùng `GOLEM-SYNC` và `MAP-LOCALE` trên client KO. Lượt
+`qa1217-map-locale-ko-mapfix` đạt `GOLEM-SYNC PASS` (paired Golem motion,
+relay, lobby và DB) và `MAP-LOCALE BLOCKED`: không phát hiện hàng VI đã biết,
+nhưng chưa có golden KO được duyệt nên không được suy PASS. `CATALOG PASS`
+với 373 map và 8.165 dòng stock. Lượt này dùng riêng ảnh màn chọn chế độ KO
+đã có trong `qa1217-v13-ko/GOLEM-SYNC/1/008-A-choose.png` để tránh lỗi fixture
+`expected choose`; không thay đổi logic gameplay. Các lượt KO FAIL/BLOCKED cũ
+vẫn giữ nguyên lịch sử và không cộng trùng.

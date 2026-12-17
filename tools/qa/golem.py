@@ -1,5 +1,6 @@
 """MonGolem01: catch large visual divergence and sustained loss, not exact NPC identity."""
 
+import hashlib
 import json
 import time
 from collections import Counter
@@ -9,6 +10,40 @@ from statistics import median
 
 from .model import check_rewards, placements
 from .report import save
+
+
+# Reviewed VI text only. A new localized rendering is inconclusive until
+# reviewed; absence of these hashes never proves a translation is correct.
+VI_MAP_ROWS = {
+    "MonPen01": "3f01c192c5fb5e17d55217053f2a7ae39ecdec06e4cad816144d163c289e7a92",
+    "MonSeal01": "886009bdf5069201f65e868dbeba49f0db9c80d9477f1d20fe8b53169ccdeb4e",
+    "MonSnowBear07": "f72b8ee4a3519a256288cdb781f05a420152e0d7734aea8dbe7834c523939911",
+    "MonTurtle01": "8d979f18ec083cf851d2aa1ea037a1d1195f9bb53c21ea132384f59c8f0d7f63",
+    "MonWarsBBR": "b364bf0ea66996cfab97012e10df1f8a830d0066c22be24da4c68e17dd2f26ec",
+}
+
+
+def picker_language(folder, dest):
+    """Reject the known VI row rendering in an EN/KO Monster picker."""
+    from PIL import Image
+
+    language = json.loads((folder.parents[1] / "build.json").read_bytes()).get("language")
+    shots = list(folder.glob("*-A-coop-picker.png"))
+    if language not in ("en", "ko") or len(shots) != 1:
+        raise FileNotFoundError("need a single EN or KO host Monster picker")
+    with Image.open(shots[0]) as image:
+        if image.size != (800, 600):
+            raise FileNotFoundError("need native QA canvas")
+        frame = image.convert("RGB")
+    found = []
+    for name, y in zip(VI_MAP_ROWS, (213, 227, 241, 255, 269), strict=True):
+        row = frame.crop((358, y - 6, 430, y + 6))
+        if hashlib.sha256(row.tobytes()).hexdigest() == VI_MAP_ROWS[name]:
+            found.append(name)
+    save(dest / "map-labels.json", {"language": language, "frame": shots[0].name, "vi": found})
+    if found:
+        return "FAIL", f"{language} picker displays VI: {', '.join(found)}"
+    return "BLOCKED", "no known VI row; verify translations against reviewed localized images"
 
 
 def check_pair_preview(folder):

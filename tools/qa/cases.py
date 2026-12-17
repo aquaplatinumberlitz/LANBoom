@@ -212,6 +212,7 @@ GOLEM-LANE|P0|C|create map ready play quit_match|Hit in the lower left lane of M
 GOLEM-LANE-HOST|P0|C|create map ready play result return_room leave|After lower lane removals, transfer only live Golems to B; B can plant and lose|golem-lane-host
 GOLEM-LANE-GUEST|P0|C|create map ready play result return_room leave|After lower lane removals, B quits without re-delegation; A can plant and lose|golem-lane-guest
 GOLEM-SYNC|P0|C|create map ready play quit_match|MonGolem01: compare moving arena and relay loss on two idle players; no stage or victory claim|golem-sync
+MAP-LOCALE|P1|C||EN/KO Monster map picker must not display Vietnamese names from S1|map-locale
 BOSS-GOLEM|P0|C|create map ready play quit_match|Ten hits on MonWarsBBR, removal and new stage on both clients; compare Golem motion and relay|boss-golem
 BOSS-GAUGE|P1|C|create map ready play quit_match|Verify HP fill, orange at hit five and nine updates on both views of MonWarsBBR|boss-gauge
 BOSS-CLOCK|P1|C|create map ready play quit_match|Check both HUDs count down from 120s on current MonWarsBBR variant and reset to 120s on MonGolem01|boss-clock

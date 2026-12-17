@@ -35,6 +35,8 @@ def options():
     p.add_argument("--server", type=Path, help="BoomServer-Linux.tar.gz")
     p.add_argument("--kr", type=Path, default=Path("/home/admin/boom/clients/kr-00967"))
     p.add_argument("--fixture", type=Path, help="private local Wine fixture JSON")
+    p.add_argument("--language", choices=("vi", "en", "ko"), default=None,
+                   help="runtime language (defaults to fixture language or vi)")
     p.add_argument("--seed", type=int, default=967)
     p.add_argument("--seconds", type=int)
     p.add_argument("--plan", action="store_true", help="write test plan only")
@@ -64,6 +66,8 @@ def select(args):
         raise ValueError("unknown case for tier/lane: " + str(sorted(unknown)))
     if args.case:
         selected = {"CATALOG", *args.case}
+        if "MAP-LOCALE" in selected:
+            selected.add("GOLEM-SYNC")
         if {"BOSS-GAUGE", "BOSS-CLOCK"}.intersection(selected):
             selected.add("BOSS-GOLEM")
         if "SHOP-SELL-NAME" in selected:
@@ -139,6 +143,11 @@ def main():
     fixture = json.loads(args.fixture.read_bytes()) if args.fixture else {}
     if args.fixture and args.fixture.stat().st_mode & 0o077:
         raise ValueError("private fixture must use chmod 600")
+    if args.language and fixture:
+        fixture["language"] = args.language
+    language = fixture.get("language", args.language or "vi")
+    if language not in ("vi", "en", "ko"):
+        raise ValueError("unsupported QA language")
     sources = sorted((ROOT / "tools/qa").glob("*.py")) + [Path(__file__)]
     pins = {
         "server": args.server,
@@ -156,6 +165,7 @@ def main():
     identity = {
         "head": git("rev-parse", "HEAD"),
         "tier": args.tier,
+        "language": language,
         "seed": args.seed,
         "dirty": hashlib.sha256(git("diff", "HEAD", "--", "rust", "server", "tools").encode()).hexdigest(),
         "runner": hashlib.sha256("".join(map(digest, sources)).encode()).hexdigest(),
@@ -210,6 +220,14 @@ def main():
                     reason = f"{len(catalog['maps'])} map geometries, {len(catalog['shop'])} stock rows"
                 elif case.lane == "data":
                     reason = static(case, dest, deadline)
+                elif case.recipe == "map-locale":
+                    from qa.golem import picker_language
+
+                    attempts = report.data["cases"]["GOLEM-SYNC"]["attempts"]
+                    if not attempts:
+                        raise FileNotFoundError("no Golem picker capture")
+                    status, reason = picker_language(run / attempts[-1]["evidence"], dest)
+                    returned = True
                 elif case.recipe in {"boss-gauge", "boss-clock"}:
                     from qa.golem import clock, gauge
 
@@ -251,6 +269,8 @@ def main():
 
                     runtime = Batch
                     if case.lane == "A":
+                        if language != "vi":
+                            raise FileNotFoundError("desktop lane requires VI launcher references")
                         from qa.launcher import Desktop
 
                         runtime = Desktop

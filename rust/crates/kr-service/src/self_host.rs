@@ -556,6 +556,12 @@ async fn prepare(
         .args(["--manifest-sha256", expected.trim()])
         .arg("--state")
         .arg(state);
+    if let Ok(language) = std::env::var("BOOM_SHOP_LANG") {
+        if !matches!(language.as_str(), "vi" | "en" | "ko") {
+            return Err(io::Error::other("invalid BOOM_SHOP_LANG"));
+        }
+        command.arg("--shop-lang").arg(language);
+    }
     if unlock_all {
         command.arg("--unlock-all");
     }
