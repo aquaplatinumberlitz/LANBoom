@@ -34,11 +34,11 @@ def compare(dest):
                 with Image.open(files[0]) as frame:
                     frames.append(np.asarray(frame.convert("RGB").crop((28, 96, 228, 216)), dtype=int))
             stack = np.asarray(frames)
-            median_frame = np.median(stack, axis=0)
-            # A room tile can blink once when the cursor/selection settles.
-            # Require three of four captures to agree with the median instead
-            # of rejecting the whole phase because of that transient frame.
-            stable = (np.max(np.abs(stack - median_frame), axis=3) <= 10).sum(axis=0) >= 3
+            # The first capture may still contain the selection/fanfare. The
+            # final two are the settled view; use them as the visual sample.
+            settled = stack[-2:]
+            median_frame = np.median(settled, axis=0)
+            stable = np.max(np.abs(settled - median_frame), axis=3).sum(axis=0) <= 30
             samples[name] = median_frame, stable
 
         deltas[who] = [change(samples, x, y) for x, y in zip(phases, (*phases[1:], "both"), strict=True)]
