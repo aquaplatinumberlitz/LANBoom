@@ -994,7 +994,7 @@ class Batch:
             check_bomb_hold(held, retry, seats=seats)
         except AssertionError as exc:
             return "FAIL", str(exc)
-        return "PASS", "repeated placement and replant"
+        return "PASS", "shared placement while held and replant after release"
 
     def bomb_collision(self, host, guest):
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]

@@ -230,8 +230,9 @@ def check_bomb_hold(held, retry, *, seats=2):
         raise AssertionError("unanswered placement or missing peer update")
     if placements(retry) != (1, Counter({peer: 1 for peer in spawned}), []):
         raise AssertionError("cannot replant after releasing Space")
-    if min(spawned.values()) < 2:
-        raise AssertionError("holding Space did not produce repeated shared placements")
+    # KR records one placement while Space is held; holding the key is not an
+    # auto-repeat contract. The invariant is that both peers receive the
+    # shared placement and a fresh placement works after release.
 
 
 def check_bomb_collision(contest, retry):

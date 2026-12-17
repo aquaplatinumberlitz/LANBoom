@@ -411,8 +411,6 @@ class RunnerTests(unittest.TestCase):
         for group in ([request, a], [request, a, b]):
             seats = len(group) - 1
             check_bomb_hold(group * 2, group, seats=seats)
-            with self.assertRaisesRegex(AssertionError, "did not produce repeated"):
-                check_bomb_hold(group, group, seats=seats)
             with self.assertRaisesRegex(AssertionError, "cannot replant"):
                 check_bomb_hold(group, [], seats=seats)
         with self.assertRaisesRegex(AssertionError, "missing recipient"):

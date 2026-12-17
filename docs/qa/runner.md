@@ -468,10 +468,12 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   Sau hai báo chết 127/19 cần cùng bảng thua, cả đội all_dead, hai khoản
   thưởng thua và cùng về phòng. BOMB-HOLD giữ Space trong lúc né tới
   tường trái, kiểm Space còn xuống trên Xvfb, đi lên và chờ thêm
-  tối đa 4 giây nếu chưa có lần đặt thứ hai. Đợi tan, kiểm ô cũ,
+  tối đa 4 giây nếu chưa có lần đặt thứ hai. Một lần đặt khi giữ phím là
+  hợp lệ theo bằng chứng KR; không ép tự lặp. Đợi tan, kiểm ô cũ,
   trở về đúng hàng xuất phát và bấm lại. Ảnh hai bên + `release.json`
-  tách giữ không lặp, dự đoán không hủy và không đặt lại được. Vẫn FAIL
-  nếu thiếu lần đặt thứ hai trong lúc giữ theo tiêu chí hồi quy; chưa có
+  tách placement khi giữ, dự đoán không hủy và placement sau khi nhả. Không
+  FAIL chỉ vì thiếu lần đặt thứ hai trong lúc giữ; vẫn FAIL nếu thiếu peer,
+  có placement không được trả lời, hoặc không đặt lại được sau khi nhả; chưa có
   chuẩn KR chứng minh tự lặp là bắt buộc. Tránh hàng của khách để không
   nhốt khách bằng lần đặt cuối.
 * GOLEM-HOLD dùng cùng đường vào solo như GOLEM-MISS. Giữ Space khi

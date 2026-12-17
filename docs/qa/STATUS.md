@@ -2,9 +2,9 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (65 ca,
-không cộng trùng giữa các lượt): **53 PASS, 0 FAIL, 12 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **38/42 PASS, 0 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (69 ca,
+không cộng trùng giữa các lượt): **57 PASS, 0 FAIL, 12 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **42/46 PASS, 0 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -41,6 +41,28 @@ cùng cặp 100 ms/server hiện tại: chuỗi Boss → Golem, HELP/loss panels
 settlement khớp hai phía. Candidate 100 ms hiện đã có bằng chứng đồng bộ,
 Boss outcome và PvP reward trên server hiện tại; các mode sáu ghế và EN/KO
 vẫn giữ coverage riêng.
+
+Lượt `qa1218-decor-set-100-current-r1` chạy lại `BAG-DECOR-SET` trên cùng
+candidate 100 ms/server hiện tại: bốn SlotDeco 220/223/225/226 được gắn và tháo
+độc lập, UI/action window và snapshot DB khớp, không thay đổi số dư ngoài thao
+tác kiểm soát. Evidence ở `local/runs/qa1218-decor-set-100-current-r1/`;
+đây là bằng chứng hành vi cho đồ đã sở hữu, không suy rộng sang sprite Shop,
+giá/mua hoặc hiệu ứng nhìn từ peer.
+
+Lượt `qa1218-bomb-collide-100-current-r1` đạt `BOMB-COLLIDE PASS` trên cùng
+candidate: hai người chơi đặt bom cùng ô, relay chỉ giữ một bom và hủy placement
+trùng, cả hai đặt lại rồi bị loại đúng, hai receipt/DB settlement khớp và không
+phát sinh thay đổi ngoài trận. Evidence ở
+`local/runs/qa1218-bomb-collide-100-current-r1/BOMB-COLLIDE/1/`; ca nguồn
+200 ms và các FAIL/BLOCKED lịch sử vẫn giữ nguyên.
+
+Lượt đầu `qa1218-bomb-hold-100-current-r1` giữ trạng thái **FAIL** trong raw
+evidence vì runner cũ đòi auto-repeat khi giữ Space. Đối chiếu bằng chứng KR và
+lượt `qa1216-bomb-hold-oracle` xác nhận giữ phím chỉ yêu cầu một placement được
+cả hai phía nhận, sau đó đặt lại thành công khi nhả. Sau khi sửa oracle (không
+đụng gameplay), `qa1218-bomb-hold-100-oracle-r2` đạt **PASS** với cùng hash
+client/server; evidence ở `local/runs/qa1218-bomb-hold-100-oracle-r2/` và raw
+FAIL vẫn được giữ nguyên.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
