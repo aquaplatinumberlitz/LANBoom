@@ -19,6 +19,10 @@ với client P535: `hat_icon_1..7` đều **PASS**; `boom_icon_1..2` **PASS**.
 dùng nó để quy lỗi nón. Chưa chấm toàn bộ Shop; cần đóng gói lại bộ l10n có
 khóa này rồi chạy lại vùng text.
 
+`SHOP-SELL` trên cùng candidate và fixture đã **PASS**: hủy bán không đổi
+trạng thái, sau đó bán đúng một lần, nhận +20.000 Vàng, kho/DB và đăng nhập
+lại khớp. Evidence: `local/runs/qa1218-shop-sell-r1/SHOP-SELL/1/`.
+
 **Quyền điều hành:** theo chỉ đạo chủ dự án ngày 17/12/2026, Codex là trưởng dự án
 và được toàn quyền quyết định, triển khai, sửa lỗi, tạo PR và merge trong repo. Chỉ
 chủ dự án có thể thay đổi hoặc thu hồi chỉ đạo này. Quyền này không bao gồm tự phát
