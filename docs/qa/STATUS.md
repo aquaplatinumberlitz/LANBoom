@@ -58,6 +58,15 @@ manual, chưa có chuỗi trận tự động đủ để kết luận AI, sát 
 thắng/thua và chuyển màn. Đây là phần P0 còn mở, không phải PASS suy ra từ
 `BOSS-GAUGE/CLOCK`.
 
+### Monster roster runtime · 18/12/2026
+
+Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
+`PEN-ROSTER`, `SEAL-ROSTER`, `TURTLE-ROSTER` và `SNOW-ROSTER`. Hai client vào
+đúng map, HUD và số delegation khớp (Pen 10, Seal 8, Snow 21 mỗi phía; Turtle
+đã xác nhận bốn ô tím ban đầu rời đúng). Đây chỉ là kiểm khởi tạo/hiển thị,
+chưa đóng AI, sát thương, thắng/thua hay chuyển wave; các ca hit/defeat và
+`PVE-MOBS` vẫn cần trận semantic riêng.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
