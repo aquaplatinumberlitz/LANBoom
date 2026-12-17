@@ -90,6 +90,13 @@ giữ `BLOCKED` vì fixture này không phải Unlock All. `qa1218-pet-current-r
 kiểm hành vi món đã sở hữu; `GE-BUG-010/013/014`, sprite Shop, giá/mua và
 projection peer vẫn chưa được đóng bởi các ca manual/static tương ứng.
 
+`qa1218-shop-purchase-current-r1` xác nhận `BOOM-EQUIP PASS` trên candidate;
+`RC3-18` bị `BLOCKED` vì fixture visual65 không còn món chưa sở hữu và đủ Xu,
+không phải lỗi giao dịch. Sau đó thay đúng đường dẫn client candidate vào
+fixture thiếu điều kiện và chạy `qa1218-shop-denial-current-r1`: `SHOP-FULL
+PASS`, thông báo từ chối và DB không đổi khi thiếu tiền/túi đầy. Ca mua hợp lệ
+vẫn cần fixture sạch có món chưa sở hữu để đóng trên hash hiện tại.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
