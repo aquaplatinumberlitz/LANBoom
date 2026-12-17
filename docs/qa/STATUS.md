@@ -503,3 +503,10 @@ giữ nguyên và không cộng vào lỗi gameplay.
 trận 2v2 trên Forest12 hết giờ, cả hai client cùng hiển thị hòa/thua theo oracle,
 return-room và settlement/DB khớp. Coverage timeout hiện có Boss và PvP Forest12;
 Forest07/Forest14 và reconnect Internet vẫn còn mở.
+
+### Room host-drop candidate 100 ms — 17/12
+
+`qa1217-room-host-drop-100` đạt `CATALOG PASS`, `ROOM-HOST-DROP PASS`: chủ bị
+ngắt kết nối, khách giữ đúng phòng/trạng thái, chủ đăng nhập lại cùng S1 mà không
+nhận Ready hoặc phần thưởng trùng; UI/action window/DB khớp. Đây là lifecycle
+ngoài trận bổ sung cho `PVP-FOUR-DROP`; reconnect Internet thật vẫn chưa nghiệm thu.
