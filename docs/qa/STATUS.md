@@ -87,6 +87,14 @@ Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ v
 | Monster, AI | Roster và hit mẫu; Golem/Boss outcomes; BOMB-COLLIDE, GOLEM-LANE host/guest và GOLEM-MISS PASS; AI Battle 6/6. | BOMB-HOLD FAIL theo oracle tự lặp; hit Seal, lệch vị trí, đợt sau và full mode coverage. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map; static catalog và wire regression đạt. | Ảnh và hành vi; GE-BUG-010…016 runtime còn BLOCKED. |
 
+### P0 follow-up sau Captain contact — 18/12
+
+`qa1218-ready-early-fixed` đạt `CATALOG PASS` nhưng `READY-EARLY BLOCKED` vì
+Wine trượt cửa sổ thao tác sớm; không có cơ sở kết luận server sai. Lô
+`qa1217-captain-fixed-six-regression` giữ `CAPTAIN-SIX` và
+`CAPTAIN-SIX-IDLE` là raw `FAIL no game window` (harness), không cộng vào lỗi
+gameplay. CI cho main `9db6ecd6` đã PASS Rust, Windows service và pack-install.
+
 **Cùng S1, player403** `700793f0bc10`, mon883, không cộng vào bảng:
 hai người hạ đủ 18 Golem trực tiếp và sau boss, cả hai thấy PERFECT,
 tổng mỗi người +200 EXP và +200 vàng. Vào thẳng lệch 12,86% trung vị
