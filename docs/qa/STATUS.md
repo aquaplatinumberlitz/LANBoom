@@ -454,3 +454,10 @@ chuyển màn, mất kết nối trước khi đóng nhóm P0.
 `qa1217-pen-defeat-100` cũng đạt `CATALOG PASS`, `PEN-DEFEAT PASS` trên candidate
 100 ms. Bốn map Monster chính hiện đã có ca thua hai phía PASS trên cùng build;
 đây chỉ là lifecycle/settlement, chưa đóng các ca hit, AI hoặc chuyển màn.
+
+### Monster host quit candidate 100 ms — 17/12
+
+`qa1217-golem-host-quit-100` đạt `CATALOG PASS`, `GOLEM-HOST-QUIT PASS`: sau khi
+chủ rời trận, khách tiếp tục đúng lifecycle, kết quả/DB không ghi PvP victory và
+không tạo settlement trùng. Đây là bằng chứng candidate cho nhánh host quit;
+chưa đóng các biến thể guest quit, Boss-stage quit hoặc reconnect Internet.
