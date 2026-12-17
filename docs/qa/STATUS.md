@@ -70,6 +70,13 @@ phương bị hạ, bốn client và settlement/DB khớp một lần. Evidence 
 phòng, Ready/Start được reset đúng, mỗi ván có đúng một receipt và EXP/Vàng khớp
 DB trên các client. Evidence tại `local/runs/qa1218-pvp-rewards-r1/PVP-REWARDS/1/`.
 
+`qa1218-pvp-quit-r1` đạt **PVP-QUIT PASS**: người chơi thoát giữa trận, forfeit,
+chuyển trạng thái phòng và settlement đúng một lần; phía còn lại không nhận thưởng
+trùng. Evidence tại `local/runs/qa1218-pvp-quit-r1/PVP-QUIT/1/`.
+
+`qa1218-bot-replace-r1` giữ **BLOCKED** trước khi mở client vì fixture thiếu ảnh
+bot-failure đã kiểm soát; không suy ra lỗi bot từ lượt này.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
