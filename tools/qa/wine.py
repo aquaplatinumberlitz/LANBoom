@@ -1270,7 +1270,11 @@ class Batch:
         def trapped(rows):
             return any(e.get("opcode") == 127 and e.get("subtype") == 17 for e in rows)
 
-        for i in range(6 if recipe == "turtle-bridge" else 5):
+        # Seal's lower lane needs only three controlled attempts; a fourth
+        # attempt enters the roaming path and can kill the host before the
+        # already observable hit is settled.
+        attempts = 6 if recipe == "turtle-bridge" else (3 if recipe == "seal-hit" else 5)
+        for i in range(attempts):
             ready = all(who.compare("match") for who in (host, guest))
             rows = self.events()[start:]
             if dead(rows) or trapped(rows):
