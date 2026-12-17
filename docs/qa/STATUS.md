@@ -365,6 +365,11 @@ chấm lại cùng bằng chứng bằng `run:case` cho `qa1217-pvp-four-100-en-
 phần thưởng khớp. Đây là PASS của đúng build 100 ms và bộ refs cùng package;
 ca KO vẫn `BLOCKED` vì chưa có golden nhãn KO được duyệt.
 
+Lượt bổ sung `qa1217-pvp-four-100-ko-oracle` đã đạt `PVP-FOUR PASS` trên
+candidate 100 ms: bốn client KO vào phòng, chia đội, Ready, đặt bom, kết quả
+và phần thưởng khớp UI/action window/DB. Vì vậy blocker KO của PvP bốn chỗ đã
+được đóng; blocker golden KO còn lại chỉ áp dụng cho `MAP-LOCALE`.
+
 ### Shop smoke trên candidate 100 ms EN — 17/12
 
 Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
