@@ -482,3 +482,9 @@ thua sau rời, timeout và reconnect vẫn chưa đóng.
 `qa1217-pvp-draw-100` đạt `CATALOG PASS`, `PVP-DRAW PASS`: hai đội cùng bị loại,
 client hiển thị hòa, mỗi người nhận settlement đúng một lần và không có nhãn thắng
 sai. Đây là coverage nhánh hòa candidate; các map PvP khác và timeout dài vẫn mở.
+
+### PvP repeated rewards candidate 100 ms — 17/12
+
+`qa1217-pvp-rewards-100` đạt `CATALOG PASS`, `PVP-REWARDS PASS`: hai trận liên tiếp
+trên cùng phiên được hoàn tất, mỗi trận ghi đúng receipt/settlement và số dư/DB
+khớp sau vòng thứ hai. Không thay thế các ca đổi map hoặc multiplayer đa ngôn ngữ.
