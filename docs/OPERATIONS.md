@@ -395,7 +395,8 @@ ngôn ngữ trước khi tính hash và đóng gói. Kiểm phát hành yêu c�
 cùng chu kỳ. Để quay lại 200 ms, dùng lại gói chuẩn hoặc bỏ trường này và dựng lại từ
 ba tệp nguồn v13 chưa sửa. Không thay CA.exe bên trong archive đã có manifest.
 Với `tools/pha_d_build_l10n_pack.py`, dùng `--golem-interval-ms 100` khi cần chạy
-preflight cả hai hệ điều hành trên candidate; mặc định vẫn là 200.
+preflight cả hai hệ điều hành trên candidate; đây cũng là mặc định của builder.
+Dùng `--golem-interval-ms 200` để dựng candidate rollback theo chu kỳ nguồn.
 
 Khi dựng gói, `tools/player_package.py` lấy ảnh từ `local/assets/launcher/launch.png` theo mặc định.
 Dùng `--launcher-art ĐƯỜNG_DẪN` để chỉ định ảnh khác. Khi có ảnh nguồn, máy dựng gói cần Python Pillow

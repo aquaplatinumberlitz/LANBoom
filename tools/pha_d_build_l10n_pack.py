@@ -1590,7 +1590,7 @@ def release_recipe(kr, scratch, result, fonts, counts):
 
 
 def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, cert,
-              linux_bins=None, golem_interval_ms=200):
+              linux_bins=None, golem_interval_ms=100):
     recipe = release_recipe(kr, scratch, result, fonts, counts)
     recipe['golem_interval_ms'] = golem_interval_ms
     linux = scratch / 'preflight-linux'
@@ -1630,7 +1630,7 @@ def preflight(kr, scratch, result, fonts, runtime, art_tools, approved, counts, 
 
 
 def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=None, linux_bins=None,
-          golem_interval_ms=200):
+          golem_interval_ms=100):
     out = out.resolve()
     runs = (local / 'runs').resolve(strict=True)
     if out.parent != runs or out.exists():
@@ -1777,8 +1777,8 @@ def main():
     parser.add_argument('--polish', type=Path, help='Checkout nguồn sạch tại revision polish đã pin')
     parser.add_argument('--v9-sprites', type=Path, help='Thư mục sprite studio v9 tùy chọn (vi/en)')
     parser.add_argument('--linux-bins', type=Path, help='Thư mục binary Linux (kr-player, kr-prelogin) cho preflight')
-    parser.add_argument('--golem-interval-ms', type=int, choices=(100, 200), default=200,
-                        help='Chu kỳ Golem cho gói preflight, giữ nguyên CA.exe nguồn')
+    parser.add_argument('--golem-interval-ms', type=int, choices=(100, 200), default=100,
+                        help='Chu kỳ Golem cho gói preflight (mặc định 100; dùng 200 để rollback)')
     parser.add_argument('--dry-check', action='store_true', help='Kiểm codec, không cần client hoặc game pack')
     args = parser.parse_args()
     if args.dry_check:
