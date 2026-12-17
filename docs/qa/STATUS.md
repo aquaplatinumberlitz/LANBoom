@@ -12,6 +12,20 @@ Shop/gear manual và fixture phụ thuộc Unlock All. Các số này chỉ áp 
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
 
+
+### 100 ms candidate on current server · 18/12/2026
+
+Lượt `qa1218-golem-100-current-r1` dùng client 100 ms đã pin trong
+`qa1217-v13-package/LANBoom-Linux.tar.gz` (SHA-256
+`95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`) với
+server candidate hiện tại `BoomServer-current.tar.gz` (SHA-256
+`a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
+`GOLEM-SYNC`, `BOSS-GOLEM`, `BOSS-GAUGE` và `BOSS-CLOCK` đều **PASS**; relay,
+hai phía, lobby và DB khớp. Lượt `qa1218-pvp-four-100-current-r1` tiếp tục
+`PVP-FOUR PASS` và `PVP-REWARDS PASS`. Đây là bằng chứng candidate 100 ms trên
+server hiện tại, không thay thế FAIL/BLOCKED của client nguồn 200 ms; pipeline
+100 ms đã có trong main từ `f365054a`, mặc định 200 ms vẫn giữ để rollback.
+
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
 Lượt `qa1218-shop-l10n-v13-r7` đã chạy lại đầy đủ trên Wine với client VI
