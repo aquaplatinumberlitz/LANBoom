@@ -194,7 +194,7 @@ impl Templates {
                 LOBBY_TYPE_WITH_SQUARE_UI, encode_channel_list14,
             };
             let (free_lbl, pond_lbl, hc_lbl, rank_lbl, noitem_lbl) = if vi_channels {
-                ("Tự do 1", "Hồ cá", "Soi 1", "Đấu hạng", "Không đồ")
+                ("Tự do 1", "Hồ cá", "Soi 1", "Siêu cấp", "Không đồ")
             } else {
                 ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item")
             };

@@ -2159,9 +2159,10 @@ def make_mp_back_casn(reader: PackReader, lang: str, is_2p: bool = False) -> Ima
     return im
 
 
-def make_mp_back_ladder_sn(reader: PackReader, lang: str) -> Image.Image:
-    """Rebuild active-season 'MP_BackLadderSnKorea' cleanly from KR."""
-    im = reader.load_i16('kr', 'FxDesktop', 'MyInfo/MP_BackLadderSnKorea')[0].copy()
+def make_mp_back_ladder_sn(reader: PackReader, lang: str, no_season: bool = False) -> Image.Image:
+    """Rebuild 'MP_BackLadderSnKorea' or 'MP_BackLadderSnKoreaNoSeason' cleanly from KR."""
+    entry = 'MyInfo/MP_BackLadderSnKoreaNoSeason' if no_season else 'MyInfo/MP_BackLadderSnKorea'
+    im = reader.load_i16('kr', 'FxDesktop', entry)[0].copy()
     orig = im.copy()
     px, opx = im.load(), orig.load()
 
@@ -2182,26 +2183,29 @@ def make_mp_back_ladder_sn(reader: PackReader, lang: str) -> Image.Image:
     # Surgically erase bottom '래더짱' shadow + '시즌오픈 / 12월22일~1월25일' (y=92..138, x=98..232)
     # preserving Dao's blue hood on the left (B > R) and Bazzi's red hood on the right!
     bot_ink = set()
-    for y in range(92, 138):
-        for x in range(98, 232):
+    bot_y_end = 144 if no_season else 138
+    for y in range(92, bot_y_end):
+        for x in range(98, 234):
             r, g, b, _ = opx[x, y]
-            # Protect Dao's blue helmet/hood on left (x <= 114 and b > r + 20) & Bazzi's bright hood/face on right (x >= 220)
+            # Protect Dao's blue helmet/hood on left (x <= 114 and b > r + 20) & Bazzi's hood/face on right
             if x <= 114 and b > r + 20:
                 continue
-            if x >= 220 and y >= 100:
+            if not no_season and x >= 220 and y >= 100:
                 continue
-            # Untouched dark-red radial background has 55 <= R <= 175, G < 38, B < 35, R > G + 35
+            if no_season and x >= 232 and y >= 100:
+                continue
+            # Untouched dark-red radial background has 52 <= R <= 178, G < 38, B < 35, R > G + 35
             is_dark_red = (52 <= r <= 178 and g < 38 and b < 35 and (r - g) >= 35)
             if not is_dark_red:
                 for dy in (-1, 0, 1):
                     for dx in (-1, 0, 1):
                         nx, ny = x + dx, y + dy
-                        if 98 <= nx <= 231 and 92 <= ny <= 137:
+                        if 98 <= nx <= 233 and 92 <= ny < bot_y_end:
                             if not (nx <= 114 and opx[nx, ny][2] > opx[nx, ny][0] + 20):
                                 bot_ink.add((nx, ny))
     red_donors = [
         (x, y, opx[x, y][:3])
-        for y in range(88, 138) for x in range(96, 234)
+        for y in range(88, bot_y_end + 2) for x in range(96, 236)
         if (x, y) not in bot_ink and 52 <= opx[x, y][0] <= 178 and opx[x, y][1] < 38 and opx[x, y][2] < 35
     ]
     for x, y in sorted(bot_ink):
@@ -2219,8 +2223,7 @@ def make_mp_back_ladder_sn(reader: PackReader, lang: str) -> Image.Image:
         px[x, y] = (*c, opx[x, y][3])
 
     top_lbl = 'MÙA GIẢI' if lang == 'vi' else 'SEASON'
-    main_lbl = 'VUA XẾP HẠNG' if lang == 'vi' else 'LADDER CHAMP'
-    sub_lbl = 'ĐANG MỞ' if lang == 'vi' else 'NOW OPEN'
+    main_lbl = 'VUA SIÊU CẤP' if lang == 'vi' else 'LADDER CHAMP'
     draw_centered_rgb(im, (98, 39, 186, 56), top_lbl,
                       fill=(155, 255, 70), stroke_fill=(85, 32, 0), stroke_width=2,
                       max_size=11, min_size=8, font_path=FONT_BLACK)
@@ -2228,9 +2231,17 @@ def make_mp_back_ladder_sn(reader: PackReader, lang: str) -> Image.Image:
                        top_col=(255, 255, 255), bot_col=(212, 222, 232), stroke_col=(92, 28, 0),
                        stroke_width=2, max_size=16, min_size=11, font_path=FONT_BLACK,
                        shadow=(0, 1, (60, 16, 0, 210)))
-    draw_grad_text_rgb(im, (102, 102, 222, 128), sub_lbl,
-                       top_col=(230, 252, 255), bot_col=(90, 210, 250), stroke_col=(45, 8, 8),
-                       stroke_width=2, max_size=12, min_size=9, font_path=FONT_BLACK)
+    if no_season:
+        sub_lbl = ('Chưa tới mùa Vua siêu cấp.\nHẹn bạn mùa sau nha!'
+                   if lang == 'vi' else 'Ladder Champ season is off.\nSee you next season!')
+        draw_centered_rgb(im, (98, 98, 230, 134), sub_lbl,
+                          fill=(255, 238, 172), stroke_fill=(48, 12, 8), stroke_width=2,
+                          max_size=10, min_size=7, font_path=FONT_BOLD)
+    else:
+        sub_lbl = 'ĐANG MỞ' if lang == 'vi' else 'NOW OPEN'
+        draw_grad_text_rgb(im, (102, 102, 222, 128), sub_lbl,
+                           top_col=(230, 252, 255), bot_col=(90, 210, 250), stroke_col=(45, 8, 8),
+                           stroke_width=2, max_size=12, min_size=9, font_path=FONT_BLACK)
     return im
 
 
@@ -2742,10 +2753,10 @@ def make_uxmatching_guide(reader: PackReader, pack: str, entry: str, lang: str) 
          'Muốn tự tạo phòng\nhoặc chọn phòng chơi?\nNhấn vào đây!!!'
          if lang == 'vi' else 'Want to create or join\na game room?\nClick here!!!'),
         ((380, 155, 541, 201),
-         'Muốn đấu Xếp hạng?\nNhấn vào đây!!'
+         'Muốn đấu Siêu cấp?\nNhấn vào đây!!'
          if lang == 'vi' else 'Want to play Ranked?\nClick here!!'),
         ((18, 188, 327, 254),
-         'Hiện cụm kênh hiện tại!!!\nĐổi sang Giải trí, Giao dịch, Xếp hạng...\nthì nhấn vào đây!!!'
+         'Hiện cụm kênh hiện tại!!!\nĐổi sang Giải trí, Giao dịch, Siêu cấp...\nthì nhấn vào đây!!!'
          if lang == 'vi' else 'Current channel group!!!\nSwitch to Arcade, Trade, Ranked\nand other modes right here!!!'),
         ((574, 189, 798, 257),
          'Muốn tự thiết kế bản đồ hoặc\nchơi map do người chơi tạo?\nNhấn vào đây!!'
@@ -2770,7 +2781,7 @@ def make_ux_lobby_guide(reader: PackReader, lang: str) -> Image.Image:
          'Hiện kênh hiện tại!!\nMuốn chuyển sang kênh khác trong cùng cụm\nthì nhấn vào đây~!'
          if lang == 'vi' else 'Shows your current channel!!\nClick here to switch to another channel\nin the same group~!'),
         ((88, 167, 395, 233),
-         'Hiện cụm kênh hiện tại!!!\nMuốn sang Giải trí, Giao dịch, Xếp hạng...\nthì nhấn vào đây!!!'
+         'Hiện cụm kênh hiện tại!!!\nMuốn sang Giải trí, Giao dịch, Siêu cấp...\nthì nhấn vào đây!!!'
          if lang == 'vi' else 'Shows your channel group!!!\nClick here to visit Arcade, Trade,\nRanked, and other channel groups!!!'),
         ((116, 508, 300, 530), 'Nhấn vào đây để đăng xuất~~' if lang == 'vi' else 'Click here to log out~~'),
     )
@@ -3400,7 +3411,7 @@ def make_uxmatching_game_ing(reader: PackReader, lang: str) -> Image.Image:
     vis = load_i16_true_rgba(reader, 'FxContents', 'UXMatching/Game_Ing', 0)
     w, h = vis.size  # 133x63 = 3x21 rows
     vis = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    base = 'Đang đấu hạng' if lang == 'vi' else 'Match in progress'
+    base = 'Đang đấu Siêu cấp' if lang == 'vi' else 'Match in progress'
     for i, dots in enumerate(('.', '..', '...')):
         y0 = i * 21
         draw_true_rgba_text(vis, (2, y0 + 1, w - 2, y0 + 20), f'{base}{dots}',
@@ -3465,7 +3476,7 @@ def make_horiz_mode_card(reader: PackReader, pack: str, entry: str, label: str, 
 def make_weekly_ladder_btn(reader: PackReader, entry: str, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxContents', entry)[0].copy()
     n = im.height // 48
-    lbl = 'ĐẤU\nHẠNG' if lang == 'vi' else 'RANK\nMATCH'
+    lbl = 'SIÊU\nCẤP' if lang == 'vi' else 'RANK\nMATCH'
     for i in range(n):
         y0 = i * 48
         fill_hgrad_from_col(im, (14, y0 + 6, 52, y0 + 42), 13)
@@ -3490,7 +3501,7 @@ def make_weekly_ladder_bg(reader: PackReader, entry: str, lang: str) -> Image.Im
     merged = Image.alpha_composite(im.convert('RGBA'), ov)
     r, g, b, _ = merged.split()
     im = Image.merge('RGBA', (r, g, b, orig_a))
-    title = 'MÙA ĐẤU HẠNG' if lang == 'vi' else 'RANKED SEASON'
+    title = 'MÙA SIÊU CẤP' if lang == 'vi' else 'RANKED SEASON'
     draw_grad_text_rgb(im, (20, 24, 180, 72), title,
                        (255, 255, 255), (185, 228, 255), (32, 8, 92),
                        stroke_width=2, max_size=16, min_size=10)
@@ -3500,6 +3511,96 @@ def make_weekly_ladder_bg(reader: PackReader, entry: str, lang: str) -> Image.Im
         draw_centered_rgb(im, (34, 216, 204, 264), msg,
                           fill=(235, 248, 255), stroke_fill=(6, 42, 108), stroke_width=1,
                           max_size=12, min_size=9, font_path=FONT_BOLD)
+    return im
+
+
+def make_channel_popup_btn_vi(reader: PackReader, entry: str, label: str):
+    """Rebuild 2-frame channel group popup button (e.g. Bt_PopUp02/06) cleanly from KR."""
+    frames = [im.copy() for im in reader.load_i16('kr', 'FxDesktop', entry)]
+    # Frame 0: 119x129 (3 rows x 43px: active cyan, normal blue, pressed/disabled blue)
+    f0 = frames[0]
+    for i in range(3):
+        y0 = i * 43
+        fill_hgrad_from_col(f0, (12, y0 + 7, 107, y0 + 36), 10)
+        if i == 0:
+            fg, st = (255, 255, 255), (10, 48, 128)
+        else:
+            fg, st = (130, 198, 255), (12, 46, 120)
+        draw_centered_rgb(f0, (10, y0 + 6, 109, y0 + 37), label,
+                          fill=fg, stroke_fill=st, stroke_width=2,
+                          max_size=14, min_size=9, font_path=FONT_BLACK)
+    # Frame 1: 125x49 (yellow-framed highlight state)
+    f1 = frames[1]
+    fill_hgrad_from_col(f1, (14, 9, 111, 40), 12)
+    draw_centered_rgb(f1, (12, 8, 113, 41), label,
+                      fill=(255, 255, 255), stroke_fill=(10, 48, 128), stroke_width=2,
+                      max_size=14, min_size=9, font_path=FONT_BLACK)
+    return frames
+
+
+def make_move_ladder_btn_vi(reader: PackReader) -> Image.Image:
+    """Rebuild 6-row orange chevron 'UXMatching/RoomUI_Bt_MoveLadder' from KR."""
+    im = reader.load_i16('kr', 'FxContents', 'UXMatching/RoomUI_Bt_MoveLadder')[0].copy()
+    n = im.height // 48
+    for i in range(n):
+        y0 = i * 48
+        fill_hgrad_from_col(im, (36, y0 + 8, 104, y0 + 39), 34)
+        s = im.getpixel((35, y0 + 22))[:3]
+        is_dim = (s[0] < 190)
+        fg = (232, 206, 178) if is_dim else (255, 252, 232)
+        st = (112, 48, 10) if is_dim else (142, 46, 0)
+        draw_centered_rgb(im, (34, y0 + 7, 106, y0 + 40), 'SIÊU CẤP',
+                          fill=fg, stroke_fill=st, stroke_width=2,
+                          max_size=13, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def make_roomui_weekly_ladder_btn_vi(reader: PackReader) -> Image.Image:
+    """Rebuild 5-row red 'WeeklyLadder/RoomUI_Bt_WeeklyLadder' from KR."""
+    im = reader.load_i16('kr', 'FxContents', 'WeeklyLadder/RoomUI_Bt_WeeklyLadder')[0].copy()
+    n = im.height // 48
+    for i in range(n):
+        y0 = i * 48
+        fill_hgrad_from_col(im, (11, y0 + 6, 55, y0 + 42), 10)
+        s = im.getpixel((10, y0 + 20))[:3]
+        is_dim = (s[0] < 150)
+        fg = (218, 175, 175) if is_dim else (255, 252, 235)
+        st = (82, 18, 18) if is_dim else (128, 12, 12)
+        draw_centered_rgb(im, (8, y0 + 5, 58, y0 + 43), 'SIÊU CẤP\nTUẦN',
+                          fill=fg, stroke_fill=st, stroke_width=1,
+                          max_size=9, min_size=7, font_path=FONT_BLACK)
+    return im
+
+
+def make_custommap_ladder_btn_vi(reader: PackReader) -> Image.Image:
+    """Rebuild 6-row purple 'fx/CustomMap/Btn_ladder' from KR."""
+    im = reader.load_i16('kr', 'fx', 'CustomMap/Btn_ladder')[0].copy()
+    n = im.height // 50
+    for i in range(n):
+        y0 = i * 50
+        fill_hgrad_from_col(im, (14, y0 + 8, 112, y0 + 42), 12)
+        s = im.getpixel((12, y0 + 24))[:3]
+        is_dim = (s[2] < 210 and s[0] < 150)
+        fg = (206, 198, 224) if is_dim else (255, 255, 255)
+        st = (64, 48, 96) if is_dim else (62, 14, 132)
+        draw_centered_rgb(im, (12, y0 + 7, 114, y0 + 43), 'VUA SIÊU CẤP',
+                          fill=fg, stroke_fill=st, stroke_width=2,
+                          max_size=13, min_size=9, font_path=FONT_BLACK)
+    return im
+
+
+def make_ladder_result_bg_vi(reader: PackReader) -> Image.Image:
+    """Rebuild 2-row brown reward header 'FxStage/Game/LadderResultBg01' from KR."""
+    orig = reader.load_i16('kr', 'FxStage', 'Game/LadderResultBg01')[0].copy()
+    star = orig.crop((198, 4, 211, 17))
+    im = orig.copy()
+    for y0 in (0, 148):
+        fill_hgrad_from_col(im, (150, y0 + 2, 384, y0 + 21), 140)
+        draw_centered_rgb(im, (176, y0 + 2, 356, y0 + 20), 'VUA SIÊU CẤP! QUÀ THƯỞNG',
+                          fill=(255, 226, 98), stroke_fill=(72, 34, 6), stroke_width=1,
+                          max_size=11, min_size=9, font_path=FONT_BLACK)
+        im.paste(star, (162, y0 + 4))
+        im.paste(star, (358, y0 + 4))
     return im
 
 
@@ -4983,6 +5084,20 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                       [make_mp_back_casn(reader, lang, is_2p=True)])
         save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackLadderSnKorea',
                       [make_mp_back_ladder_sn(reader, lang)])
+        save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackLadderSnKoreaNoSeason',
+                      [make_mp_back_ladder_sn(reader, lang, no_season=True)])
+        if lang == 'vi':
+            for pop_ent, pop_lbl in (('UX/Bt_PopUp02', 'Siêu cấp'), ('UX/Bt_PopUp06', 'Vua siêu cấp')):
+                save_i16_imgs(out_root, lang, 'FxDesktop', pop_ent,
+                              make_channel_popup_btn_vi(reader, pop_ent, pop_lbl))
+            save_i16_imgs(out_root, lang, 'FxContents', 'UXMatching/RoomUI_Bt_MoveLadder',
+                          [make_move_ladder_btn_vi(reader)])
+            save_i16_imgs(out_root, lang, 'FxContents', 'WeeklyLadder/RoomUI_Bt_WeeklyLadder',
+                          [make_roomui_weekly_ladder_btn_vi(reader)])
+            save_i16_imgs(out_root, lang, 'fx', 'CustomMap/Btn_ladder',
+                          [make_custommap_ladder_btn_vi(reader)])
+            save_i16_imgs(out_root, lang, 'FxStage', 'Game/LadderResultBg01',
+                          [make_ladder_result_bg_vi(reader)])
         save_i16_imgs(out_root, lang, 'FxDesktop', 'MyInfo/MP_BackWinnigSeason',
                       [make_mp_back_winning_sn(reader, lang)])
 
