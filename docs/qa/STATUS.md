@@ -61,6 +61,11 @@ Evidence tại `local/runs/qa1218-captain-six-contact-r2/CAPTAIN-SIX-CONTACT/1/`
 client, loại đủ mục tiêu, sáu bảng kết quả và thanh toán khớp. Evidence tại
 `local/runs/qa1218-pvp-six-r1/PVP-SIX/1/`.
 
+`qa1218-captain-rescue-r1` đạt **CAPTAIN-RESCUE PASS** trên cùng candidate:
+cứu đội trưởng không ghi kill sớm, điều kiện thắng chỉ chốt khi đội trưởng đối
+phương bị hạ, bốn client và settlement/DB khớp một lần. Evidence tại
+`local/runs/qa1218-captain-rescue-r1/CAPTAIN-RESCUE/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
