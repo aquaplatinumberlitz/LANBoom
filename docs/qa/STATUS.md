@@ -387,6 +387,10 @@ sprite/category GE-BUG-010…016 hoặc hành vi đa ngôn ngữ.
 
 Lượt `qa1217-shop-static-current` dùng cache Cargo chung trên `/mnt/m2sata` và khóa build: `kr-service` 33 test F4 và `kr-wire` 25 test F4 đều PASS (58/58). Các test bao phủ catalog gate, mua/tặng/idempotency, projection item/pet/deco, LevelChanger category 29, bomb index, packet Shop 506/675 và SSI1 rewrite. Đây là bằng chứng static/wire; chưa thay thế runtime hai client cho sprite, thuê/hết hạn hoặc projection thực tế.
 
+### Shop/item runtime tiếp theo — 17/12
+
+Lượt `qa1217-level-plus-100` trên candidate server `3ae2e3de…` đạt `CATALOG PASS` nhưng `GE-BUG-015 BLOCKED`: fixture hiện có medal/LevelChanger nhưng không có trạng thái kiểm soát đúng cấp 16/31 và thời hạn +15 cần cho phép so sánh hai client. Không suy PASS hoặc FAIL từ ca FAIL lịch sử `qa1217-level-plus`; raw lịch sử được giữ nguyên. Static regression 58/58 vẫn PASS. Bước kế tiếp là nạp đúng fixture private đã dùng ở CP414/GE-BUG-015 hoặc chuyển sang ca runtime Shop độc lập có dữ liệu sở hữu sẵn.
+
 ### Shop smoke trên candidate 100 ms EN — 17/12
 
 Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
