@@ -23,9 +23,8 @@ Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../
 
 ## Bắt đầu trong 5 phút
 
-1. Đọc hai nguồn trên. Khi bắt đầu và mỗi lần chuyển nhóm QA, đọc
-   `local/golden-evidence/CODEX-INBOX.md` chỉ để tiếp nhận bằng chứng bổ sung nếu có; không
-   chờ file này để chạy QA. Codex sở hữu toàn bộ việc tìm kiếm, tạo, đối chiếu và tự duyệt
+1. Đọc hai nguồn trên. Khi bắt đầu và mỗi lần chuyển nhóm QA, dùng STATUS và bằng chứng
+   đã ghim, không đọc hoặc chờ inbox. Codex sở hữu toàn bộ việc tìm kiếm, tạo, đối chiếu và tự duyệt
    golden UI/L10n, ảnh, luật KR, video/Wiki/asset và DB fixture. Mọi golden mới phải ghi
    nguồn, URL hoặc locator, ngày/hash, phạm vi và giới hạn; không tự chấm mù. Xác minh sai
    lệch trên client trước khi sửa. Từ gốc repo chạy các lệnh chỉ đọc bên dưới. Nếu đang ở
@@ -107,7 +106,7 @@ PASS nếu bằng chứng chưa đủ; giữ nguyên mọi FAIL/BLOCKED lịch s
 
 ## QOL đã duyệt trước Open Beta
 
-Ưu tiên P0 và ổn định gameplay. QOL chiếm tối đa 15% tổng công sức, nằm trong
+Triển khai và kiểm runtime đủ Q01–Q12 sau P0 gameplay và Shop. QOL chiếm tối đa 15% tổng công sức, nằm trong
 ngân sách hiện có. Khi tới nhóm tương ứng, đọc mã và thử tính năng hiện tại
 trước khi sửa. Dùng lại thao tác và phiên Wine tương thích, không đổi build
 giữa lô. Tách PR QOL khỏi sửa lỗi và refactor. Kiểm ca gốc và ca liền kề,

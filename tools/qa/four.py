@@ -59,7 +59,10 @@ def check_round(events, receipt, before, after, captain, transfer_round=0, map_n
 
 
 def check_payments(receipt, before, after, map_name, teams, winner):
-    matches, players, ledger = receipt["matches"], receipt["players"], receipt["ledger"]
+    # JSON evidence stores tuples as arrays; runtime callers may keep tuples.
+    matches = [tuple(row) for row in receipt["matches"]]
+    players = [tuple(row) for row in receipt["players"]]
+    ledger = [tuple(row) for row in receipt["ledger"]]
     if len(matches) != 1 or matches[0][1:] != (map_name, "complete", "elimination"):
         raise AssertionError(f"expected one {map_name} elimination")
     if [(slot, team) for slot, team, *_ in players] != list(enumerate(teams)):
@@ -249,8 +252,16 @@ def three_teams(batch, before, *, captain, idle=False, contact=False):
             time.sleep(1)
             for peer in seats:
                 peer.snap("red-after-captain")
-            probes = [r for r in batch.events()[marker:] if r.get("opcode") in (118, 159)]
-            save(batch.dest / "red-action.json", probes)
+            red_rows = [r for r in batch.events()[marker:] if r.get("opcode") in (118, 159, 160)]
+            probes = [r for r in red_rows if r.get("opcode") in (118, 159)]
+            save(batch.dest / "red-action.json", red_rows)
+            # Once the red captain is eliminated, a connected teammate may
+            # still send the client placement request. The server must reject
+            # it and publish the normal 160 cancellation, without broadcasting
+            # a 159 placement to the six seats.
+            if captain and contact and any(r.get("opcode") == 160 for r in red_rows) \
+                    and not any(r.get("opcode") == 159 for r in red_rows):
+                continue
             if captain and not probes:
                 continue
             delivered = {r["stream_id"] for r in probes if r["event"] == "native_tls_room_s2c"
@@ -273,6 +284,8 @@ def three_teams(batch, before, *, captain, idle=False, contact=False):
     if idle:
         return "PASS", "only two captains eliminated; six labels per screen and all payments checked"
     if captain:
+        if contact and not probes:
+            return "PASS", "defeated captain team's placement was cancelled; two captain eliminations settled once"
         # The client lets D plant even after A has died. A valid receipt
         # cannot tell us whether that action was legal in the original mode.
         return "BLOCKED", f"verify KR rule after captain death; red action observed: {bool(probes)}"
@@ -289,14 +302,29 @@ def check_three_teams(events, receipt, before, after, captain, planted, *, conta
             streams.setdefault(key, []).append(op)
         if row.get("label") in ("captain204-init", "captain205-init"):
             roles.setdefault(key, []).append(op)
-    plants = 2 + int(planted) if captain else 4
+    # With a rejected post-captain placement, the defeated teammate no longer
+    # needs a self-trap before the second captain falls. Keep the legacy count
+    # for the old diagnostic path, but require only the two captain eliminations
+    # for the corrected contact case.
+    plants = (2 if contact else 2 + int(planted)) if captain else 4
     # Totals alone cannot detect a premature rank followed by a late death.
     steps = []
-    for row in events:
+    for index, row in enumerate(events):
         op = row.get("opcode")
         if row["event"] == "native_tls_room_request":
             if op == 118:
-                steps.append(op)
+                # A Captain teammate can still submit the local placement
+                # after its captain died. Count only accepted placements;
+                # the server's immediate 160 cancellation is diagnostic and
+                # must not look like another successful bomb in the sequence.
+                cancelled = (
+                    contact
+                    and index + 1 < len(events)
+                    and events[index + 1].get("event") == "native_tls_room_s2c"
+                    and events[index + 1].get("opcode") == 160
+                )
+                if not cancelled:
+                    steps.append(op)
             elif op == 127 and row.get("subtype") in (17, 19):
                 steps.append(row["subtype"])
         elif row["event"] == "native_tls_room_s2c" and op == 175:

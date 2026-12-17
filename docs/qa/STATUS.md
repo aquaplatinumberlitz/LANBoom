@@ -582,6 +582,24 @@ quan sát được hành động đội đỏ sau khi đội trưởng bị lo�
 KR được duyệt cho luật tiếp tục/dừng của đội đó. Không nâng PASS hay FAIL từ
 quan sát này; raw ảnh/log được giữ để đối chiếu nguồn luật trước khi chạy lại.
 
+### Captain six contact enforcement — 17/12
+
+Đối chiếu luật KR từ Namu Wiki mục 2.4.3 (bản cào nội bộ, SHA-256
+`af5415521969363e6ec4f1fe602f5c2c8e71c33de3da6dafce890bd870b7d8c3`) và câu
+nhắc client VI/KO đã ghim: đội mất đội trưởng bị loại ngay. Bản sửa candidate
+`qa1217-captain-fixed-package` (server manifest
+`85bf4f4a1303755ba2592267d03fc4c2177e12c327c554c9494740d29a67f4a9`) chặn
+mọi placement tiếp theo của thành viên đội đó bằng `160 cancel`, không phát
+`159` tới các máy.
+
+Lượt Wine `qa1217-captain-fixed-contact-r6` đã chạy trọn trận sáu máy: hai lần
+loại đội trưởng, sáu bảng kết quả, một settlement và `red-action.json` ghi
+`118 → 160` (không có `159`). Raw report vẫn ghi `BLOCKED` vì dùng oracle cũ;
+chấm lại cùng raw events bằng oracle mới đạt **PASS** và kiểm offline payment/
+stream đạt. Các lượt r4/r7 `no game window` được giữ riêng như lỗi harness,
+không dùng làm bằng chứng gameplay. `CAPTAIN-SIX` tổng quát vẫn mở cho ca
+regression riêng.
+
 ### PvP Forest14 candidate 100 ms — 17/12
 
 `qa1217-pvp-forest14-100` đạt `CATALOG PASS`, `PVP-FOREST14 PASS`: bốn client
