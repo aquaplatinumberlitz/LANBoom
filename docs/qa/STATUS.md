@@ -358,3 +358,9 @@ Ca bị `BLOCKED` ở bước đọc nhãn thắng/thua (`048-A-result.png` nh�
 khởi tạo, một lượt dùng ROI refs cũ và FAIL ở `expected match`. Không tính các
 lượt đó là lỗi gameplay hoặc PASS; cần bổ sung golden result EN/KO trước khi
 đóng coverage PvP đa ngôn ngữ.
+
+Sau khi thêm mask `LOSE!!` EN vào QA oracle (`bebb013e`, đã merge vào `main`),
+chấm lại cùng bằng chứng bằng `run:case` cho `qa1217-pvp-four-100-en-final2`
+đạt `PVP-FOUR PASS`: bốn client vào trận, đặt bom, kết quả thắng/thua và
+phần thưởng khớp. Đây là PASS của đúng build 100 ms và bộ refs cùng package;
+ca KO vẫn `BLOCKED` vì chưa có golden nhãn KO được duyệt.
