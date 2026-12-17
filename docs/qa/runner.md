@@ -388,6 +388,10 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   rõ hay đồng hồ đứng → BLOCKED. Replay `qa.golem.check_stage_actors`
   với thư mục ảnh sao chép và tên máy còn lại. Đối chứng lỗi: solo698 (B),
   ghost700 (A). Không dùng ngưỡng này cho nhân vật / trang bị khác.
+  Với cả bốn ca EXIT/LOSS qua Boss, giữ DB của `monster456.json` khi đổi
+  gói player: A mặc 1601031/1601029/1601030 ở ô 125/130/131, B mặc định.
+  Runner kiểm các ô này trên DB tạm trước khi vào trận. Cùng nhân vật
+  nhưng bỏ bộ đồ sẽ mất viền mũ xám; không hạ ngưỡng để bù sai fixture.
   Khi đánh boss, nếu đã nhận 175 trước đòn cuối, dừng di chuyển.
   Có ảnh đồng hồ 00:00 → BLOCKED vì hết giờ. Có kết quả sớm với
   đồng hồ khác 0 → FAIL, đọc lại màn hình và sự kiện cùng cửa sổ.
@@ -426,6 +430,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   khi đã hạ quái ở góc dưới trái. Lấy mốc ID trước khi tạo trận.
   Kiểm số 204 khi chủ rời bằng 22 trừ số quái đã hạ. Đối chiếu thêm
   sáu ảnh góc dưới trái của người ở lại trước lần đặt tiếp theo.
+  Bắt đầu lấy ảnh sau 1 giây khi đã thấy HUD cả hai máy. Kiểm cả
+  127/19 và life170-19 từ đầu trận để phát hiện chết trước chuyển quyền.
   Trước khi đánh, lấy 6–12 ảnh mỗi máy nếu ba con còn chồng lên nhau;
   giữ ngưỡng đỉnh diện tích 90–120 ô trên mỗi máy.
 * SNOW-TIMEOUT đợi hết giờ. SNOW/PEN/SEAL/TURTLE/GOLEM-DEFEAT
@@ -465,7 +471,8 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   tối đa 4 giây nếu chưa có lần đặt thứ hai. Đợi tan, kiểm ô cũ,
   trở về đúng hàng xuất phát và bấm lại. Ảnh hai bên + `release.json`
   tách giữ không lặp, dự đoán không hủy và không đặt lại được. Vẫn FAIL
-  nếu thiếu lần đặt thứ hai trong lúc giữ. Tránh hàng của khách để không
+  nếu thiếu lần đặt thứ hai trong lúc giữ theo tiêu chí hồi quy; chưa có
+  chuẩn KR chứng minh tự lặp là bắt buộc. Tránh hàng của khách để không
   nhốt khách bằng lần đặt cuối.
 * GOLEM-HOLD dùng cùng đường vào solo như GOLEM-MISS. Giữ Space khi
   đi lên, sau 3,2 giây kiểm phím trên Xvfb và đi xuống, nhả rồi bấm lại.
@@ -546,6 +553,19 @@ boom. Đối chiếu sáu ảnh `red-after-captain`, yêu cầu 118 và các 159
 36 nhãn kết quả, sáu khoản thưởng. Ở Săn thủ lĩnh, kiểm thêm ba cặp
 204/205 mỗi máy. Vẫn BLOCKED về quyền hành động của D cho tới khi rõ
 luật KR. Không gộp vào lô bốn máy để đối soát sổ.
+
+`CAPTAIN-SIX-IDLE` dùng cùng phòng ba đội nhưng chỉ A và C tự loại.
+D và F đứng yên. Cần đúng hai lần đặt và hai báo chết, không chốt sau
+A, cả sáu máy thấy đội xanh thắng sau C, đủ nhãn và tiền từng người.
+Không dùng ca này để chấm quyền hành động của D ở `CAPTAIN-SIX`.
+
+`CAPTAIN-SIX-CONTACT` đảo màu D và E. D xanh mở đường và chạm A đỏ
+trong hạn 3 giây như ca chuyển vai. Khi A bị loại, E đỏ thử đặt boom
+trước khi C vàng tự loại. Kiểm 118 → sáu 159, ảnh, thứ tự, nhãn và
+thưởng cả sáu máy. Nếu tiếp xúc trễ thì BLOCKED, không coi tự chết là bị bắt.
+Đối chiếu [Namu §2.4.3](https://namu.moe/w/크레이지%20아케이드/게임%20모드)
+(bản lưu 06/11/2026, đọc 17/12/2026, dòng 212–214): cả đội bị loại ngay
+khi mất thủ lĩnh. Đây là nguồn tham khảo, không tự suy PASS từ tiền thưởng.
 
 `PVP-UNEVEN` và `CAPTAIN-UNEVEN` thử 2–1–1. Thêm mốc `uneven_dialog`
 cho tiêu đề bảng thông báo (x=272..518, y=190..228, ngưỡng 6,
@@ -787,7 +807,9 @@ phải kiểm cả tên và DB, xem quy trình đối chứng ở chương E8 CP
   trước khi chạy. Không dùng điểm từ lối Hợp Sức cũ để chấm lại lối mới.
 - READY-EARLY dùng phòng thường và hai máy. Khách vào, bấm Ready khi
   thấy phòng và 585, đòi 95 trước setup, phía chủ thấy sẵn sàng, khách
-  rời, ô trống, chủ rời. Lỡ cửa sổ không được tính đạt.
+  rời, ô trống, chủ rời. Chụp phòng trước bấm và lưu PNG sau bấm để tránh
+  bỏ lỡ cửa sổ do ghi ảnh. Nếu 95 đến muộn nhưng chủ đã thấy Ready,
+  về sảnh cả hai, đối soát DB và vẫn báo BLOCKED để dùng lại phiên.
 - RC2-PET: với `qa1129-pet187.json` (Unlock All, Kami mini ở ô đầu)
   dùng cùng `permanent_pet: true` như PET-SWAP. Chỉ dịch khung tên
   +28 px khi biết trước không có dòng hạn. Giữ nguyên ngưỡng và ảnh mẫu.

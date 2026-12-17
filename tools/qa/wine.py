@@ -18,6 +18,7 @@ from pathlib import Path
 import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
+from . import require_space
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
 from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, SIX_SEATS, STAGE_EXIT, STAGE_LOSS, UNEVEN, WAVE_HITS
 from .catalog import digest
@@ -96,8 +97,6 @@ class Batch:
             or Path("/proc/self/uid_map").read_text().split()[-1] != "1"
         ):
             raise FileNotFoundError("use unshare -Urn for Wine")
-        if shutil.disk_usage(run).free < 150 * 1024**3:
-            raise FileNotFoundError("insufficient space under local retention rules")
         try:
             self.start(local, server)
         except BaseException:
@@ -116,8 +115,17 @@ class Batch:
         lock = local / "research/codex/.kr-wine-runtime.lock"
         lock.parent.mkdir(exist_ok=True, parents=True)
         fcntl.flock(self.stack.enter_context(lock.open("a")), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Keep the 150 GiB reserve *after* staging (~6.4 GiB exclusive for six clients).
+        require_space(local, 160)
+        require_space(self.root, 150)
         subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
-        self.stage = self.tmp(self.root)
+        # A run can symlink its evidence to ext4. Keep the client template and
+        # all disposable clones together on the checkout's reflink volume.
+        stage_parent = self.root
+        if self.root.stat().st_dev != local.stat().st_dev:
+            stage_parent = local / "qa-stage"
+            stage_parent.mkdir(mode=0o700, exist_ok=True)
+        self.stage = self.tmp(stage_parent)
         self.state = self.tmp("/tmp")
         self.db = self.state / "accounts.sqlite"
         with (
@@ -163,19 +171,28 @@ class Batch:
                 raise ValueError("invalid manifest path")
             return path
 
-        for item in manifest["common"] + manifest["languages"][self.language]["files"] + manifest["packs"]:
+        for item in (manifest["common"] + manifest["languages"][self.language]["files"]
+                     + manifest["packs"]):
             out = child(self.game, item["path"])
             out.parent.mkdir(exist_ok=True, parents=True)
             with out.open("xb") as f:
-                for part in item["parts"] if "parts" in item else [item["payload"]]:
+                parts = item["parts"] if "parts" in item else [item["payload"]]
+                for i, part in enumerate(parts):
                     with child(self.data, part["path"]).open("rb") as src:
-                        shutil.copyfileobj(src, f, 1024 * 1024)
+                        if i == 0 and hasattr(fcntl, "FICLONE"):
+                            try:
+                                fcntl.ioctl(f, fcntl.FICLONE, src.fileno())
+                            except OSError as exc:
+                                raise FileNotFoundError(f"payload reflink failed: {exc.strerror}") from exc
+                            f.seek(0, os.SEEK_END)
+                        else:
+                            shutil.copyfileobj(src, f, 1024 * 1024)
             if digest(out) != item.get("payload", item)["sha256"]:
                 raise ValueError("invalid client payload")
         save(
             self.root / "build.json",
             {"client": digest(self.game / "CA.exe"), "pack": digest(self.data / "manifest.json"),
-             "language": self.language},
+             "language": self.language, "companion": digest(self.data / "bin/kr-prelogin")},
         )
         pkg = self.stage / "s1/BoomServer"
         self.server = self.spawn(
@@ -306,11 +323,9 @@ class Batch:
         self.spawn([sys.executable, "-c", BEAT, beat, str(os.getpid())])
         game = self.stage / key
         if not reopen:
-            # `start()` materializes the selected language under self.game.
-            # Copying the old VI path here silently made EN/KO runs execute
-            # the Vietnamese map catalog, even though build.json and S1 were
-            # configured for the requested locale.
-            subprocess.run(["cp", "-a", "--reflink=auto", self.game, game], check=True)
+            copy = subprocess.run(["cp", "-a", "--reflink=always", self.game, game])
+            if copy.returncode:
+                raise FileNotFoundError("game copy failed; check free space and reflink support")
         if any(p.is_symlink() for p in game.rglob("*")):
             raise ValueError("unexpected game symlink")
         prefix = self.stage / ("prefix-" + key)
@@ -1221,13 +1236,19 @@ class Batch:
                         time.sleep(.12)
                     who.snap(f"approach{index}", frame)
                 depth = .565 if index else .62
-                # Reset against the upper wall before every approach. Mixing
-                # retreat directions could put the next bomb in the top row.
-                who.hold("Down", .32)
+                # The second blast opens the upper patrol route. Retreat
+                # below it from then on; approach row 2 from the lower wall.
+                if index >= 2:
+                    who.hold("Up", .16)
+                else:
+                    who.hold("Down", .32)
                 who.hold("Right", depth)
                 who.hold("space", .09)
                 who.hold("Left", depth + .12)
-                who.hold("Up", .43)
+                if index:
+                    who.hold("Down", .25)
+                else:
+                    who.hold("Up", .43)
                 return
             # Open x6 on both sides, then alternate the centre bomb.
             # Retreat against the ice on the outer row: the stop is x5
@@ -1448,7 +1469,7 @@ class Batch:
             raise FileNotFoundError("review remaining player's HELP and two loss labels")
 
     def golem_lane(self, host, guest, before, *, host_leaves=None):
-        from .golem import check_handover, check_lane, check_lane_remaining, lane_area
+        from .golem import check_handover, check_lane, check_lane_remaining, confirmed_death, lane_area
 
         def measure(label, clients=(host, guest)):
             areas = [[] for _ in clients]
@@ -1467,10 +1488,15 @@ class Batch:
             return areas
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
-        self.golem_start(host, guest)
+        # The waiting teammate may already be dead before the first placement.
+        # Keep both HUD checks and all samples; start observing sooner for handover.
+        opened = self.golem_start(host, guest, settle=1 if host_leaves is not None else 3)
         samples = {"before": measure("before")}
+        save(self.dest / "lane.json", samples)
         start = self.mark(host.name, "golem-lane")
         for i in range(8):
+            if host_leaves is not None and confirmed_death(self.events()[opened:]):
+                raise FileNotFoundError("player eliminated before lane handover")
             place = self.mark(host.name, f"lane-{i}")
             host.hold("Up", 0.63 if i % 2 == 0 else 0.43)
             host.hold("Right", 0.205 if i < 5 else 0.38)
@@ -1487,6 +1513,8 @@ class Batch:
         events = self.events()[start:]
         if host_leaves is not None:
             removed = check_lane(events, samples)
+            if confirmed_death(self.events()[opened:]):
+                raise FileNotFoundError("player eliminated before lane handover")
             quitter, last = (host, guest) if host_leaves else (guest, host)
             cut = self.mark(quitter.name, "lane-exit")
             quitter.quit_match()
@@ -1771,6 +1799,20 @@ class Batch:
         for who in (host, guest):
             who.hover(420, 370)
             frame = who.frame()
+            # CP414: the joining client may still see a fanfare covering the
+            # host. Wait only on the identical LEVEL headers above the medals.
+            until = who.until(5)
+            covered = False
+            while ImageChops.difference(frame.crop((99, 146, 115, 153)),
+                                        frame.crop((205, 146, 221, 153))).getbbox():
+                if not covered:
+                    who.snap("medals-covered", frame)
+                    covered = True
+                if time.monotonic() >= until:
+                    who.snap("medals-obscured", frame)
+                    raise FileNotFoundError(f"{who.name}: LEVEL headers remain obscured")
+                time.sleep(0.15)
+                frame = who.frame()
             who.snap("medals", frame)
             for slot, (x, medal) in enumerate(zip((107, 213), medals, strict=True)):
                 diff = ImageChops.difference(medal, frame.crop((x-8, 154, x+8, 168)))
@@ -2433,6 +2475,12 @@ class Batch:
             if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout", "boss-defeat", *EXIT_BOSS}
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
+            if case.recipe in STAGE_EXIT:
+                from .golem import require_stage_outfits
+
+                require_stage_outfits(self.cfg["players"], self.sql(
+                    "SELECT player_id,slot,sku_id FROM player_equipped"
+                ))
             a = self.client("A")
             four = case.recipe in FOUR_SEATS
             six = case.recipe in SIX_SEATS
@@ -2457,7 +2505,9 @@ class Batch:
             elif six:
                 from .four import three_teams
 
-                verdict = three_teams(self, before, captain=case.recipe == "captain-six")
+                verdict = three_teams(self, before, captain=case.recipe.startswith("captain-"),
+                                      idle=case.recipe == "captain-six-idle",
+                                      contact=case.recipe == "captain-six-contact")
             elif four:
                 from .four import play
 
@@ -2573,11 +2623,13 @@ class Batch:
             elif case.recipe == "ready-early":
                 b.create()
                 b.team()
-                start = a.join(early=True)
-                a.ready(b)
+                start, frame = a.join(early=True)
+                a.ready(b, joined_frame=frame)
                 self.event(start, "native_tls_room_setup_written")
                 if not setup_window(self.events()[start:], 95):
-                    raise FileNotFoundError("missed early Ready window")
+                    # Both clients are in a known ready room. Leave normally so
+                    # a timing miss doesn't force a second Wine startup.
+                    verdict = "BLOCKED", "missed early Ready window"
                 a.leave()
                 b.screen("empty1")
                 b.leave()

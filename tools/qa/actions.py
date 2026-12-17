@@ -198,13 +198,15 @@ class Client:
         self.snap(name, frame)
         return self.visible(name, frame)
 
-    def screen(self, name, seconds=10, *, offset=(0, 0)):
+    def screen(self, name, seconds=10, *, offset=(0, 0), save=True):
         def detect():
             frame = self.frame()
             return frame if self.visible(name, frame, offset=offset) else None
 
         frame = wait(detect, self.until(seconds), f"{self.name}: expected {name}")
-        self.snap(name, frame)
+        if save:
+            self.snap(name, frame)
+        return frame
 
     def hover(self, x, y):
         a, b, w, h = self.box()
@@ -718,23 +720,28 @@ class Client:
         start = self.batch.mark(self.name, "join")
         self.click(343, 182)
         self.click(343, 182)
-        self.screen("room")
+        room = self.screen("room", save=not early)
         if early:
             self.batch.event(start, "native_tls_room_request", 585)
         else:
             self.batch.event(start, "native_tls_room_setup_written")
         self.state = advance(self.state, "join")
+        if early:
+            return start, room
         return start
 
-    def ready(self, host, *, coop=False, first_slot=False, stationary=False):
-        self.screen("room")
+    def ready(self, host, *, coop=False, first_slot=False, stationary=False, joined_frame=None):
+        if joined_frame is None:
+            self.screen("room")
         start = self.batch.mark(self.name, "ready")
         if stationary:
             time.sleep(3)
             self.snap("stationary")
-        else:
+        elif joined_frame is None:
             self.hover(460, 487)
         self.click(584, 519, stationary=stationary)
+        if joined_frame is not None:
+            self.snap("room", joined_frame)
         if stationary:
             self.batch.event(start, "native_tls_room_request", 95, 4)
         self.batch.event(start, "native_tls_room_ready_written")

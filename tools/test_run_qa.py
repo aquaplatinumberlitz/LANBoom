@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from qa.cases import registry
@@ -27,6 +28,32 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    @patch("qa.golem.time.sleep")
+    def test_boss_realigns_on_late_drift_but_never_accepts_stuck_arrow(self, _sleep):
+        from qa.golem import align_boss_strike
+
+        frames = iter([(244, 199), (249, 209), (242, 206), (242, 204)])
+        moves = []
+        hold = lambda key, seconds: moves.append(key)
+        self.assertEqual(align_boss_strike(frames.__next__, hold, 239), (242, 204))
+        self.assertEqual(moves, ["Left"])
+        moves.clear()
+        self.assertEqual(align_boss_strike(lambda: (229, 208), hold, 239), (229, 208))
+        self.assertEqual(moves, ["Right"] * 6)
+
+    def test_stage_actor_oracle_needs_distinguishable_outfits(self):
+        from qa.golem import require_stage_outfits
+
+        host = [(2, "kr-slot-t19-125", "kr-item-1601031"),
+                (2, "kr-slot-t19-130", "kr-item-1601029"),
+                (2, "kr-slot-t19-131", "kr-item-1601030")]
+        require_stage_outfits([2, 3], [*host, (2, "kr-slot-t5-217", "kr-item-1600033")])
+        for gear in ([], host[:-1], [*host, (3, *host[-1][1:])]):
+            with self.assertRaisesRegex(FileNotFoundError, "monster456"):
+                require_stage_outfits([2, 3], gear)
+        with self.assertRaises(FileNotFoundError):
+            require_stage_outfits([3, 2], host)
+
     def test_handover_before_play_excludes_next_stage(self):
         from qa.golem import check_handover
 
@@ -418,6 +445,66 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(result["equipment"]["sell-name"]["display"], "PASS")
             self.assertEqual(result["equipment"]["sell"]["behavior"], "NOT TESTED")
             self.assertEqual(result["multiplayer"]["role-marker"]["behavior"], "NOT TESTED")
+
+    def test_golem_relay_window_rejects_ambiguous_delivery(self):
+        from qa.golem_replay import pair_window
+
+        def state(at, side, key):
+            return [at, side, "udp", 0, 0, 16, key]
+
+        edges = [state(100, "A", "a"), state(200, "B", "a"), state(300, "A", "lost")]
+        relay = [("I", 120, "a", "ok"), ("O", 160, "a", "ok"),
+                 ("I", 310, "lost", "ok"), ("O", 340, "lost", "ok"),
+                 ("I", 90_000_000_000, "a", "ok"), ("O", 90_000_000_100, "a", "ok")]
+        result = pair_window(edges, relay, 0, 500)
+        self.assertEqual((result["sent"], result["egress"], result["complete"], result["missing"]),
+                         (2, 2, 1, 1))
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            pair_window(edges, relay + [("I", 130, "a", "ok")], 0, 500)
+        with self.assertRaisesRegex(ValueError, "reversed"):
+            pair_window(edges, [("I", 180, "a", "ok"), ("O", 150, "a", "ok")], 0, 500)
+
+    def test_release_counts_exclude_diagnostic_on_same_archive(self):
+        from qa.status import reviewed
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run = root / "probe"
+            run.mkdir()
+            case = next(c for c in registry() if c.id == "GOLEM-SYNC")
+            identity = {"inputs": {"player": "archive", "server": "s1"}}
+            report = Report(run, identity, False, [case])
+            self.addCleanup(report.lock.close)
+            report.begin(case)
+            report.end(case, "PASS", "test")
+            selector = "probe:GOLEM-SYNC"
+            self.assertEqual(reviewed(root, selector)["cases"][case.id]["status"], "PASS")
+            (run / "build.json").write_text(json.dumps(dict(original="stock", client="changed")))
+            with self.assertRaisesRegex(ValueError, "diagnostic"):
+                reviewed(root, selector)
+            (run / "build.json").unlink()
+            identity["experiment"] = "modified client"
+            report.flush()
+            with self.assertRaisesRegex(ValueError, "diagnostic"):
+                reviewed(root, "probe")
+
+    def test_language_isolation(self):
+        from qa.status import counts, reviewed
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "ko"
+            run.mkdir()
+            cases = registry()[:1]
+            identity = {"inputs": {"server": "s", "player": "p"}, "language": "ko"}
+            report = Report(run, identity, False, cases)
+            report.lock.close()
+            with self.assertRaisesRegex(ValueError, "unverified runtime language"):
+                reviewed(root, "ko")
+            (run / "build.json").write_text(json.dumps({"language": "ko"}))
+            legacy = {"identity": {"inputs": identity["inputs"]}, "cases": {}}
+            with self.assertRaisesRegex(ValueError, "mixed QA languages"):
+                counts([legacy, reviewed(root, "ko")], [])
 
     def test_resume(self):
         cases = registry()[:2]
