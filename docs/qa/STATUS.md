@@ -67,6 +67,12 @@ Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho
 chưa đóng AI, sát thương, thắng/thua hay chuyển wave; các ca hit/defeat và
 `PVE-MOBS` vẫn cần trận semantic riêng.
 
+Lô tiếp theo `qa1218-monster-hit-current-r1` đạt **PASS** cho `PEN-HIT`,
+`SEAL-HIT`, `TURTLE-HIT` và `SNOW-HIT`: mỗi map ghi hit/removal hợp lệ trên
+hai stream, không có kết quả sớm; Snow xác nhận một mục tiêu đủ ba đòn và
+Turtle xác nhận hai removal. Đây là bằng chứng packet/hành vi hit với người
+chơi còn sống, chưa đóng AI đầy đủ, sprite, wave sau hoặc điều kiện thắng/thua.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
