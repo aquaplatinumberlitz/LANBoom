@@ -441,3 +441,12 @@ candidate mới, không cộng thay cho các lượt host-drop lịch sử ở b
 `GOLEM-DEFEAT PASS`: hai phía tự đặt bom và thua, HELP marker/bảng thua khớp,
 settlement không trùng. Ca này bổ sung nhánh thua cho Monster sau `GOLEM-WIN`;
 chưa suy ra các map quái khác hoặc chuỗi chuyển màn Boss.
+
+### Monster map defeat candidate 100 ms — 17/12
+
+`qa1217-monster-defeat-others-100` trên candidate server 100 ms, fixture Monster VI:
+`CATALOG PASS`, `SEAL-DEFEAT PASS`, `TURTLE-DEFEAT PASS`, `SNOW-DEFEAT PASS`.
+Mỗi ca kiểm hai phía tự đặt bom và thua trên map tương ứng, HELP marker/bảng thua,
+DB settlement và không trả thưởng trùng. Coverage thua Monster hiện có Golem,
+Seal, Turtle và Snow; vẫn cần kiểm Pen thắng/thua trên candidate và các ca AI,
+chuyển màn, mất kết nối trước khi đóng nhóm P0.
