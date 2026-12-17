@@ -434,3 +434,10 @@ VI. Còn phải kiểm các ca mất kết nối, chuyển chủ, thua/hòa, cá
 hoàn tất ván một lần, chủ đăng nhập lại vào cùng phòng mà không nhận Ready/phần
 thưởng trùng; UI anchors, action window và DB đều khớp. Đây là coverage lifecycle
 candidate mới, không cộng thay cho các lượt host-drop lịch sử ở build khác.
+
+### Monster defeat candidate 100 ms — 17/12
+
+`qa1217-golem-defeat-100` dùng cùng candidate và fixture Monster đạt `CATALOG PASS`,
+`GOLEM-DEFEAT PASS`: hai phía tự đặt bom và thua, HELP marker/bảng thua khớp,
+settlement không trùng. Ca này bổ sung nhánh thua cho Monster sau `GOLEM-WIN`;
+chưa suy ra các map quái khác hoặc chuỗi chuyển màn Boss.
