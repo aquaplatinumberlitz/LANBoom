@@ -69,6 +69,19 @@ trong thời điểm lỗi. Đây là lỗi/giới hạn harness Wine chưa ch�
 giữ trạng thái FAIL lịch sử và không chạy lặp vô hạn; cần sửa cửa sổ khởi động hoặc
 điều kiện client sáu máy trước lượt PVP-SIX tiếp theo.
 
+Lượt `qa1218-captain-six-100-current-r1` chạy lại `CAPTAIN-SIX` trên đúng candidate
+100 ms hiện tại (server `a61033c3…`, client `95d41156…`, fixture sáu ghế
+`c1e5eccb…`). Cả sáu client vào phòng, Ready và vào trận; relay ghi nhận `2.560`
+gói, `0` reject, một active round và sáu kết nối còn sống. Sau khi B và D tự đặt
+bom, runner không quan sát được chuỗi oracle “một placement đỏ rồi sáu delivery”
+trong thời hạn nên ghi **FAIL** tại `CAPTAIN-SIX/1`; raw `events.json`,
+`actions.jsonl` và ảnh match/interrupted được giữ ở
+`local/runs/qa1218-captain-six-100-current-r1/`. Đây là FAIL của harness/sequence
+oracle (fixture chỉ thực hiện hai self-trap, chưa tạo đủ thao tác giao bom), không
+đủ bằng chứng kết luận luật Captain hoặc lỗi 100 ms. Không cộng thêm một ID mới,
+không thay thế `CAPTAIN-SIX-IDLE` PASS và không lặp sáu ghế vô hạn; lượt tiếp theo
+cần fixture thao tác giao bom được kiểm chứng hoặc đánh dấu manual trước khi chạy.
+
 Lượt kế tiếp `qa1218-pvp-four-current-r1` đã đạt **PVP-FOUR PASS** trên cùng
 server/client candidate: bốn client vào trận, UI/action anchors, kết quả và DB
 đều khớp; evidence tại `local/runs/qa1218-pvp-four-current-r1/PVP-FOUR/1/`.
