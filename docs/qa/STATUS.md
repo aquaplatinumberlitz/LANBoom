@@ -628,3 +628,10 @@ transfer/drop và EN/KO vẫn mở.
 khi hạ captain đối phương, credit chuyển đúng thành viên thắng; rematch reset
 counter/Ready đúng và kết quả/DB không lệch. Đây là P0 transfer hồi quy trên
 candidate; transfer-drop, Captain-Forest14 và EN/KO vẫn mở.
+
+### Captain transfer-drop candidate 100 ms — 17/12
+
+`qa1217-captain-transfer-drop-100` đạt `CATALOG PASS`, `CAPTAIN-TRANSFER-DROP PASS`:
+sau khi hạ captain và rớt kết nối host, rematch không kết thúc sai khi đồng đội
+còn sống; khách hoàn tất vòng, rejoin và settlement/UI/action window/DB khớp.
+Đây là hồi quy P0 transfer + disconnect; Captain host-drop riêng và EN/KO vẫn mở.
