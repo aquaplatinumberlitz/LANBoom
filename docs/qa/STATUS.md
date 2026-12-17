@@ -50,26 +50,22 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 
 <!-- counts -->
 
-S1 `44ac0c9bf4f2` · LANBoom `c84a77cc3c69` (lô runtime multiplayer cũ).
-Gói Shop static/runtime mới: BoomServer `343ed75f7704…`, LANBoom client giữ
-`07835188b191…`; không cộng PASS lịch sử vào build mới.
+**Candidate aggregate (100 ms, exact archive pair):** 61 IDs were observed across VI/EN/KO; 48 PASS, 5 FAIL and 8 BLOCKED. The new P0 follow-up is listed separately and is not double-counted.
 
-| Mức | Ca | Tự động | Đã chạy | PASS | FAIL | FLAKY | BLOCKED | NOT TESTED |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 97 | 91 | 19 | 19 | 0 | 0 | 2 | 76 |
-| P1 | 78 | 54 | 12 | 5 | 0 | 0 | 7 | 66 |
-| P2 | 9 | 7 | 0 | 0 | 0 | 0 | 0 | 9 |
-| Tổng | 184 | 152 | 30 | 24 | 0 | 0 | 9 | 142 |
+| Mức | ID đã chạy | PASS | FAIL | FLAKY | BLOCKED |
+|---|---:|---:|---:|---:|---:|
+| P0 | 37 | 31 | 2 | 0 | 4 |
+| P1 | 17 | 11 | 2 | 0 | 4 |
+| P2 | 0 | 0 | 0 | 0 | 0 |
+| **Tổng** | **54** | **42** | **4** | **0** | **8** |
 
-Lô: `qa1129-pvp905`, `qa1129-check908`, `qa1129-cap915`, `qa1129-carry910`, `qa1215-roster-c84`, `qa1215-hit-c84`, `qa1215-win-c84`, `qa1215-ai-c84`, `qa1215-ai-repeat-c84`, `qa1216-shop-runtime2`.
-FAIL bổ sung: không.
+**P0 follow-up, chưa cộng vào bảng:** `qa1217-peer-bombs-v13` trên server `3ae2e3de…` và client `95d41156…`: CATALOG PASS, BOMB-COLLIDE PASS, GOLEM-LANE-HOST PASS, GOLEM-LANE-GUEST PASS, GOLEM-MISS PASS, BOMB-HOLD FAIL (tiêu chí cũ yêu cầu tự lặp khi giữ Space). Bằng chứng giữ tại `local/runs/qa1217-peer-bombs-v13/`.
 
-`qa1216-shop-runtime2`: CATALOG static PASS với 21 map và 8.165 dòng stock.
-`qa1216-shop-monster` dùng đúng gói Monster 373 map cũng PASS CATALOG với
-8.165 dòng; vì vậy việc thiếu map không còn là blocker cho nhóm Shop.
-GE-BUG-010…016 đều BLOCKED ở runtime vì cần thao tác Wine/2 client hoặc fixture
-map/namespace; BLOCKED không được tính là PASS hành vi. Bản sửa mới chưa có
-PASS runtime Shop.
+<details><summary>Nguyên tắc đếm</summary>
+
+Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ và fixture. PASS lịch sử không được kế thừa khi đổi build; FAIL/BLOCKED/FLAKY vẫn giữ nguyên.
+
+</details>
 
 <!-- end counts -->
 
