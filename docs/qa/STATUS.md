@@ -71,10 +71,10 @@ Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ v
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
 |---|---|---|
-| PvP | Forest07, 2v2 ngắt chủ, đổi đội xóa Ready, cứu đồng đội. | Hòa, map khác. |
+| PvP | Forest07, 2v2 ngắt chủ, đổi đội xóa Ready, cứu đồng đội; P0 four-seat and captain regressions. | Hòa, map khác; six-seat contact rule. |
 | Săn thủ lĩnh | Forest07, ngắt chủ chốt trận, đổi đội và cứu A trước khi hạ C rồi B. | Cờ, hồi sinh, luật khi mất thủ lĩnh ở ba đội. |
-| Multiplayer, lifecycle | Cả hai chế độ: ngắt B, vào lại cùng phòng. | Ready sớm, Internet, tray, DPI, EN/KO. |
-| Monster, AI | Roster Pen/Seal/Turtle/Snow, hit Pen/Turtle/Snow, Golem thắng; AI Battle 6/6 gồm hai trận lặp. | Hit Seal, Boss → Golem, lệch vị trí quái, đợt sau, AI đồng bộ sâu hơn. |
+| Multiplayer, lifecycle | Ngắt chủ/khách, đổi chủ, kết quả và trở lại phòng trên VI candidate. | Ready sớm, Internet, tray/DPI, EN/KO hành vi đầy đủ. |
+| Monster, AI | Roster và hit mẫu; Golem/Boss outcomes; BOMB-COLLIDE, GOLEM-LANE host/guest và GOLEM-MISS PASS; AI Battle 6/6. | BOMB-HOLD FAIL theo oracle tự lặp; hit Seal, lệch vị trí, đợt sau và full mode coverage. |
 | Shop và trang bị | Dữ liệu 8.165 dòng, 373 map; static catalog và wire regression đạt. | Ảnh và hành vi; GE-BUG-010…016 runtime còn BLOCKED. |
 
 **Cùng S1, player403** `700793f0bc10`, mon883, không cộng vào bảng:
