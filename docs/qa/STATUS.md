@@ -57,6 +57,10 @@ runner và thêm unit regression (32/32 PASS), `qa1218-captain-six-contact-r2` �
 hai captain còn lại bị loại đúng, sáu client nhận kết quả và settlement một lần.
 Evidence tại `local/runs/qa1218-captain-six-contact-r2/CAPTAIN-SIX-CONTACT/1/`.
 
+Đối chứng luật thường `qa1218-pvp-six-r1` đạt **PVP-SIX PASS**: ba đội, sáu
+client, loại đủ mục tiêu, sáu bảng kết quả và thanh toán khớp. Evidence tại
+`local/runs/qa1218-pvp-six-r1/PVP-SIX/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
