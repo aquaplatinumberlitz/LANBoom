@@ -135,6 +135,13 @@ panel PERFECT, payout và DB/lobby khớp. Đây là bằng chứng riêng cho c
 `GOLEM-WIN BLOCKED` trên client archive `533eb886…` vẫn được giữ nguyên và không
 được thay thế chéo hash. `PVE-BOSS/PVE-MOBS` vẫn cần semantic runtime riêng.
 
+Lượt Shop `qa1218-pet-swap-100-current-r1` dùng cùng candidate 100 ms và fixture
+Pet đã sở hữu: đổi Bunny → Dragoni → Bé Bông, mua thức ăn, dùng lên Pet, kiểm
+tooltip/ảnh, loại Pet, affection, kho, số dư và DB sau khi mở lại hồ sơ đều **PASS**.
+Evidence nằm tại `local/runs/qa1218-pet-swap-100-current-r1/PET-SWAP/1/`.
+Đây là kiểm hành vi Pet đã sở hữu và không thay thế các ca mua SKU Pet mới,
+Sprite/category Shop hoặc giao dịch quà tặng còn mở.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
