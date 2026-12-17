@@ -104,6 +104,12 @@ và DB khớp. `qa1218-rental-current-r1` cũng đạt `RC3-7 PASS` với món t
 53 giờ và món vĩnh viễn. `BAG-EXPAND` vẫn là ca manual chưa tự động hóa; chưa
 được coi là PASS từ các ca giao dịch khác.
 
+Với fixture Unlock All đúng chế độ, `qa1218-unlock-profile-current-r1` đạt
+`PROFILE-218 PASS` và `PROFILE-DECOR-SWITCH PASS`; `qa1218-empty-bag-current-r1`
+đạt `BAG-EMPTY PASS`, xác nhận túi người chơi mới không bị server bơm đồ và
+vẫn giữ cấp cấu hình. Đây là runtime evidence cho candidate hiện tại; mở rộng
+thêm ca xóa/đổi nhân vật vẫn theo dõi riêng.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
