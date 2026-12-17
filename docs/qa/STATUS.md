@@ -44,6 +44,11 @@ và trạng thái phòng trở về đúng. Evidence tại
 đúng thứ tự, đội còn lại chỉ thắng sau khi đủ điều kiện, cả bốn client nhận kết quả
 và settlement/DB một lần. Evidence tại `local/runs/qa1218-pvp-colors-r1/PVP-COLORS/1/`.
 
+Biến thể Săn thủ lĩnh `qa1218-captain-colors-r1` cũng đạt **CAPTAIN-COLORS PASS**:
+điều kiện thắng chỉ đóng sau khi các thủ lĩnh đối phương bị hạ, bốn client và DB
+nhận cùng kết quả một lần. Evidence tại
+`local/runs/qa1218-captain-colors-r1/CAPTAIN-COLORS/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
