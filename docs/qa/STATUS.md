@@ -23,6 +23,11 @@ khóa này rồi chạy lại vùng text.
 trạng thái, sau đó bán đúng một lần, nhận +20.000 Vàng, kho/DB và đăng nhập
 lại khớp. Evidence: `local/runs/qa1218-shop-sell-r1/SHOP-SELL/1/`.
 
+`RC3-7` thuê/vĩnh viễn cũng **PASS** trên cùng candidate: món 1602075 còn
+53 giờ hiển thị đúng bộ đếm, món 1602076 vĩnh viễn không hiện đếm ngược; ảnh,
+DB và phiên đăng nhập thử khớp. Evidence:
+`local/runs/qa1218-rental-r1/RC3-7/1/`.
+
 **Quyền điều hành:** theo chỉ đạo chủ dự án ngày 17/12/2026, Codex là trưởng dự án
 và được toàn quyền quyết định, triển khai, sửa lỗi, tạo PR và merge trong repo. Chỉ
 chủ dự án có thể thay đổi hoặc thu hồi chỉ đạo này. Quyền này không bao gồm tự phát
