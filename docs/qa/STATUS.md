@@ -73,6 +73,10 @@ Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ v
 
 </details>
 
+
+
+**Bổ sung cùng candidate, không cộng trùng vào aggregate:** `GE-BUG-015`, `LEVEL-EXPIRED` và `GEAR-PEER` PASS trong các run r3/r5 nêu trên. Raw run trước vẫn được giữ.
+
 <!-- end counts -->
 
 | Nhóm | Trên gói đang kiểm | Còn thiếu |
