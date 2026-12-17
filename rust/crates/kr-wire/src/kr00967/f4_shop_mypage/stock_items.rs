@@ -204,11 +204,16 @@ fn infer_sysitem_fields(
             };
             // 0xB34030 resolves the character through Attr/BomberAttr before
             // formatting Axx. For missing sets use a real asset in the same slot.
+            // `char_hint` is a stock grouping hint, not a CharTE avatar ID.
+            // Most hints (4/5/20/21/23/26...) have no matching Axx icon in
+            // the KR client; passing them through makes CA.exe request a
+            // missing `Icon/A03_*`-style asset and display the gift-box
+            // placeholder.  The native generic projection used by the old
+            // client selects one of the three verified generic avatar sets.
+            // Explicit set rows above retain their measured character IDs.
             let character = match char_hint {
-                4 | 5 | 6 | 8 | 9 | 10 => u32::from(char_hint),
-                20 | 21 | 23 | 27 | 28 => 100 + u32::from(char_hint),
-                26 => 126,
-                _ => 6,
+                2 | 6 | 8 => u32::from(char_hint),
+                _ => [2, 6, 8][item_id as usize % 3],
             };
             let character = if slot == 5 { 6 } else { character };
             let seq = if slot == 5 {
@@ -385,7 +390,7 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
         infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
         (0, 8, 2)
     );
-    for (hint, expected) in [(4u16, 4u32), (27, 127), (28, 128)] {
+    for (hint, expected) in [(4u16, 2u32), (27, 8), (28, 2)] {
         assert_eq!(
             infer_sysitem_fields(
                 19,
@@ -398,5 +403,25 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
             .0,
             expected
         );
+    }
+}
+
+#[test]
+fn real_generic_avatar_rows_use_verified_charte_sets() {
+    let root =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../server/shop-ssi1");
+    for idx in 0..4 {
+        let bytes = std::fs::read(root.join(format!("fxstock{idx}.ini"))).unwrap();
+        let stream = super::parse_ssi1_stream(&bytes).unwrap();
+        for (rec, _tab) in parse_fxstock_sysitems_with_tabs(&stream.stream_bytes).unwrap() {
+            if rec.item_type == 19 && avatar_set_fields(rec.item_id).is_none() {
+                assert!(
+                    matches!(rec.field_56, 2 | 6 | 8),
+                    "unsupported generic avatar {} -> {}",
+                    rec.item_id,
+                    rec.field_56
+                );
+            }
+        }
     }
 }

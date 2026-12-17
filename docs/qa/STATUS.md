@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 17/12/2026
 
+### Shop sprite regression · 18/12/2026
+
+Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
+`S→C 51` là nhóm hàng, không phải ID avatar `CharTE`; các giá trị 4/5/20/21/23
+không có asset `Icon/Axx_*` tương ứng. Bản sửa chỉ chiếu hàng generic về ba
+set avatar đã có asset KR (`A02`, `A06`, `A08`), còn các SKU đã đo riêng vẫn
+giữ ánh xạ cũ. Regression Rust `kr-wire` đạt **18/18**, kiểm toàn bộ 4
+`fxstock*.ini` không còn generic row trỏ tới set không có asset.
+
+Runtime trên candidate server manifest
+`692944b20352721d9be910808bed45f2a12831dc16c066a1370672f3ce63e3b4`
+(archive `25fe27f3939c525767a82e5062abe8fc276e2b062be7262edccd80dd3723a20f`)
+với client P535: `hat_icon_1..7` đều **PASS**; `boom_icon_1..2` **PASS**.
+`RC3-16-17` vẫn **FAIL** ở riêng vùng `description`: client hiện render literal
+`Pet_AbilityDesc_Pet010` thay vì chuỗi VI đã duyệt `Chưa có mô tả kỹ năng.`.
+Đây là lỗi l10n/client-pack độc lập với ánh xạ sprite; giữ FAIL riêng, không
+dùng nó để quy lỗi nón. Chưa chấm toàn bộ Shop; cần đóng gói lại bộ l10n có
+khóa này rồi chạy lại vùng text.
+
 **Quyền điều hành:** theo chỉ đạo chủ dự án ngày 17/12/2026, Codex là trưởng dự án
 và được toàn quyền quyết định, triển khai, sửa lỗi, tạo PR và merge trong repo. Chỉ
 chủ dự án có thể thay đổi hoặc thu hồi chỉ đạo này. Quyền này không bao gồm tự phát
