@@ -635,3 +635,10 @@ candidate; transfer-drop, Captain-Forest14 và EN/KO vẫn mở.
 sau khi hạ captain và rớt kết nối host, rematch không kết thúc sai khi đồng đội
 còn sống; khách hoàn tất vòng, rejoin và settlement/UI/action window/DB khớp.
 Đây là hồi quy P0 transfer + disconnect; Captain host-drop riêng và EN/KO vẫn mở.
+
+### Captain four-seat drop candidate 100 ms — 17/12
+
+`qa1217-captain-four-drop-100` đạt `CATALOG PASS`, `CAPTAIN-FOUR-DROP PASS`:
+captain disconnect kết thúc round đúng luật, ba ghế còn lại nhận kết quả/settlement
+một lần và rejoin cùng phòng; UI/action window/DB khớp. P0 captain disconnect
+coverage đã có transfer-drop và four-drop; EN/KO vẫn mở.
