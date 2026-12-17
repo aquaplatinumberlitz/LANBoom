@@ -127,6 +127,11 @@ Forest24, hoàn tất action window, kết quả và DB reward khớp. Lượt r
 `BLOCKED` vì dùng nhầm fixture PvP thiếu vùng `ai_opponents`; không tính là lỗi
 runtime.
 
+Trên cùng candidate, `qa1218-ai-repeat-current-r1` đạt `AI-REPEAT PASS` cho
+hai ván AI liên tiếp; `qa1218-bot-replace-current-r1` đạt `BOT-REPLACE PASS`
+qua kick/provision lại bot, retry cùng host và settlement cuối. Đây là bằng
+chứng AI/bot runtime mới, không suy rộng sang các map AI Desert/Patrit/Tomb.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
