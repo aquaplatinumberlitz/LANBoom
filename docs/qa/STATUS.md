@@ -28,6 +28,10 @@ lại khớp. Evidence: `local/runs/qa1218-shop-sell-r1/SHOP-SELL/1/`.
 DB và phiên đăng nhập thử khớp. Evidence:
 `local/runs/qa1218-rental-r1/RC3-7/1/`.
 
+`BAG-DECOR-SET` **PASS**: bốn SlotDeco (Nền, Cờ, Sàn và Hiệu ứng) cùng tồn
+tại, tháo độc lập, tiêu đề/trạng thái DB và số dư không đổi. Evidence:
+`local/runs/qa1218-decor-set-r2/BAG-DECOR-SET/1/`.
+
 **Quyền điều hành:** theo chỉ đạo chủ dự án ngày 17/12/2026, Codex là trưởng dự án
 và được toàn quyền quyết định, triển khai, sửa lỗi, tạo PR và merge trong repo. Chỉ
 chủ dự án có thể thay đổi hoặc thu hồi chỉ đạo này. Quyền này không bao gồm tự phát
