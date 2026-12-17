@@ -154,6 +154,11 @@ giữ **READY-EARLY BLOCKED** (`local/runs/qa1218-ready-early-100-current-r1/`).
 Đây là thiếu bằng chứng timing, không phải kết luận server sai luật và không lặp
 thêm khi chưa có fixture điều khiển thời điểm tốt hơn.
 
+Lượt `qa1218-rent-100-current-r1` đạt `RC3-7 PASS`: tooltip món thuê và món vĩnh
+viễn phân biệt đúng, thời hạn fixture 53 giờ được kiểm, account/DB không phát sinh
+delta ngoài kiểm tra. Evidence ở `local/runs/qa1218-rent-100-current-r1/RC3-7/1/`;
+ca hết hạn thực tế (`GEAR-RENT`) vẫn cần một fixture chờ hết hạn và kiểm lại peer.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
