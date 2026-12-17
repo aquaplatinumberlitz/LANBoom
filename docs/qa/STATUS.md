@@ -711,3 +711,15 @@ không diễn giải thành lỗi gameplay nếu chưa vào trận. Coverage run
 hiện có PvP/Monster/Boss/AI/Captain, Pet và SlotDeco; Shop sprite theo danh mục,
 thuê/hết hạn, ID/Cờ/Nền/Sàn phía peer và Windows 10 VM vẫn chưa đủ bằng chứng
 Open Beta.
+
+Lượt `qa1217-level-expired-100-r2` đã thử lại `LEVEL-EXPIRED` trên đúng archive
+candidate và fixture kiểm soát: `CATALOG PASS`, nhưng client S1 thoát trước Ready
+(`FAIL`, không có phiên gameplay). Đây là lỗi hoặc không tương thích fixture khởi
+động, không phải bằng chứng luật hết hạn sai; giữ raw FAIL và chưa đóng
+`GE-BUG-015`.
+
+T1 bổ sung test `localized_stock_preserves_kr_cosmetic_layers_across_aliases`
+trên candidate hiện tại đạt **PASS**. Test xác nhận các ánh xạ tĩnh Pet Dragoni,
+Bomb295/310, áo, cánh, MotionBlur và LevelIcon category 29; đây là bằng chứng
+catalog/projection, không thay thế kiểm hai client cho hiệu ứng hết hạn hoặc
+nhìn từ peer.
