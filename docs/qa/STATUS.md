@@ -488,3 +488,11 @@ sai. Đây là coverage nhánh hòa candidate; các map PvP khác và timeout d�
 `qa1217-pvp-rewards-100` đạt `CATALOG PASS`, `PVP-REWARDS PASS`: hai trận liên tiếp
 trên cùng phiên được hoàn tất, mỗi trận ghi đúng receipt/settlement và số dư/DB
 khớp sau vòng thứ hai. Không thay thế các ca đổi map hoặc multiplayer đa ngôn ngữ.
+
+### Boss timeout candidate 100 ms — 17/12
+
+Lượt `qa1217-boss-timeout-100` đầu tiên giữ `FAIL` do client B không khởi động
+(`B-startup-failed.log`), chưa vào gameplay. Lượt kiểm soát mới
+`qa1217-boss-timeout-100-r2` đạt `CATALOG PASS`, `BOSS-TIMEOUT PASS`: hai HUD hết
+giờ, bảng thua và settlement/DB khớp, không thưởng trùng. Raw FAIL harness vẫn
+giữ nguyên và không cộng vào lỗi gameplay.
