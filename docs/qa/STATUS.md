@@ -1,5 +1,28 @@
 # LANBoom · QA trước Open Beta · 17/12/2026
 
+### Captain six-seat idle regression · 18/12/2026
+
+Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
+`qa1217-captain-fixed-package.tar.gz` (server SHA-256
+`656bd91f23004f328debdee831dbc8d7268c3e3162fdb00eccd4a6ec6bf2ced0`), client
+VI SHA-256 `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`,
+fixture sáu ghế `four782` và runner tại commit `214d7512`.
+`CATALOG PASS`, `CAPTAIN-SIX-IDLE PASS`: chỉ hai đội trưởng bị loại, bốn người
+không tham chiến vẫn giữ trạng thái hợp lệ, đội xanh thắng trên cả sáu màn hình;
+result/settlement và mỗi khoản thanh toán được kiểm đúng một lần. Evidence nằm tại
+`local/runs/qa1218-captain-six-idle-r1/CAPTAIN-SIX-IDLE/1/`. Đây là PASS runtime
+candidate VI mới, không cộng chéo baseline RC2/RC3/RC4 và không thay thế raw FAIL/
+BLOCKED lịch sử.
+
+### L10n Pet tooltip candidate · 18/12/2026
+
+Đã xác định `RC3-16-17` FAIL literal là do gói `pha-d-l10n-pack-v9` cũ được dựng
+trước khi thêm `Pet_AbilityDesc_Pet010` vào `tools/l10n_v5_overrides.json`. Bản
+`pha-d-l10n-pack-v13` hiện đã có khóa này trong cả VI (`Chưa có mô tả kỹ năng.`)
+và EN (`Skill info unavailable.`); linter đạt 4.630 extra keys. Việc này mới là
+bằng chứng tĩnh của pack, chưa nâng ca runtime cho đến khi đóng gói candidate client
+đúng bundle và chạy lại `RC3-16-17`.
+
 ### Shop equipment follow-up · 18/12/2026
 
 Trên candidate server archive `qa1217-captain-fixed-package.tar.gz` (manifest
