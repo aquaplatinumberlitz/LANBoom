@@ -364,3 +364,14 @@ chấm lại cùng bằng chứng bằng `run:case` cho `qa1217-pvp-four-100-en-
 đạt `PVP-FOUR PASS`: bốn client vào trận, đặt bom, kết quả thắng/thua và
 phần thưởng khớp. Đây là PASS của đúng build 100 ms và bộ refs cùng package;
 ca KO vẫn `BLOCKED` vì chưa có golden nhãn KO được duyệt.
+
+### Shop smoke trên candidate 100 ms EN — 17/12
+
+Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
+được Shop thật (`SHOP-OPEN/1/007-A-shop.png`) và hiển thị số dư, khu chọn nhân
+vật, lưới sản phẩm. Bộ chấm cũ dựa trên ảnh VI/độ phân giải khác nên
+`SHOP-OPEN` và `BAG-OPEN` dừng ở anchor `characters/profile`; đây là giới hạn
+fixture cần thay refs theo package, không kết luận client hỏng. `BOOM-EQUIP`
+được `BLOCKED` đúng vì lô không chạy dependency mua `RC3-18`. Ca Shop 200 ms
+đã PASS trước đó vẫn giữ riêng; chưa nâng coverage Shop 100 ms cho đến khi có
+refs EN/KO cùng package và chuỗi mua–đeo hoàn chỉnh.
