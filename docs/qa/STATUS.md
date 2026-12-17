@@ -117,6 +117,10 @@ khách nhận kết quả một lần và host vào lại cùng phòng không nh
 sai. Lượt đầu Captain bị lỗi do đường dẫn fixture sai được giữ riêng, không
 tính vào kết quả runtime.
 
+`qa1218-pvp-rewards-current-r2` đạt `PVP-REWARDS PASS`: hai ván liên tiếp,
+settlement và phần thưởng của từng người khớp từng match receipt, không nhân
+đôi sau rematch.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
