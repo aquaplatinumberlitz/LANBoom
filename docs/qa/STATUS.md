@@ -34,6 +34,15 @@ server/client candidate: bốn client vào trận, UI/action anchors, kết qu�
 đều khớp; evidence tại `local/runs/qa1218-pvp-four-current-r1/PVP-FOUR/1/`.
 Đây là PASS runtime mới cho 2v2, không suy rộng cho sáu người hoặc các mode PvE.
 
+### GOLEM-SYNC runtime regression · 18/12/2026
+
+Lượt `qa1218-golem-sync-current-r2` trên cùng server/client candidate tái hiện
+**GOLEM-SYNC FAIL** sau khi hai client vào MonGolem01. Relay nhận 3.590 gói,
+không reject; tuy nhiên bằng chứng `local/runs/qa1218-golem-sync-current-r2/GOLEM-SYNC/1/golem.json`
+ghi `apart` 16.115–23.529 pixel và `wrong_time` tới 0,5591. Đây là tái hiện
+blocker đồng bộ client 200 ms đã biết, chưa phải bằng chứng lỗi relay mới; giữ
+FAIL và không nâng bằng PASS lịch sử `qa1217-v13-golem`.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
