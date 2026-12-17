@@ -579,3 +579,10 @@ timeout và EN/KO vẫn cần kiểm.
 Săn thủ lĩnh chọn đúng Forest14, xử lý loại đội và settlement khớp UI/action
 window/DB. Đây là bằng chứng map-specific độc lập với PvP thường; Captain timeout,
 Forest02 và EN/KO vẫn mở.
+
+### PvP Forest02 candidate 100 ms — 17/12
+
+`qa1217-pvp-forest02-100` đạt `CATALOG PASS`, `PVP-FOREST02 PASS`: bốn client
+chọn đúng Forest02, hoàn tất trận và settlement; map preview, action window và
+DB khớp. Đây là coverage map-specific ngoài Forest07/12/14; Captain Forest02,
+timeout và EN/KO vẫn mở.
