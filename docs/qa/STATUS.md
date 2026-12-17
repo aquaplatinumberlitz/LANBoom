@@ -517,3 +517,10 @@ ngoài trận bổ sung cho `PVP-FOUR-DROP`; reconnect Internet thật vẫn ch�
 phòng trước trận và khách vào lại không giữ Ready cũ hoặc trạng thái phòng lỗi;
 UI/action window/DB khớp. Đây là coverage lobby lifecycle bổ sung cho host-drop,
 không thay thế kiểm reconnect Internet thật.
+
+### PvP quit/forfeit candidate 100 ms — 17/12
+
+`qa1217-pvp-quit-100` đạt `CATALOG PASS`, `PVP-QUIT PASS`: người chơi thoát giữa
+trận, forfeit/return-room và phần thưởng được ghi đúng một lần; người còn lại
+không nhận kết quả kép. Đây là coverage khác với rớt kết nối host; reconnect
+Internet thật và các tổ hợp đội khác vẫn mở.
