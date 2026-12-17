@@ -476,3 +476,9 @@ Boss-stage quit và reconnect vẫn còn mở.
 Mỗi ca kiểm rời trận sau khi vào chuỗi Boss, phần còn lại giữ đúng lifecycle,
 UI/action window và DB không tạo thắng hoặc thưởng trùng. Các biến thể Boss
 thua sau rời, timeout và reconnect vẫn chưa đóng.
+
+### PvP draw candidate 100 ms — 17/12
+
+`qa1217-pvp-draw-100` đạt `CATALOG PASS`, `PVP-DRAW PASS`: hai đội cùng bị loại,
+client hiển thị hòa, mỗi người nhận settlement đúng một lần và không có nhãn thắng
+sai. Đây là coverage nhánh hòa candidate; các map PvP khác và timeout dài vẫn mở.
