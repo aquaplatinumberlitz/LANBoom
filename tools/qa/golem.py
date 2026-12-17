@@ -418,6 +418,19 @@ def check_exit_bars(source, survivor):
             raise AssertionError(f"{seat}: wrong {label} HP: {blue}/{orange}/{gray}")
 
 
+def require_stage_outfits(players, equipped):
+    """The ghost detector needs the grey rim on A and an unobscured red B."""
+    if len(players) != 2 or len(set(players)) != 2:
+        raise FileNotFoundError("need two distinct monster456 players")
+    host, guest = players
+    clothes = {(pid, slot, sku) for pid, slot, sku in equipped
+               if pid in (host, guest) and slot.startswith("kr-slot-t19-")}
+    expected = {(host, f"kr-slot-t19-{slot}", f"kr-item-{sku}")
+                for slot, sku in ((125, 1601031), (130, 1601029), (131, 1601030))}
+    if clothes != expected:
+        raise FileNotFoundError("stage actor colors require monster456 outfits on A and default B")
+
+
 def check_stage_actors(source, survivor):
     """VI monster456: the only survivor spawns at bottom left in either direction."""
     from PIL import Image
@@ -464,6 +477,18 @@ def check_boss_active(events, stream, shot):
         raise AssertionError("unexpected result before clearing boss")
 
 
+def align_boss_strike(position, hold, x):
+    """Correct drift on the confirmation frame too, within the same six nudges."""
+    for attempt in range(7):
+        u, v = position()
+        if abs(u - x) < 10:
+            u, v = position()
+        if abs(u - x) < 10 or attempt == 6:
+            return u, v
+        hold("Right" if u < x else "Left", max(.022, abs(x - u) / 190 - .032))
+        time.sleep(.22)
+
+
 def boss_exit(batch, host, guest, host_leaves, *, transition=False, play_on=False):
     import numpy as np
 
@@ -502,13 +527,7 @@ def boss_exit(batch, host, guest, host_leaves, *, transition=False, play_on=Fals
     last.snap("boss-before")
     strikes = 9 if transition else 2
     for n in range(strikes):
-        for _ in range(6):
-            u, v = position()
-            if abs(u - x) < 10:
-                break
-            last.hold("Right" if u < x else "Left", max(.022, abs(x - u) / 190 - .032))
-            time.sleep(.22)
-        u, v = position()
+        u, v = align_boss_strike(position, last.hold, x)
         coords.append((u, v))
         save(batch.dest / "aim.json", coords)
         if abs(u - x) >= 10 or abs(v - y) >= 16:

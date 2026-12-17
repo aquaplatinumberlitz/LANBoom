@@ -1236,13 +1236,19 @@ class Batch:
                         time.sleep(.12)
                     who.snap(f"approach{index}", frame)
                 depth = .565 if index else .62
-                # Reset against the upper wall before every approach. Mixing
-                # retreat directions could put the next bomb in the top row.
-                who.hold("Down", .32)
+                # The second blast opens the upper patrol route. Retreat
+                # below it from then on; approach row 2 from the lower wall.
+                if index >= 2:
+                    who.hold("Up", .16)
+                else:
+                    who.hold("Down", .32)
                 who.hold("Right", depth)
                 who.hold("space", .09)
                 who.hold("Left", depth + .12)
-                who.hold("Up", .43)
+                if index:
+                    who.hold("Down", .25)
+                else:
+                    who.hold("Up", .43)
                 return
             # Open x6 on both sides, then alternate the centre bomb.
             # Retreat against the ice on the outer row: the stop is x5
@@ -2469,6 +2475,12 @@ class Batch:
             if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout", "boss-defeat", *EXIT_BOSS}
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
+            if case.recipe in STAGE_EXIT:
+                from .golem import require_stage_outfits
+
+                require_stage_outfits(self.cfg["players"], self.sql(
+                    "SELECT player_id,slot,sku_id FROM player_equipped"
+                ))
             a = self.client("A")
             four = case.recipe in FOUR_SEATS
             six = case.recipe in SIX_SEATS

@@ -388,6 +388,10 @@ Không thay được bài thắng/thua trọn trận. Không ghép số liệu t
   rõ hay đồng hồ đứng → BLOCKED. Replay `qa.golem.check_stage_actors`
   với thư mục ảnh sao chép và tên máy còn lại. Đối chứng lỗi: solo698 (B),
   ghost700 (A). Không dùng ngưỡng này cho nhân vật / trang bị khác.
+  Với cả bốn ca EXIT/LOSS qua Boss, giữ DB của `monster456.json` khi đổi
+  gói player: A mặc 1601031/1601029/1601030 ở ô 125/130/131, B mặc định.
+  Runner kiểm các ô này trên DB tạm trước khi vào trận. Cùng nhân vật
+  nhưng bỏ bộ đồ sẽ mất viền mũ xám; không hạ ngưỡng để bù sai fixture.
   Khi đánh boss, nếu đã nhận 175 trước đòn cuối, dừng di chuyển.
   Có ảnh đồng hồ 00:00 → BLOCKED vì hết giờ. Có kết quả sớm với
   đồng hồ khác 0 → FAIL, đọc lại màn hình và sự kiện cùng cửa sổ.
