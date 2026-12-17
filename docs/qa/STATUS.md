@@ -607,3 +607,10 @@ tiên trên candidate; Forest12/14 và EN/KO vẫn mở.
 Săn thủ lĩnh Forest12 hết giờ, hai phía cùng nhận kết quả hòa/settlement đúng
 một lần; UI/action window/DB khớp. Timeout Captain hiện đã có Forest07 và 12;
 Forest14 và EN/KO vẫn mở.
+
+### Captain Forest12 outcome candidate 100 ms — 17/12
+
+`qa1217-captain-forest12-100` đạt `CATALOG PASS`, `CAPTAIN-FOREST12 PASS`: thành
+viên thường bị loại không kết thúc round, nhưng mất captain mới kết thúc; cả bốn
+client/settlement UI/action window/DB khớp. Captain mode hiện có kết quả thật ở
+Forest02, Forest07, Forest12 và Forest14; EN/KO và Captain-SIX vẫn mở.
