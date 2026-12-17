@@ -73,6 +73,12 @@ hai stream, không có kết quả sớm; Snow xác nhận một mục tiêu đ�
 Turtle xác nhận hai removal. Đây là bằng chứng packet/hành vi hit với người
 chơi còn sống, chưa đóng AI đầy đủ, sprite, wave sau hoặc điều kiện thắng/thua.
 
+Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
+`PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
+đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
+đóng hành vi thua do tự nổ cho năm map trên candidate; không mở rộng kết luận
+sang AI hoặc thắng boss, và không thay thế blocker `BOSS-GOLEM`/`GOLEM-SYNC`.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
