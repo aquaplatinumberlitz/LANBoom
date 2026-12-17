@@ -35,6 +35,11 @@ CATALOG PASS; đây là bằng chứng runtime mới, không cộng trùng aggre
 nằm tại `local/runs/qa1218-shop-full-r1/SHOP-FULL/1/` và
 `local/runs/qa1218-pet-swap-r1/PET-SWAP/1/`.
 
+Quay lại P0 multiplayer, `qa1218-pvp-draw-r1` đạt **PVP-DRAW PASS** trên cùng
+candidate: hai phía hết giờ cùng hiển thị hòa, settlement được ghi đúng một lần
+và trạng thái phòng trở về đúng. Evidence tại
+`local/runs/qa1218-pvp-draw-r1/PVP-DRAW/1/`; không cộng trùng các lượt hòa lịch sử.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
