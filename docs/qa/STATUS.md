@@ -468,3 +468,11 @@ chưa đóng các biến thể guest quit, Boss-stage quit hoặc reconnect Inte
 rời trận đúng lifecycle, chủ còn lại tiếp tục và kết quả/DB không ghi thắng PvP
 hay thưởng trùng. Cặp host/guest quit của MonGolem01 hiện đều PASS trên candidate;
 Boss-stage quit và reconnect vẫn còn mở.
+
+### Boss-stage quit candidate 100 ms — 17/12
+
+`qa1217-boss-host-quit-100` và `qa1217-boss-guest-quit-100` đều đạt
+`CATALOG PASS` và ca tương ứng `BOSS-HOST-QUIT PASS` / `BOSS-GUEST-QUIT PASS`.
+Mỗi ca kiểm rời trận sau khi vào chuỗi Boss, phần còn lại giữ đúng lifecycle,
+UI/action window và DB không tạo thắng hoặc thưởng trùng. Các biến thể Boss
+thua sau rời, timeout và reconnect vẫn chưa đóng.
