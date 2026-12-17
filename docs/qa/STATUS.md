@@ -697,13 +697,13 @@ window/DB khớp) và `qa1217-decor-switch-100` `PROFILE-DECOR-SWITCH PASS`
 peer, nên `GE-BUG-014` và `GE-BUG-016` vẫn còn phần runtime tương ứng mở.
 
 **Bảng candidate 100 ms (không cộng chéo vào baseline RC2/RC3/RC4):** trên server
-archive `3ae2e3de…`, đã quan sát 60 ID ca khác nhau; giữ nguyên bằng chứng theo
-ngôn ngữ/fixture có 47 PASS, 5 FAIL và 8 BLOCKED. Phân theo mức:
+archive `3ae2e3de…`, đã quan sát 61 ID ca khác nhau; giữ nguyên bằng chứng theo
+ngôn ngữ/fixture có 48 PASS, 5 FAIL và 8 BLOCKED. Phân theo mức:
 
 | Mức | ID đã chạy | PASS | FAIL | BLOCKED |
 |---|---:|---:|---:|---:|
 | P0 | 37 | 31 | 2 | 4 |
-| P1 | 16 | 11 | 1 | 4 |
+| P1 | 17 | 11 | 2 | 4 |
 | P2 | 0 | 0 | 0 | 0 |
 
 Các FAIL/BLOCKED gồm lỗi anchor/ref EN, thiếu fixture và ca chưa đủ golden;
@@ -723,3 +723,8 @@ trên candidate hiện tại đạt **PASS**. Test xác nhận các ánh xạ t�
 Bomb295/310, áo, cánh, MotionBlur và LevelIcon category 29; đây là bằng chứng
 catalog/projection, không thay thế kiểm hai client cho hiệu ứng hết hạn hoặc
 nhìn từ peer.
+
+Lượt `qa1217-l10n-recheck-r2` chạy lại sau khi nguồn host-local xuất hiện đạt
+`CATALOG PASS` và `L10N PASS` (UI limits, không có runtime claim). Vì vậy FAIL
+L10N hạ tầng của `qa1217-shop-static-current2` chỉ là trạng thái lịch sử, không
+còn là blocker hiện tại.
