@@ -391,6 +391,8 @@ Lượt `qa1217-shop-static-current` dùng cache Cargo chung trên `/mnt/m2sata`
 
 Lượt `qa1217-level-plus-100` trên candidate server `3ae2e3de…` đạt `CATALOG PASS` nhưng `GE-BUG-015 BLOCKED`: fixture hiện có medal/LevelChanger nhưng không có trạng thái kiểm soát đúng cấp 16/31 và thời hạn +15 cần cho phép so sánh hai client. Không suy PASS hoặc FAIL từ ca FAIL lịch sử `qa1217-level-plus`; raw lịch sử được giữ nguyên. Static regression 58/58 vẫn PASS. Lượt `qa1217-gear-peer-100` cũng đạt `CATALOG PASS` nhưng `GE-BUG-016 BLOCKED` vì đây là ca hai client cần thao tác trực tiếp với IDDeco/Nền-Cờ-Sàn; runner không tự suy kết quả từ catalog. Bước kế tiếp là nạp đúng fixture private đã dùng ở CP414/GE-BUG-015 hoặc chuyển sang ca runtime Shop độc lập có dữ liệu sở hữu sẵn.
 
+Lượt `qa1217-level-plus-controlled-run` thử tái tạo fixture CP414 bằng bản sao `exact414.db` và điều chỉnh cấp 16/31; bản copy cũ khiến S1 thoát trước ready trên candidate (`FAIL`, không có phiên gameplay). Lượt r2 giữ raw evidence, không nâng thành lỗi gameplay. Cần DB fixture được migrate bằng cùng schema/package trước khi chạy lại.
+
 ### Shop smoke trên candidate 100 ms EN — 17/12
 
 Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
