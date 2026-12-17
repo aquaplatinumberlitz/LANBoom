@@ -1,5 +1,17 @@
 # LANBoom · QA trước Open Beta · 18/12/2026
 
+### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
+
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (64 ca,
+không cộng trùng giữa các lượt): **49 PASS, 3 FAIL, 12 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **34/42 PASS, 3 FAIL, 5 BLOCKED**; P1 **13/20 PASS, 7 BLOCKED**;
+P2 **2/2 PASS**. FAIL hiện tại là `GOLEM-SYNC`, `PVP-SIX` (harness không có
+cửa sổ game) và `CAPTAIN-SIX` (harness/chuỗi sáu ghế); BLOCKED còn gồm
+`BOSS-GOLEM`, `GOLEM-WIN`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
+Shop/gear manual và fixture phụ thuộc Unlock All. Các số này chỉ áp dụng cho
+đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
+hay kế thừa PASS lịch sử khi đổi hash.
+
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
 Lượt `qa1218-shop-l10n-v13-r7` đã chạy lại đầy đủ trên Wine với client VI
