@@ -121,6 +121,12 @@ tính vào kết quả runtime.
 settlement và phần thưởng của từng người khớp từng match receipt, không nhân
 đôi sau rematch.
 
+`qa1218-ai-duo-current-r2` đạt `AI-DUO PASS` sau khi dùng đúng bộ golden AI
+`ai501-refs` và thay đường dẫn client/server candidate: hai người cùng bot vào
+Forest24, hoàn tất action window, kết quả và DB reward khớp. Lượt r1 chỉ
+`BLOCKED` vì dùng nhầm fixture PvP thiếu vùng `ai_opponents`; không tính là lỗi
+runtime.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
