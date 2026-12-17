@@ -164,6 +164,13 @@ Lượt `qa1218-bomb-art-100-current-r1` đạt `GE-BUG-012 PASS`: hai Boom đã
 candidate 100 ms. Evidence ở `local/runs/qa1218-bomb-art-100-current-r1/GE-BUG-012/1/`;
 đây chưa đóng các nhóm áo/nón/CharDeco/SlotDeco hoặc mua SKU mới.
 
+Lượt `qa1218-boss-win-100-current-r1` đạt `BOSS-WIN PASS`: hai client hoàn tất
+10 hit Boss, chuyển sang Golem, hạ đủ 18 mục tiêu, nhận panel thắng và payout,
+DB/lobby khớp trên candidate 100 ms. Evidence ở
+`local/runs/qa1218-boss-win-100-current-r1/BOSS-WIN/1/`. Đây là kiểm trọn chuỗi
+Boss → Golem thắng; `PVE-BOSS` vẫn BLOCKED vì oracle semantic còn yêu cầu AI,
+damage hai chiều và respawn riêng.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
