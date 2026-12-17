@@ -18,6 +18,7 @@ from pathlib import Path
 import release_bundle
 from PIL import Image, ImageChops, ImageGrab, ImageStat
 
+from . import require_space
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
 from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, SIX_SEATS, STAGE_EXIT, STAGE_LOSS, UNEVEN, WAVE_HITS
 from .catalog import digest
@@ -96,8 +97,6 @@ class Batch:
             or Path("/proc/self/uid_map").read_text().split()[-1] != "1"
         ):
             raise FileNotFoundError("use unshare -Urn for Wine")
-        if shutil.disk_usage(run).free < 150 * 1024**3:
-            raise FileNotFoundError("insufficient space under local retention rules")
         try:
             self.start(local, server)
         except BaseException:
@@ -116,8 +115,17 @@ class Batch:
         lock = local / "research/codex/.kr-wine-runtime.lock"
         lock.parent.mkdir(exist_ok=True, parents=True)
         fcntl.flock(self.stack.enter_context(lock.open("a")), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Keep the 150 GiB reserve *after* staging (~6.4 GiB exclusive for six clients).
+        require_space(local, 160)
+        require_space(self.root, 150)
         subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
-        self.stage = self.tmp(self.root)
+        # A run can symlink its evidence to ext4. Keep the client template and
+        # all disposable clones together on the checkout's reflink volume.
+        stage_parent = self.root
+        if self.root.stat().st_dev != local.stat().st_dev:
+            stage_parent = local / "qa-stage"
+            stage_parent.mkdir(mode=0o700, exist_ok=True)
+        self.stage = self.tmp(stage_parent)
         self.state = self.tmp("/tmp")
         self.db = self.state / "accounts.sqlite"
         with (
@@ -163,19 +171,28 @@ class Batch:
                 raise ValueError("invalid manifest path")
             return path
 
-        for item in manifest["common"] + manifest["languages"][self.language]["files"] + manifest["packs"]:
+        for item in (manifest["common"] + manifest["languages"][self.language]["files"]
+                     + manifest["packs"]):
             out = child(self.game, item["path"])
             out.parent.mkdir(exist_ok=True, parents=True)
             with out.open("xb") as f:
-                for part in item["parts"] if "parts" in item else [item["payload"]]:
+                parts = item["parts"] if "parts" in item else [item["payload"]]
+                for i, part in enumerate(parts):
                     with child(self.data, part["path"]).open("rb") as src:
-                        shutil.copyfileobj(src, f, 1024 * 1024)
+                        if i == 0 and hasattr(fcntl, "FICLONE"):
+                            try:
+                                fcntl.ioctl(f, fcntl.FICLONE, src.fileno())
+                            except OSError as exc:
+                                raise FileNotFoundError(f"payload reflink failed: {exc.strerror}") from exc
+                            f.seek(0, os.SEEK_END)
+                        else:
+                            shutil.copyfileobj(src, f, 1024 * 1024)
             if digest(out) != item.get("payload", item)["sha256"]:
                 raise ValueError("invalid client payload")
         save(
             self.root / "build.json",
             {"client": digest(self.game / "CA.exe"), "pack": digest(self.data / "manifest.json"),
-             "language": self.language},
+             "language": self.language, "companion": digest(self.data / "bin/kr-prelogin")},
         )
         pkg = self.stage / "s1/BoomServer"
         self.server = self.spawn(
@@ -306,11 +323,9 @@ class Batch:
         self.spawn([sys.executable, "-c", BEAT, beat, str(os.getpid())])
         game = self.stage / key
         if not reopen:
-            # `start()` materializes the selected language under self.game.
-            # Copying the old VI path here silently made EN/KO runs execute
-            # the Vietnamese map catalog, even though build.json and S1 were
-            # configured for the requested locale.
-            subprocess.run(["cp", "-a", "--reflink=auto", self.game, game], check=True)
+            copy = subprocess.run(["cp", "-a", "--reflink=always", self.game, game])
+            if copy.returncode:
+                raise FileNotFoundError("game copy failed; check free space and reflink support")
         if any(p.is_symlink() for p in game.rglob("*")):
             raise ValueError("unexpected game symlink")
         prefix = self.stage / ("prefix-" + key)
