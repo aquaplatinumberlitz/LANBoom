@@ -61,6 +61,8 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 
 **P0 follow-up, chưa cộng vào bảng:** `qa1217-peer-bombs-v13` trên server `3ae2e3de…` và client `95d41156…`: CATALOG PASS, BOMB-COLLIDE PASS, GOLEM-LANE-HOST PASS, GOLEM-LANE-GUEST PASS, GOLEM-MISS PASS, BOMB-HOLD FAIL (tiêu chí cũ yêu cầu tự lặp khi giữ Space). Bằng chứng giữ tại `local/runs/qa1217-peer-bombs-v13/`.
 
+Lượt `qa1217-captain-contact-v13-r2` trên cùng cặp candidate FAIL tại `round start`: packet `196` đã tới đủ sáu luồng nhưng screenshot HUD A là màn đen trước bước chơi. Đây là lỗi khởi động/điều khiển Wine chưa chứng minh lỗi luật Captain; giữ raw FAIL ngoài bảng và chạy lại với golden HUD/fixture được kiểm tra, không nâng thành BLOCKED vô thời hạn.
+
 <details><summary>Nguyên tắc đếm</summary>
 
 Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ và fixture. PASS lịch sử không được kế thừa khi đổi build; FAIL/BLOCKED/FLAKY vẫn giữ nguyên.
