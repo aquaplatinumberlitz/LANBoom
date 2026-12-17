@@ -2,11 +2,13 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (64 ca,
-không cộng trùng giữa các lượt): **49 PASS, 3 FAIL, 12 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **34/42 PASS, 3 FAIL, 5 BLOCKED**; P1 **13/20 PASS, 7 BLOCKED**;
-P2 **2/2 PASS**. FAIL hiện tại là `GOLEM-SYNC`, `PVP-SIX` (harness không có
-cửa sổ game) và `CAPTAIN-SIX` (harness/chuỗi sáu ghế); BLOCKED còn gồm
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (65 ca,
+không cộng trùng giữa các lượt): **51 PASS, 2 FAIL, 12 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **36/42 PASS, 2 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+P2 **2/2 PASS**. FAIL hiện tại là `PVP-SIX` và `CAPTAIN-SIX` (harness/chuỗi
+sáu ghế, không có cửa sổ game ở một lượt); blocker đồng bộ `GOLEM-SYNC` của
+client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate 100 ms đã PASS.
+BLOCKED còn gồm
 `BOSS-GOLEM`, `GOLEM-WIN`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
 Shop/gear manual và fixture phụ thuộc Unlock All. Các số này chỉ áp dụng cho
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
