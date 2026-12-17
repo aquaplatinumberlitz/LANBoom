@@ -24,7 +24,13 @@ server candidate hiện tại `BoomServer-current.tar.gz` (SHA-256
 hai phía, lobby và DB khớp. Lượt `qa1218-pvp-four-100-current-r1` tiếp tục
 `PVP-FOUR PASS` và `PVP-REWARDS PASS`. Đây là bằng chứng candidate 100 ms trên
 server hiện tại, không thay thế FAIL/BLOCKED của client nguồn 200 ms; pipeline
-100 ms đã có trong main từ `f365054a`, mặc định 200 ms vẫn giữ để rollback.
+100 ms đã có trong main từ `f365054a`.
+
+Sau khi lô này PASS, commit `cae80d92` đổi mặc định builder phát hành VI/EN/KO
+sang 100 ms; rollback vẫn tường minh bằng `--golem-interval-ms 200`. Bộ kiểm
+`tools.test_player_package` và `tools.test_rust_service_package` đạt 62/62,
+docs checker đạt. Đây là thay đổi pipeline/candidate, chưa phải phát hành hay
+GitHub Release; các ca nguồn 200 ms FAIL/BLOCKED vẫn được giữ nguyên lịch sử.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
