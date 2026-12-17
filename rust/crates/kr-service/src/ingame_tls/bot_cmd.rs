@@ -23,7 +23,7 @@ pub(crate) const BOT_HOST_ONLY_NOTICE: &str = "[Bot] Chỉ chủ phòng mới đ
 const BOT_SPAWN_FAILED: &str = "[Bot] Không thể gọi Bot lúc này. Vui lòng thử lại.";
 pub(crate) const BOT_ROOM_FULL_NOTICE: &str = "[Bot] Phòng không còn ô mở để gọi thêm Bot AI.";
 pub(crate) const BOT_MATCH_ON_NOTICE: &str =
-    "[Bot] Đã BẬT tự bù Bot AI khi Ghép trận / Đấu hạng / Giải đấu.";
+    "[Bot] Đã BẬT tự bù Bot AI khi Ghép trận / Siêu cấp / Giải đấu.";
 pub(crate) const BOT_MATCH_OFF_NOTICE: &str =
     "[Bot] Đã TẮT bù Bot AI — chỉ ghép trận với người chơi thật.";
 
