@@ -621,3 +621,10 @@ Forest02, Forest07, Forest12 và Forest14; EN/KO và Captain-SIX vẫn mở.
 thường không kết thúc trận 2v2, mất captain mới chốt kết quả; bốn ghế, UI/action
 window và DB settlement khớp. Đây là hồi quy độc lập cho luật Captain; các ca
 transfer/drop và EN/KO vẫn mở.
+
+### Captain transfer candidate 100 ms — 17/12
+
+`qa1217-captain-transfer-100` đạt `CATALOG PASS`, `CAPTAIN-TRANSFER PASS`: sau
+khi hạ captain đối phương, credit chuyển đúng thành viên thắng; rematch reset
+counter/Ready đúng và kết quả/DB không lệch. Đây là P0 transfer hồi quy trên
+candidate; transfer-drop, Captain-Forest14 và EN/KO vẫn mở.
