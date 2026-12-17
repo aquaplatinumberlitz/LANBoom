@@ -29,6 +29,11 @@ trong thời điểm lỗi. Đây là lỗi/giới hạn harness Wine chưa ch�
 giữ trạng thái FAIL lịch sử và không chạy lặp vô hạn; cần sửa cửa sổ khởi động hoặc
 điều kiện client sáu máy trước lượt PVP-SIX tiếp theo.
 
+Lượt kế tiếp `qa1218-pvp-four-current-r1` đã đạt **PVP-FOUR PASS** trên cùng
+server/client candidate: bốn client vào trận, UI/action anchors, kết quả và DB
+đều khớp; evidence tại `local/runs/qa1218-pvp-four-current-r1/PVP-FOUR/1/`.
+Đây là PASS runtime mới cho 2v2, không suy rộng cho sáu người hoặc các mode PvE.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
