@@ -3,15 +3,15 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (65 ca,
-không cộng trùng giữa các lượt): **52 PASS, 0 FAIL, 13 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **37/42 PASS, 0 FAIL, 5 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+không cộng trùng giữa các lượt): **53 PASS, 0 FAIL, 12 BLOCKED, 0 FLAKY**.
+Theo mức: P0 **38/42 PASS, 0 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
 BLOCKED còn gồm
-`CAPTAIN-SIX`, `BOSS-GOLEM`, `GOLEM-WIN`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
+`CAPTAIN-SIX`, `BOSS-GOLEM`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
 Shop/gear manual và fixture phụ thuộc Unlock All. Các số này chỉ áp dụng cho
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
@@ -129,6 +129,12 @@ manual, chưa có chuỗi trận tự động đủ để kết luận AI, sát 
 thắng/thua và chuyển màn. Đây là phần P0 còn mở, không phải PASS suy ra từ
 `BOSS-GAUGE/CLOCK`.
 
+Lượt `qa1218-golem-win-100-current-r1` trên server `a61033c3…` với client
+100 ms archive `95d41156…` đã đạt **GOLEM-WIN PASS**: hai phía hạ đủ 18 Golem,
+panel PERFECT, payout và DB/lobby khớp. Đây là bằng chứng riêng cho cặp hash này;
+`GOLEM-WIN BLOCKED` trên client archive `533eb886…` vẫn được giữ nguyên và không
+được thay thế chéo hash. `PVE-BOSS/PVE-MOBS` vẫn cần semantic runtime riêng.
+
 ### Monster roster runtime · 18/12/2026
 
 Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho cả
@@ -146,9 +152,10 @@ chơi còn sống, chưa đóng AI đầy đủ, sprite, wave sau hoặc điều
 
 Lô `qa1218-boss-outcomes-current-r1` đạt **PASS** cho `BOSS-DEFEAT`: hai phía
 đi qua chuỗi Boss rồi Golem, nhận HELP/loss panel và settlement đúng một lần.
-`GOLEM-WIN` giữ **BLOCKED** vì lượt điều khiển kết thúc khi người chơi bị loại
-ở 5/18 Golem, chưa đủ điều kiện thắng; đây là ca chưa hoàn tất, không kết luận
-lỗi luật hay kế thừa PASS lịch sử.
+Lượt cũ `qa1218-boss-outcomes-current-r1` giữ `GOLEM-WIN BLOCKED` vì lượt điều
+khiển kết thúc khi người chơi bị loại ở 5/18 Golem; trạng thái đó không bị xóa.
+Ca này đã được kiểm lại độc lập trên client 100 ms mới hơn trong
+`qa1218-golem-win-100-current-r1` (xem mục trên), đạt PASS cho đúng cặp hash đó.
 
 ### Shop/item runtime follow-up · 18/12/2026
 
