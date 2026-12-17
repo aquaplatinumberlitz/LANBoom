@@ -586,3 +586,10 @@ Forest02 và EN/KO vẫn mở.
 chọn đúng Forest02, hoàn tất trận và settlement; map preview, action window và
 DB khớp. Đây là coverage map-specific ngoài Forest07/12/14; Captain Forest02,
 timeout và EN/KO vẫn mở.
+
+### Captain Forest02 candidate 100 ms — 17/12
+
+`qa1217-captain-forest02-100` đạt `CATALOG PASS`, `CAPTAIN-FOREST02 PASS`: Săn
+thủ lĩnh chọn đúng Forest02, xử lý đội trưởng/loại đội và settlement khớp
+UI/action window/DB. Coverage map-specific hiện có Forest02 và Forest14; timeout,
+Captain-SIX và EN/KO vẫn mở.
