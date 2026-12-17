@@ -95,7 +95,14 @@ projection peer vẫn chưa được đóng bởi các ca manual/static tương 
 không phải lỗi giao dịch. Sau đó thay đúng đường dẫn client candidate vào
 fixture thiếu điều kiện và chạy `qa1218-shop-denial-current-r1`: `SHOP-FULL
 PASS`, thông báo từ chối và DB không đổi khi thiếu tiền/túi đầy. Ca mua hợp lệ
-vẫn cần fixture sạch có món chưa sở hữu để đóng trên hash hiện tại.
+được chạy lại bằng fixture sạch ở lô tiếp theo như dưới đây.
+
+Đã tạo fixture candidate sạch từ `exact428.db` (chủ tài khoản có đúng 9.900
+Xu và chưa sở hữu SKU mua) và chạy lại `qa1218-shop-purchase-current-r2`:
+`RC3-18 PASS` và `BOOM-EQUIP PASS`, UI/action window, debit/grant đúng một lần
+và DB khớp. `qa1218-rental-current-r1` cũng đạt `RC3-7 PASS` với món thuê
+53 giờ và món vĩnh viễn. `BAG-EXPAND` vẫn là ca manual chưa tự động hóa; chưa
+được coi là PASS từ các ca giao dịch khác.
 
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
