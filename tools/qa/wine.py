@@ -1448,7 +1448,7 @@ class Batch:
             raise FileNotFoundError("review remaining player's HELP and two loss labels")
 
     def golem_lane(self, host, guest, before, *, host_leaves=None):
-        from .golem import check_handover, check_lane, check_lane_remaining, lane_area
+        from .golem import check_handover, check_lane, check_lane_remaining, confirmed_death, lane_area
 
         def measure(label, clients=(host, guest)):
             areas = [[] for _ in clients]
@@ -1467,10 +1467,15 @@ class Batch:
             return areas
 
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
-        self.golem_start(host, guest)
+        # The waiting teammate may already be dead before the first placement.
+        # Keep both HUD checks and all samples; start observing sooner for handover.
+        opened = self.golem_start(host, guest, settle=1 if host_leaves is not None else 3)
         samples = {"before": measure("before")}
+        save(self.dest / "lane.json", samples)
         start = self.mark(host.name, "golem-lane")
         for i in range(8):
+            if host_leaves is not None and confirmed_death(self.events()[opened:]):
+                raise FileNotFoundError("player eliminated before lane handover")
             place = self.mark(host.name, f"lane-{i}")
             host.hold("Up", 0.63 if i % 2 == 0 else 0.43)
             host.hold("Right", 0.205 if i < 5 else 0.38)
@@ -1487,6 +1492,8 @@ class Batch:
         events = self.events()[start:]
         if host_leaves is not None:
             removed = check_lane(events, samples)
+            if confirmed_death(self.events()[opened:]):
+                raise FileNotFoundError("player eliminated before lane handover")
             quitter, last = (host, guest) if host_leaves else (guest, host)
             cut = self.mark(quitter.name, "lane-exit")
             quitter.quit_match()
@@ -2587,8 +2594,8 @@ class Batch:
             elif case.recipe == "ready-early":
                 b.create()
                 b.team()
-                start = a.join(early=True)
-                a.ready(b)
+                start, frame = a.join(early=True)
+                a.ready(b, joined_frame=frame)
                 self.event(start, "native_tls_room_setup_written")
                 if not setup_window(self.events()[start:], 95):
                     raise FileNotFoundError("missed early Ready window")

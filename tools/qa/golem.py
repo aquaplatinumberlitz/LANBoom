@@ -240,15 +240,20 @@ def defeated(events):
     return ids
 
 
-def lost_lane(events, removed):
-    # The two routes never cross the center wall. The log does not identify
-    # the fallen player, so keep trying if either half is already clear.
+def confirmed_death(events):
     return (
         any(e["event"] == "native_tls_room_request" and e.get("opcode") == 127
             and e.get("subtype") == 19 for e in events)
         and any(e["event"] == "native_tls_room_s2c" and e.get("opcode") == 170
                 and e.get("label") == "life170-19" for e in events)
-        and all(any(ids - removed for ids, _ in targets) for _, _, targets in ROUTES)
+    )
+
+
+def lost_lane(events, removed):
+    # The two routes never cross the center wall. The log does not identify
+    # the fallen player, so keep trying if either half is already clear.
+    return confirmed_death(events) and all(
+        any(ids - removed for ids, _ in targets) for _, _, targets in ROUTES
     )
 
 
