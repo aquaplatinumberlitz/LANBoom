@@ -18,6 +18,15 @@ Shop còn lại (`GE-BUG-010/011/013/014/016`) bằng fixture và ảnh tham chi
 sau đó kiểm chu kỳ trang bị đầy đủ khi có recipe hoặc phiên thao tác thủ công được ghi
 bằng chứng.
 
+`GE-BUG-013` cũng được kiểm tra lại với fixture lớp CharDeco có sẵn trên candidate;
+runner xác nhận CATALOG nhưng giữ **BLOCKED/manual** vì registry hiện chưa có recipe
+thao tác cho cánh, MotionBlur và kính. Hai ca `PROFILE-REMOVE`/`PROFILE-218` ở lượt
+`qa1218-decor-reg-r1` giữ **BLOCKED** do fixture đó là bản thường, trong khi các ca
+Unlock All yêu cầu dữ liệu riêng; đây là giới hạn fixture, không phải kết luận gameplay.
+Ca `BAG-BACKDROP` `qa1218-backdrop-r1` cũng giữ **BLOCKED** vì fixture không cô lập
+đúng bộ SlotDeco legacy. Các trạng thái này không thay thế các PASS lịch sử và không
+được cộng chéo build.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
