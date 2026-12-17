@@ -154,6 +154,13 @@ Lô `qa1218-draw-time-current-r2` đạt `PVP-DRAW`, `PVP-STALEMATE` và
 đúng trên hai phía, settlement một lần và về sảnh. Lượt r1 chỉ lỗi đường dẫn
 fixture trước khi khởi chạy, không tính vào runtime.
 
+Localization smoke trên candidate: `qa1218-monster-en-current-r1` đạt
+`MAP-LOCALE PASS` cho EN (picker khớp golden KR đã ghim), còn `GOLEM-SYNC`
+tiếp tục BLOCKED do cùng lệch chuyển động. Lượt KO `qa1218-monster-ko-current-r1`
+giữ `MAP-LOCALE BLOCKED` vì anchor picker không khớp bộ ảnh hiện tại và
+`GOLEM-SYNC FAIL` ngay ở bước `choose`; đây là bằng chứng package/reference
+không đủ để kết luận gameplay KO, không nâng hoặc xóa blocker lịch sử.
+
 Lô `qa1218-forest02-14-modes-current-r1` đạt **PASS** cho cả
 `PVP-FOREST02`, `CAPTAIN-FOREST02`, `PVP-FOREST14` và `CAPTAIN-FOREST14`.
 Như vậy candidate đã có runtime map-specific cho PvP và Săn thủ lĩnh ở
