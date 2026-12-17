@@ -233,6 +233,7 @@ def three_teams(batch, before, *, captain, idle=False, contact=False):
         yellow(batch, who)
     start = start_round(batch, seats, captain)
     probes = []
+    rejected_post_captain = False
     teammate = e if contact else d
     order = (a, d, c) if captain else (a, d, c, f)
     if contact:
@@ -259,8 +260,11 @@ def three_teams(batch, before, *, captain, idle=False, contact=False):
             # still send the client placement request. The server must reject
             # it and publish the normal 160 cancellation, without broadcasting
             # a 159 placement to the six seats.
-            if captain and contact and any(r.get("opcode") == 160 for r in red_rows) \
-                    and not any(r.get("opcode") == 159 for r in red_rows):
+            rejected_post_captain = (
+                captain and contact and any(r.get("opcode") == 160 for r in red_rows)
+                and not any(r.get("opcode") == 159 for r in red_rows)
+            )
+            if rejected_post_captain:
                 continue
             if captain and not probes:
                 continue
@@ -278,13 +282,14 @@ def three_teams(batch, before, *, captain, idle=False, contact=False):
     save(batch.dest / "settlement.json", receipt)
     for who in (f, e, d, c, a, b):
         who.leave()
-    check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain, bool(probes),
+    check_three_teams(batch.events()[start:], receipt, before, batch.snapshot(), captain,
+                      bool(probes) and not rejected_post_captain,
                       contact=contact)
     check_labels(batch.dest, receipt, "ABCDEF", 0)
     if idle:
         return "PASS", "only two captains eliminated; six labels per screen and all payments checked"
     if captain:
-        if contact and not probes:
+        if contact and rejected_post_captain:
             return "PASS", "defeated captain team's placement was cancelled; two captain eliminations settled once"
         # The client lets D plant even after A has died. A valid receipt
         # cannot tell us whether that action was legal in the original mode.

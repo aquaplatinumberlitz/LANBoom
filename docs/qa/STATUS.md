@@ -49,6 +49,14 @@ Biến thể Săn thủ lĩnh `qa1218-captain-colors-r1` cũng đạt **CAPTAIN-
 nhận cùng kết quả một lần. Evidence tại
 `local/runs/qa1218-captain-colors-r1/CAPTAIN-COLORS/1/`.
 
+Lượt `qa1218-captain-six-r1` giữ raw **FAIL** vì oracle cũ đòi 159 placement sau
+khi đội trưởng đỏ đã bị hạ; evidence thực tế là request 118 bị server trả 160
+cancel. Đây là ca lịch sử giữ nguyên, không quy thành lỗi mới. Sau khi sửa oracle
+runner và thêm unit regression (32/32 PASS), `qa1218-captain-six-contact-r2` đạt
+**CAPTAIN-SIX-CONTACT PASS**: placement hậu đội trưởng bị hủy, không phát 159,
+hai captain còn lại bị loại đúng, sáu client nhận kết quả và settlement một lần.
+Evidence tại `local/runs/qa1218-captain-six-contact-r2/CAPTAIN-SIX-CONTACT/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
