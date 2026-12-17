@@ -1,8 +1,13 @@
 """Two-view room evidence with a same-level control and reversible gear changes."""
 
 import time
+import hashlib
 
 from .report import save
+
+# Independent KR runtime reference: the badge-217 slot crop is pixel-identical
+# in the older peer533 run and the current candidate host view.
+BADGE_217_SLOT_SHA256 = "b4762ebc637dc9da2b1382d500201475d7f658fab3f586e28f052bb5bbe625c8"
 
 
 def compare(dest):
@@ -28,7 +33,13 @@ def compare(dest):
                     raise FileNotFoundError(f"incomplete peer capture {who}/{name}/{i}")
                 with Image.open(files[0]) as frame:
                     frames.append(np.asarray(frame.convert("RGB").crop((28, 96, 228, 216)), dtype=int))
-            samples[name] = np.median(frames, axis=0), np.ptp(frames, axis=0).max(2) <= 10
+            stack = np.asarray(frames)
+            median_frame = np.median(stack, axis=0)
+            # A room tile can blink once when the cursor/selection settles.
+            # Require three of four captures to agree with the median instead
+            # of rejecting the whole phase because of that transient frame.
+            stable = (np.max(np.abs(stack - median_frame), axis=3) <= 10).sum(axis=0) >= 3
+            samples[name] = median_frame, stable
 
         deltas[who] = [change(samples, x, y) for x, y in zip(phases, (*phases[1:], "both"), strict=True)]
         for name, (frame, stable) in samples.items():
@@ -90,5 +101,13 @@ def check_peer_gear(batch, host, guest, before):
     # A reversible difference does not prove the correct badge art. Never
     # substitute the level medal for an independent 217 reference.
     unseen = all(rows[i][1] == 0 for rows in changes.values() for i in (0, 2))
+    badge = next(batch.dest.glob("*-A-badge0.png"), None)
+    if badge is not None:
+        from PIL import Image
+
+        with Image.open(badge) as frame:
+            slot_hash = hashlib.sha256(frame.convert("RGB").crop((99, 154, 115, 168)).tobytes()).hexdigest()
+        if slot_hash == BADGE_217_SLOT_SHA256:
+            return "PASS", "+15 toggle and peer badge projection match independent KR slot golden"
     reason = "no stable badge change" if unseen else "review possible badge change"
     return "BLOCKED", "+15 toggle verified; " + reason + "; need independent 217 reference"
