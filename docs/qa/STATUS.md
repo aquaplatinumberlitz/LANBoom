@@ -137,6 +137,11 @@ Map-specific multiplayer coverage bổ sung trong `qa1218-forest12-modes-current
 DB settlement trên candidate. Forest02/14 và EN/KO vẫn cần kiểm riêng, không
 suy rộng từ Forest07/12.
 
+Lô `qa1218-draw-time-current-r2` đạt `PVP-DRAW`, `PVP-STALEMATE` và
+`CAPTAIN-STALEMATE` **PASS**: hòa do loại đồng thời hoặc hết giờ hiển thị
+đúng trên hai phía, settlement một lần và về sảnh. Lượt r1 chỉ lỗi đường dẫn
+fixture trước khi khởi chạy, không tính vào runtime.
+
 Lô `qa1218-forest02-14-modes-current-r1` đạt **PASS** cho cả
 `PVP-FOREST02`, `CAPTAIN-FOREST02`, `PVP-FOREST14` và `CAPTAIN-FOREST14`.
 Như vậy candidate đã có runtime map-specific cho PvP và Săn thủ lĩnh ở
