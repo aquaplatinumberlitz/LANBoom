@@ -43,6 +43,21 @@ ghi `apart` 16.115–23.529 pixel và `wrong_time` tới 0,5591. Đây là tái 
 blocker đồng bộ client 200 ms đã biết, chưa phải bằng chứng lỗi relay mới; giữ
 FAIL và không nâng bằng PASS lịch sử `qa1217-v13-golem`.
 
+### Boss/Golem runtime regression · 18/12/2026
+
+Lô `qa1218-boss-current-r3` trên đúng candidate server/client hiện tại đạt
+`CATALOG PASS`, `BOSS-GAUGE PASS` và `BOSS-CLOCK PASS`. Mười hit trên
+`MonWarsBBR` được relay đầy đủ (1.966/0 reject), thanh máu đổi màu ở hit 5 và
+chuyển stage; hai đồng hồ đếm và reset đúng. `BOSS-GOLEM` giữ **BLOCKED** vì
+ảnh chuyển động Golem hai phía vẫn lệch lớn (apart tối đa 20.397 pixel,
+wrong_time 0,6489), cùng họ blocker đồng bộ 200 ms đã ghi ở trên; không quy
+thành lỗi relay mới và không kế thừa PASS từ client-copy 100 ms.
+
+`PVE-BOSS` và `PVE-MOBS` được runner ghi `BLOCKED` vì hiện là ca semantic
+manual, chưa có chuỗi trận tự động đủ để kết luận AI, sát thương hai chiều,
+thắng/thua và chuyển màn. Đây là phần P0 còn mở, không phải PASS suy ra từ
+`BOSS-GAUGE/CLOCK`.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
