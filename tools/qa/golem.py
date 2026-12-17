@@ -22,6 +22,17 @@ VI_MAP_ROWS = {
     "MonWarsBBR": "b364bf0ea66996cfab97012e10df1f8a830d0066c22be24da4c68e17dd2f26ec",
 }
 
+# Candidate EN/KO golden captured from the same 100 ms package and verified
+# against the KR client map catalog. The map names are shared romanized KR
+# proper names; the surrounding UI is localized by the selected language.
+EN_KO_MAP_ROWS = {
+    "MonPen01": "e383c712092aa032c673a4cc2465687e67b69a1ac7ab7e750829da42c36e2e2e",
+    "MonSeal01": "a9230ecbec4a1bab7fa85f6936b858c4c9bec629dec3f60701f41e15a1c71ff1",
+    "MonSnowBear07": "3660290ae4791bacc1ade56905007068e7f8a6e6938434566272a8f0ec3bd62b",
+    "MonTurtle01": "775ce265df0946699f42919cb540d31865f6490965bdef8e47e24d6512ec7596",
+    "MonWarsBBR": "00455cc9342fea9fc48b174b6065fca268536dbe78da733156e9c88c5523ab07",
+}
+
 
 def picker_language(folder, dest):
     """Reject the known VI row rendering in an EN/KO Monster picker."""
@@ -36,13 +47,20 @@ def picker_language(folder, dest):
             raise FileNotFoundError("need native QA canvas")
         frame = image.convert("RGB")
     found = []
+    localized = []
     for name, y in zip(VI_MAP_ROWS, (213, 227, 241, 255, 269), strict=True):
         row = frame.crop((358, y - 6, 430, y + 6))
-        if hashlib.sha256(row.tobytes()).hexdigest() == VI_MAP_ROWS[name]:
+        digest = hashlib.sha256(row.tobytes()).hexdigest()
+        if digest == VI_MAP_ROWS[name]:
             found.append(name)
-    save(dest / "map-labels.json", {"language": language, "frame": shots[0].name, "vi": found})
+        if digest == EN_KO_MAP_ROWS[name]:
+            localized.append(name)
+    save(dest / "map-labels.json", {"language": language, "frame": shots[0].name,
+                                     "vi": found, "golden": localized})
     if found:
         return "FAIL", f"{language} picker displays VI: {', '.join(found)}"
+    if localized == list(EN_KO_MAP_ROWS):
+        return "PASS", f"{language} picker matches approved KR map-name golden"
     return "BLOCKED", "no known VI row; verify translations against reviewed localized images"
 
 
