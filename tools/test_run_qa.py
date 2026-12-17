@@ -208,6 +208,39 @@ class RunnerTests(unittest.TestCase):
         ]
         check_three_teams(events, receipt, before, after, True, False, contact=True)
 
+    def test_captain_six_checks_only_two_captain_eliminations(self):
+        from qa.four import check_three_teams
+
+        teams = (5, 0, 1, 0, 5, 1)
+        players = [(i, team, 20 + i, "win" if team == 5 else "loss", "present")
+                   for i, team in enumerate(teams)]
+        amounts = [100 if team == 5 else 30 for team in teams]
+        receipt = {
+            "matches": [(8, "Forest07", "complete", "elimination")],
+            "players": players,
+            "ledger": [(8, 20 + i, amount, amount) for i, amount in enumerate(amounts)],
+        }
+        before = {"cash": [], "equipped": [], "inventory": [],
+                  "players": [(20 + i, 0, 0, 1) for i in range(6)]}
+        after = dict(before, players=[(20 + i, amount, amount, 1)
+                                      for i, amount in enumerate(amounts)])
+        events = [
+            {"event": "native_tls_room_s2c", "stream_id": stream, "opcode": opcode,
+             "label": "captain204-init" if opcode == 204 else
+                      "captain205-init" if opcode == 205 else None}
+            for stream in range(6)
+            for opcode in (204, 205, 204, 205, 204, 205, 196, 159, 159, 175, 180)
+        ]
+        events[0:0] = [
+            {"event": "native_tls_room_request", "opcode": 118},
+            {"event": "native_tls_room_request", "opcode": 127, "subtype": 17},
+            {"event": "native_tls_room_request", "opcode": 127, "subtype": 19},
+            {"event": "native_tls_room_request", "opcode": 118},
+            {"event": "native_tls_room_request", "opcode": 127, "subtype": 17},
+            {"event": "native_tls_room_request", "opcode": 127, "subtype": 19},
+        ]
+        check_three_teams(events, receipt, before, after, True, False)
+
     def test_deliberate_host_exit_does_not_hide_another_disconnect(self):
         eof = dict(event="native_tls_owned_stream_ended", stream_id=8, ok=False,
                    guard="native_stream_eof", opcode=None)

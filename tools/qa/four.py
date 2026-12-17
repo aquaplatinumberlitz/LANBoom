@@ -235,7 +235,12 @@ def three_teams(batch, before, *, captain, idle=False, contact=False):
     probes = []
     rejected_post_captain = False
     teammate = e if contact else d
-    order = (a, d, c) if captain else (a, d, c, f)
+    # The regular Captain-six oracle is about the two captain eliminations.
+    # A teammate's post-captain placement is a separate contact regression:
+    # the server cancels it with 160, so trying it here only creates a false
+    # failure before the yellow captain can be eliminated.  Keep that probe
+    # exclusively in CAPTAIN-SIX-CONTACT.
+    order = (a, c) if captain and not contact else (a, d, c) if captain else (a, d, c, f)
     if contact:
         touch_bubble(batch, a, d)
         time.sleep(2)
