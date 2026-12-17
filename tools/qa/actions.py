@@ -341,27 +341,6 @@ class Client:
     def browse(self):
         self.step("browse", "shop", (175, 80), "characters")
 
-    def shop_category(self, category):
-        """Select a localized Shop sub-tab without assuming the VI layout.
-
-        The KR client keeps the same primary Shop screen but its localized
-        sub-tab labels have different widths/order.  The old fixed x=86 click
-        selected ``Boom`` only in VI and left EN/KO on Featured, causing the
-        purchase recipe to fail before it sent a request.
-        """
-        coordinates = {
-            "vi": {"boom": 86},
-            # EN/KO label the equivalent water-bomb category as Pack/세트;
-            # both occupy the fourth sub-tab in the shipped language packs.
-            "en": {"boom": 190},
-            "ko": {"boom": 190},
-        }
-        try:
-            x = coordinates[self.batch.language][category]
-        except KeyError as exc:
-            raise FileNotFoundError(f"missing Shop category coordinate: {self.batch.language}/{category}") from exc
-        self.click(x, 114)
-
     def leave_shop(self):
         self.step("leave_shop", "shop", (103, 582))
 
@@ -390,7 +369,7 @@ class Client:
 
     def offer(self, gift=False, *, dialog=False):
         self.browse()
-        self.shop_category("boom")
+        self.click(86, 114)
         self.screen("boom_row")
         self.snap("boom-icon")
         self.click(453 if gift else 224, 225)

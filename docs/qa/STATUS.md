@@ -376,8 +376,7 @@ Lượt `qa1217-shop-100-en-open-recheck` dùng archive `3ae2e3de99af7dce738f30b
 
 Các lượt `qa1217-shop-100-en-recheck-r2` và `qa1217-shop-100-en-purchase*` dừng ở `expected characters`, `expected boom_row` hoặc `expected offer` vì các anchor/tọa độ Shop EN hiện vẫn theo bố cục VI; giữ raw FAIL để sửa runner, không quy thành lỗi gameplay. Lượt VI `qa1217-shop-100-vi-proper` đạt `CATALOG PASS`, `SHOP-OPEN PASS`, `BAG-OPEN PASS`; chuỗi mua/trang bị vẫn chưa có oracle package-matched đủ để chấm. Không cộng các ca này vào PASS Shop hành vi GE-BUG-010…016.
 
-Runner đã được sửa trong working tree để chọn đúng Shop sub-tab theo ngôn ngữ
-(VI `Boom`, EN/KO `Pack/세트`), tránh dùng tọa độ VI cho mọi client. Với oracle
+Đã thử điều chỉnh runner theo Shop đa ngôn ngữ nhưng chưa xác minh được ánh xạ tab EN/KO; thay đổi tọa độ được giữ ngoài build QA hiện tại. Runner vẫn dùng kịch bản VI đã được kiểm chứng. Với oracle
 ảnh khớp đúng package, lượt `qa1217-shop-100-vi-exact` trên candidate 100 ms đạt
 `CATALOG PASS`, `SHOP-OPEN PASS`, `BAG-OPEN PASS`, `RC3-18 PASS` và
 `BOOM-EQUIP PASS`: giao dịch trừ đúng Xu, cấp đúng item, gắn/tháo boom và giữ
