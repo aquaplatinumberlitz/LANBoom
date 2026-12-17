@@ -530,3 +530,10 @@ Internet thật và các tổ hợp đội khác vẫn mở.
 `qa1217-pvp-contact-100` đạt `CATALOG PASS`, `PVP-CONTACT PASS`: va chạm ghi đúng
 người hạ đối thủ, trận không kết thúc sớm trước khi người còn lại bị loại,
 và UI/action window/DB settlement khớp. Ca rescue và các đội/mode khác vẫn mở.
+
+### PvP rescue candidate 100 ms — 17/12
+
+`qa1217-pvp-rescue-100` đạt `CATALOG PASS`, `PVP-RESCUE PASS`: cứu đồng đội xóa
+đúng trạng thái bẫy, không ghi kill sai; đội tiếp tục đến kết quả và UI/action
+window/DB settlement khớp. Coverage PvP contact/rescue hiện có trên candidate;
+đổi đội, captain và các map khác vẫn mở.
