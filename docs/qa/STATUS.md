@@ -551,3 +551,10 @@ phòng bắt đầu với đội hình mới; UI/action window/DB khớp. Các c
 trưởng không ghi kill sớm, điều kiện thắng của Săn thủ lĩnh được giữ đến khi
 đội trưởng đối phương bị hạ; UI/action window/DB settlement khớp. Captain đổi
 map, timeout và mất đội trưởng giữa trận vẫn còn mở.
+
+### Captain four-colour candidate 100 ms — 17/12
+
+`qa1217-captain-colors-100` đạt `CATALOG PASS`, `CAPTAIN-COLORS PASS`: bốn đội
+trưởng được loại theo đúng thứ tự, đội xanh chỉ thắng sau khi các đội còn lại
+bị hạ; UI/action window/DB settlement khớp. Captain-SIX và các map ngoài Forest07
+vẫn chưa đóng trên candidate.
