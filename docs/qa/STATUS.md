@@ -137,6 +137,11 @@ Map-specific multiplayer coverage bổ sung trong `qa1218-forest12-modes-current
 DB settlement trên candidate. Forest02/14 và EN/KO vẫn cần kiểm riêng, không
 suy rộng từ Forest07/12.
 
+Lô `qa1218-forest02-14-modes-current-r1` đạt **PASS** cho cả
+`PVP-FOREST02`, `CAPTAIN-FOREST02`, `PVP-FOREST14` và `CAPTAIN-FOREST14`.
+Như vậy candidate đã có runtime map-specific cho PvP và Săn thủ lĩnh ở
+Forest02/07/12/14; các ngôn ngữ EN/KO và sáu ghế vẫn là coverage riêng.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
