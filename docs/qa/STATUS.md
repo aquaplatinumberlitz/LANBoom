@@ -649,3 +649,15 @@ coverage đã có transfer-drop và four-drop; EN/KO vẫn mở.
 Captain 1v1 mất host, khách thắng đúng một lần, host đăng nhập lại cùng phòng
 không nhận Ready hoặc reward; UI/action window/DB khớp. Captain disconnect coverage
 candidate hiện có 1v1, 2v2 và transfer-drop; EN/KO vẫn mở.
+
+### Shop Bomb295/310 và EN PvP candidate 100 ms — 17/12
+
+`qa1217-bomb-art-100` với fixture `bomb562` đạt `CATALOG PASS`, `GE-BUG-012 PASS`:
+hai boom Bomb295/Bomb310 có icon, equip, đặt trong MonGolem01, tháo ra và kiểm
+balance/DB đúng. Đây là bằng chứng runtime đóng ca `GE-BUG-012` cho candidate
+VI, không suy ra toàn bộ Shop.
+
+Hai lượt EN `qa1217-pvp-forest02-100-en` và `qa1217-pvp-forest02-100-en-r2` giữ
+`BLOCKED`/`FAIL` do bộ refs thiếu `normal_hud` hoặc anchor `choose` không khớp.
+Không quy lỗi gameplay và chưa nâng coverage EN Forest02 cho đến khi có bộ ảnh
+tham chiếu thống nhất cùng package.
