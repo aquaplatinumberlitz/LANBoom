@@ -2,9 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (71 ca,
-không cộng trùng giữa các lượt): **59 PASS, 0 FAIL, 12 BLOCKED, 0 FLAKY**.
-Theo mức: P0 **44/48 PASS, 0 FAIL, 4 BLOCKED**; P1 **13/21 PASS, 8 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (72 ca,
+không cộng trùng giữa các lượt): **59 PASS, 0 FAIL, 12 BLOCKED, 1 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **44/49 PASS, 0 FAIL, 4 BLOCKED, 1 NOT TESTED**;
+P1 **13/21 PASS, 8 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -68,6 +69,13 @@ Lượt `qa1218-shop-bag-open-100-current-r1` đạt `SHOP-OPEN PASS` và
 `BAG-OPEN PASS`: mở Shop rồi quay lại đúng lobby, mở túi rồi đóng lại, UI/action
 window, số dư, trang bị và DB đều không đổi ngoài thao tác kiểm soát. Evidence
 nằm tại `local/runs/qa1218-shop-bag-open-100-current-r1/`.
+
+Lượt `qa1218-pvp-lifecycle-100-current-r1` đạt `PVP-HOST-DROP PASS`: host mất
+kết nối trong trận, khách nhận kết quả một lần, host đăng nhập lại đúng phòng
+không nhận Ready/reward sai; UI/action window và DB khớp. Cùng lượt,
+`PVP-QUIT` là **NOT TESTED** vì client B khởi động chậm và `xdotool` timeout
+trước khi vào trận; evidence tại `local/runs/qa1218-pvp-lifecycle-100-current-r1/`
+được giữ để sửa harness/điều kiện khởi động, không kết luận lỗi gameplay.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
