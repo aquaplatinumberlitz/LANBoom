@@ -2216,26 +2216,34 @@ def make_mp_back_ladder_sn(reader: PackReader, lang: str, no_season: bool = Fals
     top_lbl = 'MÙA GIẢI' if lang == 'vi' else 'SEASON'
     main_lbl = 'VUA SIÊU CẤP' if lang == 'vi' else 'LADDER CHAMP'
     # Strict interior boxes inside the golden-orange plaque (plaque bevel: x=99..226, y=40..86; crown: x>=182, y<=46)
-    draw_centered_rgb(im, (105, 42, 180, 56), top_lbl,
-                      fill=(176, 255, 76), stroke_fill=(84, 28, 0), stroke_width=2,
-                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    # Match KR 'BNB 시즌' / '2016 겨울' vertical yellow-to-mint-green gradient & metallic silver-white title!
+    draw_grad_text_rgb(im, (105, 42, 180, 56), top_lbl,
+                       top_col=(255, 255, 64), bot_col=(36, 255, 168), stroke_col=(72, 20, 0),
+                       stroke_width=2, max_size=11, min_size=8, font_path=FONT_BLACK,
+                       shadow=(0, 1, (48, 12, 0, 210)))
     draw_grad_text_rgb(im, (106, 56, 220, 81), main_lbl,
-                       top_col=(255, 255, 255), bot_col=(218, 228, 240), stroke_col=(88, 24, 0),
+                       top_col=(255, 255, 255), bot_col=(196, 204, 212), stroke_col=(78, 18, 0),
                        stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK,
-                       shadow=(0, 2, (58, 14, 0, 220)))
+                       shadow=(0, 2, (48, 10, 0, 225)))
     if no_season:
-        # Strict dark-red gap between Dao (x<=106) and Bazzi (x>=228) below plaque (y>=112)
-        sub_lbl = ('Chưa tới mùa\nVua siêu cấp.\nHẹn mùa sau nha!'
-                   if lang == 'vi' else 'Ladder Champ\nseason is off.\nSee you next time!')
-        draw_centered_rgb(im, (112, 108, 222, 150), sub_lbl,
-                          fill=(255, 234, 112), stroke_fill=(48, 10, 6), stroke_width=2,
-                          max_size=10, min_size=8, font_path=FONT_BOLD)
+        # Exact 2-line KOR style: Line 1 golden-yellow (255,210,0), Line 2 neon lime-green (152,255,58),
+        # placed strictly inside the red gap between Dao and Bazzi (y=114..128: x=107..227, y=129..144: x=98..232).
+        l1, l2 = (('Mùa Vua siêu cấp chưa mở', 'Hẹn mùa sau nhé!')
+                  if lang == 'vi' else ('Ladder Champ season is off.', 'See you next season!'))
+        draw_grad_text_rgb(im, (107, 113, 227, 127), l1,
+                           top_col=(255, 238, 48), bot_col=(236, 174, 0), stroke_col=(44, 6, 4),
+                           stroke_width=1, max_size=10, min_size=8, font_path=FONT_BOLD,
+                           shadow=(0, 1, (32, 4, 4, 220)))
+        draw_grad_text_rgb(im, (98, 129, 232, 144), l2,
+                           top_col=(196, 255, 86), bot_col=(104, 236, 32), stroke_col=(22, 34, 4),
+                           stroke_width=1, max_size=11, min_size=8, font_path=FONT_BOLD,
+                           shadow=(0, 1, (20, 8, 4, 220)))
     else:
         sub_lbl = 'ĐANG MỞ' if lang == 'vi' else 'NOW OPEN'
         draw_grad_text_rgb(im, (112, 110, 222, 138), sub_lbl,
-                           top_col=(242, 254, 255), bot_col=(110, 224, 255), stroke_col=(52, 8, 8),
+                           top_col=(255, 255, 255), bot_col=(72, 224, 255), stroke_col=(44, 6, 6),
                            stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK,
-                           shadow=(0, 1, (38, 4, 4, 210)))
+                           shadow=(0, 1, (38, 4, 4, 215)))
     return im
 
 
