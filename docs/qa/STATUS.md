@@ -383,6 +383,10 @@ Các lượt `qa1217-shop-100-en-recheck-r2` và `qa1217-shop-100-en-purchase*` 
 đúng ví/DB. Đây là bằng chứng hành vi Shop cơ bản trên VI; chưa đóng các ca
 sprite/category GE-BUG-010…016 hoặc hành vi đa ngôn ngữ.
 
+### Shop/item static regression trên `main` — 17/12
+
+Lượt `qa1217-shop-static-current` dùng cache Cargo chung trên `/mnt/m2sata` và khóa build: `kr-service` 33 test F4 và `kr-wire` 25 test F4 đều PASS (58/58). Các test bao phủ catalog gate, mua/tặng/idempotency, projection item/pet/deco, LevelChanger category 29, bomb index, packet Shop 506/675 và SSI1 rewrite. Đây là bằng chứng static/wire; chưa thay thế runtime hai client cho sprite, thuê/hết hạn hoặc projection thực tế.
+
 ### Shop smoke trên candidate 100 ms EN — 17/12
 
 Lô `qa1217-shop-100-en` dùng cùng archive mapfix và client EN 100 ms đã mở
