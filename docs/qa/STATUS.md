@@ -450,3 +450,7 @@ Mỗi ca kiểm hai phía tự đặt bom và thua trên map tương ứng, HELP
 DB settlement và không trả thưởng trùng. Coverage thua Monster hiện có Golem,
 Seal, Turtle và Snow; vẫn cần kiểm Pen thắng/thua trên candidate và các ca AI,
 chuyển màn, mất kết nối trước khi đóng nhóm P0.
+
+`qa1217-pen-defeat-100` cũng đạt `CATALOG PASS`, `PEN-DEFEAT PASS` trên candidate
+100 ms. Bốn map Monster chính hiện đã có ca thua hai phía PASS trên cùng build;
+đây chỉ là lifecycle/settlement, chưa đóng các ca hit, AI hoặc chuyển màn.
