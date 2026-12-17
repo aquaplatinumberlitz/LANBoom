@@ -2215,23 +2215,24 @@ def make_mp_back_ladder_sn(reader: PackReader, lang: str, no_season: bool = Fals
 
     top_lbl = 'MÙA GIẢI' if lang == 'vi' else 'SEASON'
     main_lbl = 'VUA SIÊU CẤP' if lang == 'vi' else 'LADDER CHAMP'
-    # Unified KOR-matched palette & sizing for both VI and EN on the central golden-orange plaque
-    draw_centered_rgb(im, (96, 33, 188, 52), top_lbl,
+    # Strict interior boxes inside the golden-orange plaque (plaque bevel: x=99..226, y=40..86; crown: x>=182, y<=46)
+    draw_centered_rgb(im, (105, 42, 180, 56), top_lbl,
                       fill=(176, 255, 76), stroke_fill=(84, 28, 0), stroke_width=2,
-                      max_size=12, min_size=9, font_path=FONT_BLACK)
-    draw_grad_text_rgb(im, (95, 50, 233, 86), main_lbl,
+                      max_size=11, min_size=8, font_path=FONT_BLACK)
+    draw_grad_text_rgb(im, (106, 56, 220, 81), main_lbl,
                        top_col=(255, 255, 255), bot_col=(218, 228, 240), stroke_col=(88, 24, 0),
-                       stroke_width=2, max_size=17, min_size=11, font_path=FONT_BLACK,
+                       stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK,
                        shadow=(0, 2, (58, 14, 0, 220)))
     if no_season:
-        sub_lbl = ('Chưa tới mùa Vua siêu cấp.\nHẹn bạn mùa sau nha!'
-                   if lang == 'vi' else 'Ladder Champ season is off.\nSee you next season!')
-        draw_centered_rgb(im, (98, 102, 230, 142), sub_lbl,
+        # Strict dark-red gap between Dao (x<=106) and Bazzi (x>=228) below plaque (y>=112)
+        sub_lbl = ('Chưa tới mùa\nVua siêu cấp.\nHẹn mùa sau nha!'
+                   if lang == 'vi' else 'Ladder Champ\nseason is off.\nSee you next time!')
+        draw_centered_rgb(im, (112, 108, 222, 150), sub_lbl,
                           fill=(255, 234, 112), stroke_fill=(48, 10, 6), stroke_width=2,
                           max_size=10, min_size=8, font_path=FONT_BOLD)
     else:
         sub_lbl = 'ĐANG MỞ' if lang == 'vi' else 'NOW OPEN'
-        draw_grad_text_rgb(im, (100, 106, 228, 134), sub_lbl,
+        draw_grad_text_rgb(im, (112, 110, 222, 138), sub_lbl,
                            top_col=(242, 254, 255), bot_col=(110, 224, 255), stroke_col=(52, 8, 8),
                            stroke_width=2, max_size=14, min_size=10, font_path=FONT_BLACK,
                            shadow=(0, 1, (38, 4, 4, 210)))
@@ -3511,17 +3512,26 @@ def make_weekly_ladder_bg(reader: PackReader, entry: str, lang: str) -> Image.Im
     if clean_path.is_file():
         plate = Image.open(clean_path).convert('RGBA')
         im.paste(plate, (2, 1) if is_2p else (2, 2))
-    # Draw crisp KOR-style title directly over the sparkling purple diamond cleanplate (no flat box!)
-    title = 'MÙA SIÊU CẤP' if lang == 'vi' else 'LADDER SEASON'
-    title_box = (12, 18, 184, 62) if is_2p else (12, 18, 184, 62)
-    draw_grad_text_rgb(im, title_box, title,
+    # Draw crisp 2-line KOR-style title strictly clear of Bazzi (Sn2 Bazzi_left=181, 2P Bazzi_left=200)
+    # Render each line in its own box so Vietnamese diacritics on line 2 never touch line 1.
+    line1, line2 = ('MÙA GIẢI', 'SIÊU CẤP') if lang == 'vi' else ('LADDER', 'SEASON')
+    rx = 174 if is_2p else 166
+    y_top = 15 if is_2p else 18
+    draw_grad_text_rgb(im, (12, y_top, rx, y_top + 24), line1,
                        top_col=(255, 255, 255), bot_col=(176, 236, 255), stroke_col=(36, 8, 108),
-                       stroke_width=2, max_size=20, min_size=12, font_path=FONT_BLACK,
+                       stroke_width=2, max_size=18, min_size=12, font_path=FONT_BLACK,
+                       shadow=(1, 2, (18, 4, 62, 230)))
+    draw_grad_text_rgb(im, (12, y_top + 27, rx, y_top + 53), line2,
+                       top_col=(255, 255, 255), bot_col=(176, 236, 255), stroke_col=(36, 8, 108),
+                       stroke_width=2, max_size=18, min_size=12, font_path=FONT_BLACK,
                        shadow=(1, 2, (18, 4, 62, 230)))
     if is_2p:
-        fill_hgrad_from_col(im, (36, 218, 202, 264), (30, 32, 34))
+        # Erase KR '2P不可查询信息。' with the exact uniform dark-blue oval bubble interior (0, 76, 156),
+        # keeping the oval edge & purple cat ears at x>=203, y>=260 100% untouched!
+        bub_col = im.getpixel((120, 215))[:3]
+        fill_solid_keep_alpha(im, (42, 230, 202, 260), bub_col)
         msg = 'Chế độ 2P không\nxem được thông tin.' if lang == 'vi' else "Player info isn't\navailable in 2P."
-        draw_centered_rgb(im, (34, 216, 204, 264), msg,
+        draw_centered_rgb(im, (36, 216, 198, 264), msg,
                           fill=(238, 250, 255), stroke_fill=(6, 42, 108), stroke_width=1,
                           max_size=12, min_size=9, font_path=FONT_BOLD)
     return im
