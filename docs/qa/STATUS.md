@@ -27,6 +27,14 @@ Ca `BAG-BACKDROP` `qa1218-backdrop-r1` cũng giữ **BLOCKED** vì fixture khôn
 đúng bộ SlotDeco legacy. Các trạng thái này không thay thế các PASS lịch sử và không
 được cộng chéo build.
 
+Trong cùng candidate, `qa1218-shop-full-r1` đạt **SHOP-FULL PASS**: túi đầy hoặc
+thiếu Xu đều bị từ chối đúng thông báo, không ghi giao dịch và không làm đổi kho/số
+dư. `qa1218-pet-swap-r1` đạt **PET-SWAP PASS**: đổi Bunny → Dragoni → Bé Bông,
+thao tác và mở lại hồ sơ giữ đúng loại Pet, chỉ số 583, kho và số dư. Hai lượt đều
+CATALOG PASS; đây là bằng chứng runtime mới, không cộng trùng aggregate cũ. Evidence
+nằm tại `local/runs/qa1218-shop-full-r1/SHOP-FULL/1/` và
+`local/runs/qa1218-pet-swap-r1/PET-SWAP/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
