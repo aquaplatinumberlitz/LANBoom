@@ -66,6 +66,10 @@ cứu đội trưởng không ghi kill sớm, điều kiện thắng chỉ chố
 phương bị hạ, bốn client và settlement/DB khớp một lần. Evidence tại
 `local/runs/qa1218-captain-rescue-r1/CAPTAIN-RESCUE/1/`.
 
+`qa1218-pvp-rewards-r1` đạt **PVP-REWARDS PASS**: hai ván liên tiếp dùng cùng
+phòng, Ready/Start được reset đúng, mỗi ván có đúng một receipt và EXP/Vàng khớp
+DB trên các client. Evidence tại `local/runs/qa1218-pvp-rewards-r1/PVP-REWARDS/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
