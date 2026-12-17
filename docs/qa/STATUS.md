@@ -614,3 +614,10 @@ Forest14 và EN/KO vẫn mở.
 viên thường bị loại không kết thúc round, nhưng mất captain mới kết thúc; cả bốn
 client/settlement UI/action window/DB khớp. Captain mode hiện có kết quả thật ở
 Forest02, Forest07, Forest12 và Forest14; EN/KO và Captain-SIX vẫn mở.
+
+### Captain duo candidate 100 ms — 17/12
+
+`qa1217-captain-duo-100` đạt `CATALOG PASS`, `CAPTAIN-DUO PASS`: loại thành viên
+thường không kết thúc trận 2v2, mất captain mới chốt kết quả; bốn ghế, UI/action
+window và DB settlement khớp. Đây là hồi quy độc lập cho luật Captain; các ca
+transfer/drop và EN/KO vẫn mở.
