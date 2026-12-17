@@ -40,6 +40,10 @@ candidate: hai phía hết giờ cùng hiển thị hòa, settlement được gh
 và trạng thái phòng trở về đúng. Evidence tại
 `local/runs/qa1218-pvp-draw-r1/PVP-DRAW/1/`; không cộng trùng các lượt hòa lịch sử.
 
+`qa1218-pvp-colors-r1` tiếp tục đạt **PVP-COLORS PASS**: bốn đội bị loại theo
+đúng thứ tự, đội còn lại chỉ thắng sau khi đủ điều kiện, cả bốn client nhận kết quả
+và settlement/DB một lần. Evidence tại `local/runs/qa1218-pvp-colors-r1/PVP-COLORS/1/`.
+
 ### Shop sprite regression · 18/12/2026
 
 Đã truy nguyên lỗi các ô Nón hiển thị gift-box/ảnh sai: `char_hint` trong
