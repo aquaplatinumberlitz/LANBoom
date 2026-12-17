@@ -19,6 +19,16 @@ Các lượt r2–r6 chỉ là lỗi đóng gói/layout hoặc server candidate 
 raw evidence và không cộng vào kết quả. PASS này chỉ áp dụng cho cặp hash candidate
 trên; không nâng các FAIL/BLOCKED lịch sử của RC2/RC3/RC4.
 
+### PVP-SIX runtime regression · 18/12/2026
+
+Lượt `qa1218-pvp-six-current-r1` dùng đúng cặp candidate trên và server build từ
+main đã dừng ở `PVP-SIX FAIL: no game window` khi khởi tạo client B. Evidence gốc
+(`B-startup-failed.log`, `B-startup.png`, `A-display.png`) nằm tại
+`local/runs/qa1218-pvp-six-current-r1/PVP-SIX/1/`; health của server vẫn ổn
+trong thời điểm lỗi. Đây là lỗi/giới hạn harness Wine chưa chứng minh lỗi gameplay,
+giữ trạng thái FAIL lịch sử và không chạy lặp vô hạn; cần sửa cửa sổ khởi động hoặc
+điều kiện client sáu máy trước lượt PVP-SIX tiếp theo.
+
 ### Captain six-seat idle regression · 18/12/2026
 
 Lượt `qa1218-captain-six-idle-r1` chạy trên candidate server archive
