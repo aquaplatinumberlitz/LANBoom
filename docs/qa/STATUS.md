@@ -496,3 +496,10 @@ Lượt `qa1217-boss-timeout-100` đầu tiên giữ `FAIL` do client B không k
 `qa1217-boss-timeout-100-r2` đạt `CATALOG PASS`, `BOSS-TIMEOUT PASS`: hai HUD hết
 giờ, bảng thua và settlement/DB khớp, không thưởng trùng. Raw FAIL harness vẫn
 giữ nguyên và không cộng vào lỗi gameplay.
+
+### PvP timeout Forest12 candidate 100 ms — 17/12
+
+`qa1217-pvp-time-forest12-100` đạt `CATALOG PASS`, `PVP-TIME-FOREST12 PASS`:
+trận 2v2 trên Forest12 hết giờ, cả hai client cùng hiển thị hòa/thua theo oracle,
+return-room và settlement/DB khớp. Coverage timeout hiện có Boss và PvP Forest12;
+Forest07/Forest14 và reconnect Internet vẫn còn mở.
