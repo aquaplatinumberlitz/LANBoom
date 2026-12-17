@@ -642,3 +642,10 @@ còn sống; khách hoàn tất vòng, rejoin và settlement/UI/action window/DB
 captain disconnect kết thúc round đúng luật, ba ghế còn lại nhận kết quả/settlement
 một lần và rejoin cùng phòng; UI/action window/DB khớp. P0 captain disconnect
 coverage đã có transfer-drop và four-drop; EN/KO vẫn mở.
+
+### Captain host-drop candidate 100 ms — 17/12
+
+`qa1217-captain-host-drop-100` đạt `CATALOG PASS`, `CAPTAIN-HOST-DROP PASS`:
+Captain 1v1 mất host, khách thắng đúng một lần, host đăng nhập lại cùng phòng
+không nhận Ready hoặc reward; UI/action window/DB khớp. Captain disconnect coverage
+candidate hiện có 1v1, 2v2 và transfer-drop; EN/KO vẫn mở.
