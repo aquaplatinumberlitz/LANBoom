@@ -132,6 +132,11 @@ hai ván AI liên tiếp; `qa1218-bot-replace-current-r1` đạt `BOT-REPLACE PA
 qua kick/provision lại bot, retry cùng host và settlement cuối. Đây là bằng
 chứng AI/bot runtime mới, không suy rộng sang các map AI Desert/Patrit/Tomb.
 
+Map-specific multiplayer coverage bổ sung trong `qa1218-forest12-modes-current-r2`:
+`PVP-FOREST12 PASS` và `CAPTAIN-FOREST12 PASS`, gồm chọn map, trận, kết quả và
+DB settlement trên candidate. Forest02/14 và EN/KO vẫn cần kiểm riêng, không
+suy rộng từ Forest07/12.
+
 Lô `qa1218-monster-defeat-current-r1` đạt **PASS** cho `SNOW-DEFEAT`,
 `PEN-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` và `GOLEM-DEFEAT`: hai phía
 đều nhận HELP/loss panel, settlement đúng một lần và kết thúc về sảnh. Đây
