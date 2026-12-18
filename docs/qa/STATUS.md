@@ -27,9 +27,10 @@ choose`), nên không có ảnh Monster picker hợp lệ để chấm `MAP-LOCA
 giữ **BLOCKED**, không suy PASS từ ảnh phòng. Đây là giới hạn harness/chuỗi thao
 tác hiện tại, chưa phải kết luận bản dịch sai.
 
-Đợt kiểm tĩnh mới thêm hồi quy cho các SKU golden của GE-BUG-010 và GE-BUG-013:
+Đợt kiểm tĩnh mới thêm hồi quy cho các SKU golden của GE-BUG-010 và GE-BUG-013,
+cùng ba mã mở rộng túi 1/5/10 trang và trần 40 trang:
 áo Tab 0/6/255 giữ layer outfit, còn MotionBlur, cánh và kính giữ đúng lớp
-CharDeco. Sáu test `stock_items` PASS; đây chỉ là kiểm ánh xạ dữ liệu, không
+CharDeco. Bảy test `stock_items` PASS; đây chỉ là kiểm ánh xạ dữ liệu, không
 đóng phần Shop runtime hoặc `GEAR-CYCLE`.
 
 Lượt T1 `qa1218-t1-final` trên cùng server candidate đạt `CATALOG PASS`

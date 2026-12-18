@@ -455,3 +455,12 @@ fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
         (0, 0, 1)
     );
 }
+
+#[test]
+fn reviewed_bag_expansion_rows_are_the_only_page_increments() {
+    assert_eq!(bag_page_increment(10_016), 1);
+    assert_eq!(bag_page_increment(152_703), 5);
+    assert_eq!(bag_page_increment(152_689), 10);
+    assert_eq!(bag_page_increment(160_377), 0);
+    assert_eq!(MAX_BAG_PAGES, 40);
+}
