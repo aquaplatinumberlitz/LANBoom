@@ -116,6 +116,11 @@ không đổi inventory/số dư ngoài thao tác, **GEAR-PEER PASS** (121,55 gi
 Điều này đóng projection peer cho hai slot đã kiểm, không suy rộng sang toàn bộ
 nhóm CharDeco, Nón/Áo hoặc hiệu ứng hết hạn.
 
+Hồi quy gameplay `qa1220-pvp-four-current-r1` trên cùng package/server đạt
+**PVP-FOUR PASS**: trận 2v2, UI/action window và settlement DB đều khớp; không
+có lỗi stream sau khi nhóm Shop/gear được kiểm. Đây chỉ là hồi quy một biến thể
+Forest07, không thay thế các lô PVP/Captain sáu người, quit/drop và mode đặc biệt.
+
 ### Follow-up runtime hiện tại · 19/12/2026
 
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
