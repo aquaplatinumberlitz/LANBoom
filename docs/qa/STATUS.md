@@ -113,6 +113,11 @@ action/damage Boss có thể quy attribution. Evidence tương ứng nằm trong
 thư mục run; không nâng PASS từ các ca `BOSS-GOLEM`/`BOSS-GAUGE` sang thắng Boss
 hoặc AI semantic.
 
+`qa1219-pve-mobs-result-fix` đạt **PVE-MOBS PASS**: chuỗi Monster thường kiểm
+spawn/AI, damage đồng bộ hai phía, loss và win semantics trong cùng lượt Wine;
+report và ảnh ở `local/runs/qa1219-pve-mobs-result-fix/`. Kết quả này đóng
+phần Monster thường, không suy rộng sang Boss hai phase hoặc mode đặc biệt.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
