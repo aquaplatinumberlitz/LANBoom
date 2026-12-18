@@ -88,6 +88,13 @@ probe r7 có nhãn harness cũ `FAIL_EXPIRED_USABLE`, nhưng event và ảnh cho
 đó là nhầm lẫn của verdict khi bomb vĩnh viễn `1602076` được chọn, không phải
 đường dùng item hết hạn.
 
+Kiểm dữ liệu Shop bổ sung bằng `qa.catalog.inspect` trên cùng archive server
+SHA-256 `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`
+và client KR 00967: 373 map, 8.165 dòng Shop, `errors=[]`, toàn bộ 8.165/8.165
+record có ID, nhóm, giá, loại tiền, số lượng và icon bytes trùng bảng `fxstock`
+KR. Đây là **PASS dữ liệu**, không khẳng định sprite render hay tooltip từng món;
+runtime Shop vẫn phải kiểm theo nhóm đại diện và ca GE-BUG còn mở.
+
 ### Follow-up runtime hiện tại · 19/12/2026
 
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
