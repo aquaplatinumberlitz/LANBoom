@@ -69,9 +69,9 @@
 
 | QA Tier | Modes & Scope |
 |---|---|
-| **🎯 Priority Deep QA *(100ms multi-client suite)*** | **Monster & Boss Co-op** (Penguin, Seal, Turtle, Snow, Golem, Boss), **Catch the Leader (Captain)** (2v2, 4-team, 6-player, rescue, leader-loss rules), **Classic PvP** (Team / FFA, draw/timeout, rewards, host drop), **Ranked / Ladder** *(added by owner directive — channel, 6 Ladder maps, ELO/grade persistence)*, **AI Battle & Bot Replace**, plus **Room Lifecycle, Shop, Bag & Pets** |
+| **🎯 Priority Deep QA *(100ms multi-client suite)*** | **Monster & Boss Co-op** (Penguin, Seal, Turtle, Snow, Golem, Boss), **Catch the Leader (Captain)** (2v2, 4-team, 6-player, rescue, leader-loss rules), **Classic PvP** (Team / FFA, draw/timeout, rewards, host drop), **AI Battle & Bot Replace**, **Room Lifecycle, Shop, Bag & Pets**, plus *(owner directive 18/12)* **Ranked / Ladder**, **Tournaments**, **Plaza & Fishing**, and **Custom Map Creator** |
 | **🔜 Queued Next *(in Pre-Open-Beta QA checklist)*** | **Role Modes (Zombie & Gumiho)** and **Solo / Practice** — scheduled alongside core P0 completion |
-| **🧪 Open / Not Yet in Current QA Pass** | **Weekly Ladder & Tournaments**, **Plaza & Fishing**, **Custom Map Creator**, **Hidden Catch**, and extended special modes (**Coloring, Baseball, Kart, Super Fighter, Popcade**) — unlocked to try, not yet covered by the automated QA pass (alongside `🚧` **CA Hero RPG** & **12P Big Brawl**) |
+| **🧪 Open / Not Yet in Current QA Pass** | **Weekly Ladder**, **Hidden Catch**, and extended special modes (**Coloring, Baseball, Kart, Super Fighter, Popcade**) — unlocked to try, not yet covered by the automated QA pass (alongside `🚧` **CA Hero RPG** & **12P Big Brawl**) |
 
 ## Two Ways to Play
 

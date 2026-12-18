@@ -104,16 +104,17 @@ chấp nhận từ hai nguồn độc lập khớp nhau hoặc một nguồn uy 
 hoặc `boom-server`, không giữ BLOCKED chỉ vì fixture cũ lệch schema. Không nâng ca thành
 PASS nếu bằng chứng chưa đủ; giữ nguyên mọi FAIL/BLOCKED lịch sử và ghi lý do thay đổi.
 
-## Chế độ Đấu Rank (Siêu cấp / Ladder) — Ưu tiên QA theo chỉ đạo chủ dự án (18/12)
+## Chế độ ưu tiên QA bổ sung theo chỉ đạo chủ dự án (18/12)
 
 Theo chỉ đạo chủ dự án ngày 18/12/2026 ([`ladder-priority-qa-20261218.json`](../evidence/owner-directives/ladder-priority-qa-20261218.json)),
-chế độ **Đấu Rank / Siêu cấp (Ladder)** được nâng lên **hàng ưu tiên test kỹ trước Open Beta**, ngang hàng với
-**PvP thường**, **Săn quái / Boss hợp sức** và **Săn thủ lĩnh**.
+bốn chế độ sau được nâng lên **hàng ưu tiên test kỹ trước Open Beta**, ngang hàng với
+**PvP thường**, **Săn quái / Boss hợp sức** và **Săn thủ lĩnh**:
 
-- **Phạm vi kiểm runtime bắt buộc trên bản 100 ms:**
-  1. Vào kênh **Siêu cấp (Ladder)** và kiểm tra điều kiện cấp/bậc kênh, từ chối map ngoài `LadderMapGroup` (`Camp08`, `Factory07`, `Forest07`, `Village10`, `Tomb12`, `Patrit14`).
-  2. Ghép trận / mở phòng Siêu cấp nhiều máy thật (thắng, thua, hòa, thoát sớm / rớt kết nối), không cộng trùng thưởng hay kẹt phòng.
-  3. Cập nhật điểm thắng / bậc hạng (Grade / ELO) và lưu bền vững trong DB sau khi đăng nhập lại; đối chiếu hai máy và UI/L10n.
+1. **Đấu Rank / Siêu cấp (Ladder):** vào kênh Siêu cấp, kiểm điều kiện kênh & 6 map chuẩn `LadderMapGroup` (`Camp08`, `Factory07`, `Forest07`, `Village10`, `Tomb12`, `Patrit14`), ghép trận / mở phòng 100 ms nhiều máy, kết quả thắng/thua/hòa/rớt mạng và lưu điểm/bậc hạng trong DB sau đăng nhập lại.
+2. **Giải đấu (Tournaments):** vào kênh / đóng phí tham gia, chia nhánh 8 đội, diễn biến trận, trao thưởng và lưu DB không cộng trùng.
+3. **Quảng trường & Câu cá (Plaza & Fishing):** vào Quảng trường / Hồ cá, đồng bộ di chuyển/tương tác nhiều máy, thả/thu cần câu, phần thưởng và túi đồ/DB sau đăng nhập lại.
+4. **Map sáng tạo (Custom Map Creator):** mở Nhà sáng tạo, tạo/lưu/tải map tự vẽ, tạo phòng và thi đấu 100 ms nhiều máy trực tiếp trên map tự tạo.
+
 - **Nguyên tắc:** Thêm ca kiểm có giới hạn vào bộ QA giống các nhóm lõi, không tự chấm PASS từ kiểm tĩnh và không cộng điểm chéo build.
 
 ## QOL đã duyệt trước Open Beta
