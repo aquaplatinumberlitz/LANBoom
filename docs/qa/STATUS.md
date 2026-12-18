@@ -40,11 +40,18 @@ linter và regression Rust, không thay thế các ca Wine hành vi ở dưới.
 
 ### Hàng đợi mode ưu tiên mới · 18/12/2026
 
-Theo chỉ đạo mới nhất, năm ca được đăng ký thêm nhưng **chưa cộng vào aggregate
-93 ID** vì chưa chạy trên đúng candidate hiện tại: `RANKED-SUPER` (P0),
+Theo chỉ đạo mới nhất, năm ca được đăng ký thêm: `RANKED-SUPER` (P0),
 `TOURNAMENT-BRACKET` (P0), `PLAZA-SQUARE` (P1), `PLAZA-FISHING` (P1) và
-`CUSTOM-MAP` (P1). Lô tiếp theo phải chạy các mode này sau khi hoàn tất các ca
-PvP/Monster/Boss đang dở, trước khi mở rộng Shop/item/trang phục.
+`CUSTOM-MAP` (P1). Lô gate có giới hạn
+`local/runs/qa1218-priority-modes-runtime-gate-r1/` đã chạy trên server candidate
+hiện tại: `CATALOG` PASS (373 map geometries, 8.165 stock rows), còn cả năm ca
+runtime đều **BLOCKED manual** vì runner chưa có recipe thao tác và oracle UI/
+gameplay tương ứng. Đây là blocker có bằng chứng, không phải PASS hay suy đoán
+mode không hoạt động; năm ca chưa được cộng vào aggregate build-specific vì lô
+gate không có player package/fixture đủ điều kiện cho bảng runtime. Lô tiếp theo
+phải mở recipe và fixture có kiểm UI, packet, trạng thái server/DB và kết quả
+trận thật sau khi hoàn tất các ca PvP/Monster/Boss đang dở, trước khi mở rộng
+Shop/item/trang phục.
 
 Repo có bằng chứng runtime lịch sử: rank ở `local/runs/p501a-verify/`, Plaza ở
 `local/runs/p501b-verify/` và `p496-plaza-verify/`, câu cá ở
