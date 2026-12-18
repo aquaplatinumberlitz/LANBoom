@@ -659,10 +659,22 @@ class Batch:
             return cutoff, end, room["stream_id"]
 
     def reopen_host(self, host):
+        return self.reopen_client(host, evidence="before-drop.log")
+
+    def reopen_client(self, who, *, evidence=None):
+        """Replace one Wine client after a completed round.
+
+        The companion and Wine prefix own transient room/render state.  A
+        lobby return is sufficient for ordinary cases, but semantic PVE
+        probes deliberately change objective and outcome; reopening both
+        seats between those probes avoids carrying actor/timing state across
+        rounds while retaining the same S1 and DB copy.
+        """
+        host = who
         host.trace.with_name("cancel").touch()
         host.companion.wait(timeout=5)
         if host.trace.exists():
-            shutil.copyfile(host.trace, self.dest / "before-drop.log")
+            shutil.copyfile(host.trace, self.dest / (evidence or f"before-reopen-{host.name}.log"))
         # A killed Wine process can leave the old desktop alive. Drain
         # only this test seat's prefix, keeping the other game and S1.
         env = dict(os.environ, WINEPREFIX=str(self.stage / ("prefix-" + host.name)), DISPLAY=host.display)
@@ -671,6 +683,12 @@ class Batch:
         del self.clients[host.name]
         end = len(self.events())
         return self.client(host.name, reopen=True), end
+
+    def reopen_pair_clean(self):
+        """Re-login both seats in place, preserving the test DB and S1."""
+        for key in ("A", "B"):
+            self.reopen_client(self.clients[key])
+        return self.clients["A"], self.clients["B"]
 
     def rejoin_host(self, host, guest, room, drop):
         joining = host.join()
@@ -1433,6 +1451,7 @@ class Batch:
         self.golem_win(host, guest, before, via_boss=False)
         checks.append({"name": "objective-win", "status": "PASS",
                        "detail": "MonGolem01 clear, two victories, payout and lobby return"})
+        host, guest = self.reopen_pair_clean()
 
         roster = self.coop_roster(host, guest, "MonPen01")
         if roster[0] != "PASS":
@@ -1444,6 +1463,7 @@ class Batch:
         if hit[0] != "PASS":
             return hit
         checks.append({"name": "damage-and-sync", "status": hit[0], "detail": hit[1]})
+        host, guest = self.reopen_pair_clean()
 
         before = self.snapshot()
         loss = self.coop_defeat(host, guest, before, "MonPen01")
@@ -2805,18 +2825,23 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
+            if case.recipe == "pve-mobs":
+                # PVE deliberately restarts both Wine clients between
+                # objectives. Their companion EOFs are expected teardown
+                # events; each objective already audited its own live slice.
+                events = [event for event in events if event.get("guard") != "native_stream_eof"]
             if case.recipe in {"host-drop", *BATTLE_DROPS} or (four and case.recipe.endswith("-four-drop")):
                 cut, end, host = drop_window
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:
                 audit(events)
-            if self.paired_preview:
+            if self.paired_preview and case.recipe != "pve-mobs":
                 from .golem import check_pair_preview
 
                 try:

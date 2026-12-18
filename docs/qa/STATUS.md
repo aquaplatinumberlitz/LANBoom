@@ -3,8 +3,8 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
-không cộng trùng giữa các lượt): **82 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **57/62 PASS, 0 FAIL, 5 BLOCKED**;
+không cộng trùng giữa các lượt): **83 PASS, 0 FAIL, 10 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **58/62 PASS, 0 FAIL, 4 BLOCKED**;
 P1 **23/29 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
@@ -12,7 +12,7 @@ Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
 BLOCKED hiện tại còn gồm
-`CAPTAIN-SIX`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, `GOLEM-LANE-HOST`,
+`CAPTAIN-SIX`, `PVE-BOSS`, `READY-EARLY`, `GOLEM-LANE-HOST`,
 `MAP-LOCALE`, `BAG-EXPAND`, `GEAR-CYCLE` và các ca Shop/gear
 `GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
 `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
@@ -221,12 +221,11 @@ chuyển stage; hai đồng hồ đếm và reset đúng. `BOSS-GOLEM` giữ **B
 wrong_time 0,6489), cùng họ blocker đồng bộ 200 ms đã ghi ở trên; không quy
 thành lỗi relay mới và không kế thừa PASS từ client-copy 100 ms.
 
-`PVE-BOSS` và `PVE-MOBS` được runner ghi `BLOCKED` vì hiện là ca semantic
-manual, chưa có chuỗi trận tự động đủ để kết luận AI, sát thương hai chiều,
-thắng/thua và chuyển màn. Đây là phần P0 còn mở, không phải PASS suy ra từ
-`BOSS-GAUGE/CLOCK`.
+`PVE-BOSS` vẫn là ca semantic P0 còn mở vì chưa có chuỗi tự động đủ để kết
+luận AI, sát thương hai chiều, HP, chuyển pha và co-op trên Boss. Đây không
+phải PASS suy ra từ `BOSS-GAUGE/CLOCK`.
 
-Lượt `qa1218-pve-mobs-semantic-100-current-r1` và `r2` đã thử recipe semantic
+Lượt `qa1218-pve-mobs-semantic-100-current-r1` đến `r6` đã thử recipe semantic
 mới trên cùng server `a61033c3…`, client candidate 100 ms `95d41156…` và
 fixture `eead54a8…`. Các bằng chứng thành phần đều đạt khi cô lập đúng trạng
 thái: MonPen01 spawn/di chuyển, hit/removal hai stream và deliberate loss ở
@@ -235,15 +234,18 @@ thái: MonPen01 spawn/di chuyển, hit/removal hai stream và deliberate loss �
 `local/runs/qa1218-pve-mobs-semantic-composite-r1/manifest.json`.
 Tuy nhiên, khi gom thắng và thua vào một Wine Batch, lần `r1` chết ở 9/18
 Golem sau loss còn `r2` settle trước hit sống sau khi clear Golem. Vì vậy
-`PVE-MOBS` vẫn **BLOCKED** cho yêu cầu chuỗi liên tục; không cộng composite
-vào PASS tổng hợp và không xóa hai raw BLOCKED. Lần nghiệm thu tiếp theo phải
-tách phiên thắng/thua hoặc reset client giữa các objective.
+Lượt `qa1218-pve-mobs-semantic-100-current-r7` đạt **PVE-MOBS PASS** trên
+cùng hash: reset hai client giữa objective, MonGolem01 thắng trọn 18 mục tiêu
+và payout, MonPen01 spawn/AI, hit/removal hai stream, deliberate loss, hai
+panel và settlement. Evidence ở `local/runs/qa1218-pve-mobs-semantic-100-current-r7/`;
+đây là semantic runtime có reset client có kiểm soát, không phải soak test.
+Các raw FAIL/BLOCKED r1–r6 vẫn giữ nguyên để truy vết flakiness.
 
 Lượt `qa1218-golem-win-100-current-r1` trên server `a61033c3…` với client
 100 ms archive `95d41156…` đã đạt **GOLEM-WIN PASS**: hai phía hạ đủ 18 Golem,
 panel PERFECT, payout và DB/lobby khớp. Đây là bằng chứng riêng cho cặp hash này;
 `GOLEM-WIN BLOCKED` trên client archive `533eb886…` vẫn được giữ nguyên và không
-được thay thế chéo hash. `PVE-BOSS/PVE-MOBS` vẫn cần semantic runtime riêng.
+được thay thế chéo hash. `PVE-BOSS` vẫn cần semantic runtime riêng.
 
 Lượt Shop `qa1218-pet-swap-100-current-r1` dùng cùng candidate 100 ms và fixture
 Pet đã sở hữu: đổi Bunny → Dragoni → Bé Bông, mua thức ăn, dùng lên Pet, kiểm
@@ -293,8 +295,8 @@ action window và DB khớp). Evidence lần lượt ở
 `local/runs/qa1218-golem-lanes-r2/GOLEM-MISS/1/`.
 `GOLEM-LANE-HOST` giữ **BLOCKED** vì vùng Golem sau removal không đủ rõ để
 chấm handover; evidence ở `local/runs/qa1218-golem-lanes-r2/GOLEM-LANE-HOST/1/`.
-Không suy rộng các ca này thành nghiệm thu toàn bộ PVE; `PVE-BOSS/PVE-MOBS`
-vẫn cần chuỗi semantic riêng.
+Không suy rộng các ca này thành nghiệm thu toàn bộ PVE; `PVE-BOSS` vẫn cần
+chuỗi semantic riêng, còn `PVE-MOBS` chỉ PASS trong phạm vi hai map đã chạy.
 
 ### Boss loss và quit lifecycle · 18/12/2026
 
@@ -339,7 +341,8 @@ Lô `qa1218-monster-roster-current-r1` trên cùng candidate đạt **PASS** cho
 đúng map, HUD và số delegation khớp (Pen 10, Seal 8, Snow 21 mỗi phía; Turtle
 đã xác nhận bốn ô tím ban đầu rời đúng). Đây chỉ là kiểm khởi tạo/hiển thị,
 chưa đóng AI, sát thương, thắng/thua hay chuyển wave; các ca hit/defeat và
-`PVE-MOBS` vẫn cần trận semantic riêng.
+`PVE-MOBS` đã có semantic runtime PASS trên candidate 100 ms; các map khác vẫn
+được giới hạn theo phạm vi bằng chứng của từng ca.
 
 Lô tiếp theo `qa1218-monster-hit-current-r1` đạt **PASS** cho `PEN-HIT`,
 `SEAL-HIT`, `TURTLE-HIT` và `SNOW-HIT`: mỗi map ghi hit/removal hợp lệ trên
