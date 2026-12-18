@@ -2,9 +2,9 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (88 ca,
-không cộng trùng giữa các lượt): **77 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **56/61 PASS, 0 FAIL, 5 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (89 ca,
+không cộng trùng giữa các lượt): **78 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **57/62 PASS, 0 FAIL, 5 BLOCKED**;
 P1 **19/25 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
@@ -121,6 +121,12 @@ tài khoản, số dư và kho không đổi ngoài giao dịch kiểm soát. Ev
 Các lượt r2–r6 chỉ là lỗi đóng gói/layout hoặc server candidate cũ, giữ nguyên
 raw evidence và không cộng vào kết quả. PASS này chỉ áp dụng cho cặp hash candidate
 trên; không nâng các FAIL/BLOCKED lịch sử của RC2/RC3/RC4.
+
+Lượt `qa1218-shop-gift-r2` đạt `RC3-19b PASS`: A tặng một vật phẩm cho B,
+người nhận thấy đúng món sau đăng nhập lại, số dư người gửi bị trừ đúng một
+lần và DB/biên nhận không có giao dịch kép. Evidence ở
+`local/runs/qa1218-shop-gift-r2/RC3-19b/1/`; đây là kiểm hành vi tặng quà
+trên VI candidate, không suy rộng sang mọi SKU hoặc giao diện EN/KO.
 
 ### PVP-SIX runtime regression · 18/12/2026
 
