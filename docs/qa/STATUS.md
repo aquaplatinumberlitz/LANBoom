@@ -56,6 +56,15 @@ sau `BẮT ĐẦU`, không có waiting/countdown/room; `CUSTOM-MAP` tiếp tục
 Shop, cổng, peer và quay lại sảnh vẫn mở. Các kết quả này chưa cộng vào aggregate
 93 ca cho đến khi có report chuẩn của runner; không kế thừa PASS lịch sử khác hash.
 
+Bản đóng gói lại sau sửa Tournament — 18/12
+
+`qa1218-tournament-fix-server-r5.tar.gz` được tạo lại bằng `tools/rust_service_package.py` từ toàn bộ binary release, manifest được kiểm tra thành công (SHA-256 archive `18b18452671bf12f77694202684bb9e7e1e7f2f57b3af0be172ff91ee3490aa4, manifest `a1d547a56613b61ff5de86d7a8b5a93a678870432a1f76355e68565c038056bf). Runtime smoke `qa1218-tournament-fix-runtime-r2` dùng package này đã mở được launcher/lobby và gửi request global `C→S 695` với `tournament_id=0xFFFF`; ảnh cuối vẫn là phòng/lobby, không quan sát được `S→C 519`, bracket QF, trận loại trực tiếp hoặc champion settlement. Vì vậy bản sửa route target được kiểm static/unit nhưng chưa đóng runtime; `TOURNAMENT-BRACKET` giữ `PASS_CORE`, phần QF/SF/final/reconnect/reward giữ **NOT TESTED**. Lượt r2 kết thúc với lỗi harness khi probe đọc DB tạm sau khi Batch dọn prefix; không dùng lỗi harness làm lỗi gameplay.
+
+
+Lượt kiểm lại Plaza/Fishing trên package đã đóng gói r5 — 18/12
+
+`qa1218-priority-plaza-probe-r2` xác nhận chuỗi lobby → chuyển kênh → Quảng trường (`495`) và nhận actors (`496`), sau đó dừng ở bước quan sát; chưa kiểm Shop/cổng, peer movement, back-lobby hoặc relogin nên Plaza giữ **PARTIAL**. `qa1218-plaza-fishing-runtime-r4` chạy Pond1 → mở hộp → chọn cần/mồi → cast → bite → catch; event `664` ghi `fish_caught=true`, thưởng `500`, số dư tăng đúng một lần. Lượt `r5` chụp thêm thao tác sau catch nhưng không tạo thêm event catch và số dư không tăng thêm; giữ invariant không nhân đôi ở mức quan sát được. Persistence sau relogin, góc nhìn peer và hết phiên vẫn **NOT TESTED**. Hai run dùng server archive `qa1218-tournament-fix-server-r5.tar.gz` (SHA-256 `18b18452671bf12f77694202684bb9e7e1e7f2f57b3af0be172ff91ee3490aa4).
+
 Repo có bằng chứng runtime lịch sử: rank ở `local/runs/p501a-verify/`, Plaza ở
 `local/runs/p501b-verify/` và `p496-plaza-verify/`, câu cá ở
 `local/runs/p502b-verify/`, map sáng tạo ở `local/runs/p502a-verify/`, và nhánh
