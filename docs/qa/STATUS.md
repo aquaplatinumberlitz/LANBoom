@@ -65,6 +65,8 @@ Lượt kiểm lại Plaza/Fishing trên package đã đóng gói r5 — 18/12
 
 `qa1218-priority-plaza-probe-r2` xác nhận chuỗi lobby → chuyển kênh → Quảng trường (`495`) và nhận actors (`496`), sau đó dừng ở bước quan sát; chưa kiểm Shop/cổng, peer movement, back-lobby hoặc relogin nên Plaza giữ **PARTIAL**. `qa1218-plaza-fishing-runtime-r4` chạy Pond1 → mở hộp → chọn cần/mồi → cast → bite → catch; event `664` ghi `fish_caught=true`, thưởng `500`, số dư tăng đúng một lần. Lượt `r5` chụp thêm thao tác sau catch nhưng không tạo thêm event catch và số dư không tăng thêm; giữ invariant không nhân đôi ở mức quan sát được. Persistence sau relogin, góc nhìn peer và hết phiên vẫn **NOT TESTED**. Hai run dùng server archive `qa1218-tournament-fix-server-r5.tar.gz` (SHA-256 `18b18452671bf12f77694202684bb9e7e1e7f2f57b3af0be172ff91ee3490aa4).
 
+`qa1218-plaza-fishing-explore-r5` mở rộng bằng chứng Plaza: shortcut → stage → actors → ảnh render Pond1 hợp lệ, di chuyển sang phải, rồi rời Plaza và trở lại lobby (`native_tls_c4_plaza_returned`). Shop/cổng và góc nhìn peer chưa được kiểm, nên giữ **PARTIAL**; ảnh `probe-plaza.png` và `probe.json` là bằng chứng render/runtime riêng.
+
 Repo có bằng chứng runtime lịch sử: rank ở `local/runs/p501a-verify/`, Plaza ở
 `local/runs/p501b-verify/` và `p496-plaza-verify/`, câu cá ở
 `local/runs/p502b-verify/`, map sáng tạo ở `local/runs/p502a-verify/`, và nhánh
