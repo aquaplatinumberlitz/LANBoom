@@ -38,11 +38,13 @@ Lượt T1 `qa1218-t1-final` trên cùng server candidate đạt `CATALOG PASS`
 Evidence/nhật ký ở `local/runs/qa1218-t1-final/`; đây chỉ là kiểm dữ liệu,
 linter và regression Rust, không thay thế các ca Wine hành vi ở dưới.
 
-### Hàng đợi mode ưu tiên mới · 18/12/2026
+### Hàng đợi mode ưu tiên hiện hành · 18/12/2026
 
-Theo chỉ đạo mới nhất, năm ca được đăng ký thêm: `RANKED-SUPER` (P0),
-`TOURNAMENT-BRACKET` (P0), `PLAZA-SQUARE` (P1), `PLAZA-FISHING` (P1) và
-`CUSTOM-MAP` (P1). Lô gate có giới hạn
+Theo chỉ đạo mới nhất, mọi lô runtime trước Shop phải ưu tiên theo thứ tự:
+`PVP-FOUR`/`PVP-SIX` (P0), `RANKED-SUPER` (P0), `PVE-MOBS`/Monster (P0),
+`PVE-BOSS`/`BOSS-*`/`CAPTAIN-*` (P0), `TOURNAMENT-BRACKET` (P0), rồi
+`PLAZA-SQUARE` (P1), `PLAZA-FISHING` (P1) và `CUSTOM-MAP` (P1). Năm ca
+cuối được đăng ký thêm trong đợt này. Lô gate có giới hạn
 `local/runs/qa1218-priority-modes-runtime-gate-r1/` giữ nguyên BLOCKED lịch sử.
 Đã mở probe runtime trên đúng candidate 100 ms: `TOURNAMENT-BRACKET` đạt
 **PASS_CORE** khi mở nhánh 8 hạt (1 người level 55 + 7 bot), `PLAZA-FISHING`
@@ -98,6 +100,17 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 `RANKED-SUPER` là blocker P0 mới cần xử lý trước khi chuyển trọng tâm Shop/item.
 Không sửa hoặc xóa các run FAIL/BLOCKED cũ; raw probe và fixture giữ trong
 `local/runs/qa1218-priority-fixtures/` để lặp lại.
+
+Lượt chẩn đoán `qa1218-ranked-super-runtime-trace-r5/` đã chạy trên bản sao tạm
+của server candidate sau khi sửa đúng pin `manifest.json` (archive candidate gốc
+không bị thay đổi). Trace cho thấy hai client nhận đủ delivery `S→C 716, 680,
+685, 691` sau ghép, rồi tiếp tục nhận các gói ladder `690/695/696/701/702/678/676`,
+nhưng ảnh cuối vẫn ở panel `CAO THỦ BOOM`; vì vậy lỗi hiện được khoanh vào
+wire/body hoặc khả năng tương thích UI client, không còn là thiếu queue dispatch.
+Body hex chỉ phục vụ phân tích và nằm ở `local/runs/qa1218-ranked-super-runtime-
+trace-r5/f6_delivery_trace.json`; bản trace chưa phải candidate nghiệm thu và
+không nâng trạng thái `RANKED-SUPER` khỏi **FAIL_RUNTIME**. Bản vá ghi trace trong
+worktree `qa/priority-runtime-1218` vẫn là diagnostic chưa commit.
 
 
 ### 100 ms candidate on current server · 18/12/2026
