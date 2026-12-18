@@ -434,23 +434,18 @@ impl LiveFullGameHub {
         let cmd = text.trim().trim_start_matches(['!', '/', '.', '@']);
         let (opcode, encoded) = if cmd.eq_ignore_ascii_case("attendance")
             || cmd.eq_ignore_ascii_case("diemdanh")
+            || cmd.eq_ignore_ascii_case("mission")
         {
             (
-                549,
-                wire::f6_events::AttendanceRequest549 {
-                    action: 0,
-                    tab: 0,
-                    day_or_flag: 0,
-                }
-                .encode(),
+                759,
+                wire::f6_events::DailyMissionRequest759::Open { user_idx: 0 }.encode(),
             )
         } else if cmd.eq_ignore_ascii_case("stamp") {
             (
-                549,
-                wire::f6_events::AttendanceRequest549 {
-                    action: 2,
-                    tab: 0,
-                    day_or_flag: 1,
+                759,
+                wire::f6_events::DailyMissionRequest759::Claim {
+                    user_idx: 0,
+                    mission_id: 1,
                 }
                 .encode(),
             )
@@ -768,8 +763,10 @@ impl LiveFullGameHub {
             // SQLite transaction without waiting for relogin.
             // Do NOT send `S->C 224` during `TLShop` (`594`): `CTLShopDlg::OnTag1` (`0x8ec066`)
             // updates `CInvenMgr` natively and holds live pointers into `CInvenMgr`.
-            let should_sync_bag =
-                req_opcode == 667 && deliveries.iter().any(|d| d.opcode == 672) && deliveries.len() == 1;
+            let should_sync_bag = (req_opcode == 667
+                && deliveries.iter().any(|d| d.opcode == 672)
+                && deliveries.len() == 1)
+                || (req_opcode == 759 && deliveries.len() == 1 && deliveries[0].opcode == 712);
             if should_sync_bag
                 && let Some(bag) =
                     super::build_f4_inventory_224_payload(player_id, resources).await?

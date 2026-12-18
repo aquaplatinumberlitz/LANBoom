@@ -31,6 +31,7 @@ pub mod f4_shop_catalog_gate;
 pub mod f4_shop_mypage_state;
 pub mod f5_choco_bridge;
 pub mod f5_choco_router;
+pub mod f6_daily_mission;
 pub mod f6_event_dispatcher;
 pub mod f6_gachapon;
 pub mod f6_live_events;

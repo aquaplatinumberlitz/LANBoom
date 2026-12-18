@@ -232,6 +232,49 @@ pub struct F6ExchangeReceipt {
     pub profile: PlayerProfile,
 }
 
+/// Curated daily missions (`(mission_id, csysstr key_suffix, initial_progress, goal, reward_coins)`).
+pub const F6_DAILY_MISSION_SPECS: &[(u32, &str, u32, u32, u32)] = &[
+    (1, "Login", 1, 1, 20),
+    (2, "NormalPlay", 0, 1, 30),
+    (3, "NormalWin", 0, 1, 40),
+    (4, "ShopPurchase", 0, 1, 25),
+    (5, "FishingMinnow", 0, 1, 35),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailyMissionRow {
+    pub mission_id: u32,
+    pub mission_key: String,
+    pub progress: u32,
+    pub goal: u32,
+    pub reward_coins: u32,
+    pub rewarded: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailySnapshot {
+    pub day_key: i64,
+    pub dm_coins: u32,
+    pub total_checkin_days: u32,
+    pub missions: Vec<F6DailyMissionRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailyClaimReceipt {
+    pub newly_claimed: bool,
+    pub dm_coins: u32,
+    pub lucci_bonus: i64,
+    pub profile: PlayerProfile,
+    pub mission: F6DailyMissionRow,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailyShopBuyReceipt {
+    pub replayed: bool,
+    pub dm_coins: u32,
+    pub profile: PlayerProfile,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerPetRecord {
     pub pet_type: u32,
@@ -2691,6 +2734,342 @@ impl Store {
                 replayed: false,
                 consumed_skus: consumed_log,
                 profile: final_profile,
+            })
+        })
+    }
+
+    fn seed_f6_daily_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        day_key: i64,
+        now: i64,
+    ) -> Result<()> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_daily_wallets(player_id, dm_coins, total_checkin_days, last_checkin_day, updated_at)
+             VALUES(?1, 0, 0, -1, ?2)",
+            params![player_id, now],
+        )?;
+        for &(mission_id, key, init_prog, goal, reward_coins) in F6_DAILY_MISSION_SPECS {
+            tx.execute(
+                "INSERT OR IGNORE INTO f6_daily_missions(
+                    player_id, day_key, mission_id, mission_key, progress, goal, reward_coins, rewarded, updated_at
+                 ) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
+                params![
+                    player_id,
+                    day_key,
+                    i64::from(mission_id),
+                    key,
+                    i64::from(init_prog),
+                    i64::from(goal),
+                    i64::from(reward_coins),
+                    now
+                ],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn read_f6_daily_snapshot_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        day_key: i64,
+    ) -> Result<F6DailySnapshot> {
+        let (dm_coins, total_checkin_days): (i64, i64) = tx.query_row(
+            "SELECT dm_coins, total_checkin_days FROM f6_daily_wallets WHERE player_id = ?1",
+            params![player_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut stmt = tx.prepare(
+            "SELECT mission_id, mission_key, progress, goal, reward_coins, rewarded
+             FROM f6_daily_missions
+             WHERE player_id = ?1 AND day_key = ?2
+             ORDER BY mission_id ASC",
+        )?;
+        let rows = stmt.query_map(params![player_id, day_key], |r| {
+            Ok(F6DailyMissionRow {
+                mission_id: u32::try_from(r.get::<_, i64>(0)?.max(0)).unwrap_or(0),
+                mission_key: r.get(1)?,
+                progress: u32::try_from(r.get::<_, i64>(2)?.max(0)).unwrap_or(0),
+                goal: u32::try_from(r.get::<_, i64>(3)?.max(1)).unwrap_or(1),
+                reward_coins: u32::try_from(r.get::<_, i64>(4)?.max(0)).unwrap_or(0),
+                rewarded: r.get::<_, i64>(5)? != 0,
+            })
+        })?;
+        let mut missions = Vec::new();
+        for row in rows {
+            missions.push(row?);
+        }
+        Ok(F6DailySnapshot {
+            day_key,
+            dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+            total_checkin_days: u32::try_from(total_checkin_days.max(0)).unwrap_or(u32::MAX),
+            missions,
+        })
+    }
+
+    /// Increment one or more daily mission keys inside an existing SQLite transaction
+    /// (called from `finish_tx` on real match completions as well as Shop/Fishing hooks).
+    pub(crate) fn f6_daily_increment_progress_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        keys: &[&str],
+        delta: u32,
+        now: i64,
+    ) -> Result<()> {
+        if keys.is_empty() || delta == 0 {
+            return Ok(());
+        }
+        let day_key = now.div_euclid(86_400);
+        Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+        for &key in keys {
+            tx.execute(
+                "UPDATE f6_daily_missions
+                 SET progress = MIN(goal, progress + ?1), updated_at = ?2
+                 WHERE player_id = ?3 AND day_key = ?4 AND mission_key = ?5",
+                params![i64::from(delta), now, player_id, day_key, key],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Load (or idempotently seed for today's UTC calendar day) a player's F6-04 DailyMission
+    /// wallet and mission progress in SQLite.
+    pub fn f6_daily_load_or_seed(&self, player_id: i64, now: i64) -> Result<F6DailySnapshot> {
+        let day_key = now.div_euclid(86_400);
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+            Self::read_f6_daily_snapshot_tx(tx, player_id, day_key)
+        })
+    }
+
+    /// Increment progress on one or more Daily Missions for today's UTC day.
+    pub fn f6_daily_increment_progress(
+        &self,
+        player_id: i64,
+        keys: &[&str],
+        delta: u32,
+        now: i64,
+    ) -> Result<()> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::f6_daily_increment_progress_tx(tx, player_id, keys, delta, now)
+        })
+    }
+
+    /// Atomically claim a completed Daily Mission for today's UTC calendar day.
+    ///
+    /// Enforces:
+    /// - Mission must exist for `day_key = now / 86400` and have `progress >= goal`.
+    /// - Strictly once per calendar day per mission (`rewarded == 0 -> 1`).
+    /// - Credits `reward_coins` into `f6_daily_wallets` + optional `lucci_bonus` into
+    ///   `player_profiles` with `economy_ledger` idempotency.
+    pub fn f6_daily_claim_mission(
+        &self,
+        player_id: i64,
+        mission_id: u32,
+        lucci_bonus: u64,
+        now: i64,
+    ) -> Result<F6DailyClaimReceipt> {
+        let day_key = now.div_euclid(86_400);
+        let bonus_i64 = if lucci_bonus > 0 {
+            amount(lucci_bonus)?
+        } else {
+            0
+        };
+        let idem_key = format!("f6-daily-claim-{player_id}-d{day_key}-m{mission_id}");
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_daily_claim",
+            "player_id": player_id,
+            "day_key": day_key,
+            "mission_id": mission_id,
+            "lucci_bonus": lucci_bonus,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+
+            let row_opt: Option<F6DailyMissionRow> = tx
+                .query_row(
+                    "SELECT mission_id, mission_key, progress, goal, reward_coins, rewarded
+                     FROM f6_daily_missions
+                     WHERE player_id = ?1 AND day_key = ?2 AND mission_id = ?3",
+                    params![player_id, day_key, i64::from(mission_id)],
+                    |r| {
+                        Ok(F6DailyMissionRow {
+                            mission_id: u32::try_from(r.get::<_, i64>(0)?.max(0)).unwrap_or(0),
+                            mission_key: r.get(1)?,
+                            progress: u32::try_from(r.get::<_, i64>(2)?.max(0)).unwrap_or(0),
+                            goal: u32::try_from(r.get::<_, i64>(3)?.max(1)).unwrap_or(1),
+                            reward_coins: u32::try_from(r.get::<_, i64>(4)?.max(0)).unwrap_or(0),
+                            rewarded: r.get::<_, i64>(5)? != 0,
+                        })
+                    },
+                )
+                .optional()?;
+            let mut row = row_opt.ok_or(Error::InvalidInput)?;
+
+            if row.rewarded {
+                let dm_coins: i64 = tx.query_row(
+                    "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                    params![player_id],
+                    |r| r.get(0),
+                )?;
+                let profile = Self::read_profile(tx, player_id)?;
+                return Ok(F6DailyClaimReceipt {
+                    newly_claimed: false,
+                    dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+                    lucci_bonus: 0,
+                    profile,
+                    mission: row,
+                });
+            }
+            if row.progress < row.goal {
+                return Err(Error::Conflict);
+            }
+
+            tx.execute(
+                "UPDATE f6_daily_missions SET rewarded = 1, updated_at = ?1
+                 WHERE player_id = ?2 AND day_key = ?3 AND mission_id = ?4 AND rewarded = 0",
+                params![now, player_id, day_key, i64::from(mission_id)],
+            )?;
+            let is_login = row.mission_key == "Login";
+            tx.execute(
+                "UPDATE f6_daily_wallets
+                 SET dm_coins = dm_coins + ?1,
+                     total_checkin_days = total_checkin_days + CASE WHEN ?2 THEN 1 ELSE 0 END,
+                     last_checkin_day = CASE WHEN ?2 THEN ?3 ELSE last_checkin_day END,
+                     updated_at = ?4
+                 WHERE player_id = ?5",
+                params![
+                    i64::from(row.reward_coins),
+                    i64::from(u8::from(is_login)),
+                    day_key,
+                    now,
+                    player_id
+                ],
+            )?;
+            row.rewarded = true;
+
+            let profile = if bonus_i64 > 0
+                && Self::find_ledger(tx, player_id, "admin_grant", &idem_key)?.is_none()
+            {
+                let cur = Self::read_profile(tx, player_id)?;
+                let lucci = cur.lucci.checked_add(bonus_i64).ok_or(Error::Exhausted)?;
+                let updated = Self::write_profile(tx, &PlayerProfile { lucci, ..cur })?;
+                Self::insert_ledger(
+                    tx,
+                    player_id,
+                    "admin_grant",
+                    &idem_key,
+                    &req_hash,
+                    (0, bonus_i64),
+                    None,
+                    None,
+                    now,
+                )?;
+                updated
+            } else {
+                Self::read_profile(tx, player_id)?
+            };
+
+            let dm_coins: i64 = tx.query_row(
+                "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            Ok(F6DailyClaimReceipt {
+                newly_claimed: true,
+                dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+                lucci_bonus: bonus_i64,
+                profile,
+                mission: row,
+            })
+        })
+    }
+
+    /// Atomically spend `DMPoint` coins in `Siêu Thị Bong Bóng` (`C->S 759 action = 4`)
+    /// and grant the purchased item into `player_inventory` inside one SQLite transaction.
+    pub fn f6_daily_shop_buy_atomic(
+        &self,
+        player_id: i64,
+        stock_id: u32,
+        cost_coins: u32,
+        grant: &F6GrantSpec,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DailyShopBuyReceipt> {
+        idempotency_key(key)?;
+        sku(&grant.sku_id)?;
+        if cost_coins == 0 || grant.quantity == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_daily_shop_buy",
+            "player_id": player_id,
+            "stock_id": stock_id,
+            "cost_coins": cost_coins,
+            "sku_id": grant.sku_id,
+            "quantity": grant.quantity,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let day_key = now.div_euclid(86_400);
+            Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+
+            if let Some(existing) = Self::find_ledger(tx, player_id, "admin_grant", key)? {
+                if existing.request_hash != req_hash {
+                    return Err(Error::Conflict);
+                }
+                let dm_coins: i64 = tx.query_row(
+                    "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                    params![player_id],
+                    |r| r.get(0),
+                )?;
+                let profile = Self::read_profile(tx, player_id)?;
+                return Ok(F6DailyShopBuyReceipt {
+                    replayed: true,
+                    dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+                    profile,
+                });
+            }
+
+            let cur_coins: i64 = tx.query_row(
+                "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            let cost_i64 = i64::from(cost_coins);
+            if cur_coins < cost_i64 {
+                return Err(Error::InsufficientFunds);
+            }
+            let new_coins = cur_coins - cost_i64;
+            tx.execute(
+                "UPDATE f6_daily_wallets SET dm_coins = ?1, updated_at = ?2 WHERE player_id = ?3",
+                params![new_coins, now, player_id],
+            )?;
+
+            inventory::grant_item(tx, player_id, &grant.sku_id, grant.grant, grant.quantity, now)?;
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(&grant.sku_id),
+                now,
+            )?;
+            let profile = Self::read_profile(tx, player_id)?;
+            Ok(F6DailyShopBuyReceipt {
+                replayed: false,
+                dm_coins: u32::try_from(new_coins.max(0)).unwrap_or(u32::MAX),
+                profile,
             })
         })
     }

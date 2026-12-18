@@ -48,10 +48,27 @@ CSYSSTR_FIXES = {
         "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
         "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
         "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn.",
+        "DailyMission_ToolTipCoin": "Nhiệm vụ làm mới lúc 00:00 mỗi ngày!",
+        "DailyMission_RemainCoin": "Giọt đang có",
+        "DailyMission_NotEnoughPoint": "Thiếu giọt rồi, chưa mua được.",
+        "DailyMission_PurchaseResult02": "Thiếu giọt rồi, chưa mua được.",
+        "DailyMission_TapMission": "Nhiệm Vụ",
+        "DailyMission_TapShop": "Cửa Hàng",
+        "DMPoint": "Giọt",
+        "DailyMission_Guide_NormalWin": "Thắng 1 trận ở Chế độ thường.",
+        "DailyMission_Guide_ShopPurchase": "Mua đồ tại Siêu thị / Cửa hàng.",
+        "DailyMission_Guide_FishingMinnow": "Câu cá tại hồ Quảng trường.",
+        "DailyMission_Mission_ShopPurchase": "Mua đồ ở Siêu thị",
+        "stock:8000281": "Vé BingBing",
     },
     "en": {
         "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
         "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent.",
+        "DailyMission_ToolTipCoin": "Missions reset daily at 00:00!",
+        "DailyMission_TapMission": "Missions",
+        "DailyMission_TapShop": "Shop",
+        "DMPoint": "Drop",
+        "stock:8000281": "BingBing Ticket",
     },
 }
 
@@ -206,9 +223,11 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
     """Return {lang: {'FxContents:MagicMarket/...': (orig_raw, rendered_img), ...}}."""
     raw_btn4, clean_btn4 = build_clean_74x88_blue_btn(kr_dir)
     raw_hide4 = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "MagicMarket/S_BtHide")
+    raw_dm_undo = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "DailyMission/S_BtUndo")
+    raw_dm_hide = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "DailyMission/S_BtHide")
     raw_tl_undo = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "Dialog/Dlg_TLShop_Btn_Undo")
     raw_tl_hide = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "Dialog/Dlg_TLShop_Btn_Hide")
-    assert raw_hide4 and raw_tl_undo and raw_tl_hide
+    assert raw_hide4 and raw_dm_undo and raw_dm_hide and raw_tl_undo and raw_tl_hide
 
     raw_ok5, clean_ok5 = build_clean_102x150_cyan_btn(kr_dir)
     raw_bg, clean_bg = build_clean_enterbg(kr_dir)
@@ -238,6 +257,8 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
             "FxContents:MagicMarket/Img_Enterbg": (raw_bg, bg_im),
             "FxContents:MagicMarket/BtOk": (raw_ok5, ok_im),
+            "FxContents:DailyMission/S_BtUndo": (raw_dm_undo, undo_im),
+            "FxContents:DailyMission/S_BtHide": (raw_dm_hide, hide_im),
             "fx:Dialog/Dlg_TLShop_Btn_Undo": (raw_tl_undo, undo_im),
             "fx:Dialog/Dlg_TLShop_Btn_Hide": (raw_tl_hide, hide_im),
         }
@@ -326,6 +347,71 @@ def update_overrides_json(path: Path) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def patch_ca_exe_unlock_dailymission(ca_exe: Path) -> str:
+    """Unlock `CDailyMissionMgr` toolbar button `BtDailyCa` (`kind 8`, VA `0x00496107`: `xor al, al` -> `mov al, 1`)."""
+    data = bytearray(ca_exe.read_bytes())
+    pe_off = struct.unpack_from("<I", data, 0x3C)[0]
+    n_sec = struct.unpack_from("<H", data, pe_off + 6)[0]
+    opt_sz = struct.unpack_from("<H", data, pe_off + 20)[0]
+    image_base = struct.unpack_from("<I", data, pe_off + 52)[0]
+    sec_off = pe_off + 24 + opt_sz
+    target_va = 0x00496100
+    file_off = None
+    for i in range(n_sec):
+        s = sec_off + i * 40
+        vsz, va, rsz, rptr = struct.unpack_from("<4I", data, s + 8)
+        lo = image_base + va
+        if lo <= target_va < lo + max(vsz, rsz):
+            file_off = rptr + (target_va - lo)
+            break
+    assert file_off is not None, "VA 0x00496100 not found in PE sections"
+    orig = b"\x55\x8b\xec\x51\x89\x4d\xfc\x32\xc0\x8b\xe5\x5d\xc3"
+    patched = b"\x55\x8b\xec\x51\x89\x4d\xfc\xb0\x01\x8b\xe5\x5d\xc3"
+    cur = bytes(data[file_off : file_off + len(orig)])
+    if cur == patched:
+        return "already-patched"
+    assert cur == orig, f"Unexpected bytes at 0x00496100: {cur.hex()}"
+    data[file_off : file_off + len(patched)] = patched
+    ca_exe.write_bytes(data)
+    return "patched"
+
+
+def patch_fxstock_names(game_dir: Path, lang: str) -> list[str]:
+    """Patch specific `fxstock0..3.ini` item display names (949x) such as `VQMM_Glory` -> `Vé BingBing`."""
+    renames = {
+        "vi": {"VQMM_Glory": "Vé BingBing"},
+        "en": {"VQMM_Glory": "BingBing Ticket"},
+    }.get(lang, {})
+    if not renames:
+        return []
+    patched = []
+    for ini_path in sorted(game_dir.glob("fxstock*.ini")):
+        orig = ini_path.read_bytes()
+        raw = c949x.ssi_read(orig)
+        n = struct.unpack_from("<I", raw, 0)[0]
+        out, p = bytearray(raw[:4]), 4
+        changed_here = False
+        for _ in range(n):
+            ln = struct.unpack_from("<I", raw, p + 5)[0]
+            name_b = raw[p + 9 : p + 9 + ln]
+            q = p + 9 + ln
+            icon = struct.unpack_from("<I", raw, q + 12)[0]
+            end = p + 129 + ln + icon
+            name_s = c949x.decode(name_b)
+            if name_s in renames:
+                new_s = renames[name_s]
+                name_b = c949x.encode(new_s)
+                changed_here = True
+                patched.append(f"{ini_path.name}: {name_s!r} -> {new_s!r}")
+            out += raw[p : p + 5] + c949x.packed(name_b) + raw[q:end]
+            p = end
+        if p != len(raw):
+            raise ValueError(f"{ini_path}: trailing bytes")
+        if changed_here:
+            ini_path.write_bytes(c949x.ssi_write(orig, bytes(out)))
+    return patched
+
+
 def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     built = build_all_sprites(kr_dir)[lang]
     by_pack: dict[str, dict[str, bytes]] = {}
@@ -344,6 +430,15 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     print(f"Patched {ssd_path} ({len(changed)} strings):")
     for k, (old_v, new_v) in sorted(changed.items()):
         print(f"  {k}: {old_v!r} -> {new_v!r}")
+
+    stock_changes = patch_fxstock_names(game_dir, lang)
+    if stock_changes:
+        print("Patched fxstock names:", stock_changes)
+
+    ca_exe = game_dir / "CA.exe"
+    if ca_exe.is_file():
+        st = patch_ca_exe_unlock_dailymission(ca_exe)
+        print(f"CA.exe DailyMission unlock (0x00496107): {st}")
 
 
 def main() -> None:

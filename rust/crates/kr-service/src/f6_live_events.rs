@@ -15,7 +15,7 @@ use kr_wire::kr00967::{
     f6_events::{
         AttendanceDayEntry, AttendanceRequest549, CaPassClientAction, CaPassTierEntry,
         MagicBookListingEntry, QuestClientRequest, QuestEntry48, QuestTableRow277,
-        TlShopCatalogEntry, TlShopFrame, decode_capass_request_668, decode_daily_mission_759,
+        TlShopCatalogEntry, TlShopFrame, decode_capass_request_668,
         decode_quest_dlg_open_512, encode_attendance_712,
         encode_attendance_gauge_713, encode_capass_claim_661_tag8, encode_capass_exchange_661_tag9,
         encode_capass_open_661_tag0, encode_capass_season_661_tag1, encode_capass_tiers_661_tag3,
@@ -110,6 +110,7 @@ pub struct F6LiveEventsEngine {
     players: HashMap<i64, PlayerLiveEventState>,
     gachapon: crate::f6_gachapon::F6GachaponEngine,
     magic_market: crate::f6_magic_market::F6MagicMarketEngine,
+    daily_mission: crate::f6_daily_mission::F6DailyMissionEngine,
     english: bool,
 }
 
@@ -119,6 +120,7 @@ impl F6LiveEventsEngine {
             players: HashMap::new(),
             gachapon: crate::f6_gachapon::F6GachaponEngine::with_english(english),
             magic_market: crate::f6_magic_market::F6MagicMarketEngine::with_english(english),
+            daily_mission: crate::f6_daily_mission::F6DailyMissionEngine::with_english(english),
             english,
         }
     }
@@ -490,10 +492,13 @@ impl F6LiveEventsEngine {
         // - `CA.exe` never pops up `AttendanceKing.luc` dialogs when pressing Lobby Back;
         // - Both `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) stay cleanly hidden on the
         //   Lobby toolbar while working live events (`BtTLShop`, `BtMagicMarket`) remain active.
-        // Enable working F6 toolbar entries (`(0, 0)` = `BtBasket` Đập trứng may mắn,
-        // `(0, 4)` = `BtTLShop`, `(0, 5)` = `BtBingBing` Quay BingBing,
-        // `(2, 11)` = `BtMagicMarket`) while keeping unfinished
-        // `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) cleanly hidden.
+        // Enable verified F6 toolbar entries:
+        // - `(0, 0)` = `BtBasket` (F6-02 Đập trứng may mắn)
+        // - `(0, 4)` = `BtTLShop` (F6-03 Cửa hàng Thời gian)
+        // - `(0, 5)` = `BtBingBing` (F6-01 Quay BingBing)
+        // - `(1, 8)` = `BtDailyCa` (F6-04 Nhiệm Vụ Bong Bóng & Điểm danh ngày; silent sync on stage enter, zero popup spam!)
+        // - `(2, 11)` = `BtMagicMarket` (F6-03 Chợ Ma Thuật)
+        // Keep unfinished `(1, 9)` = `BOOM PASS` (F6-09) cleanly hidden until verified.
         Ok(vec![C4Delivery::packet(
             player_id,
             719,
@@ -502,8 +507,9 @@ impl F6LiveEventsEngine {
                     (0, 0, true),
                     (0, 4, true),
                     (0, 5, true),
-                    (1, 8, false),
+                    (1, 8, true),
                     (1, 9, false),
+                    (1, 10, true),
                     (2, 11, true),
                 ],
                 &[],
@@ -590,16 +596,9 @@ impl F6LiveEventsEngine {
                 ))
             }
             549 => self.handle_attendance(store, player_id, body, now_utc),
-            759 => {
-                let (action, tab) = decode_daily_mission_759(body)?;
-                let synth = AttendanceRequest549 {
-                    action: if action == 0 { 0 } else { 2 },
-                    tab,
-                    day_or_flag: if action == 0 { 0 } else { 1 },
-                }
-                .encode()?;
-                self.handle_attendance(store, player_id, &synth, now_utc)
-            }
+            759 => self
+                .daily_mission
+                .dispatch(store, player_id, body, now_utc),
             668 => self.handle_capass(store, player_id, body, now_utc),
             762 => {
                 if body.len() != 10 {
@@ -1397,6 +1396,12 @@ impl F6LiveEventsEngine {
                         now_utc,
                     ) {
                         Ok(receipt) => {
+                            let _ = store.f6_daily_increment_progress(
+                                player_id,
+                                &["ShopPurchase"],
+                                1,
+                                now_utc,
+                            );
                             if usize::from(slot_idx) < 10 {
                                 state.tlshop_sold_mask |= 1u16 << usize::from(slot_idx);
                             }
@@ -2338,7 +2343,7 @@ mod tests {
             .expect("daily mission 759");
         assert_eq!(
             dm759_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![712, 713]
+            vec![712, 712, 713]
         );
 
         let _ = std::fs::remove_dir_all(dir);

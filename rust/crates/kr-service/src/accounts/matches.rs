@@ -256,6 +256,26 @@ fn finish_tx(
             params![label(&player.outcome)?,label(&player.exit)?,record.id,player.slot])? != 1
         { return Err(Error::Conflict); }
     }
+    if !finish.reason.cancelled() {
+        for participant in &record.start.players {
+            let won = finish
+                .players
+                .iter()
+                .any(|fp| fp.slot == participant.slot && fp.outcome == MatchOutcome::Win);
+            let keys: &[&str] = if won {
+                &["NormalPlay", "NormalWin"]
+            } else {
+                &["NormalPlay"]
+            };
+            Store::f6_daily_increment_progress_tx(
+                tx,
+                participant.player_id,
+                keys,
+                1,
+                finish.ended_at,
+            )?;
+        }
+    }
     Ok(MatchRecord {
         finish: Some(finish),
         ..record

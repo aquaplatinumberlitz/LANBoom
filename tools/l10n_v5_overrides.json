@@ -4270,7 +4270,7 @@
     "stock:8000269": "Loa sticker Nhanh N..",
     "stock:8000271": "Hộp ngẫu nhiên bom..",
     "stock:8000272": "Bom nước ngọc như..",
-    "stock:8000281": "VQMM_Glory",
+    "stock:8000281": "Vé BingBing",
     "stock:80014": "Gương show show s..",
     "stock:80017": "HH cấp bậc 1",
     "stock:80018": "HH cấp bậc 2",
@@ -4468,7 +4468,18 @@
     "stock:1600052": "Vé thử lại Siêu cấp",
     "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
     "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
-    "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn."
+    "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn.",
+    "DailyMission_ToolTipCoin": "Nhiệm vụ làm mới lúc 00:00 mỗi ngày!",
+    "DailyMission_RemainCoin": "Giọt đang có",
+    "DailyMission_NotEnoughPoint": "Thiếu giọt rồi, chưa mua được.",
+    "DailyMission_PurchaseResult02": "Thiếu giọt rồi, chưa mua được.",
+    "DailyMission_TapMission": "Nhiệm Vụ",
+    "DailyMission_TapShop": "Cửa Hàng",
+    "DMPoint": "Giọt",
+    "DailyMission_Guide_NormalWin": "Thắng 1 trận ở Chế độ thường.",
+    "DailyMission_Guide_ShopPurchase": "Mua đồ tại Siêu thị / Cửa hàng.",
+    "DailyMission_Guide_FishingMinnow": "Câu cá tại hồ Quảng trường.",
+    "DailyMission_Mission_ShopPurchase": "Mua đồ ở Siêu thị"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8690,7 +8701,12 @@
     "Pet_InventoryToolTip_Name": "%s\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n",
     "Pet_InventoryToolTip_None": "<font style=bold color=white>%s</font>\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n",
     "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
-    "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent."
+    "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent.",
+    "DailyMission_ToolTipCoin": "Missions reset daily at 00:00!",
+    "DailyMission_TapMission": "Missions",
+    "DailyMission_TapShop": "Shop",
+    "DMPoint": "Drop",
+    "stock:8000281": "BingBing Ticket"
   },
   "exe_literal_rows": [
     {
