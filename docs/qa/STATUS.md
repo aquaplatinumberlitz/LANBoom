@@ -38,6 +38,14 @@ client 100 ms `95d411…` (`qa1222-pve-mobs-runtime-r2-client95d`) đạt toàn 
 `PVE-MOBS` PASS; client `533eb…` hiện hành vẫn FAIL direct Golem-start như trên.
 Không cộng chéo hai hash và không dùng PASS đối chứng để che FAIL hiện tại.
 
+Lô roster `qa1222-monster-roster-hit-runtime-r1` bổ sung `SEAL-HIT` **PASS**
+(một lần loại MonSeal01 trên hai stream) và `TURTLE-HIT` **PASS** (hai lần loại
+MonTurtle01 trên hai stream), cùng fixture/server hiện hành. `SNOW-HIT` giữ
+**FAIL harness** vì client B không tạo được game window sau khi listener/TLS đã
+khởi động; ảnh đen và `B-startup-failed.log` được giữ ở
+`local/runs/qa1222-monster-roster-hit-runtime-r1/SNOW-HIT/1/`, chưa quy thành
+lỗi luật Snow. Cần một lượt sạch riêng cho Snow trước khi kết luận roster này.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
