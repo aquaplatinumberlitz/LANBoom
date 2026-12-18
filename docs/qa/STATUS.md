@@ -51,6 +51,17 @@ Sau `175 → 202 → 86`, cả hai client nhận `return180` và
 panel cuối và chưa xác nhận relogin đầy đủ, nên `RANKED-SUPER` lifecycle tổng thể
 tiếp tục **BLOCKED**. Bằng chứng không thay thế FAIL/BLOCKED lịch sử.
 
+Lượt kiểm tra tiếp `qa1219-ranked-lifecycle-fix-v4` trên archive thử nghiệm
+`qa1219-room-result-fix-server-v3.tar.gz` (manifest SHA-256
+`c6bd74768b8bad3dc06007024d9209c22f9f3e0c5b5746b72f09c7152f29b86a`, archive
+SHA-256 `05ca9240fcd30fdf219706ea58efe36c71c3c4e1c48aa3f248e63553e192dc4`) vẫn
+nhận đủ `175 → 202 → 86 → 180` và refresh, không có `errorcode=10` hay stream bị
+đóng, nhưng ảnh sau kết quả vẫn giữ overlay Rank và harness không xác nhận được
+lobby/relogin. Thử nghiệm gửi trễ `return241/return91` đã bị loại bỏ: guard lobby
+chỉ hợp lệ sau khi membership đã rời phòng, trong khi nhánh `86` đang ở
+`Ending`; không ghi nhận đây là bản sửa. Giữ `RANKED-SUPER` tổng thể
+**BLOCKED**, không đổi verdict lịch sử và không đóng gói candidate v3 làm nền QA.
+
 Regression `room_io::p532_crash_hunter_tests` đạt **6/6** (bao gồm
 `full_game_result_close_86_keeps_ending_membership_for_return_batches`).
 
