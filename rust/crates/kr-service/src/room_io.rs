@@ -694,6 +694,7 @@ pub enum Guard {
     },
     Member(Membership, Option<u64>),
     Outcome(Membership, u64),
+    OutcomeReturn(Membership, u64),
     Life {
         recipient: Membership,
         source: Membership,
@@ -3154,7 +3155,12 @@ impl Session {
                 r.model.current(member) && r.model.phase == Phase::Armed { round }
             }
             Guard::Member(key, round) => r.model.deliverable(key, round),
-            Guard::Outcome(key, round) => r.model.outcome_deliverable(key, round),
+            Guard::Outcome(key, round) => {
+                r.model.outcome_deliverable(key, round)
+                    && !(batch.packets.iter().any(|(_, reply)| reply.opcode == 180)
+                        && r.model.outcome_return_requested(key))
+            }
+            Guard::OutcomeReturn(key, round) => r.model.outcome_deliverable(key, round),
             Guard::Life {
                 recipient,
                 source,
@@ -4679,6 +4685,29 @@ impl Session {
                 // membership and invalidates the queued `return180`/refresh
                 // batches, which makes the client show error code 10.
                 if matches!(next.phase, Phase::Ending { .. }) {
+                    let round = next.round_generation();
+                    if next.request_outcome_return(m.key)? {
+                        let returning = if r.rules.team_results() {
+                            packet(180, crate::four_results::return_body(r.selector as u8)?)
+                        } else {
+                            r.reply(
+                                Template::Return180,
+                                Some(wire::selector_reply(
+                                    r.body(Template::Return180),
+                                    180,
+                                    r.selector as u8,
+                                )?),
+                            )
+                        };
+                        let mut immediate = Runtime::member_batch(
+                            m.key,
+                            Some(round),
+                            0,
+                            vec![("return180-early".into(), returning)],
+                        );
+                        immediate.guard = Guard::OutcomeReturn(m.key, round);
+                        effects.push((self.identity, immediate));
+                    }
                     next.observe_closed(m.key)?;
                     dropped_after_abort = true;
                 } else {

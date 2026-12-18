@@ -1,5 +1,26 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Candidate result-close 100 ms · 19/12/2026
+
+Bản sửa Rank/result-close `fb9fb8f8` đã được build và đóng gói riêng trên candidate 100 ms:
+archive `local/runs/qa1219-ranked-lifecycle-candidate-100-r2/BoomServer-Linux.tar.gz`
+(SHA-256 `f791ce9f4c8e76c2701b7765f48d9f496530f25ff89cd44d0f673a7f52e579e0`),
+manifest `843479062e1b117086ec0675b7171b3182a6072c9d0586c936abdbabe72c0c2e`.
+Build này không thay thế baseline RC2/RC3/RC4 và không cộng chéo vào aggregate lịch sử.
+
+`qa1219-ranked-lifecycle-candidate-100-r5/runtime-early-exit` chạy lại Rank bằng
+fixture level 55, bot `PéKẹo9x`: trận thật phát `175` trên cả hai stream; đóng bảng
+kết quả gửi `86`; server giữ membership Ending, phát đúng một `return180` mỗi stream,
+client gửi refresh `585` và không có stream close/errorcode=10. Sidecar ghi đúng một
+lịch sử thua `-17`, ELO `1000 → 983`, không có bản ghi trùng. Ảnh sau thoát quay về
+Rank panel như lượt timing trước; relogin/rejoin và chuỗi thắng liên tiếp chưa chạy.
+Ca result-close/early-exit được nâng **PASS_CORE** trên candidate này; `RANKED-SUPER`
+tổng thể giữ **RELOGIN_BLOCKED** và không xóa các FAIL/BLOCKED lịch sử.
+
+Hồi quy `qa1219-rank-candidate-pvp-rewards` trên cùng archive đạt **PVP-REWARDS PASS**
+(hai ván, settlement/UI/DB đúng). Unit `p532_crash_hunter` đạt **6/6** và
+`elimination_tournament` đạt **2/2** sau bản sửa. Candidate chưa được merge hoặc phát hành.
+
 ### Follow-up runtime hiện tại · 19/12/2026
 
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng

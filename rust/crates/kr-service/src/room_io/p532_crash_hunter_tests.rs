@@ -9,6 +9,8 @@ fn full_game_two_player_room() -> (Shared, Session, Session) {
         rt.model.set_player_round();
         rt.bodies.insert(Template::Listing91, vec![0; 4]);
         rt.bodies.insert(Template::Map117, vec![0x5a]);
+        rt.bodies
+            .insert(Template::Return180, kr_wire::kr00967::return180(0).unwrap());
         let template = crate::account_bridge::local::native::fixtures::PLAYER;
         let body: Vec<u8> = (0..template.len())
             .step_by(2)
@@ -246,6 +248,16 @@ fn full_game_result_close_86_keeps_ending_membership_for_return_batches() {
     host.packet(86, &[])
         .expect("result-panel return handshake must not retire the room member");
     assert!(host.is_active_member());
+    let early_return = host
+        .inbox
+        .try_recv()
+        .expect("early result close must receive an immediate return180");
+    assert_eq!(early_return.packets.len(), 1);
+    assert_eq!(early_return.packets[0].1.opcode, 180);
+    assert!(
+        host.inbox.try_recv().is_err(),
+        "delayed return180 must be suppressed"
+    );
     assert!(guest.inbox.try_recv().is_err());
 }
 

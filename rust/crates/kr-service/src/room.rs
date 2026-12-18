@@ -276,6 +276,9 @@ pub struct Room {
     pub(crate) pvp_draw_after: std::time::Duration,
     pub(crate) participants: BTreeMap<Membership, Participant>,
     pub(crate) full_game_fast_timing: bool,
+    /// Members that requested the result return before the delayed native
+    /// `return180` batch became due.
+    outcome_returns_requested: BTreeSet<Membership>,
 }
 impl Default for Room {
     fn default() -> Self {
@@ -322,6 +325,7 @@ impl Default for Room {
             pvp_draw_after: crate::four_results::PVP_ROUND_TIMEOUT_DRAW,
             participants: BTreeMap::new(),
             full_game_fast_timing: false,
+            outcome_returns_requested: BTreeSet::new(),
         }
     }
 }
@@ -1145,6 +1149,7 @@ impl Room {
         }
         self.bombs.finish();
         self.participants.clear();
+        self.outcome_returns_requested.clear();
         self.f2_special = None;
         self.captain_round = None;
         if let Some(terrain) = &mut self.terrain {
@@ -1206,6 +1211,7 @@ impl Room {
             member.late_after_abort = 0;
         }
         self.aborted = None;
+        self.outcome_returns_requested.clear();
         self.round = round;
         self.last_blast = None;
         self.armed_at = None;
@@ -1409,6 +1415,18 @@ impl Room {
         self.current(key)
             && matches!(self.phase, Phase::Ending { round: current, .. } if current == round)
     }
+    pub(crate) fn outcome_return_requested(&self, key: Membership) -> bool {
+        self.outcome_returns_requested.contains(&key)
+    }
+    pub(crate) fn request_outcome_return(&mut self, key: Membership) -> io::Result<bool> {
+        let Phase::Ending { round, .. } = self.phase else {
+            return Err(io::Error::other("outcome return requires ending room"));
+        };
+        if !self.outcome_deliverable(key, round) {
+            return Err(io::Error::other("stale outcome return request"));
+        }
+        Ok(self.outcome_returns_requested.insert(key))
+    }
     /// Display only: an accepted elimination may identify the opponent
     /// touching the bubble. Never infer a kill from the last bomb owner.
     pub(crate) fn record_contact(&mut self, victim: u8, contact: u8) {
@@ -1494,6 +1512,7 @@ impl Room {
         if *current != round || !refreshed.insert(key) {
             return Err(io::Error::other("duplicate/stale outcome completion"));
         }
+        self.outcome_returns_requested.remove(&key);
         if refreshed.len() == self.members.len() {
             self.aborted = Some((round, self.members.values().map(|m| m.key).collect()));
             self.f2_special = None;
