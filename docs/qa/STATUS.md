@@ -56,6 +56,35 @@ readiness với mã S1 `1`; không có ảnh hoặc packet runtime hợp lệ v�
 dùng để thay đổi verdict. Cần tạo package từ manifest/config hiện tại trước
 lượt xác minh decoder tiếp theo.
 
+Package đã được tạo lại đúng sidecar (`manifest.sha256`), binary giữ hash
+`c46b7d1e…`, archive tạm `5097995d…`. Lượt
+`qa1218-ranked-super-runtime-botroom-single-decoder-r5` khởi động S1 thành
+công và ghi `bot_match_room_hosted (session=1, room=1)` cùng delivery `519`
+được giải mã đúng `(session=1, room=1)`. Client vẫn ở panel Rank sau 18 giây,
+không Ready/trận/settlement; vì vậy `RANKED-SUPER` tiếp tục **FAIL_RUNTIME**.
+Đây là bằng chứng đã loại trừ lỗi target tuple/logger, khoanh phần còn lại vào
+client state hoặc payload/sequence sau `519`.
+
+Lượt `qa1218-ranked-super-sidecar-r3` trên cùng candidate 100 ms đã vượt qua
+đường client đầy đủ: Rank queue → bot room → Ready → trận → đặt bom → bảng kết
+quả. Ảnh `010-A-match.png`, `013-A-result.png`, sự kiện `519/196/175/202` và
+sidecar `sidecar-before-close.f6_ranked.sqlite` là bằng chứng runtime. Settlement
+được ghi thật cho player 2: `ELO 1000 → 983`, `losses +1`, history
+`queue_kind=cajjang_672`, không có bracket giả. Lượt `r7` lặp lại cùng settlement
+và bảo toàn sidecar trước cleanup. Vì chưa hoàn tất được đường UI rời bảng kết
+quả về lobby rồi relogin (client giữ room/result transition), `RANKED-SUPER` được
+hạ thành **PASS_CORE / LIFECYCLE_BLOCKED**, không nâng thành PASS hoàn chỉnh; các
+FAIL lịch sử và yêu cầu rejoin vẫn giữ nguyên. Evidence: `local/runs/qa1218-ranked-
+super-sidecar-r3/` và `...-r7/`.
+
+Lượt `qa1218-tournament-room-probe-r2` kiểm UI/runtime bằng client thật trên
+package có bot và decoder mới: tạo phòng → `.giaidau` → hiện bảng đấu loại 8 vị
+trí (1 người + 7 bot), server ghi `TournamentElim695`, tạo bot room và phát
+`S→C 519` với tuple đã giải mã `(session=2, room=2)`. Đây là **PASS_CORE** cho
+đường mở bảng/seed/room target; chưa quan sát được QF → SF → Final, champion
+reward hoặc reconnect nên các phần đó vẫn **NOT TESTED**. Evidence:
+`local/runs/qa1218-tournament-room-probe-r2/`.
+
 ### Hàng đợi mode ưu tiên hiện hành · 18/12/2026
 
 Theo chỉ đạo mới nhất, mọi lô runtime trước Shop phải ưu tiên theo thứ tự:
