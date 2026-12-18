@@ -110,6 +110,12 @@ không đổi, **RC3-16-17 PASS**. Hai lượt r1/r2 trước đó chỉ `NOT TE
 do fixture ảnh thiếu `pet_target` hoặc client không tương thích; giữ nguyên raw
 evidence, không tính vào PASS mới.
 
+Lượt `qa1220-gear-peer-current-r1` trên cùng candidate chạy hai client, gắn/tháo
+ô 217 và +15 qua bốn trạng thái, vào phòng và đối chiếu ảnh peer với golden KR;
+không đổi inventory/số dư ngoài thao tác, **GEAR-PEER PASS** (121,55 giây).
+Điều này đóng projection peer cho hai slot đã kiểm, không suy rộng sang toàn bộ
+nhóm CharDeco, Nón/Áo hoặc hiệu ứng hết hạn.
+
 ### Follow-up runtime hiện tại · 19/12/2026
 
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
