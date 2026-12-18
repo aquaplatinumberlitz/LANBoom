@@ -2,9 +2,9 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (74 ca,
-không cộng trùng giữa các lượt): **64 PASS, 0 FAIL, 10 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **45/49 PASS, 0 FAIL, 4 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (78 ca,
+không cộng trùng giữa các lượt): **67 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **48/53 PASS, 0 FAIL, 5 BLOCKED**;
 P1 **17/23 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
@@ -231,6 +231,21 @@ DB/lobby khớp trên candidate 100 ms. Evidence ở
 `local/runs/qa1218-boss-win-100-current-r1/BOSS-WIN/1/`. Đây là kiểm trọn chuỗi
 Boss → Golem thắng; `PVE-BOSS` vẫn BLOCKED vì oracle semantic còn yêu cầu AI,
 damage hai chiều và respawn riêng.
+
+### Golem lane và miss regression · 18/12/2026
+
+Lô `qa1218-golem-lanes-r2` trên cùng cặp candidate 100 ms đạt
+`GOLEM-LANE PASS` (2 Golem bị loại ở lower-left lane trên cả hai client),
+`GOLEM-LANE-GUEST PASS` (3 mục tiêu, survivor lane, handover và settlement),
+và `GOLEM-MISS PASS` (hai bom trượt, không phát sinh kết quả ngoài trận; UI,
+action window và DB khớp). Evidence lần lượt ở
+`local/runs/qa1218-golem-lanes-r2/GOLEM-LANE/1/`,
+`local/runs/qa1218-golem-lanes-r2/GOLEM-LANE-GUEST/1/` và
+`local/runs/qa1218-golem-lanes-r2/GOLEM-MISS/1/`.
+`GOLEM-LANE-HOST` giữ **BLOCKED** vì vùng Golem sau removal không đủ rõ để
+chấm handover; evidence ở `local/runs/qa1218-golem-lanes-r2/GOLEM-LANE-HOST/1/`.
+Không suy rộng các ca này thành nghiệm thu toàn bộ PVE; `PVE-BOSS/PVE-MOBS`
+vẫn cần chuỗi semantic riêng.
 
 ### Monster roster runtime · 18/12/2026
 
