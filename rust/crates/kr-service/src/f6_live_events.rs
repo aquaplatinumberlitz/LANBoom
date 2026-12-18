@@ -13,13 +13,11 @@ use crate::{
 use kr_wire::kr00967::{
     CASH_SYNC_S2C_OPCODE, cash18,
     f6_events::{
-        AttendanceDayEntry, AttendanceRequest549, CaPassClientAction, CaPassTierEntry,
+        AttendanceRequest549,
         MagicBookListingEntry, QuestClientRequest, QuestEntry48, QuestTableRow277,
-        TlShopCatalogEntry, TlShopFrame, decode_capass_request_668,
-        decode_quest_dlg_open_512, encode_attendance_712,
-        encode_attendance_gauge_713, encode_capass_claim_661_tag8, encode_capass_exchange_661_tag9,
-        encode_capass_open_661_tag0, encode_capass_season_661_tag1, encode_capass_tiers_661_tag3,
-        encode_capass_user_state_661_tag7, encode_ctimestamp_16,
+        TlShopCatalogEntry, TlShopFrame,
+        decode_quest_dlg_open_512,
+        encode_attendance_gauge_713,
         encode_global_ui_buttons_719_with_names, encode_magic_book_listings_451,
         encode_magic_book_open_450, encode_magic_book_rewards_454,
         encode_quest_list_273,
@@ -52,9 +50,6 @@ struct PlayerLiveEventState {
     quests: BTreeMap<u32, QuestEntry48>,
     active_quest_id: u32,
     stamped_days: BTreeSet<u32>,
-    pass_points: u32,
-    has_premium_pass: bool,
-    claimed_pass_tiers: BTreeSet<(u32, u8)>,
     tlshop_refresh_sn: u64,
     tlshop_remain_refresh: u32,
     tlshop_rotation: usize,
@@ -91,9 +86,6 @@ impl Default for PlayerLiveEventState {
             quests,
             active_quest_id: 101,
             stamped_days: BTreeSet::new(),
-            pass_points: 300,
-            has_premium_pass: true,
-            claimed_pass_tiers: BTreeSet::new(),
             // `0x008ED360` parses `refresh_sn` as decimal `YYYYMMDDHHMMSS` into `ATL::CTime`!
             tlshop_refresh_sn: 20_271_231_235_900,
             tlshop_remain_refresh: 5,
@@ -112,6 +104,7 @@ pub struct F6LiveEventsEngine {
     magic_market: crate::f6_magic_market::F6MagicMarketEngine,
     daily_mission: crate::f6_daily_mission::F6DailyMissionEngine,
     dropthetem: crate::f6_dropthetem::F6DropTheTemEngine,
+    capass: crate::f6_capass::F6CaPassEngine,
     english: bool,
 }
 
@@ -123,6 +116,7 @@ impl F6LiveEventsEngine {
             magic_market: crate::f6_magic_market::F6MagicMarketEngine::with_english(english),
             daily_mission: crate::f6_daily_mission::F6DailyMissionEngine::with_english(english),
             dropthetem: crate::f6_dropthetem::F6DropTheTemEngine::new(english),
+            capass: crate::f6_capass::F6CaPassEngine::with_english(english),
             english,
         }
     }
@@ -653,7 +647,7 @@ impl F6LiveEventsEngine {
             .copied()
             .filter(|&(qid, _, _, _, _)| qid == 103)
             .collect();
-        let table_rows: Vec<_> = mounted
+        let mut table_rows: Vec<_> = mounted
             .iter()
             .map(|&(quest_id, script, _, _, _)| QuestTableRow277 {
                 quest_id,
@@ -661,6 +655,7 @@ impl F6LiveEventsEngine {
                 flag: 1,
             })
             .collect();
+        table_rows.extend(Self::capass_wda_preload_rows());
         let entries: Vec<_> = mounted
             .iter()
             .filter_map(|&(qid, _, _, _, _)| state.quests.get(&qid).copied())
@@ -679,13 +674,31 @@ impl F6LiveEventsEngine {
         ])
     }
 
+    fn capass_wda_preload_rows() -> [QuestTableRow277; 2] {
+        // `S->C 277` (`sub_D6D230 -> sub_12B45F0 -> sub_D14220`) preloads & mounts every listed
+        // WDA `.pak` into the client VFS on Lobby Enter without opening any Quest popup (only
+        // `S->C 273` populates visible quests). Pre-mounting `CAPassUIData.luc` and
+        // `CAPassGameStart.luc` guarantees `CCAPassMain::InitMain` (`sub_952E50`) succeeds on
+        // the very first click of `BOOM PASS`.
+        [
+            QuestTableRow277 {
+                quest_id: 9002,
+                script_name: b"CAPassUIData.luc".to_vec(),
+                flag: 0,
+            },
+            QuestTableRow277 {
+                quest_id: 9003,
+                script_name: b"CAPassGameStart.luc".to_vec(),
+                flag: 0,
+            },
+        ]
+    }
+
     pub fn lobby_enter_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
         let _ = self.state_mut(player_id);
-        // Omit `277`/`273` (`AttendanceKing.luc`) and the inactive 2023 Nexon Birthday `CAPass`
-        // (`661`) season broadcast on Lobby enter so:
-        // - `CA.exe` never pops up `AttendanceKing.luc` dialogs when pressing Lobby Back;
-        // - Both `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) stay cleanly hidden on the
-        //   Lobby toolbar while working live events (`BtTLShop`, `BtMagicMarket`) remain active.
+        // Omit `273` (`AttendanceKing.luc`) and `661` on Lobby Enter so `CA.exe` never pops up
+        // modal dialogs on stage enter. Send `719` (toolbar enable) + `277` (WDA preload of
+        // `CAPassUIData.luc` & `CAPassGameStart.luc` only, zero visible quests).
         // Enable verified F6 toolbar entries:
         // - `(0, 0)` = `BtBasket` (F6-02 Đập trứng may mắn)
         // - `(0, 1)` = `BtMMarble` (F6-07 Ngọc Phép)
@@ -695,28 +708,32 @@ impl F6LiveEventsEngine {
         // - `(0, 5)` = `BtBingBing` (F6-01 Quay BingBing)
         // - `(0, 6)` = `BtDropTheTem` (F6-05 Săn Đồ Hiếm + Điểm mùa)
         // - `(1, 8)` = `BtDailyCa` (F6-04 Nhiệm Vụ Bong Bóng & Điểm danh ngày; silent sync on stage enter, zero popup spam!)
+        // - `(1, 9)` = `BOOM PASS` (F6-09 Battle Pass; opens on click only, zero popup spam!)
         // - `(2, 11)` = `BtMagicMarket` (F6-03 Chợ Ma Thuật)
-        // Keep unfinished `(1, 9)` = `BOOM PASS` (F6-09) cleanly hidden until verified.
-        Ok(vec![C4Delivery::packet(
-            player_id,
-            719,
-            encode_global_ui_buttons_719_with_names(
-                &[
-                    (0, 0, true),
-                    (0, 1, true),
-                    (0, 2, true),
-                    (0, 3, true),
-                    (0, 4, true),
-                    (0, 5, true),
-                    (0, 6, true),
-                    (1, 8, true),
-                    (1, 9, false),
-                    (1, 10, true),
-                    (2, 11, true),
-                ],
-                &[],
-            )?,
-        )])
+        let preload_rows = Self::capass_wda_preload_rows();
+        Ok(vec![
+            C4Delivery::packet(
+                player_id,
+                719,
+                encode_global_ui_buttons_719_with_names(
+                    &[
+                        (0, 0, true),
+                        (0, 1, true),
+                        (0, 2, true),
+                        (0, 3, true),
+                        (0, 4, true),
+                        (0, 5, true),
+                        (0, 6, true),
+                        (1, 8, true),
+                        (1, 9, true),
+                        (1, 10, true),
+                        (2, 11, true),
+                    ],
+                    &[],
+                )?,
+            ),
+            C4Delivery::packet(player_id, 277, encode_quest_table_277(&preload_rows)?),
+        ])
     }
 
     fn grant_lucci_and_item(
@@ -1074,10 +1091,15 @@ impl F6LiveEventsEngine {
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
         let req = AttendanceRequest549::decode(body)?;
-        let english = self.english;
+        // `CAPassQuestWnd` (`sub_94FC70 -> sub_ADEDC0`) sends `C->S 549 (0, 0, 0)` while opening
+        // `CCAPassMain`. Do NOT emit `S->C 712` (`CDailyMissionDlg`) here — `CDailyMissionDlg`
+        // is exclusively driven by `C->S 759` (`f6_daily_mission.rs`).
+        if req.action == 0 && req.tab == 0 && req.day_or_flag == 0 {
+            return Ok(Vec::new());
+        }
         let state = self.state_mut(player_id);
         let mut grant_day = None;
-        let is_stamp_click = (req.action == 1 && req.day_or_flag != 0) || req.action == 2;
+        let is_stamp_click = req.action == 2;
         if is_stamp_click {
             let target_day = if (1..=7).contains(&req.day_or_flag) {
                 u32::from(req.day_or_flag)
@@ -1098,48 +1120,20 @@ impl F6LiveEventsEngine {
             }
             att_quest.state = if stamped_len >= 7 { 3 } else { 2 };
         }
-        let days: Vec<_> = (1u32..=7)
-            .map(|day_no| {
-                let stamped = state.stamped_days.contains(&day_no);
-                AttendanceDayEntry {
-                    day_no,
-                    reward_sys_id: 151350,
-                    label: format!("Day {day_no}").into_bytes(),
-                    qty: day_no * 10,
-                    state: if stamped { 2 } else { 1 },
-                    extra_b: day_no * 1000,
-                    desc: if english {
-                        format!("Day {day_no} check-in reward").into_bytes()
-                    } else {
-                        format!("Thuong diem danh ngay {day_no}").into_bytes()
-                    },
-                    extra_c: 0,
-                }
-            })
-            .collect();
-        // `S->C 712` jump table (`0x009D34B0`):
-        // - `sub_cmd == 0` (`0x009D3720 -> 0x009D2D80`) calls `CDailyMissionDlg::DoModal()` on ANY stage
-        //   when `show_ui == true` (explicit open `action == 0`, stamp `action == 2`, or toolbar
-        //   `BtDailyCa` click `(1, tab, day_or_flag >= 1)`).
-        // - `sub_cmd == 1` (`0x009D39E0`) with `show_ui == false` silently updates calendar state on
-        //   background Lobby enter polls (`(1, 0, 0)`).
+        // `CAPassQuestWnd` (`0x00964170` -> `C->S 549 [1, 0, 1]`) and `CQuestInner` send `C->S 549`
+        // while `CCAPassMain` opens. NEVER emit `S->C 712` (`CDailyMissionDlg`) from `549` —
+        // `CDailyMissionDlg` is driven exclusively by `C->S 759` (`f6_daily_mission.rs`).
         let is_quest_inner_open = req.action == 1 && req.day_or_flag == 1;
-        let show_ui =
-            req.action == 0 || req.action == 2 || (req.action == 1 && req.day_or_flag >= 1);
-        let sub_cmd = u16::from(!show_ui);
         let mut out = if is_quest_inner_open {
             self.quest_sync_packets(player_id)?
         } else {
             Vec::new()
         };
-        out.extend([
-            C4Delivery::packet(
-                player_id,
-                712,
-                encode_attendance_712(sub_cmd, show_ui, req.tab, &days)?,
-            ),
-            C4Delivery::packet(player_id, 713, encode_attendance_gauge_713(stamped_len, 7)?),
-        ]);
+        out.push(C4Delivery::packet(
+            player_id,
+            713,
+            encode_attendance_gauge_713(stamped_len, 7)?,
+        ));
         if let Some(day) = grant_day {
             let key = format!("f6-att-{player_id}-d{day}");
             if let Some(lucci_pkt) = Self::grant_lucci_and_item(
@@ -1163,112 +1157,7 @@ impl F6LiveEventsEngine {
         body: &[u8],
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
-        let action = decode_capass_request_668(body)?;
-        let english = self.english;
-        let state = self.state_mut(player_id);
-        let start_ts = encode_ctimestamp_16(2026, 1, 1, 0);
-        let end_ts = encode_ctimestamp_16(2027, 12, 31, 23);
-        let mut out = Vec::new();
-        match action {
-            CaPassClientAction::Open { mode } => {
-                let tiers: Vec<_> = (1u32..=10)
-                    .map(|tier| CaPassTierEntry {
-                        tier,
-                        key: format!("Tier{tier:02}").into_bytes(),
-                        req_pts: tier * 100,
-                        free_sys_id: 151350,
-                        free_qty: tier * 10,
-                        free_c: 0,
-                        free_d: 0,
-                        prem_sys_id: 151348,
-                        prem_qty: 1,
-                        prem_c: 0,
-                        free_desc: if english {
-                            format!("CA Pass Tier {tier} Reward").into_bytes()
-                        } else {
-                            format!("Qua CA Pass cap {tier}").into_bytes()
-                        },
-                        prem_desc: if english {
-                            format!("Premium Tier {tier} Reward").into_bytes()
-                        } else {
-                            format!("Qua Premium cap {tier}").into_bytes()
-                        },
-                    })
-                    .collect();
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_season_661_tag1(1, 10, start_ts, end_ts)?,
-                ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_tiers_661_tag3(&tiers)?,
-                ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_user_state_661_tag7(state.pass_points, state.has_premium_pass)?,
-                ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_open_661_tag0(mode, 0)?,
-                ));
-            }
-            CaPassClientAction::Close => {}
-            CaPassClientAction::Claim { is_premium, tier } => {
-                let tier = tier.clamp(1, 10);
-                let track = is_premium.min(1);
-                let first_claim = state.claimed_pass_tiers.insert((tier, track));
-                let (sys_id, qty) = if track == 1 {
-                    (151348, 1)
-                } else {
-                    (151350, tier * 10)
-                };
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_claim_661_tag8(
-                        track,
-                        0,
-                        tier,
-                        sys_id,
-                        qty,
-                        b"CA Pass Reward",
-                        end_ts,
-                    )?,
-                ));
-                if first_claim {
-                    let key = format!("f6-capass-{player_id}-t{tier}-p{track}");
-                    if let Some(lucci_pkt) = Self::grant_lucci_and_item(
-                        store,
-                        player_id,
-                        &key,
-                        i64::from(tier) * 1500,
-                        Some((sys_id, qty)),
-                        now_utc,
-                    )? {
-                        out.push(lucci_pkt);
-                    }
-                }
-            }
-            CaPassClientAction::Exchange { mode, points } => {
-                state.pass_points = state.pass_points.saturating_add(points.clamp(10, 1000));
-                let new_pts = state.pass_points;
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_user_state_661_tag7(new_pts, state.has_premium_pass)?,
-                ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    661,
-                    encode_capass_exchange_661_tag9(mode, 0, new_pts, b"OK")?,
-                ));
-            }
-        }
-        Ok(out)
+        self.capass.dispatch(store, player_id, body, now_utc)
     }
 
     fn encode_tlshop_949x(s: &str) -> Vec<u8> {
@@ -1785,10 +1674,10 @@ end
 
 function InitMain()
   StringData["CloseBtn_Path"] = "CAMission/BT_Close"
-  NumberData["CloseBtn_PosX"] = 752
+  NumberData["CloseBtn_PosX"] = 762
   NumberData["CloseBtn_PosY"] = 14
   StringData["DontShowBox_Path"] = "CustomMap/PopupTheme_CheckBox"
-  NumberData["DontShowBox_PosX"] = 735
+  NumberData["DontShowBox_PosX"] = 742
   NumberData["DontShowBox_PosY"] = 17
   StringData["MissionBtn_Path"] = "CAPass/CAPassQuestBtn"
   NumberData["MissionBtn_PosX"] = 48
@@ -1798,14 +1687,10 @@ function InitMain()
   StringData["CAPassJPGBack2_Path"] = "CAPass/CAPassQuest_Back"
   StringData["CAPassJPGBack3_Path"] = "CAPass/CAPassShop_Back"
   for i = 0, 3 do
-    StringData["CAPassCategory" .. i .. "_Path"] = "CAMission/BT_Tap"
-    NumberData["CAPassCategory" .. i .. "_PosX"] = 48 + i * 108
-    NumberData["CAPassCategory" .. i .. "_PosY"] = 58
-    if i == 0 then
-      NumberData["CAPassCategory" .. i .. "_visible"] = 0
-    else
-      NumberData["CAPassCategory" .. i .. "_visible"] = 1
-    end
+    StringData["CAPassCategory" .. i .. "_Path"] = "CAPass/Tab" .. i
+    NumberData["CAPassCategory" .. i .. "_PosX"] = 34 + i * 94
+    NumberData["CAPassCategory" .. i .. "_PosY"] = 62
+    NumberData["CAPassCategory" .. i .. "_visible"] = 1
   end
   return 0
 end
@@ -1833,44 +1718,44 @@ function InitPointShop()
   NumberData["PassBuyBtn_PosX"] = 56
   NumberData["PassBuyBtn_PosY"] = 392
   NumberData["ShortCutItemCount"] = 0
-  NumberData["PointProgressBarCount"] = 0
+  NumberData["PointProgressBarCount"] = 10
   StringData["PointProgressBar_Path"] = "CAMission/Img_Gauge"
-  NumberData["PointProgressBar_PosX"] = 236
-  NumberData["PointProgressBar_PosY"] = 234
+  NumberData["PointProgressBar_PosX"] = 18
+  NumberData["PointProgressBar_PosY"] = 148
   NumberData["PointProgressBar_MoveSpped"] = 4
-  NumberData["PointProgressBar_EditWidth"] = 480
+  NumberData["PointProgressBar_EditWidth"] = 100
   StringData["PointScore_Path"] = "CustomMap/PageNum"
-  NumberData["PointScore_PosX"] = 128
-  NumberData["PointScore_PosY"] = 342
-  NumberData["PointScore_GapPosX"] = 12
+  NumberData["PointScore_PosX"] = 38
+  NumberData["PointScore_PosY"] = 128
+  NumberData["PointScore_GapPosX"] = 10
   StringData["UserPointImg_Path"] = "CustomMap/PageNum"
-  NumberData["UserPointImg_PosX"] = 128
+  NumberData["UserPointImg_PosX"] = 126
   NumberData["UserPointImg_PosY"] = 342
   NumberData["UserPointImg_GapPosX"] = 12
   StringData["PointGauge_Path"] = "CAMission/Img_Gauge"
-  NumberData["PointGauge_PosX"] = 240
-  NumberData["PointGauge_PosY"] = 374
+  NumberData["PointGauge_PosX"] = 18
+  NumberData["PointGauge_PosY"] = 148
   NumberData["PointGauge_10ptWidth_1"] = 10
   NumberData["PointGauge_10ptWidth_2"] = 10
-  NumberData["PointGauge_GapPosX"] = 96
-  StringData["PointItemBackTopImg_Path"] = "MagicMarket/Dlg_MMResolution_Result_itembg"
-  StringData["PointItemBackBottomImg_Path"] = "MagicMarket/Dlg_MMResolution_Result_itembg"
-  StringData["PointItemPeriodImg_Path"] = "Item/CAPassPoint"
-  NumberData["PointItemBackImgTop_X"] = 244
-  NumberData["PointItemBackImgTop_Y"] = 250
-  NumberData["PointItemBackImgBottom_X"] = 244
-  NumberData["PointItemBackImgBottom_Y"] = 410
-  NumberData["PointItemBackImg_GapX"] = 96
-  NumberData["PointItemImgTop_GapX"] = 14
+  NumberData["PointGauge_GapPosX"] = 100
+  StringData["PointItemBackTopImg_Path"] = "CAPass/SlotBg"
+  StringData["PointItemBackBottomImg_Path"] = "CAPass/SlotBg"
+  StringData["PointItemPeriodImg_Path"] = ""
+  NumberData["PointItemBackImgTop_X"] = 16
+  NumberData["PointItemBackImgTop_Y"] = 54
+  NumberData["PointItemBackImgBottom_X"] = 16
+  NumberData["PointItemBackImgBottom_Y"] = 214
+  NumberData["PointItemBackImg_GapX"] = 100
+  NumberData["PointItemImgTop_GapX"] = 20
   NumberData["PointItemImgTop_GapY"] = 14
-  NumberData["PointItemImgBottom_GapX"] = 14
+  NumberData["PointItemImgBottom_GapX"] = 20
   NumberData["PointItemImgBottom_GapY"] = 14
   StringData["PointItemGetBackTopImg_Path"] = "CAMission/BT_GetItem"
   StringData["PointItemGetBackBottomImg_Path"] = "CAMission/BT_GetItem"
-  NumberData["PointItemGetBtnTop_GapX"] = 8
-  NumberData["PointItemGetBtnTop_GapY"] = 68
-  NumberData["PointItemGetBtnBottom_GapX"] = 8
-  NumberData["PointItemGetBtnBottom_GapY"] = 68
+  NumberData["PointItemGetBtnTop_GapX"] = 0
+  NumberData["PointItemGetBtnTop_GapY"] = 56
+  NumberData["PointItemGetBtnBottom_GapX"] = 0
+  NumberData["PointItemGetBtnBottom_GapY"] = 56
   StringData["PointItemTooltip_Path"] = "Etc/TLShop_Tooltip"
   NumberData["PointItemToolTip_ItemName_PosX"] = 14
   NumberData["PointItemToolTip_ItemName_PosY"] = 12
@@ -1915,7 +1800,7 @@ function InitQuest()
   NumberData["CAPassQuest_GaugeItem_StartPosX"] = 230
   StringData["CAPassQuest_GaugeItem_Top_Path"] = "Item/CAPassFree"
   StringData["CAPassQuest_GaugeItem_Bottom_Path"] = "Item/CAPassPlus"
-  NumberData["CAPassQuest_CoinItemSN"] = 151350
+  NumberData["CAPassQuest_CoinItemSN"] = 700201
   NumberData["CAPassQuest_GaugeItem_Count"] = 0
   StringData["CAPassQuest_TooltipRect_Path"] = "Etc/TLShop_Tooltip"
   StringData["PointItemTooltip_Path"] = "Etc/TLShop_Tooltip"
@@ -1924,38 +1809,117 @@ end
 
 function InitShop()
   StringData["ShopItem_TooltipImg_Path"] = "Etc/TLShop_Tooltip"
-  NumberData["ShopItem_SlotBack_Width"] = 110
-  NumberData["ShopItem_SlotBack_Height"] = 140
-  NumberData["ShopItem_ItemIcon_PosX"] = 20
-  NumberData["ShopItem_ItemIcon_PosY"] = 20
+  NumberData["ShopItem_SlotBack_Width"] = 104
+  NumberData["ShopItem_SlotBack_Height"] = 134
+  for i = 0, 7 do
+    local col = i
+    local row = 0
+    if i >= 4 then
+      col = i - 4
+      row = 1
+    end
+    NumberData["ShopItem_" .. i .. "_PosX"] = 90 + col * 111
+    NumberData["ShopItem_" .. i .. "_PosY"] = 228 + row * 150
+  end
+  NumberData["ShopItem_ItemIcon_PosX"] = 28
+  NumberData["ShopItem_ItemIcon_PosY"] = 28
   StringData["ShopItem_ItemBuyLimit_Path"] = "CustomMap/PageNum"
+  NumberData["ShopItem_ItemBuyLimit_PosX"] = 8
+  NumberData["ShopItem_ItemBuyLimit_PosY"] = 6
   NumberData["ShopItem_ItemBuyLimit_GapPosX"] = 10
-  StringData["ShopItem_PeriodImg_Path"] = "Item/CAPassCoin"
-  StringData["ShopItem_ItemCheck_Path"] = "CustomMap/PopupTheme_CheckBox"
+  NumberData["ShopItem_ItemBuyLimit_Text_PosX"] = 8
+  NumberData["ShopItem_ItemBuyLimit_Text_PosY"] = 6
+  NumberData["ShopItem_ItemBuyLimit_Text_PosLength"] = 88
+  NumberData["ShopItem_ItemBuyLimit_Text_TextColor"] = 16777215
+  NumberData["ShopItem_ItemBuyLimit_Text_OutColor"] = 0
+  StringData["ShopItem_PeriodImg_Path"] = ""
+  StringData["ShopItem_ItemCheck_Path"] = ""
+  NumberData["ShopItem_ItemCheck_PosX"] = 84
+  NumberData["ShopItem_ItemCheck_PosY"] = 4
   StringData["ShopItem_Title_Path"] = "CAMission/CAPass"
+  NumberData["ShopItem_Title_PosX"] = 58
+  NumberData["ShopItem_Title_PosY"] = 172
+  NumberData["ShopItem_PointItem_PosX"] = 604
+  NumberData["ShopItem_PointItem_PosY"] = 204
+  NumberData["ShopItem_ItemPrice_PosX"] = 28
+  NumberData["ShopItem_ItemPrice_PosY"] = 76
+  NumberData["ShopItem_ItemBuyIcon_PosX"] = 8
+  NumberData["ShopItem_ItemBuyIcon_PosY"] = 72
+  NumberData["ShopItem_ItemBuyCount_PosX"] = 24
+  NumberData["ShopItem_ItemBuyCount_PosY"] = 2
+  NumberData["ShopItem_ItemBuyIconText_PosX"] = 24
+  NumberData["ShopItem_ItemBuyIconText_PosY"] = 2
+  NumberData["ShopItem_ItemBuyText_TextColor"] = 16777215
+  StringData["ShopItem_ItemBuy_Path"] = "CAMission/BT_GetItem"
+  NumberData["ShopItem_ItemBuy_PosX"] = 10
+  NumberData["ShopItem_ItemBuy_PosY"] = 102
+  StringData["CAPassShop_Category_0_Path"] = "CAPass/Tab3"
+  NumberData["CAPassShop_Category_0_PosX"] = 58
+  NumberData["CAPassShop_Category_0_PosY"] = 172
   StringData["UserPointImg_Path"] = "CustomMap/PageNum"
+  NumberData["UserPointImg_PosX"] = 640
+  NumberData["UserPointImg_PosY"] = 204
   NumberData["UserPointImg_GapPosX"] = 10
   StringData["ShopItem_LucciNum_Path"] = "CustomMap/PageNum"
+  NumberData["ShopItem_LucciNum_PosX"] = 640
+  NumberData["ShopItem_LucciNum_PosY"] = 220
   NumberData["ShopItem_LucciNum_GapPosX"] = 10
+  NumberData["ShopItem_Character_ID_PosX"] = 612
+  NumberData["ShopItem_Character_ID_PosY"] = 282
+  NumberData["ShopItem_Character_ShopPlay_PosX"] = 594
+  NumberData["ShopItem_Character_ShopPlay_PosY"] = 414
+  NumberData["ShopItem_Character_Slot_PosX"] = 618
+  NumberData["ShopItem_Character_Slot_PosY"] = 304
+  StringData["ShopItem_Character_Reset_Path"] = "MagicMarket/S_BtUndo"
+  NumberData["ShopItem_Character_Reset_PosX"] = 594
+  NumberData["ShopItem_Character_Reset_PosY"] = 500
+  StringData["ShopItem_Character_Hide_Path"] = "MagicMarket/S_BtHide"
+  NumberData["ShopItem_Character_Hide_PosX"] = 670
+  NumberData["ShopItem_Character_Hide_PosY"] = 500
   StringData["ShopItem_PageNumber_path"] = "CustomMap/PageNum"
+  NumberData["ShopItem_PageNumber_PosX"] = 290
+  NumberData["ShopItem_PageNumber_PosY"] = 538
   NumberData["ShopItem_PageNumber_GapPosX"] = 10
   StringData["ShopItem_Next_Path"] = "CAMission/ScrollDown"
+  NumberData["ShopItem_Next_PosX"] = 330
+  NumberData["ShopItem_Next_PosY"] = 536
   StringData["ShopItem_Prev_Path"] = "CAMission/ScrollUp"
-  StringData["ShopItem_ItemBuy_Path"] = "CAMission/BT_GetItem"
+  NumberData["ShopItem_Prev_PosX"] = 250
+  NumberData["ShopItem_Prev_PosY"] = 536
   return 0
 end
 
 function InitShopBuy()
-  StringData["ShopBuy_Dlg_Path"] = "CAMission/Img_PopUp"
+  StringData["ShopBuy_Dlg_Path"] = "CAPass/DlgBuy"
   StringData["ShopBuy_BtCancel_Path"] = "CAMission/BT_Close"
+  NumberData["ShopBuy_BtCancel_PosX"] = 286
+  NumberData["ShopBuy_BtCancel_PosY"] = 14
   StringData["ShopBuy_BtBuy_Path"] = "CAMission/BT_GetItem"
+  NumberData["ShopBuy_BtBuy_PosX"] = 118
+  NumberData["ShopBuy_BtBuy_PosY"] = 178
   StringData["ShopBuy_LevelBack_Path"] = "CAMission/Img_Cover"
+  NumberData["ShopBuy_LevelBack_PosX"] = 24
+  NumberData["ShopBuy_LevelBack_PosY"] = 58
+  NumberData["ShopBuy_1_Text_TextColor"] = 16777215
+  NumberData["ShopBuy_1_Text_OutColor"] = 0
+  NumberData["ShopBuy_2_Text_TextColor"] = 16777215
+  NumberData["ShopBuy_2_Text_OutColor"] = 0
+  NumberData["ShopBuy_3_Text_TextColor"] = 16777215
+  NumberData["ShopBuy_3_Text_OutColor"] = 0
+  NumberData["ShopBuy_4_Text_TextColor"] = 16777215
+  NumberData["ShopBuy_4_Text_OutColor"] = 0
   return 0
 end
 
 function InitShopBuyReward()
-  StringData["ShopBuyReward_Dlg_Path"] = "CAMission/Img_PopUp"
+  StringData["ShopBuyReward_Dlg_Path"] = "CAPass/DlgReward"
   StringData["ShopBuyReward_BtOk_Path"] = "CAMission/BT_GetItem"
+  NumberData["ShopBuyReward_BtOk_PosX"] = 118
+  NumberData["ShopBuyReward_BtOk_PosY"] = 178
+  NumberData["ShopBuyReward_1_Text_TextColor"] = 16777215
+  NumberData["ShopBuyReward_1_Text_OutColor"] = 0
+  NumberData["ShopBuyReward_2_Text_TextColor"] = 16777215
+  NumberData["ShopBuyReward_2_Text_OutColor"] = 0
   return 0
 end
 "#;
@@ -2380,7 +2344,7 @@ mod tests {
         let enter = engine.lobby_enter_packets(player_id).expect("lobby enter");
         assert_eq!(
             enter.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![719]
+            vec![719, 277]
         );
 
         // 1. Quest: accept (`46`) on 102 -> `276, 274`; claim (`764`) on 101 grants +2500 Lucci & emits `276, 674, 135`.
@@ -2407,26 +2371,34 @@ mod tests {
         let after_quest = i64::from(decode_lucci135(&claim_out[3].body).unwrap().1);
         assert_eq!(after_quest, lucci_before + 2_500);
 
-        // 2. Attendance: background poll `[1, 0, 0]` (`5b5a5a`) returns `712, 713` without granting;
-        // `[1, 0, 1]` (`5b5a5b`, `0x00CF9080` `CQuestInner` + Day 1 stamp) syncs `277, 273` + `712, 713, 135`.
+        // 2. Attendance/QuestInner (`549`): never emits `712` (`CDailyMissionDlg` belongs to `759`),
+        // returns `713` on poll, `277, 273, 713` on `[1, 0, 1]` (quest sync without auto-stamping),
+        // and `713, 135` on explicit day stamp (`action == 2`, `[2, 0, 1]`).
         let poll_out = engine
             .dispatch(&mut store, player_id, 549, &[0x5b, 0x5a, 0x5a], NOW)
             .expect("attendance poll");
         assert_eq!(
             poll_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![712, 713]
+            vec![713]
+        );
+        let sync_out = engine
+            .dispatch(&mut store, player_id, 549, &[0x5b, 0x5a, 0x5b], NOW)
+            .expect("quest inner sync");
+        assert_eq!(
+            sync_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
+            vec![277, 273, 713]
         );
         let stamp_out = engine
-            .dispatch(&mut store, player_id, 549, &[0x5b, 0x5a, 0x5b], NOW)
+            .dispatch(&mut store, player_id, 549, &[0x58, 0x5a, 0x5b], NOW)
             .expect("attendance stamp");
         assert_eq!(
             stamp_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![277, 273, 712, 713, 135]
+            vec![713, 135]
         );
-        let after_att = i64::from(decode_lucci135(&stamp_out[4].body).unwrap().1);
+        let after_att = i64::from(decode_lucci135(&stamp_out[1].body).unwrap().1);
         assert_eq!(after_att, after_quest + 1_000);
 
-        // 3. CA Pass: open (`tag 0` -> `4 x 661`) + claim (`tag 2` `[0, 1u32]` -> `661, 135`).
+        // 3. CA Pass: open (`tag 0` -> `8 x 661`: tags 1,2,3,4,5,6,7,0) + claim (`tag 3` `[0, 1u32]` -> `661 tag 9`).
         let cap_open = SeasonalBuffer {
             tag: 0,
             payload: encode_smart_stream_18_raw(&[0]).unwrap(),
@@ -2436,13 +2408,16 @@ mod tests {
         let cap_open_out = engine
             .dispatch(&mut store, player_id, 668, &cap_open, NOW)
             .expect("capass open");
-        assert_eq!(cap_open_out.len(), 4);
+        assert_eq!(cap_open_out.len(), 8);
         assert!(cap_open_out.iter().all(|p| p.opcode == 661));
 
+        store
+            .f6_capass_add_points(player_id, crate::f6_capass::CAPASS_SEASON_ID, 200, NOW)
+            .expect("seed pass points");
         let mut claim_inner = vec![0u8];
         claim_inner.extend_from_slice(&1u32.to_le_bytes());
         let cap_claim = SeasonalBuffer {
-            tag: 2,
+            tag: 3,
             payload: encode_smart_stream_18_raw(&claim_inner).unwrap(),
         }
         .encode(SeasonalBufferRoute::CAPassRequest)
@@ -2452,10 +2427,9 @@ mod tests {
             .expect("capass claim");
         assert_eq!(
             cap_claim_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![661, 135]
+            vec![661]
         );
-        let after_cap = i64::from(decode_lucci135(&cap_claim_out[1].body).unwrap().1);
-        assert_eq!(after_cap, after_att + 1_500);
+        let after_cap = after_att;
 
         // 4. TLShop (`594`): open (`tag 0` -> `tag 7, tag 0, tag 6` in order!) + buy (`tag 1` debits 100 Lucci!).
         let tl_open = TlShopFrame {

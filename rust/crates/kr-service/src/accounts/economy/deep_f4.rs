@@ -2951,6 +2951,8 @@ impl Store {
                     player_id
                 ],
             )?;
+            // F6-09 Battle Pass: every claimed Daily Mission also awards +50 Pass points.
+            Self::f6_capass_add_points_tx(tx, player_id, 1, 50, now)?;
             row.rewarded = true;
 
             let profile = if bonus_i64 > 0
@@ -3604,6 +3606,302 @@ impl Store {
             Ok(target_sku)
         })
     }
+
+    /// F6-09 Battle Pass (`CAPass`): add pass points inside an existing transaction
+    /// (called on match completion and daily mission claims).
+    pub(crate) fn f6_capass_add_points_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        season_id: u32,
+        delta_points: u32,
+        now: i64,
+    ) -> Result<u32> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_capass_state(player_id, season_id, pass_points, has_plus, updated_at_utc)
+             VALUES (?1, ?2, 0, 0, ?3)",
+            params![player_id, i64::from(season_id), now],
+        )?;
+        if delta_points > 0 {
+            tx.execute(
+                "UPDATE f6_capass_state
+                 SET pass_points = pass_points + ?3, updated_at_utc = ?4
+                 WHERE player_id = ?1 AND season_id = ?2",
+                params![player_id, i64::from(season_id), i64::from(delta_points), now],
+            )?;
+        }
+        let pts: i64 = tx.query_row(
+            "SELECT pass_points FROM f6_capass_state WHERE player_id = ?1 AND season_id = ?2",
+            params![player_id, i64::from(season_id)],
+            |r| r.get(0),
+        )?;
+        Ok(u32::try_from(pts.max(0)).unwrap_or(u32::MAX))
+    }
+
+    fn read_f6_capass_snapshot_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        season_id: u32,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_capass_state(player_id, season_id, pass_points, has_plus, updated_at_utc)
+             VALUES (?1, ?2, 0, 0, ?3)",
+            params![player_id, i64::from(season_id), now],
+        )?;
+        let (pass_points, has_plus): (i64, i64) = tx.query_row(
+            "SELECT pass_points, has_plus FROM f6_capass_state WHERE player_id = ?1 AND season_id = ?2",
+            params![player_id, i64::from(season_id)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut claims_stmt = tx.prepare(
+            "SELECT point_item_sn, claimed_at_utc FROM f6_capass_claims
+             WHERE player_id = ?1 AND season_id = ?2 ORDER BY point_item_sn",
+        )?;
+        let claimed_sns: Vec<(u32, i64)> = claims_stmt
+            .query_map(params![player_id, i64::from(season_id)], |r| {
+                let sn: i64 = r.get(0)?;
+                let at: i64 = r.get(1)?;
+                Ok((u32::try_from(sn.max(0)).unwrap_or(0), at))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        let mut shop_stmt = tx.prepare(
+            "SELECT shop_uid, bought_count, last_bought_at_utc FROM f6_capass_shop_purchases
+             WHERE player_id = ?1 AND season_id = ?2 ORDER BY shop_uid",
+        )?;
+        let shop_counts: Vec<(u32, u32, i64)> = shop_stmt
+            .query_map(params![player_id, i64::from(season_id)], |r| {
+                let uid: i64 = r.get(0)?;
+                let cnt: i64 = r.get(1)?;
+                let at: i64 = r.get(2)?;
+                Ok((
+                    u32::try_from(uid.max(0)).unwrap_or(0),
+                    u32::try_from(cnt.max(0)).unwrap_or(0),
+                    at,
+                ))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(F6CaPassSnapshot {
+            season_id,
+            pass_points: u32::try_from(pass_points.max(0)).unwrap_or(u32::MAX),
+            has_plus: has_plus != 0,
+            claimed_sns,
+            shop_counts,
+        })
+    }
+
+    pub fn f6_capass_load_or_init(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)
+        })
+    }
+
+    pub fn f6_capass_add_points(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        delta_points: u32,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::f6_capass_add_points_tx(tx, player_id, season_id, delta_points, now)?;
+            Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)
+        })
+    }
+
+    /// Atomically claim a Battle Pass point tier reward (`C->S 668 tag 3 -> S->C 661 tag 9`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_capass_claim_tier_atomic(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        point_item_sn: u32,
+        req_points: u32,
+        requires_plus: bool,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_capass_claim",
+            "player_id": player_id,
+            "season_id": season_id,
+            "point_item_sn": point_item_sn,
+            "reward_sku": reward_sku,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let snap = Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)?;
+            if snap.pass_points < req_points {
+                return Err(Error::InsufficientFunds);
+            }
+            if requires_plus && !snap.has_plus {
+                return Err(Error::InsufficientFunds);
+            }
+            if snap.claimed_sns.iter().any(|&(sn, _)| sn == point_item_sn) {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO f6_capass_claims(player_id, season_id, point_item_sn, claimed_at_utc)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![player_id, i64::from(season_id), i64::from(point_item_sn), now],
+            )?;
+            let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)
+        })
+    }
+
+    /// Atomically purchase an item (or unlock Boom Pass Plus) in the CAPass Shop (`C->S 668 tag 2 -> S->C 661 tag 8`).
+    /// When `coin_skus` is empty, deducts `price` in Lucci (`Vàng`); otherwise deducts `price` from `coin_skus` (`Xu Boom Pass`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_capass_shop_buy_atomic(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        shop_uid: u32,
+        req_points: u32,
+        limit_count: u32,
+        coin_skus: &[String],
+        price: u32,
+        reward_sku: Option<&str>,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        unlock_plus_pass: bool,
+        key: &str,
+        now: i64,
+    ) -> Result<F6CaPassShopBuyReceipt> {
+        idempotency_key(key)?;
+        if let Some(rs) = reward_sku {
+            sku(rs)?;
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_capass_shop_buy",
+            "player_id": player_id,
+            "season_id": season_id,
+            "shop_uid": shop_uid,
+            "price": price,
+            "unlock_plus": unlock_plus_pass,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let snap = Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)?;
+            if snap.pass_points < req_points {
+                return Err(Error::InsufficientFunds);
+            }
+            let prev_bought = snap
+                .shop_counts
+                .iter()
+                .find(|&&(uid, _, _)| uid == shop_uid)
+                .map_or(0, |&(_, c, _)| c);
+            if limit_count > 0 && prev_bought >= limit_count {
+                return Err(Error::Conflict);
+            }
+            if unlock_plus_pass && snap.has_plus {
+                return Err(Error::Conflict);
+            }
+            let mut new_lucci: Option<i64> = None;
+            if coin_skus.is_empty() {
+                if price > 0 {
+                    let profile = Self::read_profile(tx, player_id)?;
+                    let cost = i64::from(price);
+                    if profile.lucci < cost {
+                        return Err(Error::InsufficientFunds);
+                    }
+                    let updated_lucci = profile.lucci - cost;
+                    tx.execute(
+                        "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                        params![player_id, updated_lucci],
+                    )?;
+                    new_lucci = Some(updated_lucci);
+                }
+            } else if price > 0 {
+                Self::consume_candidate_skus_tx(tx, player_id, coin_skus, price, now)?;
+            }
+            if unlock_plus_pass {
+                tx.execute(
+                    "UPDATE f6_capass_state SET has_plus = 1, updated_at_utc = ?3
+                     WHERE player_id = ?1 AND season_id = ?2",
+                    params![player_id, i64::from(season_id), now],
+                )?;
+            }
+            if let Some(rs) = reward_sku
+                && reward_qty > 0
+            {
+                let _ = inventory::grant_item(tx, player_id, rs, reward_grant, reward_qty, now);
+            }
+            tx.execute(
+                "INSERT INTO f6_capass_shop_purchases(player_id, season_id, shop_uid, bought_count, last_bought_at_utc)
+                 VALUES (?1, ?2, ?3, 1, ?4)
+                 ON CONFLICT(player_id, season_id, shop_uid)
+                 DO UPDATE SET bought_count = bought_count + 1, last_bought_at_utc = excluded.last_bought_at_utc",
+                params![player_id, i64::from(season_id), i64::from(shop_uid), now],
+            )?;
+            let lucci_delta = if coin_skus.is_empty() {
+                -i64::from(price)
+            } else {
+                0
+            };
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "shop_purchase",
+                key,
+                &req_hash,
+                (0, lucci_delta),
+                None,
+                reward_sku.or(Some("f6-capass-plus")),
+                now,
+            )?;
+            let updated_snap = Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)?;
+            Ok(F6CaPassShopBuyReceipt {
+                snapshot: updated_snap,
+                new_bought_count: prev_bought + 1,
+                new_lucci,
+            })
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6CaPassSnapshot {
+    pub season_id: u32,
+    pub pass_points: u32,
+    pub has_plus: bool,
+    pub claimed_sns: Vec<(u32, i64)>,
+    pub shop_counts: Vec<(u32, u32, i64)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6CaPassShopBuyReceipt {
+    pub snapshot: F6CaPassSnapshot,
+    pub new_bought_count: u32,
+    pub new_lucci: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

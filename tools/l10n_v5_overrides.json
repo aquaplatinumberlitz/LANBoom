@@ -4487,7 +4487,10 @@
     "DTT_SeasonPointCategory_01": "Vật phẩm",
     "DTT_SeasonPointCategory_02": "Trang bị",
     "DTT_SeasonPointCategory_03": "Thú cưng",
-    "DTT_SeasonPointCategory_04": "Đặc biệt"
+    "DTT_SeasonPointCategory_04": "Đặc biệt",
+    "CAPass_Shop_Price": "Giá",
+    "CAPass_Shop_TitlePrice": "Cần:",
+    "CAPass_Shop_TitleRemainCoin": "Còn:"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",

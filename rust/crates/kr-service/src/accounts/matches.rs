@@ -274,6 +274,13 @@ fn finish_tx(
                 1,
                 finish.ended_at,
             )?;
+            Store::f6_capass_add_points_tx(
+                tx,
+                participant.player_id,
+                1,
+                if won { 150 } else { 100 },
+                finish.ended_at,
+            )?;
         }
     }
     Ok(MatchRecord {

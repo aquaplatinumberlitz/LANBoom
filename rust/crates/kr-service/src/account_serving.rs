@@ -605,6 +605,47 @@ impl LoadedShopSsi1Catalog {
                     }
                 });
             }
+            // Register LANBoom F6-09 CAPass currency & Pass Plus display entries into `S->C 51`:
+            // - `700_200` (`item_type = 100`): recognized as Lucci balance by `sub_94A820`
+            // - `700_201` (`item_type = 1`): stackable `Xu Boom Pass` earned in Pass tiers
+            // - `700_202` (`item_type = 1`): `Boom Pass Plus` unlock card in Pass Coin Shop
+            for (sys_id, item_type, icon, name_vi) in [
+                (
+                    crate::f6_capass::CAPASS_LUCCI_CURRENCY_SYS_ID,
+                    100u8,
+                    b"Item/CApassCoin".as_slice(),
+                    "Vàng (Lucci)",
+                ),
+                (
+                    crate::f6_capass::CAPASS_COIN_SYS_ID,
+                    1u8,
+                    b"Item/CApassCoin".as_slice(),
+                    "Xu Boom Pass",
+                ),
+                (
+                    crate::f6_capass::CAPASS_PLUS_UNLOCK_SYS_ID,
+                    1u8,
+                    b"Item/CAPassPlus".as_slice(),
+                    "Boom Pass Plus",
+                ),
+            ] {
+                let encoded_name = kr_wire::kr00967::text949x::encode(name_vi)
+                    .unwrap_or_else(|_| name_vi.as_bytes().to_vec());
+                sys_items_by_id.entry(sys_id).or_insert_with(|| {
+                    kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                        item_id: sys_id,
+                        item_type,
+                        icon: icon.to_vec(),
+                        field_56: 0,
+                        field_68: 0,
+                        field_80: 0,
+                        name: encoded_name,
+                        rarity_grade: 0,
+                        field_128: 0,
+                        field_140: 0,
+                    }
+                });
+            }
         }
 
         let bomber_unlock_sys_ids: Vec<u32> = sys_items_by_id

@@ -780,9 +780,10 @@ impl LiveFullGameHub {
                     ),
                 );
             }
-            // For `SelectionBox` (`C->S 773 -> S->C 745 ok=1`) and `TimeStop`
-            // (`C->S 722 -> S->C 317 ok=1`), emit `S->C 224` AFTER the reply so the modal
-            // finishes cleanly and `CMyPage` immediately reflects the consumed item & upgraded state.
+            // For `SelectionBox` (`C->S 773 -> S->C 745 ok=1`), `TimeStop`
+            // (`C->S 722 -> S->C 317 ok=1`), and `CAPass` (`C->S 668` claim/buy -> `S->C 661 tag 8/9`),
+            // emit `S->C 224` AFTER the reply so dialogs update cleanly and `CMyPage`/Coin Shop
+            // immediately reflect granted items and spent Pass Coins without relogin.
             let post_reply_bag_sync = (req_opcode == 773
                 && deliveries.iter().any(|d| {
                     d.opcode == 745
@@ -794,7 +795,10 @@ impl LiveFullGameHub {
                         d.opcode == 317
                             && !d.body.is_empty()
                             && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
-                    }));
+                    }))
+                || (req_opcode == 668
+                    && deliveries.len() <= 3
+                    && deliveries.iter().any(|d| d.opcode == 661));
             if post_reply_bag_sync
                 && let Some(bag) =
                     super::build_f4_inventory_224_payload(player_id, resources).await?

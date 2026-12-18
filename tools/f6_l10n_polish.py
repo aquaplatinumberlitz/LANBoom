@@ -68,6 +68,9 @@ CSYSSTR_FIXES = {
         "DTT_SeasonPointCategory_03": "Thú cưng",
         "DTT_SeasonPointCategory_04": "Đặc biệt",
         "stock:8000281": "Vé BingBing",
+        "CAPass_Shop_Price": "Giá",
+        "CAPass_Shop_TitlePrice": "Cần:",
+        "CAPass_Shop_TitleRemainCoin": "Còn:",
     },
     "en": {
         "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
@@ -621,6 +624,119 @@ def patch_fxstock_names(game_dir: Path, lang: str) -> list[str]:
     return patched
 
 
+def _extract_rust_raw_bytes(rs_path: Path, const_name: str) -> bytes:
+    """Extract `const <NAME>: &[u8] = br#\"...\"#;` from Rust source (single source of truth)."""
+    text = rs_path.read_text(encoding="utf-8")
+    marker = f"const {const_name}: &[u8] = br#\""
+    start = text.index(marker) + len(marker)
+    end = text.index("\"#;", start)
+    return text[start:end].encode("utf-8")
+
+
+def build_capass_tab_sprite(template_raw: bytes, label: str, font_size: int = 11) -> bytes:
+    """Render a 5-state 121x51 CAPass category tab (reusing `CAMission/BT_Tap` i16 frame table).
+
+    `CAMission/BT_Tap` is 121x51 (2-row checkbox/radio button: top 26px = unchecked, bottom 25px = checked).
+    We paint clean purple/magenta glossy tabs (`96x24` centered inside 121px or full `96x25` left-aligned)
+    with crisp outlined VI/EN labels so all 4 tabs (`TRANG CHỦ`, `PHẦN THƯỞNG`, `NHIỆM VỤ`, `CỬA HÀNG XU`)
+    sit cleanly without overlapping the right-side title banner.
+    """
+    parsed = i16.parse(template_raw)
+    w, h = 121, 51
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    font = load_font(font_size, bold=False)
+
+    # Top half (y=0..25): unselected rich dark-purple tab; bottom half (y=26..50): active gold-magenta tab
+    states = [
+        (0, 24, (74, 38, 114, 255), (168, 112, 224, 255), (242, 232, 255, 255), (36, 14, 66, 255)),
+        (26, 50, (255, 198, 42, 255), (255, 244, 178, 255), (72, 24, 96, 255), (255, 248, 210, 255)),
+    ]
+    probe = ImageDraw.Draw(im)
+    ref_bbox = probe.textbbox((0, 0), "ABCD", font=font, stroke_width=2)
+    ref_h = ref_bbox[3] - ref_bbox[1]
+    bbox = probe.textbbox((0, 0), label, font=font, stroke_width=2)
+    tw = bbox[2] - bbox[0]
+    tx = round((90 - tw) / 2 - bbox[0])
+
+    for y0, y1, fill_c, border_c, fg_c, stroke_c in states:
+        draw.rounded_rectangle((1, y0 + 1, 89, y1 - 1), radius=7, fill=fill_c, outline=border_c, width=2)
+        ty = round(y0 + ((y1 - y0) - ref_h) / 2 - ref_bbox[1])
+        draw.text((tx, ty), label, font=font, fill=fg_c, stroke_width=2, stroke_fill=stroke_c)
+
+    # `CAMission/BT_Tap` uses 1-bit colorkey transparency (no alpha channel): snap semi-transparent edge pixels.
+    px = im.load()
+    for yy in range(h):
+        for xx in range(w):
+            r, g, b, a = px[xx, yy]
+            px[xx, yy] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
+
+    # Encode with exact same 5-frame metadata as CAMission/BT_Tap (referencing single 121x51 atlas)
+    return encode_single_frame(template_raw, im)
+
+
+def build_capass_slotbg_sprite(kr_dir: Path) -> bytes:
+    """Render a compact 84x66 purple-framed reward slot card (`CAPass/SlotBg`) for PointShop."""
+    tpl = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CAMission/Img_Cover")
+    assert tpl is not None
+    orig = decode_first_frame(tpl)
+    w, h = orig.size
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    cw, ch = min(w - 2, 82), min(h - 2, 64)
+    draw.rounded_rectangle((0, 0, cw, ch), radius=6, fill=(48, 26, 78, 255), outline=(176, 124, 232, 255), width=2)
+    draw.rounded_rectangle((4, 4, cw - 4, ch - 4), radius=4, fill=(32, 16, 56, 255), outline=(96, 62, 144, 255), width=1)
+    # Snap alpha in case Img_Cover is 1-bit colorkey
+    px = im.load()
+    for yy in range(h):
+        for xx in range(w):
+            r, g, b, a = px[xx, yy]
+            px[xx, yy] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
+    return encode_single_frame(tpl, im)
+
+
+def build_capass_dialog_bg(kr_dir: Path, title: str) -> bytes:
+    """Build a spotless 320x226 glossy blue CAPass popup dialog (no input box or MagicMarket text)."""
+    raw_bg, clean_bg = build_clean_enterbg(kr_dir)
+    im = clean_bg.copy()
+    draw = ImageDraw.Draw(im)
+    # Paint over the `< [   ] >` quantity input box in the lower cyan body (y=120..168, x=20..300)
+    # using the exact native cyan body color sampled cleanly from the cleanplate.
+    body_c = im.getpixel((30, 185))
+    draw.rectangle((18, 120, 302, 168), fill=body_c)
+    im = render_enterbg(im, title, font_size=15)
+    return encode_single_frame(raw_bg, im)
+
+
+def build_capass_assets(kr_dir: Path, lang: str) -> dict[str, bytes]:
+    """Build F6-09 CAPass tab sprites + slot card + clean dialogs + pre-mounted Lua UI scripts."""
+    tpl = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CAMission/BT_Tap")
+    assert tpl is not None
+    labels = {
+        "vi": ["TRANG CHỦ", "PHẦN THƯỞNG", "NHIỆM VỤ", "CỬA HÀNG XU"],
+        "en": ["HOME", "REWARDS", "QUESTS", "COIN SHOP"],
+    }[lang]
+    dlg_titles = {
+        "vi": ("XÁC NHẬN ĐỔI QUÀ", "NHẬN THƯỞNG"),
+        "en": ("CONFIRM EXCHANGE", "REWARD RECEIVED"),
+    }[lang]
+    out: dict[str, bytes] = {}
+    for idx, lbl in enumerate(labels):
+        out[f"CAPass/Tab{idx}"] = build_capass_tab_sprite(tpl, lbl, font_size=9 if len(lbl) > 10 else 10)
+    out["CAPass/SlotBg"] = build_capass_slotbg_sprite(kr_dir)
+    out["CAPass/DlgBuy"] = build_capass_dialog_bg(kr_dir, dlg_titles[0])
+    out["CAPass/DlgReward"] = build_capass_dialog_bg(kr_dir, dlg_titles[1])
+
+    rs_path = REPO_ROOT / "rust/crates/kr-service/src/f6_live_events.rs"
+    ui_lua = _extract_rust_raw_bytes(rs_path, "CAPASS_UIDATA_LUA")
+    gs_lua = _extract_rust_raw_bytes(rs_path, "CAPASS_GAMESTART_LUA")
+    for name in ("Quest/cCAPassUIData", "Quest/cCAPassUIData.luc", "Quest/cCAPassUIData.lua"):
+        out[name] = ui_lua
+    for name in ("Quest/cCAPassGameStart", "Quest/cCAPassGameStart.luc", "Quest/cCAPassGameStart.lua"):
+        out[name] = gs_lua
+    return out
+
+
 def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     built = build_all_sprites(kr_dir)[lang]
     by_pack: dict[str, dict[str, bytes]] = {}
@@ -628,11 +744,14 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
         pack, entry = full.split(":", 1)
         by_pack.setdefault(pack, {})[entry] = encode_single_frame(orig_raw, im)
 
+    # F6-09 CAPass labeled tabs + pre-mounted Lua scripts (zero WDA first-click race!)
+    by_pack.setdefault("FxContents", {}).update(build_capass_assets(kr_dir, lang))
+
     for pack, replacements in by_pack.items():
         idx_p = game_dir / f"{pack}.idx"
         idd_p = game_dir / f"{pack}.idd"
         fba.upsert_pack_entries(idx_p, idd_p, replacements)
-        print(f"Patched {pack}.idx/.idd ({len(replacements)} sprites): {sorted(replacements)}")
+        print(f"Patched {pack}.idx/.idd ({len(replacements)} entries): {sorted(replacements)}")
 
     ssd_path = game_dir / "csysstr.ssd"
     changed = patch_csysstr_ssd(ssd_path, lang)

@@ -54,7 +54,9 @@ const MIGRATION_F6_DAILY_MISSIONS: &str =
     include_str!("../migrations/0014_f6_daily_missions.sql");
 const MIGRATION_F6_DROPTHE_TEM: &str =
     include_str!("../migrations/0015_f6_dropthetem.sql");
-const SCRIPTS: [&str; 15] = [
+const MIGRATION_F6_CAPASS: &str =
+    include_str!("../migrations/0016_f6_capass.sql");
+const SCRIPTS: [&str; 16] = [
     MIGRATION,
     MIGRATION_IDLE,
     MIGRATION_MATCHES,
@@ -70,6 +72,7 @@ const SCRIPTS: [&str; 15] = [
     MIGRATION_ADMIN_CASH_VOUCHERS_UNLOCK,
     MIGRATION_F6_DAILY_MISSIONS,
     MIGRATION_F6_DROPTHE_TEM,
+    MIGRATION_F6_CAPASS,
 ];
 pub const SCHEMA_VERSION: i32 = SCRIPTS.len() as i32;
 const APPLICATION_ID: i32 = 0x4b524143;
