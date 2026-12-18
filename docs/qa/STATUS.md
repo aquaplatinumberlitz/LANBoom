@@ -61,6 +61,13 @@ trận 2v2, các màn hình kết quả và lobby trở lại tại
 `6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`. Ca này
 xác nhận nhánh đóng kết quả không làm hỏng PvP quit trên build hiện tại.
 
+Lô nhiều người `qa1219-pvp-six-result-fix-r2` đạt `PVP-SIX PASS`: ba đội, sáu
+kết quả, nhãn và thanh toán khớp trên cùng archive. Report ghim server SHA-256
+`6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`; bằng chứng
+ảnh, settlement và log ở `local/runs/qa1219-pvp-six-result-fix-r2/`. Đây là
+kiểm hồi quy sáu phía cho nhánh result-close, không thay thế các ca Captain,
+Rank hoặc Tournament chưa hoàn tất.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
