@@ -118,6 +118,11 @@ spawn/AI, damage đồng bộ hai phía, loss và win semantics trong cùng lư�
 report và ảnh ở `local/runs/qa1219-pve-mobs-result-fix/`. Kết quả này đóng
 phần Monster thường, không suy rộng sang Boss hai phase hoặc mode đặc biệt.
 
+`qa1219-pvp-rewards-result-fix` đạt **PVP-REWARDS PASS**: hai trận liên tiếp,
+đối chiếu receipt/UI/DB và invariant thưởng không nhân đôi trên archive sửa.
+Evidence ở `local/runs/qa1219-pvp-rewards-result-fix/`; đây là kiểm settlement
+đa vòng bổ sung cho các ca PvP 2P/6P đã ghi ở trên.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
