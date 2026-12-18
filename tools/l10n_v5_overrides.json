@@ -4479,7 +4479,15 @@
     "DailyMission_Guide_NormalWin": "Thắng 1 trận ở Chế độ thường.",
     "DailyMission_Guide_ShopPurchase": "Mua đồ tại Siêu thị / Cửa hàng.",
     "DailyMission_Guide_FishingMinnow": "Câu cá tại hồ Quảng trường.",
-    "DailyMission_Mission_ShopPurchase": "Mua đồ ở Siêu thị"
+    "DailyMission_Mission_ShopPurchase": "Mua đồ ở Siêu thị",
+    "DTT_MyPoint": "Điểm",
+    "DTT_SpinCount": "%d CD",
+    "DTT_SlotLockCount": "%d CD",
+    "DTT_SeasonPointCategory_00": "Tất cả",
+    "DTT_SeasonPointCategory_01": "Vật phẩm",
+    "DTT_SeasonPointCategory_02": "Trang bị",
+    "DTT_SeasonPointCategory_03": "Thú cưng",
+    "DTT_SeasonPointCategory_04": "Đặc biệt"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8706,7 +8714,15 @@
     "DailyMission_TapMission": "Missions",
     "DailyMission_TapShop": "Shop",
     "DMPoint": "Drop",
-    "stock:8000281": "BingBing Ticket"
+    "stock:8000281": "BingBing Ticket",
+    "DTT_MyPoint": "Points",
+    "DTT_SpinCount": "%d CD",
+    "DTT_SlotLockCount": "%d CD",
+    "DTT_SeasonPointCategory_00": "All",
+    "DTT_SeasonPointCategory_01": "Items",
+    "DTT_SeasonPointCategory_02": "Gear",
+    "DTT_SeasonPointCategory_03": "Pets",
+    "DTT_SeasonPointCategory_04": "Special"
   },
   "exe_literal_rows": [
     {

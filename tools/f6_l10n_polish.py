@@ -59,6 +59,14 @@ CSYSSTR_FIXES = {
         "DailyMission_Guide_ShopPurchase": "Mua đồ tại Siêu thị / Cửa hàng.",
         "DailyMission_Guide_FishingMinnow": "Câu cá tại hồ Quảng trường.",
         "DailyMission_Mission_ShopPurchase": "Mua đồ ở Siêu thị",
+        "DTT_MyPoint": "Điểm",
+        "DTT_SpinCount": "%d CD",
+        "DTT_SlotLockCount": "%d CD",
+        "DTT_SeasonPointCategory_00": "Tất cả",
+        "DTT_SeasonPointCategory_01": "Vật phẩm",
+        "DTT_SeasonPointCategory_02": "Trang bị",
+        "DTT_SeasonPointCategory_03": "Thú cưng",
+        "DTT_SeasonPointCategory_04": "Đặc biệt",
         "stock:8000281": "Vé BingBing",
     },
     "en": {
@@ -68,6 +76,14 @@ CSYSSTR_FIXES = {
         "DailyMission_TapMission": "Missions",
         "DailyMission_TapShop": "Shop",
         "DMPoint": "Drop",
+        "DTT_MyPoint": "Points",
+        "DTT_SpinCount": "%d CD",
+        "DTT_SlotLockCount": "%d CD",
+        "DTT_SeasonPointCategory_00": "All",
+        "DTT_SeasonPointCategory_01": "Items",
+        "DTT_SeasonPointCategory_02": "Gear",
+        "DTT_SeasonPointCategory_03": "Pets",
+        "DTT_SeasonPointCategory_04": "Special",
         "stock:8000281": "BingBing Ticket",
     },
 }
@@ -232,6 +248,31 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
     raw_ok5, clean_ok5 = build_clean_102x150_cyan_btn(kr_dir)
     raw_bg, clean_bg = build_clean_enterbg(kr_dir)
 
+    raw_dtt_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_ImgMainBg")
+    raw_dtt_ss_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/DTT_ImgMainBg")
+    assert raw_dtt_bg and raw_dtt_ss_bg
+    dtt_bg_base = decode_first_frame(raw_dtt_bg)
+    dtt_ss_bg_base = decode_first_frame(raw_dtt_ss_bg)
+
+    def patch_dtt_bg_footer(base_im: Image.Image, line1: str, line2: str) -> Image.Image:
+        im = base_im.copy()
+        # Erase Korean Nexon website probability notice cleanly using exact ambient translucent pixel
+        ambient = im.getpixel((185, 495))
+        px = im.load()
+        for y in range(474, 518):
+            for x in range(188, 488):
+                px[x, y] = ambient
+        draw = ImageDraw.Draw(im)
+        font = load_font(11, bold=True)
+        cx = 338
+        for text, ty in ((line1, 480), (line2, 496)):
+            bb = draw.textbbox((0, 0), text, font=font)
+            tw = bb[2] - bb[0]
+            tx = cx - tw // 2
+            draw.text((tx + 1, ty + 1), text, font=font, fill=(6, 18, 48, 220))
+            draw.text((tx, ty), text, font=font, fill=(185, 225, 255, 235))
+        return im
+
     out: dict[str, dict[str, tuple[bytes, Image.Image]]] = {}
     specs = {
         "vi": {
@@ -239,12 +280,14 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "hide": ("ẨN HẾT", 10, True),
             "ok": ("XÁC NHẬN", 11),
             "title": ("NHẬP SỐ LƯỢNG", 17),
+            "dtt_footer": ("Quay Săn Đồ Hiếm nhận quà & Điểm mùa!", "100% miễn phí — đổi CD Boom bằng Vàng."),
         },
         "en": {
             "undo": ("RESTORE", 10, True),
             "hide": ("HIDE ALL", 10, True),
             "ok": ("OK", 12),
             "title": ("ENTER QUANTITY", 17),
+            "dtt_footer": ("Spin Drop The Tem for rewards & Season Points!", "100% Free-to-Play — get Boom CD with Lucci."),
         },
     }
     for lang, sp in specs.items():
@@ -252,6 +295,8 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         hide_im = render_4row_btn(clean_btn4, *sp["hide"])
         ok_im = render_5row_ok_btn(clean_ok5, *sp["ok"])
         bg_im = render_enterbg(clean_bg, *sp["title"])
+        dtt_bg_im = patch_dtt_bg_footer(dtt_bg_base, *sp["dtt_footer"])
+        dtt_ss_bg_im = patch_dtt_bg_footer(dtt_ss_bg_base, *sp["dtt_footer"])
         out[lang] = {
             "FxContents:MagicMarket/S_BtUndo": (raw_btn4, undo_im),
             "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
@@ -261,6 +306,8 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "FxContents:DailyMission/S_BtHide": (raw_dm_hide, hide_im),
             "fx:Dialog/Dlg_TLShop_Btn_Undo": (raw_tl_undo, undo_im),
             "fx:Dialog/Dlg_TLShop_Btn_Hide": (raw_tl_hide, hide_im),
+            "fx:DTT/DTT_ImgMainBg": (raw_dtt_bg, dtt_bg_im),
+            "fx:DTT_seasonShop/DTT_ImgMainBg": (raw_dtt_ss_bg, dtt_ss_bg_im),
         }
     return out
 
@@ -322,10 +369,12 @@ def patch_csysstr_ssd(ssd_path: Path, lang: str) -> dict[str, tuple[str, str]]:
     p = 2
     out = bytearray(raw[:2])
     changed: dict[str, tuple[str, str]] = {}
+    seen_keys: set[str] = set()
     for _ in range(count):
         k_bytes, p = c949x.lstr(raw, p)
         v_bytes, p = c949x.lstr(raw, p)
         k_str = c949x.decode(k_bytes)
+        seen_keys.add(k_str)
         if k_str in fixes:
             old_str = c949x.decode(v_bytes)
             new_str = fixes[k_str]
@@ -334,6 +383,16 @@ def patch_csysstr_ssd(ssd_path: Path, lang: str) -> dict[str, tuple[str, str]]:
         out += c949x.packed(k_bytes) + c949x.packed(v_bytes)
     if p != len(raw):
         raise ValueError(f"{ssd_path}: trailing bytes after pair table ({p} != {len(raw)})")
+    # Append any missing non-stock keys (e.g. DTT_SeasonPointCategory_00..04)
+    added = 0
+    for k_str, new_str in fixes.items():
+        if k_str.startswith("stock:") or k_str in seen_keys:
+            continue
+        out += c949x.packed(c949x.encode(k_str)) + c949x.packed(c949x.encode(new_str))
+        changed[k_str] = ("<missing>", new_str)
+        added += 1
+    if added:
+        struct.pack_into("<H", out, 0, count + added)
     ssd_path.write_bytes(c949x.ssi_write(orig, bytes(out)))
     return changed
 
@@ -347,15 +406,14 @@ def update_overrides_json(path: Path) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def patch_ca_exe_unlock_dailymission(ca_exe: Path) -> str:
-    """Unlock `CDailyMissionMgr` toolbar button `BtDailyCa` (`kind 8`, VA `0x00496107`: `xor al, al` -> `mov al, 1`)."""
+def patch_ca_exe_unlock_flag(ca_exe: Path, target_va: int) -> str:
+    """Unlock a `return false` (`xor al, al`) gate in `CA.exe` by flipping `32 c0` -> `b0 01`."""
     data = bytearray(ca_exe.read_bytes())
     pe_off = struct.unpack_from("<I", data, 0x3C)[0]
     n_sec = struct.unpack_from("<H", data, pe_off + 6)[0]
     opt_sz = struct.unpack_from("<H", data, pe_off + 20)[0]
     image_base = struct.unpack_from("<I", data, pe_off + 52)[0]
     sec_off = pe_off + 24 + opt_sz
-    target_va = 0x00496100
     file_off = None
     for i in range(n_sec):
         s = sec_off + i * 40
@@ -364,16 +422,26 @@ def patch_ca_exe_unlock_dailymission(ca_exe: Path) -> str:
         if lo <= target_va < lo + max(vsz, rsz):
             file_off = rptr + (target_va - lo)
             break
-    assert file_off is not None, "VA 0x00496100 not found in PE sections"
+    assert file_off is not None, f"VA {hex(target_va)} not found in PE sections"
     orig = b"\x55\x8b\xec\x51\x89\x4d\xfc\x32\xc0\x8b\xe5\x5d\xc3"
     patched = b"\x55\x8b\xec\x51\x89\x4d\xfc\xb0\x01\x8b\xe5\x5d\xc3"
     cur = bytes(data[file_off : file_off + len(orig)])
     if cur == patched:
         return "already-patched"
-    assert cur == orig, f"Unexpected bytes at 0x00496100: {cur.hex()}"
+    assert cur == orig, f"Unexpected bytes at {hex(target_va)}: {cur.hex()}"
     data[file_off : file_off + len(patched)] = patched
     ca_exe.write_bytes(data)
     return "patched"
+
+
+def patch_ca_exe_unlock_dailymission(ca_exe: Path) -> str:
+    """Unlock `CDailyMissionMgr` toolbar button `BtDailyCa` (`kind 8`, VA `0x00496107`)."""
+    return patch_ca_exe_unlock_flag(ca_exe, 0x00496100)
+
+
+def patch_ca_exe_unlock_dtt_season_shop(ca_exe: Path) -> str:
+    """Unlock `CDropTheTemMgr::IsSeasonShopEnabled` (`CDTTSeasonShopDlg`, VA `0x005cc037`)."""
+    return patch_ca_exe_unlock_flag(ca_exe, 0x005CC030)
 
 
 def patch_fxstock_names(game_dir: Path, lang: str) -> list[str]:
@@ -439,6 +507,8 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     if ca_exe.is_file():
         st = patch_ca_exe_unlock_dailymission(ca_exe)
         print(f"CA.exe DailyMission unlock (0x00496107): {st}")
+        st2 = patch_ca_exe_unlock_dtt_season_shop(ca_exe)
+        print(f"CA.exe DTT SeasonShop unlock (0x005cc037): {st2}")
 
 
 def main() -> None:

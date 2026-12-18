@@ -3073,6 +3073,490 @@ impl Store {
             })
         })
     }
+
+    // -------------------------------------------------------------------------
+    // F6-05: Drop The Tem (Săn Đồ Hiếm) & Season Point Shop atomic SQLite state
+    // -------------------------------------------------------------------------
+
+    fn read_f6_dtt_state_tx(tx: &Transaction<'_>, player_id: i64) -> Result<F6DttStateRow> {
+        let (
+            season_id,
+            my_point,
+            season_point,
+            claimed_mask,
+            lower_json,
+            high_json,
+            lower_lock_mask,
+            high_lock_mask,
+            spin_seq,
+            pcroom_refresh_left,
+            updated_at_utc,
+        ): (i64, i64, i64, i64, String, String, i64, i64, i64, i64, i64) = tx.query_row(
+            "SELECT season_id, my_point, season_point, claimed_mask,
+                    lower_board_json, high_board_json,
+                    lower_lock_mask, high_lock_mask, spin_seq,
+                    pcroom_refresh_left, updated_at_utc
+             FROM f6_dtt_state WHERE player_id = ?1",
+            params![player_id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
+                    r.get(10)?,
+                ))
+            },
+        )?;
+        let mut stmt = tx.prepare(
+            "SELECT shop_uid FROM f6_dtt_season_purchases
+             WHERE player_id = ?1 ORDER BY shop_uid ASC",
+        )?;
+        let purchased_shop_uids: Vec<u32> = stmt
+            .query_map(params![player_id], |r| {
+                let v: i64 = r.get(0)?;
+                Ok(u32::try_from(v.max(0)).unwrap_or(0))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let parse_board = |raw: &str| -> [u8; 8] {
+            serde_json::from_str::<[u8; 8]>(raw).unwrap_or([0, 1, 2, 3, 4, 5, 6, 7])
+        };
+        Ok(F6DttStateRow {
+            season_id: u32::try_from(season_id.max(1)).unwrap_or(1),
+            my_point: u32::try_from(my_point.max(0)).unwrap_or(0),
+            season_point: u32::try_from(season_point.max(0)).unwrap_or(0),
+            claimed_mask: u8::try_from(claimed_mask.clamp(0, 15)).unwrap_or(0),
+            lower_board: parse_board(&lower_json),
+            high_board: parse_board(&high_json),
+            lower_lock_mask: u8::try_from(lower_lock_mask.clamp(0, 255)).unwrap_or(0),
+            high_lock_mask: u8::try_from(high_lock_mask.clamp(0, 255)).unwrap_or(0),
+            spin_seq: u64::try_from(spin_seq.max(0)).unwrap_or(0),
+            pcroom_refresh_left: u32::try_from(pcroom_refresh_left.max(0)).unwrap_or(0),
+            updated_at_utc,
+            purchased_shop_uids,
+        })
+    }
+
+    fn seed_f6_dtt_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        default_lower: [u8; 8],
+        default_high: [u8; 8],
+        now: i64,
+    ) -> Result<()> {
+        let lower_json = serde_json::to_string(&default_lower).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+        let high_json = serde_json::to_string(&default_high).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_dtt_state(
+                player_id, season_id, my_point, season_point, claimed_mask,
+                lower_board_json, high_board_json, lower_lock_mask, high_lock_mask,
+                spin_seq, pcroom_refresh_left, updated_at_utc
+             ) VALUES (?1, 1, 0, 0, 0, ?2, ?3, 0, 0, 0, 3, ?4)",
+            params![player_id, &lower_json, &high_json, now],
+        )?;
+        Ok(())
+    }
+
+    fn consume_candidate_skus_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        candidate_skus: &[String],
+        consume_qty: u32,
+        now: i64,
+    ) -> Result<u32> {
+        let need = i64::from(consume_qty);
+        let mut total_after = 0i64;
+        let mut chosen: Option<(String, i64)> = None;
+        for cand in candidate_skus {
+            let qty: Option<i64> = tx
+                .query_row(
+                    "SELECT quantity FROM player_inventory
+                     WHERE player_id=?1 AND sku_id=?2
+                       AND (expires_at IS NULL OR expires_at > ?3)",
+                    params![player_id, cand, now],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(q) = qty {
+                total_after += q;
+                if chosen.is_none() && q >= need {
+                    chosen = Some((cand.clone(), q));
+                }
+            }
+        }
+        let (consumed_sku, cur_qty) = chosen.ok_or(Error::InsufficientQuantity)?;
+        let new_qty = cur_qty - need;
+        if new_qty > 0 {
+            tx.execute(
+                "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                 WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &consumed_sku, new_qty, now],
+            )?;
+        } else {
+            tx.execute(
+                "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &consumed_sku],
+            )?;
+            tx.execute(
+                "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &consumed_sku],
+            )?;
+        }
+        let rem_total = (total_after - need).max(0);
+        Ok(u32::try_from(rem_total).unwrap_or(u32::MAX))
+    }
+
+    pub fn f6_dtt_load_or_seed(
+        &self,
+        player_id: i64,
+        default_lower: [u8; 8],
+        default_high: [u8; 8],
+        now: i64,
+    ) -> Result<F6DttStateRow> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::seed_f6_dtt_tx(tx, player_id, default_lower, default_high, now)?;
+            Self::read_f6_dtt_state_tx(tx, player_id)
+        })
+    }
+
+    pub fn f6_dtt_save_locks(
+        &self,
+        player_id: i64,
+        lower_lock_mask: u8,
+        high_lock_mask: u8,
+        now: i64,
+    ) -> Result<()> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            tx.execute(
+                "UPDATE f6_dtt_state
+                 SET lower_lock_mask = ?2, high_lock_mask = ?3, updated_at_utc = ?4
+                 WHERE player_id = ?1",
+                params![
+                    player_id,
+                    i64::from(lower_lock_mask),
+                    i64::from(high_lock_mask),
+                    now
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_spin_atomic(
+        &self,
+        player_id: i64,
+        cd_candidate_skus: &[String],
+        cd_cost: u32,
+        board_kind: u8,
+        new_board: [u8; 8],
+        new_lock_mask: u8,
+        point_gain: u32,
+        season_point_gain: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DttSpinReceipt> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if cd_cost == 0 || reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_dtt_spin",
+            "player_id": player_id,
+            "board_kind": board_kind,
+            "cd_cost": cd_cost,
+            "reward_sku": reward_sku,
+            "reward_qty": reward_qty,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let rem_cd =
+                Self::consume_candidate_skus_tx(tx, player_id, cd_candidate_skus, cd_cost, now)?;
+            let board_json =
+                serde_json::to_string(&new_board).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+            if board_kind == 0 {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET my_point = my_point + ?2,
+                         season_point = season_point + ?3,
+                         lower_board_json = ?4,
+                         lower_lock_mask = ?5,
+                         spin_seq = spin_seq + 1,
+                         updated_at_utc = ?6
+                     WHERE player_id = ?1",
+                    params![
+                        player_id,
+                        i64::from(point_gain),
+                        i64::from(season_point_gain),
+                        &board_json,
+                        i64::from(new_lock_mask),
+                        now
+                    ],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET my_point = my_point + ?2,
+                         season_point = season_point + ?3,
+                         high_board_json = ?4,
+                         high_lock_mask = ?5,
+                         spin_seq = spin_seq + 1,
+                         updated_at_utc = ?6
+                     WHERE player_id = ?1",
+                    params![
+                        player_id,
+                        i64::from(point_gain),
+                        i64::from(season_point_gain),
+                        &board_json,
+                        i64::from(new_lock_mask),
+                        now
+                    ],
+                )?;
+            }
+            // Grant won item (fallback to 500 Lucci if already permanent-owned)
+            if let Err(Error::Conflict) =
+                inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now)
+            {
+                let _ = tx.execute(
+                    "UPDATE player_profiles SET lucci = lucci + 500, updated_at = ?2 WHERE player_id = ?1",
+                    params![player_id, now],
+                );
+            }
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            let state = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            Ok(F6DttSpinReceipt {
+                new_cd_count: rem_cd,
+                state,
+            })
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_refresh_atomic(
+        &self,
+        player_id: i64,
+        cd_candidate_skus: &[String],
+        cd_cost: u32,
+        use_pcroom_free: bool,
+        board_kind: u8,
+        new_board: [u8; 8],
+        now: i64,
+    ) -> Result<F6DttSpinReceipt> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let cur = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            let rem_cd = if use_pcroom_free {
+                if cur.pcroom_refresh_left == 0 {
+                    return Err(Error::InsufficientQuantity);
+                }
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET pcroom_refresh_left = pcroom_refresh_left - 1,
+                         updated_at_utc = ?2
+                     WHERE player_id = ?1",
+                    params![player_id, now],
+                )?;
+                // Compute current CD count without deducting
+                let mut total = 0i64;
+                for cand in cd_candidate_skus {
+                    let q: Option<i64> = tx
+                        .query_row(
+                            "SELECT quantity FROM player_inventory
+                             WHERE player_id=?1 AND sku_id=?2
+                               AND (expires_at IS NULL OR expires_at > ?3)",
+                            params![player_id, cand, now],
+                            |r| r.get(0),
+                        )
+                        .optional()?;
+                    total += q.unwrap_or(0);
+                }
+                u32::try_from(total.max(0)).unwrap_or(u32::MAX)
+            } else {
+                Self::consume_candidate_skus_tx(tx, player_id, cd_candidate_skus, cd_cost, now)?
+            };
+            let board_json =
+                serde_json::to_string(&new_board).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+            if board_kind == 0 {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET lower_board_json = ?2, spin_seq = spin_seq + 1, updated_at_utc = ?3
+                     WHERE player_id = ?1",
+                    params![player_id, &board_json, now],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET high_board_json = ?2, spin_seq = spin_seq + 1, updated_at_utc = ?3
+                     WHERE player_id = ?1",
+                    params![player_id, &board_json, now],
+                )?;
+            }
+            let state = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            Ok(F6DttSpinReceipt {
+                new_cd_count: rem_cd,
+                state,
+            })
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_claim_point_reward_atomic(
+        &self,
+        player_id: i64,
+        reward_idx: u8,
+        required_point: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DttStateRow> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if reward_idx >= 4 || reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let bit = 1u8 << reward_idx;
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_dtt_claim_point",
+            "player_id": player_id,
+            "reward_idx": reward_idx,
+            "reward_sku": reward_sku,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let st = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            if st.my_point < required_point {
+                return Err(Error::InsufficientFunds);
+            }
+            if (st.claimed_mask & bit) != 0 {
+                return Err(Error::Conflict);
+            }
+            let new_mask = st.claimed_mask | bit;
+            tx.execute(
+                "UPDATE f6_dtt_state SET claimed_mask = ?2, updated_at_utc = ?3 WHERE player_id = ?1",
+                params![player_id, i64::from(new_mask), now],
+            )?;
+            let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            Self::read_f6_dtt_state_tx(tx, player_id)
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_buy_season_shop_atomic(
+        &self,
+        player_id: i64,
+        shop_uid: u32,
+        price_season_point: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DttStateRow> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_dtt_season_buy",
+            "player_id": player_id,
+            "shop_uid": shop_uid,
+            "price": price_season_point,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let st = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            if st.season_point < price_season_point {
+                return Err(Error::InsufficientFunds);
+            }
+            if st.purchased_shop_uids.contains(&shop_uid) {
+                return Err(Error::Conflict);
+            }
+            let new_sp = st.season_point - price_season_point;
+            tx.execute(
+                "UPDATE f6_dtt_state SET season_point = ?2, updated_at_utc = ?3 WHERE player_id = ?1",
+                params![player_id, i64::from(new_sp), now],
+            )?;
+            tx.execute(
+                "INSERT INTO f6_dtt_season_purchases(player_id, shop_uid, purchased_at_utc)
+                 VALUES (?1, ?2, ?3)",
+                params![player_id, i64::from(shop_uid), now],
+            )?;
+            let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            Self::read_f6_dtt_state_tx(tx, player_id)
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DttStateRow {
+    pub season_id: u32,
+    pub my_point: u32,
+    pub season_point: u32,
+    pub claimed_mask: u8,
+    pub lower_board: [u8; 8],
+    pub high_board: [u8; 8],
+    pub lower_lock_mask: u8,
+    pub high_lock_mask: u8,
+    pub spin_seq: u64,
+    pub pcroom_refresh_left: u32,
+    pub updated_at_utc: i64,
+    pub purchased_shop_uids: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DttSpinReceipt {
+    pub new_cd_count: u32,
+    pub state: F6DttStateRow,
 }
 
 #[cfg(test)]

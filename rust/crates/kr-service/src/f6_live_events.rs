@@ -19,7 +19,7 @@ use kr_wire::kr00967::{
         decode_quest_dlg_open_512, encode_attendance_712,
         encode_attendance_gauge_713, encode_capass_claim_661_tag8, encode_capass_exchange_661_tag9,
         encode_capass_open_661_tag0, encode_capass_season_661_tag1, encode_capass_tiers_661_tag3,
-        encode_capass_user_state_661_tag7, encode_ctimestamp_16, encode_dropthetem_open_613_tag0,
+        encode_capass_user_state_661_tag7, encode_ctimestamp_16,
         encode_global_ui_buttons_719_with_names, encode_magic_book_listings_451,
         encode_magic_book_open_450, encode_magic_book_rewards_454,
         encode_quest_list_273,
@@ -111,6 +111,7 @@ pub struct F6LiveEventsEngine {
     gachapon: crate::f6_gachapon::F6GachaponEngine,
     magic_market: crate::f6_magic_market::F6MagicMarketEngine,
     daily_mission: crate::f6_daily_mission::F6DailyMissionEngine,
+    dropthetem: crate::f6_dropthetem::F6DropTheTemEngine,
     english: bool,
 }
 
@@ -121,6 +122,7 @@ impl F6LiveEventsEngine {
             gachapon: crate::f6_gachapon::F6GachaponEngine::with_english(english),
             magic_market: crate::f6_magic_market::F6MagicMarketEngine::with_english(english),
             daily_mission: crate::f6_daily_mission::F6DailyMissionEngine::with_english(english),
+            dropthetem: crate::f6_dropthetem::F6DropTheTemEngine::new(english),
             english,
         }
     }
@@ -299,6 +301,22 @@ impl F6LiveEventsEngine {
                     sale_price: 300,
                     is_hot: 1,
                 },
+                TlShopCatalogEntry {
+                    tl_item_key: 10,
+                    flag: 1,
+                    sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+                    title: b"Boom CD".to_vec(),
+                    qty: 5,
+                    duration_days: 0,
+                    grade: 2,
+                    badge_text: b"FREE".to_vec(),
+                    desc_text: b"Drop The Tem Lucci CD".to_vec(),
+                    category: 1,
+                    currency: 0,
+                    orig_price: 2500,
+                    sale_price: 1000,
+                    is_hot: 1,
+                },
             ];
         }
         vec![
@@ -446,6 +464,22 @@ impl F6LiveEventsEngine {
                 sale_price: 300,
                 is_hot: 1,
             },
+            TlShopCatalogEntry {
+                tl_item_key: 10,
+                flag: 1,
+                sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+                title: Self::encode_tlshop_949x("CD Boom"),
+                qty: 5,
+                duration_days: 0,
+                grade: 2,
+                badge_text: Self::encode_tlshop_949x("Mua thành công CD Boom (x5)!"),
+                desc_text: Self::encode_tlshop_949x("CD quay Săn Đồ Hiếm miễn phí"),
+                category: 1,
+                currency: 0,
+                orig_price: 2500,
+                sale_price: 1000,
+                is_hot: 1,
+            },
         ]
     }
 
@@ -496,6 +530,7 @@ impl F6LiveEventsEngine {
         // - `(0, 0)` = `BtBasket` (F6-02 Đập trứng may mắn)
         // - `(0, 4)` = `BtTLShop` (F6-03 Cửa hàng Thời gian)
         // - `(0, 5)` = `BtBingBing` (F6-01 Quay BingBing)
+        // - `(0, 6)` = `BtDropTheTem` (F6-05 Săn Đồ Hiếm + Điểm mùa)
         // - `(1, 8)` = `BtDailyCa` (F6-04 Nhiệm Vụ Bong Bóng & Điểm danh ngày; silent sync on stage enter, zero popup spam!)
         // - `(2, 11)` = `BtMagicMarket` (F6-03 Chợ Ma Thuật)
         // Keep unfinished `(1, 9)` = `BOOM PASS` (F6-09) cleanly hidden until verified.
@@ -507,6 +542,7 @@ impl F6LiveEventsEngine {
                     (0, 0, true),
                     (0, 4, true),
                     (0, 5, true),
+                    (0, 6, true),
                     (1, 8, true),
                     (1, 9, false),
                     (1, 10, true),
@@ -616,11 +652,9 @@ impl F6LiveEventsEngine {
                 self.handle_attendance(store, player_id, &synth, now_utc)
             }
             594 => self.handle_tlshop(store, player_id, body, now_utc),
-            595 => Ok(vec![C4Delivery::packet(
-                player_id,
-                613,
-                encode_dropthetem_open_613_tag0(encode_ctimestamp_16(2027, 12, 31, 23))?,
-            )]),
+            595 => self
+                .dropthetem
+                .dispatch(store, player_id, body, now_utc),
             667 => self.handle_magic_market(store, player_id, body, now_utc),
             576 | 607 | 608 => self.handle_magic_book(player_id, opcode, body),
             216 | 664 => {
@@ -1387,7 +1421,11 @@ impl F6LiveEventsEngine {
                         }],
                         0,
                         &[crate::accounts::F6GrantSpec {
-                            sku_id: format!("kr-item-{}", entry.sys_item_id),
+                            sku_id: if entry.sys_item_id == crate::f6_dropthetem::DTT_CD_SYS_ID {
+                                format!("kr-sysitem-{}", entry.sys_item_id)
+                            } else {
+                                format!("kr-item-{}", entry.sys_item_id)
+                            },
                             grant,
                             quantity: entry.qty.max(1),
                         }],
@@ -2297,8 +2335,8 @@ mod tests {
         let dtt_out = engine
             .dispatch(&mut store, player_id, 595, &dtt_req, NOW)
             .expect("dropthetem");
-        assert_eq!(dtt_out.len(), 1);
-        assert_eq!(dtt_out[0].opcode, 613);
+        assert_eq!(dtt_out.len(), 3);
+        assert!(dtt_out.iter().all(|p| p.opcode == 613));
 
         let mm_open = SeasonalBuffer {
             tag: 0,

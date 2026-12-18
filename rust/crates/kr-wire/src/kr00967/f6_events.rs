@@ -1328,23 +1328,495 @@ pub fn encode_tlshop_buy_612_tag1(
     TlShopFrame { tag: 1, inner }.encode()
 }
 
-/// `S->C 613 tag 0` (`DropTheTem` `0x005D2CB0 -> 0x0051A960`: `u8 mode, u8 err(0), u32 a, u32 b, 16B ts, u32 c, 2 * 16B items`).
-pub fn encode_dropthetem_open_613_tag0(expire_ts: [u8; 16]) -> io::Result<Vec<u8>> {
+/// `S->C 613 tag 0` (`DropTheTem` `0x005D2CB0 -> 0x0051A960`: `u8 player_idx, u8 err(0), u32 season_id, u32 cd_sys_item_id, 16B ts, u32 season_point, 2 * 16B board_costs`).
+pub fn encode_dropthetem_open_613_tag0_full(
+    player_idx: u8,
+    err_code: u8,
+    season_id: u32,
+    cd_sys_item_id: u32,
+    expire_ts: [u8; 16],
+    season_point: u32,
+    board_costs: [[u32; 4]; 2],
+) -> io::Result<Vec<u8>> {
     let mut inner = Vec::with_capacity(62);
-    inner.push(0); // mode
-    inner.push(0); // err_code = 0 (clean open, no error popup!)
-    inner.extend_from_slice(&1u32.to_le_bytes());
-    inner.extend_from_slice(&3u32.to_le_bytes());
+    inner.push(player_idx);
+    inner.push(err_code);
+    inner.extend_from_slice(&season_id.to_le_bytes());
+    inner.extend_from_slice(&cd_sys_item_id.to_le_bytes());
     inner.extend_from_slice(&expire_ts);
-    inner.extend_from_slice(&0u32.to_le_bytes());
-    // 2 fixed 16B entries (`0x51A9E8..0x51AA30`)
-    for (sys_id, qty) in [(151350u32, 10u32), (151348u32, 1u32)] {
-        inner.extend_from_slice(&sys_id.to_le_bytes());
-        inner.extend_from_slice(&qty.to_le_bytes());
-        inner.extend_from_slice(&1u32.to_le_bytes());
-        inner.extend_from_slice(&0u32.to_le_bytes());
+    inner.extend_from_slice(&season_point.to_le_bytes());
+    for costs in &board_costs {
+        for &v in costs {
+            inner.extend_from_slice(&v.to_le_bytes());
+        }
     }
     TlShopFrame { tag: 0, inner }.encode()
+}
+
+/// Legacy default wrapper for `S->C 613 tag 0`.
+pub fn encode_dropthetem_open_613_tag0(expire_ts: [u8; 16]) -> io::Result<Vec<u8>> {
+    encode_dropthetem_open_613_tag0_full(
+        0,
+        0,
+        1,
+        700_001,
+        expire_ts,
+        0,
+        [[1, 1, 0, 1], [3, 2, 0, 2]],
+    )
+}
+
+/// Decoded `C->S 595` (`CDropTheTemMgr`, `0x005D2A90`) request variants.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DropTheTemRequest595 {
+    /// `tag 0`: Open `CDTTDlg`.
+    Open { player_idx: u8 },
+    /// `tag 1`: Close `CDTTDlg`.
+    Close { player_idx: u8 },
+    /// `tag 2`: Spin board (`board_kind`: `0` = Lower, `1` = High).
+    Spin { player_idx: u8, board_kind: u8 },
+    /// `tag 3`: Refresh 8-slot board using CD Boom.
+    Refresh { player_idx: u8, board_kind: u8 },
+    /// `tag 4`: Claim Mileage Point Reward (`reward_idx`: `0..=3`).
+    ClaimPointReward {
+        player_idx: u8,
+        reward_kind: u8,
+        reward_idx: u8,
+    },
+    /// `tag 5`: Ack to `S->C 613 tag 8`.
+    Ack { player_idx: u8, err: u8 },
+    /// `tag 6`: Toggle slot lock on `(board_kind, slot_idx)`.
+    ToggleLock {
+        player_idx: u8,
+        board_kind: u8,
+        slot_idx: u8,
+    },
+    /// `tag 7`: Free PC-Room board refresh.
+    PcRoomRefresh { player_idx: u8, board_kind: u8 },
+    /// `tag 8`: Open `CDTTSeasonShopDlg`.
+    OpenSeasonShop { player_idx: u8 },
+    /// `tag 9`: Buy Season Shop item (normal tab).
+    BuySeasonShopNormal { player_idx: u8, shop_item_uid: u32 },
+    /// `tag 10`: Buy Season Shop item (special/collection tab).
+    BuySeasonShopSpecial { player_idx: u8, shop_item_uid: u32 },
+}
+
+impl DropTheTemRequest595 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let frame = TlShopFrame::decode(body)?;
+        let b = &frame.inner;
+        let need = |n: usize| -> io::Result<()> {
+            if b.len() < n {
+                Err(bad_seasonal_body())
+            } else {
+                Ok(())
+            }
+        };
+        let u32_at = |off: usize| -> u32 {
+            u32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]])
+        };
+        match frame.tag {
+            0 => {
+                need(1)?;
+                Ok(Self::Open { player_idx: b[0] })
+            }
+            1 => {
+                need(1)?;
+                Ok(Self::Close { player_idx: b[0] })
+            }
+            2 => {
+                need(2)?;
+                Ok(Self::Spin {
+                    player_idx: b[0],
+                    board_kind: b[1],
+                })
+            }
+            3 => {
+                need(2)?;
+                Ok(Self::Refresh {
+                    player_idx: b[0],
+                    board_kind: b[1],
+                })
+            }
+            4 => {
+                need(3)?;
+                Ok(Self::ClaimPointReward {
+                    player_idx: b[0],
+                    reward_kind: b[1],
+                    reward_idx: b[2],
+                })
+            }
+            5 => {
+                need(2)?;
+                Ok(Self::Ack {
+                    player_idx: b[0],
+                    err: b[1],
+                })
+            }
+            6 => {
+                need(3)?;
+                Ok(Self::ToggleLock {
+                    player_idx: b[0],
+                    board_kind: b[1],
+                    slot_idx: b[2],
+                })
+            }
+            7 => {
+                need(2)?;
+                Ok(Self::PcRoomRefresh {
+                    player_idx: b[0],
+                    board_kind: b[1],
+                })
+            }
+            8 => {
+                need(1)?;
+                Ok(Self::OpenSeasonShop { player_idx: b[0] })
+            }
+            9 => {
+                need(5)?;
+                Ok(Self::BuySeasonShopNormal {
+                    player_idx: b[0],
+                    shop_item_uid: u32_at(1),
+                })
+            }
+            10 => {
+                need(5)?;
+                Ok(Self::BuySeasonShopSpecial {
+                    player_idx: b[0],
+                    shop_item_uid: u32_at(1),
+                })
+            }
+            _ => Err(bad_seasonal_body()),
+        }
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let (tag, inner) = match *self {
+            Self::Open { player_idx } => (0, vec![player_idx]),
+            Self::Close { player_idx } => (1, vec![player_idx]),
+            Self::Spin {
+                player_idx,
+                board_kind,
+            } => (2, vec![player_idx, board_kind]),
+            Self::Refresh {
+                player_idx,
+                board_kind,
+            } => (3, vec![player_idx, board_kind]),
+            Self::ClaimPointReward {
+                player_idx,
+                reward_kind,
+                reward_idx,
+            } => (4, vec![player_idx, reward_kind, reward_idx]),
+            Self::Ack { player_idx, err } => (5, vec![player_idx, err]),
+            Self::ToggleLock {
+                player_idx,
+                board_kind,
+                slot_idx,
+            } => (6, vec![player_idx, board_kind, slot_idx]),
+            Self::PcRoomRefresh {
+                player_idx,
+                board_kind,
+            } => (7, vec![player_idx, board_kind]),
+            Self::OpenSeasonShop { player_idx } => (8, vec![player_idx]),
+            Self::BuySeasonShopNormal {
+                player_idx,
+                shop_item_uid,
+            } => {
+                let mut v = Vec::with_capacity(5);
+                v.push(player_idx);
+                v.extend_from_slice(&shop_item_uid.to_le_bytes());
+                (9, v)
+            }
+            Self::BuySeasonShopSpecial {
+                player_idx,
+                shop_item_uid,
+            } => {
+                let mut v = Vec::with_capacity(5);
+                v.push(player_idx);
+                v.extend_from_slice(&shop_item_uid.to_le_bytes());
+                (10, v)
+            }
+        };
+        TlShopFrame { tag, inner }.encode()
+    }
+}
+
+/// One of the 8 fixed board slots in `S->C 613 tag 1/2` (`0x0051A590`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DttSlotWire {
+    pub slot_uid: u32,
+    pub is_s_item: u8,
+    pub sys_item_id: u32,
+    pub count: u32,
+    pub period_days: u32,
+    pub label: Vec<u8>,
+}
+
+/// One board (`0` = Lower, `1` = High) in `S->C 613 tag 1/2`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DttBoardWire {
+    pub board_kind: u8,
+    pub pcroom_refresh_left: u32,
+    pub next_refresh_ts: [u8; 16],
+    pub slots: [DttSlotWire; 8],
+}
+
+/// `S->C 613 tag 1` (single board) or `tag 2` (both boards) (`0x005D2FD0 -> 0x0051A590`).
+pub fn encode_dropthetem_boards_613(
+    player_idx: u8,
+    reset_locks: u8,
+    my_point: u32,
+    claimed: [u32; 4],
+    boards: &[DttBoardWire],
+    season_point: Option<u32>,
+) -> io::Result<Vec<u8>> {
+    let tag = match boards.len() {
+        1 => 1u8,
+        2 => 2u8,
+        _ => return Err(bad_seasonal_body()),
+    };
+    let mut inner = Vec::with_capacity(32 + boards.len() * 256);
+    inner.push(player_idx);
+    inner.push(reset_locks);
+    inner.extend_from_slice(&my_point.to_le_bytes());
+    for c in claimed {
+        inner.extend_from_slice(&c.to_le_bytes());
+    }
+    for board in boards {
+        inner.push(board.board_kind);
+        inner.extend_from_slice(&board.pcroom_refresh_left.to_le_bytes());
+        inner.extend_from_slice(&board.next_refresh_ts);
+        for slot in &board.slots {
+            inner.extend_from_slice(&slot.slot_uid.to_le_bytes());
+            inner.push(slot.is_s_item);
+            inner.extend_from_slice(&slot.sys_item_id.to_le_bytes());
+            inner.extend_from_slice(&slot.count.to_le_bytes());
+            inner.extend_from_slice(&slot.period_days.to_le_bytes());
+            push_str32(&mut inner, &slot.label)?;
+        }
+    }
+    if let Some(sp) = season_point {
+        inner.extend_from_slice(&sp.to_le_bytes());
+    }
+    TlShopFrame { tag, inner }.encode()
+}
+
+/// One of the 4 fixed mileage point rewards in `S->C 613 tag 3` (`0x0051AC40`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DttPointRewardWire {
+    pub reward_uid: u32,
+    pub reward_kind: u8,
+    pub required_point: u32,
+    pub sys_item_id: u32,
+    pub count: u32,
+    pub period_days: u32,
+    pub name: Vec<u8>,
+    pub desc: Vec<u8>,
+    pub extra: u32,
+}
+
+/// `S->C 613 tag 3` (`0x005D31D0 -> 0x0051AC40`): 4 fixed mileage point rewards.
+pub fn encode_dropthetem_point_rewards_613_tag3(
+    rewards: &[DttPointRewardWire; 4],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(256);
+    for r in rewards {
+        inner.extend_from_slice(&r.reward_uid.to_le_bytes());
+        inner.push(r.reward_kind);
+        inner.extend_from_slice(&r.required_point.to_le_bytes());
+        inner.extend_from_slice(&r.sys_item_id.to_le_bytes());
+        inner.extend_from_slice(&r.count.to_le_bytes());
+        inner.extend_from_slice(&r.period_days.to_le_bytes());
+        push_str32(&mut inner, &r.name)?;
+        push_str32(&mut inner, &r.desc)?;
+        inner.extend_from_slice(&r.extra.to_le_bytes());
+    }
+    TlShopFrame { tag: 3, inner }.encode()
+}
+
+/// `S->C 613 tag 4` (`0x005D3260 -> 0x0051A830`): updated mileage claim flags `[u32; 4]`.
+pub fn encode_dropthetem_claim_flags_613_tag4(
+    player_idx: u8,
+    claimed: [u32; 4],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(17);
+    inner.push(player_idx);
+    for c in claimed {
+        inner.extend_from_slice(&c.to_le_bytes());
+    }
+    TlShopFrame { tag: 4, inner }.encode()
+}
+
+/// Payload for `S->C 613 tag 5` (`0x005D3690 -> 0x0051AD50`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DttSpinResult613 {
+    pub player_idx: u8,
+    pub err_code: u8,
+    pub win_slot_idx: u32,
+    pub new_cd_count: u32,
+    pub unlocked_slot_on_win: bool,
+    pub item_uid: u32,
+    pub is_s_item: u8,
+    pub sys_item_id: u32,
+    pub count: u32,
+    pub period_days: u32,
+    pub name: Vec<u8>,
+    pub has_lock_update: bool,
+    pub new_lock_extra_cd: u32,
+    pub board_kind: u8,
+    pub unlocked_slot_idx: u8,
+}
+
+/// `S->C 613 tag 5` (`0x005D3690 -> 0x0051AD50`): spin animation + reward result.
+pub fn encode_dropthetem_spin_result_613_tag5(res: &DttSpinResult613) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(64 + res.name.len());
+    inner.push(res.player_idx);
+    inner.push(res.err_code);
+    inner.extend_from_slice(&res.win_slot_idx.to_le_bytes());
+    inner.extend_from_slice(&res.new_cd_count.to_le_bytes());
+    inner.push(u8::from(res.unlocked_slot_on_win));
+    inner.extend_from_slice(&res.item_uid.to_le_bytes());
+    inner.push(res.is_s_item);
+    inner.extend_from_slice(&res.sys_item_id.to_le_bytes());
+    inner.extend_from_slice(&res.count.to_le_bytes());
+    inner.extend_from_slice(&res.period_days.to_le_bytes());
+    push_str32(&mut inner, &res.name)?;
+    inner.push(u8::from(res.has_lock_update));
+    inner.extend_from_slice(&res.new_lock_extra_cd.to_le_bytes());
+    inner.push(res.board_kind);
+    inner.push(res.unlocked_slot_idx);
+    TlShopFrame { tag: 5, inner }.encode()
+}
+
+/// `S->C 613 tag 6` (`0x005D3710 -> 0x0051AC00`): board refresh result.
+pub fn encode_dropthetem_refresh_result_613_tag6(
+    player_idx: u8,
+    err_code: u8,
+    new_cd_count: u32,
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(6);
+    inner.push(player_idx);
+    inner.push(err_code);
+    inner.extend_from_slice(&new_cd_count.to_le_bytes());
+    TlShopFrame { tag: 6, inner }.encode()
+}
+
+/// `S->C 613 tag 7` (`0x005D3760 -> 0x0051AA80`): mileage point reward claim result.
+#[allow(clippy::too_many_arguments)]
+pub fn encode_dropthetem_point_reward_result_613_tag7(
+    player_idx: u8,
+    err_code: u8,
+    reward_idx: u8,
+    item_uid: u32,
+    sys_item_id: u32,
+    count: u32,
+    period_days: u32,
+    name: &[u8],
+    desc: &[u8],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(32 + name.len() + desc.len());
+    inner.push(player_idx);
+    inner.push(err_code);
+    inner.push(reward_idx);
+    inner.extend_from_slice(&item_uid.to_le_bytes());
+    inner.extend_from_slice(&sys_item_id.to_le_bytes());
+    inner.extend_from_slice(&count.to_le_bytes());
+    inner.extend_from_slice(&period_days.to_le_bytes());
+    push_str32(&mut inner, name)?;
+    push_str32(&mut inner, desc)?;
+    TlShopFrame { tag: 7, inner }.encode()
+}
+
+/// `S->C 613 tag 9` (`0x005D38C0 -> 0x0051A8D0`): slot lock toggle result.
+pub fn encode_dropthetem_lock_result_613_tag9(
+    player_idx: u8,
+    ok: bool,
+    board_kind: u8,
+    slot_idx: u8,
+    is_locked: u8,
+    total_lock_extra_cd: u32,
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(9);
+    inner.push(player_idx);
+    inner.push(u8::from(ok));
+    inner.push(board_kind);
+    inner.push(slot_idx);
+    inner.push(is_locked);
+    inner.extend_from_slice(&total_lock_extra_cd.to_le_bytes());
+    TlShopFrame { tag: 9, inner }.encode()
+}
+
+/// One Season Shop catalog entry in `S->C 613 tag 12` (`0x005D3A10 -> 0x005D4AE0`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DttSeasonShopItemWire {
+    pub shop_uid: u32,
+    pub sys_item_id: u32,
+    pub count: u32,
+    pub period_days: u32,
+    pub name: Vec<u8>,
+    pub desc: Vec<u8>,
+    pub price_season_point: u32,
+    pub stock_limit: u32,
+    pub is_special: u8,
+    pub extra_desc: Vec<u8>,
+    pub is_owned: u8,
+    pub category: u8,
+    pub sort_order: u32,
+}
+
+/// `S->C 613 tag 12` (`0x005D3A10 -> 0x005D4AE0`): Season Point Shop catalog.
+pub fn encode_dropthetem_season_shop_613_tag12(
+    player_idx: u8,
+    season_point: u32,
+    items: &[DttSeasonShopItemWire],
+) -> io::Result<Vec<u8>> {
+    let count = u8::try_from(items.len()).map_err(|_| bad_seasonal_body())?;
+    let mut inner = Vec::with_capacity(6 + items.len() * 64);
+    inner.push(player_idx);
+    inner.extend_from_slice(&season_point.to_le_bytes());
+    inner.push(count);
+    for it in items {
+        inner.extend_from_slice(&it.shop_uid.to_le_bytes());
+        inner.extend_from_slice(&it.sys_item_id.to_le_bytes());
+        inner.extend_from_slice(&it.count.to_le_bytes());
+        inner.extend_from_slice(&it.period_days.to_le_bytes());
+        push_str32(&mut inner, &it.name)?;
+        push_str32(&mut inner, &it.desc)?;
+        inner.extend_from_slice(&it.price_season_point.to_le_bytes());
+        inner.extend_from_slice(&it.stock_limit.to_le_bytes());
+        inner.push(it.is_special);
+        push_str32(&mut inner, &it.extra_desc)?;
+        inner.push(it.is_owned);
+        inner.push(it.category);
+        inner.extend_from_slice(&it.sort_order.to_le_bytes());
+    }
+    TlShopFrame { tag: 12, inner }.encode()
+}
+
+/// `S->C 613 tag 13` (`0x005D3950 -> 0x0051AB40`): Season Shop purchase result.
+#[allow(clippy::too_many_arguments)]
+pub fn encode_dropthetem_season_shop_buy_613_tag13(
+    player_idx: u8,
+    err_code: u8,
+    new_season_point: u32,
+    item_uid: u32,
+    sys_item_id: u32,
+    count: u32,
+    period_days: u32,
+    name: &[u8],
+    desc: &[u8],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(34 + name.len() + desc.len());
+    inner.push(player_idx);
+    inner.push(err_code);
+    inner.extend_from_slice(&new_season_point.to_le_bytes());
+    inner.extend_from_slice(&item_uid.to_le_bytes());
+    inner.extend_from_slice(&sys_item_id.to_le_bytes());
+    inner.extend_from_slice(&count.to_le_bytes());
+    inner.extend_from_slice(&period_days.to_le_bytes());
+    push_str32(&mut inner, name)?;
+    push_str32(&mut inner, desc)?;
+    TlShopFrame { tag: 13, inner }.encode()
 }
 
 /// `MagicMarket` (`C->S 667` / `S->C 672` `u32 tag + blob32`) helpers.
@@ -2269,5 +2741,152 @@ mod wave3a_f6_codec_tests {
         assert_eq!(r_ok.u32().unwrap(), 150443);
         assert_eq!(r_ok.u32().unwrap(), 1);
         assert!(ok290.len() > 40);
+    }
+
+    #[test]
+    fn dropthetem_595_and_613_codecs_round_trip() {
+        let cases = [
+            DropTheTemRequest595::Open { player_idx: 0 },
+            DropTheTemRequest595::Close { player_idx: 0 },
+            DropTheTemRequest595::Spin {
+                player_idx: 0,
+                board_kind: 1,
+            },
+            DropTheTemRequest595::Refresh {
+                player_idx: 0,
+                board_kind: 0,
+            },
+            DropTheTemRequest595::ClaimPointReward {
+                player_idx: 0,
+                reward_kind: 1,
+                reward_idx: 2,
+            },
+            DropTheTemRequest595::Ack {
+                player_idx: 0,
+                err: 0,
+            },
+            DropTheTemRequest595::ToggleLock {
+                player_idx: 0,
+                board_kind: 0,
+                slot_idx: 5,
+            },
+            DropTheTemRequest595::PcRoomRefresh {
+                player_idx: 0,
+                board_kind: 1,
+            },
+            DropTheTemRequest595::OpenSeasonShop { player_idx: 0 },
+            DropTheTemRequest595::BuySeasonShopNormal {
+                player_idx: 0,
+                shop_item_uid: 101,
+            },
+            DropTheTemRequest595::BuySeasonShopSpecial {
+                player_idx: 0,
+                shop_item_uid: 202,
+            },
+        ];
+        for c in &cases {
+            let wire = c.encode().unwrap();
+            assert_eq!(&DropTheTemRequest595::decode(&wire).unwrap(), c);
+        }
+
+        let ts = encode_ctimestamp_16(2027, 12, 31, 23);
+        let slot = DttSlotWire {
+            slot_uid: 1,
+            is_s_item: 1,
+            sys_item_id: 150_443,
+            count: 3,
+            period_days: 0,
+            label: b"Hammer".to_vec(),
+        };
+        let board = DttBoardWire {
+            board_kind: 0,
+            pcroom_refresh_left: 3,
+            next_refresh_ts: ts,
+            slots: std::array::from_fn(|_| slot.clone()),
+        };
+        let b1 = encode_dropthetem_boards_613(0, 0, 20, [1, 0, 0, 0], &[board.clone()], Some(30))
+            .unwrap();
+        assert_eq!(TlShopFrame::decode(&b1).unwrap().tag, 1);
+        let b2 = encode_dropthetem_boards_613(
+            0,
+            0,
+            20,
+            [1, 0, 0, 0],
+            &[board.clone(), board],
+            Some(30),
+        )
+        .unwrap();
+        assert_eq!(TlShopFrame::decode(&b2).unwrap().tag, 2);
+
+        let rew = DttPointRewardWire {
+            reward_uid: 10,
+            reward_kind: 1,
+            required_point: 10,
+            sys_item_id: 50_001,
+            count: 15,
+            period_days: 0,
+            name: b"Needle".to_vec(),
+            desc: b"10P".to_vec(),
+            extra: 0,
+        };
+        let r3 = encode_dropthetem_point_rewards_613_tag3(&std::array::from_fn(|_| rew.clone()))
+            .unwrap();
+        assert_eq!(TlShopFrame::decode(&r3).unwrap().tag, 3);
+        let r4 = encode_dropthetem_claim_flags_613_tag4(0, [1, 0, 0, 0]).unwrap();
+        assert_eq!(TlShopFrame::decode(&r4).unwrap().inner.len(), 17);
+        let r5 = encode_dropthetem_spin_result_613_tag5(&DttSpinResult613 {
+            player_idx: 0,
+            err_code: 0,
+            win_slot_idx: 3,
+            new_cd_count: 4,
+            unlocked_slot_on_win: false,
+            item_uid: 9001,
+            is_s_item: 0,
+            sys_item_id: 50_001,
+            count: 10,
+            period_days: 0,
+            name: b"Needle".to_vec(),
+            has_lock_update: false,
+            new_lock_extra_cd: 0,
+            board_kind: 0,
+            unlocked_slot_idx: 0,
+        })
+        .unwrap();
+        assert_eq!(TlShopFrame::decode(&r5).unwrap().tag, 5);
+        let r6 = encode_dropthetem_refresh_result_613_tag6(0, 0, 3).unwrap();
+        assert_eq!(TlShopFrame::decode(&r6).unwrap().inner.len(), 6);
+        let r7 = encode_dropthetem_point_reward_result_613_tag7(
+            0, 0, 0, 9002, 50_001, 15, 0, b"Needle", b"10P",
+        )
+        .unwrap();
+        assert_eq!(TlShopFrame::decode(&r7).unwrap().tag, 7);
+        let r9 = encode_dropthetem_lock_result_613_tag9(0, true, 0, 2, 1, 1).unwrap();
+        assert_eq!(TlShopFrame::decode(&r9).unwrap().inner.len(), 9);
+        let r12 = encode_dropthetem_season_shop_613_tag12(
+            0,
+            50,
+            &[DttSeasonShopItemWire {
+                shop_uid: 101,
+                sys_item_id: 150_443,
+                count: 5,
+                period_days: 0,
+                name: b"Hammer".to_vec(),
+                desc: b"Season".to_vec(),
+                price_season_point: 20,
+                stock_limit: 1,
+                is_special: 0,
+                extra_desc: Vec::new(),
+                is_owned: 0,
+                category: 0,
+                sort_order: 1,
+            }],
+        )
+        .unwrap();
+        assert_eq!(TlShopFrame::decode(&r12).unwrap().tag, 12);
+        let r13 = encode_dropthetem_season_shop_buy_613_tag13(
+            0, 0, 30, 9003, 150_443, 5, 0, b"Hammer", b"Season",
+        )
+        .unwrap();
+        assert_eq!(TlShopFrame::decode(&r13).unwrap().tag, 13);
     }
 }
