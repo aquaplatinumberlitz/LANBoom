@@ -755,12 +755,35 @@ impl LiveFullGameHub {
                 }
                 return Ok(direct);
             }
-            return self
+            let player_id = owner.player().player_id;
+            let req_opcode = input.opcode;
+            let mut deliveries = self
                 .f6
                 .as_ref()
                 .ok_or_else(denied)?
                 .dispatch(owner, input)
-                .await;
+                .await?;
+            // Sync live CInvenMgr (`S->C 224`) immediately before MagicMarket (`667->672`)
+            // mutation replies so in-session inventory & powder counts reflect the atomic
+            // SQLite transaction without waiting for relogin.
+            // Do NOT send `S->C 224` during `TLShop` (`594`): `CTLShopDlg::OnTag1` (`0x8ec066`)
+            // updates `CInvenMgr` natively and holds live pointers into `CInvenMgr`.
+            let should_sync_bag =
+                req_opcode == 667 && deliveries.iter().any(|d| d.opcode == 672) && deliveries.len() == 1;
+            if should_sync_bag
+                && let Some(bag) =
+                    super::build_f4_inventory_224_payload(player_id, resources).await?
+            {
+                deliveries.insert(
+                    0,
+                    C4Delivery::packet(
+                        player_id,
+                        wire::inventory::Inventory224::OPCODE,
+                        bag.payload,
+                    ),
+                );
+            }
+            return Ok(deliveries);
         }
         let session = primary.map(|primary| (primary.route.session, primary.claim.echo));
         let (direct, notice28) = self

@@ -192,7 +192,13 @@ pub(super) async fn build_f4_inventory_224_payload(
             .strip_prefix("kr-item-")
             .and_then(|s| s.parse::<u32>().ok())
         {
-            cat.sys_item_id(item_key).or(match item_key {
+            cat.sys_item_id(item_key)
+                .or_else(|| {
+                    cat.sys_items_by_id
+                        .contains_key(&item_key)
+                        .then_some(item_key)
+                })
+                .or(match item_key {
                 3_500_003 | 1_600_438 => Some(50_001),
                 1_600_439 => Some(50_002),
                 1_600_441 => Some(50_004),
@@ -215,6 +221,13 @@ pub(super) async fn build_f4_inventory_224_payload(
                 8_000_281 | 150_457 => Some(150_457),
                 8_000_140 | 153_450 => Some(153_450),
                 8_000_141 | 153_451 => Some(153_451),
+                1_502_178 | 151_887 => Some(151_887),
+                1_501_500 | 151_248 => Some(151_248),
+                1_600_547 | 151_911 => Some(151_911),
+                1_600_548 | 151_912 => Some(151_912),
+                1_600_549 | 151_913 => Some(151_913),
+                1_600_736 | 152_056 => Some(152_056),
+                1_600_740 | 152_057 => Some(152_057),
                 _ => None,
             })
         } else if let Some(char_idx) = item

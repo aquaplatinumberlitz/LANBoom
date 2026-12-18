@@ -213,6 +213,26 @@ pub struct GachaponSpinReceipt {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6ConsumeSpec {
+    pub candidate_skus: Vec<String>,
+    pub quantity: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6GrantSpec {
+    pub sku_id: String,
+    pub grant: ItemGrant,
+    pub quantity: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6ExchangeReceipt {
+    pub replayed: bool,
+    pub consumed_skus: Vec<(String, u32)>,
+    pub profile: PlayerProfile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerPetRecord {
     pub pet_type: u32,
     pub pet_sys_id: u32,
@@ -2482,6 +2502,195 @@ impl Store {
                 reward_qty,
                 fallback_lucci_credited: fallback_credited,
                 profile,
+            })
+        })
+    }
+
+    /// Atomically consume one or more inventory items (plus optional Lucci fee)
+    /// and grant one or more output items (plus optional Lucci) in a single
+    /// SQLite transaction with `economy_ledger` idempotency.
+    ///
+    /// Used by F6-03 MagicMarket (Disassemble / Craft / Synthesis) so no input
+    /// item or material is ever lost on failure or granted without consuming
+    /// its real cost.
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_exchange_items_atomic(
+        &self,
+        player_id: i64,
+        consumes: &[F6ConsumeSpec],
+        lucci_cost: u64,
+        grants: &[F6GrantSpec],
+        lucci_grant: u64,
+        key: &str,
+        now: i64,
+    ) -> Result<F6ExchangeReceipt> {
+        use std::collections::BTreeMap;
+
+        idempotency_key(key)?;
+        if (consumes.is_empty() && lucci_cost == 0)
+            || (grants.is_empty() && lucci_grant == 0)
+            || lucci_cost > ECONOMY_AMOUNT_MAX
+            || lucci_grant > ECONOMY_AMOUNT_MAX
+        {
+            return Err(Error::InvalidInput);
+        }
+        for c in consumes {
+            if c.candidate_skus.is_empty() || c.quantity == 0 {
+                return Err(Error::InvalidInput);
+            }
+            for s in &c.candidate_skus {
+                sku(s)?;
+            }
+        }
+        for g in grants {
+            sku(&g.sku_id)?;
+            if g.quantity == 0 {
+                return Err(Error::InvalidInput);
+            }
+        }
+        let cost_i64 = amount(lucci_cost)?;
+        let grant_i64 = amount(lucci_grant)?;
+        let net_lucci_delta = grant_i64
+            .checked_sub(cost_i64)
+            .ok_or(Error::InvalidInput)?;
+
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_exchange_items",
+            "player_id": player_id,
+            "consumes": consumes.iter().map(|c| (&c.candidate_skus, c.quantity)).collect::<Vec<_>>(),
+            "lucci_cost": lucci_cost,
+            "grants": grants.iter().map(|g| (&g.sku_id, g.quantity)).collect::<Vec<_>>(),
+            "lucci_grant": lucci_grant,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            if let Some(existing) = Self::find_ledger(tx, player_id, "admin_grant", key)? {
+                if existing.request_hash != req_hash {
+                    return Err(Error::Conflict);
+                }
+                let profile = Self::read_profile(tx, player_id)?;
+                return Ok(F6ExchangeReceipt {
+                    replayed: true,
+                    consumed_skus: Vec::new(),
+                    profile,
+                });
+            }
+
+            let profile = Self::read_profile(tx, player_id)?;
+            if cost_i64 > 0 && profile.lucci < cost_i64 {
+                return Err(Error::InsufficientFunds);
+            }
+
+            // Plan all deductions first (tracking remaining available per SKU
+            // in case multiple consume specs target the same SKU).
+            let mut available: BTreeMap<String, i64> = BTreeMap::new();
+            let mut planned_deducts: BTreeMap<String, i64> = BTreeMap::new();
+            let mut consumed_log: Vec<(String, u32)> = Vec::with_capacity(consumes.len());
+
+            for spec in consumes {
+                let need = i64::from(spec.quantity);
+                let mut matched: Option<String> = None;
+                for cand in &spec.candidate_skus {
+                    let cur_avail = if let Some(&v) = available.get(cand) {
+                        v
+                    } else {
+                        let q: Option<i64> = tx
+                            .query_row(
+                                "SELECT quantity FROM player_inventory
+                                 WHERE player_id=?1 AND sku_id=?2
+                                   AND (expires_at IS NULL OR expires_at > ?3)",
+                                params![player_id, cand, now],
+                                |r| r.get(0),
+                            )
+                            .optional()?;
+                        let v = q.unwrap_or(0);
+                        available.insert(cand.clone(), v);
+                        v
+                    };
+                    if cur_avail >= need {
+                        available.insert(cand.clone(), cur_avail - need);
+                        *planned_deducts.entry(cand.clone()).or_insert(0) += need;
+                        consumed_log.push((cand.clone(), spec.quantity));
+                        matched = Some(cand.clone());
+                        break;
+                    }
+                }
+                if matched.is_none() {
+                    return Err(Error::InsufficientQuantity);
+                }
+            }
+
+            // Apply all validated deductions.
+            for (sku_id, deduct_qty) in planned_deducts {
+                let cur_qty: i64 = tx.query_row(
+                    "SELECT quantity FROM player_inventory
+                     WHERE player_id=?1 AND sku_id=?2",
+                    params![player_id, &sku_id],
+                    |r| r.get(0),
+                )?;
+                let new_qty = cur_qty - deduct_qty;
+                if new_qty > 0 {
+                    tx.execute(
+                        "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                         WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, &sku_id, new_qty, now],
+                    )?;
+                } else {
+                    tx.execute(
+                        "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, &sku_id],
+                    )?;
+                    tx.execute(
+                        "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, &sku_id],
+                    )?;
+                }
+            }
+
+            // Apply all output grants.
+            for g in grants {
+                inventory::grant_item(tx, player_id, &g.sku_id, g.grant, g.quantity, now)?;
+            }
+
+            // Apply net Lucci delta if non-zero.
+            let final_profile = if net_lucci_delta != 0 {
+                let new_lucci = profile
+                    .lucci
+                    .checked_add(net_lucci_delta)
+                    .ok_or(Error::Exhausted)?;
+                if new_lucci < 0 {
+                    return Err(Error::InsufficientFunds);
+                }
+                Self::write_profile(
+                    tx,
+                    &PlayerProfile {
+                        lucci: new_lucci,
+                        ..profile
+                    },
+                )?
+            } else {
+                profile
+            };
+
+            let primary_sku = grants.first().map(|g| g.sku_id.as_str());
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, net_lucci_delta),
+                None,
+                primary_sku,
+                now,
+            )?;
+
+            Ok(F6ExchangeReceipt {
+                replayed: false,
+                consumed_skus: consumed_log,
+                profile: final_profile,
             })
         })
     }

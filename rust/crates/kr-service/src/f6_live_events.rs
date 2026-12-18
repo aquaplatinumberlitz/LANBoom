@@ -16,14 +16,13 @@ use kr_wire::kr00967::{
         AttendanceDayEntry, AttendanceRequest549, CaPassClientAction, CaPassTierEntry,
         MagicBookListingEntry, QuestClientRequest, QuestEntry48, QuestTableRow277,
         TlShopCatalogEntry, TlShopFrame, decode_capass_request_668, decode_daily_mission_759,
-        decode_magic_market_request_667, decode_quest_dlg_open_512, encode_attendance_712,
+        decode_quest_dlg_open_512, encode_attendance_712,
         encode_attendance_gauge_713, encode_capass_claim_661_tag8, encode_capass_exchange_661_tag9,
         encode_capass_open_661_tag0, encode_capass_season_661_tag1, encode_capass_tiers_661_tag3,
         encode_capass_user_state_661_tag7, encode_ctimestamp_16, encode_dropthetem_open_613_tag0,
         encode_global_ui_buttons_719_with_names, encode_magic_book_listings_451,
         encode_magic_book_open_450, encode_magic_book_rewards_454,
-        encode_magic_market_craft_672_tag11, encode_magic_market_disassemble_672_tag8,
-        encode_magic_market_open_672_tag0, encode_magic_market_table_672, encode_quest_list_273,
+        encode_quest_list_273,
         encode_quest_reward_674, encode_quest_single_276, encode_quest_table_277,
         encode_quest_update_274, encode_systemtime_16, encode_tlshop_board_612_tag8,
         encode_tlshop_buy_612_tag1, encode_tlshop_catalog_612_tag6, encode_tlshop_open_612_tag0,
@@ -59,6 +58,8 @@ struct PlayerLiveEventState {
     tlshop_refresh_sn: u64,
     tlshop_remain_refresh: u32,
     tlshop_rotation: usize,
+    tlshop_sold_mask: u16,
+    tlshop_board_sn: u64,
     action_seq: u64,
 }
 
@@ -97,6 +98,8 @@ impl Default for PlayerLiveEventState {
             tlshop_refresh_sn: 20_271_231_235_900,
             tlshop_remain_refresh: 5,
             tlshop_rotation: 0,
+            tlshop_sold_mask: 0,
+            tlshop_board_sn: 20_271_231_235_900,
             action_seq: 0,
         }
     }
@@ -106,6 +109,7 @@ impl Default for PlayerLiveEventState {
 pub struct F6LiveEventsEngine {
     players: HashMap<i64, PlayerLiveEventState>,
     gachapon: crate::f6_gachapon::F6GachaponEngine,
+    magic_market: crate::f6_magic_market::F6MagicMarketEngine,
     english: bool,
 }
 
@@ -114,6 +118,7 @@ impl F6LiveEventsEngine {
         Self {
             players: HashMap::new(),
             gachapon: crate::f6_gachapon::F6GachaponEngine::with_english(english),
+            magic_market: crate::f6_magic_market::F6MagicMarketEngine::with_english(english),
             english,
         }
     }
@@ -276,6 +281,22 @@ impl F6LiveEventsEngine {
                     sale_price: 1500,
                     is_hot: 1,
                 },
+                TlShopCatalogEntry {
+                    tl_item_key: 9,
+                    flag: 1,
+                    sys_item_id: crate::f6_magic_market::RESOLUTION_TICKET_SYS_ID,
+                    title: b"Disassemble Ticket (x5)".to_vec(),
+                    qty: 5,
+                    duration_days: 0,
+                    grade: 2,
+                    badge_text: b"FREE".to_vec(),
+                    desc_text: b"MagicMarket Lucci ticket".to_vec(),
+                    category: 1,
+                    currency: 0,
+                    orig_price: 1000,
+                    sale_price: 300,
+                    is_hot: 1,
+                },
             ];
         }
         vec![
@@ -287,7 +308,7 @@ impl F6LiveEventsEngine {
                 qty: 1,
                 duration_days: 30,
                 grade: 1,
-                badge_text: b"-80%".to_vec(),
+                badge_text: b"Mua thanh cong Can cau co ban!".to_vec(),
                 desc_text: b"Can cau Lucci uu dai".to_vec(),
                 category: 1,
                 currency: 0,
@@ -303,7 +324,7 @@ impl F6LiveEventsEngine {
                 qty: 200,
                 duration_days: 30,
                 grade: 1,
-                badge_text: b"-70%".to_vec(),
+                badge_text: b"Mua thanh cong Moi cam (x200)!".to_vec(),
                 desc_text: b"Moi cau ca Lucci".to_vec(),
                 category: 1,
                 currency: 0,
@@ -319,7 +340,7 @@ impl F6LiveEventsEngine {
                 qty: 200,
                 duration_days: 30,
                 grade: 2,
-                badge_text: b"-70%".to_vec(),
+                badge_text: b"Mua thanh cong Moi tom (x200)!".to_vec(),
                 desc_text: b"Moi tom cao cap".to_vec(),
                 category: 1,
                 currency: 0,
@@ -335,7 +356,7 @@ impl F6LiveEventsEngine {
                 qty: 200,
                 duration_days: 30,
                 grade: 2,
-                badge_text: b"-70%".to_vec(),
+                badge_text: b"Mua thanh cong Moi giun (x200)!".to_vec(),
                 desc_text: b"Moi giun sieu nhay".to_vec(),
                 category: 1,
                 currency: 0,
@@ -351,7 +372,7 @@ impl F6LiveEventsEngine {
                 qty: 1,
                 duration_days: 30,
                 grade: 2,
-                badge_text: b"-70%".to_vec(),
+                badge_text: b"Mua thanh cong Can cau tap su!".to_vec(),
                 desc_text: b"Can cau tap su ben bi".to_vec(),
                 category: 1,
                 currency: 0,
@@ -367,7 +388,7 @@ impl F6LiveEventsEngine {
                 qty: 1,
                 duration_days: 30,
                 grade: 3,
-                badge_text: b"-75%".to_vec(),
+                badge_text: b"Mua thanh cong Can cau chuyen nghiep!".to_vec(),
                 desc_text: b"Can cau chuyen nghiep".to_vec(),
                 category: 1,
                 currency: 0,
@@ -383,7 +404,7 @@ impl F6LiveEventsEngine {
                 qty: 5,
                 duration_days: 0,
                 grade: 2,
-                badge_text: b"FREE".to_vec(),
+                badge_text: b"Mua thanh cong Bua dap trung (x5)!".to_vec(),
                 desc_text: b"Bua dap trung Lucci mien phi".to_vec(),
                 category: 1,
                 currency: 0,
@@ -399,12 +420,28 @@ impl F6LiveEventsEngine {
                 qty: 5,
                 duration_days: 0,
                 grade: 2,
-                badge_text: b"FREE".to_vec(),
+                badge_text: b"Mua thanh cong Ve quay BingBing (x5)!".to_vec(),
                 desc_text: b"Ve quay BingBing Lucci mien phi".to_vec(),
                 category: 1,
                 currency: 0,
                 orig_price: 3000,
                 sale_price: 1500,
+                is_hot: 1,
+            },
+            TlShopCatalogEntry {
+                tl_item_key: 9,
+                flag: 1,
+                sys_item_id: crate::f6_magic_market::RESOLUTION_TICKET_SYS_ID,
+                title: b"Ve phan giai (x5)".to_vec(),
+                qty: 5,
+                duration_days: 0,
+                grade: 2,
+                badge_text: b"Mua thanh cong Ve phan giai (x5)!".to_vec(),
+                desc_text: b"Ve phan giai Cho Ma Thuat".to_vec(),
+                category: 1,
+                currency: 0,
+                orig_price: 1000,
+                sale_price: 300,
                 is_hot: 1,
             },
         ]
@@ -1148,6 +1185,10 @@ impl F6LiveEventsEngine {
         let seq = state.action_seq;
         let effective_sn =
             base_refresh_sn.saturating_add(u64::try_from(state.tlshop_rotation % 59).unwrap_or(0));
+        if state.tlshop_board_sn != effective_sn {
+            state.tlshop_board_sn = effective_sn;
+            state.tlshop_sold_mask = 0;
+        }
         state.tlshop_refresh_sn = effective_sn;
         let mut out = Vec::new();
 
@@ -1161,8 +1202,11 @@ impl F6LiveEventsEngine {
                 })
                 .collect()
         };
-        let build_board = |rot: usize| -> [(u32, u8); 10] {
-            std::array::from_fn(|i| (catalog[(rot + i) % n].tl_item_key, 0u8))
+        let build_board = |rot: usize, sold_mask: u16| -> [(u32, u8); 10] {
+            std::array::from_fn(|i| {
+                let sold = u8::from(((sold_mask >> i) & 1) != 0);
+                (catalog[(rot + i) % n].tl_item_key, sold)
+            })
         };
 
         match frame.tag {
@@ -1173,8 +1217,8 @@ impl F6LiveEventsEngine {
                 // 3) `tag 0` (`30B` open with decimal `YYYYMMDDHHMMSS` `refresh_sn` -> creates `CTLShopDlg`)
                 // 4) `tag 7` (winner ticker entries -> requires `[CTLShopMgr + 0] != 0`!)
                 let slots = build_slots(state.tlshop_rotation);
-                let board0 = build_board(state.tlshop_rotation);
-                let board1 = build_board(state.tlshop_rotation + 2);
+                let board0 = build_board(state.tlshop_rotation, state.tlshop_sold_mask);
+                let board1 = build_board(state.tlshop_rotation + 2, 0);
                 out.push(C4Delivery::packet(
                     player_id,
                     612,
@@ -1241,11 +1285,15 @@ impl F6LiveEventsEngine {
                 ));
             }
             2 | 5 => {
-                state.tlshop_rotation = (state.tlshop_rotation + 1) % n.max(6);
-                state.tlshop_refresh_sn = base_refresh_sn
-                    .saturating_add(u64::try_from(state.tlshop_rotation % 59).unwrap_or(0));
-                state.tlshop_remain_refresh = state.tlshop_remain_refresh.saturating_sub(1);
-                let board0 = build_board(state.tlshop_rotation);
+                if state.tlshop_remain_refresh > 0 {
+                    state.tlshop_rotation = (state.tlshop_rotation + 1) % n.max(6);
+                    state.tlshop_refresh_sn = base_refresh_sn
+                        .saturating_add(u64::try_from(state.tlshop_rotation % 59).unwrap_or(0));
+                    state.tlshop_board_sn = state.tlshop_refresh_sn;
+                    state.tlshop_remain_refresh = state.tlshop_remain_refresh.saturating_sub(1);
+                    state.tlshop_sold_mask = 0;
+                }
+                let board0 = build_board(state.tlshop_rotation, state.tlshop_sold_mask);
                 let slots = build_slots(state.tlshop_rotation);
                 out.push(C4Delivery::packet(
                     player_id,
@@ -1264,28 +1312,131 @@ impl F6LiveEventsEngine {
                 ));
             }
             1 => {
-                let slot_idx = frame.inner.first().copied().unwrap_or(0);
-                let board_cards = build_board(state.tlshop_rotation);
+                // Real `CA.exe` `0x008EDA80` layout (18B):
+                //   u8 tab_idx, u64_le refresh_sn, u8 slot_idx, u32_le tl_item_key, u32_le qty_or_flag
+                // Backwards-compatible fallback for synthetic 5B test frames: `[slot_idx, tl_item_key_u32]`.
+                let (tab_idx, slot_idx, parsed_key) = if frame.inner.len() >= 14 {
+                    let t = frame.inner[0].min(1);
+                    let s = frame.inner[9];
+                    let k = u32::from_le_bytes(frame.inner[10..14].try_into().expect("4B"));
+                    (t, s, k)
+                } else {
+                    let s = frame.inner.first().copied().unwrap_or(0);
+                    let k = if frame.inner.len() >= 5 {
+                        u32::from_le_bytes(frame.inner[1..5].try_into().expect("4B"))
+                    } else {
+                        0
+                    };
+                    (0u8, s, k)
+                };
+                let board_cards = build_board(state.tlshop_rotation, state.tlshop_sold_mask);
                 let slot_fallback_key = board_cards
                     .get(usize::from(slot_idx))
                     .map(|(k, _)| *k)
                     .unwrap_or(catalog[0].tl_item_key);
-                let requested_key = if frame.inner.len() >= 5 {
-                    let k = u32::from_le_bytes(frame.inner[1..5].try_into().expect("4B"));
-                    if k == 0 { slot_fallback_key } else { k }
-                } else {
+                let requested_key = if parsed_key == 0 {
                     slot_fallback_key
+                } else {
+                    parsed_key
                 };
                 let entry = catalog
                     .iter()
                     .find(|c| c.tl_item_key == requested_key)
                     .unwrap_or(&catalog[0]);
+
+                // Reject re-buying a slot that is already sold out on the current board.
+                if usize::from(slot_idx) < 10
+                    && ((state.tlshop_sold_mask >> usize::from(slot_idx)) & 1) != 0
+                {
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        612,
+                        encode_tlshop_buy_612_tag1(tab_idx, 1, entry.tl_item_key, &[])?,
+                    ));
+                    return Ok(out);
+                }
+
+                let idem_key = format!("f6-tlshop-{player_id}-{seq}");
+                // Real `CTLShopDlg` (`0x008EC066`) deducts `entry.grade` Sandglasses (`151248`)
+                // on the client when buying a normal card. Consume Sandglasses atomically
+                // on real 18B client frames when `currency == 0` so client counter & SQLite
+                // stay 1:1; fall back to Lucci/Cash cart for flash-sale Cash items & 5B tests.
+                let sandglass_cost = entry.grade.max(1);
+                let try_sandglass = entry.currency == 0 && frame.inner.len() >= 14;
+                if try_sandglass {
+                    let grant = if entry.duration_days > 0 {
+                        ItemGrant::Timed {
+                            duration_seconds: u64::from(entry.duration_days) * 86_400,
+                        }
+                    } else {
+                        ItemGrant::Stackable { max_stack: 9_999 }
+                    };
+                    match store.f6_exchange_items_atomic(
+                        player_id,
+                        &[crate::accounts::F6ConsumeSpec {
+                            candidate_skus: vec![
+                                "kr-item-151248".into(),
+                                "kr-sysitem-151248".into(),
+                                "kr-item-1501500".into(),
+                            ],
+                            quantity: sandglass_cost,
+                        }],
+                        0,
+                        &[crate::accounts::F6GrantSpec {
+                            sku_id: format!("kr-item-{}", entry.sys_item_id),
+                            grant,
+                            quantity: entry.qty.max(1),
+                        }],
+                        0,
+                        &idem_key,
+                        now_utc,
+                    ) {
+                        Ok(receipt) => {
+                            if usize::from(slot_idx) < 10 {
+                                state.tlshop_sold_mask |= 1u16 << usize::from(slot_idx);
+                            }
+                            let updated_board =
+                                build_board(state.tlshop_rotation, state.tlshop_sold_mask);
+                            out.push(C4Delivery::packet(
+                                player_id,
+                                612,
+                                encode_tlshop_buy_612_tag1(
+                                    tab_idx,
+                                    0,
+                                    entry.tl_item_key,
+                                    &[(entry.sys_item_id, entry.qty, entry.duration_days)],
+                                )?,
+                            ));
+                            out.push(C4Delivery::packet(
+                                player_id,
+                                612,
+                                encode_tlshop_board_612_tag8(
+                                    tab_idx,
+                                    state.tlshop_refresh_sn,
+                                    state.tlshop_remain_refresh,
+                                    &updated_board,
+                                )?,
+                            ));
+                            let wire_bal = wire_lucci_u32(receipt.profile.lucci)?;
+                            out.push(C4Delivery::packet(player_id, 135, lucci135(0, wire_bal)?));
+                            return Ok(out);
+                        }
+                        Err(_) => {
+                            out.push(C4Delivery::packet(
+                                player_id,
+                                612,
+                                encode_tlshop_buy_612_tag1(tab_idx, 1, entry.tl_item_key, &[])?,
+                            ));
+                            return Ok(out);
+                        }
+                    }
+                }
+
                 let (lucci_cost, cash_cost) = if entry.currency == 1 {
                     (0u64, u64::from(entry.sale_price))
                 } else {
                     (u64::from(entry.sale_price), 0u64)
                 };
-                let idem_key = format!("f6-tlshop-{player_id}-{seq}");
                 match store.purchase_native_lucci_cart(
                     player_id,
                     &[crate::accounts::NativeCartLine {
@@ -1299,14 +1450,29 @@ impl F6LiveEventsEngine {
                     now_utc,
                 ) {
                     Ok(receipt) => {
+                        if usize::from(slot_idx) < 10 {
+                            state.tlshop_sold_mask |= 1u16 << usize::from(slot_idx);
+                        }
+                        let updated_board =
+                            build_board(state.tlshop_rotation, state.tlshop_sold_mask);
                         out.push(C4Delivery::packet(
                             player_id,
                             612,
                             encode_tlshop_buy_612_tag1(
-                                slot_idx,
+                                tab_idx,
                                 0,
                                 entry.tl_item_key,
                                 &[(entry.sys_item_id, entry.qty, entry.duration_days)],
+                            )?,
+                        ));
+                        out.push(C4Delivery::packet(
+                            player_id,
+                            612,
+                            encode_tlshop_board_612_tag8(
+                                tab_idx,
+                                state.tlshop_refresh_sn,
+                                state.tlshop_remain_refresh,
+                                &updated_board,
                             )?,
                         ));
                         if entry.currency == 1 {
@@ -1325,7 +1491,7 @@ impl F6LiveEventsEngine {
                         out.push(C4Delivery::packet(
                             player_id,
                             612,
-                            encode_tlshop_buy_612_tag1(slot_idx, 1, entry.tl_item_key, &[])?,
+                            encode_tlshop_buy_612_tag1(tab_idx, 1, entry.tl_item_key, &[])?,
                         ));
                     }
                 }
@@ -1342,69 +1508,7 @@ impl F6LiveEventsEngine {
         body: &[u8],
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
-        let (tag, _inner) = decode_magic_market_request_667(body)?;
-        let state = self.state_mut(player_id);
-        state.action_seq = state.action_seq.saturating_add(1);
-        let seq = state.action_seq;
-        let mut out = Vec::new();
-        match tag {
-            0 => {
-                out.push(C4Delivery::packet(
-                    player_id,
-                    672,
-                    encode_magic_market_table_672(1, &[(b"Crystal", 151350), (b"Rod", 151349)])?,
-                ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    672,
-                    encode_magic_market_table_672(2, &[(b"Recipe01", 151349)])?,
-                ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    672,
-                    encode_magic_market_open_672_tag0(0, 0, 0)?,
-                ));
-            }
-            1 => {}
-            2 => {
-                out.push(C4Delivery::packet(
-                    player_id,
-                    672,
-                    encode_magic_market_disassemble_672_tag8(0, &[(151350, 5)])?,
-                ));
-                let key = format!("f6-mm-dis-{player_id}-{seq}");
-                if let Some(lucci_pkt) = Self::grant_lucci_and_item(
-                    store,
-                    player_id,
-                    &key,
-                    500,
-                    Some((151350, 5)),
-                    now_utc,
-                )? {
-                    out.push(lucci_pkt);
-                }
-            }
-            3 | 4 => {
-                out.push(C4Delivery::packet(
-                    player_id,
-                    672,
-                    encode_magic_market_craft_672_tag11(0, 151349, 1, b"Crafted!")?,
-                ));
-                let key = format!("f6-mm-craft-{player_id}-{seq}");
-                if let Some(lucci_pkt) = Self::grant_lucci_and_item(
-                    store,
-                    player_id,
-                    &key,
-                    250,
-                    Some((151349, 1)),
-                    now_utc,
-                )? {
-                    out.push(lucci_pkt);
-                }
-            }
-            _ => {}
-        }
-        Ok(out)
+        self.magic_market.handle(store, player_id, body, now_utc)
     }
 
     fn handle_magic_book(
@@ -2168,9 +2272,9 @@ mod tests {
             .expect("tlshop buy");
         assert_eq!(
             tl_buy_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![612, 135]
+            vec![612, 612, 135]
         );
-        let after_tl = i64::from(decode_lucci135(&tl_buy_out[1].body).unwrap().1);
+        let after_tl = i64::from(decode_lucci135(&tl_buy_out[2].body).unwrap().1);
         assert_eq!(after_tl, after_cap - 100);
 
         // 5. DropTheTem (`595 -> 613`), MagicMarket (`667 -> 672`), MagicBook (`576 -> 450, 451`).
@@ -2195,7 +2299,7 @@ mod tests {
         let mm_out = engine
             .dispatch(&mut store, player_id, 667, &mm_open, NOW)
             .expect("magic market");
-        assert_eq!(mm_out.len(), 3);
+        assert_eq!(mm_out.len(), 9);
         assert!(mm_out.iter().all(|p| p.opcode == 672));
 
         let mut mb_open = write_uint(0, Width::U8).unwrap();
@@ -2353,11 +2457,22 @@ mod tests {
             .expect("tlshop cash buy");
         assert_eq!(
             buy_pkts.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![612, CASH_SYNC_S2C_OPCODE]
+            vec![612, 612, CASH_SYNC_S2C_OPCODE]
         );
-        assert_eq!(decode_cash18(&buy_pkts[1].body).unwrap(), (0, 4_500));
+        assert_eq!(decode_cash18(&buy_pkts[2].body).unwrap(), (0, 4_500));
         assert_eq!(store.get_cash(player_id).unwrap(), 4_500);
         assert_eq!(store.get_profile(player_id).unwrap().lucci, lucci_before);
+
+        // Re-buying the same sold-out slot 0 on the same board fails cleanly (`err_code = 1`) with zero extra debit!
+        let sold_out_retry = engine
+            .dispatch(&mut store, player_id, 594, &tl_buy, NOW)
+            .expect("sold out retry");
+        assert_eq!(sold_out_retry.len(), 1);
+        assert_eq!(sold_out_retry[0].opcode, 612);
+        let sold_frame = TlShopFrame::decode(&sold_out_retry[0].body).unwrap();
+        assert_eq!(sold_frame.tag, 1);
+        assert_eq!(sold_frame.inner[1], 1); // err_code = 1 (sold out)
+        assert_eq!(store.get_cash(player_id).unwrap(), 4_500);
 
         // Advance time past `end_utc` -> flash item auto-expires and TLShop falls back to default Lucci items!
         assert!(
@@ -2377,8 +2492,33 @@ mod tests {
             .expect("fallback buy");
         assert_eq!(
             fb_pkts.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![612, 135]
+            vec![612, 612, 135]
         );
+
+        // Exhaust all 5 refreshes -> 6th refresh keeps remain_refresh == 0 and does not rotate!
+        let refresh_req = TlShopFrame {
+            tag: 2,
+            inner: vec![0],
+        }
+        .encode()
+        .unwrap();
+        let mut last_sn = 0u64;
+        for step in 0..7 {
+            let ref_pkts = engine
+                .dispatch(&mut store, player_id, 594, &refresh_req, NOW + 7_200 + step)
+                .expect("refresh");
+            let b_frame = TlShopFrame::decode(&ref_pkts[0].body).unwrap();
+            assert_eq!(b_frame.tag, 8);
+            let sn = u64::from_le_bytes(b_frame.inner[1..9].try_into().unwrap());
+            let rem = u32::from_le_bytes(b_frame.inner[9..13].try_into().unwrap());
+            if step < 5 {
+                assert_eq!(rem, (4 - step) as u32);
+            } else {
+                assert_eq!(rem, 0);
+                assert_eq!(sn, last_sn);
+            }
+            last_sn = sn;
+        }
 
         let _ = std::fs::remove_dir_all(dir);
     }
