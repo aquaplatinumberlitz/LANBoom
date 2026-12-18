@@ -60,7 +60,7 @@ pub struct GachaponLootEntry {
     pub permanent: bool,
     pub is_rare: bool,
     pub duplicate_lucci: u64,
-    pub label_vi: &'static [u8],
+    pub label_vi: &'static str,
     pub label_en: &'static [u8],
 }
 
@@ -72,7 +72,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         permanent: false,
         is_rare: false,
         duplicate_lucci: 0,
-        label_vi: b"Kim (x10)",
+        label_vi: "Kim (x10)",
         label_en: b"Needle (x10)",
     },
     GachaponLootEntry {
@@ -82,7 +82,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         permanent: false,
         is_rare: false,
         duplicate_lucci: 0,
-        label_vi: b"Khien (x10)",
+        label_vi: "Khiên (x10)",
         label_en: b"Shield (x10)",
     },
     GachaponLootEntry {
@@ -92,7 +92,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         permanent: false,
         is_rare: false,
         duplicate_lucci: 0,
-        label_vi: b"Lo xo (x10)",
+        label_vi: "Lò xo (x10)",
         label_en: b"Spring (x10)",
     },
     GachaponLootEntry {
@@ -102,7 +102,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         permanent: false,
         is_rare: false,
         duplicate_lucci: 0,
-        label_vi: b"Moi cau cam (x50)",
+        label_vi: "Mồi cám (x50)",
         label_en: b"Orange Bait (x50)",
     },
     GachaponLootEntry {
@@ -112,7 +112,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         permanent: true,
         is_rare: true,
         duplicate_lucci: 3_000,
-        label_vi: b"Can cau co ban",
+        label_vi: "Cần câu cơ bản",
         label_en: b"Basic Fishing Rod",
     },
     GachaponLootEntry {
@@ -122,7 +122,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         permanent: true,
         is_rare: true,
         duplicate_lucci: 5_000,
-        label_vi: b"Vat pham hiem Alsong",
+        label_vi: "Vật phẩm hiếm Alsong",
         label_en: b"Rare Alsong Prize",
     },
 ];
@@ -400,10 +400,11 @@ impl F6GachaponEngine {
                     if receipt.fallback_lucci_credited > 0 {
                         lucci_sync = Some(receipt.profile.lucci);
                     }
-                    let label = if english {
-                        prize.label_en
+                    let label: Vec<u8> = if english {
+                        prize.label_en.to_vec()
                     } else {
-                        prize.label_vi
+                        kr_wire::kr00967::text949x::encode(prize.label_vi)
+                            .unwrap_or_else(|_| prize.label_vi.as_bytes().to_vec())
                     };
                     let bag_inserts = if receipt.fallback_lucci_credited > 0 {
                         Vec::new()
@@ -419,7 +420,7 @@ impl F6GachaponEngine {
                         term_or_expire: 0,
                         qty: prize.qty,
                         extra_flag: 0,
-                        prize_label: label.to_vec(),
+                        prize_label: label,
                         is_rare_announce: u8::from(prize.is_rare),
                         bag_inserts,
                     });

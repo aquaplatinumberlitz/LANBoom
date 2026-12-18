@@ -44,7 +44,7 @@ pub struct CraftRecipe {
     pub reward_qty: u32,
     pub period_days: u32,
     pub materials: &'static [(u32, u32)],
-    pub desc_vi: &'static [u8],
+    pub desc_vi: &'static str,
     pub desc_en: &'static [u8],
 }
 
@@ -58,7 +58,7 @@ pub const CRAFT_RECIPES: &[CraftRecipe] = &[
         reward_qty: 5,
         period_days: 0,
         materials: &[(MM_POWDER_WHITE_SYS_ID, 2)],
-        desc_vi: b"Che tao thanh cong Kim (x5)!".as_slice(),
+        desc_vi: "Chế tạo thành công Kim (x5)!",
         desc_en: b"Crafted Needle (x5)!".as_slice(),
     },
     CraftRecipe {
@@ -68,7 +68,7 @@ pub const CRAFT_RECIPES: &[CraftRecipe] = &[
         reward_qty: 2,
         period_days: 0,
         materials: &[(MM_POWDER_WHITE_SYS_ID, 2), (MM_POWDER_RED_SYS_ID, 1)],
-        desc_vi: b"Che tao thanh cong Bua dap trung (x2)!".as_slice(),
+        desc_vi: "Chế tạo thành công Búa đập trứng (x2)!",
         desc_en: b"Crafted Egg Hammer (x2)!".as_slice(),
     },
     CraftRecipe {
@@ -78,7 +78,7 @@ pub const CRAFT_RECIPES: &[CraftRecipe] = &[
         reward_qty: 2,
         period_days: 0,
         materials: &[(MM_POWDER_RED_SYS_ID, 2)],
-        desc_vi: b"Che tao thanh cong Ve BingBing (x2)!".as_slice(),
+        desc_vi: "Chế tạo thành công Vé BingBing (x2)!",
         desc_en: b"Crafted BingBing Ticket (x2)!".as_slice(),
     },
     CraftRecipe {
@@ -88,7 +88,7 @@ pub const CRAFT_RECIPES: &[CraftRecipe] = &[
         reward_qty: 5,
         period_days: 0,
         materials: &[(MM_POWDER_WHITE_SYS_ID, 3)],
-        desc_vi: b"Che tao thanh cong Loa (x5)!".as_slice(),
+        desc_vi: "Chế tạo thành công Loa (x5)!",
         desc_en: b"Crafted Speaker (x5)!".as_slice(),
     },
     CraftRecipe {
@@ -98,17 +98,17 @@ pub const CRAFT_RECIPES: &[CraftRecipe] = &[
         reward_qty: 1,
         period_days: 0,
         materials: &[(MM_POWDER_RED_SYS_ID, 2), (MM_POWDER_GOLD_SYS_ID, 1)],
-        desc_vi: b"Che tao thanh cong Bom Cau Vong!".as_slice(),
+        desc_vi: "Chế tạo thành công Bom Cầu Vồng!",
         desc_en: b"Crafted Rainbow Bomb!".as_slice(),
     },
     CraftRecipe {
         prod_id: 6,
         stuff_group_id: 6,
-        reward_sys_item_id: 151_705, // Cần câu cao cấp (Pro Fishing Rod)
+        reward_sys_item_id: 151_705, // Cần câu chuyên nghiệp (Pro Fishing Rod)
         reward_qty: 1,
         period_days: 30,
         materials: &[(MM_POWDER_GOLD_SYS_ID, 2)],
-        desc_vi: b"Che tao thanh cong Can cau cao cap!".as_slice(),
+        desc_vi: "Chế tạo thành công Cần câu chuyên nghiệp!",
         desc_en: b"Crafted Pro Fishing Rod!".as_slice(),
     },
 ];
@@ -443,10 +443,11 @@ impl F6MagicMarketEngine {
                     player_id, &consumes, 0, &grants, 0, &idem_key, now_utc,
                 ) {
                     Ok(_) => {
-                        let desc = if self.english {
-                            recipe.desc_en
+                        let desc_owned: Vec<u8> = if self.english {
+                            recipe.desc_en.to_vec()
                         } else {
-                            recipe.desc_vi
+                            kr_wire::kr00967::text949x::encode(recipe.desc_vi)
+                                .unwrap_or_else(|_| recipe.desc_vi.as_bytes().to_vec())
                         };
                         out.push(C4Delivery::packet(
                             player_id,
@@ -455,7 +456,7 @@ impl F6MagicMarketEngine {
                                 0,
                                 recipe.reward_sys_item_id,
                                 recipe.reward_qty,
-                                desc,
+                                &desc_owned,
                             )?,
                         ));
                     }

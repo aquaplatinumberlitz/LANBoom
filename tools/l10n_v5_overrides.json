@@ -4465,7 +4465,10 @@
     "channel2_001.ssd:39": "Siêu Cấp Tự Do 3",
     "channel2_001.ssd:40": "Siêu Cấp Tự Do 4",
     "stock:1911": "Vé thử lại Siêu cấp",
-    "stock:1600052": "Vé thử lại Siêu cấp"
+    "stock:1600052": "Vé thử lại Siêu cấp",
+    "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
+    "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
+    "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn."
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8685,7 +8688,9 @@
     "ItemRemainCash": "Remaining: ",
     "ItemRemainCash@ClientString": "Remaining: ",
     "Pet_InventoryToolTip_Name": "%s\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n",
-    "Pet_InventoryToolTip_None": "<font style=bold color=white>%s</font>\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n"
+    "Pet_InventoryToolTip_None": "<font style=bold color=white>%s</font>\n\n%s\n\n<font color=0xffff00>※ At 0 Affection, your pet is sealed and can't be used!</font>\n",
+    "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
+    "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent."
   },
   "exe_literal_rows": [
     {

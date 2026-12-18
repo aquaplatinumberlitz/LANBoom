@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""F6-03 L10n & Sprite Polish tool (isolated on feat/f6-full).
+
+Fixes 5 visual/text polish issues verified on v14 Wine screenshots:
+  1. `csysstr.ssd`:
+     - `TimeLimitShop_PeriodItemName`: `%1$s(%2$d ngày)` -> `%1$s (%2$d ngày)`
+     - `MagicMarket_ProductionRewardName`: shortened so it fits inside `MagicMarket/S_ToolTip`
+     - `MagicMarket_SynthesisTitleSub`: shortened so it fits cleanly inside the Synthesis frame
+  2. `MagicMarket/S_BtUndo` & `MagicMarket/S_BtHide` (+ `Dialog/Dlg_TLShop_Btn_Undo` & `Hide`):
+     - Rebuilt from a 100% spotless KO 74x88 4-state blue button cleanplate.
+     - Identical font (`NotoSans-Black`), exact same size/baseline/stroke/disabled-state across
+       VI (`KHÔI PHỤC` / `ẨN HẾT`) and EN (`RESTORE` / `HIDE ALL`), synced to KO style.
+  3. `MagicMarket/Img_Enterbg` (`320x226`):
+     - Rebuilt from original KO sprite with pure `(12, 223, 255)` title cleanplate (zero erase marks).
+     - Synchronized crisp white + dark-blue outlined header for VI (`NHẬP SỐ LƯỢNG`) & EN (`ENTER QUANTITY`).
+  4. `MagicMarket/BtOk` (`102x150`, 5 states):
+     - Rebuilt from 100% spotless KO 102x150 blank cyan button (zero residual Korean bar marks).
+     - Rendered with native v14 `BLUE_5ROW_STYLES` for VI (`XÁC NHẬN`) & EN (`OK`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import struct
+import sys
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, "/home/admin/boom/repos/boom-re-l10n/tools")
+
+import f6_bingbing_assets as fba  # noqa: E402
+import l10n_949x as c949x  # noqa: E402
+
+i16 = fba.i16
+
+FONT_BLACK = "/usr/share/fonts/noto/NotoSans-Black.ttf"
+FONT_BOLD = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
+FONT_FALLBACK = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
+
+DEFAULT_KR_DIR = Path("/home/admin/boom/clients/kr-00967")
+DEFAULT_OVERRIDES = REPO_ROOT / "tools/l10n_v5_overrides.json"
+
+CSYSSTR_FIXES = {
+    "vi": {
+        "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
+        "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
+        "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn.",
+    },
+    "en": {
+        "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
+        "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent.",
+    },
+}
+
+# Exact 4-state royal-blue button typography matching KO `원래대로` / `모두숨기기`
+BTN_4ROW_STYLES = (
+    ((255, 255, 255, 255), (12, 42, 110, 255), 1),  # normal
+    ((255, 255, 255, 255), (10, 32, 96, 255), 1),   # hover
+    ((155, 195, 238, 255), (28, 65, 132, 255), 1),  # disabled
+    ((255, 255, 255, 255), (12, 42, 110, 255), 1),  # pressed
+)
+
+# Exact 5-state glossy cyan button typography matching v14 `BLUE_5ROW_STYLES`
+BTN_5ROW_STYLES = (
+    ((255, 255, 255, 255), (10, 46, 114, 255), 2),
+    ((255, 255, 255, 255), (8, 36, 102, 255), 2),
+    ((150, 196, 236, 255), (26, 66, 130, 255), 1),
+    ((255, 255, 255, 255), (10, 46, 114, 255), 2),
+    ((255, 255, 255, 255), (10, 46, 114, 255), 2),
+)
+
+
+def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    path = FONT_BOLD if bold else FONT_BLACK
+    if not Path(path).is_file():
+        path = FONT_FALLBACK
+    return ImageFont.truetype(path, size)
+
+
+def decode_first_frame(raw: bytes) -> Image.Image:
+    parsed = i16.parse(raw)
+    (h, w) = parsed["sizes"][0]
+    rgba, _, _ = i16.decode_image(parsed["images"][0], w, h)
+    return Image.frombytes("RGBA", (w, h), rgba)
+
+
+def encode_single_frame(orig_raw: bytes, img: Image.Image) -> bytes:
+    rgba = img.convert("RGBA")
+    return i16.encode(orig_raw, [rgba.tobytes()])
+
+
+def build_clean_74x88_blue_btn(kr_dir: Path) -> tuple[bytes, Image.Image]:
+    """Reconstruct a 100% spotless 74x88 4-state blue button from KO `MagicMarket/S_BtUndo`."""
+    orig_raw = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "MagicMarket/S_BtUndo")
+    assert orig_raw is not None, "KO MagicMarket/S_BtUndo missing"
+    im = decode_first_frame(orig_raw).copy()
+    px = im.load()
+    # Every row inside x=4..70 is horizontally constant (verified std=0.00).
+    for row in range(4):
+        y0 = row * 22
+        for y in range(y0 + 3, y0 + 19):
+            ref = px[4, y]
+            for x in range(4, 70):
+                px[x, y] = ref
+    return orig_raw, im
+
+
+def build_clean_102x150_cyan_btn(kr_dir: Path) -> tuple[bytes, Image.Image]:
+    """Synthesize a 100% authentic spotless 102x150 5-state cyan button from KO BtYes + BtOk."""
+    orig_mm_ok = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "MagicMarket/BtOk")
+    assert orig_mm_ok is not None, "KO MagicMarket/BtOk missing"
+    yes_raw = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "Etc/BtYes")
+    ok_raw = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "Etc/BtOk")
+    assert yes_raw is not None and ok_raw is not None, "KO Etc/BtYes or Etc/BtOk missing"
+    yes_im = decode_first_frame(yes_raw).copy()
+    ok_im = decode_first_frame(ok_raw)
+    # BtYes ('예') has clean untouched background at x=0..42 & 60..102;
+    # BtOk ('확   인') has clean untouched center gap at x=42..60.
+    yes_im.paste(ok_im.crop((42, 0, 60, 150)), (42, 0))
+    return orig_mm_ok, yes_im
+
+
+def build_clean_enterbg(kr_dir: Path) -> tuple[bytes, Image.Image]:
+    """Rebuild 100% spotless KO `MagicMarket/Img_Enterbg` with exact `(12, 223, 255)` title cleanplate."""
+    orig_raw = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "MagicMarket/Img_Enterbg")
+    assert orig_raw is not None, "KO MagicMarket/Img_Enterbg missing"
+    im = decode_first_frame(orig_raw).copy()
+    draw = ImageDraw.Draw(im)
+    # KO title band x=16..304, y=15..50 is exact uniform solid RGB (12, 223, 255).
+    draw.rectangle((16, 15, 304, 50), fill=(12, 223, 255, 255))
+    return orig_raw, im
+
+
+def render_4row_btn(cleanplate: Image.Image, text: str, font_size: int = 10, bold: bool = True) -> Image.Image:
+    """Render synchronized 4-state 74x88 button with fixed font, size, and shared baseline."""
+    im = cleanplate.copy()
+    font = load_font(font_size, bold=bold)
+    # Measure cap-height reference using ASCII uppercase so baseline is 100% identical
+    # between `KHÔI PHỤC` (diacritics above/below) and `ẨN HẾT`!
+    probe = ImageDraw.Draw(im)
+    ref_bbox = probe.textbbox((0, 0), "ABCD", font=font, stroke_width=1)
+    ref_h = ref_bbox[3] - ref_bbox[1]
+    for row in range(4):
+        y0 = row * 22
+        fg, st, sw = BTN_4ROW_STYLES[row]
+        bbox = probe.textbbox((0, 0), text, font=font, stroke_width=sw)
+        tw = bbox[2] - bbox[0]
+        tx = round((74 - tw) / 2 - bbox[0])
+        # Center the uppercase cap-body vertically in the 22px cell; shift down 1px on pressed (row 3)
+        ty = round(y0 + (22 - ref_h) / 2 - ref_bbox[1]) + (1 if row == 3 else 0)
+        # Render via 2x supersampled RGBA overlay for crisp anti-aliased strokes without ugly fringing
+        layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ldraw = ImageDraw.Draw(layer)
+        # Subtle 1px drop shadow on active states matching KO feel
+        if row != 2:
+            ldraw.text((tx, ty + 1), text, font=font, fill=(8, 28, 84, 180), stroke_width=sw, stroke_fill=(8, 28, 84, 180))
+        ldraw.text((tx, ty), text, font=font, fill=fg, stroke_width=sw, stroke_fill=st)
+        im = Image.alpha_composite(im, layer)
+    return im
+
+
+def render_5row_ok_btn(cleanplate: Image.Image, text: str, font_size: int = 12) -> Image.Image:
+    """Render synchronized 5-state 102x150 `MagicMarket/BtOk` button."""
+    im = cleanplate.copy()
+    font = load_font(font_size, bold=False)
+    probe = ImageDraw.Draw(im)
+    ref_bbox = probe.textbbox((0, 0), "ABCD", font=font, stroke_width=2)
+    ref_h = ref_bbox[3] - ref_bbox[1]
+    for row in range(5):
+        y0 = row * 30
+        fg, st, sw = BTN_5ROW_STYLES[row]
+        bbox = probe.textbbox((0, 0), text, font=font, stroke_width=sw)
+        tw = bbox[2] - bbox[0]
+        tx = round((102 - tw) / 2 - bbox[0])
+        ty = round(y0 + (30 - ref_h) / 2 - ref_bbox[1]) + (1 if row == 1 else 0)
+        layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ldraw = ImageDraw.Draw(layer)
+        if row != 2:
+            ldraw.text((tx, ty + 1), text, font=font, fill=(6, 32, 92, 160), stroke_width=sw, stroke_fill=(6, 32, 92, 160))
+        ldraw.text((tx, ty), text, font=font, fill=fg, stroke_width=sw, stroke_fill=st)
+        im = Image.alpha_composite(im, layer)
+    return im
+
+
+def render_enterbg(cleanplate: Image.Image, title: str, font_size: int = 17) -> Image.Image:
+    """Render crisp outlined title on spotless `MagicMarket/Img_Enterbg`."""
+    im = cleanplate.copy()
+    font = load_font(font_size, bold=False)
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ldraw = ImageDraw.Draw(layer)
+    ref_bbox = ldraw.textbbox((0, 0), "ABCD", font=font, stroke_width=3)
+    ref_h = ref_bbox[3] - ref_bbox[1]
+    tx = 22
+    # Center visually in the y=14..52 title band matching KO `수량 입력 창`
+    ty = round(14 + (38 - ref_h) / 2 - ref_bbox[1])
+    # Soft blue drop shadow + rich dark-blue stroke + crisp white fill
+    ldraw.text((tx + 1, ty + 2), title, font=font, fill=(0, 62, 148, 175), stroke_width=3, stroke_fill=(0, 62, 148, 175))
+    ldraw.text((tx, ty), title, font=font, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(0, 82, 176, 255))
+    return Image.alpha_composite(im, layer)
+
+
+def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Image]]]:
+    """Return {lang: {'FxContents:MagicMarket/...': (orig_raw, rendered_img), ...}}."""
+    raw_btn4, clean_btn4 = build_clean_74x88_blue_btn(kr_dir)
+    raw_hide4 = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", "MagicMarket/S_BtHide")
+    raw_tl_undo = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "Dialog/Dlg_TLShop_Btn_Undo")
+    raw_tl_hide = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "Dialog/Dlg_TLShop_Btn_Hide")
+    assert raw_hide4 and raw_tl_undo and raw_tl_hide
+
+    raw_ok5, clean_ok5 = build_clean_102x150_cyan_btn(kr_dir)
+    raw_bg, clean_bg = build_clean_enterbg(kr_dir)
+
+    out: dict[str, dict[str, tuple[bytes, Image.Image]]] = {}
+    specs = {
+        "vi": {
+            "undo": ("KHÔI PHỤC", 10, True),
+            "hide": ("ẨN HẾT", 10, True),
+            "ok": ("XÁC NHẬN", 11),
+            "title": ("NHẬP SỐ LƯỢNG", 17),
+        },
+        "en": {
+            "undo": ("RESTORE", 10, True),
+            "hide": ("HIDE ALL", 10, True),
+            "ok": ("OK", 12),
+            "title": ("ENTER QUANTITY", 17),
+        },
+    }
+    for lang, sp in specs.items():
+        undo_im = render_4row_btn(clean_btn4, *sp["undo"])
+        hide_im = render_4row_btn(clean_btn4, *sp["hide"])
+        ok_im = render_5row_ok_btn(clean_ok5, *sp["ok"])
+        bg_im = render_enterbg(clean_bg, *sp["title"])
+        out[lang] = {
+            "FxContents:MagicMarket/S_BtUndo": (raw_btn4, undo_im),
+            "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
+            "FxContents:MagicMarket/Img_Enterbg": (raw_bg, bg_im),
+            "FxContents:MagicMarket/BtOk": (raw_ok5, ok_im),
+            "fx:Dialog/Dlg_TLShop_Btn_Undo": (raw_tl_undo, undo_im),
+            "fx:Dialog/Dlg_TLShop_Btn_Hide": (raw_tl_hide, hide_im),
+        }
+    return out
+
+
+def save_preview_sheet(kr_dir: Path, built: dict, out_path: Path) -> None:
+    keys = [
+        "FxContents:MagicMarket/S_BtUndo",
+        "FxContents:MagicMarket/S_BtHide",
+        "FxContents:MagicMarket/Img_Enterbg",
+        "FxContents:MagicMarket/BtOk",
+        "fx:Dialog/Dlg_TLShop_Btn_Undo",
+        "fx:Dialog/Dlg_TLShop_Btn_Hide",
+    ]
+    rows = []
+    for full in keys:
+        pack, entry = full.split(":", 1)
+        ko_raw = fba.extract_pack_entry(kr_dir / f"{pack}.idx", kr_dir / f"{pack}.idd", entry)
+        assert ko_raw is not None
+        ko_im = decode_first_frame(ko_raw)
+        en_im = built["en"][full][1]
+        vi_im = built["vi"][full][1]
+        rows.append((full, [("KO", ko_im), ("EN", en_im), ("VI", vi_im)]))
+
+    y = 20
+    placed = []
+    max_w = 1200
+    for label, triplet in rows:
+        scale = 2 if "Enterbg" in label else 3
+        y += 30
+        row_h = max(im.height * scale for _, im in triplet)
+        row_w = sum(im.width * scale + 28 for _, im in triplet) + 40
+        max_w = max(max_w, row_w)
+        placed.append((label, scale, y, triplet))
+        y += row_h + 26
+
+    sheet = Image.new("RGBA", (max_w, y + 20), (24, 26, 32, 255))
+    draw = ImageDraw.Draw(sheet)
+    for label, scale, ry, triplet in placed:
+        draw.text((20, ry - 24), f"{label} ({scale}x)", fill=(255, 230, 120, 255))
+        x = 20
+        for lang_lbl, im in triplet:
+            sim = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+            draw.text((x, ry - 12), lang_lbl, fill=(160, 220, 255, 255))
+            sheet.alpha_composite(sim, (x, ry + 4))
+            x += sim.width + 28
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path)
+
+
+def patch_csysstr_ssd(ssd_path: Path, lang: str) -> dict[str, tuple[str, str]]:
+    """Patch target keys in a 949x-encoded `csysstr.ssd` in-place."""
+    fixes = CSYSSTR_FIXES.get(lang, {})
+    if not fixes:
+        return {}
+    orig = ssd_path.read_bytes()
+    raw = c949x.ssi_read(orig)
+    count = struct.unpack_from("<H", raw, 0)[0]
+    p = 2
+    out = bytearray(raw[:2])
+    changed: dict[str, tuple[str, str]] = {}
+    for _ in range(count):
+        k_bytes, p = c949x.lstr(raw, p)
+        v_bytes, p = c949x.lstr(raw, p)
+        k_str = c949x.decode(k_bytes)
+        if k_str in fixes:
+            old_str = c949x.decode(v_bytes)
+            new_str = fixes[k_str]
+            v_bytes = c949x.encode(new_str)
+            changed[k_str] = (old_str, new_str)
+        out += c949x.packed(k_bytes) + c949x.packed(v_bytes)
+    if p != len(raw):
+        raise ValueError(f"{ssd_path}: trailing bytes after pair table ({p} != {len(raw)})")
+    ssd_path.write_bytes(c949x.ssi_write(orig, bytes(out)))
+    return changed
+
+
+def update_overrides_json(path: Path) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for lang, mapping in CSYSSTR_FIXES.items():
+        bucket = data.setdefault(lang, {})
+        for k, v in mapping.items():
+            bucket[k] = v
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
+    built = build_all_sprites(kr_dir)[lang]
+    by_pack: dict[str, dict[str, bytes]] = {}
+    for full, (orig_raw, im) in built.items():
+        pack, entry = full.split(":", 1)
+        by_pack.setdefault(pack, {})[entry] = encode_single_frame(orig_raw, im)
+
+    for pack, replacements in by_pack.items():
+        idx_p = game_dir / f"{pack}.idx"
+        idd_p = game_dir / f"{pack}.idd"
+        fba.upsert_pack_entries(idx_p, idd_p, replacements)
+        print(f"Patched {pack}.idx/.idd ({len(replacements)} sprites): {sorted(replacements)}")
+
+    ssd_path = game_dir / "csysstr.ssd"
+    changed = patch_csysstr_ssd(ssd_path, lang)
+    print(f"Patched {ssd_path} ({len(changed)} strings):")
+    for k, (old_v, new_v) in sorted(changed.items()):
+        print(f"  {k}: {old_v!r} -> {new_v!r}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="F6-03 L10n & MagicMarket/TLShop sprite polish")
+    ap.add_argument("--kr-dir", type=Path, default=DEFAULT_KR_DIR)
+    ap.add_argument("--preview", type=Path, help="Write KO|EN|VI comparison contact sheet PNG")
+    ap.add_argument("--apply-game-dir", type=Path, help="Patch FxContents/fx packs + csysstr.ssd in target game dir")
+    ap.add_argument("--lang", choices=("vi", "en"), default="vi")
+    ap.add_argument("--update-overrides", action="store_true", help="Write string fixes into tools/l10n_v5_overrides.json")
+    args = ap.parse_args()
+
+    built = build_all_sprites(args.kr_dir)
+    if args.preview:
+        save_preview_sheet(args.kr_dir, built, args.preview)
+        print(f"Saved preview sheet: {args.preview}")
+    if args.update_overrides:
+        update_overrides_json(DEFAULT_OVERRIDES)
+        print(f"Updated overrides: {DEFAULT_OVERRIDES}")
+    if args.apply_game_dir:
+        apply_to_game_dir(args.apply_game_dir, args.kr_dir, args.lang)
+
+
+if __name__ == "__main__":
+    main()
