@@ -2,10 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (89 ca,
-không cộng trùng giữa các lượt): **78 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (90 ca,
+không cộng trùng giữa các lượt): **79 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **57/62 PASS, 0 FAIL, 5 BLOCKED**;
-P1 **19/25 PASS, 6 BLOCKED**;
+P1 **20/26 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -127,6 +127,13 @@ người nhận thấy đúng món sau đăng nhập lại, số dư người g�
 lần và DB/biên nhận không có giao dịch kép. Evidence ở
 `local/runs/qa1218-shop-gift-r2/RC3-19b/1/`; đây là kiểm hành vi tặng quà
 trên VI candidate, không suy rộng sang mọi SKU hoặc giao diện EN/KO.
+
+Lượt `qa1218-gear-peer-r4` đạt `GEAR-PEER PASS`: bốn trạng thái gắn/tháo
+217 và +15 được kiểm trên hai client, projection huy hiệu và slot độc lập khớp
+golden KR, sau đó khôi phục DB đúng. Evidence ở
+`local/runs/qa1218-gear-peer-r4/GEAR-PEER/1/`; fixture copy chuẩn S1 dùng
+candidate 100 ms, không thay đổi fixture gốc và chưa đóng kiểm toàn bộ nhóm
+CharDeco/IDDeco/hiệu ứng peer.
 
 ### PVP-SIX runtime regression · 18/12/2026
 
