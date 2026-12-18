@@ -2,10 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (82 ca,
-không cộng trùng giữa các lượt): **71 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **52/57 PASS, 0 FAIL, 5 BLOCKED**;
-P1 **17/23 PASS, 6 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (85 ca,
+không cộng trùng giữa các lượt): **74 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **54/59 PASS, 0 FAIL, 5 BLOCKED**;
+P1 **18/24 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -260,6 +260,17 @@ UI, action window và DB khớp. Evidence lần lượt nằm trong
 `local/runs/qa1218-boss-lifecycle-r2/BOSS-GUEST-QUIT/1/`.
 Các ca này đóng lifecycle trên candidate 100 ms; không thay thế các blocker
 `BOSS-GOLEM`/`PVE-BOSS` yêu cầu kiểm đồng bộ chuyển động, AI và damage semantic.
+
+### Boss exit và timeout · 18/12/2026
+
+Lô `qa1218-boss-exit-r2` đạt **PASS** cho `BOSS-EXIT-ROSTER` và
+`BOSS-EXIT-HOST`: client rời ở stage Boss không tái xuất sai hoặc chồng lên
+client còn sống ở stage Golem; UI/action window và DB khớp. `BOSS-TIMEOUT`
+cũng **PASS**: hai đồng hồ hết hạn, hai panel thua và settlement đúng một lần.
+Evidence lần lượt ở `local/runs/qa1218-boss-exit-r2/BOSS-EXIT-ROSTER/1/`,
+`local/runs/qa1218-boss-exit-r2/BOSS-EXIT-HOST/1/` và
+`local/runs/qa1218-boss-exit-r2/BOSS-TIMEOUT/1/`. Đây là lifecycle runtime
+candidate 100 ms; không thay thế kiểm AI/damage semantic của `PVE-BOSS`.
 
 ### Monster roster runtime · 18/12/2026
 
