@@ -95,6 +95,11 @@ Evidence ở `local/runs/qa1219-boss-golem-result-fix-r3/`. Lượt r1 bị BLOC
 do fixture thiếu preview, không phải lỗi gameplay; các ca Boss thắng/thua,
 timeout và semantic PVE-BOSS vẫn chưa đóng.
 
+`qa1219-boss-gauge-result-fix` đạt **BOSS-GAUGE PASS**: hai thanh HP đồng bộ
+qua 9 hit, chuyển cam ở hit 5 và xử lý defeat ở hit 10; runner không tuyên bố
+AI semantic. Evidence ở `local/runs/qa1219-boss-gauge-result-fix/`; ca này bổ
+sung kiểm UI/relay cho Boss, không đóng `PVE-BOSS` hoặc các ca phase/timeout.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
