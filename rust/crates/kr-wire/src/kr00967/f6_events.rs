@@ -2264,6 +2264,164 @@ impl BasketOpenRequest571 {
     }
 }
 
+/// `C->S 575 (0x23f)` (`0xbec645` / `0x1076c67`): open `CBigLuckBoxDlg` request (`u8 player_idx`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BigLuckBoxOpenDlgRequest575 {
+    pub player_idx: u8,
+}
+
+impl BigLuckBoxOpenDlgRequest575 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        r.finish()?;
+        Ok(Self { player_idx })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// `S->C 295 (0x127)` (`0xd85a30`): open `CBigLuckBoxDlg` (`u8 player_idx(0..1), u32 preferred_box_sys_id`).
+pub fn encode_open_bigluckbox_295(
+    player_idx: u8,
+    preferred_box_sys_id: u32,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(player_idx.min(1))?;
+    out.u32(preferred_box_sys_id)?;
+    Ok(out.0)
+}
+
+/// `S->C 682 (0x2aa)` (`CBigLuckBoxDlg::sub_BB5670 -> sub_BB5750`): list available BigLuckBox `sys_item_id`s.
+pub fn encode_bigluckbox_list_682(box_sys_item_ids: &[u32]) -> io::Result<Vec<u8>> {
+    let count = u8::try_from(box_sys_item_ids.len()).map_err(|_| bad_seasonal_body())?;
+    let mut out = Writer::default();
+    out.u8(count)?;
+    for &id in box_sys_item_ids {
+        out.u32(id)?;
+    }
+    Ok(out.0)
+}
+
+/// `C->S 774 (0x306)` (`0x117571e` `case 86`): open SelectionBox (`CSelectionItemBoxDlg`) from MyPage.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectionBoxOpenRequest774 {
+    pub player_idx: u8,
+    pub box_sys_item_id: u32,
+}
+
+impl SelectionBoxOpenRequest774 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let box_sys_item_id = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            box_sys_item_id,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u32(self.box_sys_item_id)?;
+        Ok(out.0)
+    }
+}
+
+/// One selectable reward entry inside `S->C 744` (`CSelectionItemBoxDlg::sub_D787F0 -> sub_C6FA50`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectionBoxOption744 {
+    pub sys_item_id: u32,
+    pub qty: u32,
+    pub period_days: u32,
+    pub desc: Vec<u8>,
+    pub expire_year: u16,
+    pub expire_month: u16,
+    pub expire_day: u16,
+}
+
+/// `S->C 744 (0x2e8)` (`sub_D787F0`): open `CSelectionItemBoxDlg` with selectable item list.
+pub fn encode_selection_box_open_744(
+    player_idx: u8,
+    box_sys_item_id: u32,
+    options: &[SelectionBoxOption744],
+) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(options.len() * 48);
+    for opt in options {
+        inner.extend_from_slice(&opt.sys_item_id.to_le_bytes());
+        inner.extend_from_slice(&opt.qty.to_le_bytes());
+        inner.extend_from_slice(&opt.period_days.to_le_bytes());
+        push_str32(&mut inner, &opt.desc)?;
+        inner.extend_from_slice(&encode_systemtime_16(
+            opt.expire_year,
+            opt.expire_month,
+            opt.expire_day,
+            23,
+        ));
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let count = u32::try_from(options.len()).map_err(|_| bad_seasonal_body())?;
+    let mut out = Writer::default();
+    out.u8(player_idx.min(1))?;
+    out.u32(box_sys_item_id)?;
+    out.u32(count)?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// `C->S 773 (0x305)` (`sub_C708F0` at `0xc70a61`): player confirms chosen option index in `CSelectionItemBoxDlg`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectionBoxChooseRequest773 {
+    pub player_idx: u8,
+    pub box_sys_item_id: u32,
+    pub selected_idx: u32,
+}
+
+impl SelectionBoxChooseRequest773 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let box_sys_item_id = r.u32()?;
+        let selected_idx = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            box_sys_item_id,
+            selected_idx,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u32(self.box_sys_item_id)?;
+        out.u32(self.selected_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// `S->C 745 (0x2e9)` (`sub_C70190`): `CSelectionItemBoxDlg` success reply (`u8 ok=1, u32 chosen_sys_item_id`).
+pub fn encode_selection_box_result_745_ok(chosen_sys_item_id: u32) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(1)?;
+    out.u32(chosen_sys_item_id)?;
+    Ok(out.0)
+}
+
+/// `S->C 745 (0x2e9)` (`sub_C70190`): `CSelectionItemBoxDlg` error reply (`u8 ok=0, u8 err_code 1..=5`).
+pub fn encode_selection_box_result_745_err(err_code: u8) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(0)?;
+    out.u8(err_code)?;
+    Ok(out.0)
+}
+
 /// `S->C 294 (0x126)` (`0xd85940`): server-side open `CBasketDlg` (`u8 mode(0..1), u8 flag, u32 item_id`).
 pub fn encode_open_basket_294(mode: u8, flag: u8, item_id: u32) -> io::Result<Vec<u8>> {
     let mut out = Writer::default();
@@ -2888,5 +3046,93 @@ mod wave3a_f6_codec_tests {
         )
         .unwrap();
         assert_eq!(TlShopFrame::decode(&r13).unwrap().tag, 13);
+    }
+
+    #[test]
+    fn f6_06_bigluckbox_and_selection_box_wire_roundtrip() {
+        let open575 = BigLuckBoxOpenDlgRequest575 { player_idx: 0 }
+            .encode()
+            .unwrap();
+        assert_eq!(
+            BigLuckBoxOpenDlgRequest575::decode(&open575).unwrap(),
+            BigLuckBoxOpenDlgRequest575 { player_idx: 0 }
+        );
+        let open295 = encode_open_bigluckbox_295(0, 150_732).unwrap();
+        let mut r295 = Reader::new(&open295).unwrap();
+        assert_eq!(r295.u8().unwrap(), 0);
+        assert_eq!(r295.u32().unwrap(), 150_732);
+        r295.finish().unwrap();
+
+        let list682 = encode_bigluckbox_list_682(&[150_732, 152_052, 152_053]).unwrap();
+        let mut r682 = Reader::new(&list682).unwrap();
+        assert_eq!(r682.u8().unwrap(), 3);
+        assert_eq!(r682.u32().unwrap(), 150_732);
+        assert_eq!(r682.u32().unwrap(), 152_052);
+        assert_eq!(r682.u32().unwrap(), 152_053);
+        r682.finish().unwrap();
+
+        let sel774 = SelectionBoxOpenRequest774 {
+            player_idx: 0,
+            box_sys_item_id: 700_100,
+        }
+        .encode()
+        .unwrap();
+        assert_eq!(
+            SelectionBoxOpenRequest774::decode(&sel774).unwrap(),
+            SelectionBoxOpenRequest774 {
+                player_idx: 0,
+                box_sys_item_id: 700_100,
+            }
+        );
+
+        let sel744 = encode_selection_box_open_744(
+            0,
+            700_100,
+            &[SelectionBoxOption744 {
+                sys_item_id: 150_443,
+                qty: 5,
+                period_days: 0,
+                desc: b"Hammer x5".to_vec(),
+                expire_year: 2027,
+                expire_month: 12,
+                expire_day: 31,
+            }],
+        )
+        .unwrap();
+        let mut r744 = Reader::new(&sel744).unwrap();
+        assert_eq!(r744.u8().unwrap(), 0);
+        assert_eq!(r744.u32().unwrap(), 700_100);
+        assert_eq!(r744.u32().unwrap(), 1);
+        let stream = r744.blob().unwrap();
+        r744.finish().unwrap();
+        assert_eq!(stream[0], 0x18);
+
+        let sel773 = SelectionBoxChooseRequest773 {
+            player_idx: 0,
+            box_sys_item_id: 700_100,
+            selected_idx: 2,
+        }
+        .encode()
+        .unwrap();
+        assert_eq!(
+            SelectionBoxChooseRequest773::decode(&sel773).unwrap(),
+            SelectionBoxChooseRequest773 {
+                player_idx: 0,
+                box_sys_item_id: 700_100,
+                selected_idx: 2,
+            }
+        );
+
+        let ok745 = encode_selection_box_result_745_ok(150_443).unwrap();
+        let mut rok = Reader::new(&ok745).unwrap();
+        assert_eq!(rok.u8().unwrap(), 1);
+        assert_eq!(rok.u32().unwrap(), 150_443);
+        rok.finish().unwrap();
+
+        let err745 = encode_selection_box_result_745_err(5).unwrap();
+        let mut rerr = Reader::new(&err745).unwrap();
+        assert_eq!(rerr.u8().unwrap(), 0);
+        assert_eq!(rerr.u8().unwrap(), 5);
+        rerr.finish().unwrap();
     }
 }

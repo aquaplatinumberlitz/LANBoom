@@ -780,6 +780,25 @@ impl LiveFullGameHub {
                     ),
                 );
             }
+            // For `SelectionBox` (`C->S 773 -> S->C 745 ok=1`), emit `S->C 224` AFTER `745`
+            // so `CSelectionItemBoxDlg` closes cleanly (`sub_C708C0`) and `CMyPage` immediately
+            // reflects the consumed box and granted reward without relogin.
+            let selection_box_ok = req_opcode == 773
+                && deliveries.iter().any(|d| {
+                    d.opcode == 745
+                        && d.body.len() == 5
+                        && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
+                });
+            if selection_box_ok
+                && let Some(bag) =
+                    super::build_f4_inventory_224_payload(player_id, resources).await?
+            {
+                deliveries.push(C4Delivery::packet(
+                    player_id,
+                    wire::inventory::Inventory224::OPCODE,
+                    bag.payload,
+                ));
+            }
             return Ok(deliveries);
         }
         let session = primary.map(|primary| (primary.route.session, primary.claim.echo));

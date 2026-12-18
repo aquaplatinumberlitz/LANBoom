@@ -574,6 +574,37 @@ impl LoadedShopSsi1Catalog {
                     },
                 );
             }
+            // Register LANBoom F6-06 SelectionBox (`item_type = 86`, `sub_1174FC0 case 86`)
+            // entries into `S->C 51` so players can open them directly from MyPage (`C->S 774`).
+            for (sys_id, icon, name_vi) in [
+                (
+                    crate::f6_gachapon::SELECTION_BOX_GENERAL_SYS_ID,
+                    b"Icon/ItemBigLuckBox15".as_slice(),
+                    "Hộp chọn quà LANBoom",
+                ),
+                (
+                    crate::f6_gachapon::SELECTION_BOX_BOMB_SYS_ID,
+                    b"Icon/ItemBigLuckBox03".as_slice(),
+                    "Hộp chọn bom nước",
+                ),
+            ] {
+                let encoded_name = kr_wire::kr00967::text949x::encode(name_vi)
+                    .unwrap_or_else(|_| name_vi.as_bytes().to_vec());
+                sys_items_by_id.entry(sys_id).or_insert_with(|| {
+                    kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                        item_id: sys_id,
+                        item_type: 86,
+                        icon: icon.to_vec(),
+                        field_56: 0,
+                        field_68: 0,
+                        field_80: 0,
+                        name: encoded_name,
+                        rarity_grade: 0,
+                        field_128: 0,
+                        field_140: 0,
+                    }
+                });
+            }
         }
 
         let bomber_unlock_sys_ids: Vec<u32> = sys_items_by_id

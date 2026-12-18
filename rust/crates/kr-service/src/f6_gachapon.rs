@@ -14,16 +14,19 @@
 #![deny(unsafe_code)]
 
 use crate::{
-    accounts::{Error as AccountError, ItemGrant, Store},
+    accounts::{Error as AccountError, F6ConsumeSpec, F6GrantSpec, ItemGrant, Store},
     f5_choco_router::C4Delivery,
 };
 use kr_wire::kr00967::{
     f6_events::{
         BasketEggEntry292, BasketListRequest569, BasketOpenRequest571, BasketThrowAwayRequest572,
-        BasketWhackRequest568, BigLuckBoxOpenRequest563, BingBingSpinRequest562,
-        GachaponRewardItem290, GachaponSuccess290, encode_basket_display_293,
-        encode_basket_list_292, encode_gachapon_result_290_err, encode_gachapon_result_290_ok,
-        encode_open_basket_294,
+        BasketWhackRequest568, BigLuckBoxOpenDlgRequest575, BigLuckBoxOpenRequest563,
+        BingBingSpinRequest562, GachaponRewardItem290, GachaponSuccess290,
+        SelectionBoxChooseRequest773, SelectionBoxOpenRequest774, SelectionBoxOption744,
+        encode_basket_display_293, encode_basket_list_292, encode_bigluckbox_list_682,
+        encode_gachapon_result_290_err, encode_gachapon_result_290_ok, encode_open_basket_294,
+        encode_open_bigluckbox_295, encode_selection_box_open_744,
+        encode_selection_box_result_745_err, encode_selection_box_result_745_ok,
     },
     lucci135, wire_lucci_u32,
 };
@@ -49,6 +52,406 @@ pub const BINGBING_GAMMA_SYS_ID: u32 = 153_450;
 pub const BINGBING_GAMMA_STOCK_ID: u32 = 8_000_140;
 pub const BINGBING_GOLDEN_SYS_ID: u32 = 153_451;
 pub const BINGBING_GOLDEN_STOCK_ID: u32 = 8_000_141;
+
+/// Verified `KR 00967` BigLuckBox `sys_item_id`s from `fxstock1..3.ini` (`type = 34`,
+/// `Icon/ItemBigLuckBox00..15`), exposed via `S->C 682` inside `CBigLuckBoxDlg`.
+pub const BIGLUCKBOX_GENERAL_SYS_ID: u32 = 150_732;
+pub const BIGLUCKBOX_CHAR_SYS_ID: u32 = 152_052;
+pub const BIGLUCKBOX_PET_SYS_ID: u32 = 152_053;
+pub const BIGLUCKBOX_BOMB_SYS_ID: u32 = 152_054;
+pub const BIGLUCKBOX_EVENT_SYS_ID: u32 = 153_591;
+
+pub const BIGLUCKBOX_CATALOG_SYS_IDS: &[u32] = &[
+    BIGLUCKBOX_GENERAL_SYS_ID,
+    BIGLUCKBOX_CHAR_SYS_ID,
+    BIGLUCKBOX_PET_SYS_ID,
+    BIGLUCKBOX_BOMB_SYS_ID,
+    BIGLUCKBOX_EVENT_SYS_ID,
+];
+
+/// LANBoom F6-06 SelectionBox (`item_type = 86`, `sub_1174FC0 case 86`) `sys_item_id`s
+/// registered into `S->C 51` (`account_serving.rs`).
+pub const SELECTION_BOX_GENERAL_SYS_ID: u32 = 700_100;
+pub const SELECTION_BOX_BOMB_SYS_ID: u32 = 700_101;
+
+#[derive(Clone, Copy, Debug)]
+pub struct SelectionBoxChoiceSpec {
+    pub sys_item_id: u32,
+    pub qty: u32,
+    pub permanent: bool,
+    pub period_days: u32,
+    pub desc_vi: &'static str,
+    pub desc_en: &'static str,
+}
+
+pub const SELECTION_BOX_GENERAL_CHOICES: &[SelectionBoxChoiceSpec] = &[
+    SelectionBoxChoiceSpec {
+        sys_item_id: SPECIAL_HAMMER_SYS_ID,
+        qty: 5,
+        permanent: false,
+        period_days: 0,
+        desc_vi: "Búa đập trứng x5",
+        desc_en: "Egg Hammer x5",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 5,
+        permanent: false,
+        period_days: 0,
+        desc_vi: "Vé quay BingBing x5",
+        desc_en: "BingBing Ticket x5",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+        qty: 5,
+        permanent: false,
+        period_days: 0,
+        desc_vi: "CD Boom x5",
+        desc_en: "Boom CD x5",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 151_248,
+        qty: 3,
+        permanent: false,
+        period_days: 0,
+        desc_vi: "Đồng hồ cát x3",
+        desc_en: "Sandglass x3",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 151_419,
+        qty: 3,
+        permanent: false,
+        period_days: 0,
+        desc_vi: "Đá mở khóa thú cưng x3",
+        desc_en: "Pet Unlock Stone x3",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 151_705,
+        qty: 1,
+        permanent: true,
+        period_days: 0,
+        desc_vi: "Cần câu chuyên nghiệp",
+        desc_en: "Pro Fishing Rod",
+    },
+];
+
+pub const SELECTION_BOX_BOMB_CHOICES: &[SelectionBoxChoiceSpec] = &[
+    SelectionBoxChoiceSpec {
+        sys_item_id: 20_001,
+        qty: 1,
+        permanent: true,
+        period_days: 0,
+        desc_vi: "Bom nước cổ điển #1",
+        desc_en: "Classic Water Bomb #1",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 20_005,
+        qty: 1,
+        permanent: true,
+        period_days: 0,
+        desc_vi: "Bom nước phong cách #5",
+        desc_en: "Style Water Bomb #5",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 20_010,
+        qty: 1,
+        permanent: true,
+        period_days: 0,
+        desc_vi: "Bom nước đặc biệt #10",
+        desc_en: "Special Water Bomb #10",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 20_015,
+        qty: 1,
+        permanent: true,
+        period_days: 0,
+        desc_vi: "Bom nước ngôi sao #15",
+        desc_en: "Star Water Bomb #15",
+    },
+    SelectionBoxChoiceSpec {
+        sys_item_id: 20_020,
+        qty: 1,
+        permanent: true,
+        period_days: 0,
+        desc_vi: "Bom nước cực phẩm #20",
+        desc_en: "Elite Water Bomb #20",
+    },
+];
+
+pub const BIGLUCKBOX_GENERAL_LOOT: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 15,
+        weight: 26,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x15)",
+        label_en: b"Needle (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 15,
+        weight: 24,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x15)",
+        label_en: b"Shield (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: SPECIAL_HAMMER_SYS_ID,
+        qty: 3,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Búa đập trứng (x3)",
+        label_en: b"Egg Hammer (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 3,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x3)",
+        label_en: b"BingBing Ticket (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 2,
+        weight: 10,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x2)",
+        label_en: b"Sandglass (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_705,
+        qty: 1,
+        weight: 4,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Cần câu chuyên nghiệp",
+        label_en: b"Pro Fishing Rod",
+    },
+];
+
+pub const BIGLUCKBOX_CHAR_LOOT: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 20,
+        weight: 30,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x20)",
+        label_en: b"Needle (x20)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 10_008,
+        qty: 10,
+        weight: 25,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Loa (x10)",
+        label_en: b"Megaphone (x10)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_887,
+        qty: 5,
+        weight: 25,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé phân giải (x5)",
+        label_en: b"Disassemble Ticket (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_705,
+        qty: 1,
+        weight: 12,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_000,
+        label_vi: "Cần câu chuyên nghiệp",
+        label_en: b"Pro Fishing Rod",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552,
+        qty: 1,
+        weight: 8,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Trang trí hiếm",
+        label_en: b"Rare Cosmetic",
+    },
+];
+
+pub const BIGLUCKBOX_PET_LOOT: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 610_001,
+        qty: 20,
+        weight: 35,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Thức ăn thú cưng (x20)",
+        label_en: b"Pet Food (x20)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_419,
+        qty: 3,
+        weight: 25,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đá mở khóa thú cưng (x3)",
+        label_en: b"Pet Unlock Stone (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_351,
+        qty: 50,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Mồi tôm (x50)",
+        label_en: b"Shrimp Bait (x50)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_352,
+        qty: 50,
+        weight: 12,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Mồi giun (x50)",
+        label_en: b"Worm Bait (x50)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 600_001,
+        qty: 1,
+        weight: 8,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Thú cưng Rồng Xanh",
+        label_en: b"Green Dragon Pet",
+    },
+];
+
+pub const BIGLUCKBOX_BOMB_LOOT: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 20_001,
+        qty: 1,
+        weight: 25,
+        permanent: true,
+        is_rare: false,
+        duplicate_lucci: 3_000,
+        label_vi: "Bom nước #1",
+        label_en: b"Water Bomb #1",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_005,
+        qty: 1,
+        weight: 25,
+        permanent: true,
+        is_rare: false,
+        duplicate_lucci: 3_000,
+        label_vi: "Bom nước #5",
+        label_en: b"Water Bomb #5",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010,
+        qty: 1,
+        weight: 20,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_000,
+        label_vi: "Bom nước #10",
+        label_en: b"Water Bomb #10",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_015,
+        qty: 1,
+        weight: 18,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Bom nước #15",
+        label_en: b"Water Bomb #15",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_020,
+        qty: 1,
+        weight: 12,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bom nước #20",
+        label_en: b"Water Bomb #20",
+    },
+];
+
+pub const BIGLUCKBOX_EVENT_LOOT: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+        qty: 3,
+        weight: 30,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "CD Boom (x3)",
+        label_en: b"Boom CD (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: SPECIAL_HAMMER_SYS_ID,
+        qty: 5,
+        weight: 25,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Búa đập trứng (x5)",
+        label_en: b"Egg Hammer (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 5,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x5)",
+        label_en: b"BingBing Ticket (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_913,
+        qty: 3,
+        weight: 15,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Bột vàng (x3)",
+        label_en: b"Gold Powder (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552,
+        qty: 1,
+        weight: 10,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Vật phẩm hiếm sự kiện",
+        label_en: b"Rare Event Prize",
+    },
+];
 
 /// Transparent LANBoom Basket Egg loot table (100% free-to-play design weights;
 /// every `sys_item_id` is verified in `kr-00967` `fxstock*.ini` and `ingame_tls/inventory.rs`).
@@ -163,7 +566,10 @@ impl F6GachaponEngine {
     }
 
     pub const fn recognizes(opcode: u32) -> bool {
-        matches!(opcode, 562 | 563 | 564 | 568 | 569 | 570 | 571 | 572)
+        matches!(
+            opcode,
+            562 | 563 | 564 | 568 | 569 | 570 | 571 | 572 | 575 | 724 | 753 | 773 | 774
+        )
     }
 
     fn state_mut(&mut self, player_id: i64) -> &mut PlayerGachaponState {
@@ -205,17 +611,38 @@ impl F6GachaponEngine {
         entries.iter().map(|entry| (entry.egg_id, 99)).collect()
     }
 
-    fn pick_loot(roll: u64) -> &'static GachaponLootEntry {
-        let total: u64 = BASKET_LOOT_TABLE.iter().map(|e| u64::from(e.weight)).sum();
+    fn loot_table_for(tag: &str, consume_sys_id: u32) -> &'static [GachaponLootEntry] {
+        if tag == "bigluckbox" {
+            return match consume_sys_id {
+                BIGLUCKBOX_GENERAL_SYS_ID => BIGLUCKBOX_GENERAL_LOOT,
+                BIGLUCKBOX_CHAR_SYS_ID => BIGLUCKBOX_CHAR_LOOT,
+                BIGLUCKBOX_PET_SYS_ID => BIGLUCKBOX_PET_LOOT,
+                BIGLUCKBOX_BOMB_SYS_ID => BIGLUCKBOX_BOMB_LOOT,
+                BIGLUCKBOX_EVENT_SYS_ID => BIGLUCKBOX_EVENT_LOOT,
+                _ => BIGLUCKBOX_GENERAL_LOOT,
+            };
+        }
+        BASKET_LOOT_TABLE
+    }
+
+    fn pick_loot(table: &'static [GachaponLootEntry], roll: u64) -> &'static GachaponLootEntry {
+        let total: u64 = table.iter().map(|e| u64::from(e.weight)).sum();
         let mut cursor = roll % total.max(1);
-        for entry in BASKET_LOOT_TABLE {
+        for entry in table {
             let w = u64::from(entry.weight);
             if cursor < w {
                 return entry;
             }
             cursor -= w;
         }
-        &BASKET_LOOT_TABLE[0]
+        &table[0]
+    }
+
+    fn selection_choices_for(box_sys_item_id: u32) -> &'static [SelectionBoxChoiceSpec] {
+        match box_sys_item_id {
+            SELECTION_BOX_BOMB_SYS_ID => SELECTION_BOX_BOMB_CHOICES,
+            _ => SELECTION_BOX_GENERAL_CHOICES,
+        }
     }
 
     fn candidate_consume_skus(sys_item_id: u32) -> Vec<String> {
@@ -230,12 +657,33 @@ impl F6GachaponEngine {
             BINGBING_GLORY_SYS_ID => Some(BINGBING_COUPON_STOCK_ID),
             BINGBING_GAMMA_SYS_ID => Some(BINGBING_GAMMA_STOCK_ID),
             BINGBING_GOLDEN_SYS_ID => Some(BINGBING_GOLDEN_STOCK_ID),
+            BIGLUCKBOX_GENERAL_SYS_ID => Some(1_501_005),
+            BIGLUCKBOX_CHAR_SYS_ID => Some(1_700_059),
+            BIGLUCKBOX_PET_SYS_ID => Some(1_600_735),
+            BIGLUCKBOX_BOMB_SYS_ID => Some(1_600_734),
+            BIGLUCKBOX_EVENT_SYS_ID => Some(5_310_000),
             _ => None,
         };
         if let Some(stock_id) = stock_alias {
             out.push(format!("kr-item-{stock_id}"));
         }
         out
+    }
+
+    fn preferred_owned_bigluckbox(store: &Store, player_id: i64, now_utc: i64) -> u32 {
+        let Ok(inv) = store.list_inventory(player_id, now_utc) else {
+            return BIGLUCKBOX_GENERAL_SYS_ID;
+        };
+        for &box_id in BIGLUCKBOX_CATALOG_SYS_IDS {
+            let cands = Self::candidate_consume_skus(box_id);
+            if inv
+                .iter()
+                .any(|item| item.active && item.quantity > 0 && cands.contains(&item.sku_id))
+            {
+                return box_id;
+            }
+        }
+        BIGLUCKBOX_GENERAL_SYS_ID
     }
 
     pub fn dispatch(
@@ -332,7 +780,7 @@ impl F6GachaponEngine {
                 let box_id = if req.item_sn != 0 {
                     req.item_sn
                 } else {
-                    SPECIAL_HAMMER_SYS_ID
+                    BIGLUCKBOX_GENERAL_SYS_ID
                 };
                 self.execute_draws(
                     store,
@@ -343,6 +791,142 @@ impl F6GachaponEngine {
                     "bigluckbox",
                     now_utc,
                 )
+            }
+            575 => {
+                let req = BigLuckBoxOpenDlgRequest575::decode(body)?;
+                let preferred = Self::preferred_owned_bigluckbox(store, player_id, now_utc);
+                Ok(vec![C4Delivery::packet(
+                    player_id,
+                    295,
+                    encode_open_bigluckbox_295(req.player_idx.min(1), preferred)?,
+                )])
+            }
+            724 => Ok(Vec::new()),
+            753 => Ok(vec![C4Delivery::packet(
+                player_id,
+                682,
+                encode_bigluckbox_list_682(BIGLUCKBOX_CATALOG_SYS_IDS)?,
+            )]),
+            774 => {
+                let req = SelectionBoxOpenRequest774::decode(body)?;
+                let cands = Self::candidate_consume_skus(req.box_sys_item_id);
+                let owns_box = store
+                    .list_inventory(player_id, now_utc)
+                    .map(|inv| {
+                        inv.iter()
+                            .any(|i| i.active && i.quantity > 0 && cands.contains(&i.sku_id))
+                    })
+                    .unwrap_or(false);
+                if !owns_box {
+                    return Ok(vec![C4Delivery::packet(
+                        player_id,
+                        745,
+                        encode_selection_box_result_745_err(1)?,
+                    )]);
+                }
+                let english = self.english;
+                let choices = Self::selection_choices_for(req.box_sys_item_id);
+                let wire_opts: Vec<SelectionBoxOption744> = choices
+                    .iter()
+                    .map(|c| {
+                        let desc = if english {
+                            c.desc_en.as_bytes().to_vec()
+                        } else {
+                            kr_wire::kr00967::text949x::encode(c.desc_vi)
+                                .unwrap_or_else(|_| c.desc_vi.as_bytes().to_vec())
+                        };
+                        SelectionBoxOption744 {
+                            sys_item_id: c.sys_item_id,
+                            qty: c.qty,
+                            period_days: c.period_days,
+                            desc,
+                            expire_year: 2027,
+                            expire_month: 12,
+                            expire_day: 31,
+                        }
+                    })
+                    .collect();
+                Ok(vec![C4Delivery::packet(
+                    player_id,
+                    744,
+                    encode_selection_box_open_744(
+                        req.player_idx.min(1),
+                        req.box_sys_item_id,
+                        &wire_opts,
+                    )?,
+                )])
+            }
+            773 => {
+                let req = SelectionBoxChooseRequest773::decode(body)?;
+                let choices = Self::selection_choices_for(req.box_sys_item_id);
+                let Some(choice) = choices.get(req.selected_idx as usize) else {
+                    return Ok(vec![C4Delivery::packet(
+                        player_id,
+                        745,
+                        encode_selection_box_result_745_err(1)?,
+                    )]);
+                };
+                let grant_sku = format!("kr-sysitem-{}", choice.sys_item_id);
+                if choice.permanent {
+                    let already_has = store
+                        .list_inventory(player_id, now_utc)
+                        .map(|inv| {
+                            inv.iter().any(|i| {
+                                i.active
+                                    && (i.sku_id == grant_sku
+                                        || i.sku_id == format!("kr-item-{}", choice.sys_item_id))
+                            })
+                        })
+                        .unwrap_or(false);
+                    if already_has {
+                        return Ok(vec![C4Delivery::packet(
+                            player_id,
+                            745,
+                            encode_selection_box_result_745_err(5)?,
+                        )]);
+                    }
+                }
+                let seq = {
+                    let st = self.state_mut(player_id);
+                    st.spin_seq = st.spin_seq.saturating_add(1);
+                    st.spin_seq
+                };
+                let consumes = vec![F6ConsumeSpec {
+                    candidate_skus: Self::candidate_consume_skus(req.box_sys_item_id),
+                    quantity: 1,
+                }];
+                let grants = vec![F6GrantSpec {
+                    sku_id: grant_sku,
+                    grant: if choice.permanent {
+                        ItemGrant::Permanent
+                    } else {
+                        ItemGrant::Stackable { max_stack: 9999 }
+                    },
+                    quantity: choice.qty,
+                }];
+                let idem_key = format!(
+                    "f6-selbox-{player_id}-{}-{}-{now_utc}-{seq}",
+                    req.box_sys_item_id, req.selected_idx
+                );
+                match store.f6_exchange_items_atomic(
+                    player_id, &consumes, 0, &grants, 0, &idem_key, now_utc,
+                ) {
+                    Ok(_) => Ok(vec![C4Delivery::packet(
+                        player_id,
+                        745,
+                        encode_selection_box_result_745_ok(choice.sys_item_id)?,
+                    )]),
+                    Err(AccountError::InsufficientQuantity) => Ok(vec![C4Delivery::packet(
+                        player_id,
+                        745,
+                        encode_selection_box_result_745_err(1)?,
+                    )]),
+                    Err(_) => Ok(vec![C4Delivery::packet(
+                        player_id,
+                        745,
+                        encode_selection_box_result_745_err(4)?,
+                    )]),
+                }
             }
             _ => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -377,7 +961,8 @@ impl F6GachaponEngine {
                     ^ st.spin_seq;
                 (st.spin_seq, st.next_rand(salt))
             };
-            let prize = Self::pick_loot(roll);
+            let loot_table = Self::loot_table_for(tag, consume_sys_id);
+            let prize = Self::pick_loot(loot_table, roll);
             let reward_sku = format!("kr-sysitem-{}", prize.sys_item_id);
             let reward_grant = if prize.permanent {
                 ItemGrant::Permanent
@@ -791,6 +1376,151 @@ mod tests {
         assert!(
             inv.iter().any(|i| i.sku_id != coupon_sku),
             "at least one reward persisted across reopen"
+        );
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn f6_06_bigluckbox_open_list_roll_and_selection_box_exact_choice_persist_in_sqlite() {
+        let db = temp_db_path("f6-06-boxes");
+        let pid = {
+            let mut store = Store::open(&db).expect("open");
+            let account = store
+                .create_account(
+                    &TEST_ADMIN,
+                    "box_tester",
+                    "BoxTester",
+                    b"StrongPass123!",
+                    Some(1_700_000_000),
+                )
+                .expect("create account");
+            let pid = account.player_id;
+            let mut engine = F6GachaponEngine::default();
+
+            // Seed 3 BigLuckBoxes (150732) and 2 SelectionBoxes (700100).
+            let blb_sku = format!("kr-sysitem-{BIGLUCKBOX_GENERAL_SYS_ID}");
+            let sel_sku = format!("kr-sysitem-{SELECTION_BOX_GENERAL_SYS_ID}");
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &blb_sku,
+                    ItemGrant::Stackable { max_stack: 9999 },
+                    3,
+                    "seed-blb",
+                    Some(1_700_000_010),
+                )
+                .unwrap();
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &sel_sku,
+                    ItemGrant::Stackable { max_stack: 9999 },
+                    2,
+                    "seed-sel",
+                    Some(1_700_000_011),
+                )
+                .unwrap();
+
+            // 1. Open BigLuckBox dialog (575 -> 295) & fetch box list (753 -> 682).
+            let open575 = BigLuckBoxOpenDlgRequest575 { player_idx: 0 }
+                .encode()
+                .unwrap();
+            let d295 = engine
+                .dispatch(&mut store, pid, 575, &open575, 1_700_000_012)
+                .unwrap();
+            assert_eq!(d295.len(), 1);
+            assert_eq!(d295[0].opcode, 295);
+
+            let d682 = engine
+                .dispatch(&mut store, pid, 753, &[], 1_700_000_013)
+                .unwrap();
+            assert_eq!(d682.len(), 1);
+            assert_eq!(d682[0].opcode, 682);
+
+            // 2. Roll BigLuckBox (563 -> 290): consumes 1 box (3 -> 2) & grants prize.
+            let roll563 = BigLuckBoxOpenRequest563 {
+                box_type: 0,
+                item_sn: BIGLUCKBOX_GENERAL_SYS_ID,
+            }
+            .encode()
+            .unwrap();
+            let d290 = engine
+                .dispatch(&mut store, pid, 563, &roll563, 1_700_000_014)
+                .unwrap();
+            assert_eq!(d290[0].opcode, 290);
+            assert_eq!(
+                kr_wire::read_uint(&d290[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+
+            // 3. Open SelectionBox (774 -> 744) & choose idx 5 (Pro Fishing Rod 151705, permanent).
+            let open774 = SelectionBoxOpenRequest774 {
+                player_idx: 0,
+                box_sys_item_id: SELECTION_BOX_GENERAL_SYS_ID,
+            }
+            .encode()
+            .unwrap();
+            let d744 = engine
+                .dispatch(&mut store, pid, 774, &open774, 1_700_000_015)
+                .unwrap();
+            assert_eq!(d744.len(), 1);
+            assert_eq!(d744[0].opcode, 744);
+
+            let choose773 = SelectionBoxChooseRequest773 {
+                player_idx: 0,
+                box_sys_item_id: SELECTION_BOX_GENERAL_SYS_ID,
+                selected_idx: 5,
+            }
+            .encode()
+            .unwrap();
+            let d745 = engine
+                .dispatch(&mut store, pid, 773, &choose773, 1_700_000_016)
+                .unwrap();
+            assert_eq!(d745.len(), 1);
+            assert_eq!(d745[0].opcode, 745);
+            assert_eq!(
+                kr_wire::read_uint(&d745[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+            assert_eq!(
+                kr_wire::read_uint(&d745[0].body[1..5], kr_wire::Width::U32).unwrap(),
+                151_705
+            );
+
+            // 4. Choosing the same permanent rod again returns err_code=5 (AlreadyHasItem) and does NOT consume the 2nd box!
+            let dup745 = engine
+                .dispatch(&mut store, pid, 773, &choose773, 1_700_000_017)
+                .unwrap();
+            assert_eq!(dup745[0].opcode, 745);
+            assert_eq!(
+                kr_wire::read_uint(&dup745[0].body[..1], kr_wire::Width::U8).unwrap(),
+                0
+            );
+            assert_eq!(
+                kr_wire::read_uint(&dup745[0].body[1..2], kr_wire::Width::U8).unwrap(),
+                5
+            );
+            pid
+        };
+
+        // 5. Reopen SQLite from scratch -> verify exact persistence!
+        let reopened = Store::open(&db).expect("reopen");
+        let inv = reopened.list_inventory(pid, 1_700_000_050).unwrap();
+        let blb_sku = format!("kr-sysitem-{BIGLUCKBOX_GENERAL_SYS_ID}");
+        let sel_sku = format!("kr-sysitem-{SELECTION_BOX_GENERAL_SYS_ID}");
+        assert_eq!(
+            inv.iter().find(|i| i.sku_id == blb_sku).unwrap().quantity,
+            2
+        );
+        assert_eq!(
+            inv.iter().find(|i| i.sku_id == sel_sku).unwrap().quantity,
+            1
+        );
+        assert!(
+            inv.iter().any(|i| i.sku_id == "kr-sysitem-151705"),
+            "chosen permanent Pro Fishing Rod persisted in SQLite"
         );
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }

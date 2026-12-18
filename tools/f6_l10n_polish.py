@@ -250,9 +250,11 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
 
     raw_dtt_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_ImgMainBg")
     raw_dtt_ss_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/DTT_ImgMainBg")
-    assert raw_dtt_bg and raw_dtt_ss_bg
+    raw_blb_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/S_DlgBigLuckBoxBg")
+    assert raw_dtt_bg and raw_dtt_ss_bg and raw_blb_bg
     dtt_bg_base = decode_first_frame(raw_dtt_bg)
     dtt_ss_bg_base = decode_first_frame(raw_dtt_ss_bg)
+    blb_bg_base = decode_first_frame(raw_blb_bg)
 
     def patch_dtt_bg_footer(base_im: Image.Image, line1: str, line2: str) -> Image.Image:
         im = base_im.copy()
@@ -273,6 +275,65 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             draw.text((tx, ty), text, font=font, fill=(185, 225, 255, 235))
         return im
 
+    def patch_bigluckbox_bg(
+        base_im: Image.Image, title: str, sub: str, foot1: str, foot2: str
+    ) -> Image.Image:
+        # `Shop/S_DlgBigLuckBoxBg` stores inverted alpha (`0` = opaque, `255` = transparent).
+        # Work in standard RGB, cleanplate the 3 Korean text bands by tiling clean adjacent
+        # star wallpaper, render crisp VI/EN typography, then restore exact original alpha!
+        orig_a = base_im.getchannel("A")
+        rgb = base_im.convert("RGB")
+        px = rgb.load()
+        cx = 344
+        # 1) Title band (`선물상자`): tile clean golden-star strip from x=212..250 horizontally across x=250..446
+        for y in range(214, 266):
+            for x in range(250, 446):
+                src_x = 212 + ((x - 250) % 36)
+                px[x, y] = px[src_x, y]
+        # 2) Subheader band (`HOT 신상아이템!`): keep original golden `★★` stars on both sides!
+        # Only cleanplate the inner text span `x=290..396`, `y=274..294` using clean orange star strip `x=196..244`.
+        for y in range(274, 294):
+            for x in range(290, 398):
+                src_x = 196 + ((x - 290) % 44)
+                px[x, y] = px[src_x, y]
+        # 3) Footer band (Korean probability disclaimer): tile clean deep-orange star strip from y=489..504 (above bottom corner triangles!)
+        for y in range(489, 518):
+            src_y = 489 + ((y - 489) % 14)
+            for x in range(220, 468):
+                src_x = 204 + ((x - 220) % 24)
+                px[x, y] = px[src_x, src_y]
+
+        draw = ImageDraw.Draw(rgb)
+        # Render Title (`HỘP QUÀ` / `GIFT BOX`) matching bold golden KO `선물상자` style
+        tfont = load_font(34, bold=False)
+        tbb = draw.textbbox((0, 0), title, font=tfont)
+        tw, th = tbb[2] - tbb[0], tbb[3] - tbb[1]
+        tx = cx - tw // 2 - tbb[0]
+        ty = 239 - th // 2 - tbb[1]
+        draw.text((tx + 2, ty + 3), title, font=tfont, fill=(92, 22, 0), stroke_width=4, stroke_fill=(92, 22, 0))
+        draw.text((tx, ty), title, font=tfont, fill=(255, 226, 66), stroke_width=3, stroke_fill=(110, 28, 0))
+
+        # Render Subheader (`VẬT PHẨM HOT!`) cleanly centered between original golden `★★` stars
+        sfont = load_font(12, bold=False)
+        sbb = draw.textbbox((0, 0), sub, font=sfont)
+        sw, sh = sbb[2] - sbb[0], sbb[3] - sbb[1]
+        sx = cx - sw // 2 - sbb[0]
+        sy = 284 - sh // 2 - sbb[1]
+        draw.text((sx + 1, sy + 1), sub, font=sfont, fill=(92, 24, 0), stroke_width=2, stroke_fill=(92, 24, 0))
+        draw.text((sx, sy), sub, font=sfont, fill=(255, 244, 128), stroke_width=2, stroke_fill=(128, 34, 0))
+
+        # Render Footer 2 lines cleanly centered
+        ffont = load_font(10, bold=True)
+        for text, fy in ((foot1, 491), (foot2, 504)):
+            fbb = draw.textbbox((0, 0), text, font=ffont)
+            fw = fbb[2] - fbb[0]
+            fx = cx - fw // 2 - fbb[0]
+            draw.text((fx, fy), text, font=ffont, fill=(88, 20, 0))
+
+        out_im = rgb.convert("RGBA")
+        out_im.putalpha(orig_a)
+        return out_im
+
     out: dict[str, dict[str, tuple[bytes, Image.Image]]] = {}
     specs = {
         "vi": {
@@ -281,6 +342,12 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "ok": ("XÁC NHẬN", 11),
             "title": ("NHẬP SỐ LƯỢNG", 17),
             "dtt_footer": ("Quay Săn Đồ Hiếm nhận quà & Điểm mùa!", "100% miễn phí — đổi CD Boom bằng Vàng."),
+            "blb_bg": (
+                "HỘP QUÀ",
+                "VẬT PHẨM HOT!",
+                "Mở Hộp quà miễn phí nhận thưởng trực tiếp trên LANBoom!",
+                "Đổi Hộp quà bằng Vàng tại Cửa Hàng Thời Gian.",
+            ),
         },
         "en": {
             "undo": ("RESTORE", 10, True),
@@ -288,6 +355,12 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "ok": ("OK", 12),
             "title": ("ENTER QUANTITY", 17),
             "dtt_footer": ("Spin Drop The Tem for rewards & Season Points!", "100% Free-to-Play — get Boom CD with Lucci."),
+            "blb_bg": (
+                "GIFT BOX",
+                "HOT ITEMS!",
+                "Open free Gift Boxes to win LANBoom rewards!",
+                "Get Gift Boxes with free Lucci in Time Shop.",
+            ),
         },
     }
     for lang, sp in specs.items():
@@ -297,6 +370,7 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         bg_im = render_enterbg(clean_bg, *sp["title"])
         dtt_bg_im = patch_dtt_bg_footer(dtt_bg_base, *sp["dtt_footer"])
         dtt_ss_bg_im = patch_dtt_bg_footer(dtt_ss_bg_base, *sp["dtt_footer"])
+        blb_bg_im = patch_bigluckbox_bg(blb_bg_base, *sp["blb_bg"])
         out[lang] = {
             "FxContents:MagicMarket/S_BtUndo": (raw_btn4, undo_im),
             "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
@@ -308,6 +382,7 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "fx:Dialog/Dlg_TLShop_Btn_Hide": (raw_tl_hide, hide_im),
             "fx:DTT/DTT_ImgMainBg": (raw_dtt_bg, dtt_bg_im),
             "fx:DTT_seasonShop/DTT_ImgMainBg": (raw_dtt_ss_bg, dtt_ss_bg_im),
+            "FxStage:Shop/S_DlgBigLuckBoxBg": (raw_blb_bg, blb_bg_im),
         }
     return out
 
