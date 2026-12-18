@@ -35,6 +35,11 @@ Lượt `qa1219-pet-swap-current` dùng fixture Pet hiện hành đạt **PET-SW
 để làm hết hạn trong phiên và kiểm lại góc nhìn peer; không coi việc fixture có
 `expires_at` là bằng chứng runtime hết hạn.
 
+`qa1219-shop-full-current` chạy lại `SHOP-FULL` trên package hiện tại với fixture
+đầy túi/thiếu Xu và đạt **PASS**: thông báo từ chối đúng, không gửi giao dịch và
+không làm thay đổi inventory/số dư. Đây là bằng chứng mới theo hash hiện tại,
+không thay thế các lượt denial lịch sử.
+
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
