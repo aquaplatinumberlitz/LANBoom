@@ -68,6 +68,13 @@ về phòng nên chưa thể xác nhận bằng mắt hai bảng thưởng/portr
 settlement server; cần retry với golden result/timing riêng cho Zombie04/Gumiho01
 trước khi đóng mode role.
 
+Lượt `qa1222-role-timeout-runtime-r1` lặp lại cùng hiện tượng `both result panels`
+trên nhánh timeout. Tuy vậy `round-0.json` ghi đúng kết quả hòa theo luật role
+timeout (một phía +100, phía còn lại +30), ledger không trùng, và ảnh cuối đã về
+phòng. Vì vậy role mode hiện có **PASS_CORE semantic/DB**, nhưng vẫn **FAIL
+visual result capture** trên cả hai recipe; không nâng thành PASS hoàn chỉnh cho
+Open Beta cho tới khi có ảnh bảng kết quả/portrait được chụp ổn định.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
