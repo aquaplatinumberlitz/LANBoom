@@ -62,6 +62,17 @@ chỉ hợp lệ sau khi membership đã rời phòng, trong khi nhánh `86` đa
 `Ending`; không ghi nhận đây là bản sửa. Giữ `RANKED-SUPER` tổng thể
 **BLOCKED**, không đổi verdict lịch sử và không đóng gói candidate v3 làm nền QA.
 
+Lô runtime `qa1219-tournament-full-runtime-r4` trên archive cũ `qa1218-tournament-fix-server-r10.tar.gz`
+đã tái hiện lỗi P0: sau QF có `175`, bấm thoát bảng kết quả hiện thông báo
+`errorcode=10`/mất kết nối, không có `return180` hoặc refresh. Đây là raw FAIL
+được giữ tại `local/runs/qa1219-tournament-full-runtime-r4/`.
+Chạy lại cùng chuỗi trên archive đã sửa `qa1219-room-result-fix-server.tar.gz`
+ở `qa1219-tournament-full-runtime-r5` đạt **QF result-close PASS**: hai stream
+nhận `175 → 180`, refresh hoàn tất, ảnh sau thoát về danh sách phòng không còn
+`errorcode=10` hay dialog lỗi. Tuy nhiên không phát sinh target `519`/bảng nhánh
+mới sau QF, nên SF/Final/champion/reward runtime vẫn **BLOCKED**; không suy từ
+QF PASS hoặc unit test thành nghiệm thu Giải đấu trọn chuỗi.
+
 Regression `room_io::p532_crash_hunter_tests` đạt **6/6** (bao gồm
 `full_game_result_close_86_keeps_ending_membership_for_return_batches`).
 
