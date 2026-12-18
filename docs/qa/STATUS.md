@@ -29,6 +29,12 @@ chưa có fixture author-upload/store hợp lệ trong runner dùng chung. Evide
 map rồi mới chạy trận 2P. Sau khi ghi nhận blocker này, trọng tâm chuyển sang các
 ca Shop/item còn thiếu oracle/fixture.
 
+Lượt `qa1219-pet-swap-current` dùng fixture Pet hiện hành đạt **PET-SWAP PASS**:
+đổi Bunny → Dragoni/Bé Bông, dùng thức ăn, tooltip, inventory, số dư và DB khớp.
+`qa1219-rent-pet-current-r2` giữ **GEAR-RENT BLOCKED** vì runner chưa có recipe
+để làm hết hạn trong phiên và kiểm lại góc nhìn peer; không coi việc fixture có
+`expires_at` là bằng chứng runtime hết hạn.
+
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
