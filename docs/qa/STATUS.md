@@ -50,6 +50,12 @@ little-endian thô khiến session/room hiển thị sai. Payload và thứ tự
 không đổi; regression `diagnostic_target519_decoder_matches_obfuscated_wire_scalars`
 đã được thêm vào bộ test Rust. Không nâng hoặc xóa các FAIL/BLOCKED lịch sử.
 
+Lượt đóng gói lại với binary release mới `c46b7d1ea5f905325c5cabc1717c4161cfc85c74cdf874aef8da5299b6c1d436`
+(`qa1218-ranked-super-runtime-botroom-single-decoder-r4`) dừng trước
+readiness với mã S1 `1`; không có ảnh hoặc packet runtime hợp lệ và không được
+dùng để thay đổi verdict. Cần tạo package từ manifest/config hiện tại trước
+lượt xác minh decoder tiếp theo.
+
 ### Hàng đợi mode ưu tiên hiện hành · 18/12/2026
 
 Theo chỉ đạo mới nhất, mọi lô runtime trước Shop phải ưu tiên theo thứ tự:
