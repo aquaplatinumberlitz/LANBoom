@@ -68,6 +68,12 @@ kết quả, nhãn và thanh toán khớp trên cùng archive. Report ghim serve
 kiểm hồi quy sáu phía cho nhánh result-close, không thay thế các ca Captain,
 Rank hoặc Tournament chưa hoàn tất.
 
+`qa1219-captain-six-result-fix` đạt `CAPTAIN-SIX PASS`: hai captain bị loại,
+ sáu nhãn kết quả trên mỗi màn hình và toàn bộ thanh toán được kiểm trên archive
+SHA-256 `6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`.
+Evidence tại `local/runs/qa1219-captain-six-result-fix/`; các biến thể transfer,
+drop và idle của Captain vẫn là ca riêng chưa được đóng.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
