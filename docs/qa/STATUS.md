@@ -60,6 +60,14 @@ mở túi và giữ nguyên ví/trang bị, không disconnect. Evidence ở
 category/sprite/tooltip, mua–trang bị trong trận và peer projection vẫn cần
 fixture/golden riêng.
 
+Lượt P0 `qa1222-role-result-runtime-r1` đạt `CATALOG` PASS nhưng `ROLE-RESULT`
+**FAIL visual timing** ở bước `both result panels`. Events vẫn ghi `198`, seed
+role `212`, trap `159`, rank `175` và `return180` trên cả hai stream; ảnh cuối đã
+về phòng nên chưa thể xác nhận bằng mắt hai bảng thưởng/portrait. Giữ raw ở
+`local/runs/qa1222-role-result-runtime-r1/ROLE-RESULT/1/`, không suy thành lỗi
+settlement server; cần retry với golden result/timing riêng cho Zombie04/Gumiho01
+trước khi đóng mode role.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
