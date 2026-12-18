@@ -21,8 +21,10 @@ Lượt `qa1219-tournament-win-chain-r6` dùng cùng server candidate
 `TournamentElim695` tạo nhánh 8 hạt, người chơi thắng thật ba trận liên tiếp
 trong cùng phiên hai client. Sidecar xác nhận `round_stage 0 → 1 → 2 → 3`,
 `state=2`, `champion_name=pipiz`, `rewarded=1`, `round_wins=3`; mỗi vòng có hai
-`175` và hai `return180`, không lỗi đóng kết quả. Đây là **TOURNAMENT-BRACKET
-FULL_PROGRESSION_PASS** cho QF/SF/Final/champion/settlement trên candidate này.
+`175` và hai `return180`, không lỗi đóng kết quả. Số dư Lucci của player 2 tăng
+từ `1.840.200` lên `1.855.500` (`+15.300`: ba phần thưởng trận và +15.000
+champion). Đây là **TOURNAMENT-BRACKET FULL_PROGRESSION_PASS** cho
+QF/SF/Final/champion/settlement trên candidate này.
 Reconnect sau champion và kiểm đa ngôn ngữ vẫn chưa chạy; các FAIL/BLOCKED build
 khác được giữ nguyên.
 
