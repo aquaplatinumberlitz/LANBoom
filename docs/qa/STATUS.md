@@ -62,6 +62,14 @@ chỉ hợp lệ sau khi membership đã rời phòng, trong khi nhánh `86` đa
 `Ending`; không ghi nhận đây là bản sửa. Giữ `RANKED-SUPER` tổng thể
 **BLOCKED**, không đổi verdict lịch sử và không đóng gói candidate v3 làm nền QA.
 
+Probe timing `qa1219-ranked-lifecycle-timing-r1b` trên candidate có bản sửa
+đóng kết quả cho thấy chuỗi phụ thuộc thời điểm: nếu chờ 7 giây sau `175` rồi
+bấm thoát, hai phía nhận đủ `return180`, room chuyển `ending → idle` và không
+có stream close; lượt bấm ngay sau bảng kết quả trước đó không nhận `180` và
+đã đóng stream. Đây là bằng chứng **FLAKY/BLOCKED** cho timing của Rank, không
+được nâng thành lifecycle PASS; cần một bản sửa hoặc kiểm chứng bounded cho
+thao tác thoát sớm trước khi đóng `RANKED-SUPER`.
+
 Lô runtime `qa1219-tournament-full-runtime-r4` trên archive cũ `qa1218-tournament-fix-server-r10.tar.gz`
 đã tái hiện lỗi P0: sau QF có `175`, bấm thoát bảng kết quả hiện thông báo
 `errorcode=10`/mất kết nối, không có `return180` hoặc refresh. Đây là raw FAIL
