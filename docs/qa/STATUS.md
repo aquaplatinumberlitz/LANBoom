@@ -46,6 +46,12 @@ khởi động; ảnh đen và `B-startup-failed.log` được giữ ở
 `local/runs/qa1222-monster-roster-hit-runtime-r1/SNOW-HIT/1/`, chưa quy thành
 lỗi luật Snow. Cần một lượt sạch riêng cho Snow trước khi kết luận roster này.
 
+Retry sạch `qa1222-snow-hit-runtime-r2-clean` đã đạt `CATALOG` PASS và
+`SNOW-HIT` **PASS**: ba hit/loại mục tiêu MonSnowBear07 được relay đúng hai
+phía, không disconnect; đây là kiểm hit, chưa phải kiểm hết giờ hay thắng/thua.
+Lỗi cửa sổ ở r1 được phân loại harness flaky, giữ raw nguyên vẹn và không cộng
+làm FAIL gameplay hiện tại.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
