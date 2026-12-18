@@ -123,6 +123,12 @@ phần Monster thường, không suy rộng sang Boss hai phase hoặc mode đ�
 Evidence ở `local/runs/qa1219-pvp-rewards-result-fix/`; đây là kiểm settlement
 đa vòng bổ sung cho các ca PvP 2P/6P đã ghi ở trên.
 
+`qa1219-captain-six-contact-result-fix` đạt **CAPTAIN-SIX-CONTACT PASS**:
+placement của đội trưởng bị loại được hủy đúng, hai captain eliminations được
+settle một lần và sáu phía nhận kết quả/thanh toán phù hợp. Evidence tại
+`local/runs/qa1219-captain-six-contact-result-fix/`; đây là kiểm contact riêng,
+không thay thế các ca transfer/drop còn mở.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
