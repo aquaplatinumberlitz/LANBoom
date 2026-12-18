@@ -74,6 +74,27 @@ và `/home/admin/boom/LANBoom-QA-HANDOFF-TO-CODEX.md`. Dùng yêu cầu mới h�
 Dành khoảng **70% QA và sửa lỗi; 15% tự động hóa; 10% refactor Rust; 5% báo cáo và bàn giao**.
 Vừa chơi vừa chuẩn hóa. Đọc [cách chạy](runner.md) để tiếp tục ca dở.
 
+### Hàng đợi mode ưu tiên hiện hành
+
+Theo chỉ đạo ngày 18/12, mọi lô gameplay trước Shop phải ưu tiên các mode nhiều
+người và hệ thống có rủi ro crash, mất đồng bộ hoặc sai kết quả theo thứ tự sau:
+
+| Mức | Nhóm | Ca chính | Điều kiện đóng nhóm |
+|---|---|---|---|
+| P0 | PvP thường | `PVP-FOUR`, `PVP-SIX`, hòa, bỏ trận, đổi chủ và thưởng | Chơi trọn trận trên các map đại diện, kết quả/DB/lobby khớp hai phía |
+| P0 | Đấu rank / Siêu cấp | `RANKED-SUPER` | Ghép trận, luật thắng/thua, điểm/hạng, mùa và vào lại sau trận không sai |
+| P0 | Monster | `PVE-MOBS`, roster/hit/defeat và đồng bộ Golem | Mỗi mục tiêu và đường thắng/thua được kiểm hành vi thật, không chỉ relay |
+| P0 | Boss / Săn thủ lĩnh | `PVE-BOSS`, `BOSS-*`, `CAPTAIN-*` | Boss đổi pha, sát thương, mất thủ lĩnh, cứu, rời trận, thưởng và settlement đúng |
+| P0 | Giải đấu | `TOURNAMENT-BRACKET` | Nhánh, lượt, chuyển nhánh, loại, thưởng và khôi phục sau reconnect đúng |
+| P1 | Quảng trường | `PLAZA-SQUARE` | Đồng bộ cư dân, di chuyển/cổng khu, Shop và quay lại sảnh không mất phiên |
+| P1 | Quảng trường & Câu cá | `PLAZA-FISHING` | Cast/bite/catch, vật phẩm và tiền thưởng đúng một lần, hết phiên vẫn lưu |
+| P1 | Map sáng tạo | `CUSTOM-MAP` | Validate, quota/quyền, lưu/chọn, đồng bộ map và chơi trọn mục tiêu |
+
+Các ca mới được đăng ký trước khi chạy để không bỏ sót coverage. Ca runtime chưa
+có recipe chung phải ghi `NOT TESTED` hoặc `BLOCKED`; không dùng bằng chứng cũ
+khác hash để đóng ca hiện tại. Chỉ sau khi nhóm này ổn định mới chuyển trọng tâm
+sang Shop, item và trang phục; kiểm tĩnh và hồi quy nhỏ vẫn chạy song song.
+
 - Theo rủi ro, ưu tiên văng, mất kết nối, sai giao dịch và chức năng nhiều phụ thuộc.
   Chia nhóm theo cơ chế xử lý, không chỉ theo tên tab. Kiểm đúng ý nghĩa: thắng vì
   hoàn thành mục tiêu; vật phẩm mua được phải gắn, dùng và tháo được.

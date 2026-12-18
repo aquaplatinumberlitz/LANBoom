@@ -38,6 +38,29 @@ Lượt T1 `qa1218-t1-final` trên cùng server candidate đạt `CATALOG PASS`
 Evidence/nhật ký ở `local/runs/qa1218-t1-final/`; đây chỉ là kiểm dữ liệu,
 linter và regression Rust, không thay thế các ca Wine hành vi ở dưới.
 
+### Hàng đợi mode ưu tiên mới · 18/12/2026
+
+Theo chỉ đạo mới nhất, năm ca được đăng ký thêm nhưng **chưa cộng vào aggregate
+93 ID** vì chưa chạy trên đúng candidate hiện tại: `RANKED-SUPER` (P0),
+`TOURNAMENT-BRACKET` (P0), `PLAZA-SQUARE` (P1), `PLAZA-FISHING` (P1) và
+`CUSTOM-MAP` (P1). Lô tiếp theo phải chạy các mode này sau khi hoàn tất các ca
+PvP/Monster/Boss đang dở, trước khi mở rộng Shop/item/trang phục.
+
+Repo có bằng chứng runtime lịch sử: rank ở `local/runs/p501a-verify/`, Plaza ở
+`local/runs/p501b-verify/` và `p496-plaza-verify/`, câu cá ở
+`local/runs/p502b-verify/`, map sáng tạo ở `local/runs/p502a-verify/`, và nhánh
+giải đấu ở `local/runs/p517-bot-matchmaking-proof/`. Các run này dùng hash/build
+cũ, nên chỉ làm hướng dẫn thao tác và golden candidate; không kế thừa PASS cho
+candidate 100 ms hiện tại. Kiểm tĩnh Rust hiện tại sẽ được lưu riêng, còn runtime
+phải kiểm ghép trận/luật/kết quả/DB/lifecycle thật trên gói hiện tại.
+
+Lô contract hiện tại `local/runs/qa1218-priority-modes-static-r1/` trên HEAD
+`ed62fac3` đạt **97/97 test Rust**, gồm Plaza/social, CustomMap store/admin/wire,
+F6 event runtime, policy kinh tế và mode wire; `test_run_qa` **33/33** và
+`check_docs` **PASS**. Đây là bằng chứng tĩnh/contract, không nâng năm ca runtime
+mới lên PASS. Tất cả vẫn là `NOT TESTED` cho hành vi Wine trên candidate; cần mở
+lô có fixture và recipe thao tác riêng, giữ riêng mọi lỗi khởi động/harness.
+
 
 ### 100 ms candidate on current server · 18/12/2026
 
