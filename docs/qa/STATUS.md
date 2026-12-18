@@ -54,6 +54,13 @@ tiếp tục **BLOCKED**. Bằng chứng không thay thế FAIL/BLOCKED lịch s
 Regression `room_io::p532_crash_hunter_tests` đạt **6/6** (bao gồm
 `full_game_result_close_86_keeps_ending_membership_for_return_batches`).
 
+Hồi quy PvP `qa1219-pvp-quit-result-fix` trên cùng archive sửa đạt
+`PVP-QUIT PASS` (lane C, UI/action window/DB; 235,57 giây). Bằng chứng gồm
+trận 2v2, các màn hình kết quả và lobby trở lại tại
+`local/runs/qa1219-pvp-quit-result-fix/`; report ghim archive SHA-256
+`6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`. Ca này
+xác nhận nhánh đóng kết quả không làm hỏng PvP quit trên build hiện tại.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
