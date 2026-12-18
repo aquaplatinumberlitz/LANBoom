@@ -106,6 +106,13 @@ kết quả và toàn bộ thanh toán đều khớp. Evidence ở
 `local/runs/qa1219-captain-six-idle-result-fix/`; các ca Captain contact/transfer
 và drop vẫn chưa được thay thế bằng kết quả này.
 
+Hai probe Boss mới trên archive sửa giữ giới hạn rõ ràng: `qa1219-boss-win-result-fix`
+**BLOCKED** vì người chơi bị loại khi mới dọn 11/18 Golem, chưa đủ điều kiện
+thắng; `qa1219-pve-boss-semantic-fix` **BLOCKED** vì 8 giây idle không cho thấy
+action/damage Boss có thể quy attribution. Evidence tương ứng nằm trong mỗi
+thư mục run; không nâng PASS từ các ca `BOSS-GOLEM`/`BOSS-GAUGE` sang thắng Boss
+hoặc AI semantic.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
