@@ -95,6 +95,13 @@ record có ID, nhóm, giá, loại tiền, số lượng và icon bytes trùng b
 KR. Đây là **PASS dữ liệu**, không khẳng định sprite render hay tooltip từng món;
 runtime Shop vẫn phải kiểm theo nhóm đại diện và ca GE-BUG còn mở.
 
+Phần mở rộng túi đã chạy lại hai regression `native_bag_capacity_rolls_back_whole_cart_and_ignores_replay`
+và `native_rental_renews_from_expiry_and_does_not_revive_expired_slots` (**2/2
+PASS**): cộng đúng 1/5/10 trang, chặn vượt trần 40, rollback nguyên cart khi
+tràn và không hồi sinh slot hết hạn. Đây là bằng chứng transaction/server; ca
+Wine bấm item mở rộng, kiểm số ô hiển thị và tiêu hao từng món vẫn **BLOCKED**
+vì runner chưa có recipe UI ổn định.
+
 Lượt runtime `qa1220-shop-visual-current-r3` dùng chính client/server candidate
 hiện tại (client SHA-256 `72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790`),
 fixture `visual65.sqlite3` và bộ ảnh `icons76-rc4-refs.json`: tooltip Pet không
