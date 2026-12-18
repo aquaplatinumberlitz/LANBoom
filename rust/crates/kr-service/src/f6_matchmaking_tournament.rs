@@ -581,6 +581,20 @@ impl F6MatchmakingTournamentEngine {
             )?;
             return Ok(pkts);
         }
+        if !won
+            && let Some(rec) = self.store.latest_active_tournament()?
+            && rec.state == 1
+            && let Ok(bracket) = tournament::EliminationBracket::from_stored_record(rec)
+            && bracket.find_active_opponent_for(player_id).is_some()
+        {
+            let (_updated, pkts) = self.tournaments.record_loss_for_player(
+                &mut self.store,
+                bracket.tournament_id,
+                player_id,
+                now_utc,
+            )?;
+            return Ok(pkts);
+        }
         Ok(Vec::new())
     }
 

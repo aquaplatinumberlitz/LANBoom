@@ -73,6 +73,21 @@ nhận `175 → 180`, refresh hoàn tất, ảnh sau thoát về danh sách phò
 mới sau QF, nên SF/Final/champion/reward runtime vẫn **BLOCKED**; không suy từ
 QF PASS hoặc unit test thành nghiệm thu Giải đấu trọn chuỗi.
 
+Lượt `qa1219-tournament-loss-verify-r2` trên bản sửa bổ sung xử lý thua Tứ kết,
+server archive `qa1219-tournament-loss-server-r3.tar.gz` (SHA-256
+`585726df24fcb0d0525dd9f8cd3d375fbbeed42900afb448cf31d1a0d74a54ff`, manifest
+`a953fba65d52c571b90f2786d8307bb8d2c553bfc4530ece482d0c5d921a9d37`). Runtime
+đã nhận `175 → 180`, trở về danh sách phòng không có `errorcode=10`; sidecar
+`before.sqlite`/`after.sqlite` xác nhận người chơi `player_id=2` chuyển
+`eliminated=false → true`, `round_stage=0 → 1`, `state=1`, `champion_name=null`
+và `rewarded=0`. Nhánh xử lý mới không phát `135` thưởng vô cớ; `loss_recorded`
+và DB persistence đều đúng. Unit regression `elimination_tournament` đạt 2/2.
+Ca này đóng **TOURNAMENT-LOSS-BOOKKEEPING PASS** và phần result-close cho
+QF thua; SF/Final/champion/reward thắng thật/reconnect runtime vẫn **BLOCKED**
+vì chưa có lượt người chơi thắng liên tiếp qua các vòng. Evidence gốc giữ tại
+`local/runs/qa1219-tournament-loss-verify-r2/`, không thay thế FAIL r4 hoặc
+giới hạn QF r5.
+
 Regression `room_io::p532_crash_hunter_tests` đạt **6/6** (bao gồm
 `full_game_result_close_86_keeps_ending_membership_for_return_batches`).
 

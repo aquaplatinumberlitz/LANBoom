@@ -478,6 +478,83 @@ impl TournamentManager {
         Ok((bracket, packets))
     }
 
+    /// Records a human loss in an active tournament elimination round.
+    ///
+    /// Tournament bot rooms are hosted outside the ordinary matchmaking queue,
+    /// so the generic settlement path must explicitly retire the human from the
+    /// bracket.  Bot-only pairings are advanced deterministically and the
+    /// updated bracket is returned to the losing client; no champion reward is
+    /// granted on this path.
+    pub fn record_loss_for_player(
+        &mut self,
+        store: &mut RankedTournamentStore,
+        tournament_id: u16,
+        player_id: i64,
+        now_utc: i64,
+    ) -> io::Result<(EliminationBracket, Vec<C4Delivery>)> {
+        let stored = store
+            .load_tournament(tournament_id)?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "tournament not found"))?;
+        let mut bracket = EliminationBracket::from_stored(stored)?;
+        if bracket.state != 1 || bracket.round_stage >= 3 {
+            let packets = self.encode_bracket_packets(store, player_id, &bracket, now_utc)?;
+            return Ok((bracket, packets));
+        }
+
+        let Some(human) = bracket
+            .contenders
+            .iter_mut()
+            .find(|c| c.player_id == Some(player_id) && !c.eliminated)
+        else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "player is not an active tournament contender",
+            ));
+        };
+        human.eliminated = true;
+
+        let survivor_indices: Vec<usize> = bracket
+            .contenders
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.eliminated)
+            .map(|(idx, _)| idx)
+            .collect();
+        for pair in survivor_indices.chunks(2) {
+            if pair.len() < 2
+                || !bracket.contenders[pair[0]].is_bot
+                || !bracket.contenders[pair[1]].is_bot
+            {
+                continue;
+            }
+            let (a, b) = (pair[0], pair[1]);
+            let a_wins = if bracket.contenders[a].elo != bracket.contenders[b].elo {
+                bracket.contenders[a].elo > bracket.contenders[b].elo
+            } else {
+                (u32::from(tournament_id) + bracket.contenders[a].seed_slot) % 2 == 0
+            };
+            let (winner, loser) = if a_wins { (a, b) } else { (b, a) };
+            bracket.contenders[winner].round_wins += 1;
+            bracket.contenders[loser].eliminated = true;
+        }
+
+        let remaining: Vec<_> = bracket
+            .contenders
+            .iter()
+            .filter(|c| !c.eliminated)
+            .collect();
+        if remaining.len() <= 1 || bracket.round_stage >= 2 {
+            bracket.round_stage = 3;
+            bracket.state = 2;
+            bracket.champion_name = remaining.first().map(|c| c.display_name.clone());
+        } else {
+            bracket.round_stage = bracket.round_stage.saturating_add(1);
+        }
+        store.save_tournament(&bracket.to_stored()?, now_utc)?;
+        let packets = self.encode_bracket_packets(store, player_id, &bracket, now_utc)?;
+        Ok((bracket, packets))
+    }
+
     pub fn encode_bracket_packets(
         &self,
         store: &RankedTournamentStore,

@@ -700,6 +700,51 @@ fn elimination_tournament_695_advances_qf_sf_final_champion_and_respects_human_o
     let _ = std::fs::remove_dir_all(db.parent().unwrap());
 }
 
+#[test]
+fn elimination_tournament_loss_retire_human_and_persist_next_bracket_round() {
+    let db = temp_db_path("tournament-loss");
+    let filler = Arc::new(ConfigurableMatchBotFiller::new(true));
+    filler.set_hosted_room_override(Some((7, 7007)));
+    let mut engine =
+        F6MatchmakingTournamentEngine::open_standalone(&db, QueueConfig::default(), filler)
+            .unwrap();
+    let hero = actor(30, "LossHero", 40);
+    let req = TournamentElimReq695 {
+        tournament_id: TournamentElimReq695::GLOBAL_OPEN_ID,
+    }
+    .encode()
+    .unwrap();
+    let opened = engine
+        .dispatch_packet_at(&hero, 695, 2, 0xFFFF_FFFF, &req, None, 0, 1_765_000_000)
+        .unwrap();
+    let table =
+        TournamentMatchTable527::decode(&opened.iter().find(|d| d.opcode == 527).unwrap().body)
+            .unwrap();
+    let tid = table.tournament_id;
+
+    let (bracket, packets) = engine
+        .tournaments
+        .record_loss_for_player(&mut engine.store, tid, hero.player_id, 1_765_000_010)
+        .unwrap();
+    assert_eq!(bracket.round_stage, 1);
+    assert_eq!(bracket.state, 1);
+    assert!(
+        bracket
+            .contenders
+            .iter()
+            .find(|c| c.player_id == Some(hero.player_id))
+            .is_some_and(|c| c.eliminated)
+    );
+    assert!(packets.iter().any(|d| d.opcode == 527));
+    assert!(packets.iter().any(|d| d.opcode == 706));
+    assert!(!packets.iter().any(|d| d.opcode == 135));
+    let saved = engine.store.load_tournament(tid).unwrap().unwrap();
+    assert_eq!(saved.round_stage, 1);
+    assert_eq!(saved.state, 1);
+
+    let _ = std::fs::remove_dir_all(db.parent().unwrap());
+}
+
 #[tokio::test]
 async fn async_runtime_worker_dispatches_sets_bot_filler_and_settles_cleanly() {
     use super::{F6MatchmakingTournamentRuntime, NoopMatchBotFiller};
