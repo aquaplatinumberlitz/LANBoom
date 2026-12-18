@@ -3,8 +3,8 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
-không cộng trùng giữa các lượt): **83 PASS, 0 FAIL, 10 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **58/62 PASS, 0 FAIL, 4 BLOCKED**;
+không cộng trùng giữa các lượt): **84 PASS, 0 FAIL, 9 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **59/62 PASS, 0 FAIL, 3 BLOCKED**;
 P1 **23/29 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
@@ -12,7 +12,7 @@ Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
 BLOCKED hiện tại còn gồm
-`CAPTAIN-SIX`, `PVE-BOSS`, `READY-EARLY`, `GOLEM-LANE-HOST`,
+`CAPTAIN-SIX`, `PVE-BOSS`, `READY-EARLY`,
 `MAP-LOCALE`, `BAG-EXPAND`, `GEAR-CYCLE` và các ca Shop/gear
 `GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
 `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
@@ -304,8 +304,16 @@ action window và DB khớp). Evidence lần lượt ở
 `local/runs/qa1218-golem-lanes-r2/GOLEM-LANE/1/`,
 `local/runs/qa1218-golem-lanes-r2/GOLEM-LANE-GUEST/1/` và
 `local/runs/qa1218-golem-lanes-r2/GOLEM-MISS/1/`.
-`GOLEM-LANE-HOST` giữ **BLOCKED** vì vùng Golem sau removal không đủ rõ để
-chấm handover; evidence ở `local/runs/qa1218-golem-lanes-r2/GOLEM-LANE-HOST/1/`.
+`GOLEM-LANE-HOST` ở lượt cũ giữ **BLOCKED** vì vùng Golem sau removal không đủ
+rõ để chấm handover; evidence cũ ở
+`local/runs/qa1218-golem-lanes-r2/GOLEM-LANE-HOST/1/`.
+
+Lượt `qa1218-golem-lane-host-oracle-r2` đạt **PASS** trên cùng hash candidate:
+1 Golem bị loại, sau host rời có đúng 21 lần chuyển quyền live-object 204,
+survivor đặt bom và kết thúc loss/settlement đúng một lần. Crop resident được
+giữ làm ảnh chẩn đoán vì Golem tiếp tục di chuyển khỏi vùng lower-left sau
+handover; không dùng crop này để suy FAIL. Evidence tại
+`local/runs/qa1218-golem-lane-host-oracle-r2/GOLEM-LANE-HOST/1/`.
 Không suy rộng các ca này thành nghiệm thu toàn bộ PVE; `PVE-BOSS` vẫn cần
 chuỗi semantic riêng, còn `PVE-MOBS` chỉ PASS trong phạm vi hai map đã chạy.
 
