@@ -1474,6 +1474,65 @@ class Batch:
         save(self.dest / "semantic.json", {"checks": checks, "maps": ["MonPen01", "MonGolem01"]})
         return "PASS", "spawn/AI, damage sync, loss and win semantics checked"
 
+    def pve_boss(self, host, guest):
+        """Probe boss-owned damage without manufacturing a client action.
+
+        The existing Boss/Golem recipes prove bomb damage, HP thresholds,
+        stage transition and outcomes.  This probe isolates the missing
+        semantic: after entering MonWarsBBR neither client may place a bomb;
+        any player death or boss-action stream must therefore be attributable
+        to the delegated boss.  Ambiguous packets remain BLOCKED.
+        """
+        self.coop_start(host, guest)
+        start = self.mark("AB", "boss-ai-probe")
+        for who in (host, guest):
+            who.snap("ai-before")
+        # Move into the centre lanes where the KR boss script can target a
+        # player, then leave both clients idle.  This is deliberately bounded
+        # and contains no bomb/attack input.
+        host.hold("Left", 1.15)
+        guest.hold("Right", 1.15)
+        time.sleep(8.0)
+        for who in (host, guest):
+            who.snap("ai-after")
+        rows = self.events()[start:]
+        placements_seen = [
+            row for row in rows
+            if row.get("event") == "native_tls_room_request"
+            and row.get("opcode") in (118, 129)
+        ]
+        deaths = [
+            row for row in rows
+            if row.get("event") == "native_tls_room_request"
+            and row.get("opcode") == 127 and row.get("subtype") == 19
+        ]
+        action_streams = [
+            row for row in rows
+            if row.get("event") == "native_tls_room_s2c"
+            and row.get("opcode") in (132, 133, 180, 186, 187, 188)
+        ]
+        save(self.dest / "boss-ai-probe.json", {
+            "seconds": 8,
+            "placements": placements_seen,
+            "deaths": deaths,
+            "action_streams": action_streams,
+            "events": len(rows),
+        })
+        # Do not let the probe create a result or leave a client in an
+        # uncertain state.  Preserve evidence before teardown.
+        for who in (guest, host):
+            try:
+                who.quit_match()
+            except (TimeoutError, FileNotFoundError, RuntimeError):
+                pass
+        if placements_seen:
+            return "BLOCKED", "probe contained client bomb input; AI attribution is invalid"
+        if deaths and action_streams:
+            return "PASS", "boss action stream and player damage observed without bomb input"
+        if deaths or action_streams:
+            return "BLOCKED", "one-sided boss signal observed; two-way AI damage attribution needs capture"
+        return "BLOCKED", "no attributable boss AI damage/action observed in bounded idle probe"
+
     def golem_exit(self, host, guest, before, host_leaves):
         from .golem import check_handover
 
@@ -2533,7 +2592,7 @@ class Batch:
                 )
             # Older fixtures predate the native Monster tab. Avoid booting
             # both clients for each case when its mandatory preview is absent.
-            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "boss-timeout", "boss-defeat", *EXIT_BOSS}
+            if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "pve-boss", "boss-timeout", "boss-defeat", *EXIT_BOSS}
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             if case.recipe in STAGE_EXIT:
@@ -2552,7 +2611,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2649,6 +2708,8 @@ class Batch:
                 self.golem_win(a, b, before, via_boss=case.recipe == "boss-win")
             elif case.recipe == "pve-mobs":
                 verdict = self.pve_mobs(a, b)
+            elif case.recipe == "pve-boss":
+                verdict = self.pve_boss(a, b)
             elif case.recipe in ("golem-lane-host", "golem-lane-guest"):
                 verdict = self.golem_lane(a, b, before, host_leaves=case.recipe.endswith("-host"))
             elif case.recipe == "golem-lane":

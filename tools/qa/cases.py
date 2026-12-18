@@ -236,7 +236,7 @@ BOSS-GUEST-QUIT|P0|C|create map ready play quit_match|MonWarsBBR: host lands one
 BOSS-TIMEOUT|P1|C|create map ready play result return_room leave|MonWarsBBR idle: run down both HUDs, both lose, return and receive one loss reward each|boss-timeout
 GOLEM-HOLD|P0|C|create map solo_start quit_match|MonGolem01 solo: hold Space while dodging and replant after releasing|golem-hold
 GOLEM-MISS|P0|C|create map solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
-PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op
+PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op|pve-boss
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss|pve-mobs
 PVE-HERO|P1|C|create map ready play result return_room leave|CAhero01 has actual RPG objective and targets
 PAIRWISE-BROWSE|P1|B||Both orders of Shop and My Page, category and inventory tabs|pairs

@@ -131,7 +131,7 @@ class Report:
                           "backdrop", "backdrop-legacy", "decor-set", "decor-switch", "shop-visual", "dialogs", "sell", "profile-remove", "profile-switch", "profile-218", "choices", "empty-bag", "all-label"]
             },
             "multiplayer": {
-                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-win", "boss-win", "pve-mobs", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *EXIT_BOSS, *DEFEAT_MAPS, "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
+                k: cell() for k in ["pvp", "role-elimination", "role-timeout", "role-contact", "golem-win", "boss-win", "pve-boss", "pve-mobs", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *EXIT_BOSS, *DEFEAT_MAPS, "boss-gauge", "boss-clock", "role-clock", "role-marker", "guest", "gift", "host", "coop", "2P", "early-team", "bot-replace"]
             },
             "lifecycle": {
                 k: cell()
@@ -237,13 +237,18 @@ class Report:
                             table["maps"][name][recipe] = entry.copy()
                 else:
                     table["multiplayer"][recipe] = entry
-            if recipe in ("golem-win", "boss-win", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *EXIT_BOSS, *DEFEAT_MAPS):
+            if recipe in ("golem-win", "boss-win", "pve-boss", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *EXIT_BOSS, *DEFEAT_MAPS):
                 entry = table["multiplayer"][recipe]
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
             if recipe == "pve-mobs":
                 entry = table["multiplayer"][recipe]
+                entry.update(behavior=row["status"], scope=row["expect"])
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+            if recipe == "pve-boss":
+                entry = table["multiplayer"].setdefault(recipe, cell())
                 entry.update(behavior=row["status"], scope=row["expect"])
                 if row["attempts"]:
                     entry["proof"] = row["attempts"][-1]["evidence"]
@@ -325,7 +330,7 @@ class Report:
                     if stock["id"] in (4100342, 5310033):
                         passed("shop", key, row)
                         table["shop"][key]["scope"] = "seeded: bag, register, place, remove; no purchase"
-            if recipe in ("golem-win", "boss-win", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *EXIT_BOSS, *DEFEAT_MAPS):
+            if recipe in ("golem-win", "boss-win", "pve-boss", "golem-sync", "golem-lane", "boss-golem", "boss-timeout", "snow-timeout", *EXIT_BOSS, *DEFEAT_MAPS):
                 passed("multiplayer", recipe, row)
             if recipe in ("golem-win", "boss-win"):
                 for name in (("MonWarsBBR", "MonGolem01") if recipe == "boss-win" else ("MonGolem01",)):

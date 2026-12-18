@@ -225,6 +225,17 @@ thành lỗi relay mới và không kế thừa PASS từ client-copy 100 ms.
 luận AI, sát thương hai chiều, HP, chuyển pha và co-op trên Boss. Đây không
 phải PASS suy ra từ `BOSS-GAUGE/CLOCK`.
 
+Lượt probe mới `qa1218-pve-boss-probe-r2` đã chạy trên server package
+`656bd91f23004f328debdee831dbc8d7268c3e3162fdb00eccd4a6ec6bf2ced0`, client
+100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`,
+fixture `eead54a8e045139f8c1bedda3658fec22bd65ce57465dc299a782363a7119a98`.
+Hai client vào `MonWarsBBR`, di chuyển vào lane rồi đứng yên 8 giây; không có
+đặt bom, death event hoặc stream action boss đủ để quy kết AI damage. Ca giữ
+**BLOCKED** một cách có chủ đích, bằng chứng `PVE-BOSS/1/boss-ai-probe.json`
+và ảnh `019–022-*-ai-{before,after}.png`. Không nâng PASS từ tín hiệu
+`C→S 133`/delegation hoặc từ các ca Boss thắng; cần capture/fixture có hành vi
+boss thật trước khi sửa luật server.
+
 Lượt `qa1218-pve-mobs-semantic-100-current-r1` đến `r6` đã thử recipe semantic
 mới trên cùng server `a61033c3…`, client candidate 100 ms `95d41156…` và
 fixture `eead54a8…`. Các bằng chứng thành phần đều đạt khi cô lập đúng trạng
