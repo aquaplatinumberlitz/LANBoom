@@ -32,6 +32,7 @@ use kr_wire::kr00967::{
         NativeSpawnGroup,
     },
 };
+use kr_wire::{read_uint, Width};
 use std::{
     collections::HashMap,
     io,
@@ -43,6 +44,22 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::{mpsc, oneshot};
+
+/// Decode the obfuscated scalar body used by S→C 519 for diagnostics.
+/// `quick_join_target519` is not a little-endian tuple: KR wire integers are
+/// encoded with the per-width masks in `kr_wire::write_uint`.
+fn decode_target519(body: &[u8]) -> (u16, u32) {
+    if body.len() != 6 {
+        return (0, 0);
+    }
+    let Ok(session) = read_uint(&body[..2], Width::U16) else {
+        return (0, 0);
+    };
+    let Ok(room_id) = read_uint(&body[2..], Width::U32) else {
+        return (0, 0);
+    };
+    (session as u16, room_id as u32)
+}
 
 const FEATURE_BODY: usize = 4096;
 const MAP_BODY: usize = 65_536;
@@ -93,6 +110,7 @@ pub(crate) struct LiveFullGameHub {
     matchmaking: Option<F6MatchmakingTournamentRuntime>,
     bot_manager: Mutex<Option<Arc<crate::bot_ai::BotManager>>>,
     maps: Option<Mutex<CustomMapLobby>>,
+    events: mpsc::Sender<serde_json::Value>,
 }
 
 impl LiveFullGameHub {
@@ -100,6 +118,7 @@ impl LiveFullGameHub {
         config: &Config,
         accounts: Option<&Active>,
         channel_port: u16,
+        events: mpsc::Sender<serde_json::Value>,
     ) -> io::Result<Option<Arc<Self>>> {
         if !config.player_full_game_mode
             && config.f4_extended_policy.is_none()
@@ -232,6 +251,7 @@ impl LiveFullGameHub {
             matchmaking,
             bot_manager: Mutex::new(None),
             maps,
+            events,
         });
         if hub.matchmaking.is_some() {
             let weak = Arc::downgrade(&hub);
@@ -294,8 +314,21 @@ impl LiveFullGameHub {
         let filtered: Vec<C4Delivery> = packets
             .into_iter()
             .filter(|p| {
-                social.primary.contains_key(&p.recipient)
-                    || social.square.contains_key(&p.recipient)
+                let accepted = social.primary.contains_key(&p.recipient)
+                    || social.square.contains_key(&p.recipient);
+                if accepted && p.opcode == 519 {
+                    let (room_session, room_id) = decode_target519(&p.body);
+                    let _ = self.events.try_send(serde_json::json!({
+                        "event": "native_tls_f6_target519_delivery",
+                        "source": "poll_tick",
+                        "opcode": 519,
+                        "recipient": p.recipient,
+                        "room_session": room_session,
+                        "room_id": room_id,
+                        "body_len": p.body.len(),
+                    }));
+                }
+                accepted
             })
             .collect();
         let count = filtered.len();
@@ -740,6 +773,20 @@ impl LiveFullGameHub {
                 let caller_id = p.player_id;
                 let (mut direct, remote): (Vec<_>, Vec<_>) =
                     all.into_iter().partition(|d| d.recipient == caller_id);
+                // Keep the exact F6 delivery tuple in the local runtime ledger. This is
+                // diagnostic-only and does not change packet ordering or payloads.
+                for delivery in &direct {
+                    if delivery.opcode == 519 {
+                        let (room_session, room_id) = decode_target519(&delivery.body);
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f6_target519_delivery",
+                            "opcode": 519,
+                            "room_session": room_session,
+                            "room_id": room_id,
+                            "body_len": delivery.body.len(),
+                        }));
+                    }
+                }
                 if direct.iter().any(|d| d.opcode == 519) && !direct.iter().any(|d| d.opcode == 91)
                 {
                     let guard = resources.lobby.lock().await;
@@ -3116,6 +3163,7 @@ fn is_square_aux_packet(opcode: u32, len: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::decode_target519;
     use super::{is_plaza_chat_command, is_square_aux_packet};
     use kr_wire::{Width, kr00967 as wire, write_uint};
 
@@ -3326,5 +3374,12 @@ mod tests {
                 "unexpected overlap on {op} with F6LiveEventsEngine"
             );
         }
+    }
+
+    #[test]
+    fn diagnostic_target519_decoder_matches_obfuscated_wire_scalars() {
+        let body = kr_wire::kr00967::quick_join_target519(1, 1).unwrap();
+        assert_eq!(decode_target519(&body), (1, 1));
+        assert_eq!(decode_target519(&[0; 5]), (0, 0));
     }
 }

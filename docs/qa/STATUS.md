@@ -38,6 +38,18 @@ Lượt T1 `qa1218-t1-final` trên cùng server candidate đạt `CATALOG PASS`
 Evidence/nhật ký ở `local/runs/qa1218-t1-final/`; đây chỉ là kiểm dữ liệu,
 linter và regression Rust, không thay thế các ca Wine hành vi ở dưới.
 
+### Chẩn đoán Rank/Bot và kiểm wire · 18/12/2026
+
+Lượt `qa1218-ranked-super-runtime-botroom-single-final` xác nhận một người
+được ghép vào phòng có bot (`bot_match_room_hosted`) và server phát `S→C 519`;
+ảnh cuối vẫn ở bảng **CAO THỦ BOOM**, chưa có Ready, trận hoặc settlement nên
+`RANKED-SUPER` vẫn **FAIL_RUNTIME**. Đây là bằng chứng đường tạo phòng/relay,
+không phải PASS gameplay. Trong khi rà evidence, logger diagnostic đã được sửa
+để giải mã body 519 bằng mặt nạ số nguyên KR (`read_uint`), thay vì đọc
+little-endian thô khiến session/room hiển thị sai. Payload và thứ tự packet
+không đổi; regression `diagnostic_target519_decoder_matches_obfuscated_wire_scalars`
+đã được thêm vào bộ test Rust. Không nâng hoặc xóa các FAIL/BLOCKED lịch sử.
+
 ### Hàng đợi mode ưu tiên hiện hành · 18/12/2026
 
 Theo chỉ đạo mới nhất, mọi lô runtime trước Shop phải ưu tiên theo thứ tự:
