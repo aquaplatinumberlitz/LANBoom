@@ -11,9 +11,12 @@ P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` v
 Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
-BLOCKED còn gồm
-`CAPTAIN-SIX`, `BOSS-GOLEM`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, một số ca
-Shop/gear manual và fixture phụ thuộc Unlock All. Các số này chỉ áp dụng cho
+BLOCKED hiện tại còn gồm
+`CAPTAIN-SIX`, `PVE-BOSS`, `PVE-MOBS`, `READY-EARLY`, `GOLEM-LANE-HOST`,
+`MAP-LOCALE`, `BAG-EXPAND`, `GEAR-CYCLE` và các ca Shop/gear
+`GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
+`BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
+nguồn 200 ms vẫn được giữ như blocker riêng. Các số này chỉ áp dụng cho
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
 
