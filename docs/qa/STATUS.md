@@ -2,10 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (92 ca,
-không cộng trùng giữa các lượt): **81 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
+không cộng trùng giữa các lượt): **82 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **57/62 PASS, 0 FAIL, 5 BLOCKED**;
-P1 **22/28 PASS, 6 BLOCKED**;
+P1 **23/29 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -142,6 +142,13 @@ vật phẩm 1600040 không còn nâng huy hiệu sau expiry trên cả hai clie
 ở `local/runs/qa1218-level-medals-r2/GE-BUG-015/1/` và
 `local/runs/qa1218-level-expired-r2/LEVEL-EXPIRED/1/`. Lượt cùng batch ghi
 BLOCKED do dùng nhầm fixture được giữ lịch sử, không cộng vào aggregate PASS.
+
+Lượt `qa1218-shop-sell-name-r3` chạy `SHOP-SELL` trên fixture có huy hiệu chưa
+trang bị và đạt PASS; ca phụ thuộc `SHOP-SELL-NAME` cũng **PASS**, xác nhận tên
+huy hiệu trong hộp xác nhận và biên nhận sau bán giống nhau. Evidence ở
+`local/runs/qa1218-shop-sell-name-r3/SHOP-SELL/1/` và
+`local/runs/qa1218-shop-sell-name-r3/SHOP-SELL-NAME/1/`. `SHOP-SELL` không cộng
+trùng aggregate; `SHOP-SELL-NAME` là ID mới được bổ sung.
 
 ### PVP-SIX runtime regression · 18/12/2026
 
