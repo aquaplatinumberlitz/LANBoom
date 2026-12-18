@@ -1,0 +1,32 @@
+{
+  "schema": "kre-owner-directive-v1",
+  "recorded_utc": "2026-12-18T13:31:20+09:00",
+  "by": "project_owner",
+  "source": "Direct owner instruction on 2026-12-18 JST",
+  "instruction": "Chỉ đạo từ chủ dự án: bổ sung thêm chế độ Đấu Rank (Siêu cấp / Ladder) vào danh sách test ưu tiên trước Open Beta (cùng hàng với PvP thường, Săn quái/Boss hợp sức và Săn thủ lĩnh).",
+  "application": "Elevate Ranked / Ladder (Siêu cấp) into the core Pre-Open-Beta Priority QA tier alongside Classic PvP, Monster/Boss Co-op, and Catch the Leader (Captain). Add bounded, real-client 100ms QA coverage for Ladder channel admission, matchmaking/room entry, LadderMapGroup enforcement (Camp08, Factory07, Forest07, Village10, Tomb12, Patrit14), match win/lose/draw settlement, grade/win-point persistence across relogin, and UI/locale checks. Preserve all QA rigor rules: never fabricate PASS, keep historical FAIL/BLOCKED intact, and do not publish Open Beta without explicit owner approval.",
+  "priority_tier": "core_pre_open_beta",
+  "mode_scope": {
+    "promoted_mode": "Ladder (Đấu Rank / Siêu cấp)",
+    "peer_priority_modes": [
+      "Classic PvP",
+      "Monster & Boss Co-op",
+      "Catch the Leader (Săn thủ lĩnh)"
+    ],
+    "ladder_maps": [
+      "Camp08",
+      "Factory07",
+      "Forest07",
+      "Village10",
+      "Tomb12",
+      "Patrit14"
+    ],
+    "required_checks": [
+      "Channel admission & switching into Ladder (Siêu cấp) channel",
+      "Matchmaking / room creation & LadderMapGroup allowlist enforcement",
+      "Multi-client 100ms gameplay, settlement (win/lose/draw/disconnect) without duplicate rewards",
+      "Rank grade / win-point / ELO persistence in DB across relogin",
+      "UI/L10n verification with Siêu cấp / Ladder strings and sprites"
+    ]
+  }
+}

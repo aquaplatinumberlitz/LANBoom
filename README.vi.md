@@ -69,9 +69,9 @@
 
 | Mức độ QA | Các chế độ & phạm vi |
 |---|---|
-| **🎯 Ưu tiên test kỹ *(bộ QA nhiều máy bản 100ms)*** | **Săn quái & Boss hợp sức** (Cánh cụt, Hải cẩu, Rùa, Người tuyết, Golem, Boss), **Săn thủ lĩnh** (2v2, 4 đội, 6 người, cứu đồng đội, luật mất thủ lĩnh), **PvP thường** (đấu đội/tự do, hòa hết giờ, thưởng, rớt chủ), **Đấu máy & Bot AI**, cùng luồng lõi **Phòng chờ, Siêu thị, Túi đồ & Thú cưng** |
-| **🔜 Test tiếp theo *(đã có trong danh sách 187 ca QA)*** | **Chế độ vai trò (Zombie & Hồ ly)** và **Chơi 1 mình / Luyện tập** — chạy ngay sau khi chốt xong các ca P0 lõi của PvP, Quái vật và Siêu thị |
-| **🧪 Còn bỏ ngỏ *(chưa vào đợt QA 187 ca lần này)*** | **Siêu cấp / Siêu Cấp Tuần / Giải đấu**, **Quảng trường & Câu cá**, **Map sáng tạo**, **Tìm điểm khác**, và nhóm chế độ phụ (**Tô màu, Bóng chày, Đua kart, Siêu chiến binh, Popcade**) — đã mở cho chơi thử nhưng chưa chạy QA tự động chuyên sâu (cùng nhóm `🚧` **CA Hero RPG** & **Đấu loạn 12 người**) |
+| **🎯 Ưu tiên test kỹ *(bộ QA nhiều máy bản 100ms)*** | **Săn quái & Boss hợp sức** (Cánh cụt, Hải cẩu, Rùa, Người tuyết, Golem, Boss), **Săn thủ lĩnh** (2v2, 4 đội, 6 người, cứu đồng đội, luật mất thủ lĩnh), **PvP thường** (đấu đội/tự do, hòa hết giờ, thưởng, rớt chủ), **Đấu Rank / Siêu cấp (Ladder)** *(chỉ đạo chủ dự án — kênh Siêu cấp, 6 map chuẩn, điểm/bậc hạng)*, **Đấu máy & Bot AI**, cùng luồng lõi **Phòng chờ, Siêu thị, Túi đồ & Thú cưng** |
+| **🔜 Test tiếp theo *(trong lộ trình QA trước Open Beta)*** | **Chế độ vai trò (Zombie & Hồ ly)** và **Chơi 1 mình / Luyện tập** — chạy nối tiếp nhóm lõi |
+| **🧪 Còn bỏ ngỏ *(chưa vào đợt QA lần này)*** | **Siêu Cấp Tuần & Giải đấu**, **Quảng trường & Câu cá**, **Map sáng tạo**, **Tìm điểm khác**, và nhóm chế độ phụ (**Tô màu, Bóng chày, Đua kart, Siêu chiến binh, Popcade**) — đã mở cho chơi thử nhưng chưa chạy QA tự động chuyên sâu (cùng nhóm `🚧` **CA Hero RPG** & **Đấu loạn 12 người**) |
 
 ## Hai cách chơi linh hoạt
 
