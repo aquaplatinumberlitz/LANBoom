@@ -1417,6 +1417,43 @@ class Batch:
         start = clear_arena(self, host, guest)
         self.coop_result(host, guest, start, high, before, "elimination", victory=True)
 
+    def pve_mobs(self, host, guest):
+        """Run one bounded semantic chain for ordinary Monster stages.
+
+        Each sub-step starts from the lobby and snapshots its own wallet/DB
+        state. This prevents a prior loss reward from masking the next
+        transaction while keeping all probes in one Wine session.
+        """
+        checks = []
+
+        # Clear the long Golem objective first.  This is the stable standalone
+        # path used by GOLEM-WIN; running it after a deliberate loss can leave
+        # the roaming actors at a different phase and make the probe flaky.
+        before = self.snapshot()
+        self.golem_win(host, guest, before, via_boss=False)
+        checks.append({"name": "objective-win", "status": "PASS",
+                       "detail": "MonGolem01 clear, two victories, payout and lobby return"})
+
+        roster = self.coop_roster(host, guest, "MonPen01")
+        if roster[0] != "PASS":
+            return roster
+        checks.append({"name": "spawn-ai", "status": roster[0], "detail": roster[1]})
+
+        before = self.snapshot()
+        hit = self.wave_hit(host, guest, "pen-hit", before)
+        if hit[0] != "PASS":
+            return hit
+        checks.append({"name": "damage-and-sync", "status": hit[0], "detail": hit[1]})
+
+        before = self.snapshot()
+        loss = self.coop_defeat(host, guest, before, "MonPen01")
+        if loss[0] != "PASS":
+            return loss
+        checks.append({"name": "objective-loss", "status": loss[0], "detail": loss[1]})
+
+        save(self.dest / "semantic.json", {"checks": checks, "maps": ["MonPen01", "MonGolem01"]})
+        return "PASS", "spawn/AI, damage sync, loss and win semantics checked"
+
     def golem_exit(self, host, guest, before, host_leaves):
         from .golem import check_handover
 
@@ -2495,7 +2532,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -2590,6 +2627,8 @@ class Batch:
                 self.bomb_collision(a, b)
             elif case.recipe in {"golem-win", "boss-win"}:
                 self.golem_win(a, b, before, via_boss=case.recipe == "boss-win")
+            elif case.recipe == "pve-mobs":
+                verdict = self.pve_mobs(a, b)
             elif case.recipe in ("golem-lane-host", "golem-lane-guest"):
                 verdict = self.golem_lane(a, b, before, host_leaves=case.recipe.endswith("-host"))
             elif case.recipe == "golem-lane":

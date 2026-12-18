@@ -226,6 +226,19 @@ manual, chưa có chuỗi trận tự động đủ để kết luận AI, sát 
 thắng/thua và chuyển màn. Đây là phần P0 còn mở, không phải PASS suy ra từ
 `BOSS-GAUGE/CLOCK`.
 
+Lượt `qa1218-pve-mobs-semantic-100-current-r1` và `r2` đã thử recipe semantic
+mới trên cùng server `a61033c3…`, client candidate 100 ms `95d41156…` và
+fixture `eead54a8…`. Các bằng chứng thành phần đều đạt khi cô lập đúng trạng
+thái: MonPen01 spawn/di chuyển, hit/removal hai stream và deliberate loss ở
+`r1`; MonGolem01 hạ đủ 18 mục tiêu, hai panel thắng, payout và về sảnh ở
+`r2`. Manifest composite giữ tại
+`local/runs/qa1218-pve-mobs-semantic-composite-r1/manifest.json`.
+Tuy nhiên, khi gom thắng và thua vào một Wine Batch, lần `r1` chết ở 9/18
+Golem sau loss còn `r2` settle trước hit sống sau khi clear Golem. Vì vậy
+`PVE-MOBS` vẫn **BLOCKED** cho yêu cầu chuỗi liên tục; không cộng composite
+vào PASS tổng hợp và không xóa hai raw BLOCKED. Lần nghiệm thu tiếp theo phải
+tách phiên thắng/thua hoặc reset client giữa các objective.
+
 Lượt `qa1218-golem-win-100-current-r1` trên server `a61033c3…` với client
 100 ms archive `95d41156…` đã đạt **GOLEM-WIN PASS**: hai phía hạ đủ 18 Golem,
 panel PERFECT, payout và DB/lobby khớp. Đây là bằng chứng riêng cho cặp hash này;

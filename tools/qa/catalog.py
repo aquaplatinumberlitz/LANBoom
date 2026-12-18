@@ -28,6 +28,8 @@ def require_maps(recipe, catalog):
         stages = ("MonWarsBBR", "MonGolem01")
     elif recipe in {*EXIT_BOSS, "boss-timeout", "bomb-hold", "bomb-collide"}:
         stages = ("MonWarsBBR",)
+    elif recipe == "pve-mobs":
+        stages = ("MonPen01", "MonGolem01")
     elif recipe in {"golem-win", "golem-hold", "golem-miss", "golem-lane", "golem-sync", "boom-art"}:
         stages = ("MonGolem01",)
     else:
