@@ -81,6 +81,12 @@ trận. Evidence ở `local/runs/qa1219-tournament-qf-win-room-fix/`. Chưa quan
 được SF/Final, champion, phần thưởng nhánh và reconnect nên
 `TOURNAMENT-BRACKET` tổng thể vẫn **BLOCKED**.
 
+`qa1219-golem-win-result-fix` đạt **GOLEM-WIN PASS** trên cùng archive: hai
+client hoàn tất MonGolem01, kiểm UI, action window, PERFECT/result, payout và
+DB/lobby return. Evidence ở `local/runs/qa1219-golem-win-result-fix/`. Đây là
+đường Monster thắng đầy đủ; các ca Boss hai giai đoạn và semantic AI vẫn giữ
+verdict riêng (`PVE-BOSS`/`BOSS-*` chưa được suy PASS).
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
