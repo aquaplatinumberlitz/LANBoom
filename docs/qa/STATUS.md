@@ -88,6 +88,12 @@ vì chưa có lượt người chơi thắng liên tiếp qua các vòng. Eviden
 `local/runs/qa1219-tournament-loss-verify-r2/`, không thay thế FAIL r4 hoặc
 giới hạn QF r5.
 
+Lượt bounded `qa1219-tournament-win-chain-r1` thử cùng recipe thao tác thắng
+qua QF nhưng runtime vẫn settle nhánh thua (`eliminated=true`, không có `519`
+mới sau thoát); không tính là ca thắng hoặc lỗi mới. Vì vậy vẫn giữ
+`SF/Final/champion/reward` runtime ở **BLOCKED** cho đến khi có recipe thắng
+người thật hoặc hai người hợp lệ.
+
 Regression `room_io::p532_crash_hunter_tests` đạt **6/6** (bao gồm
 `full_game_result_close_86_keeps_ending_membership_for_return_batches`).
 
