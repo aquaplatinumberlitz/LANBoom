@@ -1180,6 +1180,7 @@ impl F6LiveEventsEngine {
         };
 
         let n = catalog.len().max(1);
+        let english = self.english;
         let state = self.state_mut(player_id);
         state.action_seq = state.action_seq.saturating_add(1);
         let seq = state.action_seq;
@@ -1192,15 +1193,25 @@ impl F6LiveEventsEngine {
         state.tlshop_refresh_sn = effective_sn;
         let mut out = Vec::new();
 
-        let build_slots = |rot: usize| -> Vec<(&'static [u8], u32)> {
-            const LABELS: [&[u8]; 6] =
-                [b"CookieA", b"CookieB", b"Dao", b"Bazzi", b"Marid", b"Cappi"];
-            (0..6)
+        let encode_slots = |rot: usize| -> io::Result<Vec<u8>> {
+            const LABELS_EN: [&str; 6] = ["Uni", "Dizni", "Dao", "Bazzi", "Marid", "Cappi"];
+            const LABELS_VI: [&str; 6] = [
+                "Bé Bỏng",
+                "Mật Ngọt",
+                "Nhanh Nhẩu",
+                "Khò Khò",
+                "Mắt Xanh",
+                "Thịt Mỡ",
+            ];
+            let labels = if english { &LABELS_EN } else { &LABELS_VI };
+            let owned: Vec<(Vec<u8>, u32)> = (0..6)
                 .map(|i| {
                     let key = catalog[(rot + i) % n].tl_item_key;
-                    (LABELS[i], key)
+                    (Self::encode_tlshop_949x(labels[i]), key)
                 })
-                .collect()
+                .collect();
+            let refs: Vec<(&[u8], u32)> = owned.iter().map(|(b, k)| (b.as_slice(), *k)).collect();
+            encode_tlshop_slots_612_tag7(&refs)
         };
         let build_board = |rot: usize, sold_mask: u16| -> [(u32, u8); 10] {
             std::array::from_fn(|i| {
@@ -1216,7 +1227,7 @@ impl F6LiveEventsEngine {
                 // 2) `tag 8` (`tab 0` & `tab 1` 10-card boards in `[CTLShopMgr + 0x38]`)
                 // 3) `tag 0` (`30B` open with decimal `YYYYMMDDHHMMSS` `refresh_sn` -> creates `CTLShopDlg`)
                 // 4) `tag 7` (winner ticker entries -> requires `[CTLShopMgr + 0] != 0`!)
-                let slots = build_slots(state.tlshop_rotation);
+                let slots_pkt = encode_slots(state.tlshop_rotation)?;
                 let board0 = build_board(state.tlshop_rotation, state.tlshop_sold_mask);
                 let board1 = build_board(state.tlshop_rotation + 2, 0);
                 out.push(C4Delivery::packet(
@@ -1270,18 +1281,13 @@ impl F6LiveEventsEngine {
                         &board0,
                     )?,
                 ));
-                out.push(C4Delivery::packet(
-                    player_id,
-                    612,
-                    encode_tlshop_slots_612_tag7(&slots)?,
-                ));
+                out.push(C4Delivery::packet(player_id, 612, slots_pkt));
             }
             4 => {
-                let slots = build_slots(state.tlshop_rotation);
                 out.push(C4Delivery::packet(
                     player_id,
                     612,
-                    encode_tlshop_slots_612_tag7(&slots)?,
+                    encode_slots(state.tlshop_rotation)?,
                 ));
             }
             2 | 5 => {
@@ -1294,7 +1300,6 @@ impl F6LiveEventsEngine {
                     state.tlshop_sold_mask = 0;
                 }
                 let board0 = build_board(state.tlshop_rotation, state.tlshop_sold_mask);
-                let slots = build_slots(state.tlshop_rotation);
                 out.push(C4Delivery::packet(
                     player_id,
                     612,
@@ -1308,7 +1313,7 @@ impl F6LiveEventsEngine {
                 out.push(C4Delivery::packet(
                     player_id,
                     612,
-                    encode_tlshop_slots_612_tag7(&slots)?,
+                    encode_slots(state.tlshop_rotation)?,
                 ));
             }
             1 => {
