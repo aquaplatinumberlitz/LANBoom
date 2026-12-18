@@ -3,9 +3,9 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (73 ca,
-không cộng trùng giữa các lượt): **62 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+không cộng trùng giữa các lượt): **63 PASS, 0 FAIL, 10 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **45/49 PASS, 0 FAIL, 4 BLOCKED**;
-P1 **15/22 PASS, 7 BLOCKED**;
+P1 **16/22 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -88,6 +88,12 @@ phục đúng DB. `PROFILE-SWITCH` trong cùng lô bị BLOCKED vì ca trước 
 khôi phục 218 đúng sau đổi nhân vật. Evidence lần lượt ở
 `local/runs/qa1218-profile-remove-switch-100-current-r1/` và
 `local/runs/qa1218-profile-switch-100-current-r1/`; fixture gốc không bị sửa.
+
+Lượt `qa1218-backdrop-100-current-r1` đạt `BAG-BACKDROP PASS` với fixture cô
+lập chỉ còn 1600140: vật phẩm vào đúng ô 220, tháo ra được, tiêu đề hồ sơ,
+số dư và DB giữ nguyên ngoài thao tác kiểm soát. Evidence ở
+`local/runs/qa1218-backdrop-100-current-r1/BAG-BACKDROP/1/`; không suy rộng
+sang sprite hoặc các món trang trí khác.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
