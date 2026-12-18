@@ -87,6 +87,14 @@ DB/lobby return. Evidence ở `local/runs/qa1219-golem-win-result-fix/`. Đây l
 đường Monster thắng đầy đủ; các ca Boss hai giai đoạn và semantic AI vẫn giữ
 verdict riêng (`PVE-BOSS`/`BOSS-*` chưa được suy PASS).
 
+Sau khi bổ sung fixture `monster456-refs.json`,
+`qa1219-boss-golem-result-fix-r3` đạt **BOSS-GOLEM PASS**: hai phía quan sát
+đủ chuyển Boss → Golem, chuyển động Golem, relay, lobby return và DB trên
+archive SHA-256 `6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`.
+Evidence ở `local/runs/qa1219-boss-golem-result-fix-r3/`. Lượt r1 bị BLOCKED
+do fixture thiếu preview, không phải lỗi gameplay; các ca Boss thắng/thua,
+timeout và semantic PVE-BOSS vẫn chưa đóng.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
