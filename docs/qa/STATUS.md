@@ -1,5 +1,18 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Rank lifecycle re-login · candidate result-close 100 ms · 19/12/2026
+
+Lượt `qa1219-ranked-lifecycle-candidate-100-r8` chạy lại trên đúng cặp
+server candidate `f791ce9f4c8e76c2701b7765f48d9f496530f25ff89cd44d0f673a7f52e579e0`
+và client `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`.
+Chuỗi queue → bot room → Ready → trận → `175` → đóng sớm `86` đạt: hai stream
+nhận đúng một `return180`, không `errorcode=10`/đóng stream bất thường; logout,
+relaunch và mở lại bảng Rank thành công. Sidecar giữ một lịch sử thua và ELO
+`1000 → 983`, không ghi kép. Đây là **RANKED-SUPER PASS_CORE / LIFECYCLE_PASS**
+cho result-close và re-login trên candidate này. Chuỗi thắng liên tiếp,
+promotion/champion/reward mùa vẫn chưa chạy; các FAIL/BLOCKED lịch sử của build
+khác được giữ nguyên.
+
 ### Candidate result-close 100 ms · 19/12/2026
 
 Bản sửa Rank/result-close `fb9fb8f8` đã được build và đóng gói riêng trên candidate 100 ms:
@@ -387,7 +400,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 
 | Ca | Trạng thái hiện tại | Bằng chứng | Giới hạn còn mở |
 |---|---|---|---|
-| `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_BLOCKED** | `qa1218-ranked-super-sidecar-r3/`; queue → bot room → Ready → trận → result, sidecar ELO/history | Rời result về lobby và relogin/rejoin chưa đóng; giữ FAIL lịch sử |
+| `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_PASS** | `qa1219-ranked-lifecycle-candidate-100-r8/`; queue → bot room → Ready → trận → result → đóng sớm → logout/relogin, `return180` hai stream, sidecar ELO/history | Chuỗi thắng liên tiếp, promotion/champion/reward mùa chưa kiểm; giữ FAIL lịch sử build khác |
 | `TOURNAMENT-BRACKET` | **PASS_CORE / QF_RESULT_PASS / PROGRESSION_BLOCKED** | `qa1218-tournament-followup-r2/`; bracket 8 hạt → Ready → trận QF thật → `175` trên hai stream → bảng kết quả; snapshot sidecar trước cleanup | Sidecar vẫn `round_stage=0,state=1`, `champion_name=null,rewarded=0`, history rỗng; SF/Final/champion/reconnect chưa đóng |
 | `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549` | Peer movement, Shop/cổng, relogin |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
