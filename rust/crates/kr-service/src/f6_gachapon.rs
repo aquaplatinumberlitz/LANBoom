@@ -25,12 +25,13 @@ use kr_wire::kr00967::{
         MarbleCoinBonusRequest592, MarbleCoinCrackRequest588, MarbleCoinListRequest587,
         MarbleCoinOpenRequest586, MarbleCoinPreviewSlot330, MarbleCoinRegenRequest590,
         MarbleCoinRetryRequest589, SelectionBoxChooseRequest773, SelectionBoxOpenRequest774,
-        SelectionBoxOption744, encode_basket_display_293, encode_basket_list_292,
-        encode_bigluckbox_list_682, encode_gachapon_result_290_err, encode_gachapon_result_290_ok,
-        encode_marble_coin_blood_332, encode_marble_coin_list_329, encode_marble_coin_open_328,
-        encode_marble_coin_preview_330, encode_marble_coin_state_331, encode_open_basket_294,
-        encode_open_bigluckbox_295, encode_selection_box_open_744,
+        SelectionBoxOption744, TimeStopRequest722, encode_basket_display_293,
+        encode_basket_list_292, encode_bigluckbox_list_682, encode_gachapon_result_290_err,
+        encode_gachapon_result_290_ok, encode_marble_coin_blood_332, encode_marble_coin_list_329,
+        encode_marble_coin_open_328, encode_marble_coin_preview_330, encode_marble_coin_state_331,
+        encode_open_basket_294, encode_open_bigluckbox_295, encode_selection_box_open_744,
         encode_selection_box_result_745_err, encode_selection_box_result_745_ok,
+        encode_timestop_result_317_err, encode_timestop_result_317_ok,
     },
     lucci135, wire_lucci_u32,
 };
@@ -90,6 +91,11 @@ pub const MARBLE_COIN_CATALOG_SYS_IDS: &[u32] = &[
     MARBLE_KEY_PLUS_SYS_ID,
     MARBLE_KEY_DRAGON_SYS_ID,
 ];
+
+/// Verified `KR 00967` `TimeStop` item (`fxstock1.ini`: `stock_id = 1_500_474`, `kind = 38`,
+/// `icon = Item/ItemTimeStop`, opens `CItemPeriodChangerDlg` / `Shop/S_DlgTimeStop`).
+pub const TIMESTOP_SYS_ID: u32 = 77_173;
+pub const TIMESTOP_STOCK_ID: u32 = 1_500_474;
 
 pub const MMARBLE_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
@@ -733,6 +739,7 @@ impl F6GachaponEngine {
                 | 590
                 | 591
                 | 592
+                | 722
                 | 724
                 | 753
                 | 773
@@ -875,6 +882,7 @@ impl F6GachaponEngine {
             MARBLE_KEY_STD_SYS_ID => Some(1_500_751),
             MARBLE_KEY_PLUS_SYS_ID => Some(1_500_779),
             MARBLE_KEY_DRAGON_SYS_ID => Some(1_501_163),
+            TIMESTOP_SYS_ID => Some(TIMESTOP_STOCK_ID),
             _ => None,
         };
         if let Some(stock_id) = stock_alias {
@@ -1205,6 +1213,61 @@ impl F6GachaponEngine {
                         )?,
                     ),
                 ])
+            }
+            722 => {
+                let req = TimeStopRequest722::decode(body)?;
+                if req.timestop_sys_item_id != TIMESTOP_SYS_ID || req.target_sys_item_id == 0 {
+                    return Ok(vec![C4Delivery::packet(
+                        player_id,
+                        317,
+                        encode_timestop_result_317_err(
+                            req.player_idx,
+                            req.timestop_sys_item_id,
+                            req.target_sys_item_id,
+                        )?,
+                    )]);
+                }
+                let seq = {
+                    let st = self.state_mut(player_id);
+                    st.spin_seq = st.spin_seq.saturating_add(1);
+                    st.spin_seq
+                };
+                let timestop_skus = Self::candidate_consume_skus(req.timestop_sys_item_id);
+                let target_skus = Self::candidate_consume_skus(req.target_sys_item_id);
+                let idem_key = format!(
+                    "f6-timestop-{player_id}-{}-{now_utc}-{seq}",
+                    req.target_sys_item_id
+                );
+                match store.f6_timestop_make_permanent_atomic(
+                    player_id,
+                    &timestop_skus,
+                    &target_skus,
+                    &idem_key,
+                    now_utc,
+                ) {
+                    Ok(_) => Ok(vec![C4Delivery::packet(
+                        player_id,
+                        317,
+                        encode_timestop_result_317_ok(
+                            req.player_idx,
+                            req.timestop_sys_item_id,
+                            req.target_sys_item_id,
+                            2100,
+                            1,
+                            1,
+                            2_400_000,
+                        )?,
+                    )]),
+                    Err(_) => Ok(vec![C4Delivery::packet(
+                        player_id,
+                        317,
+                        encode_timestop_result_317_err(
+                            req.player_idx,
+                            req.timestop_sys_item_id,
+                            req.target_sys_item_id,
+                        )?,
+                    )]),
+                }
             }
             724 => Ok(Vec::new()),
             753 => Ok(vec![C4Delivery::packet(
@@ -2077,6 +2140,91 @@ mod tests {
                 .quantity,
             3
         );
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn f6_08_timestop_upgrades_timed_item_and_rejects_permanent_or_missing() {
+        let db = temp_db_path("f6-08-timestop");
+        let now = 1_700_000_010;
+        let pid = {
+            let mut store = Store::open(&db).expect("open store");
+            let account = store
+                .create_account(
+                    &TEST_ADMIN,
+                    "ts_tester",
+                    "TimeStopTester",
+                    b"StrongPass123!",
+                    Some(now),
+                )
+                .expect("create account");
+            let pid = account.player_id;
+            // Seed 2x TimeStop (`77_173`) and a 7-day timed Water Bomb (`20_001`).
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &format!("kr-sysitem-{TIMESTOP_SYS_ID}"),
+                    ItemGrant::Stackable { max_stack: 99 },
+                    2,
+                    "seed-ts",
+                    Some(now),
+                )
+                .unwrap();
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    "kr-sysitem-20001",
+                    ItemGrant::Timed {
+                        duration_seconds: 7 * 86_400,
+                    },
+                    1,
+                    "seed-timed-bomb",
+                    Some(now),
+                )
+                .unwrap();
+
+            let mut engine = F6GachaponEngine::with_english(false);
+            let req = TimeStopRequest722 {
+                player_idx: 0,
+                timestop_sys_item_id: TIMESTOP_SYS_ID,
+                target_sys_item_id: 20_001,
+            }
+            .encode()
+            .unwrap();
+            let d317 = engine
+                .dispatch(&mut store, pid, 722, &req, now + 5)
+                .unwrap();
+            assert_eq!(d317.len(), 1);
+            assert_eq!(d317[0].opcode, 317);
+            assert_eq!(
+                kr_wire::read_uint(&d317[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+
+            // Second TimeStop on the already-permanent item MUST fail (`ok=0`) and NOT consume TimeStop!
+            let d317_dup = engine
+                .dispatch(&mut store, pid, 722, &req, now + 6)
+                .unwrap();
+            assert_eq!(d317_dup[0].opcode, 317);
+            assert_eq!(
+                kr_wire::read_uint(&d317_dup[0].body[..1], kr_wire::Width::U8).unwrap(),
+                0
+            );
+            pid
+        };
+
+        let reopened = Store::open(&db).expect("reopen");
+        let inv = reopened.list_inventory(pid, now + 100).unwrap();
+        let ts_item = inv
+            .iter()
+            .find(|i| i.sku_id == format!("kr-sysitem-{TIMESTOP_SYS_ID}"))
+            .unwrap();
+        assert_eq!(ts_item.quantity, 1, "only 1 TimeStop consumed");
+        let bomb = inv.iter().find(|i| i.sku_id == "kr-sysitem-20001").unwrap();
+        assert_eq!(bomb.grant_kind, "permanent");
+        assert_eq!(bomb.expires_at, None);
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 }

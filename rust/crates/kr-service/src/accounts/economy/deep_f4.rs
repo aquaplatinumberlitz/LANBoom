@@ -3535,6 +3535,75 @@ impl Store {
             Self::read_f6_dtt_state_tx(tx, player_id)
         })
     }
+
+    /// F6-08 TimeStop (`C->S 722 -> S->C 317`): atomically consumes 1 TimeStop item
+    /// (`77_173`) and upgrades a matching active timed item (`expires_at IS NOT NULL`)
+    /// in `player_inventory` to `grant_kind = 'permanent', expires_at = NULL`.
+    pub fn f6_timestop_make_permanent_atomic(
+        &self,
+        player_id: i64,
+        timestop_skus: &[String],
+        target_skus: &[String],
+        key: &str,
+        now: i64,
+    ) -> Result<String> {
+        idempotency_key(key)?;
+        if timestop_skus.is_empty() || target_skus.is_empty() {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_timestop_permanent",
+            "player_id": player_id,
+            "target_skus": target_skus,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            // 1. Locate an active timed non-stackable row matching `target_skus`.
+            let mut matched_sku: Option<String> = None;
+            for cand in target_skus {
+                let row: Option<(String, Option<i64>)> = tx
+                    .query_row(
+                        "SELECT grant_kind, expires_at FROM player_inventory
+                         WHERE player_id = ?1 AND sku_id = ?2 AND quantity >= 1",
+                        params![player_id, cand],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                if let Some((grant_kind, Some(exp))) = row
+                    && grant_kind != "stackable"
+                    && exp > now
+                {
+                    matched_sku = Some(cand.clone());
+                    break;
+                }
+            }
+            let Some(target_sku) = matched_sku else {
+                return Err(Error::Conflict);
+            };
+            // 2. Atomically consume 1 TimeStop item (rolls back everything if missing).
+            Self::consume_candidate_skus_tx(tx, player_id, timestop_skus, 1, now)?;
+            // 3. Upgrade the timed target item to permanent in-place.
+            tx.execute(
+                "UPDATE player_inventory
+                 SET grant_kind = 'permanent', expires_at = NULL, updated_at = ?3
+                 WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &target_sku, now],
+            )?;
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(&target_sku),
+                now,
+            )?;
+            Ok(target_sku)
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

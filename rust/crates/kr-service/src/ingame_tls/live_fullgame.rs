@@ -780,16 +780,22 @@ impl LiveFullGameHub {
                     ),
                 );
             }
-            // For `SelectionBox` (`C->S 773 -> S->C 745 ok=1`), emit `S->C 224` AFTER `745`
-            // so `CSelectionItemBoxDlg` closes cleanly (`sub_C708C0`) and `CMyPage` immediately
-            // reflects the consumed box and granted reward without relogin.
-            let selection_box_ok = req_opcode == 773
+            // For `SelectionBox` (`C->S 773 -> S->C 745 ok=1`) and `TimeStop`
+            // (`C->S 722 -> S->C 317 ok=1`), emit `S->C 224` AFTER the reply so the modal
+            // finishes cleanly and `CMyPage` immediately reflects the consumed item & upgraded state.
+            let post_reply_bag_sync = (req_opcode == 773
                 && deliveries.iter().any(|d| {
                     d.opcode == 745
                         && d.body.len() == 5
                         && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
-                });
-            if selection_box_ok
+                }))
+                || (req_opcode == 722
+                    && deliveries.iter().any(|d| {
+                        d.opcode == 317
+                            && !d.body.is_empty()
+                            && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
+                    }));
+            if post_reply_bag_sync
                 && let Some(bag) =
                     super::build_f4_inventory_224_payload(player_id, resources).await?
             {

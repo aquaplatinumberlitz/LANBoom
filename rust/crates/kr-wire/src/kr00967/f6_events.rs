@@ -2690,6 +2690,80 @@ pub fn encode_marble_coin_blood_332(flag: u8) -> io::Result<Vec<u8>> {
     Ok(out.0)
 }
 
+/// `C->S 722 (0x2d2)` (`CItemPeriodChangerDlg::sub_C90D80`): apply TimeStop (`77_173`) to a timed item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimeStopRequest722 {
+    pub player_idx: u8,
+    pub timestop_sys_item_id: u32,
+    pub target_sys_item_id: u32,
+}
+
+impl TimeStopRequest722 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let timestop_sys_item_id = r.u32()?;
+        let target_sys_item_id = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            timestop_sys_item_id,
+            target_sys_item_id,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u32(self.timestop_sys_item_id)?;
+        out.u32(self.target_sys_item_id)?;
+        Ok(out.0)
+    }
+}
+
+/// `S->C 317 (0x13d)` (`sub_D84410`) success branch:
+/// `u8 ok(1), u8 player_idx, u32 timestop_sys_id, u32 target_sys_id, 8*u16 SYSTEMTIME (CRecvPacket+128), u32 new_hours`.
+pub fn encode_timestop_result_317_ok(
+    player_idx: u8,
+    timestop_sys_item_id: u32,
+    target_sys_item_id: u32,
+    expire_year: u16,
+    expire_month: u16,
+    expire_day: u16,
+    new_hours: u32,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(1)?;
+    out.u8(player_idx.min(1))?;
+    out.u32(timestop_sys_item_id)?;
+    out.u32(target_sys_item_id)?;
+    // `CRecvPacket::vtable+128` (`sub_14EE150`) executes 8 sequential `ReadU16` (`+64`) calls.
+    out.u16(expire_year)?;
+    out.u16(expire_month)?;
+    out.u16(0)?; // wDayOfWeek
+    out.u16(expire_day)?;
+    out.u16(0)?; // wHour
+    out.u16(0)?; // wMinute
+    out.u16(0)?; // wSecond
+    out.u16(0)?; // wMilliseconds
+    out.u32(new_hours)?;
+    Ok(out.0)
+}
+
+/// `S->C 317 (0x13d)` (`sub_D84410`) failure branch (`PeriodChange_fail`).
+pub fn encode_timestop_result_317_err(
+    player_idx: u8,
+    timestop_sys_item_id: u32,
+    target_sys_item_id: u32,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(0)?;
+    out.u8(player_idx.min(1))?;
+    out.u32(timestop_sys_item_id)?;
+    out.u32(target_sys_item_id)?;
+    Ok(out.0)
+}
+
 /// `S->C 294 (0x126)` (`0xd85940`): server-side open `CBasketDlg` (`u8 mode(0..1), u8 flag, u32 item_id`).
 pub fn encode_open_basket_294(mode: u8, flag: u8, item_id: u32) -> io::Result<Vec<u8>> {
     let mut out = Writer::default();
@@ -3488,5 +3562,41 @@ mod wave3a_f6_codec_tests {
         let mut rb = Reader::new(&r332).unwrap();
         assert_eq!(rb.u8().unwrap(), 0);
         rb.finish().unwrap();
+    }
+
+    #[test]
+    fn f6_08_timestop_wire_roundtrip() {
+        let req = TimeStopRequest722 {
+            player_idx: 0,
+            timestop_sys_item_id: 77_173,
+            target_sys_item_id: 20_001,
+        };
+        let bytes = req.encode().unwrap();
+        assert_eq!(TimeStopRequest722::decode(&bytes).unwrap(), req);
+
+        let ok317 = encode_timestop_result_317_ok(0, 77_173, 20_001, 2100, 1, 1, 2_400_000).unwrap();
+        let mut rok = Reader::new(&ok317).unwrap();
+        assert_eq!(rok.u8().unwrap(), 1);
+        assert_eq!(rok.u8().unwrap(), 0);
+        assert_eq!(rok.u32().unwrap(), 77_173);
+        assert_eq!(rok.u32().unwrap(), 20_001);
+        assert_eq!(rok.u16().unwrap(), 2100);
+        assert_eq!(rok.u16().unwrap(), 1);
+        assert_eq!(rok.u16().unwrap(), 0);
+        assert_eq!(rok.u16().unwrap(), 1);
+        assert_eq!(rok.u16().unwrap(), 0);
+        assert_eq!(rok.u16().unwrap(), 0);
+        assert_eq!(rok.u16().unwrap(), 0);
+        assert_eq!(rok.u16().unwrap(), 0);
+        assert_eq!(rok.u32().unwrap(), 2_400_000);
+        rok.finish().unwrap();
+
+        let err317 = encode_timestop_result_317_err(0, 77_173, 20_001).unwrap();
+        let mut rerr = Reader::new(&err317).unwrap();
+        assert_eq!(rerr.u8().unwrap(), 0);
+        assert_eq!(rerr.u8().unwrap(), 0);
+        assert_eq!(rerr.u32().unwrap(), 77_173);
+        assert_eq!(rerr.u32().unwrap(), 20_001);
+        rerr.finish().unwrap();
     }
 }
