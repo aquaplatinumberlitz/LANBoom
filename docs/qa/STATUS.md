@@ -40,6 +40,17 @@ Lượt `qa1219-pet-swap-current` dùng fixture Pet hiện hành đạt **PET-SW
 không làm thay đổi inventory/số dư. Đây là bằng chứng mới theo hash hiện tại,
 không thay thế các lượt denial lịch sử.
 
+### CustomMap author probe · 19/12/2026
+
+Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
+Stage 23 và danh sách template bằng client thật; ảnh editor/template được giữ
+trong run. Tuy nhiên cả năm lượt đều chỉ ghi `C→S 268` sub 9 và sub 1, không
+ghi được `268` sub 2 (upload), không có `S→C 666`, và thư mục native
+`accounts.sqlite.custom-maps` vẫn rỗng. Vì vậy `CUSTOM-MAP` tiếp tục
+**BLOCKED** ở đường author/upload/store; không quy thành lỗi server hoặc PASS
+chơi trận. Cần recipe điều khiển đúng nút LƯU/đường upload và fixture store
+được tạo thành công trước khi kiểm chọn map, đồng bộ peer và trận 2P.
+
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
