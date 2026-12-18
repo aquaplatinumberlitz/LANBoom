@@ -65,8 +65,13 @@ Lô contract hiện tại `local/runs/qa1218-priority-modes-static-r1/` trên HE
 `ed62fac3` đạt **97/97 test Rust**, gồm Plaza/social, CustomMap store/admin/wire,
 F6 event runtime, policy kinh tế và mode wire; `test_run_qa` **33/33** và
 `check_docs` **PASS**. Đây là bằng chứng tĩnh/contract, không nâng năm ca runtime
-mới lên PASS. Tất cả vẫn là `NOT TESTED` cho hành vi Wine trên candidate; cần mở
+mới lên PASS. Năm ca hiện có lần chạy gate ở trạng thái `BLOCKED manual`; cần mở
 lô có fixture và recipe thao tác riêng, giữ riêng mọi lỗi khởi động/harness.
+
+Lô contract bổ sung `local/runs/qa1218-priority-modes-contract-r2/` trên HEAD
+`3511c124` đạt **6/6** test `f6_matchmaking_tournament`, bao gồm ghép Rank,
+settlement ELO và tiến nhánh Giải đấu. Đây chỉ là bằng chứng Rust/server; không
+đóng kiểm UI, packet thực, trận Wine hoặc khôi phục phiên của hai ca P0.
 
 
 ### 100 ms candidate on current server · 18/12/2026
