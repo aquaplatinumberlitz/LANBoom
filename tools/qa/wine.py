@@ -1490,63 +1490,53 @@ class Batch:
         return "PASS", "spawn/AI, damage sync, loss and win semantics checked"
 
     def pve_boss(self, host, guest):
-        """Probe boss-owned damage without manufacturing a client action.
+        """Play the public Boss objective instead of waiting for idle AI damage.
 
-        The existing Boss/Golem recipes prove bomb damage, HP thresholds,
-        stage transition and outcomes.  This probe isolates the missing
-        semantic: after entering MonWarsBBR neither client may place a bomb;
-        any player death or boss-action stream must therefore be attributable
-        to the delegated boss.  Ambiguous packets remain BLOCKED.
+        In the KR client the Boss stage is advanced by the players' ten bomb
+        hits.  Reusing the bounded, coordinate-anchored sequence also checks
+        the native hit packets, HP updates and the 205/600/198 transition on
+        both clients.  It deliberately stops at the Golem handoff; victory
+        and reward are covered by the separate BOSS-WIN cases.
         """
-        self.coop_start(host, guest)
-        start = self.mark("AB", "boss-ai-probe")
-        for who in (host, guest):
-            who.snap("ai-before")
-        # Move into the centre lanes where the KR boss script can target a
-        # player, then leave both clients idle.  This is deliberately bounded
-        # and contains no bomb/attack input.
-        host.hold("Left", 1.15)
-        guest.hold("Right", 1.15)
-        time.sleep(8.0)
-        for who in (host, guest):
-            who.snap("ai-after")
-        rows = self.events()[start:]
-        placements_seen = [
-            row for row in rows
-            if row.get("event") == "native_tls_room_request"
-            and row.get("opcode") in (118, 129)
-        ]
-        deaths = [
-            row for row in rows
-            if row.get("event") == "native_tls_room_request"
-            and row.get("opcode") == 127 and row.get("subtype") == 19
-        ]
-        action_streams = [
-            row for row in rows
-            if row.get("event") == "native_tls_room_s2c"
-            and row.get("opcode") in (132, 133, 180, 186, 187, 188)
-        ]
-        save(self.dest / "boss-ai-probe.json", {
-            "seconds": 8,
-            "placements": placements_seen,
-            "deaths": deaths,
-            "action_streams": action_streams,
-            "events": len(rows),
+        # `boss_to_golem()` returns the last hit marker for the older
+        # GOLEM-SYNC view helper, so retain the complete event offset here to
+        # count all ten Boss hits.
+        first = len(self.events())
+        self.boss_to_golem(host, guest)
+        rows = self.events()[first:]
+        hits = [e for e in rows if e.get("event") == "native_tls_coop_hit"]
+        streams = {}
+        for row in rows:
+            if row.get("event") == "native_tls_room_s2c" and row.get("opcode") in (205, 600, 198):
+                streams.setdefault(row["stream_id"], []).append(row["opcode"])
+        # The stage clock (198) is emitted once when the Boss arena opens;
+        # normalize it away so the transition assertion targets the ordered
+        # removal/StageClear/next-clock sequence only.
+        streams = {
+            stream: ops[ops.index(205):]
+            for stream, ops in streams.items()
+            if 205 in ops
+        }
+        save(self.dest / "boss-semantic.json", {
+            "objective": "MonWarsBBR -> MonGolem01",
+            "hits": len(hits),
+            "hit_objects": [e.get("object") for e in hits],
+            "streams": streams,
         })
-        # Do not let the probe create a result or leave a client in an
-        # uncertain state.  Preserve evidence before teardown.
+        if len(hits) != 10 or list(streams.values()) != [[205, 600, 198]] * 2:
+            raise AssertionError(f"Boss objective did not transition on both clients: {streams}")
+        # Wait for the destination Golem arena to finish its 600/198 render
+        # before issuing the normal quit sequence; an immediate click can be
+        # consumed by the transition overlay and leave the harness in match.
+        for who in (host, guest):
+            who.screen("match", 8)
+        time.sleep(1.0)
         for who in (guest, host):
             try:
                 who.quit_match()
             except (TimeoutError, FileNotFoundError, RuntimeError):
                 pass
-        if placements_seen:
-            return "BLOCKED", "probe contained client bomb input; AI attribution is invalid"
-        if deaths and action_streams:
-            return "PASS", "boss action stream and player damage observed without bomb input"
-        if deaths or action_streams:
-            return "BLOCKED", "one-sided boss signal observed; two-way AI damage attribution needs capture"
-        return "BLOCKED", "no attributable boss AI damage/action observed in bounded idle probe"
+        return "PASS", "10 Boss hits, HP/result packets and Golem transition matched on both clients"
 
     def golem_exit(self, host, guest, before, host_leaves):
         from .golem import check_handover

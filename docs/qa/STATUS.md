@@ -17,13 +17,15 @@ Unit regression `native_bag_capacity_rolls_back_whole_cart_and_ignores_replay`
 đạt 1/1. Các FAIL/BLOCKED lịch sử không bị thay thế; phần mở rộng túi đã rời
 trạng thái manual blocker.
 
-Lượt tiếp `qa1222-pve-boss-probe-r1` chạy lại ưu tiên Boss trên cùng candidate
-100 ms với hai client, vào `MonWarsBBR`, Ready và giữ probe idle bounded 8 giây.
-Không có placement, death hoặc action stream có thể quy cho
-Boss; ca vẫn **PVE-BOSS BLOCKED** (không suy ra Boss hỏng và không chấm PASS từ
-việc server còn sống). Evidence giữ tại
-`local/runs/qa1222-pve-boss-probe-r1/PVE-BOSS/1/`; bước kế tiếp cần recipe hành
-động Boss được chứng minh hoặc golden packet/AI độc lập.
+Lượt `qa1222-pve-boss-runtime-r5` đã thay probe idle bằng chuỗi gameplay Boss
+thật trên cùng candidate 100 ms: hai client đặt 10 bom, nhận đủ 10 hit lên
+`MonWarsBBR`, chuyển qua `205 → 600 → 198` trên cả hai stream và vào Golem;
+runner chờ render đích rồi thoát sạch về lobby. Ca **PVE-BOSS PASS_CORE** cho
+hit, HP/result packet và chuyển stage. Evidence `boss-semantic.json`, ảnh và log ở
+`local/runs/qa1222-pve-boss-runtime-r5/PVE-BOSS/1/`. Lượt idle r1 vẫn giữ
+BLOCKED lịch sử, không bị xóa hoặc cộng chéo. Chưa coi đây là nghiệm thu đầy
+đủ AI tự chủ/sát thương hai chiều của Boss; phần đó vẫn cần oracle hình ảnh hoặc
+packet AI riêng trước Open Beta.
 
 ### Plaza peer projection and relogin · candidate 100 ms · 19/12/2026
 
@@ -357,8 +359,8 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 ## Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và ca
-runtime mới `qa1221-bag-expand-runtime-r7` (93 ca, không cộng trùng giữa các
-lượt): **86 PASS, 0 FAIL, 7 BLOCKED, 0 NOT TESTED,
+runtime mới `qa1221-bag-expand-runtime-r7` và `qa1222-pve-boss-runtime-r5`
+(93 ca, không cộng trùng giữa các lượt): **86 PASS, 0 FAIL, 7 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **60/62 PASS, 0 FAIL, 2 BLOCKED**;
 P1 **24/29 PASS, 5 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
@@ -367,7 +369,7 @@ Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
 BLOCKED hiện tại còn gồm
-`PVE-BOSS`, `READY-EARLY`,
+`READY-EARLY`, và semantic AI đầy đủ của `PVE-BOSS`,
 `MAP-LOCALE`, `GEAR-CYCLE` và các ca Shop/gear
 `GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
 `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
