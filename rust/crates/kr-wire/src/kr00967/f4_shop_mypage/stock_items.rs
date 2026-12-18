@@ -425,3 +425,33 @@ fn real_generic_avatar_rows_use_verified_charte_sets() {
         }
     }
 }
+
+#[test]
+fn reviewed_shop_rows_keep_their_native_avatar_layers() {
+    // These rows are deliberately outside the ordinary avatar tabs.  They
+    // were the regression samples for GE-BUG-010: an outfit in Tab 0/6/255
+    // must still render in the outfit layer (10), never as a hat (11).
+    for item_id in [35_779, 36_059, 152_201, 153_028] {
+        assert_eq!(
+            infer_sysitem_fields(19, item_id, b"Item/AvatarDeco", b"", 4, [0, 7]).1,
+            10,
+            "outfit row {item_id} was mapped to the hat layer"
+        );
+    }
+}
+
+#[test]
+fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
+    assert_eq!(
+        infer_sysitem_fields(12, 10_007, b"Item/MotionBlur", b"", 0, [2, 9]),
+        (0, 8, 4)
+    );
+    assert_eq!(
+        infer_sysitem_fields(12, 702, b"Item/CharDeco", b"", 0, [2, 7]),
+        (0, 4, 1)
+    );
+    assert_eq!(
+        infer_sysitem_fields(12, 150_383, b"Item/CharDeco_A0001", b"", 0, [2, 4]),
+        (0, 0, 1)
+    );
+}

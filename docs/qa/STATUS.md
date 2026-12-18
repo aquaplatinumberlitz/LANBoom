@@ -12,13 +12,25 @@ Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
 BLOCKED hiện tại còn gồm
-`CAPTAIN-SIX`, `PVE-BOSS`, `READY-EARLY`,
+`PVE-BOSS`, `READY-EARLY`,
 `MAP-LOCALE`, `BAG-EXPAND`, `GEAR-CYCLE` và các ca Shop/gear
 `GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
 `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
 nguồn 200 ms vẫn được giữ như blocker riêng. Các số này chỉ áp dụng cho
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
+
+Lượt `qa1218-map-ko-current-r2` bị chặn trước khi tạo build manifest vì Wine
+không chạy trong namespace mạng; lượt `qa1218-map-ko-current-r3` đã chạy với
+`unshare -Urn` nhưng client dừng ở bước chọn phòng (`GOLEM-SYNC FAIL: expected
+choose`), nên không có ảnh Monster picker hợp lệ để chấm `MAP-LOCALE`. KO vẫn
+giữ **BLOCKED**, không suy PASS từ ảnh phòng. Đây là giới hạn harness/chuỗi thao
+tác hiện tại, chưa phải kết luận bản dịch sai.
+
+Đợt kiểm tĩnh mới thêm hồi quy cho các SKU golden của GE-BUG-010 và GE-BUG-013:
+áo Tab 0/6/255 giữ layer outfit, còn MotionBlur, cánh và kính giữ đúng lớp
+CharDeco. Sáu test `stock_items` PASS; đây chỉ là kiểm ánh xạ dữ liệu, không
+đóng phần Shop runtime hoặc `GEAR-CYCLE`.
 
 Lượt T1 `qa1218-t1-final` trên cùng server candidate đạt `CATALOG PASS`
 (373 map geometries, 8.165 stock rows), `L10N PASS` và `RUST PASS` (46 test).
