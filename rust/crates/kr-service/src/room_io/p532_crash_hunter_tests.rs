@@ -224,6 +224,32 @@ fn full_game_active_battle_exit_202_returns_to_lobby_and_notifies_peer() {
 }
 
 #[test]
+fn full_game_result_close_86_keeps_ending_membership_for_return_batches() {
+    let (shared, mut host, mut guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    while guest.inbox.try_recv().is_ok() {}
+    {
+        let mut rt = shared.lock().unwrap();
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+        // Model the result path after rank175: the peer has already left and
+        // the remaining member is waiting for return180/refresh cleanup.
+        rt.model.abort_play(gkey).unwrap();
+        assert!(matches!(rt.model.phase, Phase::Ending { .. }));
+    }
+
+    host.packet(86, &[])
+        .expect("result-panel return handshake must not retire the room member");
+    assert!(host.is_active_member());
+    assert!(guest.inbox.try_recv().is_err());
+}
+
+#[test]
 fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
     let mut room = Room::with_allocation(2, rules::SlotAllocation::FirstVacant).unwrap();
     room.round_roster = rules::RoundRoster::Players;

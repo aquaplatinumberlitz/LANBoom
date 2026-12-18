@@ -40,6 +40,20 @@ Lượt `qa1219-pet-swap-current` dùng fixture Pet hiện hành đạt **PET-SW
 không làm thay đổi inventory/số dư. Đây là bằng chứng mới theo hash hiện tại,
 không thay thế các lượt denial lịch sử.
 
+`qa1219-ranked-lifecycle-fix` chạy lại Rank trên package sửa result-close
+`qa1219-room-result-fix-server.tar.gz` (manifest
+`933b7b1ac3f1a16afb29a2e0a9e8e058f302eb78f52bc24aeb1a6e2970fbff1c`, archive
+SHA-256 `6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`).
+Sau `175 → 202 → 86`, cả hai client nhận `return180` và
+`native_tls_room_return_refreshed`; room chuyển `ending → idle`, không có
+`native_tls_owned_stream_ended` và không tái hiện `errorcode=10`. Ca này đóng
+**PASS_CORE** cho result-close/return batches. Harness vẫn timeout khi nhận diện
+panel cuối và chưa xác nhận relogin đầy đủ, nên `RANKED-SUPER` lifecycle tổng thể
+tiếp tục **BLOCKED**. Bằng chứng không thay thế FAIL/BLOCKED lịch sử.
+
+Regression `room_io::p532_crash_hunter_tests` đạt **6/6** (bao gồm
+`full_game_result_close_86_keeps_ending_membership_for_return_batches`).
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,

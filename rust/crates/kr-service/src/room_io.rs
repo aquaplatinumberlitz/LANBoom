@@ -4672,34 +4672,45 @@ impl Session {
                     return Err(err("leave86 must be empty"));
                 }
                 let m = r.member(self.identity, self.connection)?;
-                if !r.rules.c2_c3.utilities
-                    && r.rules.departure == DeparturePolicy::ContinuePlayers
-                    && matches!(next.phase, Phase::Loading { .. } | Phase::Ending { .. })
-                {
-                    return Err(err("player leave outside measured idle/playing phase"));
-                }
-                if r.rules.departure == DeparturePolicy::ContinuePlayers
-                    && matches!(next.phase, Phase::Armed { .. } | Phase::Ending { .. })
-                {
-                    let round = next.depart_player(m.key, Instant::now())?;
-                    effects.extend(r.continuing_departure(m.key, &next, round)?);
+                // After a result (`175`) the native client closes its result
+                // panel with `202`, then sends an empty `86` while the room is
+                // still in `Ending`.  This is a return handshake, not a new
+                // departure.  Treating it as `depart_player` retires the
+                // membership and invalidates the queued `return180`/refresh
+                // batches, which makes the client show error code 10.
+                if matches!(next.phase, Phase::Ending { .. }) {
+                    next.observe_closed(m.key)?;
+                    dropped_after_abort = true;
                 } else {
-                    next.leave(m.key)?;
-                    effects.extend(r.departure(m.key, &next)?);
-                }
-                effects.push((
-                    self.identity,
-                    r.lobby_batch(
+                    if !r.rules.c2_c3.utilities
+                        && r.rules.departure == DeparturePolicy::ContinuePlayers
+                        && matches!(next.phase, Phase::Loading { .. } | Phase::Ending { .. })
+                    {
+                        return Err(err("player leave outside measured idle/playing phase"));
+                    }
+                    if r.rules.departure == DeparturePolicy::ContinuePlayers
+                        && matches!(next.phase, Phase::Armed { .. } | Phase::Ending { .. })
+                    {
+                        let round = next.depart_player(m.key, Instant::now())?;
+                        effects.extend(r.continuing_departure(m.key, &next, round)?);
+                    } else {
+                        next.leave(m.key)?;
+                        effects.extend(r.departure(m.key, &next)?);
+                    }
+                    effects.push((
                         self.identity,
-                        self.connection,
-                        1000,
-                        vec![
-                            ("return241".into(), r.ready.clone()),
-                            ("return91".into(), r.reply(Template::Listing91, None)),
-                        ],
-                    ),
-                ));
-                remove_requested.push(m.key);
+                        r.lobby_batch(
+                            self.identity,
+                            self.connection,
+                            1000,
+                            vec![
+                                ("return241".into(), r.ready.clone()),
+                                ("return91".into(), r.reply(Template::Listing91, None)),
+                            ],
+                        ),
+                    ));
+                    remove_requested.push(m.key);
+                }
             }
             101 if r.rules.c2_c3.utilities => {
                 let host = r.member(self.identity, self.connection)?;
