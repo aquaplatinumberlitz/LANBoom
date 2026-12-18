@@ -2,10 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (72 ca,
-không cộng trùng giữa các lượt): **60 PASS, 0 FAIL, 12 BLOCKED, 0 NOT TESTED,
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (73 ca,
+không cộng trùng giữa các lượt): **62 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **45/49 PASS, 0 FAIL, 4 BLOCKED**;
-P1 **13/21 PASS, 8 BLOCKED**;
+P1 **15/22 PASS, 7 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -79,6 +79,15 @@ timeout trước khi vào trận. Retry một lần trong phiên sạch
 kết thúc trận, kết quả/settlement và DB khớp. Raw timeout ban đầu vẫn giữ tại
 `local/runs/qa1218-pvp-lifecycle-100-current-r1/`, evidence PASS ở
 `local/runs/qa1218-pvp-quit-100-current-r2/PVP-QUIT/1/`.
+
+Lô `qa1218-profile-remove-switch-100-current-r1` trên fixture Unlock All đúng
+điều kiện đạt `PROFILE-REMOVE PASS`: tháo 217/218, đổi hồ sơ, mở lại và khôi
+phục đúng DB. `PROFILE-SWITCH` trong cùng lô bị BLOCKED vì ca trước đã gắn
++15; sau khi tạo bản sao fixture cô lập với +15 nằm trong túi,
+`qa1218-profile-switch-100-current-r1` đạt `PROFILE-SWITCH PASS`, giữ 217 và
+khôi phục 218 đúng sau đổi nhân vật. Evidence lần lượt ở
+`local/runs/qa1218-profile-remove-switch-100-current-r1/` và
+`local/runs/qa1218-profile-switch-100-current-r1/`; fixture gốc không bị sửa.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
