@@ -74,6 +74,13 @@ SHA-256 `6204e0318ea7cb352633b68ff186603708ec5a8cd66fe4915cc4e6f26cfd74ba`.
 Evidence tại `local/runs/qa1219-captain-six-result-fix/`; các biến thể transfer,
 drop và idle của Captain vẫn là ca riêng chưa được đóng.
 
+`qa1219-tournament-qf-win-room-fix` trên archive sửa đạt **PASS_CORE/QF**:
+hiển thị bracket, vào trận, 10 sự kiện đặt bom, hai stream `196` và hai kết
+quả `175` với panel kết quả trên cả hai phía; snapshot DB giữ settlement sau
+trận. Evidence ở `local/runs/qa1219-tournament-qf-win-room-fix/`. Chưa quan sát
+được SF/Final, champion, phần thưởng nhánh và reconnect nên
+`TOURNAMENT-BRACKET` tổng thể vẫn **BLOCKED**.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
