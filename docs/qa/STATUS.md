@@ -51,7 +51,15 @@ ghi được `268` sub 2 (upload), không có `S→C 666`, và thư mục native
 chơi trận. Cần recipe điều khiển đúng nút LƯU/đường upload và fixture store
 được tạo thành công trước khi kiểm chọn map, đồng bộ peer và trận 2P.
 
-### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
+#### P0 runtime follow-up · candidate 100 ms · 19/12/2026
+
+- `qa1219-pve-boss-current-r2` chạy đúng recipe `PVE-BOSS` trên server package r10, client 100 ms và fixture Monster hiện tại. Hai client vào `MonWarsBBR`, nhưng probe idle 8 giây không ghi placement, death hoặc action stream quy được cho boss; giữ **BLOCKED** ở oracle/AI semantic, không suy ra boss không hoạt động và không sửa gameplay. Bằng chứng: `local/runs/qa1219-pve-boss-current-r2/PVE-BOSS/1/boss-ai-probe.json`. Lượt r1 chỉ lỗi khóa runner `Errno 11`, không tính kết quả.
+- `qa1219-ranked-super-lifecycle-current` đã hoàn tất queue → bot room → Ready → trận → `S→C 175` và chụp bảng kết quả; sidecar trước lifecycle giữ ELO/history. Khi bấm rời bảng kết quả, client không về room trong thời hạn (`TimeoutError`), nên lifecycle/relogin vẫn **BLOCKED**. Raw evidence giữ tại `local/runs/qa1219-ranked-super-lifecycle-current/`; không nâng hoặc hạ PASS_CORE lịch sử.
+- `qa1219-tournament-followup-current` trên package r10 đạt QF entry/gameplay/result và hai stream `196/175`, người chơi thua bot như dự kiến; snapshot sidecar vẫn chưa có chuyển nhánh. Đây là **PASS_EXPECTED_LOSS** cho QF, không đóng SF/Final/champion/reward/reconnect. Evidence: `local/runs/qa1219-tournament-followup-current/`. Contract `f6_matchmaking_tournament` đạt 7/7 riêng, không thay thế runtime.
+
+Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn thiếu vẫn giữ trạng thái lịch sử.
+
+## Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
 không cộng trùng giữa các lượt): **85 PASS, 0 FAIL, 8 BLOCKED, 0 NOT TESTED,
