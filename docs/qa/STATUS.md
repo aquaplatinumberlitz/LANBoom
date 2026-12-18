@@ -95,6 +95,14 @@ record có ID, nhóm, giá, loại tiền, số lượng và icon bytes trùng b
 KR. Đây là **PASS dữ liệu**, không khẳng định sprite render hay tooltip từng món;
 runtime Shop vẫn phải kiểm theo nhóm đại diện và ca GE-BUG còn mở.
 
+Lượt runtime `qa1220-shop-visual-current-r3` dùng chính client/server candidate
+hiện tại (client SHA-256 `72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790`),
+fixture `visual65.sqlite3` và bộ ảnh `icons76-rc4-refs.json`: tooltip Pet không
+còn literal định dạng, hai mẫu Boom và bảy mẫu Nón khớp vùng ảnh VI, tài khoản
+không đổi, **RC3-16-17 PASS**. Hai lượt r1/r2 trước đó chỉ `NOT TESTED/BLOCKED`
+do fixture ảnh thiếu `pet_target` hoặc client không tương thích; giữ nguyên raw
+evidence, không tính vào PASS mới.
+
 ### Follow-up runtime hiện tại · 19/12/2026
 
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
