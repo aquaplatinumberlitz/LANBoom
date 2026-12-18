@@ -379,6 +379,15 @@ số dư `1840200 → 1840700`; một lần nhấn Space sau khi bắt không t�
 để relogin bị kẹt ở transition Pond, nên persistence sau đăng nhập lại vẫn
 **BLOCKED**, không suy PASS từ DB cùng phiên.
 
+Lượt `qa1219-plaza-shop-peer-r1` dùng cùng client candidate (`CA.exe`
+`a94eb884…`, manifest `4b24d062…`, VI) và server archive r10
+(`5259b13b…`). Client A mở Shop từ Quảng trường, nhận
+`native_tls_c4_square_shop_573_ack` và catalog thật có sprite/giá; đóng Shop về
+Square rồi đi qua portal tọa độ KR đến `LobbyCaffe01`, nhận zone snapshot/
+`square_loaded` và ảnh `011-A-cafe.png`. Đây là **PASS_CORE** cho Shop-entry/exit
+và cổng Square → Caffe trên một client; chưa thay thế kiểm peer projection sau
+đổi zone hoặc relogin.
+
 Lượt Tournament runtime `qa1218-tournament-fix-runtime-r6` đã ghi riêng ảnh trước/sau khi nhập `.tournament`: client hiển thị thông báo `ID bạn nhập không hợp lệ` và không phát sinh event `695`; đây là đường shortcut chat không được client chấp nhận trong trạng thái lobby, không đủ để kết luận server route hỏng. Không cộng lượt này vào PASS/FAIL gameplay; đường vào Tournament bằng UI/packet thực vẫn cần recipe riêng.
 
 `qa1218-plaza-fishing-explore-r5` mở rộng bằng chứng Plaza: shortcut → stage → actors → ảnh render Pond1 hợp lệ, di chuyển sang phải, rồi rời Plaza và trở lại lobby (`native_tls_c4_plaza_returned`). Shop/cổng và góc nhìn peer chưa được kiểm, nên giữ **PARTIAL**; ảnh `probe-plaza.png` và `probe.json` là bằng chứng render/runtime riêng.
@@ -420,7 +429,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 |---|---|---|---|
 | `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_PASS** | `qa1219-ranked-lifecycle-candidate-100-r8/`; queue → bot room → Ready → trận → result → đóng sớm → logout/relogin, `return180` hai stream, sidecar ELO/history | Chuỗi thắng liên tiếp, promotion/champion/reward mùa chưa kiểm; giữ FAIL lịch sử build khác |
 | `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS / RECONNECT_PASS** | `qa1219-tournament-win-chain-r7/`; 8 hạt → QF → SF → Final, champion `pipiz`, `rewarded=1`, sidecar giữ nguyên sau logout/relogin | EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
-| `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549` | Peer movement, Shop/cổng, relogin |
+| `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549`; `qa1219-plaza-shop-peer-r1/` kiểm Shop thật, đóng Shop, cổng Quảng trường → Caffe và ảnh zone mới | Relogin, peer projection sau đổi zone |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
 | `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
 
