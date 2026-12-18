@@ -1,4 +1,33 @@
-# LANBoom · QA trước Open Beta · 18/12/2026
+# LANBoom · QA trước Open Beta · 19/12/2026
+
+### Follow-up runtime hiện tại · 19/12/2026
+
+Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
+kiểm tra lại các nhóm Shop/profile nhưng không cộng trùng vào aggregate 93 ID ở
+dưới. `qa1219-shop-item-current` dùng package server
+`qa1218-shop-l10n-v13-r4/BoomServer-current.tar.gz`, fixture standard và Wine VI:
+`CATALOG`, `SHOP-OPEN`, `RC3-18` (mua, trừ Xu một lần, grant vào túi) và
+`BOOM-EQUIP` (đăng ký/tháo Boom, DB) **PASS**. `SHOP-SELL`/`SHOP-SELL-NAME`,
+`SHOP-FULL` bị **BLOCKED** vì fixture không có medal chưa trang bị hoặc trạng thái
+đầy túi/Xu thiếu; `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-010/013/014` cần
+oracle ảnh/manual recipe nên không suy PASS.
+
+`qa1219-unlock-empty-regression` dùng fixture Unlock All sạch: `BAG-EMPTY`,
+`RC3-14` (Xu 999999 và mua không trừ tiền), `RC3-4` (vàng profile/shop) và
+`RC3-5` (level 585) **PASS**. Đây xác nhận Unlock All không tự bơm 14 trang vật
+phẩm vào túi trên bản chạy hiện tại.
+
+`qa1219-profile-decor-current` dùng fixture bốn SlotDeco: `PROFILE-REMOVE`,
+`PROFILE-218` và `PROFILE-DECOR-SWITCH` **PASS**; `PROFILE-SWITCH` **BLOCKED**
+vì fixture đã có slot 218 đang mặc nên không thỏa tiền điều kiện ca. Không có
+thay đổi gameplay hay DB nguồn từ các lượt này; raw reports nằm trong
+`local/runs/qa1219-*`.
+
+`CUSTOM-MAP` vẫn **BLOCKED**: probe hiện tại chỉ mở được hộp với card placeholder,
+chưa có fixture author-upload/store hợp lệ trong runner dùng chung. Evidence cũ
+ở `p502a-verify` không được kế thừa thành PASS; cần một recipe bounded tạo/lưu/chọn
+map rồi mới chạy trận 2P. Sau khi ghi nhận blocker này, trọng tâm chuyển sang các
+ca Shop/item còn thiếu oracle/fixture.
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
