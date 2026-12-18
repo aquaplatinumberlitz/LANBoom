@@ -1,5 +1,19 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Plaza peer projection and relogin · candidate 100 ms · 19/12/2026
+
+Lượt `qa1219-plaza-peer-relogin-r1` dùng cùng candidate VI (client
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, manifest
+`4b24d062ea5ef5ba40632d9f3e0330fd5134bd8279a84cb70d10d6bd2cf21d98`, server
+archive `qa1218-tournament-fix-server-r10.tar.gz`, SHA-256
+`5259b13b21b15d4a1adef3f392e23222f1c0a8b44aad67d5646ecbded1e29bd1`). Hai
+client cùng vào Quảng trường; A mở/đóng Shop, A qua portal sang Caffe rồi B
+qua cùng portal và chụp ảnh hai phía. A back về lobby, logout, relaunch và
+đăng nhập lại bằng cùng DB thành công. Đây là **PASS_CORE** cho peer zone
+projection bounded và lifecycle relogin trong Plaza; không suy ra persistence
+câu cá hoặc mọi portal khác. Bằng chứng ảnh và `probe.json` nằm trong
+`local/runs/qa1219-plaza-peer-relogin-r1/`.
+
 ### Rank lifecycle re-login · candidate result-close 100 ms · 19/12/2026
 
 Lượt `qa1219-ranked-lifecycle-candidate-100-r8` chạy lại trên đúng cặp
@@ -429,7 +443,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 |---|---|---|---|
 | `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_PASS** | `qa1219-ranked-lifecycle-candidate-100-r8/`; queue → bot room → Ready → trận → result → đóng sớm → logout/relogin, `return180` hai stream, sidecar ELO/history | Chuỗi thắng liên tiếp, promotion/champion/reward mùa chưa kiểm; giữ FAIL lịch sử build khác |
 | `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS / RECONNECT_PASS** | `qa1219-tournament-win-chain-r7/`; 8 hạt → QF → SF → Final, champion `pipiz`, `rewarded=1`, sidecar giữ nguyên sau logout/relogin | EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
-| `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549`; `qa1219-plaza-shop-peer-r1/` kiểm Shop thật, đóng Shop, cổng Quảng trường → Caffe và ảnh zone mới | Relogin, peer projection sau đổi zone |
+| `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549`; `qa1219-plaza-shop-peer-r1/` kiểm Shop thật, đóng Shop, cổng Quảng trường → Caffe; `qa1219-plaza-peer-relogin-r1/` kiểm hai phía qua portal và relogin | Các portal khác, persistence câu cá; không suy rộng từ một zone |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
 | `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
 
