@@ -3,11 +3,11 @@
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
-không cộng trùng giữa các lượt): **84 PASS, 0 FAIL, 9 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **59/62 PASS, 0 FAIL, 3 BLOCKED**;
+không cộng trùng giữa các lượt): **85 PASS, 0 FAIL, 8 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **60/62 PASS, 0 FAIL, 2 BLOCKED**;
 P1 **23/29 PASS, 6 BLOCKED**;
-P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
-**BLOCKED** sau khi sửa oracle.
+P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
+`CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
 Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
@@ -189,6 +189,15 @@ trưởng trong kịch bản tổng quát. Lượt `qa1218-captain-six-contact-1
 không phát `159`, hai captain còn lại bị loại và sáu receipt/DB khớp (**PASS**).
 Evidence tương ứng nằm tại `local/runs/qa1218-captain-six-oracle-r2/` và
 `local/runs/qa1218-captain-six-contact-100-current-r1/`; raw FAIL cũ vẫn giữ nguyên.
+
+Lượt `qa1218-captain-six-minimal-r3` chạy lại `CAPTAIN-SIX` với đúng acceptance
+của ID: sáu client vào trận, chỉ hai đội trưởng đỏ/vàng bị loại, bốn người còn
+lại đứng yên, sáu màn hình kết quả và thanh toán/DB khớp. Ca đạt **PASS** trên
+server package `656bd91f23004f328debdee831dbc8d7268c3e3162fdb00eccd4a6ec6bf2ced0`,
+client `95d41156…`, fixture sáu ghế `c1e5eccba15bd303d86ba465c7946970eee86acca2d38bdb16c908795c83a147`.
+Evidence tại `local/runs/qa1218-captain-six-minimal-r3/CAPTAIN-SIX/1/`.
+`CAPTAIN-SIX-CONTACT` vẫn là ca riêng để kiểm request hậu captain bị hủy bằng
+160 và không phát 159.
 
 Lượt `qa1218-pvp-six-current-r2` retry bằng `unshare -Urn` trên cùng candidate đã
 khởi động đủ sáu client và đạt **PVP-SIX PASS**: ba đội, bốn lượt tự loại, sáu
