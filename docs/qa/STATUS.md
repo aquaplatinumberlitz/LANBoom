@@ -73,6 +73,12 @@ Lô contract bổ sung `local/runs/qa1218-priority-modes-contract-r2/` trên HEA
 settlement ELO và tiến nhánh Giải đấu. Đây chỉ là bằng chứng Rust/server; không
 đóng kiểm UI, packet thực, trận Wine hoặc khôi phục phiên của hai ca P0.
 
+Lô contract `local/runs/qa1218-priority-modes-contract-r4/` trên HEAD
+`87adab51` đạt **36/36** test: CustomMap store 16, Plaza/social 7, F6 runtime
+13. Lô này xác nhận policy, quota, relay/portal, fishing/event invariants và
+idempotency ở server; vẫn không thay thế kiểm client Wine, sprite, thao tác
+chuột, packet thực hoặc trận/lifecycle hai phía.
+
 
 ### 100 ms candidate on current server · 18/12/2026
 
