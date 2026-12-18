@@ -25,8 +25,11 @@ trong cùng phiên hai client. Sidecar xác nhận `round_stage 0 → 1 → 2 �
 từ `1.840.200` lên `1.855.500` (`+15.300`: ba phần thưởng trận và +15.000
 champion). Đây là **TOURNAMENT-BRACKET FULL_PROGRESSION_PASS** cho
 QF/SF/Final/champion/settlement trên candidate này.
-Reconnect sau champion và kiểm đa ngôn ngữ vẫn chưa chạy; các FAIL/BLOCKED build
-khác được giữ nguyên.
+Lượt tiếp `qa1219-tournament-win-chain-r7` logout/relaunch rồi mở lại Tournament;
+sidecar trước/sau giống hệt (`state=2`, champion `pipiz`, `rewarded=1`), không
+thưởng kép. Đây là **TOURNAMENT-BRACKET FULL_PROGRESSION_PASS / RECONNECT_PASS**
+trên VI candidate. Kiểm đa ngôn ngữ vẫn chưa chạy; các FAIL/BLOCKED build khác
+được giữ nguyên.
 
 ### Candidate result-close 100 ms · 19/12/2026
 
@@ -416,7 +419,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 | Ca | Trạng thái hiện tại | Bằng chứng | Giới hạn còn mở |
 |---|---|---|---|
 | `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_PASS** | `qa1219-ranked-lifecycle-candidate-100-r8/`; queue → bot room → Ready → trận → result → đóng sớm → logout/relogin, `return180` hai stream, sidecar ELO/history | Chuỗi thắng liên tiếp, promotion/champion/reward mùa chưa kiểm; giữ FAIL lịch sử build khác |
-| `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS** | `qa1219-tournament-win-chain-r6/`; 8 hạt → QF → SF → Final, `round_stage 0→1→2→3`, champion `pipiz`, `rewarded=1`, settlement/`return180` mỗi vòng | Reconnect sau champion và EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
+| `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS / RECONNECT_PASS** | `qa1219-tournament-win-chain-r7/`; 8 hạt → QF → SF → Final, champion `pipiz`, `rewarded=1`, sidecar giữ nguyên sau logout/relogin | EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
 | `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549` | Peer movement, Shop/cổng, relogin |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
 | `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
