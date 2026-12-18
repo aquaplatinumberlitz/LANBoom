@@ -2113,7 +2113,46 @@ pub fn decode_magic_market_request_667(body: &[u8]) -> io::Result<(u32, Vec<u8>)
     Ok((buf.tag, inner))
 }
 
-/// `MagicBook` (`S->C 450, 451, 453, 454`) encoders.
+/// `MagicBook` (`S->C 410..413, 449..454` & `C->S 606..610`) codecs verified against
+/// `kr-full.exe` (`docs/f6/re-exchange-magicbook.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MagicBookKeyWire {
+    pub mat1_item_id: u32,
+    pub mat2_item_id: u32,
+    pub result_item_id: u32,
+    pub extra: u8,
+}
+
+impl MagicBookKeyWire {
+    fn write_to(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.mat1_item_id.to_le_bytes());
+        out.extend_from_slice(&self.mat2_item_id.to_le_bytes());
+        out.extend_from_slice(&self.result_item_id.to_le_bytes());
+        out.push(self.extra);
+    }
+}
+
+/// `MagicBookItem` (`sub_D96BA0`): wire item inside `S->C 410` (bag) and `S->C 453` (buy result).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MagicBookItemWire {
+    pub key: MagicBookKeyWire,
+    pub uid: u32,
+    pub tradable: u8,
+    pub qty_or_level: u32,
+    pub filetime: [u8; 8],
+}
+
+impl MagicBookItemWire {
+    fn write_to(&self, out: &mut Vec<u8>) {
+        self.key.write_to(out);
+        out.extend_from_slice(&self.uid.to_le_bytes());
+        out.push(self.tradable);
+        out.extend_from_slice(&self.qty_or_level.to_le_bytes());
+        out.extend_from_slice(&self.filetime);
+    }
+}
+
+/// `MagicBookListing` (`sub_1153D60` + `sub_D96EA0`): wire listing inside `S->C 450` & `451`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MagicBookListingEntry {
     pub book_id: u32,
@@ -2126,17 +2165,33 @@ pub struct MagicBookListingEntry {
     pub flag: u8,
 }
 
-pub fn encode_magic_book_open_450() -> io::Result<Vec<u8>> {
-    let stream = encode_smart_stream_18_raw(&0u32.to_le_bytes())?;
-    MagicBookReply::Status {
-        status: 1,
-        payload: Some(stream),
+impl MagicBookListingEntry {
+    /// Construct a listing matching `sub_1153D60` (`listing_uid`, `qty_or_level`, `price_cash`,
+    /// `seller_name`, `MagicBookKey(mat1, mat2, result_item_id, extra)`).
+    pub fn from_market_row(
+        listing_uid: u32,
+        qty_or_level: u32,
+        price_cash: u32,
+        seller_name: Vec<u8>,
+        mat1_item_id: u32,
+        mat2_item_id: u32,
+        result_item_id: u32,
+    ) -> Self {
+        Self {
+            book_id: listing_uid,
+            sys_item_id: qty_or_level,
+            price: price_cash,
+            seller_or_title: seller_name,
+            qty: mat1_item_id,
+            grade: mat2_item_id,
+            remain_sec: result_item_id,
+            flag: 0,
+        }
     }
-    .encode(MagicBookReplyKind::Open)
 }
 
-pub fn encode_magic_book_listings_451(items: &[MagicBookListingEntry]) -> io::Result<Vec<u8>> {
-    let mut inner = Vec::with_capacity(4 + items.len() * 40);
+fn encode_magic_book_listings_stream(items: &[MagicBookListingEntry]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + items.len() * 44);
     inner.extend_from_slice(&(items.len() as u32).to_le_bytes());
     for item in items {
         inner.extend_from_slice(&item.book_id.to_le_bytes());
@@ -2148,12 +2203,229 @@ pub fn encode_magic_book_listings_451(items: &[MagicBookListingEntry]) -> io::Re
         inner.extend_from_slice(&item.remain_sec.to_le_bytes());
         inner.push(item.flag);
     }
-    let stream = encode_smart_stream_18_raw(&inner)?;
+    encode_smart_stream_18_raw(&inner)
+}
+
+pub fn encode_magic_book_open_450() -> io::Result<Vec<u8>> {
+    encode_magic_book_open_450_listings(&[])
+}
+
+pub fn encode_magic_book_open_450_listings(items: &[MagicBookListingEntry]) -> io::Result<Vec<u8>> {
+    let stream = encode_magic_book_listings_stream(items)?;
+    MagicBookReply::Status {
+        status: 1,
+        payload: Some(stream),
+    }
+    .encode(MagicBookReplyKind::Open)
+}
+
+pub fn encode_magic_book_listings_451(items: &[MagicBookListingEntry]) -> io::Result<Vec<u8>> {
+    let stream = encode_magic_book_listings_stream(items)?;
     MagicBookReply::Status {
         status: 1,
         payload: Some(stream),
     }
     .encode(MagicBookReplyKind::Listings)
+}
+
+/// `S->C 410` (`sub_D7B940 -> sub_11D1760`): player's MagicBook inventory.
+///
+/// Exact binary layout (`sub_11D1760`): `SYSTEMTIME[16]`, `u8 player_idx`, `u32 count`,
+/// `count * MagicBookItemWire` (`sub_D96BA0`).
+pub fn encode_magic_book_bag_410(player_idx: u8, items: &[MagicBookItemWire]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(21 + items.len() * 30);
+    inner.extend_from_slice(&encode_systemtime_16(2026, 12, 19, 0));
+    inner.push(player_idx);
+    inner.extend_from_slice(&(items.len() as u32).to_le_bytes());
+    for item in items {
+        item.write_to(&mut inner);
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// `S->C 411` (`sub_D7B9C0 -> sub_13A5F00` -> `sub_13A5F80`): allowed registration prices (5-6 options).
+pub fn encode_magic_book_prices_411(prices: &[u32]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + prices.len() * 4);
+    inner.extend_from_slice(&(prices.len() as u32).to_le_bytes());
+    for &price in prices {
+        inner.extend_from_slice(&price.to_le_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// `S->C 412` (`sub_D7BA40 -> sub_13A5C20`): `(result_item_id, category_id)` map.
+pub fn encode_magic_book_categories_412(entries: &[(u32, u32)]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + entries.len() * 8);
+    inner.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+    for &(item_id, cat_id) in entries {
+        inner.extend_from_slice(&item_id.to_le_bytes());
+        inner.extend_from_slice(&cat_id.to_le_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// `S->C 413` (`sub_D7BAC0 -> sub_13A5FA0`): allowed MagicBook result item IDs.
+pub fn encode_magic_book_allowed_items_413(item_ids: &[u32]) -> io::Result<Vec<u8>> {
+    let mut inner = Vec::with_capacity(4 + item_ids.len() * 4);
+    inner.extend_from_slice(&(item_ids.len() as u32).to_le_bytes());
+    for &id in item_ids {
+        inner.extend_from_slice(&id.to_le_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    let mut out = Writer::default();
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
+/// `S->C 449` (`sub_D76FA0`): enter `CMagicBookMarketStage` (Stage 21).
+pub fn encode_magic_book_enter_449(ok: u8, notice: &[u8]) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(ok)?;
+    if ok != 0 {
+        out.string(notice)?;
+    }
+    Ok(out.0)
+}
+
+/// `S->C 452` (`sub_D7C5C0`): register/sell MagicBook ACK.
+pub fn encode_magic_book_register_ack_452(
+    player_idx: u8,
+    ok: u8,
+    remove_from_bag: u8,
+    book_uid: u32,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(player_idx)?;
+    out.u8(ok)?;
+    if ok != 0 {
+        out.u8(remove_from_bag)?;
+        out.u32(book_uid)?;
+    }
+    Ok(out.0)
+}
+
+/// `S->C 453` (`sub_1156010`): buy MagicBook result (`err = 0` success + item, `1` AlreadyHave, `2` Processing, `3` PurchaseFailed).
+pub fn encode_magic_book_buy_result_453(
+    ok: u8,
+    err: u32,
+    bought: Option<&MagicBookItemWire>,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(ok)?;
+    if ok != 0 {
+        out.u32(err)?;
+        if err == 0 {
+            let item = bought.ok_or_else(bad_seasonal_body)?;
+            let mut inner = Vec::with_capacity(32);
+            item.write_to(&mut inner);
+            let stream = encode_smart_stream_18_raw(&inner)?;
+            out.blob(&stream)?;
+        }
+    }
+    Ok(out.0)
+}
+
+pub fn decode_magic_book_enter_606(body: &[u8]) -> io::Result<u8> {
+    let mut r = Reader::new(body)?;
+    let player_idx = r.u8()?;
+    r.finish()?;
+    Ok(player_idx)
+}
+
+pub fn decode_magic_book_cat_607(body: &[u8]) -> io::Result<(u16, u8)> {
+    let mut r = Reader::new(body)?;
+    let cat_id = r.u16()?;
+    let page = r.u8()?;
+    r.finish()?;
+    Ok((cat_id, page))
+}
+
+pub fn decode_magic_book_search_608(body: &[u8]) -> io::Result<(Vec<u8>, u16, u8, Vec<u32>)> {
+    let mut r = Reader::new(body)?;
+    let query = r.string()?;
+    let page = r.u16()?;
+    let flag = r.u8()?;
+    let count = r.count32()?;
+    let ids = r.list(count, 4, |r| r.u32())?;
+    r.finish()?;
+    Ok((query, page, flag, ids))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MagicBookRegisterRequest609 {
+    pub player_idx: u8,
+    pub book_uid: u32,
+    pub price_cash: u32,
+}
+
+impl MagicBookRegisterRequest609 {
+    pub const OPCODE: u32 = 609;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let book_uid = r.u32()?;
+        let price_cash = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            book_uid,
+            price_cash,
+        })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u32(self.book_uid)?;
+        out.u32(self.price_cash)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MagicBookBuyRequest610 {
+    pub mat1_item_id: u32,
+    pub mat2_item_id: u32,
+    pub result_item_id: u32,
+    pub listing_uid: u32,
+}
+
+impl MagicBookBuyRequest610 {
+    pub const OPCODE: u32 = 610;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let mat1_item_id = r.u32()?;
+        let mat2_item_id = r.u32()?;
+        let result_item_id = r.u32()?;
+        let listing_uid = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            mat1_item_id,
+            mat2_item_id,
+            result_item_id,
+            listing_uid,
+        })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.mat1_item_id)?;
+        out.u32(self.mat2_item_id)?;
+        out.u32(self.result_item_id)?;
+        out.u32(self.listing_uid)?;
+        Ok(out.0)
+    }
 }
 
 pub fn encode_magic_book_rewards_454(rewards: &[(u32, u32, &[u8])]) -> io::Result<Vec<u8>> {
@@ -2169,6 +2441,229 @@ pub fn encode_magic_book_rewards_454(rewards: &[(u32, u32, &[u8])]) -> io::Resul
     out.u8(1)?;
     out.blob(&stream)?;
     Ok(out.0)
+}
+
+/// F6-10 Exchange (`CExchangeStage`, Stage 16): `C->S 111`, `S->C 143, 144, 145, 147`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExchangeOfferItemWire {
+    pub sys_item_id: u32,
+    pub expire_systemtime: [u8; 16],
+    pub qty: u8,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExchangeOfferWire {
+    pub lucci: u32,
+    pub items: Vec<ExchangeOfferItemWire>,
+}
+
+impl ExchangeOfferWire {
+    fn read_from(r: &mut Reader<'_>) -> io::Result<Self> {
+        let lucci = r.u32()?;
+        let count = usize::from(r.u8()?);
+        let items = r.list(count, 21, |r| {
+            let sys_item_id = r.u32()?;
+            let raw = super::decode_bytes(r.take(16)?)?;
+            let expire_systemtime: [u8; 16] =
+                raw.try_into().map_err(|_| bad_seasonal_body())?;
+            let qty = r.u8()?;
+            Ok(ExchangeOfferItemWire {
+                sys_item_id,
+                expire_systemtime,
+                qty,
+            })
+        })?;
+        Ok(Self { lucci, items })
+    }
+
+    fn write_to(&self, out: &mut Writer) -> io::Result<()> {
+        out.u32(self.lucci)?;
+        out.count8(self.items.len())?;
+        for item in &self.items {
+            out.u32(item.sys_item_id)?;
+            let enc = super::encode_bytes(&item.expire_systemtime)?;
+            out.check_capacity(enc.len())?;
+            out.0.extend_from_slice(&enc);
+            out.u8(item.qty)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExchangeAction111 {
+    Unlock,
+    LockOffer(ExchangeOfferWire),
+    Execute,
+    Other(u8),
+}
+
+impl ExchangeAction111 {
+    pub const OPCODE: u32 = 111;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let action = r.u8()?;
+        let res = match action {
+            2 => Self::Unlock,
+            3 => Self::LockOffer(ExchangeOfferWire::read_from(&mut r)?),
+            5 => Self::Execute,
+            other => Self::Other(other),
+        };
+        r.finish()?;
+        Ok(res)
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        match self {
+            Self::Unlock => out.u8(2)?,
+            Self::LockOffer(offer) => {
+                out.u8(3)?;
+                offer.write_to(&mut out)?;
+            }
+            Self::Execute => out.u8(5)?,
+            Self::Other(code) => out.u8(*code)?,
+        }
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExchangeEvent144 {
+    None,
+    Unlocked(Vec<u8>),
+    PartnerReady(Vec<u8>),
+    WaitToConfirm,
+    Canceled(Vec<u8>),
+    Reset(Vec<u8>),
+    ExchangePressed(Vec<u8>),
+    WaitExchange,
+    TradeComplete(ExchangeOfferWire, ExchangeOfferWire),
+    Leaved,
+    Joined,
+    ResetOnError,
+    AlreadyHave,
+    IllegalLucci,
+    FullOfBag,
+}
+
+impl ExchangeEvent144 {
+    fn write_to(&self, out: &mut Writer) -> io::Result<()> {
+        match self {
+            Self::None => out.u8(0)?,
+            Self::Unlocked(name) => {
+                out.u8(1)?;
+                out.string(name)?;
+            }
+            Self::PartnerReady(name) => {
+                out.u8(4)?;
+                out.string(name)?;
+            }
+            Self::WaitToConfirm => out.u8(5)?,
+            Self::Canceled(name) => {
+                out.u8(6)?;
+                out.string(name)?;
+            }
+            Self::Reset(name) => {
+                out.u8(7)?;
+                out.string(name)?;
+            }
+            Self::ExchangePressed(name) => {
+                out.u8(8)?;
+                out.string(name)?;
+            }
+            Self::WaitExchange => out.u8(9)?,
+            Self::TradeComplete(seat0_recv, seat1_recv) => {
+                out.u8(10)?;
+                seat0_recv.write_to(out)?;
+                seat1_recv.write_to(out)?;
+            }
+            Self::Leaved => out.u8(11)?,
+            Self::Joined => out.u8(12)?,
+            Self::ResetOnError => out.u8(13)?,
+            Self::AlreadyHave => out.u8(16)?,
+            Self::IllegalLucci => out.u8(17)?,
+            Self::FullOfBag => out.u8(18)?,
+        }
+        Ok(())
+    }
+}
+
+pub fn encode_exchange_state_143(state: u8, event: &ExchangeEvent144) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(state)?;
+    event.write_to(&mut out)?;
+    Ok(out.0)
+}
+
+pub fn encode_exchange_event_144(event: &ExchangeEvent144) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    event.write_to(&mut out)?;
+    Ok(out.0)
+}
+
+pub fn encode_exchange_offer_145(seat: u8, offer: &ExchangeOfferWire) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(seat)?;
+    offer.write_to(&mut out)?;
+    Ok(out.0)
+}
+
+pub fn encode_exchange_ssn_147(ok: u8) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(ok)?;
+    Ok(out.0)
+}
+
+/// Decodes `CExchangeLobbyStrategy::SendCreateRoom` (`C->S 81` @ `0x00DAF2E0`):
+/// `u8 room_type, str title, u32 char0, u32 char1, str password, u8 flag`
+/// Verified against `sub_DAE9B0` + `sub_DAEFB0`:
+/// - `room_type == 0`: `Phòng trao đổi` (2-seat Exchange, Stage 16 `CExchangeStage`, no password)
+/// - `room_type == 1`: `Phòng chat` (12-seat ChatRoom, Stage 17 `CChatRoomStage`, optional password)
+/// Rewrites into a standard `create81` body with `team_selector = 1` for Exchange rooms so
+/// `S->C 86`/`87` flip `byte[0] = 1` (entering Stage 16 `CExchangeStage`).
+pub fn rewrite_exchange_create81(body: &[u8]) -> io::Result<Option<(Vec<u8>, bool)>> {
+    let mut r = Reader::new(body)?;
+    let Ok(room_type) = r.u8() else {
+        return Ok(None);
+    };
+    let is_exchange = room_type == 0;
+    let Ok(title) = r.string() else {
+        return Ok(None);
+    };
+    let Ok(_char0) = r.u32() else {
+        return Ok(None);
+    };
+    let Ok(_char1) = r.u32() else {
+        return Ok(None);
+    };
+    let Ok(password) = r.string() else {
+        return Ok(None);
+    };
+    let Ok(_flag) = r.u8() else {
+        return Ok(None);
+    };
+    if r.finish().is_err() {
+        return Ok(None);
+    }
+    let out_title = if title.is_empty() {
+        b"Exchange".as_slice()
+    } else {
+        title.as_slice()
+    };
+    let mut out = Writer::default();
+    out.string(out_title)?;
+    out.string(&password)?;
+    out.u32(0)?; // room_mode = 0
+    out.u32(if is_exchange { 1 } else { 0 })?; // team_selector = 1 -> S->C 86/87 byte0=1 -> Stage 16!
+    for _ in 0..10 {
+        out.u32(0)?;
+    }
+    for _ in 0..4 {
+        out.u8(0)?;
+    }
+    Ok(Some((out.0, is_exchange)))
 }
 
 /// `S->C 719` (`0x00D787C0 -> 0x004914E0`): configures live `CGlobalUI` event
@@ -3753,5 +4248,100 @@ mod wave3a_f6_codec_tests {
         assert_eq!(rerr.u32().unwrap(), 77_173);
         assert_eq!(rerr.u32().unwrap(), 20_001);
         rerr.finish().unwrap();
+    }
+
+    #[test]
+    fn f6_10_exchange_and_magic_book_wire_roundtrip() {
+        let reg = MagicBookRegisterRequest609 {
+            player_idx: 0,
+            book_uid: 42,
+            price_cash: 500,
+        };
+        assert_eq!(
+            MagicBookRegisterRequest609::decode(&reg.encode().unwrap()).unwrap(),
+            reg
+        );
+
+        let buy = MagicBookBuyRequest610 {
+            mat1_item_id: 151_911,
+            mat2_item_id: 151_912,
+            result_item_id: 150_443,
+            listing_uid: 7,
+        };
+        assert_eq!(
+            MagicBookBuyRequest610::decode(&buy.encode().unwrap()).unwrap(),
+            buy
+        );
+
+        let book = MagicBookItemWire {
+            key: MagicBookKeyWire {
+                mat1_item_id: 151_911,
+                mat2_item_id: 151_912,
+                result_item_id: 150_443,
+                extra: 0,
+            },
+            uid: 42,
+            tradable: 1,
+            qty_or_level: 1,
+            filetime: [0; 8],
+        };
+        assert!(!encode_magic_book_bag_410(0, &[book.clone()]).unwrap().is_empty());
+        assert!(!encode_magic_book_prices_411(&[100, 200, 500, 1000, 2000]).unwrap().is_empty());
+        assert!(!encode_magic_book_categories_412(&[(150_443, 1)]).unwrap().is_empty());
+        assert!(!encode_magic_book_allowed_items_413(&[150_443, 150_457]).unwrap().is_empty());
+        assert!(!encode_magic_book_enter_449(1, b"").unwrap().is_empty());
+        assert!(!encode_magic_book_register_ack_452(0, 1, 1, 42).unwrap().is_empty());
+        assert!(!encode_magic_book_buy_result_453(1, 0, Some(&book)).unwrap().is_empty());
+        assert!(!encode_magic_book_buy_result_453(1, 3, None).unwrap().is_empty());
+
+        let offer = ExchangeOfferWire {
+            lucci: 12_000,
+            items: vec![ExchangeOfferItemWire {
+                sys_item_id: 150_443,
+                expire_systemtime: [1; 16],
+                qty: 2,
+            }],
+        };
+        let lock = ExchangeAction111::LockOffer(offer.clone());
+        assert_eq!(
+            ExchangeAction111::decode(&lock.encode().unwrap()).unwrap(),
+            lock
+        );
+        assert_eq!(
+            ExchangeAction111::decode(&ExchangeAction111::Unlock.encode().unwrap()).unwrap(),
+            ExchangeAction111::Unlock
+        );
+        assert_eq!(
+            ExchangeAction111::decode(&ExchangeAction111::Execute.encode().unwrap()).unwrap(),
+            ExchangeAction111::Execute
+        );
+        assert!(!encode_exchange_state_143(2, &ExchangeEvent144::Joined).unwrap().is_empty());
+        assert!(
+            !encode_exchange_event_144(&ExchangeEvent144::TradeComplete(
+                offer.clone(),
+                ExchangeOfferWire::default()
+            ))
+            .unwrap()
+            .is_empty()
+        );
+        assert!(!encode_exchange_offer_145(0, &offer).unwrap().is_empty());
+        assert!(!encode_exchange_ssn_147(1).unwrap().is_empty());
+
+        // Exchange C->S 81 rewrite round-trip into standard create81 (`room_type = 0` = Exchange Stage 16)!
+        let mut ex81 = Writer::default();
+        ex81.u8(0).unwrap();
+        ex81.string(b"TradeRoom").unwrap();
+        ex81.u32(0).unwrap();
+        ex81.u32(0).unwrap();
+        ex81.string(b"").unwrap();
+        ex81.u8(0).unwrap();
+        let (rewritten, is_ex) = rewrite_exchange_create81(&ex81.0).unwrap().unwrap();
+        assert!(is_ex);
+        let parsed = crate::kr00967::create81(&rewritten).unwrap();
+        assert_eq!(parsed.title, b"TradeRoom");
+        assert_eq!(
+            parsed.team_selector,
+            crate::kr00967::RoomTeamSelector::Manner
+        );
     }
 }

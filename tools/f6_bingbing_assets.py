@@ -86,8 +86,13 @@ def upsert_pack_entries(idx_path: Path, idd_path: Path, entries_map: dict[str, b
             hit = remaining.pop(name.lower(), None)
             if hit is not None:
                 _, blob = hit
-                new_crc = idf._crc32(ekey, blob) if (ekey and crc not in (0, 1)) else crc
-                raw = idf.encrypt_entry(blob, ekey) if ekey else blob
+                if blob.startswith(b"\xff\xd8\xff"):
+                    ekey = 0
+                    new_crc = 0
+                    raw = blob
+                else:
+                    new_crc = idf._crc32(ekey, blob) if (ekey and crc not in (0, 1)) else crc
+                    raw = idf.encrypt_entry(blob, ekey) if ekey else blob
                 if idf.unpack_entry(name, raw, ekey, new_crc) != blob:
                     raise ValueError(f"Round-trip check failed replacing {name}")
                 new_ents.append((name, cur_size, len(raw), ekey, new_crc))
@@ -97,9 +102,14 @@ def upsert_pack_entries(idx_path: Path, idd_path: Path, entries_map: dict[str, b
                 new_ents.append((name, off, size, ekey, crc))
 
         for _, (name, blob) in remaining.items():
-            ekey = default_ekey
-            new_crc = idf._crc32(ekey, blob) if ekey else 0
-            raw = idf.encrypt_entry(blob, ekey) if ekey else blob
+            if blob.startswith(b"\xff\xd8\xff"):
+                ekey = 0
+                new_crc = 0
+                raw = blob
+            else:
+                ekey = default_ekey
+                new_crc = idf._crc32(ekey, blob) if ekey else 0
+                raw = idf.encrypt_entry(blob, ekey) if ekey else blob
             if idf.unpack_entry(name, raw, ekey, new_crc) != blob:
                 raise ValueError(f"Round-trip check failed inserting {name}")
             new_ents.append((name, cur_size, len(raw), ekey, new_crc))

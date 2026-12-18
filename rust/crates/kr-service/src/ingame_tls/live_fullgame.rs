@@ -90,6 +90,7 @@ pub(crate) struct LiveFullGameHub {
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
+    exchange: Mutex<crate::f6_exchange::F6ExchangeEngine>,
     matchmaking: Option<F6MatchmakingTournamentRuntime>,
     bot_manager: Mutex<Option<Arc<crate::bot_ai::BotManager>>>,
     maps: Option<Mutex<CustomMapLobby>>,
@@ -229,6 +230,7 @@ impl LiveFullGameHub {
             social,
             f4,
             f6,
+            exchange: Mutex::new(crate::f6_exchange::F6ExchangeEngine::new()),
             matchmaking,
             bot_manager: Mutex::new(None),
             maps,
@@ -301,6 +303,81 @@ impl LiveFullGameHub {
         let count = filtered.len();
         social.deliver(filtered);
         count
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): seat entry on `setup585`.
+    pub(super) fn exchange_enter_room(
+        &self,
+        player_id: i64,
+        display_name: String,
+        room_id: u32,
+        slot: u8,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let all = self
+            .exchange
+            .lock()
+            .map_err(|_| denied())?
+            .enter_room(room_id, player_id, display_name, slot)?;
+        let (direct, remote): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|d| d.recipient == player_id);
+        if !remote.is_empty() {
+            self.deliver_c4_packets(remote);
+        }
+        Ok(direct)
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): seat departure on leave/disconnect.
+    pub(super) fn exchange_leave_room(&self, player_id: i64, room_id: u32) {
+        if let Ok(mut ex) = self.exchange.lock()
+            && let Ok(all) = ex.leave_room(room_id, player_id)
+        {
+            let remote: Vec<_> = all
+                .into_iter()
+                .filter(|d| d.recipient != player_id)
+                .collect();
+            if !remote.is_empty() {
+                self.deliver_c4_packets(remote);
+            }
+        }
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): handle `C->S 111` (lock/unlock/execute) with live `S->C 224` bag sync.
+    pub(super) async fn exchange_handle_111(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        room_id: u32,
+        body: Vec<u8>,
+        resources: &Resources,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let player_id = owner.player().player_id;
+        let (all, traded_players) = self
+            .blocking(move |hub| {
+                let mut store = hub.store()?;
+                let now = utc()?;
+                let mut ex = hub.exchange.lock().map_err(|_| denied())?;
+                ex.handle_111(&mut store, room_id, player_id, &body, now)
+            })
+            .await?;
+        let (mut direct, mut remote): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|d| d.recipient == player_id);
+        for traded_pid in traded_players {
+            if let Some(bag) = super::build_f4_inventory_224_payload(traded_pid, resources).await? {
+                let pkt = C4Delivery::packet(
+                    traded_pid,
+                    wire::inventory::Inventory224::OPCODE,
+                    bag.payload,
+                );
+                if traded_pid == player_id {
+                    direct.push(pkt);
+                } else {
+                    remote.push(pkt);
+                }
+            }
+        }
+        if !remote.is_empty() {
+            self.deliver_c4_packets(remote);
+        }
+        Ok(direct)
     }
 
     pub(crate) fn online_player_count(&self) -> usize {
@@ -752,12 +829,17 @@ impl LiveFullGameHub {
             }
             let player_id = owner.player().player_id;
             let req_opcode = input.opcode;
-            let mut deliveries = self
+            let all_deliveries = self
                 .f6
                 .as_ref()
                 .ok_or_else(denied)?
                 .dispatch(owner, input)
                 .await?;
+            let (mut deliveries, remote): (Vec<_>, Vec<_>) =
+                all_deliveries.into_iter().partition(|d| d.recipient == player_id);
+            if !remote.is_empty() {
+                self.deliver_c4_packets(remote);
+            }
             // Sync live CInvenMgr (`S->C 224`) immediately before MagicMarket (`667->672`)
             // mutation replies so in-session inventory & powder counts reflect the atomic
             // SQLite transaction without waiting for relogin.

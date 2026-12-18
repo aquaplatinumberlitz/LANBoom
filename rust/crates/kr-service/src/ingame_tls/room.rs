@@ -100,8 +100,51 @@ pub(super) struct State {
     pre_match_exp: Vec<u64>,
     last_chat: Option<Instant>,
     lobby_chat: Option<lobby_chat::Visit>,
+    exchange_ready_sent: bool,
 }
 impl State {
+    pub(super) async fn trigger_exchange_room_ready(
+        &mut self,
+        driver: &mut Driver,
+        lane: &mut Lane,
+        send: &mut quinn::SendStream,
+        resources: &Resources,
+    ) -> io::Result<()> {
+        if self.exchange_ready_sent {
+            return Ok(());
+        }
+        let Some(primary) = self.sessions.first() else {
+            return Ok(());
+        };
+        let Some(room_key) = primary.public_room_key() else {
+            return Ok(());
+        };
+        let Some(owner) = driver.authorities().first().cloned() else {
+            return Ok(());
+        };
+        self.exchange_ready_sent = true;
+        // `CExchangeStage` (Stage 17) does not emit `C->S 585`; synthesize `zero585` (u32=0)
+        // so `room_io` immediately projects `S->C 106` player avatars/names for both seats!
+        if let Ok(zero585) = kr_wire::write_uint(0, kr_wire::Width::U32) {
+            let _ = primary.packet(585, &zero585);
+        }
+        if let Some(fg) = resources.full_game.as_ref() {
+            let p = owner.player();
+            let own_slot = (0..2u8)
+                .find(|&slot| primary.owns_slot(slot).unwrap_or(false))
+                .unwrap_or(u8::MAX);
+            let deliveries = fg.exchange_enter_room(
+                p.player_id,
+                p.display_name.clone(),
+                u32::from(room_key.session),
+                own_slot,
+            )?;
+            for delivery in deliveries {
+                super::live_fullgame::primary_write(driver, lane, send, &delivery).await?;
+            }
+        }
+        Ok(())
+    }
     pub(super) fn in_room(&self) -> bool {
         !self.sessions.is_empty()
     }
@@ -278,14 +321,23 @@ impl State {
                         None
                     });
             }
-            let custom_create = if opcode == 81 {
+            let exchange_create = if opcode == 81 && driver.selected_channel_idx() == 5 {
+                kr_wire::kr00967::f6_events::rewrite_exchange_create81(input.body())?
+            } else {
+                None
+            };
+            let custom_create = if opcode == 81 && exchange_create.is_none() {
                 kr_wire::kr00967::custom_map::decode_custom_map_create81(input.body())?
             } else {
                 None
             };
-            let select_body = custom_create
-                .as_ref()
-                .map_or(input.body(), |(rewritten, _)| rewritten.as_slice());
+            let select_body = if let Some((rewritten, _)) = exchange_create.as_ref() {
+                rewritten.as_slice()
+            } else {
+                custom_create
+                    .as_ref()
+                    .map_or(input.body(), |(rewritten, _)| rewritten.as_slice())
+            };
             let selection = resources
                 .lobby
                 .lock()
@@ -510,6 +562,7 @@ impl State {
                         }
                     }
                     self.relay_wake = driver.authorities().first().map(|a| a.relay_wake.clone());
+                    self.exchange_ready_sent = false;
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
                         if opcode == 81
@@ -537,7 +590,9 @@ impl State {
                             }),
                         );
                         let ai_battle = session.ai_battle_player();
-                        if let Some(bm) = resources.bot_manager.as_ref()
+                        let is_exchange_channel = driver.selected_channel_idx() == 5;
+                        if !is_exchange_channel
+                            && let Some(bm) = resources.bot_manager.as_ref()
                             && (ai_battle || (opcode == 81 && bm.initial_bots() > 0))
                             && driver
                                 .authorities()
@@ -866,6 +921,46 @@ impl State {
             return Ok(true);
         }
         if resources.player_full_game_mode
+            && driver.selected_channel_idx() == 5
+            && opcode == 112
+            && self.in_waiting_room()
+        {
+            driver.inspect().await?;
+            let ssn_ok = kr_wire::kr00967::f6_events::encode_exchange_ssn_147(1)?;
+            driver.lobby_reply(lane, send, 147, &ssn_ok).await?;
+            return Ok(true);
+        }
+        if resources.player_full_game_mode
+            && driver.selected_channel_idx() == 5
+            && opcode == 111
+            && self.in_waiting_room()
+            && let Some(fg) = resources.full_game.as_ref()
+            && let Some(room_key) = primary.public_room_key()
+        {
+            driver.inspect().await?;
+            let owner = driver
+                .authorities()
+                .first()
+                .ok_or_else(|| io::Error::other("native exchange owner absent"))?
+                .clone();
+            owner
+                .authorize_activity()
+                .await
+                .map_err(Driver::authority_error)?;
+            let deliveries = fg
+                .exchange_handle_111(
+                    owner,
+                    u32::from(room_key.session),
+                    input.body().to_vec(),
+                    resources,
+                )
+                .await?;
+            for delivery in deliveries {
+                super::live_fullgame::primary_write(driver, lane, send, &delivery).await?;
+            }
+            return Ok(true);
+        }
+        if resources.player_full_game_mode
             && !primary.is_active_member()
             && matches!(opcode, 79 | 86 | 118 | 127 | 142 | 167 | 190 | 202 | 585)
         {
@@ -1019,6 +1114,26 @@ impl State {
         } else {
             session.packet(opcode, body)?
         };
+        if resources.player_full_game_mode
+            && driver.selected_channel_idx() == 5
+            && let Some(fg) = resources.full_game.as_ref()
+            && let Some(room_key) = session.public_room_key()
+        {
+            if opcode == 585 {
+                let p = owner.player();
+                let deliveries = fg.exchange_enter_room(
+                    p.player_id,
+                    p.display_name.clone(),
+                    u32::from(room_key.session),
+                    u8::MAX,
+                )?;
+                for delivery in deliveries {
+                    super::live_fullgame::primary_write(driver, lane, send, &delivery).await?;
+                }
+            } else if opcode == 86 {
+                fg.exchange_leave_room(owner.player().player_id, u32::from(room_key.session));
+            }
+        }
         if observation.hc_lucci_reward > 0 {
             super::credit_system_lucci_reward(
                 resources,
@@ -1397,6 +1512,48 @@ impl State {
                         }));
                     }
                 }
+                if driver.selected_channel_idx() == 5
+                    && matches!(
+                        (reply.opcode, label.as_str()),
+                        (86, "create86") | (87, "join87")
+                    )
+                {
+                    let sel_off = if reply.opcode == 86 && reply.payload.len() == 11 {
+                        Some(7)
+                    } else if reply.opcode == 87 && reply.payload.len() == 7 {
+                        Some(5)
+                    } else {
+                        None
+                    };
+                    if let Some(off) = sel_off
+                        && let Ok(sel) =
+                            kr_wire::read_uint(&reply.payload[off..off + 1], kr_wire::Width::U8)
+                    {
+                        // Verified in `kr-full.exe` (`sub_815740 -> sub_DAEB30` & `sub_8169C0 -> sub_DAEC80`):
+                        // - `byte[1] == 0` -> `SetStage(17)` (`CExchangeStage`, 2-seat direct trade!)
+                        // - `byte[1] == 1` -> `SetStage(16)` (`CChattingStage`, 12-seat chat lounge!)
+                        // `rewrite_exchange_create81` stores `sel = 1` for Exchange and `sel = 0` for Chat.
+                        let room_kind_wire =
+                            kr_wire::write_uint(if sel == 1 { 0 } else { 1 }, kr_wire::Width::U8)
+                                .map_err(|e| {
+                                    room_poll_failure(
+                                        io::Error::other(e),
+                                        "project",
+                                        Some(reply.opcode),
+                                    )
+                                })?[0];
+                        if reply.opcode == 86 {
+                            let mut ex86 = Vec::with_capacity(8);
+                            ex86.push(reply.payload[0]); // err = 0
+                            ex86.push(room_kind_wire); // 0 = CExchangeStage (17), 1 = CChattingStage (16)
+                            ex86.extend_from_slice(&reply.payload[1..3]); // u16 session
+                            ex86.extend_from_slice(&reply.payload[3..7]); // u32 room_id
+                            reply.payload = ex86;
+                        } else {
+                            reply.payload[1] = room_kind_wire;
+                        }
+                    }
+                }
                 driver
                     .lobby_reply(lane, send, reply.opcode, &reply.payload)
                     .await
@@ -1497,6 +1654,7 @@ impl State {
             }
             if batch.packets.iter().any(|(alias, _)| alias == "return241") {
                 self.sessions.clear();
+                self.exchange_ready_sent = false;
                 self.relay_wake = None;
                 self.next_pump = None;
                 self.pending.clear();

@@ -71,6 +71,8 @@ CSYSSTR_FIXES = {
         "CAPass_Shop_Price": "Giá",
         "CAPass_Shop_TitlePrice": "Cần:",
         "CAPass_Shop_TitleRemainCoin": "Còn:",
+        "MagicBookMarket_CheckboxPrice": "%d Xu",
+        "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
     },
     "en": {
         "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
@@ -88,6 +90,7 @@ CSYSSTR_FIXES = {
         "DTT_SeasonPointCategory_03": "Pets",
         "DTT_SeasonPointCategory_04": "Special",
         "stock:8000281": "BingBing Ticket",
+        "MagicBookMarket_CheckboxPrice": "%d Cash",
     },
 }
 
@@ -746,6 +749,52 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
 
     # F6-09 CAPass labeled tabs + pre-mounted Lua scripts (zero WDA first-click race!)
     by_pack.setdefault("FxContents", {}).update(build_capass_assets(kr_dir, lang))
+
+    # F6-10 MagicBookMarket & UserMarket native Vietnamese sprites restored from vn-116/fx.idx
+    vn116_dir = Path("/home/admin/boom/clients/vn-116")
+    if (vn116_dir / "fx.idx").is_file() and (vn116_dir / "fx.idd").is_file():
+        mbm_entries = [
+            "MagicBookMarket/Stage",
+            "UserMarket/Stage",
+            "MagicBookMarket/MagicBookMarket_MoneyCount",
+            "MagicBookMarket/MagicBookMarket_Chara00",
+            "MagicBookMarket/MagicBookMarket_BtRechaCash",
+            "MagicBookMarket/MagicBookMarket_TabSecretMarket",
+            "MagicBookMarket/MagicBookMarket_BtItemSlot",
+            "MagicBookMarket/MagicBookMarket_BtIMagicRegistration",
+            "MagicBookMarket/MagicBookMarket_DlgmethodBuy",
+            "MagicBookMarket/MagicBookMarket_DlgmethodRegistration",
+            "UserMarket/UM_MoneyCount",
+            "UserMarket/UM_MyItemPage",
+            "UserMarket/UM_IconHOT",
+            "UserMarket/UM_IconSale",
+            "UserMarket/UM_Chara01",
+            "UserMarket/UM_BtItemSlot01",
+            "UserMarket/UM_BtItemSlot02",
+            "UserMarket/UM_ScrNumBack",
+            "UserMarket/UM_BtBuy",
+            "UserMarket/UM_BtStop",
+            "UserMarket/UM_BtHigh",
+            "UserMarket/UM_BtLow",
+            "UserMarket/UM_BtBack",
+            "UserMarket/UM_TabMain",
+            "UserMarket/UM_TabMyItem",
+            "UserMarket/UM_BtItemRegistration",
+            "UserMarket/UM_BtLucci",
+            "UserMarket/UM_DlgLucci",
+            "UserMarket/UM_BtLucciMax",
+            "UserMarket/UM_DlgSaleRegistration",
+            "UserMarket/UM_DlgSelectPopUp",
+            "UserMarket/UM_DlgBuy",
+        ]
+        fx_pack = by_pack.setdefault("fx", {})
+        stage_pack = by_pack.setdefault("FxStage", {})
+        for entry in mbm_entries:
+            raw = fba.extract_pack_entry(vn116_dir / "fx.idx", vn116_dir / "fx.idd", entry)
+            if raw:
+                fx_pack[entry] = raw
+                if entry.endswith("/Stage"):
+                    stage_pack[entry] = raw
 
     for pack, replacements in by_pack.items():
         idx_p = game_dir / f"{pack}.idx"

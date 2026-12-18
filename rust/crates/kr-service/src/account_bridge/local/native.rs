@@ -193,10 +193,10 @@ impl Templates {
                 ChannelEntrySpec, DEFAULT_CHANNEL_GROUP_TYPE, LOBBY_TYPE_SQUARE_PLAZA,
                 LOBBY_TYPE_WITH_SQUARE_UI, encode_channel_list14,
             };
-            let (free_lbl, pond_lbl, hc_lbl, rank_lbl, noitem_lbl) = if vi_channels {
-                ("Tự do 1", "Hồ cá", "Soi 1", "Siêu cấp", "Không đồ")
+            let (free_lbl, pond_lbl, hc_lbl, rank_lbl, noitem_lbl, exchange_lbl) = if vi_channels {
+                ("Tự do 1", "Hồ cá", "Soi 1", "Siêu cấp", "Không đồ", "Giao dịch")
             } else {
-                ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item")
+                ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item", "Exchange")
             };
             encode_channel_list14(&[
                 ChannelEntrySpec {
@@ -243,6 +243,14 @@ impl Templates {
                     group_type: DEFAULT_CHANNEL_GROUP_TYPE,
                     lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
                 },
+                ChannelEntrySpec {
+                    name_949x: kr_wire::kr00967::text949x::encode(exchange_lbl)
+                        .unwrap_or_else(|_| b"Exchange".to_vec()),
+                    capacity: 200,
+                    channel_kind: kr_wire::kr00967::f2_special::CHANNEL_KIND_EXCHANGE,
+                    group_type: DEFAULT_CHANNEL_GROUP_TYPE,
+                    lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
+                },
             ])?
         } else {
             get("channel_list")?.payload.clone()
@@ -252,9 +260,11 @@ impl Templates {
             let mut ch = raw_channel;
             let u8_one = kr_wire::write_uint(1, kr_wire::Width::U8).map_err(io::Error::other)?[0];
             // `S->C 17` (`0x00840470` -> `0x00D82020`):
+            // - `ch[21]` (`[+0x15] == 1` -> `0x013A5BE0`) unlocks `GlobalUI/BtMagicBookMarket` (`F6-10`).
             // - `ch[24]` (`[+0x19] == 1` -> `0x012446D0(2)`) unlocks `CAO THỦ BOOM` (`CA Jjang`).
             // - `ch[28]` (`[+0x1d] == 1` -> `0x012416F0(1)`) shows `GIẢI ĐẤU` (`Tournament`) bar button.
             // - `ch[35]` (`[+0x21]` / `CGameApp + 0xbb0`) enables `BOOM PASS` (`F6-09`) toolbar button.
+            ch[21] = u8_one;
             ch[24] = u8_one;
             ch[28] = u8_one;
             ch[35] = u8_one;
@@ -483,7 +493,7 @@ impl Driver {
         let own = kr_wire::kr00967::local_own291_with_progression(&triples)?;
         let mut replies = Vec::new();
         if self.templates.auto_identity_string {
-            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)?;
+            let status16 = kr_wire::kr00967::f2_special::encode_channel_status16(6, 2)?;
             replies.push((14, lobby.channel_list.clone()));
             replies.push((16, status16.clone()));
             replies.push((241, lobby.ready));
@@ -580,10 +590,11 @@ impl Driver {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_RANKED_GROUP
                 | kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_NO_ITEM => 4,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_EXCHANGE => 5,
                 _ => 0,
             }
         } else {
-            sel.sub_idx.min(4)
+            sel.sub_idx.min(5)
         };
         self.session
             .prepare_hot_channel_rebind()
@@ -629,16 +640,17 @@ impl Driver {
         let target_idx = if sel.sub_idx == u32::MAX {
             // `ChannelMoveDlg` (`0x56B040` -> `0xD4DFF8`) sends `sub_idx = -1` and
             // `extra = channel_kind` (`0xC8` -> HiddenCatch `2`, `0x33`/`0x50` -> Ranked `3`,
-            // `0x6C` -> No-Item `4`, `0x00` -> Free `0`).
+            // `0x6C` -> No-Item `4`, `0x80` -> Exchange `5`, `0x00` -> Free `0`).
             match sel.extra as u8 {
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH => 2,
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_RANKED_GROUP
                 | kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG => 3,
                 kr_wire::kr00967::f2_special::CHANNEL_KIND_NO_ITEM => 4,
+                kr_wire::kr00967::f2_special::CHANNEL_KIND_EXCHANGE => 5,
                 _ => 0,
             }
         } else {
-            sel.sub_idx.min(4)
+            sel.sub_idx.min(5)
         };
         let redirect_payload = kr_wire::kr00967::f2_special::redirect7_with_sub_idx(
             &self.templates.redirect,
@@ -936,11 +948,36 @@ impl Driver {
                         .await
                         .map_err(|_| io::Error::other("native write deadline"))??;
                     lane.send_sequence = lane.send_sequence.wrapping_add(3);
+                    if let Ok(btn719) =
+                        kr_wire::kr00967::f6_events::encode_global_ui_buttons_719_with_names(
+                            &[
+                                (0, 0, true),
+                                (0, 1, true),
+                                (0, 2, true),
+                                (0, 3, true),
+                                (0, 4, true),
+                                (0, 5, true),
+                                (0, 6, true),
+                                (1, 8, true),
+                                (1, 9, true),
+                                (1, 10, true),
+                                (2, 11, true),
+                            ],
+                            &[b"GlobalUI/BtMagicMarket"],
+                        )
+                        && let Ok(frame719) = kr_wire::kr00967::encode(719, &btn719, lane.send_sequence)
+                    {
+                        tokio::time::timeout(Duration::from_secs(2), writer.write_all(&frame719))
+                            .await
+                            .map_err(|_| io::Error::other("native write deadline"))??;
+                        lane.send_sequence = lane.send_sequence.wrapping_add(3);
+                    }
                 }
                 if self.templates.auto_identity_string {
                     let kind = match self.selected_channel_idx {
                         2 => kr_wire::kr00967::f2_special::CHANNEL_KIND_HIDDEN_CATCH,
                         3 => kr_wire::kr00967::f2_special::CHANNEL_KIND_CA_JJANG,
+                        5 => kr_wire::kr00967::f2_special::CHANNEL_KIND_EXCHANGE,
                         _ => kr_wire::kr00967::f2_special::CHANNEL_KIND_FREE,
                     };
                     let channel_body = kr_wire::kr00967::f2_special::channel_enter17_for_spec(

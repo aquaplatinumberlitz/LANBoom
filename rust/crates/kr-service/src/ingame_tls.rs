@@ -965,6 +965,7 @@ async fn stream(
     let mut f4_lobby_585_count = 0u32;
     let mut f4_shop_573_count = 0u32;
     let mut f4_shop_20_count = 0u8;
+    let mut in_magic_book_market = false;
     let mut f4_mypage_69_count = 0u8;
     let mut f4_ui_request_count = 0u32;
     let mut f4_sys_item_51_sent = false;
@@ -1180,7 +1181,7 @@ async fn stream(
                             )
                             .await?;
                         if let Ok(status16) =
-                            kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
+                            kr_wire::kr00967::f2_special::encode_channel_status16(6, 2)
                         {
                             driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                         }
@@ -1420,6 +1421,9 @@ async fn stream(
                         &mut f4_sys_item_51_sent,
                     )
                     .await?;
+                }
+                if opcode == 606 {
+                    in_magic_book_market = true;
                 }
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
@@ -1698,6 +1702,7 @@ async fn stream(
                             "bytes": input.payload_len(),
                             "target_stage": target_stage,
                         }));
+                        in_magic_book_market = false;
                         if !room.in_room() {
                             f4_shop_exit_pending_return = true;
                         } else {
@@ -1760,6 +1765,13 @@ async fn stream(
                             "bytes": time_payload.len(),
                             "count": f4_shop_20_count,
                         }));
+                    }
+                    if in_magic_book_market {
+                        if resources.allow_f4_shop_521_746 {
+                            emit_cash_18(driver, &mut lane, &mut send, &resources, "mbm_enter_109")
+                                .await?;
+                        }
+                        continue;
                     }
                     let remain_lucci = current_account_lucci(driver, &resources).await;
                     let payload = if resources.allow_f4_shop_521_746 {
@@ -2297,6 +2309,23 @@ async fn stream(
                                     "count": count,
                                 })
                             }
+                            703 if resources.player_full_game_mode
+                                && driver.selected_channel_idx() == 5
+                                && room.in_waiting_room() =>
+                            {
+                                room.trigger_exchange_room_ready(
+                                    driver,
+                                    &mut lane,
+                                    &mut send,
+                                    &resources,
+                                )
+                                .await?;
+                                serde_json::json!({
+                                    "event": "native_tls_f6_exchange_room_ready_703",
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
                             _ => serde_json::json!({
                                 "event": "native_tls_f4_shop_followup_observed",
                                 "opcode": opcode,
@@ -2630,7 +2659,7 @@ async fn stream(
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
                     }
                     if let Ok(status16) =
-                        kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
+                        kr_wire::kr00967::f2_special::encode_channel_status16(6, 2)
                     {
                         driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                     }

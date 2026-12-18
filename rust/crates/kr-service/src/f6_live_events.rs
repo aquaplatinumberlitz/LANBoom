@@ -13,18 +13,12 @@ use crate::{
 use kr_wire::kr00967::{
     CASH_SYNC_S2C_OPCODE, cash18,
     f6_events::{
-        AttendanceRequest549,
-        MagicBookListingEntry, QuestClientRequest, QuestEntry48, QuestTableRow277,
-        TlShopCatalogEntry, TlShopFrame,
-        decode_quest_dlg_open_512,
-        encode_attendance_gauge_713,
-        encode_global_ui_buttons_719_with_names, encode_magic_book_listings_451,
-        encode_magic_book_open_450, encode_magic_book_rewards_454,
-        encode_quest_list_273,
-        encode_quest_reward_674, encode_quest_single_276, encode_quest_table_277,
-        encode_quest_update_274, encode_systemtime_16, encode_tlshop_board_612_tag8,
-        encode_tlshop_buy_612_tag1, encode_tlshop_catalog_612_tag6, encode_tlshop_open_612_tag0,
-        encode_tlshop_slots_612_tag7,
+        AttendanceRequest549, QuestClientRequest, QuestEntry48, QuestTableRow277,
+        TlShopCatalogEntry, TlShopFrame, decode_quest_dlg_open_512, encode_attendance_gauge_713,
+        encode_global_ui_buttons_719_with_names, encode_quest_list_273, encode_quest_reward_674,
+        encode_quest_single_276, encode_quest_table_277, encode_quest_update_274,
+        encode_systemtime_16, encode_tlshop_board_612_tag8, encode_tlshop_buy_612_tag1,
+        encode_tlshop_catalog_612_tag6, encode_tlshop_open_612_tag0, encode_tlshop_slots_612_tag7,
     },
     f6_triggers::SeasonalRequest,
     lucci135, wire_cash_u32, wire_lucci_u32,
@@ -105,6 +99,7 @@ pub struct F6LiveEventsEngine {
     daily_mission: crate::f6_daily_mission::F6DailyMissionEngine,
     dropthetem: crate::f6_dropthetem::F6DropTheTemEngine,
     capass: crate::f6_capass::F6CaPassEngine,
+    magicbook: crate::f6_magicbook::F6MagicBookEngine,
     english: bool,
 }
 
@@ -117,23 +112,22 @@ impl F6LiveEventsEngine {
             daily_mission: crate::f6_daily_mission::F6DailyMissionEngine::with_english(english),
             dropthetem: crate::f6_dropthetem::F6DropTheTemEngine::new(english),
             capass: crate::f6_capass::F6CaPassEngine::with_english(english),
+            magicbook: crate::f6_magicbook::F6MagicBookEngine::with_english(english),
             english,
         }
     }
 
     pub const fn recognizes(opcode: u32) -> bool {
         crate::f6_gachapon::F6GachaponEngine::recognizes(opcode)
+            || crate::f6_magicbook::F6MagicBookEngine::recognizes(opcode)
             || matches!(
                 opcode,
                 44..=50
                     | 216
                     | 512
                     | 549
-                    | 576
                     | 594
                     | 595
-                    | 607
-                    | 608
                     | 664
                     | 667
                     | 668
@@ -711,7 +705,7 @@ impl F6LiveEventsEngine {
         // - `(1, 9)` = `BOOM PASS` (F6-09 Battle Pass; opens on click only, zero popup spam!)
         // - `(2, 11)` = `BtMagicMarket` (F6-03 Chợ Ma Thuật)
         let preload_rows = Self::capass_wda_preload_rows();
-        Ok(vec![
+        let mut out = vec![
             C4Delivery::packet(
                 player_id,
                 719,
@@ -729,11 +723,13 @@ impl F6LiveEventsEngine {
                         (1, 10, true),
                         (2, 11, true),
                     ],
-                    &[],
+                    &[b"GlobalUI/BtMagicMarket"],
                 )?,
             ),
             C4Delivery::packet(player_id, 277, encode_quest_table_277(&preload_rows)?),
-        ])
+        ];
+        out.extend(self.magicbook.config_packets(player_id)?);
+        Ok(out)
     }
 
     fn grant_lucci_and_item(
@@ -798,6 +794,11 @@ impl F6LiveEventsEngine {
                 .gachapon
                 .dispatch(store, player_id, opcode, body, now_utc);
         }
+        if crate::f6_magicbook::F6MagicBookEngine::recognizes(opcode) {
+            return self
+                .magicbook
+                .dispatch(store, player_id, opcode, body, now_utc);
+        }
         if QuestClientRequest::recognizes(opcode) {
             return self.handle_quest(store, player_id, opcode, body, now_utc);
         }
@@ -839,7 +840,6 @@ impl F6LiveEventsEngine {
                 .dropthetem
                 .dispatch(store, player_id, body, now_utc),
             667 => self.handle_magic_market(store, player_id, body, now_utc),
-            576 | 607 | 608 => self.handle_magic_book(player_id, opcode, body),
             216 | 664 => {
                 let _ = SeasonalRequest::decode(opcode, body)?;
                 Ok(Vec::new())
@@ -1613,54 +1613,6 @@ impl F6LiveEventsEngine {
     ) -> io::Result<Vec<C4Delivery>> {
         self.magic_market.handle(store, player_id, body, now_utc)
     }
-
-    fn handle_magic_book(
-        &mut self,
-        player_id: i64,
-        opcode: u32,
-        body: &[u8],
-    ) -> io::Result<Vec<C4Delivery>> {
-        let _ = SeasonalRequest::decode(opcode, body)?;
-        let listings = vec![
-            MagicBookListingEntry {
-                book_id: 1,
-                sys_item_id: 151348,
-                price: 500,
-                seller_or_title: b"Sach phep co ban".to_vec(),
-                qty: 1,
-                grade: 1,
-                remain_sec: 3600,
-                flag: 0,
-            },
-            MagicBookListingEntry {
-                book_id: 2,
-                sys_item_id: 151350,
-                price: 1000,
-                seller_or_title: b"Sach phep cau ca".to_vec(),
-                qty: 20,
-                grade: 2,
-                remain_sec: 3600,
-                flag: 0,
-            },
-        ];
-        match opcode {
-            576 => Ok(vec![
-                C4Delivery::packet(player_id, 450, encode_magic_book_open_450()?),
-                C4Delivery::packet(player_id, 451, encode_magic_book_listings_451(&listings)?),
-            ]),
-            607 => Ok(vec![C4Delivery::packet(
-                player_id,
-                451,
-                encode_magic_book_listings_451(&listings)?,
-            )]),
-            608 => Ok(vec![C4Delivery::packet(
-                player_id,
-                454,
-                encode_magic_book_rewards_454(&[(151350, 5, b"MagicBook")])?,
-            )]),
-            _ => Ok(Vec::new()),
-        }
-    }
 }
 
 const WDA_MOUNT_KEY: u32 = 0x05B2_01FC;
@@ -2344,7 +2296,7 @@ mod tests {
         let enter = engine.lobby_enter_packets(player_id).expect("lobby enter");
         assert_eq!(
             enter.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![719, 277]
+            vec![719, 277, 411, 412, 413]
         );
 
         // 1. Quest: accept (`46`) on 102 -> `276, 274`; claim (`764`) on 101 grants +2500 Lucci & emits `276, 674, 135`.
@@ -2497,7 +2449,7 @@ mod tests {
             .expect("magic book");
         assert_eq!(
             mb_out.iter().map(|p| p.opcode).collect::<Vec<_>>(),
-            vec![450, 451]
+            vec![450]
         );
 
         // 6. `CRPGQuestDlg::OnCreate` (`C->S 512` `[i8(7), i8(0), i16(0), i8(1), i8(0)]`) & `CDailyMissionMgr` (`C->S 759`).

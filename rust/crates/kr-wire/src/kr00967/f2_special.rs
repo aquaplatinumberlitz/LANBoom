@@ -261,6 +261,9 @@ pub const CHANNEL_KIND_BEGINNER: u8 = 1;
 pub const CHANNEL_KIND_RANKED_GROUP: u8 = 0x33;
 pub const CHANNEL_KIND_CA_JJANG: u8 = 0x50;
 pub const CHANNEL_KIND_NO_ITEM: u8 = 0x6C;
+/// KR-00967 `CChannelSelectStage` (`0x0056BCB0` case 2) & `CLobbyStage` (`0x00DAE310` `== 128`)
+/// Exchange (`Phòng Giao Dịch` / `CExchangeLobbyStrategy` -> `CExchangeStage` Stage 16).
+pub const CHANNEL_KIND_EXCHANGE: u8 = 0x80;
 pub const CHANNEL_KIND_HIDDEN_CATCH: u8 = 0xC8;
 pub const CHANNEL_KIND_HERO_FORBIDDEN: u8 = 0x82;
 pub const DEFAULT_CHANNEL_GROUP_TYPE: u8 = 10;

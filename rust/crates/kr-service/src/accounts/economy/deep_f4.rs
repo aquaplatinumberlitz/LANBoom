@@ -3886,6 +3886,639 @@ impl Store {
             })
         })
     }
+
+    /// F6-10A MagicBookMarket: list player's MagicBook bag, seeding starter tradable books once
+    /// if the player has never owned or listed any MagicBook before.
+    pub fn f6_magicbook_list_bag_or_seed(
+        &self,
+        player_id: i64,
+        starter_books: &[(u32, u32, u32)],
+        now: i64,
+    ) -> Result<Vec<F6MagicBookRow>> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let bag_cnt: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM f6_player_magic_books WHERE player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            let listing_cnt: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM f6_magic_book_listings WHERE seller_player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            if bag_cnt == 0 && listing_cnt == 0 {
+                for &(mat1, mat2, res) in starter_books {
+                    tx.execute(
+                        "INSERT INTO f6_player_magic_books(
+                           player_id, mat1_item_id, mat2_item_id, result_item_id,
+                           tradable, qty_or_level, created_at_utc
+                         ) VALUES (?1, ?2, ?3, ?4, 1, 1, ?5)",
+                        params![
+                            player_id,
+                            i64::from(mat1),
+                            i64::from(mat2),
+                            i64::from(res),
+                            now
+                        ],
+                    )?;
+                }
+            }
+            let mut stmt = tx.prepare(
+                "SELECT uid, mat1_item_id, mat2_item_id, result_item_id, tradable, qty_or_level, created_at_utc
+                 FROM f6_player_magic_books
+                 WHERE player_id = ?1
+                 ORDER BY uid ASC",
+            )?;
+            let rows = stmt.query_map(params![player_id], |r| {
+                Ok(F6MagicBookRow {
+                    uid: u32::try_from(r.get::<_, i64>(0)?).unwrap_or(0),
+                    mat1_item_id: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(0),
+                    mat2_item_id: u32::try_from(r.get::<_, i64>(2)?).unwrap_or(0),
+                    result_item_id: u32::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
+                    tradable: r.get::<_, i64>(4)? != 0,
+                    qty_or_level: u32::try_from(r.get::<_, i64>(5)?).unwrap_or(1),
+                    created_at_utc: r.get(6)?,
+                })
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
+        })
+    }
+
+    pub fn f6_magicbook_player_cash(&self, player_id: i64, now: i64) -> Result<u64> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::read_cash(tx, player_id)
+        })
+    }
+
+    pub fn f6_magicbook_active_listings(
+        &self,
+        filter_item_ids: Option<&[u32]>,
+    ) -> Result<Vec<F6MagicBookListingRow>> {
+        let mut stmt = self.db.prepare(
+            "SELECT id, seller_player_id, seller_name, book_uid,
+                    mat1_item_id, mat2_item_id, result_item_id, qty_or_level, price_cash
+             FROM f6_magic_book_listings
+             WHERE status = 'active'
+             ORDER BY id DESC
+             LIMIT 100",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(F6MagicBookListingRow {
+                id: u32::try_from(r.get::<_, i64>(0)?).unwrap_or(0),
+                seller_player_id: r.get(1)?,
+                seller_name: r.get(2)?,
+                book_uid: u32::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
+                mat1_item_id: u32::try_from(r.get::<_, i64>(4)?).unwrap_or(0),
+                mat2_item_id: u32::try_from(r.get::<_, i64>(5)?).unwrap_or(0),
+                result_item_id: u32::try_from(r.get::<_, i64>(6)?).unwrap_or(0),
+                qty_or_level: u32::try_from(r.get::<_, i64>(7)?).unwrap_or(1),
+                price_cash: u32::try_from(r.get::<_, i64>(8)?).unwrap_or(0),
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let item = row?;
+            if let Some(allowed) = filter_item_ids
+                && !allowed.is_empty()
+                && !allowed.contains(&item.result_item_id)
+            {
+                continue;
+            }
+            out.push(item);
+        }
+        Ok(out)
+    }
+
+    /// Atomically remove a tradable MagicBook from seller's bag and list it on the market (`C->S 609`).
+    pub fn f6_magicbook_register_atomic(
+        &self,
+        seller_id: i64,
+        book_uid: u32,
+        price_cash: u32,
+        allowed_prices: &[u32],
+        now: i64,
+    ) -> Result<F6MagicBookListingRow> {
+        if !allowed_prices.contains(&price_cash) {
+            return Err(Error::InvalidInput);
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, seller_id, now)?;
+            let seller_name: String = tx.query_row(
+                "SELECT display_name FROM players WHERE id = ?1",
+                params![seller_id],
+                |r| r.get(0),
+            )?;
+            let book: Option<(i64, i64, i64, i64)> = tx
+                .query_row(
+                    "SELECT mat1_item_id, mat2_item_id, result_item_id, qty_or_level
+                     FROM f6_player_magic_books
+                     WHERE uid = ?1 AND player_id = ?2 AND tradable = 1",
+                    params![i64::from(book_uid), seller_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .optional()?;
+            let (mat1, mat2, res_id, qty_or_level) = book.ok_or(Error::InvalidInput)?;
+            let deleted = tx.execute(
+                "DELETE FROM f6_player_magic_books
+                 WHERE uid = ?1 AND player_id = ?2 AND tradable = 1",
+                params![i64::from(book_uid), seller_id],
+            )?;
+            if deleted != 1 {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO f6_magic_book_listings(
+                   seller_player_id, seller_name, book_uid, mat1_item_id, mat2_item_id,
+                   result_item_id, qty_or_level, price_cash, status, created_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'active', ?9)",
+                params![
+                    seller_id,
+                    &seller_name,
+                    i64::from(book_uid),
+                    mat1,
+                    mat2,
+                    res_id,
+                    qty_or_level,
+                    i64::from(price_cash),
+                    now,
+                ],
+            )?;
+            let listing_id = u32::try_from(tx.last_insert_rowid()).unwrap_or(0);
+            Ok(F6MagicBookListingRow {
+                id: listing_id,
+                seller_player_id: seller_id,
+                seller_name,
+                book_uid,
+                mat1_item_id: u32::try_from(mat1).unwrap_or(0),
+                mat2_item_id: u32::try_from(mat2).unwrap_or(0),
+                result_item_id: u32::try_from(res_id).unwrap_or(0),
+                qty_or_level: u32::try_from(qty_or_level).unwrap_or(1),
+                price_cash,
+            })
+        })
+    }
+
+    /// Atomically buy an active MagicBook listing (`C->S 610`).
+    /// Prevents double-buy, self-buy, duplicate bound ownership, and insufficient cash.
+    pub fn f6_magicbook_buy_atomic(
+        &mut self,
+        buyer_id: i64,
+        listing_id: u32,
+        expected_result_item_id: u32,
+        now: i64,
+    ) -> std::result::Result<F6MagicBookBuyReceipt, F6MagicBookBuyError> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| F6MagicBookBuyError::Storage)?;
+        let res = (|| -> std::result::Result<F6MagicBookBuyReceipt, F6MagicBookBuyError> {
+            Self::active_player(&tx, buyer_id, now).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let buyer_name: String = tx
+                .query_row(
+                    "SELECT display_name FROM players WHERE id = ?1",
+                    params![buyer_id],
+                    |r| r.get(0),
+                )
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            let row: Option<(i64, i64, i64, i64, i64, i64)> = tx
+                .query_row(
+                    "SELECT seller_player_id, mat1_item_id, mat2_item_id, result_item_id,
+                            qty_or_level, price_cash
+                     FROM f6_magic_book_listings
+                     WHERE id = ?1 AND status = 'active'",
+                    params![i64::from(listing_id)],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+                )
+                .optional()
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            let (seller_id, mat1, mat2, res_id, qty_or_level, price_cash_i64) =
+                row.ok_or(F6MagicBookBuyError::AlreadySold)?;
+            if expected_result_item_id != 0 && res_id != i64::from(expected_result_item_id) {
+                return Err(F6MagicBookBuyError::AlreadySold);
+            }
+            if seller_id == buyer_id {
+                return Err(F6MagicBookBuyError::SelfBuy);
+            }
+            let already_bound: i64 = tx
+                .query_row(
+                    "SELECT COUNT(*) FROM f6_player_magic_books
+                     WHERE player_id = ?1 AND mat1_item_id = ?2 AND mat2_item_id = ?3
+                       AND result_item_id = ?4 AND tradable = 0",
+                    params![buyer_id, mat1, mat2, res_id],
+                    |r| r.get(0),
+                )
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            if already_bound > 0 {
+                return Err(F6MagicBookBuyError::AlreadyHave);
+            }
+            let price_cash = u64::try_from(price_cash_i64).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let buyer_cash = Self::read_cash(&tx, buyer_id).map_err(|_| F6MagicBookBuyError::Storage)?;
+            if buyer_cash < price_cash {
+                return Err(F6MagicBookBuyError::InsufficientCash);
+            }
+            let seller_cash =
+                Self::read_cash(&tx, seller_id).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let seller_new_cash = seller_cash
+                .checked_add(price_cash)
+                .filter(|&v| v <= ECONOMY_AMOUNT_MAX)
+                .ok_or(F6MagicBookBuyError::Storage)?;
+            let buyer_new_cash = buyer_cash - price_cash;
+
+            let updated = tx
+                .execute(
+                    "UPDATE f6_magic_book_listings
+                     SET status = 'sold', buyer_player_id = ?2, sold_at_utc = ?3
+                     WHERE id = ?1 AND status = 'active'",
+                    params![i64::from(listing_id), buyer_id, now],
+                )
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            if updated != 1 {
+                return Err(F6MagicBookBuyError::AlreadySold);
+            }
+
+            Self::write_cash(&tx, buyer_id, buyer_new_cash, now)
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            Self::write_cash(&tx, seller_id, seller_new_cash, now)
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+
+            tx.execute(
+                "INSERT INTO f6_player_magic_books(
+                   player_id, mat1_item_id, mat2_item_id, result_item_id,
+                   tradable, qty_or_level, created_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
+                params![buyer_id, mat1, mat2, res_id, qty_or_level, now],
+            )
+            .map_err(|_| F6MagicBookBuyError::Storage)?;
+            let new_book_uid = u32::try_from(tx.last_insert_rowid()).unwrap_or(0);
+
+            tx.execute(
+                "INSERT INTO f6_magic_book_sales_inbox(
+                   seller_player_id, result_item_id, price_cash, buyer_name, delivered, created_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+                params![seller_id, res_id, price_cash_i64, &buyer_name, now],
+            )
+            .map_err(|_| F6MagicBookBuyError::Storage)?;
+
+            Ok(F6MagicBookBuyReceipt {
+                seller_player_id: seller_id,
+                buyer_name,
+                bought_book: F6MagicBookRow {
+                    uid: new_book_uid,
+                    mat1_item_id: u32::try_from(mat1).unwrap_or(0),
+                    mat2_item_id: u32::try_from(mat2).unwrap_or(0),
+                    result_item_id: u32::try_from(res_id).unwrap_or(0),
+                    tradable: false,
+                    qty_or_level: u32::try_from(qty_or_level).unwrap_or(1),
+                    created_at_utc: now,
+                },
+                price_cash: u32::try_from(price_cash).unwrap_or(0),
+                buyer_new_cash,
+                seller_new_cash,
+            })
+        })();
+        match res {
+            Ok(receipt) => {
+                tx.commit().map_err(|_| F6MagicBookBuyError::Storage)?;
+                Ok(receipt)
+            }
+            Err(err) => {
+                let _ = tx.rollback();
+                Err(err)
+            }
+        }
+    }
+
+    pub fn f6_magicbook_pop_sales_inbox(
+        &self,
+        seller_id: i64,
+        now: i64,
+    ) -> Result<Vec<F6MagicBookSaleInboxRow>> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, seller_id, now)?;
+            let mut stmt = tx.prepare(
+                "SELECT id, result_item_id, price_cash, buyer_name
+                 FROM f6_magic_book_sales_inbox
+                 WHERE seller_player_id = ?1 AND delivered = 0
+                 ORDER BY id ASC",
+            )?;
+            let rows = stmt.query_map(params![seller_id], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    F6MagicBookSaleInboxRow {
+                        result_item_id: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(0),
+                        price_cash: u32::try_from(r.get::<_, i64>(2)?).unwrap_or(0),
+                        buyer_name: r.get(3)?,
+                    },
+                ))
+            })?;
+            let mut ids = Vec::new();
+            let mut out = Vec::new();
+            for row in rows {
+                let (id, item) = row?;
+                ids.push(id);
+                out.push(item);
+            }
+            drop(stmt);
+            for id in ids {
+                tx.execute(
+                    "UPDATE f6_magic_book_sales_inbox SET delivered = 1 WHERE id = ?1",
+                    params![id],
+                )?;
+            }
+            Ok(out)
+        })
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): single-transaction atomic 2-player swap of Lucci & items.
+    /// Zero dupe possible: any validation error rolls back both sides completely.
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_exchange_trade_atomic(
+        &mut self,
+        room_id: u32,
+        player_a_id: i64,
+        a_lucci: u32,
+        a_items: &[F6ExchangeTradeItem],
+        player_b_id: i64,
+        b_lucci: u32,
+        b_items: &[F6ExchangeTradeItem],
+        now: i64,
+    ) -> std::result::Result<F6ExchangeTradeReceipt, F6ExchangeTradeError> {
+        if player_a_id == player_b_id {
+            return Err(F6ExchangeTradeError::SelfTrade);
+        }
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| F6ExchangeTradeError::Storage)?;
+        let res = (|| -> std::result::Result<F6ExchangeTradeReceipt, F6ExchangeTradeError> {
+            Self::active_player(&tx, player_a_id, now)
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            Self::active_player(&tx, player_b_id, now)
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            let prof_a = Self::read_profile(&tx, player_a_id)
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            let prof_b = Self::read_profile(&tx, player_b_id)
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+
+            let a_offer_lucci = i64::from(a_lucci);
+            let b_offer_lucci = i64::from(b_lucci);
+            if prof_a.lucci < a_offer_lucci || prof_b.lucci < b_offer_lucci {
+                return Err(F6ExchangeTradeError::IllegalLucci);
+            }
+            let a_new_lucci = prof_a
+                .lucci
+                .checked_sub(a_offer_lucci)
+                .and_then(|v| v.checked_add(b_offer_lucci))
+                .ok_or(F6ExchangeTradeError::IllegalLucci)?;
+            let b_new_lucci = prof_b
+                .lucci
+                .checked_sub(b_offer_lucci)
+                .and_then(|v| v.checked_add(a_offer_lucci))
+                .ok_or(F6ExchangeTradeError::IllegalLucci)?;
+
+            // Resolve & validate offered items for both sides BEFORE any mutation.
+            let plan_side = |owner_id: i64,
+                             recv_id: i64,
+                             items: &[F6ExchangeTradeItem]|
+             -> std::result::Result<Vec<(String, ItemGrant, u32)>, F6ExchangeTradeError> {
+                let mut avail: std::collections::BTreeMap<String, i64> =
+                    std::collections::BTreeMap::new();
+                let mut plan = Vec::with_capacity(items.len());
+                for item in items {
+                    if item.qty == 0 {
+                        return Err(F6ExchangeTradeError::MissingItem);
+                    }
+                    let need = i64::from(item.qty);
+                    let mut chosen_sku = None;
+                    for cand in &item.candidate_skus {
+                        let cur = if let Some(&v) = avail.get(cand) {
+                            v
+                        } else {
+                            let v = inventory::read_item(&tx, owner_id, cand, now)
+                                .map_err(|_| F6ExchangeTradeError::Storage)?
+                                .filter(|row| row.active)
+                                .map_or(0, |row| row.quantity);
+                            avail.insert(cand.clone(), v);
+                            v
+                        };
+                        if cur >= need {
+                            avail.insert(cand.clone(), cur - need);
+                            chosen_sku = Some(cand.clone());
+                            break;
+                        }
+                    }
+                    let sku_id = chosen_sku.ok_or(F6ExchangeTradeError::MissingItem)?;
+                    if matches!(item.grant, ItemGrant::Permanent) {
+                        let recv_has = inventory::read_item(&tx, recv_id, &sku_id, now)
+                            .map_err(|_| F6ExchangeTradeError::Storage)?
+                            .is_some_and(|row| row.active);
+                        if recv_has {
+                            return Err(F6ExchangeTradeError::AlreadyHave);
+                        }
+                    }
+                    plan.push((sku_id, item.grant, item.qty));
+                }
+                Ok(plan)
+            };
+
+            let plan_a_to_b = plan_side(player_a_id, player_b_id, a_items)?;
+            let plan_b_to_a = plan_side(player_b_id, player_a_id, b_items)?;
+
+            // Apply deductions from both senders first.
+            let deduct = |owner_id: i64,
+                          plan: &[(String, ItemGrant, u32)]|
+             -> std::result::Result<(), F6ExchangeTradeError> {
+                for (sku_id, _, qty) in plan {
+                    let cur_qty: i64 = tx
+                        .query_row(
+                            "SELECT quantity FROM player_inventory
+                             WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id],
+                            |r| r.get(0),
+                        )
+                        .map_err(|_| F6ExchangeTradeError::MissingItem)?;
+                    let new_qty = cur_qty - i64::from(*qty);
+                    if new_qty < 0 {
+                        return Err(F6ExchangeTradeError::MissingItem);
+                    }
+                    if new_qty > 0 {
+                        tx.execute(
+                            "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                             WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id, new_qty, now],
+                        )
+                        .map_err(|_| F6ExchangeTradeError::Storage)?;
+                    } else {
+                        tx.execute(
+                            "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id],
+                        )
+                        .map_err(|_| F6ExchangeTradeError::Storage)?;
+                        tx.execute(
+                            "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id],
+                        )
+                        .map_err(|_| F6ExchangeTradeError::Storage)?;
+                    }
+                }
+                Ok(())
+            };
+            deduct(player_a_id, &plan_a_to_b)?;
+            deduct(player_b_id, &plan_b_to_a)?;
+
+            // Apply grants to both recipients.
+            for (sku_id, grant, qty) in &plan_a_to_b {
+                inventory::grant_item(&tx, player_b_id, sku_id, *grant, *qty, now)
+                    .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+            for (sku_id, grant, qty) in &plan_b_to_a {
+                inventory::grant_item(&tx, player_a_id, sku_id, *grant, *qty, now)
+                    .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+
+            // Update Lucci on both profiles.
+            if a_new_lucci != prof_a.lucci {
+                tx.execute(
+                    "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                    params![player_a_id, a_new_lucci],
+                )
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+            if b_new_lucci != prof_b.lucci {
+                tx.execute(
+                    "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                    params![player_b_id, b_new_lucci],
+                )
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+
+            let a_json = serde_json::to_string(
+                &a_items
+                    .iter()
+                    .map(|i| (i.sys_item_id, i.qty))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap_or_else(|_| "[]".into());
+            let b_json = serde_json::to_string(
+                &b_items
+                    .iter()
+                    .map(|i| (i.sys_item_id, i.qty))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap_or_else(|_| "[]".into());
+            tx.execute(
+                "INSERT INTO f6_exchange_trades(
+                   room_id, player_a_id, player_b_id, a_lucci, b_lucci,
+                   a_items_json, b_items_json, completed_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    i64::from(room_id),
+                    player_a_id,
+                    player_b_id,
+                    a_offer_lucci,
+                    b_offer_lucci,
+                    &a_json,
+                    &b_json,
+                    now
+                ],
+            )
+            .map_err(|_| F6ExchangeTradeError::Storage)?;
+
+            Ok(F6ExchangeTradeReceipt {
+                a_new_lucci,
+                b_new_lucci,
+            })
+        })();
+        match res {
+            Ok(receipt) => {
+                tx.commit().map_err(|_| F6ExchangeTradeError::Storage)?;
+                Ok(receipt)
+            }
+            Err(err) => {
+                let _ = tx.rollback();
+                Err(err)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookRow {
+    pub uid: u32,
+    pub mat1_item_id: u32,
+    pub mat2_item_id: u32,
+    pub result_item_id: u32,
+    pub tradable: bool,
+    pub qty_or_level: u32,
+    pub created_at_utc: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookListingRow {
+    pub id: u32,
+    pub seller_player_id: i64,
+    pub seller_name: String,
+    pub book_uid: u32,
+    pub mat1_item_id: u32,
+    pub mat2_item_id: u32,
+    pub result_item_id: u32,
+    pub qty_or_level: u32,
+    pub price_cash: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookBuyReceipt {
+    pub seller_player_id: i64,
+    pub buyer_name: String,
+    pub bought_book: F6MagicBookRow,
+    pub price_cash: u32,
+    pub buyer_new_cash: u64,
+    pub seller_new_cash: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookSaleInboxRow {
+    pub result_item_id: u32,
+    pub price_cash: u32,
+    pub buyer_name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F6MagicBookBuyError {
+    AlreadyHave,
+    AlreadySold,
+    SelfBuy,
+    InsufficientCash,
+    Storage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6ExchangeTradeItem {
+    pub sys_item_id: u32,
+    pub candidate_skus: Vec<String>,
+    pub grant: ItemGrant,
+    pub qty: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6ExchangeTradeReceipt {
+    pub a_new_lucci: i64,
+    pub b_new_lucci: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F6ExchangeTradeError {
+    SelfTrade,
+    IllegalLucci,
+    MissingItem,
+    AlreadyHave,
+    Storage,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
