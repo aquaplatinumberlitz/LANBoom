@@ -1,5 +1,30 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
+
+`qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
+Wine (fixture standard 20 trang) trên server archive
+`qa1218-shop-l10n-v13-r4/BoomServer-current.tar.gz` SHA-256
+`a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f` và client
+SHA-256 `533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`.
+Ba giao dịch native `C→S 506` khớp alias KR và giá: `1600017` (+1 trang,
+900 Xu), `1601690` (+5, 4.050 Xu), `1601684` (+10, 8.100 Xu); invariant runtime
+20 → 21 → 26 → 36 trang, mỗi lần trừ Xu/grant đúng một lần. Khi thử mua +5
+ở 36 trang, client tự chặn trước `C→S 506` bằng thông báo giới hạn; snapshot
+wallet/inventory không đổi. Ca **BAG-EXPAND PASS**; evidence ở
+`local/runs/qa1221-bag-expand-runtime-r7/BAG-EXPAND/1/` và report tự động.
+Unit regression `native_bag_capacity_rolls_back_whole_cart_and_ignores_replay`
+đạt 1/1. Các FAIL/BLOCKED lịch sử không bị thay thế; phần mở rộng túi đã rời
+trạng thái manual blocker.
+
+Lượt tiếp `qa1222-pve-boss-probe-r1` chạy lại ưu tiên Boss trên cùng candidate
+100 ms với hai client, vào `MonWarsBBR`, Ready và giữ probe idle bounded 8 giây.
+Không có placement, death hoặc action stream có thể quy cho
+Boss; ca vẫn **PVE-BOSS BLOCKED** (không suy ra Boss hỏng và không chấm PASS từ
+việc server còn sống). Evidence giữ tại
+`local/runs/qa1222-pve-boss-probe-r1/PVE-BOSS/1/`; bước kế tiếp cần recipe hành
+động Boss được chứng minh hoặc golden packet/AI độc lập.
+
 ### Plaza peer projection and relogin · candidate 100 ms · 19/12/2026
 
 Lượt `qa1219-plaza-peer-relogin-r1` dùng cùng candidate VI (client
@@ -331,10 +356,11 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 
 ## Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (93 ca,
-không cộng trùng giữa các lượt): **85 PASS, 0 FAIL, 8 BLOCKED, 0 NOT TESTED,
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và ca
+runtime mới `qa1221-bag-expand-runtime-r7` (93 ca, không cộng trùng giữa các
+lượt): **86 PASS, 0 FAIL, 7 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **60/62 PASS, 0 FAIL, 2 BLOCKED**;
-P1 **23/29 PASS, 6 BLOCKED**;
+P1 **24/29 PASS, 5 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
 Blocker đồng bộ
@@ -342,7 +368,7 @@ Blocker đồng bộ
 100 ms đã PASS.
 BLOCKED hiện tại còn gồm
 `PVE-BOSS`, `READY-EARLY`,
-`MAP-LOCALE`, `BAG-EXPAND`, `GEAR-CYCLE` và các ca Shop/gear
+`MAP-LOCALE`, `GEAR-CYCLE` và các ca Shop/gear
 `GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
 `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
 nguồn 200 ms vẫn được giữ như blocker riêng. Các số này chỉ áp dụng cho
@@ -949,8 +975,9 @@ PASS`, thông báo từ chối và DB không đổi khi thiếu tiền/túi đ�
 Xu và chưa sở hữu SKU mua) và chạy lại `qa1218-shop-purchase-current-r2`:
 `RC3-18 PASS` và `BOOM-EQUIP PASS`, UI/action window, debit/grant đúng một lần
 và DB khớp. `qa1218-rental-current-r1` cũng đạt `RC3-7 PASS` với món thuê
-53 giờ và món vĩnh viễn. `BAG-EXPAND` vẫn là ca manual chưa tự động hóa; chưa
-được coi là PASS từ các ca giao dịch khác.
+53 giờ và món vĩnh viễn. Lượt cũ `BAG-EXPAND` manual được thay bằng ca runtime
+`qa1221-bag-expand-runtime-r7` (xem mục đầu báo cáo); không suy PASS từ các ca
+giao dịch khác.
 
 Với fixture Unlock All đúng chế độ, `qa1218-unlock-profile-current-r1` đạt
 `PROFILE-218 PASS` và `PROFILE-DECOR-SWITCH PASS`; `qa1218-empty-bag-current-r1`

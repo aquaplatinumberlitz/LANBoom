@@ -149,7 +149,7 @@ TRAY-SERVER|P1|A|login logout|Hide and activate launcher and server, single clea
 WINDOW-SCALE|P1|A|login logout|Intro fills resized viewport and fullscreen, no black or yellow quadrant
 MODAL-HOVER|P1|A||Register, settings and help: stable VI modal header and backdrop while hovering Close|modal-hover
 REGISTER|P2|A|login logout|Registration path follows configured policy
-BAG-EXPAND|P1|B|profile bag close_bag|Expand by 1/5/10 pages, cap 40, no item consumed at cap
+BAG-EXPAND|P1|B|profile bag close_bag|Expand by 1/5/10 pages, cap 40, no item consumed at cap|bag-expand
 BAG-EMPTY|P1|B|profile bag close_bag|New Unlock All user has no injected inventory, max level retained|empty-bag
 PROFILE-REMOVE|P1|B|profile bag unequip info close_profile profile bag equip close_bag|Remove 217 or 218 or both before changing character, reopen, check DB and restore|profile-remove
 PROFILE-SWITCH|P1|B|profile bag equip close_bag profile bag unequip close_bag profile bag close_bag|Choose character 8 then equip 218 before closing; preserve 217, restore and reopen|profile-switch

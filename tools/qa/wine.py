@@ -45,6 +45,21 @@ from .model import (
 from .report import save
 
 
+# Shop stock aliases used by the KR 00967 client for the three page-expansion
+# SysItems.  The displayed item IDs (10016/152703/152689) are not the stock
+# keys carried by C->S 506.
+BAG_EXPANSION_STOCK = {
+    1600017: (10016, 1, 900),
+    1601690: (152703, 5, 4050),
+    1601684: (152689, 10, 8100),
+}
+BAG_PAGE_KEYS = {
+    **{key: 1 for key in (1211, 1501511, 1501783, 1600017, 1600519, 1601416, 1601820, 1601823)},
+    **{key: 5 for key in (1601690, 1601821, 1601824, 1601844, 1601846, 1700026)},
+    **{key: 10 for key in (1601684, 1601822, 1601825, 1601845, 1601847)},
+}
+
+
 def bridge(dest, up, stop):
     origin = None
     while not stop.is_set():
@@ -2342,6 +2357,103 @@ class Batch:
         who.bag_item("purchased")
         who.close_bag()
 
+    def bag_expand(self, who, before):
+        """Buy the three KR page-expansion aliases and verify the cap denial.
+
+        This deliberately uses the native Shop flow in one client session.  A
+        page item is a stackable inventory row, so the invariant is derived
+        from the reviewed stock aliases rather than from the rendered label.
+        """
+        player = self.cfg["players"][0]
+
+        def pages(snapshot):
+            rows = {int(sku.removeprefix("kr-item-")): qty
+                    for pid, sku, qty, _ in snapshot["inventory"] if pid == player}
+            return min(40, 20 + sum(BAG_PAGE_KEYS.get(key, 0) * qty for key, qty in rows.items()))
+
+        if pages(before) != 20:
+            raise FileNotFoundError("requires a standard 20-page fixture without expansion stock")
+        who.profile()
+        who.bag()
+        who.click(704, 514)  # MyPage + button
+        time.sleep(0.45)
+        self.mark(who.name, "bag-expand-dialog")
+        who.snap("bag-expand-dialog")
+        start = self.mark(who.name, "bag-expand-shop")
+        who.click(345, 396)  # confirm opening Shop
+        self.event(start, "native_tls_f4_shop_745_observed")
+        who.state = "shop"
+        time.sleep(0.35)
+        who.snap("bag-expand-shop")
+
+        # The current KR tab orders these cards as +1, +5, +10 at the
+        # following stable purchase-button coordinates.
+        cards = (("plus1", (453, 318), 1600017),
+                 ("plus5", (224, 318), 1601690),
+                 ("plus10", (453, 225), 1601684))
+        receipts = []
+        for label, xy, expected_key in cards:
+            previous = self.snapshot()
+            previous_pages = pages(previous)
+            start = self.mark(who.name, "bag-expand-" + label)
+            who.click(*xy)
+            time.sleep(0.3)
+            who.snap(label + "-offer")
+            who.click(270, 461)  # MUA
+            time.sleep(0.25)
+            who.click(342, 395)  # confirmation
+            receipt = self.event(start, "native_tls_f4_shop_506_replied")
+            if receipt["item_key"] != expected_key or receipt["currency"] != 0:
+                raise AssertionError(f"wrong {label} expansion receipt: {receipt}")
+            expected = BAG_EXPANSION_STOCK[expected_key]
+            if receipt["cash_spent"] != expected[2]:
+                raise AssertionError(f"wrong {label} price: {receipt}")
+            who.snap(label + "-success")
+            who.click(400, 396)
+            time.sleep(0.3)
+            current = self.snapshot()
+            expected_pages = previous_pages + expected[1]
+            if pages(current) != expected_pages:
+                raise AssertionError(f"{label} changed pages to {pages(current)}, expected {expected_pages}")
+            if current["cash"] == previous["cash"]:
+                raise AssertionError(f"{label} did not debit Xu")
+            if not any(row[0] == player and row[1] == f"kr-item-{expected_key}"
+                       for row in current["inventory"]):
+                raise AssertionError(f"{label} did not grant stock alias")
+            receipts.append({"label": label, "receipt": receipt,
+                             "pages_before": previous_pages, "pages_after": pages(current)})
+
+        # 36 pages + 5 would exceed the LANBoom cap.  The server must reject
+        # the order atomically; no Xu or inventory mutation is allowed.
+        previous = self.snapshot()
+        start = self.mark(who.name, "bag-expand-cap")
+        who.click(224, 318)
+        time.sleep(0.6)
+        # The KR client rejects this before C->S 506 and shows the native
+        # quantity-limit notice.  Keep that distinction explicit: absence of
+        # a server event is not itself a PASS unless the notice and invariant
+        # are both captured.
+        who.snap("bag-expand-cap-rejected")
+        rejected = {"client_side": True, "server_506": False}
+        frame = who.frame()
+        r, g, b = frame.getpixel((400, 120))
+        if not (r < 60 and g > 170 and b > 210):
+            raise AssertionError("cap denial did not show the native quantity-limit dialog")
+        if any(e.get("event") == "native_tls_f4_shop_506_replied"
+               for e in self.events()[start:]):
+            raise AssertionError("cap denial sent a purchase unexpectedly")
+        if self.snapshot() != previous:
+            raise AssertionError("bag cap rejection mutated wallet or inventory")
+        who.click(400, 396)  # close the client-side quantity-limit notice
+        time.sleep(0.25)
+        who.click(525, 461)  # cancel the still-open offer
+        time.sleep(0.25)
+        who.leave_shop()
+        save(self.dest / "bag-expand.json", {
+            "before_pages": 20, "after_pages": pages(self.snapshot()),
+            "receipts": receipts, "cap_rejection": rejected,
+        })
+
     def dialogs(self, who):
         # Shop initializes the resale lookup. Before that, Delete is row 2!
         who.shop()
@@ -2843,6 +2955,8 @@ class Batch:
                 self.denied_purchase(a, before)
             elif case.recipe == "purchase":
                 self.purchase(a)
+            elif case.recipe == "bag-expand":
+                self.bag_expand(a, before)
             elif case.recipe == "dialogs":
                 verdict = self.dialogs(a)
             elif case.recipe == "shop-visual":
@@ -2892,7 +3006,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
