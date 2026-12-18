@@ -321,8 +321,11 @@ impl TournamentManager {
         }
 
         let mut packets = self.encode_bracket_packets(store, actor.player_id, &bracket, now_utc)?;
-        if req.tournament_id != TournamentElimReq695::GLOBAL_OPEN_ID
-            && let Some((session, room_id)) = hosted_room
+        // Opening the active bracket (`0xFFFF`) is also a live tournament
+        // entry.  Once the bracket is seeded, the client must receive the
+        // room target for its current bot opponent; waiting for a second
+        // explicit `695` request leaves it stuck on the bracket screen.
+        if let Some((session, room_id)) = hosted_room
             && session > 0
             && room_id > 0
             && let Ok(target519) = kr_wire::kr00967::quick_join_target519(session, room_id)

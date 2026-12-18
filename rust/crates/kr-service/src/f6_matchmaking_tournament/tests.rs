@@ -598,6 +598,7 @@ fn elimination_tournament_695_advances_qf_sf_final_champion_and_respects_human_o
     // 2. Enable `BotMode == Full`: new player `Hero` opens `695` -> 8-slot bracket seeded (1 human + 7 bots),
     // Quarterfinal (`round_stage = 0`, `Normal`), Semifinal (`1`, `Hard`), Final (`2`, `Pro`), Champion (`3`)!
     filler.set_server_full_bot_mode(true);
+    filler.set_hosted_room_override(Some((7, 7007)));
     let hero = actor(20, "Hero", 40);
     let pkts_qf = engine
         .dispatch_packet_at(
@@ -618,6 +619,11 @@ fn elimination_tournament_695_advances_qf_sf_final_champion_and_respects_human_o
     assert_eq!(t527_qf.entries.len(), 8);
     assert_eq!(t527_qf.round_stage, 0);
     assert_eq!(t527_qf.tournament_state, 1);
+    assert!(pkts_qf.iter().any(|d| {
+        d.recipient == hero.player_id
+            && d.opcode == 519
+            && d.body == kr_wire::kr00967::quick_join_target519(7, 7007).unwrap()
+    }));
     let tid = t527_qf.tournament_id;
 
     // Quarterfinal win -> Semifinal (`round_stage = 1`, `BotDifficulty::Hard`)
