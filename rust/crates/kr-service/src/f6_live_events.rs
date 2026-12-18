@@ -349,6 +349,38 @@ impl F6LiveEventsEngine {
                     sale_price: 1500,
                     is_hot: 1,
                 },
+                TlShopCatalogEntry {
+                    tl_item_key: 13,
+                    flag: 1,
+                    sys_item_id: crate::f6_gachapon::MMARBLE_HAMMER_SYS_ID,
+                    title: b"Magic Marble Hammer".to_vec(),
+                    qty: 5,
+                    duration_days: 0,
+                    grade: 2,
+                    badge_text: b"FREE".to_vec(),
+                    desc_text: b"Magic Marble Lucci hammer".to_vec(),
+                    category: 1,
+                    currency: 0,
+                    orig_price: 2500,
+                    sale_price: 1000,
+                    is_hot: 1,
+                },
+                TlShopCatalogEntry {
+                    tl_item_key: 14,
+                    flag: 1,
+                    sys_item_id: crate::f6_gachapon::MARBLE_KEY_STD_SYS_ID,
+                    title: b"Marble Jar Key".to_vec(),
+                    qty: 5,
+                    duration_days: 0,
+                    grade: 2,
+                    badge_text: b"FREE".to_vec(),
+                    desc_text: b"Marble Coin Jar Lucci key".to_vec(),
+                    category: 1,
+                    currency: 0,
+                    orig_price: 2500,
+                    sale_price: 1000,
+                    is_hot: 1,
+                },
             ];
         }
         vec![
@@ -544,6 +576,38 @@ impl F6LiveEventsEngine {
                 sale_price: 1500,
                 is_hot: 1,
             },
+            TlShopCatalogEntry {
+                tl_item_key: 13,
+                flag: 1,
+                sys_item_id: crate::f6_gachapon::MMARBLE_HAMMER_SYS_ID,
+                title: Self::encode_tlshop_949x("Đập ma thuật"),
+                qty: 5,
+                duration_days: 0,
+                grade: 2,
+                badge_text: Self::encode_tlshop_949x("Mua thành công Đập ma thuật (x5)!"),
+                desc_text: Self::encode_tlshop_949x("Búa đập Ngọc Phép bằng Vàng"),
+                category: 1,
+                currency: 0,
+                orig_price: 2500,
+                sale_price: 1000,
+                is_hot: 1,
+            },
+            TlShopCatalogEntry {
+                tl_item_key: 14,
+                flag: 1,
+                sys_item_id: crate::f6_gachapon::MARBLE_KEY_STD_SYS_ID,
+                title: Self::encode_tlshop_949x("Chìa khóa báu thú"),
+                qty: 5,
+                duration_days: 0,
+                grade: 2,
+                badge_text: Self::encode_tlshop_949x("Mua thành công Chìa khóa báu thú (x5)!"),
+                desc_text: Self::encode_tlshop_949x("Chìa mở Hũ Ngọc bằng Vàng"),
+                category: 1,
+                currency: 0,
+                orig_price: 2500,
+                sale_price: 1000,
+                is_hot: 1,
+            },
         ]
     }
 
@@ -592,6 +656,8 @@ impl F6LiveEventsEngine {
         //   Lobby toolbar while working live events (`BtTLShop`, `BtMagicMarket`) remain active.
         // Enable verified F6 toolbar entries:
         // - `(0, 0)` = `BtBasket` (F6-02 Đập trứng may mắn)
+        // - `(0, 1)` = `BtMMarble` (F6-07 Ngọc Phép)
+        // - `(0, 2)` = `BtMarbleCoin` (F6-07 Hũ Ngọc)
         // - `(0, 3)` = `BtBigLuckBox` (F6-06 Rương siêu may mắn)
         // - `(0, 4)` = `BtTLShop` (F6-03 Cửa hàng Thời gian)
         // - `(0, 5)` = `BtBingBing` (F6-01 Quay BingBing)
@@ -605,6 +671,8 @@ impl F6LiveEventsEngine {
             encode_global_ui_buttons_719_with_names(
                 &[
                     (0, 0, true),
+                    (0, 1, true),
+                    (0, 2, true),
                     (0, 3, true),
                     (0, 4, true),
                     (0, 5, true),

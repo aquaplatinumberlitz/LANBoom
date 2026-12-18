@@ -251,10 +251,12 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
     raw_dtt_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_ImgMainBg")
     raw_dtt_ss_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/DTT_ImgMainBg")
     raw_blb_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/S_DlgBigLuckBoxBg")
-    assert raw_dtt_bg and raw_dtt_ss_bg and raw_blb_bg
+    raw_mc_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/MarbleCoin_Dlg_Back")
+    assert raw_dtt_bg and raw_dtt_ss_bg and raw_blb_bg and raw_mc_bg
     dtt_bg_base = decode_first_frame(raw_dtt_bg)
     dtt_ss_bg_base = decode_first_frame(raw_dtt_ss_bg)
     blb_bg_base = decode_first_frame(raw_blb_bg)
+    mc_bg_base = decode_first_frame(raw_mc_bg)
 
     def patch_dtt_bg_footer(base_im: Image.Image, line1: str, line2: str) -> Image.Image:
         im = base_im.copy()
@@ -334,6 +336,58 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         out_im.putalpha(orig_a)
         return out_im
 
+    def patch_marblecoin_bg(base_im: Image.Image, title: str, sub: str, foot: str) -> Image.Image:
+        # `Shop/MarbleCoin_Dlg_Back` (`571x578`, inverted alpha `0` = opaque).
+        orig_a = base_im.getchannel("A")
+        rgb = base_im.convert("RGB")
+        px = rgb.load()
+        cx = 285
+        # 1) Title (`뽀끼뽀끼`): erase x=192..388, y=139..181 with exact bright-hood red sampled at y=183 (`x` matched)
+        for y in range(139, 182):
+            for x in range(192, 389):
+                px[x, y] = px[x, 183]
+        # 2) Subheader (`따끈따끈신상!!`): erase x=241..337, y=187..204 (keeps original golden stars!)
+        for y in range(187, 205):
+            c = px[238, y]
+            for x in range(241, 338):
+                px[x, y] = c
+        # 3) Footer bar: erase x=104..468, y=557..572 with exact row red from x=102
+        for y in range(557, 573):
+            c = px[102, y]
+            for x in range(104, 469):
+                px[x, y] = c
+
+        draw = ImageDraw.Draw(rgb)
+        # Render chunky golden Title (`MỞ GẤU` / `GOM-GOM`) matching KO `뽀끼뽀끼` style
+        tfont = load_font(34, bold=False)
+        tbb = draw.textbbox((0, 0), title, font=tfont)
+        tw, th = tbb[2] - tbb[0], tbb[3] - tbb[1]
+        tx = cx - tw // 2 - tbb[0]
+        ty = 160 - th // 2 - tbb[1]
+        draw.text((tx + 2, ty + 3), title, font=tfont, fill=(105, 18, 0), stroke_width=4, stroke_fill=(105, 18, 0))
+        draw.text((tx, ty), title, font=tfont, fill=(255, 232, 68), stroke_width=3, stroke_fill=(136, 30, 0))
+
+        # Render Subheader (`QUÀ HOT!!` / `HOT PRIZES!`) cleanly centered between original golden stars
+        sfont = load_font(12, bold=False)
+        sbb = draw.textbbox((0, 0), sub, font=sfont)
+        sw, sh = sbb[2] - sbb[0], sbb[3] - sbb[1]
+        sx = cx - sw // 2 - sbb[0]
+        sy = 195 - sh // 2 - sbb[1]
+        draw.text((sx + 1, sy + 1), sub, font=sfont, fill=(110, 14, 0), stroke_width=2, stroke_fill=(110, 14, 0))
+        draw.text((sx, sy), sub, font=sfont, fill=(255, 240, 120), stroke_width=1, stroke_fill=(132, 22, 0))
+
+        # Render single-line Footer centered inside y=557..572
+        ffont = load_font(10, bold=True)
+        fbb = draw.textbbox((0, 0), foot, font=ffont)
+        fw, fh = fbb[2] - fbb[0], fbb[3] - fbb[1]
+        fx = cx - fw // 2 - fbb[0]
+        fy = 564 - fh // 2 - fbb[1]
+        draw.text((fx, fy), foot, font=ffont, fill=(255, 206, 150))
+
+        out_im = rgb.convert("RGBA")
+        out_im.putalpha(orig_a)
+        return out_im
+
     out: dict[str, dict[str, tuple[bytes, Image.Image]]] = {}
     specs = {
         "vi": {
@@ -348,6 +402,11 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
                 "Mở Hộp quà miễn phí nhận thưởng trực tiếp trên LANBoom!",
                 "Đổi Hộp quà bằng Vàng tại Cửa Hàng Thời Gian.",
             ),
+            "mc_bg": (
+                "MỞ GẤU",
+                "QUÀ CỰC HOT!",
+                "Mở Gấu miễn phí — đổi Chìa bằng Vàng tại Cửa Hàng Thời Gian.",
+            ),
         },
         "en": {
             "undo": ("RESTORE", 10, True),
@@ -361,6 +420,11 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
                 "Open free Gift Boxes to win LANBoom rewards!",
                 "Get Gift Boxes with free Lucci in Time Shop.",
             ),
+            "mc_bg": (
+                "GOM-GOM",
+                "HOT PRIZES!",
+                "Crack free Jars — get Keys with Lucci in Time Shop.",
+            ),
         },
     }
     for lang, sp in specs.items():
@@ -371,6 +435,7 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         dtt_bg_im = patch_dtt_bg_footer(dtt_bg_base, *sp["dtt_footer"])
         dtt_ss_bg_im = patch_dtt_bg_footer(dtt_ss_bg_base, *sp["dtt_footer"])
         blb_bg_im = patch_bigluckbox_bg(blb_bg_base, *sp["blb_bg"])
+        mc_bg_im = patch_marblecoin_bg(mc_bg_base, *sp["mc_bg"])
         out[lang] = {
             "FxContents:MagicMarket/S_BtUndo": (raw_btn4, undo_im),
             "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
@@ -383,6 +448,7 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "fx:DTT/DTT_ImgMainBg": (raw_dtt_bg, dtt_bg_im),
             "fx:DTT_seasonShop/DTT_ImgMainBg": (raw_dtt_ss_bg, dtt_ss_bg_im),
             "FxStage:Shop/S_DlgBigLuckBoxBg": (raw_blb_bg, blb_bg_im),
+            "FxStage:Shop/MarbleCoin_Dlg_Back": (raw_mc_bg, mc_bg_im),
         }
     return out
 

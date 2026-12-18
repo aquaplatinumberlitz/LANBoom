@@ -2422,6 +2422,274 @@ pub fn encode_selection_box_result_745_err(err_code: u8) -> io::Result<Vec<u8>> 
     Ok(out.0)
 }
 
+/// `C->S 586 (0x24a)` (`0xbec5c0`): open `CBbokkiDlg` (`MarbleCoin` / Hũ Ngọc) (`u8 player_idx`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarbleCoinOpenRequest586 {
+    pub player_idx: u8,
+}
+
+impl MarbleCoinOpenRequest586 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        r.finish()?;
+        Ok(Self { player_idx })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// `S->C 328 (0x148)` (`sub_D85AF0 -> sub_12A9B00`): open `CBbokkiDlg` (`u8 player_idx, u32 preferred_coin_id, u8 bonus_flag`).
+pub fn encode_marble_coin_open_328(
+    player_idx: u8,
+    preferred_coin_sys_id: u32,
+    bonus_flag: u8,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(player_idx.min(1))?;
+    out.u32(preferred_coin_sys_id)?;
+    out.u8(bonus_flag)?;
+    Ok(out.0)
+}
+
+/// `C->S 587 (0x24b)` (`0xc06ed0`): request MarbleCoin key list & counts (`u8 player_idx`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarbleCoinListRequest587 {
+    pub player_idx: u8,
+}
+
+impl MarbleCoinListRequest587 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        r.finish()?;
+        Ok(Self { player_idx })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// `S->C 329 (0x149)` (`sub_C07FF0`): deliver MarbleCoin `(coin_sys_item_id, owned_qty)` pairs.
+pub fn encode_marble_coin_list_329(
+    reset_idx: bool,
+    entries: &[(u32, u32)],
+) -> io::Result<Vec<u8>> {
+    let count = u32::try_from(entries.len()).map_err(|_| bad_seasonal_body())?;
+    let mut out = Writer::default();
+    out.u8(u8::from(reset_idx))?;
+    out.u32(count)?;
+    for &(coin_sys_id, owned_qty) in entries {
+        out.u32(coin_sys_id)?;
+        out.u32(owned_qty)?;
+    }
+    Ok(out.0)
+}
+
+/// `C->S 588 (0x24c)` (`0xc04120`): crack a MarbleCoin jar (`CBbokkiDlg`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarbleCoinCrackRequest588 {
+    pub player_idx: u8,
+    pub jar_slot_idx: u8,
+    pub use_count: u8,
+    pub is_bonus: u8,
+    pub is_blood: u8,
+    pub coin_sys_item_id: u32,
+}
+
+impl MarbleCoinCrackRequest588 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let jar_slot_idx = r.u8()?;
+        let use_count = r.u8()?;
+        let is_bonus = r.u8()?;
+        let is_blood = r.u8()?;
+        let coin_sys_item_id = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            jar_slot_idx,
+            use_count,
+            is_bonus,
+            is_blood,
+            coin_sys_item_id,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u8(self.jar_slot_idx)?;
+        out.u8(self.use_count)?;
+        out.u8(self.is_bonus)?;
+        out.u8(self.is_blood)?;
+        out.u32(self.coin_sys_item_id)?;
+        Ok(out.0)
+    }
+}
+
+/// `C->S 589 (0x24d)` (`0xc06ff7`): MarbleCoin try-again / confirm (`u8 player_idx, u32 coin_sys_id, u8 flag`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarbleCoinRetryRequest589 {
+    pub player_idx: u8,
+    pub coin_sys_item_id: u32,
+    pub flag: u8,
+}
+
+impl MarbleCoinRetryRequest589 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let coin_sys_item_id = r.u32()?;
+        let flag = r.u8()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            coin_sys_item_id,
+            flag,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u32(self.coin_sys_item_id)?;
+        out.u8(self.flag)?;
+        Ok(out.0)
+    }
+}
+
+/// `C->S 590 (0x24e)` (`0xc07096`): MarbleCoin regenerate jars (`u8 player_idx, u8 is_blood, u8 is_bonus, u8 flag`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarbleCoinRegenRequest590 {
+    pub player_idx: u8,
+    pub is_blood: u8,
+    pub is_bonus: u8,
+    pub flag: u8,
+}
+
+impl MarbleCoinRegenRequest590 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let is_blood = r.u8()?;
+        let is_bonus = r.u8()?;
+        let flag = r.u8()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            is_blood,
+            is_bonus,
+            flag,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u8(self.is_blood)?;
+        out.u8(self.is_bonus)?;
+        out.u8(self.flag)?;
+        Ok(out.0)
+    }
+}
+
+/// `C->S 592 (0x250)` (`0xc098d4`): MarbleCoin bonus-board toggle (`u8 player_idx, u32 coin_sys_id, u8 enter_bonus, u8 flag`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarbleCoinBonusRequest592 {
+    pub player_idx: u8,
+    pub coin_sys_item_id: u32,
+    pub enter_bonus: u8,
+    pub flag: u8,
+}
+
+impl MarbleCoinBonusRequest592 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let coin_sys_item_id = r.u32()?;
+        let enter_bonus = r.u8()?;
+        let flag = r.u8()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            coin_sys_item_id,
+            enter_bonus,
+            flag,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u32(self.coin_sys_item_id)?;
+        out.u8(self.enter_bonus)?;
+        out.u8(self.flag)?;
+        Ok(out.0)
+    }
+}
+
+/// One preview reward slot in `S->C 330` (`sub_C08170`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MarbleCoinPreviewSlot330 {
+    pub slot_idx: u32,
+    pub group_id: u32,
+    pub reward_sys_item_id: u32,
+    pub qty: u32,
+    pub period_days: u32,
+    pub extra: u32,
+}
+
+/// `S->C 330 (0x14a)` (`sub_C08170`): deliver preview/bonus jar rewards.
+pub fn encode_marble_coin_preview_330(slots: &[MarbleCoinPreviewSlot330]) -> io::Result<Vec<u8>> {
+    let count = u32::try_from(slots.len()).map_err(|_| bad_seasonal_body())?;
+    let mut out = Writer::default();
+    out.u32(count)?;
+    for s in slots {
+        out.u32(s.slot_idx)?;
+        out.u32(s.group_id)?;
+        out.u32(s.reward_sys_item_id)?;
+        out.u32(s.qty)?;
+        out.u32(s.period_days)?;
+        out.u32(s.extra)?;
+    }
+    Ok(out.0)
+}
+
+/// `S->C 331 (0x14b)` (`sub_C083E0`): MarbleCoin gauge / mode sync reply.
+pub fn encode_marble_coin_state_331(
+    ok: bool,
+    player_idx: u8,
+    coin_sys_item_id: u32,
+    is_bonus: bool,
+    trigger_bonus_anim: bool,
+    gauge_add: u32,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(u8::from(ok))?;
+    out.u8(player_idx.min(1))?;
+    out.u32(coin_sys_item_id)?;
+    out.u8(u8::from(is_bonus))?;
+    out.u8(u8::from(trigger_bonus_anim))?;
+    out.u32(gauge_add)?;
+    Ok(out.0)
+}
+
+/// `S->C 332 (0x14c)` (`sub_C08540`): MarbleCoin blood-mode flag reply.
+pub fn encode_marble_coin_blood_332(flag: u8) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(flag)?;
+    Ok(out.0)
+}
+
 /// `S->C 294 (0x126)` (`0xd85940`): server-side open `CBasketDlg` (`u8 mode(0..1), u8 flag, u32 item_id`).
 pub fn encode_open_basket_294(mode: u8, flag: u8, item_id: u32) -> io::Result<Vec<u8>> {
     let mut out = Writer::default();
@@ -3134,5 +3402,91 @@ mod wave3a_f6_codec_tests {
         assert_eq!(rerr.u8().unwrap(), 0);
         assert_eq!(rerr.u8().unwrap(), 5);
         rerr.finish().unwrap();
+    }
+
+    #[test]
+    fn f6_07_marble_coin_wire_roundtrip() {
+        let o586 = MarbleCoinOpenRequest586 { player_idx: 0 }.encode().unwrap();
+        assert_eq!(
+            MarbleCoinOpenRequest586::decode(&o586).unwrap(),
+            MarbleCoinOpenRequest586 { player_idx: 0 }
+        );
+        let r328 = encode_marble_coin_open_328(0, 150_565, 0).unwrap();
+        let mut rr = Reader::new(&r328).unwrap();
+        assert_eq!(rr.u8().unwrap(), 0);
+        assert_eq!(rr.u32().unwrap(), 150_565);
+        assert_eq!(rr.u8().unwrap(), 0);
+        rr.finish().unwrap();
+
+        let l587 = MarbleCoinListRequest587 { player_idx: 0 }.encode().unwrap();
+        assert_eq!(
+            MarbleCoinListRequest587::decode(&l587).unwrap(),
+            MarbleCoinListRequest587 { player_idx: 0 }
+        );
+        let r329 = encode_marble_coin_list_329(true, &[(150_565, 5), (150_583, 2)]).unwrap();
+        let mut rl = Reader::new(&r329).unwrap();
+        assert_eq!(rl.u8().unwrap(), 1);
+        assert_eq!(rl.u32().unwrap(), 2);
+        assert_eq!(rl.u32().unwrap(), 150_565);
+        assert_eq!(rl.u32().unwrap(), 5);
+        assert_eq!(rl.u32().unwrap(), 150_583);
+        assert_eq!(rl.u32().unwrap(), 2);
+        rl.finish().unwrap();
+
+        let c588 = MarbleCoinCrackRequest588 {
+            player_idx: 0,
+            jar_slot_idx: 4,
+            use_count: 1,
+            is_bonus: 0,
+            is_blood: 0,
+            coin_sys_item_id: 150_565,
+        }
+        .encode()
+        .unwrap();
+        assert_eq!(
+            MarbleCoinCrackRequest588::decode(&c588).unwrap(),
+            MarbleCoinCrackRequest588 {
+                player_idx: 0,
+                jar_slot_idx: 4,
+                use_count: 1,
+                is_bonus: 0,
+                is_blood: 0,
+                coin_sys_item_id: 150_565,
+            }
+        );
+
+        let r330 = encode_marble_coin_preview_330(&[MarbleCoinPreviewSlot330 {
+            slot_idx: 0,
+            group_id: 0,
+            reward_sys_item_id: 50_001,
+            qty: 10,
+            period_days: 0,
+            extra: 0,
+        }])
+        .unwrap();
+        let mut rp = Reader::new(&r330).unwrap();
+        assert_eq!(rp.u32().unwrap(), 1);
+        assert_eq!(rp.u32().unwrap(), 0);
+        assert_eq!(rp.u32().unwrap(), 0);
+        assert_eq!(rp.u32().unwrap(), 50_001);
+        assert_eq!(rp.u32().unwrap(), 10);
+        assert_eq!(rp.u32().unwrap(), 0);
+        assert_eq!(rp.u32().unwrap(), 0);
+        rp.finish().unwrap();
+
+        let r331 = encode_marble_coin_state_331(true, 0, 150_565, false, false, 10).unwrap();
+        let mut rs = Reader::new(&r331).unwrap();
+        assert_eq!(rs.u8().unwrap(), 1);
+        assert_eq!(rs.u8().unwrap(), 0);
+        assert_eq!(rs.u32().unwrap(), 150_565);
+        assert_eq!(rs.u8().unwrap(), 0);
+        assert_eq!(rs.u8().unwrap(), 0);
+        assert_eq!(rs.u32().unwrap(), 10);
+        rs.finish().unwrap();
+
+        let r332 = encode_marble_coin_blood_332(0).unwrap();
+        let mut rb = Reader::new(&r332).unwrap();
+        assert_eq!(rb.u8().unwrap(), 0);
+        rb.finish().unwrap();
     }
 }

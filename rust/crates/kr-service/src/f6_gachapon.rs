@@ -22,9 +22,13 @@ use kr_wire::kr00967::{
         BasketEggEntry292, BasketListRequest569, BasketOpenRequest571, BasketThrowAwayRequest572,
         BasketWhackRequest568, BigLuckBoxOpenDlgRequest575, BigLuckBoxOpenRequest563,
         BingBingSpinRequest562, GachaponRewardItem290, GachaponSuccess290,
-        SelectionBoxChooseRequest773, SelectionBoxOpenRequest774, SelectionBoxOption744,
-        encode_basket_display_293, encode_basket_list_292, encode_bigluckbox_list_682,
-        encode_gachapon_result_290_err, encode_gachapon_result_290_ok, encode_open_basket_294,
+        MarbleCoinBonusRequest592, MarbleCoinCrackRequest588, MarbleCoinListRequest587,
+        MarbleCoinOpenRequest586, MarbleCoinPreviewSlot330, MarbleCoinRegenRequest590,
+        MarbleCoinRetryRequest589, SelectionBoxChooseRequest773, SelectionBoxOpenRequest774,
+        SelectionBoxOption744, encode_basket_display_293, encode_basket_list_292,
+        encode_bigluckbox_list_682, encode_gachapon_result_290_err, encode_gachapon_result_290_ok,
+        encode_marble_coin_blood_332, encode_marble_coin_list_329, encode_marble_coin_open_328,
+        encode_marble_coin_preview_330, encode_marble_coin_state_331, encode_open_basket_294,
         encode_open_bigluckbox_295, encode_selection_box_open_744,
         encode_selection_box_result_745_err, encode_selection_box_result_745_ok,
     },
@@ -67,6 +71,150 @@ pub const BIGLUCKBOX_CATALOG_SYS_IDS: &[u32] = &[
     BIGLUCKBOX_PET_SYS_ID,
     BIGLUCKBOX_BOMB_SYS_ID,
     BIGLUCKBOX_EVENT_SYS_ID,
+];
+
+/// Verified `KR 00967` `MMarble` (`CBasketDlg mode=1`) hammers & `MarbleCoin` (`CBbokkiDlg`) keys:
+/// - `151108` (`Icon/ItemHammer14`, `Đập ma thuật`)
+/// - `151109` (`Icon/ItemHammer15`, `Đập ma thuật nâng cao`)
+/// - `150565` (`Icon/ItemBbokkiKey00`, `Chìa khóa báu thú`)
+/// - `150583` (`Icon/ItemBbokkiKey01`, `Chìa khóa báu thú+`)
+/// - `150946` (`Icon/ItemBbokkiKey05`, `Chìa khóa rồng thần`)
+pub const MMARBLE_HAMMER_SYS_ID: u32 = 151_108;
+pub const MMARBLE_PLUS_HAMMER_SYS_ID: u32 = 151_109;
+pub const MARBLE_KEY_STD_SYS_ID: u32 = 150_565;
+pub const MARBLE_KEY_PLUS_SYS_ID: u32 = 150_583;
+pub const MARBLE_KEY_DRAGON_SYS_ID: u32 = 150_946;
+
+pub const MARBLE_COIN_CATALOG_SYS_IDS: &[u32] = &[
+    MARBLE_KEY_STD_SYS_ID,
+    MARBLE_KEY_PLUS_SYS_ID,
+    MARBLE_KEY_DRAGON_SYS_ID,
+];
+
+pub const MMARBLE_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 151_912,
+        qty: 5,
+        weight: 26,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Bột đỏ (x5)",
+        label_en: b"Red Powder (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_913,
+        qty: 3,
+        weight: 22,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Bột vàng (x3)",
+        label_en: b"Gold Powder (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+        qty: 3,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "CD Boom (x3)",
+        label_en: b"Boom CD (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 2,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x2)",
+        label_en: b"Sandglass (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_419,
+        qty: 3,
+        weight: 11,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Đá mở khóa thú cưng (x3)",
+        label_en: b"Pet Unlock Stone (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552,
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Trang trí Ngọc Phép hiếm",
+        label_en: b"Rare Magic Marble Prize",
+    },
+];
+
+pub const MARBLE_COIN_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 15,
+        weight: 26,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x15)",
+        label_en: b"Needle (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 15,
+        weight: 24,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x15)",
+        label_en: b"Shield (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: SPECIAL_HAMMER_SYS_ID,
+        qty: 3,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Búa đập trứng (x3)",
+        label_en: b"Egg Hammer (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 3,
+        weight: 15,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x3)",
+        label_en: b"BingBing Ticket (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+        qty: 3,
+        weight: 10,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "CD Boom (x3)",
+        label_en: b"Boom CD (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010,
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bom nước Hũ Ngọc #10",
+        label_en: b"Marble Jar Bomb #10",
+    },
 ];
 
 /// LANBoom F6-06 SelectionBox (`item_type = 86`, `sub_1174FC0 case 86`) `sys_item_id`s
@@ -533,6 +681,8 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
 #[derive(Clone, Debug, Default)]
 struct PlayerGachaponState {
     egg_seq: u32,
+    mmarble_seq: u32,
+    last_basket_type: u8,
     spin_seq: u64,
     rng_state: u64,
 }
@@ -568,7 +718,25 @@ impl F6GachaponEngine {
     pub const fn recognizes(opcode: u32) -> bool {
         matches!(
             opcode,
-            562 | 563 | 564 | 568 | 569 | 570 | 571 | 572 | 575 | 724 | 753 | 773 | 774
+            562 | 563
+                | 564
+                | 568
+                | 569
+                | 570
+                | 571
+                | 572
+                | 575
+                | 586
+                | 587
+                | 588
+                | 589
+                | 590
+                | 591
+                | 592
+                | 724
+                | 753
+                | 773
+                | 774
         )
     }
 
@@ -607,6 +775,37 @@ impl F6GachaponEngine {
         ]
     }
 
+    fn mmarble_entries(mmarble_seq: u32, _english: bool) -> Vec<BasketEggEntry292> {
+        let base_id = 2000u32.saturating_add(mmarble_seq.saturating_mul(3));
+        // Verified via `ObjectTable/ObjectTable`: `"Egg/Marble"` -> `Egg/Marble00..09`
+        // (`Shop/S_DlgMMarbleAppearV/BlinkV/BreakV/DisplayV`), rendering the 10 glowing
+        // Magic Marbles right on the stone pedestals.
+        let template_prefix = b"Egg/Marble".to_vec();
+        vec![
+            BasketEggEntry292 {
+                egg_id: base_id + 1,
+                hammer_sys_item_id: MMARBLE_HAMMER_SYS_ID,
+                egg_group_or_cost: 1,
+                label: template_prefix.clone(),
+                egg_color: ((mmarble_seq % 9) + 1) as u8,
+            },
+            BasketEggEntry292 {
+                egg_id: base_id + 2,
+                hammer_sys_item_id: MMARBLE_PLUS_HAMMER_SYS_ID,
+                egg_group_or_cost: 2,
+                label: template_prefix.clone(),
+                egg_color: (((mmarble_seq + 1) % 9) + 1) as u8,
+            },
+            BasketEggEntry292 {
+                egg_id: base_id + 3,
+                hammer_sys_item_id: SPECIAL_HAMMER_SYS_ID,
+                egg_group_or_cost: 3,
+                label: template_prefix,
+                egg_color: (((mmarble_seq + 2) % 9) + 1) as u8,
+            },
+        ]
+    }
+
     fn basket_display_counts(entries: &[BasketEggEntry292]) -> Vec<(u32, u32)> {
         entries.iter().map(|entry| (entry.egg_id, 99)).collect()
     }
@@ -621,6 +820,15 @@ impl F6GachaponEngine {
                 BIGLUCKBOX_EVENT_SYS_ID => BIGLUCKBOX_EVENT_LOOT,
                 _ => BIGLUCKBOX_GENERAL_LOOT,
             };
+        }
+        if tag == "marblecoin" {
+            return MARBLE_COIN_LOOT_TABLE;
+        }
+        if matches!(
+            consume_sys_id,
+            MMARBLE_HAMMER_SYS_ID | MMARBLE_PLUS_HAMMER_SYS_ID
+        ) {
+            return MMARBLE_LOOT_TABLE;
         }
         BASKET_LOOT_TABLE
     }
@@ -662,12 +870,43 @@ impl F6GachaponEngine {
             BIGLUCKBOX_PET_SYS_ID => Some(1_600_735),
             BIGLUCKBOX_BOMB_SYS_ID => Some(1_600_734),
             BIGLUCKBOX_EVENT_SYS_ID => Some(5_310_000),
+            MMARBLE_HAMMER_SYS_ID => Some(3_700_088),
+            MMARBLE_PLUS_HAMMER_SYS_ID => Some(3_700_091),
+            MARBLE_KEY_STD_SYS_ID => Some(1_500_751),
+            MARBLE_KEY_PLUS_SYS_ID => Some(1_500_779),
+            MARBLE_KEY_DRAGON_SYS_ID => Some(1_501_163),
             _ => None,
         };
         if let Some(stock_id) = stock_alias {
             out.push(format!("kr-item-{stock_id}"));
         }
         out
+    }
+
+    fn marble_coin_owned_entries(store: &Store, player_id: i64, now_utc: i64) -> Vec<(u32, u32)> {
+        let inv = store.list_inventory(player_id, now_utc).unwrap_or_default();
+        MARBLE_COIN_CATALOG_SYS_IDS
+            .iter()
+            .map(|&coin_id| {
+                let cands = Self::candidate_consume_skus(coin_id);
+                let qty: u32 = inv
+                    .iter()
+                    .filter(|i| i.active && cands.contains(&i.sku_id))
+                    .map(|i| u32::try_from(i.quantity.max(0)).unwrap_or(0))
+                    .fold(0u32, u32::saturating_add);
+                (coin_id, qty)
+            })
+            .collect()
+    }
+
+    fn preferred_owned_marble_coin(store: &Store, player_id: i64, now_utc: i64) -> u32 {
+        let entries = Self::marble_coin_owned_entries(store, player_id, now_utc);
+        entries
+            .iter()
+            .copied()
+            .find(|&(_, qty)| qty > 0)
+            .map(|(id, _)| id)
+            .unwrap_or(MARBLE_KEY_STD_SYS_ID)
     }
 
     fn preferred_owned_bigluckbox(store: &Store, player_id: i64, now_utc: i64) -> u32 {
@@ -705,10 +944,15 @@ impl F6GachaponEngine {
                 )])
             }
             569 => {
-                let _req = BasketListRequest569::decode(body)?;
+                let req = BasketListRequest569::decode(body)?;
                 let english = self.english;
-                let egg_seq = self.state_mut(player_id).egg_seq;
-                let entries = Self::basket_entries(egg_seq, english);
+                let st = self.state_mut(player_id);
+                st.last_basket_type = req.basket_type;
+                let entries = if req.basket_type == 1 {
+                    Self::mmarble_entries(st.mmarble_seq, english)
+                } else {
+                    Self::basket_entries(st.egg_seq, english)
+                };
                 let counts = Self::basket_display_counts(&entries);
                 Ok(vec![
                     C4Delivery::packet(player_id, 292, encode_basket_list_292(&entries)?),
@@ -718,8 +962,12 @@ impl F6GachaponEngine {
             570 => {
                 let _req = BasketListRequest569::decode(body)?;
                 let english = self.english;
-                let egg_seq = self.state_mut(player_id).egg_seq;
-                let entries = Self::basket_entries(egg_seq, english);
+                let st = self.state_mut(player_id);
+                let entries = if st.last_basket_type == 1 {
+                    Self::mmarble_entries(st.mmarble_seq, english)
+                } else {
+                    Self::basket_entries(st.egg_seq, english)
+                };
                 let counts = Self::basket_display_counts(&entries);
                 Ok(vec![C4Delivery::packet(
                     player_id,
@@ -728,11 +976,17 @@ impl F6GachaponEngine {
                 )])
             }
             572 => {
-                let _req = BasketThrowAwayRequest572::decode(body)?;
+                let req = BasketThrowAwayRequest572::decode(body)?;
                 let english = self.english;
                 let state = self.state_mut(player_id);
-                state.egg_seq = state.egg_seq.saturating_add(1);
-                let entries = Self::basket_entries(state.egg_seq, english);
+                let is_mmarble = req.egg_id >= 2000 || state.last_basket_type == 1;
+                let entries = if is_mmarble {
+                    state.mmarble_seq = state.mmarble_seq.saturating_add(1);
+                    Self::mmarble_entries(state.mmarble_seq, english)
+                } else {
+                    state.egg_seq = state.egg_seq.saturating_add(1);
+                    Self::basket_entries(state.egg_seq, english)
+                };
                 let counts = Self::basket_display_counts(&entries);
                 Ok(vec![
                     C4Delivery::packet(player_id, 292, encode_basket_list_292(&entries)?),
@@ -800,6 +1054,157 @@ impl F6GachaponEngine {
                     295,
                     encode_open_bigluckbox_295(req.player_idx.min(1), preferred)?,
                 )])
+            }
+            586 => {
+                let req = MarbleCoinOpenRequest586::decode(body)?;
+                let preferred = Self::preferred_owned_marble_coin(store, player_id, now_utc);
+                Ok(vec![C4Delivery::packet(
+                    player_id,
+                    328,
+                    encode_marble_coin_open_328(req.player_idx.min(1), preferred, 0)?,
+                )])
+            }
+            587 => {
+                let _req = MarbleCoinListRequest587::decode(body)?;
+                let entries = Self::marble_coin_owned_entries(store, player_id, now_utc);
+                Ok(vec![C4Delivery::packet(
+                    player_id,
+                    329,
+                    encode_marble_coin_list_329(true, &entries)?,
+                )])
+            }
+            588 => {
+                let req = MarbleCoinCrackRequest588::decode(body)?;
+                let coin_id = if req.coin_sys_item_id != 0 {
+                    req.coin_sys_item_id
+                } else {
+                    MARBLE_KEY_STD_SYS_ID
+                };
+                let use_qty = u32::from(req.use_count.clamp(1, 3));
+                let mut out = self.execute_draws_with_cost(
+                    store,
+                    player_id,
+                    req.player_idx.min(1),
+                    coin_id,
+                    1,
+                    use_qty,
+                    "marblecoin",
+                    now_utc,
+                )?;
+                let succeeded = out.first().is_some_and(|d| {
+                    d.opcode == 290
+                        && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
+                });
+                if succeeded {
+                    let entries = Self::marble_coin_owned_entries(store, player_id, now_utc);
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        331,
+                        encode_marble_coin_state_331(
+                            true,
+                            req.player_idx.min(1),
+                            coin_id,
+                            req.is_bonus != 0,
+                            false,
+                            10,
+                        )?,
+                    ));
+                    out.push(C4Delivery::packet(
+                        player_id,
+                        329,
+                        encode_marble_coin_list_329(false, &entries)?,
+                    ));
+                }
+                Ok(out)
+            }
+            589 => {
+                let req = MarbleCoinRetryRequest589::decode(body)?;
+                let entries = Self::marble_coin_owned_entries(store, player_id, now_utc);
+                Ok(vec![
+                    C4Delivery::packet(
+                        player_id,
+                        331,
+                        encode_marble_coin_state_331(
+                            true,
+                            req.player_idx.min(1),
+                            req.coin_sys_item_id,
+                            false,
+                            false,
+                            0,
+                        )?,
+                    ),
+                    C4Delivery::packet(
+                        player_id,
+                        329,
+                        encode_marble_coin_list_329(false, &entries)?,
+                    ),
+                ])
+            }
+            590 => {
+                let req = MarbleCoinRegenRequest590::decode(body)?;
+                let entries = Self::marble_coin_owned_entries(store, player_id, now_utc);
+                let pref = Self::preferred_owned_marble_coin(store, player_id, now_utc);
+                Ok(vec![
+                    C4Delivery::packet(
+                        player_id,
+                        331,
+                        encode_marble_coin_state_331(
+                            true,
+                            req.player_idx.min(1),
+                            pref,
+                            req.is_bonus != 0,
+                            false,
+                            0,
+                        )?,
+                    ),
+                    C4Delivery::packet(
+                        player_id,
+                        329,
+                        encode_marble_coin_list_329(false, &entries)?,
+                    ),
+                ])
+            }
+            591 => {
+                let entries = Self::marble_coin_owned_entries(store, player_id, now_utc);
+                Ok(vec![
+                    C4Delivery::packet(player_id, 332, encode_marble_coin_blood_332(0)?),
+                    C4Delivery::packet(
+                        player_id,
+                        329,
+                        encode_marble_coin_list_329(false, &entries)?,
+                    ),
+                ])
+            }
+            592 => {
+                let req = MarbleCoinBonusRequest592::decode(body)?;
+                let preview: Vec<MarbleCoinPreviewSlot330> = (0..12u32)
+                    .map(|idx| {
+                        let e = &MARBLE_COIN_LOOT_TABLE[idx as usize % MARBLE_COIN_LOOT_TABLE.len()];
+                        MarbleCoinPreviewSlot330 {
+                            slot_idx: idx,
+                            group_id: 0,
+                            reward_sys_item_id: e.sys_item_id,
+                            qty: e.qty,
+                            period_days: 0,
+                            extra: 0,
+                        }
+                    })
+                    .collect();
+                Ok(vec![
+                    C4Delivery::packet(player_id, 330, encode_marble_coin_preview_330(&preview)?),
+                    C4Delivery::packet(
+                        player_id,
+                        331,
+                        encode_marble_coin_state_331(
+                            true,
+                            req.player_idx.min(1),
+                            req.coin_sys_item_id,
+                            req.enter_bonus != 0,
+                            false,
+                            0,
+                        )?,
+                    ),
+                ])
             }
             724 => Ok(Vec::new()),
             753 => Ok(vec![C4Delivery::packet(
@@ -946,6 +1351,30 @@ impl F6GachaponEngine {
         tag: &str,
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
+        self.execute_draws_with_cost(
+            store,
+            player_id,
+            slot_mode,
+            consume_sys_id,
+            count,
+            1,
+            tag,
+            now_utc,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn execute_draws_with_cost(
+        &mut self,
+        store: &mut Store,
+        player_id: i64,
+        slot_mode: u8,
+        consume_sys_id: u32,
+        count: u32,
+        cost_per_draw: u32,
+        tag: &str,
+        now_utc: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
         let english = self.english;
         let consume_skus = Self::candidate_consume_skus(consume_sys_id);
         let mut rewards = Vec::with_capacity(count as usize);
@@ -973,7 +1402,7 @@ impl F6GachaponEngine {
             match store.f6_gachapon_spin_atomic(
                 player_id,
                 &consume_skus,
-                1,
+                cost_per_draw.max(1),
                 &reward_sku,
                 reward_grant,
                 prize.qty,
@@ -1034,7 +1463,9 @@ impl F6GachaponEngine {
             }
         }
 
-        let consumed_qty = u32::try_from(rewards.len()).unwrap_or(1);
+        let consumed_qty = u32::try_from(rewards.len())
+            .unwrap_or(1)
+            .saturating_mul(cost_per_draw.max(1));
         // Windows OLE Automation DATE (`VariantTimeToSystemTime` at `0x11aed71`):
         // days since 1899-12-30 UTC (Unix epoch 1970-01-01 = 25569.0).
         // `0.0` (year 1899) causes `ATL::CTime` inside `0x11aece0` to throw `CAtlException`.
@@ -1521,6 +1952,130 @@ mod tests {
         assert!(
             inv.iter().any(|i| i.sku_id == "kr-sysitem-151705"),
             "chosen permanent Pro Fishing Rod persisted in SQLite"
+        );
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn f6_07_mmarble_and_marble_coin_deduct_atomically_and_persist_after_reopen() {
+        let db = temp_db_path("f6-07-marble");
+        let pid = {
+            let mut store = Store::open(&db).expect("open");
+            let account = store
+                .create_account(
+                    &TEST_ADMIN,
+                    "marble_tester",
+                    "MarbleTester",
+                    b"StrongPass123!",
+                    Some(1_700_000_000),
+                )
+                .expect("create account");
+            let pid = account.player_id;
+            let mut engine = F6GachaponEngine::default();
+
+            let mm_sku = format!("kr-sysitem-{MMARBLE_HAMMER_SYS_ID}");
+            let key_sku = format!("kr-sysitem-{MARBLE_KEY_STD_SYS_ID}");
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &mm_sku,
+                    ItemGrant::Stackable { max_stack: 9999 },
+                    4,
+                    "seed-mm",
+                    Some(1_700_000_010),
+                )
+                .unwrap();
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &key_sku,
+                    ItemGrant::Stackable { max_stack: 9999 },
+                    5,
+                    "seed-key",
+                    Some(1_700_000_011),
+                )
+                .unwrap();
+
+            // 1. MMarble (`basket_type = 1`) returns egg_id >= 2000 & hammer 151108, and whacks atomically.
+            let req569 = BasketListRequest569 { basket_type: 1 }.encode().unwrap();
+            let mm_list = engine
+                .dispatch(&mut store, pid, 569, &req569, 1_700_000_012)
+                .unwrap();
+            assert_eq!(mm_list.len(), 2);
+            assert_eq!(mm_list[0].opcode, 292);
+            let whack_mm = BasketWhackRequest568 {
+                slot_mode: 0,
+                field_a: 1,
+                hammer_sys_item_id: MMARBLE_HAMMER_SYS_ID,
+                egg_id: 2001,
+                whack_count: 1,
+                selected_idx: 0,
+                flag1: 1,
+                flag2: 0,
+            }
+            .encode()
+            .unwrap();
+            let mm_res = engine
+                .dispatch(&mut store, pid, 568, &whack_mm, 1_700_000_013)
+                .unwrap();
+            assert_eq!(mm_res[0].opcode, 290);
+            assert_eq!(
+                kr_wire::read_uint(&mm_res[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+
+            // 2. MarbleCoin open (`586 -> 328`), list (`587 -> 329`), crack (`588 -> 290 + 331`), regen (`590 -> 331 + 329`).
+            let o586 = MarbleCoinOpenRequest586 { player_idx: 0 }.encode().unwrap();
+            let r328 = engine
+                .dispatch(&mut store, pid, 586, &o586, 1_700_000_014)
+                .unwrap();
+            assert_eq!(r328[0].opcode, 328);
+
+            let l587 = MarbleCoinListRequest587 { player_idx: 0 }.encode().unwrap();
+            let r329 = engine
+                .dispatch(&mut store, pid, 587, &l587, 1_700_000_015)
+                .unwrap();
+            assert_eq!(r329[0].opcode, 329);
+
+            let c588 = MarbleCoinCrackRequest588 {
+                player_idx: 0,
+                jar_slot_idx: 2,
+                use_count: 2,
+                is_bonus: 0,
+                is_blood: 0,
+                coin_sys_item_id: MARBLE_KEY_STD_SYS_ID,
+            }
+            .encode()
+            .unwrap();
+            let r_crack = engine
+                .dispatch(&mut store, pid, 588, &c588, 1_700_000_016)
+                .unwrap();
+            assert_eq!(r_crack[0].opcode, 290);
+            assert_eq!(
+                kr_wire::read_uint(&r_crack[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+            assert!(r_crack.iter().any(|d| d.opcode == 331));
+            pid
+        };
+
+        let reopened = Store::open(&db).expect("reopen");
+        let inv = reopened.list_inventory(pid, 1_700_000_050).unwrap();
+        assert_eq!(
+            inv.iter()
+                .find(|i| i.sku_id == format!("kr-sysitem-{MMARBLE_HAMMER_SYS_ID}"))
+                .unwrap()
+                .quantity,
+            3
+        );
+        assert_eq!(
+            inv.iter()
+                .find(|i| i.sku_id == format!("kr-sysitem-{MARBLE_KEY_STD_SYS_ID}"))
+                .unwrap()
+                .quantity,
+            3
         );
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
