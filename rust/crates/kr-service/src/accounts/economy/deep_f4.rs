@@ -202,6 +202,17 @@ pub struct NativeSellBackReceipt {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GachaponSpinReceipt {
+    pub replayed: bool,
+    pub consumed_sku: String,
+    pub consumed_remaining_qty: u32,
+    pub reward_sku: String,
+    pub reward_qty: u32,
+    pub fallback_lucci_credited: i64,
+    pub profile: PlayerProfile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerPetRecord {
     pub pet_type: u32,
     pub pet_sys_id: u32,
@@ -2323,6 +2334,156 @@ impl Store {
             Ok((name, score))
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Atomically execute one F6 Gachapon / Basket Egg draw:
+    /// 1. Check idempotency ledger `(player_id, "admin_grant", key)`.
+    /// 2. Deduct `consume_qty` from the first matching owned SKU in `consume_candidate_skus`
+    ///    (fails with `Error::InsufficientQuantity` if the player lacks enough items).
+    /// 3. Grant `reward_sku` (`reward_grant`, `reward_qty`) in the same SQLite transaction;
+    ///    if `reward_grant` is `Permanent` and already owned, credits `duplicate_fallback_lucci`
+    ///    instead of failing so no hammer/ticket is ever lost.
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_gachapon_spin_atomic(
+        &self,
+        player_id: i64,
+        consume_candidate_skus: &[String],
+        consume_qty: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        duplicate_fallback_lucci: u64,
+        key: &str,
+        now: i64,
+    ) -> Result<GachaponSpinReceipt> {
+        idempotency_key(key)?;
+        if consume_candidate_skus.is_empty()
+            || consume_qty == 0
+            || reward_qty == 0
+            || duplicate_fallback_lucci > ECONOMY_AMOUNT_MAX
+        {
+            return Err(Error::InvalidInput);
+        }
+        for s in consume_candidate_skus {
+            sku(s)?;
+        }
+        sku(reward_sku)?;
+        let fallback_lucci = amount(duplicate_fallback_lucci)?;
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_gachapon_spin",
+            "player_id": player_id,
+            "consume_skus": consume_candidate_skus,
+            "consume_qty": consume_qty,
+            "reward_sku": reward_sku,
+            "reward_qty": reward_qty,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            if let Some(existing) = Self::find_ledger(tx, player_id, "admin_grant", key)? {
+                if existing.request_hash != req_hash {
+                    return Err(Error::Conflict);
+                }
+                let profile = Self::read_profile(tx, player_id)?;
+                let mut rem = 0u32;
+                let mut matched_sku = consume_candidate_skus[0].clone();
+                for cand in consume_candidate_skus {
+                    if let Some(item) = inventory::read_item(tx, player_id, cand, now)? {
+                        matched_sku = cand.clone();
+                        rem = u32::try_from(item.quantity.max(0)).unwrap_or(u32::MAX);
+                        break;
+                    }
+                }
+                return Ok(GachaponSpinReceipt {
+                    replayed: true,
+                    consumed_sku: matched_sku,
+                    consumed_remaining_qty: rem,
+                    reward_sku: reward_sku.to_owned(),
+                    reward_qty,
+                    fallback_lucci_credited: existing.lucci_delta,
+                    profile,
+                });
+            }
+
+            let need = i64::from(consume_qty);
+            let mut chosen: Option<(String, i64)> = None;
+            for cand in consume_candidate_skus {
+                let qty: Option<i64> = tx
+                    .query_row(
+                        "SELECT quantity FROM player_inventory
+                         WHERE player_id=?1 AND sku_id=?2
+                           AND (expires_at IS NULL OR expires_at > ?3)",
+                        params![player_id, cand, now],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(q) = qty
+                    && q >= need
+                {
+                    chosen = Some((cand.clone(), q));
+                    break;
+                }
+            }
+            let (consumed_sku, cur_qty) = chosen.ok_or(Error::InsufficientQuantity)?;
+            let new_qty = cur_qty - need;
+            if new_qty > 0 {
+                tx.execute(
+                    "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                     WHERE player_id = ?1 AND sku_id = ?2",
+                    params![player_id, &consumed_sku, new_qty, now],
+                )?;
+            } else {
+                tx.execute(
+                    "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                    params![player_id, &consumed_sku],
+                )?;
+                tx.execute(
+                    "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                    params![player_id, &consumed_sku],
+                )?;
+            }
+
+            let mut fallback_credited = 0i64;
+            match inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now) {
+                Ok(_) => {}
+                Err(Error::Conflict)
+                    if matches!(reward_grant, ItemGrant::Permanent) && fallback_lucci > 0 =>
+                {
+                    let mut profile = Self::read_profile(tx, player_id)?;
+                    let lucci = profile
+                        .lucci
+                        .checked_add(fallback_lucci)
+                        .ok_or(Error::Exhausted)?;
+                    profile = Self::write_profile(tx, &PlayerProfile { lucci, ..profile })?;
+                    let _ = profile;
+                    fallback_credited = fallback_lucci;
+                }
+                Err(err) => return Err(err),
+            }
+
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, fallback_credited),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            let profile = Self::read_profile(tx, player_id)?;
+            Ok(GachaponSpinReceipt {
+                replayed: false,
+                consumed_sku,
+                consumed_remaining_qty: u32::try_from(new_qty.max(0)).unwrap_or(u32::MAX),
+                reward_sku: reward_sku.to_owned(),
+                reward_qty,
+                fallback_lucci_credited: fallback_credited,
+                profile,
+            })
+        })
     }
 }
 

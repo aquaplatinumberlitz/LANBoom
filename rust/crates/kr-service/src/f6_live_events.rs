@@ -105,6 +105,7 @@ impl Default for PlayerLiveEventState {
 #[derive(Default)]
 pub struct F6LiveEventsEngine {
     players: HashMap<i64, PlayerLiveEventState>,
+    gachapon: crate::f6_gachapon::F6GachaponEngine,
     english: bool,
 }
 
@@ -112,30 +113,32 @@ impl F6LiveEventsEngine {
     pub fn with_english(english: bool) -> Self {
         Self {
             players: HashMap::new(),
+            gachapon: crate::f6_gachapon::F6GachaponEngine::with_english(english),
             english,
         }
     }
 
     pub const fn recognizes(opcode: u32) -> bool {
-        matches!(
-            opcode,
-            44..=50
-                | 216
-                | 512
-                | 549
-                | 576
-                | 594
-                | 595
-                | 607
-                | 608
-                | 664
-                | 667
-                | 668
-                | 759
-                | 762
-                | 764
-                | 765
-        )
+        crate::f6_gachapon::F6GachaponEngine::recognizes(opcode)
+            || matches!(
+                opcode,
+                44..=50
+                    | 216
+                    | 512
+                    | 549
+                    | 576
+                    | 594
+                    | 595
+                    | 607
+                    | 608
+                    | 664
+                    | 667
+                    | 668
+                    | 759
+                    | 762
+                    | 764
+                    | 765
+            )
     }
 
     fn state_mut(&mut self, player_id: i64) -> &mut PlayerLiveEventState {
@@ -241,6 +244,22 @@ impl F6LiveEventsEngine {
                     sale_price: 2000,
                     is_hot: 1,
                 },
+                TlShopCatalogEntry {
+                    tl_item_key: 7,
+                    flag: 1,
+                    sys_item_id: crate::f6_gachapon::SPECIAL_HAMMER_SYS_ID,
+                    title: b"Egg Hammer (x5)".to_vec(),
+                    qty: 5,
+                    duration_days: 0,
+                    grade: 2,
+                    badge_text: b"FREE".to_vec(),
+                    desc_text: b"Whack-an-Egg Lucci hammer".to_vec(),
+                    category: 1,
+                    currency: 0,
+                    orig_price: 2500,
+                    sale_price: 1000,
+                    is_hot: 1,
+                },
             ];
         }
         vec![
@@ -340,6 +359,22 @@ impl F6LiveEventsEngine {
                 sale_price: 2000,
                 is_hot: 1,
             },
+            TlShopCatalogEntry {
+                tl_item_key: 7,
+                flag: 1,
+                sys_item_id: crate::f6_gachapon::SPECIAL_HAMMER_SYS_ID,
+                title: b"Bua dap trung (x5)".to_vec(),
+                qty: 5,
+                duration_days: 0,
+                grade: 2,
+                badge_text: b"FREE".to_vec(),
+                desc_text: b"Bua dap trung Lucci mien phi".to_vec(),
+                category: 1,
+                currency: 0,
+                orig_price: 2500,
+                sale_price: 1000,
+                is_hot: 1,
+            },
         ]
     }
 
@@ -386,11 +421,20 @@ impl F6LiveEventsEngine {
         // - `CA.exe` never pops up `AttendanceKing.luc` dialogs when pressing Lobby Back;
         // - Both `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) stay cleanly hidden on the
         //   Lobby toolbar while working live events (`BtTLShop`, `BtMagicMarket`) remain active.
+        // Enable working F6 toolbar entries (`(0, 0)` = `BtBasket` Đập trứng may mắn,
+        // `(0, 4)` = `BtTLShop`, `(2, 11)` = `BtMagicMarket`) while keeping unfinished
+        // `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) cleanly hidden.
         Ok(vec![C4Delivery::packet(
             player_id,
             719,
             encode_global_ui_buttons_719_with_names(
-                &[(0, 4, true), (1, 8, false), (1, 9, false), (2, 11, true)],
+                &[
+                    (0, 0, true),
+                    (0, 4, true),
+                    (1, 8, false),
+                    (1, 9, false),
+                    (2, 11, true),
+                ],
                 &[],
             )?,
         )])
@@ -453,6 +497,11 @@ impl F6LiveEventsEngine {
         body: &[u8],
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
+        if crate::f6_gachapon::F6GachaponEngine::recognizes(opcode) {
+            return self
+                .gachapon
+                .dispatch(store, player_id, opcode, body, now_utc);
+        }
         if QuestClientRequest::recognizes(opcode) {
             return self.handle_quest(store, player_id, opcode, body, now_utc);
         }

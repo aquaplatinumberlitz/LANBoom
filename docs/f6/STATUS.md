@@ -10,12 +10,12 @@
 - `ĐANG CODE` — Đang viết Rust/DB + test đơn vị.
 - `PASS WINE THẬT` — Đã nghiệm thu đủ: RE doc + `cargo test` xanh + ảnh chụp thao tác thật trên Wine cô lập + xác nhận túi đồ/DB sau relogin.
 
-## Bảng theo dõi tổng quan (0/11 đạt `PASS WINE THẬT`)
+## Bảng theo dõi tổng quan (1/11 đạt `PASS WINE THẬT`, 1 bị Nexon tắt cứng trong client gốc)
 
 | Mã | Tầng | Tính năng | Trạng thái | Hồ sơ RE | Bằng chứng Wine thật | Ghi chú thực tế |
 |---|---|---|---|---|---|---|
-| **F6-01** | 1 | Quay BingBing (`럭키빙빙`) | `ĐANG RE` | — | — | Bắt đầu RE `CBingBingDlg` / `CGachaponSingleton` / `S_BtLucky` / `S_DlgLot01..04`. |
-| **F6-02** | 1 | Đập trứng may mắn (`알쏭달쏭 쾅쾅`) | `CHƯA LÀM` | — | — | Đủ 52 assets (`BtBasket`, `S_BtLuckyBasket`, `S_DlgBasketBg00..03`). |
+| **F6-01** | 1 | Quay BingBing (`럭키빙빙`) | `BỊ NEXON TẮT CỨNG` | [re-gachapon-protocol.md](re-gachapon-protocol.md) | — | `0x4960a0 = xor al, al` (luôn false) + thiếu 14 ảnh trong `KR 00967`. Server dùng chung động cơ Gachapon với F6-02; chỉ mở trên client nếu chủ dự án duyệt vá hook DLL + bổ sung ảnh. |
+| **F6-02** | 1 | Đập trứng may mắn (`알쏭달쏭 쾅쾅`) | `PASS WINE THẬT` | [re-gachapon-protocol.md](re-gachapon-protocol.md) | Wine cô lập 2 phiên (`unshare -Urn`, `:91`, `01..07*.png` + SQLite relogin) | Nút `ĐẬP TRỨNG` (`S→C 719 (0,0)`), mở bảng `571→294`, tải 5 trứng `569/570→292/293` (`"Egg/Basic"`), đổi trứng `572`, đập trứng `568→290` trừ búa `05→04` + cộng quà thật nguyên tử trong SQLite, đăng nhập lại giữ nguyên `04` búa & quà (`cargo test` 13/13 xanh). |
 | **F6-03** | 1 | `MagicMarket` & `TLShop` | `DEMO/STUB CŨ` | — | — | `TLShop` đã mua/trừ DB thật (~80%); `MagicMarket` đang là demo cộng đồ không trừ nguyên liệu — cần sửa thật. |
 | **F6-04** | 1 | `Attendance` & `DailyMission` / `Quest` | `DEMO/STUB CŨ` | — | — | Đang ẩn nút; code cũ chỉ lưu RAM, không khóa ngày thật và không nối tiến độ trận. |
 | **F6-05** | 2 | Drop The Tem (`DTT`) | `DEMO/STUB CŨ` | — | — | Mới mở bảng trống (`595→613`), chưa có quay/đổi điểm. |
@@ -28,4 +28,8 @@
 
 ## Nhật ký tiến độ
 
-- **18/12/2026:** Khởi tạo worktree độc lập `/mnt/m2sata/lanboom-f6` (nhánh `feat/f6-full`), kiểm kê đầy đủ tài nguyên `KR 00967` + rà soát thực trạng `f6_live_events.rs`, lập [PLAN.md](PLAN.md) và bảng trạng thái này; bắt đầu RE **F6-01 Quay BingBing (`럭키빙빙`)**.
+- **18/12/2026:** Khởi tạo worktree độc lập `/mnt/m2sata/lanboom-f6` (nhánh `feat/f6-full`), kiểm kê đầy đủ tài nguyên `KR 00967` + rà soát thực trạng `f6_live_events.rs`, lập [PLAN.md](PLAN.md) và bảng trạng thái này.
+- **18/12/2026 (F6-01 & F6-02):**
+  - Hoàn tất RE giao thức `CGachaponSingleton` ([re-gachapon-protocol.md](re-gachapon-protocol.md)): chứng minh **F6-01 Quay BingBing (`럭키빙빙`)** bị Nexon tắt cứng bằng `0x4960a0 = xor al, al` + gỡ 14 ảnh trong `KR 00967`.
+  - Triển khai động cơ Gachapon dùng chung (`kr-wire` + `f6_gachapon.rs` + `Store::f6_gachapon_spin_atomic` SQLite nguyên tử + bán Búa bằng Lucci miễn phí trong `TLShop`).
+  - Nghiệm thu **F6-02 Đập trứng may mắn (`TRỨNG BÍ ẨN BÙM BÙM`)** đạt **`PASS WINE THẬT`** trên Wine cô lập 2 phiên: mở bảng, hiện đủ 5 quả trứng màu (`"Egg/Basic"`), bấm `TRỨNG MỚI` (`C→S 572`), bấm đập trứng (`C→S 568 → S→C 290` với Windows OLE `DATE` thật) trừ búa sống `05 → 04` + nhận quà thật trong SQLite, tắt game đăng nhập lại giữ nguyên búa & vật phẩm.

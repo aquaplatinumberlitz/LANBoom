@@ -1275,6 +1275,326 @@ pub fn encode_global_ui_buttons_719_with_names(
     Ok(out.0)
 }
 
+/// Unified `CGachaponSingleton` (`KR 00967`, `0x12a9ec0`) codecs for
+/// `CBasketDlg` (`568`/`569`/`572`/`564` -> `292`/`293`/`290`),
+/// `CBingBingDlg` (`562`/`564` -> `290`) and `CBigLuckBoxDlg` (`563` -> `290`).
+/// See `docs/f6/re-gachapon-protocol.md` for exact `kr-full.exe` VAs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BasketListRequest569 {
+    pub basket_type: u8,
+}
+
+impl BasketListRequest569 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let basket_type = r.u8()?;
+        r.finish()?;
+        Ok(Self { basket_type })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.basket_type)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BasketWhackRequest568 {
+    pub slot_mode: u8,
+    pub field_a: u32,
+    pub hammer_sys_item_id: u32,
+    pub egg_id: u32,
+    pub whack_count: u32,
+    pub selected_idx: u32,
+    pub flag1: u8,
+    pub flag2: u8,
+}
+
+impl BasketWhackRequest568 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let slot_mode = r.u8()?;
+        let field_a = r.u32()?;
+        let hammer_sys_item_id = r.u32()?;
+        let egg_id = r.u32()?;
+        let whack_count = r.u32()?;
+        let selected_idx = r.u32()?;
+        let flag1 = r.u8()?;
+        let flag2 = r.u8()?;
+        r.finish()?;
+        Ok(Self {
+            slot_mode,
+            field_a,
+            hammer_sys_item_id,
+            egg_id,
+            whack_count,
+            selected_idx,
+            flag1,
+            flag2,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.slot_mode)?;
+        out.u32(self.field_a)?;
+        out.u32(self.hammer_sys_item_id)?;
+        out.u32(self.egg_id)?;
+        out.u32(self.whack_count)?;
+        out.u32(self.selected_idx)?;
+        out.u8(self.flag1)?;
+        out.u8(self.flag2)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BasketThrowAwayRequest572 {
+    pub egg_id: u32,
+    pub slot_mode: u8,
+}
+
+impl BasketThrowAwayRequest572 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let egg_id = r.u32()?;
+        let slot_mode = r.u8()?;
+        r.finish()?;
+        Ok(Self { egg_id, slot_mode })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u32(self.egg_id)?;
+        out.u8(self.slot_mode)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BingBingSpinRequest562 {
+    pub card_mode: u8,
+    pub coupon_sn: u32,
+    pub count: u32,
+}
+
+impl BingBingSpinRequest562 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let card_mode = r.u8()?;
+        let coupon_sn = r.u32()?;
+        let count = r.u32()?;
+        r.finish()?;
+        Ok(Self {
+            card_mode,
+            coupon_sn,
+            count,
+        })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.card_mode)?;
+        out.u32(self.coupon_sn)?;
+        out.u32(self.count)?;
+        Ok(out.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BigLuckBoxOpenRequest563 {
+    pub box_type: u8,
+    pub item_sn: u32,
+}
+
+impl BigLuckBoxOpenRequest563 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let box_type = r.u8()?;
+        let item_sn = r.u32()?;
+        r.finish()?;
+        Ok(Self { box_type, item_sn })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.box_type)?;
+        out.u32(self.item_sn)?;
+        Ok(out.0)
+    }
+}
+
+/// `C->S 571 (0x23b)` (`0x1076adb` / `0xbec4b0`): open Basket Egg dialog request (`u8 mode`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BasketOpenRequest571 {
+    pub mode: u8,
+}
+
+impl BasketOpenRequest571 {
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let mode = r.u8()?;
+        r.finish()?;
+        Ok(Self { mode })
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.mode)?;
+        Ok(out.0)
+    }
+}
+
+/// `S->C 294 (0x126)` (`0xd85940`): server-side open `CBasketDlg` (`u8 mode(0..1), u8 flag, u32 item_id`).
+pub fn encode_open_basket_294(mode: u8, flag: u8, item_id: u32) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(mode.min(1))?;
+    out.u8(flag)?;
+    out.u32(item_id)?;
+    Ok(out.0)
+}
+
+/// Entry inside `S->C 292` (`CBasketDlg::0x129ac60`) `CISmartStream`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BasketEggEntry292 {
+    pub egg_id: u32,
+    pub hammer_sys_item_id: u32,
+    pub egg_group_or_cost: u32,
+    pub label: Vec<u8>,
+    pub egg_color: u8,
+}
+
+/// `S->C 292 (0x124)` (`0x129ac60`): `u32 count` + (when `count > 0`) `CISmartStream`.
+pub fn encode_basket_list_292(entries: &[BasketEggEntry292]) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    let count = u32::try_from(entries.len()).map_err(|_| bad_seasonal_body())?;
+    out.u32(count)?;
+    if !entries.is_empty() {
+        let mut inner = Vec::with_capacity(entries.len() * 24);
+        for e in entries {
+            inner.extend_from_slice(&e.egg_id.to_le_bytes());
+            inner.extend_from_slice(&e.hammer_sys_item_id.to_le_bytes());
+            inner.extend_from_slice(&e.egg_group_or_cost.to_le_bytes());
+            push_str32(&mut inner, &e.label)?;
+            inner.push(e.egg_color);
+        }
+        let stream = encode_smart_stream_18_raw(&inner)?;
+        out.blob(&stream)?;
+    }
+    Ok(out.0)
+}
+
+/// `S->C 293 (0x125)` (`0x129ae70`): `u32 count`, `count * (u32 sys_item_id, u32 qty)`.
+pub fn encode_basket_display_293(items: &[(u32, u32)]) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    let count = u32::try_from(items.len()).map_err(|_| bad_seasonal_body())?;
+    out.u32(count)?;
+    for &(sys_item_id, qty) in items {
+        out.u32(sys_item_id)?;
+        out.u32(qty)?;
+    }
+    Ok(out.0)
+}
+
+/// Single reward item inside `S->C 290` (`0x12aa56d`) `CISmartStream`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GachaponRewardItem290 {
+    pub item_sn: u32,
+    pub sys_item_id: u32,
+    pub term_or_expire: u32,
+    pub qty: u32,
+    pub extra_flag: u32,
+    pub prize_label: Vec<u8>,
+    pub is_rare_announce: u8,
+    /// Sub-items actually inserted into `CInventory` (`0x11aece0`) as `(sys_item_id, term, qty)`.
+    pub bag_inserts: Vec<(u32, u32, u32)>,
+}
+
+/// Unified `S->C 290 (0x122)` (`0x12aa3c8`) success payload.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GachaponSuccess290 {
+    pub slot_or_kind: u8,
+    pub consumed_item_sn: u32,
+    pub consumed_qty: u32,
+    pub bonus_coupon_add: u32,
+    pub timestamp_bits: u64,
+    pub result_flag: u8,
+    pub param_a: u32,
+    pub is_offline_prize: u8,
+    pub is_multi_mode: u8,
+    pub is_alt_mode: u8,
+    pub param_b: u32,
+    pub rewards: Vec<GachaponRewardItem290>,
+    pub extra_display: Vec<(u32, u32)>,
+}
+
+/// `S->C 290 (0x122)` error branch (`0x12aa2f8..0x12aa3c3`).
+pub fn encode_gachapon_result_290_err(
+    err_a: u32,
+    err_b: u32,
+    err_code: i8,
+    extra: Option<u32>,
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(0)?;
+    out.u32(err_a)?;
+    out.u32(err_b)?;
+    out.u8(err_code as u8)?;
+    match err_code {
+        3 => out.u8(extra.unwrap_or(0) as u8)?,
+        7 => out.u32(extra.unwrap_or(0))?,
+        _ => {}
+    }
+    Ok(out.0)
+}
+
+/// `S->C 290 (0x122)` success branch (`0x12aa3c8..0x12aaae0`).
+pub fn encode_gachapon_result_290_ok(res: &GachaponSuccess290) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(1)?;
+    out.u8(res.slot_or_kind)?;
+    out.u32(res.consumed_item_sn)?;
+    out.u32(res.consumed_qty)?;
+    out.u32(res.bonus_coupon_add)?;
+    out.u64(res.timestamp_bits)?;
+    out.u8(res.result_flag)?;
+    out.u32(res.param_a)?;
+    out.u8(res.is_offline_prize)?;
+    out.u8(res.is_multi_mode)?;
+    out.u8(res.is_alt_mode)?;
+    out.u32(res.param_b)?;
+
+    let mut inner = Vec::with_capacity(64 + res.rewards.len() * 48);
+    let reward_cnt = u8::try_from(res.rewards.len()).map_err(|_| bad_seasonal_body())?;
+    inner.push(reward_cnt);
+    for item in &res.rewards {
+        inner.extend_from_slice(&item.item_sn.to_le_bytes());
+        inner.extend_from_slice(&item.sys_item_id.to_le_bytes());
+        inner.extend_from_slice(&item.term_or_expire.to_le_bytes());
+        inner.extend_from_slice(&item.qty.to_le_bytes());
+        inner.extend_from_slice(&item.extra_flag.to_le_bytes());
+        push_str32(&mut inner, &item.prize_label)?;
+        inner.push(item.is_rare_announce);
+        let sub_cnt = u8::try_from(item.bag_inserts.len()).map_err(|_| bad_seasonal_body())?;
+        inner.push(sub_cnt);
+        for &(sub_sys_id, sub_term, sub_qty) in &item.bag_inserts {
+            inner.extend_from_slice(&sub_sys_id.to_le_bytes());
+            inner.extend_from_slice(&sub_term.to_le_bytes());
+            inner.extend_from_slice(&sub_qty.to_le_bytes());
+        }
+    }
+    let extra_cnt = u8::try_from(res.extra_display.len()).map_err(|_| bad_seasonal_body())?;
+    inner.push(extra_cnt);
+    for &(sys_id, qty) in &res.extra_display {
+        inner.extend_from_slice(&sys_id.to_le_bytes());
+        inner.extend_from_slice(&qty.to_le_bytes());
+    }
+    let stream = encode_smart_stream_18_raw(&inner)?;
+    out.blob(&stream)?;
+    Ok(out.0)
+}
+
 #[cfg(test)]
 mod wave3a_f6_codec_tests {
     use super::*;
@@ -1496,5 +1816,112 @@ mod wave3a_f6_codec_tests {
             .unwrap()
             .is_empty()
         );
+    }
+
+    #[test]
+    fn gachapon_and_basket_codecs_round_trip_and_match_kr00967_layout() {
+        let req569 = BasketListRequest569 { basket_type: 0 };
+        assert_eq!(
+            BasketListRequest569::decode(&req569.encode().unwrap()).unwrap(),
+            req569
+        );
+
+        let req568 = BasketWhackRequest568 {
+            slot_mode: 0,
+            field_a: 1,
+            hammer_sys_item_id: 150443,
+            egg_id: 1001,
+            whack_count: 1,
+            selected_idx: 0,
+            flag1: 1,
+            flag2: 0,
+        };
+        assert_eq!(
+            BasketWhackRequest568::decode(&req568.encode().unwrap()).unwrap(),
+            req568
+        );
+
+        let req572 = BasketThrowAwayRequest572 {
+            egg_id: 1001,
+            slot_mode: 0,
+        };
+        assert_eq!(
+            BasketThrowAwayRequest572::decode(&req572.encode().unwrap()).unwrap(),
+            req572
+        );
+
+        let req562 = BingBingSpinRequest562 {
+            card_mode: 1,
+            coupon_sn: 42,
+            count: 5,
+        };
+        assert_eq!(
+            BingBingSpinRequest562::decode(&req562.encode().unwrap()).unwrap(),
+            req562
+        );
+
+        let req563 = BigLuckBoxOpenRequest563 {
+            box_type: 0,
+            item_sn: 77,
+        };
+        assert_eq!(
+            BigLuckBoxOpenRequest563::decode(&req563.encode().unwrap()).unwrap(),
+            req563
+        );
+
+        let list292 = encode_basket_list_292(&[BasketEggEntry292 {
+            egg_id: 1001,
+            hammer_sys_item_id: 150443,
+            egg_group_or_cost: 1,
+            label: b"Alsong Egg".to_vec(),
+            egg_color: 2,
+        }])
+        .unwrap();
+        assert!(list292.len() > 10);
+
+        let disp293 = encode_basket_display_293(&[(50001, 5), (151350, 10)]).unwrap();
+        assert_eq!(disp293.len(), 4 + 2 * 8);
+
+        let err290 = encode_gachapon_result_290_err(1, 0, 3, Some(2)).unwrap();
+        assert_eq!(err290.len(), 1 + 4 + 4 + 1 + 1);
+        let mut r_err = Reader::new(&err290).unwrap();
+        assert_eq!(r_err.u8().unwrap(), 0);
+        assert_eq!(r_err.u32().unwrap(), 1);
+        assert_eq!(r_err.u32().unwrap(), 0);
+        assert_eq!(r_err.u8().unwrap(), 3);
+        assert_eq!(r_err.u8().unwrap(), 2);
+        r_err.finish().unwrap();
+
+        let ok290 = encode_gachapon_result_290_ok(&GachaponSuccess290 {
+            slot_or_kind: 0,
+            consumed_item_sn: 150443,
+            consumed_qty: 1,
+            bonus_coupon_add: 0,
+            timestamp_bits: 0,
+            result_flag: 0,
+            param_a: 0,
+            is_offline_prize: 0,
+            is_multi_mode: 0,
+            is_alt_mode: 0,
+            param_b: 0,
+            rewards: vec![GachaponRewardItem290 {
+                item_sn: 50001,
+                sys_item_id: 50001,
+                term_or_expire: 0,
+                qty: 5,
+                extra_flag: 0,
+                prize_label: b"Needle x5".to_vec(),
+                is_rare_announce: 0,
+                bag_inserts: vec![(50001, 0, 5)],
+            }],
+            extra_display: Vec::new(),
+        })
+        .unwrap();
+        let mut r_ok = Reader::new(&ok290).unwrap();
+        assert_eq!(r_ok.u8().unwrap(), 1);
+        assert_eq!(r_ok.u8().unwrap(), 0);
+        assert_eq!(r_ok.u32().unwrap(), 150443);
+        assert_eq!(r_ok.u32().unwrap(), 1);
+        assert!(ok290.len() > 40);
     }
 }
