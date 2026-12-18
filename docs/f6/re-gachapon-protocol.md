@@ -8,13 +8,13 @@ Tất cả các hộp thoại quay thưởng/đập trứng/mở rương trong `
 
 | Chức năng | Lớp UI | Hàm mở | Hàm kiểm tra bật | Nút `S→C 719` (`cat=0`) | Tình trạng trong `CA.exe 00967` gốc |
 |---|---|---|---|---|---|
-| **Quay BingBing (`럭키빙빙`)** | `CBingBingDlg` (`0x12a2080`) | `0x12a9870` | **`0x4960a0`** = `xor al, al; ret` (**LUÔN FALSE**) | `(0, 5)` `GlobalUI/BtBingBing` | **Bị Nexon biên dịch tắt cứng** và gỡ 14 tài nguyên (`GlobalUI/BtBingBing`, `Shop/BT_BingBing`, `Shop/S_BtLotGetFive`, `Gachapon/DaoLotCard..KephiLotCard`, `Gachapon/LotShutter`, `Gachapon/ChoiceItem*`). Không thể mở trên `CA.exe` chưa vá. |
+| **Quay BingBing (`럭키빙빙`)** | `CBingBingDlg` (`0x12a2080`) | `0x12a9870` | **`0x4960a0`** = `xor al, al; ret` (đã mở khóa 2 byte `32 c0 → b0 01` bởi `tools/f6_bingbing_assets.py`) | `(0, 5)` `GlobalUI/BtBingBing` + `Shop/S_BtLucky` | **Hồi sinh thành công 100%!** Toàn bộ 10 hoạt ảnh `Gachapon/*` (`DaoLotCard..KephiLotCard`, `LotShutter`, `ChoiceItem`), khung `S_DlgLot01..04`, nút `S_BtLucky`/`S_BtLotReset` và âm thanh `Wave/Ui_Gachapon*` đều còn nguyên trong `KR 00967`. Chỉ cần vá 2 byte `0x4960a7` + bổ sung `GlobalUI/BtBingBing` (lấy nguyên bản từ Boom VN `vn-116/fx.idx -> GlobalUI/BtGachapon`) + `Shop/S_BtLotGetFive` (đóng theo thứ tự chỉ mục `.idx` tăng dần không phân biệt hoa thường). |
 | **Đập trứng may mắn (`알쏭달쏭 쾅쾅`)** | `CBasketDlg` (`0x1293430`) | `0x12a99f0` | **`0x4960b0`** = `!IsDisabled(5)` (**BẬT SẴN**) | `(0, 0)` `GlobalUI/BtBasket` + `Shop/S_BtLuckyBasket` | **Sống 100%, đủ 52 ảnh**, hoạt động ngay trên `CA.exe` chưa vá. |
 | **Ngọc Phép / Hũ Ngọc (`매직마블`)** | `MarbleCoin` (`0xc02130`) | `0x12a9b00` | **`0xbfab30`** = `!IsDisabled(0x28)` (**BẬT SẴN**) | `(0, 1)` `BtMMarble` / `(0, 2)` `BtMarbleCoin` | **Sống 100%, đủ 118 ảnh**, hoạt động ngay trên `CA.exe` chưa vá. |
 | **Rương Siêu May Mắn (`빅럭박스`)** | `CBigLuckBoxDlg` (`0xbb41e0`) | `0x12a9cb0` | *(Không chặn)* (**BẬT SẴN**) | `(0, 3)` `GlobalUI/BtBigLuckBox` + `Shop/S_BtBigLuckbox` | **Sống 100%, đủ 42 ảnh**, hoạt động ngay trên `CA.exe` chưa vá. |
 | **Rương Kho Báu (`TreasureBox`)** | `CTreasureBoxDlg` (`0x1334200`) | `0x12a9d90` | **`0x12ab580`** = `xor al, al; ret` (**LUÔN FALSE**) | — | **Bị Nexon biên dịch tắt cứng.** |
 
-> **Quyết định kỹ thuật:** Vì `CBingBingDlg` bị Nexon tắt cứng bằng `xor al, al` tại `0x4960a0` và xóa 14 tài nguyên hoạt ảnh trong `KR 00967`, ta vẫn triển khai đầy đủ động cơ **`CGachaponSingleton`** dùng chung (hỗ trợ cả `C→S 562` nếu sau này chủ dự án quyết định mở khóa client bằng hook DLL + vẽ lại bộ thẻ), đồng thời nghiệm thu Wine thật ngay trên **`CBasketDlg` (F6-02 Đập trứng may mắn)** chạy 100% nguyên bản không cần vá `CA.exe`.
+> **Quyết định kỹ thuật:** Nhánh cô lập `feat/f6-full` đã hồi sinh **cả F6-01 Quay BingBing (`CBingBingDlg`) và F6-02 Đập trứng may mắn (`CBasketDlg`)** dùng chung động cơ `CGachaponSingleton` (`S→C 290` với ngày giờ Windows OLE `DATE` thật + giao dịch SQLite nguyên tử). Công cụ tái lập asset & mở khóa 2 byte client nằm tại `tools/f6_bingbing_assets.py`.
 
 ## 2. Bảng Opcode đã xác nhận từ `kr-full.exe`
 
@@ -90,4 +90,6 @@ Tất cả các hộp thoại quay thưởng/đập trứng/mở rương trong `
 - `stock_id = 1500590` → `sys_item_id = 150443` (`스페셜 쾅쾅망치`, `ItemHammer11`) — Búa đập trứng đặc biệt
 - `stock_id = 1500592` → `sys_item_id = 150444` (`스페셜 쾅쾅망치 플러스`, `ItemHammer12`) — Búa đập trứng Plus
 - `stock_id = 1501440` → `sys_item_id = 87002` (`쾅쾅 망치(쿠폰용)`, `Icon/ItemHammer`) — Búa đập trứng thường
-- `stock_id = 8000281` (`럭키빙빙_글로리`, `Icon/ItemLottery26`) — Vé Lucky BingBing Glory
+- `stock_id = 8000281` → `sys_item_id = 150457` (`럭키빙빙_글로리`, `Icon/ItemLottery26`, category `0x22`) — Vé Lucky BingBing Glory
+- `stock_id = 8000140` → `sys_item_id = 153450` (`감마데이 가챠폰`, `Icon/ItemLottery30`) — Vé BingBing Gamma
+- `stock_id = 8000141` → `sys_item_id = 153451` (`감마데이 황금 가챠폰`, `Icon/ItemLottery31`) — Vé BingBing Hoàng Kim

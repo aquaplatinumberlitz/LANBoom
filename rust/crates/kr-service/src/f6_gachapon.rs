@@ -39,7 +39,16 @@ pub const PLUS_HAMMER_SYS_ID: u32 = 150_444;
 pub const PLUS_HAMMER_STOCK_ID: u32 = 1_500_592;
 pub const COUPON_HAMMER_SYS_ID: u32 = 87_002;
 pub const COUPON_HAMMER_STOCK_ID: u32 = 1_501_440;
+/// Verified `KR 00967` BingBing Coupon item IDs from `fxstock3.ini`:
+/// - `150457` (`stock_id = 8000281`, `럭키빙빙_글로리`, `Icon/ItemLottery26`)
+/// - `153450` (`stock_id = 8000140`, `감마데이 가챠폰`, `Icon/ItemLottery30`)
+/// - `153451` (`stock_id = 8000141`, `감마데이 황금 가챠폰`, `Icon/ItemLottery31`)
+pub const BINGBING_GLORY_SYS_ID: u32 = 150_457;
 pub const BINGBING_COUPON_STOCK_ID: u32 = 8_000_281;
+pub const BINGBING_GAMMA_SYS_ID: u32 = 153_450;
+pub const BINGBING_GAMMA_STOCK_ID: u32 = 8_000_140;
+pub const BINGBING_GOLDEN_SYS_ID: u32 = 153_451;
+pub const BINGBING_GOLDEN_STOCK_ID: u32 = 8_000_141;
 
 /// Transparent LANBoom Basket Egg loot table (100% free-to-play design weights;
 /// every `sys_item_id` is verified in `kr-00967` `fxstock*.ini` and `ingame_tls/inventory.rs`).
@@ -218,6 +227,9 @@ impl F6GachaponEngine {
             SPECIAL_HAMMER_SYS_ID => Some(SPECIAL_HAMMER_STOCK_ID),
             PLUS_HAMMER_SYS_ID => Some(PLUS_HAMMER_STOCK_ID),
             COUPON_HAMMER_SYS_ID => Some(COUPON_HAMMER_STOCK_ID),
+            BINGBING_GLORY_SYS_ID => Some(BINGBING_COUPON_STOCK_ID),
+            BINGBING_GAMMA_SYS_ID => Some(BINGBING_GAMMA_STOCK_ID),
+            BINGBING_GOLDEN_SYS_ID => Some(BINGBING_GOLDEN_STOCK_ID),
             _ => None,
         };
         if let Some(stock_id) = stock_alias {
@@ -303,7 +315,7 @@ impl F6GachaponEngine {
                 let coupon_id = if req.coupon_sn != 0 {
                     req.coupon_sn
                 } else {
-                    BINGBING_COUPON_STOCK_ID
+                    BINGBING_GLORY_SYS_ID
                 };
                 self.execute_draws(
                     store,
@@ -451,7 +463,9 @@ impl F6GachaponEngine {
             result_flag: 0,
             param_a: 0,
             is_offline_prize: 0,
-            is_multi_mode: u8::from(rewards.len() > 1),
+            // Always 0 so `CGachaponSingleton` invokes `IGachaponHandler::vtable[2]`
+            // (`CBingBingDlg::0x12a60b0` & `CBasketDlg::0x12965a0`) for both 1x and 5x spins.
+            is_multi_mode: 0,
             is_alt_mode: 0,
             param_b: 0,
             rewards,
@@ -693,6 +707,90 @@ mod tests {
         assert_eq!(r2.consumed_remaining_qty, 3);
         assert_eq!(r2.fallback_lucci_credited, 3_000);
         assert_eq!(r2.profile.lucci, r1.profile.lucci + 3_000);
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn bingbing_spin_1x_and_5x_deduct_glory_coupons_and_persist_after_reopen() {
+        let db = temp_db_path("bingbing");
+        let pid = {
+            let mut store = Store::open(&db).expect("open");
+            let account = store
+                .create_account(
+                    &TEST_ADMIN,
+                    "bingbing_player",
+                    "BingBingTester",
+                    b"StrongPass123!",
+                    Some(1_700_000_000),
+                )
+                .expect("create account");
+            let pid = account.player_id;
+            let mut engine = F6GachaponEngine::default();
+
+            let spin1 = BingBingSpinRequest562 {
+                card_mode: 0,
+                coupon_sn: BINGBING_GLORY_SYS_ID,
+                count: 1,
+            }
+            .encode()
+            .unwrap();
+            // 1. 0 coupons -> error `ok == 0`
+            let err_out = engine
+                .dispatch(&mut store, pid, 562, &spin1, 1_700_000_010)
+                .unwrap();
+            assert_eq!(err_out[0].opcode, 290);
+            assert_eq!(
+                kr_wire::read_uint(&err_out[0].body[..1], kr_wire::Width::U8).unwrap(),
+                0
+            );
+
+            // 2. Grant 7 BingBing Glory coupons (150457) -> spin 1x + spin 5x -> 1 remaining
+            let coupon_sku = format!("kr-sysitem-{BINGBING_GLORY_SYS_ID}");
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &coupon_sku,
+                    ItemGrant::Stackable { max_stack: 9999 },
+                    7,
+                    "seed-bingbing-7",
+                    Some(1_700_000_011),
+                )
+                .unwrap();
+            let ok1 = engine
+                .dispatch(&mut store, pid, 562, &spin1, 1_700_000_012)
+                .unwrap();
+            assert_eq!(
+                kr_wire::read_uint(&ok1[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+
+            let spin5 = BingBingSpinRequest562 {
+                card_mode: 0,
+                coupon_sn: BINGBING_GLORY_SYS_ID,
+                count: 5,
+            }
+            .encode()
+            .unwrap();
+            let ok5 = engine
+                .dispatch(&mut store, pid, 562, &spin5, 1_700_000_015)
+                .unwrap();
+            assert_eq!(
+                kr_wire::read_uint(&ok5[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1
+            );
+            pid
+        };
+
+        let reopened = Store::open(&db).expect("reopen");
+        let inv = reopened.list_inventory(pid, 1_700_000_050).unwrap();
+        let coupon_sku = format!("kr-sysitem-{BINGBING_GLORY_SYS_ID}");
+        let coupon_row = inv.iter().find(|i| i.sku_id == coupon_sku).expect("coupons");
+        assert_eq!(coupon_row.quantity, 1, "7 - 1 - 5 = 1 coupon left");
+        assert!(
+            inv.iter().any(|i| i.sku_id != coupon_sku),
+            "at least one reward persisted across reopen"
+        );
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 }

@@ -10,11 +10,11 @@
 - `ĐANG CODE` — Đang viết Rust/DB + test đơn vị.
 - `PASS WINE THẬT` — Đã nghiệm thu đủ: RE doc + `cargo test` xanh + ảnh chụp thao tác thật trên Wine cô lập + xác nhận túi đồ/DB sau relogin.
 
-## Bảng theo dõi tổng quan (1/11 đạt `PASS WINE THẬT`, 1 bị Nexon tắt cứng trong client gốc)
+## Bảng theo dõi tổng quan (2/11 đạt `PASS WINE THẬT`)
 
 | Mã | Tầng | Tính năng | Trạng thái | Hồ sơ RE | Bằng chứng Wine thật | Ghi chú thực tế |
 |---|---|---|---|---|---|---|
-| **F6-01** | 1 | Quay BingBing (`럭키빙빙`) | `BỊ NEXON TẮT CỨNG` | [re-gachapon-protocol.md](re-gachapon-protocol.md) | — | `0x4960a0 = xor al, al` (luôn false) + thiếu 14 ảnh trong `KR 00967`. Server dùng chung động cơ Gachapon với F6-02; chỉ mở trên client nếu chủ dự án duyệt vá hook DLL + bổ sung ảnh. |
+| **F6-01** | 1 | Quay BingBing (`럭키빙빙`) | `PASS WINE THẬT` | [re-gachapon-protocol.md](re-gachapon-protocol.md) | Wine cô lập 2 phiên bản L10n v14 (`unshare -Urn`, `:91`, `01..07*.png` + SQLite relogin) | Đã hồi sinh hoàn chỉnh: mở khóa 2 byte `0x4960a7` (`32 c0 → b0 01`), nạp nút `GlobalUI/BtBingBing` gốc Boom VN (`vn-116`) + `Shop/S_BtLotGetFive` vào `.idx` đã sắp xếp (`tools/f6_bingbing_assets.py`), tận dụng 10 hoạt ảnh thẻ nhân vật & âm thanh có sẵn trong `KR 00967`, bật cờ `S→C 719 (0,5)`, bán vé `150457` bằng Vàng miễn phí trong `TLShop`. Đã quay thật (`C→S 562 → S→C 290`) trừ vé `7→6` ngay trên màn hình, lật thẻ ra `Lo xo (x10)`, đăng nhập lại kiểm tra Túi đồ giữ đúng cả `Lò xo` và `6` vé. |
 | **F6-02** | 1 | Đập trứng may mắn (`알쏭달쏭 쾅쾅`) | `PASS WINE THẬT` | [re-gachapon-protocol.md](re-gachapon-protocol.md) | Wine cô lập 2 phiên (`unshare -Urn`, `:91`, `01..07*.png` + SQLite relogin) | Nút `ĐẬP TRỨNG` (`S→C 719 (0,0)`), mở bảng `571→294`, tải 5 trứng `569/570→292/293` (`"Egg/Basic"`), đổi trứng `572`, đập trứng `568→290` trừ búa `05→04` + cộng quà thật nguyên tử trong SQLite, đăng nhập lại giữ nguyên `04` búa & quà (`cargo test` 13/13 xanh). |
 | **F6-03** | 1 | `MagicMarket` & `TLShop` | `DEMO/STUB CŨ` | — | — | `TLShop` đã mua/trừ DB thật (~80%); `MagicMarket` đang là demo cộng đồ không trừ nguyên liệu — cần sửa thật. |
 | **F6-04** | 1 | `Attendance` & `DailyMission` / `Quest` | `DEMO/STUB CŨ` | — | — | Đang ẩn nút; code cũ chỉ lưu RAM, không khóa ngày thật và không nối tiến độ trận. |
@@ -33,3 +33,4 @@
   - Hoàn tất RE giao thức `CGachaponSingleton` ([re-gachapon-protocol.md](re-gachapon-protocol.md)): chứng minh **F6-01 Quay BingBing (`럭키빙빙`)** bị Nexon tắt cứng bằng `0x4960a0 = xor al, al` + gỡ 14 ảnh trong `KR 00967`.
   - Triển khai động cơ Gachapon dùng chung (`kr-wire` + `f6_gachapon.rs` + `Store::f6_gachapon_spin_atomic` SQLite nguyên tử + bán Búa bằng Lucci miễn phí trong `TLShop`).
   - Nghiệm thu **F6-02 Đập trứng may mắn (`TRỨNG BÍ ẨN BÙM BÙM`)** đạt **`PASS WINE THẬT`** trên Wine cô lập 2 phiên: mở bảng, hiện đủ 5 quả trứng màu (`"Egg/Basic"`), bấm `TRỨNG MỚI` (`C→S 572`), bấm đập trứng (`C→S 568 → S→C 290` với Windows OLE `DATE` thật) trừ búa sống `05 → 04` + nhận quà thật trong SQLite, tắt game đăng nhập lại giữ nguyên búa & vật phẩm.
+  - Hồi sinh và nghiệm thu **F6-01 Quay BingBing (`BINGBING MAY MẮN`)** đạt **`PASS WINE THẬT`** trên client nâng cấp **L10n v14** (đã có nút `N.VỤ CLAN` sắc nét mới): phát hiện 10 hoạt ảnh thẻ nhân vật `Gachapon/*` & khung `S_DlgLot01..04` + âm thanh vẫn còn nguyên trong `KR 00967`; viết `tools/f6_bingbing_assets.py` nạp nút `GlobalUI/BtBingBing` gốc từ Boom VN `vn-116` + `Shop/S_BtLotGetFive` theo đúng thứ tự binary-search `.idx` và vá 2 byte `0x4960a7`; xác nhận quay thẻ `C→S 562 → S→C 290` lật ra `Lo xo (x10)`, trừ vé `7→6` sống và hiện đủ trong Túi đồ sau đăng nhập lại. Ghi nhận 1 chuỗi L10n nhỏ chưa dịch (`ChoiceGachaponCard0` khi di chuột lên thẻ) để đánh bóng đợt L10n sau.

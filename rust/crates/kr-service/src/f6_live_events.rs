@@ -260,6 +260,22 @@ impl F6LiveEventsEngine {
                     sale_price: 1000,
                     is_hot: 1,
                 },
+                TlShopCatalogEntry {
+                    tl_item_key: 8,
+                    flag: 1,
+                    sys_item_id: crate::f6_gachapon::BINGBING_GLORY_SYS_ID,
+                    title: b"BingBing Ticket (x5)".to_vec(),
+                    qty: 5,
+                    duration_days: 0,
+                    grade: 2,
+                    badge_text: b"FREE".to_vec(),
+                    desc_text: b"Lucky BingBing free Lucci ticket".to_vec(),
+                    category: 1,
+                    currency: 0,
+                    orig_price: 3000,
+                    sale_price: 1500,
+                    is_hot: 1,
+                },
             ];
         }
         vec![
@@ -375,6 +391,22 @@ impl F6LiveEventsEngine {
                 sale_price: 1000,
                 is_hot: 1,
             },
+            TlShopCatalogEntry {
+                tl_item_key: 8,
+                flag: 1,
+                sys_item_id: crate::f6_gachapon::BINGBING_GLORY_SYS_ID,
+                title: b"Ve quay BingBing (x5)".to_vec(),
+                qty: 5,
+                duration_days: 0,
+                grade: 2,
+                badge_text: b"FREE".to_vec(),
+                desc_text: b"Ve quay BingBing Lucci mien phi".to_vec(),
+                category: 1,
+                currency: 0,
+                orig_price: 3000,
+                sale_price: 1500,
+                is_hot: 1,
+            },
         ]
     }
 
@@ -422,7 +454,8 @@ impl F6LiveEventsEngine {
         // - Both `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) stay cleanly hidden on the
         //   Lobby toolbar while working live events (`BtTLShop`, `BtMagicMarket`) remain active.
         // Enable working F6 toolbar entries (`(0, 0)` = `BtBasket` Đập trứng may mắn,
-        // `(0, 4)` = `BtTLShop`, `(2, 11)` = `BtMagicMarket`) while keeping unfinished
+        // `(0, 4)` = `BtTLShop`, `(0, 5)` = `BtBingBing` Quay BingBing,
+        // `(2, 11)` = `BtMagicMarket`) while keeping unfinished
         // `BtDailyCa` (`(1, 8)`) and `BOOM PASS` (`(1, 9)`) cleanly hidden.
         Ok(vec![C4Delivery::packet(
             player_id,
@@ -431,6 +464,7 @@ impl F6LiveEventsEngine {
                 &[
                     (0, 0, true),
                     (0, 4, true),
+                    (0, 5, true),
                     (1, 8, false),
                     (1, 9, false),
                     (2, 11, true),
