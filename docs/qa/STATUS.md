@@ -13,6 +13,19 @@ cho result-close và re-login trên candidate này. Chuỗi thắng liên tiếp
 promotion/champion/reward mùa vẫn chưa chạy; các FAIL/BLOCKED lịch sử của build
 khác được giữ nguyên.
 
+### Tournament full win chain · candidate 100 ms · 19/12/2026
+
+Lượt `qa1219-tournament-win-chain-r6` dùng cùng server candidate
+`f791ce9f4c8e76c2701b7765f48d9f496530f25ff89cd44d0f673a7f52e579e0` và client
+`95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`. Sau khi
+`TournamentElim695` tạo nhánh 8 hạt, người chơi thắng thật ba trận liên tiếp
+trong cùng phiên hai client. Sidecar xác nhận `round_stage 0 → 1 → 2 → 3`,
+`state=2`, `champion_name=pipiz`, `rewarded=1`, `round_wins=3`; mỗi vòng có hai
+`175` và hai `return180`, không lỗi đóng kết quả. Đây là **TOURNAMENT-BRACKET
+FULL_PROGRESSION_PASS** cho QF/SF/Final/champion/settlement trên candidate này.
+Reconnect sau champion và kiểm đa ngôn ngữ vẫn chưa chạy; các FAIL/BLOCKED build
+khác được giữ nguyên.
+
 ### Candidate result-close 100 ms · 19/12/2026
 
 Bản sửa Rank/result-close `fb9fb8f8` đã được build và đóng gói riêng trên candidate 100 ms:
@@ -401,7 +414,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 | Ca | Trạng thái hiện tại | Bằng chứng | Giới hạn còn mở |
 |---|---|---|---|
 | `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_PASS** | `qa1219-ranked-lifecycle-candidate-100-r8/`; queue → bot room → Ready → trận → result → đóng sớm → logout/relogin, `return180` hai stream, sidecar ELO/history | Chuỗi thắng liên tiếp, promotion/champion/reward mùa chưa kiểm; giữ FAIL lịch sử build khác |
-| `TOURNAMENT-BRACKET` | **PASS_CORE / QF_RESULT_PASS / PROGRESSION_BLOCKED** | `qa1218-tournament-followup-r2/`; bracket 8 hạt → Ready → trận QF thật → `175` trên hai stream → bảng kết quả; snapshot sidecar trước cleanup | Sidecar vẫn `round_stage=0,state=1`, `champion_name=null,rewarded=0`, history rỗng; SF/Final/champion/reconnect chưa đóng |
+| `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS** | `qa1219-tournament-win-chain-r6/`; 8 hạt → QF → SF → Final, `round_stage 0→1→2→3`, champion `pipiz`, `rewarded=1`, settlement/`return180` mỗi vòng | Reconnect sau champion và EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
 | `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549` | Peer movement, Shop/cổng, relogin |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
 | `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
