@@ -151,13 +151,15 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 
 | Ca | Trạng thái hiện tại | Bằng chứng | Giới hạn còn mở |
 |---|---|---|---|
-| `RANKED-SUPER` | **FAIL_RUNTIME** | `qa1218-ranked-super-runtime-r2/`; hai client level 55, 672/673 dispatch nhưng không rời panel | Ghi packet body 672, sửa response/routing, chơi trận và kiểm ELO/settlement/rejoin |
-| `TOURNAMENT-BRACKET` | **PASS_CORE** | `qa1218-tournament-runtime-r1/004-A-tournament.png`, `runtime_observation.json`; DB có `f6_tournament_records` 1 human + 7 bot | Chưa chơi đủ 3 vòng, champion reward, reconnect; candidate cần đóng gói lại sau bản sửa `9c8a6ae4` |
+| `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_BLOCKED** | `qa1218-ranked-super-sidecar-r3/`; queue → bot room → Ready → trận → result, sidecar ELO/history | Rời result về lobby và relogin/rejoin chưa đóng; giữ FAIL lịch sử |
+| `TOURNAMENT-BRACKET` | **PASS_CORE** | `qa1218-tournament-room-probe-r2/009-A-after-cup.png`; bảng 8 hạt, 1 người + 7 bot, `695` và `519 (2,2)` | Chưa chơi đủ QF/SF/Final, champion reward, reconnect |
 | `PLAZA-SQUARE` | **PARTIAL** | `qa1218-plaza-fishing-runtime-r3/`; channel switch, stage, actors và nền Pond1 hiện đúng | Peer movement, Shop/cổng, back-to-lobby và relogin |
 | `PLAZA-FISHING` | **PASS_CORE** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; events 664/bite/664 và Lucci `1840200 → 1840700` | Relogin persistence, peer view, duplicate catch và hết phiên |
 | `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
 
-`RANKED-SUPER` là blocker P0 mới cần xử lý trước khi chuyển trọng tâm Shop/item.
+`RANKED-SUPER` đã vượt blocker gameplay cốt lõi trên candidate 100 ms; blocker còn
+lại là lifecycle/rejoin. Chỉ chuyển trọng tâm Shop/item sau khi hoàn tất các nhánh
+Tournament và Plaza còn mở ở bảng trên.
 Không sửa hoặc xóa các run FAIL/BLOCKED cũ; raw probe và fixture giữ trong
 `local/runs/qa1218-priority-fixtures/` để lặp lại.
 
