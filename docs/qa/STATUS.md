@@ -66,6 +66,28 @@ Hồi quy `qa1219-rank-candidate-pvp-rewards` trên cùng archive đạt **PVP-R
 (hai ván, settlement/UI/DB đúng). Unit `p532_crash_hunter` đạt **6/6** và
 `elimination_tournament` đạt **2/2** sau bản sửa. Candidate chưa được merge hoặc phát hành.
 
+### Rental expiry bounded verification · candidate VI · 19/12/2026
+
+Hai lượt `qa1220-gear-rent-expire-r2` và `qa1220-gear-rent-expire-r7` dùng fixture
+`rent56` với `kr-item-1602075` hết hạn trong phiên, package client SHA-256
+`72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790` và server
+`qa1218-shop-l10n-v13-r4/BoomServer-current.tar.gz`. Lượt r2 xác nhận row hết hạn
+vẫn được lưu trong `player_inventory` sau refresh/relogin; đây là trạng thái
+`active=false`, không phải bằng chứng item còn được sử dụng. Lượt r7 kiểm lại
+ảnh và thao tác thật: S→C 224 chỉ đồng bộ một item còn hiệu lực (`emitted=1`),
+item hết hạn không xuất hiện như một mục sử dụng được; thử mở đăng ký bomb sau
+expiry chỉ cho phép bomb vĩnh viễn còn lại (`sys_item_id=153199`), không ghi
+được item `1602075`. Unit `equip_requires_owned_active_item_in_its_catalog_slot_and_replaces_slot`
+đạt **PASS** (1/1), bao gồm điều kiện `expires_at == now` bị từ chối và
+`list_inventory.active=false`. Vì vậy phần server projection/equip của `GEAR-RENT`
+được nâng **PASS_CORE** trên build này; row DB giữ lại để audit. Visual badge/countdown
+KR đầy đủ và peer view sau expiry vẫn chưa có golden độc lập, tiếp tục ghi
+`BLOCKED` riêng cho phần đó. Raw evidence giữ nguyên tại
+`local/runs/qa1220-gear-rent-expire-r2/` và `local/runs/qa1220-gear-rent-expire-r7/`;
+probe r7 có nhãn harness cũ `FAIL_EXPIRED_USABLE`, nhưng event và ảnh cho thấy
+đó là nhầm lẫn của verdict khi bomb vĩnh viễn `1602076` được chọn, không phải
+đường dùng item hết hạn.
+
 ### Follow-up runtime hiện tại · 19/12/2026
 
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
