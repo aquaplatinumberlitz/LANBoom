@@ -257,6 +257,14 @@ ghi được `268` sub 2 (upload), không có `S→C 666`, và thư mục native
 chơi trận. Cần recipe điều khiển đúng nút LƯU/đường upload và fixture store
 được tạo thành công trước khi kiểm chọn map, đồng bộ peer và trận 2P.
 
+Lượt `qa1219-custom-map-fixture-r1` đã nạp một record normalized hợp lệ vào
+store thử trước khi khởi động package chuẩn. Client vẫn chỉ phát `C→S 268`
+sub 9/sub 1, không nhận `S→C 666` và không hiển thị card map; store file tồn
+tại nhưng đường list/upload native chưa được nối vào UI. Đây là bằng chứng
+**BLOCKED** bổ sung cho thiếu route/recipe runtime, không phải bằng chứng map
+fixture được client chấp nhận. Ảnh, packet và `probe.json` nằm trong
+`local/runs/qa1219-custom-map-fixture-r1/`.
+
 #### P0 runtime follow-up · candidate 100 ms · 19/12/2026
 
 - `qa1219-pve-boss-current-r2` chạy đúng recipe `PVE-BOSS` trên server package r10, client 100 ms và fixture Monster hiện tại. Hai client vào `MonWarsBBR`, nhưng probe idle 8 giây không ghi placement, death hoặc action stream quy được cho boss; giữ **BLOCKED** ở oracle/AI semantic, không suy ra boss không hoạt động và không sửa gameplay. Bằng chứng: `local/runs/qa1219-pve-boss-current-r2/PVE-BOSS/1/boss-ai-probe.json`. Lượt r1 chỉ lỗi khóa runner `Errno 11`, không tính kết quả.
@@ -445,7 +453,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 | `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS / RECONNECT_PASS** | `qa1219-tournament-win-chain-r7/`; 8 hạt → QF → SF → Final, champion `pipiz`, `rewarded=1`, sidecar giữ nguyên sau logout/relogin | EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
 | `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549`; `qa1219-plaza-shop-peer-r1/` kiểm Shop thật, đóng Shop, cổng Quảng trường → Caffe; `qa1219-plaza-peer-relogin-r1/` kiểm hai phía qua portal và relogin | Các portal khác, persistence câu cá; không suy rộng từ một zone |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
-| `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
+| `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; `qa1219-custom-map-fixture-r1/` có record store hợp lệ nhưng runtime chỉ phát `268` sub 9/1, không có `666`/card | Nối route list/upload native hoặc recipe author đúng, sau đó chọn map, 2P room và trận thật |
 
 `RANKED-SUPER` đã vượt blocker gameplay cốt lõi trên candidate 100 ms; blocker còn
 lại là lifecycle/rejoin. Chỉ chuyển trọng tâm Shop/item sau khi hoàn tất các nhánh
