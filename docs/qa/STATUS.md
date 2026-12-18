@@ -43,15 +43,16 @@ linter và regression Rust, không thay thế các ca Wine hành vi ở dưới.
 Theo chỉ đạo mới nhất, năm ca được đăng ký thêm: `RANKED-SUPER` (P0),
 `TOURNAMENT-BRACKET` (P0), `PLAZA-SQUARE` (P1), `PLAZA-FISHING` (P1) và
 `CUSTOM-MAP` (P1). Lô gate có giới hạn
-`local/runs/qa1218-priority-modes-runtime-gate-r1/` đã chạy trên server candidate
-hiện tại: `CATALOG` PASS (373 map geometries, 8.165 stock rows), còn cả năm ca
-runtime đều **BLOCKED manual** vì runner chưa có recipe thao tác và oracle UI/
-gameplay tương ứng. Đây là blocker có bằng chứng, không phải PASS hay suy đoán
-mode không hoạt động; năm ca chưa được cộng vào aggregate build-specific vì lô
-gate không có player package/fixture đủ điều kiện cho bảng runtime. Lô tiếp theo
-phải mở recipe và fixture có kiểm UI, packet, trạng thái server/DB và kết quả
-trận thật sau khi hoàn tất các ca PvP/Monster/Boss đang dở, trước khi mở rộng
-Shop/item/trang phục.
+`local/runs/qa1218-priority-modes-runtime-gate-r1/` giữ nguyên BLOCKED lịch sử.
+Đã mở probe runtime trên đúng candidate 100 ms: `TOURNAMENT-BRACKET` đạt
+**PASS_CORE** khi mở nhánh 8 hạt (1 người level 55 + 7 bot), `PLAZA-FISHING`
+đạt **PASS_CORE** cho Pond1 → cast → bite → catch, thưởng +500 Lucci đúng một
+lần; `RANKED-SUPER` **FAIL_RUNTIME** vì hai tài khoản level 55 đều vẫn ở panel
+sau `BẮT ĐẦU`, không có waiting/countdown/room; `CUSTOM-MAP` tiếp tục
+**BLOCKED** vì danh sách chỉ có placeholder và chưa có map store fixture.
+`PLAZA-SQUARE` mới xác nhận vào Pond1, đồng bộ stage/actors và nền Quảng trường;
+Shop, cổng, peer và quay lại sảnh vẫn mở. Các kết quả này chưa cộng vào aggregate
+93 ca cho đến khi có report chuẩn của runner; không kế thừa PASS lịch sử khác hash.
 
 Repo có bằng chứng runtime lịch sử: rank ở `local/runs/p501a-verify/`, Plaza ở
 `local/runs/p501b-verify/` và `p496-plaza-verify/`, câu cá ở
@@ -64,9 +65,9 @@ phải kiểm ghép trận/luật/kết quả/DB/lifecycle thật trên gói hi�
 Lô contract hiện tại `local/runs/qa1218-priority-modes-static-r1/` trên HEAD
 `ed62fac3` đạt **97/97 test Rust**, gồm Plaza/social, CustomMap store/admin/wire,
 F6 event runtime, policy kinh tế và mode wire; `test_run_qa` **33/33** và
-`check_docs` **PASS**. Đây là bằng chứng tĩnh/contract, không nâng năm ca runtime
-mới lên PASS. Năm ca hiện có lần chạy gate ở trạng thái `BLOCKED manual`; cần mở
-lô có fixture và recipe thao tác riêng, giữ riêng mọi lỗi khởi động/harness.
+`check_docs` **PASS**. Đây là bằng chứng tĩnh/contract, không thay thế các ca
+runtime. Các ca đã mở recipe được ghi ở bảng follow-up bên dưới; những phần chưa
+có fixture hoặc chưa chơi đủ trận vẫn giữ `BLOCKED`/giới hạn riêng.
 
 Lô contract bổ sung `local/runs/qa1218-priority-modes-contract-r2/` trên HEAD
 `3511c124` đạt **6/6** test `f6_matchmaking_tournament`, bao gồm ghép Rank,
@@ -78,6 +79,25 @@ Lô contract `local/runs/qa1218-priority-modes-contract-r4/` trên HEAD
 13. Lô này xác nhận policy, quota, relay/portal, fishing/event invariants và
 idempotency ở server; vẫn không thay thế kiểm client Wine, sprite, thao tác
 chuột, packet thực hoặc trận/lifecycle hai phía.
+
+### Follow-up runtime priority modes · candidate 100 ms · 18/12/2026
+
+Các probe dùng cùng cặp gói candidate (`client CA.exe` SHA-256
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, manifest
+`4b24d062ea5ef5ba40632d9f3e0330fd5134bd8279a84cb70d10d6bd2cf21d98`, server
+archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
+
+| Ca | Trạng thái hiện tại | Bằng chứng | Giới hạn còn mở |
+|---|---|---|---|
+| `RANKED-SUPER` | **FAIL_RUNTIME** | `qa1218-ranked-super-runtime-r2/`; hai client level 55, 672/673 dispatch nhưng không rời panel | Ghi packet body 672, sửa response/routing, chơi trận và kiểm ELO/settlement/rejoin |
+| `TOURNAMENT-BRACKET` | **PASS_CORE** | `qa1218-tournament-runtime-r1/004-A-tournament.png`, `runtime_observation.json`; DB có `f6_tournament_records` 1 human + 7 bot | Chưa chơi đủ 3 vòng, champion reward, reconnect |
+| `PLAZA-SQUARE` | **PARTIAL** | `qa1218-plaza-fishing-runtime-r3/`; channel switch, stage, actors và nền Pond1 hiện đúng | Peer movement, Shop/cổng, back-to-lobby và relogin |
+| `PLAZA-FISHING` | **PASS_CORE** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; events 664/bite/664 và Lucci `1840200 → 1840700` | Relogin persistence, peer view, duplicate catch và hết phiên |
+| `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
+
+`RANKED-SUPER` là blocker P0 mới cần xử lý trước khi chuyển trọng tâm Shop/item.
+Không sửa hoặc xóa các run FAIL/BLOCKED cũ; raw probe và fixture giữ trong
+`local/runs/qa1218-priority-fixtures/` để lặp lại.
 
 
 ### 100 ms candidate on current server · 18/12/2026
