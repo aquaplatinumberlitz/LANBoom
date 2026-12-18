@@ -274,8 +274,14 @@ những SKU/mẫu đã đối chiếu, không suy rộng cho toàn bộ 8.165 d�
 `qa1218-ready-early-100-current-r1` đã thử đúng một lượt trên candidate 100 ms;
 catalog PASS nhưng thao tác Ready không rơi vào cửa sổ timing được yêu cầu nên
 giữ **READY-EARLY BLOCKED** (`local/runs/qa1218-ready-early-100-current-r1/`).
-Đây là thiếu bằng chứng timing, không phải kết luận server sai luật và không lặp
-thêm khi chưa có fixture điều khiển thời điểm tốt hơn.
+Đây là thiếu bằng chứng timing, không phải kết luận server sai luật.
+
+Lượt `qa1218-ready-early-oracle-r2` đã sửa thứ tự probe để không gửi `team()`
+trước guest Ready: host tạo phòng pre-setup, guest join rồi gửi 95 ngay sau 585.
+Runtime vẫn ghi `room_setup_written` trước Ready và giữ **BLOCKED**; evidence
+`local/runs/qa1218-ready-early-oracle-r2/READY-EARLY/1/events.json` cho thấy
+setup được server phát ngay khi guest 585 hoàn tất. Cần một capture native điều
+khiển thời điểm gửi 95 để phân biệt giới hạn GUI với luật server; không lặp vô hạn.
 
 Lượt `qa1218-rent-100-current-r1` đạt `RC3-7 PASS`: tooltip món thuê và món vĩnh
 viễn phân biệt đúng, thời hạn fixture 53 giờ được kiểm, account/DB không phát sinh

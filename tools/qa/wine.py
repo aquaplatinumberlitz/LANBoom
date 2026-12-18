@@ -2749,8 +2749,10 @@ class Batch:
                 maps = ("Zombie04", "Zombie04", "Gumiho01", "Gumiho01")
                 self.match(a, b, len(maps), False, maps)
             elif case.recipe == "ready-early":
-                b.create()
-                b.team()
+                # Keep the host's room in the pre-setup window.  Sending
+                # team/room setup before the guest's 95 is exactly what this
+                # regression case is meant to reject.
+                b.create(early=True)
                 start, frame = a.join(early=True)
                 a.ready(b, joined_frame=frame)
                 self.event(start, "native_tls_room_setup_written")
