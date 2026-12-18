@@ -114,6 +114,11 @@ worktree `qa/priority-runtime-1218` vẫn là diagnostic chưa commit.
 Lượt `cargo test --manifest-path rust/Cargo.toml -p kr-service
 f6_matchmaking_tournament --locked` sau chẩn đoán đạt **7/7**, nhưng đây chỉ là
 contract/engine evidence; không thay thế lỗi client Wine ở trên.
+Probe bổ sung `qa1218-ranked-super-runtime-botroom-r1/` dùng bản sao tạm bật
+bot-room/room target cũng giữ cả hai client ở panel sau `BẮT ĐẦU`; không được
+dùng kết quả này để thay đổi candidate chính thức. Giả thuyết “chỉ thiếu room
+đích” vì vậy chưa đủ giải thích, tiếp tục giữ **FAIL_RUNTIME** và tách kiểm
+payload/client state khỏi kiểm matchmaking server.
 
 
 ### 100 ms candidate on current server · 18/12/2026
