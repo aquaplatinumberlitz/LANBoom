@@ -52,6 +52,13 @@ phía, không disconnect; đây là kiểm hit, chưa phải kiểm hết giờ 
 Lỗi cửa sổ ở r1 được phân loại harness flaky, giữ raw nguyên vẹn và không cộng
 làm FAIL gameplay hiện tại.
 
+Lượt Shop smoke `qa1222-shop-bag-smoke-r1` trên cùng candidate đạt `CATALOG`
+PASS, `SHOP-OPEN` **PASS** và `BAG-OPEN` **PASS**: mở Shop, đóng về đúng lobby,
+mở túi và giữ nguyên ví/trang bị, không disconnect. Evidence ở
+`local/runs/qa1222-shop-bag-smoke-r1/`. Đây chỉ đóng smoke/lifecycle; các ca
+category/sprite/tooltip, mua–trang bị trong trận và peer projection vẫn cần
+fixture/golden riêng.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
