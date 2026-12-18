@@ -20,6 +20,11 @@ nguồn 200 ms vẫn được giữ như blocker riêng. Các số này chỉ á
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
 
+Lượt T1 `qa1218-t1-final` trên cùng server candidate đạt `CATALOG PASS`
+(373 map geometries, 8.165 stock rows), `L10N PASS` và `RUST PASS` (46 test).
+Evidence/nhật ký ở `local/runs/qa1218-t1-final/`; đây chỉ là kiểm dữ liệu,
+linter và regression Rust, không thay thế các ca Wine hành vi ở dưới.
+
 
 ### 100 ms candidate on current server · 18/12/2026
 
