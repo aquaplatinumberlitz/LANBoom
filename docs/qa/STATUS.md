@@ -2,10 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (85 ca,
-không cộng trùng giữa các lượt): **74 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **54/59 PASS, 0 FAIL, 5 BLOCKED**;
-P1 **18/24 PASS, 6 BLOCKED**;
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (88 ca,
+không cộng trùng giữa các lượt): **77 PASS, 0 FAIL, 11 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **56/61 PASS, 0 FAIL, 5 BLOCKED**;
+P1 **19/25 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -271,6 +271,17 @@ Evidence lần lượt ở `local/runs/qa1218-boss-exit-r2/BOSS-EXIT-ROSTER/1/`,
 `local/runs/qa1218-boss-exit-r2/BOSS-EXIT-HOST/1/` và
 `local/runs/qa1218-boss-exit-r2/BOSS-TIMEOUT/1/`. Đây là lifecycle runtime
 candidate 100 ms; không thay thế kiểm AI/damage semantic của `PVE-BOSS`.
+
+### Monster quit và timeout · 18/12/2026
+
+Lô `qa1218-monster-lifecycle-r2` đạt **PASS** cho `GOLEM-HOST-QUIT`,
+`GOLEM-GUEST-QUIT` và `SNOW-TIMEOUT`. Mỗi ca xác nhận client còn lại tiếp tục
+đúng nhánh kết thúc, hai đồng hồ/settlement không nhân đôi, UI/action window và
+DB khớp. Evidence ở
+`local/runs/qa1218-monster-lifecycle-r2/GOLEM-HOST-QUIT/1/`,
+`local/runs/qa1218-monster-lifecycle-r2/GOLEM-GUEST-QUIT/1/` và
+`local/runs/qa1218-monster-lifecycle-r2/SNOW-TIMEOUT/1/`. Đây là lifecycle
+runtime của candidate 100 ms; không suy ra toàn bộ AI hoặc các map khác.
 
 ### Monster roster runtime · 18/12/2026
 
