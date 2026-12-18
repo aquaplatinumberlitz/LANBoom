@@ -103,6 +103,14 @@ sau `BẮT ĐẦU`, không có waiting/countdown/room; `CUSTOM-MAP` tiếp tục
 Shop, cổng, peer và quay lại sảnh vẫn mở. Các kết quả này chưa cộng vào aggregate
 93 ca cho đến khi có report chuẩn của runner; không kế thừa PASS lịch sử khác hash.
 
+Lượt `qa1219-plaza-square-current-r1` trên candidate 100 ms đã đóng thêm chuỗi
+runtime ngắn: `!plaza` → nhận `native_tls_c4_square_staged/loaded`, ảnh render
+Quảng trường thật (`004-A-plaza.png`), gửi input di chuyển (`647/648/653`), bấm
+Back và nhận `native_tls_c4_plaza_returned`, rồi trở lại lobby; server còn ghi
+`690/549` cho luồng rời khu. Đây là **PASS_CORE** cho stage, input cục bộ và
+back-lifecycle. Peer movement, Shop/cổng trong Plaza và relogin vẫn chưa kiểm,
+nên tổng ca `PLAZA-SQUARE` giữ **PARTIAL**.
+
 Bản đóng gói lại sau sửa Tournament — 18/12
 
 `qa1218-tournament-fix-server-r5.tar.gz` được tạo lại bằng `tools/rust_service_package.py` từ toàn bộ binary release, manifest được kiểm tra thành công (SHA-256 archive `18b18452671bf12f77694202684bb9e7e1e7f2f57b3af0be172ff91ee3490aa4, manifest `a1d547a56613b61ff5de86d7a8b5a93a678870432a1f76355e68565c038056bf). Runtime smoke `qa1218-tournament-fix-runtime-r2` dùng package này đã mở được launcher/lobby và gửi request global `C→S 695` với `tournament_id=0xFFFF`; ảnh cuối vẫn là phòng/lobby, không quan sát được `S→C 519`, bracket QF, trận loại trực tiếp hoặc champion settlement. Vì vậy bản sửa route target được kiểm static/unit nhưng chưa đóng runtime; `TOURNAMENT-BRACKET` giữ `PASS_CORE`, phần QF/SF/final/reconnect/reward giữ **NOT TESTED**. Lượt r2 kết thúc với lỗi harness khi probe đọc DB tạm sau khi Batch dọn prefix; không dùng lỗi harness làm lỗi gameplay.
@@ -111,6 +119,13 @@ Bản đóng gói lại sau sửa Tournament — 18/12
 Lượt kiểm lại Plaza/Fishing trên package đã đóng gói r5 — 18/12
 
 `qa1218-priority-plaza-probe-r2` xác nhận chuỗi lobby → chuyển kênh → Quảng trường (`495`) và nhận actors (`496`), sau đó dừng ở bước quan sát; chưa kiểm Shop/cổng, peer movement, back-lobby hoặc relogin nên Plaza giữ **PARTIAL**. `qa1218-plaza-fishing-runtime-r4` chạy Pond1 → mở hộp → chọn cần/mồi → cast → bite → catch; event `664` ghi `fish_caught=true`, thưởng `500`, số dư tăng đúng một lần. Lượt `r5` chụp thêm thao tác sau catch nhưng không tạo thêm event catch và số dư không tăng thêm; giữ invariant không nhân đôi ở mức quan sát được. Persistence sau relogin, góc nhìn peer và hết phiên vẫn **NOT TESTED**. Hai run dùng server archive `qa1218-tournament-fix-server-r5.tar.gz` (SHA-256 `18b18452671bf12f77694202684bb9e7e1e7f2f57b3af0be172ff91ee3490aa4).
+
+Lượt `qa1219-plaza-fishing-persistence-r1` chạy lại Pond1 với fixture 55: nhận
+`native_tls_plaza_fishing_bite_651` và một `664 fish_caught=true, lucci_earned=500`,
+số dư `1840200 → 1840700`; một lần nhấn Space sau khi bắt không tạo catch mới.
+Đây là **PASS** cho bắt cá và invariant không nhân đôi trong phiên. Cố gắng thoát
+để relogin bị kẹt ở transition Pond, nên persistence sau đăng nhập lại vẫn
+**BLOCKED**, không suy PASS từ DB cùng phiên.
 
 Lượt Tournament runtime `qa1218-tournament-fix-runtime-r6` đã ghi riêng ảnh trước/sau khi nhập `.tournament`: client hiển thị thông báo `ID bạn nhập không hợp lệ` và không phát sinh event `695`; đây là đường shortcut chat không được client chấp nhận trong trạng thái lobby, không đủ để kết luận server route hỏng. Không cộng lượt này vào PASS/FAIL gameplay; đường vào Tournament bằng UI/packet thực vẫn cần recipe riêng.
 
@@ -152,9 +167,9 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 | Ca | Trạng thái hiện tại | Bằng chứng | Giới hạn còn mở |
 |---|---|---|---|
 | `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_BLOCKED** | `qa1218-ranked-super-sidecar-r3/`; queue → bot room → Ready → trận → result, sidecar ELO/history | Rời result về lobby và relogin/rejoin chưa đóng; giữ FAIL lịch sử |
-| `TOURNAMENT-BRACKET` | **PASS_CORE** | `qa1218-tournament-room-probe-r2/009-A-after-cup.png`; bảng 8 hạt, 1 người + 7 bot, `695` và `519 (2,2)` | Chưa chơi đủ QF/SF/Final, champion reward, reconnect |
-| `PLAZA-SQUARE` | **PARTIAL** | `qa1218-plaza-fishing-runtime-r3/`; channel switch, stage, actors và nền Pond1 hiện đúng | Peer movement, Shop/cổng, back-to-lobby và relogin |
-| `PLAZA-FISHING` | **PASS_CORE** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; events 664/bite/664 và Lucci `1840200 → 1840700` | Relogin persistence, peer view, duplicate catch và hết phiên |
+| `TOURNAMENT-BRACKET` | **PASS_CORE / QF_RESULT_PASS / PROGRESSION_BLOCKED** | `qa1218-tournament-followup-r2/`; bracket 8 hạt → Ready → trận QF thật → `175` trên hai stream → bảng kết quả; snapshot sidecar trước cleanup | Sidecar vẫn `round_stage=0,state=1`, `champion_name=null,rewarded=0`, history rỗng; SF/Final/champion/reconnect chưa đóng |
+| `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549` | Peer movement, Shop/cổng, relogin |
+| `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
 | `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; dialog mở nhưng card placeholder | Tạo fixture/store hoặc author-upload, chọn map, 2P room và trận thật |
 
 `RANKED-SUPER` đã vượt blocker gameplay cốt lõi trên candidate 100 ms; blocker còn
@@ -192,6 +207,22 @@ bracket kiểm cả `session=7, room=7007`; đây là bằng chứng server/pack
 chuyển đủ Tứ kết/Bán kết/Chung kết, thưởng champion và reconnect; nếu không có
 phòng bot hợp lệ thì giữ nguyên BLOCKED/FAIL, không suy PASS từ unit test.
 
+
+### Tournament QF follow-up · candidate 100 ms · 19/12/2026
+
+Hai lượt có giới hạn `local/runs/qa1218-tournament-followup-r2/` và
+`qa1218-tournament-qf-win-r1/` chạy đúng chuỗi UI: mở `.giaidau` → bảng 8 hạt
+(1 người + 7 bot) → đóng bảng → Ready → Start → di chuyển/đặt bom. Client vào trận
+thật, nhận `S→C 196`, nhiều `159`, rồi `S→C 175` trên cả hai stream và hiện bảng
+kết quả (`010-A-result.png`/`008-A-result.png`). Cả hai lượt đều cho người chơi
+`pipiz` **THUA**, bot thắng PERFECT; đây là **PASS** cho QF entry/gameplay/result
+và **PASS_EXPECTED_LOSS** cho nhánh thua.
+
+Bằng chứng sidecar được sao chép trước cleanup và hash trong `followup.json`:
+bracket vẫn `round_stage=0,state=1,champion_name=null,rewarded=0`, đúng với việc
+người duy nhất bị loại; không dùng kết quả này để chấm nhánh thắng. Chuyển
+QF→SF, champion, phần thưởng và reconnect vẫn **NOT TESTED**; cần đúng một lượt
+thắng có oracle kết quả trước khi nâng verdict, không lặp trận vô hạn.
 
 ### 100 ms candidate on current server · 18/12/2026
 
