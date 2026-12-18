@@ -111,6 +111,9 @@ Body hex chỉ phục vụ phân tích và nằm ở `local/runs/qa1218-ranked-s
 trace-r5/f6_delivery_trace.json`; bản trace chưa phải candidate nghiệm thu và
 không nâng trạng thái `RANKED-SUPER` khỏi **FAIL_RUNTIME**. Bản vá ghi trace trong
 worktree `qa/priority-runtime-1218` vẫn là diagnostic chưa commit.
+Lượt `cargo test --manifest-path rust/Cargo.toml -p kr-service
+f6_matchmaking_tournament --locked` sau chẩn đoán đạt **7/7**, nhưng đây chỉ là
+contract/engine evidence; không thay thế lỗi client Wine ở trên.
 
 
 ### 100 ms candidate on current server · 18/12/2026
