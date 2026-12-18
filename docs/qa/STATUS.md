@@ -2,10 +2,10 @@
 
 ### Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (73 ca,
-không cộng trùng giữa các lượt): **63 PASS, 0 FAIL, 10 BLOCKED, 0 NOT TESTED,
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID (74 ca,
+không cộng trùng giữa các lượt): **64 PASS, 0 FAIL, 10 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **45/49 PASS, 0 FAIL, 4 BLOCKED**;
-P1 **16/22 PASS, 6 BLOCKED**;
+P1 **17/23 PASS, 6 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` đã PASS sau retry có kiểm soát; `CAPTAIN-SIX` vẫn
 **BLOCKED** sau khi sửa oracle.
 Blocker đồng bộ
@@ -94,6 +94,14 @@ lập chỉ còn 1600140: vật phẩm vào đúng ô 220, tháo ra được, ti
 số dư và DB giữ nguyên ngoài thao tác kiểm soát. Evidence ở
 `local/runs/qa1218-backdrop-100-current-r1/BAG-BACKDROP/1/`; không suy rộng
 sang sprite hoặc các món trang trí khác.
+
+Lượt `qa1218-backdrop-legacy-100-current-r1` đạt `BAG-BACKDROP-OLD PASS`
+trên DB copy với fixture legacy slot 219. Vật phẩm nền cũ được hiển thị đúng,
+gắn/tháo không làm thay đổi số dư ngoài thao tác kiểm soát, và trạng thái DB
+khớp sau khi quay lại sảnh. Evidence ở
+`local/runs/qa1218-backdrop-legacy-100-current-r1/BAG-BACKDROP-OLD/1/`.
+Đây là ca runtime bổ sung cho nhánh dữ liệu legacy; không suy rộng sang toàn bộ
+danh mục nền/cờ/sàn hoặc hiệu ứng nhìn từ peer.
 
 ### RC3-16-17 l10n + Shop sprite runtime regression · 18/12/2026
 
