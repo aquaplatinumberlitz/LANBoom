@@ -100,6 +100,7 @@ pub struct F6LiveEventsEngine {
     dropthetem: crate::f6_dropthetem::F6DropTheTemEngine,
     capass: crate::f6_capass::F6CaPassEngine,
     magicbook: crate::f6_magicbook::F6MagicBookEngine,
+    pub minigames: crate::f6_minigames::F6MinigamesEngine,
     english: bool,
 }
 
@@ -113,6 +114,7 @@ impl F6LiveEventsEngine {
             dropthetem: crate::f6_dropthetem::F6DropTheTemEngine::new(english),
             capass: crate::f6_capass::F6CaPassEngine::with_english(english),
             magicbook: crate::f6_magicbook::F6MagicBookEngine::with_english(english),
+            minigames: crate::f6_minigames::F6MinigamesEngine::with_english(english),
             english,
         }
     }
@@ -131,6 +133,7 @@ impl F6LiveEventsEngine {
                     | 664
                     | 667
                     | 668
+                    | 733
                     | 759
                     | 762
                     | 764
@@ -668,12 +671,11 @@ impl F6LiveEventsEngine {
         ])
     }
 
-    fn capass_wda_preload_rows() -> [QuestTableRow277; 2] {
+    fn capass_wda_preload_rows() -> [QuestTableRow277; 3] {
         // `S->C 277` (`sub_D6D230 -> sub_12B45F0 -> sub_D14220`) preloads & mounts every listed
-        // WDA `.pak` into the client VFS on Lobby Enter without opening any Quest popup (only
-        // `S->C 273` populates visible quests). Pre-mounting `CAPassUIData.luc` and
-        // `CAPassGameStart.luc` guarantees `CCAPassMain::InitMain` (`sub_952E50`) succeeds on
-        // the very first click of `BOOM PASS`.
+        // WDA `.pak` into the client VFS on Lobby Enter without opening any Quest popup.
+        // Pre-mounting `CAPassUIData.luc`, `CAPassGameStart.luc`, and `CAMarble2.luc` ensures
+        // both `BOOM PASS` and `Cờ Tỷ Phú` (`Button 6037`) initialize on first click.
         [
             QuestTableRow277 {
                 quest_id: 9002,
@@ -685,50 +687,70 @@ impl F6LiveEventsEngine {
                 script_name: b"CAPassGameStart.luc".to_vec(),
                 flag: 0,
             },
+            crate::f6_minigames::F6MinigamesEngine::camarble_table_row(),
         ]
+    }
+
+    pub fn global_ui_buttons_719_packet(player_id: i64) -> io::Result<C4Delivery> {
+        Ok(C4Delivery::packet(
+            player_id,
+            719,
+            encode_global_ui_buttons_719_with_names(
+                &[
+                    (0, 0, true),
+                    (0, 1, true),
+                    (0, 2, true),
+                    (0, 3, true),
+                    (0, 4, true),
+                    (0, 5, true),
+                    (0, 6, true),
+                    (1, 8, true),
+                    (1, 9, true),
+                    (1, 10, true),
+                    (2, 11, true),
+                ],
+                &[
+                    b"GlobalUI/BtMagicMarket",
+                    b"Marble_GlobalBar_Bt",
+                    b"Quest/Marble_GlobalBar_Bt.bmp",
+                    b"Quest/Marble_GlobalBar_Bt",
+                ],
+            )?,
+        ))
+    }
+
+    pub fn quest_table_277_packet(player_id: i64) -> io::Result<C4Delivery> {
+        let preload_rows = Self::capass_wda_preload_rows();
+        Ok(C4Delivery::packet(
+            player_id,
+            277,
+            encode_quest_table_277(&preload_rows)?,
+        ))
     }
 
     pub fn lobby_enter_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
         let _ = self.state_mut(player_id);
-        // Omit `273` (`AttendanceKing.luc`) and `661` on Lobby Enter so `CA.exe` never pops up
-        // modal dialogs on stage enter. Send `719` (toolbar enable) + `277` (WDA preload of
-        // `CAPassUIData.luc` & `CAPassGameStart.luc` only, zero visible quests).
-        // Enable verified F6 toolbar entries:
-        // - `(0, 0)` = `BtBasket` (F6-02 Đập trứng may mắn)
-        // - `(0, 1)` = `BtMMarble` (F6-07 Ngọc Phép)
-        // - `(0, 2)` = `BtMarbleCoin` (F6-07 Hũ Ngọc)
-        // - `(0, 3)` = `BtBigLuckBox` (F6-06 Rương siêu may mắn)
-        // - `(0, 4)` = `BtTLShop` (F6-03 Cửa hàng Thời gian)
-        // - `(0, 5)` = `BtBingBing` (F6-01 Quay BingBing)
-        // - `(0, 6)` = `BtDropTheTem` (F6-05 Săn Đồ Hiếm + Điểm mùa)
-        // - `(1, 8)` = `BtDailyCa` (F6-04 Nhiệm Vụ Bong Bóng & Điểm danh ngày; silent sync on stage enter, zero popup spam!)
-        // - `(1, 9)` = `BOOM PASS` (F6-09 Battle Pass; opens on click only, zero popup spam!)
-        // - `(2, 11)` = `BtMagicMarket` (F6-03 Chợ Ma Thuật)
-        let preload_rows = Self::capass_wda_preload_rows();
         let mut out = vec![
-            C4Delivery::packet(
-                player_id,
-                719,
-                encode_global_ui_buttons_719_with_names(
-                    &[
-                        (0, 0, true),
-                        (0, 1, true),
-                        (0, 2, true),
-                        (0, 3, true),
-                        (0, 4, true),
-                        (0, 5, true),
-                        (0, 6, true),
-                        (1, 8, true),
-                        (1, 9, true),
-                        (1, 10, true),
-                        (2, 11, true),
-                    ],
-                    &[b"GlobalUI/BtMagicMarket"],
-                )?,
-            ),
-            C4Delivery::packet(player_id, 277, encode_quest_table_277(&preload_rows)?),
+            Self::global_ui_buttons_719_packet(player_id)?,
+            Self::quest_table_277_packet(player_id)?,
         ];
         out.extend(self.magicbook.config_packets(player_id)?);
+        Ok(out)
+    }
+
+    /// Full lobby-enter packet set including persisted `CAMarble2.luc` state (`S->C 273`)
+    /// so Lobby toolbar button `6037` (`Cờ Tỷ Phú`) lights up immediately without any modal popup.
+    pub fn lobby_enter_packets_with_store(
+        &mut self,
+        store: &mut Store,
+        player_id: i64,
+        now_utc: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let mut out = self.lobby_enter_packets(player_id)?;
+        out.push(
+            self.minigames
+                .camarble_lobby_sync_273(store, player_id, now_utc)?,
+        );
         Ok(out)
     }
 
@@ -840,7 +862,13 @@ impl F6LiveEventsEngine {
                 .dropthetem
                 .dispatch(store, player_id, body, now_utc),
             667 => self.handle_magic_market(store, player_id, body, now_utc),
-            216 | 664 => {
+            216 => self
+                .minigames
+                .handle_lucky_card_216(store, player_id, body, now_utc),
+            733 => self
+                .minigames
+                .handle_camarble_733(store, player_id, body, now_utc),
+            664 => {
                 let _ = SeasonalRequest::decode(opcode, body)?;
                 Ok(Vec::new())
             }
@@ -2222,6 +2250,18 @@ pub fn build_attendance_king_pak_bytes(english: bool) -> Vec<u8> {
         } else {
             ATTENDANCE_KING_LUA
         },
+    )
+}
+
+/// Builds `CAMarble2.pak` (`PACK0001`, mounted via `CWDAAgent` for `CAMarble2.luc` without popup).
+pub fn build_camarble2_pak_bytes() -> Vec<u8> {
+    build_single_script_wda_pak(
+        &[
+            b"Quest/cCAMarble2",
+            b"Quest/cCAMarble2.luc",
+            b"Quest/cCAMarble2.lua",
+        ],
+        b"function Init()\r\n  return 0\r\nend\r\n",
     )
 }
 

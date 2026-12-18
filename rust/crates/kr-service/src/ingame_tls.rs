@@ -1345,6 +1345,24 @@ async fn stream(
                 && lane.in_lobby()
                 && (!room.in_room() || room.in_waiting_room())
                 && opcode == 18
+                && let Some(owner) = driver.authorities().first().cloned()
+                && let Some(deliveries) = live
+                    .hub
+                    .try_execute_f6_bingo_chat_command(owner, input.body(), &resources)
+                    .await?
+            {
+                live.take_frame_with_mode(true)?;
+                driver.inspect().await?;
+                for delivery in deliveries {
+                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                }
+                continue;
+            }
+            if let Some(live) = &live
+                && resources.player_full_game_mode
+                && lane.in_lobby()
+                && (!room.in_room() || room.in_waiting_room())
+                && opcode == 18
                 && let Some(synth_input) = live.hub.f6_chat_shortcut_input(input.body())
             {
                 live.take_frame_with_mode(true)?;
@@ -1397,6 +1415,7 @@ async fn stream(
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
                     live_fullgame::Family::Plaza => lane.in_lobby() && !room.in_room(),
+                    live_fullgame::Family::F6 if opcode == 216 => lane.in_lobby(),
                     _ => lane.in_lobby() && (!room.in_room() || room.in_waiting_room()),
                 };
                 if !allowed {
@@ -1655,6 +1674,22 @@ async fn stream(
                         "event": "native_tls_f4_lobby_585_ignored",
                         "count": f4_lobby_585_count,
                     }));
+                    if resources.player_full_game_mode
+                        && !room.in_room()
+                        && let Some(live) = &live
+                        && let Some(owner) = driver.authorities().first().cloned()
+                        && let Ok(syncs) = live.hub.camarble_stage11_sync_273(owner).await
+                    {
+                        let ops: Vec<u32> = syncs.iter().map(|p| p.opcode).collect();
+                        for pkt in syncs {
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &pkt)
+                                .await?;
+                        }
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f6_camarble_sync_273",
+                            "opcodes": ops,
+                        }));
+                    }
                     continue;
                 }
                 if opcode == 573 {
@@ -3076,6 +3111,7 @@ async fn spawn_wda_http_listener(
     let attendance_pak = Arc::new(crate::f6_live_events::build_attendance_king_pak_bytes(
         english,
     ));
+    let camarble_pak = Arc::new(crate::f6_live_events::build_camarble2_pak_bytes());
     let empty_pak = Arc::new(crate::f6_live_events::build_empty_wda_pak_bytes());
     let sem = Arc::new(Semaphore::new(32));
     let handle = tokio::spawn(async move {
@@ -3097,6 +3133,7 @@ async fn spawn_wda_http_listener(
             let capass_ui = capass_ui.clone();
             let capass_start = capass_start.clone();
             let attendance_pak = attendance_pak.clone();
+            let camarble_pak = camarble_pak.clone();
             let empty_pak = empty_pak.clone();
             let events = events.clone();
             tokio::spawn(async move {
@@ -3136,6 +3173,7 @@ async fn spawn_wda_http_listener(
                     "/capassuidata.pak" => Some(capass_ui.as_slice()),
                     "/capassgamestart.pak" => Some(capass_start.as_slice()),
                     "/attendanceking.pak" => Some(attendance_pak.as_slice()),
+                    "/camarble2.pak" => Some(camarble_pak.as_slice()),
                     other if other.ends_with(".pak") => Some(empty_pak.as_slice()),
                     _ => None,
                 };

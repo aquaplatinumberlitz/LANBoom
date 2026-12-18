@@ -73,6 +73,7 @@ CSYSSTR_FIXES = {
         "CAPass_Shop_TitleRemainCoin": "Còn:",
         "MagicBookMarket_CheckboxPrice": "%d Xu",
         "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
+        "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi tất may mắn để nhận quà ngay!",
     },
     "en": {
         "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
@@ -740,6 +741,319 @@ def build_capass_assets(kr_dir: Path, lang: str) -> dict[str, bytes]:
     return out
 
 
+def encode_new_i16(frames: list[Image.Image], unk: int = 0) -> bytes:
+    """Encode 1..N equal-sized RGBA frames into a crisp CDataI16Alpha v2 (`0xC0` BGR24 + RLE mask) blob."""
+    assert frames, "frames must not be empty"
+    w, fh = frames[0].size
+    nfr = len(frames)
+    total_h = fh * nfr
+    atlas = Image.new("RGBA", (w, total_h), (0, 0, 0, 0))
+    for idx, fr in enumerate(frames):
+        rgba_fr = fr.convert("RGBA")
+        if rgba_fr.size != (w, fh):
+            rgba_fr = rgba_fr.resize((w, fh), Image.LANCZOS)
+        atlas.paste(rgba_fr, (0, idx * fh))
+
+    raw = atlas.tobytes()
+    pixels: list[bytes | None] = []
+    for p in range(0, len(raw), 4):
+        r, g, b, a = raw[p : p + 4]
+        if a < 128:
+            pixels.append(None)
+        else:
+            pixels.append(bytes((b, g, r)))
+
+    color = bytearray()
+    for start in range(0, len(pixels), 63):
+        chunk = pixels[start : start + 63]
+        j = 0
+        while j < len(chunk):
+            transparent = chunk[j] is None
+            k = j + 1
+            while k < len(chunk) and (chunk[k] is None) == transparent:
+                k += 1
+            color.append((0x80 if transparent else 0) | (k - j))
+            if not transparent:
+                color.extend(b"".join(chunk[j:k]))  # type: ignore[arg-type]
+            j = k
+
+    img_data = b"\xc0" + color
+    out = bytearray()
+    out.extend(struct.pack("<4I", nfr, 2, 1, unk))
+    out.extend(struct.pack("<II", total_h, w))
+    for i in range(nfr):
+        out.extend(
+            struct.pack("<12i", 0, 0, -1, 0, 0, i * fh, w, (i + 1) * fh, w, fh, 0, 0)
+        )
+    out.extend(struct.pack("<I", len(img_data)))
+    out.extend(img_data)
+    return bytes(out)
+
+
+def _draw_glossy_btn_frames(
+    w: int,
+    h: int,
+    label: str,
+    palette: tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]],
+    font_size: int = 12,
+    states: int = 5,
+) -> list[Image.Image]:
+    """Render glossy Boom-style multi-state button frames (`normal, hover, disabled, pressed, focus`)."""
+    top_rgb, bot_rgb, border_rgb = palette
+    font = load_font(font_size, bold=False)
+    frames: list[Image.Image] = []
+    for st in range(states):
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        if st == 2:
+            t_col, b_col, bd_col = (130, 145, 165), (92, 106, 126), (55, 68, 86)
+            fg = (210, 222, 236, 255)
+        elif st == 1:
+            t_col = tuple(min(255, c + 24) for c in top_rgb)
+            b_col = tuple(min(255, c + 18) for c in bot_rgb)
+            bd_col = border_rgb
+            fg = (255, 255, 255, 255)
+        elif st == 3:
+            t_col = tuple(max(0, c - 18) for c in top_rgb)
+            b_col = tuple(max(0, c - 18) for c in bot_rgb)
+            bd_col = border_rgb
+            fg = (255, 248, 210, 255)
+        else:
+            t_col, b_col, bd_col = top_rgb, bot_rgb, border_rgb
+            fg = (255, 255, 255, 255)
+
+        d.rounded_rectangle((1, 1, w - 2, h - 2), radius=9, fill=b_col + (255,), outline=bd_col + (255,), width=2)
+        d.rounded_rectangle((3, 3, w - 4, h // 2 + 2), radius=7, fill=t_col + (255,))
+        bbox = d.textbbox((0, 0), label, font=font, stroke_width=2)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        tx = round((w - tw) / 2 - bbox[0])
+        ty = round((h - th) / 2 - bbox[1]) + (1 if st == 3 else 0)
+        d.text((tx, ty), label, font=font, fill=fg, stroke_width=2, stroke_fill=bd_col + (255,))
+        frames.append(im)
+    return frames
+
+
+def _draw_dice_face(val: int, size: int = 64) -> Image.Image:
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((4, 4, size - 4, size - 4), radius=12, fill=(252, 252, 255, 255), outline=(28, 62, 130, 255), width=3)
+    d.rounded_rectangle((8, 8, size - 8, size // 2), radius=8, fill=(255, 255, 255, 190))
+    c, lo, hi = size // 2, size // 4 + 3, size - size // 4 - 3
+    pips = {
+        1: [(c, c)],
+        2: [(lo, lo), (hi, hi)],
+        3: [(lo, lo), (c, c), (hi, hi)],
+        4: [(lo, lo), (hi, lo), (lo, hi), (hi, hi)],
+        5: [(lo, lo), (hi, lo), (c, c), (lo, hi), (hi, hi)],
+        6: [(lo, lo), (hi, lo), (lo, c), (hi, c), (lo, hi), (hi, hi)],
+    }[val]
+    r = 6 if val == 1 else 5
+    col = (225, 42, 54, 255) if val in (1, 4) else (24, 54, 128, 255)
+    for px, py in pips:
+        d.ellipse((px - r, py - r, px + r, py + r), fill=col, outline=(15, 28, 68, 255), width=1)
+    return im
+
+
+def build_camarble_board_image(lang: str = "vi") -> Image.Image:
+    """Build 800x600 `Quest/Marble_main_Back2` aligned to exact IDA `sub_C473D0` 22 tile coords."""
+    tiles = [
+        (109, 129), (189, 117), (266, 124), (351, 133), (434, 116), (522, 112),
+        (589, 125), (670, 162), (716, 238), (714, 308), (714, 381), (655, 428),
+        (563, 439), (472, 463), (386, 468), (291, 454), (198, 456), (111, 445),
+        (45, 402), (25, 327), (36, 253), (43, 181),
+    ]
+    im = Image.new("RGBA", (800, 600), (14, 72, 158, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(600):
+        t = y / 599.0
+        r = int(20 + 26 * (1 - t))
+        g = int(112 + 78 * (1 - t))
+        b = int(204 + 44 * (1 - t))
+        d.line((0, y, 799, y), fill=(r, g, b, 255))
+
+    d.rounded_rectangle((8, 8, 791, 591), radius=22, fill=(18, 92, 184, 235), outline=(255, 218, 86, 255), width=4)
+    d.rounded_rectangle((18, 68, 781, 540), radius=26, fill=(24, 138, 224, 255), outline=(145, 226, 255, 255), width=3)
+
+    title = "CỜ TỶ PHÚ BOOM" if lang == "vi" else "CA MARBLE BOARD"
+    f_title = load_font(24, bold=False)
+    d.rounded_rectangle((220, 14, 580, 58), radius=16, fill=(255, 168, 24, 255), outline=(120, 48, 0, 255), width=3)
+    tb = d.textbbox((0, 0), title, font=f_title, stroke_width=2)
+    d.text((round(400 - (tb[2] - tb[0]) / 2 - tb[0]), round(36 - (tb[3] - tb[1]) / 2 - tb[1])), title, font=f_title, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(110, 42, 0, 255))
+
+    d.rounded_rectangle((112, 198, 668, 398), radius=22, fill=(12, 68, 146, 245), outline=(120, 214, 255, 255), width=3)
+    f_sub = load_font(13, bold=True)
+    d.text((135, 216), "PHẦN THƯỞNG MỐC" if lang == "vi" else "MILESTONE REWARDS", font=f_sub, fill=(255, 232, 118, 255), stroke_width=1, stroke_fill=(8, 32, 82, 255))
+    d.text((135, 240), "Mốc 1 (1 lượt): +2.500 Vàng + Kim x5" if lang == "vi" else "Slot 1 (1 roll): +2,500 Lucci + Needle x5", font=load_font(11, bold=True), fill=(224, 245, 255, 255))
+    d.text((135, 258), "Mốc 2 (3 lượt): +5.000 Vàng + Búa x2" if lang == "vi" else "Slot 2 (3 rolls): +5,000 Lucci + Hammer x2", font=load_font(11, bold=True), fill=(224, 245, 255, 255))
+    d.text((238, 286), "LƯỢT ĐÃ TUNG" if lang == "vi" else "ROLLS", font=load_font(10, bold=True), fill=(170, 224, 255, 255))
+    d.text((442, 216), "TUNG XÚC XẮC NHẬN QUÀ!" if lang == "vi" else "ROLL DICE FOR REWARDS!", font=f_sub, fill=(255, 232, 118, 255), stroke_width=1, stroke_fill=(8, 32, 82, 255))
+    d.text((442, 240), "Chơi trận nhận thêm +1 xúc xắc" if lang == "vi" else "Finish matches for +1 dice", font=load_font(11, bold=True), fill=(210, 242, 255, 255))
+    d.text((612, 274), "XÚC XẮC" if lang == "vi" else "DICE", font=load_font(10, bold=True), fill=(170, 224, 255, 255))
+
+    pts = [(x + 20, y + 20) for (x, y) in tiles]
+    for i in range(len(pts)):
+        d.line((pts[i], pts[(i + 1) % len(pts)]), fill=(255, 224, 96, 220), width=7)
+
+    f_num = load_font(12, bold=False)
+    f_mini = load_font(9, bold=True)
+    for idx, (tx, ty) in enumerate(tiles, start=1):
+        cx, cy = tx + 20, ty + 20
+        if idx == 1:
+            fill, bd = (255, 198, 36, 255), (146, 62, 0, 255)
+            tag = "START"
+        elif idx % 2 == 0:
+            fill, bd = (86, 214, 118, 255), (16, 104, 48, 255)
+            tag = "+1K"
+        else:
+            fill, bd = (102, 192, 255, 255), (16, 68, 146, 255)
+            tag = "+1.5K"
+        d.rounded_rectangle((cx - 24, cy - 22, cx + 24, cy + 22), radius=10, fill=fill, outline=bd, width=2)
+        ns = str(idx)
+        nb = d.textbbox((0, 0), ns, font=f_num, stroke_width=1)
+        d.text((round(cx - (nb[2] - nb[0]) / 2 - nb[0]), cy - 17), ns, font=f_num, fill=(255, 255, 255, 255), stroke_width=1, stroke_fill=bd)
+        tb2 = d.textbbox((0, 0), tag, font=f_mini)
+        d.text((round(cx - (tb2[2] - tb2[0]) / 2 - tb2[0]), cy + 3), tag, font=f_mini, fill=(14, 34, 72, 255))
+
+    hint = "Bấm TUNG XÚC XẮC để di chuyển quanh 22 ô thưởng  |  Đóng góc phải dưới" if lang == "vi" else "Click ROLL DICE to advance around 22 tiles  |  Close bottom-right"
+    d.text((34, 560), hint, font=load_font(12, bold=True), fill=(235, 248, 255, 255))
+    return im
+
+
+def build_f6_11_minigame_assets(
+    kr_dir: Path,
+    lang: str = "vi",
+) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, bytes]]:
+    """Build F6-11 sprites for LuckyCard (VN), CAMarble (VI/EN), and Bingo (VN)."""
+    desktop_out: dict[str, bytes] = {}
+    contents_out: dict[str, bytes] = {}
+    fx_out: dict[str, bytes] = {}
+    vn116_dir = Path("/home/admin/boom/clients/vn-116")
+
+    if (vn116_dir / "fx.idx").is_file() and (vn116_dir / "fx.idd").is_file():
+        for entry in (
+            "Dialog/DlgBinGoRewardPopup",
+            "Dialog/DlgBinGoRewardNumber",
+            "Dialog/DlgBinGoRewardBtOk",
+        ):
+            raw = fba.extract_pack_entry(vn116_dir / "fx.idx", vn116_dir / "fx.idd", entry)
+            if raw:
+                fx_out[entry] = raw
+        lc_map = [
+            ("LuckyCard/LuckyCard_1P2P", "Quest/Luckycard_1P2P"),
+            ("LuckyCard/LuckyCard_CardButton", "Quest/LuckyCard_CardButton"),
+            ("LuckyCard/LuckyCard_Count", "Quest/LuckyCard_Count"),
+            ("LuckyCard/LuckyCard_Dlg_Back", "Quest/LuckyCard_Dlg_Back"),
+            ("LuckyCard/LuckyCard_ResultButton", "Quest/LuckyCard_ResultButton"),
+        ]
+        for lc_name, q_name in lc_map:
+            raw = fba.extract_pack_entry(vn116_dir / "fx.idx", vn116_dir / "fx.idd", lc_name)
+            if raw:
+                contents_out[lc_name] = raw
+                desktop_out[q_name] = raw
+
+    orig_bar = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "GlobalUI/Marble_GlobalBar_Bt")
+    if orig_bar is not None:
+        bar_im = decode_first_frame(orig_bar).copy()
+        bd = ImageDraw.Draw(bar_im)
+        bg_col = bar_im.getpixel((10, 2))
+        lbl = "CỜ TỶ PHÚ" if lang == "vi" else "MARBLE"
+        f_bar = load_font(12, bold=False)
+        for st in range(5):
+            y0 = st * 29
+            bd.rectangle((8, y0, 84, y0 + 28), fill=bg_col)
+            fg = (150, 190, 230, 255) if st == 2 else ((255, 248, 160, 255) if st == 1 else (255, 255, 255, 255))
+            stroke = (10, 38, 96, 255)
+            bb = bd.textbbox((0, 0), lbl, font=f_bar, stroke_width=2)
+            tx = round(8 + (76 - (bb[2] - bb[0])) / 2 - bb[0])
+            ty = round(y0 + (29 - (bb[3] - bb[1])) / 2 - bb[1]) + (1 if st == 3 else 0)
+            bd.text((tx, ty), lbl, font=f_bar, fill=fg, stroke_width=2, stroke_fill=stroke)
+        bar_blob = encode_single_frame(orig_bar, bar_im)
+        desktop_out["Quest/Marble_GlobalBar_Bt"] = bar_blob
+        desktop_out["GlobalUI/Marble_GlobalBar_Bt"] = bar_blob
+
+    board_blob = encode_new_i16([build_camarble_board_image(lang)])
+    desktop_out["Quest/Marble_main_Back2"] = board_blob
+    desktop_out["Quest/Marble_main_Back"] = board_blob
+    desktop_out["Quest/Marble_main_Back3"] = board_blob
+
+    bt1_lbl = "TUNG XÚC XẮC" if lang == "vi" else "ROLL DICE"
+    bt1_wait = "ĐANG TUNG..." if lang == "vi" else "ROLLING..."
+    desktop_out["Quest/Marble_main_Bt_1"] = encode_new_i16(
+        _draw_glossy_btn_frames(124, 38, bt1_lbl, ((255, 194, 46), (235, 118, 12), (128, 46, 0)), font_size=12, states=5)
+    )
+    desktop_out["Quest/Marble_main_Bt_1_1"] = encode_new_i16(
+        _draw_glossy_btn_frames(124, 38, bt1_wait, ((140, 158, 182), (102, 118, 140), (54, 68, 86)), font_size=12, states=1)
+    )
+    desktop_out["Quest/Marble_main_Bt_2"] = encode_new_i16(
+        _draw_glossy_btn_frames(86, 32, "QUÀ MỐC 1" if lang == "vi" else "REWARD 1", ((78, 220, 120), (26, 158, 72), (12, 86, 38)), font_size=11, states=5)
+    )
+    desktop_out["Quest/Marble_main_Bt_3"] = encode_new_i16(
+        _draw_glossy_btn_frames(86, 32, "QUÀ MỐC 2" if lang == "vi" else "REWARD 2", ((174, 112, 255), (112, 54, 212), (56, 20, 124)), font_size=11, states=5)
+    )
+    desktop_out["Quest/Marble_main_Bt_4"] = encode_new_i16(
+        _draw_glossy_btn_frames(86, 32, "QUÀ MỐC 3" if lang == "vi" else "REWARD 3", ((255, 108, 126), (206, 42, 66), (118, 14, 32)), font_size=11, states=5)
+    )
+    desktop_out["Quest/Marble_Dlg_NM-ListBt_Exit"] = encode_new_i16(
+        _draw_glossy_btn_frames(36, 32, "X", ((255, 102, 102), (206, 36, 46), (112, 14, 22)), font_size=14, states=5)
+    )
+
+    pawn = Image.new("RGBA", (42, 42), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(pawn)
+    pd.ellipse((4, 4, 38, 38), fill=(255, 58, 72, 255), outline=(255, 255, 255, 255), width=3)
+    pd.ellipse((11, 10, 31, 26), fill=(255, 232, 198, 255))
+    pd.ellipse((15, 15, 19, 20), fill=(25, 25, 35, 255))
+    pd.ellipse((23, 15, 27, 20), fill=(25, 25, 35, 255))
+    desktop_out["Quest/Marble_main_Uni"] = encode_new_i16([pawn])
+
+    arrow = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(arrow)
+    ad.polygon([(12, 22), (2, 8), (8, 8), (8, 2), (16, 2), (16, 8), (22, 8)], fill=(255, 230, 32, 255), outline=(140, 72, 0, 255))
+    desktop_out["Quest/Marble_main_arrow"] = encode_new_i16([arrow])
+
+    stamp = Image.new("RGBA", (84, 32), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stamp)
+    sd.rounded_rectangle((2, 2, 82, 30), radius=6, fill=(210, 28, 42, 225), outline=(255, 235, 180, 255), width=2)
+    st_lbl = "ĐÃ NHẬN" if lang == "vi" else "CLAIMED"
+    f_st = load_font(11, bold=False)
+    sb = sd.textbbox((0, 0), st_lbl, font=f_st)
+    sd.text((round((84 - (sb[2] - sb[0])) / 2 - sb[0]), round((32 - (sb[3] - sb[1])) / 2 - sb[1])), st_lbl, font=f_st, fill=(255, 250, 225, 255))
+    desktop_out["Quest/Marble_main_Stamp"] = encode_new_i16([stamp])
+
+    digit_frames: list[Image.Image] = []
+    f_dig = load_font(20, bold=False)
+    for dch in "0123456789":
+        di = Image.new("RGBA", (20, 28), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(di)
+        db = dd.textbbox((0, 0), dch, font=f_dig, stroke_width=2)
+        dd.text((round((20 - (db[2] - db[0])) / 2 - db[0]), round((28 - (db[3] - db[1])) / 2 - db[1])), dch, font=f_dig, fill=(255, 244, 130, 255), stroke_width=2, stroke_fill=(14, 42, 112, 255))
+        digit_frames.append(di)
+    desktop_out["Quest/Marble_Main_Count"] = encode_new_i16(digit_frames)
+
+    dice_faces = [_draw_dice_face(v, 64) for v in range(1, 7)]
+    desktop_out["Quest/Marble_dice"] = encode_new_i16(dice_faces)
+    for idx, df in enumerate(dice_faces, start=1):
+        desktop_out[f"Quest/Marble_dice_{idx}"] = encode_new_i16([df])
+
+    cm_lua = b"function Init()\r\n  return 0\r\nend\r\n"
+    for name in ("Quest/cCAMarble2", "Quest/cCAMarble2.luc", "Quest/cCAMarble2.lua"):
+        contents_out[name] = cm_lua
+
+    # Mirror Quest/Marble_* with exact `.bmp` / `.png` suffixes (CCtrlButton/CCAMarbleGameDlg
+    # look up exact string names including `.bmp`/`.png` in PackFS!) into both FxDesktop and fx.
+    extra_ext: dict[str, bytes] = {}
+    for k, v in desktop_out.items():
+        if k.startswith("Quest/Marble_"):
+            extra_ext[k + ".bmp"] = v
+            if k in ("Quest/Marble_main_Back2",) or k.startswith("Quest/Marble_dice_"):
+                extra_ext[k + ".png"] = v
+    desktop_out.update(extra_ext)
+    for k, v in desktop_out.items():
+        if k.startswith("Quest/Marble_"):
+            fx_out[k] = v
+
+    return desktop_out, contents_out, fx_out
+
+
 def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     built = build_all_sprites(kr_dir)[lang]
     by_pack: dict[str, dict[str, bytes]] = {}
@@ -749,6 +1063,12 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
 
     # F6-09 CAPass labeled tabs + pre-mounted Lua scripts (zero WDA first-click race!)
     by_pack.setdefault("FxContents", {}).update(build_capass_assets(kr_dir, lang))
+
+    # F6-11 Minigames (LuckyCard + CAMarble + Bingo) sprites
+    f6_11_desktop, f6_11_contents, f6_11_fx = build_f6_11_minigame_assets(kr_dir, lang)
+    by_pack.setdefault("FxDesktop", {}).update(f6_11_desktop)
+    by_pack.setdefault("FxContents", {}).update(f6_11_contents)
+    by_pack.setdefault("fx", {}).update(f6_11_fx)
 
     # F6-10 MagicBookMarket & UserMarket native Vietnamese sprites restored from vn-116/fx.idx
     vn116_dir = Path("/home/admin/boom/clients/vn-116")

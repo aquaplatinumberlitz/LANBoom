@@ -1554,6 +1554,23 @@ impl State {
                         }
                     }
                 }
+                if reply.opcode == 175
+                    && resources.player_full_game_mode
+                    && let (Some(fg), Some(owner)) =
+                        (&resources.full_game, driver.authorities().first())
+                {
+                    let round_tag = match &batch.guard {
+                        room_io::Guard::Outcome(_, round) => i64::try_from(*round).unwrap_or(0),
+                        _ => 0,
+                    };
+                    if let Ok(offers) = fg.emit_lucky_card_offer_584(owner.clone(), round_tag).await
+                    {
+                        for pkt in offers {
+                            let _ = super::live_fullgame::primary_write(driver, lane, send, &pkt)
+                                .await;
+                        }
+                    }
+                }
                 driver
                     .lobby_reply(lane, send, reply.opcode, &reply.payload)
                     .await

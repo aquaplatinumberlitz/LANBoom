@@ -41,6 +41,7 @@ pub mod f6_live_events;
 pub mod f6_magic_market;
 pub mod f6_magicbook;
 pub mod f6_matchmaking_tournament;
+pub mod f6_minigames;
 pub mod f6_policy;
 pub mod f6_runtime;
 pub mod f7_custom_map_sync;

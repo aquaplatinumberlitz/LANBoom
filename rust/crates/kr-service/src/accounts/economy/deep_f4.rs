@@ -4446,6 +4446,487 @@ impl Store {
             }
         }
     }
+
+    /// F6-11A: Record a fresh 3-card LuckyCard post-match offer in SQLite (`f6_lucky_card_offers`).
+    pub fn f6_luckycard_create_offer(
+        &mut self,
+        player_id: i64,
+        round_tag: i64,
+        cards_json: &str,
+        now: i64,
+    ) -> Result<i64> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        tx.execute(
+            "INSERT INTO f6_lucky_card_offers(player_id, round_tag, cards_json, claimed_idx, created_at, claimed_at)
+             VALUES (?1, ?2, ?3, NULL, ?4, NULL)",
+            params![player_id, round_tag, cards_json, now],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// F6-11A: Atomically claim the latest unclaimed LuckyCard offer for `player_id`.
+    /// Returns `Ok(Some((offer_id, cards_json)))` on first claim, or `Ok(None)` if already claimed.
+    pub fn f6_luckycard_claim_latest(
+        &mut self,
+        player_id: i64,
+        card_idx: u8,
+        now: i64,
+    ) -> Result<Option<(i64, String)>> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let found: Option<(i64, String)> = tx
+            .query_row(
+                "SELECT id, cards_json FROM f6_lucky_card_offers
+                 WHERE player_id = ?1 AND claimed_idx IS NULL
+                 ORDER BY id DESC LIMIT 1",
+                params![player_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((id, cards_json)) = found else {
+            return Ok(None);
+        };
+        let changed = tx.execute(
+            "UPDATE f6_lucky_card_offers
+             SET claimed_idx = ?2, claimed_at = ?3
+             WHERE id = ?1 AND claimed_idx IS NULL",
+            params![id, i64::from(card_idx), now],
+        )?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        tx.commit()?;
+        Ok(Some((id, cards_json)))
+    }
+
+    /// F6-11B: Load or initialize a player's `CAMarble` board state (`5` free starter dice).
+    pub fn f6_camarble_load_or_init(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        now: i64,
+    ) -> Result<F6CaMarbleStateRow> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_camarble_state(
+               player_id, board_id, tile_pos, lap_count, dice_left, last_dice, reward_flags, stars, updated_at
+             ) VALUES (?1, ?2, 1, 0, 5, 1, 0, 0, ?3)",
+            params![player_id, i64::from(board_id), now],
+        )?;
+        let row = tx.query_row(
+            "SELECT tile_pos, lap_count, dice_left, last_dice, reward_flags, stars
+             FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id)],
+            |r| {
+                Ok(F6CaMarbleStateRow {
+                    board_id,
+                    tile_pos: r.get::<_, i64>(0)?.clamp(1, 22) as u32,
+                    lap_count: r.get::<_, i64>(1)?.max(0) as u32,
+                    dice_left: r.get::<_, i64>(2)?.max(0) as u32,
+                    last_dice: r.get::<_, i64>(3)?.clamp(1, 6) as u32,
+                    reward_flags: r.get::<_, i64>(4)?.max(0) as u32,
+                    stars: r.get::<_, i64>(5)?.clamp(0, 999) as u32,
+                })
+            },
+        )?;
+        tx.commit()?;
+        Ok(row)
+    }
+
+    /// F6-11B: Award `+delta` free CAMarble dice (e.g., on match completion).
+    pub fn f6_camarble_add_dice(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        delta: u32,
+        now: i64,
+    ) -> Result<F6CaMarbleStateRow> {
+        let _ = self.f6_camarble_load_or_init(player_id, board_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute(
+            "UPDATE f6_camarble_state
+             SET dice_left = MIN(99, dice_left + ?3), updated_at = ?4
+             WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id), i64::from(delta), now],
+        )?;
+        tx.commit()?;
+        self.f6_camarble_load_or_init(player_id, board_id, now)
+    }
+
+    /// F6-11B: Atomically consume 1 CAMarble dice, advance tile (`1..=22`), increment lap on wrap,
+    /// and grant tile reward (Lucci + optional stackable item) in a single SQLite transaction.
+    pub fn f6_camarble_roll_atomic(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        dice_roll: u32,
+        lucci_reward: i64,
+        item_reward: Option<(&str, u32)>,
+        now: i64,
+    ) -> Result<Option<(F6CaMarbleStateRow, i64)>> {
+        let roll = dice_roll.clamp(1, 6);
+        let _ = self.f6_camarble_load_or_init(player_id, board_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let (tile_pos, lap_count, dice_left, reward_flags, stars): (i64, i64, i64, i64, i64) = tx
+            .query_row(
+                "SELECT tile_pos, lap_count, dice_left, reward_flags, stars
+                 FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
+                params![player_id, i64::from(board_id)],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )?;
+        if dice_left <= 0 {
+            return Ok(None);
+        }
+        let raw_next = tile_pos + i64::from(roll);
+        let (new_tile, wrapped) = if raw_next > 22 {
+            (((raw_next - 1) % 22) + 1, 1i64)
+        } else {
+            (raw_next, 0i64)
+        };
+        let new_lap = lap_count + wrapped;
+        let new_dice = dice_left - 1;
+        let new_stars = (stars + 1).min(999);
+        tx.execute(
+            "UPDATE f6_camarble_state
+             SET tile_pos = ?3, lap_count = ?4, dice_left = ?5, last_dice = ?6,
+                 stars = ?7, updated_at = ?8
+             WHERE player_id = ?1 AND board_id = ?2",
+            params![
+                player_id,
+                i64::from(board_id),
+                new_tile,
+                new_lap,
+                new_dice,
+                i64::from(roll),
+                new_stars,
+                now
+            ],
+        )?;
+        let mut new_lucci = Self::read_profile(&tx, player_id)?.lucci;
+        if lucci_reward > 0 {
+            new_lucci = new_lucci.saturating_add(lucci_reward);
+            tx.execute(
+                "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                params![player_id, new_lucci],
+            )?;
+        }
+        if let Some((sku, qty)) = item_reward
+            && qty > 0
+        {
+            inventory::grant_item(
+                &tx,
+                player_id,
+                sku,
+                ItemGrant::Stackable { max_stack: 9999 },
+                qty,
+                now,
+            )?;
+        }
+        tx.commit()?;
+        Ok(Some((
+            F6CaMarbleStateRow {
+                board_id,
+                tile_pos: new_tile as u32,
+                lap_count: new_lap as u32,
+                dice_left: new_dice as u32,
+                last_dice: roll,
+                reward_flags: reward_flags.max(0) as u32,
+                stars: new_stars as u32,
+            },
+            new_lucci,
+        )))
+    }
+
+    /// F6-11B: Atomically claim a CAMarble milestone slot (`slot_idx` `0..=2`, anti-double-claim).
+    pub fn f6_camarble_claim_milestone_atomic(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        slot_idx: u8,
+        lucci_reward: i64,
+        item_reward: Option<(&str, u32)>,
+        now: i64,
+    ) -> Result<Option<(F6CaMarbleStateRow, i64)>> {
+        if slot_idx > 2 {
+            return Ok(None);
+        }
+        let bit = 1i64 << slot_idx;
+        let _ = self.f6_camarble_load_or_init(player_id, board_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let (tile_pos, lap_count, dice_left, last_dice, reward_flags, stars): (
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+        ) = tx.query_row(
+            "SELECT tile_pos, lap_count, dice_left, last_dice, reward_flags, stars
+             FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id)],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )?;
+        if (reward_flags & bit) != 0 {
+            return Ok(None);
+        }
+        let new_flags = reward_flags | bit;
+        tx.execute(
+            "UPDATE f6_camarble_state SET reward_flags = ?3, updated_at = ?4
+             WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id), new_flags, now],
+        )?;
+        let mut new_lucci = Self::read_profile(&tx, player_id)?.lucci;
+        if lucci_reward > 0 {
+            new_lucci = new_lucci.saturating_add(lucci_reward);
+            tx.execute(
+                "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                params![player_id, new_lucci],
+            )?;
+        }
+        if let Some((sku, qty)) = item_reward
+            && qty > 0
+        {
+            inventory::grant_item(
+                &tx,
+                player_id,
+                sku,
+                ItemGrant::Stackable { max_stack: 9999 },
+                qty,
+                now,
+            )?;
+        }
+        tx.commit()?;
+        Ok(Some((
+            F6CaMarbleStateRow {
+                board_id,
+                tile_pos: tile_pos.clamp(1, 22) as u32,
+                lap_count: lap_count.max(0) as u32,
+                dice_left: dice_left.max(0) as u32,
+                last_dice: last_dice.clamp(1, 6) as u32,
+                reward_flags: new_flags as u32,
+                stars: stars.clamp(0, 999) as u32,
+            },
+            new_lucci,
+        )))
+    }
+
+    /// F6-11C: Load or initialize a player's 5x5 Bingo card (`5` free starter draws).
+    pub fn f6_bingo_load_or_init(&mut self, player_id: i64, now: i64) -> Result<F6BingoStateRow> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_bingo_state(
+               player_id, drawn_mask, completed_lines_mask, draws_left, total_bingos, last_number, updated_at
+             ) VALUES (?1, 0, 0, 5, 0, 0, ?2)",
+            params![player_id, now],
+        )?;
+        let row = tx.query_row(
+            "SELECT drawn_mask, completed_lines_mask, draws_left, total_bingos, last_number
+             FROM f6_bingo_state WHERE player_id = ?1",
+            params![player_id],
+            |r| {
+                Ok(F6BingoStateRow {
+                    drawn_mask: r.get::<_, i64>(0)?.max(0) as u32,
+                    completed_lines_mask: r.get::<_, i64>(1)?.max(0) as u32,
+                    draws_left: r.get::<_, i64>(2)?.max(0) as u32,
+                    total_bingos: r.get::<_, i64>(3)?.max(0) as u32,
+                    last_number: r.get::<_, i64>(4)?.max(0) as u32,
+                })
+            },
+        )?;
+        tx.commit()?;
+        Ok(row)
+    }
+
+    /// F6-11C: Award `+delta` free Bingo draws (e.g., on match completion).
+    pub fn f6_bingo_add_draws(
+        &mut self,
+        player_id: i64,
+        delta: u32,
+        now: i64,
+    ) -> Result<F6BingoStateRow> {
+        let _ = self.f6_bingo_load_or_init(player_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute(
+            "UPDATE f6_bingo_state
+             SET draws_left = MIN(99, draws_left + ?2), updated_at = ?3
+             WHERE player_id = ?1",
+            params![player_id, i64::from(delta), now],
+        )?;
+        tx.commit()?;
+        self.f6_bingo_load_or_init(player_id, now)
+    }
+
+    /// F6-11C: Atomically consume 1 Bingo draw, mark an unmarked number `1..=25`,
+    /// detect newly completed lines (5 rows, 5 cols, 2 diagonals), and grant Lucci/Items.
+    pub fn f6_bingo_draw_atomic(
+        &mut self,
+        player_id: i64,
+        seed: u64,
+        now: i64,
+    ) -> Result<Option<F6BingoDrawReceipt>> {
+        const LINES: [u32; 12] = [
+            0b00000_00000_00000_00000_11111, // row 0
+            0b00000_00000_00000_11111_00000, // row 1
+            0b00000_00000_11111_00000_00000, // row 2
+            0b00000_11111_00000_00000_00000, // row 3
+            0b11111_00000_00000_00000_00000, // row 4
+            0b00001_00001_00001_00001_00001, // col 0
+            0b00010_00010_00010_00010_00010, // col 1
+            0b00100_00100_00100_00100_00100, // col 2
+            0b01000_01000_01000_01000_01000, // col 3
+            0b10000_10000_10000_10000_10000, // col 4
+            0b10000_01000_00100_00010_00001, // diag 1
+            0b00001_00010_00100_01000_10000, // diag 2
+        ];
+        let _ = self.f6_bingo_load_or_init(player_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let (mut drawn_mask, mut lines_mask, draws_left, total_bingos): (i64, i64, i64, i64) = tx
+            .query_row(
+                "SELECT drawn_mask, completed_lines_mask, draws_left, total_bingos
+                 FROM f6_bingo_state WHERE player_id = ?1",
+                params![player_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )?;
+        if draws_left <= 0 {
+            return Ok(None);
+        }
+        // Reset full 5x5 card cleanly once all 25 cells are marked.
+        if (drawn_mask as u32 & 0x01FF_FFFF) == 0x01FF_FFFF {
+            drawn_mask = 0;
+            lines_mask = 0;
+        }
+        let mut unmarked = Vec::with_capacity(25);
+        for bit in 0..25u32 {
+            if ((drawn_mask as u32) & (1u32 << bit)) == 0 {
+                unmarked.push(bit);
+            }
+        }
+        let chosen_bit = unmarked[(seed as usize) % unmarked.len()];
+        let drawn_number = chosen_bit + 1;
+        let new_drawn = (drawn_mask as u32) | (1u32 << chosen_bit);
+        let mut new_lines_mask = lines_mask as u32;
+        let mut newly_completed_lines = 0u32;
+        for (idx, &mask) in LINES.iter().enumerate() {
+            let lbit = 1u32 << idx;
+            if (new_lines_mask & lbit) == 0 && (new_drawn & mask) == mask {
+                new_lines_mask |= lbit;
+                newly_completed_lines += 1;
+            }
+        }
+        let new_draws_left = (draws_left - 1) as u32;
+        let new_total_bingos = (total_bingos as u32) + newly_completed_lines;
+
+        tx.execute(
+            "UPDATE f6_bingo_state
+             SET drawn_mask = ?2, completed_lines_mask = ?3, draws_left = ?4,
+                 total_bingos = ?5, last_number = ?6, updated_at = ?7
+             WHERE player_id = ?1",
+            params![
+                player_id,
+                i64::from(new_drawn),
+                i64::from(new_lines_mask),
+                i64::from(new_draws_left),
+                i64::from(new_total_bingos),
+                i64::from(drawn_number),
+                now
+            ],
+        )?;
+
+        let lucci_reward: i64 = 1_000 + i64::from(newly_completed_lines) * 5_000;
+        let new_lucci = Self::read_profile(&tx, player_id)?
+            .lucci
+            .saturating_add(lucci_reward);
+        tx.execute(
+            "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+            params![player_id, new_lucci],
+        )?;
+        let reward_item = if newly_completed_lines > 0 {
+            ("kr-item-151705", 151_705u32, 1u32)
+        } else {
+            ("kr-item-150443", 150_443u32, 1u32)
+        };
+        inventory::grant_item(
+            &tx,
+            player_id,
+            reward_item.0,
+            ItemGrant::Stackable { max_stack: 9999 },
+            reward_item.2,
+            now,
+        )?;
+        tx.commit()?;
+        Ok(Some(F6BingoDrawReceipt {
+            state: F6BingoStateRow {
+                drawn_mask: new_drawn,
+                completed_lines_mask: new_lines_mask,
+                draws_left: new_draws_left,
+                total_bingos: new_total_bingos,
+                last_number: drawn_number,
+            },
+            drawn_number,
+            newly_completed_lines,
+            lucci_reward,
+            new_lucci,
+            reward_sys_item_id: reward_item.1,
+            reward_qty: reward_item.2,
+        }))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6CaMarbleStateRow {
+    pub board_id: u8,
+    pub tile_pos: u32,
+    pub lap_count: u32,
+    pub dice_left: u32,
+    pub last_dice: u32,
+    pub reward_flags: u32,
+    pub stars: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6BingoStateRow {
+    pub drawn_mask: u32,
+    pub completed_lines_mask: u32,
+    pub draws_left: u32,
+    pub total_bingos: u32,
+    pub last_number: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6BingoDrawReceipt {
+    pub state: F6BingoStateRow,
+    pub drawn_number: u32,
+    pub newly_completed_lines: u32,
+    pub lucci_reward: i64,
+    pub new_lucci: i64,
+    pub reward_sys_item_id: u32,
+    pub reward_qty: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -2666,6 +2666,117 @@ pub fn rewrite_exchange_create81(body: &[u8]) -> io::Result<Option<(Vec<u8>, boo
     Ok(Some((out.0, is_exchange)))
 }
 
+/// F6-11A: LuckyCard (`CLuckyCardSelectDlg`, `S->C 584` & `C->S 216`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LuckyCardOfferWire {
+    /// `1` = Lucci (`qty_or_amount`), `2` = Count Item (`item_sys_id, qty`),
+    /// `3` = Period Item (`item_sys_id, period_days`), `4` = Exp (`qty_or_amount`),
+    /// `7` = Permanent (`period = 99999`), `11` = LuckyBean (`151821 | 152111`).
+    pub reward_type: u16,
+    pub item_sys_id: u32,
+    pub qty_or_amount: u32,
+    pub period_or_extra: u32,
+}
+
+/// `S->C 584 (0x248)` (`sub_E5D3A0 -> sub_E853D0`): deliver 3 post-match LuckyCards.
+pub fn encode_lucky_card_offer_584(
+    player_idx: u8,
+    cards: &[LuckyCardOfferWire],
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(player_idx.min(1))?;
+    out.count8(cards.len())?;
+    for c in cards {
+        out.u16(c.reward_type)?;
+        out.u32(c.item_sys_id)?;
+        out.u32(c.qty_or_amount)?;
+        out.u32(c.period_or_extra)?;
+    }
+    Ok(out.0)
+}
+
+/// `C->S 216 (0xD8)` (`sub_E91E90`): player picks a LuckyCard (`0..2`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LuckyCardPickRequest216 {
+    pub player_idx: u8,
+    pub card_idx: u8,
+}
+
+impl LuckyCardPickRequest216 {
+    pub const OPCODE: u32 = 216;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let player_idx = r.u8()?;
+        let card_idx = r.u8()?;
+        r.finish()?;
+        Ok(Self {
+            player_idx,
+            card_idx,
+        })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.player_idx)?;
+        out.u8(self.card_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// F6-11B: `CAMarble` (`CCAMarbleGameDlg`, `C->S 733` @ `sub_C4A230`).
+/// `action`: `0` = roll dice, `1` = sync on open, `2 | 3 | 4` = claim lap/milestone reward.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CaMarbleRequest733 {
+    pub board_id: u8,
+    pub action: u8,
+    pub player_idx: u8,
+}
+
+impl CaMarbleRequest733 {
+    pub const OPCODE: u32 = 733;
+
+    pub fn decode(body: &[u8]) -> io::Result<Self> {
+        let mut r = Reader::new(body)?;
+        let board_id = r.u8()?;
+        let action = r.u8()?;
+        let player_idx = r.u8()?;
+        r.finish()?;
+        Ok(Self {
+            board_id,
+            action,
+            player_idx,
+        })
+    }
+
+    pub fn encode(self) -> io::Result<Vec<u8>> {
+        let mut out = Writer::default();
+        out.u8(self.board_id)?;
+        out.u8(self.action)?;
+        out.u8(self.player_idx)?;
+        Ok(out.0)
+    }
+}
+
+/// F6-11C: `Bingo` native reward popup (`S->C 32 case 16` @ `sub_DA4840` / `sub_82E1E0`
+/// -> `CBingGoRewarDlgImgBack` `sub_C23A20` + `sub_C242E0`).
+pub fn encode_bingo_reward_popup_32(
+    bingo_num: u32,
+    title: &[u8],
+    desc: &[u8],
+    reward_items: [u32; 3],
+) -> io::Result<Vec<u8>> {
+    let mut out = Writer::default();
+    out.u8(16)?;
+    out.u32(bingo_num)?;
+    out.string(title)?;
+    out.string(desc)?;
+    for item_id in reward_items {
+        out.u32(item_id)?;
+    }
+    Ok(out.0)
+}
+
 /// `S->C 719` (`0x00D787C0 -> 0x004914E0`): configures live `CGlobalUI` event
 /// buttons (`(0, 4)` = `BtTLShop`, `(1, 8)` = `BtDailyCa`, `(2, 11)` = `BtMagicMarket`)
 /// plus dynamic bottom-bar button names read at `0x004915FC` (`GlobalUI/BtMagicMarket`).
@@ -4343,5 +4454,73 @@ mod wave3a_f6_codec_tests {
             parsed.team_selector,
             crate::kr00967::RoomTeamSelector::Manner
         );
+    }
+
+    #[test]
+    fn f6_11_lucky_card_camarble_and_bingo_wire_roundtrip() {
+        let cards = [
+            LuckyCardOfferWire {
+                reward_type: 1,
+                item_sys_id: 1,
+                qty_or_amount: 1500,
+                period_or_extra: 0,
+            },
+            LuckyCardOfferWire {
+                reward_type: 2,
+                item_sys_id: 50_001,
+                qty_or_amount: 5,
+                period_or_extra: 0,
+            },
+            LuckyCardOfferWire {
+                reward_type: 2,
+                item_sys_id: 150_443,
+                qty_or_amount: 2,
+                period_or_extra: 0,
+            },
+        ];
+        let body584 = encode_lucky_card_offer_584(0, &cards).unwrap();
+        let mut r584 = Reader::new(&body584).unwrap();
+        assert_eq!(r584.u8().unwrap(), 0);
+        assert_eq!(r584.u8().unwrap(), 3);
+        assert_eq!(r584.u16().unwrap(), 1);
+        assert_eq!(r584.u32().unwrap(), 1);
+        assert_eq!(r584.u32().unwrap(), 1500);
+        assert_eq!(r584.u32().unwrap(), 0);
+
+        let pick216 = LuckyCardPickRequest216 {
+            player_idx: 0,
+            card_idx: 2,
+        };
+        assert_eq!(
+            LuckyCardPickRequest216::decode(&pick216.encode().unwrap()).unwrap(),
+            pick216
+        );
+
+        let cm733 = CaMarbleRequest733 {
+            board_id: 0,
+            action: 0,
+            player_idx: 0,
+        };
+        assert_eq!(
+            CaMarbleRequest733::decode(&cm733.encode().unwrap()).unwrap(),
+            cm733
+        );
+
+        let bingo32 = encode_bingo_reward_popup_32(
+            7,
+            b"Bingo #7",
+            b"Nhan 1,000 Vang!",
+            [50_001, 150_443, 0],
+        )
+        .unwrap();
+        let mut r32 = Reader::new(&bingo32).unwrap();
+        assert_eq!(r32.u8().unwrap(), 16);
+        assert_eq!(r32.u32().unwrap(), 7);
+        assert_eq!(r32.string().unwrap(), b"Bingo #7");
+        assert_eq!(r32.string().unwrap(), b"Nhan 1,000 Vang!");
+        assert_eq!(r32.u32().unwrap(), 50_001);
+        assert_eq!(r32.u32().unwrap(), 150_443);
+        assert_eq!(r32.u32().unwrap(), 0);
+        r32.finish().unwrap();
     }
 }

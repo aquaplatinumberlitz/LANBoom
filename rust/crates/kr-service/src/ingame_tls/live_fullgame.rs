@@ -443,22 +443,84 @@ impl LiveFullGameHub {
         Ok(())
     }
 
-    /// Settle any active queued matchmaking or tournament round for `player_id` on `S->C 175`.
+    /// Settle any active queued matchmaking or tournament round for `player_id` on `S->C 175`,
+    /// and grant `+1` F6-11 CAMarble dice + `+1` Bingo draw.
     pub(crate) async fn settle_player_match_outcome(
         &self,
         player_id: i64,
         won: bool,
     ) -> io::Result<()> {
-        let Some(mm) = self.matchmaking.as_ref() else {
-            return Ok(());
-        };
-        if let Ok(now) = utc()
+        if let Some(mm) = self.matchmaking.as_ref()
+            && let Ok(now) = utc()
             && let Ok(deliveries) = mm.settle_player_outcome(player_id, won, now).await
             && !deliveries.is_empty()
         {
             self.deliver_c4_packets(deliveries);
         }
+        if let Some(f6) = self.f6.as_ref()
+            && let Ok(deliveries) = f6.match_completed(player_id).await
+            && !deliveries.is_empty()
+        {
+            self.deliver_c4_packets(deliveries);
+        }
         Ok(())
+    }
+
+    /// F6-11B: Emit `S->C 273` carrying only `"CAMarble2.luc"` once `CLobbyStage` (Stage 11)
+    /// is active (triggered on Lobby `C->S 585`) so `sub_BE9EA0` creates & shows button `6037`.
+    pub(super) async fn camarble_stage11_sync_273(
+        &self,
+        owner: LocalAuthority,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(Vec::new());
+        };
+        f6.camarble_sync_273(owner).await
+    }
+
+    /// F6-11A: Create and return a post-match 3-card `LuckyCard` offer (`S->C 584`).
+    pub(super) async fn emit_lucky_card_offer_584(
+        &self,
+        owner: LocalAuthority,
+        round_tag: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(Vec::new());
+        };
+        f6.lucky_card_offer(owner, round_tag).await
+    }
+
+    /// F6-11C: Execute `/bingo` chat command -> atomic 5x5 draw + native `S->C 32 case 16` popup.
+    pub(super) async fn try_execute_f6_bingo_chat_command(
+        &self,
+        owner: LocalAuthority,
+        body18: &[u8],
+        resources: &Resources,
+    ) -> io::Result<Option<Vec<C4Delivery>>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(None);
+        };
+        let Ok(text) = wire::room_chat18(body18) else {
+            return Ok(None);
+        };
+        let cmd = text.trim().trim_start_matches(['!', '/', '.', '@']);
+        if !cmd.eq_ignore_ascii_case("bingo") && !cmd.eq_ignore_ascii_case("drawbingo") {
+            return Ok(None);
+        }
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        let player_id = owner.player().player_id;
+        let mut deliveries = f6.bingo_draw(owner).await?;
+        if let Some(bag) = super::build_f4_inventory_224_payload(player_id, resources).await? {
+            deliveries.push(C4Delivery::packet(
+                player_id,
+                wire::inventory::Inventory224::OPCODE,
+                bag.payload,
+            ));
+        }
+        Ok(Some(deliveries))
     }
 
     /// Push ordered `(opcode, body)` frames to an online `player_id` via `Social::deliver`
@@ -880,7 +942,8 @@ impl LiveFullGameHub {
                     }))
                 || (req_opcode == 668
                     && deliveries.len() <= 3
-                    && deliveries.iter().any(|d| d.opcode == 661));
+                    && deliveries.iter().any(|d| d.opcode == 661))
+                || matches!(req_opcode, 216 | 733);
             if post_reply_bag_sync
                 && let Some(bag) =
                     super::build_f4_inventory_224_payload(player_id, resources).await?
@@ -2766,6 +2829,23 @@ enum SeasonalCommand {
         input: native::Input,
         reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
     },
+    BingoDraw {
+        owner: LocalAuthority,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    LuckyCardOffer {
+        owner: LocalAuthority,
+        round_tag: i64,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    MatchCompleted {
+        player_id: i64,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    CaMarbleSync273 {
+        owner: LocalAuthority,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
 }
 
 struct SeasonalRuntime(mpsc::Sender<SeasonalCommand>);
@@ -2803,7 +2883,13 @@ impl SeasonalRuntime {
                             let res = if !owner.current() {
                                 Err(denied())
                             } else if full_game_mode {
-                                engine.lobby_enter_packets(owner.player().player_id)
+                                utc().and_then(|now| {
+                                    engine.lobby_enter_packets_with_store(
+                                        &mut store,
+                                        owner.player().player_id,
+                                        now,
+                                    )
+                                })
                             } else {
                                 Ok(Vec::new())
                             };
@@ -2815,6 +2901,69 @@ impl SeasonalRuntime {
                             reply,
                         } => {
                             let res = Self::process(&mut store, &mut engine, owner, input);
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::BingoDraw { owner, reply } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else {
+                                utc().and_then(|now| {
+                                    engine.minigames.handle_bingo_draw(
+                                        &mut store,
+                                        owner.player().player_id,
+                                        now,
+                                    )
+                                })
+                            };
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::LuckyCardOffer {
+                            owner,
+                            round_tag,
+                            reply,
+                        } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else {
+                                utc().and_then(|now| {
+                                    engine
+                                        .minigames
+                                        .create_lucky_card_offer(
+                                            &mut store,
+                                            owner.player().player_id,
+                                            round_tag,
+                                            now,
+                                        )
+                                        .map(|d| vec![d])
+                                })
+                            };
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::MatchCompleted { player_id, reply } => {
+                            let res = utc().and_then(|now| {
+                                engine
+                                    .minigames
+                                    .on_match_completed(&mut store, player_id, now)
+                            });
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::CaMarbleSync273 { owner, reply } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else {
+                                utc().and_then(|now| {
+                                    let pid = owner.player().player_id;
+                                    Ok(vec![
+                                        F6LiveEventsEngine::quest_table_277_packet(pid)?,
+                                        engine.minigames.camarble_lobby_sync_273(
+                                            &mut store,
+                                            pid,
+                                            now,
+                                        )?,
+                                        F6LiveEventsEngine::global_ui_buttons_719_packet(pid)?,
+                                    ])
+                                })
+                            };
                             let _ = reply.send(res);
                         }
                     }
@@ -2844,6 +2993,46 @@ impl SeasonalRuntime {
                 input,
                 reply,
             })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn bingo_draw(&self, owner: LocalAuthority) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::BingoDraw { owner, reply })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn lucky_card_offer(
+        &self,
+        owner: LocalAuthority,
+        round_tag: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::LuckyCardOffer {
+                owner,
+                round_tag,
+                reply,
+            })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn match_completed(&self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::MatchCompleted { player_id, reply })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn camarble_sync_273(&self, owner: LocalAuthority) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::CaMarbleSync273 { owner, reply })
             .map_err(|_| denied())?;
         result.await.map_err(|_| denied())?
     }

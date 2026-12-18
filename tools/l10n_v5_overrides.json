@@ -4490,7 +4490,10 @@
     "DTT_SeasonPointCategory_04": "Đặc biệt",
     "CAPass_Shop_Price": "Giá",
     "CAPass_Shop_TitlePrice": "Cần:",
-    "CAPass_Shop_TitleRemainCoin": "Còn:"
+    "CAPass_Shop_TitleRemainCoin": "Còn:",
+    "MagicBookMarket_CheckboxPrice": "%d Xu",
+    "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
+    "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi tất may mắn để nhận quà ngay!"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8725,7 +8728,8 @@
     "DTT_SeasonPointCategory_01": "Items",
     "DTT_SeasonPointCategory_02": "Gear",
     "DTT_SeasonPointCategory_03": "Pets",
-    "DTT_SeasonPointCategory_04": "Special"
+    "DTT_SeasonPointCategory_04": "Special",
+    "MagicBookMarket_CheckboxPrice": "%d Cash"
   },
   "exe_literal_rows": [
     {
