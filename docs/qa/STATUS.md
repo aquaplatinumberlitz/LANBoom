@@ -100,6 +100,12 @@ qua 9 hit, chuyển cam ở hit 5 và xử lý defeat ở hit 10; runner không 
 AI semantic. Evidence ở `local/runs/qa1219-boss-gauge-result-fix/`; ca này bổ
 sung kiểm UI/relay cho Boss, không đóng `PVE-BOSS` hoặc các ca phase/timeout.
 
+`qa1219-captain-six-idle-result-fix` đạt **CAPTAIN-SIX-IDLE PASS** trên archive
+sửa: chỉ hai captain bị loại, đồng đội còn lại giữ trạng thái idle, sáu nhãn
+kết quả và toàn bộ thanh toán đều khớp. Evidence ở
+`local/runs/qa1219-captain-six-idle-result-fix/`; các ca Captain contact/transfer
+và drop vẫn chưa được thay thế bằng kết quả này.
+
 ### CustomMap author probe · 19/12/2026
 
 Các lượt bounded `qa1219-custom-author-probe-r1..r5` đã mở được hộp **MÁY TÍNH**,
