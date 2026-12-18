@@ -1,21 +1,22 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
-### BOSS-WIN runtime regression · candidate 100 ms · 19/12/2026
+### BOSS-WIN runtime regression · current package / CA source 200 ms · 19/12/2026
 
 Lượt `qa1222-boss-win-runtime-r1` chạy trên server archive
 `qa1218-shop-l10n-v13-r4/BoomServer-current.tar.gz` (SHA-256
 `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`) và
 client `LANBoom-Linux.tar.gz` (SHA-256
-`533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`).
+`533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`; bản này
+có VI `CA.exe` hash `72da8be5…`, là binary nguồn 200 ms được giữ làm baseline.
 `CATALOG` đạt 373 map/8.165 stock. Chuỗi Boss thật `MonWarsBBR → MonGolem01`
 được hai client hoàn tất, hạ đủ 18 Golem, kết quả thắng và settlement hai phía
 khớp; `BOSS-WIN` **PASS**. Raw report và ảnh giữ tại
 `local/runs/qa1222-boss-win-runtime-r1/`; đây là bằng chứng candidate hiện tại,
 không thay thế các FAIL/BLOCKED lịch sử hoặc baseline RC2/RC3/RC4.
 
-### PVE-MOBS direct-start regression · candidate 100 ms · 19/12/2026
+### PVE-MOBS direct-start regression · current package / CA source 200 ms · 19/12/2026
 
-Lượt `qa1222-pve-mobs-runtime-r1` dùng cùng archive/fixture và đạt `CATALOG`
+Lượt `qa1222-pve-mobs-runtime-r1` dùng cùng archive/fixture và source-200 ms CA, đạt `CATALOG`
 PASS, nhưng `PVE-MOBS` **FAIL** ở `round start`: client A chuyển sang màn đen,
 client B còn ở đấu trường trong khi server giữ `loading_round` hơn 90 giây.
 Raw ảnh `020-A-interrupted.png`/`021-B-interrupted.png`, events và log giữ tại
@@ -24,7 +25,7 @@ tra (không hạ thành BLOCKED hay xóa bằng chứng); `BOSS-WIN` vẫn PASS 
 đường Boss→Golem khác. Bước tiếp theo là tái hiện một map Monster thường (PEN)
 để tách lỗi direct Golem-start khỏi lỗi chung của mode.
 
-Lượt tách `qa1222-pen-hit-runtime-r1` trên cùng candidate đạt `CATALOG` PASS và
+Lượt tách `qa1222-pen-hit-runtime-r1` trên cùng package đạt `CATALOG` PASS và
 `PEN-HIT` **PASS**: MonPen01 nhận một lần loại quái hợp lệ trên cả hai stream,
 không có disconnect hoặc kết quả giả. Đây chỉ là bằng chứng hit/removal, không
 đóng toàn bộ `PVE-MOBS` (thắng/thua, các roster khác và direct Golem-start vẫn
@@ -52,7 +53,7 @@ phía, không disconnect; đây là kiểm hit, chưa phải kiểm hết giờ 
 Lỗi cửa sổ ở r1 được phân loại harness flaky, giữ raw nguyên vẹn và không cộng
 làm FAIL gameplay hiện tại.
 
-Lượt Shop smoke `qa1222-shop-bag-smoke-r1` trên cùng candidate đạt `CATALOG`
+Lượt Shop smoke `qa1222-shop-bag-smoke-r1` trên cùng package đạt `CATALOG`
 PASS, `SHOP-OPEN` **PASS** và `BAG-OPEN` **PASS**: mở Shop, đóng về đúng lobby,
 mở túi và giữ nguyên ví/trang bị, không disconnect. Evidence ở
 `local/runs/qa1222-shop-bag-smoke-r1/`. Đây chỉ đóng smoke/lifecycle; các ca
