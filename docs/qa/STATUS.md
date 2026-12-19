@@ -128,6 +128,16 @@ Lượt KO `qa1223-map-locale-ko-runtime-r1-correct-refs` vẫn **FAIL harness/a
 ở `A: expected choose` dù dùng fixture KO đúng; ảnh dừng ở form tạo phòng nên
 chưa có bằng chứng tên map KO. Giữ raw FAIL và không suy thành lỗi l10n server.
 
+Retry KO với fixture host-golden đã ghim (`qa1224-map-locale-ko-runtime-r2-host-golden`)
+đạt `CATALOG` PASS và `MAP-LOCALE` **PASS**: picker KO khớp golden tên map KR.
+Lượt r1 được phân loại fixture/anchor mismatch và giữ nguyên raw; EN/KO hiện đều
+có bằng chứng runtime locale trên package hiện hành.
+
+Lượt `qa1224-gear-peer-runtime-r2-standard` đạt `CATALOG` PASS và `GEAR-PEER`
+**PASS** với fixture S1 chuẩn: bật/tắt slot +15 qua bốn trạng thái, peer nhìn
+đúng badge/golden độc lập, không đổi ví hoặc inventory ngoài thao tác. Lượt r1
+giữ `BLOCKED` vì dùng fixture Unlock All; không cộng chéo hai fixture.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
