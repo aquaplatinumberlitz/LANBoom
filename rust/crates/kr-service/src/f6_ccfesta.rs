@@ -680,6 +680,7 @@ mod tests {
             .f6_ccfesta_load_or_init(p.player_id, 1_700_000_006)
             .unwrap();
         assert_eq!(snap.points, 30);
+        assert_eq!(snap.grade, 3);
         assert_eq!(snap.play_time_sec, 45);
         assert_eq!(snap.vote_tickets, 1);
         assert_eq!(snap.wins, 1);

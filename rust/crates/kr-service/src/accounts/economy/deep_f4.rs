@@ -5094,15 +5094,33 @@ pub struct F6CCFestaProfileRow {
 
 impl Store {
     fn compute_f6_ccfesta_grade(points: u32) -> u8 {
-        // Verified `sub_5DD190` / `sub_5DD1C0`:
-        // `1..=10` => PreGrade 10..1 (`0..999` pts, +100/tier)
-        // `101..=110` => Dan 1..10 (`1000+` pts, +200/dan, max `110` = `CCFesta_LastGrade`).
-        if points < 1000 {
-            u8::try_from(1 + (points / 100)).unwrap_or(10).min(10)
-        } else {
-            let dan = (points - 1000) / 200;
-            u8::try_from(101 + dan).unwrap_or(110).min(110)
-        }
+        // KR 00967: 0x40BFC7..0x40C230 stores inclusive ceilings. The room
+        // (0xDE48F0) displays ceiling + 1, except at the final Dan (110).
+        const TIERS: [(u8, u32); 19] = [
+            (1, 1),
+            (2, 9),
+            (3, 99),
+            (4, 249),
+            (5, 449),
+            (6, 719),
+            (7, 1049),
+            (8, 1499),
+            (9, 2249),
+            (10, 3499),
+            (101, 4999),
+            (102, 6999),
+            (103, 9499),
+            (104, 12499),
+            (105, 15999),
+            (106, 19999),
+            (107, 24999),
+            (108, 29999),
+            (109, 39999),
+        ];
+        TIERS
+            .iter()
+            .find(|(_, max)| points <= *max)
+            .map_or(110, |&(grade, _)| grade)
     }
 
     fn read_f6_ccfesta_profile_tx(
@@ -5146,6 +5164,15 @@ impl Store {
                 ))
             },
         )?;
+        // Repair pre-fix grades on first access without replaying a reward.
+        let points = u32::try_from(points.max(0)).unwrap_or(u32::MAX);
+        let expected_grade = Self::compute_f6_ccfesta_grade(points);
+        if grade != i64::from(expected_grade) {
+            tx.execute(
+                "UPDATE f6_ccfesta_profiles SET grade = ?2 WHERE player_id = ?1",
+                params![player_id, expected_grade],
+            )?;
+        }
         let vote_row: Option<(i64, i64)> = tx
             .query_row(
                 "SELECT map_id, vote_type FROM f6_ccfesta_votes WHERE player_id = ?1",
@@ -5154,8 +5181,8 @@ impl Store {
             )
             .optional()?;
         Ok(F6CCFestaProfileRow {
-            grade: u8::try_from(grade.clamp(1, 110)).unwrap_or(1),
-            points: u32::try_from(points.max(0)).unwrap_or(u32::MAX),
+            grade: expected_grade,
+            points,
             wins: u32::try_from(wins.max(0)).unwrap_or(u32::MAX),
             play_count: u32::try_from(play_count.max(0)).unwrap_or(u32::MAX),
             play_time_sec: u32::try_from(play_time_sec.max(0)).unwrap_or(u32::MAX),
@@ -5315,6 +5342,35 @@ mod tests {
     use crate::f4_extended_policy::GiftCouponPolicy;
 
     const INIT_PW: &[u8] = b"test-only-password-one";
+
+    #[test]
+    fn f6_ccfesta_kr_promotion_boundaries_and_max_grade() {
+        for (points, grade) in [
+            (0, 1),
+            (1, 1),
+            (2, 2),
+            (9, 2),
+            (10, 3),
+            (85, 3),
+            (99, 3),
+            (100, 4),
+            (200, 4),
+            (249, 4),
+            (250, 5),
+            (1000, 7),
+            (3499, 10),
+            (3500, 101),
+            (39999, 109),
+            (40000, 110),
+            (u32::MAX, 110),
+        ] {
+            assert_eq!(
+                Store::compute_f6_ccfesta_grade(points),
+                grade,
+                "{points} pts"
+            );
+        }
+    }
 
     fn test_admin() -> Admin<'static> {
         Admin {
