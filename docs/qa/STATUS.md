@@ -75,6 +75,13 @@ phòng. Vì vậy role mode hiện có **PASS_CORE semantic/DB**, nhưng vẫn *
 visual result capture** trên cả hai recipe; không nâng thành PASS hoàn chỉnh cho
 Open Beta cho tới khi có ảnh bảng kết quả/portrait được chụp ổn định.
 
+Lượt `qa1222-pvp-draw-runtime-r1` ban đầu bị `BLOCKED` chỉ vì fixture
+`monster456-refs.json` thiếu bốn vùng ảnh hòa. Sau khi thay bằng bộ ref VI đã có
+sẵn `draw590-refs.json`, lượt `qa1222-pvp-draw-runtime-r2-refs` đạt
+`CATALOG` PASS và `PVP-DRAW` **PASS**: hai bảng đều hiện HÒA, settlement một lần
+mỗi người và quay về phòng/lobby đúng. Raw cả hai lượt được giữ; đây là sửa
+fixture/oracle, không sửa gameplay.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
