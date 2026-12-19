@@ -1,5 +1,19 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Monster source-200 ms isolation follow-up · 19/12/2026
+
+Hai lô `qa1219-pve-pen-source200-r1` và
+`qa1219-pve-roster-source200-r1` chạy trên cùng server hiện hành
+`a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f` và client
+nguồn 200 ms `533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`.
+`PEN-HIT`, `PEN-DEFEAT` và `SNOW-HIT` đều **PASS**: relay hai phía, loại quái,
+HELP/loss và settlement không nhân đôi đúng. `SEAL-HIT` **BLOCKED** vì harness
+để cả hai người chơi chết trước khi tạo được hit hợp lệ; không có bằng chứng
+lỗi luật Seal, raw ảnh/log giữ tại `local/runs/qa1219-pve-roster-source200-r1/`.
+Kết quả này khoanh FAIL `qa1222-pve-mobs-runtime-r1` vào đường direct-start
+`MonGolem01` hoặc sequence/fixture riêng, không phải lỗi chung của Monster trên
+client 200 ms. Không cộng chéo PASS của client 100 ms và không xóa FAIL lịch sử.
+
 ### BOSS-WIN runtime regression · current package / CA source 200 ms · 19/12/2026
 
 Lượt `qa1222-boss-win-runtime-r1` chạy trên server archive
