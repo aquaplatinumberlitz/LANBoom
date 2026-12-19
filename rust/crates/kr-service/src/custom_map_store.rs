@@ -1089,6 +1089,8 @@ impl CustomMapStore {
         if directory_exists(&owner_dir, false)?
             && let Some(existing) = self.load_checked(&owner_dir, owner_id, &map_id)?
             && let Some(native) = existing.native
+            && native.fields.blob == blob
+            && existing.payload == validated.normalized
         {
             return Ok(NativeMapRecord {
                 metadata: existing.metadata,

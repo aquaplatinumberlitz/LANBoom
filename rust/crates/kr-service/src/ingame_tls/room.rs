@@ -159,6 +159,7 @@ impl State {
     ) -> io::Result<()> {
         if let Some(host_session) = self.sessions.first() {
             host_session.select_custom_map(room_io::CustomMapRoomSelection {
+                wire_id: res.wire_id,
                 code: res.code,
                 table_index: res.table_index,
                 width: res.width,
@@ -283,9 +284,8 @@ impl State {
                     } else {
                         (87u32, 2u8)
                     };
-                    let full_res =
-                        kr_wire::write_uint(u64::from(code), kr_wire::Width::U8)
-                            .map_err(io::Error::other)?;
+                    let full_res = kr_wire::write_uint(u64::from(code), kr_wire::Width::U8)
+                        .map_err(io::Error::other)?;
                     driver.lobby_reply(lane, send, reply_op, &full_res).await?;
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": if is_festa_quick_join {
@@ -407,6 +407,7 @@ impl State {
                         )
                     {
                         let _ = host_session.select_custom_map(room_io::CustomMapRoomSelection {
+                            wire_id: res.wire_id,
                             code: res.code,
                             table_index: res.table_index,
                             width: res.width,
@@ -426,18 +427,14 @@ impl State {
                         && resources.player_full_game_mode
                         && let Some(hub) = resources.full_game.as_ref()
                         && let Some(owner) = driver.authorities().first()
-                        && let Ok(res) =
-                            hub.resolve_custom_map_for_room(owner.player().player_id, None, None)
+                        && let Some(key) = sessions.first().and_then(|s| s.selected_custom_map_id())
+                        && let Ok(delivery) =
+                            hub.custom_map_for_guest(owner.player().player_id, key)
                     {
                         // Deliver `S->C 666 sub 24` (`buf32`) to joining guests so `Stage 12` /
                         // `Stage 13` can load the room's published CustomMap immediately.
-                        let _ = super::live_fullgame::primary_write(
-                            driver,
-                            lane,
-                            send,
-                            &res.load_delivery,
-                        )
-                        .await;
+                        let _ = super::live_fullgame::primary_write(driver, lane, send, &delivery)
+                            .await;
                     }
                     for (session, preference) in sessions.iter().zip(&self.preferences) {
                         if let Some(preference) = preference {
@@ -1096,6 +1093,7 @@ impl State {
             )
         {
             session.select_custom_map(room_io::CustomMapRoomSelection {
+                wire_id: res.wire_id,
                 code: res.code,
                 table_index: res.table_index,
                 width: res.width,
@@ -1564,12 +1562,12 @@ impl State {
                         let room_kind_wire =
                             kr_wire::write_uint(if sel == 1 { 0 } else { 1 }, kr_wire::Width::U8)
                                 .map_err(|e| {
-                                    room_poll_failure(
-                                        io::Error::other(e),
-                                        "project",
-                                        Some(reply.opcode),
-                                    )
-                                })?[0];
+                                room_poll_failure(
+                                    io::Error::other(e),
+                                    "project",
+                                    Some(reply.opcode),
+                                )
+                            })?[0];
                         if reply.opcode == 86 {
                             let mut ex86 = Vec::with_capacity(8);
                             ex86.push(reply.payload[0]); // err = 0
@@ -1594,8 +1592,8 @@ impl State {
                     if let Ok(offers) = fg.emit_lucky_card_offer_584(owner.clone(), round_tag).await
                     {
                         for pkt in offers {
-                            let _ = super::live_fullgame::primary_write(driver, lane, send, &pkt)
-                                .await;
+                            let _ =
+                                super::live_fullgame::primary_write(driver, lane, send, &pkt).await;
                         }
                     }
                 }
@@ -1620,8 +1618,18 @@ impl State {
                         }
                         if let Some(slot) = own_slot {
                             let won = slot_won_in_rank175(&reply.payload, slot);
+                            let duration = match batch.guard {
+                                room_io::Guard::Outcome(_, round) => {
+                                    first_sess.festa_duration(round)
+                                }
+                                _ => None,
+                            };
                             let _ = fg
-                                .settle_player_match_outcome(owner.player().player_id, won)
+                                .settle_player_match_outcome(
+                                    owner.player().player_id,
+                                    won,
+                                    duration,
+                                )
                                 .await;
                         }
                     }

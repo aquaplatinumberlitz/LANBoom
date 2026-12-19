@@ -727,6 +727,7 @@ pub struct Batch {
     pub departure_complete: Option<(Membership, Membership, u64)>,
 }
 pub(crate) struct CustomMapRoomSelection<'a> {
+    pub wire_id: u32,
     pub code: u16,
     pub table_index: u32,
     pub width: u16,
@@ -3475,6 +3476,7 @@ impl Session {
 
     pub(crate) fn select_custom_map(&self, sel: CustomMapRoomSelection<'_>) -> io::Result<()> {
         let CustomMapRoomSelection {
+            wire_id,
             code,
             table_index,
             width,
@@ -3536,6 +3538,7 @@ impl Session {
         let mut next = r.model.clone();
         next.choose_map(member.key)?;
         next.enable_custom_map_solo_start(spawn_count);
+        next.custom_map_id = Some(wire_id);
         next.terrain = Some(terrain);
         next.pickups.finish();
         next.last_blast = None;
@@ -3678,6 +3681,22 @@ impl Session {
             .lock()
             .is_ok_and(|r| r.member(self.identity, self.connection).is_ok())
     }
+    pub(crate) fn selected_custom_map_id(&self) -> Option<u32> {
+        self.shared.lock().ok()?.model.custom_map_id
+    }
+
+    /// A preview or stale lobby load must never turn a normal round into a Festa reward.
+    pub(crate) fn festa_duration(&self, round: u64) -> Option<u32> {
+        let runtime = self.shared.lock().ok()?;
+        let room = &runtime.model;
+        if room.round_generation() != round
+            || !crate::f6_ccfesta::is_curated_festa_map_id(room.custom_map_id?)
+        {
+            return None;
+        }
+        Some(u32::try_from(room.armed_at?.elapsed().as_secs()).unwrap_or(u32::MAX))
+    }
+
     pub(crate) fn owns_slot(&self, slot: u8) -> io::Result<bool> {
         let runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
         Ok(runtime.member(self.identity, self.connection)?.slot == slot)

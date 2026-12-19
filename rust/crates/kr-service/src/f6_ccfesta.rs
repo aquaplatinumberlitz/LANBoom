@@ -120,7 +120,7 @@ fn build_curated_native_map(
         [13, 6],
     ];
     let mut tile_layers: [Vec<(u16, u16)>; 3] = [Vec::new(), Vec::new(), Vec::new()];
-    let mut norm_tiles = vec![0u16; usize::from(W) * usize::from(H)];
+    let norm_tiles = vec![0u16; usize::from(W) * usize::from(H)];
 
     for y in 0..H {
         for x in 0..W {
@@ -128,7 +128,8 @@ fn build_curated_native_map(
             // Base ground tile (layer 0) is required by the native client map
             // loader even though the server's normalized collision grid keeps
             // walkable cells at zero.
-            tile_layers[0].push((idx, 1));
+            // KR 00967 CustomTileIndexList: Grass01 / Grass00 (not ObjectTable IDs).
+            tile_layers[0].push((idx, 8 - idx % 2));
             let near_spawn = spawns_xy
                 .iter()
                 .any(|&[sx, sy]| sx.abs_diff(x) + sy.abs_diff(y) <= 2);
@@ -142,8 +143,7 @@ fn build_curated_native_map(
                 _ => ((x + y) % 3 == 0) && (x >= 2 && x <= 12 && y >= 2 && y <= 10),
             };
             if put_block {
-                tile_layers[1].push((idx, 3));
-                norm_tiles[usize::from(idx)] = 0; // walkable in normalized reachability check
+                tile_layers[1].push((idx, 1)); // BoxOrange
             }
         }
     }
@@ -163,7 +163,7 @@ fn build_curated_native_map(
         grid_code: 0x0000_0005, // 15x13 (map code 228)
         width: W,
         height: H,
-        palette: vec![1, 2, 7],
+        palette: vec![0, 1, 2, 3],
         tile_layers,
         spawn_groups: vec![NativeSpawnGroup {
             group_key: 0,
@@ -276,21 +276,23 @@ impl F6CCFestaEngine {
         player_id: i64,
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
-        let profile = store
-            .f6_ccfesta_load_or_init(player_id, now_utc)
-            .map_err(|_| io::Error::other("f6_ccfesta_load_or_init failed"))?;
         // Ensure every player receives 1 starter Festa Vote Ticket (`item_type = 87`,
         // idempotent per player) so `CA.exe` `sub_11CFEC0(0)` passes on first Festa vote.
         let starter_key = format!("f6-ccfesta-starter-ticket-{player_id}");
-        let _ = store.admin_grant_item(
-            &FESTA_ADMIN,
-            player_id,
-            FESTA_VOTE_TICKET_SKU,
-            ItemGrant::Stackable { max_stack: 99 },
-            1,
-            &starter_key,
-            Some(now_utc),
-        );
+        store
+            .admin_grant_item(
+                &FESTA_ADMIN,
+                player_id,
+                FESTA_VOTE_TICKET_SKU,
+                ItemGrant::Stackable { max_stack: 99 },
+                1,
+                &starter_key,
+                Some(now_utc),
+            )
+            .map_err(|_| io::Error::other("Festa starter ticket grant failed"))?;
+        let profile = store
+            .f6_ccfesta_load_or_init(player_id, now_utc)
+            .map_err(|_| io::Error::other("f6_ccfesta_load_or_init failed"))?;
         Ok(vec![
             Self::active_schedule_packet(player_id)?,
             Self::map_idx_list_packet(player_id, &[])?,
@@ -465,16 +467,6 @@ impl F6CCFestaEngine {
         let updated = store
             .f6_ccfesta_record_match(player_id, won, duration_sec, now_utc)
             .map_err(|_| io::Error::other("f6_ccfesta_record_match failed"))?;
-        let ticket_key = format!("f6-ccfesta-match-ticket-{player_id}-{}", updated.play_count);
-        let _ = store.admin_grant_item(
-            &FESTA_ADMIN,
-            player_id,
-            FESTA_VOTE_TICKET_SKU,
-            ItemGrant::Stackable { max_stack: 99 },
-            1,
-            &ticket_key,
-            Some(now_utc),
-        );
         Ok(vec![Self::grade_packet(player_id, updated)?])
     }
 }
@@ -487,16 +479,39 @@ mod tests {
 
     #[test]
     fn curated_native_map_keeps_default_floor_walkable() {
-        let (blob, validated) = build_curated_native_map(&CURATED_FESTA_SPECS[0], false).unwrap();
-        let decoded = NativeCustomMap::decode_stream(&blob).unwrap();
-        assert_eq!(decoded.tile_layers[0].len(), 15 * 13);
-        assert!(!decoded.block_cells().is_empty());
-        assert!(decoded.block_cells().iter().all(|&(x, y)| {
-            !decoded
-                .unique_spawns()
-                .contains(&[u16::from(x), u16::from(y)])
-        }));
-        assert!(!validated.normalized.is_empty());
+        let table: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../docs/content/client-tables/custom-tile-index-list.json"
+        ))
+        .unwrap();
+        let tiles = &table["entries"][0]["tiles"];
+        for spec in &CURATED_FESTA_SPECS {
+            let (blob, validated) = build_curated_native_map(spec, false).unwrap();
+            let decoded = NativeCustomMap::decode_stream(&blob).unwrap();
+            assert_eq!(decoded.tile_layers[0].len(), 15 * 13);
+            for &(cell, tile) in &decoded.tile_layers[0] {
+                assert_eq!(
+                    tiles[usize::from(tile)],
+                    if cell % 2 == 0 {
+                        "Tile00_Ground/Grass01"
+                    } else {
+                        "Tile00_Ground/Grass00"
+                    }
+                );
+            }
+            assert!(!decoded.block_cells().is_empty());
+            for &(_, tile) in &decoded.tile_layers[1] {
+                assert_eq!(tiles[usize::from(tile)], "Tile00_Box/BoxOrange");
+            }
+            let spawns = decoded.unique_spawns();
+            assert_eq!(spawns.len(), 8);
+            assert!(
+                decoded
+                    .block_cells()
+                    .iter()
+                    .all(|&(x, y)| { !spawns.contains(&[u16::from(x), u16::from(y)]) })
+            );
+            assert!(!validated.normalized.is_empty());
+        }
     }
 
     #[test]
@@ -530,10 +545,36 @@ mod tests {
             .unwrap();
         let engine = F6CCFestaEngine::with_english(false);
 
+        // Existing installations must replace the old box-only floor on startup.
+        let maps = CustomMapStore::new(
+            dir.join("maps"),
+            crate::custom_map_store::CustomMapPolicy {
+                enabled: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let spec = &CURATED_FESTA_SPECS[0];
+        let (blob, validated) = build_curated_native_map(spec, false).unwrap();
+        let mut legacy = NativeCustomMap::decode_stream(&blob).unwrap();
+        for (_, tile) in &mut legacy.tile_layers[0] {
+            *tile = 1;
+        }
+        maps.seed_festa_native_map(spec.id, legacy.encode_stream().unwrap(), validated, 100)
+            .unwrap();
+        engine.ensure_curated_maps(&maps, 200);
+        assert_eq!(maps.load_native(spec.id).unwrap().blob(), blob);
         // 1. Lobby enter sends Schedule (sub 36), MapIdxList (sub 34), Grade (sub 35)
         let init = engine
             .lobby_enter_packets(&mut store, p.player_id, 1_700_000_001)
             .unwrap();
+        assert_eq!(
+            store
+                .f6_ccfesta_load_or_init(p.player_id, 1_700_000_001)
+                .unwrap()
+                .vote_tickets,
+            1
+        );
         assert_eq!(init.len(), 3);
         assert_eq!(init[0].object_subtype, Some(S2C_SUB_FESTA_SCHEDULE));
         assert_eq!(init[1].object_subtype, Some(S2C_SUB_FESTA_MAP_IDX_LIST));
@@ -597,6 +638,16 @@ mod tests {
             .unwrap();
         assert_eq!(r2[0].object_subtype, Some(S2C_SUB_FESTA_VOTE));
 
+        engine
+            .lobby_enter_packets(&mut store, p.player_id, 1_700_000_003)
+            .unwrap();
+        assert_eq!(
+            store
+                .f6_ccfesta_load_or_init(p.player_id, 1_700_000_003)
+                .unwrap()
+                .vote_tickets,
+            0
+        );
         let chg = FestaChangeVotePacket {
             voter_name: b"FestaQA".to_vec(),
             account_sn: 1,
@@ -629,6 +680,8 @@ mod tests {
             .f6_ccfesta_load_or_init(p.player_id, 1_700_000_006)
             .unwrap();
         assert_eq!(snap.points, 30);
+        assert_eq!(snap.play_time_sec, 45);
+        assert_eq!(snap.vote_tickets, 1);
         assert_eq!(snap.wins, 1);
         assert_eq!(snap.play_count, 1);
         assert_eq!(snap.voted_map_id, Some(900_002));
@@ -677,7 +730,7 @@ mod tests {
             .f6_ccfesta_load_or_init(no_ticket.player_id, 1_700_000_013)
             .unwrap();
         assert_eq!(untouched.voted_map_id, None);
-        assert_eq!(untouched.vote_tickets, 3);
+        assert_eq!(untouched.vote_tickets, 0);
 
         let change_without_vote = FestaChangeVotePacket {
             voter_name: b"NoTicket".to_vec(),

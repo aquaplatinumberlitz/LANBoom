@@ -62,6 +62,7 @@ fn utc() -> io::Result<i64> {
 }
 
 pub(super) struct CustomMapRoomResolution {
+    pub wire_id: u32,
     pub code: u16,
     pub table_index: u32,
     pub width: u16,
@@ -313,11 +314,12 @@ impl LiveFullGameHub {
         room_id: u32,
         slot: u8,
     ) -> io::Result<Vec<C4Delivery>> {
-        let all = self
-            .exchange
-            .lock()
-            .map_err(|_| denied())?
-            .enter_room(room_id, player_id, display_name, slot)?;
+        let all = self.exchange.lock().map_err(|_| denied())?.enter_room(
+            room_id,
+            player_id,
+            display_name,
+            slot,
+        )?;
         let (direct, remote): (Vec<_>, Vec<_>) =
             all.into_iter().partition(|d| d.recipient == player_id);
         if !remote.is_empty() {
@@ -449,6 +451,7 @@ impl LiveFullGameHub {
         &self,
         player_id: i64,
         won: bool,
+        festa_duration: Option<u32>,
     ) -> io::Result<()> {
         if let Some(mm) = self.matchmaking.as_ref()
             && let Ok(now) = utc()
@@ -457,19 +460,9 @@ impl LiveFullGameHub {
         {
             self.deliver_c4_packets(deliveries);
         }
-        let is_festa_match = self
-            .maps
-            .as_ref()
-            .and_then(|maps| maps.lock().ok())
-            .is_some_and(|lobby| {
-                lobby
-                    .last_loaded
-                    .get(&player_id)
-                    .is_some_and(|rec| crate::f6_ccfesta::is_curated_festa_map_id(rec.wire_id()))
-            });
         if let Some(f6) = self.f6.as_ref()
             && let Ok(deliveries) = f6
-                .match_completed(player_id, is_festa_match.then_some(won))
+                .match_completed(player_id, festa_duration.map(|seconds| (won, seconds)))
                 .await
             && !deliveries.is_empty()
         {
@@ -672,6 +665,17 @@ impl LiveFullGameHub {
         {
             lobby.table_indices = Some(indices);
         }
+    }
+
+    pub(super) fn custom_map_for_guest(&self, player_id: i64, key: u32) -> io::Result<C4Delivery> {
+        let lobby = self
+            .maps
+            .as_ref()
+            .ok_or_else(denied)?
+            .lock()
+            .map_err(|_| denied())?;
+        let record = lobby.store.load_native(key).map_err(|_| denied())?;
+        lobby.room_load_delivery(player_id, &record)
     }
 
     pub(super) fn resolve_custom_map_for_room(
@@ -921,8 +925,9 @@ impl LiveFullGameHub {
                 .ok_or_else(denied)?
                 .dispatch(owner, input)
                 .await?;
-            let (mut deliveries, remote): (Vec<_>, Vec<_>) =
-                all_deliveries.into_iter().partition(|d| d.recipient == player_id);
+            let (mut deliveries, remote): (Vec<_>, Vec<_>) = all_deliveries
+                .into_iter()
+                .partition(|d| d.recipient == player_id);
             if !remote.is_empty() {
                 self.deliver_c4_packets(remote);
             }
@@ -2869,7 +2874,7 @@ enum SeasonalCommand {
     },
     MatchCompleted {
         player_id: i64,
-        festa_won: Option<bool>,
+        festa_result: Option<(bool, u32)>,
         reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
     },
     CaMarbleSync273 {
@@ -2975,24 +2980,18 @@ impl SeasonalRuntime {
                         }
                         SeasonalCommand::MatchCompleted {
                             player_id,
-                            festa_won,
+                            festa_result,
                             reply,
                         } => {
                             let res = utc().and_then(|now| {
-                                let mut out = engine.minigames.on_match_completed(
-                                    &mut store,
-                                    player_id,
-                                    now,
-                                )?;
-                                if let Some(won) = festa_won
+                                let mut out = engine
+                                    .minigames
+                                    .on_match_completed(&mut store, player_id, now)?;
+                                if let Some((won, seconds)) = festa_result
                                     && engine.features.ccfesta
                                 {
                                     out.extend(engine.ccfesta.on_festa_match_finished(
-                                        &mut store,
-                                        player_id,
-                                        won,
-                                        60,
-                                        now,
+                                        &mut store, player_id, won, seconds, now,
                                     )?);
                                 }
                                 Ok(out)
@@ -3012,11 +3011,11 @@ impl SeasonalRuntime {
                                         )?,
                                     ];
                                     if engine.features.camarble {
-                                        pkts.push(engine.minigames.camarble_lobby_sync_273(
-                                            &mut store,
-                                            pid,
-                                            now,
-                                        )?);
+                                        pkts.push(
+                                            engine
+                                                .minigames
+                                                .camarble_lobby_sync_273(&mut store, pid, now)?,
+                                        );
                                     }
                                     pkts.push(
                                         F6LiveEventsEngine::global_ui_buttons_719_packet_with_flags(
@@ -3087,13 +3086,13 @@ impl SeasonalRuntime {
     async fn match_completed(
         &self,
         player_id: i64,
-        festa_won: Option<bool>,
+        festa_result: Option<(bool, u32)>,
     ) -> io::Result<Vec<C4Delivery>> {
         let (reply, result) = oneshot::channel();
         self.0
             .try_send(SeasonalCommand::MatchCompleted {
                 player_id,
-                festa_won,
+                festa_result,
                 reply,
             })
             .map_err(|_| denied())?;
@@ -3356,6 +3355,22 @@ impl CustomMapLobby {
         Ok(out)
     }
 
+    fn room_load_delivery(
+        &self,
+        player_id: i64,
+        record: &NativeMapRecord,
+    ) -> io::Result<C4Delivery> {
+        let mut load = record.load_reply(Vec::new());
+        load.is_kind_1 =
+            self.ccfesta_enabled && crate::f6_ccfesta::is_curated_festa_map_id(record.wire_id());
+        let load_reply = CustomMapReply::Load { load };
+        let load_body = load_reply.encode().map_err(|_| denied())?;
+        Ok(C4Delivery {
+            object_subtype: Some(load_reply.subtype()),
+            ..C4Delivery::packet(player_id, CustomMapReply::OPCODE, load_body)
+        })
+    }
+
     fn resolve_for_room(
         &mut self,
         player_id: i64,
@@ -3392,15 +3407,9 @@ impl CustomMapLobby {
         } else {
             Vec::new()
         };
-        let mut load = record.load_reply(Vec::new());
-        load.is_kind_1 = false;
-        let load_reply = CustomMapReply::Load { load };
-        let load_body = load_reply.encode().map_err(|_| denied())?;
-        let load_delivery = C4Delivery {
-            object_subtype: Some(load_reply.subtype()),
-            ..C4Delivery::packet(player_id, CustomMapReply::OPCODE, load_body)
-        };
+        let load_delivery = self.room_load_delivery(player_id, &record)?;
         Ok(CustomMapRoomResolution {
+            wire_id: record.wire_id(),
             code,
             table_index,
             width,

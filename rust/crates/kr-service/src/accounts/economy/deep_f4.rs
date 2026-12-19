@@ -2593,9 +2593,7 @@ impl Store {
         }
         let cost_i64 = amount(lucci_cost)?;
         let grant_i64 = amount(lucci_grant)?;
-        let net_lucci_delta = grant_i64
-            .checked_sub(cost_i64)
-            .ok_or(Error::InvalidInput)?;
+        let net_lucci_delta = grant_i64.checked_sub(cost_i64).ok_or(Error::InvalidInput)?;
 
         let req_hash = request_hash(&json!({
             "v": 1,
@@ -3055,7 +3053,14 @@ impl Store {
                 params![new_coins, now, player_id],
             )?;
 
-            inventory::grant_item(tx, player_id, &grant.sku_id, grant.grant, grant.quantity, now)?;
+            inventory::grant_item(
+                tx,
+                player_id,
+                &grant.sku_id,
+                grant.grant,
+                grant.quantity,
+                now,
+            )?;
             Self::insert_ledger(
                 tx,
                 player_id,
@@ -3152,8 +3157,10 @@ impl Store {
         default_high: [u8; 8],
         now: i64,
     ) -> Result<()> {
-        let lower_json = serde_json::to_string(&default_lower).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
-        let high_json = serde_json::to_string(&default_high).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+        let lower_json = serde_json::to_string(&default_lower)
+            .unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+        let high_json =
+            serde_json::to_string(&default_high).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
         tx.execute(
             "INSERT OR IGNORE INTO f6_dtt_state(
                 player_id, season_id, my_point, season_point, claimed_mask,
@@ -3399,8 +3406,8 @@ impl Store {
             } else {
                 Self::consume_candidate_skus_tx(tx, player_id, cd_candidate_skus, cd_cost, now)?
             };
-            let board_json =
-                serde_json::to_string(&new_board).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+            let board_json = serde_json::to_string(&new_board)
+                .unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
             if board_kind == 0 {
                 tx.execute(
                     "UPDATE f6_dtt_state
@@ -3626,7 +3633,12 @@ impl Store {
                 "UPDATE f6_capass_state
                  SET pass_points = pass_points + ?3, updated_at_utc = ?4
                  WHERE player_id = ?1 AND season_id = ?2",
-                params![player_id, i64::from(season_id), i64::from(delta_points), now],
+                params![
+                    player_id,
+                    i64::from(season_id),
+                    i64::from(delta_points),
+                    now
+                ],
             )?;
         }
         let pts: i64 = tx.query_row(
@@ -3758,7 +3770,12 @@ impl Store {
             tx.execute(
                 "INSERT INTO f6_capass_claims(player_id, season_id, point_item_sn, claimed_at_utc)
                  VALUES (?1, ?2, ?3, ?4)",
-                params![player_id, i64::from(season_id), i64::from(point_item_sn), now],
+                params![
+                    player_id,
+                    i64::from(season_id),
+                    i64::from(point_item_sn),
+                    now
+                ],
             )?;
             let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
             Self::insert_ledger(
@@ -4093,7 +4110,16 @@ impl Store {
                      FROM f6_magic_book_listings
                      WHERE id = ?1 AND status = 'active'",
                     params![i64::from(listing_id)],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+                    |r| {
+                        Ok((
+                            r.get(0)?,
+                            r.get(1)?,
+                            r.get(2)?,
+                            r.get(3)?,
+                            r.get(4)?,
+                            r.get(5)?,
+                        ))
+                    },
                 )
                 .optional()
                 .map_err(|_| F6MagicBookBuyError::Storage)?;
@@ -4117,8 +4143,10 @@ impl Store {
             if already_bound > 0 {
                 return Err(F6MagicBookBuyError::AlreadyHave);
             }
-            let price_cash = u64::try_from(price_cash_i64).map_err(|_| F6MagicBookBuyError::Storage)?;
-            let buyer_cash = Self::read_cash(&tx, buyer_id).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let price_cash =
+                u64::try_from(price_cash_i64).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let buyer_cash =
+                Self::read_cash(&tx, buyer_id).map_err(|_| F6MagicBookBuyError::Storage)?;
             if buyer_cash < price_cash {
                 return Err(F6MagicBookBuyError::InsufficientCash);
             }
@@ -4261,10 +4289,10 @@ impl Store {
                 .map_err(|_| F6ExchangeTradeError::Storage)?;
             Self::active_player(&tx, player_b_id, now)
                 .map_err(|_| F6ExchangeTradeError::Storage)?;
-            let prof_a = Self::read_profile(&tx, player_a_id)
-                .map_err(|_| F6ExchangeTradeError::Storage)?;
-            let prof_b = Self::read_profile(&tx, player_b_id)
-                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            let prof_a =
+                Self::read_profile(&tx, player_a_id).map_err(|_| F6ExchangeTradeError::Storage)?;
+            let prof_b =
+                Self::read_profile(&tx, player_b_id).map_err(|_| F6ExchangeTradeError::Storage)?;
 
             let a_offer_lucci = i64::from(a_lucci);
             let b_offer_lucci = i64::from(b_lucci);
@@ -4286,7 +4314,10 @@ impl Store {
             let plan_side = |owner_id: i64,
                              recv_id: i64,
                              items: &[F6ExchangeTradeItem]|
-             -> std::result::Result<Vec<(String, ItemGrant, u32)>, F6ExchangeTradeError> {
+             -> std::result::Result<
+                Vec<(String, ItemGrant, u32)>,
+                F6ExchangeTradeError,
+            > {
                 let mut avail: std::collections::BTreeMap<String, i64> =
                     std::collections::BTreeMap::new();
                 let mut plan = Vec::with_capacity(items.len());
@@ -4584,11 +4615,11 @@ impl Store {
         Self::active_player(&tx, player_id, now)?;
         let (tile_pos, lap_count, dice_left, reward_flags, stars): (i64, i64, i64, i64, i64) = tx
             .query_row(
-                "SELECT tile_pos, lap_count, dice_left, reward_flags, stars
+            "SELECT tile_pos, lap_count, dice_left, reward_flags, stars
                  FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
-                params![player_id, i64::from(board_id)],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-            )?;
+            params![player_id, i64::from(board_id)],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
         if dice_left <= 0 {
             return Ok(None);
         }
@@ -4682,7 +4713,16 @@ impl Store {
             "SELECT tile_pos, lap_count, dice_left, last_dice, reward_flags, stars
              FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
             params![player_id, i64::from(board_id)],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
         )?;
         if (reward_flags & bit) != 0 {
             return Ok(None);
@@ -4808,11 +4848,11 @@ impl Store {
         Self::active_player(&tx, player_id, now)?;
         let (mut drawn_mask, mut lines_mask, draws_left, total_bingos): (i64, i64, i64, i64) = tx
             .query_row(
-                "SELECT drawn_mask, completed_lines_mask, draws_left, total_bingos
+            "SELECT drawn_mask, completed_lines_mask, draws_left, total_bingos
                  FROM f6_bingo_state WHERE player_id = ?1",
-                params![player_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )?;
+            params![player_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
         if draws_left <= 0 {
             return Ok(None);
         }
@@ -5073,8 +5113,16 @@ impl Store {
         tx.execute(
             "INSERT OR IGNORE INTO f6_ccfesta_profiles
              (player_id, grade, points, wins, play_count, play_time_sec, vote_tickets, updated_at_utc)
-             VALUES (?1, 1, 0, 0, 0, 0, 3, ?2)",
+             VALUES (?1, 1, 0, 0, 0, 0, 0, ?2)",
             params![player_id, now],
+        )?;
+        // Inventory is authoritative, including for legacy profiles seeded with three tickets.
+        tx.execute(
+            "UPDATE f6_ccfesta_profiles SET vote_tickets = COALESCE((
+                SELECT quantity FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2
+                AND (expires_at IS NULL OR expires_at > ?3)
+             ), 0) WHERE player_id = ?1",
+            params![player_id, crate::f6_ccfesta::FESTA_VOTE_TICKET_SKU, now],
         )?;
         let (grade, points, wins, play_count, play_time_sec, vote_tickets): (
             i64,
@@ -5141,12 +5189,21 @@ impl Store {
             let new_grade = Self::compute_f6_ccfesta_grade(new_pts);
             let new_wins = cur.wins.saturating_add(u32::from(won));
             let new_plays = cur.play_count.saturating_add(1);
-            let new_time = cur.play_time_sec.saturating_add(duration_sec.max(10));
-            let new_tickets = cur.vote_tickets.saturating_add(1).min(99);
+            let new_time = cur.play_time_sec.saturating_add(duration_sec);
+            if cur.vote_tickets < 99 {
+                inventory::grant_item(
+                    tx,
+                    player_id,
+                    crate::f6_ccfesta::FESTA_VOTE_TICKET_SKU,
+                    ItemGrant::Stackable { max_stack: 99 },
+                    1,
+                    now,
+                )?;
+            }
             tx.execute(
                 "UPDATE f6_ccfesta_profiles
                  SET grade = ?2, points = ?3, wins = ?4, play_count = ?5,
-                     play_time_sec = ?6, vote_tickets = ?7, updated_at_utc = ?8
+                     play_time_sec = ?6, updated_at_utc = ?7
                  WHERE player_id = ?1",
                 params![
                     player_id,
@@ -5155,7 +5212,6 @@ impl Store {
                     i64::from(new_wins),
                     i64::from(new_plays),
                     i64::from(new_time),
-                    i64::from(new_tickets),
                     now,
                 ],
             )?;
@@ -5182,46 +5238,23 @@ impl Store {
             if cur.vote_tickets == 0 {
                 return Err(Error::InsufficientFunds);
             }
-            // Keep the durable profile counter and the item shown in the
-            // client's bag in lockstep.  A direct packet must not be able to
-            // spend a profile-only ticket when the physical vote ticket was
-            // removed or never granted.
-            let physical_ticket: i64 = tx
-                .query_row(
-                    "SELECT COALESCE(quantity, 0) FROM player_inventory
-                     WHERE player_id = ?1 AND sku_id = 'kr-item-991020'
-                       AND quantity > 0 AND (expires_at IS NULL OR expires_at > ?2)",
-                    params![player_id, now],
-                    |r| r.get(0),
-                )
-                .optional()?
-                .unwrap_or(0);
-            if physical_ticket <= 0 {
-                return Err(Error::InsufficientFunds);
-            }
-            tx.execute(
-                "UPDATE f6_ccfesta_profiles
-                 SET vote_tickets = vote_tickets - 1, updated_at_utc = ?2
-                 WHERE player_id = ?1 AND vote_tickets > 0",
-                params![player_id, now],
+            Self::consume_candidate_skus_tx(
+                tx,
+                player_id,
+                &[crate::f6_ccfesta::FESTA_VOTE_TICKET_SKU.to_owned()],
+                1,
+                now,
             )?;
             tx.execute(
                 "INSERT INTO f6_ccfesta_votes(player_id, map_id, vote_type, voted_at_utc)
                  VALUES (?1, ?2, ?3, ?4)",
-                params![player_id, i64::from(map_id), i64::from(vote_type.max(1)), now],
+                params![
+                    player_id,
+                    i64::from(map_id),
+                    i64::from(vote_type.max(1)),
+                    now
+                ],
             )?;
-            // Also decrement 1 physical Festa Vote Ticket (`kr-item-991020`, `item_type = 87`) if present in inventory.
-            let _ = tx.execute(
-                "UPDATE player_inventory
-                 SET quantity = quantity - 1, updated_at = ?2
-                 WHERE player_id = ?1 AND sku_id = 'kr-item-991020' AND quantity > 0",
-                params![player_id, now],
-            );
-            let _ = tx.execute(
-                "DELETE FROM player_inventory
-                 WHERE player_id = ?1 AND sku_id = 'kr-item-991020' AND quantity <= 0",
-                params![player_id],
-            );
             Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
         })
     }
@@ -5251,14 +5284,10 @@ impl Store {
         })
     }
 
-    pub fn f6_ccfesta_vote_counts(
-        &self,
-        now: i64,
-    ) -> Result<std::collections::BTreeMap<u32, u32>> {
+    pub fn f6_ccfesta_vote_counts(&self, now: i64) -> Result<std::collections::BTreeMap<u32, u32>> {
         self.economy_tx(now, |tx| {
-            let mut stmt = tx.prepare(
-                "SELECT map_id, COUNT(*) FROM f6_ccfesta_votes GROUP BY map_id",
-            )?;
+            let mut stmt =
+                tx.prepare("SELECT map_id, COUNT(*) FROM f6_ccfesta_votes GROUP BY map_id")?;
             let mut out = std::collections::BTreeMap::new();
             let rows = stmt.query_map([], |r| {
                 let m: i64 = r.get(0)?;
