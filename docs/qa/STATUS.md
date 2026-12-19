@@ -20,6 +20,21 @@ relogin flaky), không cộng trùng và không xóa khỏi lịch sử. `PLAZA-
 nêu trên. Nhóm ưu tiên kế tiếp: multiplayer PvP, Monster, Boss, Rank/Super,
 Tournament, Plaza/Creative Map; Shop/item chỉ mở sau khi lô gameplay này ổn.
 
+### Shop/item handoff sau lô gameplay · 19/12/2026
+
+Các ca Shop đã có bằng chứng runtime candidate hiện hành: `SHOP-OPEN`,
+`BAG-OPEN`, `RC3-18` mua/equip, `SHOP-FULL`, `BAG-EXPAND`, `GE-BUG-010`,
+`GE-BUG-014`, `GEAR-PEER` và `RC3-16-17` visual VI. Regression mới
+`qa1225-shop-visual-regression-r1` đạt `CATALOG PASS` và `RC3-16-17 PASS` trên
+cùng archive/hash với fishing; ảnh Shop, item, tooltip và account invariant giữ
+tại run. Chưa suy rộng PASS cho toàn bộ 8.165 stock.
+
+Ca còn mở: `GE-BUG-011` (`Dragoni`) bị BLOCKED vì Featured/Draw không có
+offer/giá nên client không phát purchase dialog; cần fixture/offer đúng luật
+trước khi sửa. `GE-BUG-013` còn FAIL harness ở thao tác tháo MotionBlur/Cánh,
+trong khi regression Rust và các lượt gắn đã xác nhận native slot; cần fixture
+tọa độ/golden ba lớp. Thuê/hết hạn và ID/Cờ/Nền/Sàn phía peer vẫn cần lô riêng.
+
 ### Priority-mode focused regression · 19/12/2026
 
 Trên HEAD `82ba4f62`, bộ hồi quy state/packet đạt `RANKED-SUPER` và
