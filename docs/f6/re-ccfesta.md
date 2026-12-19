@@ -41,3 +41,20 @@ Mọi gói tin CCFesta đi qua `CCustomMapMgr::OnPacket` (`0x005A3BF0`):
 - **Tài nguyên đồ họa & L10n (`tools/f6_l10n_polish.py`):**
   - `fx:CustomMap/Btn_Festa` (`161×190`, 5 trạng thái) & `fx:CustomMap/Btn_Festa_anim` (`161×304`, 8 khung lướt sáng): Dựng từ artwork **Nano Banana** độ phân giải cao (`tools/assets/f6_cleanplates/btn_festa_{vi,en}.png` — `LỄ HỘI SÁNG TẠO / VÀO NGAY` & `CREATOR FESTA / ENTER`).
   - `fx:CustomMap/Btn_FestaMap` (`MAP LỄ HỘI` / `FESTA MAPS`), `fx:CustomMap/Tab_Festa` (`LỄ HỘI` / `FESTA`), và `FxMap:Prepare/CAStage_CCFesta` (`CHỌN ĐỘI`, `BẢN ĐỒ`, `TỰ / SẴN`).
+
+## 4. Đối chứng Wine 10.20 ngày 20/12/2026 · [CP484](../evidence/checkpoints/records/CP484.json)
+
+- Bản VI offline cũ, `cards1` và `cards3`: sau 268/14 → 666/33 (3 thẻ), màn
+  chờ không đóng. Wine báo lỗi lệnh tại `0x022638C4`, thuộc CA.exe. Hàm vẽ ảnh
+  `0x005B7210` gọi trình xem tại `0x00806B50`; lời gọi ở `0x00806C29` qua ô
+  `0x016EA4E4` trỏ tới đúng vị trí dừng. Chưa có bằng chứng lỗi do mạng.
+- `emu_choice`: chỉ với bản sao offline có đúng hàm đã đối chiếu, đi nhánh không
+  vẽ ảnh thu nhỏ. `cards4/5` mở được 3 thẻ, rê chuột và bấm CHƠI gửi 268/6.
+  Đây là hàm dùng chung cho thẻ CustomMap; các thẻ khác cũng không tải ảnh ngoài.
+  Khôi phục bằng cách dựng lại từ bản sao đầu vào. Không sửa client nguồn.
+- Nền và vật cản lấy từ [CustomTileIndexList](../content/client-tables/custom-tile-index-list.json)
+  KR 00967: Grass01/Grass00 (8/7), BoxOrange (1). Giữ layer 0; server dùng layer 1
+  để dựng vật cản. Ba bản đồ chính thức được cập nhật khi khác nội dung lúc khởi động.
+- Server lấy bản đồ phòng và thời gian từ lúc vào chơi. Kho là nguồn số vé, trừ vé
+  cùng giao dịch ghi phiếu; thưởng trận cùng giao dịch ghi điểm. Quy tắc +15/+30
+  là chính sách LANBoom. Chưa suy ra luật máy chủ gốc hoặc xác nhận Windows.

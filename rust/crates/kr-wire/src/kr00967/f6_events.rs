@@ -1017,7 +1017,7 @@ pub fn encode_daily_mission_buy_712_sub5(
 
 /// `CA Pass` (`C->S 668` / `S->C 661` `u32 tag + blob32` inner `0x18` encoders).
 /// Verified against `CA.exe` `CCAPassMgr::OnPacket` (`0x009599C0`, tags `0..=9`).
-
+///
 /// `S->C 661 tag 2` (`0x0095A340 -> 0x005027F0`): CAPass Coin Shop category tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CaPassStoreMenuEntry {
@@ -2618,6 +2618,7 @@ pub fn encode_exchange_ssn_147(ok: u8) -> io::Result<Vec<u8>> {
 /// Verified against `sub_DAE9B0` + `sub_DAEFB0`:
 /// - `room_type == 0`: `Phòng trao đổi` (2-seat Exchange, Stage 16 `CExchangeStage`, no password)
 /// - `room_type == 1`: `Phòng chat` (12-seat ChatRoom, Stage 17 `CChatRoomStage`, optional password)
+///
 /// Rewrites into a standard `create81` body with `team_selector = 1` for Exchange rooms so
 /// `S->C 86`/`87` flip `byte[0] = 1` (entering Stage 16 `CExchangeStage`).
 pub fn rewrite_exchange_create81(body: &[u8]) -> io::Result<Option<(Vec<u8>, bool)>> {

@@ -33,58 +33,22 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 ## Tra nhanh và trạng thái hiện tại
 
-### Bàn giao phiên F6-12 (19/12/2026)
+### F6-12 · Lễ Hội Sáng Tạo (20/12/2026)
 
-Worktree tiếp tục trên nhánh `feat/f6-full` tại `/mnt/m2sata/lanboom-f6`, sau khi phiên
-`agy` trước hết quota trước khi viết handoff. Commit nền hiện tại là `96b5b5ef`; phần triển
-khai F6-12 của agy vẫn nằm trong working tree. Commit tiếp quản này chỉ ghi chú và thêm
-marker chẩn đoán; phần đang tiếp quản là
-`CCFesta` / **Lễ Hội Sáng Tạo**: wire codec, migration `0019_f6_ccfesta.sql`,
-`f6_ccfesta.rs`, ba map mẫu, cờ `ccfesta`, tích hợp lobby/room/live-fullgame và sprite
-VI/EN đã có sẵn. Hồ sơ RE ở [docs/f6/re-ccfesta.md](f6/re-ccfesta.md).
+Trên `feat/f6-full`, **PASS Wine cho Quick Join → chơi → kết quả → về phòng → đăng nhập lại**.
+[Chi tiết F6](f6/STATUS.md) · [Đối chứng CP484](evidence/checkpoints/records/CP484.json).
+Bản VI Wine 10.20 `r15`, một người + bot: Mê Cung Lễ Hội có nền cỏ, thùng phá được, đặt
+bóng và bị nhốt. Cùng stream nhận `121 → 196 → 175 → 180 → refresh`. Ghi đúng một trận,
+18 giây, 0→15 điểm, 1→2 vé trong cả hồ sơ và kho. Ảnh phòng sau đăng nhập lại hiện 15/100.
+Lượt này dùng `KR_HEADLESS_NO_CEF=1`; các lượt cũ chạy nhầm binary không dùng để nghiệm thu.
 
-Build `boom-server`, `kr-service` và `kr-admin` đã đạt. Lượt Wine cô lập đã xác nhận nút
-Festa, tự tạo phòng, map selector, relogin và persistence DB; bằng chứng ở
-`/mnt/m2sata/lanboom-f6-runtime/evidence-f6-ccfesta/`. Lượt đó chưa start được trận thật
-(`Festa match started events: 0`), nên F6-12 vẫn là `BLOCKED/CANDIDATE`, chưa được gọi là
-`PASS WINE THẬT`. Việc tiếp theo là tái lập lỗi Start sau `C->S 268 sub 14`, xác định vì
-sao `native_tls_room_start_written` không xuất hiện, rồi chạy lại một trận Festa thật và
-kiểm điểm/hạng/vé trước khi cập nhật trạng thái hoặc tạo checkpoint.
-
-Kiểm bổ sung ngày 19/12: test `f6_12_ccfesta_schedule_vote_change_and_match_points_persist_across_reopen`
-đã giải mã chính response `666/33` bằng `CustomMapReply::Festa`, xác nhận ba entry map
-`900001..900003` và danh sách vote rỗng. Điều này xác nhận shape rows/indexes của codec ở
-server; nó chưa chứng minh client đã tiêu thụ được response trong Wine. Ảnh
-`03b_ccfesta_map_selector.png` và `04a_ccfesta_with_bot.png` vẫn cho thấy loading modal
-`Bạn chờ chút nha` cùng một native child/browser rectangle ở góc trái. Vì vậy giả thuyết
-đang ưu tiên là đường tải UI/CEF hoặc thứ tự nhận packet trên client, không kết luận lỗi
-Start cho tới khi selector đóng và các card map hiện đầy đủ.
-
-Sau đó đã khoanh vùng nguyên nhân: mỗi card Festa kích hoạt CEF thumbnail tới host
-Nexon hardcode trong client (`0x005B7210 -> 0x00806B50`). Khi chạy offline/headless,
-client giữ modal dù server đã gửi `666/33`. Server hiện có fallback khi đặt
-`KR_HEADLESS_NO_CEF`: trả danh sách card rỗng nhưng vẫn giữ `666/34` map-index, nên
-Quick Join tự chọn map và selector không còn treo. Lượt fallback đã xác nhận nút Festa,
-auto-create, mở selector và hai `native_tls_room_start_written`; ảnh và log giữ tại
-`/mnt/m2sata/lanboom-f6-runtime/evidence-f6-ccfesta/`.
-
-Settlement trận thật vẫn chưa đạt: các lượt trên client mới vào trận rồi dừng ở
-coachmark điều khiển hoặc chưa gửi `175`, nên DB vẫn `play_count=0`, `points=0`,
-`ticket_qty=1`. Vì vậy F6-12 tiếp tục `BLOCKED/CANDIDATE`. Test mới
-`curated_native_map_keeps_default_floor_walkable` khóa hồi quy native layer0 bắt buộc;
-bỏ layer này gây lỗi client 10 khi tải map. Bước tiếp theo là chạy lại ca với coachmark
-được đóng trước thao tác gameplay, rồi yêu cầu `175`, điểm/hạng/vé tăng và relogin trước
-khi nâng trạng thái.
-
-Audit tiếp quản ngày 19/12 đã chạy `cargo test -p kr-service --lib f6_ -- --test-threads=1`:
-55/55 test F6 xanh, gồm 2 test CCFesta. Bổ sung hardening để vote chỉ nhận ba map Festa
-đã seed, yêu cầu phiếu vật lý trong túi, và không cho đổi vote khi tài khoản chưa có vote;
-đã có regression test cho cả ba trường hợp. Đây là bằng chứng server/SQLite, chưa thay đổi
-verdict runtime Wine ở trên.
-
-Audit cũng đóng một đường bypass: `QuickJoin84 [49,178,1]` giờ bị coi là Quick Join thường
-khi `ccfesta` bị tắt, nên client cũ không thể tự tạo phòng Festa sau khi server denylist tính năng.
-Regression `ingame_tls::tests` đạt 40/40 (một test local semantic được bỏ qua theo quy trình).
+Để chọn map bằng thẻ trên bản offline, dựng lại bản sao VI bằng
+`tools/f6_l10n_polish.py --apply-game-dir <thư-mục-bản-sao> --lang vi` và bỏ
+`KR_HEADLESS_NO_CEF` khi chạy server. Bản cũ dừng ở thao tác dựng ảnh xem trước.
+Bản sửa giữ danh sách, bỏ ảnh xem trước; rê chuột lên từng thẻ để xem chi tiết và bấm **CHƠI**.
+Cập nhật cả server lẫn gói người chơi; chỉ thay server không sửa giao diện cũ.
+`BOOM_F6_DISABLED=ccfesta` tắt sự kiện. Xem [ghi chú kỹ thuật](f6/re-ccfesta.md).
+Đây là kiểm nhánh tính năng, chưa phải kết quả phát hành trên main.
 
 **Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
 
