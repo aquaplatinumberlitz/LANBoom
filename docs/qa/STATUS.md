@@ -106,6 +106,11 @@ nhãn và thanh toán một lần. Evidence ở
 `local/runs/qa1222-captain-six-runtime-r1/`; các biến thể idle/contact/drop/quit
 vẫn là ca riêng và không được suy PASS từ lượt này.
 
+Lượt lifecycle `qa1222-pvp-four-drop-runtime-r1` đạt `CATALOG` PASS và
+`PVP-FOUR-DROP` **PASS**: host rời giữa trận, ba client còn lại tiếp tục đúng,
+kết quả/settlement và rejoin cùng phòng khớp; không có lỗi stream. Evidence ở
+`local/runs/qa1222-pvp-four-drop-runtime-r1/`.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
