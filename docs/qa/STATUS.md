@@ -116,6 +116,12 @@ thoát chủ động trong Forest07 kết thúc đúng điều kiện, settlemen
 khớp và phiên về lobby không báo lỗi mở game. Evidence ở
 `local/runs/qa1222-pvp-quit-runtime-r1/`.
 
+Lượt P0 `qa1223-boss-golem-100-runtime-r1` dùng server hash hiện hành và client
+100 ms `95d411…`, đạt `CATALOG` PASS và `BOSS-GOLEM` **PASS**: paired Golem
+motion, relay hai phía, trở về lobby và DB đều khớp. Đây là bằng chứng mới trên
+đúng cặp hash hiện tại; FAIL `BOSS-GOLEM/GOLEM-SYNC` của client nguồn 200 ms
+vẫn giữ nguyên lịch sử và không bị che bởi candidate 100 ms.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
