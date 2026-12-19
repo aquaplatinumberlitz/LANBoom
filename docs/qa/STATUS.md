@@ -105,6 +105,13 @@ kết quả và settlement đúng, rồi cho rejoin cùng phòng; UI/action wind
 Evidence/report nằm tại `local/runs/qa1219-pvp-four-drop-after-chardeco/`;
 Captain transfer-drop và các biến thể 6 ghế vẫn mở.
 
+Lượt `qa1219-captain-transfer-drop-after-chardeco` đạt `CATALOG PASS`,
+`CAPTAIN-TRANSFER-DROP PASS`: sau khi hạ Captain và host rớt kết nối, credit
+chuyển đúng, rematch không kết thúc sai khi đồng đội còn sống, rejoin và
+settlement/UI/action window/DB khớp. Evidence/report nằm tại
+`local/runs/qa1219-captain-transfer-drop-after-chardeco/`; Captain host-drop
+6 ghế và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
