@@ -2767,14 +2767,15 @@ Lượt chẩn đoán `qa1225-chardeco-cycle-r10` giữ nguyên raw **FAIL** t�
 nhưng click đầu chỉ đổi preview và không phát `C→S 512/770`; kính không thể
 được dùng để kết luận lỗi persistence. Runner đã được khôi phục sau lượt này.
 
-Lượt kiểm chứng `qa1225-chardeco-cycle-r11` dùng thao tác double-click chuẩn và
-poll DB có giới hạn 2 giây sau khi đóng MyPage. Cả ba lớp CharDeco (kính
+Lượt kiểm chứng `qa1225-chardeco-cycle-r12` (sau commit runner `56fd4e1f`) dùng
+thao tác double-click chuẩn và poll DB có giới hạn 2 giây sau khi đóng MyPage.
+Cả ba lớp CharDeco (kính
 `sys_item_id=35075`, cánh `702`, MotionBlur `10007`) đều phát equip/remove
 `native_tls_f4_equip_770_persisted`, gắn đúng slot `0/4/8`, ảnh local/peer và DB
 trở về trạng thái ban đầu. Vì chưa có crop KR độc lập cho ba lớp, verdict đúng là
 `GE-BUG-013 BLOCKED` vì thiếu visual golden, không phải lỗi server. Evidence mới
-ở `local/runs/qa1225-chardeco-cycle-r11/GE-BUG-013/1/`; raw r1–r10 vẫn giữ
-nguyên và không cộng trùng.
+ở `local/runs/qa1225-chardeco-cycle-r12/GE-BUG-013/1/`; r11 là lượt kiểm chứng
+trước commit và raw r1–r11 vẫn giữ nguyên, không cộng trùng.
 
 Runner giữ polling commit-boundary trong `tools/qa/wine.py` để tránh false FAIL
 khi packet đã được server ghi nhưng snapshot tức thời đến sớm; đây là thay đổi
