@@ -111,6 +111,11 @@ Lượt lifecycle `qa1222-pvp-four-drop-runtime-r1` đạt `CATALOG` PASS và
 kết quả/settlement và rejoin cùng phòng khớp; không có lỗi stream. Evidence ở
 `local/runs/qa1222-pvp-four-drop-runtime-r1/`.
 
+Lượt `qa1222-pvp-quit-runtime-r1` đạt `CATALOG` PASS và `PVP-QUIT` **PASS**:
+thoát chủ động trong Forest07 kết thúc đúng điều kiện, settlement/ảnh hai phía
+khớp và phiên về lobby không báo lỗi mở game. Evidence ở
+`local/runs/qa1222-pvp-quit-runtime-r1/`.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
