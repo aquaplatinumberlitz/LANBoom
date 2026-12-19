@@ -319,6 +319,15 @@ thấy nguyên nhân hiện tại là mapping tọa độ/ô hiển thị của 
 server không persist (cả hai lần gắn đều có `native_tls_f4_equip_770_persisted`
 đúng slot). Ca đầy đủ ba lớp và golden ảnh KR độc lập tiếp tục mở.
 
+Regression Rust mới trong
+`unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes` đã
+giải mã trực tiếp `S→C 224` sau mỗi lần equip và đạt **PASS** cho cả ba lớp:
+sys item `10008 → b=0`, `10009 → b=4` và `10007 → b=8`. Payload server đã
+chiếu đúng native slot, nên các FAIL tháo MotionBlur/Cánh còn lại không được
+quy thành lỗi projection hoặc persistence server; tiếp tục điều tra client/UI
+và harness theo raw evidence. Test này không xoá hoặc nâng verdict các lượt
+runtime FAIL lịch sử.
+
 ### Đã nối recipe runtime cho hai blocker Shop/gear · 19/12/2026
 
 Runner dùng chung hiện đã có `GEAR-CYCLE` (`gear-cycle`) và `GE-BUG-013`

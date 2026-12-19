@@ -3499,6 +3499,18 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
                 .unwrap()
                 .iter()
                 .any(|item| item.slot == format!("kr-slot-t12-{native_slot}") && item.sku_id == format!("kr-item-{key}")));
+            let bag = build_f4_inventory_224_payload(pid, res)
+                .await
+                .unwrap()
+                .unwrap();
+            let projected = Inventory224::decode(&bag.payload)
+                .unwrap()
+                .groups
+                .into_iter()
+                .flat_map(|group| group.items)
+                .find(|item| item.a == sys_item_id)
+                .expect("CharDeco must be projected into S->C 224");
+            assert_eq!(projected.b, u16::from(native_slot));
         }
         // Switching a character can reset the backdrop preview even if it
         // was not removed. Only the corroborated omission should persist.
