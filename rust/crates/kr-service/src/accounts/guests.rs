@@ -131,63 +131,30 @@ mod tests {
     #[test]
     fn schema3_upgrade_preserves_registered_identity_and_existing_session() {
         let _serial = TEST_SERIAL.lock().unwrap();
-        let (temp, mut store, player) = fresh();
-        let grant = store
-            .login("Alice", b"test-only-password-one", 60, 101)
+        // Start with the original schema, not a partial downgrade of today's DB.
+        let temp = crate::accounts::tests::Temp::new();
+        let path = temp.0.join("accounts.sqlite");
+        platform::private_options()
+            .write(true)
+            .create_new(true)
+            .open(&path)
             .unwrap();
-        store
-            .db
-            .execute_batch(
-                "PRAGMA foreign_keys=OFF;
-             DROP TABLE tlshop_flash_items;
-             DROP TABLE shop_sale_campaigns;
-             DROP TABLE shop_item_overrides;
-             DROP INDEX cash_ledger_player_history;
-             DROP TABLE cash_ledger_entries;
-             DROP TABLE player_cash;
-             DROP TABLE custom_vouchers;
-             DROP TABLE server_runtime_settings;
-             DROP INDEX player_gifts_recipient_unread;
-             DROP TABLE player_gifts;
-             DROP TABLE player_coupon_redemptions;
-             DROP TABLE player_pets;
-             DROP TABLE player_profile_ext;
-             DROP TABLE guild_posts;
-             DROP TABLE guild_applications;
-             DROP TABLE couples;
-             ALTER TABLE accounts DROP COLUMN is_gm;
-             DROP INDEX ranking_wins_by_player;
-             DROP TABLE guild_members;
-             DROP TABLE guilds;
-             DROP TABLE chat_abuse_events;
-             DROP TABLE chat_rate_windows;
-             DROP TABLE social_mutes;
-             DROP TABLE player_blocks;
-             DROP TABLE friendships;
-             DROP TABLE friend_requests;
-             DROP TABLE match_item_consumptions;
-             DROP TABLE player_equipped;
-             DROP TABLE player_inventory;
-             DROP TABLE ledger_entries;
-             DROP TABLE player_profiles;
-             DROP INDEX admin_audit_target;
-             ALTER TABLE admin_audit DROP COLUMN result;
-             ALTER TABLE admin_audit DROP COLUMN target_id;
-             ALTER TABLE admin_audit DROP COLUMN target_kind;
-             DROP TABLE account_recovery;
-             DROP INDEX guest_account_expiry;
-             DROP TABLE guest_accounts;
-             DELETE FROM schema_migrations WHERE version>=4;
-             PRAGMA user_version=3;
-             PRAGMA foreign_keys=ON;",
+        let mut db = Connection::open(&path).unwrap();
+        let token = crate::accounts::tests::legacy_idle_fixture(&mut db);
+        for (version, script) in [(2, MIGRATION_IDLE), (3, MIGRATION_MATCHES)] {
+            db.execute_batch(script).unwrap();
+            db.execute(
+                "INSERT INTO schema_migrations VALUES(?1,?2)",
+                params![version, hex(&Sha256::digest(script.as_bytes()))],
             )
             .unwrap();
-        drop(store);
+        }
+        db.pragma_update(None, "user_version", 3).unwrap();
+        let player = Store::player(&db, 9).unwrap();
+        drop(db);
         let mut reopened = temp.store();
         assert_eq!(
-            reopened
-                .authorize(&grant.token, player.player_id, 102)
-                .unwrap(),
+            reopened.authorize(&token, player.player_id, 102).unwrap(),
             player
         );
         assert_eq!(reopened.lookup("Alice").unwrap(), player);

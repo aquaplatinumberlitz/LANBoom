@@ -37,3 +37,5 @@ __pycache__/
 !/assets/l10n/s_cha_cleanplates/*.png
 !/assets/l10n/ladder_cleanplates/*.png
 !/assets/screenshots/*.jpg
+!/tools/assets/f6_cleanplates/*.jpg
+!/tools/assets/f6_cleanplates/*.png

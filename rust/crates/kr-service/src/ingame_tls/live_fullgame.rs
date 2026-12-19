@@ -107,6 +107,7 @@ pub(crate) struct LiveFullGameHub {
     social: Option<Mutex<Social>>,
     f4: Option<DeepF4Service>,
     f6: Option<SeasonalRuntime>,
+    exchange: Mutex<crate::f6_exchange::F6ExchangeEngine>,
     matchmaking: Option<F6MatchmakingTournamentRuntime>,
     bot_manager: Mutex<Option<Arc<crate::bot_ai::BotManager>>>,
     maps: Option<Mutex<CustomMapLobby>>,
@@ -228,14 +229,14 @@ impl LiveFullGameHub {
             }
             config
                 .open_custom_map_store(policy)?
-                .map(|store| Mutex::new(CustomMapLobby::new(store)))
+                .map(|store| Mutex::new(CustomMapLobby::new_with_lang(store, is_english)))
         } else if config.player_full_game_mode {
             config
                 .open_custom_map_store(CustomMapPolicy {
                     enabled: true,
                     ..CustomMapPolicy::default()
                 })?
-                .map(|store| Mutex::new(CustomMapLobby::new(store)))
+                .map(|store| Mutex::new(CustomMapLobby::new_with_lang(store, is_english)))
         } else {
             None
         };
@@ -248,6 +249,7 @@ impl LiveFullGameHub {
             social,
             f4,
             f6,
+            exchange: Mutex::new(crate::f6_exchange::F6ExchangeEngine::new()),
             matchmaking,
             bot_manager: Mutex::new(None),
             maps,
@@ -336,6 +338,82 @@ impl LiveFullGameHub {
         count
     }
 
+    /// F6-10B Exchange (`CExchangeStage`): seat entry on `setup585`.
+    pub(super) fn exchange_enter_room(
+        &self,
+        player_id: i64,
+        display_name: String,
+        room_id: u32,
+        slot: u8,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let all = self.exchange.lock().map_err(|_| denied())?.enter_room(
+            room_id,
+            player_id,
+            display_name,
+            slot,
+        )?;
+        let (direct, remote): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|d| d.recipient == player_id);
+        if !remote.is_empty() {
+            self.deliver_c4_packets(remote);
+        }
+        Ok(direct)
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): seat departure on leave/disconnect.
+    pub(super) fn exchange_leave_room(&self, player_id: i64, room_id: u32) {
+        if let Ok(mut ex) = self.exchange.lock()
+            && let Ok(all) = ex.leave_room(room_id, player_id)
+        {
+            let remote: Vec<_> = all
+                .into_iter()
+                .filter(|d| d.recipient != player_id)
+                .collect();
+            if !remote.is_empty() {
+                self.deliver_c4_packets(remote);
+            }
+        }
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): handle `C->S 111` (lock/unlock/execute) with live `S->C 224` bag sync.
+    pub(super) async fn exchange_handle_111(
+        self: &Arc<Self>,
+        owner: LocalAuthority,
+        room_id: u32,
+        body: Vec<u8>,
+        resources: &Resources,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let player_id = owner.player().player_id;
+        let (all, traded_players) = self
+            .blocking(move |hub| {
+                let mut store = hub.store()?;
+                let now = utc()?;
+                let mut ex = hub.exchange.lock().map_err(|_| denied())?;
+                ex.handle_111(&mut store, room_id, player_id, &body, now)
+            })
+            .await?;
+        let (mut direct, mut remote): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|d| d.recipient == player_id);
+        for traded_pid in traded_players {
+            if let Some(bag) = super::build_f4_inventory_224_payload(traded_pid, resources).await? {
+                let pkt = C4Delivery::packet(
+                    traded_pid,
+                    wire::inventory::Inventory224::OPCODE,
+                    bag.payload,
+                );
+                if traded_pid == player_id {
+                    direct.push(pkt);
+                } else {
+                    remote.push(pkt);
+                }
+            }
+        }
+        if !remote.is_empty() {
+            self.deliver_c4_packets(remote);
+        }
+        Ok(direct)
+    }
+
     pub(crate) fn online_player_count(&self) -> usize {
         let active_bots = self
             .bot_manager
@@ -399,22 +477,95 @@ impl LiveFullGameHub {
         Ok(())
     }
 
-    /// Settle any active queued matchmaking or tournament round for `player_id` on `S->C 175`.
+    /// Settle any active queued matchmaking or tournament round for `player_id` on `S->C 175`,
+    /// and grant `+1` F6-11 CAMarble dice + `+1` Bingo draw.
     pub(crate) async fn settle_player_match_outcome(
         &self,
         player_id: i64,
         won: bool,
     ) -> io::Result<()> {
-        let Some(mm) = self.matchmaking.as_ref() else {
-            return Ok(());
-        };
-        if let Ok(now) = utc()
+        if let Some(mm) = self.matchmaking.as_ref()
+            && let Ok(now) = utc()
             && let Ok(deliveries) = mm.settle_player_outcome(player_id, won, now).await
             && !deliveries.is_empty()
         {
             self.deliver_c4_packets(deliveries);
         }
+        let is_festa_match =
+            self.maps
+                .as_ref()
+                .and_then(|maps| maps.lock().ok())
+                .is_some_and(|lobby| {
+                    lobby.last_loaded.get(&player_id).is_some_and(|rec| {
+                        crate::f6_ccfesta::is_curated_festa_map_id(rec.wire_id())
+                    })
+                });
+        if let Some(f6) = self.f6.as_ref()
+            && let Ok(deliveries) = f6
+                .match_completed(player_id, is_festa_match.then_some(won))
+                .await
+            && !deliveries.is_empty()
+        {
+            self.deliver_c4_packets(deliveries);
+        }
         Ok(())
+    }
+
+    /// F6-11B: Emit `S->C 273` carrying only `"CAMarble2.luc"` once `CLobbyStage` (Stage 11)
+    /// is active (triggered on Lobby `C->S 585`) so `sub_BE9EA0` creates & shows button `6037`.
+    pub(super) async fn camarble_stage11_sync_273(
+        &self,
+        owner: LocalAuthority,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(Vec::new());
+        };
+        f6.camarble_sync_273(owner).await
+    }
+
+    /// F6-11A: Create and return a post-match 3-card `LuckyCard` offer (`S->C 584`).
+    pub(super) async fn emit_lucky_card_offer_584(
+        &self,
+        owner: LocalAuthority,
+        round_tag: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(Vec::new());
+        };
+        f6.lucky_card_offer(owner, round_tag).await
+    }
+
+    /// F6-11C: Execute `/bingo` chat command -> atomic 5x5 draw + native `S->C 32 case 16` popup.
+    pub(super) async fn try_execute_f6_bingo_chat_command(
+        &self,
+        owner: LocalAuthority,
+        body18: &[u8],
+        resources: &Resources,
+    ) -> io::Result<Option<Vec<C4Delivery>>> {
+        let Some(f6) = self.f6.as_ref() else {
+            return Ok(None);
+        };
+        let Ok(text) = wire::room_chat18(body18) else {
+            return Ok(None);
+        };
+        let cmd = text.trim().trim_start_matches(['!', '/', '.', '@']);
+        if !cmd.eq_ignore_ascii_case("bingo") && !cmd.eq_ignore_ascii_case("drawbingo") {
+            return Ok(None);
+        }
+        owner
+            .authorize_activity()
+            .await
+            .map_err(Driver::authority_error)?;
+        let player_id = owner.player().player_id;
+        let mut deliveries = f6.bingo_draw(owner).await?;
+        if let Some(bag) = super::build_f4_inventory_224_payload(player_id, resources).await? {
+            deliveries.push(C4Delivery::packet(
+                player_id,
+                wire::inventory::Inventory224::OPCODE,
+                bag.payload,
+            ));
+        }
+        Ok(Some(deliveries))
     }
 
     /// Push ordered `(opcode, body)` frames to an online `player_id` via `Social::deliver`
@@ -467,23 +618,18 @@ impl LiveFullGameHub {
         let cmd = text.trim().trim_start_matches(['!', '/', '.', '@']);
         let (opcode, encoded) = if cmd.eq_ignore_ascii_case("attendance")
             || cmd.eq_ignore_ascii_case("diemdanh")
+            || cmd.eq_ignore_ascii_case("mission")
         {
             (
-                549,
-                wire::f6_events::AttendanceRequest549 {
-                    action: 0,
-                    tab: 0,
-                    day_or_flag: 0,
-                }
-                .encode(),
+                759,
+                wire::f6_events::DailyMissionRequest759::Open { user_idx: 0 }.encode(),
             )
         } else if cmd.eq_ignore_ascii_case("stamp") {
             (
-                549,
-                wire::f6_events::AttendanceRequest549 {
-                    action: 2,
-                    tab: 0,
-                    day_or_flag: 1,
+                759,
+                wire::f6_events::DailyMissionRequest759::Claim {
+                    user_idx: 0,
+                    mission_id: 1,
                 }
                 .encode(),
             )
@@ -618,6 +764,18 @@ impl LiveFullGameHub {
             && matches!(input.subtype(), 2 | 3 | 4 | 6 | 7)
         {
             return Some(Family::Megaphone);
+        }
+        if input.opcode == wire::custom_map::C2S_CUSTOM_MAP_OPCODE
+            && self.f6.is_some()
+            && input.mode() == wire::OBJECT_PACKET_MODE
+            && matches!(
+                input.subtype(),
+                wire::custom_map::C2S_SUB_LOAD_FESTA
+                    | wire::custom_map::C2S_SUB_FESTA_CHANGE_VOTE
+                    | wire::custom_map::C2S_SUB_FESTA_VOTE
+            )
+        {
+            return Some(Family::F6);
         }
         self.family(input.opcode)
     }
@@ -802,12 +960,78 @@ impl LiveFullGameHub {
                 }
                 return Ok(direct);
             }
-            return self
+            let player_id = owner.player().player_id;
+            let req_opcode = input.opcode;
+            let all_deliveries = self
                 .f6
                 .as_ref()
                 .ok_or_else(denied)?
                 .dispatch(owner, input)
-                .await;
+                .await?;
+            let (mut deliveries, remote): (Vec<_>, Vec<_>) = all_deliveries
+                .into_iter()
+                .partition(|d| d.recipient == player_id);
+            if !remote.is_empty() {
+                self.deliver_c4_packets(remote);
+            }
+            // Sync live CInvenMgr (`S->C 224`) immediately before MagicMarket (`667->672`)
+            // mutation replies so in-session inventory & powder counts reflect the atomic
+            // SQLite transaction without waiting for relogin.
+            // Do NOT send `S->C 224` during `TLShop` (`594`): `CTLShopDlg::OnTag1` (`0x8ec066`)
+            // updates `CInvenMgr` natively and holds live pointers into `CInvenMgr`.
+            let should_sync_bag = (req_opcode == 667
+                && deliveries.iter().any(|d| d.opcode == 672)
+                && deliveries.len() == 1)
+                || (req_opcode == 759 && deliveries.len() == 1 && deliveries[0].opcode == 712);
+            if should_sync_bag
+                && let Some(bag) =
+                    super::build_f4_inventory_224_payload(player_id, resources).await?
+            {
+                deliveries.insert(
+                    0,
+                    C4Delivery::packet(
+                        player_id,
+                        wire::inventory::Inventory224::OPCODE,
+                        bag.payload,
+                    ),
+                );
+            }
+            // For `SelectionBox` (`C->S 773 -> S->C 745 ok=1`), `TimeStop`
+            // (`C->S 722 -> S->C 317 ok=1`), and `CAPass` (`C->S 668` claim/buy -> `S->C 661 tag 8/9`),
+            // emit `S->C 224` AFTER the reply so dialogs update cleanly and `CMyPage`/Coin Shop
+            // immediately reflect granted items and spent Pass Coins without relogin.
+            let post_reply_bag_sync = (req_opcode == 773
+                && deliveries.iter().any(|d| {
+                    d.opcode == 745
+                        && d.body.len() == 5
+                        && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
+                }))
+                || (req_opcode == 722
+                    && deliveries.iter().any(|d| {
+                        d.opcode == 317
+                            && !d.body.is_empty()
+                            && kr_wire::read_uint(&d.body[..1], kr_wire::Width::U8).ok() == Some(1)
+                    }))
+                || (req_opcode == 668
+                    && deliveries.len() <= 3
+                    && deliveries.iter().any(|d| d.opcode == 661))
+                || (req_opcode == wire::custom_map::C2S_CUSTOM_MAP_OPCODE
+                    && deliveries.iter().any(|d| {
+                        d.opcode == wire::custom_map::S2C_CUSTOM_MAP_OPCODE
+                            && d.object_subtype == Some(wire::custom_map::S2C_SUB_FESTA_VOTE)
+                    }))
+                || matches!(req_opcode, 216 | 733);
+            if post_reply_bag_sync
+                && let Some(bag) =
+                    super::build_f4_inventory_224_payload(player_id, resources).await?
+            {
+                deliveries.push(C4Delivery::packet(
+                    player_id,
+                    wire::inventory::Inventory224::OPCODE,
+                    bag.payload,
+                ));
+            }
+            return Ok(deliveries);
         }
         let session = primary.map(|primary| (primary.route.session, primary.claim.echo));
         let (direct, notice28) = self
@@ -2693,6 +2917,24 @@ enum SeasonalCommand {
         input: native::Input,
         reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
     },
+    BingoDraw {
+        owner: LocalAuthority,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    LuckyCardOffer {
+        owner: LocalAuthority,
+        round_tag: i64,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    MatchCompleted {
+        player_id: i64,
+        festa_won: Option<bool>,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
+    CaMarbleSync273 {
+        owner: LocalAuthority,
+        reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
+    },
 }
 
 struct SeasonalRuntime(mpsc::Sender<SeasonalCommand>);
@@ -2730,7 +2972,13 @@ impl SeasonalRuntime {
                             let res = if !owner.current() {
                                 Err(denied())
                             } else if full_game_mode {
-                                engine.lobby_enter_packets(owner.player().player_id)
+                                utc().and_then(|now| {
+                                    engine.lobby_enter_packets_with_store(
+                                        &mut store,
+                                        owner.player().player_id,
+                                        now,
+                                    )
+                                })
                             } else {
                                 Ok(Vec::new())
                             };
@@ -2742,6 +2990,96 @@ impl SeasonalRuntime {
                             reply,
                         } => {
                             let res = Self::process(&mut store, &mut engine, owner, input);
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::BingoDraw { owner, reply } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else if !engine.features.bingo {
+                                Ok(Vec::new())
+                            } else {
+                                utc().and_then(|now| {
+                                    engine.minigames.handle_bingo_draw(
+                                        &mut store,
+                                        owner.player().player_id,
+                                        now,
+                                    )
+                                })
+                            };
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::LuckyCardOffer {
+                            owner,
+                            round_tag,
+                            reply,
+                        } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else if !engine.features.luckycard {
+                                Ok(Vec::new())
+                            } else {
+                                utc().and_then(|now| {
+                                    engine
+                                        .minigames
+                                        .create_lucky_card_offer(
+                                            &mut store,
+                                            owner.player().player_id,
+                                            round_tag,
+                                            now,
+                                        )
+                                        .map(|d| vec![d])
+                                })
+                            };
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::MatchCompleted {
+                            player_id,
+                            festa_won,
+                            reply,
+                        } => {
+                            let res = utc().and_then(|now| {
+                                let mut out = engine
+                                    .minigames
+                                    .on_match_completed(&mut store, player_id, now)?;
+                                if let Some(won) = festa_won
+                                    && engine.features.ccfesta
+                                {
+                                    out.extend(engine.ccfesta.on_festa_match_finished(
+                                        &mut store, player_id, won, 60, now,
+                                    )?);
+                                }
+                                Ok(out)
+                            });
+                            let _ = reply.send(res);
+                        }
+                        SeasonalCommand::CaMarbleSync273 { owner, reply } => {
+                            let res = if !owner.current() {
+                                Err(denied())
+                            } else {
+                                utc().and_then(|now| {
+                                    let pid = owner.player().player_id;
+                                    let mut pkts = vec![
+                                        F6LiveEventsEngine::quest_table_277_packet_with_flags(
+                                            pid,
+                                            &engine.features,
+                                        )?,
+                                    ];
+                                    if engine.features.camarble {
+                                        pkts.push(
+                                            engine
+                                                .minigames
+                                                .camarble_lobby_sync_273(&mut store, pid, now)?,
+                                        );
+                                    }
+                                    pkts.push(
+                                        F6LiveEventsEngine::global_ui_buttons_719_packet_with_flags(
+                                            pid,
+                                            &engine.features,
+                                        )?,
+                                    );
+                                    Ok(pkts)
+                                })
+                            };
                             let _ = reply.send(res);
                         }
                     }
@@ -2775,6 +3113,54 @@ impl SeasonalRuntime {
         result.await.map_err(|_| denied())?
     }
 
+    async fn bingo_draw(&self, owner: LocalAuthority) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::BingoDraw { owner, reply })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn lucky_card_offer(
+        &self,
+        owner: LocalAuthority,
+        round_tag: i64,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::LuckyCardOffer {
+                owner,
+                round_tag,
+                reply,
+            })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn match_completed(
+        &self,
+        player_id: i64,
+        festa_won: Option<bool>,
+    ) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::MatchCompleted {
+                player_id,
+                festa_won,
+                reply,
+            })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
+    async fn camarble_sync_273(&self, owner: LocalAuthority) -> io::Result<Vec<C4Delivery>> {
+        let (reply, result) = oneshot::channel();
+        self.0
+            .try_send(SeasonalCommand::CaMarbleSync273 { owner, reply })
+            .map_err(|_| denied())?;
+        result.await.map_err(|_| denied())?
+    }
+
     fn process(
         store: &mut Store,
         engine: &mut F6LiveEventsEngine,
@@ -2784,18 +3170,42 @@ impl SeasonalRuntime {
         if !owner.current() {
             return Err(denied());
         }
+        let now = utc()?;
         let _ = F6SeasonalSession {
             player_id: owner.player().player_id,
             profile: 0,
-            now_utc: utc()?,
+            now_utc: now,
         };
+        if input.opcode == wire::custom_map::C2S_CUSTOM_MAP_OPCODE
+            && input.mode() == wire::OBJECT_PACKET_MODE
+        {
+            if !engine.features.ccfesta {
+                return Ok(Vec::new());
+            }
+            let pid = owner.player().player_id;
+            return match input.subtype() {
+                wire::custom_map::C2S_SUB_LOAD_FESTA => {
+                    engine.ccfesta.handle_load_festa(store, pid, now)
+                }
+                wire::custom_map::C2S_SUB_FESTA_VOTE => {
+                    engine.ccfesta.handle_vote(store, pid, input.body(), now)
+                }
+                wire::custom_map::C2S_SUB_FESTA_CHANGE_VOTE => {
+                    engine
+                        .ccfesta
+                        .handle_change_vote(store, pid, input.body(), now)
+                }
+                _ => Ok(Vec::new()),
+            }
+            .map_err(|_| denied());
+        }
         engine
             .dispatch(
                 store,
                 owner.player().player_id,
                 input.opcode,
                 input.body(),
-                utc()?,
+                now,
             )
             .map_err(|_| denied())
     }
@@ -2852,14 +3262,27 @@ struct CustomMapLobby {
     // query that the client cannot associate with its pending map load.
     last_load_query: HashMap<i64, Vec<u8>>,
     table_indices: Option<[(u16, u32); 5]>,
+    ccfesta_enabled: bool,
 }
 impl CustomMapLobby {
+    #[cfg(test)]
     fn new(store: CustomMapStore) -> Self {
+        Self::new_with_lang(store, false)
+    }
+
+    fn new_with_lang(store: CustomMapStore, english: bool) -> Self {
+        let ccfesta_enabled = crate::f6_live_events::F6FeatureFlags::from_env().ccfesta;
+        if ccfesta_enabled {
+            let now_u64 = utc().ok().and_then(|t| u64::try_from(t).ok()).unwrap_or(1);
+            crate::f6_ccfesta::F6CCFestaEngine::with_english(english)
+                .ensure_curated_maps(&store, now_u64);
+        }
         Self {
             store,
             last_loaded: HashMap::new(),
             last_load_query: HashMap::new(),
             table_indices: None,
+            ccfesta_enabled,
         }
     }
 
@@ -2878,10 +3301,12 @@ impl CustomMapLobby {
             self.last_load_query
                 .insert(player.player_id, load.query.clone());
             let mut payload = record.load_reply(load.query.clone());
-            // `0x005A596A` stores `CustomMapLoad.is_kind_1` into `[CCustomMapMgr + 0x588]` (`is_festa_map`);
-            // player-published CustomMaps must keep `is_kind_1 = false` so `Stage 12` displays
-            // `MAP SÁNG TẠO` rather than closed Festa mode (`CCFesta_NoticeOpenTimeMsg`).
-            payload.is_kind_1 = false;
+            // `0x005A596A` stores `CustomMapLoad.is_kind_1` into `[CCustomMapMgr + 0x588]` (`is_festa_map`):
+            // - Curated official CCFesta arenas (`900_001..=900_003`) set `is_kind_1 = true` so `CA.exe`
+            //   switches Waiting Room to `Prepare/CAStage_CCFesta` with live Festa Grade/Points UI!
+            // - Ordinary player-published CustomMaps keep `is_kind_1 = false` (`MAP SÁNG TẠO`).
+            payload.is_kind_1 =
+                self.ccfesta_enabled && crate::f6_ccfesta::is_curated_festa_map_id(load.key);
             let load_reply = CustomMapReply::Load { load: payload };
             let body = load_reply.encode().map_err(|_| denied())?;
             return Ok(vec![C4Delivery {
@@ -2925,7 +3350,11 @@ impl CustomMapLobby {
         let mut out = if std::env::var_os("KR_HEADLESS_NO_CEF").is_some()
             && matches!(
                 parsed_req,
-                Some(CustomMapRequest::NewMaps { .. } | CustomMapRequest::BestMaps { .. })
+                Some(
+                    CustomMapRequest::NewMaps { .. }
+                        | CustomMapRequest::BestMaps { .. }
+                        | CustomMapRequest::Festa {},
+                )
             ) {
             // Headless Xvfb inside `unshare --user` cannot spawn `libcef` HTTP thumbnail
             // child widgets (`0x005B7210 -> 0x00806B50`); `Tab_MyPC` (`sub 19`/`sub 30`)
@@ -2948,6 +3377,10 @@ impl CustomMapLobby {
                         has_next: false,
                         entries: wire::custom_map::CustomMapRows(Vec::new()),
                     },
+                },
+                Some(CustomMapRequest::Festa {}) => CustomMapReply::Festa {
+                    entries: wire::custom_map::CustomMapRows(Vec::new()),
+                    indexes: wire::custom_map::CustomMapRows(Vec::new()),
                 },
                 _ => unreachable!(),
             };

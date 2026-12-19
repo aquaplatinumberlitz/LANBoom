@@ -65,6 +65,14 @@
 | 🚧 | **Gói tiện ích QOL trước Open Beta (Q01–Q12)** | Lệnh chat thông minh (`!help`, `!online`, `!room`, `!ping`, `!stats`, `!last`), nhớ map gần nhất theo chế độ & cấu hình phòng/Bot, thông báo khi Alt+Tab, giải thích rõ lý do lỗi/không mua được đồ và nút xuất báo cáo lỗi an toàn 1 chạm |
 | 🚧 | **Phụ bản RPG, Đấu loạn 12 người & Gộp hạn** | Chế độ **CA Hero** có kỹ năng/trang bị RPG riêng, sự kiện **Đấu loạn 12 người**, một số minigame mùa cũ và tính năng gộp đồ có thời hạn |
 
+### Ưu tiên kiểm thử chế độ chơi (trước Open Beta)
+
+| Mức độ QA | Các chế độ & phạm vi |
+|---|---|
+| **🎯 Ưu tiên test kỹ *(bộ QA nhiều máy bản 100ms)*** | **Săn quái & Boss hợp sức** (Cánh cụt, Hải cẩu, Rùa, Người tuyết, Golem, Boss), **Săn thủ lĩnh** (2v2, 4 đội, 6 người, cứu đồng đội, luật mất thủ lĩnh), **PvP thường** (đấu đội/tự do, hòa hết giờ, thưởng, rớt chủ), **Đấu máy & Bot AI**, luồng lõi **Phòng chờ, Siêu thị, Túi đồ & Thú cưng**, cùng *(chỉ đạo chủ dự án 18/12)* **Đấu Rank / Siêu cấp**, **Giải đấu**, **Quảng trường & Câu cá**, và **Map sáng tạo** |
+| **🔜 Test tiếp theo *(trong lộ trình QA trước Open Beta)*** | **Chế độ vai trò (Zombie & Hồ ly)** và **Chơi 1 mình / Luyện tập** — chạy nối tiếp nhóm lõi |
+| **🧪 Còn bỏ ngỏ *(chưa vào đợt QA lần này)*** | **Siêu Cấp Tuần**, **Tìm điểm khác**, và nhóm chế độ phụ (**Tô màu, Bóng chày, Đua kart, Siêu chiến binh, Popcade**) — đã mở cho chơi thử nhưng chưa chạy QA tự động chuyên sâu (cùng nhóm `🚧` **CA Hero RPG** & **Đấu loạn 12 người**) |
+
 ## Hai cách chơi linh hoạt
 
 | | 🏠 Phòng riêng (Như game Offline / LAN xưa) | 🖥️ Server riêng (Quản lý như game gốc) |

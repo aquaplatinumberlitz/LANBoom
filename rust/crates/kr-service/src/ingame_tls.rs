@@ -357,7 +357,6 @@ impl ShopProbeCounts {
             | 559
             | 566
             | 567
-            | 571
             | 574
             | 575
             | 577
@@ -966,6 +965,7 @@ async fn stream(
     let mut f4_lobby_585_count = 0u32;
     let mut f4_shop_573_count = 0u32;
     let mut f4_shop_20_count = 0u8;
+    let mut in_magic_book_market = false;
     let mut f4_mypage_69_count = 0u8;
     let mut f4_ui_request_count = 0u32;
     let mut f4_sys_item_51_sent = false;
@@ -1181,7 +1181,7 @@ async fn stream(
                             )
                             .await?;
                         if let Ok(status16) =
-                            kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
+                            kr_wire::kr00967::f2_special::encode_channel_status16(6, 2)
                         {
                             driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                         }
@@ -1345,6 +1345,24 @@ async fn stream(
                 && lane.in_lobby()
                 && (!room.in_room() || room.in_waiting_room())
                 && opcode == 18
+                && let Some(owner) = driver.authorities().first().cloned()
+                && let Some(deliveries) = live
+                    .hub
+                    .try_execute_f6_bingo_chat_command(owner, input.body(), &resources)
+                    .await?
+            {
+                live.take_frame_with_mode(true)?;
+                driver.inspect().await?;
+                for delivery in deliveries {
+                    live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
+                }
+                continue;
+            }
+            if let Some(live) = &live
+                && resources.player_full_game_mode
+                && lane.in_lobby()
+                && (!room.in_room() || room.in_waiting_room())
+                && opcode == 18
                 && let Some(synth_input) = live.hub.f6_chat_shortcut_input(input.body())
             {
                 live.take_frame_with_mode(true)?;
@@ -1397,6 +1415,7 @@ async fn stream(
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
                     live_fullgame::Family::Plaza => lane.in_lobby() && !room.in_room(),
+                    live_fullgame::Family::F6 if opcode == 216 => lane.in_lobby(),
                     _ => lane.in_lobby() && (!room.in_room() || room.in_waiting_room()),
                 };
                 if !allowed {
@@ -1421,6 +1440,9 @@ async fn stream(
                         &mut f4_sys_item_51_sent,
                     )
                     .await?;
+                }
+                if opcode == 606 {
+                    in_magic_book_market = true;
                 }
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
@@ -1502,6 +1524,24 @@ async fn stream(
                             live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
                             if let Some(primary) = &mut primary {
                                 primary.sent(&delivery);
+                            }
+                            if opcode == kr_wire::kr00967::custom_map::C2S_CUSTOM_MAP_OPCODE
+                                && req_subtype == kr_wire::kr00967::custom_map::C2S_SUB_LOAD_FESTA
+                                && delivery.opcode == kr_wire::kr00967::custom_map::S2C_CUSTOM_MAP_OPCODE
+                                && delivery.object_subtype
+                                    == Some(kr_wire::kr00967::custom_map::S2C_SUB_LOAD_FESTA)
+                            {
+                                let map_count = delivery
+                                    .body
+                                    .get(..2)
+                                    .and_then(|head| {
+                                        kr_wire::read_uint(head, kr_wire::Width::U16).ok()
+                                    });
+                                let _ = resources.events.try_send(serde_json::json!({
+                                    "event": "native_tls_ccfesta_load_replied",
+                                    "bytes": delivery.body.len(),
+                                    "map_count": map_count,
+                                }));
                             }
                         }
                         if opcode == 268
@@ -1715,6 +1755,22 @@ async fn stream(
                         "event": "native_tls_f4_lobby_585_ignored",
                         "count": f4_lobby_585_count,
                     }));
+                    if resources.player_full_game_mode
+                        && !room.in_room()
+                        && let Some(live) = &live
+                        && let Some(owner) = driver.authorities().first().cloned()
+                        && let Ok(syncs) = live.hub.camarble_stage11_sync_273(owner).await
+                    {
+                        let ops: Vec<u32> = syncs.iter().map(|p| p.opcode).collect();
+                        for pkt in syncs {
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &pkt)
+                                .await?;
+                        }
+                        let _ = resources.events.try_send(serde_json::json!({
+                            "event": "native_tls_f6_camarble_sync_273",
+                            "opcodes": ops,
+                        }));
+                    }
                     continue;
                 }
                 if opcode == 573 {
@@ -1762,6 +1818,7 @@ async fn stream(
                             "bytes": input.payload_len(),
                             "target_stage": target_stage,
                         }));
+                        in_magic_book_market = false;
                         if !room.in_room() {
                             f4_shop_exit_pending_return = true;
                         } else {
@@ -1824,6 +1881,13 @@ async fn stream(
                             "bytes": time_payload.len(),
                             "count": f4_shop_20_count,
                         }));
+                    }
+                    if in_magic_book_market {
+                        if resources.allow_f4_shop_521_746 {
+                            emit_cash_18(driver, &mut lane, &mut send, &resources, "mbm_enter_109")
+                                .await?;
+                        }
+                        continue;
                     }
                     let remain_lucci = current_account_lucci(driver, &resources).await;
                     let payload = if resources.allow_f4_shop_521_746 {
@@ -2361,6 +2425,23 @@ async fn stream(
                                     "count": count,
                                 })
                             }
+                            703 if resources.player_full_game_mode
+                                && driver.selected_channel_idx() == 5
+                                && room.in_waiting_room() =>
+                            {
+                                room.trigger_exchange_room_ready(
+                                    driver,
+                                    &mut lane,
+                                    &mut send,
+                                    &resources,
+                                )
+                                .await?;
+                                serde_json::json!({
+                                    "event": "native_tls_f6_exchange_room_ready_703",
+                                    "bytes": body.len(),
+                                    "count": count,
+                                })
+                            }
                             _ => serde_json::json!({
                                 "event": "native_tls_f4_shop_followup_observed",
                                 "opcode": opcode,
@@ -2694,7 +2775,7 @@ async fn stream(
                         driver.lobby_reply(&mut lane, &mut send, 336, &body336).await?;
                     }
                     if let Ok(status16) =
-                        kr_wire::kr00967::f2_special::encode_channel_status16(5, 2)
+                        kr_wire::kr00967::f2_special::encode_channel_status16(6, 2)
                     {
                         driver.lobby_reply(&mut lane, &mut send, 16, &status16).await?;
                     }
@@ -2735,8 +2816,28 @@ async fn stream(
                         && let Some(live) = &live
                         && let Some(owner) = driver.authorities().first().cloned()
                     {
-                        for delivery in live.hub.lobby_enter_f6(owner).await? {
+                        let pid = owner.player().player_id;
+                        let deliveries = live.hub.lobby_enter_f6(owner).await?;
+                        let has_ccfesta = deliveries.iter().any(|d| {
+                            d.opcode == kr_wire::kr00967::custom_map::S2C_CUSTOM_MAP_OPCODE
+                                && d.object_subtype
+                                    == Some(kr_wire::kr00967::custom_map::S2C_SUB_FESTA_SCHEDULE)
+                        });
+                        for delivery in deliveries {
                             live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery)
+                                .await?;
+                        }
+                        // Sync `Inventory224` once so starter CCFesta Vote Ticket (`item_type = 87`)
+                        // is live in `CInvenMgr` on the very first login without requiring relogin.
+                        if has_ccfesta
+                            && let Some(bag) = build_f4_inventory_224_payload(pid, &resources).await?
+                        {
+                            let inv_delivery = crate::f5_choco_router::C4Delivery::packet(
+                                pid,
+                                kr_wire::kr00967::inventory::Inventory224::OPCODE,
+                                bag.payload,
+                            );
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &inv_delivery)
                                 .await?;
                         }
                     }
@@ -3111,6 +3212,7 @@ async fn spawn_wda_http_listener(
     let attendance_pak = Arc::new(crate::f6_live_events::build_attendance_king_pak_bytes(
         english,
     ));
+    let camarble_pak = Arc::new(crate::f6_live_events::build_camarble2_pak_bytes());
     let empty_pak = Arc::new(crate::f6_live_events::build_empty_wda_pak_bytes());
     let sem = Arc::new(Semaphore::new(32));
     let handle = tokio::spawn(async move {
@@ -3132,6 +3234,7 @@ async fn spawn_wda_http_listener(
             let capass_ui = capass_ui.clone();
             let capass_start = capass_start.clone();
             let attendance_pak = attendance_pak.clone();
+            let camarble_pak = camarble_pak.clone();
             let empty_pak = empty_pak.clone();
             let events = events.clone();
             tokio::spawn(async move {
@@ -3171,6 +3274,7 @@ async fn spawn_wda_http_listener(
                     "/capassuidata.pak" => Some(capass_ui.as_slice()),
                     "/capassgamestart.pak" => Some(capass_start.as_slice()),
                     "/attendanceking.pak" => Some(attendance_pak.as_slice()),
+                    "/camarble2.pak" => Some(camarble_pak.as_slice()),
                     other if other.ends_with(".pak") => Some(empty_pak.as_slice()),
                     _ => None,
                 };
@@ -4412,11 +4516,7 @@ async fn persist_f4_changes(
                     persisted = true;
                 }
             }
-            let reported_slot = if is_pet {
-                3
-            } else {
-                native_sub_slot
-            };
+            let reported_slot = if is_pet { 3 } else { native_sub_slot };
             last_result = Some((sys_item_id, chosen_key, reported_slot, 1, persisted));
         }
     }

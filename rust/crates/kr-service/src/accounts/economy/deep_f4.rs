@@ -202,6 +202,80 @@ pub struct NativeSellBackReceipt {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GachaponSpinReceipt {
+    pub replayed: bool,
+    pub consumed_sku: String,
+    pub consumed_remaining_qty: u32,
+    pub reward_sku: String,
+    pub reward_qty: u32,
+    pub fallback_lucci_credited: i64,
+    pub profile: PlayerProfile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6ConsumeSpec {
+    pub candidate_skus: Vec<String>,
+    pub quantity: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6GrantSpec {
+    pub sku_id: String,
+    pub grant: ItemGrant,
+    pub quantity: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6ExchangeReceipt {
+    pub replayed: bool,
+    pub consumed_skus: Vec<(String, u32)>,
+    pub profile: PlayerProfile,
+}
+
+/// Curated daily missions (`(mission_id, csysstr key_suffix, initial_progress, goal, reward_coins)`).
+pub const F6_DAILY_MISSION_SPECS: &[(u32, &str, u32, u32, u32)] = &[
+    (1, "Login", 1, 1, 20),
+    (2, "NormalPlay", 0, 1, 30),
+    (3, "NormalWin", 0, 1, 40),
+    (4, "ShopPurchase", 0, 1, 25),
+    (5, "FishingMinnow", 0, 1, 35),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailyMissionRow {
+    pub mission_id: u32,
+    pub mission_key: String,
+    pub progress: u32,
+    pub goal: u32,
+    pub reward_coins: u32,
+    pub rewarded: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailySnapshot {
+    pub day_key: i64,
+    pub dm_coins: u32,
+    pub total_checkin_days: u32,
+    pub missions: Vec<F6DailyMissionRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailyClaimReceipt {
+    pub newly_claimed: bool,
+    pub dm_coins: u32,
+    pub lucci_bonus: i64,
+    pub profile: PlayerProfile,
+    pub mission: F6DailyMissionRow,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DailyShopBuyReceipt {
+    pub replayed: bool,
+    pub dm_coins: u32,
+    pub profile: PlayerProfile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerPetRecord {
     pub pet_type: u32,
     pub pet_sys_id: u32,
@@ -2323,6 +2397,2926 @@ impl Store {
             Ok((name, score))
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Atomically execute one F6 Gachapon / Basket Egg draw:
+    /// 1. Check idempotency ledger `(player_id, "admin_grant", key)`.
+    /// 2. Deduct `consume_qty` from the first matching owned SKU in `consume_candidate_skus`
+    ///    (fails with `Error::InsufficientQuantity` if the player lacks enough items).
+    /// 3. Grant `reward_sku` (`reward_grant`, `reward_qty`) in the same SQLite transaction;
+    ///    if `reward_grant` is `Permanent` and already owned, credits `duplicate_fallback_lucci`
+    ///    instead of failing so no hammer/ticket is ever lost.
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_gachapon_spin_atomic(
+        &self,
+        player_id: i64,
+        consume_candidate_skus: &[String],
+        consume_qty: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        duplicate_fallback_lucci: u64,
+        key: &str,
+        now: i64,
+    ) -> Result<GachaponSpinReceipt> {
+        idempotency_key(key)?;
+        if consume_candidate_skus.is_empty()
+            || consume_qty == 0
+            || reward_qty == 0
+            || duplicate_fallback_lucci > ECONOMY_AMOUNT_MAX
+        {
+            return Err(Error::InvalidInput);
+        }
+        for s in consume_candidate_skus {
+            sku(s)?;
+        }
+        sku(reward_sku)?;
+        let fallback_lucci = amount(duplicate_fallback_lucci)?;
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_gachapon_spin",
+            "player_id": player_id,
+            "consume_skus": consume_candidate_skus,
+            "consume_qty": consume_qty,
+            "reward_sku": reward_sku,
+            "reward_qty": reward_qty,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            if let Some(existing) = Self::find_ledger(tx, player_id, "admin_grant", key)? {
+                if existing.request_hash != req_hash {
+                    return Err(Error::Conflict);
+                }
+                let profile = Self::read_profile(tx, player_id)?;
+                let mut rem = 0u32;
+                let mut matched_sku = consume_candidate_skus[0].clone();
+                for cand in consume_candidate_skus {
+                    if let Some(item) = inventory::read_item(tx, player_id, cand, now)? {
+                        matched_sku = cand.clone();
+                        rem = u32::try_from(item.quantity.max(0)).unwrap_or(u32::MAX);
+                        break;
+                    }
+                }
+                return Ok(GachaponSpinReceipt {
+                    replayed: true,
+                    consumed_sku: matched_sku,
+                    consumed_remaining_qty: rem,
+                    reward_sku: reward_sku.to_owned(),
+                    reward_qty,
+                    fallback_lucci_credited: existing.lucci_delta,
+                    profile,
+                });
+            }
+
+            let need = i64::from(consume_qty);
+            let mut chosen: Option<(String, i64)> = None;
+            for cand in consume_candidate_skus {
+                let qty: Option<i64> = tx
+                    .query_row(
+                        "SELECT quantity FROM player_inventory
+                         WHERE player_id=?1 AND sku_id=?2
+                           AND (expires_at IS NULL OR expires_at > ?3)",
+                        params![player_id, cand, now],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(q) = qty
+                    && q >= need
+                {
+                    chosen = Some((cand.clone(), q));
+                    break;
+                }
+            }
+            let (consumed_sku, cur_qty) = chosen.ok_or(Error::InsufficientQuantity)?;
+            let new_qty = cur_qty - need;
+            if new_qty > 0 {
+                tx.execute(
+                    "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                     WHERE player_id = ?1 AND sku_id = ?2",
+                    params![player_id, &consumed_sku, new_qty, now],
+                )?;
+            } else {
+                tx.execute(
+                    "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                    params![player_id, &consumed_sku],
+                )?;
+                tx.execute(
+                    "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                    params![player_id, &consumed_sku],
+                )?;
+            }
+
+            let mut fallback_credited = 0i64;
+            match inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now) {
+                Ok(_) => {}
+                Err(Error::Conflict)
+                    if matches!(reward_grant, ItemGrant::Permanent) && fallback_lucci > 0 =>
+                {
+                    let mut profile = Self::read_profile(tx, player_id)?;
+                    let lucci = profile
+                        .lucci
+                        .checked_add(fallback_lucci)
+                        .ok_or(Error::Exhausted)?;
+                    profile = Self::write_profile(tx, &PlayerProfile { lucci, ..profile })?;
+                    let _ = profile;
+                    fallback_credited = fallback_lucci;
+                }
+                Err(err) => return Err(err),
+            }
+
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, fallback_credited),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            let profile = Self::read_profile(tx, player_id)?;
+            Ok(GachaponSpinReceipt {
+                replayed: false,
+                consumed_sku,
+                consumed_remaining_qty: u32::try_from(new_qty.max(0)).unwrap_or(u32::MAX),
+                reward_sku: reward_sku.to_owned(),
+                reward_qty,
+                fallback_lucci_credited: fallback_credited,
+                profile,
+            })
+        })
+    }
+
+    /// Atomically consume one or more inventory items (plus optional Lucci fee)
+    /// and grant one or more output items (plus optional Lucci) in a single
+    /// SQLite transaction with `economy_ledger` idempotency.
+    ///
+    /// Used by F6-03 MagicMarket (Disassemble / Craft / Synthesis) so no input
+    /// item or material is ever lost on failure or granted without consuming
+    /// its real cost.
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_exchange_items_atomic(
+        &self,
+        player_id: i64,
+        consumes: &[F6ConsumeSpec],
+        lucci_cost: u64,
+        grants: &[F6GrantSpec],
+        lucci_grant: u64,
+        key: &str,
+        now: i64,
+    ) -> Result<F6ExchangeReceipt> {
+        use std::collections::BTreeMap;
+
+        idempotency_key(key)?;
+        if (consumes.is_empty() && lucci_cost == 0)
+            || (grants.is_empty() && lucci_grant == 0)
+            || lucci_cost > ECONOMY_AMOUNT_MAX
+            || lucci_grant > ECONOMY_AMOUNT_MAX
+        {
+            return Err(Error::InvalidInput);
+        }
+        for c in consumes {
+            if c.candidate_skus.is_empty() || c.quantity == 0 {
+                return Err(Error::InvalidInput);
+            }
+            for s in &c.candidate_skus {
+                sku(s)?;
+            }
+        }
+        for g in grants {
+            sku(&g.sku_id)?;
+            if g.quantity == 0 {
+                return Err(Error::InvalidInput);
+            }
+        }
+        let cost_i64 = amount(lucci_cost)?;
+        let grant_i64 = amount(lucci_grant)?;
+        let net_lucci_delta = grant_i64.checked_sub(cost_i64).ok_or(Error::InvalidInput)?;
+
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_exchange_items",
+            "player_id": player_id,
+            "consumes": consumes.iter().map(|c| (&c.candidate_skus, c.quantity)).collect::<Vec<_>>(),
+            "lucci_cost": lucci_cost,
+            "grants": grants.iter().map(|g| (&g.sku_id, g.quantity)).collect::<Vec<_>>(),
+            "lucci_grant": lucci_grant,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            if let Some(existing) = Self::find_ledger(tx, player_id, "admin_grant", key)? {
+                if existing.request_hash != req_hash {
+                    return Err(Error::Conflict);
+                }
+                let profile = Self::read_profile(tx, player_id)?;
+                return Ok(F6ExchangeReceipt {
+                    replayed: true,
+                    consumed_skus: Vec::new(),
+                    profile,
+                });
+            }
+
+            let profile = Self::read_profile(tx, player_id)?;
+            if cost_i64 > 0 && profile.lucci < cost_i64 {
+                return Err(Error::InsufficientFunds);
+            }
+
+            // Plan all deductions first (tracking remaining available per SKU
+            // in case multiple consume specs target the same SKU).
+            let mut available: BTreeMap<String, i64> = BTreeMap::new();
+            let mut planned_deducts: BTreeMap<String, i64> = BTreeMap::new();
+            let mut consumed_log: Vec<(String, u32)> = Vec::with_capacity(consumes.len());
+
+            for spec in consumes {
+                let need = i64::from(spec.quantity);
+                let mut matched: Option<String> = None;
+                for cand in &spec.candidate_skus {
+                    let cur_avail = if let Some(&v) = available.get(cand) {
+                        v
+                    } else {
+                        let q: Option<i64> = tx
+                            .query_row(
+                                "SELECT quantity FROM player_inventory
+                                 WHERE player_id=?1 AND sku_id=?2
+                                   AND (expires_at IS NULL OR expires_at > ?3)",
+                                params![player_id, cand, now],
+                                |r| r.get(0),
+                            )
+                            .optional()?;
+                        let v = q.unwrap_or(0);
+                        available.insert(cand.clone(), v);
+                        v
+                    };
+                    if cur_avail >= need {
+                        available.insert(cand.clone(), cur_avail - need);
+                        *planned_deducts.entry(cand.clone()).or_insert(0) += need;
+                        consumed_log.push((cand.clone(), spec.quantity));
+                        matched = Some(cand.clone());
+                        break;
+                    }
+                }
+                if matched.is_none() {
+                    return Err(Error::InsufficientQuantity);
+                }
+            }
+
+            // Apply all validated deductions.
+            for (sku_id, deduct_qty) in planned_deducts {
+                let cur_qty: i64 = tx.query_row(
+                    "SELECT quantity FROM player_inventory
+                     WHERE player_id=?1 AND sku_id=?2",
+                    params![player_id, &sku_id],
+                    |r| r.get(0),
+                )?;
+                let new_qty = cur_qty - deduct_qty;
+                if new_qty > 0 {
+                    tx.execute(
+                        "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                         WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, &sku_id, new_qty, now],
+                    )?;
+                } else {
+                    tx.execute(
+                        "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, &sku_id],
+                    )?;
+                    tx.execute(
+                        "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                        params![player_id, &sku_id],
+                    )?;
+                }
+            }
+
+            // Apply all output grants.
+            for g in grants {
+                inventory::grant_item(tx, player_id, &g.sku_id, g.grant, g.quantity, now)?;
+            }
+
+            // Apply net Lucci delta if non-zero.
+            let final_profile = if net_lucci_delta != 0 {
+                let new_lucci = profile
+                    .lucci
+                    .checked_add(net_lucci_delta)
+                    .ok_or(Error::Exhausted)?;
+                if new_lucci < 0 {
+                    return Err(Error::InsufficientFunds);
+                }
+                Self::write_profile(
+                    tx,
+                    &PlayerProfile {
+                        lucci: new_lucci,
+                        ..profile
+                    },
+                )?
+            } else {
+                profile
+            };
+
+            let primary_sku = grants.first().map(|g| g.sku_id.as_str());
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, net_lucci_delta),
+                None,
+                primary_sku,
+                now,
+            )?;
+
+            Ok(F6ExchangeReceipt {
+                replayed: false,
+                consumed_skus: consumed_log,
+                profile: final_profile,
+            })
+        })
+    }
+
+    fn seed_f6_daily_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        day_key: i64,
+        now: i64,
+    ) -> Result<()> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_daily_wallets(player_id, dm_coins, total_checkin_days, last_checkin_day, updated_at)
+             VALUES(?1, 0, 0, -1, ?2)",
+            params![player_id, now],
+        )?;
+        for &(mission_id, key, init_prog, goal, reward_coins) in F6_DAILY_MISSION_SPECS {
+            tx.execute(
+                "INSERT OR IGNORE INTO f6_daily_missions(
+                    player_id, day_key, mission_id, mission_key, progress, goal, reward_coins, rewarded, updated_at
+                 ) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
+                params![
+                    player_id,
+                    day_key,
+                    i64::from(mission_id),
+                    key,
+                    i64::from(init_prog),
+                    i64::from(goal),
+                    i64::from(reward_coins),
+                    now
+                ],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn read_f6_daily_snapshot_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        day_key: i64,
+    ) -> Result<F6DailySnapshot> {
+        let (dm_coins, total_checkin_days): (i64, i64) = tx.query_row(
+            "SELECT dm_coins, total_checkin_days FROM f6_daily_wallets WHERE player_id = ?1",
+            params![player_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut stmt = tx.prepare(
+            "SELECT mission_id, mission_key, progress, goal, reward_coins, rewarded
+             FROM f6_daily_missions
+             WHERE player_id = ?1 AND day_key = ?2
+             ORDER BY mission_id ASC",
+        )?;
+        let rows = stmt.query_map(params![player_id, day_key], |r| {
+            Ok(F6DailyMissionRow {
+                mission_id: u32::try_from(r.get::<_, i64>(0)?.max(0)).unwrap_or(0),
+                mission_key: r.get(1)?,
+                progress: u32::try_from(r.get::<_, i64>(2)?.max(0)).unwrap_or(0),
+                goal: u32::try_from(r.get::<_, i64>(3)?.max(1)).unwrap_or(1),
+                reward_coins: u32::try_from(r.get::<_, i64>(4)?.max(0)).unwrap_or(0),
+                rewarded: r.get::<_, i64>(5)? != 0,
+            })
+        })?;
+        let mut missions = Vec::new();
+        for row in rows {
+            missions.push(row?);
+        }
+        Ok(F6DailySnapshot {
+            day_key,
+            dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+            total_checkin_days: u32::try_from(total_checkin_days.max(0)).unwrap_or(u32::MAX),
+            missions,
+        })
+    }
+
+    /// Increment one or more daily mission keys inside an existing SQLite transaction
+    /// (called from `finish_tx` on real match completions as well as Shop/Fishing hooks).
+    pub(crate) fn f6_daily_increment_progress_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        keys: &[&str],
+        delta: u32,
+        now: i64,
+    ) -> Result<()> {
+        if keys.is_empty() || delta == 0 {
+            return Ok(());
+        }
+        let day_key = now.div_euclid(86_400);
+        Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+        for &key in keys {
+            tx.execute(
+                "UPDATE f6_daily_missions
+                 SET progress = MIN(goal, progress + ?1), updated_at = ?2
+                 WHERE player_id = ?3 AND day_key = ?4 AND mission_key = ?5",
+                params![i64::from(delta), now, player_id, day_key, key],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Load (or idempotently seed for today's UTC calendar day) a player's F6-04 DailyMission
+    /// wallet and mission progress in SQLite.
+    pub fn f6_daily_load_or_seed(&self, player_id: i64, now: i64) -> Result<F6DailySnapshot> {
+        let day_key = now.div_euclid(86_400);
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+            Self::read_f6_daily_snapshot_tx(tx, player_id, day_key)
+        })
+    }
+
+    /// Increment progress on one or more Daily Missions for today's UTC day.
+    pub fn f6_daily_increment_progress(
+        &self,
+        player_id: i64,
+        keys: &[&str],
+        delta: u32,
+        now: i64,
+    ) -> Result<()> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::f6_daily_increment_progress_tx(tx, player_id, keys, delta, now)
+        })
+    }
+
+    /// Atomically claim a completed Daily Mission for today's UTC calendar day.
+    ///
+    /// Enforces:
+    /// - Mission must exist for `day_key = now / 86400` and have `progress >= goal`.
+    /// - Strictly once per calendar day per mission (`rewarded == 0 -> 1`).
+    /// - Credits `reward_coins` into `f6_daily_wallets` + optional `lucci_bonus` into
+    ///   `player_profiles` with `economy_ledger` idempotency.
+    pub fn f6_daily_claim_mission(
+        &self,
+        player_id: i64,
+        mission_id: u32,
+        lucci_bonus: u64,
+        now: i64,
+    ) -> Result<F6DailyClaimReceipt> {
+        let day_key = now.div_euclid(86_400);
+        let bonus_i64 = if lucci_bonus > 0 {
+            amount(lucci_bonus)?
+        } else {
+            0
+        };
+        let idem_key = format!("f6-daily-claim-{player_id}-d{day_key}-m{mission_id}");
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_daily_claim",
+            "player_id": player_id,
+            "day_key": day_key,
+            "mission_id": mission_id,
+            "lucci_bonus": lucci_bonus,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+
+            let row_opt: Option<F6DailyMissionRow> = tx
+                .query_row(
+                    "SELECT mission_id, mission_key, progress, goal, reward_coins, rewarded
+                     FROM f6_daily_missions
+                     WHERE player_id = ?1 AND day_key = ?2 AND mission_id = ?3",
+                    params![player_id, day_key, i64::from(mission_id)],
+                    |r| {
+                        Ok(F6DailyMissionRow {
+                            mission_id: u32::try_from(r.get::<_, i64>(0)?.max(0)).unwrap_or(0),
+                            mission_key: r.get(1)?,
+                            progress: u32::try_from(r.get::<_, i64>(2)?.max(0)).unwrap_or(0),
+                            goal: u32::try_from(r.get::<_, i64>(3)?.max(1)).unwrap_or(1),
+                            reward_coins: u32::try_from(r.get::<_, i64>(4)?.max(0)).unwrap_or(0),
+                            rewarded: r.get::<_, i64>(5)? != 0,
+                        })
+                    },
+                )
+                .optional()?;
+            let mut row = row_opt.ok_or(Error::InvalidInput)?;
+
+            if row.rewarded {
+                let dm_coins: i64 = tx.query_row(
+                    "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                    params![player_id],
+                    |r| r.get(0),
+                )?;
+                let profile = Self::read_profile(tx, player_id)?;
+                return Ok(F6DailyClaimReceipt {
+                    newly_claimed: false,
+                    dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+                    lucci_bonus: 0,
+                    profile,
+                    mission: row,
+                });
+            }
+            if row.progress < row.goal {
+                return Err(Error::Conflict);
+            }
+
+            tx.execute(
+                "UPDATE f6_daily_missions SET rewarded = 1, updated_at = ?1
+                 WHERE player_id = ?2 AND day_key = ?3 AND mission_id = ?4 AND rewarded = 0",
+                params![now, player_id, day_key, i64::from(mission_id)],
+            )?;
+            let is_login = row.mission_key == "Login";
+            tx.execute(
+                "UPDATE f6_daily_wallets
+                 SET dm_coins = dm_coins + ?1,
+                     total_checkin_days = total_checkin_days + CASE WHEN ?2 THEN 1 ELSE 0 END,
+                     last_checkin_day = CASE WHEN ?2 THEN ?3 ELSE last_checkin_day END,
+                     updated_at = ?4
+                 WHERE player_id = ?5",
+                params![
+                    i64::from(row.reward_coins),
+                    i64::from(u8::from(is_login)),
+                    day_key,
+                    now,
+                    player_id
+                ],
+            )?;
+            // F6-09 Battle Pass: every claimed Daily Mission also awards +50 Pass points.
+            Self::f6_capass_add_points_tx(tx, player_id, 1, 50, now)?;
+            row.rewarded = true;
+
+            let profile = if bonus_i64 > 0
+                && Self::find_ledger(tx, player_id, "admin_grant", &idem_key)?.is_none()
+            {
+                let cur = Self::read_profile(tx, player_id)?;
+                let lucci = cur.lucci.checked_add(bonus_i64).ok_or(Error::Exhausted)?;
+                let updated = Self::write_profile(tx, &PlayerProfile { lucci, ..cur })?;
+                Self::insert_ledger(
+                    tx,
+                    player_id,
+                    "admin_grant",
+                    &idem_key,
+                    &req_hash,
+                    (0, bonus_i64),
+                    None,
+                    None,
+                    now,
+                )?;
+                updated
+            } else {
+                Self::read_profile(tx, player_id)?
+            };
+
+            let dm_coins: i64 = tx.query_row(
+                "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            Ok(F6DailyClaimReceipt {
+                newly_claimed: true,
+                dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+                lucci_bonus: bonus_i64,
+                profile,
+                mission: row,
+            })
+        })
+    }
+
+    /// Atomically spend `DMPoint` coins in `Siêu Thị Bong Bóng` (`C->S 759 action = 4`)
+    /// and grant the purchased item into `player_inventory` inside one SQLite transaction.
+    pub fn f6_daily_shop_buy_atomic(
+        &self,
+        player_id: i64,
+        stock_id: u32,
+        cost_coins: u32,
+        grant: &F6GrantSpec,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DailyShopBuyReceipt> {
+        idempotency_key(key)?;
+        sku(&grant.sku_id)?;
+        if cost_coins == 0 || grant.quantity == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_daily_shop_buy",
+            "player_id": player_id,
+            "stock_id": stock_id,
+            "cost_coins": cost_coins,
+            "sku_id": grant.sku_id,
+            "quantity": grant.quantity,
+        }));
+
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let day_key = now.div_euclid(86_400);
+            Self::seed_f6_daily_tx(tx, player_id, day_key, now)?;
+
+            if let Some(existing) = Self::find_ledger(tx, player_id, "admin_grant", key)? {
+                if existing.request_hash != req_hash {
+                    return Err(Error::Conflict);
+                }
+                let dm_coins: i64 = tx.query_row(
+                    "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                    params![player_id],
+                    |r| r.get(0),
+                )?;
+                let profile = Self::read_profile(tx, player_id)?;
+                return Ok(F6DailyShopBuyReceipt {
+                    replayed: true,
+                    dm_coins: u32::try_from(dm_coins.max(0)).unwrap_or(u32::MAX),
+                    profile,
+                });
+            }
+
+            let cur_coins: i64 = tx.query_row(
+                "SELECT dm_coins FROM f6_daily_wallets WHERE player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            let cost_i64 = i64::from(cost_coins);
+            if cur_coins < cost_i64 {
+                return Err(Error::InsufficientFunds);
+            }
+            let new_coins = cur_coins - cost_i64;
+            tx.execute(
+                "UPDATE f6_daily_wallets SET dm_coins = ?1, updated_at = ?2 WHERE player_id = ?3",
+                params![new_coins, now, player_id],
+            )?;
+
+            inventory::grant_item(
+                tx,
+                player_id,
+                &grant.sku_id,
+                grant.grant,
+                grant.quantity,
+                now,
+            )?;
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(&grant.sku_id),
+                now,
+            )?;
+            let profile = Self::read_profile(tx, player_id)?;
+            Ok(F6DailyShopBuyReceipt {
+                replayed: false,
+                dm_coins: u32::try_from(new_coins.max(0)).unwrap_or(u32::MAX),
+                profile,
+            })
+        })
+    }
+
+    // -------------------------------------------------------------------------
+    // F6-05: Drop The Tem (Săn Đồ Hiếm) & Season Point Shop atomic SQLite state
+    // -------------------------------------------------------------------------
+
+    fn read_f6_dtt_state_tx(tx: &Transaction<'_>, player_id: i64) -> Result<F6DttStateRow> {
+        let (
+            season_id,
+            my_point,
+            season_point,
+            claimed_mask,
+            lower_json,
+            high_json,
+            lower_lock_mask,
+            high_lock_mask,
+            spin_seq,
+            pcroom_refresh_left,
+            updated_at_utc,
+        ): (i64, i64, i64, i64, String, String, i64, i64, i64, i64, i64) = tx.query_row(
+            "SELECT season_id, my_point, season_point, claimed_mask,
+                    lower_board_json, high_board_json,
+                    lower_lock_mask, high_lock_mask, spin_seq,
+                    pcroom_refresh_left, updated_at_utc
+             FROM f6_dtt_state WHERE player_id = ?1",
+            params![player_id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
+                    r.get(10)?,
+                ))
+            },
+        )?;
+        let mut stmt = tx.prepare(
+            "SELECT shop_uid FROM f6_dtt_season_purchases
+             WHERE player_id = ?1 ORDER BY shop_uid ASC",
+        )?;
+        let purchased_shop_uids: Vec<u32> = stmt
+            .query_map(params![player_id], |r| {
+                let v: i64 = r.get(0)?;
+                Ok(u32::try_from(v.max(0)).unwrap_or(0))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let parse_board = |raw: &str| -> [u8; 8] {
+            serde_json::from_str::<[u8; 8]>(raw).unwrap_or([0, 1, 2, 3, 4, 5, 6, 7])
+        };
+        Ok(F6DttStateRow {
+            season_id: u32::try_from(season_id.max(1)).unwrap_or(1),
+            my_point: u32::try_from(my_point.max(0)).unwrap_or(0),
+            season_point: u32::try_from(season_point.max(0)).unwrap_or(0),
+            claimed_mask: u8::try_from(claimed_mask.clamp(0, 15)).unwrap_or(0),
+            lower_board: parse_board(&lower_json),
+            high_board: parse_board(&high_json),
+            lower_lock_mask: u8::try_from(lower_lock_mask.clamp(0, 255)).unwrap_or(0),
+            high_lock_mask: u8::try_from(high_lock_mask.clamp(0, 255)).unwrap_or(0),
+            spin_seq: u64::try_from(spin_seq.max(0)).unwrap_or(0),
+            pcroom_refresh_left: u32::try_from(pcroom_refresh_left.max(0)).unwrap_or(0),
+            updated_at_utc,
+            purchased_shop_uids,
+        })
+    }
+
+    fn seed_f6_dtt_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        default_lower: [u8; 8],
+        default_high: [u8; 8],
+        now: i64,
+    ) -> Result<()> {
+        let lower_json = serde_json::to_string(&default_lower)
+            .unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+        let high_json =
+            serde_json::to_string(&default_high).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_dtt_state(
+                player_id, season_id, my_point, season_point, claimed_mask,
+                lower_board_json, high_board_json, lower_lock_mask, high_lock_mask,
+                spin_seq, pcroom_refresh_left, updated_at_utc
+             ) VALUES (?1, 1, 0, 0, 0, ?2, ?3, 0, 0, 0, 3, ?4)",
+            params![player_id, &lower_json, &high_json, now],
+        )?;
+        Ok(())
+    }
+
+    fn consume_candidate_skus_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        candidate_skus: &[String],
+        consume_qty: u32,
+        now: i64,
+    ) -> Result<u32> {
+        let need = i64::from(consume_qty);
+        let mut total_after = 0i64;
+        let mut chosen: Option<(String, i64)> = None;
+        for cand in candidate_skus {
+            let qty: Option<i64> = tx
+                .query_row(
+                    "SELECT quantity FROM player_inventory
+                     WHERE player_id=?1 AND sku_id=?2
+                       AND (expires_at IS NULL OR expires_at > ?3)",
+                    params![player_id, cand, now],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(q) = qty {
+                total_after += q;
+                if chosen.is_none() && q >= need {
+                    chosen = Some((cand.clone(), q));
+                }
+            }
+        }
+        let (consumed_sku, cur_qty) = chosen.ok_or(Error::InsufficientQuantity)?;
+        let new_qty = cur_qty - need;
+        if new_qty > 0 {
+            tx.execute(
+                "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                 WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &consumed_sku, new_qty, now],
+            )?;
+        } else {
+            tx.execute(
+                "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &consumed_sku],
+            )?;
+            tx.execute(
+                "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &consumed_sku],
+            )?;
+        }
+        let rem_total = (total_after - need).max(0);
+        Ok(u32::try_from(rem_total).unwrap_or(u32::MAX))
+    }
+
+    pub fn f6_dtt_load_or_seed(
+        &self,
+        player_id: i64,
+        default_lower: [u8; 8],
+        default_high: [u8; 8],
+        now: i64,
+    ) -> Result<F6DttStateRow> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::seed_f6_dtt_tx(tx, player_id, default_lower, default_high, now)?;
+            Self::read_f6_dtt_state_tx(tx, player_id)
+        })
+    }
+
+    pub fn f6_dtt_save_locks(
+        &self,
+        player_id: i64,
+        lower_lock_mask: u8,
+        high_lock_mask: u8,
+        now: i64,
+    ) -> Result<()> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            tx.execute(
+                "UPDATE f6_dtt_state
+                 SET lower_lock_mask = ?2, high_lock_mask = ?3, updated_at_utc = ?4
+                 WHERE player_id = ?1",
+                params![
+                    player_id,
+                    i64::from(lower_lock_mask),
+                    i64::from(high_lock_mask),
+                    now
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_spin_atomic(
+        &self,
+        player_id: i64,
+        cd_candidate_skus: &[String],
+        cd_cost: u32,
+        board_kind: u8,
+        new_board: [u8; 8],
+        new_lock_mask: u8,
+        point_gain: u32,
+        season_point_gain: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DttSpinReceipt> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if cd_cost == 0 || reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_dtt_spin",
+            "player_id": player_id,
+            "board_kind": board_kind,
+            "cd_cost": cd_cost,
+            "reward_sku": reward_sku,
+            "reward_qty": reward_qty,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let rem_cd =
+                Self::consume_candidate_skus_tx(tx, player_id, cd_candidate_skus, cd_cost, now)?;
+            let board_json =
+                serde_json::to_string(&new_board).unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+            if board_kind == 0 {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET my_point = my_point + ?2,
+                         season_point = season_point + ?3,
+                         lower_board_json = ?4,
+                         lower_lock_mask = ?5,
+                         spin_seq = spin_seq + 1,
+                         updated_at_utc = ?6
+                     WHERE player_id = ?1",
+                    params![
+                        player_id,
+                        i64::from(point_gain),
+                        i64::from(season_point_gain),
+                        &board_json,
+                        i64::from(new_lock_mask),
+                        now
+                    ],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET my_point = my_point + ?2,
+                         season_point = season_point + ?3,
+                         high_board_json = ?4,
+                         high_lock_mask = ?5,
+                         spin_seq = spin_seq + 1,
+                         updated_at_utc = ?6
+                     WHERE player_id = ?1",
+                    params![
+                        player_id,
+                        i64::from(point_gain),
+                        i64::from(season_point_gain),
+                        &board_json,
+                        i64::from(new_lock_mask),
+                        now
+                    ],
+                )?;
+            }
+            // Grant won item (fallback to 500 Lucci if already permanent-owned)
+            if let Err(Error::Conflict) =
+                inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now)
+            {
+                let _ = tx.execute(
+                    "UPDATE player_profiles SET lucci = lucci + 500, updated_at = ?2 WHERE player_id = ?1",
+                    params![player_id, now],
+                );
+            }
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            let state = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            Ok(F6DttSpinReceipt {
+                new_cd_count: rem_cd,
+                state,
+            })
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_refresh_atomic(
+        &self,
+        player_id: i64,
+        cd_candidate_skus: &[String],
+        cd_cost: u32,
+        use_pcroom_free: bool,
+        board_kind: u8,
+        new_board: [u8; 8],
+        now: i64,
+    ) -> Result<F6DttSpinReceipt> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let cur = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            let rem_cd = if use_pcroom_free {
+                if cur.pcroom_refresh_left == 0 {
+                    return Err(Error::InsufficientQuantity);
+                }
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET pcroom_refresh_left = pcroom_refresh_left - 1,
+                         updated_at_utc = ?2
+                     WHERE player_id = ?1",
+                    params![player_id, now],
+                )?;
+                // Compute current CD count without deducting
+                let mut total = 0i64;
+                for cand in cd_candidate_skus {
+                    let q: Option<i64> = tx
+                        .query_row(
+                            "SELECT quantity FROM player_inventory
+                             WHERE player_id=?1 AND sku_id=?2
+                               AND (expires_at IS NULL OR expires_at > ?3)",
+                            params![player_id, cand, now],
+                            |r| r.get(0),
+                        )
+                        .optional()?;
+                    total += q.unwrap_or(0);
+                }
+                u32::try_from(total.max(0)).unwrap_or(u32::MAX)
+            } else {
+                Self::consume_candidate_skus_tx(tx, player_id, cd_candidate_skus, cd_cost, now)?
+            };
+            let board_json = serde_json::to_string(&new_board)
+                .unwrap_or_else(|_| "[0,1,2,3,4,5,6,7]".to_owned());
+            if board_kind == 0 {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET lower_board_json = ?2, spin_seq = spin_seq + 1, updated_at_utc = ?3
+                     WHERE player_id = ?1",
+                    params![player_id, &board_json, now],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE f6_dtt_state
+                     SET high_board_json = ?2, spin_seq = spin_seq + 1, updated_at_utc = ?3
+                     WHERE player_id = ?1",
+                    params![player_id, &board_json, now],
+                )?;
+            }
+            let state = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            Ok(F6DttSpinReceipt {
+                new_cd_count: rem_cd,
+                state,
+            })
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_claim_point_reward_atomic(
+        &self,
+        player_id: i64,
+        reward_idx: u8,
+        required_point: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DttStateRow> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if reward_idx >= 4 || reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let bit = 1u8 << reward_idx;
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_dtt_claim_point",
+            "player_id": player_id,
+            "reward_idx": reward_idx,
+            "reward_sku": reward_sku,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let st = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            if st.my_point < required_point {
+                return Err(Error::InsufficientFunds);
+            }
+            if (st.claimed_mask & bit) != 0 {
+                return Err(Error::Conflict);
+            }
+            let new_mask = st.claimed_mask | bit;
+            tx.execute(
+                "UPDATE f6_dtt_state SET claimed_mask = ?2, updated_at_utc = ?3 WHERE player_id = ?1",
+                params![player_id, i64::from(new_mask), now],
+            )?;
+            let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            Self::read_f6_dtt_state_tx(tx, player_id)
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_dtt_buy_season_shop_atomic(
+        &self,
+        player_id: i64,
+        shop_uid: u32,
+        price_season_point: u32,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6DttStateRow> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_dtt_season_buy",
+            "player_id": player_id,
+            "shop_uid": shop_uid,
+            "price": price_season_point,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let st = Self::read_f6_dtt_state_tx(tx, player_id)?;
+            if st.season_point < price_season_point {
+                return Err(Error::InsufficientFunds);
+            }
+            if st.purchased_shop_uids.contains(&shop_uid) {
+                return Err(Error::Conflict);
+            }
+            let new_sp = st.season_point - price_season_point;
+            tx.execute(
+                "UPDATE f6_dtt_state SET season_point = ?2, updated_at_utc = ?3 WHERE player_id = ?1",
+                params![player_id, i64::from(new_sp), now],
+            )?;
+            tx.execute(
+                "INSERT INTO f6_dtt_season_purchases(player_id, shop_uid, purchased_at_utc)
+                 VALUES (?1, ?2, ?3)",
+                params![player_id, i64::from(shop_uid), now],
+            )?;
+            let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            Self::read_f6_dtt_state_tx(tx, player_id)
+        })
+    }
+
+    /// F6-08 TimeStop (`C->S 722 -> S->C 317`): atomically consumes 1 TimeStop item
+    /// (`77_173`) and upgrades a matching active timed item (`expires_at IS NOT NULL`)
+    /// in `player_inventory` to `grant_kind = 'permanent', expires_at = NULL`.
+    pub fn f6_timestop_make_permanent_atomic(
+        &self,
+        player_id: i64,
+        timestop_skus: &[String],
+        target_skus: &[String],
+        key: &str,
+        now: i64,
+    ) -> Result<String> {
+        idempotency_key(key)?;
+        if timestop_skus.is_empty() || target_skus.is_empty() {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_timestop_permanent",
+            "player_id": player_id,
+            "target_skus": target_skus,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            // 1. Locate an active timed non-stackable row matching `target_skus`.
+            let mut matched_sku: Option<String> = None;
+            for cand in target_skus {
+                let row: Option<(String, Option<i64>)> = tx
+                    .query_row(
+                        "SELECT grant_kind, expires_at FROM player_inventory
+                         WHERE player_id = ?1 AND sku_id = ?2 AND quantity >= 1",
+                        params![player_id, cand],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                if let Some((grant_kind, Some(exp))) = row
+                    && grant_kind != "stackable"
+                    && exp > now
+                {
+                    matched_sku = Some(cand.clone());
+                    break;
+                }
+            }
+            let Some(target_sku) = matched_sku else {
+                return Err(Error::Conflict);
+            };
+            // 2. Atomically consume 1 TimeStop item (rolls back everything if missing).
+            Self::consume_candidate_skus_tx(tx, player_id, timestop_skus, 1, now)?;
+            // 3. Upgrade the timed target item to permanent in-place.
+            tx.execute(
+                "UPDATE player_inventory
+                 SET grant_kind = 'permanent', expires_at = NULL, updated_at = ?3
+                 WHERE player_id = ?1 AND sku_id = ?2",
+                params![player_id, &target_sku, now],
+            )?;
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(&target_sku),
+                now,
+            )?;
+            Ok(target_sku)
+        })
+    }
+
+    /// F6-09 Battle Pass (`CAPass`): add pass points inside an existing transaction
+    /// (called on match completion and daily mission claims).
+    pub(crate) fn f6_capass_add_points_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        season_id: u32,
+        delta_points: u32,
+        now: i64,
+    ) -> Result<u32> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_capass_state(player_id, season_id, pass_points, has_plus, updated_at_utc)
+             VALUES (?1, ?2, 0, 0, ?3)",
+            params![player_id, i64::from(season_id), now],
+        )?;
+        if delta_points > 0 {
+            tx.execute(
+                "UPDATE f6_capass_state
+                 SET pass_points = pass_points + ?3, updated_at_utc = ?4
+                 WHERE player_id = ?1 AND season_id = ?2",
+                params![
+                    player_id,
+                    i64::from(season_id),
+                    i64::from(delta_points),
+                    now
+                ],
+            )?;
+        }
+        let pts: i64 = tx.query_row(
+            "SELECT pass_points FROM f6_capass_state WHERE player_id = ?1 AND season_id = ?2",
+            params![player_id, i64::from(season_id)],
+            |r| r.get(0),
+        )?;
+        Ok(u32::try_from(pts.max(0)).unwrap_or(u32::MAX))
+    }
+
+    fn read_f6_capass_snapshot_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        season_id: u32,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_capass_state(player_id, season_id, pass_points, has_plus, updated_at_utc)
+             VALUES (?1, ?2, 0, 0, ?3)",
+            params![player_id, i64::from(season_id), now],
+        )?;
+        let (pass_points, has_plus): (i64, i64) = tx.query_row(
+            "SELECT pass_points, has_plus FROM f6_capass_state WHERE player_id = ?1 AND season_id = ?2",
+            params![player_id, i64::from(season_id)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut claims_stmt = tx.prepare(
+            "SELECT point_item_sn, claimed_at_utc FROM f6_capass_claims
+             WHERE player_id = ?1 AND season_id = ?2 ORDER BY point_item_sn",
+        )?;
+        let claimed_sns: Vec<(u32, i64)> = claims_stmt
+            .query_map(params![player_id, i64::from(season_id)], |r| {
+                let sn: i64 = r.get(0)?;
+                let at: i64 = r.get(1)?;
+                Ok((u32::try_from(sn.max(0)).unwrap_or(0), at))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        let mut shop_stmt = tx.prepare(
+            "SELECT shop_uid, bought_count, last_bought_at_utc FROM f6_capass_shop_purchases
+             WHERE player_id = ?1 AND season_id = ?2 ORDER BY shop_uid",
+        )?;
+        let shop_counts: Vec<(u32, u32, i64)> = shop_stmt
+            .query_map(params![player_id, i64::from(season_id)], |r| {
+                let uid: i64 = r.get(0)?;
+                let cnt: i64 = r.get(1)?;
+                let at: i64 = r.get(2)?;
+                Ok((
+                    u32::try_from(uid.max(0)).unwrap_or(0),
+                    u32::try_from(cnt.max(0)).unwrap_or(0),
+                    at,
+                ))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(F6CaPassSnapshot {
+            season_id,
+            pass_points: u32::try_from(pass_points.max(0)).unwrap_or(u32::MAX),
+            has_plus: has_plus != 0,
+            claimed_sns,
+            shop_counts,
+        })
+    }
+
+    pub fn f6_capass_load_or_init(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)
+        })
+    }
+
+    pub fn f6_capass_add_points(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        delta_points: u32,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::f6_capass_add_points_tx(tx, player_id, season_id, delta_points, now)?;
+            Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)
+        })
+    }
+
+    /// Atomically claim a Battle Pass point tier reward (`C->S 668 tag 3 -> S->C 661 tag 9`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_capass_claim_tier_atomic(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        point_item_sn: u32,
+        req_points: u32,
+        requires_plus: bool,
+        reward_sku: &str,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        key: &str,
+        now: i64,
+    ) -> Result<F6CaPassSnapshot> {
+        idempotency_key(key)?;
+        sku(reward_sku)?;
+        if reward_qty == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_capass_claim",
+            "player_id": player_id,
+            "season_id": season_id,
+            "point_item_sn": point_item_sn,
+            "reward_sku": reward_sku,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let snap = Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)?;
+            if snap.pass_points < req_points {
+                return Err(Error::InsufficientFunds);
+            }
+            if requires_plus && !snap.has_plus {
+                return Err(Error::InsufficientFunds);
+            }
+            if snap.claimed_sns.iter().any(|&(sn, _)| sn == point_item_sn) {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO f6_capass_claims(player_id, season_id, point_item_sn, claimed_at_utc)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    player_id,
+                    i64::from(season_id),
+                    i64::from(point_item_sn),
+                    now
+                ],
+            )?;
+            let _ = inventory::grant_item(tx, player_id, reward_sku, reward_grant, reward_qty, now);
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "admin_grant",
+                key,
+                &req_hash,
+                (0, 0),
+                None,
+                Some(reward_sku),
+                now,
+            )?;
+            Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)
+        })
+    }
+
+    /// Atomically purchase an item (or unlock Boom Pass Plus) in the CAPass Shop (`C->S 668 tag 2 -> S->C 661 tag 8`).
+    /// When `coin_skus` is empty, deducts `price` in Lucci (`Vàng`); otherwise deducts `price` from `coin_skus` (`Xu Boom Pass`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_capass_shop_buy_atomic(
+        &self,
+        player_id: i64,
+        season_id: u32,
+        shop_uid: u32,
+        req_points: u32,
+        limit_count: u32,
+        coin_skus: &[String],
+        price: u32,
+        reward_sku: Option<&str>,
+        reward_grant: ItemGrant,
+        reward_qty: u32,
+        unlock_plus_pass: bool,
+        key: &str,
+        now: i64,
+    ) -> Result<F6CaPassShopBuyReceipt> {
+        idempotency_key(key)?;
+        if let Some(rs) = reward_sku {
+            sku(rs)?;
+        }
+        let req_hash = request_hash(&json!({
+            "v": 1,
+            "op": "f6_capass_shop_buy",
+            "player_id": player_id,
+            "season_id": season_id,
+            "shop_uid": shop_uid,
+            "price": price,
+            "unlock_plus": unlock_plus_pass,
+        }));
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let snap = Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)?;
+            if snap.pass_points < req_points {
+                return Err(Error::InsufficientFunds);
+            }
+            let prev_bought = snap
+                .shop_counts
+                .iter()
+                .find(|&&(uid, _, _)| uid == shop_uid)
+                .map_or(0, |&(_, c, _)| c);
+            if limit_count > 0 && prev_bought >= limit_count {
+                return Err(Error::Conflict);
+            }
+            if unlock_plus_pass && snap.has_plus {
+                return Err(Error::Conflict);
+            }
+            let mut new_lucci: Option<i64> = None;
+            if coin_skus.is_empty() {
+                if price > 0 {
+                    let profile = Self::read_profile(tx, player_id)?;
+                    let cost = i64::from(price);
+                    if profile.lucci < cost {
+                        return Err(Error::InsufficientFunds);
+                    }
+                    let updated_lucci = profile.lucci - cost;
+                    tx.execute(
+                        "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                        params![player_id, updated_lucci],
+                    )?;
+                    new_lucci = Some(updated_lucci);
+                }
+            } else if price > 0 {
+                Self::consume_candidate_skus_tx(tx, player_id, coin_skus, price, now)?;
+            }
+            if unlock_plus_pass {
+                tx.execute(
+                    "UPDATE f6_capass_state SET has_plus = 1, updated_at_utc = ?3
+                     WHERE player_id = ?1 AND season_id = ?2",
+                    params![player_id, i64::from(season_id), now],
+                )?;
+            }
+            if let Some(rs) = reward_sku
+                && reward_qty > 0
+            {
+                let _ = inventory::grant_item(tx, player_id, rs, reward_grant, reward_qty, now);
+            }
+            tx.execute(
+                "INSERT INTO f6_capass_shop_purchases(player_id, season_id, shop_uid, bought_count, last_bought_at_utc)
+                 VALUES (?1, ?2, ?3, 1, ?4)
+                 ON CONFLICT(player_id, season_id, shop_uid)
+                 DO UPDATE SET bought_count = bought_count + 1, last_bought_at_utc = excluded.last_bought_at_utc",
+                params![player_id, i64::from(season_id), i64::from(shop_uid), now],
+            )?;
+            let lucci_delta = if coin_skus.is_empty() {
+                -i64::from(price)
+            } else {
+                0
+            };
+            Self::insert_ledger(
+                tx,
+                player_id,
+                "shop_purchase",
+                key,
+                &req_hash,
+                (0, lucci_delta),
+                None,
+                reward_sku.or(Some("f6-capass-plus")),
+                now,
+            )?;
+            let updated_snap = Self::read_f6_capass_snapshot_tx(tx, player_id, season_id, now)?;
+            Ok(F6CaPassShopBuyReceipt {
+                snapshot: updated_snap,
+                new_bought_count: prev_bought + 1,
+                new_lucci,
+            })
+        })
+    }
+
+    /// F6-10A MagicBookMarket: list player's MagicBook bag, seeding starter tradable books once
+    /// if the player has never owned or listed any MagicBook before.
+    pub fn f6_magicbook_list_bag_or_seed(
+        &self,
+        player_id: i64,
+        starter_books: &[(u32, u32, u32)],
+        now: i64,
+    ) -> Result<Vec<F6MagicBookRow>> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let bag_cnt: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM f6_player_magic_books WHERE player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            let listing_cnt: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM f6_magic_book_listings WHERE seller_player_id = ?1",
+                params![player_id],
+                |r| r.get(0),
+            )?;
+            if bag_cnt == 0 && listing_cnt == 0 {
+                for &(mat1, mat2, res) in starter_books {
+                    tx.execute(
+                        "INSERT INTO f6_player_magic_books(
+                           player_id, mat1_item_id, mat2_item_id, result_item_id,
+                           tradable, qty_or_level, created_at_utc
+                         ) VALUES (?1, ?2, ?3, ?4, 1, 1, ?5)",
+                        params![
+                            player_id,
+                            i64::from(mat1),
+                            i64::from(mat2),
+                            i64::from(res),
+                            now
+                        ],
+                    )?;
+                }
+            }
+            let mut stmt = tx.prepare(
+                "SELECT uid, mat1_item_id, mat2_item_id, result_item_id, tradable, qty_or_level, created_at_utc
+                 FROM f6_player_magic_books
+                 WHERE player_id = ?1
+                 ORDER BY uid ASC",
+            )?;
+            let rows = stmt.query_map(params![player_id], |r| {
+                Ok(F6MagicBookRow {
+                    uid: u32::try_from(r.get::<_, i64>(0)?).unwrap_or(0),
+                    mat1_item_id: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(0),
+                    mat2_item_id: u32::try_from(r.get::<_, i64>(2)?).unwrap_or(0),
+                    result_item_id: u32::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
+                    tradable: r.get::<_, i64>(4)? != 0,
+                    qty_or_level: u32::try_from(r.get::<_, i64>(5)?).unwrap_or(1),
+                    created_at_utc: r.get(6)?,
+                })
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
+        })
+    }
+
+    pub fn f6_magicbook_player_cash(&self, player_id: i64, now: i64) -> Result<u64> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::read_cash(tx, player_id)
+        })
+    }
+
+    pub fn f6_magicbook_active_listings(
+        &self,
+        filter_item_ids: Option<&[u32]>,
+    ) -> Result<Vec<F6MagicBookListingRow>> {
+        let mut stmt = self.db.prepare(
+            "SELECT id, seller_player_id, seller_name, book_uid,
+                    mat1_item_id, mat2_item_id, result_item_id, qty_or_level, price_cash
+             FROM f6_magic_book_listings
+             WHERE status = 'active'
+             ORDER BY id DESC
+             LIMIT 100",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(F6MagicBookListingRow {
+                id: u32::try_from(r.get::<_, i64>(0)?).unwrap_or(0),
+                seller_player_id: r.get(1)?,
+                seller_name: r.get(2)?,
+                book_uid: u32::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
+                mat1_item_id: u32::try_from(r.get::<_, i64>(4)?).unwrap_or(0),
+                mat2_item_id: u32::try_from(r.get::<_, i64>(5)?).unwrap_or(0),
+                result_item_id: u32::try_from(r.get::<_, i64>(6)?).unwrap_or(0),
+                qty_or_level: u32::try_from(r.get::<_, i64>(7)?).unwrap_or(1),
+                price_cash: u32::try_from(r.get::<_, i64>(8)?).unwrap_or(0),
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let item = row?;
+            if let Some(allowed) = filter_item_ids
+                && !allowed.is_empty()
+                && !allowed.contains(&item.result_item_id)
+            {
+                continue;
+            }
+            out.push(item);
+        }
+        Ok(out)
+    }
+
+    /// Atomically remove a tradable MagicBook from seller's bag and list it on the market (`C->S 609`).
+    pub fn f6_magicbook_register_atomic(
+        &self,
+        seller_id: i64,
+        book_uid: u32,
+        price_cash: u32,
+        allowed_prices: &[u32],
+        now: i64,
+    ) -> Result<F6MagicBookListingRow> {
+        if !allowed_prices.contains(&price_cash) {
+            return Err(Error::InvalidInput);
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, seller_id, now)?;
+            let seller_name: String = tx.query_row(
+                "SELECT display_name FROM players WHERE id = ?1",
+                params![seller_id],
+                |r| r.get(0),
+            )?;
+            let book: Option<(i64, i64, i64, i64)> = tx
+                .query_row(
+                    "SELECT mat1_item_id, mat2_item_id, result_item_id, qty_or_level
+                     FROM f6_player_magic_books
+                     WHERE uid = ?1 AND player_id = ?2 AND tradable = 1",
+                    params![i64::from(book_uid), seller_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .optional()?;
+            let (mat1, mat2, res_id, qty_or_level) = book.ok_or(Error::InvalidInput)?;
+            let deleted = tx.execute(
+                "DELETE FROM f6_player_magic_books
+                 WHERE uid = ?1 AND player_id = ?2 AND tradable = 1",
+                params![i64::from(book_uid), seller_id],
+            )?;
+            if deleted != 1 {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO f6_magic_book_listings(
+                   seller_player_id, seller_name, book_uid, mat1_item_id, mat2_item_id,
+                   result_item_id, qty_or_level, price_cash, status, created_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'active', ?9)",
+                params![
+                    seller_id,
+                    &seller_name,
+                    i64::from(book_uid),
+                    mat1,
+                    mat2,
+                    res_id,
+                    qty_or_level,
+                    i64::from(price_cash),
+                    now,
+                ],
+            )?;
+            let listing_id = u32::try_from(tx.last_insert_rowid()).unwrap_or(0);
+            Ok(F6MagicBookListingRow {
+                id: listing_id,
+                seller_player_id: seller_id,
+                seller_name,
+                book_uid,
+                mat1_item_id: u32::try_from(mat1).unwrap_or(0),
+                mat2_item_id: u32::try_from(mat2).unwrap_or(0),
+                result_item_id: u32::try_from(res_id).unwrap_or(0),
+                qty_or_level: u32::try_from(qty_or_level).unwrap_or(1),
+                price_cash,
+            })
+        })
+    }
+
+    /// Atomically buy an active MagicBook listing (`C->S 610`).
+    /// Prevents double-buy, self-buy, duplicate bound ownership, and insufficient cash.
+    pub fn f6_magicbook_buy_atomic(
+        &mut self,
+        buyer_id: i64,
+        listing_id: u32,
+        expected_result_item_id: u32,
+        now: i64,
+    ) -> std::result::Result<F6MagicBookBuyReceipt, F6MagicBookBuyError> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| F6MagicBookBuyError::Storage)?;
+        let res = (|| -> std::result::Result<F6MagicBookBuyReceipt, F6MagicBookBuyError> {
+            Self::active_player(&tx, buyer_id, now).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let buyer_name: String = tx
+                .query_row(
+                    "SELECT display_name FROM players WHERE id = ?1",
+                    params![buyer_id],
+                    |r| r.get(0),
+                )
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            let row: Option<(i64, i64, i64, i64, i64, i64)> = tx
+                .query_row(
+                    "SELECT seller_player_id, mat1_item_id, mat2_item_id, result_item_id,
+                            qty_or_level, price_cash
+                     FROM f6_magic_book_listings
+                     WHERE id = ?1 AND status = 'active'",
+                    params![i64::from(listing_id)],
+                    |r| {
+                        Ok((
+                            r.get(0)?,
+                            r.get(1)?,
+                            r.get(2)?,
+                            r.get(3)?,
+                            r.get(4)?,
+                            r.get(5)?,
+                        ))
+                    },
+                )
+                .optional()
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            let (seller_id, mat1, mat2, res_id, qty_or_level, price_cash_i64) =
+                row.ok_or(F6MagicBookBuyError::AlreadySold)?;
+            if expected_result_item_id != 0 && res_id != i64::from(expected_result_item_id) {
+                return Err(F6MagicBookBuyError::AlreadySold);
+            }
+            if seller_id == buyer_id {
+                return Err(F6MagicBookBuyError::SelfBuy);
+            }
+            let already_bound: i64 = tx
+                .query_row(
+                    "SELECT COUNT(*) FROM f6_player_magic_books
+                     WHERE player_id = ?1 AND mat1_item_id = ?2 AND mat2_item_id = ?3
+                       AND result_item_id = ?4 AND tradable = 0",
+                    params![buyer_id, mat1, mat2, res_id],
+                    |r| r.get(0),
+                )
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            if already_bound > 0 {
+                return Err(F6MagicBookBuyError::AlreadyHave);
+            }
+            let price_cash =
+                u64::try_from(price_cash_i64).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let buyer_cash =
+                Self::read_cash(&tx, buyer_id).map_err(|_| F6MagicBookBuyError::Storage)?;
+            if buyer_cash < price_cash {
+                return Err(F6MagicBookBuyError::InsufficientCash);
+            }
+            let seller_cash =
+                Self::read_cash(&tx, seller_id).map_err(|_| F6MagicBookBuyError::Storage)?;
+            let seller_new_cash = seller_cash
+                .checked_add(price_cash)
+                .filter(|&v| v <= ECONOMY_AMOUNT_MAX)
+                .ok_or(F6MagicBookBuyError::Storage)?;
+            let buyer_new_cash = buyer_cash - price_cash;
+
+            let updated = tx
+                .execute(
+                    "UPDATE f6_magic_book_listings
+                     SET status = 'sold', buyer_player_id = ?2, sold_at_utc = ?3
+                     WHERE id = ?1 AND status = 'active'",
+                    params![i64::from(listing_id), buyer_id, now],
+                )
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            if updated != 1 {
+                return Err(F6MagicBookBuyError::AlreadySold);
+            }
+
+            Self::write_cash(&tx, buyer_id, buyer_new_cash, now)
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+            Self::write_cash(&tx, seller_id, seller_new_cash, now)
+                .map_err(|_| F6MagicBookBuyError::Storage)?;
+
+            tx.execute(
+                "INSERT INTO f6_player_magic_books(
+                   player_id, mat1_item_id, mat2_item_id, result_item_id,
+                   tradable, qty_or_level, created_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
+                params![buyer_id, mat1, mat2, res_id, qty_or_level, now],
+            )
+            .map_err(|_| F6MagicBookBuyError::Storage)?;
+            let new_book_uid = u32::try_from(tx.last_insert_rowid()).unwrap_or(0);
+
+            tx.execute(
+                "INSERT INTO f6_magic_book_sales_inbox(
+                   seller_player_id, result_item_id, price_cash, buyer_name, delivered, created_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+                params![seller_id, res_id, price_cash_i64, &buyer_name, now],
+            )
+            .map_err(|_| F6MagicBookBuyError::Storage)?;
+
+            Ok(F6MagicBookBuyReceipt {
+                seller_player_id: seller_id,
+                buyer_name,
+                bought_book: F6MagicBookRow {
+                    uid: new_book_uid,
+                    mat1_item_id: u32::try_from(mat1).unwrap_or(0),
+                    mat2_item_id: u32::try_from(mat2).unwrap_or(0),
+                    result_item_id: u32::try_from(res_id).unwrap_or(0),
+                    tradable: false,
+                    qty_or_level: u32::try_from(qty_or_level).unwrap_or(1),
+                    created_at_utc: now,
+                },
+                price_cash: u32::try_from(price_cash).unwrap_or(0),
+                buyer_new_cash,
+                seller_new_cash,
+            })
+        })();
+        match res {
+            Ok(receipt) => {
+                tx.commit().map_err(|_| F6MagicBookBuyError::Storage)?;
+                Ok(receipt)
+            }
+            Err(err) => {
+                let _ = tx.rollback();
+                Err(err)
+            }
+        }
+    }
+
+    pub fn f6_magicbook_pop_sales_inbox(
+        &self,
+        seller_id: i64,
+        now: i64,
+    ) -> Result<Vec<F6MagicBookSaleInboxRow>> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, seller_id, now)?;
+            let mut stmt = tx.prepare(
+                "SELECT id, result_item_id, price_cash, buyer_name
+                 FROM f6_magic_book_sales_inbox
+                 WHERE seller_player_id = ?1 AND delivered = 0
+                 ORDER BY id ASC",
+            )?;
+            let rows = stmt.query_map(params![seller_id], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    F6MagicBookSaleInboxRow {
+                        result_item_id: u32::try_from(r.get::<_, i64>(1)?).unwrap_or(0),
+                        price_cash: u32::try_from(r.get::<_, i64>(2)?).unwrap_or(0),
+                        buyer_name: r.get(3)?,
+                    },
+                ))
+            })?;
+            let mut ids = Vec::new();
+            let mut out = Vec::new();
+            for row in rows {
+                let (id, item) = row?;
+                ids.push(id);
+                out.push(item);
+            }
+            drop(stmt);
+            for id in ids {
+                tx.execute(
+                    "UPDATE f6_magic_book_sales_inbox SET delivered = 1 WHERE id = ?1",
+                    params![id],
+                )?;
+            }
+            Ok(out)
+        })
+    }
+
+    /// F6-10B Exchange (`CExchangeStage`): single-transaction atomic 2-player swap of Lucci & items.
+    /// Zero dupe possible: any validation error rolls back both sides completely.
+    #[allow(clippy::too_many_arguments)]
+    pub fn f6_exchange_trade_atomic(
+        &mut self,
+        room_id: u32,
+        player_a_id: i64,
+        a_lucci: u32,
+        a_items: &[F6ExchangeTradeItem],
+        player_b_id: i64,
+        b_lucci: u32,
+        b_items: &[F6ExchangeTradeItem],
+        now: i64,
+    ) -> std::result::Result<F6ExchangeTradeReceipt, F6ExchangeTradeError> {
+        if player_a_id == player_b_id {
+            return Err(F6ExchangeTradeError::SelfTrade);
+        }
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| F6ExchangeTradeError::Storage)?;
+        let res = (|| -> std::result::Result<F6ExchangeTradeReceipt, F6ExchangeTradeError> {
+            Self::active_player(&tx, player_a_id, now)
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            Self::active_player(&tx, player_b_id, now)
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            let prof_a =
+                Self::read_profile(&tx, player_a_id).map_err(|_| F6ExchangeTradeError::Storage)?;
+            let prof_b =
+                Self::read_profile(&tx, player_b_id).map_err(|_| F6ExchangeTradeError::Storage)?;
+
+            let a_offer_lucci = i64::from(a_lucci);
+            let b_offer_lucci = i64::from(b_lucci);
+            if prof_a.lucci < a_offer_lucci || prof_b.lucci < b_offer_lucci {
+                return Err(F6ExchangeTradeError::IllegalLucci);
+            }
+            let a_new_lucci = prof_a
+                .lucci
+                .checked_sub(a_offer_lucci)
+                .and_then(|v| v.checked_add(b_offer_lucci))
+                .ok_or(F6ExchangeTradeError::IllegalLucci)?;
+            let b_new_lucci = prof_b
+                .lucci
+                .checked_sub(b_offer_lucci)
+                .and_then(|v| v.checked_add(a_offer_lucci))
+                .ok_or(F6ExchangeTradeError::IllegalLucci)?;
+
+            // Resolve & validate offered items for both sides BEFORE any mutation.
+            let plan_side = |owner_id: i64,
+                             recv_id: i64,
+                             items: &[F6ExchangeTradeItem]|
+             -> std::result::Result<
+                Vec<(String, ItemGrant, u32)>,
+                F6ExchangeTradeError,
+            > {
+                let mut avail: std::collections::BTreeMap<String, i64> =
+                    std::collections::BTreeMap::new();
+                let mut plan = Vec::with_capacity(items.len());
+                for item in items {
+                    if item.qty == 0 {
+                        return Err(F6ExchangeTradeError::MissingItem);
+                    }
+                    let need = i64::from(item.qty);
+                    let mut chosen_sku = None;
+                    for cand in &item.candidate_skus {
+                        let cur = if let Some(&v) = avail.get(cand) {
+                            v
+                        } else {
+                            let v = inventory::read_item(&tx, owner_id, cand, now)
+                                .map_err(|_| F6ExchangeTradeError::Storage)?
+                                .filter(|row| row.active)
+                                .map_or(0, |row| row.quantity);
+                            avail.insert(cand.clone(), v);
+                            v
+                        };
+                        if cur >= need {
+                            avail.insert(cand.clone(), cur - need);
+                            chosen_sku = Some(cand.clone());
+                            break;
+                        }
+                    }
+                    let sku_id = chosen_sku.ok_or(F6ExchangeTradeError::MissingItem)?;
+                    if matches!(item.grant, ItemGrant::Permanent) {
+                        let recv_has = inventory::read_item(&tx, recv_id, &sku_id, now)
+                            .map_err(|_| F6ExchangeTradeError::Storage)?
+                            .is_some_and(|row| row.active);
+                        if recv_has {
+                            return Err(F6ExchangeTradeError::AlreadyHave);
+                        }
+                    }
+                    plan.push((sku_id, item.grant, item.qty));
+                }
+                Ok(plan)
+            };
+
+            let plan_a_to_b = plan_side(player_a_id, player_b_id, a_items)?;
+            let plan_b_to_a = plan_side(player_b_id, player_a_id, b_items)?;
+
+            // Apply deductions from both senders first.
+            let deduct = |owner_id: i64,
+                          plan: &[(String, ItemGrant, u32)]|
+             -> std::result::Result<(), F6ExchangeTradeError> {
+                for (sku_id, _, qty) in plan {
+                    let cur_qty: i64 = tx
+                        .query_row(
+                            "SELECT quantity FROM player_inventory
+                             WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id],
+                            |r| r.get(0),
+                        )
+                        .map_err(|_| F6ExchangeTradeError::MissingItem)?;
+                    let new_qty = cur_qty - i64::from(*qty);
+                    if new_qty < 0 {
+                        return Err(F6ExchangeTradeError::MissingItem);
+                    }
+                    if new_qty > 0 {
+                        tx.execute(
+                            "UPDATE player_inventory SET quantity = ?3, updated_at = ?4
+                             WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id, new_qty, now],
+                        )
+                        .map_err(|_| F6ExchangeTradeError::Storage)?;
+                    } else {
+                        tx.execute(
+                            "DELETE FROM player_equipped WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id],
+                        )
+                        .map_err(|_| F6ExchangeTradeError::Storage)?;
+                        tx.execute(
+                            "DELETE FROM player_inventory WHERE player_id = ?1 AND sku_id = ?2",
+                            params![owner_id, sku_id],
+                        )
+                        .map_err(|_| F6ExchangeTradeError::Storage)?;
+                    }
+                }
+                Ok(())
+            };
+            deduct(player_a_id, &plan_a_to_b)?;
+            deduct(player_b_id, &plan_b_to_a)?;
+
+            // Apply grants to both recipients.
+            for (sku_id, grant, qty) in &plan_a_to_b {
+                inventory::grant_item(&tx, player_b_id, sku_id, *grant, *qty, now)
+                    .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+            for (sku_id, grant, qty) in &plan_b_to_a {
+                inventory::grant_item(&tx, player_a_id, sku_id, *grant, *qty, now)
+                    .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+
+            // Update Lucci on both profiles.
+            if a_new_lucci != prof_a.lucci {
+                tx.execute(
+                    "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                    params![player_a_id, a_new_lucci],
+                )
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+            if b_new_lucci != prof_b.lucci {
+                tx.execute(
+                    "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                    params![player_b_id, b_new_lucci],
+                )
+                .map_err(|_| F6ExchangeTradeError::Storage)?;
+            }
+
+            let a_json = serde_json::to_string(
+                &a_items
+                    .iter()
+                    .map(|i| (i.sys_item_id, i.qty))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap_or_else(|_| "[]".into());
+            let b_json = serde_json::to_string(
+                &b_items
+                    .iter()
+                    .map(|i| (i.sys_item_id, i.qty))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap_or_else(|_| "[]".into());
+            tx.execute(
+                "INSERT INTO f6_exchange_trades(
+                   room_id, player_a_id, player_b_id, a_lucci, b_lucci,
+                   a_items_json, b_items_json, completed_at_utc
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    i64::from(room_id),
+                    player_a_id,
+                    player_b_id,
+                    a_offer_lucci,
+                    b_offer_lucci,
+                    &a_json,
+                    &b_json,
+                    now
+                ],
+            )
+            .map_err(|_| F6ExchangeTradeError::Storage)?;
+
+            Ok(F6ExchangeTradeReceipt {
+                a_new_lucci,
+                b_new_lucci,
+            })
+        })();
+        match res {
+            Ok(receipt) => {
+                tx.commit().map_err(|_| F6ExchangeTradeError::Storage)?;
+                Ok(receipt)
+            }
+            Err(err) => {
+                let _ = tx.rollback();
+                Err(err)
+            }
+        }
+    }
+
+    /// F6-11A: Record a fresh 3-card LuckyCard post-match offer in SQLite (`f6_lucky_card_offers`).
+    pub fn f6_luckycard_create_offer(
+        &mut self,
+        player_id: i64,
+        round_tag: i64,
+        cards_json: &str,
+        now: i64,
+    ) -> Result<i64> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        tx.execute(
+            "INSERT INTO f6_lucky_card_offers(player_id, round_tag, cards_json, claimed_idx, created_at, claimed_at)
+             VALUES (?1, ?2, ?3, NULL, ?4, NULL)",
+            params![player_id, round_tag, cards_json, now],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// F6-11A: Atomically claim the latest unclaimed LuckyCard offer for `player_id`.
+    /// Returns `Ok(Some((offer_id, cards_json)))` on first claim, or `Ok(None)` if already claimed.
+    pub fn f6_luckycard_claim_latest(
+        &mut self,
+        player_id: i64,
+        card_idx: u8,
+        now: i64,
+    ) -> Result<Option<(i64, String)>> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let found: Option<(i64, String)> = tx
+            .query_row(
+                "SELECT id, cards_json FROM f6_lucky_card_offers
+                 WHERE player_id = ?1 AND claimed_idx IS NULL
+                 ORDER BY id DESC LIMIT 1",
+                params![player_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((id, cards_json)) = found else {
+            return Ok(None);
+        };
+        let changed = tx.execute(
+            "UPDATE f6_lucky_card_offers
+             SET claimed_idx = ?2, claimed_at = ?3
+             WHERE id = ?1 AND claimed_idx IS NULL",
+            params![id, i64::from(card_idx), now],
+        )?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        tx.commit()?;
+        Ok(Some((id, cards_json)))
+    }
+
+    /// F6-11B: Load or initialize a player's `CAMarble` board state (`5` free starter dice).
+    pub fn f6_camarble_load_or_init(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        now: i64,
+    ) -> Result<F6CaMarbleStateRow> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_camarble_state(
+               player_id, board_id, tile_pos, lap_count, dice_left, last_dice, reward_flags, stars, updated_at
+             ) VALUES (?1, ?2, 1, 0, 5, 1, 0, 0, ?3)",
+            params![player_id, i64::from(board_id), now],
+        )?;
+        let row = tx.query_row(
+            "SELECT tile_pos, lap_count, dice_left, last_dice, reward_flags, stars
+             FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id)],
+            |r| {
+                Ok(F6CaMarbleStateRow {
+                    board_id,
+                    tile_pos: r.get::<_, i64>(0)?.clamp(1, 22) as u32,
+                    lap_count: r.get::<_, i64>(1)?.max(0) as u32,
+                    dice_left: r.get::<_, i64>(2)?.max(0) as u32,
+                    last_dice: r.get::<_, i64>(3)?.clamp(1, 6) as u32,
+                    reward_flags: r.get::<_, i64>(4)?.max(0) as u32,
+                    stars: r.get::<_, i64>(5)?.clamp(0, 999) as u32,
+                })
+            },
+        )?;
+        tx.commit()?;
+        Ok(row)
+    }
+
+    /// F6-11B: Award `+delta` free CAMarble dice (e.g., on match completion).
+    pub fn f6_camarble_add_dice(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        delta: u32,
+        now: i64,
+    ) -> Result<F6CaMarbleStateRow> {
+        let _ = self.f6_camarble_load_or_init(player_id, board_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute(
+            "UPDATE f6_camarble_state
+             SET dice_left = MIN(99, dice_left + ?3), updated_at = ?4
+             WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id), i64::from(delta), now],
+        )?;
+        tx.commit()?;
+        self.f6_camarble_load_or_init(player_id, board_id, now)
+    }
+
+    /// F6-11B: Atomically consume 1 CAMarble dice, advance tile (`1..=22`), increment lap on wrap,
+    /// and grant tile reward (Lucci + optional stackable item) in a single SQLite transaction.
+    pub fn f6_camarble_roll_atomic(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        dice_roll: u32,
+        lucci_reward: i64,
+        item_reward: Option<(&str, u32)>,
+        now: i64,
+    ) -> Result<Option<(F6CaMarbleStateRow, i64)>> {
+        let roll = dice_roll.clamp(1, 6);
+        let _ = self.f6_camarble_load_or_init(player_id, board_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let (tile_pos, lap_count, dice_left, reward_flags, stars): (i64, i64, i64, i64, i64) = tx
+            .query_row(
+            "SELECT tile_pos, lap_count, dice_left, reward_flags, stars
+                 FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id)],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+        if dice_left <= 0 {
+            return Ok(None);
+        }
+        let raw_next = tile_pos + i64::from(roll);
+        let (new_tile, wrapped) = if raw_next > 22 {
+            (((raw_next - 1) % 22) + 1, 1i64)
+        } else {
+            (raw_next, 0i64)
+        };
+        let new_lap = lap_count + wrapped;
+        let new_dice = dice_left - 1;
+        let new_stars = (stars + 1).min(999);
+        tx.execute(
+            "UPDATE f6_camarble_state
+             SET tile_pos = ?3, lap_count = ?4, dice_left = ?5, last_dice = ?6,
+                 stars = ?7, updated_at = ?8
+             WHERE player_id = ?1 AND board_id = ?2",
+            params![
+                player_id,
+                i64::from(board_id),
+                new_tile,
+                new_lap,
+                new_dice,
+                i64::from(roll),
+                new_stars,
+                now
+            ],
+        )?;
+        let mut new_lucci = Self::read_profile(&tx, player_id)?.lucci;
+        if lucci_reward > 0 {
+            new_lucci = new_lucci.saturating_add(lucci_reward);
+            tx.execute(
+                "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                params![player_id, new_lucci],
+            )?;
+        }
+        if let Some((sku, qty)) = item_reward
+            && qty > 0
+        {
+            inventory::grant_item(
+                &tx,
+                player_id,
+                sku,
+                ItemGrant::Stackable { max_stack: 9999 },
+                qty,
+                now,
+            )?;
+        }
+        tx.commit()?;
+        Ok(Some((
+            F6CaMarbleStateRow {
+                board_id,
+                tile_pos: new_tile as u32,
+                lap_count: new_lap as u32,
+                dice_left: new_dice as u32,
+                last_dice: roll,
+                reward_flags: reward_flags.max(0) as u32,
+                stars: new_stars as u32,
+            },
+            new_lucci,
+        )))
+    }
+
+    /// F6-11B: Atomically claim a CAMarble milestone slot (`slot_idx` `0..=2`, anti-double-claim).
+    pub fn f6_camarble_claim_milestone_atomic(
+        &mut self,
+        player_id: i64,
+        board_id: u8,
+        slot_idx: u8,
+        lucci_reward: i64,
+        item_reward: Option<(&str, u32)>,
+        now: i64,
+    ) -> Result<Option<(F6CaMarbleStateRow, i64)>> {
+        if slot_idx > 2 {
+            return Ok(None);
+        }
+        let bit = 1i64 << slot_idx;
+        let _ = self.f6_camarble_load_or_init(player_id, board_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let (tile_pos, lap_count, dice_left, last_dice, reward_flags, stars): (
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+        ) = tx.query_row(
+            "SELECT tile_pos, lap_count, dice_left, last_dice, reward_flags, stars
+             FROM f6_camarble_state WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id)],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )?;
+        if (reward_flags & bit) != 0 {
+            return Ok(None);
+        }
+        let new_flags = reward_flags | bit;
+        tx.execute(
+            "UPDATE f6_camarble_state SET reward_flags = ?3, updated_at = ?4
+             WHERE player_id = ?1 AND board_id = ?2",
+            params![player_id, i64::from(board_id), new_flags, now],
+        )?;
+        let mut new_lucci = Self::read_profile(&tx, player_id)?.lucci;
+        if lucci_reward > 0 {
+            new_lucci = new_lucci.saturating_add(lucci_reward);
+            tx.execute(
+                "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+                params![player_id, new_lucci],
+            )?;
+        }
+        if let Some((sku, qty)) = item_reward
+            && qty > 0
+        {
+            inventory::grant_item(
+                &tx,
+                player_id,
+                sku,
+                ItemGrant::Stackable { max_stack: 9999 },
+                qty,
+                now,
+            )?;
+        }
+        tx.commit()?;
+        Ok(Some((
+            F6CaMarbleStateRow {
+                board_id,
+                tile_pos: tile_pos.clamp(1, 22) as u32,
+                lap_count: lap_count.max(0) as u32,
+                dice_left: dice_left.max(0) as u32,
+                last_dice: last_dice.clamp(1, 6) as u32,
+                reward_flags: new_flags as u32,
+                stars: stars.clamp(0, 999) as u32,
+            },
+            new_lucci,
+        )))
+    }
+
+    /// F6-11C: Load or initialize a player's 5x5 Bingo card (`5` free starter draws).
+    pub fn f6_bingo_load_or_init(&mut self, player_id: i64, now: i64) -> Result<F6BingoStateRow> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_bingo_state(
+               player_id, drawn_mask, completed_lines_mask, draws_left, total_bingos, last_number, updated_at
+             ) VALUES (?1, 0, 0, 5, 0, 0, ?2)",
+            params![player_id, now],
+        )?;
+        let row = tx.query_row(
+            "SELECT drawn_mask, completed_lines_mask, draws_left, total_bingos, last_number
+             FROM f6_bingo_state WHERE player_id = ?1",
+            params![player_id],
+            |r| {
+                Ok(F6BingoStateRow {
+                    drawn_mask: r.get::<_, i64>(0)?.max(0) as u32,
+                    completed_lines_mask: r.get::<_, i64>(1)?.max(0) as u32,
+                    draws_left: r.get::<_, i64>(2)?.max(0) as u32,
+                    total_bingos: r.get::<_, i64>(3)?.max(0) as u32,
+                    last_number: r.get::<_, i64>(4)?.max(0) as u32,
+                })
+            },
+        )?;
+        tx.commit()?;
+        Ok(row)
+    }
+
+    /// F6-11C: Award `+delta` free Bingo draws (e.g., on match completion).
+    pub fn f6_bingo_add_draws(
+        &mut self,
+        player_id: i64,
+        delta: u32,
+        now: i64,
+    ) -> Result<F6BingoStateRow> {
+        let _ = self.f6_bingo_load_or_init(player_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute(
+            "UPDATE f6_bingo_state
+             SET draws_left = MIN(99, draws_left + ?2), updated_at = ?3
+             WHERE player_id = ?1",
+            params![player_id, i64::from(delta), now],
+        )?;
+        tx.commit()?;
+        self.f6_bingo_load_or_init(player_id, now)
+    }
+
+    /// F6-11C: Atomically consume 1 Bingo draw, mark an unmarked number `1..=25`,
+    /// detect newly completed lines (5 rows, 5 cols, 2 diagonals), and grant Lucci/Items.
+    pub fn f6_bingo_draw_atomic(
+        &mut self,
+        player_id: i64,
+        seed: u64,
+        now: i64,
+    ) -> Result<Option<F6BingoDrawReceipt>> {
+        const LINES: [u32; 12] = [
+            0b00000_00000_00000_00000_11111, // row 0
+            0b00000_00000_00000_11111_00000, // row 1
+            0b00000_00000_11111_00000_00000, // row 2
+            0b00000_11111_00000_00000_00000, // row 3
+            0b11111_00000_00000_00000_00000, // row 4
+            0b00001_00001_00001_00001_00001, // col 0
+            0b00010_00010_00010_00010_00010, // col 1
+            0b00100_00100_00100_00100_00100, // col 2
+            0b01000_01000_01000_01000_01000, // col 3
+            0b10000_10000_10000_10000_10000, // col 4
+            0b10000_01000_00100_00010_00001, // diag 1
+            0b00001_00010_00100_01000_10000, // diag 2
+        ];
+        let _ = self.f6_bingo_load_or_init(player_id, now)?;
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Self::active_player(&tx, player_id, now)?;
+        let (mut drawn_mask, mut lines_mask, draws_left, total_bingos): (i64, i64, i64, i64) = tx
+            .query_row(
+            "SELECT drawn_mask, completed_lines_mask, draws_left, total_bingos
+                 FROM f6_bingo_state WHERE player_id = ?1",
+            params![player_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
+        if draws_left <= 0 {
+            return Ok(None);
+        }
+        // Reset full 5x5 card cleanly once all 25 cells are marked.
+        if (drawn_mask as u32 & 0x01FF_FFFF) == 0x01FF_FFFF {
+            drawn_mask = 0;
+            lines_mask = 0;
+        }
+        let mut unmarked = Vec::with_capacity(25);
+        for bit in 0..25u32 {
+            if ((drawn_mask as u32) & (1u32 << bit)) == 0 {
+                unmarked.push(bit);
+            }
+        }
+        let chosen_bit = unmarked[(seed as usize) % unmarked.len()];
+        let drawn_number = chosen_bit + 1;
+        let new_drawn = (drawn_mask as u32) | (1u32 << chosen_bit);
+        let mut new_lines_mask = lines_mask as u32;
+        let mut newly_completed_lines = 0u32;
+        for (idx, &mask) in LINES.iter().enumerate() {
+            let lbit = 1u32 << idx;
+            if (new_lines_mask & lbit) == 0 && (new_drawn & mask) == mask {
+                new_lines_mask |= lbit;
+                newly_completed_lines += 1;
+            }
+        }
+        let new_draws_left = (draws_left - 1) as u32;
+        let new_total_bingos = (total_bingos as u32) + newly_completed_lines;
+
+        tx.execute(
+            "UPDATE f6_bingo_state
+             SET drawn_mask = ?2, completed_lines_mask = ?3, draws_left = ?4,
+                 total_bingos = ?5, last_number = ?6, updated_at = ?7
+             WHERE player_id = ?1",
+            params![
+                player_id,
+                i64::from(new_drawn),
+                i64::from(new_lines_mask),
+                i64::from(new_draws_left),
+                i64::from(new_total_bingos),
+                i64::from(drawn_number),
+                now
+            ],
+        )?;
+
+        let lucci_reward: i64 = 1_000 + i64::from(newly_completed_lines) * 5_000;
+        let new_lucci = Self::read_profile(&tx, player_id)?
+            .lucci
+            .saturating_add(lucci_reward);
+        tx.execute(
+            "UPDATE player_profiles SET lucci = ?2, version = version + 1 WHERE player_id = ?1",
+            params![player_id, new_lucci],
+        )?;
+        let reward_item = if newly_completed_lines > 0 {
+            ("kr-item-151705", 151_705u32, 1u32)
+        } else {
+            ("kr-item-150443", 150_443u32, 1u32)
+        };
+        inventory::grant_item(
+            &tx,
+            player_id,
+            reward_item.0,
+            ItemGrant::Stackable { max_stack: 9999 },
+            reward_item.2,
+            now,
+        )?;
+        tx.commit()?;
+        Ok(Some(F6BingoDrawReceipt {
+            state: F6BingoStateRow {
+                drawn_mask: new_drawn,
+                completed_lines_mask: new_lines_mask,
+                draws_left: new_draws_left,
+                total_bingos: new_total_bingos,
+                last_number: drawn_number,
+            },
+            drawn_number,
+            newly_completed_lines,
+            lucci_reward,
+            new_lucci,
+            reward_sys_item_id: reward_item.1,
+            reward_qty: reward_item.2,
+        }))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6CaMarbleStateRow {
+    pub board_id: u8,
+    pub tile_pos: u32,
+    pub lap_count: u32,
+    pub dice_left: u32,
+    pub last_dice: u32,
+    pub reward_flags: u32,
+    pub stars: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6BingoStateRow {
+    pub drawn_mask: u32,
+    pub completed_lines_mask: u32,
+    pub draws_left: u32,
+    pub total_bingos: u32,
+    pub last_number: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6BingoDrawReceipt {
+    pub state: F6BingoStateRow,
+    pub drawn_number: u32,
+    pub newly_completed_lines: u32,
+    pub lucci_reward: i64,
+    pub new_lucci: i64,
+    pub reward_sys_item_id: u32,
+    pub reward_qty: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookRow {
+    pub uid: u32,
+    pub mat1_item_id: u32,
+    pub mat2_item_id: u32,
+    pub result_item_id: u32,
+    pub tradable: bool,
+    pub qty_or_level: u32,
+    pub created_at_utc: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookListingRow {
+    pub id: u32,
+    pub seller_player_id: i64,
+    pub seller_name: String,
+    pub book_uid: u32,
+    pub mat1_item_id: u32,
+    pub mat2_item_id: u32,
+    pub result_item_id: u32,
+    pub qty_or_level: u32,
+    pub price_cash: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookBuyReceipt {
+    pub seller_player_id: i64,
+    pub buyer_name: String,
+    pub bought_book: F6MagicBookRow,
+    pub price_cash: u32,
+    pub buyer_new_cash: u64,
+    pub seller_new_cash: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6MagicBookSaleInboxRow {
+    pub result_item_id: u32,
+    pub price_cash: u32,
+    pub buyer_name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F6MagicBookBuyError {
+    AlreadyHave,
+    AlreadySold,
+    SelfBuy,
+    InsufficientCash,
+    Storage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6ExchangeTradeItem {
+    pub sys_item_id: u32,
+    pub candidate_skus: Vec<String>,
+    pub grant: ItemGrant,
+    pub qty: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6ExchangeTradeReceipt {
+    pub a_new_lucci: i64,
+    pub b_new_lucci: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F6ExchangeTradeError {
+    SelfTrade,
+    IllegalLucci,
+    MissingItem,
+    AlreadyHave,
+    Storage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6CaPassSnapshot {
+    pub season_id: u32,
+    pub pass_points: u32,
+    pub has_plus: bool,
+    pub claimed_sns: Vec<(u32, i64)>,
+    pub shop_counts: Vec<(u32, u32, i64)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6CaPassShopBuyReceipt {
+    pub snapshot: F6CaPassSnapshot,
+    pub new_bought_count: u32,
+    pub new_lucci: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DttStateRow {
+    pub season_id: u32,
+    pub my_point: u32,
+    pub season_point: u32,
+    pub claimed_mask: u8,
+    pub lower_board: [u8; 8],
+    pub high_board: [u8; 8],
+    pub lower_lock_mask: u8,
+    pub high_lock_mask: u8,
+    pub spin_seq: u64,
+    pub pcroom_refresh_left: u32,
+    pub updated_at_utc: i64,
+    pub purchased_shop_uids: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct F6DttSpinReceipt {
+    pub new_cd_count: u32,
+    pub state: F6DttStateRow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6CCFestaProfileRow {
+    pub grade: u8,
+    pub points: u32,
+    pub wins: u32,
+    pub play_count: u32,
+    pub play_time_sec: u32,
+    pub vote_tickets: u32,
+    pub voted_map_id: Option<u32>,
+    pub voted_type: u8,
+}
+
+impl Store {
+    fn compute_f6_ccfesta_grade(points: u32) -> u8 {
+        // Verified `sub_5DD190` / `sub_5DD1C0`:
+        // `1..=10` => PreGrade 10..1 (`0..999` pts, +100/tier)
+        // `101..=110` => Dan 1..10 (`1000+` pts, +200/dan, max `110` = `CCFesta_LastGrade`).
+        if points < 1000 {
+            u8::try_from(1 + (points / 100)).unwrap_or(10).min(10)
+        } else {
+            let dan = (points - 1000) / 200;
+            u8::try_from(101 + dan).unwrap_or(110).min(110)
+        }
+    }
+
+    fn read_f6_ccfesta_profile_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_ccfesta_profiles
+             (player_id, grade, points, wins, play_count, play_time_sec, vote_tickets, updated_at_utc)
+             VALUES (?1, 1, 0, 0, 0, 0, 3, ?2)",
+            params![player_id, now],
+        )?;
+        let (grade, points, wins, play_count, play_time_sec, vote_tickets): (
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+        ) = tx.query_row(
+            "SELECT grade, points, wins, play_count, play_time_sec, vote_tickets
+             FROM f6_ccfesta_profiles WHERE player_id = ?1",
+            params![player_id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )?;
+        let vote_row: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT map_id, vote_type FROM f6_ccfesta_votes WHERE player_id = ?1",
+                params![player_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        Ok(F6CCFestaProfileRow {
+            grade: u8::try_from(grade.clamp(1, 110)).unwrap_or(1),
+            points: u32::try_from(points.max(0)).unwrap_or(u32::MAX),
+            wins: u32::try_from(wins.max(0)).unwrap_or(u32::MAX),
+            play_count: u32::try_from(play_count.max(0)).unwrap_or(u32::MAX),
+            play_time_sec: u32::try_from(play_time_sec.max(0)).unwrap_or(u32::MAX),
+            vote_tickets: u32::try_from(vote_tickets.max(0)).unwrap_or(u32::MAX),
+            voted_map_id: vote_row.map(|(m, _)| u32::try_from(m.max(0)).unwrap_or(0)),
+            voted_type: vote_row
+                .map(|(_, t)| u8::try_from(t.clamp(0, 255)).unwrap_or(1))
+                .unwrap_or(0),
+        })
+    }
+
+    pub fn f6_ccfesta_load_or_init(&self, player_id: i64, now: i64) -> Result<F6CCFestaProfileRow> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_record_match(
+        &self,
+        player_id: i64,
+        won: bool,
+        duration_sec: u32,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let cur = Self::read_f6_ccfesta_profile_tx(tx, player_id, now)?;
+            let delta_pts: u32 = if won { 30 } else { 15 };
+            let new_pts = cur.points.saturating_add(delta_pts);
+            let new_grade = Self::compute_f6_ccfesta_grade(new_pts);
+            let new_wins = cur.wins.saturating_add(u32::from(won));
+            let new_plays = cur.play_count.saturating_add(1);
+            let new_time = cur.play_time_sec.saturating_add(duration_sec.max(10));
+            let new_tickets = cur.vote_tickets.saturating_add(1).min(99);
+            tx.execute(
+                "UPDATE f6_ccfesta_profiles
+                 SET grade = ?2, points = ?3, wins = ?4, play_count = ?5,
+                     play_time_sec = ?6, vote_tickets = ?7, updated_at_utc = ?8
+                 WHERE player_id = ?1",
+                params![
+                    player_id,
+                    i64::from(new_grade),
+                    i64::from(new_pts),
+                    i64::from(new_wins),
+                    i64::from(new_plays),
+                    i64::from(new_time),
+                    i64::from(new_tickets),
+                    now,
+                ],
+            )?;
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_vote_atomic(
+        &self,
+        player_id: i64,
+        map_id: u32,
+        vote_type: u8,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        if map_id == 0 {
+            return Err(Error::InvalidInput);
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let cur = Self::read_f6_ccfesta_profile_tx(tx, player_id, now)?;
+            if cur.voted_map_id.is_some() {
+                return Err(Error::Conflict);
+            }
+            if cur.vote_tickets == 0 {
+                return Err(Error::InsufficientFunds);
+            }
+            // Keep the durable profile counter and the item shown in the
+            // client's bag in lockstep.  A direct packet must not be able to
+            // spend a profile-only ticket when the physical vote ticket was
+            // removed or never granted.
+            let physical_ticket: i64 = tx
+                .query_row(
+                    "SELECT COALESCE(quantity, 0) FROM player_inventory
+                     WHERE player_id = ?1 AND sku_id = 'kr-item-991020'
+                       AND quantity > 0 AND (expires_at IS NULL OR expires_at > ?2)",
+                    params![player_id, now],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .unwrap_or(0);
+            if physical_ticket <= 0 {
+                return Err(Error::InsufficientFunds);
+            }
+            tx.execute(
+                "UPDATE f6_ccfesta_profiles
+                 SET vote_tickets = vote_tickets - 1, updated_at_utc = ?2
+                 WHERE player_id = ?1 AND vote_tickets > 0",
+                params![player_id, now],
+            )?;
+            tx.execute(
+                "INSERT INTO f6_ccfesta_votes(player_id, map_id, vote_type, voted_at_utc)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    player_id,
+                    i64::from(map_id),
+                    i64::from(vote_type.max(1)),
+                    now
+                ],
+            )?;
+            // Also decrement 1 physical Festa Vote Ticket (`kr-item-991020`, `item_type = 87`) if present in inventory.
+            let _ = tx.execute(
+                "UPDATE player_inventory
+                 SET quantity = quantity - 1, updated_at = ?2
+                 WHERE player_id = ?1 AND sku_id = 'kr-item-991020' AND quantity > 0",
+                params![player_id, now],
+            );
+            let _ = tx.execute(
+                "DELETE FROM player_inventory
+                 WHERE player_id = ?1 AND sku_id = 'kr-item-991020' AND quantity <= 0",
+                params![player_id],
+            );
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_change_vote_atomic(
+        &self,
+        player_id: i64,
+        new_map_id: u32,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        if new_map_id == 0 {
+            return Err(Error::InvalidInput);
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let profile = Self::read_f6_ccfesta_profile_tx(tx, player_id, now)?;
+            if profile.voted_map_id.is_none() {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO f6_ccfesta_votes(player_id, map_id, vote_type, voted_at_utc)
+                 VALUES (?1, ?2, 1, ?3)
+                 ON CONFLICT(player_id) DO UPDATE SET map_id = ?2, voted_at_utc = ?3",
+                params![player_id, i64::from(new_map_id), now],
+            )?;
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_vote_counts(&self, now: i64) -> Result<std::collections::BTreeMap<u32, u32>> {
+        self.economy_tx(now, |tx| {
+            let mut stmt =
+                tx.prepare("SELECT map_id, COUNT(*) FROM f6_ccfesta_votes GROUP BY map_id")?;
+            let mut out = std::collections::BTreeMap::new();
+            let rows = stmt.query_map([], |r| {
+                let m: i64 = r.get(0)?;
+                let c: i64 = r.get(1)?;
+                Ok((
+                    u32::try_from(m.max(0)).unwrap_or(0),
+                    u32::try_from(c.max(0)).unwrap_or(0),
+                ))
+            })?;
+            for row in rows {
+                let (m, c) = row?;
+                if m > 0 {
+                    out.insert(m, c);
+                }
+            }
+            Ok(out)
+        })
     }
 }
 

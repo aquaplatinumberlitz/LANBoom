@@ -65,6 +65,14 @@
 | 🚧 | **Pre-Open-Beta QOL Pack (Q01–Q12)** | Smart in-game commands (`!help`, `!online`, `!room`, `!ping`, `!stats`, `!last`), remembered last map per mode & room/bot presets, Alt+Tab ready alerts, actionable VI/EN/KO error & Shop denial hints, unified Launcher status and 1-click safe diagnostic export |
 | 🚧 | **CA Hero RPG, 12P Brawl & Duration Merge** | **CA Hero** mode with dedicated RPG skills/gear, 12-player **Big Brawl**, remaining legacy seasonal minigames and merging timed items to extend duration |
 
+### Pre-Open-Beta Mode QA Priority
+
+| QA Tier | Modes & Scope |
+|---|---|
+| **🎯 Priority Deep QA *(100ms multi-client suite)*** | **Monster & Boss Co-op** (Penguin, Seal, Turtle, Snow, Golem, Boss), **Catch the Leader (Captain)** (2v2, 4-team, 6-player, rescue, leader-loss rules), **Classic PvP** (Team / FFA, draw/timeout, rewards, host drop), **AI Battle & Bot Replace**, **Room Lifecycle, Shop, Bag & Pets**, plus *(owner directive 18/12)* **Ranked / Ladder**, **Tournaments**, **Plaza & Fishing**, and **Custom Map Creator** |
+| **🔜 Queued Next *(in Pre-Open-Beta QA checklist)*** | **Role Modes (Zombie & Gumiho)** and **Solo / Practice** — scheduled alongside core P0 completion |
+| **🧪 Open / Not Yet in Current QA Pass** | **Weekly Ladder**, **Hidden Catch**, and extended special modes (**Coloring, Baseball, Kart, Super Fighter, Popcade**) — unlocked to try, not yet covered by the automated QA pass (alongside `🚧` **CA Hero RPG** & **12P Big Brawl**) |
+
 ## Two Ways to Play
 
 | | 🏠 Private Room (Classic Offline / LAN Style) | 🖥️ Self-Hosted Server (Persistent Online World) |

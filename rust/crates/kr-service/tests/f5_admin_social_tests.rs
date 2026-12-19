@@ -24,7 +24,10 @@ impl Fixture {
             db: dir.join("accounts.sqlite"),
             dir,
         };
-        assert_eq!(fixture.success(json!({"op":"init"})), json!({"schema":13}));
+        assert_eq!(
+            fixture.success(json!({"op":"init"})),
+            json!({"schema":accounts::SCHEMA_VERSION})
+        );
         fixture
     }
 

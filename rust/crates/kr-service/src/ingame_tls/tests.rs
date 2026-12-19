@@ -3471,13 +3471,18 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             (10_007, Width::U32),
         ]);
         let result = persist_f4_changes(pid, res, &chardeco, None).await.unwrap();
-        assert_eq!((result.0, result.1, result.2, result.4), (10_007, 12350, 8, true));
-        assert!(service
-            .equipped_list(pid)
-            .await
-            .unwrap()
-            .iter()
-            .any(|item| item.slot == "kr-slot-t12-8" && item.sku_id == "kr-item-12350"));
+        assert_eq!(
+            (result.0, result.1, result.2, result.4),
+            (10_007, 12350, 8, true)
+        );
+        assert!(
+            service
+                .equipped_list(pid)
+                .await
+                .unwrap()
+                .iter()
+                .any(|item| item.slot == "kr-slot-t12-8" && item.sku_id == "kr-item-12350")
+        );
         assert_eq!(service.inventory_list(pid).await.unwrap().len(), 4);
         for (key, sys_item_id, native_slot) in [(12351_u32, 10_008_u32, 0_u8), (12352, 10_009, 4)] {
             service
@@ -3492,13 +3497,19 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
                 (u64::from(sys_item_id), Width::U32),
             ]);
             let result = persist_f4_changes(pid, res, &body, None).await.unwrap();
-            assert_eq!((result.0, result.1, result.2, result.4), (sys_item_id, key, native_slot, true));
-            assert!(service
-                .equipped_list(pid)
-                .await
-                .unwrap()
-                .iter()
-                .any(|item| item.slot == format!("kr-slot-t12-{native_slot}") && item.sku_id == format!("kr-item-{key}")));
+            assert_eq!(
+                (result.0, result.1, result.2, result.4),
+                (sys_item_id, key, native_slot, true)
+            );
+            assert!(
+                service
+                    .equipped_list(pid)
+                    .await
+                    .unwrap()
+                    .iter()
+                    .any(|item| item.slot == format!("kr-slot-t12-{native_slot}")
+                        && item.sku_id == format!("kr-item-{key}"))
+            );
             let bag = build_f4_inventory_224_payload(pid, res)
                 .await
                 .unwrap()

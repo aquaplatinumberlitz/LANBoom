@@ -533,6 +533,20 @@ impl LoadedShopSsi1Catalog {
             }
         }
 
+        // Normalize icon paths lacking the `"Icon/"` prefix (e.g. `150443` `ItemHammer11` and
+        // `150444` `ItemHammer12` in `fxstock1.ini`) so `CCAPassShop::sub_94ABE0` (`sub_1169550`)
+        // resolves `CharTE:Icon/ItemHammer11` without returning NULL.
+        for rec in sys_items_by_id.values_mut() {
+            if !rec.icon.is_empty()
+                && !rec.icon.contains(&b'/')
+                && rec.icon.starts_with(b"ItemHammer")
+            {
+                let mut normalized = b"Icon/".to_vec();
+                normalized.extend_from_slice(&rec.icon);
+                rec.icon = normalized;
+            }
+        }
+
         // Ensure every playable Bomber character ID (`2..=11`, `120..=131`, `150..=151`, `3000..=3004`)
         // has a `cat = 16` `CSysItem` record (`+0x38 = char_id`) so `Unlock All 100%` unlocks every character.
         if !sys_items_by_id.is_empty() {
@@ -573,6 +587,84 @@ impl LoadedShopSsi1Catalog {
                         field_140: 0,
                     },
                 );
+            }
+            // Register LANBoom F6-06 SelectionBox (`item_type = 86`, `sub_1174FC0 case 86`)
+            // entries into `S->C 51` so players can open them directly from MyPage (`C->S 774`).
+            for (sys_id, icon, name_vi) in [
+                (
+                    crate::f6_gachapon::SELECTION_BOX_GENERAL_SYS_ID,
+                    b"Icon/ItemBigLuckBox15".as_slice(),
+                    "Hộp chọn quà LANBoom",
+                ),
+                (
+                    crate::f6_gachapon::SELECTION_BOX_BOMB_SYS_ID,
+                    b"Icon/ItemBigLuckBox03".as_slice(),
+                    "Hộp chọn bom nước",
+                ),
+            ] {
+                let encoded_name = kr_wire::kr00967::text949x::encode(name_vi)
+                    .unwrap_or_else(|_| name_vi.as_bytes().to_vec());
+                sys_items_by_id.entry(sys_id).or_insert_with(|| {
+                    kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                        item_id: sys_id,
+                        item_type: 86,
+                        icon: icon.to_vec(),
+                        field_56: 0,
+                        field_68: 0,
+                        field_80: 0,
+                        name: encoded_name,
+                        rarity_grade: 0,
+                        field_128: 0,
+                        field_140: 0,
+                    }
+                });
+            }
+            // Register LANBoom F6-09 CAPass currency & Pass Plus display entries into `S->C 51`:
+            // - `700_200` (`item_type = 100`): recognized as Lucci balance by `sub_94A820`
+            // - `700_201` (`item_type = 1`): stackable `Xu Boom Pass` earned in Pass tiers
+            // - `700_202` (`item_type = 1`): `Boom Pass Plus` unlock card in Pass Coin Shop
+            for (sys_id, item_type, icon, name_vi) in [
+                (
+                    crate::f6_capass::CAPASS_LUCCI_CURRENCY_SYS_ID,
+                    100u8,
+                    b"Item/CApassCoin".as_slice(),
+                    "Vàng (Lucci)",
+                ),
+                (
+                    crate::f6_capass::CAPASS_COIN_SYS_ID,
+                    1u8,
+                    b"Item/CApassCoin".as_slice(),
+                    "Xu Boom Pass",
+                ),
+                (
+                    crate::f6_capass::CAPASS_PLUS_UNLOCK_SYS_ID,
+                    1u8,
+                    b"Item/CAPassPlus".as_slice(),
+                    "Boom Pass Plus",
+                ),
+                (
+                    crate::f6_ccfesta::FESTA_VOTE_TICKET_SYS_ID,
+                    87u8,
+                    b"Icon/IconEventItem_G".as_slice(),
+                    "Phiếu bình chọn Lễ hội",
+                ),
+            ] {
+                let encoded_name = kr_wire::kr00967::text949x::encode(name_vi)
+                    .unwrap_or_else(|_| name_vi.as_bytes().to_vec());
+                sys_items_by_id.entry(sys_id).or_insert_with(|| {
+                    kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                        item_id: sys_id,
+                        item_type,
+                        icon: icon.to_vec(),
+                        field_56: 0,
+                        field_68: 0,
+                        field_80: 0,
+                        name: encoded_name,
+                        rarity_grade: 0,
+                        field_128: 0,
+                        field_140: 0,
+                    }
+                });
             }
         }
 

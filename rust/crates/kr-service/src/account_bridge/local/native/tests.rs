@@ -418,6 +418,9 @@ fn square_ui_lobby_type_emits_channel_list_14_before_channel_17() {
             .unwrap();
         let mut sequence = 43;
         assert_eq!(receive(&mut peer, &mut sequence).await.opcode, 14);
+        // F6 publishes the feature/button catalog before the room-enter reply;
+        // keep the legacy channel-list assertion while consuming that frame.
+        assert_eq!(receive(&mut peer, &mut sequence).await.opcode, 719);
         assert_eq!(receive(&mut peer, &mut sequence).await.opcode, 17);
         driver.finish().await.unwrap();
         worker.shutdown().await.unwrap();

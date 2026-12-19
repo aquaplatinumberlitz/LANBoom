@@ -261,6 +261,9 @@ pub const CHANNEL_KIND_BEGINNER: u8 = 1;
 pub const CHANNEL_KIND_RANKED_GROUP: u8 = 0x33;
 pub const CHANNEL_KIND_CA_JJANG: u8 = 0x50;
 pub const CHANNEL_KIND_NO_ITEM: u8 = 0x6C;
+/// KR-00967 `CChannelSelectStage` (`0x0056BCB0` case 2) & `CLobbyStage` (`0x00DAE310` `== 128`)
+/// Exchange (`Phòng Giao Dịch` / `CExchangeLobbyStrategy` -> `CExchangeStage` Stage 16).
+pub const CHANNEL_KIND_EXCHANGE: u8 = 0x80;
 pub const CHANNEL_KIND_HIDDEN_CATCH: u8 = 0xC8;
 pub const CHANNEL_KIND_HERO_FORBIDDEN: u8 = 0x82;
 pub const DEFAULT_CHANNEL_GROUP_TYPE: u8 = 10;
@@ -350,14 +353,17 @@ pub fn encode_channel_status16(count: u16, user_count_each: i16) -> io::Result<V
     Ok(body)
 }
 
-/// Encodes minimal `5B` `S->C 273` (`0xD693FB` -> `0xD72FD0`): `u8(2), u32(0)`.
-/// Because `slot = 2 >= local_count`, `0xD72FD0` skips quest stream parsing (`0x12BB330`)
-/// and sets `[0x54EAE0() + 0x4E] = 1` (`0x55B5D0(1)`), unblocking `0x12D8820` / `0x12D7900`
-/// at the head of `[CChannelMgr + 0x14C]` so `RequestChannelMove` (`0xD47A90`) can send `C->S 5`.
+/// Encodes `S->C 273` (`0xD693FB` / `0x940290` -> `0xD72FD0`) for in-bounds `user_idx = 1`
+/// with valid empty quest/script streams.
+///
+/// Using `slot = 2` previously caused `CChannelSelectDlg::OnPacket` (`0x940290`) -> `sub_D7FF40`
+/// -> `sub_12C0630(2)` -> `sub_12BB900` to read out-of-bounds past `CUserQuestMan`'s 2-slot
+/// `CUserQuestLog[2]` array (`0x12C0360`) whenever `CAMarble2.luc` was active, faulting at
+/// `0x012BB978`. Using in-bounds `slot = 1` with a full empty `S->C 273` body preserves slot 0
+/// in 1P mode (`1 >= local_count`), parses cleanly in 2P mode (`1 < local_count`), and sets
+/// `[0x54EAE0() + 0x4E] = 1` (`0x55B5D0(1)`) to unblock `RequestChannelMove` (`C->S 5`).
 pub fn encode_lobby_quest_sync273() -> io::Result<Vec<u8>> {
-    let mut out = put(2, Width::U8)?;
-    out.extend(put(0, Width::U32)?);
-    Ok(out)
+    super::f6_events::encode_quest_list_273(1, 0, &[], &[])
 }
 
 /// `C->S 5` (`9B` mode=2 @ `0xD4E0BD`): `u8 group_type, u32 sub_idx, u32 extra`.
@@ -952,5 +958,15 @@ mod tests {
         assert_eq!(parsed.map, "LobbySquare01");
         assert_eq!(parsed.theme, "Square");
         assert_eq!(parsed.aux, 0);
+    }
+
+    #[test]
+    fn lobby_quest_sync273_uses_in_bounds_slot_1_full_empty_payload() {
+        let body = encode_lobby_quest_sync273().unwrap();
+        assert_eq!(uint(&body[..1], Width::U8).unwrap(), 1);
+        assert_eq!(
+            body,
+            super::super::f6_events::encode_quest_list_273(1, 0, &[], &[]).unwrap()
+        );
     }
 }

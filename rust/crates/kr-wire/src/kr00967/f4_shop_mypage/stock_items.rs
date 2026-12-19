@@ -272,6 +272,15 @@ fn infer_sysitem_fields(
         4 => (parse_trailing_digits(icon).unwrap_or(0), 0, 0),
         // ID Deco (`cat = 18`): `sub_1169180(field_56)` -> `"Icon/ItemIDDeco_C%04d"`.
         18 => (parse_trailing_digits(icon).unwrap_or(1), 0, 0),
+        // MagicMarket tickets (`cat = 82`): `CSysItem +0x38` (`field_56`) is the
+        // ticket subtype looked up by `0x007BC010 -> 0x011E1020(0x52, subtype)`:
+        // 1 = ResolutionTicket (151887), 2 = SynthesisTicket (152056), 3 = ProtectionPotion (152057).
+        82 => match item_id {
+            151_887 => (1, 0, 0),
+            152_056 => (2, 0, 0),
+            152_057 => (3, 0, 0),
+            _ => (0, 0, 0),
+        },
         // Pet items (`cat = 59`): `CSysItem +0x38` indexes `CUserPetMan` (`1..=94`).
         59 => {
             let pet_type = if let Some(suffix) = icon

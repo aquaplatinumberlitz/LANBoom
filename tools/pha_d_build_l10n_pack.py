@@ -1544,6 +1544,15 @@ def player_images(lang, counts):
     return f'pha-d-{sum(counts.values())}' if lang in LANGS else 'kr'
 
 
+def stage_f6_sprites(kr, result):
+    """Append VI then EN to the common IDDs before splitting base/tails and pinning."""
+    import f6_l10n_polish as f6
+    sprites = f6.build_all_sprites(kr)
+    for lang in LANGS:
+        f6.apply_to_game_dir(result / f'949x-{lang}', kr, lang,
+                             shared=result / 'shared', sprites=sprites)
+
+
 def release_recipe(kr, scratch, result, fonts, counts):
     shared = result / 'shared'
     base = scratch / 'base'
@@ -1732,6 +1741,7 @@ def build(out, local, kr, polish, art, vn, scratch_root=None, v9_sprites_dir=Non
         for lang in LANGS:
             if sum(counts[lang].values()) != images[lang]['replaced']:
                 raise ValueError(f'{lang}: số sprite sau khi nối không khớp bản dựng')
+        stage_f6_sprites(kr, result)
         ui = verify_ui(idf, kr, result, shared)
         verify_oneclick(i16, idf, shared, approved)
         result_atlas = verify_result_atlases(i16, idf, shared, scratch, result)

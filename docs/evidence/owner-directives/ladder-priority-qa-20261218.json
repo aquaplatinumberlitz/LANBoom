@@ -1,0 +1,38 @@
+{
+  "schema": "kre-owner-directive-v1",
+  "recorded_utc": "2026-12-18T13:31:20+09:00",
+  "updated_utc": "2026-12-18T13:33:51+09:00",
+  "by": "project_owner",
+  "source": "Direct owner instructions on 2026-12-18 JST",
+  "instruction": "Chỉ đạo từ chủ dự án: bổ sung 4 chế độ Đấu Rank (Siêu cấp / Ladder), Giải đấu (Tournaments), Quảng trường & Câu cá (Plaza & Fishing), và Map sáng tạo (Custom Map Creator) vào danh sách test QA ưu tiên trước Open Beta (cùng hàng với PvP thường, Săn quái/Boss hợp sức và Săn thủ lĩnh).",
+  "application": "Elevate Ranked/Ladder (Siêu cấp), Tournaments (Giải đấu), Plaza & Fishing (Quảng trường & Câu cá), and Custom Map Creator (Map sáng tạo) into the core Pre-Open-Beta Priority QA tier alongside Classic PvP, Monster/Boss Co-op, and Catch the Leader (Captain). Add bounded, real-client 100ms QA coverage for each promoted mode while preserving all QA rigor rules: never fabricate PASS from static checks, keep historical FAIL/BLOCKED intact, and do not publish Open Beta without explicit owner approval.",
+  "priority_tier": "core_pre_open_beta",
+  "mode_scope": {
+    "promoted_modes": [
+      "Ladder (Đấu Rank / Siêu cấp)",
+      "Tournaments (Giải đấu)",
+      "Plaza & Fishing (Quảng trường & Câu cá)",
+      "Custom Map Creator (Map sáng tạo)"
+    ],
+    "peer_priority_modes": [
+      "Classic PvP",
+      "Monster & Boss Co-op",
+      "Catch the Leader (Săn thủ lĩnh)"
+    ],
+    "ladder_maps": [
+      "Camp08",
+      "Factory07",
+      "Forest07",
+      "Village10",
+      "Tomb12",
+      "Patrit14"
+    ],
+    "required_checks": [
+      "Ladder (Siêu cấp): channel admission, LadderMapGroup allowlist, 100ms multi-client match settlement & grade/win-point DB persistence across relogin",
+      "Tournaments (Giải đấu): entry/fee, bracket/round progression, match results & rewards persistence without duplicate payout",
+      "Plaza & Fishing (Quảng trường & Câu cá): Plaza/Pond entry, peer movement/interaction sync, fishing cast/catch loop & reward/bag DB persistence",
+      "Custom Map Creator (Map sáng tạo): editor entry, create/save/load custom map, host room & multi-client 100ms match on user-created map",
+      "UI/L10n verification across all promoted modes"
+    ]
+  }
+}

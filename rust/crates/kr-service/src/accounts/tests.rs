@@ -738,7 +738,7 @@ fn explicit_idle_authorization_renews_only_owner_never_extends_absolute_or_reviv
     ));
 }
 
-fn legacy_idle_fixture(db: &mut Connection) -> Token {
+pub(super) fn legacy_idle_fixture(db: &mut Connection) -> Token {
     db.execute_batch(MIGRATION).unwrap();
     let digest = hex(&Sha256::digest(MIGRATION.as_bytes()));
     db.execute("INSERT INTO schema_migrations VALUES(1,?1)", [digest])
