@@ -310,6 +310,15 @@ Lượt thử `qa1219-gebug013-fixed-r7` đổi tọa độ tháo sang ô túi n
 phát thao tác tháo đúng; raw FAIL được giữ như bằng chứng harness, không dùng để
 đánh giá ngược bản vá server.
 
+Ba retry tiếp theo vẫn giữ FAIL harness và không hạ verdict bản vá: `r8-perm3`
+gắn đúng Cánh nhưng bấm nhầm khi tháo; `r9b-perm4` dùng sai thứ tự ô túi nên
+MotionBlur không được gắn; `r10-perm5` gắn được Cánh và MotionBlur nhưng click
+tháo MotionBlur phát `slot_idx=0` thay vì native slot 8. Events và ảnh tại các
+thư mục `local/runs/qa1219-gebug013-fixed-r{8-perm3,9b-perm4,10-perm5}/` cho
+thấy nguyên nhân hiện tại là mapping tọa độ/ô hiển thị của harness, không phải
+server không persist (cả hai lần gắn đều có `native_tls_f4_equip_770_persisted`
+đúng slot). Ca đầy đủ ba lớp và golden ảnh KR độc lập tiếp tục mở.
+
 ### Đã nối recipe runtime cho hai blocker Shop/gear · 19/12/2026
 
 Runner dùng chung hiện đã có `GEAR-CYCLE` (`gear-cycle`) và `GE-BUG-013`
