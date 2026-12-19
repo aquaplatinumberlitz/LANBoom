@@ -153,6 +153,11 @@ luật Captain, trận và settlement/UI/action window/DB khớp. Evidence/repor
 tại `local/runs/qa1219-captain-reteam-after-chardeco/`; disconnect trong đổi đội
 và EN/KO vẫn mở.
 
+Lượt `qa1219-pvp-four-after-chardeco` đạt `CATALOG PASS`, `PVP-FOUR PASS`:
+PvP 2v2 loại đủ hai người đội đỏ, bốn kết quả/thanh toán, UI/action window và
+DB khớp. Evidence/report nằm tại `local/runs/qa1219-pvp-four-after-chardeco/`;
+các biến thể màu, quit/drop và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
