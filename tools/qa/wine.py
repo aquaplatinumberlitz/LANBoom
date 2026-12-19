@@ -1,6 +1,7 @@
 """One isolated Linux S1 batch. No launcher or O1 claims from prelogin."""
 
 import fcntl
+import io
 import json
 import os
 import select
@@ -58,6 +59,29 @@ BAG_PAGE_KEYS = {
     **{key: 5 for key in (1601690, 1601821, 1601824, 1601844, 1601846, 1700026)},
     **{key: 10 for key in (1601684, 1601822, 1601825, 1601845, 1601847)},
 }
+
+
+def _targeted_ocr(frame, roi):
+    """Read one Shop title region for the bounded Pet purchase probe.
+
+    This is deliberately limited to the eight visible card titles and the
+    single purchase dialog. It is not a full-screen OCR oracle; the runtime
+    verdict still requires the native 506 receipt and DB Pet projection.
+    """
+    try:
+        with io.BytesIO() as stream:
+            frame.crop(roi).save(stream, format="PNG")
+            result = subprocess.run(
+                ["tesseract", "stdin", "stdout", "--psm", "7"],
+                input=stream.getvalue(),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=3,
+            )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return ""
+    return " ".join(result.stdout.decode("utf-8", "ignore").split()).lower()
 
 
 def bridge(dest, up, stop):
@@ -2281,6 +2305,154 @@ class Batch:
         ]
         return expected
 
+    def pet_purchase(self, who, before):
+        """Buy the legacy Dragoni SKU through the real Shop UI.
+
+        Dragoni is stored in the KR stock table under category ``[0, 7]``
+        while ordinary Pet rows use ``[1, 7]``.  The probe therefore scans
+        the rendered Pet cards instead of assuming a tab/row coordinate. A
+        card is opened only when its title OCR contains Dragoni; the native
+        506 receipt and the database projection remain the oracle.
+        """
+        spec = self.cfg.get("pet_purchase") or {
+            "sku": "kr-item-4100192",
+            "price": 5000,
+            "item_key": 4100192,
+            "pet_type": 4,
+            "pet_sys_id": 150151,
+        }
+        pid = self.cfg["players"][0]
+        owned = self.sql(
+            "SELECT quantity FROM player_inventory WHERE player_id=? AND sku_id=?",
+            pid,
+            spec["sku"],
+        )
+        cash = self.sql("SELECT cash FROM player_cash WHERE player_id=?", pid)
+        if owned or not cash or cash[0][0] < spec["price"]:
+            raise FileNotFoundError("requires unowned Dragoni and sufficient Xu")
+
+        rows_y = (160, 255, 355, 452)
+        columns = ((100, 250, 224), (330, 480, 453))
+        seen = []
+        purchased = None
+        # 4100192 is the legacy [0,7] Featured/Draw row in KR fxstock, not
+        # the ordinary [1,7] Game/Pet bucket. Keep the normal tabs as a
+        # fallback, but visit the owning Featured sub-tab first so a missing
+        # Pet card cannot be caused by probing the wrong category.
+        tabs = (("featured", 40, 303), ("characters", 175, None),
+                ("games", 107, 300), ("decor", 240, None), ("outfit", 305, None))
+        for tab, x, subtab_x in tabs:
+            if purchased is not None:
+                break
+            who.shop() if who.state == "lobby" else None
+            if tab == "characters" and who.state == "shop":
+                who.browse()
+            elif tab == "featured":
+                who.click(x, 81)
+                time.sleep(.25)
+                who.click(subtab_x, 114)
+                time.sleep(.25)
+            else:
+                who.click(x, 81)
+                if tab == "games":
+                    who.screen("games_tab")
+                    who.click(subtab_x, 114)
+                time.sleep(.35)
+            who.state = "shop"
+            who.hover(480, 350)
+            who.xdo("click", "--repeat", "60", "--delay", "8", "4")
+            time.sleep(.25)
+            stagnant = 0
+            previous_titles = None
+            for page in range(48):
+                frame = who.frame()
+                who.snap(f"{tab}-scan-{page:02d}", frame)
+                titles = []
+                for y in rows_y:
+                    for left, right, button_x in columns:
+                        title = _targeted_ocr(frame, (left, y, right, y + 24))
+                        titles.append(title)
+                        if "dragoni" not in title:
+                            continue
+                        who.click(button_x, y + 65)
+                        try:
+                            who.screen("offer")
+                        except TimeoutError as exc:
+                            # The KR row is [0,7] (Featured/Draw).  In the
+                            # current 00967 client it renders as a disabled
+                            # Draw card with no price, so a click is not a
+                            # purchase attempt and no 506 packet is emitted.
+                            # Preserve that render as evidence and keep the
+                            # semantic purchase case BLOCKED instead of
+                            # misclassifying it as a server purchase failure.
+                            who.snap("dragoni-disabled", who.frame())
+                            raise FileNotFoundError(
+                                "Dragoni renders in Featured/Draw without a price or offer; "
+                                "client emitted no purchase dialog"
+                            ) from exc
+                        offer = who.frame()
+                        who.snap("dragoni-offer", offer)
+                        offer_text = _targeted_ocr(offer, (300, 170, 590, 300))
+                        if "dragoni" not in offer_text:
+                            who.click(522, 461)
+                            time.sleep(.25)
+                            who.state = "shop"
+                            continue
+                        purchased = who.buy()
+                        break
+                    if purchased is not None:
+                        break
+                seen.append({"tab": tab, "page": page, "titles": titles})
+                if purchased is not None:
+                    break
+                if titles == previous_titles:
+                    stagnant += 1
+                else:
+                    stagnant = 0
+                previous_titles = titles
+                if stagnant >= 2:
+                    break
+                who.hover(480, 350)
+                who.xdo("click", "--repeat", "4", "--delay", "25", "5")
+                time.sleep(0.25)
+
+        save(self.dest / "pet-scan.json", {"pages": seen, "purchased": bool(purchased)})
+        if purchased is None:
+            raise FileNotFoundError("Dragoni title was not found in rendered Pet Shop cards; inspect pet-scan PNGs")
+        if (
+            purchased.get("item_key") != spec["item_key"]
+            or purchased.get("cash_spent") != spec["price"]
+            or purchased.get("lucci_spent") != 0
+        ):
+            raise AssertionError("wrong Dragoni purchase receipt")
+        who.leave_shop()
+        who.profile()
+        who.screen("green_icon")
+        who.select_pet(65, 370, "dragoni")
+        who.close_profile()
+
+        inventory = self.sql(
+            "SELECT quantity FROM player_inventory WHERE player_id=? AND sku_id=?",
+            pid,
+            spec["sku"],
+        )
+        pets = self.sql(
+            "SELECT pet_type,pet_sys_id,equipped FROM player_pets WHERE player_id=? AND pet_type=?",
+            pid,
+            spec["pet_type"],
+        )
+        after_cash = self.sql("SELECT cash FROM player_cash WHERE player_id=?", pid)
+        if inventory != [(1,)] or not pets or pets[0][:2] != (spec["pet_type"], spec["pet_sys_id"]) or pets[0][2] != 1:
+            raise AssertionError("Dragoni purchase did not project PetType 4 and active Pet")
+        if after_cash != [(cash[0][0] - spec["price"],)]:
+            raise AssertionError("Dragoni purchase changed Xu by the wrong amount")
+        return {
+            "cash_before": cash[0][0],
+            "cash_after": after_cash[0][0],
+            "inventory": inventory,
+            "pet": pets[0],
+        }
+
     def denied_purchase(self, who, before):
         # 00967 VI: the client rejects both at confirmation, before sending 506.
         pid = self.cfg["players"][0]
@@ -2941,6 +3113,8 @@ class Batch:
                 self.gift(a)
             elif case.recipe == "pet-swap":
                 expected = self.pet_swap(a, before)
+            elif case.recipe == "pet-purchase":
+                self.pet_purchase(a, before)
             elif case.recipe == "denied":
                 self.denied_purchase(a, before)
             elif case.recipe == "purchase":
@@ -2996,7 +3170,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
