@@ -2740,3 +2740,14 @@ CharDeco. `GE-BUG-013` vẫn mở ở trạng thái **BLOCKED/fixture-oracle** c
 trùng vào aggregate PASS. Bước tiếp theo là tạo fixture package-matched có item
 kính `35075`, khóa thứ tự tile bằng ảnh/packet, rồi chạy lại một ca hai phía;
 chỉ sửa `ingame_tls.rs` nếu packet tháo hợp lệ vẫn không xóa đúng slot.
+
+
+### Shop Dragoni purchase follow-up — candidate 100 ms · 19/12/2026
+
+`qa1225-gebug011-current-r1` đã chạy trên candidate server `b58e86f8…`, client
+VI `a94eb884…` và fixture `visual65.sqlite3`. CATALOG bị BLOCKED vì thiếu
+oracle KR trong gói, nhưng runtime đã mở Shop và tìm đúng dòng Dragoni. Client
+hiển thị Dragoni ở Featured/Draw không có giá/offer và không mở purchase dialog,
+nên `GE-BUG-011` giữ **BLOCKED** với lý do cụ thể này; không suy thành lỗi mua,
+không tự gán giá, không cộng PASS từ ca PET-SWAP đã có. Raw evidence:
+`local/runs/qa1225-gebug011-current-r1/GE-BUG-011/1/`.
