@@ -4504,7 +4504,8 @@
     "MagicBookMarket_MagicBookPrice": "Giá sách",
     "MagicBookMarket_SoldItem": "%s đã mua sách %s. Bạn nhận được %d XU tiền bán sách.",
     "ExchangeDlgItem": "Đồ nhận",
-    "ExchangeDlgLucci": "VÀNG nhận"
+    "ExchangeDlgLucci": "VÀNG nhận",
+    "ItemPeriodChangeDlg_CouponDate": "Còn lại"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8750,7 +8751,8 @@
     "MagicBookMarket_SoldItem": "%s bought %s book. You received %d Cash.",
     "ExchangeDlgItem": "Received",
     "ExchangeDlgLucci": "Lucci",
-    "LuckyCard_SelectCard": "Pick 1 of 3 lucky stockings to claim your prize!"
+    "LuckyCard_SelectCard": "Pick 1 of 3 lucky stockings to claim your prize!",
+    "ItemPeriodChangeDlg_CouponDate": "Time left"
   },
   "exe_literal_rows": [
     {

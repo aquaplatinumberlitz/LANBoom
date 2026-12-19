@@ -533,6 +533,20 @@ impl LoadedShopSsi1Catalog {
             }
         }
 
+        // Normalize icon paths lacking the `"Icon/"` prefix (e.g. `150443` `ItemHammer11` and
+        // `150444` `ItemHammer12` in `fxstock1.ini`) so `CCAPassShop::sub_94ABE0` (`sub_1169550`)
+        // resolves `CharTE:Icon/ItemHammer11` without returning NULL.
+        for rec in sys_items_by_id.values_mut() {
+            if !rec.icon.is_empty()
+                && !rec.icon.contains(&b'/')
+                && rec.icon.starts_with(b"ItemHammer")
+            {
+                let mut normalized = b"Icon/".to_vec();
+                normalized.extend_from_slice(&rec.icon);
+                rec.icon = normalized;
+            }
+        }
+
         // Ensure every playable Bomber character ID (`2..=11`, `120..=131`, `150..=151`, `3000..=3004`)
         // has a `cat = 16` `CSysItem` record (`+0x38 = char_id`) so `Unlock All 100%` unlocks every character.
         if !sys_items_by_id.is_empty() {

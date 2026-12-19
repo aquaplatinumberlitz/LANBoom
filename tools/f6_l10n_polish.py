@@ -82,6 +82,7 @@ CSYSSTR_FIXES = {
         "MagicBookMarket_SoldItem": "%s đã mua sách %s. Bạn nhận được %d XU tiền bán sách.",
         "MagicBookMarket_CheckboxPrice": "%d Xu",
         "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
+        "ItemPeriodChangeDlg_CouponDate": "Còn lại",
         "ExchangeDlgItem": "Đồ nhận",
         "ExchangeDlgLucci": "VÀNG nhận",
         "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi vớ may mắn để nhận quà ngay!",
@@ -110,6 +111,7 @@ CSYSSTR_FIXES = {
         "MagicBookMarket_MagicBookPrice": "Price",
         "MagicBookMarket_SoldItem": "%s bought %s book. You received %d Cash.",
         "MagicBookMarket_CheckboxPrice": "%d Cash",
+        "ItemPeriodChangeDlg_CouponDate": "Time left",
         "ExchangeDlgItem": "Received",
         "ExchangeDlgLucci": "Lucci",
         "LuckyCard_SelectCard": "Pick 1 of 3 lucky stockings to claim your prize!",
@@ -480,53 +482,42 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         out_im.putalpha(orig_a)
         return out_im
 
-    def patch_marblecoin_bg(base_im: Image.Image, title: str, sub: str, foot: str) -> Image.Image:
+    def patch_marblecoin_bg(base_im: Image.Image, lang_key: str, foot: str) -> Image.Image:
         # `Shop/MarbleCoin_Dlg_Back` (`571x578`, inverted alpha `0` = opaque).
+        # Composite the Nano Banana localized 3D artwork (`marblecoin_{vi,en}.jpg`) onto the
+        # interior opaque machine pixels (`a_vis >= 240`) so outer transparency & alpha edges
+        # remain 100% pixel-identical to original KR `0xC1`!
         orig_a = base_im.getchannel("A")
+        vis_a = orig_a.point(lambda v: 255 - v)
         rgb = base_im.convert("RGB")
-        px = rgb.load()
-        cx = 285
-        # 1) Title (`뽀끼뽀끼`): erase x=192..388, y=139..181 with exact bright-hood red sampled at y=183 (`x` matched)
-        for y in range(139, 182):
-            for x in range(192, 389):
-                px[x, y] = px[x, 183]
-        # 2) Subheader (`따끈따끈신상!!`): erase x=241..337, y=187..204 (keeps original golden stars!)
-        for y in range(187, 205):
-            c = px[238, y]
-            for x in range(241, 338):
-                px[x, y] = c
-        # 3) Footer bar: erase x=104..468, y=557..572 with exact row red from x=102
-        for y in range(557, 573):
-            c = px[102, y]
-            for x in range(104, 469):
-                px[x, y] = c
+        nb_path = REPO_ROOT / f"tools/assets/f6_cleanplates/marblecoin_{lang_key}.jpg"
+        if nb_path.is_file():
+            nb = Image.open(nb_path).convert("RGB").resize(rgb.size, Image.LANCZOS)
+            # Blend Nano Banana artwork inside the opaque title+ribbon (y=120..215) and bottom red bar (y=548..576)
+            # plus keep 100% original bears, bowl, rainbow rays, and 0..500 gauge crisp!
+            rpx, npx, apx = rgb.load(), nb.load(), vis_a.load()
+            for y in range(rgb.height):
+                in_title = 128 <= y <= 212
+                in_foot = 550 <= y <= 576
+                if not (in_title or in_foot):
+                    continue
+                for x in range(rgb.width):
+                    if apx[x, y] >= 240:
+                        if in_title and 155 <= x <= 415:
+                            rpx[x, y] = npx[x, y]
+                        elif in_foot and 90 <= x <= 480:
+                            rpx[x, y] = npx[x, y]
 
         draw = ImageDraw.Draw(rgb)
-        # Render chunky golden Title (`MỞ GẤU` / `GOM-GOM`) matching KO `뽀끼뽀끼` style
-        tfont = load_font(34, bold=False)
-        tbb = draw.textbbox((0, 0), title, font=tfont)
-        tw, th = tbb[2] - tbb[0], tbb[3] - tbb[1]
-        tx = cx - tw // 2 - tbb[0]
-        ty = 160 - th // 2 - tbb[1]
-        draw.text((tx + 2, ty + 3), title, font=tfont, fill=(105, 18, 0), stroke_width=4, stroke_fill=(105, 18, 0))
-        draw.text((tx, ty), title, font=tfont, fill=(255, 232, 68), stroke_width=3, stroke_fill=(136, 30, 0))
-
-        # Render Subheader (`QUÀ HOT!!` / `HOT PRIZES!`) cleanly centered between original golden stars
-        sfont = load_font(12, bold=False)
-        sbb = draw.textbbox((0, 0), sub, font=sfont)
-        sw, sh = sbb[2] - sbb[0], sbb[3] - sbb[1]
-        sx = cx - sw // 2 - sbb[0]
-        sy = 195 - sh // 2 - sbb[1]
-        draw.text((sx + 1, sy + 1), sub, font=sfont, fill=(110, 14, 0), stroke_width=2, stroke_fill=(110, 14, 0))
-        draw.text((sx, sy), sub, font=sfont, fill=(255, 240, 120), stroke_width=1, stroke_fill=(132, 22, 0))
-
-        # Render single-line Footer centered inside y=557..572
+        cx = 285
+        # Render crisp single-line Footer centered inside y=555..572
         ffont = load_font(10, bold=True)
         fbb = draw.textbbox((0, 0), foot, font=ffont)
         fw, fh = fbb[2] - fbb[0], fbb[3] - fbb[1]
         fx = cx - fw // 2 - fbb[0]
-        fy = 564 - fh // 2 - fbb[1]
-        draw.text((fx, fy), foot, font=ffont, fill=(255, 206, 150))
+        fy = 563 - fh // 2 - fbb[1]
+        draw.text((fx + 1, fy + 1), foot, font=ffont, fill=(88, 12, 0))
+        draw.text((fx, fy), foot, font=ffont, fill=(255, 224, 175))
 
         out_im = rgb.convert("RGBA")
         out_im.putalpha(orig_a)
@@ -586,7 +577,7 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         dtt_ref_high_im = patch_dtt_refresh_btn(dtt_ref_high_base, sp["dtt_reset"], is_high=True)
         dtt_ref_low_im = patch_dtt_refresh_btn(dtt_ref_low_base, sp["dtt_reset"], is_high=False)
         blb_bg_im = patch_bigluckbox_bg(blb_bg_base, *sp["blb_bg"])
-        mc_bg_im = patch_marblecoin_bg(mc_bg_base, *sp["mc_bg"])
+        mc_bg_im = patch_marblecoin_bg(mc_bg_base, lang, sp["mc_bg"][2])
         out[lang] = {
             "FxContents:MagicMarket/S_BtUndo": (raw_btn4, undo_im),
             "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
@@ -845,6 +836,9 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
         # Hook Dropdown #2 click dispatcher (`sub_BF3D10` default branch)
         (0x00BF3D48, bytes.fromhex("0f87a0020000"), b"\x0f\x87" + struct.pack("<i", dispatch_va - (0x00BF3D48 + 6))),
         (0x00BF4010, struct.pack("<I", 0x00BF3FEE), struct.pack("<I", dispatch_va)),
+        # Shift `CUserTitleUpdateNotifier` ("! CẬP NHẬT DANH HIỆU") from x=556 -> x=626 so it sits
+        # cleanly over `CÁ NHÂN` (`626..696`) and NEVER overlaps Dropdown #2 (`545..615`)!
+        (0x009080A2, bytes.fromhex("c745f42c020000"), bytes.fromhex("c745f472020000")),
         # Write code cave & string table in verified zero slack
         (cave_va, b"\x00" * len(code), bytes(code)),
         (str_va, b"\x00" * len(s_blob), bytes(s_blob)),
@@ -867,48 +861,400 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
     return "patched"
 
 
-def build_f6_dropdown2_buttons(kr_dir: Path, lang: str = "vi") -> dict[str, bytes]:
-    """Build 4 crisp 69x120 5-state Dropdown #2 menu buttons matching `CAMission/Bt_CaMission_Quest2`."""
-    tpl = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CAMission/Bt_CaMission_Quest2")
-    assert tpl is not None
-    base = decode_first_frame(tpl)
-    w, h = base.size  # 69x120 (5 states x 24px)
+def _draw_sparkle_star(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int = 3) -> None:
+    """Draw a tiny crisp 4-point golden arcade gacha sparkle star matching `ĐẬP TRỨNG`."""
+    gold_outer = (228, 174, 48, 255)
+    gold_mid = (255, 240, 128, 255)
+    white_core = (255, 255, 235, 255)
+    draw.line((cx - r, cy, cx + r, cy), fill=gold_outer, width=1)
+    draw.line((cx, cy - r, cx, cy + r), fill=gold_outer, width=1)
+    if r >= 2:
+        draw.line((cx - (r - 1), cy, cx + (r - 1), cy), fill=gold_mid, width=1)
+        draw.line((cx, cy - (r - 1), cx, cy + (r - 1)), fill=gold_mid, width=1)
+    draw.point((cx, cy), fill=white_core)
+
+
+def _render_gacha_row(
+    im: Image.Image,
+    y0: int,
+    w: int,
+    row_h: int,
+    label: str,
+    state: int,
+    palette_shift: int = 0,
+    sparkle: int = 0,
+) -> None:
+    """Render one crisp multi-color glossy arcade gacha label row styled directly after `ĐẬP TRỨNG`.
+
+    - Uses exact Boom toolbar navy `(11, 59, 132)` base so buttons blend seamlessly in both the
+      Lobby bottom toolbar AND Dropdown #1/#2 popup menus.
+    - Each character gets a vivid vertical glossy gradient cycling Boom gacha colors
+      (Gold-Yellow -> Vivid Orange -> Neon Lime -> Electric Cyan -> Hot Pink) with crisp
+      2px dark-navy outline, matching `GlobalUI/BtBasket_Ani01` (`ĐẬP TRỨNG`).
+    """
     bg_rgb = (11, 59, 132)
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((0, y0, w - 1, y0 + row_h - 1), fill=bg_rgb + (255,))
+
+    # Pick largest clean font size (11 -> 8) that fits horizontally with >= 3px side margin
+    font = load_font(11, bold=False)
+    for sz in (11, 10, 9, 8):
+        f = load_font(sz, bold=False)
+        bb = draw.textbbox((0, 0), label, font=f, stroke_width=2)
+        if (bb[2] - bb[0]) <= w - 5:
+            font = f
+            break
+
+    # Vibrant vertical glossy gradients (top_hi, mid_vivid, bot_deep) inspired by `ĐẬP TRỨNG`
+    gacha_grads = (
+        ((255, 255, 165), (255, 224, 24), (255, 146, 0)),   # Gold Yellow
+        ((255, 214, 128), (255, 132, 16), (236, 56, 0)),    # Vivid Orange
+        ((212, 255, 132), (96, 242, 26), (26, 170, 0)),     # Neon Lime
+        ((188, 252, 255), (44, 218, 255), (0, 120, 235)),   # Electric Cyan
+        ((255, 198, 240), (255, 82, 196), (206, 20, 132)),  # Hot Magenta
+    )
+    outline_col = (14, 48, 104, 255) if state == 2 else (6, 22, 58, 255)
+
+    # Measure full label & per-character x offsets using prefix advance so kerning/diacritics stay exact
+    full_bb = draw.textbbox((0, 0), label, font=font, stroke_width=2)
+    tw = full_bb[2] - full_bb[0]
+    ref_bb = draw.textbbox((0, 0), "ĐẤP", font=font, stroke_width=2)
+    ref_h = ref_bb[3] - ref_bb[1]
+    start_x = round((w - tw) / 2 - full_bb[0])
+    base_y = round(y0 + (row_h - ref_h) / 2 - ref_bb[1]) + (1 if state == 3 else 0)
+
+    # Draw outline first across full string for seamless connected stroke
+    draw.text(
+        (start_x, base_y),
+        label,
+        font=font,
+        fill=outline_col,
+        stroke_width=2,
+        stroke_fill=outline_col,
+    )
+
+    # Now render each visible character's vertical gradient fill into a crisp alpha mask
+    color_idx = palette_shift
+    for idx, ch in enumerate(label):
+        if ch == " ":
+            continue
+        pref_w = draw.textlength(label[:idx], font=font)
+        cx = round(start_x + pref_w)
+        # Render glyph fill-only mask on temporary scratch tile
+        tile = Image.new("L", (w, row_h), 0)
+        td = ImageDraw.Draw(tile)
+        td.text((cx, base_y - y0), ch, font=font, fill=255)
+        bbox = tile.getbbox()
+        if bbox is None:
+            color_idx += 1
+            continue
+        gx0, gy0, gx1, gy1 = bbox
+        gh = max(1, gy1 - gy0 - 1)
+        if state == 2:
+            c_top, c_mid, c_bot = (130, 182, 232), (96, 152, 208), (68, 118, 178)
+        else:
+            c_top, c_mid, c_bot = gacha_grads[color_idx % len(gacha_grads)]
+            if state == 1:
+                c_top = tuple(min(255, c + 24) for c in c_top)
+                c_mid = tuple(min(255, c + 18) for c in c_mid)
+            elif state == 3:
+                c_top = tuple(min(255, c + 14) for c in c_top)
+                c_bot = tuple(max(0, c - 14) for c in c_bot)
+        color_idx += 1
+
+        tpx = tile.load()
+        ipx = im.load()
+        for yy in range(gy0, gy1):
+            t = (yy - gy0) / gh
+            if t < 0.5:
+                u = t * 2.0
+                r = int(c_top[0] * (1 - u) + c_mid[0] * u)
+                g = int(c_top[1] * (1 - u) + c_mid[1] * u)
+                b = int(c_top[2] * (1 - u) + c_mid[2] * u)
+            else:
+                u = (t - 0.5) * 2.0
+                r = int(c_mid[0] * (1 - u) + c_bot[0] * u)
+                g = int(c_mid[1] * (1 - u) + c_bot[1] * u)
+                b = int(c_mid[2] * (1 - u) + c_bot[2] * u)
+            dst_y = y0 + yy
+            for xx in range(gx0, gx1):
+                a = tpx[xx, yy]
+                if a >= 96:
+                    if a >= 220:
+                        ipx[xx, dst_y] = (r, g, b, 255)
+                    else:
+                        br, bg, bb_c, _ = ipx[xx, dst_y]
+                        f_a = a / 255.0
+                        ipx[xx, dst_y] = (
+                            int(r * f_a + br * (1 - f_a)),
+                            int(g * f_a + bg * (1 - f_a)),
+                            int(b * f_a + bb_c * (1 - f_a)),
+                            255,
+                        )
+
+    if sparkle > 0 and state != 2:
+        if sparkle == 1:
+            _draw_sparkle_star(draw, 5, y0 + row_h // 2 + 1, r=3)
+            _draw_sparkle_star(draw, w - 6, y0 + 4, r=2)
+        else:
+            _draw_sparkle_star(draw, 6, y0 + 5, r=3)
+            _draw_sparkle_star(draw, w - 6, y0 + row_h - 5, r=3)
+
+
+def build_f6_gacha_dropdown_sprites(
+    kr_dir: Path,
+    lang: str = "vi",
+) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, bytes]]:
+    """Build unified vibrant `ĐẬP TRỨNG`-style arcade gacha sprites for ALL 13 Dropdown #1 & #2 items.
+
+    Returns `(desktop_entries, fx_entries, contents_entries)` covering:
+      - Dropdown #1 (7 Group 0 items + Basket animation in `FxDesktop`):
+        `BtBasket`, `BtBasket_Ani01`, `BtMMarble`, `BtMarbleCoin`, `BtBigLuckBox`,
+        `BtTLShop`, `BtBingBing`, `BtDropTheTem`
+      - Dropdown #2 (6 Group 1 items across `FxContents`, `fx`, `FxDesktop`):
+        `DailyMission/BtDailyCa` (+ `_Global`), `CAMission/Bt_CaMission_Quest` (+ `2`),
+        `F6Menu/MagicMarket`, `F6Menu/CAPass`, `F6Menu/MagicBook`, `F6Menu/CAMarble`.
+    """
+    desktop_out: dict[str, bytes] = {}
+    fx_out: dict[str, bytes] = {}
+    contents_out: dict[str, bytes] = {}
+
+    dd1_specs = {
+        "vi": [
+            ("GlobalUI/BtBasket", "ĐẬP TRỨNG", 0),
+            ("GlobalUI/BtBasket_Ani01", "ĐẬP TRỨNG", 0),
+            ("GlobalUI/BtMMarble", "BI MA THUẬT", 3),
+            ("GlobalUI/BtMMarble_Ani01", "BI MA THUẬT", 3),
+            ("GlobalUI/BtMarbleCoin", "MỞ GẤU", 1),
+            ("GlobalUI/BtMarbleCoin_Ani", "MỞ GẤU", 1),
+            ("GlobalUI/BtBigLuckBox", "HỘP QUÀ", 4),
+            ("GlobalUI/BtBigLuckBox_Ani01", "HỘP QUÀ", 4),
+            ("GlobalUI/BtTLShop", "SHOP GIỜ", 2),
+            ("GlobalUI/BtTLShop_Ani", "SHOP GIỜ", 2),
+            ("GlobalUI/BtBingBing", "BINGBING", 0),
+            ("GlobalUI/BtDropTheTem", "DROP TEM", 3),
+            ("GlobalUI/BtDropTheTem_ani", "DROP TEM", 3),
+        ],
+        "en": [
+            ("GlobalUI/BtBasket", "EGG DRAW", 0),
+            ("GlobalUI/BtBasket_Ani01", "EGG DRAW", 0),
+            ("GlobalUI/BtMMarble", "M.MARBLE", 3),
+            ("GlobalUI/BtMMarble_Ani01", "M.MARBLE", 3),
+            ("GlobalUI/BtMarbleCoin", "BEAR DRAW", 1),
+            ("GlobalUI/BtMarbleCoin_Ani", "BEAR DRAW", 1),
+            ("GlobalUI/BtBigLuckBox", "GIFT BOX", 4),
+            ("GlobalUI/BtBigLuckBox_Ani01", "GIFT BOX", 4),
+            ("GlobalUI/BtTLShop", "TIME SHOP", 2),
+            ("GlobalUI/BtTLShop_Ani", "TIME SHOP", 2),
+            ("GlobalUI/BtBingBing", "BINGBING", 0),
+            ("GlobalUI/BtDropTheTem", "DROP TEM", 3),
+            ("GlobalUI/BtDropTheTem_ani", "DROP TEM", 3),
+        ],
+    }[lang]
+
+    # Use KR `GlobalUI/BtBasket` (`77x132`, 6 frames = 22px/row) as fallback template for `BtBingBing`
+    tpl_dd1_110 = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "GlobalUI/BtMMarble")
+    for entry, lbl, shift in dd1_specs:
+        try:
+            orig = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", entry)
+        except KeyError:
+            orig = tpl_dd1_110
+        base = decode_first_frame(orig)
+        w, h = base.size
+        nfr = struct.unpack_from("<I", orig, 0)[0]
+        row_h = h // max(1, nfr)
+        im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
+        for st in range(nfr):
+            sp = 0
+            if "ani" in entry.lower():
+                sp = 1 if (st % 2 == 0) else 2
+            elif st >= 4:
+                sp = 1 if st == 4 else 2
+            _render_gacha_row(im, st * row_h, w, row_h, lbl, state=min(st, 3), palette_shift=shift, sparkle=sp)
+        desktop_out[entry] = encode_single_frame(orig, im)
+
+    # Dropdown #2 (all 69px wide, 5 states, IDENTICAL vibrant `ĐẬP TRỨNG` arcade gacha style!)
+    dd2_f6_specs = {
+        "vi": [
+            ("F6Menu/MagicMarket", "CHỢ PHÉP", 2),
+            ("F6Menu/CAPass", "BOOM PASS", 4),
+            ("F6Menu/MagicBook", "CHỢ SÁCH", 1),
+            ("F6Menu/CAMarble", "CỜ TỶ PHÚ", 3),
+        ],
+        "en": [
+            ("F6Menu/MagicMarket", "M.MARKET", 2),
+            ("F6Menu/CAPass", "CA PASS", 4),
+            ("F6Menu/MagicBook", "BOOK SHOP", 1),
+            ("F6Menu/CAMarble", "MARBLE", 3),
+        ],
+    }[lang]
+    tpl_q2 = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CAMission/Bt_CaMission_Quest2")
+    for entry, lbl, shift in dd2_f6_specs:
+        base = decode_first_frame(tpl_q2)
+        w, h = base.size  # 69x120 (5 x 24px)
+        im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
+        for st in range(5):
+            _render_gacha_row(im, st * 24, w, 24, lbl, state=min(st, 3), palette_shift=shift, sparkle=1 if st in (1, 4) else 0)
+        blob = encode_single_frame(tpl_q2, im)
+        desktop_out[entry] = blob
+        fx_out[entry] = blob
+
+    # Also unify `CAMission/Bt_CaMission_Quest` & `Bt_CaMission_Quest2` (`N.VỤ CLAN`) and
+    # `DailyMission/BtDailyCa` & `BtDailyCa_Global` (`BONG BÓNG`) to the EXACT same gacha style!
+    clan_lbl = "N.VỤ CLAN" if lang == "vi" else "CLAN Q."
+    for entry in ("CAMission/Bt_CaMission_Quest", "CAMission/Bt_CaMission_Quest2"):
+        orig = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", entry)
+        w, h = decode_first_frame(orig).size
+        nfr = struct.unpack_from("<I", orig, 0)[0]
+        row_h = h // max(1, nfr)
+        im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
+        for st in range(nfr):
+            _render_gacha_row(im, st * row_h, w, row_h, clan_lbl, state=min(st, 3), palette_shift=0, sparkle=1 if st in (1, 4) else 0)
+        fx_out[entry] = encode_single_frame(orig, im)
+
+    daily_lbl = "BONG BÓNG" if lang == "vi" else "DAILY"
+    for entry in ("DailyMission/BtDailyCa", "DailyMission/BtDailyCa_Global"):
+        orig = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", entry)
+        w, h = decode_first_frame(orig).size
+        nfr = struct.unpack_from("<I", orig, 0)[0]
+        row_h = h // max(1, nfr)
+        im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
+        for st in range(nfr):
+            _render_gacha_row(im, st * row_h, w, row_h, daily_lbl, state=min(st, 3), palette_shift=3, sparkle=1 if st in (1, 4) else 0)
+        contents_out[entry] = encode_single_frame(orig, im)
+
+    return desktop_out, fx_out, contents_out
+
+
+def build_shop_bingbing_buttons(kr_dir: Path, lang: str = "vi") -> dict[str, bytes]:
+    """Rebuild `Shop/S_BtLucky` (`110x140`, 5x `110x28`) & `Shop/S_BtLuckyAni` (`110x56`, 2x `110x28`).
+
+    In NewShop (`CShopStage::0x107a0e0`), `Shop/S_BtLucky` sits at `x=549, y=525` right next to
+    `Shop/BT_OffCoupon` (`113x28` at `x=664, y=525`). Original `S_BtLucky` was `190px` wide and
+    overlapped `BT_OffCoupon` by 75px; narrowing to `110x28` leaves a clean 5px gap (`549..659` vs `664..777`).
+    """
+    lbl = "BINGBING"
+    frames_5 = _draw_glossy_btn_frames(
+        110,
+        28,
+        lbl,
+        ((28, 174, 255), (0, 114, 224), (6, 42, 108)),
+        font_size=13,
+        states=5,
+    )
+    frames_2 = [frames_5[0], frames_5[1]]
+    return {
+        "Shop/S_BtLucky": encode_new_i16(frames_5),
+        "Shop/S_BtLuckyAni": encode_new_i16(frames_2),
+    }
+
+
+def build_exchange_ui_assets(kr_dir: Path, lang: str = "vi") -> dict[str, bytes]:
+    """Unify F6-10 Exchange (`Phòng Giao Dịch`) stage headers & buttons for BOTH `vi` and `en`.
+
+    - `FxDesktop:Exchange/CAStage` (`800x600` JPEG): rebuilt cleanly from KR original with unified
+      crisp Boom typography (`ĐỐI TÁC GIAO DỊCH`, `VẬT PHẨM CỦA ĐỐI TÁC`, `VẬT PHẨM CỦA TÔI`,
+      `VÀNG` x2, `TÚI ĐỒ` for VI; `TRADE PARTNER`, `PARTNER'S ITEMS`, `MY ITEMS`, `LUCCI` x2,
+      `MY BAG` for EN).
+    - `FxDesktop:Exchange/Ex_BtCancel`, `Ex_BtEnter`, `Ex_BtExchange`, `Ex_BtConfirm`: rebuilt
+      from clean KR blue button blank plates with identical `BTN_5ROW_STYLES` font/outline/size!
+    """
+    import io
+
+    out: dict[str, bytes] = {}
+
+    # 1. `Exchange/CAStage` (`800x600` JPEG)
+    kr_stage_raw = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "Exchange/CAStage")
+    im = Image.open(io.BytesIO(kr_stage_raw)).convert("RGB")
+    px = im.load()
+
+    def wipe_horizontal_band(x0: int, y0: int, x1: int, y1: int, sample_x: int) -> None:
+        for yy in range(y0, y1):
+            c = px[sample_x, yy]
+            for xx in range(x0, x1):
+                px[xx, yy] = c
+
+    # Erase all 6 original Korean headers cleanly using their exact vertical gradient strip
+    wipe_horizontal_band(26, 82, 142, 106, 24)    # left partner header
+    wipe_horizontal_band(155, 82, 438, 106, 152)  # left partner items header
+    wipe_horizontal_band(495, 40, 775, 65, 490)   # right my items header
+    wipe_horizontal_band(150, 211, 218, 232, 148) # left lucci badge
+    wipe_horizontal_band(492, 294, 558, 315, 490) # right lucci badge
+    wipe_horizontal_band(505, 370, 765, 396, 500) # right my bag header
+
+    draw = ImageDraw.Draw(im)
     labels = {
         "vi": {
-            "F6Menu/MagicMarket": "CHỢ PHÉP",
-            "F6Menu/CAPass": "BOOM PASS",
-            "F6Menu/MagicBook": "CHỢ SÁCH",
-            "F6Menu/CAMarble": "CỜ TỶ PHÚ",
+            "partner": ("ĐỐI TÁC GIAO DỊCH", (84, 94), 10, (255, 255, 255), (8, 42, 108)),
+            "partner_items": ("VẬT PHẨM CỦA ĐỐI TÁC", (296, 94), 13, (255, 255, 255), (8, 42, 108)),
+            "my_items": ("VẬT PHẨM CỦA TÔI", (630, 52), 14, (255, 255, 255), (8, 42, 108)),
+            "lucci_l": ("VÀNG", (184, 221), 14, (255, 234, 88), (12, 54, 128)),
+            "lucci_r": ("VÀNG", (525, 304), 14, (255, 234, 88), (12, 54, 128)),
+            "bag": ("TÚI ĐỒ", (630, 383), 15, (255, 234, 88), (8, 42, 108)),
         },
         "en": {
-            "F6Menu/MagicMarket": "M.MARKET",
-            "F6Menu/CAPass": "BOOM PASS",
-            "F6Menu/MagicBook": "BOOK SHOP",
-            "F6Menu/CAMarble": "MARBLE",
+            "partner": ("TRADE PARTNER", (84, 94), 10, (255, 255, 255), (8, 42, 108)),
+            "partner_items": ("PARTNER'S ITEMS", (296, 94), 13, (255, 255, 255), (8, 42, 108)),
+            "my_items": ("MY ITEMS", (630, 52), 14, (255, 255, 255), (8, 42, 108)),
+            "lucci_l": ("LUCCI", (184, 221), 14, (255, 234, 88), (12, 54, 128)),
+            "lucci_r": ("LUCCI", (525, 304), 14, (255, 234, 88), (12, 54, 128)),
+            "bag": ("MY BAG", (630, 383), 15, (255, 234, 88), (8, 42, 108)),
         },
     }[lang]
-    # 5-state typography matching `CAMission/Bt_CaMission_Quest2` (`N.VỤ CLAN`)
-    state_styles = (
-        ((255, 198, 28, 255), (8, 36, 92, 255)),   # normal (golden yellow)
-        ((255, 152, 24, 255), (8, 30, 82, 255)),   # hover (bright orange)
-        ((96, 156, 212, 255), (14, 48, 104, 255)), # disabled (muted blue)
-        ((255, 224, 68, 255), (8, 36, 92, 255)),   # pressed (bright gold)
-        ((255, 168, 28, 255), (8, 36, 92, 255)),   # focus
-    )
-    out: dict[str, bytes] = {}
-    for entry, lbl in labels.items():
-        im = Image.new("RGBA", (w, h), bg_rgb + (255,))
-        d = ImageDraw.Draw(im)
-        font = load_font(10 if len(lbl) >= 9 else 11, bold=False)
-        for st, (fg, st_col) in enumerate(state_styles):
-            y0 = st * 24
-            bb = d.textbbox((0, 0), lbl, font=font, stroke_width=2)
-            tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = round((w - tw) / 2 - bb[0])
-            ty = round(y0 + (24 - th) / 2 - bb[1]) + (1 if st == 3 else 0)
-            d.text((tx, ty), lbl, font=font, fill=fg, stroke_width=2, stroke_fill=st_col)
-        out[entry] = encode_single_frame(tpl, im)
+
+    for _, (text, (cx, cy), fsz, fg, stroke) in labels.items():
+        font = load_font(fsz, bold=False)
+        bb = draw.textbbox((0, 0), text, font=font, stroke_width=2)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = round(cx - tw / 2 - bb[0])
+        ty = round(cy - th / 2 - bb[1])
+        draw.text((tx, ty), text, font=font, fill=fg, stroke_width=2, stroke_fill=stroke)
+
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=95, subsampling=0)
+    out["Exchange/CAStage"] = buf.getvalue()
+
+    # 2. All 4 Exchange 5-state blue buttons rebuilt from spotless KR blank plates with IDENTICAL typography
+    btn_specs = {
+        "vi": [
+            ("Exchange/Ex_BtCancel", "HỦY", 12),
+            ("Exchange/Ex_BtEnter", "NHẬP", 11),
+            ("Exchange/Ex_BtExchange", "TRAO ĐỔI", 12),
+            ("Exchange/Ex_BtConfirm", "XÁC NHẬN", 12),
+        ],
+        "en": [
+            ("Exchange/Ex_BtCancel", "CANCEL", 12),
+            ("Exchange/Ex_BtEnter", "ENTER", 11),
+            ("Exchange/Ex_BtExchange", "TRADE", 12),
+            ("Exchange/Ex_BtConfirm", "CONFIRM", 12),
+        ],
+    }[lang]
+    for entry, lbl, fsz in btn_specs:
+        orig_raw = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", entry)
+        im_b = decode_first_frame(orig_raw).copy()
+        bw, bh = im_b.size
+        row_h = bh // 5
+        bpx = im_b.load()
+        # Erase original Korean text cleanly using each row's exact vertical gradient sampled at x=8
+        for r in range(5):
+            ry0 = r * row_h
+            for yy in range(ry0 + 5, ry0 + row_h - 5):
+                c = bpx[8, yy]
+                for xx in range(10, bw - 10):
+                    bpx[xx, yy] = c
+        bd = ImageDraw.Draw(im_b)
+        font = load_font(fsz, bold=False)
+        ref_bb = bd.textbbox((0, 0), "ĐỔI", font=font, stroke_width=2)
+        ref_h = ref_bb[3] - ref_bb[1]
+        bb = bd.textbbox((0, 0), lbl, font=font, stroke_width=2)
+        tw = bb[2] - bb[0]
+        tx = round((bw - tw) / 2 - bb[0])
+        for r, (fg, st_col, st_w) in enumerate(BTN_5ROW_STYLES):
+            ry0 = r * row_h
+            ty = round(ry0 + (row_h - ref_h) / 2 - ref_bb[1]) + (1 if r == 3 else 0)
+            bd.text((tx, ty), lbl, font=font, fill=fg, stroke_width=st_w, stroke_fill=st_col)
+        out[entry] = encode_single_frame(orig_raw, im_b)
+
     return out
 
 
@@ -1053,6 +1399,23 @@ def build_capass_assets(kr_dir: Path, lang: str) -> dict[str, bytes]:
     out["CAPass/SlotBg"] = build_capass_slotbg_sprite(kr_dir)
     out["CAPass/DlgBuy"] = build_capass_dialog_bg(kr_dir, dlg_titles[0])
     out["CAPass/DlgReward"] = build_capass_dialog_bg(kr_dir, dlg_titles[1])
+
+    # Crisp 11-frame rounded digit sheets (`0123456789,` & `0123456789/`) replacing boxy `CustomMap/PageNum`
+    f_num = load_font(12, bold=False)
+    for key_name, chars, fg_col in (
+        ("CAPass/Num", "0123456789,", (255, 244, 152, 255)),
+        ("CAPass/PageNum", "0123456789/", (255, 255, 255, 255)),
+    ):
+        frames_n: list[Image.Image] = []
+        for ch in chars:
+            ni = Image.new("RGBA", (11, 16), (0, 0, 0, 0))
+            nd = ImageDraw.Draw(ni)
+            nb = nd.textbbox((0, 0), ch, font=f_num, stroke_width=2)
+            tx = round((11 - (nb[2] - nb[0])) / 2 - nb[0])
+            ty = round((16 - (nb[3] - nb[1])) / 2 - nb[1])
+            nd.text((tx, ty), ch, font=f_num, fill=fg_col, stroke_width=2, stroke_fill=(38, 12, 68, 255))
+            frames_n.append(ni)
+        out[key_name] = encode_new_i16(frames_n)
 
     rs_path = REPO_ROOT / "rust/crates/kr-service/src/f6_live_events.rs"
     ui_lua = _extract_rust_raw_bytes(rs_path, "CAPASS_UIDATA_LUA")
@@ -1394,14 +1757,22 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
         pack, entry = full.split(":", 1)
         by_pack.setdefault(pack, {})[entry] = encode_single_frame(orig_raw, im)
 
-    # F6-09 CAPass labeled tabs + pre-mounted Lua scripts (zero WDA first-click race!)
-    by_pack.setdefault("FxContents", {}).update(build_capass_assets(kr_dir, lang))
+    # F6-09 CAPass labeled tabs + crisp Num/PageNum + pre-mounted Lua scripts (zero WDA first-click race!)
+    capass_assets = build_capass_assets(kr_dir, lang)
+    by_pack.setdefault("FxContents", {}).update(capass_assets)
+    for k in ("CAPass/Num", "CAPass/PageNum"):
+        by_pack.setdefault("fx", {})[k] = capass_assets[k]
 
-    # F6-11 Minigames (LuckyCard + CAMarble + Bingo) sprites + F6 Dropdown #2 buttons
+    # F6-11 Minigames (LuckyCard + CAMarble + Bingo) sprites + unified vibrant gacha Dropdown #1 & #2 sprites
     f6_11_desktop, f6_11_contents, f6_11_fx = build_f6_11_minigame_assets(kr_dir, lang)
-    dd2_btns = build_f6_dropdown2_buttons(kr_dir, lang)
-    f6_11_desktop.update(dd2_btns)
-    f6_11_fx.update(dd2_btns)
+    dd_desktop, dd_fx, dd_contents = build_f6_gacha_dropdown_sprites(kr_dir, lang)
+    f6_11_desktop.update(dd_desktop)
+    f6_11_fx.update(dd_fx)
+    f6_11_contents.update(dd_contents)
+    # F6-10 Exchange unified VI/EN stage headers & 5-state blue buttons
+    f6_11_desktop.update(build_exchange_ui_assets(kr_dir, lang))
+    # F6-07 Shop BingBing button narrowed to 110x28 so it clears `Shop/BT_OffCoupon` (`EVENT COUPON`)
+    by_pack.setdefault("FxStage", {}).update(build_shop_bingbing_buttons(kr_dir, lang))
     by_pack.setdefault("FxDesktop", {}).update(f6_11_desktop)
     by_pack.setdefault("FxContents", {}).update(f6_11_contents)
     by_pack.setdefault("fx", {}).update(f6_11_fx)

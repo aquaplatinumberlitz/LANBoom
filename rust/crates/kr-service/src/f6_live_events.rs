@@ -1994,11 +1994,11 @@ function InitPointShop()
   NumberData["PointProgressBar_PosY"] = 148
   NumberData["PointProgressBar_MoveSpped"] = 4
   NumberData["PointProgressBar_EditWidth"] = 100
-  StringData["PointScore_Path"] = "CustomMap/PageNum"
+  StringData["PointScore_Path"] = "CAPass/Num"
   NumberData["PointScore_PosX"] = 38
   NumberData["PointScore_PosY"] = 128
   NumberData["PointScore_GapPosX"] = 10
-  StringData["UserPointImg_Path"] = "CustomMap/PageNum"
+  StringData["UserPointImg_Path"] = "CAPass/Num"
   NumberData["UserPointImg_PosX"] = 126
   NumberData["UserPointImg_PosY"] = 342
   NumberData["UserPointImg_GapPosX"] = 12
@@ -2054,11 +2054,11 @@ function InitQuest()
   StringData["PassBuyBtn_Path"] = "CAMission/CAPassPlus"
   NumberData["PassBuyBtn_PosX"] = 56
   NumberData["PassBuyBtn_PosY"] = 392
-  StringData["CAPassQuest_SmallPoint_Path"] = "CustomMap/PageNum"
+  StringData["CAPassQuest_SmallPoint_Path"] = "CAPass/Num"
   NumberData["CAPassQuest_SmallPoint_PosX"] = 80
   NumberData["CAPassQuest_SmallPoint_PosY"] = 152
   NumberData["CAPassQuest_SmallPoint_GapPosX"] = 10
-  StringData["CAPassQuest_BigPoint_Path"] = "CustomMap/PageNum"
+  StringData["CAPassQuest_BigPoint_Path"] = "CAPass/Num"
   NumberData["CAPassQuest_BigPoint_PosX"] = 80
   NumberData["CAPassQuest_BigPoint_PosY"] = 152
   NumberData["CAPassQuest_BigPoint_GapPosX"] = 12
@@ -2093,12 +2093,12 @@ function InitShop()
   end
   NumberData["ShopItem_ItemIcon_PosX"] = 28
   NumberData["ShopItem_ItemIcon_PosY"] = 28
-  StringData["ShopItem_ItemBuyLimit_Path"] = "CustomMap/PageNum"
+  StringData["ShopItem_ItemBuyLimit_Path"] = ""
   NumberData["ShopItem_ItemBuyLimit_PosX"] = 8
   NumberData["ShopItem_ItemBuyLimit_PosY"] = 6
   NumberData["ShopItem_ItemBuyLimit_GapPosX"] = 10
-  NumberData["ShopItem_ItemBuyLimit_Text_PosX"] = 8
-  NumberData["ShopItem_ItemBuyLimit_Text_PosY"] = 6
+  NumberData["ShopItem_ItemBuyLimit_Text_PosX"] = 0
+  NumberData["ShopItem_ItemBuyLimit_Text_PosY"] = 4
   NumberData["ShopItem_ItemBuyLimit_Text_PosLength"] = 88
   NumberData["ShopItem_ItemBuyLimit_Text_TextColor"] = 16777215
   NumberData["ShopItem_ItemBuyLimit_Text_OutColor"] = 0
@@ -2126,11 +2126,11 @@ function InitShop()
   StringData["CAPassShop_Category_0_Path"] = "CAPass/Tab3"
   NumberData["CAPassShop_Category_0_PosX"] = 58
   NumberData["CAPassShop_Category_0_PosY"] = 172
-  StringData["UserPointImg_Path"] = "CustomMap/PageNum"
+  StringData["UserPointImg_Path"] = "CAPass/Num"
   NumberData["UserPointImg_PosX"] = 640
   NumberData["UserPointImg_PosY"] = 204
   NumberData["UserPointImg_GapPosX"] = 10
-  StringData["ShopItem_LucciNum_Path"] = "CustomMap/PageNum"
+  StringData["ShopItem_LucciNum_Path"] = "CAPass/Num"
   NumberData["ShopItem_LucciNum_PosX"] = 640
   NumberData["ShopItem_LucciNum_PosY"] = 220
   NumberData["ShopItem_LucciNum_GapPosX"] = 10
@@ -2146,7 +2146,7 @@ function InitShop()
   StringData["ShopItem_Character_Hide_Path"] = "MagicMarket/S_BtHide"
   NumberData["ShopItem_Character_Hide_PosX"] = 670
   NumberData["ShopItem_Character_Hide_PosY"] = 500
-  StringData["ShopItem_PageNumber_path"] = "CustomMap/PageNum"
+  StringData["ShopItem_PageNumber_path"] = "CAPass/PageNum"
   NumberData["ShopItem_PageNumber_PosX"] = 290
   NumberData["ShopItem_PageNumber_PosY"] = 538
   NumberData["ShopItem_PageNumber_GapPosX"] = 10
