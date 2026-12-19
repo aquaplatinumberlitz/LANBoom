@@ -138,6 +138,11 @@ Lượt `qa1224-gear-peer-runtime-r2-standard` đạt `CATALOG` PASS và `GEAR-P
 đúng badge/golden độc lập, không đổi ví hoặc inventory ngoài thao tác. Lượt r1
 giữ `BLOCKED` vì dùng fixture Unlock All; không cộng chéo hai fixture.
 
+Lượt `qa1224-profile-218-runtime-r2-unlock` đạt `CATALOG` PASS và
+`PROFILE-218` **PASS**: tháo rồi gắn lại slot 218 qua nhiều lần mở hồ sơ, ảnh
+tham chiếu và DB/lobby khớp, không làm đổi slot 217 hay ví. Lượt r1 bị
+`BLOCKED` do fixture không bật Unlock All; raw vẫn giữ riêng.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
