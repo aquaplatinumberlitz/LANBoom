@@ -1,5 +1,13 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Priority-mode focused regression · 19/12/2026
+
+Trên HEAD `3ffd6bd3`, bộ hồi quy state/packet đạt `RANKED-SUPER` và
+`TOURNAMENT-BRACKET` **8/8 PASS**, Monster/Boss stage-clear **5/5 PASS**, và
+Fishing state/idempotency **1/1 PASS**. Đây là kiểm server/Rust hiện tại;
+không thay thế bằng chứng Wine trận thật, visual hoặc relogin và không nâng
+coverage runtime còn mở.
+
 ### QA runner integrity follow-up · 19/12/2026
 
 `PLAZA-FISHING` vẫn giữ `PASS_CORE / PERSISTENCE_BLOCKED`: các lượt hiện tại
