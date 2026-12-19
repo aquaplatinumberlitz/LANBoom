@@ -79,6 +79,12 @@ thanh toán được phát đúng một lần, action window/DB khớp. Evidence
 `local/runs/qa1219-captain-quit-after-chardeco/`; Captain drop, rejoin và 6 ghế
 vẫn mở.
 
+Lượt `qa1219-pvp-draw-after-chardeco` đạt `CATALOG PASS`, `PVP-DRAW PASS`:
+hai phía bị loại cùng lúc, hai lượt hòa, bốn nhãn HÒA và settlement đúng một
+lần trên UI/action window/DB. Evidence/report nằm tại
+`local/runs/qa1219-pvp-draw-after-chardeco/`; draw đa map, Captain draw và
+disconnect trong lúc hòa vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
