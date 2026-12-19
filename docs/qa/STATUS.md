@@ -17,6 +17,12 @@ Lượt kế tiếp `qa1219-boss-golem-after-chardeco` dùng cùng server/client
 Đây là pass P0 cho chuỗi Boss-Golem cụ thể; các ca thắng/thua, quit/drop và
 map boss khác vẫn phải kiểm riêng.
 
+Lượt `qa1219-pve-mobs-after-chardeco` đạt `CATALOG PASS`, `PVE-MOBS PASS` sau
+288.36 giây: spawn/AI, sát thương đồng bộ, nhánh thắng và thua của
+`MonGolem01`/monster được kiểm trên hai client, kết quả và về sảnh đúng.
+Evidence/report nằm tại `local/runs/qa1219-pve-mobs-after-chardeco/`. Đây là
+ca Monster P0 cụ thể; các roster Snow/Pen/Seal/Turtle và timeout/quit vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
