@@ -1,5 +1,17 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GOLEM-LANE-HOST regression sau CharDeco · candidate 100 ms · 19/12/2026
+
+Lượt `qa1219-golem-lane-host-after-chardeco-r2` chạy lại bằng server archive
+`local/runs/qa1219-chardeco-server-patched.tar.gz` (SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`) và fixture
+`qa1218-golem-100-current.json`. `CATALOG` đạt PASS (373 map, 8.165 stock);
+`GOLEM-LANE-HOST` đạt PASS sau 105,63 giây: một Golem bị loại, chỉ survivor
+được handover sang client B, B đặt bom và settlement kết thúc đúng. Evidence,
+`qa_report.json` và `proof_sheet.png` nằm tại
+`local/runs/qa1219-golem-lane-host-after-chardeco-r2/`; không thay thế hay cộng
+chéo các FAIL/BLOCKED lịch sử hoặc baseline RC2/RC3/RC4.
+
 ### GOLEM-SYNC P0 · candidate 100 ms · 19/12/2026
 
 Lượt `qa1219-golem-sync-after-chardeco` chạy bằng server archive
