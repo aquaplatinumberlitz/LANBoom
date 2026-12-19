@@ -112,6 +112,12 @@ settlement/UI/action window/DB khớp. Evidence/report nằm tại
 `local/runs/qa1219-captain-transfer-drop-after-chardeco/`; Captain host-drop
 6 ghế và EN/KO vẫn mở.
 
+Lượt `qa1219-pvp-rewards-after-chardeco` đạt `CATALOG PASS`,
+`PVP-REWARDS PASS`: hai ván PvP liên tiếp, mỗi kết quả đối chiếu cùng receipt,
+thưởng/UI/DB đúng một lần và không mutation chéo. Evidence/report nằm tại
+`local/runs/qa1219-pvp-rewards-after-chardeco/`; các nhánh thua/hòa/quit và
+thưởng Captain/PvE vẫn phải kiểm riêng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
