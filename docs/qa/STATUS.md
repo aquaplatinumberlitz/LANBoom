@@ -682,10 +682,11 @@ load trước khi sửa server, sau đó chạy lại trận thật; nếu Wine 
 
 Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn thiếu vẫn giữ trạng thái lịch sử.
 
-## Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
+## Tổng hợp trực tiếp candidate hiện tại · 19/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và các
-follow-up runtime cùng candidate (93 ca, không cộng trùng giữa các lượt):
+Tổng hợp tự động từ các `qa1218-*/qa_report.json`, `qa1219-*/qa_report.json`
+mới nhất theo từng ID và các follow-up runtime cùng candidate (93 ca, không cộng
+trùng giữa các lượt):
 **90 PASS, 0 FAIL, 4 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **62/62 PASS, 0 FAIL, 0 BLOCKED**;
 P1 **26/29 PASS, 3 BLOCKED**;
