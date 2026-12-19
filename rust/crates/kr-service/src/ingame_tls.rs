@@ -4336,11 +4336,32 @@ async fn persist_f4_changes(
             let item_type = candidate_keys
                 .iter()
                 .find_map(|&k| lookup_fxstock_meta(cat, k).map(|m| u32::from(m.item_type)))
+                .or_else(|| {
+                    cat.sys_items_by_id
+                        .get(&sys_item_id)
+                        .map(|record| u32::from(record.item_type))
+                })
                 .unwrap_or(sys_item_id);
+            // CharDeco (CSysItem type 12) does not report its native layer in
+            // the closing 512 sub-slot.  KR uses the shared 248/249 marker for
+            // that packet and the actual layer lives in CSysItem.field_68
+            // (0 = glasses, 4 = wings, 8 = MotionBlur, ...).  Using the wire
+            // marker as the DB slot creates kr-slot-t12-248 and makes the
+            // cosmetic appear to equip locally while never persisting in the
+            // native layer.  Resolve type-12 items from the catalog metadata;
+            // retain the reported sub-slot for the other cosmetic families.
+            let native_sub_slot = if item_type == 12 {
+                cat.sys_items_by_id
+                    .get(&sys_item_id)
+                    .and_then(|record| u8::try_from(record.field_68).ok())
+                    .unwrap_or_else(|| u8::try_from(sub_slot).unwrap_or(0))
+            } else {
+                u8::try_from(sub_slot).unwrap_or(0)
+            };
             let slot_name = if is_pet {
                 "kr-slot-3".to_string()
             } else {
-                format!("kr-slot-t{item_type}-{sub_slot}")
+                format!("kr-slot-t{item_type}-{native_sub_slot}")
             };
             let mut persisted = false;
             let mut chosen_key = candidate_keys.first().copied().unwrap_or(sys_item_id);
@@ -4394,7 +4415,7 @@ async fn persist_f4_changes(
             let reported_slot = if is_pet {
                 3
             } else {
-                u8::try_from(sub_slot).unwrap_or(0)
+                native_sub_slot
             };
             last_result = Some((sys_item_id, chosen_key, reported_slot, 1, persisted));
         }

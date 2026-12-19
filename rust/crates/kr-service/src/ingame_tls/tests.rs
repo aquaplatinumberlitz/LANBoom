@@ -3327,14 +3327,23 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
         (12347, 99, 6),
         (12348, 12, 4),
         (12349, 758, 10),
+        (12350, 10_007, 12),
+        (12351, 10_008, 12),
+        (12352, 10_009, 12),
     ] {
         cat.item_ids_by_key.insert(key, id);
+        cat.lucci_prices.insert(key, 0);
         cat.sys_items_by_id.insert(
             id,
             SysItemCatalogRecord {
                 item_id: id,
                 item_type: kind,
-                field_68: if kind == 10 { 1 } else { 8 },
+                field_68: match id {
+                    10_008 => 0,
+                    10_009 => 4,
+                    _ if kind == 10 => 1,
+                    _ => 8,
+                },
                 icon: vec![],
                 ..cat.sys_items_by_id[&42].clone()
             },
@@ -3447,7 +3456,50 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
             assert_eq!(gear.len(), if retained == [99] { 1 } else { 2 });
             assert!(gear.iter().any(|e| e.sku_id == "kr-item-12347"));
         }
-        assert_eq!(service.inventory_list(pid).await.unwrap().len(), 3);
+        // CharDeco closes carry the generic 248/249 marker.  The native
+        // layer must come from CSysItem.field_68, otherwise the preview looks
+        // equipped but persistence lands in kr-slot-t12-248.
+        service
+            .purchase_native_lucci_item(pid, 12350, 0, "chardeco")
+            .await
+            .unwrap();
+        let chardeco = fields(&[
+            (3, Width::U8),
+            (0, Width::U8),
+            (1, Width::U16),
+            (248, Width::U16),
+            (10_007, Width::U32),
+        ]);
+        let result = persist_f4_changes(pid, res, &chardeco, None).await.unwrap();
+        assert_eq!((result.0, result.1, result.2, result.4), (10_007, 12350, 8, true));
+        assert!(service
+            .equipped_list(pid)
+            .await
+            .unwrap()
+            .iter()
+            .any(|item| item.slot == "kr-slot-t12-8" && item.sku_id == "kr-item-12350"));
+        assert_eq!(service.inventory_list(pid).await.unwrap().len(), 4);
+        for (key, sys_item_id, native_slot) in [(12351_u32, 10_008_u32, 0_u8), (12352, 10_009, 4)] {
+            service
+                .purchase_native_lucci_item(pid, key, 0, &format!("chardeco-layer-{key}"))
+                .await
+                .unwrap();
+            let body = fields(&[
+                (3, Width::U8),
+                (0, Width::U8),
+                (1, Width::U16),
+                (248, Width::U16),
+                (u64::from(sys_item_id), Width::U32),
+            ]);
+            let result = persist_f4_changes(pid, res, &body, None).await.unwrap();
+            assert_eq!((result.0, result.1, result.2, result.4), (sys_item_id, key, native_slot, true));
+            assert!(service
+                .equipped_list(pid)
+                .await
+                .unwrap()
+                .iter()
+                .any(|item| item.slot == format!("kr-slot-t12-{native_slot}") && item.sku_id == format!("kr-item-{key}")));
+        }
         // Switching a character can reset the backdrop preview even if it
         // was not removed. Only the corroborated omission should persist.
         service

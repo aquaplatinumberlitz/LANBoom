@@ -1,5 +1,29 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
+
+Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
+marker wire chung `248/249`, nên slot native phải lấy từ `CSysItem.field_68`
+(Kính `0`, Cánh `4`, MotionBlur `8`) thay vì ghi marker vào DB. Runner cũng đã
+được sửa để đóng MyPage trước khi đọc DB; nếu đọc sớm sẽ tạo false FAIL vì client
+chỉ gửi `C→S 512/770` lúc đóng cửa sổ. Regression Rust mở rộng cho cả ba layer và
+đạt **PASS**; binary release dùng để kiểm runtime có hash
+`c9c6d3bd2173b004f182cde85725d86f1c3a5629a0d22d714903c9cb92f6c688`, archive
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`.
+
+Runtime `qa1219-gebug013-fixed-r3` chứng minh MotionBlur được persist vào
+`kr-slot-t12-8`; lượt `qa1219-gebug013-fixed-r6` chứng minh Cánh vào
+`kr-slot-t12-4`. Cả hai lượt vẫn giữ verdict **FAIL** cho ca đầy đủ vì fixture
+điều khiển thứ tự ô túi/ô tháo chưa ổn định (r3 bấm nhầm ô sau khi túi compact,
+r6 chưa tháo được Cánh), không quy lỗi này thành FAIL gameplay mới. Kính chưa có
+packet độc lập trong lượt hiện tại. Các raw report và ảnh vẫn được giữ nguyên tại
+`local/runs/qa1219-gebug013-fixed-r3/` và `...-fixed-r6/`; không cộng chúng vào
+PASS aggregate cho đến khi có lượt gắn–tháo ba lớp với tọa độ/fixture được xác
+nhận. Visual golden KR cho ba lớp vẫn chưa đủ nên ca vẫn mở phần kiểm ảnh.
+Lượt thử `qa1219-gebug013-fixed-r7` đổi tọa độ tháo sang ô túi nhưng vẫn không
+phát thao tác tháo đúng; raw FAIL được giữ như bằng chứng harness, không dùng để
+đánh giá ngược bản vá server.
+
 ### Đã nối recipe runtime cho hai blocker Shop/gear · 19/12/2026
 
 Runner dùng chung hiện đã có `GEAR-CYCLE` (`gear-cycle`) và `GE-BUG-013`

@@ -2859,6 +2859,13 @@ class Batch:
         who.click(x, y)
         who.click(x, y)
         time.sleep(0.35)
+        # CAvatarEquip keeps the double-click in the local preview and sends
+        # C->S 512/770 only when the MyPage window is closed.  Checking the DB
+        # while the profile is still open therefore reports a false failure
+        # (the preview changes, but no persistence packet has been committed).
+        # Use the normal close action so the test observes the same commit
+        # boundary as a player and the following room capture starts in lobby.
+        who.close_bag()
         equipped = set(self.snapshot()["equipped"])
         if remove:
             if expected in equipped:
@@ -2868,9 +2875,6 @@ class Batch:
         save(self.dest / f"{row['layer']}-{'off' if remove else 'on'}.json", self.snapshot())
         if before["cash"] != self.snapshot()["cash"]:
             raise AssertionError("equip changed wallet")
-        who.hover(420, 330)
-        who.close_bag()
-        who.close_profile()
         return expected
 
     def _capture_gear_views(self, host, guest, row, phase):
