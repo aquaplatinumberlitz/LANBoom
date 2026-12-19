@@ -208,6 +208,11 @@ trên Boss; evidence/report nằm tại
 fixture trước khi khởi chạy và được giữ riêng; các nhánh quit/drop và map Boss
 khác vẫn mở.
 
+Lượt `qa1219-golem-win-after-chardeco` đạt `CATALOG PASS`, `GOLEM-WIN PASS`:
+chuỗi thắng Golem, action window, payout/DB và quay sảnh khớp trên hai client.
+Evidence/report nằm tại `local/runs/qa1219-golem-win-after-chardeco/`; defeat,
+quit/drop và biến thể map Golem khác vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
