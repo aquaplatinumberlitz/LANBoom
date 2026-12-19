@@ -138,9 +138,12 @@ fn build_curated_native_map(
             }
             // Symmetric soft obstacles (layer 1) varying by variant while leaving all spawns connected
             let put_block = match spec.seed_variant {
-                0 => (x % 2 == 0 && y % 2 == 0) && (x > 0 && x + 1 < W && y > 0 && y + 1 < H),
-                1 => (x == 5 || x == 9) && (y >= 3 && y <= 9 && y != 6),
-                _ => ((x + y) % 3 == 0) && (x >= 2 && x <= 12 && y >= 2 && y <= 10),
+                0 => {
+                    (x % 2 == 0 && y % 2 == 0)
+                        && ((1..W - 1).contains(&x) && (1..H - 1).contains(&y))
+                }
+                1 => (x == 5 || x == 9) && ((3..=9).contains(&y) && y != 6),
+                _ => ((x + y) % 3 == 0) && ((2..=12).contains(&x) && (2..=10).contains(&y)),
             };
             if put_block {
                 tile_layers[1].push((idx, 1)); // BoxOrange
@@ -201,6 +204,8 @@ fn build_curated_native_map(
     };
     Ok((blob, validated))
 }
+
+type FestaOwnedRow = (u32, Vec<u8>, Vec<u8>, Vec<u8>, u32, u32);
 
 #[derive(Clone, Debug, Default)]
 pub struct F6CCFestaEngine {
@@ -326,7 +331,7 @@ impl F6CCFestaEngine {
             .f6_ccfesta_vote_counts(now_utc)
             .map_err(|_| io::Error::other("f6_ccfesta_vote_counts failed"))?;
 
-        let mut owned: Vec<(u32, Vec<u8>, Vec<u8>, Vec<u8>, u32, u32)> = Vec::new();
+        let mut owned: Vec<FestaOwnedRow> = Vec::new();
         for spec in &CURATED_FESTA_SPECS {
             let name_str = if self.english {
                 spec.name_en
