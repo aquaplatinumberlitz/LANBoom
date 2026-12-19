@@ -118,6 +118,11 @@ thưởng/UI/DB đúng một lần và không mutation chéo. Evidence/report n�
 `local/runs/qa1219-pvp-rewards-after-chardeco/`; các nhánh thua/hòa/quit và
 thưởng Captain/PvE vẫn phải kiểm riêng.
 
+Lượt `qa1219-pvp-six-after-chardeco` đạt `CATALOG PASS`, `PVP-SIX PASS`: ba
+đội 2v2v2 hoàn tất trên Forest07, sáu bảng kết quả/nhãn và thanh toán khớp.
+Evidence/report nằm tại `local/runs/qa1219-pvp-six-after-chardeco/`; Captain
+SIX, contact/idle, màu đội và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
