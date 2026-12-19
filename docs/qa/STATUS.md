@@ -16,6 +16,11 @@ Hồi quy tĩnh F4 `kr-wire` đạt **21/21** (`f4_shop_mypage`), gồm ánh x�
 Đây chỉ là bằng chứng codec/catalog; giao dịch mua Dragoni và chu kỳ trang bị
 đầy đủ vẫn chưa được đóng runtime.
 
+Full unit suite `kr-service` trên cùng checkout đạt **715 passed, 0 failed,
+1 ignored** (`cargo test --manifest-path rust/Cargo.toml --locked -p kr-service
+--lib`, 668,96 giây). Đây là hồi quy server/invariant; không thay thế kiểm UI
+hoặc trận Wine thực tế.
+
 ### Monster source-200 ms isolation follow-up · 19/12/2026
 
 Hai lô `qa1219-pve-pen-source200-r1` và
