@@ -1,5 +1,21 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GE-BUG-012 Bomb295/Bomb310 runtime regression · candidate mới · 20/12/2026
+
+Sau bản sửa `0697645c`, đã build candidate riêng
+`local/runs/qa1226-bomb295-fix/BoomServer-Linux.tar.gz` (SHA-256
+`4f7dc39bc5c0bb57b7cbcb39ed60b5b7d19816a8a2079042199aa3c5a4b6c8d8`, manifest
+`385425bc53f671b6ad0e33e004bb8e2b4e71450d48a7990e7a716351668dc631`). Lượt
+`qa1226-bomb295-runtime-r3` chạy Wine dưới `unshare -Urn`, fixture
+`bomb562.json`, client VI và CharTE KR 00967: **CATALOG PASS**, **GE-BUG-012
+PASS** trong 78,66 giây. Cả Bomb295 và Bomb310 đều được nhận đúng icon,
+đăng ký, gắn/tháo, đặt trong `MonGolem01`, rồi relaunch/kiểm lại; điểm ảnh
+đặt bom lần lượt chọn đúng mẫu (295: `0.346` so `310: 0.015`; 310: `0.392`
+so `295: 0.019`). DB sau lượt trở về đúng cash, inventory và `equipped=[]`.
+Bằng chứng đầy đủ ở `local/runs/qa1226-bomb295-runtime-r3/GE-BUG-012/1/`.
+Ca trước `qa1226-bomb295-runtime` vẫn giữ `BLOCKED` do thiếu namespace và
+không được cộng vào PASS mới.
+
 ### GE-BUG-012 Bomb index mapping · code fix verified · 19/12/2026
 
 Đã sửa `kr-wire::kr00967::f4_shop_mypage::stock_bomb_index`: icon số
