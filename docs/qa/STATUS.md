@@ -2712,3 +2712,31 @@ Lượt `qa1217-l10n-recheck-r2` chạy lại sau khi nguồn host-local xuất 
 `CATALOG PASS` và `L10N PASS` (UI limits, không có runtime claim). Vì vậy FAIL
 L10N hạ tầng của `qa1217-shop-static-current2` chỉ là trạng thái lịch sử, không
 còn là blocker hiện tại.
+
+
+### CharDeco removal triage — candidate 100 ms · 19/12/2026
+
+Lượt `qa1225-chardeco-cycle-r1` giữ nguyên raw **FAIL** tại
+`local/runs/qa1225-chardeco-cycle-r1/GE-BUG-013/1/`. Ảnh và event cho thấy
+runner bấm tọa độ `(691,236)` vào ô `Đặc hiệu` khi đang tháo MotionBlur; không
+có `C→S 512` removal cho `sys_item_id=10007`. Không dùng FAIL này làm bằng
+chứng server lỗi và không xóa raw evidence.
+
+Đối chứng bounded `qa1225-chardeco-cycle-r2c` sửa tọa độ MotionBlur về giữa ô
+`Vụt vút` `(548,320)`: server nhận `512` với `sys_item_id=10007`,
+`equip_flag=0`, DB trở về trạng thái ban đầu. MotionBlur đã qua gắn/tháo ở
+runtime; ca dừng sau đó vì fixture gán `kr-item-1600310` là kính, trong khi
+catalog KR parse được `sys_item_id=150383`, `field_68=4` (layer Cánh).
+
+Đã đọc trực tiếp SSI1 KR bằng parser `parse_fxstock_sysitems_with_tabs`:
+`10007` là MotionBlur (`field_68=8`), còn item kính có `field_68=0` là key
+`35075` (`Item/CharDeco_A0126`). Các lượt `r2c`, `r3`, `r4`, `r5` được giữ
+nguyên trong `local/runs/`; các lần thử thay fixture không được nâng thành
+PASS vì thứ tự tile/fixture chưa ổn định và chưa có golden ảnh peer độc lập.
+
+**Kết luận hiện tại:** chưa có bằng chứng server map sai thao tác tháo
+CharDeco. `GE-BUG-013` vẫn mở ở trạng thái **BLOCKED/fixture-oracle** cho ca
+đầy đủ cánh → MotionBlur → kính; raw FAIL `r1` được giữ lịch sử và không cộng
+trùng vào aggregate PASS. Bước tiếp theo là tạo fixture package-matched có item
+kính `35075`, khóa thứ tự tile bằng ảnh/packet, rồi chạy lại một ca hai phía;
+chỉ sửa `ingame_tls.rs` nếu packet tháo hợp lệ vẫn không xóa đúng slot.
