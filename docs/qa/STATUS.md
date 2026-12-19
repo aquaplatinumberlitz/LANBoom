@@ -14,6 +14,11 @@ Kết quả này khoanh FAIL `qa1222-pve-mobs-runtime-r1` vào đường direct-
 `MonGolem01` hoặc sequence/fixture riêng, không phải lỗi chung của Monster trên
 client 200 ms. Không cộng chéo PASS của client 100 ms và không xóa FAIL lịch sử.
 
+Kiểm tĩnh sau lô runtime đạt **21/21**: F6 Rank/Giải đấu 8/8, câu cá 1/1 và
+CustomMap/F7 12/12 (`cargo test --lib` với khóa build chung). Đây chỉ là bằng
+chứng contract/server và không nâng các phần UI, packet client hoặc trận thật
+đang `BLOCKED`.
+
 ### BOSS-WIN runtime regression · current package / CA source 200 ms · 19/12/2026
 
 Lượt `qa1222-boss-win-runtime-r1` chạy trên server archive
