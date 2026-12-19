@@ -2753,8 +2753,28 @@ async fn stream(
                         && let Some(live) = &live
                         && let Some(owner) = driver.authorities().first().cloned()
                     {
-                        for delivery in live.hub.lobby_enter_f6(owner).await? {
+                        let pid = owner.player().player_id;
+                        let deliveries = live.hub.lobby_enter_f6(owner).await?;
+                        let has_ccfesta = deliveries.iter().any(|d| {
+                            d.opcode == kr_wire::kr00967::custom_map::S2C_CUSTOM_MAP_OPCODE
+                                && d.object_subtype
+                                    == Some(kr_wire::kr00967::custom_map::S2C_SUB_FESTA_SCHEDULE)
+                        });
+                        for delivery in deliveries {
                             live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery)
+                                .await?;
+                        }
+                        // Sync `Inventory224` once so starter CCFesta Vote Ticket (`item_type = 87`)
+                        // is live in `CInvenMgr` on the very first login without requiring relogin.
+                        if has_ccfesta
+                            && let Some(bag) = build_f4_inventory_224_payload(pid, &resources).await?
+                        {
+                            let inv_delivery = crate::f5_choco_router::C4Delivery::packet(
+                                pid,
+                                kr_wire::kr00967::inventory::Inventory224::OPCODE,
+                                bag.payload,
+                            );
+                            live_fullgame::primary_write(driver, &mut lane, &mut send, &inv_delivery)
                                 .await?;
                         }
                     }

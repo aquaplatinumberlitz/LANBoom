@@ -904,6 +904,10 @@ pub(crate) struct NativeMapRecord {
 }
 
 impl NativeMapRecord {
+    pub fn wire_id(&self) -> u32 {
+        self.native.key
+    }
+
     pub fn blob(&self) -> &[u8] {
         &self.native.fields.blob
     }
@@ -1045,6 +1049,67 @@ impl CustomMapStore {
         if self.quota_in(&owner_dir)? == 0 {
             return Err(CustomMapStoreError::QuotaExceeded);
         }
+        let metadata = map_metadata(owner_id, &map_id, digest, &map);
+        let stored = StoredMap {
+            metadata,
+            payload: json,
+            native: Some(NativeMapFields {
+                key,
+                fingerprint,
+                fields,
+            }),
+        };
+        let bytes = serde_json::to_vec(&stored).map_err(io::Error::other)?;
+        atomic_write(&owner_dir, &record_path(&owner_dir, &map_id), &bytes)?;
+        Ok(NativeMapRecord {
+            metadata: stored.metadata,
+            normalized: validated.normalized,
+            native: stored
+                .native
+                .expect("native publication includes its wire record"),
+        })
+    }
+
+    /// Idempotently seed a curated official CCFesta map at deterministic positive `key`.
+    pub(crate) fn seed_festa_native_map(
+        &self,
+        key: u32,
+        blob: Vec<u8>,
+        validated: ValidatedCustomMap,
+        published_at: u64,
+    ) -> Result<NativeMapRecord, CustomMapStoreError> {
+        self.ensure_enabled()?;
+        if key == 0 || (key & 0x8000_0000) != 0 {
+            return Err(CustomMapStoreError::InvalidMapId);
+        }
+        let owner_id = "ccfesta-official";
+        let owner_dir = self.owner_path(owner_id)?;
+        let map_id = native_map_id(key);
+        let _lock = lock_store()?;
+        if directory_exists(&owner_dir, false)?
+            && let Some(existing) = self.load_checked(&owner_dir, owner_id, &map_id)?
+            && let Some(native) = existing.native
+        {
+            return Ok(NativeMapRecord {
+                metadata: existing.metadata,
+                normalized: existing.payload,
+                native,
+            });
+        }
+        let map = CustomMap::parse_native_normalized(&validated.normalized, &self.trusted_palette)
+            .map_err(CustomMapStoreError::InvalidMap)?;
+        let json = std::str::from_utf8(&validated.normalized)
+            .map_err(|_| CustomMapStoreError::InvalidMap(CustomMapError::InvalidNormalizedJson))?
+            .to_owned();
+        let fields = NativeMapBody {
+            blob,
+            details: validated.details,
+            published_at,
+        };
+        fields.validate(self.policy.max_payload_bytes)?;
+        let digest = sha256_hex(&validated.normalized);
+        let fingerprint = native_fingerprint(&digest, &fields)?;
+        directory_exists(&owner_dir, true)?;
         let metadata = map_metadata(owner_id, &map_id, digest, &map);
         let stored = StoredMap {
             metadata,

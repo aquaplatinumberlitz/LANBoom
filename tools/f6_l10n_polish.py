@@ -90,9 +90,39 @@ CSYSSTR_FIXES = {
         "ExchangeDlgItem": "Đồ nhận",
         "ExchangeDlgLucci": "VÀNG nhận",
         "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi vớ may mắn để nhận quà ngay!",
+        "CCFesta_NoticeChatMsg": "[Lễ Hội Sáng Tạo]",
+        "CCFesta_NoticeEndRemainEventTime": "Lễ Hội Sáng Tạo sắp kết thúc!",
+        "CCFesta_NoticeOpenTimeMsg": "[Lễ Hội Sáng Tạo] Đấu trường đang mở! Vào chơi tích điểm lên hạng nha!",
+        "CCFesta_NoticeStartRemainEventTime": "Lễ Hội Sáng Tạo sắp bắt đầu!",
+        "CCFesta_Opentooltip": "Lễ Hội Sáng Tạo đang mở!",
+        "CCFesta_NotInHappy": "Hiện chưa trong khung giờ Lễ Hội Sáng Tạo.",
+        "CCFesta_CheckVote": "Bạn muốn bình chọn cho bản đồ Lễ Hội này chứ?",
+        "CCFesta_VoteSuccess": "Bình chọn bản đồ Lễ Hội thành công!",
+        "CCFesta_VoteChangeSuccess": "Đã đổi bình chọn bản đồ Lễ Hội thành công!",
+        "CCFesta_NotExistTicket": "Bạn chưa có Phiếu bình chọn Lễ Hội (chơi trận để nhận).",
+        "CCFesta_AlreadyVotedMap": "Bạn đã bình chọn cho bản đồ Lễ Hội này rồi.",
+        "CustomMap_Festa_Desc": "Chơi bản đồ Lễ Hội Sáng Tạo để tích điểm lên hạng và nhận Phiếu bình chọn!",
+        **{f"CCFestaNotice_GradeReward{i}": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!" for i in range(1, 12)},
+        **{f"CCFestaNotice_WinCountReward{i}": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!" for i in range(1, 12)},
+        **{f"CCFestaNotice_PlayTimeReward{i}": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!" for i in range(1, 12)},
     },
     "en": {
         "ChoiceGachaponCard0": "Pick a character card to flip! Costs 1 BingBing ticket per spin.",
+        "CCFesta_NoticeChatMsg": "[Creator Festa]",
+        "CCFesta_NoticeEndRemainEventTime": "Creator Festa is ending soon!",
+        "CCFesta_NoticeOpenTimeMsg": "[Creator Festa] Arena is LIVE! Join now to earn Festa Points & Rank!",
+        "CCFesta_NoticeStartRemainEventTime": "Creator Festa starts soon!",
+        "CCFesta_Opentooltip": "Creator Festa is LIVE!",
+        "CCFesta_NotInHappy": "Creator Festa is currently closed.",
+        "CCFesta_CheckVote": "Vote for this Creator Festa map?",
+        "CCFesta_VoteSuccess": "Festa map vote submitted!",
+        "CCFesta_VoteChangeSuccess": "Festa map vote updated!",
+        "CCFesta_NotExistTicket": "You need a Festa Vote Ticket (play a Festa match to earn one).",
+        "CCFesta_AlreadyVotedMap": "You already voted for this Creator Festa map.",
+        "CustomMap_Festa_Desc": "Play Creator Festa maps to earn Festa Points, climb ranks, and vote!",
+        **{f"CCFestaNotice_GradeReward{i}": "Reach the next Festa tier to earn Creator Festa rewards!" for i in range(1, 12)},
+        **{f"CCFestaNotice_WinCountReward{i}": "Win Creator Festa matches to earn bonus Festa Points!" for i in range(1, 12)},
+        **{f"CCFestaNotice_PlayTimeReward{i}": "Play Creator Festa matches to earn Map Vote Tickets!" for i in range(1, 12)},
         "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
         "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent.",
         "DailyMission_ToolTipCoin": "Missions reset daily at 00:00!",
@@ -1916,6 +1946,202 @@ def build_f6_11_minigame_assets(
     return desktop_out, contents_out, fx_out
 
 
+def build_ccfesta_assets(kr_dir: Path, lang: str) -> tuple[dict[str, bytes], dict[str, bytes]]:
+    """Build F6-12 CCFesta (`Lễ Hội Sáng Tạo` / `Creator Festa`) sprites for `fx` & `FxMap`.
+
+    Uses Nano Banana high-res localized `btn_festa_{vi,en}.png` artwork for `CustomMap/Btn_Festa`
+    (5 states, 161x190) and `CustomMap/Btn_Festa_anim` (8 animated gleam frames, 161x304), plus
+    localized `CustomMap/Btn_FestaMap` (123x190), `CustomMap/Tab_Festa` (97x209), and
+    `FxMap:Prepare/CAStage_CCFesta` (800x600 JPEG).
+    """
+    import io
+    from PIL import ImageEnhance
+
+    fx_out: dict[str, bytes] = {}
+    fxmap_out: dict[str, bytes] = {}
+
+    # 1. `fx:CustomMap/Btn_Festa` (161x190, 5 states of 38px) & `Btn_Festa_anim` (161x304, 8 frames of 38px)
+    raw_btn = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CustomMap/Btn_Festa")
+    raw_anim = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CustomMap/Btn_Festa_anim")
+    assert raw_btn and raw_anim
+    kr_btn = decode_first_frame(raw_btn)
+    # Extract crisp outer binary rounded-corner mask from KR Row 0 (161x38)
+    row_mask = kr_btn.crop((0, 0, 161, 38)).split()[3].point(lambda a: 255 if a > 128 else 0)
+
+    art_path = REPO_ROOT / "tools/assets/f6_cleanplates" / f"btn_festa_{'vi' if lang == 'vi' else 'en'}.png"
+    art = Image.open(art_path).convert("RGBA")
+    base_tile = art.resize((161, 38), Image.Resampling.LANCZOS)
+    base_tile.putalpha(row_mask)
+
+    def adjust_tile(src: Image.Image, bright: float, sat: float, contrast: float = 1.0) -> Image.Image:
+        rgb = src.convert("RGB")
+        if sat != 1.0:
+            rgb = ImageEnhance.Color(rgb).enhance(sat)
+        if contrast != 1.0:
+            rgb = ImageEnhance.Contrast(rgb).enhance(contrast)
+        if bright != 1.0:
+            rgb = ImageEnhance.Brightness(rgb).enhance(bright)
+        out = rgb.convert("RGBA")
+        out.putalpha(row_mask)
+        return out
+
+    # Assemble 5-state 161x190 `Btn_Festa`
+    btn_sheet = Image.new("RGBA", (161, 190), (0, 0, 0, 0))
+    row_params = [
+        (1.00, 1.02, 1.03),  # Row 0: Normal
+        (0.72, 0.92, 1.02),  # Row 1: Pressed / Dark
+        (0.76, 0.50, 0.92),  # Row 2: Disabled (countdown box overlaid below)
+        (1.12, 1.08, 1.05),  # Row 3: Hover
+        (1.24, 1.12, 1.06),  # Row 4: Active / Glow
+    ]
+    for r_idx, (br, sa, co) in enumerate(row_params):
+        tile = adjust_tile(base_tile, br, sa, co)
+        if r_idx == 2:
+            # Cleanly render the disabled countdown pill box (x=30..131, y=20..35) with zero seam
+            pill_layer = Image.new("RGBA", (161, 38), (0, 0, 0, 0))
+            pd = ImageDraw.Draw(pill_layer)
+            pd.rounded_rectangle(
+                (30, 20, 131, 35),
+                radius=4,
+                fill=(16, 36, 18, 235),
+                outline=(148, 178, 148, 255),
+                width=1,
+            )
+            tile = Image.alpha_composite(tile, pill_layer)
+            tile.putalpha(row_mask)
+        btn_sheet.paste(tile, (0, r_idx * 38))
+    fx_out["CustomMap/Btn_Festa"] = encode_single_frame(raw_btn, btn_sheet)
+
+    # Assemble 8-frame 161x304 `Btn_Festa_anim` with diagonal bright sheen sweep + bottom pulse
+    anim_sheet = Image.new("RGBA", (161, 304), (0, 0, 0, 0))
+    base_px = base_tile.load()
+    mask_px = row_mask.load()
+    for f_idx in range(8):
+        frame = base_tile.copy()
+        fpx = frame.load()
+        if 1 <= f_idx <= 5:
+            # Diagonal white-lime gleam sweeps across x=22..140 over frames 1..5
+            center_x = 24.0 + (f_idx - 1) * 28.0
+            for y in range(3, 35):
+                for x in range(3, 158):
+                    if mask_px[x, y] == 0:
+                        continue
+                    r, g, b, a = base_px[x, y]
+                    # Slanted sweep band (slope matches KR diagonal highlight)
+                    dist = abs((x - y * 0.48) - center_x)
+                    if dist < 16.0:
+                        k = (1.0 - dist / 16.0) ** 1.5
+                        # Brighter gleam on bright text/stars, softer on dark green bg
+                        lum = (r + g + b) / 3.0
+                        boost = int((95 if lum > 95 else 42) * k)
+                        fpx[x, y] = (min(255, r + boost), min(255, g + boost), min(255, b + int(boost * 0.85)), 255)
+        elif f_idx in (6, 7):
+            # Bottom CTA (`VÀO NGAY` / `ENTER`) bright lime letter pulse matching KR frames 6-7
+            boost_k = 0.65 if f_idx == 6 else 1.0
+            for y in range(22, 35):
+                for x in range(44, 118):
+                    if mask_px[x, y] == 0:
+                        continue
+                    r, g, b, a = base_px[x, y]
+                    # Only highlight bright lime CTA glyph pixels, never the dark green sunburst rays
+                    if g > 175 and r > 50:
+                        fpx[x, y] = (
+                            min(255, r + int(55 * boost_k)),
+                            min(255, g + int(45 * boost_k)),
+                            min(255, b + int(40 * boost_k)),
+                            255,
+                        )
+        anim_sheet.paste(frame, (0, f_idx * 38))
+    fx_out["CustomMap/Btn_Festa_anim"] = encode_single_frame(raw_anim, anim_sheet)
+
+    # 2. `fx:CustomMap/Btn_FestaMap` (123x190, 5 states of 38px)
+    raw_fmap = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CustomMap/Btn_FestaMap")
+    assert raw_fmap
+    kr_fmap = decode_first_frame(raw_fmap)
+    fmap_img = kr_fmap.copy()
+    fmap_px = fmap_img.load()
+    for row in range(5):
+        y0 = row * 38
+        # Clean-fill Korean text interior (x=12..111, y=y0+5..y0+33) using clean column x=8
+        for y in range(y0 + 5, y0 + 33):
+            col = kr_fmap.getpixel((8, y))
+            for x in range(12, 111):
+                fmap_px[x, y] = col
+    lbl_fmap = "MAP LỄ HỘI" if lang == "vi" else "FESTA MAPS"
+    font_fm = load_font(14, bold=False)
+    probe = ImageDraw.Draw(fmap_img)
+    rb = probe.textbbox((0, 0), "ABCD", font=font_fm, stroke_width=2)
+    rh = rb[3] - rb[1]
+    for row in range(5):
+        y0 = row * 38
+        fg, st, sw = BTN_5ROW_STYLES[row]
+        bb = probe.textbbox((0, 0), lbl_fmap, font=font_fm, stroke_width=sw)
+        tx = round((123 - (bb[2] - bb[0])) / 2 - bb[0])
+        ty = round(y0 + (38 - rh) / 2 - rb[1]) + (1 if row == 1 else 0)
+        layer = Image.new("RGBA", fmap_img.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        if row != 2:
+            ld.text((tx, ty + 1), lbl_fmap, font=font_fm, fill=(6, 32, 92, 160), stroke_width=sw, stroke_fill=(6, 32, 92, 160))
+        ld.text((tx, ty), lbl_fmap, font=font_fm, fill=fg, stroke_width=sw, stroke_fill=st)
+        fmap_img = Image.alpha_composite(fmap_img, layer)
+    fmap_img.putalpha(kr_fmap.split()[3].point(lambda a: 255 if a > 128 else 0))
+    fx_out["CustomMap/Btn_FestaMap"] = encode_single_frame(raw_fmap, fmap_img)
+
+    # 3. `fx:CustomMap/Tab_Festa` (97x209, 5 states at exact KR row boundaries)
+    raw_tab = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CustomMap/Tab_Festa")
+    assert raw_tab
+    kr_tab = decode_first_frame(raw_tab)
+    tab_img = kr_tab.copy()
+    tab_px = tab_img.load()
+    tab_rows = [(0, 42), (42, 83), (83, 125), (125, 167), (167, 209)]
+    for y0, y1 in tab_rows:
+        for y in range(y0 + 6, y1 - 5):
+            col = kr_tab.getpixel((7, y))
+            for x in range(10, 87):
+                tab_px[x, y] = col
+    lbl_tab = "LỄ HỘI" if lang == "vi" else "FESTA"
+    font_tab = load_font(15, bold=False)
+    tb_ref = ImageDraw.Draw(tab_img).textbbox((0, 0), "ABCD", font=font_tab, stroke_width=2)
+    th_ref = tb_ref[3] - tb_ref[1]
+    for r_idx, (y0, y1) in enumerate(tab_rows):
+        fg, st, sw = BTN_5ROW_STYLES[r_idx]
+        bb = ImageDraw.Draw(tab_img).textbbox((0, 0), lbl_tab, font=font_tab, stroke_width=sw)
+        tx = round((97 - (bb[2] - bb[0])) / 2 - bb[0])
+        ty = round(y0 + ((y1 - y0) - th_ref) / 2 - tb_ref[1]) + (1 if r_idx == 1 else 0)
+        layer = Image.new("RGBA", tab_img.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        if r_idx != 2:
+            ld.text((tx, ty + 1), lbl_tab, font=font_tab, fill=(6, 32, 92, 160), stroke_width=sw, stroke_fill=(6, 32, 92, 160))
+        ld.text((tx, ty), lbl_tab, font=font_tab, fill=fg, stroke_width=sw, stroke_fill=st)
+        tab_img = Image.alpha_composite(tab_img, layer)
+    tab_img.putalpha(kr_tab.split()[3].point(lambda a: 255 if a > 128 else 0))
+    fx_out["CustomMap/Tab_Festa"] = encode_single_frame(raw_tab, tab_img)
+
+    # 4. `FxMap:Prepare/CAStage_CCFesta` (800x600 JPEG)
+    raw_stage = fba.extract_pack_entry(kr_dir / "FxMap.idx", kr_dir / "FxMap.idd", "Prepare/CAStage_CCFesta")
+    assert raw_stage
+    st_im = Image.open(io.BytesIO(raw_stage)).convert("RGB")
+    sd = ImageDraw.Draw(st_im)
+    bg_panel = st_im.getpixel((570, 265))
+    bg_auto = st_im.getpixel((732, 540))
+    # Erase `팀선택`, `맵`, `자동/준비`
+    sd.rectangle((482, 256, 566, 273), fill=bg_panel)
+    sd.rectangle((482, 324, 545, 341), fill=bg_panel)
+    sd.rectangle((716, 499, 747, 533), fill=bg_auto)
+
+    f_hdr = load_font(12, bold=True)
+    lbl_team = "CHỌN ĐỘI" if lang == "vi" else "TEAM"
+    lbl_map = "BẢN ĐỒ" if lang == "vi" else "MAP"
+    sd.text((485, 258), lbl_team, font=f_hdr, fill=(10, 42, 96))
+    sd.text((485, 326), lbl_map, font=f_hdr, fill=(10, 42, 96))
+    # Leave `bg_auto` clean: CA.exe overlays its own crisp localized `TỰ ĐỘNG SẴN SÀNG` / `AUTO READY` text!
+    buf = io.BytesIO()
+    st_im.save(buf, format="JPEG", quality=93, subsampling=0)
+    fxmap_out["Prepare/CAStage_CCFesta"] = buf.getvalue()
+
+    return fx_out, fxmap_out
+
+
 def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     built = build_all_sprites(kr_dir)[lang]
     by_pack: dict[str, dict[str, bytes]] = {}
@@ -1939,6 +2165,10 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     f6_11_desktop.update(build_exchange_ui_assets(kr_dir, lang))
     # F6-07 Shop BingBing button narrowed to 110x28 so it clears `Shop/BT_OffCoupon` (`EVENT COUPON`)
     by_pack.setdefault("FxStage", {}).update(build_shop_bingbing_buttons(kr_dir, lang))
+    # F6-12 CCFesta (`Lễ Hội Sáng Tạo`) Nano Banana button, anim, FestaMap/Tab_Festa & Waiting Room stage
+    ccfesta_fx, ccfesta_fxmap = build_ccfesta_assets(kr_dir, lang)
+    f6_11_fx.update(ccfesta_fx)
+    by_pack.setdefault("FxMap", {}).update(ccfesta_fxmap)
     by_pack.setdefault("FxDesktop", {}).update(f6_11_desktop)
     by_pack.setdefault("FxContents", {}).update(f6_11_contents)
     by_pack.setdefault("fx", {}).update(f6_11_fx)

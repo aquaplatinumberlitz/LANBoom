@@ -229,11 +229,13 @@ impl State {
         }
         if matches!(opcode, 83 | 84) && self.sessions.is_empty() && resources.player_full_game_mode
         {
-            if opcode == 83 {
+            let is_festa_quick_join = if opcode == 83 {
                 kr_wire::kr00967::QuickJoin83::decode(input.body())?;
+                false
             } else {
-                kr_wire::kr00967::QuickJoin84::decode(input.body())?;
-            }
+                let qj = kr_wire::kr00967::QuickJoin84::decode(input.body())?;
+                qj.words == crate::f6_ccfesta::FESTA_QUICK_JOIN_WORDS
+            };
             driver.inspect().await?;
             for owner in driver.authorities() {
                 owner
@@ -241,13 +243,21 @@ impl State {
                     .await
                     .map_err(Driver::authority_error)?;
             }
-            let target = resources
-                .lobby
-                .lock()
-                .await
-                .as_ref()
-                .ok_or_else(|| io::Error::other("native lobby absent"))?
-                .find_quick_join_room()?;
+            // F6-12 CCFesta (`BtnCCFestaOpen` -> `C->S 84 [49, 178, 1]`):
+            // Reply `S->C 87` with code `15` (`0x00818575 -> sub_1248870 -> sub_D7FD30`)
+            // so `CA.exe` automatically picks an official Festa map from `P_RES_FESTA_MAP_IDX_LIST`
+            // and opens a dedicated `Prepare/CAStage_CCFesta` room when no Festa room exists yet.
+            let target = if is_festa_quick_join {
+                None
+            } else {
+                resources
+                    .lobby
+                    .lock()
+                    .await
+                    .as_ref()
+                    .ok_or_else(|| io::Error::other("native lobby absent"))?
+                    .find_quick_join_room()?
+            };
             match target {
                 Some(((session, room_id), listing91)) => {
                     driver.lobby_reply(lane, send, 91, &listing91).await?;
@@ -262,12 +272,24 @@ impl State {
                     }));
                 }
                 None => {
-                    let full87 =
-                        kr_wire::write_uint(2, kr_wire::Width::U8).map_err(io::Error::other)?;
-                    driver.lobby_reply(lane, send, 87, &full87).await?;
+                    let (reply_op, code) = if is_festa_quick_join {
+                        (88u32, crate::f6_ccfesta::FESTA_NO_ROOM_CREATE_CODE)
+                    } else {
+                        (87u32, 2u8)
+                    };
+                    let full_res =
+                        kr_wire::write_uint(u64::from(code), kr_wire::Width::U8)
+                            .map_err(io::Error::other)?;
+                    driver.lobby_reply(lane, send, reply_op, &full_res).await?;
                     let _ = resources.events.try_send(serde_json::json!({
-                        "event": "native_tls_quick_join_no_room",
+                        "event": if is_festa_quick_join {
+                            "native_tls_festa_auto_create_15"
+                        } else {
+                            "native_tls_quick_join_no_room"
+                        },
                         "opcode": opcode,
+                        "reply_opcode": reply_op,
+                        "code": code,
                         "stream_id": stream_id,
                     }));
                 }

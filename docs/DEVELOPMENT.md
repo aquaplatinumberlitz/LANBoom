@@ -60,11 +60,27 @@ server; nó chưa chứng minh client đã tiêu thụ được response trong W
 đang ưu tiên là đường tải UI/CEF hoặc thứ tự nhận packet trên client, không kết luận lỗi
 Start cho tới khi selector đóng và các card map hiện đầy đủ.
 
-Lượt Wine cô lập tiếp theo đã ghi marker `native_tls_ccfesta_load_replied` với
-`bytes=290`, `map_count=3` ngay sau khi server ghi `666/33`. Server đã gửi đủ ba map,
-nhưng client vẫn giữ modal loading, không có `native_tls_room_start_written`, và DB vẫn
-`play_count=0`, `points=0`, `ticket_qty=1`. Blocker vì vậy nằm sau lúc client nhận/tiêu
-thụ response hoặc ở UI/CEF; ca vẫn `BLOCKED`, chưa nâng thành nghiệm thu trận thật.
+Sau đó đã khoanh vùng nguyên nhân: mỗi card Festa kích hoạt CEF thumbnail tới host
+Nexon hardcode trong client (`0x005B7210 -> 0x00806B50`). Khi chạy offline/headless,
+client giữ modal dù server đã gửi `666/33`. Server hiện có fallback khi đặt
+`KR_HEADLESS_NO_CEF`: trả danh sách card rỗng nhưng vẫn giữ `666/34` map-index, nên
+Quick Join tự chọn map và selector không còn treo. Lượt fallback đã xác nhận nút Festa,
+auto-create, mở selector và hai `native_tls_room_start_written`; ảnh và log giữ tại
+`/mnt/m2sata/lanboom-f6-runtime/evidence-f6-ccfesta/`.
+
+Settlement trận thật vẫn chưa đạt: các lượt trên client mới vào trận rồi dừng ở
+coachmark điều khiển hoặc chưa gửi `175`, nên DB vẫn `play_count=0`, `points=0`,
+`ticket_qty=1`. Vì vậy F6-12 tiếp tục `BLOCKED/CANDIDATE`. Test mới
+`curated_native_map_keeps_default_floor_walkable` khóa hồi quy native layer0 bắt buộc;
+bỏ layer này gây lỗi client 10 khi tải map. Bước tiếp theo là chạy lại ca với coachmark
+được đóng trước thao tác gameplay, rồi yêu cầu `175`, điểm/hạng/vé tăng và relogin trước
+khi nâng trạng thái.
+
+Audit tiếp quản ngày 19/12 đã chạy `cargo test -p kr-service --lib f6_ -- --test-threads=1`:
+55/55 test F6 xanh, gồm 2 test CCFesta. Bổ sung hardening để vote chỉ nhận ba map Festa
+đã seed, yêu cầu phiếu vật lý trong túi, và không cho đổi vote khi tài khoản chưa có vote;
+đã có regression test cho cả ba trường hợp. Đây là bằng chứng server/SQLite, chưa thay đổi
+verdict runtime Wine ở trên.
 
 **Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
 

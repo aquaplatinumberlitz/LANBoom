@@ -642,6 +642,12 @@ impl LoadedShopSsi1Catalog {
                     b"Item/CAPassPlus".as_slice(),
                     "Boom Pass Plus",
                 ),
+                (
+                    crate::f6_ccfesta::FESTA_VOTE_TICKET_SYS_ID,
+                    87u8,
+                    b"Icon/IconEventItem_G".as_slice(),
+                    "Phiếu bình chọn Lễ hội",
+                ),
             ] {
                 let encoded_name = kr_wire::kr00967::text949x::encode(name_vi)
                     .unwrap_or_else(|_| name_vi.as_bytes().to_vec());

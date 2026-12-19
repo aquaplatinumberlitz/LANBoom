@@ -210,14 +210,14 @@ impl LiveFullGameHub {
             }
             config
                 .open_custom_map_store(policy)?
-                .map(|store| Mutex::new(CustomMapLobby::new(store)))
+                .map(|store| Mutex::new(CustomMapLobby::new_with_lang(store, is_english)))
         } else if config.player_full_game_mode {
             config
                 .open_custom_map_store(CustomMapPolicy {
                     enabled: true,
                     ..CustomMapPolicy::default()
                 })?
-                .map(|store| Mutex::new(CustomMapLobby::new(store)))
+                .map(|store| Mutex::new(CustomMapLobby::new_with_lang(store, is_english)))
         } else {
             None
         };
@@ -457,8 +457,20 @@ impl LiveFullGameHub {
         {
             self.deliver_c4_packets(deliveries);
         }
+        let is_festa_match = self
+            .maps
+            .as_ref()
+            .and_then(|maps| maps.lock().ok())
+            .is_some_and(|lobby| {
+                lobby
+                    .last_loaded
+                    .get(&player_id)
+                    .is_some_and(|rec| crate::f6_ccfesta::is_curated_festa_map_id(rec.wire_id()))
+            });
         if let Some(f6) = self.f6.as_ref()
-            && let Ok(deliveries) = f6.match_completed(player_id).await
+            && let Ok(deliveries) = f6
+                .match_completed(player_id, is_festa_match.then_some(won))
+                .await
             && !deliveries.is_empty()
         {
             self.deliver_c4_packets(deliveries);
@@ -720,6 +732,18 @@ impl LiveFullGameHub {
         {
             return Some(Family::Megaphone);
         }
+        if input.opcode == wire::custom_map::C2S_CUSTOM_MAP_OPCODE
+            && self.f6.is_some()
+            && input.mode() == wire::OBJECT_PACKET_MODE
+            && matches!(
+                input.subtype(),
+                wire::custom_map::C2S_SUB_LOAD_FESTA
+                    | wire::custom_map::C2S_SUB_FESTA_CHANGE_VOTE
+                    | wire::custom_map::C2S_SUB_FESTA_VOTE
+            )
+        {
+            return Some(Family::F6);
+        }
         self.family(input.opcode)
     }
 
@@ -943,6 +967,11 @@ impl LiveFullGameHub {
                 || (req_opcode == 668
                     && deliveries.len() <= 3
                     && deliveries.iter().any(|d| d.opcode == 661))
+                || (req_opcode == wire::custom_map::C2S_CUSTOM_MAP_OPCODE
+                    && deliveries.iter().any(|d| {
+                        d.opcode == wire::custom_map::S2C_CUSTOM_MAP_OPCODE
+                            && d.object_subtype == Some(wire::custom_map::S2C_SUB_FESTA_VOTE)
+                    }))
                 || matches!(req_opcode, 216 | 733);
             if post_reply_bag_sync
                 && let Some(bag) =
@@ -2840,6 +2869,7 @@ enum SeasonalCommand {
     },
     MatchCompleted {
         player_id: i64,
+        festa_won: Option<bool>,
         reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
     },
     CaMarbleSync273 {
@@ -2943,11 +2973,29 @@ impl SeasonalRuntime {
                             };
                             let _ = reply.send(res);
                         }
-                        SeasonalCommand::MatchCompleted { player_id, reply } => {
+                        SeasonalCommand::MatchCompleted {
+                            player_id,
+                            festa_won,
+                            reply,
+                        } => {
                             let res = utc().and_then(|now| {
-                                engine
-                                    .minigames
-                                    .on_match_completed(&mut store, player_id, now)
+                                let mut out = engine.minigames.on_match_completed(
+                                    &mut store,
+                                    player_id,
+                                    now,
+                                )?;
+                                if let Some(won) = festa_won
+                                    && engine.features.ccfesta
+                                {
+                                    out.extend(engine.ccfesta.on_festa_match_finished(
+                                        &mut store,
+                                        player_id,
+                                        won,
+                                        60,
+                                        now,
+                                    )?);
+                                }
+                                Ok(out)
                             });
                             let _ = reply.send(res);
                         }
@@ -3036,10 +3084,18 @@ impl SeasonalRuntime {
         result.await.map_err(|_| denied())?
     }
 
-    async fn match_completed(&self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
+    async fn match_completed(
+        &self,
+        player_id: i64,
+        festa_won: Option<bool>,
+    ) -> io::Result<Vec<C4Delivery>> {
         let (reply, result) = oneshot::channel();
         self.0
-            .try_send(SeasonalCommand::MatchCompleted { player_id, reply })
+            .try_send(SeasonalCommand::MatchCompleted {
+                player_id,
+                festa_won,
+                reply,
+            })
             .map_err(|_| denied())?;
         result.await.map_err(|_| denied())?
     }
@@ -3061,18 +3117,42 @@ impl SeasonalRuntime {
         if !owner.current() {
             return Err(denied());
         }
+        let now = utc()?;
         let _ = F6SeasonalSession {
             player_id: owner.player().player_id,
             profile: 0,
-            now_utc: utc()?,
+            now_utc: now,
         };
+        if input.opcode == wire::custom_map::C2S_CUSTOM_MAP_OPCODE
+            && input.mode() == wire::OBJECT_PACKET_MODE
+        {
+            if !engine.features.ccfesta {
+                return Ok(Vec::new());
+            }
+            let pid = owner.player().player_id;
+            return match input.subtype() {
+                wire::custom_map::C2S_SUB_LOAD_FESTA => {
+                    engine.ccfesta.handle_load_festa(store, pid, now)
+                }
+                wire::custom_map::C2S_SUB_FESTA_VOTE => {
+                    engine.ccfesta.handle_vote(store, pid, input.body(), now)
+                }
+                wire::custom_map::C2S_SUB_FESTA_CHANGE_VOTE => {
+                    engine
+                        .ccfesta
+                        .handle_change_vote(store, pid, input.body(), now)
+                }
+                _ => Ok(Vec::new()),
+            }
+            .map_err(|_| denied());
+        }
         engine
             .dispatch(
                 store,
                 owner.player().player_id,
                 input.opcode,
                 input.body(),
-                utc()?,
+                now,
             )
             .map_err(|_| denied())
     }
@@ -3125,13 +3205,26 @@ struct CustomMapLobby {
     store: CustomMapStore,
     last_loaded: HashMap<i64, NativeMapRecord>,
     table_indices: Option<[(u16, u32); 5]>,
+    ccfesta_enabled: bool,
 }
 impl CustomMapLobby {
+    #[cfg(test)]
     fn new(store: CustomMapStore) -> Self {
+        Self::new_with_lang(store, false)
+    }
+
+    fn new_with_lang(store: CustomMapStore, english: bool) -> Self {
+        let ccfesta_enabled = crate::f6_live_events::F6FeatureFlags::from_env().ccfesta;
+        if ccfesta_enabled {
+            let now_u64 = utc().ok().and_then(|t| u64::try_from(t).ok()).unwrap_or(1);
+            crate::f6_ccfesta::F6CCFestaEngine::with_english(english)
+                .ensure_curated_maps(&store, now_u64);
+        }
         Self {
             store,
             last_loaded: HashMap::new(),
             table_indices: None,
+            ccfesta_enabled,
         }
     }
 
@@ -3148,10 +3241,12 @@ impl CustomMapLobby {
             let record = self.store.load_native(load.key).map_err(|_| denied())?;
             self.last_loaded.insert(player.player_id, record.clone());
             let mut payload = record.load_reply(load.query.clone());
-            // `0x005A596A` stores `CustomMapLoad.is_kind_1` into `[CCustomMapMgr + 0x588]` (`is_festa_map`);
-            // player-published CustomMaps must keep `is_kind_1 = false` so `Stage 12` displays
-            // `MAP SÁNG TẠO` rather than closed Festa mode (`CCFesta_NoticeOpenTimeMsg`).
-            payload.is_kind_1 = false;
+            // `0x005A596A` stores `CustomMapLoad.is_kind_1` into `[CCustomMapMgr + 0x588]` (`is_festa_map`):
+            // - Curated official CCFesta arenas (`900_001..=900_003`) set `is_kind_1 = true` so `CA.exe`
+            //   switches Waiting Room to `Prepare/CAStage_CCFesta` with live Festa Grade/Points UI!
+            // - Ordinary player-published CustomMaps keep `is_kind_1 = false` (`MAP SÁNG TẠO`).
+            payload.is_kind_1 =
+                self.ccfesta_enabled && crate::f6_ccfesta::is_curated_festa_map_id(load.key);
             let load_reply = CustomMapReply::Load { load: payload };
             let body = load_reply.encode().map_err(|_| denied())?;
             return Ok(vec![C4Delivery {
@@ -3195,7 +3290,11 @@ impl CustomMapLobby {
         let mut out = if std::env::var_os("KR_HEADLESS_NO_CEF").is_some()
             && matches!(
                 parsed_req,
-                Some(CustomMapRequest::NewMaps { .. } | CustomMapRequest::BestMaps { .. })
+                Some(
+                    CustomMapRequest::NewMaps { .. }
+                        | CustomMapRequest::BestMaps { .. }
+                        | CustomMapRequest::Festa {},
+                )
             ) {
             // Headless Xvfb inside `unshare --user` cannot spawn `libcef` HTTP thumbnail
             // child widgets (`0x005B7210 -> 0x00806B50`); `Tab_MyPC` (`sub 19`/`sub 30`)
@@ -3218,6 +3317,10 @@ impl CustomMapLobby {
                         has_next: false,
                         entries: wire::custom_map::CustomMapRows(Vec::new()),
                     },
+                },
+                Some(CustomMapRequest::Festa {}) => CustomMapReply::Festa {
+                    entries: wire::custom_map::CustomMapRows(Vec::new()),
+                    indexes: wire::custom_map::CustomMapRows(Vec::new()),
                 },
                 _ => unreachable!(),
             };

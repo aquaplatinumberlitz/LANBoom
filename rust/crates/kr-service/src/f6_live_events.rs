@@ -123,6 +123,7 @@ pub struct F6FeatureFlags {
     pub exchange: bool,
     pub luckycard: bool,
     pub bingo: bool,
+    pub ccfesta: bool,
 }
 
 impl Default for F6FeatureFlags {
@@ -152,6 +153,7 @@ impl F6FeatureFlags {
             exchange: true,
             luckycard: true,
             bingo: true,
+            ccfesta: true,
         }
     }
 
@@ -175,6 +177,7 @@ impl F6FeatureFlags {
             exchange: false,
             luckycard: false,
             bingo: false,
+            ccfesta: false,
         }
     }
 
@@ -245,6 +248,7 @@ impl F6FeatureFlags {
             "luckycard" => self.luckycard = enabled,
             "camarble" => self.camarble = enabled,
             "bingo" => self.bingo = enabled,
+            "f6-12" | "f6_12" | "ccfesta" | "festa" => self.ccfesta = enabled,
             _ => {}
         }
     }
@@ -378,6 +382,7 @@ pub struct F6LiveEventsEngine {
     capass: crate::f6_capass::F6CaPassEngine,
     magicbook: crate::f6_magicbook::F6MagicBookEngine,
     pub minigames: crate::f6_minigames::F6MinigamesEngine,
+    pub ccfesta: crate::f6_ccfesta::F6CCFestaEngine,
     pub features: F6FeatureFlags,
     english: bool,
 }
@@ -397,6 +402,7 @@ impl F6LiveEventsEngine {
             capass: crate::f6_capass::F6CaPassEngine::with_english(english),
             magicbook: crate::f6_magicbook::F6MagicBookEngine::with_english(english),
             minigames: crate::f6_minigames::F6MinigamesEngine::with_english(english),
+            ccfesta: crate::f6_ccfesta::F6CCFestaEngine::with_english(english),
             features,
             english,
         }
@@ -1037,6 +1043,9 @@ impl F6LiveEventsEngine {
                 self.minigames
                     .camarble_lobby_sync_273(store, player_id, now_utc)?,
             );
+        }
+        if self.features.ccfesta {
+            out.extend(self.ccfesta.lobby_enter_packets(store, player_id, now_utc)?);
         }
         Ok(out)
     }

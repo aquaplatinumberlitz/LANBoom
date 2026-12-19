@@ -5040,6 +5040,245 @@ pub struct F6DttSpinReceipt {
     pub state: F6DttStateRow,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct F6CCFestaProfileRow {
+    pub grade: u8,
+    pub points: u32,
+    pub wins: u32,
+    pub play_count: u32,
+    pub play_time_sec: u32,
+    pub vote_tickets: u32,
+    pub voted_map_id: Option<u32>,
+    pub voted_type: u8,
+}
+
+impl Store {
+    fn compute_f6_ccfesta_grade(points: u32) -> u8 {
+        // Verified `sub_5DD190` / `sub_5DD1C0`:
+        // `1..=10` => PreGrade 10..1 (`0..999` pts, +100/tier)
+        // `101..=110` => Dan 1..10 (`1000+` pts, +200/dan, max `110` = `CCFesta_LastGrade`).
+        if points < 1000 {
+            u8::try_from(1 + (points / 100)).unwrap_or(10).min(10)
+        } else {
+            let dan = (points - 1000) / 200;
+            u8::try_from(101 + dan).unwrap_or(110).min(110)
+        }
+    }
+
+    fn read_f6_ccfesta_profile_tx(
+        tx: &Transaction<'_>,
+        player_id: i64,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        tx.execute(
+            "INSERT OR IGNORE INTO f6_ccfesta_profiles
+             (player_id, grade, points, wins, play_count, play_time_sec, vote_tickets, updated_at_utc)
+             VALUES (?1, 1, 0, 0, 0, 0, 3, ?2)",
+            params![player_id, now],
+        )?;
+        let (grade, points, wins, play_count, play_time_sec, vote_tickets): (
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+        ) = tx.query_row(
+            "SELECT grade, points, wins, play_count, play_time_sec, vote_tickets
+             FROM f6_ccfesta_profiles WHERE player_id = ?1",
+            params![player_id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )?;
+        let vote_row: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT map_id, vote_type FROM f6_ccfesta_votes WHERE player_id = ?1",
+                params![player_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        Ok(F6CCFestaProfileRow {
+            grade: u8::try_from(grade.clamp(1, 110)).unwrap_or(1),
+            points: u32::try_from(points.max(0)).unwrap_or(u32::MAX),
+            wins: u32::try_from(wins.max(0)).unwrap_or(u32::MAX),
+            play_count: u32::try_from(play_count.max(0)).unwrap_or(u32::MAX),
+            play_time_sec: u32::try_from(play_time_sec.max(0)).unwrap_or(u32::MAX),
+            vote_tickets: u32::try_from(vote_tickets.max(0)).unwrap_or(u32::MAX),
+            voted_map_id: vote_row.map(|(m, _)| u32::try_from(m.max(0)).unwrap_or(0)),
+            voted_type: vote_row
+                .map(|(_, t)| u8::try_from(t.clamp(0, 255)).unwrap_or(1))
+                .unwrap_or(0),
+        })
+    }
+
+    pub fn f6_ccfesta_load_or_init(&self, player_id: i64, now: i64) -> Result<F6CCFestaProfileRow> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_record_match(
+        &self,
+        player_id: i64,
+        won: bool,
+        duration_sec: u32,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let cur = Self::read_f6_ccfesta_profile_tx(tx, player_id, now)?;
+            let delta_pts: u32 = if won { 30 } else { 15 };
+            let new_pts = cur.points.saturating_add(delta_pts);
+            let new_grade = Self::compute_f6_ccfesta_grade(new_pts);
+            let new_wins = cur.wins.saturating_add(u32::from(won));
+            let new_plays = cur.play_count.saturating_add(1);
+            let new_time = cur.play_time_sec.saturating_add(duration_sec.max(10));
+            let new_tickets = cur.vote_tickets.saturating_add(1).min(99);
+            tx.execute(
+                "UPDATE f6_ccfesta_profiles
+                 SET grade = ?2, points = ?3, wins = ?4, play_count = ?5,
+                     play_time_sec = ?6, vote_tickets = ?7, updated_at_utc = ?8
+                 WHERE player_id = ?1",
+                params![
+                    player_id,
+                    i64::from(new_grade),
+                    i64::from(new_pts),
+                    i64::from(new_wins),
+                    i64::from(new_plays),
+                    i64::from(new_time),
+                    i64::from(new_tickets),
+                    now,
+                ],
+            )?;
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_vote_atomic(
+        &self,
+        player_id: i64,
+        map_id: u32,
+        vote_type: u8,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        if map_id == 0 {
+            return Err(Error::InvalidInput);
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let cur = Self::read_f6_ccfesta_profile_tx(tx, player_id, now)?;
+            if cur.voted_map_id.is_some() {
+                return Err(Error::Conflict);
+            }
+            if cur.vote_tickets == 0 {
+                return Err(Error::InsufficientFunds);
+            }
+            // Keep the durable profile counter and the item shown in the
+            // client's bag in lockstep.  A direct packet must not be able to
+            // spend a profile-only ticket when the physical vote ticket was
+            // removed or never granted.
+            let physical_ticket: i64 = tx
+                .query_row(
+                    "SELECT COALESCE(quantity, 0) FROM player_inventory
+                     WHERE player_id = ?1 AND sku_id = 'kr-item-991020'
+                       AND quantity > 0 AND (expires_at IS NULL OR expires_at > ?2)",
+                    params![player_id, now],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .unwrap_or(0);
+            if physical_ticket <= 0 {
+                return Err(Error::InsufficientFunds);
+            }
+            tx.execute(
+                "UPDATE f6_ccfesta_profiles
+                 SET vote_tickets = vote_tickets - 1, updated_at_utc = ?2
+                 WHERE player_id = ?1 AND vote_tickets > 0",
+                params![player_id, now],
+            )?;
+            tx.execute(
+                "INSERT INTO f6_ccfesta_votes(player_id, map_id, vote_type, voted_at_utc)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![player_id, i64::from(map_id), i64::from(vote_type.max(1)), now],
+            )?;
+            // Also decrement 1 physical Festa Vote Ticket (`kr-item-991020`, `item_type = 87`) if present in inventory.
+            let _ = tx.execute(
+                "UPDATE player_inventory
+                 SET quantity = quantity - 1, updated_at = ?2
+                 WHERE player_id = ?1 AND sku_id = 'kr-item-991020' AND quantity > 0",
+                params![player_id, now],
+            );
+            let _ = tx.execute(
+                "DELETE FROM player_inventory
+                 WHERE player_id = ?1 AND sku_id = 'kr-item-991020' AND quantity <= 0",
+                params![player_id],
+            );
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_change_vote_atomic(
+        &self,
+        player_id: i64,
+        new_map_id: u32,
+        now: i64,
+    ) -> Result<F6CCFestaProfileRow> {
+        if new_map_id == 0 {
+            return Err(Error::InvalidInput);
+        }
+        self.economy_tx(now, |tx| {
+            Self::active_player(tx, player_id, now)?;
+            let profile = Self::read_f6_ccfesta_profile_tx(tx, player_id, now)?;
+            if profile.voted_map_id.is_none() {
+                return Err(Error::Conflict);
+            }
+            tx.execute(
+                "INSERT INTO f6_ccfesta_votes(player_id, map_id, vote_type, voted_at_utc)
+                 VALUES (?1, ?2, 1, ?3)
+                 ON CONFLICT(player_id) DO UPDATE SET map_id = ?2, voted_at_utc = ?3",
+                params![player_id, i64::from(new_map_id), now],
+            )?;
+            Self::read_f6_ccfesta_profile_tx(tx, player_id, now)
+        })
+    }
+
+    pub fn f6_ccfesta_vote_counts(
+        &self,
+        now: i64,
+    ) -> Result<std::collections::BTreeMap<u32, u32>> {
+        self.economy_tx(now, |tx| {
+            let mut stmt = tx.prepare(
+                "SELECT map_id, COUNT(*) FROM f6_ccfesta_votes GROUP BY map_id",
+            )?;
+            let mut out = std::collections::BTreeMap::new();
+            let rows = stmt.query_map([], |r| {
+                let m: i64 = r.get(0)?;
+                let c: i64 = r.get(1)?;
+                Ok((
+                    u32::try_from(m.max(0)).unwrap_or(0),
+                    u32::try_from(c.max(0)).unwrap_or(0),
+                ))
+            })?;
+            for row in rows {
+                let (m, c) = row?;
+                if m > 0 {
+                    out.insert(m, c);
+                }
+            }
+            Ok(out)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
