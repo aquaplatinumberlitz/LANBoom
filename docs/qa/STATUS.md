@@ -178,6 +178,15 @@ Lượt `qa1219-pen-roster-after-chardeco-r2` đạt `CATALOG PASS`, `PEN-ROSTER
 chỉ là kiểm roster ban đầu, chưa chấm AI/hit/thắng. Evidence/report nằm tại
 `local/runs/qa1219-pen-roster-after-chardeco-r2/`.
 
+`qa1219-pen-hit-after-chardeco` giữ **BLOCKED** vì fixture không tạo được hit
+MonPen01 mà không làm người chơi chết; raw report nằm tại
+`local/runs/qa1219-pen-hit-after-chardeco/`.
+
+Lượt `qa1219-seal-roster-after-chardeco-r2` đạt `CATALOG PASS`,
+`SEAL-ROSTER PASS`: `MonSeal01` phát đúng 8 delegations trên mỗi client và HUD
+hai phía khớp; chưa chấm AI/hit/thắng. Evidence/report nằm tại
+`local/runs/qa1219-seal-roster-after-chardeco-r2/`.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
