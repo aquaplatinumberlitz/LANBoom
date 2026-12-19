@@ -11,6 +11,13 @@ bằng chứng state/packet/unit trên build hiện tại, không thay thế cá
 đã ghim và không nâng các ca runtime còn `PASS_CORE`, `OBSERVED` hoặc
 `BLOCKED`.
 
+Invariant câu cá được bổ sung vào
+`plaza_fishing::tests::plaza_fishing_cast_bite_and_pull_earns_lucci` và đạt
+**PASS**: sau `tag 8` thành công, `PullRod` lặp trả `tag 2`, không tạo catch
+mới và không cộng Lucci. Đây chỉ đóng chống thưởng kép ở state machine;
+`PLAZA-FISHING` vẫn `PASS_CORE / PERSISTENCE_BLOCKED` vì chưa có lượt relogin
+thành công sau khi rời Pond.
+
 ### GOLEM-LANE-HOST regression sau CharDeco · candidate 100 ms · 19/12/2026
 
 Lượt `qa1219-golem-lane-host-after-chardeco-r2` chạy lại bằng server archive

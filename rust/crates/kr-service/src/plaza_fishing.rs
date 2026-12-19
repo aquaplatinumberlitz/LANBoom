@@ -219,5 +219,18 @@ mod tests {
             kr_wire::read_uint(&catch_out.replies[0].1[..4], kr_wire::Width::U32).unwrap(),
             8
         );
+
+        // A repeated pull after a successful catch must not grant a second
+        // fish or Lucci reward until a new cast is started.
+        let duplicate = fishing
+            .on_request_664(&pull_req, t0 + Duration::from_millis(2_600))
+            .unwrap();
+        assert!(!duplicate.fish_caught);
+        assert_eq!(duplicate.lucci_earned, 0);
+        assert_eq!(duplicate.replies.len(), 1);
+        assert_eq!(
+            kr_wire::read_uint(&duplicate.replies[0].1[..4], kr_wire::Width::U32).unwrap(),
+            2
+        );
     }
 }
