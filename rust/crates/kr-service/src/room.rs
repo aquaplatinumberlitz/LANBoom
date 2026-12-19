@@ -251,6 +251,7 @@ pub struct Room {
     pub(crate) allow_coop_single_team_start: bool,
     solo_mode: Option<u8>,
     pub(crate) custom_map_spawns: Option<usize>,
+    pub(crate) custom_map_id: Option<u32>,
     pub(crate) free_multi_team: bool,
     pub(crate) waiting: WaitingRoom,
     pub(crate) stage_maps: std::sync::Arc<[crate::f3_stage_progression::StageClearMap]>,
@@ -300,6 +301,7 @@ impl Default for Room {
             allow_coop_single_team_start: false,
             solo_mode: None,
             custom_map_spawns: None,
+            custom_map_id: None,
             free_multi_team: false,
             waiting: WaitingRoom::default(),
             stage_maps: Default::default(),
@@ -398,6 +400,7 @@ impl Room {
 
     pub(crate) fn clear_custom_map_solo_start(&mut self, waiting_mode: Option<u8>) {
         self.custom_map_spawns = None;
+        self.custom_map_id = None;
         if waiting_mode.is_none_or(|m| m == 0) && self.solo_mode == Some(15) {
             self.solo_mode = None;
         }

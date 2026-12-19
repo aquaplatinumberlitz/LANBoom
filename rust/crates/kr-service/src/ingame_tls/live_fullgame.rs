@@ -79,6 +79,7 @@ fn utc() -> io::Result<i64> {
 }
 
 pub(super) struct CustomMapRoomResolution {
+    pub wire_id: u32,
     pub code: u16,
     pub table_index: u32,
     pub width: u16,
@@ -483,6 +484,7 @@ impl LiveFullGameHub {
         &self,
         player_id: i64,
         won: bool,
+        festa_duration: Option<u32>,
     ) -> io::Result<()> {
         if let Some(mm) = self.matchmaking.as_ref()
             && let Ok(now) = utc()
@@ -491,18 +493,9 @@ impl LiveFullGameHub {
         {
             self.deliver_c4_packets(deliveries);
         }
-        let is_festa_match =
-            self.maps
-                .as_ref()
-                .and_then(|maps| maps.lock().ok())
-                .is_some_and(|lobby| {
-                    lobby.last_loaded.get(&player_id).is_some_and(|rec| {
-                        crate::f6_ccfesta::is_curated_festa_map_id(rec.wire_id())
-                    })
-                });
         if let Some(f6) = self.f6.as_ref()
             && let Ok(deliveries) = f6
-                .match_completed(player_id, is_festa_match.then_some(won))
+                .match_completed(player_id, festa_duration.map(|seconds| (won, seconds)))
                 .await
             && !deliveries.is_empty()
         {
@@ -705,6 +698,17 @@ impl LiveFullGameHub {
         {
             lobby.table_indices = Some(indices);
         }
+    }
+
+    pub(super) fn custom_map_for_guest(&self, player_id: i64, key: u32) -> io::Result<C4Delivery> {
+        let lobby = self
+            .maps
+            .as_ref()
+            .ok_or_else(denied)?
+            .lock()
+            .map_err(|_| denied())?;
+        let record = lobby.store.load_native(key).map_err(|_| denied())?;
+        lobby.room_load_delivery(player_id, &record)
     }
 
     pub(super) fn resolve_custom_map_for_room(
@@ -2928,7 +2932,7 @@ enum SeasonalCommand {
     },
     MatchCompleted {
         player_id: i64,
-        festa_won: Option<bool>,
+        festa_result: Option<(bool, u32)>,
         reply: oneshot::Sender<io::Result<Vec<C4Delivery>>>,
     },
     CaMarbleSync273 {
@@ -3034,18 +3038,18 @@ impl SeasonalRuntime {
                         }
                         SeasonalCommand::MatchCompleted {
                             player_id,
-                            festa_won,
+                            festa_result,
                             reply,
                         } => {
                             let res = utc().and_then(|now| {
                                 let mut out = engine
                                     .minigames
                                     .on_match_completed(&mut store, player_id, now)?;
-                                if let Some(won) = festa_won
+                                if let Some((won, seconds)) = festa_result
                                     && engine.features.ccfesta
                                 {
                                     out.extend(engine.ccfesta.on_festa_match_finished(
-                                        &mut store, player_id, won, 60, now,
+                                        &mut store, player_id, won, seconds, now,
                                     )?);
                                 }
                                 Ok(out)
@@ -3140,13 +3144,13 @@ impl SeasonalRuntime {
     async fn match_completed(
         &self,
         player_id: i64,
-        festa_won: Option<bool>,
+        festa_result: Option<(bool, u32)>,
     ) -> io::Result<Vec<C4Delivery>> {
         let (reply, result) = oneshot::channel();
         self.0
             .try_send(SeasonalCommand::MatchCompleted {
                 player_id,
-                festa_won,
+                festa_result,
                 reply,
             })
             .map_err(|_| denied())?;
@@ -3416,6 +3420,40 @@ impl CustomMapLobby {
         Ok(out)
     }
 
+    fn room_load_delivery(
+        &self,
+        player_id: i64,
+        record: &NativeMapRecord,
+    ) -> io::Result<C4Delivery> {
+        let festa =
+            self.ccfesta_enabled && crate::f6_ccfesta::is_curated_festa_map_id(record.wire_id());
+        // Only replay a player's query for the map they actually loaded.
+        let query = if festa {
+            Vec::new()
+        } else {
+            self.last_loaded
+                .get(&player_id)
+                .filter(|last| last.wire_id() == record.wire_id())
+                .and_then(|_| self.last_load_query.get(&player_id))
+                .filter(|query| !query.is_empty())
+                .cloned()
+                .or_else(|| {
+                    NativeCustomMap::decode_stream(record.blob())
+                        .ok()
+                        .map(|map| map.map_name)
+                })
+                .unwrap_or_default()
+        };
+        let mut load = record.load_reply(query);
+        load.is_kind_1 = festa;
+        let load_reply = CustomMapReply::Load { load };
+        let load_body = load_reply.encode().map_err(|_| denied())?;
+        Ok(C4Delivery {
+            object_subtype: Some(load_reply.subtype()),
+            ..C4Delivery::packet(player_id, CustomMapReply::OPCODE, load_body)
+        })
+    }
+
     fn resolve_for_room(
         &mut self,
         player_id: i64,
@@ -3452,26 +3490,9 @@ impl CustomMapLobby {
         } else {
             Vec::new()
         };
-        let query = self
-            .last_load_query
-            .get(&player_id)
-            .cloned()
-            .filter(|query| !query.is_empty())
-            .or_else(|| {
-                NativeCustomMap::decode_stream(record.blob())
-                    .ok()
-                    .map(|map| map.map_name)
-            })
-            .unwrap_or_default();
-        let mut load = record.load_reply(query);
-        load.is_kind_1 = false;
-        let load_reply = CustomMapReply::Load { load };
-        let load_body = load_reply.encode().map_err(|_| denied())?;
-        let load_delivery = C4Delivery {
-            object_subtype: Some(load_reply.subtype()),
-            ..C4Delivery::packet(player_id, CustomMapReply::OPCODE, load_body)
-        };
+        let load_delivery = self.room_load_delivery(player_id, &record)?;
         Ok(CustomMapRoomResolution {
+            wire_id: record.wire_id(),
             code,
             table_index,
             width,
