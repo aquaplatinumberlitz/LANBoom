@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GOLEM-SYNC P0 · candidate 100 ms · 19/12/2026
+
+Lượt `qa1219-golem-sync-after-chardeco` chạy bằng server archive
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076` và client
+100 ms fixture package-matched. Hai client vào `MonGolem01`, kiểm chuyển động
+Golem, relay hai phía, mất relay trong ca điều khiển, quay sảnh và DB; kết quả
+`CATALOG PASS`, `GOLEM-SYNC PASS` (72.07 giây). Evidence/report nằm tại
+`local/runs/qa1219-golem-sync-after-chardeco/`; đây là bằng chứng runtime P0 mới,
+không cộng chéo baseline RC2/RC3/RC4.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
