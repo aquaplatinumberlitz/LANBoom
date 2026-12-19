@@ -1,5 +1,25 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### RANKED-SUPER runtime regression · candidate 100 ms · 19/12/2026
+
+Lượt `qa1225-ranked-lifecycle-current-r1` chạy lại trên server archive
+`qa1219-chardeco-server-patched.tar.gz` (SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`), client
+VI 100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`
+và fixture Rank `rank-candidate-100-rank55.sqlite` (SHA-256
+`f170da22d9fdaa525e5e1ff41654e4656de68f4440cfead0605f0b525feb036d`). Ca đã
+mở đúng bảng `Cao thủ Boom`, tạo phòng ghép, Ready, vào trận thật, nhận
+`S→C 175` ở cả hai stream, kết thúc một vòng, đóng kết quả sớm và nhận
+`S→C 180` trở lại sảnh. Sidecar ghi đúng một lịch sử và cập nhật rating một
+lần; không có stream đóng bất thường, văng client hoặc thưởng kép. Ảnh,
+actions, packet events và sidecar ở
+`local/runs/qa1225-ranked-lifecycle-current-r1/runtime-early-exit/`.
+
+`RANKED-SUPER` được nâng lên **PASS_CORE** cho lifecycle thắng/thua một vòng
+trên candidate 100 ms. Chưa suy rộng sang promotion/champion/mùa, ghép nhiều
+người thật, EN/KO hoặc Windows. Lượt thử trước dùng tọa độ mở Rank sai nên
+timeout ở danh sách phòng; raw run được giữ riêng và không tính vào verdict.
+
 ### GE-BUG-013 CharDeco golden KR và hồi quy · 19/12/2026
 
 Đã tạo golden độc lập từ asset nguyên bản `CharTE` của client `KR-00967`, không
