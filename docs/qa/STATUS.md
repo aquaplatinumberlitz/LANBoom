@@ -10,6 +10,13 @@ Golem, relay hai phía, mất relay trong ca điều khiển, quay sảnh và DB
 `local/runs/qa1219-golem-sync-after-chardeco/`; đây là bằng chứng runtime P0 mới,
 không cộng chéo baseline RC2/RC3/RC4.
 
+Lượt kế tiếp `qa1219-boss-golem-after-chardeco` dùng cùng server/client và đạt
+`CATALOG PASS`, `BOSS-GOLEM PASS` trong 131.89 giây: mười hit trên
+`MonWarsBBR`, Golem chuyển stage và relay trên hai client, rồi quay sảnh/DB
+đúng. Evidence/report nằm tại `local/runs/qa1219-boss-golem-after-chardeco/`.
+Đây là pass P0 cho chuỗi Boss-Golem cụ thể; các ca thắng/thua, quit/drop và
+map boss khác vẫn phải kiểm riêng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
