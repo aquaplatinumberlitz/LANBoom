@@ -122,6 +122,12 @@ motion, relay hai phía, trở về lobby và DB đều khớp. Đây là bằng
 đúng cặp hash hiện tại; FAIL `BOSS-GOLEM/GOLEM-SYNC` của client nguồn 200 ms
 vẫn giữ nguyên lịch sử và không bị che bởi candidate 100 ms.
 
+Localization retry `qa1223-map-locale-en-runtime-r2-correct-refs` đạt `CATALOG`
+PASS và `MAP-LOCALE` **PASS**: picker EN khớp golden tên map KR đã duyệt.
+Lượt KO `qa1223-map-locale-ko-runtime-r1-correct-refs` vẫn **FAIL harness/anchor**
+ở `A: expected choose` dù dùng fixture KO đúng; ảnh dừng ở form tạo phòng nên
+chưa có bằng chứng tên map KO. Giữ raw FAIL và không suy thành lỗi l10n server.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
