@@ -129,6 +129,12 @@ bằng chứng để kết luận luật Captain-SIX sai và không nâng các c
 Evidence/report lần lượt nằm tại `local/runs/qa1219-captain-six-after-chardeco/`
 và `...-idle-after-chardeco/`; cần phiên sáu client sạch để chạy lại.
 
+Lượt `qa1219-pvp-colors-after-chardeco` đạt `CATALOG PASS`, `PVP-COLORS PASS`:
+bốn đội màu, loại lần lượt đỏ/xanh dương/vàng rồi xanh lá thắng đúng mục tiêu;
+kết quả, settlement, UI/action window và DB khớp. Evidence/report nằm tại
+`local/runs/qa1219-pvp-colors-after-chardeco/`; các nhánh màu Captain, quit theo
+thứ tự và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
