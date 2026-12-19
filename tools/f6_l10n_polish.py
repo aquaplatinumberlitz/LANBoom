@@ -156,6 +156,19 @@ def decode_first_frame(raw: bytes) -> Image.Image:
 
 def encode_single_frame(orig_raw: bytes, img: Image.Image) -> bytes:
     rgba = img.convert("RGBA")
+    # Guard against `i16.encode()` bug on `0xC1` (inverted alpha where `a_raw == 0` means 100% OPAQUE!):
+    # `i16.encode()` treats `(0, 0, 0, a_raw=0)` as a transparent RLE skip run (`0x80`), punching holes
+    # through opaque pure-black pixels (e.g., the LED checkerboard inside F6-05 `000` counter boxes!).
+    # Nudging `(0, 0, 0, 0)` -> `(1, 1, 2, 0)` preserves 100% opaque black with zero bleed-through.
+    parsed = i16.parse(orig_raw)
+    if parsed["images"] and parsed["images"][0] and (parsed["images"][0][0] & 0xC1) == 0xC1:
+        ba = bytearray(rgba.tobytes())
+        for i in range(0, len(ba), 4):
+            if ba[i] == 0 and ba[i + 1] == 0 and ba[i + 2] == 0 and ba[i + 3] == 0:
+                ba[i] = 1
+                ba[i + 1] = 1
+                ba[i + 2] = 2
+        return i16.encode(orig_raw, [bytes(ba)])
     return i16.encode(orig_raw, [rgba.tobytes()])
 
 
