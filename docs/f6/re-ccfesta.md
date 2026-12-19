@@ -42,7 +42,7 @@ Mọi gói tin CCFesta đi qua `CCustomMapMgr::OnPacket` (`0x005A3BF0`):
   - `fx:CustomMap/Btn_Festa` (`161×190`, 5 trạng thái) & `fx:CustomMap/Btn_Festa_anim` (`161×304`, 8 khung lướt sáng): Dựng từ artwork **Nano Banana** độ phân giải cao (`tools/assets/f6_cleanplates/btn_festa_{vi,en}.png` — `LỄ HỘI SÁNG TẠO / VÀO NGAY` & `CREATOR FESTA / ENTER`).
   - `fx:CustomMap/Btn_FestaMap` (`MAP LỄ HỘI` / `FESTA MAPS`), `fx:CustomMap/Tab_Festa` (`LỄ HỘI` / `FESTA`), và `FxMap:Prepare/CAStage_CCFesta` (`CHỌN ĐỘI`, `BẢN ĐỒ`, `TỰ / SẴN`).
 
-## 4. Đối chứng Wine 10.20 ngày 20/12/2026 · [CP484](../evidence/checkpoints/records/CP484.json)
+## 4. Đối chứng Wine 10.20 ngày 20/12/2026 · các run local r15/cards5
 
 - Bản VI offline cũ, `cards1` và `cards3`: sau 268/14 → 666/33 (3 thẻ), màn
   chờ không đóng. Wine báo lỗi lệnh tại `0x022638C4`, thuộc CA.exe. Hàm vẽ ảnh

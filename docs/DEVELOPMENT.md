@@ -36,7 +36,7 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 ### F6-12 · Lễ Hội Sáng Tạo (20/12/2026)
 
 Trên `feat/f6-full`, **PASS Wine cho Quick Join → chơi → kết quả → về phòng → đăng nhập lại**.
-[Chi tiết F6](f6/STATUS.md) · [Đối chứng CP484](evidence/checkpoints/records/CP484.json).
+[Chi tiết F6](f6/STATUS.md) · [Đối chứng các run local](evidence/checkpoints/records/các run local.json).
 Bản VI Wine 10.20 `r15`, một người + bot: Mê Cung Lễ Hội có nền cỏ, thùng phá được, đặt
 bóng và bị nhốt. Cùng stream nhận `121 → 196 → 175 → 180 → refresh`. Ghi đúng một trận,
 18 giây, 0→15 điểm, 1→2 vé trong cả hồ sơ và kho. Ảnh phòng sau đăng nhập lại hiện 15/100.
