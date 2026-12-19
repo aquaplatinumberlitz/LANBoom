@@ -256,6 +256,12 @@ DB khớp trên hai client. Evidence/report nằm tại
 `local/runs/qa1219-golem-guest-quit-after-chardeco-r2/`; lượt r1 lỗi đường dẫn
 fixture trước khi khởi chạy và được giữ riêng.
 
+Lượt `qa1219-boss-timeout-after-chardeco-r2` đạt `CATALOG PASS`,
+`BOSS-TIMEOUT PASS`: timeout Boss, bảng hòa/settlement, action window và DB
+khớp trên hai client. Evidence/report nằm tại
+`local/runs/qa1219-boss-timeout-after-chardeco-r2/`; lượt r1 lỗi đường dẫn
+fixture trước khi khởi chạy và được giữ riêng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
