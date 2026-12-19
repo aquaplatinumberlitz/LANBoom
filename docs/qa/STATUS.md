@@ -268,6 +268,12 @@ DB khớp trên hai client. Evidence/report nằm tại
 `local/runs/qa1219-snow-timeout-after-chardeco-r2/`; lượt r1 lỗi đường dẫn
 fixture trước khi khởi chạy và được giữ riêng.
 
+Lượt `qa1219-golem-lane-after-chardeco` đạt `CATALOG PASS`, `GOLEM-LANE PASS`:
+ba Golem ở lower-left lane được remove và relay khớp trên hai client trước khi
+quay sảnh. Evidence/report nằm tại
+`local/runs/qa1219-golem-lane-after-chardeco/`; các nhánh lane host/guest,
+hold/miss và quit/drop vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
