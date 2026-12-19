@@ -28,6 +28,20 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_festa_settlement_rejects_stale_and_duplicate_rewards(self):
+        from qa.ccfesta import _settlement
+
+        before = (3, 85, 0, 0, 0, 1, 1)
+        loss = [(3, "CustomMap15x13", "complete", "present", "loss")]
+        post = (4, 100, 0, 1, 18, 2, 2)
+        _settlement(before, post, loss, 19)
+        for mutated in ((4, 100, 0, 1, 60, 2, 2), (4, 100, 0, 1, 18, 4, 2),
+                        (2, 100, 0, 1, 18, 2, 2), (4, 115, 1, 1, 18, 2, 2)):
+            with self.subTest(mutated=mutated), self.assertRaises(AssertionError):
+                _settlement(before, mutated, loss, 19)
+        with self.assertRaises(AssertionError):
+            _settlement(before, post, loss * 2, 19)
+
     @patch("qa.golem.time.sleep")
     def test_boss_realigns_on_late_drift_but_never_accepts_stuck_arrow(self, _sleep):
         from qa.golem import align_boss_strike

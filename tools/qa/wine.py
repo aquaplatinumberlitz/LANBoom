@@ -414,6 +414,15 @@ class Batch:
         self.event(start, "native_local_lobby_ready")
         return who
 
+    def logout_for_reopen(self, who):
+        """Release this seat's local listeners before reusing its namespace."""
+        who.logout()
+        who.trace.with_name("cancel").touch()
+        who.companion.wait(timeout=5)
+        if who.trace.exists():
+            shutil.copyfile(who.trace, self.dest / "logout.log")
+        del self.clients[who.name]
+
     def events(self):
         with self.log.open("rb") as source:
             return [json.loads(line) for line in source if line.endswith(b"\n")]
@@ -596,8 +605,7 @@ class Batch:
         self.event(pond_start, "native_local_lobby_ready", seconds=20)
         who.screen("lobby")
         save(self.dest / "after_fishing_before_relogin.json", self.snapshot())
-        who.logout()
-        del self.clients[who.name]
+        self.logout_for_reopen(who)
         reopened = self.client(who.name, reopen=True)
         reopened.screen("lobby")
         after_relogin = self.sql(
@@ -3452,18 +3460,11 @@ class Batch:
                 save(dest / "before-logout.json", self.snapshot())
                 audit(self.events()[offset:])
                 logout = len(self.events())
-                a.logout()
-                # Like the launcher, release the previous companion's listeners
-                # before starting a new one in the same network namespace.
-                a.trace.with_name("cancel").touch()
-                a.companion.wait(timeout=3)
-                if a.trace.exists():
-                    shutil.copyfile(a.trace, dest / "logout.log")
+                self.logout_for_reopen(a)
                 # Closing the only client intentionally ends its TLS stream.
                 closing_events = self.events()[logout:]
                 audit([e for e in closing_events if e.get("guard") != "native_stream_eof"])
                 audit_from = len(self.events())
-                del self.clients["A"]
                 a = self.client("A", reopen=True)
                 a.profile()
                 a.bag()
@@ -3498,6 +3499,10 @@ class Batch:
                 play(self, a, before, self.cfg["kr"])
             elif case.recipe in {"chardeco-layers", "gear-cycle"}:
                 verdict = self._gear_runtime(a, b, case.recipe)
+            elif case.recipe == "ccfesta":
+                from .ccfesta import play
+
+                verdict, teardown = play(self, a)
             elif case.recipe == "custom-map":
                 from .custom_map import play
 
@@ -3541,12 +3546,17 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "ccfesta", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
+            if case.recipe == "ccfesta":
+                lo, hi, stream = teardown
+                events = [e for i, e in enumerate(events, audit_from)
+                          if not (lo <= i < hi and e.get("stream_id") == stream
+                                  and e.get("guard") == "native_stream_eof")]
             if case.recipe in {"pve-mobs", "plaza-fishing"}:
                 # PVE deliberately restarts both Wine clients between
                 # objectives. Fishing deliberately logs out and relaunches its

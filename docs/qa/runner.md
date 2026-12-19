@@ -27,6 +27,14 @@ python3 tools/run_qa.py T3 --run candidate-plan --plan
   Các ca đọc lại ảnh hóa đơn, HUD và dấu người chơi chỉ chấm hiển thị. Lấy bằng chứng
   đăng nhập, mua bán và thi đấu từ ca chạy client. Trong `maps`, `map-first` và
   `map-early` chỉ chấm chọn và xem trước Pen/Seal, không chấm kết quả trận.
+- `F6-12` (T2, S1 thường, VI) dùng DB thử schema 19. Đặt hồ sơ A ở 85 điểm,
+  mã hạng cũ 1, chưa cấp vé, chưa có giao dịch cấp vé đầu tiên. Sau login phải có
+  đúng một vé và server phải sửa mã thành 3. Thêm refs `bot_host` (nút Start)
+  và `festa_ready` (ô bot sẵn sàng). Chạy riêng với `--case F6-12`; máy thử có
+  `local/runs/qa1220-f6-stage/fixture2.json`. Kiểm hai luồng host/bot,
+  một trận thật, hạng 3→4, +1 vé và trạng thái sau relogin trong `festa.json`.
+  Đọc ảnh trước/sau và mở lại: cấp 8→7, mốc 100→250. Không tính là hai người thật,
+  không suy PASS bình chọn hoặc toàn bộ bản đồ.
 - `CUSTOM-MAP` dùng recipe chung `tools/qa/custom_map.py`. Trên Wine/Xvfb phải
   đặt `KR_HEADLESS_NO_CEF=1` để danh sách New/Best không tạo thumbnail `libcef`
   rồi làm `CA.exe` crash; tab MÁY TÍNH và Load vẫn chạy native. Lệnh mẫu:

@@ -67,6 +67,23 @@ def play(batch, host, guest):
     if guest is None:
         raise FileNotFoundError("CustomMap requires a second client")
 
+    # An S1 with Festa enabled already has official maps before any upload.
+    owner, peer = batch.cfg["players"][:2]
+    store_dir = batch.db.with_name(batch.db.name + ".custom-maps")
+    def publications():
+        return {str(path.relative_to(store_dir)) for path in
+                (store_dir / str(owner)).glob("wire-*.json") if path.is_file()}
+
+    def festa_state():
+        if not batch.sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='f6_ccfesta_profiles'"):
+            return []
+        return batch.sql(
+            "SELECT player_id,grade,points,wins,play_count,play_time_sec,vote_tickets,"
+            "(SELECT quantity FROM player_inventory i WHERE i.player_id=f.player_id "
+            "AND sku_id='kr-item-991020') FROM f6_ccfesta_profiles f "
+            "WHERE player_id IN (?,?) ORDER BY player_id", owner, peer)
+
+    prior_maps, prior_festa = publications(), festa_state()
     host.screen("lobby")
     guest.screen("lobby")
     _click(host, 703, 35)                 # NHÀ SÁNG TẠO
@@ -97,9 +114,7 @@ def play(batch, host, guest):
     game_dir = game_root / "CustomMap"
     game_maps = [str(path.relative_to(game_root)) for path in game_dir.rglob("*")
                  if path.is_file()] if game_dir.is_dir() else []
-    store_dir = batch.db.with_name(batch.db.name + ".custom-maps")
-    store_files = [str(path.relative_to(store_dir)) for path in store_dir.rglob("*")
-                   if path.is_file()] if store_dir.is_dir() else []
+    store_files = sorted(publications() - prior_maps)
     if not game_maps:
         raise AssertionError("Stage 23 save did not create a local CustomMap file")
     if not store_files:
@@ -175,10 +190,15 @@ def play(batch, host, guest):
     host.state = guest.state = "room"
     host.leave()
     guest.leave()
+    post_festa = festa_state()
     save(batch.dest / "custom-map-evidence.json", {
+        "festa_before": prior_festa,
+        "festa_after": post_festa,
         "upload_events": batch.events()[upload_start:],
         "local_custom_map_files": game_maps,
         "server_store_files": store_files,
         "lifecycle": "author -> upload -> room -> peer sync -> match -> result -> lobby",
     })
+    if post_festa != prior_festa:
+        raise AssertionError("ordinary CustomMap affected Festa profile or tickets")
     return "PASS", "native author/upload/store, two-client sync and match lifecycle"

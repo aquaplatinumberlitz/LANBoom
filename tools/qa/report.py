@@ -160,6 +160,13 @@ class Report:
         hit_maps["snow-hit"] = "MonSnowBear07"
         for row in self.data["cases"].values():
             recipe = row["recipe"]
+            if recipe == "ccfesta":
+                entry = table["modes"].setdefault("CCFesta", cell())
+                entry["behavior"] = row["status"]
+                entry["scope"] = "one player vs bot, promotion, ticket and relogin; review UI separately"
+                if row["attempts"]:
+                    entry["proof"] = row["attempts"][-1]["evidence"]
+                table["maps"].setdefault("CustomMap15x13", cell())["ccfesta"] = entry.copy()
             if recipe.startswith("roster-") or recipe in hit_maps:
                 name = hit_maps[recipe] if recipe in hit_maps else recipe.split("-", 1)[1]
                 # A single kill does not certify a whole column or a bridge.
