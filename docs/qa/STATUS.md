@@ -1,5 +1,16 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Regression Rust cho nhóm mode ưu tiên · 19/12/2026
+
+Sau lô runtime candidate, chạy lại regression theo nhóm nghiệp vụ với Cargo
+cache dùng chung và khóa build: `f6_matchmaking_tournament::tests::` đạt **7/7**
+(ghép rank, settlement, ELO và toàn bộ QF/SF/Final tournament);
+`room_io::stage_clear_tests::` đạt **5/5** (roster Monster, chuyển stage, chết,
+Boss kill và `175 → 180`); probe Custom Map `268 → F7` đạt **1/1**. Đây là
+bằng chứng state/packet/unit trên build hiện tại, không thay thế các trận Wine
+đã ghim và không nâng các ca runtime còn `PASS_CORE`, `OBSERVED` hoặc
+`BLOCKED`.
+
 ### GOLEM-LANE-HOST regression sau CharDeco · candidate 100 ms · 19/12/2026
 
 Lượt `qa1219-golem-lane-host-after-chardeco-r2` chạy lại bằng server archive
