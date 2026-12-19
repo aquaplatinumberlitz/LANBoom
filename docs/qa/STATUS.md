@@ -92,6 +92,13 @@ window/DB khớp. Evidence/report nằm tại
 `local/runs/qa1219-pvp-host-drop-after-chardeco/`; guest drop, 2v2/4v4/6 ghế
 và reconnect giữa các pha vẫn mở.
 
+Lượt `qa1219-captain-host-drop-after-chardeco` đạt `CATALOG PASS`,
+`CAPTAIN-HOST-DROP PASS`: Captain 1v1 mất host, khách thắng đúng một lần,
+host đăng nhập lại cùng phòng nhưng không nhận Ready/reward; UI/action
+window/DB khớp. Evidence/report nằm tại
+`local/runs/qa1219-captain-host-drop-after-chardeco/`; Captain transfer-drop,
+4/6 ghế và reconnect giữa pha vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
