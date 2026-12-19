@@ -2,6 +2,15 @@
 
 ### Bổ sung runtime mode ưu tiên · 19/12/2026
 
+Lô Shop `qa1219-shop-current-r4` trên cùng server/client đạt `CATALOG`,
+`SHOP-OPEN`, `RC3-18` (mua, trừ/grant đúng một lần) và `BOOM-EQUIP` **PASS**.
+Hai ca cần fixture riêng được chạy lại: `qa1219-shop-full-current-r5b`
+`SHOP-FULL PASS` (túi đầy/thiếu Xu, thông báo từ chối và không mutation) và
+`qa1219-shop-visual-current-r4` `RC3-16-17 PASS` (tooltip Pet, hai Boom và bảy
+mẫu Nón khớp refs VI). Lượt r5 trước bị guard permission `0600`, r4 visual
+chưa chạy được vì thiếu `pet_target`; cả hai raw đều giữ riêng. Các nhóm
+category/text, CharDeco và character-exclusive còn cần fixture/oracle riêng.
+
 `qa1219-custom-map-runtime-r16v` trên candidate hiện tại (server input
 `6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`, client
 100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`)
