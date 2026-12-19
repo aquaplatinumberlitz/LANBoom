@@ -2708,7 +2708,10 @@ class Batch:
         who.close_profile()
         who.shop()
         who.browse()
-        for tab, x, count in (("boom", 86, 2), ("hat", 158, 7)):
+        categories = [("boom", 86, 2), ("hat", 158, 7)]
+        if "shirt_tab" in self.refs:
+            categories.append(("shirt", 202, 7))
+        for tab, x, count in categories:
             who.click(x, 114)
             who.screen(tab + "_tab")
             who.hover(550, 121)
@@ -3135,7 +3138,7 @@ class Batch:
                 self.bag_expand(a, before)
             elif case.recipe == "dialogs":
                 verdict = self.dialogs(a)
-            elif case.recipe == "shop-visual":
+            elif case.recipe in {"shop-visual", "shop-visual-extended"}:
                 verdict = self.shop_visual(a)
             elif case.recipe in {"backdrop", "backdrop-legacy", "decor-set"}:
                 expected = self.slot_decor(a, before, case.recipe)

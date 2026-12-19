@@ -183,7 +183,7 @@ AI-PATRIT|P1|C|create map solo_start quit_match|Patrit14: two bot bombs received
 AI-TOMB|P1|C|create map solo_start quit_match|Tomb22: two bot bombs received by both peers with idle human; exit without reward|ai-tomb
 AI-ROOM|P1|C|create leave|Hợp Sức: opposing slot row and Forest24 preview, not Golem; room only|ai-room
 GE-BUG-009|P1|C|create map ready play result return_room leave|AI Battle and Monster opponents use their own rules
-GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255
+GE-BUG-010|P1|B|shop browse leave_shop|Shirt and hat slot for tabs 0, 6 and 255|shop-visual-extended
 ROOM-MEDALS|P1|C|profile close_profile create leave|Both clients see both Lv585 medals matching MyPage|room-medals
 PET-SWAP|P1|B|profile close_profile shop browse offer buy leave_shop profile close_profile profile close_profile|Bunny to seeded Dragoni to Bong, feed both and reopen; UI, 583, inventory and balances agree|pet-swap
 GE-BUG-011|P1|B|shop browse offer buy leave_shop profile close_profile|Buy Dragoni 4100192, project PetType 4, select it and verify persistence|pet-purchase
