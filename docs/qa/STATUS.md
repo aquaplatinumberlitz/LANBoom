@@ -94,6 +94,12 @@ dạng, vùng icon Boom và bảy mẫu Nón khớp refs VI `icons76-rc4`, tài 
 không đổi. Đây là bằng chứng ảnh cho nhóm đại diện, không suy rộng toàn bộ
 8.165 stock hoặc đóng các category chưa có golden.
 
+Lượt multiplayer `qa1222-pvp-six-runtime-r1` đạt `CATALOG` PASS và `PVP-SIX`
+**PASS**: ba đội/sáu client hoàn tất trận Forest07, sáu bảng kết quả và thanh
+ toán khớp nhãn, không ghi kép. Evidence ở
+ `local/runs/qa1222-pvp-six-runtime-r1/`; đây là regression candidate hiện hành,
+không thay thế các FAIL/BLOCKED lịch sử của Captain/drop/quit.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
