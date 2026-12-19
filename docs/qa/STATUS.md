@@ -26,6 +26,11 @@ F5 `6/6` test liên quan codec, F6 event/trigger `10/10`, và Custom Map F7
 `CUSTOM-MAP`. Các mode này vẫn nằm trong hàng đợi runtime ưu tiên sau P0
 multiplayer đang mở.
 
+Hồi quy service bổ sung cùng ngày: Plaza/F5 `7/7`, Custom Map full-game bridge
+`1/1`, và F6 event runtime `13/13` đều PASS. Đây là bằng chứng state/packet/DB
+offline; không thay cho người chơi hai phía đi vào Quảng trường, câu cá, rank,
+giải đấu hoặc map sáng tạo trên Wine.
+
 ### Shop/gear blocker audit · 19/12/2026
 
 Lô `qa1219-shop-unresolved-r3` chạy trên server hiện hành và fixture Shop VI
