@@ -18,6 +18,16 @@ P0 Boss đã được chạy lại bằng recipe semantic thật trên candidate
 idle/BLOCKED lịch sử vẫn giữ nguyên raw; kết quả mới không suy rộng sang các
 biến thể timeout/quit/drop.
 
+`qa1219-tournament-win-chain-current-r8` trên cùng server candidate
+`6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`
+(client package input `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`)
+đạt **TOURNAMENT-BRACKET PASS**: mở bracket `TournamentElim695`, ba vòng QF/SF/F
+đều có `196 → 175 → 180` trên hai stream, DB chuyển `round_stage 1→2→3`,
+champion `pipiz`, `rewarded=1`, và relogin giữ nguyên record/DB hash
+`f170da22d9fdaa525e5e1ff41654e4656de68f4440cfead0605f0b525feb036d`. Evidence
+ở `local/runs/qa1219-tournament-win-chain-current-r8/result.json`; không kế thừa
+chain r7 cũ.
+
 `qa1219-custom-map-runtime-r16v` trên candidate hiện tại (server input
 `6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`, client
 100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`)
@@ -660,8 +670,8 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và các
 follow-up runtime cùng candidate (93 ca, không cộng trùng giữa các lượt):
-**88 PASS, 0 FAIL, 5 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **61/62 PASS, 0 FAIL, 1 BLOCKED**;
+**89 PASS, 0 FAIL, 5 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **62/62 PASS, 0 FAIL, 0 BLOCKED**;
 P1 **25/29 PASS, 4 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
