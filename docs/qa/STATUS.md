@@ -2785,3 +2785,11 @@ khi packet đã được server ghi nhưng snapshot tức thời đến sớm; �
 harness, không thay đổi gameplay/protocol. Cần dùng crop KR đã ghim để đóng phần
 visual, sau đó chạy lại đúng ca này trên build mới nếu có thay đổi ảnh hưởng Shop
 hoặc MyPage.
+
+### T1 baseline sau CharDeco runner · candidate 100 ms · 19/12/2026
+
+`qa1225-t1-post-chardeco` dùng server archive `b58e86f8…` và KR oracle thật
+`/home/admin/boom/clients/kr-00967`: `CATALOG PASS` (373 map, 8.165 stock),
+`L10N PASS` và `RUST PASS` (46 test). Đây là baseline static/wire mới trên HEAD
+`f034b6ca`; không thay thế các verdict runtime và không cộng chéo baseline RC2/
+RC3/RC4.
