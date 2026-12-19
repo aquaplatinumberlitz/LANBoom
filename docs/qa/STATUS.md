@@ -1,5 +1,21 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Shop/gear blocker audit · 19/12/2026
+
+Lô `qa1219-shop-unresolved-r3` chạy trên server hiện hành và fixture Shop VI
+package-matched: `CATALOG` **PASS** (373 map, 8.165 stock). Các ca
+`GEAR-CYCLE`, `GE-BUG-010`, `GE-BUG-011`, `GE-BUG-013`, `GE-BUG-014` và
+`GE-BUG-016` đều được runner ghi **BLOCKED/manual** vì chưa có recipe runtime
+theo danh mục/fixture tương ứng; không có ca nào rơi vào đường generic rồi báo
+PASS sau khi chỉ mở/đóng Shop. Evidence và plan giữ tại
+`local/runs/qa1219-shop-unresolved-r3/`. Đây là xác nhận lại giới hạn công cụ,
+không thay đổi các FAIL/BLOCKED lịch sử hay kết luận gameplay.
+
+Hồi quy tĩnh F4 `kr-wire` đạt **21/21** (`f4_shop_mypage`), gồm ánh xạ Dragoni
+`150151 → PetType 4`, CharDeco cánh/MotionBlur/kính, Boom và mở rộng túi.
+Đây chỉ là bằng chứng codec/catalog; giao dịch mua Dragoni và chu kỳ trang bị
+đầy đủ vẫn chưa được đóng runtime.
+
 ### Monster source-200 ms isolation follow-up · 19/12/2026
 
 Hai lô `qa1219-pve-pen-source200-r1` và
