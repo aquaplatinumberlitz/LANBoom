@@ -1462,6 +1462,24 @@ async fn stream(
                             if let Some(primary) = &mut primary {
                                 primary.sent(&delivery);
                             }
+                            if opcode == kr_wire::kr00967::custom_map::C2S_CUSTOM_MAP_OPCODE
+                                && req_subtype == kr_wire::kr00967::custom_map::C2S_SUB_LOAD_FESTA
+                                && delivery.opcode == kr_wire::kr00967::custom_map::S2C_CUSTOM_MAP_OPCODE
+                                && delivery.object_subtype
+                                    == Some(kr_wire::kr00967::custom_map::S2C_SUB_LOAD_FESTA)
+                            {
+                                let map_count = delivery
+                                    .body
+                                    .get(..2)
+                                    .and_then(|head| {
+                                        kr_wire::read_uint(head, kr_wire::Width::U16).ok()
+                                    });
+                                let _ = resources.events.try_send(serde_json::json!({
+                                    "event": "native_tls_ccfesta_load_replied",
+                                    "bytes": delivery.body.len(),
+                                    "map_count": map_count,
+                                }));
+                            }
                         }
                         if opcode == 268
                             && req_subtype == 6

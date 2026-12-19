@@ -33,6 +33,39 @@ thời, chế độ thường với nhiều map và item phổ biến. Dài hạ
 
 ## Tra nhanh và trạng thái hiện tại
 
+### Bàn giao phiên F6-12 (19/12/2026)
+
+Worktree tiếp tục trên nhánh `feat/f6-full` tại `/mnt/m2sata/lanboom-f6`, sau khi phiên
+`agy` trước hết quota trước khi viết handoff. Commit nền hiện tại là `96b5b5ef`; phần triển
+khai F6-12 của agy vẫn nằm trong working tree. Commit tiếp quản này chỉ ghi chú và thêm
+marker chẩn đoán; phần đang tiếp quản là
+`CCFesta` / **Lễ Hội Sáng Tạo**: wire codec, migration `0019_f6_ccfesta.sql`,
+`f6_ccfesta.rs`, ba map mẫu, cờ `ccfesta`, tích hợp lobby/room/live-fullgame và sprite
+VI/EN đã có sẵn. Hồ sơ RE ở [docs/f6/re-ccfesta.md](f6/re-ccfesta.md).
+
+Build `boom-server`, `kr-service` và `kr-admin` đã đạt. Lượt Wine cô lập đã xác nhận nút
+Festa, tự tạo phòng, map selector, relogin và persistence DB; bằng chứng ở
+`/mnt/m2sata/lanboom-f6-runtime/evidence-f6-ccfesta/`. Lượt đó chưa start được trận thật
+(`Festa match started events: 0`), nên F6-12 vẫn là `BLOCKED/CANDIDATE`, chưa được gọi là
+`PASS WINE THẬT`. Việc tiếp theo là tái lập lỗi Start sau `C->S 268 sub 14`, xác định vì
+sao `native_tls_room_start_written` không xuất hiện, rồi chạy lại một trận Festa thật và
+kiểm điểm/hạng/vé trước khi cập nhật trạng thái hoặc tạo checkpoint.
+
+Kiểm bổ sung ngày 19/12: test `f6_12_ccfesta_schedule_vote_change_and_match_points_persist_across_reopen`
+đã giải mã chính response `666/33` bằng `CustomMapReply::Festa`, xác nhận ba entry map
+`900001..900003` và danh sách vote rỗng. Điều này xác nhận shape rows/indexes của codec ở
+server; nó chưa chứng minh client đã tiêu thụ được response trong Wine. Ảnh
+`03b_ccfesta_map_selector.png` và `04a_ccfesta_with_bot.png` vẫn cho thấy loading modal
+`Bạn chờ chút nha` cùng một native child/browser rectangle ở góc trái. Vì vậy giả thuyết
+đang ưu tiên là đường tải UI/CEF hoặc thứ tự nhận packet trên client, không kết luận lỗi
+Start cho tới khi selector đóng và các card map hiện đầy đủ.
+
+Lượt Wine cô lập tiếp theo đã ghi marker `native_tls_ccfesta_load_replied` với
+`bytes=290`, `map_count=3` ngay sau khi server ghi `666/33`. Server đã gửi đủ ba map,
+nhưng client vẫn giữ modal loading, không có `native_tls_room_start_written`, và DB vẫn
+`play_count=0`, `points=0`, `ticket_qty=1`. Blocker vì vậy nằm sau lúc client nhận/tiêu
+thụ response hoặc ở UI/CEF; ca vẫn `BLOCKED`, chưa nâng thành nghiệm thu trận thật.
+
 **Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
 
 **Pha C (`C0..C6`) đã đạt 100% trong phạm vi đã chốt** (`#1051`–`#1054`). Xem [bảng theo dõi](FULL_GAME_TRACKER.md) để phân biệt phần kiểm trên Wine và phần kiểm tự động.
