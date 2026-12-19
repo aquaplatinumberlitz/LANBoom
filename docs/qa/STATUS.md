@@ -11,6 +11,13 @@ mẫu Nón khớp refs VI). Lượt r5 trước bị guard permission `0600`, r4
 chưa chạy được vì thiếu `pet_target`; cả hai raw đều giữ riêng. Các nhóm
 category/text, CharDeco và character-exclusive còn cần fixture/oracle riêng.
 
+P0 Boss đã được chạy lại bằng recipe semantic thật trên candidate hiện tại:
+`qa1219-pve-boss-current-r3b` **PVE-BOSS PASS** (10 hit, HP/transition
+`205→600→198` trên hai stream), tiếp đó `qa1219-boss-win-current-r3`
+**BOSS-WIN PASS** (Boss → 18 Golem → result, payout, DB và lobby). Các probe
+idle/BLOCKED lịch sử vẫn giữ nguyên raw; kết quả mới không suy rộng sang các
+biến thể timeout/quit/drop.
+
 `qa1219-custom-map-runtime-r16v` trên candidate hiện tại (server input
 `6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`, client
 100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`)
@@ -653,8 +660,8 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và các
 follow-up runtime cùng candidate (93 ca, không cộng trùng giữa các lượt):
-**87 PASS, 0 FAIL, 6 BLOCKED, 0 NOT TESTED,
-0 FLAKY**. Theo mức: P0 **60/62 PASS, 0 FAIL, 2 BLOCKED**;
+**88 PASS, 0 FAIL, 5 BLOCKED, 0 NOT TESTED,
+0 FLAKY**. Theo mức: P0 **61/62 PASS, 0 FAIL, 1 BLOCKED**;
 P1 **25/29 PASS, 4 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
