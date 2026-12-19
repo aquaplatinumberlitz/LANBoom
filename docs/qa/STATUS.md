@@ -67,6 +67,12 @@ action window và settlement/DB đúng trên hai client. Evidence/report nằm t
 `local/runs/qa1219-captain-forest12-after-chardeco/`; timeout, transfer/drop,
 6 ghế và EN/KO vẫn mở.
 
+Lượt `qa1219-pvp-quit-after-chardeco` đạt `CATALOG PASS`, `PVP-QUIT PASS`:
+PvP 2v2 xử lý host thoát khi đồng đội còn sống, chỉ chốt round sau loại cuối,
+action window, settlement và DB khớp. Evidence/report nằm tại
+`local/runs/qa1219-pvp-quit-after-chardeco/`; quit Captain, host/guest drop,
+rejoin và các biến thể 4/6 ghế vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
