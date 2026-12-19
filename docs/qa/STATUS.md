@@ -1,5 +1,22 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GE-BUG-011 Dragoni purchase probe · 19/12/2026
+
+Lượt `qa1219-gebug011-pet-purchase-r2` đã quét sai phạm vi (bỏ qua tab Đề xuất),
+nên giữ nguyên **BLOCKED** lịch sử. Harness đã được sửa để đi đúng danh mục KR
+`[0,7] = Đề xuất/Quay`; r3 xác nhận card Dragoni được render ở đúng đó. Lượt r4
+đã lưu ảnh card nhưng cũng phân loại thành FAIL do chờ dialog mua. Retry sạch
+`qa1219-gebug011-pet-purchase-r5` trên server
+`a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f` và client
+`533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3` ghi
+**BLOCKED** có nguyên nhân cụ thể: client KR 00967 hiển thị Dragoni trong nhóm
+Draw nhưng không có giá, nút `MUA` bị vô hiệu, không phát `C→S 506` và không mở
+dialog. Vì vậy chưa có bằng chứng giao dịch `4100192` là món mua Xu; không patch
+server theo giả định. Mapping tĩnh `150151 → PetType 4` vẫn **PASS** và Pet đã sở
+hữu vẫn có ca `PET-SWAP PASS`; phần mua trực tiếp cần nguồn KR/fixture semantics
+khác trước khi đóng. Evidence runtime ở
+`local/runs/qa1219-gebug011-pet-purchase-r5/GE-BUG-011/1/`.
+
 ### Shop/gear blocker audit · 19/12/2026
 
 Lô `qa1219-shop-unresolved-r3` chạy trên server hiện hành và fixture Shop VI

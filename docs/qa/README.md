@@ -212,6 +212,12 @@ Dragoni, mua 10 hộp giá 1.000 vàng, cho ăn, kiểm tooltip Bé Bông, gắn
 trước 512. Kiểm hai 583, mở lại xem tim, so cả kho và tiền. Không tính là đã mua 4100192.
 Ảnh 006–037 trong `qa1136-swap2/PET-SWAP/1`, đối chứng lỗi `qa1136-fixed`.
 
+`GE-BUG-011` purchase probe phải mở `Đề xuất → Quay` vì SKU `4100192` nằm ở
+`[0,7]` trong `fxstock` (khác Pet `[1,7]`). Nếu card Dragoni hiện nhưng không có
+giá, nút `MUA` bị vô hiệu và không có `C→S 506`, ghi `BLOCKED` kèm ảnh/runtime
+log; không tự đổi category hoặc ép server mua khi chưa có golden chứng minh đây
+là giao dịch trực tiếp trong client KR.
+
 **Cấp trong phòng:** T2 `ROOM-MEDALS` với `rc5-equipped.json` (Unlock All).
 S1 thường: `GE-BUG-015` với `rc5-medals.json`, `LEVEL-EXPIRED` với
 `rc5-medals-expired.json`. A cấp 16 đeo 1600040 ở 218, B cấp 31. Bản hết hạn
