@@ -31,6 +31,12 @@ Golem khớp trên hai client. Evidence/report nằm tại
 `local/runs/qa1219-pve-boss-after-chardeco-r2/`. Các nhánh Boss defeat/quit/drop
 và map Boss khác chưa được đóng.
 
+Lượt `qa1219-pvp-forest02-after-chardeco` đạt `CATALOG PASS`,
+`PVP-FOREST02 PASS`: hai client chọn đúng Forest02, action window, UI map và
+settlement/DB khớp. Evidence/report nằm tại
+`local/runs/qa1219-pvp-forest02-after-chardeco/`; các biến thể PvP draw, quit,
+drop, 4/6 ghế, Forest07/12/14 và Rank vẫn phải kiểm riêng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
