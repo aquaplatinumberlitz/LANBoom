@@ -17,6 +17,15 @@ hữu vẫn có ca `PET-SWAP PASS`; phần mua trực tiếp cần nguồn KR/fi
 khác trước khi đóng. Evidence runtime ở
 `local/runs/qa1219-gebug011-pet-purchase-r5/GE-BUG-011/1/`.
 
+### Ưu tiên mode nhiều người chơi và mode đặc biệt · 19/12/2026
+
+Kiểm T1 sau đợt này đạt: matching/rank/tournament `2/2` test `kr-wire`, Plaza
+F5 `6/6` test liên quan codec, F6 event/trigger `10/10`, và Custom Map F7
+`14/14`. Đây chỉ là gate wire/invariant; chưa cộng thành PASS trận thật cho
+`RANKED-SUPER`, `TOURNAMENT-BRACKET`, `PLAZA-SQUARE`, `PLAZA-FISHING` hoặc
+`CUSTOM-MAP`. Các mode này vẫn nằm trong hàng đợi runtime ưu tiên sau P0
+multiplayer đang mở.
+
 ### Shop/gear blocker audit · 19/12/2026
 
 Lô `qa1219-shop-unresolved-r3` chạy trên server hiện hành và fixture Shop VI
