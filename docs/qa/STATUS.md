@@ -36,6 +36,10 @@ trước khi sửa. `GE-BUG-013` còn FAIL harness ở thao tác tháo MotionBlu
 trong khi regression Rust và các lượt gắn đã xác nhận native slot; cần fixture
 tọa độ/golden ba lớp. Thuê/hết hạn và ID/Cờ/Nền/Sàn phía peer vẫn cần lô riêng.
 
+T1 hiện tại `qa1225-t1-current-r2` đạt `CATALOG PASS` (373 map, 8.165 stock),
+`L10N PASS` và `RUST PASS` 46 test trên cùng archive; lượt r1 thiếu `--server`
+được giữ như lỗi tham số, không tính vào baseline.
+
 ### Priority-mode focused regression · 19/12/2026
 
 Trên HEAD `82ba4f62`, bộ hồi quy state/packet đạt `RANKED-SUPER` và
