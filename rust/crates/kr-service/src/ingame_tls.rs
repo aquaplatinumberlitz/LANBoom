@@ -1424,10 +1424,41 @@ async fn stream(
                 }
                 let owner = driver.authorities().first()
                     .ok_or_else(|| io::Error::other("native full-game owner absent"))?.clone();
+                if opcode == 695 {
+                    let policy = resources.bot_manager.as_ref().map(|bm| {
+                        let p = owner.player();
+                        serde_json::json!({
+                            "bot_mode": bm.bot_mode().as_str(),
+                            "allow_matchmaking": bm.player_allows_matchmaking_bots(
+                                (p.account_id > 0).then_some(p.account_id),
+                                &p.display_name,
+                            ),
+                        })
+                    });
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_f6_bot_policy",
+                        "policy": policy,
+                    }));
+                }
                 let in_room = room.in_room();
                 let in_waiting_room = room.in_waiting_room();
                 let req_subtype = input.subtype();
                 let owner_player_id = owner.player().player_id;
+                if opcode == 268
+                    && req_subtype == 6
+                    && let Ok(kr_wire::kr00967::custom_map::CustomMapRequest::Load { load }) =
+                        kr_wire::kr00967::custom_map::CustomMapRequest::decode(
+                            input.mode(), req_subtype, input.body(),
+                        )
+                {
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_custom_map_load_request",
+                        "player_id": owner_player_id,
+                        "key": load.key,
+                        "is_kind_1": load.is_kind_1,
+                        "query_bytes": load.query.len(),
+                    }));
+                }
                 let equip_512_body = (opcode == 512 && !character_refresh).then(|| input.body().to_vec());
                 match live
                     .hub
@@ -1436,6 +1467,38 @@ async fn stream(
                 {
                     Ok(deliveries) => {
                         for delivery in deliveries {
+                            if delivery.opcode == kr_wire::kr00967::custom_map::CustomMapReply::OPCODE
+                                && delivery.object_subtype == Some(24)
+                            {
+                                let decoded = kr_wire::kr00967::custom_map::CustomMapReply::decode(
+                                    kr_wire::kr00967::OBJECT_PACKET_MODE,
+                                    24,
+                                    &delivery.body,
+                                )
+                                .ok()
+                                .and_then(|reply| match reply {
+                                    kr_wire::kr00967::custom_map::CustomMapReply::Load { load } =>
+                                        Some(serde_json::json!({
+                                            "key": load.key,
+                                            "is_kind_1": load.is_kind_1,
+                                            "map_bytes": load.map.0.len(),
+                                            "a": load.a,
+                                            "b": load.b,
+                                            "text_bytes": load.text.len(),
+                                        })),
+                                    _ => None,
+                                });
+                                let _ = resources.events.try_send(serde_json::json!({
+                                    "event": "native_tls_custom_map_load_delivery",
+                                    "player_id": owner_player_id,
+                                    "opcode": delivery.opcode,
+                                    "subtype": delivery.object_subtype,
+                                    "bytes": delivery.body.len(),
+                                    "sha256": crate::sha256_hex(&delivery.body),
+                                    "in_room": in_room,
+                                    "decoded": decoded,
+                                }));
+                            }
                             live_fullgame::primary_write(driver, &mut lane, &mut send, &delivery).await?;
                             if let Some(primary) = &mut primary {
                                 primary.sent(&delivery);
@@ -3211,6 +3274,7 @@ pub(crate) async fn serve(
                 config,
                 profile.accounts.as_ref(),
                 two.channel_port,
+                events.clone(),
             )
             .await?;
             if let (Some(hub), Some(indices)) = (&hub, custom_map_table_indices) {

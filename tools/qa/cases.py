@@ -138,7 +138,7 @@ MAP-FIRST|P1|C|create map map map map map map leave|Open AI picker once on entry
 MAP-EARLY|P1|C|create map map map map map map leave|Open AI picker before setup; verify four map previews and two rejected choices|map-early
 PLAZA-SQUARE|P1|C|login create leave logout|Quảng trường: vào LobbySquare, đồng bộ người chơi/di chuyển, cổng khu vực, mở Shop rồi quay lại và thoát sạch|
 PLAZA-FISHING|P1|C|login create leave logout|Câu cá: vào khu câu, thả cần, nhận tín hiệu cá cắn, bắt cá, thưởng và số dư đúng một lần, quay về sảnh|
-CUSTOM-MAP|P1|C|login create ready play result return_room leave|Map sáng tạo: tạo/sửa/kiểm tra/lưu/chọn map, đồng bộ hai phía, chơi đúng mục tiêu và lưu kết quả|
+CUSTOM-MAP|P1|C|login create ready play result return_room leave|Map sáng tạo: tạo/sửa/kiểm tra/lưu/chọn map, đồng bộ hai phía, chơi đúng mục tiêu và lưu kết quả|custom-map
 ROOM-QUIT|P0|C|create team ready play result return_room ready play quit_match|Both seats quit Forest07 in turn; check forfeit, rewards, rejoin and host transfer|forfeit
 ROOM-HOST-DROP|P0|C|create team drop_host login join ready leave_ready|Close host game after guest Ready; same S1, new login, same room and new host|host-drop
 CAPTAIN-HOST-DROP|P0|C|create team start drop_battle login join ready leave_ready|Forest07 Captain 1v1: host disconnects, guest wins once, host logs in and rejoins without Ready or reward|captain-drop

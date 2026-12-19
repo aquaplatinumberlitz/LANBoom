@@ -100,6 +100,7 @@ pub(super) struct State {
     pre_match_exp: Vec<u64>,
     last_chat: Option<Instant>,
     lobby_chat: Option<lobby_chat::Visit>,
+    custom_map_replayed: bool,
 }
 impl State {
     pub(super) fn in_room(&self) -> bool {
@@ -180,6 +181,26 @@ impl State {
             return Ok(false);
         }
         let opcode = input.opcode;
+        // The client can consume the initial 666/24 while transitioning from
+        // the CustomMap dialog into the room. Replay it once on a waiting-room
+        // keepalive after the roster and map table are visible.
+        if opcode == 15
+            && resources.player_full_game_mode
+            && self.in_waiting_room()
+            && !self.custom_map_replayed
+            && let Some(owner) = driver.authorities().first()
+            && let player_id = owner.player().player_id
+            && let Some(hub) = resources.full_game.as_ref()
+            && let Ok(res) = hub.resolve_custom_map_for_room(player_id, None, None)
+        {
+            live_fullgame::primary_write(driver, lane, send, &res.load_delivery).await?;
+            self.custom_map_replayed = true;
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_custom_map_load_replayed",
+                "player_id": player_id,
+                "stream_id": stream_id,
+            }));
+        }
         if opcode == 44 && f2_special::consume_lua_trigger_44(input.body(), resources).is_ok() {
             driver.inspect().await?;
             return Ok(true);
@@ -510,6 +531,7 @@ impl State {
                         }
                     }
                     self.relay_wake = driver.authorities().first().map(|a| a.relay_wake.clone());
+                    self.custom_map_replayed = false;
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
                         if opcode == 81

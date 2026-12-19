@@ -66,8 +66,6 @@ def select(args):
         raise ValueError("unknown case for tier/lane: " + str(sorted(unknown)))
     if args.case:
         selected = {"CATALOG", *args.case}
-        if "MAP-LOCALE" in selected:
-            selected.add("GOLEM-SYNC")
         if {"BOSS-GAUGE", "BOSS-CLOCK"}.intersection(selected):
             selected.add("BOSS-GOLEM")
         if "SHOP-SELL-NAME" in selected:
@@ -220,14 +218,6 @@ def main():
                     reason = f"{len(catalog['maps'])} map geometries, {len(catalog['shop'])} stock rows"
                 elif case.lane == "data":
                     reason = static(case, dest, deadline)
-                elif case.recipe == "map-locale":
-                    from qa.golem import picker_language
-
-                    attempts = report.data["cases"]["GOLEM-SYNC"]["attempts"]
-                    if not attempts:
-                        raise FileNotFoundError("no Golem picker capture")
-                    status, reason = picker_language(run / attempts[-1]["evidence"], dest)
-                    returned = True
                 elif case.recipe in {"boss-gauge", "boss-clock"}:
                     from qa.golem import clock, gauge
 

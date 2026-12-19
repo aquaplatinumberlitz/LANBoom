@@ -27,6 +27,13 @@ python3 tools/run_qa.py T3 --run candidate-plan --plan
   Các ca đọc lại ảnh hóa đơn, HUD và dấu người chơi chỉ chấm hiển thị. Lấy bằng chứng
   đăng nhập, mua bán và thi đấu từ ca chạy client. Trong `maps`, `map-first` và
   `map-early` chỉ chấm chọn và xem trước Pen/Seal, không chấm kết quả trận.
+- `CUSTOM-MAP` dùng recipe chung `tools/qa/custom_map.py`. Trên Wine/Xvfb phải
+  đặt `KR_HEADLESS_NO_CEF=1` để danh sách New/Best không tạo thumbnail `libcef`
+  rồi làm `CA.exe` crash; tab MÁY TÍNH và Load vẫn chạy native. Lệnh mẫu:
+  `KR_HEADLESS_NO_CEF=1 unshare -Urn python3 tools/run_qa.py T2 --run custom-map-rN --case CUSTOM-MAP ...`.
+  Đây chỉ là giới hạn môi trường, không làm rỗng danh sách trên build phát hành.
+  Mỗi lượt Wine còn giữ `rust-events.jsonl` thô để phân tích `start_rejection`,
+  `map_rejection` và các packet lifecycle ngoài projection ngắn.
 - Tiếp tục với cùng HEAD, diff, công cụ, gói, ảnh, fixture, seed và danh sách ca;
   bỏ qua PASS, FLAKY và FAIL đã ghi. Muốn thử lại FAIL thì thêm `--retry-failed`.
   PASS sau FAIL là FLAKY. Có `pending`: kiểm biên nhận, ảnh, số dư và túi trước,

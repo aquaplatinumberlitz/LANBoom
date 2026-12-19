@@ -1124,6 +1124,15 @@ impl crate::f6_matchmaking_tournament::MatchBotFiller for BotManagerMatchBotFill
                     self.manager
                         .host_match_room_with_bots(&title, req.bot_count, diff, 1),
                 )?;
+        if let Some(events) = &self.manager.events {
+            let _ = events.try_send(serde_json::json!({
+                "event": "bot_match_room_hosted",
+                "queue_kind": format!("{:?}", req.queue_kind),
+                "room_session": hosted_room.0,
+                "room_id": hosted_room.1,
+                "bot_count": req.bot_count,
+            }));
+        }
         Ok(BotFillOutcome {
             bot_names,
             hosted_room: Some(hosted_room),

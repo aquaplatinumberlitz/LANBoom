@@ -32,7 +32,7 @@ use kr_wire::kr00967::{
         NativeSpawnGroup,
     },
 };
-use kr_wire::{read_uint, Width};
+use kr_wire::{Width, read_uint};
 use std::{
     collections::HashMap,
     io,
@@ -2836,6 +2836,10 @@ impl DeepF4Service {
 struct CustomMapLobby {
     store: CustomMapStore,
     last_loaded: HashMap<i64, NativeMapRecord>,
+    // `P_REQ_LOAD` carries a caller-owned query which KR echoes in `P_RES_LOAD`.
+    // Preserve it for the later room handoff instead of manufacturing an empty
+    // query that the client cannot associate with its pending map load.
+    last_load_query: HashMap<i64, Vec<u8>>,
     table_indices: Option<[(u16, u32); 5]>,
 }
 impl CustomMapLobby {
@@ -2843,6 +2847,7 @@ impl CustomMapLobby {
         Self {
             store,
             last_loaded: HashMap::new(),
+            last_load_query: HashMap::new(),
             table_indices: None,
         }
     }
@@ -2859,6 +2864,8 @@ impl CustomMapLobby {
             }
             let record = self.store.load_native(load.key).map_err(|_| denied())?;
             self.last_loaded.insert(player.player_id, record.clone());
+            self.last_load_query
+                .insert(player.player_id, load.query.clone());
             let mut payload = record.load_reply(load.query.clone());
             // `0x005A596A` stores `CustomMapLoad.is_kind_1` into `[CCustomMapMgr + 0x588]` (`is_festa_map`);
             // player-published CustomMaps must keep `is_kind_1 = false` so `Stage 12` displays
@@ -3001,7 +3008,18 @@ impl CustomMapLobby {
         } else {
             Vec::new()
         };
-        let mut load = record.load_reply(Vec::new());
+        let query = self
+            .last_load_query
+            .get(&player_id)
+            .cloned()
+            .filter(|query| !query.is_empty())
+            .or_else(|| {
+                NativeCustomMap::decode_stream(record.blob())
+                    .ok()
+                    .map(|map| map.map_name)
+            })
+            .unwrap_or_default();
+        let mut load = record.load_reply(query);
         load.is_kind_1 = false;
         let load_reply = CustomMapReply::Load { load };
         let load_body = load_reply.encode().map_err(|_| denied())?;
@@ -3347,12 +3365,22 @@ mod tests {
         lobby
             .last_loaded
             .insert(1, lobby.store.load_native(entry2.id).unwrap());
+        lobby.last_load_query.insert(1, b"play".to_vec());
 
         let resolved = lobby.resolve_for_room(1, Some(230), None).expect("resolve");
         assert_eq!(resolved.code, 230);
         assert_eq!(resolved.table_index, 502);
         assert_eq!((resolved.width, resolved.height), (21, 21));
         assert_eq!(resolved.block_cells, vec![(1, 1), (2, 1)]);
+        let CustomMapReply::Load { load } = CustomMapReply::decode(
+            OBJECT_PACKET_MODE,
+            resolved.load_delivery.object_subtype.expect("load subtype"),
+            &resolved.load_delivery.body,
+        )
+        .expect("room load reply") else {
+            panic!("expected room load reply");
+        };
+        assert_eq!(load.query, b"play");
 
         let _ = std::fs::remove_dir_all(dir);
     }
