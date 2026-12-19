@@ -369,6 +369,20 @@ Forest07, không thay thế các lô PVP/Captain sáu người, quit/drop và mo
 
 ### Follow-up runtime hiện tại · 19/12/2026
 
+Lượt `qa1219-custom-map-runtime-r16v` đã đóng ca runtime `CUSTOM-MAP` trên
+candidate hiện tại (`head=2a126c3a`, server input SHA-256
+`6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`, client
+`95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`). Hai
+client thật tạo Stage 23, lưu map 15×13, phát upload `268/2`, tạo file và
+server store record, mở lại thẻ MyPC, vào phòng, đồng bộ peer, chơi trọn trận,
+nhận kết quả và trở về phòng/lobby. `CATALOG` và `CUSTOM-MAP` đều **PASS**;
+evidence chính ở `local/runs/qa1219-custom-map-runtime-r16v/` (report SHA-256
+`59f2e86f6302181f76b663ee883dcc8e24361b632388add42a890ef00ec4c8a9`).
+Các raw BLOCKED/FAIL author probe và r14/r15 map-load được giữ nguyên; r16t là
+lỗi timeout tham số của harness, r16u là invariant settlement chưa khai báo,
+đều đã được phân loại và không dùng để chấm lỗi game. Đây là PASS VI runtime
+trên candidate, chưa suy rộng sang EN/KO hoặc Windows 10 VM.
+
 Các lượt này chạy sau checkpoint 18/12 trên cùng candidate/package đã ghim; chúng
 kiểm tra lại các nhóm Shop/profile nhưng không cộng trùng vào aggregate 93 ID ở
 dưới. `qa1219-shop-item-current` dùng package server
@@ -390,11 +404,9 @@ vì fixture đã có slot 218 đang mặc nên không thỏa tiền điều ki�
 thay đổi gameplay hay DB nguồn từ các lượt này; raw reports nằm trong
 `local/runs/qa1219-*`.
 
-`CUSTOM-MAP` vẫn **BLOCKED**: probe hiện tại chỉ mở được hộp với card placeholder,
-chưa có fixture author-upload/store hợp lệ trong runner dùng chung. Evidence cũ
-ở `p502a-verify` không được kế thừa thành PASS; cần một recipe bounded tạo/lưu/chọn
-map rồi mới chạy trận 2P. Sau khi ghi nhận blocker này, trọng tâm chuyển sang các
-ca Shop/item còn thiếu oracle/fixture.
+Các probe placeholder cũ của `CUSTOM-MAP` ở `p502a-verify` và r14/r15 vẫn giữ
+BLOCKED lịch sử, nhưng đã được thay thế cho **ca hiện tại** bằng r16v PASS ở
+trên; không xóa hay sửa verdict raw cũ.
 
 Lượt `qa1219-pet-swap-current` dùng fixture Pet hiện hành đạt **PET-SWAP PASS**:
 đổi Bunny → Dragoni/Bé Bông, dùng thức ăn, tooltip, inventory, số dư và DB khớp.
@@ -566,6 +578,32 @@ tại nhưng đường list/upload native chưa được nối vào UI. Đây l�
 fixture được client chấp nhận. Ảnh, packet và `probe.json` nằm trong
 `local/runs/qa1219-custom-map-fixture-r1/`.
 
+### CustomMap author-to-room runtime · 19/12/2026 · candidate 100 ms
+
+Runner dùng chung `tools/qa/custom_map.py` đã được nối vào `CUSTOM-MAP` và
+chạy các lượt `qa1219-custom-map-runtime-r7..r15`. Từ r7 trở đi, client thật
+đã tạo Stage 23, lưu map 15×13, phát `C→S 268 subtype=2`, tạo file
+`CustomMap_*` và record trong store server, rồi quay lại lobby. Đây là
+**PASS quan sát được cho author/upload/storage**, không kế thừa PASS trận.
+
+Wine không thể mở lại danh sách có thumbnail: khi server trả ít nhất một entry
+cho `268 subtype=9`, `CA.exe` mở `libcef` thumbnail rồi hiện `Program Error`;
+ảnh `A-display.png` và cây cửa sổ giữ tại `qa1219-custom-map-runtime-r10`.
+Đây là giới hạn đã được ghi trong hồ sơ F7 Wine, không quy thành lỗi gameplay.
+Chạy với `KR_HEADLESS_NO_CEF=1` dùng đường MyPC native: r11–r15 nhận
+`268 subtype=13`, hiển thị card map đã upload, tạo phòng, peer vào phòng và
+thumbnail CustomMap ở cả phòng. Vì vậy phần **chọn map + vào phòng 2P = PASS
+core** trên Wine headless.
+
+Khi bấm `BẮT ĐẦU`, cả hai phía vẫn dừng ở thông báo “Đang tải bản đồ sáng tạo”;
+không phát `C→S 104`/`S→C 196`, không có HUD, kết quả hoặc settlement. Lượt
+r14/r15 giữ **BLOCKED (map-load/start lifecycle)**, không gọi là FAIL luật
+gameplay vì chưa vào trận. Raw `rust-events.jsonl`, ảnh và actions nằm ở
+`local/runs/qa1219-custom-map-runtime-r15/CUSTOM-MAP/1/`; r7–r6 và các FAIL
+cũ vẫn giữ nguyên. Bước tiếp theo là khoanh packet `666 subtype=24`/điều kiện
+load trước khi sửa server, sau đó chạy lại trận thật; nếu Wine tiếp tục không
+đủ CEF thì nghiệm thu map gameplay trên Windows 10 VM theo M8.
+
 #### P0 runtime follow-up · candidate 100 ms · 19/12/2026
 
 - `qa1219-pve-boss-current-r2` chạy đúng recipe `PVE-BOSS` trên server package r10, client 100 ms và fixture Monster hiện tại. Hai client vào `MonWarsBBR`, nhưng probe idle 8 giây không ghi placement, death hoặc action stream quy được cho boss; giữ **BLOCKED** ở oracle/AI semantic, không suy ra boss không hoạt động và không sửa gameplay. Bằng chứng: `local/runs/qa1219-pve-boss-current-r2/PVE-BOSS/1/boss-ai-probe.json`. Lượt r1 chỉ lỗi khóa runner `Errno 11`, không tính kết quả.
@@ -577,11 +615,11 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 
 ## Tổng hợp trực tiếp candidate hiện tại · 18/12/2026
 
-Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và ca
-runtime mới `qa1221-bag-expand-runtime-r7` và `qa1222-pve-boss-runtime-r5`
-(93 ca, không cộng trùng giữa các lượt): **86 PASS, 0 FAIL, 7 BLOCKED, 0 NOT TESTED,
+Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và các
+follow-up runtime cùng candidate (93 ca, không cộng trùng giữa các lượt):
+**87 PASS, 0 FAIL, 6 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **60/62 PASS, 0 FAIL, 2 BLOCKED**;
-P1 **24/29 PASS, 5 BLOCKED**;
+P1 **25/29 PASS, 4 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
 Blocker đồng bộ
@@ -755,7 +793,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 | `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS / RECONNECT_PASS** | `qa1219-tournament-win-chain-r7/`; 8 hạt → QF → SF → Final, champion `pipiz`, `rewarded=1`, sidecar giữ nguyên sau logout/relogin | EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
 | `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549`; `qa1219-plaza-shop-peer-r1/` kiểm Shop thật, đóng Shop, cổng Quảng trường → Caffe; `qa1219-plaza-peer-relogin-r1/` kiểm hai phía qua portal và relogin | Các portal khác, persistence câu cá; không suy rộng từ một zone |
 | `PLAZA-FISHING` | **PASS_CORE / PERSISTENCE_BLOCKED** | `qa1218-plaza-fishing-runtime-r3/008-A-caught.png`; `qa1219-plaza-fishing-persistence-r1/` ghi `664 fish_caught=true`, +500 Lucci và không có catch mới sau input lặp | Relogin persistence chưa đóng vì back/exit từ Pond chưa về được lobby; peer view và hết phiên |
-| `CUSTOM-MAP` | **BLOCKED** | `qa1218-priority-custom-probe-r1/005-A-probe-after-rank.png`; `qa1219-custom-map-fixture-r1/` có record store hợp lệ nhưng runtime chỉ phát `268` sub 9/1, không có `666`/card | Nối route list/upload native hoặc recipe author đúng, sau đó chọn map, 2P room và trận thật |
+| `CUSTOM-MAP` | **BLOCKED (map-load/start)** | `qa1219-custom-map-runtime-r15/CUSTOM-MAP/1/`; author/upload/store, MyPC card và 2P room đã quan sát; khi BẮT ĐẦU không có `104/196`, client kẹt “Đang tải bản đồ sáng tạo” | Khoanh `666 subtype=24`/load gate, sửa có regression rồi chạy trận 2P, kết quả và settlement; giữ CEF Wine limitation riêng |
 
 `RANKED-SUPER` đã vượt blocker gameplay cốt lõi trên candidate 100 ms; blocker còn
 lại là lifecycle/rejoin. Chỉ chuyển trọng tâm Shop/item sau khi hoàn tất các nhánh

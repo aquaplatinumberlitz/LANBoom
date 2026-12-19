@@ -1,0 +1,184 @@
+"""Bounded native CustomMap author-to-match recipe.
+
+Coordinates are expressed in the 800x600 client canvas. The route is kept in
+one reusable recipe because the same sequence is needed for every F7 retry.
+It records packet and filesystem evidence separately from visual screenshots.
+"""
+
+import time
+
+from .actions import wait
+from .report import save
+
+
+def _click(who, x, y, delay=0.8):
+    who.click(x, y)
+    time.sleep(delay)
+
+
+def _has_event(batch, start, event, **fields):
+    return any(
+        row.get("event") == event and all(row.get(k) == v for k, v in fields.items())
+        for row in batch.events()[start:]
+    )
+
+
+def _wait_event(batch, start, event, seconds=15, **fields):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if _has_event(batch, start, event, **fields):
+            return
+        time.sleep(0.12)
+    raise TimeoutError(f"missing {event} {fields}")
+
+
+def _wait_custom_map_dialog(host, seconds=10):
+    """Wait for the native cyan CustomMap modal before sending card input.
+
+    The KR client creates the CEF-backed child asynchronously after the lobby
+    button click.  A fixed one-second sleep can leave the click on the lobby
+    underneath (r7), producing a misleading missing-card result.  The modal's
+    stable title rail is cyan at this point; this is only a readiness signal,
+    not a visual golden verdict.
+    """
+    def ready():
+        frame = host.frame()
+        # The tab strip is dark blue at y=110; the stable cyan title rail is
+        # above it.  Keep the sample away from the cursor and card thumbnails.
+        r, g, b = frame.getpixel((400, 50))
+        return frame if g > 180 and b > 180 and r < 100 else None
+
+    return wait(ready, host.until(seconds), "CustomMap modal")
+
+
+def _window_dump(host, path):
+    """Persist visible X11 windows for diagnosing the Wine CEF child."""
+    ids = host.xdo("search", "--onlyvisible", "--name", ".", optional=True).split()
+    rows = []
+    for wid in ids:
+        name = host.xdo("getwindowname", wid, optional=True).strip().replace("\n", " ")
+        geom = host.xdo("getwindowgeometry", "--shell", wid, optional=True).strip().replace("\n", " ")
+        rows.append({"id": wid, "name": name, "geometry": geom, "main": wid == host.window})
+    path.write_text("\n".join(f"{row}" for row in rows) + "\n", encoding="utf-8")
+
+
+def play(batch, host, guest):
+    """Create, upload, select and play one native CustomMap with two clients."""
+    if guest is None:
+        raise FileNotFoundError("CustomMap requires a second client")
+
+    host.screen("lobby")
+    guest.screen("lobby")
+    _click(host, 703, 35)                 # NHÀ SÁNG TẠO
+    _click(host, 478, 99)                 # MÁY TÍNH
+    host.snap("custommap-mypc-before")
+    _click(host, 133, 247, 1.8)           # slot 0: TẠO BẢN ĐỒ MỚI
+    host.snap("custommap-editor-guide")
+    _click(host, 20, 582, 0.8)            # first-run guide close
+    _click(host, 63, 21, 0.9)             # folder/template button
+    host.snap("custommap-template-dialog")
+    _click(host, 556, 372, 0.6)           # valid 15x13 template
+    _click(host, 330, 472, 1.0)           # ÁP DỤNG
+    _click(host, 674, 272, 0.3)           # palette block
+    for x, y in ((320, 310), (360, 310), (400, 350), (440, 350)):
+        _click(host, x, y, 0.2)
+    host.snap("custommap-editor-drawn")
+
+    upload_start = len(batch.events())
+    _click(host, 713, 579, 1.0)           # LƯU BẢN ĐỒ
+    host.snap("custommap-save-dialog")
+    _click(host, 343, 518, 1.5)           # popup LƯU
+    host.xdo("key", "Return")
+    _wait_event(batch, upload_start, "native_tls_live_fullgame_dispatched", 18,
+                opcode=268, subtype=2)
+    host.snap("custommap-uploaded")
+
+    game_root = batch.stage / "A"
+    game_dir = game_root / "CustomMap"
+    game_maps = [str(path.relative_to(game_root)) for path in game_dir.rglob("*")
+                 if path.is_file()] if game_dir.is_dir() else []
+    store_dir = batch.db.with_name(batch.db.name + ".custom-maps")
+    store_files = [str(path.relative_to(store_dir)) for path in store_dir.rglob("*")
+                   if path.is_file()] if store_dir.is_dir() else []
+    if not game_maps:
+        raise AssertionError("Stage 23 save did not create a local CustomMap file")
+    if not store_files:
+        raise AssertionError("CustomMap upload did not persist a server store record")
+
+    exit_start = len(batch.events())
+    _click(host, 20, 15, 0.8)             # back arrow opens exit confirmation
+    _click(host, 343, 395, 1.8)           # ĐỒNG Ý
+    _wait_event(batch, exit_start, "native_tls_f4_stage_returned_to_lobby", 18)
+    host.screen("lobby")
+
+    # CEF's child window can remain focused after Stage 23 closes. Escape it,
+    # then require the native list request before clicking the uploaded card.
+    _window_dump(host, batch.dest / "custommap-windows-before-reopen.txt")
+    host.xdo("key", "Escape")
+    reopen = len(batch.events())
+    _click(host, 703, 35, 0.4)
+    # The first click creates the list shell; MÁY TÍNH is a second native tab
+    # action (268 subtype 1) and is what makes the card grid render.
+    _click(host, 478, 99, 1.0)
+    host.snap("custommap-reopen-clicked")
+    _window_dump(host, batch.dest / "custommap-windows-after-reopen.txt")
+    host.snap("custommap-reopen-dialog", _wait_custom_map_dialog(host))
+    # The list reopens on the last-used MÁY TÍNH tab on KR 00967. Try its
+    # uploaded card first; only switch the tab when the first click did not
+    # create a room request.
+    _click(host, 90, 311, 1.2)
+    if not _has_event(batch, reopen, "native_tls_live_fullgame_dispatched", opcode=268, subtype=1):
+        host.xdo("key", "Escape")
+        _click(host, 703, 35, 1.0)
+        _click(host, 478, 99, 1.2)
+        _click(host, 90, 311, 1.2)
+    host.snap("custommap-uploaded-mypc")
+    room_start = len(batch.events())
+    _click(host, 90, 311, 1.6)            # CHƠI on slot 0 card
+    _wait_event(batch, room_start, "native_tls_room_setup_written", 20)
+    host.screen("room")
+
+    guest.join()
+    guest.screen("room")
+    _click(guest, 701, 301, 0.5)           # team B
+    # The host seat is already ready when the room is created; only the guest
+    # sends the 110 Ready request.  Calling host.ready here toggles the owner
+    # back to unready on the KR room UI.
+    guest.ready(host)
+    # The owner is auto-ready when a CustomMap room is created; synchronize
+    # the reusable state model with that native UI state before starting.
+    host.state = "room"
+    # CustomMap 666/24 is asynchronous; give both clients a bounded native
+    # map-load window before host start, matching KR transition timing.
+    time.sleep(3.0)
+    host.start_match(guest)
+    # Fresh prefixes show the native first-match movement tutorial over the
+    # HUD. Close it on both peers before the bounded gameplay actions.
+    host.xdo("key", "Escape")
+    guest.xdo("key", "Escape")
+    time.sleep(0.5)
+    host.snap("custommap-match-host")
+    guest.snap("custommap-match-guest")
+    guest.hold("space", 0.16)
+    batch.event(room_start, "native_tls_room_s2c", 175, 30)
+    host.screen("result", 8)
+    guest.screen("result", 8)
+    host.state = guest.state = "result"
+    # A fresh prefix may keep the native result overlay until Return; close it
+    # explicitly so the room refresh packet is observed within the batch.
+    host.xdo("key", "Return")
+    guest.xdo("key", "Return")
+    time.sleep(0.8)
+    batch.event(room_start, "native_tls_room_return_refreshed", seconds=30)
+    host.screen("room")
+    guest.screen("room")
+    host.state = guest.state = "room"
+    host.leave()
+    guest.leave()
+    save(batch.dest / "custom-map-evidence.json", {
+        "upload_events": batch.events()[upload_start:],
+        "local_custom_map_files": game_maps,
+        "server_store_files": store_files,
+        "lifecycle": "author -> upload -> room -> peer sync -> match -> result -> lobby",
+    })
+    return "PASS", "native author/upload/store, two-client sync and match lifecycle"
