@@ -233,6 +233,12 @@ Lượt `qa1219-turtle-defeat-after-chardeco` đạt `CATALOG PASS`,
 Turtle đúng. Evidence/report nằm tại
 `local/runs/qa1219-turtle-defeat-after-chardeco/`.
 
+Lượt `qa1219-boss-host-quit-after-chardeco-r2` đạt `CATALOG PASS`,
+`BOSS-HOST-QUIT PASS`: host rời Boss, kết quả/settlement, action window và DB
+khớp trên hai phía. Evidence/report nằm tại
+`local/runs/qa1219-boss-host-quit-after-chardeco-r2/`; lượt r1 lỗi đường dẫn
+fixture trước khi khởi chạy và được giữ riêng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
