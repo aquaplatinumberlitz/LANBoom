@@ -169,6 +169,15 @@ ca chỉ kiểm hit/removal, không tuyên bố thắng hay visual count. Eviden
 nằm tại `local/runs/qa1219-snow-hit-after-chardeco-r2/`. Lượt r1 lỗi đường dẫn
 fixture trước khi khởi chạy và được giữ riêng.
 
+`qa1219-snow-column-after-chardeco-r2` đã vào runtime nhưng giữ **BLOCKED** vì
+chỉ quan sát được 1/5 removals của cột giữa; không suy ra lỗi wave/server. Raw
+report nằm tại `local/runs/qa1219-snow-column-after-chardeco-r2/`.
+
+Lượt `qa1219-pen-roster-after-chardeco-r2` đạt `CATALOG PASS`, `PEN-ROSTER PASS`:
+`MonPen01` phát đúng 10 delegations trên mỗi client và HUD hai phía khớp; đây
+chỉ là kiểm roster ban đầu, chưa chấm AI/hit/thắng. Evidence/report nằm tại
+`local/runs/qa1219-pen-roster-after-chardeco-r2/`.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
