@@ -1,0 +1,67 @@
+{
+  "schema": "lanboom.qa.chardeco-golden.v1",
+  "source": "kr_static",
+  "status": "confirmed",
+  "client": "KR-00967",
+  "pack": "CharTE",
+  "pack_sha256": {
+    "idx": "9095e77f111420b6ca7a65ba93326c1e9e2a20cb52ba051b7a6a0f753beea13e",
+    "idd": "045cef30a9f0a6fd5d161875e05d93917403a687991752f68f7ab87e9f5fd8fc"
+  },
+  "layers": {
+    "glasses": {
+      "sys_item_id": 35075,
+      "field_68": 0,
+      "field_80": 126,
+      "entry": "Icon/CharDeco_A0126icon",
+      "png": "local/golden-evidence/ge-bug-013/glasses.png",
+      "sha256": "25faef5dce094f65af4d0c3064654a7163f7f56970505f5ab0cb1385e2219671",
+      "size": [
+        40,
+        28
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        40,
+        28
+      ]
+    },
+    "wing": {
+      "sys_item_id": 702,
+      "field_68": 4,
+      "field_80": 9,
+      "entry": "Icon/CharDeco_E0001icon",
+      "png": "local/golden-evidence/ge-bug-013/wing.png",
+      "sha256": "37975c3829d97bcf3cfec01e4e93c91731673b2240a73d911ab79b661fc094e2",
+      "size": [
+        33,
+        17
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        33,
+        17
+      ]
+    },
+    "motionblur": {
+      "sys_item_id": 10007,
+      "field_68": 8,
+      "field_80": 4,
+      "entry": "Icon/CharDeco_I0004Icon",
+      "png": "local/golden-evidence/ge-bug-013/motionblur.png",
+      "sha256": "89c9d7c91ef38f0aad71f1f026325c8e5ce301140552720e811881282c79a57f",
+      "size": [
+        27,
+        33
+      ],
+      "alpha_bbox": [
+        0,
+        0,
+        27,
+        33
+      ]
+    }
+  }
+}

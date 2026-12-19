@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 from qa.cases import RUST, Case, registry
@@ -152,7 +153,7 @@ def main():
         **{k: Path(fixture[k]) for k in ("player", "db", "refs") if k in fixture},
     }
     pins.update({f"kr{i}": args.kr / f"fxstock{i}.ini" for i in range(4)})
-    if fixture and any(case.recipe == "boom-art" for case in cases):
+    if fixture and any(case.recipe in {"boom-art", "gear-cycle", "chardeco-layers"} for case in cases):
         fixture["kr"] = args.kr
         pins.update({name: args.kr / name for name in ("CharTE.idx", "CharTE.idd")})
     if fixture.get("refs"):
@@ -286,6 +287,7 @@ def main():
                         if missing:
                             status, reason = "BLOCKED", "contact OK; also need " + ", ".join(missing)
             except (FileNotFoundError, ImportError, BlockingIOError) as exc:
+                (dest / "exception.txt").write_text(traceback.format_exc(), encoding="utf-8")
                 status, reason = "BLOCKED", str(exc)
             except subprocess.TimeoutExpired as exc:
                 status, reason = "NOT TESTED", "budget expired"

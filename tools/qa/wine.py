@@ -3012,6 +3012,8 @@ class Batch:
         who.profile()
         who.bag()
         who.screen("bag")
+        if not remove:
+            self._check_kr_bag_icon(who, row)
         xy = row.get("remove_xy") if remove else self._bag_xy(row["bag_index"])
         if not isinstance(xy, (list, tuple)) or len(xy) != 2:
             raise FileNotFoundError(f"invalid remove_xy for {row['layer']}")
@@ -3048,6 +3050,54 @@ class Batch:
         if before["cash"] != self.snapshot()["cash"]:
             raise AssertionError("equip changed wallet")
         return expected
+
+    def _check_kr_bag_icon(self, who, row):
+        """Compare the visible bag tile with the independent KR icon crop.
+
+        This is intentionally a small ROI search around the known bag cell. It
+        does not OCR or score the whole screen; a mismatch is kept as a visual
+        failure even when equip/remove packets and DB state are correct.
+        """
+        manifest_path = self.cfg.get("gear_visual_manifest")
+        refs = self.cfg.get("gear_visual_refs", {})
+        ref_key = refs.get(row["layer"])
+        if not manifest_path or not ref_key or ref_key not in self.refs:
+            return
+        manifest = json.loads(Path(manifest_path).read_bytes())
+        golden_path = Path(manifest["layers"][row["layer"]]["png"])
+        golden = Image.open(golden_path).convert("RGBA")
+        mask = golden.getchannel("A")
+        pixels = mask.load()
+        points = [(x, y) for y in range(golden.height) for x in range(golden.width) if pixels[x, y] > 200]
+        frame = who.frame().convert("RGB")
+        cx, cy = self._bag_xy(row["bag_index"])
+        best = 0.0
+        for scale in (0.9, 1.0, 1.1):
+            candidate = golden.resize(
+                (max(1, round(golden.width * scale)), max(1, round(golden.height * scale))),
+                Image.Resampling.NEAREST,
+            )
+            cmask = candidate.getchannel("A")
+            cpoints = [(x, y) for y in range(candidate.height) for x in range(candidate.width) if cmask.getpixel((x, y)) > 200]
+            for x in range(cx - 14, cx + 15):
+                for y in range(cy - 14, cy + 15):
+                    left, top = x - candidate.width // 2, y - candidate.height // 2
+                    if left < 0 or top < 0 or left + candidate.width > frame.width or top + candidate.height > frame.height:
+                        continue
+                    crop = frame.crop((left, top, left + candidate.width, top + candidate.height))
+                    source = candidate.convert("RGB")
+                    matched = 0
+                    for px, py in cpoints:
+                        a = source.getpixel((px, py))
+                        b = crop.getpixel((px, py))
+                        if max(abs(a[i] - b[i]) for i in range(3)) < 55:
+                            matched += 1
+                    best = max(best, matched / max(1, len(cpoints)))
+        self._gear_visual_scores = getattr(self, "_gear_visual_scores", [])
+        self._gear_visual_scores.append({"layer": row["layer"], "score": round(best, 4)})
+        save(self.dest / "visual.json", {"scores": self._gear_visual_scores})
+        if best < 0.75:
+            raise AssertionError(f"{row['layer']} bag icon does not match independent KR golden (score={best:.3f})")
 
     def _capture_gear_views(self, host, guest, row, phase):
         """Capture local and peer room views; no visual PASS without a pinned crop."""
@@ -3086,8 +3136,28 @@ class Batch:
         save(self.dest / "gear-runtime.json", {"layers": captures, "initial": initial, "final": self.snapshot()})
         # The packet and DB checks above are useful even when visual references
         # are absent, but they are not a visual verdict.  Require a separate
-        # golden crop for every layer before returning PASS.
+        # golden crop for every layer before returning PASS.  The manifest is
+        # also checked against the untouched KR pack so a refs.json entry cannot
+        # silently point at a LANBoom screenshot or another client build.
         refs = self.cfg.get("gear_visual_refs", {})
+        manifest_path = self.cfg.get("gear_visual_manifest")
+        if not manifest_path:
+            return "BLOCKED", "equip/remove and peer captures passed; missing KR golden manifest"
+        try:
+            manifest = json.loads(Path(manifest_path).read_bytes())
+            kr_root = Path(self.cfg["kr"])
+            pack_hashes = {
+                "idx": digest(kr_root / "CharTE.idx"),
+                "idd": digest(kr_root / "CharTE.idd"),
+            }
+            if manifest.get("client") != "KR-00967" or manifest.get("pack_sha256") != pack_hashes:
+                raise ValueError("golden manifest does not match KR-00967 CharTE")
+            for layer, row in manifest.get("layers", {}).items():
+                path = Path(row["png"])
+                if digest(path) != row.get("sha256"):
+                    raise ValueError(f"golden crop hash mismatch: {layer}")
+        except (KeyError, OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            return "BLOCKED", f"equip/remove and peer captures passed; invalid KR golden manifest: {exc}"
         absent = [
             row["layer"] for row in items
             if row["layer"] not in refs or refs[row["layer"]] not in self.refs

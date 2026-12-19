@@ -1,5 +1,30 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GE-BUG-013 CharDeco golden KR và hồi quy · 19/12/2026
+
+Đã tạo golden độc lập từ asset nguyên bản `CharTE` của client `KR-00967`, không
+dùng ảnh LANBoom: `Icon/CharDeco_A0126icon` (kính),
+`Icon/CharDeco_E0001icon` (cánh) và `Icon/CharDeco_I0004Icon` (MotionBlur; SSI1 `field_80=4`, không dùng I0003).
+Manifest có hash `CharTE.idx/idd`, hash từng PNG, kích thước và nguồn tại
+`docs/evidence/content/ge-bug-013-golden.json`; crop runtime chỉ nằm trong
+`local/golden-evidence/ge-bug-013/`.
+
+`qa1225-chardeco-cycle-r23` chạy trên server archive
+`qa1219-chardeco-server-patched.tar.gz` (SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`), client
+100 ms VI `95d41156…`, fixture package-matched và đúng `--kr` directory:
+CATALOG PASS; equip/remove cả ba lớp, packet commit sau đóng MyPage, DB khôi
+phục, local/peer capture và golden manifest đều PASS. Đối chiếu pixel bag icon đạt kính `1.0`, cánh `1.0`, MotionBlur `0.992`;
+lượt r22 dùng nhầm golden I0003 và giữ FAIL lịch sử, sau đó sửa theo SSI1
+`field_80=4` sang I0004 rồi r23 PASS. Đây là PASS hiện tại của
+`GE-BUG-013` trên candidate 100 ms; không xóa hoặc cộng thay thế các raw FAIL/
+BLOCKED `r1`–`r20`, cũng không suy rộng sang EN/KO/Windows.
+
+Runner hiện ghim manifest vào asset KR và ghi `exception.txt` khi một ca bị
+BLOCKED do hạ tầng để chẩn đoán không nhầm với lỗi game. Blocker kế tiếp là
+`GE-BUG-011` (Dragoni chưa có offer/giá trong Featured/Draw) và `GEAR-RENT`
+(thiếu fixture hết hạn + kiểm peer).
+
 ### PLAZA-FISHING runtime hoàn tất · 19/12/2026
 
 Lượt regression cuối `qa1225-plaza-fishing-regression-r12` đạt **PASS** trên server archive
