@@ -158,6 +158,11 @@ PvP 2v2 loại đủ hai người đội đỏ, bốn kết quả/thanh toán, U
 DB khớp. Evidence/report nằm tại `local/runs/qa1219-pvp-four-after-chardeco/`;
 các biến thể màu, quit/drop và EN/KO vẫn mở.
 
+Lượt `qa1219-snow-roster-after-chardeco` đạt `CATALOG PASS`, `SNOW-ROSTER PASS`:
+`MonSnowBear07` phát đúng 21 delegations trên mỗi client, HUD hai phía khớp;
+đây là kiểm roster/đối tượng ban đầu, chưa suy ra AI, hit hay thắng. Evidence/
+report nằm tại `local/runs/qa1219-snow-roster-after-chardeco/`.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
