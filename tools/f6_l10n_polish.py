@@ -21,6 +21,7 @@ Fixes 5 visual/text polish issues verified on v14 Wine screenshots:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import struct
 import sys
@@ -919,6 +920,27 @@ def _pe_va_to_raw(data: bytes, target_va: int) -> int:
         if lo <= target_va < lo + max(vsz, rsz):
             return rptr + (target_va - lo)
     raise ValueError(f"VA {hex(target_va)} not found in PE sections")
+
+
+def patch_offline_map_thumbnails(ca_exe: Path) -> str:
+    """Keep native map cards; use the no-preview path on the offline 00967 copy."""
+    data = bytearray(ca_exe.read_bytes())
+    start = _pe_va_to_raw(data, 0x005B7210)
+    routine = data[start:start + 0x175]
+    # Only this thumbnail routine calls the missing viewer on card creation.
+    # Fall through to its existing early return; do not change the shared viewer.
+    branch = 0x005B723E - 0x005B7210
+    old, new = bytes.fromhex("7505"), bytes.fromhex("9090")
+    current = routine[branch:branch + 2]
+    routine[branch:branch + 2] = old
+    if (current not in (old, new) or hashlib.sha256(routine).hexdigest() !=
+            "8291ae7617790f63a7bf5420f836ea77a856ec3fab30ca5655de49fe29d0febf"):
+        raise ValueError("Unexpected 00967 CustomMap thumbnail routine")
+    if current == new:
+        return "already-patched"
+    data[start + branch:start + branch + 2] = new
+    ca_exe.write_bytes(data)
+    return "patched"
 
 
 def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
@@ -2241,6 +2263,7 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
         print(f"CA.exe DailyMission unlock (0x00496107): {st}")
         st2 = patch_ca_exe_unlock_dtt_season_shop(ca_exe)
         print(f"CA.exe DTT SeasonShop unlock (0x005cc037): {st2}")
+        print("CA.exe offline map cards:", patch_offline_map_thumbnails(ca_exe))
         st3 = patch_ca_exe_two_dropdowns(ca_exe)
         print(f"CA.exe 2-Dropdown Lobby UI (0x0225D200): {st3}")
 
