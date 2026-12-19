@@ -4498,14 +4498,18 @@
     "DTT_InitDate": "Reset: %04d/%02d/%02d",
     "DTT_RefreshTime": "phút nữa sẽ Reset",
     "DTT_ConfirmRefreshList": "Reset sẽ đổi danh sách đồ và tốn %d CD Boom.\r\nVẫn Reset nha?",
-    "DTT_SlotLock_HelpMsg03": "<font style=bold>Khóa tự mở khi:</font>\r\n* Bạn đóng cửa sổ Drop the Tem\r\n* Danh sách tự đổi (nút Reset không tính)\r\n* Bạn nhận được món đang khóa\r\n* Tính năng ngừng đột ngột",
+    "DTT_SlotLock_HelpMsg03": "<font style=bold>Khóa tự mở khi:</font>\r\n* Bạn đóng cửa sổ Thả Item\r\n* Danh sách tự đổi (nút Reset không tính)\r\n* Bạn nhận được món đang khóa\r\n* Tính năng ngừng đột ngột",
     "MagicBookMarket_Material1": "N.Liệu 1",
     "MagicBookMarket_Material2": "N.Liệu 2",
     "MagicBookMarket_MagicBookPrice": "Giá sách",
     "MagicBookMarket_SoldItem": "%s đã mua sách %s. Bạn nhận được %d XU tiền bán sách.",
     "ExchangeDlgItem": "Đồ nhận",
     "ExchangeDlgLucci": "VÀNG nhận",
-    "ItemPeriodChangeDlg_CouponDate": "Còn lại"
+    "ItemPeriodChangeDlg_CouponDate": "Còn lại",
+    "DTT_ConfirmBuySeasonPoint": "Dùng %d Điểm Season để đổi [%s] chứ?",
+    "DTT_ErrNotEnoughSeasonPoint": "Điểm Season chưa đủ để đổi vật phẩm này.",
+    "DTT_SeasonPointCollectionItem": "Đồ đổi Điểm Season",
+    "DTT_SeasonPointDescription": "Tích lũy Điểm Season khi quay để đổi vật phẩm hiếm!"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",

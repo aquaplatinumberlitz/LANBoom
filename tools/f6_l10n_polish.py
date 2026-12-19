@@ -66,7 +66,11 @@ CSYSSTR_FIXES = {
         "DTT_InitDate": "Reset: %04d/%02d/%02d",
         "DTT_RefreshTime": "phút nữa sẽ Reset",
         "DTT_ConfirmRefreshList": "Reset sẽ đổi danh sách đồ và tốn %d CD Boom.\r\nVẫn Reset nha?",
-        "DTT_SlotLock_HelpMsg03": "<font style=bold>Khóa tự mở khi:</font>\r\n* Bạn đóng cửa sổ Drop the Tem\r\n* Danh sách tự đổi (nút Reset không tính)\r\n* Bạn nhận được món đang khóa\r\n* Tính năng ngừng đột ngột",
+        "DTT_SlotLock_HelpMsg03": "<font style=bold>Khóa tự mở khi:</font>\r\n* Bạn đóng cửa sổ Thả Item\r\n* Danh sách tự đổi (nút Reset không tính)\r\n* Bạn nhận được món đang khóa\r\n* Tính năng ngừng đột ngột",
+        "DTT_ConfirmBuySeasonPoint": "Dùng %d Điểm Season để đổi [%s] chứ?",
+        "DTT_ErrNotEnoughSeasonPoint": "Điểm Season chưa đủ để đổi vật phẩm này.",
+        "DTT_SeasonPointCollectionItem": "Đồ đổi Điểm Season",
+        "DTT_SeasonPointDescription": "Tích lũy Điểm Season khi quay để đổi vật phẩm hiếm!",
         "DTT_SeasonPointCategory_00": "Tất cả",
         "DTT_SeasonPointCategory_01": "Vật phẩm",
         "DTT_SeasonPointCategory_02": "Trang bị",
@@ -281,22 +285,35 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
     raw_dtt_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_ImgMainBg")
     raw_dtt_ss_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/DTT_ImgMainBg")
     raw_dtt_shop_back = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/Shop_Back")
+    raw_dtt_btn_shop = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/Btn_SeasonShop")
     raw_dtt_ref_high = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_BtRefreshHigh")
     raw_dtt_ref_low = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_BtRefreshLower")
     raw_blb_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/S_DlgBigLuckBoxBg")
     raw_mc_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/MarbleCoin_Dlg_Back")
-    assert raw_dtt_bg and raw_dtt_ss_bg and raw_dtt_shop_back and raw_dtt_ref_high and raw_dtt_ref_low and raw_blb_bg and raw_mc_bg
+    raw_shop_main_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/ShopMainBG")
+    raw_shop_s_main = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/S_Main")
+    assert (
+        raw_dtt_bg
+        and raw_dtt_ss_bg
+        and raw_dtt_shop_back
+        and raw_dtt_btn_shop
+        and raw_dtt_ref_high
+        and raw_dtt_ref_low
+        and raw_blb_bg
+        and raw_mc_bg
+        and raw_shop_main_bg
+        and raw_shop_s_main
+    )
     dtt_bg_base = decode_first_frame(raw_dtt_bg)
     dtt_ss_bg_base = decode_first_frame(raw_dtt_ss_bg)
     dtt_shop_back_base = decode_first_frame(raw_dtt_shop_back)
+    dtt_btn_shop_base = decode_first_frame(raw_dtt_btn_shop)
     dtt_ref_high_base = decode_first_frame(raw_dtt_ref_high)
     dtt_ref_low_base = decode_first_frame(raw_dtt_ref_low)
     blb_bg_base = decode_first_frame(raw_blb_bg)
     mc_bg_base = decode_first_frame(raw_mc_bg)
-
-    cleanplates_dir = REPO_ROOT / "tools/assets/f6_cleanplates"
-    nb_dtt_main = Image.open(cleanplates_dir / "dtt_main_clean.jpg").convert("RGB").resize(dtt_bg_base.size, Image.LANCZOS)
-    nb_dtt_season = Image.open(cleanplates_dir / "dtt_season_clean.jpg").convert("RGB").resize(dtt_shop_back_base.size, Image.LANCZOS)
+    shop_main_bg_base = decode_first_frame(raw_shop_main_bg)
+    shop_s_main_base = decode_first_frame(raw_shop_s_main)
 
     def _draw_neon_title(vis: Image.Image, text: str, cx: int, cy: int, font_size: int) -> Image.Image:
         """Render crisp synthwave cyan-to-lavender neon title with dark navy outline & soft glow."""
@@ -308,10 +325,10 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = round(cx - tw / 2 - bb[0])
         ty = round(cy - th / 2 - bb[1])
-        # Soft cyan outer glow + dark navy thick outline
-        d.text((tx, ty + 2), text, font=font, fill=(14, 34, 96, 255), stroke_width=5, stroke_fill=(44, 186, 255, 195))
+        # Soft cyan outer glow + dark navy thick outline matching original KR `드랍더템`
+        d.text((tx, ty + 2), text, font=font, fill=(14, 34, 96, 255), stroke_width=6, stroke_fill=(44, 186, 255, 175))
         d.text((tx, ty), text, font=font, fill=(255, 255, 255, 255), stroke_width=4, stroke_fill=(12, 34, 92, 255))
-        # Apply vertical cyan -> white -> pink neon gradient inside the white letter fill
+        # Apply vertical cyan -> white -> pink-lavender neon gradient inside letter fill
         mask_im = Image.new("L", (w, h), 0)
         md = ImageDraw.Draw(mask_im)
         md.text((tx, ty), text, font=font, fill=255)
@@ -334,27 +351,57 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         return Image.alpha_composite(vis, layer)
 
     def patch_dtt_bg_clean(base_im: Image.Image, title: str, line1: str, line2: str) -> Image.Image:
-        """Rebuild `DTT/DTT_ImgMainBg` cleanly using Nano Banana cleanplate & proper inverted `0xC1` alpha!"""
+        """Rebuild `DTT/DTT_ImgMainBg` 100% from original KR glass pixels (ZERO Nano Banana seam/artifact!)."""
         r, g, b, a_raw = base_im.split()
-        # Convert `0xC1` inverted alpha (`0 = opaque`) -> standard visual RGBA (`255 = opaque`)
         a_vis = a_raw.point(lambda v: 255 - v)
         vis = Image.merge("RGBA", (r, g, b, a_vis))
         vpx = vis.load()
-        npx = nb_dtt_main.load()
-        # 1) Replace Korean logo region (`x=60..325, y=72..154`) cleanly from Nano Banana cleanplate,
-        #    using the clean ambient panel opacity (`a_vis = 232`) so it blends seamlessly with the glass!
-        for y in range(72, 156):
-            for x in range(60, 326):
-                cr, cg, cb = npx[x, y]
-                vpx[x, y] = (cr, cg, cb, 232)
-        # 2) Replace Korean bottom notice (`x=176..498, y=476..522`) cleanly with flat ambient panel pixel
-        amb_r, amb_g, amb_b, amb_a = vpx[172, 496]
-        for y in range(476, 524):
-            for x in range(176, 500):
-                vpx[x, y] = (amb_r, amb_g, amb_b, amb_a)
+        # 1) Erase Korean `드랍더템` glyphs AND outer cyan halo (`x=52..334, y=78..172`) using exact
+        #    original KR glass scanlines while keeping both white 4-point stars, equalizer bars (y<=83),
+        #    and top concentric CD glow rings (y<=84) completely untouched!
+        for y in range(78, 173):
+            left_px = vpx[40, y]   # inside top-left diagonal glass sheen
+            right_px = vpx[342, y] # main dark-blue glass outside diagonal sheen
+            diag_x = 191.0 - 1.18 * y
+            for x in range(52, 335):
+                # Keep left star (cx=62, cy=83) & right star (cx=321, cy=83) intact
+                if abs(x - 62) + abs(y - 83) <= 13:
+                    continue
+                if abs(x - 321) + abs(y - 83) <= 13:
+                    continue
+                # Keep equalizer bars (x=88..134, y<=84) & top CD ring (x=200..294, y<=85) intact,
+                # and softly feather their bottom edge across y=85..90 so there is ZERO hard horizontal cut!
+                in_top_deco = 86 <= x <= 136 or 202 <= x <= 292
+                if y <= 84 and in_top_deco:
+                    continue
+                # Compute exact clean glass color at (x, y)
+                if x <= diag_x - 2:
+                    clean = left_px
+                elif x >= diag_x + 2:
+                    clean = right_px
+                else:
+                    t = (x - (diag_x - 2)) / 4.0
+                    clean = tuple(int(left_px[c] * (1.0 - t) + right_px[c] * t) for c in range(4))
+                # Softly feather top 6px (y=78..83) outside kept icons & bottom 6px (y=85..90) under kept icons
+                if y < 84:
+                    cur = vpx[x, y]
+                    ft = (y - 78) / 6.0
+                    vpx[x, y] = tuple(int(cur[c] * (1.0 - ft) + clean[c] * ft) for c in range(4))
+                elif in_top_deco and y <= 90:
+                    cur = vpx[x, y]
+                    ft = (y - 84) / 6.0
+                    vpx[x, y] = tuple(int(cur[c] * (1.0 - ft) + clean[c] * ft) for c in range(4))
+                else:
+                    vpx[x, y] = clean
+        # 2) Erase ONLY Korean footer (`x=174..502, y=476..524`) sampling clean per-scanline KR pixel
+        for y in range(476, 525):
+            amb = vpx[168, y]
+            for x in range(174, 502):
+                vpx[x, y] = amb
 
-        # 3) Draw razor-sharp neon title (`DROP THE TEM`) & 100% OPAQUE (`a_vis = 255`) crisp footer text
-        vis = _draw_neon_title(vis, title, cx=194, cy=114, font_size=32)
+        # 3) Draw crisp neon title (`THẢ ITEM` / `DROP THE TEM`) sitting right under the equalizer & CD ring
+        #    matching the exact height & y-band (`y=84..154`) of original KR `드랍더템`!
+        vis = _draw_neon_title(vis, title, cx=192, cy=110, font_size=50 if len(title) <= 10 else 34)
         text_layer = Image.new("RGBA", vis.size, (0, 0, 0, 0))
         td = ImageDraw.Draw(text_layer)
         font = load_font(11, bold=True)
@@ -366,40 +413,83 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             td.text((tx, ty), text, font=font, fill=(198, 236, 255, 255), stroke_width=1, stroke_fill=(6, 18, 48, 255))
         vis = Image.alpha_composite(vis, text_layer)
 
-        # Convert back to `0xC1` inverted alpha (`a_raw = 255 - a_vis`)
         vr, vg, vb, va = vis.split()
         return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
 
     def patch_dtt_season_shop_back(base_im: Image.Image, title: str) -> Image.Image:
-        """Rebuild `DTT_seasonShop/Shop_Back` cleanly using Nano Banana cleanplate & proper inverted `0xC1` alpha!"""
+        """Rebuild `DTT_seasonShop/Shop_Back` 100% from original KR glass scanlines (ZERO seam!)."""
         r, g, b, a_raw = base_im.split()
         a_vis = a_raw.point(lambda v: 255 - v)
         vis = Image.merge("RGBA", (r, g, b, a_vis))
         vpx = vis.load()
-        npx = nb_dtt_season.load()
-        # Wipe Korean `시즌포인트상점` region (`x=202..472, y=0..48`) from Nano Banana cleanplate
-        # Preserve top exterior transparency (`y < 14`) cleanly so outer rounded rim stays sharp!
-        for y in range(0, 48):
-            for x in range(202, 472):
-                if y < 13:
-                    vpx[x, y] = (0, 0, 0, 0)
-                else:
-                    cr, cg, cb = npx[x, y]
-                    # Match exact blue top glass opacity from clean side pixel `(180, y)`
-                    side_a = vpx[180, y][3]
-                    vpx[x, y] = (cr, cg, cb, side_a)
-        vis = _draw_neon_title(vis, title, cx=337, cy=28, font_size=26)
+        # Original KR `Shop_Back` is 100% horizontally uniform across x=198..475 (both RGB and alpha!),
+        # keeping the original glowing top blue border & left/right pairs of cyan stars intact!
+        for y in range(0, 56):
+            ref = vpx[515, y]
+            for x in range(198, 476):
+                vpx[x, y] = ref
+        vis = _draw_neon_title(vis, title, cx=337, cy=28, font_size=28)
+        vr, vg, vb, va = vis.split()
+        return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
+
+    def patch_dtt_btn_season_shop(base_im: Image.Image, top_lbl: str, main_lbl: str) -> Image.Image:
+        """Rebuild 5-state `DTT_seasonShop/Btn_SeasonShop` (`162x305`, `0xC1`) from original KR gold button."""
+        r, g, b, a_raw = base_im.split()
+        a_vis = a_raw.point(lambda v: 255 - v)
+        vis = Image.merge("RGBA", (r, g, b, a_vis))
+        vpx = vis.load()
+        f_top = load_font(10, bold=True)
+        f_main = load_font(18, bold=False)
+        # Per-state main text colors matching original KR golden button states (0=norm,1=hover,2=dis,3=press,4=focus)
+        main_styles = (
+            ((152, 62, 10, 255), (255, 236, 178, 255)),
+            ((134, 52, 6, 255), (235, 206, 148, 255)),
+            ((158, 108, 76, 255), (222, 188, 158, 255)),
+            ((160, 68, 12, 255), (255, 246, 202, 255)),
+            ((160, 68, 12, 255), (255, 248, 210, 255)),
+        )
+        layer = Image.new("RGBA", vis.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        for st in range(5):
+            y0 = st * 61
+            # 1) Cleanplate top dark-brown `시즌 포인트` span (`x=12..87, y=y0+5..y0+22`) using exact brown interior at x=88
+            for y in range(y0 + 5, y0 + 23):
+                ref = vpx[88, y]
+                for x in range(12, 88):
+                    vpx[x, y] = ref
+            # 2) Cleanplate bottom gold `시즌상점가기` span (`x=10..152, y=y0+25..y0+55`) smoothly from edge pixels
+            #    (preserving 100% of the rounded outer rim and warm diagonal gold bevel!)
+            for y in range(y0 + 25, y0 + 56):
+                c_l = vpx[8, y]
+                c_r = vpx[154, y]
+                for x in range(10, 152):
+                    t = (x - 10) / 142.0
+                    vpx[x, y] = tuple(int(c_l[k] * (1.0 - t) + c_r[k] * t) for k in range(4))
+            # Render `ĐIỂM SEASON` cleanly centered in x=10..87 (matching `SP` color on the right)
+            tb = ld.textbbox((0, 0), top_lbl, font=f_top)
+            tw, th = tb[2] - tb[0], tb[3] - tb[1]
+            tx = round(10 + (78 - tw) / 2 - tb[0])
+            ty = round(y0 + 13 - th / 2 - tb[1])
+            top_col = (210, 194, 168, 255) if st == 2 else (255, 238, 198, 255)
+            ld.text((tx, ty), top_lbl, font=f_top, fill=top_col)
+            # Render `SHOP 4 MÙA` cleanly centered in x=8..154, y=y0+25..y0+55
+            fg, st_col = main_styles[st]
+            mb = ld.textbbox((0, 0), main_lbl, font=f_main, stroke_width=2)
+            mw, mh = mb[2] - mb[0], mb[3] - mb[1]
+            mx = round(81 - mw / 2 - mb[0])
+            my = round(y0 + 40 - mh / 2 - mb[1]) + (1 if st == 3 else 0)
+            ld.text((mx, my), main_lbl, font=f_main, fill=fg, stroke_width=2, stroke_fill=st_col)
+        vis = Image.alpha_composite(vis, layer)
         vr, vg, vb, va = vis.split()
         return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
 
     def patch_dtt_refresh_btn(base_im: Image.Image, label: str, is_high: bool) -> Image.Image:
-        """Rebuild 5-state `DTT_BtRefreshHigh` / `Lower` (`105x140`, inverted `0xC1`) with crisp `RESET`."""
+        """Rebuild 5-state `DTT_BtRefreshHigh` / `Lower` (`105x140`, `0xC1`) preserving 100% original KR rim/curves!"""
         r, g, b, a_raw = base_im.split()
         a_vis = a_raw.point(lambda v: 255 - v)
         vis = Image.merge("RGBA", (r, g, b, a_vis))
         vpx = vis.load()
         font = load_font(12, bold=True)
-        # Per-state text color matching native Boom DTT palette (state 2 = disabled gray)
         fg_map = (
             ((66, 20, 128, 255), (62, 18, 120, 255), (96, 86, 114, 255), (54, 14, 110, 255), (66, 20, 128, 255))
             if is_high
@@ -409,19 +499,54 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         ld = ImageDraw.Draw(layer)
         for st in range(5):
             y0 = st * 28
-            # Cleanplate right-side text area (`x=36..97, y=y0+4..y0+23`) using exact vertical gradient at `x=96`
-            for y in range(y0 + 4, y0 + 24):
-                col = vpx[96, y]
-                for x in range(36, 97):
+            # Cleanplate ONLY flat interior text span (`x=34..92, y=y0+5..y0+21`) sampling from clean interior
+            # column `x=33` (just right of the CD icon) — NEVER touches rounded corners or bottom white highlight!
+            for y in range(y0 + 5, y0 + 22):
+                col = vpx[33, y]
+                for x in range(34, 93):
                     vpx[x, y] = col
             bb = ld.textbbox((0, 0), label, font=font)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = round(36 + (60 - tw) / 2 - bb[0])
-            ty = round(y0 + (28 - th) / 2 - bb[1]) + (1 if st == 3 else 0)
+            tx = round(34 + (58 - tw) / 2 - bb[0])
+            ty = round(y0 + 13 - th / 2 - bb[1]) + (1 if st == 3 else 0)
             ld.text((tx, ty), label, font=font, fill=fg_map[st])
         vis = Image.alpha_composite(vis, layer)
         vr, vg, vb, va = vis.split()
         return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
+
+    def patch_shop_bubble_banner(base_im: Image.Image, lang_key: str, is_s_main: bool) -> Image.Image:
+        """Rebuild `Shop/ShopMainBG` & `Shop/S_Main` speech bubble (`Chơi vui hơn / với item!`)."""
+        orig_a = base_im.getchannel("A")
+        rgb = base_im.convert("RGB")
+        px = rgb.load()
+        if is_s_main:
+            bg = px[95, 26]
+            for y in range(27, 107):
+                for x in range(48, 142):
+                    px[x, y] = bg
+            y_start = 47 if lang_key == "vi" else 45
+        else:
+            for y in range(150, 238):
+                bg = px[32, y]
+                for x in range(34, 158):
+                    r0, g0, b0 = px[x, y]
+                    if abs(r0 - bg[0]) > 3 or abs(g0 - bg[1]) > 3 or abs(b0 - bg[2]) > 3:
+                        px[x, y] = bg
+            y_start = 174 if lang_key == "vi" else 171
+        dr = ImageDraw.Draw(rgb)
+        lines = ("Chơi vui hơn", "với item!") if lang_key == "vi" else ("More fun", "with items!")
+        f = load_font(15 if lang_key == "vi" else 17, bold=False)
+        line_gap = 21 if lang_key == "vi" else 23
+        for idx, line in enumerate(lines):
+            bb = dr.textbbox((0, 0), line, font=f)
+            tw = bb[2] - bb[0]
+            tx = 95 - tw // 2 - bb[0]
+            ty = y_start + idx * line_gap - bb[1]
+            dr.text((tx, ty + 1), line, font=f, fill=(232, 246, 255))
+            dr.text((tx, ty), line, font=f, fill=(10, 48, 128))
+        out_im = rgb.convert("RGBA")
+        out_im.putalpha(orig_a)
+        return out_im
 
     def patch_bigluckbox_bg(
         base_im: Image.Image, title: str, sub: str, foot1: str, foot2: str
@@ -530,8 +655,9 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "hide": ("ẨN HẾT", 10, True),
             "ok": ("XÁC NHẬN", 11),
             "title": ("NHẬP SỐ LƯỢNG", 17),
-            "dtt_main": ("DROP THE TEM", "Quay săn đồ hiếm nhận quà & Điểm mùa!", "100% miễn phí — đổi CD Boom bằng Vàng."),
-            "dtt_season_title": "CỬA HÀNG MÙA",
+            "dtt_main": ("THẢ ITEM", "Quay Thả Item săn đồ hiếm & Điểm Season!", "100% miễn phí — đổi CD Boom bằng Vàng."),
+            "dtt_season_title": "SHOP 4 MÙA",
+            "dtt_btn_shop": ("ĐIỂM SEASON", "SHOP 4 MÙA"),
             "dtt_reset": "RESET",
             "blb_bg": (
                 "HỘP QUÀ",
@@ -552,6 +678,7 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "title": ("ENTER QUANTITY", 17),
             "dtt_main": ("DROP THE TEM", "Spin Drop The Tem for rewards & Season Points!", "100% Free-to-Play — get Boom CD with Lucci."),
             "dtt_season_title": "SEASON SHOP",
+            "dtt_btn_shop": ("SEASON PTS", "SEASON SHOP"),
             "dtt_reset": "RESET",
             "blb_bg": (
                 "GIFT BOX",
@@ -574,10 +701,13 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         dtt_bg_im = patch_dtt_bg_clean(dtt_bg_base, *sp["dtt_main"])
         dtt_ss_bg_im = patch_dtt_bg_clean(dtt_ss_bg_base, *sp["dtt_main"])
         dtt_shop_back_im = patch_dtt_season_shop_back(dtt_shop_back_base, sp["dtt_season_title"])
+        dtt_btn_shop_im = patch_dtt_btn_season_shop(dtt_btn_shop_base, *sp["dtt_btn_shop"])
         dtt_ref_high_im = patch_dtt_refresh_btn(dtt_ref_high_base, sp["dtt_reset"], is_high=True)
         dtt_ref_low_im = patch_dtt_refresh_btn(dtt_ref_low_base, sp["dtt_reset"], is_high=False)
         blb_bg_im = patch_bigluckbox_bg(blb_bg_base, *sp["blb_bg"])
         mc_bg_im = patch_marblecoin_bg(mc_bg_base, lang, sp["mc_bg"][2])
+        shop_main_bg_im = patch_shop_bubble_banner(shop_main_bg_base, lang, is_s_main=False)
+        shop_s_main_im = patch_shop_bubble_banner(shop_s_main_base, lang, is_s_main=True)
         out[lang] = {
             "FxContents:MagicMarket/S_BtUndo": (raw_btn4, undo_im),
             "FxContents:MagicMarket/S_BtHide": (raw_hide4, hide_im),
@@ -590,10 +720,13 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "fx:DTT/DTT_ImgMainBg": (raw_dtt_bg, dtt_bg_im),
             "fx:DTT_seasonShop/DTT_ImgMainBg": (raw_dtt_ss_bg, dtt_ss_bg_im),
             "fx:DTT_seasonShop/Shop_Back": (raw_dtt_shop_back, dtt_shop_back_im),
+            "fx:DTT_seasonShop/Btn_SeasonShop": (raw_dtt_btn_shop, dtt_btn_shop_im),
             "fx:DTT/DTT_BtRefreshHigh": (raw_dtt_ref_high, dtt_ref_high_im),
             "fx:DTT/DTT_BtRefreshLower": (raw_dtt_ref_low, dtt_ref_low_im),
             "FxStage:Shop/S_DlgBigLuckBoxBg": (raw_blb_bg, blb_bg_im),
             "FxStage:Shop/MarbleCoin_Dlg_Back": (raw_mc_bg, mc_bg_im),
+            "FxStage:Shop/ShopMainBG": (raw_shop_main_bg, shop_main_bg_im),
+            "FxStage:Shop/S_Main": (raw_shop_s_main, shop_s_main_im),
         }
     return out
 
@@ -861,266 +994,286 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
     return "patched"
 
 
-def _draw_sparkle_star(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int = 3) -> None:
-    """Draw a tiny crisp 4-point golden arcade gacha sparkle star matching `ĐẬP TRỨNG`."""
-    gold_outer = (228, 174, 48, 255)
-    gold_mid = (255, 240, 128, 255)
-    white_core = (255, 255, 235, 255)
-    draw.line((cx - r, cy, cx + r, cy), fill=gold_outer, width=1)
-    draw.line((cx, cy - r, cx, cy + r), fill=gold_outer, width=1)
-    if r >= 2:
-        draw.line((cx - (r - 1), cy, cx + (r - 1), cy), fill=gold_mid, width=1)
-        draw.line((cx, cy - (r - 1), cx, cy + (r - 1)), fill=gold_mid, width=1)
-    draw.point((cx, cy), fill=white_core)
-
-
-def _render_gacha_row(
+def _render_vn_sparkle_row(
     im: Image.Image,
     y0: int,
     w: int,
     row_h: int,
     label: str,
     state: int,
-    palette_shift: int = 0,
-    sparkle: int = 0,
+    top_rgb: tuple[int, int, int],
+    bot_rgb: tuple[int, int, int],
+    sparkle_cols: tuple[tuple[int, int, int], tuple[int, int, int]],
+    sparkle_phase: int = 0,
 ) -> None:
-    """Render one crisp multi-color glossy arcade gacha label row styled directly after `ĐẬP TRỨNG`.
+    """Render one crisp Mẫu 2 (VN Classic Sparkle) button frame matching `vn-116` GlobalUI sprites.
 
-    - Uses exact Boom toolbar navy `(11, 59, 132)` base so buttons blend seamlessly in both the
-      Lobby bottom toolbar AND Dropdown #1/#2 popup menus.
-    - Each character gets a vivid vertical glossy gradient cycling Boom gacha colors
-      (Gold-Yellow -> Vivid Orange -> Neon Lime -> Electric Cyan -> Hot Pink) with crisp
-      2px dark-navy outline, matching `GlobalUI/BtBasket_Ani01` (`ĐẬP TRỨNG`).
+    - Exact Boom toolbar navy `(11, 59, 132)` background (1-bit colorkey `0xC0` safe: alpha 255 everywhere).
+    - Razor-sharp 1px black outline + subtle 1px drop shadow + smooth vertical feature-theme gradient.
+    - Matches `vn-116` 5-state convention: 0=Normal, 1=Pressed(warm darker, +1y), 2=Disabled(cool blue-steel),
+      3+=Hover/Active/Ani(bright + crisp 4-point pixel sparkles in outer corners).
     """
     bg_rgb = (11, 59, 132)
     draw = ImageDraw.Draw(im)
     draw.rectangle((0, y0, w - 1, y0 + row_h - 1), fill=bg_rgb + (255,))
 
-    # Pick largest clean font size (11 -> 8) that fits horizontally with >= 3px side margin
-    font = load_font(11, bold=False)
-    for sz in (11, 10, 9, 8):
-        f = load_font(sz, bold=False)
-        bb = draw.textbbox((0, 0), label, font=f, stroke_width=2)
-        if (bb[2] - bb[0]) <= w - 5:
-            font = f
+    avail_w = w - 6
+    chosen_font = load_font(8, bold=True)
+    for sz in (12, 11, 10, 9, 8):
+        f = load_font(sz, bold=True)
+        bb = f.getbbox(label)
+        if (bb[2] - bb[0]) <= avail_w:
+            chosen_font = f
             break
 
-    # Vibrant vertical glossy gradients (top_hi, mid_vivid, bot_deep) inspired by `ĐẬP TRỨNG`
-    gacha_grads = (
-        ((255, 255, 165), (255, 224, 24), (255, 146, 0)),   # Gold Yellow
-        ((255, 214, 128), (255, 132, 16), (236, 56, 0)),    # Vivid Orange
-        ((212, 255, 132), (96, 242, 26), (26, 170, 0)),     # Neon Lime
-        ((188, 252, 255), (44, 218, 255), (0, 120, 235)),   # Electric Cyan
-        ((255, 198, 240), (255, 82, 196), (206, 20, 132)),  # Hot Magenta
-    )
-    outline_col = (14, 48, 104, 255) if state == 2 else (6, 22, 58, 255)
+    bb = chosen_font.getbbox(label)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tx = (w - tw) // 2 - bb[0]
+    ty = (row_h - th) // 2 - bb[1] + (1 if state == 1 else 0)
 
-    # Measure full label & per-character x offsets using prefix advance so kerning/diacritics stay exact
-    full_bb = draw.textbbox((0, 0), label, font=font, stroke_width=2)
-    tw = full_bb[2] - full_bb[0]
-    ref_bb = draw.textbbox((0, 0), "ĐẤP", font=font, stroke_width=2)
-    ref_h = ref_bb[3] - ref_bb[1]
-    start_x = round((w - tw) / 2 - full_bb[0])
-    base_y = round(y0 + (row_h - ref_h) / 2 - ref_bb[1]) + (1 if state == 3 else 0)
+    # Crisp binary pixel mask matching authentic `vn-116` GlobalUI pixel sharpness
+    mask = Image.new("L", (w, row_h), 0)
+    ImageDraw.Draw(mask).text((tx, ty), label, fill=255, font=chosen_font)
+    mp = mask.load()
+    for yy in range(row_h):
+        for xx in range(w):
+            mp[xx, yy] = 255 if mp[xx, yy] >= 115 else 0
 
-    # Draw outline first across full string for seamless connected stroke
-    draw.text(
-        (start_x, base_y),
-        label,
-        font=font,
-        fill=outline_col,
-        stroke_width=2,
-        stroke_fill=outline_col,
-    )
+    if state == 2:
+        c_top, c_bot = (132, 186, 236), (68, 122, 182)
+        out_col = (14, 44, 96, 255)
+    elif state == 1:
+        c_top = tuple(max(0, c - 36) for c in top_rgb)
+        c_bot = tuple(max(0, c - 36) for c in bot_rgb)
+        out_col = (8, 12, 26, 255)
+    elif state >= 3:
+        c_top = tuple(min(255, c + 24) for c in top_rgb)
+        c_bot = tuple(min(255, c + 16) for c in bot_rgb)
+        out_col = (8, 12, 26, 255)
+    else:
+        c_top, c_bot = top_rgb, bot_rgb
+        out_col = (8, 12, 26, 255)
 
-    # Now render each visible character's vertical gradient fill into a crisp alpha mask
-    color_idx = palette_shift
-    for idx, ch in enumerate(label):
-        if ch == " ":
-            continue
-        pref_w = draw.textlength(label[:idx], font=font)
-        cx = round(start_x + pref_w)
-        # Render glyph fill-only mask on temporary scratch tile
-        tile = Image.new("L", (w, row_h), 0)
-        td = ImageDraw.Draw(tile)
-        td.text((cx, base_y - y0), ch, font=font, fill=255)
-        bbox = tile.getbbox()
-        if bbox is None:
-            color_idx += 1
-            continue
-        gx0, gy0, gx1, gy1 = bbox
-        gh = max(1, gy1 - gy0 - 1)
-        if state == 2:
-            c_top, c_mid, c_bot = (130, 182, 232), (96, 152, 208), (68, 118, 178)
-        else:
-            c_top, c_mid, c_bot = gacha_grads[color_idx % len(gacha_grads)]
-            if state == 1:
-                c_top = tuple(min(255, c + 24) for c in c_top)
-                c_mid = tuple(min(255, c + 18) for c in c_mid)
-            elif state == 3:
-                c_top = tuple(min(255, c + 14) for c in c_top)
-                c_bot = tuple(max(0, c - 14) for c in c_bot)
-        color_idx += 1
+    ipx = im.load()
+    # 1px crisp outline + subtle dark drop shadow
+    for yy in range(row_h):
+        for xx in range(w):
+            if mp[xx, yy]:
+                continue
+            hit = False
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    nx, ny = xx + dx, yy + dy
+                    if 0 <= nx < w and 0 <= ny < row_h and mp[nx, ny]:
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                ipx[xx, y0 + yy] = out_col
+            elif yy >= 2 and xx >= 1 and mp[xx - 1, yy - 2]:
+                ipx[xx, y0 + yy] = (6, 22, 58, 255)
 
-        tpx = tile.load()
-        ipx = im.load()
-        for yy in range(gy0, gy1):
-            t = (yy - gy0) / gh
-            if t < 0.5:
-                u = t * 2.0
-                r = int(c_top[0] * (1 - u) + c_mid[0] * u)
-                g = int(c_top[1] * (1 - u) + c_mid[1] * u)
-                b = int(c_top[2] * (1 - u) + c_mid[2] * u)
-            else:
-                u = (t - 0.5) * 2.0
-                r = int(c_mid[0] * (1 - u) + c_bot[0] * u)
-                g = int(c_mid[1] * (1 - u) + c_bot[1] * u)
-                b = int(c_mid[2] * (1 - u) + c_bot[2] * u)
-            dst_y = y0 + yy
-            for xx in range(gx0, gx1):
-                a = tpx[xx, yy]
-                if a >= 96:
-                    if a >= 220:
-                        ipx[xx, dst_y] = (r, g, b, 255)
-                    else:
-                        br, bg, bb_c, _ = ipx[xx, dst_y]
-                        f_a = a / 255.0
-                        ipx[xx, dst_y] = (
-                            int(r * f_a + br * (1 - f_a)),
-                            int(g * f_a + bg * (1 - f_a)),
-                            int(b * f_a + bb_c * (1 - f_a)),
-                            255,
-                        )
+    # Vertical gradient fill
+    y_min = max(0, ty + bb[1])
+    y_max = max(y_min + 1, ty + bb[3])
+    for yy in range(row_h):
+        t = max(0.0, min(1.0, (yy - y_min) / max(1, (y_max - y_min))))
+        r = int(c_top[0] + (c_bot[0] - c_top[0]) * t)
+        g = int(c_top[1] + (c_bot[1] - c_top[1]) * t)
+        b = int(c_top[2] + (c_bot[2] - c_top[2]) * t)
+        for xx in range(w):
+            if mp[xx, yy]:
+                ipx[xx, y0 + yy] = (r, g, b, 255)
 
-    if sparkle > 0 and state != 2:
-        if sparkle == 1:
-            _draw_sparkle_star(draw, 5, y0 + row_h // 2 + 1, r=3)
-            _draw_sparkle_star(draw, w - 6, y0 + 4, r=2)
-        else:
-            _draw_sparkle_star(draw, 6, y0 + 5, r=3)
-            _draw_sparkle_star(draw, w - 6, y0 + row_h - 5, r=3)
+    # Crisp 4-point pixel sparkles (matching `Hộp quà lớn` & `마법구슬` in Mẫu 2!)
+    if state != 2:
+        sc1, sc2 = sparkle_cols
+        pts = (
+            [(2, 3, sc1), (w - 3, row_h - 4, sc2)]
+            if (sparkle_phase % 2 == 0)
+            else [(2, row_h - 4, sc2), (w - 3, 3, sc1)]
+        )
+        for sx, sy, sc in pts:
+            if 1 <= sx < w - 1 and 1 <= sy < row_h - 1:
+                ipx[sx, y0 + sy] = (255, 255, 255, 255)
+                ipx[sx - 1, y0 + sy] = sc + (255,)
+                ipx[sx + 1, y0 + sy] = sc + (255,)
+                ipx[sx, y0 + sy - 1] = sc + (255,)
+                ipx[sx, y0 + sy + 1] = sc + (255,)
+
+
+def _adapt_vn_strip_to_kr(vn_raw: bytes, kr_raw: bytes) -> bytes:
+    """Adapt an original `vn-116` GlobalUI 22px-frame button strip to exact KR target `(w, h)` without scaling!"""
+    vn_im = decode_first_frame(vn_raw)
+    kr_im = decode_first_frame(kr_raw)
+    kw, kh = kr_im.size
+    vw, vh = vn_im.size
+    fh = 22
+    k_frames = kh // fh
+    v_frames = vh // fh
+    out = Image.new("RGBA", (kw, kh), (11, 59, 132, 255))
+    # Horizontal crop if VN is 80px wide (`BtBigLuckBox`) vs KR 77px (keep 100% crisp unscaled pixels!)
+    x_off = max(0, (vw - kw) // 2)
+    dst_x = max(0, (kw - vw) // 2)
+    cw = min(vw, kw)
+    for fi in range(k_frames):
+        src_fi = fi if fi < v_frames else (fi % v_frames)
+        fr = vn_im.crop((x_off, src_fi * fh, x_off + cw, (src_fi + 1) * fh))
+        out.paste(fr, (dst_x, fi * fh))
+    return encode_single_frame(kr_raw, out)
 
 
 def build_f6_gacha_dropdown_sprites(
     kr_dir: Path,
     lang: str = "vi",
 ) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, bytes]]:
-    """Build unified vibrant `ĐẬP TRỨNG`-style arcade gacha sprites for ALL 13 Dropdown #1 & #2 items.
+    """Build owner-approved Mẫu 2 (VN Classic Sparkle) Dropdown #1 & #2 sprites.
 
-    Returns `(desktop_entries, fx_entries, contents_entries)` covering:
-      - Dropdown #1 (7 Group 0 items + Basket animation in `FxDesktop`):
-        `BtBasket`, `BtBasket_Ani01`, `BtMMarble`, `BtMarbleCoin`, `BtBigLuckBox`,
-        `BtTLShop`, `BtBingBing`, `BtDropTheTem`
-      - Dropdown #2 (6 Group 1 items across `FxContents`, `fx`, `FxDesktop`):
-        `DailyMission/BtDailyCa` (+ `_Global`), `CAMission/Bt_CaMission_Quest` (+ `2`),
-        `F6Menu/MagicMarket`, `F6Menu/CAPass`, `F6Menu/MagicBook`, `F6Menu/CAMarble`.
+    - For `vi` Dropdown #1: preserves 100% original Boom VN (`vn-116/fx.idx`) sprites for all 5 buttons
+      that exist in VN (`BtBasket`/`_Ani01`, `BtGachapon`->`BtBingBing`, `BtTLShop`/`_Ani`,
+      `BtBigLuckBox`/`_Ani01`, `BtMarbleCoin`/`_Ani`), and renders the 2 remaining new buttons
+      (`THẢ ITEM`, `BI MA THUẬT`) + all 6 Dropdown #2 buttons in unified Mẫu 2 VN Classic Sparkle style!
+    - Also patches `CAMission/Bt_CaMission_Quest_NoticeAdd` & `Bt_CaMission_Quest2_NoticeAdd` so
+      `N.VỤ CLAN` NEVER reverts to an old sprite when notifications are active!
     """
     desktop_out: dict[str, bytes] = {}
     fx_out: dict[str, bytes] = {}
     contents_out: dict[str, bytes] = {}
 
-    dd1_specs = {
+    vn116_idx = Path("/home/admin/boom/clients/vn-116/fx.idx")
+    vn116_idd = Path("/home/admin/boom/clients/vn-116/fx.idd")
+    tpl_dd1_110 = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "GlobalUI/BtMMarble")
+
+    # 1) Dropdown #1 original VN sprites (for VI: all 5 VN originals; for EN: keep original VN BINGBING!)
+    vn_orig_map_vi = [
+        ("GlobalUI/BtBasket", "GlobalUI/BtBasket"),
+        ("GlobalUI/BtBasket_Ani01", "GlobalUI/BtBasket_Ani01"),
+        ("GlobalUI/BtBingBing", "GlobalUI/BtGachapon"),
+        ("GlobalUI/BtTLShop", "GlobalUI/BtTLShop"),
+        ("GlobalUI/BtTLShop_Ani", "GlobalUI/BtTLShop_Ani"),
+        ("GlobalUI/BtBigLuckBox", "GlobalUI/BtBigLuckBox"),
+        ("GlobalUI/BtBigLuckBox_Ani01", "GlobalUI/BtBigLuckBox_Ani01"),
+        ("GlobalUI/BtMarbleCoin", "GlobalUI/BtMarbleCoin"),
+        ("GlobalUI/BtMarbleCoin_Ani", "GlobalUI/BtMarbleCoin_Ani"),
+    ]
+    vn_copied: set[str] = set()
+    if vn116_idx.is_file() and vn116_idd.is_file():
+        use_map = vn_orig_map_vi if lang == "vi" else [("GlobalUI/BtBingBing", "GlobalUI/BtGachapon")]
+        for kr_name, vn_name in use_map:
+            vn_raw = fba.extract_pack_entry(vn116_idx, vn116_idd, vn_name)
+            try:
+                kr_raw = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", kr_name)
+            except KeyError:
+                kr_raw = tpl_dd1_110
+            if vn_raw:
+                # If exact same dimensions as KR (or BtBingBing), copy original VN bytes 1:1; else adapt frame strip
+                if kr_name == "GlobalUI/BtBingBing" or decode_first_frame(vn_raw).size == decode_first_frame(kr_raw).size:
+                    desktop_out[kr_name] = vn_raw
+                else:
+                    desktop_out[kr_name] = _adapt_vn_strip_to_kr(vn_raw, kr_raw)
+                vn_copied.add(kr_name)
+
+    # 2) Dropdown #1 Mẫu 2 (VN Classic Sparkle) rendered buttons (for VI: only THẢ ITEM & BI MA THUẬT!)
+    dd1_styled = {
         "vi": [
-            ("GlobalUI/BtBasket", "ĐẬP TRỨNG", 0),
-            ("GlobalUI/BtBasket_Ani01", "ĐẬP TRỨNG", 0),
-            ("GlobalUI/BtMMarble", "BI MA THUẬT", 3),
-            ("GlobalUI/BtMMarble_Ani01", "BI MA THUẬT", 3),
-            ("GlobalUI/BtMarbleCoin", "MỞ GẤU", 1),
-            ("GlobalUI/BtMarbleCoin_Ani", "MỞ GẤU", 1),
-            ("GlobalUI/BtBigLuckBox", "HỘP QUÀ", 4),
-            ("GlobalUI/BtBigLuckBox_Ani01", "HỘP QUÀ", 4),
-            ("GlobalUI/BtTLShop", "SHOP GIỜ", 2),
-            ("GlobalUI/BtTLShop_Ani", "SHOP GIỜ", 2),
-            ("GlobalUI/BtBingBing", "BINGBING", 0),
-            ("GlobalUI/BtDropTheTem", "DROP TEM", 3),
-            ("GlobalUI/BtDropTheTem_ani", "DROP TEM", 3),
+            ("GlobalUI/BtDropTheTem", "THẢ ITEM", (255, 206, 110), (242, 114, 34), ((255, 232, 92), (130, 235, 255))),
+            ("GlobalUI/BtDropTheTem_ani", "THẢ ITEM", (255, 206, 110), (242, 114, 34), ((255, 232, 92), (130, 235, 255))),
+            ("GlobalUI/BtMMarble", "BI MA THUẬT", (248, 168, 255), (192, 68, 240), ((255, 162, 255), (140, 235, 255))),
+            ("GlobalUI/BtMMarble_Ani01", "BI MA THUẬT", (248, 168, 255), (192, 68, 240), ((255, 162, 255), (140, 235, 255))),
         ],
         "en": [
-            ("GlobalUI/BtBasket", "EGG DRAW", 0),
-            ("GlobalUI/BtBasket_Ani01", "EGG DRAW", 0),
-            ("GlobalUI/BtMMarble", "M.MARBLE", 3),
-            ("GlobalUI/BtMMarble_Ani01", "M.MARBLE", 3),
-            ("GlobalUI/BtMarbleCoin", "BEAR DRAW", 1),
-            ("GlobalUI/BtMarbleCoin_Ani", "BEAR DRAW", 1),
-            ("GlobalUI/BtBigLuckBox", "GIFT BOX", 4),
-            ("GlobalUI/BtBigLuckBox_Ani01", "GIFT BOX", 4),
-            ("GlobalUI/BtTLShop", "TIME SHOP", 2),
-            ("GlobalUI/BtTLShop_Ani", "TIME SHOP", 2),
-            ("GlobalUI/BtBingBing", "BINGBING", 0),
-            ("GlobalUI/BtDropTheTem", "DROP TEM", 3),
-            ("GlobalUI/BtDropTheTem_ani", "DROP TEM", 3),
+            ("GlobalUI/BtBasket", "EGG DRAW", (255, 232, 112), (244, 154, 24), ((255, 232, 92), (130, 235, 255))),
+            ("GlobalUI/BtBasket_Ani01", "EGG DRAW", (255, 232, 112), (244, 154, 24), ((255, 232, 92), (130, 235, 255))),
+            ("GlobalUI/BtMMarble", "M.MARBLE", (248, 168, 255), (192, 68, 240), ((255, 162, 255), (140, 235, 255))),
+            ("GlobalUI/BtMMarble_Ani01", "M.MARBLE", (248, 168, 255), (192, 68, 240), ((255, 162, 255), (140, 235, 255))),
+            ("GlobalUI/BtMarbleCoin", "BEAR DRAW", (255, 228, 120), (238, 156, 36), ((255, 232, 92), (165, 255, 175))),
+            ("GlobalUI/BtMarbleCoin_Ani", "BEAR DRAW", (255, 228, 120), (238, 156, 36), ((255, 232, 92), (165, 255, 175))),
+            ("GlobalUI/BtBigLuckBox", "GIFT BOX", (255, 168, 198), (235, 72, 122), ((255, 165, 225), (140, 235, 255))),
+            ("GlobalUI/BtBigLuckBox_Ani01", "GIFT BOX", (255, 168, 198), (235, 72, 122), ((255, 165, 225), (140, 235, 255))),
+            ("GlobalUI/BtTLShop", "TIME SHOP", (255, 214, 110), (242, 128, 30), ((255, 226, 98), (140, 235, 255))),
+            ("GlobalUI/BtTLShop_Ani", "TIME SHOP", (255, 214, 110), (242, 128, 30), ((255, 226, 98), (140, 235, 255))),
+            ("GlobalUI/BtDropTheTem", "DROP TEM", (255, 206, 110), (242, 114, 34), ((255, 232, 92), (130, 235, 255))),
+            ("GlobalUI/BtDropTheTem_ani", "DROP TEM", (255, 206, 110), (242, 114, 34), ((255, 232, 92), (130, 235, 255))),
         ],
     }[lang]
 
-    # Use KR `GlobalUI/BtBasket` (`77x132`, 6 frames = 22px/row) as fallback template for `BtBingBing`
-    tpl_dd1_110 = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", "GlobalUI/BtMMarble")
-    for entry, lbl, shift in dd1_specs:
-        try:
-            orig = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", entry)
-        except KeyError:
-            orig = tpl_dd1_110
-        base = decode_first_frame(orig)
-        w, h = base.size
-        nfr = struct.unpack_from("<I", orig, 0)[0]
-        row_h = h // max(1, nfr)
+    for entry, lbl, c_top, c_bot, sp_cols in dd1_styled:
+        if entry in vn_copied:
+            continue
+        orig = fba.extract_pack_entry(kr_dir / "FxDesktop.idx", kr_dir / "FxDesktop.idd", entry)
+        w, h = decode_first_frame(orig).size
+        nfr = h // 22
         im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
         for st in range(nfr):
-            sp = 0
-            if "ani" in entry.lower():
-                sp = 1 if (st % 2 == 0) else 2
-            elif st >= 4:
-                sp = 1 if st == 4 else 2
-            _render_gacha_row(im, st * row_h, w, row_h, lbl, state=min(st, 3), palette_shift=shift, sparkle=sp)
+            row_state = 3 if ("ani" in entry.lower() and st >= 1) else min(st, 3)
+            _render_vn_sparkle_row(im, st * 22, w, 22, lbl, row_state, c_top, c_bot, sp_cols, sparkle_phase=st)
         desktop_out[entry] = encode_single_frame(orig, im)
 
-    # Dropdown #2 (all 69px wide, 5 states, IDENTICAL vibrant `ĐẬP TRỨNG` arcade gacha style!)
+    # 3) Dropdown #2 (all 6 buttons in unified Mẫu 2 VN Classic Sparkle style!)
     dd2_f6_specs = {
         "vi": [
-            ("F6Menu/MagicMarket", "CHỢ PHÉP", 2),
-            ("F6Menu/CAPass", "BOOM PASS", 4),
-            ("F6Menu/MagicBook", "CHỢ SÁCH", 1),
-            ("F6Menu/CAMarble", "CỜ TỶ PHÚ", 3),
+            ("F6Menu/MagicMarket", "CHỢ PHÉP", (152, 224, 255), (68, 154, 255), ((145, 235, 255), (205, 165, 255))),
+            ("F6Menu/CAPass", "BOOM PASS", (255, 172, 224), (232, 74, 162), ((255, 165, 225), (255, 232, 96))),
+            ("F6Menu/MagicBook", "CHỢ SÁCH", (255, 216, 120), (238, 142, 34), ((255, 224, 110), (145, 235, 255))),
+            ("F6Menu/CAMarble", "CỜ TỶ PHÚ", (156, 252, 178), (44, 196, 98), ((165, 255, 175), (255, 232, 96))),
         ],
         "en": [
-            ("F6Menu/MagicMarket", "M.MARKET", 2),
-            ("F6Menu/CAPass", "CA PASS", 4),
-            ("F6Menu/MagicBook", "BOOK SHOP", 1),
-            ("F6Menu/CAMarble", "MARBLE", 3),
+            ("F6Menu/MagicMarket", "M.MARKET", (152, 224, 255), (68, 154, 255), ((145, 235, 255), (205, 165, 255))),
+            ("F6Menu/CAPass", "CA PASS", (255, 172, 224), (232, 74, 162), ((255, 165, 225), (255, 232, 96))),
+            ("F6Menu/MagicBook", "BOOK SHOP", (255, 216, 120), (238, 142, 34), ((255, 224, 110), (145, 235, 255))),
+            ("F6Menu/CAMarble", "MARBLE", (156, 252, 178), (44, 196, 98), ((165, 255, 175), (255, 232, 96))),
         ],
     }[lang]
     tpl_q2 = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CAMission/Bt_CaMission_Quest2")
-    for entry, lbl, shift in dd2_f6_specs:
-        base = decode_first_frame(tpl_q2)
-        w, h = base.size  # 69x120 (5 x 24px)
+    for entry, lbl, c_top, c_bot, sp_cols in dd2_f6_specs:
+        w, h = decode_first_frame(tpl_q2).size  # 69x120 (5 x 24px)
         im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
         for st in range(5):
-            _render_gacha_row(im, st * 24, w, 24, lbl, state=min(st, 3), palette_shift=shift, sparkle=1 if st in (1, 4) else 0)
+            _render_vn_sparkle_row(im, st * 24, w, 24, lbl, min(st, 3), c_top, c_bot, sp_cols, sparkle_phase=st)
         blob = encode_single_frame(tpl_q2, im)
         desktop_out[entry] = blob
         fx_out[entry] = blob
 
-    # Also unify `CAMission/Bt_CaMission_Quest` & `Bt_CaMission_Quest2` (`N.VỤ CLAN`) and
-    # `DailyMission/BtDailyCa` & `BtDailyCa_Global` (`BONG BÓNG`) to the EXACT same gacha style!
+    # Unify ALL 4 `CAMission/Bt_CaMission_Quest*` variants (`N.VỤ CLAN` including `_NoticeAdd`!)
     clan_lbl = "N.VỤ CLAN" if lang == "vi" else "CLAN Q."
-    for entry in ("CAMission/Bt_CaMission_Quest", "CAMission/Bt_CaMission_Quest2"):
+    for entry in (
+        "CAMission/Bt_CaMission_Quest",
+        "CAMission/Bt_CaMission_Quest2",
+        "CAMission/Bt_CaMission_Quest_NoticeAdd",
+        "CAMission/Bt_CaMission_Quest2_NoticeAdd",
+    ):
         orig = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", entry)
         w, h = decode_first_frame(orig).size
-        nfr = struct.unpack_from("<I", orig, 0)[0]
-        row_h = h // max(1, nfr)
+        nfr = 5
+        row_h = h // nfr
         im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
         for st in range(nfr):
-            _render_gacha_row(im, st * row_h, w, row_h, clan_lbl, state=min(st, 3), palette_shift=0, sparkle=1 if st in (1, 4) else 0)
+            _render_vn_sparkle_row(
+                im, st * row_h, w, row_h, clan_lbl, min(st, 3),
+                (255, 228, 122), (242, 152, 30), ((255, 226, 98), (255, 165, 120)),
+                sparkle_phase=st,
+            )
+            # Subtle red-gold dot indicator on top-right for `_NoticeAdd` variants
+            if "noticeadd" in entry.lower() and st != 2:
+                d = ImageDraw.Draw(im)
+                d.ellipse((w - 8, st * row_h + 2, w - 3, st * row_h + 7), fill=(255, 56, 56, 255), outline=(255, 236, 128, 255))
         fx_out[entry] = encode_single_frame(orig, im)
 
+    # Unify `DailyMission/BtDailyCa` & `_Global` (`BONG BÓNG`) in Mẫu 2 style!
     daily_lbl = "BONG BÓNG" if lang == "vi" else "DAILY"
     for entry in ("DailyMission/BtDailyCa", "DailyMission/BtDailyCa_Global"):
         orig = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", entry)
         w, h = decode_first_frame(orig).size
-        nfr = struct.unpack_from("<I", orig, 0)[0]
-        row_h = h // max(1, nfr)
+        nfr = 5
+        row_h = h // nfr
         im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
         for st in range(nfr):
-            _render_gacha_row(im, st * row_h, w, row_h, daily_lbl, state=min(st, 3), palette_shift=3, sparkle=1 if st in (1, 4) else 0)
+            _render_vn_sparkle_row(
+                im, st * row_h, w, row_h, daily_lbl, min(st, 3),
+                (152, 234, 255), (62, 168, 255), ((255, 232, 110), (150, 240, 255)),
+                sparkle_phase=st,
+            )
         contents_out[entry] = encode_single_frame(orig, im)
 
     return desktop_out, fx_out, contents_out

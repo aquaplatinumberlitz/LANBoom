@@ -1179,7 +1179,7 @@ def make_shop_speech_bubble(reader: PackReader, entry: str, lang: str, bubble_x=
             if abs(r - bg[0]) > 3 or abs(g - bg[1]) > 3 or abs(b - bg[2]) > 3:
                 px[x, y] = bg
     dr = ImageDraw.Draw(rgb)
-    lines = ['Chơi vui hơn', 'với vật phẩm!'] if lang == 'vi' else ['More fun', 'with items!']
+    lines = ['Chơi vui hơn', 'với item!'] if lang == 'vi' else ['More fun', 'with items!']
     f = get_font(FONT_BLACK, 15 if lang == 'vi' else 17)
     y_start = y_vi if lang == 'vi' else y_en
     line_gap = 21 if lang == 'vi' else 23
@@ -1211,7 +1211,7 @@ def make_shop_s_main(reader: PackReader, lang: str) -> Image.Image:
         for x in range(48, 142):
             px[x, y] = bg
     dr = ImageDraw.Draw(rgb)
-    lines = ['Chơi vui hơn', 'với vật phẩm!'] if lang == 'vi' else ['More fun', 'with items!']
+    lines = ['Chơi vui hơn', 'với item!'] if lang == 'vi' else ['More fun', 'with items!']
     f = get_font(FONT_BLACK, 15 if lang == 'vi' else 17)
     y_start = 47 if lang == 'vi' else 45
     line_gap = 21 if lang == 'vi' else 23
