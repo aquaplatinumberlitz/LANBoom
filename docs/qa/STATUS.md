@@ -201,6 +201,13 @@ hai MonTurtle01 removals được relay đúng trên cả hai stream; chưa ch�
 count hay thắng. Evidence/report nằm tại
 `local/runs/qa1219-turtle-hit-after-chardeco/`.
 
+Lượt `qa1219-boss-defeat-after-chardeco-r2` đạt `CATALOG PASS`,
+`BOSS-DEFEAT PASS`: hai client nhận HELP markers, bảng thua và settlement đúng
+trên Boss; evidence/report nằm tại
+`local/runs/qa1219-boss-defeat-after-chardeco-r2/`. Lượt r1 lỗi đường dẫn
+fixture trước khi khởi chạy và được giữ riêng; các nhánh quit/drop và map Boss
+khác vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
