@@ -41,9 +41,10 @@ lượt r22 dùng nhầm golden I0003 và giữ FAIL lịch sử, sau đó sửa
 BLOCKED `r1`–`r20`, cũng không suy rộng sang EN/KO/Windows.
 
 Runner hiện ghim manifest vào asset KR và ghi `exception.txt` khi một ca bị
-BLOCKED do hạ tầng để chẩn đoán không nhầm với lỗi game. Blocker kế tiếp là
-`GE-BUG-011` (Dragoni chưa có offer/giá trong Featured/Draw) và `GEAR-RENT`
-(thiếu fixture hết hạn + kiểm peer).
+BLOCKED do hạ tầng để chẩn đoán không nhầm với lỗi game. Blocker Shop còn lại
+là `GE-BUG-011` (Dragoni chưa có offer/giá trong Featured/Draw); `GEAR-RENT`
+đã đạt PASS_CORE cho projection/equip hết hạn, còn visual badge/countdown và
+peer view cần bằng chứng riêng.
 
 ### PLAZA-FISHING runtime hoàn tất · 19/12/2026
 
