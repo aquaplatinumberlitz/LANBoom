@@ -720,10 +720,10 @@ P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soá
 Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
-Sau khi đóng `BAG-EXPAND`, bốn BLOCKED ID trong aggregate vẫn được giữ nguyên
-theo registry và bằng chứng từng ca; các nhóm Shop/gear còn các nhánh manual
-`GE-BUG-010/013/014` và fixture/oracle lịch sử riêng, không được suy PASS từ
-catalog hoặc từ ca đã sở hữu. `PVE-BOSS`, `BOSS-GOLEM` và `MAP-LOCALE` đã có
+Sau khi đóng `BAG-EXPAND`, hai BLOCKED ID runtime còn lại trong aggregate là
+`GEAR-CYCLE` và `GE-BUG-013`; các FAIL/BLOCKED fixture hoặc harness lịch sử
+khác vẫn được giữ riêng. `GE-BUG-010` và `GE-BUG-014` đã có recipe và PASS trên
+candidate hiện tại, nhưng không được suy rộng sang toàn bộ catalog. `PVE-BOSS`, `BOSS-GOLEM` và `MAP-LOCALE` đã có
 bằng chứng candidate hiện tại ở các mục trên; FAIL/BLOCKED cũ của client hoặc
 harness khác hash vẫn giữ nguyên. `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
 nguồn 200 ms vẫn được giữ như blocker riêng. Các số này chỉ áp dụng cho
