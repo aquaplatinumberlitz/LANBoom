@@ -82,6 +82,12 @@ sẵn `draw590-refs.json`, lượt `qa1222-pvp-draw-runtime-r2-refs` đạt
 mỗi người và quay về phòng/lobby đúng. Raw cả hai lượt được giữ; đây là sửa
 fixture/oracle, không sửa gameplay.
 
+Lô `qa1222-monster-defeat-runtime-r1` đạt `CATALOG` PASS và cả ba ca
+`SNOW-DEFEAT`, `SEAL-DEFEAT`, `TURTLE-DEFEAT` **PASS** trên package hiện hành:
+hai client tự loại, HELP marker/bảng thua/settlement khớp, không hòa và không
+ghi thưởng kép. Evidence giữ theo từng ca dưới
+`local/runs/qa1222-monster-defeat-runtime-r1/`.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
