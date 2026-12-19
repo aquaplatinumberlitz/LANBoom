@@ -163,6 +163,12 @@ Lượt `qa1219-snow-roster-after-chardeco` đạt `CATALOG PASS`, `SNOW-ROSTER 
 đây là kiểm roster/đối tượng ban đầu, chưa suy ra AI, hit hay thắng. Evidence/
 report nằm tại `local/runs/qa1219-snow-roster-after-chardeco/`.
 
+Lượt `qa1219-snow-hit-after-chardeco-r2` đạt `CATALOG PASS`, `SNOW-HIT PASS`:
+ba hit thứ ba trên mỗi mục tiêu được relay đúng, bộ đếm `205` khớp hai phía;
+ca chỉ kiểm hit/removal, không tuyên bố thắng hay visual count. Evidence/report
+nằm tại `local/runs/qa1219-snow-hit-after-chardeco-r2/`. Lượt r1 lỗi đường dẫn
+fixture trước khi khởi chạy và được giữ riêng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
