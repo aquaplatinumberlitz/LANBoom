@@ -232,6 +232,12 @@ impl State {
             let is_festa_quick_join = if opcode == 83 {
                 kr_wire::kr00967::QuickJoin83::decode(input.body())?;
                 false
+            } else if !crate::f6_live_events::F6FeatureFlags::from_env().ccfesta {
+                // Keep the wire validation for a disabled Festa request, but
+                // route it through ordinary Quick Join so a stale client can
+                // never create or enter a Festa room after the server flag is off.
+                kr_wire::kr00967::QuickJoin84::decode(input.body())?;
+                false
             } else {
                 let qj = kr_wire::kr00967::QuickJoin84::decode(input.body())?;
                 qj.words == crate::f6_ccfesta::FESTA_QUICK_JOIN_WORDS

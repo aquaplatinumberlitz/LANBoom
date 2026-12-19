@@ -82,6 +82,10 @@ Audit tiếp quản ngày 19/12 đã chạy `cargo test -p kr-service --lib f6_ 
 đã có regression test cho cả ba trường hợp. Đây là bằng chứng server/SQLite, chưa thay đổi
 verdict runtime Wine ở trên.
 
+Audit cũng đóng một đường bypass: `QuickJoin84 [49,178,1]` giờ bị coi là Quick Join thường
+khi `ccfesta` bị tắt, nên client cũ không thể tự tạo phòng Festa sau khi server denylist tính năng.
+Regression `ingame_tls::tests` đạt 40/40 (một test local semantic được bỏ qua theo quy trình).
+
 **Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
 
 **Pha C (`C0..C6`) đã đạt 100% trong phạm vi đã chốt** (`#1051`–`#1054`). Xem [bảng theo dõi](FULL_GAME_TRACKER.md) để phân biệt phần kiểm trên Wine và phần kiểm tự động.
