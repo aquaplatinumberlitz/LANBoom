@@ -135,6 +135,12 @@ kết quả, settlement, UI/action window và DB khớp. Evidence/report nằm t
 `local/runs/qa1219-pvp-colors-after-chardeco/`; các nhánh màu Captain, quit theo
 thứ tự và EN/KO vẫn mở.
 
+Lượt `qa1219-captain-colors-after-chardeco` đạt `CATALOG PASS`,
+`CAPTAIN-COLORS PASS`: bốn đội Captain, các đội đỏ/xanh dương/vàng bị loại
+đúng thứ tự trước khi xanh lá thắng; UI/action window, settlement và DB khớp.
+Evidence/report nằm tại `local/runs/qa1219-captain-colors-after-chardeco/`;
+Captain quit theo thứ tự, transfer/drop và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
