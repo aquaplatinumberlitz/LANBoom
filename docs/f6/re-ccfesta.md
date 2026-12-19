@@ -2,6 +2,16 @@
 
 > Dịch ngược trực tiếp từ `kr-full.exe` (`KR 00967`) qua IDA Pro MCP (`121` symbol Festa) · Nhánh: `feat/f6-full`.
 
+**Mốc lên hạng (20/12/2026, KR static):** SHA-256 `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b`.
+`0x40BFC7..0x40C230` tạo 19 cặp mã hạng và trần điểm (tính cả trần) ở
+`0x19D8884`. Phòng `0xDE48F0` chọn trần đầu tiên ≥ điểm và hiện trần + 1,
+trừ mã 110 là hạng cuối. Điểm **bắt đầu** của các mã 1–10 lần lượt là
+0, 2, 10, 100, 250, 450, 720, 1.050, 1.500, 2.250; các mã 101–110 là
+3.500, 5.000, 7.000, 9.500, 12.500, 16.000, 20.000, 25.000, 30.000, 40.000.
+`0x5DD1C0` đổi mã 3→4 thành cấp 8→7. Wine VI `qa1220-festa-promotion-r4`
+xác nhận mẫu số 100→250, đồng thời bắt lỗi server cũ gửi mã 1→2 khi điểm 85→100.
+Thưởng +15/+30 là chính sách LANBoom, không suy luật thưởng KR từ bảng hiển thị.
+
 ## 1. Tổng quan & Cơ chế hoạt động trong Client gốc (`KR 00967`)
 
 `CCFesta` (`크크 페스타` — **Lễ Hội Sáng Tạo**) là chế độ sự kiện định kỳ gắn với hệ thống **Map Sáng Tạo** (`CustomMap`). Trong `KR 00967`, Nexon giữ nguyên toàn bộ 100% logic UI, âm thanh, màn hình chờ `Prepare/CAStage_CCFesta` và bộ khung gói tin trong `CCustomMapMgr` + `CCustomMapFestaMgr` + `CFestaGradeMgr` — **mở cổng nguyên bản 0 byte vá `.exe`** chỉ bằng cách gửi đủ gói lịch trình & danh sách map từ server.

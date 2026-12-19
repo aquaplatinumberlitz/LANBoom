@@ -108,6 +108,7 @@ phải từ chối length/count vượt giới hạn trước allocation. Không
 | Đăng nhập, token, account và lease | [auth-session](protocol/auth-session.md), [hồ sơ DB](protocol/auth-session.md#rust-db-account-profiles) | 1/2/6/17, frontend32, session, zero-profile |
 | Sảnh, identity, cache và profile | [lobby-profile](protocol/lobby-profile.md) | 17/241/291/528 |
 | Phòng, roster và membership | [room-membership](protocol/room-membership.md) | 81/82/86/87/90/91/106/107/110 |
+| Lễ Hội Sáng Tạo, hạng và điểm | [CCFesta](f6/re-ccfesta.md) | 84/88, 268/666 (hạng: sub 35), 175/180 |
 | Map, Ready, loading và phase | [load-phase](protocol/load-phase.md) | 95/99/104/117/121/196/197/585 |
 | UDP, peer, movement và stale fences | [udp-peer](protocol/udp-peer.md), [companion và roster native](protocol/udp-peer.md#rust-authenticated-serving-relay) | 99/153, UDP movement, 127/170 |
 | Bom, serial, nổ và capacity | [bombs](protocol/bombs.md) | 118/159/158, chain/timer |
