@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### QA runner integrity follow-up · 19/12/2026
+
+`PLAZA-FISHING` vẫn giữ `PASS_CORE / PERSISTENCE_BLOCKED`: các lượt hiện tại
+đã chứng minh cast → bite → catch, cộng đúng 500 Lucci và không thưởng kép;
+chưa có logout/relogin thành công sau khi rời Pond. Runner Wine hiện chủ động
+trả `BLOCKED` cho recipe này thay vì dùng generic lobby walk, để không tạo
+`PASS` giả khi chưa quan sát opcode 664/651 và relogin trên cùng DB. Bằng chứng
+runtime hiện tại nằm ở `local/runs/qa1219-plaza-fishing-persistence-r1/`;
+không thay đổi hay kế thừa các kết quả lịch sử.
+
 ### Regression Rust cho nhóm mode ưu tiên · 19/12/2026
 
 Sau lô runtime candidate, chạy lại regression theo nhóm nghiệp vụ với Cargo

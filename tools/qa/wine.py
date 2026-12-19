@@ -3260,6 +3260,16 @@ class Batch:
                 from .custom_map import play
 
                 verdict = play(self, a, b)
+            elif case.recipe == "plaza-fishing":
+                # Fishing needs a real Pond interaction sequence (664 start ->
+                # 651 bite -> 664 pull), followed by leaving the Square and a
+                # fresh login against the same DB.  Do not let this case fall
+                # through to the generic lobby walk: that would produce a
+                # misleading PASS without observing a cast, catch, or relogin.
+                raise FileNotFoundError(
+                    "dedicated Plaza Fishing runtime recipe is not available; "
+                    "preserve PASS_CORE and persistence blocker"
+                )
             else:
                 paths = (
                     list(browse_pairs())
