@@ -595,3 +595,10 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(row["attempts"][0]["reason"], "crash")
             with self.assertRaises(ValueError):
                 Report(root, {"build": 2}, True, cases)
+
+    def test_shop_gear_blockers_have_explicit_runtime_recipes(self):
+        cases = {case.id: case for case in registry()}
+        self.assertEqual(cases["GEAR-CYCLE"].recipe, "gear-cycle")
+        self.assertEqual(cases["GE-BUG-013"].recipe, "chardeco-layers")
+        self.assertEqual(cases["GEAR-CYCLE"].lane, "B")
+        self.assertEqual(cases["GE-BUG-013"].lane, "B")

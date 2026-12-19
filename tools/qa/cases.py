@@ -156,7 +156,7 @@ PROFILE-SWITCH|P1|B|profile bag equip close_bag profile bag unequip close_bag pr
 PROFILE-218|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag close_bag|Remove and restore slot 218 without modifying 217 or other gear across profile visits|profile-218
 SHOP-SELL|P1|B|shop leave_shop profile bag sell close_bag logout login profile bag close_bag|Cancel then sell medal 1600033 once, +20000 Lucci and no other delta after login|sell
 SHOP-SELL-NAME|P1|B|shop leave_shop profile bag sell close_bag logout login profile bag close_bag|VI receipt repeats the same badge name as the confirmation, using the completed SHOP-SELL frames|sell-name
-GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable
+GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable|gear-cycle
 GEAR-OWNER|P1|B|shop offer cancel leave_shop|Compare character-exclusive suit before and after character ownership
 GEAR-RENT|P1|B|profile bag close_bag logout login|Expire during session, refresh open bag, profile and peer view
 GEAR-PEER|P1|B|profile bag close_bag create leave profile bag unequip close_bag create leave profile bag unequip close_bag create leave profile bag equip close_bag create leave profile bag equip close_bag create leave|217 and +15 independently visible to peer; four states and restore, require a separate badge reference|peer-gear
@@ -188,7 +188,7 @@ ROOM-MEDALS|P1|C|profile close_profile create leave|Both clients see both Lv585 
 PET-SWAP|P1|B|profile close_profile shop browse offer buy leave_shop profile close_profile profile close_profile|Bunny to seeded Dragoni to Bong, feed both and reopen; UI, 583, inventory and balances agree|pet-swap
 GE-BUG-011|P1|B|shop browse offer buy leave_shop profile close_profile|Buy Dragoni 4100192, project PetType 4, select it and verify persistence|pet-purchase
 GE-BUG-012|P1|B|profile bag equip close_bag create map solo_start quit_match profile bag unequip close_bag profile bag equip close_bag create map solo_start quit_match profile bag unequip close_bag|Seeded Bomb295 and Bomb310: icon, registration, placement in MonGolem01, removal and balance|boom-art
-GE-BUG-013|P1|B|profile bag close_bag|CharDeco layers for wings, MotionBlur and glasses
+GE-BUG-013|P1|B|profile bag close_bag|CharDeco layers for wings, MotionBlur and glasses|chardeco-layers
 BAG-BACKDROP|P1|B|profile bag equip close_bag profile bag unequip close_bag|1600140 goes into tile 220, can be removed, title intact, balances unchanged; no art claim|backdrop
 BAG-BACKDROP-OLD|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag unequip close_bag|Recover legacy 219 via tile 220 then equip and remove 1600140; no art claim|backdrop-legacy
 BAG-DECOR-SET|P1|B|profile bag equip close_bag profile bag equip close_bag profile bag equip close_bag profile bag equip close_bag profile bag unequip close_bag profile bag unequip close_bag profile bag unequip close_bag profile bag unequip close_bag|Four SlotDeco tiles 220, 223, 225, 226 coexist and clear independently, no art claim|decor-set

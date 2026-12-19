@@ -186,6 +186,12 @@ Lệnh và giới hạn tự động hóa: [runner](runner.md).
 | B · Shop và túi | Giá và tiền trước/sau đúng một lần, kể cả lúc còn ở Shop. Mua → túi → đeo → dùng trong trận → máy bên kia thấy → tháo → đăng nhập lại. Thử thiếu tiền, hủy, xóa, tặng, hết hạn và túi đầy. |
 | C · Phòng và trận | Tạo/vào → đổi đội/map → Ready → chơi → bảng kết quả → về phòng → ván hai → ra sảnh. Thêm đổi chủ, người rời trận, ngắt và vào lại. So kết quả từng người với giao dịch đúng trận. |
 
+`GEAR-CYCLE` và `GE-BUG-013` dùng recipe `gear-cycle` và `chardeco-layers`.
+Fixture private phải khai báo từng SKU, slot native, vị trí ô túi, tọa độ tháo,
+lớp (`boom`, `hat`, `shirt`, `glasses`, `wing`, hoặc `motionblur`) và crop golden
+KR độc lập. Runner luôn kiểm gắn → ảnh local/peer → tháo → khôi phục DB; thiếu
+golden hoặc thiếu lớp thì ghi `BLOCKED`, không suy PASS từ packet/catalog.
+
 **Giảm tổ hợp:** giữ các ca từng gây lỗi. Sau đó chọn cặp hợp lệ giữa loại tài
 khoản, Unlock All, mode, map, nhân vật và trang bị. Ghi tổ hợp chưa kiểm. Với
 mỗi đường chuyển dễ lỗi thử bấm sớm, bấm lặp và thoát giữa chừng bằng chuỗi

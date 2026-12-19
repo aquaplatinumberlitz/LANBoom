@@ -2818,6 +2818,108 @@ class Batch:
         who.bag_item("purchased")
         who.close_bag()
 
+    def _runtime_gear_items(self, recipe):
+        """Read an explicit private fixture for visual gear tests.
+
+        These tests deliberately do not guess a sprite from a SKU.  The fixture
+        must name the item, its native slot, bag position and the independent
+        crop used for visual review.  This keeps a missing KR reference
+        BLOCKED instead of turning a packet/DB success into a false PASS.
+        """
+        key = "gear_cycle" if recipe == "gear-cycle" else "chardeco"
+        items = self.cfg.get(key)
+        if not isinstance(items, list) or not items:
+            raise FileNotFoundError(f"requires private {key} fixture with reviewed item crops")
+        required = {"sku", "slot", "bag_index", "label", "layer", "remove_xy"}
+        if any(not isinstance(row, dict) or not required <= row.keys() for row in items):
+            raise FileNotFoundError(f"invalid private {key} fixture: sku/slot/bag_index/label/layer")
+        if recipe == "chardeco-layers" and {row["layer"] for row in items} < {"wing", "motionblur", "glasses"}:
+            raise FileNotFoundError("CharDeco fixture must cover wing, motionblur and glasses")
+        return items
+
+    @staticmethod
+    def _bag_xy(index):
+        if not isinstance(index, int) or index < 0 or index >= 40:
+            raise FileNotFoundError("gear fixture bag_index must be 0..39")
+        return 475 + (index % 4) * 72, 410 + (index // 4) * 59
+
+    def _equip_fixture_item(self, who, row, *, remove=False):
+        """Equip/remove one known bag tile and verify the native DB slot."""
+        player = self.cfg["players"][0]
+        sku, slot = row["sku"], row["slot"]
+        expected = (player, slot, sku)
+        who.profile()
+        who.bag()
+        who.screen("bag")
+        xy = row.get("remove_xy") if remove else self._bag_xy(row["bag_index"])
+        if not isinstance(xy, (list, tuple)) or len(xy) != 2:
+            raise FileNotFoundError(f"invalid remove_xy for {row['layer']}")
+        x, y = map(int, xy)
+        before = self.snapshot()
+        who.click(x, y)
+        who.click(x, y)
+        time.sleep(0.35)
+        equipped = set(self.snapshot()["equipped"])
+        if remove:
+            if expected in equipped:
+                raise AssertionError(f"{row['layer']} remained equipped after removal")
+        elif expected not in equipped:
+            raise AssertionError(f"{row['layer']} did not persist in {slot}")
+        save(self.dest / f"{row['layer']}-{'off' if remove else 'on'}.json", self.snapshot())
+        if before["cash"] != self.snapshot()["cash"]:
+            raise AssertionError("equip changed wallet")
+        who.hover(420, 330)
+        who.close_bag()
+        who.close_profile()
+        return expected
+
+    def _capture_gear_views(self, host, guest, row, phase):
+        """Capture local and peer room views; no visual PASS without a pinned crop."""
+        host.create()
+        guest.join()
+        for who in (host, guest):
+            who.screen("room")
+            who.snap(f"{row['layer']}-{phase}-{who.name}")
+        guest.leave()
+        host.leave()
+        save(self.dest / f"{row['layer']}-{phase}.json", {
+            "layer": row["layer"], "sku": row["sku"], "slot": row["slot"],
+            "phase": phase, "local": f"{row['layer']}-{phase}-A.png",
+            "peer": f"{row['layer']}-{phase}-B.png",
+        })
+
+    def _gear_runtime(self, who, peer, recipe):
+        items = self._runtime_gear_items(recipe)
+        player = self.cfg["players"][0]
+        initial = self.snapshot()
+        expected = {(player, row["sku"]) for row in items}
+        owned = {(pid, sku) for pid, sku, _, _ in initial["inventory"]}
+        missing = expected - owned
+        if missing:
+            raise FileNotFoundError("fixture missing owned gear: " + ", ".join(sorted(s for _, s in missing)))
+        if any((player, row["slot"], row["sku"]) in initial["equipped"] for row in items):
+            raise FileNotFoundError("fixture must start with tested gear unequipped")
+        captures = []
+        for row in items:
+            self._equip_fixture_item(who, row)
+            self._capture_gear_views(who, peer, row, "on")
+            captures.append(row["layer"])
+            self._equip_fixture_item(who, row, remove=True)
+            if self.snapshot() != initial:
+                raise AssertionError(f"{row['layer']} did not restore inventory/equipment")
+        save(self.dest / "gear-runtime.json", {"layers": captures, "initial": initial, "final": self.snapshot()})
+        # The packet and DB checks above are useful even when visual references
+        # are absent, but they are not a visual verdict.  Require a separate
+        # golden crop for every layer before returning PASS.
+        refs = self.cfg.get("gear_visual_refs", {})
+        absent = [
+            row["layer"] for row in items
+            if row["layer"] not in refs or refs[row["layer"]] not in self.refs
+        ]
+        if absent:
+            return "BLOCKED", "equip/remove and peer captures passed; missing independent KR visual refs: " + ", ".join(absent)
+        return "PASS", "all fixture gear layers equipped/removed, peer captures and golden crops present"
+
     def delete(self, who):
         if (
             not {"delete_menu", "delete_password", "delete_prompt", "empty_boom", "exit"}
@@ -2892,7 +2994,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -3148,6 +3250,8 @@ class Batch:
                 from .bomb_art import play
 
                 play(self, a, before, self.cfg["kr"])
+            elif case.recipe in {"chardeco-layers", "gear-cycle"}:
+                verdict = self._gear_runtime(a, b, case.recipe)
             elif case.recipe == "custom-map":
                 from .custom_map import play
 

@@ -1,5 +1,19 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Đã nối recipe runtime cho hai blocker Shop/gear · 19/12/2026
+
+Runner dùng chung hiện đã có `GEAR-CYCLE` (`gear-cycle`) và `GE-BUG-013`
+(`chardeco-layers`). Cả hai recipe đều dùng hai client, đọc fixture private có
+SKU, slot native, vị trí ô túi và tọa độ tháo được ghim rõ ràng; chạy chuỗi gắn →
+chụp local/peer → tháo → kiểm DB/inventory khôi phục. Recipe từ chối fixture
+thiếu lớp Cánh, MotionBlur hoặc Kính và chỉ trả `PASS` khi có crop golden KR
+độc lập cho từng lớp. Chưa chạy trên candidate hiện tại vì chưa có fixture
+private package-matched chứa đủ SKU CharDeco cùng golden crop độc lập; do đó
+aggregate vẫn giữ `GEAR-CYCLE` và `GE-BUG-013` ở **BLOCKED**, không suy PASS từ
+packet hoặc test tĩnh. Plan kiểm tra recipe: `local/runs/qa1219-gear-recipes-plan/`.
+Kiểm offline sau thay đổi: `tools/test_run_qa.py` **33/33 PASS**, Python compile
+runner PASS, `cargo test -p kr-wire reviewed_` **3/3 PASS**.
+
 ### BAG-EXPAND candidate hiện tại · 19/12/2026
 
 Lượt `qa1219-bag-expand-current-r6` chạy trên đúng candidate đang dùng:
