@@ -192,6 +192,10 @@ Lượt `qa1219-turtle-roster-after-chardeco` đạt `CATALOG PASS`,
 hai client; chưa chấm wave hoặc thắng. Evidence/report nằm tại
 `local/runs/qa1219-turtle-roster-after-chardeco/`.
 
+Lượt `qa1219-seal-hit-after-chardeco` đạt `CATALOG PASS`, `SEAL-HIT PASS`: một
+MonSeal01 bị remove đúng trên cả hai stream; ca không tuyên bố visual count hay
+thắng trận. Evidence/report nằm tại `local/runs/qa1219-seal-hit-after-chardeco/`.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
