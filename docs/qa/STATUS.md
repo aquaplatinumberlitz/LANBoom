@@ -49,6 +49,12 @@ window và settlement/DB khớp. Evidence/report nằm tại
 `local/runs/qa1219-pvp-forest14-after-chardeco/`; Captain Forest14, timeout,
 drop và EN/KO vẫn mở.
 
+Lượt `qa1219-captain-forest14-after-chardeco` đạt `CATALOG PASS`,
+`CAPTAIN-FOREST14 PASS`: Săn thủ lĩnh Forest14 xử lý loại đội, action window và
+settlement/DB khớp trên hai client. Evidence/report nằm tại
+`local/runs/qa1219-captain-forest14-after-chardeco/`; timeout, transfer/drop,
+6 ghế và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
