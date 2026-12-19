@@ -147,6 +147,12 @@ settlement/UI/action window/DB khớp. Evidence/report nằm tại
 `local/runs/qa1219-pvp-reteam-after-chardeco/`; Captain reteam, disconnect trong
 đổi đội và EN/KO vẫn mở.
 
+Lượt `qa1219-captain-reteam-after-chardeco` đạt `CATALOG PASS`,
+`CAPTAIN-RETEAM PASS`: host đổi màu/đội với ba khách, Ready reset đúng theo
+luật Captain, trận và settlement/UI/action window/DB khớp. Evidence/report nằm
+tại `local/runs/qa1219-captain-reteam-after-chardeco/`; disconnect trong đổi đội
+và EN/KO vẫn mở.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
