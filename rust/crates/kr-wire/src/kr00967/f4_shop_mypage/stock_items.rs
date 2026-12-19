@@ -116,8 +116,10 @@ fn avatar_set_fields(item_id: u32) -> Option<(u32, u32, u32)> {
     (item_id == 150362).then_some((123, 5, 3003))
 }
 
-/// A numbered stock icon takes precedence over a generic alias. Above the
-/// legacy range, only 295 and 310 have verified stock, Icon and BombDeco rows.
+/// A numbered stock icon takes precedence over a generic alias.  The KR 00967
+/// CharTE catalog contains numbered bomb art through `Bomb737`; keeping the
+/// native suffix prevents valid high-number rows such as Bomb295/Bomb310 from
+/// falling back to the legacy item-id heuristic.
 pub fn stock_bomb_index(icon: &[u8]) -> Option<u32> {
     let digits = icon
         .strip_prefix(b"Item/Bomb")
@@ -125,7 +127,7 @@ pub fn stock_bomb_index(icon: &[u8]) -> Option<u32> {
     if !digits.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    parse_trailing_digits(digits).filter(|&n| matches!(n, 1..=200 | 295 | 310))
+    parse_trailing_digits(digits).filter(|&n| (1..=737).contains(&n))
 }
 
 fn infer_sysitem_fields(
@@ -173,7 +175,8 @@ fn infer_sysitem_fields(
             1,
         ),
         // Bomb skins (`cat = 14`): `sub_1168A90(field_80)` formats `"Icon/Bomb%03dIcon"`.
-        // `CharTE` has contiguous `Bomb001icon..Bomb060icon` (zero gaps).
+        // `CharTE` has numbered bomb art through `Bomb737icon`; generic
+        // `Item/Bomb` aliases still use the legacy fallback below.
         14 => {
             let bomb_idx = stock_bomb_index(icon)
                 .or_else(|| {
@@ -361,7 +364,7 @@ fn stock_bomb_index_requires_known_art_and_a_numeric_suffix() {
     for (icon, expected) in [
         ("Item/Bomb295", 295),
         ("Icon/Bomb310", 310),
-        ("Item/Bomb737", 1),
+        ("Item/Bomb737", 737),
         ("Item/BombXYZ295", 1),
         ("Item/Bomb", 1),
     ] {

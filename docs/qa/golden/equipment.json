@@ -56,7 +56,7 @@
       "kr_layer_B34600": "DIYBomb 6 ô qua S->C 654 / C->S 666; đặt bom trong trận dùng skin đã đăng ký (CP408).",
       "peer_projection": "SlotAccessoryPacket.bomb_decos (bomb_id, 0, 0)",
       "expiry_rule": "Hết hạn/tháo trả về túi (b=255).",
-      "lanboom_divergence": "Bomb295/310 bị cắt lọc <=200 (GE-BUG-012); 91/136 món dùng item_id % 60.",
+      "lanboom_divergence": "Đã sửa lọc số BombNNN lên `1..=737`, nên Bomb295/310 giữ đúng sprite trên HEAD. 91/136 alias `Item/Bomb` không có số vẫn dùng item_id % 60 và cần bảng ánh xạ KR nếu muốn đóng toàn bộ nhóm.",
       "status": "CONFIRMED",
       "confidence": "A"
     },

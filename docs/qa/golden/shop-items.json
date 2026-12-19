@@ -28,7 +28,7 @@
       "name": "Boom nước (Water Bomb skins)",
       "visible_rows": 136,
       "kr_rule": "CA.exe sub_1168A90(field_80) -> CharTE 'Icon/Bomb%03dIcon'. CharTE có 594 icon từ 001 đến 737.",
-      "lanboom_divergence": "f4_shop_mypage.rs:2036 lọc cứng `(1..=200)` nên loại bỏ 2 món đang bán có sẵn `Item/Bomb295` (153457, 153624) và 1 món ẩn `Item/Bomb310` (153552) dù CharTE có sẵn `Icon/Bomb295Icon` & `Icon/Bomb310Icon`; 91/136 món đang bán chỉ ghi `Item/Bomb` chung và rơi vào `1 + (item_id % 60)` (chưa có bảng ánh xạ chuẩn từ server Nexon).",
+      "lanboom_divergence": "Đã sửa bộ lọc số trong `stock_bomb_index` trên HEAD: suffix `1..=737` giữ đúng Bomb295/Bomb310 theo CharTE. Các alias `Item/Bomb` không có số vẫn dùng fallback `1 + (item_id % 60)` vì chưa có bảng ánh xạ KR độc lập.",
       "status": "CONFIRMED",
       "confidence": "A",
       "codex_test": "Kiểm tra `153457` (초코뽀시래기 물풍선) & `153624` (개굴쟁이 물풍선) trên Shop + mua/đặt bom trong trận.",

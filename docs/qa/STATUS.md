@@ -1,5 +1,17 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### GE-BUG-012 Bomb index mapping · code fix verified · 19/12/2026
+
+Đã sửa `kr-wire::kr00967::f4_shop_mypage::stock_bomb_index`: icon số
+`Item/BombNNN` và `Icon/BombNNN` nay giữ suffix `1..=737`, theo danh mục
+`CharTE` KR 00967 (594 icon, lớn nhất 737). Vì vậy các mã có bằng chứng thật
+như Bomb295 và Bomb310 không còn rơi về fallback `item_id % 60`. Test đơn vị
+`stock_bomb_index_requires_known_art_and_a_numeric_suffix` và toàn bộ nhóm
+`f4_shop_mypage` đạt **21/21 PASS**; kiểm tra service
+`loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs` đạt **1/1 PASS**.
+Đây là PASS code/static trên HEAD, chưa thay thế lượt Wine mua → trang bị →
+đặt bom cho mọi SKU và chưa suy rộng sang các alias `Item/Bomb` không có số.
+
 ### RANKED-SUPER runtime regression · candidate 100 ms · 19/12/2026
 
 Lượt `qa1225-ranked-lifecycle-current-r1` chạy lại trên server archive
