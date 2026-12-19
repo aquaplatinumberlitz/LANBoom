@@ -2751,3 +2751,11 @@ hiển thị Dragoni ở Featured/Draw không có giá/offer và không mở pur
 nên `GE-BUG-011` giữ **BLOCKED** với lý do cụ thể này; không suy thành lỗi mua,
 không tự gán giá, không cộng PASS từ ca PET-SWAP đã có. Raw evidence:
 `local/runs/qa1225-gebug011-current-r1/GE-BUG-011/1/`.
+
+
+`qa1225-rent-current-r1` cũng đã chạy bounded trên cùng candidate với fixture
+`rent56.sqlite3`; runner dừng có chủ ý ở **BLOCKED/manual B** vì chưa có thao tác
+hết hạn trong phiên, refresh túi/hồ sơ và kiểm peer. Đây là thiếu recipe/fixture
+timing, không phải PASS hay FAIL về hạn thuê. Evidence/plan giữ tại
+`local/runs/qa1225-rent-current-r1/`; không lặp lại cho tới khi có fixture hết
+hạn và oracle ảnh tương ứng.
