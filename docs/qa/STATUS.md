@@ -19,6 +19,11 @@ CustomMap/F7 12/12 (`cargo test --lib` với khóa build chung). Đây chỉ là
 chứng contract/server và không nâng các phần UI, packet client hoặc trận thật
 đang `BLOCKED`.
 
+Retry sạch `qa1219-pve-seal-source200-r2` đạt **SEAL-HIT PASS** trên đúng cặp
+hash source 200 ms; lần r1 chỉ là timing/harness miss. Monster Pen, Seal và Snow
+hiện đều có hit PASS trên client nguồn. `PVE-MOBS` direct-start Golem vẫn giữ
+FAIL riêng, còn các ca hit/defeat Monster không cho thấy lỗi chung của roster.
+
 ### BOSS-WIN runtime regression · current package / CA source 200 ms · 19/12/2026
 
 Lượt `qa1222-boss-win-runtime-r1` chạy trên server archive
