@@ -91,6 +91,283 @@ impl Default for PlayerLiveEventState {
     }
 }
 
+/// Server-side visibility & enablement flags for all 11 Full F6 systems.
+///
+/// Configured via optional JSON (`BOOM_F6_FEATURES_FILE` or `<BOOM_STATE_DIR>/f6_features.json`),
+/// `BOOM_F6_ENABLED` (comma-separated allowlist), and `BOOM_F6_DISABLED` (comma-separated
+/// denylist supporting individual slugs, `f6-01`..`f6-11`, `dropdown1`, `dropdown2`, `all`).
+/// Defaults to all 11 F6 systems enabled.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct F6FeatureFlags {
+    // Dropdown #1 (Group 0 — Quay & Sự Kiện)
+    pub basket: bool,
+    pub mmarble: bool,
+    pub marble_coin: bool,
+    pub bigluckbox: bool,
+    pub tlshop: bool,
+    pub bingbing: bool,
+    pub dropthetem: bool,
+
+    // Dropdown #2 (Group 1 — Nhiệm Vụ, Chợ & Minigame)
+    pub daily_mission: bool,
+    pub camission: bool,
+    pub magic_market: bool,
+    pub capass: bool,
+    pub magicbook: bool,
+    pub camarble: bool,
+
+    // Contextual / In-bag / Channel / Post-match systems
+    pub selection_box: bool,
+    pub timestop: bool,
+    pub exchange: bool,
+    pub luckycard: bool,
+    pub bingo: bool,
+}
+
+impl Default for F6FeatureFlags {
+    fn default() -> Self {
+        Self::all_enabled()
+    }
+}
+
+impl F6FeatureFlags {
+    pub const fn all_enabled() -> Self {
+        Self {
+            basket: true,
+            mmarble: true,
+            marble_coin: true,
+            bigluckbox: true,
+            tlshop: true,
+            bingbing: true,
+            dropthetem: true,
+            daily_mission: true,
+            camission: true,
+            magic_market: true,
+            capass: true,
+            magicbook: true,
+            camarble: true,
+            selection_box: true,
+            timestop: true,
+            exchange: true,
+            luckycard: true,
+            bingo: true,
+        }
+    }
+
+    pub const fn all_disabled() -> Self {
+        Self {
+            basket: false,
+            mmarble: false,
+            marble_coin: false,
+            bigluckbox: false,
+            tlshop: false,
+            bingbing: false,
+            dropthetem: false,
+            daily_mission: false,
+            camission: false,
+            magic_market: false,
+            capass: false,
+            magicbook: false,
+            camarble: false,
+            selection_box: false,
+            timestop: false,
+            exchange: false,
+            luckycard: false,
+            bingo: false,
+        }
+    }
+
+    pub fn set_slug(&mut self, slug: &str, enabled: bool) {
+        match slug.trim().to_ascii_lowercase().as_str() {
+            "all" | "*" => {
+                *self = if enabled {
+                    Self::all_enabled()
+                } else {
+                    Self::all_disabled()
+                };
+            }
+            "dropdown1" | "events" | "gacha" => {
+                self.basket = enabled;
+                self.mmarble = enabled;
+                self.marble_coin = enabled;
+                self.bigluckbox = enabled;
+                self.tlshop = enabled;
+                self.bingbing = enabled;
+                self.dropthetem = enabled;
+            }
+            "dropdown2" | "utility" | "missions" => {
+                self.daily_mission = enabled;
+                self.camission = enabled;
+                self.magic_market = enabled;
+                self.capass = enabled;
+                self.magicbook = enabled;
+                self.camarble = enabled;
+            }
+            "f6-01" | "f6_01" | "bingbing" | "gachapon" => self.bingbing = enabled,
+            "f6-02" | "f6_02" | "basket" | "egg" => self.basket = enabled,
+            "f6-03" | "f6_03" => {
+                self.tlshop = enabled;
+                self.magic_market = enabled;
+            }
+            "tlshop" | "timeshop" => self.tlshop = enabled,
+            "magic_market" | "magicmarket" => self.magic_market = enabled,
+            "f6-04" | "f6_04" | "daily_mission" | "dailymission" | "attendance" => {
+                self.daily_mission = enabled;
+            }
+            "camission" | "clan_mission" => self.camission = enabled,
+            "f6-05" | "f6_05" | "dropthetem" | "dtt" => self.dropthetem = enabled,
+            "f6-06" | "f6_06" | "boxes" => {
+                self.bigluckbox = enabled;
+                self.selection_box = enabled;
+            }
+            "bigluckbox" => self.bigluckbox = enabled,
+            "selection_box" | "selectionbox" => self.selection_box = enabled,
+            "f6-07" | "f6_07" | "marble" => {
+                self.mmarble = enabled;
+                self.marble_coin = enabled;
+            }
+            "mmarble" => self.mmarble = enabled,
+            "marble_coin" | "marblecoin" => self.marble_coin = enabled,
+            "f6-08" | "f6_08" | "timestop" => self.timestop = enabled,
+            "f6-09" | "f6_09" | "capass" | "boompass" | "battlepass" => self.capass = enabled,
+            "f6-10" | "f6_10" => {
+                self.exchange = enabled;
+                self.magicbook = enabled;
+            }
+            "exchange" => self.exchange = enabled,
+            "magicbook" | "magicbookmarket" => self.magicbook = enabled,
+            "f6-11" | "f6_11" | "minigames" => {
+                self.luckycard = enabled;
+                self.camarble = enabled;
+                self.bingo = enabled;
+            }
+            "luckycard" => self.luckycard = enabled,
+            "camarble" => self.camarble = enabled,
+            "bingo" => self.bingo = enabled,
+            _ => {}
+        }
+    }
+
+    pub fn from_env() -> Self {
+        let mut flags = Self::all_enabled();
+        let json_path = std::env::var("BOOM_F6_FEATURES_FILE")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var("BOOM_STATE_DIR")
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+                    .map(|dir| std::path::PathBuf::from(dir).join("f6_features.json"))
+            });
+        if let Some(path) = json_path
+            && let Ok(raw) = std::fs::read_to_string(&path)
+            && let Ok(parsed) = serde_json::from_str::<Self>(&raw)
+        {
+            flags = parsed;
+        }
+        if let Ok(enabled_csv) = std::env::var("BOOM_F6_ENABLED")
+            && !enabled_csv.trim().is_empty()
+        {
+            flags = Self::all_disabled();
+            for slug in enabled_csv.split(',') {
+                flags.set_slug(slug, true);
+            }
+        }
+        if let Ok(disabled_csv) = std::env::var("BOOM_F6_DISABLED") {
+            for slug in disabled_csv.split(',') {
+                if !slug.trim().is_empty() {
+                    flags.set_slug(slug, false);
+                }
+            }
+        }
+        flags
+    }
+
+    /// Encode the `S->C 719` `(group, kind, enabled)` button table for the 2 Lobby dropdowns:
+    /// - Dropdown #1 (`Group 0`): `0..=6` (`basket`, `mmarble`, `marble_coin`, `bigluckbox`,
+    ///   `tlshop`, `bingbing`, `dropthetem`)
+    /// - Dropdown #2 (`Group 1` + folded slots `11, 12, 13`): `daily_mission`, `camission`,
+    ///   `magic_market (2,11)`, `capass (3,12)`, `magicbook (3,13)` (`camarble` gated by `S->C 273`).
+    pub fn buttons_719(&self) -> Vec<(u32, u32, bool)> {
+        let mut out = Vec::with_capacity(13);
+        if self.basket {
+            out.push((0, 0, true));
+        }
+        if self.mmarble {
+            out.push((0, 1, true));
+        }
+        if self.marble_coin {
+            out.push((0, 2, true));
+        }
+        if self.bigluckbox {
+            out.push((0, 3, true));
+        }
+        if self.tlshop {
+            out.push((0, 4, true));
+        }
+        if self.bingbing {
+            out.push((0, 5, true));
+        }
+        if self.dropthetem {
+            out.push((0, 6, true));
+        }
+        if self.daily_mission {
+            out.push((1, 8, true));
+        }
+        if self.camission {
+            out.push((1, 9, true));
+        }
+        if self.camarble {
+            out.push((3, 10, true));
+        }
+        if self.magic_market {
+            out.push((2, 11, true));
+        }
+        if self.capass {
+            out.push((3, 12, true));
+        }
+        if self.magicbook {
+            out.push((3, 13, true));
+        }
+        out
+    }
+
+    pub fn dynamic_names_719(&self) -> Vec<&'static [u8]> {
+        let mut names: Vec<&'static [u8]> = Vec::new();
+        if self.magicbook {
+            names.push(b"GlobalUI/BtMagicMarket");
+        }
+        if self.camarble {
+            names.push(b"Marble_GlobalBar_Bt");
+            names.push(b"Quest/Marble_GlobalBar_Bt.bmp");
+            names.push(b"Quest/Marble_GlobalBar_Bt");
+        }
+        names
+    }
+
+    pub const fn allows_opcode(&self, opcode: u32) -> bool {
+        match opcode {
+            562 => self.bingbing,
+            568..=572 => self.basket || self.mmarble,
+            586..=592 => self.marble_coin,
+            563 | 575 | 724 | 753 => self.bigluckbox,
+            773 | 774 => self.selection_box,
+            722 => self.timestop,
+            594 => self.tlshop,
+            595 => self.dropthetem,
+            667 => self.magic_market,
+            759 => self.daily_mission,
+            668 => self.capass,
+            504 | 505 | 576 | 606..=610 => self.magicbook,
+            216 => self.luckycard,
+            733 => self.camarble,
+            _ => true,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct F6LiveEventsEngine {
     players: HashMap<i64, PlayerLiveEventState>,
@@ -101,11 +378,16 @@ pub struct F6LiveEventsEngine {
     capass: crate::f6_capass::F6CaPassEngine,
     magicbook: crate::f6_magicbook::F6MagicBookEngine,
     pub minigames: crate::f6_minigames::F6MinigamesEngine,
+    pub features: F6FeatureFlags,
     english: bool,
 }
 
 impl F6LiveEventsEngine {
     pub fn with_english(english: bool) -> Self {
+        Self::with_english_and_features(english, F6FeatureFlags::from_env())
+    }
+
+    pub fn with_english_and_features(english: bool, features: F6FeatureFlags) -> Self {
         Self {
             players: HashMap::new(),
             gachapon: crate::f6_gachapon::F6GachaponEngine::with_english(english),
@@ -115,6 +397,7 @@ impl F6LiveEventsEngine {
             capass: crate::f6_capass::F6CaPassEngine::with_english(english),
             magicbook: crate::f6_magicbook::F6MagicBookEngine::with_english(english),
             minigames: crate::f6_minigames::F6MinigamesEngine::with_english(english),
+            features,
             english,
         }
     }
@@ -635,6 +918,7 @@ impl F6LiveEventsEngine {
     }
 
     fn quest_sync_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
+        let preload_rows = Self::capass_wda_preload_rows_for(&self.features);
         let state = self.state_mut(player_id);
         // Only register quests backed by mounted WDA scripts (`AttendanceKing.luc`) in
         // `S->C 277`/`273` so `CA.exe` never pops up missing-script dialogs referencing
@@ -652,7 +936,7 @@ impl F6LiveEventsEngine {
                 flag: 1,
             })
             .collect();
-        table_rows.extend(Self::capass_wda_preload_rows());
+        table_rows.extend(preload_rows);
         let entries: Vec<_> = mounted
             .iter()
             .filter_map(|&(qid, _, _, _, _)| state.quests.get(&qid).copied())
@@ -671,12 +955,12 @@ impl F6LiveEventsEngine {
         ])
     }
 
-    fn capass_wda_preload_rows() -> [QuestTableRow277; 3] {
+    fn capass_wda_preload_rows_for(features: &F6FeatureFlags) -> Vec<QuestTableRow277> {
         // `S->C 277` (`sub_D6D230 -> sub_12B45F0 -> sub_D14220`) preloads & mounts every listed
         // WDA `.pak` into the client VFS on Lobby Enter without opening any Quest popup.
         // Pre-mounting `CAPassUIData.luc`, `CAPassGameStart.luc`, and `CAMarble2.luc` ensures
         // both `BOOM PASS` and `Cờ Tỷ Phú` (`Button 6037`) initialize on first click.
-        [
+        let mut rows = vec![
             QuestTableRow277 {
                 quest_id: 9002,
                 script_name: b"CAPassUIData.luc".to_vec(),
@@ -687,40 +971,35 @@ impl F6LiveEventsEngine {
                 script_name: b"CAPassGameStart.luc".to_vec(),
                 flag: 0,
             },
-            crate::f6_minigames::F6MinigamesEngine::camarble_table_row(),
-        ]
+        ];
+        if features.camarble {
+            rows.push(crate::f6_minigames::F6MinigamesEngine::camarble_table_row());
+        }
+        rows
     }
 
-    pub fn global_ui_buttons_719_packet(player_id: i64) -> io::Result<C4Delivery> {
+    pub fn global_ui_buttons_719_packet_with_flags(
+        player_id: i64,
+        features: &F6FeatureFlags,
+    ) -> io::Result<C4Delivery> {
+        let buttons = features.buttons_719();
+        let names = features.dynamic_names_719();
         Ok(C4Delivery::packet(
             player_id,
             719,
-            encode_global_ui_buttons_719_with_names(
-                &[
-                    (0, 0, true),
-                    (0, 1, true),
-                    (0, 2, true),
-                    (0, 3, true),
-                    (0, 4, true),
-                    (0, 5, true),
-                    (0, 6, true),
-                    (1, 8, true),
-                    (1, 9, true),
-                    (1, 10, true),
-                    (2, 11, true),
-                ],
-                &[
-                    b"GlobalUI/BtMagicMarket",
-                    b"Marble_GlobalBar_Bt",
-                    b"Quest/Marble_GlobalBar_Bt.bmp",
-                    b"Quest/Marble_GlobalBar_Bt",
-                ],
-            )?,
+            encode_global_ui_buttons_719_with_names(&buttons, &names)?,
         ))
     }
 
-    pub fn quest_table_277_packet(player_id: i64) -> io::Result<C4Delivery> {
-        let preload_rows = Self::capass_wda_preload_rows();
+    pub fn global_ui_buttons_719_packet(player_id: i64) -> io::Result<C4Delivery> {
+        Self::global_ui_buttons_719_packet_with_flags(player_id, &F6FeatureFlags::from_env())
+    }
+
+    pub fn quest_table_277_packet_with_flags(
+        player_id: i64,
+        features: &F6FeatureFlags,
+    ) -> io::Result<C4Delivery> {
+        let preload_rows = Self::capass_wda_preload_rows_for(features);
         Ok(C4Delivery::packet(
             player_id,
             277,
@@ -728,18 +1007,24 @@ impl F6LiveEventsEngine {
         ))
     }
 
+    pub fn quest_table_277_packet(player_id: i64) -> io::Result<C4Delivery> {
+        Self::quest_table_277_packet_with_flags(player_id, &F6FeatureFlags::from_env())
+    }
+
     pub fn lobby_enter_packets(&mut self, player_id: i64) -> io::Result<Vec<C4Delivery>> {
         let _ = self.state_mut(player_id);
         let mut out = vec![
-            Self::global_ui_buttons_719_packet(player_id)?,
-            Self::quest_table_277_packet(player_id)?,
+            Self::global_ui_buttons_719_packet_with_flags(player_id, &self.features)?,
+            Self::quest_table_277_packet_with_flags(player_id, &self.features)?,
         ];
-        out.extend(self.magicbook.config_packets(player_id)?);
+        if self.features.magicbook {
+            out.extend(self.magicbook.config_packets(player_id)?);
+        }
         Ok(out)
     }
 
     /// Full lobby-enter packet set including persisted `CAMarble2.luc` state (`S->C 273`)
-    /// so Lobby toolbar button `6037` (`Cờ Tỷ Phú`) lights up immediately without any modal popup.
+    /// when `features.camarble` is enabled.
     pub fn lobby_enter_packets_with_store(
         &mut self,
         store: &mut Store,
@@ -747,10 +1032,12 @@ impl F6LiveEventsEngine {
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
         let mut out = self.lobby_enter_packets(player_id)?;
-        out.push(
-            self.minigames
-                .camarble_lobby_sync_273(store, player_id, now_utc)?,
-        );
+        if self.features.camarble {
+            out.push(
+                self.minigames
+                    .camarble_lobby_sync_273(store, player_id, now_utc)?,
+            );
+        }
         Ok(out)
     }
 
@@ -811,6 +1098,9 @@ impl F6LiveEventsEngine {
         body: &[u8],
         now_utc: i64,
     ) -> io::Result<Vec<C4Delivery>> {
+        if !self.features.allows_opcode(opcode) {
+            return Ok(Vec::new());
+        }
         if crate::f6_gachapon::F6GachaponEngine::recognizes(opcode) {
             return self
                 .gachapon
@@ -2701,5 +2991,30 @@ mod tests {
         }
 
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn f6_feature_flags_toggle_hides_dropdown_buttons_and_gates_opcodes() {
+        let mut flags = F6FeatureFlags::all_enabled();
+        assert_eq!(flags.buttons_719().len(), 13);
+        assert!(flags.allows_opcode(562));
+        assert!(flags.allows_opcode(668));
+        assert!(flags.allows_opcode(733));
+
+        flags.set_slug("bingbing", false);
+        flags.set_slug("capass", false);
+        flags.set_slug("camarble", false);
+        let btns = flags.buttons_719();
+        assert!(!btns.contains(&(0, 5, true)));
+        assert!(!btns.contains(&(3, 12, true)));
+        assert!(btns.contains(&(2, 11, true)));
+        assert!(btns.contains(&(3, 13, true)));
+        assert!(!flags.allows_opcode(562));
+        assert!(!flags.allows_opcode(668));
+        assert!(!flags.allows_opcode(733));
+        assert!(flags.allows_opcode(595));
+
+        flags.set_slug("dropdown1", false);
+        assert!(flags.buttons_719().iter().all(|(g, _, _)| *g != 0));
     }
 }

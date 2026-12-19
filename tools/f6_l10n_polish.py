@@ -45,10 +45,11 @@ DEFAULT_OVERRIDES = REPO_ROOT / "tools/l10n_v5_overrides.json"
 
 CSYSSTR_FIXES = {
     "vi": {
+        "ChoiceGachaponCard0": "Chọn thẻ nhân vật để lật! Tốn 1 lượt BingBing mỗi lần.",
         "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
         "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
         "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn.",
-        "DailyMission_ToolTipCoin": "Nhiệm vụ làm mới lúc 00:00 mỗi ngày!",
+        "DailyMission_ToolTipCoin": "Nhiệm vụ Reset lúc 00:00 mỗi ngày!",
         "DailyMission_RemainCoin": "Giọt đang có",
         "DailyMission_NotEnoughPoint": "Thiếu giọt rồi, chưa mua được.",
         "DailyMission_PurchaseResult02": "Thiếu giọt rồi, chưa mua được.",
@@ -62,6 +63,10 @@ CSYSSTR_FIXES = {
         "DTT_MyPoint": "Điểm",
         "DTT_SpinCount": "%d CD",
         "DTT_SlotLockCount": "%d CD",
+        "DTT_InitDate": "Reset: %04d/%02d/%02d",
+        "DTT_RefreshTime": "phút nữa sẽ Reset",
+        "DTT_ConfirmRefreshList": "Reset sẽ đổi danh sách đồ và tốn %d CD Boom.\r\nVẫn Reset nha?",
+        "DTT_SlotLock_HelpMsg03": "<font style=bold>Khóa tự mở khi:</font>\r\n* Bạn đóng cửa sổ Drop the Tem\r\n* Danh sách tự đổi (nút Reset không tính)\r\n* Bạn nhận được món đang khóa\r\n* Tính năng ngừng đột ngột",
         "DTT_SeasonPointCategory_00": "Tất cả",
         "DTT_SeasonPointCategory_01": "Vật phẩm",
         "DTT_SeasonPointCategory_02": "Trang bị",
@@ -71,11 +76,18 @@ CSYSSTR_FIXES = {
         "CAPass_Shop_Price": "Giá",
         "CAPass_Shop_TitlePrice": "Cần:",
         "CAPass_Shop_TitleRemainCoin": "Còn:",
+        "MagicBookMarket_Material1": "N.Liệu 1",
+        "MagicBookMarket_Material2": "N.Liệu 2",
+        "MagicBookMarket_MagicBookPrice": "Giá sách",
+        "MagicBookMarket_SoldItem": "%s đã mua sách %s. Bạn nhận được %d XU tiền bán sách.",
         "MagicBookMarket_CheckboxPrice": "%d Xu",
         "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
-        "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi tất may mắn để nhận quà ngay!",
+        "ExchangeDlgItem": "Đồ nhận",
+        "ExchangeDlgLucci": "VÀNG nhận",
+        "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi vớ may mắn để nhận quà ngay!",
     },
     "en": {
+        "ChoiceGachaponCard0": "Pick a character card to flip! Costs 1 BingBing ticket per spin.",
         "MagicMarket_ProductionRewardName": "* Random 1 of %1$d items",
         "MagicMarket_SynthesisTitleSub": "Items fused over 1,000 days become permanent.",
         "DailyMission_ToolTipCoin": "Missions reset daily at 00:00!",
@@ -85,13 +97,22 @@ CSYSSTR_FIXES = {
         "DTT_MyPoint": "Points",
         "DTT_SpinCount": "%d CD",
         "DTT_SlotLockCount": "%d CD",
+        "DTT_InitDate": "Reset: %04d/%02d/%02d",
+        "DTT_RefreshTime": "min until Reset",
         "DTT_SeasonPointCategory_00": "All",
         "DTT_SeasonPointCategory_01": "Items",
         "DTT_SeasonPointCategory_02": "Gear",
         "DTT_SeasonPointCategory_03": "Pets",
         "DTT_SeasonPointCategory_04": "Special",
         "stock:8000281": "BingBing Ticket",
+        "MagicBookMarket_Material1": "Mat. 1",
+        "MagicBookMarket_Material2": "Mat. 2",
+        "MagicBookMarket_MagicBookPrice": "Price",
+        "MagicBookMarket_SoldItem": "%s bought %s book. You received %d Cash.",
         "MagicBookMarket_CheckboxPrice": "%d Cash",
+        "ExchangeDlgItem": "Received",
+        "ExchangeDlgLucci": "Lucci",
+        "LuckyCard_SelectCard": "Pick 1 of 3 lucky stockings to claim your prize!",
     },
 }
 
@@ -257,32 +278,148 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
 
     raw_dtt_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_ImgMainBg")
     raw_dtt_ss_bg = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/DTT_ImgMainBg")
+    raw_dtt_shop_back = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT_seasonShop/Shop_Back")
+    raw_dtt_ref_high = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_BtRefreshHigh")
+    raw_dtt_ref_low = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "DTT/DTT_BtRefreshLower")
     raw_blb_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/S_DlgBigLuckBoxBg")
     raw_mc_bg = fba.extract_pack_entry(kr_dir / "FxStage.idx", kr_dir / "FxStage.idd", "Shop/MarbleCoin_Dlg_Back")
-    assert raw_dtt_bg and raw_dtt_ss_bg and raw_blb_bg and raw_mc_bg
+    assert raw_dtt_bg and raw_dtt_ss_bg and raw_dtt_shop_back and raw_dtt_ref_high and raw_dtt_ref_low and raw_blb_bg and raw_mc_bg
     dtt_bg_base = decode_first_frame(raw_dtt_bg)
     dtt_ss_bg_base = decode_first_frame(raw_dtt_ss_bg)
+    dtt_shop_back_base = decode_first_frame(raw_dtt_shop_back)
+    dtt_ref_high_base = decode_first_frame(raw_dtt_ref_high)
+    dtt_ref_low_base = decode_first_frame(raw_dtt_ref_low)
     blb_bg_base = decode_first_frame(raw_blb_bg)
     mc_bg_base = decode_first_frame(raw_mc_bg)
 
-    def patch_dtt_bg_footer(base_im: Image.Image, line1: str, line2: str) -> Image.Image:
-        im = base_im.copy()
-        # Erase Korean Nexon website probability notice cleanly using exact ambient translucent pixel
-        ambient = im.getpixel((185, 495))
-        px = im.load()
-        for y in range(474, 518):
-            for x in range(188, 488):
-                px[x, y] = ambient
-        draw = ImageDraw.Draw(im)
+    cleanplates_dir = REPO_ROOT / "tools/assets/f6_cleanplates"
+    nb_dtt_main = Image.open(cleanplates_dir / "dtt_main_clean.jpg").convert("RGB").resize(dtt_bg_base.size, Image.LANCZOS)
+    nb_dtt_season = Image.open(cleanplates_dir / "dtt_season_clean.jpg").convert("RGB").resize(dtt_shop_back_base.size, Image.LANCZOS)
+
+    def _draw_neon_title(vis: Image.Image, text: str, cx: int, cy: int, font_size: int) -> Image.Image:
+        """Render crisp synthwave cyan-to-lavender neon title with dark navy outline & soft glow."""
+        font = load_font(font_size, bold=False)
+        w, h = vis.size
+        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        bb = d.textbbox((0, 0), text, font=font, stroke_width=4)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = round(cx - tw / 2 - bb[0])
+        ty = round(cy - th / 2 - bb[1])
+        # Soft cyan outer glow + dark navy thick outline
+        d.text((tx, ty + 2), text, font=font, fill=(14, 34, 96, 255), stroke_width=5, stroke_fill=(44, 186, 255, 195))
+        d.text((tx, ty), text, font=font, fill=(255, 255, 255, 255), stroke_width=4, stroke_fill=(12, 34, 92, 255))
+        # Apply vertical cyan -> white -> pink neon gradient inside the white letter fill
+        mask_im = Image.new("L", (w, h), 0)
+        md = ImageDraw.Draw(mask_im)
+        md.text((tx, ty), text, font=font, fill=255)
+        grad = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        gp = grad.load()
+        y_top = max(0, ty + bb[1])
+        y_bot = min(h - 1, ty + bb[3])
+        span = max(1, y_bot - y_top)
+        for yy in range(y_top, y_bot + 1):
+            t = (yy - y_top) / span
+            if t < 0.55:
+                k = t / 0.55
+                col = (int(66 + 174 * k), int(236 + 14 * k), 255, 255)
+            else:
+                k = (t - 0.55) / 0.45
+                col = (int(240 + 10 * k), int(250 - 94 * k), 255, 255)
+            for xx in range(max(0, tx + bb[0] - 2), min(w, tx + bb[2] + 2)):
+                gp[xx, yy] = col
+        layer.paste(grad, (0, 0), mask_im)
+        return Image.alpha_composite(vis, layer)
+
+    def patch_dtt_bg_clean(base_im: Image.Image, title: str, line1: str, line2: str) -> Image.Image:
+        """Rebuild `DTT/DTT_ImgMainBg` cleanly using Nano Banana cleanplate & proper inverted `0xC1` alpha!"""
+        r, g, b, a_raw = base_im.split()
+        # Convert `0xC1` inverted alpha (`0 = opaque`) -> standard visual RGBA (`255 = opaque`)
+        a_vis = a_raw.point(lambda v: 255 - v)
+        vis = Image.merge("RGBA", (r, g, b, a_vis))
+        vpx = vis.load()
+        npx = nb_dtt_main.load()
+        # 1) Replace Korean logo region (`x=60..325, y=72..154`) cleanly from Nano Banana cleanplate,
+        #    using the clean ambient panel opacity (`a_vis = 232`) so it blends seamlessly with the glass!
+        for y in range(72, 156):
+            for x in range(60, 326):
+                cr, cg, cb = npx[x, y]
+                vpx[x, y] = (cr, cg, cb, 232)
+        # 2) Replace Korean bottom notice (`x=176..498, y=476..522`) cleanly with flat ambient panel pixel
+        amb_r, amb_g, amb_b, amb_a = vpx[172, 496]
+        for y in range(476, 524):
+            for x in range(176, 500):
+                vpx[x, y] = (amb_r, amb_g, amb_b, amb_a)
+
+        # 3) Draw razor-sharp neon title (`DROP THE TEM`) & 100% OPAQUE (`a_vis = 255`) crisp footer text
+        vis = _draw_neon_title(vis, title, cx=194, cy=114, font_size=32)
+        text_layer = Image.new("RGBA", vis.size, (0, 0, 0, 0))
+        td = ImageDraw.Draw(text_layer)
         font = load_font(11, bold=True)
         cx = 338
-        for text, ty in ((line1, 480), (line2, 496)):
-            bb = draw.textbbox((0, 0), text, font=font)
+        for text, ty in ((line1, 482), (line2, 498)):
+            bb = td.textbbox((0, 0), text, font=font, stroke_width=1)
             tw = bb[2] - bb[0]
-            tx = cx - tw // 2
-            draw.text((tx + 1, ty + 1), text, font=font, fill=(6, 18, 48, 220))
-            draw.text((tx, ty), text, font=font, fill=(185, 225, 255, 235))
-        return im
+            tx = round(cx - tw / 2 - bb[0])
+            td.text((tx, ty), text, font=font, fill=(198, 236, 255, 255), stroke_width=1, stroke_fill=(6, 18, 48, 255))
+        vis = Image.alpha_composite(vis, text_layer)
+
+        # Convert back to `0xC1` inverted alpha (`a_raw = 255 - a_vis`)
+        vr, vg, vb, va = vis.split()
+        return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
+
+    def patch_dtt_season_shop_back(base_im: Image.Image, title: str) -> Image.Image:
+        """Rebuild `DTT_seasonShop/Shop_Back` cleanly using Nano Banana cleanplate & proper inverted `0xC1` alpha!"""
+        r, g, b, a_raw = base_im.split()
+        a_vis = a_raw.point(lambda v: 255 - v)
+        vis = Image.merge("RGBA", (r, g, b, a_vis))
+        vpx = vis.load()
+        npx = nb_dtt_season.load()
+        # Wipe Korean `시즌포인트상점` region (`x=202..472, y=0..48`) from Nano Banana cleanplate
+        # Preserve top exterior transparency (`y < 14`) cleanly so outer rounded rim stays sharp!
+        for y in range(0, 48):
+            for x in range(202, 472):
+                if y < 13:
+                    vpx[x, y] = (0, 0, 0, 0)
+                else:
+                    cr, cg, cb = npx[x, y]
+                    # Match exact blue top glass opacity from clean side pixel `(180, y)`
+                    side_a = vpx[180, y][3]
+                    vpx[x, y] = (cr, cg, cb, side_a)
+        vis = _draw_neon_title(vis, title, cx=337, cy=28, font_size=26)
+        vr, vg, vb, va = vis.split()
+        return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
+
+    def patch_dtt_refresh_btn(base_im: Image.Image, label: str, is_high: bool) -> Image.Image:
+        """Rebuild 5-state `DTT_BtRefreshHigh` / `Lower` (`105x140`, inverted `0xC1`) with crisp `RESET`."""
+        r, g, b, a_raw = base_im.split()
+        a_vis = a_raw.point(lambda v: 255 - v)
+        vis = Image.merge("RGBA", (r, g, b, a_vis))
+        vpx = vis.load()
+        font = load_font(12, bold=True)
+        # Per-state text color matching native Boom DTT palette (state 2 = disabled gray)
+        fg_map = (
+            ((66, 20, 128, 255), (62, 18, 120, 255), (96, 86, 114, 255), (54, 14, 110, 255), (66, 20, 128, 255))
+            if is_high
+            else ((20, 44, 136, 255), (18, 38, 124, 255), (84, 92, 114, 255), (16, 32, 112, 255), (20, 44, 136, 255))
+        )
+        layer = Image.new("RGBA", vis.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        for st in range(5):
+            y0 = st * 28
+            # Cleanplate right-side text area (`x=36..97, y=y0+4..y0+23`) using exact vertical gradient at `x=96`
+            for y in range(y0 + 4, y0 + 24):
+                col = vpx[96, y]
+                for x in range(36, 97):
+                    vpx[x, y] = col
+            bb = ld.textbbox((0, 0), label, font=font)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = round(36 + (60 - tw) / 2 - bb[0])
+            ty = round(y0 + (28 - th) / 2 - bb[1]) + (1 if st == 3 else 0)
+            ld.text((tx, ty), label, font=font, fill=fg_map[st])
+        vis = Image.alpha_composite(vis, layer)
+        vr, vg, vb, va = vis.split()
+        return Image.merge("RGBA", (vr, vg, vb, va.point(lambda v: 255 - v)))
 
     def patch_bigluckbox_bg(
         base_im: Image.Image, title: str, sub: str, foot1: str, foot2: str
@@ -402,7 +539,9 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "hide": ("ẨN HẾT", 10, True),
             "ok": ("XÁC NHẬN", 11),
             "title": ("NHẬP SỐ LƯỢNG", 17),
-            "dtt_footer": ("Quay Săn Đồ Hiếm nhận quà & Điểm mùa!", "100% miễn phí — đổi CD Boom bằng Vàng."),
+            "dtt_main": ("DROP THE TEM", "Quay săn đồ hiếm nhận quà & Điểm mùa!", "100% miễn phí — đổi CD Boom bằng Vàng."),
+            "dtt_season_title": "CỬA HÀNG MÙA",
+            "dtt_reset": "RESET",
             "blb_bg": (
                 "HỘP QUÀ",
                 "VẬT PHẨM HOT!",
@@ -420,7 +559,9 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "hide": ("HIDE ALL", 10, True),
             "ok": ("OK", 12),
             "title": ("ENTER QUANTITY", 17),
-            "dtt_footer": ("Spin Drop The Tem for rewards & Season Points!", "100% Free-to-Play — get Boom CD with Lucci."),
+            "dtt_main": ("DROP THE TEM", "Spin Drop The Tem for rewards & Season Points!", "100% Free-to-Play — get Boom CD with Lucci."),
+            "dtt_season_title": "SEASON SHOP",
+            "dtt_reset": "RESET",
             "blb_bg": (
                 "GIFT BOX",
                 "HOT ITEMS!",
@@ -439,8 +580,11 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
         hide_im = render_4row_btn(clean_btn4, *sp["hide"])
         ok_im = render_5row_ok_btn(clean_ok5, *sp["ok"])
         bg_im = render_enterbg(clean_bg, *sp["title"])
-        dtt_bg_im = patch_dtt_bg_footer(dtt_bg_base, *sp["dtt_footer"])
-        dtt_ss_bg_im = patch_dtt_bg_footer(dtt_ss_bg_base, *sp["dtt_footer"])
+        dtt_bg_im = patch_dtt_bg_clean(dtt_bg_base, *sp["dtt_main"])
+        dtt_ss_bg_im = patch_dtt_bg_clean(dtt_ss_bg_base, *sp["dtt_main"])
+        dtt_shop_back_im = patch_dtt_season_shop_back(dtt_shop_back_base, sp["dtt_season_title"])
+        dtt_ref_high_im = patch_dtt_refresh_btn(dtt_ref_high_base, sp["dtt_reset"], is_high=True)
+        dtt_ref_low_im = patch_dtt_refresh_btn(dtt_ref_low_base, sp["dtt_reset"], is_high=False)
         blb_bg_im = patch_bigluckbox_bg(blb_bg_base, *sp["blb_bg"])
         mc_bg_im = patch_marblecoin_bg(mc_bg_base, *sp["mc_bg"])
         out[lang] = {
@@ -454,6 +598,9 @@ def build_all_sprites(kr_dir: Path) -> dict[str, dict[str, tuple[bytes, Image.Im
             "fx:Dialog/Dlg_TLShop_Btn_Hide": (raw_tl_hide, hide_im),
             "fx:DTT/DTT_ImgMainBg": (raw_dtt_bg, dtt_bg_im),
             "fx:DTT_seasonShop/DTT_ImgMainBg": (raw_dtt_ss_bg, dtt_ss_bg_im),
+            "fx:DTT_seasonShop/Shop_Back": (raw_dtt_shop_back, dtt_shop_back_im),
+            "fx:DTT/DTT_BtRefreshHigh": (raw_dtt_ref_high, dtt_ref_high_im),
+            "fx:DTT/DTT_BtRefreshLower": (raw_dtt_ref_low, dtt_ref_low_im),
             "FxStage:Shop/S_DlgBigLuckBoxBg": (raw_blb_bg, blb_bg_im),
             "FxStage:Shop/MarbleCoin_Dlg_Back": (raw_mc_bg, mc_bg_im),
         }
@@ -592,10 +739,186 @@ def patch_ca_exe_unlock_dtt_season_shop(ca_exe: Path) -> str:
     return patch_ca_exe_unlock_flag(ca_exe, 0x005CC030)
 
 
+def _pe_va_to_raw(data: bytes, target_va: int) -> int:
+    pe_off = struct.unpack_from("<I", data, 0x3C)[0]
+    n_sec = struct.unpack_from("<H", data, pe_off + 6)[0]
+    opt_sz = struct.unpack_from("<H", data, pe_off + 20)[0]
+    image_base = struct.unpack_from("<I", data, pe_off + 52)[0]
+    sec_off = pe_off + 24 + opt_sz
+    for i in range(n_sec):
+        s = sec_off + i * 40
+        vsz, va, rsz, rptr = struct.unpack_from("<4I", data, s + 8)
+        lo = image_base + va
+        if lo <= target_va < lo + max(vsz, rsz):
+            return rptr + (target_va - lo)
+    raise ValueError(f"VA {hex(target_va)} not found in PE sections")
+
+
+def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
+    """Consolidate Lobby F6 buttons into 2 clean server-controlled dropdowns (Group 0 + Group 1).
+
+    - Dropdown #1 (Group 0, native `sub_BF4EA0`): Basket, MMarble, MarbleCoin, BigLuckBox,
+      TLShop, BingBing, DropTheTem (7 items, toggled individually by `S->C 719` group 0).
+    - Dropdown #2 (Group 1, `sub_BF3500` + `sub_BF3D10`): DailyMission (`1,8`), CAMission (`1,9`),
+      plus folded MagicMarket (`6006`, gated by `kind 11`), CAPass (`6046`, gated by `kind 12`),
+      MagicBookMarket (`6023`, gated by `kind 13`), and CAMarble (`6037`, gated by `kind 10`).
+    - Suppresses the 4 cluttered standalone bar buttons (`6006`, `6046`, `6023`, `6037`) so the
+      Lobby bottom toolbar stays spotless with only 2 dropdowns!
+    """
+    data = bytearray(ca_exe.read_bytes())
+
+    def rel32(from_va: int, to_va: int) -> bytes:
+        return struct.pack("<i", to_va - (from_va + 5))
+
+    cave_va = 0x0225D200
+    str_va = 0x0225D340
+
+    # 1. Build null-terminated sprite path strings at `str_va`
+    s_blob = bytearray()
+    str_addrs: dict[str, int] = {}
+    for key, text in (
+        ("mm", b"F6Menu/MagicMarket\x00"),
+        ("cp", b"F6Menu/CAPass\x00"),
+        ("mb", b"F6Menu/MagicBook\x00"),
+        ("cm", b"F6Menu/CAMarble\x00"),
+    ):
+        str_addrs[key] = str_va + len(s_blob)
+        s_blob.extend(text)
+
+    # 2. Build x86 code cave at `cave_va`
+    code = bytearray()
+
+    def cur_va() -> int:
+        return cave_va + len(code)
+
+    # Helper `add_btn(esi=CGlobalUI*, edi=cmd_id, ebx=cstr_ptr)`
+    add_btn_va = cur_va()
+    code += bytes.fromhex("8bce81c188b30000")              # mov ecx, esi; add ecx, 0xB388
+    code += b"\xe8" + rel32(cur_va(), 0x00BF74D0)          # call sub_BF74D0 -> eax = dropdown*
+    code += bytes.fromhex("5083ec188bcc53")                # push eax; sub esp, 0x18; mov ecx, esp; push ebx
+    code += b"\xe8" + rel32(cur_va(), 0x00447420)          # call sub_447420 (std::string ctor)
+    code += bytes.fromhex("8b4c241857")                    # mov ecx, [esp+0x18]; push edi
+    code += b"\xe8" + rel32(cur_va(), 0x00BF5D40)          # call sub_BF5D40 (add dropdown button, retn 0x1C)
+    code += bytes.fromhex("58c3")                          # pop eax; ret
+
+    # Entry 1: `f6_dropdown2_hook` (called from 0xBF387A replacing `call sub_BFA690`)
+    hook_va = cur_va()
+    code += b"\xe8" + rel32(cur_va(), 0x00BFA690)          # call original sub_BFA690 (ecx preserved!)
+    code += bytes.fromhex("5657538b75ec")                  # push esi; push edi; push ebx; mov esi, [ebp-0x14]
+    for kind, cmd_id, skey in (
+        (11, 6006, "mm"),
+        (12, 6046, "cp"),
+        (13, 6023, "mb"),
+        (10, 6037, "cm"),
+    ):
+        code += b"\xe8" + rel32(cur_va(), 0x00BFAFE0)      # call sub_BFAFE0
+        code += bytes.fromhex("8bc86a") + bytes([kind])    # mov ecx, eax; push imm8(kind)
+        code += b"\xe8" + rel32(cur_va(), 0x00491940)      # call sub_491940
+        code += bytes.fromhex("84c0740f")                  # test al, al; jz +15
+        code += b"\xbf" + struct.pack("<I", cmd_id)        # mov edi, cmd_id (5B)
+        code += b"\xbb" + struct.pack("<I", str_addrs[skey])  # mov ebx, str_va (5B)
+        code += b"\xe8" + rel32(cur_va(), add_btn_va)      # call add_btn (5B)
+    code += bytes.fromhex("5b5f5ec3")                      # pop ebx; pop edi; pop esi; ret
+
+    # Entry 2: `f6_dropdown2_dispatch` (default branch of `sub_BF3D10`)
+    dispatch_va = cur_va()
+    code += bytes.fromhex("8b4df081c1ac000000ff7508")      # mov ecx, [ebp-0x10]; add ecx, 172; push [ebp+8]
+    code += b"\xe8" + rel32(cur_va(), 0x00BE5940)          # call sub_BE5940 (CGlobalUI::OnCommand)
+    code += b"\xe9" + rel32(cur_va(), 0x00BF3FEE)          # jmp sub_BF3D10 epilogue
+
+    assert cave_va + len(code) <= str_va, f"Cave overflow: {len(code)} bytes"
+
+    patches: list[tuple[int, bytes, bytes]] = [
+        # Allow Dropdown #2 whenever >=1 Group 1 button is active
+        (0x00BF3C91, bytes.fromhex("837de001"), bytes.fromhex("837de000")),
+        # Suppress standalone MagicMarket (6006) bar button & re-show
+        (0x00BF0FA3, bytes.fromhex("740d"), bytes.fromhex("eb0d")),
+        (0x00BF494A, bytes.fromhex("740b"), bytes.fromhex("eb0b")),
+        # Suppress standalone CAPass (6046) bar button
+        (0x00BEEA76, bytes.fromhex("0f84bd020000"), bytes.fromhex("e9be02000090")),
+        # Suppress standalone MagicBookMarket (6023) bar button
+        (0x00BEF7F0, bytes.fromhex("538bdc83ec08"), bytes.fromhex("31c0c2080090")),
+        # Suppress standalone CAMarble (6037) bar button
+        (0x00BE9ECE, bytes.fromhex("0f84c0010000"), bytes.fromhex("e9c101000090")),
+        # Hook Dropdown #2 populator (`sub_BF3500`)
+        (0x00BF387A, bytes.fromhex("e8116e0000"), b"\xe8" + rel32(0x00BF387A, hook_va)),
+        # Hook Dropdown #2 click dispatcher (`sub_BF3D10` default branch)
+        (0x00BF3D48, bytes.fromhex("0f87a0020000"), b"\x0f\x87" + struct.pack("<i", dispatch_va - (0x00BF3D48 + 6))),
+        (0x00BF4010, struct.pack("<I", 0x00BF3FEE), struct.pack("<I", dispatch_va)),
+        # Write code cave & string table in verified zero slack
+        (cave_va, b"\x00" * len(code), bytes(code)),
+        (str_va, b"\x00" * len(s_blob), bytes(s_blob)),
+    ]
+
+    already = True
+    for va, orig, new in patches:
+        off = _pe_va_to_raw(data, va)
+        cur = bytes(data[off : off + len(orig)])
+        if cur != new:
+            already = False
+            assert cur == orig, f"Unexpected bytes at VA {hex(va)}: got {cur.hex()}, expected {orig.hex()}"
+    if already:
+        return "already-patched"
+
+    for va, _orig, new in patches:
+        off = _pe_va_to_raw(data, va)
+        data[off : off + len(new)] = new
+    ca_exe.write_bytes(data)
+    return "patched"
+
+
+def build_f6_dropdown2_buttons(kr_dir: Path, lang: str = "vi") -> dict[str, bytes]:
+    """Build 4 crisp 69x120 5-state Dropdown #2 menu buttons matching `CAMission/Bt_CaMission_Quest2`."""
+    tpl = fba.extract_pack_entry(kr_dir / "fx.idx", kr_dir / "fx.idd", "CAMission/Bt_CaMission_Quest2")
+    assert tpl is not None
+    base = decode_first_frame(tpl)
+    w, h = base.size  # 69x120 (5 states x 24px)
+    bg_rgb = (11, 59, 132)
+    labels = {
+        "vi": {
+            "F6Menu/MagicMarket": "CHỢ PHÉP",
+            "F6Menu/CAPass": "BOOM PASS",
+            "F6Menu/MagicBook": "CHỢ SÁCH",
+            "F6Menu/CAMarble": "CỜ TỶ PHÚ",
+        },
+        "en": {
+            "F6Menu/MagicMarket": "M.MARKET",
+            "F6Menu/CAPass": "BOOM PASS",
+            "F6Menu/MagicBook": "BOOK SHOP",
+            "F6Menu/CAMarble": "MARBLE",
+        },
+    }[lang]
+    # 5-state typography matching `CAMission/Bt_CaMission_Quest2` (`N.VỤ CLAN`)
+    state_styles = (
+        ((255, 198, 28, 255), (8, 36, 92, 255)),   # normal (golden yellow)
+        ((255, 152, 24, 255), (8, 30, 82, 255)),   # hover (bright orange)
+        ((96, 156, 212, 255), (14, 48, 104, 255)), # disabled (muted blue)
+        ((255, 224, 68, 255), (8, 36, 92, 255)),   # pressed (bright gold)
+        ((255, 168, 28, 255), (8, 36, 92, 255)),   # focus
+    )
+    out: dict[str, bytes] = {}
+    for entry, lbl in labels.items():
+        im = Image.new("RGBA", (w, h), bg_rgb + (255,))
+        d = ImageDraw.Draw(im)
+        font = load_font(10 if len(lbl) >= 9 else 11, bold=False)
+        for st, (fg, st_col) in enumerate(state_styles):
+            y0 = st * 24
+            bb = d.textbbox((0, 0), lbl, font=font, stroke_width=2)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = round((w - tw) / 2 - bb[0])
+            ty = round(y0 + (24 - th) / 2 - bb[1]) + (1 if st == 3 else 0)
+            d.text((tx, ty), lbl, font=font, fill=fg, stroke_width=2, stroke_fill=st_col)
+        out[entry] = encode_single_frame(tpl, im)
+    return out
+
+
 def patch_fxstock_names(game_dir: Path, lang: str) -> list[str]:
     """Patch specific `fxstock0..3.ini` item display names (949x) such as `VQMM_Glory` -> `Vé BingBing`."""
     renames = {
-        "vi": {"VQMM_Glory": "Vé BingBing"},
+        "vi": {
+            "VQMM_Glory": "Vé BingBing",
+            "Thẻ xúc xắc": "Thẻ xí ngầu",
+        },
         "en": {"VQMM_Glory": "BingBing Ticket"},
     }.get(lang, {})
     if not renames:
@@ -880,15 +1203,15 @@ def build_camarble_board_image(lang: str = "vi") -> Image.Image:
     tb = d.textbbox((0, 0), title, font=f_title, stroke_width=2)
     d.text((round(400 - (tb[2] - tb[0]) / 2 - tb[0]), round(36 - (tb[3] - tb[1]) / 2 - tb[1])), title, font=f_title, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(110, 42, 0, 255))
 
-    d.rounded_rectangle((112, 198, 668, 398), radius=22, fill=(12, 68, 146, 245), outline=(120, 214, 255, 255), width=3)
+    d.rounded_rectangle((112, 198, 698, 398), radius=22, fill=(12, 68, 146, 245), outline=(120, 214, 255, 255), width=3)
     f_sub = load_font(13, bold=True)
     d.text((135, 216), "PHẦN THƯỞNG MỐC" if lang == "vi" else "MILESTONE REWARDS", font=f_sub, fill=(255, 232, 118, 255), stroke_width=1, stroke_fill=(8, 32, 82, 255))
     d.text((135, 240), "Mốc 1 (1 lượt): +2.500 Vàng + Kim x5" if lang == "vi" else "Slot 1 (1 roll): +2,500 Lucci + Needle x5", font=load_font(11, bold=True), fill=(224, 245, 255, 255))
     d.text((135, 258), "Mốc 2 (3 lượt): +5.000 Vàng + Búa x2" if lang == "vi" else "Slot 2 (3 rolls): +5,000 Lucci + Hammer x2", font=load_font(11, bold=True), fill=(224, 245, 255, 255))
     d.text((238, 286), "LƯỢT ĐÃ TUNG" if lang == "vi" else "ROLLS", font=load_font(10, bold=True), fill=(170, 224, 255, 255))
-    d.text((442, 216), "TUNG XÚC XẮC NHẬN QUÀ!" if lang == "vi" else "ROLL DICE FOR REWARDS!", font=f_sub, fill=(255, 232, 118, 255), stroke_width=1, stroke_fill=(8, 32, 82, 255))
-    d.text((442, 240), "Chơi trận nhận thêm +1 xúc xắc" if lang == "vi" else "Finish matches for +1 dice", font=load_font(11, bold=True), fill=(210, 242, 255, 255))
-    d.text((612, 274), "XÚC XẮC" if lang == "vi" else "DICE", font=load_font(10, bold=True), fill=(170, 224, 255, 255))
+    d.text((442, 216), "TUNG XÍ NGẦU NHẬN QUÀ!" if lang == "vi" else "ROLL DICE FOR REWARDS!", font=f_sub, fill=(255, 232, 118, 255), stroke_width=1, stroke_fill=(8, 32, 82, 255))
+    d.text((442, 240), "Chơi trận nhận thêm +1 xí ngầu" if lang == "vi" else "Finish matches for +1 dice", font=load_font(11, bold=True), fill=(210, 242, 255, 255))
+    d.text((612, 274), "XÍ NGẦU" if lang == "vi" else "DICE", font=load_font(10, bold=True), fill=(170, 224, 255, 255))
 
     pts = [(x + 20, y + 20) for (x, y) in tiles]
     for i in range(len(pts)):
@@ -914,7 +1237,7 @@ def build_camarble_board_image(lang: str = "vi") -> Image.Image:
         tb2 = d.textbbox((0, 0), tag, font=f_mini)
         d.text((round(cx - (tb2[2] - tb2[0]) / 2 - tb2[0]), cy + 3), tag, font=f_mini, fill=(14, 34, 72, 255))
 
-    hint = "Bấm TUNG XÚC XẮC để di chuyển quanh 22 ô thưởng  |  Đóng góc phải dưới" if lang == "vi" else "Click ROLL DICE to advance around 22 tiles  |  Close bottom-right"
+    hint = "Bấm TUNG XÍ NGẦU để đi quanh 22 ô thưởng  |  Đóng góc phải dưới" if lang == "vi" else "Click ROLL DICE to advance around 22 tiles  |  Close bottom-right"
     d.text((34, 560), hint, font=load_font(12, bold=True), fill=(235, 248, 255, 255))
     return im
 
@@ -948,6 +1271,16 @@ def build_f6_11_minigame_assets(
         for lc_name, q_name in lc_map:
             raw = fba.extract_pack_entry(vn116_dir / "fx.idx", vn116_dir / "fx.idd", lc_name)
             if raw:
+                if lc_name == "LuckyCard/LuckyCard_Dlg_Back" and lang == "vi":
+                    vo_path = REPO_ROOT / "tools/assets/f6_cleanplates/luckycard_vo.png"
+                    if vo_path.is_file():
+                        lc_im = decode_first_frame(raw).copy()
+                        vo_im = Image.open(vo_path).convert("RGBA").resize(lc_im.size, Image.LANCZOS)
+                        # Composite ONLY the Nano Banana `QUÀ TẶNG TRONG ĐÔI VỚ` title strip (`x=82..410, y=72..126`)
+                        # onto the native VN frame so exterior alpha, gifts, and stockings stay 100% original!
+                        title_crop = vo_im.crop((82, 72, 410, 126))
+                        lc_im.paste(title_crop, (82, 72))
+                        raw = encode_single_frame(raw, lc_im)
                 contents_out[lc_name] = raw
                 desktop_out[q_name] = raw
 
@@ -976,13 +1309,13 @@ def build_f6_11_minigame_assets(
     desktop_out["Quest/Marble_main_Back"] = board_blob
     desktop_out["Quest/Marble_main_Back3"] = board_blob
 
-    bt1_lbl = "TUNG XÚC XẮC" if lang == "vi" else "ROLL DICE"
+    bt1_lbl = "TUNG XÍ NGẦU" if lang == "vi" else "ROLL DICE"
     bt1_wait = "ĐANG TUNG..." if lang == "vi" else "ROLLING..."
     desktop_out["Quest/Marble_main_Bt_1"] = encode_new_i16(
-        _draw_glossy_btn_frames(124, 38, bt1_lbl, ((255, 194, 46), (235, 118, 12), (128, 46, 0)), font_size=12, states=5)
+        _draw_glossy_btn_frames(112, 38, bt1_lbl, ((255, 194, 46), (235, 118, 12), (128, 46, 0)), font_size=11, states=5)
     )
     desktop_out["Quest/Marble_main_Bt_1_1"] = encode_new_i16(
-        _draw_glossy_btn_frames(124, 38, bt1_wait, ((140, 158, 182), (102, 118, 140), (54, 68, 86)), font_size=12, states=1)
+        _draw_glossy_btn_frames(112, 38, bt1_wait, ((140, 158, 182), (102, 118, 140), (54, 68, 86)), font_size=11, states=1)
     )
     desktop_out["Quest/Marble_main_Bt_2"] = encode_new_i16(
         _draw_glossy_btn_frames(86, 32, "QUÀ MỐC 1" if lang == "vi" else "REWARD 1", ((78, 220, 120), (26, 158, 72), (12, 86, 38)), font_size=11, states=5)
@@ -1064,8 +1397,11 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
     # F6-09 CAPass labeled tabs + pre-mounted Lua scripts (zero WDA first-click race!)
     by_pack.setdefault("FxContents", {}).update(build_capass_assets(kr_dir, lang))
 
-    # F6-11 Minigames (LuckyCard + CAMarble + Bingo) sprites
+    # F6-11 Minigames (LuckyCard + CAMarble + Bingo) sprites + F6 Dropdown #2 buttons
     f6_11_desktop, f6_11_contents, f6_11_fx = build_f6_11_minigame_assets(kr_dir, lang)
+    dd2_btns = build_f6_dropdown2_buttons(kr_dir, lang)
+    f6_11_desktop.update(dd2_btns)
+    f6_11_fx.update(dd2_btns)
     by_pack.setdefault("FxDesktop", {}).update(f6_11_desktop)
     by_pack.setdefault("FxContents", {}).update(f6_11_contents)
     by_pack.setdefault("fx", {}).update(f6_11_fx)
@@ -1138,6 +1474,8 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi") -> None:
         print(f"CA.exe DailyMission unlock (0x00496107): {st}")
         st2 = patch_ca_exe_unlock_dtt_season_shop(ca_exe)
         print(f"CA.exe DTT SeasonShop unlock (0x005cc037): {st2}")
+        st3 = patch_ca_exe_two_dropdowns(ca_exe)
+        print(f"CA.exe 2-Dropdown Lobby UI (0x0225D200): {st3}")
 
 
 def main() -> None:

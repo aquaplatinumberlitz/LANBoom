@@ -378,35 +378,31 @@ impl F6MinigamesEngine {
         {
             Some(receipt) => {
                 let (title, desc) = if self.english {
-                    let t = format!("BINGO #{}", receipt.drawn_number);
+                    let t = format!(
+                        "BINGO #{}\r\n({} draws left)",
+                        receipt.drawn_number, receipt.state.draws_left
+                    );
                     let d = if receipt.newly_completed_lines > 0 {
                         format!(
-                            "Line complete (+{})! Earned {} Lucci ({} draws left)",
-                            receipt.newly_completed_lines,
-                            receipt.lucci_reward,
-                            receipt.state.draws_left
+                            "Line +{}! +{} Lucci",
+                            receipt.newly_completed_lines, receipt.lucci_reward
                         )
                     } else {
-                        format!(
-                            "Marked #{}! Earned {} Lucci ({} draws left)",
-                            receipt.drawn_number, receipt.lucci_reward, receipt.state.draws_left
-                        )
+                        format!("+{} Lucci, Hammer x1", receipt.lucci_reward)
                     };
                     (t, d)
                 } else {
-                    let t = format!("BINGO SỐ {}!", receipt.drawn_number);
+                    let t = format!(
+                        "BINGO SỐ {}!\r\n(Còn {} lượt)",
+                        receipt.drawn_number, receipt.state.draws_left
+                    );
                     let d = if receipt.newly_completed_lines > 0 {
                         format!(
-                            "Đủ {} hàng! +{} Vàng (Còn {} lượt)",
-                            receipt.newly_completed_lines,
-                            receipt.lucci_reward,
-                            receipt.state.draws_left
+                            "Đủ {} hàng! +{} Vàng",
+                            receipt.newly_completed_lines, receipt.lucci_reward
                         )
                     } else {
-                        format!(
-                            "+{} Vàng + Búa x1 (Còn {} lượt)",
-                            receipt.lucci_reward, receipt.state.draws_left
-                        )
+                        format!("+{} Vàng + Búa x1", receipt.lucci_reward)
                     };
                     (t, d)
                 };
@@ -426,13 +422,13 @@ impl F6MinigamesEngine {
             None => {
                 let (title, desc) = if self.english {
                     (
-                        "BINGO".to_owned(),
-                        "No Bingo draws left! Finish a match to earn +1 draw.".to_owned(),
+                        "BINGO\r\nNo draws left!".to_owned(),
+                        "Play a match for +1 draw".to_owned(),
                     )
                 } else {
                     (
-                        "BINGO".to_owned(),
-                        "Đã hết lượt Bingo! Chơi thêm trận đấu để nhận +1 lượt.".to_owned(),
+                        "BINGO\r\nHết lượt rút!".to_owned(),
+                        "Chơi trận nhận +1 lượt".to_owned(),
                     )
                 };
                 out.push(C4Delivery::packet(

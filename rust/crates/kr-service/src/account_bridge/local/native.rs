@@ -198,7 +198,8 @@ impl Templates {
             } else {
                 ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item", "Exchange")
             };
-            encode_channel_list14(&[
+            let f6_flags = crate::f6_live_events::F6FeatureFlags::from_env();
+            let mut channels = vec![
                 ChannelEntrySpec {
                     name_949x: kr_wire::kr00967::text949x::encode(free_lbl)
                         .unwrap_or_else(|_| b"Free 1".to_vec()),
@@ -243,15 +244,18 @@ impl Templates {
                     group_type: DEFAULT_CHANNEL_GROUP_TYPE,
                     lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
                 },
-                ChannelEntrySpec {
+            ];
+            if f6_flags.exchange {
+                channels.push(ChannelEntrySpec {
                     name_949x: kr_wire::kr00967::text949x::encode(exchange_lbl)
                         .unwrap_or_else(|_| b"Exchange".to_vec()),
                     capacity: 200,
                     channel_kind: kr_wire::kr00967::f2_special::CHANNEL_KIND_EXCHANGE,
                     group_type: DEFAULT_CHANNEL_GROUP_TYPE,
                     lobby_type: LOBBY_TYPE_WITH_SQUARE_UI,
-                },
-            ])?
+                });
+            }
+            encode_channel_list14(&channels)?
         } else {
             get("channel_list")?.payload.clone()
         };
@@ -259,15 +263,16 @@ impl Templates {
         let channel = if player_full_game_mode && raw_channel.len() == 37 {
             let mut ch = raw_channel;
             let u8_one = kr_wire::write_uint(1, kr_wire::Width::U8).map_err(io::Error::other)?[0];
+            let f6_flags = crate::f6_live_events::F6FeatureFlags::from_env();
             // `S->C 17` (`0x00840470` -> `0x00D82020`):
             // - `ch[21]` (`[+0x15] == 1` -> `0x013A5BE0`) unlocks `GlobalUI/BtMagicBookMarket` (`F6-10`).
             // - `ch[24]` (`[+0x19] == 1` -> `0x012446D0(2)`) unlocks `CAO THỦ BOOM` (`CA Jjang`).
             // - `ch[28]` (`[+0x1d] == 1` -> `0x012416F0(1)`) shows `GIẢI ĐẤU` (`Tournament`) bar button.
             // - `ch[35]` (`[+0x21]` / `CGameApp + 0xbb0`) enables `BOOM PASS` (`F6-09`) toolbar button.
-            ch[21] = u8_one;
+            ch[21] = if f6_flags.magicbook { u8_one } else { 0 };
             ch[24] = u8_one;
             ch[28] = u8_one;
-            ch[35] = u8_one;
+            ch[35] = if f6_flags.capass { u8_one } else { 0 };
             ch
         } else {
             raw_channel
@@ -948,22 +953,13 @@ impl Driver {
                         .await
                         .map_err(|_| io::Error::other("native write deadline"))??;
                     lane.send_sequence = lane.send_sequence.wrapping_add(3);
+                    let f6_flags = crate::f6_live_events::F6FeatureFlags::from_env();
+                    let btn_list = f6_flags.buttons_719();
+                    let dyn_names = f6_flags.dynamic_names_719();
                     if let Ok(btn719) =
                         kr_wire::kr00967::f6_events::encode_global_ui_buttons_719_with_names(
-                            &[
-                                (0, 0, true),
-                                (0, 1, true),
-                                (0, 2, true),
-                                (0, 3, true),
-                                (0, 4, true),
-                                (0, 5, true),
-                                (0, 6, true),
-                                (1, 8, true),
-                                (1, 9, true),
-                                (1, 10, true),
-                                (2, 11, true),
-                            ],
-                            &[b"GlobalUI/BtMagicMarket"],
+                            &btn_list,
+                            &dyn_names,
                         )
                         && let Ok(frame719) = kr_wire::kr00967::encode(719, &btn719, lane.send_sequence)
                     {

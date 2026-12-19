@@ -4469,7 +4469,7 @@
     "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
     "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
     "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn.",
-    "DailyMission_ToolTipCoin": "Nhiệm vụ làm mới lúc 00:00 mỗi ngày!",
+    "DailyMission_ToolTipCoin": "Nhiệm vụ Reset lúc 00:00 mỗi ngày!",
     "DailyMission_RemainCoin": "Giọt đang có",
     "DailyMission_NotEnoughPoint": "Thiếu giọt rồi, chưa mua được.",
     "DailyMission_PurchaseResult02": "Thiếu giọt rồi, chưa mua được.",
@@ -4493,7 +4493,18 @@
     "CAPass_Shop_TitleRemainCoin": "Còn:",
     "MagicBookMarket_CheckboxPrice": "%d Xu",
     "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
-    "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi tất may mắn để nhận quà ngay!"
+    "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi vớ may mắn để nhận quà ngay!",
+    "ChoiceGachaponCard0": "Chọn thẻ nhân vật để lật! Tốn 1 lượt BingBing mỗi lần.",
+    "DTT_InitDate": "Reset: %04d/%02d/%02d",
+    "DTT_RefreshTime": "phút nữa sẽ Reset",
+    "DTT_ConfirmRefreshList": "Reset sẽ đổi danh sách đồ và tốn %d CD Boom.\r\nVẫn Reset nha?",
+    "DTT_SlotLock_HelpMsg03": "<font style=bold>Khóa tự mở khi:</font>\r\n* Bạn đóng cửa sổ Drop the Tem\r\n* Danh sách tự đổi (nút Reset không tính)\r\n* Bạn nhận được món đang khóa\r\n* Tính năng ngừng đột ngột",
+    "MagicBookMarket_Material1": "N.Liệu 1",
+    "MagicBookMarket_Material2": "N.Liệu 2",
+    "MagicBookMarket_MagicBookPrice": "Giá sách",
+    "MagicBookMarket_SoldItem": "%s đã mua sách %s. Bạn nhận được %d XU tiền bán sách.",
+    "ExchangeDlgItem": "Đồ nhận",
+    "ExchangeDlgLucci": "VÀNG nhận"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8729,7 +8740,17 @@
     "DTT_SeasonPointCategory_02": "Gear",
     "DTT_SeasonPointCategory_03": "Pets",
     "DTT_SeasonPointCategory_04": "Special",
-    "MagicBookMarket_CheckboxPrice": "%d Cash"
+    "MagicBookMarket_CheckboxPrice": "%d Cash",
+    "ChoiceGachaponCard0": "Pick a character card to flip! Costs 1 BingBing ticket per spin.",
+    "DTT_InitDate": "Reset: %04d/%02d/%02d",
+    "DTT_RefreshTime": "min until Reset",
+    "MagicBookMarket_Material1": "Mat. 1",
+    "MagicBookMarket_Material2": "Mat. 2",
+    "MagicBookMarket_MagicBookPrice": "Price",
+    "MagicBookMarket_SoldItem": "%s bought %s book. You received %d Cash.",
+    "ExchangeDlgItem": "Received",
+    "ExchangeDlgLucci": "Lucci",
+    "LuckyCard_SelectCard": "Pick 1 of 3 lucky stockings to claim your prize!"
   },
   "exe_literal_rows": [
     {

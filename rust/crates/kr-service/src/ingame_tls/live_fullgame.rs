@@ -2906,6 +2906,8 @@ impl SeasonalRuntime {
                         SeasonalCommand::BingoDraw { owner, reply } => {
                             let res = if !owner.current() {
                                 Err(denied())
+                            } else if !engine.features.bingo {
+                                Ok(Vec::new())
                             } else {
                                 utc().and_then(|now| {
                                     engine.minigames.handle_bingo_draw(
@@ -2924,6 +2926,8 @@ impl SeasonalRuntime {
                         } => {
                             let res = if !owner.current() {
                                 Err(denied())
+                            } else if !engine.features.luckycard {
+                                Ok(Vec::new())
                             } else {
                                 utc().and_then(|now| {
                                     engine
@@ -2953,15 +2957,26 @@ impl SeasonalRuntime {
                             } else {
                                 utc().and_then(|now| {
                                     let pid = owner.player().player_id;
-                                    Ok(vec![
-                                        F6LiveEventsEngine::quest_table_277_packet(pid)?,
-                                        engine.minigames.camarble_lobby_sync_273(
+                                    let mut pkts = vec![
+                                        F6LiveEventsEngine::quest_table_277_packet_with_flags(
+                                            pid,
+                                            &engine.features,
+                                        )?,
+                                    ];
+                                    if engine.features.camarble {
+                                        pkts.push(engine.minigames.camarble_lobby_sync_273(
                                             &mut store,
                                             pid,
                                             now,
+                                        )?);
+                                    }
+                                    pkts.push(
+                                        F6LiveEventsEngine::global_ui_buttons_719_packet_with_flags(
+                                            pid,
+                                            &engine.features,
                                         )?,
-                                        F6LiveEventsEngine::global_ui_buttons_719_packet(pid)?,
-                                    ])
+                                    );
+                                    Ok(pkts)
                                 })
                             };
                             let _ = reply.send(res);
