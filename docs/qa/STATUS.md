@@ -123,6 +123,12 @@ Lượt `qa1219-pvp-six-after-chardeco` đạt `CATALOG PASS`, `PVP-SIX PASS`: b
 Evidence/report nằm tại `local/runs/qa1219-pvp-six-after-chardeco/`; Captain
 SIX, contact/idle, màu đội và EN/KO vẫn mở.
 
+`qa1219-captain-six-after-chardeco` và `qa1219-captain-six-idle-after-chardeco`
+đều giữ raw **FAIL** do harness `no game window` trước khi vào trận; không có
+bằng chứng để kết luận luật Captain-SIX sai và không nâng các ca thành PASS.
+Evidence/report lần lượt nằm tại `local/runs/qa1219-captain-six-after-chardeco/`
+và `...-idle-after-chardeco/`; cần phiên sáu client sạch để chạy lại.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
