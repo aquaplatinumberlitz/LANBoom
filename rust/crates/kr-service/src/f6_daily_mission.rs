@@ -477,7 +477,10 @@ impl F6DailyMissionEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::accounts::{Admin, MatchEndReason, MatchExit, MatchFinish, MatchKey, MatchOutcome, MatchParticipant, MatchPlayerFinish, MatchStart};
+    use crate::accounts::{
+        Admin, MatchEndReason, MatchExit, MatchFinish, MatchKey, MatchOutcome, MatchParticipant,
+        MatchPlayerFinish, MatchStart,
+    };
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
 
@@ -517,7 +520,9 @@ mod tests {
             .dispatch(
                 &mut store,
                 pid,
-                &DailyMissionRequest759::Open { user_idx: 0 }.encode().unwrap(),
+                &DailyMissionRequest759::Open { user_idx: 0 }
+                    .encode()
+                    .unwrap(),
                 day1,
             )
             .unwrap();
@@ -541,7 +546,10 @@ mod tests {
                 day1 + 1,
             )
             .unwrap();
-        assert_eq!(store.f6_daily_load_or_seed(pid, day1 + 1).unwrap().dm_coins, 0);
+        assert_eq!(
+            store.f6_daily_load_or_seed(pid, day1 + 1).unwrap().dm_coins,
+            0
+        );
         assert_eq!(store.get_profile(pid).unwrap().lucci, before_lucci);
 
         // 3. Claim Login daily check-in (mission 1) -> +20 DMPoint + 500 Lucci
@@ -582,7 +590,13 @@ mod tests {
                 day1 + 300,
             )
             .unwrap();
-        assert_eq!(store.f6_daily_load_or_seed(pid, day1 + 300).unwrap().dm_coins, 20);
+        assert_eq!(
+            store
+                .f6_daily_load_or_seed(pid, day1 + 300)
+                .unwrap()
+                .dm_coins,
+            20
+        );
         assert_eq!(
             store.get_profile(pid).unwrap().lucci,
             before_lucci + DAILY_MISSION_LUCCI_BONUS as i64
@@ -706,7 +720,13 @@ mod tests {
             day1 + 47,
         )
         .unwrap();
-        assert_eq!(store.f6_daily_load_or_seed(pid, day1 + 47).unwrap().dm_coins, 30);
+        assert_eq!(
+            store
+                .f6_daily_load_or_seed(pid, day1 + 47)
+                .unwrap()
+                .dm_coins,
+            30
+        );
 
         let buy_ok = eng
             .dispatch(
@@ -722,11 +742,18 @@ mod tests {
             )
             .unwrap();
         assert_eq!(buy_ok.len(), 1);
-        assert_eq!(store.f6_daily_load_or_seed(pid, day1 + 48).unwrap().dm_coins, 10);
+        assert_eq!(
+            store
+                .f6_daily_load_or_seed(pid, day1 + 48)
+                .unwrap()
+                .dm_coins,
+            10
+        );
         let inv = store.list_inventory(pid, day1 + 48).unwrap();
-        assert!(inv
-            .iter()
-            .any(|i| i.sku_id == "kr-item-150443" && i.quantity == 2));
+        assert!(
+            inv.iter()
+                .any(|i| i.sku_id == "kr-item-150443" && i.quantity == 2)
+        );
 
         // Second buy of stock_id 3 (costs 20, only 10 left) -> fails cleanly with zero mutation!
         let _ = eng
@@ -742,11 +769,18 @@ mod tests {
                 day1 + 49,
             )
             .unwrap();
-        assert_eq!(store.f6_daily_load_or_seed(pid, day1 + 49).unwrap().dm_coins, 10);
+        assert_eq!(
+            store
+                .f6_daily_load_or_seed(pid, day1 + 49)
+                .unwrap()
+                .dm_coins,
+            10
+        );
         let inv2 = store.list_inventory(pid, day1 + 49).unwrap();
-        assert!(inv2
-            .iter()
-            .any(|i| i.sku_id == "kr-item-150443" && i.quantity == 2));
+        assert!(
+            inv2.iter()
+                .any(|i| i.sku_id == "kr-item-150443" && i.quantity == 2)
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -465,12 +465,7 @@ impl F6DropTheTemEngine {
         }
     }
 
-    fn roll_board(
-        current: [u8; 8],
-        lock_mask: u8,
-        board_kind: u8,
-        seed: u64,
-    ) -> [u8; 8] {
+    fn roll_board(current: [u8; 8], lock_mask: u8, board_kind: u8, seed: u64) -> [u8; 8] {
         let pool_len = Self::pool_for(board_kind).len();
         let mut next = current;
         let mut used = [false; 32];
@@ -685,7 +680,8 @@ impl F6DropTheTemEngine {
                     &boards,
                     Some(state.season_point),
                 )?;
-                let tag3 = encode_dropthetem_point_rewards_613_tag3(&self.build_point_rewards_wire())?;
+                let tag3 =
+                    encode_dropthetem_point_rewards_613_tag3(&self.build_point_rewards_wire())?;
                 // IMPORTANT: Send `tag 3` (mileage milestones) & `tag 2` (boards + points) BEFORE
                 // `tag 0` because `tag 0` constructs `CDTTDlg` and immediately calls `OnInitDialog`
                 // (`0x005C0E4B`) which reads the 4 milestone labels (`10P/30P/60P/100P`) from manager state!
@@ -764,8 +760,7 @@ impl F6DropTheTemEngine {
                 let lock_extra = Self::lock_extra_cd(board_kind, cur_lock);
                 let total_cost = base_cost.saturating_add(lock_extra);
                 let seed = Self::splitmix64(
-                    (player_id as u64)
-                        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    (player_id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
                         ^ (now_utc as u64)
                         ^ (state.spin_seq.wrapping_add(1) << 16)
                         ^ u64::from(board_kind),
@@ -956,8 +951,7 @@ impl F6DropTheTemEngine {
                         ])
                     }
                     Err(AccountError::InsufficientQuantity) => {
-                        let tag6 =
-                            encode_dropthetem_refresh_result_613_tag6(player_idx, 1, 0)?;
+                        let tag6 = encode_dropthetem_refresh_result_613_tag6(player_idx, 1, 0)?;
                         Ok(vec![C4Delivery::packet(player_id, 613, tag6)])
                     }
                     Err(err) => Err(io::Error::other(err)),
@@ -970,13 +964,24 @@ impl F6DropTheTemEngine {
             } => {
                 let Some(spec) = MILEAGE_REWARDS.get(usize::from(reward_idx)) else {
                     let pkt = encode_dropthetem_point_reward_result_613_tag7(
-                        player_idx, 1, reward_idx, 0, 0, 0, 0, &[], &[],
+                        player_idx,
+                        1,
+                        reward_idx,
+                        0,
+                        0,
+                        0,
+                        0,
+                        &[],
+                        &[],
                     )?;
                     return Ok(vec![C4Delivery::packet(player_id, 613, pkt)]);
                 };
                 let reward_sku = format!("kr-sysitem-{}", spec.sys_item_id);
                 let grant = ItemGrant::Stackable { max_stack: 9999 };
-                let key = format!("f6-dtt-mileage-{player_id}-{}-{reward_idx}", state.season_id);
+                let key = format!(
+                    "f6-dtt-mileage-{player_id}-{}-{reward_idx}",
+                    state.season_id
+                );
                 match store.f6_dtt_claim_point_reward_atomic(
                     player_id,
                     reward_idx,
@@ -1012,7 +1017,15 @@ impl F6DropTheTemEngine {
                     }
                     Err(AccountError::InsufficientFunds | AccountError::Conflict) => {
                         let tag7 = encode_dropthetem_point_reward_result_613_tag7(
-                            player_idx, 2, reward_idx, 0, 0, 0, 0, &[], &[],
+                            player_idx,
+                            2,
+                            reward_idx,
+                            0,
+                            0,
+                            0,
+                            0,
+                            &[],
+                            &[],
                         )?;
                         Ok(vec![C4Delivery::packet(player_id, 613, tag7)])
                     }
@@ -1130,10 +1143,8 @@ mod tests {
         fn new() -> Self {
             static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let id = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let p = std::env::temp_dir().join(format!(
-                "kr-f6-dtt-test-{}-{id}",
-                std::process::id()
-            ));
+            let p =
+                std::env::temp_dir().join(format!("kr-f6-dtt-test-{}-{id}", std::process::id()));
             let _ = std::fs::remove_dir_all(&p);
             std::fs::create_dir_all(&p).unwrap();
             #[cfg(unix)]
@@ -1186,7 +1197,9 @@ mod tests {
                 .dispatch(
                     &mut store,
                     p.player_id,
-                    &DropTheTemRequest595::Open { player_idx: 0 }.encode().unwrap(),
+                    &DropTheTemRequest595::Open { player_idx: 0 }
+                        .encode()
+                        .unwrap(),
                     now,
                 )
                 .unwrap();
@@ -1343,8 +1356,17 @@ mod tests {
         assert_eq!(st2.claimed_mask, 1);
         assert!(st2.purchased_shop_uids.contains(&2001));
         let inv = store2.list_inventory(player_id, now + 100).unwrap();
-        assert!(inv.iter().any(|i| i.sku_id == "kr-sysitem-700001" && i.quantity == 7));
-        assert!(inv.iter().any(|i| i.sku_id == "kr-sysitem-1" && i.quantity >= 15));
-        assert!(inv.iter().any(|i| i.sku_id == "kr-sysitem-150443" && i.quantity >= 5));
+        assert!(
+            inv.iter()
+                .any(|i| i.sku_id == "kr-sysitem-700001" && i.quantity == 7)
+        );
+        assert!(
+            inv.iter()
+                .any(|i| i.sku_id == "kr-sysitem-1" && i.quantity >= 15)
+        );
+        assert!(
+            inv.iter()
+                .any(|i| i.sku_id == "kr-sysitem-150443" && i.quantity >= 5)
+        );
     }
 }

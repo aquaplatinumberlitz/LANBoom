@@ -1187,7 +1187,8 @@ impl F6GachaponEngine {
                 let req = MarbleCoinBonusRequest592::decode(body)?;
                 let preview: Vec<MarbleCoinPreviewSlot330> = (0..12u32)
                     .map(|idx| {
-                        let e = &MARBLE_COIN_LOOT_TABLE[idx as usize % MARBLE_COIN_LOOT_TABLE.len()];
+                        let e =
+                            &MARBLE_COIN_LOOT_TABLE[idx as usize % MARBLE_COIN_LOOT_TABLE.len()];
                         MarbleCoinPreviewSlot330 {
                             slot_idx: idx,
                             group_id: 0,
@@ -1447,8 +1448,7 @@ impl F6GachaponEngine {
             let (seq, roll) = {
                 let st = self.state_mut(player_id);
                 st.spin_seq = st.spin_seq.saturating_add(1);
-                let salt = (player_id as u64)
-                    .wrapping_mul(0x517C_C1B7_2722_0A95)
+                let salt = (player_id as u64).wrapping_mul(0x517C_C1B7_2722_0A95)
                     ^ (now_utc as u64)
                     ^ st.spin_seq;
                 (st.spin_seq, st.next_rand(salt))
@@ -1675,12 +1675,7 @@ mod tests {
                 kr_wire::read_uint(&err_out[0].body[..1], kr_wire::Width::U8).unwrap(),
                 0
             );
-            assert!(
-                store
-                    .list_inventory(pid, 1_700_000_020)
-                    .unwrap()
-                    .is_empty()
-            );
+            assert!(store.list_inventory(pid, 1_700_000_020).unwrap().is_empty());
 
             // 2. Grant 3 hammers -> whack once -> 2 hammers remain + reward persisted!
             let hammer_sku = format!("kr-sysitem-{SPECIAL_HAMMER_SYS_ID}");
@@ -1710,7 +1705,10 @@ mod tests {
         let reopened = Store::open(&db).expect("reopen");
         let inv = reopened.list_inventory(pid, 1_700_000_050).unwrap();
         let hammer_sku = format!("kr-sysitem-{SPECIAL_HAMMER_SYS_ID}");
-        let hammer_row = inv.iter().find(|i| i.sku_id == hammer_sku).expect("hammers");
+        let hammer_row = inv
+            .iter()
+            .find(|i| i.sku_id == hammer_sku)
+            .expect("hammers");
         assert_eq!(hammer_row.quantity, 2);
         let reward_rows: Vec<_> = inv.iter().filter(|i| i.sku_id != hammer_sku).collect();
         assert_eq!(reward_rows.len(), 1, "exactly one reward granted in SQLite");
@@ -1865,7 +1863,10 @@ mod tests {
         let reopened = Store::open(&db).expect("reopen");
         let inv = reopened.list_inventory(pid, 1_700_000_050).unwrap();
         let coupon_sku = format!("kr-sysitem-{BINGBING_GLORY_SYS_ID}");
-        let coupon_row = inv.iter().find(|i| i.sku_id == coupon_sku).expect("coupons");
+        let coupon_row = inv
+            .iter()
+            .find(|i| i.sku_id == coupon_sku)
+            .expect("coupons");
         assert_eq!(coupon_row.quantity, 1, "7 - 1 - 5 = 1 coupon left");
         assert!(
             inv.iter().any(|i| i.sku_id != coupon_sku),

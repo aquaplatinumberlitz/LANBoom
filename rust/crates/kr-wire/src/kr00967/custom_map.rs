@@ -160,7 +160,10 @@ pub fn encode_load_festa_res(
     let vote_count = u16::try_from(votes.len())
         .map_err(|_| std::io::Error::other("CustomMap Festa vote count exceeds u16"))?;
     let mut body = Vec::with_capacity(4 + maps.len() * 32 + votes.len() * 5);
-    body.extend(crate::write_uint(u64::from(map_count), crate::Width::U16).map_err(std::io::Error::other)?);
+    body.extend(
+        crate::write_uint(u64::from(map_count), crate::Width::U16)
+            .map_err(std::io::Error::other)?,
+    );
     for entry in maps {
         body.extend(
             crate::write_uint(u64::from(entry.id), crate::Width::U32)
@@ -179,10 +182,19 @@ pub fn encode_load_festa_res(
         );
         write_masked_str(&mut body, entry.extra)?;
     }
-    body.extend(crate::write_uint(u64::from(vote_count), crate::Width::U16).map_err(std::io::Error::other)?);
+    body.extend(
+        crate::write_uint(u64::from(vote_count), crate::Width::U16)
+            .map_err(std::io::Error::other)?,
+    );
     for &(map_id, vote_type) in votes {
-        body.extend(crate::write_uint(u64::from(map_id), crate::Width::U32).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(vote_type), crate::Width::U8).map_err(std::io::Error::other)?);
+        body.extend(
+            crate::write_uint(u64::from(map_id), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(vote_type), crate::Width::U8)
+                .map_err(std::io::Error::other)?,
+        );
     }
     Ok(body)
 }
@@ -207,13 +219,21 @@ pub fn encode_festa_schedule_res(windows: &[FestaScheduleWindow]) -> std::io::Re
     let count = u8::try_from(windows.len())
         .map_err(|_| std::io::Error::other("Festa schedule window count exceeds u8"))?;
     let mut body = Vec::with_capacity(1 + windows.len() * 32);
-    body.extend(crate::write_uint(u64::from(count), crate::Width::U8).map_err(std::io::Error::other)?);
+    body.extend(
+        crate::write_uint(u64::from(count), crate::Width::U8).map_err(std::io::Error::other)?,
+    );
     for w in windows {
         for &word in &w.start {
-            body.extend(crate::write_uint(u64::from(word), crate::Width::U16).map_err(std::io::Error::other)?);
+            body.extend(
+                crate::write_uint(u64::from(word), crate::Width::U16)
+                    .map_err(std::io::Error::other)?,
+            );
         }
         for &word in &w.end {
-            body.extend(crate::write_uint(u64::from(word), crate::Width::U16).map_err(std::io::Error::other)?);
+            body.extend(
+                crate::write_uint(u64::from(word), crate::Width::U16)
+                    .map_err(std::io::Error::other)?,
+            );
         }
     }
     Ok(body)
@@ -225,9 +245,13 @@ pub fn encode_festa_map_idx_list_res(map_ids: &[u32]) -> std::io::Result<Vec<u8>
     let count = u16::try_from(map_ids.len())
         .map_err(|_| std::io::Error::other("Festa map idx count exceeds u16"))?;
     let mut body = Vec::with_capacity(2 + map_ids.len() * 4);
-    body.extend(crate::write_uint(u64::from(count), crate::Width::U16).map_err(std::io::Error::other)?);
+    body.extend(
+        crate::write_uint(u64::from(count), crate::Width::U16).map_err(std::io::Error::other)?,
+    );
     for &id in map_ids {
-        body.extend(crate::write_uint(u64::from(id), crate::Width::U32).map_err(std::io::Error::other)?);
+        body.extend(
+            crate::write_uint(u64::from(id), crate::Width::U32).map_err(std::io::Error::other)?,
+        );
     }
     Ok(body)
 }
@@ -251,8 +275,12 @@ pub fn encode_festa_grade_res(
     inner.extend_from_slice(&reserved.to_le_bytes());
     let stream = encode_smart_stream_18_raw(&inner)?;
     let mut body = Vec::with_capacity(1 + 4 + stream.len());
-    body.extend(crate::write_uint(u64::from(slot), crate::Width::U8).map_err(std::io::Error::other)?);
-    body.extend(crate::write_uint(stream.len() as u64, crate::Width::U32).map_err(std::io::Error::other)?);
+    body.extend(
+        crate::write_uint(u64::from(slot), crate::Width::U8).map_err(std::io::Error::other)?,
+    );
+    body.extend(
+        crate::write_uint(stream.len() as u64, crate::Width::U32).map_err(std::io::Error::other)?,
+    );
     body.extend(super::encode_bytes(&stream)?);
     Ok(body)
 }
@@ -282,14 +310,21 @@ impl FestaVotePacket {
             *rest = tail;
             Ok(head)
         }
-        let step = crate::read_uint(take(&mut body, 1)?, crate::Width::U8).map_err(std::io::Error::other)? as u8;
+        let step = crate::read_uint(take(&mut body, 1)?, crate::Width::U8)
+            .map_err(std::io::Error::other)? as u8;
         let voter_name = read_masked_str(&mut body)?;
-        let account_sn = crate::read_uint(take(&mut body, 8)?, crate::Width::U64).map_err(std::io::Error::other)?;
-        let map_id = crate::read_uint(take(&mut body, 4)?, crate::Width::U32).map_err(std::io::Error::other)? as u32;
-        let prev_map_id = crate::read_uint(take(&mut body, 4)?, crate::Width::U32).map_err(std::io::Error::other)? as u32;
-        let prev_account_sn = crate::read_uint(take(&mut body, 8)?, crate::Width::U64).map_err(std::io::Error::other)?;
-        let flag53 = crate::read_uint(take(&mut body, 1)?, crate::Width::U8).map_err(std::io::Error::other)? as u8;
-        let can_vote = crate::read_uint(take(&mut body, 1)?, crate::Width::U8).map_err(std::io::Error::other)? as u8;
+        let account_sn = crate::read_uint(take(&mut body, 8)?, crate::Width::U64)
+            .map_err(std::io::Error::other)?;
+        let map_id = crate::read_uint(take(&mut body, 4)?, crate::Width::U32)
+            .map_err(std::io::Error::other)? as u32;
+        let prev_map_id = crate::read_uint(take(&mut body, 4)?, crate::Width::U32)
+            .map_err(std::io::Error::other)? as u32;
+        let prev_account_sn = crate::read_uint(take(&mut body, 8)?, crate::Width::U64)
+            .map_err(std::io::Error::other)?;
+        let flag53 = crate::read_uint(take(&mut body, 1)?, crate::Width::U8)
+            .map_err(std::io::Error::other)? as u8;
+        let can_vote = crate::read_uint(take(&mut body, 1)?, crate::Width::U8)
+            .map_err(std::io::Error::other)? as u8;
         let s1 = read_masked_str(&mut body)?;
         let s2 = read_masked_str(&mut body)?;
         let s3 = read_masked_str(&mut body)?;
@@ -313,14 +348,34 @@ impl FestaVotePacket {
 
     pub fn encode(&self) -> std::io::Result<Vec<u8>> {
         let mut body = Vec::with_capacity(64);
-        body.extend(crate::write_uint(u64::from(self.step), crate::Width::U8).map_err(std::io::Error::other)?);
+        body.extend(
+            crate::write_uint(u64::from(self.step), crate::Width::U8)
+                .map_err(std::io::Error::other)?,
+        );
         write_masked_str(&mut body, &self.voter_name)?;
-        body.extend(crate::write_uint(self.account_sn, crate::Width::U64).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(self.map_id), crate::Width::U32).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(self.prev_map_id), crate::Width::U32).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(self.prev_account_sn, crate::Width::U64).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(self.flag53), crate::Width::U8).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(self.can_vote), crate::Width::U8).map_err(std::io::Error::other)?);
+        body.extend(
+            crate::write_uint(self.account_sn, crate::Width::U64).map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(self.map_id), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(self.prev_map_id), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(self.prev_account_sn, crate::Width::U64)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(self.flag53), crate::Width::U8)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(self.can_vote), crate::Width::U8)
+                .map_err(std::io::Error::other)?,
+        );
         write_masked_str(&mut body, &self.s1)?;
         write_masked_str(&mut body, &self.s2)?;
         write_masked_str(&mut body, &self.s3)?;
@@ -351,15 +406,21 @@ impl FestaChangeVotePacket {
             Ok(head)
         }
         let voter_name = read_masked_str(&mut body)?;
-        let account_sn = crate::read_uint(take(&mut body, 8)?, crate::Width::U64).map_err(std::io::Error::other)?;
-        let map_id = crate::read_uint(take(&mut body, 4)?, crate::Width::U32).map_err(std::io::Error::other)? as u32;
-        let extra_u64 = crate::read_uint(take(&mut body, 8)?, crate::Width::U64).map_err(std::io::Error::other)?;
-        let flag48 = crate::read_uint(take(&mut body, 1)?, crate::Width::U8).map_err(std::io::Error::other)? as u8;
+        let account_sn = crate::read_uint(take(&mut body, 8)?, crate::Width::U64)
+            .map_err(std::io::Error::other)?;
+        let map_id = crate::read_uint(take(&mut body, 4)?, crate::Width::U32)
+            .map_err(std::io::Error::other)? as u32;
+        let extra_u64 = crate::read_uint(take(&mut body, 8)?, crate::Width::U64)
+            .map_err(std::io::Error::other)?;
+        let flag48 = crate::read_uint(take(&mut body, 1)?, crate::Width::U8)
+            .map_err(std::io::Error::other)? as u8;
         let s1 = read_masked_str(&mut body)?;
         let s2 = read_masked_str(&mut body)?;
         let s3 = read_masked_str(&mut body)?;
         if !body.is_empty() {
-            return Err(std::io::Error::other("trailing bytes in P_REQ_FESTA_CHANGE_VOTE"));
+            return Err(std::io::Error::other(
+                "trailing bytes in P_REQ_FESTA_CHANGE_VOTE",
+            ));
         }
         Ok(Self {
             voter_name,
@@ -376,10 +437,20 @@ impl FestaChangeVotePacket {
     pub fn encode(&self) -> std::io::Result<Vec<u8>> {
         let mut body = Vec::with_capacity(56);
         write_masked_str(&mut body, &self.voter_name)?;
-        body.extend(crate::write_uint(self.account_sn, crate::Width::U64).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(self.map_id), crate::Width::U32).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(self.extra_u64, crate::Width::U64).map_err(std::io::Error::other)?);
-        body.extend(crate::write_uint(u64::from(self.flag48), crate::Width::U8).map_err(std::io::Error::other)?);
+        body.extend(
+            crate::write_uint(self.account_sn, crate::Width::U64).map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(self.map_id), crate::Width::U32)
+                .map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(self.extra_u64, crate::Width::U64).map_err(std::io::Error::other)?,
+        );
+        body.extend(
+            crate::write_uint(u64::from(self.flag48), crate::Width::U8)
+                .map_err(std::io::Error::other)?,
+        );
         write_masked_str(&mut body, &self.s1)?;
         write_masked_str(&mut body, &self.s2)?;
         write_masked_str(&mut body, &self.s3)?;

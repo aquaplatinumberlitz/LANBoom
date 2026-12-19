@@ -1045,7 +1045,10 @@ impl F6LiveEventsEngine {
             );
         }
         if self.features.ccfesta {
-            out.extend(self.ccfesta.lobby_enter_packets(store, player_id, now_utc)?);
+            out.extend(
+                self.ccfesta
+                    .lobby_enter_packets(store, player_id, now_utc)?,
+            );
         }
         Ok(out)
     }
@@ -1137,9 +1140,7 @@ impl F6LiveEventsEngine {
                 ))
             }
             549 => self.handle_attendance(store, player_id, body, now_utc),
-            759 => self
-                .daily_mission
-                .dispatch(store, player_id, body, now_utc),
+            759 => self.daily_mission.dispatch(store, player_id, body, now_utc),
             668 => self.handle_capass(store, player_id, body, now_utc),
             762 => {
                 if body.len() != 10 {
@@ -1157,9 +1158,7 @@ impl F6LiveEventsEngine {
                 self.handle_attendance(store, player_id, &synth, now_utc)
             }
             594 => self.handle_tlshop(store, player_id, body, now_utc),
-            595 => self
-                .dropthetem
-                .dispatch(store, player_id, body, now_utc),
+            595 => self.dropthetem.dispatch(store, player_id, body, now_utc),
             667 => self.handle_magic_market(store, player_id, body, now_utc),
             216 => self
                 .minigames

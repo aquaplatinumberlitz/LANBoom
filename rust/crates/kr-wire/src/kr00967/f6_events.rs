@@ -1200,10 +1200,7 @@ pub fn encode_capass_point_history_661_tag6(
 }
 
 /// `S->C 661 tag 7` (`0x0095AA10 -> 0x00502A20`): User Battle Pass points & Plus unlock flag.
-pub fn encode_capass_user_state_661_tag7(
-    pass_points: u32,
-    has_plus: bool,
-) -> io::Result<Vec<u8>> {
+pub fn encode_capass_user_state_661_tag7(pass_points: u32, has_plus: bool) -> io::Result<Vec<u8>> {
     let mut inner = Vec::with_capacity(5);
     inner.extend_from_slice(&pass_points.to_le_bytes());
     inner.push(u8::from(has_plus));
@@ -2046,9 +2043,7 @@ pub fn encode_magic_market_prod_list_672_tag5(entries: &[(u32, u32, u32)]) -> io
 
 /// `S->C 672 tag 3` (`__OnUpdateProductionStuffList`, `0x0052DB00`):
 /// `u8 count + count * (u32 stuff_group_id, u32 material_sys_item_id, u32 required_qty)`.
-pub fn encode_magic_market_prod_stuff_672_tag3(
-    entries: &[(u32, u32, u32)],
-) -> io::Result<Vec<u8>> {
+pub fn encode_magic_market_prod_stuff_672_tag3(entries: &[(u32, u32, u32)]) -> io::Result<Vec<u8>> {
     let mut inner = Vec::with_capacity(1 + entries.len() * 12);
     inner.push(u8::try_from(entries.len()).map_err(|_| bad_seasonal_body())?);
     for &(stuff_group_id, material_sys_item_id, required_qty) in entries {
@@ -2232,7 +2227,10 @@ pub fn encode_magic_book_listings_451(items: &[MagicBookListingEntry]) -> io::Re
 ///
 /// Exact binary layout (`sub_11D1760`): `SYSTEMTIME[16]`, `u8 player_idx`, `u32 count`,
 /// `count * MagicBookItemWire` (`sub_D96BA0`).
-pub fn encode_magic_book_bag_410(player_idx: u8, items: &[MagicBookItemWire]) -> io::Result<Vec<u8>> {
+pub fn encode_magic_book_bag_410(
+    player_idx: u8,
+    items: &[MagicBookItemWire],
+) -> io::Result<Vec<u8>> {
     let mut inner = Vec::with_capacity(21 + items.len() * 30);
     inner.extend_from_slice(&encode_systemtime_16(2026, 12, 19, 0));
     inner.push(player_idx);
@@ -2464,8 +2462,7 @@ impl ExchangeOfferWire {
         let items = r.list(count, 21, |r| {
             let sys_item_id = r.u32()?;
             let raw = super::decode_bytes(r.take(16)?)?;
-            let expire_systemtime: [u8; 16] =
-                raw.try_into().map_err(|_| bad_seasonal_body())?;
+            let expire_systemtime: [u8; 16] = raw.try_into().map_err(|_| bad_seasonal_body())?;
             let qty = r.u8()?;
             Ok(ExchangeOfferItemWire {
                 sys_item_id,
@@ -3194,10 +3191,7 @@ impl MarbleCoinListRequest587 {
 }
 
 /// `S->C 329 (0x149)` (`sub_C07FF0`): deliver MarbleCoin `(coin_sys_item_id, owned_qty)` pairs.
-pub fn encode_marble_coin_list_329(
-    reset_idx: bool,
-    entries: &[(u32, u32)],
-) -> io::Result<Vec<u8>> {
+pub fn encode_marble_coin_list_329(reset_idx: bool, entries: &[(u32, u32)]) -> io::Result<Vec<u8>> {
     let count = u32::try_from(entries.len()).map_err(|_| bad_seasonal_body())?;
     let mut out = Writer::default();
     out.u8(u8::from(reset_idx))?;
@@ -3840,16 +3834,7 @@ mod wave3a_f6_codec_tests {
         );
         assert!(
             !encode_capass_store_buy_result_661_tag8(
-                0,
-                0,
-                150_443,
-                5,
-                0,
-                b"Hammer",
-                700_201,
-                50,
-                1001,
-                cts,
+                0, 0, 150_443, 5, 0, b"Hammer", 700_201, 50, 1001, cts,
             )
             .unwrap()
             .is_empty()
@@ -4068,15 +4053,9 @@ mod wave3a_f6_codec_tests {
         let b1 = encode_dropthetem_boards_613(0, 0, 20, [1, 0, 0, 0], &[board.clone()], Some(30))
             .unwrap();
         assert_eq!(TlShopFrame::decode(&b1).unwrap().tag, 1);
-        let b2 = encode_dropthetem_boards_613(
-            0,
-            0,
-            20,
-            [1, 0, 0, 0],
-            &[board.clone(), board],
-            Some(30),
-        )
-        .unwrap();
+        let b2 =
+            encode_dropthetem_boards_613(0, 0, 20, [1, 0, 0, 0], &[board.clone(), board], Some(30))
+                .unwrap();
         assert_eq!(TlShopFrame::decode(&b2).unwrap().tag, 2);
 
         let rew = DttPointRewardWire {
@@ -4335,7 +4314,8 @@ mod wave3a_f6_codec_tests {
         let bytes = req.encode().unwrap();
         assert_eq!(TimeStopRequest722::decode(&bytes).unwrap(), req);
 
-        let ok317 = encode_timestop_result_317_ok(0, 77_173, 20_001, 2100, 1, 1, 2_400_000).unwrap();
+        let ok317 =
+            encode_timestop_result_317_ok(0, 77_173, 20_001, 2100, 1, 1, 2_400_000).unwrap();
         let mut rok = Reader::new(&ok317).unwrap();
         assert_eq!(rok.u8().unwrap(), 1);
         assert_eq!(rok.u8().unwrap(), 0);
@@ -4396,14 +4376,42 @@ mod wave3a_f6_codec_tests {
             qty_or_level: 1,
             filetime: [0; 8],
         };
-        assert!(!encode_magic_book_bag_410(0, &[book.clone()]).unwrap().is_empty());
-        assert!(!encode_magic_book_prices_411(&[100, 200, 500, 1000, 2000]).unwrap().is_empty());
-        assert!(!encode_magic_book_categories_412(&[(150_443, 1)]).unwrap().is_empty());
-        assert!(!encode_magic_book_allowed_items_413(&[150_443, 150_457]).unwrap().is_empty());
+        assert!(
+            !encode_magic_book_bag_410(0, &[book.clone()])
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_magic_book_prices_411(&[100, 200, 500, 1000, 2000])
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_magic_book_categories_412(&[(150_443, 1)])
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_magic_book_allowed_items_413(&[150_443, 150_457])
+                .unwrap()
+                .is_empty()
+        );
         assert!(!encode_magic_book_enter_449(1, b"").unwrap().is_empty());
-        assert!(!encode_magic_book_register_ack_452(0, 1, 1, 42).unwrap().is_empty());
-        assert!(!encode_magic_book_buy_result_453(1, 0, Some(&book)).unwrap().is_empty());
-        assert!(!encode_magic_book_buy_result_453(1, 3, None).unwrap().is_empty());
+        assert!(
+            !encode_magic_book_register_ack_452(0, 1, 1, 42)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_magic_book_buy_result_453(1, 0, Some(&book))
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            !encode_magic_book_buy_result_453(1, 3, None)
+                .unwrap()
+                .is_empty()
+        );
 
         let offer = ExchangeOfferWire {
             lucci: 12_000,
@@ -4426,7 +4434,11 @@ mod wave3a_f6_codec_tests {
             ExchangeAction111::decode(&ExchangeAction111::Execute.encode().unwrap()).unwrap(),
             ExchangeAction111::Execute
         );
-        assert!(!encode_exchange_state_143(2, &ExchangeEvent144::Joined).unwrap().is_empty());
+        assert!(
+            !encode_exchange_state_143(2, &ExchangeEvent144::Joined)
+                .unwrap()
+                .is_empty()
+        );
         assert!(
             !encode_exchange_event_144(&ExchangeEvent144::TradeComplete(
                 offer.clone(),
@@ -4506,13 +4518,9 @@ mod wave3a_f6_codec_tests {
             cm733
         );
 
-        let bingo32 = encode_bingo_reward_popup_32(
-            7,
-            b"Bingo #7",
-            b"Nhan 1,000 Vang!",
-            [50_001, 150_443, 0],
-        )
-        .unwrap();
+        let bingo32 =
+            encode_bingo_reward_popup_32(7, b"Bingo #7", b"Nhan 1,000 Vang!", [50_001, 150_443, 0])
+                .unwrap();
         let mut r32 = Reader::new(&bingo32).unwrap();
         assert_eq!(r32.u8().unwrap(), 16);
         assert_eq!(r32.u32().unwrap(), 7);

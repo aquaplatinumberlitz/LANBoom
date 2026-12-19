@@ -112,7 +112,11 @@ impl F6MagicBookEngine {
                 411,
                 encode_magic_book_prices_411(MAGIC_BOOK_ALLOWED_PRICES)?,
             ),
-            C4Delivery::packet(player_id, 412, encode_magic_book_categories_412(MAGIC_BOOK_CATALOG)?),
+            C4Delivery::packet(
+                player_id,
+                412,
+                encode_magic_book_categories_412(MAGIC_BOOK_CATALOG)?,
+            ),
             C4Delivery::packet(
                 player_id,
                 413,
@@ -121,7 +125,12 @@ impl F6MagicBookEngine {
         ])
     }
 
-    fn bag_packet(store: &Store, player_id: i64, player_idx: u8, now_utc: i64) -> io::Result<C4Delivery> {
+    fn bag_packet(
+        store: &Store,
+        player_id: i64,
+        player_idx: u8,
+        now_utc: i64,
+    ) -> io::Result<C4Delivery> {
         let books = store
             .f6_magicbook_list_bag_or_seed(player_id, STARTER_MAGIC_BOOKS, now_utc)
             .map_err(|_| io::Error::other("magic book bag load failed"))?;
@@ -159,7 +168,9 @@ impl F6MagicBookEngine {
                 } else {
                     decode_magic_book_enter_606(body).unwrap_or(0)
                 };
-                Ok(vec![Self::bag_packet(store, player_id, player_idx, now_utc)?])
+                Ok(vec![Self::bag_packet(
+                    store, player_id, player_idx, now_utc,
+                )?])
             }
             606 => {
                 let player_idx = decode_magic_book_enter_606(body)?;
@@ -198,7 +209,13 @@ impl F6MagicBookEngine {
                 {
                     let encoded_names: Vec<(u32, u32, Vec<u8>)> = sold
                         .iter()
-                        .map(|s| (s.result_item_id, s.price_cash, Self::encode_name_bytes(&s.buyer_name)))
+                        .map(|s| {
+                            (
+                                s.result_item_id,
+                                s.price_cash,
+                                Self::encode_name_bytes(&s.buyer_name),
+                            )
+                        })
                         .collect();
                     let refs: Vec<(u32, u32, &[u8])> = encoded_names
                         .iter()
@@ -264,7 +281,12 @@ impl F6MagicBookEngine {
                             C4Delivery::packet(
                                 player_id,
                                 452,
-                                encode_magic_book_register_ack_452(req.player_idx, 1, 1, req.book_uid)?,
+                                encode_magic_book_register_ack_452(
+                                    req.player_idx,
+                                    1,
+                                    1,
+                                    req.book_uid,
+                                )?,
                             ),
                             C4Delivery::packet(
                                 player_id,
@@ -502,7 +524,12 @@ mod tests {
                 .unwrap(),
             500
         );
-        assert!(reopened.f6_magicbook_active_listings(None).unwrap().is_empty());
+        assert!(
+            reopened
+                .f6_magicbook_active_listings(None)
+                .unwrap()
+                .is_empty()
+        );
         let b1_books = reopened
             .f6_magicbook_list_bag_or_seed(buyer1.player_id, STARTER_MAGIC_BOOKS, now + 20)
             .unwrap();

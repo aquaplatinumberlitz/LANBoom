@@ -18,12 +18,12 @@ use crate::{
 use kr_wire::kr00967::{
     f6_events::{
         CaPassClientAction, CaPassPointTierEntry, CaPassStoreItemEntry, CaPassStoreMenuEntry,
-        decode_capass_request_668, encode_capass_open_661_tag0, encode_capass_point_claim_result_661_tag9,
-        encode_capass_point_history_661_tag6, encode_capass_point_store_661_tag4,
-        encode_capass_season_661_tag1, encode_capass_store_buy_result_661_tag8,
-        encode_capass_store_items_661_tag3, encode_capass_store_menu_661_tag2,
-        encode_capass_store_restrictions_661_tag5, encode_capass_user_state_661_tag7,
-        encode_ctimestamp_16,
+        decode_capass_request_668, encode_capass_open_661_tag0,
+        encode_capass_point_claim_result_661_tag9, encode_capass_point_history_661_tag6,
+        encode_capass_point_store_661_tag4, encode_capass_season_661_tag1,
+        encode_capass_store_buy_result_661_tag8, encode_capass_store_items_661_tag3,
+        encode_capass_store_menu_661_tag2, encode_capass_store_restrictions_661_tag5,
+        encode_capass_user_state_661_tag7, encode_ctimestamp_16,
     },
     lucci135, wire_lucci_u32,
 };
@@ -513,11 +513,7 @@ impl F6CaPassEngine {
                         661,
                         encode_capass_store_items_661_tag3(&store_items)?,
                     ),
-                    C4Delivery::packet(
-                        player_id,
-                        661,
-                        encode_capass_point_store_661_tag4(&tiers)?,
-                    ),
+                    C4Delivery::packet(player_id, 661, encode_capass_point_store_661_tag4(&tiers)?),
                     C4Delivery::packet(
                         player_id,
                         661,
@@ -566,9 +562,8 @@ impl F6CaPassEngine {
                 } else {
                     ItemGrant::Stackable { max_stack: 9999 }
                 };
-                let key = format!(
-                    "f6-capass-claim-{player_id}-s{CAPASS_SEASON_ID}-sn{point_item_sn}"
-                );
+                let key =
+                    format!("f6-capass-claim-{player_id}-s{CAPASS_SEASON_ID}-sn{point_item_sn}");
                 let desc = encode_label(spec.desc_vi, spec.desc_en, self.english);
                 match store.f6_capass_claim_tier_atomic(
                     player_id,
@@ -608,21 +603,19 @@ impl F6CaPassEngine {
                             b"",
                         )?,
                     )]),
-                    Err(AccountError::InsufficientFunds) => {
-                        Ok(vec![C4Delivery::packet(
-                            player_id,
-                            661,
-                            encode_capass_point_claim_result_661_tag9(
-                                p_idx,
-                                3,
-                                0,
-                                0,
-                                0,
-                                point_item_sn,
-                                b"",
-                            )?,
-                        )])
-                    }
+                    Err(AccountError::InsufficientFunds) => Ok(vec![C4Delivery::packet(
+                        player_id,
+                        661,
+                        encode_capass_point_claim_result_661_tag9(
+                            p_idx,
+                            3,
+                            0,
+                            0,
+                            0,
+                            point_item_sn,
+                            b"",
+                        )?,
+                    )]),
                     Err(_) => Ok(vec![C4Delivery::packet(
                         player_id,
                         661,
@@ -666,9 +659,8 @@ impl F6CaPassEngine {
                 } else {
                     Some(format!("kr-sysitem-{}", spec.reward_sys_item_id))
                 };
-                let key = format!(
-                    "f6-capass-buy-{player_id}-s{CAPASS_SEASON_ID}-u{shop_uid}-{now_utc}"
-                );
+                let key =
+                    format!("f6-capass-buy-{player_id}-s{CAPASS_SEASON_ID}-u{shop_uid}-{now_utc}");
                 let desc = encode_label(spec.desc_vi, spec.desc_en, self.english);
                 let coin_sys_id = if spec.use_lucci {
                     CAPASS_LUCCI_CURRENCY_SYS_ID
@@ -795,7 +787,13 @@ mod tests {
         let pid = {
             let mut store = Store::open(&db).expect("open");
             let acc = store
-                .create_account(&TEST_ADMIN, "passer", "PassQA", b"StrongPass123!", Some(now))
+                .create_account(
+                    &TEST_ADMIN,
+                    "passer",
+                    "PassQA",
+                    b"StrongPass123!",
+                    Some(now),
+                )
                 .expect("create");
             let pid = acc.player_id;
             store
@@ -831,7 +829,9 @@ mod tests {
             assert_eq!(decode_smart_stream_18(&b9.payload, 256).unwrap()[1], 3);
 
             // 3. Award +250 Pass points (simulating matches/missions), then claim Tier 1 (100P -> 50 Pass Coins)!
-            store.f6_capass_add_points(pid, CAPASS_SEASON_ID, 250, now + 3).unwrap();
+            store
+                .f6_capass_add_points(pid, CAPASS_SEASON_ID, 250, now + 3)
+                .unwrap();
             let ok_claim = eng
                 .dispatch(&mut store, pid, &encode_668(3, &claim1_inner), now + 4)
                 .unwrap();
@@ -904,7 +904,10 @@ mod tests {
         assert_eq!(snap.pass_points, 250);
         assert!(snap.has_plus);
         assert_eq!(
-            snap.claimed_sns.iter().map(|&(sn, _)| sn).collect::<Vec<_>>(),
+            snap.claimed_sns
+                .iter()
+                .map(|&(sn, _)| sn)
+                .collect::<Vec<_>>(),
             vec![1, 101]
         );
         let inv = reopened.list_inventory(pid, now + 100).unwrap();

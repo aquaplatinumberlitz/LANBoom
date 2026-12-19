@@ -506,10 +506,8 @@ mod tests {
 
     fn fresh_store_with_player() -> (PathBuf, Store, i64) {
         let seq = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "lanboom-f6-mm-test-{}-{seq}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("lanboom-f6-mm-test-{}-{seq}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         #[cfg(unix)]
@@ -669,7 +667,8 @@ mod tests {
         let inv2 = reopened.list_inventory(pid, 1_050).unwrap();
         assert_eq!(
             inv2.iter()
-                .find(|i| i.sku_id == format!("kr-item-{}", crate::f6_gachapon::SPECIAL_HAMMER_SYS_ID))
+                .find(|i| i.sku_id
+                    == format!("kr-item-{}", crate::f6_gachapon::SPECIAL_HAMMER_SYS_ID))
                 .unwrap()
                 .quantity,
             2

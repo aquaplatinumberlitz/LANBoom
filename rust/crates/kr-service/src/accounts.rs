@@ -50,12 +50,9 @@ const MIGRATION_DEEP_F4_PROFILE_EXT: &str =
     include_str!("../migrations/0012_deep_f4_profile_ext.sql");
 const MIGRATION_ADMIN_CASH_VOUCHERS_UNLOCK: &str =
     include_str!("../migrations/0013_admin_cash_vouchers_unlock.sql");
-const MIGRATION_F6_DAILY_MISSIONS: &str =
-    include_str!("../migrations/0014_f6_daily_missions.sql");
-const MIGRATION_F6_DROPTHE_TEM: &str =
-    include_str!("../migrations/0015_f6_dropthetem.sql");
-const MIGRATION_F6_CAPASS: &str =
-    include_str!("../migrations/0016_f6_capass.sql");
+const MIGRATION_F6_DAILY_MISSIONS: &str = include_str!("../migrations/0014_f6_daily_missions.sql");
+const MIGRATION_F6_DROPTHE_TEM: &str = include_str!("../migrations/0015_f6_dropthetem.sql");
+const MIGRATION_F6_CAPASS: &str = include_str!("../migrations/0016_f6_capass.sql");
 const MIGRATION_F6_EXCHANGE_MAGICBOOK: &str =
     include_str!("../migrations/0017_f6_exchange_magicbook.sql");
 const MIGRATION_F6_MINIGAMES: &str = include_str!("../migrations/0018_f6_minigames.sql");

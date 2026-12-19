@@ -194,7 +194,14 @@ impl Templates {
                 LOBBY_TYPE_WITH_SQUARE_UI, encode_channel_list14,
             };
             let (free_lbl, pond_lbl, hc_lbl, rank_lbl, noitem_lbl, exchange_lbl) = if vi_channels {
-                ("Tự do 1", "Hồ cá", "Soi 1", "Siêu cấp", "Không đồ", "Giao dịch")
+                (
+                    "Tự do 1",
+                    "Hồ cá",
+                    "Soi 1",
+                    "Siêu cấp",
+                    "Không đồ",
+                    "Giao dịch",
+                )
             } else {
                 ("Free 1", "Pond 1", "HC 1", "Ranked", "No-Item", "Exchange")
             };
@@ -958,10 +965,10 @@ impl Driver {
                     let dyn_names = f6_flags.dynamic_names_719();
                     if let Ok(btn719) =
                         kr_wire::kr00967::f6_events::encode_global_ui_buttons_719_with_names(
-                            &btn_list,
-                            &dyn_names,
+                            &btn_list, &dyn_names,
                         )
-                        && let Ok(frame719) = kr_wire::kr00967::encode(719, &btn719, lane.send_sequence)
+                        && let Ok(frame719) =
+                            kr_wire::kr00967::encode(719, &btn719, lane.send_sequence)
                     {
                         tokio::time::timeout(Duration::from_secs(2), writer.write_all(&frame719))
                             .await

@@ -109,17 +109,16 @@ impl F6ExchangeEngine {
     ) -> io::Result<Vec<C4Delivery>> {
         let room = self.rooms.entry(room_id).or_default();
         if room.seat_of(player_id).is_none() {
-            let target_idx = if (preferred_slot as usize) < 2
-                && room.seats[preferred_slot as usize].is_none()
-            {
-                preferred_slot as usize
-            } else if room.seats[0].is_none() {
-                0
-            } else if room.seats[1].is_none() {
-                1
-            } else {
-                return Ok(Vec::new());
-            };
+            let target_idx =
+                if (preferred_slot as usize) < 2 && room.seats[preferred_slot as usize].is_none() {
+                    preferred_slot as usize
+                } else if room.seats[0].is_none() {
+                    0
+                } else if room.seats[1].is_none() {
+                    1
+                } else {
+                    return Ok(Vec::new());
+                };
             room.seats[target_idx] = Some(ExchangeSeat {
                 player_id,
                 display_name,
@@ -446,9 +445,13 @@ mod tests {
         let b_start_lucci = store.get_profile(bob.player_id).unwrap().lucci;
 
         let mut engine = F6ExchangeEngine::new();
-        let d0 = engine.enter_room(1, alice.player_id, "Alice".into(), 0).unwrap();
+        let d0 = engine
+            .enter_room(1, alice.player_id, "Alice".into(), 0)
+            .unwrap();
         assert!(d0.iter().any(|d| d.opcode == 143));
-        let d1 = engine.enter_room(1, bob.player_id, "Bob".into(), 1).unwrap();
+        let d1 = engine
+            .enter_room(1, bob.player_id, "Bob".into(), 1)
+            .unwrap();
         assert!(d1.iter().filter(|d| d.opcode == 143).count() == 2);
 
         // Alice offers 10_000 Lucci + 2x Egg Hammer (150443)
@@ -465,7 +468,10 @@ mod tests {
             .handle_111(&mut store, 1, alice.player_id, &lock_a, now + 6)
             .unwrap();
         assert!(traded_a.is_empty());
-        assert!(da.iter().any(|d| d.recipient == bob.player_id && d.opcode == 145));
+        assert!(
+            da.iter()
+                .any(|d| d.recipient == bob.player_id && d.opcode == 145)
+        );
 
         // Bob offers 5_000 Lucci + 4x Needle (50001)
         let offer_b = ExchangeOfferWire {
@@ -480,7 +486,11 @@ mod tests {
         let (db_pkts, _) = engine
             .handle_111(&mut store, 1, bob.player_id, &lock_b, now + 7)
             .unwrap();
-        assert!(db_pkts.iter().any(|d| d.recipient == alice.player_id && d.opcode == 145));
+        assert!(
+            db_pkts
+                .iter()
+                .any(|d| d.recipient == alice.player_id && d.opcode == 145)
+        );
 
         // Both press Final Execute (action = 5)
         let exec_body = ExchangeAction111::Execute.encode().unwrap();
@@ -488,7 +498,10 @@ mod tests {
             .handle_111(&mut store, 1, alice.player_id, &exec_body, now + 8)
             .unwrap();
         assert!(traded1.is_empty());
-        assert!(de1.iter().any(|d| d.recipient == bob.player_id && d.opcode == 144));
+        assert!(
+            de1.iter()
+                .any(|d| d.recipient == bob.player_id && d.opcode == 144)
+        );
 
         let (de2, traded2) = engine
             .handle_111(&mut store, 1, bob.player_id, &exec_body, now + 9)

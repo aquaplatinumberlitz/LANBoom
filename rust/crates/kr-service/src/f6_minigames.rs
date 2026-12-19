@@ -238,7 +238,9 @@ impl F6MinigamesEngine {
                     None => {
                         let cur = store
                             .f6_camarble_load_or_init(player_id, board_id, now_utc)
-                            .map_err(|e| io::Error::other(format!("camarble load failed: {e:?}")))?;
+                            .map_err(|e| {
+                                io::Error::other(format!("camarble load failed: {e:?}"))
+                            })?;
                         let entry = Self::camarble_quest_entry(&cur);
                         out.push(C4Delivery::packet(
                             player_id,
@@ -281,7 +283,8 @@ impl F6MinigamesEngine {
                 period_or_extra: 0,
             },
         ];
-        let stored: Vec<StoredLuckyCard> = cards.iter().copied().map(StoredLuckyCard::from).collect();
+        let stored: Vec<StoredLuckyCard> =
+            cards.iter().copied().map(StoredLuckyCard::from).collect();
         let cards_json = serde_json::to_string(&stored)
             .map_err(|e| io::Error::other(format!("luckycard json: {e}")))?;
         let _offer_id = store
@@ -506,7 +509,9 @@ mod tests {
         let mut engine = F6MinigamesEngine::with_english(false);
 
         // 1. CAMarble: init (5 dice) -> roll -> milestone 0 -> double-claim rejected
-        let sync = engine.camarble_lobby_sync_273(&mut store, pid, NOW).expect("sync");
+        let sync = engine
+            .camarble_lobby_sync_273(&mut store, pid, NOW)
+            .expect("sync");
         assert_eq!(sync.opcode, 273);
 
         let roll_req = CaMarbleRequest733 {
@@ -519,7 +524,10 @@ mod tests {
         let rolled = engine
             .handle_camarble_733(&mut store, pid, &roll_req, NOW + 1)
             .expect("roll");
-        assert_eq!(rolled.iter().map(|d| d.opcode).collect::<Vec<_>>(), vec![274, 135]);
+        assert_eq!(
+            rolled.iter().map(|d| d.opcode).collect::<Vec<_>>(),
+            vec![274, 135]
+        );
         let st_after_roll = store.f6_camarble_load_or_init(pid, 0, NOW + 2).unwrap();
         assert_eq!(st_after_roll.dice_left, 4);
         assert!(st_after_roll.tile_pos > 1);
@@ -534,7 +542,10 @@ mod tests {
         let c1 = engine
             .handle_camarble_733(&mut store, pid, &claim0, NOW + 3)
             .expect("claim0");
-        assert_eq!(c1.iter().map(|d| d.opcode).collect::<Vec<_>>(), vec![274, 135]);
+        assert_eq!(
+            c1.iter().map(|d| d.opcode).collect::<Vec<_>>(),
+            vec![274, 135]
+        );
         // Duplicate claim does NOT grant Lucci again
         let c2 = engine
             .handle_camarble_733(&mut store, pid, &claim0, NOW + 4)
@@ -542,8 +553,13 @@ mod tests {
         assert_eq!(c2.iter().map(|d| d.opcode).collect::<Vec<_>>(), vec![274]);
 
         // 2. Bingo: draw 1 -> S->C 32 + 135 -> draws_left 5 -> 4
-        let b1 = engine.handle_bingo_draw(&mut store, pid, NOW + 5).expect("bingo");
-        assert_eq!(b1.iter().map(|d| d.opcode).collect::<Vec<_>>(), vec![32, 135]);
+        let b1 = engine
+            .handle_bingo_draw(&mut store, pid, NOW + 5)
+            .expect("bingo");
+        assert_eq!(
+            b1.iter().map(|d| d.opcode).collect::<Vec<_>>(),
+            vec![32, 135]
+        );
         let b_state = store.f6_bingo_load_or_init(pid, NOW + 6).unwrap();
         assert_eq!(b_state.draws_left, 4);
         assert_ne!(b_state.drawn_mask, 0);
@@ -562,7 +578,10 @@ mod tests {
         let picked = engine
             .handle_lucky_card_216(&mut store, pid, &pick0, NOW + 8)
             .expect("pick0");
-        assert_eq!(picked.iter().map(|d| d.opcode).collect::<Vec<_>>(), vec![135]);
+        assert_eq!(
+            picked.iter().map(|d| d.opcode).collect::<Vec<_>>(),
+            vec![135]
+        );
         let dup_pick = engine
             .handle_lucky_card_216(&mut store, pid, &pick0, NOW + 9)
             .expect("dup pick");
@@ -572,7 +591,10 @@ mod tests {
         let match_done = engine
             .on_match_completed(&mut store, pid, NOW + 10)
             .expect("match done");
-        assert_eq!(match_done.iter().map(|d| d.opcode).collect::<Vec<_>>(), vec![274]);
+        assert_eq!(
+            match_done.iter().map(|d| d.opcode).collect::<Vec<_>>(),
+            vec![274]
+        );
 
         // 5. Reopen SQLite (simulating relogin/server restart) & verify all 3 persisted
         drop(store);
