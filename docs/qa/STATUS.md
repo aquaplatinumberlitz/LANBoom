@@ -16,6 +16,19 @@ UI/action window/DB khớp. Evidence và report ở
 Các lượt r1/r4 giữ raw FAIL do fixture thiếu Xu; r2/r3/r5 giữ raw harness FAIL
 S1 trước Ready. Chúng không được dùng để hạ verdict hiện tại hay xóa lịch sử.
 
+### GE-BUG-010 Shop sprite regression · candidate VI · 19/12/2026
+
+Đã nối recipe `shop-visual-extended` vào runner dùng chung thay vì giữ ca này ở
+manual. Lượt `qa1219-gebug010-current-r1` chạy trên cùng server/client candidate
+và fixture Shop VI package-matched. Trong một phiên, runner mở tab Nón và Áo,
+đối chiếu bảy sprite mỗi tab với golden KR đã ghim, đồng thời kiểm tooltip Pet,
+hai sprite Boom và invariant tài khoản không đổi. Tất cả 17 kiểm ảnh đều PASS;
+`GE-BUG-010` **PASS**. Evidence ở
+`local/runs/qa1219-gebug010-current-r1/GE-BUG-010/1/`, report SHA-256
+`ef28e1cc42b5a4fdcf0b4c7889cb586a4480e8df39c30a15838f5c6f444f522a`.
+Đây là kiểm đại diện cho tab Áo/Nón VI, chưa ngoại suy toàn bộ 8.165 stock,
+EN/KO hoặc nhóm category khác.
+
 ### Bổ sung runtime mode ưu tiên · 19/12/2026
 
 Lô Shop `qa1219-shop-current-r4` trên cùng server/client đạt `CATALOG`,
@@ -687,9 +700,9 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 Tổng hợp tự động từ các `qa1218-*/qa_report.json`, `qa1219-*/qa_report.json`
 mới nhất theo từng ID và các follow-up runtime cùng candidate (93 ca, không cộng
 trùng giữa các lượt):
-**90 PASS, 0 FAIL, 4 BLOCKED, 0 NOT TESTED,
+**91 PASS, 0 FAIL, 3 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **62/62 PASS, 0 FAIL, 0 BLOCKED**;
-P1 **26/29 PASS, 3 BLOCKED**;
+P1 **27/29 PASS, 2 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
 Blocker đồng bộ
