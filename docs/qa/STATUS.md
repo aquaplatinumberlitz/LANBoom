@@ -23,6 +23,14 @@ Lượt `qa1219-pve-mobs-after-chardeco` đạt `CATALOG PASS`, `PVE-MOBS PASS` 
 Evidence/report nằm tại `local/runs/qa1219-pve-mobs-after-chardeco/`. Đây là
 ca Monster P0 cụ thể; các roster Snow/Pen/Seal/Turtle và timeout/quit vẫn mở.
 
+Ca `qa1219-pve-boss-after-chardeco` lần đầu bị BLOCKED vì fixture cũ thiếu
+`preview_MonWarsBBR`; lượt raw đó được giữ nguyên. Sau khi gắn bộ refs
+`monster456` package-matched, `qa1219-pve-boss-after-chardeco-r2` đạt
+`CATALOG PASS`, `PVE-BOSS PASS`: mười hit Boss, HP/result packets và chuyển
+Golem khớp trên hai client. Evidence/report nằm tại
+`local/runs/qa1219-pve-boss-after-chardeco-r2/`. Các nhánh Boss defeat/quit/drop
+và map Boss khác chưa được đóng.
+
 ### GE-BUG-013 CharDeco native-slot persistence · 19/12/2026
 
 Đã sửa lỗi server trong `persist_f4_changes`: gói đóng MyPage của CharDeco dùng
