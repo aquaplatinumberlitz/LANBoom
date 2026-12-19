@@ -88,6 +88,12 @@ hai client tự loại, HELP marker/bảng thua/settlement khớp, không hòa v
 ghi thưởng kép. Evidence giữ theo từng ca dưới
 `local/runs/qa1222-monster-defeat-runtime-r1/`.
 
+Lượt Shop visual `qa1222-shop-visual-runtime-r1` đạt `CATALOG` PASS và
+`RC3-16-17` **PASS** trên package hiện hành: tooltip Pet không còn literal định
+dạng, vùng icon Boom và bảy mẫu Nón khớp refs VI `icons76-rc4`, tài khoản và DB
+không đổi. Đây là bằng chứng ảnh cho nhóm đại diện, không suy rộng toàn bộ
+8.165 stock hoặc đóng các category chưa có golden.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
