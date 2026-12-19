@@ -167,6 +167,11 @@ class Batch:
         self.stage = self.tmp(stage_parent)
         self.state = self.tmp("/tmp")
         self.db = self.state / "accounts.sqlite"
+        helper = local / "runs/w7-f4a-wine/native-input.exe"
+        if not helper.exists():
+            raise FileNotFoundError(f"missing native input helper: {helper}")
+        self.native_input = self.stage / "native-input.exe"
+        shutil.copy2(helper, self.native_input)
         with (
             closing(sqlite3.connect(Path(self.cfg["db"]).as_uri() + "?mode=ro", uri=True)) as source,
             closing(sqlite3.connect(self.db)) as target,
@@ -192,6 +197,7 @@ class Batch:
         release_bundle.extract_archive(server, self.stage / "s1", windows=False)
         release_bundle.extract_archive(Path(self.cfg["player"]), self.stage / "player", windows=False)
         self.data = self.stage / "player/data"
+        self.wine = self.data / "wine/bin/wine"
 
     def start(self, local, server):
         self.prepare(local, server)
@@ -396,6 +402,9 @@ class Batch:
             raise
         who.trace = folder / "prelogin.log"
         who.companion = companion
+        who.native_input = self.native_input
+        who.wine = wine / "wine"
+        who.wine_env = env
         self.clients[key] = who
         start = self.mark(key, "boot")
         if guest:
@@ -446,6 +455,158 @@ class Batch:
 
     def close(self):
         self.stack.close()
+
+    def plaza_fishing(self, who, before):
+        """Run one bounded Pond1 cast and verify the reward survives relogin."""
+        def count(name, **filters):
+            return sum(
+                all(event.get(key) == value for key, value in filters.items())
+                for event in self.events()
+                if event.get("event") == name
+            )
+
+        def fishing_count(**filters):
+            return count("native_tls_plaza_fishing_664", **filters) + count(
+                "native_tls_c4_square_fishing_664", **filters
+            )
+
+        who.screen("lobby")
+        pond_start = self.mark(who.name, "pond1")
+        # The historical full-desktop probe used absolute coordinates with a
+        # (112,97) window offset. Client actions are already relative to the
+        # 800x600 game surface, so translate those selector points here.
+        for row in (55, 51, 59, 47):
+            who.click(128, 17)
+            who.click(128, row)
+            if count("native_tls_lobby_square_495_sent"):
+                break
+        self.event(pond_start, "native_tls_lobby_square_495_sent", seconds=20)
+        self.event(pond_start, "native_tls_lobby_square_actors_496_sent", seconds=20)
+        # 495/496 arrive before the client has painted the Square. Give the
+        # stage one bounded render window before sending movement or fishing
+        # input; otherwise CA.exe consumes the keys in the lobby overlay.
+        wait(
+            lambda: ImageStat.Stat(who.frame()).mean[0] > 5,
+            who.until(10),
+            "Pond render",
+        )
+        time.sleep(1.3)
+        who.snap("pond")
+
+        # Dismiss the first-use tutorial and collapse the room-list overlay if
+        # it covers the pond. Both are harmless no-ops when already absent.
+        for point in ((765, 550), (763, 548), (767, 552)):
+            frame = who.frame()
+            r, g, b = frame.getpixel(point)
+            if r > 200 and g > 130 and b < 65:
+                who.click(*point)
+                time.sleep(0.25)
+        # The room-list panel is open on first Square entry in the VI client;
+        # collapse it so the pond tiles receive the fishing input.
+        who.click(563, 31)
+        time.sleep(0.35)
+
+        before_lucci = self.sql(
+            "SELECT lucci FROM player_profiles WHERE player_id=?", self.cfg["players"][0]
+        )[0][0]
+        cast_before = fishing_count()
+        bite_before = count("native_tls_plaza_fishing_bite_651") + count(
+            "native_tls_c4_square_fishing_bite_651"
+        )
+
+        # The controlled fixture spawns at the west bank. A short rightward
+        # walk makes the cast target deterministic across the VI package.
+        who.native_key(39, 1500)
+        for attempt in range(5):
+            if attempt == 2:
+                who.native_key(38, 280)
+            elif attempt == 3:
+                who.native_key(40, 350)
+            who.native_key(39, 900)
+            who.snap(f"fishing-position-{attempt + 1}")
+            who.native_key(32, 850)
+            who.snap(f"fishing-box-{attempt + 1}")
+            who.native_key(13, 150)
+            time.sleep(0.45)
+            if fishing_count() > cast_before:
+                break
+            for x, y in ((379, 434), (300, 434), (379, 447), (300, 447), (343, 428)):
+                who.click(x, y)
+                if fishing_count() > cast_before:
+                    break
+            if fishing_count() > cast_before:
+                break
+        def cast_event():
+            return next(
+                (
+                    event
+                    for event in self.events()[pond_start:]
+                    if event.get("event")
+                    in {"native_tls_c4_square_fishing_664", "native_tls_plaza_fishing_664"}
+                ),
+                None,
+            )
+
+        wait(cast_event, min(self.deadline, time.monotonic() + 15), "Pond cast 664")
+        if fishing_count() <= cast_before:
+            raise AssertionError("Pond cast did not emit C->S 664")
+        who.snap("cast")
+
+        wait(
+            lambda: count("native_tls_plaza_fishing_bite_651")
+            + count("native_tls_c4_square_fishing_bite_651")
+            > bite_before,
+            who.until(8),
+            "Pond bite 651",
+        )
+        for _ in range(4):
+            who.native_key(32, 180)
+            time.sleep(0.45)
+            if fishing_count(fish_caught=True) > 0:
+                break
+        wait(lambda: fishing_count(fish_caught=True) > 0, who.until(12), "Pond catch")
+        who.snap("caught")
+        after_catch = self.sql(
+            "SELECT lucci FROM player_profiles WHERE player_id=?", self.cfg["players"][0]
+        )[0][0]
+        if after_catch != before_lucci + 500:
+            raise AssertionError(f"fishing Lucci delta: {before_lucci} -> {after_catch}")
+
+        # A second pull without a new cast must not create another reward.
+        caught_before = fishing_count(fish_caught=True)
+        who.native_key(32, 180)
+        time.sleep(0.7)
+        if fishing_count(fish_caught=True) != caught_before:
+            raise AssertionError("duplicate fishing catch event")
+        if self.sql(
+            "SELECT lucci FROM player_profiles WHERE player_id=?", self.cfg["players"][0]
+        )[0][0] != after_catch:
+            raise AssertionError("duplicate fishing Lucci reward")
+
+        # Return through the channel selector, then close and relaunch the same
+        # client while preserving the database and network namespace.
+        who.native_key(13, 150)
+        who.native_key(27, 150)
+        lobby_before = count("native_local_lobby_ready")
+        for row in (38, 35, 41):
+            who.click(128, 17)
+            who.click(128, row)
+            if count("native_local_lobby_ready") > lobby_before:
+                break
+        self.event(pond_start, "native_local_lobby_ready", seconds=20)
+        who.screen("lobby")
+        save(self.dest / "after_fishing_before_relogin.json", self.snapshot())
+        who.logout()
+        del self.clients[who.name]
+        reopened = self.client(who.name, reopen=True)
+        reopened.screen("lobby")
+        after_relogin = self.sql(
+            "SELECT lucci FROM player_profiles WHERE player_id=?", self.cfg["players"][0]
+        )[0][0]
+        if after_relogin != after_catch:
+            raise AssertionError(f"fishing reward lost after relogin: {after_catch} -> {after_relogin}")
+        save(self.dest / "after_fishing_relogin.json", self.snapshot())
+        return "PASS", "cast, bite, catch, no duplicate reward, and Lucci persisted after relogin"
 
     def ai_opening(self, host, name):
         created = host.create(coop=True)
@@ -3261,15 +3422,7 @@ class Batch:
 
                 verdict = play(self, a, b)
             elif case.recipe == "plaza-fishing":
-                # Fishing needs a real Pond interaction sequence (664 start ->
-                # 651 bite -> 664 pull), followed by leaving the Square and a
-                # fresh login against the same DB.  Do not let this case fall
-                # through to the generic lobby walk: that would produce a
-                # misleading PASS without observing a cast, catch, or relogin.
-                raise FileNotFoundError(
-                    "dedicated Plaza Fishing runtime recipe is not available; "
-                    "preserve PASS_CORE and persistence blocker"
-                )
+                verdict = self.plaza_fishing(a, before)
             else:
                 paths = (
                     list(browse_pairs())
@@ -3307,16 +3460,17 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe == "pve-mobs":
+            if case.recipe in {"pve-mobs", "plaza-fishing"}:
                 # PVE deliberately restarts both Wine clients between
-                # objectives. Their companion EOFs are expected teardown
-                # events; each objective already audited its own live slice.
+                # objectives. Fishing deliberately logs out and relaunches its
+                # only client, so that EOF is also expected teardown. Each
+                # objective already audited its own live slice.
                 events = [event for event in events if event.get("guard") != "native_stream_eof"]
             if case.recipe in {"host-drop", *BATTLE_DROPS} or (four and case.recipe.endswith("-four-drop")):
                 cut, end, host = drop_window

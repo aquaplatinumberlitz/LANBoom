@@ -1,6 +1,7 @@
 """UI actions for the 800x600 KR canvas. Every transition waits for a visible target."""
 
 import os
+import re
 import select
 import subprocess
 import time
@@ -146,6 +147,41 @@ class Client:
             raise RuntimeError(f"xdotool {args[0]} failed")
         return result.stdout
 
+    def native_key(self, vk, hold_ms=180, *, wait_s=0.35):
+        """Send a Win32 virtual key through the bundled native-input helper."""
+        if not getattr(self, "native_input", None) or not getattr(self, "wine", None):
+            raise FileNotFoundError("native-input helper is not staged")
+        self.check_running(f"native key {vk}")
+        self.xdo("windowfocus", self.window)
+        result = subprocess.run(
+            [self.wine, self.native_input, "windows"],
+            env=self.wine_env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=20,
+        )
+        if result.returncode:
+            raise RuntimeError("native-input window discovery failed")
+        pids = []
+        for line in result.stdout.splitlines():
+            match = re.match(r"\s*(\d+)\s+.*Crazy Arcade\s*$", line)
+            if match:
+                pids.append(match.group(1))
+        if not pids:
+            raise RuntimeError("native-input could not find Crazy Arcade window")
+        result = subprocess.run(
+            [self.wine, self.native_input, pids[0], "key", str(vk), str(hold_ms)],
+            env=self.wine_env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=20,
+        )
+        if result.returncode:
+            raise RuntimeError(f"native-input VK {vk} failed")
+        time.sleep(wait_s)
+
     def box(self):
         self.check_running(self.state)
         geom = dict(
@@ -277,8 +313,21 @@ class Client:
         self.screen("lobby")
         action = "relogin" if relogin else "logout"
         self.batch.mark(self.name, "back" if back else action)
+        before = self.frame()
         self.click(116 if back else 764, 582)
-        self.screen("back_prompt" if back else "exit")
+        prompt = "back_prompt" if back else "exit"
+        if prompt in self.batch.refs:
+            self.screen(prompt)
+        else:
+            # Some private fixtures intentionally omit the launcher/exit
+            # golden. Still gate the action on a changed render and preserve a
+            # screenshot; this proves interaction timing, not visual parity.
+            wait(
+                lambda: ImageStat.Stat(ImageChops.difference(before, self.frame())).mean[0] > 2,
+                self.until(5),
+                f"{self.name}: unreferenced {prompt} dialog",
+            )
+            self.snap(prompt + "-unreferenced")
         self.click(343 if relogin or back else 445, 395)
 
     def logout(self):

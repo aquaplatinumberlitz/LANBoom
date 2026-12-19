@@ -1,5 +1,25 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### PLAZA-FISHING runtime hoàn tất · 19/12/2026
+
+Lượt `qa1220-plaza-fishing-runtime-r11` đạt **PASS** trên server archive
+`qa1219-chardeco-server-patched.tar.gz` (SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`), client
+VI SHA-256 `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`.
+Wine đã vào Pond1, cast 664, nhận bite 651, bắt cá và cộng đúng `+500 Lucci`;
+pull lặp không tạo reward thứ hai. Sau đó client quay sảnh, logout, relaunch
+và login lại cùng DB; Lucci vẫn `1840700`. Event dùng trong archive là
+`native_tls_plaza_fishing_*` (legacy telemetry); telemetry C4 mới trong source
+đã có unit check nhưng chưa được đóng gói vào archive này, nên không suy ra
+đây là bằng chứng C4 telemetry mới. Ảnh, log, DB snapshot và report giữ tại
+`local/runs/qa1220-plaza-fishing-runtime-r11/`.
+
+Các lượt r1–r10 vẫn giữ nguyên provenance (harness/config FAIL, BLOCKED hoặc
+relogin flaky), không cộng trùng và không xóa khỏi lịch sử. `PLAZA-FISHING`
+được nâng từ `PASS_CORE / PERSISTENCE_BLOCKED` lên PASS chỉ trên build/archive
+nêu trên. Nhóm ưu tiên kế tiếp: multiplayer PvP, Monster, Boss, Rank/Super,
+Tournament, Plaza/Creative Map; Shop/item chỉ mở sau khi lô gameplay này ổn.
+
 ### Priority-mode focused regression · 19/12/2026
 
 Trên HEAD `82ba4f62`, bộ hồi quy state/packet đạt `RANKED-SUPER` và

@@ -1860,9 +1860,20 @@ impl ConnectionLive {
                                     &owner,
                                     send,
                                     &mut outgoing,
-                                    &C4Delivery::square(player_id, op, body),
+                                    &C4Delivery::square(player_id, op, body.clone()),
                                 )
                                 .await?;
+                                if op == kr_wire::kr00967::f2_special::FISHING_EVT_OPCODE
+                                    && body.len() == 5
+                                    && kr_wire::read_uint(&body[..4], kr_wire::Width::U32)
+                                        .ok()
+                                        == Some(7)
+                                {
+                                    let _ = resources.events.try_send(serde_json::json!({
+                                        "event": "native_tls_c4_square_fishing_bite_651",
+                                        "stream_id": id,
+                                    }));
+                                }
                             }
                         }
                     }
