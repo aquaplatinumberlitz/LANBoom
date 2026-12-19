@@ -2310,7 +2310,7 @@ class Batch:
 
         Dragoni is stored in the KR stock table under category ``[0, 7]``
         while ordinary Pet rows use ``[1, 7]``.  The probe therefore scans
-        the rendered Pet cards instead of assuming a tab/row coordinate. A
+        the rendered Shop cards instead of assuming a tab/row coordinate. A
         card is opened only when its title OCR contains Dragoni; the native
         506 receipt and the database projection remain the oracle.
         """
@@ -3042,6 +3042,18 @@ class Batch:
                 a.map("MonPen01", early_from=start, preview=True, require_early=False, first_list="monster_list")
                 a.map("MonSeal01", preview=True)
                 a.leave()
+            elif case.recipe == "map-locale":
+                # Locale validation needs only the host's Monster picker. Do
+                # not couple it to GOLEM-SYNC: motion divergence, relay loss,
+                # or a second-client startup failure would otherwise hide a
+                # valid picker capture. The picker helper writes its own
+                # evidence and remains independent of gameplay verdicts.
+                a.create(monster=True)
+                a.map("MonGolem01")
+                a.leave()
+                from .golem import picker_language
+
+                verdict = picker_language(self.dest, self.dest)
             elif case.recipe in {"map-early", "map-first"}:
                 start = a.create(early=True, coop=True)
                 a.map("Fm_AIBtlDesert05", early_from=start, require_early=case.recipe == "map-early")

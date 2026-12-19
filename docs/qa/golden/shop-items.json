@@ -63,12 +63,12 @@
       "item_type": 59,
       "name": "Thú cưng (Pet, PetTable 1..94)",
       "visible_rows": 10,
-      "kr_rule": "fx:Pet/PetTable có 94 loài (1..94). `드라고니` (Dragoni, item_id=150151, key=4100192, giá 5000 Xu) là `PetType = 4` (`GreenDragon`, `Pet/Pet_004`).",
-      "lanboom_divergence": "f4_shop_mypage.rs:2105-2119 chỉ đọc `Item/PetNN` hoặc `600001..=600094`, còn `150151` ghi `icon = Item/AvatarDeco` -> trả `pet_type = 0` (Pet lỗi không tồn tại khi mua!).",
-      "status": "CONFIRMED",
-      "confidence": "A",
-      "codex_test": "Mua `key=4100192` (`item_id=150151`, Dragoni) trên Shop S1, mở Trang cá nhân -> Pet xác nhận xuất hiện Pet 4 (GreenDragon) không crash.",
-      "pass_fail": "FAIL nếu `field_56 == 0` hoặc mua xong không hiện Pet trong danh sách Pet."
+      "kr_rule": "fx:Pet/PetTable có 94 loài (1..94). `드라고니` (Dragoni, item_id=150151) ánh xạ `PetType = 4` (`GreenDragon`, `Pet/Pet_004`). Bốn fxstock row cùng item có key 4100192/[0,7]/5000 Xu, nhưng `[0,7]` là Featured/Draw và runtime KR 00967 hiện card không có giá, nút mua bị khóa.",
+      "lanboom_divergence": "Đã sửa f4_shop_mypage để `150151` với icon `Item/AvatarDeco` trả `pet_type = 4`; mapping static và Pet đã sở hữu đạt PASS. Chưa có bằng chứng client cho phép mua trực tiếp key 4100192.",
+      "status": "CANDIDATE",
+      "confidence": "B",
+      "codex_test": "Runtime `qa1219-gebug011-pet-purchase-r5` phải ghi BLOCKED nếu card Dragoni chỉ xuất hiện trong Đề xuất/Quay mà không mở dialog và không phát C→S 506. Chỉ kiểm giao dịch khi có golden chứng minh đây là món bán trực tiếp.",
+      "pass_fail": "FAIL mapping nếu `field_56 == 0`; BLOCKED purchase nếu client không cung cấp đường mua trực tiếp, không tự đổi category hoặc ép server mua."
     },
     {
       "id": "GE-SHOP-CAT10-SLOTDECO",
