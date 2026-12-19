@@ -1,5 +1,21 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### BAG-EXPAND candidate hiện tại · 19/12/2026
+
+Lượt `qa1219-bag-expand-current-r6` chạy trên đúng candidate đang dùng:
+server SHA-256 `6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`,
+client 100 ms SHA-256 `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`.
+Recipe Wine dùng fixture chuẩn 20 trang và số dư đủ cho chuỗi giao dịch. Ba
+giao dịch native `1600017` (+1), `1601690` (+5), `1601684` (+10) xác nhận
+20 → 21 → 26 → 36 trang, trừ Xu/grant đúng một lần; lần thử vượt trần bị client
+chặn trước `C→S 506`, ví và inventory không đổi. `BAG-EXPAND` **PASS** với
+UI/action window/DB khớp. Evidence và report ở
+`local/runs/qa1219-bag-expand-current-r6/BAG-EXPAND/1/` (report SHA-256
+`5927d633ab17720483e6b2350d8b44a72f12d3543a2bf67e86476d8cd1d88de2`).
+
+Các lượt r1/r4 giữ raw FAIL do fixture thiếu Xu; r2/r3/r5 giữ raw harness FAIL
+S1 trước Ready. Chúng không được dùng để hạ verdict hiện tại hay xóa lịch sử.
+
 ### Bổ sung runtime mode ưu tiên · 19/12/2026
 
 Lô Shop `qa1219-shop-current-r4` trên cùng server/client đạt `CATALOG`,
@@ -670,19 +686,20 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 
 Tổng hợp tự động từ các `qa1218-*/qa_report.json` mới nhất theo từng ID và các
 follow-up runtime cùng candidate (93 ca, không cộng trùng giữa các lượt):
-**89 PASS, 0 FAIL, 5 BLOCKED, 0 NOT TESTED,
+**90 PASS, 0 FAIL, 4 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **62/62 PASS, 0 FAIL, 0 BLOCKED**;
-P1 **25/29 PASS, 4 BLOCKED**;
+P1 **26/29 PASS, 3 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
 Blocker đồng bộ
 `GOLEM-SYNC` của client nguồn 200 ms vẫn được giữ riêng trong lịch sử, còn candidate
 100 ms đã PASS.
-BLOCKED hiện tại còn gồm
-`READY-EARLY`, và semantic AI đầy đủ của `PVE-BOSS`,
-`MAP-LOCALE`, `GEAR-CYCLE` và các ca Shop/gear
-`GE-BUG-010/013/014`; các fixture/ảnh còn thiếu được giữ riêng theo từng run.
-`BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
+Sau khi đóng `BAG-EXPAND`, bốn BLOCKED ID trong aggregate vẫn được giữ nguyên
+theo registry và bằng chứng từng ca; các nhóm Shop/gear còn các nhánh manual
+`GE-BUG-010/013/014` và fixture/oracle lịch sử riêng, không được suy PASS từ
+catalog hoặc từ ca đã sở hữu. `PVE-BOSS`, `BOSS-GOLEM` và `MAP-LOCALE` đã có
+bằng chứng candidate hiện tại ở các mục trên; FAIL/BLOCKED cũ của client hoặc
+harness khác hash vẫn giữ nguyên. `BOSS-GOLEM` đã PASS trên candidate 100 ms hiện tại, còn FAIL lịch sử của client
 nguồn 200 ms vẫn được giữ như blocker riêng. Các số này chỉ áp dụng cho
 đúng candidate VI đã ghim trong các run; không thay thế baseline RC2/RC3/RC4
 hay kế thừa PASS lịch sử khi đổi hash.
