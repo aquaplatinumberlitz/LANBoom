@@ -100,6 +100,12 @@ Lượt multiplayer `qa1222-pvp-six-runtime-r1` đạt `CATALOG` PASS và `PVP-S
  `local/runs/qa1222-pvp-six-runtime-r1/`; đây là regression candidate hiện hành,
 không thay thế các FAIL/BLOCKED lịch sử của Captain/drop/quit.
 
+Lượt `qa1222-captain-six-runtime-r1` đạt `CATALOG` PASS và `CAPTAIN-SIX`
+**PASS**: hai captain bị loại theo đúng thứ tự, sáu client cùng hiển thị kết quả,
+nhãn và thanh toán một lần. Evidence ở
+`local/runs/qa1222-captain-six-runtime-r1/`; các biến thể idle/contact/drop/quit
+vẫn là ca riêng và không được suy PASS từ lượt này.
+
 ### BAG-EXPAND runtime automation · candidate VI · 19/12/2026
 
 `qa1221-bag-expand-runtime-r7` đã tự động hóa ca BAG-EXPAND trong một phiên
