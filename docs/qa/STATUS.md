@@ -20,6 +20,16 @@ trên candidate 100 ms. Chưa suy rộng sang promotion/champion/mùa, ghép nhi
 người thật, EN/KO hoặc Windows. Lượt thử trước dùng tọa độ mở Rank sai nên
 timeout ở danh sách phòng; raw run được giữ riêng và không tính vào verdict.
 
+### Shop/item static regression trên HEAD · 19/12/2026
+
+Đã chạy lại `kr-service::loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs`
+**1/1 PASS** và nhóm `kr-wire::f4_shop_mypage` **21/21 PASS**. Bằng chứng xác
+nhận selector Nền/Cờ/Sàn `[1,4,6,7]`, mapping Dragoni `150151 → PetType 4`,
+Áo/Nón, CharDeco và ba mã mở rộng túi trên HEAD hiện tại. Đây là kiểm dữ
+liệu/wire và không thay thế kiểm ảnh hoặc mua–trang bị runtime. `GE-BUG-011`
+vẫn BLOCKED đúng theo hành vi KR: card Dragoni ở Featured/Draw không có offer
+hay giá để phát sinh giao dịch.
+
 ### GE-BUG-013 CharDeco golden KR và hồi quy · 19/12/2026
 
 Đã tạo golden độc lập từ asset nguyên bản `CharTE` của client `KR-00967`, không
