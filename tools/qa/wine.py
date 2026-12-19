@@ -3027,7 +3027,18 @@ class Batch:
         # Use the normal close action so the test observes the same commit
         # boundary as a player and the following room capture starts in lobby.
         who.close_bag()
-        equipped = set(self.snapshot()["equipped"])
+        # The close packet is handled asynchronously by the live-game lane;
+        # allow a short bounded window for the DB snapshot to observe a valid
+        # 512/770 persistence event instead of racing the immediate read.
+        deadline = time.monotonic() + 2.0
+        snapshot = self.snapshot()
+        while time.monotonic() < deadline:
+            equipped = set(snapshot["equipped"])
+            if (expected in equipped) == (not remove):
+                break
+            time.sleep(0.1)
+            snapshot = self.snapshot()
+        equipped = set(snapshot["equipped"])
         if remove:
             if expected in equipped:
                 raise AssertionError(f"{row['layer']} remained equipped after removal")
