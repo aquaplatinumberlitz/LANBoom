@@ -1,5 +1,12 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+
+### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
+
+Runtime r2/r4 trên gói VI `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1` và server r15 đã chứng minh một trận thật: cả host/bot có `121 → 196 → 159 → 175 → 180`, map `CustomMap15x13`, DB 85→100 điểm, +1 vé, relogin giữ dữ liệu. r4 giữ bằng chứng FAIL vì client hiển thị hạng 8→7 nhưng server cũ trả mã 1→2; `qa1220-festa-promotion-r5` đang chạy trên candidate sửa.
+
+IDA KR 00967 SHA `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b` xác nhận mốc điểm bắt đầu `0,2,10,100,250,450,720,1050,1500,2250`, nên 85→100 phải mã 3→4. Bản sửa `06527e3f` sửa bảng mốc, tự hiệu chỉnh grade cũ từ points và thêm unit regression. `F6-12` chưa PASS cho đến khi r5 ảnh hiển thị 8→7 và relogin đạt; bình chọn, thắng, EN/KO và toàn bộ danh mục vẫn chưa kiểm.
+
 ### GE-BUG-012 Bomb295/Bomb310 runtime regression · candidate mới · 20/12/2026
 
 Sau bản sửa `0697645c`, đã build candidate riêng
