@@ -458,11 +458,8 @@ impl F6DropTheTemEngine {
     }
 
     fn default_board(board_kind: u8) -> [u8; 8] {
-        if board_kind == 0 {
-            [0, 1, 2, 3, 4, 5, 6, 7]
-        } else {
-            [0, 1, 2, 3, 4, 5, 6, 7]
-        }
+        let _ = board_kind;
+        [0, 1, 2, 3, 4, 5, 6, 7]
     }
 
     fn roll_board(current: [u8; 8], lock_mask: u8, board_kind: u8, seed: u64) -> [u8; 8] {

@@ -4051,8 +4051,15 @@ mod wave3a_f6_codec_tests {
             next_refresh_ts: ts,
             slots: std::array::from_fn(|_| slot.clone()),
         };
-        let b1 = encode_dropthetem_boards_613(0, 0, 20, [1, 0, 0, 0], &[board.clone()], Some(30))
-            .unwrap();
+        let b1 = encode_dropthetem_boards_613(
+            0,
+            0,
+            20,
+            [1, 0, 0, 0],
+            std::slice::from_ref(&board),
+            Some(30),
+        )
+        .unwrap();
         assert_eq!(TlShopFrame::decode(&b1).unwrap().tag, 1);
         let b2 =
             encode_dropthetem_boards_613(0, 0, 20, [1, 0, 0, 0], &[board.clone(), board], Some(30))
@@ -4378,7 +4385,7 @@ mod wave3a_f6_codec_tests {
             filetime: [0; 8],
         };
         assert!(
-            !encode_magic_book_bag_410(0, &[book.clone()])
+            !encode_magic_book_bag_410(0, std::slice::from_ref(&book))
                 .unwrap()
                 .is_empty()
         );
