@@ -1,5 +1,32 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Bổ sung runtime mode ưu tiên · 19/12/2026
+
+`qa1219-custom-map-runtime-r16v` trên candidate hiện tại (server input
+`6dc62b268e7463fa3dc8996fa68da53a86acd74d665849522b3982d4548bf40a`, client
+100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`)
+đạt **CUSTOM-MAP PASS**: hai client tạo Stage 23, lưu map 15×13, upload
+`268/2`, persist store, mở lại thẻ MyPC, vào phòng, đồng bộ, chơi, nhận kết quả
+và về phòng/lobby. `CATALOG` cũng PASS. Evidence ở
+`local/runs/qa1219-custom-map-runtime-r16v/` (report SHA-256
+`59f2e86f6302181f76b663ee883dcc8e24361b632388add42a890ef00ec4c8a9`). Các
+probe BLOCKED/FAIL cũ và r16t/r16u được giữ nguyên; r16t là lỗi timeout harness,
+r16u là invariant settlement chưa khai báo. Chưa suy rộng EN/KO/Win10.
+
+`qa1219-ranked-lifecycle-current-r3b` trên cùng server/client đạt **PASS_CORE**
+cho Rank result-close: trận thật, `175 → 202 → 86 → 180`, không có
+`native_tls_owned_stream_ended`, sidecar ghi một history/ELO duy nhất. Evidence
+ở `local/runs/qa1219-ranked-lifecycle-current-r3/runtime-early-exit/`; r3a chỉ
+lỗi `PYTHONPATH`. `RANKED-SUPER` tổng thể vẫn BLOCKED cho panel kết quả,
+relogin đầy đủ và biến thể ghép trận.
+
+Plaza đã có `PASS_CORE` cho vào Quảng trường, input hai phía, cổng, mở Shop và
+relogin (`qa1219-plaza-square-current-r1`, `qa1219-plaza-peer-current`,
+`qa1219-plaza-peer-relogin-r1`, `qa1219-plaza-shop-peer-r1`). Lượt
+`qa1219-plaza-fishing-persistence-r1` có ảnh thật pond → hộp câu → armed → bite
+→ dialog “Cá lớn” và DB tăng `lucci` người câu `+500`, nhưng probe không ghi
+packet/event bắt cá; giữ **OBSERVED**, chưa nâng `PLAZA-FISHING` thành PASS đầy đủ.
+
 ### GE-BUG-011 Dragoni purchase probe · 19/12/2026
 
 Lượt `qa1219-gebug011-pet-purchase-r2` đã quét sai phạm vi (bỏ qua tab Đề xuất),
