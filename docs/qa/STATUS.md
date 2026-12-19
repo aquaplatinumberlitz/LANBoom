@@ -29,6 +29,18 @@ hai sprite Boom và invariant tài khoản không đổi. Tất cả 17 kiểm �
 Đây là kiểm đại diện cho tab Áo/Nón VI, chưa ngoại suy toàn bộ 8.165 stock,
 EN/KO hoặc nhóm category khác.
 
+### GE-BUG-014 SlotDeco và binding nhân vật · candidate VI · 19/12/2026
+
+Ca `GE-BUG-014` trước đây chỉ manual. Recipe được nối vào `decor-switch` đã có
+regression: fixture Unlock All chứa bốn SlotDeco, runner mở túi, kiểm ảnh ô
+trống/đã lưu/đang đeo, chuyển nhân vật, tháo-gắn từng ô, rồi về sảnh và đối
+chiếu DB/inventory. `qa1219-gebug014-current-r1` đạt **PASS** trên server/client
+candidate hiện tại; không đổi ví hoặc item ngoài thao tác dự kiến. Evidence ở
+`local/runs/qa1219-gebug014-current-r1/GE-BUG-014/1/`, report SHA-256
+`6c6f843177d70a3d8a47bc59e3de43e6799348e10eaadd5945cb3f5d786a82c3`.
+Đây là bằng chứng binding và lifecycle SlotDeco, chưa thay thế kiểm sprite
+toàn bộ danh mục hay peer projection riêng.
+
 ### Bổ sung runtime mode ưu tiên · 19/12/2026
 
 Lô Shop `qa1219-shop-current-r4` trên cùng server/client đạt `CATALOG`,
@@ -700,9 +712,9 @@ Các lượt trên không cộng trùng vào aggregate 93 ID; các ca P0 còn th
 Tổng hợp tự động từ các `qa1218-*/qa_report.json`, `qa1219-*/qa_report.json`
 mới nhất theo từng ID và các follow-up runtime cùng candidate (93 ca, không cộng
 trùng giữa các lượt):
-**91 PASS, 0 FAIL, 3 BLOCKED, 0 NOT TESTED,
+**92 PASS, 0 FAIL, 2 BLOCKED, 0 NOT TESTED,
 0 FLAKY**. Theo mức: P0 **62/62 PASS, 0 FAIL, 0 BLOCKED**;
-P1 **27/29 PASS, 2 BLOCKED**;
+P1 **28/29 PASS, 1 BLOCKED**;
 P2 **2/2 PASS**. `PVP-SIX` và `CAPTAIN-SIX` đã PASS sau retry có kiểm soát;
 `CAPTAIN-SIX-CONTACT` vẫn giữ kiểm riêng cho placement hậu captain.
 Blocker đồng bộ

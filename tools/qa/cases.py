@@ -193,7 +193,7 @@ BAG-BACKDROP|P1|B|profile bag equip close_bag profile bag unequip close_bag|1600
 BAG-BACKDROP-OLD|P1|B|profile bag unequip close_bag profile bag equip close_bag profile bag unequip close_bag|Recover legacy 219 via tile 220 then equip and remove 1600140; no art claim|backdrop-legacy
 BAG-DECOR-SET|P1|B|profile bag equip close_bag profile bag equip close_bag profile bag equip close_bag profile bag equip close_bag profile bag unequip close_bag profile bag unequip close_bag profile bag unequip close_bag profile bag unequip close_bag|Four SlotDeco tiles 220, 223, 225, 226 coexist and clear independently, no art claim|decor-set
 PROFILE-DECOR-SWITCH|P1|B|profile bag unequip info close_profile profile bag equip close_bag|Switch alone retains all four tiles; explicit removals before switching persist individually|decor-switch
-GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding
+GE-BUG-014|P1|B|profile bag close_bag|SlotDeco and avatar character binding|decor-switch
 GE-BUG-015|P1|C|profile close_profile create leave|Both see level 16 with 1600040 as level 31 inside the room|level-plus
 LEVEL-EXPIRED|P1|C|profile close_profile create leave|Expired 1600040 no longer changes room medal on either client|level-expired
 GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration on peer
