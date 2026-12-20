@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-monster-defeat-snow-current-r1` đạt **SNOW-DEFEAT PASS**: hai phía
+đặt bom tách nhau, nhận HELP marker, chết và hiện bảng thua; settlement/DB
+chạy một lần không thưởng kép. Report SHA-256
+`d2829d65e6f9161200d62b3385b3d4b4c313d0730f96b4a58ae9726396fb191b`, evidence
+tại `local/runs/qa1220-monster-defeat-snow-current-r1/`.
+
 `qa1220-monster-hit-snow-current-r1` đạt **SNOW-HIT PASS**: hai client thực
 hiện đủ các hit thứ ba trên MonSnowBear07, số lần loại bỏ khớp packet `205`,
 không tuyên bố thắng hay kiểm ảnh đếm quái. Report SHA-256
