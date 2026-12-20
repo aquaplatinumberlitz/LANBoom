@@ -1482,6 +1482,65 @@ class Batch:
             )
         return "BLOCKED", "Six Sensor activations observed; duration, expiry and peer-visible effect still need a KR golden oracle"
 
+    def item_potion(self, host, guest, before):
+        """Probe Potion's active input without claiming an unverified effect.
+
+        Potion is a distinct KR group from Needle/Sensor.  This shared probe
+        only establishes pickup, the native active-item report, peer delivery
+        and clean round teardown; duration, stat change and expiry require a
+        separate KR golden.
+        """
+        self._item_start(host, guest)
+        try:
+            self._item_pickup(guest, "potion")
+        except TimeoutError:
+            self._item_quit_if_match_visible(guest, "potion")
+            self._item_quit_if_match_visible(host, "potion")
+            self._item_recover_lobby(guest, "potion")
+            self._item_recover_lobby(host, "potion")
+            save(self.dest / "potion-observation.json", {
+                "pickup": "NOT OBSERVED",
+                "expected": {"kind": 147, "pickup_opcode": 124},
+                "events": self.events(),
+            })
+            return "BLOCKED", "client emitted no pickup 124; Potion use cannot be evaluated"
+
+        use = self.mark(guest.name, "potion-use")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(0.45)
+        rows = self.events()[use:]
+        requests = [
+            e for e in rows
+            if e.get("event") == "native_tls_room_request"
+            and e.get("opcode") == 127
+        ]
+        peer = [
+            e for e in rows
+            if e.get("event") == "native_tls_room_s2c"
+            and e.get("opcode") in (170, 172)
+        ]
+        guest.snap("potion-after-use")
+        host.snap("potion-peer-after-use")
+        save(self.dest / "potion-observation.json", {
+            "requests": requests,
+            "potion_reports": [e for e in requests if e.get("item_kind") == 147],
+            "peer_packets": peer,
+            "expected": {
+                "kind": 147,
+                "use_opcode": 127,
+                "unresolved": ["state change", "duration", "expiry", "peer effect", "reset"],
+            },
+        })
+        self._item_quit_if_match_visible(guest, "potion")
+        self._item_quit_if_match_visible(host, "potion")
+        self._item_recover_lobby(guest, "potion")
+        self._item_recover_lobby(host, "potion")
+        if not any(e.get("item_kind") == 147 for e in requests):
+            return "BLOCKED", "pickup observed but Potion use kind=147 was not decoded"
+        return "BLOCKED", "Potion activation observed; state change, duration, expiry, peer effect and reset need a KR oracle"
+
     def item_scanner(self, host, guest, before):
         """Capture Scanner use without treating a packet as proof of effect."""
         self._item_start(host, guest)
@@ -4075,7 +4134,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -4345,6 +4404,8 @@ class Batch:
                 verdict = self.item_shield(a, b, before)
             elif case.recipe == "item-sensor":
                 verdict = self.item_sensor(a, b, before)
+            elif case.recipe == "item-potion":
+                verdict = self.item_potion(a, b, before)
             elif case.recipe == "item-scanner":
                 verdict = self.item_scanner(a, b, before)
             elif case.recipe == "item-bond-trap":

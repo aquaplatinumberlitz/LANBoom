@@ -1,5 +1,30 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item runtime Potion · current main · 21/12/2026
+
+Đã đăng ký recipe dùng chung `ITEM-POTION-RUNTIME` để kiểm Potion theo cùng
+chuỗi pickup → kích hoạt → peer → kết thúc trận, nhưng không suy PASS từ việc
+client phát một packet. Fixture QA-only `qa1221-item-potion-current.json` ghim
+server archive mới với SHA-256 `7f15c4094dc23d6303f0d6a9a244306fabf191090b00e4e826d830097cbe4617`
+và fixture SHA-256 `eba4fbd320926f401f56d32d47b25a913013a5217ef94044e5990f2e0c2b7d6f`.
+Verifier gói đạt `834/834` file ở cả hai chế độ; catalog đạt `373 map / 8.165
+stock`.
+
+Lượt `qa1221-item-potion-current-r1` giữ **FAIL hạ tầng fixture** vì manifest
+cấp ngoài thiếu `pack-data/manifest.json` (report SHA-256
+`c89660bbc9285cfae4f18ad6290d533afa5d2e65857d28d43018185015da03f2`). Sau khi
+sửa metadata và tái tạo archive, `qa1221-item-potion-current-r2` đạt catalog
+PASS nhưng BoomServer dừng ở preflight: `Floor F1 có ô hoặc item ngoài phạm vi`
+với kind `147` (`Item/ItemPotion`). Report SHA-256
+`5cbc2d127dc23d62531a8ff100b3bee646d50457b28631b0003b9da70f8e9233`.
+
+Kết luận hiện tại: `ITEM-POTION-RUNTIME` **BLOCKED (server chưa có đường xử lý
+kind 147)**. `ItemUseKind`, pickup policy và handler runtime hiện không khai báo
+Potion; không tự thêm kind vào F1 hoặc đổi hiệu ứng để vượt preflight. Đây là
+blocker sản phẩm cần xác minh luật/hiệu ứng KR và triển khai riêng trước khi có
+thể chạy trận thật. Các ca khác không kế thừa trạng thái này; tiếp tục kiểm những
+nhóm đã có policy/handler và giữ raw evidence của cả hai lượt.
+
 ### Item policy static/T1 regression · current HEAD · 21/12/2026
 
 Lượt `qa1221-item-policy-t1-r2` chạy trên HEAD `35390ad6` với archive

@@ -642,5 +642,6 @@ class RunnerTests(unittest.TestCase):
         cases = {case.id: case for case in registry()}
         self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].recipe, "item-scanner")
         self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].recipe, "item-bond-trap")
+        self.assertEqual(cases["ITEM-POTION-RUNTIME"].recipe, "item-potion")
         self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].steps.split()[-1], "quit_match")
         self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].steps.split()[-1], "quit_match")

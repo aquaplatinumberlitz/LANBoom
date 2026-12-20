@@ -132,7 +132,7 @@ ITEM-SENSOR-USE|P1|C|create team ready play result return_room leave|Forest07 2P
 ITEM-SCANNER-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Scanner, reveal or detect a hidden item, verify range, consumption, peer view and round reset|item-scanner
 ITEM-BOND-TRAP-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Bond/Trap family items, place them, trigger them with the peer, verify effect, expiry and charge consumption|item-bond-trap
 ITEM-OXYGEN-RUNTIME|P1|C|create team ready play result return_room leave|Hazard map 2P: collect Oxygen, survive the hazard, verify timer depletion, peer state and post-round reset|
-ITEM-POTION-RUNTIME|P2|C|create team ready play result return_room leave|Forest07 2P: collect Potion, apply it, verify state change, duration, consumption and relogin/reset|
+ITEM-POTION-RUNTIME|P2|C|create team ready play result return_room leave|Forest07 2P: collect Potion, apply it, verify state change, duration, consumption and relogin/reset|item-potion
 ITEM-VEHICLE-HIT|P1|C|create team ready play result return_room leave|Forest07 QA placement 2P: collect a vehicle, verify movement/boost, take one bomb hit and lose only the vehicle, then verify the next hit follows the normal death rule|item-vehicle
 ITEM-DART-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Dart, emit 127/sub0 and 138, verify peer 172 and keep the room alive|item-dart
 ITEM-SPRING-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Spring, emit 127/sub2, verify peer spring170 and keep the room alive|item-spring
