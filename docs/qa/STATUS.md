@@ -33,6 +33,12 @@ lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehi
 được suy rộng cho Shield/Sensor; Sensor vẫn là blocker Open Beta của nhóm item
 dùng trong trận.
 
+Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
+trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)
+và RemoteBomb (150), bao gồm relay peer, charge/reset và policy gate. Đây chỉ là
+bằng chứng wire/server, không thay thế ca Wine thật cho Dart/Spring; hai lớp này
+vẫn là `NOT TESTED` ở runtime và phải chạy trước Open Beta.
+
 Kiểm dữ liệu hiện tại đạt `Content census OK: 1.151 maps, 335 items`; bộ kiểm pack
 `tools.test_kr_pack_items` và `tools.test_kr_pack_install` đạt 15/15, còn các test
 server Kim/pickup/rescue/claim đạt 44/44. Đây là bằng chứng static/server-model
