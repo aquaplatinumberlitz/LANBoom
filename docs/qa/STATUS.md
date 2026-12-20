@@ -89,6 +89,13 @@ fixture đường dẫn được giữ riêng.
 
 ### Forest02 / Forest14 multiplayer runtime · current archive · 20/12/2026
 
+EN `qa1220-pvp-quit-en-current-r1` đạt **PVP-QUIT PASS** trên cùng archive:
+host rời giữa trận, các phía còn lại nhận settlement/DB đúng và quay về sảnh;
+UI/action window không có lỗi EN quan sát được. Report SHA-256
+`f19d8e1c9ce324d28a78986faa3d5c8204357684b7acacfa7eee3c975f431714`, evidence
+tại `local/runs/qa1220-pvp-quit-en-current-r1/`. Đây chỉ đóng biến thể quit
+EN, không suy rộng sang drop/reconnect, Rank, Boss hoặc Windows.
+
 EN `PVP-FOUR-DROP` hiện **BLOCKED (oracle)**, không phải gameplay PASS/FAIL:
 `qa1220-pvp-four-drop-en-current-r1` đã quan sát trận, host disconnect,
 settlement và rejoin nhưng raw FAIL vì thiếu `host1`; các retry r2/r3/r4 lần
