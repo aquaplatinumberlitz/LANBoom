@@ -24,8 +24,8 @@ sống/chết, timing, peer sync và nguy cơ văng:
 | ID | Mức | Trạng thái build hiện tại | Bằng chứng còn thiếu |
 |---|---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
-| `ITEM-SHIELD-BLOCK` | P0 | **BLOCKED** | Đã thấy pickup/use/hit/peer; còn luật chặn, tiêu hao và hết hiệu lực theo KR |
-| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | Đã thấy pickup/use kind 152; còn oracle thời hạn/hết hạn và hiệu ứng peer |
+| `ITEM-SHIELD-BLOCK` | P0 | **BLOCKED** | Đã có golden KR về lá chắn chặn tia nước và kích hoạt CTRL; còn đo runtime thời lượng, tiêu hao, hit và peer |
+| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | Đã có golden KR về việc hiển thị nơi tia nước chạm; còn đo runtime thời hạn, tiêu hao và hiệu ứng peer |
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
@@ -3719,6 +3719,15 @@ sprite, loại tiền, điều kiện sở hữu, hạn dùng, Shop mapping và 
 runtime kiểm theo lớp hành vi. Các item có opcode/timing/expiry/peer-sync,
 crash risk hoặc từng gây lỗi phải có ca riêng; không suy runtime PASS cho cả
 catalog từ vài SKU đại diện.
+
+Golden client KR cho hai ca này được ghim tại
+`docs/evidence/item-families/f1bc-shield-sensor-golden.json` (CA.exe SHA-256
+`a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e`,
+`FxDesktop.idd` SHA-256 `fcc57c2cacc9f037ad6dda913d9ae7a2934f7a039d797bee5058c262b3334ccb`).
+`ItemDesc_029` xác nhận Khiên tạo lá chắn ngắn hạn để chặn tia nước; `ItemDesc_030`
+xác nhận La bàn hiển thị trước nơi tia nước sẽ chạm. Golden này tháo blocker
+oracle tĩnh, nhưng không tự nâng verdict runtime khi chưa đo đủ thời lượng,
+tiêu hao và góc nhìn peer.
 
 `ITEM-NEEDLE-SELF-RESCUE` giữ **PASS** trên `qa1220-item-needle-r20` với pickup,
 trap, một lần tự cứu, peer clear, hết charge và settlement.

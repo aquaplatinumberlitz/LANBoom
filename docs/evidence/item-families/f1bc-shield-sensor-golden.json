@@ -1,0 +1,58 @@
+{
+  "schema": "kr-item-shield-sensor-golden-v1",
+  "source": "kr_static",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "client": {
+    "path": "/home/admin/boom/clients/kr-00967/CA.exe",
+    "sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e"
+  },
+  "source_file": {
+    "path": "/home/admin/boom/clients/kr-00967/FxDesktop.idd",
+    "sha256": "fcc57c2cacc9f037ad6dda913d9ae7a2934f7a039d797bee5058c262b3334ccb",
+    "encoding": "cp949"
+  },
+  "items": {
+    "151": {
+      "name": "Shield",
+      "item_desc_key": "ItemDesc_029",
+      "item_desc_ko": "짧은 시간 동안 방어막을 만들어 물줄기를 막는 실드 아이템",
+      "item_desc_vi": "Item Khiên tạo lá chắn trong thời gian ngắn để chặn tia nước.",
+      "practice_key": "PracticeBomberEatShield",
+      "practice_ko": "실드는 도저히 피할 수 없는 물줄기를 막아줘!*실드를 쓰려면 [CTRL]키를 꾸욱 누르라고~",
+      "semantics": [
+        "creates a shield for a short time",
+        "blocks the water stream",
+        "activated by holding CTRL"
+      ],
+      "locators": {
+        "item_desc_byte_offset": 5011955,
+        "practice_byte_offset": 5207316
+      }
+    },
+    "152": {
+      "name": "Sensor",
+      "item_desc_key": "ItemDesc_030",
+      "item_desc_ko": "물줄기가 닿을 곳을 미리 보여주는 센서 아이템",
+      "item_desc_vi": "Item La bàn hiển thị trước nơi tia nước sẽ chạm.",
+      "semantics": [
+        "shows in advance where the water stream will reach",
+        "activated by CTRL in the Monster/Boss tutorial text"
+      ],
+      "locators": {
+        "item_desc_byte_offset": 5012111,
+        "practice_sensor_hint": "FxDesktop.idd: monseal99bossnormal06..07"
+      }
+    }
+  },
+  "limits": [
+    "Static client text does not establish the exact duration in milliseconds.",
+    "Static client text does not establish charge consumption, peer packet behavior or server authority.",
+    "Runtime Shield/Sensor cases must still measure those properties and retain BLOCKED until the observations meet this golden."
+  ],
+  "provenance": {
+    "method": "read CP949 FxDesktop.idd entries from the local KR 00967 client copy",
+    "review": "self-approved under codex-project-lead directive",
+    "review_source": "docs/evidence/owner-directives/codex-project-lead-20261217.json"
+  }
+}
