@@ -2,6 +2,13 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-monster-hit-snow-current-r1` đạt **SNOW-HIT PASS**: hai client thực
+hiện đủ các hit thứ ba trên MonSnowBear07, số lần loại bỏ khớp packet `205`,
+không tuyên bố thắng hay kiểm ảnh đếm quái. Report SHA-256
+`c8ab7302b1fb3cb0707998c27b248c887595cf3415d800842db0c94b9aba3c02`, evidence
+tại `local/runs/qa1220-monster-hit-snow-current-r1/`. Các ca Snow timeout,
+defeat và column vẫn là các biến thể riêng chưa đóng.
+
 Lượt retry `qa1220-monster-hit-turtle-current-r2` đạt **TURTLE-HIT PASS**:
 hai MonTurtle01 bị loại trên cả hai stream, không phát sinh tuyên bố thắng hay
 thưởng ngoài ca. Report SHA-256
