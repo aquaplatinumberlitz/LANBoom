@@ -2656,7 +2656,10 @@ class Batch:
             raise FileNotFoundError("requires Xu wallet and unowned 1602075")
         if cash == 9899 and len(owned) < 160:
             label, dismiss = "short_cash", 400
-        elif cash >= 9900 and len(owned) == 160:
+        # F6 may grant an idempotent CCFesta vote ticket on lobby entry.  That
+        # extra inventory row can make a full 160-slot fixture report 161
+        # owned SKUs; capacity, rather than row count, is the denial oracle.
+        elif cash >= 9900 and len(owned) >= 160:
             label, dismiss = "bag_full", 455
             who.profile()
             who.bag()

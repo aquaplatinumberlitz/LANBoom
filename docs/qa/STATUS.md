@@ -33,6 +33,23 @@ evidence tại `local/runs/qa1220-bag-expand-f6/BAG-EXPAND/1/`.
 Đây là PASS hành vi trên VI/F6 với fixture đủ tiền; chưa suy rộng EN/KO, Windows hoặc
 đường mở rộng trong Unlock All (đã có giới hạn 40 trang).
 
+### SHOP-FULL trên F6 candidate · 20/12/2026
+
+Các lượt `qa1220-shop-full-f6-short*` và `qa1220-shop-full-f6-full*` giữ raw riêng.
+Lượt đầu thiếu tiền dừng `S1 exited before ready`; lượt đầy túi ban đầu bị chặn vì
+fixture có item thuê hết hạn. Sau khi tạo fixture Schema 19 sạch với 160 item vĩnh viễn,
+server trả đủ `SHOP-OPEN` packets (`521/746/523`) nhưng client F6 vẫn hiện
+`ĐANG CẬP NHẬT`, không dựng tab/danh sách hàng (`011-A-shop.png`,
+`012-A-shop.png`); runner dừng ở anchor `characters`. Đây là **FAIL_RUNTIME/P1
+(Shop render/package)** cần điều tra l10n/sprite packaging, chưa phải kết luận debit
+hoặc “túi đầy”. Report SHA-256 `c745309e372df01b5e88821370944dfbdc2e531c3fe31dd927013e5da85366d0`,
+evidence `local/runs/qa1220-shop-full-f6-full-r4/SHOP-FULL/1/`.
+
+Runner đã sửa điều kiện full-bag từ `==160` thành `>=160` để không báo sai khi F6 cấp
+thêm vé `991020`; unit runner **35/35 PASS**. Bản sửa chỉ thuộc tools QA, không đổi
+server/client. Cần đóng gói lại `fx.idx`/Shop l10n-sprite từ pipeline F6 rồi chạy lại
+SHOP-FULL; giữ nguyên mọi raw FAIL/BLOCKED trước đó.
+
 ### F6-12 và Shop KO · cập nhật sau checkpoint F6 · 20/12/2026
 
 F6-12 CCFesta đã được kế thừa từ commit `e940e213` và giữ **PASS WINE THẬT
