@@ -18,6 +18,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `PVP-FOUR-DROP` trên cùng fixture F6 (`qa1220-pvp-four-drop-f6-r2`) cũng vào được chuỗi host drop/rejoin nhưng bị **BLOCKED** khi LuckyCard che result của A/C/D trước khi golden đọc được. Report SHA-256 `8652bd1c160e5feabe4db58ec185e2a0d472261d68d712f90383801e8231178d`; không suy kết luận đồng bộ/settlement từ ca chưa đủ ảnh.
 
+Để tách lớp gameplay khỏi overlay sự kiện, hai ca được chạy lại với `BOOM_F6_DISABLED=luckycard` (server/client/fixture vẫn cùng hash F6): `PVP-FOUR` đạt **PASS** (`qa1220-pvp-four-f6-r10-core-no-luckycard`, report `cc4d0d689fc29bcb59b4fc7751c41199e4280e04c50f54aa184365b23b5a60a8`) và `PVP-FOUR-DROP` đạt **PASS** (`qa1220-pvp-four-drop-f6-r3-core-no-luckycard`, report `a85b56f2e158ce7fe75a6cdde58cca8a43f5f193a3b028878c197ef3a739aefc`). Đây là PASS core gameplay/lifecycle với LuckyCard tắt, không thay thế nghiệm thu build đầy đủ F6; blocker còn lại được khoanh vào tương tác LuckyCard với result panel.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
