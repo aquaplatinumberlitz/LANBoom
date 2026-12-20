@@ -46,7 +46,7 @@ Lượt này dùng `KR_HEADLESS_NO_CEF=1`; các lượt cũ chạy nhầm binary
 `tools/f6_l10n_polish.py --apply-game-dir <thư-mục-bản-sao> --lang vi` và bỏ
 `KR_HEADLESS_NO_CEF` khi chạy server. Bản cũ dừng ở thao tác dựng ảnh xem trước.
 Bản sửa giữ danh sách, bỏ ảnh xem trước; rê chuột lên từng thẻ để xem chi tiết và bấm **CHƠI**. Lượt QA promotion r5 trên bản sửa xác nhận hạng KR 3→4 ở mốc 85→100; cả host và bot nhận đủ 121/196/159/175/180/refresh, vé 1→2 và relogin giữ nguyên.
-Cập nhật cả server lẫn gói người chơi; chỉ thay server không sửa giao diện cũ.
+Vote đã được gỡ block trong Wine offline bằng adapter có kiểm soát: bản sao CA.exe phát `268/16`, nhận `666/37`, ghi vote `900001`, trừ vé `kr-item-991020` `2→1` và relogin giữ vote trên cùng SQLite. Adapter chỉ là bản sao kiểm định; client nguồn không đổi. Cập nhật cả server lẫn gói người chơi; chỉ thay server không sửa giao diện cũ.
 `BOOM_F6_DISABLED=ccfesta` tắt sự kiện. Xem [ghi chú kỹ thuật](f6/re-ccfesta.md).
 Đây là kiểm nhánh tính năng, chưa phải kết quả phát hành trên main.
 

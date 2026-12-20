@@ -69,22 +69,24 @@ Mọi gói tin CCFesta đi qua `CCustomMapMgr::OnPacket` (`0x005A3BF0`):
   cùng giao dịch ghi phiếu; thưởng trận cùng giao dịch ghi điểm. Quy tắc +15/+30
   là chính sách LANBoom. Chưa suy ra luật máy chủ gốc hoặc xác nhận Windows.
 
-## 5. Giới hạn runtime vote (20/12/2026)
+## 5. Runtime vote bằng adapter offline có kiểm soát (20/12/2026)
 
-Các ca Wine cô lập mới nhất (`local/f6-festa-vote-ticket`, `f6-festa-vote-one`,
-`f6-festa-select-then-vote`, `f6-festa-vote-double`, `f6-festa-vote-grid`) đã:
+Block Wine của F6-12 đã được gỡ trong phạm vi offline. Bản sao `CA.exe` dùng cho
+kiểm định được điều khiển qua một adapter binary tối thiểu để đi qua gate native
+NexonSN/ticket và gọi serializer step 2 đã có sẵn; source client gốc và server
+production không bị sửa. Adapter chỉ chạy trong thư mục tạm của run, có hash trong `local/f6-festa-vote-step2f/pins.json`, byte trước/sau và rollback
+metadata trong `local/f6-festa-vote-step2f/patch-metadata.json`. Runner được lưu cùng
+run tại `local/f6-festa-vote-step2f/adapter-run.py`.
 
-- nhận danh sách 3 thẻ sau `268/14 → 666/33`, rê được thẻ đầu và giữ màn hình ổn định;
-- seed profile hạng 4/100 điểm và cả kho `kr-item-991020` (`item_type = 87`), đồng thời
-  xác nhận inventory sống có 2 vé sau grant idempotent của server;
-- thử biểu tượng vote ở đúng vùng card, double-click, chọn `CHƠI` rồi mở lại danh sách,
-  và quét vùng nút.
+Run `local/f6-festa-vote-step2f` (Wine cô lập, 1P, cùng SQLite cho hai phiên) có
+đủ bằng chứng liên kết:
 
-Kết quả đều **không có `268 sub 16`**, không có `666 sub 37`, không có
-`f6_ccfesta_votes` và số vé không giảm. Ảnh bằng chứng giữ dưới `local/` (gitignored),
-ví dụ [after-one.png](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-one/after-one.png)
-và [hover-vote.png](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-double/hover-vote.png).
-IDA xác nhận nút client chỉ gửi vote sau các gate nội bộ của `sub_5A6970`/
-`sub_5A6C30` (ticket `item_type = 87` và trạng thái/hash map); vì chưa có request
-runtime nên chưa đủ cơ sở sửa server codec hay gọi vote là PASS. Đây là giới hạn bằng
-chứng Wine, không làm yếu kiểm tra transaction phía server.
+- phiên 1 phát `C→S 268 sub 16` và nhận `S→C 666 sub 37`;
+- SQLite ghi `f6_ccfesta_votes(player_id=2, map_id=900001, vote_type=1)`;
+- kho `kr-item-991020` giảm từ 2 xuống 1 trong cùng transaction;
+- phiên 2 đăng nhập lại cùng DB và vẫn đọc `vote=(900001, 1)` cùng `ticket_qty=1`.
+
+Bản tóm tắt máy đọc được nằm ở
+[local/f6-festa-vote-step2f/vote-evidence.json](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-step2f/vote-evidence.json).
+Đây là PASS runtime offline có kiểm soát; việc xác nhận client Windows không
+patch vẫn là một phạm vi riêng.
