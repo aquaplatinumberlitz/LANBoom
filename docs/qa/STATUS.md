@@ -65,7 +65,7 @@ sống/chết, timing, peer sync và nguy cơ văng:
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
 lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
-được suy rộng cho Shield/Sensor; Sensor vẫn là blocker Open Beta của nhóm item
+được suy rộng cho Shield/Sensor; Sensor và Scanner vẫn là blocker Open Beta của nhóm item
 dùng trong trận. R9 đã sửa recipe để giữ ván sống qua mốc 30 giây; r6 bị giữ
 nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
 
@@ -77,10 +77,11 @@ charge, expiry hoặc hiệu ứng peer khác.
 
 | Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
 |---:|---|---|---|---|
+| 11 | Ô đặt / bẫy (Bond, Trap, Pin, Banana) | 224–228 | **BLOCKED** | Có pickup và report một phần trong `f1b-next-items-wine`; chưa xác nhận trigger, hiệu ứng và peer |
 | 21 | Dart / đạn điều khiển | 143 | **PASS** | `127/sub0` + `138` + peer `172` |
 | 22 | Oxygen / bình khí | 144 | **NOT TESTED** | Cần map/mode có hazard và oracle hết khí |
 | 23 | Needle / cứu hộ | 145 | **PASS** | Ca P0 Kim tự cứu; biến thể mode riêng chưa suy rộng |
-| 24 | Scanner / kính dò | 146 | **NOT TESTED** | Cơ chế hiển thị cục bộ, chưa có recipe runtime |
+| 24 | Scanner / kính dò | 146 | **BLOCKED** | Đã thấy pickup và `127/sub0`; chưa xác nhận vật ẩn, phạm vi, thời hạn và đồng bộ peer |
 | 25 | Potion / thuốc | 147 | **NOT TESTED** | Cần kiểm thay đổi trạng thái và thời hạn |
 | 26 | Spring / lò xo | 148 | **PASS** | Hướng bắt buộc và peer đã kiểm |
 | 27 | Drill / khoan | 149 | **PASS** | Xóa thùng thật và relay peer |
@@ -92,7 +93,9 @@ charge, expiry hoặc hiệu ứng peer khác.
 | 33 | HollowBomb | 155 | **NOT TESTED** | Cơ chế bom đặc biệt, không suy từ RemoteBomb |
 | 34 | CookieRoller | 157 | **NOT TESTED** | Không có placement phổ biến trong catalog hiện tại |
 
-Các nhóm `G/C/SP/FD/Winning/PCRoom/RPG/Plus` được kiểm catalog tĩnh nhưng chưa
+Scanner có bằng chứng runtime cũ tại `local/runs/f1b-next-items-wine/` nhưng chỉ
+đóng được pickup/consumption, không đóng ý nghĩa gameplay. Các nhóm
+`G/C/SP/FD/Winning/PCRoom/RPG/Plus` được kiểm catalog tĩnh nhưng chưa
 được coi là runtime PASS nếu chưa có fixture và mode tương ứng. Nguồn KR độc lập
 hiện xác nhận Sensor là một **Ctrl item** (bài tổng hợp Naver, URL
 `https://blog.naver.com/dolcott/224353199607`, kiểm tra 21/12/2026); nguồn này
