@@ -133,6 +133,10 @@ fixture đặt nhầm item: packet dùng là `127/sub0 kind=152` (Sensor), khôn
 `kind=146` (Scanner). Runner trả **BLOCKED** với report SHA-256
 `643f97c79de0c2aff135f86ead47b8db2988d3222d11306234f3d57289961941`, giữ đây
 là bằng chứng mapping/fixture sai chứ không kết luận Scanner hỏng.
+Lượt `qa1221-item-bondtrap-head-r1` cũng ghi nhận cùng mapping nhầm `kind=152`
+và không có kind `224–227`; report SHA-256
+`9c20e237a27454c260ffbc283ab8a7e9455a1495cb92c98e675030c9aada3c5c` giữ
+Bond/Trap ở **BLOCKED**.
 
 | Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
 |---:|---|---|---|---|
