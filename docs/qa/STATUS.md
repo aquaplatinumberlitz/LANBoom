@@ -96,7 +96,9 @@ Các nhóm `G/C/SP/FD/Winning/PCRoom/RPG/Plus` được kiểm catalog tĩnh nh�
 được coi là runtime PASS nếu chưa có fixture và mode tương ứng. Nguồn KR độc lập
 hiện xác nhận Sensor là một **Ctrl item** (bài tổng hợp Naver, URL
 `https://blog.naver.com/dolcott/224353199607`, kiểm tra 21/12/2026); nguồn này
-không nêu duration/expiry nên không đủ để tháo BLOCKED.
+không nêu duration/expiry nên không đủ để tháo BLOCKED. Metadata và hash nguồn
+được ghim tại [`docs/qa/golden/item-runtime-sources.json`](golden/item-runtime-sources.json)
+(`page_sha256=c5ad6ece0fbdfaf0d8ca055c1a3e604c106afb67fcd02527419ef612b0156c6b`).
 
 Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
 trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)

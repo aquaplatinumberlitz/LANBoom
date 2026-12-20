@@ -1,0 +1,16 @@
+{
+  "source": "Naver blog article",
+  "url": "https://blog.naver.com/PostView.naver?blogId=dolcott&logNo=224353199607",
+  "canonical_url": "https://blog.naver.com/dolcott/224353199607",
+  "retrieved_utc": "2026-12-21",
+  "page_sha256": "c5ad6ece0fbdfaf0d8ca055c1a3e604c106afb67fcd02527419ef612b0156c6b",
+  "excerpt_sha256": "5d990a317838ecca998fde18a2191a492b2bf34857c6cbe259055ec68560b074",
+  "excerpt": "Ctrl 아이템: 슈퍼맨, 슈퍼스타, 슈퍼 물총, 성배, 파워산삼, 파워만년삼, 파워연사, 쿠키 스케이트 ​ 능력치 하향, 특수 아이템: 마귀, 초록 악마, 노란 악마, 문워크, 신발, 글러브, 고스트, 고글, 분신술, 뱀파이어 망토 ​ Ctrl 아이템: 바늘, 몬2 바늘, 히어로 바늘, 파이어 바늘, 성서, 실드, 자동 실드, 전체 실드, 파이어 실드, 날개 스프링, 드릴, 트랩, 시한폭탄, 투명 물풍선 ​ Ctrl 아이템: 본드, 압정, 바나나 껍질, 위장도구, 위장도치, 물약, 투시경, 센서, 산소통, 통조림, 스패너, 모터, 붐힐오일, 니트로 ​ Ctrl 아이템: 다트, 물총, 얼음총, 작살, 성수, 왕물폭, 엔젤코인, 부활코인, 슈퍼도치, 리모컨 탈것: 거북이, 부엉이, 우주선, 문어, 치킨통, 광산열차, 조이스틱, 탱크, 벌레, 상어, 물 탱크, 강화 물 탱크 등등 ​ 스킬 1: 다트 크로스, 스프링 봄, 순간 돌격, 크로스 자폭, 유성우, 워터미사일, 물폭탄, 파워업, ",
+  "scope": "category_only",
+  "claim": "Sensor is listed among Ctrl items; source does not establish duration, expiry, peer visibility, charge count, or server authority.",
+  "limitations": [
+    "single secondary source",
+    "article is a general item list, not a KR client capture",
+    "no duration/expiry/peer oracle"
+  ]
+}
