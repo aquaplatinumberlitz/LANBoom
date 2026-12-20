@@ -1,5 +1,19 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### RANKED-SUPER locale probe · F6 candidate · 20/12/2026
+
+Hai lượt độc lập `qa1220-ranked-f6-en-controlled-r2` và
+`qa1220-ranked-f6-ko-controlled-r2` dùng server F6
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client
+archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`
+và cùng fixture Rank level 55. Cả hai client khởi động được nhưng sau thao tác
+đăng nhập vẫn giữ ở form login; không có `native_local_lobby_ready`, trận thật,
+`S→C 175`, settlement hoặc relogin. Ảnh form/lobby, `actions.jsonl` và runtime
+state được giữ trong các thư mục run tương ứng. Verdict là **BLOCKED (locale
+login diagnostic)**, không phải FAIL gameplay: cần tách lỗi account/input/package
+locale bằng một ca login tối giản trước khi chạy lại Rank EN/KO. Không kế thừa
+PASS VI và không thay đổi các BLOCKED/FAIL lịch sử.
+
 ### RANKED-SUPER controlled runtime · F6 candidate · 20/12/2026
 
 Lượt `qa1220-ranked-f6-r11-controlled-relogin` đã chạy một trận Rank thật trên
