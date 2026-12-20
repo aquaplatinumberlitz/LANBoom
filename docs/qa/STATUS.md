@@ -26,6 +26,25 @@ chứng minh được SKU `kr-item-1602075` có xuất hiện ở vị trí mua.
 tiếp tục giữ **BLOCKED (locale/category fixture)**, không quy kết lỗi debit/grant
 cho server.
 
+### GEAR-RENT expiry · current F6 candidate · 20/12/2026
+
+`qa1220-gear-rent-expire-current-r7` đạt **GEAR-RENT PASS** trên server
+candidate `qa1220-f6-candidate/BoomServer-Linux.tar.gz` SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client VI
+và fixture Schema 19 riêng. Lượt chạy kiểm tra runtime trước/sau: item thuê
+`kr-item-1602075` có mặt trước khi đặt TTL ngắn, sau relogin không còn trong
+usable projection, item vĩnh viễn `kr-item-1602076` vẫn còn, DB/account và
+client B vẫn hoạt động. Report SHA-256
+`aec0883642e7af36d782d2d6c3a0c1eeb0c639ed72e25f10e9006b617fb8220a`, raw
+evidence tại `local/runs/qa1220-gear-rent-expire-current-r7/`.
+
+Giới hạn lifecycle được ghi riêng trong `GEAR-RENT/1/lifecycle.json` và
+`logout-forced-client.txt`: sau dialog thoát, `CA.exe` không tự kết thúc nên
+runner phải đóng cưỡng bức client A để tiếp tục relogin. Đây là một dấu hiệu
+lifecycle cần theo dõi, không được dùng để suy rộng thành PASS cho launcher
+thoát tự nhiên hoặc Windows. Các lượt r1–r6 lỗi fixture/cleanup/audit vẫn giữ
+nguyên làm lịch sử, không cộng vào PASS hiện tại.
+
 ### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
 
 `qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời

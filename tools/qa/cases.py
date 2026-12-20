@@ -159,7 +159,7 @@ SHOP-SELL|P1|B|shop leave_shop profile bag sell close_bag logout login profile b
 SHOP-SELL-NAME|P1|B|shop leave_shop profile bag sell close_bag logout login profile bag close_bag|VI receipt repeats the same badge name as the confirmation, using the completed SHOP-SELL frames|sell-name
 GEAR-CYCLE|P1|B|profile bag equip close_bag create ready play result return_room leave profile bag unequip close_bag|Boom, hat, clothing, glasses, wings visible in game and removable|gear-cycle
 GEAR-OWNER|P1|B|shop offer cancel leave_shop|Compare character-exclusive suit before and after character ownership
-GEAR-RENT|P1|B|profile bag close_bag logout login|Expire during session, refresh open bag, profile and peer view
+GEAR-RENT|P1|B|profile bag expire close_bag logout login|Expire during session, refresh open bag, profile and peer view|rental-expire
 GEAR-PEER|P1|B|profile bag close_bag create leave profile bag unequip close_bag create leave profile bag unequip close_bag create leave profile bag equip close_bag create leave profile bag equip close_bag create leave|217 and +15 independently visible to peer; four states and restore, require a separate badge reference|peer-gear
 GEAR-HORN|P1|C|create leave|Peer sees entry fanfare on/off/on and not after expiry
 SHOP-CATEGORIES|P1|B|shop browse leave_shop|Background, flag, floor, effects and ID gated according to verified availability

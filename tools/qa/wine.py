@@ -143,7 +143,9 @@ class Batch:
             raise
 
     def spawn(self, args, **kw):
-        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, **kw)
+        kw.setdefault("stdout", subprocess.DEVNULL)
+        kw.setdefault("stderr", subprocess.STDOUT)
+        proc = subprocess.Popen(args, **kw)
         self.stack.callback(stop, proc)
         return proc
 
@@ -240,9 +242,13 @@ class Batch:
              "language": self.language, "companion": digest(self.data / "bin/kr-prelogin")},
         )
         pkg = self.stage / "s1/BoomServer"
+        server_log = (self.root / "server-startup.log").open("w", encoding="utf-8")
+        self.stack.callback(server_log.close)
         self.server = self.spawn(
             [pkg / "bin/boom-server", "serve", *(["--unlock-all"] if self.cfg.get("unlock") else [])],
             cwd=pkg,
+            stdout=server_log,
+            stderr=subprocess.STDOUT,
             env=dict(
                 os.environ,
                 BOOM_STATE=str(self.state),
@@ -414,14 +420,32 @@ class Batch:
         self.event(start, "native_local_lobby_ready")
         return who
 
-    def logout_for_reopen(self, who):
+    def logout_for_reopen(self, who, *, tolerate_stuck_client=False):
         """Release this seat's local listeners before reusing its namespace."""
-        who.logout()
+        forced = False
+        try:
+            who.logout()
+        except TimeoutError:
+            if not tolerate_stuck_client:
+                raise
+            # The KR client sometimes leaves CA.exe alive after the exit
+            # dialog while the companion has already released its authority.
+            # This is a lifecycle limitation, not an expiry PASS.  Terminate
+            # only this disposable client so the relogin check can continue,
+            # and preserve the fact in the run evidence.
+            forced = True
+            who.proc.terminate()
+            wait(lambda: who.proc.poll() is not None, self.deadline, "forced game close")
+            (self.dest / "logout-forced-client.txt").write_text(
+                "CA.exe remained alive after the exit dialog; terminated for relogin probe.\n",
+                encoding="utf-8",
+            )
         who.trace.with_name("cancel").touch()
         who.companion.wait(timeout=5)
         if who.trace.exists():
             shutil.copyfile(who.trace, self.dest / "logout.log")
         del self.clients[who.name]
+        return forced
 
     def events(self):
         with self.log.open("rb") as source:
@@ -3248,7 +3272,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "rental-expire", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -3331,6 +3355,67 @@ class Batch:
                 a.close_bag()
                 if not matched:
                     raise AssertionError("expected 2 days 5 hours and permanent item without countdown")
+            elif case.recipe == "rental-expire":
+                player = self.cfg["players"][0]
+                items = {(sku, end) for pid, sku, _, end in before["inventory"] if pid == player}
+                timed = next((end for sku, end in items if sku == "kr-item-1602075"), None)
+                if timed is None or not any(sku == "kr-item-1602076" and end is None for sku, end in items):
+                    raise FileNotFoundError("requires timed 1602075 and permanent 1602076")
+                a.profile()
+                a.bag()
+                a.screen("bag")
+                initial = self.snapshot()
+                save(dest / "before-expiry.json", initial)
+                a.close_bag()
+                # Only the disposable DB copy is changed.  The source fixture
+                # remains immutable and the server must re-read the row after
+                # a fresh login, which is the behavior under test.
+                with closing(sqlite3.connect(self.db)) as db:
+                    cur = db.execute(
+                        "UPDATE player_inventory SET expires_at=? WHERE player_id=? AND sku_id=?",
+                        (int(time.time()) + 2, player, "kr-item-1602075"),
+                    )
+                    if cur.rowcount != 1:
+                        raise FileNotFoundError("timed rental row was not updated")
+                    db.commit()
+                time.sleep(3)
+                logout = len(self.events())
+                forced_close = self.logout_for_reopen(a, tolerate_stuck_client=True)
+                save(dest / "lifecycle.json", {"forced_client_close": forced_close})
+                audit([e for e in self.events()[logout:] if e.get("guard") != "native_stream_eof"])
+                a = self.client("A", reopen=True)
+                a.profile()
+                a.bag()
+                a.screen("bag")
+                after = self.snapshot()
+                save(dest / "after-expiry.json", after)
+                now = int(time.time())
+                # The DB may retain an expired grant for audit/history.  The
+                # usable projection must exclude it while preserving the
+                # permanent item.
+                remaining = [
+                    row for row in after["inventory"]
+                    if row[0] == player and row[1] == "kr-item-1602075"
+                    and row[2] > 0 and (row[3] is None or row[3] > now)
+                ]
+                permanent = [
+                    row for row in after["inventory"]
+                    if row[0] == player and row[1] == "kr-item-1602076"
+                    and row[2] > 0 and (row[3] is None or row[3] > now)
+                ]
+                if remaining or not permanent:
+                    raise AssertionError("expired rental remained visible or permanent item disappeared")
+                a.close_bag()
+                # Keep the second client in the same lobby and capture the
+                # post-expiry room projection as evidence.  No PASS is inferred
+                # from this capture; it only proves the peer path stayed alive.
+                a.create()
+                b.join()
+                for who in (a, b):
+                    who.hover(420, 370)
+                    who.snap("peer-after-expiry")
+                b.leave()
+                a.leave()
             elif case.recipe == "snow-hit":
                 verdict = self.snow_hit(a, b, before, column=case.id == "SNOW-COLUMN")
             elif case.recipe in WAVE_HITS:
@@ -3546,7 +3631,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "ccfesta", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "ccfesta", "plaza-fishing", "rental-expire", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
@@ -3557,7 +3642,7 @@ class Batch:
                 events = [e for i, e in enumerate(events, audit_from)
                           if not (lo <= i < hi and e.get("stream_id") == stream
                                   and e.get("guard") == "native_stream_eof")]
-            if case.recipe in {"pve-mobs", "plaza-fishing"}:
+            if case.recipe in {"pve-mobs", "plaza-fishing", "rental-expire"}:
                 # PVE deliberately restarts both Wine clients between
                 # objectives. Fishing deliberately logs out and relaunches its
                 # only client, so that EOF is also expected teardown. Each

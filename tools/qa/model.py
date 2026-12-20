@@ -21,6 +21,7 @@ EDGES = {
     "sell": ("bag", "bag"),
     "delete": ("bag", "bag"),
     "cancel_delete": ("bag", "bag"),
+    "expire": ("bag", "bag"),
     "info": ("bag", "profile"),
     "close_bag": ("bag", "lobby"),
     "close_profile": ("profile", "lobby"),
