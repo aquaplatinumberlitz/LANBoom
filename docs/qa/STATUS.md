@@ -52,6 +52,22 @@ Report SHA-256 `c71be55852a73b2e00d0e08429c37f14da41131a11d12235b580ef553c09da42
 Lượt này xác nhận catalog/static và server baseline, không nâng các ca item
 runtime `NOT TESTED` hoặc `BLOCKED` thành PASS.
 
+### Bond/Trap runtime với fixture đúng · current main · 21/12/2026
+
+Đã chạy tách riêng để loại bỏ lỗi dùng nhầm fixture ở lô chung.
+`qa1221-item-bond-runtime-r2` dùng archive Bond và fixture SHA-256
+`1c4ebacc71482faee3a5f0eafc77341b08665a3197f5721f8a373de2ef04fa8f`, phát
+`139` rồi `127/sub0 kind=224`; report SHA-256
+`c595bc4e26a60e4a344f6895bdf52f20e3f82ceba6b8e0da42cf63e6867a89a0`.
+`qa1221-item-trap-runtime-r2` dùng archive Trap và fixture SHA-256
+`4f91e49a13e441bfa27926655efaaed788796062e5d0787d01866013d5479aeb`, phát
+`139` rồi `127/sub0 kind=225`; report SHA-256
+`74f8413d8c56ba08b509a66509a04f8161b60b19fb57da288e4b7352012913b0`.
+
+Hai ca đều **BLOCKED** đúng quy tắc: đã chứng minh placement/use path không
+disconnect, nhưng chưa có golden KR cho trigger, hiệu ứng, expiry, góc nhìn peer
+và charge/reset. Không suy PASS từ packet `127` đơn lẻ.
+
 ### Item runtime hồi quy Khiên · current HEAD · 21/12/2026
 
 `qa1221-item-shield-current-r1` chạy T2 trên HEAD `f658661d`, archive fixture
