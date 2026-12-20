@@ -11,7 +11,7 @@ geometries và 8.165 stock rows; `L10N` **PASS** giới hạn UI; `RUST` **PASS*
 `local/runs/qa1221-main-t1-r1/qa_report.json`.
 
 Đây là bằng chứng T1 tĩnh/server trên build hiện tại. Nó không đóng các ca Wine,
-visual, peer sync hoặc các blocker Khiên/La bàn; các verdict runtime và lịch sử
+visual, peer sync hoặc blocker La bàn; các verdict runtime và lịch sử
 FAIL/BLOCKED vẫn giữ nguyên.
 
 ### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
@@ -24,14 +24,14 @@ sống/chết, timing, peer sync và nguy cơ văng:
 | ID | Mức | Trạng thái build hiện tại | Bằng chứng còn thiếu |
 |---|---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
-| `ITEM-SHIELD-BLOCK` | P0 | **BLOCKED** | Đã có golden KR về lá chắn chặn tia nước và kích hoạt CTRL; còn đo runtime thời lượng, tiêu hao, hit và peer |
+| `ITEM-SHIELD-BLOCK` | P0 | **PASS** | `qa1221-item-shield-r21`: chặn tia đầu, đúng một lần tiêu hao, peer `shield170`, hết hạn rồi chết/settlement |
 | `ITEM-SENSOR-USE` | P1 | **BLOCKED** | Đã có golden KR về việc hiển thị nơi tia nước chạm; còn đo runtime thời hạn, tiêu hao và hiệu ứng peer |
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
 lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
-được suy rộng cho Shield/Sensor; hai ca BLOCKED vẫn là blocker Open Beta của nhóm
-item dùng trong trận.
+được suy rộng cho Shield/Sensor; Sensor vẫn là blocker Open Beta của nhóm item
+dùng trong trận.
 
 Kiểm dữ liệu hiện tại đạt `Content census OK: 1.151 maps, 335 items`; bộ kiểm pack
 `tools.test_kr_pack_items` và `tools.test_kr_pack_install` đạt 15/15, còn các test
