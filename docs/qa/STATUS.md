@@ -14,6 +14,8 @@ QA harness `tools/qa/wine.py` hiện tách grant LuckyCard `f6-lc-*` khỏi inva
 
 Sau khi dùng đúng fixture PvP `four782-refs`, lượt `qa1220-pvp-four-f6-r9-lucky-dismiss` đã vào trận và nhận settlement nhưng vẫn **BLOCKED** ở ảnh kết quả: LuckyCard phủ hoặc làm mất bảng kết quả của B/C/D trước khi golden label được đọc. Report SHA-256 `d22bbc3cf005a3ed1d90358576ba70f6573267b96e7be40d83aac2c73dfcfa44`; không suy PASS từ packet/DB.
 
+Runner đã được sửa để ghi semantic evidence trước visual verdict. Lượt `qa1220-pvp-four-f6-r11-semantic-luckycard` xác nhận trận Forest07 hoàn tất, bốn player có settlement `100/30/100/30`, LuckyCard grant `+1500` có `C→S 216`, và cả bốn stream nhận `S→C 180`; `visual-status.json` ghi B/C/D không đọc được golden result. Vì vậy ca vẫn **BLOCKED cho visual**, nhưng phần gameplay/transaction đã có bằng chứng trực tiếp trong `settlement.json` và `f6-lucky-card-pvp.json`. Report SHA-256 `3c97f5290e908dea1fd904a8251419974472ee835d9cfe4344d6e3c270c70e50`.
+
 Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-retry18` đã hạ đủ 18 object Golem (`4..21`) trước opcode 175, nhưng toàn ca vẫn **BLOCKED** ở nhánh MonPen defeat vì late sampling bỏ lỡ result panel. Report SHA-256 `9537bae75e1323bf3bb5baada9b95bd066934c6eda398bb032764ba30268bd4d`. Đây là cơ sở để giữ retry recipe và điều tra lifecycle/overlay riêng, không đóng PVE-MOBS PASS.
 
 `PVP-FOUR-DROP` trên cùng fixture F6 (`qa1220-pvp-four-drop-f6-r2`) cũng vào được chuỗi host drop/rejoin nhưng bị **BLOCKED** khi LuckyCard che result của A/C/D trước khi golden đọc được. Report SHA-256 `8652bd1c160e5feabe4db58ec185e2a0d472261d68d712f90383801e8231178d`; không suy kết luận đồng bộ/settlement từ ca chưa đủ ảnh.
