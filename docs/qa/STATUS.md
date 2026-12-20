@@ -89,6 +89,15 @@ fixture đường dẫn được giữ riêng.
 
 ### Forest02 / Forest14 multiplayer runtime · current archive · 20/12/2026
 
+EN `PVP-FOUR-DROP` hiện **BLOCKED (oracle)**, không phải gameplay PASS/FAIL:
+`qa1220-pvp-four-drop-en-current-r1` đã quan sát trận, host disconnect,
+settlement và rejoin nhưng raw FAIL vì thiếu `host1`; các retry r2/r3/r4 lần
+lượt thiếu `idle0`, `ready0`, `empty0`. Không dùng crop tự sinh để chấm PASS.
+Các report raw được giữ tại `local/runs/qa1220-pvp-four-drop-en-current-r1..r4/`
+(r4 SHA-256 `14fa36df240b06ef8cebe7cbc9746e009074ad72d7031258f222bf8e672f1b94`).
+Cần bộ golden EN đầy đủ trước khi đóng nhánh drop EN; ca VI tương ứng đã PASS
+ở các run độc lập trước.
+
 Lượt `qa1220-pvp-forest02-14-current-r2` chạy trong `unshare -Urn` trên
 server archive `qa1219-chardeco-server-patched.tar.gz` SHA-256
 `b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, client
