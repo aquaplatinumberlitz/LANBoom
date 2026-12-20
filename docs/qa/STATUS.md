@@ -1,4 +1,522 @@
-# LANBoom · QA trước Open Beta · 19/12/2026
+# LANBoom · QA trước Open Beta · 20/12/2026
+
+### Shop catalog alignment on F6 candidate · 20/12/2026
+
+`SHOP-FULL` được chạy lại sau khi đồng bộ `server/shop-ssi1/fxstock0.ini` và
+`fxstock1.ini` với các file VI đã đóng gói trong client F6. Hai file lệch trước đó
+làm checksum Stage20 không khớp, buộc client tải lại stock qua `521→64` nhưng vẫn
+không dựng danh sách Shop. Bản thử server riêng có SHA-256
+`da63aacac742593a5122d52bd9fc898cb370cece11d82c8294af2151c06a2c36`; không sửa
+archive hay bằng chứng lịch sử.
+
+Trên cùng client F6 (`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`)
+và DB Schema 19 (`b128debed432d8f859f62ab01c12c0df042eef8fad242151a0af1d104f2900ff`),
+`SHOP-OPEN` đạt PASS (run `qa1220-shop-align-r7`, report SHA-256
+`1db333657df547a80173cdaef9b4e917ddde99b891e0ce2e6018ed17517a407d`). Sau khi
+thay golden dialog VI đúng bản render F6, `SHOP-FULL` đạt **PASS** (run
+`qa1220-shop-align-r11`, report SHA-256
+`987f303a415b1e96f3bc8ae1b43b57001405bfcf1d88a8250ad64a0e4535572a`; evidence
+`local/runs/qa1220-shop-align-r11/SHOP-FULL/1/`). Ca kiểm đủ UI, cửa sổ hành động,
+từ chối túi đầy và không mutation DB; các raw FAIL trước đó vẫn giữ nguyên.
+
+### GEAR-CYCLE runtime trên F6 candidate · 20/12/2026
+
+Lượt `qa1220-gear-cycle-f6-r2` chạy trên main merge commit `1ebdd2eb` với server F6
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client F6
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và fixture
+Schema 19 riêng (`62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`).
+`CATALOG` đạt 373 map geometries / 8.165 stock rows. `GEAR-CYCLE` đạt **PASS**:
+Kính `1600437`, Cánh `1600161` và MotionBlur `1600014` lần lượt gắn, hiện ở
+trận trên cả hai client, tháo ra và khôi phục inventory/equipment; ví không đổi.
+Golden crop KR-00967 và native slot đều được kiểm, không có giao dịch thừa.
+Report SHA-256 `e80d6ac8eec9f451986fcf297006a6f345f75bb7cbc37842ef86cfb8e9c9d4bf`,
+evidence tại `local/runs/qa1220-gear-cycle-f6-r2/GEAR-CYCLE/1/`.
+
+Lượt r1 giữ **BLOCKED** riêng do worktree thiếu golden crop host-local; không phải lỗi
+game và không ghi đè raw. PASS này chỉ đóng ba lớp CharDeco trong fixture; mũ, áo, boom,
+EN/KO, Windows và toàn bộ catalog vẫn chưa được suy rộng. Vì bundle F6 thay đổi hash
+server/client so với aggregate 19/12, không cộng chéo các PASS lịch sử; các nhóm ảnh hưởng
+khác phải chạy lại khi dùng F6 làm baseline.
+
+### BAG-EXPAND runtime trên F6 candidate · 20/12/2026
+
+Lượt `qa1220-bag-expand-f6` chạy trên cùng server/client F6 và DB Schema 19 riêng
+(`eac8ab4ba67bf27017f7c5cdd4a1d86a3232f506c0a4ca1e717fe7cc63f66179`).
+`CATALOG` đạt 373 map geometries / 8.165 stock rows. `BAG-EXPAND` đạt **PASS**:
+Shop native mua +1/+5/+10 trang (`1600017`, `1601690`, `1601684`), túi đi từ
+20 → 21 → 26 → 36 trang, Xu bị trừ đúng `900/4.050/8.100`, item được cấp đúng
+một lần; thử vượt trần bị client từ chối trước `506`, không đổi ví hoặc kho.
+Report SHA-256 `7d2e2fc07dfbe5d3bc563da94c56437c945b593c2d7da657eabeca7332cafc73`,
+evidence tại `local/runs/qa1220-bag-expand-f6/BAG-EXPAND/1/`.
+
+Đây là PASS hành vi trên VI/F6 với fixture đủ tiền; chưa suy rộng EN/KO, Windows hoặc
+đường mở rộng trong Unlock All (đã có giới hạn 40 trang).
+
+### SHOP-FULL trên F6 candidate · 20/12/2026
+
+Các lượt `qa1220-shop-full-f6-short*` và `qa1220-shop-full-f6-full*` giữ raw riêng.
+Lượt đầu thiếu tiền dừng `S1 exited before ready`; lượt đầy túi ban đầu bị chặn vì
+fixture có item thuê hết hạn. Sau khi tạo fixture Schema 19 sạch với 160 item vĩnh viễn,
+server trả đủ `SHOP-OPEN` packets (`521/746/523`) nhưng client F6 vẫn hiện
+`ĐANG CẬP NHẬT`, không dựng tab/danh sách hàng (`011-A-shop.png`,
+`012-A-shop.png`); runner dừng ở anchor `characters`. Đây là **FAIL_RUNTIME/P1
+(Shop render/package)** cần điều tra l10n/sprite packaging, chưa phải kết luận debit
+hoặc “túi đầy”. Report SHA-256 `c745309e372df01b5e88821370944dfbdc2e531c3fe31dd927013e5da85366d0`,
+evidence `local/runs/qa1220-shop-full-f6-full-r4/SHOP-FULL/1/`.
+
+Runner đã sửa điều kiện full-bag từ `==160` thành `>=160` để không báo sai khi F6 cấp
+thêm vé `991020`; unit runner **35/35 PASS**. Bản sửa chỉ thuộc tools QA, không đổi
+server/client. Cần đóng gói lại `fx.idx`/Shop l10n-sprite từ pipeline F6 rồi chạy lại
+SHOP-FULL; giữ nguyên mọi raw FAIL/BLOCKED trước đó.
+
+### F6-12 và Shop KO · cập nhật sau checkpoint F6 · 20/12/2026
+
+F6-12 CCFesta đã được kế thừa từ commit `e940e213` và giữ **PASS WINE THẬT
+(offline adapter)**. Bằng chứng chu kỳ này nằm ở `/mnt/m2sata/lanboom-f6/
+local/f6-festa-vote-step2f/`: `C→S 268 sub 16`, `S→C 666 sub 37`, SQLite ghi
+`f6_ccfesta_votes(map_id=900001)`, vé `kr-item-991020` giảm `2→1` và relogin
+giữ vote. Không có thay đổi nào vào client nguồn hoặc server production; giới
+hạn còn lại là chưa xác nhận client KR nguyên bản không patch.
+
+Lượt `qa1220-shop-open-ko-current-r2` chạy độc lập trên cùng archive hiện tại,
+client KO và DB thử riêng: `CATALOG` và `SHOP-OPEN` đạt **PASS** với action
+window, UI và DB, report SHA-256
+`f89f0653f48ff5130f5467540478cd9e710380cbcc9a9e097bc63e9a09f69b1f`, evidence
+tại `local/runs/qa1220-shop-open-ko-current-r2/`. Anchor `characters` dùng crop
+đã kiểm mắt từ render KO cùng build để tháo blocker oracle; vì vậy đây là PASS
+runtime của mở Shop, chưa đóng nghiệm thu đầy đủ sprite/danh mục KO. Các lượt
+`qa1220-shop-open-ko-current-r1` và EN purchase trước đó vẫn giữ nguyên raw
+BLOCKED/fixture, không bị ghi đè.
+
+Ảnh EN `qa1220-shop-purchase-en-current-r1/RC3-18/1/007-A-characters.png`
+cho thấy hàng lọc thứ hai đang là `Featured/New/Hot/...`, trong khi cùng thao
+tác trên VI/KR là `T.cả/Boom/Nón/...`; runner vì thế bấm vào nhóm khác và chưa
+chứng minh được SKU `kr-item-1602075` có xuất hiện ở vị trí mua. `RC3-18` EN
+tiếp tục giữ **BLOCKED (locale/category fixture)**, không quy kết lỗi debit/grant
+cho server.
+
+### GEAR-RENT expiry · current F6 candidate · 20/12/2026
+
+`qa1220-gear-rent-expire-current-r7` đạt **GEAR-RENT PASS** trên server
+candidate `qa1220-f6-candidate/BoomServer-Linux.tar.gz` SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client VI
+và fixture Schema 19 riêng. Lượt chạy kiểm tra runtime trước/sau: item thuê
+`kr-item-1602075` có mặt trước khi đặt TTL ngắn, sau relogin không còn trong
+usable projection, item vĩnh viễn `kr-item-1602076` vẫn còn, DB/account và
+client B vẫn hoạt động. Report SHA-256
+`aec0883642e7af36d782d2d6c3a0c1eeb0c639ed72e25f10e9006b617fb8220a`, raw
+evidence tại `local/runs/qa1220-gear-rent-expire-current-r7/`.
+
+Giới hạn lifecycle được ghi riêng trong `GEAR-RENT/1/lifecycle.json` và
+`logout-forced-client.txt`: sau dialog thoát, `CA.exe` không tự kết thúc nên
+runner phải đóng cưỡng bức client A để tiếp tục relogin. Đây là một dấu hiệu
+lifecycle cần theo dõi, không được dùng để suy rộng thành PASS cho launcher
+thoát tự nhiên hoặc Windows. Các lượt r1–r6 lỗi fixture/cleanup/audit vẫn giữ
+nguyên làm lịch sử, không cộng vào PASS hiện tại.
+
+### PLAZA-FISHING runtime · current F6 candidate · 20/12/2026
+
+`qa1220-plaza-fishing-f6-current-r2` đạt **PLAZA-FISHING PASS** trên server
+candidate `qa1220-f6-candidate/BoomServer-Linux.tar.gz` SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client
+VI từ gói F6 và fixture Schema 19 riêng. Runtime đã kiểm vào Pond1, cast,
+bite, catch, cộng đúng `+500` Lucci, kéo thêm không tạo thưởng kép, trở về
+lobby và relogin cùng DB vẫn giữ số dư. Report SHA-256
+`866ddf6acea8ea52f6015f9cfc1fa06aed6f381b753d57cfcbf094613b369d81`, raw
+evidence tại `local/runs/qa1220-plaza-fishing-f6-current-r2/`.
+
+`lifecycle.json` ghi `forced_client_close=true`: CA.exe không tự kết thúc sau
+exit dialog nên runner đóng client tạm thời để kiểm relogin. PASS này xác nhận
+logic câu cá và persistence; chưa suy rộng sang peer view, hết hạn vật phẩm
+câu cá hoặc launcher/Windows lifecycle.
+
+### CUSTOM-MAP runtime · current F6 candidate · 20/12/2026
+
+`qa1220-custom-map-f6-current-r3` đạt **CUSTOM-MAP PASS** trên server
+candidate F6 (`qa1220-f6-candidate/BoomServer-Linux.tar.gz`, SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`) và gói
+client F6. Lượt chuẩn chạy với `KR_HEADLESS_NO_CEF=1`: tạo/sửa/lưu map, upload
+và lưu store, mở lại map, đồng bộ hai client, vào trận, nhận đủ kết quả
+`175/180` và quay về phòng. Report SHA-256
+`4b29c019bc8829388a4ed86f81980b5df5bf3c03608b956f97c41a14a5bce977`, evidence
+`custom-map-evidence.json` tại `local/runs/qa1220-custom-map-f6-current-r3/`.
+
+Lượt r1 bị **FAIL_RUNTIME** do thiếu biến môi trường headless, khiến CEF làm
+CA.exe crash trước publish; r2 đã upload được nhưng recipe cũ bỏ sót chuyển
+`175→180` quá nhanh. Hai raw run vẫn giữ nguyên lịch sử, không cộng vào PASS.
+Giới hạn còn lại: chưa kiểm EN/KO hoặc Windows; CEF headless phải tiếp tục dùng
+cờ trên trong Wine/Xvfb.
+
+### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
+
+`qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời
+giữa Boss→Golem, chủ tiếp tục và nhận kết quả đúng, không roster chồng lấn hay
+thưởng kép. Report SHA-256
+`9e574d7ba84bc123ec400fedf35b00addb59c8ec21544a248d69b0e3696d3a60`, evidence
+tại `local/runs/qa1220-boss-guest-quit-current-r1/`.
+
+`qa1220-boss-host-quit-current-r1` đạt **BOSS-HOST-QUIT PASS**: chủ rời sau
+chuỗi đánh Boss, khách tiếp tục xử lý Golem và nhận kết quả đúng; không có
+roster chồng lấn hoặc thưởng kép. Report SHA-256
+`ba67f33d5efefb1b3afb9ad29ff704da4bd7f29fd7e06d50b2bd479270e6e649`, evidence
+tại `local/runs/qa1220-boss-host-quit-current-r1/`.
+
+`qa1220-golem-guest-quit-current-r1` đạt **GOLEM-GUEST-QUIT PASS**: khi khách
+rời MonGolem01, chủ vẫn đặt bom, nhận kết quả thua và settlement đúng một lần;
+không có victory/reward sai. Report SHA-256
+`3681f1c8f649cb1b8d0944324c1bfa983a8c1d233c345e5dc87d295b2b4fae1e`, evidence
+tại `local/runs/qa1220-golem-guest-quit-current-r1/`.
+
+`qa1220-golem-host-quit-current-r1` đạt **GOLEM-HOST-QUIT PASS**: sau khi chủ
+phòng rời MonGolem01, khách vẫn đặt bom và nhận kết quả thua bình thường; không
+có PvP victory hoặc thưởng sai. Report SHA-256
+`40cbc19c098a67655515dcedd802e5b5cff21a0778e06c3f709510f55c1a05fe`, evidence
+tại `local/runs/qa1220-golem-host-quit-current-r1/`.
+
+`qa1220-boss-defeat-current-r1` đạt **BOSS-DEFEAT PASS**: hai client dọn
+Boss, chuyển sang Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và
+settlement một lần không thưởng kép. Report SHA-256
+`14e2f282069dd057c57c77a1dd405863599dd97a064286f82350651cf2646e61`, evidence
+tại `local/runs/qa1220-boss-defeat-current-r1/`.
+
+`qa1220-boss-timeout-current-r1` đạt **BOSS-TIMEOUT PASS**: hai client chạy
+hết đồng hồ Boss, nhận kết quả thua và một settlement mỗi phía, rồi trở về
+sảnh. Report SHA-256
+`658a91853027f172ea5bbff473f7b2948ae6074c727ea677afb9293d87bdb7bd`, evidence
+tại `local/runs/qa1220-boss-timeout-current-r1/`.
+
+`qa1220-monster-timeout-snow-current-r1` đạt **SNOW-TIMEOUT PASS**: hai HUD
+hết giờ, cả hai client nhận kết quả thua một lần, settlement/DB khớp và trở về
+sảnh. Report SHA-256
+`020a28d885505166e593a96bf1e54a63f4d45cb23415526230e8f10d271ec7d7`, evidence
+tại `local/runs/qa1220-monster-timeout-snow-current-r1/`.
+
+Lô `qa1220-monster-defeat-seal-turtle-current-r1` đạt **SEAL-DEFEAT PASS** và
+**TURTLE-DEFEAT PASS**. Cả hai map đều kiểm hai phía đặt bom tách nhau, chết,
+hiện bảng thua và settlement một lần không thưởng kép. Report SHA-256
+`f533a4dedde6a082e9e320be5eb1a3e1caa61232dbcd1a15eb3bb7c1b4a83a59`, evidence
+tại `local/runs/qa1220-monster-defeat-seal-turtle-current-r1/`.
+
+`qa1220-monster-defeat-pen-current-r1` đạt **PEN-DEFEAT PASS**: hai client
+chết do bom riêng, nhận bảng thua và settlement một lần trên MonPen01, không
+phát sinh thưởng kép. Report SHA-256
+`f363eb21707e885bf109dd54aaf63df0f287ef9ec8b37141ecb415d78bc03561`, evidence
+tại `local/runs/qa1220-monster-defeat-pen-current-r1/`.
+
+`qa1220-monster-defeat-snow-current-r1` đạt **SNOW-DEFEAT PASS**: hai phía
+đặt bom tách nhau, nhận HELP marker, chết và hiện bảng thua; settlement/DB
+chạy một lần không thưởng kép. Report SHA-256
+`d2829d65e6f9161200d62b3385b3d4b4c313d0730f96b4a58ae9726396fb191b`, evidence
+tại `local/runs/qa1220-monster-defeat-snow-current-r1/`.
+
+`qa1220-monster-hit-snow-current-r1` đạt **SNOW-HIT PASS**: hai client thực
+hiện đủ các hit thứ ba trên MonSnowBear07, số lần loại bỏ khớp packet `205`,
+không tuyên bố thắng hay kiểm ảnh đếm quái. Report SHA-256
+`c8ab7302b1fb3cb0707998c27b248c887595cf3415d800842db0c94b9aba3c02`, evidence
+tại `local/runs/qa1220-monster-hit-snow-current-r1/`. Các ca Snow timeout,
+defeat và column vẫn là các biến thể riêng chưa đóng.
+
+Lượt retry `qa1220-monster-hit-turtle-current-r2` đạt **TURTLE-HIT PASS**:
+hai MonTurtle01 bị loại trên cả hai stream, không phát sinh tuyên bố thắng hay
+thưởng ngoài ca. Report SHA-256
+`f15f1028eee5cb46afe083c27c58c4a9eabb87d3665cf54c919b941bc1fe781c`, evidence
+tại `local/runs/qa1220-monster-hit-turtle-current-r2/`. Lượt r1 có một hit
+nhưng người chơi chết trước khi hoàn tất và được giữ BLOCKED như bằng chứng
+lịch sử; retry xác nhận chuỗi hợp lệ.
+
+Lượt `qa1220-monster-hit-pen-seal-current-r2` chạy trong `unshare -Urn` với
+server archive hiện tại, client VI và fixture Monster KR. `PEN-HIT` **PASS**:
+đánh và loại bỏ bốn quái MonPen01 trên cả hai stream, không tuyên bố thắng và
+không đổi thưởng ngoài ca. `SEAL-HIT` giữ **BLOCKED** vì ba lần đặt bom không
+tạo được hit MonSeal01 khi cả hai người còn sống; bằng chứng cho thấy đặt bom
+đã relay đúng nhưng `hits=[]`, không đủ để kết luận lỗi server hay luật quái.
+Report SHA-256 `6fd176143679745a413fd2d30d5ebb5a9ebc88c460bfaa6d79fd9c0c8aefbff0`,
+evidence tại `local/runs/qa1220-monster-hit-pen-seal-current-r2/`. Lượt r1 lỗi
+fixture đường dẫn được giữ riêng.
+
+### Forest02 / Forest14 multiplayer runtime · current archive · 20/12/2026
+
+EN `qa1220-pvp-quit-en-current-r1` đạt **PVP-QUIT PASS** trên cùng archive:
+host rời giữa trận, các phía còn lại nhận settlement/DB đúng và quay về sảnh;
+UI/action window không có lỗi EN quan sát được. Report SHA-256
+`f19d8e1c9ce324d28a78986faa3d5c8204357684b7acacfa7eee3c975f431714`, evidence
+tại `local/runs/qa1220-pvp-quit-en-current-r1/`. Đây chỉ đóng biến thể quit
+EN, không suy rộng sang drop/reconnect, Rank, Boss hoặc Windows.
+
+KO `qa1220-pvp-quit-ko-current-r1` cũng đạt **PVP-QUIT PASS**: host rời giữa
+trận, các client còn lại settlement/DB đúng và về sảnh. Report SHA-256
+`268efde7d94933411968ae28e984ac71a7878c0adc86f34745933f4756233663`, evidence
+tại `local/runs/qa1220-pvp-quit-ko-current-r1/`. Chỉ đóng quit KO; drop,
+reconnect, Rank, Boss và Windows vẫn mở.
+
+EN `PVP-FOUR-DROP` hiện **BLOCKED (oracle)**, không phải gameplay PASS/FAIL:
+`qa1220-pvp-four-drop-en-current-r1` đã quan sát trận, host disconnect,
+settlement và rejoin nhưng raw FAIL vì thiếu `host1`; các retry r2/r3/r4 lần
+lượt thiếu `idle0`, `ready0`, `empty0`. Không dùng crop tự sinh để chấm PASS.
+Các report raw được giữ tại `local/runs/qa1220-pvp-four-drop-en-current-r1..r4/`
+(r4 SHA-256 `14fa36df240b06ef8cebe7cbc9746e009074ad72d7031258f222bf8e672f1b94`).
+Cần bộ golden EN đầy đủ trước khi đóng nhánh drop EN; ca VI tương ứng đã PASS
+ở các run độc lập trước.
+
+Lượt `qa1220-pvp-forest02-14-current-r2` chạy trong `unshare -Urn` trên
+server archive `qa1219-chardeco-server-patched.tar.gz` SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, client
+VI và fixture `four782-refs.json`. `PVP-FOREST02` và `CAPTAIN-FOREST14` đều
+**PASS**: bốn client vào trận thật, action window, kết quả/settlement và DB
+đều khớp, rồi trở về sảnh. Report SHA-256
+`689b4928e63b1d4c5c085e49a365fb1d3a38cb9a6c52a1177d39c92bde2d1a3b`, evidence
+tại `local/runs/qa1220-pvp-forest02-14-current-r2/`. Lượt r1 bị BLOCKED do
+thiếu `unshare -Urn` được giữ nguyên; EN/KO, timeout, reconnect và Windows của
+hai map vẫn chưa được suy rộng từ PASS VI này.
+
+### Shop localized smoke · current archive · 20/12/2026
+
+`qa1220-shop-open-en-current-r4` đạt **SHOP-OPEN PASS** trên server archive
+hiện tại, client EN và fixture Shop EN có golden phù hợp: mở Shop, duyệt,
+thoát và trở lại sảnh với UI/action window và DB hợp lệ. Report SHA-256
+`a4cb8846190d6c1a639393a234def8c9a131646e85fc8f133862c985be782cc4`, evidence
+tại `local/runs/qa1220-shop-open-en-current-r4/`. Các lượt r1/r3 dùng nhầm
+refs Monster/pack refs và giữ raw FAIL; không cộng vào PASS. Đây chỉ là smoke
+EN, chưa đóng danh mục, giá, sprite, mua–trang bị hay KO/Windows.
+
+KO `qa1220-shop-open-ko-current-r1` giữ **BLOCKED (oracle)**: archive/gameplay
+đã khởi động và CATALOG PASS nhưng golden KO hiện có không khớp vùng
+`characters`, nên không chấm mù UI Shop. Report raw SHA-256
+`c28433dc35e1749567ba3b7f117733835db4203d00fcf895719d32c128d87bae`, evidence
+tại `local/runs/qa1220-shop-open-ko-current-r1/`; cần golden Shop KO đúng
+build trước khi kết luận.
+
+EN `RC3-18` chưa đóng được: `qa1220-shop-purchase-en-current-r1` quan sát Shop
+và debit/giao diện nhưng dừng ở `boom_row`; retry r2 dùng refs khác lại dừng ở
+`lobby`. Đây là fixture/golden không khớp SKU và layout hiện tại, chưa đủ bằng
+chứng để gọi lỗi mua hàng. Raw report SHA-256 lần đầu
+`8bab89bdbadfad02107d4f29299a416524a5073cea306cbaffac8b6521b6c652`, retry
+`1e53b68ee12193d4759bd952ffa4756c29f95bbd937afcd10f82e1c5a95dc3b3`, evidence
+tại `local/runs/qa1220-shop-purchase-en-current-r1/` và `...-r2/`.
+
+### KO multiplayer PvP runtime · current gameplay archive · 20/12/2026
+
+Lượt `qa1220-pvp-four-ko-current-r1` đã hoàn tất **PVP-FOUR PASS** trên
+`qa1219-chardeco-server-patched.tar.gz` (server SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`) với
+client KO và oracle KO candidate. Hai đội 2v2 trên Forest07 vào trận thật,
+kiểm action window, kết quả/settlement và DB của bốn phía rồi trở về sảnh.
+Report SHA-256 `365babb43c3042e631892ce0a6d084f18694dca698fe0f70d9902a498ede4f79`,
+evidence tại `local/runs/qa1220-pvp-four-ko-current-r1/`. Đây là PASS hành vi
+runtime KO; oracle `choose`/ảnh KO vẫn là candidate từ render KR, nên chưa đóng
+nghiệm thu ảnh đa ngôn ngữ KO hoặc các biến thể drop, quit, timeout, Rank và
+Windows.
+
+### Independent multiplayer PvP regression · current gameplay archive · 20/12/2026
+
+Lượt `qa1220-pvp-independent-r2` hoàn tất độc lập trong khi phiên F6 vẫn chạy,
+trên server archive `qa1219-chardeco-server-patched.tar.gz` SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture
+`qa1216-pvp-mp.json` SHA-256 `d8f4ea610e211f72540cd129fef0727b8cb53d81c11466d2ccbe197b94eba6c3`,
+client VI `72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790` và
+pack `e2cd8ea55db6c5294132f6ab7c14f5adbc312e5ce4d6e635656a777c5756a4c6`.
+`CATALOG`, `PVP-FOUR` và `PVP-REWARDS` đều **PASS**; hai ca PvP xác nhận
+UI/action window và settlement/DB trên chuỗi multiplayer được fixture yêu cầu.
+Report SHA-256 `bf174ec96d5273e077b9190da6aefac850dd058e796288faae37c6e18596a8ee`,
+evidence tại `local/runs/qa1220-pvp-independent-r2/`. Đây là bằng chứng VI
+trên archive hiện tại; chưa suy rộng sang draw/quit/drop, 6 ghế, Captain,
+Rank, EN/KO, Windows hoặc toàn bộ map.
+
+Lượt tiếp theo `qa1220-captain-independent-r1` dùng cùng archive/client và
+fixture, chạy hai map đại diện cho Săn thủ lĩnh: `CAPTAIN-FOREST02` và
+`CAPTAIN-FOREST14` đều **PASS** với UI/action window và settlement/DB khớp.
+Report SHA-256 `2b3240fe1f2b732f14a3fa65c6a48c4540e9e5204110239f1f61a3828b05460f`,
+evidence tại `local/runs/qa1220-captain-independent-r1/`. Đây là PASS runtime
+VI cho hai map; các biến thể timeout, quit/drop, 6 ghế, chuyển đội trưởng,
+EN/KO và Windows vẫn chưa được đóng.
+
+`qa1220-pvp-draw-independent-r1` cũng **PASS** ca hòa PvP trên cùng archive,
+fixture và client VI: UI/action window, hai phía và settlement/DB được runner
+kiểm chứng. Report SHA-256 `8af543faa9740dc05bc29fd837c28746fdd0ee35f2a4902daaf52b5da6660281`,
+evidence tại `local/runs/qa1220-pvp-draw-independent-r1/`. Đây chỉ đóng biến
+thể hòa Forest07; timeout 120 giây, quit/drop, 6 ghế, Rank, EN/KO và Windows
+vẫn chưa được đóng.
+
+### Independent Monster/Boss runtime regression · current gameplay archive · 20/12/2026
+
+Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive server `qa1219-chardeco-server-patched.tar.gz` SHA-256 `b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture `monster456.json`, client VI. Catalog đạt `373 map / 8.165 stock`.
+
+- `qa1220-monster-independent-r2`: `BOMB-COLLIDE`, `BOMB-HOLD`, `GOLEM-MISS` **PASS**. Report SHA-256 `151b86424f46d3233d76eb25d0366dc9350a08008b07d3a75aa3a8b44c40fcee`; evidence tại `local/runs/qa1220-monster-independent-r2/`.
+- `qa1220-boss-independent-r3`: `BOSS-WIN` và `PVE-BOSS` **PASS**. PVE-BOSS xác nhận 10 hit Boss, HP/result packet và chuyển sang Golem trên hai client. Report SHA-256 `e5c9a0c1abc0533eca34a94afe858304b8d2e429d23bf857509644f11e824cb3`; evidence tại `local/runs/qa1220-boss-independent-r3/`.
+
+Lượt `qa1220-monster-independent-r1` bị BLOCKED do archive F6 tối giản thiếu `MonWarsBBR/MonGolem01`; lượt `qa1220-pve-boss-independent-r1/r2` giữ FAIL/BLOCKED S1 exit trước Ready. Các raw run được giữ riêng, không cộng vào verdict mới. `BOSS-GOLEM`, các roster Monster khác, timeout/quit/drop và EN/KO vẫn chưa kiểm trong lô này.
+
+### Monster/PVE đa ngôn ngữ · candidate hiện tại · 20/12/2026
+
+Lượt `qa1220-pve-mobs-en-current-r1` chạy trên server archive SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, client EN
+`533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`, đạt
+**PVE-MOBS PASS**: hai client vào trận thật, spawn/AI, hit/removal hai phía,
+đường thua có settlement và đường thắng đủ mục tiêu, thưởng và về sảnh. Report
+SHA-256 `cb63540276a5b6ad15f0e97f6efe5161608302e8e3b958d2a4374e2d1ca75582`,
+evidence tại `local/runs/qa1220-pve-mobs-en-current-r1/`.
+
+KO lượt đầu `qa1220-pve-mobs-ko-current-r1` và retry `r2` giữ raw FAIL do
+fixture trỏ golden `choose` tiếng Việt và crop toàn desktop, không phải lỗi game.
+Sau khi tạo fixture oracle riêng, crop từ render KR 00967 trong run (`r3`),
+`qa1220-pve-mobs-ko-current-r3` đạt **PVE-MOBS PASS** cùng chuỗi semantic trên;
+report SHA-256 `c9bf497d62d7429e989afbaf636b33f862e6d7d600d0131e2c74c53e508c6c9b`,
+evidence tại `local/runs/qa1220-pve-mobs-ko-current-r3/`. Golden `choose` KO
+này là candidate lấy từ client KR để tháo blocker harness, chưa phải bộ golden
+KO độc lập đầy đủ; vì vậy PASS này đóng hành vi gameplay KO, còn nghiệm thu ảnh
+toàn màn hình KO và các mode khác vẫn mở.
+
+Lượt `qa1220-pve-boss-en-current-r1` đạt **PVE-BOSS PASS** trên cùng server
+archive và client EN: 10 lần đánh Boss, các mốc HP, packet kết quả và chuyển
+Boss → Golem khớp ở cả hai client, sau đó settlement/lobby hoàn tất. Report
+SHA-256 `dfb049d9c52105d2b023a0585a8b853ea21ea6b36bfb6bb77415ddaa148e3606`,
+evidence tại `local/runs/qa1220-pve-boss-en-current-r1/`.
+
+`qa1220-pve-boss-ko-current-r1` chạy cùng chuỗi trên KO oracle candidate và
+cũng đạt **PVE-BOSS PASS**; 10 hit, HP/result và chuyển stage khớp hai phía.
+Report SHA-256 `9151df28355a748b39790e22bc57db312d1ac51b5034ef8722161722178feaf7`,
+evidence tại `local/runs/qa1220-pve-boss-ko-current-r1/`. Giới hạn golden KO
+candidate và các mode/lifecycle khác vẫn giữ nguyên như mục trên.
+
+### Independent Shop smoke · current gameplay archive · 20/12/2026
+
+Lượt `qa1220-shop-independent-r1` dùng archive hiện tại và fixture Shop
+`qa1218-shop-exact-current.json`, client VI. `CATALOG`, `SHOP-OPEN` và `RC3-18`
+(mua một món, kiểm debit/grant và mở lại túi) đều **PASS** với UI/action window
+và DB. Report SHA-256
+`a889b79e31ca8813b364e065ac7ab78c9f780633066ce555d50f5e69415652fb`, evidence
+tại `local/runs/qa1220-shop-independent-r1/`. `GEAR-CYCLE` giữ **BLOCKED** vì
+fixture private chưa khai báo SKU/slot/crop golden cho chuỗi đeo–chơi–tháo;
+không suy PASS từ hai ca Shop.
+
+Hai ca Shop/túi bổ sung trên archive hiện tại cũng đạt **PASS**:
+`qa1220-shop-full-independent-r1` kiểm từ chối khi túi đầy/thiếu Xu, không
+phát sinh mutation (report SHA-256
+`f323b8ab76a2c7d546ff8d17175e1939eaae1cf720d2d01085f9c9f762df3783`), còn
+`qa1220-bag-expand-independent-r1` kiểm mở rộng 1/5/10 trang và giới hạn 40
+trang (report SHA-256
+`06c89e1200e06e3c6bdf7f9d12add2351b903b2656684c46d900b6c0b0fad36a`).
+Evidence tương ứng nằm trong hai thư mục `local/runs/` cùng tên; đây vẫn là
+kiểm runtime VI trên archive này, chưa suy rộng toàn bộ catalog hay EN/KO.
+
+`qa1220-level-expired-independent-r1` đạt **LEVEL-EXPIRED PASS**: vật phẩm
+1600040 hết hạn không còn làm lệch huy hiệu phòng trên cả hai client. Report
+SHA-256 `68323a9c1396031127c3142dc9e94a9e75f2a3c345f15224deb41cdf53693836`,
+evidence tại `local/runs/qa1220-level-expired-independent-r1/`. `GE-BUG-015`
+trong cùng run vẫn **BLOCKED** vì cần fixture kiểm soát riêng cho mốc level
+16/31 và thời điểm +15; raw verdict được giữ nguyên, không suy từ ca hết hạn.
+
+Đã gỡ blocker fixture của `GEAR-CYCLE`: `qa1220-gear-cycle-independent-r1`
+chạy ba lớp CharDeco (`glasses`, `wing`, `motionblur`) trên archive hiện tại,
+đối chiếu golden KR-00967 và góc nhìn peer. Cả đeo, tháo, khôi phục inventory /
+equipment, không đổi cash và điểm ảnh đều **PASS** (scores `1.0`, `1.0`,
+`0.992`). Report SHA-256
+`1cfa74026d6125b40347fdc6347dde96904224764f4fdb14c49d460f15e43d69`, fixture
+SHA-256 `91b2e030c45741215e1f5da89241404154275f8f8c91397f00df3d6ea50aecae`,
+evidence tại `local/runs/qa1220-gear-cycle-independent-r1/`. PASS này đóng ba
+lớp CharDeco đã có golden; nón, áo, boom, thuê và toàn bộ catalog vẫn cần ca
+riêng.
+
+Lô sáu người đã mở rộng coverage multiplayer trên cùng archive/client VI:
+`qa1220-pvp-six-independent-r1` **PASS** ba đội, sáu kết quả, nhãn và khoản
+thưởng khớp (report SHA-256
+`7d1dc24c541eb263a62ced7dcd4ea1695ceddc98b62442d58a08621441888267`), và
+`qa1220-captain-six-independent-r1` **PASS** sau khi hai đội trưởng bị loại,
+sáu màn hình và toàn bộ khoản thưởng khớp (report SHA-256
+`238a07b477fefea5f70f5f14447ada0a868a9fdc736b8bcaecb2064519213c8c`).
+Evidence nằm trong hai thư mục `local/runs/` tương ứng. Các biến thể idle,
+contact, timeout, quit/drop, EN/KO và Windows vẫn chưa được suy PASS.
+
+Hai biến thể edge của Săn thủ lĩnh 6 ghế cũng đạt **PASS** trong
+`qa1220-captain-six-edge-independent-r1`: `CAPTAIN-SIX-IDLE` giữ đúng sáu nhãn
+và khoản thưởng khi chỉ hai đội trưởng bị loại; `CAPTAIN-SIX-CONTACT` hủy đúng
+placement của đội trưởng đã bị loại và settlement chỉ chạy một lần. Report
+SHA-256 `272ea3ecb10db34a5e8df4a892bcacdb0b2bff56742b7cb39594194149e9c211`,
+evidence tại `local/runs/qa1220-captain-six-edge-independent-r1/`. Timeout,
+quit/drop, reconnect, EN/KO và Windows vẫn chưa được đóng.
+
+Lifecycle rời trận đã được kiểm thêm trong `qa1220-quit-independent-r1`:
+`PVP-QUIT` và `CAPTAIN-QUIT` đều **PASS**, xác nhận UI/action window và
+settlement/DB khi host rời giữa trận. Report SHA-256
+`434215a6c80de8d7fbe7271b300e4b1efe5f8ac09f90b3e0143f9eda6feb0b13`, evidence
+tại `local/runs/qa1220-quit-independent-r1/`. Đây chưa đóng các nhánh
+host-drop, guest-drop, reconnect hoặc timeout.
+
+Lượt `qa1220-drop-independent-r1` đã đóng thêm hai nhánh host-drop 2v2:
+`PVP-FOUR-DROP` và `CAPTAIN-FOUR-DROP` đều **PASS**, gồm action window,
+settlement/DB và same-room rejoin theo recipe. Report SHA-256
+`565d183f981b10923f7c60848b5f6b0b1930e340edf8b49ed147195a25002472`, evidence
+tại `local/runs/qa1220-drop-independent-r1/`. Guest-drop, reconnect Internet,
+timeout, EN/KO và Windows vẫn chưa được đóng.
+
+Lượt `qa1220-room-drop-timeout-independent-r1` đạt **PASS** cho
+`ROOM-HOST-DROP`, `PVP-STALEMATE` và `CAPTAIN-STALEMATE`: host rời phòng sau
+Ready được xử lý sạch, hai chế độ hòa hết giờ giữ đúng nhãn/khoản thưởng và
+DB. Report SHA-256 `b877306bb38f6a707b66c1d1099b267bc07063d01cb125a326ffa05ff01d297b`,
+evidence tại `local/runs/qa1220-room-drop-timeout-independent-r1/`. Đây là
+runtime VI trên archive hiện tại; guest-drop, reconnect Internet, timeout các
+map khác, EN/KO và Windows vẫn chưa được đóng.
+
+
+### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
+
+Lượt hồi quy độc lập `qa1220-priority-contract-current-r1` trên HEAD
+`ff64a137` chạy sau khi tích hợp F6-12 và đạt **8/8 PASS** cho
+`f6_matchmaking_tournament` (Rank/Siêu cấp, settlement, ELO, nhánh Giải đấu,
+sidecar persistence và phân tách opcode). Đây là kiểm server/Rust tĩnh có khóa
+Cargo; không thay thế trận Wine hai phía, UI, EN/KO hoặc reconnect runtime.
+Không có tiến trình F6 nào giữ khóa trong checkout này, nên QA runtime chính có
+thể tiếp tục song song mà không chờ session F6. Các bằng chứng runtime khác hash
+vẫn giữ nguyên trạng thái và không được cộng chéo.
+
+Runtime r2/r4 trên gói VI `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1` và server r15 đã chứng minh một trận thật: cả host/bot có `121 → 196 → 159 → 175 → 180`, map `CustomMap15x13`, DB 85→100 điểm, +1 vé, relogin giữ dữ liệu. r4 giữ bằng chứng FAIL vì client hiển thị hạng 8→7 nhưng server cũ trả mã 1→2; `qa1220-festa-promotion-r5` đã PASS trên candidate sửa, report SHA-256 `69ef945a3626b69f0df1be4b493a6560faba6cc0401b7b6c8213964796bdcfee`.
+
+IDA KR 00967 SHA `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b` xác nhận mốc điểm bắt đầu `0,2,10,100,250,450,720,1050,1500,2250`, nên 85→100 phải mã 3→4. Bản sửa `06527e3f` sửa bảng mốc, tự hiệu chỉnh grade cũ từ points và thêm unit regression. `F6-12` đã PASS cho chuỗi trận thua, hạng 3→4, vé và relogin trên VI; vote đã PASS ở runtime offline adapter theo CP484. Thắng, EN/KO, client KR nguyên bản không patch và toàn bộ danh mục vẫn chưa kiểm; các giới hạn này không chặn đường wire/DB đã chứng minh.
+
+F6 branch commit `e940e213` (bao gồm `a5719b2c` và CP484) đã được merge vào
+nhánh QA hiện tại (`d1b9cdcf`). Commit mới hoãn launcher/web vote cộng đồng sau
+Open Beta, không mở thêm scope trong giai đoạn nghiệm thu hiện tại.
+Regression Rust trên nhánh QA hiện tại cũng đạt `f6_12_ccfesta…` **1/1 PASS**
+(`qa1220-f6-rust-regression-r1`); test xác nhận schedule, vote/change và
+persist điểm qua reopen.
+Checkpoint `CP484` và run `local/f6-festa-vote-step2f` cung cấp **PASS giao dịch
+offline có kiểm soát**: bản sao CA.exe phát `268/16`, nhận `666/37`, ghi
+`f6_ccfesta_votes(map_id=900001)`, trừ vé `kr-item-991020` `2→1` và relogin
+giữ vote. Adapter có hash/byte rollback riêng và không sửa client nguồn hay
+server production. PASS này đóng đường wire/DB trên bản sao adapter; việc xác
+nhận client KR nguyên bản không patch, Windows và các biến thể vote khác là
+phạm vi chưa kiểm, không phải blocker của F6-12 offline.
+
+T1 cuối `qa1220-t1-final-r2` đạt **PASS toàn bộ**: `CATALOG` 373 map / 8.165
+stock, `L10N` UI limits và `RUST` 46 test server. Report SHA-256
+`47ff6fca1500f2bebf88f46eef00665902480ed6d8d9760a2b8a5b172841a66c`.
+Lượt r1 giữ FAIL L10N vì 58 key F6 mới bị đặt nhầm ở override catalog và một
+chuỗi EN chứa `&`; đã chuyển các key vào `extra_keys` theo pipeline đóng gói,
+đổi câu thành “and”, rồi chạy lại linter và unit `test_pha_d_build_l10n_pack`
+17/17 PASS. Đây là sửa pipeline localization, không suy ra PASS runtime UI.
+
+Lượt `qa1220-transfer-independent-r2` đạt **PASS** cho `CAPTAIN-TRANSFER`,
+`PVP-RETEAM` và `CAPTAIN-RETEAM`, xác nhận chuyển đội/đội trưởng, reset Ready,
+chơi lại và settlement/DB đúng một lần. Report SHA-256
+`c3817045c5c461632daba457648a818de53354f92fddcec531efe045e88bc658`, evidence
+tại `local/runs/qa1220-transfer-independent-r2/`. Lượt r1 bị lỗi tham số đường
+dẫn fixture và được giữ riêng, không tính vào verdict.
+
+Lượt `qa1220-transfer-drop-independent-r1` đạt **PASS** cho
+`CAPTAIN-TRANSFER-DROP`, `CAPTAIN-HOST-DROP` và `PVP-HOST-DROP`: transfer sau
+disconnect, host rời trận, thắng một lần, rejoin cùng phòng và không thưởng kép
+đều được kiểm trên DB/UI. Report SHA-256
+`99cbe69e3582ba3e43023620c9ddc850d3f56c6bb97e1eed27d9a3955cd27fe1`, evidence
+tại `local/runs/qa1220-transfer-drop-independent-r1/`. Đây là runtime VI trên
+archive hiện tại; guest-drop Internet thật, timeout map khác, EN/KO và Windows
+vẫn chưa được đóng.
+
+`qa1220-forest12-time-independent-r1` đạt **PASS** cho
+`PVP-TIME-FOREST12` và `CAPTAIN-TIME-FOREST12`: hai mode hòa hết giờ trên
+Forest12, UI/action window và khoản thưởng/DB khớp. Report SHA-256
+`8f4be5b321a329b9db24995da5863fd3574013a263e1b60a5c78812a9d9c1a78`, evidence
+tại `local/runs/qa1220-forest12-time-independent-r1/`. Các biến thể thắng/thua,
+drop/reconnect, EN/KO và Windows của Forest12 vẫn chưa được đóng.
 
 ### GE-BUG-012 Bomb295/Bomb310 runtime regression · candidate mới · 20/12/2026
 
