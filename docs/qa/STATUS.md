@@ -63,17 +63,20 @@ câu cá hoặc launcher/Windows lifecycle.
 
 ### CUSTOM-MAP runtime · current F6 candidate · 20/12/2026
 
-`qa1220-custom-map-f6-current-r1` giữ **FAIL_RUNTIME** trên server candidate
-F6 (`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`) và
-gói client F6. Client mở được màn hình Nhà sáng tạo và phát `C→S 268 sub 9`
-(load list), nhưng thao tác lưu không phát packet publish mà recipe cần (`268
-sub 2`); không có bằng chứng map mới được upload/store hoặc chơi hai phía.
-Report SHA-256 `915b0a08f64a8f35cf15b463f77db04c23701ebe5141b97886b47e6985e2abee`,
-raw evidence tại `local/runs/qa1220-custom-map-f6-current-r1/`.
+`qa1220-custom-map-f6-current-r3` đạt **CUSTOM-MAP PASS** trên server
+candidate F6 (`qa1220-f6-candidate/BoomServer-Linux.tar.gz`, SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`) và gói
+client F6. Lượt chuẩn chạy với `KR_HEADLESS_NO_CEF=1`: tạo/sửa/lưu map, upload
+và lưu store, mở lại map, đồng bộ hai client, vào trận, nhận đủ kết quả
+`175/180` và quay về phòng. Report SHA-256
+`4b29c019bc8829388a4ed86f81980b5df5bf3c03608b956f97c41a14a5bce977`, evidence
+`custom-map-evidence.json` tại `local/runs/qa1220-custom-map-f6-current-r3/`.
 
-Các PASS lịch sử `qa1219-custom-map-runtime-r16v` dùng hash khác không được kế
-thừa. Blocker hiện cần đối chiếu UI/CEF child window và subtype publish trên
-client F6; không sửa server chỉ từ việc thiếu packet.
+Lượt r1 bị **FAIL_RUNTIME** do thiếu biến môi trường headless, khiến CEF làm
+CA.exe crash trước publish; r2 đã upload được nhưng recipe cũ bỏ sót chuyển
+`175→180` quá nhanh. Hai raw run vẫn giữ nguyên lịch sử, không cộng vào PASS.
+Giới hạn còn lại: chưa kiểm EN/KO hoặc Windows; CEF headless phải tiếp tục dùng
+cờ trên trong Wine/Xvfb.
 
 ### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
 

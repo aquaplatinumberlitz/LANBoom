@@ -51,6 +51,29 @@ def _wait_custom_map_dialog(host, seconds=10):
     return wait(ready, host.until(seconds), "CustomMap modal")
 
 
+def _wait_result_or_return(batch, who, start):
+    """Accept a fast 175→180 transition without losing result-packet proof.
+
+    On some Wine runs the KR client paints the result overlay for less than one
+    frame and is already back in the room when the screenshot poll begins. The
+    authoritative result evidence is still the paired 175 deliveries; require
+    those before accepting the room render as the fast-path transition.
+    """
+    try:
+        who.screen("result", 8)
+        return True
+    except TimeoutError:
+        rows = [
+            event for event in batch.events()[start:]
+            if event.get("event") == "native_tls_room_s2c"
+            and event.get("opcode") == 175
+        ]
+        if len({event.get("stream_id") for event in rows}) < 2:
+            raise
+        who.screen("room", 8)
+        return False
+
+
 def _window_dump(host, path):
     """Persist visible X11 windows for diagnosing the Wine CEF child."""
     ids = host.xdo("search", "--onlyvisible", "--name", ".", optional=True).split()
@@ -176,13 +199,25 @@ def play(batch, host, guest):
     guest.snap("custommap-match-guest")
     guest.hold("space", 0.16)
     batch.event(room_start, "native_tls_room_s2c", 175, 30)
-    host.screen("result", 8)
-    guest.screen("result", 8)
+    # Require both streams before accepting a fast result-to-room transition.
+    def paired_result():
+        rows = [
+            event for event in batch.events()[room_start:]
+            if event.get("event") == "native_tls_room_s2c"
+            and event.get("opcode") == 175
+        ]
+        return rows if len({event.get("stream_id") for event in rows}) >= 2 else None
+
+    wait(paired_result, host.until(30), "paired CustomMap result 175")
+    host_result = _wait_result_or_return(batch, host, room_start)
+    guest_result = _wait_result_or_return(batch, guest, room_start)
     host.state = guest.state = "result"
     # A fresh prefix may keep the native result overlay until Return; close it
     # explicitly so the room refresh packet is observed within the batch.
-    host.xdo("key", "Return")
-    guest.xdo("key", "Return")
+    if host_result:
+        host.xdo("key", "Return")
+    if guest_result:
+        guest.xdo("key", "Return")
     time.sleep(0.8)
     batch.event(room_start, "native_tls_room_return_refreshed", seconds=30)
     host.screen("room")
