@@ -96,6 +96,13 @@ SHA-256 `272ea3ecb10db34a5e8df4a892bcacdb0b2bff56742b7cb39594194149e9c211`,
 evidence tại `local/runs/qa1220-captain-six-edge-independent-r1/`. Timeout,
 quit/drop, reconnect, EN/KO và Windows vẫn chưa được đóng.
 
+Lifecycle rời trận đã được kiểm thêm trong `qa1220-quit-independent-r1`:
+`PVP-QUIT` và `CAPTAIN-QUIT` đều **PASS**, xác nhận UI/action window và
+settlement/DB khi host rời giữa trận. Report SHA-256
+`434215a6c80de8d7fbe7271b300e4b1efe5f8ac09f90b3e0143f9eda6feb0b13`, evidence
+tại `local/runs/qa1220-quit-independent-r1/`. Đây chưa đóng các nhánh
+host-drop, guest-drop, reconnect hoặc timeout.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
