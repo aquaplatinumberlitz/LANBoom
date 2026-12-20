@@ -1424,18 +1424,13 @@ class Batch:
                 visual["board_diff_after_first_use"] = ImageStat.Stat(
                     ImageChops.difference(baseline.crop(board), active.crop(board))
                 ).mean
-                # Create a real upcoming stream after activation.  Sensor is
-                # a local forecast effect; the peer screenshot and event log
-                # are retained separately so a local overlay is not confused
-                # with server relay.
-                bomb = self.mark(host.name, "sensor-peer-bomb")
-                host.hold("space", .16)
-                self.event(bomb, "native_tls_room_request", 118, 6)
-                self.event(bomb, "native_tls_room_s2c", 159, 8)
+                # Sensor is a local forecast effect. Keep the round alive
+                # without placing a bomb so expiry is not contaminated by an
+                # accidental death/result transition.
                 time.sleep(.8)
-                guest.snap("sensor-path-after-bomb")
-                host.snap("sensor-peer-after-bomb")
-                visual["peer_sensor_packets_after_bomb"] = [
+                guest.snap("sensor-path-peer-check")
+                host.snap("sensor-peer-after-activation")
+                visual["peer_sensor_packets_after_activation"] = [
                     e for e in self.events()[use:]
                     if e.get("event") == "native_tls_room_s2c"
                     and e.get("opcode") == 170

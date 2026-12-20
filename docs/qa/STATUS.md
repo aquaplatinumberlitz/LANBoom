@@ -25,7 +25,7 @@ sống/chết, timing, peer sync và nguy cơ văng:
 |---|---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
 | `ITEM-SHIELD-BLOCK` | P0 | **PASS** | `qa1221-item-shield-r21`: chặn tia đầu, đúng một lần tiêu hao, peer `shield170`, hết hạn rồi chết/settlement |
-| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | `qa1221-item-sensor-r6`: lần kích hoạt đầu có `127/sub0 kind=152`, ảnh local/peer và trận `175/180`; lần kích hoạt sau thời điểm ứng viên 30 giây không phát lại, nên charge/duration/peer visibility vẫn chưa có oracle KR đủ |
+| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | `qa1221-item-sensor-r9`: đủ 6 lần `127/sub0 kind=152`, lần thứ 7 không phát và không có packet peer; ảnh sau 30 giây vẫn chưa đủ golden KR để kết luận duration/expiry/ý nghĩa hiệu ứng. Raw r6 vẫn giữ nguyên |
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 | `ITEM-DART-RUNTIME` | P1 | **PASS** | `qa1221-item-dart-r7`: pickup, `127/sub0 kind=143`, `138`, peer `172`, không văng |
 | `ITEM-SPRING-RUNTIME` | P1 | **PASS** | `qa1221-item-spring-r4`: Ctrl thẳng không đủ ở ô hiện tại; Ctrl+Right phát `127/sub2`, `127/sub0 kind=148`, peer `spring170`; report SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5` |
@@ -33,7 +33,8 @@ sống/chết, timing, peer sync và nguy cơ văng:
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
 lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
 được suy rộng cho Shield/Sensor; Sensor vẫn là blocker Open Beta của nhóm item
-dùng trong trận.
+dùng trong trận. R9 đã sửa recipe để giữ ván sống qua mốc 30 giây; r6 bị giữ
+nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
 
 Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
 trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)
