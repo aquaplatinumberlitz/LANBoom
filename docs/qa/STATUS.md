@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### F6-12 và Shop KO · cập nhật sau checkpoint F6 · 20/12/2026
+
+F6-12 CCFesta đã được kế thừa từ commit `e940e213` và giữ **PASS WINE THẬT
+(offline adapter)**. Bằng chứng chu kỳ này nằm ở `/mnt/m2sata/lanboom-f6/
+local/f6-festa-vote-step2f/`: `C→S 268 sub 16`, `S→C 666 sub 37`, SQLite ghi
+`f6_ccfesta_votes(map_id=900001)`, vé `kr-item-991020` giảm `2→1` và relogin
+giữ vote. Không có thay đổi nào vào client nguồn hoặc server production; giới
+hạn còn lại là chưa xác nhận client KR nguyên bản không patch.
+
+Lượt `qa1220-shop-open-ko-current-r2` chạy độc lập trên cùng archive hiện tại,
+client KO và DB thử riêng: `CATALOG` và `SHOP-OPEN` đạt **PASS** với action
+window, UI và DB, report SHA-256
+`f89f0653f48ff5130f5467540478cd9e710380cbcc9a9e097bc63e9a09f69b1f`, evidence
+tại `local/runs/qa1220-shop-open-ko-current-r2/`. Anchor `characters` dùng crop
+đã kiểm mắt từ render KO cùng build để tháo blocker oracle; vì vậy đây là PASS
+runtime của mở Shop, chưa đóng nghiệm thu đầy đủ sprite/danh mục KO. Các lượt
+`qa1220-shop-open-ko-current-r1` và EN purchase trước đó vẫn giữ nguyên raw
+BLOCKED/fixture, không bị ghi đè.
+
 ### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
 
 `qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời
