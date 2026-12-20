@@ -107,6 +107,8 @@ cho từng cơ chế xử lý. Các ca bắt buộc đã đăng ký trong `tools
 | `ITEM-SHIELD-BLOCK` | P0 | Đo đúng số lần chặn, tiêu hao và hết hiệu lực theo KR; trạng thái trap/death không nhân đôi ở peer |
 | `ITEM-SENSOR-USE` | P1 | Nhặt/dùng La bàn hoặc Sensor, hiệu ứng, thời hạn và hết hạn đồng bộ hai phía |
 | `ITEM-VEHICLE-HIT` | P1 | Nhặt xe, di chuyển/tăng tốc, một đòn làm mất xe, đòn sau theo quy tắc chết bình thường |
+| `ITEM-DART-RUNTIME` | P1 | Dùng Phi tiêu, phát `127/sub0` và `138`, peer nhận `172`, trận không văng |
+| `ITEM-SPRING-RUNTIME` | P1 | Dùng Spring, phát `127/sub2`, peer nhận `170/sub2`, trận không văng |
 
 Sau khi các mẫu P0/P1 trên PASS, dùng equivalence partitioning để rà các item còn
 lại theo lớp: tăng chỉ số (bom/lửa/giày), hành động (Kim), phòng thủ (Khiên),

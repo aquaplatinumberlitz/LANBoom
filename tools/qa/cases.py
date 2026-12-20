@@ -130,6 +130,8 @@ ITEM-NEEDLE-SELF-RESCUE|P0|C|create team ready play result return_room leave|For
 ITEM-SHIELD-BLOCK|P0|C|create team ready play result return_room leave|Forest07 2P: collect Khiên, take controlled hits, measure the exact KR protection/consumption/expiry rule, and verify the resulting trap/death state on both clients|item-shield
 ITEM-SENSOR-USE|P1|C|create team ready play result return_room leave|Forest07 2P: collect and use Sensor/La bàn, verify activation, duration/expiry, visible effect and peer synchronization|item-sensor
 ITEM-VEHICLE-HIT|P1|C|create team ready play result return_room leave|Forest07 QA placement 2P: collect a vehicle, verify movement/boost, take one bomb hit and lose only the vehicle, then verify the next hit follows the normal death rule|item-vehicle
+ITEM-DART-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Dart, emit 127/sub0 and 138, verify peer 172 and keep the room alive|item-dart
+ITEM-SPRING-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Spring, emit 127/sub2, verify peer spring170 and keep the room alive|item-spring
 CAPTAIN-RESCUE|P0|C|create team ready play result return_room leave|Forest07: D rescues captain A for SAVE 01; red wins only when captain B falls|captain-rescue
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 RANKED-SUPER|P0|C|login create ready play result return_room leave|Đấu rank/Siêu cấp: ghép trận, luật và kết quả đúng, cập nhật hạng/điểm một lần, thoát và vào lại không mất trạng thái|

@@ -27,6 +27,8 @@ sống/chết, timing, peer sync và nguy cơ văng:
 | `ITEM-SHIELD-BLOCK` | P0 | **PASS** | `qa1221-item-shield-r21`: chặn tia đầu, đúng một lần tiêu hao, peer `shield170`, hết hạn rồi chết/settlement |
 | `ITEM-SENSOR-USE` | P1 | **BLOCKED** | `qa1221-item-sensor-r6`: lần kích hoạt đầu có `127/sub0 kind=152`, ảnh local/peer và trận `175/180`; lần kích hoạt sau thời điểm ứng viên 30 giây không phát lại, nên charge/duration/peer visibility vẫn chưa có oracle KR đủ |
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
+| `ITEM-DART-RUNTIME` | P1 | **PASS** | `qa1221-item-dart-r7`: pickup, `127/sub0 kind=143`, `138`, peer `172`, không văng |
+| `ITEM-SPRING-RUNTIME` | P1 | **PASS** | `qa1221-item-spring-r4`: Ctrl thẳng không đủ ở ô hiện tại; Ctrl+Right phát `127/sub2`, `127/sub0 kind=148`, peer `spring170`; report SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5` |
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
 lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
@@ -36,14 +38,15 @@ dùng trong trận.
 Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
 trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)
 và RemoteBomb (150), bao gồm relay peer, charge/reset và policy gate. Đây chỉ là
-bằng chứng wire/server, không thay thế ca Wine thật cho Dart/Spring; hai lớp này
-vẫn là `NOT TESTED` ở runtime và phải chạy trước Open Beta.
+bằng chứng wire/server, không thay thế ca Wine thật. Dart đã có PASS runtime; Spring
+đã PASS runtime r4 với điều kiện hướng; Sensor vẫn cần golden KR cho duration/expiry
+và peer visibility trước Open Beta.
 
 Kiểm dữ liệu hiện tại đạt `Content census OK: 1.151 maps, 335 items`; bộ kiểm pack
 `tools.test_kr_pack_items` và `tools.test_kr_pack_install` đạt 15/15, còn các test
 server Kim/pickup/rescue/claim đạt 44/44. Đây là bằng chứng static/server-model
 trên HEAD `57624d47`, không chứng minh client Wine đã nhặt và dùng item trong trận;
-không được cộng vào bốn verdict runtime ở trên.
+không được cộng vào sáu verdict runtime ở trên.
 
 ### Locale login control · F6 candidate · 20/12/2026
 

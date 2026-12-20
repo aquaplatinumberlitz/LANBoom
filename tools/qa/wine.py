@@ -1524,6 +1524,90 @@ class Batch:
         self._item_settlement(host, guest, start, before)
         return "PASS", "pickup, movement, vehicle-only dismount, normal second-hit death and settlement"
 
+    def item_dart(self, host, guest, before):
+        """Verify the Dart 127/sub0 -> 138 -> peer 172 path on Wine."""
+        self._item_start(host, guest)
+        self._item_pickup(guest, "dart")
+        use = self.mark(guest.name, "dart-use")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(0.35)
+        self.event(use, "native_tls_room_request", 127, 8)
+        rows = self.events()[use:]
+        if not any(e.get("subtype") == 0 and e.get("item_kind") == 143 for e in rows):
+            raise AssertionError("Dart use did not identify kind 143")
+        self.event(use, "native_tls_room_request", 138, 8)
+        peer = self.event(use, "native_tls_room_s2c", 172, 8)
+        guest.snap("dart-used")
+        host.snap("dart-peer")
+        save(self.dest / "dart-observation.json", {
+            "requests": [e for e in rows if e.get("event") == "native_tls_room_request"],
+            "peer": peer,
+        })
+        self._item_quit_if_match_visible(guest, "dart")
+        self._item_quit_if_match_visible(host, "dart")
+        self._item_recover_lobby(guest, "dart")
+        self._item_recover_lobby(host, "dart")
+        return "PASS", "pickup, 127/sub0 kind=143, 138 projectile and peer 172"
+
+    def item_spring(self, host, guest, before):
+        """Verify the Spring 127/sub2 -> peer 170/sub2 path on Wine."""
+        self._item_start(host, guest)
+        self._item_pickup(guest, "spring")
+        # Spring has a directional guard in the KR consumer.  Keep the raw
+        # Control_L probe first (the measured input for the other active
+        # items), then try a short directional input only if the client did
+        # not report subtype 2.  This distinguishes a missing input path from
+        # a valid item whose current cell has no legal spring direction.
+        attempts = []
+        for label, action in (
+            ("ctrl", lambda: (
+                guest.xdo("keydown", "Control_L"),
+                time.sleep(0.11),
+                guest.xdo("keyup", "Control_L"),
+            )),
+            ("ctrl-up", lambda: (
+                guest.xdo("keydown", "Control_L"),
+                guest.xdo("keydown", "Up"),
+                time.sleep(0.18),
+                guest.xdo("keyup", "Up"),
+                guest.xdo("keyup", "Control_L"),
+            )),
+            ("ctrl-right", lambda: (
+                guest.xdo("keydown", "Control_L"),
+                guest.xdo("keydown", "Right"),
+                time.sleep(0.18),
+                guest.xdo("keyup", "Right"),
+                guest.xdo("keyup", "Control_L"),
+            )),
+        ):
+            use = self.mark(guest.name, "spring-use-" + label)
+            action()
+            time.sleep(0.35)
+            rows = self.events()[use:]
+            attempts.append({"label": label, "events": rows})
+            if any(e.get("opcode") == 127 and e.get("subtype") == 2 for e in rows):
+                break
+        else:
+            save(self.dest / "spring-observation.json", {"attempts": attempts})
+            raise AssertionError("Spring use did not emit subtype 2")
+        peer = self.event(use, "native_tls_room_s2c", 170, 8)
+        if peer.get("label") != "spring170":
+            raise AssertionError(f"unexpected Spring peer label: {peer.get('label')}")
+        guest.snap("spring-used")
+        host.snap("spring-peer")
+        save(self.dest / "spring-observation.json", {
+            "requests": [e for e in rows if e.get("event") == "native_tls_room_request"],
+            "attempts": [{"label": item["label"], "event_count": len(item["events"])} for item in attempts],
+            "peer": peer,
+        })
+        self._item_quit_if_match_visible(guest, "spring")
+        self._item_quit_if_match_visible(host, "spring")
+        self._item_recover_lobby(guest, "spring")
+        self._item_recover_lobby(host, "spring")
+        return "PASS", "pickup, 127/sub2 Spring action and peer spring170"
+
     def coop_timeout(self, host, guest, name):
         from .role_clock import seconds
 
@@ -3789,7 +3873,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-vehicle"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -4061,6 +4145,10 @@ class Batch:
                 verdict = self.item_sensor(a, b, before)
             elif case.recipe == "item-vehicle":
                 verdict = self.item_vehicle(a, b, before)
+            elif case.recipe == "item-dart":
+                verdict = self.item_dart(a, b, before)
+            elif case.recipe == "item-spring":
+                verdict = self.item_spring(a, b, before)
             else:
                 paths = (
                     list(browse_pairs())
@@ -4098,7 +4186,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-vehicle"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
