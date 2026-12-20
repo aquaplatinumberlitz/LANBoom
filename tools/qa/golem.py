@@ -329,7 +329,11 @@ def clear_arena(batch, host, guest):
     time.sleep(2)
     start = batch.mark(host.name, "golem-clear")
     with ThreadPoolExecutor(2) as pool:
-        for i in range(12):
+        # A moving Golem can cross the target tile while the paired client is
+        # still applying the previous bomb. Keep retries bounded by the 18
+        # distinct objective IDs instead of treating one missed placement as
+        # a gameplay failure.
+        for i in range(18):
             events = batch.events()[start:]
             removed = defeated(events)
             if len(removed) == 18 or any(e.get("opcode") == 175 for e in events):
@@ -348,7 +352,7 @@ def clear_arena(batch, host, guest):
                 task.result()
             time.sleep(2.18)
             if not any(e.get("opcode") == 159 for e in batch.events()[mark:]):
-                break
+                continue
     events = batch.events()[start:]
     placed, peers, cancelled = placements(events)
     if len(defeated(events)) != 18:

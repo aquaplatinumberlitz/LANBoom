@@ -12,6 +12,10 @@ QA harness `tools/qa/wine.py` hiện tách grant LuckyCard `f6-lc-*` khỏi inva
 
 `PVP-FOUR` tái kiểm với fixture hợp lệ ở `local/runs/qa1220-pvp-four-f6-r4-lucky-dismiss/` chưa chấm hành vi vì thiếu golden UI `normal_hud`; trạng thái **BLOCKED**, report SHA-256 `fd27c84183413379bec5500a9f4121a801558c36821ce7fe10d0ff721d817ecc`. Không dùng ca này để kết luận PvP hỏng hay PASS; cần bổ sung reference đã ghim rồi chạy lại một lượt.
 
+Sau khi dùng đúng fixture PvP `four782-refs`, lượt `qa1220-pvp-four-f6-r9-lucky-dismiss` đã vào trận và nhận settlement nhưng vẫn **BLOCKED** ở ảnh kết quả: LuckyCard phủ hoặc làm mất bảng kết quả của B/C/D trước khi golden label được đọc. Report SHA-256 `d22bbc3cf005a3ed1d90358576ba70f6573267b96e7be40d83aac2c73dfcfa44`; không suy PASS từ packet/DB.
+
+Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-retry18` đã hạ đủ 18 object Golem (`4..21`) trước opcode 175, nhưng toàn ca vẫn **BLOCKED** ở nhánh MonPen defeat vì late sampling bỏ lỡ result panel. Report SHA-256 `9537bae75e1323bf3bb5baada9b95bd066934c6eda398bb032764ba30268bd4d`. Đây là cơ sở để giữ retry recipe và điều tra lifecycle/overlay riêng, không đóng PVE-MOBS PASS.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
