@@ -1,5 +1,18 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### Locale login control · F6 candidate · 20/12/2026
+
+Ca kiểm soát tối giản `qa-login-vi-strict`, `qa-login-en-strict` và
+`qa-login-ko-strict` dùng cùng server F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`,
+client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB fixture `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`
+và golden login/lobby theo từng ngôn ngữ. Cả VI, EN và KO đều đạt
+`native_local_lobby_ready`; result SHA-256 lần lượt là
+`a3fd3638f2ac12f2c01c17dfca91887b6ce08077fb9e862c595d570d693be97f`,
+`33164128773223e4c87c51480cb62553e24c6808bc3b7a6538388fff7ff05f46` và
+`a2a2c4e1cdb8547411983a466fd38fe631b3438263095b99143e647b2b1fa4b7`.
+Đây là **PASS login/lobby đa ngôn ngữ**, chưa phải PASS gameplay Rank EN/KO.
+
 ### RANKED-SUPER locale probe · F6 candidate · 20/12/2026
 
 Hai lượt độc lập `qa1220-ranked-f6-en-controlled-r2` và
@@ -9,9 +22,10 @@ archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`
 và cùng fixture Rank level 55. Cả hai client khởi động được nhưng sau thao tác
 đăng nhập vẫn giữ ở form login; không có `native_local_lobby_ready`, trận thật,
 `S→C 175`, settlement hoặc relogin. Ảnh form/lobby, `actions.jsonl` và runtime
-state được giữ trong các thư mục run tương ứng. Verdict là **BLOCKED (locale
-login diagnostic)**, không phải FAIL gameplay: cần tách lỗi account/input/package
-locale bằng một ca login tối giản trước khi chạy lại Rank EN/KO. Không kế thừa
+state được giữ trong các thư mục run tương ứng. Đây là **BLOCKED lịch sử do
+harness dùng golden ngưỡng quá rộng và bấm trước khi UI render xong**, không phải
+bằng chứng lỗi locale/server. Ca raw vẫn bất biến; kiểm soát strict ở trên đã
+loại trừ blocker login. Rank EN/KO vẫn chưa có trận/settlement nên không kế thừa
 PASS VI và không thay đổi các BLOCKED/FAIL lịch sử.
 
 ### RANKED-SUPER controlled runtime · F6 candidate · 20/12/2026
