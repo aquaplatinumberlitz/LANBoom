@@ -28,6 +28,30 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_item_evidence_replay_checks_hashes_but_keeps_gameplay_blocked(self):
+        from qa.item_replay import replay
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "local/runs/scanner"
+            run.mkdir(parents=True)
+            wire = run / "wire.jsonl"
+            wire.write_text(json.dumps({"dir": "c2s", "opcode": 127,
+                                        "crc": "verified"}) + "\n", encoding="utf-8")
+            import hashlib
+            evidence = root / "evidence.json"
+            evidence.write_text(json.dumps({
+                "case": "ITEM-SCANNER-USE", "status": "BLOCKED",
+                "source_runs": [{"path": "local/runs/scanner",
+                                 "files": {"wire.jsonl": hashlib.sha256(wire.read_bytes()).hexdigest()}}],
+                "unresolved": ["visual effect", "peer effect"],
+            }), encoding="utf-8")
+            result = replay(evidence, root)
+            self.assertEqual(result["evidence_status"], "PASS")
+            self.assertEqual(result["gameplay_status"], "BLOCKED")
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertEqual(result["observed_packets"], 1)
+
     @patch("qa.golem.time.sleep")
     def test_boss_realigns_on_late_drift_but_never_accepts_stuck_arrow(self, _sleep):
         from qa.golem import align_boss_strike

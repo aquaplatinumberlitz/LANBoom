@@ -134,10 +134,10 @@ ITEM-BOND-TRAP-RUNTIME|P1|C|create team ready play result return_room leave|Fore
 ITEM-OXYGEN-RUNTIME|P1|C|create team ready play result return_room leave|Hazard map 2P: collect Oxygen, survive the hazard, verify timer depletion, peer state and post-round reset|
 ITEM-POTION-RUNTIME|P2|C|create team ready play result return_room leave|Forest07 2P: collect Potion, apply it, verify state change, duration, consumption and relogin/reset|
 ITEM-VEHICLE-HIT|P1|C|create team ready play result return_room leave|Forest07 QA placement 2P: collect a vehicle, verify movement/boost, take one bomb hit and lose only the vehicle, then verify the next hit follows the normal death rule|item-vehicle
-ITEM-DART-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Dart, emit 127/sub0 and 138, verify peer 172 and keep the room alive|item-dart
-ITEM-SPRING-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Spring, emit 127/sub2, verify peer spring170 and keep the room alive|item-spring
-ITEM-DRILL-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Drill, clear the adjacent box with 127/sub3 and verify peer 170/sub3 without disconnect|item-drill
-ITEM-REMOTE-BOMB-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect RemoteBomb, place it with the remote flag, detonate with 122 and verify peer 158|item-remote-bomb
+ITEM-DART-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Dart, emit 127/sub0 and 138, verify peer 172 and keep the room alive|item-dart
+ITEM-SPRING-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Spring, emit 127/sub2, verify peer spring170 and keep the room alive|item-spring
+ITEM-DRILL-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Drill, clear the adjacent box with 127/sub3 and verify peer 170/sub3 without disconnect|item-drill
+ITEM-REMOTE-BOMB-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect RemoteBomb, place it with the remote flag, detonate with 122 and verify peer 158|item-remote-bomb
 ITEM-NITRO-RUNTIME|P1|C|create team ready play result return_room leave|Vehicle map 2P: collect Nitro, verify boost, charge consumption, peer movement and reset|
 ITEM-FUEL-RUNTIME|P1|C|create team ready play result return_room leave|Vehicle map 2P: collect Fuel, consume it while mounted, verify fuel state and exhaustion|
 ITEM-HOLLOW-BOMB-RUNTIME|P1|C|create team ready play result return_room leave|Forest07 2P: collect HollowBomb, use it, verify its distinct blast/terrain behavior, peer state and charge reset|
