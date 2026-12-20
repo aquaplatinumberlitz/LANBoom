@@ -110,6 +110,14 @@ settlement/DB và same-room rejoin theo recipe. Report SHA-256
 tại `local/runs/qa1220-drop-independent-r1/`. Guest-drop, reconnect Internet,
 timeout, EN/KO và Windows vẫn chưa được đóng.
 
+Lượt `qa1220-room-drop-timeout-independent-r1` đạt **PASS** cho
+`ROOM-HOST-DROP`, `PVP-STALEMATE` và `CAPTAIN-STALEMATE`: host rời phòng sau
+Ready được xử lý sạch, hai chế độ hòa hết giờ giữ đúng nhãn/khoản thưởng và
+DB. Report SHA-256 `b877306bb38f6a707b66c1d1099b267bc07063d01cb125a326ffa05ff01d297b`,
+evidence tại `local/runs/qa1220-room-drop-timeout-independent-r1/`. Đây là
+runtime VI trên archive hiện tại; guest-drop, reconnect Internet, timeout các
+map khác, EN/KO và Windows vẫn chưa được đóng.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
