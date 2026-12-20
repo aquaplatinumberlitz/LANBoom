@@ -77,6 +77,15 @@ bị DB do schema không khớp fixture (report
 Sensor vẫn giữ **BLOCKED**; cần ghép đúng DB schema với archive B-spawn rồi mới
 đánh giá pickup và hiệu ứng gameplay.
 
+Đã ghép lại đúng bộ input cũ bằng các hash đã pin: DB `62215e…`, client
+`1cec7a…`, refs `009535…` và archive Sensor B-spawn `0b9a4b…`. Lượt
+`qa1221-item-sensor-head-r4` chạy được trọn chuỗi hai client trên Wine, pickup,
+6 lần activation, ảnh trước/sau, peer check và cleanup; report SHA-256
+`c4f275d75b75b24e80e3ed67743e0e95ef74e03dc58d19437cff68f8059b5b50`.
+Kết quả vẫn **BLOCKED** vì archive này chưa có golden runtime KR đủ để kết luận
+duration, expiry và peer-visible effect. Đây là bằng chứng recipe/fixture hoạt
+động, không phải PASS cho server bundle mới `qa1226-bomb295-fix`.
+
 ### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
 
 `GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
