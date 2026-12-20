@@ -30,6 +30,17 @@ và hai client không mất kết nối, nhưng verdict vẫn **BLOCKED** vì ch
 golden KR chốt duration, expiry và hiệu ứng nhìn từ peer. Report SHA-256
 `82d4d7cf5b5db736705205d4909107c25f3cbc1fcba622d29f1ae76ea7a7ab73`.
 
+Các ca current khác cũng đã chạy lại cùng HEAD `52b4e5eb` và CATALOG PASS:
+
+| Ca | Fixture SHA-256 | Verdict | Report SHA-256 |
+|---|---|---|---|
+| `ITEM-SCANNER-RUNTIME` | `c6d1d167ae9b61daaed722e13a61f2bc4eb3c1b7acdbc31a2c30615b524ef393` | **BLOCKED** — đã thấy pickup/use, thiếu oracle reveal/range/duration/peer/reset | `36f89eede0a1e04e0bf56acffae8736c8892c3a94b9ac358304fa85acb063f6c` |
+| `ITEM-BOND-TRAP-RUNTIME` (Bond) | `1c4ebacc71482faee3a5f0eafc77341b08665a3197f5721f8a373de2ef04fa8f` | **BLOCKED** — đã thấy đặt/dùng, thiếu oracle trigger/effect/expiry/peer/charge | `23f301c36a7d5a5db6dfeb5414d303822c70b51579aac25864aecb08b31c1d0e` |
+| `ITEM-BOND-TRAP-RUNTIME` (Trap) | `4f91e49a13e441bfa27926655efaaed788796062e5d0787d01866013d5479aeb` | **BLOCKED** — đã thấy đặt/dùng, thiếu oracle trigger/effect/expiry/peer/charge | `2b1510bfa49fb63bef81cf15975be4ab1c406540bdcef62739044f18c263d752` |
+
+Các lượt này xác nhận đường packet và vòng đời không văng trên build hiện tại;
+không dùng packet đơn lẻ để đóng PASS gameplay.
+
 ### Scanner/Bond/Trap runtime với fixture đã sửa mapping · 21/12/2026
 
 Đã loại bỏ blocker mapping của ba ca bằng cách dựng ba archive QA riêng từ
