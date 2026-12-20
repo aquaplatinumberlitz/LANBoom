@@ -4094,6 +4094,28 @@ không bị ghi đè hay cộng trùng. Bước tiếp theo của nhóm item là
 lập cho Sensor, rồi chạy các lớp tăng chỉ số, cứu hộ, Monster/Boss;
 không suy PASS cho SKU khác từ bốn ca này.
 
+### Scanner semantic fixture follow-up — 21/12/2026
+
+Đã giữ nguyên hai lượt fixture lỗi trước đó: r3/r4 đều không được dùng để
+đóng verdict. R4 có nội dung/map đúng nhưng bị preflight từ chối vì metadata
+`qa_semantic_fixture` không thuộc schema `full-game`; đây là lỗi fixture, không
+phải lỗi Scanner. Bản r5 chỉ bỏ metadata ngoài schema, giữ `floor.fixed`
+Scanner `146` và `floor.hidden` item `69` tại `[row=11,col=3]`, cập nhật hash
+manifest và qua `release_bundle.extract_archive` + `rust_package_runtime.verify`
+với mode Linux. `CATALOG` vẫn **PASS** (373 map, 8.165 stock).
+
+Runner `tools/qa/wine.py` nay chụp cùng client trước/sau kích hoạt và kiểm ô
+semantic đã ghim, không dùng OCR toàn màn hình. `qa1221-item-scanner-semantic-r6`
+ghi `ITEM-SCANNER-RUNTIME` **BLOCKED** có bằng chứng mạnh hơn: pickup/use
+`127/sub0 kind=146` và ô hidden thay đổi sau kích hoạt ở khoảng cách Manhattan
+2 (`target_delta_mean=8.016`). Bằng chứng: report SHA-256
+`49abac2be7818c96129776ea7f125892131be35d4ada5c4f643e4ee09de15593`,
+observation SHA-256
+`e1b32ac584e8562909df87e2b1abe536f0c65afd550757a8b8f441ccdf0500e9` tại
+`local/runs/qa1221-item-scanner-semantic-r6/`. Chưa nâng PASS vì chưa đo được
+range đầy đủ, duration/expiry, charge consumption, peer view và round reset.
+R3/r4/r5 và toàn bộ FAIL/BLOCKED lịch sử vẫn được giữ nguyên, không cộng trùng.
+
 ### Item runtime mở rộng: Drill và RemoteBomb — 21/12/2026
 
 Đã thêm hai ca hồi quy dùng chung `ITEM-DRILL-RUNTIME` và

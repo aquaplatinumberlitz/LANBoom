@@ -1557,6 +1557,13 @@ class Batch:
                 "events": self.events(),
             })
             return "BLOCKED", "client emitted no pickup 124; Scanner use cannot be evaluated"
+        # A semantic Scanner fixture can pin one hidden item to a known tile.
+        # Capture the same client before and after activation so the probe can
+        # distinguish a real local reveal from the mere 127 packet. The
+        # coordinates are floor rows (y, x), and the fixed 800x600 Wine frame
+        # renders the 15x13 arena at (8,40) with 40-pixel tiles.
+        semantic_before = guest.frame()
+        guest.snap("scanner-before-use", semantic_before)
         use = self.mark(guest.name, "scanner-use")
         guest.xdo("keydown", "Control_L")
         time.sleep(.11)
@@ -1565,14 +1572,17 @@ class Batch:
         rows = self.events()[use:]
         report = [e for e in rows if e.get("event") == "native_tls_room_request"
                   and e.get("opcode") == 127]
-        guest.snap("scanner-after-use")
+        semantic_after = guest.frame()
+        guest.snap("scanner-after-use", semantic_after)
         host.snap("scanner-peer-after-use")
+        semantic = self._scanner_semantic_evidence(semantic_before, semantic_after)
         save(self.dest / "scanner-observation.json", {
             "requests": report,
             "scanner_reports": [e for e in report if e.get("item_kind") == 146],
             "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
             "expected": {"kind": 146, "use_opcode": 127,
                          "unresolved": ["hidden reveal", "range", "duration", "peer view", "round reset"]},
+            "semantic": semantic,
         })
         self._item_quit_if_match_visible(guest, "scanner")
         self._item_quit_if_match_visible(host, "scanner")
@@ -1580,7 +1590,72 @@ class Batch:
         self._item_recover_lobby(host, "scanner")
         if not any(e.get("item_kind") == 146 for e in report):
             return "BLOCKED", "pickup observed but Scanner use kind=146 was not decoded"
+        if semantic.get("status") == "PASS":
+            return "BLOCKED", (
+                "Scanner revealed the pinned hidden item locally; range, duration, "
+                "peer view and round reset remain unresolved"
+            )
+        if semantic.get("status") == "FAIL":
+            return "FAIL", "Scanner activation had no visible change at the pinned hidden-item tile"
         return "BLOCKED", "Scanner use observed; hidden reveal, range, duration, peer view and reset need a KR oracle"
+
+    def _scanner_semantic_evidence(self, before, after):
+        """Compare a QA-only hidden-item tile before/after Scanner activation.
+
+        This is a bounded visual assertion for the pinned semantic fixture. It
+        is not a general OCR or full-screen oracle, and it never upgrades
+        Scanner to PASS by itself: the caller still requires the KR duration,
+        consumption, peer and reset rules.
+        """
+        oracle = self.cfg.get("semantic_oracle")
+        result = {"status": "NOT TESTED", "reason": "fixture has no semantic_oracle"}
+        if not isinstance(oracle, dict):
+            return result
+        try:
+            hidden = oracle["hidden_item_cell"]
+            scanner = oracle["scanner_cell"]
+            height, width = 13, 15
+            if (len(hidden), len(scanner)) != (2, 2):
+                raise ValueError("semantic cells must be [row, col]")
+            hy, hx = int(hidden[0]), int(hidden[1])
+            sy, sx = int(scanner[0]), int(scanner[1])
+            if not all(0 <= y < height and 0 <= x < width for y, x in ((hy, hx), (sy, sx))):
+                raise ValueError("semantic cell outside Forest07")
+            distance = abs(hy - sy) + abs(hx - sx)
+            if int(oracle.get("distance_tiles", distance)) != distance:
+                raise ValueError("semantic distance does not match cells")
+            x0, y0, tile = 8, 40, 40
+
+            def tile_crop(frame, y, x):
+                return frame.crop((x0 + x * tile, y0 + y * tile,
+                                   x0 + (x + 1) * tile, y0 + (y + 1) * tile))
+
+            target_before = tile_crop(before, hy, hx)
+            target_after = tile_crop(after, hy, hx)
+            target_diff = ImageChops.difference(target_before, target_after)
+            mean = sum(ImageStat.Stat(target_diff).mean) / 3
+            controls = []
+            for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                cy, cx = hy + dy, hx + dx
+                if 0 <= cy < height and 0 <= cx < width and (cy, cx) != (sy, sx):
+                    control = ImageChops.difference(tile_crop(before, cy, cx), tile_crop(after, cy, cx))
+                    controls.append(round(sum(ImageStat.Stat(control).mean) / 3, 3))
+            target_before.save(self.dest / "scanner-semantic-before-target.png")
+            target_after.save(self.dest / "scanner-semantic-after-target.png")
+            result = {
+                "status": "PASS" if mean >= 5.0 and target_diff.getbbox() else "FAIL",
+                "hidden_item_cell": [hy, hx],
+                "scanner_cell": [sy, sx],
+                "distance_tiles": distance,
+                "target_delta_mean": round(mean, 3),
+                "control_delta_means": controls,
+                "threshold": 5.0,
+                "control_max_delta_mean": round(max(controls, default=0.0), 3),
+                "assertion": "target tile changed after Scanner; nearby control deltas are retained for review",
+            }
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            result = {"status": "BLOCKED", "reason": f"invalid semantic_oracle: {exc}"}
+        return result
 
     def item_bond_trap(self, host, guest, before):
         """Probe the group-11 placement path and retain unresolved semantics."""
