@@ -1,5 +1,16 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### F6 localization override routing on main · 20/12/2026
+
+T1 sau khi tích hợp catalog Shop phát hiện linter báo 109 khóa F6 bị đặt trong
+nhóm override catalog, trong khi `catalog.csv`/`catalog_en.csv` không có các hàng
+này. Đối chiếu bản sửa đã kiểm chứng `ff64a137`, chuyển các khóa F6 sang
+`extra_keys` trong `tools/l10n_v5_overrides.json`. Linter hiện **PASS**: 226
+giới hạn UI, không overflow/Hangul/mid-word wrap và 4.670 `extra_keys` hợp lệ;
+`tools.test_pha_d_build_l10n_pack` đạt 17/17. Lượt T1 trước (`qa1220-main-postshop-t1`)
+giữ nguyên FAIL lịch sử và không bị ghi đè; bản sửa này chỉ xử lý pipeline l10n,
+không tự suy ra PASS runtime UI.
+
 ### Shop catalog alignment on F6 candidate · 20/12/2026
 
 `SHOP-FULL` được chạy lại sau khi đồng bộ `server/shop-ssi1/fxstock0.ini` và
