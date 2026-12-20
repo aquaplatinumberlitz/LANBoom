@@ -1,5 +1,17 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### Monster hit regression · current archive · 20/12/2026
+
+Lượt `qa1220-monster-hit-pen-seal-current-r2` chạy trong `unshare -Urn` với
+server archive hiện tại, client VI và fixture Monster KR. `PEN-HIT` **PASS**:
+đánh và loại bỏ bốn quái MonPen01 trên cả hai stream, không tuyên bố thắng và
+không đổi thưởng ngoài ca. `SEAL-HIT` giữ **BLOCKED** vì ba lần đặt bom không
+tạo được hit MonSeal01 khi cả hai người còn sống; bằng chứng cho thấy đặt bom
+đã relay đúng nhưng `hits=[]`, không đủ để kết luận lỗi server hay luật quái.
+Report SHA-256 `6fd176143679745a413fd2d30d5ebb5a9ebc88c460bfaa6d79fd9c0c8aefbff0`,
+evidence tại `local/runs/qa1220-monster-hit-pen-seal-current-r2/`. Lượt r1 lỗi
+fixture đường dẫn được giữ riêng.
+
 ### Forest02 / Forest14 multiplayer runtime · current archive · 20/12/2026
 
 Lượt `qa1220-pvp-forest02-14-current-r2` chạy trong `unshare -Urn` trên
