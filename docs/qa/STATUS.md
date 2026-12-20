@@ -315,6 +315,17 @@ không nêu duration/expiry nên không đủ để tháo BLOCKED. Metadata và 
 được ghim tại [`docs/qa/golden/item-runtime-sources.json`](golden/item-runtime-sources.json)
 (`page_sha256=c5ad6ece0fbdfaf0d8ca055c1a3e604c106afb67fcd02527419ef612b0156c6b`).
 
+Đã đối chiếu thêm bản crawl tiếng Hàn được chủ dự án phê duyệt của Namu Wiki:
+`/home/admin/boom/kr-namu-wiki/text/크레이지_아케이드아이템.txt`, SHA-256
+`eb84d2197c43ed7fcaf9c23f8c4c1beef681190f98d210669ae47d496bbebd80`, các đoạn
+193–199, 214–215, 307–311 và 351–366. Nguồn này đủ để đưa vào oracle hành vi
+ứng viên: Trap bắt người và không bị bom xóa (mỗi pickup 2 trap), Bond làm chậm và
+bị nước/Potion gỡ, Oxygen kéo dài thời gian trong bóng, Sensor báo ô sắp có nước,
+Scanner thấy đồ ẩn trong bán kính 2 ô, Nitro tăng tốc xe, Oil nạp nhiên liệu và
+Potion gỡ hiệu ứng. Đây vẫn là nguồn luật tham chiếu, không phải bằng chứng packet,
+duration chính xác hay peer sync; runner chỉ dùng các mệnh đề này làm assertion để
+kiểm runtime. Hash, locator và giới hạn đã được thêm vào `item-runtime-sources.json`.
+
 Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
 trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)
 và RemoteBomb (150), bao gồm relay peer, charge/reset và policy gate. Đây chỉ là

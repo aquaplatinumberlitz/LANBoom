@@ -89,8 +89,8 @@
       "file": "item-runtime-sources.json",
       "priority": "P1",
       "description": "Independent static source metadata and limitations for item behavior",
-      "bytes": 1810,
-      "sha256": "aaa8fb79e4828fcb7b1a66b41ae613923c3dad233ad1c8681bc9833b37ff68cf"
+      "bytes": 4176,
+      "sha256": "9f06ee983fba1a7d1d6738f0b6fa9a7b039ceddc493eefe470a1a4206218998b"
     },
     {
       "file": "item-support-audit.json",

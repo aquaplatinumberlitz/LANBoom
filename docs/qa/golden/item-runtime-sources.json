@@ -12,5 +12,63 @@
     "single secondary source",
     "article is a general item list, not a KR client capture",
     "no duration/expiry/peer oracle"
+  ],
+  "cross_checked_sources": [
+    {
+      "source": "Namu Wiki Korean item page (project-approved local crawl)",
+      "url": "https://namu.wiki/w/크레이지 아케이드/아이템",
+      "mirror_url": "https://namu.moe/w/크레이지 아케이드/아이템",
+      "local_path": "/home/admin/boom/kr-namu-wiki/text/크레이지_아케이드아이템.txt",
+      "retrieved_utc": "2026-11-06T00:00:00Z",
+      "page_modified": "2026-10-15 00:03:19",
+      "page_sha256": "eb84d2197c43ed7fcaf9c23f8c4c1beef681190f98d210669ae47d496bbebd80",
+      "excerpt_sha256": "05e85925c5adca1bbbd98c11b30485466f2531a5f3aed3fdd08301af9c9df16f",
+      "locators": [
+        "text lines 193-199",
+        "text lines 214-215",
+        "text lines 307-311",
+        "text lines 351-366"
+      ],
+      "claims": [
+        {
+          "item": "Trap",
+          "expected": "crossing a placed trap traps the player in a water bubble; water bombs do not remove it; one pickup gives two traps"
+        },
+        {
+          "item": "Bond",
+          "expected": "greatly slows a player who steps on it; a water stream removes it; Potion clears the effect"
+        },
+        {
+          "item": "Oxygen",
+          "expected": "when trapped in a water bubble, extends time until bursting"
+        },
+        {
+          "item": "Sensor",
+          "expected": "reveals areas where water streams will explode; Sensor Goggles are the permanent cosmetic equivalent"
+        },
+        {
+          "item": "Scanner",
+          "expected": "reveals hidden items in boxes within two tiles of the character"
+        },
+        {
+          "item": "Nitro",
+          "expected": "temporarily boosts a cart forward"
+        },
+        {
+          "item": "Fuel/Oil",
+          "expected": "refills cart fuel while mounted"
+        },
+        {
+          "item": "Potion",
+          "expected": "clears Devil, Bond and Moonwalk effects"
+        }
+      ],
+      "scope": "behavioral_candidate_for_runtime_assertions",
+      "limitations": [
+        "secondary community reference mirrored locally; not proof of current server packet implementation",
+        "does not establish exact duration, peer packet, sprite, charge or server authority unless runtime verifies it",
+        "use to define assertions and fixture requirements; do not promote PASS from this source alone"
+      ]
+    }
   ]
 }
