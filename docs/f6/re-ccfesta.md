@@ -2,6 +2,16 @@
 
 > Dịch ngược trực tiếp từ `kr-full.exe` (`KR 00967`) qua IDA Pro MCP (`121` symbol Festa) · Nhánh: `feat/f6-full`.
 
+**Mốc lên hạng (20/12/2026, KR static):** SHA-256 `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b`.
+`0x40BFC7..0x40C230` tạo 19 cặp mã hạng và trần điểm (tính cả trần) ở
+`0x19D8884`. Phòng `0xDE48F0` chọn trần đầu tiên ≥ điểm và hiện trần + 1,
+trừ mã 110 là hạng cuối. Điểm **bắt đầu** của các mã 1–10 lần lượt là
+0, 2, 10, 100, 250, 450, 720, 1.050, 1.500, 2.250; các mã 101–110 là
+3.500, 5.000, 7.000, 9.500, 12.500, 16.000, 20.000, 25.000, 30.000, 40.000.
+`0x5DD1C0` đổi mã 3→4 thành cấp 8→7. Wine VI `qa1220-festa-promotion-r4`
+xác nhận mẫu số 100→250, đồng thời bắt lỗi server cũ gửi mã 1→2 khi điểm 85→100.
+Thưởng +15/+30 là chính sách LANBoom, không suy luật thưởng KR từ bảng hiển thị.
+
 ## 1. Tổng quan & Cơ chế hoạt động trong Client gốc (`KR 00967`)
 
 `CCFesta` (`크크 페스타` — **Lễ Hội Sáng Tạo**) là chế độ sự kiện định kỳ gắn với hệ thống **Map Sáng Tạo** (`CustomMap`). Trong `KR 00967`, Nexon giữ nguyên toàn bộ 100% logic UI, âm thanh, màn hình chờ `Prepare/CAStage_CCFesta` và bộ khung gói tin trong `CCustomMapMgr` + `CCustomMapFestaMgr` + `CFestaGradeMgr` — **mở cổng nguyên bản 0 byte vá `.exe`** chỉ bằng cách gửi đủ gói lịch trình & danh sách map từ server.
@@ -41,3 +51,56 @@ Mọi gói tin CCFesta đi qua `CCustomMapMgr::OnPacket` (`0x005A3BF0`):
 - **Tài nguyên đồ họa & L10n (`tools/f6_l10n_polish.py`):**
   - `fx:CustomMap/Btn_Festa` (`161×190`, 5 trạng thái) & `fx:CustomMap/Btn_Festa_anim` (`161×304`, 8 khung lướt sáng): Dựng từ artwork **Nano Banana** độ phân giải cao (`tools/assets/f6_cleanplates/btn_festa_{vi,en}.png` — `LỄ HỘI SÁNG TẠO / VÀO NGAY` & `CREATOR FESTA / ENTER`).
   - `fx:CustomMap/Btn_FestaMap` (`MAP LỄ HỘI` / `FESTA MAPS`), `fx:CustomMap/Tab_Festa` (`LỄ HỘI` / `FESTA`), và `FxMap:Prepare/CAStage_CCFesta` (`CHỌN ĐỘI`, `BẢN ĐỒ`, `TỰ / SẴN`).
+
+## 4. Đối chứng Wine 10.20 ngày 20/12/2026 · các run local r15/cards5
+
+- Bản VI offline cũ, `cards1` và `cards3`: sau 268/14 → 666/33 (3 thẻ), màn
+  chờ không đóng. Wine báo lỗi lệnh tại `0x022638C4`, thuộc CA.exe. Hàm vẽ ảnh
+  `0x005B7210` gọi trình xem tại `0x00806B50`; lời gọi ở `0x00806C29` qua ô
+  `0x016EA4E4` trỏ tới đúng vị trí dừng. Chưa có bằng chứng lỗi do mạng.
+- `emu_choice`: chỉ với bản sao offline có đúng hàm đã đối chiếu, đi nhánh không
+  vẽ ảnh thu nhỏ. `cards4/5` mở được 3 thẻ, rê chuột và bấm CHƠI gửi 268/6.
+  Đây là hàm dùng chung cho thẻ CustomMap; các thẻ khác cũng không tải ảnh ngoài.
+  Khôi phục bằng cách dựng lại từ bản sao đầu vào. Không sửa client nguồn.
+- Nền và vật cản lấy từ [CustomTileIndexList](../content/client-tables/custom-tile-index-list.json)
+  KR 00967: Grass01/Grass00 (8/7), BoxOrange (1). Giữ layer 0; server dùng layer 1
+  để dựng vật cản. Ba bản đồ chính thức được cập nhật khi khác nội dung lúc khởi động.
+- Server lấy bản đồ phòng và thời gian từ lúc vào chơi. Kho là nguồn số vé, trừ vé
+  cùng giao dịch ghi phiếu; thưởng trận cùng giao dịch ghi điểm. Quy tắc +15/+30
+  là chính sách LANBoom. Chưa suy ra luật máy chủ gốc hoặc xác nhận Windows.
+
+## 5. Runtime vote bằng adapter offline có kiểm soát (20/12/2026)
+
+Block Wine của F6-12 đã được gỡ trong phạm vi offline. Bản sao `CA.exe` dùng cho
+kiểm định được điều khiển qua một adapter binary tối thiểu để đi qua gate native
+NexonSN/ticket và gọi serializer step 2 đã có sẵn; source client gốc và server
+production không bị sửa. Adapter chỉ chạy trong thư mục tạm của run, có hash trong `local/f6-festa-vote-step2f/pins.json`, byte trước/sau và rollback
+metadata trong `local/f6-festa-vote-step2f/patch-metadata.json`. Runner được lưu cùng
+run tại `local/f6-festa-vote-step2f/adapter-run.py`.
+
+Run `local/f6-festa-vote-step2f` (Wine cô lập, 1P, cùng SQLite cho hai phiên) có
+đủ bằng chứng liên kết:
+
+- phiên 1 phát `C→S 268 sub 16` và nhận `S→C 666 sub 37`;
+- SQLite ghi `f6_ccfesta_votes(player_id=2, map_id=900001, vote_type=1)`;
+- kho `kr-item-991020` giảm từ 2 xuống 1 trong cùng transaction;
+- phiên 2 đăng nhập lại cùng DB và vẫn đọc `vote=(900001, 1)` cùng `ticket_qty=1`.
+
+Bản tóm tắt máy đọc được nằm ở
+[local/f6-festa-vote-step2f/vote-evidence.json](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-step2f/vote-evidence.json).
+Đây là PASS runtime offline có kiểm soát; việc xác nhận client Windows không
+patch vẫn là một phạm vi riêng.
+
+
+## 6. Quyết định phạm vi sản phẩm sau CP484
+
+F6-12 dừng nghiệm thu ở runtime offline bằng adapter có kiểm soát trong commit
+`a5719b2c`. Không mở thêm launcher/web vote trong nhánh này và không coi đó là
+blocker của main QA.
+
+Launcher vote cộng đồng được ghi vào backlog **sau Open Beta**, chỉ kích hoạt khi
+lượng người chơi đủ lớn để cần catalog map cộng đồng và hệ thống moderation riêng.
+Khi mở lại scope, launcher sẽ dùng API LANBoom và cùng transaction vote hiện có;
+nó không mô phỏng Nexon và không thay đổi client KR nguyên bản. Các hạng mục khi
+đó gồm catalog động, publish/review map, vote/đổi vote, chống abuse và đồng bộ
+trạng thái với `666/33`.

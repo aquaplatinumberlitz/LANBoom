@@ -160,6 +160,7 @@ impl State {
     ) -> io::Result<()> {
         if let Some(host_session) = self.sessions.first() {
             host_session.select_custom_map(room_io::CustomMapRoomSelection {
+                wire_id: res.wire_id,
                 code: res.code,
                 table_index: res.table_index,
                 width: res.width,
@@ -427,6 +428,7 @@ impl State {
                         )
                     {
                         let _ = host_session.select_custom_map(room_io::CustomMapRoomSelection {
+                            wire_id: res.wire_id,
                             code: res.code,
                             table_index: res.table_index,
                             width: res.width,
@@ -446,18 +448,14 @@ impl State {
                         && resources.player_full_game_mode
                         && let Some(hub) = resources.full_game.as_ref()
                         && let Some(owner) = driver.authorities().first()
-                        && let Ok(res) =
-                            hub.resolve_custom_map_for_room(owner.player().player_id, None, None)
+                        && let Some(key) = sessions.first().and_then(|s| s.selected_custom_map_id())
+                        && let Ok(delivery) =
+                            hub.custom_map_for_guest(owner.player().player_id, key)
                     {
                         // Deliver `S->C 666 sub 24` (`buf32`) to joining guests so `Stage 12` /
                         // `Stage 13` can load the room's published CustomMap immediately.
-                        let _ = super::live_fullgame::primary_write(
-                            driver,
-                            lane,
-                            send,
-                            &res.load_delivery,
-                        )
-                        .await;
+                        let _ = super::live_fullgame::primary_write(driver, lane, send, &delivery)
+                            .await;
                     }
                     for (session, preference) in sessions.iter().zip(&self.preferences) {
                         if let Some(preference) = preference {
@@ -1117,6 +1115,7 @@ impl State {
             )
         {
             session.select_custom_map(room_io::CustomMapRoomSelection {
+                wire_id: res.wire_id,
                 code: res.code,
                 table_index: res.table_index,
                 width: res.width,
@@ -1641,8 +1640,18 @@ impl State {
                         }
                         if let Some(slot) = own_slot {
                             let won = slot_won_in_rank175(&reply.payload, slot);
+                            let duration = match batch.guard {
+                                room_io::Guard::Outcome(_, round) => {
+                                    first_sess.festa_duration(round)
+                                }
+                                _ => None,
+                            };
                             let _ = fg
-                                .settle_player_match_outcome(owner.player().player_id, won)
+                                .settle_player_match_outcome(
+                                    owner.player().player_id,
+                                    won,
+                                    duration,
+                                )
                                 .await;
                         }
                     }

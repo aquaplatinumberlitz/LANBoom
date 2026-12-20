@@ -170,7 +170,7 @@ impl F6MinigamesEngine {
                     .wrapping_add(self.roll_nonce * 17);
                 let dice = ((hash % 6) as u32) + 1;
                 let dest_tile = ((cur.tile_pos + dice - 1) % 22) + 1;
-                let (lucci_reward, item_reward) = if dest_tile % 2 == 0 {
+                let (lucci_reward, item_reward) = if dest_tile.is_multiple_of(2) {
                     (1_000i64, Some(("kr-item-50001", 3u32)))
                 } else {
                     (1_500i64, Some(("kr-item-150443", 1u32)))
