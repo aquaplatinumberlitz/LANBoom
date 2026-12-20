@@ -1,0 +1,178 @@
+{
+  "schema": "lanboom.item-support-audit.v1",
+  "generated_utc": "2026-12-21T00:00:00Z",
+  "build": "ce5e5497",
+  "scope": "In-game item mechanics before Open Beta",
+  "rule": "Static client catalog covers all listed groups; runtime verdict applies only to the named case and does not propagate to other SKUs or groups.",
+  "static_sources": [
+    {
+      "path": "/home/admin/boom/repos/boom-re/decomp/item_kinds.json",
+      "sha256": "c370a04889df5802a601c636041bd2adf57dfb060775aedc394d08d3508fcd9e",
+      "status": "historical_static_reference"
+    },
+    {
+      "path": "/home/admin/boom/repos/boom-re/docs/items.md",
+      "sha256": "fd70c14503b9f37ae4508da8304b28d7113981a024183546a8c6e4ed92eb2df0",
+      "status": "historical_static_reference"
+    },
+    {
+      "path": "docs/qa/STATUS.md",
+      "status": "current_runtime_status"
+    },
+    {
+      "path": "rust/crates/kr-wire/src/kr00967/battle.rs",
+      "status": "current_wire_mapping"
+    },
+    {
+      "path": "rust/crates/kr-service/src/pickups.rs",
+      "status": "current_pickup_policy"
+    }
+  ],
+  "items": [
+    {
+      "client_kind": 115,
+      "client_name": "Item/ItemDart",
+      "display_name": "Dart",
+      "group": 21,
+      "wire_kind": 143,
+      "runtime": "PASS",
+      "case": "ITEM-DART-RUNTIME",
+      "basis": "runtime pickup/use/peer evidence"
+    },
+    {
+      "client_kind": 116,
+      "client_name": "Item/ItemOxygen",
+      "display_name": "Oxygen",
+      "group": 22,
+      "wire_kind": 144,
+      "runtime": "BLOCKED",
+      "case": "ITEM-OXYGEN-RUNTIME",
+      "basis": "no ItemUseKind/pickup handler; hazard mode fixture required"
+    },
+    {
+      "client_kind": 117,
+      "client_name": "Item/ItemNiddle",
+      "display_name": "Needle",
+      "group": 23,
+      "wire_kind": 145,
+      "runtime": "PASS",
+      "case": "ITEM-NEEDLE-SELF-RESCUE",
+      "basis": "runtime self-rescue evidence"
+    },
+    {
+      "client_kind": 118,
+      "client_name": "Item/ItemScanner",
+      "display_name": "Scanner",
+      "group": 24,
+      "wire_kind": 146,
+      "runtime": "BLOCKED",
+      "case": "ITEM-SCANNER-RUNTIME",
+      "basis": "packet path observed; reveal/range/duration/peer/reset oracle missing"
+    },
+    {
+      "client_kind": 119,
+      "client_name": "Item/ItemPotion",
+      "display_name": "Potion",
+      "group": 25,
+      "wire_kind": 147,
+      "runtime": "BLOCKED",
+      "case": "ITEM-POTION-RUNTIME",
+      "basis": "preflight rejects kind 147; no server policy/handler"
+    },
+    {
+      "client_kind": 120,
+      "client_name": "Spring",
+      "display_name": "Spring",
+      "group": 26,
+      "wire_kind": 148,
+      "runtime": "PASS",
+      "case": "ITEM-SPRING-RUNTIME",
+      "basis": "runtime directional/peer evidence"
+    },
+    {
+      "client_kind": 121,
+      "client_name": "Drill",
+      "display_name": "Drill",
+      "group": 27,
+      "wire_kind": 149,
+      "runtime": "PASS",
+      "case": "ITEM-DRILL-RUNTIME",
+      "basis": "runtime terrain clear/peer evidence"
+    },
+    {
+      "client_kind": 122,
+      "client_name": "RemoteBomb",
+      "display_name": "RemoteBomb",
+      "group": 28,
+      "wire_kind": 150,
+      "runtime": "PASS",
+      "case": "ITEM-REMOTE-BOMB-RUNTIME",
+      "basis": "runtime placement/detonation/peer evidence"
+    },
+    {
+      "client_kind": 123,
+      "client_name": "Item/ItemShield",
+      "display_name": "Shield",
+      "group": 29,
+      "wire_kind": 151,
+      "runtime": "PASS",
+      "case": "ITEM-SHIELD-BLOCK",
+      "basis": "runtime hit block/charge/expiry evidence"
+    },
+    {
+      "client_kind": 124,
+      "client_name": "Item/ItemSensor",
+      "display_name": "Sensor/Compass",
+      "group": 30,
+      "wire_kind": 152,
+      "runtime": "BLOCKED",
+      "case": "ITEM-SENSOR-USE",
+      "basis": "six activations observed; duration/expiry/peer oracle missing"
+    },
+    {
+      "client_kind": 125,
+      "client_name": "Nitro",
+      "display_name": "Nitro",
+      "group": 31,
+      "wire_kind": 153,
+      "runtime": "NOT TESTED",
+      "case": "ITEM-NITRO-RUNTIME",
+      "basis": "vehicle mode fixture and movement/charge oracle required"
+    },
+    {
+      "client_kind": 126,
+      "client_name": "Item/ItemFuel",
+      "display_name": "Fuel/Energy",
+      "group": 32,
+      "wire_kind": 154,
+      "runtime": "NOT TESTED",
+      "case": "ITEM-FUEL-RUNTIME",
+      "basis": "vehicle mode fixture and exhaustion oracle required"
+    },
+    {
+      "client_kind": 127,
+      "client_name": "HollowBomb",
+      "display_name": "HollowBomb",
+      "group": 33,
+      "wire_kind": 155,
+      "runtime": "NOT TESTED",
+      "case": "ITEM-HOLLOW-BOMB-RUNTIME",
+      "basis": "distinct terrain/blast behavior not tested"
+    },
+    {
+      "client_kind": 129,
+      "client_name": "Item/ItemCookieRoller",
+      "display_name": "CookieRoller",
+      "group": 34,
+      "wire_kind": 157,
+      "runtime": "NOT TESTED",
+      "case": "ITEM-COOKIE-ROLLER-RUNTIME",
+      "basis": "placement/movement effect not tested"
+    }
+  ],
+  "limitations": [
+    "Historical boom-re files are static references only and do not prove current Wine behavior.",
+    "PASS means the named runtime mechanism passed on its pinned fixture; it is not a pass for every SKU in the group.",
+    "BLOCKED and NOT TESTED remain open until a valid mode/fixture and gameplay oracle are available."
+  ]
+}

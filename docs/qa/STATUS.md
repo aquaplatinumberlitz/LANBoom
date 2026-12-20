@@ -200,6 +200,8 @@ nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
 
 ### Ma trận cơ chế item trong trận
 
+Bảng phân loại static-to-runtime hiện hành được ghim tại [`golden/item-support-audit.json`](golden/item-support-audit.json).
+
 Đây là mẫu số hiện hành cho Open Beta. `PASS` chỉ áp dụng cho cơ chế và biến thể
 đã chạy; các SKU cùng nhóm không tự kế thừa PASS nếu có opcode, mode, timing,
 charge, expiry hoặc hiệu ứng peer khác.
@@ -228,7 +230,7 @@ Bond/Trap ở **BLOCKED**.
 
 | Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
 |---:|---|---|---|---|
-| 11 | Ô đặt / bẫy (Bond, Trap, Pin, Banana) | 224–228 | **BLOCKED** | Có pickup và report một phần trong `f1b-next-items-wine`; chưa xác nhận trigger, hiệu ứng và peer |
+| 11 | Ô đặt / bẫy (Bond, Trap, Pin, Banana) | 224–230 | **BLOCKED** | Có pickup và report một phần trong `f1b-next-items-wine`; chưa xác nhận trigger, hiệu ứng và peer |
 | 21 | Dart / đạn điều khiển | 143 | **PASS** | `127/sub0` + `138` + peer `172` |
 | 22 | Oxygen / bình khí | 144 | **NOT TESTED** | Cần map/mode có hazard và oracle hết khí |
 | 23 | Needle / cứu hộ | 145 | **PASS** | Ca P0 Kim tự cứu; biến thể mode riêng chưa suy rộng |

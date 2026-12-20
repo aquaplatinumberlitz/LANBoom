@@ -1,6 +1,6 @@
 # Kho Golden Evidence — Crazy Arcade KR 00967 vs LANBoom
 
-Kho dữ liệu tham chiếu độc lập do `agy` duy trì để hỗ trợ Codex chính làm runtime QA, phát hiện sai lệch ngữ nghĩa (Test Oracle Problem) và khóa hồi quy trên [boom-kr-server](../../../AGENTS.md).
+Kho dữ liệu tham chiếu độc lập do Codex sở hữu và duy trì để làm runtime QA, phát hiện sai lệch ngữ nghĩa (Test Oracle Problem) và khóa hồi quy trên [boom-kr-server](../../../AGENTS.md).
 
 ## Phân biệt ba loại bằng chứng
 
