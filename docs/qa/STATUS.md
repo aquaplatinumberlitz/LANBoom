@@ -1,5 +1,21 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### RemoteBomb sentinel follow-up · 21/12/2026
+
+Các bundle r14 trước đó đã vượt qua blocker pickup cho Drill và RemoteBomb.
+Drill hiện **PASS** trên `qa1221-item-drill-f6-r14-forest07-fixed-v3` với
+`124 → 165`, `127/sub3`, metadata `kind=149`, peer `170/sub3` và không
+disconnect. RemoteBomb hiện **FAIL runtime** trên các lượt authoritative
+`qa1221-item-remotebomb-f6-r14-forest07-fixed-v2` và các candidate r15
+(`...-sentinel-v2`, `...-v3`, `...-v4`): client gửi `124`, `165`,
+`127/sub0 kind=150`, `118`, `159`, `122`, nhưng không nhận `158`.
+
+Đã thử bản vá QA riêng cho C2S `122` khi `bomb_id=0xffffffff`, có regression
+Rust cho một ứng viên duy nhất, owner/slot sai, nhiều ứng viên và bom thường;
+test cô lập đạt, nhưng Wine thật vẫn FAIL. Bản vá chưa được giữ lại trong
+source/main và không thay đổi verdict lịch sử. RemoteBomb tiếp tục là FAIL/P1
+cho đến khi chứng minh được toàn chuỗi `118/159 → 122 → 158` trên runtime.
+
 ### T1 regression trên main sau item runtime probes · 21/12/2026
 
 Lượt `qa1221-main-t1-r1` chạy trên HEAD `8167f0360e848324351cc3e9741842bf3f2d103e`,

@@ -1636,9 +1636,23 @@ class Batch:
              and e.get("opcode") == 127 and e.get("subtype") == 3),
             None,
         )
-        if not report or report.get("item_kind") != 149:
+        # KR emits the Drill action as 127/sub3 and records the selected item
+        # in a companion 127/sub0 metadata event in the same input window.
+        # Do not require item_kind on the action packet itself.
+        item_report = next(
+            (e for e in rows
+             if e.get("event") == "native_tls_room_request"
+             and e.get("opcode") == 127 and e.get("item_kind") == 149),
+            None,
+        )
+        if not report or not item_report:
             raise AssertionError("Drill use did not identify kind 149")
-        peer = self.event(use, "native_tls_room_s2c", 170, 8, subtype=3)
+        # The relay event is identified by its opcode/label; the normalized
+        # S2C observation does not carry a subtype field even though the KR
+        # wire path is Drill 170/sub3.
+        peer = self.event(use, "native_tls_room_s2c", 170, 8)
+        if peer.get("label") != "drill170":
+            raise AssertionError(f"unexpected Drill peer label: {peer.get('label')}")
         guest.snap("drill-after-use")
         host.snap("drill-peer")
         save(self.dest / "drill-observation.json", {
@@ -1680,9 +1694,11 @@ class Batch:
         self.event(place, "native_tls_room_request", 118, 8)
         placed = self.event(place, "native_tls_room_s2c", 159, 8)
         guest.snap("remote-bomb-placed")
-        # Move diagonally away from the adjacent placement before triggering it.
-        guest.hold("Up", .42)
-        guest.hold("Right", .42)
+        # The deterministic Forest07 pickup is at (x=1,y=11), immediately
+        # beside B's spawn.  Up and Right are blocked there; backtrack left to
+        # the open spawn cell before pressing Space so the client can complete
+        # the remote detonation transition.
+        guest.hold("Left", .42)
         guest.snap("remote-bomb-safe-position")
         detonate = self.mark(guest.name, "remote-bomb-detonate")
         guest.hold("space", .16)
