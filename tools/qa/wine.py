@@ -143,7 +143,7 @@ class Batch:
             raise
 
     def spawn(self, args, **kw):
-        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, **kw)
+        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=kw.pop("stderr", subprocess.STDOUT), **kw)
         self.stack.callback(stop, proc)
         return proc
 
@@ -243,6 +243,7 @@ class Batch:
         self.server = self.spawn(
             [pkg / "bin/boom-server", "serve", *(["--unlock-all"] if self.cfg.get("unlock") else [])],
             cwd=pkg,
+            stderr=(self.root / "server.stderr").open("wb"),
             env=dict(
                 os.environ,
                 BOOM_STATE=str(self.state),
@@ -1063,6 +1064,15 @@ class Batch:
         from .role_clock import loss_rows
 
         labels = coop_award_labels(before, self.cfg["players"], victory, check_loss_rows)
+        # F6-11 LuckyCard is intentionally offered after S->C 175 on full-game
+        # bundles. A client pick (C->S 216) may grant +1500 Lucci through an
+        # audited admin_grant ledger row in the same lifecycle. Keep the PvE
+        # match invariant focused on match_reward while recording that side
+        # effect separately; otherwise a valid card claim is a false FAIL.
+        lucky_before = self.sql(
+            "SELECT id,player_id,lucci_delta,sku_id,idempotency_key FROM ledger_entries "
+            "WHERE kind='admin_grant' AND idempotency_key LIKE 'f6-lc-%'"
+        )
         missing = {key for keys in labels.values() for key in keys if key not in self.refs}
         pair = (host, guest)
         rank = time.monotonic()
@@ -1074,6 +1084,21 @@ class Batch:
         # when the reference is absent or the animation expires.
         seen = set()
         captured = []
+        # F6-11 LuckyCard can cover the result panel with a green three-card
+        # dialog. Pick the first card and confirm once so result/settlement
+        # assertions observe the normal post-match state. The pixel gate keeps
+        # this bounded action away from ordinary result and match frames.
+        for who in pair:
+            frame = who.frame()
+            crop = frame.crop((100, 150, 550, 450))
+            pixels = list(crop.getdata())
+            green = sum(1 for r, g, b in pixels if g > 30 and g < 130 and g > r * 1.2 and g > b * 1.1) / len(pixels)
+            red = sum(1 for r, g, b in pixels if r > 120 and r > g * 1.5 and r > b * 1.3) / len(pixels)
+            if green > 0.45 and red > 0.04:
+                who.click(200, 350)
+                time.sleep(.8)
+                who.click(324, 420)
+                time.sleep(1.0)
         # A stall writing the first PNG can outlast the entire result panel.
         # Keep the ten small frames in memory until both seats are sampled.
         try:
@@ -1113,8 +1138,32 @@ class Batch:
         outcome, amount = ("win", 100) if victory else ("loss", 30)
         after = self.snapshot()
         ids = self.cfg["players"]
-        wallets = [{p: (x, g) for p, x, g, _ in db["players"]} for db in (before, after)]
-        check_rewards(*wallets, rewards, ids)
+        lucky_after = self.sql(
+            "SELECT id,player_id,lucci_delta,sku_id,idempotency_key FROM ledger_entries "
+            "WHERE kind='admin_grant' AND idempotency_key LIKE 'f6-lc-%'"
+        )
+        old_lucky = {row[0] for row in lucky_before}
+        lucky_rows = [row for row in lucky_after if row[0] not in old_lucky]
+        lucky_lucci = {}
+        for _, player_id, delta, sku_id, _ in lucky_rows:
+            if sku_id is not None or delta < 0:
+                raise AssertionError("unsupported LuckyCard item/correction side effect in PvE invariant")
+            lucky_lucci[player_id] = lucky_lucci.get(player_id, 0) + delta
+        if lucky_rows and not any(
+            e.get("event") == "native_tls_live_fullgame_dispatched" and e.get("opcode") == 216
+            for e in self.events()[start:]
+        ):
+            raise AssertionError("LuckyCard ledger grant without C->S 216 pick")
+        wallets_before = {p: (x, g) for p, x, g, _ in before["players"]}
+        wallets_after = {p: (x, g) for p, x, g, _ in after["players"]}
+        for player_id, delta in lucky_lucci.items():
+            x, g = wallets_after[player_id]
+            wallets_after[player_id] = (x, g - delta)
+        save(self.dest / "f6-lucky-card.json", {
+            "ledger_rows": lucky_rows,
+            "match_reward_checked_without_lucci": lucky_lucci,
+        })
+        check_rewards(wallets_before, wallets_after, rewards, ids)
         if (len(info) != 1 or info[0][1:] != ("complete", reason)
                 or sorted(players) != sorted((p, outcome, "present") for p in ids)
                 or any((m, x, g) != (info[0][0], amount, amount) for m, _, x, g in rewards)):
