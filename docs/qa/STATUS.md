@@ -23,6 +23,13 @@ evidence tại `local/runs/qa1220-captain-independent-r1/`. Đây là PASS runti
 VI cho hai map; các biến thể timeout, quit/drop, 6 ghế, chuyển đội trưởng,
 EN/KO và Windows vẫn chưa được đóng.
 
+`qa1220-pvp-draw-independent-r1` cũng **PASS** ca hòa PvP trên cùng archive,
+fixture và client VI: UI/action window, hai phía và settlement/DB được runner
+kiểm chứng. Report SHA-256 `8af543faa9740dc05bc29fd837c28746fdd0ee35f2a4902daaf52b5da6660281`,
+evidence tại `local/runs/qa1220-pvp-draw-independent-r1/`. Đây chỉ đóng biến
+thể hòa Forest07; timeout 120 giây, quit/drop, 6 ghế, Rank, EN/KO và Windows
+vẫn chưa được đóng.
+
 ### Independent Monster/Boss runtime regression · current gameplay archive · 20/12/2026
 
 Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive server `qa1219-chardeco-server-patched.tar.gz` SHA-256 `b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture `monster456.json`, client VI. Catalog đạt `373 map / 8.165 stock`.
