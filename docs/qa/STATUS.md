@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-boss-defeat-current-r1` đạt **BOSS-DEFEAT PASS**: hai client dọn
+Boss, chuyển sang Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và
+settlement một lần không thưởng kép. Report SHA-256
+`14e2f282069dd057c57c77a1dd405863599dd97a064286f82350651cf2646e61`, evidence
+tại `local/runs/qa1220-boss-defeat-current-r1/`.
+
 `qa1220-boss-timeout-current-r1` đạt **BOSS-TIMEOUT PASS**: hai client chạy
 hết đồng hồ Boss, nhận kết quả thua và một settlement mỗi phía, rồi trở về
 sảnh. Report SHA-256
