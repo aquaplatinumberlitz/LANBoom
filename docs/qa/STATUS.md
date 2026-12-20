@@ -3617,7 +3617,8 @@ RC3/RC4.
 
 ### F6-12 CCFesta và Shop follow-up sau merge `e940e213` — 20/12/2026
 
-F6-12 CCFesta đã được merge vào `main` qua `fb948cf7` (HEAD `95f4dc7e`). Theo
+F6-12 CCFesta đã được merge vào `main` qua `fb948cf7` (HEAD hiện tại
+`14a60ae7`, đã bao gồm `e940e213` và checkpoint `CP484`). Theo
 bằng chứng runtime `local/f6-festa-vote-step2f/`, ca được đóng `PASS WINE thật
 (offline adapter)`: C→S `268/sub 16`, S→C `666/sub 37`, SQLite ghi
 `f6_ccfesta_votes(map_id=900001)`, vé `kr-item-991020` giảm `2→1`, relogin giữ
@@ -3650,3 +3651,7 @@ Phân loại hiện tại: F6-12 **PASS** (offline adapter); `SHOP-OPEN` **PASS*
 BLOCKED lịch sử. Bước tiếp theo là tiếp tục gameplay multiplayer ưu tiên trên
 build F6, sau đó tạo anchor/fixture Shop package-matched rồi kiểm purchase,
 equip, use-in-match và relogin.
+
+Regression sau khi nhận bundle F6 mới nhất: `cargo test -p kr-service
+f6_12_ccfesta -- --nocapture` đạt **1/1 PASS** trên HEAD `14a60ae7`. Đây là
+bằng chứng server/Rust; chưa thay thế giới hạn client KR nguyên bản không patch.
