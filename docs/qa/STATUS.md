@@ -67,6 +67,17 @@ evidence tại `local/runs/qa1220-level-expired-independent-r1/`. `GE-BUG-015`
 trong cùng run vẫn **BLOCKED** vì cần fixture kiểm soát riêng cho mốc level
 16/31 và thời điểm +15; raw verdict được giữ nguyên, không suy từ ca hết hạn.
 
+Đã gỡ blocker fixture của `GEAR-CYCLE`: `qa1220-gear-cycle-independent-r1`
+chạy ba lớp CharDeco (`glasses`, `wing`, `motionblur`) trên archive hiện tại,
+đối chiếu golden KR-00967 và góc nhìn peer. Cả đeo, tháo, khôi phục inventory /
+equipment, không đổi cash và điểm ảnh đều **PASS** (scores `1.0`, `1.0`,
+`0.992`). Report SHA-256
+`1cfa74026d6125b40347fdc6347dde96904224764f4fdb14c49d460f15e43d69`, fixture
+SHA-256 `91b2e030c45741215e1f5da89241404154275f8f8c91397f00df3d6ea50aecae`,
+evidence tại `local/runs/qa1220-gear-cycle-independent-r1/`. PASS này đóng ba
+lớp CharDeco đã có golden; nón, áo, boom, thuê và toàn bộ catalog vẫn cần ca
+riêng.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
