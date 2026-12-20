@@ -1415,7 +1415,9 @@ async fn stream(
                 live.take_frame_with_mode(resources.player_full_game_mode)?;
                 let allowed = match family {
                     live_fullgame::Family::Plaza => lane.in_lobby() && !room.in_room(),
-                    live_fullgame::Family::F6 if opcode == 216 => lane.in_lobby(),
+                    live_fullgame::Family::F6 if opcode == 216 => {
+                        lane.in_lobby() || room.in_ending()
+                    }
                     _ => lane.in_lobby() && (!room.in_room() || room.in_waiting_room()),
                 };
                 if !allowed {

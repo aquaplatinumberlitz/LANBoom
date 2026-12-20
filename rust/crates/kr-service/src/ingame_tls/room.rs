@@ -154,6 +154,14 @@ impl State {
         !self.sessions.is_empty() && self.sessions.iter().all(|s| s.in_waiting_room())
     }
 
+    /// A post-match LuckyCard pick is sent while the room is finishing the
+    /// round, before the normal return-to-room `180` handshake.  It is still
+    /// tied to the current room membership and must not be treated as a lobby
+    /// side effect.
+    pub(super) fn in_ending(&self) -> bool {
+        !self.sessions.is_empty() && self.sessions.iter().all(|session| session.in_ending())
+    }
+
     pub(super) fn select_loaded_custom_map(
         &self,
         res: &super::live_fullgame::CustomMapRoomResolution,

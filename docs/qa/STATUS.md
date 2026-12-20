@@ -1,5 +1,26 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### LuckyCard Tournament settlement fix · F6 candidate · 20/12/2026
+
+Lượt `qa1220-luckycard-fix-r3` chạy trên client F6 VI và server candidate được
+build từ HEAD hiện tại, với fixture Rank level 55. Ca thật đã vào Tournament,
+nhận `175`, mở hộp phần thưởng, chọn thẻ thứ nhất và xác nhận. Trước chọn,
+`f6_lucky_card_offers.id=1` có `claimed_idx=NULL` và Lucci của người chơi là
+`1.840.230`; sau chọn là `claimed_idx=0`, `claimed_at` được ghi và Lucci là
+`1.841.730` (+1.500). Inventory không tăng kép, overlay đóng và client trở về
+lobby; event log ghi `native_tls_live_fullgame_dispatched` opcode `216`, sau đó
+`180`/room return. Evidence giữ tại
+`local/runs/qa1220-luckycard-fix-r3/runtime/` (snapshot trước/sau, ảnh
+`011-A-gift-selected.png` và `012-A-after-gift.png`).
+
+Nguyên nhân là bộ lọc ingress chỉ cho LuckyCard `216` khi `lane.in_lobby()`;
+client gửi lựa chọn trong lúc room còn `Phase::Ending` hoặc ngay trước
+handshake `180`. Bản sửa thêm kiểm tra membership hiện tại và cho phép riêng
+opcode `216` trong `Ending`; các opcode F6 khác vẫn giữ hàng rào cũ. Unit
+`f6_11_luckycard_camarble_bingo_atomic_and_relogin_persist` PASS và package
+tests `38/38` PASS. Ca Tournament hiện đóng PASS cho QF loss → LuckyCard claim
+và return lobby; SF/Final/champion/relogin và EN/KO vẫn chưa được suy rộng.
+
 ### RANKED-SUPER runtime probe trên bundle F6 · 20/12/2026
 
 Ca hiện tại dùng server archive F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và fixture Schema 19 level 55 được tạo riêng từ `festa.sqlite`, DB SHA-256 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`. `qa1220-ranked-f6-r6`/`r8` đã mở bảng Rank, ghép bot room và vào arena thật; ảnh `012-A-rank-match-live.png` chứng minh trận đã bắt đầu. Trong cửa sổ trận bounded không quan sát được `S→C 175/result`, settlement hoặc relogin giữ điểm vì không có thao tác gameplay kết thúc trận. Ca **BLOCKED** cho nghiệm thu Rank; không kế thừa PASS của candidate 100 ms khác hash và giữ nguyên raw r1–r8 tại `local/runs/qa1220-ranked-f6-r*/`. Bước tiếp theo là bổ sung recipe thao tác trận có kiểm soát rồi chạy lại một lượt, không lặp chờ bot vô hạn.
