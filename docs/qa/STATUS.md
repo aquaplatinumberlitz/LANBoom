@@ -1,5 +1,33 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
+
+Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
+`qa1220-main-postf6-t1-r1` chạy trên HEAD `68761863` đạt **PASS** cho
+`CATALOG` (373 map geometries, 8.165 stock rows), `L10N` (giới hạn UI, không
+runtime claim) và `RUST` (46 test server/wire/tunnel). Report SHA-256
+`51c546a890b29172b60788fd0dd72b8719408ad323c86cdd966fbbfbd8f8e13e`.
+Đây là baseline tĩnh mới, không thay thế kiểm Wine.
+
+Đợt đóng gói candidate VI/EN/KO `qa1220-pack-main-vi-en-ko-r2` đã chạy qua
+kiểm catalog/l10n và sprite, nhưng dừng **BLOCKED (hạ tầng đóng gói)** ở
+preflight vì file Wine đầu vào được ghim `e9bb476652a5f428c3bbf2f4e20587bc8eeffca5d6bee7d2d58f7823cf089cef`
+không còn có trong host-local checkout. Không tự đổi pin, không thay binary
+nguồn và không chấm runtime từ candidate chưa đóng gói; log/manifest được giữ
+ở `local/runs/qa1220-pack-main-vi-en-ko-r2/`.
+
+Để tiếp tục độc lập trong khi block đóng gói còn mở, lô EN trên archive F6
+đã ghim `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`
+được chạy với server `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`
+và DB fixture riêng. `qa1220-shop-en-f6-current-r5` giữ **FAIL_RUNTIME**
+`S1 exited before ready (code 1)`; `SHOP-OPEN` kéo theo **BLOCKED**. Report
+SHA-256 `34f1f8fc98fa775ca96197a805d8db13a0b80ed6f1f7cd0a19266672163479e7`.
+Các lượt r3/r4 giữ nguyên raw do lần lượt lỗi refs tương đối và cùng lỗi S1;
+không quy kết cho Shop/locale. Bước kế tiếp là tái lập S1 bằng fixture tối
+giản hoặc dùng candidate đóng gói có pin hợp lệ, sau đó mới chạy lại RC3-18
+EN và KO; không lặp lượt Wine hiện tại vô hạn.
+
+
 ### F6 localization override routing on main · 20/12/2026
 
 T1 sau khi tích hợp catalog Shop phát hiện linter báo 109 khóa F6 bị đặt trong
