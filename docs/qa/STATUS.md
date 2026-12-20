@@ -3440,3 +3440,39 @@ hoặc MyPage.
 `L10N PASS` và `RUST PASS` (46 test). Đây là baseline static/wire mới trên HEAD
 `f034b6ca`; không thay thế các verdict runtime và không cộng chéo baseline RC2/
 RC3/RC4.
+
+### F6-12 CCFesta và Shop follow-up sau merge `e940e213` — 20/12/2026
+
+F6-12 CCFesta đã được merge vào `main` qua `fb948cf7` (HEAD `95f4dc7e`). Theo
+bằng chứng runtime `local/f6-festa-vote-step2f/`, ca được đóng `PASS WINE thật
+(offline adapter)`: C→S `268/sub 16`, S→C `666/sub 37`, SQLite ghi
+`f6_ccfesta_votes(map_id=900001)`, vé `kr-item-991020` giảm `2→1`, relogin giữ
+vote. Binary patch chỉ nằm trên bản sao CA.exe QA; chưa xác nhận client KR nguyên
+bản không patch, nhưng đây không còn là blocker F6-12 trong phạm vi offline QA.
+
+Trên bundle F6 hiện tại (client SHA-256
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, server SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`), fixture
+`qa1220-gear-cycle-f6.sqlite` đã chạy `SHOP-OPEN` bằng Wine thật trong
+`unshare -Urn`: **PASS** UI anchors, action window và DB. Report SHA-256
+`ab7298c7555308be1d3030c720285411644065389bfdbcccfad9d55b8278cd87` tại
+`local/runs/qa1220-shop-en-runtime-r4-open/qa_report.json`.
+
+Các fixture Shop cũ `qa1220-shop-full-f6-short-r2.sqlite` và bản sao chứa hàng
+short đều có `player_cash=9899`, khiến account worker dừng `Backend(Schema)`;
+đây là lỗi fixture, không phải lỗi server. Fixture mới giữ dữ liệu inventory cần
+kiểm và số dư hợp lệ đã được tạo trong `local/runs/qa-fixtures/`.
+
+`RC3-18` trên cùng bundle/fixture giữ **FAIL harness-oracle** tại
+`local/runs/qa1220-shop-en-runtime-r5-purchase/`: client vào Featured thay vì
+vùng `boom_row`, nên runner không thể chứng minh giao dịch đúng và dừng với
+`expected boom_row`. Report SHA-256
+`ca43ea6eaa175f9ca184a3ba299ac2df847ac660a2c2ce44ada7d5d55ceb2c5d`.
+Không quy kết FAIL này thành lỗi Shop/server; cần fixture/anchor package-matched
+cho SKU `kr-item-1602075` trước khi chạy lại purchase.
+
+Phân loại hiện tại: F6-12 **PASS** (offline adapter); `SHOP-OPEN` **PASS**;
+`RC3-18` **NOT CLOSED / FAIL harness-oracle**. Không thay thế hoặc xóa các FAIL /
+BLOCKED lịch sử. Bước tiếp theo là tiếp tục gameplay multiplayer ưu tiên trên
+build F6, sau đó tạo anchor/fixture Shop package-matched rồi kiểm purchase,
+equip, use-in-match và relogin.
