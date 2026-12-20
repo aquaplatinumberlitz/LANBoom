@@ -60,6 +60,13 @@ trang (report SHA-256
 Evidence tương ứng nằm trong hai thư mục `local/runs/` cùng tên; đây vẫn là
 kiểm runtime VI trên archive này, chưa suy rộng toàn bộ catalog hay EN/KO.
 
+`qa1220-level-expired-independent-r1` đạt **LEVEL-EXPIRED PASS**: vật phẩm
+1600040 hết hạn không còn làm lệch huy hiệu phòng trên cả hai client. Report
+SHA-256 `68323a9c1396031127c3142dc9e94a9e75f2a3c345f15224deb41cdf53693836`,
+evidence tại `local/runs/qa1220-level-expired-independent-r1/`. `GE-BUG-015`
+trong cùng run vẫn **BLOCKED** vì cần fixture kiểm soát riêng cho mốc level
+16/31 và thời điểm +15; raw verdict được giữ nguyên, không suy từ ca hết hạn.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
