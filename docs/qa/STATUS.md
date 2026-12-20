@@ -42,9 +42,9 @@ opcode `216` trong `Ending`; các opcode F6 khác vẫn giữ hàng rào cũ. Un
 tests `38/38` PASS. Ca Tournament hiện đóng PASS cho QF loss → LuckyCard claim
 và return lobby; SF/Final/champion/relogin và EN/KO vẫn chưa được suy rộng.
 
-### RANKED-SUPER runtime probe trên bundle F6 · 20/12/2026
+### RANKED-SUPER runtime probe trên bundle F6 · 20/12/2026 (lịch sử trước ca kiểm soát)
 
-Ca hiện tại dùng server archive F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và fixture Schema 19 level 55 được tạo riêng từ `festa.sqlite`, DB SHA-256 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`. `qa1220-ranked-f6-r6`/`r8` đã mở bảng Rank, ghép bot room và vào arena thật; ảnh `012-A-rank-match-live.png` chứng minh trận đã bắt đầu. Lượt `qa1220-ranked-f6-r9` chạy lại trên server candidate sau LuckyCard fix, vẫn không quan sát được `S→C 175/result` trong cửa sổ bounded sau thao tác đặt bom; raw giữ tại `local/runs/qa1220-ranked-f6-r9/`. Không có settlement hoặc relogin giữ điểm để kết luận. Ca **BLOCKED** cho nghiệm thu Rank; không kế thừa PASS của candidate 100 ms khác hash. Bước tiếp theo là bổ sung recipe thao tác trận có kiểm soát rồi chạy lại một lượt, không lặp chờ bot vô hạn.
+Ca hiện tại dùng server archive F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và fixture Schema 19 level 55 được tạo riêng từ `festa.sqlite`, DB SHA-256 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`. `qa1220-ranked-f6-r6`/`r8` đã mở bảng Rank, ghép bot room và vào arena thật; ảnh `012-A-rank-match-live.png` chứng minh trận đã bắt đầu. Lượt `qa1220-ranked-f6-r9` chạy lại trên server candidate sau LuckyCard fix, vẫn không quan sát được `S→C 175/result` trong cửa sổ bounded sau thao tác đặt bom; raw giữ tại `local/runs/qa1220-ranked-f6-r9/`. Không có settlement hoặc relogin giữ điểm để kết luận. Ca này giữ **BLOCKED lịch sử** vì không có settlement; không kế thừa PASS của candidate 100 ms khác hash. Lượt kiểm soát `qa1220-ranked-f6-r11-controlled-relogin` ở đầu báo cáo đã thay thế verdict hiện tại; raw BLOCKED vẫn được giữ nguyên.
 
 ### Cập nhật runtime sau F6 · PVE Boss/Golem · 20/12/2026
 
