@@ -96,7 +96,9 @@ charge, expiry hoặc hiệu ứng peer khác.
 | 34 | CookieRoller | 157 | **NOT TESTED** | Không có placement phổ biến trong catalog hiện tại |
 
 Scanner có bằng chứng runtime cũ tại `local/runs/f1b-next-items-wine/` nhưng chỉ
-đóng được pickup/consumption, không đóng ý nghĩa gameplay. Các nhóm
+đóng được pickup/consumption, không đóng ý nghĩa gameplay. Hash và giới hạn được
+ghi tại [`docs/qa/golden/item-runtime-evidence.json`](golden/item-runtime-evidence.json).
+Các nhóm
 `G/C/SP/FD/Winning/PCRoom/RPG/Plus` được kiểm catalog tĩnh nhưng chưa
 được coi là runtime PASS nếu chưa có fixture và mode tương ứng. Nguồn KR độc lập
 hiện xác nhận Sensor là một **Ctrl item** (bài tổng hợp Naver, URL
