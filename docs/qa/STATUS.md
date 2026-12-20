@@ -40,6 +40,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `PVP-QUIT` đạt **PASS core** (`qa1220-pvp-quit-f6-r1-core-no-luckycard`, report `5f306a3b404dc5106410ca222e038ba42f7a0d8973b69ba33e15c648660ad46b`): host rời trận, trận tiếp tục đến điều kiện kết thúc, UI và DB đều khớp.
 
+`CAPTAIN-QUIT` đạt **PASS core** (`qa1220-captain-quit-f6-r2-core-no-luckycard`, report `dd1dbf2aa88fd29186016a9eb99dfc50a55fe55e51349857147e2f079c79a63d`): đội trưởng rời trận, luật kết thúc và settlement đều khớp.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
