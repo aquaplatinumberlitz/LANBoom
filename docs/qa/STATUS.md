@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-boss-timeout-current-r1` đạt **BOSS-TIMEOUT PASS**: hai client chạy
+hết đồng hồ Boss, nhận kết quả thua và một settlement mỗi phía, rồi trở về
+sảnh. Report SHA-256
+`658a91853027f172ea5bbff473f7b2948ae6074c727ea677afb9293d87bdb7bd`, evidence
+tại `local/runs/qa1220-boss-timeout-current-r1/`.
+
 `qa1220-monster-timeout-snow-current-r1` đạt **SNOW-TIMEOUT PASS**: hai HUD
 hết giờ, cả hai client nhận kết quả thua một lần, settlement/DB khớp và trở về
 sảnh. Report SHA-256
