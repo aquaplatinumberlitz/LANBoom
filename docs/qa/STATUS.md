@@ -25,6 +25,23 @@ blocker sản phẩm cần xác minh luật/hiệu ứng KR và triển khai ri�
 thể chạy trận thật. Các ca khác không kế thừa trạng thái này; tiếp tục kiểm những
 nhóm đã có policy/handler và giữ raw evidence của cả hai lượt.
 
+### Item runtime batch trên current main · 21/12/2026
+
+Lô `qa1221-item-runtime-current` chạy T2 trên HEAD `6f403140` bằng namespace
+`unshare -Urn`, archive Scanner/Bond/Trap SHA-256
+`c6d1d167ae9b61daaed722e13a61f2bc4eb3c1b7acdbc31a2c30615b524ef393`, fixture
+Scanner SHA-256 `d93d3630e8607064a3f7850387c422bef015dc7f3770fa010bc34fa325b3391b`
+và report SHA-256 `42857d0173a4453167649656c11ff6ba73dd3b21b885aa8d23919250787e0bdd`.
+Lần đầu bị BLOCKED do thiếu namespace (`use unshare -Urn`), được giữ nguyên trong
+report; lần chạy lại không ghi đè bằng chứng đó.
+
+`ITEM-SCANNER-RUNTIME` vẫn **BLOCKED**: pickup `124→165`, client phát
+`127/sub0 kind=146`, không có packet peer; chưa có oracle KR cho reveal vật ẩn,
+phạm vi, thời lượng, góc nhìn peer và reset vòng. `ITEM-BOND-TRAP-RUNTIME` vẫn
+**BLOCKED** vì fixture được gắn nhãn Bond/Trap nhưng thực tế cũng phát
+`127/sub0 kind=146` (Sensor), không phát `kind=224–227`; không dùng lượt này để
+kết luận Bond/Trap hỏng. Cả hai ca không được nâng PASS.
+
 ### Item policy static/T1 regression · current HEAD · 21/12/2026
 
 Lượt `qa1221-item-policy-t1-r2` chạy trên HEAD `35390ad6` với archive
