@@ -68,6 +68,18 @@ Hai ca đều **BLOCKED** đúng quy tắc: đã chứng minh placement/use path
 disconnect, nhưng chưa có golden KR cho trigger, hiệu ứng, expiry, góc nhìn peer
 và charge/reset. Không suy PASS từ packet `127` đơn lẻ.
 
+### Sensor runtime trên current main · 21/12/2026
+
+`qa1221-item-sensor-runtime-current` chạy T2 trên HEAD `2c2f6300`, archive
+`qa1221-item-sensor-bspawn.tar.gz` và fixture `qa1221-item-sensor-current.json`.
+CATALOG đạt `373` map / `8.165` stock. Runtime quan sát đủ **6/6** lần
+`127/sub0 kind=152`, charge cạn đúng sau lần thứ sáu, ảnh trước/sau và peer
+check được lưu; không disconnect. Report SHA-256
+`e76112b715b3f35dcd944d6923a40319ae98ea20121d3561a7690b31fd394f83`.
+Verdict vẫn **BLOCKED**: chưa có golden KR xác nhận duration, expiry và hiệu ứng
+nhìn từ peer. Đây là bằng chứng đường dùng/charge hiện hoạt động, không phải PASS
+gameplay.
+
 ### Item runtime hồi quy Khiên · current HEAD · 21/12/2026
 
 `qa1221-item-shield-current-r1` chạy T2 trên HEAD `f658661d`, archive fixture
