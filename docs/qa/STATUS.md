@@ -78,6 +78,16 @@ evidence tại `local/runs/qa1220-gear-cycle-independent-r1/`. PASS này đóng 
 lớp CharDeco đã có golden; nón, áo, boom, thuê và toàn bộ catalog vẫn cần ca
 riêng.
 
+Lô sáu người đã mở rộng coverage multiplayer trên cùng archive/client VI:
+`qa1220-pvp-six-independent-r1` **PASS** ba đội, sáu kết quả, nhãn và khoản
+thưởng khớp (report SHA-256
+`7d1dc24c541eb263a62ced7dcd4ea1695ceddc98b62442d58a08621441888267`), và
+`qa1220-captain-six-independent-r1` **PASS** sau khi hai đội trưởng bị loại,
+sáu màn hình và toàn bộ khoản thưởng khớp (report SHA-256
+`238a07b477fefea5f70f5f14447ada0a868a9fdc736b8bcaecb2064519213c8c`).
+Evidence nằm trong hai thư mục `local/runs/` tương ứng. Các biến thể idle,
+contact, timeout, quit/drop, EN/KO và Windows vẫn chưa được suy PASS.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
