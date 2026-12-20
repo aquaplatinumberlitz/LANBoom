@@ -132,6 +132,13 @@ tại `local/runs/qa1220-shop-open-en-current-r4/`. Các lượt r1/r3 dùng nh�
 refs Monster/pack refs và giữ raw FAIL; không cộng vào PASS. Đây chỉ là smoke
 EN, chưa đóng danh mục, giá, sprite, mua–trang bị hay KO/Windows.
 
+KO `qa1220-shop-open-ko-current-r1` giữ **BLOCKED (oracle)**: archive/gameplay
+đã khởi động và CATALOG PASS nhưng golden KO hiện có không khớp vùng
+`characters`, nên không chấm mù UI Shop. Report raw SHA-256
+`c28433dc35e1749567ba3b7f117733835db4203d00fcf895719d32c128d87bae`, evidence
+tại `local/runs/qa1220-shop-open-ko-current-r1/`; cần golden Shop KO đúng
+build trước khi kết luận.
+
 ### KO multiplayer PvP runtime · current gameplay archive · 20/12/2026
 
 Lượt `qa1220-pvp-four-ko-current-r1` đã hoàn tất **PVP-FOUR PASS** trên
