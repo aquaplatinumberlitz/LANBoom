@@ -132,6 +132,8 @@ ITEM-SENSOR-USE|P1|C|create team ready play result return_room leave|Forest07 2P
 ITEM-VEHICLE-HIT|P1|C|create team ready play result return_room leave|Forest07 QA placement 2P: collect a vehicle, verify movement/boost, take one bomb hit and lose only the vehicle, then verify the next hit follows the normal death rule|item-vehicle
 ITEM-DART-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Dart, emit 127/sub0 and 138, verify peer 172 and keep the room alive|item-dart
 ITEM-SPRING-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Spring, emit 127/sub2, verify peer spring170 and keep the room alive|item-spring
+ITEM-DRILL-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect Drill, clear the adjacent box with 127/sub3 and verify peer 170/sub3 without disconnect|item-drill
+ITEM-REMOTE-BOMB-RUNTIME|P1|C|create team ready play leave|Forest07 QA placement 2P: collect RemoteBomb, place it with the remote flag, detonate with 122 and verify peer 158|item-remote-bomb
 CAPTAIN-RESCUE|P0|C|create team ready play result return_room leave|Forest07: D rescues captain A for SAVE 01; red wins only when captain B falls|captain-rescue
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 RANKED-SUPER|P0|C|login create ready play result return_room leave|Đấu rank/Siêu cấp: ghép trận, luật và kết quả đúng, cập nhật hạng/điểm một lần, thoát và vào lại không mất trạng thái|

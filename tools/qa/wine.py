@@ -1603,6 +1603,115 @@ class Batch:
         self._item_recover_lobby(host, "spring")
         return "PASS", "pickup, 127/sub2 Spring action and peer spring170"
 
+    def item_drill(self, host, guest, before):
+        """Verify Drill 127/sub3 clears the adjacent box and relays 170/sub3."""
+        self._item_start(host, guest)
+        try:
+            self._item_pickup(guest, "drill")
+        except TimeoutError:
+            # A missing pickup is an environment/fixture observation until the
+            # client has emitted the claim.  Do not turn that absence into a
+            # gameplay FAIL or continue to assert use packets without an item.
+            save(self.dest / "drill-observation.json", {
+                "pickup": "NOT OBSERVED",
+                "events": self.events(),
+                "expected": {"kind": 149, "pickup_opcode": 124},
+            })
+            self._item_quit_if_match_visible(guest, "drill")
+            self._item_quit_if_match_visible(host, "drill")
+            self._item_recover_lobby(guest, "drill")
+            self._item_recover_lobby(host, "drill")
+            return "BLOCKED", "client emitted no pickup 124; Drill use cannot be evaluated"
+        guest.snap("drill-before-use")
+        use = self.mark(guest.name, "drill-use")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(0.35)
+        self.event(use, "native_tls_room_request", 127, 8, subtype=3)
+        rows = self.events()[use:]
+        report = next(
+            (e for e in rows
+             if e.get("event") == "native_tls_room_request"
+             and e.get("opcode") == 127 and e.get("subtype") == 3),
+            None,
+        )
+        if not report or report.get("item_kind") != 149:
+            raise AssertionError("Drill use did not identify kind 149")
+        peer = self.event(use, "native_tls_room_s2c", 170, 8, subtype=3)
+        guest.snap("drill-after-use")
+        host.snap("drill-peer")
+        save(self.dest / "drill-observation.json", {
+            "requests": [e for e in rows if e.get("event") == "native_tls_room_request"],
+            "peer": peer,
+            "expected": {"kind": 149, "request_subtype": 3, "peer_subtype": 3},
+        })
+        self._item_quit_if_match_visible(guest, "drill")
+        self._item_quit_if_match_visible(host, "drill")
+        self._item_recover_lobby(guest, "drill")
+        self._item_recover_lobby(host, "drill")
+        return "PASS", "pickup, 127/sub3 kind=149, peer 170/sub3 and no disconnect"
+
+    def item_remote_bomb(self, host, guest, before):
+        """Verify RemoteBomb placement (118 flag) and explicit 122 detonation."""
+        self._item_start(host, guest)
+        try:
+            self._item_pickup(guest, "remote-bomb")
+        except TimeoutError:
+            save(self.dest / "remote-bomb-observation.json", {
+                "pickup": "NOT OBSERVED",
+                "events": self.events(),
+                "expected": {"kind": 150, "pickup_opcode": 124},
+            })
+            self._item_quit_if_match_visible(guest, "remote-bomb")
+            self._item_quit_if_match_visible(host, "remote-bomb")
+            self._item_recover_lobby(guest, "remote-bomb")
+            self._item_recover_lobby(host, "remote-bomb")
+            return "BLOCKED", "client emitted no pickup 124; RemoteBomb use cannot be evaluated"
+        place = self.mark(guest.name, "remote-bomb-place")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(0.35)
+        self.event(place, "native_tls_room_request", 127, 8, subtype=0)
+        rows = self.events()[place:]
+        if not any(e.get("item_kind") == 150 for e in rows if e.get("opcode") == 127):
+            raise AssertionError("RemoteBomb use did not identify kind 150")
+        self.event(place, "native_tls_room_request", 118, 8)
+        placed = self.event(place, "native_tls_room_s2c", 159, 8)
+        guest.snap("remote-bomb-placed")
+        # Move diagonally away from the adjacent placement before triggering it.
+        guest.hold("Up", .42)
+        guest.hold("Right", .42)
+        guest.snap("remote-bomb-safe-position")
+        detonate = self.mark(guest.name, "remote-bomb-detonate")
+        guest.hold("space", .16)
+        self.event(detonate, "native_tls_room_request", 122, 8)
+        blast = self.event(detonate, "native_tls_room_s2c", 158, 12)
+        rows = self.events()[detonate:]
+        alive = False
+        try:
+            alive = guest.visible("match", guest.frame())
+        except (FileNotFoundError, RuntimeError, OSError):
+            pass
+        guest.snap("remote-bomb-detonated")
+        host.snap("remote-bomb-peer")
+        save(self.dest / "remote-bomb-observation.json", {
+            "place_requests": [e for e in self.events()[place:] if e.get("event") == "native_tls_room_request"],
+            "placed": placed,
+            "detonate_requests": [e for e in rows if e.get("event") == "native_tls_room_request"],
+            "blast": blast,
+            "match_hud_visible_after_detonation": alive,
+            "expected": {"kind": 150, "place_opcode": 118, "detonate_opcode": 122, "blast_opcode": 158},
+        })
+        if not alive:
+            raise AssertionError("RemoteBomb detonation ended the acting client's match unexpectedly")
+        self._item_quit_if_match_visible(guest, "remote-bomb")
+        self._item_quit_if_match_visible(host, "remote-bomb")
+        self._item_recover_lobby(guest, "remote-bomb")
+        self._item_recover_lobby(host, "remote-bomb")
+        return "PASS", "pickup, remote 118/159 placement, 122 detonation, peer 158 and no disconnect"
+
     def coop_timeout(self, host, guest, name):
         from .role_clock import seconds
 
@@ -3868,7 +3977,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -4144,6 +4253,10 @@ class Batch:
                 verdict = self.item_dart(a, b, before)
             elif case.recipe == "item-spring":
                 verdict = self.item_spring(a, b, before)
+            elif case.recipe == "item-drill":
+                verdict = self.item_drill(a, b, before)
+            elif case.recipe == "item-remote-bomb":
+                verdict = self.item_remote_bomb(a, b, before)
             else:
                 paths = (
                     list(browse_pairs())
@@ -4181,7 +4294,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

@@ -3789,3 +3789,23 @@ Các run raw cũ `qa1221-item-core-r2/r3`, `qa1221-item-shield-r12/r14/r15`,
 không bị ghi đè hay cộng trùng. Bước tiếp theo của nhóm item là tìm golden độc
 lập cho Sensor, rồi chạy các lớp tăng chỉ số, cứu hộ, Monster/Boss;
 không suy PASS cho SKU khác từ bốn ca này.
+
+### Item runtime mở rộng: Drill và RemoteBomb — 21/12/2026
+
+Đã thêm hai ca hồi quy dùng chung `ITEM-DRILL-RUNTIME` và
+`ITEM-REMOTE-BOMB-RUNTIME` vào `tools/qa/cases.py`/`tools/qa/wine.py`. Cả hai
+đều yêu cầu pickup `124/165` trước khi chấm hành vi dùng item; runner không tự
+đổi việc thiếu pickup thành FAIL gameplay.
+
+Các bundle QA riêng đã được verify bằng `kr-package.py verify`: Drill
+`a6c050121aa4453d2b0d2b59f4c2affe93dd4c4c4e713571b6bbbf010c50c7bc`,
+RemoteBomb `c4b0c8ea145d9094a2c2278222b04d6d998b122317da9ada50e00b88206b3beb`.
+Trên Wine thật, `qa1221-item-drill-f6-r11` và
+`qa1221-item-remotebomb-f6-r11` đều khởi động được server và vào Forest07,
+nhưng client chỉ phát movement `127/sub39`, không phát pickup `124`; vì vậy
+hai ca hiện **BLOCKED**, chưa kết luận logic Drill/RemoteBomb hỏng và chưa
+nâng PASS từ Rust-only evidence. Evidence giữ tại hai thư mục run tương ứng.
+
+Việc tiếp theo là đối chiếu input/client KR hoặc fixture floor `582` nguyên
+bản để xác định điều kiện client cần trước pickup; sau khi có `124/165` mới
+đo tiếp `127/sub3 → 170/sub3` và `118/159 → 122 → 158`.
