@@ -1,5 +1,19 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### T1 regression trên main sau item runtime probes · 21/12/2026
+
+Lượt `qa1221-main-t1-r1` chạy trên HEAD `8167f0360e848324351cc3e9741842bf3f2d103e`,
+server candidate F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`
+và bộ `fxstock0..3` đã ghim hash trong report. `CATALOG` **PASS** với 373 map
+geometries và 8.165 stock rows; `L10N` **PASS** giới hạn UI; `RUST` **PASS**
+46 regression tests cho `kr-service`, `kr-wire` và `kr-tunnel`. Report SHA-256
+`a6cda7caa5b25aad03c4bd09599bcee5df8497878f70001b93829f6ae0914bdf` tại
+`local/runs/qa1221-main-t1-r1/qa_report.json`.
+
+Đây là bằng chứng T1 tĩnh/server trên build hiện tại. Nó không đóng các ca Wine,
+visual, peer sync hoặc các blocker Khiên/La bàn; các verdict runtime và lịch sử
+FAIL/BLOCKED vẫn giữ nguyên.
+
 ### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
 
 `GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
