@@ -88,6 +88,14 @@ sáu màn hình và toàn bộ khoản thưởng khớp (report SHA-256
 Evidence nằm trong hai thư mục `local/runs/` tương ứng. Các biến thể idle,
 contact, timeout, quit/drop, EN/KO và Windows vẫn chưa được suy PASS.
 
+Hai biến thể edge của Săn thủ lĩnh 6 ghế cũng đạt **PASS** trong
+`qa1220-captain-six-edge-independent-r1`: `CAPTAIN-SIX-IDLE` giữ đúng sáu nhãn
+và khoản thưởng khi chỉ hai đội trưởng bị loại; `CAPTAIN-SIX-CONTACT` hủy đúng
+placement của đội trưởng đã bị loại và settlement chỉ chạy một lần. Report
+SHA-256 `272ea3ecb10db34a5e8df4a892bcacdb0b2bff56742b7cb39594194149e9c211`,
+evidence tại `local/runs/qa1220-captain-six-edge-independent-r1/`. Timeout,
+quit/drop, reconnect, EN/KO và Windows vẫn chưa được đóng.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
