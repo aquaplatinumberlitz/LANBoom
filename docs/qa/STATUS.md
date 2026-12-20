@@ -128,6 +128,12 @@ hai ca ghi pickup/use/peer evidence và tự giữ `BLOCKED` khi thiếu oracle 
 Oxygen, Potion, Nitro, Fuel, HollowBomb và CookieRoller vẫn cần fixture hoặc
 mode riêng trước khi mở handler tương ứng.
 
+Lượt `qa1221-item-scanner-head-r1` đã chạy end-to-end trên Wine và phát hiện
+fixture đặt nhầm item: packet dùng là `127/sub0 kind=152` (Sensor), không phải
+`kind=146` (Scanner). Runner trả **BLOCKED** với report SHA-256
+`643f97c79de0c2aff135f86ead47b8db2988d3222d11306234f3d57289961941`, giữ đây
+là bằng chứng mapping/fixture sai chứ không kết luận Scanner hỏng.
+
 | Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
 |---:|---|---|---|---|
 | 11 | Ô đặt / bẫy (Bond, Trap, Pin, Banana) | 224–228 | **BLOCKED** | Có pickup và report một phần trong `f1b-next-items-wine`; chưa xác nhận trigger, hiệu ứng và peer |
