@@ -85,6 +85,13 @@ nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
 đã chạy; các SKU cùng nhóm không tự kế thừa PASS nếu có opcode, mode, timing,
 charge, expiry hoặc hiệu ứng peer khác.
 
+Các ca chưa có recipe Wine vẫn đã được đăng ký trong `tools/qa/cases.py` với trạng
+thái theo dõi riêng: `ITEM-SCANNER-RUNTIME`, `ITEM-BOND-TRAP-RUNTIME`,
+`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`, `ITEM-NITRO-RUNTIME`,
+`ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME` và `ITEM-COOKIE-ROLLER-RUNTIME`.
+Runner sẽ giữ chúng `NOT TESTED`/`BLOCKED` cho đến khi có fixture và thao tác dùng
+chung; không coi việc đăng ký ca là bằng chứng đã chạy.
+
 | Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
 |---:|---|---|---|---|
 | 11 | Ô đặt / bẫy (Bond, Trap, Pin, Banana) | 224–228 | **BLOCKED** | Có pickup và report một phần trong `f1b-next-items-wine`; chưa xác nhận trigger, hiệu ứng và peer |
