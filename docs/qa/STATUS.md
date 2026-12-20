@@ -50,6 +50,16 @@ tại `local/runs/qa1220-shop-independent-r1/`. `GEAR-CYCLE` giữ **BLOCKED** v
 fixture private chưa khai báo SKU/slot/crop golden cho chuỗi đeo–chơi–tháo;
 không suy PASS từ hai ca Shop.
 
+Hai ca Shop/túi bổ sung trên archive hiện tại cũng đạt **PASS**:
+`qa1220-shop-full-independent-r1` kiểm từ chối khi túi đầy/thiếu Xu, không
+phát sinh mutation (report SHA-256
+`f323b8ab76a2c7d546ff8d17175e1939eaae1cf720d2d01085f9c9f762df3783`), còn
+`qa1220-bag-expand-independent-r1` kiểm mở rộng 1/5/10 trang và giới hạn 40
+trang (report SHA-256
+`06c89e1200e06e3c6bdf7f9d12add2351b903b2656684c46d900b6c0b0fad36a`).
+Evidence tương ứng nằm trong hai thư mục `local/runs/` cùng tên; đây vẫn là
+kiểm runtime VI trên archive này, chưa suy rộng toàn bộ catalog hay EN/KO.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
