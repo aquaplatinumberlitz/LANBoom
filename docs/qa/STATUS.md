@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item semantic follow-up · current main `fbb27f8c` · 21/12/2026
+
+Đã chạy lại bốn ca T2 bằng fixture đúng, mỗi ca là một run độc lập và không ghi đè
+evidence lịch sử. CATALOG đều đạt `373` map / `8.165` stock; không ca nào mất kết
+nối hoặc văng trong đường pickup/use/placement. Các verdict vẫn **BLOCKED** vì
+chưa chứng minh được mệnh đề gameplay từ golden Namu bằng hành vi runtime:
+
+| Run | Ca | Quan sát mới | Report SHA-256 |
+|---|---|---|---|
+| `qa1221-item-sensor-followup-r2` | `ITEM-SENSOR-USE` | `6/6` lần `127/sub0 kind=152`, lần 7 không phát; chưa chứng minh ô nước sắp nổ, expiry và peer view | `f580be60a007b10f1ec014f693eca96873093c3629f546d33c4326a8ed7c90d9` |
+| `qa1221-item-scanner-followup-r1` | `ITEM-SCANNER-RUNTIME` | dùng `kind=146`; chưa chứng minh đồ ẩn trong phạm vi 2 ô, reset và peer view | `d39d0409b02e80508b77b35deee45abdf0a9a9f80794b5a9dd2c2f4270a3e365` |
+| `qa1221-item-bond-followup-r1` | `ITEM-BOND-TRAP-RUNTIME` | đặt/dùng Bond `kind=224`; chưa chứng minh slow, nước/Potion gỡ và đồng bộ peer | `2df93e56049453e28d1393f4c017012c43e40eadcd4af39955606c773ed9e17a` |
+| `qa1221-item-trap-followup-r1` | `ITEM-BOND-TRAP-RUNTIME` | đặt/dùng Trap `kind=225`; chưa chứng minh người đi qua bị nhốt, bom không gỡ, hai charge và cứu hộ | `8f9466079dbddb129162e351345c45e1c3086f34c144de5229026167ce3cea88` |
+
+Các lượt này chỉ đóng phần **đường packet và lifecycle không crash**. Bước tiếp theo
+là bổ sung route semantic trên fixture map có ô hộp/bẫy cố định, rồi chạy lại hai
+client để đo trạng thái trước/sau, peer và reset vòng; không nâng PASS chỉ vì packet
+đã xuất hiện.
+
 ### Item QA policy/tooling validation · current main · 21/12/2026
 
 Trên HEAD `5b0c3a71`, quy tắc item hiện hành là kiểm `100%` catalog/static
