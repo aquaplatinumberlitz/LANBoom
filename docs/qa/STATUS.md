@@ -57,6 +57,15 @@ Runtime r2/r4 trên gói VI `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290f
 
 IDA KR 00967 SHA `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b` xác nhận mốc điểm bắt đầu `0,2,10,100,250,450,720,1050,1500,2250`, nên 85→100 phải mã 3→4. Bản sửa `06527e3f` sửa bảng mốc, tự hiệu chỉnh grade cũ từ points và thêm unit regression. `F6-12` đã PASS cho chuỗi trận thua, hạng 3→4, vé và relogin trên VI; bình chọn chưa PASS (lượt vote1/vote2 chỉ có ảnh xác nhận, DB không có hàng `f6_ccfesta_votes`), thắng, EN/KO và toàn bộ danh mục vẫn chưa kiểm. Code mới đã merge tại `665f27d9328dd27c51130cb2106faf1ec5500c23`; không suy PASS cho các phạm vi còn lại.
 
+F6 branch commit `a5719b2c` đã được merge vào nhánh QA hiện tại (`b8520f30`).
+Checkpoint `CP484` và run `local/f6-festa-vote-step2f` cung cấp **PASS giao dịch
+offline có kiểm soát**: bản sao CA.exe phát `268/16`, nhận `666/37`, ghi
+`f6_ccfesta_votes(map_id=900001)`, trừ vé `kr-item-991020` `2→1` và relogin
+giữ vote. Adapter có hash/byte rollback riêng và không sửa client nguồn hay
+server production. Vì vậy PASS này chỉ đóng đường wire/DB trên bản sao adapter;
+ca Wine với client nguyên bản chưa patch, Windows và các biến thể vote khác vẫn
+giữ **BLOCKED/NOT TESTED** và không được cộng vào verdict phát hành.
+
 ### GE-BUG-012 Bomb295/Bomb310 runtime regression · candidate mới · 20/12/2026
 
 Sau bản sửa `0697645c`, đã build candidate riêng
