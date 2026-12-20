@@ -28,6 +28,14 @@ xoá hay đổi trạng thái.
 Regression hiện hành sau thay đổi: `cargo test --locked -p kr-service
 room_io_f1b --lib -- --nocapture` đạt **9/9 PASS**.
 
+### T1 item coverage baseline · 21/12/2026
+
+Lượt `qa1221-item-coverage-t1-r1` trên archive RC4 đã đạt `CATALOG PASS`
+(21 map geometries, 8.165 stock rows), `L10N PASS` và `RUST PASS` (46 test).
+Report SHA-256 `4990dab3f6e096191c97b68db0ffdaa65d653424b6aacc6d4847fffca62137c1`.
+Đây là kiểm static/server hiện hành; không thay thế các verdict runtime Scanner,
+Sensor hoặc những nhóm item chưa có fixture.
+
 ### T1 regression trên main sau item runtime probes · 21/12/2026
 
 Lượt `qa1221-main-t1-r1` chạy trên HEAD `8167f0360e848324351cc3e9741842bf3f2d103e`,
