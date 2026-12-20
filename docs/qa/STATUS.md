@@ -139,6 +139,14 @@ KO `qa1220-shop-open-ko-current-r1` giữ **BLOCKED (oracle)**: archive/gameplay
 tại `local/runs/qa1220-shop-open-ko-current-r1/`; cần golden Shop KO đúng
 build trước khi kết luận.
 
+EN `RC3-18` chưa đóng được: `qa1220-shop-purchase-en-current-r1` quan sát Shop
+và debit/giao diện nhưng dừng ở `boom_row`; retry r2 dùng refs khác lại dừng ở
+`lobby`. Đây là fixture/golden không khớp SKU và layout hiện tại, chưa đủ bằng
+chứng để gọi lỗi mua hàng. Raw report SHA-256 lần đầu
+`8bab89bdbadfad02107d4f29299a416524a5073cea306cbaffac8b6521b6c652`, retry
+`1e53b68ee12193d4759bd952ffa4756c29f95bbd937afcd10f82e1c5a95dc3b3`, evidence
+tại `local/runs/qa1220-shop-purchase-en-current-r1/` và `...-r2/`.
+
 ### KO multiplayer PvP runtime · current gameplay archive · 20/12/2026
 
 Lượt `qa1220-pvp-four-ko-current-r1` đã hoàn tất **PVP-FOUR PASS** trên
