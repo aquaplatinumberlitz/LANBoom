@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item policy static/T1 regression · current HEAD · 21/12/2026
+
+Lượt `qa1221-item-policy-t1-r2` chạy trên HEAD `35390ad6` với archive
+`qa1220-f6-candidate/BoomServer-Linux.tar.gz`. `CATALOG` đạt **PASS** với
+`373` map geometry và `8.165` stock rows; `L10N` static đạt **PASS** (không
+phải bằng chứng runtime UI); `RUST` đạt **PASS 46/46** regression server/wire.
+Report SHA-256 `c71be55852a73b2e00d0e08429c37f14da41131a11d12235b580ef553c09da42`.
+Lượt này xác nhận catalog/static và server baseline, không nâng các ca item
+runtime `NOT TESTED` hoặc `BLOCKED` thành PASS.
+
 ### Scanner/Bond/Trap runtime với fixture đã sửa mapping · 21/12/2026
 
 Đã loại bỏ blocker mapping của ba ca bằng cách dựng ba archive QA riêng từ
