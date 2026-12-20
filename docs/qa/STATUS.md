@@ -1,5 +1,23 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Multiplayer runtime priority · candidate 100 ms · 21/12/2026
+
+Lô này chạy trên các bundle ghi trong từng report và không thay thế verdict lịch sử
+khác hash. `CATALOG` được kiểm trước mỗi ca; trạng thái dưới đây tách rõ hành vi
+gameplay khỏi lỗi oracle/harness.
+
+| Run | Ca | Kết quả hiện tại | Giới hạn / bằng chứng |
+|---|---|---|---|
+| `qa1221-multiplayer-pvp-r1` | `PVP-FOUR` | **FAIL harness-oracle** | Hai stream nhận `175/180`, ledger `30/30` và `100/100`; lỗi `both result panels` chưa có golden kết quả khớp bundle. Report `038c1f7172ebe63dbb484f0942e48bfe952e1be6e5fe5513b560bace90f10fe6`. |
+| `qa1221-multiplayer-monster-picker-r2` | `PVE-MOBS` picker | **PASS** | Full candidate, `373` map / `8.165` stock; `MONSTER-FIRST` đạt. Report `a58daf1a89054d23a99b754a294ec3a549e641b0c515b7a0c0df635cc3e1896f`. |
+| `qa1221-multiplayer-monster-runtime-r1` | `PVE-MOBS` runtime | **BLOCKED** | Trận thật chạy nhưng hai người bị loại trước mục tiêu; chỉ hạ `8/18` Golem. Report `946e0ee6bd2ef64bdaf08bb7d1fe425d31bbb83515aa405b286d8f52ffe4128f`. |
+| `qa1221-multiplayer-golem-sync-r9` | `GOLEM-SYNC` | **BLOCKED** | Relay `5450` nhận, `0` reject/expire, 22 authority messages/client; control `wrong_time` `0.35–0.44` vượt ngưỡng nên không PASS. Report `bc0cfec3dca8aaa825969ff9494af5d86fd0b264dd198063bc185659ab027a9e`. |
+| `qa1221-multiplayer-boss-runtime-r2` | `PVE-BOSS` | **PASS** | 10 hit Boss, HP/result packet và chuyển sang Golem khớp hai client. Report `59cf0abe583eeb3453553831134a5d84e80eb48c7c5a1127e6e064832a47e44a`. |
+
+`PVE-MOBS` chưa đóng nhóm vì thiếu đường thắng/thua hoàn chỉnh; `GOLEM-SYNC` không
+được bỏ qua ngưỡng ảnh. Ranked, Tournament, Plaza/Fishing và Custom Map vẫn
+`NOT TESTED` nếu chưa có recipe runtime tương ứng.
+
 ### Item semantic follow-up · current main `fbb27f8c` · 21/12/2026
 
 Đã chạy lại bốn ca T2 bằng fixture đúng, mỗi ca là một run độc lập và không ghi đè

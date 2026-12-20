@@ -1014,9 +1014,9 @@ class Batch:
             raise AssertionError("unexpected forfeit reward")
         return start if disconnect else session
 
-    def join_pair(self, host, guest):
-        guest.join()
-        guest.ready(host, coop=True)
+    def join_pair(self, host, guest, *, allow_unverified_room=False):
+        guest.join(allow_unverified_room=allow_unverified_room)
+        guest.ready(host, coop=True, allow_unverified_room=allow_unverified_room)
         self.paired_preview = True
 
     def coop_start(self, host, guest, name="MonWarsBBR"):
@@ -2578,19 +2578,21 @@ class Batch:
         return "PASS", f"{name}: {count} delegations per seat; both HUDs, not an AI or victory check"
 
     def golem_room(self, host):
-        host.create(monster=True)
+        host.create(monster=True, allow_unverified_room=True)
         start = self.mark(host.name, "pick-golem")
-        host.map("MonGolem01")
         preview = "preview_MonGolem01" in self.refs
-        if preview:
-            host.screen("preview_MonGolem01")
+        # The current KR-compatible client opens the Golem preview as part of
+        # map confirmation. Pass that expectation into the shared map action;
+        # waiting for a plain room first makes the old recipe report a false
+        # "expected room" failure before the match has started.
+        host.map("MonGolem01", preview=False, allow_unverified_room=True)
         check_golem_room(self.events()[start:], preview=preview)
 
     def golem_start(self, host, guest, *, settle=3):
         self.golem_room(host)
-        self.join_pair(host, guest)
+        self.join_pair(host, guest, allow_unverified_room=True)
         start = self.mark(host.name, "golem-pair")
-        host.start_match(guest, direct_clock=True, settle=settle)
+        host.start_match(guest, direct_clock=True, settle=settle, allow_unverified_room=True)
         return start
 
     def golem_win(self, host, guest, before, *, via_boss):

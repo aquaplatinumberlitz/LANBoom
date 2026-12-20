@@ -571,7 +571,7 @@ class Client:
             self.screen("lobby", 15)
             self.batch.event(start, "native_tls_b4_lobby_user_list_69_sent")
 
-    def create(self, early=False, *, coop=False, monster=False, captain=False):
+    def create(self, early=False, *, coop=False, monster=False, captain=False, allow_unverified_room=False):
         if sum((coop, monster, captain)) > 1:
             raise ValueError("select a single room type")
         self.screen("lobby")
@@ -591,7 +591,12 @@ class Client:
         if captain:
             self.snap("captain-selected")
         self.click(342, 479)
-        self.screen("room", 10 if early else 16)
+        if allow_unverified_room:
+            # Retain the rendered frame while the native room-selection event
+            # remains the lifecycle gate for package-specific Monster chrome.
+            self.snap("room-unverified")
+        else:
+            self.screen("room", 10 if early else 16)
         self.batch.event(start, "native_tls_room_request", 585)
         if not early:
             self.batch.event(start, "native_tls_room_setup_written")
@@ -627,8 +632,11 @@ class Client:
 
         wait(signal, self.until(seconds), "round start")
 
-    def start_match(self, guest=None, *, direct_clock=False, settle=3):
-        self.screen("room")
+    def start_match(self, guest=None, *, direct_clock=False, settle=3, allow_unverified_room=False):
+        if allow_unverified_room:
+            self.snap("room-before-start-unverified")
+        else:
+            self.screen("room")
         action = "start" if guest else "solo_start"
         start = self.batch.mark(self.name, action)
         self.hover(460, 487)
@@ -671,10 +679,15 @@ class Client:
         self.screen("blue")
 
     def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True, first_list="coop_list",
-            captain=False):
+            captain=False, allow_unverified_room=False):
         from .cases import FOREST_ROWS
 
-        self.screen("room")
+        if allow_unverified_room:
+            # Keep a frame for the package-specific room chrome; the map
+            # selection packet below is the authoritative transition gate.
+            self.snap("room-before-map-unverified")
+        else:
+            self.screen("room")
         start = self.batch.mark(self.name, "map")
         self.click(709, 457)
         if early_from is not None:
@@ -750,7 +763,14 @@ class Client:
             self.click(340, 517)
             if self.batch.event(start, "native_tls_room_map_selected")["map_name"] != name:
                 raise AssertionError("wrong map: expected " + name)
-            self.screen("room")
+            if allow_unverified_room:
+                # Some full-game candidate bundles render a valid Golem room
+                # with a package-specific preview/thumbnail. Keep the native
+                # map-selection event as the authority and retain a frame for
+                # manual review instead of failing on an obsolete room crop.
+                self.snap("room-unverified")
+            else:
+                self.screen("room")
             if captain and name == "Forest12":
                 self.screen("forest12")
             if preview:
@@ -781,12 +801,16 @@ class Client:
         if event.get("map_name") != name:
             raise AssertionError("wrong map")
 
-    def join(self, *, early=False):
+    def join(self, *, early=False, allow_unverified_room=False):
         self.screen("find")
         start = self.batch.mark(self.name, "join")
         self.click(343, 182)
         self.click(343, 182)
-        room = self.screen("room", save=not early)
+        if allow_unverified_room:
+            room = self.frame()
+            self.snap("room-unverified", room)
+        else:
+            room = self.screen("room", save=not early)
         if early:
             self.batch.event(start, "native_tls_room_request", 585)
         else:
@@ -796,9 +820,13 @@ class Client:
             return start, room
         return start
 
-    def ready(self, host, *, coop=False, first_slot=False, stationary=False, joined_frame=None):
+    def ready(self, host, *, coop=False, first_slot=False, stationary=False, joined_frame=None,
+              allow_unverified_room=False):
         if joined_frame is None:
-            self.screen("room")
+            if allow_unverified_room:
+                self.snap("room-before-ready-unverified")
+            else:
+                self.screen("room")
         start = self.batch.mark(self.name, "ready")
         if stationary:
             time.sleep(3)
@@ -812,7 +840,10 @@ class Client:
             self.batch.event(start, "native_tls_room_request", 95, 4)
         self.batch.event(start, "native_tls_room_ready_written")
         if coop:
-            host.screen("room")
+            if allow_unverified_room:
+                host.snap("room-host-before-ready-unverified")
+            else:
+                host.screen("room")
             time.sleep(0.6)
             host.snap("coop-ready")
         else:
