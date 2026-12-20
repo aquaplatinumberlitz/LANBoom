@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-golem-guest-quit-current-r1` đạt **GOLEM-GUEST-QUIT PASS**: khi khách
+rời MonGolem01, chủ vẫn đặt bom, nhận kết quả thua và settlement đúng một lần;
+không có victory/reward sai. Report SHA-256
+`3681f1c8f649cb1b8d0944324c1bfa983a8c1d233c345e5dc87d295b2b4fae1e`, evidence
+tại `local/runs/qa1220-golem-guest-quit-current-r1/`.
+
 `qa1220-golem-host-quit-current-r1` đạt **GOLEM-HOST-QUIT PASS**: sau khi chủ
 phòng rời MonGolem01, khách vẫn đặt bom và nhận kết quả thua bình thường; không
 có PvP victory hoặc thưởng sai. Report SHA-256
