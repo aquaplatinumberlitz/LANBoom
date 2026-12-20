@@ -26,6 +26,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `PVP-SIX` đạt **PASS core** trên cùng fixture/biến thể (`qa1220-pvp-six-f6-r1-core-no-luckycard`, report `a32da790443efadf294ee650f4650325b069018a240ec9044d69a61c3ee79a02`): ba đội, sáu kết quả, nhãn và thanh toán đều khớp. LuckyCard bật vẫn cần ca riêng vì tương tác result panel đã được khoanh là blocker.
 
+`PVP-COLORS` đạt **PASS core** (`qa1220-pvp-colors-f6-r1-core-no-luckycard`, report `2f4e9c3dd75253a5c9b2e8cbdcec42656788f44f06498a7a2e153bcbe75711fe`): bốn màu/đội, loại từng đội, UI anchors, action window và DB đều khớp.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
