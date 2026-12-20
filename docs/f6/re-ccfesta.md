@@ -82,8 +82,8 @@ Các ca Wine cô lập mới nhất (`local/f6-festa-vote-ticket`, `f6-festa-vot
 
 Kết quả đều **không có `268 sub 16`**, không có `666 sub 37`, không có
 `f6_ccfesta_votes` và số vé không giảm. Ảnh bằng chứng giữ dưới `local/` (gitignored),
-ví dụ [after-one.png](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-one/after-one.png)
-và [hover-vote.png](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-double/hover-vote.png).
+ví dụ `/mnt/m2sata/lanboom-f6/local/f6-festa-vote-one/after-one.png` và
+`/mnt/m2sata/lanboom-f6/local/f6-festa-vote-double/hover-vote.png`.
 IDA xác nhận nút client chỉ gửi vote sau các gate nội bộ của `sub_5A6970`/
 `sub_5A6C30` (ticket `item_type = 87` và trạng thái/hash map); vì chưa có request
 runtime nên chưa đủ cơ sở sửa server codec hay gọi vote là PASS. Đây là giới hạn bằng
