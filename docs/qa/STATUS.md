@@ -1,24 +1,23 @@
-# LANBoom · QA trước Open Beta · 20/12/2026
+# LANBoom · QA trước Open Beta · 21/12/2026
 
-### Item dùng trong trận · đăng ký coverage trước Open Beta · 20/12/2026
+### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
 
-`GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` hiện mới là golden/static
-reference. `PVP-RESCUE` đã kiểm cứu đồng đội nhưng không chứng minh việc tự bấm
-Kim, Khiên, Sensor/La bàn hoặc xe trong trận trên bundle F6 hiện tại. Vì các item
-này ảnh hưởng trực tiếp đến sống/chết, timing, peer sync và nguy cơ văng, bốn ca
-đã được thêm vào registry trước Open Beta:
+`GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
+runtime dùng các fixture QA riêng, không sửa client nguồn hay server production.
+Các ca dưới đây là coverage hành vi bắt buộc vì item ảnh hưởng trực tiếp đến
+sống/chết, timing, peer sync và nguy cơ văng:
 
 | ID | Mức | Trạng thái build hiện tại | Bằng chứng còn thiếu |
 |---|---|---|---|
-| `ITEM-NEEDLE-SELF-RESCUE` | P0 | **NOT TESTED** | Trận 2P thật, Ctrl tự cứu, tiêu hao một lượt, peer và settlement |
-| `ITEM-SHIELD-BLOCK` | P0 | **NOT TESTED** | Số lần chịu đòn, tiêu hao/hết hạn theo KR và đồng bộ peer |
-| `ITEM-SENSOR-USE` | P1 | **NOT TESTED** | Hiệu ứng, thời hạn/hết hạn và góc nhìn client thứ hai |
-| `ITEM-VEHICLE-HIT` | P1 | **NOT TESTED** | Nhặt xe, tăng tốc, mất xe ở đòn đầu và chết/trap ở đòn kế |
+| `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
+| `ITEM-SHIELD-BLOCK` | P0 | **BLOCKED** | Đã thấy pickup/use/hit/peer; còn luật chặn, tiêu hao và hết hiệu lực theo KR |
+| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | Đã thấy pickup/use kind 152; còn oracle thời hạn/hết hạn và hiệu ứng peer |
+| `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 
-Static catalog sẽ rà toàn bộ SKU theo lớp cơ chế; runtime sẽ dùng mẫu đại diện cho
-từng lớp và mở thêm ca khi item có opcode/timing/logic riêng. Không coi vài mẫu là
-đã kiểm hết danh mục. Các ca này cần chạy sau lô gameplay nhiều người hiện tại và
-trước Open Beta; chưa có evidence để nâng lên PASS.
+Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
+lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
+được suy rộng cho Shield/Sensor; hai ca BLOCKED vẫn là blocker Open Beta của nhóm
+item dùng trong trận.
 
 Kiểm dữ liệu hiện tại đạt `Content census OK: 1.151 maps, 335 items`; bộ kiểm pack
 `tools.test_kr_pack_items` và `tools.test_kr_pack_install` đạt 15/15, còn các test
@@ -3698,3 +3697,45 @@ Trong cùng phiên, overlay LuckyCard hiển thị nhưng event `S→C 584` và
 `C→S 216` không xuất hiện; vì vậy LuckyCard claim vẫn **BLOCKED điều tra UI /
 offer**, không nâng PASS từ `175/180`. Tournament vẫn chưa đủ SF → Final →
 champion reward.
+
+### Item runtime policy and corrected fixtures — 21/12/2026
+
+Đã chốt kiểm item theo hai lớp: **100% catalog/static** (SKU, giá, tên,
+sprite, loại tiền, điều kiện sở hữu, hạn dùng, Shop mapping và túi đồ), còn
+runtime kiểm theo lớp hành vi. Các item có opcode/timing/expiry/peer-sync,
+crash risk hoặc từng gây lỗi phải có ca riêng; không suy runtime PASS cho cả
+catalog từ vài SKU đại diện.
+
+`ITEM-NEEDLE-SELF-RESCUE` giữ **PASS** trên `qa1220-item-needle-r20` với pickup,
+trap, một lần tự cứu, peer clear, hết charge và settlement.
+
+Ba fixture đặt item mục tiêu cạnh spawn B để loại bỏ lỗi reachability của lượt
+thử cũ, và đều khớp manifest:
+
+* Shield `qa1221-item-shield-bspawn.tar.gz`, SHA-256
+  `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`;
+  run `qa1221-item-shield-r16`, report SHA-256
+  `54b0050d6f61bcf16574e0a89853f51080c4f8d1b087ac186f2e6648795bd057`.
+  Runtime đã chứng minh `124`, `165`, `127/sub5`, `127/sub0 kind=151`,
+  `shield170`, hit/trap và round return; verdict vẫn **BLOCKED** vì chưa có
+  golden xác định số lần chặn, tiêu hao và expiry.
+* Sensor `qa1221-item-sensor-bspawn.tar.gz`, SHA-256
+  `0b9a4bcfd83300a3fdeece542d23e8d23a4abb90ce7410c0aa218791251a3f49`;
+  run `qa1221-item-sensor-r4`, report SHA-256
+  `98ed1703e5bd1c421663e668c18c9228915d02b7096a90f3f9d9a7eb95122b94`.
+  Runtime đã chứng minh `124`, `165`, sáu lần `127/sub0 kind=152`, lần bấm thứ
+  bảy không phát thêm report và peer departure packet. Đây là bằng chứng cạn
+  charge theo candidate policy; verdict vẫn **BLOCKED** vì `items-stats.md` chưa
+  phải golden KR đủ để chấm duration, expiry và peer visibility.
+* Vehicle `qa1221-item-vehicle-bspawn.tar.gz`, SHA-256
+  `4ba0ab85c841367d053351fdba9599561d4b756062acbe2cc9ba9c1e8298c403`;
+  run `qa1221-item-vehicle-r4`, report SHA-256
+  `f4791e02369372f6e67be058dd8cf0ff2fe5e2e1e90a26191c35d4ef41f56498`.
+  Runtime đã chứng minh pickup, movement, `127/sub16` dismount, peer `170`,
+  quả bom thứ hai, `127/sub19`, `175/180` và invariant settlement; **PASS**.
+
+Các run raw cũ `qa1221-item-core-r2/r3`, `qa1221-item-shield-r12/r14/r15`,
+`qa1221-item-sensor-r1/r3` và `qa1221-item-vehicle-r3` vẫn giữ nguyên lịch sử,
+không bị ghi đè hay cộng trùng. Bước tiếp theo của nhóm item là tìm golden độc
+lập cho Shield/Sensor và sau đó chạy các lớp tăng chỉ số, cứu hộ, Monster/Boss;
+không suy PASS cho SKU khác từ bốn ca này.

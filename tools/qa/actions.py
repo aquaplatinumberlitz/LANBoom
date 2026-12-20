@@ -153,25 +153,28 @@ class Client:
             raise FileNotFoundError("native-input helper is not staged")
         self.check_running(f"native key {vk}")
         self.xdo("windowfocus", self.window)
+        pid = getattr(self, "native_window_pid", None)
+        if pid is None:
+            result = subprocess.run(
+                [self.wine, self.native_input, "windows"],
+                env=self.wine_env,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=20,
+            )
+            if result.returncode:
+                raise RuntimeError("native-input window discovery failed")
+            pids = []
+            for line in result.stdout.splitlines():
+                match = re.match(r"\s*(\d+)\s+.*Crazy Arcade\s*$", line)
+                if match:
+                    pids.append(match.group(1))
+            if not pids:
+                raise RuntimeError("native-input could not find Crazy Arcade window")
+            pid = self.native_window_pid = pids[0]
         result = subprocess.run(
-            [self.wine, self.native_input, "windows"],
-            env=self.wine_env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=20,
-        )
-        if result.returncode:
-            raise RuntimeError("native-input window discovery failed")
-        pids = []
-        for line in result.stdout.splitlines():
-            match = re.match(r"\s*(\d+)\s+.*Crazy Arcade\s*$", line)
-            if match:
-                pids.append(match.group(1))
-        if not pids:
-            raise RuntimeError("native-input could not find Crazy Arcade window")
-        result = subprocess.run(
-            [self.wine, self.native_input, pids[0], "key", str(vk), str(hold_ms)],
+            [self.wine, self.native_input, pid, "key", str(vk), str(hold_ms)],
             env=self.wine_env,
             capture_output=True,
             text=True,
@@ -420,8 +423,22 @@ class Client:
 
     def offer(self, gift=False, *, dialog=False):
         self.browse()
-        self.click(86, 114)
-        self.screen("boom_row")
+        # F6 package places the ordinary boom rows under Character -> Gift;
+        # older bundles exposed the same rows under Featured.  Probe the
+        # reviewed row after each bounded tab click instead of assuming the
+        # historical Featured coordinate.  This is harness-only and does not
+        # alter the purchase packet or item selection.
+        last = None
+        for tab_x in (265, 86):
+            self.click(tab_x, 114)
+            try:
+                self.screen("boom_row", seconds=3)
+                last = None
+                break
+            except TimeoutError as exc:
+                last = exc
+        if last is not None:
+            raise last
         self.snap("boom-icon")
         self.click(453 if gift else 224, 225)
         self.screen("gift_title" if dialog else "gift_item" if gift else "offer")

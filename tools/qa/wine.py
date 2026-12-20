@@ -425,14 +425,20 @@ class Batch:
             print(json.dumps({"at": time.time(), "client": client, "action": action, "event": n}), file=f)
         return n
 
-    def event(self, start, name, opcode=None, seconds=12):
+    def event(self, start, name, opcode=None, seconds=12, *, subtype=None):
         def find():
             if name == "ready":
                 self.check_startup()
             events = self.events()[start:]
             audit(events)
             return next(
-                (e for e in events if e["event"] == name and (opcode is None or e.get("opcode") == opcode)),
+                (
+                    e
+                    for e in events
+                    if e["event"] == name
+                    and (opcode is None or e.get("opcode") == opcode)
+                    and (subtype is None or e.get("subtype") == subtype)
+                ),
                 None,
             )
 
@@ -1023,6 +1029,385 @@ class Batch:
         start = self.mark(host.name, "roster")
         host.start_match(guest, direct_clock=True)
         return start
+
+    def _item_start(self, host, guest):
+        """Start the normal two-player Forest07 item fixture.
+
+        The item cases use a QA-only server archive whose Forest07 pack has
+        fixed placements.  Keeping the ordinary room path here is deliberate:
+        the test must exercise the same room/start packets as PvP, while the
+        placement manifest makes pickup deterministic and reproducible.
+        """
+        opened = host.create()
+        if self.event(opened, "native_tls_room_map_selected").get("map_name") != "Forest07":
+            raise FileNotFoundError("item fixture requires the default Forest07 room")
+        # A normal two-player room needs a team before the host can start.
+        # Monster/co-op rooms assign this during their mode setup, but the
+        # item probes deliberately use the ordinary PvP room path.
+        host.team()
+        guest.join()
+        guest.ready(host, coop=True)
+        # Item cases check peer packets explicitly; do not add the visual
+        # preview gate used by Monster cases to a normal PvP room.
+        self.paired_preview = False
+        start = self.mark(host.name, "item-start")
+        host.start_match(guest, direct_clock=True)
+        # Warm the native-input helper while the round is stable.  Its first
+        # Wine invocation discovers the game window and can take seconds;
+        # doing that before a timing-sensitive trap keeps the rescue key in
+        # the same short window as the KR recipe.
+        host.native_key(17, 1, wait_s=0)
+        return start
+
+    def _item_pickup(self, who, label, *, seconds=0.45, route=None):
+        marker = self.mark(who.name, "pickup-" + label)
+        if route is None:
+            who.hold("Right", seconds)
+        else:
+            for key, duration in route:
+                if key == "sleep":
+                    time.sleep(duration)
+                else:
+                    who.hold(key, duration)
+                if key in {"Up", "Down"}:
+                    who.snap(f"route-{label}-{key.lower()}")
+        self.event(marker, "native_tls_room_request", 124, 8)
+        self.event(marker, "native_tls_room_s2c", 165, 8)
+        who.snap("pickup-" + label)
+        save(self.dest / ("pickup-" + label + ".json"), {
+            "requests": [e for e in self.events()[marker:] if e.get("opcode") == 124],
+            "confirms": [e for e in self.events()[marker:] if e.get("opcode") == 165],
+        })
+        return marker
+
+    def _item_quit_if_match_visible(self, who, label):
+        """Leave an item probe only while its match HUD is still visible.
+
+        A controlled hit can end the round before the cleanup phase.  Calling
+        ``quit_match`` after that transition raises ``match HUD gone before
+        quit`` and hides the useful partial observation behind a cleanup
+        failure.  Keep the frame and state evidence, then let the common
+        lifecycle close the client when the result/lobby is already visible.
+        """
+        try:
+            frame = who.frame()
+        except (FileNotFoundError, RuntimeError, OSError):
+            save(self.dest / f"{label}-{who.name}-cleanup.json", {
+                "client": who.name,
+                "match_hud_visible": False,
+                "reason": "window unavailable during cleanup",
+            })
+            return False
+        visible = who.visible("match", frame)
+        save(self.dest / f"{label}-{who.name}-cleanup.json", {
+            "client": who.name,
+            "match_hud_visible": visible,
+            "state": who.state,
+        })
+        if visible:
+            who.quit_match()
+            return True
+        return False
+
+    def _item_recover_lobby(self, who, label):
+        """Normalize a peer left in the room after the other seat quits."""
+        try:
+            frame = who.frame()
+        except (FileNotFoundError, RuntimeError, OSError):
+            return False
+        if who.visible("lobby", frame):
+            who.state = "lobby"
+            return True
+        if who.visible("room", frame):
+            who.state = "room"
+            who.leave()
+            return True
+        # A peer can have the normal room rendered with the short
+        # "player left" interruption banner.  The banner changes enough
+        # pixels to fail the strict room golden, but the room back button is
+        # still the correct lifecycle action.  This path is reached only
+        # after the match-HUD probe above returned false.
+        if who.state == "match":
+            who.state = "room"
+            who.leave()
+            return True
+        save(self.dest / f"{label}-{who.name}-recovery.json", {
+            "state": who.state,
+            "lobby": False,
+            "room": False,
+        })
+        return False
+
+    def _item_settlement(self, host, guest, start, before, *, reason="elimination"):
+        ids = self.cfg["players"]
+        lucky_before = self.sql(
+            "SELECT id,player_id,lucci_delta,sku_id,idempotency_key FROM ledger_entries "
+            "WHERE kind='admin_grant' AND idempotency_key LIKE 'f6-lc-%'"
+        )
+        # Item probes use a private fixture whose reward digits can differ
+        # from the PvP golden crops.  Gate the lifecycle by the actual 175 and
+        # 180 packets on both streams, while retaining result screenshots for
+        # the separate visual review instead of reusing the PvP pixel oracle.
+        def streams(opcode):
+            return sorted({
+                e["stream_id"]
+                for e in self.events()[start:]
+                if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == opcode
+            })
+
+        wait(lambda: len(streams(175)) == 2, host.until(18), "item result 175 on both streams")
+        host.snap("needle-result")
+        guest.snap("needle-result")
+        wait(lambda: len(streams(180)) == 2, host.until(18), "item return 180 on both streams")
+        high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
+        # `high` is the current maximum after settlement, so use the latest
+        # complete match row rather than assuming an ID sequence.
+        match = self.sql(
+            "SELECT id,state,reason FROM matches WHERE map_name='Forest07' ORDER BY id DESC LIMIT 1"
+        )
+        ledger = self.sql(
+            "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries "
+            "WHERE match_id=? AND kind='match_reward'",
+            match[0][0] if match else high,
+        )
+        after = self.snapshot()
+        save(self.dest / "item-settlement-debug.json", {
+            "match": match,
+            "ledger": ledger,
+            "before": before,
+            "after": after,
+        })
+        balances = lambda snap: {p: (x, g) for p, x, g, _ in snap["players"] if p in ids}
+        lucky_after = self.sql(
+            "SELECT id,player_id,lucci_delta,sku_id,idempotency_key FROM ledger_entries "
+            "WHERE kind='admin_grant' AND idempotency_key LIKE 'f6-lc-%'"
+        )
+        old_lucky = {row[0] for row in lucky_before}
+        lucky_rows = [row for row in lucky_after if row[0] not in old_lucky]
+        lucky_lucci = {}
+        for _, player_id, delta, sku_id, _ in lucky_rows:
+            if sku_id is not None or delta < 0:
+                raise AssertionError("unsupported LuckyCard side effect in item invariant")
+            lucky_lucci[player_id] = lucky_lucci.get(player_id, 0) + delta
+        if lucky_rows and not any(
+            e.get("event") == "native_tls_live_fullgame_dispatched" and e.get("opcode") == 216
+            for e in self.events()[start:]
+        ):
+            raise AssertionError("LuckyCard grant without C->S 216 pick")
+        adjusted_after = balances(after)
+        for player_id, delta in lucky_lucci.items():
+            x, g = adjusted_after[player_id]
+            adjusted_after[player_id] = (x, g - delta)
+        save(self.dest / "f6-lucky-card.json", {
+            "ledger_rows": lucky_rows,
+            "match_reward_checked_without_lucci": lucky_lucci,
+        })
+        check_rewards(balances(before), adjusted_after, ledger, ids)
+        save(self.dest / "item-settlement.json", {
+            "match": match, "ledger": ledger, "before": before["players"],
+            "after": after["players"],
+            "streams": [
+                [e.get("opcode") for e in self.events()[start:]
+                 if e.get("event") == "native_tls_room_s2c" and e.get("stream_id") == stream]
+                for stream in sorted({
+                    e.get("stream_id")
+                    for e in self.events()[start:]
+                    if e.get("stream_id") is not None
+                })
+            ],
+        })
+        if not match or match[0][1:] != ("complete", reason):
+            raise AssertionError("item probe did not settle as a complete elimination")
+        guest.state = advance(guest.state, "result")
+        host.state = advance(host.state, "result")
+        guest.return_pair(host, start)
+        guest.leave()
+        host.leave()
+
+    def item_needle(self, host, guest, before):
+        start = self._item_start(host, guest)
+        self._item_pickup(host, "needle")
+        trap = self.mark(host.name, "needle-trap")
+        # Match the bounded KR recipe (95 ms) so the trap transition is
+        # observed before the rescue input; this is a harness timing choice,
+        # not a gameplay/protocol change.
+        host.hold("space", .095)
+        self.event(trap, "native_tls_room_request", 118, 6)
+        self.event(trap, "native_tls_room_request", 127, 8)
+        if not any(e.get("subtype") == 17 for e in self.events()[trap:]):
+            raise AssertionError("Needle probe never reached trapped state")
+        use = self.mark(host.name, "needle-use")
+        # CP113/CP114 used an X11 Control_L keydown/keyup for the KR
+        # self-rescue.  Use that measured path here; the newer native-input
+        # helper is retained for cases that need Win32-only mouse/key input.
+        host.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        host.xdo("keyup", "Control_L")
+        time.sleep(0.35)
+        self.event(use, "native_tls_room_request", 127, 8)
+        rows = self.events()[use:]
+        if not any(e.get("subtype") == 1 for e in rows):
+            raise AssertionError("Ctrl did not emit Needle self-rescue subtype 1")
+        self.event(use, "native_tls_room_request", 127, 8)
+        rows = self.events()[use:]
+        if not any(e.get("subtype") == 0 and e.get("item_kind") == 145 for e in rows):
+            raise AssertionError("Needle use report did not identify kind 145")
+        peer = [e for e in rows if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 170]
+        # The telemetry label is derived from the source C→S report, so a
+        # consume report is labelled life170-0 even though room_io forwards
+        # the staged subtype-1 prefix as the S→C body.  The Rust regression
+        # test asserts that exact prefix; runtime must still observe the peer
+        # opcode and stream delivery here.
+        if not any(e.get("label") in {"life170-0", "life170-1"} for e in peer):
+            raise AssertionError("peer did not receive Needle life170 delivery")
+        save(self.dest / "needle-peer-delivery.json", {
+            "source_reports": [e for e in rows if e.get("event") == "native_tls_room_request"],
+            "peer_packets": peer,
+            "payload_semantics": "life170-0 telemetry label carries staged subtype-1 prefix",
+        })
+        guest.snap("needle-peer-after")
+        host.snap("needle-rescued")
+        # A second trap proves the charge was consumed and that the rescued
+        # player remains in the same round long enough to settle normally.
+        death = self.mark(host.name, "needle-after-use")
+        host.hold("space", .16)
+        self.event(death, "native_tls_room_request", 118, 6)
+        death_report = self.event(death, "native_tls_room_request", 127, 12, subtype=19)
+        self.event(death, "native_tls_room_s2c", 175, 18)
+        self._item_settlement(host, guest, start, before)
+        return "PASS", "pickup, trap, one Needle self-rescue, peer clear, charge exhaustion and settlement"
+
+    def item_shield(self, host, guest, before):
+        start = self._item_start(host, guest)
+        # The item-specific QA archive places Shield beside B's lower-left
+        # spawn.  Use B so the probe does not depend on clearing A's corner
+        # corridor, which is a map reachability concern rather than Shield
+        # behavior.
+        self._item_pickup(guest, "shield", seconds=.45)
+        use = self.mark(guest.name, "shield-use")
+        # Shield activation follows the same measured KR Control_L path as
+        # Needle.  The native helper's VK=17 path is not delivered by this
+        # client copy and produced a false harness failure in item-core-r1.
+        guest.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(0.35)
+        self.event(use, "native_tls_room_request", 127, 8)
+        rows = self.events()[use:]
+        if not any(e.get("subtype") == 5 for e in rows):
+            raise AssertionError("Ctrl did not emit Shield subtype 5")
+        if not any(e.get("subtype") == 0 and e.get("item_kind") == 151 for e in rows):
+            raise AssertionError("Shield use did not identify kind 151")
+        guest.snap("shield-armed")
+        trap = self.mark(guest.name, "shield-hit")
+        guest.hold("space", .16)
+        self.event(trap, "native_tls_room_request", 118, 6)
+        # Do not assume the KR hit count or expiry duration.  Save the full
+        # observation and require at least one peer-visible state transition;
+        # the exact rule is reviewed from this evidence.
+        wait(lambda: any(e.get("opcode") in (127, 170, 175) for e in self.events()[trap:]),
+             host.until(12), "Shield hit response")
+        rows = self.events()[trap:]
+        save(self.dest / "shield-observation.json", {
+            "events": rows, "hit_count": sum(e.get("opcode") == 127 for e in rows),
+            "peer_effects": [e for e in rows if e.get("opcode") == 170],
+        })
+        guest.snap("shield-after-hit")
+        # Shield timing is still a KR evidence question; leave the match only
+        # after capturing the live state and report this as a controlled
+        # observation, never as a fixed-count PASS.
+        self._item_quit_if_match_visible(guest, "shield")
+        self._item_quit_if_match_visible(host, "shield")
+        self._item_recover_lobby(guest, "shield")
+        self._item_recover_lobby(host, "shield")
+        return "BLOCKED", "Shield activation/hit evidence captured; exact KR protection and expiry rule remains unverified"
+
+    def item_sensor(self, host, guest, before):
+        start = self._item_start(host, guest)
+        self._item_pickup(guest, "sensor", seconds=.45)
+        # The KR static candidate describes Sensor as a six-charge local
+        # effect. Exercise the bounded charge sequence so the runtime record
+        # distinguishes a single packet observation from actual depletion.
+        uses = []
+        for index in range(6):
+            use = self.mark(guest.name, f"sensor-use-{index + 1}")
+            # La bàn/Sensor uses the same Control_L route as other active
+            # item actions in the KR client.
+            guest.xdo("keydown", "Control_L")
+            time.sleep(0.11)
+            guest.xdo("keyup", "Control_L")
+            time.sleep(0.35)
+            self.event(use, "native_tls_room_request", 127, 8)
+            rows = [
+                e for e in self.events()[use:]
+                if e.get("event") == "native_tls_room_request"
+                and e.get("opcode") == 127
+            ]
+            if not any(e.get("subtype") == 0 and e.get("item_kind") == 152 for e in rows):
+                raise AssertionError(f"Sensor use {index + 1} did not identify kind 152")
+            uses.append({"index": index + 1, "events": rows})
+            if index in (0, 5):
+                guest.snap(f"sensor-active-{index + 1}")
+        exhausted = self.mark(guest.name, "sensor-use-after-six")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(0.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(0.7)
+        after_six = [
+            e for e in self.events()[exhausted:]
+            if e.get("event") == "native_tls_room_request"
+            and e.get("opcode") == 127
+            and e.get("subtype") == 0
+            and e.get("item_kind") == 152
+        ]
+        save(self.dest / "sensor-observation.json", {
+            "uses": uses,
+            "after_six_sub0_kind152": after_six,
+            "candidate_charge_exhausted": not after_six,
+            "oracle_status": "candidate_only; duration and peer visibility remain unverified",
+        })
+        self._item_quit_if_match_visible(guest, "sensor")
+        self._item_quit_if_match_visible(host, "sensor")
+        self._item_recover_lobby(guest, "sensor")
+        self._item_recover_lobby(host, "sensor")
+        return "BLOCKED", "Six Sensor charges observed; duration, expiry and peer-visible effect still need a KR golden oracle"
+
+    def item_vehicle(self, host, guest, before):
+        start = self._item_start(host, guest)
+        # The fixed Airship is next to B's lower-left spawn.  Vehicles mount
+        # on pickup; they do not emit sub16 until a hit dismounts them.
+        self._item_pickup(guest, "vehicle", seconds=.45)
+        guest.snap("vehicle-moving")
+        hit = self.mark(guest.name, "vehicle-hit")
+        guest.hold("space", .16)
+        self.event(hit, "native_tls_room_request", 118, 6)
+        hit_report = self.event(hit, "native_tls_room_request", 127, 12, subtype=16)
+        self.event(hit, "native_tls_room_s2c", 170, 12)
+        guest.snap("vehicle-lost")
+        first_hit = len(self.events())
+        # The client ignores movement/placement while the dismount animation
+        # is active. Wait for that transition before attempting the second
+        # hit; otherwise the harness reports a missing death packet even
+        # though no second bomb was sent.
+        time.sleep(1.25)
+        if not guest.visible("match", guest.frame()):
+            save(self.dest / "vehicle-observation.json", {
+                "events": self.events()[hit:],
+                "second_hit": "not attempted: match HUD gone after dismount",
+            })
+            return "BLOCKED", "Vehicle dismount captured; round ended before the controlled second-hit probe"
+        second = self.mark(guest.name, "vehicle-second-hit")
+        guest.hold("space", .16)
+        self.event(second, "native_tls_room_request", 118, 8)
+        self.event(second, "native_tls_room_s2c", 159, 8)
+        self.event(second, "native_tls_room_request", 127, 12, subtype=19)
+        save(self.dest / "vehicle-observation.json", {
+            "events": self.events()[hit:],
+            "first_hit_event_count": first_hit,
+            "second_hit_marker": second,
+        })
+        self._item_settlement(host, guest, start, before)
+        return "PASS", "pickup, movement, vehicle-only dismount, normal second-hit death and settlement"
 
     def coop_timeout(self, host, guest, name):
         from .role_clock import seconds
@@ -3289,7 +3674,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-vehicle"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -3553,6 +3938,14 @@ class Batch:
                 verdict = play(self, a, b)
             elif case.recipe == "plaza-fishing":
                 verdict = self.plaza_fishing(a, before)
+            elif case.recipe == "item-needle":
+                verdict = self.item_needle(a, b, before)
+            elif case.recipe == "item-shield":
+                verdict = self.item_shield(a, b, before)
+            elif case.recipe == "item-sensor":
+                verdict = self.item_sensor(a, b, before)
+            elif case.recipe == "item-vehicle":
+                verdict = self.item_vehicle(a, b, before)
             else:
                 paths = (
                     list(browse_pairs())
@@ -3590,7 +3983,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-vehicle"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
