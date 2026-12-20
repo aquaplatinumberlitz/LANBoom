@@ -62,6 +62,21 @@ Offline replay Scanner xác minh hash capture và 49 packet `C→S opcode 127`
 CRC verified; verdict gameplay vẫn **BLOCKED** vì chưa chứng minh vật ẩn,
 phạm vi/thời lượng, góc nhìn peer và reset vòng.
 
+### Sensor retest on current main · 21/12/2026
+
+Đã thử lại `ITEM-SENSOR-USE` trên bundle hiện hành với namespace Wine riêng.
+Run `qa1221-item-sensor-head-r1` bị **BLOCKED** trước Wine vì thiếu `unshare
+-Urn` (report `3d8be30ed4f1d12db8c13c4bec6fcb7635716eca0677ca3bc941d81fb6180f5e`).
+Run `qa1221-item-sensor-head-r2` vào được phòng và Ready nhưng không phát
+pickup `124/165`, chỉ có movement `127/sub39`; đây là **FAIL fixture/bundle**,
+không phải bằng chứng Sensor hỏng (report
+`151ee17573990931274c795635265ea81e39473b06ada2dd77a8f8a795e66212`).
+Run `qa1221-item-sensor-head-r3` dùng archive Sensor B-spawn dừng ở bước chuẩn
+bị DB do schema không khớp fixture (report
+`598d7f0a385d8f43284271b4dc85bae47088950a40e40c88a9c42eda36845f64`).
+Sensor vẫn giữ **BLOCKED**; cần ghép đúng DB schema với archive B-spawn rồi mới
+đánh giá pickup và hiệu ứng gameplay.
+
 ### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
 
 `GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
