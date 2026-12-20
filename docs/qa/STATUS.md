@@ -15,6 +15,14 @@ evidence tại `local/runs/qa1220-pvp-independent-r2/`. Đây là bằng chứng
 trên archive hiện tại; chưa suy rộng sang draw/quit/drop, 6 ghế, Captain,
 Rank, EN/KO, Windows hoặc toàn bộ map.
 
+Lượt tiếp theo `qa1220-captain-independent-r1` dùng cùng archive/client và
+fixture, chạy hai map đại diện cho Săn thủ lĩnh: `CAPTAIN-FOREST02` và
+`CAPTAIN-FOREST14` đều **PASS** với UI/action window và settlement/DB khớp.
+Report SHA-256 `2b3240fe1f2b732f14a3fa65c6a48c4540e9e5204110239f1f61a3828b05460f`,
+evidence tại `local/runs/qa1220-captain-independent-r1/`. Đây là PASS runtime
+VI cho hai map; các biến thể timeout, quit/drop, 6 ghế, chuyển đội trưởng,
+EN/KO và Windows vẫn chưa được đóng.
+
 ### Independent Monster/Boss runtime regression · current gameplay archive · 20/12/2026
 
 Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive server `qa1219-chardeco-server-patched.tar.gz` SHA-256 `b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture `monster456.json`, client VI. Catalog đạt `373 map / 8.165 stock`.
