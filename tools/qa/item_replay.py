@@ -81,6 +81,7 @@ def replay(evidence: Path, root: Path | None = None) -> dict[str, Any]:
                             run_result["packets"] += 1
                             if packet.get("crc") == "verified":
                                 result["verified_crc_packets"] += 1
+            run_result["files"][name] = row
         result["runs"].append(run_result)
     if result["evidence_status"] == "PASS" and result["observed_packets"] == 0:
         result["evidence_status"] = "FAIL"

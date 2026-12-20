@@ -51,6 +51,17 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(result["gameplay_status"], "BLOCKED")
             self.assertEqual(result["status"], "BLOCKED")
             self.assertEqual(result["observed_packets"], 1)
+            self.assertEqual(result["runs"][0]["files"]["wire.jsonl"]["status"], "PASS")
+
+            evidence.write_text(json.dumps({
+                "case": "ITEM-SCANNER-USE", "status": "BLOCKED",
+                "source_runs": [{"path": "local/runs/scanner",
+                                 "files": {"wire.jsonl": "0"}}],
+            }), encoding="utf-8")
+            bad = replay(evidence, root)
+            self.assertEqual(bad["evidence_status"], "FAIL")
+            self.assertEqual(bad["status"], "FAIL")
+            self.assertEqual(bad["runs"][0]["files"]["wire.jsonl"]["status"], "FAIL")
 
     @patch("qa.golem.time.sleep")
     def test_boss_realigns_on_late_drift_but_never_accepts_stuck_arrow(self, _sleep):
