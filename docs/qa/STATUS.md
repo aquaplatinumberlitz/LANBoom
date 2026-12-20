@@ -128,6 +128,9 @@ IDA KR 00967 SHA `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e6
 F6 branch commit `e940e213` (bao gồm `a5719b2c` và CP484) đã được merge vào
 nhánh QA hiện tại (`d1b9cdcf`). Commit mới hoãn launcher/web vote cộng đồng sau
 Open Beta, không mở thêm scope trong giai đoạn nghiệm thu hiện tại.
+Regression Rust trên nhánh QA hiện tại cũng đạt `f6_12_ccfesta…` **1/1 PASS**
+(`qa1220-f6-rust-regression-r1`); test xác nhận schedule, vote/change và
+persist điểm qua reopen.
 Checkpoint `CP484` và run `local/f6-festa-vote-step2f` cung cấp **PASS giao dịch
 offline có kiểm soát**: bản sao CA.exe phát `268/16`, nhận `666/37`, ghi
 `f6_ccfesta_votes(map_id=900001)`, trừ vé `kr-item-991020` `2→1` và relogin
