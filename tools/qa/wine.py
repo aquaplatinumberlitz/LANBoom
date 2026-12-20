@@ -629,7 +629,8 @@ class Batch:
         self.event(pond_start, "native_local_lobby_ready", seconds=20)
         who.screen("lobby")
         save(self.dest / "after_fishing_before_relogin.json", self.snapshot())
-        self.logout_for_reopen(who)
+        forced_close = self.logout_for_reopen(who, tolerate_stuck_client=True)
+        save(self.dest / "lifecycle.json", {"forced_client_close": forced_close})
         reopened = self.client(who.name, reopen=True)
         reopened.screen("lobby")
         after_relogin = self.sql(

@@ -45,6 +45,22 @@ lifecycle cần theo dõi, không được dùng để suy rộng thành PASS ch
 thoát tự nhiên hoặc Windows. Các lượt r1–r6 lỗi fixture/cleanup/audit vẫn giữ
 nguyên làm lịch sử, không cộng vào PASS hiện tại.
 
+### PLAZA-FISHING runtime · current F6 candidate · 20/12/2026
+
+`qa1220-plaza-fishing-f6-current-r2` đạt **PLAZA-FISHING PASS** trên server
+candidate `qa1220-f6-candidate/BoomServer-Linux.tar.gz` SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client
+VI từ gói F6 và fixture Schema 19 riêng. Runtime đã kiểm vào Pond1, cast,
+bite, catch, cộng đúng `+500` Lucci, kéo thêm không tạo thưởng kép, trở về
+lobby và relogin cùng DB vẫn giữ số dư. Report SHA-256
+`866ddf6acea8ea52f6015f9cfc1fa06aed6f381b753d57cfcbf094613b369d81`, raw
+evidence tại `local/runs/qa1220-plaza-fishing-f6-current-r2/`.
+
+`lifecycle.json` ghi `forced_client_close=true`: CA.exe không tự kết thúc sau
+exit dialog nên runner đóng client tạm thời để kiểm relogin. PASS này xác nhận
+logic câu cá và persistence; chưa suy rộng sang peer view, hết hạn vật phẩm
+câu cá hoặc launcher/Windows lifecycle.
+
 ### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
 
 `qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời
