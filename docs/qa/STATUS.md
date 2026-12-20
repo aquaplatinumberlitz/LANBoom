@@ -122,6 +122,16 @@ tại `local/runs/qa1220-pvp-forest02-14-current-r2/`. Lượt r1 bị BLOCKED d
 thiếu `unshare -Urn` được giữ nguyên; EN/KO, timeout, reconnect và Windows của
 hai map vẫn chưa được suy rộng từ PASS VI này.
 
+### Shop localized smoke · current archive · 20/12/2026
+
+`qa1220-shop-open-en-current-r4` đạt **SHOP-OPEN PASS** trên server archive
+hiện tại, client EN và fixture Shop EN có golden phù hợp: mở Shop, duyệt,
+thoát và trở lại sảnh với UI/action window và DB hợp lệ. Report SHA-256
+`a4cb8846190d6c1a639393a234def8c9a131646e85fc8f133862c985be782cc4`, evidence
+tại `local/runs/qa1220-shop-open-en-current-r4/`. Các lượt r1/r3 dùng nhầm
+refs Monster/pack refs và giữ raw FAIL; không cộng vào PASS. Đây chỉ là smoke
+EN, chưa đóng danh mục, giá, sprite, mua–trang bị hay KO/Windows.
+
 ### KO multiplayer PvP runtime · current gameplay archive · 20/12/2026
 
 Lượt `qa1220-pvp-four-ko-current-r1` đã hoàn tất **PVP-FOUR PASS** trên
