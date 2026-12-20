@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+Lô `qa1220-monster-defeat-seal-turtle-current-r1` đạt **SEAL-DEFEAT PASS** và
+**TURTLE-DEFEAT PASS**. Cả hai map đều kiểm hai phía đặt bom tách nhau, chết,
+hiện bảng thua và settlement một lần không thưởng kép. Report SHA-256
+`f533a4dedde6a082e9e320be5eb1a3e1caa61232dbcd1a15eb3bb7c1b4a83a59`, evidence
+tại `local/runs/qa1220-monster-defeat-seal-turtle-current-r1/`.
+
 `qa1220-monster-defeat-pen-current-r1` đạt **PEN-DEFEAT PASS**: hai client
 chết do bom riêng, nhận bảng thua và settlement một lần trên MonPen01, không
 phát sinh thưởng kép. Report SHA-256
