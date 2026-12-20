@@ -1,5 +1,18 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### KO multiplayer PvP runtime · current gameplay archive · 20/12/2026
+
+Lượt `qa1220-pvp-four-ko-current-r1` đã hoàn tất **PVP-FOUR PASS** trên
+`qa1219-chardeco-server-patched.tar.gz` (server SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`) với
+client KO và oracle KO candidate. Hai đội 2v2 trên Forest07 vào trận thật,
+kiểm action window, kết quả/settlement và DB của bốn phía rồi trở về sảnh.
+Report SHA-256 `365babb43c3042e631892ce0a6d084f18694dca698fe0f70d9902a498ede4f79`,
+evidence tại `local/runs/qa1220-pvp-four-ko-current-r1/`. Đây là PASS hành vi
+runtime KO; oracle `choose`/ảnh KO vẫn là candidate từ render KR, nên chưa đóng
+nghiệm thu ảnh đa ngôn ngữ KO hoặc các biến thể drop, quit, timeout, Rank và
+Windows.
+
 ### Independent multiplayer PvP regression · current gameplay archive · 20/12/2026
 
 Lượt `qa1220-pvp-independent-r2` hoàn tất độc lập trong khi phiên F6 vẫn chạy,
