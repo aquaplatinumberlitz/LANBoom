@@ -103,6 +103,13 @@ settlement/DB khi host rời giữa trận. Report SHA-256
 tại `local/runs/qa1220-quit-independent-r1/`. Đây chưa đóng các nhánh
 host-drop, guest-drop, reconnect hoặc timeout.
 
+Lượt `qa1220-drop-independent-r1` đã đóng thêm hai nhánh host-drop 2v2:
+`PVP-FOUR-DROP` và `CAPTAIN-FOUR-DROP` đều **PASS**, gồm action window,
+settlement/DB và same-room rejoin theo recipe. Report SHA-256
+`565d183f981b10923f7c60848b5f6b0b1930e340edf8b49ed147195a25002472`, evidence
+tại `local/runs/qa1220-drop-independent-r1/`. Guest-drop, reconnect Internet,
+timeout, EN/KO và Windows vẫn chưa được đóng.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
