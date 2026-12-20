@@ -637,3 +637,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(cases["GE-BUG-013"].recipe, "chardeco-layers")
         self.assertEqual(cases["GEAR-CYCLE"].lane, "B")
         self.assertEqual(cases["GE-BUG-013"].lane, "B")
+
+    def test_battle_item_blockers_use_shared_runtime_handlers(self):
+        cases = {case.id: case for case in registry()}
+        self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].recipe, "item-scanner")
+        self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].recipe, "item-bond-trap")
+        self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].steps.split()[-1], "quit_match")
+        self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].steps.split()[-1], "quit_match")

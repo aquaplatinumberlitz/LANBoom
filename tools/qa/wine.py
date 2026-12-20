@@ -1482,6 +1482,88 @@ class Batch:
             )
         return "BLOCKED", "Six Sensor activations observed; duration, expiry and peer-visible effect still need a KR golden oracle"
 
+    def item_scanner(self, host, guest, before):
+        """Capture Scanner use without treating a packet as proof of effect."""
+        self._item_start(host, guest)
+        try:
+            self._item_pickup(guest, "scanner", seconds=.45)
+        except TimeoutError:
+            self._item_quit_if_match_visible(guest, "scanner")
+            self._item_quit_if_match_visible(host, "scanner")
+            self._item_recover_lobby(guest, "scanner")
+            self._item_recover_lobby(host, "scanner")
+            save(self.dest / "scanner-observation.json", {
+                "pickup": "NOT OBSERVED",
+                "expected": {"kind": 146, "pickup_opcode": 124},
+                "events": self.events(),
+            })
+            return "BLOCKED", "client emitted no pickup 124; Scanner use cannot be evaluated"
+        use = self.mark(guest.name, "scanner-use")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(.45)
+        rows = self.events()[use:]
+        report = [e for e in rows if e.get("event") == "native_tls_room_request"
+                  and e.get("opcode") == 127]
+        guest.snap("scanner-after-use")
+        host.snap("scanner-peer-after-use")
+        save(self.dest / "scanner-observation.json", {
+            "requests": report,
+            "scanner_reports": [e for e in report if e.get("item_kind") == 146],
+            "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
+            "expected": {"kind": 146, "use_opcode": 127,
+                         "unresolved": ["hidden reveal", "range", "duration", "peer view", "round reset"]},
+        })
+        self._item_quit_if_match_visible(guest, "scanner")
+        self._item_quit_if_match_visible(host, "scanner")
+        self._item_recover_lobby(guest, "scanner")
+        self._item_recover_lobby(host, "scanner")
+        if not any(e.get("item_kind") == 146 for e in report):
+            return "BLOCKED", "pickup observed but Scanner use kind=146 was not decoded"
+        return "BLOCKED", "Scanner use observed; hidden reveal, range, duration, peer view and reset need a KR oracle"
+
+    def item_bond_trap(self, host, guest, before):
+        """Probe the group-11 placement path and retain unresolved semantics."""
+        self._item_start(host, guest)
+        try:
+            self._item_pickup(guest, "bond-trap", seconds=.45)
+        except TimeoutError:
+            self._item_quit_if_match_visible(guest, "bond-trap")
+            self._item_quit_if_match_visible(host, "bond-trap")
+            self._item_recover_lobby(guest, "bond-trap")
+            self._item_recover_lobby(host, "bond-trap")
+            save(self.dest / "bond-trap-observation.json", {
+                "pickup": "NOT OBSERVED",
+                "expected": {"kinds": [224, 225, 226, 227], "pickup_opcode": 124},
+                "events": self.events(),
+            })
+            return "BLOCKED", "client emitted no pickup 124; Bond/Trap use cannot be evaluated"
+        use = self.mark(guest.name, "bond-trap-use")
+        guest.xdo("keydown", "Control_L")
+        time.sleep(.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(.45)
+        rows = self.events()[use:]
+        requests = [e for e in rows if e.get("event") == "native_tls_room_request"
+                    and e.get("opcode") in (127, 139)]
+        guest.snap("bond-trap-after-use")
+        host.snap("bond-trap-peer-after-use")
+        save(self.dest / "bond-trap-observation.json", {
+            "requests": requests,
+            "group11_reports": [e for e in requests if e.get("item_kind") in {224, 225, 226, 227}],
+            "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
+            "expected": {"kinds": [224, 225, 226, 227], "place_opcode": 139,
+                         "unresolved": ["trigger", "effect", "expiry", "peer view", "charge"]},
+        })
+        self._item_quit_if_match_visible(guest, "bond-trap")
+        self._item_quit_if_match_visible(host, "bond-trap")
+        self._item_recover_lobby(guest, "bond-trap")
+        self._item_recover_lobby(host, "bond-trap")
+        if not any(e.get("item_kind") in {224, 225, 226, 227} for e in requests):
+            return "BLOCKED", "pickup observed but Bond/Trap kind was not decoded"
+        return "BLOCKED", "Bond/Trap placement observed; trigger, effect, expiry, peer view and charge need a KR oracle"
+
     def item_vehicle(self, host, guest, before):
         start = self._item_start(host, guest)
         # The fixed Airship is next to B's lower-left spawn.  Vehicles mount
@@ -3993,7 +4075,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -4263,6 +4345,10 @@ class Batch:
                 verdict = self.item_shield(a, b, before)
             elif case.recipe == "item-sensor":
                 verdict = self.item_sensor(a, b, before)
+            elif case.recipe == "item-scanner":
+                verdict = self.item_scanner(a, b, before)
+            elif case.recipe == "item-bond-trap":
+                verdict = self.item_bond_trap(a, b, before)
             elif case.recipe == "item-vehicle":
                 verdict = self.item_vehicle(a, b, before)
             elif case.recipe == "item-dart":
@@ -4310,7 +4396,7 @@ class Batch:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
