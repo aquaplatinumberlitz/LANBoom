@@ -16,6 +16,8 @@ Sau khi dùng đúng fixture PvP `four782-refs`, lượt `qa1220-pvp-four-f6-r9-
 
 Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-retry18` đã hạ đủ 18 object Golem (`4..21`) trước opcode 175, nhưng toàn ca vẫn **BLOCKED** ở nhánh MonPen defeat vì late sampling bỏ lỡ result panel. Report SHA-256 `9537bae75e1323bf3bb5baada9b95bd066934c6eda398bb032764ba30268bd4d`. Đây là cơ sở để giữ retry recipe và điều tra lifecycle/overlay riêng, không đóng PVE-MOBS PASS.
 
+`PVP-FOUR-DROP` trên cùng fixture F6 (`qa1220-pvp-four-drop-f6-r2`) cũng vào được chuỗi host drop/rejoin nhưng bị **BLOCKED** khi LuckyCard che result của A/C/D trước khi golden đọc được. Report SHA-256 `8652bd1c160e5feabe4db58ec185e2a0d472261d68d712f90383801e8231178d`; không suy kết luận đồng bộ/settlement từ ca chưa đủ ảnh.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
