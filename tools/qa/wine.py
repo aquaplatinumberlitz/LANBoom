@@ -1284,7 +1284,21 @@ class Batch:
         # corridor, which is a map reachability concern rather than Shield
         # behavior.
         self._item_pickup(guest, "shield", seconds=.45)
-        use = self.mark(guest.name, "shield-use")
+        # The KR static candidate records a short-lived barrier (raw
+        # ItemAttr [2000,1000]).  The old recipe activated first and then
+        # waited for the fuse, which could only prove an expired shield.  Put
+        # the bomb down first and activate just before the stream arrives.
+        bomb = self.mark(guest.name, "shield-bomb-before-use")
+        guest.hold("space", .16)
+        self.event(bomb, "native_tls_room_request", 118, 6)
+        self.event(bomb, "native_tls_room_s2c", 159, 8)
+        # In this client copy the fixed-fuse bomb reaches the actor roughly
+        # four seconds after placement.  Leave a measured ~1.0 s safety
+        # window for the two Ctrl packets, while keeping activation inside
+        # the candidate 2 s barrier duration.
+        time.sleep(2.30)
+
+        use = self.mark(guest.name, "shield-use-before-hit")
         # Shield activation follows the same measured KR Control_L path as
         # Needle.  The native helper's VK=17 path is not delivered by this
         # client copy and produced a false harness failure in item-core-r1.
@@ -1298,29 +1312,65 @@ class Batch:
             raise AssertionError("Ctrl did not emit Shield subtype 5")
         if not any(e.get("subtype") == 0 and e.get("item_kind") == 151 for e in rows):
             raise AssertionError("Shield use did not identify kind 151")
-        guest.snap("shield-armed")
-        trap = self.mark(guest.name, "shield-hit")
+        shield_reports = [
+            e for e in rows
+            if e.get("event") == "native_tls_room_request"
+            and e.get("opcode") == 127
+            and e.get("subtype") == 0
+            and e.get("item_kind") == 151
+        ]
+        if len(shield_reports) != 1:
+            raise AssertionError(f"Shield consumed {len(shield_reports)} charges for one activation")
+        peer_shield = self.event(use, "native_tls_room_s2c", 170, 8)
+        guest.snap("shield-armed-before-hit")
+
+        hit = self.mark(guest.name, "shield-first-hit")
+        # A successfully blocked stream has no life170/departure packet.  Do
+        # not wait for an event that should be absent; wait through the fuse
+        # window and inspect both the HUD and the peer event stream instead.
+        time.sleep(3.0)
+        first_rows = self.events()[hit:]
+        first_departure = any(
+            e.get("event") == "native_tls_room_s2c"
+            and e.get("opcode") == 170
+            and e.get("label") == "departure170-19"
+            for e in first_rows
+        )
+        first_result = any(e.get("opcode") == 175 for e in first_rows)
+        first_alive = False
+        try:
+            first_alive = guest.visible("match", guest.frame())
+        except (FileNotFoundError, RuntimeError, OSError):
+            first_alive = False
+        guest.snap("shield-after-first-hit")
+        host.snap("shield-peer-after-first-hit")
+
+        # Wait beyond the candidate duration, then use a second bomb.  This
+        # is a metamorphic check: the same hit after expiry must follow the
+        # ordinary death/result path, while the first hit must not end the
+        # round.  We keep the exact native observations even when the KR
+        # client disagrees, rather than turning an unknown rule into PASS.
+        time.sleep(2.15)
+        second = self.mark(guest.name, "shield-second-hit-after-expiry")
         guest.hold("space", .16)
-        self.event(trap, "native_tls_room_request", 118, 6)
-        # Do not assume the KR hit count or expiry duration.  Save the full
-        # observation and require at least one peer-visible state transition;
-        # the exact rule is reviewed from this evidence.
-        wait(lambda: any(e.get("opcode") in (127, 170, 175) for e in self.events()[trap:]),
-             host.until(12), "Shield hit response")
-        rows = self.events()[trap:]
+        self.event(second, "native_tls_room_request", 118, 8)
+        self.event(second, "native_tls_room_s2c", 159, 8)
+        self.event(second, "native_tls_room_s2c", 175, 18)
+        second_rows = self.events()[second:]
         save(self.dest / "shield-observation.json", {
-            "events": rows, "hit_count": sum(e.get("opcode") == 127 for e in rows),
-            "peer_effects": [e for e in rows if e.get("opcode") == 170],
+            "first_events": first_rows,
+            "second_events": second_rows,
+            "first_departure": first_departure,
+            "first_result": first_result,
+            "first_match_hud_visible": first_alive,
+            "shield_report_count": len(shield_reports),
+            "peer_effects": [peer_shield, *[e for e in first_rows if e.get("opcode") == 170]],
+            "timing_candidate_ms": {"shield_duration": 2000, "cooldown": 1000},
         })
-        guest.snap("shield-after-hit")
-        # Shield timing is still a KR evidence question; leave the match only
-        # after capturing the live state and report this as a controlled
-        # observation, never as a fixed-count PASS.
-        self._item_quit_if_match_visible(guest, "shield")
-        self._item_quit_if_match_visible(host, "shield")
-        self._item_recover_lobby(guest, "shield")
-        self._item_recover_lobby(host, "shield")
-        return "BLOCKED", "Shield activation/hit evidence captured; exact KR protection and expiry rule remains unverified"
+        self._item_settlement(host, guest, start, before)
+        if first_departure or first_result or not first_alive:
+            return "BLOCKED", "first Shield hit ended or hid the match; KR barrier semantics not confirmed"
+        return "PASS", "Shield blocked first stream while armed; second stream after expiry settled normally"
 
     def item_sensor(self, host, guest, before):
         start = self._item_start(host, guest)

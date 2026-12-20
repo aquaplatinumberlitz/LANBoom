@@ -3736,12 +3736,19 @@ Ba fixture đặt item mục tiêu cạnh spawn B để loại bỏ lỗi reacha
 thử cũ, và đều khớp manifest:
 
 * Shield `qa1221-item-shield-bspawn.tar.gz`, SHA-256
-  `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`;
-  run `qa1221-item-shield-r16`, report SHA-256
-  `54b0050d6f61bcf16574e0a89853f51080c4f8d1b087ac186f2e6648795bd057`.
-  Runtime đã chứng minh `124`, `165`, `127/sub5`, `127/sub0 kind=151`,
-  `shield170`, hit/trap và round return; verdict vẫn **BLOCKED** vì chưa có
-  golden xác định số lần chặn, tiêu hao và expiry.
+  `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`.
+  Các run `qa1221-item-shield-r16/r17/r18/r19` được giữ nguyên lịch sử;
+  r16 vẫn là **BLOCKED** theo recipe cũ. Sau khi sửa recipe để đặt bom trước
+  rồi bật khiên trong cửa sổ 2 giây, `qa1221-item-shield-r20` và lượt hồi quy
+  `qa1221-item-shield-r21` đều đạt **PASS**. Report mới nhất SHA-256
+  `8d033c6306ff06c63cb215c7c6810d4b4b0c4e1848c76b49638301b9cee8283d`.
+  Runtime cùng lượt chứng minh pickup `124/165`, `127/sub5`, `127/sub0
+  kind=151`, peer `shield170`, tia đầu tiên không tạo `departure170-19` hoặc
+  `175` và HUD vẫn còn, sau khi chờ quá hạn thì tia thứ hai tạo `life170-17`,
+  `life170-19`, `175/180` và settlement đúng. Đây là PASS runtime trên
+  candidate timing `[2000,1000]` từ golden KR; r21 còn xác nhận đúng một lần
+  tiêu hao và peer `shield170`; không ngoại suy cho các biến thể
+  Shield khác group 29.
 * Sensor `qa1221-item-sensor-bspawn.tar.gz`, SHA-256
   `0b9a4bcfd83300a3fdeece542d23e8d23a4abb90ce7410c0aa218791251a3f49`;
   run `qa1221-item-sensor-r4`, report SHA-256
@@ -3760,5 +3767,5 @@ thử cũ, và đều khớp manifest:
 Các run raw cũ `qa1221-item-core-r2/r3`, `qa1221-item-shield-r12/r14/r15`,
 `qa1221-item-sensor-r1/r3` và `qa1221-item-vehicle-r3` vẫn giữ nguyên lịch sử,
 không bị ghi đè hay cộng trùng. Bước tiếp theo của nhóm item là tìm golden độc
-lập cho Shield/Sensor và sau đó chạy các lớp tăng chỉ số, cứu hộ, Monster/Boss;
+lập cho Sensor, rồi chạy các lớp tăng chỉ số, cứu hộ, Monster/Boss;
 không suy PASS cho SKU khác từ bốn ca này.
