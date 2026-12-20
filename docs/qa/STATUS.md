@@ -28,6 +28,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `PVP-COLORS` đạt **PASS core** (`qa1220-pvp-colors-f6-r1-core-no-luckycard`, report `2f4e9c3dd75253a5c9b2e8cbdcec42656788f44f06498a7a2e153bcbe75711fe`): bốn màu/đội, loại từng đội, UI anchors, action window và DB đều khớp.
 
+`CAPTAIN-COLORS` đạt **PASS core** (`qa1220-captain-colors-f6-r1-core-no-luckycard`, report `5e80c0ef2e1620e9959e3fc369abcf463235cbdd1f895a6cce5c00e6d0b28a1c`): luật đội trưởng nhiều màu, UI anchors, action window và DB đều khớp.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
