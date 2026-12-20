@@ -1,5 +1,14 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Independent Monster/Boss runtime regression · current gameplay archive · 20/12/2026
+
+Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive server `qa1219-chardeco-server-patched.tar.gz` SHA-256 `b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture `monster456.json`, client VI. Catalog đạt `373 map / 8.165 stock`.
+
+- `qa1220-monster-independent-r2`: `BOMB-COLLIDE`, `BOMB-HOLD`, `GOLEM-MISS` **PASS**. Report SHA-256 `151b86424f46d3233d76eb25d0366dc9350a08008b07d3a75aa3a8b44c40fcee`; evidence tại `local/runs/qa1220-monster-independent-r2/`.
+- `qa1220-boss-independent-r3`: `BOSS-WIN` và `PVE-BOSS` **PASS**. PVE-BOSS xác nhận 10 hit Boss, HP/result packet và chuyển sang Golem trên hai client. Report SHA-256 `e5c9a0c1abc0533eca34a94afe858304b8d2e429d23bf857509644f11e824cb3`; evidence tại `local/runs/qa1220-boss-independent-r3/`.
+
+Lượt `qa1220-monster-independent-r1` bị BLOCKED do archive F6 tối giản thiếu `MonWarsBBR/MonGolem01`; lượt `qa1220-pve-boss-independent-r1/r2` giữ FAIL/BLOCKED S1 exit trước Ready. Các raw run được giữ riêng, không cộng vào verdict mới. `BOSS-GOLEM`, các roster Monster khác, timeout/quit/drop và EN/KO vẫn chưa kiểm trong lô này.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
