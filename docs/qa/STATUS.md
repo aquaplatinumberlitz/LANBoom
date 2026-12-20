@@ -32,6 +32,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `PVP-RETEAM` đạt **PASS core** (`qa1220-pvp-reteam-f6-r2-core-no-luckycard`, report `19c4adf7216ae0fa23c9a87a93e5a33efc43e9ac6c562fc6b9e630ab2eefff2e`): đổi đội, reset Ready, bắt đầu lại và settlement đều khớp.
 
+`CAPTAIN-RETEAM` đạt **PASS core** (`qa1220-captain-reteam-f6-r1-core-no-luckycard`, report `506fce2d565989d24747fbf4e431c0c453ff26be5da13d159636c6baaf1bf8b7`): đổi đội trưởng, reset Ready, bắt đầu lại và settlement đều khớp.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
