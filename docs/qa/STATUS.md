@@ -10,6 +10,18 @@ Report SHA-256 `c71be55852a73b2e00d0e08429c37f14da41131a11d12235b580ef553c09da42
 Lượt này xác nhận catalog/static và server baseline, không nâng các ca item
 runtime `NOT TESTED` hoặc `BLOCKED` thành PASS.
 
+### Item runtime hồi quy Khiên · current HEAD · 21/12/2026
+
+`qa1221-item-shield-current-r1` chạy T2 trên HEAD `f658661d`, archive fixture
+B-spawn SHA-256 `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`,
+client/DB cô lập và hai client Wine. `CATALOG` vẫn **PASS** (`373` map /
+`8.165` stock). `ITEM-SHIELD-BLOCK` **PASS**: pickup, kích hoạt trong cửa sổ
+đã đo, chặn hit đầu, đúng một lần tiêu hao, peer nhận `shield170`, hết hạn rồi
+đi theo đường chết/kết quả bình thường. Report SHA-256
+`deeab2a8d7ffb9ec990202a48b1d37f0621a7b11ad8dacf22154c09bf63a9a23`.
+PASS này chỉ áp dụng cho cơ chế Shield group 29 trên fixture hiện tại; không
+suy rộng sang Sensor, Scanner, Bond/Trap hoặc các biến thể item khác.
+
 ### Scanner/Bond/Trap runtime với fixture đã sửa mapping · 21/12/2026
 
 Đã loại bỏ blocker mapping của ba ca bằng cách dựng ba archive QA riêng từ
