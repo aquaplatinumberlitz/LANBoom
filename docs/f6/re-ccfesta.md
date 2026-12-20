@@ -87,7 +87,7 @@ Run `local/f6-festa-vote-step2f` (Wine cô lập, 1P, cùng SQLite cho hai phiê
 - phiên 2 đăng nhập lại cùng DB và vẫn đọc `vote=(900001, 1)` cùng `ticket_qty=1`.
 
 Bản tóm tắt máy đọc được nằm ở
-[local/f6-festa-vote-step2f/vote-evidence.json](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-step2f/vote-evidence.json).
+`/mnt/m2sata/lanboom-f6/local/f6-festa-vote-step2f/vote-evidence.json` (máy lưu bằng chứng ngoài checkout).
 Đây là PASS runtime offline có kiểm soát; việc xác nhận client Windows không
 patch vẫn là một phạm vi riêng.
 
