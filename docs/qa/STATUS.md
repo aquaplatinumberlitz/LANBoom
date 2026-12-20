@@ -1,5 +1,20 @@
 # LANBoom · QA trước Open Beta · 19/12/2026
 
+### Independent multiplayer PvP regression · current gameplay archive · 20/12/2026
+
+Lượt `qa1220-pvp-independent-r2` hoàn tất độc lập trong khi phiên F6 vẫn chạy,
+trên server archive `qa1219-chardeco-server-patched.tar.gz` SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture
+`qa1216-pvp-mp.json` SHA-256 `d8f4ea610e211f72540cd129fef0727b8cb53d81c11466d2ccbe197b94eba6c3`,
+client VI `72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790` và
+pack `e2cd8ea55db6c5294132f6ab7c14f5adbc312e5ce4d6e635656a777c5756a4c6`.
+`CATALOG`, `PVP-FOUR` và `PVP-REWARDS` đều **PASS**; hai ca PvP xác nhận
+UI/action window và settlement/DB trên chuỗi multiplayer được fixture yêu cầu.
+Report SHA-256 `bf174ec96d5273e077b9190da6aefac850dd058e796288faae37c6e18596a8ee`,
+evidence tại `local/runs/qa1220-pvp-independent-r2/`. Đây là bằng chứng VI
+trên archive hiện tại; chưa suy rộng sang draw/quit/drop, 6 ghế, Captain,
+Rank, EN/KO, Windows hoặc toàn bộ map.
+
 ### Independent Monster/Boss runtime regression · current gameplay archive · 20/12/2026
 
 Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive server `qa1219-chardeco-server-patched.tar.gz` SHA-256 `b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, fixture `monster456.json`, client VI. Catalog đạt `373 map / 8.165 stock`.
