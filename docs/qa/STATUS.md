@@ -22,6 +22,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `CAPTAIN-DUO` cũng đạt **PASS** trong cùng biến thể core (`qa1220-captain-duo-f6-r1-core-no-luckycard`, report `b43c7adeabf0bc56ee71bed550ad0456d452741bce6e4399fd5fab1dcb3f91fe`): luật đội trưởng, UI, action window và DB đều khớp. Chưa suy rộng sang 4/6 đội, Rank hoặc Tournament trên F6 bundle.
 
+`CAPTAIN-SIX` đạt **PASS core** với fixture F6 dẫn xuất và `BOOM_F6_DISABLED=luckycard` (`qa1220-captain-six-f6-r1-core-no-luckycard`, report `b09c0ff17408af5c8dab7ce1e51fc209a704bc3e4b234d6176bc2548fbf1aafd`): hai đội trưởng bị loại đúng, sáu màn hình nhận nhãn và tất cả thanh toán khớp. Đây chưa phải nghiệm thu Captain-Six khi LuckyCard bật.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
