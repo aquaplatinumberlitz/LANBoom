@@ -19,6 +19,20 @@ EN/KO, Windows và toàn bộ catalog vẫn chưa được suy rộng. Vì bundl
 server/client so với aggregate 19/12, không cộng chéo các PASS lịch sử; các nhóm ảnh hưởng
 khác phải chạy lại khi dùng F6 làm baseline.
 
+### BAG-EXPAND runtime trên F6 candidate · 20/12/2026
+
+Lượt `qa1220-bag-expand-f6` chạy trên cùng server/client F6 và DB Schema 19 riêng
+(`eac8ab4ba67bf27017f7c5cdd4a1d86a3232f506c0a4ca1e717fe7cc63f66179`).
+`CATALOG` đạt 373 map geometries / 8.165 stock rows. `BAG-EXPAND` đạt **PASS**:
+Shop native mua +1/+5/+10 trang (`1600017`, `1601690`, `1601684`), túi đi từ
+20 → 21 → 26 → 36 trang, Xu bị trừ đúng `900/4.050/8.100`, item được cấp đúng
+một lần; thử vượt trần bị client từ chối trước `506`, không đổi ví hoặc kho.
+Report SHA-256 `7d2e2fc07dfbe5d3bc563da94c56437c945b593c2d7da657eabeca7332cafc73`,
+evidence tại `local/runs/qa1220-bag-expand-f6/BAG-EXPAND/1/`.
+
+Đây là PASS hành vi trên VI/F6 với fixture đủ tiền; chưa suy rộng EN/KO, Windows hoặc
+đường mở rộng trong Unlock All (đã có giới hạn 40 trang).
+
 ### F6-12 và Shop KO · cập nhật sau checkpoint F6 · 20/12/2026
 
 F6-12 CCFesta đã được kế thừa từ commit `e940e213` và giữ **PASS WINE THẬT
