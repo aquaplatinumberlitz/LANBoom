@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### GEAR-CYCLE runtime trên F6 candidate · 20/12/2026
+
+Lượt `qa1220-gear-cycle-f6-r2` chạy trên main merge commit `1ebdd2eb` với server F6
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client F6
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và fixture
+Schema 19 riêng (`62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`).
+`CATALOG` đạt 373 map geometries / 8.165 stock rows. `GEAR-CYCLE` đạt **PASS**:
+Kính `1600437`, Cánh `1600161` và MotionBlur `1600014` lần lượt gắn, hiện ở
+trận trên cả hai client, tháo ra và khôi phục inventory/equipment; ví không đổi.
+Golden crop KR-00967 và native slot đều được kiểm, không có giao dịch thừa.
+Report SHA-256 `e80d6ac8eec9f451986fcf297006a6f345f75bb7cbc37842ef86cfb8e9c9d4bf`,
+evidence tại `local/runs/qa1220-gear-cycle-f6-r2/GEAR-CYCLE/1/`.
+
+Lượt r1 giữ **BLOCKED** riêng do worktree thiếu golden crop host-local; không phải lỗi
+game và không ghi đè raw. PASS này chỉ đóng ba lớp CharDeco trong fixture; mũ, áo, boom,
+EN/KO, Windows và toàn bộ catalog vẫn chưa được suy rộng. Vì bundle F6 thay đổi hash
+server/client so với aggregate 19/12, không cộng chéo các PASS lịch sử; các nhóm ảnh hưởng
+khác phải chạy lại khi dùng F6 làm baseline.
+
 ### F6-12 và Shop KO · cập nhật sau checkpoint F6 · 20/12/2026
 
 F6-12 CCFesta đã được kế thừa từ commit `e940e213` và giữ **PASS WINE THẬT
