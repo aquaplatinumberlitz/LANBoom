@@ -152,6 +152,13 @@ tại `local/runs/qa1220-transfer-drop-independent-r1/`. Đây là runtime VI tr
 archive hiện tại; guest-drop Internet thật, timeout map khác, EN/KO và Windows
 vẫn chưa được đóng.
 
+`qa1220-forest12-time-independent-r1` đạt **PASS** cho
+`PVP-TIME-FOREST12` và `CAPTAIN-TIME-FOREST12`: hai mode hòa hết giờ trên
+Forest12, UI/action window và khoản thưởng/DB khớp. Report SHA-256
+`8f4be5b321a329b9db24995da5863fd3574013a263e1b60a5c78812a9d9c1a78`, evidence
+tại `local/runs/qa1220-forest12-time-independent-r1/`. Các biến thể thắng/thua,
+drop/reconnect, EN/KO và Windows của Forest12 vẫn chưa được đóng.
+
 ### GE-BUG-012 Bomb295/Bomb310 runtime regression · candidate mới · 20/12/2026
 
 Sau bản sửa `0697645c`, đã build candidate riêng
