@@ -36,6 +36,8 @@ Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-r
 
 `PVP-RESCUE` đạt **PASS core** (`qa1220-pvp-rescue-f6-r1-core-no-luckycard`, report `42a3321b78b7235ebb00a6f9a075cec96193e9e09f753f5c6e2b4e23f8a754d9`): contact/rescue, điều kiện chưa kết thúc sớm, UI và DB đều khớp.
 
+`CAPTAIN-RESCUE` đạt **PASS core** (`qa1220-captain-rescue-f6-r2-core-no-luckycard`, report `a90eda46a4ec7d30840e55d9a9b640ef32ae28f5743c75c615a84c7083c8e30a`): rescue đội trưởng, điều kiện kết thúc và settlement đều khớp.
+
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
 Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
