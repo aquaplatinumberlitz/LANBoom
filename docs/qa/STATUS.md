@@ -1,4 +1,4 @@
-# LANBoom · QA trước Open Beta · 19/12/2026
+# LANBoom · QA trước Open Beta · 20/12/2026
 
 ### Independent multiplayer PvP regression · current gameplay archive · 20/12/2026
 
@@ -38,6 +38,26 @@ Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive
 - `qa1220-boss-independent-r3`: `BOSS-WIN` và `PVE-BOSS` **PASS**. PVE-BOSS xác nhận 10 hit Boss, HP/result packet và chuyển sang Golem trên hai client. Report SHA-256 `e5c9a0c1abc0533eca34a94afe858304b8d2e429d23bf857509644f11e824cb3`; evidence tại `local/runs/qa1220-boss-independent-r3/`.
 
 Lượt `qa1220-monster-independent-r1` bị BLOCKED do archive F6 tối giản thiếu `MonWarsBBR/MonGolem01`; lượt `qa1220-pve-boss-independent-r1/r2` giữ FAIL/BLOCKED S1 exit trước Ready. Các raw run được giữ riêng, không cộng vào verdict mới. `BOSS-GOLEM`, các roster Monster khác, timeout/quit/drop và EN/KO vẫn chưa kiểm trong lô này.
+
+### Monster/PVE đa ngôn ngữ · candidate hiện tại · 20/12/2026
+
+Lượt `qa1220-pve-mobs-en-current-r1` chạy trên server archive SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, client EN
+`533eb886fa64f1b2d6cb0c9d585601e61aadde6776e310545fa9aae1118aabc3`, đạt
+**PVE-MOBS PASS**: hai client vào trận thật, spawn/AI, hit/removal hai phía,
+đường thua có settlement và đường thắng đủ mục tiêu, thưởng và về sảnh. Report
+SHA-256 `cb63540276a5b6ad15f0e97f6efe5161608302e8e3b958d2a4374e2d1ca75582`,
+evidence tại `local/runs/qa1220-pve-mobs-en-current-r1/`.
+
+KO lượt đầu `qa1220-pve-mobs-ko-current-r1` và retry `r2` giữ raw FAIL do
+fixture trỏ golden `choose` tiếng Việt và crop toàn desktop, không phải lỗi game.
+Sau khi tạo fixture oracle riêng, crop từ render KR 00967 trong run (`r3`),
+`qa1220-pve-mobs-ko-current-r3` đạt **PVE-MOBS PASS** cùng chuỗi semantic trên;
+report SHA-256 `c9bf497d62d7429e989afbaf636b33f862e6d7d600d0131e2c74c53e508c6c9b`,
+evidence tại `local/runs/qa1220-pve-mobs-ko-current-r3/`. Golden `choose` KO
+này là candidate lấy từ client KR để tháo blocker harness, chưa phải bộ golden
+KO độc lập đầy đủ; vì vậy PASS này đóng hành vi gameplay KO, còn nghiệm thu ảnh
+toàn màn hình KO và các mode khác vẫn mở.
 
 ### Independent Shop smoke · current gameplay archive · 20/12/2026
 
