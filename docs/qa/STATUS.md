@@ -19,6 +19,13 @@ runtime của mở Shop, chưa đóng nghiệm thu đầy đủ sprite/danh mụ
 `qa1220-shop-open-ko-current-r1` và EN purchase trước đó vẫn giữ nguyên raw
 BLOCKED/fixture, không bị ghi đè.
 
+Ảnh EN `qa1220-shop-purchase-en-current-r1/RC3-18/1/007-A-characters.png`
+cho thấy hàng lọc thứ hai đang là `Featured/New/Hot/...`, trong khi cùng thao
+tác trên VI/KR là `T.cả/Boom/Nón/...`; runner vì thế bấm vào nhóm khác và chưa
+chứng minh được SKU `kr-item-1602075` có xuất hiện ở vị trí mua. `RC3-18` EN
+tiếp tục giữ **BLOCKED (locale/category fixture)**, không quy kết lỗi debit/grant
+cho server.
+
 ### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
 
 `qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời
