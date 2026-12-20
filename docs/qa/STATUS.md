@@ -3655,3 +3655,20 @@ equip, use-in-match và relogin.
 Regression sau khi nhận bundle F6 mới nhất: `cargo test -p kr-service
 f6_12_ccfesta -- --nocapture` đạt **1/1 PASS** trên HEAD `14a60ae7`. Đây là
 bằng chứng server/Rust; chưa thay thế giới hạn client KR nguyên bản không patch.
+
+### Ranked F6 bounded follow-up sau merge — 20/12/2026
+
+`qa1220-ranked-f6-r11-controlled-relogin` chạy trên cùng candidate F6 100 ms,
+fixture `qa1220-rank-f6-lv55-ledger.sqlite`, VI, trong `unshare -Urn`. Một
+phiên ranked thật vào trận, đặt bom theo chuỗi có giới hạn và nhận `S→C 175`
+ở cả hai stream; sau đóng kết quả nhận `S→C 180` và relogin cùng DB thành công.
+SQLite giữ lịch sử `cajjang_672`, người chơi `pipizich` còn rating `983`,
+thắng `1`, thua `1`; đây là **PASS candidate cho ranked settlement/relogin**,
+không cộng chéo baseline RC2/RC3/RC4. Evidence:
+`local/runs/qa1220-ranked-f6-r11-controlled-relogin/runtime/` (hash
+`result.json` `93ba2899…`, `relogin.json` `70b70571…`).
+
+Trong cùng phiên, overlay LuckyCard hiển thị nhưng event `S→C 584` và
+`C→S 216` không xuất hiện; vì vậy LuckyCard claim vẫn **BLOCKED điều tra UI /
+offer**, không nâng PASS từ `175/180`. Tournament vẫn chưa đủ SF → Final →
+champion reward.
