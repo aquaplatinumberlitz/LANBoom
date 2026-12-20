@@ -14,6 +14,11 @@ geometries và 8.165 stock rows; `L10N` **PASS** giới hạn UI; `RUST` **PASS*
 visual, peer sync hoặc blocker La bàn; các verdict runtime và lịch sử
 FAIL/BLOCKED vẫn giữ nguyên.
 
+Sau khi cập nhật recipe Sensor, `qa1221-main-t1-r2` chạy trên HEAD
+`77c6ff123ddd9daa4d104989b75a73f62d0f8d4e` vẫn đạt `CATALOG PASS` (373 map,
+8.165 stock), `L10N PASS` và `RUST PASS` 46/46. Report SHA-256
+`57adcf16e8dc254c8517ef4afe222375207dcacccdf34d0f26650000a22a707a`.
+
 ### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
 
 `GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
