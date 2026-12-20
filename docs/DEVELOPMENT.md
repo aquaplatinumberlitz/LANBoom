@@ -48,7 +48,7 @@ Lượt này dùng `KR_HEADLESS_NO_CEF=1`; các lượt cũ chạy nhầm binary
 Bản sửa giữ danh sách, bỏ ảnh xem trước; rê chuột lên từng thẻ để xem chi tiết và bấm **CHƠI**. Lượt QA promotion r5 trên bản sửa xác nhận hạng KR 3→4 ở mốc 85→100; cả host và bot nhận đủ 121/196/159/175/180/refresh, vé 1→2 và relogin giữ nguyên.
 Vote đã được gỡ block trong Wine offline bằng adapter có kiểm soát: bản sao CA.exe phát `268/16`, nhận `666/37`, ghi vote `900001`, trừ vé `kr-item-991020` `2→1` và relogin giữ vote trên cùng SQLite. Adapter chỉ là bản sao kiểm định; client nguồn không đổi. Cập nhật cả server lẫn gói người chơi; chỉ thay server không sửa giao diện cũ.
 `BOOM_F6_DISABLED=ccfesta` tắt sự kiện. Xem [ghi chú kỹ thuật](f6/re-ccfesta.md).
-Đây là kiểm nhánh tính năng, chưa phải kết quả phát hành trên main.
+Launcher/web vote cho map cộng đồng được hoãn sau Open Beta; chỉ mở khi lượng người chơi đủ lớn để biện minh cho catalog động và moderation. Đây là kiểm nhánh tính năng, chưa phải kết quả phát hành trên main.
 
 **Giai đoạn 1 & M8 hoàn tất (23/11, PR #595).** Soak13 đạt 15.000 giây với 528 ván hoàn tất, 0 lỗi delivery/DB/owner/authority, 4 backup và restore schema 6 hợp lệ; lượt native-under-load `real-load26` đạt 80 giây liên tục ở tải 50 người/8 phòng (0% rơi gói, `drained=true`) song song 2 ván native Win10 (`vi`) + Wine (`ko`).
 

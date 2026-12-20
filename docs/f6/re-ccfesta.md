@@ -90,3 +90,17 @@ Bản tóm tắt máy đọc được nằm ở
 [local/f6-festa-vote-step2f/vote-evidence.json](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-step2f/vote-evidence.json).
 Đây là PASS runtime offline có kiểm soát; việc xác nhận client Windows không
 patch vẫn là một phạm vi riêng.
+
+
+## 6. Quyết định phạm vi sản phẩm sau CP484
+
+F6-12 dừng nghiệm thu ở runtime offline bằng adapter có kiểm soát trong commit
+`a5719b2c`. Không mở thêm launcher/web vote trong nhánh này và không coi đó là
+blocker của main QA.
+
+Launcher vote cộng đồng được ghi vào backlog **sau Open Beta**, chỉ kích hoạt khi
+lượng người chơi đủ lớn để cần catalog map cộng đồng và hệ thống moderation riêng.
+Khi mở lại scope, launcher sẽ dùng API LANBoom và cùng transaction vote hiện có;
+nó không mô phỏng Nexon và không thay đổi client KR nguyên bản. Các hạng mục khi
+đó gồm catalog động, publish/review map, vote/đổi vote, chống abuse và đồng bộ
+trạng thái với `666/33`.
