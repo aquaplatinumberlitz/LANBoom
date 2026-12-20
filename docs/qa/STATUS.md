@@ -1,6 +1,6 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### RemoteBomb sentinel follow-up · 21/12/2026
+### RemoteBomb sentinel follow-up · 21/12/2026 (lịch sử)
 
 Các bundle r14 trước đó đã vượt qua blocker pickup cho Drill và RemoteBomb.
 Drill hiện **PASS** trên `qa1221-item-drill-f6-r14-forest07-fixed-v3` với
@@ -13,8 +13,18 @@ disconnect. RemoteBomb hiện **FAIL runtime** trên các lượt authoritative
 Đã thử bản vá QA riêng cho C2S `122` khi `bomb_id=0xffffffff`, có regression
 Rust cho một ứng viên duy nhất, owner/slot sai, nhiều ứng viên và bom thường;
 test cô lập đạt, nhưng Wine thật vẫn FAIL. Bản vá chưa được giữ lại trong
-source/main và không thay đổi verdict lịch sử. RemoteBomb tiếp tục là FAIL/P1
-cho đến khi chứng minh được toàn chuỗi `118/159 → 122 → 158` trên runtime.
+source/main và không thay đổi verdict lịch sử. Đây là verdict của bundle cũ,
+không phải verdict hiện hành.
+
+### RemoteBomb verdict hiện hành sau telemetry fix · 21/12/2026
+
+Lượt authoritative `qa1221-item-remotebomb-f6-r15-route122-158` đã chứng minh
+toàn chuỗi trên Wine thật: `124/165` pickup, `118/159` đặt bom, `122` kích nổ,
+`158` tới cả hai peer, observation `accepted=true`, không disconnect. Verdict
+hiện hành là **PASS** trên bundle `bcfc771d3e11d1cfb17ed3585f080eac28fbe256605a1651c5f9ff7e1bfb3f80`;
+report SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`.
+Nguyên nhân FAIL trước đó là allowlist QA thiếu opcode `158`; lịch sử không bị
+xoá hay đổi trạng thái.
 
 ### T1 regression trên main sau item runtime probes · 21/12/2026
 
@@ -50,12 +60,43 @@ sống/chết, timing, peer sync và nguy cơ văng:
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 | `ITEM-DART-RUNTIME` | P1 | **PASS** | `qa1221-item-dart-r7`: pickup, `127/sub0 kind=143`, `138`, peer `172`, không văng |
 | `ITEM-SPRING-RUNTIME` | P1 | **PASS** | `qa1221-item-spring-r4`: Ctrl thẳng không đủ ở ô hiện tại; Ctrl+Right phát `127/sub2`, `127/sub0 kind=148`, peer `spring170`; report SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5` |
+| `ITEM-DRILL-RUNTIME` | P1 | **PASS** | `qa1221-item-drill-f6-r14-forest07-fixed-v3`: `124/165`, `127/sub3`, xóa thùng, peer `170/sub3`, không disconnect |
+| `ITEM-REMOTE-BOMB-RUNTIME` | P1 | **PASS** | `qa1221-item-remotebomb-f6-r15-route122-158`: `118/159 → 122 → 158`, owner/slot routing và peer đã kiểm |
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
 lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
 được suy rộng cho Shield/Sensor; Sensor vẫn là blocker Open Beta của nhóm item
 dùng trong trận. R9 đã sửa recipe để giữ ván sống qua mốc 30 giây; r6 bị giữ
 nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
+
+### Ma trận cơ chế item trong trận
+
+Đây là mẫu số hiện hành cho Open Beta. `PASS` chỉ áp dụng cho cơ chế và biến thể
+đã chạy; các SKU cùng nhóm không tự kế thừa PASS nếu có opcode, mode, timing,
+charge, expiry hoặc hiệu ứng peer khác.
+
+| Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
+|---:|---|---|---|---|
+| 21 | Dart / đạn điều khiển | 143 | **PASS** | `127/sub0` + `138` + peer `172` |
+| 22 | Oxygen / bình khí | 144 | **NOT TESTED** | Cần map/mode có hazard và oracle hết khí |
+| 23 | Needle / cứu hộ | 145 | **PASS** | Ca P0 Kim tự cứu; biến thể mode riêng chưa suy rộng |
+| 24 | Scanner / kính dò | 146 | **NOT TESTED** | Cơ chế hiển thị cục bộ, chưa có recipe runtime |
+| 25 | Potion / thuốc | 147 | **NOT TESTED** | Cần kiểm thay đổi trạng thái và thời hạn |
+| 26 | Spring / lò xo | 148 | **PASS** | Hướng bắt buộc và peer đã kiểm |
+| 27 | Drill / khoan | 149 | **PASS** | Xóa thùng thật và relay peer |
+| 28 | RemoteBomb / bom điều khiển | 150 | **PASS** | Đã sửa false FAIL telemetry; giữ FAIL lịch sử |
+| 29 | Shield / khiên | 151 | **PASS** | Chặn hit, charge, expiry và settlement |
+| 30 | Sensor / La bàn | 152 | **BLOCKED** | Đủ 6 charge; thiếu oracle KR về duration/expiry/peer |
+| 31 | Nitro | 153 | **NOT TESTED** | Chỉ thấy ở một số map/đường xe |
+| 32 | Fuel / năng lượng | 154 | **NOT TESTED** | Cần kiểm xe, tiêu hao và hết nhiên liệu |
+| 33 | HollowBomb | 155 | **NOT TESTED** | Cơ chế bom đặc biệt, không suy từ RemoteBomb |
+| 34 | CookieRoller | 157 | **NOT TESTED** | Không có placement phổ biến trong catalog hiện tại |
+
+Các nhóm `G/C/SP/FD/Winning/PCRoom/RPG/Plus` được kiểm catalog tĩnh nhưng chưa
+được coi là runtime PASS nếu chưa có fixture và mode tương ứng. Nguồn KR độc lập
+hiện xác nhận Sensor là một **Ctrl item** (bài tổng hợp Naver, URL
+`https://blog.naver.com/dolcott/224353199607`, kiểm tra 21/12/2026); nguồn này
+không nêu duration/expiry nên không đủ để tháo BLOCKED.
 
 Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
 trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)
