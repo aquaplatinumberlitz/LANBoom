@@ -47,6 +47,28 @@ Verdict: **PASS hành vi/lifecycle Rank EN và KO** trên fixture này. Golden p
 riêng cho rank panel/result EN/KO, Windows, nhiều trận liên tiếp và Tournament
 bracket vẫn chưa được nghiệm thu; các raw BLOCKED/FAIL lịch sử giữ nguyên.
 
+### Tournament QF đa ngôn ngữ · F6 candidate · 20/12/2026
+
+Ba ca bounded `qa1220-tournament-f6-r10-codex` (VI),
+`qa1220-tournament-f6-en-r3-codex` (EN) và
+`qa1220-tournament-f6-ko-r3-codex` (KO) đã vào bracket, ghép một bot, Ready,
+chơi trận thật và nhận `S→C 175` trên cả hai stream. EN và KO chạy trên server
+candidate sau LuckyCard fix (`c5ae8cf177c3…`) với client archive F6
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`; VI giữ
+raw trên server F6 archive `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`.
+Mỗi ca quan sát được `S→C 180` trên cả hai stream sau kết quả. Evidence event
+hash: VI `6cad4df9a4c14a48697add022ee8287bb4c4f7b0ed1ddc554ede9f1ad1914a1c`,
+EN `9c0200870650da430a560f830162cf5da9cca8f70e8c92fe4867c84dd17b1946`, KO
+`26db7062068843c3f50947720eeff842c11c2ccfdd29eafb4a50b5b7c93b697b`.
+
+Verdict hiện tại là **PASS hành vi QF VI/EN/KO**, chưa phải PASS toàn nhánh:
+chưa kiểm SF → Final → champion, thưởng champion hoặc relogin Tournament trên
+bundle này. LuckyCard overlay vẫn chưa tạo được `C→S 216` trong ba ca; ảnh EN
+cho thấy câu hướng dẫn tiếng Anh nhưng sprite tiêu đề vẫn tiếng Việt, còn ảnh KO
+không đủ để đóng visual golden. Vì vậy `TOURNAMENT-BRACKET` giữ
+**PARTIAL / BLOCKED visual-event claim**, không suy PASS từ packet-only và không
+xóa các raw FAIL/BLOCKED lịch sử.
+
 ### RANKED-SUPER controlled runtime · F6 candidate · 20/12/2026
 
 Lượt `qa1220-ranked-f6-r11-controlled-relogin` đã chạy một trận Rank thật trên
