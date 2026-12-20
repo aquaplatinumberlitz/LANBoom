@@ -135,6 +135,22 @@ fixture hoặc recipe phải giữ `BLOCKED`/`NOT TESTED`, không suy PASS từ 
 - Không soak dài, không crawler click tự do, OCR toàn màn hình liên tục hay dashboard riêng.
   Ghi rõ mẫu đã đo và tổ hợp chưa chạy, không cam kết tỷ lệ bắt lỗi khi chưa đo.
 
+### Chính sách coverage vật phẩm trong trận
+
+Không cần chạy một trận riêng cho mọi SKU nếu nhiều SKU dùng cùng một cơ chế. Trước
+khi mở Wine, phải kiểm **100% catalog**: ID, tên, giá, tiền tệ, nhóm, slot, điều kiện
+sở hữu, hạn thuê, sprite/mapping và trạng thái dữ liệu. Khi chạy runtime, kiểm **100%
+cơ chế khác nhau** bằng mẫu đại diện pairwise theo mode, map, người dùng và trạng thái
+phòng. Mỗi item vẫn có ca riêng nếu có opcode, timing/charge, expiry, giới hạn nhân vật
+hoặc mode, hiệu ứng peer, giao dịch, lịch sử crash/disconnect, hay hành vi đặc biệt mà
+mẫu khác không bao phủ.
+
+Mỗi mẫu runtime phải kiểm pickup → dùng → kết quả gameplay → góc nhìn peer (nếu có) →
+thắng/thua hoặc chết → relogin; thêm đường thất bại khi thiếu điều kiện, hủy hoặc dùng
+đúp. Không suy PASS cho toàn bộ SKU từ một sprite hoặc một item đại diện. Item chưa đủ
+oracle duration/expiry/peer giữ BLOCKED; thiếu pickup giữ BLOCKED theo harness và không
+được ghi thành FAIL gameplay giả.
+
 
 ### Quyền tự duyệt golden và tháo gỡ BLOCKED
 

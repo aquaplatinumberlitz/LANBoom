@@ -3841,3 +3841,15 @@ và `local/runs/qa1221-item-remotebomb-f6-r11-hidden-v3/qa_report.json`
 (SHA-256 `c48c374b096bb0ec5b074833afaea31f3f81738a6bc83e43be01fd8aadc0461b`).
 Bước tiếp theo là đối chiếu input/client KR và floor `582` nguyên bản để xác định
 điều kiện reveal/pickup; giữ nguyên mọi run BLOCKED trước đó.
+
+### RemoteBomb runtime telemetry correction — 21/12/2026
+
+Lượt authoritative `local/runs/qa1221-item-remotebomb-f6-r15-route122-158/` đã
+chạy lại trên bundle có routing opcode `122` theo slot và ghi opcode peer `158`.
+Kết quả **PASS**: pickup `124/165`, đặt bom `118/159`, kích nổ `122`, peer nhận
+`158` trên cả hai stream, server observation `accepted=true`, không disconnect.
+QA report SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`;
+runtime events SHA-256 `31af50952c87e7bab810208b858d49986f0fccd8d477d4580beb535da4d4ae17`;
+server bundle SHA-256 `bcfc771d3e11d1cfb17ed3585f080eac28fbe256605a1651c5f9ff7e1bfb3f80`.
+Các FAIL lịch sử vẫn được giữ nguyên: nguyên nhân của lượt đó là allowlist telemetry
+thiếu opcode `158`, không phải lỗi gameplay đã được chứng minh trên build này.
