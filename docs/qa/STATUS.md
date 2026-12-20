@@ -3809,3 +3809,19 @@ nâng PASS từ Rust-only evidence. Evidence giữ tại hai thư mục run tư�
 Việc tiếp theo là đối chiếu input/client KR hoặc fixture floor `582` nguyên
 bản để xác định điều kiện client cần trước pickup; sau khi có `124/165` mới
 đo tiếp `127/sub3 → 170/sub3` và `118/159 → 122 → 158`.
+
+### Item runtime pickup follow-up — 21/12/2026
+
+Hai bundle group-1 mới đặt Drill `149` và RemoteBomb `150` vào ô ẩn
+`(row=1,col=4)` để kiểm tra giả thuyết pickup cần semantics hidden/group-1.
+Cả hai chạy Wine thật trên commit `cbee0c65606fa1143482af52e65a246ec7b5744b`,
+CATALOG vẫn PASS (373 map, 8.165 stock), nhưng client vẫn chỉ phát movement
+`127/sub39`, không phát pickup `124/165`. `ITEM-DRILL-RUNTIME` và
+`ITEM-REMOTE-BOMB-RUNTIME` tiếp tục **BLOCKED**; không kết luận logic item hỏng.
+
+Evidence mới: `local/runs/qa1221-item-drill-f6-r11-hidden-v3/qa_report.json`
+(SHA-256 `8645968bd0939b5a80758d784affdd8d30fa477c444ac75921656d7295612075`)
+và `local/runs/qa1221-item-remotebomb-f6-r11-hidden-v3/qa_report.json`
+(SHA-256 `c48c374b096bb0ec5b074833afaea31f3f81738a6bc83e43be01fd8aadc0461b`).
+Bước tiếp theo là đối chiếu input/client KR và floor `582` nguyên bản để xác định
+điều kiện reveal/pickup; giữ nguyên mọi run BLOCKED trước đó.
