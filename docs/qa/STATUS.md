@@ -55,6 +55,13 @@ Sau khi cập nhật recipe Sensor, `qa1221-main-t1-r2` chạy trên HEAD
 8.165 stock), `L10N PASS` và `RUST PASS` 46/46. Report SHA-256
 `57adcf16e8dc254c8517ef4afe222375207dcacccdf34d0f26650000a22a707a`.
 
+Lượt `qa1221-item-t1-r2` trên bundle `qa1226-bomb295-fix` cũng đạt
+`CATALOG PASS` (373 map, 8.165 stock), `L10N PASS` và `RUST PASS` 46/46.
+Report SHA-256 `ce40e0e74ad7e60817858382bed7883d50c0b9bfe268188aa77b4ed53afb6c88`.
+Offline replay Scanner xác minh hash capture và 49 packet `C→S opcode 127`
+CRC verified; verdict gameplay vẫn **BLOCKED** vì chưa chứng minh vật ẩn,
+phạm vi/thời lượng, góc nhìn peer và reset vòng.
+
 ### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
 
 `GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
