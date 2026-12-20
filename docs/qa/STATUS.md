@@ -121,6 +121,15 @@ map khác, EN/KO và Windows vẫn chưa được đóng.
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
+Lượt hồi quy độc lập `qa1220-priority-contract-current-r1` trên HEAD
+`ff64a137` chạy sau khi tích hợp F6-12 và đạt **8/8 PASS** cho
+`f6_matchmaking_tournament` (Rank/Siêu cấp, settlement, ELO, nhánh Giải đấu,
+sidecar persistence và phân tách opcode). Đây là kiểm server/Rust tĩnh có khóa
+Cargo; không thay thế trận Wine hai phía, UI, EN/KO hoặc reconnect runtime.
+Không có tiến trình F6 nào giữ khóa trong checkout này, nên QA runtime chính có
+thể tiếp tục song song mà không chờ session F6. Các bằng chứng runtime khác hash
+vẫn giữ nguyên trạng thái và không được cộng chéo.
+
 Runtime r2/r4 trên gói VI `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1` và server r15 đã chứng minh một trận thật: cả host/bot có `121 → 196 → 159 → 175 → 180`, map `CustomMap15x13`, DB 85→100 điểm, +1 vé, relogin giữ dữ liệu. r4 giữ bằng chứng FAIL vì client hiển thị hạng 8→7 nhưng server cũ trả mã 1→2; `qa1220-festa-promotion-r5` đã PASS trên candidate sửa, report SHA-256 `69ef945a3626b69f0df1be4b493a6560faba6cc0401b7b6c8213964796bdcfee`.
 
 IDA KR 00967 SHA `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b` xác nhận mốc điểm bắt đầu `0,2,10,100,250,450,720,1050,1500,2250`, nên 85→100 phải mã 3→4. Bản sửa `06527e3f` sửa bảng mốc, tự hiệu chỉnh grade cũ từ points và thêm unit regression. `F6-12` đã PASS cho chuỗi trận thua, hạng 3→4, vé và relogin trên VI; vote đã PASS ở runtime offline adapter theo CP484. Thắng, EN/KO, client KR nguyên bản không patch và toàn bộ danh mục vẫn chưa kiểm; các giới hạn này không chặn đường wire/DB đã chứng minh.
