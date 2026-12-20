@@ -59,6 +59,18 @@ này là candidate lấy từ client KR để tháo blocker harness, chưa phả
 KO độc lập đầy đủ; vì vậy PASS này đóng hành vi gameplay KO, còn nghiệm thu ảnh
 toàn màn hình KO và các mode khác vẫn mở.
 
+Lượt `qa1220-pve-boss-en-current-r1` đạt **PVE-BOSS PASS** trên cùng server
+archive và client EN: 10 lần đánh Boss, các mốc HP, packet kết quả và chuyển
+Boss → Golem khớp ở cả hai client, sau đó settlement/lobby hoàn tất. Report
+SHA-256 `dfb049d9c52105d2b023a0585a8b853ea21ea6b36bfb6bb77415ddaa148e3606`,
+evidence tại `local/runs/qa1220-pve-boss-en-current-r1/`.
+
+`qa1220-pve-boss-ko-current-r1` chạy cùng chuỗi trên KO oracle candidate và
+cũng đạt **PVE-BOSS PASS**; 10 hit, HP/result và chuyển stage khớp hai phía.
+Report SHA-256 `9151df28355a748b39790e22bc57db312d1ac51b5034ef8722161722178feaf7`,
+evidence tại `local/runs/qa1220-pve-boss-ko-current-r1/`. Giới hạn golden KO
+candidate và các mode/lifecycle khác vẫn giữ nguyên như mục trên.
+
 ### Independent Shop smoke · current gameplay archive · 20/12/2026
 
 Lượt `qa1220-shop-independent-r1` dùng archive hiện tại và fixture Shop
