@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-monster-defeat-pen-current-r1` đạt **PEN-DEFEAT PASS**: hai client
+chết do bom riêng, nhận bảng thua và settlement một lần trên MonPen01, không
+phát sinh thưởng kép. Report SHA-256
+`f363eb21707e885bf109dd54aaf63df0f287ef9ec8b37141ecb415d78bc03561`, evidence
+tại `local/runs/qa1220-monster-defeat-pen-current-r1/`.
+
 `qa1220-monster-defeat-snow-current-r1` đạt **SNOW-DEFEAT PASS**: hai phía
 đặt bom tách nhau, nhận HELP marker, chết và hiện bảng thua; settlement/DB
 chạy một lần không thưởng kép. Report SHA-256
