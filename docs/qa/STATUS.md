@@ -1,5 +1,26 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### RANKED-SUPER controlled runtime · F6 candidate · 20/12/2026
+
+Lượt `qa1220-ranked-f6-r11-controlled-relogin` đã chạy một trận Rank thật trên
+bundle F6 VI với server `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và
+fixture Rank level 55. Sau khi ghép phòng, runner thực hiện tuyến di chuyển và
+đặt bom có giới hạn; cả hai stream nhận `S→C 175`, ảnh
+`016-A-rank-result-observed.png` ghi bảng kết quả, và sidecar SQLite ghi đúng
+một history `cajjang_672`, người chơi `pipiz` thua `-17` điểm, rating
+`1000→983` và các bộ đếm trận/thua được cập nhật theo schema hiện tại. Sau đó client logout,
+khởi động lại và đọc lại cùng DB; `relogin.json` xác nhận rating `983` và
+history vẫn còn, không có bản ghi trùng. Evidence giữ tại
+`local/runs/qa1220-ranked-f6-r11-controlled-relogin/runtime/`:
+`result.json` SHA-256 `93ba28991014f9a0244b92b6f6c1d83c7e478b83b922a6421d7fdb2a7a2e264`,
+`relogin.json` SHA-256 `eed136343a34f596dd6ecd5793c4e1f6f1ed01650b91f95ff947f8f21f6a9953`,
+`rank-sidecar-after.json` SHA-256
+`c83319af212895c540aabbfd1df16c5a30ee92ff07e0b7742aeebee0b15b2f0e`.
+Verdict: **PASS** cho hành vi Rank VI trên bundle/fixture này. Các giới hạn còn
+giữ nguyên: chưa nghiệm thu EN/KO, Windows, nhiều trận liên tiếp, hoặc toàn bộ
+Tournament bracket; các BLOCKED/FAIL lịch sử không bị ghi đè.
+
 ### LuckyCard Tournament settlement fix · F6 candidate · 20/12/2026
 
 Lượt `qa1220-luckycard-fix-r3` chạy trên client F6 VI và server candidate được
