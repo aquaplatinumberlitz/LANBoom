@@ -1,6 +1,6 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
-### Monster hit regression · current archive · 20/12/2026
+### Monster/Boss multiplayer lifecycle regression · current archive · 20/12/2026
 
 `qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời
 giữa Boss→Golem, chủ tiếp tục và nhận kết quả đúng, không roster chồng lấn hay
