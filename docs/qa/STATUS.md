@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### Shop catalog alignment on F6 candidate · 20/12/2026
+
+`SHOP-FULL` được chạy lại sau khi đồng bộ `server/shop-ssi1/fxstock0.ini` và
+`fxstock1.ini` với các file VI đã đóng gói trong client F6. Hai file lệch trước đó
+làm checksum Stage20 không khớp, buộc client tải lại stock qua `521→64` nhưng vẫn
+không dựng danh sách Shop. Bản thử server riêng có SHA-256
+`da63aacac742593a5122d52bd9fc898cb370cece11d82c8294af2151c06a2c36`; không sửa
+archive hay bằng chứng lịch sử.
+
+Trên cùng client F6 (`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`)
+và DB Schema 19 (`b128debed432d8f859f62ab01c12c0df042eef8fad242151a0af1d104f2900ff`),
+`SHOP-OPEN` đạt PASS (run `qa1220-shop-align-r7`, report SHA-256
+`1db333657df547a80173cdaef9b4e917ddde99b891e0ce2e6018ed17517a407d`). Sau khi
+thay golden dialog VI đúng bản render F6, `SHOP-FULL` đạt **PASS** (run
+`qa1220-shop-align-r11`, report SHA-256
+`987f303a415b1e96f3bc8ae1b43b57001405bfcf1d88a8250ad64a0e4535572a`; evidence
+`local/runs/qa1220-shop-align-r11/SHOP-FULL/1/`). Ca kiểm đủ UI, cửa sổ hành động,
+từ chối túi đầy và không mutation DB; các raw FAIL trước đó vẫn giữ nguyên.
+
 ### GEAR-CYCLE runtime trên F6 candidate · 20/12/2026
 
 Lượt `qa1220-gear-cycle-f6-r2` chạy trên main merge commit `1ebdd2eb` với server F6
