@@ -139,6 +139,14 @@ server production. PASS này đóng đường wire/DB trên bản sao adapter; v
 nhận client KR nguyên bản không patch, Windows và các biến thể vote khác là
 phạm vi chưa kiểm, không phải blocker của F6-12 offline.
 
+T1 cuối `qa1220-t1-final-r2` đạt **PASS toàn bộ**: `CATALOG` 373 map / 8.165
+stock, `L10N` UI limits và `RUST` 46 test server. Report SHA-256
+`47ff6fca1500f2bebf88f46eef00665902480ed6d8d9760a2b8a5b172841a66c`.
+Lượt r1 giữ FAIL L10N vì 58 key F6 mới bị đặt nhầm ở override catalog và một
+chuỗi EN chứa `&`; đã chuyển các key vào `extra_keys` theo pipeline đóng gói,
+đổi câu thành “and”, rồi chạy lại linter và unit `test_pha_d_build_l10n_pack`
+17/17 PASS. Đây là sửa pipeline localization, không suy ra PASS runtime UI.
+
 Lượt `qa1220-transfer-independent-r2` đạt **PASS** cho `CAPTAIN-TRANSFER`,
 `PVP-RETEAM` và `CAPTAIN-RETEAM`, xác nhận chuyển đội/đội trưởng, reset Ready,
 chơi lại và settlement/DB đúng một lần. Report SHA-256

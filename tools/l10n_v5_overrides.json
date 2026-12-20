@@ -4483,18 +4483,9 @@
     "DTT_MyPoint": "Điểm",
     "DTT_SpinCount": "%d CD",
     "DTT_SlotLockCount": "%d CD",
-    "DTT_SeasonPointCategory_00": "Tất cả",
-    "DTT_SeasonPointCategory_01": "Vật phẩm",
-    "DTT_SeasonPointCategory_02": "Trang bị",
-    "DTT_SeasonPointCategory_03": "Thú cưng",
-    "DTT_SeasonPointCategory_04": "Đặc biệt",
-    "CAPass_Shop_Price": "Giá",
-    "CAPass_Shop_TitlePrice": "Cần:",
-    "CAPass_Shop_TitleRemainCoin": "Còn:",
     "MagicBookMarket_CheckboxPrice": "%d Xu",
     "MagicBookMarket_MarketBuyDescMsg": "Kiểm tra kỹ nguyên liệu trước khi mua. Mua rồi không hủy hay hoàn tiền được.",
     "LuckyCard_SelectCard": "Chọn 1 trong 3 đôi vớ may mắn để nhận quà ngay!",
-    "ChoiceGachaponCard0": "Chọn thẻ nhân vật để lật! Tốn 1 lượt BingBing mỗi lần.",
     "DTT_InitDate": "Reset: %04d/%02d/%02d",
     "DTT_RefreshTime": "phút nữa sẽ Reset",
     "DTT_ConfirmRefreshList": "Reset sẽ đổi danh sách đồ và tốn %d CD Boom.\r\nVẫn Reset nha?",
@@ -4505,56 +4496,7 @@
     "MagicBookMarket_SoldItem": "%s đã mua sách %s. Bạn nhận được %d XU tiền bán sách.",
     "ExchangeDlgItem": "Đồ nhận",
     "ExchangeDlgLucci": "VÀNG nhận",
-    "ItemPeriodChangeDlg_CouponDate": "Còn lại",
-    "DTT_ConfirmBuySeasonPoint": "Dùng %d Điểm Season để đổi [%s] chứ?",
-    "DTT_ErrNotEnoughSeasonPoint": "Điểm Season chưa đủ để đổi vật phẩm này.",
-    "DTT_SeasonPointCollectionItem": "Đồ đổi Điểm Season",
-    "DTT_SeasonPointDescription": "Tích lũy Điểm Season khi quay để đổi vật phẩm hiếm!",
-    "CCFesta_NoticeChatMsg": "[Lễ Hội Sáng Tạo]",
-    "CCFesta_NoticeEndRemainEventTime": "Lễ Hội Sáng Tạo sắp kết thúc!",
-    "CCFesta_NoticeOpenTimeMsg": "[Lễ Hội Sáng Tạo] Đấu trường đang mở! Vào chơi tích điểm lên hạng nha!",
-    "CCFesta_NoticeStartRemainEventTime": "Lễ Hội Sáng Tạo sắp bắt đầu!",
-    "CCFesta_Opentooltip": "Lễ Hội Sáng Tạo đang mở!",
-    "CCFesta_NotInHappy": "Hiện chưa trong khung giờ Lễ Hội Sáng Tạo.",
-    "CCFesta_CheckVote": "Bạn muốn bình chọn cho bản đồ Lễ Hội này chứ?",
-    "CCFesta_VoteSuccess": "Bình chọn bản đồ Lễ Hội thành công!",
-    "CCFesta_VoteChangeSuccess": "Đã đổi bình chọn bản đồ Lễ Hội thành công!",
-    "CCFesta_NotExistTicket": "Bạn chưa có Phiếu bình chọn Lễ Hội (chơi trận để nhận).",
-    "CustomMap_Festa_Desc": "Chơi bản đồ Lễ Hội Sáng Tạo để tích điểm lên hạng và nhận Phiếu bình chọn!",
-    "CCFesta_AlreadyVotedMap": "Bạn đã bình chọn cho bản đồ Lễ Hội này rồi.",
-    "CCFestaNotice_GradeReward1": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward2": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward3": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward4": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward5": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward6": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward7": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward8": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward9": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward10": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_GradeReward11": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
-    "CCFestaNotice_WinCountReward1": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward2": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward3": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward4": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward5": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward6": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward7": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward8": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward9": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward10": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_WinCountReward11": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
-    "CCFestaNotice_PlayTimeReward1": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward2": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward3": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward4": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward5": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward6": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward7": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward8": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward9": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward10": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
-    "CCFestaNotice_PlayTimeReward11": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!"
+    "ItemPeriodChangeDlg_CouponDate": "Còn lại"
   },
   "en": {
     "AIBattleSay_Playing_6_6": "......",
@@ -8785,13 +8727,7 @@
     "DTT_MyPoint": "Points",
     "DTT_SpinCount": "%d CD",
     "DTT_SlotLockCount": "%d CD",
-    "DTT_SeasonPointCategory_00": "All",
-    "DTT_SeasonPointCategory_01": "Items",
-    "DTT_SeasonPointCategory_02": "Gear",
-    "DTT_SeasonPointCategory_03": "Pets",
-    "DTT_SeasonPointCategory_04": "Special",
     "MagicBookMarket_CheckboxPrice": "%d Cash",
-    "ChoiceGachaponCard0": "Pick a character card to flip! Costs 1 BingBing ticket per spin.",
     "DTT_InitDate": "Reset: %04d/%02d/%02d",
     "DTT_RefreshTime": "min until Reset",
     "MagicBookMarket_Material1": "Mat. 1",
@@ -8801,52 +8737,7 @@
     "ExchangeDlgItem": "Received",
     "ExchangeDlgLucci": "Lucci",
     "LuckyCard_SelectCard": "Pick 1 of 3 lucky stockings to claim your prize!",
-    "ItemPeriodChangeDlg_CouponDate": "Time left",
-    "CCFesta_NoticeChatMsg": "[Creator Festa]",
-    "CCFesta_NoticeEndRemainEventTime": "Creator Festa is ending soon!",
-    "CCFesta_NoticeOpenTimeMsg": "[Creator Festa] Arena is LIVE! Join now to earn Festa Points & Rank!",
-    "CCFesta_NoticeStartRemainEventTime": "Creator Festa starts soon!",
-    "CCFesta_Opentooltip": "Creator Festa is LIVE!",
-    "CCFesta_NotInHappy": "Creator Festa is currently closed.",
-    "CCFesta_CheckVote": "Vote for this Creator Festa map?",
-    "CCFesta_VoteSuccess": "Festa map vote submitted!",
-    "CCFesta_VoteChangeSuccess": "Festa map vote updated!",
-    "CCFesta_NotExistTicket": "You need a Festa Vote Ticket (play a Festa match to earn one).",
-    "CustomMap_Festa_Desc": "Play Creator Festa maps to earn Festa Points, climb ranks, and vote!",
-    "CCFesta_AlreadyVotedMap": "You already voted for this Creator Festa map.",
-    "CCFestaNotice_GradeReward1": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward2": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward3": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward4": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward5": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward6": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward7": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward8": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward9": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward10": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_GradeReward11": "Reach the next Festa tier to earn Creator Festa rewards!",
-    "CCFestaNotice_WinCountReward1": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward2": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward3": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward4": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward5": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward6": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward7": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward8": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward9": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward10": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_WinCountReward11": "Win Creator Festa matches to earn bonus Festa Points!",
-    "CCFestaNotice_PlayTimeReward1": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward2": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward3": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward4": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward5": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward6": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward7": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward8": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward9": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward10": "Play Creator Festa matches to earn Map Vote Tickets!",
-    "CCFestaNotice_PlayTimeReward11": "Play Creator Festa matches to earn Map Vote Tickets!"
+    "ItemPeriodChangeDlg_CouponDate": "Time left"
   },
   "exe_literal_rows": [
     {
@@ -9124,15 +9015,15 @@
       "en": "Not enough points."
     },
     "CAPass_Shop_Price": {
-      "vi": "Giá đổi",
+      "vi": "Giá",
       "en": "Cost"
     },
     "CAPass_Shop_TitlePrice": {
-      "vi": "Điểm cần",
+      "vi": "Cần:",
       "en": "Required"
     },
     "CAPass_Shop_TitleRemainCoin": {
-      "vi": "Điểm còn",
+      "vi": "Còn:",
       "en": "Balance"
     },
     "CAPass_ToolTip_BuyLimitDay": {
@@ -9380,8 +9271,8 @@
       "en": "A player is still downloading the map, so the map can't be changed."
     },
     "CustomMap_Festa_Desc": {
-      "vi": "Chơi các bản đồ này trong dịp Lễ Hội sẽ nhận thêm phần thưởng. Lượt thích và lượt chơi không tính tại đây.",
-      "en": "These maps give extra rewards during the Festival. Likes and play counts aren't counted here."
+      "vi": "Chơi bản đồ Lễ Hội Sáng Tạo để tích điểm lên hạng và nhận Phiếu bình chọn!",
+      "en": "Play Creator Festa maps to earn Festa Points, climb ranks, and vote!"
     },
     "CustomMap_Filter01": {
       "vi": "Tất",
@@ -25884,8 +25775,8 @@
       "en": "You have already voted today."
     },
     "CCFesta_CheckVote": {
-      "vi": "Bạn muốn bình chọn cho mục này chứ?",
-      "en": "Confirm your Festa vote?"
+      "vi": "Bạn muốn bình chọn cho bản đồ Lễ Hội này chứ?",
+      "en": "Vote for this Creator Festa map?"
     },
     "CCFesta_InvalidVoteMyPCSlot": {
       "vi": "Không thể tự bình chọn cho chính mình.",
@@ -25912,32 +25803,32 @@
       "en": "Completed"
     },
     "CCFesta_NotExistTicket": {
-      "vi": "Bạn không có vé bình chọn Lễ hội.",
-      "en": "You do not have a Festa vote ticket."
+      "vi": "Bạn chưa có Phiếu bình chọn Lễ Hội (chơi trận để nhận).",
+      "en": "You need a Festa Vote Ticket (play a Festa match to earn one)."
     },
     "CCFesta_NotInHappy": {
-      "vi": "Hiện chưa trong thời gian diễn ra Lễ hội.",
-      "en": "Rank Festa is not active right now."
+      "vi": "Hiện chưa trong khung giờ Lễ Hội Sáng Tạo.",
+      "en": "Creator Festa is currently closed."
     },
     "CCFesta_NoticeChatMsg": {
-      "vi": "[Lễ hội đua hạng] Khung giờ mở:",
-      "en": "[Rank Festa] Open hours:"
+      "vi": "[Lễ Hội Sáng Tạo]",
+      "en": "[Creator Festa]"
     },
     "CCFesta_NoticeEndRemainEventTime": {
-      "vi": "Lễ hội đua hạng sắp kết thúc!",
-      "en": "Rank Festa is ending soon!"
+      "vi": "Lễ Hội Sáng Tạo sắp kết thúc!",
+      "en": "Creator Festa is ending soon!"
     },
     "CCFesta_NoticeOpenTimeMsg": {
-      "vi": "[Lễ hội đua hạng] Đấu trường Lễ hội đang mở! Vào thi đấu tích điểm lên hạng nha!",
-      "en": "[Rank Festa] Rank Festa is open! Play matches to earn tier points!"
+      "vi": "[Lễ Hội Sáng Tạo] Đấu trường đang mở! Vào chơi tích điểm lên hạng nha!",
+      "en": "[Creator Festa] Arena is LIVE! Join now to earn Festa Points and Rank!"
     },
     "CCFesta_NoticeStartRemainEventTime": {
-      "vi": "Lễ hội đua hạng sắp bắt đầu!",
-      "en": "Rank Festa starts soon!"
+      "vi": "Lễ Hội Sáng Tạo sắp bắt đầu!",
+      "en": "Creator Festa starts soon!"
     },
     "CCFesta_Opentooltip": {
-      "vi": "Lễ hội đua hạng đang mở!",
-      "en": "Rank Festa Now Open!"
+      "vi": "Lễ Hội Sáng Tạo đang mở!",
+      "en": "Creator Festa is LIVE!"
     },
     "CCFesta_TicketDrop_Green": {
       "vi": "Nhận được Vé Lễ Hội Xanh Lá!",
@@ -25952,16 +25843,16 @@
       "en": "Obtained a Yellow Festa Ticket!"
     },
     "CCFesta_VoteChangeSuccess": {
-      "vi": "Đã đổi lựa chọn bình chọn thành công!",
-      "en": "Your vote has been updated!"
+      "vi": "Đã đổi bình chọn bản đồ Lễ Hội thành công!",
+      "en": "Festa map vote updated!"
     },
     "CCFesta_VoteFailGradeLow": {
       "vi": "Hạng Lễ hội của bạn chưa đủ để bình chọn.",
       "en": "Your Festa tier is too low to vote."
     },
     "CCFesta_VoteSuccess": {
-      "vi": "Bình chọn thành công!",
-      "en": "Vote submitted!"
+      "vi": "Bình chọn bản đồ Lễ Hội thành công!",
+      "en": "Festa map vote submitted!"
     },
     "CI_GachaMsgInfo_3": {
       "vi": "Vật phẩm trùng có thể đổi hoặc ghép nhận thưởng.",
@@ -26124,7 +26015,7 @@
       "en": "PC Cafe (%d)"
     },
     "DTT_ConfirmBuySeasonPoint": {
-      "vi": "Dùng %d điểm mùa để đổi [%s] chứ?",
+      "vi": "Dùng %d Điểm Season để đổi [%s] chứ?",
       "en": "Spend %d Season Points for [%s]?"
     },
     "DTT_ConfirmRefreshPCRoom": {
@@ -26132,7 +26023,7 @@
       "en": "Use your free PC Cafe refresh to update the item list?"
     },
     "DTT_ErrNotEnoughSeasonPoint": {
-      "vi": "Điểm mùa chưa đủ để đổi vật phẩm này.",
+      "vi": "Điểm Season chưa đủ để đổi vật phẩm này.",
       "en": "Not enough Season Points for this item."
     },
     "DTT_RewardDlgTitleFmt2": {
@@ -26140,11 +26031,11 @@
       "en": "%s (%dd, x%d)"
     },
     "DTT_SeasonPointCollectionItem": {
-      "vi": "Vật phẩm đổi bằng Điểm mùa",
+      "vi": "Đồ đổi Điểm Season",
       "en": "Season Point Exchange Item"
     },
     "DTT_SeasonPointDescription": {
-      "vi": "Tích lũy Điểm mùa khi quay để đổi vật phẩm hiếm!",
+      "vi": "Tích lũy Điểm Season khi quay để đổi vật phẩm hiếm!",
       "en": "Collect Season Points to exchange for rare items!"
     },
     "DTT_TLS_TooltipRefreshPCRoom": {
@@ -27430,6 +27321,166 @@
     "SuperHooU": {
       "vi": "Siêu Tí Điệu",
       "en": "Super HooU"
+    },
+    "CCFestaNotice_GradeReward1": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward10": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward11": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward2": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward3": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward4": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward5": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward6": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward7": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward8": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_GradeReward9": {
+      "vi": "Đạt mốc hạng tiếp theo để nhận thưởng Lễ Hội Sáng Tạo!",
+      "en": "Reach the next Festa tier to earn Creator Festa rewards!"
+    },
+    "CCFestaNotice_PlayTimeReward1": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward10": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward11": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward2": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward3": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward4": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward5": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward6": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward7": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward8": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_PlayTimeReward9": {
+      "vi": "Thi đấu Lễ Hội Sáng Tạo để nhận Phiếu bình chọn bản đồ!",
+      "en": "Play Creator Festa matches to earn Map Vote Tickets!"
+    },
+    "CCFestaNotice_WinCountReward1": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward10": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward11": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward2": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward3": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward4": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward5": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward6": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward7": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward8": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFestaNotice_WinCountReward9": {
+      "vi": "Thắng trận Lễ Hội để tích điểm lên hạng cực nhanh!",
+      "en": "Win Creator Festa matches to earn bonus Festa Points!"
+    },
+    "CCFesta_AlreadyVotedMap": {
+      "vi": "Bạn đã bình chọn cho bản đồ Lễ Hội này rồi.",
+      "en": "You already voted for this Creator Festa map."
+    },
+    "ChoiceGachaponCard0": {
+      "vi": "Chọn thẻ nhân vật để lật! Tốn 1 lượt BingBing mỗi lần.",
+      "en": "Pick a character card to flip! Costs 1 BingBing ticket per spin."
+    },
+    "DTT_SeasonPointCategory_00": {
+      "vi": "Tất cả",
+      "en": "All"
+    },
+    "DTT_SeasonPointCategory_01": {
+      "vi": "Vật phẩm",
+      "en": "Items"
+    },
+    "DTT_SeasonPointCategory_02": {
+      "vi": "Trang bị",
+      "en": "Gear"
+    },
+    "DTT_SeasonPointCategory_03": {
+      "vi": "Thú cưng",
+      "en": "Pets"
+    },
+    "DTT_SeasonPointCategory_04": {
+      "vi": "Đặc biệt",
+      "en": "Special"
     }
   }
 }
