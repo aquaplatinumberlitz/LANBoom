@@ -39,6 +39,17 @@ Không chờ phiên F6 vote, lô gameplay độc lập đã chạy trên archive
 
 Lượt `qa1220-monster-independent-r1` bị BLOCKED do archive F6 tối giản thiếu `MonWarsBBR/MonGolem01`; lượt `qa1220-pve-boss-independent-r1/r2` giữ FAIL/BLOCKED S1 exit trước Ready. Các raw run được giữ riêng, không cộng vào verdict mới. `BOSS-GOLEM`, các roster Monster khác, timeout/quit/drop và EN/KO vẫn chưa kiểm trong lô này.
 
+### Independent Shop smoke · current gameplay archive · 20/12/2026
+
+Lượt `qa1220-shop-independent-r1` dùng archive hiện tại và fixture Shop
+`qa1218-shop-exact-current.json`, client VI. `CATALOG`, `SHOP-OPEN` và `RC3-18`
+(mua một món, kiểm debit/grant và mở lại túi) đều **PASS** với UI/action window
+và DB. Report SHA-256
+`a889b79e31ca8813b364e065ac7ab78c9f780633066ce555d50f5e69415652fb`, evidence
+tại `local/runs/qa1220-shop-independent-r1/`. `GEAR-CYCLE` giữ **BLOCKED** vì
+fixture private chưa khai báo SKU/slot/crop golden cho chuỗi đeo–chơi–tháo;
+không suy PASS từ hai ca Shop.
+
 
 ### F6-12 CCFesta runtime + KR promotion boundary · current candidate · 20/12/2026
 
