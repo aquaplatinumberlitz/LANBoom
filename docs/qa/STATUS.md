@@ -2,6 +2,14 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+Lượt retry `qa1220-monster-hit-turtle-current-r2` đạt **TURTLE-HIT PASS**:
+hai MonTurtle01 bị loại trên cả hai stream, không phát sinh tuyên bố thắng hay
+thưởng ngoài ca. Report SHA-256
+`f15f1028eee5cb46afe083c27c58c4a9eabb87d3665cf54c919b941bc1fe781c`, evidence
+tại `local/runs/qa1220-monster-hit-turtle-current-r2/`. Lượt r1 có một hit
+nhưng người chơi chết trước khi hoàn tất và được giữ BLOCKED như bằng chứng
+lịch sử; retry xác nhận chuỗi hợp lệ.
+
 Lượt `qa1220-monster-hit-pen-seal-current-r2` chạy trong `unshare -Urn` với
 server archive hiện tại, client VI và fixture Monster KR. `PEN-HIT` **PASS**:
 đánh và loại bỏ bốn quái MonPen01 trên cả hai stream, không tuyên bố thắng và
