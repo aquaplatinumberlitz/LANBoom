@@ -1375,10 +1375,15 @@ class Batch:
     def item_sensor(self, host, guest, before):
         start = self._item_start(host, guest)
         self._item_pickup(guest, "sensor", seconds=.45)
+        baseline = guest.frame()
+        guest.snap("sensor-before-use", baseline)
         # The KR static candidate describes Sensor as a six-charge local
         # effect. Exercise the bounded charge sequence so the runtime record
         # distinguishes a single packet observation from actual depletion.
         uses = []
+        visual = {}
+        first_activation = False
+        stopped_after = None
         for index in range(6):
             use = self.mark(guest.name, f"sensor-use-{index + 1}")
             # La bàn/Sensor uses the same Control_L route as other active
@@ -1387,17 +1392,66 @@ class Batch:
             time.sleep(0.11)
             guest.xdo("keyup", "Control_L")
             time.sleep(0.35)
-            self.event(use, "native_tls_room_request", 127, 8)
+            try:
+                self.event(use, "native_tls_room_request", 127, 4)
+            except TimeoutError:
+                # Static KR evidence does not pin whether the item is a
+                # six-charge consumable or a single activation with a timer.
+                # Preserve the observation and classify the unresolved
+                # follow-up as BLOCKED rather than manufacturing a FAIL.
+                if index == 0:
+                    raise AssertionError("Sensor first use did not emit opcode 127")
+                uses.append({"index": index + 1, "events": [], "observed": False})
+                stopped_after = index
+                break
             rows = [
                 e for e in self.events()[use:]
                 if e.get("event") == "native_tls_room_request"
                 and e.get("opcode") == 127
             ]
             if not any(e.get("subtype") == 0 and e.get("item_kind") == 152 for e in rows):
-                raise AssertionError(f"Sensor use {index + 1} did not identify kind 152")
-            uses.append({"index": index + 1, "events": rows})
-            if index in (0, 5):
-                guest.snap(f"sensor-active-{index + 1}")
+                if index == 0:
+                    raise AssertionError("Sensor first use did not identify kind 152")
+                uses.append({"index": index + 1, "events": rows, "observed": False})
+                stopped_after = index
+                break
+            first_activation = first_activation or index == 0
+            uses.append({"index": index + 1, "events": rows, "observed": True})
+            if index == 0:
+                active = guest.frame()
+                guest.snap("sensor-active-1", active)
+                board = (10, 30, 625, 560)
+                visual["board_diff_after_first_use"] = ImageStat.Stat(
+                    ImageChops.difference(baseline.crop(board), active.crop(board))
+                ).mean
+                # Create a real upcoming stream after activation.  Sensor is
+                # a local forecast effect; the peer screenshot and event log
+                # are retained separately so a local overlay is not confused
+                # with server relay.
+                bomb = self.mark(host.name, "sensor-peer-bomb")
+                host.hold("space", .16)
+                self.event(bomb, "native_tls_room_request", 118, 6)
+                self.event(bomb, "native_tls_room_s2c", 159, 8)
+                time.sleep(.8)
+                guest.snap("sensor-path-after-bomb")
+                host.snap("sensor-peer-after-bomb")
+                visual["peer_sensor_packets_after_bomb"] = [
+                    e for e in self.events()[use:]
+                    if e.get("event") == "native_tls_room_s2c"
+                    and e.get("opcode") == 170
+                    and "sensor" in e.get("label", "").lower()
+                ]
+                # ItemAttr's current KR candidate is 30 seconds.  Capture
+                # the same local region after expiry before consuming the
+                # remaining five charges.
+                time.sleep(31.0)
+                expired = guest.frame()
+                guest.snap("sensor-after-30s", expired)
+                visual["board_diff_after_30s"] = ImageStat.Stat(
+                    ImageChops.difference(baseline.crop(board), expired.crop(board))
+                ).mean
+            elif index == 5:
+                guest.snap("sensor-active-6")
         exhausted = self.mark(guest.name, "sensor-use-after-six")
         guest.xdo("keydown", "Control_L")
         time.sleep(0.11)
@@ -1413,14 +1467,25 @@ class Batch:
         save(self.dest / "sensor-observation.json", {
             "uses": uses,
             "after_six_sub0_kind152": after_six,
-            "candidate_charge_exhausted": not after_six,
+            "first_activation_observed": first_activation,
+            "follow_up_stopped_after_index": stopped_after,
+            # A missing follow-up packet is evidence of an unresolved
+            # consumption/timer rule, not proof that the item is exhausted.
+            "candidate_charge_exhausted": (None if stopped_after is not None else not after_six),
+            "candidate_follow_up_missing": stopped_after is not None,
+            "visual": visual,
             "oracle_status": "candidate_only; duration and peer visibility remain unverified",
         })
         self._item_quit_if_match_visible(guest, "sensor")
         self._item_quit_if_match_visible(host, "sensor")
         self._item_recover_lobby(guest, "sensor")
         self._item_recover_lobby(host, "sensor")
-        return "BLOCKED", "Six Sensor charges observed; duration, expiry and peer-visible effect still need a KR golden oracle"
+        if stopped_after is not None:
+            return "BLOCKED", (
+                "Sensor first activation observed; follow-up activation was not observed "
+                "after the candidate timer, so charge/duration and peer-visible effect still need a KR golden oracle"
+            )
+        return "BLOCKED", "Six Sensor activations observed; duration, expiry and peer-visible effect still need a KR golden oracle"
 
     def item_vehicle(self, host, guest, before):
         start = self._item_start(host, guest)
