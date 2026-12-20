@@ -28,6 +28,25 @@ bằng chứng lỗi locale/server. Ca raw vẫn bất biến; kiểm soát stri
 loại trừ blocker login. Rank EN/KO vẫn chưa có trận/settlement nên không kế thừa
 PASS VI và không thay đổi các BLOCKED/FAIL lịch sử.
 
+### RANKED-SUPER EN/KO controlled runtime · F6 candidate · 20/12/2026
+
+Sau khi sửa timing của probe (chờ matchmaking chuyển sang room trước khi Ready),
+`qa1220-ranked-f6-en-controlled-r4` và `qa1220-ranked-f6-ko-controlled-r3`
+đều hoàn tất trận Rank thật trên server
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23` với DB
+fixture level 55 `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`.
+EN client hash `33dbcb39dea0c427ff709056d04287e3e75939346a8753f68904a3d20d2a39b1`;
+KO client hash `4b8288365e83db982cfde22ca94e6daa85e533581053671c104501eb44814015`.
+Cả hai stream nhận `S→C 175`, sidecar ghi rating `1000→983`, một history
+`cajjang_672` với `-17`, và relogin giữ nguyên rating/history không nhân bản.
+Evidence EN: `result.json` `4e4a73b8bdd79cbf8f67cd1e9af68ac92723665edbf4a266f931d3166f9aac4c`,
+`relogin.json` `d79d215e33b4457e7617264d46227c9875334bf25b7da121b6cb0905575b6213`;
+KO: `result.json` `4e4a73b8bdd79cbf8f67cd1e9af68ac92723665edbf4a266f931d3166f9aac4c`,
+`relogin.json` `24972c003cfc0bd71d5144594e6ec8acfb77b39b5606f6aa0aedd386a752e5fa8`.
+Verdict: **PASS hành vi/lifecycle Rank EN và KO** trên fixture này. Golden pixel
+riêng cho rank panel/result EN/KO, Windows, nhiều trận liên tiếp và Tournament
+bracket vẫn chưa được nghiệm thu; các raw BLOCKED/FAIL lịch sử giữ nguyên.
+
 ### RANKED-SUPER controlled runtime · F6 candidate · 20/12/2026
 
 Lượt `qa1220-ranked-f6-r11-controlled-relogin` đã chạy một trận Rank thật trên
