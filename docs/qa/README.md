@@ -95,6 +95,27 @@ có recipe chung phải ghi `NOT TESTED` hoặc `BLOCKED`; không dùng bằng c
 khác hash để đóng ca hiện tại. Chỉ sau khi nhóm này ổn định mới chuyển trọng tâm
 sang Shop, item và trang phục; kiểm tĩnh và hồi quy nhỏ vẫn chạy song song.
 
+### Item dùng trong trận trước Open Beta
+
+Không cần chơi thủ công từng SKU, nhưng cũng không đủ nếu chỉ thử một món. Bộ QA
+phải kiểm toàn bộ danh mục bằng catalog/static scan và chọn ít nhất một mẫu runtime
+cho từng cơ chế xử lý. Các ca bắt buộc đã đăng ký trong `tools/qa/cases.py`:
+
+| Ca | Mức | Cơ chế phải chứng minh |
+|---|---|---|
+| `ITEM-NEEDLE-SELF-RESCUE` | P0 | Bị kẹt → Ctrl dùng Kim tự thoát, trừ đúng một lượt, peer thấy trạng thái và trận tiếp tục |
+| `ITEM-SHIELD-BLOCK` | P0 | Khiên chặn đúng lần trúng đầu, tiêu hao/hiệu lực đúng, lần kế tiếp theo luật KR; không nhân đôi ở peer |
+| `ITEM-SENSOR-USE` | P1 | Nhặt/dùng La bàn hoặc Sensor, hiệu ứng, thời hạn và hết hạn đồng bộ hai phía |
+| `ITEM-VEHICLE-HIT` | P1 | Nhặt xe, di chuyển/tăng tốc, một đòn làm mất xe, đòn sau theo quy tắc chết bình thường |
+
+Sau khi các mẫu P0/P1 trên PASS, dùng equivalence partitioning để rà các item còn
+lại theo lớp: tăng chỉ số (bom/lửa/giày), hành động (Kim), phòng thủ (Khiên),
+cảm biến (Sensor/La bàn), xe/thú cưỡi, cứu hộ và item đặc thù Monster/Boss.
+Mỗi lớp cần một mẫu cho spawn trong map, một mẫu dùng thực tế và một kiểm bất biến
+trước/sau. SKU cùng cơ chế và cùng mapping sprite được quét static; chỉ item có
+logic riêng, timing riêng hoặc opcode riêng mới cần thêm runtime case. Item chưa có
+fixture hoặc recipe phải giữ `BLOCKED`/`NOT TESTED`, không suy PASS từ catalog.
+
 - Theo rủi ro, ưu tiên văng, mất kết nối, sai giao dịch và chức năng nhiều phụ thuộc.
   Chia nhóm theo cơ chế xử lý, không chỉ theo tên tab. Kiểm đúng ý nghĩa: thắng vì
   hoàn thành mục tiêu; vật phẩm mua được phải gắn, dùng và tháo được.

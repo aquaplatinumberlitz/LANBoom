@@ -1,5 +1,25 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### Item dùng trong trận · đăng ký coverage trước Open Beta · 20/12/2026
+
+`GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` hiện mới là golden/static
+reference. `PVP-RESCUE` đã kiểm cứu đồng đội nhưng không chứng minh việc tự bấm
+Kim, Khiên, Sensor/La bàn hoặc xe trong trận trên bundle F6 hiện tại. Vì các item
+này ảnh hưởng trực tiếp đến sống/chết, timing, peer sync và nguy cơ văng, bốn ca
+đã được thêm vào registry trước Open Beta:
+
+| ID | Mức | Trạng thái build hiện tại | Bằng chứng còn thiếu |
+|---|---|---|---|
+| `ITEM-NEEDLE-SELF-RESCUE` | P0 | **NOT TESTED** | Trận 2P thật, Ctrl tự cứu, tiêu hao một lượt, peer và settlement |
+| `ITEM-SHIELD-BLOCK` | P0 | **NOT TESTED** | Hai lần chịu đòn theo luật KR, tiêu hao khiên và đồng bộ peer |
+| `ITEM-SENSOR-USE` | P1 | **NOT TESTED** | Hiệu ứng, thời hạn/hết hạn và góc nhìn client thứ hai |
+| `ITEM-VEHICLE-HIT` | P1 | **NOT TESTED** | Nhặt xe, tăng tốc, mất xe ở đòn đầu và chết/trap ở đòn kế |
+
+Static catalog sẽ rà toàn bộ SKU theo lớp cơ chế; runtime sẽ dùng mẫu đại diện cho
+từng lớp và mở thêm ca khi item có opcode/timing/logic riêng. Không coi vài mẫu là
+đã kiểm hết danh mục. Các ca này cần chạy sau lô gameplay nhiều người hiện tại và
+trước Open Beta; chưa có evidence để nâng lên PASS.
+
 ### Locale login control · F6 candidate · 20/12/2026
 
 Ca kiểm soát tối giản `qa-login-vi-strict`, `qa-login-en-strict` và
