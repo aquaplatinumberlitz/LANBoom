@@ -25,6 +25,8 @@ hiện hành là **PASS** trên bundle `bcfc771d3e11d1cfb17ed3585f080eac28fbe256
 report SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`.
 Nguyên nhân FAIL trước đó là allowlist QA thiếu opcode `158`; lịch sử không bị
 xoá hay đổi trạng thái.
+Regression hiện hành sau thay đổi: `cargo test --locked -p kr-service
+room_io_f1b --lib -- --nocapture` đạt **9/9 PASS**.
 
 ### T1 regression trên main sau item runtime probes · 21/12/2026
 
