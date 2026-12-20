@@ -269,6 +269,12 @@ local/f6-festa-vote-step2f/`: `C→S 268 sub 16`, `S→C 666 sub 37`, SQLite ghi
 giữ vote. Không có thay đổi nào vào client nguồn hoặc server production; giới
 hạn còn lại là chưa xác nhận client KR nguyên bản không patch.
 
+Merge đã hoàn tất qua `fb948cf7`; `e940e213` là ancestor của `main`/`origin/main`
+(HEAD `93b361a9`). Regression hiện tại trên HEAD chạy
+`cargo test --manifest-path rust/Cargo.toml -p kr-service f6_12_ccfesta -- --nocapture`
+đạt **1/1 PASS**. Kết quả này xác nhận codec, transaction và persistence phía
+server; không nâng giới hạn offline-adapter thành xác nhận client KR nguyên bản.
+
 Lượt `qa1220-shop-open-ko-current-r2` chạy độc lập trên cùng archive hiện tại,
 client KO và DB thử riêng: `CATALOG` và `SHOP-OPEN` đạt **PASS** với action
 window, UI và DB, report SHA-256
