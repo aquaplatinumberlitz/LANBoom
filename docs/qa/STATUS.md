@@ -96,6 +96,12 @@ UI/action window không có lỗi EN quan sát được. Report SHA-256
 tại `local/runs/qa1220-pvp-quit-en-current-r1/`. Đây chỉ đóng biến thể quit
 EN, không suy rộng sang drop/reconnect, Rank, Boss hoặc Windows.
 
+KO `qa1220-pvp-quit-ko-current-r1` cũng đạt **PVP-QUIT PASS**: host rời giữa
+trận, các client còn lại settlement/DB đúng và về sảnh. Report SHA-256
+`268efde7d94933411968ae28e984ac71a7878c0adc86f34745933f4756233663`, evidence
+tại `local/runs/qa1220-pvp-quit-ko-current-r1/`. Chỉ đóng quit KO; drop,
+reconnect, Rank, Boss và Windows vẫn mở.
+
 EN `PVP-FOUR-DROP` hiện **BLOCKED (oracle)**, không phải gameplay PASS/FAIL:
 `qa1220-pvp-four-drop-en-current-r1` đã quan sát trận, host disconnect,
 settlement và rejoin nhưng raw FAIL vì thiếu `host1`; các retry r2/r3/r4 lần
