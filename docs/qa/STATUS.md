@@ -143,6 +143,15 @@ chơi lại và settlement/DB đúng một lần. Report SHA-256
 tại `local/runs/qa1220-transfer-independent-r2/`. Lượt r1 bị lỗi tham số đường
 dẫn fixture và được giữ riêng, không tính vào verdict.
 
+Lượt `qa1220-transfer-drop-independent-r1` đạt **PASS** cho
+`CAPTAIN-TRANSFER-DROP`, `CAPTAIN-HOST-DROP` và `PVP-HOST-DROP`: transfer sau
+disconnect, host rời trận, thắng một lần, rejoin cùng phòng và không thưởng kép
+đều được kiểm trên DB/UI. Report SHA-256
+`99cbe69e3582ba3e43023620c9ddc850d3f56c6bb97e1eed27d9a3955cd27fe1`, evidence
+tại `local/runs/qa1220-transfer-drop-independent-r1/`. Đây là runtime VI trên
+archive hiện tại; guest-drop Internet thật, timeout map khác, EN/KO và Windows
+vẫn chưa được đóng.
+
 ### GE-BUG-012 Bomb295/Bomb310 runtime regression · candidate mới · 20/12/2026
 
 Sau bản sửa `0697645c`, đã build candidate riêng
