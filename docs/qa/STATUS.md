@@ -25,7 +25,7 @@ sống/chết, timing, peer sync và nguy cơ văng:
 |---|---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
 | `ITEM-SHIELD-BLOCK` | P0 | **PASS** | `qa1221-item-shield-r21`: chặn tia đầu, đúng một lần tiêu hao, peer `shield170`, hết hạn rồi chết/settlement |
-| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | Đã có golden KR về việc hiển thị nơi tia nước chạm; còn đo runtime thời hạn, tiêu hao và hiệu ứng peer |
+| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | `qa1221-item-sensor-r6`: lần kích hoạt đầu có `127/sub0 kind=152`, ảnh local/peer và trận `175/180`; lần kích hoạt sau thời điểm ứng viên 30 giây không phát lại, nên charge/duration/peer visibility vẫn chưa có oracle KR đủ |
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
@@ -3751,12 +3751,17 @@ thử cũ, và đều khớp manifest:
   Shield khác group 29.
 * Sensor `qa1221-item-sensor-bspawn.tar.gz`, SHA-256
   `0b9a4bcfd83300a3fdeece542d23e8d23a4abb90ce7410c0aa218791251a3f49`;
-  run `qa1221-item-sensor-r4`, report SHA-256
-  `98ed1703e5bd1c421663e668c18c9228915d02b7096a90f3f9d9a7eb95122b94`.
-  Runtime đã chứng minh `124`, `165`, sáu lần `127/sub0 kind=152`, lần bấm thứ
-  bảy không phát thêm report và peer departure packet. Đây là bằng chứng cạn
-  charge theo candidate policy; verdict vẫn **BLOCKED** vì `items-stats.md` chưa
-  phải golden KR đủ để chấm duration, expiry và peer visibility.
+  run lịch sử `qa1221-item-sensor-r4` được giữ nguyên. Lượt mới
+  `qa1221-item-sensor-r6` có report SHA-256
+  `b950504855070c5d2db7002989abef7f1b75d0154db5dcaafa242aa97f6e3d26` và
+  observation SHA-256
+  `3523f5275e28804c904b58a263b008748a86618d1052af27180bdaf9042a6770`.
+  Runtime chứng minh pickup `124/165`, lần dùng đầu `127/sub0 kind=152`, ảnh
+  local trước/sau, ảnh peer sau khi đặt bom, rồi `175/180` và settlement. Sau
+  thời điểm ứng viên 30 giây, lần dùng kế tiếp không phát lại activation; điều
+  này chỉ cho thấy quy tắc charge/timer chưa rõ, không chứng minh đã hết charge.
+  Verdict vẫn **BLOCKED** vì chưa có golden KR đủ để chấm duration, expiry và
+  peer visibility.
 * Vehicle `qa1221-item-vehicle-bspawn.tar.gz`, SHA-256
   `4ba0ab85c841367d053351fdba9599561d4b756062acbe2cc9ba9c1e8298c403`;
   run `qa1221-item-vehicle-r4`, report SHA-256
