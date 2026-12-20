@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-monster-timeout-snow-current-r1` đạt **SNOW-TIMEOUT PASS**: hai HUD
+hết giờ, cả hai client nhận kết quả thua một lần, settlement/DB khớp và trở về
+sảnh. Report SHA-256
+`020a28d885505166e593a96bf1e54a63f4d45cb23415526230e8f10d271ec7d7`, evidence
+tại `local/runs/qa1220-monster-timeout-snow-current-r1/`.
+
 Lô `qa1220-monster-defeat-seal-turtle-current-r1` đạt **SEAL-DEFEAT PASS** và
 **TURTLE-DEFEAT PASS**. Cả hai map đều kiểm hai phía đặt bom tách nhau, chết,
 hiện bảng thua và settlement một lần không thưởng kép. Report SHA-256
