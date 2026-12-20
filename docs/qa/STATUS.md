@@ -11,7 +11,7 @@ này ảnh hưởng trực tiếp đến sống/chết, timing, peer sync và ng
 | ID | Mức | Trạng thái build hiện tại | Bằng chứng còn thiếu |
 |---|---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | **NOT TESTED** | Trận 2P thật, Ctrl tự cứu, tiêu hao một lượt, peer và settlement |
-| `ITEM-SHIELD-BLOCK` | P0 | **NOT TESTED** | Hai lần chịu đòn theo luật KR, tiêu hao khiên và đồng bộ peer |
+| `ITEM-SHIELD-BLOCK` | P0 | **NOT TESTED** | Số lần chịu đòn, tiêu hao/hết hạn theo KR và đồng bộ peer |
 | `ITEM-SENSOR-USE` | P1 | **NOT TESTED** | Hiệu ứng, thời hạn/hết hạn và góc nhìn client thứ hai |
 | `ITEM-VEHICLE-HIT` | P1 | **NOT TESTED** | Nhặt xe, tăng tốc, mất xe ở đòn đầu và chết/trap ở đòn kế |
 

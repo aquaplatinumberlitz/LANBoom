@@ -104,7 +104,7 @@ cho từng cơ chế xử lý. Các ca bắt buộc đã đăng ký trong `tools
 | Ca | Mức | Cơ chế phải chứng minh |
 |---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | Bị kẹt → Ctrl dùng Kim tự thoát, trừ đúng một lượt, peer thấy trạng thái và trận tiếp tục |
-| `ITEM-SHIELD-BLOCK` | P0 | Khiên chặn đúng lần trúng đầu, tiêu hao/hiệu lực đúng, lần kế tiếp theo luật KR; không nhân đôi ở peer |
+| `ITEM-SHIELD-BLOCK` | P0 | Đo đúng số lần chặn, tiêu hao và hết hiệu lực theo KR; trạng thái trap/death không nhân đôi ở peer |
 | `ITEM-SENSOR-USE` | P1 | Nhặt/dùng La bàn hoặc Sensor, hiệu ứng, thời hạn và hết hạn đồng bộ hai phía |
 | `ITEM-VEHICLE-HIT` | P1 | Nhặt xe, di chuyển/tăng tốc, một đòn làm mất xe, đòn sau theo quy tắc chết bình thường |
 
