@@ -68,3 +68,23 @@ Mọi gói tin CCFesta đi qua `CCustomMapMgr::OnPacket` (`0x005A3BF0`):
 - Server lấy bản đồ phòng và thời gian từ lúc vào chơi. Kho là nguồn số vé, trừ vé
   cùng giao dịch ghi phiếu; thưởng trận cùng giao dịch ghi điểm. Quy tắc +15/+30
   là chính sách LANBoom. Chưa suy ra luật máy chủ gốc hoặc xác nhận Windows.
+
+## 5. Giới hạn runtime vote (20/12/2026)
+
+Các ca Wine cô lập mới nhất (`local/f6-festa-vote-ticket`, `f6-festa-vote-one`,
+`f6-festa-select-then-vote`, `f6-festa-vote-double`, `f6-festa-vote-grid`) đã:
+
+- nhận danh sách 3 thẻ sau `268/14 → 666/33`, rê được thẻ đầu và giữ màn hình ổn định;
+- seed profile hạng 4/100 điểm và cả kho `kr-item-991020` (`item_type = 87`), đồng thời
+  xác nhận inventory sống có 2 vé sau grant idempotent của server;
+- thử biểu tượng vote ở đúng vùng card, double-click, chọn `CHƠI` rồi mở lại danh sách,
+  và quét vùng nút.
+
+Kết quả đều **không có `268 sub 16`**, không có `666 sub 37`, không có
+`f6_ccfesta_votes` và số vé không giảm. Ảnh bằng chứng giữ dưới `local/` (gitignored),
+ví dụ [after-one.png](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-one/after-one.png)
+và [hover-vote.png](/mnt/m2sata/lanboom-f6/local/f6-festa-vote-double/hover-vote.png).
+IDA xác nhận nút client chỉ gửi vote sau các gate nội bộ của `sub_5A6970`/
+`sub_5A6C30` (ticket `item_type = 87` và trạng thái/hash map); vì chưa có request
+runtime nên chưa đủ cơ sở sửa server codec hay gọi vote là PASS. Đây là giới hạn bằng
+chứng Wine, không làm yếu kiểm tra transaction phía server.
