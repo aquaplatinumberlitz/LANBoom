@@ -1,5 +1,27 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Scanner/Bond/Trap runtime với fixture đã sửa mapping · 21/12/2026
+
+Đã loại bỏ blocker mapping của ba ca bằng cách dựng ba archive QA riêng từ
+`qa1221-item-sensor-bspawn.tar.gz`. Chỉ `Forest07.json`, `Forest07.rules.json`
+và các manifest hash trong bản sao archive thay đổi; client nguồn, server
+production và schema không thay đổi. Cả ba archive đều qua
+`rust_package_runtime.verify(check_modes=True)` và CATALOG `373` map / `8.165`
+stock **PASS**.
+
+| Ca | Fixture/runtime đã quan sát | Verdict hiện tại | Bằng chứng |
+|---|---|---|---|
+| `ITEM-SCANNER-RUNTIME` | Pickup `124/165`, dùng `127/sub0 kind=146`, không disconnect | **BLOCKED** | `qa1221-item-scanner-bspawn-r1`; report SHA-256 `64ac402997e45de01c61a96f60266e9e2ffe94e21e9c0a6c288d2e9f8a20afe3` |
+| `ITEM-BOND-TRAP-RUNTIME` (Bond) | Đặt `139`, dùng `127/sub0 kind=224`, không disconnect | **BLOCKED** | `qa1221-item-bond-bspawn-r1`; report SHA-256 `3f7f0ef06b83c3e3932f4c608490b5981fc6fd0790044356ec24ae6b43ae701d` |
+| `ITEM-BOND-TRAP-RUNTIME` (Trap) | Đặt `139`, dùng `127/sub0 kind=225`, không disconnect | **BLOCKED** | `qa1221-item-trap-bspawn-r1`; report SHA-256 `f688248e37892c8a942e433cc20ca50288f5da3a6a6a4134058174f2079a1d61` |
+
+Các verdict vẫn giữ `BLOCKED` vì runner chưa có oracle KR đủ để chấm hiệu ứng
+thực tế, phạm vi/thời hạn, góc nhìn peer, tiêu hao và reset vòng. Đây là đã
+tháo blocker **fixture**, không phải đã đóng blocker **gameplay**. Archive và
+fixture hash lần lượt là Scanner `c6d1d167…` / `d93d3630…`, Bond
+`1c4ebacc…` / `ffe42ca5…`, Trap `4f91e49a…` / `9c68af71…`; raw lịch sử
+`qa1221-item-scanner-head-r1` và `qa1221-item-bondtrap-head-r1` vẫn giữ nguyên.
+
 ### RemoteBomb sentinel follow-up · 21/12/2026 (lịch sử)
 
 Các bundle r14 trước đó đã vượt qua blocker pickup cho Drill và RemoteBomb.
