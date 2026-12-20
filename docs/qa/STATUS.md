@@ -20,6 +20,12 @@ từng lớp và mở thêm ca khi item có opcode/timing/logic riêng. Không c
 đã kiểm hết danh mục. Các ca này cần chạy sau lô gameplay nhiều người hiện tại và
 trước Open Beta; chưa có evidence để nâng lên PASS.
 
+Kiểm dữ liệu hiện tại đạt `Content census OK: 1.151 maps, 335 items`; bộ kiểm pack
+`tools.test_kr_pack_items` và `tools.test_kr_pack_install` đạt 15/15, còn các test
+server Kim/pickup/rescue/claim đạt 44/44. Đây là bằng chứng static/server-model
+trên HEAD `57624d47`, không chứng minh client Wine đã nhặt và dùng item trong trận;
+không được cộng vào bốn verdict runtime ở trên.
+
 ### Locale login control · F6 candidate · 20/12/2026
 
 Ca kiểm soát tối giản `qa-login-vi-strict`, `qa-login-en-strict` và
