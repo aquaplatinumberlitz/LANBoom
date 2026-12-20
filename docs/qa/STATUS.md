@@ -1,5 +1,18 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### Forest02 / Forest14 multiplayer runtime · current archive · 20/12/2026
+
+Lượt `qa1220-pvp-forest02-14-current-r2` chạy trong `unshare -Urn` trên
+server archive `qa1219-chardeco-server-patched.tar.gz` SHA-256
+`b58e86f838ce7af71b077ce411b0cb53a4399b5fd2c87f44110362d668091076`, client
+VI và fixture `four782-refs.json`. `PVP-FOREST02` và `CAPTAIN-FOREST14` đều
+**PASS**: bốn client vào trận thật, action window, kết quả/settlement và DB
+đều khớp, rồi trở về sảnh. Report SHA-256
+`689b4928e63b1d4c5c085e49a365fb1d3a38cb9a6c52a1177d39c92bde2d1a3b`, evidence
+tại `local/runs/qa1220-pvp-forest02-14-current-r2/`. Lượt r1 bị BLOCKED do
+thiếu `unshare -Urn` được giữ nguyên; EN/KO, timeout, reconnect và Windows của
+hai map vẫn chưa được suy rộng từ PASS VI này.
+
 ### KO multiplayer PvP runtime · current gameplay archive · 20/12/2026
 
 Lượt `qa1220-pvp-four-ko-current-r1` đã hoàn tất **PVP-FOUR PASS** trên
