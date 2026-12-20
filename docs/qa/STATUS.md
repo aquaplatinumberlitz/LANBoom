@@ -1,5 +1,17 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item QA policy/tooling validation · current main · 21/12/2026
+
+Trên HEAD `5b0c3a71`, quy tắc item hiện hành là kiểm `100%` catalog/static
+(ID, tên, giá, currency, group, sprite/mapping, điều kiện, charge, expiry, slot
+và opcode), sau đó kiểm runtime theo equivalence class. Không suy PASS cho toàn bộ
+SKU từ một món đại diện; item có opcode, timing, mode, hiệu ứng peer, expiry/charge
+hoặc lịch sử crash riêng phải có ca runtime riêng. `tools/run_qa.py --help` xác nhận
+runner T1/T2/T3 và `--resume`; `PYTHONPATH=tools python3 -m unittest
+tools.test_run_qa -q` đạt **36/36**, `tools.test_kr_pack_items` đạt **10/10**,
+`tools/check_docs.py` đạt **OK**. Đây là kiểm công cụ/tài liệu, không thay đổi các
+verdict Wine hiện có.
+
 ### Item runtime Potion · current main · 21/12/2026
 
 Đã đăng ký recipe dùng chung `ITEM-POTION-RUNTIME` để kiểm Potion theo cùng
