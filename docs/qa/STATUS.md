@@ -22,6 +22,14 @@ client/DB cô lập và hai client Wine. `CATALOG` vẫn **PASS** (`373` map /
 PASS này chỉ áp dụng cho cơ chế Shield group 29 trên fixture hiện tại; không
 suy rộng sang Sensor, Scanner, Bond/Trap hoặc các biến thể item khác.
 
+`qa1221-item-sensor-current-r1` tiếp tục kiểm La bàn/Sensor trên HEAD
+`946200e5`, archive B-spawn SHA-256
+`0b9a4bcfd83300a3fdeece542d23e8d23a4abb90ce7410c0aa218791251a3f49`.
+`CATALOG` PASS; runtime quan sát đủ sáu lần `127/sub0 kind=152`, ảnh trước/sau
+và hai client không mất kết nối, nhưng verdict vẫn **BLOCKED** vì chưa có
+golden KR chốt duration, expiry và hiệu ứng nhìn từ peer. Report SHA-256
+`82d4d7cf5b5db736705205d4909107c25f3cbc1fcba622d29f1ae76ea7a7ab73`.
+
 ### Scanner/Bond/Trap runtime với fixture đã sửa mapping · 21/12/2026
 
 Đã loại bỏ blocker mapping của ba ca bằng cách dựng ba archive QA riêng từ
