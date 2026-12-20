@@ -2,6 +2,12 @@
 
 ### Monster hit regression · current archive · 20/12/2026
 
+`qa1220-boss-guest-quit-current-r1` đạt **BOSS-GUEST-QUIT PASS**: khách rời
+giữa Boss→Golem, chủ tiếp tục và nhận kết quả đúng, không roster chồng lấn hay
+thưởng kép. Report SHA-256
+`9e574d7ba84bc123ec400fedf35b00addb59c8ec21544a248d69b0e3696d3a60`, evidence
+tại `local/runs/qa1220-boss-guest-quit-current-r1/`.
+
 `qa1220-boss-host-quit-current-r1` đạt **BOSS-HOST-QUIT PASS**: chủ rời sau
 chuỗi đánh Boss, khách tiếp tục xử lý Golem và nhận kết quả đúng; không có
 roster chồng lấn hoặc thưởng kép. Report SHA-256
