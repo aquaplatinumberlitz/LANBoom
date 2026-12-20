@@ -11,6 +11,12 @@ giới hạn UI, không overflow/Hangul/mid-word wrap và 4.670 `extra_keys` h�
 giữ nguyên FAIL lịch sử và không bị ghi đè; bản sửa này chỉ xử lý pipeline l10n,
 không tự suy ra PASS runtime UI.
 
+Lượt tái kiểm `qa1220-main-postshop-t1-r2` trên `main` `71cd8db2` đạt
+`CATALOG`, `L10N` và `RUST` **PASS**; report SHA-256
+`88771ed3add304814a266e49a209c402971267a49fe5c7eb699ef9d7d9f1bec0`.
+`RUST` chạy đủ 46 test server/wire/tunnel. Đây là baseline tĩnh mới sau bản sửa
+l10n; không thay thế bằng chứng runtime theo từng mode hoặc từng ngôn ngữ.
+
 ### Shop catalog alignment on F6 candidate · 20/12/2026
 
 `SHOP-FULL` được chạy lại sau khi đồng bộ `server/shop-ssi1/fxstock0.ini` và
