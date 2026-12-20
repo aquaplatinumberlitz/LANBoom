@@ -8,7 +8,7 @@ Bundle F6 đang dùng không đổi: server `6edac8b39bdb9cbd4d59ea52d4378e250d5
 
 `PVE-MOBS` chạy lại sau khi bổ sung xử lý LuckyCard tại `local/runs/qa1220-pve-mobs-f6-r5-lucky-dismiss/` vẫn **BLOCKED**: chưa hạ đủ 18 Golem trong giới hạn lượt. Đây là giới hạn gameplay/recipe cần điều tra tiếp; không nâng PASS từ việc vào trận hoặc log server. Report SHA-256 `b27201bdbaec41f24352a186bbfa0d24d02615000fa15553292932777eb86fc5`.
 
-QA harness `tools/qa/wine.py` hiện tách grant LuckyCard `f6-lc-*` khỏi invariant phần thưởng trận, yêu cầu opcode pick `C→S 216`, lưu `f6-lucky-card.json` và tự đóng overlay trong cửa sổ hành động giới hạn. Thay đổi chỉ ảnh hưởng công cụ QA; bộ kiểm Python liên quan chạy `37/37 PASS`. Chưa commit để kiểm diff lần cuối.
+QA harness `tools/qa/wine.py` hiện tách grant LuckyCard `f6-lc-*` khỏi invariant phần thưởng trận, yêu cầu opcode pick `C→S 216`, lưu `f6-lucky-card.json` và tự đóng overlay trong cửa sổ hành động giới hạn. Thay đổi chỉ ảnh hưởng công cụ QA; bộ kiểm Python liên quan chạy `37/37 PASS`, đã commit tại `7437fea2` và đẩy lên `origin/main`.
 
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
