@@ -1,5 +1,33 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Follow-up ghi nhận sau lô F6 order-fix · 21/12/2026
+
+Hai ca chạy trên HEAD `f2b419b0` với server hash
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd`, client
+100 ms `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`,
+DB schema 19 và catalog `373` map / `8.165` stock. Các verdict dưới đây chỉ áp
+dụng cho đúng bundle này; không thay thế hoặc xóa các FAIL/BLOCKED lịch sử.
+
+`qa1227-captain-duo-followup-r1` đạt settlement semantic nhưng runner không
+thu được ảnh result của ghế D (`semantic settlement passed but result visual
+unavailable: D`). Ca `CAPTAIN-DUO` giữ **BLOCKED visual/lifecycle**, không quy
+thành lỗi luật đội trưởng. Report SHA-256 lấy từ
+`local/runs/qa1227-captain-duo-followup-r1/qa_report.json`; cần sửa cơ chế chụp
+result trước khi chạy lại, không lặp cùng recipe mù.
+
+`qa1227-item-dart-followup-r1` giữ **FAIL harness/fixture-route**, không phải
+FAIL gameplay Dart: client dừng ở `native_tls_room_request 124`; kiểm tra
+Forest07 của bundle cho thấy dữ liệu drop Dart có nhưng `placements` rỗng và
+không phát pickup opcode `124`. Report tại
+`local/runs/qa1227-item-dart-followup-r1/qa_report.json`. PASS Dart lịch sử
+(`qa1221-item-dart-current-r7`) vẫn giữ nguyên trong fixture/hash cũ; ca hiện
+tại chỉ được nâng lại sau khi có fixture placement khớp package và chứng minh
+được route pickup.
+
+Tiếp theo chuyển sang một ca multiplayer độc lập trên bundle hiện tại. Không
+lặp Needle (đã xác định mismatch CAhero/client) hoặc PVP-SIX (đang thiếu capture
+result ghế A) cho tới khi runner/oracle được cải thiện.
+
 ### Current multiplayer priority follow-up · 21/12/2026
 
 `qa1227-ranked-r4/runtime` chạy trên bundle order-fix SHA-256
