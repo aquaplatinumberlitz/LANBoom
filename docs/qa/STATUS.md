@@ -38,6 +38,27 @@ Boss, HP/result và chuyển sang Golem khớp hai phía. `PVE-BOSS` **PASS** tr
 phạm vi hash này. Report SHA-256
 `33a086408ffe1efb59532808bf47ec9adc1add09e49f1521a9e966987aac7b26`.
 
+### PVE-MOBS core runtime regression · current HEAD `b17ce957` · 21/12/2026
+
+Lượt `qa1227-pve-mobs-core-no-luckycard-r2` chạy Wine thật với fixture F6 hợp
+lệ, hai client, server candidate SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8` và fixture
+`815114c2666480dabe9eaa0b320bc066d748707c5b1da9cbd65765c67d90d7d4`. CATALOG
+đạt `373` map / `8.165` stock. Trận Monster ghi nhận spawn/AI, đồng bộ sát
+thương giữa hai client, nhánh thua và nhánh thắng, sau đó về sảnh; ca
+`PVE-MOBS` đạt **PASS core** trong phạm vi hash này.
+
+Lượt này đặt `BOOM_F6_DISABLED=luckycard` để cô lập gameplay lõi khỏi blocker
+LuckyCard/result-panel đã ghi ở các ca F6 đầy đủ. Vì vậy đây chưa phải nghiệm
+thu `PVE-MOBS` khi toàn bộ F6 bật; không thay thế các verdict `BLOCKED` lịch sử
+về LuckyCard hoặc visual result. Report SHA-256
+`49ae4e7716faaa83d0b54d1cb977a840ef2593ffc8b91ddfe634c197ed727e14` tại
+`local/runs/qa1227-pve-mobs-core-no-luckycard-r2/qa_report.json`. Lượt r1 chỉ
+dừng ở preflight do thiếu `unshare -Urn` và được giữ riêng, không tính là lỗi
+gameplay.
+
 ### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
 
 Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
