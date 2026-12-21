@@ -10,6 +10,22 @@ dữ liệu/static trên HEAD hiện tại; không nâng các ca runtime item đ
 `BLOCKED` hoặc `NOT TESTED` thành PASS. Report SHA-256
 `cb3a46632bc08f8eaa06df9cb7761077e432d11acae861a449bcfb2a50c9974c`.
 
+### Item runtime follow-up · HEAD `65869215` · 21/12/2026
+
+Ba ca runtime được chạy lại bằng Wine thật trong namespace bắt buộc, mỗi ca
+giữ archive và fixture riêng. CATALOG đạt `373` map / `8.165` stock ở cả ba
+lô. Kết quả hiện tại:
+
+| Run | Ca | Kết quả | Giới hạn / bằng chứng |
+|---|---|---|---|
+| `qa1221-item-sensor-head-codex-r4` | `ITEM-SENSOR-USE` | **BLOCKED** | Sáu lần kích hoạt Sensor quan sát được; chưa có golden KR cho duration, expiry và hiệu ứng nhìn từ peer. Report `0cc0f151dfb3284b99d9c0caf480a03f0c47a48ca2d501d67c0846b85f864f6`. |
+| `qa1221-item-scanner-head-codex-r1` | `ITEM-SCANNER-RUNTIME` | **BLOCKED** | Dùng Scanner quan sát được; chưa đủ oracle cho reveal/range/duration/peer/reset. Report `56cd37cc15d5a371f012996582d1a323e51299f1be744582ee565426460736a8`. |
+| `qa1221-item-trap-head-codex-r1` | `ITEM-BOND-TRAP-RUNTIME` | **BLOCKED** | Placement Bond/Trap quan sát được; chưa đủ oracle cho trigger/effect/expiry/peer/charge. Report `e52b2e4f153629d4b41a583654f60ccc444ae3d8c4e907e99fd69f9c9abb17e8`. |
+
+Lô `qa1221-item-bondtrap-head-codex-r1` dùng Bond archive cho ca kết hợp và
+dừng ở **FAIL harness** (`no game window`); giữ riêng, không dùng để kết luận
+gameplay và không ghi đè các BLOCKED trước đó.
+
 ### PVP-FOUR LuckyCard control · current HEAD `e13db427` · 21/12/2026
 
 Lượt `qa1221-pvp-four-current-r3-core` chạy trên cùng candidate 100 ms với
