@@ -4733,3 +4733,20 @@ hoặc server production. Lượt `qa1227-item-needle-cahero-alias-r3` đã vào
 nhận `196/153`, nhưng route đã chứng minh không phát `124`; ảnh cho thấy hình học
 client alias khác route CAhero lịch sử. Kết luận vẫn **BLOCKED (client/map
 fixture mismatch)**, không đóng PASS và không ghi đè các FAIL/BLOCKED cũ.
+
+### GOLEM-SYNC follow-up sau sửa fixture schema · 21/12/2026
+
+Lượt `qa1227-golem-sync-followup-r1` giữ nguyên hai kết quả chẩn đoán: lần
+đầu **BLOCKED** vì thiếu `unshare -Urn`, lần retry **FAIL** trước Ready vì
+fixture `r34/test.sqlite` còn `user_version=13` trong khi bundle F6 yêu cầu
+schema 19. Không dùng hai kết quả này để kết luận gameplay.
+
+Đã tạo fixture riêng từ DB schema 19 hiện có
+`local/runs/qa-fixtures/qa1227-monster-full-r4.sqlite` và chạy lại trên cùng
+bundle F6. `qa1227-golem-sync-followup-r2` đạt **GOLEM-SYNC PASS**: hai client
+vào `MonGolem01`, paired Golem motion qua sáu mốc ảnh, relay không mất gói,
+thoát về lobby và DB hoàn tất. CATALOG cùng lượt đạt `373` map / `8.165` stock.
+Build: client `a94eb884…`, pack `4b24d062…`, VI; report SHA-256
+`2f0117793b6cc7ab1eeb904b6cc9cdab783a385027fded890f885a303758da05` tại
+`local/runs/qa1227-golem-sync-followup-r2/`. Kết quả chỉ áp dụng cho bundle,
+fixture và client hash này; các FAIL/BLOCKED lịch sử vẫn giữ nguyên.
