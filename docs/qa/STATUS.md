@@ -4565,3 +4565,14 @@ gắn lại slot 218, giữ slot 217, tháo/khôi phục, đóng-mở MyPage và
 Report SHA-256 `c2b955dc3ad1166acb8d7ebf96d3b833c5b54b7d4af1c1ab316af171c8bc6b1d`
 tại `local/runs/qa1221-profile-switch-codex-r3/`. Lượt r2 giữ BLOCKED do
 fixture item +15 đang đeo sẵn.
+
+### SHOP-SELL runtime regression · candidate current · 21/12/2026
+
+Fixture `visual65.sqlite3` giữ huy hiệu `1600033` trong túi ở trạng thái
+standard S1 (DB SHA-256 `f2167bbcf075925e8a0fbb70b57e9deb14c0d0914165c9e026ab76b299836454`)
+và dùng golden resale VI đã ghim. Lượt
+`qa1221-shop-sell-codex-r4` đạt **SHOP-SELL PASS** và
+**SHOP-SELL-NAME PASS**: hủy bán không mutation, bán đúng một lần hoàn
+`20.000` Lucci, relogin giữ trạng thái và tên huy hiệu trong receipt khớp
+prompt. Report SHA-256 `882db26468e79330a3c7897934935792ca4d7f1c1c31a5dc1b210083ed9a60f3`.
+Các lượt r1–r3 giữ nguyên raw fixture/harness FAIL/BLOCKED.
