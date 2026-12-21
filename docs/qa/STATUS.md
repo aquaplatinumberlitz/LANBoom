@@ -1,5 +1,26 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Current multiplayer priority follow-up · 21/12/2026
+
+`qa1227-ranked-r4/runtime` chạy trên bundle order-fix SHA-256
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd` với DB
+rank schema 19 fixture SHA-256 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`.
+Đấu Rank/Siêu cấp đã kiểm queue → bot room → Ready → trận thật → `175/180`,
+sidecar ELO cập nhật `1000 → 983`, logout/relogin giữ rating và history.
+Đây là **PASS_CANDIDATE** cho lifecycle một người + bot; chưa thay thế yêu
+cầu full multiplayer rank thắng/thua nhiều người.
+
+`qa1227-tournament-r4-schema19/runtime` đã kiểm mở `TournamentElim695`, nhận
+`S→C 519`, bot room, `196`, bomb/action packets, `175/180`, result UI trên
+bundle hiện tại. Đây là **PASS_CORE_CANDIDATE round-0**; chưa đóng full bracket
+QF/SF/Final hoặc champion persistence trên hash hiện tại.
+
+`qa1227-shop-open-r4` và `qa1227-bag-open-r4` đều chạy Wine thật trên cùng
+bundle, DB schema 19 và CATALOG `373` map / `8.165` stock. `SHOP-OPEN` và
+`BAG-OPEN` **PASS** trong phạm vi hash hiện tại; report lần lượt có SHA-256
+`2f6061d3563d3b7181cc7c0392d54387d570ea736a603d90847bc3dcbacc75cd` và
+`3a7936f3b33b128c2c4f1fd4fc39a0b8cc57256f73824980757095bec814943d`.
+
 ### PVP-FOUR full F6 result-settle rerun · 21/12/2026
 
 `qa1227-pvp-four-orderfix-r4-settle4` chạy bốn client Wine thật trên bundle
