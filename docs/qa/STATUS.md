@@ -4533,3 +4533,13 @@ Kiểm chứng hiện hành:
 Kết luận này chỉ xác nhận reachability/policy, không thay thế runtime semantic cho
 Sensor, Bond/Trap hoặc các item đang `NOT TESTED`. Nếu mở lại bất kỳ nhóm nào, phải
 thêm fixture, oracle và ca runtime trước khi đưa weight khác 0.
+
+### GE-BUG-015 runtime probe · current QA branch `667383a4` · 21/12/2026
+
+`qa1221-gebug015-runtime-codex-r1` đã dùng fixture kiểm soát level 16/31
+`local/runs/qa1217-level-plus-controlled-fixture.json` và catalog đạt PASS
+(373 map, 8.165 stock), nhưng BoomServer dừng trước khi S1 Ready với
+`account worker startup: Backend(Schema)`. Runner giữ raw verdict `FAIL`
+(`local/runs/qa1221-gebug015-runtime-codex-r1/qa_report.json`); QA phân loại
+lượt này là **BLOCKED / fixture-schema**, chưa có gameplay evidence để kết luận
+level/medal. Không lặp lại cùng DB cho đến khi fixture được migrate đúng schema.
