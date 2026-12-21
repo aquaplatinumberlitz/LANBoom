@@ -211,6 +211,36 @@ mỗi đường chuyển dễ lỗi thử bấm sớm, bấm lặp và thoát gi
 ngắn có thể phát lại. Không click ngẫu nhiên. Không thay mục tiêu kiểm từng mode
 bằng một số trận đại diện.
 
+### Chính sách kiểm item trong trận trước Open Beta
+
+Không chạy thủ công từng SKU trong một trận. Cách đó tốn nhiều giờ nhưng vẫn
+không chứng minh được các SKU dùng chung một đường xử lý. Thay vào đó:
+
+1. **Quét toàn bộ dữ liệu:** `CATALOG` phải kiểm mọi dòng Shop và drop table:
+   item ID, loại, giá, tiền tệ, sprite key, slot, điều kiện nhân vật, hạn thuê,
+   stack/charge và map xuất hiện. Một SKU không có đường ánh xạ hoặc có cảnh báo
+   phải giữ `FAIL`/`BLOCKED` riêng; không suy theo món cùng tab.
+2. **Chạy thật toàn bộ cơ chế:** mỗi đường packet/effect khác nhau phải có ít
+   nhất một SKU đại diện trên client thật, hai phía khi có đồng bộ, và kiểm
+   pickup → dùng → hiệu ứng → charge/stack → kết quả → relogin. Các item từng
+   gây crash, disconnect, sai giao dịch, sai sprite hoặc có packet riêng phải
+   kiểm **đúng SKU**, không dùng mẫu thay thế.
+3. **Bộ P0 bắt buộc:** Kim/Niddle (tự cứu và cứu đồng đội), Khiên/Shield (đủ
+   số lần chặn), La bàn/Scanner (hiệu ứng reveal và góc nhìn peer), Bond/Dart/
+   Trap, Bomb/Fire/MaxPower, Shoe/Roller/Punch, Vehicle/Airship, RemoteBomb và
+   Drill. Chạy các nhánh này trong PvP, Monster và Boss/Săn thủ lĩnh khi mode
+   cho phép; item map-specific phải được kiểm trên map sinh ra nó.
+4. **Biến thể còn lại:** những SKU chỉ khác sprite, tên, màu hoặc thời hạn có
+   thể dùng pairwise representative sau khi catalog và ánh xạ sprite đã PASS.
+   Mỗi nhóm vẫn phải có một SKU vĩnh viễn, một SKU thuê/hết hạn (nếu có), một
+   SKU bị khóa nhân vật và một SKU ở biên giá/stack khi các thuộc tính đó tồn tại.
+
+`PVP-RESCUE` chỉ chứng minh nhánh cứu đồng đội và không tự đóng nhánh Kim tự
+cứu. `ITEM-DRILL-RUNTIME` và `ITEM-REMOTE-BOMB-RUNTIME` phải nhận được pickup
+`124/165` trước khi chấm hành vi; thiếu pickup là `BLOCKED`, không được đổi thành
+`PASS` vì server đã vào trận. Báo cáo phải tách rõ `data`, `display` và
+`behavior` cho từng nhóm item.
+
 **Ví dụ `ROOM-TEAM-EARLY`:** sau yêu cầu 585, chọn màu khi nút dùng được nhưng
 trước khi ghi xong setup. Xác nhận yêu cầu 97 đến trong khoảng này, cả hai máy
 thấy màu cuối server nhận, không văng, chơi được và trở về phòng. Bấm hai lần

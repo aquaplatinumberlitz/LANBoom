@@ -1,5 +1,42 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### T1 static regression trên main sau F6 · 21/12/2026
+
+Lượt `qa1221-main-item-t1-r1` chạy trên main `cccbfa490b446edd103415ee5195e2950599e535`
+với server candidate `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`.
+`CATALOG` đạt **PASS** (373 map geometries, 8.165 stock rows), L10N đạt **PASS**
+(giới hạn UI, không phải bằng chứng runtime), và `RUST` đạt **PASS 46/46**.
+Report SHA-256 `d1fa359c5b284ce04a839fe39c2ce6b3578964b67b2771e10dd6ef96bdf99e7b`.
+Đây là bằng chứng static/wire trên main; không đóng các ca Wine item đang `BLOCKED`.
+
+### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
+
+Sau khi `e940e213` đã nằm trong `main` qua merge `fb948cf7`, lượt
+`qa1220-main-postf6-t1-r1` chạy trên HEAD `68761863` đạt **PASS** cho
+`CATALOG` (373 map geometries, 8.165 stock rows), `L10N` (giới hạn UI, không
+runtime claim) và `RUST` (46 test server/wire/tunnel). Report SHA-256
+`51c546a890b29172b60788fd0dd72b8719408ad323c86cdd966fbbfbd8f8e13e`.
+Đây là baseline tĩnh mới, không thay thế kiểm Wine.
+
+Đợt đóng gói candidate VI/EN/KO `qa1220-pack-main-vi-en-ko-r2` đã chạy qua
+kiểm catalog/l10n và sprite, nhưng dừng **BLOCKED (hạ tầng đóng gói)** ở
+preflight vì file Wine đầu vào được ghim `e9bb476652a5f428c3bbf2f4e20587bc8eeffca5d6bee7d2d58f7823cf089cef`
+không còn có trong host-local checkout. Không tự đổi pin, không thay binary
+nguồn và không chấm runtime từ candidate chưa đóng gói; log/manifest được giữ
+ở `local/runs/qa1220-pack-main-vi-en-ko-r2/`.
+
+Để tiếp tục độc lập trong khi block đóng gói còn mở, lô EN trên archive F6
+đã ghim `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`
+được chạy với server `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`
+và DB fixture riêng. `qa1220-shop-en-f6-current-r5` giữ **FAIL_RUNTIME**
+`S1 exited before ready (code 1)`; `SHOP-OPEN` kéo theo **BLOCKED**. Report
+SHA-256 `34f1f8fc98fa775ca96197a805d8db13a0b80ed6f1f7cd0a19266672163479e7`.
+Các lượt r3/r4 giữ nguyên raw do lần lượt lỗi refs tương đối và cùng lỗi S1;
+không quy kết cho Shop/locale. Bước kế tiếp là tái lập S1 bằng fixture tối
+giản hoặc dùng candidate đóng gói có pin hợp lệ, sau đó mới chạy lại RC3-18
+EN và KO; không lặp lượt Wine hiện tại vô hạn.
+
+
 ### Shop catalog alignment on F6 candidate · 20/12/2026
 
 `SHOP-FULL` được chạy lại sau khi đồng bộ `server/shop-ssi1/fxstock0.ini` và
@@ -3395,3 +3432,48 @@ hoặc MyPage.
 `L10N PASS` và `RUST PASS` (46 test). Đây là baseline static/wire mới trên HEAD
 `f034b6ca`; không thay thế các verdict runtime và không cộng chéo baseline RC2/
 RC3/RC4.
+
+
+### Item runtime mở rộng: Drill và RemoteBomb — 21/12/2026
+
+Đã thêm hai ca hồi quy dùng chung `ITEM-DRILL-RUNTIME` và `ITEM-REMOTE-BOMB-RUNTIME`. Cả hai yêu cầu pickup `124/165` trước khi chấm hành vi dùng item; runner phân loại thiếu pickup là **BLOCKED**, không tạo FAIL gameplay giả.
+
+Bundle QA đã verify bằng `kr-package.py verify`: Drill archive SHA-256 `a6c050121aa4453d2b0d2b59f4c2affe93dd4c4c4e713571b6bbbf010c50c7bc`, RemoteBomb `c4b0c8ea145d9094a2c2278222b04d6d998b122317da9ada50e00b88206b3beb`. Wine thật `qa1221-item-drill-f6-r11` và `qa1221-item-remotebomb-f6-r11` đều vào Forest07 nhưng client chỉ phát movement `127/sub39`, không phát pickup `124`; verdict hiện tại **BLOCKED**. Evidence report: `local/runs/qa1221-item-drill-f6-r11/qa_report.json` (SHA-256 `8a194c1ac7b182590f06dd432ba44670854c6989cd2daae725b83bf2cbb1da2f`) và `local/runs/qa1221-item-remotebomb-f6-r11/qa_report.json` (SHA-256 `05ebba3d2a39f4ec864e86fc9fe9d6115affdb4c26b568bc06aec091fbf3c30b2`). Chưa kết luận logic item hỏng và chưa nâng PASS từ Rust-only evidence; cần đối chiếu input/client KR hoặc floor `582` nguyên bản trước khi đo tiếp `127/sub3 → 170/sub3` và `118/159 → 122 → 158`.
+
+### Item runtime pickup follow-up — 21/12/2026
+
+Hai bundle group-1 mới đặt Drill `149` và RemoteBomb `150` vào ô ẩn
+`(row=1,col=4)` để kiểm tra giả thuyết pickup cần semantics hidden/group-1.
+Cả hai chạy Wine thật trên commit `cbee0c65606fa1143482af52e65a246ec7b5744b`,
+CATALOG vẫn PASS (373 map, 8.165 stock), nhưng client vẫn chỉ phát movement
+`127/sub39`, không phát pickup `124/165`. `ITEM-DRILL-RUNTIME` và
+`ITEM-REMOTE-BOMB-RUNTIME` tiếp tục **BLOCKED**; không kết luận logic item hỏng.
+
+Evidence mới: `local/runs/qa1221-item-drill-f6-r11-hidden-v3/qa_report.json`
+(SHA-256 `8645968bd0939b5a80758d784affdd8d30fa477c444ac75921656d7295612075`)
+và `local/runs/qa1221-item-remotebomb-f6-r11-hidden-v3/qa_report.json`
+(SHA-256 `c48c374b096bb0ec5b074833afaea31f3f81738a6bc83e43be01fd8aadc0461b`).
+Bước tiếp theo là đối chiếu input/client KR và floor `582` nguyên bản để xác định
+điều kiện reveal/pickup; giữ nguyên mọi run BLOCKED trước đó.
+
+### Quyết định phạm vi item ingame trước Open Beta · 21/12/2026
+
+Không kiểm thủ công toàn bộ SKU trong trận. QA sẽ quét **toàn bộ catalog và
+drop table** bằng `CATALOG`, sau đó kiểm runtime **đủ mọi cơ chế xử lý** bằng
+SKU đại diện. Các SKU có packet/effect riêng hoặc từng gây lỗi phải kiểm đúng
+SKU; biến thể chỉ khác sprite/tên/màu có thể dùng pairwise sau khi ánh xạ dữ liệu
+đã PASS. Không lấy một món mẫu để suy PASS cho cả nhóm.
+
+Hàng P0 runtime cần đóng gồm Kim/Niddle tự cứu và cứu đồng đội, Khiên/Shield,
+La bàn/Scanner, Bond/Dart/Trap, Bomb/Fire/MaxPower, Shoe/Roller/Punch,
+Vehicle/Airship, RemoteBomb và Drill. Mỗi ca phải quan sát pickup, sử dụng,
+hiệu ứng ở máy chủ và peer, charge/stack, kết quả trận và relogin; item
+map-specific phải kiểm trên map sinh ra nó. `PVP-RESCUE` hiện chỉ bao phủ cứu
+đồng đội, chưa đóng Kim tự cứu. `ITEM-DRILL-RUNTIME` và
+`ITEM-REMOTE-BOMB-RUNTIME` vẫn **BLOCKED** vì client chưa phát pickup `124/165`,
+không phải FAIL logic item.
+
+Phạm vi này giảm số trận lặp nhưng vẫn giữ mục tiêu không bỏ sót cơ chế, lỗi
+giao dịch, lỗi đồng bộ và lỗi crash. Coverage phải ghi riêng `data`, `display`
+và `behavior`; những SKU/nhánh chưa có bằng chứng tiếp tục là `NOT TESTED` hoặc
+`BLOCKED`.
