@@ -196,8 +196,8 @@
           "drop_weight": 300
         }
       ],
-      "status": "candidate_fixture_only",
-      "limitation": "The current Wine item runner is Forest07-only; hazard/bubble timing and peer behavior remain untested."
+      "status": "raw_pack_row_policy_disabled",
+      "limitation": "The current Rust item scope sets this source row's effective weight to 0; it is not a valid runtime fixture until KR authority and server policy are established."
     },
     {
       "item": "HollowBomb",
@@ -219,8 +219,8 @@
           "drop_weight": 350
         }
       ],
-      "status": "candidate_fixture_only",
-      "limitation": "Distinct blast/terrain behavior and peer relay still require a dedicated runtime recipe."
+      "status": "raw_pack_row_policy_disabled",
+      "limitation": "The current Rust item scope sets this source row's effective weight to 0; it is not a valid runtime fixture until KR authority and server policy are established."
     },
     {
       "item": "Potion",

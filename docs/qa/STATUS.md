@@ -323,11 +323,12 @@ chung; không coi việc đăng ký ca là bằng chứng đã chạy.
 
 Scanner và Bond/Trap hiện đã dùng handler Wine chung trong `tools/qa/wine.py`:
 hai ca ghi pickup/use/peer evidence và tự giữ `BLOCKED` khi thiếu oracle hiệu ứng.
-Oxygen và HollowBomb hiện đã có fixture candidate hợp lệ trong gói F1 hiện hành,
-nhưng runner vẫn khóa đường item vào Forest07 nên chưa được chạy runtime. Factory07
-và NXCL_Factory07 có Oxygen; Tomb01 và NXCL_Camp08 có HollowBomb. Hash và giới hạn
-được ghim tại `golden/item-support-audit.json`. Potion không có drop hợp lệ trong
-gói F1 này; không được bơm Potion vào Forest07 hoặc nới policy chỉ để vượt preflight.
+Oxygen và HollowBomb chỉ có dòng drop trong dữ liệu pack thô; policy hiện hành trong
+`rust/data/g1-item-drops.json` đặt trọng số hiệu lực của các dòng này về `0`, nên
+chưa phải fixture runtime hợp lệ. Factory07/NXCL_Factory07 và Tomb01/NXCL_Camp08
+được giữ làm nguồn đối chiếu có hash, không dùng để chấm PASS. Potion cũng không có
+drop hợp lệ trong gói F1 này; không được bơm item vào Forest07 hoặc nới policy chỉ
+để vượt preflight. Cả ba nhóm cần xác minh luật KR và policy server trước khi test.
 Nitro, Fuel và CookieRoller vẫn cần mode/fixture riêng trước khi mở handler tương ứng.
 
 Lượt `qa1221-item-scanner-head-r1` đã chạy end-to-end trên Wine và phát hiện
