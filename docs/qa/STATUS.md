@@ -24,6 +24,16 @@ không phát pickup opcode `124`. Report tại
 tại chỉ được nâng lại sau khi có fixture placement khớp package và chứng minh
 được route pickup.
 
+Đã thử fixture package-matched `qa1227-item-dart-cookie07-r1/r2/r3` vì
+`Cookie07` của chính archive hiện tại có hai placement Dart (`x=5,9; y=4`).
+r1 bị chặn do thiếu `unshare -Urn`, r2 do đường dẫn fixture tương đối; cả hai
+được giữ làm lỗi harness. Sau khi sửa đúng namespace và dùng đường dẫn tuyệt
+đối, r3 vẫn **BLOCKED map-selector/fixture reachability** trước gameplay:
+client chọn `Forest07` và không expose `Cookie07` trong picker recipe phòng
+thường (`item fixture requires Cookie07 room`). Không sửa runner để bấm tọa độ
+ngoài danh sách map; cần một fixture/map-mode được client hiện tại công khai
+hoặc route map được chứng minh trước khi đánh pickup Dart.
+
 Tiếp theo chuyển sang một ca multiplayer độc lập trên bundle hiện tại. Không
 lặp Needle (đã xác định mismatch CAhero/client) hoặc PVP-SIX (đang thiếu capture
 result ghế A) cho tới khi runner/oracle được cải thiện.
