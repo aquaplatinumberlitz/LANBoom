@@ -9,6 +9,12 @@ gameplay khỏi lỗi oracle/harness.
 | Run | Ca | Kết quả hiện tại | Giới hạn / bằng chứng |
 |---|---|---|---|
 | `qa1221-multiplayer-pvp-r1` | `PVP-FOUR` | **FAIL harness-oracle** | Hai stream nhận `175/180`, ledger `30/30` và `100/100`; lỗi `both result panels` chưa có golden kết quả khớp bundle. Report `038c1f7172ebe63dbb484f0942e48bfe952e1be6e5fe5513b560bace90f10fe6`. |
+| `qa1219-pvp-rewards-result-fix` | `PVP-REWARDS` | **PASS** | Hai ván liên tiếp, receipt/thưởng và DB đúng một lần. Candidate package: client `a94eb884…`, pack `4b24d062…`, companion `c4d77fdea…`; report `ff7c8e78cb6cc09aeaa09beb805ac3cc37ea6c419b4647c152ef6d1d7f7d869d`. |
+| `qa1219-pvp-four-after-chardeco` | `PVP-FOUR` | **PASS** | PvP 2v2 hoàn tất, bốn kết quả/thanh toán và DB khớp. Cùng candidate package ở trên; report `74ffa860fe0e462eecc29b4c3067bb27d5bd76a63e9669c3f4157c9aafc51a7a`. |
+| `qa1219-pvp-four-drop-after-chardeco` | `PVP-FOUR-DROP` | **PASS** | Host rớt, ba client còn lại tiếp tục, settlement và rejoin đúng. Cùng candidate package ở trên; report `7f230efe7795308638bb71bd35f4f4610970d7adb5ac3ed5d17b763b12c94385`. |
+| `qa1219-pvp-quit-result-fix` | `PVP-QUIT` | **PASS** | Host thoát khi đồng đội còn sống, trận chốt đúng sau loại cuối, DB không thưởng lặp. Cùng candidate package ở trên; report `9b202f7d759c6bc2ea2786a68e00f910f898ac03209134d7661870c831d7c5a0`. |
+| `qa1219-pvp-six-result-fix-r2` | `PVP-SIX` | **PASS** | Ba đội 2v2v2, sáu bảng kết quả, nhãn và thanh toán khớp. Cùng candidate package ở trên; report `267ccdfccf04fdc66f9fe351a546ce631eca57145b6ecfa8d3a1bfa9581c328b`. |
+| `qa1219-pvp-draw-after-chardeco` | `PVP-DRAW` | **PASS** | Hai phía bị loại đồng thời, bốn nhãn hòa và settlement đúng một lần. Cùng candidate package ở trên; report `01fc841b73895708dfe1e54777b372f8738dd264754a85fb8975e4f5e8e0e1bd`. |
 | `qa1221-multiplayer-monster-picker-r2` | `PVE-MOBS` picker | **PASS** | Full candidate, `373` map / `8.165` stock; `MONSTER-FIRST` đạt. Report `a58daf1a89054d23a99b754a294ec3a549e641b0c515b7a0c0df635cc3e1896f`. |
 | `qa1221-multiplayer-monster-runtime-r1` | `PVE-MOBS` runtime | **BLOCKED** | Trận thật chạy nhưng hai người bị loại trước mục tiêu; chỉ hạ `8/18` Golem. Report `946e0ee6bd2ef64bdaf08bb7d1fe425d31bbb83515aa405b286d8f52ffe4128f`. |
 | `qa1222-pve-mobs-runtime-r2-client95d` | `PVE-MOBS` semantic chain | **PASS** | Cùng package/server/DB hash với candidate 100 ms: MonGolem01 thắng, roster/AI MonPen01, hit sync và defeat settlement đều PASS. Report `77f1b6f9f95b2e3b68a9fe75c0892dacb657a270a09ddbdc63d7afaa0f69444a`. |
