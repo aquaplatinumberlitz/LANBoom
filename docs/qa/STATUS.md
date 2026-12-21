@@ -4555,3 +4555,13 @@ không văng hoặc mất đồng bộ. Report SHA-256
 `1e5e9a62a6a92215ef6d8025cdec7d20774d1aab17a2e401aa539e9ec2fbd515` tại
 `local/runs/qa1221-gebug015-runtime-codex-r2/`. Lượt r1 giữ nguyên raw
 `FAIL`/fixture-schema và không bị ghi đè.
+
+### PROFILE-SWITCH runtime regression · candidate current · 21/12/2026
+
+Fixture v2 giữ item `1600040` trong túi và tháo riêng slot 218 trước ca
+(DB SHA-256 `18632c7ac179e2b4e55f605b341792fd88c265f2f4005a1ab35a7ccc6d95e5a7`).
+`qa1221-profile-switch-codex-r3` đạt **PROFILE-SWITCH PASS**: chọn nhân vật 8,
+gắn lại slot 218, giữ slot 217, tháo/khôi phục, đóng-mở MyPage và về lobby đúng.
+Report SHA-256 `c2b955dc3ad1166acb8d7ebf96d3b833c5b54b7d4af1c1ab316af171c8bc6b1d`
+tại `local/runs/qa1221-profile-switch-codex-r3/`. Lượt r2 giữ BLOCKED do
+fixture item +15 đang đeo sẵn.
