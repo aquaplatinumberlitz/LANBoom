@@ -6,6 +6,8 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+from PIL import Image
+
 from qa.cases import registry
 from qa.model import (
     WRITES,
@@ -28,6 +30,54 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_scanner_semantic_negative_control_is_required_when_pinned(self):
+        from qa.wine import Batch
+
+        with tempfile.TemporaryDirectory() as d:
+            batch = Batch.__new__(Batch)
+            batch.cfg = {
+                "semantic_oracle": {
+                    "scanner_cell": [11, 1],
+                    "hidden_item_cell": [11, 3],
+                    "distance_tiles": 2,
+                    "negative_hidden_item_cell": [11, 4],
+                }
+            }
+            batch.dest = Path(d)
+            before = Image.new("RGB", (608, 560), "black")
+            after = before.copy()
+            # Positive target changes; the out-of-range control stays black.
+            for x in range(128, 168):
+                for y in range(480, 520):
+                    after.putpixel((x, y), (255, 255, 255))
+            result = batch._scanner_semantic_evidence(before, after)
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["negative_control"]["distance_tiles"], 3)
+            self.assertTrue(result["negative_control"]["unchanged"])
+
+    def test_scanner_semantic_negative_control_rejects_unbounded_reveal(self):
+        from qa.wine import Batch
+
+        with tempfile.TemporaryDirectory() as d:
+            batch = Batch.__new__(Batch)
+            batch.cfg = {
+                "semantic_oracle": {
+                    "scanner_cell": [11, 1],
+                    "hidden_item_cell": [11, 3],
+                    "distance_tiles": 2,
+                    "negative_hidden_item_cell": [11, 4],
+                }
+            }
+            batch.dest = Path(d)
+            before = Image.new("RGB", (608, 560), "black")
+            after = before.copy()
+            for x in range(128, 208):
+                for y in range(480, 520):
+                    after.putpixel((x, y), (255, 255, 255))
+            result = batch._scanner_semantic_evidence(before, after)
+            self.assertEqual(result["status"], "FAIL")
+            self.assertFalse(result["negative_control"]["unchanged"])
+
     def test_item_evidence_replay_checks_hashes_but_keeps_gameplay_blocked(self):
         from qa.item_replay import replay
 

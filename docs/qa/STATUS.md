@@ -4343,3 +4343,20 @@ PASS của một SKU chỉ áp dụng cho fixture và cơ chế đã ghim, khôn
 bộ catalog. Sensor, Scanner và Bond/Trap vẫn **BLOCKED** vì thiếu oracle runtime
 về hiệu ứng/thời hạn/peer; Potion vẫn **BLOCKED** ở preflight kind `147`, còn
 Drill và RemoteBomb chỉ dùng verdict PASS của các run đã ghim hash riêng.
+
+### Scanner negative-range control · 21/12/2026
+
+Runner `tools/qa/wine.py` nay hỗ trợ `semantic_oracle.negative_hidden_item_cell`
+để kiểm một ô ẩn ngoài bán kính công bố, dùng cùng ngưỡng RGB mean `5.0` để
+tránh coi animation nhỏ là reveal. Unit test runner đạt **38/38 PASS**.
+
+`qa1221-item-scanner-semantic-r8-negative2` giữ nguyên **FAIL** lịch sử do
+ngưỡng cũ quá nhạy (`delta_mean=1.076` ở ô âm). Lượt sạch
+`qa1221-item-scanner-semantic-r8-negative3` trên archive có hash
+`39b79e4622afa02797253ce5b26b6633c6a83faed51e30338eb4be658e3ba3be` đạt
+CATALOG `373` map / `8.165` stock và ghi nhận: ô cách 2 đổi
+`target_delta_mean=8.016`, ô cách 3 chỉ `1.076` (`unchanged=true`). Đây là
+bằng chứng **PASS cho reveal cục bộ/range âm**, không đóng toàn bộ ca:
+duration, charge/expiry, peer view và round reset vẫn **BLOCKED**.
+Report SHA-256 `0dd3f5fb8d6c39f948a36e42268a39c26ca4b4e4aedfde782416c02ce43f1002`;
+observation SHA-256 `c8fcefe578cac8344e7a2a4073b55e101919bc864485cbbe9f295664f5447dc9`.

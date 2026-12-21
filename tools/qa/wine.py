@@ -1646,6 +1646,33 @@ class Batch:
             target_after = tile_crop(after, hy, hx)
             target_diff = ImageChops.difference(target_before, target_after)
             mean = sum(ImageStat.Stat(target_diff).mean) / 3
+            # Optional negative control: a second hidden item outside the
+            # claimed two-tile range must remain unchanged. Without this
+            # fixture field, preserve the earlier positive-only observation.
+            negative_result = None
+            negative = oracle.get("negative_hidden_item_cell")
+            if negative is not None:
+                if not isinstance(negative, (list, tuple)) or len(negative) != 2:
+                    raise ValueError("negative_hidden_item_cell must be [row, col]")
+                ny, nx = int(negative[0]), int(negative[1])
+                if not (0 <= ny < height and 0 <= nx < width):
+                    raise ValueError("negative hidden cell outside Forest07")
+                negative_before = tile_crop(before, ny, nx)
+                negative_after = tile_crop(after, ny, nx)
+                negative_diff = ImageChops.difference(negative_before, negative_after)
+                negative_mean = sum(ImageStat.Stat(negative_diff).mean) / 3
+                negative_before.save(self.dest / "scanner-semantic-before-negative.png")
+                negative_after.save(self.dest / "scanner-semantic-after-negative.png")
+                negative_result = {
+                    "hidden_item_cell": [ny, nx],
+                    "distance_tiles": abs(ny - sy) + abs(nx - sx),
+                    "delta_mean": round(negative_mean, 3),
+                    "threshold": 5.0,
+                    # The arena animates between screenshots, so a tiny
+                    # non-zero diff is expected. The same bounded RGB mean
+                    # threshold used for the positive tile is the oracle.
+                    "unchanged": negative_mean < 5.0,
+                }
             controls = []
             for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
                 cy, cx = hy + dy, hx + dx
@@ -1655,11 +1682,16 @@ class Batch:
             target_before.save(self.dest / "scanner-semantic-before-target.png")
             target_after.save(self.dest / "scanner-semantic-after-target.png")
             result = {
-                "status": "PASS" if mean >= 5.0 and target_diff.getbbox() else "FAIL",
+                "status": "PASS" if (
+                    mean >= 5.0
+                    and target_diff.getbbox()
+                    and (negative_result is None or negative_result["unchanged"])
+                ) else "FAIL",
                 "hidden_item_cell": [hy, hx],
                 "scanner_cell": [sy, sx],
                 "distance_tiles": distance,
                 "target_delta_mean": round(mean, 3),
+                "negative_control": negative_result,
                 "control_delta_means": controls,
                 "threshold": 5.0,
                 "control_max_delta_mean": round(max(controls, default=0.0), 3),

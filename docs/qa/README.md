@@ -281,6 +281,11 @@ không chứng minh được các SKU dùng chung một đường xử lý. Thay
    tại, nên không được ép vào fixture trận để tạo PASS giả. Giữ kiểm dữ liệu
    Shop/drop và mở ca runtime riêng chỉ khi có bằng chứng client KR về một
    đường packet/effect hợp lệ.
+   Với Scanner, fixture semantic có thể thêm `negative_hidden_item_cell` ở
+   khoảng cách ngoài bán kính được tuyên bố; runner phải thấy ô trong phạm vi
+   đổi và ô âm không đổi trước khi ghi nhận bằng chứng reveal. Kết quả này
+   vẫn chỉ là bằng chứng hành vi cục bộ, chưa tự đóng các yêu cầu thời hạn,
+   charge, peer và reset vòng.
 4. **Biến thể còn lại:** những SKU chỉ khác sprite, tên, màu hoặc thời hạn có
    thể dùng pairwise representative sau khi catalog và ánh xạ sprite đã PASS.
    Mỗi nhóm vẫn phải có một SKU vĩnh viễn, một SKU thuê/hết hạn (nếu có), một
