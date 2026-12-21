@@ -469,6 +469,7 @@ sống/chết, timing, peer sync và nguy cơ văng:
 |---|---|---|---|
 | `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
 | `ITEM-SHIELD-BLOCK` | P0 | **PASS** | `qa1221-item-shield-r21`: chặn tia đầu, đúng một lần tiêu hao, peer `shield170`, hết hạn rồi chết/settlement |
+| `ITEM-SCANNER-RUNTIME` | P1 | **PASS** | `qa1221-item-scanner-semantic-r9-codex`: reveal local ở 2 ô, negative control ở 3 ô, một charge, không peer effect; round reset riêng chưa kiểm |
 | `ITEM-SENSOR-USE` | P1 | **BLOCKED** | `qa1221-item-sensor-r9`: đủ 6 lần `127/sub0 kind=152`, lần thứ 7 không phát và không có packet peer; ảnh sau 30 giây vẫn chưa đủ golden KR để kết luận duration/expiry/ý nghĩa hiệu ứng. Raw r6 vẫn giữ nguyên |
 | `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
 | `ITEM-DART-RUNTIME` | P1 | **PASS** | `qa1221-item-dart-r7`: pickup, `127/sub0 kind=143`, `138`, peer `172`, không văng |
@@ -478,8 +479,9 @@ sống/chết, timing, peer sync và nguy cơ văng:
 
 Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
 lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
-được suy rộng cho Shield/Sensor; Sensor và Scanner vẫn là blocker Open Beta của nhóm item
-dùng trong trận. R9 đã sửa recipe để giữ ván sống qua mốc 30 giây; r6 bị giữ
+được suy rộng cho Shield/Sensor; Sensor và Bond/Trap vẫn là blocker Open Beta của nhóm item
+dùng trong trận. Scanner đã PASS trong phạm vi local-reveal fixture nêu trên.
+R9 đã sửa recipe để giữ ván sống qua mốc 30 giây; r6 bị giữ
 nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
 
 ### Ma trận cơ chế item trong trận
@@ -491,14 +493,15 @@ Bảng phân loại static-to-runtime hiện hành được ghim tại [`golden/
 charge, expiry hoặc hiệu ứng peer khác.
 
 Các ca chưa hoàn tất runtime vẫn đã được đăng ký trong `tools/qa/cases.py` với trạng
-thái theo dõi riêng: `ITEM-SCANNER-RUNTIME`, `ITEM-BOND-TRAP-RUNTIME`,
+thái theo dõi riêng: `ITEM-BOND-TRAP-RUNTIME`,
 `ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`, `ITEM-NITRO-RUNTIME`,
 `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME` và `ITEM-COOKIE-ROLLER-RUNTIME`.
 Runner sẽ giữ chúng `NOT TESTED`/`BLOCKED` cho đến khi có fixture và thao tác dùng
 chung; không coi việc đăng ký ca là bằng chứng đã chạy.
 
-Scanner và Bond/Trap hiện đã dùng handler Wine chung trong `tools/qa/wine.py`:
-hai ca ghi pickup/use/peer evidence và tự giữ `BLOCKED` khi thiếu oracle hiệu ứng.
+Scanner đã dùng handler Wine chung trong `tools/qa/wine.py` và đạt PASS theo
+local-reveal oracle; Bond/Trap vẫn dùng handler chung nhưng tự giữ `BLOCKED`
+khi thiếu oracle trigger/effect.
 Oxygen và HollowBomb chỉ có dòng drop trong dữ liệu pack thô; policy hiện hành trong
 `rust/data/g1-item-drops.json` đặt trọng số hiệu lực của các dòng này về `0`, nên
 chưa phải fixture runtime hợp lệ. Factory07/NXCL_Factory07 và Tomb01/NXCL_Camp08
@@ -527,7 +530,7 @@ Bond/Trap ở **BLOCKED**.
 | 21 | Dart / đạn điều khiển | 143 | **PASS** | `127/sub0` + `138` + peer `172` |
 | 22 | Oxygen / bình khí | 144 | **NOT TESTED** | Cần map/mode có hazard và oracle hết khí |
 | 23 | Needle / cứu hộ | 145 | **PASS** | Ca P0 Kim tự cứu; biến thể mode riêng chưa suy rộng |
-| 24 | Scanner / kính dò | 146 | **BLOCKED** | Đã thấy pickup và `127/sub0`; chưa xác nhận vật ẩn, phạm vi, thời hạn và đồng bộ peer |
+| 24 | Scanner / kính dò | 146 | **PASS** | Reveal local ở 2 ô, negative control ở 3 ô, một charge, không peer effect; round reset riêng chưa kiểm |
 | 25 | Potion / thuốc | 147 | **BLOCKED** | Preflight từ chối kind 147; chưa có mode/fixture hợp lệ và chưa kiểm thay đổi trạng thái/thời hạn |
 | 26 | Spring / lò xo | 148 | **PASS** | Hướng bắt buộc và peer đã kiểm |
 | 27 | Drill / khoan | 149 | **PASS** | Xóa thùng thật và relay peer |
@@ -4436,8 +4439,9 @@ SKU riêng phải chạy riêng nếu có opcode, timing, expiry, map/nhân vậ
 crash history hoặc điều kiện giao dịch khác. Mỗi cơ chế dùng chuỗi
 `pickup → use → effect → charge/stack → peer view → result → relogin/reset`.
 PASS của một SKU chỉ áp dụng cho fixture và cơ chế đã ghim, không lan sang toàn
-bộ catalog. Sensor, Scanner và Bond/Trap vẫn **BLOCKED** vì thiếu oracle runtime
-về hiệu ứng/thời hạn/peer; Potion vẫn **BLOCKED** ở preflight kind `147`, còn
+bộ catalog. Sensor và Bond/Trap vẫn **BLOCKED** vì thiếu oracle runtime về
+hiệu ứng/thời hạn/peer; Scanner đã được đóng PASS giới hạn bởi r9 ở phần trên.
+Potion vẫn **BLOCKED** ở preflight kind `147`, còn
 Drill và RemoteBomb chỉ dùng verdict PASS của các run đã ghim hash riêng.
 
 ### Scanner negative-range control · 21/12/2026
@@ -4466,10 +4470,9 @@ observation SHA-256 `c8fcefe578cac8344e7a2a4073b55e101919bc864485cbbe9f295664f54
 Namu Wiki xác nhận Scanner có bán kính hai ô và Sensor hiển thị vùng tia nước.
 Đây là oracle **static/semantic candidate**, không thay thế runtime.
 
-`ITEM-SCANNER-RUNTIME` vẫn **BLOCKED**: lượt negative control đã chứng minh ô
-trong bán kính đổi (`8.016`) và ô cách ba ô không đổi (`1.076`), nhưng chưa đo
-duration, charge/expiry, peer view và reset vòng. `ITEM-SENSOR-USE` vẫn
-**BLOCKED**: đã quan sát activation và ảnh local/peer, nhưng chưa có phép đo
+Lượt r8 negative-control của `ITEM-SCANNER-RUNTIME` là bằng chứng lịch sử trước
+recipe r9; r9 ở phần trên đã đóng Scanner trong phạm vi local reveal, một charge
+và không peer effect. `ITEM-SENSOR-USE` vẫn **BLOCKED**: đã quan sát activation
+và ảnh local/peer, nhưng chưa có phép đo
 duration/expiry và peer-visible effect đủ chắc. Không nâng verdict chỉ vì đã có
-golden tĩnh; ca Wine hiện tại vẫn phải chạy lại sau khi bổ sung các phép đo còn
-thiếu.
+golden tĩnh; round reset Scanner vẫn là ca riêng chưa chạy.
