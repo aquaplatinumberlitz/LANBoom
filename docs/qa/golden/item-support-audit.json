@@ -26,6 +26,11 @@
     {
       "path": "rust/crates/kr-service/src/pickups.rs",
       "status": "current_pickup_policy"
+    },
+    {
+      "path": "rust/data/g1-item-drops.json",
+      "sha256": "1801fffa8f873d851a81a64322eb6ca48d4906bcb5f1c750a569349cf40cf384",
+      "status": "current_effective_drop_scope"
     }
   ],
   "items": [
@@ -186,14 +191,16 @@
           "path": "local/runs/qa1220-f6-candidate/server/pack-data/Factory07.json",
           "sha256": "17326a4c7b9789c2dc058627b1c28001d291de5fa2a0b5a4f79746edd004137a",
           "drop": "Item/ItemOxygen",
-          "drop_weight": 300
+          "drop_weight": 300,
+          "effective_weight": 0
         },
         {
           "name": "NXCL_Factory07",
           "path": "local/runs/qa1220-f6-candidate/server/pack-data/NXCL_Factory07.json",
           "sha256": "351f3b247fe54143edb139629322bcea25d9b9c91d7d2754af56d117eb7434ab",
           "drop": "Item/ItemOxygen",
-          "drop_weight": 300
+          "drop_weight": 300,
+          "effective_weight": 0
         }
       ],
       "status": "raw_pack_row_policy_disabled",
@@ -209,14 +216,16 @@
           "path": "local/runs/qa1220-f6-candidate/server/pack-data/Tomb01.json",
           "sha256": "c9362bff118ebeb5c8e2dfb777701f1387c088eec9c3dfe4406b44085999e8d6",
           "drop": "HollowBomb",
-          "drop_weight": 200
+          "drop_weight": 200,
+          "effective_weight": 0
         },
         {
           "name": "NXCL_Camp08",
           "path": "local/runs/qa1220-f6-candidate/server/pack-data/NXCL_Camp08.json",
           "sha256": "279e8f54b70a032cc8cf8bd063b192969ad1451719cb6459c45e03d095e31569",
           "drop": "HollowBomb",
-          "drop_weight": 350
+          "drop_weight": 350,
+          "effective_weight": 0
         }
       ],
       "status": "raw_pack_row_policy_disabled",
