@@ -5035,3 +5035,15 @@ Report SHA-256 `b5eb71b8bce4dd4225d00b8cbb5efdf73186bfdb18f5eeb74baa1dcf5dd515b9
 tại `local/runs/qa1222-captain-six-contact-current-r2/qa_report.json`. Giữ
 raw setup error r1 và mọi FAIL/BLOCKED lịch sử; chưa suy rộng sang map khác,
 EN/KO hoặc Ready sớm.
+
+### CAPTAIN-SIX-IDLE current bundle retry · 22/12/2026
+
+Setup r1 chỉ lỗi đường dẫn fixture trước runtime và được giữ riêng. Retry
+`qa1222-captain-six-idle-current-r2` chạy Captain Forest07 sáu client thật;
+chỉ hai captain bị loại, các ghế còn lại đứng yên, nhưng cả sáu client vẫn nhận
+nhãn kết quả/thanh toán đúng và DB chỉ ghi một settlement. Ca
+`CAPTAIN-SIX-IDLE` **PASS** trong phạm vi bundle hiện tại.
+
+Report SHA-256 `26c012c8da60d86f618697f49b3afb25c25aa816d34f0020ee376099c3b9fb61`
+tại `local/runs/qa1222-captain-six-idle-current-r2/qa_report.json`. Giữ raw
+setup error r1 và các verdict lịch sử; chưa suy rộng sang map khác hoặc EN/KO.
