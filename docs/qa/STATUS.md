@@ -3547,3 +3547,12 @@ bóng nước, và Sensor goggles liên quan đến phạm vi nổ bóng nước
 `candidate`; thời lượng, charge, peer visibility và hiệu ứng chính xác của
 Scanner chưa có oracle đủ mạnh, nên `ITEM-SENSOR-USE`, `ITEM-SCANNER-RUNTIME`
 và `ITEM-BOND-TRAP-RUNTIME` vẫn **BLOCKED**.
+
+### Item policy regression sau rà soát Potion · 21/12/2026
+
+Chạy `flock local/runs/codex-orchestrator/.cargo-build.lock cargo test
+--manifest-path rust/Cargo.toml -p kr-service room_io_f1b_remote --
+--nocapture` trên HEAD `ac4c1023`: **7/7 PASS**. Bộ kiểm chứng giữ đúng
+policy Sensor/Shield, charge, Drill, RemoteBomb và detonation; không thay đổi
+gameplay/protocol và không nâng verdict runtime cho các item còn thiếu bằng
+chứng peer hoặc hiệu ứng.
