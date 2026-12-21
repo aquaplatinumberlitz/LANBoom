@@ -4697,3 +4697,21 @@ và dùng golden resale VI đã ghim. Lượt
 `20.000` Lucci, relogin giữ trạng thái và tên huy hiệu trong receipt khớp
 prompt. Report SHA-256 `882db26468e79330a3c7897934935792ca4d7f1c1c31a5dc1b210083ed9a60f3`.
 Các lượt r1–r3 giữ nguyên raw fixture/harness FAIL/BLOCKED.
+
+### Needle runtime rerun on orderfix bundle · 21/12/2026
+
+Trên bundle hiện tại `local/runs/qa1227-f6-orderfix-package-r2.tar.gz` (SHA-256
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd`),
+`ITEM-NEEDLE-SELF-RESCUE` chạy `qa1227-item-needle-r4` **FAIL** tại
+`native_tls_room_request 124`. Kiểm tra trực tiếp floor582 của bundle cho thấy
+Forest07 chỉ có hai item kind `0/1`, không có kind `145`; client không phát
+pickup `124`, nên đây là lỗi fixture/route và không phải bằng chứng server từ chối
+Kim. Report tại `local/runs/qa1227-item-needle-r4/qa_report.json`; hash chưa ghim vì report là bằng chứng local chưa commit.
+
+Đã thử ba candidate fixture QA riêng trên ổ phụ, lần lượt ghim floor Kim ở các ô
+Forest07 có thể tiếp cận; cả ba vẫn không phát `124`, nên chưa nâng ca thành
+PASS và không sửa gameplay mù. Các candidate không thay baseline và không được
+đưa vào release. Regression Rust cho life-action chạy `5/5 PASS` với bộ lọc
+`needle`; phần server không tái hiện lỗi trong unit/integration. Bước tiếp theo
+là tạo fixture map/profile có đường đi được chứng minh bằng packet/client capture,
+rồi chạy lại ca gốc; giữ nguyên mọi FAIL/BLOCKED lịch sử.
