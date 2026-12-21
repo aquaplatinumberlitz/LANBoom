@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item/catalog static regression · HEAD `c8934c2a` · 21/12/2026
+
+Lượt `qa1221-item-full-static-r1` chạy T1 trên candidate server archive
+`local/runs/qa1220-f6-candidate/BoomServer-Linux.tar.gz`. CATALOG đạt **PASS**
+với `373` map geometries và `8.165` stock rows; L10N đạt **PASS** giới hạn
+giao diện tĩnh; Rust đạt **PASS 46/46** regression được runner chọn. Report
+SHA-256 `89e17bd0fc68aeb58b3ffe3aa3a9ead3f23f29f17e813d4ba457b6936ddbbe72`.
+Đây là bằng chứng dữ liệu/lint/server, không nâng các ca runtime item đang
+`BLOCKED` hoặc `NOT TESTED` thành PASS.
+
 ### Item runtime regression sau merge QA automation · HEAD `9fe3f723` · 21/12/2026
 
 `qa1221-item-vehicle-current-r2` chạy lại Vehicle trên Wine thật bằng archive
