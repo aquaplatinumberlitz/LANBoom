@@ -4715,3 +4715,21 @@ PASS và không sửa gameplay mù. Các candidate không thay baseline và khô
 `needle`; phần server không tái hiện lỗi trong unit/integration. Bước tiếp theo
 là tạo fixture map/profile có đường đi được chứng minh bằng packet/client capture,
 rồi chạy lại ca gốc; giữ nguyên mọi FAIL/BLOCKED lịch sử.
+
+### Needle CAhero fixture follow-up · 21/12/2026
+
+Đã đối chiếu lại oracle runtime F1-b bằng packet và ảnh lịch sử. Candidate
+`/mnt/m2sata/qa1227-f6-orderfix-needle-cahero-r6.tar.gz` (manifest
+`243f62fc0d265fd626dcc94c51c26ad4d0432704f2afd67e237ca9e0099cf019`) khởi động
+được và qua bước kiểm gói. Tuy nhiên client VI không có dòng `CAhero119` trong
+map picker; nó gửi code `164`, hiển thị `CaJJ_RetroForest07`. Các lượt r7/r8
+giữ **BLOCKED** ở điều kiện chọn map, không suy PASS từ alias tên.
+
+Candidate alias QA riêng
+`/mnt/m2sata/qa1227-f6-orderfix-needle-cahero-alias-r1.tar.gz` (SHA-256
+`2be191a983457ff7cd507da5af131f2191f9909173732f612809c5ba4a1ab3de`) ánh xạ
+code 164 vào table/start/floor CAhero để kiểm tra cơ chế, không sửa client nguồn
+hoặc server production. Lượt `qa1227-item-needle-cahero-alias-r3` đã vào trận,
+nhận `196/153`, nhưng route đã chứng minh không phát `124`; ảnh cho thấy hình học
+client alias khác route CAhero lịch sử. Kết luận vẫn **BLOCKED (client/map
+fixture mismatch)**, không đóng PASS và không ghi đè các FAIL/BLOCKED cũ.
