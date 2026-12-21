@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 20/12/2026
 
+### T1 static regression trên checkout QA hiện tại · 21/12/2026
+
+Lượt `qa1221-main-item-t1-r2` chạy trên HEAD `ec1d1939b43e86e90971a9d0b2b51c59a08a5b03`
+với server F6 candidate SHA-256 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`.
+`CATALOG` đạt **PASS** (373 map geometries, 8.165 stock rows), `L10N` đạt
+**PASS** (giới hạn UI tĩnh, không phải bằng chứng runtime), và `RUST` đạt
+**PASS 46/46**. Report SHA-256 `cbd7f8ba7a833f7915328bb23d60f80b4b65bde81992fbb1391cdb90379c861d`.
+Lượt này chỉ xác nhận dữ liệu/static/wire trên checkout hiện tại; không thay thế
+hoặc kế thừa các verdict Wine `PASS`, `FAIL` hay `BLOCKED` của build khác.
+
 ### T1 static regression trên main sau F6 · 21/12/2026
 
 Lượt `qa1221-main-item-t1-r1` chạy trên main `cccbfa490b446edd103415ee5195e2950599e535`
