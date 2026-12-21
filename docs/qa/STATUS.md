@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Chính sách coverage item hiện hành · HEAD `0fd7f453` · 21/12/2026
+
+Đối với item dùng trong trận, không chạy runtime thủ công từng SKU. Trước mỗi
+lô Wine, catalog/static scan phải bao phủ **100%** ID, tên, giá, loại tiền, nhóm,
+slot, điều kiện sở hữu, hạn thuê, sprite/mapping, charge và opcode. Runtime phải
+bao phủ **100% cơ chế xử lý khác nhau** bằng mẫu đại diện theo mode, map, người
+dùng và trạng thái phòng. Item có opcode, timing/charge, expiry, giới hạn nhân
+vật, hiệu ứng nhìn từ peer, giao dịch, lịch sử crash/disconnect hoặc logic riêng
+phải có ca runtime riêng; PASS của mẫu không lan sang SKU khác.
+
+Chuỗi tối thiểu của mẫu là `pickup → use → effect → charge/stack → peer view →
+result → relogin/reset`, kèm đường dùng sai hoặc dùng đúp khi phù hợp. Hiện các
+mẫu Needle/self-rescue, Shield, Vehicle, Dart, Spring, Drill, RemoteBomb và
+Scanner (reveal cục bộ, một charge, không peer effect) đã PASS trong fixture và
+phạm vi hash đã ghim. Sensor, Bond/Trap và Potion vẫn **BLOCKED** vì thiếu
+oracle/fixture hiệu ứng; Oxygen, Nitro, Fuel/Oil, HollowBomb và CookieRoller còn
+**NOT TESTED** do thiếu fixture hợp lệ. Không dùng catalog PASS hoặc một sprite
+để suy ra runtime PASS cho toàn bộ danh mục.
+
 ### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
 
 Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
