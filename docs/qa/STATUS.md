@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item/catalog static regression · current HEAD `c6452771` · 21/12/2026
+
+Lượt `qa1221-item-static-current-codex-r1` chạy T1 trên archive
+`release-bundle-v1.0.2-rc4/BoomServer-Linux.tar.gz` (SHA-256
+`d053004ae14ef5cc1968b7c57b01f3d3a634a482562172a17e7ad23d970fa4c0`). CATALOG
+đạt **PASS** với `21` map geometries và `8.165` stock rows. Đây là bằng chứng
+dữ liệu/static trên HEAD hiện tại; không nâng các ca runtime item đang
+`BLOCKED` hoặc `NOT TESTED` thành PASS. Report SHA-256
+`cb3a46632bc08f8eaa06df9cb7761077e432d11acae861a449bcfb2a50c9974c`.
+
 ### PVP-FOUR LuckyCard control · current HEAD `e13db427` · 21/12/2026
 
 Lượt `qa1221-pvp-four-current-r3-core` chạy trên cùng candidate 100 ms với
