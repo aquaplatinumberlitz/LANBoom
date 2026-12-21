@@ -4899,3 +4899,24 @@ archive SHA-256 `931744e23711bc87d042a9f953ffbe813f535b35f1a6256d06b30cc966ef7df
 modal. Điều này loại trừ replay/ordering đơn thuần; còn nghi vấn format hoặc
 script stub `.luc` không được client thực thi. Không nâng PASS, không ghi đè
 FAIL lịch sử. Evidence tại `local/runs/qa1227-plaza-fishing-camarble-order-r4/`.
+
+Follow-up `qa1227-plaza-fishing-camarble-preload-r1` giữ **FAIL**. Ảnh
+`012-A-exit-unreferenced.png` chỉ chụp ngay sau lần bấm đầu nên còn là dialog
+thoát; không được dùng làm bằng chứng hết lỗi. Probe logout riêng
+`qa1227-plaza-fishing-logout-probe-r1` chờ render rồi bấm lại và tái hiện rõ
+modal `CAMarble2.luc` trong `007-A-after-center-repeat.png`; process vẫn còn
+sống. Việc này xác nhận lỗi không phải timeout của runner.
+
+Candidate alias WDA `qa1227-f6-camarble-alias-r1.tar.gz` (archive SHA-256
+`2f792a8b1f8b95ea305e68e8e3610afbc022d4959f91ca5997376b1a59aaa0ab`) vẫn
+**FAIL** trong probe `qa1227-plaza-fishing-logout-probe-alias-r2`: thêm các
+entry ngắn `CAMarble2(.luc/.lua)` không làm client mount được script.
+
+IDA static trên `boomkr-re/out/kr-full.exe.i64` (instance `9c422b746991`)
+ghim rằng `OpenErrCAMarble` được gọi từ `sub_72BBF0` và `sub_BCB0B0` khi
+`sub_D7D480`/`sub_D7DCB0` kiểm tra resource thất bại; `sub_BE9EA0` và
+`sub_D7FF40` cũng dùng chuỗi `CAMarble2.luc`/`CAMarble3.luc`/`CAMarble4.luc`.
+Kết luận hiện tại: WDA HTTP đã trả `/camarble2.pak`, nhưng resource chưa được
+client nhận dạng hoặc format pack chưa đúng. Không merge các patch `flag=0`
+hoặc alias; source đã trả về baseline. Control `BOOM_F6_DISABLED=camarble`
+vẫn PASS câu cá + logout/relogin và là đường chạy ổn định tạm thời.
