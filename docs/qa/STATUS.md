@@ -4759,6 +4759,14 @@ sinh draw hay thưởng kép rồi cùng về lobby. Report SHA-256
 `local/runs/qa1227-golem-defeat-followup-r1/`; verdict chỉ áp dụng cho hash
 hiện tại.
 
+`qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
+đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
+Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
+lần. CATALOG vẫn `373` map / `8.165` stock. Report SHA-256
+`20336a7a7d8526c0834d3a0f1d3f7ea4c1104ec133d3f7ebebf3f30ae84c1f6f` tại
+`local/runs/qa1227-boss-defeat-followup-r1/`; verdict chỉ áp dụng cho hash
+hiện tại.
+
 `qa1227-boss-golem-followup-r1` tiếp tục ngay sau đó trên cùng bundle và
 fixture schema 19, đạt **BOSS-GOLEM PASS**: mười hit, HP/phase và Golem
 transition được hai client nhận đồng bộ, relay không mất gói, về lobby và DB
