@@ -347,7 +347,7 @@ Bond/Trap ở **BLOCKED**.
 | 22 | Oxygen / bình khí | 144 | **NOT TESTED** | Cần map/mode có hazard và oracle hết khí |
 | 23 | Needle / cứu hộ | 145 | **PASS** | Ca P0 Kim tự cứu; biến thể mode riêng chưa suy rộng |
 | 24 | Scanner / kính dò | 146 | **BLOCKED** | Đã thấy pickup và `127/sub0`; chưa xác nhận vật ẩn, phạm vi, thời hạn và đồng bộ peer |
-| 25 | Potion / thuốc | 147 | **NOT TESTED** | Cần kiểm thay đổi trạng thái và thời hạn |
+| 25 | Potion / thuốc | 147 | **BLOCKED** | Preflight từ chối kind 147; chưa có mode/fixture hợp lệ và chưa kiểm thay đổi trạng thái/thời hạn |
 | 26 | Spring / lò xo | 148 | **PASS** | Hướng bắt buộc và peer đã kiểm |
 | 27 | Drill / khoan | 149 | **PASS** | Xóa thùng thật và relay peer |
 | 28 | RemoteBomb / bom điều khiển | 150 | **PASS** | Đã sửa false FAIL telemetry; giữ FAIL lịch sử |
