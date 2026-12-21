@@ -4751,6 +4751,14 @@ Build: client `a94eb884…`, pack `4b24d062…`, VI; report SHA-256
 `local/runs/qa1227-golem-sync-followup-r2/`. Kết quả chỉ áp dụng cho bundle,
 fixture và client hash này; các FAIL/BLOCKED lịch sử vẫn giữ nguyên.
 
+`qa1227-golem-defeat-followup-r1` kiểm tiếp nhánh thua thật trên cùng bundle
+và fixture schema 19, đạt **GOLEM-DEFEAT PASS**: hai phía đặt bom tách nhau,
+đều nhận HELP marker và bảng thua, settlement ghi đúng một lần, không phát
+sinh draw hay thưởng kép rồi cùng về lobby. Report SHA-256
+`dcb8e5a02cb5a9cac9f03980a8210c1156a61b072faa1f7ccfe11005ad2f3551` tại
+`local/runs/qa1227-golem-defeat-followup-r1/`; verdict chỉ áp dụng cho hash
+hiện tại.
+
 `qa1227-boss-golem-followup-r1` tiếp tục ngay sau đó trên cùng bundle và
 fixture schema 19, đạt **BOSS-GOLEM PASS**: mười hit, HP/phase và Golem
 transition được hai client nhận đồng bộ, relay không mất gói, về lobby và DB
