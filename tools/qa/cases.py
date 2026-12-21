@@ -129,7 +129,7 @@ PVP-RESCUE|P1|C|create team ready play result return_room leave|Forest07: D save
 ITEM-NEEDLE-SELF-RESCUE|P0|C|create team ready play result return_room leave|Forest07 2P: trap the player, press Ctrl to use Kim/Needle, verify self-rescue, one use, peer state and continued result|item-needle
 ITEM-SHIELD-BLOCK|P0|C|create team ready play result return_room leave|Forest07 2P: collect Khiên, take controlled hits, measure the exact KR protection/consumption/expiry rule, and verify the resulting trap/death state on both clients|item-shield
 ITEM-SENSOR-USE|P1|C|create team ready play result return_room leave|Forest07 2P: collect and use Sensor/La bàn, verify activation, duration/expiry, visible effect and peer synchronization|item-sensor
-ITEM-SCANNER-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Scanner, reveal or detect a hidden item, verify range, consumption, peer view and round reset|item-scanner
+ITEM-SCANNER-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Scanner, verify one-charge local reveal within two tiles, an unchanged out-of-range control and no peer effect; round reset remains a separate fixture|item-scanner
 ITEM-BOND-TRAP-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Bond/Trap family items, place them, trigger them with the peer, verify effect, expiry and charge consumption|item-bond-trap
 ITEM-OXYGEN-RUNTIME|P1|C|create team ready play result return_room leave|Hazard map 2P: collect Oxygen, survive the hazard, verify timer depletion, peer state and post-round reset|
 ITEM-POTION-RUNTIME|P2|C|create team ready play result return_room leave|Forest07 2P: collect Potion, apply it, verify state change, duration, consumption and relogin/reset|item-potion

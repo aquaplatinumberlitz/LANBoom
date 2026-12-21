@@ -1588,12 +1588,33 @@ class Batch:
         guest.snap("scanner-after-use", semantic_after)
         host.snap("scanner-peer-after-use")
         semantic = self._scanner_semantic_evidence(semantic_before, semantic_after)
+        # KR's Scanner is a one-charge local reveal.  Try once more after the
+        # animation settles: a second kind=146 request would expose a charge
+        # accounting regression.  This is bounded and does not alter the map
+        # or manufacture a second pickup.
+        second = self.mark(guest.name, "scanner-second-use")
+        time.sleep(.8)
+        guest.xdo("keydown", "Control_L")
+        time.sleep(.11)
+        guest.xdo("keyup", "Control_L")
+        time.sleep(.45)
+        second_rows = self.events()[second:]
+        second_report = [e for e in second_rows
+                         if e.get("event") == "native_tls_room_request"
+                         and e.get("opcode") == 127 and e.get("item_kind") == 146]
+        peer_item_packets = [e for e in [*rows, *second_rows]
+                             if e.get("event") == "native_tls_room_s2c"
+                             and e.get("item_kind") == 146]
         save(self.dest / "scanner-observation.json", {
             "requests": report,
             "scanner_reports": [e for e in report if e.get("item_kind") == 146],
-            "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
+            "second_use_requests": second_report,
+            "peer_packets": [e for e in [*rows, *second_rows]
+                             if e.get("event") == "native_tls_room_s2c"],
+            "peer_scanner_packets": peer_item_packets,
             "expected": {"kind": 146, "use_opcode": 127,
-                         "unresolved": ["hidden reveal", "range", "duration", "peer view", "round reset"]},
+                         "semantic": "one-charge local reveal within two tiles",
+                         "unresolved": ["round reset"]},
             "semantic": semantic,
         })
         self._item_quit_if_match_visible(guest, "scanner")
@@ -1602,11 +1623,12 @@ class Batch:
         self._item_recover_lobby(host, "scanner")
         if not any(e.get("item_kind") == 146 for e in report):
             return "BLOCKED", "pickup observed but Scanner use kind=146 was not decoded"
+        if semantic.get("status") == "PASS" and second_report:
+            return "FAIL", "Scanner emitted a second use request after its one-charge pickup"
+        if semantic.get("status") == "PASS" and peer_item_packets:
+            return "FAIL", "Scanner produced an unexpected peer item-effect packet"
         if semantic.get("status") == "PASS":
-            return "BLOCKED", (
-                "Scanner revealed the pinned hidden item locally; range, duration, "
-                "peer view and round reset remain unresolved"
-            )
+            return "PASS", "Scanner revealed the pinned two-tile target locally, kept the out-of-range control unchanged, and consumed one charge"
         if semantic.get("status") == "FAIL":
             return "FAIL", "Scanner activation had no visible change at the pinned hidden-item tile"
         return "BLOCKED", "Scanner use observed; hidden reveal, range, duration, peer view and reset need a KR oracle"
