@@ -75,6 +75,15 @@ gameplay. Report SHA-256
 `local/runs/qa1227-pve-mobs-full-f6-r1/qa_report.json`; raw
 `settlement.json`, `f6-lucky-card.json` và `panel-times.json` được giữ nguyên.
 
+### PVE-BOSS full F6 runtime regression · current HEAD `b17ce957` · 21/12/2026
+
+Lượt `qa1227-pve-boss-full-f6-r1` chạy Wine thật trên cùng candidate F6,
+fixture hai client và catalog `373` map / `8.165` stock. Hai client ghi nhận
+10 hit Boss, HP giảm đồng bộ, packet kết quả khớp và chuyển sang Golem đúng
+trình tự; `PVE-BOSS` đạt **PASS** trong phạm vi hash hiện tại. Report SHA-256
+`8defa6c95df189949ea1b773b5f93bf9012ffeeb32b678bb8222c30f9e6c80f5` tại
+`local/runs/qa1227-pve-boss-full-f6-r1/qa_report.json`.
+
 ### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
 
 Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
