@@ -5020,3 +5020,18 @@ tại `local/runs/qa1222-captain-six-current-r1/qa_report.json`.
 
 FAIL/BLOCKED lịch sử của Captain-SIX vẫn được giữ; kết quả này không suy rộng
 sang Captain-SIX-CONTACT, Ready sớm, map khác hoặc client EN/KO.
+
+### CAPTAIN-SIX-CONTACT current bundle retry · 22/12/2026
+
+Lượt setup đầu `qa1222-captain-six-contact-current-r1` chỉ lỗi đường dẫn
+fixture trước khi mở Wine và được giữ riêng. Retry `qa1222-captain-six-contact-current-r2`
+chạy Forest07 Captain 2v2v2 thật trên cùng bundle/fixture: D bắt đội trưởng A,
+thành viên đội đỏ E thử đặt sau khi đội trưởng đã mất và bị hủy đúng
+`118 → 160`, không phát placement `159`; sau đó đội vàng mất đội trưởng,
+hai captain death settle một lần, sáu result/receipt và payment khớp. Ca
+`CAPTAIN-SIX-CONTACT` **PASS** trong phạm vi hash hiện tại.
+
+Report SHA-256 `b5eb71b8bce4dd4225d00b8cbb5efdf73186bfdb18f5eeb74baa1dcf5dd515b9`
+tại `local/runs/qa1222-captain-six-contact-current-r2/qa_report.json`. Giữ
+raw setup error r1 và mọi FAIL/BLOCKED lịch sử; chưa suy rộng sang map khác,
+EN/KO hoặc Ready sớm.
