@@ -3466,6 +3466,17 @@ và `local/runs/qa1221-item-remotebomb-f6-r11-hidden-v3/qa_report.json`
 Bước tiếp theo là đối chiếu input/client KR và floor `582` nguyên bản để xác định
 điều kiện reveal/pickup; giữ nguyên mọi run BLOCKED trước đó.
 
+### ITEM-NEEDLE-SELF-RESCUE runtime · 20/12/2026
+
+Lượt `qa1220-item-needle-r20` trên server package hash
+`6f3b5b64e113fdd76f40ea8e506726c2e98971753c173d70b274f3b35901d47a`, client VI
+hash `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và
+fixture riêng đã đạt **PASS**. Runner quan sát pickup, trap, Ctrl dùng Kim tự cứu
+một lần, peer xóa trạng thái, hết charge và settlement; report SHA-256
+`7f21800aed58fd23779092bbdcb24764afa025757c7f0c50557c176b65735cca`.
+Đây là PASS hành vi cho VI/Forest07/2P trên đúng bundle này; không suy rộng sang
+cứu đồng đội, EN/KO, Windows hoặc build khác. Các raw FAIL trước đó vẫn giữ nguyên.
+
 ### Quyết định phạm vi item ingame trước Open Beta · 21/12/2026
 
 Không kiểm thủ công toàn bộ SKU trong trận. QA sẽ quét **toàn bộ catalog và
@@ -3478,8 +3489,9 @@ Hàng P0 runtime cần đóng gồm Kim/Niddle tự cứu và cứu đồng đ�
 La bàn/Scanner, Bond/Dart/Trap, Bomb/Fire/MaxPower, Shoe/Roller/Punch,
 Vehicle/Airship, RemoteBomb và Drill. Mỗi ca phải quan sát pickup, sử dụng,
 hiệu ứng ở máy chủ và peer, charge/stack, kết quả trận và relogin; item
-map-specific phải kiểm trên map sinh ra nó. `PVP-RESCUE` hiện chỉ bao phủ cứu
-đồng đội, chưa đóng Kim tự cứu. `ITEM-DRILL-RUNTIME` và
+map-specific phải kiểm trên map sinh ra nó. `PVP-RESCUE` bao phủ cứu đồng đội;
+`ITEM-NEEDLE-SELF-RESCUE` đã PASS trong phạm vi bundle nêu trên nhưng chưa
+đóng các ngôn ngữ/nền tảng khác. `ITEM-DRILL-RUNTIME` và
 `ITEM-REMOTE-BOMB-RUNTIME` vẫn **BLOCKED** vì client chưa phát pickup `124/165`,
 không phải FAIL logic item.
 
