@@ -330,6 +330,10 @@ chưa phải fixture runtime hợp lệ. Factory07/NXCL_Factory07 và Tomb01/NXC
 drop hợp lệ trong gói F1 này; không được bơm item vào Forest07 hoặc nới policy chỉ
 để vượt preflight. Cả ba nhóm cần xác minh luật KR và policy server trước khi test.
 Nitro, Fuel và CookieRoller vẫn cần mode/fixture riêng trước khi mở handler tương ứng.
+Kiểm hồi quy policy sau khi ghim bằng chứng: `cargo test --manifest-path
+rust/Cargo.toml --locked -p kr-service item_scope --lib -- --nocapture` đạt **1/1
+PASS** trên HEAD `418ea8a6`; đây chỉ là xác nhận các dòng chưa được đo vẫn bị
+vô hiệu hóa, không phải bằng chứng runtime cho Oxygen/HollowBomb/Potion.
 
 Lượt `qa1221-item-scanner-head-r1` đã chạy end-to-end trên Wine và phát hiện
 fixture đặt nhầm item: packet dùng là `127/sub0 kind=152` (Sensor), không phải
