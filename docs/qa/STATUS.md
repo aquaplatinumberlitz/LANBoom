@@ -5058,3 +5058,12 @@ thanh toán đều khớp. `PVP-COLORS` **PASS** trong phạm vi hash này.
 Report SHA-256 `169f074e13ba85e6a17e2ae039773a4b4d6ba5167984504a5cc5f6a305178fc0` tại
 `local/runs/qa1222-pvp-colors-current-r2/qa_report.json`; raw r1 và các
 FAIL/BLOCKED lịch sử vẫn giữ nguyên.
+
+### CAPTAIN-COLORS current bundle retry · 22/12/2026
+
+`qa1222-captain-colors-current-r1` chạy Captain Forest07 bốn màu trên bundle
+hiện tại; đội xanh chỉ thắng sau khi đỏ, xanh dương và vàng bị loại. UI anchors,
+action window, result và DB đều khớp. `CAPTAIN-COLORS` **PASS** trong phạm vi
+hash hiện tại. Report SHA-256 `5776fa639b891bf5d5fc197f9f2d67fb97f02b899afa3919e778b11d6168d869` tại
+`local/runs/qa1222-captain-colors-current-r1/qa_report.json`. Không suy rộng
+sang các ca quit/drop hoặc map khác; FAIL/BLOCKED lịch sử vẫn giữ nguyên.
