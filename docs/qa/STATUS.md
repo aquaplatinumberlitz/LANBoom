@@ -3491,6 +3491,24 @@ SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`.
 Đây là PASS hành vi VI/Forest07 trên từng bundle; chưa suy rộng sang EN/KO,
 Windows hoặc các biến thể map/expiry. Các raw FAIL/BLOCKED trước đó vẫn giữ.
 
+Các cơ chế item P0 khác đã có PASS scoped trên các bundle riêng: `qa1221-item-shield-r21`
+đạt PASS (Khiên chặn hit đầu khi đang armed, hết hạn rồi stream thứ hai settle bình
+thường), server hash `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`,
+report SHA-256 `8d033c6306ff06c63cb215c7c6810d4b4b0c4e1848c76b49638301b9cee8283d`.
+`qa1221-item-vehicle-r4` đạt PASS (pickup, movement, dismount chỉ mất xe ở hit đầu,
+hit thứ hai chết và settlement), server hash
+`4ba0ab85c841367d053351fdba9599561d4b756062acbe2cc9ba9c1e8298c403`, report
+SHA-256 `f4791e02369372f6e67be058dd8cf0ff2fe5e2e1e90a26191c35d4ef41f56498`.
+`qa1221-item-dart-r7` đạt PASS (pickup, `127/sub0 kind=143`, projectile `138`,
+peer `172`), server hash `6213827526cffb36b0f5313328f216bffd99dbafc5c75b6932c796a505d13c05`,
+report SHA-256 `2e0c9fe1aa921d2787074b4bca5d4c95e232de7d43474fa935934b405310193b`.
+`qa1221-item-spring-r4` đạt PASS (pickup, `127/sub2`, peer `170`), server hash
+`f18f886b285d0372ff0fb32cb914976e6c760c69e29179feb2e4d497446ce820`, report
+SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5`.
+Các PASS này chỉ áp dụng cho VI và bundle tương ứng; chưa suy rộng sang EN/KO,
+Windows, expiry hoặc mọi map. Potion chưa đóng: `qa1221-item-potion-current-r2`
+thoát S1 trước Ready, nên chưa có bằng chứng hành vi item.
+
 ### Quyết định phạm vi item ingame trước Open Beta · 21/12/2026
 
 Không kiểm thủ công toàn bộ SKU trong trận. QA sẽ quét **toàn bộ catalog và
