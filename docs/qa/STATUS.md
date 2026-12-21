@@ -4787,6 +4787,19 @@ không settlement thưởng sai và hai phía về lobby. CATALOG vẫn `373` ma
 `63b13dfa8eb01bd3a1449e65e75659a9a97fdc7c1fe25feae6b5f42703aee075` tại
 `local/runs/qa1227-boss-guest-quit-followup-r1/`.
 
+Ba ca lifecycle tiếp theo được giữ nguyên kết quả chặn để không báo PASS giả:
+
+* `qa1227-boss-loss-host-followup-r1`: **BLOCKED** trước gameplay vì fixture
+  thiếu stage actor outfits (`monster456` cho A và default cho B). Report hash
+  `87c9349daf05c9499d28cc6684e254a0fd995829d917c9d88efa3d99bc7bbedd`.
+* `qa1227-pvp-draw-followup-r1`: **BLOCKED** vì thiếu golden UI `draw_A_0`;
+  report hash `d53dc858506ae9f66fe8ca3d105beb5144e037a0ebdedab40180b8f069540277`.
+* `qa1227-pvp-quit-followup-r1`: **BLOCKED** vì thiếu golden `normal_hud`;
+  report hash `6b367193c768016f200c8b5505a71d22345681eafde49d503fdca31037b68ce4`.
+
+Ba lượt này không mở trận hoặc không đủ oracle để chấm hành vi; không quy kết
+thành lỗi gameplay và không ghi đè các FAIL/BLOCKED lịch sử.
+
 `qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
 đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
 Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
