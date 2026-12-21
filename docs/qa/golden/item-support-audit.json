@@ -174,5 +174,59 @@
     "Historical boom-re files are static references only and do not prove current Wine behavior.",
     "PASS means the named runtime mechanism passed on its pinned fixture; it is not a pass for every SKU in the group.",
     "BLOCKED and NOT TESTED remain open until a valid mode/fixture and gameplay oracle are available."
+  ],
+  "fixture_candidates": [
+    {
+      "item": "Oxygen",
+      "wire_kind": 144,
+      "mode": "F1",
+      "maps": [
+        {
+          "name": "Factory07",
+          "path": "local/runs/qa1220-f6-candidate/server/pack-data/Factory07.json",
+          "sha256": "17326a4c7b9789c2dc058627b1c28001d291de5fa2a0b5a4f79746edd004137a",
+          "drop": "Item/ItemOxygen",
+          "drop_weight": 300
+        },
+        {
+          "name": "NXCL_Factory07",
+          "path": "local/runs/qa1220-f6-candidate/server/pack-data/NXCL_Factory07.json",
+          "sha256": "351f3b247fe54143edb139629322bcea25d9b9c91d7d2754af56d117eb7434ab",
+          "drop": "Item/ItemOxygen",
+          "drop_weight": 300
+        }
+      ],
+      "status": "candidate_fixture_only",
+      "limitation": "The current Wine item runner is Forest07-only; hazard/bubble timing and peer behavior remain untested."
+    },
+    {
+      "item": "HollowBomb",
+      "wire_kind": 155,
+      "mode": "F1",
+      "maps": [
+        {
+          "name": "Tomb01",
+          "path": "local/runs/qa1220-f6-candidate/server/pack-data/Tomb01.json",
+          "sha256": "c9362bff118ebeb5c8e2dfb777701f1387c088eec9c3dfe4406b44085999e8d6",
+          "drop": "HollowBomb",
+          "drop_weight": 200
+        },
+        {
+          "name": "NXCL_Camp08",
+          "path": "local/runs/qa1220-f6-candidate/server/pack-data/NXCL_Camp08.json",
+          "sha256": "279e8f54b70a032cc8cf8bd063b192969ad1451719cb6459c45e03d095e31569",
+          "drop": "HollowBomb",
+          "drop_weight": 350
+        }
+      ],
+      "status": "candidate_fixture_only",
+      "limitation": "Distinct blast/terrain behavior and peer relay still require a dedicated runtime recipe."
+    },
+    {
+      "item": "Potion",
+      "wire_kind": 147,
+      "status": "no_valid_drop_found_in_current_f1_package",
+      "limitation": "Do not inject Potion into Forest07 or change the pickup policy merely to make the preflight pass; find the correct mode/fixture first."
+    }
   ]
 }
