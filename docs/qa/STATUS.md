@@ -4514,3 +4514,22 @@ và không peer effect. `ITEM-SENSOR-USE` vẫn **BLOCKED**: đã quan sát acti
 và ảnh local/peer, nhưng chưa có phép đo
 duration/expiry và peer-visible effect đủ chắc. Không nâng verdict chỉ vì đã có
 golden tĩnh; round reset Scanner vẫn là ca riêng chưa chạy.
+
+### Item reachability/policy audit · HEAD `4f6d91df` · 21/12/2026
+
+Đã kiểm tra lại đường rơi item trên build hiện hành. `rust/data/g1-item-drops.json`
+giữ nguyên các dòng nguồn nhưng đặt `weight=0` cho mọi nhóm chưa có runtime oracle;
+`item_scope::apply` và `pickups::Policy` không cho các kind này vào floor/catalog
+được phục vụ. Vì vậy Oxygen (144), Nitro (153), Fuel (154), HollowBomb (155),
+CookieRoller (157) và Potion (147) không được coi là item chơi được trong Open Beta
+chỉ vì còn dòng dữ liệu lịch sử. Các item đã bật đều thuộc nhóm đã có handler/policy
+và verdict runtime riêng; không có SKU chưa kiểm nào được suy PASS.
+
+Kiểm chứng hiện hành:
+
+* `cargo test --manifest-path rust/Cargo.toml --locked -p kr-service item_scope --lib -- --nocapture`: **1/1 PASS**;
+* `PYTHONPATH=tools python3 -m unittest -q test_run_qa test_kr_pack_items`: **48/48 PASS**.
+
+Kết luận này chỉ xác nhận reachability/policy, không thay thế runtime semantic cho
+Sensor, Bond/Trap hoặc các item đang `NOT TESTED`. Nếu mở lại bất kỳ nhóm nào, phải
+thêm fixture, oracle và ca runtime trước khi đưa weight khác 0.
