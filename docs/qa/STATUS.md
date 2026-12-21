@@ -12,11 +12,14 @@ gameplay khỏi lỗi oracle/harness.
 | `qa1221-multiplayer-monster-picker-r2` | `PVE-MOBS` picker | **PASS** | Full candidate, `373` map / `8.165` stock; `MONSTER-FIRST` đạt. Report `a58daf1a89054d23a99b754a294ec3a549e641b0c515b7a0c0df635cc3e1896f`. |
 | `qa1221-multiplayer-monster-runtime-r1` | `PVE-MOBS` runtime | **BLOCKED** | Trận thật chạy nhưng hai người bị loại trước mục tiêu; chỉ hạ `8/18` Golem. Report `946e0ee6bd2ef64bdaf08bb7d1fe425d31bbb83515aa405b286d8f52ffe4128f`. |
 | `qa1221-multiplayer-golem-sync-r9` | `GOLEM-SYNC` | **BLOCKED** | Relay `5450` nhận, `0` reject/expire, 22 authority messages/client; control `wrong_time` `0.35–0.44` vượt ngưỡng nên không PASS. Report `bc0cfec3dca8aaa825969ff9494af5d86fd0b264dd198063bc185659ab027a9e`. |
+| `qa1221-golem-sync-r12` | `GOLEM-SYNC` | **PASS** | Sau khi loại false gate do frame animation và đợi room render, 5.520 relay packets, `0` reject/expire, 22 authority messages/client; `outside` tối đa `0.0629`, control `wrong_time` `0.3245–0.3943`, lobby/DB hoàn tất. Report `b7a5e0b49436ba7ce00fa8f77898039020023e3209863ba6c876f97d077addb0`. |
 | `qa1221-multiplayer-boss-runtime-r2` | `PVE-BOSS` | **PASS** | 10 hit Boss, HP/result packet và chuyển sang Golem khớp hai client. Report `59cf0abe583eeb3453553831134a5d84e80eb48c7c5a1127e6e064832a47e44a`. |
 
 `PVE-MOBS` chưa đóng nhóm vì thiếu đường thắng/thua hoàn chỉnh; `GOLEM-SYNC` không
-được bỏ qua ngưỡng ảnh. Ranked, Tournament, Plaza/Fishing và Custom Map vẫn
-`NOT TESTED` nếu chưa có recipe runtime tương ứng.
+được bỏ qua ngưỡng ảnh. R9/R10 vẫn giữ nguyên BLOCKED lịch sử; R12 chỉ PASS trên
+đúng package/hash nêu trên.
+Trong lô candidate này, Ranked, Tournament, Plaza/Fishing và Custom Map chưa chạy
+lại; chỉ dùng các PASS lịch sử khi package/hash của ca đó khớp, không kế thừa chéo.
 
 ### Item semantic follow-up · current main `fbb27f8c` · 21/12/2026
 

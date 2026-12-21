@@ -247,6 +247,22 @@ class Client:
             self.snap(name, frame)
         return frame
 
+    def unverified_room(self, label, seconds=10):
+        """Wait for a rendered room before saving a package-specific crop.
+
+        Some Monster bundles use room chrome without a stable golden crop. A
+        raw immediate screenshot can be black or a transition overlay, so the
+        caller must still wait for a non-transition render; native room/map
+        events remain the authoritative lifecycle gates.
+        """
+        def rendered():
+            frame = self.frame()
+            return frame if sum(ImageStat.Stat(frame).mean) > 100 else None
+
+        frame = wait(rendered, self.until(seconds), f"{self.name}: room render")
+        self.snap(label, frame)
+        return frame
+
     def hover(self, x, y):
         a, b, w, h = self.box()
         self.xdo("mousemove", a + round(x * w / 800), b + round(y * h / 600))
@@ -594,7 +610,7 @@ class Client:
         if allow_unverified_room:
             # Retain the rendered frame while the native room-selection event
             # remains the lifecycle gate for package-specific Monster chrome.
-            self.snap("room-unverified")
+            self.unverified_room("room-unverified")
         else:
             self.screen("room", 10 if early else 16)
         self.batch.event(start, "native_tls_room_request", 585)
@@ -634,7 +650,7 @@ class Client:
 
     def start_match(self, guest=None, *, direct_clock=False, settle=3, allow_unverified_room=False):
         if allow_unverified_room:
-            self.snap("room-before-start-unverified")
+            self.unverified_room("room-before-start-unverified")
         else:
             self.screen("room")
         action = "start" if guest else "solo_start"
@@ -685,7 +701,7 @@ class Client:
         if allow_unverified_room:
             # Keep a frame for the package-specific room chrome; the map
             # selection packet below is the authoritative transition gate.
-            self.snap("room-before-map-unverified")
+            self.unverified_room("room-before-map-unverified")
         else:
             self.screen("room")
         start = self.batch.mark(self.name, "map")
@@ -768,7 +784,7 @@ class Client:
                 # with a package-specific preview/thumbnail. Keep the native
                 # map-selection event as the authority and retain a frame for
                 # manual review instead of failing on an obsolete room crop.
-                self.snap("room-unverified")
+                self.unverified_room("room-unverified")
             else:
                 self.screen("room")
             if captain and name == "Forest12":
@@ -807,8 +823,7 @@ class Client:
         self.click(343, 182)
         self.click(343, 182)
         if allow_unverified_room:
-            room = self.frame()
-            self.snap("room-unverified", room)
+            room = self.unverified_room("room-unverified")
         else:
             room = self.screen("room", save=not early)
         if early:
@@ -824,7 +839,7 @@ class Client:
               allow_unverified_room=False):
         if joined_frame is None:
             if allow_unverified_room:
-                self.snap("room-before-ready-unverified")
+                self.unverified_room("room-before-ready-unverified")
             else:
                 self.screen("room")
         start = self.batch.mark(self.name, "ready")
@@ -841,7 +856,7 @@ class Client:
         self.batch.event(start, "native_tls_room_ready_written")
         if coop:
             if allow_unverified_room:
-                host.snap("room-host-before-ready-unverified")
+                host.unverified_room("room-host-before-ready-unverified")
             else:
                 host.screen("room")
             time.sleep(0.6)
