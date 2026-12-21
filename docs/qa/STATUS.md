@@ -3487,3 +3487,11 @@ Phạm vi này giảm số trận lặp nhưng vẫn giữ mục tiêu không b�
 giao dịch, lỗi đồng bộ và lỗi crash. Coverage phải ghi riêng `data`, `display`
 và `behavior`; những SKU/nhánh chưa có bằng chứng tiếp tục là `NOT TESTED` hoặc
 `BLOCKED`.
+
+Nguồn ứng viên mới trong `docs/qa/golden/item-runtime-sources.json` tách
+Sensor/센서 고글 khỏi Scanner/투시경. Namu được đối chiếu qua các đoạn đã lập
+chỉ mục trên Naver: Bond làm chậm người dẫm lên, Trap nhốt người đi qua vào
+bóng nước, và Sensor goggles liên quan đến phạm vi nổ bóng nước. Đây mới là
+`candidate`; thời lượng, charge, peer visibility và hiệu ứng chính xác của
+Scanner chưa có oracle đủ mạnh, nên `ITEM-SENSOR-USE`, `ITEM-SCANNER-RUNTIME`
+và `ITEM-BOND-TRAP-RUNTIME` vẫn **BLOCKED**.

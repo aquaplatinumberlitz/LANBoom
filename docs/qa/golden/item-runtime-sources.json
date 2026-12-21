@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "owner": "codex",
+  "retrieved_at": "2026-12-21",
+  "purpose": "Candidate external semantics for item runtime probes; not a substitute for client/runtime evidence.",
+  "items": [
+    {
+      "id": "ITEM-SENSOR-USE",
+      "names": ["Sensor", "센서", "센서 고글"],
+      "status": "candidate",
+      "claim": "Sensor goggles are associated with showing the range of a water-balloon blast.",
+      "provenance": [
+        {
+          "url": "https://namu.wiki/w/%ED%81%AC%EB%A0%88%EC%9D%B4%EC%A7%80%20%EC%95%84%EC%BC%80%EC%9D%B4%EB%93%9C/%EC%A0%84%EB%9E%B5%20%EB%B0%8F%20%ED%94%8C%EB%A0%88%EC%9D%B4%20%ED%8C%81",
+          "retrieval": "Naver indexed snippet",
+          "snippet": "노샵 채널에서는 자폭, 우주선 및 센서 고글 착용을 하면 안 된다."
+        },
+        {
+          "url": "https://gall.dcinside.com/mgallery/board/view/?id=bnb&no=35428",
+          "retrieval": "Naver indexed community result",
+          "snippet": "물풍선 범위보이는 거 센서고글 말고 또 있나요??"
+        }
+      ],
+      "limitations": "The indexed text does not establish duration, charge, peer visibility, or exact rendered mask. Keep runtime BLOCKED until those are measured."
+    },
+    {
+      "id": "ITEM-SCANNER-RUNTIME",
+      "names": ["Scanner", "투시경", "X-Ray Glasses"],
+      "status": "unknown",
+      "claim": "No reliable source found that defines the runtime effect of 투시경 for this client build.",
+      "provenance": [
+        {
+          "url": "https://namu.wiki/w/%ED%81%AC%EB%A0%88%EC%9D%B4%EC%A7%80%20%EC%95%84%EC%BC%80%EC%9D%B4%EB%93%9C/%EC%95%84%EC%9D%B4%ED%85%9C",
+          "retrieval": "Naver indexed search results",
+          "snippet": "The item list distinguishes 투시경 and 센서 but the indexed excerpt does not state the effect of 투시경."
+        },
+        {
+          "url": "https://blog.naver.com/dolcott/224353199607",
+          "retrieval": "Direct page",
+          "snippet": "The author lists 투시경 and 센서 as separate Ctrl items and warns the list may be inaccurate."
+        }
+      ],
+      "limitations": "Do not assert hidden-item reveal, duration, or peer behavior from packet kind or a crop delta. Keep runtime BLOCKED."
+    },
+    {
+      "id": "ITEM-BOND-TRAP-RUNTIME",
+      "names": ["Bond", "본드", "Trap", "트랩"],
+      "status": "candidate",
+      "claim": "Bond slows a player who steps on it; Trap is placed between two non-moving/non-exploding blocks and traps a passing player in a water bubble; potion can remove Bond effect.",
+      "provenance": [
+        {
+          "url": "https://namu.wiki/w/%ED%81%AC%EB%A0%88%EC%9D%B4%EC%A7%80%20%EC%95%84%EC%BC%80%EC%9D%B4%EB%93%9C/%EC%95%84%EC%9D%B4%ED%85%9C",
+          "retrieval": "Naver indexed snippet",
+          "snippet": "트랩 ... 두 블럭 사이에 설치할 수 있으며, 설치된 트랩을 통과하는 유저는 물방울에 갇히게... 본드 ... 본드를 밟은 유저의 속도를 급속도로 줄일 수 있다."
+        },
+        {
+          "url": "https://namu.wiki/w/%ED%81%AC%EB%A0%88%EC%9D%B4%EC%A7%80%20%EC%95%84%EC%BC%80%EC%9D%B4%EB%93%9C/%EC%95%84%EC%9D%B4%ED%85%9C",
+          "retrieval": "Naver indexed snippet",
+          "snippet": "물약 아이템을 사용하면 본드 효과를 제거할 수 있는데..."
+        }
+      ],
+      "limitations": "The source does not establish exact duration, charge, peer packet sequence, or whether this build has every KR interaction. Runtime remains BLOCKED until those assertions are observed."
+    }
+  ]
+}

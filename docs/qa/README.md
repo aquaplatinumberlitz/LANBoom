@@ -226,10 +226,13 @@ không chứng minh được các SKU dùng chung một đường xử lý. Thay
    gây crash, disconnect, sai giao dịch, sai sprite hoặc có packet riêng phải
    kiểm **đúng SKU**, không dùng mẫu thay thế.
 3. **Bộ P0 bắt buộc:** Kim/Niddle (tự cứu và cứu đồng đội), Khiên/Shield (đủ
-   số lần chặn), La bàn/Scanner (hiệu ứng reveal và góc nhìn peer), Bond/Dart/
-   Trap, Bomb/Fire/MaxPower, Shoe/Roller/Punch, Vehicle/Airship, RemoteBomb và
-   Drill. Chạy các nhánh này trong PvP, Monster và Boss/Săn thủ lĩnh khi mode
-   cho phép; item map-specific phải được kiểm trên map sinh ra nó.
+   số lần chặn), Sensor/센서 고글 (ứng viên hiển thị vùng nổ và góc nhìn peer),
+   Scanner/투시경 (cơ chế riêng, không gộp với Sensor), Bond/Dart/Trap,
+   Bomb/Fire/MaxPower, Shoe/Roller/Punch, Vehicle/Airship, RemoteBomb và Drill.
+   Chạy các nhánh này trong PvP, Monster và Boss/Săn thủ lĩnh khi mode cho phép;
+   item map-specific phải được kiểm trên map sinh ra nó. Provenance ứng viên
+   nằm ở `docs/qa/golden/item-runtime-sources.json`; chưa có bằng chứng runtime
+   thì giữ `BLOCKED`.
 4. **Biến thể còn lại:** những SKU chỉ khác sprite, tên, màu hoặc thời hạn có
    thể dùng pairwise representative sau khi catalog và ánh xạ sprite đã PASS.
    Mỗi nhóm vẫn phải có một SKU vĩnh viễn, một SKU thuê/hết hạn (nếu có), một
