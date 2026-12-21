@@ -4386,3 +4386,20 @@ bằng chứng **PASS cho reveal cục bộ/range âm**, không đóng toàn b�
 duration, charge/expiry, peer view và round reset vẫn **BLOCKED**.
 Report SHA-256 `0dd3f5fb8d6c39f948a36e42268a39c26ca4b4e4aedfde782416c02ce43f1002`;
 observation SHA-256 `c8fcefe578cac8344e7a2a4073b55e101919bc864485cbbe9f295664f5447dc9`.
+
+### Scanner/Sensor KR static oracle · HEAD `ffa63cf6` · 21/12/2026
+
+Đã ghim thêm bằng chứng tĩnh độc lập cho hai cơ chế còn mở tại
+`docs/evidence/item-families/scanner-sensor-kr-static.json`. IDA trên client KR
+00967 xác nhận các asset `Item/ItemScanner`, `Item/ItemSensor`,
+`Game/Sensor`/`Game/Sensor_Alien` và cờ map `kCPlayMap_IsShowSensorEffect`;
+Namu Wiki xác nhận Scanner có bán kính hai ô và Sensor hiển thị vùng tia nước.
+Đây là oracle **static/semantic candidate**, không thay thế runtime.
+
+`ITEM-SCANNER-RUNTIME` vẫn **BLOCKED**: lượt negative control đã chứng minh ô
+trong bán kính đổi (`8.016`) và ô cách ba ô không đổi (`1.076`), nhưng chưa đo
+duration, charge/expiry, peer view và reset vòng. `ITEM-SENSOR-USE` vẫn
+**BLOCKED**: đã quan sát activation và ảnh local/peer, nhưng chưa có phép đo
+duration/expiry và peer-visible effect đủ chắc. Không nâng verdict chỉ vì đã có
+golden tĩnh; ca Wine hiện tại vẫn phải chạy lại sau khi bổ sung các phép đo còn
+thiếu.

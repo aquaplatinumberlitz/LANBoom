@@ -1,0 +1,49 @@
+{
+  "schema": "kr-item-scanner-sensor-static-v1",
+  "source": "kr_static",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "artifacts": {
+    "client": {
+      "path": "/home/admin/boom/clients/kr-00967/CA.exe",
+      "sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e"
+    },
+    "ida_database": {
+      "path": "/home/admin/boom/repos/boomkr-re/out/kr-full.exe.i64",
+      "sha256": "e29eaeb807c13cdc633ab0703f27b03f654ab94cd8d352007bf30e4e29c0f71b"
+    },
+    "namu_item_page": {
+      "path": "/home/admin/boom/kr-namu-wiki/text/크레이지_아케이드아이템.txt",
+      "sha256": "eb84d2197c43ed7fcaf9c23f8c4c1beef681190f98d210669ae47d496bbebd80"
+    }
+  },
+  "static_findings": {
+    "scanner": {
+      "client_asset_key": "Item/ItemScanner",
+      "catalog_reference": "sub_11E9A20 @ 0x11e9f81 (xref to aItemItemscanne)",
+      "runtime_recipe_kind": 146,
+      "namu_claim": "reveals hidden items in boxes within two tiles of the character"
+    },
+    "sensor": {
+      "client_asset_keys": ["Item/ItemSensor", "Game/Sensor", "Game/Sensor_Alien"],
+      "map_flag_key": "kCPlayMap_IsShowSensorEffect",
+      "catalog_reference": "CPlayMap constructor sub_EB2110 @ 0xeb22ff",
+      "runtime_recipe_kind": 152,
+      "namu_claim": "reveals areas where water streams will explode"
+    }
+  },
+  "runtime_limits": [
+    "Static identity and descriptions do not establish duration or expiry.",
+    "Static identity does not establish charge consumption, peer visibility, round reset or server authority.",
+    "The existing Wine observations therefore remain BLOCKED until those runtime assertions are measured."
+  ],
+  "provenance": {
+    "ida_queries": [
+      "Strings.get_all for Item/ItemScanner, Item/ItemSensor, Game/Sensor and kCPlayMap_IsShowSensorEffect",
+      "xref enumeration for the catalog and CPlayMap constructor references",
+      "decompile of sub_11E9A20 and sub_EB2110"
+    ],
+    "review": "self-approved under codex-project-lead directive",
+    "review_source": "docs/evidence/owner-directives/codex-project-lead-20261217.json"
+  }
+}
