@@ -1,5 +1,21 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item runtime probes trên main `cccbfa49` · 21/12/2026
+
+`qa1221-main-scanner-r1` chạy lại bằng Wine thật với namespace đúng và fixture
+Scanner có ô ẩn cách hai ô. `CATALOG` đạt `373` map / `8.165` stock; Scanner
+phát `127/sub0 kind=146` và ô mục tiêu đổi ảnh cục bộ (`target_delta_mean=8.016`),
+nhưng không có packet peer, chưa đo được duration/reset, và control lân cận có
+delta tới `13.624`. Giữ **BLOCKED**, không chấm PASS theo một ảnh đổi màu.
+Report SHA-256 `0d1b160aa1d7e9388cdd8bffdec914bb3366b698962033da8e459b222c7a73a6`.
+
+`qa1221-main-bond-route-r1` dùng fixture Bond/Trap có route host giới hạn. Lượt
+đã chứng minh pickup `124→165`, placement `139`, dùng Bond `127/sub0 kind=224`,
+và ghi peer `159/170` cùng kết quả `175/180`; host bị kết thúc trong chuỗi dọn
+đường trước khi trigger lên peer được xác nhận. Giữ **BLOCKED** vì chưa chứng
+minh effect, expiry, charge và trạng thái peer; không quy kết lỗi gameplay.
+Report SHA-256 `b6dc8e59250f25de0dcde674a9448eb16830d87f29c42b9f834b9635a3d856ba`.
+
 ### Multiplayer runtime priority · candidate 100 ms · 21/12/2026
 
 Lô này chạy trên các bundle ghi trong từng report và không thay thế verdict lịch sử
